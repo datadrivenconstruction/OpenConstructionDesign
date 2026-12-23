@@ -1040,9 +1040,13 @@ fn deliver_row(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, plan: &PlanView) {
         st.deliver_seen = plan.deliver;
         st.deliver = plan.deliver;
     }
-    let Some(o) = st.deliver.as_mut() else {
-        return;
-    };
+    if let Some(o) = st.deliver.as_mut() {
+        files_row(ui, cx, o);
+    }
+}
+
+/// The ticks of the files and the folder they go to, on every card whose Apply writes files.
+pub(super) fn files_row(ui: &mut Ui, cx: &Cx<'_>, o: &mut crate::deliver::Outputs) {
     let (th, cat) = (cx.th, cx.cat);
     ui.add_space(space::XS);
     kit::caption(ui, th, &cat.t("deliver.card.after"));

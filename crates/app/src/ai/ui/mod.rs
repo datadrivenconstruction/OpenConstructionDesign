@@ -454,6 +454,8 @@ pub enum Action {
     ApplyAgentDraft {
         actor: String,
         rev: u64,
+        /// The files ticked on the card, written after the Apply.
+        files: Option<crate::deliver::Outputs>,
     },
     DiscardAgentDraft(String),
     /// The model moved since the draft was compiled: compile it again before Apply.
@@ -2423,7 +2425,7 @@ impl PanelUi {
                 receipt::show(app, &keys);
             }
             Action::FoundView(cmd) => self.view(app, &cmd),
-            Action::ApplyAgentDraft { actor, rev } => {
+            Action::ApplyAgentDraft { actor, rev, files } => {
                 let touched = with_session(|s| {
                     s.as_ref().and_then(|u| u.agent_draft(&actor)).map(|d| after_check::touched(&d.plan))
                 })
@@ -2437,6 +2439,9 @@ impl PanelUi {
                         self.chat_dirty = true;
                         let text = app.sh.cat.t("agent_draft.applied");
                         app.sh.toasts.push(Level::Success, text, None);
+                        if let Some(o) = files.filter(crate::deliver::Outputs::any) {
+                            crate::deliver::ui::after_apply(app, o);
+                        }
                     }
                     Some(Err(e)) => self.error = Some(e),
                     None => {}
