@@ -11,7 +11,7 @@ use ddc_ops::{
 };
 use serde_json::{Map, Value as J};
 
-use crate::values::{FormV, Shape, V3};
+use crate::values::{FormV, Mat, Shape, V3};
 use crate::{LimitKind, Measure, ParamOut, PartOut};
 
 /// Smallest part a realistic model holds, metres.
@@ -79,6 +79,15 @@ fn dir(v: V3) -> Dir3 {
     }
 }
 
+/// The frame `m` turns the model axes into, with its origin at `m * at`.
+fn frame(m: &Mat, at: V3) -> Frame {
+    Frame {
+        origin: p3(m.point(at)),
+        x: dir(m.dir(V3::new(1.0, 0.0, 0.0))),
+        z: dir(m.dir(V3::new(0.0, 0.0, 1.0))),
+    }
+}
+
 /// The wire form of a script form; coordinates absolute, metres.
 pub(crate) fn wire_form(f: &FormV) -> Form {
     match &f.0 {
@@ -92,7 +101,8 @@ pub(crate) fn wire_form(f: &FormV) -> Form {
             start: Len::m(0.0),
             end: Len::m(r9(*len)),
         },
-        Shape::Sweep { prof, path, twist, scale } => Form::Sweep {
+        Shape::Sweep { prof, path, twist, scale, place } => Form::Sweep {
+            frame: place.map(|m| frame(&m, V3::new(0.0, 0.0, 0.0))),
             twist: (*twist != 0.0).then(|| ddc_ops::Angle::rad(r12(*twist))),
             scale: ((*scale - 1.0).abs() > 1e-12).then(|| r12(*scale)),
             profile: prof.clone(),
@@ -102,16 +112,12 @@ pub(crate) fn wire_form(f: &FormV) -> Form {
                 closed: path.closed,
             },
         },
-        Shape::Loft { secs } => Form::Loft {
+        Shape::Loft { secs, place } => Form::Loft {
             sections: secs
                 .iter()
                 .map(|(p, at)| Section {
                     profile: p.clone(),
-                    frame: Frame {
-                        origin: p3(*at),
-                        x: Dir3::X,
-                        z: Dir3::Z,
-                    },
+                    frame: frame(&place.unwrap_or(Mat::ID), *at),
                 })
                 .collect(),
             path: None,
@@ -282,16 +288,13 @@ impl Builder {
     }
 
     pub fn boolean(&mut self, kind: BoolKind, a: usize, tool: &FormV) -> Result<(), String> {
-        if !matches!(tool.0, Shape::Extrude { .. }) {
-            return Err("the second argument must be an extrusion: extrude(profile, a, b)".into());
-        }
         let (slot, name) = (self.parts[a].slot, self.parts[a].name.clone());
         // the model's linked boolean works on masses and keeps both operands: the part
         // becomes a mass, the tool a second mass, and the result a third that follows them
         let (made, material) = match &self.ops[slot as usize] {
             Op::Geometry(GeoOp::Solid {
                 level,
-                form: form @ Form::Extrude { .. },
+                form,
                 material,
                 ..
             }) => (
@@ -304,11 +307,6 @@ impl Builder {
                 // a mass has no body material: it moves to the faces, and the result inherits it
                 material.clone().filter(|m| !m.trim().is_empty()),
             ),
-            Op::Geometry(GeoOp::Solid { .. }) => {
-                return Err(format!(
-                    "part `{name}` is not a plain extrusion: booleans work on extruded parts only"
-                ))
-            }
             _ => (None, None),
         };
         self.count()?;

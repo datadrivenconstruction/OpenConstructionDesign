@@ -112,6 +112,10 @@ pub enum Form {
         twist: Option<Angle>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         scale: Option<f64>,
+        /// Rigid placement: the path points are then in this frame and the profile rides them
+        /// there, so a sweep with arcs can stand in any plane. Point paths only.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        frame: Option<Frame>,
     },
     Loft { sections: Vec<Section>, path: Option<Path> },
     SweptBlend { a: Profile, b: Profile, path: Path },
