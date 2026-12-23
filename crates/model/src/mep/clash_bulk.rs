@@ -259,31 +259,7 @@ impl Model {
         let ClashFix::Reroute { run, spec } = fix else { return Ok(()) };
         let spec = super::dedup_points(spec)?;
         let old = self.mep_run(*run)?;
-        // the fittings of the run and of its neighbours depend on runs two joints away
-        let all: Vec<(i64, Vec<(f64, f64, f64)>)> = {
-            let mut st = self.db.prepare_cached("SELECT id, points FROM mep_run WHERE system=?1 ORDER BY id")?;
-            let rows = st.query_map([old.system], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
-            let read: Result<Vec<_>, _> = rows
-                .map(|r| r.map(|(id, p)| (id, super::parse_points(&p).unwrap_or_default())))
-                .collect();
-            read?
-        };
-        let mut near = vec![*run];
-        for _ in 0..2 {
-            let shapes: Vec<&[(f64, f64, f64)]> = all
-                .iter()
-                .filter(|r| near.contains(&r.0))
-                .map(|r| r.1.as_slice())
-                .chain([spec.points.as_slice()])
-                .collect();
-            let more: Vec<i64> = all
-                .iter()
-                .filter(|r| !near.contains(&r.0) && shapes.iter().any(|s| joined(s, &r.1)))
-                .map(|r| r.0)
-                .collect();
-            near.extend(more);
-        }
-        near.sort_unstable();
+        let near = self.jog_near(*run, old.system, &spec.points)?;
         let specs: Vec<RunSpec> = near.iter().map(|&id| self.mep_run(id)).collect::<Result<_, _>>()?;
         let ports = self.ports_now()?;
         let build = |new: Option<&RunSpec>| {
@@ -302,9 +278,47 @@ impl Model {
         }
     }
 
+    /// The runs whose fittings a new route `points` of `run` can change: two joints away, or the
+    /// whole system when it has a fall, where ends one over the other in plan are one joint.
+    pub(crate) fn jog_near(&self, run: i64, system: i64, points: &[(f64, f64, f64)]) -> Result<Vec<i64>, Error> {
+        let all: Vec<(i64, Vec<(f64, f64, f64)>, f64)> = {
+            let mut st = self.db.prepare_cached("SELECT id, points, slope FROM mep_run WHERE system=?1 ORDER BY id")?;
+            let rows = st.query_map([system], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, f64>(2)?))
+            })?;
+            let read: Result<Vec<_>, _> = rows
+                .map(|r| r.map(|(id, p, slope)| (id, super::parse_points(&p).unwrap_or_default(), slope)))
+                .collect();
+            read?
+        };
+        if all.iter().any(|r| r.2 != 0.0) {
+            return Ok(all.iter().map(|r| r.0).collect());
+        }
+        let mut near = vec![run];
+        for _ in 0..2 {
+            let shapes: Vec<&[(f64, f64, f64)]> = all
+                .iter()
+                .filter(|r| near.contains(&r.0))
+                .map(|r| r.1.as_slice())
+                .chain([points])
+                .collect();
+            let more: Vec<i64> = all
+                .iter()
+                .filter(|r| !near.contains(&r.0) && shapes.iter().any(|s| joined(s, &r.1)))
+                .map(|r| r.0)
+                .collect();
+            near.extend(more);
+        }
+        near.sort_unstable();
+        Ok(near)
+    }
+
     fn bulk_one(&self, it: &ClashItem, mode: BulkMode, gap: f64) -> Result<ClashFix, Error> {
         let fix = self.bulk_plan(it, mode, gap)?;
-        self.jog_buildable(&fix)?;
+        // two runs: the run that gives way has been tried already
+        if !(is_mep(&it.a.0) && is_mep(&it.b.0)) {
+            self.jog_buildable(&fix)?;
+        }
         Ok(fix)
     }
 

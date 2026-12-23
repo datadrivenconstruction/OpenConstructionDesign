@@ -405,3 +405,18 @@ fn a_stored_route_that_cannot_be_built_is_reported_by_the_clash_check() {
         assert!(hit.args.iter().any(|a| a.1.contains("too short for bends")), "{rule}: {hit:?}");
     }
 }
+
+#[test]
+fn a_fall_in_the_system_puts_every_run_of_it_in_the_jog_check() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let sw = m.add_mep_system("SW", SystemKind::Sanitary).unwrap();
+    let mover = pipe(&mut m, sw, l, vec![(0.0, 0.0, 2.5), (5.0, 0.0, 2.5)]);
+    // its end lies over the start of the first run in plan, not at its height
+    let mut falling = RunSpec::pipe(sw, l, PipeMaterial::Steel, 50, vec![(-5.0, 0.0, 2.6), (0.0, 0.0, 2.55)]).unwrap();
+    falling.slope = 1.0;
+    let falling = m.add_mep_run(&falling).unwrap();
+    let points = m.mep_run(mover).unwrap().points;
+    let near = m.jog_near(mover, sw, &points).unwrap();
+    assert_eq!(near, vec![mover, falling]);
+}
