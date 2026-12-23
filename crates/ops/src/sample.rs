@@ -127,6 +127,7 @@ pub fn all_forms() -> Vec<Form> {
             path: Path::Ref { of: Ref::part(Ref::id(Cat::Wall, 5), "axis") },
             twist: None,
             scale: None,
+            frame: None,
         },
         Form::Loft {
             sections: vec![

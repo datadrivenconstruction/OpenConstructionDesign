@@ -165,14 +165,14 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
             if (twist != 0.0 || scale != 1.0) && path.closed {
                 return err("sweep: twist and scale need an open path (a closed loop has no end)");
             }
-            Ok(FormV(Shape::Sweep { prof: prof.0, path, twist, scale }))
+            Ok(FormV(Shape::Sweep { prof: prof.0, path, twist, scale, place: None }))
         })?,
     )?;
     f(
         "revolve",
         lua.create_function(|_, (prof, c, r, a): (Prof, V3, f64, f64)| {
             let path = arc("revolve", c, r, 0.0, a)?;
-            Ok(FormV(Shape::Sweep { prof: prof.0, path, twist: 0.0, scale: 1.0 }))
+            Ok(FormV(Shape::Sweep { prof: prof.0, path, twist: 0.0, scale: 1.0, place: None }))
         })?,
     )?;
     f("revolve_axis", lua.create_function(revolve_axis)?)?;
@@ -708,7 +708,7 @@ fn loft(lua: &Lua, secs: Vec<Table>) -> LResult<FormV> {
         let at = if at.is_nil() { s.get(2)? } else { at };
         out.push((Prof::from_lua(p, lua)?.0, V3::from_lua(at, lua)?));
     }
-    Ok(FormV(Shape::Loft { secs: out }))
+    Ok(FormV(Shape::Loft { secs: out, place: None }))
 }
 
 /// Points all pattern copies of a whole run may hold together (Rust memory, outside the Lua

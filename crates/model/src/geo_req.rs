@@ -87,6 +87,9 @@ pub struct GeoMeta {
     pub void: bool,
     /// Semantic IFC class; only a solid takes one (a mass lowering is then refused).
     pub ifc: Option<crate::SolidIfc>,
+    /// Rigid placement of the whole form: points, sections and heights are then in this frame,
+    /// and its origin height is above the level.
+    pub frame: Option<Frame>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -402,6 +405,10 @@ fn solid_plan(
     what: &str,
 ) -> Result<GeoPlan, Error> {
     gsolid::validate(&form).map_err(|e| Error::Degenerate(format!("{what}: {e}")))?;
+    let frame = match &meta.frame {
+        Some(p) => Frame { o: p.at(frame.o), x: p.dir(frame.x), y: p.dir(frame.y), z: p.dir(frame.z) },
+        None => frame,
+    };
     let spec = SolidSpec {
         level,
         name: meta.name.clone(),
@@ -428,6 +435,9 @@ fn mass_plan(
             c.class
         ));
     }
+    if meta.frame.is_some() {
+        return invalid(format!("{what}: a form of {} sections cannot be turned yet", sections.len()));
+    }
     elevation(db, level)?;
     let spec = MassSpec {
         level,
@@ -453,6 +463,9 @@ fn plan_sweep(db: &Connection, r: &SweepReq) -> Result<GeoPlan, Error> {
         return invalid("sweep: end scale must be in (0, 100]");
     }
     let profile = section_of(&r.profile)?;
+    if r.meta.frame.is_some() && !matches!(r.path, PathReq::Points { .. } | PathReq::Curve { .. }) {
+        return invalid("sweep: a path taken from an element cannot be turned");
+    }
     let p = resolve(db, &r.path, r.meta.level)?;
     let (twisted, scaled) = (r.twist.abs() > 1e-12, (r.scale - 1.0).abs() > 1e-12);
     if (twisted || scaled) && !profile.holes.is_empty() {
@@ -463,7 +476,7 @@ fn plan_sweep(db: &Connection, r: &SweepReq) -> Result<GeoPlan, Error> {
     }
     let st = &r.style;
     let styled = st.frame.is_some() || st.roll != 0.0 || st.ease || st.role != Role::Generic;
-    if twisted && !styled && p.path.smooth.is_none() && vertical(&p.path) {
+    if twisted && !styled && r.meta.frame.is_none() && p.path.smooth.is_none() && vertical(&p.path) {
         return twisted_sweep(db, r, p, &profile.outer);
     }
     if twisted || styled || p.path.smooth.is_some() {

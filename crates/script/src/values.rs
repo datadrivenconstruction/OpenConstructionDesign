@@ -328,6 +328,12 @@ impl Mat {
             && self.t.finite()
     }
 
+    /// No rotation at all.
+    pub fn is_move(&self) -> bool {
+        let x = V3::new(1.0, 0.0, 0.0);
+        self.keeps_up() && self.dir(x).sub(x).len() < 1e-9
+    }
+
     /// Rotation about the vertical axis only (plan arcs stay arcs).
     pub fn keeps_up(&self) -> bool {
         self.dir(UP).sub(UP).len() < 1e-9
@@ -536,10 +542,13 @@ pub(crate) enum Shape {
         path: PathV,
         twist: f64,
         scale: f64,
+        /// Set by a tilting turn: `path` stays as written and the whole sweep is placed by it.
+        place: Option<Mat>,
     },
-    /// Horizontal sections at their points, x along +x.
+    /// Sections at their points, x along +x, stacked along z; `place` turns them as one body.
     Loft {
         secs: Vec<(Profile, V3)>,
+        place: Option<Mat>,
     },
     /// Profile points (r, z): r from the axis along `x`, z along the axis from `a` to `b`;
     /// turned `angle` about the axis.
@@ -572,7 +581,7 @@ impl FormV {
         1 + match &self.0 {
             Shape::Extrude { prof, .. } => profile_points(prof),
             Shape::Sweep { prof, path, .. } => profile_points(prof) + path.pts.len(),
-            Shape::Loft { secs } => secs.iter().map(|(p, _)| 1 + profile_points(p)).sum(),
+            Shape::Loft { secs, .. } => secs.iter().map(|(p, _)| 1 + profile_points(p)).sum(),
             Shape::Revolve { prof, .. } => profile_points(prof),
         }
     }
@@ -589,34 +598,31 @@ impl FormV {
                 z: m.dir(*z),
                 len: *len,
             },
-            Shape::Sweep { prof, path, twist, scale } => {
-                if !m.keeps_up() && path.bulges.iter().any(|b| *b != 0.0) {
-                    return Err("transform: a path with arcs turns about the vertical only".into());
+            // a yaw or a move goes into the points; a tilt cannot (path arcs are plan arcs and
+            // the profile stands by "up"), so it is kept as the placement of the whole body
+            Shape::Sweep { prof, path, twist, scale, place } => {
+                let place = match place {
+                    None if m.keeps_up() => None,
+                    Some(at) => Some(m.then(at)),
+                    None => Some(*m),
+                };
+                let mut path = path.clone();
+                if place.is_none() {
+                    path.pts.iter_mut().for_each(|p| *p = m.point(*p));
                 }
-                Shape::Sweep {
-                    twist: *twist,
-                    scale: *scale,
-                    prof: prof.clone(),
-                    path: PathV {
-                        pts: path.pts.iter().map(|p| m.point(*p)).collect(),
-                        ..path.clone()
-                    },
-                }
+                Shape::Sweep { prof: prof.clone(), path, twist: *twist, scale: *scale, place }
             }
-            Shape::Loft { secs } => {
-                if m.dir(V3::new(1.0, 0.0, 0.0))
-                    .sub(V3::new(1.0, 0.0, 0.0))
-                    .len()
-                    > 1e-9
-                {
-                    return Err("transform: a loft can only be moved, not rotated".into());
-                }
-                Shape::Loft {
-                    secs: secs
-                        .iter()
-                        .map(|(p, at)| (p.clone(), m.point(*at)))
-                        .collect(),
-                }
+            Shape::Loft { secs, place } => {
+                let place = match place {
+                    None if m.is_move() => None,
+                    Some(at) => Some(m.then(at)),
+                    None => Some(*m),
+                };
+                let secs = secs
+                    .iter()
+                    .map(|(p, at)| (p.clone(), if place.is_none() { m.point(*at) } else { *at }))
+                    .collect();
+                Shape::Loft { secs, place }
             }
             Shape::Revolve { prof, a, b, x, angle } => Shape::Revolve {
                 prof: prof.clone(),
@@ -632,15 +638,19 @@ impl FormV {
     pub fn ends(&self) -> (V3, V3) {
         match &self.0 {
             Shape::Extrude { o, z, len, .. } => (*o, o.add(z.scale(*len))),
-            Shape::Sweep { path, .. } => {
+            Shape::Sweep { path, place, .. } => {
                 let last = if path.closed {
                     path.pts[0]
                 } else {
                     *path.pts.last().unwrap_or(&path.pts[0])
                 };
-                (path.pts[0], last)
+                let at = place.unwrap_or(Mat::ID);
+                (at.point(path.pts[0]), at.point(last))
             }
-            Shape::Loft { secs } => (secs[0].1, secs[secs.len() - 1].1),
+            Shape::Loft { secs, place } => {
+                let at = place.unwrap_or(Mat::ID);
+                (at.point(secs[0].1), at.point(secs[secs.len() - 1].1))
+            }
             Shape::Revolve { a, b, .. } => (*a, *b),
         }
     }

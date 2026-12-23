@@ -611,6 +611,17 @@
           "additionalProperties": false,
           "description": "`twist`: total turn of the profile from start to end; `scale`: profile scale at the path end (1 = none), linear along the path. Both need an open path and a plain profile.",
           "properties": {
+            "frame": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Frame"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rigid placement: the path points are then in this frame and the profile rides them there, so a sweep with arcs can stand in any plane. Point paths only."
+            },
             "kind": {
               "enum": [
                 "sweep"
