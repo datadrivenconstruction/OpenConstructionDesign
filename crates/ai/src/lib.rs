@@ -12,6 +12,7 @@ pub use cut::cut_json;
 pub mod egress;
 pub mod fake;
 pub mod gateway;
+pub mod family_check;
 pub mod family_draft;
 pub mod family_quick;
 pub mod family_repair;

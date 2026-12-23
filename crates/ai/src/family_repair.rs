@@ -303,9 +303,8 @@ impl RepairState {
     /// A local repair of a refused text, when one passes: kept for `load_family` by draft id, with
     /// every change named. Nothing is applied until that call.
     pub fn offer(&mut self, text: &str) -> Option<J> {
-        use ddc_geom::component::{parts, repair, validate};
-        let fixed = repair::repair(&parts::embed(text));
-        if fixed.notes.is_empty() || !validate::validate(&fixed.text, &validate::Limits::default()).ok {
+        let fixed = repaired(text)?;
+        if !crate::family_check::report(&fixed.text).ok {
             return None;
         }
         let id = family_name(&fixed.text);
@@ -318,6 +317,26 @@ impl RepairState {
         }))
     }
 
+    /// The text `draft` would check for these arguments: a patch applied to its base.
+    pub fn text_of(&self, args: &J, project: &dyn Fn(&str) -> Option<String>) -> Result<String, String> {
+        let Some(p) = args.get("patch") else {
+            return args["text"].as_str().map(str::to_string).ok_or_else(|| "family_draft needs text, or patch".into());
+        };
+        let base = match args["text"].as_str() {
+            Some(t) => t.to_string(),
+            None => {
+                let fam = args["base_family"].as_str();
+                // a text of another family is never the base
+                self.text
+                    .clone()
+                    .filter(|t| fam.is_none_or(|n| family_name(t) == n))
+                    .or_else(|| fam.and_then(project))
+            }
+                .ok_or("patch edits the last family_draft text or base_family; send text first")?,
+        };
+        apply_patch(&base, p)
+    }
+
     pub fn drafted(&self, id: &str) -> Option<&str> {
         self.good.as_ref().filter(|g| g.0 == id).map(|g| g.1.as_str())
     }
@@ -328,31 +347,9 @@ impl RepairState {
         args: &J,
         project: &dyn Fn(&str) -> Option<String>,
     ) -> Result<Drafted, String> {
-        let patched;
-        let args = match args.get("patch") {
-            Some(p) => {
-                let base = match args["text"].as_str() {
-                    Some(t) => t.to_string(),
-                    None => {
-                        let fam = args["base_family"].as_str();
-                        // a text of another family is never the base
-                        self.text
-                            .clone()
-                            .filter(|t| fam.is_none_or(|n| family_name(t) == n))
-                            .or_else(|| fam.and_then(project))
-                    }
-                        .ok_or("patch edits the last family_draft text or base_family; send text first")?,
-                };
-                let mut a = args.clone();
-                a["text"] = J::String(apply_patch(&base, p)?);
-                patched = a;
-                &patched
-            }
-            None => args,
-        };
-        if args["text"].as_str().is_none() {
-            return Err("family_draft needs text, or patch".into());
-        }
+        let mut with_text = args.clone();
+        with_text["text"] = J::String(self.text_of(args, project)?);
+        let args = &with_text;
         self.text = args["text"].as_str().map(str::to_string);
         match draft(args, project) {
             Ok(d) => {
@@ -376,6 +373,13 @@ impl RepairState {
             Err(other) => Err(other.wire()),
         }
     }
+}
+
+/// The local repair of a refused text, when it changes anything.
+pub fn repaired(text: &str) -> Option<ddc_geom::component::repair::Repaired> {
+    use ddc_geom::component::{parts, repair};
+    let fixed = repair::repair(&parts::embed(text));
+    (!fixed.notes.is_empty()).then_some(fixed)
 }
 
 fn family_name(text: &str) -> String {

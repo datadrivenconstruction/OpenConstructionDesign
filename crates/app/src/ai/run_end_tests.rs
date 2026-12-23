@@ -569,3 +569,34 @@ fn a_wrong_rule_in_run_checks_is_answered_and_the_turn_goes_on() {
     let log = ed.model.audit_list(0, 1000).unwrap();
     assert!(log.iter().any(|(_, _, e)| e.event == "turn" && e.status == "ok"), "{log:?}");
 }
+
+/// The browser's loop: nothing may check in place there, so a draft that arrives was checked a
+/// step a frame before the call ran.
+#[test]
+fn a_family_draft_in_the_browser_waits_for_the_stepped_check() {
+    let turns = vec![call("family_draft", json!({"text": DESK})), say("drafted")];
+    let mut ed = editor();
+    let cfg = crate::ai::session::SessionCfg {
+        provider: ScriptedProvider::new(turns),
+        profile: ddc_ai::fake::profile(),
+        limits: ddc_ai::Limits::default(),
+        session: "stepped-draft".into(),
+        allow_snapshots: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        extra_generators: vec![],
+        extra_rules: vec![],
+        keep_text: false,
+        confirm_ttl: crate::ai::session::CONFIRM_TTL,
+        target: ddc_ai::catalog::Target::Main,
+        auto_replan: false,
+    };
+    let wait = Duration::from_secs(120);
+    let view = crate::ai::headless::plain_view(&ed);
+    let mut s = crate::ai::session::UiSession::start_stepped(&ed, cfg, view.clone()).unwrap();
+    assert!(s.wait_idle(&mut ed, wait));
+    let mut drafts = 0;
+    let done = crate::ai::headless::drive_turn(&mut s, &mut ed, "make a desk".into(), view, wait, &mut |e| {
+        drafts += usize::from(matches!(e, crate::ai::session::UiEvent::FamilyDraft { .. }));
+        true
+    });
+    assert!(done.is_ok() && drafts == 1, "{drafts}");
+}
