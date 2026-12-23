@@ -333,14 +333,32 @@ fn meet(a: &[V2], b: &[V2]) -> bool {
         let u = if d.len() > 0.0 { ((p - s).dot(d) / d.dot(d)).clamp(0.0, 1.0) } else { 0.0 };
         (p - v2(s.x + d.x * u, s.y + d.y * u)).len() < 1e-7
     };
-    let edge = |p: &[V2], i: usize| (p[i], p[(i + 1) % p.len()]);
-    (0..a.len()).any(|i| {
-        let (s, t) = edge(a, i);
-        (0..b.len()).any(|j| {
-            let (u, v) = edge(b, j);
+    // edges of both rings by their left end: only pairs whose x ranges overlap are compared
+    let mut edges: Vec<(f64, f64, V2, V2, bool)> = [(a, false), (b, true)]
+        .into_iter()
+        .flat_map(|(p, second)| {
+            (0..p.len()).map(move |i| {
+                let (s, t) = (p[i], p[(i + 1) % p.len()]);
+                (s.x.min(t.x) - 1e-7, s.x.max(t.x) + 1e-7, s, t, second)
+            })
+        })
+        .collect();
+    edges.sort_by(|x, y| x.0.total_cmp(&y.0));
+    let mut open: [Vec<(f64, f64, V2, V2, bool)>; 2] = [vec![], vec![]];
+    edges.into_iter().any(|e| {
+        let (lo, _, s, t, second) = e;
+        // a cancelled build is not a fit
+        if crate::cancel::requested() {
+            return true;
+        }
+        let other = &mut open[usize::from(!second)];
+        other.retain(|o| o.1 >= lo);
+        let hit = other.iter().any(|&(.., u, v, _)| {
             let across = cross(s, t, u) * cross(s, t, v) < 0.0 && cross(u, v, s) * cross(u, v, t) < 0.0;
             across || near(s, u, v) || near(u, s, t)
-        })
+        });
+        open[usize::from(second)].push(e);
+        hit
     })
 }
 
@@ -2624,5 +2642,27 @@ impl Family {
             out.push(Copies { env, body, skin, bare, plain: plain_rod, note, tfs });
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod meet_tests {
+    use super::*;
+
+    fn circle(r: f64, n: usize) -> Vec<V2> {
+        (0..n)
+            .map(|i| {
+                let a = i as f64 / n as f64 * std::f64::consts::TAU;
+                v2(r * a.cos(), r * a.sin())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn long_outlines_are_compared_quickly() {
+        let t = std::time::Instant::now();
+        assert!(!meet(&circle(10.0, 100_000), &circle(5.0, 100_000)));
+        assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+        assert!(meet(&circle(10.0, 1000), &circle(10.0, 1000)));
     }
 }

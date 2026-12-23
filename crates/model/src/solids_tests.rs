@@ -778,3 +778,20 @@ fn forty_thousand_equal_stones_are_computed_once() {
         let _ = writeln!(std::io::stderr(), "40000 {what} stones: first body {one:?}, the rest {:?}, {triangles} triangles each", t.elapsed());
     }
 }
+
+/// The copy for an earlier release holds sharp bodies, and their quantities.
+#[test]
+fn a_release_copy_recomputes_the_quantities_of_chamfered_solids() {
+    let out = std::env::temp_dir().join(format!("ddc_edged_release_{}.ddc", std::process::id()));
+    let _ = std::fs::remove_file(&out);
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let mut s = boxy(level, rect(0.0, 0.0, 1.0, 1.0), 0.0, 1.0, false);
+    let edges = ddc_geom::gsolid::EdgeCut { chamfer: true, size: 0.1, top: true, bottom: false, sides: false, along: None };
+    s.form = Form::Edged { profile: Section::polygon(rect(0.0, 0.0, 1.0, 1.0)), start: 0.0, end: 1.0, edges };
+    m.add_solid(&s).unwrap();
+    m.save_for_release(&out, "1.7").unwrap();
+    let v: f64 = rusqlite::Connection::open(&out).unwrap().query_row("SELECT volume FROM solid_qty", [], |r| r.get(0)).unwrap();
+    assert!((v - 1.0).abs() < 1e-9, "{v}");
+    let _ = std::fs::remove_file(&out);
+}

@@ -269,3 +269,18 @@ fn a_script_with_walls_is_not_built_a_second_time() {
         assert_eq!(walls(), 1);
     }
 }
+
+#[test]
+fn a_mistyped_param_is_an_error_also_when_a_script_is_unchanged() {
+    let d = tmp("typo");
+    let a = script(&d, "a.lua", &rows(&["a1"], 0.0));
+    let b = script(&d, "b.lua", &rows(&["b1"], 4.0));
+    let out = d.join("m.ddc");
+    let args = ["run", "--new", s(&a), s(&b), "--out", s(&out), "--update"];
+    assert_eq!(run(&args).0, 0);
+    let mut typo = args.to_vec();
+    typo.extend(["--param", "widht=2"]);
+    let o = ddc(&typo);
+    assert_ne!(o.status.code(), Some(0), "{}", text(&o));
+    assert!(text(&o).contains("is not a parameter of any of the scripts"), "{}", text(&o));
+}
