@@ -211,7 +211,7 @@ impl RuleCheck {
                 None => {
                     let k = f.resolve(&p.0, &p.1).map_or((false, true), |r| {
                         let found = check(f, &r);
-                        let broken = found.iter().any(|b| !b.unmeasured);
+                        let broken = !found.is_empty();
                         (broken, !broken && !found.is_empty())
                     });
                     known.push((i, k.0, k.1));

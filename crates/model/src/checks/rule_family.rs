@@ -83,8 +83,7 @@ fn measure(input: &RuleInput) -> Vec<String> {
     }
 }
 
-const VALS: &str = "SELECT ctype, (comp.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw \
-JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=comp.host_wall), '')) FROM comp WHERE id=?1";
+const VALS: &str = "SELECT ctype, comp.vals FROM comp WHERE id=?1";
 
 /// Family text, type values and the values instance `id` is built from, the host's included.
 /// None when the values do not read: the build reports that.

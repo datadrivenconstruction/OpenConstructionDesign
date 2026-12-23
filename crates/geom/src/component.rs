@@ -1499,7 +1499,7 @@ impl Family {
                     if let Some(g) = &made.group {
                         f.ext.groups.push(repeat::group(g).map_err(&pe)?);
                     }
-                    t.rod_r = Some(made.radius);
+                    let _ = made.radius;
                 }
                 f.body_threads.push((target, t));
             } else {
