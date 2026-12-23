@@ -569,8 +569,23 @@ impl WallTool {
         }
         // on the held axis a nearest-on-line answer would be projected off its line: it stays out
         self.aim_axis(p, frame);
-        if self.ortho_axis.is_some() {
+        if let (Some(ax), Some(f)) = (self.ortho_axis, self.last.from_xy()) {
             self.snaps.retain(|s| !crate::angle_aid::on_line(s.kind));
+            // a guide is kept only where the axis crosses it within reach, so the point lies on both
+            let (at, reach) = (crate::angle_aid::project(f, ax, p), self.radius);
+            self.snaps.retain_mut(|s| {
+                if !(s.kind.slides() && crate::angle_aid::binding(s.kind)) {
+                    return true;
+                }
+                let cross = crate::angle_aid::guide_cross(f, ax, s.kind, s.p);
+                match cross.filter(|q| (*q - at).len() <= reach) {
+                    Some(q) => {
+                        s.p = q;
+                        true
+                    }
+                    None => false,
+                }
+            });
         }
         self.snaps = self.profile.gate(std::mem::take(&mut self.snaps));
         self.hold_best(p);

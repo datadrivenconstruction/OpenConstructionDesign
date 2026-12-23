@@ -210,6 +210,17 @@ pub fn project(from: V2, axis: V2, p: V2) -> V2 {
     from + axis * (p - from).dot(axis)
 }
 
+/// Where the locked axis crosses the alignment guide through `p`; None for a guide without a
+/// crossing or of a shape not known from its point.
+pub fn guide_cross(from: V2, axis: V2, kind: SnapKind, p: V2) -> Option<V2> {
+    let t = match kind {
+        SnapKind::AlignX if axis.x.abs() > 1e-9 => (p.x - from.x) / axis.x,
+        SnapKind::AlignY if axis.y.abs() > 1e-9 => (p.y - from.y) / axis.y,
+        _ => return None,
+    };
+    Some(from + axis * t)
+}
+
 /// What a drag holds between two moves: the axis of the lock and the ray of the step pull.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Aim {
@@ -269,7 +280,9 @@ pub fn step_candidate(
             let target = b + ((a - b) / unit).round() * unit;
             let dev = between(a, target).to_degrees();
             let skew = !right_angle(target - b);
-            let tol = if skew { step_deg / 2.0 } else { AXIS_TOL_DEG.max(step_deg / 2.0) };
+            // a fine step keeps its own rays next to the axis within reach
+            let axis_tol = AXIS_TOL_DEG.min(step_deg * 2.0 / 3.0).max(step_deg / 2.0);
+            let tol = if skew { step_deg / 2.0 } else { axis_tol };
             let score = dev / tol;
             if score <= 1.0 + 1e-9 && best.is_none_or(|(k, s, ..)| (skew, score) < (k, s)) {
                 best = Some((skew, score, target, tol));
@@ -484,6 +497,24 @@ mod tests {
         // exact on a project axis
         let (s, _) = pull(from + v2(5.0, 0.01), &[], 90.0).unwrap();
         assert_eq!(s.p, v2(6.0, 1.0));
+    }
+
+    #[test]
+    fn a_five_degree_step_keeps_its_rays_next_to_the_axis() {
+        let from = v2(0.0, 0.0);
+        for (at, want) in [(1.0, 0), (4.9, 5), (10.0, 10)] {
+            let (s, _) = step_candidate(from, deg(at) * 4.0, &[], 5.0, 0.1, 0.0, None).unwrap();
+            assert_eq!(s.kind, SnapKind::Angle(want), "{at}");
+        }
+        assert!(step_candidate(from, deg(5.0) * 4.0, &[], 0.0, 0.1, 0.0, None).is_none());
+    }
+
+    #[test]
+    fn a_locked_axis_meets_a_guide_where_they_cross() {
+        let (from, ax) = (v2(1.0, 1.0), deg(30.0));
+        let q = guide_cross(from, ax, SnapKind::AlignX, v2(3.0, 9.0)).unwrap();
+        assert!((q.x - 3.0).abs() < 1e-9 && ((q - from).y - 2.0 * 30f64.to_radians().tan()).abs() < 1e-9, "{q:?}");
+        assert!(guide_cross(from, v2(1.0, 0.0), SnapKind::AlignY, v2(9.0, 3.0)).is_none());
     }
 
     #[test]
