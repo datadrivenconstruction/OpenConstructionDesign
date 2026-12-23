@@ -601,8 +601,13 @@ pub(super) fn brace_frame_of(
     };
     let td = take_down(m, &loads);
     let ext = wind::Ext::of(&td);
-    let Found { braces, walls, doors, notes } = match rect {
-        Some(r) => core(&td, r)?,
+    let Found {
+        braces,
+        walls,
+        doors,
+        notes,
+    } = match rect {
+        Some(r) => core(&td, r).map_err(|why| lost_first(&td.notes, why))?,
         None => stiffen(m, &td, pattern).map_err(|why| lost_first(&td.notes, why))?,
     };
     if braces.is_empty() && walls.is_empty() {

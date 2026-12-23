@@ -1357,8 +1357,9 @@ fn listed(mut ids: Vec<String>) -> String {
 }
 
 /// Why the model says that a floor without supports lies on the soil: the terrain reaches all of
-/// it, or a foundation slab is under it.
-fn on_soil(m: &Model, d: &Deck, z: &HashMap<i64, f64>) -> Option<&'static str> {
+/// it, or a foundation slab is under it. Over a lower storey (`low` false) terrain far above the
+/// floor proves nothing: it may not be excavated in the model.
+fn on_soil(m: &Model, d: &Deck, z: &HashMap<i64, f64>, low: bool) -> Option<&'static str> {
     let ring = d.rings.first()?;
     d.slab?;
     let n = ring.len() as f64;
@@ -1366,18 +1367,16 @@ fn on_soil(m: &Model, d: &Deck, z: &HashMap<i64, f64>) -> Option<&'static str> {
         .iter()
         .fold((0.0, 0.0), |a, p| (a.0 + p.0 / n, a.1 + p.1 / n));
     let under = d.top - d.thick;
-    if ring
-        .iter()
-        .copied()
-        .chain([mid])
-        .all(|p| ground(m, p).is_some_and(|g| under <= g + 0.6))
-    {
+    let points: Vec<(f64, f64)> = ring.iter().copied().chain([mid]).collect();
+    let touches = |g: f64| under <= g + 0.6 && (low || under >= g - 0.6);
+    if points.iter().all(|p| ground(m, *p).is_some_and(touches)) {
         return Some("the terrain reaches it");
     }
     let rafts = sql_rows(m, "SELECT id FROM raft", |r| r.get::<_, i64>(0));
     let rests = rafts.into_iter().filter_map(|id| m.raft(id).ok()).any(|r| {
         let top = z.get(&r.level).copied().unwrap_or(0.0) + r.top_offset;
-        (-0.6..=0.6).contains(&(under - top)) && at_plan(std::slice::from_ref(&r.ring), mid, 0.05)
+        let on = |p: &(f64, f64)| at_plan(std::slice::from_ref(&r.ring), *p, 0.3);
+        (-0.6..=0.6).contains(&(under - top)) && points.iter().all(on)
     });
     rests.then_some("it lies on a foundation slab")
 }
@@ -1412,7 +1411,7 @@ fn lost_decks(m: &Model, units: &[Unit], decks: &[Deck]) -> Vec<String> {
         if low && d.top <= foot + 0.6 {
             continue;
         }
-        let why = on_soil(m, d, &levels)
+        let why = on_soil(m, d, &levels, low)
             .or((low && d.top <= foot + 1.5).then_some("no storey is under it"));
         if let Some(why) = why {
             out.push(format!("{} rests on the ground ({why}): its {kn:.0} kN go into no column, wall or footing.", d.name));
@@ -2299,5 +2298,26 @@ mod tests {
             Err(why) => why,
         };
         assert!(said.contains("LOAD NOT CARRIED: slab:"), "{said}");
+    }
+
+    #[test]
+    fn terrain_high_above_a_floor_over_a_basement_does_not_ground_it() {
+        let (mut m, l0, _, c) = model();
+        m.add_level("Basement", -3.0).unwrap();
+        col(&mut m, l0, c, (-10.0, 0.0), 3.5);
+        floor(&mut m, l0, [0.0, 6.0], [0.0, 6.0]);
+        // terrain not excavated, 1.7 m above the underside
+        let points = [(-1.0, -1.0), (7.0, -1.0), (7.0, 7.0), (-1.0, 7.0)].map(|p| (p.0, p.1, 1.5));
+        let hill = ddc_model::TopoSpec {
+            name: "hill".into(),
+            thickness: 1.0,
+            material: "Soil".into(),
+            points: points.to_vec(),
+            breaklines: vec![],
+            boundary: vec![],
+        };
+        m.add_toposolid(&hill).unwrap();
+        let td = take_down(&m, &Loads::default());
+        assert!(said(&td, "LOAD NOT CARRIED: slab:"), "{:?}", td.notes);
     }
 }
