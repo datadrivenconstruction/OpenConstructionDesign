@@ -4622,6 +4622,8 @@
 "sheets.new.empty_hint": "d94bbed0",
 "sheets.paper.warn_off_frame": "e6a13413",
 "sheets.paper.warn_off_frame_none": "eaf407a7",
+"sheets.paper.warn_off_stamp": "9fcc1e08",
+"sheets.paper.warn_off_stamp_none": "1f8d290a",
 "sheets.print.dwg": "860d1a44",
 "sheets.print.dwg.none": "ab71178a",
 "sheets.print.dwg.tip": "f93d77c4",

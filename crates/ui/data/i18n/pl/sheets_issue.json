@@ -80,6 +80,8 @@
  "sheets.paper.warn_clipped": "„{title}”: tekst obcięty w wierszach: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": ramka arkusza obcina widok w skali 1:{scale} na {paper}. Mieści się w ramce przy: {fit}",
  "sheets.paper.warn_off_frame_none": "\"{title}\": ramka arkusza obcina widok w skali 1:{scale} na {paper}. Nie mieści się w żadnej skali ani formacie z listy",
+ "sheets.paper.warn_off_stamp": "\"{title}\": tabelka rysunkowa zasłania go w skali 1:{scale} na {paper}. Mieści się w ramce przy: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": tabelka rysunkowa zasłania go w skali 1:{scale} na {paper}. Nie mieści się w żadnej skali ani formacie z listy",
  "sheets.paper.warn_heavy": "„{title}”: model zbyt duży dla jednego widoku; obiekty pominięte lub niezasłaniające tego, co za nimi: {n}",
  "sheets.paper.warn_revisions": "Starsze rewizje niewyświetlone: {n}",
  "sheets.print.hint": "Pola: {number}, {name}",

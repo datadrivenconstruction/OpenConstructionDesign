@@ -80,6 +80,8 @@
  "sheets.paper.warn_clipped": "«{title}»: жолдардағы мәтін кесілді: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": {paper} парағында 1:{scale} масштабында жақтау оны қиып тастайды. Жақтауға сыяды: {fit}",
  "sheets.paper.warn_off_frame_none": "\"{title}\": {paper} парағында 1:{scale} масштабында жақтау оны қиып тастайды. Тізімдегі бірде-бір масштабқа не қағазға сыймайды",
+ "sheets.paper.warn_off_stamp": "\"{title}\": {paper} бетінде 1:{scale} масштабында негізгі жазу оны жауып тұр. Жақтауға сыяды: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} бетінде 1:{scale} масштабында негізгі жазу оны жауып тұр. Тізімдегі бірде-бір масштабқа не қағазға сыймайды",
  "sheets.paper.warn_heavy": "«{title}»: модель бір көрініс үшін тым үлкен; сызылмаған немесе артындағыны жасырмайтын нысандар: {n}",
  "sheets.paper.warn_revisions": "Көрсетілмеген ескі ревизиялар: {n}",
  "sheets.print.hint": "Өрістер: {number}, {name}",

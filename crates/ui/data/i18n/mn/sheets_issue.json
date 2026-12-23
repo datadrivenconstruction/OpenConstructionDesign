@@ -80,6 +80,8 @@
  "sheets.paper.warn_clipped": "“{title}”: мөрөнд текст тасарсан: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": {paper} хуудсанд 1:{scale} масштабаар хүрээ таслана. Хүрээнд багтах нь: {fit}",
  "sheets.paper.warn_off_frame_none": "\"{title}\": {paper} хуудсанд 1:{scale} масштабаар хүрээ таслана. Жагсаалтын ямар ч масштаб, цаасанд багтахгүй",
+ "sheets.paper.warn_off_stamp": "\"{title}\": {paper} дээр 1:{scale} масштабт гарчгийн хүснэгт үүнийг халхална. Хүрээнд багтах нь: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} дээр 1:{scale} масштабт гарчгийн хүснэгт үүнийг халхална. Жагсаалтын ямар ч масштаб, цаасанд багтахгүй",
  "sheets.paper.warn_heavy": "“{title}”: загвар нэг харагдацад хэт том; зурагдаагүй эсвэл ард байгааг халхлахгүй объект: {n}",
  "sheets.paper.warn_revisions": "Хуучин засварууд харуулаагүй: {n}",
  "sheets.print.hint": "Талбарууд: {number}, {name}",

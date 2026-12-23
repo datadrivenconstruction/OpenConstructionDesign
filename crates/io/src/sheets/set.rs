@@ -1382,7 +1382,7 @@ const REV_ROW: f64 = 8.0;
 /// A proposed scale or paper keeps this much to spare, mm: the estimate is not a composition.
 const SPARE: f64 = 2.0;
 
-/// The warning for view `k` when the frame or the title block cuts it: the largest scale that
+/// The warning for view `k` when the frame cuts it or the title block covers it: the largest scale that
 /// holds it on this paper and the smallest paper that holds it at this scale, if any does.
 #[allow(clippy::too_many_arguments)]
 fn off_frame(
@@ -1398,15 +1398,11 @@ fn off_frame(
     let here = area(dr.width, dr.height);
     let (f, mut st) = (here.frame, here.stamp);
     st[3] += over;
-    let cut = |q: [f64; 4]| {
-        q[0] < f[0] - 1.0
-            || q[1] < f[1] - 1.0
-            || q[2] > f[2] + 1.0
-            || q[3] > f[3] + 1.0
-            || (q[2] > st[0] + 1.0 && q[1] < st[3] - 1.0 && q[0] < st[2] - 1.0 && q[3] > st[1] + 1.0)
-    };
+    let off = |q: [f64; 4]| q[0] < f[0] - 1.0 || q[1] < f[1] - 1.0 || q[2] > f[2] + 1.0 || q[3] > f[3] + 1.0;
+    let under = |q: [f64; 4]| q[2] > st[0] + 1.0 && q[1] < st[3] - 1.0 && q[0] < st[2] - 1.0 && q[3] > st[1] + 1.0;
     let boxes: Vec<[f64; 4]> = dr.marks.iter().filter(|m| m.0 == Some(k)).map(|m| super::dset::mark_box(&m.1)).collect();
-    if !boxes.iter().any(|&q| cut(q)) {
+    let framed = boxes.iter().any(|&q| off(q));
+    if !framed && !boxes.iter().any(|&q| under(q)) {
         return None;
     }
     let b = boxes.into_iter().reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
@@ -1434,7 +1430,12 @@ fn off_frame(
         .min_by(|a, b| (a.1 .0 * a.1 .1).total_cmp(&(b.1 .0 * b.1 .1)))
         .map(|p| p.0);
     let fits: Vec<String> = scale.map(|d| format!("1:{d:.0}")).into_iter().chain(paper).collect();
-    let key = if fits.is_empty() { "sheets.paper.warn_off_frame_none" } else { "sheets.paper.warn_off_frame" };
+    let key = match (framed, fits.is_empty()) {
+        (true, false) => "sheets.paper.warn_off_frame",
+        (true, true) => "sheets.paper.warn_off_frame_none",
+        (false, false) => "sheets.paper.warn_off_stamp",
+        (false, true) => "sheets.paper.warn_off_stamp_none",
+    };
     Some(
         (ctx.text)(key)
             .replace("{title}", &v.title)

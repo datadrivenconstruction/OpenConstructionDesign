@@ -80,6 +80,8 @@
  "sheets.paper.warn_clipped": "„{title}”: text tăiat în rânduri: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": chenarul planșei o taie la 1:{scale} pe {paper}. Încape în chenar la: {fit}",
  "sheets.paper.warn_off_frame_none": "\"{title}\": chenarul planșei o taie la 1:{scale} pe {paper}. Nicio scară sau hârtie din listă nu îl cuprinde",
+ "sheets.paper.warn_off_stamp": "\"{title}\": cartușul îl acoperă la 1:{scale} pe {paper}. Încape în chenar la: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": cartușul îl acoperă la 1:{scale} pe {paper}. Nicio scară sau hârtie din listă nu îl cuprinde",
  "sheets.paper.warn_heavy": "„{title}”: model prea mare pentru o singură vedere; obiecte omise sau care nu ascund ce se află în spate: {n}",
  "sheets.paper.warn_revisions": "Revizii mai vechi nearătate: {n}",
  "sheets.print.hint": "Câmpuri: {number}, {name}",

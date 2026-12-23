@@ -80,6 +80,8 @@
  "sheets.paper.warn_clipped": "\"{title}\": tekst in rijen afgekapt: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": het bladkader snijdt de tekening af op 1:{scale} op {paper}. Past in het kader bij: {fit}",
  "sheets.paper.warn_off_frame_none": "\"{title}\": het bladkader snijdt de tekening af op 1:{scale} op {paper}. Geen van de genoemde schalen of papierformaten kan het bevatten",
+ "sheets.paper.warn_off_stamp": "\"{title}\": het titelblok dekt het af bij 1:{scale} op {paper}. Past in het kader bij: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": het titelblok dekt het af bij 1:{scale} op {paper}. Geen van de genoemde schalen of papierformaten kan het bevatten",
  "sheets.paper.warn_heavy": "\"{title}\": model te groot voor één aanzicht; objecten die ontbreken of niet verbergen wat erachter ligt: {n}",
  "sheets.paper.warn_revisions": "Oudere revisies niet getoond: {n}",
  "sheets.print.hint": "Velden: {number}, {name}",

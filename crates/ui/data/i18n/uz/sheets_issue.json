@@ -80,6 +80,8 @@
  "sheets.paper.warn_clipped": "\"{title}\": qatorlardagi matn kesilgan: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": {paper} varagʻida 1:{scale} masshtabda ramka uni kesib qoʻyadi. Ramkaga sigʻadi: {fit}",
  "sheets.paper.warn_off_frame_none": "\"{title}\": {paper} varagʻida 1:{scale} masshtabda ramka uni kesib qoʻyadi. Roʻyxatdagi hech bir masshtab yoki qogʻozga sigʻmaydi",
+ "sheets.paper.warn_off_stamp": "\"{title}\": {paper} varagʻida 1:{scale} masshtabda asosiy yozuv uni yopib turadi. Ramkaga sigʻadi: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} varagʻida 1:{scale} masshtabda asosiy yozuv uni yopib turadi. Roʻyxatdagi hech bir masshtab yoki qogʻozga sigʻmaydi",
  "sheets.paper.warn_heavy": "\"{title}\": model bitta ko‘rinish uchun juda katta; chizilmagan yoki orqasidagini yashirmaydigan obyektlar: {n}",
  "sheets.paper.warn_revisions": "Ko'rsatilmagan eski reviziyalar: {n}",
  "sheets.print.hint": "Maydonlar: {number}, {name}",

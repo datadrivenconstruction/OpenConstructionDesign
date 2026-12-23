@@ -80,6 +80,8 @@
  "sheets.paper.warn_clipped": "\"{title}\": κείμενο περικομμένο σε γραμμές: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": το πλαίσιο του φύλλου το κόβει σε 1:{scale} σε {paper}. Χωρά στο πλαίσιο με: {fit}",
  "sheets.paper.warn_off_frame_none": "\"{title}\": το πλαίσιο του φύλλου το κόβει σε 1:{scale} σε {paper}. Καμία κλίμακα ή χαρτί της λίστας δεν το χωρά",
+ "sheets.paper.warn_off_stamp": "\"{title}\": η πινακίδα το καλύπτει σε 1:{scale} στο {paper}. Χωρά στο πλαίσιο με: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": η πινακίδα το καλύπτει σε 1:{scale} στο {paper}. Καμία κλίμακα ή χαρτί της λίστας δεν το χωρά",
  "sheets.paper.warn_heavy": "\"{title}\": το μοντέλο είναι πολύ μεγάλο για μία όψη· αντικείμενα που λείπουν ή δεν κρύβουν ό,τι είναι πίσω τους: {n}",
  "sheets.paper.warn_revisions": "Παλαιότερες αναθεωρήσεις που δεν εμφανίζονται: {n}",
  "sheets.print.hint": "Πεδία: {number}, {name}",

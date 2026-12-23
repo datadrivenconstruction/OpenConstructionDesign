@@ -80,6 +80,8 @@
  "sheets.paper.warn_clipped": "„{title}“: tekst lõigatud ridades: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": lehe raam lõikab selle mõõtkavas 1:{scale} formaadil {paper}. Mahub raami: {fit}",
  "sheets.paper.warn_off_frame_none": "\"{title}\": lehe raam lõikab selle mõõtkavas 1:{scale} formaadil {paper}. Ükski loetletud mõõtkava ega paber ei mahuta seda",
+ "sheets.paper.warn_off_stamp": "\"{title}\": kirjanurk katab selle mõõtkavas 1:{scale} paberil {paper}. Mahub raami: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": kirjanurk katab selle mõõtkavas 1:{scale} paberil {paper}. Ükski loetletud mõõtkava ega paber ei mahuta seda",
  "sheets.paper.warn_heavy": "„{title}“: mudel on ühe vaate jaoks liiga suur; objektid, mis puuduvad või ei varja enda taga olevat: {n}",
  "sheets.paper.warn_revisions": "Vanemaid redaktsioone ei näidatud: {n}",
  "sheets.print.hint": "Väljad: {number}, {name}",

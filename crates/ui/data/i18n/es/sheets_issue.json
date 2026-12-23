@@ -80,6 +80,8 @@
  "sheets.paper.warn_clipped": "\"{title}\": texto cortado en filas: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": el marco del plano la corta a 1:{scale} en {paper}. Cabe en el marco con: {fit}",
  "sheets.paper.warn_off_frame_none": "\"{title}\": el marco del plano la corta a 1:{scale} en {paper}. Ninguna escala ni papel de la lista lo contiene",
+ "sheets.paper.warn_off_stamp": "\"{title}\": el cajetín la tapa a 1:{scale} en {paper}. Cabe en el marco con: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": el cajetín la tapa a 1:{scale} en {paper}. Ninguna escala ni papel de la lista lo contiene",
  "sheets.paper.warn_heavy": "\"{title}\": modelo demasiado grande para una vista; objetos omitidos o que no ocultan lo que hay detrás: {n}",
  "sheets.paper.warn_revisions": "Revisiones anteriores no mostradas: {n}",
  "sheets.print.hint": "Campos: {number}, {name}",

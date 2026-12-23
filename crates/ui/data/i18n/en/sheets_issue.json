@@ -80,6 +80,8 @@
  "sheets.paper.warn_clipped": "\"{title}\": text cut in rows: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": the sheet frame cuts it at 1:{scale} on {paper}. Fits the frame at: {fit}",
  "sheets.paper.warn_off_frame_none": "\"{title}\": the sheet frame cuts it at 1:{scale} on {paper}. No listed scale or paper holds it",
+ "sheets.paper.warn_off_stamp": "\"{title}\": the title block covers it at 1:{scale} on {paper}. Fits the frame at: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": the title block covers it at 1:{scale} on {paper}. No listed scale or paper holds it",
  "sheets.paper.warn_heavy": "\"{title}\": model too large for one view; objects left out or not hiding what is behind them: {n}",
  "sheets.paper.warn_revisions": "Older revisions not shown: {n}",
  "sheets.print.hint": "Fields: {number}, {name}",
