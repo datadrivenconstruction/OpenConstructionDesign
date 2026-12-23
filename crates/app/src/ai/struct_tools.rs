@@ -953,10 +953,6 @@ fn short(rep: &mut Report, what: &str, mm: i64, sp: f64, need: f64) {
     }
 }
 
-fn skipped_text(n: usize) -> String {
-    format!("Elements skipped because they already have bars: {n}. Sizing of an older version may be too weak: delete the old reinforcement and run again.")
-}
-
 fn shape_of(m: &Model, t: i64) -> Option<MemberShape> {
     m.member_types().ok()?.into_iter().find(|x| x.0 == t).map(|x| x.2)
 }
