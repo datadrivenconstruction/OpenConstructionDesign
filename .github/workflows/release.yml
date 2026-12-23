@@ -1,4 +1,8 @@
 name: release
+# Two ways to a release. Prebuild (by hand, with `sha` and a tag the owner ordered) builds the files of
+# that commit beside its full ci run into a DRAFT release, which only collaborators see and which makes
+# no tag; the tag push then publishes exactly those files (tools/release_ready.py). A tag push without
+# a draft builds and publishes as before.
 on:
   push:
     # browser releases (v*-web.N) are built by web-erp-release.yml, not here
@@ -9,10 +13,11 @@ on:
       tag: {type: string, required: true}
       new_release: {type: boolean, default: true}
       macos: {type: boolean, default: true}
-  # Rebuild assets of an existing release, e.g. targets: '["ubuntu-22.04"]'.
+  # Rebuild assets of an existing release, e.g. targets: '["ubuntu-22.04"]'; with `sha`, a prebuild.
   workflow_dispatch:
     inputs:
-      tag: {description: 'existing release tag', required: true}
+      tag: {description: 'existing release tag; with sha: the version the owner ordered, not yet tagged', required: true}
+      sha: {description: 'prebuild: full sha of the candidate commit; empty rebuilds an existing release', default: ''}
       targets: {description: 'JSON list of runners', default: '["windows-latest", "ubuntu-22.04"]'}
       macos: {description: 'also build the macOS beta (Apple silicon and Intel)', type: boolean, default: true}
 permissions:
@@ -23,28 +28,70 @@ env:
   RUST_TOOLCHAIN: "1.95.0"
 
 jobs:
+  # a tag push: publish the prebuilt draft of this commit, or say that the tag has no release yet
+  ready:
+    name: publish the prebuilt files
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      action: ${{ steps.p.outputs.action }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: p
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -o pipefail
+          python3 tools/release_ready.py publish "$GITHUB_REPOSITORY" "$TAG" "$GITHUB_SHA" | tee -a "$GITHUB_OUTPUT"
+
   create:
     name: create release
-    if: github.event_name == 'push' || inputs.new_release
+    needs: ready
+    if: >-
+      !cancelled() && ((github.event_name == 'push' && needs.ready.outputs.action == 'build')
+      || (github.event_name != 'push' && (inputs.new_release || inputs.sha)))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+      - name: drop the older draft of this tag
+        if: inputs.sha
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ inputs.sha }}
+        run: python3 tools/release_ready.py prepare "$GITHUB_REPOSITORY" "$TAG" "$SHA"
       - name: draft notes and release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
+          SHA: ${{ inputs.sha }}
         run: |
           pre=""
           case "$TAG" in
             *-*) pre="--prerelease" ;;
           esac
           python3 tools/release_notes.py "$TAG" > notes.md
-          gh release create "$TAG" $pre --title "OpenConstructionDesign $TAG" --notes-file notes.md --generate-notes
+          draft=()
+          if [ -n "$SHA" ]; then
+            echo "<!-- prebuilt $SHA -->" >> notes.md
+            draft=(--draft --target "$SHA")
+          fi
+          gh release create "$TAG" $pre "${draft[@]}" --title "OpenConstructionDesign $TAG" --notes-file notes.md --generate-notes
 
   build:
     name: build ${{ matrix.os }}
     needs: create
-    if: ${{ !cancelled() && (needs.create.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name == 'workflow_dispatch' && !inputs.sha)) }}
     runs-on: ${{ matrix.os }}
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -56,7 +103,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ inputs.sha || env.TAG }}
       - name: toolchain
         shell: bash
         run: |
@@ -161,7 +208,7 @@ jobs:
   build-macos:
     name: build macOS beta ${{ matrix.arch }}
     needs: create
-    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name != 'push' && inputs.macos)) }}
+    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name != 'push' && inputs.macos && !inputs.sha)) }}
     runs-on: macos-latest
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -174,7 +221,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ inputs.sha || env.TAG }}
       - name: toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target ${{ matrix.target }}
@@ -231,7 +278,7 @@ jobs:
           fi
           echo "DMG=$dmg" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.sha }}
         with:
           name: macos-${{ matrix.arch }}-beta
           path: |
@@ -242,14 +289,14 @@ jobs:
   build-linux-arm64:
     name: build Linux ARM64 beta
     needs: create
-    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name != 'push' && inputs.macos)) }}
+    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name != 'push' && inputs.macos && !inputs.sha)) }}
     runs-on: ubuntu-22.04-arm
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ inputs.sha || env.TAG }}
       - name: toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
@@ -301,7 +348,7 @@ jobs:
           fi
           echo "ASSET=$asset" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.sha }}
         with:
           name: linux-arm64-beta
           path: ${{ env.ASSET }}
@@ -315,3 +362,25 @@ jobs:
     with:
       tag: ${{ inputs.tag || github.ref_name }}
     secrets: inherit
+
+  # last: the record of what the scanned draft holds. Without it the tag publishes nothing.
+  manifest:
+    name: record the prebuilt files
+    needs: [create, build, build-macos, build-linux-arm64, av-scan]
+    if: ${{ !cancelled() && inputs.sha && needs.av-scan.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          gh release download "$TAG" -D "$RUNNER_TEMP/draft"
+          python3 tools/release_ready.py manifest "$TAG" "$SHA" "$RUNNER_TEMP/draft"
+          cat "$RUNNER_TEMP/draft/BUILD.json"
+          gh release upload "$TAG" "$RUNNER_TEMP/draft/BUILD.json" --clobber
