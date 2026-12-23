@@ -211,13 +211,14 @@ fn digest(m: &Model, n: i64) -> (u64, u64, String, u64) {
 /// pre-fix code on the same build, `fix/ifc-export-speed-209-ref3`; the release build on Linux has
 /// other counts, the hash is only comparable on one build). A deliberate change of the exporter's output
 /// changes these numbers: update them in the same commit and say why.
+/// 2.1.1 adds one line: the IfcSIUnit of mass in the unit assignment; later ids move up by one.
 #[test]
 fn the_sample_export_is_the_one_the_exporter_wrote_before_the_speed_fixes() {
     let m = office(1_500, 8, 6);
     let (lines, bytes, ordered, multiset) = digest(&m, 1_500);
     assert_eq!(
         (lines, bytes, ordered.as_str(), multiset),
-        (69_222, 4_404_390, "61f9f843bba41654", 6_524_792_651_122_610_390),
+        (69_223, 4_404_443, "23d7c8936eb510d5", 10_440_273_219_927_416_091),
     );
 }
 

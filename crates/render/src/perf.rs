@@ -854,8 +854,7 @@ pub fn set_waker(f: impl Fn() + Send + Sync + 'static) {
     }
 }
 
-#[cfg(feature = "gpu")]
-pub(crate) fn wake() {
+pub fn wake() {
     let w = WAKER.lock().ok().and_then(|w| w.clone());
     if let Some(w) = w {
         w();
