@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Gizle",
  "mcp.set.copy_config": "Yapay zeka ajan yapılandırmasını kopyala",
- "mcp.set.no_token": "Henüz erişim belirteci yok. Önce sunucuyu açın."
+ "mcp.set.no_token": "Henüz erişim belirteci yok. Önce sunucuyu açın.",
+ "mcp.check.caption": "Bağlantı",
+ "mcp.check.button": "Bağlantıyı denetle",
+ "mcp.check.running": "Denetleniyor",
+ "mcp.check.tip": "Bu sunucuya bir yapay zekâ istemcisi gibi bağlanır, neyin yanlış olduğunu ve sırada ne yapılacağını söyler.",
+ "mcp.check.result": "Sonuç",
+ "mcp.check.ok": "Bağlandı",
+ "mcp.check.bad": "Bağlı değil",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "BAŞARISIZ",
+ "mcp.check.step.listening": "bağlantı noktası",
+ "mcp.check.step.server": "sunucu",
+ "mcp.check.step.handshake": "el sıkışma",
+ "mcp.check.step.tools": "araç listesi",
+ "mcp.check.step.editor": "düzenleyici penceresi",
+ "mcp.check.next.ready": "Sunucuyu yapay zekâ istemcinize ekleyin: istemci yapılandırmasını buradan kopyalayın veya istemciye ddc mcp stdio komutunu verin.",
+ "mcp.check.next.not_running": "{port} bağlantı noktasında yanıt yok. MCP sunucusunu buradan açın; açıksa yukarıdaki hata neden başlayamadığını söyler (örneğin bağlantı noktası başka programda: başka bir bağlantı noktası seçin).",
+ "mcp.check.next.not_ours": "{port} bağlantı noktasında düzenleyici değil, başka bir program yanıt veriyor. Buradan başka bir bağlantı noktası seçin veya o programı kapatın.",
+ "mcp.check.next.no_token": "Henüz kayıtlı erişim belirteci yok. MCP sunucusunu buradan açın (belirteci oluşturur), ardından istemci yapılandırmasını kopyalayın.",
+ "mcp.check.next.token_rejected": "Kayıtlı belirteç, çalışan düzenleyicinin kullandığı belirteç değil (yenilenmiş, başka düzenleyici veya eski sürüm). İstemci yapılandırmasını yeniden kopyalayın; ddc mcp stdio komutu geçerli belirteci kendisi okur.",
+ "mcp.check.next.editor_not_taking_calls": "Sunucu çalışıyor ancak düzenleyici penceresi şu anda çağrı almıyor: öne getirin, iletişim kutularını kapatın, süren işlemin bitmesini bekleyip yeniden denetleyin.",
+ "mcp.check.next.broken": "Sunucu yanıt veriyor ama beklendiği gibi değil: yukarıdaki satırları okuyun, düzenleyiciyi güncelleyip yeniden deneyin."
 }

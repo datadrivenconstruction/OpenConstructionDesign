@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Mentse el minden réteg költségbecslését, szintenkénti mennyiségekkel, XLSX-munkafüzetként",
  "first_card.card.estimate_file": "Becslés",
  "first_card.card.saved": "Mentve: {file}",
- "first_card.card.failed": "Nem sikerült menteni: {e}"
+ "first_card.card.failed": "Nem sikerült menteni: {e}",
+ "first_card.card.more": "Lépések",
+ "first_card.card.less": "Kevesebb"
 }

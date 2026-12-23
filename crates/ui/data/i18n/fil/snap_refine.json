@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Perpendicular sa nauna",
  "snap_refine.hint.parallel": "Parallel sa nauna",
  "snap_refine.hint.on_axis": "Sa axis ng wall",
- "snap_refine.no_snap": "Walang snap (Alt)"
+ "snap_refine.no_snap": "Walang snap (Alt)",
+ "snap_refine.settings.angle_step": "Hakbang ng anggulo",
+ "snap_refine.settings.angle_step_desc": "Paghila ng direksyon habang gumuguhit at nagda-drag: pinakamalakas humila ang right angle, sunod ang mga hakbang ng anggulong ito mula sa mga axis ng pader na ginagawa mo. 0 ay right angle lang. Pindutin ang Shift para lumaya; inaayos ng lock sa status bar ang direksyon."
 }

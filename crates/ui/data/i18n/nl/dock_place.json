@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Dit paneel verplaatsen: sleep naar een vensterrand of klik voor de lijst",
+ "dock.place.left": "Links dokken",
+ "dock.place.right": "Rechts dokken",
+ "dock.place.bottom": "Onderaan dokken",
+ "dock.place.float": "Zwevend boven de tekening",
+ "dock.place.here": "Het paneel staat al hier",
+ "dock.place.go": "Paneel hierheen verplaatsen",
+ "cmd.ui.panel.props_show": "Eigenschappen tonen (opent of toont het paneel, klapt het nooit in)"
+}

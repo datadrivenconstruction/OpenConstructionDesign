@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Loodrecht op vorige",
  "snap_refine.hint.parallel": "Evenwijdig aan vorige",
  "snap_refine.hint.on_axis": "Op wandas",
- "snap_refine.no_snap": "Geen snap (Alt)"
+ "snap_refine.no_snap": "Geen snap (Alt)",
+ "snap_refine.settings.angle_step": "Hoekstap",
+ "snap_refine.settings.angle_step_desc": "Richtingsmagneet bij tekenen en slepen: rechte hoeken trekken het sterkst, daarna stappen van deze hoek gemeten vanaf de assen van de wanden waaraan u werkt. 0 houdt alleen de rechte hoeken. Houd Shift ingedrukt om vrij te bewegen; het slot in de statusbalk zet de richting vast."
 }

@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Perpendicular à anterior",
  "snap_refine.hint.parallel": "Paralela à anterior",
  "snap_refine.hint.on_axis": "No eixo da parede",
- "snap_refine.no_snap": "Sem captura (Alt)"
+ "snap_refine.no_snap": "Sem captura (Alt)",
+ "snap_refine.settings.angle_step": "Passo angular",
+ "snap_refine.settings.angle_step_desc": "Atração de direção ao desenhar e arrastar: os ângulos retos atraem mais, depois os passos deste ângulo medidos a partir dos eixos das paredes em que trabalha. 0 mantém apenas os ângulos retos. Mantenha Shift para libertar; o cadeado na barra de estado fixa a direção."
 }

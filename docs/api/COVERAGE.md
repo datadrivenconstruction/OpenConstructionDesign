@@ -528,6 +528,12 @@ Every interactive command is one row below, with one of these kinds.
 | `ui.scale_down` | session |  | UI scale down |
 | `ui.scale_up` | session |  | UI scale up |
 | `ui.start` | dialog |  | start screen |
+| `ui.style.ai` | session |  | sets the panels and mouse for working with AI |
+| `ui.style.bim` | session |  | sets the panels and mouse for BIM by hand |
+| `ui.style.draft2d` | session |  | sets the panels and mouse for 2D drafting |
+| `ui.style.own` | session |  | brings back the person's own panels and mouse |
+| `ui.style.reset` | session |  | drops own changes of the current way of working |
+| `ui.style.simple3d` | session |  | sets the panels and mouse for simple 3D |
 | `ui.text.larger` | view |  | UI text size |
 | `ui.text.reset` | view |  | UI text size |
 | `ui.text.smaller` | view |  | UI text size |

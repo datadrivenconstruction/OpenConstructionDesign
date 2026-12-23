@@ -1,0 +1,23 @@
+{
+ "v3d.hint.nav_pro": "Links: selecteren en kader slepen · Midden: verschuiven · Shift + midden: draaien · Wiel: zoomen · Dubbelklik midden: alles tonen",
+ "v3d.hint.nav_game": "Links: selecteren · Rechts: draaien · Rechts + W A S D: bewegen · Midden: verschuiven · Wiel: zoomen · F: alles tonen",
+ "v3d.hint.nav_keys": "Geen middelste knop? Houd de spatiebalk ingedrukt en sleep om te verschuiven (spatie + Shift: draaien), of gebruik de knoppen rechts.",
+ "v3d.nav.orbit": "Draaien",
+ "v3d.nav.orbit_tip": "De linkerknop draait de weergave tot u hier weer op drukt of op Esc.",
+ "v3d.nav.pan": "Verschuiven",
+ "v3d.nav.pan_tip": "De linkerknop verschuift de weergave tot u hier weer op drukt of op Esc.",
+ "v3d.nav.fit": "Alles tonen",
+ "v3d.nav.fit_tip": "Het hele model tonen (F).",
+ "v3d.nav.card_new": "Zo beweegt u in 3D",
+ "v3d.nav.card_changed": "De navigatie is veranderd",
+ "v3d.nav.card_changed_body": "De linkerknop selecteert nu alleen, sleept een selectiekader en verplaatst elementen. Verschuif met de middelste knop, draai met Shift + middelste knop, zoom met het wiel.",
+ "v3d.nav.card_ok": "Begrepen",
+ "v3d.nav.card_game": "Gamenavigatie",
+ "v3d.nav.card_classic": "Linkerknop draait",
+ "v3d.nav.card_back": "Terug naar het oude schema",
+ "settings.nav_scheme": "Muisnavigatie",
+ "settings.nav_scheme_desc": "Welke knoppen selecteren en welke de weergave bewegen in 3D, plattegrond, doorsnede en blad. Houd zonder middelste knop de spatiebalk ingedrukt en sleep.",
+ "settings.nav_scheme.pro": "Standaard: links selecteert, midden verschuift",
+ "settings.nav_scheme.game": "Game: rechts draait, nabije wanden verborgen",
+ "settings.nav_scheme.classic": "Oud: linkerknop draait"
+}

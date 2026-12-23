@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Lưu dự toán chi phí của mọi lớp, kèm khối lượng theo tầng, thành một sổ XLSX",
  "first_card.card.estimate_file": "Dự toán",
  "first_card.card.saved": "Đã lưu {file}",
- "first_card.card.failed": "Không thể lưu: {e}"
+ "first_card.card.failed": "Không thể lưu: {e}",
+ "first_card.card.more": "Các bước",
+ "first_card.card.less": "Thu bớt"
 }

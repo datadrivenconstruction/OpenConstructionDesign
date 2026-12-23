@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Perpendicular a la anterior",
  "snap_refine.hint.parallel": "Paralela a la anterior",
  "snap_refine.hint.on_axis": "En eje de muro",
- "snap_refine.no_snap": "Sin ajuste (Alt)"
+ "snap_refine.no_snap": "Sin ajuste (Alt)",
+ "snap_refine.settings.angle_step": "Paso de ángulo",
+ "snap_refine.settings.angle_step_desc": "Atracción de dirección al dibujar y arrastrar: los ángulos rectos atraen más, luego los pasos de este ángulo medidos desde los ejes de los muros con los que trabajas. 0 deja solo los ángulos rectos. Mayús lo libera; el bloqueo de la barra de estado fija la dirección."
 }

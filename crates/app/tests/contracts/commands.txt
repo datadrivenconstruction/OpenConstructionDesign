@@ -598,6 +598,7 @@ ui.style.ai | P | - | ? | ? | todo |
 ui.style.bim | P | - | ? | ? | todo |
 ui.style.simple3d | P | - | ? | ? | todo |
 ui.style.draft2d | P | - | ? | ? | todo |
+ui.style.own | P | - | ? | ? | todo |
 ui.style.reset | P | - | ? | ? | todo |
 ui.focus.drawings | P | - | ? | ? | todo |
 ui.focus.model | P | - | ? | ? | todo |

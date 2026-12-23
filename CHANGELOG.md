@@ -3,6 +3,23 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.1
+
+### Editing
+- Dimensions, tags, level marks and grips are edited by hand, along the direction held, with keys and a menu.
+- Mouse navigation: a standard, a game and the old scheme. In the standard one the left button selects, the middle one pans, Shift with it orbits.
+- The project browser and properties dock left, right, bottom or afloat.
+- A project that holds a dimension edited by hand asks for 2.1.1 or newer: 2.1.0 says it is from a newer version and leaves it unchanged, instead of replacing the dimension on the next auto-dimensioning. The first opening keeps a copy of the old file next to it (.bak).
+
+### First start and textures
+- The first start asks how you want to work: with AI, BIM by hand, simple 3D or 2D drafting. "My setup" brings back your own panels and mouse.
+- Textures take their relief from real heights and follow the slope of a pitched face.
+
+### AI connection
+- The AI settings have a **Check connection** button, and `ddc mcp check` does the same on the command line: it says what is wrong and what to do.
+- `ddc mcp stdio` is the bridge for clients that start a program. It answers the handshake while the editor is closed and follows a renewed token.
+- A call the editor window does not take is answered after 10 seconds with the reason, and a port that cannot be bound can be changed in the settings.
+
 ## 2.1.0 (2026-12-23)
 
 ### Site and surroundings

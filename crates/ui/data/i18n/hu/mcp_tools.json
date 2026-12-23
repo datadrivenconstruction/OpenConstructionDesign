@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Elrejtés",
  "mcp.set.copy_config": "MI-ügynök-beállítás másolása",
- "mcp.set.no_token": "Még nincs hozzáférési token. Először kapcsolja be a szervert."
+ "mcp.set.no_token": "Még nincs hozzáférési token. Először kapcsolja be a szervert.",
+ "mcp.check.caption": "Kapcsolat",
+ "mcp.check.button": "Kapcsolat ellenőrzése",
+ "mcp.check.running": "Ellenőrzés",
+ "mcp.check.tip": "Úgy csatlakozik ehhez a kiszolgálóhoz, mint egy MI-kliens, és megmondja, mi a baj és mi a teendő.",
+ "mcp.check.result": "Eredmény",
+ "mcp.check.ok": "Csatlakozva",
+ "mcp.check.bad": "Nincs kapcsolat",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "HIBA",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "kiszolgáló",
+ "mcp.check.step.handshake": "kézfogás",
+ "mcp.check.step.tools": "eszközlista",
+ "mcp.check.step.editor": "szerkesztőablak",
+ "mcp.check.next.ready": "Adja hozzá a kiszolgálót az MI-klienshez: másolja ki itt a kliens konfigurációját, vagy adja meg a kliensnek a ddc mcp stdio parancsot.",
+ "mcp.check.next.not_running": "A(z) {port} porton semmi sem válaszol. Kapcsolja be itt az MCP-kiszolgálót; ha be van kapcsolva, a fenti hiba megmondja, miért nem indult el (például a portot másik program foglalja: válasszon másik portot).",
+ "mcp.check.next.not_ours": "A(z) {port} porton egy másik program válaszol, nem a szerkesztő. Válasszon itt másik portot, vagy zárja be azt a programot.",
+ "mcp.check.next.no_token": "Még nincs tárolt hozzáférési token. Kapcsolja be itt az MCP-kiszolgálót, amely létrehozza, majd másolja ki a kliens konfigurációját.",
+ "mcp.check.next.token_rejected": "A tárolt token nem egyezik a futó szerkesztő által használttal (megújult, másik szerkesztő vagy régebbi verzió). Másolja ki újra a kliens konfigurációját; a ddc mcp stdio parancs maga olvassa be az aktuális tokent.",
+ "mcp.check.next.editor_not_taking_calls": "A kiszolgáló fut, de a szerkesztő ablaka most nem fogad hívásokat: hozza előtérbe, zárja be a párbeszédablakokat, várja meg a futó műveletet, majd ellenőrizze újra.",
+ "mcp.check.next.broken": "A kiszolgáló válaszol, de nem a várt módon: olvassa el a fenti sorokat, frissítse a szerkesztőt, és próbálja újra."
 }

@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Perpendiculaire à la précédente",
  "snap_refine.hint.parallel": "Parallèle à la précédente",
  "snap_refine.hint.on_axis": "Sur l'axe du mur",
- "snap_refine.no_snap": "Sans accrochage (Alt)"
+ "snap_refine.no_snap": "Sans accrochage (Alt)",
+ "snap_refine.settings.angle_step": "Pas angulaire",
+ "snap_refine.settings.angle_step_desc": "Attraction de direction pendant le dessin et le glissement : les angles droits attirent le plus, puis les pas de cet angle mesurés depuis les axes des murs sur lesquels vous travaillez. 0 ne garde que les angles droits. Maintenez Shift pour libérer ; le verrou de la barre d'état fixe la direction."
 }

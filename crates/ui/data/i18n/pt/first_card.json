@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Guarda o orçamento de custos de cada camada, com quantidades por piso, como livro XLSX",
  "first_card.card.estimate_file": "Orçamento",
  "first_card.card.saved": "Guardado {file}",
- "first_card.card.failed": "Não foi possível guardar: {e}"
+ "first_card.card.failed": "Não foi possível guardar: {e}",
+ "first_card.card.more": "Passos",
+ "first_card.card.less": "Menos"
 }

@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Itago",
  "mcp.set.copy_config": "Kopyahin ang config ng AI agent",
- "mcp.set.no_token": "Wala pang access token. I-on muna ang server."
+ "mcp.set.no_token": "Wala pang access token. I-on muna ang server.",
+ "mcp.check.caption": "Koneksyon",
+ "mcp.check.button": "Suriin ang koneksyon",
+ "mcp.check.running": "Sinusuri",
+ "mcp.check.tip": "Kumokonekta sa server na ito gaya ng ginagawa ng AI client at sinasabi kung ano ang mali at ano ang susunod na gagawin.",
+ "mcp.check.result": "Resulta",
+ "mcp.check.ok": "Konektado",
+ "mcp.check.bad": "Hindi konektado",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "PALYA",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "server",
+ "mcp.check.step.handshake": "handshake",
+ "mcp.check.step.tools": "listahan ng tool",
+ "mcp.check.step.editor": "window ng editor",
+ "mcp.check.next.ready": "Idagdag ang server sa iyong AI client: kopyahin dito ang configuration ng client, o ibigay sa client ang command na ddc mcp stdio.",
+ "mcp.check.next.not_running": "Walang sumasagot sa port {port}. I-on dito ang MCP server; kung naka-on na, sinasabi ng error sa itaas kung bakit hindi ito nakapagsimula (halimbawa, port na hawak ng ibang program: pumili ng ibang port).",
+ "mcp.check.next.not_ours": "Ibang program ang sumasagot sa port {port}, hindi ang editor. Pumili ng ibang port dito, o isara ang program na iyon.",
+ "mcp.check.next.no_token": "Wala pang nakaimbak na access token. I-on dito ang MCP server, na gagawa nito, saka kopyahin ang configuration ng client.",
+ "mcp.check.next.token_rejected": "Ang nakaimbak na token ay hindi ang ginagamit ng tumatakbong editor (na-renew, ibang editor, o mas lumang bersyon). Kopyahin muli ang configuration ng client; binabasa mismo ng command na ddc mcp stdio ang kasalukuyang token.",
+ "mcp.check.next.editor_not_taking_calls": "Gumagana ang server, pero hindi tumatanggap ng tawag ang window ng editor ngayon: ilabas ito sa harap, isara ang mga dialog, hintayin ang tumatakbong operasyon, saka suriin muli.",
+ "mcp.check.next.broken": "Sumasagot ang server, pero hindi gaya ng inaasahan: basahin ang mga linya sa itaas, i-update ang editor at subukang muli."
 }

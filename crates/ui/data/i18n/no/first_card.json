@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Lagre kostnadsoverslaget for hvert lag, med mengder per etasje, som en XLSX-arbeidsbok",
  "first_card.card.estimate_file": "Overslag",
  "first_card.card.saved": "Lagret {file}",
- "first_card.card.failed": "Kunne ikke lagre: {e}"
+ "first_card.card.failed": "Kunne ikke lagre: {e}",
+ "first_card.card.more": "Trinn",
+ "first_card.card.less": "Færre"
 }

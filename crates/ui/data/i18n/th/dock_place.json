@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "ย้ายแผงนี้: ลากไปขอบหน้าต่าง หรือคลิกเพื่อดูรายการ",
+ "dock.place.left": "จอดด้านซ้าย",
+ "dock.place.right": "จอดด้านขวา",
+ "dock.place.bottom": "จอดด้านล่าง",
+ "dock.place.float": "ลอยเหนือแบบ",
+ "dock.place.here": "แผงอยู่ที่นี่แล้ว",
+ "dock.place.go": "ย้ายแผงมาที่นี่",
+ "cmd.ui.panel.props_show": "แสดงคุณสมบัติ (เปิดหรือเผยแผง ไม่พับเก็บ)"
+}

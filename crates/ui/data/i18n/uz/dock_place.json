@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Panelni koʻchirish: oyna chetiga torting yoki roʻyxat uchun bosing",
+ "dock.place.left": "Chapga biriktirish",
+ "dock.place.right": "Oʻngga biriktirish",
+ "dock.place.bottom": "Pastga biriktirish",
+ "dock.place.float": "Chizma ustida suzdirish",
+ "dock.place.here": "Panel allaqachon shu yerda",
+ "dock.place.go": "Panelni bu yerga koʻchirish",
+ "cmd.ui.panel.props_show": "Xossalarni koʻrsatish (panelni ochadi yoki koʻrsatadi, hech qachon yigʻmaydi)"
+}

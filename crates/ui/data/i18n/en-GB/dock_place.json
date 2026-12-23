@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Move this panel: drag it to an edge of the window, or click for the list",
+ "dock.place.left": "Dock at the left",
+ "dock.place.right": "Dock at the right",
+ "dock.place.bottom": "Dock at the bottom",
+ "dock.place.float": "Float over the drawing",
+ "dock.place.here": "The panel is already here",
+ "dock.place.go": "Move the panel here",
+ "cmd.ui.panel.props_show": "Show properties (opens or reveals the panel, never folds it)"
+}

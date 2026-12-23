@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "برآورد هزینه‌ی هر لایه، همراه با مقادیر به تفکیک طبقه، را به‌صورت کتاب XLSX ذخیره کنید",
  "first_card.card.estimate_file": "برآورد",
  "first_card.card.saved": "ذخیره شد: {file}",
- "first_card.card.failed": "ذخیره نشد: {e}"
+ "first_card.card.failed": "ذخیره نشد: {e}",
+ "first_card.card.more": "مراحل",
+ "first_card.card.less": "کمتر"
 }

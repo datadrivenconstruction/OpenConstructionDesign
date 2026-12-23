@@ -599,3 +599,9 @@ ai.consent.grant	session	-	lets the project send to the active AI connection
 view.assembly_sheet	api	create_views	assembly sheet of the selection; action assembly
 data.export_gbxml	api	export_energy	exports the energy model as gbXML
 data.export_idf	api	export_energy	exports the energy model as EnergyPlus IDF
+ui.style.ai	session	-	sets the panels and mouse for working with AI
+ui.style.bim	session	-	sets the panels and mouse for BIM by hand
+ui.style.draft2d	session	-	sets the panels and mouse for 2D drafting
+ui.style.own	session	-	brings back the person's own panels and mouse
+ui.style.reset	session	-	drops own changes of the current way of working
+ui.style.simple3d	session	-	sets the panels and mouse for simple 3D

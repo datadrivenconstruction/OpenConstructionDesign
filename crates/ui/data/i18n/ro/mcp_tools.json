@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Ascunde",
  "mcp.set.copy_config": "Copiază configurația agentului AI",
- "mcp.set.no_token": "Încă fără token de acces. Pornește mai întâi serverul."
+ "mcp.set.no_token": "Încă fără token de acces. Pornește mai întâi serverul.",
+ "mcp.check.caption": "Conexiune",
+ "mcp.check.button": "Verifică conexiunea",
+ "mcp.check.running": "Se verifică",
+ "mcp.check.tip": "Se conectează la acest server ca un client AI și spune ce nu este în regulă și ce faceți în continuare.",
+ "mcp.check.result": "Rezultat",
+ "mcp.check.ok": "Conectat",
+ "mcp.check.bad": "Neconectat",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "EȘUAT",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "server",
+ "mcp.check.step.handshake": "handshake",
+ "mcp.check.step.tools": "lista de instrumente",
+ "mcp.check.step.editor": "fereastra editorului",
+ "mcp.check.next.ready": "Adăugați serverul în clientul AI: copiați aici configurația clientului sau dați clientului comanda ddc mcp stdio.",
+ "mcp.check.next.not_running": "Nimic nu răspunde pe portul {port}. Porniți aici serverul MCP; dacă este pornit, eroarea de mai sus arată de ce nu a putut porni (de exemplu, un port ocupat de alt program: alegeți alt port).",
+ "mcp.check.next.not_ours": "Pe portul {port} răspunde alt program, nu editorul. Alegeți aici alt port sau închideți acel program.",
+ "mcp.check.next.no_token": "Încă nu este salvat niciun token de acces. Porniți aici serverul MCP, care îl creează, apoi copiați configurația clientului.",
+ "mcp.check.next.token_rejected": "Tokenul salvat nu este cel folosit de editorul care rulează (reînnoit, alt editor sau versiune mai veche). Copiați din nou configurația clientului; comanda ddc mcp stdio citește singură tokenul curent.",
+ "mcp.check.next.editor_not_taking_calls": "Serverul funcționează, dar fereastra editorului nu primește apeluri acum: aduceți-o în față, închideți dialogurile, așteptați operația în curs și verificați din nou.",
+ "mcp.check.next.broken": "Serverul răspunde, dar nu cum era așteptat: citiți rândurile de mai sus, actualizați editorul și încercați din nou."
 }

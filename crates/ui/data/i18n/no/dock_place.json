@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Flytt panelet: dra det til en vinduskant, eller klikk for listen",
+ "dock.place.left": "Forankre til venstre",
+ "dock.place.right": "Forankre til høyre",
+ "dock.place.bottom": "Forankre nederst",
+ "dock.place.float": "Flytende over tegningen",
+ "dock.place.here": "Panelet er allerede her",
+ "dock.place.go": "Flytt panelet hit",
+ "cmd.ui.panel.props_show": "Vis egenskaper (åpner eller viser panelet, folder det aldri sammen)"
+}
