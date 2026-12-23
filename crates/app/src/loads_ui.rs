@@ -303,8 +303,14 @@ fn write(ed: &mut Editor, mut set: LoadSet, category: &str, was: Option<LoadPlac
     let slot = out.clone();
     let run = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
         if let Some(old) = moved {
-            let n = m.delete_loads_at(&set.targets, Some(&set.case), Some(kind), Some(old))?;
-            if n == 0 {
+            m.delete_loads_at(&set.targets, Some(&set.case), Some(kind), Some(old))?;
+            // a locked load stays, and writing the new one beside it would double it
+            let left = m.load_rows(Some(&set.targets))?.into_iter().any(|r| {
+                r.case.eq_ignore_ascii_case(&set.case)
+                    && r.kind == kind
+                    && place_of(&r.kind, &r.value).is_some_and(|a| a.0 == old)
+            });
+            if left {
                 return Err(ddc_model::Error::Invalid("its load is locked".into()));
             }
         }
@@ -325,17 +331,25 @@ fn write(ed: &mut Editor, mut set: LoadSet, category: &str, was: Option<LoadPlac
     }
 }
 
+/// A refusal in words; the model's own reasons are English.
+fn said(cat: &Catalog, why: &str) -> String {
+    match why.contains("its load is locked") {
+        true => cat.t("struct_loads.locked"),
+        false => cat.tf_iso("struct_loads.refused", &[("why", why)]),
+    }
+}
+
 fn submit(ed: &mut Editor, cat: &Catalog, f: &mut Form, mut set: LoadSet) {
     let category = CATEGORIES[f.category.min(CATEGORIES.len() - 1)];
     f.error = None;
     f.held = None;
     let moved = f.was.is_some_and(|w| w != set.place);
     match write(ed, set.clone(), category, f.was) {
-        Err(e) => f.error = Some(cat.tf_iso("struct_loads.refused", &[("why", &e)])),
+        Err(e) => f.error = Some(said(cat, &e)),
         Ok(done) => {
             if let Some(r) = done.refused.first() {
                 let why = format!("{} #{}: {}", r.0, r.1, r.2);
-                f.error = Some(cat.tf_iso("struct_loads.refused", &[("why", &why)]));
+                f.error = Some(said(cat, &why));
             } else if !done.held.is_empty() {
                 set.add = true;
                 // a moved load was rolled back as a whole, so all of it is written again
@@ -523,10 +537,8 @@ pub fn props(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) {
                     if !l.uneven && ui.button(cat.t("struct_loads.edit")).clicked() {
                         open_form(&mut f, &selected, &cases, Some(l), u);
                     }
-                    if ui.button(cat.t("struct_loads.delete")).clicked() {
-                        if !delete(ed, l) {
-                            ed.status = Some(cat.tf_iso("struct_loads.refused", &[("why", "its load is locked")]));
-                        }
+                    if ui.button(cat.t("struct_loads.delete")).clicked() && !delete(ed, l) {
+                        ed.status = Some(cat.t("struct_loads.locked"));
                     }
                 }
             });

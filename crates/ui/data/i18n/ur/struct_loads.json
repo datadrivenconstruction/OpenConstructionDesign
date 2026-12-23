@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "لائیو لوڈ: چھت",
  "struct_loads.cat_imposed_shopping": "لائیو لوڈ: خریداری",
  "struct_loads.cat_imposed_traffic": "لائیو لوڈ: ٹریفک",
- "struct_loads.cat_snow": "برف"
+ "struct_loads.cat_snow": "برف",
+ "struct_loads.locked": "لوڈ مقفل ہے۔"
 }

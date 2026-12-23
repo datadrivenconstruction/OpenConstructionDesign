@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Hidup: atap",
  "struct_loads.cat_imposed_shopping": "Hidup: pertokoan",
  "struct_loads.cat_imposed_traffic": "Hidup: lalu lintas",
- "struct_loads.cat_snow": "Salju"
+ "struct_loads.cat_snow": "Salju",
+ "struct_loads.locked": "Beban terkunci."
 }

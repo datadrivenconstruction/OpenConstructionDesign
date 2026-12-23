@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "مفروض: سطح",
  "struct_loads.cat_imposed_shopping": "مفروض: تسوق",
  "struct_loads.cat_imposed_traffic": "مفروض: حركة مرور",
- "struct_loads.cat_snow": "الثلج"
+ "struct_loads.cat_snow": "الثلج",
+ "struct_loads.locked": "الحمل مقفل."
 }

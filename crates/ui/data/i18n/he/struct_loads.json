@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "שימושי: גג",
  "struct_loads.cat_imposed_shopping": "שימושי: מסחר",
  "struct_loads.cat_imposed_traffic": "שימושי: תנועה",
- "struct_loads.cat_snow": "שלג"
+ "struct_loads.cat_snow": "שלג",
+ "struct_loads.locked": "העומס נעול."
 }

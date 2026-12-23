@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Nyttelast: tag",
  "struct_loads.cat_imposed_shopping": "Nyttelast: butik",
  "struct_loads.cat_imposed_traffic": "Nyttelast: trafik",
- "struct_loads.cat_snow": "Sne"
+ "struct_loads.cat_snow": "Sne",
+ "struct_loads.locked": "Lasten er låst."
 }

@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Variabile: copertura",
  "struct_loads.cat_imposed_shopping": "Variabile: negozi",
  "struct_loads.cat_imposed_traffic": "Variabile: traffico",
- "struct_loads.cat_snow": "Neve"
+ "struct_loads.cat_snow": "Neve",
+ "struct_loads.locked": "Il carico è bloccato."
 }

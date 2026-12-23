@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Nutzlast: Dach",
  "struct_loads.cat_imposed_shopping": "Nutzlast: Verkauf",
  "struct_loads.cat_imposed_traffic": "Nutzlast: Verkehr",
- "struct_loads.cat_snow": "Schnee"
+ "struct_loads.cat_snow": "Schnee",
+ "struct_loads.locked": "Die Last ist gesperrt."
 }

@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Полезная: крыша",
  "struct_loads.cat_imposed_shopping": "Полезная: торговля",
  "struct_loads.cat_imposed_traffic": "Полезная: транспорт",
- "struct_loads.cat_snow": "Снег"
+ "struct_loads.cat_snow": "Снег",
+ "struct_loads.locked": "Нагрузка заблокирована."
 }

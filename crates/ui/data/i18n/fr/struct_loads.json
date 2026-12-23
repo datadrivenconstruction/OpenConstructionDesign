@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Exploitation : toiture",
  "struct_loads.cat_imposed_shopping": "Exploitation : commerces",
  "struct_loads.cat_imposed_traffic": "Exploitation : circulation",
- "struct_loads.cat_snow": "Neige"
+ "struct_loads.cat_snow": "Neige",
+ "struct_loads.locked": "La charge est verrouillée."
 }

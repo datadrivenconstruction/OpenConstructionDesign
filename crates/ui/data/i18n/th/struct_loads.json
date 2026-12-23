@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "น้ำหนักจร: หลังคา",
  "struct_loads.cat_imposed_shopping": "น้ำหนักจร: ร้านค้า",
  "struct_loads.cat_imposed_traffic": "น้ำหนักจร: การจราจร",
- "struct_loads.cat_snow": "หิมะ"
+ "struct_loads.cat_snow": "หิมะ",
+ "struct_loads.locked": "น้ำหนักบรรทุกถูกล็อก"
 }

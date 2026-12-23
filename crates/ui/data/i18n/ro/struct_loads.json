@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Utilă: acoperiș",
  "struct_loads.cat_imposed_shopping": "Utilă: comerț",
  "struct_loads.cat_imposed_traffic": "Utilă: trafic",
- "struct_loads.cat_snow": "Zăpadă"
+ "struct_loads.cat_snow": "Zăpadă",
+ "struct_loads.locked": "Încărcarea este blocată."
 }

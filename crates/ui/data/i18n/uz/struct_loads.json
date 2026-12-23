@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Foydali: tom",
  "struct_loads.cat_imposed_shopping": "Foydali: savdo",
  "struct_loads.cat_imposed_traffic": "Foydali: transport",
- "struct_loads.cat_snow": "Qor"
+ "struct_loads.cat_snow": "Qor",
+ "struct_loads.locked": "Yuk qulflangan."
 }

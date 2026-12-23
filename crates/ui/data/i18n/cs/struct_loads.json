@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Užitné: střecha",
  "struct_loads.cat_imposed_shopping": "Užitné: obchodní",
  "struct_loads.cat_imposed_traffic": "Užitné: doprava",
- "struct_loads.cat_snow": "Sníh"
+ "struct_loads.cat_snow": "Sníh",
+ "struct_loads.locked": "Zatížení je uzamčeno."
 }

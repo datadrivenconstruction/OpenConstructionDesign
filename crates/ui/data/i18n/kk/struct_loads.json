@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Пайдалы: шатыр",
  "struct_loads.cat_imposed_shopping": "Пайдалы: сауда",
  "struct_loads.cat_imposed_traffic": "Пайдалы: көлік",
- "struct_loads.cat_snow": "Қар"
+ "struct_loads.cat_snow": "Қар",
+ "struct_loads.locked": "Жүктеме құлыпталған."
 }

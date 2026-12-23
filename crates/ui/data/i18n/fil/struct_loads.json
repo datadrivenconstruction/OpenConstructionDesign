@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Imposed: bubong",
  "struct_loads.cat_imposed_shopping": "Imposed: pamilihan",
  "struct_loads.cat_imposed_traffic": "Imposed: trapiko",
- "struct_loads.cat_snow": "Niyebe"
+ "struct_loads.cat_snow": "Niyebe",
+ "struct_loads.locked": "Naka-lock ang load."
 }

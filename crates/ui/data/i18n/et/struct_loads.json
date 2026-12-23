@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Kasuskoormus: katus",
  "struct_loads.cat_imposed_shopping": "Kasuskoormus: kauplus",
  "struct_loads.cat_imposed_traffic": "Kasuskoormus: liiklus",
- "struct_loads.cat_snow": "Lumi"
+ "struct_loads.cat_snow": "Lumi",
+ "struct_loads.locked": "Koormus on lukus."
 }

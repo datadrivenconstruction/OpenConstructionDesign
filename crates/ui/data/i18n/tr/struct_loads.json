@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Hareketli: çatı",
  "struct_loads.cat_imposed_shopping": "Hareketli: alışveriş",
  "struct_loads.cat_imposed_traffic": "Hareketli: trafik",
- "struct_loads.cat_snow": "Kar"
+ "struct_loads.cat_snow": "Kar",
+ "struct_loads.locked": "Yük kilitli."
 }

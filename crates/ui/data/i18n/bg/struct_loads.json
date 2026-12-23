@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Полезно: покрив",
  "struct_loads.cat_imposed_shopping": "Полезно: търговски",
  "struct_loads.cat_imposed_traffic": "Полезно: транспорт",
- "struct_loads.cat_snow": "Сняг"
+ "struct_loads.cat_snow": "Сняг",
+ "struct_loads.locked": "Товарът е заключен."
 }

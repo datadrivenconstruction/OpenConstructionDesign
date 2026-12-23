@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "활하중: 지붕",
  "struct_loads.cat_imposed_shopping": "활하중: 판매",
  "struct_loads.cat_imposed_traffic": "활하중: 차량",
- "struct_loads.cat_snow": "적설하중"
+ "struct_loads.cat_snow": "적설하중",
+ "struct_loads.locked": "이 하중은 잠겨 있습니다."
 }

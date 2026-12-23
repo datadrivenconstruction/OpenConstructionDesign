@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Пайдалуу: чатыр",
  "struct_loads.cat_imposed_shopping": "Пайдалуу: соода",
  "struct_loads.cat_imposed_traffic": "Пайдалуу: унаа",
- "struct_loads.cat_snow": "Кар"
+ "struct_loads.cat_snow": "Кар",
+ "struct_loads.locked": "Жүк кулпуланган."
 }

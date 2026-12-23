@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Hasznos: tető",
  "struct_loads.cat_imposed_shopping": "Hasznos: üzlet",
  "struct_loads.cat_imposed_traffic": "Hasznos: forgalom",
- "struct_loads.cat_snow": "Hó"
+ "struct_loads.cat_snow": "Hó",
+ "struct_loads.locked": "A teher zárolva van."
 }

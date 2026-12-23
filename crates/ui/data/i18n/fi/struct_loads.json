@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Hyötykuorma: katto",
  "struct_loads.cat_imposed_shopping": "Hyötykuorma: myymälä",
  "struct_loads.cat_imposed_traffic": "Hyötykuorma: liikenne",
- "struct_loads.cat_snow": "Lumi"
+ "struct_loads.cat_snow": "Lumi",
+ "struct_loads.locked": "Kuorma on lukittu."
 }

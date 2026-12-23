@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "زنده: بام",
  "struct_loads.cat_imposed_shopping": "زنده: فروشگاهی",
  "struct_loads.cat_imposed_traffic": "زنده: ترافیک",
- "struct_loads.cat_snow": "برف"
+ "struct_loads.cat_snow": "برف",
+ "struct_loads.locked": "بار قفل است."
 }

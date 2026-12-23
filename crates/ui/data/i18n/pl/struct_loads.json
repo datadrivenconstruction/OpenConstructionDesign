@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Użytkowe: dach",
  "struct_loads.cat_imposed_shopping": "Użytkowe: handlowe",
  "struct_loads.cat_imposed_traffic": "Użytkowe: ruch pojazdów",
- "struct_loads.cat_snow": "Śnieg"
+ "struct_loads.cat_snow": "Śnieg",
+ "struct_loads.locked": "Obciążenie jest zablokowane."
 }

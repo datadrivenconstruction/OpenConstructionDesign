@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "可变荷载: 屋面",
  "struct_loads.cat_imposed_shopping": "可变荷载: 商业",
  "struct_loads.cat_imposed_traffic": "可变荷载: 交通",
- "struct_loads.cat_snow": "雪荷载"
+ "struct_loads.cat_snow": "雪荷载",
+ "struct_loads.locked": "该荷载已锁定。"
 }

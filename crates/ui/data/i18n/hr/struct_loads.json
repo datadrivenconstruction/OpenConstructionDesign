@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Uporabno: krov",
  "struct_loads.cat_imposed_shopping": "Uporabno: trgovine",
  "struct_loads.cat_imposed_traffic": "Uporabno: promet",
- "struct_loads.cat_snow": "Snijeg"
+ "struct_loads.cat_snow": "Snijeg",
+ "struct_loads.locked": "Opterećenje je zaključano."
 }

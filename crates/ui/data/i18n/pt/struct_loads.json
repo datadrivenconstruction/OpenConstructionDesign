@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Sobrecarga: cobertura",
  "struct_loads.cat_imposed_shopping": "Sobrecarga: comércio",
  "struct_loads.cat_imposed_traffic": "Sobrecarga: tráfego",
- "struct_loads.cat_snow": "Neve"
+ "struct_loads.cat_snow": "Neve",
+ "struct_loads.locked": "A carga está bloqueada."
 }

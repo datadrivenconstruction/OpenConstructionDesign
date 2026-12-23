@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Imposed: roof",
  "struct_loads.cat_imposed_shopping": "Imposed: shopping",
  "struct_loads.cat_imposed_traffic": "Imposed: traffic",
- "struct_loads.cat_snow": "Snow"
+ "struct_loads.cat_snow": "Snow",
+ "struct_loads.locked": "The load is locked."
 }

@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "आरोपित: छत",
  "struct_loads.cat_imposed_shopping": "आरोपित: खरीदारी",
  "struct_loads.cat_imposed_traffic": "आरोपित: यातायात",
- "struct_loads.cat_snow": "हिम"
+ "struct_loads.cat_snow": "हिम",
+ "struct_loads.locked": "भार लॉक है।"
 }

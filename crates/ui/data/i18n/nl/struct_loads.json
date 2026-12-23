@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Veranderlijk: dak",
  "struct_loads.cat_imposed_shopping": "Veranderlijk: winkel",
  "struct_loads.cat_imposed_traffic": "Veranderlijk: verkeer",
- "struct_loads.cat_snow": "Sneeuw"
+ "struct_loads.cat_snow": "Sneeuw",
+ "struct_loads.locked": "De belasting is vergrendeld."
 }

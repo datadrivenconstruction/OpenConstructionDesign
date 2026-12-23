@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Ашиглалтын: дээвэр",
  "struct_loads.cat_imposed_shopping": "Ашиглалтын: худалдаа",
  "struct_loads.cat_imposed_traffic": "Ашиглалтын: тээвэр",
- "struct_loads.cat_snow": "Цас"
+ "struct_loads.cat_snow": "Цас",
+ "struct_loads.locked": "Ачаалал түгжигдсэн байна."
 }

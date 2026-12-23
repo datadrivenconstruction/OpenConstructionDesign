@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "積載荷重: 屋根",
  "struct_loads.cat_imposed_shopping": "積載荷重: 店舗",
  "struct_loads.cat_imposed_traffic": "積載荷重: 車両",
- "struct_loads.cat_snow": "積雪荷重"
+ "struct_loads.cat_snow": "積雪荷重",
+ "struct_loads.locked": "この荷重はロックされています。"
 }

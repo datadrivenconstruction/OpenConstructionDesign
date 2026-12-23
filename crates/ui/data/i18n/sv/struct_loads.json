@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Nyttig: tak",
  "struct_loads.cat_imposed_shopping": "Nyttig: butiker",
  "struct_loads.cat_imposed_traffic": "Nyttig: trafik",
- "struct_loads.cat_snow": "Snö"
+ "struct_loads.cat_snow": "Snö",
+ "struct_loads.locked": "Lasten är låst."
 }

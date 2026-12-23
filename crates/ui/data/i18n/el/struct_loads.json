@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Επιβαλλόμενο: στέγη",
  "struct_loads.cat_imposed_shopping": "Επιβαλλόμενο: καταστήματα",
  "struct_loads.cat_imposed_traffic": "Επιβαλλόμενο: κυκλοφορία",
- "struct_loads.cat_snow": "Χιόνι"
+ "struct_loads.cat_snow": "Χιόνι",
+ "struct_loads.locked": "Το φορτίο είναι κλειδωμένο."
 }

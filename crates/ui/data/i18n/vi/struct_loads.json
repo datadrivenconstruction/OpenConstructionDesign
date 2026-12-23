@@ -42,5 +42,6 @@
  "struct_loads.cat_imposed_roof": "Hoạt tải: mái",
  "struct_loads.cat_imposed_shopping": "Hoạt tải: mua sắm",
  "struct_loads.cat_imposed_traffic": "Hoạt tải: giao thông",
- "struct_loads.cat_snow": "Tuyết"
+ "struct_loads.cat_snow": "Tuyết",
+ "struct_loads.locked": "Tải trọng đã bị khóa."
 }
