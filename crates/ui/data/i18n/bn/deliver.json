@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n}টি সারি লেখা হয়নি: এদের এখনো IFC রূপ নেই।",
  "deliver.err.folder": "ফোল্ডার {dir} তৈরি করা যাচ্ছে না:",
  "deliver.err.no_sheets": "প্রজেক্টে ছাপার মতো কোনো শিট নেই। ড্রয়িং সেট চালু করে আবার চালান।",
+ "deliver.err.empty_over_full": "কিছু সংরক্ষিত হয়নি: মডেল খালি, আর ফাইলে ইতিমধ্যে কন্টেন্ট আছে। ফাইলটি অপরিবর্তিত।",
  "deliver.toast.done": "ফাইলগুলো {dir}-এ প্রস্তুত",
  "deliver.toast.failed": "কিছু ফাইল লেখা হয়নি",
  "deliver.toast.show": "দেখান",

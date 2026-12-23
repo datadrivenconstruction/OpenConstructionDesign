@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} řádků nebylo zapsáno: zatím nemají tvar IFC.",
  "deliver.err.folder": "Složku {dir} nelze vytvořit:",
  "deliver.err.no_sheets": "Projekt nemá listy k tisku. Zapněte sadu výkresů a spusťte znovu.",
+ "deliver.err.empty_over_full": "Nic nebylo uloženo: model je prázdný a soubor již obsahuje data. Soubor zůstal nedotčen.",
  "deliver.toast.done": "Soubory jsou připraveny v {dir}",
  "deliver.toast.failed": "Některé soubory nebyly zapsány",
  "deliver.toast.show": "Zobrazit",

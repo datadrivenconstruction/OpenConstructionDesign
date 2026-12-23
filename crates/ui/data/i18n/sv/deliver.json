@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} rader skrevs inte: de har ingen IFC-form ännu.",
  "deliver.err.folder": "Mappen {dir} kan inte skapas:",
  "deliver.err.no_sheets": "Projektet har inga blad att skriva ut. Slå på ritningsserien och kör igen.",
+ "deliver.err.empty_over_full": "Inget sparades: modellen är tom, och filen innehåller redan innehåll. Filen är orörd.",
  "deliver.toast.done": "Filerna är klara i {dir}",
  "deliver.toast.failed": "Vissa filer skrevs inte",
  "deliver.toast.show": "Visa",

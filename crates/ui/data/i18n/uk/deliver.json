@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} рядків не записано: для них ще немає форми IFC.",
  "deliver.err.folder": "Не вдалося створити папку {dir}:",
  "deliver.err.no_sheets": "У проєкті немає аркушів для друку. Увімкніть комплект креслень і запустіть знову.",
+ "deliver.err.empty_over_full": "Нічого не збережено: модель порожня, а файл уже містить дані. Файл не змінено.",
  "deliver.toast.done": "Файли готові в {dir}",
  "deliver.toast.failed": "Деякі файли не записано",
  "deliver.toast.show": "Показати",

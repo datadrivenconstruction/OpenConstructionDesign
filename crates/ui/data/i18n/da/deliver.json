@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} rækker blev ikke skrevet: de har endnu ingen IFC-form.",
  "deliver.err.folder": "Mappen {dir} kan ikke oprettes:",
  "deliver.err.no_sheets": "Projektet har ingen ark at udskrive. Slå tegningssættet til, og kør igen.",
+ "deliver.err.empty_over_full": "Intet blev gemt: modellen er tom, og filen indeholder allerede indhold. Filen er urørt.",
  "deliver.toast.done": "Filerne er klar i {dir}",
  "deliver.toast.failed": "Nogle filer blev ikke skrevet",
  "deliver.toast.show": "Vis",

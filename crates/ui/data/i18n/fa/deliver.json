@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} ردیف نوشته نشد: هنوز شکل IFC ندارند.",
  "deliver.err.folder": "پوشهٔ {dir} ساخته نشد:",
  "deliver.err.no_sheets": "پروژه برگه‌ای برای چاپ ندارد. مجموعه‌نقشه را روشن کنید و دوباره اجرا کنید.",
+ "deliver.err.empty_over_full": "چیزی ذخیره نشد: مدل خالی است و فایل از قبل محتوا دارد. فایل دست‌نخورده است.",
  "deliver.toast.done": "فایل‌ها در {dir} آماده‌اند",
  "deliver.toast.failed": "برخی فایل‌ها نوشته نشدند",
  "deliver.toast.show": "نمایش",
