@@ -1,5 +1,8 @@
 {
  "unit_fmt.unit.m2": "ตร.ม.",
+ "unit_fmt.unit.l": "ล.",
+ "unit_fmt.unit.cm3": "ลบ.ซม.",
+ "unit_fmt.unit.mm3": "ลบ.มม.",
  "unit_fmt.unit.m3": "ลบ.ม.",
  "unit_fmt.unit.mm": "มม.",
  "unit_fmt.units.empty": "ไม่มีข้อมูลที่ป้อน",

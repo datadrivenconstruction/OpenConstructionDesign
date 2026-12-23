@@ -47,6 +47,8 @@ pub struct Mesh {
     pub positions: Vec<[f32; 3]>,
     pub triangles: Vec<[u32; 3]>,
     pub material: usize,
+    /// Material and number of triangles of each run; empty: all of `material`.
+    pub split: Vec<(usize, usize)>,
 }
 
 #[derive(Clone, Debug)]
@@ -145,6 +147,7 @@ impl Scene {
                     positions: local,
                     triangles: triangles.to_vec(),
                     material,
+                    split: vec![],
                 });
                 let i = self.meshes.len() - 1;
                 self.shapes.entry(key).or_default().push(i);
@@ -178,6 +181,7 @@ impl Scene {
             positions: positions.to_vec(),
             triangles: triangles.to_vec(),
             material,
+            split: vec![],
         });
         let mesh = self.meshes.len() - 1;
         for (m, extras) in placements {
@@ -190,6 +194,24 @@ impl Scene {
             });
         }
         placements.len()
+    }
+
+    /// [`Scene::add_instances`] for a body of parts in materials of their own: `split` gives the
+    /// material and the number of triangles of each run, in order; `material` is of the whole.
+    pub fn add_split_instances(
+        &mut self,
+        name: &str,
+        material: usize,
+        (positions, triangles): (&[[f32; 3]], &[[u32; 3]]),
+        split: Vec<(usize, usize)>,
+        placements: &[([f32; 16], Value)],
+    ) -> usize {
+        let n = self.add_instances(name, material, positions, triangles, placements);
+        let fits = split.iter().all(|s| s.0 < self.materials.len()) && split.iter().map(|s| s.1).sum::<usize>() == triangles.len();
+        if let Some(m) = self.meshes.last_mut().filter(|_| n > 0 && fits) {
+            m.split = split;
+        }
+        n
     }
 
     /// Triangles over all nodes (shared meshes count once per node).
@@ -294,10 +316,21 @@ pub fn write_glb(scene: &Scene) -> Result<Vec<u8>, String> {
             json!({"buffer": 0, "byteOffset": start, "byteLength": bin.len() - start,
             "target": 34963}),
         );
-        accessors.push(json!({"bufferView": views.len() - 1, "componentType": 5125,
-            "count": m.triangles.len() * 3, "type": "SCALAR"}));
-        meshes.push(json!({"primitives": [{"attributes": {"POSITION": pos_acc},
-            "indices": accessors.len() - 1, "material": m.material, "mode": 4}]}));
+        let whole = [(m.material, m.triangles.len())];
+        let mut at = 0;
+        let mut prims = vec![];
+        for (material, n) in if m.split.is_empty() { &whole[..] } else { &m.split[..] } {
+            let mut a = json!({"bufferView": views.len() - 1, "componentType": 5125,
+                "count": n * 3, "type": "SCALAR"});
+            if at > 0 {
+                a["byteOffset"] = json!(at * 12);
+            }
+            accessors.push(a);
+            prims.push(json!({"attributes": {"POSITION": pos_acc},
+                "indices": accessors.len() - 1, "material": material, "mode": 4}));
+            at += n;
+        }
+        meshes.push(json!({"primitives": prims}));
     }
 
     let materials: Vec<Value> = scene

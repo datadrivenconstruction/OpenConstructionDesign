@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "objek proxy",
  "job.dxf.kind.others": "entitas lain",
  "job.title.export": "Ekspor",
- "job.stage.ai_tool": "Menjalankan alat asisten"
+ "job.stage.ai_tool": "Menjalankan alat asisten",
+ "ai.stage.family_types": "memeriksa tipe",
+ "ai.stage.family_connectors": "memeriksa konektor",
+ "ai.stage.family_tests": "menjalankan uji",
+ "ai.stage.family_limits": "mencoba batas"
 }

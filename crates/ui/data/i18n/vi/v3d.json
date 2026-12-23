@@ -91,5 +91,7 @@
  "v3d.cut.pick_hint": "Bấm vào mặt cần cắt. Esc để hủy.",
  "v3d.cut.remove": "Bỏ mặt phẳng",
  "cmd.view.services_3d": "Hệ thống kỹ thuật trong 3D",
- "v3d.focus.imported": "Hệ thống đã nhập"
+ "v3d.focus.imported": "Hệ thống đã nhập",
+ "v3d.vg.ports": "Đầu nối",
+ "v3d.vg.ports.tip": "Nơi thiết bị kết nối: hướng, kích thước và hệ thống. Hiển thị cho phần được chọn, và cho mọi thiết bị trong tab Hệ thống."
 }

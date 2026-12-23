@@ -180,8 +180,7 @@ enum Hit {
 }
 
 fn ident(s: &str) -> bool {
-    s.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_')
-        && s.chars().all(|c| c.is_alphanumeric() || c == '_')
+    super::name::is_ident(s)
 }
 
 /// A column name from a header cell: every run of other characters becomes `_`.
@@ -191,7 +190,7 @@ fn ident_from(s: &str) -> String {
     }
     let mut out = String::new();
     for c in s.trim().chars() {
-        if c.is_alphanumeric() || c == '_' {
+        if super::name::continues(c) {
             out.push(c);
         } else if !out.ends_with('_') {
             out.push('_');

@@ -91,5 +91,7 @@
  "v3d.cut.pick_hint": "Fläche anklicken, um dort zu schneiden. Esc bricht ab.",
  "v3d.cut.remove": "Ebene entfernen",
  "cmd.view.services_3d": "Haustechnik in 3D",
- "v3d.focus.imported": "Importierte Haustechnik"
+ "v3d.focus.imported": "Importierte Haustechnik",
+ "v3d.vg.ports": "Anschlüsse",
+ "v3d.vg.ports.tip": "Wo Geräte anschließen: Richtung, Größe und System. Für die Auswahl sichtbar, im Register Systeme für alle Geräte."
 }

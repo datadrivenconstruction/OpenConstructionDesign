@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "プロキシオブジェクト",
  "job.dxf.kind.others": "その他のエンティティ",
  "job.title.export": "エクスポート",
- "job.stage.ai_tool": "アシスタントのツールを実行中"
+ "job.stage.ai_tool": "アシスタントのツールを実行中",
+ "ai.stage.family_types": "タイプを確認中",
+ "ai.stage.family_connectors": "接続口を確認中",
+ "ai.stage.family_tests": "テストを実行中",
+ "ai.stage.family_limits": "上限と下限を確認中"
 }

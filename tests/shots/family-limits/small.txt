@@ -1,0 +1,10 @@
+# a small part: its volume in the properties; a family of many round parts stays fine
+size 1366x900
+look-demo Light Switch fine
+run view.3d
+wait 2
+quiet
+frames 20
+key ctrl+a
+frames 6
+shot switch_props.png

@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "proxy object",
  "job.dxf.kind.others": "ibang entity",
  "job.title.export": "I-export",
- "job.stage.ai_tool": "Pinapatakbo ang tool ng assistant"
+ "job.stage.ai_tool": "Pinapatakbo ang tool ng assistant",
+ "ai.stage.family_types": "sinusuri ang mga uri",
+ "ai.stage.family_connectors": "sinusuri ang mga konektor",
+ "ai.stage.family_tests": "pinapatakbo ang mga pagsubok",
+ "ai.stage.family_limits": "sinusubukan ang mga limitasyon"
 }

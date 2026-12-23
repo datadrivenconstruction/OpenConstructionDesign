@@ -91,5 +91,7 @@
  "v3d.cut.pick_hint": "Kattintson a vágandó lapra. Az Esc megszakítja.",
  "v3d.cut.remove": "Sík eltávolítása",
  "cmd.view.services_3d": "Épületgépészet 3D-ben",
- "v3d.focus.imported": "Importált épületgépészet"
+ "v3d.focus.imported": "Importált épületgépészet",
+ "v3d.vg.ports": "Csatlakozók",
+ "v3d.vg.ports.tip": "Hol csatlakoznak a berendezések: irány, méret és rendszer. A kijelöléshez látható, a Rendszerek lapon minden berendezéshez."
 }

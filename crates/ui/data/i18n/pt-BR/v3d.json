@@ -91,5 +91,7 @@
  "v3d.cut.pick_hint": "Clique em uma face para cortar ali. Esc cancela.",
  "v3d.cut.remove": "Remover o plano",
  "cmd.view.services_3d": "Instalações prediais em 3D",
- "v3d.focus.imported": "Instalações importadas"
+ "v3d.focus.imported": "Instalações importadas",
+ "v3d.vg.ports": "Conectores",
+ "v3d.vg.ports.tip": "Onde os equipamentos se conectam: direção, tamanho e sistema. Exibidos para a seleção e, na guia Sistemas, para todos os equipamentos."
 }

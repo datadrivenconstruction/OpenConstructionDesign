@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "прокси-объекты",
  "job.dxf.kind.others": "прочие объекты",
  "job.title.export": "Экспорт",
- "job.stage.ai_tool": "Выполняется инструмент ИИ-помощника"
+ "job.stage.ai_tool": "Выполняется инструмент ИИ-помощника",
+ "ai.stage.family_types": "проверка типов",
+ "ai.stage.family_connectors": "проверка соединителей",
+ "ai.stage.family_tests": "выполнение тестов",
+ "ai.stage.family_limits": "проба предельных значений"
 }

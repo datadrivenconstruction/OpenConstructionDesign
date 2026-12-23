@@ -91,5 +91,7 @@
  "v3d.cut.pick_hint": "Klicka på en yta för att skära där. Esc avbryter.",
  "v3d.cut.remove": "Ta bort planet",
  "cmd.view.services_3d": "Installationer i 3D",
- "v3d.focus.imported": "Importerade installationer"
+ "v3d.focus.imported": "Importerade installationer",
+ "v3d.vg.ports": "Anslutningar",
+ "v3d.vg.ports.tip": "Var utrustningen ansluts: riktning, storlek och system. Visas för markeringen och på fliken System för all utrustning."
 }

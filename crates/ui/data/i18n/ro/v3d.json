@@ -91,5 +91,7 @@
  "v3d.cut.pick_hint": "Faceți clic pe o față pentru a tăia acolo. Esc anulează.",
  "v3d.cut.remove": "Elimină planul",
  "cmd.view.services_3d": "Instalații în 3D",
- "v3d.focus.imported": "Instalații importate"
+ "v3d.focus.imported": "Instalații importate",
+ "v3d.vg.ports": "Conectori",
+ "v3d.vg.ports.tip": "Unde se racordează echipamentele: direcție, dimensiune și sistem. Afișați pentru selecție, iar în fila Sisteme pentru toate echipamentele."
 }

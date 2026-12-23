@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "proxy nesneler",
  "job.dxf.kind.others": "diğer varlıklar",
  "job.title.export": "Dışa aktarma",
- "job.stage.ai_tool": "Asistan aracı çalışıyor"
+ "job.stage.ai_tool": "Asistan aracı çalışıyor",
+ "ai.stage.family_types": "tipler denetleniyor",
+ "ai.stage.family_connectors": "bağlantı noktaları denetleniyor",
+ "ai.stage.family_tests": "testler çalıştırılıyor",
+ "ai.stage.family_limits": "sınırlar deneniyor"
 }
