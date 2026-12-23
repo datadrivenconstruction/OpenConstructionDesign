@@ -198,7 +198,7 @@ pub fn end_as(slot: &Slot, refused: bool) {
     if let Ok(mut t) = slot.times.lock() {
         if let Some((tool, args, t0)) = t.running.take() {
             let took = t0.elapsed();
-            if matches!(tool, "connect_members" | "revise_project") {
+            if matches!(tool.as_str(), "connect_members" | "revise_project") {
                 let line = format!("PROBE {tool} {} ms, refused {refused}\n", took.as_millis());
                 let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
                 for x in ddc_model::perf::take() {
