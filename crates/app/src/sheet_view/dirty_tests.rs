@@ -88,10 +88,10 @@ fn a_row_moved_off_or_onto_the_shown_level_lays_out_again() {
 
 #[test]
 fn edit_of_a_table_without_a_level_lays_out_again() {
-    let (ed, s, _, _) = two_levels();
+    let (ed, s, l1, _) = two_levels();
     let mut st = Sheets::default();
     composed(&mut st, &ed, s).unwrap();
-    sql(&ed, "UPDATE level SET name='Ground'");
+    sql(&ed, &format!("UPDATE level SET name='Ground' WHERE id={l1}"));
     composed(&mut st, &ed, s).unwrap();
     assert_eq!(st.layouts, 2);
     sql(&ed, "UPDATE sheet SET id=id");
@@ -136,7 +136,7 @@ fn a_typical_floor_sheet_follows_a_room_of_an_upper_storey() {
     for (id, l, n) in [(1, l1, "101"), (2, l2, "201")] {
         sql(&ed, &format!(
             "INSERT INTO room(id,level,name,number,px,py,height) VALUES ({id},{l},'Office','{n}',2,2,3);
-             INSERT INTO room_qty(room,area,perimeter,volume,rings) VALUES ({id},10,14,30,'');"
+             INSERT INTO room_qty(room,area,perimeter,volume,rings) VALUES ({id},10,14,30,'[]');"
         ));
     }
     mark(&mut ed, s, &[(ddc_model::DSET_LEVELS, format!("{l1},{l2}"))]);
