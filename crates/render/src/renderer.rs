@@ -2627,7 +2627,7 @@ impl Renderer {
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.set_bind_group(1, &f.main_bg[wk], &[]);
         pass.set_bind_group(2, &self.tex.bg, &[]);
-        pass.set_bind_group(3, &self.no_groups.table_bg, &[]);
+        pass.set_bind_group(3, &self.no_groups.table.group, &[0]);
         let xray = u.style[0] > 3.5;
         let faces = if xray { &pipes.xray } else { pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh) };
         if let Some(ghost) = pipes.ghost.as_ref().filter(|_| ghosts) {
@@ -2660,7 +2660,7 @@ impl Renderer {
             let glass = std::cell::Cell::new(0);
             self.oit.draw(&self.oit_view, enc, (&f.msaa_depth, &f.color), (key.samples, key.format()), groups, |p| {
                 p.set_bind_group(2, &self.tex.bg, &[]);
-                p.set_bind_group(3, &self.no_groups.table_bg, &[]);
+                p.set_bind_group(3, &self.no_groups.table.group, &[0]);
                 glass.set(glass.get() + self.chunks.draw_glass(p));
             });
             work.passes += 2;
@@ -2845,7 +2845,7 @@ struct NoGroups {
     empty_bgl: wgpu::BindGroupLayout,
     empty_bg: wgpu::BindGroup,
     table_bgl: wgpu::BindGroupLayout,
-    table_bg: wgpu::BindGroup,
+    table: crate::vpack::Page,
 }
 
 #[cfg(feature = "gpu")]
@@ -2855,14 +2855,15 @@ impl NoGroups {
         let empty_bg = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &empty_bgl, entries: &[] });
         let table_bgl = crate::vpack::table_layout(device);
         // a new texture reads as zeros
-        let table_bg = crate::vpack::table_group(device, &table_bgl, 4).1;
-        Self { empty_bgl, empty_bg, table_bgl, table_bg }
+        let rows = crate::vpack::row_numbers(device);
+        let table = crate::vpack::Page::new(device, &table_bgl, &rows, (1, 1));
+        Self { empty_bgl, empty_bg, table_bgl, table }
     }
 
     fn bind_depth(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_bind_group(1, &self.empty_bg, &[]);
         pass.set_bind_group(2, &self.empty_bg, &[]);
-        pass.set_bind_group(3, &self.table_bg, &[]);
+        pass.set_bind_group(3, &self.table.group, &[0]);
     }
 }
 

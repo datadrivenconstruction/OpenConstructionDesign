@@ -64,15 +64,18 @@ impl Frame {
     }
 }
 
-/// Words per row of a table texture (2048 texels of four).
-const ROW_TEXELS: usize = 2048;
 /// Vertices per entry of the table's block index.
 const BLOCK: usize = 64;
+/// Tables share textures of this many texels a row (512 B) and rows a page (1 MB): a texture of
+/// its own for a few hundred bytes would cost a whole allocation of the device.
+const PAGE_WIDTH: usize = 32;
+const PAGE_ROWS: usize = 2048;
 
-/// Size in texels of the texture that holds a table of `words`.
+/// Width and rows a table of `words` takes: a run of rows in a shared page, or a wider texture of
+/// its own when it does not fit one.
 pub fn table_size(words: usize) -> (u32, u32) {
     let t = words.div_ceil(4).max(1);
-    let w = t.min(ROW_TEXELS);
+    let w = t.div_ceil(PAGE_ROWS).next_multiple_of(PAGE_WIDTH);
     (w as u32, t.div_ceil(w) as u32)
 }
 
@@ -548,80 +551,190 @@ pub fn pack_lines(l: &[Vertex], deq: Deq) -> Stream {
 }
 
 #[cfg(feature = "gpu")]
-/// Layout of a run's table (bind group 3 of every mesh pipeline).
+/// Bytes between two dynamic offsets (every device allows 256).
+const SLOT: u64 = 256;
+
+#[cfg(feature = "gpu")]
+/// Layout of bind group 3 of every mesh pipeline: a page of tables and the first row of one.
 pub(crate) fn table_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("ddc-vertex-table"),
-        entries: &[wgpu::BindGroupLayoutEntry {
-            binding: 0,
-            visibility: wgpu::ShaderStages::VERTEX,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Uint,
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Uint,
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
             },
-            count: None,
-        }],
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: true,
+                    min_binding_size: wgpu::BufferSize::new(16),
+                },
+                count: None,
+            },
+        ],
     })
 }
 
 #[cfg(feature = "gpu")]
-pub(crate) fn table_group(
-    device: &wgpu::Device,
-    layout: &wgpu::BindGroupLayout,
-    words: usize,
-) -> (wgpu::Texture, wgpu::BindGroup) {
-    let (width, height) = table_size(words);
-    let t = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("ddc-vertex-table"),
-        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba32Uint,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
+/// Row numbers, one per slot: the offset of a draw picks the first row of its table.
+pub(crate) fn row_numbers(device: &wgpu::Device) -> wgpu::Buffer {
+    let b = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("ddc-vertex-table-rows"),
+        size: PAGE_ROWS as u64 * SLOT,
+        usage: wgpu::BufferUsages::UNIFORM,
+        mapped_at_creation: true,
     });
-    let view = t.create_view(&Default::default());
-    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("ddc-vertex-table"),
-        layout,
-        entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }],
-    });
-    (t, group)
+    {
+        let mut m = b.slice(..).get_mapped_range_mut();
+        for (k, slot) in m.chunks_exact_mut(SLOT as usize).enumerate() {
+            slot[..4].copy_from_slice(&(k as u32).to_le_bytes());
+        }
+    }
+    b.unmap();
+    b
 }
 
 #[cfg(feature = "gpu")]
-/// Tables made since the last frame: their words are written when the queue is at hand, before any
-/// draw of the frame.
+pub(crate) struct Page {
+    texture: wgpu::Texture,
+    pub(crate) group: wgpu::BindGroup,
+    /// Free runs of rows, (first, count), in order.
+    free: std::sync::Mutex<Vec<(u32, u32)>>,
+}
+
+#[cfg(feature = "gpu")]
+impl Page {
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        rows: &wgpu::Buffer,
+        (width, height): (u32, u32),
+    ) -> Self {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ddc-vertex-table"),
+            size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba32Uint,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&Default::default());
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ddc-vertex-table"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: rows,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(16),
+                    }),
+                },
+            ],
+        });
+        Self { texture, group, free: std::sync::Mutex::new(vec![(0, height)]) }
+    }
+
+    fn take(&self, n: u32) -> Option<u32> {
+        let mut free = self.free.lock().unwrap_or_else(|e| e.into_inner());
+        let k = free.iter().position(|&(_, len)| len >= n)?;
+        let (first, len) = free[k];
+        if len == n {
+            free.remove(k);
+        } else {
+            free[k] = (first + n, len - n);
+        }
+        Some(first)
+    }
+
+    fn give(&self, first: u32, n: u32) {
+        let mut free = self.free.lock().unwrap_or_else(|e| e.into_inner());
+        let k = free.partition_point(|&(f, _)| f < first);
+        free.insert(k, (first, n));
+        if k + 1 < free.len() && free[k].0 + free[k].1 == free[k + 1].0 {
+            free[k].1 += free[k + 1].1;
+            free.remove(k + 1);
+        }
+        if k > 0 && free[k - 1].0 + free[k - 1].1 == free[k].0 {
+            free[k - 1].1 += free[k].1;
+            free.remove(k);
+        }
+    }
+}
+
+#[cfg(feature = "gpu")]
+/// The rows of one table; given back when the stream goes.
+struct Slot {
+    page: std::sync::Arc<Page>,
+    first: u32,
+    rows: u32,
+}
+
+#[cfg(feature = "gpu")]
+impl Drop for Slot {
+    fn drop(&mut self) {
+        self.page.give(self.first, self.rows);
+    }
+}
+
+#[cfg(feature = "gpu")]
+/// Pages of vertex tables. New words wait for the queue and are written before any draw of the frame.
 #[derive(Default)]
 pub(crate) struct Tables {
-    layout: Option<wgpu::BindGroupLayout>,
-    pending: Vec<(wgpu::Texture, Vec<u32>)>,
+    shared: Option<(wgpu::BindGroupLayout, wgpu::Buffer)>,
+    pages: Vec<std::sync::Arc<Page>>,
+    pending: Vec<(std::sync::Arc<Page>, u32, u32, Vec<u32>)>,
 }
 
 #[cfg(feature = "gpu")]
 impl Tables {
-    fn add(&mut self, device: &wgpu::Device, words: &[u32]) -> wgpu::BindGroup {
-        let layout = self.layout.get_or_insert_with(|| table_layout(device));
-        let (t, group) = table_group(device, layout, words.len());
-        self.pending.push((t, words.to_vec()));
-        group
+    fn add(&mut self, device: &wgpu::Device, words: &[u32]) -> Slot {
+        let (layout, numbers) = self.shared.get_or_insert_with(|| (table_layout(device), row_numbers(device)));
+        let (width, rows) = table_size(words.len());
+        let shared = width as usize == PAGE_WIDTH;
+        let found = self.pages.iter().filter(|_| shared).find_map(|p| Some((p.clone(), p.take(rows)?)));
+        let (page, first) = found.unwrap_or_else(|| {
+            let height = if shared { PAGE_ROWS as u32 } else { rows };
+            let page = std::sync::Arc::new(Page::new(device, layout, numbers, (width, height)));
+            let first = page.take(rows).unwrap_or(0);
+            if shared {
+                self.pages.push(page.clone());
+            }
+            (page, first)
+        });
+        self.pending.push((page.clone(), first, rows, words.to_vec()));
+        Slot { page, first, rows }
     }
 
     pub(crate) fn flush(&mut self, queue: &wgpu::Queue) {
-        for (t, mut words) in self.pending.drain(..) {
-            let size = t.size();
-            words.resize((size.width * size.height * 4) as usize, 0);
+        for (page, first, rows, mut words) in self.pending.drain(..) {
+            let width = page.texture.width();
+            words.resize((width * rows * 4) as usize, 0);
             queue.write_texture(
-                t.as_image_copy(),
+                wgpu::TexelCopyTextureInfo {
+                    origin: wgpu::Origin3d { x: 0, y: first, z: 0 },
+                    ..page.texture.as_image_copy()
+                },
                 bytemuck::cast_slice(&words),
                 wgpu::TexelCopyBufferLayout {
                     offset: 0,
-                    bytes_per_row: Some(size.width * 16),
+                    bytes_per_row: Some(width * 16),
                     rows_per_image: None,
                 },
-                size,
+                wgpu::Extent3d { width, height: rows, depth_or_array_layers: 1 },
             );
         }
     }
@@ -634,7 +747,7 @@ pub(crate) struct StreamGpu {
     pub index: wgpu::Buffer,
     format: wgpu::IndexFormat,
     segs: Vec<Seg>,
-    tables: Vec<wgpu::BindGroup>,
+    tables: Vec<Slot>,
     pub count: u32,
 }
 
@@ -664,7 +777,7 @@ impl StreamGpu {
             wgpu::BufferUsages::INDEX | index_extra,
         )?;
         device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-        let groups = s.tables.iter().map(|t| tables.add(device, t)).collect();
+        let slots = s.tables.iter().map(|t| tables.add(device, t)).collect();
         if pollster::block_on(device.pop_error_scope()).is_some() {
             return Err(Refused::OutOfMemory);
         }
@@ -673,7 +786,7 @@ impl StreamGpu {
             index,
             format,
             segs: s.segs.clone(),
-            tables: groups,
+            tables: slots,
             count: s.count(),
         })
     }
@@ -685,7 +798,7 @@ impl StreamGpu {
         }
         pass.set_index_buffer(self.index.slice(..), self.format);
         for (s, table) in self.segs.iter().zip(&self.tables) {
-            pass.set_bind_group(3, table, &[]);
+            pass.set_bind_group(3, &table.page.group, &[table.first * SLOT as u32]);
             pass.set_vertex_buffer(0, self.verts.slice(u64::from(s.base) * GPU_VERTEX_BYTES..));
             pass.draw_indexed(s.first..s.first + s.count, 0, inst.clone());
         }
@@ -933,8 +1046,8 @@ mod tests {
         );
         let s = same_triangles(&b, false, false);
         assert!(s.v.len() <= 10, "{}", s.v.len());
-        // 12 triangles: 96 → at most 10 × 8 + 36 × 2 bytes and a table of six texels
-        assert!(s.bytes() <= 272, "{}", s.bytes());
+        // 12 triangles: 96 → at most 10 × 8 + 36 × 2 bytes and one 512 B row of a shared table page
+        assert!(s.bytes() <= 152 + 512, "{}", s.bytes());
         let mut l = vec![];
         crease_vertices(&b, &mut l);
         let ls = pack_lines(&l, Deq::UNIT);
