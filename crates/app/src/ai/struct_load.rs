@@ -1375,6 +1375,66 @@ mod tests {
         m.add_beam(&s).unwrap();
     }
 
+    /// A 6 x 6 m slab of 9.5 kN/m2 (342 kN) on two walls of `t`, none for `t` = 0.
+    fn walled(t: f64) -> (Model, i64, i64) {
+        let (mut m, l0, l1, c) = model();
+        if t > 0.0 {
+            let layer = LayerSpec {
+                material: "Concrete".into(),
+                thickness: t,
+            };
+            let wall_type = m.add_wall_type("W", &[layer]).unwrap();
+            for y in [0.0, 6.0] {
+                m.add_wall(&ddc_model::WallSpec {
+                    a: (0.0, y),
+                    b: (6.0, y),
+                    level: l0,
+                    base_offset: 0.0,
+                    height: 3.5,
+                    wall_type,
+                    offset0: None,
+                })
+                .unwrap();
+            }
+        }
+        let layer = LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        };
+        let st = m.add_slab_type("S 200", &[layer]).unwrap();
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        m.add_slab(&SlabSpec {
+            level: l1,
+            slab_type: st,
+            offset: 0.0,
+            outer,
+            holes: vec![],
+        })
+        .unwrap();
+        (m, l0, c)
+    }
+
+    #[test]
+    fn a_slab_that_finds_no_support_is_named_with_its_load() {
+        // thin walls only, and a column that ends 1.5 m below the slab
+        let (mut m, l0, c) = walled(0.1);
+        col(&mut m, l0, c, (3.0, 3.0), 2.0);
+        let note = take_down(&m, &Loads::default()).notes.remove(0);
+        assert!(note.starts_with("LOAD NOT CARRIED: slab:"), "{note}");
+        assert!(note.contains(", 342 kN,"), "{note}");
+        assert!(note.contains("Check, not ok: column:"), "{note}");
+        assert!(note.contains("thinner than 140 mm"), "{note}");
+        // nothing under it at all
+        let note = take_down(&walled(0.0).0, &Loads::default()).notes.remove(0);
+        assert!(note.contains(", 342 kN,"), "{note}");
+        assert!(!note.contains("Check, not ok"), "{note}");
+        // on bearing walls nothing is said and the walls take all of it
+        let td = take_down(&walled(0.2).0, &Loads::default());
+        assert!(!td.notes.iter().any(|n| n.starts_with("LOAD NOT CARRIED")));
+        let spread: f64 = td.units.iter().map(|u| u.spread).sum();
+        assert!((spread - 342.0).abs() < 1.0, "{spread}");
+    }
+
     #[test]
     fn a_flat_slab_hands_its_whole_load_to_the_columns() {
         let (mut m, l0, l1, t) = model();
