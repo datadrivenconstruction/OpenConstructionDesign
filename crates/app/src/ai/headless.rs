@@ -675,13 +675,26 @@ impl LiveProject {
         o
     }
 
-    /// Applies the queue to the project and saves it to `out`. False: nothing was queued.
-    pub fn finish(mut self, out: &Path) -> Result<bool, String> {
-        let Some(run) = self.run.as_ref() else { return Ok(false) };
-        if run.items() == 0 {
-            return Ok(false);
-        }
-        apply_and_save(&mut self.ed, run, out).map(|_| true)
+    /// The queue applied to a copy of the project, saved to `out` through a temporary file.
+    /// The session goes on: it can be called again.
+    pub fn save_copy(&self, out: &Path) -> Result<(), String> {
+        static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let run = self.run.as_ref().ok_or("the project session is closed")?;
+        let n = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let copy = ddc_model::temp_dir().join(format!("ddc_serve_{}_{n}.ddc", ddc_model::process_id()));
+        let _ = std::fs::remove_file(&copy);
+        let done = self
+            .ed
+            .model
+            .snapshot_to(&copy)
+            .map_err(|e| format!("snapshot: {e}"))
+            .and_then(|()| {
+                let mut ed = open(None)?;
+                ed.open_project(&copy).map_err(|e| format!("{}: {e}", copy.display()))?;
+                apply_and_save(&mut ed, run, out)
+            });
+        let _ = std::fs::remove_file(&copy);
+        done
     }
 }
 
