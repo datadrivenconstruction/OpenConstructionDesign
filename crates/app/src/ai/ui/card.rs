@@ -535,6 +535,13 @@ impl CardUi {
         self.prefs.mode == Mode::Pinned
     }
 
+    /// Puts the assistant back where `p` had it; kept for the next start.
+    pub(super) fn place_as(&mut self, p: CardPrefs) {
+        self.prefs = p;
+        self.hand_open = false;
+        self.save();
+    }
+
     /// Pins the card as a panel at `dock`; kept for the next start.
     pub(super) fn pin_at(&mut self, dock: Dock) {
         self.prefs.mode = Mode::Pinned;

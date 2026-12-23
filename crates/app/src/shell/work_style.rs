@@ -16,6 +16,7 @@ use ddc_ui::widgets;
 use ddc_ui::Theme;
 use egui::{pos2, Pos2, Rect, Sense, Stroke, Vec2};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 
 /// Key under which the state of a person who never chose a style is kept when they first switch.
 pub const OWN: &str = "own";
@@ -90,7 +91,7 @@ impl Style {
             }
             Style::Draft2d => (Scheme::Pro, false, false),
         };
-        Bundle { layout: l, nav, tips, chat, shell: None }
+        Bundle { layout: l, nav, tips, chat, shell: None, modes: None, chat_at: None }
     }
 }
 
@@ -105,6 +106,10 @@ pub struct Bundle {
     pub chat: bool,
     /// Kept of the person's own setup only: the shape of the window and the ribbon's tab order.
     pub shell: Option<(UiMode, String)>,
+    /// Kept state only: the layout of every work mode.
+    pub modes: Option<BTreeMap<WorkMode, Layout>>,
+    /// Kept state only: where the open assistant stood (the card's prefs text).
+    pub chat_at: Option<String>,
 }
 
 impl Bundle {
@@ -119,6 +124,12 @@ impl Bundle {
             v["mode"] = json!(mode.key());
             v["focus"] = json!(focus);
         }
+        if let Some(m) = &self.modes {
+            v["modes"] = Value::Object(m.iter().map(|(m, l)| (m.key().to_string(), l.to_json())).collect());
+        }
+        if let Some(at) = &self.chat_at {
+            v["chat_at"] = json!(at);
+        }
         v.to_string()
     }
 
@@ -130,6 +141,10 @@ impl Bundle {
             tips: v.get("tips")?.as_bool()?,
             chat: v.get("chat")?.as_bool()?,
             shell: v.get("mode").and_then(|m| Some((UiMode::parse(m.as_str()?)?, v.get("focus")?.as_str()?.to_string()))),
+            modes: v.get("modes").and_then(Value::as_object).map(|o| {
+                o.iter().filter_map(|(k, l)| Some((WorkMode::parse(k)?, Layout::from_json(l)?))).collect()
+            }),
+            chat_at: v.get("chat_at").and_then(Value::as_str).map(str::to_string),
         })
     }
 }
@@ -157,7 +172,13 @@ impl EditorApp {
 
     /// What the settings are now, in the shape of a bundle.
     pub fn style_now(&self) -> Bundle {
+        let mut modes = self.prefs.mode_layouts.modes.clone();
+        let on_screen = self.chrome.work_mode.unwrap_or_else(|| super::mode_layout::current(self));
+        // the store holds a mode's layout as it was last left: the one on screen is newer
+        modes.insert(on_screen, Layout::capture(&self.prefs));
         Bundle {
+            modes: Some(modes),
+            chat_at: self.prefs.ai_panel_open.then(crate::ai::ui::chat_place),
             layout: Layout::capture(&self.prefs),
             nav: nav_scheme::current(),
             tips: self.prefs.hint_card,
@@ -208,25 +229,41 @@ impl EditorApp {
 
     /// `s` is None for the person's own setup.
     fn apply_bundle(&mut self, s: Option<Style>, b: &Bundle) {
-        for m in WorkMode::ALL {
-            self.prefs.mode_layouts.modes.insert(m, b.layout.clone());
-        }
-        b.layout.restore(&mut self.prefs);
+        let layout = match &b.modes {
+            Some(m) => {
+                self.prefs.mode_layouts.modes = m.clone();
+                m.get(&super::mode_layout::current(self)).unwrap_or(&b.layout).clone()
+            }
+            None => {
+                for m in WorkMode::ALL {
+                    self.prefs.mode_layouts.modes.insert(m, b.layout.clone());
+                }
+                b.layout.clone()
+            }
+        };
+        layout.restore(&mut self.prefs);
         self.sh.ribbon.collapsed = self.prefs.ribbon_collapsed;
         self.sh.ribbon.small = self.prefs.ribbon_small;
         // the panels pick their sizes up again on the next frame
-        self.chrome.settings.apply_layout = Some(b.layout.clone());
+        self.chrome.settings.apply_layout = Some(layout);
         self.chrome.work_mode = Some(super::mode_layout::current(self));
         self.set_ui_mode(b.shell.as_ref().filter(|_| s.is_none()).map_or(UiMode::Ribbon, |x| x.0));
         self.prefs.nav_scheme = b.nav;
         nav_scheme::choose(b.nav);
         self.prefs.hint_card = b.tips;
         use crate::ai::ui::ChatDock;
-        self.set_chat_dock(match (b.chat, ddc_ui::i18n::rtl()) {
-            (false, _) => ChatDock::Closed,
-            (true, false) => ChatDock::Right,
-            (true, true) => ChatDock::Left,
-        });
+        match &b.chat_at {
+            // left or floating: back where the person had it
+            Some(at) if b.chat => {
+                self.prefs.ai_panel_open = true;
+                crate::ai::ui::set_chat_place(at);
+            }
+            _ => self.set_chat_dock(match (b.chat, ddc_ui::i18n::rtl()) {
+                (false, _) => ChatDock::Closed,
+                (true, false) => ChatDock::Right,
+                (true, true) => ChatDock::Left,
+            }),
+        }
         let focus = match s {
             Some(s) => s.focus().key().to_string(),
             None => b.shell.as_ref().map_or_else(String::new, |x| x.1.clone()),

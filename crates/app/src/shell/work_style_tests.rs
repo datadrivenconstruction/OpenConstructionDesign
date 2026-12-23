@@ -392,6 +392,55 @@ fn my_setup_comes_back_and_each_way_keeps_its_changes() {
 }
 
 #[test]
+fn my_setup_keeps_the_layout_of_every_mode() {
+    use super::mode_layout::{Layout, WorkMode};
+    let mut w = Win::new("modes", (1440.0, 900.0), Lang::En);
+    w.a.chrome.onboard.open = false;
+    w.a.chrome.onboard.style_first = false;
+    w.a.prefs.onboarded = true;
+    w.idle();
+    let base = Layout::capture(&w.a.prefs);
+    let three = [(WorkMode::Model, 300.0), (WorkMode::Drawings, 340.0), (WorkMode::Data, 380.0)];
+    for (m, width) in three {
+        w.a.prefs.mode_layouts.modes.insert(m, Layout { props_width: width, ..base.clone() });
+    }
+    w.a.prefs.props_width = 300.0;
+    w.idle();
+    assert!(w.a.run("ui.style.ai"));
+    w.idle();
+    assert!(w.a.run("ui.style.own"));
+    w.idle();
+    for (m, width) in three {
+        assert_eq!(w.a.prefs.mode_layouts.modes.get(&m).map(|l| l.props_width), Some(width), "{m:?}");
+    }
+}
+
+#[test]
+fn my_setup_puts_an_open_assistant_back_where_it_was() {
+    use crate::ai::ui::{chat_place, ChatDock};
+    for left in [false, true] {
+        let mut w = Win::new(if left { "chat-left" } else { "chat-float" }, (1440.0, 900.0), Lang::En);
+        w.a.chrome.onboard.open = false;
+        w.a.chrome.onboard.style_first = false;
+        w.a.prefs.onboarded = true;
+        w.a.prefs.ai_panel_open = true;
+        w.idle();
+        if left {
+            w.a.set_chat_dock(ChatDock::Left);
+            w.idle();
+        }
+        let mine = chat_place();
+        assert!(w.a.run("ui.style.ai"));
+        w.idle();
+        assert_ne!(chat_place(), mine, "the way of working pins it at its own side");
+        assert!(w.a.run("ui.style.own"));
+        w.idle();
+        assert!(w.a.prefs.ai_panel_open);
+        assert_eq!(chat_place(), mine);
+    }
+}
+
+#[test]
 fn a_first_start_keeps_no_setup_of_its_own() {
     let mut w = Win::new("none", (1024.0, 700.0), Lang::En);
     w.press("wstyle.bim");

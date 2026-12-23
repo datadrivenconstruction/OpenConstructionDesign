@@ -373,6 +373,26 @@ fn a_click_held_for_some_frames_moves_and_copies_nothing() {
     }
 }
 
+/// With the gizmo off the body drag still moves: only past the drag threshold, as one undo step.
+#[test]
+fn with_the_gizmo_off_a_body_drag_is_one_undo_step_past_the_threshold() {
+    let (mut r, _, at) = selected_wall();
+    r.view.e3.gizmo = false;
+    let id = r.ed.walls[0].id;
+    let (before, pushes) = (wall_a(&r, id), r.ed.pushes);
+    r.drag_between(at, at + egui::vec2(3.0, 0.0));
+    assert_eq!(wall_a(&r, id), before, "a shift under the threshold moved the wall");
+    assert_eq!(r.ed.pushes, pushes);
+    for _ in 0..30 {
+        r.frame(vec![]);
+    }
+    r.drag_between(at, at + egui::vec2(90.0, 40.0));
+    assert_ne!(wall_a(&r, id), before, "the selected wall did not move");
+    assert_eq!(r.ed.pushes - pushes, 1, "one drag, one undo step");
+    r.ed.undo();
+    assert_eq!(wall_a(&r, id), before);
+}
+
 /// The grabbed point goes where the cursor goes, at the height it was grabbed at.
 #[test]
 fn a_dragged_wall_moves_by_the_path_of_the_cursor() {
