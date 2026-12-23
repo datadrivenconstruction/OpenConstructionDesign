@@ -849,6 +849,31 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
     Ok(c)
 }
 
+type Axes = Vec<(V2, V2)>;
+
+/// A straight wall pulled by its end along its own line, where exactly one straight wall meets it
+/// across: that wall and the axes its move by `d` would leave. None: only the pulled wall changes.
+fn corner_mate(m: &Model, id: i64, end: V2, axis: V2, d: V2) -> Result<Option<(i64, Axes)>, Error> {
+    let along = d.len() > 1e-6 && (d.x * axis.y - d.y * axis.x).abs() < 1e-6 * axis.len();
+    if !along || m.wall_bulge(id)? != 0.0 {
+        return Ok(None);
+    }
+    let mut st = m.sql().prepare(
+        "SELECT id, bx-ax, by-ay, bulge FROM wall WHERE id<>?1 AND level=(SELECT level FROM wall WHERE id=?1) \
+         AND ((ax-?2)*(ax-?2)+(ay-?3)*(ay-?3)<1e-12 OR (bx-?2)*(bx-?2)+(by-?3)*(by-?3)<1e-12)",
+    )?;
+    let met: Vec<(i64, f64, f64, f64)> = st
+        .query_map((id, end.x, end.y), |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<Result<_, _>>()?;
+    let &[(n, x, y, bulge)] = met.as_slice() else { return Ok(None) };
+    if bulge != 0.0 || (x * axis.y - y * axis.x).abs() < 0.1 * x.hypot(y) * axis.len() {
+        return Ok(None);
+    }
+    // a refused move (a locked wall) leaves the pulled wall alone
+    let Ok(axes) = m.move_preview(&[ddc_model::Target::Wall(n)], (d.x, d.y)) else { return Ok(None) };
+    Ok(Some((n, axes.into_iter().map(|(_, a, b)| (pv(a), pv(b))).collect())))
+}
+
 fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
     let id = g.id;
     Ok(match g.kind {
@@ -858,8 +883,15 @@ fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
         Kind::Wall => {
             let (a, b) = wall_axis(m, id)?;
             match g.role {
-                Role::End(0) => Change::Wall(id, to, b),
-                Role::End(1) => Change::Wall(id, a, to),
+                Role::End(k) if k < 2 => {
+                    let old = if k == 0 { a } else { b };
+                    match corner_mate(m, id, old, b - a, to - old)? {
+                        // moving the wall across carries this end with it: the corner stays closed
+                        Some((n, axes)) => Change::WallMove(n, to - old, axes),
+                        None if k == 0 => Change::Wall(id, to, b),
+                        None => Change::Wall(id, a, to),
+                    }
+                }
                 Role::Flip => Change::Wall(id, b, a),
                 Role::Bulge => {
                     let bu = match ArcAxis::through(a, to, b, Tol::default()) {
