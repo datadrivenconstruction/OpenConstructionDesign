@@ -2555,6 +2555,52 @@ mod tests {
         assert!(wrong.is_empty(), "white and black where the arc puts them: {wrong:?}");
     }
 
+    /// Rows of a picture that is not turned lie level round a column: at one height every angle
+    /// shows the same stripe, and the stripes change with the height.
+    #[test]
+    fn rows_lie_level_round_a_column() {
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let (radius, tile) = (1.5_f32, 0.8_f32);
+        // the upper half of the tile white, the lower black
+        let pic = TexLayer::from_image(1, 2, &[255, 255, 255, 255, 0, 0, 0, 255], tile, 0.0, 0.9).unwrap();
+        publish(TextureSet { layers: vec![pic], faces: vec![None] });
+        let n = 64u32;
+        let mut m = SceneMesh { element: 5, tag: with_layer(crate::scene::TAG_PANEL, 0), ..Default::default() };
+        for k in 0..n {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            m.positions.extend([[radius * a.cos(), radius * a.sin(), 0.0], [radius * a.cos(), radius * a.sin(), 3.0]]);
+            let (p, q) = (2 * k, 2 * ((k + 1) % n));
+            m.triangles.extend([[p, q, q + 1], [p, q + 1, p + 1]]);
+        }
+        let s = Scene::new(vec![m]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 6.0, scene_radius: 3.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (512, 512)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+        let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+        publish(TextureSet::default());
+        let vp = cam.view_proj(1.0);
+        let lum = |off: f32, z: f32| {
+            let a = -std::f32::consts::FRAC_PI_2 + off;
+            let c = vp * Vec3::new(radius * a.cos(), radius * a.sin(), z).extend(1.0);
+            let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 512.0) as usize, ((0.5 - c.y / c.w * 0.5) * 512.0) as usize);
+            (0..3).map(|k| i32::from(px[(y * 512 + x) * 4 + k])).sum::<i32>()
+        };
+        // middles of the stripes: tile rows 1 and 2, both halves
+        let heights = [1.0, 1.4, 1.8, 2.2].map(|z: f32| (z / tile).floor() * tile);
+        let mut middle = vec![];
+        for z in heights.into_iter().flat_map(|z| [z + 0.25 * tile, z + 0.75 * tile]) {
+            let row: Vec<i32> = (-10..=10).map(|k| lum(k as f32 * 0.08, z)).collect();
+            let white = row.iter().filter(|&&l| l > 200).count();
+            assert!(white == 0 || white == row.len(), "a row at {z} is not level: {row:?}");
+            middle.push(white > 0);
+        }
+        assert!(middle.contains(&true) && middle.contains(&false), "rows change with height: {middle:?}");
+    }
+
     /// A turned picture still closes round a column: at the back of the atan seam and beside it
     /// every point shows what the whole number of repeats says.
     #[test]

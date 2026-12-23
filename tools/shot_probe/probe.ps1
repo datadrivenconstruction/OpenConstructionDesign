@@ -23,17 +23,24 @@ if ($LASTEXITCODE) { throw "ddc new: $LASTEXITCODE" }
 & $ddc run "$Out\base.ddc" "$Out\m.lua" --out "$Out\kit.ddc" --force
 if ($LASTEXITCODE) { throw "ddc run: $LASTEXITCODE" }
 
+# `-f name=smooth`: one model, one view, without and with --supersample: the edge smoothing pair
+if ($env:PROBE_NAME -like 'smooth*') {
+    foreach ($ss in 1, 3) {
+        & $app --file "$Out\kit.ddc" --screenshot "$Out\logs\edges-ss$ss.png" --view 3d --size 800x600 --style shaded --camera '6,-11,5:0,0,4' --supersample $ss --no-recovery 2>&1 |
+            ForEach-Object { "$_" } | Set-Content "$Out\logs\edges-ss$ss.log"
+        Say ("=== supersample {0}: exit {1}" -f $ss, $LASTEXITCODE)
+    }
+    Remove-Item -Force "$Out\base.ddc"
+    return
+}
+
 # `-f probe=true -f name=timing`: no crash hunt, only where the time of a large model goes
 if ($env:PROBE_NAME -like 'timing*') {
     @'
-local n = 0
+-- one line per body: the script engine counts executed lines
 for ring = 0, 204 do
   for k = 0, 199 do
-    local a = 2 * math.pi * k / 200
-    local r = 30 - ring * 0.1
-    local x, y, z = r * math.cos(a), r * math.sin(a), ring * 0.25
-    n = n + 1
-    part("s" .. n, extrude(profile.rect(0.6, 0.3), vec3(x, y, z), vec3(x, y, z + 0.22)), "stone")
+    local a, r, z = math.pi * k / 100, 30 - ring * 0.1, ring * 0.25 local x, y = r * math.cos(a), r * math.sin(a) part("s" .. (ring * 200 + k + 1), extrude(profile.rect(0.6, 0.3), vec3(x, y, z), vec3(x, y, z + 0.22)), "stone")
   end
 end
 '@ | Set-Content -Encoding ascii "$Out\big.lua"
@@ -63,7 +70,7 @@ shot logs\ui3.png canvas
     }
     foreach ($c in $cases.Keys) {
         $t.Restart()
-        & $app @($cases[$c]) --no-recovery --timing --timing-json "$Out\timing-$c.json" *> "$Out\logs\$c.log"
+        & $app @($cases[$c]) --no-recovery --timing --timing-json "$Out\timing-$c.json" 2>&1 | ForEach-Object { "$_" } | Set-Content "$Out\logs\$c.log"   # a pipe makes PowerShell wait for a windowed program
         Say ("=== {0}: exit {1}, {2:n1} s" -f $c, $LASTEXITCODE, $t.Elapsed.TotalSeconds)
         Select-String "$Out\logs\$c.log" -Pattern '^(timing|shot |phase|error)' | ForEach-Object { Say $_.Line }
     }

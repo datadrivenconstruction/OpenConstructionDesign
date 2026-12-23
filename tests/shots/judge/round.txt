@@ -15,6 +15,9 @@ shot bodies.png
 cam 2.4,-3,2 2.4,0,1.6
 frames 60
 shot turned-front.png
+cam -2.4,-3,2 -2.4,0,1.6
+frames 60
+shot level-front.png
 cam 2.4,3,2 2.4,0,1.6
 frames 60
 shot turned-back.png

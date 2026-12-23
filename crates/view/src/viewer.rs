@@ -521,7 +521,7 @@ mod tests {
         }
 
         fn parts(&self) -> Result<Vec<PartInfo>, SourceError> {
-            let part = |id, stand_in| PartInfo {
+            let part = |id, stand_in: Option<PartId>| PartInfo {
                 id: PartId(id),
                 overview: stand_in.is_none(),
                 stand_in,
