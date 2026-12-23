@@ -4,5 +4,5 @@
  "ai.assumed.live": "live load {v} kN/m²",
  "ai.assumed.roof": "roof {v} kN/m²",
  "ai.assumed.prelim": "No wind, earthquake or crane loads. Preliminary, an engineer has to check.",
- "ai.assumed.gaps": "Known gaps in 2.1.0 make some sizes too small and some reinforcement too weak: beams over several supports and the columns and footings under them, own weight of the chosen section, shear and punching of footings, timber members, steel beams without a slab, round columns, rafts, stirrups and top bars. The repair comes with version 2.1.1. Have the result checked by an engineer."
+ "ai.assumed.gaps": "Known gaps in 2.1.0 make some sizes too small and some reinforcement too weak: beams over several supports and the columns and footings under them, own weight of the chosen section, shear and punching of footings, timber members, steel beams without a slab, round columns, foundation slabs, stirrups and top bars. The repair comes with version 2.1.1. Have the result checked by an engineer."
 }
