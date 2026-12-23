@@ -112,6 +112,14 @@ fn rows(name: &str, mut m: Model) -> Vec<String> {
                 assert!(!svg.contains(&t), "{name} {}: today's date {t} is drawn, so the fingerprint would drift", def.number);
             }
         }
+        if matches!((name, def.number.as_str()), ("typical3", "A-4") | ("unmarked1", "A-3") | ("through2", "A-4")) {
+            // probe only: straight to the handle, so that the test capture does not hide it
+            use std::io::Write;
+            let mut o = std::io::stderr().lock();
+            for l in svg.lines() {
+                writeln!(o, "SVG|{name}|{}|{l}", def.number).unwrap();
+            }
+        }
         let (h, n) = fingerprint(&svg);
         out.push(format!("{name}\t{}\t{h}\t{n}", def.number));
     }
