@@ -658,13 +658,17 @@ pub struct Warm {
     scene: Scene,
     targets: Vec<Target>,
     building: Option<Building>,
+    /// Model change the last stopped build was answered for.
+    tried: u64,
+    /// Stopped and nothing is waiting: the next edit starts a build again.
+    pub(crate) halted: bool,
     /// Triangles below which an edit composes on the window.
     pub(crate) in_place: usize,
 }
 
 impl Warm {
     pub fn new(stamp: Stamp, head: u64, scene: Scene, targets: Vec<Target>) -> Self {
-        Warm { stamp, head, scene, targets, building: None, in_place: IN_PLACE }
+        Warm { stamp, head, scene, targets, building: None, tried: head, halted: false, in_place: IN_PLACE }
     }
 
     /// Only the caches and the composed scene are wanted, another picture stays on screen:
@@ -675,7 +679,13 @@ impl Warm {
 
     /// The worker is still to be started.
     pub fn asked(&self) -> bool {
-        self.building.is_none()
+        self.building.is_none() && !self.halted
+    }
+
+    /// A build ended without a result. An edit it left waiting gets one new build; with none,
+    /// or stopped again, the picture stays until the next edit. The window never composes it.
+    fn stopped(&mut self, head: u64) {
+        (self.halted, self.tried) = (head == self.tried, head);
     }
 
     pub fn view(&self) -> Option<JobView> {
@@ -717,7 +727,10 @@ pub fn warm(slot: &mut Option<Warm>, ed: &mut Editor, cache: &mut scene3d::Cache
     }
     // another view of the model: the build starts again
     if (w.stamp.1, w.stamp.2, w.stamp.3, w.stamp.4) != (now.1, now.2, now.3, now.4) {
-        (w.stamp, w.building) = (now, None);
+        (w.stamp, w.building, w.halted) = (now, None, false);
+    }
+    if w.halted && ed.model.change_head() != w.tried {
+        (w.halted, w.tried) = (false, ed.model.change_head());
     }
     let still = |w: &Warm| match refilter {
         true => Warmed::Again { scene: w.scene.clone(), targets: w.targets.clone() },
@@ -725,9 +738,14 @@ pub fn warm(slot: &mut Option<Warm>, ed: &mut Editor, cache: &mut scene3d::Cache
     };
     let Some(mut b) = w.building.take() else {
         // a draft in a transaction is not the model yet
-        if ed.model.sql().is_autocommit() {
+        if !w.halted && ed.model.sql().is_autocommit() {
             let head = ed.model.change_head();
-            let Ok(copy) = ed.model.worker_copy() else { return Warmed::Idle };
+            let Ok(copy) = ed.model.worker_copy() else {
+                w.stopped(head);
+                let out = still(&w);
+                *slot = Some(w);
+                return out;
+            };
             let s = Snap {
                 level: ed.level,
                 height: ed.height,
@@ -744,7 +762,7 @@ pub fn warm(slot: &mut Option<Warm>, ed: &mut Editor, cache: &mut scene3d::Cache
             };
             match Task::spawn("job.title.view", MODEL_STAGES[0], move |c| build(copy, s, c)) {
                 Some(task) => w.building = Some(Building { head, task }),
-                None => return Warmed::Idle,
+                None => w.stopped(head),
             }
         }
         let out = still(&w);
@@ -757,8 +775,13 @@ pub fn warm(slot: &mut Option<Warm>, ed: &mut Editor, cache: &mut scene3d::Cache
         *slot = Some(w);
         return out;
     }
-    // stopped by the person or failed: the next change composes in place
-    let Some(mut built) = b.task.take().flatten() else { return Warmed::Idle };
+    // stopped by the person or failed
+    let Some(mut built) = b.task.take().flatten() else {
+        w.stopped(ed.model.change_head());
+        let out = still(&w);
+        *slot = Some(w);
+        return out;
+    };
     built.big.rebase(b.head);
     built.big.lang = ed.big.lang;
     built.big.edit = ed.big.edit.take();
@@ -1220,6 +1243,97 @@ mod tests {
         assert!(crate::shell::panels::edit_walls(&mut c.ed, &walls[..1], None, Some(4.0)));
         frame(&mut c);
         assert!(c.warm.is_none() && !c.view.e3.cache.rebuilt.is_empty(), "the edit waits for the build");
+    }
+
+    #[test]
+    fn viewcache_a_stopped_build_never_composes_a_waiting_edit_on_the_window() {
+        use crate::elem::big_model::{storey, types};
+        use crate::shell::EditorApp;
+        const BUDGET: Duration = Duration::from_millis(1000);
+        let d = tmp("warm-stop");
+        let file = d.join("rooms.ddc");
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let ty = types(&mut m);
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let walls = storey(&mut m, lv, ty, 3, 2);
+        m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+        drop(m);
+        let app = || {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.open_project(&file).unwrap();
+            let mut a = EditorApp::new(ed, None, "t".into());
+            a.view3d = true;
+            a
+        };
+        let mut a = app();
+        assert!(a.view_write.wait(), "not written");
+        drop(a);
+        let wall = |a: &EditorApp| -> Vec<String> {
+            let of = |m: &&std::sync::Arc<SceneMesh>| a.ed.sel_of_element(m.element) == Some(Sel::Wall(walls[0]));
+            a.scene.meshes.iter().filter(of).map(|m| format!("{:?}", m.positions)).collect()
+        };
+        // one frame of the window: short, and nothing composed on it while the build is owed
+        let frame = |a: &mut EditorApp| {
+            let t = Instant::now();
+            a.prepare_3d(None, &crate::ui_kit::light());
+            assert!(t.elapsed() < BUDGET, "a step of the window took {:?}", t.elapsed());
+            assert!(a.warm.is_none() || a.view.e3.cache.rebuilt.is_empty(), "composed on the window");
+        };
+        let until = |a: &mut EditorApp, done: &dyn Fn(&EditorApp) -> bool| {
+            let start = Instant::now();
+            while !done(a) {
+                assert!(start.elapsed() < Duration::from_secs(120), "never came");
+                std::thread::sleep(Duration::from_millis(10));
+                frame(a);
+            }
+        };
+        let edit = |a: &mut EditorApp| assert!(crate::shell::panels::edit_walls(&mut a.ed, &walls[..1], None, Some(4.0)));
+        let running = |a: &EditorApp| a.warm.as_ref().is_some_and(|w| w.view().is_some());
+        let cancel = |a: &EditorApp| a.warm.as_ref().expect("no build").cancel();
+        // the cached picture of a large model, its build running
+        let waiting = || {
+            let mut b = app();
+            assert!(b.opening.is_some(), "not from the cache");
+            b.ed.bg = true;
+            b.ed.compose_delay = 2 * BUDGET;
+            frame(&mut b);
+            b.warm.as_mut().expect("no warm build").in_place = 0;
+            frame(&mut b);
+            assert!(running(&b));
+            b
+        };
+        // an edit waits when the build is cancelled: it gets a build of its own
+        let mut b = waiting();
+        let before = wall(&b);
+        assert!(!before.is_empty());
+        edit(&mut b);
+        frame(&mut b);
+        cancel(&b);
+        until(&mut b, &|a| !running(a));
+        frame(&mut b);
+        assert!(running(&b), "no new build for the waiting edit");
+        until(&mut b, &|a| a.warm.is_none());
+        assert_ne!(wall(&b), before, "the edit is lost");
+        drop(b);
+        // nothing waits: the picture stays, and the next edit starts a build; cancelled again,
+        // it stays until another edit
+        let mut b = waiting();
+        cancel(&b);
+        until(&mut b, &|a| a.warm.as_ref().is_some_and(|w| w.halted));
+        for _ in 0..3 {
+            frame(&mut b);
+        }
+        assert!(!running(&b) && wall(&b) == before);
+        edit(&mut b);
+        frame(&mut b);
+        frame(&mut b);
+        assert!(running(&b), "no build for the new edit");
+        cancel(&b);
+        until(&mut b, &|a| a.warm.as_ref().is_some_and(|w| w.halted));
+        assert!(wall(&b) == before);
+        assert!(crate::shell::panels::edit_walls(&mut b.ed, &walls[..1], None, Some(4.5)));
+        until(&mut b, &|a| a.warm.is_none());
+        assert_ne!(wall(&b), before, "the edits are lost");
     }
 
     #[test]
