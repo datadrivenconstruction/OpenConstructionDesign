@@ -2453,6 +2453,8 @@ mod tests {
         };
         v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
         v.sky = Some(crate::style::SkyPreset::Morning);
+        // a sun in front of the wall and well to one side
+        v.tweak = |u| u.with_sun_dir(Vec3::new(0.6, -0.6, 0.5).normalize());
         let vp = cam.view_proj(1.0);
         let at = |px: &[u8], x: f32| {
             let c = vp * Vec3::new(x, 0.0, 2.0).extend(1.0);
