@@ -205,7 +205,8 @@ impl Model {
     /// the plan and those that stand already. Only planned cables change and the breakers stand.
     /// A section a step at a time until every planned cable holds: neighbours only get cooler as
     /// they get thicker, so this ends within as many rounds as there are sections. A circuit no
-    /// section holds stays, and its check says so.
+    /// section holds in the crowd grows too, to heat its neighbours less; its check says so.
+    /// One no section holds even alone stays.
     pub(super) fn size_planned(&self, build: &mut MepBuild) -> Result<(), Error> {
         let rules = self.cable_rules()?;
         let standard = self.elec_standard()?;
@@ -255,7 +256,8 @@ impl Model {
             for (k, (_, s)) in build.circuits.iter_mut().enumerate() {
                 let eff = as_routed(&rules, standard, s, &together[first + k]);
                 let want = input(standard, &eff, 0.0, 0.0, None);
-                if rules.derated(&want).is_ok_and(|a| a + 1e-9 >= s.breaker) || rules.size_from(&want, s.breaker).is_none() {
+                let alone = input(standard, s, 0.0, 0.0, None);
+                if rules.derated(&want).is_ok_and(|a| a + 1e-9 >= s.breaker) || rules.size_from(&alone, s.breaker).is_none() {
                     continue;
                 }
                 if let Some(&up) = rules.sections.iter().find(|x| **x > s.cable + 1e-9) {
