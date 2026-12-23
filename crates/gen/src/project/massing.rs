@@ -399,11 +399,13 @@ fn merge(into: &mut PStorey, part: PStorey, grids: bool) {
 /// with which the joined floor, whose people share all the stairs, needs no more is kept.
 fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
     let p = joined(spec, base, &build_bar)?;
+    eprintln!("PROBE full stairs={} {:?}", p.storeys[0].layout.stairs.len(), super::fire::measure(spec, &p));
     let n = p.storeys.iter().map(|s| s.layout.stairs.len()).max().unwrap_or(0);
     if n > (slots::STAIRS_OWN as usize).max(p.copies as usize) {
         for ends in 0..2 {
             match joined(spec, base, &|s| build_bar_ends(s, ends)) {
-                Ok(q) if !super::fire::stairs_short(spec, &q) => return Ok(q),
+                Ok(q) if { eprintln!("PROBE ends={ends} stairs={} {:?}", q.storeys[0].layout.stairs.len(), super::fire::measure(spec, &q)); !super::fire::stairs_short(spec, &q) } => return Ok(q),
+                Err(e) => eprintln!("PROBE ends={ends} {e}"),
                 _ => {}
             }
         }

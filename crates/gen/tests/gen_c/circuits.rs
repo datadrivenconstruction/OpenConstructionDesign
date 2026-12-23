@@ -463,3 +463,28 @@ fn wall_devices_sit_on_a_wall() {
         }
     }
 }
+
+#[test]
+fn zz_probe() {
+    let mut s = String::new();
+    for (t, p) in projects() {
+        let runs: Vec<_> = p.services.elec.iter().map(|r| format!("{:?}{:?}", r.section.domain, r.section.shape)).collect();
+        let mut kinds = std::collections::BTreeMap::new();
+        for r in runs {
+            *kinds.entry(r).or_insert(0) += 1;
+        }
+        s += &format!("== {t} {kinds:?}\n");
+        for c in &p.services.circuits {
+            let hot = c.use_ == CircuitUse::Feeder || c.section > 2.5 || c.name.starts_with("L1 ");
+            if hot && t != "school" {
+                s += &format!("P|{t}|{:?}|{}|{:?}|{}|{}|{:.0}|{:.0}|{}|{:.1}|{:?}\n", c.board, c.name, c.use_, c.breaker, c.section, c.load, c.demand, c.poles, c.length, c.together);
+            }
+        }
+        let mut boards = std::collections::BTreeMap::new();
+        for c in &p.services.circuits {
+            *boards.entry(c.board).or_insert(0) += 1;
+        }
+        s += &format!("boards {boards:?}\n");
+    }
+    panic!("{s}");
+}
