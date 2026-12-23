@@ -478,13 +478,10 @@ impl Sum {
 /// [`Model::content_hash`] of a database on its own connection (checksum key `content_checksum2`).
 pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
     let own = tables::content_names(db)?;
-    // view-keyed, without an id: counted once it holds something, so other files keep their sum
-    let hand = db.query_row("SELECT EXISTS(SELECT 1 FROM view_hand)", [], |r| r.get::<_, bool>(0)).unwrap_or(false);
     let names = own
         .iter()
         .map(String::as_str)
-        .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"])
-        .chain(hand.then_some("view_hand"));
+        .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
     let mut h = Sum(0xcbf2_9ce4_8422_2325);
     for n in names {
         h.bytes(n.as_bytes());
@@ -507,6 +504,27 @@ pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
         }
     }
     Ok(h.0)
+}
+
+/// The second sum, of the hand-placed marks (`view_hand`), and their count. They are outside
+/// [`content_hash_db`]: a release without the table must compute the same main sum.
+pub(crate) fn hand_hash_db(db: &rusqlite::Connection) -> Result<(u64, usize), Error> {
+    let mut h = Sum(0xcbf2_9ce4_8422_2325);
+    let mut n = 0;
+    let there = db.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='view_hand'", [], |r| {
+        r.get::<_, i64>(0)
+    })?;
+    if there > 0 {
+        let mut st = db.prepare("SELECT vkind, ref, key, dx, dy FROM view_hand ORDER BY vkind, ref, key")?;
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            n += 1;
+            for i in 0..5 {
+                h.value(r.get_ref(i)?);
+            }
+        }
+    }
+    Ok((h.0, n))
 }
 
 /// Hash of releases that wrote `content_checksum`: one `Debug` text per cell. Kept only so

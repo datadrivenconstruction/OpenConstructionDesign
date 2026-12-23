@@ -243,7 +243,12 @@ impl EditorApp {
             super::dock_ui::BROWSER_MIN_W,
             ctx.screen_rect().width(),
         );
-        let place = self.place(Which::Browser);
+        let mut place = self.place(Which::Browser);
+        // opened from the rail of a narrow window: a window over the canvas
+        let over = std::mem::take(&mut self.chrome.dock.browser_over);
+        if over {
+            place.spot = Spot::Float;
+        }
         let float = place.spot == Spot::Float;
         let bwidth = self.prefs.browser_width.min(max_w);
         let title = self.sh.cat.t("browser.title");
@@ -577,6 +582,7 @@ impl EditorApp {
             (Spot::Left | Spot::Right, Some(r)) => {
                 if let Some(w) = self.chrome.dock.browser_drag.update(r.width(), held) {
                     self.prefs.browser_width = w;
+                    self.prefs.browser_own = true;
                     self.prefs.save();
                 }
             }
@@ -591,7 +597,9 @@ impl EditorApp {
         if let Some(m) = moved {
             self.move_panel(Which::Browser, m);
         }
-        if fold {
+        if fold && over {
+            self.chrome.dock.peek_browser = false;
+        } else if fold {
             self.fold_browser();
         }
         if clear_query {
@@ -1232,7 +1240,7 @@ impl EditorApp {
     pub(super) fn panel_title(&mut self, ctx: &egui::Context, fire: &mut Vec<String>) {
         egui::TopBottomPanel::top("ddc.title")
             .frame(Self::bar(self.sh.theme.c("bg.app"), 10))
-            .exact_height(40.0)
+            .exact_height(self.row_h(ctx, 40.0))
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| self.title_bar(ui, fire));
             });
@@ -1303,7 +1311,7 @@ impl EditorApp {
         strips: bool,
         fire: &mut Vec<String>,
     ) {
-        let Some(h) = self.bar_height(ctx, "ddc.context.fold", on, OPTIONS_H) else {
+        let Some(h) = self.bar_height(ctx, "ddc.context.fold", on, self.row_h(ctx, OPTIONS_H)) else {
             if strips && panel_fold::strip(ctx, self, "options") {
                 panel_fold::toggle(self, "options");
             }
@@ -1359,6 +1367,12 @@ impl EditorApp {
         }
     }
 
+    /// Height of a title or option row: `full`, lower on a narrow window in the default layout.
+    fn row_h(&self, ctx: &egui::Context, full: f32) -> f32 {
+        let low = fold::shown(&self.prefs, false, ctx.screen_rect().width()).low_rows;
+        if low { fold::COMPACT_ROW_H } else { full }
+    }
+
     /// Height of a bar folding or unfolding to `on`; `None` once it is folded.
     fn bar_height(&self, ctx: &egui::Context, id: &str, on: bool, full: f32) -> Option<f32> {
         let calm = fold::calm(&self.sh.theme, ctx);
@@ -1392,8 +1406,14 @@ impl EditorApp {
                 PanelId::CommandSurface if ws.surface == Surface::Toolbar && !rail => {
                     self.panel_toolbar(ctx, d.size, fire)
                 }
-                PanelId::Browser => self.dock_browser(ctx, rail),
-                PanelId::Inspector => self.dock_props(ctx, t, rail || shown.props_auto),
+                PanelId::Browser => {
+                    self.chrome.dock.browser_compact = shown.browser_compact;
+                    self.dock_browser(ctx, rail || shown.browser_compact);
+                }
+                PanelId::Inspector => {
+                    self.chrome.dock.set_props_compact(ctx, shown.props_compact);
+                    self.dock_props(ctx, t, rail || shown.props_auto);
+                }
                 _ => {}
             }
         }

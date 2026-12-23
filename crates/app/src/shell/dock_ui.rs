@@ -30,6 +30,11 @@ pub struct DockUi {
     /// Folded to a rail for lack of room in the last frame; a new fold drops a peek.
     auto_browser: bool,
     auto_props: bool,
+    /// Narrow window, default layout (`fold::Shown`).
+    pub(super) browser_compact: bool,
+    props_compact: bool,
+    /// The browser of this frame is drawn over the canvas.
+    pub(super) browser_over: bool,
     /// Rectangles of the panels floating over the canvas in the last frame: browser, properties.
     pub(super) floats: [Option<egui::Rect>; 2],
     /// The canvas part the floats leave free in the last settled frame.
@@ -63,6 +68,16 @@ impl DockUi {
     /// Rails opened over their auto fold: (browser, properties).
     pub fn peeks(&self) -> (bool, bool) {
         (self.peek_browser, self.peek_props)
+    }
+}
+
+impl DockUi {
+    /// egui remembers the panel's width: it is dropped when the default changes with the window.
+    pub(super) fn set_props_compact(&mut self, ctx: &egui::Context, on: bool) {
+        if self.props_compact != on {
+            self.props_compact = on;
+            ctx.memory_mut(|m| m.data.remove::<egui::panel::PanelState>(egui::Id::new("ddc-props")));
+        }
     }
 }
 
@@ -172,8 +187,9 @@ impl EditorApp {
         let open = self.prefs.browser_open;
         let full = expanded(open, auto_rail, self.chrome.dock.peek_browser);
         let side = rail_side(Which::Browser, place.spot);
-        let k = if place.spot.sided() { self.dock_motion(ctx, "ddc-browser", full) } else { f32::from(u8::from(full)) };
-        if full && k >= 1.0 {
+        let over = full && auto_rail && self.chrome.dock.browser_compact;
+        let k = if place.spot.sided() { self.dock_motion(ctx, "ddc-browser", full && !over) } else { f32::from(u8::from(full)) };
+        if full && !over && k >= 1.0 {
             self.chrome.dock.shown_browser = true;
             self.browser(ctx);
             if place.spot.sided() && edge_double_clicked(ctx, &panel_id(Which::Browser, place.spot), side) {
@@ -181,7 +197,7 @@ impl EditorApp {
             }
             return;
         }
-        if k > 0.0 {
+        if k > 0.0 && !over {
             slide(ctx, self, "ddc-browser", side, self.prefs.browser_width, k);
             return;
         }
@@ -200,12 +216,26 @@ impl EditorApp {
             self.chrome.dock.peek_browser = auto_rail;
             self.prefs.save();
         }
+        if over {
+            self.chrome.dock.shown_browser = true;
+            self.chrome.dock.browser_over = true;
+            self.browser(ctx);
+        }
     }
 
     pub(super) fn fold_browser(&mut self) {
         self.prefs.browser_open = false;
         self.chrome.dock.peek_browser = false;
         self.prefs.save();
+    }
+
+    /// Width Properties are drawn at, and the least they can be dragged to.
+    fn props_w(&self) -> (f32, f32) {
+        if self.chrome.dock.props_compact {
+            (fold::PROPS_COMPACT_W, fold::PROPS_COMPACT_W)
+        } else {
+            (self.prefs.props_width, self.prefs.props_min_w())
+        }
     }
 
     pub(super) fn dock_props(&mut self, ctx: &egui::Context, t: &Tokens, auto_rail: bool) {
@@ -220,14 +250,14 @@ impl EditorApp {
         let side = rail_side(Which::Props, place.spot);
         let k = if place.spot.sided() { self.dock_motion(ctx, "ddc-props", full) } else { f32::from(u8::from(full)) };
         if k > 0.0 && (k < 1.0 || !full) {
-            slide(ctx, self, "ddc-props", side, self.prefs.props_width, k);
+            slide(ctx, self, "ddc-props", side, self.props_w().0, k);
             return;
         }
         if full {
             self.chrome.dock.shown_props = true;
-            let width = self.prefs.props_width;
+            let (width, min) = self.props_w();
             let held = ctx.input(|i| i.pointer.any_down());
-            let max = fold::dock_max(fold::PANEL_MAX_W, ui_kit::PROPS_MIN_W, ctx.screen_rect().width());
+            let max = fold::dock_max(fold::PANEL_MAX_W, min, ctx.screen_rect().width());
             let frame = egui::Frame::new().fill(t.panel).inner_margin(egui::Margin::same(ddc_ui::theme::space::MD as i8));
             let title = self.sh.cat.t(if self.erp_page.shown { "erp_panel.title" } else { "props.title" });
             let body = |ui: &mut egui::Ui| {
@@ -250,21 +280,23 @@ impl EditorApp {
             };
             match place.spot {
                 Spot::Right if Which::Props.default_spot() == Spot::Right => {
-                    let w = ui_kit::side_panel(ctx, t, width, body);
+                    let w = ui_kit::side_panel_from(ctx, t, min, width, body);
                     if let Some(w) = self.chrome.dock.props_drag.update(w, held) {
                         self.prefs.props_width = w;
+                        self.prefs.props_own = true;
                         self.prefs.save();
                     }
                 }
                 Spot::Left | Spot::Right => {
-                    let r = dock_place::dock_panel(ctx, Which::Props, place, (width, ui_kit::PROPS_MIN_W, max), frame, body);
+                    let r = dock_place::dock_panel(ctx, Which::Props, place, (width, min, max), frame, body);
                     if let Some(w) = self.chrome.dock.props_drag.update(r.width(), held) {
                         self.prefs.props_width = w;
+                        self.prefs.props_own = true;
                         self.prefs.save();
                     }
                 }
                 Spot::Bottom => {
-                    let r = dock_place::dock_panel(ctx, Which::Props, place, (width, ui_kit::PROPS_MIN_W, max), frame, body);
+                    let r = dock_place::dock_panel(ctx, Which::Props, place, (width, min, max), frame, body);
                     if let Some(h) = self.chrome.dock.props_h.update(r.height(), held) {
                         self.prefs.props_place = dock_place::Where { height: h, ..place }.text();
                         self.prefs.save();
@@ -340,6 +372,7 @@ impl EditorApp {
         p.props_open = true;
         p.browser_width = BROWSER_W;
         p.props_width = ui_kit::PROPS_W;
+        (p.compact_default, p.browser_own, p.props_own) = (true, false, false);
         p.table_height = 0.0;
         p.browser_place.clear();
         p.props_place.clear();

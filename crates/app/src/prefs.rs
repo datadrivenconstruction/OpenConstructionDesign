@@ -18,6 +18,12 @@ pub const REMIND_MIN: u32 = 5;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Prefs {
     pub props_width: f32,
+    /// A narrow window takes the small default layout: new profiles, a layout reset, a picked work
+    /// style. Settings saved before it existed keep their window.
+    pub compact_default: bool,
+    /// The person set the width of the panel: the small default never replaces it.
+    pub browser_own: bool,
+    pub props_own: bool,
     /// AI panel: width, whether open, selected profile.
     pub ai_panel_w: f32,
     pub ai_panel_open: bool,
@@ -206,6 +212,9 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             props_width: crate::ui_kit::PROPS_W,
+            compact_default: true,
+            browser_own: false,
+            props_own: false,
             ai_panel_w: 360.0,
             ai_panel_open: false,
             ai_profile: String::new(),
@@ -287,6 +296,12 @@ impl Default for Prefs {
 }
 
 impl Prefs {
+    /// The narrowest Properties may be kept: the small default is narrower than a docked panel
+    /// of earlier settings could be.
+    pub fn props_min_w(&self) -> f32 {
+        if self.compact_default { crate::shell::fold::PROPS_COMPACT_W } else { crate::ui_kit::PROPS_MIN_W }
+    }
+
     /// UI language: chosen or system.
     pub fn ui_lang(&self, system: Lang) -> Lang {
         match self.lang.as_str() {
@@ -320,10 +335,14 @@ impl Prefs {
         let mut tour_seen = false;
         let mut nav_seen_key = false;
         let mut p = Self::default();
+        p.compact_default = s.trim().is_empty();
         for (k, v) in s.lines().filter_map(|l| l.split_once('=')) {
             let v = v.trim();
             match k.trim() {
                 "props_width" => p.props_width = v.parse().unwrap_or(p.props_width),
+                "layout.compact" => p.compact_default = v == "1",
+                "layout.browser_own" => p.browser_own = v == "1",
+                "layout.props_own" => p.props_own = v == "1",
                 "ai_panel_w" => p.ai_panel_w = v.parse().unwrap_or(p.ai_panel_w),
                 "ai_panel_open" => p.ai_panel_open = v == "1",
                 "ai_profile" => p.ai_profile = v.to_string(),
@@ -464,7 +483,7 @@ impl Prefs {
         let d = Self::default();
         // "NaN" and "inf" parse as numbers and pass through clamp
         let ok = |v: f32, or: f32| if v.is_finite() { v } else { or };
-        p.props_width = ok(p.props_width, d.props_width).clamp(crate::ui_kit::PROPS_MIN_W, crate::shell::fold::PANEL_MAX_W);
+        p.props_width = ok(p.props_width, d.props_width).clamp(p.props_min_w(), crate::shell::fold::PANEL_MAX_W);
         p.browser_width = ok(p.browser_width, d.browser_width)
             .clamp(crate::shell::dock_ui::BROWSER_MIN_W, crate::shell::fold::PANEL_MAX_W);
         p.table_height = ok(p.table_height, d.table_height).clamp(0.0, 2000.0);
@@ -595,6 +614,12 @@ look.icons={}
             self.look, self.accent, self.font, self.text_size, self.icon_set
         ) + &self.mode_layouts.text()
           + &format!("focus={}\nonboarded={}\n", self.focus, u8::from(self.onboarded))
+          + &format!(
+              "layout.compact={}\nlayout.browser_own={}\nlayout.props_own={}\n",
+              u8::from(self.compact_default),
+              u8::from(self.browser_own),
+              u8::from(self.props_own)
+          )
           + &format!("ui.mode={}\n", self.ui_mode)
           + &format!("start.units={}\n", self.start_units)
           + &format!(
@@ -786,6 +811,9 @@ fn prefs_round_trip_and_clamp() {
         work_saved: [("own".to_string(), "{}".to_string())].into(),
         path: None,
         write_fail: WriteFail::default(),
+        compact_default: false,
+        browser_own: true,
+        props_own: true,
     };
     assert_eq!(Prefs::parse(&p.text()), p);
     assert_eq!(p.ui_lang(Lang::Ru), Lang::En);
@@ -1165,4 +1193,15 @@ fn quick_pins_persist_dedupe_and_cap() {
     assert_eq!(q.quick_pins[0], "c0");
     let unique: std::collections::HashSet<_> = q.quick_pins.iter().collect();
     assert_eq!(unique.len(), q.quick_pins.len());
+}
+
+#[cfg(test)]
+#[test]
+fn only_a_new_profile_takes_the_small_screen_layout() {
+    assert!(Prefs::parse("").compact_default);
+    let old = Prefs::parse("lang=en\nprops_width=300\n");
+    assert!(!old.compact_default && !old.props_own);
+    assert!(Prefs::parse(&Prefs::default().text()).compact_default);
+    let p = Prefs::parse("layout.compact=1\nlayout.props_own=1\nprops_width=260\n");
+    assert_eq!((p.props_width, p.props_own), (260.0, true));
 }

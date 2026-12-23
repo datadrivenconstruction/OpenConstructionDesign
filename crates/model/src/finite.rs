@@ -108,7 +108,7 @@ pub(crate) fn owner(db: &Connection, t: &str, row: i64) -> (String, i64) {
     own().ok().flatten().unwrap_or_else(|| (t.to_string(), row))
 }
 
-fn writer() -> String {
+pub(crate) fn writer() -> String {
     format!("ddc {}", env!("CARGO_PKG_VERSION"))
 }
 

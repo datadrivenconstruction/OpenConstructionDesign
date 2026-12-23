@@ -13,6 +13,74 @@ use rusqlite::{params, Connection};
 use std::collections::BTreeMap;
 
 type P = (f64, f64);
+type Rows = BTreeMap<(String, i64, String), P>;
+
+const PUT: &str = "INSERT OR REPLACE INTO view_hand(vkind, ref, key, dx, dy) VALUES (?1,?2,?3,?4,?5)";
+const DROP: &str = "DELETE FROM view_hand WHERE vkind=?1 AND ref=?2 AND key=?3";
+
+fn rows_of(db: &Connection, schema: &str) -> Result<Rows, Error> {
+    let there: i64 = db.query_row(
+        &format!("SELECT count(*) FROM {schema}.sqlite_master WHERE type='table' AND name='view_hand'"),
+        [],
+        |r| r.get(0),
+    )?;
+    if there == 0 {
+        return Ok(Rows::new());
+    }
+    let mut st = db.prepare(&format!("SELECT vkind, ref, key, dx, dy FROM {schema}.view_hand"))?;
+    let rows = st.query_map([], |r| Ok(((r.get(0)?, r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?))))?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The view of a mark, and the room of a room tag, are the same element here and in the common base.
+fn shared(db: &Connection, vkind: &str, id: i64, key: &str) -> Result<bool, Error> {
+    let both = |table: &str, id: i64| -> Result<bool, Error> {
+        Ok(db.query_row(
+            &format!("SELECT EXISTS(SELECT 1 FROM main.{table} WHERE id=?1) AND EXISTS(SELECT 1 FROM base.{table} WHERE id=?1)"),
+            [id],
+            |r| r.get(0),
+        )?)
+    };
+    let view = match vkind {
+        "level" => both("level", id)?,
+        "view_def" => both("view_def", id)?,
+        _ => true,
+    };
+    Ok(match key.strip_prefix("room:").and_then(|r| r.parse().ok()) {
+        Some(room) => view && both("room", room)?,
+        None => view,
+    })
+}
+
+/// Three-way merge of the marks of the attached `their` against `base`: (taken, not taken, inverse).
+pub(crate) fn merge(db: &Connection, mut inv: Inv) -> Result<(usize, usize, Inv), Error> {
+    let (mine, base, their) = (rows_of(db, "main")?, rows_of(db, "base")?, rows_of(db, "their")?);
+    let keys: std::collections::BTreeSet<_> = base.keys().chain(their.keys()).collect();
+    let (mut taken, mut left) = (0, 0);
+    for k in keys {
+        let (b, t, m) = (base.get(k), their.get(k), mine.get(k));
+        if t == b || t == m {
+            continue;
+        }
+        let (vkind, id, key) = k;
+        // both changed it, or its view or room is not the same here: mine stays
+        if m != b || (t.is_some() && !shared(db, vkind, *id, key)?) {
+            left += 1;
+            continue;
+        }
+        let at = vec![Value::Text(vkind.clone()), Value::Integer(*id), Value::Text(key.clone())];
+        inv = match m {
+            Some(o) => inv.sql(PUT, [at, vec![Value::Real(o.0), Value::Real(o.1)]].concat()),
+            None => inv.sql(DROP, at),
+        };
+        match t {
+            Some(d) => db.execute(PUT, params![vkind, id, key, d.0, d.1])?,
+            None => db.execute(DROP, params![vkind, id, key])?,
+        };
+        taken += 1;
+    }
+    Ok((taken, left, inv))
+}
 
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     db.execute_batch(

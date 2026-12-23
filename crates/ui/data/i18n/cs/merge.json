@@ -30,6 +30,8 @@
  "merge.cancel": "Zrušit",
  "merge.close": "Zavřít",
  "merge.locked": "Zachováno {n} zamčených hodnot.",
+ "merge.marks_taken": "Ručně umístěné značky k převzetí: {n}.",
+ "merge.marks_left": "Nepřevzaté ručně umístěné značky: {n}.",
  "merge.done": "Sloučeno: přidáno {added}, změněno {changed}, smazáno {deleted}, přeskočeno {skipped}. Zpět to vrátí jedním krokem.",
  "diff.title": "Porovnání verzí",
  "diff.pick": "Vyberte verzi, se kterou se má porovnat",

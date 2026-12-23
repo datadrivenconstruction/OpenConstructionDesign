@@ -116,7 +116,7 @@ impl Layout {
         p.props_open = self.props_open;
         p.props_folded = false;
         p.props_width =
-            ok(self.props_width, d.props_width).clamp(crate::ui_kit::PROPS_MIN_W, super::fold::PANEL_MAX_W);
+            ok(self.props_width, d.props_width).clamp(p.props_min_w(), super::fold::PANEL_MAX_W);
         p.table_height = ok(self.table_height, d.table_height).clamp(0.0, 2000.0);
         self.ribbon.store(p);
         p.ribbon_small = self.ribbon_small;

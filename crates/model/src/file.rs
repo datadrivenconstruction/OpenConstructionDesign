@@ -18,6 +18,8 @@ use crate::{Error, Model};
 pub const CHECKSUM_KEY: &str = "content_checksum";
 /// Checksum of the streaming byte hash (`compare::content_hash_db`).
 pub const CHECKSUM_KEY_V2: &str = "content_checksum2";
+/// `writer|main sum|sum of the hand-placed marks`. A `pref:` key: no release counts it in a main sum.
+pub(crate) const HAND_KEY: &str = "pref:view_hand_checksum";
 
 /// What [`verify_file`] found.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +27,9 @@ pub enum Verified {
     Ok,
     /// Saved by a release that wrote no checksum: only the integrity check ran.
     NoChecksum,
+    /// The content matches; the hand-placed marks were not checked: the last writer of the file
+    /// left no sum of them.
+    MarksNotChecked,
     Mismatch { stored: String, actual: String },
 }
 
@@ -36,6 +41,15 @@ pub(crate) fn stamp_checksum(path: &Path) -> Result<(), Error> {
         "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
         rusqlite::params![CHECKSUM_KEY_V2, format!("{h:016x}")],
     )?;
+    let (hand, n) = crate::compare::hand_hash_db(&db)?;
+    if n > 0 {
+        db.execute(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
+            rusqlite::params![HAND_KEY, format!("{}|{h:016x}|{hand:016x}", crate::finite::writer())],
+        )?;
+    } else {
+        db.execute("DELETE FROM meta WHERE key = ?1", [HAND_KEY])?;
+    }
     // the old checksum would no longer match the data's other hash and is not rewritten
     db.execute("DELETE FROM meta WHERE key = ?1", [CHECKSUM_KEY])?;
     // after the checksum: the seal binds to it
@@ -63,7 +77,26 @@ pub fn verify_file(path: &Path) -> Result<Verified, Error> {
         return Ok(Verified::NoChecksum);
     };
     let actual = format!("{hash:016x}");
-    Ok(if stamp_is(&db, key, &actual)? { Verified::Ok } else { Verified::Mismatch { stored, actual } })
+    if !stamp_is(&db, key, &actual)? {
+        return Ok(Verified::Mismatch { stored, actual });
+    }
+    // the second sum counts only if the save that wrote it is still the last one
+    let (hand, n) = crate::compare::hand_hash_db(&db)?;
+    let writer = read(crate::finite::WRITER_KEY)?.unwrap_or_default();
+    let mine = format!("{writer}|{actual}|");
+    let stamp = read(HAND_KEY)?;
+    Ok(match stamp.as_deref().and_then(|s| s.strip_prefix(&mine)) {
+        Some(s) if key == CHECKSUM_KEY_V2 => {
+            let now = format!("{hand:016x}");
+            if s == now {
+                Verified::Ok
+            } else {
+                Verified::Mismatch { stored: s.to_string(), actual: now }
+            }
+        }
+        _ if n > 0 => Verified::MarksNotChecked,
+        _ => Verified::Ok,
+    })
 }
 
 /// The stamp under `key` is `text`. Compared by SQLite: `meta.value` is INTEGER, so a hash that

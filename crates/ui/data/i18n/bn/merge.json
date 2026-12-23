@@ -30,6 +30,8 @@
  "merge.cancel": "বাতিল",
  "merge.close": "বন্ধ করুন",
  "merge.locked": "{n}টি লক করা মান রাখা হয়েছে।",
+ "merge.marks_taken": "হাতে বসানো যেসব চিহ্ন নেওয়া হবে: {n}।",
+ "merge.marks_left": "হাতে বসানো যেসব চিহ্ন নেওয়া হয়নি: {n}।",
  "merge.done": "মার্জ হয়েছে: {added} যোগ, {changed} বদল, {deleted} মোছা, {skipped} বাদ। Undo এক ধাপে ফিরিয়ে আনে।",
  "diff.title": "সংস্করণ তুলনা",
  "diff.pick": "যে সংস্করণের সাথে তুলনা করবেন তা বেছে নিন",
