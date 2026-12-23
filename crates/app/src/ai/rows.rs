@@ -757,7 +757,7 @@ fn file_quantities(out: &mut [Row]) {
             let value = names.iter().find_map(|name| {
                 r.props.iter().find_map(|p| {
                     let (set, q) = p.0.rsplit_once('.')?;
-                    (q == *name && sets.split(';').any(|s| s == set)).then(|| p.1.parse::<f64>().ok())?
+                    (q == *name && sets.split(';').any(|s| s == set)).then(|| ddc_model::parse_invariant(&p.1))?
                 })
             });
             if let Some(v) = value.filter(|v| v.is_finite()) {

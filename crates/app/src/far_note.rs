@@ -60,7 +60,7 @@ fn farthest(ed: &Editor) -> f64 {
             for points in rows.flatten() {
                 for p in points.split(';') {
                     let xy = p.split_whitespace().take(2);
-                    d = xy.filter_map(|v| v.parse::<f64>().ok()).fold(d, |d, v| d.max(v.abs()));
+                    d = xy.filter_map(ddc_model::parse_invariant).fold(d, |d, v| d.max(v.abs()));
                 }
             }
         };
