@@ -2195,7 +2195,7 @@
  {
   "id": "data.export_render_scene",
   "dialog": true,
-  "icon": "gltf-out",
+  "icon": "render-out",
   "mnemonic": "XR",
   "shortcuts": [],
   "tab": "data",
@@ -2209,7 +2209,7 @@
  {
   "id": "data.export_render_scene_instanced",
   "dialog": true,
-  "icon": "gltf-out",
+  "icon": "",
   "mnemonic": "XU",
   "shortcuts": [],
   "tab": "data",

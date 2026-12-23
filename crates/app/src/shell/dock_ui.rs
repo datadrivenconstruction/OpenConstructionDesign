@@ -32,7 +32,7 @@ pub struct DockUi {
     auto_props: bool,
     /// Narrow window, default layout (`fold::Shown`).
     pub(super) browser_compact: bool,
-    props_compact: bool,
+    pub(super) props_compact: bool,
     /// The browser of this frame is drawn over the canvas.
     pub(super) browser_over: bool,
     /// Rectangles of the panels floating over the canvas in the last frame: browser, properties.

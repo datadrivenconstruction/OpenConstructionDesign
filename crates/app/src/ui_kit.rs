@@ -328,10 +328,11 @@ fn cell_h<R>(
 /// Key column width for a grid that gets `avail` points: the value and unit columns keep
 /// their fixed widths, the label takes the rest.
 fn key_col_w(avail: f32) -> f32 {
-    (avail - VAL_W - UNIT_W - 2.0 * GAP).clamp(
-        ddc_ui::theme::layout::PROP_KEY_MIN,
-        ddc_ui::theme::layout::PROP_KEY_MAX,
-    )
+    use ddc_ui::theme::layout::{PROP_KEY_MAX, PROP_KEY_MIN};
+    let room = avail - VAL_W - UNIT_W - 2.0 * GAP;
+    // the narrow panel of a small screen: the key gives way, or the values leave the window
+    let floor = if room >= PROP_KEY_MIN - 40.0 { room.min(PROP_KEY_MIN) } else { PROP_KEY_MIN };
+    room.clamp(floor, PROP_KEY_MAX)
 }
 
 /// Label on one line in the key column; text wider than `w` ends with an ellipsis
@@ -1657,6 +1658,16 @@ mod tests {
             assert!(sr.top() >= field.bottom() - 0.5, "next row overlaps the field");
             assert!((sr.center().y - next.center().y).abs() <= 1.0, "a short label stays on its field's line");
         });
+    }
+
+    /// In the 240 pt panel of a small screen the key, value and unit still fit side by side.
+    #[test]
+    fn the_key_column_gives_way_in_the_narrow_panel() {
+        use ddc_ui::theme::layout::PROP_KEY_MIN;
+        let avail = crate::shell::fold::PROPS_COMPACT_W - 2.0 * ddc_ui::theme::space::MD;
+        let k = key_col_w(avail);
+        assert!(k + GAP + WIDGET_W <= avail && k >= PROP_KEY_MIN - 40.0, "{k} in {avail}");
+        assert_eq!(key_col_w(0.0), PROP_KEY_MIN);
     }
 
     /// A label wider than the column is elided on one line; `key` then offers the full text.
