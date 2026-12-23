@@ -593,7 +593,7 @@ fn tolerance_list(s: &Subject, w: &Words) -> Option<Table> {
         .collect();
     (!rows.is_empty()).then(|| Table {
         title: w.t("fsheet.tolerances"),
-        header: vec![w.t("fsheet.part"), w.t("fsheet.size"), "+".into(), "-".into()],
+        header: vec![String::new(), w.t("fsheet.size"), "+".into(), "-".into()],
         rows,
         swatches: vec![],
     })
