@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Největší vzdálenost hlavice od stěny, než zůstane roh nepokrytý.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler od stěny, nejméně",
  "gen.rule.fire.head_wall_min.desc": "Nejmenší vzdálenost hlavice od stěny, aby se proud nezablokoval.",
+ "gen.rule.fire.head_gain_min.title": "Přínos hustší sítě sprinklerů",
+ "gen.rule.fire.head_gain_min.desc": "Podíl místnosti, o který musí hustší síť pokrýt více, aby nahradila nejlepší, když nechává nepokryté místo.",
  "gen.rule.fire.head_drop.title": "Svod sprinkleru",
  "gen.rule.fire.head_drop.desc": "Vzdálenost závěsné hlavice pod podhledem desky.",
  "gen.rule.fire.density.title": "Intenzita sprinklerů",

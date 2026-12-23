@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "কোণ অনাবৃত থাকার আগে হেড থেকে দেয়াল পর্যন্ত সর্বোচ্চ দূরত্ব।",
  "gen.rule.fire.head_wall_min.title": "স্প্রিংকলার থেকে দেয়াল, ন্যূনতম",
  "gen.rule.fire.head_wall_min.desc": "স্প্রে বাধা না পেতে হেড থেকে দেয়াল পর্যন্ত ন্যূনতম দূরত্ব।",
+ "gen.rule.fire.head_gain_min.title": "ঘন স্প্রিঙ্কলার গ্রিডের লাভ",
+ "gen.rule.fire.head_gain_min.desc": "কোনো জায়গা খোলা থাকলে, সেরা গ্রিডকে বদলাতে ঘন গ্রিডকে ঘরের যত বেশি অংশ ঢাকতে হবে।",
  "gen.rule.fire.head_drop.title": "স্প্রিংকলার ড্রপ",
  "gen.rule.fire.head_drop.desc": "স্ল্যাব সফিটের নিচে ঝুলন্ত হেডের দূরত্ব।",
  "gen.rule.fire.density.title": "স্প্রিংকলারের ঘনত্ব",

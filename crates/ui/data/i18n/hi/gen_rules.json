@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "कोना बिना कवर के रहने से पहले हेड से दीवार तक अधिकतम दूरी।",
  "gen.rule.fire.head_wall_min.title": "स्प्रिंकलर से दीवार, न्यूनतम",
  "gen.rule.fire.head_wall_min.desc": "हेड से दीवार तक न्यूनतम दूरी ताकि फुहार अवरुद्ध न हो।",
+ "gen.rule.fire.head_gain_min.title": "घने स्प्रिंकलर ग्रिड का लाभ",
+ "gen.rule.fire.head_gain_min.desc": "कोई जगह खुली रहने पर, सबसे अच्छे ग्रिड की जगह लेने के लिए घने ग्रिड को कमरे का जितना अधिक हिस्सा ढकना होगा।",
  "gen.rule.fire.head_drop.title": "स्प्रिंकलर ड्रॉप",
  "gen.rule.fire.head_drop.desc": "स्लैब सॉफ़िट के नीचे पेंडेंट हेड की दूरी।",
  "gen.rule.fire.density.title": "स्प्रिंकलर घनत्व",
