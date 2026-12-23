@@ -103,6 +103,9 @@ impl BodyDrag {
         }
         if let Some(p) = pos {
             aim(ed, to_w(p), r, m);
+            if let Some(t) = modify::tool_mut(ed) {
+                t.unbound = t.snap().is_some_and(|s| (s.p - t.cursor).len() > 1e-9);
+            }
         }
         if let Some(p) = pos.filter(|_| released) {
             if (p - m.press).length() >= DRAG_PX {
@@ -173,6 +176,7 @@ fn aim(ed: &mut Editor, raw: V2, r: f64, m: &mut Moving) {
         let Some(&base) = t.pts.first() else {
             return;
         };
+        t.unbound = false;
         t.hover(ed, raw);
         let to = raw + m.shift;
         // near the start the only snaps are the moving element's own old lines
