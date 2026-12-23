@@ -222,6 +222,9 @@ struct Shared {
     stop: AtomicBool,
 }
 
+/// Build time of one frame where there are no threads: half of a 60 Hz frame stays for drawing.
+const INLINE_FRAME: web_time::Duration = web_time::Duration::from_millis(8);
+
 /// Worker threads; stopped on `Drop`. Without threads (failed to start) tasks
 /// run in place.
 pub(crate) struct Workers {
@@ -279,9 +282,20 @@ impl Workers {
         }
     }
 
-    /// Tasks in flight at once: the queue is short, the next frame decides the order.
+    /// Tasks in flight at once with threads.
     pub fn max_jobs(&self) -> usize {
         self.alive * 2 + 2
+    }
+
+    /// Whether one more task may go out. With threads the queue is short (the next frame decides
+    /// the order). Without (the browser) a task runs inside `push`: the frame takes them for
+    /// `INLINE_FRAME`, at least one, and none while built data still waits for its upload.
+    pub fn has_room(&self, jobs: usize, since: web_time::Instant, waiting_upload: bool) -> bool {
+        if self.alive > 0 {
+            jobs < self.max_jobs()
+        } else {
+            jobs == 0 || (!waiting_upload && since.elapsed() < INLINE_FRAME)
+        }
     }
 
     pub fn push(&self, job: Job) {
