@@ -686,6 +686,20 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
             let level = bases[0].level;
             let edge = round_to((cover - t).max(0.0), 0.05);
             let (edge_width, edge_depth) = if edge >= 0.1 { (0.5, edge) } else { (0.0, 0.0) };
+            // a slab on grade already there fills the same space as the raft
+            let under: Vec<i64> = sql_rows(
+                m,
+                &format!(
+                    "SELECT s.id FROM slab s JOIN level l ON l.id=s.level WHERE l.elevation+s.offset>{} AND l.elevation+s.offset<={} ORDER BY s.id",
+                    foot - t,
+                    foot + 0.05
+                ),
+                |r| r.get(0),
+            );
+            if !under.is_empty() {
+                let which = under.iter().map(|i| format!("slab {i}")).collect::<Vec<_>>().join(", ");
+                rep.notes.push(format!("the raft overlaps {which}, so that concrete is counted twice: delete the slab on grade, or lower the raft and lengthen the columns"));
+            }
             out.rafts.push(RaftSpec { level, ring, thickness: t, edge_width, edge_depth, top_offset: foot - lz(level), material: CONCRETE.into() });
             rep.assumed.push("raft thickness: support spacing / 14, 0.3 m at least".into());
         }
@@ -1472,6 +1486,34 @@ mod tests {
             assert!(e.contains(&format!("\"{k}\"")) || e.contains(&format!("{k} ")), "{a}: {e}");
         }
         assert!(windy_loads(&json!({"wind": 31})).unwrap_err().contains("not a speed"));
+    }
+
+    #[test]
+    fn struct_a_raft_names_the_slab_it_overlaps() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let mt = m.add_member_type("C", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();
+        let ring = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        for &at in &ring {
+            m.add_columns(&[ddc_model::ColumnSpec {
+                level: lv,
+                top_level: None,
+                member_type: mt,
+                structural: true,
+                at,
+                base_offset: 0.0,
+                top_offset: 3.0,
+                rotation: 0.0,
+                top_at: None,
+            }])
+            .unwrap();
+        }
+        let st = m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.35 }]).unwrap();
+        let slab = m
+            .add_slab(&ddc_model::SlabSpec { level: lv, slab_type: st, offset: 0.0, outer: ring, holes: vec![] })
+            .unwrap();
+        let (_, rep) = found(&m, "raft", 200.0, 0.8, (0.6, 12.0), &Loads::default()).unwrap();
+        assert!(rep.notes.iter().any(|n| n.contains(&format!("overlaps slab {slab}"))), "{:?}", rep.notes);
     }
 
     #[test]

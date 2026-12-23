@@ -844,7 +844,7 @@ impl ElemMaterial {
 /// so a grouped answer adds up to the project total. Wall areas are face areas.
 pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
     let mut out = vec![];
-    let sources: [(&'static str, &str); 7] = [
+    let sources: [(&'static str, &str); 13] = [
         (
             "wall",
             "SELECT wall, material, volume, plan_area FROM wall_qty",
@@ -868,6 +868,30 @@ pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
         (
             "stair",
             "SELECT e.id, e.material, q.volume, 0.0 FROM stair_qty q JOIN stair e ON e.id=q.stair",
+        ),
+        (
+            "iso_footing",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN iso_footing e ON q.kind='footing' AND e.id=q.ref",
+        ),
+        (
+            "strip_footing",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN strip_footing e ON q.kind='strip_footing' AND e.id=q.ref",
+        ),
+        (
+            "raft",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN raft e ON q.kind='raft' AND e.id=q.ref",
+        ),
+        (
+            "brace",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN brace e ON q.kind='brace' AND e.id=q.ref",
+        ),
+        (
+            "truss",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN truss e ON q.kind='truss' AND e.id=q.ref",
+        ),
+        (
+            "beam_system",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN beam_system e ON q.kind='beam_system' AND e.id=q.ref",
         ),
     ];
     let faces = m.wall_face_areas().unwrap_or_default();
@@ -965,6 +989,30 @@ mod tests {
         let col = r.iter().find(|x| x.cat == "column").expect("column row");
         assert_eq!(col.ty, "C1");
         assert_eq!(key_of(col).table(), "col");
+    }
+
+    #[test]
+    fn struct_raft_concrete_is_in_the_material_summary() {
+        let mut ed = editor();
+        let l = ed.level;
+        let id = ed
+            .model
+            .add_raft(&ddc_model::RaftSpec {
+                level: l,
+                ring: vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)],
+                thickness: 0.5,
+                edge_width: 0.0,
+                edge_depth: 0.0,
+                top_offset: 0.0,
+                material: "Concrete".into(),
+            })
+            .unwrap();
+        let got: f64 = element_materials(&ed.model)
+            .iter()
+            .filter(|q| q.table == "raft" && q.id == id && q.material == "Concrete")
+            .map(|q| q.volume)
+            .sum();
+        assert!((got - 40.0).abs() < 1e-6, "{got}");
     }
 
     #[test]
