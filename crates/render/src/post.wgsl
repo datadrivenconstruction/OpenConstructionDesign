@@ -138,10 +138,6 @@ fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
     return vec4<f32>(ao, ao, ao, 1.0);
 }
 
-fn eye_dist(p: vec2<i32>) -> f32 {
-    let d = depth_px(p);
-    if (d <= 0.0) { return 1e9; }
-
 // The kernel before GTAO, for adapters and levels where GTAO is too dear or not measured
 // (`FrameFx::gtao`). Hemisphere sampling in world coordinates: normal from neighbouring depth points (the side
 // with the smaller jump), kernel rotation by per-pixel noise; the main pass does the blur.
@@ -201,9 +197,13 @@ fn fs_ssao_kernel(i: FOut) -> @location(0) vec4<f32> {
     let strength = select(1.0, u.grade[4].y, u.grade[4].w > 0.5);
     let ao = clamp(1.0 - occ / f32(count) * 1.15 * strength, 0.0, 1.0);
     // stored as `fs_ssao` stores it
-    let s = (ao + 0.6) / 1.6;
-    return vec4<f32>(s, s, s, 1.0);
+    let stored = (ao + 0.6) / 1.6;
+    return vec4<f32>(stored, stored, stored, 1.0);
 }
+
+fn eye_dist(p: vec2<i32>) -> f32 {
+    let d = depth_px(p);
+    if (d <= 0.0) { return 1e9; }
     return eye_len(world_at(vec2<f32>(p) + 0.5, d));
 }
 
