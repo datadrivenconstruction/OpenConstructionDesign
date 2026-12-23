@@ -296,11 +296,7 @@ impl<'a> Linker<'a> {
             self.sync.updated += 1;
         }
         // a mesh row has no phases; a converted element does
-        let said = self.said.get(&(kind, index));
-        if super::phasing::row(db, &mut *self.snaps, (table, id), said, Some(was), &self.phases, self.rest, self.unstated)? {
-            self.phases_kept += 1;
-        }
-        Ok(())
+        self.phase_row(kind, index, (table, id), Some(was))
     }
 
     /// Part GlobalIds of an element that the importer folded into one row. Replaced as a set:
@@ -328,10 +324,12 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
-    fn phase_row(&mut self, kind: &'static str, index: usize, id: i64, was: Option<super::phasing::Before>) -> Result<(), Error> {
-        let said = self.said.get(&(kind, index));
+    fn phase_row(&mut self, kind: &'static str, index: usize, (table, id): (&str, i64), was: Option<super::phasing::Before>) -> Result<(), Error> {
+        // a pinned element keeps its phases, as it keeps everything else
+        let pinned = self.merge.stats.pinned_ids.iter().any(|x| x.0 == table && x.1 == id);
+        let said = self.said.get(&(kind, index)).filter(|_| !pinned);
         let db = self.db;
-        if super::phasing::row(db, &mut *self.snaps, (kind, id), said, was, &self.phases, self.rest, self.unstated)? {
+        if super::phasing::row(db, &mut *self.snaps, (table, id), said, was, &self.phases, self.rest, self.unstated)? {
             self.phases_kept += 1;
         }
         Ok(())
@@ -443,7 +441,7 @@ impl<'a> Linker<'a> {
                 }
             }
         }
-        self.phase_row(kind, index, id, was)?;
+        self.phase_row(kind, index, (kind, id), was)?;
         Ok(())
     }
 
