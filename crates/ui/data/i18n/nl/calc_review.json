@@ -20,5 +20,6 @@
  "calc.modal.mass_basis": "In de massa: eigen gewicht van kolommen, liggers en vloeren, en blijvende belastingen. Niet in de massa: veranderlijke belastingen, wanden en {m} t aan vloeren en belastingen die niet op het raamwerk rusten.",
  "calc.modal.old_mass": "Verouderd: dit modale resultaat komt uit een eerdere versie en mist het eigen gewicht van vloeren. Perioden en aardbevingskrachten kunnen te klein zijn. Voer de modale analyse opnieuw uit en laat het resultaat door een ingenieur controleren.",
  "calc.suspect_lost": "Controleer dit resultaat: {m} t aan vloeren en belastingen vond geen oplegging en ontbreekt erin.",
- "calc.suspect_balance": "Controleer dit resultaat: belastingen en reacties zijn niet in evenwicht."
+ "calc.suspect_balance": "Controleer dit resultaat: belastingen en reacties zijn niet in evenwicht.",
+ "calc.suspect_edges": "Controleer dit resultaat: de vloeren {names} dragen geheel of grotendeels af op hun randbalken of wanden. Andere kolommen eronder krijgen te weinig belasting: dimensioneer die kolommen er niet mee."
 }

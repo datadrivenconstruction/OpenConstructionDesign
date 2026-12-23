@@ -20,5 +20,6 @@
  "calc.modal.mass_basis": "V hmotě: vlastní tíha sloupů, nosníků a desek a stálá zatížení. Mimo hmotu: proměnná zatížení, stěny a {m} t desek a zatížení, která nespočívají na rámu.",
  "calc.modal.old_mass": "Zastaralé: tento modální výsledek pochází ze starší verze a chybí v něm vlastní tíha desek. Periody a seizmické síly mohou být příliš malé. Spusťte modální analýzu znovu a nechte výsledek zkontrolovat inženýrem.",
  "calc.suspect_lost": "Zkontrolujte tento výsledek: {m} t desek a zatížení nenašlo podporu a ve výsledku chybí.",
- "calc.suspect_balance": "Zkontrolujte tento výsledek: zatížení a reakce nejsou v rovnováze."
+ "calc.suspect_balance": "Zkontrolujte tento výsledek: zatížení a reakce nejsou v rovnováze.",
+ "calc.suspect_edges": "Zkontrolujte tento výsledek: desky {names} se přenášejí zcela nebo převážně do krajních nosníků nebo stěn. Ostatní sloupy pod nimi dostávají příliš malé zatížení: nenavrhujte je podle něj."
 }

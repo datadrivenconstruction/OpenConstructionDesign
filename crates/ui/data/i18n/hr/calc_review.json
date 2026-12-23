@@ -20,5 +20,6 @@
  "calc.modal.mass_basis": "U masi: vlastita težina stupova, greda i ploča te stalna opterećenja. Izvan mase: promjenjiva opterećenja, zidovi i {m} t ploča i opterećenja koja se ne oslanjaju na okvir.",
  "calc.modal.old_mass": "Zastarjelo: ovaj modalni rezultat potječe iz ranije verzije i nedostaje mu vlastita težina ploča. Periodi i potresne sile mogu biti premali. Ponovno pokrenite modalnu analizu i neka rezultat provjeri inženjer.",
  "calc.suspect_lost": "Provjerite ovaj rezultat: {m} t ploča i opterećenja nije našlo oslonac i nedostaje u njemu.",
- "calc.suspect_balance": "Provjerite ovaj rezultat: opterećenja i reakcije nisu u ravnoteži."
+ "calc.suspect_balance": "Provjerite ovaj rezultat: opterećenja i reakcije nisu u ravnoteži.",
+ "calc.suspect_edges": "Provjerite ovaj rezultat: ploče {names} prenose se u cijelosti ili većinom na svoje rubne grede ili zidove. Ostali stupovi ispod njih dobivaju premalo opterećenja: nemojte ih dimenzionirati prema njemu."
 }

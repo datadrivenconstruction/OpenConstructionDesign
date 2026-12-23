@@ -20,5 +20,6 @@
  "calc.modal.mass_basis": "Dans la masse : poids propre des poteaux, poutres et dalles, et charges permanentes. Hors de la masse : charges variables, murs et {m} t de dalles et de charges qui ne reposent pas sur l'ossature.",
  "calc.modal.old_mass": "Obsolète : ce résultat modal vient d'une version antérieure et ne compte pas le poids propre des dalles. Les périodes et les forces sismiques peuvent être trop faibles. Relancez l'analyse modale et faites vérifier le résultat par un ingénieur.",
  "calc.suspect_lost": "Vérifiez ce résultat : {m} t de dalles et de charges n'ont trouvé aucun appui et y manquent.",
- "calc.suspect_balance": "Vérifiez ce résultat : les charges et les réactions ne s'équilibrent pas."
+ "calc.suspect_balance": "Vérifiez ce résultat : les charges et les réactions ne s'équilibrent pas.",
+ "calc.suspect_edges": "Vérifiez ce résultat : les dalles {names} reposent entièrement ou en grande partie sur leurs poutres de rive ou leurs murs. Les autres poteaux situés dessous reçoivent trop peu de charge : ne les dimensionnez pas avec ce résultat."
 }

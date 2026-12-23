@@ -20,5 +20,6 @@
  "calc.modal.mass_basis": "I massen: egenvægt af søjler, bjælker og dæk samt permanente laster. Ikke i massen: variable laster, vægge og {m} t dæk og laster, der ikke hviler på rammen.",
  "calc.modal.old_mass": "Forældet: dette modale resultat stammer fra en tidligere version og mangler dækkenes egenvægt. Perioder og jordskælvskræfter kan være for små. Kør modalanalysen igen, og få resultatet kontrolleret af en ingeniør.",
  "calc.suspect_lost": "Kontrollér dette resultat: {m} t dæk og laster fandt ingen understøtning og mangler i det.",
- "calc.suspect_balance": "Kontrollér dette resultat: laster og reaktioner er ikke i ligevægt."
+ "calc.suspect_balance": "Kontrollér dette resultat: laster og reaktioner er ikke i ligevægt.",
+ "calc.suspect_edges": "Kontrollér dette resultat: dækkene {names} føres helt eller overvejende til deres randbjælker eller vægge. Andre søjler under dem får for lidt last og må ikke dimensioneres med det."
 }

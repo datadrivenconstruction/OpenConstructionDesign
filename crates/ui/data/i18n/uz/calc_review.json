@@ -20,5 +20,6 @@
  "calc.modal.mass_basis": "Massada: ustunlar, toʻsinlar va plitalarning xususiy ogʻirligi hamda doimiy yuklar. Massada yoʻq: oʻzgaruvchan yuklar, devorlar va karkasga tayanmaydigan {m} t plita va yuklar.",
  "calc.modal.old_mass": "Eskirgan: bu modal natija oldingi versiyadan olingan va unda plitalarning xususiy ogʻirligi yoʻq. Davrlar va seysmik kuchlar juda kichik boʻlishi mumkin. Modal tahlilni qayta ishga tushiring va natijani muhandisga tekshirtiring.",
  "calc.suspect_lost": "Bu natijani tekshiring: {m} t plita va yuk tayanch topmadi va natijaga kirmagan.",
- "calc.suspect_balance": "Bu natijani tekshiring: yuklar va tayanch reaksiyalari muvozanatda emas."
+ "calc.suspect_balance": "Bu natijani tekshiring: yuklar va tayanch reaksiyalari muvozanatda emas.",
+ "calc.suspect_edges": "Bu natijani tekshiring: {names} plitalari toʻliq yoki asosan oʻz chetki toʻsinlariga yoki devorlariga uzatiladi. Ular ostidagi boshqa ustunlarga juda kam yuk tushadi: bu ustunlarni shu natija bilan hisoblamang."
 }

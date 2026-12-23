@@ -20,5 +20,6 @@
  "calc.modal.mass_basis": "Na massa: peso próprio de pilares, vigas e lajes, e cargas permanentes. Fora da massa: cargas variáveis, paredes e {m} t de lajes e cargas que não assentam no pórtico.",
  "calc.modal.old_mass": "Desatualizado: este resultado modal vem de uma versão anterior e falta-lhe o peso próprio das lajes. Os períodos e as forças sísmicas podem ser demasiado pequenos. Execute de novo a análise modal e peça a um engenheiro que verifique o resultado.",
  "calc.suspect_lost": "Verifique este resultado: {m} t de lajes e cargas não encontraram apoio e faltam nele.",
- "calc.suspect_balance": "Verifique este resultado: as cargas e as reações não estão em equilíbrio."
+ "calc.suspect_balance": "Verifique este resultado: as cargas e as reações não estão em equilíbrio.",
+ "calc.suspect_edges": "Verifique este resultado: as lajes {names} descarregam totalmente ou em grande parte nas suas vigas de bordo ou paredes. Os outros pilares por baixo recebem carga a menos: não os dimensione com ele."
 }
