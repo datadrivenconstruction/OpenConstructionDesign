@@ -30,9 +30,44 @@ pub(crate) const TOL: Tol = Tol {
     angle: 1e-9,
 };
 
+/// Oldest format that reads a [`Form::Placed`].
+pub(crate) const TURNED_READER: i64 = 65;
+/// SQL test for a form history that holds one.
+pub(crate) const IS_TURNED: &str = r#"instr(form,'"k":"placed"')>0"#;
+
+/// Schema step 65: a file that comes to hold a turned form raises its `min_reader`, since an
+/// older build cannot read that form. Triggers, so that every way a row arrives makes the claim.
+pub(crate) fn turned_migrate(db: &Connection) -> Result<(), Error> {
+    let when = IS_TURNED.replace("form,", "NEW.form,");
+    let claim = format!("BEGIN {}; END", turned_claim_sql());
+    db.execute_batch(&format!(
+        "CREATE TRIGGER IF NOT EXISTS mass_turned_new AFTER INSERT ON mass WHEN {when} {claim};
+         CREATE TRIGGER IF NOT EXISTS mass_turned_set AFTER UPDATE OF form ON mass WHEN {when} {claim};"
+    ))?;
+    Ok(())
+}
+
+fn turned_claim_sql() -> String {
+    let v = TURNED_READER;
+    format!("UPDATE meta SET value={v} WHERE key='min_reader' AND CAST(value AS INTEGER)<{v}")
+}
+
+/// Claims [`TURNED_READER`] for a file that already holds turned forms.
+pub(crate) fn turned_claim(db: &Connection) -> Result<(), Error> {
+    db.execute(&format!("{} AND EXISTS(SELECT 1 FROM mass WHERE {IS_TURNED})", turned_claim_sql()), [])?;
+    Ok(())
+}
+
 /// Form construction history (coordinates are from the form level, meters).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Form {
+    /// `base` turned as one rigid body: its axes become x, y and x × y, its origin `o`.
+    Placed {
+        base: Box<Form>,
+        o: (f64, f64, f64),
+        x: (f64, f64, f64),
+        y: (f64, f64, f64),
+    },
     Cuboid {
         lo: (f64, f64, f64),
         hi: (f64, f64, f64),
@@ -384,6 +419,7 @@ impl Form {
             | Form::Shell { base, .. }
             | Form::Offset { base, .. }
             | Form::Move { base, .. }
+            | Form::Placed { base, .. }
             | Form::SplitFace { base, .. }
             | Form::PushTo { base, .. }
             | Form::Blends { base, .. }
@@ -410,6 +446,7 @@ impl Form {
             Form::Offset { .. } => "offset",
             Form::SplitFace { .. } => "split_face",
             Form::Move { .. } => "move",
+            Form::Placed { .. } => "placed",
             Form::PushTo { .. } => "push_to",
             Form::Blends { .. } => "blends",
             Form::Draft { .. } => "draft",
@@ -600,6 +637,12 @@ impl Form {
                     return invalid("bool: result is empty");
                 }
                 Ok(out)
+            }
+            Form::Placed { base, o, x, y } => {
+                let b = base.eval_at(next)?;
+                *next += 1;
+                let (o, x, y) = (t3(*o), t3(*x), t3(*y));
+                Ok(b.placed(o, x, y, x.cross(y)))
             }
             Form::Move { base, d } => {
                 let b = base.eval_at(next)?;
@@ -795,6 +838,8 @@ impl Form {
                 json!({"k":"offset","base":b(base),"faces":faces,"d":d})
             }
             Form::Move { base, d } => json!({"k":"move","base":b(base),"d":[d.0,d.1,d.2]}),
+            Form::Placed { base, o, x, y } => json!({"k":"placed","base":b(base),
+                "o":[o.0,o.1,o.2],"x":[x.0,x.1,x.2],"y":[y.0,y.1,y.2]}),
             Form::SplitFace { base, face, at, n } => {
                 json!({"k":"split_face","base":b(base),"face":face,"at":[at.0,at.1,at.2],"n":[n.0,n.1,n.2]})
             }
@@ -996,6 +1041,12 @@ impl Form {
                 faces: tags("faces")?,
                 d: f("d")?,
                 keys: keys()?,
+            },
+            "placed" => Form::Placed {
+                base: sub("base")?,
+                o: v.get("o").and_then(pt3).ok_or_else(bad)?,
+                x: v.get("x").and_then(pt3).ok_or_else(bad)?,
+                y: v.get("y").and_then(pt3).ok_or_else(bad)?,
             },
             "move" => Form::Move {
                 base: sub("base")?,

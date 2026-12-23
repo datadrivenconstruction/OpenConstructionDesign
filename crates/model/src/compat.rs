@@ -198,8 +198,21 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
             }
         }
     }
+    // a turned form is a kind the release cannot read: those forms are left out and counted
+    let turned = format!("SELECT id FROM mass WHERE {}", crate::mass::IS_TURNED);
+    let n: i64 = tx.query_row(&format!("SELECT count(*) FROM ({turned})"), [], |r| r.get(0))?;
+    if n > 0 {
+        for (t, col) in [("mass_paint", "mass"), ("mass_host", "mass"), ("mass_bool", "result"),
+            ("mass_bool", "a"), ("mass_bool", "b"), ("mass_qty", "mass"), ("mass_cache", "mass"), ("mass", "id")]
+        {
+            if target.tables.contains_key(t) {
+                tx.execute(&format!("DELETE FROM {t} WHERE {col} IN ({turned})"), [])?;
+            }
+        }
+        dropped.push(Dropped { table: "mass".into(), column: Some("turned form".into()), rows: n });
+    }
     // an undo step that writes a dropped table or column would fail in the earlier release
-    let mut touched = false;
+    let mut touched = n > 0;
     for d in &dropped {
         let word = d.column.as_deref().unwrap_or(&d.table);
         let n: i64 = tx.query_row(

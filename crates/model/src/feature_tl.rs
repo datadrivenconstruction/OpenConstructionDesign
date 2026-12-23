@@ -377,6 +377,7 @@ impl Conv {
             }
             Form::SweptBlend { .. } => return cant("swept blend"),
             Form::SplitFace { .. } => return cant("split face"),
+            Form::Placed { .. } => return cant("a turned form"),
             Form::Timeline(_) => return cant("a timeline inside a history"),
         })
     }

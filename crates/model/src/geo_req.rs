@@ -435,19 +435,21 @@ fn mass_plan(
             c.class
         ));
     }
-    if meta.frame.is_some() {
-        return invalid(format!("{what}: a form of {} sections cannot be turned yet", sections.len()));
-    }
     elevation(db, level)?;
+    let mut form = crate::Form::Blend {
+        sections,
+        ids: vec![],
+    };
+    if let Some(f) = &meta.frame {
+        let t = |v: V3| (v.x, v.y, v.z);
+        form = crate::Form::Placed { base: Box::new(form), o: t(f.o), x: t(f.x), y: t(f.y) };
+    }
     let spec = MassSpec {
         level,
         name: meta.name.clone(),
         void: meta.void,
         inplace: true,
-        form: crate::Form::Blend {
-            sections,
-            ids: vec![],
-        },
+        form,
     };
     spec.form
         .eval()
@@ -476,7 +478,7 @@ fn plan_sweep(db: &Connection, r: &SweepReq) -> Result<GeoPlan, Error> {
     }
     let st = &r.style;
     let styled = st.frame.is_some() || st.roll != 0.0 || st.ease || st.role != Role::Generic;
-    if twisted && !styled && r.meta.frame.is_none() && p.path.smooth.is_none() && vertical(&p.path) {
+    if twisted && !styled && p.path.smooth.is_none() && vertical(&p.path) {
         return twisted_sweep(db, r, p, &profile.outer);
     }
     if twisted || styled || p.path.smooth.is_some() {
