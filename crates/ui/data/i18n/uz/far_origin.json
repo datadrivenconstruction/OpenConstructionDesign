@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Bu model koordinatalari koordinata boshidan {km} km gacha uzoqlashgan. 3D tasvir titrashi mumkin, 3D da bog‘lash va o‘lchash aniq emas: u yerda joylashuvlar {mm} mm qadam bilan yaxlitlanadi. glTF eksporti ham xuddi shunday yaxlitlanadi. Saqlangan koordinatalar o‘zgarmaydi, IFC eksporti ularni to‘liq yozadi."
+}
