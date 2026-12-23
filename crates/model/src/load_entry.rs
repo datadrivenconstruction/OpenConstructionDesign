@@ -371,10 +371,22 @@ impl Model {
         case: Option<&str>,
         kind: Option<&str>,
     ) -> Result<usize, Error> {
+        self.delete_loads_at(targets, case, kind, None)
+    }
+
+    /// [`Model::delete_loads`] of the loads at `place` only: the same stations along the element.
+    pub fn delete_loads_at(
+        &mut self,
+        targets: &[(String, i64)],
+        case: Option<&str>,
+        kind: Option<&str>,
+        place: Option<LoadPlace>,
+    ) -> Result<usize, Error> {
         let rows: Vec<(i64, String)> = self
             .load_rows(Some(targets))?
             .into_iter()
             .filter(|r| case.is_none_or(|c| r.case.eq_ignore_ascii_case(c)) && kind.is_none_or(|k| r.kind == k))
+            .filter(|r| place.is_none_or(|p| r.kind == p.kind() && same_place(p, &r.value)))
             .filter_map(|r| Some((r.id, format!("{}{}", prefix(&r.table)?, r.element))))
             .collect();
         let mut free = vec![];
@@ -520,6 +532,30 @@ mod tests {
 
     fn total(m: &Model) -> f64 {
         m.load_rows(None).unwrap().iter().map(|r| r.force).sum()
+    }
+
+    #[test]
+    fn deleting_one_place_keeps_the_other_loads_of_the_element() {
+        let (mut m, _) = storeys();
+        let wt = m.add_wall_type("W 200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let level = m.level_list().unwrap()[0].0;
+        let wall = crate::WallSpec {
+            a: (0.0, 8.0),
+            b: (6.0, 8.0),
+            level,
+            base_offset: 0.0,
+            height: 2.8,
+            wall_type: wt,
+            offset0: None,
+        };
+        let on = vec![("wall".to_string(), m.add_wall(&wall).unwrap())];
+        let span = |a, b| LoadPlace::Line { span: Some((a, b)) };
+        for place in [span(0.0, 2.0), span(3.0, 5.0)] {
+            m.set_loads(&LoadSet { place, ..set(&on, 4000.0) }).unwrap();
+        }
+        let n = m.delete_loads_at(&on, Some("Finishes"), Some("line"), Some(span(0.0, 2.0))).unwrap();
+        assert_eq!(n, 1);
+        assert_eq!(total(&m), 8000.0);
     }
 
     #[test]

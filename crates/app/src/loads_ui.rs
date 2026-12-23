@@ -96,9 +96,8 @@ fn place_of(kind: &str, v: &J) -> Option<(LoadPlace, f64)> {
         "area" => Some((LoadPlace::Area, at("p")?)),
         "line" => {
             let q = at("q1")?;
-            if at("q2").is_some_and(|b| (b - q).abs() > 1e-9) {
-                return None;
-            }
+            // a load that changes along the element has a place but no single value
+            let q = if at("q2").is_some_and(|b| (b - q).abs() > 1e-9) { f64::NAN } else { q };
             let span = match (at("x1"), at("x2")) {
                 (Some(a), Some(b)) => Some((a, b)),
                 _ => None,
@@ -121,6 +120,8 @@ pub struct Line {
     /// `None` when the elements differ.
     pub src: Option<String>,
     pub filter: Option<String>,
+    /// The value changes along the element: shown and deleted here, not edited.
+    pub uneven: bool,
     /// Elements that carry it.
     pub elements: Vec<(String, i64)>,
 }
@@ -144,6 +145,7 @@ pub fn lines(rows: &[LoadRow], selected: &[(String, i64)]) -> Vec<Line> {
                     value: None,
                     src: Some(r.src.clone()),
                     filter: r.filter.clone(),
+                    uneven: false,
                     elements: vec![],
                 };
                 out.push((line, BTreeMap::new()));
@@ -153,6 +155,7 @@ pub fn lines(rows: &[LoadRow], selected: &[(String, i64)]) -> Vec<Line> {
         if line.src.as_ref().is_some_and(|s| *s != r.src) {
             line.src = None;
         }
+        line.uneven |= at.is_none_or(|a| !a.1.is_finite());
         *by.entry((r.table.clone(), r.element)).or_default() += at.map_or(f64::NAN, |a| a.1);
     }
     let done = |(mut line, by): (Line, BTreeMap<(String, i64), f64>)| {
@@ -182,29 +185,53 @@ pub fn bare_slabs(m: &Model, rows: &[LoadRow]) -> Vec<i64> {
     all
 }
 
+/// Which state of which model: the file, the editor's revision and the model's change count.
+type Key = (Option<String>, u64, u64);
+
+fn key_of(ed: &Editor) -> Key {
+    (ed.model.sql().path().map(str::to_string), ed.revision, ed.model.change_head())
+}
+
 #[derive(Default)]
 struct All {
-    key: Option<u64>,
+    key: Option<Key>,
     rows: Rc<Vec<LoadRow>>,
     cases: Rc<Vec<LoadCase>>,
 }
 
+/// What the case window says below the list.
+#[derive(Default)]
+struct Notes {
+    key: Option<Key>,
+    unread: usize,
+    bare: Rc<Vec<i64>>,
+}
+
+/// Loaded elements of the 3D view with the top of their bodies: finding one scans the scene.
+#[derive(Default)]
+struct Tops {
+    key: Option<(Key, u64, Units)>,
+    at: Vec<(Sel, ddc_render::glam::Vec3, String)>,
+}
+
 thread_local! {
     static ALL: RefCell<All> = RefCell::new(All::default());
+    static NOTES: RefCell<Notes> = RefCell::new(Notes::default());
+    static TOPS: RefCell<Tops> = RefCell::new(Tops::default());
     static FORM: RefCell<Form> = RefCell::new(Form::default());
     static CASES: RefCell<Cases> = RefCell::new(Cases::default());
 }
 
 /// Every stored load and case of the model, re-read when the model changed.
 fn all(ed: &Editor) -> (Rc<Vec<LoadRow>>, Rc<Vec<LoadCase>>) {
-    let head = ed.model.change_head();
+    let key = key_of(ed);
     ALL.with(|a| {
         let mut a = a.borrow_mut();
-        if a.key != Some(head) {
+        if a.key.as_ref() != Some(&key) {
             let filters = crate::ai::modify_plan::load_filters(ed);
             a.rows = Rc::new(ed.model.load_rows_with(None, &filters).unwrap_or_default());
             a.cases = Rc::new(ed.model.load_cases().unwrap_or_default());
-            a.key = Some(head);
+            a.key = Some(key);
         }
         (a.rows.clone(), a.cases.clone())
     })
@@ -224,6 +251,8 @@ struct Form {
     at: String,
     /// Kept while a line load is edited.
     span: Option<(f64, f64)>,
+    /// Where the edited load was.
+    was: Option<LoadPlace>,
     error: Option<String>,
     /// Elements a filter load already loads: (count, the write to repeat on top).
     held: Option<(usize, LoadSet)>,
@@ -257,31 +286,51 @@ fn build(f: &Form, targets: &[(String, i64)], u: Units) -> Result<LoadSet, &'sta
     })
 }
 
-/// One undo step; a case that already exists keeps its category.
-fn write(ed: &mut Editor, mut set: LoadSet, category: &str) -> Result<LoadSetDone, String> {
+/// One undo step; a case that already exists keeps its category. `was`: the place of the edited
+/// load, taken off in the same step when the edit moved it; nothing changes if the new one is not written.
+fn write(ed: &mut Editor, mut set: LoadSet, category: &str, was: Option<LoadPlace>) -> Result<LoadSetDone, String> {
     set.filters = crate::ai::modify_plan::load_filters(ed);
     if !all(ed).1.iter().any(|c| c.name.eq_ignore_ascii_case(&set.case)) {
         set.category = Some(category.to_string());
     }
+    let moved = was.filter(|w| *w != set.place);
+    let kind = match set.place {
+        LoadPlace::Area => "area",
+        LoadPlace::Line { .. } => "line",
+        LoadPlace::Point { .. } => "point",
+    };
     let out = Arc::new(Mutex::new(LoadSetDone::default()));
     let slot = out.clone();
-    ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+    let run = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        if let Some(old) = moved {
+            let n = m.delete_loads_at(&set.targets, Some(&set.case), Some(kind), Some(old))?;
+            if n == 0 {
+                return Err(ddc_model::Error::Invalid("its load is locked".into()));
+            }
+        }
         let done = m.set_loads(&set)?;
+        let stopped = !done.refused.is_empty() || !done.held.is_empty();
         if let Ok(mut s) = slot.lock() {
             *s = done;
         }
-        Ok(())
-    })))
-    .map_err(|e| e.to_string())?;
+        match moved.is_some() && stopped {
+            true => Err(ddc_model::Error::Invalid("not written".into())),
+            false => Ok(()),
+        }
+    })));
     let done = out.lock().map(|d| d.clone()).unwrap_or_default();
-    Ok(done)
+    match run {
+        Err(e) if done.refused.is_empty() && done.held.is_empty() => Err(e.to_string()),
+        _ => Ok(done),
+    }
 }
 
 fn submit(ed: &mut Editor, cat: &Catalog, f: &mut Form, mut set: LoadSet) {
     let category = CATEGORIES[f.category.min(CATEGORIES.len() - 1)];
     f.error = None;
     f.held = None;
-    match write(ed, set.clone(), category) {
+    let moved = f.was.is_some_and(|w| w != set.place);
+    match write(ed, set.clone(), category, f.was) {
         Err(e) => f.error = Some(cat.tf_iso("struct_loads.refused", &[("why", &e)])),
         Ok(done) => {
             if let Some(r) = done.refused.first() {
@@ -289,7 +338,10 @@ fn submit(ed: &mut Editor, cat: &Catalog, f: &mut Form, mut set: LoadSet) {
                 f.error = Some(cat.tf_iso("struct_loads.refused", &[("why", &why)]));
             } else if !done.held.is_empty() {
                 set.add = true;
-                set.targets = done.held.iter().map(|h| (h.0.clone(), h.1)).collect();
+                // a moved load was rolled back as a whole, so all of it is written again
+                if !moved {
+                    set.targets = done.held.iter().map(|h| (h.0.clone(), h.1)).collect();
+                }
                 f.held = Some((done.held.len(), set));
             } else {
                 f.open = false;
@@ -298,13 +350,24 @@ fn submit(ed: &mut Editor, cat: &Catalog, f: &mut Form, mut set: LoadSet) {
     }
 }
 
-fn delete(ed: &mut Editor, line: &Line) {
-    let (elements, case, kind) = (line.elements.clone(), line.case.clone(), line.kind.clone());
-    let r =
-        ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_loads(&elements, Some(&case), Some(&kind)).map(|_| ()))));
+/// False when nothing could be taken off: the load is locked.
+fn delete(ed: &mut Editor, line: &Line) -> bool {
+    let (elements, case, kind, place) = (line.elements.clone(), line.case.clone(), line.kind.clone(), line.place);
+    let n = Arc::new(Mutex::new(0));
+    let slot = n.clone();
+    let r = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        let gone = m.delete_loads_at(&elements, Some(&case), Some(&kind), place)?;
+        if let Ok(mut s) = slot.lock() {
+            *s = gone;
+        }
+        Ok(())
+    })));
     if let Err(e) = r {
         ed.status = Some(e.to_string());
+        return true;
     }
+    let gone = n.lock().is_ok_and(|n| *n > 0);
+    gone
 }
 
 fn source_name(cat: &Catalog, src: Option<&str>) -> String {
@@ -344,6 +407,7 @@ fn open_form(f: &mut Form, targets: &[(String, i64)], cases: &[LoadCase], line: 
     f.case = case.unwrap_or_default();
     if let Some(l) = line {
         f.editing = true;
+        f.was = l.place;
         f.kind = KINDS.iter().position(|k| *k == l.kind).unwrap_or(first);
         if let Some(v) = l.value {
             f.value = number(v / unit(&l.kind, u).1, 3);
@@ -456,11 +520,13 @@ pub fn props(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) {
                     let said = cat.tf_iso("struct_loads.filter", &[("q", q)]);
                     ui.label(egui::RichText::new(ddc_ui::rtl::display(&said)).weak());
                 } else {
-                    if l.place.is_some() && ui.button(cat.t("struct_loads.edit")).clicked() {
+                    if !l.uneven && ui.button(cat.t("struct_loads.edit")).clicked() {
                         open_form(&mut f, &selected, &cases, Some(l), u);
                     }
                     if ui.button(cat.t("struct_loads.delete")).clicked() {
-                        delete(ed, l);
+                        if !delete(ed, l) {
+                            ed.status = Some(cat.tf_iso("struct_loads.refused", &[("why", "its load is locked")]));
+                        }
                     }
                 }
             });
@@ -495,6 +561,8 @@ fn category_box(ui: &mut egui::Ui, cat: &Catalog, id: &str, at: &mut usize) -> b
 #[derive(Default)]
 struct Cases {
     open: bool,
+    /// The model state the names were taken from.
+    key: Option<Key>,
     /// Names being typed, by case id.
     names: BTreeMap<i64, String>,
     error: Option<String>,
@@ -508,6 +576,20 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
         return;
     }
     let (rows, cases) = all(ed);
+    let key = key_of(ed);
+    if st.key.as_ref() != Some(&key) {
+        st.names.clear();
+        st.key = Some(key.clone());
+    }
+    let (unread, bare) = NOTES.with(|n| {
+        let mut n = n.borrow_mut();
+        if n.key.as_ref() != Some(&key) {
+            n.unread = ed.model.gravity_loads().map_or(0, |g| g.unread.len());
+            n.bare = Rc::new(bare_slabs(&ed.model, &rows));
+            n.key = Some(key);
+        }
+        (n.unread, n.bare.clone())
+    });
     let (mass, mass_unit) = match ed.tool.units {
         Units::Metric => (G, "t"),
         Units::Imperial => (KIP, "kip"),
@@ -560,21 +642,22 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                 let said = cat.tf_iso("struct_loads.refused", &[("why", e)]);
                 ui.colored_label(ui.visuals().error_fg_color, ddc_ui::rtl::display(&said));
             }
-            let unread = ed.model.gravity_loads().map_or(0, |g| g.unread.len());
             if unread > 0 {
                 ui.colored_label(
                     ui.visuals().warn_fg_color,
                     cat.tf("struct_loads.unread", &[("n", &unread.to_string())]),
                 );
             }
-            let bare = bare_slabs(&ed.model, &rows);
             if !bare.is_empty() {
                 ui.colored_label(
                     ui.visuals().warn_fg_color,
                     cat.tf("struct_loads.bare", &[("n", &bare.len().to_string())]),
                 );
-                if ui.button(cat.t("struct_loads.select")).clicked() {
-                    ed.selection = bare.iter().map(|id| Sel::Slab(*id)).collect();
+                // only what the shown level has: a selection nobody can see would mislead
+                let here: Vec<Sel> =
+                    ed.slabs.iter().filter(|s| bare.contains(&s.id)).map(|s| Sel::Slab(s.id)).collect();
+                if !here.is_empty() && ui.button(cat.t("struct_loads.select")).clicked() {
+                    ed.selection = here;
                 }
             }
         });
@@ -586,7 +669,7 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
 pub fn labels(rows: &[LoadRow], u: Units) -> BTreeMap<(String, i64), String> {
     let mut by: BTreeMap<(String, i64), Vec<String>> = BTreeMap::new();
     for r in rows {
-        let Some((_, v)) = place_of(&r.kind, &r.value) else { continue };
+        let Some((_, v)) = place_of(&r.kind, &r.value).filter(|a| a.1.is_finite()) else { continue };
         let (name, si) = unit(&r.kind, u);
         by.entry((r.table.clone(), r.element)).or_default().push(format!("{}\u{a0}{name}", number(v / si, 2)));
     }
@@ -665,7 +748,7 @@ fn shown(ed: &Editor, v: ViewKey) -> bool {
 }
 
 /// Loads of the elements of the shown level, over the plan.
-pub fn paint_plan(p: &egui::Painter, ed: &Editor, to_s: &dyn Fn(ddc_geom::V2) -> Pos2) {
+pub fn paint_plan(p: &egui::Painter, ed: &Editor, vis: &crate::isolate::Vis, to_s: &dyn Fn(ddc_geom::V2) -> Pos2) {
     if !shown(ed, ViewKey::Plan(ed.level)) {
         return;
     }
@@ -673,7 +756,7 @@ pub fn paint_plan(p: &egui::Painter, ed: &Editor, to_s: &dyn Fn(ddc_geom::V2) ->
     let back = p.ctx().style().visuals.panel_fill;
     let mut placed = vec![];
     for ((table, id), text) in labels(&all(ed).0, ed.tool.units) {
-        let Some(sel) = sel_of(&table, id) else { continue };
+        let Some(sel) = sel_of(&table, id).filter(|s| vis.visible(ed, *s)) else { continue };
         for ring in crate::selection::outlines(ed, sel) {
             let ring: Vec<Pos2> = ring.iter().map(|q| to_s(*q)).collect();
             if ring.is_empty() {
@@ -710,16 +793,35 @@ pub fn paint_3d(app: &crate::shell::EditorApp, ctx: &egui::Context) {
     let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new("ddc.loads3d"));
     ddc_ui::z::canvas(ctx, layer);
     let p = egui::Painter::new(ctx.clone(), layer, rect);
+    // hidden elements carry no value; the same layers as the 3D view draws with
+    let mut vis = app.plan.b.vis.clone();
+    vis.phase = crate::phase_ui::layer_3d(ed);
+    vis.gfx = crate::view_gfx_ui::layer(ed, ViewKey::ThreeD);
+    vis.range = None;
+    let key = Some((key_of(ed), app.scene_rev, ed.tool.units));
     let mut placed = vec![];
-    for ((table, id), text) in labels(&all(ed).0, ed.tool.units) {
-        let found = sel_of(&table, id).and_then(|s| ed.element_range(s)).and_then(|r| app.scene.bounds_of(r));
-        let Some(b) = found else { continue };
-        let mut top = (b.min + b.max) * 0.5;
-        top.z = b.max.z;
-        let Some(at) = app.view.screen_of(top) else { continue };
-        arrow(&p, at, col);
-        tag(&p, &mut placed, at - Vec2::new(0.0, 24.0), &text, col, back);
-    }
+    TOPS.with(|t| {
+        let mut t = t.borrow_mut();
+        if t.key != key {
+            let top = |((table, id), text): ((String, i64), String)| {
+                let sel = sel_of(&table, id)?;
+                let b = app.scene.bounds_of(ed.element_range(sel)?)?;
+                let mut top = (b.min + b.max) * 0.5;
+                top.z = b.max.z;
+                Some((sel, top, text))
+            };
+            t.at = labels(&all(ed).0, ed.tool.units).into_iter().filter_map(top).collect();
+            t.key = key;
+        }
+        for (sel, top, text) in &t.at {
+            if !vis.visible(ed, *sel) {
+                continue;
+            }
+            let Some(at) = app.view.screen_of(*top) else { continue };
+            arrow(&p, at, col);
+            tag(&p, &mut placed, at - Vec2::new(0.0, 24.0), text, col, back);
+        }
+    });
 }
 
 /// Loads on the open model for the pictures of `ui_shot`; `what`: `form` or `window` also opens that.
@@ -792,6 +894,18 @@ mod tests {
         // two 6 x 6 m slabs at 3 and 2 kN/m2: 180 kN
         assert_eq!(totals(&differ)["Live"], 180_000.0);
         assert_eq!(labels(&differ, Units::Metric)[&("slab".to_string(), 1)], "3\u{a0}kN/m\u{b2}");
+    }
+
+    #[test]
+    fn struct_loads_on_two_places_are_two_lines() {
+        let at = |x: f64| LoadRow {
+            kind: "point".into(),
+            value: serde_json::json!({ "f": 1000.0, "x": x }),
+            ..row("beam", 1, 0.0, "manual")
+        };
+        let found = lines(&[at(1.0), at(2.0)], &[("beam".to_string(), 1)]);
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[1].place, Some(LoadPlace::Point { x: 2.0 }));
     }
 
     #[test]
