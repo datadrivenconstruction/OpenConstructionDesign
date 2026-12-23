@@ -1069,7 +1069,7 @@ pub(super) fn files_row(
     ui: &mut Ui,
     cx: &Cx<'_>,
     o: &mut crate::deliver::Outputs,
-    replace: &mut crate::deliver::Replace,
+    ticks: &mut crate::deliver::Ticks,
 ) {
     let (th, cat) = (cx.th, cx.cat);
     ui.add_space(space::XS);
@@ -1082,6 +1082,7 @@ pub(super) fn files_row(
         kit::checkbox(ui, th, on, &label);
     }
     let target = crate::deliver::Target::default_for(cx.ed);
+    let replace = ticks.at(&target);
     let dir = target.dir.display().to_string();
     kit::caption(ui, th, &cat.tf("deliver.card.folder", &[("dir", &dir)]));
     // every file with its whole path; one that is there stays unless its own tick says otherwise
