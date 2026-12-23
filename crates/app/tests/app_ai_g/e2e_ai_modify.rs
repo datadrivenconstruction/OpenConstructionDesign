@@ -677,3 +677,32 @@ fn repeat_storey_reports_its_copies_as_created() {
     let refs = r["created"].as_array().map_or(0, Vec::len);
     assert!(refs > 0, "the reply names what was made: {r}");
 }
+
+fn grid_y(ed: &Editor, name: &str) -> (f64, f64) {
+    let sql = "SELECT ay, by FROM grid WHERE name=?1";
+    ed.model.sql().query_row(sql, [name], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
+}
+
+/// The whole building mirrored takes its grids along; a part of it names the grids it stood on.
+#[test]
+fn a_mirrored_building_takes_its_grids_and_a_part_names_them() {
+    let build = || {
+        let (mut ed, ids) = fixture();
+        ed.model.add_grid_row("A", (0.0, 0.0), (10.0, 0.0), (0.0, 1.0), 1).unwrap();
+        (ed, ids)
+    };
+    for (target, moved) in [(json!({"all": true}), true), (target(&[1]), false)] {
+        let (mut ed, _) = build();
+        let args = json!({"title": "Mirror", "target": target, "a": [0.0, 20.0], "b": [10.0, 20.0]});
+        let (mut s, provider) = run(&mut ed, vec![tool("mirror_elements", args)]);
+        let results = tool_results(&provider);
+        assert!(!results[0].1, "{}", results[0].0);
+        apply_and_check(&mut s, &mut ed);
+        let y = grid_y(&ed, "A");
+        if moved {
+            assert!((y.0 - 40.0).abs() < 1e-6 && (y.1 - 40.0).abs() < 1e-6, "{y:?} {}", results[0].0);
+        } else {
+            assert!(y == (0.0, 0.0) && results[0].0.contains("grid stayed"), "{y:?} {}", results[0].0);
+        }
+    }
+}
