@@ -4,7 +4,7 @@
 
 use std::process::{Command, Output};
 
-use ddc_model::{Form, MassSpec, MatMech, Model};
+use ddc_model::{material_defaults, Form, MassSpec, MatMech, Model};
 
 fn ddc(args: &[&str], on: bool) -> Output {
     let mut c = Command::new(env!("CARGO_BIN_EXE_ddc"));
@@ -26,6 +26,7 @@ fn part_stress_is_off_by_default_and_answers_when_switched_on() {
         let form = Form::Cuboid { lo: (0.0, 0.0, 0.0), hi: (0.06, 0.012, 0.006) };
         let spec = MassSpec { level, name: "Bar".into(), void: false, inplace: true, form };
         let mech = MatMech { e: Some(69e9), nu: Some(0.33), fy: Some(200e6), ..MatMech::default() };
+        m.add_material(&material_defaults("Alloy")).unwrap();
         m.set_material_mech("Alloy", &mech).unwrap();
         m.add_mass(&spec).unwrap()
     };

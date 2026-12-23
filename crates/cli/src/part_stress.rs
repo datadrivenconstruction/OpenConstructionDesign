@@ -10,7 +10,7 @@ use ddc_calc::part_stress::{self, Ask, NOTE};
 use ddc_fem::solid::{Ctl, Limits, Phase};
 use serde_json::json;
 
-use crate::{error_hint, export, guarded_in, load, progress, EXIT_FAILED, EXIT_OK};
+use crate::{error_hint, export, guarded_in, load, progress, read_json_text, EXIT_FAILED, EXIT_OK};
 
 pub const NAME: &str = "part-stress";
 pub const SWITCH: &str = "DDC_EXPERIMENTAL";
@@ -72,10 +72,9 @@ fn work(a: &Args, json: bool, quiet: bool) -> Result<String, String> {
         export::check_out(p, &[&a.project, &a.question])?;
         export::check_new(p, &[], a.force)?;
     }
-    let text = std::fs::read_to_string(&a.question)
-        .map_err(|e| format!("{}: {e}", a.question.display()))?;
-    let v = serde_json::from_str(text.trim_start_matches('\u{feff}'))
-        .map_err(|e| format!("{}: {e}", a.question.display()))?;
+    let text = read_json_text(&a.question).map_err(|e| format!("{}: {e}", a.question.display()))?;
+    let v: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", a.question.display()))?;
     let ask = Ask::from_json(&v)?;
     progress(quiet, &format!("opening {}", a.project.display()));
     let loaded = load::load(&a.project)?;

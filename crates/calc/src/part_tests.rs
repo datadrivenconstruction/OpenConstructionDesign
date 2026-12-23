@@ -3,7 +3,7 @@
 //! The question in plain words, the material of the project, the answer with its limits.
 
 use ddc_fem::solid::{Ctl, Limits};
-use ddc_model::{Form, MassSpec, MatMech, Model};
+use ddc_model::{material_defaults, Form, MassSpec, MatMech, Model};
 use serde_json::json;
 
 use crate::part_stress::*;
@@ -15,6 +15,7 @@ fn bar() -> (Model, String) {
     let form = Form::Cuboid { lo: (0.0, 0.0, 0.0), hi: (0.06, 0.012, 0.006) };
     let spec = MassSpec { level, name: "Bar".into(), void: false, inplace: true, form };
     let id = m.add_mass(&spec).expect("a bar");
+    m.add_material(&material_defaults("Alloy")).expect("a material");
     (m, format!("mass:{id}"))
 }
 

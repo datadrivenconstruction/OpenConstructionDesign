@@ -164,7 +164,7 @@ fn convergence_has_the_order_of_the_method_and_the_estimate_follows_the_true_err
         }
         let (a, f) = solved(&m, mat, &fixed, &vec![[0.0; 3]; m.x.len()]);
         let u = m.x.iter().zip(&a.u).map(|(&x, &u)| dist(u, exact(x))).fold(0.0, f64::max);
-        let (mut off, mut all) = (0.0, 0.0);
+        let (mut off, mut all) = (0.0f64, 0.0f64);
         let energy = |h: [P3; 3]| {
             let mut e = la * (h[0][0] + h[1][1] + h[2][2]).powi(2);
             for r in 0..3 {
@@ -330,7 +330,7 @@ fn thick_tube_under_pressure_follows_lame() {
     let load = [Load::Pressure { face: inner, value: 100.0 }];
     let load = node_forces(&m, &load, None).expect("forces");
     let (_, f) = solved(&m, Elastic { e: 200e3, nu: 0.3 }, &fixed, &load);
-    for (r, want) in [(10.0, 500.0 / 3.0), (20.0, 200.0 / 3.0)] {
+    for (r, want) in [(10.0f64, 500.0 / 3.0), (20.0, 200.0 / 3.0)] {
         let hoop: Vec<f64> =
             m.x.iter()
                 .zip(&f.s)

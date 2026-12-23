@@ -66,9 +66,10 @@ impl<'a> Ctl<'a> {
     }
     pub(crate) fn step(&mut self, p: Phase, done: usize, of: usize) -> Result<(), SolidError> {
         let share = (done as f64 / of.max(1) as f64).min(1.0);
-        match &mut self.report {
-            Some(f) if !f(p, share) => Err(SolidError::Cancelled),
-            _ => Ok(()),
+        if self.report.as_mut().is_none_or(|f| f(p, share)) {
+            Ok(())
+        } else {
+            Err(SolidError::Cancelled)
         }
     }
 }

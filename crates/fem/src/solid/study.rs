@@ -207,7 +207,7 @@ fn one(
     let a = solve(&m, mat, &fixed, &load, t.limits, ctl)?;
     ctl.step(Phase::Stress, 0, 1)?;
     let f = field(&m, mat, &a.u, t.limits.threads);
-    let mut stress = (0.0, m.x[0]);
+    let mut stress: (f64, P3) = (0.0, m.x[0]);
     let mut edge: Option<(f64, P3)> = None;
     for (&v, &x) in f.vm.iter().zip(&m.x) {
         if v <= stress.0.min(edge.map_or(0.0, |e| e.0)) {
@@ -273,13 +273,21 @@ pub fn study(t: &Task, ctl: &mut Ctl) -> Result<Report, SolidError> {
         }
         d = d.scaled(REFINE);
     }
-    let Some(s) = last else { return Err(SolidError::Value("number of meshes")) };
+    let Some(s) = last else {
+        return Err(SolidError::Value("number of meshes"));
+    };
     let error = s.level.error;
     let all = |f: fn(&Level) -> f64| levels.iter().map(f).collect::<Vec<f64>>();
     // the energy error bounds the deflection by its square and the stress by itself, on average
     let deflection = range(&all(|l| l.deflection), error * error);
     let stress = range(&all(|l| l.stress), error);
-    let ratio = |s: f64| if s > 0.0 { yield_stress / s } else { f64::INFINITY };
+    let ratio = |s: f64| {
+        if s > 0.0 {
+            yield_stress / s
+        } else {
+            f64::INFINITY
+        }
+    };
     let safety = Range {
         lo: ratio(stress.hi),
         value: ratio(stress.value),
