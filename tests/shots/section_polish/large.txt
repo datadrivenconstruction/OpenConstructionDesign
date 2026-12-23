@@ -1,0 +1,9 @@
+size 1366x900
+sample-demo office
+run view.3d
+wait 2
+frames 20
+run view.section_plane
+wait 2
+frames 20
+shot cut_office.png
