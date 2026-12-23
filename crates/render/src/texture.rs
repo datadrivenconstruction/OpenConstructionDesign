@@ -70,7 +70,10 @@ pub fn target_px() -> u32 {
 /// Layers the shader table holds (`tex_par` in realistic.wgsl).
 pub const MAX_LAYERS: usize = 64;
 /// Rows of the shader table: one per layer, then the colours of `TextureSet::faces`.
-pub const TABLE_ROWS: usize = MAX_LAYERS + MAX_LAYERS / 2;
+pub const TABLE_ROWS: usize = 2 * MAX_LAYERS;
+/// Smallest and largest repeat of a tone picture, metres.
+pub const TONE_MIN_M: f32 = 1.0;
+pub const TONE_MAX_M: f32 = 2000.0;
 /// Smallest and largest tile size accepted, metres.
 pub const SCALE_MIN: f32 = 0.01;
 pub const SCALE_MAX: f32 = 100.0;
@@ -206,6 +209,23 @@ pub struct TexLayer {
     /// A picture larger than `LAYER_PX` once more at 512 or 1024 (`with_detail`), for devices
     /// that take it.
     pub detail: Option<std::sync::Arc<Vec<u8>>>,
+    /// A second colour layer multiplied over the tile at its own repeat.
+    pub tone: Option<Tone>,
+}
+
+/// A tone picture: `LAYER_PX` square RGBA8, sRGB, and the metres of one repeat.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tone {
+    pub rgba: std::sync::Arc<Vec<u8>>,
+    pub scale_m: f32,
+}
+
+impl Tone {
+    pub fn from_image(w: u32, h: u32, rgba: &[u8], scale_m: f32) -> Option<Tone> {
+        let rgba = std::sync::Arc::new(fit_to_layer(w, h, rgba)?);
+        let scale_m = if scale_m.is_finite() { scale_m.clamp(TONE_MIN_M, TONE_MAX_M) } else { TONE_MAX_M };
+        Some(Tone { rgba, scale_m })
+    }
 }
 
 impl TexLayer {
@@ -242,6 +262,7 @@ impl TexLayer {
             metallic: if metallic.is_finite() { metallic.clamp(0.0, 1.0) } else { 0.0 },
             maps: None,
             detail: None,
+            tone: None,
         })
     }
 
@@ -265,6 +286,7 @@ impl TexLayer {
             metallic: 0.0,
             maps: None,
             detail: None,
+            tone: None,
         })
     }
 
@@ -280,6 +302,7 @@ impl TexLayer {
             metallic: 0.0,
             maps: None,
             detail: None,
+            tone: None,
         })
     }
 }
@@ -315,6 +338,15 @@ impl TextureSet {
         let with_maps = self.layers.iter().take(MAX_LAYERS).enumerate().filter(|(_, l)| l.maps.is_some());
         for (slot, (i, _)) in with_maps.enumerate() {
             out[MAX_LAYERS + MAX_LAYERS / 4 + i / 4][i % 4] = (slot + 1) as f32;
+        }
+        // from row 96 two layers a row: slot + 1 and 1/repeat of the tone picture, which the
+        // renderer uploads after the maps
+        let maps = self.layers.iter().take(MAX_LAYERS).filter(|l| l.maps.is_some()).count();
+        let toned = self.layers.iter().take(MAX_LAYERS).enumerate().filter_map(|(i, l)| Some((i, l.tone.as_ref()?)));
+        for (slot, (i, tone)) in toned.enumerate() {
+            let row = &mut out[MAX_LAYERS + MAX_LAYERS / 2 + i / 2];
+            row[i % 2 * 2] = (maps + slot + 1) as f32;
+            row[i % 2 * 2 + 1] = 1.0 / tone.scale_m;
         }
         out
     }
@@ -1558,6 +1590,21 @@ mod tests {
         let total = (n / 7 + 1) * (n / 7 + 1);
         assert!(same * 100 >= total * 80, "{same} of {total}");
         assert_eq!(hi, generate_with_height_px("brick", LAYER_PX_HI).unwrap(), "deterministic");
+    }
+
+    #[test]
+    fn tone_pictures_get_their_slots_after_the_maps() {
+        let mut a = TexLayer::builtin("concrete", None, 0.0).unwrap();
+        a.maps = surface_maps(None, Some((1, 1, &[9, 9, 9, 255])));
+        let mut b = a.clone();
+        b.maps = None;
+        b.tone = Tone::from_image(1, 1, &[128, 128, 128, 255], 5000.0);
+        a.tone = Tone::from_image(1, 1, &[128, 128, 128, 255], 100.0);
+        let p = TextureSet { layers: vec![b.clone(), a, b], faces: vec![] }.params();
+        // one surface map, then three tones; 5000 m is held to 2000
+        assert_eq!(p[96], [2.0, 1.0 / TONE_MAX_M, 3.0, 0.01]);
+        assert_eq!(p[97], [4.0, 1.0 / TONE_MAX_M, 0.0, 0.0]);
+        assert_eq!(p[80], [0.0, 1.0, 0.0, 0.0]);
     }
 
     #[test]

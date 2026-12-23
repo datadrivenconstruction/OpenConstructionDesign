@@ -76,7 +76,7 @@ pub(super) fn snapshot(db: &Connection, clip: &mut Clip) -> Result<(), Error> {
         if let Some(i) = tex {
             images.extend(rows.iter().filter_map(|r| text(&r[i])).map(str::to_string));
         }
-        let maps: Vec<usize> = ["map_normal", "map_rough"].iter().filter_map(|n| cols.iter().position(|c| c == n)).collect();
+        let maps: Vec<usize> = ["map_normal", "map_rough", "map_tone"].iter().filter_map(|n| cols.iter().position(|c| c == n)).collect();
         for &i in &maps {
             images.extend(rows.iter().filter_map(|r| text(&r[i])).map(str::to_string));
         }

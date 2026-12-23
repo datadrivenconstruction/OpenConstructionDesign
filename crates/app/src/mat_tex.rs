@@ -183,6 +183,7 @@ impl LookTex {
             metallic: self.metallic,
             maps: None,
             detail: None,
+            tone: None,
         }
     }
 }
@@ -355,6 +356,7 @@ fn layer_of(ed: &Editor, r: &MaterialTextureRow, key: &str) -> Option<TexLayer> 
     };
     let layer = layer.map(|mut l| {
         l.maps = maps_of(ed, &r.material);
+        l.tone = tone_of(ed, &r.material);
         l
     });
     IMAGES.with(|c| {
@@ -368,9 +370,16 @@ fn layer_of(ed: &Editor, r: &MaterialTextureRow, key: &str) -> Option<TexLayer> 
     layer
 }
 
+/// The material's tone layer.
+fn tone_of(ed: &Editor, material: &str) -> Option<texture::Tone> {
+    let bytes = ed.model.material_map(material, ddc_model::SurfaceMap::Tone).ok().flatten()?;
+    let (w, h, rgba) = decode_image(&bytes)?;
+    texture::Tone::from_image(w, h, &rgba, ed.model.material_tone_scale(material).ok()? as f32)
+}
+
 /// The material's relief and roughness pictures, packed for the renderer.
 fn maps_of(ed: &Editor, material: &str) -> Option<std::sync::Arc<Vec<u8>>> {
-    let [n, r] = ddc_model::SurfaceMap::ALL.map(|map| {
+    let [n, r] = [ddc_model::SurfaceMap::Normal, ddc_model::SurfaceMap::Rough].map(|map| {
         ed.model.material_map(material, map).ok().flatten().as_deref().and_then(decode_image)
     });
     fn src(p: &Option<(u32, u32, Vec<u8>)>) -> Option<(u32, u32, &[u8])> {
@@ -390,6 +399,7 @@ fn placeholder(r: &MaterialTextureRow) -> TexLayer {
         metallic: 0.0,
         maps: None,
         detail: None,
+        tone: None,
     }
 }
 

@@ -36,5 +36,8 @@
  "mat_texture.tex.hint": "Vises i den realistiske stil ved Balanceret og Maksimal kvalitet. Størrelsen er i meter, ens for alle elementer.",
  "mat_texture.tex.bad_image": "Dette er ikke et læsbart PNG- eller JPEG-billede (højst 8192 px pr. side)",
  "mat_texture.tex.too_big": "Billedet er større end 4 MB: brug en filsti eller et mindre billede",
- "mat_texture.tex.use_image_off": "Angiv først stien til en billedfil"
+ "mat_texture.tex.use_image_off": "Angiv først stien til en billedfil",
+ "mat_texture.tex.tone_map": "Tonebillede",
+ "mat_texture.tex.tone_size": "Tonestørrelse",
+ "mat_texture.tex.tone_tip": "Et andet farvelag over teksturen, gentaget op til 2000 m: striber og forløb på en stor væg. Hvid lader farven være uændret."
 }

@@ -375,6 +375,21 @@ pub static FIELDS: &[Field] = &[
         |m, id| map_get(m, id, ddc_model::SurfaceMap::Normal), |m, id, t| map_set(m, id, ddc_model::SurfaceMap::Normal, t)),
     field!("material", "rough_map", "text", "roughness picture: file PATH (PNG or JPEG, white rough) or none; needs a texture", [],
         |m, id| map_get(m, id, ddc_model::SurfaceMap::Rough), |m, id, t| map_set(m, id, ddc_model::SurfaceMap::Rough, t)),
+    field!("material", "tone_map", "text", "tone picture over the texture: file PATH or none; needs a texture", [],
+        |m, id| map_get(m, id, ddc_model::SurfaceMap::Tone), |m, id, t| map_set(m, id, ddc_model::SurfaceMap::Tone, t)),
+    field!("material", "tone_size", "number", "metres of one repeat of the tone picture, 1..2000", [],
+        |m, id| {
+            let name = mat(m, id)?.name;
+            if m.material_map(&name, ddc_model::SurfaceMap::Tone)?.is_none() {
+                return Err(Error::Invalid("not a property of this element: the material has no tone picture".into()));
+            }
+            Ok(show(m.material_tone_scale(&name)?))
+        },
+        |m, id, t| {
+            let v: f64 = json_of(t, "metres")?;
+            let name = mat(m, id)?.name;
+            m.set_material_tone_scale(&name, v)
+        }),
     field!("material", "texture_size", "list", "[scale m, rotation deg] of the texture", [],
         |m, id| texture_of(m, id)?
             .map(|t| format!("[{}, {}]", show(t.scale_m), show(t.rotation_deg)))
