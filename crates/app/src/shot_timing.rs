@@ -9,6 +9,29 @@ use web_time::Instant;
 
 static ON: AtomicBool = AtomicBool::new(false);
 static LOG: Mutex<Vec<(&'static str, f64)>> = Mutex::new(Vec::new());
+static ADAPTER: Mutex<Option<Adapter>> = Mutex::new(None);
+
+/// What painted: with a software renderer `frame.gpu_wait` is the processor drawing.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Adapter {
+    pub name: String,
+    pub backend: String,
+    pub software: bool,
+}
+
+pub fn set_adapter(name: &str, backend: String, software: bool) {
+    *ADAPTER.lock().unwrap_or_else(|p| p.into_inner()) = Some(Adapter { name: name.into(), backend, software });
+}
+
+const SOFTWARE_NOTE: &str = "software renderer: no graphics card, frame.gpu_wait is the processor drawing";
+
+fn document(rows: &[Row], total_ms: f64, adapter: Option<&Adapter>) -> serde_json::Value {
+    let mut v = serde_json::json!({"total_ms": total_ms, "adapter": adapter, "steps": json(rows)});
+    if adapter.is_some_and(|a| a.software) {
+        v["note"] = SOFTWARE_NOTE.into();
+    }
+    v
+}
 
 /// Recording from now on.
 pub fn start() {
@@ -79,13 +102,20 @@ pub fn report(file: Option<&str>, total_ms: f64) -> Result<(), String> {
         return Ok(());
     }
     let rows = rows(&LOG.lock().unwrap_or_else(|p| p.into_inner()));
+    let adapter = ADAPTER.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    if let Some(a) = &adapter {
+        eprintln!("timing: adapter {} ({})", a.name, a.backend);
+        if a.software {
+            eprintln!("timing: {SOFTWARE_NOTE}");
+        }
+    }
     eprintln!("timing: step, count, total ms, longest ms");
     for r in &rows {
         eprintln!("timing: {:<18} {:>6} {:>10.1} {:>10.1}", r.step, r.count, r.total_ms, r.max_ms);
     }
     eprintln!("timing: {:<18} {:>6} {total_ms:>10.1}", "whole run", 1);
     if let Some(f) = file {
-        let v = serde_json::json!({"total_ms": total_ms, "steps": json(&rows)});
+        let v = document(&rows, total_ms, adapter.as_ref());
         std::fs::write(f, v.to_string()).map_err(|e| format!("{f}: {e}"))?;
     }
     Ok(())
@@ -102,5 +132,14 @@ mod tests {
         assert_eq!((r[0].step, r[0].count), ("open", 1));
         assert_eq!(r[1], Row { step: "frame.ui", count: 2, total_ms: 5.0, max_ms: 3.0 });
         assert_eq!(json(&r)[1]["total_ms"], 5.0);
+    }
+
+    #[test]
+    fn the_file_says_when_the_renderer_is_software() {
+        let a = |software| Adapter { name: "a".into(), backend: "Dx12".into(), software };
+        let v = document(&[], 1.0, Some(&a(true)));
+        assert_eq!(v["adapter"]["software"], true);
+        assert!(v["note"].as_str().is_some_and(|n| n.contains("software renderer")), "{v}");
+        assert!(document(&[], 1.0, Some(&a(false))).get("note").is_none());
     }
 }
