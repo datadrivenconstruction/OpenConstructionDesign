@@ -1139,3 +1139,20 @@ fn an_edit_during_the_check_with_the_index_from_the_worker_leaves_its_storey_alo
     assert!(volume(&m, w[0]) != near);
     assert_eq!(volume(&m, w[2]), far, "a wall that nothing touched keeps its stored figure");
 }
+
+#[test]
+fn undo_of_an_edit_made_while_old_figures_are_checked_brings_them_back() {
+    let (mut m, b) = base();
+    let at = |y: f64| WallSpec { a: (0.0, y), b: (10.0, y), ..wall(&mut Rng(4), &b) };
+    let w: Vec<i64> = (0..3).map(|i| m.add_wall(&WallSpec { level: b.lv[i / 2], ..at(20.0 * i as f64) }).unwrap()).collect();
+    m.sql().execute_batch("UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
+    let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    let was = crate::old_figures::tables(m.sql()).unwrap();
+    m.derived_checking();
+    m.set_wall_axis(w[0], (0.0, 0.0), (8.0, 0.0)).unwrap();
+    m.set_wall_axis(w[1], (0.0, 20.0), (7.0, 20.0)).unwrap();
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert!(m.old_figures());
+    assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
+}

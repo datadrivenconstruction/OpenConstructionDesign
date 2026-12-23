@@ -355,12 +355,12 @@ impl Index {
     /// Before a step that recomputes, while the figures are old. Sealed: an earlier step of
     /// this transaction already replaced them.
     pub(crate) fn remember(&mut self, db: &Connection) -> Result<(), Error> {
-        self.was = (self.replaces_old() && !is_sealed(db)?).then(|| crate::old_figures::tables(db)).transpose()?;
+        // also a step that stays partial while the check runs: its undo must not compute anew
+        self.was = (self.stale && !is_sealed(db)?).then(|| crate::old_figures::tables(db)).transpose()?;
         Ok(())
     }
 
-    /// The next step recomputes old figures as a whole. Not while they are being checked and the
-    /// step stays partial: it takes no snapshot of the tables on the thread of the window.
+    /// The next step recomputes old figures as a whole, so it has a list of changes to say.
     fn replaces_old(&self) -> bool {
         self.stale && !(self.checking && self.head.is_some())
     }
