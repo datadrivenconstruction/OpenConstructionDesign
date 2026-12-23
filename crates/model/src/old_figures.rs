@@ -150,7 +150,7 @@ pub(crate) fn tables(db: &Connection) -> Result<Tables, Error> {
     for t in names.into_iter().filter(|t| !crate::regen::unread(t)) {
         // a table without rowid holds nothing an edit or a recompute writes
         let Ok(mut st) = db.prepare(&format!("SELECT rowid, * FROM \"{t}\"")) else { continue };
-        let cols: Vec<String> = st.column_names().iter().skip(1).map(|c| c.to_string()).collect();
+        let cols: Vec<String> = st.column_names().skip(1).map(|c| c.to_string()).collect();
         let n = cols.len();
         let rows: BTreeMap<i64, Vec<Value>> = st
             .query_map([], |r| Ok((r.get(0)?, (1..=n).map(|i| r.get(i)).collect::<Result<Vec<Value>, _>>()?)))?
