@@ -1091,6 +1091,11 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
         families: list(o, "families", nested_family)?,
         nests: list(o, "nests", nest)?,
         groups: list(o, "groups", group)?,
+        rules: arr(o.get("rules"), "/rules")?
+            .iter()
+            .enumerate()
+            .map(|(i, x)| text(Some(x), &format!("/rules/{i}")))
+            .collect::<Result<_, _>>()?,
         labels: match o.get("labels") {
             None | Some(J::Null) => vec![],
             l => obj(l.unwrap_or(&J::Null), "/labels")?

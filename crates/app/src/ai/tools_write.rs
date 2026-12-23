@@ -1916,7 +1916,13 @@ fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     if !prepared.ok() {
         return Err(prepared.problems_text());
     }
-    let def = prepared.def;
+    let mut def = prepared.def;
+    // what the request says must hold stays in the file as `rule` statements
+    let rules = expect.as_ref().and_then(|e| e.get("rules")).and_then(|r| r.as_array());
+    if let Some(rules) = rules.filter(|r| !r.is_empty()) {
+        let said = rules.iter().filter_map(|r| r.as_str()).map(|r| json!(r.trim().trim_start_matches("rule "))).collect::<Vec<_>>();
+        def["rules"] = json!(said);
+    }
     super::geo_tools::check_family(&def)?;
     let name = fmt::text(def["name"].as_str().unwrap_or_default());
     // what the build had to change, such as an edge size cut down to fit, is said at once

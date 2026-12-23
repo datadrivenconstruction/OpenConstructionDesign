@@ -107,6 +107,8 @@ pub struct Eval {
     pub resolved: Option<Resolved>,
     pub rig: Option<RigReport>,
     pub built: Option<Built>,
+    /// The file's `rule` statements that do not hold with the values shown.
+    pub broken: Vec<ddc_geom::component::rules::Broken>,
 }
 
 /// The error with each bad line, its reason and its fix.
@@ -157,6 +159,9 @@ impl Eval {
                         e.error = Some(named(text, x));
                         e.built = f.build_lenient(&r, Lod::Medium).ok().map(|b| f.pictured(&r, b.0));
                     }
+                }
+                if e.error.is_none() {
+                    e.broken = ddc_geom::component::rules::check(&f, &r);
                 }
                 e.resolved = Some(r);
             }
@@ -1155,6 +1160,10 @@ fn body(
         if Button::quiet(&cat.t("clash.fixes")).show(ui, th).clicked() {
             s.repair();
         }
+    }
+    // a broken rule is told, never enforced: the person's text stays and saves as it is
+    for b in s.eval.broken.iter().take(5) {
+        kit::warn_note(ui, format!("{}: {}", cat.t(&format!("fam.val.{}", b.code())), b.message()));
     }
     ai_draft::panel(ui, th, cat, s);
     ui.separator();

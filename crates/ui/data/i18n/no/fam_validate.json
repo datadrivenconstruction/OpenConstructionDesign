@@ -32,5 +32,9 @@
  "fam.val.literal_material": "En kropp har fast materiale",
  "fam.val.literal_material.hint": "Gi kroppen en materialparameter, slik at overflaten kan endres.",
  "fam.val.small_body_coarse": "En liten kropp vises på grov detaljnivå",
- "fam.val.small_body_coarse.hint": "Vis små kropper bare på finere detaljnivåer."
+ "fam.val.small_body_coarse.hint": "Vis små kropper bare på finere detaljnivåer.",
+ "fam.val.rule_broken": "En regel for familien er ikke oppfylt",
+ "fam.val.rule_broken.hint": "Endre en nevnt parameter, eller regelen hvis behovet er endret.",
+ "fam.val.rule_unmeasured": "En regel for familien kunne ikke kontrolleres",
+ "fam.val.rule_unmeasured.hint": "Vis legemet som er nevnt, eller gjør det enklere."
 }

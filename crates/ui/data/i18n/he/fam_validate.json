@@ -32,5 +32,9 @@
  "fam.val.literal_material": "לגוף יש חומר קבוע",
  "fam.val.literal_material.hint": "תן לגוף פרמטר חומר כדי שניתן יהיה לשנות את הגמר.",
  "fam.val.small_body_coarse": "גוף קטן מוצג ברמת פירוט גסה",
- "fam.val.small_body_coarse.hint": "הצג גופים קטנים רק ברמות פירוט עדינות יותר."
+ "fam.val.small_body_coarse.hint": "הצג גופים קטנים רק ברמות פירוט עדינות יותר.",
+ "fam.val.rule_broken": "כלל של המשפחה אינו מתקיים",
+ "fam.val.rule_broken.hint": "שנו פרמטר שמוזכר, או את הכלל אם הצורך השתנה.",
+ "fam.val.rule_unmeasured": "לא ניתן היה לבדוק כלל של המשפחה",
+ "fam.val.rule_unmeasured.hint": "הציגו את הגוף שמוזכר או פשטו אותו."
 }

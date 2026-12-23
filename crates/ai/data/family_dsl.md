@@ -67,6 +67,18 @@ group Leaf parts(Panel, Grip) turn(Open, Hinge, 0) mirror(x, 0) # moves as one; 
 group Plate parts(Sheet, Hole) subtract # Sheet less Hole; or union, intersect
 ```
 
+Features (keep their meaning; write `rule` lines for what the request requires):
+
+```text
+hole H1 cuts(Plate) at(x, y, T) dir(-z) d(PinD + 0.2mm) through csink(12mm, 90deg) # or depth(d), cbore(d, depth)
+thread H1 M8x1.25 length(12mm) # nominal; d() may be left out; `real` cuts ridges
+pattern Row of(H1) linear(3, 25mm, 0, 0) # or polar(n, cx, cy)
+rule wall Plate >= 1.2mm # or wall all
+rule gap Pin H1 >= 0.1mm <= 0.3mm
+rule apart all
+rule Width - 2 * Board >= 300mm "why"
+```
+
 ## Reference planes, constraints, nesting
 
 ```text

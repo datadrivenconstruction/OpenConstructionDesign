@@ -98,9 +98,14 @@ Reply with the family text only: no explanation, no code fence. Sizes carry unit
 should vary and at least one type. Every visible body has mat(...) with a material from the list, spelled the \
 same. Bodies touch each other, nothing floats. Keep it short.\n\n";
 
-/// The reference without the part about tools.
-fn reference() -> &'static str {
-    DSL_REFERENCE.find("## Statements").map_or(DSL_REFERENCE, |i| &DSL_REFERENCE[i..])
+/// The reference without the part about tools, and without the features and rules block: a
+/// quick draft states neither, and the request is held to its token budget.
+fn reference() -> String {
+    let all = DSL_REFERENCE.find("## Statements").map_or(DSL_REFERENCE, |i| &DSL_REFERENCE[i..]);
+    match (all.find("Features (keep"), all.find("## Reference planes")) {
+        (Some(a), Some(b)) if a < b => format!("{}{}", &all[..a], &all[b..]),
+        _ => all.to_string(),
+    }
 }
 
 fn names(list: &[String]) -> String {

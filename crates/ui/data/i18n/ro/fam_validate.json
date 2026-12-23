@@ -32,5 +32,9 @@
  "fam.val.literal_material": "Un corp are un material fix",
  "fam.val.literal_material.hint": "Dați corpului un parametru de material, ca finisajul să poată fi schimbat.",
  "fam.val.small_body_coarse": "Un corp mic este arătat la un nivel grosier",
- "fam.val.small_body_coarse.hint": "Arătați corpurile mici doar la niveluri de detaliu mai fine."
+ "fam.val.small_body_coarse.hint": "Arătați corpurile mici doar la niveluri de detaliu mai fine.",
+ "fam.val.rule_broken": "O regulă a familiei nu este respectată",
+ "fam.val.rule_broken.hint": "Modificați un parametru indicat sau regula, dacă nevoia s-a schimbat.",
+ "fam.val.rule_unmeasured": "O regulă a familiei nu a putut fi verificată",
+ "fam.val.rule_unmeasured.hint": "Afișați corpul indicat sau simplificați-l."
 }
