@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use super::*;
+use crate::sheets::LengthUnits;
 use crate::sheets::dset_blocks::{self as blocks, cells, opening_types, OPENING_TYPES, TOTAL};
 use crate::sheets::dset_content::{ceilings, domains, has_structure, has_terrain, show, DETAIL_SCALE};
 
