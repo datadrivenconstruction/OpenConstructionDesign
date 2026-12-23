@@ -65,7 +65,7 @@ ddc-app --file <path> [options]     run on a real file without a window
                         --timing-json FILE writes the same as JSON
   --shots <list.json>   many images from one load, with --screenshot: a JSON array, one object per
                         image; keys are the flags without dashes (camera, sun, sky, style, bg,
-                        size, view, supersample, turntable, hide-cat) and "out" (a path beside
+                        size, view, supersample, turntable, hide-cat) and \"out\" (a path beside
                         the list; without it <screenshot>_001.png). Flags of the command line
                         are the defaults. One line of progress per image; Ctrl+C stops
   --supersample <1-4>   paint that many times larger each way and average down
