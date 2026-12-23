@@ -290,6 +290,23 @@ impl CheckRule for Clashes {
             s.done();
             return Ok(());
         }
+        // runs cannot be tested without bodies: say so instead of failing with no finding
+        let broken = m.mep_unbuildable()?;
+        if !broken.is_empty() {
+            for message in broken {
+                s.add(
+                    Severity::Error,
+                    vec![],
+                    None,
+                    "mep.issue.network",
+                    vec![("message", message)],
+                    Fix::None,
+                    Measure::flag(),
+                );
+            }
+            s.done();
+            return Ok(());
+        }
         let p = ClashParams {
             a: ClashSide::cats(&["duct", "pipe", "tray", "conduit"]),
             b: ClashSide::cats(&["wall", "slab", "column", "beam"]),
