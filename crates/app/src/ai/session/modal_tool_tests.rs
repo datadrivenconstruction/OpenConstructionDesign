@@ -107,7 +107,7 @@ fn modal_tool_refuses_a_frame_without_supports_in_plain_words() {
     let e = v.expect_err("a floating frame");
     assert!(e.contains("not supported or is unstable"), "{e}");
     assert!(shown(&sent).is_empty());
-    assert_eq!(super::super::modal_tool::refusal_text("modal.err.no_mass"), "the model has no mass: give the materials a density or add permanent loads");
+    assert_eq!(super::super::modal_tool::refusal_text("modal.err.no_mass"), "the model has no mass: give the materials a density");
 }
 
 #[test]
