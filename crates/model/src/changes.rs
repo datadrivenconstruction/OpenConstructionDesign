@@ -26,10 +26,13 @@ thread_local! {
     pub(crate) static COALESCE_AT: std::cell::Cell<usize> = const { std::cell::Cell::new(COALESCE) };
 }
 
+#[cfg(test)]
 fn coalesce() -> usize {
-    #[cfg(test)]
-    return COALESCE_AT.with(std::cell::Cell::get);
-    #[cfg(not(test))]
+    COALESCE_AT.with(std::cell::Cell::get)
+}
+
+#[cfg(not(test))]
+fn coalesce() -> usize {
     COALESCE
 }
 
