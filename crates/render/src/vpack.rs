@@ -617,8 +617,6 @@ pub(crate) struct Page {
     pub(crate) group: wgpu::BindGroup,
     /// Free runs of rows, (first, count), in order.
     free: std::sync::Mutex<Vec<(u32, u32)>>,
-    /// Given up, but a frame that is not submitted yet may still draw from them.
-    dropped: std::sync::Mutex<Vec<(u32, u32)>>,
 }
 
 #[cfg(feature = "gpu")]
@@ -636,7 +634,7 @@ impl Page {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::Rgba32Uint,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
         let view = texture.create_view(&Default::default());
@@ -655,7 +653,7 @@ impl Page {
                 },
             ],
         });
-        Self { texture, group, free: std::sync::Mutex::new(vec![(0, height)]), dropped: Default::default() }
+        Self { texture, group, free: std::sync::Mutex::new(vec![(0, height)]) }
     }
 
     fn take(&self, n: u32) -> Option<u32> {
@@ -696,12 +694,14 @@ struct Slot {
 #[cfg(feature = "gpu")]
 impl Drop for Slot {
     fn drop(&mut self) {
-        self.page.dropped.lock().unwrap_or_else(|e| e.into_inner()).push((self.first, self.rows));
+        self.page.give(self.first, self.rows);
     }
 }
 
 #[cfg(feature = "gpu")]
-/// Pages of vertex tables. New words wait for the queue and are written before any draw of the frame.
+/// Pages of vertex tables. New words wait for the frame's encoder and are copied there, ahead of its
+/// passes: a queue write would overtake the frames already encoded (another view's), so rows given
+/// back could not be taken again at once.
 #[derive(Default)]
 pub(crate) struct Tables {
     shared: Option<(wgpu::BindGroupLayout, wgpu::Buffer)>,
@@ -729,37 +729,34 @@ impl Tables {
         Slot { page, first, rows }
     }
 
-    pub(crate) fn flush(&mut self, queue: &wgpu::Queue) {
-        // rows come back once the frames that may read them are done: a write made now would reach
-        // the texture before a frame that is encoded and not yet submitted
-        let mut back = vec![];
-        for p in &self.pages {
-            let rows = std::mem::take(&mut *p.dropped.lock().unwrap_or_else(|e| e.into_inner()));
-            back.extend(rows.into_iter().map(|(first, n)| (p.clone(), first, n)));
-        }
-        if !back.is_empty() {
-            queue.on_submitted_work_done(move || back.into_iter().for_each(|(p, first, n)| p.give(first, n)));
-        }
-        // a page nothing lives in goes, one is kept for the next stream
-        let mut spare = false;
-        self.pages.retain(|p| std::sync::Arc::strong_count(p) > 1 || !std::mem::replace(&mut spare, true));
+    pub(crate) fn flush(&mut self, device: &wgpu::Device, enc: &mut wgpu::CommandEncoder) {
         for (page, first, rows, mut words) in self.pending.drain(..) {
             let width = page.texture.width();
             words.resize((width * rows * 4) as usize, 0);
-            queue.write_texture(
+            let staging = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("ddc-vertex-table-upload"),
+                size: words.len() as u64 * 4,
+                usage: wgpu::BufferUsages::COPY_SRC,
+                mapped_at_creation: true,
+            });
+            staging.slice(..).get_mapped_range_mut().copy_from_slice(bytemuck::cast_slice(&words));
+            staging.unmap();
+            enc.copy_buffer_to_texture(
+                wgpu::TexelCopyBufferInfo {
+                    buffer: &staging,
+                    // whole rows of 512 B and more: the copy alignment of 256 holds
+                    layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width * 16), rows_per_image: None },
+                },
                 wgpu::TexelCopyTextureInfo {
                     origin: wgpu::Origin3d { x: 0, y: first, z: 0 },
                     ..page.texture.as_image_copy()
                 },
-                bytemuck::cast_slice(&words),
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(width * 16),
-                    rows_per_image: None,
-                },
                 wgpu::Extent3d { width, height: rows, depth_or_array_layers: 1 },
             );
         }
+        // a page nothing lives in goes, one is kept for the next stream
+        let mut spare = false;
+        self.pages.retain(|p| std::sync::Arc::strong_count(p) > 1 || !std::mem::replace(&mut spare, true));
     }
 }
 
@@ -1164,6 +1161,59 @@ mod tests {
         for t in 0..s.count() / 3 {
             assert_eq!(s.at(s.vertex_of(t * 3)).n, oct(Vec3::from(v[t as usize * 3].normal)));
         }
+    }
+
+    /// Two views share one encoder; an edit between them frees a table and the next one takes its
+    /// rows. The first view still reads the old words, the second the new ones; empty pages go.
+    #[cfg(feature = "gpu")]
+    #[test]
+    fn rows_taken_again_do_not_change_an_earlier_view_of_the_frame() {
+        let rig = match pollster::block_on(crate::synth::rig(wgpu::Backends::PRIMARY, (4, 4), crate::renderer::Quality::Off, Default::default())) {
+            Ok(r) => r,
+            Err(e) => return eprintln!("{e}"),
+        };
+        let (device, queue) = (&rig.device, &rig.queue);
+        let mut tables = Tables::default();
+        let out = |_| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: None,
+                size: 512,
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+                mapped_at_creation: false,
+            })
+        };
+        let reads: [wgpu::Buffer; 2] = [0, 1].map(out);
+        let mut enc = device.create_command_encoder(&Default::default());
+        let mut rows = vec![];
+        for (k, read) in reads.iter().enumerate() {
+            // the slot of the previous view is dropped here: the edit
+            let slot = tables.add(device, &[k as u32 + 1; 128]);
+            tables.flush(device, &mut enc);
+            rows.push(slot.first);
+            enc.copy_texture_to_buffer(
+                wgpu::TexelCopyTextureInfo { origin: wgpu::Origin3d { x: 0, y: slot.first, z: 0 }, ..slot.page.texture.as_image_copy() },
+                wgpu::TexelCopyBufferInfo {
+                    buffer: read,
+                    layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(512), rows_per_image: None },
+                },
+                wgpu::Extent3d { width: 32, height: 1, depth_or_array_layers: 1 },
+            );
+        }
+        assert_eq!(rows[0], rows[1], "the freed row is taken again");
+        queue.submit([enc.finish()]);
+        for (k, read) in reads.iter().enumerate() {
+            read.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+            let _ = device.poll(wgpu::PollType::Wait);
+            assert_eq!(read.slice(..).get_mapped_range()[..4], (k as u32 + 1).to_le_bytes(), "view {k}");
+        }
+        // three half-page tables: two pages; with all gone one page stays
+        let big: Vec<Slot> = (0..3).map(|_| tables.add(device, &vec![0; PAGE_WIDTH * 4 * PAGE_ROWS / 2])).collect();
+        assert_eq!(tables.pages.len(), 2);
+        drop(big);
+        let mut enc = device.create_command_encoder(&Default::default());
+        tables.flush(device, &mut enc);
+        assert_eq!(tables.pages.len(), 1);
+        queue.submit([enc.finish()]);
     }
 
     /// Bodies too long for the chunk grid still meet: the same shift is the same lattice.

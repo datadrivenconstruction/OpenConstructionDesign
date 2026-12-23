@@ -2397,6 +2397,7 @@ impl Renderer {
         // the window size, not the scaled one: a scale step must not change the level of detail
         self.chunks.cull(vp, full, eye, hiz_now);
         self.chunks.pump(device, queue);
+        self.chunks.flush_tables(device, enc);
         // while a large model is moving — no corner occlusion and no shadow recomputation
         let lean = self.chunks.is_big() && self.chunks.moving();
         let ssao = u.params[2] > 0.5 && !lean;
