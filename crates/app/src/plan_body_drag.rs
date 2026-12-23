@@ -183,9 +183,7 @@ fn aim(ed: &mut Editor, raw: V2, r: f64, m: &mut Moving) {
         if t.snap().is_some_and(|s| crate::angle_aid::binding(s.kind)) {
             return;
         }
-        if m.shift.len() > 0.0 {
-            t.cursor = to;
-        }
+        t.cursor = to;
         if ed.tool.no_snap || ed.tool.ortho_flip {
             return;
         }
