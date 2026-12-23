@@ -50,5 +50,6 @@
  "ai.stage.family_types": "төрлүүдийг шалгаж байна",
  "ai.stage.family_connectors": "холбогчдыг шалгаж байна",
  "ai.stage.family_tests": "туршилтуудыг ажиллуулж байна",
- "ai.stage.family_limits": "хязгааруудыг туршиж байна"
+ "ai.stage.family_limits": "хязгааруудыг туршиж байна",
+ "job.title.repair": "Зассан хуулбарыг хадгалж байна"
 }

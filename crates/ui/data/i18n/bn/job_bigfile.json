@@ -50,5 +50,6 @@
  "ai.stage.family_types": "ধরন যাচাই",
  "ai.stage.family_connectors": "সংযোগকারী যাচাই",
  "ai.stage.family_tests": "পরীক্ষা চলছে",
- "ai.stage.family_limits": "সীমা যাচাই"
+ "ai.stage.family_limits": "সীমা যাচাই",
+ "job.title.repair": "মেরামত করা অনুলিপি সংরক্ষণ হচ্ছে"
 }

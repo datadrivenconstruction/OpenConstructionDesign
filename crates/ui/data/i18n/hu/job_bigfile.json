@@ -50,5 +50,6 @@
  "ai.stage.family_types": "típusok ellenőrzése",
  "ai.stage.family_connectors": "csatlakozók ellenőrzése",
  "ai.stage.family_tests": "tesztek futtatása",
- "ai.stage.family_limits": "határértékek próbája"
+ "ai.stage.family_limits": "határértékek próbája",
+ "job.title.repair": "Javított másolat mentése"
 }

@@ -50,5 +50,6 @@
  "ai.stage.family_types": "типтерди текшерүү",
  "ai.stage.family_connectors": "туташтыргычтарды текшерүү",
  "ai.stage.family_tests": "сыноолорду аткаруу",
- "ai.stage.family_limits": "чектерди сынап көрүү"
+ "ai.stage.family_limits": "чектерди сынап көрүү",
+ "job.title.repair": "Оңдолгон көчүрмө сакталууда"
 }

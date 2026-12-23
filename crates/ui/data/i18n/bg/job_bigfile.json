@@ -50,5 +50,6 @@
  "ai.stage.family_types": "проверка на типовете",
  "ai.stage.family_connectors": "проверка на съединителите",
  "ai.stage.family_tests": "изпълнение на тестовете",
- "ai.stage.family_limits": "проба на границите"
+ "ai.stage.family_limits": "проба на границите",
+ "job.title.repair": "Записване на поправено копие"
 }

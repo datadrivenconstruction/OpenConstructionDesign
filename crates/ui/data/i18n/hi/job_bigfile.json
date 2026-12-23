@@ -50,5 +50,6 @@
  "ai.stage.family_types": "प्रकारों की जाँच",
  "ai.stage.family_connectors": "कनेक्टरों की जाँच",
  "ai.stage.family_tests": "परीक्षण चल रहे हैं",
- "ai.stage.family_limits": "सीमाएँ आज़माई जा रही हैं"
+ "ai.stage.family_limits": "सीमाएँ आज़माई जा रही हैं",
+ "job.title.repair": "सुधारी हुई प्रति सहेजी जा रही है"
 }

@@ -50,5 +50,6 @@
  "ai.stage.family_types": "اقسام کی جانچ",
  "ai.stage.family_connectors": "کنیکٹرز کی جانچ",
  "ai.stage.family_tests": "ٹیسٹ چل رہے ہیں",
- "ai.stage.family_limits": "حدود آزمائی جا رہی ہیں"
+ "ai.stage.family_limits": "حدود آزمائی جا رہی ہیں",
+ "job.title.repair": "مرمت شدہ کاپی محفوظ ہو رہی ہے"
 }

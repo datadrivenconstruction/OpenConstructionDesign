@@ -50,5 +50,6 @@
  "ai.stage.family_types": "tipler denetleniyor",
  "ai.stage.family_connectors": "bağlantı noktaları denetleniyor",
  "ai.stage.family_tests": "testler çalıştırılıyor",
- "ai.stage.family_limits": "sınırlar deneniyor"
+ "ai.stage.family_limits": "sınırlar deneniyor",
+ "job.title.repair": "Onarılmış kopya kaydediliyor"
 }

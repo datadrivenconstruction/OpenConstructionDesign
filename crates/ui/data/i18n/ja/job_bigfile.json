@@ -50,5 +50,6 @@
  "ai.stage.family_types": "タイプを確認中",
  "ai.stage.family_connectors": "接続口を確認中",
  "ai.stage.family_tests": "テストを実行中",
- "ai.stage.family_limits": "上限と下限を確認中"
+ "ai.stage.family_limits": "上限と下限を確認中",
+ "job.title.repair": "修復したコピーを保存中"
 }

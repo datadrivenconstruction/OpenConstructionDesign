@@ -50,5 +50,6 @@
  "ai.stage.family_types": "tüüpide kontroll",
  "ai.stage.family_connectors": "ühenduste kontroll",
  "ai.stage.family_tests": "testide käitamine",
- "ai.stage.family_limits": "piirväärtuste proovimine"
+ "ai.stage.family_limits": "piirväärtuste proovimine",
+ "job.title.repair": "Parandatud koopia salvestamine"
 }

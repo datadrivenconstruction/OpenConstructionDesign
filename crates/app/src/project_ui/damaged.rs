@@ -31,6 +31,10 @@ pub(super) struct Damaged {
     pub snaps: Option<(SystemTime, usize)>,
     /// Save mark and drawing signature of the failed Open: edits made since still ask.
     pub since: Option<(crate::project::SaveMark, u64)>,
+    /// Elements with a number that is infinite or not a number.
+    pub affected: Vec<ddc_model::Affected>,
+    /// The project is open already: only the repair is offered, no kept copies.
+    pub opened: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +42,7 @@ pub(super) enum Act {
     OpenPrev,
     Snapshots,
     ShowFolder,
+    Repair,
     Close,
 }
 
@@ -76,7 +81,8 @@ pub(super) fn find(path: &Path, detail: String, autosave: Option<&Path>) -> Dama
         let at = UNIX_EPOCH + std::time::Duration::from_millis(newest as u64);
         Some((at, good.len()))
     });
-    Damaged { path: path.to_path_buf(), detail, prev, snaps, since: None }
+    let affected = super::repair::find(path);
+    Damaged { path: path.to_path_buf(), detail, prev, snaps, since: None, affected, opened: false }
 }
 
 /// Footer actions, the far-right (primary, Enter) first: the newest usable copy leads.
@@ -88,6 +94,10 @@ pub(super) fn actions(d: &Damaged) -> Vec<Act> {
         (None, Some(_)) => vec![Act::Snapshots],
         (None, None) => vec![],
     };
+    // after the kept copies, which lose nothing
+    if d.affected.iter().any(|a| a.removable) {
+        v.push(Act::Repair);
+    }
     v.push(Act::Close);
     v
 }
@@ -97,12 +107,16 @@ fn label(c: &Catalog, act: Act) -> String {
         Act::OpenPrev => "project.damaged.open_prev",
         Act::Snapshots => "project.damaged.snaps",
         Act::ShowFolder => "xlsx_readonly.show_in_folder",
+        Act::Repair => "project.repair.button",
         Act::Close => "project.damaged.close",
     })
 }
 
 /// Body lines: the cause, then each kept copy with its date.
 pub(super) fn lines(c: &Catalog, d: &Damaged, ru: bool) -> Vec<String> {
+    if d.opened {
+        return super::repair::lines(c, &d.affected);
+    }
     let detail = crate::ui_err::humanize(&d.detail, ru);
     let mut v = vec![c.tf("project.damaged.body", &[("detail", detail.as_str())])];
     if let Some(p) = &d.prev {
@@ -117,6 +131,7 @@ pub(super) fn lines(c: &Catalog, d: &Damaged, ru: bool) -> Vec<String> {
     if d.prev.is_none() && d.snaps.is_none() {
         v.push(c.t("project.damaged.none"));
     }
+    v.extend(super::repair::lines(c, &d.affected));
     v
 }
 
@@ -128,7 +143,8 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, d: Damaged) {
     let mut pick = None;
     let m = kit::modal_dialog("project.damaged", ctx, |ui| {
         ui.set_width(layout::DIALOG_FORM);
-        kit::modal_title(ui, c.t("project.damaged.title"));
+        let title = if d.opened { "project.repair.title" } else { "project.damaged.title" };
+        kit::modal_title(ui, c.t(title));
         for l in &body {
             ui.label(RichText::new(l.as_str()).color(th.c("text.secondary")));
             ui.add_space(space::XS);
@@ -188,6 +204,10 @@ pub(super) fn run(a: &mut EditorApp, act: Act, d: Damaged) {
                 r
             });
         }
+        Act::Repair => match super::repair::pick(a, &d.path) {
+            Some(dst) => super::repair::start(a, d.path, dst),
+            None => a.project_ui.notice = Some(Notice::Damaged(d)),
+        },
         Act::ShowFolder => {
             crate::shell::xlsx_head::show_in_folder(&d.path);
             a.project_ui.notice = Some(Notice::Damaged(d));

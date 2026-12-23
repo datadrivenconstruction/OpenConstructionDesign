@@ -49,5 +49,6 @@
  "ai.stage.family_types": "verificando os tipos",
  "ai.stage.family_connectors": "verificando os conectores",
  "ai.stage.family_tests": "executando os testes",
- "ai.stage.family_limits": "testando os limites"
+ "ai.stage.family_limits": "testando os limites",
+ "job.title.repair": "Salvando uma cópia reparada"
 }

@@ -50,5 +50,6 @@
  "ai.stage.family_types": "provjera tipova",
  "ai.stage.family_connectors": "provjera priključaka",
  "ai.stage.family_tests": "izvođenje testova",
- "ai.stage.family_limits": "isprobavanje granica"
+ "ai.stage.family_limits": "isprobavanje granica",
+ "job.title.repair": "Spremanje popravljene kopije"
 }

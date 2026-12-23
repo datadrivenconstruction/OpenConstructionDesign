@@ -50,5 +50,6 @@
  "ai.stage.family_types": "Typen werden geprüft",
  "ai.stage.family_connectors": "Anschlüsse werden geprüft",
  "ai.stage.family_tests": "Tests laufen",
- "ai.stage.family_limits": "Grenzwerte werden geprüft"
+ "ai.stage.family_limits": "Grenzwerte werden geprüft",
+ "job.title.repair": "Reparierte Kopie wird gespeichert"
 }
