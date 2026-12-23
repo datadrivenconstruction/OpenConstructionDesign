@@ -109,11 +109,11 @@ pub struct Frame {
 
 /// What the reply tells besides the created elements.
 #[derive(Debug, Default)]
-struct Report {
+pub(super) struct Report {
     /// Results, one line per group.
     lines: Vec<String>,
     assumed: Vec<String>,
-    notes: Vec<String>,
+    pub(super) notes: Vec<String>,
     /// Concrete volume by host kind, m3.
     volume: BTreeMap<&'static str, f64>,
     /// Elements left alone because they have bars.
@@ -589,8 +589,16 @@ fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f
     out
 }
 
-fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>, given: Option<f64>) -> Result<(Frame, Report), String> {
-    let loads = Loads { wind: given, ..Loads::default() };
+pub(super) fn brace_frame_of(
+    m: &Model,
+    pattern: &str,
+    rect: Option<Option<(P2, P2)>>,
+    given: Option<f64>,
+) -> Result<(Frame, Report), String> {
+    let loads = Loads {
+        wind: given,
+        ..Loads::default()
+    };
     let td = take_down(m, &loads);
     let ext = wind::Ext::of(&td);
     let Found { braces, walls, doors, notes } = match rect {
