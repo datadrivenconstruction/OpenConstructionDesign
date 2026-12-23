@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Vis det nævnte legeme, eller gør det enklere.",
  "fam.val.rule_pending": "Reglerne kontrolleres",
  "ai.check.family_rule": "Familie {0}: {1}",
- "fam.val.rule_placed": "Placerede forekomster, der bryder reglerne: {n}"
+ "fam.val.rule_placed": "Placerede forekomster, der bryder reglerne: {n}",
+ "fam.val.rule_progress": "Familieregler: {done} af {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Placerede forekomster med ikke-kontrollerede regler: {n}",
+ "fam.val.rule_sampled": "Vægge og overlap kontrolleres i stikprøvepunkter; en mindre fejl mellem dem kan overses"
 }

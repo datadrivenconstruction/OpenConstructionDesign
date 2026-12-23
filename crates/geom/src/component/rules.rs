@@ -808,7 +808,7 @@ fn one(f: &Family, r: &Resolved, k: usize, shown: &mut Option<Result<Shown, Stri
                     Ok(Some((d, p))) if d < min_v - (0.002 * min_v).max(2e-6) => {
                         let mut e = of_bodies(f, &[n]);
                         e.push(min);
-                        out.push(found(false, format!("thinnest wall {}", mm(d)), format!("{} {}", n, point(p)), settable(f, e)));
+                        out.push(found(false, format!("thinnest wall found {}", mm(d)), format!("{} {}", n, point(p)), settable(f, e)));
                     }
                     Ok(_) => {}
                 }

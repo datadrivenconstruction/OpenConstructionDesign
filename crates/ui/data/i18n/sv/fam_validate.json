@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Visa den nämnda kroppen eller förenkla den.",
  "fam.val.rule_pending": "Reglerna kontrolleras",
  "ai.check.family_rule": "Familj {0}: {1}",
- "fam.val.rule_placed": "Placerade instanser som bryter mot reglerna: {n}"
+ "fam.val.rule_placed": "Placerade instanser som bryter mot reglerna: {n}",
+ "fam.val.rule_progress": "Familjeregler: {done} av {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Placerade instanser med okontrollerade regler: {n}",
+ "fam.val.rule_sampled": "Väggar och överlapp kontrolleras i stickprovspunkter; ett mindre fel mellan dem kan missas"
 }

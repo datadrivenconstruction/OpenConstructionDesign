@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Prikažite navedeno tijelo ili ga pojednostavite.",
  "fam.val.rule_pending": "Pravila se provjeravaju",
  "ai.check.family_rule": "Obitelj {0}: {1}",
- "fam.val.rule_placed": "Postavljeni primjerci koji krše pravila: {n}"
+ "fam.val.rule_placed": "Postavljeni primjerci koji krše pravila: {n}",
+ "fam.val.rule_progress": "Pravila obitelji: {done} od {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Postavljeni primjerci s neprovjerenim pravilima: {n}",
+ "fam.val.rule_sampled": "Zidovi i preklapanja provjeravaju se u uzorkovanim točkama; manja greška između njih može promaknuti"
 }

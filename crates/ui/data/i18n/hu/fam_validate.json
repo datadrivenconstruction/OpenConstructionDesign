@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Jelenítse meg a megnevezett testet, vagy egyszerűsítse.",
  "fam.val.rule_pending": "A szabályok ellenőrzése folyamatban",
  "ai.check.family_rule": "Család {0}: {1}",
- "fam.val.rule_placed": "Szabályt sértő elhelyezett példányok: {n}"
+ "fam.val.rule_placed": "Szabályt sértő elhelyezett példányok: {n}",
+ "fam.val.rule_progress": "Családszabályok: {done}/{total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Elhelyezett példányok nem ellenőrzött szabályokkal: {n}",
+ "fam.val.rule_sampled": "A falakat és átfedéseket mintapontokban ellenőrizzük; a köztük lévő kisebb hiba rejtve maradhat"
 }

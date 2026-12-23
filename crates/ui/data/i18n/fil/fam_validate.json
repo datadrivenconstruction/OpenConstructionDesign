@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Ipakita ang binanggit na katawan o gawin itong mas simple.",
  "fam.val.rule_pending": "Sinusuri ang mga tuntunin",
  "ai.check.family_rule": "Pamilya {0}: {1}",
- "fam.val.rule_placed": "Mga nakalagay na instance na lumalabag sa tuntunin: {n}"
+ "fam.val.rule_placed": "Mga nakalagay na instance na lumalabag sa tuntunin: {n}",
+ "fam.val.rule_progress": "Mga tuntunin ng pamilya: {done} sa {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Mga nakalagay na instance na hindi nasuri ang tuntunin: {n}",
+ "fam.val.rule_sampled": "Sinusuri ang mga pader at patong sa mga sample na punto; maaaring makaligtaan ang mas maliit na depekto sa pagitan"
 }

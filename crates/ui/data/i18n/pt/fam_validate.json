@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Mostre o corpo indicado ou simplifique-o.",
  "fam.val.rule_pending": "A verificar as regras",
  "ai.check.family_rule": "Família {0}: {1}",
- "fam.val.rule_placed": "Instâncias colocadas que violam as regras: {n}"
+ "fam.val.rule_placed": "Instâncias colocadas que violam as regras: {n}",
+ "fam.val.rule_progress": "Regras de famílias: {done} de {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Instâncias colocadas com regras não verificadas: {n}",
+ "fam.val.rule_sampled": "Paredes e sobreposições são verificadas em pontos de amostragem; um defeito menor entre eles pode escapar"
 }

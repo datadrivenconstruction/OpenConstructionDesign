@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Toon het genoemde lichaam of maak het eenvoudiger.",
  "fam.val.rule_pending": "Regels worden gecontroleerd",
  "ai.check.family_rule": "Familie {0}: {1}",
- "fam.val.rule_placed": "Geplaatste exemplaren die regels schenden: {n}"
+ "fam.val.rule_placed": "Geplaatste exemplaren die regels schenden: {n}",
+ "fam.val.rule_progress": "Familieregels: {done} van {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Geplaatste exemplaren met niet gecontroleerde regels: {n}",
+ "fam.val.rule_sampled": "Wanden en overlappingen worden op steekpunten gecontroleerd; een kleiner gebrek ertussen kan onopgemerkt blijven"
 }

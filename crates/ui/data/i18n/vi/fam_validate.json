@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Hiện khối được nêu hoặc làm nó đơn giản hơn.",
  "fam.val.rule_pending": "Đang kiểm tra các quy tắc",
  "ai.check.family_rule": "Họ {0}: {1}",
- "fam.val.rule_placed": "Cá thể đã đặt vi phạm quy tắc: {n}"
+ "fam.val.rule_placed": "Cá thể đã đặt vi phạm quy tắc: {n}",
+ "fam.val.rule_progress": "Quy tắc họ: {done}/{total}, {s} giây",
+ "fam.val.rule_placed_unchecked": "Cá thể đã đặt có quy tắc chưa kiểm tra: {n}",
+ "fam.val.rule_sampled": "Tường và phần chồng lấn được kiểm tra tại các điểm lấy mẫu; khuyết tật nhỏ hơn giữa các điểm có thể bị bỏ sót"
 }

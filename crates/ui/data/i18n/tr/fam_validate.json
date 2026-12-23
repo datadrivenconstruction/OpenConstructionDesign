@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Adı geçen gövdeyi gösterin veya sadeleştirin.",
  "fam.val.rule_pending": "Kurallar denetleniyor",
  "ai.check.family_rule": "Aile {0}: {1}",
- "fam.val.rule_placed": "Kuralları ihlal eden yerleştirilmiş örnekler: {n}"
+ "fam.val.rule_placed": "Kuralları ihlal eden yerleştirilmiş örnekler: {n}",
+ "fam.val.rule_progress": "Aile kuralları: {done}/{total}, {s} sn",
+ "fam.val.rule_placed_unchecked": "Kuralları denetlenmemiş yerleştirilmiş örnekler: {n}",
+ "fam.val.rule_sampled": "Duvarlar ve çakışmalar örnek noktalarda denetlenir; aradaki daha küçük bir kusur gözden kaçabilir"
 }

@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "أظهر الجسم المذكور أو اجعله أبسط.",
  "fam.val.rule_pending": "يجري فحص القواعد",
  "ai.check.family_rule": "العائلة {0}: {1}",
- "fam.val.rule_placed": "العناصر الموضوعة المخالفة للقواعد: {n}"
+ "fam.val.rule_placed": "العناصر الموضوعة المخالفة للقواعد: {n}",
+ "fam.val.rule_progress": "قواعد العائلات: {done} من {total}، {s} ث",
+ "fam.val.rule_placed_unchecked": "عناصر موضوعة لم تُفحص قواعدها: {n}",
+ "fam.val.rule_sampled": "تُفحص الجدران والتداخلات عند نقاط عيّنة؛ وقد يفوت عيب أصغر بينها"
 }

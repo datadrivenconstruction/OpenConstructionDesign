@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Нэрлэсэн биетийг харуул эсвэл хялбарчил.",
  "fam.val.rule_pending": "Дүрмүүдийг шалгаж байна",
  "ai.check.family_rule": "Гэр бүл {0}: {1}",
- "fam.val.rule_placed": "Дүрэм зөрчсөн байрлуулсан хувь: {n}"
+ "fam.val.rule_placed": "Дүрэм зөрчсөн байрлуулсан хувь: {n}",
+ "fam.val.rule_progress": "Гэр бүлийн дүрэм: {total}-аас {done}, {s} с",
+ "fam.val.rule_placed_unchecked": "Дүрэм нь шалгагдаагүй байрлуулсан хувь: {n}",
+ "fam.val.rule_sampled": "Хана ба давхцлыг түүврийн цэгүүдэд шалгана; тэдгээрийн хоорондох жижиг гэмтэл анзаарагдахгүй байж болно"
 }

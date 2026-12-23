@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "示されたボディを表示するか、形状を単純にしてください。",
  "fam.val.rule_pending": "ルールを確認しています",
  "ai.check.family_rule": "ファミリ {0}: {1}",
- "fam.val.rule_placed": "ルールに反する配置済みインスタンス: {n}"
+ "fam.val.rule_placed": "ルールに反する配置済みインスタンス: {n}",
+ "fam.val.rule_progress": "ファミリのルール: {total} 件中 {done} 件、{s} 秒",
+ "fam.val.rule_placed_unchecked": "ルール未確認の配置済みインスタンス: {n}",
+ "fam.val.rule_sampled": "壁と重なりはサンプル点で確認します。点の間の小さな欠陥は見逃す可能性があります"
 }

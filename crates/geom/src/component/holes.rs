@@ -36,6 +36,8 @@ pub struct Thread {
     runout_src: Option<String>,
     /// A rod is threaded from its first end, else from its last.
     start: bool,
+    /// The radius written for the rod the thread is cut on: it has to be the thread's own.
+    pub(super) rod_r: Option<Expr>,
 }
 
 /// One `hole` statement.
@@ -184,7 +186,7 @@ pub(super) fn parse_thread(rest: &str) -> Result<(String, Thread), String> {
     }
     let [length_src, depth_src, crest_src, root_src, runout_src] = given;
     let length = length_src.as_deref().map(ex).transpose()?;
-    Ok((target.clone(), Thread { d, pitch, length, real, length_src, left, depth_src, crest_src, root_src, runout_src, start }))
+    Ok((target.clone(), Thread { d, pitch, length, real, length_src, left, depth_src, crest_src, root_src, runout_src, start, rod_r: None }))
 }
 
 /// The statements that stand for a round rod or pipe end with cut ridges.
@@ -193,6 +195,7 @@ pub(super) struct Rod {
     pub bodies: Vec<(&'static str, String)>,
     /// The union that carries the rod's name when a plain part stays.
     pub group: Option<String>,
+    pub radius: Expr,
 }
 
 /// An outer thread on `extrude <name> circle|ring(..) z(a, b)`: the threaded length is a helical
@@ -216,6 +219,7 @@ pub(super) fn rod(rest: &str, t: &Thread) -> Result<Rod, String> {
     if c.len() != 3 + ring as usize || z.len() != 2 {
         return Err(shape);
     }
+    let radius = ex(&c[2])?;
     let (p, major) = (t.pitch * 1000.0, t.d / 2.0 * 1000.0);
     let or = |v: &Option<String>, d: f64| v.clone().unwrap_or_else(|| format!("{d}mm"));
     let (h, crest, root) = (or(&t.depth_src, 0.6 * p), or(&t.crest_src, 0.1 * p), or(&t.root_src, 0.1 * p));
@@ -257,7 +261,7 @@ pub(super) fn rod(rest: &str, t: &Thread) -> Result<Rod, String> {
     if ring {
         bodies.push(("extrude", format!("{name}_bore circle({}, {}, {}) z(({a}) - 1mm, ({b}) + 1mm){dir} void cuts({name})", c[0], c[1], c[3])));
     }
-    Ok(Rod { bodies, group })
+    Ok(Rod { bodies, group, radius })
 }
 
 /// Words split by space outside brackets.
@@ -383,6 +387,19 @@ impl Family {
     /// A size that follows a copy number is left to the cut.
     pub(super) fn check_holes(&self, r: &Resolved) -> Result<(), FamilyError> {
         let val = |e: &Expr| e.eval(&|s| r.nums.get(s).copied()).ok().map(|q| q.v);
+        for (name, t) in self.body_threads.iter().filter(|x| !r.hidden.contains(&x.0)) {
+            let Some(written) = t.rod_r.as_ref().and_then(val) else { continue };
+            if (written - t.d / 2.0).abs() > 0.05e-3 {
+                let mm = |v: f64| (v * 1e6).round() / 1000.0;
+                let msg = format!(
+                    "thread M{}: the rod or pipe it is cut on has the radius {}mm, this one has {}mm",
+                    mm(t.d),
+                    mm(t.d / 2.0),
+                    mm(written)
+                );
+                return Err(FamilyError::Geometry { solid: name.clone(), msg });
+            }
+        }
         for h in self.holes.iter().filter(|h| !r.hidden.contains(&h.name)) {
             let tap = h.thread.as_ref().map(|t| t.d - t.pitch);
             let Some(d) = h.d.as_ref().map_or(tap, val) else { continue };

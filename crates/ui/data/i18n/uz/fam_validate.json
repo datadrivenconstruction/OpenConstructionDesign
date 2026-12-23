@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Ko'rsatilgan jismni ko'rsating yoki soddalashtiring.",
  "fam.val.rule_pending": "Qoidalar tekshirilmoqda",
  "ai.check.family_rule": "Oila {0}: {1}",
- "fam.val.rule_placed": "Qoidalarni buzuvchi joylashtirilgan nusxalar: {n}"
+ "fam.val.rule_placed": "Qoidalarni buzuvchi joylashtirilgan nusxalar: {n}",
+ "fam.val.rule_progress": "Oila qoidalari: {done}/{total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Qoidalari tekshirilmagan joylashtirilgan nusxalar: {n}",
+ "fam.val.rule_sampled": "Devorlar va ustma-ust tushishlar tanlangan nuqtalarda tekshiriladi; ular orasidagi kichik nuqson o'tib ketishi mumkin"
 }

@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Tampilkan bodi yang disebut atau sederhanakan.",
  "fam.val.rule_pending": "Aturan sedang diperiksa",
  "ai.check.family_rule": "Keluarga {0}: {1}",
- "fam.val.rule_placed": "Instans terpasang yang melanggar aturan: {n}"
+ "fam.val.rule_placed": "Instans terpasang yang melanggar aturan: {n}",
+ "fam.val.rule_progress": "Aturan keluarga: {done} dari {total}, {s} d",
+ "fam.val.rule_placed_unchecked": "Instans terpasang dengan aturan belum diperiksa: {n}",
+ "fam.val.rule_sampled": "Dinding dan tumpang tindih diperiksa di titik sampel; cacat lebih kecil di antaranya bisa terlewat"
 }

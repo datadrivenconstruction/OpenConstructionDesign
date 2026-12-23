@@ -1484,6 +1484,7 @@ impl Family {
                 if f.body_threads.iter().any(|x| x.0 == target) {
                     return Err(twice());
                 }
+                let mut t = t;
                 if t.real {
                     let Some(i) = f.solids.iter().position(|s| s.name == target) else { continue };
                     let made = holes::rod(written.get(i).map_or("", String::as_str), &t).map_err(&pe)?;
@@ -1498,6 +1499,7 @@ impl Family {
                     if let Some(g) = &made.group {
                         f.ext.groups.push(repeat::group(g).map_err(&pe)?);
                     }
+                    t.rod_r = Some(made.radius);
                 }
                 f.body_threads.push((target, t));
             } else {

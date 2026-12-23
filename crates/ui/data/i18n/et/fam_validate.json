@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Kuvage nimetatud keha või lihtsustage seda.",
  "fam.val.rule_pending": "Reegleid kontrollitakse",
  "ai.check.family_rule": "Perekond {0}: {1}",
- "fam.val.rule_placed": "Reegleid rikkuvad paigutatud eksemplarid: {n}"
+ "fam.val.rule_placed": "Reegleid rikkuvad paigutatud eksemplarid: {n}",
+ "fam.val.rule_progress": "Perede reeglid: {done}/{total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Paigutatud eksemplarid, mille reegleid ei kontrollitud: {n}",
+ "fam.val.rule_sampled": "Seinu ja kattumisi kontrollitakse valimpunktides; nende vahel olev väiksem viga võib jääda märkamata"
 }

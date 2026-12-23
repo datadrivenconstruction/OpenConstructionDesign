@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "بتایا گیا جسم دکھائیں یا اسے سادہ کریں۔",
  "fam.val.rule_pending": "قواعد جانچے جا رہے ہیں",
  "ai.check.family_rule": "فیملی {0}: {1}",
- "fam.val.rule_placed": "قواعد توڑنے والے رکھے گئے نمونے: {n}"
+ "fam.val.rule_placed": "قواعد توڑنے والے رکھے گئے نمونے: {n}",
+ "fam.val.rule_progress": "فیملی کے قواعد: {total} میں سے {done}، {s} سیکنڈ",
+ "fam.val.rule_placed_unchecked": "رکھے گئے نمونے جن کے قواعد نہیں جانچے گئے: {n}",
+ "fam.val.rule_sampled": "دیواریں اور اوورلیپ نمونہ نقاط پر جانچے جاتے ہیں؛ ان کے درمیان چھوٹا نقص رہ سکتا ہے"
 }

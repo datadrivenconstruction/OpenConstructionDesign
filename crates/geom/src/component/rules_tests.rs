@@ -39,7 +39,7 @@ fn a_thin_wall_is_measured_and_names_what_to_change() {
     let b = broken(PLATE, "Edge=4.8mm");
     assert_eq!(b.len(), 1, "{b:?}");
     let m = b[0].message();
-    assert!(m.starts_with("rule wall Plate >= 1.2mm: thinnest wall 0.8"), "{m}");
+    assert!(m.starts_with("rule wall Plate >= 1.2mm: thinnest wall found 0.8"), "{m}");
     assert!(b[0].change.contains(&"Edge".to_string()) && b[0].change.contains(&"Bore".to_string()), "{m}");
 }
 
@@ -57,7 +57,7 @@ fn the_wall_agrees_with_the_bodies_of_known_thickness() {
         let text = PLATE.replace("rule wall Plate >= 1.2mm", "rule wall Plate >= 30mm");
         let b = broken(&text, &format!("Edge={edge}mm, PinD=7.6mm"));
         let wall = b.iter().find(|b| b.text.starts_with("wall")).expect("a wall under 30 mm");
-        let got: f64 = wall.measured.trim_start_matches("thinnest wall ").trim_end_matches("mm").parse().unwrap();
+        let got: f64 = wall.measured.trim_start_matches("thinnest wall found ").trim_end_matches("mm").parse().unwrap();
         let want = (edge - 4.0_f64).min(20.0 - edge - 4.0).min(10.0);
         assert!((got - want).abs() < 0.01, "edge {edge}: {got} vs {want}");
     }
@@ -178,7 +178,7 @@ fn a_slender_tube_keeps_its_side_facets() {
     for len in ["200mm", "12m"] {
         let b = broken(&format!("family T\nextrude A ring(0, 0, 10mm, 9mm) z(0, {len})\nrule wall A >= 1.2mm\n"), "");
         assert!(b.len() == 1 && !b[0].unmeasured, "{len}: {b:?}");
-        let got: f64 = b[0].measured.trim_start_matches("thinnest wall ").trim_end_matches("mm").parse().unwrap();
+        let got: f64 = b[0].measured.trim_start_matches("thinnest wall found ").trim_end_matches("mm").parse().unwrap();
         assert!((got - 1.0).abs() < 0.02, "{len}: {got}");
     }
 }
@@ -283,4 +283,11 @@ end
     assert!(ok.is_empty(), "{ok:?}");
     let small = rules::check(&f, &f.resolve(&[], &f.assignments("Size=4mm").unwrap()).unwrap());
     assert!(small.len() == 1 && small[0].message().contains("nest Peg") && small[0].change == ["Size"], "{small:?}");
+}
+
+#[test]
+fn a_thread_that_is_not_the_radius_of_its_rod_is_refused() {
+    let f = family("family B\nextrude Bolt circle(0, 0, 5mm) z(0, 30mm)\nthread Bolt M8x1.25 real\n");
+    let e = f.build_shown(&f.resolve(&[], &[]).unwrap(), Lod::Fine).map(|_| ()).unwrap_err().to_string();
+    assert!(e.contains("radius 4mm") && e.contains("has 5mm"), "{e}");
 }

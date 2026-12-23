@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "请显示所列实体或将其简化。",
  "fam.val.rule_pending": "正在检查规则",
  "ai.check.family_rule": "族 {0}: {1}",
- "fam.val.rule_placed": "违反规则的已放置实例: {n}"
+ "fam.val.rule_placed": "违反规则的已放置实例: {n}",
+ "fam.val.rule_progress": "族规则：{done}/{total}，{s} 秒",
+ "fam.val.rule_placed_unchecked": "规则未检查的已放置实例: {n}",
+ "fam.val.rule_sampled": "墙厚和重叠在采样点上检查；采样点之间更小的缺陷可能被遗漏"
 }

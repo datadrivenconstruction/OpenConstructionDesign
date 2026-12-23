@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Afișați corpul indicat sau simplificați-l.",
  "fam.val.rule_pending": "Regulile sunt verificate",
  "ai.check.family_rule": "Familie {0}: {1}",
- "fam.val.rule_placed": "Instanțe plasate care încalcă regulile: {n}"
+ "fam.val.rule_placed": "Instanțe plasate care încalcă regulile: {n}",
+ "fam.val.rule_progress": "Reguli de familii: {done} din {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Instanțe plasate cu reguli neverificate: {n}",
+ "fam.val.rule_sampled": "Pereții și suprapunerile sunt verificate în puncte de eșantionare; un defect mai mic între ele poate scăpa"
 }

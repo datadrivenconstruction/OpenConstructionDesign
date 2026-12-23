@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Vis legemet som er nevnt, eller gjør det enklere.",
  "fam.val.rule_pending": "Reglene kontrolleres",
  "ai.check.family_rule": "Familie {0}: {1}",
- "fam.val.rule_placed": "Plasserte forekomster som bryter reglene: {n}"
+ "fam.val.rule_placed": "Plasserte forekomster som bryter reglene: {n}",
+ "fam.val.rule_progress": "Familieregler: {done} av {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Plasserte forekomster med ukontrollerte regler: {n}",
+ "fam.val.rule_sampled": "Vegger og overlapp kontrolleres i stikkprøvepunkter; en mindre feil mellom dem kan bli oversett"
 }

@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Zobrazte uvedené těleso nebo ho zjednodušte.",
  "fam.val.rule_pending": "Pravidla se ověřují",
  "ai.check.family_rule": "Rodina {0}: {1}",
- "fam.val.rule_placed": "Umístěné prvky porušující pravidla: {n}"
+ "fam.val.rule_placed": "Umístěné prvky porušující pravidla: {n}",
+ "fam.val.rule_progress": "Pravidla rodin: {done} z {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Umístěné prvky s neověřenými pravidly: {n}",
+ "fam.val.rule_sampled": "Stěny a překryvy se ověřují ve vzorkovacích bodech; menší vada mezi nimi může uniknout"
 }

@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Pokaż wskazaną bryłę lub ją uprość.",
  "fam.val.rule_pending": "Trwa sprawdzanie reguł",
  "ai.check.family_rule": "Rodzina {0}: {1}",
- "fam.val.rule_placed": "Wstawione egzemplarze łamiące reguły: {n}"
+ "fam.val.rule_placed": "Wstawione egzemplarze łamiące reguły: {n}",
+ "fam.val.rule_progress": "Reguły rodzin: {done} z {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Wstawione egzemplarze z niesprawdzonymi regułami: {n}",
+ "fam.val.rule_sampled": "Ściany i nakładanie sprawdza się w punktach próbkowania; mniejsza wada między nimi może zostać pominięta"
 }

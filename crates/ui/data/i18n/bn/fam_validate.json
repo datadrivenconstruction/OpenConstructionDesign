@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "উল্লেখিত বডিটি দেখান বা সেটিকে সরল করুন।",
  "fam.val.rule_pending": "নিয়মগুলো যাচাই করা হচ্ছে",
  "ai.check.family_rule": "ফ্যামিলি {0}: {1}",
- "fam.val.rule_placed": "নিয়ম ভাঙা বসানো উপাদান: {n}"
+ "fam.val.rule_placed": "নিয়ম ভাঙা বসানো উপাদান: {n}",
+ "fam.val.rule_progress": "ফ্যামিলির নিয়ম: {total}টির মধ্যে {done}টি, {s} সে",
+ "fam.val.rule_placed_unchecked": "বসানো উপাদান যাদের নিয়ম যাচাই হয়নি: {n}",
+ "fam.val.rule_sampled": "দেয়াল ও ওভারল্যাপ নমুনা বিন্দুতে যাচাই হয়; বিন্দুগুলোর মাঝের ছোট ত্রুটি বাদ পড়তে পারে"
 }

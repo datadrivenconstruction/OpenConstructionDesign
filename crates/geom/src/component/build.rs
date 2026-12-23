@@ -2044,7 +2044,7 @@ impl Family {
         let mut pieces: Vec<(u32, Mb, Option<Mb>, [V3; 2], bool, bool, Tf)> = vec![];
         // through holes reach past the bodies of this build
         let through = self.through_voids(r);
-        if !self.holes.is_empty() {
+        if !self.holes.is_empty() || !self.body_threads.is_empty() {
             self.check_holes(r)?;
         }
         // voids: (mesh, coarse mesh, box, exact volume)

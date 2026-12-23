@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Show the body it names, or make that body simpler.",
  "fam.val.rule_pending": "Rules are being checked",
  "ai.check.family_rule": "Family {0}: {1}",
- "fam.val.rule_placed": "Placed instances breaking the rules: {n}"
+ "fam.val.rule_placed": "Placed instances breaking the rules: {n}",
+ "fam.val.rule_progress": "Family rules: {done} of {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Placed instances with rules not checked: {n}",
+ "fam.val.rule_sampled": "Walls and overlaps are checked at sample points; a smaller defect between them can be missed"
 }

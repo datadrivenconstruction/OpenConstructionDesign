@@ -62,7 +62,7 @@ pub use rule_req::{
     ReqField, ReqHit, ReqLine, ReqReport, ReqText, Requirement, ValueRule, REQ_CATS, REQ_PACK,
 };
 
-pub use rule_family::{family_rule_lines, family_rule_seen, RuleInput};
+pub use rule_family::{family_rule_findings, family_rule_lines, family_rule_seen, family_rules_unchecked, RuleInput};
 
 /// Whether the check on this thread was told to stop: what it found is then not remembered.
 fn stopped() -> bool {
@@ -183,7 +183,6 @@ pub fn rules() -> &'static [&'static dyn CheckRule] {
         &rule_def::CompanyRules,
         &rule_value_src::AiUnverified,
         &rule_din276::Din276,
-        &rule_family::FamilyRules,
     ]
 }
 
@@ -195,6 +194,7 @@ pub fn build_rules() -> &'static [&'static dyn CheckRule] {
         &rule_build::RoomNoDoor,
         &rule_build::CompOffHost,
         &rule_build::SheetNoDims,
+        &rule_family::FamilyRules,
     ]
 }
 

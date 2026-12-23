@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Affichez le corps cité ou simplifiez-le.",
  "fam.val.rule_pending": "Vérification des règles en cours",
  "ai.check.family_rule": "Famille {0}: {1}",
- "fam.val.rule_placed": "Occurrences placées qui enfreignent les règles: {n}"
+ "fam.val.rule_placed": "Occurrences placées qui enfreignent les règles: {n}",
+ "fam.val.rule_progress": "Règles des familles : {done} sur {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Occurrences placées aux règles non vérifiées: {n}",
+ "fam.val.rule_sampled": "Les parois et les chevauchements sont vérifiés en des points d'échantillonnage ; un défaut plus petit entre eux peut échapper"
 }

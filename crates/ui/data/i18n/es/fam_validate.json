@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Muestre el cuerpo indicado o simplifíquelo.",
  "fam.val.rule_pending": "Comprobando las reglas",
  "ai.check.family_rule": "Familia {0}: {1}",
- "fam.val.rule_placed": "Ejemplares colocados que incumplen las reglas: {n}"
+ "fam.val.rule_placed": "Ejemplares colocados que incumplen las reglas: {n}",
+ "fam.val.rule_progress": "Reglas de familias: {done} de {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Ejemplares colocados con reglas sin comprobar: {n}",
+ "fam.val.rule_sampled": "Muros y solapes se comprueban en puntos de muestra; un defecto menor entre ellos puede pasar inadvertido"
 }

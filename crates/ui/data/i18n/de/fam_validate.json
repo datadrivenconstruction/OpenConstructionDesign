@@ -39,5 +39,8 @@
  "fam.val.rule_unmeasured.hint": "Blenden Sie den genannten Körper ein oder vereinfachen Sie ihn.",
  "fam.val.rule_pending": "Regeln werden geprüft",
  "ai.check.family_rule": "Familie {0}: {1}",
- "fam.val.rule_placed": "Platzierte Exemplare, die Regeln verletzen: {n}"
+ "fam.val.rule_placed": "Platzierte Exemplare, die Regeln verletzen: {n}",
+ "fam.val.rule_progress": "Familienregeln: {done} von {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Platzierte Exemplare mit nicht geprüften Regeln: {n}",
+ "fam.val.rule_sampled": "Wände und Überschneidungen werden an Stichproben geprüft; ein kleinerer Fehler dazwischen kann unbemerkt bleiben"
 }
