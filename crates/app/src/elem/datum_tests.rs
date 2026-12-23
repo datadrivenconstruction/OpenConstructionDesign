@@ -270,6 +270,36 @@ fn a_plan_pane_beside_3d_keeps_its_axes_selectable() {
     assert!(a.ed.model.grids().unwrap().is_empty() && a.ed.model.ref_planes().unwrap().is_empty());
 }
 
+/// The plan beside 3D leaves the grid out, by its category or by the grid's level range: select all
+/// and delete take the reference plane it draws and leave the grid.
+#[test]
+fn a_grid_the_plan_pane_leaves_out_is_neither_selected_nor_deleted() {
+    for by_range in [false, true] {
+        let (mut e, sels) = two_levels(true);
+        let level = e.level;
+        if by_range {
+            let up = e.levels().into_iter().map(|l| l.0).find(|&l| l != level).unwrap();
+            let g = e.model.grids().unwrap().remove(0);
+            e.model.update_grid(g.id, &GridSpec { base_level: Some(up), ..g.spec }).unwrap();
+        } else {
+            e.model.set_view_category_visible(ViewKey::Plan(level), "grid", false).unwrap();
+        }
+        e.reload().unwrap();
+        let mut a = EditorApp::new(e, None, "test".into());
+        a.prefs.path = None;
+        assert!(a.run("view.panes"));
+        a.view3d = true;
+        assert!(a.run("edit.select_all"));
+        let has = |s: &Sel| a.ed.selection.contains(s);
+        assert_eq!((has(&sels[0]), has(&sels[1])), (false, true), "by range: {by_range}");
+        a.ed.selection = sels.clone();
+        a.view.e3.sel = sels.iter().filter_map(|s| Pick3d::from_sel(*s)).collect();
+        crate::view_gfx_ui::delete_visible(&mut a);
+        let left = (a.ed.model.grids().unwrap().len(), a.ed.model.ref_planes().unwrap().len());
+        assert_eq!(left, (1, 0), "by range: {by_range}");
+    }
+}
+
 #[test]
 fn the_3d_view_field_names_the_grid_switch() {
     let f = crate::elem::fields::of("view_3d").find(|f| f.name == "graphics").unwrap();

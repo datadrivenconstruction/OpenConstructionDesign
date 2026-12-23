@@ -600,13 +600,21 @@ pub(crate) fn plans_beside(a: &EditorApp) -> Vec<i64> {
 
 /// An axis that neither the 3D view nor a plan of `beside` draws.
 pub(crate) fn unseen_axis(ed: &Editor, beside: &[i64], s: Sel) -> bool {
-    hidden_axis(ed, s) && !axes_in_plans(ed, beside)
+    hidden_axis(ed, s) && !axis_in_plans(ed, beside, s)
 }
 
-/// A plan of `beside` draws grids and reference planes: they hide as a category, not one by one.
-fn axes_in_plans(ed: &Editor, beside: &[i64]) -> bool {
-    let hidden = |l: i64| layer(ed, ViewKey::Plan(l)).paint.hidden_cats.iter().any(|c| c == "grid");
-    beside.iter().any(|&l| !hidden(l))
+/// A plan of `beside` draws this axis: every plan draws the reference planes, a grid needs its
+/// category on and the level inside its range.
+fn axis_in_plans(ed: &Editor, beside: &[i64], s: Sel) -> bool {
+    let Sel::Ext(c, id) = s else { return false };
+    if crate::editor::structx::code_of("ref_plane") == Some(c) {
+        return !beside.is_empty();
+    }
+    let Ok(g) = ed.model.grid(id) else { return false };
+    beside.iter().any(|&l| {
+        !layer(ed, ViewKey::Plan(l)).paint.hidden_cats.iter().any(|c| c == "grid")
+            && ed.model.grid_axes(Some(l)).is_ok_and(|v| v.iter().any(|a| a.label == g.name))
+    })
 }
 
 /// Removes view-hidden elements from the selection; returns how many were removed.
