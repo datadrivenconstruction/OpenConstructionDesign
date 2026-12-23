@@ -27,7 +27,7 @@ class WebEntry(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         out = subprocess.run(["node", str(WEB / "entry_harness.mjs"), str(WEB / "entry.js")],
-                             capture_output=True, text=True, timeout=300, check=True).stdout
+                             capture_output=True, encoding="utf-8", timeout=300, check=True).stdout
         cls.runs = {r["name"]: r for r in json.loads(out)}
 
     def types(self, name):
@@ -51,6 +51,15 @@ class WebEntry(unittest.TestCase):
         self.assertEqual(self.calls("edit", "load_package"), [[30]])
         self.assertEqual(self.calls("view", "load_model"), [[10]])
         self.assertEqual(self.calls("edit", "init"), [["ddc_web_editor_bg.wasm"]], "wasm beside the entry")
+
+    def test_the_editor_download_shows_percentage_and_can_be_cancelled(self):
+        card = self.runs["download"]["card"]
+        first, cancelled = card["seen"][:2]
+        self.assertEqual((first["value"], first["button"]), ("25", "Cancel"), "2 of the manifest's 8 bytes")
+        self.assertIn("25%", first["label"])
+        self.assertEqual(cancelled["button"], "Try again")
+        self.assertFalse(card["mountedAfterCancel"])
+        self.assertEqual((card["mounted"], card["tries"], card["gone"]), (True, 2, True), "retried, mounted, card removed")
 
     def test_the_project_keeps_its_name_after_the_load(self):
         for name, load in [("edit", "load_package"), ("view", "load_model")]:
@@ -419,6 +428,16 @@ class WebEntry(unittest.TestCase):
         self.assertEqual(json.loads(contract.read_text(encoding="utf-8")), SCHEMA)
         for m in json.loads((WEB / "web-bridge.example.json").read_text(encoding="utf-8")):
             self.assertEqual(errors(m), [], m["type"])
+
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class WebDemo(unittest.TestCase):
+    def test_the_first_picture_waits_for_the_languages_texts_and_script_face(self):
+        out = subprocess.run(["node", str(WEB / "demo_harness.mjs"), str(WEB / "demo.html")],
+                             capture_output=True, encoding="utf-8", timeout=120, check=True).stdout
+        run = json.loads(out)
+        self.assertEqual(run["log"], ["i18n/ar.json", "fonts/NotoSansArabic.ttf", "shown"])
+        self.assertEqual(run["fetched"].count("manifest.json"), 1)
 
 
 if __name__ == "__main__":

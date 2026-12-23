@@ -7,7 +7,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { Worker as NodeWorker } from "node:worker_threads";
 
 const FAKE = `
-export default async function init(o) { globalThis.__ddc.calls.push(["init", String(o.module_or_path).split("/").pop()]); }
+export default async function init(o) {
+  globalThis.__ddc.calls.push(["init", String(o.module_or_path).split("/").pop()]);
+  if (globalThis.__ddc.drain) await o.module_or_path.arrayBuffer?.();
+}
 export class WebEditor {
   constructor() { this.rev = 1; this.view = false; globalThis.__ddc.ed = this; }
   #c(name, ...a) { globalThis.__ddc.calls.push([name, ...a]); }
@@ -203,6 +206,66 @@ globalThis.fetch = async (url) => {
 };
 const { mount } = await import(pathToFileURL(join(dir, "ddc-editor.js")).href);
 const out = [];
+
+// the editor's own download: phase, percentage, Cancel, Try again (a module copy: the wasm loads once per module)
+{
+  const plainFetch = globalThis.fetch;
+  const card = { seen: [] };
+  let push, tries = 0;
+  globalThis.fetch = async (url, o) => {
+    const name = String(url).split("/").pop();
+    if (name === "manifest.json") return { ok: true, json: async () => ({ files: [{ path: "ddc_web_editor_bg.wasm", bytes: 8 }] }) };
+    if (name !== "ddc_web_editor_bg.wasm") return plainFetch(url, o);
+    tries++;
+    const body = new ReadableStream({
+      start(c) {
+        push = c;
+        o?.signal?.addEventListener("abort", () => c.error(new Error("aborted")));
+      },
+    });
+    return { ok: true, body };
+  };
+  page(1400);
+  globalThis.__DDC_BUSY_MS = 0;
+  globalThis.__ddc = { calls: [] };
+  globalThis.__rows = new Map();
+  globalThis.indexedDB = fakeIdb(globalThis.__rows);
+  // the stand-in wasm reads the whole stream, as the real loader does
+  globalThis.__ddc.drain = true;
+  copyFileSync(entry, join(dir, "ddc-editor-download.js"));
+  const own = await import(pathToFileURL(join(dir, "ddc-editor-download.js")).href);
+  const el = element();
+  const posted = [];
+  let mounted = false;
+  const done = own.mount(el, { post: (m) => posted.push(m) }).then((h) => ((mounted = true), h));
+  const box = () => el.children.filter((c) => c.attrs.role === "status" && !c.removed).at(-1);
+  const read = () => {
+    const [label, bar, button] = box()?.children ?? [];
+    card.seen.push({ label: label?.textContent, value: bar?.removed ? null : bar?.attrs.value, button: button?.textContent });
+    return button;
+  };
+  await sleep(20);
+  if (box()) {
+    push.enqueue(new Uint8Array(2));
+    await sleep(10);
+    read().click(); // Cancel
+    await sleep(10);
+    const retry = read();
+    card.mountedAfterCancel = mounted;
+    retry.click();
+    await sleep(10);
+    push.enqueue(new Uint8Array(8));
+    push.close();
+  }
+  const h = await Promise.race([done, sleep(2000).then(() => null)]);
+  card.mounted = !!h;
+  card.tries = tries;
+  card.gone = !box();
+  h?.unmount();
+  globalThis.fetch = plainFetch;
+  globalThis.__DDC_BUSY_MS = undefined;
+  out.push({ name: "download", posted: posted.map(plain), calls: globalThis.__ddc.calls, el: [], listeners: listeners.size, card });
+}
 
 out.push(await run(mount, "edit", 1400, async ({ h, ed, posted, last }) => {
   h.post(open("edit", true, true));

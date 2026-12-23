@@ -204,15 +204,29 @@ pub(crate) fn miss(ctx: &egui::Context, drawn: &std::collections::BTreeSet<char>
     let had = extra(ctx);
     let id = crate::typo::font(crate::typo::Role::Body);
     let lost: Vec<char> = ctx.fonts(|f| drawn.iter().copied().filter(|c| !f.has_glyph(&id, *c)).collect());
-    let loaded = set_key(crate::i18n::current()) | had;
-    let want = lost
-        .into_iter()
-        .filter_map(|c| faces_of(c).iter().copied().find(|s| loaded & bit(*s) == 0))
-        .fold(had, |m, s| m | bit(s));
+    let asked = scripts_for(crate::i18n::current()).into_iter().fold(had, |m, s| m | bit(s));
+    let arrived =
+        Script::ALL.into_iter().filter(|s| asked & bit(*s) != 0 && s.bytes().is_some()).fold(0, |m, s| m | bit(s));
+    let want = wanted(lost, had, asked, arrived);
     if want != had {
         ctx.data_mut(|d| d.insert_temp(extra_id(), want));
         ctx.request_repaint();
     }
+}
+
+/// `had` plus the faces to add for the letters no loaded face draws. A letter whose face is still
+/// on its way (browser build) waits for it: the next candidate, often megabytes, is asked for only
+/// when that one has arrived and lacks the letter.
+fn wanted(mut lost: Vec<char>, had: u16, asked: u16, arrived: u16) -> u16 {
+    // letters of one script first: kana brings the Japanese face, which then draws the ideographs too
+    lost.sort_by_key(|c| faces_of(*c).len());
+    lost.into_iter().fold(had, |m, c| {
+        let faces = faces_of(c);
+        if faces.iter().any(|s| (asked | m) & !arrived & bit(*s) != 0) {
+            return m;
+        }
+        faces.iter().find(|s| asked & bit(**s) == 0).map_or(m, |s| m | bit(*s))
+    })
 }
 
 /// `set_key` with the faces of `extra` that have arrived.
@@ -448,6 +462,17 @@ mod tests {
         let settled = extra(&ctx);
         (0..3).for_each(|_| pass(&texts));
         assert_eq!(extra(&ctx), settled, "the set comes to rest");
+    }
+
+    /// The browser build fetches a face when asked: one ideograph must not bring three CJK files.
+    #[test]
+    fn a_face_on_its_way_is_waited_for_before_the_next_one() {
+        let (sc, jp) = (bit(Script::ChineseSc), bit(Script::Japanese));
+        assert_eq!(wanted(vec!['宽', '度'], 0, 0, 0), sc);
+        assert_eq!(wanted(vec!['宽'], sc, sc, 0), sc, "Chinese face still on its way");
+        assert_eq!(wanted(vec!['幅'], 0, jp, 0), 0, "the Japanese interface's face is on its way");
+        assert_eq!(wanted(vec!['ア', '幅'], 0, 0, 0), jp, "kana names the face that has both");
+        assert_eq!(wanted(vec!['幅'], sc, sc, sc), sc | jp, "arrived and lacks the letter: the next one");
     }
 
     #[test]
