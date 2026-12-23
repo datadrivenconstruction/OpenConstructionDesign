@@ -633,6 +633,7 @@ pub(crate) fn snapshot_instances(
 /// New instances for the snapshot's instances; another model also receives the definition.
 pub(crate) fn paste_instances(
     db: &Connection,
+    snaps: &mut Snapshots,
     clip: &Clip,
     p: &Paster,
     o: &PasteOpts,
@@ -668,8 +669,8 @@ pub(crate) fn paste_instances(
         for (k, r, key) in &new {
             member.execute(params![inst, k, r, key])?;
         }
-        let loads = crate::floor_loads::read(db, |t, i| new.iter().any(|m| m.0 == t && m.1 == i))?;
-        crate::floor_loads::write_base(db, inst, &loads)?;
+        let members: Vec<(String, i64)> = new.iter().map(|m| (m.0.to_string(), m.1)).collect();
+        crate::floor_loads::receive(db, snaps, inst, &members)?;
     }
     Ok(())
 }

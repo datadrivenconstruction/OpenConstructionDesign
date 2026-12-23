@@ -494,7 +494,7 @@ mod tests {
 
     #[test]
     fn a_horizontal_load_is_neither_summed_nor_deleted_as_downwards() {
-        let mut m = Model::new_in_memory().unwrap();
+        let mut m = Model::open(":memory:").unwrap();
         let case = m.add_load_case(&crate::LoadCase {
             id: 0,
             name: "G".into(),
