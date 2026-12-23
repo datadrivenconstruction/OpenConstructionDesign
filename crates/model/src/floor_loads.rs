@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Stored gravity loads as calculations read them: characteristic values, SI, downwards positive.
 
+use std::collections::HashSet;
+
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use serde_json::Value as J;
@@ -66,23 +68,133 @@ pub(crate) fn prune(db: &Connection) -> Result<Inv, Error> {
     Ok(inv)
 }
 
-/// Copies of elements get copies of their loads; every copy path ends here. `pairs`: (table, old, new).
-/// A new element that already has loads (a group instance updated in place) is left as it is.
-pub(crate) fn copy(db: &Connection, pairs: &[(&str, i64, i64)]) -> Result<(), Error> {
-    let rows = targets(db)?;
-    let had: Vec<(&str, i64)> =
-        rows.iter().flat_map(|r| keys(&r.1)).filter_map(|k| host(&k).map(|h| (h.1, h.2))).collect();
-    for (id, target) in &rows {
-        for k in keys(target) {
-            let Some((prefix, table, of)) = host(&k) else { continue };
-            for (_, _, new) in pairs.iter().filter(|p| p.0 == table && p.1 == of && p.2 != of) {
-                if !had.contains(&(table, *new)) {
-                    insert_as(db, *id, &format!("{prefix}{new}"), None)?;
-                }
+/// A load as the clipboard carries it, so that it survives its element: table, element id, case,
+/// kind, frame, direction, value, group, locked, source, note.
+pub type ClipLoad = (String, i64, i64, String, String, String, String, Option<String>, i64, String, Option<String>);
+
+/// The loads of the elements `wanted` names, one entry per load and element.
+pub(crate) fn read(db: &Connection, wanted: impl Fn(&str, i64) -> bool) -> Result<Vec<ClipLoad>, Error> {
+    let mut out = vec![];
+    for (id, target) in targets(db)? {
+        for (_, table, n) in keys(&target).iter().filter_map(|k| host(k)) {
+            if !wanted(table, n) {
+                continue;
             }
+            let sql = "SELECT lcase, kind, frame, dir, value, grp, locked, src, why FROM load WHERE id=?1";
+            out.push(db.query_row(sql, [id], |r| {
+                Ok((
+                    table.to_string(),
+                    n,
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                    r.get(8)?,
+                ))
+            })?);
+        }
+    }
+    Ok(out)
+}
+
+fn loaded(db: &Connection) -> Result<HashSet<(&'static str, i64)>, Error> {
+    Ok(targets(db)?.iter().flat_map(|r| keys(&r.1)).filter_map(|k| host(&k).map(|h| (h.1, h.2))).collect())
+}
+
+/// New elements get the loads of the ones they were made from; `pairs`: (table, old, new). An
+/// element that already has loads (a group copy updated in place) keeps its own.
+pub(crate) fn insert(db: &Connection, loads: &[ClipLoad], pairs: &[(&str, i64, i64)]) -> Result<(), Error> {
+    let had = loaded(db)?;
+    for l in loads {
+        let Some(&(prefix, table)) = HOSTS.iter().find(|h| h.1 == l.0) else { continue };
+        for (_, _, new) in pairs.iter().filter(|p| p.0 == l.0 && p.1 == l.1) {
+            if had.contains(&(table, *new)) {
+                continue;
+            }
+            db.execute(
+                "INSERT INTO load(lcase, kind, target, frame, dir, value, grp, locked, src, why) \
+                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 \
+                 WHERE EXISTS (SELECT 1 FROM load_case WHERE id=?1)",
+                rusqlite::params![l.2, l.3, format!("{prefix}{new}"), l.4, l.5, l.6, l.7, l.8, l.9, l.10],
+            )?;
         }
     }
     Ok(())
+}
+
+/// Copies of elements get copies of their loads.
+pub(crate) fn copy(db: &Connection, pairs: &[(&str, i64, i64)]) -> Result<(), Error> {
+    let loads = read(db, |t, i| pairs.iter().any(|p| p.0 == t && p.1 == i))?;
+    insert(db, &loads, pairs)
+}
+
+/// What a new copy of group `group` starts with, by definition key: the loads of the first copy that
+/// has some (they may be younger than the definition). Those of the definition only when no copy is
+/// left, so that a deleted load does not come back.
+pub(crate) fn of_group(db: &Connection, group: i64, def: &[ClipLoad]) -> Result<Vec<ClipLoad>, Error> {
+    let sql = "SELECT m.kind, m.ref, m.key FROM group_member m JOIN group_inst i ON i.id=m.inst \
+               WHERE i.grp=?1 ORDER BY i.id";
+    let mut st = db.prepare(sql)?;
+    let members: Vec<(String, i64, i64)> =
+        st.query_map([group], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+    let mut out: Vec<ClipLoad> = vec![];
+    for (kind, element, key) in members {
+        if out.iter().any(|l| l.0 == kind && l.1 == key) {
+            continue;
+        }
+        let mine = read(db, |t, i| t == kind && i == element)?;
+        out.extend(mine.into_iter().map(|mut l| {
+            l.1 = key;
+            l
+        }));
+    }
+    let placed: i64 = db.query_row("SELECT count(*) FROM group_inst WHERE grp=?1", [group], |r| r.get(0))?;
+    Ok(if placed == 0 { def.to_vec() } else { out })
+}
+
+impl Model {
+    /// Copies of one group member whose loads are not the same, as sentences.
+    pub fn group_load_differences(&self) -> Result<Vec<String>, Error> {
+        let has = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='group_member'";
+        if self.db.query_row(has, [], |r| r.get::<_, i64>(0))? == 0 {
+            return Ok(vec![]);
+        }
+        let sql = "SELECT i.grp, m.kind, m.key, m.ref FROM group_member m JOIN group_inst i ON i.id=m.inst \
+                   ORDER BY i.grp, m.kind, m.key, i.id";
+        let mut st = self.db.prepare(sql)?;
+        let rows: Vec<(i64, String, i64, i64)> =
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<Result<_, _>>()?;
+        let all = read(&self.db, |_, _| true)?;
+        let of = |kind: &str, id: i64| {
+            let mut v: Vec<String> = all
+                .iter()
+                .filter(|l| l.0 == kind && l.1 == id)
+                .map(|l| format!("{} {} {} {} {}", l.2, l.3, l.4, l.5, l.6))
+                .collect();
+            v.sort();
+            v
+        };
+        let mut out = vec![];
+        let mut first: Option<&(i64, String, i64, i64)> = None;
+        for r in &rows {
+            match first {
+                Some(f) if (f.0, &f.1, f.2) == (r.0, &r.1, r.2) => {
+                    if of(&f.1, f.3) != of(&r.1, r.3) {
+                        out.push(format!(
+                            "{}:{} carries other loads than {}:{}, its twin in a group",
+                            r.1, r.3, f.1, f.3
+                        ));
+                    }
+                }
+                _ => first = Some(r),
+            }
+        }
+        Ok(out)
+    }
 }
 
 /// A copy of load `id` on `target`, with `value` in place of its own.
@@ -128,6 +240,18 @@ fn cut_point(v: &J, t: f64) -> (Option<J>, Option<J>) {
 
 /// A split element: both parts carry the load, per m2 as it was, per m each over its own length.
 pub(crate) fn split(db: &Connection, table: &str, old: i64, new: i64, t: f64, len: f64) -> Result<Inv, Error> {
+    // `t` and `len` come in plan; stations of loads run along the member
+    let (mut t, mut len) = (t, len);
+    if matches!(table, "beam" | "brace") {
+        let sql = format!("SELECT ax, ay, az, bx, by, bz FROM {table} WHERE id=?1");
+        let p: [f64; 6] =
+            db.query_row(&sql, [old], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?]))?;
+        let plan = (p[3] - p[0]).hypot(p[4] - p[1]);
+        if plan > 1e-9 {
+            let along = plan.hypot(p[5] - p[2]) / plan;
+            (t, len) = (t * along, len * along);
+        }
+    }
     let mut inv = Inv::default();
     for (id, target) in targets(db)? {
         let all = keys(&target);
@@ -280,8 +404,8 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use crate::{
-        BeamJoin, BeamSpec, GravityShape, LayerSpec, Load, LoadCase, MemberShape, Model, SlabSpec, Spacing, Target,
-        WallSpec,
+        BeamJoin, BeamSpec, BraceSpec, Clip, GravityShape, LayerSpec, Load, LoadCase, MemberShape, Model, PasteOpts,
+        PlaceLevel, SlabSpec, Spacing, Target, WallSpec,
     };
 
     fn loaded() -> (Model, i64, i64) {
@@ -473,5 +597,110 @@ mod tests {
         same(&m, 5, "beam");
         m.undo().unwrap();
         same(&m, 4, "beam undone");
+    }
+
+    #[test]
+    fn a_sloped_brace_is_cut_along_its_length() {
+        let (mut m, ..) = four_loads();
+        let l0 = m.level_list().unwrap()[0].0;
+        let mt = m.add_member_type("R", &MemberShape::Rect { b: 0.1, h: 0.1 }, "Steel").unwrap();
+        let spec = BraceSpec {
+            level: l0,
+            member_type: mt,
+            a: (0.0, 20.0, 0.0),
+            b: (4.0, 20.0, 4.0),
+            start: None,
+            end: None,
+            rotation: 0.0,
+        };
+        let brace = m.add_brace(&spec).unwrap();
+        let lcase = m.load_cases().unwrap()[0].id;
+        let first = m.loads(None).unwrap()[0].clone();
+        let long = 4.0 * std::f64::consts::SQRT_2;
+        for (kind, value) in
+            [("point", serde_json::json!({"f": 5000.0, "x": 4.0})), ("line", serde_json::json!({"q1": 1000.0}))]
+        {
+            let l = Load { lcase, kind: kind.into(), target: format!("m:brace:{brace}"), value, ..first.clone() };
+            m.add_load(&l).unwrap();
+        }
+        // cut at the plan middle: half of the length along
+        let new = m.split_line("brace", brace, (2.0, 20.0)).unwrap();
+        let (mut force, mut moment) = (0.0, 0.0);
+        for l in m.loads(None).unwrap() {
+            let start = if l.target == format!("m:brace:{new}") { long / 2.0 } else { 0.0 };
+            if start == 0.0 && l.target != format!("m:brace:{brace}") {
+                continue;
+            }
+            let num = |k: &str| l.value[k].as_f64();
+            let (f, at) = if l.kind == "point" {
+                (num("f").unwrap(), num("x").unwrap())
+            } else {
+                let (x1, x2) = (num("x1").unwrap_or(0.0), num("x2").unwrap_or(long / 2.0));
+                (num("q1").unwrap() * (x2 - x1), (x1 + x2) / 2.0)
+            };
+            force += f;
+            moment += f * (start + at);
+        }
+        assert!((force - (5000.0 + 1000.0 * long)).abs() < 0.1, "{force}");
+        assert!((moment - (20_000.0 + 1000.0 * long * long / 2.0)).abs() < 0.5, "{moment}");
+    }
+
+    /// Every command that makes an element out of another one; a new one belongs here.
+    #[test]
+    fn no_command_makes_an_element_and_drops_its_loads() {
+        let (mut m, slab, wall, beam, l1) = four_loads();
+        let ts = all(slab, wall, beam);
+        let far = (20.0, 20.0);
+        let check = |m: &mut Model, want: f64, what: &str| {
+            assert!((total(m) - want).abs() < 1.0, "{what}: {} for {want}", total(m));
+            m.undo().unwrap();
+            assert!((total(m) - 136_000.0).abs() < 1.0, "undo of {what}: {}", total(m));
+        };
+        m.rotate_elements(&ts, far, 1.0, true).unwrap();
+        check(&mut m, 272_000.0, "rotated copy");
+        m.array_radial(&ts, 3, far, std::f64::consts::TAU).unwrap();
+        check(&mut m, 408_000.0, "radial array");
+        m.offset_wall(wall, 3.0, true).unwrap();
+        check(&mut m, 176_000.0, "offset wall");
+        m.divide_wall(wall, 3).unwrap();
+        check(&mut m, 136_000.0, "divided wall");
+        m.offset_line("beam", beam, 3.0, true).unwrap();
+        check(&mut m, 160_000.0, "offset beam");
+        m.divide_line("beam", beam, 3).unwrap();
+        check(&mut m, 136_000.0, "divided beam");
+        // cut and paste gives back what the cut took away
+        let items = [("slab", slab), ("wall", wall), ("beam", beam)];
+        let clip = m.clip_cut(&items).unwrap();
+        assert!(total(&m).abs() < 1.0, "cut: {}", total(&m));
+        m.undo().unwrap();
+        assert!((total(&m) - 136_000.0).abs() < 1.0, "undo of cut: {}", total(&m));
+        let clip_again = m.clip_cut(&items).unwrap();
+        assert_eq!(clip.loads.len(), clip_again.loads.len());
+        let back = Clip::from_text(&clip_again.to_text()).unwrap();
+        let o = PasteOpts { dx: 0.0, dy: 0.0, level: PlaceLevel::Base(l1) };
+        m.clip_paste(&back, &o).unwrap();
+        assert!((total(&m) - 136_000.0).abs() < 1.0, "cut and paste: {}", total(&m));
+    }
+
+    #[test]
+    fn a_group_places_its_loads_and_keeps_those_set_on_a_copy() {
+        let (mut m, slab, _, _, _) = four_loads();
+        let l0 = m.level_list().unwrap()[0].0;
+        // the group is made before its member gets the load: a copy placed later still has it
+        let slab_load = m.loads(None).unwrap()[0].clone();
+        m.delete_load(slab_load.id, "manual").unwrap();
+        let (group, inst) = m.group_create("G", &[("slab", slab)]).unwrap();
+        m.add_load(&slab_load).unwrap();
+        m.group_place(group, l0, 30.0, 30.0).unwrap();
+        assert!((total(&m) - 208_000.0).abs() < 1.0, "placed: {}", total(&m));
+        assert!(m.group_load_differences().unwrap().is_empty());
+        let on_copy = m.loads(None).unwrap().into_iter().find(|l| l.kind == "area" && l.target != slab_load.target);
+        let on_copy = on_copy.unwrap();
+        m.delete_load(on_copy.id, "manual").unwrap();
+        m.add_load(&Load { value: serde_json::json!({"p": 3000.0}), ..on_copy }).unwrap();
+        m.group_finish_edit(inst, &[], &[]).unwrap();
+        // 72 on the source, 108 by hand on the copy, 64 on the wall and the beam
+        assert!((total(&m) - 244_000.0).abs() < 1.0, "updated: {}", total(&m));
+        assert_eq!(m.group_load_differences().unwrap().len(), 1);
     }
 }

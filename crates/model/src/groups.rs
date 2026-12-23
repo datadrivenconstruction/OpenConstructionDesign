@@ -839,6 +839,9 @@ impl Model {
         self.batch_in("wall_group_place", &tables, |db, s| {
             let mut p = Paster::new(db, &def, &o)?;
             p.run(s)?;
+            s.watermark(db, "load")?;
+            let loads = crate::floor_loads::of_group(db, group, &def.loads)?;
+            crate::floor_loads::insert(db, &loads, &p.pairs())?;
             db.execute(
                 "INSERT INTO group_inst(grp,level,x,y,rot,mirror) VALUES (?1,?2,?3,?4,?5,?6)",
                 params![group, level, x, y, rot, mirror as i64],
@@ -1101,6 +1104,9 @@ impl Model {
                         p.omit(k, *key);
                     }
                     p.run(s)?;
+                    // a copy that has loads keeps them; `group_load_differences` names where they differ
+                    s.watermark(db, "load")?;
+                    crate::floor_loads::insert(db, &def.loads, &p.pairs())?;
                     save_members(db, s, *other)?;
                     add_members(db, *other, &def, &p)?;
                     s.save(db, "group_inst", "id", *other)?;

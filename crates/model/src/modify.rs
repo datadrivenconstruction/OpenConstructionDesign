@@ -2013,7 +2013,7 @@ impl Model {
 
     /// Parallel copy of a wall at `dist` to the left (`left`) or right of the axis; an arc is offset concentrically.
     pub fn offset_wall(&mut self, id: i64, dist: f64, left_side: bool) -> Result<i64, Error> {
-        self.modify("wall_offset", |db, _| {
+        self.modify("wall_offset", |db, s| {
             // an offset copy of one arc of the chain would not follow the spline axis
             crate::wall_spline::refuse_piece(db, id)?;
             let w = wall_row(db, id)?;
@@ -2041,6 +2041,8 @@ impl Model {
                 "UPDATE wall SET ax=?2,ay=?3,bx=?4,by=?5 WHERE id=?1",
                 params![n, a.0, a.1, b.0, b.1],
             )?;
+            s.watermark(db, "load")?;
+            crate::floor_loads::copy(db, &[("wall", id, n)])?;
             Ok(n)
         })
     }

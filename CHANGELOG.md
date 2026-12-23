@@ -12,7 +12,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Member sizing answers with the moments, shear forces, axial forces, support reactions and elastic deflections per group, with units and the load case. Deflection of concrete members is not calculated.
 - A plan of the assistant names the beams it leaves without a support at an end, and the free railings, shafts and slab holes that stood on a moved grid line and did not follow.
 - Member, footing and bar sizing takes the permanent, imposed and snow loads stored on slabs, and line loads on beams and walls, in place of its assumed values; what it cannot carry is named in tonnes. A project without load cases is sized as before; with load cases the own weight of a slab comes from the densities of its layers, as in the frame calculation. A line load on a wall is counted among the loads on walls.
-- A deleted element takes its loads with it and undo brings both back; copy, mirrored copy, array and copy to storeys carry the loads, and a split shares them between the parts without changing their sum. Cut and paste does not carry loads.
+- A deleted element takes its loads with it and undo brings both back; copy, mirrored copy, array and copy to storeys carry the loads, and a split shares them between the parts without changing their sum. Cut and paste carries them too. A placed group copy gets the loads of its group; a copy that has loads of its own keeps them when the group is updated, and sizing names where copies differ.
 
 ## 2.1.1
 

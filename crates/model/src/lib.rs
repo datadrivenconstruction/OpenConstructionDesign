@@ -447,7 +447,7 @@ pub use topics::{
     TopicImport, TopicQuery, TopicRow, TopicSort, Viewpoint, DOC_MAX as TOPIC_DOC_MAX, PRIORITIES as TOPIC_PRIORITIES,
     SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
 };
-pub use floor_loads::{Gravity, GravityLoad, GravityPart, GravityShape};
+pub use floor_loads::{ClipLoad, Gravity, GravityLoad, GravityPart, GravityShape};
 pub use ai_audit::{set_audit_scrubber, AuditEntry, CHAT_ROWS};
 pub use calc_weight::{RunNote, SlabWeight};
 pub use calc_store::{

@@ -1433,6 +1433,9 @@ pub(super) fn take_down_with(m: &Model, l: &Loads, heavier: &Heavier) -> TakeDow
         }
     }
     stored_lines(m, &mut units, &g, &mut notes);
+    if !g.loads.is_empty() {
+        notes.extend(m.group_load_differences().unwrap_or_default().into_iter().take(3));
+    }
     bare_frames(&mut units, &mut decks, l, &mut notes);
     plant(&mut units, &decks);
     hand_down(&mut units, &mut notes);
