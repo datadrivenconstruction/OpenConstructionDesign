@@ -33,6 +33,7 @@
  "measure.no_volume": "El cuerpo no encierra ningún volumen",
  "measure.overlap": "las partes solapadas pueden contarse dos veces",
  "measure.zoom": "Acercar a",
+ "measure.zoom_elsewhere": "Abra la vista en la que se hizo esta medida",
  "measure.copy_table": "Copiar como tabla",
  "measure.list_empty": "Aún no hay mediciones guardadas"
 }

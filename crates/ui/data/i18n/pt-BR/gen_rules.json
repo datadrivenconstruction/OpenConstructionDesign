@@ -329,6 +329,8 @@
  "gen.rule.fire.head_wall_max.desc": "Maior distância de um chuveiro até uma parede antes de um canto ficar sem cobertura.",
  "gen.rule.fire.head_wall_min.title": "Chuveiro à parede, mínimo",
  "gen.rule.fire.head_wall_min.desc": "Menor distância de um chuveiro até uma parede para que o jato não seja bloqueado.",
+ "gen.rule.fire.head_gain_min.title": "Ganho de uma malha de sprinklers mais densa",
+ "gen.rule.fire.head_gain_min.desc": "Parte do ambiente que uma malha mais densa precisa cobrir a mais para substituir a melhor, quando deixa um ponto descoberto.",
  "gen.rule.fire.head_drop.title": "Descida do chuveiro",
  "gen.rule.fire.head_drop.desc": "Distância de um chuveiro pendente abaixo da face inferior da laje.",
  "gen.rule.fire.density.title": "Densidade de sprinklers",

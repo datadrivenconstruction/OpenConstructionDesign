@@ -38,5 +38,9 @@
  "edit_status.diag.cut": "Mur {id} : coupe : {e}",
  "edit_status.diag.cut_empty": "Mur {id} : la coupe a laissé un corps vide, affiché sans coupe",
  "edit_status.diag.piece": "Mur {id} : couche {l}, morceau {k} : {e}",
- "edit_status.diag.filler": "Remplissage de joint : {e}"
+ "edit_status.diag.filler": "Remplissage de joint : {e}",
+ "edit_status.corner.pinned": "Le mur #{id} est épinglé : il reste en place et l'angle est ouvert",
+ "edit_status.corner.join_off": "Le mur #{id} ne peut pas se joindre ici : il reste en place et l'angle est ouvert",
+ "edit_status.corner.no_room": "Le mur #{id} couperait un élément hébergé ou disparaîtrait : il reste en place et l'angle est ouvert",
+ "edit_status.corner.pinned_hosted": "Le mur #{id} porte un élément épinglé : il reste en place et l'angle est ouvert"
 }

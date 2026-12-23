@@ -33,6 +33,7 @@
  "measure.no_volume": "The body encloses no volume",
  "measure.overlap": "overlapping parts may be counted twice",
  "measure.zoom": "Zoom to",
+ "measure.zoom_elsewhere": "Open the view this measurement was made in",
  "measure.copy_table": "Copy as table",
  "measure.list_empty": "No saved measurements yet"
 }

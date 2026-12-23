@@ -33,6 +33,7 @@
  "measure.no_volume": "Het lichaam omsluit geen volume",
  "measure.overlap": "overlappende delen tellen mogelijk dubbel",
  "measure.zoom": "Inzoomen op",
+ "measure.zoom_elsewhere": "Open de weergave waarin is gemeten",
  "measure.copy_table": "Kopiëren als tabel",
  "measure.list_empty": "Nog geen opgeslagen metingen"
 }

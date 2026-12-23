@@ -848,6 +848,10 @@ impl EditorApp {
         let hit = super::panel_fold::head_hit(ui, "props", super::dock_ui::PANEL_HEAD_H);
         let compact = self.chrome.dock.props_compact && !float;
         super::dock_ui::head(ui, |ui| {
+            if compact {
+                // the narrow head: less air between its parts, so "ERP" keeps its whole word
+                ui.spacing_mut().item_spacing.x = ddc_ui::theme::space::XXS;
+            }
             let help_tip = format!("{}  ·  F1", c.t("help.panel_btn"));
             if !float {
                 let title = th.rich(Role::PanelHeader, &c.t("props.title"));

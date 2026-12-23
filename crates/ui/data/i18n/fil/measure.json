@@ -33,6 +33,7 @@
  "measure.no_volume": "Walang volume na nakapaloob sa katawan",
  "measure.overlap": "maaaring dalawang beses nabilang ang magkapatong na bahagi",
  "measure.zoom": "I-zoom dito",
+ "measure.zoom_elsewhere": "Buksan ang view kung saan ginawa ang sukat",
  "measure.copy_table": "Kopyahin bilang talahanayan",
  "measure.list_empty": "Wala pang naka-save na sukat"
 }

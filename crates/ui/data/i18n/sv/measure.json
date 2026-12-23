@@ -33,6 +33,7 @@
  "measure.no_volume": "Kroppen omsluter ingen volym",
  "measure.overlap": "överlappande delar kan ha räknats två gånger",
  "measure.zoom": "Zooma till",
+ "measure.zoom_elsewhere": "Öppna vyn där mätningen gjordes",
  "measure.copy_table": "Kopiera som tabell",
  "measure.list_empty": "Inga sparade mätningar än"
 }

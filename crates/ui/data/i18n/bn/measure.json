@@ -33,6 +33,7 @@
  "measure.no_volume": "বস্তুটি কোনো আয়তন ঘেরে না",
  "measure.overlap": "পরস্পর ঢাকা অংশ দুবার গণনা হতে পারে",
  "measure.zoom": "এখানে জুম করুন",
+ "measure.zoom_elsewhere": "যে ভিউতে এই পরিমাপ করা হয়েছে সেটি খুলুন",
  "measure.copy_table": "টেবিল হিসেবে কপি",
  "measure.list_empty": "এখনও কোনো সংরক্ষিত পরিমাপ নেই"
 }

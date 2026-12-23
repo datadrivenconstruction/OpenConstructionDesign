@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Største afstand fra en sprinkler til en væg, før et hjørne står uden dækning.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler til væg, mindst",
  "gen.rule.fire.head_wall_min.desc": "Mindste afstand fra en sprinkler til en væg, så sprøjtet ikke blokeres.",
+ "gen.rule.fire.head_gain_min.title": "Gevinst ved tættere sprinklernet",
+ "gen.rule.fire.head_gain_min.desc": "Den andel af rummet, et tættere net skal dække mere for at erstatte det bedste, når det efterlader et udækket sted.",
  "gen.rule.fire.head_drop.title": "Sprinklernedføring",
  "gen.rule.fire.head_drop.desc": "Afstand fra en hængende sprinkler under dækkets underside.",
  "gen.rule.fire.density.title": "Sprinklertæthed",

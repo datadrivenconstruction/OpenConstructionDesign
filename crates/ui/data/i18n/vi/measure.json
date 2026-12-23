@@ -33,6 +33,7 @@
  "measure.no_volume": "Vật thể không bao thể tích nào",
  "measure.overlap": "phần chồng lấn có thể được tính hai lần",
  "measure.zoom": "Phóng tới",
+ "measure.zoom_elsewhere": "Mở khung nhìn đã đo giá trị này",
  "measure.copy_table": "Sao chép dạng bảng",
  "measure.list_empty": "Chưa có số đo nào được lưu"
 }

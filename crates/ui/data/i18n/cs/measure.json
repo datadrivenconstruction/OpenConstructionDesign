@@ -33,6 +33,7 @@
  "measure.no_volume": "Těleso neuzavírá žádný objem",
  "measure.overlap": "překrývající se části mohou být započteny dvakrát",
  "measure.zoom": "Přiblížit na",
+ "measure.zoom_elsewhere": "Otevřete pohled, ve kterém bylo měření provedeno",
  "measure.copy_table": "Kopírovat jako tabulku",
  "measure.list_empty": "Zatím žádná uložená měření"
 }

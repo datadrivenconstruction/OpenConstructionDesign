@@ -33,6 +33,7 @@
  "measure.no_volume": "该实体未围成体积",
  "measure.overlap": "重叠部分可能计算了两次",
  "measure.zoom": "缩放到此",
+ "measure.zoom_elsewhere": "请打开进行此测量的视图",
  "measure.copy_table": "复制为表格",
  "measure.list_empty": "尚无保存的测量"
 }

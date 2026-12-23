@@ -247,6 +247,7 @@ impl Written {
                 wrote: Err(ddc_model::Error::Invalid(why.to_string())),
                 follow: vec![],
                 loose: vec![],
+                left: vec![],
             },
             verdict: None,
         }

@@ -339,9 +339,11 @@ fn bar_item(w: &Win, salt: &str) -> Option<Rect> {
 fn the_status_bar_switches_the_way_with_the_pointer() {
     let mut w = Win::new("bar", (1024.0, 700.0), Lang::En);
     w.press("wstyle.bim");
+    w.a.ed.add_level("L2", 3.0).expect("a level");
+    // the edit changes the save label beside the switch: read its place after that
+    w.idle();
     let chip = bar_item(&w, "way").expect("the switch is on the status bar at 1024x700");
     assert!(Rect::from_min_size(Pos2::ZERO, w.size).contains_rect(chip), "{chip:?}");
-    w.a.ed.add_level("L2", 3.0).expect("a level");
     let depth = w.a.ed.undo_depth();
     w.click(chip.center());
     let ai = w.a.sh.cat.t("wstyle.ai");

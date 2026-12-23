@@ -33,6 +33,7 @@
  "measure.no_volume": "Legemet omslutter ikke noe volum",
  "measure.overlap": "overlappende deler kan være talt to ganger",
  "measure.zoom": "Zoom til",
+ "measure.zoom_elsewhere": "Åpne visningen der målingen ble gjort",
  "measure.copy_table": "Kopier som tabell",
  "measure.list_empty": "Ingen lagrede mål ennå"
 }

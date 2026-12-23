@@ -33,6 +33,7 @@
  "measure.no_volume": "Le corps n'enferme aucun volume",
  "measure.overlap": "les parties qui se chevauchent peuvent être comptées deux fois",
  "measure.zoom": "Zoomer sur",
+ "measure.zoom_elsewhere": "Ouvrez la vue dans laquelle la mesure a été prise",
  "measure.copy_table": "Copier en tableau",
  "measure.list_empty": "Aucune mesure enregistrée pour l'instant"
 }

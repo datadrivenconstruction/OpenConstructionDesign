@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Größter Abstand eines Kopfes zu einer Wand, bevor eine Ecke unabgedeckt bleibt.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler zu Wand, mindestens",
  "gen.rule.fire.head_wall_min.desc": "Geringster Abstand eines Kopfes zu einer Wand, damit der Sprühstrahl nicht blockiert wird.",
+ "gen.rule.fire.head_gain_min.title": "Gewinn eines dichteren Sprinklerrasters",
+ "gen.rule.fire.head_gain_min.desc": "Anteil des Raums, den ein dichteres Raster mehr abdecken muss, um das bisher beste zu ersetzen, wenn eine Stelle offen bleibt.",
  "gen.rule.fire.head_drop.title": "Sprinklerabgang",
  "gen.rule.fire.head_drop.desc": "Abstand eines hängenden Kopfes unter der Deckenunterseite.",
  "gen.rule.fire.density.title": "Sprinklerdichte",

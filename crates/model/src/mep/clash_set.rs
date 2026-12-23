@@ -1655,7 +1655,10 @@ impl Model {
     /// Applies a fix: one journal operation, reverted by `undo`.
     pub fn apply_clash_fix(&mut self, fix: &ClashFix) -> Result<(), Error> {
         match fix {
-            ClashFix::Reroute { run, spec } => self.update_mep_run(*run, spec),
+            ClashFix::Reroute { run, spec } => {
+                self.jog_buildable(fix)?;
+                self.update_mep_run(*run, spec)
+            }
             ClashFix::Opening { wall, spec } => self.add_opening(*wall, spec).map(|_| ()),
             ClashFix::SlabHole { slab, outer, holes } => {
                 self.set_slab_boundary(*slab, outer, holes)

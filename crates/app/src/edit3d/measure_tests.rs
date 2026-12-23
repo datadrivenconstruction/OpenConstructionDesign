@@ -680,10 +680,31 @@ fn a_back_edge_of_its_own_body_does_not_snap() {
 /// measures the cut.
 #[test]
 fn a_cut_wall_gives_its_volume_and_the_area_of_its_cut_face() {
+    let r = Rig::new(&[((0.0, 0.0), (6.0, 0.0))], Mode::Volume);
+    let width = 2.0 * r.wall_size().1;
+    cut_wall(r, 1, width);
+}
+
+/// Each layer has its own fill: the cut face is all of them.
+#[test]
+fn a_cut_layered_wall_gives_the_whole_cut_face() {
+    let mut r = Rig::new(&[((0.0, 0.0), (6.0, 0.0))], Mode::Volume);
+    let layer = |material: &str, thickness| ddc_model::LayerSpec {
+        material: material.into(),
+        thickness,
+    };
+    let layers = [layer("brick", 0.2), layer("insulation", 0.1)];
+    let wt = r.ed.model.add_wall_type("W two layers", &layers).unwrap();
+    r.ed.model.sql().execute("UPDATE wall SET wtype=?1", [wt]).unwrap();
+    r.ed.reload().unwrap();
+    r.compose();
+    cut_wall(r, 2, 0.3);
+}
+
+fn cut_wall(mut r: Rig, layers: usize, width: f64) {
     use super::measure_tool::{face_click, Surface};
     use super::pick::{Bodies, Query};
     use ddc_render::caps;
-    let mut r = Rig::new(&[((0.0, 0.0), (6.0, 0.0))], Mode::Volume);
     let budget = caps::Budget { deadline: None, cancel: None };
     let plane = caps::Plane::axis(2, 1.2);
     let fills: Vec<_> = r
@@ -696,7 +717,7 @@ fn a_cut_wall_gives_its_volume_and_the_area_of_its_cut_face() {
             Some((i, std::sync::Arc::new(cap)))
         })
         .collect();
-    assert_eq!(fills.len(), 1, "one wall, one fill");
+    assert_eq!(fills.len(), layers, "one fill per layer");
     let n = fills[0].1.positions.len() as f32;
     let mid = fills[0].1.positions.iter().fold(Vec3::ZERO, |a, p| a + Vec3::from(*p) / n);
     let cats = vec![0; r.scene.meshes.len() + r.scene.instanced.len()];
@@ -721,9 +742,9 @@ fn a_cut_wall_gives_its_volume_and_the_area_of_its_cut_face() {
     face_click(&mut r.ed, &mut picks, Mode::Volume, None, surface()).unwrap();
     assert_ne!(r.ed.status.clone().unwrap_or_default(), crate::tr("measure.open_body", &[]));
     face_click(&mut r.ed, &mut picks, Mode::Area, None, surface()).unwrap();
-    let (height, half) = r.wall_size();
+    let height = r.wall_size().0;
     let area = value(&r.saved()[0]);
-    assert!((area - 6.0 * 2.0 * half).abs() < 0.05, "{area}");
+    assert!((area - 6.0 * width).abs() < 0.05, "{area}");
     assert!((area * height - full).abs() < 0.05, "{area} x {height} vs {full}");
 }
 

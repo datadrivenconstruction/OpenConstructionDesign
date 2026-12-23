@@ -33,6 +33,7 @@
  "measure.no_volume": "Денеде көлем жоқ",
  "measure.overlap": "қабаттасқан бөліктер екі рет есептелуі мүмкін",
  "measure.zoom": "Осыған жақындату",
+ "measure.zoom_elsewhere": "Өлшем жасалған көріністі ашыңыз",
  "measure.copy_table": "Кесте ретінде көшіру",
  "measure.list_empty": "Әзірге сақталған өлшем жоқ"
 }
