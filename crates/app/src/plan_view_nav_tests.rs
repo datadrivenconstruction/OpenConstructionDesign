@@ -125,3 +125,42 @@ fn space_and_drag_does_not_reach_a_running_wall_tool() {
     assert!(r.ed.chain().is_empty(), "the tool took a point: {:?}", r.ed.chain());
     assert_eq!(r.ed.walls.len(), walls, "the tool drew a wall");
 }
+
+/// The texts painted while the pointer rests at `p`.
+fn hover_texts(r: &mut Rig, p: Pos2) -> Vec<String> {
+    let t = crate::ui_kit::light();
+    let mut texts = vec![];
+    for _ in 0..3 {
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(SIZE.0, SIZE.1))),
+            events: vec![Event::PointerMoved(p)],
+            ..Default::default()
+        };
+        let (pv, ed) = (&mut r.pv, &mut r.ed);
+        let out = r.ctx.run(raw, |ctx| {
+            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| pv.show(ui, ed, &t));
+        });
+        texts = out
+            .shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Text(x) => Some(x.galley.text().to_string()),
+                _ => None,
+            })
+            .collect();
+    }
+    texts
+}
+
+#[test]
+fn alignment_hints_show_only_while_something_is_placed() {
+    let mut r = Rig::new();
+    // between the walls, in line with their right ends
+    let p = r.at(4.0, 1.0);
+    let selecting = hover_texts(&mut r, p);
+    assert!(r.ed.tool.snap().is_some_and(|s| s.kind.is_align()), "the probe point is not an alignment");
+    assert!(!selecting.iter().any(|x| x.contains("Aligned")), "{selecting:?}");
+    r.ed.set_mode(crate::wall_tool::Mode::Polyline);
+    let drawing = hover_texts(&mut r, p);
+    assert!(drawing.iter().any(|x| x.contains("Aligned")), "{drawing:?}");
+}
