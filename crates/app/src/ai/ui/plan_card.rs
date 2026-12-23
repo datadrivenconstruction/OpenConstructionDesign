@@ -861,11 +861,27 @@ fn note_of(cat: &Catalog, auto: &crate::ai::struct_tools::Auto, walls_only: bool
         }
         None => cat.t("ai.assumed.prelim"),
     };
-    let prelim = if crate::ai::struct_tools::limited(auto) { format!("{prelim} {}", cat.t("ai.assumed.limits")) } else { prelim };
-    if parts.is_empty() {
+    let prelim = if crate::ai::struct_tools::limited(auto) {
+        format!("{prelim} {}", cat.t("ai.assumed.limits"))
+    } else {
+        prelim
+    };
+    let said = if parts.is_empty() {
         prelim
     } else {
-        format!("{} {prelim}", cat.tf("ai.assumed.list", &[("values", &parts.join(", "))]))
+        format!(
+            "{} {prelim}",
+            cat.tf("ai.assumed.list", &[("values", &parts.join(", "))])
+        )
+    };
+    match auto {
+        crate::ai::struct_tools::Auto::Rebar { skipped, .. } if *skipped > 0 => {
+            format!(
+                "{} {said}",
+                cat.tf("ai.assumed.skipped", &[("n", &skipped.to_string())])
+            )
+        }
+        _ => said,
     }
 }
 

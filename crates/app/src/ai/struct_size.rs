@@ -10,16 +10,26 @@ use ddc_geom::section_props::of_shape;
 use ddc_model::MemberShape;
 
 /// The words every sized result carries.
-pub(super) const PRELIMINARY: &str = "Preliminary sizing, not a code verification: a structural engineer must check it.";
+pub(super) const PRELIMINARY: &str = "Preliminary sizing, not a code verification and not a structural check: a structural engineer must check it. Not covered: punching and deflection of slabs (flat slabs on columns above all), creep of timber, fire, stability against wind, moments at edge and corner columns.";
 
 /// Steel yield strength, kN/m2, the part of it bending may use between lateral supports, and E.
 const FY: f64 = 235e3;
 const LTB: f64 = 0.8;
 const E_STEEL: f64 = 210e6;
-/// Timber: bending, compression along the grain and shear strength of design, and E.
-const FM: f64 = 14.5e3;
-const FC0: f64 = 13e3;
-const FV: f64 = 1.8e3;
+const G_STEEL: f64 = 81e6;
+/// Timber: bending, compression along the grain and shear, and E. Own cautious values for a load
+/// that stays on for years and for cracked wood, not taken from a standard.
+const FM: f64 = 11e3;
+const FC0: f64 = 10e3;
+const FV: f64 = 1.2e3;
+/// Shear a concrete footing without stirrups takes, kN/m2: along a line at its effective depth
+/// from the column, and around it at half that. Own cautious values.
+const TAU_LINE: f64 = 350.0;
+const TAU_RING: f64 = 700.0;
+/// Cover and half a bar under the effective depth of a footing, m.
+const UNDER_D: f64 = 0.08;
+/// A deeper footing is refused: piles, a raft or a pedestal are the answer there.
+pub(super) const DEEPEST: f64 = 2.5;
 const E_TIMBER: f64 = 11e6;
 /// Concrete: mean stress a column works at, bending M/(b d2) and shear V/(b d), kN/m2.
 const SIGMA_C: f64 = 12e3;
@@ -32,13 +42,13 @@ const FYD: f64 = 435e3;
 pub(super) fn rules(kinds: &[Stuff]) -> Vec<String> {
     let mut out = vec![];
     if kinds.contains(&Stuff::Steel) {
-        out.push("steel: yield 235 MPa, 0.8 of it in bending, deflection span/250, columns by buckling with slenderness up to 150".to_string());
+        out.push("steel: yield 235 MPa, 0.8 of it in bending, deflection span/250, columns by buckling with slenderness up to 150; a beam under a drawn slab is taken as held sideways by it, every other one is limited to 0.8 of the elastic lateral buckling moment (warping left out) between the members that meet it".to_string());
     }
     if kinds.contains(&Stuff::Concrete) {
         out.push("concrete: cylinder strength 30 MPa, columns at 12 MPa on the gross section, beams M/(b d2) up to 4 MPa, V/(b d) up to 3 MPa, depth at least span/18".to_string());
     }
     if kinds.contains(&Stuff::Timber) {
-        out.push("timber: glulam of strength 24 MPa, 14.5 MPa in bending, deflection span/300, columns by buckling with slenderness up to 120".to_string());
+        out.push("timber: glulam, own cautious values for permanent load and cracks: 11 MPa bending, 10 MPa compression, 1.2 MPa shear; deflection span/300 without creep, columns by buckling with slenderness up to 120".to_string());
     }
     out
 }
@@ -55,6 +65,8 @@ pub(super) struct Demand {
     pub mk: f64,
     /// Deflection of a simple span the member has (frames with stiff knees: 0.6).
     pub bend: f64,
+    /// Length of a beam that nothing holds sideways, m; 0 under a slab.
+    pub free: f64,
 }
 
 /// How much of a section the demand uses and what governs; above 1 it does not pass.
@@ -74,6 +86,7 @@ pub(super) fn use_of(stuff: Stuff, s: &MemberShape, d: &Demand) -> (f64, &'stati
         ],
         (Stuff::Steel, false) => vec![
             (d.m / (w * FY * LTB), "bending"),
+            (lateral(&p, d), "lateral buckling"),
             (sag(E_STEEL, 250.0), "deflection"),
             (d.v / (shear_area(s) * FY / 3f64.sqrt()), "shear"),
             // stiff knees allow a shallower beam
@@ -87,7 +100,21 @@ pub(super) fn use_of(stuff: Stuff, s: &MemberShape, d: &Demand) -> (f64, &'stati
             (d.l / h / 28.0, "depth"),
         ],
         (Stuff::Concrete, true) => vec![
-            (d.n / (p.area * SIGMA_C) + d.m / (MU_C * b * h * h), "axial force"),
+            // a round section has 0.59 of the section modulus of the square around it
+            (
+                d.n / (p.area * SIGMA_C)
+                    + d.m
+                        / (MU_C
+                            * b
+                            * h
+                            * h
+                            * if matches!(s, MemberShape::Circle { .. }) {
+                                0.589
+                            } else {
+                                1.0
+                            }),
+                "axial force",
+            ),
             (d.l / b.min(h) / 20.0, "slenderness"),
         ],
         (Stuff::Concrete, false) => {
@@ -96,6 +123,17 @@ pub(super) fn use_of(stuff: Stuff, s: &MemberShape, d: &Demand) -> (f64, &'stati
         }
     };
     all.into_iter().fold((0.0, "nothing"), |a, x| if x.0 > a.0 { x } else { a })
+}
+
+/// The moment against 0.8 of the elastic critical moment of a uniformly bent beam held at its
+/// ends, warping left out (Timoshenko and Gere, Theory of Elastic Stability).
+fn lateral(p: &ddc_geom::section_props::SectionProps, d: &Demand) -> f64 {
+    if d.free <= 0.0 {
+        return 0.0;
+    }
+    let critical =
+        std::f64::consts::PI / d.free * (E_STEEL * p.iz.min(p.iy) * G_STEEL * p.j).max(0.0).sqrt();
+    d.m / (LTB * critical).max(1e-9)
 }
 
 /// Rankine: squash and Euler loads in series.
@@ -235,15 +273,68 @@ fn to(v: f64, step: f64) -> f64 {
     (up(v, step) * 1e6).round() / 1e6
 }
 
-/// Side and depth of a square pad for `n` kN on soil that bears `soil` kPa: the area with a tenth
-/// for the pad's own weight, the depth half of what it stands out beyond the column, 0.4 m least.
+/// Side and depth of a square pad for `n` kN (factored) on soil that bears `soil` kPa: the area
+/// with a tenth for the pad's own weight, the depth of [`pad_depth`].
 pub(super) fn pad(n: f64, soil: f64, column: f64) -> (f64, f64) {
-    let side = to((1.1 * n / soil).max(0.0).sqrt(), 0.1).max(to(column + 0.3, 0.1)).max(0.8);
-    (side, pad_depth(side, column))
+    let side = to((1.1 * n / soil).max(0.0).sqrt(), 0.1)
+        .max(to(column + 0.3, 0.1))
+        .max(0.8);
+    (side, pad_depth(side, column, n))
 }
 
-pub(super) fn pad_depth(side: f64, column: f64) -> f64 {
-    to(((side - column) / 4.0).max(0.4), 0.05)
+/// Half of what the pad stands out beyond the column, 0.4 m at least, and as much more as shear
+/// along a line and around the column ask for under `design` kN. Above [`DEEPEST`] the caller refuses.
+pub(super) fn pad_depth(side: f64, column: f64, design: f64) -> f64 {
+    let q = design / (side * side);
+    let out = ((side - column) / 2.0).max(0.0);
+    let holds = |d: f64| {
+        let line = q * (out - d).max(0.0) / d;
+        let around = (column + d).min(side);
+        let ring = q * (side * side - around * around) / (4.0 * around * d);
+        line <= TAU_LINE && ring <= TAU_RING
+    };
+    let least = to((out / 2.0).max(0.4), 0.05);
+    let h = (0..200)
+        .map(|k| least + 0.05 * k as f64)
+        .find(|h| holds(h - UNDER_D));
+    to(h.unwrap_or(least + 10.0), 0.05)
+}
+
+/// Depth of a pile cap under `design` kN on a column `column` wide, its piles at `piles` from the
+/// column axis, `w` by `b` in plan: `least` or as much more as the piles outside a line at the
+/// effective depth from the column, and outside a ring at half of it, ask for in shear.
+pub(super) fn cap_depth(
+    design: f64,
+    column: f64,
+    piles: &[(f64, f64)],
+    (w, b): (f64, f64),
+    least: f64,
+) -> Option<f64> {
+    let each = design / piles.len().max(1) as f64;
+    let holds = |d: f64| {
+        let line = |at: fn(&(f64, f64)) -> f64, across: f64| {
+            let past = |sign: f64| {
+                piles
+                    .iter()
+                    .filter(|p| at(p) * sign > column / 2.0 + d + 1e-9)
+                    .count() as f64
+            };
+            past(1.0).max(past(-1.0)) * each / (across * d)
+        };
+        let half = (column + d) / 2.0;
+        let outside = piles
+            .iter()
+            .filter(|p| p.0.abs() > half + 1e-9 || p.1.abs() > half + 1e-9)
+            .count() as f64;
+        line(|p| p.0, b) <= TAU_LINE
+            && line(|p| p.1, w) <= TAU_LINE
+            && outside * each / (8.0 * half * d) <= TAU_RING
+    };
+    (0..)
+        .map(|k| least + 0.05 * k as f64)
+        .take_while(|h| *h <= DEEPEST)
+        .find(|h| holds(h - UNDER_D - 0.02))
+        .map(|h| to(h, 0.05))
 }
 
 /// Peak over mean soil pressure under a footing `len` long with `loads` (distance from one end, kN).
@@ -263,7 +354,10 @@ pub(super) fn peak_factor(len: f64, loads: &[(f64, f64)]) -> f64 {
 /// Width and depth of a strip for `n` kN per metre under a wall `t` thick.
 pub(super) fn strip(n: f64, soil: f64, t: f64) -> (f64, f64) {
     let w = to(1.1 * n / soil, 0.1).max(to(t + 0.2, 0.1)).max(0.5);
-    (w, to(((w - t) / 2.0).max(0.4), 0.05))
+    // shear along a line at the effective depth from the wall: q (out - d) <= TAU_LINE d
+    let (q, out) = (n / w, (w - t) / 2.0);
+    let shear = q * out / (TAU_LINE + q) + UNDER_D;
+    (w, to(out.max(0.4).max(shear), 0.05))
 }
 
 /// Load one bored pile takes, kN: shaft 40 kPa and foot 1500 kPa, half of the sum.
@@ -493,7 +587,16 @@ mod tests {
 
     fn beam(l: f64, w: f64) -> Demand {
         let mk = w * l * l / 8.0;
-        Demand { column: false, l, m: 1.4 * mk, v: 1.4 * w * l / 2.0, n: 0.0, mk, bend: 1.0 }
+        Demand {
+            column: false,
+            l,
+            m: 1.4 * mk,
+            v: 1.4 * w * l / 2.0,
+            n: 0.0,
+            mk,
+            bend: 1.0,
+            free: 0.0,
+        }
     }
 
     #[test]
@@ -534,6 +637,56 @@ mod tests {
         assert_eq!(pile_grid(1300.0, 400.0), (2, 2));
         assert_eq!(pile_grid(3000.0, 400.0), (3, 3));
         assert!((pile_load(0.4, 12.0) - 395.8).abs() < 1.0, "{}", pile_load(0.4, 12.0));
+    }
+
+    #[test]
+    fn a_footing_under_a_heavy_load_is_as_deep_as_its_shear_asks() {
+        // 7100 kN on 500 kPa soil, 0.4 column: a 4.0 m pad, q = 443.75 kPa. At h = 1.45
+        // (d = 1.37) the ring of side 1.77 holds 700 x 4 x 1.77 x 1.37 = 6790 of
+        // 443.75 x (16 - 3.13) = 5710 kN, at h = 1.30 (d = 1.22, side 1.62) 5534 of 5935
+        let (side, h) = pad(7100.0, 500.0, 0.4);
+        assert_eq!(side, 4.0);
+        assert!((1.3..1.5).contains(&h) && h > 1.3, "{h}");
+        assert!(
+            pad_depth(4.3, 0.4, 60_000.0) > DEEPEST,
+            "past the deepest footing"
+        );
+        // two piles 0.6 m from the column: at d >= 0.4 both are inside the line at d from its
+        // face; the ring at d / 2 lets them in at d >= 0.8
+        let piles = [(-0.6, 0.0), (0.6, 0.0)];
+        let h = cap_depth(2800.0, 0.4, &piles, (2.0, 0.8), 0.6).unwrap();
+        // at d = 0.75 the ring of side 1.15 around the column leaves both piles out and
+        // holds 700 x 4 x 1.15 x 0.75 = 2415 of 2800 kN; at d = 0.80 both are inside it
+        assert!((h - 0.9).abs() < 1e-9, "{h}");
+        assert_eq!(
+            cap_depth(100.0, 0.4, &piles, (2.0, 0.8), 0.6),
+            Some(0.6),
+            "a light cap keeps its depth"
+        );
+    }
+
+    #[test]
+    fn timber_is_taken_cautiously() {
+        // 6 m, 10 kN/m: M = 63 kNm needs 5727 cm3 at 11 MPa, 4345 at 14.5: 140x560 to 200x440
+        let d = beam(6.0, 10.0);
+        let s = MemberShape::Rect { b: 0.14, h: 0.48 };
+        let (used, by) = use_of(Stuff::Timber, &s, &d);
+        assert!(
+            used > 1.0,
+            "{used} {by}: 140x480 has 5376 cm3 and carried it at 14.5 MPa"
+        );
+    }
+
+    #[test]
+    fn a_long_steel_beam_with_nothing_beside_it_buckles_sideways() {
+        let s = steel("IPE 360".into()).1;
+        let held = beam(6.0, 25.0);
+        let free = Demand { free: 6.0, ..held };
+        assert!(use_of(Stuff::Steel, &s, &held).0 <= 1.0);
+        // Iz 1043 cm4, J 37.3 cm4: Mcr = pi / 6 x sqrt(2190 x 30.2) = 135 kNm, 157.5 asked
+        let (used, by) = use_of(Stuff::Steel, &s, &free);
+        assert_eq!(by, "lateral buckling");
+        assert!((1.3..1.7).contains(&used), "{used}");
     }
 
     #[test]

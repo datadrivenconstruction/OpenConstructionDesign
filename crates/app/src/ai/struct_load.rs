@@ -450,18 +450,31 @@ struct Section {
     g: f64,
 }
 
+/// Own weight of a member, kN/m.
+pub(super) fn line_weight(shape: &MemberShape, material: &str) -> f64 {
+    let rho = match stuff(material) {
+        Stuff::Steel => 78.5,
+        Stuff::Concrete => 25.0,
+        Stuff::Timber => 5.0,
+    };
+    shape.area() * rho
+}
+
 fn sections(m: &Model) -> HashMap<i64, Section> {
     let mut out = HashMap::new();
     for (id, _, shape, mat) in m.member_types().unwrap_or_default() {
         let shape: MemberShape = shape;
         let (b, h) = shape.size();
         let stuff = stuff(&mat);
-        let rho = match stuff {
-            Stuff::Steel => 78.5,
-            Stuff::Concrete => 25.0,
-            Stuff::Timber => 5.0,
-        };
-        out.insert(id, Section { b, h, stuff, g: shape.area() * rho });
+        out.insert(
+            id,
+            Section {
+                b,
+                h,
+                stuff,
+                g: line_weight(&shape, &mat),
+            },
+        );
     }
     out
 }
@@ -490,9 +503,17 @@ fn unit_of(kind: Kind, b: &Bar, s: Section) -> Unit {
     }
 }
 
+/// Line weights, kN/m, of columns (`col`) and beams (`beam`) that are about to get heavier sections.
+pub(super) type Heavier = HashMap<(&'static str, i64), f64>;
+
 /// Units of the model, not yet resting on each other.
-fn units_of(m: &Model) -> Vec<Unit> {
-    let z: HashMap<i64, f64> = m.level_list().unwrap_or_default().into_iter().map(|l| (l.0, l.2)).collect();
+fn units_of(m: &Model, heavier: &Heavier) -> Vec<Unit> {
+    let z: HashMap<i64, f64> = m
+        .level_list()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|l| (l.0, l.2))
+        .collect();
     let lz = |id: i64| z.get(&id).copied().unwrap_or(0.0);
     let all = sections(m);
     let sec = |t: i64| all.get(&t).copied().unwrap_or(Section { b: 0.2, h: 0.2, stuff: Stuff::Steel, g: 0.5 });
@@ -514,7 +535,9 @@ fn units_of(m: &Model) -> Vec<Unit> {
     for (mut b, top, off) in cols {
         b.a.2 += lz(b.level);
         b.b.2 = lz(top) + off;
-        out.push(unit_of(Kind::Column, &b, sec(b.mtype)));
+        let mut s = sec(b.mtype);
+        s.g = heavier.get(&("col", b.id)).map_or(s.g, |g| g.max(s.g));
+        out.push(unit_of(Kind::Column, &b, s));
     }
     for (kind, sql) in [
         (Kind::Beam, "SELECT id, level, mtype, ax, ay, az, bx, by, bz, 0.0 FROM beam ORDER BY id"),
@@ -542,6 +565,8 @@ fn units_of(m: &Model) -> Vec<Unit> {
                 // two chords, the web and the gussets
                 s.h = height;
                 s.g *= 3.5;
+            } else {
+                s.g = heavier.get(&("beam", b.id)).map_or(s.g, |g| g.max(s.g));
             }
             out.push(unit_of(kind, &b, s));
         }
@@ -1250,7 +1275,11 @@ fn reactions(u: &Unit) -> Vec<(f64, f64)> {
 
 /// The load take-down of the whole model.
 pub(super) fn take_down(m: &Model, l: &Loads) -> TakeDown {
-    let mut units = units_of(m);
+    take_down_with(m, l, &Heavier::new())
+}
+
+pub(super) fn take_down_with(m: &Model, l: &Loads, heavier: &Heavier) -> TakeDown {
+    let mut units = units_of(m, heavier);
     join_chains(&mut units);
     rest(&mut units);
     let mut notes = vec![];

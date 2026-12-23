@@ -2,7 +2,7 @@
 "about.licenses.note": "d00a776a",
 "about.product": "67fdb56e",
 "ai.apply.parts": "925d8ad8",
-"ai.assumed.limits": "c37b4081",
+"ai.assumed.limits": "e902b58e",
 "ai.att.fix_corners": "77c6935a",
 "ai.att.fix_dims": "775615bb",
 "ai.att.fix_empty": "ddca652b",
@@ -5046,5 +5046,6 @@
 "xlsx_scope.cat_grids": "e2628331",
 "xlsx_scope.cat_roofs": "e2036ff8",
 "xlsx_scope.cat_stairs": "801d7859",
-"xlsx_scope.none": "44cde2d9"
+"xlsx_scope.none": "44cde2d9",
+ "ai.assumed.skipped": "4bf70cb1"
 }

@@ -4,5 +4,6 @@
  "ai.assumed.live": "užitné zatížení {v} kN/m²",
  "ai.assumed.roof": "střecha {v} kN/m²",
  "ai.assumed.prelim": "Bez zatížení větrem, zemětřesením a jeřábem. Předběžně, inženýr to musí zkontrolovat.",
- "ai.assumed.limits": "Zahrnuto: spojitost betonových nosníků, konzoly, osamělá břemena, třmínky na smyk, výztuž základové desky podle rozpětí a zatížení. Nezahrnuto: silně nestejná pole, špička momentu nad sloupem, protlačení, ohyb sloupů od nestejných polí nebo rámu, deska spojitá přes nosníky, tah v podporách, měkké nebo nestejnorodé podloží, stěny na desce. Musí ověřit statik. Neověřuje se ani: smyk patek v jednom směru, průhyb desek, vlastní tíha zvětšených nosníků."
+ "ai.assumed.limits": "Zahrnuto: spojitost betonových nosníků, konzoly, osamělá břemena, třmínky na smyk, výztuž základové desky podle rozpětí a zatížení. Nezahrnuto: silně nestejná pole, špička momentu nad sloupem, protlačení, ohyb sloupů od nestejných polí nebo rámu, deska spojitá přes nosníky, tah v podporách, měkké nebo nestejnorodé podloží, stěny na desce. Musí ověřit statik. Neověřuje se ani: smyk základové desky, průhyb desek, dotvarování dřeva, požár, stabilita proti větru, momenty v krajních a rohových sloupech. Bezprůvlakové desky na sloupech je třeba posoudit na protlačení.",
+ "ai.assumed.skipped": "Prvky přeskočené, protože už mají výztuž: {n}. Návrh ze starší verze může být příliš slabý: smažte starou výztuž a spusťte znovu."
 }
