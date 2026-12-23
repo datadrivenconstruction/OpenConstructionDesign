@@ -787,6 +787,7 @@ fn run_stamped(
 }
 
 fn run_steps(m: &mut Model, steps: &[ModelStep], src: Option<&ddc_model::ValueSrc>) -> Result<(), Error> {
+        let _probe = ddc_model::perf::span("probe.run_steps");
     let Some(src) = src else {
         return exec_all(m, steps);
     };

@@ -136,6 +136,7 @@ struct Laid {
 impl Model {
     /// The groups of every routed circuit, worked out once per model state.
     pub(crate) fn circuit_groups(&self) -> Result<Arc<Groups>, Error> {
+        let _probe = crate::perf::span("probe.circuit_groups");
         let (kept, key) = self.groups_at()?;
         if let Some(g) = kept {
             return Ok(g);
@@ -207,6 +208,7 @@ impl Model {
     /// they get thicker, so this ends within as many rounds as there are sections. A circuit no
     /// section holds stays, and its check says so.
     pub(super) fn size_planned(&self, build: &mut MepBuild) -> Result<(), Error> {
+        let _probe = crate::perf::span("probe.size_planned");
         let rules = self.cable_rules()?;
         let standard = self.elec_standard()?;
         let mut laid = Laid::default();

@@ -378,6 +378,7 @@ impl Model {
         if let Some(r) = kept.filter(|r| kept_holds(r, key)) {
             return Ok(r);
         }
+        let _read = crate::perf::span("probe.routes_read");
         let mut at_points = self.cable_points()?;
         let mut runs = vec![];
         for id in self.mep_runs(None)? {
@@ -457,6 +458,7 @@ impl Model {
 
     /// Findings that mean a broken network, for the `systems` only.
     fn follow_snapshot(&self, systems: &[i64]) -> Vec<(i64, MepIssue)> {
+        let _probe = crate::perf::span("probe.follow_snapshot");
         let Ok(ports) = self.component_ports(None) else {
             return vec![];
         };
@@ -729,6 +731,7 @@ impl Model {
 
     /// Those of `ports` a run end or a cable piece sits on, or that a system is linked to.
     fn joined_ports(&self, ports: Vec<WorldPort>) -> Result<Vec<WorldPort>, Error> {
+        let _probe = crate::perf::span("probe.joined_ports");
         let routes = self.routes()?;
         let ends = &routes.at;
         let sat_on = |p: V3| {
@@ -966,6 +969,7 @@ impl Model {
         comps: &[i64],
         f: impl FnOnce(&mut Model) -> Result<T, Error>,
     ) -> Result<T, Error> {
+        let _probe = crate::perf::span("probe.keep_joined");
         let mut comps = comps.to_vec();
         comps.sort_unstable();
         comps.dedup();

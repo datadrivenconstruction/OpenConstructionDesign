@@ -2468,6 +2468,7 @@ impl Model {
         storeys: &[(i64, Vec<(i64, String)>, i64, LayoutPart)],
         feeder: (&str, (f64, f64)),
     ) -> Result<(MepBuild, Vec<Result<RouteMetrics, Error>>), Error> {
+        let _probe = crate::perf::span("probe.plan_power");
         let (mut reqs, mut circuits) = (vec![], vec![]);
         for (panel, devices, level, part) in storeys {
             let hung = Some((feeder.0, feeder.1, true));

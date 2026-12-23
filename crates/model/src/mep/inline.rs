@@ -365,6 +365,7 @@ impl Model {
 
     /// Puts those of `comps` that lie on the axis of a run and belong in a line into that run.
     pub fn mep_seat_inline(&mut self, comps: &[i64]) -> Result<(), Error> {
+        let _probe = crate::perf::span("probe.seat_inline");
         if self.mep_runs(None)?.is_empty() {
             return Ok(());
         }
