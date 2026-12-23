@@ -1,0 +1,13 @@
+size 2400x1500
+open stadium.ddc
+run view.3d
+wait 2
+ui-mode minimal
+run view.style_realistic
+sky evening
+render preset=final sun=215/30
+cam -105,-135,85 0,4,4
+quiet
+frames 10
+wait 4
+shot stadium1.png
