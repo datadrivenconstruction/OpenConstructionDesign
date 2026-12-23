@@ -331,53 +331,128 @@ fn offer_slot() -> std::sync::MutexGuard<'static, ()> {
     held
 }
 
-/// An IFC of 24 walls imported into a project, then rewritten by its author with `gone` of
+/// An IFC of `total` walls imported into a project, then rewritten by its author with `gone` of
 /// them removed and two new ones: the project, the file and its folder.
-fn changed_source(tag: &str, gone: usize) -> (Editor, std::path::PathBuf, std::path::PathBuf) {
+fn changed_source(tag: &str, total: usize, gone: usize) -> (Editor, std::path::PathBuf, std::path::PathBuf) {
     let dir = std::env::temp_dir().join(format!("ddc_reimport_{tag}_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let ifc = dir.join("arch.ifc");
     let (mut author, ..) = editor();
     let level = author.level;
     let row = |author: &mut Editor, i: usize| add_wall(author, level, (0.0, 3.0 * i as f64), (5.0, 3.0 * i as f64));
-    let ids: Vec<i64> = (0..24).map(|i| row(&mut author, i)).collect();
+    let ids: Vec<i64> = (0..total).map(|i| row(&mut author, i)).collect();
     ddc_io::ifc::export_ifc_file(&author.model, &ifc, "arch.ifc", None).unwrap();
     let mut ed = Editor::new_in_memory().unwrap();
     ddc_io::ifc::import_ifc_path_ctl(&mut ed.model, &ifc, &ddc_io::job::Progress::new()).unwrap();
     ed.reload().unwrap();
-    assert_eq!(count(&ed.model, "wall"), 24);
+    assert_eq!(count(&ed.model, "wall"), total as i64);
     author.model.delete_walls(&ids[..gone]).unwrap();
     author.reload().unwrap();
-    row(&mut author, 30);
-    row(&mut author, 31);
+    row(&mut author, total + 6);
+    row(&mut author, total + 7);
     ddc_io::ifc::export_ifc_file(&author.model, &ifc, "arch.ifc", None).unwrap();
     (ed, ifc, dir)
 }
 
-/// The model asks a re-import to delete: what left the file waits on the card for the person's
-/// Apply, as any deletion of the assistant does, and the panel's own options stay.
-#[test]
-fn an_ai_reimport_deletes_nothing_before_the_person_applies() {
-    let _slot = offer_slot();
-    let (mut ed, _, dir) = changed_source("ask", 1);
-    let provider = ScriptedProvider::new(script(vec![tool("source_reimport", json!({"title": "Update", "delete_removed": true}))]));
-    let mut s = start(&mut ed, cfg(provider.clone()));
-    turn(&mut s, &mut ed, "re-import and remove what is gone", Mode::Propose);
-    let results = tool_results(&provider);
-    assert!(!results[0].1, "{results:?}");
-    let mut app = ddc_app::shell::EditorApp::new(ed, None, String::new());
-    app.src.keep_removed = true;
+/// The window's frames until the re-import it was offered has said how it ended.
+fn run_window(app: &mut ddc_app::shell::EditorApp) {
     let ctx = egui::Context::default();
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(120);
-    while count(&app.ed.model, "wall") == 24 && std::time::Instant::now() < until {
-        let _ = ctx.run(Default::default(), |c| ddc_app::source_watch::frame(&mut app, c));
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(180);
+    app.ed.status = None;
+    while app.ed.status.is_none() && std::time::Instant::now() < until {
+        let _ = ctx.run(Default::default(), |c| ddc_app::source_watch::frame(app, c));
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    assert_eq!(count(&app.ed.model, "wall"), 26, "the new walls arrive, the removed one waits for the person");
+    assert!(app.ed.status.is_some(), "the re-import did not end");
+}
+
+fn items_on_card(s: &ddc_app::ai::session::UiSession) -> usize {
+    s.plan().map_or(0, |p| p.items.len())
+}
+
+const WAITS: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// A session whose model asked to re-import with deletion, the turn over and the window not
+/// yet run.
+fn asked_to_delete(ed: &mut Editor) -> ddc_app::ai::session::UiSession {
+    let call = json!({"title": "Update", "delete_removed": true});
+    let provider = ScriptedProvider::new(script(vec![tool("source_reimport", call)]));
+    let mut s = start(ed, cfg(provider.clone()));
+    turn(&mut s, ed, "re-import and remove what is gone", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{results:?}");
+    s
+}
+
+/// The model asks a re-import to delete: what left the file waits on the card for the person's
+/// Apply, not before the re-import has landed, and the panel's own options stay.
+#[test]
+fn an_ai_reimport_deletes_nothing_before_the_person_applies() {
+    use ddc_app::ai::ask_level::{auto_apply_ok, AskLevel};
+    let _slot = offer_slot();
+    let (mut ed, _, dir) = changed_source("ask", 24, 1);
+    let mut s = asked_to_delete(&mut ed);
+    assert!(!s.can_apply() && !auto_apply_ok(&s, &ed, AskLevel::JustDo), "the new elements are not there yet");
+    let mut app = ddc_app::shell::EditorApp::new(ed, None, String::new());
+    app.src.keep_removed = true;
+    run_window(&mut app);
+    assert_eq!(count(&app.ed.model, "wall"), 26, "the new walls arrive, the removed one waits");
     assert!(app.src.keep_removed && !app.src.allow_mass, "the panel keeps the person's options");
-    assert!(s.wait_idle(&mut app.ed, std::time::Duration::from_secs(60)));
+    assert!(s.wait_idle(&mut app.ed, WAITS));
+    assert!(!auto_apply_ok(&s, &app.ed, AskLevel::Balanced), "a deletion waits for the person");
+    assert!(auto_apply_ok(&s, &app.ed, AskLevel::JustDo), "a small one as any deletion");
     apply_and_check(&mut s, &mut app.ed);
-    assert_eq!(count(&app.ed.model, "wall"), 25, "the person's Apply removes it");
+    assert_eq!(count(&app.ed.model, "wall"), 25);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Deleting and new elements belong together: a re-import that fails takes the deletion off
+/// the card.
+#[test]
+fn a_failed_ai_reimport_leaves_no_deletion_on_the_card() {
+    let _slot = offer_slot();
+    let (mut ed, ifc, dir) = changed_source("fail", 24, 1);
+    let mut s = asked_to_delete(&mut ed);
+    assert_eq!(items_on_card(&s), 1);
+    std::fs::remove_file(&ifc).unwrap();
+    let mut app = ddc_app::shell::EditorApp::new(ed, None, String::new());
+    run_window(&mut app);
+    assert!(s.wait_idle(&mut app.ed, WAITS));
+    assert_eq!(items_on_card(&s), 0, "the deletion leaves with the re-import");
+    assert_eq!(count(&app.ed.model, "wall"), 24);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Above the threshold the person is asked in every mode, "just do it" included.
+#[test]
+fn a_large_ai_reimport_deletion_is_asked_in_every_mode() {
+    use ddc_app::ai::ask_level::{auto_apply_ok, AskLevel};
+    let _slot = offer_slot();
+    let (mut ed, _, dir) = changed_source("large", 120, 55);
+    let mut s = asked_to_delete(&mut ed);
+    let mut app = ddc_app::shell::EditorApp::new(ed, None, String::new());
+    run_window(&mut app);
+    assert!(s.wait_idle(&mut app.ed, WAITS));
+    assert_eq!(items_on_card(&s), 1);
+    assert!(!s.can_apply() && !auto_apply_ok(&s, &app.ed, AskLevel::JustDo));
+    assert_eq!(count(&app.ed.model, "wall"), 122, "nothing is deleted");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A run without a window has nobody to read the file: nothing is queued and nothing starts.
+#[test]
+fn an_ai_reimport_without_a_window_is_refused() {
+    let _slot = offer_slot();
+    let (mut ed, _, dir) = changed_source("headless", 24, 1);
+    let call = json!({"title": "Update", "delete_removed": true});
+    let provider = ScriptedProvider::new(script(vec![tool("source_reimport", call)]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.set_run(false, Err(String::new()));
+    turn(&mut s, &mut ed, "re-import and remove what is gone", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(results[0].1 && results[0].0.contains("window"), "{results:?}");
+    assert_eq!(items_on_card(&s), 0);
+    assert!(ddc_app::source_watch::take_offer().is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -385,7 +460,7 @@ fn an_ai_reimport_deletes_nothing_before_the_person_applies() {
 #[test]
 fn an_ai_reimport_cannot_allow_its_own_mass_change() {
     let _slot = offer_slot();
-    let (mut ed, _, dir) = changed_source("mass", 20);
+    let (mut ed, _, dir) = changed_source("mass", 24, 20);
     let call = json!({"title": "Update", "delete_removed": true, "allow_mass_change": true});
     let provider = ScriptedProvider::new(script(vec![tool("source_reimport", call)]));
     let mut s = start(&mut ed, cfg(provider.clone()));

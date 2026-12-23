@@ -167,11 +167,14 @@ fn start_offer(a: &mut EditorApp) {
     if let Some(o) = take_offer() {
         if a.src.job_running() || a.src.watch.update.is_some() {
             a.ed.status = Some(a.sh.cat.t("src.status.busy"));
+            settled(o.item, false);
             return;
         }
         crate::source_ui::reimport_path(a, &o.path, &o.source);
         if a.src.job_running() || a.src.watch.update.is_some() {
-            a.src.assistant = Some(o.source);
+            a.src.assistant = Some((o.source, o.item));
+        } else {
+            settled(o.item, false);
         }
     }
 }
@@ -552,13 +555,31 @@ fn update(a: &mut EditorApp, source: &str) {
 pub struct ReimportOffer {
     pub path: PathBuf,
     pub source: String,
+    /// The card item that removes what the file no longer has: it may apply only once this
+    /// re-import has landed, and leaves the card if it does not.
+    pub item: Option<u32>,
 }
 
 static OFFER: Mutex<Option<ReimportOffer>> = Mutex::new(None);
 
 /// Called off the window's thread.
 pub(crate) fn offer(o: ReimportOffer) {
-    *OFFER.lock().unwrap_or_else(|e| e.into_inner()) = Some(o);
+    let old = OFFER.lock().unwrap_or_else(|e| e.into_inner()).replace(o);
+    // a re-import nobody will start
+    settled(old.and_then(|o| o.item), false);
+}
+
+/// `(card item, landed)` of finished re-imports, for the session that waits on them.
+static SETTLED: Mutex<Vec<(u32, bool)>> = Mutex::new(Vec::new());
+
+pub(crate) fn settled(item: Option<u32>, landed: bool) {
+    if let Some(i) = item {
+        SETTLED.lock().unwrap_or_else(|e| e.into_inner()).push((i, landed));
+    }
+}
+
+pub(crate) fn take_settled() -> Vec<(u32, bool)> {
+    std::mem::take(&mut *SETTLED.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
 pub fn take_offer() -> Option<ReimportOffer> {
@@ -594,9 +615,15 @@ fn poll_update(a: &mut EditorApp, ctx: &egui::Context) {
     };
     match job.poll() {
         Poll::Running => ctx.request_repaint_after(Duration::from_millis(100)),
-        Poll::Cancelled => a.src.watch.update = None,
+        Poll::Cancelled => {
+            if let Some((_, source)) = a.src.watch.update.take() {
+                a.src.settle(&source, false);
+            }
+        }
         Poll::Failed(e) => {
-            a.src.watch.update = None;
+            if let Some((_, source)) = a.src.watch.update.take() {
+                a.src.settle(&source, false);
+            }
             a.ed.status = Some(a.sh.cat.tf("src.status.failed", &[("error", &e)]));
         }
         Poll::Done(pl) => {
@@ -609,7 +636,7 @@ fn poll_update(a: &mut EditorApp, ctx: &egui::Context) {
 }
 
 fn apply_update(a: &mut EditorApp, pl: Arc<ddc_io::ifc::Plan>, source: &str) {
-    let policy = a.src.take_policy(source);
+    let policy = a.src.policy_for(source);
     let out: Arc<Mutex<Option<ddc_io::ifc::ImportReport>>> = Arc::default();
     let o = out.clone();
     let f = OpFn(Arc::new(move |m: &mut Model| {
@@ -620,7 +647,9 @@ fn apply_update(a: &mut EditorApp, pl: Arc<ddc_io::ifc::Plan>, source: &str) {
         }
         Ok(())
     }));
-    match a.ed.run_op(f) {
+    let ran = a.ed.run_op(f);
+    a.src.settle(source, ran.is_ok());
+    match ran {
         Ok(()) => {
             let r = out
                 .lock()
@@ -839,7 +868,7 @@ END-ISO-10303-21;";
     #[test]
     fn an_offered_reimport_of_another_format_goes_to_its_reader_module() {
         let mut app = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, String::new());
-        let o = |p: &str| ReimportOffer { path: p.into(), source: "s".into() };
+        let o = |p: &str| ReimportOffer { path: p.into(), source: "s".into(), item: None };
         offer(o("dir/site.xyz"));
         start_offer(&mut app);
         assert!(app.src.watch.update.is_none(), "an .xyz is not read as IFC");
