@@ -4,7 +4,7 @@
 //! it, the full part; axes and reference planes are one pinned part. Sizes of a part not yet
 //! loaded are upper bounds. The geometry is quantised and carries no properties.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
 
 use ddc_render::viewfile::{Error, ReadAt, ViewFile};
@@ -34,17 +34,25 @@ fn bounds(scene: &Scene) -> Aabb {
     b
 }
 
-fn part_of(scene: Scene, held: Held) -> Part {
-    let mut elements: Vec<(ElementId, Aabb)> = scene
-        .meshes
-        .iter()
-        .zip(scene.boxes())
-        .map(|(m, b)| (m.element, *b))
-        .collect();
-    for g in &scene.instanced {
-        elements.extend(g.inst.iter().map(|i| (i.element, g.world_bounds(i))));
+fn part_of(scene: Scene, stamp: u64, held: Held) -> Part {
+    // one entry per element: its bodies and placements share a box
+    let mut boxes: BTreeMap<ElementId, Aabb> = BTreeMap::new();
+    let mut add = |e: ElementId, b: &Aabb| {
+        if !b.is_empty() {
+            boxes.entry(e).or_insert(Aabb::EMPTY).union(b);
+        }
+    };
+    for (m, b) in scene.meshes.iter().zip(scene.boxes()) {
+        add(m.element, b);
     }
+    for g in &scene.instanced {
+        for i in &g.inst {
+            add(i.element, &g.world_bounds(i));
+        }
+    }
+    let elements = boxes.into_iter().collect();
     Part {
+        stamp,
         meshes: scene.meshes,
         instanced: scene.instanced,
         cats: scene.cats,
@@ -135,24 +143,21 @@ impl<S: ReadAt + Send + Sync> ViewSource<S> {
 }
 
 impl<S: ReadAt + Send + Sync> SceneSource for ViewSource<S> {
-    fn info(&self) -> SourceInfo {
+    fn info(&self) -> Result<SourceInfo, SourceError> {
         let mut all = bounds(&self.file.base());
         for c in &self.file.chunks {
             all.union(&c.bounds);
         }
-        SourceInfo {
+        Ok(SourceInfo {
             origin: [0.0; 3],
             bounds: all,
             elements: self.index().len() as u64,
-        }
+        })
     }
 
-    fn parts(&self) -> Vec<PartInfo> {
-        (0..=2 * self.chunks()).filter_map(|i| self.info_of(PartId(i))).collect()
-    }
-
-    fn revision(&self) -> u64 {
-        self.file.key()
+    // a view file never changes under its source, so the revision stays 0
+    fn parts(&self) -> Result<Vec<PartInfo>, SourceError> {
+        Ok((0..=2 * self.chunks()).filter_map(|i| self.info_of(PartId(i))).collect())
     }
 
     fn load(
@@ -168,18 +173,19 @@ impl<S: ReadAt + Send + Sync> SceneSource for ViewSource<S> {
                 if w.cancel.is_cancelled() {
                     return Err(SourceError::Cancelled);
                 }
-                let need = self.info_of(w.part).ok_or(SourceError::NotFound)?.bytes;
+                let info = self.info_of(w.part).ok_or(SourceError::NotFound)?;
+                let need = info.bytes;
                 let held = budget.try_hold(need).ok_or(SourceError::OverBudget {
                     need,
                     free: budget.limit().saturating_sub(budget.used()),
                 })?;
-                Ok(part_of(self.read(w.part)?, held))
+                Ok(part_of(self.read(w.part)?, info.stamp, held))
             })();
             sink(w.part, part);
         }
     }
 
-    fn parts_of(&self, element: ElementId) -> Vec<PartId> {
+    fn parts_of(&self, element: ElementId) -> Result<Vec<PartId>, SourceError> {
         let n = self.chunks();
         let mut out: Vec<PartId> = self
             .index()
@@ -191,7 +197,7 @@ impl<S: ReadAt + Send + Sync> SceneSource for ViewSource<S> {
         if self.file.base().meshes.iter().any(|m| m.element == element) {
             out.push(PINNED);
         }
-        out
+        Ok(out)
     }
 }
 
@@ -223,7 +229,7 @@ mod tests {
     #[test]
     fn every_part_loads_and_the_full_one_replaces_its_boxes() {
         let s = source(encode(&Scene::shared(vec![tri(1, 0.0), tri(2, 500.0)]), 9));
-        let parts = s.parts();
+        let parts = s.parts().unwrap();
         assert_eq!(parts.len(), 5);
         assert!(parts[0].pinned && parts[0].stand_in.is_none());
         for p in parts.iter().filter(|p| !p.overview) {
@@ -234,10 +240,11 @@ mod tests {
         let got = all(&s, &budget, &wants);
         assert_eq!(got.len(), 5);
         assert!(budget.used() > 0);
-        let full = s.parts_of(2);
+        let full = s.parts_of(2).unwrap();
         assert_eq!(full.len(), 1);
         let part = got.iter().find(|g| g.0 == full[0]).unwrap().1.as_ref().unwrap();
         assert_eq!((part.elements.len(), part.elements[0].0), (1, 2));
+        assert_eq!(part.stamp, parts.iter().find(|p| p.id == full[0]).unwrap().stamp);
         drop(got);
         assert_eq!(budget.used(), 0);
     }
@@ -248,7 +255,7 @@ mod tests {
         // the first section after the header is the chunk geometry
         bytes[70] ^= 1;
         let s = source(bytes);
-        let parts = s.parts();
+        let parts = s.parts().unwrap();
         let stop = Cancel::new();
         stop.cancel();
         let wants = [
