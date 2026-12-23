@@ -593,7 +593,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         }
         var proj: array<Proj, 3>;
         var count = 1u;
-        let curved = (i.tag & 0xF0008000u) == 0x8000u && !cross_face;
+        let curved = false;
         // the axis is known in the world, whatever frame the element has
         let d = i.world.xy - i.face.yz;
         var radial = 0.0;
@@ -697,7 +697,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     }
 
     // water with ripples set in the view: level tops only, the slope replaces the picture's relief
-    wet = wet && u.live.y > 0.0 && n.z > 0.9;
+    wet = wet && u.live.y > 2.0 && n.z > 0.9;
     if (wet) {
         let w = ripple(i.world.xy, max(length(dp_x), length(dp_y)));
         n = normalize(vec3<f32>(-w.xy * u.live.y, 1.0));

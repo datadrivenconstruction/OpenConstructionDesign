@@ -285,7 +285,7 @@ fn haze(c: vec3<f32>, dist: f32, z: f32) -> vec3<f32> {
         res = mix(res, u.sky[1].xyz, clamp(f, 0.0, 0.5));
     }
     let sigma = u.sky[0].w;
-    if (sigma > 0.0) {
+    if (sigma > 1.0) {
         // exponential fog integrated along the ray from the eye, in closed form
         let h = max(u.sky[2].w, 0.1);
         let a = max(u.eye.z - u.view.w, 0.0) / h;
