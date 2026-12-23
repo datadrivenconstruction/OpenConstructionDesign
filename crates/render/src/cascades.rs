@@ -69,8 +69,8 @@ pub fn box_distance(p: Vec3, min: Vec3, max: Vec3) -> f32 {
 }
 
 /// The near cascades of a view: far eye distance of each of the first `n - 1` and the corners of
-/// its slice, `None` where nothing of `content` (the model and its shadows) lies in it. The
-/// distances start at the model box, so an overall view spends no cascade on the air before it.
+/// its slice, `None` where nothing of `content` (the model and its shadows) lies in it. In an
+/// overall view the distances start at the model box, so no cascade is spent on the air before it.
 pub fn near_slices(
     inv_vp: &Mat4,
     eye: Vec3,
@@ -79,7 +79,11 @@ pub fn near_slices(
     far: f32,
     n: usize,
 ) -> Vec<(f32, Option<[Vec3; 8]>)> {
-    let near = box_distance(eye, model.0, model.1).max(far * 1e-3).max(0.05);
+    // Close to the model the splits start at the eye: its box reaches nearer than anything seen,
+    // and a later start widens the first cascade. The ramp keeps a zoom from jumping.
+    let dist = box_distance(eye, model.0, model.1);
+    let t = ((dist / far.max(1e-3) - 0.1) / 0.4).clamp(0.0, 1.0);
+    let near = (dist * t * t * (3.0 - 2.0 * t)).max(far * 1e-3).max(0.05);
     let mut d0 = near;
     split_far(near, far, n, 0.8)
         .into_iter()
@@ -175,6 +179,18 @@ mod tests {
         assert!(away.iter().all(|c| c.1.is_none()), "{away:?}");
         assert_eq!(box_distance(Vec3::ZERO, min, max), 0.0);
         assert!(near_slices(&vp(Vec3::ZERO), eye, (min, max), (min, max), far, 1).is_empty());
+    }
+
+    #[test]
+    fn beside_the_model_the_first_cascade_starts_at_the_eye() {
+        // 14 m above a floor 190 m long: the box is 10 m off, a twelfth of the far end
+        let (min, max) = (Vec3::new(-40.0, -20.0, 0.0), Vec3::new(150.0, 20.0, 4.2));
+        let eye = Vec3::new(9.0, 0.0, 14.4);
+        let proj = Mat4::perspective_infinite_reverse_rh(0.8, 1.5, 0.1);
+        let vp = (proj * Mat4::look_at_rh(eye, Vec3::new(35.0, 0.0, 0.0), Vec3::Z)).inverse();
+        let s = near_slices(&vp, eye, (min, max), (min, max), 142.0, 2);
+        assert!(s[0].0 > 15.0 && s[0].0 < 20.0, "{}", s[0].0);
+        assert!(s[0].1.is_some());
     }
 
     #[test]
