@@ -15,7 +15,7 @@ use super::rows::sql_rows;
 use super::session::{Core, Done};
 use super::struct_brace::{core, stiffen, Found};
 use super::struct_cross::clear;
-use super::struct_load::{hull, inside, layers_of, ring_area, take_down, Kind, Loads, TakeDown, Unit};
+use super::struct_load::{at_plan, hull, layers_of, ring_area, take_down, Kind, Loads, TakeDown, Unit};
 use super::struct_size as size;
 use crate::tools::structx::{brace_spec, BRACE_SNAP, CONCRETE};
 use ddc_ai::registry::{CmdError, ErrorCode};
@@ -369,7 +369,7 @@ fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f
         let flat = level.is_none_or(|l| l == u.level) && u.pts.iter().all(|p| (p.2 - z).abs() < 0.01);
         let centred = u.ids.iter().all(|id| m.beam(*id).is_ok_and(|b| b.zjust == Just::Center));
         let mid = u.at(u.len() / 2.0);
-        let on_it = td.decks.iter().filter(|d| flat && centred && d.slab.is_some() && (d.by.contains(&i) || inside(&d.rings, (mid.0, mid.1))));
+        let on_it = td.decks.iter().filter(|d| flat && centred && d.slab.is_some() && (d.by.contains(&i) || at_plan(&d.rings, (mid.0, mid.1), 0.05)));
         on_it.map(|d| (d.top, d.top - d.thick)).find(|(top, low)| z <= *top && z + u.h / 2.0 >= low - 0.08)
     };
     for (i, u) in td.units.iter().enumerate().filter(|(_, u)| u.kind == Kind::Beam && !u.on.is_empty()) {
@@ -566,7 +566,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
         let a = u.at(u.len() / 2.0);
         let p = (a.0, a.1);
         let hosted = if u.kind == Kind::Column { padded.contains(&u.ids[0]) || on_strip(p) } else { strung.contains(&u.ids[0]) };
-        hosted || slabs.iter().any(|r| inside(std::slice::from_ref(r), p))
+        hosted || slabs.iter().any(|r| at_plan(std::slice::from_ref(r), p, 0.05))
     };
     let all = td.bases();
     let bases: Vec<&Unit> = all.iter().copied().filter(|u| !founded(u)).collect();
@@ -969,7 +969,7 @@ fn foundation_bars(
             continue;
         }
         let a = ring_area(&s.ring);
-        let on: Vec<f64> = td.bases().iter().filter(|u| inside(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1))).map(|u| u.total()).collect();
+        let on: Vec<f64> = td.bases().iter().filter(|u| at_plan(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1), 0.05)).map(|u| u.total()).collect();
         let span2 = a / on.len().max(1) as f64;
         let w = on.iter().sum::<f64>() * f / a.max(0.1);
         let (mm, sp) = size::mesh(size::steel_for(w * span2 / 10.0, s.thickness - 0.07).max(0.0015 * s.thickness));
