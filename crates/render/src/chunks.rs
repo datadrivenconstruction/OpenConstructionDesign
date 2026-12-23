@@ -57,6 +57,9 @@ pub struct Instanced {
     /// Own render source (a linked project): never baked into cell chunks shared with other
     /// groups, so an edit elsewhere never rebuilds its vertices.
     pub own: bool,
+    /// Bodies the renderer shared by itself: drawn by the rule of a mesh chunk, so none is left
+    /// out or boxed for its own size where a single body would not be.
+    pub whole: bool,
     /// Bounds cache; public only so `Instanced { inst, ..g }` works in other crates.
     #[doc(hidden)]
     pub placed: PlacedCache,
@@ -121,6 +124,7 @@ impl Instanced {
             approx: 0.0,
             screen: vec![],
             own: false,
+            whole: false,
             placed: PlacedCache::default(),
         }
     }
@@ -756,6 +760,7 @@ enum Src {
         rows: Arc<Vec<[f32; 16]>>,
         centers: Arc<Vec<Vec3>>,
         group: u64,
+        whole: bool,
     },
 }
 
@@ -1813,6 +1818,7 @@ impl Chunks {
                         rows: part.rows.clone(),
                         centers: part.centers.clone(),
                         group: g.key,
+                        whole: g.whole,
                     },
                     gpu: None,
                     gpu_stamp: 0,
@@ -2158,7 +2164,7 @@ impl Chunks {
             let is_hot = !self.hot.is_empty() && self.hot.contains(&i);
             let dist = ((c.bounds.min + c.bounds.max) * 0.5).distance_squared(eye);
             let denied = self.denied.contains(&c.key);
-            let instanced = matches!(c.src, Src::Inst { .. });
+            let instanced = matches!(c.src, Src::Inst { whole: false, .. });
             let box_ok = box_allowed(
                 c.glass,
                 size,
@@ -2203,7 +2209,7 @@ impl Chunks {
                     }
                 },
                 Src::Inst {
-                    proto, rows, group, ..
+                    proto, rows, group, whole, ..
                 } => {
                     let Some(p) = self.protos.get(proto) else {
                         continue;
@@ -2218,6 +2224,8 @@ impl Chunks {
                     }
                     let detail = if is_hot {
                         Detail::Level(0)
+                    } else if *whole {
+                        perf::mesh_detail(size, c.glass, lean, moving, &cfg)
                     } else if !p.screen.is_empty() {
                         Detail::Level(perf::screen_level(&p.screen, per_m * p.diag))
                     } else if !big {

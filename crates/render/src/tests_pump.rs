@@ -125,3 +125,82 @@ fn equal_bodies_take_one_mesh_on_the_gpu() {
     assert!(one * 4 < apart, "{one} B against {apart} B");
     assert!(one_chunks <= apart_chunks + 1, "{one_chunks} chunks against {apart_chunks}");
 }
+
+/// 900 posts of three boxes; `apart` moves a vertex no triangle uses, so no two are equal.
+fn posts(apart: bool) -> Scene {
+    Scene::new(
+        (0..900u32)
+            .map(|e| {
+                let at = Vec3::new((e % 30) as f32 * 0.4, (e / 30) as f32 * 0.4, 0.0);
+                let mut out = SceneMesh { element: e, tag: 0, positions: vec![], triangles: vec![] };
+                for i in 0..3 {
+                    let min = at + Vec3::new(0.08 * i as f32, 0.0, 0.0);
+                    let b = box_mesh(&Aabb { min, max: min + Vec3::new(0.05, 0.05, 1.0) }, e, 0);
+                    let base = out.positions.len() as u32;
+                    out.positions.extend(b.positions);
+                    out.triangles.extend(b.triangles.iter().map(|t| t.map(|v| v + base)));
+                }
+                let z = if apart { 0.001 * e as f32 } else { 0.0 };
+                out.positions.push((at + Vec3::new(0.02, 0.02, z)).to_array());
+                out
+            })
+            .collect(),
+    )
+}
+
+/// Sharing a mesh changes nothing of what is seen, near or far.
+#[test]
+fn shared_bodies_look_like_single_ones_near_and_far() {
+    let look = crate::headless::Look::default();
+    for distance in [4.0f32, 60.0, 600.0] {
+        let cam = crate::camera::OrbitCamera {
+            target: Vec3::new(6.0, 6.0, 0.5),
+            distance,
+            scene_radius: 20.0,
+            ..Default::default()
+        };
+        let draw = |apart| crate::headless::render_rgba(&posts(apart), &cam, (640, 480), &look);
+        let (one, each) = match (draw(false), draw(true)) {
+            (Ok(a), Ok(b)) => (a, b),
+            (Err(e), _) | (_, Err(e)) => return crate::reveal_export::gpu_skipped(&e),
+        };
+        let background = |p: &[u8], rgba: &[u8]| p == &rgba[..4];
+        let drawn = |i: &crate::headless::Image| i.rgba.chunks(4).filter(|p| !background(p, &i.rgba)).count();
+        let differ = one
+            .rgba
+            .chunks(4)
+            .zip(each.rgba.chunks(4))
+            .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 32))
+            .count();
+        println!("distance {distance}: {differ} px differ, {} against {} drawn", drawn(&one), drawn(&each));
+        assert!(drawn(&one) * 100 >= drawn(&each) * 98, "distance {distance}: something vanished");
+        assert!(differ * 200 <= 640 * 480, "distance {distance}: {differ} px differ");
+    }
+}
+
+/// While the camera moves over a large model a shared body is skipped and boxed only where a
+/// chunk of single bodies would be.
+#[test]
+fn shared_bodies_are_not_dropped_for_their_size() {
+    let Some(rig) = device() else { return };
+    let frame = |apart: bool, far: f32| {
+        let mut c = Chunks::default();
+        c.cfg.big_tris = 0;
+        c.cfg.sync_tris = u64::MAX;
+        c.sync(&rig.device, &posts(apart));
+        let eye = Vec3::new(-far, 6.0, 1.0);
+        let vp = Mat4::perspective_infinite_reverse_rh(1.0, 1.0, 0.1)
+            * Mat4::look_at_rh(eye, Vec3::new(6.0, 6.0, 0.5), Vec3::Z);
+        c.cull(vp, (1000, 1000), eye, None);
+        c.pump(&rig.device, &rig.queue);
+        c.cull(vp, (1000, 1000), eye, None);
+        let s = c.frame_stats();
+        (s.lod_skipped, s.drawn + s.boxes)
+    };
+    for far in [5.0, 100.0, 1500.0] {
+        let (one, each) = (frame(false, far), frame(true, far));
+        println!("{far} m: (skipped, shown) shared {one:?}, single {each:?}");
+        assert_eq!(one.0 > 0, each.0 > 0, "{far} m");
+        assert_eq!(one.1 > 0, each.1 > 0, "{far} m");
+    }
+}

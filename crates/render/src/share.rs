@@ -164,7 +164,9 @@ impl Sharer {
                     triangles: first.triangles.clone(),
                 })
             });
-            groups.push(Instanced::shared(shape.key, proto.clone(), shape.inst.clone()));
+            let mut group = Instanced::shared(shape.key, proto.clone(), shape.inst.clone());
+            group.whole = true;
+            groups.push(group);
             cats.push(cat);
         }
         let mut out = Scene::from_parts(meshes, boxes).with_instanced(groups).with_cats(cats);
