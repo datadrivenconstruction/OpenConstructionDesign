@@ -1157,6 +1157,9 @@ const DERIVED: &[&str] = &[
     "struct_issue",
 ];
 
+/// What a written copy says about its file, not about the model: checksums, writer stamp, seal.
+const FILE_KEYS: &str = "'content_checksum','content_checksum_v2','writer_stamp','finite_seal'";
+
 fn same_attached(db: &Connection) -> Result<bool, Error> {
     let tables = |schema: &str| -> Result<BTreeSet<String>, Error> {
         let log = |t: &String| matches!(t.as_str(), "op" | "ai_audit") || t.starts_with("sqlite_");
@@ -1169,7 +1172,11 @@ fn same_attached(db: &Connection) -> Result<bool, Error> {
             let side = if now.contains(t) { "main" } else { ALIAS };
             yes(format!("SELECT NOT EXISTS(SELECT 1 FROM {side}.\"{t}\")"))?
         } else {
-            let (a, b) = (format!("main.\"{t}\""), format!("{ALIAS}.\"{t}\""));
+            let rows = |side: &str| match t.as_str() {
+                "meta" => format!("(SELECT * FROM {side}.meta WHERE key NOT IN ({FILE_KEYS}))"),
+                _ => format!("{side}.\"{t}\""),
+            };
+            let (a, b) = (rows("main"), rows(ALIAS));
             yes(format!("SELECT (SELECT count(*) FROM {a}) = (SELECT count(*) FROM {b})"))?
                 && yes(format!("SELECT NOT EXISTS(SELECT * FROM {a} EXCEPT SELECT * FROM {b})"))?
                 && yes(format!("SELECT NOT EXISTS(SELECT * FROM {b} EXCEPT SELECT * FROM {a})"))?
@@ -1480,9 +1487,9 @@ impl Table {
         };
         let rid = if no_rowid { "0" } else { "rowid" };
         let only = if name == "meta" {
-            " WHERE key NOT IN ('schema_version','project_uid')"
+            format!(" WHERE key NOT IN ('schema_version','project_uid',{FILE_KEYS})")
         } else {
-            ""
+            String::new()
         };
         let sel = |s: &str, l: String| format!("SELECT {rid},{l} FROM {s}.{}{only}", quote(name));
         let empty = format!("SELECT 0{} WHERE 0", ",NULL".repeat(cols.len()));
