@@ -1,0 +1,11 @@
+[
+{"tool":"delete_elements","args":{"target":{"filter":"category=roof"},"title":"Keep one layer"}},
+{"tool":"delete_elements","args":{"target":{"filter":"category=window"},"title":"Keep one layer"}},
+{"tool":"delete_elements","args":{"target":{"filter":"category=door"},"title":"Keep one layer"}},
+{"tool":"delete_elements","args":{"target":{"filter":"category=comp"},"title":"Keep one layer"}},
+{"tool":"delete_elements","args":{"target":{"filter":"category=mep"},"title":"Keep one layer"}},
+{"tool":"delete_elements","args":{"target":{"filter":"category=room"},"title":"Keep one layer"}},
+{"tool":"delete_elements","args":{"target":{"filter":"category=railing"},"title":"Keep one layer"}},
+{"tool":"delete_elements","args":{"target":{"filter":"type~Exterior"},"title":"Keep one layer"}},
+{"tool":"delete_elements","args":{"target":{"filter":"type~Partition"},"title":"Keep one layer"}}
+]
