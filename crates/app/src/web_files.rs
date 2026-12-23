@@ -466,7 +466,7 @@ mod tests {
                 // the browser build writes over the next frames
                 settle(a);
                 let said = a.ed.status.clone().unwrap_or_default();
-                assert_eq!(said.ends_with(a.sh.cat.t("data_export.render_scene.left_out")), noted, "{id}: {said}");
+                assert_eq!(said.ends_with(&a.sh.cat.t("data_export.render_scene.left_out")), noted, "{id}: {said}");
             });
         }
     }
