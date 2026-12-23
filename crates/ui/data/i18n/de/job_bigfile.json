@@ -14,6 +14,7 @@
  "job.redo_reimport": "ein großer Import wird für Wiederholen nicht aufbewahrt: Datei erneut importieren",
  "job.cancel": "Abbrechen",
  "job.cancelled": "Abgebrochen, Modell unverändert",
+ "job.memory.stopped": "Import angehalten: Der freie Arbeitsspeicher wurde knapp. Das Projekt ist unverändert. Schließen Sie andere Programme und versuchen Sie es erneut.",
  "job.failed": "Fehlgeschlagen",
  "job.retry": "Wiederholen",
  "job.state.failed": "Fehlgeschlagen",

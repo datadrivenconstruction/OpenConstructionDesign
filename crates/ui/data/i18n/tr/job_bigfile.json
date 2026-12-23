@@ -14,6 +14,7 @@
  "job.redo_reimport": "büyük içe aktarma yinelemek için saklanmaz: dosyayı yeniden içe aktarın",
  "job.cancel": "İptal",
  "job.cancelled": "İptal edildi, model değişmedi",
+ "job.memory.stopped": "İçe aktarma durduruldu: boş bellek azaldı. Proje değişmedi. Diğer programları kapatıp yeniden deneyin.",
  "job.failed": "Başarısız",
  "job.retry": "Yeniden dene",
  "job.state.failed": "Başarısız",

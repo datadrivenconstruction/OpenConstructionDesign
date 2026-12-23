@@ -14,6 +14,7 @@
  "job.redo_reimport": "velik uvoz se ne čuva za ponovi: uvezite datoteku ponovno",
  "job.cancel": "Odustani",
  "job.cancelled": "Otkazano, model nepromijenjen",
+ "job.memory.stopped": "Uvoz je zaustavljen: slobodne memorije bilo je premalo. Projekt je nepromijenjen. Zatvorite druge programe i pokušajte ponovno.",
  "job.failed": "Neuspjelo",
  "job.retry": "Pokušaj ponovno",
  "job.state.failed": "Neuspjelo",
