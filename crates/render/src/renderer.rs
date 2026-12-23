@@ -1006,7 +1006,8 @@ pub struct Renderer {
     tex_seen: u64,
     anchor_seen: u64,
     /// Meshes of the last scene whose round bodies are not yet looked for.
-    round_src: Vec<std::sync::Arc<crate::scene::SceneMesh>>,
+    round_src: Option<(Vec<std::sync::Arc<crate::scene::SceneMesh>>, Vec<crate::chunks::Instanced>)>,
+    round_cache: crate::round::RoundCache,
     /// Point clouds: the points of the next frame and their GPU copy.
     points_next: Option<crate::points::PointFrame>,
     points: crate::points::PointPass,
@@ -1437,7 +1438,8 @@ impl Renderer {
             tex,
             tex_seen: 0,
             anchor_seen: 0,
-            round_src: scene.meshes.clone(),
+            round_src: Some((scene.meshes.clone(), scene.instanced.clone())),
+            round_cache: Default::default(),
             points_next: None,
             points: crate::points::PointPass::new(),
             cut: {
@@ -1727,7 +1729,7 @@ impl Renderer {
     /// New scene: only chunks with changed content are uploaded to the GPU.
     pub fn set_scene(&mut self, device: &wgpu::Device, scene: &Scene) {
         self.chunks.sync(device, scene);
-        self.round_src = scene.meshes.clone();
+        self.round_src = Some((scene.meshes.clone(), scene.instanced.clone()));
         self.cut.set(device, &scene.cut_lines);
         self.bounds = scene.bounds;
         self.grade = scene.grade();
@@ -2283,8 +2285,8 @@ impl Renderer {
         }
         let tex_on = tex_on && self.tex.layers > 0;
         // looked for only once pictures are shown: other styles pay nothing
-        if tex_on && !self.round_src.is_empty() {
-            let rounds = crate::round::rounds(&std::mem::take(&mut self.round_src));
+        if let Some((meshes, instanced)) = self.round_src.take_if(|_| tex_on) {
+            let rounds = self.round_cache.find(&meshes, &instanced);
             if self.tex.set_rounds(device, queue, &rounds) {
                 self.unrest();
             }

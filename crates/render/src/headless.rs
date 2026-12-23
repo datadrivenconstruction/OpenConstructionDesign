@@ -2288,6 +2288,102 @@ mod tests {
         assert!(wrong.is_empty(), "white and black where the arc puts them: {wrong:?}");
     }
 
+    /// A turned picture still closes round a column: at the back of the atan seam and beside it
+    /// every point shows what the whole number of repeats says.
+    #[test]
+    fn a_turned_picture_closes_round_a_column() {
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let (radius, tile, turn) = (1.5_f32, 0.8_f32, 30.0_f32.to_radians());
+        let pic = TexLayer::from_image(2, 1, &[255, 255, 255, 255, 0, 0, 0, 255], tile, 30.0, 0.9).unwrap();
+        publish(TextureSet { layers: vec![pic], faces: vec![None] });
+        let n = 64u32;
+        let mut m = SceneMesh { element: 5, tag: with_layer(crate::scene::TAG_PANEL, 0), ..Default::default() };
+        for k in 0..n {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            m.positions.extend([[radius * a.cos(), radius * a.sin(), 0.0], [radius * a.cos(), radius * a.sin(), 3.0]]);
+            let (p, q) = (2 * k, 2 * ((k + 1) % n));
+            m.triangles.extend([[p, q, q + 1], [p, q + 1, p + 1]]);
+        }
+        let s = Scene::new(vec![m]);
+        // the eye looks at the angle where atan2 jumps
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 1.5), yaw: std::f32::consts::PI, pitch: 0.0, distance: 6.0, scene_radius: 3.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (512, 512)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+        let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+        publish(TextureSet::default());
+        let vp = cam.view_proj(1.0);
+        let round = std::f32::consts::TAU * radius / tile;
+        let (mx, _) = ((round * turn.cos()).round(), (round * turn.sin()).round());
+        let (mut wrong, mut seen) = (vec![], [0, 0]);
+        for zi in 0..5 {
+            let z = 0.9 + 0.3 * zi as f32;
+            for step in -100..=100 {
+                let off = step as f32 * 0.01;
+                let a = std::f32::consts::PI + off;
+                let theta = if off > 0.0 { a - std::f32::consts::TAU } else { a };
+                let u = (theta / std::f32::consts::TAU * mx - turn.sin() * z / tile).rem_euclid(1.0);
+                // only well inside a stripe
+                if (u - 0.25).abs() > 0.1 && (u - 0.75).abs() > 0.1 {
+                    continue;
+                }
+                let c = vp * Vec3::new(radius * a.cos(), radius * a.sin(), z).extend(1.0);
+                let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 512.0) as usize, ((0.5 - c.y / c.w * 0.5) * 512.0) as usize);
+                let lum: i32 = (0..3).map(|k| i32::from(px[(y * 512 + x) * 4 + k])).sum();
+                seen[usize::from(off > 0.0)] += 1;
+                if (u < 0.5) != (lum > 200) {
+                    wrong.push((off, z, u, lum));
+                }
+            }
+        }
+        assert!(seen[0] > 40 && seen[1] > 40, "both sides of the seam: {seen:?}");
+        assert!(wrong.len() * 50 < seen[0] + seen[1], "{} of {:?} off: {:?}", wrong.len(), seen, &wrong[..wrong.len().min(8)]);
+    }
+
+    /// A flat face of a mesh that also has a rounded part is drawn exactly as on its own.
+    #[test]
+    fn a_partly_rounded_mesh_draws_its_flat_faces_as_before() {
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        publish(TextureSet { layers: vec![TexLayer::builtin("brick", None, 0.0).unwrap()], faces: vec![None] });
+        let tag = with_layer(crate::scene::TAG_PANEL, 0);
+        // a slope of 45 degrees, where blending by normal and projecting along the fall differ
+        let slope = SceneMesh {
+            element: 1,
+            tag,
+            positions: vec![[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [4.0, 3.0, 3.0], [0.0, 3.0, 3.0]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let mut tube = SceneMesh { element: 1, tag, ..Default::default() };
+        let n = 24u32;
+        for k in 0..n {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            tube.positions.extend([[6.0 + a.cos(), a.sin(), 0.0], [6.0 + a.cos(), a.sin(), 2.0]]);
+            let (p, q) = (2 * k, 2 * ((k + 1) % n));
+            tube.triangles.extend([[p, q, q + 1], [p, q + 1, p + 1]]);
+        }
+        let mut both = slope.clone();
+        let base = both.positions.len() as u32;
+        both.positions.extend(&tube.positions);
+        both.triangles.extend(tube.triangles.iter().map(|t| t.map(|i| i + base)));
+        let cam = OrbitCamera { target: Vec3::new(3.5, 1.5, 1.2), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.6, distance: 9.0, scene_radius: 6.0, ..Default::default() };
+        let mut shots = vec![];
+        for meshes in [vec![both], vec![slope, tube]] {
+            let mut v = match Views::new(&Scene::new(meshes), 1, (256, 256)) {
+                Ok(v) => v,
+                Err(e) => return gpu_skipped(&e),
+            };
+            v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+            shots.push(v.frame(std::slice::from_ref(&cam)).remove(0));
+        }
+        publish(TextureSet::default());
+        let off = shots[0].chunks(4).zip(shots[1].chunks(4)).filter(|(a, b)| a != b).count();
+        assert_eq!(off, 0, "pixels differ from the same faces held apart");
+    }
+
     /// Walls of two layers with a window each and wooden posts, all textured: what the finished
     /// reveals and the grain cost. Returns the scene and the frames of the walls.
     fn walled_street() -> (Scene, Vec<(u32, [f32; 3], f32)>) {

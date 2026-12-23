@@ -241,16 +241,24 @@ fn box_proj(a: u32, p: vec3<f32>, qx: vec3<f32>, qy: vec3<f32>, w: f32) -> Proj 
     return Proj(su, surface_uv(qx, n), surface_uv(qy, n), surface_axis(n, 0u), surface_axis(n, 1u), su, w);
 }
 
-// Round the body by arc and height, a whole number of tiles round it, so it closes without a
-// seam (at a rotation of a quarter turn too). `d` from the axis to the point, horizontal.
-fn arc_proj(d: vec2<f32>, p: vec3<f32>, qx: vec3<f32>, qy: vec3<f32>, radius: f32, per_m: f32, out: f32, w: f32) -> Proj {
+// Round the body by arc and height. The picture's step once round is taken to the nearest whole
+// number of repeats along both of its sides, so it closes without a seam however it is turned.
+// `d` from the axis to the point, horizontal; `par` the layer's row (1/scale, cos, sin).
+fn arc_proj(d: vec2<f32>, p: vec3<f32>, qx: vec3<f32>, qy: vec3<f32>, radius: f32, par: vec4<f32>, out: f32, w: f32) -> Proj {
     let rho = max(length(d), 1e-4);
     let t = vec2<f32>(-d.y, d.x) / rho * out;
-    let girth = max(floor(6.2831853 * radius * per_m + 0.5), 1.0) / per_m;
-    let turn = girth / 6.2831853;
-    let su = vec2<f32>(atan2(d.y, d.x) * out * turn, p.z);
-    let sx = vec2<f32>(dot(qx.xy, t) / rho * turn, qx.z);
-    let sy = vec2<f32>(dot(qy.xy, t) / rho * turn, qy.z);
+    let rot = mat2x2<f32>(par.y, par.z, -par.z, par.y);
+    let round_once = rot * vec2<f32>(6.2831853 * radius * par.x, 0.0);
+    var m = floor(round_once + vec2<f32>(0.5));
+    // a body thinner than one tile still takes one
+    if (m.x == 0.0 && m.y == 0.0) {
+        if (abs(round_once.x) >= abs(round_once.y)) { m.x = sign(round_once.x); } else { m.y = sign(round_once.y); }
+    }
+    // metres of surface coordinate per radian: what the turn and scale of the layer make `m` of
+    let k = transpose(rot) * m / (6.2831853 * par.x);
+    let su = k * (atan2(d.y, d.x) * out) + vec2<f32>(0.0, p.z);
+    let sx = k * (dot(qx.xy, t) / rho) + vec2<f32>(0.0, qx.z);
+    let sy = k * (dot(qy.xy, t) / rho) + vec2<f32>(0.0, qy.z);
     // the drifts of tone must close round the body: read them by place, not by arc
     return Proj(su, sx, sy, vec3<f32>(t, 0.0), vec3<f32>(0.0, 0.0, 1.0), vec2<f32>(p.x + 0.7 * p.y, p.z), w);
 }
@@ -583,7 +591,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
             let m = max(h, v);
             let ws = share(h, m);
             let wt = share(v, m);
-            proj[0] = arc_proj(d, i.world, dp_x, dp_y, i.face.x, par.x, sign(radial), ws / (ws + wt));
+            proj[0] = arc_proj(d, i.world, dp_x, dp_y, i.face.x, par, sign(radial), ws / (ws + wt));
             if (wt > 0.0) {
                 proj[1] = box_proj(2u, i.world, dp_x, dp_y, wt / (ws + wt));
                 count = 2u;

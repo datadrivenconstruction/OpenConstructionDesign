@@ -4,6 +4,7 @@
 //! faces: the realistic style wraps a picture round them by arc and height instead of projecting
 //! it from the sides. Any source of the mesh counts, no element kind is asked.
 
+use crate::chunks::Instanced;
 use crate::scene::SceneMesh;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -21,101 +22,142 @@ const RADIUS_SPREAD: f64 = 2.0;
 /// Narrower arcs leave the axis badly defined (about 9 degrees).
 const MIN_TURN: f64 = 0.002;
 
-/// A horizontal edge of a side face: its middle and the face's horizontal unit normal. The line
-/// through the one along the other passes through the axis of a body of revolution.
-fn side_edges(m: &SceneMesh, f: &mut impl FnMut([f64; 2], [f64; 2])) {
-    for t in &m.triangles {
+/// Horizontal edges of the rounded side faces: their middles and the face's horizontal unit
+/// normal. The line through the one along the other passes through the axis of a body of
+/// revolution. Flat faces (end caps, the shared sides of the prisms of an arc wall) say nothing.
+fn side_edges(m: &SceneMesh, out: &mut Vec<([f64; 2], [f64; 2])>) {
+    let Some(ns) = crate::shade::corner_normals(m) else { return };
+    for (t, cn) in m.triangles.iter().zip(&ns) {
+        if !crate::shade::is_smoothed(&m.positions, t, cn) {
+            continue;
+        }
         let [a, b, c] = t.map(|i| m.positions[i as usize].map(f64::from));
         let (u, v) = ([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [c[0] - a[0], c[1] - a[1], c[2] - a[2]]);
         let n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
         let flat = n[0].hypot(n[1]);
-        // caps and near-flat tops say nothing about the axis
+        // near-flat tops say nothing about the axis
         if flat <= 0.3 * flat.hypot(n[2]) || flat < 1e-12 {
             continue;
         }
         let dir = [n[0] / flat, n[1] / flat];
         for (p, q) in [(a, b), (b, c), (c, a)] {
             if (p[2] - q[2]).abs() < 1e-4 && (p[0] - q[0]).hypot(p[1] - q[1]) > 1e-4 {
-                f([(p[0] + q[0]) * 0.5, (p[1] + q[1]) * 0.5], dir);
+                out.push(([(p[0] + q[0]) * 0.5, (p[1] + q[1]) * 0.5], dir));
             }
         }
     }
 }
 
-/// Least squares of the axis, coordinates taken from the first edge so far-off models keep precision.
-#[derive(Default)]
-struct Fit {
-    from: Option<[f64; 2]>,
-    xx: f64,
-    xy: f64,
-    yy: f64,
-    bx: f64,
-    by: f64,
+/// Axis and radius of the body made of these meshes, by least squares; `None` when the rounded
+/// faces do not turn about one upright axis.
+fn fit(element: u32, meshes: &[Arc<SceneMesh>]) -> Option<Round> {
+    let mut edges = vec![];
+    for m in meshes {
+        side_edges(m, &mut edges);
+    }
+    // coordinates from the first edge, so far-off models keep precision
+    let o = edges.first()?.0;
+    let (mut xx, mut xy, mut yy, mut bx, mut by) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    for (mid, n) in &edges {
+        let (ax, ay) = (n[1], -n[0]);
+        let r = ax * (mid[0] - o[0]) + ay * (mid[1] - o[1]);
+        (xx, xy, yy, bx, by) = (xx + ax * ax, xy + ax * ay, yy + ay * ay, bx + ax * r, by + ay * r);
+    }
+    let (det, tr) = (xx * yy - xy * xy, xx + yy);
+    if det <= MIN_TURN * tr * tr {
+        return None;
+    }
+    let c = [o[0] + (bx * yy - by * xy) / det, o[1] + (by * xx - bx * xy) / det];
+    let (mut lo, mut hi, mut sum) = (f64::MAX, 0.0f64, 0.0);
+    for (mid, n) in &edges {
+        let d = [mid[0] - c[0], mid[1] - c[1]];
+        let r = d[0].hypot(d[1]);
+        if (d[0] * n[1] - d[1] * n[0]).abs() > 0.02 * r + 2e-3 {
+            return None;
+        }
+        (lo, hi, sum) = (lo.min(r), hi.max(r), sum + r);
+    }
+    (lo > 1e-3 && hi <= lo * RADIUS_SPREAD).then_some(Round {
+        element,
+        axis: [c[0] as f32, c[1] as f32],
+        radius: (sum / edges.len() as f64) as f32,
+    })
 }
 
-/// Axes of the elements that are upright bodies of revolution, sorted by element number.
-pub fn rounds(meshes: &[Arc<SceneMesh>]) -> Vec<Round> {
-    // only plain faces are shaded smooth (`shade::corner_normals`)
-    let takes = |m: &&Arc<SceneMesh>| m.tag & 0xF000_0000 == 0 && m.tag != crate::scene::TAG_GLASS && m.triangles.len() >= 8;
-    let mut fits: HashMap<u32, Fit> = HashMap::new();
-    for m in meshes.iter().filter(takes) {
-        let fit = fits.entry(m.element).or_default();
-        side_edges(m, &mut |mid, n| {
-            let o = *fit.from.get_or_insert(mid);
-            let (ax, ay) = (n[1], -n[0]);
-            let r = ax * (mid[0] - o[0]) + ay * (mid[1] - o[1]);
-            fit.xx += ax * ax;
-            fit.xy += ax * ay;
-            fit.yy += ay * ay;
-            fit.bx += ax * r;
-            fit.by += ay * r;
-        });
-    }
-    // centre, smallest and largest distance, their sum and count; `None` once an edge misses
-    type Seen = ([f64; 2], f64, f64, f64, u32);
-    let mut seen: HashMap<u32, Option<Seen>> = fits
-        .into_iter()
-        .filter_map(|(e, f)| {
-            let o = f.from?;
-            let (det, tr) = (f.xx * f.yy - f.xy * f.xy, f.xx + f.yy);
-            (det > MIN_TURN * tr * tr).then(|| {
-                let c = [o[0] + (f.bx * f.yy - f.by * f.xy) / det, o[1] + (f.by * f.xx - f.bx * f.xy) / det];
-                (e, Some((c, f64::MAX, 0.0, 0.0, 0)))
-            })
-        })
-        .collect();
-    for m in meshes.iter().filter(takes) {
-        let Some(slot) = seen.get_mut(&m.element) else { continue };
-        side_edges(m, &mut |mid, n| {
-            let Some((c, lo, hi, sum, k)) = slot.as_mut() else { return };
-            let d = [mid[0] - c[0], mid[1] - c[1]];
-            let r = d[0].hypot(d[1]);
-            if (d[0] * n[1] - d[1] * n[0]).abs() > 0.02 * r + 2e-3 {
-                *slot = None;
-                return;
+/// The axis of a placed body; `None` when the placement tips it over or stretches it unevenly.
+fn place(r: Round, m: &glam::Mat4, element: u32) -> Option<Round> {
+    let (x, y, z) = (m.x_axis.truncate(), m.y_axis.truncate(), m.z_axis.truncate());
+    let k = x.length();
+    let upright = z.truncate().length() <= 1e-4 * z.length();
+    (upright && k > 0.0 && (y.length() - k).abs() <= 1e-3 * k).then(|| {
+        let c = m.transform_point3(glam::Vec3::new(r.axis[0], r.axis[1], 0.0));
+        Round { element, axis: [c.x, c.y], radius: r.radius * k }
+    })
+}
+
+/// What was fitted before: an edit walks the triangles of the changed elements only.
+#[derive(Default)]
+pub struct RoundCache {
+    /// By element: the meshes it was fitted from (held, so an address is not reused) and the result.
+    elements: HashMap<u32, (Vec<Arc<SceneMesh>>, Option<Round>)>,
+    /// The same for the prototypes of repeated bodies, by address.
+    protos: HashMap<usize, (Arc<SceneMesh>, Option<Round>)>,
+    /// Bodies whose triangles were walked so far.
+    pub fitted: u64,
+}
+
+impl RoundCache {
+    /// Axes of the elements that are upright bodies of revolution, sorted by element number.
+    pub fn find(&mut self, meshes: &[Arc<SceneMesh>], instanced: &[Instanced]) -> Vec<Round> {
+        // only plain faces are shaded smooth (`shade::corner_normals`)
+        let takes = |m: &SceneMesh| m.tag & 0xF000_0000 == 0 && m.tag != crate::scene::TAG_GLASS && m.triangles.len() >= 8;
+        let mut parts: HashMap<u32, Vec<Arc<SceneMesh>>> = HashMap::new();
+        for m in meshes.iter().filter(|m| takes(m)) {
+            parts.entry(m.element).or_default().push(m.clone());
+        }
+        let mut out = vec![];
+        let mut next = HashMap::with_capacity(parts.len());
+        for (element, list) in parts {
+            let found = match self.elements.get(&element) {
+                Some((old, r)) if old.len() == list.len() && old.iter().zip(&list).all(|(a, b)| Arc::ptr_eq(a, b)) => *r,
+                _ => {
+                    self.fitted += 1;
+                    fit(element, &list)
+                }
+            };
+            out.extend(found);
+            next.insert(element, (list, found));
+        }
+        self.elements = next;
+        let mut protos = HashMap::new();
+        for g in instanced.iter().filter(|g| takes(&g.proto)) {
+            let k = Arc::as_ptr(&g.proto) as usize;
+            let found = match self.protos.get(&k).or_else(|| protos.get(&k)) {
+                Some((_, r)) => *r,
+                None => {
+                    self.fitted += 1;
+                    fit(0, std::slice::from_ref(&g.proto))
+                }
+            };
+            protos.insert(k, (g.proto.clone(), found));
+            if let Some(r) = found {
+                out.extend(g.inst.iter().filter_map(|i| place(r, &i.m, i.element)));
             }
-            (*lo, *hi, *sum, *k) = (lo.min(r), hi.max(r), *sum + r, *k + 1);
-        });
+        }
+        self.protos = protos;
+        out.sort_unstable_by_key(|r| r.element);
+        out.dedup_by_key(|r| r.element);
+        out
     }
-    let mut out: Vec<Round> = seen
-        .into_iter()
-        .filter_map(|(element, s)| {
-            let (c, lo, hi, sum, k) = s?;
-            let radius = sum / f64::from(k.max(1));
-            (k > 0 && lo > 1e-3 && hi <= lo * RADIUS_SPREAD).then_some(Round {
-                element,
-                axis: [c[0] as f32, c[1] as f32],
-                radius: radius as f32,
-            })
-        })
-        .collect();
-    out.sort_unstable_by_key(|r| r.element);
-    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn rounds(meshes: &[Arc<SceneMesh>]) -> Vec<Round> {
+        RoundCache::default().find(meshes, &[])
+    }
 
     /// A tube of `n` facets turned through `sweep` radians about (`cx`, `cy`), radius from `r0` to `r1`.
     fn tube(element: u32, (cx, cy): (f32, f32), (r0, r1): (f32, f32), sweep: f32, n: usize) -> Arc<SceneMesh> {
@@ -161,5 +203,58 @@ mod tests {
         // a cone from 3 m to 0.5 m would squeeze the picture
         let cone = tube(4, (0.0, 0.0), (3.0, 0.5), std::f32::consts::TAU, 16);
         assert!(rounds(&[wall, Arc::new(lying), cone]).is_empty());
+    }
+
+    /// An arc wall as the scene builds it: closed prisms side by side, then its two ends.
+    #[test]
+    fn an_arc_wall_of_prisms_is_round() {
+        let mut m = SceneMesh { element: 9, tag: 1, ..Default::default() };
+        let at = |r: f32, k: usize, z: f32| {
+            let a = 0.1 * k as f32;
+            [3.0 + r * a.cos(), -2.0 + r * a.sin(), z]
+        };
+        for k in 0..8 {
+            let o = m.positions.len() as u32;
+            for (r, j) in [(4.0, k), (4.3, k), (4.3, k + 1), (4.0, k + 1)] {
+                m.positions.extend([at(r, j, 0.0), at(r, j, 3.0)]);
+            }
+            // outer, inner, the two joints, top and bottom
+            for [a, b, c, d] in [[2, 4, 5, 3], [6, 0, 1, 7], [0, 2, 3, 1], [4, 6, 7, 5], [1, 3, 5, 7], [0, 6, 4, 2]] {
+                m.triangles.extend([[o + a, o + b, o + c], [o + a, o + c, o + d]]);
+            }
+        }
+        let got = rounds(&[Arc::new(m)]);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!((got[0].axis[0] - 3.0).abs() < 0.02 && (got[0].axis[1] + 2.0).abs() < 0.02, "{got:?}");
+        assert!(got[0].radius > 3.9 && got[0].radius < 4.4, "{got:?}");
+    }
+
+    #[test]
+    fn only_changed_bodies_are_walked_again() {
+        let tau = std::f32::consts::TAU;
+        let (a, b) = (tube(1, (0.0, 0.0), (1.0, 1.0), tau, 24), tube(2, (5.0, 0.0), (1.0, 1.0), tau, 24));
+        let mut cache = RoundCache::default();
+        assert_eq!(cache.find(&[a.clone(), b.clone()], &[]).len(), 2);
+        assert_eq!(cache.fitted, 2);
+        cache.find(&[a.clone(), b], &[]);
+        assert_eq!(cache.fitted, 2, "nothing changed");
+        let moved = tube(2, (6.0, 0.0), (1.0, 1.0), tau, 24);
+        let got = cache.find(&[a, moved], &[]);
+        assert_eq!(cache.fitted, 3, "one body changed");
+        assert!((got[1].axis[0] - 6.0).abs() < 0.01, "{got:?}");
+    }
+
+    #[test]
+    fn repeated_columns_are_round_where_they_stand() {
+        let proto = tube(0, (0.0, 0.0), (0.5, 0.5), std::f32::consts::TAU, 24);
+        let inst = vec![
+            crate::chunks::Inst { m: glam::Mat4::from_translation(glam::Vec3::new(10.0, 3.0, 0.0)), element: 4 },
+            crate::chunks::Inst { m: glam::Mat4::from_rotation_x(1.0), element: 5 },
+        ];
+        let g = Instanced::new(1, proto, inst);
+        let got = RoundCache::default().find(&[], &[g]);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].element, 4);
+        assert!((got[0].axis[0] - 10.0).abs() < 0.01 && (got[0].radius - 0.5).abs() < 0.02, "{got:?}");
     }
 }
