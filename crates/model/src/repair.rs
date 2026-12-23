@@ -71,8 +71,16 @@ const REMOVERS: &[(&str, Remover)] = &[
 ];
 
 /// Things that go with their host but are never left out on their own; counted for the report.
-const HOSTED: &[&str] =
-    &["rebar", "tag", "anno", "panel_system", "shell_elem", "skylight", "soffit", "sweep"];
+const HOSTED: &[&str] = &[
+    "rebar",
+    "tag",
+    "anno",
+    "panel_system",
+    "shell_elem",
+    "skylight",
+    "soffit",
+    "sweep",
+];
 
 fn remover(table: &str) -> Option<Remover> {
     REMOVERS.iter().find(|r| r.0 == table).map(|r| r.1)
@@ -106,9 +114,15 @@ fn bad_values(db: &Connection) -> Result<Vec<Bad>, Error> {
             }
             let sql = format!("SELECT rowid FROM {} WHERE {cond}", quoted(&table));
             // views and tables without a rowid cannot be scanned, as at open
-            let Ok(mut st) = db.prepare(&sql) else { continue };
+            let Ok(mut st) = db.prepare(&sql) else {
+                continue;
+            };
             for row in st.query_map([], |r| r.get(0))? {
-                out.push(Bad { table: table.clone(), row: row?, column: column.clone() });
+                out.push(Bad {
+                    table: table.clone(),
+                    row: row?,
+                    column: column.clone(),
+                });
             }
         }
     }
@@ -141,7 +155,12 @@ fn affected(db: &Connection) -> Result<Vec<Affected>, Error> {
     }
     Ok(by
         .into_iter()
-        .map(|((table, id), (columns, removable))| Affected { table, id, columns, removable })
+        .map(|((table, id), (columns, removable))| Affected {
+            table,
+            id,
+            columns,
+            removable,
+        })
         .collect())
 }
 
@@ -159,14 +178,19 @@ fn counts(db: &Connection) -> BTreeMap<&'static str, i64> {
         .map(|r| r.0)
         .chain(HOSTED.iter().copied())
         .filter_map(|t| {
-            let n = db.query_row(&format!("SELECT count(*) FROM {}", quoted(t)), [], |r| r.get(0));
+            let n = db.query_row(&format!("SELECT count(*) FROM {}", quoted(t)), [], |r| {
+                r.get(0)
+            });
             n.ok().map(|n| (t, n))
         })
         .collect()
 }
 
 fn there(db: &Connection, table: &str, id: i64) -> Result<bool, Error> {
-    let sql = format!("SELECT EXISTS(SELECT 1 FROM {} WHERE rowid = ?1)", quoted(table));
+    let sql = format!(
+        "SELECT EXISTS(SELECT 1 FROM {} WHERE rowid = ?1)",
+        quoted(table)
+    );
     Ok(db.query_row(&sql, [id], |r| r.get(0))?)
 }
 
@@ -175,7 +199,11 @@ fn there(db: &Connection, table: &str, id: i64) -> Result<bool, Error> {
 fn neutralise(db: &Connection) -> Result<(), Error> {
     for b in bad_values(db)? {
         if element(db, &b).2 {
-            let sql = format!("UPDATE {} SET {} = 1.0 WHERE rowid = ?1", quoted(&b.table), quoted(&b.column));
+            let sql = format!(
+                "UPDATE {} SET {} = 1.0 WHERE rowid = ?1",
+                quoted(&b.table),
+                quoted(&b.column)
+            );
             db.execute(&sql, [b.row])?;
         }
     }
@@ -198,7 +226,10 @@ fn restore_pins(db: &Connection) -> Result<(), Error> {
     for (kind, id) in pins {
         // a kind that is not the name of a table of elements keeps its pin
         if remover(&kind).is_some() && !there(db, &kind, id)? {
-            db.execute("DELETE FROM el_pin WHERE kind = ?1 AND ref = ?2", rusqlite::params![kind, id])?;
+            db.execute(
+                "DELETE FROM el_pin WHERE kind = ?1 AND ref = ?2",
+                rusqlite::params![kind, id],
+            )?;
         }
     }
     Ok(())
@@ -206,7 +237,11 @@ fn restore_pins(db: &Connection) -> Result<(), Error> {
 
 fn missing_required(db: &Connection) -> Result<Option<Bad>, Error> {
     for b in bad_values(db)? {
-        let sql = format!("SELECT typeof({}) = 'null' FROM {} WHERE rowid = ?1", quoted(&b.column), quoted(&b.table));
+        let sql = format!(
+            "SELECT typeof({}) = 'null' FROM {} WHERE rowid = ?1",
+            quoted(&b.column),
+            quoted(&b.table)
+        );
         if db.query_row(&sql, [b.row], |r| r.get::<_, bool>(0))? {
             return Ok(Some(b));
         }
@@ -217,7 +252,10 @@ fn missing_required(db: &Connection) -> Result<Option<Bad>, Error> {
 fn same_file(a: &Path, b: &Path) -> bool {
     let full = |p: &Path| -> Option<PathBuf> {
         p.canonicalize().ok().or_else(|| {
-            let dir = p.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+            let dir = p
+                .parent()
+                .filter(|d| !d.as_os_str().is_empty())
+                .unwrap_or(Path::new("."));
             Some(dir.canonicalize().ok()?.join(p.file_name()?))
         })
     };
@@ -255,7 +293,10 @@ pub fn save_repaired_copy(
     crate::probe_project(src)?;
     let work = Work::new();
     crate::project::private_copy(src, &work.0, on_step)?;
-    let w = work.0.to_str().ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
+    let w = work
+        .0
+        .to_str()
+        .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
     let list = {
         let db = Connection::open(&work.0)?;
         let list = affected(&db)?;
@@ -271,8 +312,9 @@ pub fn save_repaired_copy(
         for a in list.iter().filter(|a| a.removable && a.table == *table) {
             // an element removed before may have taken this one along
             if there(m.sql(), table, a.id)? {
-                delete(&mut m, a.id)
-                    .map_err(|e| Error::Invalid(format!("{table} {} cannot be left out: {e}", a.id)))?;
+                delete(&mut m, a.id).map_err(|e| {
+                    Error::Invalid(format!("{table} {} cannot be left out: {e}", a.id))
+                })?;
             }
             done.removed.push((a.table.clone(), a.id));
         }
@@ -322,7 +364,13 @@ mod tests {
             let mut m = Model::open(":memory:").unwrap();
             let lv = m.add_level("L1", 0.0).unwrap();
             let t = m
-                .add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }])
+                .add_wall_type(
+                    "w",
+                    &[LayerSpec {
+                        material: "brick".into(),
+                        thickness: 0.2,
+                    }],
+                )
                 .unwrap();
             let mut wall = |y: f64| {
                 let w = m
@@ -360,9 +408,11 @@ mod tests {
 
     fn wall_row(p: &Path, id: i64) -> [f64; 5] {
         let db = Connection::open(p).unwrap();
-        db.query_row("SELECT ax, ay, bx, by, height FROM wall WHERE id = ?1", [id], |r| {
-            Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?])
-        })
+        db.query_row(
+            "SELECT ax, ay, bx, by, height FROM wall WHERE id = ?1",
+            [id],
+            |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?]),
+        )
         .unwrap()
     }
 
@@ -371,22 +421,42 @@ mod tests {
         let (src, dst) = (d.join("a.ddc"), d.join("b.ddc"));
         let (bad, good) = project(&src);
         let kept = wall_row(&src, good);
-        Connection::open(&src).unwrap().execute(poison, [bad]).unwrap();
-        assert!(Model::open(src.to_str().unwrap()).is_err(), "the guard refuses the file");
+        Connection::open(&src)
+            .unwrap()
+            .execute(poison, [bad])
+            .unwrap();
+        assert!(
+            Model::open(src.to_str().unwrap()).is_err(),
+            "the guard refuses the file"
+        );
         let bytes = std::fs::read(&src).unwrap();
 
         let found = affected_elements(&src).unwrap();
-        let wall = found.iter().find(|a| a.table == "wall" && a.id == bad).expect("the wall is named");
-        assert!(wall.removable && wall.columns.contains(&"wall.bx".to_string()), "{wall:?}");
+        let wall = found
+            .iter()
+            .find(|a| a.table == "wall" && a.id == bad)
+            .expect("the wall is named");
+        assert!(
+            wall.removable && wall.columns.contains(&"wall.bx".to_string()),
+            "{wall:?}"
+        );
 
         let done = save_repaired_copy(&src, &dst, &mut go).unwrap();
         assert_eq!(done.removed, vec![("wall".to_string(), bad)]);
         assert_eq!(done.also_removed, vec![("opening".to_string(), 1)]);
         assert!(done.left.is_empty(), "{:?}", done.left);
-        assert_eq!(std::fs::read(&src).unwrap(), bytes, "the original is not touched");
+        assert_eq!(
+            std::fs::read(&src).unwrap(),
+            bytes,
+            "the original is not touched"
+        );
 
         let m = Model::open(dst.to_str().unwrap()).expect("the copy passes the strict guard");
-        let n = |t: &str| -> i64 { m.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap() };
+        let n = |t: &str| -> i64 {
+            m.sql()
+                .query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0))
+                .unwrap()
+        };
         assert_eq!((n("wall"), n("opening"), n("op")), (1, 1, 0));
         drop(m);
         assert_eq!(wall_row(&dst, good), kept, "no other geometry changes");
@@ -414,16 +484,27 @@ mod tests {
             let db = Connection::open(&src).unwrap();
             db.execute_batch("PRAGMA writable_schema=ON").unwrap();
             let n = db
-                .execute("UPDATE sqlite_master SET sql = replace(sql, ?1, ?2) WHERE name = 'wall'", [from, to])
+                .execute(
+                    "UPDATE sqlite_master SET sql = replace(sql, ?1, ?2) WHERE name = 'wall'",
+                    [from, to],
+                )
                 .unwrap();
             assert_eq!(n, 1);
         };
         schema("bx REAL NOT NULL", "bx REAL");
-        Connection::open(&src).unwrap().execute("UPDATE wall SET bx = NULL WHERE id = ?1", [bad]).unwrap();
+        Connection::open(&src)
+            .unwrap()
+            .execute("UPDATE wall SET bx = NULL WHERE id = ?1", [bad])
+            .unwrap();
         schema("bx REAL", "bx REAL NOT NULL");
         let bytes = std::fs::read(&src).unwrap();
         let found = affected_elements(&src).unwrap();
-        assert!(found.iter().any(|a| a.table == "wall" && a.id == bad && a.removable), "{found:?}");
+        assert!(
+            found
+                .iter()
+                .any(|a| a.table == "wall" && a.id == bad && a.removable),
+            "{found:?}"
+        );
         let done = save_repaired_copy(&src, &dst, &mut go).unwrap();
         assert_eq!(done.removed, vec![("wall".to_string(), bad)]);
         assert_eq!(std::fs::read(&src).unwrap(), bytes);
@@ -446,14 +527,28 @@ mod tests {
         let d = dir("type");
         let (src, dst) = (d.join("a.ddc"), d.join("b.ddc"));
         project(&src);
-        Connection::open(&src).unwrap().execute("UPDATE wall_type_layer SET thickness = 9e999", []).unwrap();
+        Connection::open(&src)
+            .unwrap()
+            .execute("UPDATE wall_type_layer SET thickness = 9e999", [])
+            .unwrap();
         let found = affected_elements(&src).unwrap();
-        assert!(!found.is_empty() && found.iter().all(|a| !a.removable), "{found:?}");
+        assert!(
+            !found.is_empty() && found.iter().all(|a| !a.removable),
+            "{found:?}"
+        );
         let done = save_repaired_copy(&src, &dst, &mut go).unwrap();
-        assert!(done.removed.is_empty() && done.also_removed.is_empty(), "{done:?}");
-        assert!(done.left.iter().any(|a| a.columns.contains(&"wall_type_layer.thickness".to_string())));
+        assert!(
+            done.removed.is_empty() && done.also_removed.is_empty(),
+            "{done:?}"
+        );
+        assert!(done
+            .left
+            .iter()
+            .any(|a| a.columns.contains(&"wall_type_layer.thickness".to_string())));
         let db = Connection::open(&dst).unwrap();
-        let walls: i64 = db.query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap();
+        let walls: i64 = db
+            .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(walls, 2);
         drop(db);
         let _ = std::fs::remove_dir_all(d);
@@ -467,9 +562,11 @@ mod tests {
         {
             let db = Connection::open(&src).unwrap();
             for id in [bad, good] {
-                db.execute("INSERT INTO el_pin(kind, ref) VALUES ('wall', ?1)", [id]).unwrap();
+                db.execute("INSERT INTO el_pin(kind, ref) VALUES ('wall', ?1)", [id])
+                    .unwrap();
             }
-            db.execute("UPDATE wall SET bx = 9e999 WHERE id = ?1", [bad]).unwrap();
+            db.execute("UPDATE wall SET bx = 9e999 WHERE id = ?1", [bad])
+                .unwrap();
         }
         let done = save_repaired_copy(&src, &dst, &mut go).unwrap();
         assert_eq!(done.removed, vec![("wall".to_string(), bad)]);

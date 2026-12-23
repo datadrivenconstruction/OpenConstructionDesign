@@ -32,7 +32,9 @@ pub(super) fn scan(path: &Path) -> Option<Scan> {
         return None;
     }
     let path = path.to_path_buf();
-    Some(Job::spawn("job.title.open", move |_| Ok(ddc_model::affected_elements(&path).unwrap_or_default())))
+    Some(Job::spawn("job.title.open", move |_| {
+        Ok(ddc_model::affected_elements(&path).unwrap_or_default())
+    }))
 }
 
 /// Moves a finished search into the dialog.
@@ -69,10 +71,18 @@ fn name(c: &Catalog, table: &str, id: i64) -> String {
 
 fn list<'a>(c: &Catalog, of: impl Iterator<Item = (&'a str, i64)>) -> String {
     let all: Vec<_> = of.collect();
-    let mut s = all.iter().take(SHOWN).map(|(t, id)| name(c, t, *id)).collect::<Vec<_>>().join(", ");
+    let mut s = all
+        .iter()
+        .take(SHOWN)
+        .map(|(t, id)| name(c, t, *id))
+        .collect::<Vec<_>>()
+        .join(", ");
     if all.len() > SHOWN {
         let n = (all.len() - SHOWN).to_string();
-        s = format!("{s} {}", c.tf("project.repair.more", &[("count", n.as_str())]));
+        s = format!(
+            "{s} {}",
+            c.tf("project.repair.more", &[("count", n.as_str())])
+        );
     }
     s
 }
@@ -80,15 +90,27 @@ fn list<'a>(c: &Catalog, of: impl Iterator<Item = (&'a str, i64)>) -> String {
 /// What the copy left out, what went with it and what it still holds.
 pub(super) fn report(c: &Catalog, file: &str, done: &Repair) -> String {
     let l = list(c, done.removed.iter().map(|(t, id)| (t.as_str(), *id)));
-    let mut s = c.tf("project.repair.done", &[("name", file), ("list", l.as_str())]);
+    let mut s = c.tf(
+        "project.repair.done",
+        &[("name", file), ("list", l.as_str())],
+    );
     if !done.also_removed.is_empty() {
-        let l = done.also_removed.iter().map(|(t, n)| format!("{} \u{00d7}{n}", category(c, t)));
+        let l = done
+            .also_removed
+            .iter()
+            .map(|(t, n)| format!("{} \u{00d7}{n}", category(c, t)));
         let l = l.collect::<Vec<_>>().join(", ");
-        s = format!("{s} {}", c.tf("project.repair.also", &[("list", l.as_str())]));
+        s = format!(
+            "{s} {}",
+            c.tf("project.repair.also", &[("list", l.as_str())])
+        );
     }
     if !done.left.is_empty() {
         let l = list(c, done.left.iter().map(|a| (a.table.as_str(), a.id)));
-        s = format!("{s} {}", c.tf("project.repair.manual", &[("list", l.as_str())]));
+        s = format!(
+            "{s} {}",
+            c.tf("project.repair.manual", &[("list", l.as_str())])
+        );
     }
     s
 }
@@ -138,10 +160,13 @@ pub(crate) fn offer(a: &mut EditorApp) {
 
 /// `<stem> (repaired).<ext>` beside the file, numbered when taken.
 pub(super) fn copy_name(c: &Catalog, of: &Path) -> String {
-    let stem = of.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-    let ext = of
-        .extension()
-        .map_or_else(|| ddc_model::PROJECT_EXT.to_string(), |e| e.to_string_lossy().into_owned());
+    let stem = of
+        .file_stem()
+        .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+    let ext = of.extension().map_or_else(
+        || ddc_model::PROJECT_EXT.to_string(),
+        |e| e.to_string_lossy().into_owned(),
+    );
     let base = c.tf("project.repair.name", &[("name", stem.as_str())]);
     let dir = of.parent().unwrap_or(Path::new(""));
     let mut name = format!("{base}.{ext}");
@@ -198,7 +223,12 @@ pub(super) fn poll(a: &mut EditorApp, mut r: RepairJob) -> Option<RepairJob> {
             }
         }
         Poll::Cancelled => super::status(a, "job.cancelled"),
-        Poll::Failed(e) => super::plain(a, "project.repair.failed.title", "project.repair.failed.body", &e),
+        Poll::Failed(e) => super::plain(
+            a,
+            "project.repair.failed.title",
+            "project.repair.failed.body",
+            &e,
+        ),
     }
     None
 }
@@ -220,7 +250,13 @@ mod tests {
             let mut m = ddc_model::Model::open(":memory:").unwrap();
             let lv = m.add_level("L1", 0.0).unwrap();
             let t = m
-                .add_wall_type("w", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.2 }])
+                .add_wall_type(
+                    "w",
+                    &[ddc_model::LayerSpec {
+                        material: "brick".into(),
+                        thickness: 0.2,
+                    }],
+                )
                 .unwrap();
             m.add_wall(&ddc_model::WallSpec {
                 a: (0.0, 0.0),
@@ -250,7 +286,10 @@ mod tests {
         assert_eq!(actions(&dm), vec![Act::Repair, Act::Close]);
         let c = Catalog::new(Lang::En);
         let text = dialog(&c, &dm, false).join("\n");
-        assert!(text.contains("Wall #1") && text.contains("original file is not changed"), "{text}");
+        assert!(
+            text.contains("Wall #1") && text.contains("original file is not changed"),
+            "{text}"
+        );
         assert_eq!(copy_name(&c, &file), "a (repaired).ddc");
         std::fs::write(d.join("a (repaired).ddc"), b"x").unwrap();
         assert_eq!(copy_name(&c, &file), "a (repaired) (2).ddc");
@@ -262,7 +301,11 @@ mod tests {
         let (d, file) = broken("run");
         let dst = d.join("b.ddc");
         let bytes = std::fs::read(&file).unwrap();
-        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let mut a = EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "test".into(),
+        );
         start(&mut a, file.clone(), dst.clone());
         let ctx = egui::Context::default();
         let end = Instant::now() + Duration::from_secs(60);
@@ -273,7 +316,12 @@ mod tests {
         }
         assert_eq!(std::fs::read(&file).unwrap(), bytes);
         assert_eq!(a.ed.model.finite_problem(), None);
-        assert!(a.sh.toasts.history.iter().any(|t| t.1.contains("Left out") && t.1.contains("#1")));
+        assert!(a
+            .sh
+            .toasts
+            .history
+            .iter()
+            .any(|t| t.1.contains("Left out") && t.1.contains("#1")));
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -282,7 +330,12 @@ mod tests {
         let done = Repair {
             removed: vec![("wall".into(), 3)],
             also_removed: vec![("opening".into(), 2)],
-            left: vec![Affected { table: "wall_type_layer".into(), id: 1, columns: vec![], removable: false }],
+            left: vec![Affected {
+                table: "wall_type_layer".into(),
+                id: 1,
+                columns: vec![],
+                removable: false,
+            }],
         };
         let text = report(&Catalog::new(Lang::En), "b.ddc", &done);
         for part in ["Wall #3", "Opening \u{00d7}2", "wall_type_layer #1"] {
@@ -295,9 +348,16 @@ mod tests {
         let (d, file) = broken("own");
         rusqlite::Connection::open(&file)
             .unwrap()
-            .execute("INSERT OR REPLACE INTO meta(key, value) VALUES('writer_stamp', 'ddc test')", [])
+            .execute(
+                "INSERT OR REPLACE INTO meta(key, value) VALUES('writer_stamp', 'ddc test')",
+                [],
+            )
             .unwrap();
-        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let mut a = EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "test".into(),
+        );
         crate::project_ui::request_open(&mut a, file.clone());
         let ctx = egui::Context::default();
         let end = Instant::now() + Duration::from_secs(60);
@@ -315,7 +375,10 @@ mod tests {
         assert!(dm.opened);
         assert_eq!(actions(dm), vec![Act::Repair, Act::Close]);
         let text = dialog(&Catalog::new(Lang::En), dm, false).join("\n");
-        assert!(text.contains("Wall #1") && !text.contains("could not be read"), "{text}");
+        assert!(
+            text.contains("Wall #1") && !text.contains("could not be read"),
+            "{text}"
+        );
         assert!(text.contains("unsaved changes are not in it"), "{text}");
         let _ = std::fs::remove_dir_all(d);
     }
