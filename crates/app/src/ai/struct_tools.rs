@@ -1122,7 +1122,7 @@ fn foundation_bars(
         let mean = on.iter().sum::<f64>() / on.len().max(1) as f64;
         let inside_ring = |u: &&&Unit| u.kind == Kind::Column && inside(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1));
         let heaviest = td.bases().iter().filter(inside_ring).map(|u| u.design()).fold(mean, f64::max);
-        let (mm, sp) = size::mesh(size::steel_for(heaviest * f / 8.0, s.thickness - 0.07).max(0.0015 * s.thickness));
+        let (mm, sp) = size::mesh(size::steel_for(raft_moment(heaviest * f), s.thickness - 0.07).max(0.0015 * s.thickness));
         let mm = mm.max(12);
         rep.notes.push("raft mesh: a sixth of the heaviest column load per metre, about a third over the panel average; the strips over the columns can need up to half more than the average, and punching is not checked: an engineer must check both".into());
         out.bars.push(Bars { host: ("raft", id), mm, layout: area(Faces::Both, sp) });
@@ -1308,6 +1308,12 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     Ok(done)
 }
 
+/// The moment per metre the mesh of a raft takes, from the factored load of a column: a sixth
+/// of it, a third over the panel average of an eighth.
+fn raft_moment(column: f64) -> f64 {
+    column / 6.0
+}
+
 /// A number of `unit` from zero up, or the default.
 fn at_least_zero(a: &J, k: &str, default: f64) -> Result<f64, String> {
     match &a[k] {
@@ -1472,6 +1478,12 @@ mod tests {
             assert!(e.contains(&format!("\"{k}\"")) || e.contains(&format!("{k} ")), "{a}: {e}");
         }
         assert!(windy_loads(&json!({"wind": 31})).unwrap_err().contains("not a speed"));
+    }
+
+    #[test]
+    fn a_raft_mesh_takes_a_sixth_of_the_column_load() {
+        // a 900 kN column: 150 kNm/m, not the panel average of 112.5
+        assert!((raft_moment(900.0) - 150.0).abs() < 1e-9);
     }
 
     #[test]
