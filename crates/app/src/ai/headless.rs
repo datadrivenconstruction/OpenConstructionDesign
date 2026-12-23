@@ -408,7 +408,7 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
         r.open_runs = p
             .issues
             .iter()
-            .filter(|i| i.level == crate::ai::validate::IssueLevel::Warn && i.text_key.starts_with("ai.issue.torn_"))
+            .filter(|i| i.text_key.is_empty())
             .cloned()
             .collect();
     }

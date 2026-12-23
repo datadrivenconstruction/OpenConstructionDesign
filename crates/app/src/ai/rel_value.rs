@@ -167,7 +167,7 @@ pub fn torn_issues(m: &Model, torn: &[Torn], allow_large: bool) -> (Vec<PlanIssu
         out.push(issue(IssueLevel::Warn, None, "ai.issue.torn_more", vec![(open.len() - SHOWN).to_string()]));
     }
     // a run open at both ends is one run
-    let n = open.iter().filter_map(|o| o.run).collect::<std::collections::BTreeSet<_>>().len();
+    let n = open.iter().filter(|o| o.run.is_some()).count();
     let of = if n == 0 { 0 } else { m.mep_runs(None).map_or(0, |r| r.len()) };
     let many = (!allow_large && n * 4 > of).then(|| issue(IssueLevel::Block, None, "ai.issue.torn_many", vec![n.to_string(), of.to_string()]));
     (out, many)
