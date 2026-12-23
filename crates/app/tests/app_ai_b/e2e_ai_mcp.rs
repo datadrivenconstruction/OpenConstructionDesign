@@ -1185,3 +1185,18 @@ fn applying_an_agent_draft_leaves_the_wall_end_remark() {
     assert!(!rep.failed);
     assert!(rep.found.iter().any(|f| f.rule == "wall_free_end"), "{:?}", rep.found);
 }
+
+/// PROBE: pictures of the card for 200 walls, one call each, no growth check before the count.
+#[test]
+fn probe_card_count_one_by_one() {
+    let mut r = Rig::new();
+    let began = Instant::now();
+    for i in 0..200u32 {
+        let (reply, is_error) = r.call("create_elements", new_wall(f64::from(i) + 1.0));
+        assert!(!is_error, "{reply}");
+    }
+    let took = began.elapsed();
+    r.idle(1000);
+    let d = r.draft_of(ACTOR);
+    panic!("PROBE card one by one: calls=200 drawn={} ops={} took={took:?}", d.rev, d.ops.len());
+}
