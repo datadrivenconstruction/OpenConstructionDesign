@@ -62,7 +62,7 @@ impl Editor {
             self.model.derived_checked(current);
             return;
         }
-        if self.index_job.frames == 0 && self.bg && self.model.derived_unknown() && self.large_model() {
+        if self.index_job.frames == 0 && self.bg && self.model.derived_unknown() && (self.large_model() || self.model.old_figures()) {
             self.model.derived_checking();
         }
         if self.index_job.frames < SETTLED {

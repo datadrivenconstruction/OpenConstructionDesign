@@ -160,8 +160,9 @@ pub fn after_apply(app: &mut EditorApp, o: Outputs, replace: Replace) {
         return;
     }
     let sheets = super::sheets_to_print(&app.ed);
-    if !crate::file_pick::old_figures_ok() {
-        return;
+    if crate::file_pick::figures_old() {
+        let text = crate::tr_lang(ru, "requant.old.warn", &[]);
+        app.sh.toasts.push(Level::Warning, text, None);
     }
     let run = Run::start(o, Target::default_for(&app.ed), sheets, ru).replacing(replace);
     with(|s| {

@@ -12,7 +12,7 @@ use crate::ops::Inv;
 use crate::{Error, Model};
 
 /// In the undo commands of the step that replaced old figures: undoing it computes nothing.
-const MARK: &str = "DELETE FROM wall_qty WHERE 'old figures'='old figures'";
+const MARK: &str = "DELETE FROM wall_qty WHERE 'old figures'=0";
 
 /// Journal kind of [`Model::recalculate`].
 pub(crate) const RECALC_KIND: &str = "recalculate";
@@ -116,24 +116,17 @@ fn changes(old: &Totals, new: &Totals) -> Vec<QtyChange> {
     out
 }
 
-/// The figures and followers as they are before a recompute.
+/// The figures and followers as they are before a recompute, for the list of what it changed.
 pub(crate) struct Before {
     totals: Totals,
     followers: Rows,
-    undo: Inv,
 }
 
 pub(crate) fn before(db: &Connection) -> Result<Before, Error> {
-    let mut undo = Inv::default();
-    for (i, (t, ..)) in QUERIES.iter().enumerate() {
-        let clear = if i == 0 { MARK.to_string() } else { format!("DELETE FROM {t} WHERE 1") };
-        undo = undo.sql(&clear, vec![]).restore_where(db, t, "1", &[])?;
-    }
-    Ok(Before { totals: totals(db)?, followers: followers(db)?, undo })
+    Ok(Before { totals: totals(db)?, followers: followers(db)? })
 }
 
-/// After the recompute: what it changed, and the commands that bring the old figures back.
-pub(crate) fn after(db: &Connection, b: Before) -> Result<(Refigured, Inv), Error> {
+pub(crate) fn after(db: &Connection, b: Before) -> Result<Refigured, Error> {
     let now = followers(db)?;
     let moved = b
         .followers
@@ -141,11 +134,69 @@ pub(crate) fn after(db: &Connection, b: Before) -> Result<(Refigured, Inv), Erro
         .filter(|(k, v)| now.get(k).is_some_and(|n| n != *v))
         .map(|((t, id), _)| (t.to_string(), *id))
         .collect();
-    Ok((Refigured { changes: changes(&b.totals, &totals(db)?), moved }, b.undo))
+    Ok(Refigured { changes: changes(&b.totals, &totals(db)?), moved })
+}
+
+/// Every table of the model by rowid: (name, columns, rows).
+pub(crate) type Tables = Vec<(String, Vec<String>, BTreeMap<i64, Vec<Value>>)>;
+
+/// The model as the file has it, taken before the step that replaces old figures.
+pub(crate) fn tables(db: &Connection) -> Result<Tables, Error> {
+    let names: Vec<String> = db
+        .prepare("SELECT name FROM main.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut out = Tables::new();
+    for t in names.into_iter().filter(|t| !crate::regen::unread(t)) {
+        // a table without rowid holds nothing an edit or a recompute writes
+        let Ok(mut st) = db.prepare(&format!("SELECT rowid, * FROM \"{t}\"")) else { continue };
+        let cols: Vec<String> = st.column_names().iter().skip(1).map(|c| c.to_string()).collect();
+        let n = cols.len();
+        let rows: BTreeMap<i64, Vec<Value>> = st
+            .query_map([], |r| Ok((r.get(0)?, (1..=n).map(|i| r.get(i)).collect::<Result<Vec<Value>, _>>()?)))?
+            .collect::<Result<_, _>>()?;
+        out.push((t, cols, rows));
+    }
+    Ok(out)
+}
+
+/// Commands that make the model `was` again. They run after the step's own undo commands, so
+/// each holds also where those already did its work.
+pub(crate) fn back_to(db: &Connection, was: &Tables) -> Result<Inv, Error> {
+    let now = tables(db)?;
+    let rows_now = |t: &str| now.iter().find(|x| x.0 == t).map(|x| &x.2);
+    let mut undo = Inv::default().sql(MARK, vec![]);
+    for (t, _, rows) in was.iter().rev() {
+        for id in rows_now(t).into_iter().flat_map(|n| n.keys()).filter(|id| !rows.contains_key(id)) {
+            undo = undo.sql(&format!("DELETE FROM \"{t}\" WHERE rowid=?1"), vec![Value::Integer(*id)]);
+        }
+    }
+    for (t, cols, rows) in was {
+        let names: Vec<String> = cols.iter().map(|c| format!("\"{c}\"")).collect();
+        for (id, row) in rows {
+            let old = rows_now(t).and_then(|n| n.get(id));
+            if old == Some(row) {
+                continue;
+            }
+            let args: Vec<Value> = std::iter::once(Value::Integer(*id)).chain(row.iter().cloned()).collect();
+            if old.is_none() {
+                let marks: Vec<String> = (1..=args.len()).map(|i| format!("?{i}")).collect();
+                let sql = format!(
+                    "INSERT OR IGNORE INTO \"{t}\"(rowid,{}) VALUES ({})",
+                    names.join(","),
+                    marks.join(",")
+                );
+                undo = undo.sql(&sql, args.clone());
+            }
+            let set: Vec<String> = names.iter().enumerate().map(|(i, c)| format!("{c}=?{}", i + 2)).collect();
+            undo = undo.sql(&format!("UPDATE \"{t}\" SET {} WHERE rowid=?1", set.join(",")), args);
+        }
+    }
+    Ok(undo)
 }
 
 pub(crate) fn replaced_old(undo: &str) -> bool {
-    undo.contains("'old figures'='old figures'")
+    undo.contains("'old figures'=0")
 }
 
 /// Whether the file has stored figures at all.

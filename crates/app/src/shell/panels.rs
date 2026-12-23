@@ -1497,6 +1497,9 @@ impl EditorApp {
                     self.sh.toasts.push(sch_level(warn), msg, None);
                 }
                 Action::Copy => {
+                    if !crate::file_pick::old_figures_ok() {
+                        continue;
+                    }
                     let n = self.table.copy_rows().len();
                     ctx.copy_text(self.table.tsv(u));
                     self.sh

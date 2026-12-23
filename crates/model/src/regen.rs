@@ -143,7 +143,7 @@ fn inert(t: &str) -> bool {
 }
 
 /// Rows no recompute looks at: the ones `changes::dirty` leaves out and inert tables.
-fn unread(t: &str) -> bool {
+pub(crate) fn unread(t: &str) -> bool {
     matches!(t, "op" | "meta" | crate::changes::UNDERLAY) || inert(t)
 }
 
@@ -312,8 +312,8 @@ pub(crate) struct Index {
     whole: bool,
     /// The stored figures are another version's ([`crate::old_figures`]).
     pub(crate) stale: bool,
-    /// Undo commands bringing them back, for the journal record of the step replacing them.
-    old: Option<Inv>,
+    /// The model before the step replacing them, for its undo commands.
+    was: Option<crate::old_figures::Tables>,
     pub(crate) report: Option<crate::Refigured>,
     /// The open transaction's rows the last recompute took in (`changes::tx_mark`).
     mark: Option<(u64, usize)>,
@@ -352,12 +352,19 @@ impl Index {
         Index { stale: self.stale, ..Index::default() }
     }
 
-    /// `inv` of the step about to be logged, with the old figures it replaced.
-    pub(crate) fn with_old(&mut self, inv: Inv) -> Inv {
-        match self.old.take() {
-            Some(old) => inv.then(old),
+    /// Before a step that recomputes, while the figures are old. Sealed: an earlier step of
+    /// this transaction already replaced them.
+    pub(crate) fn remember(&mut self, db: &Connection) -> Result<(), Error> {
+        self.was = (self.stale && !is_sealed(db)?).then(|| crate::old_figures::tables(db)).transpose()?;
+        Ok(())
+    }
+
+    /// `inv` of the step about to be logged, with what brings the old figures back.
+    pub(crate) fn with_old(&mut self, db: &Connection, inv: Inv) -> Result<Inv, Error> {
+        Ok(match self.was.take() {
+            Some(was) => inv.then(crate::old_figures::back_to(db, &was)?),
             None => inv,
-        }
+        })
     }
 
     /// After committing a transaction with regeneration: the index is valid up to number `head`.
@@ -473,7 +480,6 @@ pub(crate) fn logged(
     let covered = idx.mark.take();
     // unsealed: not yet replaced by an earlier step of this transaction
     let before = (idx.stale && !is_sealed(db)?).then(|| crate::old_figures::before(db)).transpose()?;
-    idx.old = None;
     let since = idx.head.take().filter(|_| !force_full());
     let inv = match since {
         None => {
@@ -510,8 +516,7 @@ pub(crate) fn logged(
         }
     };
     if let Some(before) = before.filter(|_| idx.whole) {
-        let (report, old) = crate::old_figures::after(db, before)?;
-        (idx.report, idx.old) = (Some(report), Some(old));
+        idx.report = Some(crate::old_figures::after(db, before)?);
     }
     idx.fresh = true;
     // inside a longer transaction (`Model::atomic`) the next recompute skips the rows so far
@@ -1198,7 +1203,7 @@ impl crate::Model {
     /// operation recomputes its own neighbourhood and not the whole model. A model with other
     /// changes or with tables of unknown origin is left to a full recompute.
     pub(crate) fn cold_index(&mut self) -> Result<(), Error> {
-        if self.regen.head.is_some() || !(self.regen.trusted || self.regen.checking) {
+        if self.regen.head.is_some() || !(self.regen.trusted || self.regen.checking && !self.regen.stale) {
             return Ok(());
         }
         let Some(opened) = self.regen.opened else { return Ok(()) };

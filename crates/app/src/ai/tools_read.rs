@@ -135,8 +135,7 @@ fn str_list(a: &J) -> Vec<String> {
 pub(super) fn out(c: &Core) -> Out {
     let mut o = Out::new(c.max_chars);
     if c.ed.model.old_figures() {
-        let note = "Quantities are from an earlier version of the program; tell the person to recalculate.";
-        o.put("note", &serde_json::json!(note));
+        o.put("note", &serde_json::json!(crate::file_pick::OLD_NOTE));
     }
     o
 }

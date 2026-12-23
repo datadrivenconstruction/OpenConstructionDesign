@@ -438,6 +438,9 @@ impl Model {
         } else {
             Inv::default()
         };
+        if crate::derives(kind) && !self.regen.held {
+            self.regen.remember(&tx)?;
+        }
         crate::phases::begin(&tx)?;
         crate::mep::clash_begin(&tx)?;
         let rec_mark = crate::xlsx_rec::mark(&tx)?;
@@ -553,7 +556,7 @@ impl Model {
             inv
         };
         let _fin = crate::perf::span("model.op.log_commit");
-        let inv = if crate::derives(kind) && !held { self.regen.with_old(inv) } else { inv };
+        let inv = if crate::derives(kind) && !held { self.regen.with_old(&tx, inv)? } else { inv };
         // clash pairs of deleted elements (status, comment) follow the elements themselves
         let inv = crate::mep::clash_gone(&tx, inv)?;
         let meta = Meta {
@@ -563,6 +566,10 @@ impl Model {
         };
         log(&tx, kind, element, meta, &inv)?;
         crate::regen::seal(&tx, &self.regen, crate::derives(kind) && !held)?;
+        if ddc_geom::cancel::requested() {
+            drop(tx);
+            return Err(self.gave_up());
+        }
         tx.commit()?;
         if crate::derives(kind) {
             self.regen.promote(self.change_head());
@@ -724,10 +731,16 @@ impl Model {
             let tx = scope(&mut self.db)?;
             // dimension geometry is still as before the held operations: undo brings it back
             let orphans = orphan_dims(&tx)?.then(orphan_measures(&tx)?);
+            if !quiet {
+                self.regen.remember(&tx)?;
+            }
             let inv = crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(orphans);
             if quiet {
                 join_top(&tx, &inv)?;
                 crate::regen::seal(&tx, &self.regen, true)?;
+                if ddc_geom::cancel::requested() {
+                    return Err(Error::Cancelled);
+                }
                 tx.commit()?;
                 return Ok(());
             }
@@ -736,15 +749,18 @@ impl Model {
                 old: None,
                 new: None,
             };
-            let inv = self.regen.with_old(inv);
+            let inv = self.regen.with_old(&tx, inv)?;
             log(&tx, SETTLE_KIND, 0, meta, &inv)?;
             crate::regen::seal(&tx, &self.regen, true)?;
+            if ddc_geom::cancel::requested() {
+                return Err(Error::Cancelled);
+            }
             tx.commit()?;
             Ok(())
         })();
         if res.is_err() {
             // the rows stay: the next recompute is a full one
-            self.regen = self.regen.reset();
+            self.forget_built();
             return res;
         }
         self.regen.promote(self.change_head());
@@ -816,6 +832,10 @@ impl Model {
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
         crate::regen::seal(&tx, &self.regen, true)?;
+        if ddc_geom::cancel::requested() {
+            drop(tx);
+            return Err(self.gave_up());
+        }
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();

@@ -59,6 +59,14 @@ thread_local! {
     pub(crate) static GO_ON: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
+/// What an assistant's answer says instead of the question it must never wait on.
+pub(crate) const OLD_NOTE: &str =
+    "Quantities are from an earlier version of the program; tell the person to recalculate.";
+
+pub(crate) fn figures_old() -> bool {
+    OLD_FIGURES.with(|o| o.get())
+}
+
 pub fn set_old_figures(on: bool) {
     OLD_FIGURES.with(|o| o.set(on));
 }
@@ -83,9 +91,9 @@ pub fn old_figures_ok() -> bool {
 
 /// [`old_figures_ok`] for a file of these endings: only those that carry quantities ask.
 pub(crate) fn may_leave(exts: &[String]) -> bool {
-    const CARRY: [&str; 16] = [
-        "ifc", "ifczip", "xlsx", "csv", "tsv", "pdf", "svg", "dxf", "obj", "gltf", "glb", "stl", "xml", "idf",
-        "html", "zip",
+    const CARRY: [&str; 22] = [
+        "ifc", "ifczip", "xlsx", "csv", "tsv", "pdf", "svg", "dxf", "dwg", "obj", "gltf", "glb", "stl", "xml",
+        "idf", "html", "zip", "docx", "odt", "step", "stp", "3mf",
     ];
     !exts.iter().any(|e| CARRY.iter().any(|c| e.eq_ignore_ascii_case(c))) || old_figures_ok()
 }

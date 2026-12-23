@@ -994,3 +994,57 @@ fn the_first_edit_of_old_figures_says_what_changed_and_is_undone_with_them() {
     m.undo().unwrap();
     assert!(m.old_figures() && (volume(&m, w) - old).abs() < 1e-9);
 }
+
+/// Every table of `now` is as in `was`, rounding apart.
+fn assert_tables(was: &crate::old_figures::Tables, now: &crate::old_figures::Tables) {
+    for ((t, _, a), (_, _, b)) in was.iter().zip(now) {
+        assert_eq!(a.keys().collect::<Vec<_>>(), b.keys().collect::<Vec<_>>(), "{t}");
+        for (x, y) in a.values().zip(b.values()) {
+            assert!(x.iter().zip(y).all(|(u, v)| super::same(u, v)), "{t}: {x:?} != {y:?}");
+        }
+    }
+}
+
+#[test]
+fn undo_brings_back_every_table_of_walls_under_a_roof_and_a_slab() {
+    let (mut m, b) = base();
+    let at = |y: f64| WallSpec { a: (0.0, y), b: (10.0, y), ..wall(&mut Rng(4), &b) };
+    let under_roof = m.add_wall(&at(0.0)).unwrap();
+    let under_slab = m.add_wall(&at(20.0)).unwrap();
+    let ring = |y: f64| vec![(0.0, y), (10.0, y), (10.0, y + 6.0), (0.0, y + 6.0)];
+    let roof = m
+        .add_roof(&crate::RoofSpec {
+            level: b.lv[0],
+            slab_type: b.st,
+            offset: 3.0,
+            overhang: 0.0,
+            fascia: 0.0,
+            kind: crate::RoofKind::Footprint {
+                ring: ring(0.0),
+                slopes: vec![Some(30.0), None, Some(30.0), None],
+                mansard: None,
+            },
+        })
+        .unwrap();
+    m.attach_wall_top(under_roof, roof).unwrap();
+    let slab = m
+        .add_slab(&SlabSpec { level: b.lv[1], slab_type: b.st, offset: 0.0, outer: ring(19.0), holes: vec![] })
+        .unwrap();
+    m.attach_wall_to_slab(under_slab, crate::WallSide::Top, slab).unwrap();
+    // other rules: walls that did not follow, another volume, no mark
+    m.sql().execute_batch("UPDATE wall SET height=height+0.5; UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
+    let bytes = m.to_bytes().unwrap();
+    for edit in [false, true] {
+        let mut m = Model::from_bytes(&bytes).unwrap();
+        let was = crate::old_figures::tables(m.sql()).unwrap();
+        if edit {
+            m.set_wall_axis(under_slab, (0.0, 20.0), (8.0, 20.0)).unwrap();
+        } else {
+            m.recalculate().unwrap();
+        }
+        assert!(m.take_refigured().is_some_and(|r| r.moved.iter().any(|x| x.0 == "wall")));
+        m.undo().unwrap();
+        assert!(m.old_figures());
+        assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
+    }
+}

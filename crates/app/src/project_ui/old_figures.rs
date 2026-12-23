@@ -19,8 +19,17 @@ pub(super) struct Said {
     listed: bool,
 }
 
+thread_local! {
+    static RECALC: OpFn = OpFn(Arc::new(|m: &mut Model| m.recalculate()));
+}
+
+/// Whether a history step is the recalculation: it has a title of its own.
+pub(crate) fn is_recalc(f: &OpFn) -> bool {
+    RECALC.with(|r| std::ptr::addr_eq(Arc::as_ptr(&r.0), Arc::as_ptr(&f.0)))
+}
+
 fn recalculate(a: &mut EditorApp) {
-    let op = OpFn(Arc::new(|m: &mut Model| m.recalculate()));
+    let op = RECALC.with(OpFn::clone);
     crate::ai::apply_job::start_op(
         &mut a.ed,
         "job.stage.requant",
@@ -43,7 +52,8 @@ pub(super) fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         window(a, ctx, said);
     }
     let newer = a.ed.model.newer_file();
-    if !old && !newer {
+    // nothing is said while the check of a model just opened may still find the figures right
+    if (!old || a.ed.model.derived_awaits()) && !newer {
         return;
     }
     let c = &a.sh.cat;
