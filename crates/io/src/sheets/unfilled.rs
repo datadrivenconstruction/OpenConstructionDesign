@@ -19,14 +19,18 @@ fn has_field(s: &str) -> bool {
     })
 }
 
-/// The list for one sheet, without repeats; `empty` are the titles of its tables without rows.
-pub(super) fn of(dr: &SheetDrawing, empty: Vec<String>, text: &dyn Fn(&str) -> String) -> Vec<String> {
+/// The list for one sheet, without repeats, and how many of its first entries are merely empty
+/// tables (`empty`); `lost` are the titles of tables that could not be made at all.
+pub(super) fn of(dr: &SheetDrawing, empty: Vec<String>, lost: Vec<String>, text: &dyn Fn(&str) -> String) -> (Vec<String>, usize) {
     let gap = text("doctext.gap");
     // the fixed words of a "not given" line, before the field's name or after it
     let mark = gap.split_once("{what}").map(|(a, b)| if a.trim().chars().count() >= 3 { a } else { b }.trim().to_string());
     let mark = mark.filter(|m| m.chars().count() >= 3);
     let none = text("sheets.paper.no_data");
-    let mut out: Vec<String> = empty.into_iter().map(|t| format!("{t}: {none}")).collect();
+    let mut seen = std::collections::HashSet::new();
+    let mut out: Vec<String> = empty.into_iter().map(|t| format!("{t}: {none}")).filter(|x| seen.insert(x.clone())).collect();
+    let blank = out.len();
+    out.extend(lost.into_iter().map(|t| format!("{t}: {none}")).filter(|x| seen.insert(x.clone())));
     for (_, m) in &dr.marks {
         let Mark::Text { s, .. } = m else { continue };
         let word = s.split_whitespace().map(|w| w.trim_matches(|c: char| !c.is_alphanumeric() && c != '.' && c != '_'));
@@ -36,9 +40,9 @@ pub(super) fn of(dr: &SheetDrawing, empty: Vec<String>, text: &dyn Fn(&str) -> S
             None if has_field(s) || mark.as_deref().is_some_and(|m| s.contains(m)) => s.trim().to_string(),
             None => continue,
         };
-        out.push(found);
+        if seen.insert(found.clone()) {
+            out.push(found);
+        }
     }
-    let mut seen = std::collections::HashSet::new();
-    out.retain(|x| seen.insert(x.clone()));
-    out
+    (out, blank)
 }

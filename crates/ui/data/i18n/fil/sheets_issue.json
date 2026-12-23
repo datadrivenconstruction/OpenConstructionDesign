@@ -79,6 +79,7 @@
  "sheets.paper.warn_hidden": "“{title}”: mga row na hindi nakikita: {n}",
  "sheets.paper.warn_clipped": "“{title}”: putol na text sa mga row: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": pinuputol ito ng frame ng sheet sa 1:{scale} sa {paper}. Kasya sa frame sa: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": pinuputol ito ng frame ng sheet sa 1:{scale} sa {paper}. Walang nakalistang scale o papel na magkakasya ito",
  "sheets.paper.warn_heavy": "“{title}”: masyadong malaki ang modelo para sa isang view; mga bagay na hindi iginuhit o hindi nagtatago ng nasa likod: {n}",
  "sheets.paper.warn_revisions": "Mga mas lumang revision na hindi nakikita: {n}",
  "sheets.print.hint": "Mga field: {number}, {name}",

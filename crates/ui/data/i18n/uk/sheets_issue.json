@@ -79,6 +79,7 @@
  "sheets.paper.warn_hidden": "«{title}»: рядків не показано: {n}",
  "sheets.paper.warn_clipped": "«{title}»: текст обрізано в рядках: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": рамка аркуша обрізає вигляд при 1:{scale} на {paper}. У рамку вміщується при: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": рамка аркуша обрізає вигляд при 1:{scale} на {paper}. Не вміщується в жодному масштабі й форматі зі списку",
  "sheets.paper.warn_heavy": "«{title}»: модель завелика для одного вигляду; об’єкти не показано або вони не закривають те, що за ними: {n}",
  "sheets.paper.warn_revisions": "Старіші ревізії не показано: {n}",
  "sheets.print.hint": "Поля: {number}, {name}",

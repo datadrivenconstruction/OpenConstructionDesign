@@ -203,6 +203,8 @@ pub struct PrintDone {
     pub warnings: Vec<String>,
     /// What the files print empty or unresolved, by sheet.
     pub unfilled: Vec<String>,
+    /// Those of `unfilled` that are merely empty tables.
+    pub blank: Vec<String>,
     /// The set's PDF as written, under another name when the target was held open.
     pub pdf: Option<std::path::PathBuf>,
     pub report: String,
@@ -256,6 +258,7 @@ impl PrintRun {
             failures: o.failure_texts(ru),
             warnings: o.warnings().to_vec(),
             unfilled: o.unfilled().to_vec(),
+            blank: o.blank().to_vec(),
             pdf: pdf.filter(|_| o.files > 0 && !o.cancelled),
             report: o.report(ru),
         }
@@ -1115,7 +1118,7 @@ mod tests {
             transforms: vec![],
             logo: None,
         };
-        let page = build_page(Composed { drawing, placed: vec![], warnings: vec![], unfilled: vec![] });
+        let page = build_page(Composed { drawing, placed: vec![], warnings: vec![], unfilled: vec![], blank: 0 });
         let cols: Vec<Color32> = page
             .prims
             .iter()

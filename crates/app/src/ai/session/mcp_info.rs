@@ -340,7 +340,10 @@ fn sheets_pdf(
         return Err("no sheet was printed".into());
     }
     // what was left empty comes first: the reply's list is cut at its end
-    let left = done.unfilled.iter().map(|w| format!("{}{}", ddc_io::sheets::INCOMPLETE, short(w)));
+    let left = done.unfilled.iter().map(|w| match done.blank.contains(w) {
+        true => short(w),
+        false => format!("{}{}", ddc_io::sheets::INCOMPLETE, short(w)),
+    });
     Ok(left.chain(done.warnings.iter().map(short)).collect())
 }
 

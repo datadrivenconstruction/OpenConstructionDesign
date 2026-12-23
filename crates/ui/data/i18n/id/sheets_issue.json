@@ -79,6 +79,7 @@
  "sheets.paper.warn_hidden": "\"{title}\": baris tidak ditampilkan: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": teks terpotong di baris: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": bingkai lembar memotongnya pada 1:{scale} di {paper}. Muat dalam bingkai pada: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": bingkai lembar memotongnya pada 1:{scale} di {paper}. Tidak ada skala atau kertas dalam daftar yang memuatnya",
  "sheets.paper.warn_heavy": "\"{title}\": model terlalu besar untuk satu tampilan; objek yang tidak digambar atau tidak menutupi yang di belakangnya: {n}",
  "sheets.paper.warn_revisions": "Revisi lama tidak ditampilkan: {n}",
  "sheets.print.hint": "Kolom: {number}, {name}",

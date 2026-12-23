@@ -79,6 +79,7 @@
  "sheets.paper.warn_hidden": "“{title}”: hàng không hiển thị: {n}",
  "sheets.paper.warn_clipped": "“{title}”: chữ bị cắt trong hàng: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": khung bản vẽ cắt mất hình ở 1:{scale} trên {paper}. Vừa khung khi: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": khung bản vẽ cắt mất hình ở 1:{scale} trên {paper}. Không tỉ lệ hay khổ giấy nào trong danh sách chứa được",
  "sheets.paper.warn_heavy": "“{title}”: mô hình quá lớn cho một khung nhìn; đối tượng bị bỏ qua hoặc không che phần phía sau: {n}",
  "sheets.paper.warn_revisions": "Các sửa đổi cũ không hiển thị: {n}",
  "sheets.print.hint": "Trường: {number}, {name}",

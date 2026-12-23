@@ -79,6 +79,7 @@
  "sheets.paper.warn_hidden": "«{title}»: не показано строк: {n}",
  "sheets.paper.warn_clipped": "«{title}»: текст обрезан в строках: {n}",
  "sheets.paper.warn_off_frame": "\"{title}\": рамка листа обрезает вид при 1:{scale} на {paper}. В рамку помещается при: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": рамка листа обрезает вид при 1:{scale} на {paper}. Не помещается ни в одном масштабе и формате из списка",
  "sheets.paper.warn_heavy": "«{title}»: модель слишком велика для одного вида; объекты не показаны или не закрывают то, что за ними: {n}",
  "sheets.paper.warn_revisions": "Не показано старых ревизий: {n}",
  "sheets.print.hint": "Поля: {number}, {name}",

@@ -210,17 +210,21 @@ fn dimensioned(m: &Model, level: i64, prims: &[ViewPrim], all: &[Opening]) -> Re
 const WALL_OFF: f64 = 0.5;
 const COLUMN_OFF: f64 = 1.0;
 
-/// Axes along x or y that no wall runs on and no column stands at: the building has moved out
-/// from under them and the sheets still show them.
+/// Axes along x or y that no wall, curtain wall or beam runs on and no column stands at: the
+/// building has moved out from under them and the sheets still show them.
 pub fn loose_axes(m: &Model) -> Result<Vec<String>, SheetError> {
-    let rows = |q: &str| -> Result<Vec<[f64; 4]>, SheetError> {
+    // straight runs as [ax, ay, bx, by, bulge]
+    let rows = |q: &str| -> Result<Vec<[f64; 5]>, SheetError> {
         let mut st = m.sql().prepare(q).map_err(sql)?;
-        let v = st.query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?])).map_err(sql)?;
+        let v = st.query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?])).map_err(sql)?;
         v.collect::<Result<_, _>>().map_err(sql)
     };
-    let walls = rows("SELECT ax, ay, bx, by FROM wall WHERE bulge=0")?;
-    let posts = rows("SELECT x, y, x, y FROM col")?;
-    if walls.is_empty() && posts.is_empty() {
+    let mut runs = vec![];
+    for table in ["wall", "curtain_wall", "beam"] {
+        runs.extend(rows(&format!("SELECT ax, ay, bx, by, bulge FROM {table}"))?);
+    }
+    let posts = rows("SELECT x, y, x, y, 0.0 FROM col")?;
+    if runs.is_empty() && posts.is_empty() {
         return Ok(vec![]);
     }
     let mut out = vec![];
@@ -235,8 +239,16 @@ pub fn loose_axes(m: &Model) -> Result<Vec<String>, SheetError> {
         };
         let at = [a.0, a.1][k];
         let near = |v: f64, by: f64| (v - at).abs() <= by;
-        let held = walls.iter().any(|w| near(w[k], WALL_OFF) && near(w[k + 2], WALL_OFF)) || posts.iter().any(|c| near(c[k], COLUMN_OFF));
-        if !held {
+        // a straight run lies along the axis; an arc holds it where it ends on it or bulges to it
+        let holds = |r: &[f64; 5]| {
+            let [ax, ay, bx, by, bulge] = *r;
+            if bulge == 0.0 {
+                return near(r[k], WALL_OFF) && near(r[k + 2], WALL_OFF);
+            }
+            let crown = [(ax + bx) / 2.0 + (by - ay) * bulge / 2.0, (ay + by) / 2.0 - (bx - ax) * bulge / 2.0];
+            [r[k], r[k + 2], crown[k]].into_iter().any(|v| near(v, WALL_OFF))
+        };
+        if !runs.iter().any(holds) && !posts.iter().any(|c| near(c[k], COLUMN_OFF)) {
             out.push(g.name);
         }
     }

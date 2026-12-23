@@ -125,7 +125,8 @@ impl DwgBuild {
         };
         let c = print_composed(m, *id, &ctx).map_err(|e| format!("{}: {e}", def.number))?;
         self.notes.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
-        self.notes.extend(c.unfilled.iter().map(|w| format!("{INCOMPLETE}{}: {w}", def.number)));
+        let note = |(i, w): (usize, &String)| format!("{}{}: {w}", if i < c.blank { "" } else { INCOMPLETE }, def.number);
+        self.notes.extend(c.unfilled.iter().enumerate().map(note));
         self.done.push((def.clone(), c.drawing));
         Ok(self.done.len() == self.sheets.len())
     }
