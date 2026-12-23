@@ -8,7 +8,7 @@ use rusqlite::types::Value;
 use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value as J;
 
-use crate::ops::Inv;
+use crate::ops::{Inv, Snapshots};
 use crate::{Error, Model};
 
 /// Load target prefixes and the table of the element they name.
@@ -172,6 +172,119 @@ pub(crate) fn of_group(db: &Connection, group: i64, def: &[ClipLoad]) -> Result<
     }
     let placed: i64 = db.query_row("SELECT count(*) FROM group_inst WHERE grp=?1", [group], |r| r.get(0))?;
     Ok(if placed == 0 { def.to_vec() } else { out })
+}
+
+/// What a group update did to the loads of the other copies (instance ids).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LoadSync {
+    pub updated: Vec<i64>,
+    pub kept: Vec<i64>,
+}
+
+/// Loads without their element, order free: what two sets are compared by.
+fn mark(loads: &[&ClipLoad]) -> Vec<String> {
+    let one = |l: &&ClipLoad| format!("{:?}", (&l.2, &l.3, &l.4, &l.5, &l.6, &l.7, &l.8, &l.9, &l.10));
+    let mut v: Vec<String> = loads.iter().map(one).collect();
+    v.sort();
+    v
+}
+
+fn on<'a>(loads: &'a [ClipLoad], table: &str, element: i64) -> Vec<&'a ClipLoad> {
+    loads.iter().filter(|l| l.0 == table && l.1 == element).collect()
+}
+
+/// What instance `inst` last received, by element id; none for a copy made before this was kept.
+pub(crate) fn base_of(db: &Connection, inst: i64) -> Result<Option<Vec<ClipLoad>>, Error> {
+    let sql = "SELECT loads FROM group_load_base WHERE inst=?1";
+    let text: Option<String> = db.query_row(sql, [inst], |r| r.get(0)).optional()?;
+    Ok(text.and_then(|t| serde_json::from_str(&t).ok()))
+}
+
+pub(crate) fn write_base(db: &Connection, inst: i64, loads: &[ClipLoad]) -> Result<(), Error> {
+    let text = serde_json::to_string(loads).map_err(|e| Error::Invalid(format!("load: {e}")))?;
+    db.execute("INSERT OR REPLACE INTO group_load_base(inst, loads) VALUES (?1, ?2)", rusqlite::params![inst, text])?;
+    Ok(())
+}
+
+/// Records what the members of `inst` carry now as received.
+pub(crate) fn receive(db: &Connection, s: &mut Snapshots, inst: i64, members: &[(String, i64)]) -> Result<(), Error> {
+    let loads = read(db, |t, i| members.iter().any(|m| m.0 == t && m.1 == i))?;
+    s.watermark(db, "group_load_base")?;
+    s.save(db, "group_load_base", "inst", inst)?;
+    write_base(db, inst, &loads)
+}
+
+/// Takes every load off one element.
+fn strip(db: &Connection, s: &mut Snapshots, table: &str, element: i64) -> Result<(), Error> {
+    for (id, target) in targets(db)? {
+        let all = keys(&target);
+        let left: Vec<&String> =
+            all.iter().filter(|k| !host(k).is_some_and(|h| h.1 == table && h.2 == element)).collect();
+        if left.len() == all.len() {
+            continue;
+        }
+        s.save(db, "load", "id", id)?;
+        if left.is_empty() {
+            db.execute("DELETE FROM load WHERE id=?1", [id])?;
+        } else {
+            let left = serde_json::json!(left).to_string();
+            db.execute("UPDATE load SET target=?1 WHERE id=?2", rusqlite::params![left, id])?;
+        }
+    }
+    Ok(())
+}
+
+/// A member of a copy at a group update: (table, element, definition key, new in this update).
+pub(crate) type SyncMember = (String, i64, i64, bool);
+
+/// Three-way: a copy that still carries what it last received follows the source (added, changed
+/// and deleted loads); one changed by hand keeps its own.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn follow(
+    db: &Connection,
+    s: &mut Snapshots,
+    inst: i64,
+    members: &[SyncMember],
+    base: &[ClipLoad],
+    source: &[ClipLoad],
+    sync: &mut LoadSync,
+) -> Result<(), Error> {
+    s.watermark(db, "load")?;
+    let (mut updated, mut kept) = (false, false);
+    let mut received = vec![];
+    for (table, element, key, new) in members {
+        let mine = read(db, |t, i| t == table && i == *element)?;
+        let mine: Vec<&ClipLoad> = mine.iter().collect();
+        let had = on(base, table, *element);
+        let from = on(source, table, *key);
+        let as_given = *new || mark(&mine) == mark(&had);
+        let same = mark(&mine) == mark(&from);
+        if !same && !as_given {
+            kept = true;
+            received.extend(had.into_iter().cloned());
+            continue;
+        }
+        if !same {
+            strip(db, s, table, *element)?;
+            insert(db, source, &[(table.as_str(), *key, *element)])?;
+            updated = true;
+        }
+        received.extend(from.into_iter().map(|l| {
+            let mut l = l.clone();
+            l.1 = *element;
+            l
+        }));
+    }
+    s.watermark(db, "group_load_base")?;
+    s.save(db, "group_load_base", "inst", inst)?;
+    write_base(db, inst, &received)?;
+    if updated {
+        sync.updated.push(inst);
+    }
+    if kept {
+        sync.kept.push(inst);
+    }
+    Ok(())
 }
 
 impl Model {
@@ -786,5 +899,56 @@ mod tests {
         let point = m.loads(None).unwrap().into_iter().find(|l| l.kind == "point").unwrap();
         assert_ne!(point.target, format!("m:beam:{beam}"));
         assert!((point.value["x"].as_f64().unwrap() - (5.0 - half)).abs() < 1e-6, "{}", point.value);
+    }
+
+    #[test]
+    fn a_group_update_carries_the_source_loads_to_untouched_copies_only() {
+        let (mut m, slab, l1) = loaded();
+        let l0 = m.level_list().unwrap()[0].0;
+        let l2 = m.add_level("C", 6.0).unwrap();
+        let first = m.loads(None).unwrap()[0].clone();
+        let (group, source) = m.group_create("G", &[("slab", slab)]).unwrap();
+        let one = m.group_place(group, l1, 30.0, 0.0).unwrap();
+        let two = m.group_place(group, l2, 30.0, 0.0).unwrap();
+        let of = |m: &Model, inst: i64| m.group_members(inst).unwrap()[0].1;
+        // per storey, kN: what stands on the slab of each instance
+        let kn = |m: &Model| {
+            [source, one, two].map(|i| {
+                let key = format!("p:slab:{}", of(m, i));
+                let on = m.loads(None).unwrap().into_iter().filter(|l| l.target == key);
+                on.map(|l| l.value["p"].as_f64().unwrap() * 36.0 / 1000.0).sum::<f64>().round()
+            })
+        };
+        let area = |m: &Model, inst: i64, p: f64| Load {
+            target: format!("p:slab:{}", of(m, inst)),
+            value: serde_json::json!({ "p": p }),
+            ..first.clone()
+        };
+        assert_eq!(kn(&m), [72.0, 72.0, 72.0]);
+        // the second copy is altered by hand
+        let mine = area(&m, two, 500.0);
+        m.add_load(&mine).unwrap();
+        assert_eq!(kn(&m), [72.0, 72.0, 90.0]);
+
+        // added on the source
+        let added = m.add_load(&area(&m, source, 1000.0)).unwrap();
+        let sync = m.group_finish_edit(source, &[], &[]).unwrap();
+        assert_eq!((sync.updated.as_slice(), sync.kept.as_slice()), ([one].as_slice(), [two].as_slice()));
+        assert_eq!(kn(&m), [108.0, 108.0, 90.0]);
+        m.undo().unwrap();
+        assert_eq!(kn(&m), [108.0, 72.0, 90.0]);
+        m.group_finish_edit(source, &[], &[]).unwrap();
+
+        // changed
+        m.delete_load(added, "manual").unwrap();
+        let changed = m.add_load(&area(&m, source, 1500.0)).unwrap();
+        m.group_finish_edit(source, &[], &[]).unwrap();
+        assert_eq!(kn(&m), [126.0, 126.0, 90.0]);
+
+        // deleted
+        m.delete_load(changed, "manual").unwrap();
+        let sync = m.group_finish_edit(source, &[], &[]).unwrap();
+        assert_eq!(kn(&m), [72.0, 72.0, 90.0]);
+        assert_eq!((sync.updated.as_slice(), sync.kept.as_slice()), ([one].as_slice(), [two].as_slice()));
     }
 }
