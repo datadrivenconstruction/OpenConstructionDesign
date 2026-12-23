@@ -70,7 +70,9 @@ pub struct Profile {
 
 pub fn signed_area(pts: &[V2]) -> f64 {
     let n = pts.len();
-    (0..n).map(|i| pts[i].cross(pts[(i + 1) % n])).sum::<f64>() * 0.5
+    let Some(&o) = pts.first() else { return 0.0 };
+    // from the first point: far from the origin the raw cross products lose the area
+    (0..n).map(|i| (pts[i] - o).cross(pts[(i + 1) % n] - o)).sum::<f64>() * 0.5
 }
 
 /// First pair of edges from two different rings sharing a point. O(n·m); a sweep-line could replace it.
