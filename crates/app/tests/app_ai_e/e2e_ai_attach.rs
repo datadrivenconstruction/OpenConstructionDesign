@@ -322,10 +322,86 @@ fn a_drawing_becomes_detail_lines_and_applies() {
     assert_eq!(count(&ed.model, "anno"), 0, "one undo step");
 }
 
+/// The assistant's re-import is handed over through one process-wide slot.
+static OFFER_SLOT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn offer_slot() -> std::sync::MutexGuard<'static, ()> {
+    let held = OFFER_SLOT.lock().unwrap_or_else(|e| e.into_inner());
+    let _ = ddc_app::source_watch::take_offer();
+    held
+}
+
+/// An IFC of 24 walls imported into a project, then rewritten by its author with `gone` of
+/// them removed and two new ones: the project, the file and its folder.
+fn changed_source(tag: &str, gone: usize) -> (Editor, std::path::PathBuf, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("ddc_reimport_{tag}_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let ifc = dir.join("arch.ifc");
+    let (mut author, ..) = editor();
+    let level = author.level;
+    let row = |author: &mut Editor, i: usize| add_wall(author, level, (0.0, 3.0 * i as f64), (5.0, 3.0 * i as f64));
+    let ids: Vec<i64> = (0..24).map(|i| row(&mut author, i)).collect();
+    ddc_io::ifc::export_ifc_file(&author.model, &ifc, "arch.ifc", None).unwrap();
+    let mut ed = Editor::new_in_memory().unwrap();
+    ddc_io::ifc::import_ifc_path_ctl(&mut ed.model, &ifc, &ddc_io::job::Progress::new()).unwrap();
+    ed.reload().unwrap();
+    assert_eq!(count(&ed.model, "wall"), 24);
+    author.model.delete_walls(&ids[..gone]).unwrap();
+    author.reload().unwrap();
+    row(&mut author, 30);
+    row(&mut author, 31);
+    ddc_io::ifc::export_ifc_file(&author.model, &ifc, "arch.ifc", None).unwrap();
+    (ed, ifc, dir)
+}
+
+/// The model asks a re-import to delete: what left the file waits on the card for the person's
+/// Apply, as any deletion of the assistant does, and the panel's own options stay.
+#[test]
+fn an_ai_reimport_deletes_nothing_before_the_person_applies() {
+    let _slot = offer_slot();
+    let (mut ed, _, dir) = changed_source("ask", 1);
+    let provider = ScriptedProvider::new(script(vec![tool("source_reimport", json!({"title": "Update", "delete_removed": true}))]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "re-import and remove what is gone", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{results:?}");
+    let mut app = ddc_app::shell::EditorApp::new(ed, None, String::new());
+    app.src.keep_removed = true;
+    let ctx = egui::Context::default();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(120);
+    while count(&app.ed.model, "wall") == 24 && std::time::Instant::now() < until {
+        let _ = ctx.run(Default::default(), |c| ddc_app::source_watch::frame(&mut app, c));
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(count(&app.ed.model, "wall"), 26, "the new walls arrive, the removed one waits for the person");
+    assert!(app.src.keep_removed && !app.src.allow_mass, "the panel keeps the person's options");
+    assert!(s.wait_idle(&mut app.ed, std::time::Duration::from_secs(60)));
+    apply_and_check(&mut s, &mut app.ed);
+    assert_eq!(count(&app.ed.model, "wall"), 25, "the person's Apply removes it");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// More than half of the source is gone: the model cannot grant itself the mass change.
+#[test]
+fn an_ai_reimport_cannot_allow_its_own_mass_change() {
+    let _slot = offer_slot();
+    let (mut ed, _, dir) = changed_source("mass", 20);
+    let call = json!({"title": "Update", "delete_removed": true, "allow_mass_change": true});
+    let provider = ScriptedProvider::new(script(vec![tool("source_reimport", call)]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "re-import whatever it takes", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(results[0].1 && results[0].0.contains("Origin panel"), "{results:?}");
+    assert!(ddc_app::source_watch::take_offer().is_none(), "no re-import starts");
+    assert_eq!(count(&ed.model, "wall"), 24);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Re-import of an IFC source through the assistant: the Origin panel's job gets the recorded
 /// file and the options; another format or an unknown source is refused by name.
 #[test]
 fn an_ifc_source_is_reimported_as_the_origin_panel_does() {
+    let _slot = offer_slot();
     let (mut ed, _, _) = editor();
     let dir = std::env::temp_dir().join(format!("ddc_reimport_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -342,7 +418,6 @@ fn an_ifc_source_is_reimported_as_the_origin_panel_does() {
     };
     row("arch.ifc", &ifc.to_string_lossy(), 2);
     row("site.dxf", "C:/nowhere/site.dxf", 1);
-    let _ = ddc_app::source_watch::take_offer();
     let provider = ScriptedProvider::new(script(vec![
         tool("source_reimport", json!({"title": "Update", "delete_removed": true})),
         tool("source_reimport", json!({"title": "Site", "source": "site.dxf"})),
