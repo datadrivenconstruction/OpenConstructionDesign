@@ -1578,6 +1578,24 @@ shot b.png").unwrap_err().contains("line 2"));
     }
 
     #[test]
+    fn a_canvas_shot_holds_the_model_picture_only() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = std::env::temp_dir().join(format!("ddc_ui_bare_{}", std::process::id()));
+        // an empty project: ground, grid and sky are light, every control and hint has dark ink
+        let out = run(&rs, "test".into(), "size 900x600\nrun view.3d\nwait 3\nshot c.png canvas\nshot w.png\n", &dir).unwrap();
+        let dark = |p: &std::path::Path| {
+            let mut r = png::Decoder::new(std::fs::File::open(p).unwrap()).read_info().unwrap();
+            let mut buf = vec![0; r.output_buffer_size()];
+            r.next_frame(&mut buf).unwrap();
+            buf.chunks(4).filter(|p| p[0].max(p[1]).max(p[2]) < 100).count()
+        };
+        let (canvas, window) = (dark(&out[0]), dark(&out[1]));
+        assert!(window > 500, "the window shot has its controls: {window} dark pixels");
+        assert!(canvas < 20, "{canvas} dark pixels: something is drawn over the model");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     #[ignore = "needs a graphics adapter"]
     fn two_step_script_writes_two_pngs() {
         let (pick, desc) = crate::gfx::choose(&crate::gfx::candidates(None, false), &mut |_| {})

@@ -23,6 +23,17 @@ if ($LASTEXITCODE) { throw "ddc new: $LASTEXITCODE" }
 & $ddc run "$Out\base.ddc" "$Out\m.lua" --out "$Out\kit.ddc" --force
 if ($LASTEXITCODE) { throw "ddc run: $LASTEXITCODE" }
 
+# `-f name=smooth`: one model, one view, without and with --supersample: the edge smoothing pair
+if ($env:PROBE_NAME -like 'smooth*') {
+    foreach ($ss in 1, 3) {
+        & $app --file "$Out\kit.ddc" --screenshot "$Out\logs\edges-ss$ss.png" --view 3d --size 800x600 --style shaded --camera '6,-11,5:0,0,4' --supersample $ss --no-recovery 2>&1 |
+            ForEach-Object { "$_" } | Set-Content "$Out\logs\edges-ss$ss.log"
+        Say ("=== supersample {0}: exit {1}" -f $ss, $LASTEXITCODE)
+    }
+    Remove-Item -Force "$Out\base.ddc"
+    return
+}
+
 # `-f probe=true -f name=timing`: no crash hunt, only where the time of a large model goes
 if ($env:PROBE_NAME -like 'timing*') {
     @'
