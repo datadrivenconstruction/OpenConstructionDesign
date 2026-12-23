@@ -415,7 +415,36 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
         }
     }
     tr::holes(&pieces, &mut pl, &holes, one);
+    // a column that no carrying edge meets takes what of the slab is nearer to it than to any
+    // edge; a one-way slab keeps the direction it was given
+    let outside = |i: &usize| {
+        let q = inp.frame.nodes[*i];
+        !rests
+            .iter()
+            .any(|(r, pa, t, len)| !matches!(r, Rest::None) && on_piece(q, *pa, *t, *len).is_some())
+    };
     let mut carried = 0.0;
+    if one.is_none() && pieces.iter().any(|x| x.supported) {
+        let free: Vec<usize> = under(a, inp, p)
+            .0
+            .into_iter()
+            .filter(|i| outside(i))
+            .collect();
+        let part = nearer(inp, &free, &pieces, &ring, &holes);
+        let left = 1.0 - part.iter().sum::<f64>();
+        for l in &mut pl {
+            for t in &mut l.trap {
+                (t.1, t.3) = (t.1 * left, t.3 * left);
+            }
+            for p in &mut l.point {
+                p.1 *= left;
+            }
+        }
+        for (&n, &part) in free.iter().zip(&part).filter(|x| *x.1 > 0.0) {
+            put(inp, n, mul3(v, net * part), ex);
+            carried += net * part;
+        }
+    }
     for (load, (rest, pa, t, len)) in pl.iter().zip(&rests) {
         carried += match rest {
             Rest::None => 0.0,
@@ -430,14 +459,8 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
     }
     // what the edges leave over, of either sign: a gap beside a short beam, cells of an opening
     let rest = net - carried;
-    // a column that no carrying edge meets, while the edges take most of the slab
-    let free = |i: &usize| {
-        let q = inp.frame.nodes[*i];
-        !rests.iter().any(|(r, pa, t, len)| {
-            !matches!(r, Rest::None) && on_piece(q, *pa, *t, *len).is_some()
-        })
-    };
-    if carried > 0.5 * net && under(a, inp, p).0.iter().any(free) {
+    // the same column under a one-way slab is only said
+    if one.is_some() && carried > 0.5 * net && under(a, inp, p).0.iter().any(outside) {
         let note = "the edges take most of the slab, other columns under it get too little";
         ex.issues.push(Issue::warn(EDGES_TAKE_ALL, p.key.clone(), note));
     }
@@ -515,11 +538,53 @@ fn on_nodes(
         got[near.unwrap_or(0)] += 1;
     }
     for (&n, &c) in at.iter().zip(&got).filter(|x| *x.1 > 0) {
-        let f = mul3(v, net * c as f64 / cells.len() as f64);
-        push_resultant(&mut ex.info.applied, inp.frame.nodes[n], f, [0.0; 3]);
-        ex.loads.push(FLoad::Node { node: n, f: [f[0], f[1], f[2], 0.0, 0.0, 0.0] });
+        put(inp, n, mul3(v, net * c as f64 / cells.len() as f64), ex);
     }
     net
+}
+
+fn put(inp: &CalcInput, n: usize, f: P3, ex: &mut Ex) {
+    push_resultant(&mut ex.info.applied, inp.frame.nodes[n], f, [0.0; 3]);
+    ex.loads.push(FLoad::Node {
+        node: n,
+        f: [f[0], f[1], f[2], 0.0, 0.0, 0.0],
+    });
+}
+
+/// For each node of `free`, the share of the slab nearer to it than to a supporting edge or to
+/// another of them.
+fn nearer(
+    inp: &CalcInput,
+    free: &[usize],
+    pieces: &[Piece],
+    ring: &[P2],
+    holes: &[Vec<P2>],
+) -> Vec<f64> {
+    let mut part = vec![0.0; free.len()];
+    if free.is_empty() {
+        return part;
+    }
+    let mut cells: Vec<P2> = tr::cells(ring, 40).into_iter().map(|c| c.0).collect();
+    cells.retain(|q| !holes.iter().any(|h| tr::inside(*q, h)));
+    let to_edge = |q: &P2, e: &Piece| {
+        let (dx, dy) = (e.b[0] - e.a[0], e.b[1] - e.a[1]);
+        let t = ((q[0] - e.a[0]) * dx + (q[1] - e.a[1]) * dy) / (dx * dx + dy * dy).max(1e-12);
+        let t = t.clamp(0.0, 1.0);
+        (q[0] - e.a[0] - t * dx).hypot(q[1] - e.a[1] - t * dy)
+    };
+    for q in &cells {
+        let edge = pieces.iter().filter(|e| e.supported).map(|e| to_edge(q, e));
+        let edge = edge.fold(f64::INFINITY, f64::min);
+        let far = |i: usize| {
+            let n = inp.frame.nodes[free[i]];
+            (n[0] - q[0]).hypot(n[1] - q[1])
+        };
+        let near = (0..free.len()).min_by(|&i, &k| far(i).total_cmp(&far(k)));
+        if let Some(i) = near.filter(|i| far(*i) < edge) {
+            part[i] += 1.0 / cells.len() as f64;
+        }
+    }
+    part
 }
 
 /// Resultant samples (point, area) of a piece load: trapezoids by Simpson, then the points.

@@ -1258,23 +1258,24 @@ fn slab_without_any_support_makes_the_run_suspect_with_its_tonnes() {
 }
 
 #[test]
-fn columns_left_out_by_a_full_edge_beam_are_said_with_the_slab() {
-    // one beam along an edge takes the whole slab: the two columns opposite carry themselves only
+fn columns_off_the_beams_take_the_part_of_the_slab_nearest_to_them() {
+    // one beam along an edge of a 6 m square: a far corner column takes y > (x^2 + 36) / 12 for
+    // x up to 3 m, 8.25 m2 of the 36
     let col = 7850.0 * 0.09 * HC;
     let (mut t, _) = skeleton(1);
     let l1 = upper(&t);
-    let slab = floor(&mut t, l1, &RC, 0.0);
+    floor(&mut t, l1, &RC, 0.0);
     t.case("G", true);
     let o = mass_run(&t);
     conserved("one edge beam", &o, 17280.0);
-    let low = o.solution.cases[0].reactions.iter().filter(|r| r.1[2] < 1.01 * col * 9.80665);
-    assert_eq!(low.count(), 2);
-    assert_eq!((o.status, o.lost, &o.edge_slabs), ("suspect", 0.0, &vec![slab]));
-    let row = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
-    let n = &row.notes()[0];
-    assert_eq!((n.key, &n.names), ("calc.suspect_edges", &vec![format!("#{slab}")]));
-    // beams on all four edges, and a column in the middle that gets nothing
-    let (mut t, _, slab) = storey(&RC, true);
+    assert_eq!((o.status, o.lost, o.edge_slabs.len()), ("ok", 0.0, 0));
+    let far = (col + 17280.0 * 8.25 / 36.0) * 9.80665;
+    let near = |r: f64, want: f64| (r - want).abs() < 0.03 * want;
+    let got = o.solution.cases[0].reactions.iter();
+    assert_eq!(got.filter(|r| near(r.1[2], far)).count(), 2);
+    // beams on all four edges and a column in the middle: it takes (4 root 2 - 5) / 3 of a square
+    let (mut t, _, _) = storey(&RC, true);
+    let l1 = upper(&t);
     let ct = t.mtype("Middle", rect(COL, COL));
     let c = ColumnSpec {
         level: t.l0,
@@ -1289,7 +1290,10 @@ fn columns_left_out_by_a_full_edge_beam_are_said_with_the_slab() {
     };
     let c = t.m.add_column(&c).unwrap();
     footing(&mut t.m, t.l0, c);
-    assert_eq!(mass_run(&t).edge_slabs, vec![slab]);
-    // every column under the slab meets a beam: nothing to say
-    assert!(mass_run(&storey(&RC, true).0).edge_slabs.is_empty());
+    t.case("G", true);
+    let o = mass_run(&t);
+    assert_eq!((o.status, o.edge_slabs.len()), ("ok", 0));
+    let mid = (col + 17280.0 * (4.0 * 2f64.sqrt() - 5.0) / 3.0) * 9.80665;
+    let got = o.solution.cases[0].reactions.iter();
+    assert_eq!(got.filter(|r| near(r.1[2], mid)).count(), 1);
 }
