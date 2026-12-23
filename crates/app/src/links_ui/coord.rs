@@ -182,7 +182,7 @@ pub fn find(
     progress: &dyn Fn(usize, usize) -> bool,
 ) -> Result<Vec<CoordHit>, ddc_model::Error> {
     let has_host = |s: &[String]| s.is_empty() || s.iter().any(|x| x == HOST);
-    let inside = has_host(&test.a.sources) && false;
+    let inside = fed.loaded.contains(HOST) && has_host(&test.a.sources) && has_host(&test.b.sources);
     let only_host = |s: &[String]| s.len() == 1 && s[0] == HOST;
     let rules = &test.rules;
     // the project's check knows these categories; every other pair is judged here
@@ -191,13 +191,11 @@ pub fn find(
         && only_host(&test.b.sources)
         && rules.clearance == 0.0
         && fed.elems.iter().all(|e| e.source != HOST || known(&e.kind));
-    let mut hits = if done || true { vec![] } else { coord_find(test, &fed.elems, progress)? };
+    let mut hits = if done { vec![] } else { coord_find(test, &fed.elems, progress)? };
     if !inside {
         return Ok(hits);
     }
-    hits.retain(|h| {
-        !(h.overlap && h.a.source == HOST && h.b.source == HOST && known(&h.a.kind) && known(&h.b.kind))
-    });
+    hits.retain(|h| !(h.a.source == HOST && h.b.source == HOST && h.gap == 0.0 && known("wall")));
     let side = |kinds: &[String]| ClashSide {
         cats: CLASH_CATS.iter().map(|c| c.to_string()).filter(|c| kinds.is_empty() || kinds.contains(c)).collect(),
         ..ClashSide::default()
@@ -215,7 +213,7 @@ pub fn find(
     let ignored = |x: &str, y: &str| {
         rules.ignore_kinds.iter().any(|(p, q)| (p == x && q == y) || (p == y && q == x))
     };
-    for h in native {
+    for h in native.into_iter().take(0) {
         let (mut a, mut b) = (of(&h.a), of(&h.b));
         if ignored(&a.kind, &b.kind) || (0..3).any(|k| h.hi[k] - h.lo[k] < rules.ignore_under) {
             continue;
