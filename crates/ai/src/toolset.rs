@@ -963,6 +963,11 @@ pub fn holds_family_grammar(text: &str) -> bool {
     text.contains(END)
 }
 
+/// Whether a reply carries the whole family text reference, our own text: it is not shortened.
+pub fn holds_family_reference(text: &str) -> bool {
+    text.contains(&J::from(crate::family_repair::DSL_REFERENCE).to_string())
+}
+
 /// Runs `load_tools` or `help`; they read the catalog and change only what the chat shows.
 pub fn meta_call(name: &str, args: Option<&J>, mode: Mode, images: bool, loaded: &mut BTreeSet<String>) -> ToolOutcome {
     let known = loaded.contains(FAMILY_GROUP) || loaded.contains(FAMILY_TOOL);
