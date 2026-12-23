@@ -417,7 +417,7 @@ pub fn join_with(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Join
             return Ok(NodeOut {
                 caps: vec![],
                 cuts: vec![],
-                filler: None,
+                fillers: vec![],
             });
         }
         let out = solve_node(strips, &cand, &ends_of, node, tol)?;
@@ -441,7 +441,7 @@ pub fn join_with(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Join
             caps[i][at_b as usize] = c;
         }
         cuts.extend(o.cuts);
-        if let Some((f, owner)) = o.filler {
+        for (f, owner) in o.fillers {
             fillers.push(f);
             filler_owners.push(owner);
         }
@@ -458,7 +458,7 @@ pub fn join_with(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Result<Join
 struct NodeOut {
     caps: Vec<(usize, bool, Vec<Option<Cap>>)>,
     cuts: Vec<Cut>,
-    filler: Option<(Vec<V2>, (usize, usize))>,
+    fillers: Vec<(Vec<V2>, (usize, usize))>,
 }
 
 static THREADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -532,7 +532,7 @@ fn solve_node(
     let mut out = NodeOut {
         caps: vec![],
         cuts: vec![],
-        filler: None,
+        fillers: vec![],
     };
     if group.len() == 1 {
         let (i, at_b) = group[0];
@@ -548,7 +548,8 @@ fn solve_node(
         .iter()
         .map(|&(i, _)| tee(strips, cand, None, i, node, tol))
         .collect();
-    if let Some(tees) = tees {
+    if let Some(mut tees) = tees {
+        out.fillers = fan(strips, None, group, &mut tees, node, tol);
         for (&(i, at_b), t) in group.iter().zip(tees) {
             out.caps
                 .push((i, at_b, t.caps.into_iter().map(Some).collect()));
@@ -556,8 +557,9 @@ fn solve_node(
         }
         return Ok(out);
     }
-    if let Some(cs) = continuation_tee(strips, cand, group, node, tol) {
+    if let Some((cs, fillers)) = continuation_tee(strips, cand, group, node, tol) {
         out.caps = cs;
+        out.fillers = fillers;
         return Ok(out);
     }
     let mut node_ends: Vec<End> = group
@@ -574,7 +576,7 @@ fn solve_node(
         let ([ce, cf], fill) = corner_caps(strips, e, f, node, tol)?;
         out.caps.push((e.strip, e.at_b, ce));
         out.caps.push((f.strip, f.at_b, cf));
-        out.filler = fill.map(|r| (r, filler_owner(strips, &node_ends)));
+        out.fillers.extend(fill.map(|r| (r, filler_owner(strips, &node_ends))));
         return Ok(out);
     }
     // left[j]: face smax of end j meets face smin of the next end counterclockwise.
@@ -620,7 +622,7 @@ fn solve_node(
     if n >= 3 {
         let area = crate::profile::signed_area(&left);
         if area.abs() > tol.length * tol.length {
-            out.filler = Some((left, filler_owner(strips, &node_ends)));
+            out.fillers.push((left, filler_owner(strips, &node_ends)));
         }
     }
     Ok(out)
@@ -743,7 +745,7 @@ fn corner_override(
     let [cp, cs] = caps;
     out.caps = vec![(prim.strip, prim.at_b, cp), (sec.strip, sec.at_b, cs)];
     out.cuts.clear();
-    out.filler = None;
+    out.fillers.clear();
     out
 }
 
@@ -777,7 +779,7 @@ fn continuation_tee(
     group: &[(usize, bool)],
     node: V2,
     tol: Tol,
-) -> Option<Vec<(usize, bool, Vec<Option<Cap>>)>> {
+) -> Option<Continuation> {
     if group.len() < 3 {
         return None;
     }
@@ -805,11 +807,16 @@ fn continuation_tee(
     let d = strips[e].dir();
     let mut out = vec![];
     let mut cuts = vec![];
-    for (k, &(g, gb)) in group.iter().enumerate() {
-        if k == pe || k == pf {
-            continue;
-        }
-        let t = tee(strips, cand, Some((e, &virt)), g, node, tol)?;
+    let stems: Vec<(usize, bool)> = (0..group.len())
+        .filter(|&k| k != pe && k != pf)
+        .map(|k| group[k])
+        .collect();
+    let mut tees: Vec<Tee> = stems
+        .iter()
+        .map(|&(g, _)| tee(strips, cand, Some((e, &virt)), g, node, tol))
+        .collect::<Option<_>>()?;
+    let fillers = fan(strips, Some((e, &virt)), &stems, &mut tees, node, tol);
+    for (&(g, gb), t) in stems.iter().zip(tees) {
         if t.cuts.iter().any(|c| c.host != e) {
             return None;
         }
@@ -847,7 +854,118 @@ fn continuation_tee(
     }
     out.push((e, true, ce));
     out.push((f, false, cf));
-    Some(out)
+    Some((out, fillers))
+}
+
+/// Trimmed ends of a wall split at a node, and the fillers of its stems.
+type Continuation = (Vec<(usize, bool, Vec<Option<Cap>>)>, Vec<(Vec<V2>, (usize, usize))>);
+
+/// Stems ending at one point on a host from the same side. Those that run into each other stop at
+/// the host face (no layer passes into the host) and are mitred face to face; the wedge between
+/// their ends and the host face is a filler. So every piece of the node is counted once.
+fn fan(
+    strips: &[Strip],
+    over: Option<(usize, &Strip)>,
+    stems: &[(usize, bool)],
+    tees: &mut [Tee],
+    node: V2,
+    tol: Tol,
+) -> Vec<(Vec<V2>, (usize, usize))> {
+    let mut fillers = vec![];
+    let Some(host) = tees.first().map(|t| t.host) else {
+        return fillers;
+    };
+    if stems.len() < 2 || tees.iter().any(|t| t.host != host) {
+        return fillers;
+    }
+    let h = match over {
+        Some((e, s)) if e == host => s,
+        _ => &strips[host],
+    };
+    let (d, n) = (h.dir(), h.normal());
+    let bounds = h.bounds();
+    let ends: Vec<End> = stems
+        .iter()
+        .map(|&(i, at_b)| end_frame(strips, i, at_b))
+        .collect();
+    for side in [1.0, -1.0] {
+        let near = if side > 0.0 { bounds[bounds.len() - 1] } else { bounds[0] };
+        let face = h.a + n * near;
+        // counterclockwise about the node
+        let mut order: Vec<usize> = (0..ends.len())
+            .filter(|&k| ends[k].t.dot(n) * side > tol.angle)
+            .collect();
+        order.sort_by(|&x, &y| {
+            let angle = |k: usize| ends[k].t.dot(n).atan2(ends[k].t.dot(d));
+            angle(x).total_cmp(&angle(y)).then(x.cmp(&y))
+        });
+        // how far a stem's layers reach past the near face
+        let deep = |k: usize| {
+            tees[k]
+                .caps
+                .iter()
+                .map(|c| (face - c.p).dot(n) * side)
+                .fold(0.0, f64::max)
+        };
+        // where two neighbours' facing sides meet, and its height over the near face
+        let meets: Vec<Option<(V2, f64)>> = order
+            .windows(2)
+            .map(|w| {
+                let (x, y) = (&ends[w[0]], &ends[w[1]]);
+                let p = intersect(node + x.n * x.smax, x.t, node + y.n * y.smin, y.t, tol.angle)?;
+                let up = (p - face).dot(n) * side;
+                (up > tol.length - deep(w[0]).max(deep(w[1]))).then_some((p, up))
+            })
+            .collect();
+        let mut i = 0;
+        while i < order.len() {
+            let mut j = i;
+            while j < meets.len() && meets[j].is_some() {
+                j += 1;
+            }
+            let run = &order[i..=j];
+            if run.len() > 1 {
+                let on_face = |k: usize, s: f64| intersect(node + ends[k].n * s, ends[k].t, face, d, tol.angle);
+                let (first, last) = (&ends[run[0]], &ends[run[run.len() - 1]]);
+                let chain: Option<Vec<V2>> = std::iter::once(on_face(run[0], first.smin))
+                    .chain(meets[i..j].iter().map(|m| m.filter(|m| m.1 > tol.length).map(|m| m.0)))
+                    .chain(std::iter::once(on_face(run[run.len() - 1], last.smax)))
+                    .collect();
+                // the ends stay short of the far ends of their walls
+                let chain = chain.filter(|c| {
+                    run.iter().enumerate().all(|(m, &k)| {
+                        let len = strips[ends[k].strip].length();
+                        [c[m], c[m + 1]]
+                            .iter()
+                            .all(|&p| (p - node).dot(ends[k].t) < len - tol.length)
+                    })
+                });
+                for (m, &k) in run.iter().enumerate() {
+                    let cap = match &chain {
+                        Some(c) if (c[m + 1] - c[m]).len() > tol.length => Cap {
+                            p: c[m],
+                            d: c[m + 1] - c[m],
+                        },
+                        _ => Cap { p: face, d },
+                    };
+                    tees[k].caps.iter_mut().for_each(|c| *c = cap);
+                    tees[k].cuts.clear();
+                }
+                if let Some(c) = chain {
+                    let area = crate::profile::signed_area(&c);
+                    if area.abs() > tol.length * tol.length {
+                        let members: Vec<End> = run
+                            .iter()
+                            .map(|&k| end_frame(strips, ends[k].strip, ends[k].at_b))
+                            .collect();
+                        fillers.push((c, filler_owner(strips, &members)));
+                    }
+                }
+            }
+            i = j + 1;
+        }
+    }
+    fillers
 }
 
 /// Through cut in a host layer made by the layers of the abutting wall `cutter` between lines `lines`.
@@ -859,6 +977,7 @@ struct Cut {
 }
 
 struct Tee {
+    host: usize,
     caps: Vec<Cap>,
     cuts: Vec<Cut>,
 }
@@ -1172,7 +1291,7 @@ fn tee(
                     });
                 }
             }
-            return Some(Tee { caps, cuts });
+            return Some(Tee { host: j, caps, cuts });
         }
     }
     None

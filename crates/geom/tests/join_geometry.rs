@@ -156,3 +156,73 @@ fn corner_area_is_thickness_times_axis_length_at_extreme_sizes() {
         }
     }
 }
+
+/// Area of the union of the stems above y = `face` and the host below it, by sampling the plan;
+/// also the largest number of outlines holding one sample point.
+fn sampled(walls: &[Strip], face: f64) -> (f64, usize) {
+    let tol = Tol::default();
+    let j = join(walls, tol).unwrap();
+    let mut rings: Vec<Vec<V2>> = j.fillers.clone();
+    for (i, w) in walls.iter().enumerate() {
+        let fp = layer_footprints(w, &j.pieces[i], i, tol).unwrap();
+        rings.extend(fp.into_iter().flatten().map(|p| p.outer));
+    }
+    let (step, mut covered, mut most) = (0.002, 0usize, 0usize);
+    for a in 0..600 {
+        for b in 0..400 {
+            let p = v2(4.4 + step * (a as f64 + 0.37), face + step * (b as f64 + 0.61));
+            let n = rings.iter().filter(|r| inside(r, p)).count();
+            covered += usize::from(n > 0);
+            most = most.max(n);
+        }
+    }
+    (covered as f64 * step * step, most)
+}
+
+/// Even-odd rule.
+fn inside(r: &[V2], p: V2) -> bool {
+    (0..r.len()).fold(false, |odd, i| {
+        let (a, b) = (r[i], r[(i + 1) % r.len()]);
+        let crosses = (a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x);
+        odd ^ crosses
+    })
+}
+
+/// Inside the plan rectangle of a wall with a centred stack of total `t`.
+fn in_wall(w: &Strip, t: f64, p: V2) -> bool {
+    let (d, n) = (w.dir(), w.normal());
+    let r = p - w.a;
+    r.dot(d) > 0.0 && r.dot(d) < w.length() && r.dot(n).abs() < t / 2.0
+}
+
+#[test]
+fn two_walls_to_one_point_on_a_through_wall_do_not_overlap() {
+    let host = |t: [f64; 3]| layered(v2(0., 0.), v2(10., 0.), t, 3.0);
+    for stems in [
+        [v2(5., 4.), v2(8., 3.)],
+        [v2(3., 2.), v2(7., 2.)],
+        [v2(8., 3.), v2(5., 4.)],
+    ] {
+        for equal in [true, false] {
+            let stem = |to: V2| match equal {
+                true => core(v2(5., 0.), to, 0.3),
+                false => layered(v2(5., 0.), to, [0.02, 0.26, 0.02], 3.0),
+            };
+            let through = if equal { core(v2(0., 0.), v2(10., 0.), 0.3) } else { host([0.02, 0.26, 0.02]) };
+            let walls = [through, stem(stems[0]), stem(stems[1])];
+            let (got, most) = sampled(&walls, 0.15);
+            assert!(most <= 1, "{stems:?} equal {equal}: {most} outlines over one point");
+            // the union of the two plan rectangles above the host face, sampled on the same grid
+            let step = 0.002;
+            let mut want = 0usize;
+            for a in 0..600 {
+                for b in 0..400 {
+                    let p = v2(4.4 + step * (a as f64 + 0.37), 0.15 + step * (b as f64 + 0.61));
+                    want += usize::from(in_wall(&walls[1], 0.3, p) || in_wall(&walls[2], 0.3, p));
+                }
+            }
+            let want = want as f64 * step * step;
+            assert!((got - want).abs() < 2e-4, "{stems:?} equal {equal}: {got} vs {want}");
+        }
+    }
+}
