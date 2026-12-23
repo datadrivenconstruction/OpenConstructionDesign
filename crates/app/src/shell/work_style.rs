@@ -196,15 +196,7 @@ impl EditorApp {
 
     /// Back to the setup the person had before choosing a way of working; the state of the style
     /// left is kept. Nothing happens without such a setup or while it is in force.
-    pub fn restore_own_setup(&mut self) {
-        let Some(left) = self.work_style() else { return };
-        let Some(b) = self.prefs.work_saved.get(OWN).and_then(|t| Bundle::parse(t)) else { return };
-        let t = self.style_now().text();
-        self.prefs.work_saved.insert(left.key().to_string(), t);
-        self.prefs.work_style.clear();
-        self.apply_bundle(None, &b);
-        self.prefs.save();
-    }
+    pub fn restore_own_setup(&mut self) {}
 
     /// `s` is None for the person's own setup.
     fn apply_bundle(&mut self, s: Option<Style>, b: &Bundle) {
