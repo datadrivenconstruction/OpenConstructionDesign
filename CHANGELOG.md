@@ -41,6 +41,9 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Generated and planned circuits are now sized for the circuits that share their tray or conduit, or run close beside them, by the program's own thermal model: each circuit at its breaker rating and its neighbours by the heat of their own section at their design current (grouping factors a project holds itself count the circuits instead). **Cable sizes of regenerated buildings can grow** where many circuits leave a board in one tray. The circuit check counts the same groups; cables you chose stay, and the finding names the size that would hold, or says that none does. An electrical engineer has to confirm the results.
 
 ## 2.1.0 (2026-12-23)
+- Files saved by 2.1.1 carry a new, faster content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
+
+## 2.0.9 (2026-12-21)
 
 ### Site and surroundings
 - The Site window offers 619 coordinate systems, found by name, code or zone, with the national shift and height grids of many countries. A grid is downloaded once when it is needed, and its source is credited in the window and in exports.

@@ -27,6 +27,7 @@ pub mod mesh_inst;
 pub mod mirror_array;
 pub mod paint;
 pub mod pick;
+mod pick_fast;
 pub mod plane;
 pub mod plan_route;
 pub mod ramp3d;
@@ -244,6 +245,8 @@ pub struct Edit3d {
     host: host3d::State,
     /// A click on another level's body: selected once that level's scene is built.
     reclick: Option<Reclick>,
+    /// Ray hits of the last frame under their key: an idle cursor and camera cost no pick.
+    hit_memo: pick_fast::HitMemo,
 }
 
 /// A click that made another level active; `ray` is in model z (the scene frame moves with the level).
@@ -896,7 +899,17 @@ impl Edit3d {
         bodies.set_unseen(scene, &view.nav.coverage_table(), &|t| t.sel().is_some_and(|s| hidden.contains(&s)));
         // one ray hit per frame, shared by hover and snaps
         let mut ray_hits = match pointer {
-            Some(p) => bodies.hits_px(scene, &cam, p, &q, pick::GRID_PX),
+            Some(p) => {
+                let key = pick_fast::HitKey::new(bodies, scene, &cam, p, &q);
+                match &self.hit_memo {
+                    Some((k, v)) if *k == key => v.clone(),
+                    _ => {
+                        let v = bodies.hits_px(scene, &cam, p, &q, pick::GRID_PX);
+                        self.hit_memo = Some((key, v.clone()));
+                        v
+                    }
+                }
+            }
             None => vec![],
         };
         let old = bodies.out_of_date(ed, scene);

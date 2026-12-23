@@ -14,5 +14,8 @@
  "faults.cat.opening": "개구부",
  "faults.cat.curtain_wall": "커튼월",
  "faults.cat.ramp": "경사로",
- "faults.cat.zone": "영역"
+ "faults.cat.zone": "영역",
+ "faults.cat.model_data": "파일 데이터",
+ "faults.data_nonfinite": "테이블 {table}의 {row}번째 행에 무한대 값이 있습니다. 파일이 손상되었을 수 있습니다.",
+ "faults.data_check_failed": "파일 데이터의 백그라운드 검사를 실행할 수 없습니다: {why}"
 }

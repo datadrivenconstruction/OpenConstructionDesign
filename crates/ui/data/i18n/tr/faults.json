@@ -14,5 +14,8 @@
  "faults.cat.opening": "Açıklık",
  "faults.cat.curtain_wall": "Cephe perdesi",
  "faults.cat.ramp": "Rampa",
- "faults.cat.zone": "Bölge"
+ "faults.cat.zone": "Bölge",
+ "faults.cat.model_data": "Dosya verileri",
+ "faults.data_nonfinite": "{table} tablosunda, {row}. satırda sonsuz sayı var. Dosya hasarlı olabilir.",
+ "faults.data_check_failed": "Dosya verilerinin arka plan denetimi çalıştırılamadı: {why}"
 }

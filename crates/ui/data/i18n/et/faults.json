@@ -14,5 +14,8 @@
  "faults.cat.opening": "Ava",
  "faults.cat.curtain_wall": "Kardinasein",
  "faults.cat.ramp": "Rambi",
- "faults.cat.zone": "Tsoon"
+ "faults.cat.zone": "Tsoon",
+ "faults.cat.model_data": "Faili andmed",
+ "faults.data_nonfinite": "Lõpmatu arv tabelis {table}, real {row}. Fail võib olla riknenud.",
+ "faults.data_check_failed": "Faili andmete taustakontrolli ei õnnestunud käivitada: {why}"
 }

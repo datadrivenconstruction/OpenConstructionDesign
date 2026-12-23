@@ -14,5 +14,8 @@
  "faults.cat.opening": "Doorbreking",
  "faults.cat.curtain_wall": "Gordijngevel",
  "faults.cat.ramp": "Helling",
- "faults.cat.zone": "Gebied"
+ "faults.cat.zone": "Gebied",
+ "faults.cat.model_data": "Bestandsgegevens",
+ "faults.data_nonfinite": "Oneindig getal in tabel {table}, rij {row}. Het bestand is mogelijk beschadigd.",
+ "faults.data_check_failed": "De achtergrondcontrole van de bestandsgegevens kon niet worden uitgevoerd: {why}"
 }

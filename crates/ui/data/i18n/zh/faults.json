@@ -14,5 +14,8 @@
  "faults.cat.opening": "洞口",
  "faults.cat.curtain_wall": "幕墙",
  "faults.cat.ramp": "坡道",
- "faults.cat.zone": "区域"
+ "faults.cat.zone": "区域",
+ "faults.cat.model_data": "文件数据",
+ "faults.data_nonfinite": "表 {table} 第 {row} 行含有无穷大数值。文件可能已损坏。",
+ "faults.data_check_failed": "无法运行文件数据的后台检查：{why}"
 }

@@ -21,6 +21,18 @@ pub struct PubError {
     pub details: Option<Value>,
 }
 
+/// A model with an infinite number gives no package: no quantity made from it may reach an ERP.
+pub(crate) fn finite_only(m: &ddc_model::Model) -> Result<(), PubError> {
+    // a sealed file is scanned after it opens: `finite_problem` says nothing before the end
+    m.finite_wait(std::time::Duration::from_secs(3600));
+    let msg = match m.finite_problem() {
+        None => return Ok(()),
+        Some((why, 0)) => format!("the numbers of the model could not be checked ({why}): nothing is published"),
+        Some((table, id)) => format!("{table} {id} holds an infinite number: repair or delete this element, then publish again"),
+    };
+    Err(PubError { kind: "input", msg, details: None })
+}
+
 /// Elements the scene holds, regrouped: (table, id) -> triangles in GLB space.
 fn regroup(ed: &mut Editor, notes: &mut Vec<Value>) -> Result<BTreeMap<(String, i64), Body>, PubError> {
     // the app registers its 3D body providers at start; headless, footings, rafts and ramps have no body without them
@@ -80,6 +92,7 @@ fn regroup(ed: &mut Editor, notes: &mut Vec<Value>) -> Result<BTreeMap<(String, 
 /// items are the keyed bodies that have a row and are not spaces.
 pub(crate) fn parts(ed: &mut Editor, steps: &mut Vec<Value>, notes: &mut Vec<Value>, progress: &mut dyn FnMut(&str)) -> Result<(Vec<Item>, Vec<ElementRow>), PubError> {
     let internal = |m: String| PubError { kind: "internal", msg: m, details: None };
+    finite_only(&ed.model)?;
     let t = Instant::now();
     let bodies = regroup(ed, notes)?;
     let mut glb_of: HashMap<(String, i64), (String, Body)> = HashMap::new();

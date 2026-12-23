@@ -330,6 +330,8 @@ pub struct EditorApp {
     warn_serial: u64,
     /// Number of warnings last found, for the toast about new ones.
     warn_seen: usize,
+    /// The scan of the file has found an infinite number the user was not told of yet.
+    warn_file: bool,
     faults: faults::State,
     model_state: model_state::State,
     level_totals: Vec<ddc_model::LevelTotals>,
@@ -617,6 +619,7 @@ impl EditorApp {
             warn_bg: Default::default(),
             warn_serial: 0,
             warn_seen: 0,
+            warn_file: false,
             faults: Default::default(),
             model_state: Default::default(),
             level_totals: vec![],
@@ -1340,6 +1343,7 @@ impl EditorApp {
         crate::roof_edge_ui::ui(self, ctx);
         crate::rebar_ui::ui(self, ctx);
         crate::level_ask::ui(self, ctx);
+        self.watch_finite(ctx);
         self.refresh_warnings();
         if let Some(d) = self.warn_bg.wake() {
             ctx.request_repaint_after(d);

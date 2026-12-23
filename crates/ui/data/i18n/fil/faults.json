@@ -14,5 +14,8 @@
  "faults.cat.opening": "Butas",
  "faults.cat.curtain_wall": "Kurtinang pader",
  "faults.cat.ramp": "Rampa",
- "faults.cat.zone": "Sona"
+ "faults.cat.zone": "Sona",
+ "faults.cat.model_data": "Data ng file",
+ "faults.data_nonfinite": "May walang hanggang numero sa talahanayang {table}, hilera {row}. Maaaring sira ang file.",
+ "faults.data_check_failed": "Hindi napatakbo ang background na pagsusuri ng data ng file: {why}"
 }

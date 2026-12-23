@@ -14,5 +14,8 @@
  "faults.cat.opening": "Aukko",
  "faults.cat.curtain_wall": "Verhoseinä",
  "faults.cat.ramp": "Luiska",
- "faults.cat.zone": "Vyöhyke"
+ "faults.cat.zone": "Vyöhyke",
+ "faults.cat.model_data": "Tiedoston tiedot",
+ "faults.data_nonfinite": "Ääretön luku taulussa {table}, rivillä {row}. Tiedosto voi olla vioittunut.",
+ "faults.data_check_failed": "Tiedoston tietojen taustatarkistusta ei voitu suorittaa: {why}"
 }
