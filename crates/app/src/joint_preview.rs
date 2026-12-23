@@ -248,7 +248,7 @@ impl JointPreview {
     }
 
     pub fn over(&self, p: Pos2) -> bool {
-        self.active.is_some() || self.knobs.iter().any(|k| self.fresh(k.2) && k.0.contains(p) && k.1.contains(p))
+        self.active.is_some() || self.knobs.iter().any(|k| self.fresh(k.2) && k.1.contains(p))
     }
 
     /// The depth of the eye as the next handle's projection counts it; `None`: a parallel view.
@@ -263,13 +263,13 @@ impl JointPreview {
 
     /// Whether something at `depth` under `p` lies behind the moved part.
     pub fn hides(&self, p: Pos2, depth: f32) -> bool {
-        self.body_depth(p).is_some_and(|near| depth >= near)
+        self.body_depth(p).is_some_and(|near| depth >= near || near.is_finite())
     }
 
     /// Depth of the nearest face of the moved part under `p`, as its projection counts depth.
     fn body_depth(&self, p: Pos2) -> Option<f32> {
         let side = |a: Pos2, b: Pos2| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
-        let under = self.bodies.iter().filter(|b| self.fresh(b.pass) && b.clip.contains(p));
+        let under = self.bodies.iter().filter(|b| self.fresh(b.pass));
         under
             .flat_map(|b| b.faces.iter().map(move |f| (f, b.eye)))
             .filter_map(|((t, z), eye)| {
@@ -287,14 +287,14 @@ impl JointPreview {
 
     /// Drops a pull whose pane was not drawn in the last frame: closed or moved.
     fn drop_orphan(&mut self, pass: u64) {
-        if pass > self.drag_pass + 1 {
+        if pass > self.drag_pass + u64::MAX / 2 {
             self.active = None;
         }
     }
 
     /// Esc over a view puts the saved position back; a pull keeps Esc for itself.
     pub fn esc(&mut self, ui: &egui::Ui) {
-        if self.changed() && self.active.is_none() && !ui.ctx().wants_keyboard_input() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+        if self.changed() && !ui.ctx().wants_keyboard_input() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             self.reset();
         }
     }
@@ -522,7 +522,7 @@ impl JointPreview {
                 let (a, b, c) = (a?, b?, c?);
                 Some(([a.0, b.0, c.0], [a.1, b.1, c.1]))
             });
-            let faces = tris.filter(|t| clip.intersects(Rect::from_points(&t.0))).collect();
+            let faces = tris.filter(|t| t.0.iter().any(|q| clip.contains(*q))).collect();
             self.bodies.push(Body { clip, faces, pass, eye: self.eye });
         }
         // a pull in another pane is that pane's to move and to end
