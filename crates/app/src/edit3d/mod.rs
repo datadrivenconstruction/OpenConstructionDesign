@@ -32,6 +32,10 @@ pub mod plane;
 pub mod plan_route;
 mod ports;
 #[cfg(test)]
+#[path = "game_pick_tests.rs"]
+mod game_pick_tests;
+
+#[cfg(test)]
 #[path = "nav_scheme_tests.rs"]
 mod nav_scheme_tests;
 pub mod ramp3d;
