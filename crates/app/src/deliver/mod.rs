@@ -150,6 +150,37 @@ pub struct Replace {
     pub ifc: bool,
 }
 
+/// The ticks of one card, good only for the files it showed.
+#[derive(Clone, Debug, Default)]
+pub struct Ticks {
+    shown: Option<Target>,
+    pub replace: Replace,
+}
+
+impl Ticks {
+    /// The ticks for the files of `target`; those given for other files are dropped.
+    pub fn at(&mut self, target: &Target) -> &mut Replace {
+        if self.shown.as_ref() != Some(target) {
+            *self = Ticks { shown: Some(target.clone()), replace: Replace::default() };
+        }
+        &mut self.replace
+    }
+}
+
+/// Moves a written file to `want`, or to a free name beside it. A failure leaves no empty file
+/// behind under the name it took.
+fn take_name(from: &Path, want: &Path) -> std::io::Result<PathBuf> {
+    let to = claim(want)?;
+    if let Err(e) = std::fs::rename(from, &to) {
+        // ours and still empty: nobody has written into it
+        if std::fs::metadata(&to).is_ok_and(|m| m.len() == 0) {
+            let _ = std::fs::remove_file(&to);
+        }
+        return Err(e);
+    }
+    Ok(to)
+}
+
 /// `path` if nothing is there, else the next free name; either way taken, as an empty file.
 fn claim(path: &Path) -> std::io::Result<PathBuf> {
     match std::fs::OpenOptions::new().write(true).create_new(true).open(path) {
@@ -462,9 +493,16 @@ impl Run {
         if replace {
             return Ok(target);
         }
-        let dir = self.target.dir.join(format!(".writing-{}-{ext}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        // a folder left by an earlier run may hold a finished file: never reused or removed
+        let mut n = 0u32;
+        let dir = loop {
+            let dir = self.target.dir.join(format!(".writing-{}-{ext}-{n}", std::process::id()));
+            match std::fs::create_dir(&dir) {
+                Ok(()) => break dir,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n += 1,
+                Err(e) => return Err(e.to_string()),
+            }
+        };
         let path = dir.join(target.file_name().unwrap_or_default());
         self.stage = Some(dir);
         Ok(path)
@@ -483,7 +521,7 @@ impl Run {
         if let State::Done { files, note } = self.at(kind) {
             for f in files.iter_mut().filter(|f| f.starts_with(&stage)) {
                 let want = dir.join(f.file_name().unwrap_or_default());
-                match claim(&want).and_then(|to| std::fs::rename(&*f, &to).map(|()| to)) {
+                match take_name(f, &want) {
                     Ok(to) => {
                         if let Some(n) = note {
                             *n = n.replace(&f.display().to_string(), &to.display().to_string());
@@ -497,6 +535,11 @@ impl Run {
         match stuck {
             // the written file stays where it is, and the message says where
             Some(why) => *self.at(kind) = State::Failed(why),
+            // emptied by the moves; with anything left in it, it stays
+            None if matches!(self.at(kind), State::Done { .. }) => {
+                let _ = std::fs::remove_dir(&stage);
+            }
+            // nothing was finished
             None => {
                 let _ = std::fs::remove_dir_all(&stage);
             }

@@ -376,3 +376,52 @@ fn an_existing_file_is_replaced_only_when_ticked() {
     assert!(starts_with(&mine, b"ISO-10303-21"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_tick_is_good_only_for_the_files_it_was_given_for() {
+    let t = |stem: &str| Target { dir: PathBuf::from("d"), stem: stem.into() };
+    let mut ticks = Ticks::default();
+    ticks.at(&t("a")).pdf = true;
+    assert!(ticks.at(&t("a")).pdf);
+    assert!(!ticks.at(&t("b")).pdf);
+    assert!(!ticks.at(&t("a")).pdf, "back to the first files asks again");
+}
+
+#[test]
+fn a_move_that_fails_leaves_no_empty_file() {
+    let dir = temp_dir("move");
+    std::fs::create_dir_all(&dir).unwrap();
+    let want = dir.join("House.pdf");
+    assert!(take_name(&dir.join("not-there"), &want).is_err());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A folder of an earlier run may hold the only copy of a file its error named.
+#[test]
+fn a_later_run_keeps_the_folder_of_an_earlier_one() {
+    let app = app_in(Lang::En);
+    let dir = temp_dir("stuck");
+    let left = dir.join(format!(".writing-{}-ifc-0", std::process::id()));
+    std::fs::create_dir_all(&left).unwrap();
+    std::fs::write(left.join("House.ifc"), b"written").unwrap();
+    let o = Outputs { pdf: false, ..Outputs::defaults() };
+    let mut run = Run::start(o, Target { dir: dir.clone(), stem: "House".into() }, vec![], false);
+    finish(&mut run, &app.ed);
+    assert_eq!(files(&run, Kind::Ifc), [dir.join("House.ifc")]);
+    assert_eq!(std::fs::read(left.join("House.ifc")).unwrap(), b"written");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_apply_that_writes_files_waits_for_the_run_in_progress() {
+    let mut app = app_in(Lang::En);
+    let t = Target { dir: temp_dir("busy"), stem: "House".into() };
+    let going = Run::start(Outputs::defaults(), t, vec![], false);
+    super::ui::with(|s| s.run = Some(going));
+    assert!(super::ui::holds_apply(&mut app, Some(Outputs::defaults())));
+    assert!(!super::ui::holds_apply(&mut app, Some(Outputs::none())), "no files: applied as ever");
+    assert!(!super::ui::holds_apply(&mut app, None));
+    super::ui::with(|s| s.run = None);
+    assert!(!super::ui::holds_apply(&mut app, Some(Outputs::defaults())));
+}
