@@ -622,9 +622,24 @@ mod tests {
 
     #[test]
     fn a_footing_under_a_heavy_load_is_as_deep_as_its_shear_asks() {
+        // 7100 kN on 500 kPa soil, 0.4 column: a 4.0 m pad; factored 9940 kN, q = 621 kPa. At
+        // h = 1.45 (d = 1.37) the ring of side 1.77 holds 700 x 4 x 1.77 x 1.37 = 6790 of
+        // 621 x (16 - 3.13) = 7990 kN, at h = 1.60 (d = 1.52, side 1.92) 8170 of 7650
         let (side, h) = pad(7100.0, 500.0, 0.4);
         assert_eq!(side, 4.0);
-        assert!((1.3..1.5).contains(&h) && h > 1.3, "{h}");
+        assert!(h > 1.5 && h < 1.7, "{h}");
+        // two piles 0.6 m from the column: at d >= 0.4 both are inside the line at d from its
+        // face; the ring at d / 2 lets them in at d >= 0.8
+        let piles = [(-0.6, 0.0), (0.6, 0.0)];
+        let h = cap_depth(2800.0, 0.4, &piles, (2.0, 0.8), 0.6).unwrap();
+        // at d = 0.75 the ring of side 1.15 around the column leaves both piles out and
+        // holds 700 x 4 x 1.15 x 0.75 = 2415 of 2800 kN; at d = 0.80 both are inside it
+        assert!((h - 0.9).abs() < 1e-9, "{h}");
+        assert_eq!(
+            cap_depth(100.0, 0.4, &piles, (2.0, 0.8), 0.6),
+            Some(0.6),
+            "a light cap keeps its depth"
+        );
     }
 
 }

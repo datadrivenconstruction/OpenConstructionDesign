@@ -1711,9 +1711,9 @@ mod tests {
             live: 60.0,
             ..Loads::default()
         };
-        // 500 kPa: a 2.8 m pad, q = 430, half of the outstand 0.6 m. At d = 0.72 the ring of side
-        // 1.12 holds 700 x 4 x 1.12 x 0.72 = 2260 of 430 x (7.84 - 1.25) = 2830 kN, at d = 0.82
-        // 2800 of 2730: 0.9 m deep
+        // 500 kPa: a 2.4 m pad, factored q = 586, half of the outstand 0.5 m. At d = 0.72 the ring
+        // of side 1.12 holds 700 x 4 x 1.12 x 0.72 = 2260 of 586 x (5.76 - 1.25) = 2640 kN, at
+        // d = 0.82 2800 of 2500: 0.9 m deep
         let pads = found(&m, "pad", 500.0, 0.8, (0.4, 12.0), &loads)
             .unwrap()
             .0
@@ -1762,13 +1762,13 @@ mod tests {
 
     #[test]
     fn an_overloaded_beam_is_said_to_be_too_small() {
-        // 8 m, 250 x 300, about 4 x 9.5 = 38 kN/m: M = 1.4 x 38 x 64 / 8 = 426 kNm, the section
-        // takes 4000 x 0.25 x 0.25^2 = 62
+        // 8 m, 1600 x 300, 4 x 9.5 of slab and 12 of its own = 50 kN/m: M = 1.4 x 50 x 64 / 8 =
+        // 560 kNm, the section takes 4000 x 1.6 x 0.25^2 = 400: 1.4 times over, below l/h/18 = 1.48
         let m = bay(
             8.0,
             8.0,
             &MemberShape::Rect { b: 0.4, h: 0.4 },
-            Some(&MemberShape::Rect { b: 0.25, h: 0.3 }),
+            Some(&MemberShape::Rect { b: 1.6, h: 0.3 }),
         );
         let (_, rep) =
             reinforce(&m, &["beams".to_string()], None, &Loads::default(), None).unwrap();
@@ -1793,6 +1793,28 @@ mod tests {
             !warned(Some(&MemberShape::Rect { b: 0.1, h: 0.1 })),
             "the slab lies on beams"
         );
+    }
+
+
+    #[test]
+    fn a_combined_footing_is_as_deep_as_the_shear_along_it() {
+        // columns of 1, 2, 1 m at 3 m, 20, 40, 20 m tall: 500, 4000, 500 kN of their own weight.
+        // At 200 kPa their pads run into one footing 11.6 x 3.4 m; half way between two columns
+        // the factored shear 845 x 4.05 - 700 = 2720 kN needs d = 2.29, across it 0.5 would do
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("A", 0.0).unwrap();
+        for (x, side, h) in [(0.0, 1.0, 20.0), (3.0, 2.0, 40.0), (6.0, 1.0, 20.0)] {
+            let shape = MemberShape::Rect { b: side, h: side };
+            let t = m
+                .add_member_type(&format!("C {h} {x}"), &shape, "Concrete")
+                .unwrap();
+            square(&mut m, t, &[((x, 0.0), h)], l0);
+        }
+        let out = found(&m, "pad", 200.0, 0.8, (0.4, 12.0), &Loads::default())
+            .unwrap()
+            .0;
+        assert_eq!(out.strips.len(), 1, "{:?}", out.pads);
+        assert!(out.strips[0].depth > 1.45, "{:?}", out.strips[0]);
     }
 
 }
