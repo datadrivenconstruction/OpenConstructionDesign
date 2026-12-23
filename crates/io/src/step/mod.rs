@@ -191,6 +191,14 @@ fn read(bytes: &[u8], progress: Option<&Progress>) -> Result<(MeshSet, Vec<Strin
     Ok((ms, warns))
 }
 
+/// Where every solid of an assembly stands: (solid, metres per unit of its representation, map
+/// of its points in metres). A solid used twice comes twice.
+pub(crate) fn placements(bytes: &[u8]) -> Result<Vec<(u64, f64, Xf)>, String> {
+    let st = p21::parse(bytes, None)?;
+    let (insts, _) = structure(&st, &mut vec![]);
+    Ok(insts.iter().map(|i| (i.solid, i.units.len, i.xf)).collect())
+}
+
 fn mesh_key(solid: u64, u: Units) -> (u64, u64, u64) {
     (solid, u.len.to_bits(), u.ang.to_bits())
 }
