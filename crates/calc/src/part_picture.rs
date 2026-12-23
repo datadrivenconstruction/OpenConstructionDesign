@@ -7,7 +7,7 @@ use std::fmt::Write;
 
 use ddc_fem::solid::v3::{add, bounds, cross, dist, dot, len, lerp, mix, mul, sub, unit, P3};
 
-use crate::part_stress::{Answer, NOTE};
+use crate::part_stress::{Answer, Push, NOTE};
 
 const W: f64 = 1000.0;
 const H: f64 = 760.0;
@@ -129,6 +129,9 @@ pub fn svg(a: &Answer) -> String {
         for (i, s) in ["above: no finite", "value there,", "no result"].iter().enumerate() {
             say(872.0, 356.0 + 17.0 * i as f64, "", s);
         }
+    }
+    if let Some(s) = a.values.to_confirm().filter(|_| a.ask.loads.contains(&Push::OwnWeight)) {
+        say(30.0, 656.0, "", &s);
     }
     for (i, s) in wrap(NOTE, 125).iter().enumerate() {
         say(30.0, 680.0 + 20.0 * i as f64, " font-weight=\"bold\"", s);

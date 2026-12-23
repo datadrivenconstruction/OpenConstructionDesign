@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "골조 계산에 사용: 강성, 푸아송 비, 밀도. 앞의 두 값 중 하나가 비어 있으면 재료 종류의 일반적인 값을 사용합니다. 항복 강도는 저장만 됩니다.",
- "materials.run_outdated": "오래된 결과: 다른 재료 값으로 계산되었습니다. 계산을 다시 실행하세요."
+ "materials.run_outdated": "오래된 결과: 다른 재료 값으로 계산되었습니다. 계산을 다시 실행하세요.",
+ "materials.mat.calc_use_strength": "실험적: 부품 강도 추정에도 항복 강도를 포함하여 사용됩니다."
 }

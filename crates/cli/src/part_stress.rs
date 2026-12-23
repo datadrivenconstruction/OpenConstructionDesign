@@ -6,14 +6,13 @@
 
 use std::path::PathBuf;
 
-use ddc_calc::part_stress::{self, Ask, NOTE};
+use ddc_calc::part_stress::{self, switched_on, Ask, EXPERIMENT, NOTE, SWITCH};
 use ddc_fem::solid::{Ctl, Limits, Phase};
 use serde_json::json;
 
 use crate::{error_hint, export, guarded_in, load, progress, read_json_text, EXIT_FAILED, EXIT_OK};
 
-pub const NAME: &str = "part-stress";
-pub const SWITCH: &str = "DDC_EXPERIMENTAL";
+pub const NAME: &str = EXPERIMENT;
 
 #[derive(Clone, Debug, Default)]
 pub struct Args {
@@ -21,11 +20,6 @@ pub struct Args {
     pub question: PathBuf,
     pub picture: Option<PathBuf>,
     pub force: bool,
-}
-
-/// The setting lists the experiments that are switched on, separated by commas.
-fn switched_on(setting: Option<&str>) -> bool {
-    setting.is_some_and(|s| s.split(',').any(|w| w.trim() == NAME))
 }
 
 pub fn parse(argv: &[std::ffi::OsString]) -> Result<(Args, bool, bool), String> {

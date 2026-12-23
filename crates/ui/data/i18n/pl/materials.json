@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Używane w obliczeniach konstrukcji prętowej: sztywność, współczynnik Poissona i gęstość. Gdy brakuje jednej z dwóch pierwszych wartości, przyjmowana jest wartość typowa dla rodzaju materiału. Granica plastyczności jest tylko zapisywana.",
- "materials.run_outdated": "Nieaktualne: obliczone z innymi wartościami materiału. Uruchom obliczenia ponownie."
+ "materials.run_outdated": "Nieaktualne: obliczone z innymi wartościami materiału. Uruchom obliczenia ponownie.",
+ "materials.mat.calc_use_strength": "Eksperymentalne: korzysta z nich także oszacowanie wytrzymałości części, łącznie z granicą plastyczności."
 }

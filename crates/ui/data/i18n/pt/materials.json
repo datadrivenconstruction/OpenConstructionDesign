@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Usados no cálculo da estrutura de barras: rigidez, coeficiente de Poisson e densidade. Se faltar um dos dois primeiros, é usado um valor típico do tipo de material. A tensão de cedência é apenas guardada.",
- "materials.run_outdated": "Desatualizado: calculado com outros valores de material. Execute novamente o cálculo."
+ "materials.run_outdated": "Desatualizado: calculado com outros valores de material. Execute novamente o cálculo.",
+ "materials.mat.calc_use_strength": "Experimental: a estimativa de resistência de uma peça também os usa, incluindo a tensão de cedência."
 }

@@ -3,7 +3,7 @@
 //! The question in plain words, the material of the project, the answer with its limits.
 
 use ddc_fem::solid::{Ctl, Limits};
-use ddc_model::{material_defaults, Form, MassSpec, MatMech, Model};
+use ddc_model::{material_defaults, material_values_from_json, Form, MassSpec, MatMech, Model};
 use serde_json::json;
 
 use crate::part_stress::*;
@@ -105,12 +105,76 @@ fn own_weight_needs_the_density_of_the_project() {
     let body =
         || body_of(&m.joined_body("mass", a.id).expect("a solid").to_mesh()).expect("a body");
     v.density = None;
-    let e = solve_body(&a, body(), v, Limits::default(), &mut Ctl::default()).err();
+    let e = solve_body(&a, body(), v.clone(), Limits::default(), &mut Ctl::default()).err();
     assert!(e.expect("no density").contains("density"));
     v.density = Some(2700.0);
     let r = solve_body(&a, body(), v, Limits::default(), &mut Ctl::default()).expect("an answer");
     let weight = 2700.0 * crate::G * 0.06 * 0.012 * 0.006;
     assert!((r.report.balance.reaction[2] / weight - 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn a_density_like_the_typical_one_is_to_be_confirmed_until_it_is_given() {
+    let (mut m, part) = bar();
+    let mut spec = material_defaults("Cast Iron");
+    m.add_material(&spec).expect("a material");
+    let mech = MatMech { e: Some(110e9), nu: Some(0.26), fy: Some(200e6), ..MatMech::default() };
+    m.set_material_mech("Cast Iron", &mech).expect("set");
+    let mut a = ask(&part);
+    a.loads = vec![Push::OwnWeight];
+    let wanted = "Density 7200 kg/m3 equals the program's typical value for iron, please confirm";
+    for name in ["Cast Iron", "Part A"] {
+        // the second round has the same row under a name that says nothing about its class
+        spec.name = name.into();
+        m.set_material("Cast Iron", &spec).expect("a name");
+        a.material = name.into();
+        let r = answer(&m, &a).expect("the calculation goes on");
+        assert!(r.text().lines().any(|l| l == wanted), "{}", r.text());
+        assert_eq!(r.to_json()["please_confirm"], wanted);
+        assert!(r.picture().contains("please confirm"));
+    }
+    // the same number in the question, then in the project, is the user's own
+    let set = |source: &str| {
+        let v = json!({ "density_kg_m3": 7200, "source": source });
+        material_values_from_json(&v).expect("values")
+    };
+    let quiet = |r: &Answer| {
+        assert!(!r.text().contains("lease confirm"));
+        assert_eq!(r.to_json()["please_confirm"], json!(null));
+        assert!(!r.picture().contains("please confirm"));
+    };
+    let asked = Ask { values: set("scale, 23 March"), ..a.clone() };
+    let r = answer(&m, &asked).expect("an answer");
+    quiet(&r);
+    assert!(r.text().contains("given in the question, source: scale, 23 March"));
+    m.set_material_values("Part A", &set("")).expect("confirmed");
+    let r = answer(&m, &a).expect("an answer");
+    quiet(&r);
+    assert!(r.text().contains("density 7200 kg/m3, given in the project, no source named"));
+}
+
+#[test]
+fn values_of_the_question_go_first_and_are_checked() {
+    let (mut m, part) = bar();
+    let with = |values: serde_json::Value| {
+        Ask::from_json(&json!({
+            "element": part, "material": "Alloy", "values": values, "held": ["left"],
+            "loads": [{ "on": "right", "force_n": [0, 0, -20] }], "size": 0.003,
+        }))
+    };
+    let all = with(json!({ "e_gpa": 69, "poisson": 0.33, "yield_mpa": 200 })).expect("a question");
+    let one = answer(&m, &all).expect("nothing in the project is needed").report.deflection.value;
+    let mech = MatMech { e: Some(138e9), nu: Some(0.33), fy: Some(200e6), ..MatMech::default() };
+    m.set_material_mech("Alloy", &mech).expect("set");
+    let half = answer(&m, &ask(&part)).expect("an answer").report.deflection.value;
+    assert!((one / half - 2.0).abs() < 1e-6, "twice the stiffness, half the movement");
+    assert_eq!(answer(&m, &all).expect("an answer").report.deflection.value, one);
+    // a gap is still asked for, a wrong unit or an unknown name is refused
+    let gap = with(json!({ "e_gpa": null })).expect("a question");
+    assert!(answer(&m, &gap).is_ok(), "an empty value leaves the one of the project");
+    let e = answer(&m, &with(json!({ "yield_mpa": 200e6 })).expect("a question")).err();
+    assert!(e.expect("refused").contains("not plausible"));
+    assert!(with(json!({ "yield": 200 })).expect_err("unknown").contains("yield_mpa"));
 }
 
 #[test]

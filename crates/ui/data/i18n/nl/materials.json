@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Gebruikt door de raamwerkberekening: stijfheid, poissonverhouding en dichtheid. Ontbreekt een van de eerste twee, dan neemt die een typische waarde voor het soort materiaal. De vloeigrens wordt alleen opgeslagen.",
- "materials.run_outdated": "Verouderd: berekend met andere materiaalwaarden. Voer de berekening opnieuw uit."
+ "materials.run_outdated": "Verouderd: berekend met andere materiaalwaarden. Voer de berekening opnieuw uit.",
+ "materials.mat.calc_use_strength": "Experimenteel: ook de schatting van de sterkte van een onderdeel gebruikt ze, inclusief de vloeigrens."
 }

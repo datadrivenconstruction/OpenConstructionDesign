@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Används av ramberäkningen: styvhet, Poissons tal och densitet. Saknas något av de två första används ett typiskt värde för materialtypen. Sträckgränsen sparas bara.",
- "materials.run_outdated": "Inaktuellt: beräknat med andra materialvärden. Kör beräkningen igen."
+ "materials.run_outdated": "Inaktuellt: beräknat med andra materialvärden. Kör beräkningen igen.",
+ "materials.mat.calc_use_strength": "Experimentellt: uppskattningen av en dels hållfasthet använder dem också, även sträckgränsen."
 }

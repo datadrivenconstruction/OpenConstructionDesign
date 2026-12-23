@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Koristi se u proračunu okvira: krutost, Poissonov omjer i gustoća. Ako nedostaje jedna od prve dvije vrijednosti, uzima se tipična vrijednost za vrstu materijala. Granica popuštanja samo se sprema.",
- "materials.run_outdated": "Zastarjelo: izračunato s drugim vrijednostima materijala. Ponovno pokrenite proračun."
+ "materials.run_outdated": "Zastarjelo: izračunato s drugim vrijednostima materijala. Ponovno pokrenite proračun.",
+ "materials.mat.calc_use_strength": "Eksperimentalno: koristi ih i procjena čvrstoće dijela, uključujući granicu popuštanja."
 }

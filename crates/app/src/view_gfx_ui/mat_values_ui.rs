@@ -119,6 +119,9 @@ pub(super) fn section(ui: &mut egui::Ui, ed: &mut Editor, material: &str) {
             ui.ctx().request_repaint();
         }
         ui.add(egui::Label::new(egui::RichText::new(t("materials.mat.calc_use")).weak()).wrap());
+        if ddc_calc::part_stress::switched_on(std::env::var(ddc_calc::part_stress::SWITCH).ok().as_deref()) {
+            ui.add(egui::Label::new(egui::RichText::new(t("materials.mat.calc_use_strength")).weak()).wrap());
+        }
         let (mut row, mut source) = (None, false);
         ui_kit::props(ui, "materials.mat.calc", |ui| {
             for (i, (_, key, unit)) in ROWS.into_iter().enumerate() {

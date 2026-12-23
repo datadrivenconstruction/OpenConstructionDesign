@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Používá výpočet prutové konstrukce: tuhost, Poissonovo číslo a hustotu. Chybí-li jedna z prvních dvou hodnot, použije se typická hodnota pro druh materiálu. Mez kluzu se pouze ukládá.",
- "materials.run_outdated": "Neaktuální: vypočteno s jinými hodnotami materiálu. Spusťte výpočet znovu."
+ "materials.run_outdated": "Neaktuální: vypočteno s jinými hodnotami materiálu. Spusťte výpočet znovu.",
+ "materials.mat.calc_use_strength": "Experimentální: používá je i odhad pevnosti dílu, včetně meze kluzu."
 }

@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Dipakai oleh perhitungan rangka: kekakuan, rasio Poisson, dan massa jenis. Jika salah satu dari dua yang pertama kosong, dipakai nilai khas untuk jenis material itu. Kuat leleh hanya disimpan.",
- "materials.run_outdated": "Usang: dihitung dengan nilai material lain. Jalankan lagi perhitungannya."
+ "materials.run_outdated": "Usang: dihitung dengan nilai material lain. Jalankan lagi perhitungannya.",
+ "materials.mat.calc_use_strength": "Eksperimental: perkiraan kekuatan komponen juga memakainya, termasuk kuat leleh."
 }

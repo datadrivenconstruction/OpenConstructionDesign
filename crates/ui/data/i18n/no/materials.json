@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Brukes av rammeberegningen: stivhet, Poissons tall og densitet. Mangler en av de to første, brukes en typisk verdi for materialtypen. Flytegrensen blir bare lagret.",
- "materials.run_outdated": "Utdatert: beregnet med andre materialverdier. Kjør beregningen på nytt."
+ "materials.run_outdated": "Utdatert: beregnet med andre materialverdier. Kjør beregningen på nytt.",
+ "materials.mat.calc_use_strength": "Eksperimentelt: anslaget av en dels styrke bruker dem også, inkludert flytegrensen."
 }

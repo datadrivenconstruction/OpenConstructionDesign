@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Kehälaskenta käyttää näitä: jäykkyys, Poissonin luku ja tiheys. Jos jompikumpi kahdesta ensimmäisestä puuttuu, käytetään materiaalityypin tyypillistä arvoa. Myötöraja vain tallennetaan.",
- "materials.run_outdated": "Vanhentunut: laskettu muilla materiaaliarvoilla. Suorita laskenta uudelleen."
+ "materials.run_outdated": "Vanhentunut: laskettu muilla materiaaliarvoilla. Suorita laskenta uudelleen.",
+ "materials.mat.calc_use_strength": "Kokeellinen: myös osan lujuusarvio käyttää näitä, myötöraja mukaan lukien."
 }

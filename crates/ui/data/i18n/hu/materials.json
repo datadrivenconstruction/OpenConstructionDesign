@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "A keretszámítás használja: merevség, Poisson-tényező és sűrűség. Ha az első kettő egyike hiányzik, az anyagfajta jellemző értékét veszi. A folyáshatárt a program csak tárolja.",
- "materials.run_outdated": "Elavult: más anyagértékekkel számítva. Futtassa újra a számítást."
+ "materials.run_outdated": "Elavult: más anyagértékekkel számítva. Futtassa újra a számítást.",
+ "materials.mat.calc_use_strength": "Kísérleti: az alkatrész szilárdságának becslése is használja, a folyáshatárral együtt."
 }

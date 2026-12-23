@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Usati dal calcolo del telaio: rigidezza, coefficiente di Poisson e densità. Se manca uno dei primi due, si usa un valore tipico del tipo di materiale. La tensione di snervamento viene solo memorizzata.",
- "materials.run_outdated": "Non aggiornato: calcolato con altri valori del materiale. Eseguire di nuovo il calcolo."
+ "materials.run_outdated": "Non aggiornato: calcolato con altri valori del materiale. Eseguire di nuovo il calcolo.",
+ "materials.mat.calc_use_strength": "Sperimentale: li usa anche la stima della resistenza di un pezzo, compresa la tensione di snervamento."
 }

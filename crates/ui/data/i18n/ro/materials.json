@@ -20,5 +20,6 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Folosite de calculul structurii din bare: rigiditatea, coeficientul lui Poisson și densitatea. Dacă lipsește una dintre primele două, se ia o valoare tipică pentru tipul de material. Limita de curgere este doar memorată.",
- "materials.run_outdated": "Neactual: calculat cu alte valori de material. Rulați din nou calculul."
+ "materials.run_outdated": "Neactual: calculat cu alte valori de material. Rulați din nou calculul.",
+ "materials.mat.calc_use_strength": "Experimental: le folosește și estimarea rezistenței unei piese, inclusiv limita de curgere."
 }

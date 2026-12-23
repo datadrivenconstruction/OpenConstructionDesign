@@ -1,16 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! EXPERIMENTAL. Stress and deflection of one part of the project (`ddc_fem::solid`): the
-//! question in plain words, the material as the project has it, the answer as ranges with its
-//! limits. Nothing is filled in: a value that the project does not have is asked for.
+//! question in plain words, the material from the question or the project, the answer as ranges
+//! with its limits. Nothing is filled in: a value that nobody gave is asked for.
 
 use ddc_fem::solid::v3::{bounds, dist, dot, mul, P3};
 use ddc_fem::solid::{study, Body, Ctl, Hold, Limits, Load, Range, Report, SolidError, Task};
 use ddc_geom::mesh::Mesh;
-use ddc_model::Model;
+use ddc_model::{check_material_values, material_values_from_json, MatKey, MatSet, Model};
 use serde_json::{json, Value};
 
 use crate::G;
+
+/// Environment variable with the experiments that are switched on, and the name of this one.
+pub const SWITCH: &str = "DDC_EXPERIMENTAL";
+pub const EXPERIMENT: &str = "part-stress";
+
+/// The setting lists experiments separated by commas.
+pub fn switched_on(setting: Option<&str>) -> bool {
+    setting.is_some_and(|s| s.split(',').any(|w| w.trim() == EXPERIMENT))
+}
 
 /// Part of every output: text, data and picture.
 pub const NOTE: &str = "Experimental estimate, no proof of strength. Linear elastic, small \
@@ -47,6 +56,8 @@ pub struct Ask {
     pub material: String,
     pub held: Vec<Side>,
     pub loads: Vec<Push>,
+    /// Material values given with the question; they go before those of the project.
+    pub values: Vec<MatSet>,
     /// Largest element edge of the first mesh, m.
     pub size: Option<f64>,
 }
@@ -92,7 +103,7 @@ fn only(v: &Value, keys: &[&str], what: &str) -> Result<(), String> {
 impl Ask {
     /// Reads the question; everything that is missing is named in one message.
     pub fn from_json(v: &Value) -> Result<Ask, String> {
-        only(v, &["element", "material", "held", "loads", "size"], "question")?;
+        only(v, &["element", "material", "values", "held", "loads", "size"], "question")?;
         let mut open = vec![];
         for (key, what) in [
             ("element", "element (which part, like \"mass:12\")"),
@@ -119,10 +130,15 @@ impl Ask {
             Value::Null => None,
             s => Some(s.as_f64().filter(|s| *s > 0.0).ok_or("size: a length in metres")?),
         };
+        let values = match &v["values"] {
+            Value::Null => vec![],
+            x => material_values_from_json(x).map_err(|e| e.to_string())?,
+        };
         Ok(Ask {
             kind,
             id,
             material,
+            values: values.into_iter().filter(|s| s.si.is_some()).collect(),
             held: held.iter().map(side).collect::<Result<_, _>>()?,
             loads: loads.iter().map(push).collect::<Result<_, _>>()?,
             size,
@@ -161,26 +177,50 @@ fn push(v: &Value) -> Result<Push, String> {
     }
 }
 
-/// What the project says about the material. A value that is not there stays open.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// Where a value comes from; a source is in the user's words and may be empty.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Origin {
+    #[default]
+    Open,
+    Question(String),
+    /// Given or confirmed by the user in the project.
+    Given(String),
+    Project,
+    /// Poisson's ratio worked out from E and G of the project.
+    FromShear,
+    /// Equal to the density that the program itself writes for this class: nobody confirmed it.
+    Typical(&'static str),
+}
+
+/// What is known about the material. A value that is not there stays open.
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Values {
     pub e: Option<f64>,
     pub nu: Option<f64>,
     pub density: Option<f64>,
     pub yield_stress: Option<f64>,
+    /// In the order of [`MatKey::ALL`].
+    pub origin: [Origin; 4],
 }
 
-/// Only values stored in the project, no class defaults. Poisson's ratio may come from E and G.
+/// Values stored in the project. The program itself writes a typical density into new material
+/// rows, so such a value is marked until the user confirms it.
 pub fn project_values(model: &Model, name: &str) -> Result<Values, ddc_model::Error> {
     let m = model.material_mech(name)?;
-    let row = model.material(name)?;
     let from_g = m.e.zip(m.g).map(|(e, g)| e / (2.0 * g) - 1.0);
-    Ok(Values {
-        e: m.e,
-        nu: m.nu.or(from_g.filter(|nu| (0.0..0.5).contains(nu))),
-        density: row.spec.density.filter(|_| row.id != 0),
-        yield_stress: m.fy,
-    })
+    let from_g = from_g.filter(|nu| m.nu.is_none() && (0.0..0.5).contains(nu));
+    let stored = model.material_values(name)?;
+    let origin = stored.clone().map(|v| match v.si {
+        None if v.key == MatKey::Poisson && from_g.is_some() => Origin::FromShear,
+        None => Origin::Open,
+        Some(_) if v.given => Origin::Given(v.source),
+        Some(d) if v.key == MatKey::Density => {
+            ddc_model::typical_density_class(name, d).map_or(Origin::Project, Origin::Typical)
+        }
+        Some(_) => Origin::Project,
+    });
+    let [e, nu, yield_stress, density] = stored.map(|v| v.si);
+    Ok(Values { e, nu: nu.or(from_g), density, yield_stress, origin })
 }
 
 pub fn body_of(mesh: &Mesh) -> Result<Body, SolidError> {
@@ -270,7 +310,8 @@ pub fn solve_body(
     };
     let report = study(&task, ctl).map_err(|e| match e {
         SolidError::Missing(v) => format!(
-            "material '{}' has no {}: please set it in the project, nothing is assumed",
+            "material '{}' has no {}: please give it in the question under \"values\" or set it \
+             in the project, nothing is assumed",
             ask.material,
             v.join(", no ")
         ),
@@ -285,6 +326,7 @@ pub fn run(model: &Model, ask: &Ask, limits: Limits, ctl: &mut Ctl) -> Result<An
     let solid = model.joined_body(&ask.kind, ask.id).map_err(|e| e.to_string())?;
     let body = body_of(&solid.to_mesh()).map_err(|e| e.to_string())?;
     let values = project_values(model, &ask.material).map_err(|e| e.to_string())?;
+    let values = values.with(&ask.values).map_err(|e| e.to_string())?;
     solve_body(ask, body, values, limits, ctl)
 }
 
@@ -303,6 +345,59 @@ fn words(r: &Range, k: f64, unit: &str) -> String {
     format!("{v}{unit} (between {lo} and {hi}{open})")
 }
 
+impl Values {
+    /// The values given with the question over those of the project, checked as a whole.
+    pub fn with(mut self, given: &[MatSet]) -> Result<Values, ddc_model::Error> {
+        for s in given {
+            let slot = match s.key {
+                MatKey::E => &mut self.e,
+                MatKey::Poisson => &mut self.nu,
+                MatKey::Yield => &mut self.yield_stress,
+                MatKey::Density => &mut self.density,
+            };
+            *slot = s.si;
+            self.origin[s.key as usize] = Origin::Question(s.source.clone());
+        }
+        check_material_values(&MatKey::ALL.map(|k| (k, self.of(k))))?;
+        Ok(self)
+    }
+
+    fn of(&self, k: MatKey) -> Option<f64> {
+        [self.e, self.nu, self.yield_stress, self.density][k as usize]
+    }
+
+    /// "stiffness E 69 GPa, given in the question, source: mill certificate"
+    fn line(&self, k: MatKey) -> String {
+        let Some(si) = self.of(k) else { return format!("{}: not set", k.word()) };
+        let unit = if k.unit().is_empty() { String::new() } else { format!(" {}", k.unit()) };
+        let cited = |by: &str, s: &str| {
+            if s.is_empty() {
+                format!("{by}, no source named")
+            } else {
+                format!("{by}, source: {s}")
+            }
+        };
+        let from = match &self.origin[k as usize] {
+            Origin::Question(s) => cited("given in the question", s),
+            Origin::Given(s) => cited("given in the project", s),
+            Origin::FromShear => "worked out from E and G of the project".into(),
+            Origin::Typical(_) => "PLEASE CONFIRM, see below".into(),
+            Origin::Open | Origin::Project => "from the project, nobody confirmed it".into(),
+        };
+        format!("{} {}{unit}, {from}", k.word(), n4(k.shown(si)))
+    }
+
+    /// Sentence for a density that may be the program's own and not the user's.
+    pub fn to_confirm(&self) -> Option<String> {
+        let Origin::Typical(class) = self.origin[MatKey::Density as usize] else { return None };
+        Some(format!(
+            "Density {} kg/m3 equals the program's typical value for {}, please confirm",
+            n4(self.density?),
+            class.replace('_', " ")
+        ))
+    }
+}
+
 impl Answer {
     pub fn text(&self) -> String {
         let (r, v) = (&self.report, &self.values);
@@ -313,14 +408,8 @@ impl Answer {
         };
         let mut o = vec![NOTE.to_string(), String::new()];
         o.push(format!("Part {}:{}, material {}", self.ask.kind, self.ask.id, self.ask.material));
-        let show = |x: Option<f64>, k: f64| x.map_or("not set".into(), |x| n4(x * k));
-        o.push(format!(
-            "From the project: E {} GPa, Poisson's ratio {}, yield stress {} MPa, density {} kg/m3",
-            show(v.e, 1e-9),
-            show(v.nu, 1.0),
-            show(v.yield_stress, 1e-6),
-            show(v.density, 1.0)
-        ));
+        o.extend(MatKey::ALL.map(|k| format!("Material: {}", v.line(k))));
+        o.extend(v.to_confirm());
         o.extend(self.held.iter().map(|&f| format!("Held: {}", place(f))));
         let f = r.balance.force;
         o.push(format!("Sum of loads: ({}, {}, {}) N", n4(f[0]), n4(f[1]), n4(f[2])));
@@ -370,6 +459,21 @@ impl Answer {
                 })
             })
             .collect();
+        let origin: serde_json::Map<String, Value> = MatKey::ALL
+            .into_iter()
+            .map(|k| {
+                let (word, source) = match &self.values.origin[k as usize] {
+                    Origin::Open => ("not set", None),
+                    Origin::Question(s) => ("question", Some(s)),
+                    Origin::Given(s) => ("project, given", Some(s)),
+                    Origin::Project => ("project, not confirmed", None),
+                    Origin::FromShear => ("project, from E and G", None),
+                    Origin::Typical(_) => ("program's typical value, not confirmed", None),
+                };
+                let source = source.filter(|s| !s.is_empty());
+                (k.id().to_string(), json!({ "origin": word, "source": source }))
+            })
+            .collect();
         json!({
             "note": NOTE,
             "experimental": true,
@@ -377,7 +481,9 @@ impl Answer {
             "material": {
                 "name": self.ask.material, "e_pa": self.values.e, "poisson": self.values.nu,
                 "yield_pa": self.values.yield_stress, "density": self.values.density,
+                "from": origin,
             },
+            "please_confirm": self.values.to_confirm(),
             "movement_m": range(&r.deflection),
             "stress_pa": range(&r.stress),
             "yield_over_stress": range(&r.safety),
