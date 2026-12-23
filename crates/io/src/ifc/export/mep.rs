@@ -27,8 +27,10 @@ pub(super) struct MepOut {
     pub comp_ports: BTreeMap<(i64, String), u32>,
     /// Exported cable pieces by circuit, filled by `cables`.
     pub cables: BTreeMap<i64, Vec<u32>>,
-    /// Fitting port -> what it joins: a run end, or a port made on the body of a segment.
-    pub joins: Vec<(u32, Result<(i64, u8), u32>)>,
+    /// Fitting port -> what it joins: a run end, or (port, run) made on the body of a segment.
+    pub joins: Vec<(u32, Result<(i64, u8), (u32, i64)>)>,
+    /// Segment entity of each run, of every level.
+    pub segments: BTreeMap<i64, u32>,
     /// Network nodes whose runs join through their fitting.
     pub fitted: std::collections::BTreeSet<usize>,
 }
@@ -344,7 +346,6 @@ pub(super) fn runs(
     let ftext = |v: &str| format!("IFCTEXT({})", text(v));
     let mut shared = None;
     let mut on_level = BTreeMap::new();
-    let mut segments = BTreeMap::new();
     for id in model.mep_runs(None).map_err(e)? {
         let spec = model.mep_run(id).map_err(e)?;
         if spec.level != level {
@@ -497,7 +498,7 @@ pub(super) fn runs(
             ports.push(port);
         }
         own_ports(c, "mep-nest", id, ent, &ports);
-        segments.insert(id, ent);
+        st.segments.insert(id, ent);
         st.members.entry(spec.system).or_default().push(ent);
         on_level.insert(id, (spec.system, sec.domain));
         elems.push(ent);
@@ -566,8 +567,8 @@ pub(super) fn runs(
             st.fitted.clear();
         }
         let key = (f.runs[0] * 1_000_000 + i as i64) * 16;
-        let kind = systems.get(&sys).map_or("NOTDEFINED", |k| k.ifc());
-        let (mut own, mut mids): (Vec<u32>, BTreeMap<i64, Vec<u32>>) = (vec![], BTreeMap::new());
+        let kind = systems.get(&sys).map_or("NOTDEFINED", |k| k.kind.ifc());
+        let mut own: Vec<u32> = vec![];
         for (k, join) in joins.into_iter().enumerate() {
             let pp = c.point3(f.at.0, f.at.1, f.at.2 - elev);
             let pax = c.axis3(pp, None);
@@ -586,18 +587,11 @@ pub(super) fn runs(
             own.push(mine);
             match join {
                 Ok(end) => st.joins.push((mine, Ok(end))),
-                Err(run) if segments.contains_key(&run) => {
-                    let mid = port(c, "mep-mid-port", key + k as i64);
-                    mids.entry(run).or_default().push(mid);
-                    st.joins.push((mine, Err(mid)));
-                }
-                Err(_) => {}
+                // the segment may be on a level not written yet: nested in `finish`
+                Err(run) => st.joins.push((mine, Err((port(c, "mep-mid-port", key + k as i64), run)))),
             }
         }
         own_ports(c, "mep-fit-nest", key, ent, &own);
-        for (run, ports) in mids {
-            own_ports(c, "mep-mid-nest", key + run % 16, segments[&run], &ports);
-        }
         st.members.entry(sys).or_default().push(ent);
         elems.push(ent);
     }
@@ -685,12 +679,21 @@ pub(super) fn finish(
         );
     }
     let mut k = 0;
+    let mut mids: BTreeMap<i64, Vec<u32>> = BTreeMap::new();
     for (mine, other) in &st.joins {
-        let Some(other) = other.map_or_else(Some, |end| st.ports.get(&end).copied()) else {
-            continue;
+        let other = match *other {
+            Ok(end) => st.ports.get(&end).copied(),
+            Err((mid, run)) => st.segments.contains_key(&run).then(|| {
+                mids.entry(run).or_default().push(mid);
+                mid
+            }),
         };
+        let Some(other) = other else { continue };
         k += 1;
         c.rel("IFCRELCONNECTSPORTS", "mep-conn", k, &[r(*mine), r(other), s(NONE)]);
+    }
+    for (run, ports) in mids {
+        own_ports(c, "mep-mid-nest", run, st.segments[&run], &ports);
     }
     for (i, n) in net.nodes.iter().enumerate() {
         if st.fitted.contains(&i) {

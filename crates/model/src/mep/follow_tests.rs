@@ -337,7 +337,7 @@ fn a_riser_moved_in_plan_keeps_the_column_vertical() {
     let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
     let ids: Vec<i64> = [(0.0, 3.0), (3.0, 6.0), (6.0, 9.0)]
         .iter()
-        .map(|&(a, b)| m.add_mep_run(&pipe(cw, l, vec![(0.0, 0.0, a), (0.0, 0.0, b)])).unwrap())
+        .map(|&(a, b)| m.add_mep_run(&pipe(cw, l, vec![(0.0, 0.0, a), (0.0, 0.0, (a + b) / 2.0), (0.0, 0.0, b)])).unwrap())
         .collect();
     let branch = m.add_mep_run(&pipe(cw, l, vec![(0.0, 0.0, 9.0), (3.0, 0.0, 9.0)])).unwrap();
     m.move_elements(&[crate::Target::MepRun(ids[1])], (0.0, 0.3)).unwrap();

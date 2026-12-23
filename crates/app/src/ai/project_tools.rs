@@ -235,7 +235,7 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
     if !refused.is_empty() {
         o.put("refused_by_locks", &J::from(refused));
     }
-    put_project(&mut o, &b, &c.ed.model);
+    put_project(&mut o, &b, &c.ed.model, &pid);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("ms", &json!(ms(t)));
     if !super::mep_gate::is_on_now(&c.ed.model) {
@@ -253,21 +253,22 @@ pub const POLICY_REFINE: &str = "ai.gen_refine";
 const SHED: &[&str] = &["more_warnings", "warnings", "score", "metrics", "gates", "counts"];
 
 /// The project summary, and before it the notice on its cables: uncut, and never shed with it.
-fn put_project(o: &mut Out, b: &project_plan::Built, m: &ddc_model::Model) {
+fn put_project(o: &mut Out, b: &project_plan::Built, m: &ddc_model::Model, pid: &str) {
     if let Some(c) = project_plan::cable_notice(&b.project) {
         o.put_own("cables", &c);
     }
     let mut summary = project_plan::summary(b);
-    if let Some(n) = read_built(m, &mut summary) {
+    let comps = project_plan::comps_of(m, pid).unwrap_or_default();
+    if let Some(n) = read_built(m, &mut summary, &comps) {
         // uncut and never shed: the gates above do not cover it
         o.put("service_clashes", &json!(n));
     }
     o.put_fit("project", &summary, SHED);
 }
 
-/// Air flows as the terminals of the built model carry them, in place of the designed ones, and
+/// Air flows as the terminals `comps` of the project carry them in the built model, in place of the designed ones, and
 /// how many clashes of services the model holds (none without a network).
-fn read_built(m: &ddc_model::Model, summary: &mut J) -> Option<usize> {
+fn read_built(m: &ddc_model::Model, summary: &mut J, comps: &[i64]) -> Option<usize> {
     if std::hint::black_box(true) {
         return None;
     }
@@ -279,7 +280,7 @@ fn read_built(m: &ddc_model::Model, summary: &mut J) -> Option<usize> {
         .map(|s| s.id)
         .collect();
     let (mut flow, mut any) = ([0.0f64; 2], false);
-    for l in m.mep_port_links(None).ok()?.iter().filter(|l| l.connector == "Air") {
+    for l in m.mep_port_links(None).ok()?.iter().filter(|l| l.connector == "Air" && comps.contains(&l.comp)) {
         let (Some(s), Ok(f)) = (l.system, m.mep_port_flow(l.comp, &l.connector)) else { continue };
         flow[usize::from(!supply.contains(&s))] += f;
         any = true;
@@ -407,7 +408,7 @@ pub(super) fn generate_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<D
     if let Some(r) = &refined {
         o.put("refined", r);
     }
-    put_project(&mut o, &b, &c.ed.model);
+    put_project(&mut o, &b, &c.ed.model, &pid);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("created", &json!(created(c, added.0)));
     o.put(
@@ -508,7 +509,7 @@ pub(super) fn revise_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     if !refused.is_empty() {
         o.put("refused_by_locks", &J::from(refused));
     }
-    put_project(&mut o, &b, &c.ed.model);
+    put_project(&mut o, &b, &c.ed.model, &own);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("ms", &json!(ms(t)));
     if !super::mep_gate::is_on_now(&c.ed.model) {
@@ -668,7 +669,11 @@ mod built_tests {
             .unwrap();
         assert_eq!(air.linked, vec!["Air".to_string()]);
         let mut summary = json!({"gates": "passed", "metrics": {"hvac_supply_m3h": 4470.0, "hvac_extract_m3h": 4470.0}});
-        assert_eq!(read_built(&m, &mut summary), Some(0));
+        let comps = [m.mep_port_links(None).unwrap()[0].comp];
+        let mut other = summary.clone();
+        assert_eq!(read_built(&m, &mut other, &[]), Some(0));
+        assert_eq!(other["metrics"]["hvac_supply_m3h"], json!(4470.0), "not this project's terminal");
+        assert_eq!(read_built(&m, &mut summary, &comps), Some(0));
         assert_eq!(summary["metrics"]["hvac_supply_m3h"], json!(123.0));
         assert_eq!(summary["metrics"]["hvac_design_supply_m3h"], json!(4470.0));
         assert_eq!(summary["metrics"]["hvac_extract_m3h"], json!(0.0));

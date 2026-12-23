@@ -512,7 +512,14 @@ impl Model {
             }
             let both = hits.len() == 2;
             let mut np = orig.clone();
-            for &(start, to) in &hits {
+            // a riser whose both ends shift alike in plan moves whole: end by end it would slant
+            let shift = |h: &(bool, V3)| h.1 - if h.0 { orig[0] } else { orig[n - 1] };
+            let whole = (both && vertical(&orig) && (shift(&hits[0]) - shift(&hits[1])).len() <= TOL)
+                .then(|| shift(&hits[0]));
+            if let Some(d) = whole {
+                np.iter_mut().for_each(|q| *q = *q + d);
+            }
+            for &(start, to) in hits.iter().filter(|_| whole.is_none()) {
                 if !start {
                     np.reverse();
                 }
