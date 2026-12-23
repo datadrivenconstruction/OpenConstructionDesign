@@ -2241,4 +2241,25 @@ mod tests {
         };
         assert!(said.contains("LOAD NOT CARRIED: slab:"), "{said}");
     }
+
+    #[test]
+    fn terrain_high_above_a_floor_over_a_basement_does_not_ground_it() {
+        let (mut m, l0, _, c) = model();
+        m.add_level("Basement", -3.0).unwrap();
+        col(&mut m, l0, c, (-10.0, 0.0), 3.5);
+        floor(&mut m, l0, [0.0, 6.0], [0.0, 6.0]);
+        // terrain not excavated, 1.7 m above the underside
+        let points = [(-1.0, -1.0), (7.0, -1.0), (7.0, 7.0), (-1.0, 7.0)].map(|p| (p.0, p.1, 1.5));
+        let hill = ddc_model::TopoSpec {
+            name: "hill".into(),
+            thickness: 1.0,
+            material: "Soil".into(),
+            points: points.to_vec(),
+            breaklines: vec![],
+            boundary: vec![],
+        };
+        m.add_toposolid(&hill).unwrap();
+        let td = take_down(&m, &Loads::default());
+        assert!(said(&td, "LOAD NOT CARRIED: slab:"), "{:?}", td.notes);
+    }
 }
