@@ -254,17 +254,31 @@ fn skeleton_faces(ring: &[P]) -> Result<Vec<Vec<P>>, String> {
         overhang: 0.0,
         mansard: None,
     };
-    let roof = fp.build().map_err(|e| format!("the plate's skeleton failed: {e:?}"))?;
+    macro_rules! built {
+        ($m:ident) => {
+            ddc_geom::$m::Footprint { ring: fp.ring.clone(), slopes: fp.slopes.clone(), base_z: 0.0, overhang: 0.0, mansard: None }
+                .build()
+                .map(|r| r.faces.iter().map(|f| (f.sloped, f.pts.clone(), f.edge)).collect::<Vec<_>>())
+                .map_err(|e| format!("{e:?}"))
+        };
+    }
+    let built = match ddc_geom::probe::ROOF.load(std::sync::atomic::Ordering::SeqCst) {
+        1 => built!(roof_probe_a),
+        2 => built!(roof_probe_b),
+        3 => built!(roof_probe_c),
+        _ => built!(roof),
+    };
+    let roof = built.map_err(|e| format!("the plate's skeleton failed: {e}"))?;
     let n = ring.len();
     let mut faces: Vec<Vec<P>> = vec![vec![]; n];
-    for f in &roof.faces {
-        if !f.sloped {
+    for (sloped, fpts, edge) in &roof {
+        if !sloped {
             continue;
         }
-        let pts: Vec<P> = f.pts.iter().map(|p| (p.x, p.y)).collect();
+        let pts: Vec<P> = fpts.iter().map(|p| (p.x, p.y)).collect();
         // the face's own edge: the ring edge both of whose ends are on it at height zero
-        let on = |q: P| f.pts.iter().any(|p| p.z.abs() < 1e-6 && (p.x - q.0).hypot(p.y - q.1) < 1e-6);
-        let i = (0..n).find(|&i| on(ring[i]) && on(ring[(i + 1) % n])).unwrap_or(f.edge);
+        let on = |q: P| fpts.iter().any(|p| p.z.abs() < 1e-6 && (p.x - q.0).hypot(p.y - q.1) < 1e-6);
+        let i = (0..n).find(|&i| on(ring[i]) && on(ring[(i + 1) % n])).unwrap_or(*edge);
         if i < n && faces[i].is_empty() {
             faces[i] = pts;
         } else if i < n {
@@ -274,6 +288,7 @@ fn skeleton_faces(ring: &[P]) -> Result<Vec<Vec<P>>, String> {
     if let Some(i) = faces.iter().position(Vec::is_empty) {
         return Err(format!("edge {i} has no skeleton face"));
     }
+    ddc_geom::probe::FACES.lock().unwrap().push((ring.to_vec(), faces.clone()));
     Ok(faces)
 }
 

@@ -404,7 +404,7 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
         for ends in 0..2 {
             // a wing joined at its west end takes its single end stair at the free east one
             let east = |s: &ProjectSpec| build_bar_ends(s, ends, true);
-            let far: Option<&dyn Fn(&ProjectSpec) -> Result<GProject, GenError>> = if ends == 1 { Some(&east) } else { None };
+            let far: Option<&dyn Fn(&ProjectSpec) -> Result<GProject, GenError>> = if ends == 1 && !ddc_geom::probe::NO_EAST.load(std::sync::atomic::Ordering::SeqCst) { Some(&east) } else { None };
             match joined(spec, base, &|s| build_bar_ends(s, ends, false), far) {
                 Ok(q) if !super::fire::stairs_short(spec, &q) => return Ok(q),
                 _ => {}
