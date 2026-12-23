@@ -5,6 +5,7 @@
 use ddc_geom::mep::{Domain, Section, Shape};
 
 use super::autoroute_tests::{office, place};
+use super::circuit::input;
 use super::*;
 
 /// What a report says of a circuit's cable: name, circuits together, current it carries, A.
@@ -178,6 +179,31 @@ fn a_big_group_is_judged_by_its_heat_and_not_by_its_number() {
     assert!(light.iter().all(|c| *c == (30, None)), "{light:?}");
     let full = thirty(3600.0);
     assert!(full.iter().all(|c| c.0 == 30 && c.1.is_some()), "{full:?}");
+}
+
+// Left thin it stays hot and heats its neighbours: it goes to the largest section the table has.
+#[test]
+fn a_planned_circuit_no_section_holds_in_the_crowd_still_gets_thicker() {
+    let (mut m, l, panel, _) = office();
+    let sockets: Vec<i64> = (0..31).map(|k| place(&mut m, "Socket Outlet", "Single", l, (0.4 + 0.62 * f64::from(k), 9.9, 1.2), std::f64::consts::PI)).collect();
+    wire_at(&mut m, panel, &sockets[..30], true, 3600.0);
+    let p = at(&m, panel).1;
+    let (port, q) = at(&m, sockets[30]);
+    let pts = vec![p, (p.0, p.1, 2.8), (p.0, 5.0, 2.8), (q.0, 5.0, 2.8), (q.0, q.1, 2.8), q];
+    let sys = m.circuits(Some(panel)).unwrap()[0].spec.system.unwrap();
+    let section = Section::new(Domain::Conduit, Shape::Round { d: 0.02 });
+    let mut c = CircuitSpec::new(panel, CircuitKind::Power, vec![CircuitDevice { comp: sockets[30], connector: port, load: Some(LOAD) }]);
+    c.system = Some(sys);
+    let (rules, standard) = (m.cable_rules().unwrap(), m.elec_standard().unwrap());
+    let carries = |c: &CircuitSpec, s: f64| rules.derated(&input(standard, &CircuitSpec { cable: s, ..c.clone() }, 0.0, 0.0, None)).ok();
+    let usable: Vec<f64> = rules.sections.iter().copied().filter(|s| carries(&c, *s).is_some()).collect();
+    let [.., second, top] = usable[..] else { panic!("{usable:?}") };
+    // a breaker the second largest section holds alone, so the largest is not needed without neighbours
+    let alone = carries(&c, second).unwrap();
+    c.breaker = rules.breakers.iter().copied().rfind(|b| *b <= alone).unwrap();
+    let mut build = MepBuild { runs: vec![(SysRef::Id(sys), RunSpec::new(sys, l, section, pts))], circuits: vec![(Some(SysRef::Id(sys)), c)], ..MepBuild::default() };
+    m.size_planned(&mut build).unwrap();
+    assert_eq!(build.circuits[0].1.cable, top);
 }
 
 #[test]
