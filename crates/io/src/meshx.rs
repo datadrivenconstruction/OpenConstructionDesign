@@ -772,4 +772,20 @@ pub(crate) mod tests {
         let e = import_into(&mut m, &MeshSet::default(), "a.obj", None).unwrap_err();
         assert!(e.contains("no triangles"), "{e}");
     }
+
+    #[test]
+    fn from_model_carries_family_components_where_they_stand() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let fid = m
+            .load_family("family Peg\ncategory generic\nextrude Body rect(0, 0, 100mm, 100mm) z(0, 200mm)\ntype \"T1\"\n")
+            .unwrap();
+        let t = m.comp_type_id(fid, "T1").unwrap().unwrap();
+        let id = m.add_component(&ddc_model::CompSpec::at(lv, t, 1.0, 2.0)).unwrap();
+        let (set, warns) = MeshSet::from_model(&m).unwrap();
+        let part = set.parts.iter().find(|p| p.key == format!("comp:{id}")).expect("the component is in the set");
+        let near = |v: f64, k: usize| part.positions.iter().any(|p| (p[k] - v).abs() < 1e-6);
+        assert!(near(1.0, 0) && near(1.1, 0) && near(2.0, 1) && near(0.2, 2), "{:?}", part.positions);
+        assert!(!warns.iter().any(|w| w.contains("component")), "{warns:?}");
+    }
 }
