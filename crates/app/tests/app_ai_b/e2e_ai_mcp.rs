@@ -1458,3 +1458,40 @@ fn a_long_batch_shows_its_progress_on_the_card() {
     }
     panic!("the card stood still while each batch ran: {sizes:?}");
 }
+
+/// PROBE: pictures of the card for 200 walls, one call each, no growth check before the count.
+#[test]
+fn probe_card_count_one_by_one() {
+    let mut r = Rig::new();
+    let began = Instant::now();
+    for i in 0..200u32 {
+        let (reply, is_error) = r.call("create_elements", new_wall(f64::from(i) + 1.0));
+        assert!(!is_error, "{reply}");
+    }
+    let took = began.elapsed();
+    r.idle(1000);
+    let d = r.draft_of(ACTOR);
+    panic!("PROBE card one by one: calls=200 drawn={} ops={} took={took:?}", d.rev, d.ops.len());
+}
+
+/// PROBE: the batch half of the 200 walls test as it is, printing what it asserts.
+#[test]
+fn probe_card_count_batches() {
+    let mut bat = Rig::new();
+    let mut took = Duration::ZERO;
+    for chunk in 0..4u32 {
+        if chunk > 0 {
+            bat.idle(1400);
+        }
+        let calls: Vec<J> = (0..50u32)
+            .map(|k| json!({"name": "create_elements", "arguments": new_wall(f64::from(chunk * 50 + k) + 1.0)}))
+            .collect();
+        let began = Instant::now();
+        let (batch, is_error) = bat.call(mcp::tools::USE_TOOLS, json!({"calls": calls}));
+        took += began.elapsed();
+        assert!(!is_error, "{batch}");
+    }
+    let d = bat.draft_of(ACTOR);
+    let most = (u64::try_from(took.as_millis()).unwrap() / 100 + 8).min(99);
+    panic!("PROBE card batches: calls=200 drawn={} allowed={most} ops={} took={took:?}", d.rev, d.ops.len());
+}
