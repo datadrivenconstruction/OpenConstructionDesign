@@ -6,6 +6,7 @@ pub mod chain;
 pub mod fill;
 pub mod measure;
 mod memory;
+mod paging;
 pub mod section;
 pub mod select;
 mod source;
@@ -17,5 +18,6 @@ pub use ddc_render::{
     Instanced, Move, OrbitCamera, Pose, Ray, Scene, SceneMesh, Transition,
 };
 pub use memory::MemorySource;
+pub use paging::*;
 pub use source::*;
 pub use viewer::Viewer;
