@@ -12,7 +12,7 @@ use crate::selection::inside_poly;
 use crate::snap::closest_on_segment;
 use ddc_geom::mesh::Mesh;
 use ddc_geom::{v2, V2};
-use ddc_model::{Error, Model, STRUCT_KINDS};
+use ddc_model::{Error, Model, SolidFrame, STRUCT_KINDS};
 use ddc_render::{SceneMesh, TAG_MULLION, TAG_SLAB};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -133,13 +133,9 @@ impl StructFp {
             }
         }
         // a solid is picked in plan by the hull of its body
-        for (id, _) in m.solids(Some(level)).unwrap_or_default() {
-            let Ok(mesh) = m.solid_mesh(id) else { continue };
-            let ring = crate::editor::bodies::hull(mesh.positions.iter().map(|p| v2(p.x, p.y)).collect());
-            if ring.len() >= 3 {
-                fp.index.insert((crate::scene_ids::EXT_SOLID, id), fp.items.len());
-                fp.items.push((crate::scene_ids::EXT_SOLID, id, vec![ring]));
-            }
+        for (id, ring) in solid_rings(m, level) {
+            fp.index.insert((crate::scene_ids::EXT_SOLID, id), fp.items.len());
+            fp.items.push((crate::scene_ids::EXT_SOLID, id, vec![ring]));
         }
         // terrains belong to the site: one outline on every level
         for (id, ring) in crate::elem::topo_fam::outlines(m) {
@@ -162,6 +158,39 @@ impl StructFp {
     pub fn sels(&self) -> impl Iterator<Item = Sel> + '_ {
         self.items.iter().map(|(c, id, _)| Sel::Ext(*c, *id))
     }
+}
+
+/// (id, plan hull) of the placed forms, in the order given.
+fn hulls(part: &[(i64, &Mesh, SolidFrame)]) -> Vec<(i64, Vec<V2>)> {
+    part.iter()
+        .filter_map(|&(id, mesh, fr)| {
+            let pts = mesh.positions.iter().map(|&q| fr.at(q)).map(|p| v2(p.x, p.y)).collect();
+            let ring = crate::editor::bodies::hull(pts);
+            (ring.len() >= 3).then_some((id, ring))
+        })
+        .collect()
+}
+
+/// (id, plan hull) of every solid of a level, by id. A form is read and tessellated once for all
+/// the solids sharing it, and the hulls are taken on all cores.
+fn solid_rings(m: &Model, level: i64) -> Vec<(i64, Vec<V2>)> {
+    let groups = m.solid_groups(Some(level)).unwrap_or_default();
+    let mut items: Vec<_> = groups
+        .iter()
+        .filter_map(|g| g.mesh.as_ref().ok().map(|mesh| (&**mesh, &g.items)))
+        .flat_map(|(mesh, items)| items.iter().map(move |&(id, fr, _)| (id, mesh, fr)))
+        .collect();
+    items.sort_unstable_by_key(|x| x.0);
+    let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
+    if cores < 2 || items.len() < 256 {
+        return hulls(&items);
+    }
+    std::thread::scope(|s| {
+        let jobs: Vec<_> = items.chunks(items.len().div_ceil(cores)).map(|c| s.spawn(move || hulls(c))).collect();
+        jobs.into_iter()
+            .flat_map(|j| j.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    })
 }
 
 /// Distance to a ring; an open polyline (bars, axes) has no closing segment.
@@ -409,6 +438,85 @@ mod tests {
             .sql()
             .query_row("SELECT count(*) FROM iso_footing", [], |r| r.get(0))
             .unwrap()
+    }
+
+    /// What `solid_rings` replaces: every solid read and built on its own.
+    fn one_by_one(m: &Model, level: i64) -> Vec<(i64, Vec<V2>)> {
+        m.solids(Some(level))
+            .unwrap()
+            .into_iter()
+            .filter_map(|(id, _)| {
+                let mesh = m.solid_mesh(id).ok()?;
+                let ring = crate::editor::bodies::hull(mesh.positions.iter().map(|p| v2(p.x, p.y)).collect());
+                (ring.len() >= 3).then_some((id, ring))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn solid_outlines_taken_by_form_equal_those_taken_one_by_one() {
+        use ddc_model::{SolidForm, SolidSection, SolidSpec};
+        // few solids stay on one thread, many go to all of them; forms repeat, frames differ
+        for (count, forms) in [(0, 1), (7, 7), (40, 3), (300, 5), (300, 300)] {
+            let mut e = Editor::new_in_memory().unwrap();
+            for i in 0..count {
+                let w = 0.1 + 0.001 * (i % forms) as f64;
+                let mut frame = SolidFrame::default();
+                frame.o.x = (i % 30) as f64 * 1.7;
+                frame.o.y = (i / 30) as f64 * 1.3;
+                frame.o.z = (i % 4) as f64;
+                let spec = SolidSpec {
+                    level: e.level,
+                    name: format!("s{i}"),
+                    void: i % 11 == 3,
+                    material: "Concrete".into(),
+                    frame,
+                    form: SolidForm::Extrusion {
+                        profile: SolidSection::polygon(vec![v2(0.0, 0.0), v2(w, 0.0), v2(w, 2.0 * w), v2(0.0, 2.0 * w)]),
+                        start: 0.0,
+                        end: 1.0,
+                    },
+                    ifc: None,
+                };
+                e.model.add_solid(&spec).unwrap();
+            }
+            let want = one_by_one(&e.model, e.level);
+            assert_eq!(want.len(), count as usize);
+            assert_eq!(super::solid_rings(&e.model, e.level), want, "{count} solids of {forms} forms");
+        }
+    }
+
+    #[test]
+    fn outlines_by_form_equal_one_by_one_for_a_solid_following_a_wall() {
+        use ddc_geom::profile_cat::{ProfileSpec, Quantity};
+        use ddc_model::{GeoMeta, GeoReq, LayerSpec, PathReq, ProfileReq, SweepReq, SweepStyle, WallSpec};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let level = ed.level;
+        let layer = LayerSpec { material: "concrete".into(), thickness: 0.2 };
+        let wall_type = ed.model.add_wall_type("outline wall", &[layer]).unwrap();
+        let wall = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let w = ed.model.add_walls(&[wall]).unwrap()[0];
+        let params = [("width", 300.0), ("height", 500.0)];
+        let profile = ProfileReq::Catalogue(ProfileSpec::Named {
+            kind: "rect".into(),
+            params: params.iter().map(|(n, v)| (n.to_string(), Quantity::new(*v, "mm"))).collect(),
+        });
+        ed.model
+            .apply_geo(&GeoReq::Sweep(SweepReq {
+                meta: GeoMeta { level: None, name: "sweep".into(), material: "concrete".into(), void: false, ifc: None },
+                profile,
+                path: PathReq::WallAxis { wall: w, z: 3.0 },
+                twist: 0.0,
+                scale: 1.0,
+                style: SweepStyle::default(),
+            }))
+            .unwrap();
+        for length in [6.0, 10.0] {
+            ed.model.set_wall_axis(w, (0.0, 0.0), (length, 0.0)).unwrap();
+            let want = one_by_one(&ed.model, level);
+            assert_eq!(want.len(), 1);
+            assert_eq!(super::solid_rings(&ed.model, level), want, "wall {length} m");
+        }
     }
 
     #[test]
