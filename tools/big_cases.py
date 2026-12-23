@@ -104,12 +104,18 @@ class Step:
         idx = ",".join(f"({a + 1},{b + 1},{c + 1})" for a, b, c in tris)
         return self.add(f"IFCTRIANGULATEDFACESET(#{pts},$,.T.,({idx}),$)")
 
-    def product(self, cls, name, storey, items, kind="Tessellation", at=(0.0, 0.0, 0.0), z=None, x=None, tail="$,$"):
+    def product(self, cls, name, storey, items, kind="Tessellation", at=(0.0, 0.0, 0.0), z=None, x=None, tail="$,$",
+                axis=None):
         _, rel, held = self.storeys[storey]
         pl = self.place(at, z, x, rel)
         refs = ",".join(f"#{i}" for i in items)
         rep = self.add(f"IFCSHAPEREPRESENTATION(#{self.context},'Body','{kind}',({refs}))")
-        shape = self.add(f"IFCPRODUCTDEFINITIONSHAPE($,$,(#{rep}))")
+        reps = f"#{rep}"
+        if axis is not None:
+            ends = ",".join(f"#{self.point(p)}" for p in axis)
+            line = self.add(f"IFCPOLYLINE(({ends}))")
+            reps = f"#{self.add(f"""IFCSHAPEREPRESENTATION(#{self.context},'Axis','Curve2D',(#{line}))""")},{reps}"
+        shape = self.add(f"IFCPRODUCTDEFINITIONSHAPE($,$,({reps}))")
         e = self.add(f"{cls}({self.gid()},$,'{name}',$,$,#{pl},#{shape},{tail})")
         held.append(e)
         value = self.add(f"IFCPROPERTYSINGLEVALUE('Mark',$,IFCLABEL('m{self.products}'),$)")
@@ -302,13 +308,15 @@ def mixed(step, target):
     element has its own properties. Faceted parts carry most of the bytes, as in exported files."""
     maps, plain, mirror = furniture_maps(step, 40)
     k = 0
+    walls = []
     while step.bytes < target:
         s = k % len(step.storeys)
         i = k // len(step.storeys)
         x, y = (i % 40) * 6.0, (i // 40) * 5.0
-        length = 4.0 + (k % 11) * 0.1
-        wall = step.product("IFCWALL", f"wall {k}", s, [placed_box(step, length, 0.2, 3.2)], kind="SweptSolid",
-                            at=(x, y, 0.0))
+        # one bay long, so the walls of a row meet end to end
+        wall = step.product("IFCWALL", f"wall {k}", s, [placed_box(step, 6.0, 0.2, 3.2)], kind="SweptSolid",
+                            at=(x, y, 0.0), axis=((0.0, 0.1), (6.0, 0.1)))
+        walls.append(wall)
         properties(step, wall, k)
         wall_place = step.storeys[s][1]
         hole = placed_box(step, 1.2, 0.2, 1.4)
@@ -334,6 +342,12 @@ def mixed(step, target):
                                  at=(x, y, -0.25), tail="$,.FLOOR.")
             properties(step, floor, k)
         k += 1
+    material = step.add("IFCMATERIAL('Block',$,$)")
+    layer = step.add(f"IFCMATERIALLAYER(#{material},0.2,$,$,$,$,$)")
+    layers = step.add(f"IFCMATERIALLAYERSET((#{layer}),'W200',$)")
+    usage = step.add(f"IFCMATERIALLAYERSETUSAGE(#{layers},.AXIS2.,.POSITIVE.,-0.1,$)")
+    refs = ",".join(f"#{w}" for w in walls)
+    step.add(f"IFCRELASSOCIATESMATERIAL({step.gid()},$,$,$,({refs}),#{usage})")
 
 
 # name -> (storeys, site origin, builder)

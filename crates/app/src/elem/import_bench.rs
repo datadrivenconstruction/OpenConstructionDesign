@@ -88,11 +88,19 @@ fn import(ifc: &str, ddc: &Path) {
     out("file_bytes", std::fs::metadata(ddc).unwrap().len());
     let elements: i64 = m
         .sql()
-        .query_row("SELECT COUNT(*) FROM element WHERE alive = 1", [], |r| {
-            r.get(0)
-        })
+        .query_row(
+            "SELECT (SELECT COUNT(*) FROM wall) + (SELECT COUNT(*) FROM slab) \
+             + (SELECT COUNT(*) FROM comp) + (SELECT COUNT(*) FROM mesh)",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
     out("elements", elements);
+    let walls: i64 = m
+        .sql()
+        .query_row("SELECT COUNT(*) FROM wall", [], |r| r.get(0))
+        .unwrap();
+    out("walls", walls);
     let (meshes, protos, world, unique) = m.mesh_cache_totals().unwrap();
     out("meshes", meshes);
     out("protos", protos);

@@ -61,7 +61,7 @@ TABLE = GEOMETRY + [
     "property_of_element_p50_ms", "property_search_ms"]
 # sizes of the generated files, for the estimate made before they are written
 GEN_BYTES = {"services-1m": 28_170_746, "services-10m": 281_665_346, "furniture-100k": 65_490_129,
-             "mixed-200m": 200_349_838, "mixed-20m": 20_056_174,
+             "mixed-200m": 200_385_809, "mixed-20m": 20_041_701,
              "building": 5_300_000, "building-5000km": 5_300_000}
 # rough upper bounds per byte of IFC: the project is kept in up to three copies
 DISK_PER_BYTE, MEMORY_PER_BYTE = 12, 24
