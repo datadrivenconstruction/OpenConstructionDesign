@@ -109,7 +109,7 @@ pub fn outset(r: &Region, d: f64) -> Region {
     let grown = inset(&around, d)
         .into_iter()
         .flat_map(|p| p.holes)
-        .max_by(|a, b| signed_area(a).abs().total_cmp(&signed_area(b).abs()));
+        .max_by_key(|a| super::footprint::grain(signed_area(a).abs()));
     let outer = grown.and_then(|h| clean(&h, true)).unwrap_or_else(|| r.outer.clone());
     let holes = r
         .holes
