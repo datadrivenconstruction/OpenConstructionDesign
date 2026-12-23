@@ -3,7 +3,15 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.2
+
+- Figures of existing projects change: where three or more walls meet, the wedge at the joint is now counted in the structural layer instead of a finish, and is as high as its walls in 3D.
+
 ## 2.1.1
+
+### Walls
+
+- A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
 
 ### Small screens
 

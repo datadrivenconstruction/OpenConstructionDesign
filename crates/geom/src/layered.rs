@@ -749,24 +749,29 @@ fn corner_override(
     out
 }
 
-/// Owner of a node filler: the most important layer (lowest number), then the tallest wall (so the
-/// drawing order does not set the filler's volume), then lower indices.
+/// Owner of a node filler: the most important layer (lowest number), then the wall reaching
+/// highest (then lowest base), the thicker layer, the longer wall, the far end of the wall: the
+/// drawing order decides only between walls that coincide in all of these.
 fn filler_owner(strips: &[Strip], ends: &[End]) -> (usize, usize) {
     ends.iter()
-        .flat_map(|e| {
-            strips[e.strip]
-                .layers
-                .iter()
-                .enumerate()
-                .map(move |(h, l)| (l.priority, strips[e.strip].height, e.strip, h))
+        .flat_map(|e| (0..strips[e.strip].layers.len()).map(move |h| (e, h)))
+        .min_by(|&(a, i), &(b, j)| {
+            let (x, y) = (&strips[a.strip], &strips[b.strip]);
+            let (p, q) = (&x.layers[i], &y.layers[j]);
+            let far = |s: &Strip, e: &End| if e.at_b { s.a } else { s.b };
+            let (u, v) = (far(x, a), far(y, b));
+            p.priority
+                .cmp(&q.priority)
+                .then((y.base + y.height).total_cmp(&(x.base + x.height)))
+                .then(x.base.total_cmp(&y.base))
+                .then(q.thickness.total_cmp(&p.thickness))
+                .then(y.length().total_cmp(&x.length()))
+                .then(u.x.total_cmp(&v.x))
+                .then(u.y.total_cmp(&v.y))
+                .then(a.strip.cmp(&b.strip))
+                .then(i.cmp(&j))
         })
-        .min_by(|x, y| {
-            x.0.cmp(&y.0)
-                .then(y.1.total_cmp(&x.1))
-                .then(x.2.cmp(&y.2))
-                .then(x.3.cmp(&y.3))
-        })
-        .map(|(_, _, s, h)| (s, h))
+        .map(|(e, h)| (e.strip, h))
         .unwrap_or((ends[0].strip, 0))
 }
 
@@ -1326,10 +1331,11 @@ pub fn layer_footprints(
                         at(c, 1, w[1]),
                         at(c, 0, w[1]),
                     ];
-                    // Length of the piece along each face; a cut at or past an end leaves none.
+                    // Length along each face; a cut at or past an end leaves no piece. A whole wall
+                    // swallowed by its own ends stays an error.
                     let low = (ring[1] - ring[0]).dot(d);
                     let high = (ring[2] - ring[3]).dot(d);
-                    if low <= tol.length && high <= tol.length {
+                    if ps.len() > 1 && low <= tol.length && high <= tol.length {
                         return None;
                     }
                     // A cut through a mitred end leaves a triangle: its apex is where the caps meet.

@@ -3,7 +3,8 @@
 //! Wall joins checked by areas worked out by hand: nodes of three walls, partitions near the end
 //! of a wall, and the same answer for a moved, turned, mirrored or reordered plan.
 
-use ddc_geom::layered::{join, layer_footprints, Layer, Strip};
+use ddc_geom::layered::{join, join_with, layer_footprints, JoinError, Layer, Strip};
+use ddc_geom::wall_edit::{EndPrefs, JoinKind};
 use ddc_geom::profile::signed_area;
 use ddc_geom::{v2, Tol, V2};
 
@@ -223,6 +224,64 @@ fn two_walls_to_one_point_on_a_through_wall_do_not_overlap() {
             }
             let want = want as f64 * step * step;
             assert!((got - want).abs() < 2e-4, "{stems:?} equal {equal}: {got} vs {want}");
+        }
+    }
+}
+
+/// A stub from the axis of a 0.3 wall to its face, its far end not joining: nothing is left of
+/// it, which stays an error and is not a silent zero.
+#[test]
+fn a_swallowed_stub_is_still_an_error() {
+    let tol = Tol::default();
+    let walls = [core(v2(0., 0.), v2(10., 0.), 0.3), core(v2(5., 0.), v2(5., 0.15), 0.2)];
+    let free = EndPrefs {
+        kind: JoinKind::Butt,
+        allowed: false,
+    };
+    let j = join_with(&walls, &[[None, None], [None, Some(free)]], tol).unwrap();
+    let got = layer_footprints(&walls[1], &j.pieces[1], 1, tol);
+    assert!(matches!(got, Err(JoinError::Degenerate { .. })), "{got:?}");
+}
+
+/// A skew partition flush with the slanted side wall of a corner: its cut in the host's finish
+/// ends in the tip of the mitre.
+#[test]
+fn skew_partition_flush_with_a_slanted_side_wall() {
+    let (s, c) = f64::to_radians(60.0).sin_cos();
+    let node = v2(5., 0.);
+    let x = 5.0 - 0.22 / s;
+    let walls = [
+        layered(v2(0., 0.), node, T, 3.0),
+        layered(node, node + v2(c, s) * 4.0, T, 3.0),
+        core(v2(x + 3.0 * c, 3.0 * s), v2(x, 0.), 0.2),
+    ];
+    // the mitred corner, less the finish under the partition, plus the partition from the core face
+    let want = 0.24 * 9.0 - 0.2 * 0.02 / s + 0.2 * (3.0 - 0.1 / s);
+    let got = measure(&walls).0;
+    assert!((got - want).abs() < 1e-9, "{got} vs {want}");
+}
+
+/// Far end of the wall owning the only filler.
+fn owner_end(walls: &[Strip]) -> (V2, f64) {
+    let j = join(walls, Tol::default()).unwrap();
+    assert_eq!(j.filler_owners.len(), 1);
+    let w = &walls[j.filler_owners[0].0];
+    (w.b, w.base + w.height)
+}
+
+#[test]
+fn filler_owner_among_equals_does_not_depend_on_drawing_order() {
+    let at = |x: f64, y: f64| core(v2(0., 0.), v2(x, y), 0.3);
+    let equal = [at(5., 0.), at(-3., 4.), at(-3., -4.)];
+    // a wall standing on a raised base reaches higher than a taller one on the floor
+    let mut raised = equal.clone();
+    raised[1].base = 2.0;
+    raised[1].height = 1.5;
+    for walls in [equal, raised] {
+        let want = owner_end(&walls);
+        for order in [[0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
+            let got = owner_end(&order.map(|k| walls[k].clone()));
+            assert!((got.0 - want.0).len() < 1e-12 && got.1 == want.1, "{order:?}: {got:?} vs {want:?}");
         }
     }
 }
