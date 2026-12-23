@@ -402,16 +402,29 @@ impl BigFile {
 /// The ground level (the lowest at or above elevation 0) holding walls or meshes, else the lowest
 /// one with content: the one to show (and to load) first, so basements are not the first view.
 pub fn first_level(m: &Model) -> Option<i64> {
+    content_levels(m).first().copied()
+}
+
+/// The first level with content that an import brought (`had`: the levels before it).
+pub fn arrival_level(m: &Model, had: &[i64]) -> Option<i64> {
+    content_levels(m).into_iter().find(|l| !had.contains(l))
+}
+
+fn level_ids(m: &Model) -> Vec<i64> {
+    m.level_list().unwrap_or_default().into_iter().map(|l| l.0).collect()
+}
+
+fn content_levels(m: &Model) -> Vec<i64> {
     let mesh = |l: i64| {
         m.sql()
             .query_row("SELECT EXISTS(SELECT 1 FROM mesh WHERE level=?1)", [l], |r| r.get(0))
             .unwrap_or(false)
     };
-    let mut v = m.level_list().ok()?;
+    let mut v = m.level_list().unwrap_or_default();
     v.retain(|l| mesh(l.0) || m.level_has_elements(l.0).unwrap_or(false));
     // stable: levels above ground first, each group still by elevation
     v.sort_by_key(|l| l.2 < -0.05);
-    v.first().map(|l| l.0)
+    v.into_iter().map(|l| l.0).collect()
 }
 
 /// The level a project opens on: the lowest with content above ground, else the one nearest
@@ -789,11 +802,15 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
         Running::Ifc(file, j) => {
             let file = file.clone();
             let redo = a.sh.cat.t("job.redo_reimport");
+            let had = level_ids(&a.ed.model);
             let pl = match poll!(j) {
                 IfcDone::Plan(pl) => once(pl),
                 IfcDone::Staged(st) => {
                     match a.ed.add_staged_warn(st, redo) {
                         Ok((r, warn)) => {
+                            if let Some(l) = arrival_level(&a.ed.model, &had) {
+                                a.ed.set_level(l);
+                            }
                             a.plan.fit(&a.ed);
                             status(a, "job.done", None);
                             if warn.is_some() {
@@ -822,7 +839,7 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
             }));
             match a.ed.run_op(op) {
                 Ok(()) => {
-                    if let Some(l) = first_level(&a.ed.model) {
+                    if let Some(l) = arrival_level(&a.ed.model, &had).or_else(|| first_level(&a.ed.model)) {
                         a.ed.set_level(l);
                     }
                     a.plan.fit(&a.ed);
@@ -1187,6 +1204,18 @@ mod tests {
             Err::<CacheStats, _>("x".to_string())
         });
         assert!(Running::Meshes(meshes).view(None).cancellable);
+    }
+
+    #[test]
+    fn an_import_opens_the_level_it_brought() {
+        let (mut m, a, _) = model();
+        let had = level_ids(&m);
+        assert_eq!(arrival_level(&m, &had), None);
+        let storey = m.add_level("Storey", 0.0).unwrap();
+        assert_eq!(arrival_level(&m, &had), None, "an empty level is not worth leaving for");
+        cube(&m, Some(storey), 40.0, 1.0);
+        assert_eq!(arrival_level(&m, &had), Some(storey));
+        assert_eq!(first_level(&m), Some(a), "the level of the project is found as before");
     }
 
     #[test]
