@@ -1050,6 +1050,25 @@ fn undo_brings_back_every_table_of_walls_under_a_roof_and_a_slab() {
 }
 
 #[test]
+fn an_edit_while_old_figures_are_checked_stays_partial() {
+    let (mut m, b) = base();
+    let at = |y: f64| WallSpec { a: (0.0, y), b: (10.0, y), ..wall(&mut Rng(4), &b) };
+    let w: Vec<i64> = (0..3).map(|i| m.add_wall(&at(20.0 * i as f64)).unwrap()).collect();
+    m.sql().execute_batch("UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
+    let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    let far = |m: &Model| -> f64 {
+        m.sql().query_row("SELECT SUM(volume) FROM wall_qty WHERE wall=?1", [w[2]], |r| r.get(0)).unwrap()
+    };
+    let before = far(&m);
+    m.derived_checking();
+    m.set_wall_axis(w[0], (0.0, 0.0), (8.0, 0.0)).unwrap();
+    assert_eq!(far(&m), before);
+    assert!(m.old_figures());
+    m.derived_checked(true);
+    assert!(!m.old_figures());
+}
+
+#[test]
 fn undo_of_old_figures_holds_after_edits_in_between() {
     let (mut m, b) = base();
     let at = |y: f64| WallSpec { a: (0.0, y), b: (10.0, y), ..wall(&mut Rng(4), &b) };
