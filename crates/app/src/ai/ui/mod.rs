@@ -794,6 +794,16 @@ pub(crate) fn set_chat_dock(d: ChatDock) {
     with(|st| st.card.pin_at(dock));
 }
 
+/// Where the assistant stands (floating or pinned, and at which side), as the card's prefs text.
+pub(crate) fn chat_place() -> String {
+    with(|st| st.card.prefs.text())
+}
+
+pub(crate) fn set_chat_place(at: &str) {
+    let p = card::CardPrefs::parse(at);
+    with(|st| st.card.place_as(p));
+}
+
 #[cfg(test)]
 pub(crate) fn card_folded() -> Option<bool> {
     with(|st| st.floating().then(|| st.card.prefs.mode == card::Mode::Collapsed))
