@@ -66,6 +66,8 @@ pub struct Torn {
     pub domain: Domain,
     /// The connector no longer exists; otherwise the run had no way to follow it.
     pub gone: bool,
+    /// The run could not take the size of connector `.0` and is larger than it; `.1`: why.
+    pub misfit: Option<(String, String)>,
 }
 
 thread_local! {
@@ -628,7 +630,7 @@ impl Model {
                 Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Err(_) if deferred() => {
                     for (e, comp) in ends {
-                        defer(Torn { run: Some(id), comp, at: p3(e), domain: dom, gone: false });
+                        defer(Torn { run: Some(id), comp, at: p3(e), domain: dom, gone: false, misfit: None });
                     }
                 }
                 Err(e) => return Err(e),
@@ -658,7 +660,7 @@ impl Model {
                 Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Err(_) if deferred() => {
                     for (e, comp) in p.from {
-                        defer(Torn { run: Some(p.id), comp, at: p3(e), domain: p.spec.section.domain, gone: false });
+                        defer(Torn { run: Some(p.id), comp, at: p3(e), domain: p.spec.section.domain, gone: false, misfit: None });
                     }
                 }
                 Err(_) => return Err(blocked("mep.err.follow_blocked")),
@@ -812,7 +814,7 @@ impl Model {
                                 return Err(blocked("mep.err.follow_port_lost"));
                             }
                             let ids = ends.as_ref().map_or_else(Vec::new, |e| e.ids(at(b.at), b.domain));
-                            let torn = |run| Torn { run, comp: b.comp, at: b.at, domain: b.domain, gone: true };
+                            let torn = |run| Torn { run, comp: b.comp, at: b.at, domain: b.domain, gone: true, misfit: None };
                             if ids.is_empty() && cable {
                                 defer(torn(None));
                             }
@@ -852,7 +854,7 @@ impl Model {
                         return Err(blocked("mep.err.follow_blocked"));
                     }
                     for id in ends.ids(at(b.at), b.domain) {
-                        defer(Torn { run: Some(id), comp: b.comp, at: b.at, domain: b.domain, gone: false });
+                        defer(Torn { run: Some(id), comp: b.comp, at: b.at, domain: b.domain, gone: false, misfit: None });
                     }
                     continue;
                 }
@@ -876,7 +878,19 @@ impl Model {
         self.follow_moves(&mv, &[])?;
         for (id, a) in unfit {
             followed();
-            self.fit_end(id, &a)?;
+            match self.fit_end(id, &a) {
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                // a later step of the plan may replace the run: judged at its end
+                Err(e) if deferred() => {
+                    let why = match e {
+                        Error::Invalid(key) => key,
+                        e => e.to_string(),
+                    };
+                    let misfit = Some((a.name.clone(), why));
+                    defer(Torn { run: Some(id), comp: a.comp, at: a.at, domain: a.domain, gone: false, misfit });
+                }
+                r => r?,
+            }
         }
         Ok(())
     }
@@ -902,6 +916,10 @@ impl Model {
         let mut out: Vec<Torn> = torn
             .iter()
             .filter(|t| {
+                if let Some((connector, _)) = &t.misfit {
+                    let larger = t.run.is_some_and(|id| self.mep_misfit(id, t.comp, connector).is_some());
+                    return larger && seen.insert((t.run, t.comp, 0, 0));
+                }
                 let p = at(t.at);
                 let there = match t.run {
                     Some(id) => ends.ids(p, t.domain).contains(&id),

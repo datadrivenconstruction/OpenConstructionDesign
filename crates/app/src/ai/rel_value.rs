@@ -106,6 +106,8 @@ struct Open {
     level: String,
     device: String,
     gone: bool,
+    /// The refusal of a run left larger than its connector.
+    misfit: Option<String>,
 }
 
 fn open_runs(m: &Model, torn: &[Torn]) -> Result<Vec<Open>, ddc_model::Error> {
@@ -122,6 +124,11 @@ fn open_runs(m: &Model, torn: &[Torn]) -> Result<Vec<Open>, ddc_model::Error> {
                 level: level.and_then(|l| levels.iter().find(|x| x.0 == l)).map_or_else(|| "-".into(), |x| x.1.clone()),
                 device: ty.map_or_else(|| format!("#{}", t.comp), |ty| format!("{} #{}", ty.name, t.comp)),
                 gone: t.gone,
+                misfit: t.run.zip(t.misfit).and_then(|(r, (connector, why))| {
+                    let (run_mm, port_mm) = m.mep_misfit(r, t.comp, &connector)?;
+                    let text = crate::elem::mep::explain(&ddc_model::Error::Invalid(why));
+                    Some(format!("{text} [#{r}: \u{d8}{run_mm:.0} \u{2192} \u{d8}{port_mm:.0} mm]"))
+                }),
             }
         })
         .collect())
@@ -135,7 +142,11 @@ pub fn torn_answer(m: &Model, torn: &[Torn]) -> Vec<serde_json::Value> {
         .into_iter()
         .take(SHOWN)
         .map(|o| {
-            let why = if o.gone { "its connector no longer exists" } else { "it cannot follow the device" };
+            let why = match &o.misfit {
+                Some(refusal) => refusal.as_str(),
+                None if o.gone => "its connector no longer exists",
+                None => "it cannot follow the device",
+            };
             serde_json::json!({"run": o.run, "level": o.level, "device": o.device, "why": why})
         })
         .collect();
@@ -150,6 +161,8 @@ pub fn torn_answer(m: &Model, torn: &[Torn]) -> Vec<serde_json::Value> {
 pub fn torn_issues(m: &Model, torn: &[Torn], allow_large: bool) -> (Vec<PlanIssue>, Option<PlanIssue>) {
     let issue = |level, el, text_key, args| PlanIssue { level, item: None, el, text_key, args, names: vec![] };
     let open = open_runs(m, torn).unwrap_or_default();
+    // a run too large for its connector is refused, not named: every one blocks the plan
+    let (wrong, open): (Vec<Open>, Vec<Open>) = open.into_iter().partition(|o| o.misfit.is_some());
     let mut out: Vec<PlanIssue> = open
         .iter()
         .take(SHOWN)
@@ -166,6 +179,10 @@ pub fn torn_issues(m: &Model, torn: &[Torn], allow_large: bool) -> (Vec<PlanIssu
     if open.len() > SHOWN {
         out.push(issue(IssueLevel::Warn, None, "ai.issue.torn_more", vec![(open.len() - SHOWN).to_string()]));
     }
+    out.extend(wrong.into_iter().take(SHOWN).filter_map(|o| {
+        let el = o.run.map(|r| ("mep_run".to_string(), r));
+        Some(issue(IssueLevel::Block, el, "ai.issue.conflict", vec![o.misfit?]))
+    }));
     // a run open at both ends is one run
     let n = open.iter().filter_map(|o| o.run).collect::<std::collections::BTreeSet<_>>().len();
     let of = if n == 0 { 0 } else { m.mep_runs(None).map_or(0, |r| r.len()) };
@@ -333,6 +350,51 @@ mod torn_tests {
         assert!(torn_issues(&m, &torn, false).0.is_empty());
     }
 
+    /// A DN200 valve with a branch too close for a reducer, set to DN100 as one plan step.
+    fn valve_made_smaller() -> (Model, i64, Vec<ddc_model::Torn>) {
+        use ddc_model::PipeMaterial::Steel;
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+        m.add_mep_run(&RunSpec::pipe(cw, l, Steel, 200, vec![(0.0, 0.0, 3.0), (10.0, 0.0, 3.0)]).unwrap()).unwrap();
+        let mut place = CompSpec::at(l, 0, 5.0, 0.0);
+        place.at.2 = 2.92;
+        let valve = m.mep_place(&DeviceSpec { family: "Linear Valve".into(), ty: "DN200".into(), place, system: None, flow: None }).unwrap().comp;
+        let branch = vec![(4.7, 0.0, 3.0), (4.7, 3.0, 3.0)];
+        m.add_mep_run(&RunSpec::pipe(cw, l, Steel, 25, branch).unwrap()).unwrap();
+        let ty = m.component(valve).unwrap().ctype;
+        let family: i64 = m.sql().query_row("SELECT family FROM comp_type WHERE id=?1", [ty], |r| r.get(0)).unwrap();
+        let small = m.comp_type_id(family, "DN100").unwrap().unwrap();
+        // by hand the change is refused
+        assert!(m.set_components_type(&[valve], small).is_err());
+        assert_eq!(m.component(valve).unwrap().ctype, ty, "rolled back whole");
+        let (r, torn) = ddc_model::with_deferred_follow(|| m.set_components_type(&[valve], small));
+        r.unwrap();
+        (m, valve, torn)
+    }
+
+    #[test]
+    fn a_run_a_plan_leaves_too_large_for_its_connector_is_refused() {
+        let (m, _, torn) = valve_made_smaller();
+        for allow_large in [false, true] {
+            let (issues, _) = torn_issues(&m, &torn, allow_large);
+            let blocks: Vec<_> = issues.iter().filter(|i| i.level == super::IssueLevel::Block).collect();
+            assert_eq!(blocks.len(), 1, "{issues:?}");
+            assert_eq!(blocks[0].text_key, "ai.issue.conflict");
+            assert!(blocks[0].args[0].contains("\u{d8}200 \u{2192} \u{d8}100 mm"), "{}", blocks[0].args[0]);
+        }
+    }
+
+    #[test]
+    fn a_plan_that_replaces_the_run_later_is_not_refused() {
+        let (mut m, _, torn) = valve_made_smaller();
+        let run = torn[0].run.unwrap();
+        let had = m.mep_run(run).unwrap();
+        let new = RunSpec::pipe(had.system, had.level, ddc_model::PipeMaterial::Steel, 100, had.points.clone()).unwrap();
+        m.update_mep_run(run, &new).unwrap();
+        assert!(torn_issues(&m, &torn, false).0.iter().all(|i| i.level != super::IssueLevel::Block));
+    }
+
     #[test]
     fn a_run_open_at_both_ends_counts_once() {
         let mut m = Model::open(":memory:").unwrap();
@@ -343,7 +405,7 @@ mod torn_tests {
             .iter()
             .map(|&y| m.add_mep_run(&RunSpec::new(sa, l, sec, vec![(0.0, y, 2.9), (8.0, y, 2.9)])).unwrap())
             .collect();
-        let end = |x| ddc_model::Torn { run: Some(ids[0]), comp: 1, at: (x, 0.0, 2.9), domain: Domain::Duct, gone: true };
+        let end = |x| ddc_model::Torn { run: Some(ids[0]), comp: 1, at: (x, 0.0, 2.9), domain: Domain::Duct, gone: true, misfit: None };
         let (warns, many) = torn_issues(&m, &[end(0.0), end(8.0)], false);
         assert_eq!(warns.len(), 2, "both places are named");
         assert!(many.is_none(), "one run of five");
