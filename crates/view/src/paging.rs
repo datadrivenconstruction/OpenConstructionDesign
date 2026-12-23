@@ -597,6 +597,16 @@ mod tests {
     }
 
     #[test]
+    fn the_section_asks_for_the_exact_parts_it_cuts() {
+        let p = Pager::new(tree(), 1000);
+        let at = |x: f32| [HalfSpace { n: Vec3::X, d: x }];
+        assert_eq!(p.cut_by(&at(2.0), 1000), [PartId(1)]);
+        assert_eq!(p.cut_by(&at(7.0), 1000), [PartId(1), PartId(2)]);
+        assert_eq!(p.cut_by(&at(7.0), 100), [PartId(1)], "only what fits");
+        assert!(p.cut_by(&at(40.0), 1000).is_empty());
+    }
+
+    #[test]
     fn the_loader_fills_the_pager_from_a_source() {
         let m = |e| part(e).meshes.remove(0);
         let source = Arc::new(crate::MemorySource::new(vec![
