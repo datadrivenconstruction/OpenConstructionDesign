@@ -153,6 +153,8 @@
 "cmd.ui.icons.monoline.desc": "f3d19460",
 "cmd.ui.icons.ribbon": "3a1ee2af",
 "cmd.ui.icons.ribbon.desc": "f3d19460",
+"cmd.ui.style.own": "05b2dfd4",
+"cmd.ui.style.own.desc": "a85e3f13",
 "cmd_noeffect.hidden": "40992de2",
 "cmd_noeffect.level": "02987258",
 "cmd_noeffect.none": "7ccf5251",

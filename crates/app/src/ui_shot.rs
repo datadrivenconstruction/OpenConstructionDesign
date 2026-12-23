@@ -698,6 +698,10 @@ pub fn run(
                     _ => return Err(err("nav pro|game|classic|first|changed")),
                 }
             }
+            "hide-cats" => {
+                let cats: std::collections::BTreeSet<String> = s.arg.split_whitespace().map(String::from).collect();
+                app.view.nav.temp = (!cats.is_empty()).then_some(crate::view3d::TempCats::Hide(cats));
+            }
             "sky" => {
                 app.view.sky = match s.arg.as_str() {
                     "off" => None,

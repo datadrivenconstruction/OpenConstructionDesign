@@ -116,6 +116,9 @@ pub struct Prefs {
     pub mode_layouts: crate::shell::mode_layout::Store,
     /// Work focus chosen in the setup wizard, primary first («ai,data»); empty: none chosen.
     pub focus: String,
+    /// Way of working (`shell::work_style::Style` key); empty: never chosen. Own changes kept per style as `key -> bundle text`.
+    pub work_style: String,
+    pub work_saved: std::collections::BTreeMap<String, String>,
     /// The setup wizard was finished or skipped; it opens again only on demand.
     pub onboarded: bool,
     /// Show the start screen on launch.
@@ -261,6 +264,8 @@ impl Default for Prefs {
             ui_mode: "ribbon".into(),
             mode_layouts: Default::default(),
             focus: String::new(),
+            work_style: String::new(),
+            work_saved: Default::default(),
             onboarded: false,
             start_screen: true,
             start_units: String::new(),
@@ -374,6 +379,12 @@ impl Prefs {
                 "look.font" if ddc_ui::theme::UiFont::parse(v).is_some() => p.font = v.into(),
                 "look.text_size" => p.text_size = v.parse().unwrap_or(p.text_size),
                 "ai.reach" if ddc_ai::limits::Reach::parse(v).is_some() => p.ai_reach = v.into(),
+                "work.style" => p.work_style = crate::shell::work_style::Style::parse(v).map(|s| s.key().to_string()).unwrap_or_default(),
+                k if k.starts_with("work.saved.") => {
+                    if crate::shell::work_style::Style::parse(&k["work.saved.".len()..]).is_some() || &k["work.saved.".len()..] == crate::shell::work_style::OWN {
+                        p.work_saved.insert(k["work.saved.".len()..].to_string(), v.to_string());
+                    }
+                }
                 "ai.ask_level" => p.ai_ask_level = crate::ai::ask_level::AskLevel::parse(v).unwrap_or_default(),
                 k if k.starts_with("ai.limit.") => {
                     let key = &k["ai.limit.".len()..];
@@ -562,6 +573,8 @@ impl Prefs {
           + &format!("rooms_3d={}\n", u8::from(self.rooms_3d))
           + &format!("nav.scheme={}\nnav.seen={}\n", self.nav_scheme.key(), u8::from(self.nav_seen))
           + &(if self.nav_existing { "nav.existing=1\n" } else { "" })
+          + &(if self.work_style.is_empty() { String::new() } else { format!("work.style={}\n", self.work_style) })
+          + &self.work_saved.iter().map(|(k, v)| format!("work.saved.{k}={}\n", v.replace('\n', " "))).collect::<String>()
           + &format!("erp_link={}\n", u8::from(self.erp_link))
           + &format!("erp_hello_closed={}\n", u8::from(self.erp_hello_closed))
           + &(if self.ai_reach.is_empty() { String::new() } else { format!("ai.reach={}
@@ -769,6 +782,8 @@ fn prefs_round_trip_and_clamp() {
         erp_link: true,
         erp_hello_closed: true,
         ai_limits: [("copies".to_string(), 400)].into(),
+        work_style: "bim".into(),
+        work_saved: [("own".to_string(), "{}".to_string())].into(),
         path: None,
         write_fail: WriteFail::default(),
     };
