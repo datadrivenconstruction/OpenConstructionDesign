@@ -232,7 +232,7 @@ impl<'a> Geo<'a> {
         ks.sort_by(|&a, &b| {
             let wa = dark && self.windows.iter().any(|w| w.0 == a);
             let wb = dark && self.windows.iter().any(|w| w.0 == b);
-            wa.cmp(&wb).then(self.sides[b].len.total_cmp(&self.sides[a].len))
+            wa.cmp(&wb).then(super::footprint::grain(self.sides[b].len).cmp(&super::footprint::grain(self.sides[a].len)))
         });
         ks
     }

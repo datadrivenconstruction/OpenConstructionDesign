@@ -109,7 +109,7 @@ pub fn outset(r: &Region, d: f64) -> Region {
     let grown = inset(&around, d)
         .into_iter()
         .flat_map(|p| p.holes)
-        .max_by(|a, b| signed_area(a).abs().total_cmp(&signed_area(b).abs()));
+        .max_by_key(|a| super::footprint::grain(signed_area(a).abs()));
     let outer = grown.and_then(|h| clean(&h, true)).unwrap_or_else(|| r.outer.clone());
     let holes = r
         .holes
@@ -261,7 +261,7 @@ fn skeleton_faces(ring: &[P]) -> Result<Vec<Vec<P>>, String> {
         if !f.sloped {
             continue;
         }
-        let pts: Vec<P> = f.pts.iter().map(|p| (p.x, p.y)).collect();
+        let pts: Vec<P> = f.pts.iter().map(|p| super::footprint::snap((p.x, p.y))).collect();
         // the face's own edge: the ring edge both of whose ends are on it at height zero
         let on = |q: P| f.pts.iter().any(|p| p.z.abs() < 1e-6 && (p.x - q.0).hypot(p.y - q.1) < 1e-6);
         let i = (0..n).find(|&i| on(ring[i]) && on(ring[(i + 1) % n])).unwrap_or(f.edge);

@@ -419,3 +419,45 @@ fn bowed_bars_keep_a_closing_roof() {
         }
     }
 }
+
+/// Equal sides and spans of a turned plate differ in the last bits of a sine, which another
+/// platform or engine rounds the other way: the plan and its escape travel must not hang on them,
+/// wherever the plate stands and however it is turned.
+#[test]
+fn a_plan_does_not_change_with_the_last_bits_of_its_footprint() {
+    let brief = bench("form_ziggurat");
+    let plan = |v: &J| {
+        let mut b = bench("form_ziggurat");
+        b.spec = v.clone();
+        let travel = suite::measure(&b).metrics["egress_max"].unwrap_or_else(|| panic!("{v}: no escape travel"));
+        let (_, p) = built(v);
+        let of = |st: &ddc_gen::project::PStorey| st.layout.rooms.iter().zip(&st.rooms).map(|(r, m)| (format!("{:?}", m.kind), suite::area(&r.polygon))).collect::<Vec<_>>();
+        (p.storeys.iter().map(of).collect::<Vec<_>>(), travel)
+    };
+    let differ = |a: &(Vec<Vec<(String, f64)>>, f64), b: &(Vec<Vec<(String, f64)>>, f64)| {
+        let rooms = a.0.len() != b.0.len()
+            || a.0.iter().zip(&b.0).any(|(x, y)| x.len() != y.len() || x.iter().zip(y).any(|(p, q)| p.0 != q.0 || (p.1 - q.1).abs() > 0.05));
+        (rooms || (a.1 - b.1).abs() > 0.05).then(|| format!("rooms per storey {:?} travel {:.2}, not {:?} travel {:.2}", b.0.iter().map(Vec::len).collect::<Vec<_>>(), b.1, a.0.iter().map(Vec::len).collect::<Vec<_>>(), a.1))
+    };
+    let with = |v: &J, key: &str, by: f64| {
+        let mut v = v.clone();
+        v["footprint"][key] = json!(v["footprint"][key].as_f64().unwrap() + by);
+        v
+    };
+    let base = brief.spec.clone();
+    let mut shifted = base.clone();
+    shifted["origin"] = json!([123.456, -78.9]);
+    let variants = [("as given", base.clone()), ("shifted", shifted), ("turned 7", with(&base, "rotation", 7.0)), ("turned 17.5", with(&base, "rotation", 17.5)), ("turned 45", with(&base, "rotation", 45.0))];
+    let mut bad = vec![];
+    for (name, v) in &variants {
+        let exact = plan(v);
+        if *name == "shifted" {
+            bad.extend(differ(&plan(&base), &exact).map(|d| format!("shifted: {d}")));
+        }
+        for nudge in [1e-12, -1e-12, 1e-9, -1e-9, 1e-7, -1e-7, 1e-5, -1e-5] {
+            let w = with(&with(&with(v, "width", nudge), "depth", -nudge), "rotation", 3.0 * nudge);
+            bad.extend(differ(&exact, &plan(&w)).map(|d| format!("{name} nudged by {nudge:e}: {d}")));
+        }
+    }
+    assert!(bad.is_empty(), "other plans:\n{}", bad.join("\n"));
+}

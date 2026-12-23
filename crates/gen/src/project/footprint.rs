@@ -539,10 +539,17 @@ pub(crate) fn signed_area(r: &[P]) -> f64 {
     crate::check::ring_area(r)
 }
 
+/// Plan points lie on a micrometre grid: rotations, offsets and skeletons differ in their last bits
+/// between platforms and engine versions, and a plan must not choose by them.
+pub(crate) fn snap(p: P) -> P {
+    let on = |x: f64| (x * 1e6).round() / 1e6;
+    (on(p.0), on(p.1))
+}
+
 /// Drops repeated points and points on a straight line; counter-clockwise when `ccw`.
 pub fn clean(r: &[P], ccw: bool) -> Option<Vec<P>> {
     let mut v: Vec<P> = vec![];
-    for &p in r {
+    for p in r.iter().map(|&p| snap(p)) {
         if v.last().is_none_or(|q: &P| (p.0 - q.0).hypot(p.1 - q.1) > 1e-4) {
             v.push(p);
         }
@@ -619,9 +626,15 @@ pub fn region_area(r: &Region) -> f64 {
     signed_area(&r.outer).abs() - r.holes.iter().map(|h| signed_area(h).abs()).sum::<f64>()
 }
 
+/// Order key of a length (m) or an area (m2): a millimetre apart or less is a tie, which the
+/// position in the list then decides, not the last bits of a sine.
+pub fn grain(x: f64) -> i64 {
+    (x * 1000.0).round() as i64
+}
+
 /// The piece with the largest area.
 pub fn largest(v: Vec<Region>) -> Option<Region> {
-    v.into_iter().max_by(|a, b| region_area(a).total_cmp(&region_area(b)))
+    v.into_iter().max_by_key(|r| grain(region_area(r)))
 }
 
 impl Plate {
@@ -678,7 +691,7 @@ pub fn edge_slopes(ring: &[P], form: RoofForm, slope: f64) -> Vec<Option<f64>> {
     };
     let longest = (0..n).max_by(|&i, &j| {
         let (a, b) = (edge(i), edge(j));
-        a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1))
+        grain(a.0.hypot(a.1)).cmp(&grain(b.0.hypot(b.1)))
     });
     let Some(k) = longest else { return vec![] };
     match form {
