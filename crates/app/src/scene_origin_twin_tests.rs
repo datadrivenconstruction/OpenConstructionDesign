@@ -282,3 +282,41 @@ fn a_far_building_shows_and_measures_like_the_same_one_at_zero() {
         assert!((q[0] - AT.0 - p[0]).abs() < 1e-4 && (q[1] - AT.1 - p[1]).abs() < 1e-4 && (q[2] - p[2]).abs() < 1e-4);
     }
 }
+
+/// Edits made in the 3D view land on the model point under the cursor, however far the model is.
+#[test]
+fn a_move_and_a_mirror_in_a_far_scene_write_true_model_coordinates() {
+    use crate::edit3d::xform::{self, Xform};
+    const AT: (f64, f64) = (500_000.0, 5_800_000.0);
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (level, wall_type) = (ed.level, ed.types[0].id);
+    let wall = ed
+        .model
+        .add_wall(&ddc_model::WallSpec {
+            a: AT,
+            b: (AT.0 + 8.0, AT.1),
+            level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        })
+        .unwrap();
+    let o = SceneOrigin::default().follow([AT.0, AT.1]);
+    let ts = [Target::new(Cat::Wall, wall)];
+    let ends = |ed: &Editor| -> (f64, f64, f64, f64) {
+        ed.model
+            .sql()
+            .query_row("SELECT ax, ay, bx, by FROM wall WHERE id=?1", [wall], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .unwrap()
+    };
+    xform::apply(&mut ed.model, o, &ts, &Xform::Move(Vec3::new(0.0, 0.25, 0.0)), false).unwrap();
+    let w = ends(&ed);
+    assert!((w.1 - AT.1 - 0.25).abs() < 1e-4 && (w.3 - AT.1 - 0.25).abs() < 1e-4, "{w:?}");
+    // mirrored in the plane across the wall at 10 m from the scene origin
+    let mirror = Xform::Mirror { a: Vec3::new(10.0, 0.0, 0.0), b: Vec3::new(10.0, 1.0, 0.0) };
+    xform::apply(&mut ed.model, o, &ts, &mirror, false).unwrap();
+    let w = ends(&ed);
+    let (lo, hi) = (w.0.min(w.2), w.0.max(w.2));
+    assert!((lo - AT.0 - 12.0).abs() < 1e-4 && (hi - AT.0 - 20.0).abs() < 1e-4, "{w:?}");
+}

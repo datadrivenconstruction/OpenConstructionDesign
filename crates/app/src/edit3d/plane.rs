@@ -4,6 +4,7 @@
 //! (a vertical through a line), picked face. Basis (u, v, n): u, v lie in the plane, n is the normal.
 //! The plane grid and model axis lines on it serve drawing and snaps.
 
+use crate::scene_origin::SceneOrigin;
 use ddc_geom::{v2, V2};
 use ddc_render::glam::{DVec3, Vec3};
 use ddc_render::Ray;
@@ -90,9 +91,8 @@ impl WorkPlane {
         self.n.z.abs() > 0.999
     }
 
-    /// The plane in model coordinates (f64) for `interact::Pointer`; scene z is measured from
-    /// `z0`, the elevation of the active level.
-    pub fn to_model(&self, z0: f64) -> crate::interact::WorkPlane {
+    /// The plane in model coordinates (f64) for `interact::Pointer`; `org` is the scene origin.
+    pub fn to_model(&self, org: SceneOrigin) -> crate::interact::WorkPlane {
         use crate::interact::pointer::Source as M;
         let f = |v: Vec3| ddc_geom::v3(v.x as f64, v.y as f64, v.z as f64);
         let source = match self.source {
@@ -102,9 +102,9 @@ impl WorkPlane {
             Source::Named(id) => M::Named(id),
             Source::Grid(id) => M::Grid(id),
         };
-        let o = f(self.origin);
+        let o = org.to_world(self.origin);
         crate::interact::WorkPlane {
-            origin: ddc_geom::v3(o.x, o.y, o.z + z0),
+            origin: ddc_geom::v3(o[0], o[1], o[2]),
             u: f(self.u),
             v: f(self.v),
             n: f(self.n),
@@ -183,11 +183,10 @@ impl WorkPlane {
         Some([p.with_z(-ext), p.with_z(ext)])
     }
 
-    /// The plane in model coordinates: scene z counts from elevation `elev`.
-    pub fn to_world(&self, elev: f64) -> World {
-        let o = self.origin.as_dvec3();
+    /// The plane in model coordinates, from the scene of `org`.
+    pub fn to_world(&self, org: SceneOrigin) -> World {
         World {
-            origin: DVec3::new(o.x, o.y, o.z + elev),
+            origin: DVec3::from(org.to_world(self.origin)),
             u: self.u.as_dvec3(),
             n: self.n.as_dvec3(),
         }
@@ -207,13 +206,13 @@ pub struct World {
 const PARALLEL: f64 = 1e-3;
 
 impl World {
-    /// The plane in the 3D view's frame, where z counts from elevation `elev`.
-    pub fn to_scene(&self, elev: f64, source: Source) -> WorkPlane {
+    /// The plane in the 3D view's scene of `org`.
+    pub fn to_scene(&self, org: SceneOrigin, source: Source) -> WorkPlane {
         let n = self.n.as_vec3().normalize_or(Vec3::Z);
         let u = self.u.as_vec3().normalize_or(Vec3::X);
         WorkPlane {
             source,
-            origin: DVec3::new(self.origin.x, self.origin.y, self.origin.z - elev).as_vec3(),
+            origin: org.to_scene(self.origin.to_array()),
             u,
             v: n.cross(u).normalize_or(Vec3::Y),
             n,

@@ -788,7 +788,7 @@ pub fn adapter_of(ed: &Editor, v: ViewKind) -> Option<Box<dyn ViewAdapter>> {
         ViewKind::View3d => {
             let cam = ddc_render::OrbitCamera { distance: 40.0, ..Default::default() };
             let plane = WorkPlane::level(ed.level, ed.elevation);
-            Box::new(View3dAdapter::new(&cam, [0.0, 0.0], SCREEN, ed.elevation, plane))
+            Box::new(View3dAdapter::new(&cam, [0.0, 0.0], SCREEN, ed.scene_origin(), plane))
         }
         ViewKind::Section { view } => {
             let sp = ed.view_spec(view)?;

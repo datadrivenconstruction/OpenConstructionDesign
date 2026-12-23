@@ -700,7 +700,7 @@ fn two_views_one_session() {
     assert!(script::arm(&mut ed, "WA"));
     let plan = PlanAdapter { center: v2(0.0, 0.0), scale: 100.0, canvas: [1600.0, 1200.0], level: ed.level, z: ed.elevation };
     let cam = ddc_render::OrbitCamera { distance: 40.0, ..Default::default() };
-    let v3d = View3dAdapter::new(&cam, [0.0, 0.0], [1600.0, 1200.0], ed.elevation, WorkPlane::level(ed.level, ed.elevation));
+    let v3d = View3dAdapter::new(&cam, [0.0, 0.0], [1600.0, 1200.0], ed.scene_origin(), WorkPlane::level(ed.level, ed.elevation));
     let a = plan.pointer_at(plan.project_at(ddc_geom::v3(0.0, 0.0, ed.elevation)).unwrap());
     ed.input(Input::Click(a, Btn::Left));
     let b = v3d.pointer_at(v3d.project_at(ddc_geom::v3(6.0, 0.0, ed.elevation)).unwrap());

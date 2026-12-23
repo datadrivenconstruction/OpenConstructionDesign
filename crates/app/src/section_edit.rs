@@ -243,7 +243,7 @@ impl SectionEdit {
                 }
                 let (ts, note) = (ts.clone(), xform::partial_note(ts, &x, false));
                 let r = ed.apply_ext(crate::tools::Rec::new("edit3d_xform", move |m| {
-                    xform::apply(m, z0, &ts, &x, false)
+                    xform::apply(m, crate::scene_origin::SceneOrigin::level(z0), &ts, &x, false)
                 }));
                 if let (Ok(()), Some(n)) = (&r, note) {
                     ed.say(crate::status::Severity::Warning, n);

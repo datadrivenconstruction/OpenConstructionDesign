@@ -6,6 +6,7 @@
 //! Returns the number of operations (one editor undo step reverts them); on error
 //! the operations already done are rolled back.
 
+use crate::scene_origin::SceneOrigin;
 use ddc_model::{Edit, Error, Model, RoofKind};
 use ddc_render::glam::Vec3;
 
@@ -99,7 +100,7 @@ pub fn from_modify(t: ddc_model::Target) -> Option<Target> {
 /// roofs, ceilings). Ok(n) means n model operations were done.
 /// Nothing done is an error (`e3d.err.noop` or `e3d.err.unsupported`): a tool record
 /// with no changes does not become an undo step.
-pub fn apply(m: &mut Model, z0: f64, ts: &[Target], x: &Xform, copy: bool) -> Result<usize, Error> {
+pub fn apply(m: &mut Model, o: SceneOrigin, ts: &[Target], x: &Xform, copy: bool) -> Result<usize, Error> {
     // rotating a member would diverge from the group definition; forbidden as in plan rotations
     if matches!(x, Xform::Rotate { .. }) && !copy {
         let items: Vec<(String, i64)> = ts
@@ -119,7 +120,7 @@ pub fn apply(m: &mut Model, z0: f64, ts: &[Target], x: &Xform, copy: bool) -> Re
     // an edit made before this one
     let mark = m.op_top()?;
     let mut n = 0;
-    match run(m, z0, ts, x, copy, &mut n) {
+    match run(m, o, ts, x, copy, &mut n) {
         Ok(()) if n == 0 => {
             let none = ts.iter().all(|t| !supported(t.cat));
             Err(bad(if none && !x.is_identity() {
@@ -265,7 +266,7 @@ fn write_run(m: &mut Model, ts: &[Target], id: i64, r: &ddc_model::RunSpec) -> R
 
 fn run(
     m: &mut Model,
-    z0: f64,
+    o: SceneOrigin,
     ts: &[Target],
     x: &Xform,
     copy: bool,
@@ -474,7 +475,8 @@ fn run(
         }
         Xform::Mirror { a, b } => {
             let plan = all_plan(ts)?;
-            m.mirror_elements(&plan, (a.x as f64, a.y as f64), (b.x as f64, b.y as f64), copy)?;
+            let (a, b) = (o.to_world(a), o.to_world(b));
+            m.mirror_elements(&plan, (a[0], a[1]), (b[0], b[1]), copy)?;
             *n += 1;
         }
         Xform::Array { step, count } => {
@@ -493,9 +495,10 @@ fn run(
         }
         Xform::Rotate { pivot, axis, angle } => {
             let Some(a) = x.vertical() else {
-                return tilt(m, z0, ts, pivot, axis, angle as f64, copy, n);
+                return tilt(m, o, ts, pivot, axis, angle as f64, copy, n);
             };
-            let c = (pivot.x as f64, pivot.y as f64);
+            let w = o.to_world(pivot);
+            let c = (w[0], w[1]);
             let r2 = |p: (f64, f64)| rot2(p, c, a);
             let turn = [[a.cos(), -a.sin()], [a.sin(), a.cos()]];
             if !copy {
@@ -626,7 +629,7 @@ fn run(
 #[allow(clippy::too_many_arguments)]
 fn tilt(
     m: &mut Model,
-    z0: f64,
+    o: SceneOrigin,
     ts: &[Target],
     pivot: Vec3,
     axis: Vec3,
@@ -637,7 +640,9 @@ fn tilt(
     if ts.iter().any(|t| !matches!(t.cat, Cat::Beam | Cat::Column)) {
         return Err(bad("e3d.err.tilt"));
     }
-    let (pv, ax) = (f3(pivot), f3(axis));
+    // model plan coordinates, scene heights
+    let w = o.to_world(pivot);
+    let (z0, pv, ax) = (o.z, [w[0], w[1], f64::from(pivot.z)], f3(axis));
     let rot = |p: [f64; 3]| rotate3(p, pv, ax, angle);
     let mut edits = vec![];
     for t in ts {
@@ -823,7 +828,7 @@ pub(crate) mod tests {
             axis: Vec3::NEG_Z,
             angle: std::f32::consts::FRAC_PI_2,
         };
-        apply(&mut t.m, 0.0, &[Target::new(Cat::Column, c)], &back, false).unwrap();
+        apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &[Target::new(Cat::Column, c)], &back, false).unwrap();
         assert!(near(t.m.column(c).unwrap().at.0, 2.0));
     }
 
@@ -855,7 +860,7 @@ pub(crate) mod tests {
                 .query_row("SELECT COUNT(*) FROM op", [], |r| r.get::<_, i64>(0))
                 .unwrap();
         assert_eq!(before, after);
-        apply(&mut t.m, 0.0, &[Target::new(Cat::Beam, b)], &tilt, false).unwrap();
+        apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &[Target::new(Cat::Beam, b)], &tilt, false).unwrap();
         let bs = t.m.beam(b).unwrap();
         assert!(bs.b.2 > 3.5, "end lifted: {:?}", bs.b);
         // copy by move: the original stays, and there are now two beams
@@ -906,7 +911,7 @@ pub(crate) mod tests {
             Target::new(Cat::Ext(EXT_MASS), mass),
             Target::new(Cat::Ext(EXT_TOPO), topo),
         ];
-        let n = apply(&mut t.m, 0.0, &ts, &Xform::Move(Vec3::Z * 0.5), false).unwrap();
+        let n = apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &ts, &Xform::Move(Vec3::Z * 0.5), false).unwrap();
         assert_eq!(n, 1, "no plan move, one lift");
         assert!(t.m.topo_points(topo).unwrap().iter().all(|p| near(p.1 .2, 1.5)));
         let top = |m: &Model| m.mass_body(mass).unwrap().bbox().unwrap().1.z;
@@ -933,12 +938,12 @@ pub(crate) mod tests {
             )
             .unwrap();
         let ts = [Target::new(Cat::Wall, w), Target::new(Cat::Opening, o)];
-        apply(&mut t.m, 0.0, &ts, &Xform::Move(Vec3::Z * 0.5), false).unwrap();
+        apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &ts, &Xform::Move(Vec3::Z * 0.5), false).unwrap();
         assert!(
             near(opening_row(&t.m, o).unwrap().1.sill, 0.9),
             "sill is relative to the wall"
         );
-        apply(&mut t.m, 0.0, &ts[1..], &Xform::Move(Vec3::Z * 0.1), false).unwrap();
+        apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &ts[1..], &Xform::Move(Vec3::Z * 0.1), false).unwrap();
         assert!(near(opening_row(&t.m, o).unwrap().1.sill, 1.0));
         let p = Xform::Move(Vec3::X).point(Vec3::ZERO);
         assert_eq!(p, Vec3::X);
@@ -995,9 +1000,9 @@ pub(crate) mod tests {
             axis: Vec3::Z,
             angle: 0.5,
         };
-        apply(&mut t.m, 0.0, &ts, &rot, false).unwrap();
+        apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &ts, &rot, false).unwrap();
         assert!(near(t.m.footing(f).unwrap().rotation, 0.5));
-        apply(&mut t.m, 0.0, &ts, &Xform::Move(Vec3::new(1.0, 0.0, 0.0)), false).unwrap();
+        apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &ts, &Xform::Move(Vec3::new(1.0, 0.0, 0.0)), false).unwrap();
         let moved = t.m.footing(f).unwrap().at;
         let want = rot2((1.0, 2.0), (0.0, 0.0), 0.5);
         assert!(near(moved.0, want.0 + 1.0) && near(moved.1, want.1));
@@ -1007,7 +1012,7 @@ pub(crate) mod tests {
     fn footing_has_no_height_to_lift() {
         let mut t = base();
         let f = footing(&mut t, None, (1.0, 2.0));
-        let r = apply(&mut t.m, 0.0, &[ext("footing", f)], &Xform::Move(Vec3::Z), false);
+        let r = apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &[ext("footing", f)], &Xform::Move(Vec3::Z), false);
         assert!(matches!(r, Err(Error::Invalid(k)) if k == "e3d.err.plan_only"));
         assert_eq!(t.m.footing(f).unwrap().at, (1.0, 2.0));
     }
@@ -1020,13 +1025,13 @@ pub(crate) mod tests {
             a: Vec3::ZERO,
             b: Vec3::Y,
         };
-        apply(&mut t.m, 0.0, &[ext("raft", r)], &x, false).unwrap();
+        apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &[ext("raft", r)], &x, false).unwrap();
         let ring = t.m.raft(r).unwrap().ring;
         assert!(ring.iter().all(|p| p.0 < 0.0), "{ring:?}");
         let xs: Vec<f64> = ring.iter().map(|p| p.0).collect();
         assert!(xs.iter().any(|v| near(*v, -5.0)) && xs.iter().any(|v| near(*v, -1.0)));
         // a mirror copy keeps the original
-        apply(&mut t.m, 0.0, &[ext("raft", r)], &x, true).unwrap();
+        apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &[ext("raft", r)], &x, true).unwrap();
         assert_eq!(rafts(&t), 2);
     }
 
@@ -1038,7 +1043,7 @@ pub(crate) mod tests {
             step: Vec3::new(0.0, 10.0, 0.0),
             count: 3,
         };
-        let n = apply(&mut t.m, 0.0, &[ext("raft", r)], &x, false).unwrap();
+        let n = apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &[ext("raft", r)], &x, false).unwrap();
         assert_eq!(n, 1);
         assert_eq!(rafts(&t), 3);
         t.m.undo().unwrap();
@@ -1047,7 +1052,7 @@ pub(crate) mod tests {
             step: Vec3::Y,
             count: 1,
         };
-        assert!(apply(&mut t.m, 0.0, &[ext("raft", r)], &one, false).is_err());
+        assert!(apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &[ext("raft", r)], &one, false).is_err());
     }
 
     #[test]
@@ -1058,7 +1063,7 @@ pub(crate) mod tests {
             a: Vec3::ZERO,
             b: Vec3::Y,
         };
-        let r = apply(&mut t.m, 0.0, &[Target::new(Cat::Column, c)], &x, false);
+        let r = apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &[Target::new(Cat::Column, c)], &x, false);
         assert!(matches!(r, Err(Error::Invalid(k)) if k == "e3d.err.unsupported"));
     }
 
@@ -1068,7 +1073,7 @@ pub(crate) mod tests {
         let c = column(&mut t, (0.0, 0.0));
         let f = footing(&mut t, Some(c), (0.0, 0.0));
         let mv = Xform::Move(Vec3::new(2.0, 0.0, 0.0));
-        apply(&mut t.m, 0.0, &[Target::new(Cat::Column, c)], &mv, true).unwrap();
+        apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &[Target::new(Cat::Column, c)], &mv, true).unwrap();
         let cols: Vec<i64> = (1..=9).filter(|&i| i != c && t.m.column(i).is_ok()).collect();
         assert_eq!(cols.len(), 1);
         assert!(t.m.footings_of_column(cols[0]).unwrap().len() == 1, "copy keeps a footing");
@@ -1081,9 +1086,9 @@ pub(crate) mod tests {
         let c = column(&mut t, (0.0, 0.0));
         let f = footing(&mut t, Some(c), (0.0, 0.0));
         let mv = Xform::Move(Vec3::new(2.0, 0.0, 0.0));
-        let alone = apply(&mut t.m, 0.0, &[ext("footing", f)], &mv, false);
+        let alone = apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &[ext("footing", f)], &mv, false);
         assert!(matches!(alone, Err(Error::Modify(_))), "{alone:?}");
-        assert!(apply(&mut t.m, 0.0, &[ext("footing", f), Target::new(Cat::Column, c)], &mv, false).is_ok());
+        assert!(apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &[ext("footing", f), Target::new(Cat::Column, c)], &mv, false).is_ok());
     }
 
     #[test]
@@ -1128,7 +1133,7 @@ pub(crate) mod tests {
         let stub = p.runs[0];
         let before = t.m.mep_run(stub).unwrap();
         let ts = [Target::new(Cat::Mep, stub)];
-        let r = apply(&mut t.m, 0.0, &ts, &Xform::Move(Vec3::new(0.0, 0.0, 0.5)), false);
+        let r = apply(&mut t.m, crate::scene_origin::SceneOrigin::level(0.0), &ts, &Xform::Move(Vec3::new(0.0, 0.0, 0.5)), false);
         assert!(r.is_err(), "the end on the connector must not come loose");
         assert_eq!(t.m.mep_run(stub).unwrap(), before);
     }
@@ -1152,13 +1157,13 @@ pub(crate) mod tests {
         let (ka, kb) = (sky(&mut a.ed.model, ra), sky(&mut b.ed.model, rb));
         a.ed.model.move_elements(&[MT::Roof(ra)], (1.5, -0.5)).unwrap();
         let ts = [Target::new(Cat::Roof, rb)];
-        apply(&mut b.ed.model, 0.0, &ts, &Xform::Move(Vec3::new(1.5, -0.5, 0.0)), false).unwrap();
+        apply(&mut b.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &ts, &Xform::Move(Vec3::new(1.5, -0.5, 0.0)), false).unwrap();
         let (sa, sb) = (a.ed.model.skylight(ka).unwrap(), b.ed.model.skylight(kb).unwrap());
         assert_eq!(sa.center, sb.center);
         assert!((sb.center.0 - 34.5).abs() < 1e-9, "the skylight follows in 3D");
         // a pure lift keeps the plan position and shifts the roof offset
         let o = b.ed.model.roof(rb).unwrap().offset;
-        apply(&mut b.ed.model, 0.0, &ts, &Xform::Move(Vec3::new(0.0, 0.0, 0.4)), false).unwrap();
+        apply(&mut b.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &ts, &Xform::Move(Vec3::new(0.0, 0.0, 0.4)), false).unwrap();
         // the gizmo delta is f32: 0.4 arrives as 0.4000000059…
         assert!((b.ed.model.roof(rb).unwrap().offset - o - 0.4).abs() < 1e-6);
         assert_eq!(b.ed.model.skylight(kb).unwrap().center, sb.center);

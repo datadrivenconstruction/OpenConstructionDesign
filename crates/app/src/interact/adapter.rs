@@ -3,6 +3,7 @@
 //! View adapters: a view supplies only its projection; the adapter turns a screen
 //! position into a `Pointer` and a model point back into the screen. Plan, 3D and section are
 //! three adapters of one trait, all in f64 model coordinates.
+use crate::scene_origin::SceneOrigin;
 use super::pointer::{Pointer, Ray3, Source, ViewKind, WorkPlane};
 use ddc_geom::{v2, v3, V2, V3};
 
@@ -91,8 +92,8 @@ pub struct View3dAdapter {
     /// Screen rectangle: min corner and size, px.
     pub min: [f64; 2],
     pub size: [f64; 2],
-    /// Model elevation of the scene origin (scene z is measured from the active level).
-    pub z0: f64,
+    /// The model point the scene and its camera are measured from.
+    pub origin: SceneOrigin,
     /// Work plane in model coordinates.
     pub plane: WorkPlane,
 }
@@ -102,7 +103,7 @@ impl View3dAdapter {
         cam: &ddc_render::OrbitCamera,
         min: [f64; 2],
         size: [f64; 2],
-        z0: f64,
+        origin: SceneOrigin,
         plane: WorkPlane,
     ) -> View3dAdapter {
         let (pitch, yaw) = (cam.pitch as f64, cam.yaw as f64);
@@ -112,7 +113,8 @@ impl View3dAdapter {
         let right = v3(-sy, cy, 0.0);
         let fwd = -back;
         let up = right.cross(fwd);
-        let target = v3(cam.target.x as f64, cam.target.y as f64, cam.target.z as f64 + z0);
+        let t = origin.to_world(cam.target);
+        let target = v3(t[0], t[1], t[2]);
         let dist = cam.distance as f64;
         let tan = (cam.fov_y as f64 * 0.5).tan();
         // the virtual orthographic eye sits behind the near plane (`OrbitCamera::render_eye`)
@@ -127,7 +129,7 @@ impl View3dAdapter {
             half_h: dist * tan,
             min,
             size: [size[0].max(1.0), size[1].max(1.0)],
-            z0,
+            origin,
             plane,
         }
     }
@@ -272,7 +274,7 @@ mod tests {
 
     /// 3D view of the level at elevation 3 (scene origin there), work plane on the level.
     fn view3d(ortho: bool) -> View3dAdapter {
-        View3dAdapter::new(&cam(ortho), [10.0, 20.0], [800.0, 600.0], 3.0, WorkPlane::level(1, 3.0))
+        View3dAdapter::new(&cam(ortho), [10.0, 20.0], [800.0, 600.0], crate::scene_origin::SceneOrigin::level(3.0), WorkPlane::level(1, 3.0))
     }
 
     fn section() -> SectionAdapter {
@@ -348,7 +350,7 @@ mod tests {
         // the f64 ray agrees with the renderer's f32 ray to float precision
         for ortho in [false, true] {
             let c = cam(ortho);
-            let a = View3dAdapter::new(&c, [0.0, 0.0], [800.0, 600.0], 0.0, WorkPlane::level(0, 0.0));
+            let a = View3dAdapter::new(&c, [0.0, 0.0], [800.0, 600.0], crate::scene_origin::SceneOrigin::level(0.0), WorkPlane::level(0, 0.0));
             let r32 = c.ray(0.25, -0.4, 800.0 / 600.0);
             let p = a.pointer_at([(0.25 + 1.0) * 400.0, (1.0 + 0.4) * 300.0]);
             let d = v3(r32.dir.x as f64, r32.dir.y as f64, r32.dir.z as f64);

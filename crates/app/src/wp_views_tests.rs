@@ -93,7 +93,7 @@ fn section_trace_in_section_coordinates() {
 #[test]
 fn world_and_scene_frames_round_trip_across_levels() {
     let w = world((1.0, 2.0, 5.0), (0.0, -1.0, 1.0));
-    let p = w.to_scene(3.0, crate::edit3d::plane::Source::Face);
+    let p = w.to_scene(crate::scene_origin::SceneOrigin::level(3.0), crate::edit3d::plane::Source::Face);
     assert!((p.origin.z - 2.0).abs() < 1e-6, "scene z counts from the level");
     assert!(p.u.dot(p.v).abs() < 1e-6 && p.u.dot(p.n).abs() < 1e-6 && p.v.dot(p.n).abs() < 1e-6);
     let back = p.to_world(3.0);
@@ -157,7 +157,7 @@ fn the_3d_plane_reaches_the_editor_only_when_the_user_set_one() {
     assert!(a.ed.work_plane.is_none(), "the level plane is not shown");
     let w = world((0.0, 0.0, 2.0), (1.0, 0.0, 0.0));
     let elev = a.ed.elevation;
-    a.view.e3.set_world_plane(&w, crate::edit3d::plane::Source::Face, elev);
+    a.view.e3.set_world_plane(&w, crate::edit3d::plane::Source::Face, crate::scene_origin::SceneOrigin::level(elev));
     sync(&mut a);
     let s = a.ed.work_plane.clone().expect("shown");
     assert!((s.plane.origin - w.origin).length() < 1e-5);

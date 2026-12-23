@@ -198,7 +198,7 @@ mod tests {
     fn face_point_is_what_the_3d_ray_meets() {
         let ed = editor();
         let cam = ddc_render::OrbitCamera { distance: 40.0, ..Default::default() };
-        let ad = View3dAdapter::new(&cam, [0.0, 0.0], [1600.0, 1200.0], 0.0, WorkPlane::level(ed.level, 0.0));
+        let ad = View3dAdapter::new(&cam, [0.0, 0.0], [1600.0, 1200.0], crate::scene_origin::SceneOrigin::level(0.0), WorkPlane::level(ed.level, 0.0));
         let mut ed = ed;
         ed.start_opening(crate::opening_tool::OpeningType::window());
         let w = face_point(&ed, v2(3.0, 0.03), ad.eye, 1.0).unwrap();

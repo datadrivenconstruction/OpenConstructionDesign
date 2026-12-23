@@ -23,7 +23,7 @@ pub fn sync(a: &mut EditorApp) {
     let edited = a.ed.work_plane.as_ref().is_none_or(|s| s.rev != rev);
     if edited && a.view.e3.world_plane().is_some() {
         if let Some(w) = crate::edit3d::wp_win::resolve(&a.ed, source) {
-            a.view.e3.set_world_plane(&w, source, a.ed.elevation);
+            a.view.e3.set_world_plane(&w, source, a.ed.scene_origin());
         }
     }
     let Some(plane) = a.view.e3.world_plane() else {

@@ -257,7 +257,7 @@ mod tests {
             distance: 20.0,
             ..Default::default()
         };
-        View3dAdapter::new(&cam, [0.0, 0.0], [800.0, 600.0], 0.0, WorkPlane::level(0, 0.0))
+        View3dAdapter::new(&cam, [0.0, 0.0], [800.0, 600.0], crate::scene_origin::SceneOrigin::level(0.0), WorkPlane::level(0, 0.0))
     }
 
     /// Section across the wall at x = 3, looking along -x.

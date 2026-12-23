@@ -6,6 +6,7 @@
 //! vertical work planes (offset elements, inclined beams) stay with `create`.
 //! Any plan tool armed while the 3D view is idle (ribbon, hotkey, script: doors, rooms, stairs,
 //! railings, annotations, modify sessions…) is `live` and takes the same route on the level plane.
+use crate::scene_origin::SceneOrigin;
 use super::create::Kind;
 use super::plane::WorkPlane;
 use super::Key3;
@@ -57,16 +58,16 @@ pub fn plane_for(ed: &Editor, own: WorkPlane, base_z: Option<f64>) -> WorkPlane 
 }
 
 /// What the running move, copy, rotate or draw-mirror session would do with its selection at
-/// the cursor, for the 3D ghost: the picked targets, the transform in scene coordinates (`z0` is
-/// the active level's elevation) and, for a move, the vector line with its length.
-pub fn ghost(ed: &Editor, z0: f64, base_z: Option<f64>) -> Option<(Vec<super::pick::Target>, super::xform::Xform, Option<(Vec3, Vec3, f32)>)> {
+/// the cursor, for the 3D ghost: the picked targets, the transform in scene coordinates (`org` is
+/// the scene origin) and, for a move, the vector line with its length.
+pub fn ghost(ed: &Editor, org: SceneOrigin, base_z: Option<f64>) -> Option<(Vec<super::pick::Target>, super::xform::Xform, Option<(Vec3, Vec3, f32)>)> {
     use crate::modify_tools::Op;
     use super::xform::Xform;
     let t = crate::interact::sessions::modify::tool(ed).filter(|t| !t.selecting)?;
     let ts: Vec<_> = t.targets.iter().filter_map(|s| super::pick::Target::from_sel(*s)).collect();
     let apply = t.xf(ed)?;
-    let zs = (base_z.unwrap_or(z0) - z0) as f32;
-    let at = |p: ddc_geom::V2| Vec3::new(p.x as f32, p.y as f32, zs);
+    let zs = (base_z.unwrap_or(org.z) - org.z) as f32;
+    let at = |p: ddc_geom::V2| org.at(p.x, p.y, zs);
     let o = ddc_geom::v2(0.0, 0.0);
     let x = match (t.op, t.pts.as_slice()) {
         (Op::Move | Op::Copy, [p0]) => {

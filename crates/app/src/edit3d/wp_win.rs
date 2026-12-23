@@ -217,7 +217,7 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
             e.plane = p;
             // the active level at offset 0 is the default plane: it follows level changes
             e.plane_user = !(l.0 == a.ed.level && w.offset == 0.0);
-            e.plane_elev = a.ed.elevation;
+            e.plane_at = a.ed.scene_origin();
         }
         Act::Reset => {
             let e = &mut a.view.e3;
@@ -233,7 +233,7 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
             let e = &mut a.view.e3;
             e.plane = wp;
             e.plane_user = true;
-            e.plane_elev = a.ed.elevation;
+            e.plane_at = a.ed.scene_origin();
         }
         Act::Face | Act::Points => {
             a.view3d = true;
@@ -246,7 +246,7 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
                 a.ed.status = Some(a.sh.cat.t("orient_cube.wp.none"));
                 return false;
             };
-            a.view.e3.set_world_plane(&p.plane, p.source, a.ed.elevation);
+            a.view.e3.set_world_plane(&p.plane, p.source, a.ed.scene_origin());
         }
         Act::Save => return save(a, &w.name),
         Act::Delete => {
@@ -279,7 +279,7 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
 /// Saves the current plane as named plane `name` (one undo step) and works on it.
 pub fn save(a: &mut EditorApp, name: &str) -> bool {
     let e = &a.view.e3;
-    let pl = e.world_plane().unwrap_or_else(|| e.plane.to_world(a.ed.elevation));
+    let pl = e.world_plane().unwrap_or_else(|| e.plane.to_world(a.ed.scene_origin()));
     let (o, u, n) = (pl.origin.to_array(), pl.u.to_array(), pl.n.to_array());
     let Some(p) = ddc_model::NamedPlane::new(0, name, o, u, n) else {
         a.ed.status = Some(a.sh.cat.t("orient_cube.wp.need_name"));
@@ -296,7 +296,7 @@ pub fn save(a: &mut EditorApp, name: &str) -> bool {
     let Some(p) = list.iter().find(|p| p.name.to_lowercase() == key) else {
         return false;
     };
-    a.view.e3.set_world_plane(&pl, Source::Named(p.id), a.ed.elevation);
+    a.view.e3.set_world_plane(&pl, Source::Named(p.id), a.ed.scene_origin());
     a.ed.status = Some(a.sh.cat.tf("orient_cube.wp.saved", &[("name", &p.name)]));
     true
 }
@@ -523,7 +523,7 @@ mod tests {
         let p0 = DVec3::new(0.0, 0.0, 1.0);
         let n = DVec3::new(0.0, -1.0, 1.0).normalize();
         let pl = World { origin: p0, u: DVec3::X, n };
-        a.view.e3.set_world_plane(&pl, Source::Face, a.ed.elevation);
+        a.view.e3.set_world_plane(&pl, Source::Face, a.ed.scene_origin());
         let w = Win { name: String::new(), ..Default::default() };
         assert!(!apply(&mut a, &w, Act::Save), "a name is needed");
         let before = a.ed.undo_len();

@@ -51,6 +51,7 @@ pub mod xform;
 #[cfg(test)]
 mod xform_fuzz;
 
+use crate::scene_origin::SceneOrigin;
 use std::sync::{Arc, OnceLock};
 
 use ddc_render::glam::Vec3;
@@ -238,7 +239,8 @@ pub struct Edit3d {
     /// The 3D view rectangle from the last frame (Tab is captured only over it).
     rect: Option<Rect>,
     /// Active level elevation the user's work plane is tied to.
-    plane_elev: f64,
+    /// Scene origin the work plane was last placed in.
+    plane_at: SceneOrigin,
     /// Mirror and Array tools.
     ma: mirror_array::State,
     mep: mep_draw::State,
@@ -335,14 +337,14 @@ impl Edit3d {
 
     /// The user's work plane in model coordinates; `None` while it is the active level.
     pub fn world_plane(&self) -> Option<plane::World> {
-        self.plane_user.then(|| self.plane.to_world(self.plane_elev))
+        self.plane_user.then(|| self.plane.to_world(self.plane_at))
     }
 
-    /// Sets the user's work plane from model coordinates; scene z counts from `elev`.
-    pub fn set_world_plane(&mut self, w: &plane::World, source: plane::Source, elev: f64) {
-        self.plane = w.to_scene(elev, source);
+    /// Sets the user's work plane from model coordinates; scene coordinates count from `at`.
+    pub fn set_world_plane(&mut self, w: &plane::World, source: plane::Source, at: SceneOrigin) {
+        self.plane = w.to_scene(at, source);
         self.plane_user = true;
-        self.plane_elev = elev;
+        self.plane_at = at;
     }
 
     /// Snap profile of the active 3D tool: a column offers the column family's kinds.
@@ -591,20 +593,24 @@ pub fn show(ui: &mut egui::Ui, view: &mut Viewport, scene: &Scene, ed: &mut Edit
     crate::site_ctx::paint_attribution(&ui.painter_at(rect), rect, ed, ink, Some(back));
 }
 
-/// The 3D view as a view adapter: camera and rectangle of the frame, scene origin at `z0`
-/// (elevation of the active level), work plane `plane` of the scene.
+/// The origin of the picture on screen (an older level height while a new scene is being built).
+fn shown(ed: &Editor) -> SceneOrigin {
+    SceneOrigin { z: ed.scene_elevation(), ..ed.plan_origin }
+}
+
+/// The 3D view as a view adapter: camera and rectangle of the frame, scene measured from `o`, work plane `plane` of the scene.
 pub fn adapter(
     cam: &ddc_render::OrbitCamera,
     rect: Rect,
-    z0: f64,
+    o: SceneOrigin,
     plane: &WorkPlane,
 ) -> crate::interact::View3dAdapter {
     crate::interact::View3dAdapter::new(
         cam,
         [rect.min.x as f64, rect.min.y as f64],
         [rect.width() as f64, rect.height() as f64],
-        z0,
-        plane.to_model(z0),
+        o,
+        plane.to_model(o),
     )
 }
 
@@ -620,11 +626,12 @@ fn under_bar(ctx: &egui::Context, rect: Rect) -> Rect {
     Rect::from_min_max(egui::pos2(rect.left(), top), rect.max)
 }
 
-/// A ray hit as `plan_route::on_face` takes it: model point (scene z + `z0`), normal, element.
-fn face_of(h: &pick::Hit3, z0: f64) -> (ddc_geom::V3, ddc_geom::V3, Option<crate::interact::Target>) {
-    let v = |v: Vec3, dz: f64| ddc_geom::v3(v.x as f64, v.y as f64, v.z as f64 + dz);
+/// A ray hit as `plan_route::on_face` takes it: model point, normal, element.
+fn face_of(h: &pick::Hit3, o: SceneOrigin) -> (ddc_geom::V3, ddc_geom::V3, Option<crate::interact::Target>) {
+    let p = o.to_world(h.point);
+    let n = h.normal.as_dvec3();
     let t = h.target.grip_kind().map(|k| crate::interact::Target::Elem(k, h.target.id));
-    (v(h.point, z0), v(h.normal, 0.0), t)
+    (ddc_geom::v3(p[0], p[1], p[2]), ddc_geom::v3(n.x, n.y, n.z), t)
 }
 
 /// A plan tool picking outline walls (roof, floor) takes the wall face under the ray, not the
@@ -730,11 +737,11 @@ impl Edit3d {
         self.finish_reclick(ed, scene);
         if !self.plane_user {
             self.plane = WorkPlane::level(ed.level, 0.0);
-        } else if self.plane_elev != ed.scene_elevation() {
-            // the plane is in the scene frame (z from the active level): a level change does not move it in the world
-            self.plane.origin.z += (self.plane_elev - ed.scene_elevation()) as f32;
+        } else if self.plane_at != shown(ed) {
+            // the plane is in the scene frame: a level change or a moved origin does not move it in the world
+            self.plane.origin = shown(ed).to_scene(self.plane_at.to_world(self.plane.origin));
         }
-        self.plane_elev = ed.scene_elevation();
+        self.plane_at = shown(ed);
         self.rect = Some(rect);
         view.capture =
             self.tool == Tool::Box || self.drag.is_some() || crate::mass_tools::capturing(ed);
@@ -807,7 +814,7 @@ impl Edit3d {
 
     /// A library card released over the view: the instance at the point under the pointer, on
     /// the wall, floor or ceiling hit there (else by the family's hosting in plan).
-    fn drop_component(&mut self, ui: &egui::Ui, ed: &mut Editor, pointer: Option<Pos2>, hit: Option<&pick::Hit3>, z0: f64) {
+    fn drop_component(&mut self, ui: &egui::Ui, ed: &mut Editor, pointer: Option<Pos2>, hit: Option<&pick::Hit3>) {
         use crate::tools::component::{place_at, HostHint, Pick};
         let on = hit.map(|h| h.target);
         let ctx = ui.ctx();
@@ -827,8 +834,9 @@ impl Edit3d {
             Some(Target { cat: Cat::Ceiling, id, .. }) => HostHint::Ceiling(id),
             _ => HostHint::Auto,
         };
-        let q = ddc_geom::v2(at.x as f64, at.y as f64);
-        let face = hit.and_then(|h| match face_of(h, z0) {
+        let w = ed.scene_origin().to_world(at);
+        let q = ddc_geom::v2(w[0], w[1]);
+        let face = hit.and_then(|h| match face_of(h, ed.scene_origin()) {
             (p, n, Some(target)) => Some(crate::interact::HostHit { target, feat: crate::interact::Feat::Face, p, n, axis: p }),
             _ => None,
         });
@@ -858,7 +866,7 @@ impl Edit3d {
             .input(|i| i.pointer.hover_pos())
             .filter(|p| rect.contains(*p) && ui.rect_contains_pointer(rect));
         let z0 = ed.elevation;
-        let ad = adapter(&view.camera, rect, z0, &plan_route::plane_for(ed, self.plane, self.plan_z));
+        let ad = adapter(&view.camera, rect, ed.scene_origin(), &plan_route::plane_for(ed, self.plane, self.plan_z));
         self.pointer = pointer.map(|p| crate::interact::ViewAdapter::pointer(&ad, [p.x, p.y]));
 
         // Tab cycles candidates in place; moving the cursor resets that first
@@ -973,7 +981,7 @@ impl Edit3d {
         self.cursor_pt = hit
             .map(|h| h.point)
             .or_else(|| ray.as_ref().and_then(|r| self.plane.hit(r)));
-        self.drop_component(ui, ed, pointer, hit.as_ref(), z0);
+        self.drop_component(ui, ed, pointer, hit.as_ref());
         view.hovered = hit.as_ref().and_then(|h| match &bodies.list[h.body].src {
             Src::Scene(ms) => ms.first().map(|&i| scene.meshes[i].element),
             Src::Inst { g, k } => scene
@@ -1484,8 +1492,10 @@ impl Edit3d {
         let labels = measure_saved::draw3d(&painter, &cam, ed, fg, bg, ov.warning, selected);
         // an armed markup takes the click: the surface under the pointer, else the level plane
         let level_pt = ray.as_ref().and_then(|r| ray_plane(r, Vec3::new(0.0, 0.0, z0 as f32), Vec3::Z)).map(|x| x.1);
-        let mk_p = hit.as_ref().map(|h| h.point).or(level_pt).map(|v| [f64::from(v.x), f64::from(v.y), f64::from(v.z)]);
-        let to3 = |p: [f64; 3]| cam.to_screen(Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32));
+        // markups keep model plan coordinates and scene heights
+        let org = ed.plan_origin;
+        let mk_p = hit.as_ref().map(|h| h.point).or(level_pt).map(|v| org.to_world(v));
+        let to3 = |p: [f64; 3]| cam.to_screen(org.at(p[0], p[1], p[2] as f32));
         if crate::markup_tool::frame3d(ui, &painter, ed, click, mk_p, &to3) {
             return;
         }
@@ -1650,9 +1660,9 @@ impl Edit3d {
                         hits.into_iter().filter(|h| h.target.cat != Cat::Room).min_by(|a, b| a.t.total_cmp(&b.t))
                     });
                     let p = if first {
-                        plan_route::at_height(p, face.map(|h| face_of(&h, z0).0))
+                        plan_route::at_height(p, face.map(|h| face_of(&h, ed.scene_origin()).0))
                     } else {
-                        plan_route::on_face(p, face.map(|h| face_of(&h, z0)))
+                        plan_route::on_face(p, face.map(|h| face_of(&h, ed.scene_origin())))
                     };
                     let base = p.plane.origin.z;
                     plan_route::pointer(ed, p, &mut self.plan_last, click);
@@ -1661,7 +1671,7 @@ impl Edit3d {
                     }
                 }
                 // the selection's ghost at the cursor, and for a move the vector with its length
-                if let Some((ts, x, vector)) = plan_route::ghost(ed, z0, self.plan_z) {
+                if let Some((ts, x, vector)) = plan_route::ghost(ed, ed.scene_origin(), self.plan_z) {
                     let idx: Vec<usize> = ts.iter().filter_map(|t| bodies.of(*t)).collect();
                     mirror_array::draw_ghost(&painter, &cam, bodies, scene, &idx, &[x], ov.preview);
                     if let Some((a, b, len)) = vector {
@@ -1850,7 +1860,7 @@ impl Edit3d {
         let prims = ed.preview_prims();
         if !prims.0.is_empty() {
             let units = ed.tool.units;
-            let ad = adapter(&view.camera, rect, z0, &plan_route::plane_for(ed, self.plane, self.plan_z));
+            let ad = adapter(&view.camera, rect, ed.scene_origin(), &plan_route::plane_for(ed, self.plane, self.plan_z));
             let draws = crate::interact::preview::draws(&prims.0, &ad);
             crate::overlay::paint_preview(&painter, &draws, ov, &|v| {
                 crate::units::display_length(v, units)
@@ -2132,7 +2142,7 @@ impl Edit3d {
     pub(crate) fn commit_xform(&mut self, ed: &mut Editor, x: Xform, copy: bool) {
         let ts = self.sel.clone();
         let note = xform::partial_note(&ts, &x, copy);
-        let z0 = ed.elevation;
+        let z0 = ed.scene_origin();
         let label = if copy { "edit3d_copy" } else { "edit3d_xform" };
         let r = ed.apply_ext(crate::tools::Rec::new(label, move |m| {
             xform::apply(m, z0, &ts, &x, copy)
@@ -2269,7 +2279,7 @@ fn wp_ref(a: &mut EditorApp) {
             wp.origin.z = 0.0;
             e.plane = wp;
             e.plane_user = true;
-            e.plane_elev = a.ed.elevation;
+            e.plane_at = a.ed.scene_origin();
             a.ed.status = Some(tr(e.ru, "e3d.wp.set"));
         }
         None => a.ed.status = Some(tr(e.ru, "e3d.wp.no_ref")),
