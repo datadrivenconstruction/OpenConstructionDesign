@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="782" viewBox="0 0 720 782" font-family="Segoe UI,Helvetica,Arial,sans-serif" role="img" aria-label="How files, people, AI agents, the model and exports connect">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1d4ed8"/></marker></defs>
+<rect width="720" height="782" rx="16" fill="#ffffff"/>
+<rect x="16" y="16" width="218" height="92" rx="14" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="125.0" y="57.0" text-anchor="middle" font-size="25" font-weight="700" fill="#1f2328">You</text>
+<text x="125.0" y="87.0" text-anchor="middle" font-size="20" fill="#59636e">ribbon, plan, 3D</text>
+<rect x="251" y="16" width="218" height="92" rx="14" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="360.0" y="57.0" text-anchor="middle" font-size="25" font-weight="700" fill="#1f2328">AI assistant</text>
+<text x="360.0" y="87.0" text-anchor="middle" font-size="20" fill="#59636e">your provider or local</text>
+<rect x="486" y="16" width="218" height="92" rx="14" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="595.0" y="57.0" text-anchor="middle" font-size="25" font-weight="700" fill="#1f2328">Agents and scripts</text>
+<text x="595.0" y="87.0" text-anchor="middle" font-size="20" fill="#59636e">MCP, CLI, Python</text>
+<line x1="125" y1="108" x2="125" y2="148" stroke="#1d4ed8" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="360" y1="108" x2="360" y2="148" stroke="#1d4ed8" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="595" y1="108" x2="595" y2="148" stroke="#1d4ed8" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="16" y="152" width="688" height="100" rx="14" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="360.0" y="197.0" text-anchor="middle" font-size="25" font-weight="700" fill="#1f2328">One catalog of editing tools</text>
+<text x="360.0" y="227.0" text-anchor="middle" font-size="20" fill="#59636e">AI and MCP changes are drafts: nothing changes until Apply</text>
+<line x1="360" y1="252" x2="360" y2="296" stroke="#1d4ed8" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="130" y="300" width="460" height="122" rx="14" fill="#f6f8fa" stroke="#1d4ed8" stroke-width="3"/>
+<text x="360.0" y="343.0" text-anchor="middle" font-size="30" font-weight="700" fill="#1f2328">The model</text>
+<text x="360.0" y="373.0" text-anchor="middle" font-size="20" fill="#59636e">one .ddc file (SQLite)</text>
+<text x="360.0" y="399.0" text-anchor="middle" font-size="20" fill="#59636e">full undoable change history</text>
+<rect x="16" y="478" width="330" height="122" rx="14" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="181.0" y="521.0" text-anchor="middle" font-size="25" font-weight="700" fill="#1f2328">Files in</text>
+<text x="181.0" y="551.0" text-anchor="middle" font-size="20" fill="#59636e">IFC, DWG, DXF, STEP,</text>
+<text x="181.0" y="577.0" text-anchor="middle" font-size="20" fill="#59636e">glTF, XLSX, BCF, IDS</text>
+<rect x="374" y="478" width="330" height="122" rx="14" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="539.0" y="521.0" text-anchor="middle" font-size="25" font-weight="700" fill="#1f2328">Files out</text>
+<text x="539.0" y="551.0" text-anchor="middle" font-size="20" fill="#59636e">IFC, PDF, SVG, DWG, XLSX,</text>
+<text x="539.0" y="577.0" text-anchor="middle" font-size="20" fill="#59636e">BCF, GLB, STEP, gbXML</text>
+<line x1="180" y1="478" x2="228" y2="426" stroke="#1d4ed8" stroke-width="2.5" marker-end="url(#a)"/>
+<line x1="492" y1="422" x2="540" y2="474" stroke="#1d4ed8" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="16" y="656" width="688" height="110" rx="14" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="360.0" y="706.0" text-anchor="middle" font-size="25" font-weight="700" fill="#1f2328">OpenConstructionERP (optional)</text>
+<text x="360.0" y="736.0" text-anchor="middle" font-size="20" fill="#59636e">estimate, schedule, procurement from the model</text>
+<line x1="360" y1="426" x2="360" y2="652" stroke="#1d4ed8" stroke-width="2.5" marker-end="url(#a)"/></svg>
