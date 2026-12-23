@@ -399,6 +399,29 @@ pub fn policy_flag(m: &Model, k: &str, default: bool) -> bool {
     logic::policy_on(policy(m, k).as_deref(), default)
 }
 
+/// The project's own answer on images; `None` while it has not said.
+fn snapshots_choice(m: &Model) -> Option<bool> {
+    policy(m, "egress.snapshots").map(|v| logic::policy_on(Some(&v), false))
+}
+
+/// Images of the view leave the editor only when the project said so. Unanswered, the answer
+/// follows where the provider is: a local one keeps them on this machine, a remote one gets none.
+pub fn snapshots_for(m: &Model, p: Option<&Profile>) -> bool {
+    snapshots_choice(m).unwrap_or_else(|| p.is_some_and(is_local))
+}
+
+/// What the consent card's snapshot box starts as: the saved answer, else ticked, because the
+/// card spells out what goes out and the person can untick it; a model that cannot see its own
+/// drawing cannot check it.
+pub fn snapshots_card_default(m: &Model) -> bool {
+    snapshots_choice(m).unwrap_or(true)
+}
+
+/// Saved answer only (settings form); see `snapshots_for` for what a session gets.
+pub fn snapshots_on(m: &Model) -> bool {
+    snapshots_choice(m).unwrap_or(false)
+}
+
 /// The key the person's picture answer for this connection is kept under, and whether the provider
 /// runs on this computer; `None` for an address that reaches no one.
 pub fn picture_key(p: &Profile) -> Option<(String, bool)> {
@@ -942,6 +965,30 @@ mod tests {
                 assert_ne!(cat.t(k), *k, "{k} in {lang:?}");
             }
         }
+    }
+
+    #[test]
+    fn snapshots_are_off_until_the_person_turns_them_on() {
+        let m = model();
+        assert!(!snapshots_on(&m));
+        m.set_ai_policy("egress.snapshots", "1").unwrap();
+        assert!(snapshots_on(&m));
+    }
+
+    #[test]
+    fn unanswered_snapshots_follow_the_provider_and_the_card_starts_ticked() {
+        let m = model();
+        let mut local = cloud();
+        local.base_url = "http://127.0.0.1:11434/v1".into();
+        assert!(snapshots_for(&m, Some(&local)), "local provider: images stay here");
+        assert!(!snapshots_for(&m, Some(&cloud())), "remote provider: nothing without an answer");
+        assert!(!snapshots_for(&m, None));
+        assert!(snapshots_card_default(&m));
+        m.set_ai_policy("egress.snapshots", "0").unwrap();
+        assert!(!snapshots_for(&m, Some(&local)), "an explicit no beats the default");
+        assert!(!snapshots_card_default(&m), "the saved no stays unticked");
+        m.set_ai_policy("egress.snapshots", "1").unwrap();
+        assert!(snapshots_for(&m, Some(&cloud())));
     }
 
     #[test]
