@@ -185,7 +185,7 @@ fn snapping(b: &Bench) {
                 hits: None,
                 query: pick::Query {
                     index: Some(&index),
-                    clip: None,
+                    clip: Default::default(),
                     full: false,
                 },
                 shapes: &[],
