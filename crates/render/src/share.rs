@@ -151,18 +151,17 @@ impl Sharer {
         let draws = usize::try_from(draws).unwrap_or(usize::MAX);
         let mut allowed = (draws / 2).saturating_sub(held);
         // a scene still under the limit does not go past it
-        if cells.len() + held < draws {
-            allowed = allowed.min(draws - cells.len() - held);
-        }
-        let allowed = allowed as i64;
+        let room = (cells.len() + held < draws).then(|| draws - cells.len() - held);
+        allowed = allowed.min(room.unwrap_or(allowed));
+        let (allowed, room) = (allowed as i64, room.map_or(i64::MAX, |r| r as i64));
         let mut added = 0i64;
         let chosen: HashSet<usize> = order
             .into_iter()
             .filter(|&s| {
                 let emptied = spread[&s].iter().filter(|(c, n)| cells[c] == **n).count();
                 let n = added + draws_of(s) as i64 - emptied as i64;
-                // a quarter of slack for a group that is already there
-                let limit = if self.shapes[&s].shared { allowed + allowed / 4 } else { allowed };
+                // a quarter of slack for a group that is already there, never past the draw limit
+                let limit = if self.shapes[&s].shared { (allowed + allowed / 4).min(room) } else { allowed };
                 let fits = n <= limit;
                 if fits {
                     added = n;
@@ -309,6 +308,22 @@ mod tests {
         let edited = s.share(&field(180, 210), 2).unwrap();
         assert_eq!(edited.instanced.len(), 1);
         assert_eq!(edited.instanced[0].inst.len(), 180, "the group there is stays");
+    }
+
+    #[test]
+    fn the_slack_of_old_groups_stops_at_the_draw_limit() {
+        // five shapes over four cells, each cell kept by a body of its own: every group is one draw more
+        let cell = |k: u32, i: u32| Vec3::new(20.0 * k as f32 + 0.01 * i as f32, 0.0, 0.0);
+        let mut v = vec![];
+        for s in 0..5 {
+            v.extend((0..200).map(|i| body(cell(s % 4, i), s * 1000 + i, 0, 1.0 + 0.25 * s as f32)));
+        }
+        v.extend((0..4).map(|k| body(cell(k, 0), 9000 + k, 0, 5.0)));
+        let scene = Scene::new(v);
+        let mut sharer = Sharer::default();
+        assert_eq!(sharer.share(&scene, 2500).unwrap().instanced.len(), 5);
+        let out = sharer.share(&scene, 8).unwrap();
+        assert_eq!(out.instanced.len(), 4, "4 cells and 4 groups are the limit of 8");
     }
 
     #[test]
