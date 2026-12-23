@@ -256,7 +256,7 @@ impl CheckRule for GridClear {
             |r| Ok(v2(r.get(0)?, r.get(1)?)),
         )?;
         // an imported mesh may carry the walls a grid stands on: say so instead of judging
-        if m.db.query_row("SELECT EXISTS(SELECT 1 FROM mesh)", [], |r| r.get::<_, bool>(0))? {
+        if m.db.query_row("SELECT EXISTS(SELECT 1 FROM mesh) AND EXISTS(SELECT 1 FROM grid)", [], |r| r.get::<_, bool>(0))? {
             s.add(Severity::Info, vec![], None, "ai.check.grid_not_checked", vec![], Fix::None, Measure::flag());
             s.done();
             return Ok(());
