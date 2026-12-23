@@ -758,6 +758,12 @@ pub fn generate(key: &str) -> Option<Vec<u8>> {
     generate_px(key, LAYER_PX)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Colour images of patterns made on this thread.
+    static MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// `generate` at side `px`: the same pattern, sampled finer.
 pub fn generate_px(key: &str, px: u32) -> Option<Vec<u8>> {
     let f: fn(f32, f32) -> [f32; 3] = match key {
@@ -780,6 +786,8 @@ pub fn generate_px(key: &str, px: u32) -> Option<Vec<u8>> {
         "rubber" => rubber,
         _ => return None,
     };
+    #[cfg(test)]
+    MADE.with(|m| m.set(m.get() + 1));
     let n = px.clamp(1, 4096) as usize;
     let mut out = Vec::with_capacity(n * n * 4);
     for y in 0..n {
@@ -875,7 +883,11 @@ pub fn height_map(key: &str) -> Option<Vec<u8>> {
 
 /// `height_map` at side `px`.
 pub fn height_map_px(key: &str, px: u32) -> Option<Vec<u8>> {
-    let img = generate_px(key, px)?;
+    Some(height_of(key, &generate_px(key, px)?, px))
+}
+
+/// `height_map_px` of the colour image `img` that `generate_px(key, px)` made.
+fn height_of(key: &str, img: &[u8], px: u32) -> Vec<u8> {
     let n = px.clamp(1, 4096) as usize;
     let t = lut();
     let mut h = vec![0.0f32; n * n];
@@ -900,7 +912,7 @@ pub fn height_map_px(key: &str, px: u32) -> Option<Vec<u8>> {
             out[y * n + x] = (acc / 9.0 * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
         }
     }
-    Some(out)
+    out
 }
 
 /// The same image as `generate` with the relief in the alpha channel, which the shader reads as
@@ -912,7 +924,8 @@ pub fn generate_with_height(key: &str) -> Option<Vec<u8>> {
 /// `generate_with_height` at side `px`.
 pub fn generate_with_height_px(key: &str, px: u32) -> Option<Vec<u8>> {
     let mut img = generate_px(key, px)?;
-    for (p, h) in img.chunks_exact_mut(4).zip(height_map_px(key, px)?) {
+    let height = height_of(key, &img, px);
+    for (p, h) in img.chunks_exact_mut(4).zip(height) {
         p[3] = h;
     }
     Some(img)
@@ -934,15 +947,36 @@ pub fn layer_at(layer: &TexLayer, px: u32) -> Vec<u8> {
         return layer.rgba.clone();
     }
     if let Some((key, tint)) = &layer.pattern {
-        let img = match tint {
-            Some(rgb) => tinted_px(key, *rgb, px),
-            None => generate_with_height_px(key, px),
-        };
-        if let Some(img) = img {
-            return img;
+        if let Some(img) = pattern_at(key, *tint, px) {
+            return img.to_vec();
         }
     }
     enlarge(&layer.rgba, LAYER_PX as usize, px as usize)
+}
+
+type Made = std::collections::HashMap<(String, Option<[u8; 3]>, u32), Arc<[u8]>>;
+
+/// A pattern at a side, made once: the renderer asks again at every reload of the texture set,
+/// inside a frame.
+fn pattern_at(key: &str, tint: Option<[u8; 3]>, px: u32) -> Option<Arc<[u8]>> {
+    static CACHE: std::sync::LazyLock<Mutex<Made>> = std::sync::LazyLock::new(Default::default);
+    let id = (key.to_string(), tint, px);
+    let lock = || CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(img) = lock().get(&id) {
+        return Some(img.clone());
+    }
+    let img: Arc<[u8]> = match tint {
+        Some(rgb) => tinted_px(key, rgb, px),
+        None => generate_with_height_px(key, px),
+    }?
+    .into();
+    let mut cache = lock();
+    // two full sets; a session that recolours endlessly starts over instead of growing
+    if cache.len() >= 2 * MAX_LAYERS {
+        cache.clear();
+    }
+    cache.insert(id, img.clone());
+    Some(img)
 }
 
 /// Bilinear enlargement of a tileable `from` square RGBA image to `to`, wrapping at the edges.
@@ -1382,6 +1416,31 @@ mod tests {
         let big = layer_at(&pic, LAYER_PX_HI);
         assert_eq!(big.len(), (LAYER_PX_HI * LAYER_PX_HI * 4) as usize);
         assert!(big.chunks(4).all(|p| (p[0] as i32 - 200).abs() <= 1 && (p[1] as i32 - 100).abs() <= 1));
+    }
+
+    #[test]
+    fn a_second_reload_of_the_set_makes_no_pattern_again() {
+        // a tint no other test uses: the cache is shared by the whole process
+        let layers = [
+            TexLayer::look("brick", [0x13, 0x57, 0x9B], 0.6, 0.8, 0.0).unwrap(),
+            TexLayer::look("wood", [0x24, 0x68, 0xAC], 0.8, 0.6, 0.0).unwrap(),
+        ];
+        let reload = || {
+            let before = MADE.with(|m| m.get());
+            let images: Vec<Vec<u8>> = layers.iter().map(|l| layer_at(l, LAYER_PX_HI)).collect();
+            (MADE.with(|m| m.get()) - before, images)
+        };
+        let (first, a) = reload();
+        let (second, b) = reload();
+        assert_eq!((first, second), (2, 0), "one colour image a layer, then none");
+        assert!(a == b, "the kept images are the made ones");
+    }
+
+    #[test]
+    fn the_relief_is_read_from_the_colour_image_already_made() {
+        let before = MADE.with(|m| m.get());
+        generate_with_height_px("concrete", LAYER_PX).unwrap();
+        assert_eq!(MADE.with(|m| m.get()) - before, 1);
     }
 
     /// Generating every built-in at both sizes stays inside a time that does not hold up a start:
