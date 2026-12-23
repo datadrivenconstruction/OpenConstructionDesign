@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! A body made in a script can be moved, turned in any direction and used as a cutting body:
+//! the same volume, area and (turned) box, in the model, in a reopened file and through IFC.
+
+use ddc_io::ifc::{export_ifc_with, import_ifc, IfcOptions};
+use ddc_model::{Model, SolidQty};
+use ddc_ops::{Cat, Ref};
+use ddc_script::{GeoScript, RunOpts, Sandbox};
+use serde_json::json;
+
+/// The input grid moves points by up to 0.1 mm.
+const GRID: f64 = 2e-4;
+
+fn build(src: &str) -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    apply(&mut m, l, src);
+    m
+}
+
+fn apply(m: &mut Model, level: i64, src: &str) {
+    let r = Sandbox
+        .run(src, &RunOpts::new(Ref::id(Cat::Level, level), json!({})))
+        .unwrap_or_else(|e| panic!("{src}: {e}"));
+    m.apply_envelope(&r.env).unwrap_or_else(|e| panic!("{src}: {e:?}"));
+}
+
+fn solids(m: &Model) -> Vec<SolidQty> {
+    m.solids(None)
+        .unwrap()
+        .iter()
+        .map(|(id, _)| m.solid_quantities(*id).unwrap().expect("quantities"))
+        .collect()
+}
+
+fn one(src: &str) -> SolidQty {
+    let q = solids(&build(src));
+    assert_eq!(q.len(), 1, "{src}");
+    q[0].clone()
+}
+
+fn near(a: f64, b: f64, rel: f64, what: &str) {
+    assert!((a - b).abs() <= rel * b.abs().max(1e-9), "{what}: {a} against {b}");
+}
+
+/// The box of `b` turned by `f`, which maps axes onto axes.
+fn turned_box(b: [f64; 6], f: impl Fn([f64; 3]) -> [f64; 3]) -> [f64; 6] {
+    let (p, q) = (f([b[0], b[1], b[2]]), f([b[3], b[4], b[5]]));
+    [
+        p[0].min(q[0]),
+        p[1].min(q[1]),
+        p[2].min(q[2]),
+        p[0].max(q[0]),
+        p[1].max(q[1]),
+        p[2].max(q[2]),
+    ]
+}
+
+fn same_body(a: &SolidQty, b: &SolidQty, at: impl Fn([f64; 3]) -> [f64; 3], what: &str) {
+    near(a.volume, b.volume, 1e-4, what);
+    near(a.area, b.area, 1e-4, what);
+    let want = turned_box(b.bbox, at);
+    for i in 0..6 {
+        assert!((a.bbox[i] - want[i]).abs() <= GRID, "{what}: box {:?} against {want:?}", a.bbox);
+    }
+}
+
+fn rot_x90(p: [f64; 3]) -> [f64; 3] {
+    [p[0], -p[2], p[1]]
+}
+
+const ARCH: &str = "sweep(arc(vec3(0,0,0),1.65,0,deg(180)), \
+    profile.polygon({{0,0},{0.35,0},{0.35,0.2},{0,0.3}}))";
+const LOFT: &str = "loft({{profile.rect(1, 0.6), vec3(0, 0, 0)}, {profile.rect(0.4, 0.2), vec3(0.2, 0, 2)}})";
+
+#[test]
+fn a_revolve_about_an_axis_off_the_grid_builds() {
+    let q = one("part('t', revolve_axis({{0,0},{0.2,0},{0.2,0.6},{0,0.6}}, \
+        vec3(7.3123456,-2.4567891,0.8123456), vec3(7.3987654,-2.3123456,1.4712345)), 'stone')");
+    near(q.volume, std::f64::consts::PI * 0.2 * 0.2 * 0.6, 1e-3, "cylinder");
+    // a negative turn, and a part turn
+    for angle in ["-90", "90"] {
+        let q = one(&format!(
+            "part('t', revolve_axis({{{{0,0}},{{0.2,0}},{{0.2,0.6}},{{0,0.6}}}}, \
+             vec3(7.3123456,-2.4567891,0.8123456), vec3(7.3987654,-2.3123456,1.4712345), deg({angle})), 'stone')"
+        ));
+        near(q.volume, std::f64::consts::PI * 0.2 * 0.2 * 0.6 / 4.0, 1e-3, angle);
+    }
+}
+
+#[test]
+fn a_sweep_along_an_arc_stands_upright() {
+    let flat = one(&format!("part('a', {ARCH}, 'stone')"));
+    let up = one(&format!("part('a', transform({ARCH}, rot_x(deg(90))), 'stone')"));
+    same_body(&up, &flat, rot_x90, "arch");
+    // turns compose: stood up, then turned in plan and moved
+    let gone = one(&format!(
+        "part('a', transform(transform({ARCH}, rot_x(deg(90))), translate(vec3(3, 4, 5)) * rot_z(deg(90))), 'stone')"
+    ));
+    same_body(&gone, &up, |p| [3.0 - p[1], 4.0 + p[0], 5.0 + p[2]], "moved arch");
+}
+
+#[test]
+fn a_loft_turns() {
+    let flat = one(&format!("part('a', {LOFT}, 'stone')"));
+    let yaw = one(&format!("part('a', transform({LOFT}, rot_z(deg(90))), 'stone')"));
+    same_body(&yaw, &flat, |p| [-p[1], p[0], p[2]], "yawed loft");
+    let down = one(&format!("part('a', transform({LOFT}, rot_x(deg(90))), 'stone')"));
+    same_body(&down, &flat, rot_x90, "tilted loft");
+}
+
+/// Volume of the newest form that is not one of the two operands.
+fn result_volume(m: &Model) -> f64 {
+    let all = m.mass_measures().unwrap();
+    all.iter().max_by_key(|x| x.mass).expect("a form").volume
+}
+
+const WALL: &str = "local w = part('wall', extrude(profile.rect(8,1.2), vec3(0,0,0), vec3(0,0,9)), 'stone')\n";
+const HOLE: &str = "transform(extrude(profile.rect(2,3), vec3(0,0,-1), vec3(0,0,1)), \
+    translate(vec3(0,0,3)) * rot_x(deg(90)))";
+
+#[test]
+fn a_turned_extrusion_cuts_a_window() {
+    let m = build(&format!("{WALL}boolean('cut', w, {HOLE})"));
+    near(result_volume(&m), 8.0 * 1.2 * 9.0 - 2.0 * 3.0 * 1.2, 1e-4, "window");
+    // the wall turned in plan with its window, and a turned wall itself
+    let turned = build(&format!(
+        "local r = translate(vec3(5, 2, 0)) * rot_z(deg(30))\n\
+         local w = part('wall', transform(extrude(profile.rect(8,1.2), vec3(0,0,0), vec3(0,0,9)), r), 'stone')\n\
+         boolean('cut', w, transform({HOLE}, r))"
+    ));
+    near(result_volume(&turned), 8.0 * 1.2 * 9.0 - 2.0 * 3.0 * 1.2, 1e-3, "turned wall");
+    let lying = build(&format!(
+        "local r = rot_x(deg(90))\n\
+         local w = part('wall', transform(extrude(profile.rect(8,1.2), vec3(0,0,0), vec3(0,0,9)), r), 'stone')\n\
+         boolean('cut', w, transform({HOLE}, r))"
+    ));
+    near(result_volume(&lying), 8.0 * 1.2 * 9.0 - 2.0 * 3.0 * 1.2, 1e-3, "lying wall");
+}
+
+#[test]
+fn turned_bodies_survive_a_reopened_file_and_ifc() {
+    let dir = std::env::temp_dir().join(format!("ddc_script_turned_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("turned.ddc");
+    let src = format!(
+        "part('a', transform({ARCH}, rot_x(deg(90))), 'stone')\n\
+         part('b', transform({LOFT}, rot_y(deg(40))), 'stone')\n\
+         {WALL}boolean('cut', w, {HOLE})"
+    );
+    let (want, cut) = {
+        let mut m = Model::open(path.to_str().unwrap()).unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        apply(&mut m, l, &src);
+        (solids(&m), result_volume(&m))
+    };
+    let m = Model::open(path.to_str().unwrap()).unwrap();
+    assert_eq!(solids(&m), want, "reopened");
+    near(result_volume(&m), cut, 1e-9, "reopened cut");
+
+    let (text, _) = export_ifc_with(&m, &IfcOptions::default()).unwrap();
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, text.as_bytes()).unwrap();
+    let got = solids(&back);
+    assert_eq!(got.len(), want.len(), "solids through IFC");
+    for w in &want {
+        assert!(
+            got.iter().any(|g| (g.volume - w.volume).abs() <= 1e-3 * w.volume
+                && (0..6).all(|i| (g.bbox[i] - w.bbox[i]).abs() <= 1e-3)),
+            "no body like {w:?} in {got:?}"
+        );
+    }
+    drop((m, back));
+    let _ = std::fs::remove_dir_all(&dir);
+}
