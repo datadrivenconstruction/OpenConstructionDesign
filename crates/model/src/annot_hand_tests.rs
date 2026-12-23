@@ -394,6 +394,7 @@ fn the_orientation_of_a_tag_follows_its_element_and_survives_rebuilds_undo_and_r
     assert!(a.abs() <= std::f64::consts::FRAC_PI_2 + 1e-9, "the text stays readable: {a}");
     // a rebuilt set of tags and a reopened file keep it
     let mut spec = tag(&m, lv, t).spec;
+    let placed = spec.offset;
     spec.offset = (spec.offset.0 + 0.5, spec.offset.1);
     m.place_tags(&[spec]).unwrap();
     assert_eq!(tag(&m, lv, t).orient, TagOrient::Along);
@@ -401,6 +402,7 @@ fn the_orientation_of_a_tag_follows_its_element_and_survives_rebuilds_undo_and_r
     assert_eq!(tag(&back, lv, t).orient, TagOrient::Along);
     // the rebuild moved the tag: that was a step of its own, then the turn is one step
     m.undo().unwrap();
+    assert_eq!(tag(&m, lv, t).spec.offset, placed, "the first step undone is the move");
     assert_eq!(tag(&m, lv, t).orient, TagOrient::Along);
     m.undo().unwrap();
     assert_eq!(tag(&m, lv, t).orient, TagOrient::Vertical);
