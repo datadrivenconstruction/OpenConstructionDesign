@@ -113,7 +113,7 @@ mod validate_tests;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
-pub use build::{booleans_made, plant_of, plant_part, Built, Exact, Fault, Frame, Lod, Outline, Part, HOST};
+pub use build::{booleans_made, plant_of, plant_part, Built, Exact, Fault, Frame, Lod, Outline, Part, HOST, NOT_CUT};
 use repeat::Repeat;
 use expr::{Dim, Expr, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
 

@@ -105,7 +105,8 @@ fn note(solid: &str, msg: String) {
     NOTES.with(|n| {
         let v = &mut n.borrow_mut().0;
         let x = (solid.to_string(), msg);
-        if !v.contains(&x) && v.len() < 64 {
+        // an uncut body is never dropped from the list: an export refuses on it
+        if !v.contains(&x) && (v.len() < 64 || x.1 == NOT_CUT) {
             v.push(x);
         }
     })
@@ -1577,6 +1578,9 @@ fn inside(a: &[V3; 2], b: &[V3; 2]) -> bool {
 /// What a void names to cut the wall, floor, ceiling or face its family is placed on.
 pub const HOST: &str = "host";
 
+/// Note on a body shown whole because its voids were not cut out of its mesh.
+pub const NOT_CUT: &str = "its holes and cuts could not be cut into the shape";
+
 /// Work one build may spend cutting voids, in operand triangles (well under 0.1 s); a count,
 /// not a clock, so volumes do not depend on the machine. Past it the display stays uncut and
 /// the voids count whole.
@@ -2296,7 +2300,7 @@ impl Family {
                 let full: Vec<&Mb> = hits.iter().map(|h| h.1).collect();
                 let before = work.clone();
                 let got = subtract(&m, &tf, &full, &mut work).map(|x| x.0);
-                if got.is_none() && hits.iter().any(|(i, _)| cutters[*i].2.is_some()) {
+                let got = if got.is_none() && hits.iter().any(|(i, _)| cutters[*i].2.is_some()) {
                     work = before;
                     let plain: Vec<&Mb> = hits.iter().map(|(i, m)| cutters[*i].2.as_ref().unwrap_or(m)).collect();
                     let got = subtract(&m, &tf, &plain, &mut spare).map(|x| x.0);
@@ -2306,7 +2310,11 @@ impl Family {
                     got
                 } else {
                     got
+                };
+                if got.is_none() && !hits.is_empty() {
+                    note(&parts[fi as usize].name, NOT_CUT.to_string());
                 }
+                got
             } else {
                 None
             };
