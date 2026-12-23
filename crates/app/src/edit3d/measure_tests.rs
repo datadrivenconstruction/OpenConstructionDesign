@@ -830,9 +830,12 @@ fn a_cut_wall_is_measured_by_clicking_on_its_cut_face() {
                 Some((i, std::sync::Arc::new(cap)))
             })
             .collect();
+        // contour corners, what a click snaps to: the fill's triangles also break the straight ends
         let mut ys: Vec<f64> = fills
             .iter()
-            .flat_map(|f| f.1.positions.iter().map(|p| (f64::from(p[1]) * 1e4).round() / 1e4))
+            .flat_map(|f| ddc_render::caps::outline(&f.1.positions, &f.1.triangles))
+            .flatten()
+            .map(|p| (f64::from(p[1]) * 1e4).round() / 1e4)
             .collect();
         ys.sort_by(f64::total_cmp);
         ys.dedup();
