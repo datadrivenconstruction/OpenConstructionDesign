@@ -1460,35 +1460,48 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     crate::ifc::laps::mark("c_roofs_solids");
+    let mut bodies = ddc_model::mesh_body::Bodies::default();
     for (k, m) in pl.meshes.iter().enumerate() {
         // converted or merged by the user: refresh data, never re-insert the mesh
         if let Some((t, id)) = lk.kept("mesh", k)? {
             lk.done_kept("mesh", k, (&t, id))?;
             continue;
         }
-        // spooled geometry is read one mesh at a time: only this row's bytes are in memory
-        let (pb, ib) = match (m.spooled, pl.spool.as_deref()) {
-            (Some(i), Some(sp)) => sp
-                .read(i)
-                .map_err(|e| Error::Invalid(format!("mesh spool: {e}")))?,
-            (Some(i), None) => return Err(Error::Invalid(format!("mesh {i}: spool missing"))),
-            (None, _) => {
-                let mut pb = Vec::with_capacity(m.positions.len() * 24);
-                for p in &m.positions {
-                    for c in p {
-                        pb.extend_from_slice(&c.to_le_bytes());
-                    }
-                }
-                (pb, m.indices.iter().flat_map(|i| i.to_le_bytes()).collect())
+        // spooled geometry is read one mesh at a time: only this row's data is in memory
+        let spooled;
+        let (world, indices): (&[[f64; 3]], &[u32]) = match (m.spooled, pl.spool.as_deref()) {
+            (Some(i), Some(sp)) => {
+                let (pb, ib) = sp.read(i).map_err(|e| Error::Invalid(format!("mesh spool: {e}")))?;
+                let f = |c: &[u8]| f64::from_le_bytes(c.try_into().unwrap_or([0; 8]));
+                let world: Vec<[f64; 3]> = pb
+                    .chunks_exact(24)
+                    .map(|c| [f(&c[0..8]), f(&c[8..16]), f(&c[16..24])])
+                    .collect();
+                let indices: Vec<u32> = ib
+                    .chunks_exact(4)
+                    .map(|c| u32::from_le_bytes(c.try_into().unwrap_or([0; 4])))
+                    .collect();
+                spooled = (world, indices);
+                (&spooled.0, &spooled.1)
             }
+            (Some(i), None) => return Err(Error::Invalid(format!("mesh {i}: spool missing"))),
+            (None, _) => (&m.positions, &m.indices),
         };
+        // repeated shapes are stored once: their rows hold tokens of a placed body
+        let hint = m.map.map(|(_, xf)| xf);
+        let key = m.map.map(|(id, _)| u64::from(id));
+        let (pb, ib) = bodies.values(db, key, hint.as_ref(), world, indices)?;
         let id = match lk.existing("mesh", k)? {
             Some(id) => {
+                let (pb, ib, new) = ddc_model::mesh_body::keep_form(db, id, pb, ib)?;
                 exec(
                     db,
                     "UPDATE mesh SET level=?2,category=?3,name=?4,positions=?5,indices=?6 WHERE id=?1",
                     params![id, lv[m.level], m.category, m.name, pb, ib],
                 )?;
+                if new {
+                    bodies.wrote(id);
+                }
                 id
             }
             None => {
@@ -1497,13 +1510,18 @@ pub(in crate::ifc) fn commit_with_ctl(
                     "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,?2,?3,?4,?5)",
                     params![lv[m.level], m.category, m.name, pb, ib],
                 )?;
-                db.last_insert_rowid()
+                let id = db.last_insert_rowid();
+                bodies.wrote(id);
+                id
             }
         };
         lk.done("mesh", k, id)?;
         if let Some(mat) = m.material.as_deref() {
             mesh_material(db, &mut *lk.snaps, id, mat)?;
         }
+    }
+    if bodies.refs > 0 {
+        ddc_model::mesh_body::claim_reader(db)?;
     }
     crate::ifc::laps::mark("c_meshes");
     if !pl.project_props.is_empty() {

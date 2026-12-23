@@ -435,6 +435,7 @@ fn copy(a: &mut EditorApp) -> bool {
     }
     match a.ed.model.clip_copy_at(&refs(&list), a.ed.level) {
         Ok(c) => {
+            tell_lost(a, &c);
             let n = list.len() - c.unsupported.len();
             let skipped = all - n;
             publish(set_clip(c));
@@ -453,6 +454,12 @@ fn copy(a: &mut EditorApp) -> bool {
             false
         }
     }
+}
+
+/// Meshes a copy left out because their shared body is missing (the only unsupported meshes).
+fn tell_lost(a: &mut EditorApp, clip: &Clip) {
+    let lost: Vec<i64> = clip.unsupported.iter().filter(|x| x.0 == "mesh").map(|x| x.1).collect();
+    crate::project_ui::lost_toast(a, &lost);
 }
 
 fn cut(a: &mut EditorApp) {
@@ -476,6 +483,7 @@ fn cut(a: &mut EditorApp) {
             return;
         }
     };
+    tell_lost(a, &clip);
     // anything not captured in the snapshot is not deleted: there would be no way to restore it
     let gone: Items = list
         .into_iter()

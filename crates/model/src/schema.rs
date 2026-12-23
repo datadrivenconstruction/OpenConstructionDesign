@@ -114,6 +114,9 @@ use crate::Error;
 /// 64 - hand placement of annotations `dim.annot_*` and `view_hand` (additive; `annot::hand_migrate`,
 /// `view_hand::migrate`). A dimension edited by hand raises the file's `min_reader` to
 /// [`HAND_READER`]: the auto-dimensioning of an older build would delete it without a word.
+/// 65 - shared bodies of imported meshes `mesh_body` (additive table, `mesh_body::ensure`). A geometry
+/// value of a `mesh` row may be a token of a body, which older builds cannot read: a file
+/// holding a token claims `min_reader` 65 itself (`mesh_body::claim_reader`); others keep [`MIN_READER`].
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
@@ -128,7 +131,7 @@ use crate::Error;
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64,
+    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 /// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
@@ -485,6 +488,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::stairs::migrate(&tx)?;
     migrate_54_freeform(&tx)?;
     crate::meshcache::ensure(&tx)?;
+    crate::mesh_body::ensure(&tx)?;
     crate::topo::migrate(&tx)?;
     crate::site_ctx::migrate(&tx)?;
     crate::struct_ext::migrate(&tx)?;
@@ -545,6 +549,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
         // the claim above must not take back the one hand edits already made
         crate::annot::hand_claim(&tx)?;
     }
+    crate::mesh_body::claim_reader(&tx)?;
     tx.commit()?;
     Ok(())
 }

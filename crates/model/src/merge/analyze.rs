@@ -768,6 +768,14 @@ pub(crate) fn analyze(db: &Connection, p: &Prepared) -> Result<Analysis, Error> 
     for t in &schema.tables {
         map_table(db, t)?;
     }
+    // a shared body and plain placed bytes of one shape are no difference (work copies only)
+    if schema.tables.iter().any(|t| t.name == "mesh") {
+        let mine = mapped("t.id", "mesh");
+        let base_mine = if identity { "t.id".to_string() } else { mine.clone() };
+        crate::mesh_body::align(db, "base", "main", &base_mine)?;
+        crate::mesh_body::align(db, "their", "main", &mine)?;
+        crate::mesh_body::align(db, "their", "base", "t.id")?;
+    }
     for t in &schema.tables {
         diff_table(db, t, identity)?;
     }

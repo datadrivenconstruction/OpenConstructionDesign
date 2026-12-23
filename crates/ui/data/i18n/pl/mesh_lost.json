@@ -1,0 +1,3 @@
+{
+ "project.meshes_lost": "Zaimportowane siatki bez geometrii w pliku: {n} (siatka {ids}). Nie są wyświetlane; wszystkie pozostałe elementy są kompletne"
+}

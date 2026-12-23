@@ -942,6 +942,17 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
         let msg = a.sh.cat.t("project.read_only_toast");
         a.sh.toasts.push(Level::Info, msg, None);
     }
+    let lost = ddc_model::mesh_body::lost(a.ed.model.sql()).unwrap_or_default();
+    lost_toast(a, &lost);
+}
+
+/// Warns about meshes left without geometry because their shared body is not in the file.
+pub(crate) fn lost_toast(a: &mut EditorApp, lost: &[i64]) {
+    if !lost.is_empty() {
+        let (n, ids) = (lost.len().to_string(), ddc_model::mesh_body::id_list(lost));
+        let msg = a.sh.cat.tf("project.meshes_lost", &[("n", n.as_str()), ("ids", ids.as_str())]);
+        a.sh.toasts.push(Level::Warning, msg, None);
+    }
 }
 
 fn open_failed(a: &mut EditorApp, e: ProjectError, j: &OpenJob) {

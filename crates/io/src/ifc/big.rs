@@ -542,8 +542,13 @@ mod tests {
         let _ = std::fs::remove_file(&p);
         same_model(&a, &b, "6000 meshes");
 
-        let q = "SELECT sum(length(positions) + length(indices)) FROM mesh";
-        let total: i64 = b.sql().query_row(q, [], |r| r.get(0)).unwrap();
+        // the bytes the rows stand for: a shared body counts for every row that uses it
+        let (join, idx) = (ddc_model::mesh_body::JOIN, ddc_model::mesh_body::IDX_BYTES);
+        let q = format!(
+            "SELECT sum(CASE WHEN bp.key IS NULL THEN length(m.positions) ELSE length(bp.positions) END + {idx}) \
+             FROM mesh m{join}"
+        );
+        let total: i64 = b.sql().query_row(&q, [], |r| r.get(0)).unwrap();
         let (writes, reads, read_bytes) = pl.spool.as_ref().unwrap().work();
         assert_eq!(reads, n, "one read per mesh");
         assert_eq!(read_bytes, total as u64, "every byte once");

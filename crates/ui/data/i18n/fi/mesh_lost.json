@@ -1,0 +1,3 @@
+{
+ "project.meshes_lost": "Tuodut verkot ilman geometriaa tiedostossa: {n} (verkko {ids}). Niitä ei näytetä; kaikki muut elementit ovat täydellisiä"
+}

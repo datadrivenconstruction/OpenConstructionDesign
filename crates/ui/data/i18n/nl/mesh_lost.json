@@ -1,0 +1,3 @@
+{
+ "project.meshes_lost": "Geïmporteerde meshes zonder geometrie in het bestand: {n} (mesh {ids}). Ze worden niet getoond; alle andere elementen zijn volledig"
+}

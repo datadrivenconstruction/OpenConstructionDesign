@@ -112,6 +112,9 @@ fn added_fields(m: &Model, kind: &str, id: i64) -> Result<Vec<RecordField>, Erro
             .map(|i| r.get::<_, Sql>(i))
             .collect::<Result<Vec<_>, _>>()
     })?;
+    let mut rows = [values];
+    crate::mesh_body::resolve_values(&m.db, &names, &mut rows)?;
+    let [values] = rows;
     let mut out: Vec<RecordField> = names
         .into_iter()
         .zip(values)

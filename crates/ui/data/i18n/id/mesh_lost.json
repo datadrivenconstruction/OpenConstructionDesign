@@ -1,0 +1,3 @@
+{
+ "project.meshes_lost": "Mesh impor tanpa geometri di file: {n} (mesh {ids}). Mesh tersebut tidak ditampilkan; semua elemen lain lengkap"
+}

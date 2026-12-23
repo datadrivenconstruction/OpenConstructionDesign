@@ -66,16 +66,8 @@ fn farthest(ed: &Editor) -> f64 {
         };
     }
     // imported meshes: the first vertex is enough, a body is small beside such a distance
-    if let Ok(mut st) = db.prepare("SELECT substr(positions, 1, 16) FROM mesh") {
-        if let Ok(rows) = st.query_map([], |r| r.get::<_, Vec<u8>>(0)) {
-            for blob in rows.flatten() {
-                for v in blob.chunks_exact(8) {
-                    let mut b = [0u8; 8];
-                    b.copy_from_slice(v);
-                    d = d.max(f64::from_le_bytes(b).abs());
-                }
-            }
-        };
+    for p in ddc_model::mesh_body::first_points(db).unwrap_or_default() {
+        d = d.max(p[0].abs()).max(p[1].abs());
     }
     d
 }

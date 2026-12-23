@@ -1,0 +1,3 @@
+{
+ "project.meshes_lost": "Mesh importate senza geometria nel file: {n} (mesh {ids}). Non vengono mostrate; tutti gli altri elementi sono completi"
+}
