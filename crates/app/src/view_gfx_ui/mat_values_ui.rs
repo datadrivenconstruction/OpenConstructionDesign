@@ -120,9 +120,10 @@ fn used(ed: &Editor, material: &str) -> String {
         true => crate::tr("materials.mat.value_typical", &[("value", &v)]),
         false => crate::tr("materials.mat.value_own", &[("value", &v)]),
     };
-    let kg = format!("{density} {}", t("view_gfx.unit.density"));
-    // no density stored: the frame has no own weight, which is nobody's value
-    let kg = if density > 0.0 { mark(kg, typical[2]) } else { kg };
+    let kg = match density > 0.0 {
+        true => mark(format!("{density} {}", t("view_gfx.unit.density")), typical[2]),
+        false => t("materials.mat.density_none"),
+    };
     let (e, g) = (mark(gpa(e), typical[0]), mark(gpa(g), typical[1]));
     let line = crate::tr("materials.mat.calc_now", &[("e", &e), ("g", &g), ("density", &kg)]);
     match typical.contains(&true) {
@@ -233,6 +234,10 @@ mod tests {
         commit(&mut ed, &mut st, 0);
         let line = used(&ed, "Timber Zz");
         assert!(line.contains(&e("22")) && line.contains("1.375 ") && !line.contains(&e("1.375")), "{line}");
+        let spec = ddc_model::MaterialSpec { density: None, ..ddc_model::material_defaults("Steel Zz") };
+        ed.model.add_material(&spec).unwrap();
+        let line = used(&ed, "Steel Zz");
+        assert!(line.contains(&t("materials.mat.density_none")) && !line.contains("0 kg"), "{line}");
         assert_eq!(used(&ed, "Zz stuff"), t("materials.mat.calc_none"));
     }
 

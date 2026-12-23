@@ -26,5 +26,7 @@
  "materials.run_unknown": "Not known whether these results match the material values of today. Run the calculation again.",
  "materials.mat.value_typical": "{value} (typical)",
  "materials.mat.value_own": "{value} (own)",
- "materials.mat.typical_check": "Typical values have to be checked for the real product."
+ "materials.mat.typical_check": "Typical values have to be checked for the real product.",
+ "materials.mat.density_none": "not set, own weight is not counted",
+ "materials.run_no_density": "The density of at least one material was not set: its own weight is not counted in these results."
 }

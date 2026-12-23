@@ -26,5 +26,7 @@
  "materials.run_unknown": "এই ফলাফলগুলো উপাদানের বর্তমান মানের সঙ্গে মেলে কি না জানা নেই। গণনাটি আবার চালান।",
  "materials.mat.value_typical": "{value} (সাধারণ)",
  "materials.mat.value_own": "{value} (নিজস্ব)",
- "materials.mat.typical_check": "সাধারণ মানগুলো প্রকৃত পণ্যের জন্য যাচাই করতে হবে।"
+ "materials.mat.typical_check": "সাধারণ মানগুলো প্রকৃত পণ্যের জন্য যাচাই করতে হবে।",
+ "materials.mat.density_none": "নির্ধারিত নয়, নিজস্ব ওজন ধরা হয় না",
+ "materials.run_no_density": "অন্তত একটি উপাদানের ঘনত্ব নির্ধারিত ছিল না: এই ফলাফলে তার নিজস্ব ওজন ধরা হয়নি।"
 }

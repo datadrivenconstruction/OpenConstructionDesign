@@ -176,7 +176,7 @@ fn self_weight(a: &Analytical, inp: &CalcInput, pden: &[f64], ex: &mut Ex) {
             if !warned.contains(&s.member) {
                 warned.push(s.member);
                 let key = a.members[s.member].key.clone();
-                ex.issues.push(Issue::warn("no_density", key, "self-weight skipped"));
+                ex.issues.push(Issue::warn("no_density", key, "density is not set, own weight is not counted"));
             }
             continue;
         }
@@ -190,7 +190,7 @@ fn self_weight(a: &Analytical, inp: &CalcInput, pden: &[f64], ex: &mut Ex) {
         }
         let rho = pden.get(j).copied().unwrap_or(0.0);
         if rho <= 0.0 || p.thickness <= 0.0 {
-            ex.issues.push(Issue::warn("no_density", p.key.clone(), "self-weight skipped"));
+            ex.issues.push(Issue::warn("no_density", p.key.clone(), "density is not set, own weight is not counted"));
             continue;
         }
         area(a, inp, j, [0.0, 0.0, -rho * p.thickness * G], &p.key.clone(), ex);

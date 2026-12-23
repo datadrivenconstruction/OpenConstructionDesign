@@ -26,5 +26,7 @@
  "materials.run_unknown": "Nie wiadomo, czy te wyniki odpowiadają obecnym wartościom materiału. Uruchom obliczenia ponownie.",
  "materials.mat.value_typical": "{value} (typowa)",
  "materials.mat.value_own": "{value} (własna)",
- "materials.mat.typical_check": "Wartości typowe trzeba sprawdzić dla rzeczywistego wyrobu."
+ "materials.mat.typical_check": "Wartości typowe trzeba sprawdzić dla rzeczywistego wyrobu.",
+ "materials.mat.density_none": "nie podano, ciężar własny nie jest uwzględniany",
+ "materials.run_no_density": "Gęstość co najmniej jednego materiału nie była podana: jego ciężar własny nie jest uwzględniony w tych wynikach."
 }

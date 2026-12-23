@@ -26,5 +26,7 @@
  "materials.run_unknown": "Bu sonuçların bugünkü malzeme değerlerine uyup uymadığı bilinmiyor. Hesabı yeniden çalıştırın.",
  "materials.mat.value_typical": "{value} (tipik)",
  "materials.mat.value_own": "{value} (kendi değeri)",
- "materials.mat.typical_check": "Tipik değerler gerçek ürün için kontrol edilmelidir."
+ "materials.mat.typical_check": "Tipik değerler gerçek ürün için kontrol edilmelidir.",
+ "materials.mat.density_none": "ayarlanmamış, öz ağırlık hesaba katılmaz",
+ "materials.run_no_density": "En az bir malzemenin yoğunluğu ayarlanmamıştı: öz ağırlığı bu sonuçlarda hesaba katılmadı."
 }

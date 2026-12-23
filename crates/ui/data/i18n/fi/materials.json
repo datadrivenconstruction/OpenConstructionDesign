@@ -26,5 +26,7 @@
  "materials.run_unknown": "Ei tiedetä, vastaavatko tulokset nykyisiä materiaaliarvoja. Suorita laskenta uudelleen.",
  "materials.mat.value_typical": "{value} (tyypillinen)",
  "materials.mat.value_own": "{value} (oma)",
- "materials.mat.typical_check": "Tyypilliset arvot on tarkistettava todelliselle tuotteelle."
+ "materials.mat.typical_check": "Tyypilliset arvot on tarkistettava todelliselle tuotteelle.",
+ "materials.mat.density_none": "ei asetettu, omaa painoa ei oteta huomioon",
+ "materials.run_no_density": "Ainakin yhden materiaalin tiheyttä ei ollut asetettu: sen omaa painoa ei ole otettu huomioon näissä tuloksissa."
 }

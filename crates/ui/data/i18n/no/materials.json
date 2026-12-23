@@ -26,5 +26,7 @@
  "materials.run_unknown": "Det er ikke kjent om disse resultatene passer til dagens materialverdier. Kjør beregningen på nytt.",
  "materials.mat.value_typical": "{value} (typisk)",
  "materials.mat.value_own": "{value} (egen)",
- "materials.mat.typical_check": "Typiske verdier må kontrolleres for det faktiske produktet."
+ "materials.mat.typical_check": "Typiske verdier må kontrolleres for det faktiske produktet.",
+ "materials.mat.density_none": "ikke angitt, egenvekt regnes ikke med",
+ "materials.run_no_density": "Densiteten til minst ett materiale var ikke angitt: egenvekten er ikke regnet med i disse resultatene."
 }

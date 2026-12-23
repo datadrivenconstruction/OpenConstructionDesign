@@ -166,6 +166,10 @@ pub fn build_input(
             Some(x) => *x,
             None => {
                 let v = material_values(model, &m.material)?.map(|v| {
+                    if v.density <= 0.0 {
+                        let note = format!("density of '{}' is not set, own weight is not counted", m.material);
+                        issues.push(Issue::warn("no_density", m.key.clone(), note));
+                    }
                     mats.push(v);
                     mats.len() - 1
                 });

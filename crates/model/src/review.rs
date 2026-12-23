@@ -73,6 +73,8 @@ pub struct ReviewItem {
     pub state: ReviewState,
     /// Material values it was calculated with, against those of the model now.
     pub values: crate::RunValues,
+    /// A material had no density: its own weight is not in the results.
+    pub lacks_weight: bool,
 }
 
 /// Deterministic hash of a result (FNV-1a, 64 bit, hex).
@@ -170,12 +172,12 @@ impl Model {
         if let Some(r) = self.calc_runs()?.into_iter().next() {
             let scope = scope_run(r.id);
             let state = self.review_state(&scope, &r.input_hash)?;
-            let values = self.calc_run_values(&r)?;
-            v.push(ReviewItem { scope, kind: "structural", state, values });
+            let (values, lacks_weight) = (self.calc_run_values(&r)?, self.calc_run_lacks_weight(&r)?);
+            v.push(ReviewItem { scope, kind: "structural", state, values, lacks_weight });
         }
         if let Some(h) = self.heating_result_hash()? {
             let state = self.review_state(SCOPE_HEATING, &h)?;
-            v.push(ReviewItem { scope: SCOPE_HEATING.into(), kind: "heating", state, values: Default::default() });
+            v.push(ReviewItem { scope: SCOPE_HEATING.into(), kind: "heating", state, values: Default::default(), lacks_weight: false });
         }
         Ok(v)
     }
@@ -187,7 +189,7 @@ impl Model {
                 .iter()
                 .map(|i| {
                     let (by, date) = i.state.by_date().unwrap_or(("", ""));
-                    json!({ "scope": i.scope, "kind": i.kind, "status": i.state.code(), "material_values": i.values.code(), "by": by, "date": date })
+                    json!({ "scope": i.scope, "kind": i.kind, "status": i.state.code(), "material_values": i.values.code(), "own_weight_missing": i.lacks_weight, "by": by, "date": date })
                 })
                 .collect(),
         ))

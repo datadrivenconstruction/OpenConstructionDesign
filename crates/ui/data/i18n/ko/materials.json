@@ -26,5 +26,7 @@
  "materials.run_unknown": "이 결과가 현재 재료 값과 맞는지 알 수 없습니다. 계산을 다시 실행하세요.",
  "materials.mat.value_typical": "{value} (일반값)",
  "materials.mat.value_own": "{value} (직접 지정)",
- "materials.mat.typical_check": "일반적인 값은 실제 제품에 대해 확인해야 합니다."
+ "materials.mat.typical_check": "일반적인 값은 실제 제품에 대해 확인해야 합니다.",
+ "materials.mat.density_none": "설정되지 않음, 자중은 고려되지 않음",
+ "materials.run_no_density": "하나 이상의 재료에 밀도가 설정되지 않았습니다. 이 결과에는 해당 재료의 자중이 포함되지 않습니다."
 }

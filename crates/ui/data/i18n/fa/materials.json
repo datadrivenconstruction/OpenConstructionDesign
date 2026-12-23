@@ -26,5 +26,7 @@
  "materials.run_unknown": "معلوم نیست این نتایج با مقادیر کنونی مصالح مطابقت دارد یا نه. محاسبه را دوباره اجرا کنید.",
  "materials.mat.value_typical": "{value} (معمول)",
  "materials.mat.value_own": "{value} (خودتان)",
- "materials.mat.typical_check": "مقادیر معمول باید برای محصول واقعی بررسی شوند."
+ "materials.mat.typical_check": "مقادیر معمول باید برای محصول واقعی بررسی شوند.",
+ "materials.mat.density_none": "تعیین نشده، وزن خود به حساب نمی‌آید",
+ "materials.run_no_density": "چگالی دست‌کم یکی از مصالح تعیین نشده بود: وزن خود آن در این نتایج به حساب نیامده است."
 }

@@ -26,5 +26,7 @@
  "materials.run_unknown": "Tidak diketahui apakah hasil ini sesuai dengan nilai material saat ini. Jalankan lagi perhitungannya.",
  "materials.mat.value_typical": "{value} (khas)",
  "materials.mat.value_own": "{value} (sendiri)",
- "materials.mat.typical_check": "Nilai khas harus diperiksa untuk produk yang sebenarnya."
+ "materials.mat.typical_check": "Nilai khas harus diperiksa untuk produk yang sebenarnya.",
+ "materials.mat.density_none": "belum diisi, berat sendiri tidak dihitung",
+ "materials.run_no_density": "Massa jenis setidaknya satu material belum diisi: berat sendirinya tidak dihitung dalam hasil ini."
 }

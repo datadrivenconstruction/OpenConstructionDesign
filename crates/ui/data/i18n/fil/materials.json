@@ -26,5 +26,7 @@
  "materials.run_unknown": "Hindi alam kung tugma ang mga resultang ito sa kasalukuyang halaga ng materyal. Patakbuhin muli ang kalkulasyon.",
  "materials.mat.value_typical": "{value} (karaniwan)",
  "materials.mat.value_own": "{value} (sarili)",
- "materials.mat.typical_check": "Dapat suriin ang mga karaniwang halaga para sa aktuwal na produkto."
+ "materials.mat.typical_check": "Dapat suriin ang mga karaniwang halaga para sa aktuwal na produkto.",
+ "materials.mat.density_none": "hindi nakatakda, hindi binibilang ang sariling bigat",
+ "materials.run_no_density": "Hindi nakatakda ang densidad ng kahit isang materyal: hindi binilang ang sariling bigat nito sa mga resultang ito."
 }

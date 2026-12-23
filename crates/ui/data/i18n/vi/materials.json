@@ -26,5 +26,7 @@
  "materials.run_unknown": "Không rõ các kết quả này có khớp với giá trị vật liệu hiện tại hay không. Hãy chạy lại tính toán.",
  "materials.mat.value_typical": "{value} (điển hình)",
  "materials.mat.value_own": "{value} (tự nhập)",
- "materials.mat.typical_check": "Giá trị điển hình phải được kiểm tra theo sản phẩm thực tế."
+ "materials.mat.typical_check": "Giá trị điển hình phải được kiểm tra theo sản phẩm thực tế.",
+ "materials.mat.density_none": "chưa đặt, trọng lượng bản thân không được tính",
+ "materials.run_no_density": "Khối lượng riêng của ít nhất một vật liệu chưa được đặt: trọng lượng bản thân của nó không được tính trong các kết quả này."
 }

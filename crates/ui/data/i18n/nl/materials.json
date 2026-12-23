@@ -26,5 +26,7 @@
  "materials.run_unknown": "Niet bekend of deze resultaten bij de huidige materiaalwaarden horen. Voer de berekening opnieuw uit.",
  "materials.mat.value_typical": "{value} (typisch)",
  "materials.mat.value_own": "{value} (eigen)",
- "materials.mat.typical_check": "Typische waarden moeten voor het werkelijke product worden gecontroleerd."
+ "materials.mat.typical_check": "Typische waarden moeten voor het werkelijke product worden gecontroleerd.",
+ "materials.mat.density_none": "niet ingesteld, eigen gewicht wordt niet meegerekend",
+ "materials.run_no_density": "Van minstens één materiaal was de dichtheid niet ingesteld: het eigen gewicht ervan is in deze resultaten niet meegerekend."
 }

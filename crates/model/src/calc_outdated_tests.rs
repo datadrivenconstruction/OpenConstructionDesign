@@ -144,3 +144,18 @@ fn a_stored_shear_modulus_goes_with_the_stiffness_it_belonged_to() {
     m.undo().unwrap();
     assert_eq!(m.material_mech("Steel").unwrap().g, Some(70e9));
 }
+
+#[test]
+fn a_run_without_a_density_says_that_own_weight_is_missing() {
+    let m = frame();
+    let full = store(&m, json!({ "materials": { "Steel": [1.0, 1.0, 7850.0] } }), None);
+    let named = store(&m, json!({ "materials": { "Steel": [1.0, 1.0, 0.0] } }), None);
+    let old = store(&m, json!({}), Some(json!({ "materials": [[1.0, 1.0, 0.0]] })));
+    let slab = store(&m, json!({ "materials": {}, "warnings": [{ "code": "no_density" }] }), None);
+    assert!(!m.calc_run_lacks_weight(&full).unwrap());
+    for r in [&named, &old, &slab] {
+        assert!(m.calc_run_lacks_weight(r).unwrap(), "{r:?}");
+        assert!(m.calc_run_warnings(r).unwrap().contains(&"materials.run_no_density"));
+    }
+    assert_eq!(m.review_json().unwrap()[0]["own_weight_missing"], true);
+}

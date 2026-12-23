@@ -26,5 +26,7 @@
  "materials.run_unknown": "无法确定这些结果是否与当前材料值一致。请重新运行计算。",
  "materials.mat.value_typical": "{value}（典型值）",
  "materials.mat.value_own": "{value}（自定义）",
- "materials.mat.typical_check": "典型值必须针对实际产品进行核对。"
+ "materials.mat.typical_check": "典型值必须针对实际产品进行核对。",
+ "materials.mat.density_none": "未设置，不计自重",
+ "materials.run_no_density": "至少有一种材料未设置密度：这些结果未计入其自重。"
 }

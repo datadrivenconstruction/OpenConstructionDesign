@@ -968,3 +968,17 @@ fn a_given_material_value_marks_the_stored_run_outdated_and_keeps_its_figures() 
     t.m.undo().unwrap();
     assert_eq!(t.m.calc_run_values(&old).unwrap(), RunValues::Same);
 }
+
+#[test]
+fn a_frame_material_without_density_is_named_in_the_result() {
+    let mut t = b12_model();
+    let o = t.solve();
+    assert!(!o.issues.iter().any(|i| i.code == "no_density"));
+    let mut spec = t.m.material("Steel").unwrap().spec;
+    spec.density = None;
+    t.m.set_material("Steel", &spec).unwrap();
+    let o = t.solve();
+    assert!(o.issues.iter().any(|i| i.code == "no_density" && !i.blocking && i.note.contains("own weight is not counted")));
+    let r = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    assert!(t.m.calc_run_lacks_weight(&r).unwrap());
+}

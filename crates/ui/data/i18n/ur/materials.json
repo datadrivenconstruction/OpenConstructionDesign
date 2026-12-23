@@ -26,5 +26,7 @@
  "materials.run_unknown": "معلوم نہیں کہ یہ نتائج مواد کی موجودہ قدروں سے مطابقت رکھتے ہیں یا نہیں۔ حساب دوبارہ چلائیں۔",
  "materials.mat.value_typical": "{value} (عام)",
  "materials.mat.value_own": "{value} (اپنی)",
- "materials.mat.typical_check": "عام قدروں کو اصل پروڈکٹ کے لیے جانچنا ضروری ہے۔"
+ "materials.mat.typical_check": "عام قدروں کو اصل پروڈکٹ کے لیے جانچنا ضروری ہے۔",
+ "materials.mat.density_none": "مقرر نہیں، اپنا وزن شمار نہیں ہوتا",
+ "materials.run_no_density": "کم از کم ایک مواد کی کثافت مقرر نہیں تھی: ان نتائج میں اس کا اپنا وزن شمار نہیں کیا گیا۔"
 }

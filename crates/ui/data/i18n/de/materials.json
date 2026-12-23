@@ -26,5 +26,7 @@
  "materials.run_unknown": "Nicht bekannt, ob diese Ergebnisse zu den heutigen Materialwerten passen. Bitte neu berechnen.",
  "materials.mat.value_typical": "{value} (typisch)",
  "materials.mat.value_own": "{value} (eigener Wert)",
- "materials.mat.typical_check": "Typische Werte müssen für das tatsächliche Produkt geprüft werden."
+ "materials.mat.typical_check": "Typische Werte müssen für das tatsächliche Produkt geprüft werden.",
+ "materials.mat.density_none": "nicht gesetzt, Eigengewicht wird nicht berücksichtigt",
+ "materials.run_no_density": "Bei mindestens einem Material war keine Dichte gesetzt: Sein Eigengewicht ist in diesen Ergebnissen nicht berücksichtigt."
 }

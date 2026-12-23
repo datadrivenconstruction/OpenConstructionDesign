@@ -770,7 +770,13 @@ fn figures_of_a_run_with_other_material_values_are_called_outdated() {
     let id = m.add_calc_run(&with(serde_json::json!({ "Steel": [1.0, 1.0, 1.0] })), &[]).unwrap();
     let d = description(&m);
     for row in ["structure.modal.mass".to_string(), format!("structure.review.calc.{id}")] {
-        assert!(known(&d, &row).contains("; materials.run_outdated"), "{row}: {}", known(&d, &row));
+        let v = known(&d, &row);
+        assert!(v.contains("; materials.run_outdated") && !v.contains("materials.run_no_density"), "{row}: {v}");
+    }
+    let id = m.add_calc_run(&with(serde_json::json!({ "Steel": [1.0, 1.0, 0.0] })), &[]).unwrap();
+    let d = description(&m);
+    for row in ["structure.modal.mass".to_string(), format!("structure.review.calc.{id}")] {
+        assert!(known(&d, &row).contains("; materials.run_no_density"), "{row}: {}", known(&d, &row));
     }
 }
 

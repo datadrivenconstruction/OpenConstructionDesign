@@ -26,5 +26,7 @@
  "materials.run_unknown": "ज्ञात नहीं कि ये परिणाम सामग्री के वर्तमान मानों से मेल खाते हैं या नहीं। गणना फिर से चलाएँ।",
  "materials.mat.value_typical": "{value} (सामान्य)",
  "materials.mat.value_own": "{value} (अपना)",
- "materials.mat.typical_check": "सामान्य मानों की वास्तविक उत्पाद के लिए जाँच करनी होगी।"
+ "materials.mat.typical_check": "सामान्य मानों की वास्तविक उत्पाद के लिए जाँच करनी होगी।",
+ "materials.mat.density_none": "निर्धारित नहीं, स्वयं का भार नहीं गिना जाता",
+ "materials.run_no_density": "कम से कम एक सामग्री का घनत्व निर्धारित नहीं था: इन परिणामों में उसका स्वयं का भार नहीं गिना गया है।"
 }
