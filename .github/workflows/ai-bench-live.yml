@@ -2,7 +2,7 @@ name: ai-bench-live
 # The AI family fidelity bench with a real model, started by hand. The 30 requests of
 # ddc_model::family_fidelity::SET, one turn each (the tools' own repair loop may correct a
 # refused draft inside it). Without the secret the job ends with one line and is green.
-# Secrets: UQ_ANTHROPIC_KEY (provider anthropic), UQ_OPENROUTER_KEY (provider openrouter).
+# Secrets: UQ_ANTHROPIC_KEY, else DDC_ANTHROPIC_KEY (provider anthropic), UQ_OPENROUTER_KEY (provider openrouter).
 run-name: ai-bench-live ${{ inputs.branch }} ${{ inputs.provider }}${{ inputs.only && format(' [{0}]', inputs.only) || '' }}
 on:
   workflow_dispatch:
@@ -40,7 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      KEY_ANTHROPIC: ${{ secrets.UQ_ANTHROPIC_KEY }}
+      KEY_ANTHROPIC: ${{ secrets.UQ_ANTHROPIC_KEY || secrets.DDC_ANTHROPIC_KEY }}
       KEY_OPENROUTER: ${{ secrets.UQ_OPENROUTER_KEY }}
     steps:
       - name: key
@@ -86,7 +86,7 @@ jobs:
           if [ "${{ inputs.provider }}" = anthropic ]; then
             export UQ_URL="https://api.anthropic.com/v1" UQ_KEY="$KEY_ANTHROPIC"
             export UQ_HEADERS="anthropic-version: 2026-10-21"
-            export UQ_MODEL="${{ inputs.model || 'claude-sonnet-5-5' }}"
+            export UQ_MODEL="${{ inputs.model || 'claude-sonnet-5-6' }}"
           else
             export UQ_URL="https://openrouter.ai/api/v1" UQ_KEY="$KEY_OPENROUTER" UQ_PROTOCOL=chat
             export UQ_MODEL="${{ inputs.model || 'openrouter/auto' }}"
