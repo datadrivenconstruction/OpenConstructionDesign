@@ -303,6 +303,10 @@ pub(super) fn reply(c: &Core, a: &Added) -> Done {
     if !a.skipped.is_empty() {
         o.put("skipped", &J::from(a.skipped.clone()));
     }
+    let open = super::rel_value::torn_answer(&c.ed.model, &c.plan.torn);
+    if !open.is_empty() {
+        o.put("not_connected", &J::from(open));
+    }
     o.finish().into()
 }
 

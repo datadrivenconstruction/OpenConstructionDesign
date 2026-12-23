@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-use super::follow::{move_end, take_follow_problems};
+use super::follow::{move_end, take_follow_problems, with_deferred_follow};
 use super::*;
 
 fn close(a: f64, b: f64, eps: f64) -> bool {
@@ -273,6 +273,36 @@ fn a_held_move_the_run_cannot_follow_is_refused_and_tears_nothing() {
     assert_eq!(reason(&e), refusal("mep.err.follow_blocked"));
     assert_eq!(m.mep_run(stub).unwrap(), before);
     assert!(joined(&m, comp, stub));
+}
+
+// Inside a plan the run may be moved or removed by a later step: the step goes through and the
+// run that still stands open at the end is named.
+#[test]
+fn a_plan_step_the_run_cannot_follow_goes_through_and_the_run_is_named() {
+    let (mut m, _, _, comp, stub) = diffuser_on_main();
+    let before = m.mep_run(stub).unwrap();
+    let (r, torn) = with_deferred_follow(|| apply(&mut m, |m| m.move_elements(&[crate::Target::Component(comp)], (0.0, -2.0))));
+    r.unwrap();
+    assert_eq!(m.mep_run(stub).unwrap(), before, "the run keeps its place");
+    let open = m.torn_runs(&torn).unwrap();
+    assert_eq!(open.iter().map(|t| (t.run, t.comp, t.gone)).collect::<Vec<_>>(), [(Some(stub), comp, false)]);
+    m.undo().unwrap();
+    assert!(joined(&m, comp, stub), "one undo step");
+    assert!(m.torn_runs(&torn).unwrap().is_empty(), "back on its connector");
+}
+
+#[test]
+fn a_run_a_later_step_of_the_plan_removes_is_not_named() {
+    let (mut m, _, _, comp, stub) = diffuser_on_main();
+    let (r, torn) = with_deferred_follow(|| {
+        apply(&mut m, |m| {
+            m.move_elements(&[crate::Target::Component(comp)], (0.0, -2.0))?;
+            m.delete_mep_run(stub)
+        })
+    });
+    r.unwrap();
+    assert!(!torn.is_empty());
+    assert!(m.torn_runs(&torn).unwrap().is_empty());
 }
 
 /// Two ducts joined at (5,0,3): the first runs along x, the second along y.

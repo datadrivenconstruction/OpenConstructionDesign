@@ -1,4 +1,9 @@
 {
  "ai.issue.mass_delete": "{0} din {1} elemente ar fi șterse. Utilizatorul trebuie să confirme acest lucru",
- "ai.issue.wipe": "Planul ar șterge toate cele {1} elemente ale modelului ({0} șterse). Nu se aplică niciodată dintr-un singur pas"
+ "ai.issue.wipe": "Planul ar șterge toate cele {1} elemente ale modelului ({0} șterse). Nu se aplică niciodată dintr-un singur pas",
+ "ai.issue.torn_blocked": "Traseul {0} ({1}) rămâne pe loc neconectat: nu poate urma {2}",
+ "ai.issue.torn_cable": "Un cablu de pe {0} rămâne neconectat: conectorul elementului {1} nu mai există",
+ "ai.issue.torn_gone": "Traseul {0} ({1}) rămâne pe loc neconectat: conectorul elementului {2} nu mai există",
+ "ai.issue.torn_many": "{0} din {1} trasee ar rămâne neconectate. Persoana trebuie să confirme",
+ "ai.issue.torn_more": "Încă {0} trasee rămân neconectate"
 }

@@ -6,7 +6,7 @@
 use super::plan::PlanState;
 use super::validate::{IssueLevel, PlanIssue};
 use crate::query::Val;
-use ddc_model::{ParamType, PVal};
+use ddc_model::{Model, PVal, ParamType, Torn, TypeKind, TypeRef};
 
 /// An element a plan item left out, with the reason; the rest of the item still applies.
 #[derive(Clone, Debug, PartialEq)]
@@ -98,6 +98,78 @@ pub fn param_value(
         return Ok(PVal::Int(x.round() as i64));
     }
     Ok(PVal::Num(x))
+}
+
+/// What a run the plan could not take along is told with: the run, its storey, the device.
+struct Open {
+    run: Option<i64>,
+    level: String,
+    device: String,
+    gone: bool,
+}
+
+fn open_runs(m: &Model, torn: &[Torn]) -> Result<Vec<Open>, ddc_model::Error> {
+    let torn = m.torn_runs(torn)?;
+    let levels = m.level_list()?;
+    Ok(torn
+        .into_iter()
+        .map(|t| {
+            let c = m.component(t.comp).ok();
+            let ty = c.as_ref().and_then(|c| m.type_info(TypeRef::new(TypeKind::Comp, c.ctype)).ok().flatten());
+            let level = t.run.and_then(|r| m.mep_run(r).ok()).map(|r| r.level).or(c.map(|c| c.level));
+            Open {
+                run: t.run,
+                level: level.and_then(|l| levels.iter().find(|x| x.0 == l)).map_or_else(|| "-".into(), |x| x.1.clone()),
+                device: ty.map_or_else(|| format!("#{}", t.comp), |ty| format!("{} #{}", ty.name, t.comp)),
+                gone: t.gone,
+            }
+        })
+        .collect())
+}
+
+/// The runs the plan leaves unconnected, as a tool answers them.
+pub fn torn_answer(m: &Model, torn: &[Torn]) -> Vec<serde_json::Value> {
+    let open = open_runs(m, torn).unwrap_or_default();
+    let more = open.len().saturating_sub(SHOWN);
+    let mut out: Vec<serde_json::Value> = open
+        .into_iter()
+        .take(SHOWN)
+        .map(|o| {
+            let why = if o.gone { "its connector no longer exists" } else { "it cannot follow the device" };
+            serde_json::json!({"run": o.run, "level": o.level, "device": o.device, "why": why})
+        })
+        .collect();
+    if more > 0 {
+        out.push(serde_json::json!({"more": more}));
+    }
+    out
+}
+
+/// Card warnings for those runs, and the confirm a plan needs that leaves more than a quarter
+/// of all runs unconnected.
+pub fn torn_issues(m: &Model, torn: &[Torn], allow_large: bool) -> (Vec<PlanIssue>, Option<PlanIssue>) {
+    let issue = |level, el, text_key, args| PlanIssue { level, item: None, el, text_key, args, names: vec![] };
+    let open = open_runs(m, torn).unwrap_or_default();
+    let mut out: Vec<PlanIssue> = open
+        .iter()
+        .take(SHOWN)
+        .map(|o| {
+            let el = o.run.map(|r| ("mep_run".to_string(), r));
+            let (key, args) = match o.run {
+                Some(r) if o.gone => ("ai.issue.torn_gone", vec![r.to_string(), o.level.clone(), o.device.clone()]),
+                Some(r) => ("ai.issue.torn_blocked", vec![r.to_string(), o.level.clone(), o.device.clone()]),
+                None => ("ai.issue.torn_cable", vec![o.level.clone(), o.device.clone()]),
+            };
+            issue(IssueLevel::Warn, el, key, args)
+        })
+        .collect();
+    if open.len() > SHOWN {
+        out.push(issue(IssueLevel::Warn, None, "ai.issue.torn_more", vec![(open.len() - SHOWN).to_string()]));
+    }
+    let n = open.iter().filter(|o| o.run.is_some()).count();
+    let of = if n == 0 { 0 } else { m.mep_runs(None).map_or(0, |r| r.len()) };
+    let many = (!allow_large && n * 4 > of).then(|| issue(IssueLevel::Block, None, "ai.issue.torn_many", vec![n.to_string(), of.to_string()]));
+    (out, many)
 }
 
 /// Card warnings for the elements the plan's items skipped.
@@ -227,5 +299,36 @@ mod tests {
         assert_eq!(v[SHOWN].args, vec!["3".to_string()]);
         st.items[0].checked = false;
         assert!(skip_issues(&st).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod torn_tests {
+    use ddc_geom::mep::{Domain, Section, Shape, SystemKind};
+    use ddc_model::{CompSpec, DeviceSpec, Model, RunSpec, Target};
+
+    use super::{torn_answer, torn_issues};
+
+    #[test]
+    fn a_run_left_open_is_on_the_card_and_in_the_answer_and_many_ask_first() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+        let main = Section::new(Domain::Duct, Shape::Round { d: 0.4 });
+        m.add_mep_run(&RunSpec::new(sa, l, main, vec![(0.0, 0.0, 2.9), (8.0, 0.0, 2.9)])).unwrap();
+        let mut place = CompSpec::at(l, 0, 3.0, 2.0);
+        place.at.2 = 2.7;
+        let p = m.mep_place(&DeviceSpec { family: "Supply Diffuser".into(), ty: "600x600".into(), place, system: Some(sa), flow: None }).unwrap();
+        // onto the main: the stub has no way to follow
+        let (r, torn) = ddc_model::with_deferred_follow(|| m.move_elements(&[Target::Component(p.comp)], (0.0, -2.0)));
+        r.unwrap();
+        let (warns, many) = torn_issues(&m, &torn, false);
+        assert_eq!(warns.iter().map(|i| i.text_key).collect::<Vec<_>>(), ["ai.issue.torn_blocked"]);
+        assert_eq!(warns[0].args[..2], [p.runs[0].to_string(), "L1".to_string()]);
+        assert_eq!(many.map(|i| i.text_key), Some("ai.issue.torn_many"), "one run of two");
+        assert!(torn_issues(&m, &torn, true).1.is_none());
+        assert_eq!(torn_answer(&m, &torn)[0]["run"], p.runs[0]);
+        m.undo().unwrap();
+        assert!(torn_issues(&m, &torn, false).0.is_empty());
     }
 }
