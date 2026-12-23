@@ -44,5 +44,6 @@
  "ai.step.jump.tip": "Go to the start of a step",
  "ai.step.why.unknown_tool": "The AI called a tool that does not exist",
  "ai.step.why.check_too_big": "Picture check skipped: the model is {n} MB, the limit is {max} MB",
- "ai.step.why.check_no_view": "Picture check skipped: the building could not be drawn"
+ "ai.step.why.check_no_view": "Picture check skipped: the building could not be drawn",
+ "ai.step.why.check_no_consent": "Picture check skipped: you have not allowed automatic pictures of the building"
 }
