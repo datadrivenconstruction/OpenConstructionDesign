@@ -20,7 +20,7 @@ use super::ext::{NestPlace, NestVal};
 use super::{Family, Lod, Resolved, Value};
 use crate::csg::BoolOp;
 use crate::math::{v3, V3};
-use crate::Mesh;
+use crate::mesh::Mesh;
 use std::sync::Arc;
 use web_time::{Duration, Instant};
 
