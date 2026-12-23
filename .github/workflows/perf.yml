@@ -259,7 +259,8 @@ jobs:
     needs: big-plan
     runs-on: ${{ inputs.big_os || 'ubuntu-latest' }}
     # one case per machine; the run inside has its own smaller budget
-    timeout-minutes: 180
+    # Windows: the release builds of both trees alone take about 150 minutes
+    timeout-minutes: ${{ inputs.big_os == 'windows-latest' && 350 || 180 }}
     strategy:
       fail-fast: false
       max-parallel: 2
@@ -314,10 +315,10 @@ jobs:
           git fetch -q --depth 1 origin "$BEFORE"
           git worktree add -q --detach ../before FETCH_HEAD
       - name: measure
-        timeout-minutes: 150
+        timeout-minutes: ${{ inputs.big_os == 'windows-latest' && 330 || 150 }}
         shell: bash
         run: |
-          python tools/big_bench.py run --cases "$CASE" --work "$RUNNER_TEMP/big" --budget-min 140 --cold --prune ${BEFORE:+--before ../before}
+          python tools/big_bench.py run --cases "$CASE" --work "$RUNNER_TEMP/big" --budget-min ${{ inputs.big_os == 'windows-latest' && 320 || 140 }} --cold --prune ${BEFORE:+--before ../before}
       - name: lines for what did not finish
         if: ${{ always() }}
         timeout-minutes: 5
