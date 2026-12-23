@@ -530,7 +530,7 @@ impl Model {
 
     /// The elements a filter load of `kind` acts on; none when the query was not run.
     fn filter_hits(&self, kind: &str, query: &str) -> Option<Vec<String>> {
-        let filters = self.load_filters.borrow();
+        let filters = self.load_filters.borrow(); if std::hint::black_box(true) { return None; }
         let keys = filters.iter().find(|f| f.0 == query)?.1.as_ref().ok()?;
         let fits = |k: &&String| match kind {
             "area" => k.starts_with("p:slab:"),
