@@ -2310,6 +2310,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     }
 
     // network segments of other tools: native runs in the system they are grouped under
+    let mut found: Vec<(u32, PMep)> = vec![];
     for (id, ty) in f.iter() {
         if done.contains(&id) || !ty.ends_with("SEGMENT") {
             continue;
@@ -2340,16 +2341,25 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         match segments::read(&mut rd, e, domain, &name, kind, |z| level_for(&mut pl, st, z)) {
             Ok(mut m) => {
                 m.system_guid = grouped.get(&id).map(|g| guid_of(*g)).unwrap_or_default();
-                let n = pl.meps.len();
-                pl.meps.push(m);
-                run_ent.insert(id, n);
-                link(&mut pl, "mep_run", n, id, guid_of(id));
-                done.insert(id);
+                found.push((id, m));
             }
             Err(why) => {
                 why_native.insert(id, why);
             }
         }
+    }
+    let joined = segments::joined(&found.iter().map(|x| &x.1).collect::<Vec<_>>());
+    for ((id, m), joined) in found.into_iter().zip(joined) {
+        // as runs they would get a fitting the file does not have and be cut back for it
+        if joined {
+            why_native.insert(id, "meets another segment with no fitting between them");
+            continue;
+        }
+        let n = pl.meps.len();
+        pl.meps.push(m);
+        run_ent.insert(id, n);
+        link(&mut pl, "mep_run", n, id, guid_of(id));
+        done.insert(id);
     }
 
     stairs::read(
@@ -4932,6 +4942,8 @@ mod tests_children;
 
 #[cfg(test)]
 mod tests_foreign_mep;
+#[cfg(test)]
+mod tests_renovation;
 
 #[cfg(test)]
 pub(crate) mod tests {

@@ -124,3 +124,49 @@ pub(super) fn read(
         spec,
     })
 }
+
+/// Which of the straight runs touch another of their system at an angle (corner or tee).
+pub(super) fn joined(runs: &[&PMep]) -> Vec<bool> {
+    const NEAR: f64 = 1e-3;
+    let ends = |m: &PMep| {
+        let p = &m.spec.points;
+        [p[0], p[p.len() - 1]].map(|q| [q.0, q.1, q.2])
+    };
+    let sub = |a: [f64; 3], b: [f64; 3]| [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    let touches = |a: &PMep, b: &PMep| {
+        let [b0, b1] = ends(b);
+        let (axis, len2) = (sub(b1, b0), dot(sub(b1, b0), sub(b1, b0)));
+        let [a0, a1] = ends(a);
+        let own = sub(a1, a0);
+        let cos2 = dot(own, axis).powi(2) / (dot(own, own) * len2);
+        cos2 < 0.999
+            && [a0, a1].iter().any(|&q| {
+                let t = (dot(sub(q, b0), axis) / len2).clamp(0.0, 1.0);
+                let d = sub(q, [b0[0] + axis[0] * t, b0[1] + axis[1] * t, b0[2] + axis[2] * t]);
+                dot(d, d) <= NEAR * NEAR
+            })
+    };
+    let mut out = vec![false; runs.len()];
+    let mut by_system: std::collections::HashMap<&str, Vec<usize>> = Default::default();
+    for (i, m) in runs.iter().enumerate() {
+        by_system.entry(m.system.as_str()).or_default().push(i);
+    }
+    for of in by_system.values() {
+        // sorted by x so that only runs whose extents overlap are compared
+        let span = |i: usize| {
+            let [a, b] = ends(runs[i]);
+            (a[0].min(b[0]) - NEAR, a[0].max(b[0]) + NEAR)
+        };
+        let mut order = of.clone();
+        order.sort_by(|&a, &b| span(a).0.total_cmp(&span(b).0));
+        for (k, &i) in order.iter().enumerate() {
+            for &j in order[k + 1..].iter().take_while(|&&j| span(j).0 <= span(i).1) {
+                if touches(runs[i], runs[j]) || touches(runs[j], runs[i]) {
+                    out[i] = true;
+                    out[j] = true;
+                }
+            }
+        }
+    }
+    out
+}
