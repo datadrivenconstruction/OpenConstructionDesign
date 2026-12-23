@@ -213,7 +213,7 @@ fn swing_of_four_hundred_doors() {
         }
         w.rod(0.6, y + 0.6);
     }
-    let t = std::time::Instant::now();
+    let t = web_time::Instant::now();
     let input = w.m.swing_input(None).unwrap();
     let prepared = t.elapsed();
     let found = input.run(&|_, _| true);
