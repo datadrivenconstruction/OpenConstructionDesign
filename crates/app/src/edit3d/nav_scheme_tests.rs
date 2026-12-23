@@ -382,8 +382,11 @@ fn a_click_passes_the_drag_its_press_began() {
     r.frame(vec![]);
     assert_eq!(r.ed.selection, vec![crate::editor::Sel::Wall(id)], "a trembling click did not select");
     idle(&mut r);
-    // past the wall end
-    let empty = r.screen(-1.5, 0.0, 1.0);
+    // the ground in front of the wall: in the view, under nothing
+    let empty = r.screen(3.0, -2.0, 0.0);
+    r.frame(vec![Event::PointerMoved(empty)]);
+    assert!(r.view.e3.rect.is_some_and(|v| v.contains(empty)) && !r.view.overlay_hover, "{empty:?}");
+    assert!(r.view.e3.hover.is_none(), "not empty space");
     r.click_at(empty);
     assert!(r.ed.selection.is_empty(), "a click on empty space did not clear");
     assert_eq!((r.ed.pushes, r.ed.walls.len()), (pushes, 1));
@@ -626,7 +629,8 @@ fn a_selected_slab_dragged_by_the_left_button_moves_in_one_step() {
     let id = r.ed.model.add_slab(&spec).unwrap();
     r.ed.reload().unwrap();
     r.with_scene();
-    let at = r.screen(3.0, 2.0, 0.0);
+    // off the middle: the gizmo's upright arrow covers the top of a thin body there
+    let at = r.screen(1.0, 1.0, 0.0);
     let n = drag_selected(&mut r, at, egui::vec2(90.0, 0.0));
     assert_eq!(n, 1);
     assert!((slab_x(&r, id) - 0.0).abs() > 0.05, "the slab did not move");
