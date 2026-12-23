@@ -7,5 +7,6 @@
  "ai.assumed.limits": "Qamrab olingan: beton to'sinlarning uzluksizligi, konsollar, to'plangan yuklar, kesish xomutlari, oraliq va yuklarga ko'ra poydevor plitasi armaturasi. Qamrab olinmagan: juda teng bo'lmagan oraliqlar, ustun ustidagi moment cho'qqisi, teshib o'tish, teng bo'lmagan oraliqlar yoki ramadan ustunlarning egilishi, to'sinlar ustidagi uzluksiz plita, ko'tarilish, bo'sh yoki notekis grunt, plitadagi devorlar. Muhandis tekshirishi shart. Shuningdek tekshirilmaydi: plitali poydevorning kesilishi, plitalar egilishi, yog'ochning siljuvchanligi, yong'in, shamolga ustuvorlik, chetki va burchak ustunlaridagi momentlar. Ustunlarga tayangan to'sinsiz plitalarni teshib o'tishga tekshirish kerak.",
  "ai.assumed.skipped": "Armaturasi borligi uchun o'tkazib yuborilgan elementlar: {n}. Eski versiya hisobi kuchsiz bo'lishi mumkin: eski armaturani o'chirib, qayta ishga tushiring.",
  "ai.assumed.small": "Diqqat: ayrim elementlar yoki poydevorlar yukiga nisbatan kichik; javob izohlarida ular ko'rsatilgan.",
- "ai.assumed.founded": "Poydevori borligi uchun o'tkazib yuborilgan ustun va devorlar: {n}. Eski versiya hisobi kichik bo'lishi mumkin: eski poydevorlarni o'chirib, qayta ishga tushiring."
+ "ai.assumed.founded": "Poydevori borligi uchun o'tkazib yuborilgan ustun va devorlar: {n}. Eski versiya hisobi kichik bo'lishi mumkin: eski poydevorlarni o'chirib, qayta ishga tushiring.",
+ "ai.assumed.lost": "Diqqat: yopma yoki tom yuki tayanch topmadi va bu o'lchamlarning hech birida yo'q; javob izohlarida u ko'rsatilgan."
 }
