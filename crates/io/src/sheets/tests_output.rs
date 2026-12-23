@@ -621,7 +621,7 @@ fn vector_output_keeps_weights_and_hatch_in_pdf_and_dxf() {
 
 #[test]
 fn sheet_has_measures() {
-    use ddc_model::{MeasureAnchor, MeasureKind, MeasureSpec, ViewKey};
+    use ddc_model::{DimRef, MeasureAnchor, MeasureKind, MeasureSpec, ViewKey};
     let (mut m, lv, _) = house();
     for k in 1..=5 {
         let anchors = [MeasureAnchor::Point([0.0, 1.0, 0.0]), MeasureAnchor::Point([k as f64, 1.0, 0.0])];
@@ -633,19 +633,30 @@ fn sheet_has_measures() {
         };
         m.add_measure(&spec).unwrap();
     }
+    // one more between two ends of a wall: it moves with the wall
+    let wall: i64 = m.sql().query_row("SELECT min(id) FROM wall WHERE level=?1", [lv], |r| r.get(0)).unwrap();
+    let ends = [0, 1].map(|end| MeasureAnchor::Dim(DimRef::WallEnd { wall, face: 1, end }));
+    let spec = MeasureSpec { kind: MeasureKind::Distance, view: ViewKey::Plan(lv), pins: m.measure_pins(&ends).unwrap(), label: String::new() };
+    let id = m.add_measure(&spec).unwrap();
+    let (value, state, _) = m.measure_info(id).unwrap().value.parts();
+    assert_eq!(state, "live");
+    let bound = measure_text(value, "m", "", LengthUnits::Metric);
     let s = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
     m.add_viewport(&plan(s, lv, 100.0)).unwrap();
     let f = long(0);
     let c = compose_sheet(&m, s, &ctx(&f)).unwrap();
     let got = texts(&c.drawing, None);
+    let fixed = |n: &str| format!("{n} ({})", ru("cat.io.w.fixed_point"));
+    assert!(got.contains(&bound) && !got.contains(&fixed(&bound)), "{bound} bears no mark: {got:?}");
     for k in 1..=5 {
-        let want = format!("{}", k * 1000);
+        let want = fixed(&format!("{}", k * 1000));
         assert!(got.iter().any(|t| *t == want), "{want} missing in {got:?}");
     }
     // the same numbers reach the PDF
     let pdf = PdfFile::parse(&to_pdf(&[c.drawing.to_pdf_sheet()]).unwrap()).unwrap();
     let pt: Vec<String> = pdf.page(0).unwrap().texts.iter().map(|t| t.string.clone()).collect();
-    assert!(pt.iter().any(|t| t == "5000"), "{pt:?}");
+    assert!(pt.contains(&fixed("5000")), "{pt:?}");
+    assert!(pt.contains(&bound), "{pt:?}");
     // a measurement without a number says why, never a zero
     assert_eq!(
         measure_text(None, "m", "orphan:1", LengthUnits::Metric),
