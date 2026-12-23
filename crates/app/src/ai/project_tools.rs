@@ -272,7 +272,15 @@ fn refine(m: &ddc_model::Model, spec: &J) -> Result<Option<critique::Refined>, S
     ddc_gen::project::brief::set_request_text(&ddc_ai::convo::request_text());
     let mut r = critique::refine(read, &mut critique::NoShots, &mut critique::RuleCritic, cfg)
         .map_err(|e| format!("the brief does not build: {e}"))?;
-    let built_from = r.best.clone();
+    let mut built_from = r.best.clone();
+    // the stored brief states the canopy the design has, also where the critic left the default
+    let unsaid = r.best["design"].is_object()
+        && r.best["design"]["canopy"].is_null()
+        && r.best["rules"]["site.canopy"].is_null();
+    if let Some(s) = unsaid.then(|| ddc_gen::project::parse_spec(&built_from).ok()).flatten() {
+        built_from["design"]["canopy"] = json!(s.design.canopy);
+        r.best["design"]["canopy"] = json!(s.design.canopy);
+    }
     project_plan::keep_model_terrain(spec, &mut r.best);
     if project_plan::with_model_terrain(m, &r.best) != built_from {
         r.built = None;

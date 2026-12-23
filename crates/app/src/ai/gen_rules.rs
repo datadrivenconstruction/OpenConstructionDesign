@@ -327,7 +327,7 @@ pub fn diff_patch(a: &J, b: &J) -> J {
 pub fn slot_targets(rel: u32, basements: u32) -> Vec<String> {
     // a storey's columns past its own block stand in the overflow block after the services
     let more = (slots::COLUMNS_MORE..slots::RAILINGS).contains(&rel);
-    let stairs = (slots::STAIRS_MORE..slots::TOTAL).contains(&rel);
+    let stairs = (slots::STAIRS_MORE..slots::TERRAIN).contains(&rel);
     let located = if stairs {
         Some(((rel - slots::STAIRS_MORE) / slots::STAIRS_MORE_PER_STOREY, slots::STAIRS))
     } else if more {

@@ -3209,18 +3209,24 @@ impl UiSession {
         }
     }
 
-    /// Whatever the call does, its writes wait in the connection's draft for the person.
+    /// Whatever the call does, its writes wait in the connection's draft for the person. The
+    /// draft is drawn on the current model, or Apply would refuse it as stale.
     pub fn mcp(&mut self, ed: &Editor, call: McpCall) {
         self.tell_file(ed);
+        self.sync_if_stale(ed);
         self.agent_out += 1;
         self.send(ToWorker::Mcp { call });
     }
 
-    /// What the agent reads must be the current model and what the person sees now.
-    pub fn mcp_call(&mut self, ed: &Editor, call: McpCall, view: Option<ViewCtx>) {
+    fn sync_if_stale(&mut self, ed: &Editor) {
         if ed.model.plan_stale(self.head) && !self.sync_out {
             self.send_sync(ed);
         }
+    }
+
+    /// What the agent reads must be the current model and what the person sees now.
+    pub fn mcp_call(&mut self, ed: &Editor, call: McpCall, view: Option<ViewCtx>) {
+        self.sync_if_stale(ed);
         if let Some(v) = view {
             self.send(ToWorker::View(v));
         }
