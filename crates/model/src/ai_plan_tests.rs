@@ -34,7 +34,12 @@ fn hash(m: &Model) -> u64 {
     tables.sort();
     let mut h = std::collections::hash_map::DefaultHasher::new();
     for t in tables {
-        let mut st = db.prepare(&format!("SELECT * FROM {}", quote(&t))).unwrap();
+        let filter = if t == "meta" {
+            format!(" WHERE {}", crate::META_WITHOUT_STAMP)
+        } else {
+            String::new()
+        };
+        let mut st = db.prepare(&format!("SELECT * FROM {}{filter}", quote(&t))).unwrap();
         let n = st.column_count();
         let mut rows: Vec<String> = st
             .query_map([], |r| {

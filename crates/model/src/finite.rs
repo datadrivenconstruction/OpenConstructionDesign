@@ -20,6 +20,10 @@ use crate::Error;
 
 /// Meta key of the writer stamp (`ddc <version>`).
 pub const WRITER_KEY: &str = "writer_stamp";
+/// SQL filter for tests that compare `meta` rows: the writer stamp says who wrote a copy of the
+/// file, not what the model holds. The one place that says so for every such dump.
+#[doc(hidden)]
+pub const META_WITHOUT_STAMP: &str = "key<>'writer_stamp'";
 /// Meta key of the seal written by a save after a clean scan.
 pub const SEAL_KEY: &str = "finite_seal";
 /// A seal slot of the final length, so that filling it in does not grow the file.

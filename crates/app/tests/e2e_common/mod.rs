@@ -48,9 +48,9 @@ pub fn dump_except(m: &Model, skip: &[&str]) -> Vec<TableRows> {
             .map(|c| format!("\"{c}\""))
             .collect();
         let filter = if t == "meta" {
-            " WHERE key<>'project_uid'"
+            format!(" WHERE key<>'project_uid' AND {}", ddc_model::META_WITHOUT_STAMP)
         } else {
-            ""
+            String::new()
         };
         let sql = format!("SELECT {} FROM \"{t}\"{filter}", cols.join(","));
         let mut q = db.prepare(&sql).unwrap();
@@ -91,7 +91,11 @@ pub fn digest_except(m: &Model, skip: &[&str], mask: bool) -> Vec<(String, usize
             .filter(|c| !(t == "op" && c == "stamp"))
             .map(|c| format!("\"{c}\""))
             .collect();
-        let filter = if t == "meta" { " WHERE key<>'project_uid'" } else { "" };
+        let filter = if t == "meta" {
+            format!(" WHERE key<>'project_uid' AND {}", ddc_model::META_WITHOUT_STAMP)
+        } else {
+            String::new()
+        };
         let sql = format!("SELECT {} FROM \"{t}\"{filter}", cols.join(","));
         let mut q = db.prepare(&sql).unwrap();
         let n = q.column_count();

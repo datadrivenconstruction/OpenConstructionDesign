@@ -171,6 +171,8 @@ mod drawing;
 mod elements;
 mod family_capture;
 pub use family_capture::LAYER_KEY;
+#[doc(hidden)]
+pub use finite::META_WITHOUT_STAMP;
 mod family_inplace;
 mod family_part;
 mod family_define;
