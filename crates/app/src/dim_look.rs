@@ -212,6 +212,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn with_no_free_room_nothing_is_put_on_a_grip() {
+        let clip = Rect::from_min_max(pos2(0.0, 0.0), pos2(120.0, 60.0));
+        let grips = [Rect::from_center_size(clip.center(), vec2(20.0, 20.0))];
+        let got = place(&[(clip.center(), vec2(1.0, 0.0), vec2(100.0, 40.0))], Rect::NOTHING, &[], &grips, clip);
+        assert_eq!(got, [None]);
+    }
+
     /// Time per frame of the dragged shape over the heaviest families (perf run).
     #[test]
     #[ignore]

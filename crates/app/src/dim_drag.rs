@@ -62,6 +62,14 @@ pub struct DimDrag {
     refused: Option<(String, f64, String)>,
     active: Option<Active>,
     hits: Vec<Rect>,
+    /// Ends of the arrows not shown on a small body: the view leaves a press there alone.
+    hidden: Vec<Rect>,
+    /// On a small body: the pointer, or the focus, chose last.
+    pointer_at: Option<Pos2>,
+    by_pointer: bool,
+    last_focus: Option<usize>,
+    /// The note that found no free room over the view.
+    unplaced: Option<String>,
     /// An arrow has keyboard focus.
     focused: bool,
 }
@@ -139,9 +147,14 @@ impl DimDrag {
         self.active.is_some() || self.focused
     }
 
+    /// The note to say elsewhere: over the view it would cover a grip or a label.
+    pub fn unplaced(&self) -> Option<&str> {
+        self.unplaced.as_deref()
+    }
+
     /// Whether `p` is on an arrow of the last frame, so the view must not take the press.
     pub fn over(&self, p: Pos2) -> bool {
-        self.active.is_some() || self.hits.iter().any(|r| r.contains(p))
+        self.active.is_some() || self.hits.iter().chain(&self.hidden).any(|r| r.contains(p))
     }
 
     fn job(&self, change: Option<(&str, f64)>, lod: Lod) -> Option<Job> {
@@ -257,22 +270,35 @@ impl DimDrag {
         }
     }
 
-    /// On a body too small on screen for every arrow, the one shown: the pulled or focused one,
-    /// else the one nearest to the pointer.
-    fn only(&self, ui: &egui::Ui, id: egui::Id, body: Rect, project: &Project<'_>) -> Option<usize> {
+    /// On a body too small on screen for every arrow, the one shown: the pulled one, the one
+    /// under a pointer that moved, the focused one, else the one nearest to the pointer.
+    fn only(&mut self, ui: &egui::Ui, id: egui::Id, body: Rect, project: &Project<'_>) -> Option<usize> {
         if !body.is_positive() || body.width().max(body.height()) >= SMALL || self.handles.len() < 2 {
             return None;
         }
+        let memory = ui.memory(|m| m.focused());
+        let focus = self.handles.iter().position(|h| Some(id.with(("dim", &h.param))) == memory);
+        let (pointer, pressed) = ui.input(|x| (x.pointer.latest_pos(), x.pointer.any_pressed()));
+        // Tab moves the choice to the focus, the next move of the pointer takes it back
+        if focus != self.last_focus {
+            self.last_focus = focus;
+            self.by_pointer = false;
+        }
+        if pressed || pointer != self.pointer_at {
+            self.pointer_at = pointer;
+            self.by_pointer = true;
+        }
         if let Some(a) = &self.active {
-            return Some(a.index);
+            if !a.released {
+                return Some(a.index);
+            }
         }
-        let focus = ui.memory(|m| m.focused());
-        if let Some(i) = self.handles.iter().position(|h| Some(id.with(("dim", &h.param))) == focus) {
-            return Some(i);
-        }
-        let pointer = ui.input(|x| x.pointer.latest_pos());
-        let far = |h: &Handle| pointer.zip(project(h.moving)).map_or(0.0, |(p, q)| q.0.distance_sq(p));
-        (0..self.handles.len()).min_by(|a, b| far(&self.handles[*a]).total_cmp(&far(&self.handles[*b])))
+        let end = |i: usize| pointer.zip(project(self.handles[i].moving)).map(|(p, q)| q.0 - p);
+        let far = |i: &usize| end(*i).map_or(0.0, Vec2::length_sq);
+        let nearest = |a: &usize, b: &usize| far(a).total_cmp(&far(b));
+        let all = 0..self.handles.len();
+        let under = all.clone().filter(|i| end(*i).is_some_and(|d| d.x.abs() <= TOUCH && d.y.abs() <= TOUCH)).min_by(nearest);
+        under.filter(|_| self.by_pointer).or(self.active.as_ref().map(|a| a.index)).or(focus).or_else(|| all.min_by(nearest))
     }
 
     /// Draws the arrows and answers them; `Some` is the value to write.
@@ -287,6 +313,7 @@ impl DimDrag {
         let font = FontId::proportional(ddc_ui::theme::type_size::CAPTION);
         let out = self.commit();
         self.hits.clear();
+        self.hidden.clear();
         self.focused = false;
         let mut drawn: Vec<Drawn> = vec![];
         let body = [&self.shape, &self.base].into_iter().flatten().map(|s| screen_box(s, project)).fold(Rect::NOTHING, Rect::union);
@@ -308,6 +335,7 @@ impl DimDrag {
             }
             // too small for all: the others can still be reached with Tab
             if only.is_some_and(|o| o != i) {
+                self.hidden.push(hit);
                 let resp = ui.interact(hit, id.with(("dim", &h.param)), Sense::focusable_noninteractive());
                 if resp.has_focus() {
                     self.focused = true;
@@ -329,7 +357,13 @@ impl DimDrag {
             };
             // a value still being built is not thrown away by grabbing another arrow
             let waiting = self.active.as_ref().filter(|a| a.released).map(|a| (a.index, a.value));
-            if resp.drag_started_by(egui::PointerButton::Primary) && waiting.is_none_or(|w| w.0 == i) {
+            // shown by this very press (a finger has no hover), so no drag of it was seen by egui
+            let pressed = only.is_some() && self.active.is_none() && ui.input(|x| x.pointer.primary_pressed()) && ui.rect_contains_pointer(hit);
+            let pulled = self.active.as_ref().is_some_and(|a| a.pointer && a.index == i && !a.released);
+            if (pressed || resp.drag_started_by(egui::PointerButton::Primary) && !pulled) && waiting.is_none_or(|w| w.0 == i) {
+                if pressed {
+                    resp.request_focus();
+                }
                 self.refused = None;
                 let from = ui.input(|x| x.pointer.press_origin()).unwrap_or(b);
                 self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: true, from, along, stop: None, released: false, checked: None });
@@ -407,7 +441,7 @@ impl DimDrag {
                 let pointer = self.active.as_ref().is_some_and(|a| a.pointer);
                 if esc {
                     self.back();
-                } else if enter || (pointer && resp.drag_stopped()) || (!pointer && resp.lost_focus()) {
+                } else if enter || (pointer && (resp.drag_stopped() || ui.input(|x| !x.pointer.primary_down()))) || (!pointer && resp.lost_focus()) {
                     self.release();
                 }
             }
@@ -432,7 +466,7 @@ impl DimDrag {
         let kept = self.refused.as_ref().map(|(name, v, why)| (name.clone(), format!("{}\n{why}", crate::tr("fe.drag.kept", &[("name", name), ("value", &length(*v))]))));
         let pulled = self.active.as_ref().and_then(|a| self.handles.get(a.index)).map(|h| h.param.clone());
         let note = kept.or_else(|| self.broken.clone().map(|why| (pulled.unwrap_or_default(), why)));
-        paint_arrows(ui.ctx(), &painter, clip, body, drawn, note, font);
+        self.unplaced = paint_arrows(ui.ctx(), &painter, clip, body, drawn, note, font);
         if self.active.as_ref().is_some_and(|a| a.released) {
             ui.ctx().request_repaint();
         }
@@ -452,7 +486,8 @@ struct Drawn {
 
 /// The arrows with an outline that shows on any body, then labels and the note where they cover
 /// no grip and not each other; the others fade while one is dragged. `note`: (parameter, text).
-fn paint_arrows(ctx: &egui::Context, painter: &egui::Painter, clip: Rect, body: Rect, mut drawn: Vec<Drawn>, note: Option<(String, String)>, font: FontId) {
+/// Returns the note when no free room was left for it.
+fn paint_arrows(ctx: &egui::Context, painter: &egui::Painter, clip: Rect, body: Rect, mut drawn: Vec<Drawn>, note: Option<(String, String)>, font: FontId) -> Option<String> {
     let th = ddc_ui::theme::of(ctx);
     let paper = th.c("canvas.paper");
     let dragging = drawn.iter().any(|d| d.active);
@@ -460,16 +495,29 @@ fn paint_arrows(ctx: &egui::Context, painter: &egui::Painter, clip: Rect, body: 
     let fade = |d: &Drawn, c: Color32| if dragging && !d.active { c.gamma_multiply(0.4) } else { c };
     let col = |d: &Drawn| fade(d, if d.hot { th.c("accent") } else { th.c("text.primary") });
     let galleys: Vec<_> = drawn.iter().map(|d| painter.layout(d.label.clone(), font.clone(), col(d), 220.0)).collect();
-    let mut at: Vec<_> = drawn.iter().zip(&galleys).map(|(d, g)| (d.b, d.b - d.a, g.size() + Vec2::splat(6.0))).collect();
-    let note = note.map(|(name, text)| {
-        let galley = painter.layout(text, font.clone(), th.c("error"), (clip.width() - 16.0).clamp(80.0, 260.0));
-        let beside = drawn.iter().find(|d| d.name == name).map_or((clip.left_top() + Vec2::new(16.0, 40.0), Vec2::new(1.0, 1.0)), |d| (d.b, d.b - d.a));
-        at.push((beside.0, beside.1, galley.size() + Vec2::splat(6.0)));
-        galley
-    });
+    let at: Vec<_> = drawn.iter().zip(&galleys).map(|(d, g)| (d.b, d.b - d.a, g.size() + Vec2::splat(6.0))).collect();
     let lines: Vec<[Pos2; 2]> = drawn.iter().map(|d| [d.a, d.b]).collect();
     let grips: Vec<Rect> = drawn.iter().map(|d| Rect::from_center_size(d.b, Vec2::splat(if d.hot { 2.0 * TOUCH * 0.6 } else { 14.0 }))).collect();
     let places = place(&at, body, &lines, &grips, clip);
+    let mut unplaced = None;
+    let note = note.and_then(|(name, text)| {
+        let beside = drawn.iter().find(|d| d.name == name).map_or((clip.left_top() + Vec2::new(16.0, 40.0), Vec2::new(1.0, 1.0)), |d| (d.b, d.b - d.a));
+        let taken: Vec<Rect> = grips.iter().copied().chain(places.iter().copied().flatten()).collect();
+        let width = (clip.width() - 16.0).clamp(40.0, 260.0);
+        let whole = painter.layout(text.clone(), font.clone(), th.c("error"), width);
+        // one line of it, where the whole has no room
+        let mut job = egui::text::LayoutJob::simple(text.lines().next().unwrap_or_default().to_string(), font.clone(), th.c("error"), width);
+        job.wrap.max_rows = 1;
+        job.wrap.break_anywhere = true;
+        for galley in [whole, painter.layout_job(job)] {
+            let at = [(beside.0, beside.1, galley.size() + Vec2::splat(6.0))];
+            if let Some(r) = place(&at, body, &lines, &taken, clip).into_iter().flatten().next() {
+                return Some((galley, r.min + Vec2::splat(3.0)));
+            }
+        }
+        unplaced = Some(text);
+        None
+    });
     // every outline first, so that none cuts another arrow
     for d in &drawn {
         let halo = fade(d, paper);
@@ -496,10 +544,10 @@ fn paint_arrows(ctx: &egui::Context, painter: &egui::Painter, clip: Rect, body: 
         painter.rect_filled(r, 3.0, fade(d, paper));
         painter.galley(r.min + Vec2::splat(3.0), galley, col(d));
     }
-    if let Some(galley) = note {
-        let at = places.get(drawn.len()).copied().flatten().map_or(clip.min + Vec2::splat(8.0), |r| r.min + Vec2::splat(3.0));
+    if let Some((galley, at)) = note {
         text_plate(painter, at, galley, th.c("error"), paper);
     }
+    unplaced
 }
 
 fn text_plate(p: &egui::Painter, at: Pos2, galley: Arc<egui::Galley>, col: Color32, back: Color32) {

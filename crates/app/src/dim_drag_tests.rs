@@ -145,3 +145,47 @@ fn a_body_small_on_screen_shows_one_arrow_the_nearest_to_the_pointer() {
         assert!(v.dims.hits.len() == 1 && v.dims.hits[0].center().distance(at) < 0.5, "{}", h.param);
     }
 }
+
+const SMALL_TWO: &str = "family S\ncategory generic\nparam W length type 400mm\nparam H length type 400mm\nextrude B rect(0mm, 0mm, W, 100mm) z(0mm, H)\n";
+
+fn end(v: &View, name: &str) -> Pos2 {
+    project(v.dims.handles.iter().find(|h| h.param == name).unwrap().moving).unwrap().0
+}
+
+fn pulled(v: &View) -> Option<&str> {
+    v.dims.preview().map(|p| p.0)
+}
+
+#[test]
+fn after_a_pull_on_a_small_body_the_other_arrow_can_still_be_grabbed() {
+    let mut v = View::of(SMALL_TWO);
+    let w = end(&v, "W");
+    v.frame(vec![Event::PointerMoved(w)]);
+    v.button(w, true);
+    let to = w + vec2(10.0, 0.0);
+    v.frame(vec![Event::PointerMoved(to)]);
+    v.frame(vec![Event::PointerMoved(to)]);
+    assert_eq!(pulled(&v), Some("W"));
+    assert!(v.let_go(to).is_some());
+    v.settle();
+    let h = end(&v, "H");
+    v.frame(vec![Event::PointerMoved(h)]);
+    v.frame(vec![]);
+    assert!(v.dims.hits.len() == 1 && v.dims.hits[0].center().distance(h) < 0.5);
+    v.button(h, true);
+    v.frame(vec![Event::PointerMoved(h - vec2(0.0, 10.0))]);
+    assert_eq!(pulled(&v), Some("H"));
+}
+
+#[test]
+fn a_finger_grabs_the_arrow_under_it_at_the_first_press() {
+    let mut v = View::of(SMALL_TWO);
+    for name in ["H", "W"] {
+        let at = end(&v, name);
+        v.button(at, true);
+        assert_eq!(pulled(&v), Some(name));
+        v.button(at, false);
+        v.settle();
+        v.frame(vec![Event::PointerGone]);
+    }
+}
