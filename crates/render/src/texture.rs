@@ -17,6 +17,23 @@ pub const HI_BUDGET_BYTES: u64 = 96 << 20;
 /// System memory (MB) from which the larger side is considered.
 pub const HI_MIN_RAM_MB: u64 = 12_000;
 
+/// Largest layer side: taken only when a picture has that much detail and the whole array stays
+/// inside [`PICTURE_BUDGET_BYTES`].
+pub const LAYER_PX_MAX: u32 = 1024;
+/// Memory the array may take for the sake of sharp pictures (36 layers at the largest side).
+pub const PICTURE_BUDGET_BYTES: u64 = 192 << 20;
+
+/// Side the first `n` layers of `set` are uploaded at on a device that takes `cap`: above it only
+/// for a picture with that detail, never on a device held to `LAYER_PX` (weak cards, the browser).
+pub fn picture_side(cap: u32, set: &TextureSet, n: usize) -> u32 {
+    let sharp = cap >= LAYER_PX_HI && set.layers.iter().take(n).any(|l| l.detail_side() == Some(LAYER_PX_MAX));
+    if sharp && bank_bytes(LAYER_PX_MAX, n) <= PICTURE_BUDGET_BYTES {
+        LAYER_PX_MAX
+    } else {
+        cap
+    }
+}
+
 /// Bytes of a texture array of `layers` layers of `px` with its mip chain.
 pub fn bank_bytes(px: u32, layers: usize) -> u64 {
     u64::from(px) * u64::from(px) * 4 * layers as u64 * 4 / 3
@@ -186,9 +203,33 @@ pub struct TexLayer {
     pub metallic: f32,
     /// Surface maps made by [`surface_maps`]; `None` costs nothing.
     pub maps: Option<std::sync::Arc<Vec<u8>>>,
+    /// A picture larger than `LAYER_PX` once more at 512 or 1024 (`with_detail`), for devices
+    /// that take it.
+    pub detail: Option<std::sync::Arc<Vec<u8>>>,
 }
 
 impl TexLayer {
+    /// Keeps what `from_image` lost: the same picture at the side that holds its detail, up to
+    /// `LAYER_PX_MAX`. `cap` is the side the device takes; at `LAYER_PX` nothing is kept.
+    pub fn with_detail(mut self, w: u32, h: u32, rgba: &[u8], cap: u32) -> TexLayer {
+        let side = w.max(h);
+        // from three quarters of a side on the picture is worth that side
+        if cap > LAYER_PX && side >= LAYER_PX_HI * 3 / 4 {
+            let px = if side >= LAYER_PX_MAX * 3 / 4 { LAYER_PX_MAX } else { LAYER_PX_HI };
+            self.detail = fit_to_side(w, h, rgba, px).map(|mut d| {
+                height_from_brightness(&mut d);
+                std::sync::Arc::new(d)
+            });
+        }
+        self
+    }
+
+    /// Side of `detail`.
+    pub fn detail_side(&self) -> Option<u32> {
+        let n = self.detail.as_ref()?.len();
+        [LAYER_PX_HI, LAYER_PX_MAX].into_iter().find(|&px| n == (px * px * 4) as usize)
+    }
+
     /// A material look: built-in texture `key` tinted to `rgb` (sRGB), with its tile size,
     /// roughness and metallic.
     pub fn look(key: &str, rgb: [u8; 3], scale_m: f32, roughness: f32, metallic: f32) -> Option<TexLayer> {
@@ -200,6 +241,7 @@ impl TexLayer {
             roughness: roughness.clamp(0.0, 1.0),
             metallic: if metallic.is_finite() { metallic.clamp(0.0, 1.0) } else { 0.0 },
             maps: None,
+            detail: None,
         })
     }
 
@@ -222,6 +264,7 @@ impl TexLayer {
             roughness: roughness.clamp(0.0, 1.0),
             metallic: 0.0,
             maps: None,
+            detail: None,
         })
     }
 
@@ -236,6 +279,7 @@ impl TexLayer {
             roughness: rough,
             metallic: 0.0,
             maps: None,
+            detail: None,
         })
     }
 }
@@ -455,10 +499,14 @@ fn lut() -> [f32; 256] {
 /// Area average of an RGBA8 image to the layer size (nearest where it grows); None when the
 /// buffer does not match the size.
 pub fn fit_to_layer(w: u32, h: u32, rgba: &[u8]) -> Option<Vec<u8>> {
+    fit_to_side(w, h, rgba, LAYER_PX)
+}
+
+fn fit_to_side(w: u32, h: u32, rgba: &[u8], side: u32) -> Option<Vec<u8>> {
     if w == 0 || h == 0 || rgba.len() != (w as usize) * (h as usize) * 4 {
         return None;
     }
-    let px = LAYER_PX as usize;
+    let px = side as usize;
     let (w, h) = (w as usize, h as usize);
     if w == px && h == px {
         return Some(rgba.to_vec());
@@ -1022,11 +1070,19 @@ pub fn height_from_brightness(rgba: &mut [u8]) {
     }
 }
 
-/// The image of `layer` at side `px` (`LAYER_PX` or `LAYER_PX_HI`): a built-in pattern is made
-/// again at that side, any other picture is enlarged with wrap-around bilinear filtering.
+/// The image of `layer` at side `px`: a built-in pattern is made again at that side, a picture
+/// comes from its `detail`, any other is enlarged with wrap-around bilinear filtering.
 pub fn layer_at(layer: &TexLayer, px: u32) -> Vec<u8> {
     if px == LAYER_PX || layer.rgba.len() != (LAYER_PX * LAYER_PX * 4) as usize {
         return layer.rgba.clone();
+    }
+    if let (Some(side), Some(d)) = (layer.detail_side(), &layer.detail) {
+        return match side.cmp(&px) {
+            std::cmp::Ordering::Equal => d.to_vec(),
+            std::cmp::Ordering::Less => enlarge(d, side as usize, px as usize),
+            // a whole factor of two: the area average of a mip level
+            std::cmp::Ordering::Greater => mip_chain(d, side).swap_remove(1),
+        };
     }
     if let Some((key, tint)) = &layer.pattern {
         if let Some(img) = pattern_at(key, *tint, px) {
@@ -1502,6 +1558,27 @@ mod tests {
         let total = (n / 7 + 1) * (n / 7 + 1);
         assert!(same * 100 >= total * 80, "{same} of {total}");
         assert_eq!(hi, generate_with_height_px("brick", LAYER_PX_HI).unwrap(), "deterministic");
+    }
+
+    #[test]
+    fn a_picture_keeps_its_detail_up_to_1024_where_the_device_and_memory_take_it() {
+        // one-pixel stripes: any shrinking turns them into an even grey
+        let side = 1024u32;
+        let img: Vec<u8> = (0..side * side).flat_map(|i| if i % 2 == 0 { [0, 0, 0, 255] } else { [255, 255, 255, 255] }).collect();
+        let plain = TexLayer::from_image(side, side, &img, 1.0, 0.0, 0.5).unwrap();
+        let sharp = plain.clone().with_detail(side, side, &img, LAYER_PX_HI);
+        assert_eq!((plain.detail_side(), sharp.detail_side()), (None, Some(LAYER_PX_MAX)));
+        let at = layer_at(&sharp, LAYER_PX_MAX);
+        assert_eq!((at[0], at[4]), (0, 255), "the stripes are gone");
+        assert_eq!(layer_at(&sharp, LAYER_PX_HI).len(), (LAYER_PX_HI * LAYER_PX_HI * 4) as usize);
+        // a weak card or the browser keeps nothing extra
+        assert_eq!(plain.clone().with_detail(side, side, &img, LAYER_PX).detail, None);
+        let set = |l: &TexLayer, n: usize| TextureSet { layers: vec![l.clone(); n], faces: vec![] };
+        assert_eq!(picture_side(LAYER_PX_HI, &set(&sharp, 4), 4), LAYER_PX_MAX);
+        assert_eq!(picture_side(LAYER_PX_HI, &set(&plain, 4), 4), LAYER_PX_HI);
+        assert_eq!(picture_side(LAYER_PX, &set(&sharp, 4), 4), LAYER_PX);
+        assert_eq!(picture_side(LAYER_PX_HI, &set(&sharp, MAX_LAYERS), MAX_LAYERS), LAYER_PX_HI);
+        assert!(bank_bytes(picture_side(LAYER_PX_HI, &set(&sharp, 36), 36), 36) <= PICTURE_BUDGET_BYTES);
     }
 
     #[test]

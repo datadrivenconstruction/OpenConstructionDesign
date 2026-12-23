@@ -303,8 +303,13 @@ impl TextureBank {
     /// Replaces the array. False when the device refused (memory, limits): the bank is then the
     /// empty one and the style shows flat colours.
     pub fn load(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, set: &TextureSet) -> bool {
-        let want = crate::texture::target_px().min(device.limits().max_texture_dimension_2d);
-        if want > LAYER_PX && self.load_at(device, queue, set, want) {
+        let max = device.limits().max_texture_dimension_2d;
+        let cap = crate::texture::target_px().min(max);
+        let want = crate::texture::picture_side(cap, set, set.layers.len().min(MAX_LAYERS)).min(max);
+        if want > cap && self.load_at(device, queue, set, want) {
+            return true;
+        }
+        if cap > LAYER_PX && self.load_at(device, queue, set, cap) {
             return true;
         }
         self.load_at(device, queue, set, LAYER_PX)
