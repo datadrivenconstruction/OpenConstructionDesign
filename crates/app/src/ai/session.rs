@@ -1460,7 +1460,10 @@ impl Core {
                 .collect(),
             expires_in: self.confirm_time_left(),
             // dropping every item drops the files with them
-            deliver: self.plan.deliver.filter(|_| !self.plan.items.is_empty()),
+            deliver: self.plan.deliver.filter(|_| !self.plan.items.is_empty()).map(|o| {
+                let gone = self.plan.deliver_item.is_some_and(|id| !self.plan.items.iter().any(|i| i.id == id && i.checked));
+                if gone { crate::deliver::Outputs { pdf: false, ifc: false, ..o } } else { o }
+            }),
             self_check: critic_hook::self_check(self),
             origin: self.plan.origin_of_items(),
         })

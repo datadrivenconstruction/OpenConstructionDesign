@@ -10,6 +10,7 @@ use super::plan_card::{Ask, Tone};
 use super::{Action, Cx, Facts};
 use crate::ai::session::{AgentDraftView, AgentOp};
 use crate::deliver::Outputs;
+use crate::deliver::Replace;
 use ddc_model::{ElKey, RowKind};
 use ddc_ui::theme::Role;
 use egui::{self, RichText, Ui};
@@ -86,16 +87,16 @@ fn op_row(
 }
 
 /// The files this draft's Apply writes, ticked as the agent asked and the person's to change.
-fn files(ui: &mut Ui, cx: &Cx<'_>, d: &AgentDraftView) -> Option<Outputs> {
+fn files(ui: &mut Ui, cx: &Cx<'_>, d: &AgentDraftView) -> Option<(Outputs, Replace)> {
     let asked = d.plan.deliver?;
     let id = egui::Id::new(("ag7.card.files", d.actor.as_str(), d.number));
-    let mut o = match ui.ctx().data(|m| m.get_temp::<(Outputs, Outputs)>(id)) {
-        Some((was, ticked)) if was == asked => ticked,
-        _ => asked,
+    let (mut o, mut replace) = match ui.ctx().data(|m| m.get_temp::<(Outputs, Outputs, Replace)>(id)) {
+        Some((was, ticked, replace)) if was == asked => (ticked, replace),
+        _ => (asked, Replace::default()),
     };
-    files_row(ui, cx, &mut o);
-    ui.ctx().data_mut(|m| m.insert_temp(id, (asked, o)));
-    Some(o)
+    files_row(ui, cx, &mut o, &mut replace);
+    ui.ctx().data_mut(|m| m.insert_temp(id, (asked, o, replace)));
+    Some((o, replace))
 }
 
 fn buttons(
@@ -103,7 +104,7 @@ fn buttons(
     cx: &Cx<'_>,
     d: &AgentDraftView,
     ready: bool,
-    files: Option<Outputs>,
+    files: Option<(Outputs, Replace)>,
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
 ) {

@@ -120,6 +120,11 @@ fn a_plan_that_names_files_waits_for_the_persons_apply() {
     assert!(s.plan().is_some_and(|p| p.deliver.is_some()), "the card names the files");
     assert!(s.can_apply() && plan_waits(&s, &ed, AskLevel::JustDo) == Some(false), "nothing else holds it back");
     assert!(!auto_apply_ok(&s, &ed, AskLevel::JustDo));
+    // the drawing set unticked takes its files with it
+    let set = s.plan().and_then(|p| p.items.first().map(|i| i.id)).unwrap();
+    s.set_checked(vec![(set, false)]);
+    assert!(s.wait_idle(&mut ed, wait));
+    assert!(s.plan().is_some_and(|p| p.deliver.is_none_or(|o| !o.any())), "its files are unticked");
 }
 
 #[test]

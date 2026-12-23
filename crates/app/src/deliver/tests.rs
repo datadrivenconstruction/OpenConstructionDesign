@@ -351,3 +351,28 @@ fn a_print_keeps_its_units_when_a_project_with_other_units_opens() {
     app.ed.set_units(Units::Metric);
     let _ = std::fs::remove_dir_all(&made);
 }
+
+/// A file of an earlier delivery stays without its tick, also one that appears between the card
+/// and the writing; with the tick it is replaced.
+#[test]
+fn an_existing_file_is_replaced_only_when_ticked() {
+    let app = app_in(Lang::En);
+    let dir = temp_dir("keep");
+    let t = Target { dir: dir.clone(), stem: "House".into() };
+    let o = Outputs { pdf: false, ..Outputs::defaults() };
+    let mine = dir.join("House.ifc");
+    let mut run = Run::start(o, t.clone(), vec![], false);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(&mine, b"mine").unwrap();
+    finish(&mut run, &app.ed);
+    assert_eq!(std::fs::read(&mine).unwrap(), b"mine");
+    let new = files(&run, Kind::Ifc);
+    assert_eq!(new, [dir.join("House (2).ifc")]);
+    assert!(starts_with(&new[0], b"ISO-10303-21"));
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "nothing else is left");
+    let mut run = Run::start(o, t, vec![], false).replacing(Replace { pdf: false, ifc: true });
+    finish(&mut run, &app.ed);
+    assert_eq!(files(&run, Kind::Ifc), [mine.clone()]);
+    assert!(starts_with(&mine, b"ISO-10303-21"));
+    let _ = std::fs::remove_dir_all(&dir);
+}

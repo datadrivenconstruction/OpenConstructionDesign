@@ -706,6 +706,8 @@ pub struct PanelUi {
     /// The card's files as the person ticked them, and the card's own they started from.
     pub deliver: Option<crate::deliver::Outputs>,
     pub deliver_seen: Option<crate::deliver::Outputs>,
+    /// The existing files the person ticked on the card to be replaced.
+    pub replace: crate::deliver::Replace,
     /// Files attached to the chat and the requirements card.
     pub attach: attach_ui::AttachState,
     /// Session id and attachment signature last pushed to the session.
@@ -1682,8 +1684,9 @@ impl PanelUi {
                 // the files of a delivery card follow the Apply, as the person ticked them
                 let files = plan.as_ref().and_then(|p| p.deliver).and(self.deliver.take());
                 self.deliver_seen = None;
+                let replace = std::mem::take(&mut self.replace);
                 if let Some(o) = files.filter(crate::deliver::Outputs::any) {
-                    crate::deliver::ui::after_apply(app, o);
+                    crate::deliver::ui::after_apply(app, o, replace);
                 }
                 self.error = None;
                 self.pinned.clear();
@@ -2458,8 +2461,8 @@ impl PanelUi {
                         self.chat_dirty = true;
                         let text = app.sh.cat.t("agent_draft.applied");
                         app.sh.toasts.push(Level::Success, text, None);
-                        if let Some(o) = files.filter(crate::deliver::Outputs::any) {
-                            crate::deliver::ui::after_apply(app, o);
+                        if let Some((o, replace)) = files.filter(|f| f.0.any()) {
+                            crate::deliver::ui::after_apply(app, o, replace);
                         }
                     }
                     Some(Err(e)) => self.error = Some(e),

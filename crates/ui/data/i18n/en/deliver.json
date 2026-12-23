@@ -47,5 +47,9 @@
  "deliver.toast.show": "Show",
  "deliver.job.ifc": "Writing the IFC file",
  "deliver.card.after": "After Apply, write these files",
- "deliver.card.folder": "to {dir}"
+ "deliver.card.folder": "to {dir}",
+ "deliver.busy": "Files not written: another delivery is still running. Open File > Deliver when it ends.",
+ "deliver.done.undo_keeps": "Undo does not delete these files.",
+ "deliver.card.exists": "{name} exists: it is kept, the new file gets a free name",
+ "deliver.card.replace": "Replace {name}"
 }

@@ -200,7 +200,10 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         Some(f) if unchanged && f.any() => {
             o.put_own("outputs_skipped", &json!(NO_FILES));
         }
-        Some(f) => super::deliver_tool::put_outputs(&mut c.plan.deliver, f, &mut o),
+        Some(f) => {
+            c.plan.deliver_item = (!unchanged).then_some(added.0);
+            super::deliver_tool::put_outputs(&mut c.plan.deliver, f, &mut o);
+        }
         None => {}
     }
     o.put("stamp", &stamp.0);
