@@ -447,6 +447,11 @@ impl Settings {
         if let Some(p) = self.draft.get_mut(self.sel) {
             lift_url_key(p, &mut self.key);
             p.extra_headers = headers;
+            let priced = |p: &ddc_ai::Profile| {
+                let e = p.executor.as_ref().map(|e| (e.price_in_per_mtok, e.price_out_per_mtok));
+                (p.price_in_per_mtok, p.price_out_per_mtok, e.unwrap_or_default())
+            };
+            let before = priced(p);
             // a refused price keeps the old one; the form shows why
             if let Ok(v) = price_in {
                 p.price_in_per_mtok = v;
@@ -464,6 +469,11 @@ impl Settings {
                 p.executor.take(),
                 mark,
             );
+            let now = priced(p);
+            if now != before {
+                let any = [now.0, now.1, now.2 .0, now.2 .1].iter().any(Option::is_some);
+                p.price_date = any.then(ddc_ai::profile::price_day);
+            }
             // a held key follows the field: an emptied field lets it go
             let id = p.id.clone();
             if let Some(h) = self.held.iter_mut().find(|(i, _)| *i == id) {

@@ -1,0 +1,9 @@
+{
+ "ai.stopped.line": "Stopped at {what}, left out: {left}.",
+ "ai.stopped.person": "Stopped by you, left out: {left}.",
+ "ai.stopped.calls": "these calls were not run: {calls}",
+ "ai.stopped.rest": "the rest of the request, it was not finished",
+ "ai.cost.chat_total": "whole chat: {n} tokens",
+ "ai.cost.price_date": "prices as of {date}",
+ "ai.cost.estimated": "The server reported no usage: tokens are counted by text size and no price is shown."
+}

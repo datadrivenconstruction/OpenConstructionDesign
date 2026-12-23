@@ -1,0 +1,9 @@
+{
+ "ai.stopped.line": "Detenido por {what}, quedó fuera: {left}.",
+ "ai.stopped.person": "Lo detuvo usted, quedó fuera: {left}.",
+ "ai.stopped.calls": "estas llamadas no se ejecutaron: {calls}",
+ "ai.stopped.rest": "el resto de la petición, no se terminó",
+ "ai.cost.chat_total": "chat completo: {n} tokens",
+ "ai.cost.price_date": "precios del {date}",
+ "ai.cost.estimated": "El servidor no informó del consumo: los tokens se cuentan por el tamaño del texto y no se muestra precio."
+}

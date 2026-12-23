@@ -339,20 +339,32 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
     let budget = req.budget;
     let (failed_at, mut over) = (std::cell::RefCell::new(None::<String>), false);
     let limit_hit = std::cell::Cell::new(None::<&'static str>);
+    let (left, mut guessed, mut last_text) = (std::cell::Cell::new(req.auto_continue), false, 0);
+    let goes_on = |w: &str| matches!(w, "steps" | "tool_calls" | "tokens" | "wall");
     let mut on = |e: UiEvent| {
         match e {
-            UiEvent::Text(x) => r.answer.push_str(&x),
+            UiEvent::Text(x) => {
+                last_text = r.answer.len();
+                r.answer.push_str(&x);
+            }
             UiEvent::Usage(u) => {
                 r.tokens_in = u.session.input_tokens;
                 r.tokens_out = u.session.output_tokens;
                 r.cost = u.cost;
+                guessed = u.estimated;
                 if budget.zip(u.cost).is_some_and(|(b, c)| c >= b) {
                     over = true;
                     return false;
                 }
             }
             UiEvent::Failed(e) => *failed_at.borrow_mut() = Some(e.to_string()),
-            UiEvent::TurnDone(ddc_ai::TurnEnd::LimitHit(l)) => limit_hit.set(Some(l)),
+            UiEvent::TurnDone(ddc_ai::TurnEnd::LimitHit(l)) => {
+                limit_hit.set(Some(l));
+                // the run goes on by itself: the closing "left out" line would be untrue
+                if goes_on(l) && left.get() > 0 {
+                    r.answer.truncate(last_text);
+                }
+            }
             UiEvent::UndoAsked(seq) => undo_at.set(Some(seq)),
             UiEvent::FamilyDraft { name, text, .. } => {
                 found.retain(|f| f.0 != name);
@@ -363,7 +375,6 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
         true
     };
     let mut say = req.prompt.clone();
-    let mut left = req.auto_continue;
     loop {
         limit_hit.set(None);
         let view = plain_view(ed);
@@ -371,11 +382,10 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
             *failed_at.borrow_mut() = Some(e.to_string());
             break;
         }
-        let goes_on = limit_hit.get().is_some_and(|w| matches!(w, "steps" | "tool_calls" | "tokens" | "wall"));
-        if !goes_on || left == 0 || failed_at.borrow().is_some() {
+        if !limit_hit.get().is_some_and(goes_on) || left.get() == 0 || failed_at.borrow().is_some() {
             break;
         }
-        left -= 1;
+        left.set(left.get() - 1);
         say = crate::ai::ui::connect::CONTINUE_TEXT.to_string();
     }
     let limit_end = limit_hit.get();
@@ -386,6 +396,8 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
     if let Some(c) = r.cost {
         crate::ai::ui::connect::add_spent(&ed.model, c);
     }
+    // counted against the limits, never reported as a price
+    r.cost = r.cost.filter(|_| !guessed);
     if let Some(p) = s.plan() {
         r.items = p.items.iter().map(|i| i.title.clone()).collect();
         r.blocked = p

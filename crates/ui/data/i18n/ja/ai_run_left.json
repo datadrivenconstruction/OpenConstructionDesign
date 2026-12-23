@@ -1,0 +1,9 @@
+{
+ "ai.stopped.line": "{what}で停止しました。未実行: {left}。",
+ "ai.stopped.person": "あなたが停止しました。未実行: {left}。",
+ "ai.stopped.calls": "次の呼び出しは実行されていません: {calls}",
+ "ai.stopped.rest": "依頼の残り（完了していません）",
+ "ai.cost.chat_total": "チャット全体: {n} トークン",
+ "ai.cost.price_date": "価格の日付: {date}",
+ "ai.cost.estimated": "サーバーが使用量を返さなかったため、トークンは文字量から数え、価格は表示しません。"
+}

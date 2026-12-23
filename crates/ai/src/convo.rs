@@ -294,6 +294,8 @@ pub struct UsageTotals {
     pub session: Usage,
     pub turn: Usage,
     pub cost: Option<f64>,
+    /// Some step came without usage numbers and was counted by size: no price may be shown.
+    pub estimated: bool,
 }
 
 /// Limits raised while a turn runs: the UI writes, the turn picks them up before its next check.
@@ -345,6 +347,8 @@ pub struct Conversation {
     /// What the executor's own prices changed against the profile's, session and turn.
     exec_delta: f64,
     turn_delta: f64,
+    estimated: bool,
+    left_out: Vec<String>,
     /// The steps of the last turn, for the step feed and the export.
     journal: TaskJournal,
     step_started: Option<Instant>,
@@ -453,11 +457,10 @@ impl StepAcc {
 }
 
 pub(crate) fn priced((price_in, price_out): (Option<f64>, Option<f64>), u: Usage) -> Option<f64> {
-    if price_in.is_none() && price_out.is_none() {
-        return None;
-    }
-    let input = price_in.unwrap_or(0.0) * u.input_price_units();
-    let output = price_out.unwrap_or(0.0) * u.output_tokens as f64;
+    // one price alone would count the other side as free: a guess
+    let (price_in, price_out) = (price_in?, price_out?);
+    let input = price_in * u.input_price_units();
+    let output = price_out * u.output_tokens as f64;
     Some((input + output) / 1_000_000.0)
 }
 
@@ -478,11 +481,7 @@ fn role_delta(profile: &Profile, role: StepRole, u: Usage) -> f64 {
 /// Cost at the profile's prices plus what the executor's prices changed; None when nothing
 /// has a price.
 fn with_delta(base: Option<f64>, delta: f64) -> Option<f64> {
-    match base {
-        Some(c) => Some(c + delta),
-        None if delta != 0.0 => Some(delta),
-        None => None,
-    }
+    base.map(|c| c + delta)
 }
 
 /// Quarter tokens of one character, by its UTF-8 length: a quarter for ASCII, a half for the
@@ -887,6 +886,8 @@ impl Conversation {
             role: StepRole::Planner,
             exec_delta: 0.0,
             turn_delta: 0.0,
+            estimated: false,
+            left_out: Vec::new(),
             journal: TaskJournal::default(),
             step_started: None,
             open: None,
@@ -1009,6 +1010,11 @@ impl Conversation {
         &self.messages
     }
 
+    /// Calls of the last turn that the model asked for and a stop left unrun.
+    pub fn left_out(&self) -> &[String] {
+        &self.left_out
+    }
+
     pub fn session_usage(&self) -> Usage {
         self.session
     }
@@ -1030,6 +1036,7 @@ impl Conversation {
         // a turn left waiting is over once a new one starts
         self.open = None;
         self.held = None;
+        self.left_out.clear();
         let r = self.turn_steps(user, context_note, mode, host, ev);
         self.end_journal(&r);
         r
@@ -1125,6 +1132,7 @@ impl Conversation {
 
     /// Closes a turn answered beside the chat: the chat keeps the request and the reply.
     pub fn end_aside(&mut self, user: String, reply: &str, ev: &mut dyn FnMut(ConvoEvent)) -> TurnEnd {
+        self.left_out.clear();
         self.messages.push(Message::text(Role::User, user));
         self.messages.push(Message::text(Role::Assistant, reply));
         ev(ConvoEvent::Text(reply.to_string()));
@@ -1256,6 +1264,12 @@ impl Conversation {
                 self.settle_turn(turn_start);
             }
             self.compact(tools_tokens, &mut turn_start);
+            // the first request alone would pass the money cap: nothing is sent
+            if steps == 0 && self.first_request_over(tools_tokens) {
+                // left in the history it would be priced again in every later turn
+                self.messages.pop();
+                return Ok(TurnEnd::LimitHit("cost"));
+            }
             // the planner reads the request and plans; the steps after a tool round execute
             self.role = if steps == 0 {
                 StepRole::Planner
@@ -1476,6 +1490,7 @@ impl Conversation {
                     };
                 }
                 if end.is_some() {
+                    self.left_out.push(tool_label(&c.name).to_string());
                     results.push(Part::ToolResult {
                         id,
                         content: "[not run: the turn ended]".to_string(),
@@ -1645,6 +1660,13 @@ impl Conversation {
         self.turn_cost(turn).is_some_and(|(cost, max)| cost >= max || cost + next > max)
     }
 
+    /// What the request costs before any answer, by the size of its text.
+    fn first_request_over(&self, tools_tokens: u64) -> bool {
+        let Some(max) = self.limits.max_cost else { return false };
+        let input = Usage { input_tokens: estimate_tokens(&self.messages) + tools_tokens, ..Usage::default() };
+        priced(self.profile.prices_for(StepRole::Planner), input).is_some_and(|c| c > max)
+    }
+
     /// Only one more step fits under the money cap: it is kept for the final report.
     fn last_affordable_step(&self, turn: Usage, steps: u32) -> bool {
         let next = self.next_step_cost(steps);
@@ -1692,7 +1714,10 @@ impl Conversation {
             Some(TurnEnd::Cancelled)
         } else if steps >= self.limits.max_steps {
             Some(TurnEnd::LimitHit("steps"))
-        } else if turn.budget() >= self.limits.max_turn_tokens {
+        } else if turn.budget() >= self.limits.max_turn_tokens
+            // a step like the last would pass the limit: it is not sent
+            || steps > 0 && turn.budget().saturating_add(self.last_step_tokens) > self.limits.max_turn_tokens
+        {
             Some(TurnEnd::LimitHit("tokens"))
         } else if self.turn_cost_over(turn, steps) {
             Some(TurnEnd::LimitHit("cost"))
@@ -1718,6 +1743,8 @@ impl Conversation {
     /// A server that reports no usage still has to count against the budget.
     fn account(&mut self, step: &StepAcc, turn: &mut Usage, ev: &mut dyn FnMut(ConvoEvent)) {
         // All zeros is what `usage:{}` decodes to, and it means nothing was reported.
+        let guessed = !step.usage.is_some_and(|u| u.total() > 0);
+        self.estimated |= guessed;
         let u = step
             .usage
             .filter(|u| u.total() > 0)
@@ -1740,6 +1767,7 @@ impl Conversation {
             session: self.session,
             turn: *turn,
             cost: self.session_cost(),
+            estimated: self.estimated,
         }));
         let rec = StepRecord {
             n: self.journal.steps.len() as u32 + 1,
@@ -1748,14 +1776,15 @@ impl Conversation {
             tokens_in: u.input_tokens,
             tokens_cached: u.cache_read_tokens,
             tokens_out: u.output_tokens,
-            cost: priced(self.profile.prices_for(self.role), u),
+            cost: priced(self.profile.prices_for(self.role), u).filter(|_| !guessed),
             charged: u.charged(),
             ms: self
                 .step_started
                 .map_or(0, |t| t.elapsed().as_millis().min(u128::from(u64::MAX)) as u64),
             tools: step.calls.iter().map(|c| tool_label(&c.name).to_string()).collect(),
         };
-        self.last_step_cost = rec.cost.unwrap_or(0.0);
+        // the money cap counts a guessed step too: it must not switch off
+        self.last_step_cost = priced(self.profile.prices_for(self.role), u).unwrap_or(0.0);
         self.last_step_tokens = u.budget();
         if step.usage.is_some_and(|x| x.input_tokens > 0) && self.sent_est > 0 {
             self.count_ratio = (u.input_tokens as f64 / self.sent_est as f64).clamp(1.0, 4.0);
@@ -1775,6 +1804,7 @@ impl Conversation {
             session: self.session,
             turn: *turn,
             cost: self.session_cost(),
+            estimated: self.estimated,
         }));
         let rec = StepRecord {
             n: self.journal.steps.len() as u32 + 1,
@@ -1800,6 +1830,7 @@ impl Conversation {
     /// A turn answered without the loop: its requests are accounted, and the chat keeps the
     /// request and the reply so a follow-up can refer to them.
     pub fn answer_aside(&mut self, user: String, steps: Vec<SideStep>, reply: &str, ev: &mut dyn FnMut(ConvoEvent)) -> TurnEnd {
+        self.left_out.clear();
         self.journal = TaskJournal::new(&user);
         self.open = None;
         self.turn_delta = 0.0;
@@ -2223,7 +2254,8 @@ mod tests {
         assert!(ev.contains(&ConvoEvent::Usage(UsageTotals {
             session: used,
             turn: used,
-            cost: None
+            cost: None,
+            estimated: false
         })));
         assert_eq!(
             c.messages().last(),
@@ -3120,6 +3152,59 @@ mod tests {
             turn(&mut c, Mode::ReadOnly, &mut Host::default()).0,
             Ok(TurnEnd::Answered)
         );
+    }
+
+    #[test]
+    fn a_step_like_the_last_that_would_pass_the_token_limit_is_not_sent() {
+        let used = Usage { input_tokens: 600, output_tokens: 400, ..Usage::default() };
+        let p = ScriptedProvider::with_usage(calls_forever(3), used);
+        let mut c = conv(&p, Limits { max_turn_tokens: 1500, ..Limits::default() });
+        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut Host::default()).0, Ok(TurnEnd::LimitHit("tokens")));
+        assert_eq!(p.requests().len(), 1, "a second step would end at 2000 of 1500");
+    }
+
+    #[test]
+    fn a_first_request_dearer_than_the_money_cap_is_not_sent() {
+        let p = ScriptedProvider::new(vec![vec![text("a")]]);
+        let mut pf = profile();
+        pf.price_in_per_mtok = Some(1000.0);
+        pf.price_out_per_mtok = Some(1000.0);
+        let limits = Limits { max_cost: Some(0.001), ..Limits::default() };
+        let mut c = Conversation::new(p.clone(), pf, limits, CancelToken::new());
+        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut Host::default()).0, Ok(TurnEnd::LimitHit("cost")));
+        assert!(p.requests().is_empty());
+        assert!(!c.messages().iter().any(|m| m.role == Role::User), "the unsent request is not kept");
+    }
+
+    #[test]
+    fn one_price_alone_is_no_sum() {
+        let p = ScriptedProvider::new(vec![vec![text("a")]]);
+        let mut pf = profile();
+        pf.price_in_per_mtok = Some(1.0);
+        let mut c = Conversation::new(p.clone(), pf, Limits::default(), CancelToken::new());
+        turn(&mut c, Mode::ReadOnly, &mut Host::default()).0.unwrap();
+        assert_eq!((c.session_cost(), c.journal().steps[0].cost), (None, None));
+    }
+
+    #[test]
+    fn a_step_without_reported_usage_has_no_price() {
+        let p = ScriptedProvider::with_usage(vec![vec![text("a")]], Usage::default());
+        let mut pf = profile();
+        pf.price_in_per_mtok = Some(1.0);
+        pf.price_out_per_mtok = Some(2.0);
+        let mut c = Conversation::new(p.clone(), pf, Limits::default(), CancelToken::new());
+        let (_, ev) = turn(&mut c, Mode::ReadOnly, &mut Host::default());
+        assert!(ev.iter().any(|e| matches!(e, ConvoEvent::Usage(u) if u.estimated)), "{ev:?}");
+        assert_eq!(c.journal().steps[0].cost, None);
+    }
+
+    #[test]
+    fn a_stop_names_the_calls_it_left_unrun() {
+        let p = ScriptedProvider::new(vec![vec![tool("get_context", json!({})), tool("query_elements", json!({}))]]);
+        let mut c = conv(&p, Limits::default());
+        let mut host = Host { cancel_on_call: Some(c.cancel_token()), ..Host::default() };
+        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut host).0, Ok(TurnEnd::Cancelled));
+        assert_eq!(c.left_out(), ["query_elements"]);
     }
 
     #[test]

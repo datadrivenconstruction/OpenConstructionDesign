@@ -526,7 +526,12 @@ fn batch_reply(era: Era, outs: Vec<(String, ToolOutcome)>, cap: usize) -> Map<St
     let mut entries: Vec<J> = Vec::with_capacity(outs.len());
     let mut pictures: Vec<(usize, String, Vec<ImageData>)> = Vec::new();
     let mut no_reply: Vec<usize> = Vec::new();
+    let mut unrun: Vec<String> = Vec::new();
     for (i, (name, mut out)) in outs.into_iter().enumerate() {
+        if out.is_error && out.text.contains("\"status\":\"busy\"") {
+            let short: String = name.chars().take(NOTE_NAME).collect();
+            unrun.push(format!("{short} (call {i})"));
+        }
         let images = std::mem::take(&mut out.images);
         let is_error = out.is_error;
         let entry = json!({"name": name, "result": complete(era, outcome_result(out))});
@@ -581,7 +586,13 @@ fn batch_reply(era: Era, outs: Vec<(String, ToolOutcome)>, cap: usize) -> Map<St
         );
         format!(",\"left_out\":{}", json!({"replies": no_reply, "pictures": no_picture, "note": note}))
     };
-    let text = format!("{},\"results\":{}{left_out}}}", tools::FENCE, J::Array(entries));
+    let stopped = if unrun.is_empty() {
+        String::new()
+    } else {
+        let line = format!("stopped, left out: {}. These calls did not run; send them again.", unrun.join(", "));
+        format!(",\"stopped\":{}", J::String(line))
+    };
+    let text = format!("{},\"results\":{}{left_out}{stopped}}}", tools::FENCE, J::Array(entries));
     let mut content = vec![json!({"type": "text", "text": text})];
     content.append(&mut blocks);
     object(json!({"content": content, "isError": false}))

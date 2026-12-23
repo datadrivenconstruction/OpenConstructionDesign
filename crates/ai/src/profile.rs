@@ -55,6 +55,9 @@ pub struct Profile {
     pub price_in_per_mtok: Option<f64>,
     #[serde(default)]
     pub price_out_per_mtok: Option<f64>,
+    /// The day (`YYYY-MM-DD`) the prices above were last set; None: not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_date: Option<String>,
     /// The executor role on another model of the same connection; None: every step on `model`.
     #[serde(default)]
     pub executor: Option<Executor>,
@@ -75,6 +78,18 @@ pub struct Executor {
     pub price_in_per_mtok: Option<f64>,
     #[serde(default)]
     pub price_out_per_mtok: Option<f64>,
+}
+
+/// Today in UTC as `YYYY-MM-DD`: the date stored beside prices when they are set.
+pub fn price_day() -> String {
+    let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let z = (secs / 86_400) as i64 + 719_468;
+    let (era, doe) = (z / 146_097, z % 146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    format!("{:04}-{m:02}-{d:02}", yoe + era * 400 + i64::from(m <= 2))
 }
 
 impl Profile {
@@ -158,6 +173,7 @@ pub fn blank(id: String, name: String) -> Profile {
         max_output_tokens: 4096,
         price_in_per_mtok: None,
         price_out_per_mtok: None,
+        price_date: None,
         executor: None,
         reach: None,
         effort: Default::default(),

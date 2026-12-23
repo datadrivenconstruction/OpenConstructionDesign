@@ -7,6 +7,7 @@
 use super::fmt::Out;
 use super::session::{Core, Done, FromWorker, Handler};
 use ddc_ai::family_draft as fd;
+use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use ddc_model::Model;
 use serde_json::{json, Value as J};
@@ -64,7 +65,10 @@ fn family_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let name = a["name"].as_str().ok_or("name must be text")?;
     let text = project_def(&c.ed.model, name)
         .or_else(|| ddc_geom::component::parts::source(name).map(str::to_string))
-        .ok_or_else(|| fd::Refusal::UnknownFamily(name.to_string()).wire())?;
+        .ok_or_else(|| match c.forgotten(name) {
+            Some(why) => CmdError::wire(ErrorCode::NotFound, why),
+            None => fd::Refusal::UnknownFamily(name.to_string()).wire(),
+        })?;
     let mut o = Out::new(c.max_chars);
     o.put("name", &json!(name));
     if let Ok(f) = ddc_geom::component::Family::parse(&text) {
@@ -146,6 +150,9 @@ pub fn family_draft(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         queued: c.fam_from_agent,
     });
     let mut o = Out::new(c.max_chars);
+    if let Some(f) = c.forgotten_drafts() {
+        o.put("forgotten_drafts", &f);
+    }
     o.put("draft_id", &json!(d.name))
         .put("status", &json!(if c.fam_from_agent { "pending_user" } else { "draft" }))
         .put("in_project", &json!(false))

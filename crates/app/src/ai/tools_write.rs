@@ -1821,7 +1821,8 @@ fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
                 .drafted(id)
                 .map(str::to_string);
             repaired.or_else(|| c.kept_draft(id)).ok_or_else(|| {
-                CmdError::wire(ErrorCode::NotFound, format!("no checked draft {}: send def", fmt::text(id)))
+                let why = c.forgotten(id).unwrap_or_else(|| format!("no checked draft {}: send def", fmt::text(id)));
+                CmdError::wire(ErrorCode::NotFound, why)
             })?
         }
         _ => return Err(CmdError::wire(ErrorCode::InvalidArgs, "give either def or draft")),

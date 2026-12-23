@@ -1,0 +1,9 @@
+{
+ "ai.stopped.line": "Остановлено: {what}. Не сделано: {left}.",
+ "ai.stopped.person": "Остановлено вами. Не сделано: {left}.",
+ "ai.stopped.calls": "эти вызовы не выполнены: {calls}",
+ "ai.stopped.rest": "остаток запроса, он не закончен",
+ "ai.cost.chat_total": "весь чат: {n} токенов",
+ "ai.cost.price_date": "цены на {date}",
+ "ai.cost.estimated": "Сервер не сообщил расход: токены посчитаны по длине текста, цена не показывается."
+}
