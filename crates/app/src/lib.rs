@@ -49,6 +49,8 @@ mod layout_looks_tests;
 #[cfg(test)]
 mod hand_accept_tests;
 #[cfg(test)]
+mod hurried_tests;
+#[cfg(test)]
 mod qa_app_layout;
 #[cfg(test)]
 mod qa16d_tests;
