@@ -141,6 +141,8 @@ pub mod rows;
 pub mod session;
 pub mod section_text;
 pub mod self_check;
+pub mod see_result;
+pub mod picture_consent;
 pub mod sets;
 pub mod tool_hints;
 pub mod tools_read;

@@ -388,9 +388,22 @@ fn view(yaw: f64, pitch: f64, ortho: bool) -> Render3d {
     }
 }
 
-/// Two 3D angles of the draft; empty when snapshots are off or no GPU is at hand.
+/// Why no picture of the model may go out after a step; `None` when one may. A missing consent is
+/// also told to the window, which asks or says so.
+pub(super) fn no_picture(c: &Core) -> Option<String> {
+    if !flag(c, POLICY_SNAP) {
+        return Some(format!("pictures after a step are off in this project ({POLICY_SNAP})"));
+    }
+    if !c.allow_snapshots.load(Ordering::Relaxed) {
+        super::picture_consent::skipped(c.picture_skip(false));
+        return Some("pictures are off by the person's consent (egress.snapshots); render_plan answers with facts".into());
+    }
+    None
+}
+
+/// Two 3D angles of the draft; empty when pictures are off or no GPU is at hand.
 pub fn snapshots(c: &mut Core) -> Vec<ImageData> {
-    if !flag(c, POLICY_SNAP) || !c.allow_snapshots.load(Ordering::Relaxed) {
+    if no_picture(c).is_some() {
         return vec![];
     }
     let _s = ddc_model::perf::span("ai.critic.snapshots");

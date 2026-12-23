@@ -96,7 +96,7 @@ use ddc_ui::i18n::Catalog;
 use ddc_ui::notify::Level;
 use ddc_ui::Theme;
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
@@ -123,7 +123,9 @@ const STOPPED_CHARS: usize = 300;
 /// Entries of the visible chat kept in memory and in the project file.
 const LOG_KEPT: usize = ddc_model::CHAT_ROWS;
 /// Notes that survive a reopen (the transient "applied" note does not); a stored key outside this list is dropped on load.
-const NOTE_KEYS: [&str; 14] = [
+const NOTE_KEYS: [&str; 16] = [
+    "ai.pictures.off",
+    "ai.pictures.blind",
     "ai.kept.cut_applied.tool_calls",
     "ai.kept.cut_applied.tokens",
     "ai.kept.cut_applied.cost",
@@ -391,6 +393,11 @@ pub enum Action {
         snapshots: bool,
     },
     ConsentNo,
+    /// The person's answer on pictures for one address or agent, from the settings.
+    Pictures {
+        key: String,
+        allow: bool,
+    },
     SetProfile(usize),
     /// The header's ask level: the person's own, or the project's while it has its own.
     AskLevel(crate::ai::ask_level::AskLevel),
@@ -664,6 +671,14 @@ pub struct PanelUi {
     pub consent_snapshots: bool,
     pub local_wait: bool,
     once_host: Option<String>,
+    /// "Once" on the data card covers pictures for that address until the project changes.
+    once_pictures: Option<(String, bool)>,
+    /// The person's kept answers, as the settings window lists them.
+    pictures_known: crate::ai::picture_consent::Answers,
+    /// The address or agent the picture question is about: its key and the name shown.
+    picture_ask: Option<(String, String)>,
+    /// Notes about a missing picture already said in this run.
+    pictures_told: BTreeSet<&'static str>,
     session_host: Option<String>,
     session_profile: String,
     project: Option<String>,
@@ -896,11 +911,71 @@ impl PanelUi {
         self.propose = true;
         self.preview_on = true;
         self.use_selection = true;
-        self.consent_snapshots = connect::snapshots_card_default(&app.ed.model);
-        self.snapshots.store(
-            connect::snapshots_for(&app.ed.model, self.active()),
-            Ordering::Relaxed,
-        );
+        self.sync_pictures(app);
+    }
+
+    /// The session's picture gate follows the answer for the connection in use: a switch of
+    /// connection or a revoked answer holds from the next call on.
+    fn sync_pictures(&mut self, app: &EditorApp) {
+        let key = self.active().and_then(connect::picture_key);
+        let on = key.as_ref().is_some_and(|(k, local)| match self.once_pictures.as_ref().filter(|o| &o.0 == k) {
+            Some(once) => once.1,
+            None => crate::ai::picture_consent::allowed(&app.prefs.ai_pictures, k, *local),
+        });
+        self.snapshots.store(on, Ordering::Relaxed);
+        // the data card's box: the kept answer, else ticked, as the card spells out what goes
+        if self.consent.is_none() {
+            self.consent_snapshots = key.and_then(|(k, _)| app.prefs.ai_pictures.get(&k).copied()).unwrap_or(true);
+        }
+    }
+
+    /// Once a frame: the gate, then what the worker did not get a picture for.
+    fn picture_frame(&mut self, app: &mut EditorApp) {
+        use crate::ai::picture_consent::{self, Skip};
+        self.sync_pictures(app);
+        self.pictures_known = app.prefs.ai_pictures.clone();
+        for skip in picture_consent::take_skipped() {
+            let asked = match skip {
+                Skip::Blind => {
+                    self.tell_picture(app, "ai.pictures.blind");
+                    continue;
+                }
+                Skip::Chat => self.active().and_then(connect::picture_key).map(|(k, _)| (k.clone(), k)),
+                Skip::Agent(name) => Some((picture_consent::agent_key(&name), name)),
+            };
+            let Some((key, name)) = asked else {
+                continue;
+            };
+            let answered = app.prefs.ai_pictures.contains_key(&key) || self.once_pictures.as_ref().is_some_and(|o| o.0 == key);
+            if answered {
+                self.tell_picture(app, "ai.pictures.off");
+            } else {
+                // the question is asked in the panel, so it opens
+                self.picture_ask = Some((key, name));
+                self.open = true;
+            }
+        }
+        if self.picture_ask.as_ref().is_some_and(|a| app.prefs.ai_pictures.contains_key(&a.0)) {
+            self.picture_ask = None;
+        }
+    }
+
+    fn set_pictures(&mut self, app: &mut EditorApp, key: String, allow: bool) {
+        audit(app, if allow { "pictures_allowed" } else { "pictures_refused" }, &key);
+        app.prefs.ai_pictures.insert(key, allow);
+        app.prefs.save();
+        self.picture_ask = None;
+        self.once_pictures = None;
+        self.pictures_known = app.prefs.ai_pictures.clone();
+        self.sync_pictures(app);
+    }
+
+    fn tell_picture(&mut self, app: &mut EditorApp, key: &'static str) {
+        if self.pictures_told.insert(key) {
+            app.sh.toasts.push(Level::Info, crate::tr(key, &[]), None);
+            self.log.push(Entry::Note(key));
+            self.chat_dirty = true;
+        }
     }
 
     fn active(&self) -> Option<&Profile> {
@@ -1023,11 +1098,8 @@ impl PanelUi {
                 self.rescue_job = Some(rx);
             }
         }
-        self.snapshots.store(
-            connect::snapshots_for(&app.ed.model, self.active()),
-            Ordering::Relaxed,
-        );
-        self.consent_snapshots = connect::snapshots_card_default(&app.ed.model);
+        self.once_pictures = None;
+        self.sync_pictures(app);
         self.checks = checks::Checks::default();
     }
 
@@ -2237,15 +2309,13 @@ impl PanelUi {
             Action::ConsentProject { snapshots } => {
                 if let Some(host) = self.consent.take() {
                     let m = &app.ed.model;
-                    let saved = m
-                        .set_ai_policy(&logic::consent_policy(&host), "1")
-                        .and_then(|()| {
-                            m.set_ai_policy("egress.snapshots", if snapshots { "1" } else { "0" })
-                        });
+                    let saved = m.set_ai_policy(&logic::consent_policy(&host), "1");
                     match saved {
                         Ok(()) => {
                             audit(app, "consent", &host);
-                            self.snapshots.store(snapshots, Ordering::Relaxed);
+                            if let Some((key, _)) = self.active().and_then(connect::picture_key) {
+                                self.set_pictures(app, key, snapshots);
+                            }
                             self.dispatch(app);
                         }
                         Err(e) => self.error = Some(AiError::Internal(e.to_string())),
@@ -2271,10 +2341,12 @@ impl PanelUi {
                 if let Some(host) = self.consent.take() {
                     audit(app, "consent_once", &host);
                     self.once_host = Some(host);
-                    self.snapshots.store(snapshots, Ordering::Relaxed);
+                    self.once_pictures = self.active().and_then(connect::picture_key).map(|(k, _)| (k, snapshots));
+                    self.sync_pictures(app);
                     self.dispatch(app);
                 }
             }
+            Action::Pictures { key, allow } => self.set_pictures(app, key, allow),
             Action::ConsentNo => {
                 self.consent = None;
                 self.local_wait = false;
@@ -2401,10 +2473,7 @@ impl PanelUi {
             }
             Action::RestartSession => {
                 self.end_session();
-                self.snapshots.store(
-                    connect::snapshots_for(&app.ed.model, self.active()),
-                    Ordering::Relaxed,
-                );
+                self.sync_pictures(app);
             }
             Action::ProfilesSaved(list, sel) => {
                 self.profiles = list;
@@ -2788,6 +2857,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     st.watch_project(app);
     st.follow_display_units(app);
     st.drain();
+    st.picture_frame(app);
     result_tabs::sync(&mut st.result, &st.log, app, ctx);
     point_marks::with(|k| k.sync(&app.ed));
     if point_marks::take_focus() {

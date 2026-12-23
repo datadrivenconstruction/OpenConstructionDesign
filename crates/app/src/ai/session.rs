@@ -214,6 +214,8 @@ pub enum ToWorker {
     Mcp {
         call: McpCall,
     },
+    /// The person's picture answers for external agents, ahead of their calls.
+    SetAgentPictures(super::picture_consent::Answers),
     /// Access was revoked: open groups are dropped; the drafts stay for the person.
     McpCut,
     /// The person's Discard of a connection's draft.
@@ -611,6 +613,14 @@ pub struct Core {
     pub max_chars: usize,
     pub allow_snapshots: Arc<AtomicBool>,
     pub(crate) images: bool,
+    /// Checked calls of the running batch still to come: only the last one is looked at.
+    batch_left: usize,
+    /// The external agent whose call runs; `None` for the chat.
+    pub(super) agent: Option<String>,
+    /// The person's picture answers for external agents; `None` where no window keeps any.
+    pub(super) agent_pictures: Option<super::picture_consent::Answers>,
+    /// The marks of the draft as the last build step left them, with what they were read at.
+    seen_marks: Option<((i64, i64), super::see_result::Marks)>,
     session: String,
     endpoint: String,
     model_name: String,
@@ -1326,6 +1336,36 @@ impl Core {
     }
 
     /// Rows the draft changed on the copy (this session's plan items).
+    /// What a skipped picture is told to the window as.
+    pub(super) fn picture_skip(&self, blind: bool) -> super::picture_consent::Skip {
+        use super::picture_consent::Skip;
+        match &self.agent {
+            Some(a) => Skip::Agent(a.clone()),
+            None if blind => Skip::Blind,
+            None => Skip::Chat,
+        }
+    }
+
+    /// What tells the draft from the live model now, by element: equal marks, equal elements.
+    /// The compare of the step before is reused while nothing was written since.
+    /// `None` when the rows could not be compared.
+    fn draft_marks(&mut self) -> Option<super::see_result::Marks> {
+        let writes = self.ed.model.sql().query_row("SELECT total_changes()", [], |r| r.get::<_, i64>(0)).ok()?;
+        let at = (self.copy_head, writes);
+        if let Some((_, m)) = self.seen_marks.as_ref().filter(|m| m.0 == at) {
+            return Some(m.clone());
+        }
+        let _s = ddc_model::perf::span("ai.see_result.marks");
+        let touched = self.draft_changes();
+        let mut marks = super::see_result::Marks::new();
+        if !touched.is_empty() {
+            let mut page = |d: ddc_model::ModelDiff| super::see_result::mark_rows(&d, &mut marks);
+            self.ed.model.diff_pages(self.copies.base(), &touched, self.diff_page, &mut page).ok()?;
+        }
+        self.seen_marks = Some((at, marks.clone()));
+        Some(marks)
+    }
+
     pub fn draft_changes(&self) -> ddc_model::Changes {
         self.ed.model.changes_since(self.copy_head)
     }
@@ -1787,8 +1827,27 @@ impl Core {
         let was = matches!(spec.kind, catalog::Kind::Edit | catalog::Kind::Session)
             .then(|| self.mark_draft())
             .flatten();
+        // the draft as this call finds it: the look reports only what the call made of it
+        let builds = critic_hook::BUILD_TOOLS.contains(&name);
+        let marks = builds.then(|| ddc_geom::cancel::scope(&tok, || self.draft_marks())).flatten();
+        let checked = critic_hook::is_checked_tool(name);
+        let last = self.batch_left <= 1;
+        if checked {
+            self.batch_left = self.batch_left.saturating_sub(1);
+        }
+        // the look and the critic's note ride on the reply: their room stays free in the budget
+        let full = self.max_chars;
+        if checked {
+            let look = if builds { super::see_result::room(full) } else { 0 };
+            self.max_chars = full.saturating_sub(critic_hook::note_room(full) + look);
+        }
         // kernel loops of the tool and of its checks see a Cancel from the task card or the time box
-        let ran = ddc_geom::cancel::scope(&tok, || run(self, args, cx));
+        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            ddc_geom::cancel::scope(&tok, || run(self, args, cx))
+        }));
+        // restored on a panic too: a later call of this session keeps its whole budget
+        self.max_chars = full;
+        let ran = ran.unwrap_or_else(|p| std::panic::resume_unwind(p));
         // an answer made without meeting the stop is whole and stays
         let stopped = tok.is_cancelled() && (ran.is_err() || tok.heard());
         let note = match &ran {
@@ -1797,6 +1856,23 @@ impl Core {
             }
             _ => None,
         };
+        // still inside the call: a Cancel or the end of its time stops the look, the step stays whole
+        let (mut seen, mut views) = (None, vec![]);
+        if ran.is_ok() && !stopped {
+            let part = tok.part(Instant::now() + limit);
+            if builds {
+                seen = Some(ddc_geom::cancel::scope(&part, || {
+                    super::see_result::look(self, can_see, last, marks.as_ref(), &ctl, name)
+                }));
+            }
+            if critic_hook::is_draft_tool(name) && last {
+                if can_see {
+                    views = ddc_geom::cancel::scope(&part, || critic_hook::snapshots(self));
+                } else {
+                    super::picture_consent::skipped(self.picture_skip(true));
+                }
+            }
+        }
         if let Some(b) = boxed {
             b.stop();
         }
@@ -1816,12 +1892,16 @@ impl Core {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
+                if let Some((seen, img)) = seen {
+                    // what the note does not need is free for the reply and the look
+                    let kept = note.as_ref().map_or(0, |_| critic_hook::note_room(self.max_chars));
+                    text = super::see_result::with_look_within(&text, &seen, self.max_chars.saturating_sub(kept));
+                    images.extend(img);
+                }
                 if let Some(note) = note {
                     text = critic_hook::with_note(&text, &note, self.max_chars);
                 }
-                if critic_hook::is_draft_tool(name) && can_see {
-                    images.extend(critic_hook::snapshots(self));
-                }
+                images.extend(views);
                 if let Some(id) = self.show_sheet.take().filter(|_| can_see) {
                     if let Some((img, sheet)) = super::sheet_edit::picture(self, id) {
                         text = super::modify_cmds::with_field(&text, "picture", &sheet);
@@ -1830,7 +1910,7 @@ impl Core {
                 }
                 ToolOutcome {
                     text,
-                    images,
+                    images: images.into_iter().filter_map(super::picture_consent::fit).collect(),
                     is_error: false,
                     flagged: reply.flagged,
                 }
@@ -2295,6 +2375,9 @@ impl Core {
                 }
                 self.publish();
             }
+            ToWorker::SetAgentPictures(answers) => {
+                self.agent_pictures = Some(answers);
+            }
             ToWorker::SetReference(images) => {
                 self.reference = images;
             }
@@ -2444,6 +2527,7 @@ impl ToolHost for Core {
     }
 
     fn prepare(&mut self, calls: &[(String, J)]) -> bool {
+        self.batch_left = calls.iter().filter(|c| critic_hook::is_checked_tool(&c.0)).count();
         !ddc_ai::family_check::is_stepped() || super::fam_wait::ready(self, calls)
     }
 
@@ -2452,11 +2536,23 @@ impl ToolHost for Core {
     }
 
     fn self_check_views(&mut self, changed: &[(String, J)], cancel: &ddc_ai::CancelToken) -> ddc_ai::CheckViews {
-        if self.stop.is_cancelled() || !self.images {
+        if self.stop.is_cancelled() {
+            return Default::default();
+        }
+        if !self.images {
+            super::picture_consent::skipped(self.picture_skip(true));
             return Default::default();
         }
         self.drain_inbox();
-        super::self_check::views(self, changed, cancel)
+        if !self.allow_snapshots.load(Ordering::Relaxed) {
+            super::picture_consent::skipped(self.picture_skip(false));
+            return Default::default();
+        }
+        let mut out = super::self_check::views(self, changed, cancel);
+        out.views = out.views.into_iter()
+            .filter_map(|v| super::picture_consent::fit(v.image).map(|image| ddc_ai::CheckView { caption: v.caption, image }))
+            .collect();
+        out
     }
 
     fn undo_last(&mut self) -> ToolOutcome {
@@ -2554,6 +2650,10 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         max_chars: cfg.limits.max_result_chars,
         allow_snapshots: cfg.allow_snapshots,
         images: cfg.profile.images,
+        batch_left: 0,
+        agent: None,
+        agent_pictures: None,
+        seen_marks: None,
         session: cfg.session,
         // the journal travels with the project: the host only, never a path or query key
         endpoint: ddc_ai::profile::url_origin(&cfg.profile.base_url),
@@ -3265,6 +3365,10 @@ impl UiSession {
             self.send(ToWorker::View(v));
         }
         self.mcp(ed, call);
+    }
+
+    pub fn set_agent_pictures(&self, answers: super::picture_consent::Answers) {
+        self.send(ToWorker::SetAgentPictures(answers));
     }
 
     pub fn mcp_cut(&self) {

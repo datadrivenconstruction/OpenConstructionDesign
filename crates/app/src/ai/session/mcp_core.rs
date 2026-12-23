@@ -78,9 +78,21 @@ impl Core {
             } else if agent_only || !self.hot_of(&actor) {
                 self.finish_burst();
             }
+            // an agent's pictures follow the person's answer for it, never the chat's
+            let chat = self.agent_pictures.as_ref().map(|a| {
+                let key = super::super::picture_consent::agent_key(&call.client);
+                let own = Arc::new(AtomicBool::new(super::super::picture_consent::allowed(a, &key, false)));
+                std::mem::replace(&mut self.allow_snapshots, own)
+            });
+            self.agent = Some(fmt::text(&call.client));
+            self.batch_left = 0;
             self.drafts.in_mcp = true;
             let out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
             self.drafts.in_mcp = false;
+            self.agent = None;
+            if let Some(chat) = chat {
+                self.allow_snapshots = chat;
+            }
             let out = registry::ensure_coded_in(out, call.lang);
             call.gate.note_work(began.elapsed());
             out

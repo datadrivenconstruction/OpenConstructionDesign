@@ -717,10 +717,10 @@ fn page(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     Ok(fmt::page(c.max_chars, id, total, None, None, &cols, rows_iter, at, PAGE).into())
 }
 
-/// Images are read-only, but they leave the editor: the project's consent decides. The refusal
-/// names the policy and where the person turns it on, so an agent can tell them.
+/// Images are read-only, but they leave the editor: the person's consent for this address or agent
+/// decides. The refusal names the consent and where the person turns it on, so an agent can tell them.
 pub(super) const SNAPSHOTS_OFF: &str = "not_allowed: images of the model are off by the \
-    project's AI policy egress.snapshots; the person enables 'Snapshots of the current plan or \
+    person's consent (egress.snapshots); the person allows 'Snapshots of the current plan or \
     3D view' in the AI assistant connection settings; until then go on without the image: \
     query_elements and render_plan answer with facts";
 
@@ -728,6 +728,7 @@ fn snapshots_gate(c: &Core) -> Result<(), String> {
     if c.allow_snapshots.load(std::sync::atomic::Ordering::Relaxed) {
         Ok(())
     } else {
+        super::picture_consent::skipped(c.picture_skip(false));
         let r = refusal::of(RefusalCode::SnapshotsOff)
             .fix(refusal::open_settings())
             .detail(SNAPSHOTS_OFF.trim_start_matches("not_allowed: "));

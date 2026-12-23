@@ -103,6 +103,31 @@ pub fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) 
     }
 }
 
+/// Asked before the first picture of an address or an external agent that has no answer.
+pub(super) fn picture_card(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    let Some((key, name)) = st.picture_ask.as_ref() else {
+        return;
+    };
+    kit::card(ui, th, |ui| {
+        ui.set_width(ui.available_width());
+        ui.label(RichText::new(cat.t("ai.pictures.title")).font(th.font(Role::BodyStrong)).color(th.c("text.primary")));
+        let body = cat.tf("ai.pictures.body", &[("to", name.as_str())]);
+        ui.add(egui::Label::new(RichText::new(body).font(th.font(Role::Label)).color(th.c("text.primary"))).wrap());
+        kit::caption(ui, th, &cat.t("ai.pictures.kept"));
+        ui.add_space(space::SM);
+        // no key grants it: only a click does
+        ui.horizontal_wrapped(|ui| {
+            if Button::primary(&cat.t("ai.pictures.allow")).show(ui, th).clicked() {
+                acts.push(Action::Pictures { key: key.clone(), allow: true });
+            }
+            if Button::quiet(&cat.t("ai.consent.no")).show(ui, th).clicked() {
+                acts.push(Action::Pictures { key: key.clone(), allow: false });
+            }
+        });
+    });
+}
+
 /// On a character boundary.
 pub(super) fn clip(text: &str, max: usize) -> &str {
     if text.len() <= max {

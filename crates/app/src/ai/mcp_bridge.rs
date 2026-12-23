@@ -21,7 +21,7 @@ use ddc_ui::notify::Level;
 use serde_json::{json, Value as J};
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{mpsc, Arc};
 use web_time::{Duration, Instant};
 
@@ -594,10 +594,6 @@ pub fn session_is_inert() -> bool {
     })
 }
 
-fn snapshots_allowed(ed: &Editor) -> bool {
-    super::ui::connect::snapshots_on(&ed.model)
-}
-
 fn inert_cfg(allow_snapshots: Arc<AtomicBool>) -> SessionCfg {
     let mut profile = ddc_ai::fake::profile();
     profile.id = NO_SESSION.to_string();
@@ -862,8 +858,6 @@ impl BridgeUi {
             return;
         };
         if bridge.has_calls() {
-            self.allow
-                .store(snapshots_allowed(&app.ed), Ordering::SeqCst);
             if let Err(e) = ensure_session(app, &self.allow) {
                 bridge.drop_calls();
                 self.error = Some(e);
@@ -874,6 +868,9 @@ impl BridgeUi {
         with_session(|s| {
             if let Some(u) = s.as_mut() {
                 u.set_gesture(gesture);
+                if bridge.has_calls() {
+                    u.set_agent_pictures(app.prefs.ai_pictures.clone());
+                }
                 bridge.pump(u, &app.ed, Some(view));
             }
         });
