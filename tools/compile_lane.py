@@ -87,6 +87,8 @@ def check(branch, main, patterns, run=sh):
 
 
 def main(argv, run=sh, out=print):
+    # colour codes hide the error lines from ERROR
+    os.environ["CARGO_TERM_COLOR"] = "never"
     main_sha, *branches = argv
     assert branches, "no branch named"
     try:
