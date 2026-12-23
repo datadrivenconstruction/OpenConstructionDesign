@@ -8,6 +8,8 @@ pub mod check;
 mod rpc;
 mod server;
 pub mod stdio;
+// blocks its thread (sockets, sleep), and only native tests use it
+#[cfg(not(target_arch = "wasm32"))]
 pub mod test_client;
 pub mod tools;
 mod wire;
