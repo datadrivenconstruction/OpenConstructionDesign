@@ -368,8 +368,8 @@ mod tests {
             values: vec![],
         })
         .unwrap();
-        // lazily created tables exist before the first fingerprint
-        m.purge_candidates().unwrap();
+        // lazily created tables exist before the rows below
+        crate::wall_edit::ensure(m.sql()).unwrap();
         for (sql, id) in [
             ("INSERT INTO wall_region(wtype,idx,layer,z0,z1,material) VALUES (?1,0,0,0.0,1.0,0)", spare),
             ("INSERT INTO wall_wrap(wtype,at_inserts,at_ends,wraps,core0,core1) VALUES (?1,'none','none','',0,0)", spare),
@@ -434,6 +434,40 @@ mod tests {
         assert_eq!(fingerprint(&m), before);
         m.assert_integrity();
         assert_eq!(m.purge_candidates().unwrap(), c);
+    }
+
+    #[test]
+    fn looking_writes_nothing_and_a_purge_undoes_to_the_same_content() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_wall_type("kept", &layers()).unwrap();
+        m.add_wall_type("spare", &layers()).unwrap();
+        let state = |m: &Model| {
+            let schema: String = m
+                .sql()
+                .query_row("SELECT group_concat(sql, ';') FROM sqlite_master", [], |r| r.get(0))
+                .unwrap();
+            (schema, m.content_hash().unwrap(), m.change_head())
+        };
+        let before = state(&m);
+        let c = m.purge_candidates().unwrap();
+        assert!(!m.archivable_wall_types().unwrap().is_empty());
+        assert_eq!(state(&m), before);
+        assert_eq!(m.purge_unused(&c).unwrap(), c.len());
+        m.undo().unwrap();
+        let after = state(&m);
+        assert_eq!((after.0, after.1), (before.0, before.1));
+    }
+
+    #[test]
+    fn undo_of_an_archived_type_restores_the_hash() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_wall_type("kept", &layers()).unwrap();
+        let spare = m.add_wall_type("spare", &layers()).unwrap();
+        let before = m.content_hash().unwrap();
+        m.archive_wall_types(&[spare]).unwrap();
+        assert_ne!(m.content_hash().unwrap(), before);
+        m.undo().unwrap();
+        assert_eq!(m.content_hash().unwrap(), before);
     }
 
     #[test]
