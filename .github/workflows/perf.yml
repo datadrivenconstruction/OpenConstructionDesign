@@ -268,6 +268,10 @@ jobs:
     env:
       CASE: ${{ matrix.case }}
       BEFORE: ${{ inputs.big_before }}
+    # Windows would take pwsh, where "$VAR" is not the environment variable
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         timeout-minutes: 10
