@@ -299,6 +299,7 @@ pub(super) fn mesh(area: f64) -> (i64, f64) {
 /// The column grid under a raft along `axis`: the longest span over the narrowest bay across it
 /// (the larger of both directions, at least 1) and the longest span. `None` when the columns do
 /// not form a full grid of two rows both ways: no bay can be read then.
+#[allow(dead_code)]
 pub(super) fn raft_bay(cols: &[(f64, f64)], axis: (f64, f64)) -> Option<(f64, f64, f64)> {
     const SAME: f64 = 0.3;
     let n = axis.0.hypot(axis.1).max(1e-9);
@@ -326,12 +327,14 @@ pub(super) fn raft_bay(cols: &[(f64, f64)], axis: (f64, f64)) -> Option<(f64, f6
 /// the bay ratio `r`, never under q L2 / 6 of the mean pressure `q` over the longest span `l`,
 /// which a raft of one or two bays needs, nor under the cantilever of the overhang `c`: the column
 /// strip, half the `narrow` spacing wide, takes 3/4 of it from a width of half that spacing and `c`.
+#[allow(dead_code)]
 pub(super) fn raft_moment(p: f64, r: f64, q: f64, l: f64, c: f64, narrow: f64) -> f64 {
     let _ = (r, q, l, c, narrow);
     p / 8.0
 }
 
 /// How far the raft outline reaches beyond the outer columns, the most in either direction of `axis`.
+#[allow(dead_code)]
 pub(super) fn raft_overhang(ring: &[(f64, f64)], cols: &[(f64, f64)], axis: (f64, f64)) -> f64 {
     let n = axis.0.hypot(axis.1).max(1e-9);
     let u = (axis.0 / n, axis.1 / n);
@@ -345,6 +348,7 @@ pub(super) fn raft_overhang(ring: &[(f64, f64)], cols: &[(f64, f64)], axis: (f64
 }
 
 /// The most steel one mesh holds, m2 per metre.
+#[allow(dead_code)]
 pub(super) fn most_mesh() -> f64 {
     bar_area(25) / 0.1
 }
@@ -352,6 +356,7 @@ pub(super) fn most_mesh() -> f64 {
 /// Two-leg stirrups for a factored shear `v` (kN) in a web `b` wide at effective depth `d`, by a
 /// 45 degree truss: the diameter and the widest spacing that carries it. `None` when the concrete
 /// strut of the section is over its limit, or D12 at 75 mm does not carry it.
+#[allow(dead_code)]
 pub(super) fn stirrups(v: f64, b: f64, d: f64) -> Option<(i64, f64)> {
     let _ = (v, b, d);
     Some((8, 0.15))
