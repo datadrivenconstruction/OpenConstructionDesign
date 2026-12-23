@@ -18,10 +18,14 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A clash jog is applied only when it leaves fewer clashes and runs into nothing new; moving a riser moves the whole column, which stays vertical.
 - IFC: duct and pipe fittings carry ports and join the segments through them.
 - The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
-## 2.1.2 (unreleased)
-
 ### Families
 - A door or sliding part with a joint can be moved to look at it: a slider with limits and a typed value in the family editor and in Properties, a handle in 3D, and Play. It is a preview, with contacts from the last path check marked, until "Set as position" saves it on that one part. While shown moved, the part is drawn over the model: what stands in front of it does not hide it.
+
+### Structural sizing: floors find their supports
+
+- A long wall under several floors carried only the floor its middle stood under, and the load of the others was lost or went elsewhere. Every floor now counts the wall along its length. Run the sizing commands again.
+- A floor over a lowest storey without columns or walls was taken as lying on the ground, and its load was silently left out. It is now named. A floor on the terrain or on a foundation slab is reported as resting on the ground.
+- `brace_frame` names a floor or roof that finds no support.
 
 ## 2.1.1
 
@@ -37,14 +41,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ### Walls
 
 - A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
-
-### Structural sizing: floors find their supports
-
-- A long wall under several floors carried only the floor its middle stood under, and the load of the others was lost or went elsewhere. Every floor now counts the wall along its length. Run the sizing commands again.
-- A floor over a lowest storey without columns or walls was taken as lying on the ground, and its load was silently left out. It is now named. A floor on the terrain or on a foundation slab is reported as resting on the ground.
-- `brace_frame` names a floor or roof that finds no support.
-
-## 2.1.1
 
 ### Structural sizing: sizes grow when it runs again
 
