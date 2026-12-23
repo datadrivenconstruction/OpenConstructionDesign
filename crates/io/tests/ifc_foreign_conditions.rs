@@ -223,6 +223,125 @@ fn a_broken_reference_is_named_and_the_other_wall_still_arrives() {
     );
 }
 
+/// Gives the second wall of `text` the GlobalId, name and tag of the first.
+fn make_alike(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let at = wall_lines(&lines);
+    let first: Vec<&str> = lines[at[0]].split(',').collect();
+    let second: Vec<&str> = lines[at[1]].split(',').collect();
+    let mut new = second.clone();
+    new[0] = lines[at[1]].split('(').next().unwrap();
+    let head = format!("{}({}", new[0], first[0].split_once('(').unwrap().1);
+    new[0] = &head;
+    new[2] = first[2];
+    new[7] = first[7];
+    let new = new.join(",");
+    let mut out = lines.clone();
+    out[at[1]] = &new;
+    out.join("\n") + "\n"
+}
+
+fn swap_walls(text: &str) -> String {
+    let mut lines: Vec<&str> = text.lines().collect();
+    let at = wall_lines(&lines);
+    lines.swap(at[0], at[1]);
+    lines.join("\n") + "\n"
+}
+
+/// Twins with the same local point: only the storey, or only the geometry, tells them apart.
+#[test]
+fn twins_with_the_same_local_point_keep_their_rows() {
+    for (storey, len) in [(true, 5.0), (false, 7.0)] {
+        let mut src = source((0.0, 0.0));
+        let upper = src.add_level("L2", 3.0).unwrap();
+        let second = count(&src, "SELECT max(id) FROM wall");
+        src.sql()
+            .execute(
+                &format!(r#"UPDATE wall SET ay=0, "by"=0, bx={len}, level=CASE WHEN ?1 THEN ?2 ELSE level END WHERE id=?3"#),
+                rusqlite::params![storey, upper, second],
+            )
+            .unwrap();
+        let text = make_alike(&export(&src, IfcSchema::Ifc4));
+        let mut m = Model::open(":memory:").unwrap();
+        import_ifc(&mut m, text.as_bytes()).unwrap();
+        let sql = "SELECT id, level, bx FROM wall ORDER BY id";
+        let before = rows(&m, sql);
+        assert_eq!(before.len(), 2);
+        import_ifc(&mut m, swap_walls(&text).as_bytes()).unwrap();
+        assert_near(&rows(&m, sql), &before, "swapped");
+    }
+}
+
+/// A project saved before twins had keys of their own holds one link: the last twin's.
+#[test]
+fn an_older_link_of_a_repeated_id_stays_with_the_last_element() {
+    let (bad, id) = twins();
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, bad.as_bytes()).unwrap();
+    let last = count(&m, "SELECT id FROM wall ORDER BY ay DESC LIMIT 1");
+    for table in ["ext_ref", "src_base"] {
+        let other = format!(
+            "DELETE FROM {table} WHERE guid LIKE '{id}~%' AND guid <> \
+             (SELECT guid FROM ext_ref WHERE kind='wall' AND ref={last})"
+        );
+        // the older form has no suffix
+        m.sql().execute(&other, []).unwrap();
+    }
+    let key: String = m
+        .sql()
+        .query_row("SELECT guid FROM ext_ref WHERE kind='wall' AND ref=?1", [last], |r| r.get(0))
+        .unwrap();
+    for table in ["ext_ref", "src_base"] {
+        let q = format!("UPDATE {table} SET guid=?1 WHERE guid=?2");
+        m.sql().execute(&q, [&id, &key]).unwrap();
+    }
+    let sql = format!("SELECT ay FROM wall WHERE id={last}");
+    let before = rows(&m, &sql);
+    let rep = import_ifc(&mut m, bad.as_bytes()).unwrap();
+    assert_near(&rows(&m, &sql), &before, "the linked row");
+    assert!(rep.warnings.iter().any(|w| w.starts_with("repeated GlobalId:")), "{:?}", rep.warnings);
+}
+
+#[test]
+fn a_new_element_does_not_take_the_row_of_a_removed_twin() {
+    let src = source((0.0, 0.0));
+    let alike = |src: &Model, id: &str| {
+        let text = export(src, IfcSchema::Ifc4);
+        let ids = wall_ids(&text);
+        let text = make_alike(&text);
+        assert_eq!(wall_ids(&text), [id.to_string(), id.to_string()], "{ids:?}");
+        text
+    };
+    let id = wall_ids(&export(&src, IfcSchema::Ifc4))[0].clone();
+    let old = alike(&src, &id);
+    src.sql().execute(r#"UPDATE wall SET ay=9, "by"=9 WHERE ay=3"#, []).unwrap();
+    let new = alike(&src, &id);
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, old.as_bytes()).unwrap();
+    let rep = import_ifc(&mut m, new.as_bytes()).unwrap();
+    let ys = rows(&m, "SELECT ay FROM wall ORDER BY ay");
+    assert_near(&ys, &[vec![0.0], vec![3.0], vec![9.0]], "kept and added");
+    assert!(
+        rep.warnings.iter().any(|w| w.contains("could not be matched")),
+        "{:?}",
+        rep.warnings
+    );
+}
+
+#[test]
+fn readers_see_the_global_id_without_the_link_suffix() {
+    let (bad, id) = twins();
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, bad.as_bytes()).unwrap();
+    for wall in rows(&m, "SELECT id FROM wall") {
+        let wall = wall[0] as i64;
+        assert_eq!(m.ext_guid("wall", wall).unwrap().unwrap().1, id);
+    }
+    let keys = m.element_keys().unwrap();
+    let walls: std::collections::HashSet<_> = keys.iter().filter(|(k, _)| k.0 == "wall").map(|(_, v)| v).collect();
+    assert_eq!(walls.len(), 2, "{keys:?}");
+}
+
 /// National grid coordinates, in metres.
 #[test]
 fn walls_and_doors_far_from_the_origin_keep_their_place() {
