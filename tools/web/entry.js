@@ -1010,8 +1010,29 @@ export async function mount(element, host) {
     }
   }
 
+  // reads asked at once share one line, a host may answer them in turn or all at the end: each may
+  // stay silent as long as all reads in flight in turn, counted from the last answer to any of them
+  const reads = new Set(); // restarts the clock of each read in flight
+
   async function readFile(path) {
-    const r = await ask({ type: "read_file", path }, undefined, replyMs());
+    let timer, late = false;
+    const answer = ask({ type: "read_file", path });
+    const id = `r${st.req}`;
+    const give = () => {
+      late = true;
+      st.waiting.get(id)?.({ ok: false, error: { code: "network", message: "the ERP did not answer" } });
+      st.waiting.delete(id);
+    };
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(give, replyMs() * reads.size);
+    };
+    reads.add(arm);
+    reads.forEach((a) => a());
+    const r = await answer;
+    clearTimeout(timer);
+    reads.delete(arm);
+    if (!late) reads.forEach((a) => a());
     if (!r.ok) throw new Error(`${path}: ${r.error?.message || r.error?.code || "not read"}`);
     return bytesOf(r.bytes);
   }
@@ -1114,8 +1135,9 @@ export async function mount(element, host) {
       const pSrc = source ? start(source.path) : null;
       const pRows = tip && rows ? start(rows.path) : null;
       const pDraft = m.draft ? start(DRAFT_FILE) : null;
-      const get = (p, path) => {
+      const get = async (p, path) => {
         op.step("open", { n: ++read, total, name: path }, (read - 1) / total);
+        if (op.shown) await frame(); // files that are all in already still show their steps
         return p;
       };
       const tipModel = source ? await get(pSrc, source.path) : null;
