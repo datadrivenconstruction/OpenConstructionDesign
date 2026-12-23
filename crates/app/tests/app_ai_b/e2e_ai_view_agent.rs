@@ -131,8 +131,12 @@ fn the_agent_looks_and_cuts_and_reset_view_puts_the_view_back() {
 
     let face = format!("{}@face0", r.wall(0));
     let v = r.call("set_3d_view", json!({"section": {"face": face}}));
-    assert!((num(&v["section"]["cut_away"][1]).abs() - 1.0).abs() < 1e-6, "across the south wall: {v}");
+    assert!((num(&v["section"]["cut_away"][1]) + 1.0).abs() < 1e-6, "outside face0 goes, the wall stays: {v}");
     assert!(r.screen.view.free.is_some() && r.screen.view.section_box.is_none(), "the plane replaces the box");
+    for (face, k, out) in [("face1", 1, 1.0), ("top", 2, 1.0), ("bottom", 2, -1.0)] {
+        let v = r.call("set_3d_view", json!({"section": {"face": format!("{}@{face}", r.wall(0))}}));
+        assert!((num(&v["section"]["cut_away"][k]) - out).abs() < 1e-6, "{face}: {v}");
+    }
     r.call("set_3d_view", json!({"section": {"z": 1.5}}));
     let free = r.screen.view.free.expect("cut at a height");
     assert!((free.n.z - 1.0).abs() < 1e-6 && (f64::from(free.at.z) - 1.5 + r.screen.ed.elevation).abs() < 1e-5);

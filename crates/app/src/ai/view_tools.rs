@@ -15,6 +15,7 @@ use super::tools_write::target_of;
 use crate::editor::Editor;
 use crate::query::{self, Expr, Row};
 use ddc_ai::CallCx;
+use ddc_model::{DimRef, MeasureAnchor};
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
@@ -719,6 +720,14 @@ fn cut_of(ed: &Editor, s: &J, look: Option<Bounds>, from: Option<(f32, f32)>) ->
                 .feature_plane(&pin)
                 .map_err(|e| e.to_string())?
                 .ok_or("section.face: no flat face there; name a wall face, a floor top or bottom or a mass side")?;
+            // these faces come with the normal of their opposite one, which points into the body
+            if matches!(
+                pin,
+                MeasureAnchor::Dim(DimRef::WallEnd { face: 0, .. } | DimRef::WallLevel { top: false, .. })
+                    | MeasureAnchor::SlabFace { top: false, .. }
+            ) {
+                n = n.map(|v| -v);
+            }
             // with a side given, the half between the eye and the face goes
             if let Some((yaw, pitch)) = from {
                 let (sy, cy) = f64::from(yaw).sin_cos();
