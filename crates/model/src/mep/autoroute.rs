@@ -149,7 +149,8 @@ pub struct NetReq {
     /// Power: the cables, set by the planner; they size conduits and trays.
     pub(crate) cabling: Option<carrier::Cabling>,
     /// Rectangular ducts up to 0.3 m high, three times as wide as high; set by the planner where
-    /// a round main finds no way.
+    /// a round main finds no way. With `square` they are up to 0.4 m high, which needs 0.5 m
+    /// clear under the structure.
     pub(crate) flat: bool,
     /// Flat ducts as narrow in plan as they are high, for a way a wide one does not have.
     pub(crate) square: bool,
@@ -1099,6 +1100,7 @@ impl Model {
                     *site = tried;
                     best = Ok(f);
                 }
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
                 _ => {}
             }
         }

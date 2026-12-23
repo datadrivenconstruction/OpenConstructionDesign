@@ -43,6 +43,45 @@ fn ceil(v: f64) -> usize {
     (v - 1e-6).ceil().max(0.0) as usize
 }
 
+/// Rooms whose air does not all arrive, each with the volume that does and a reason. A terminal
+/// (room, side, component, m3/h) counts as cut off with no network and on a branch no unit feeds.
+fn air_short<'a>(
+    rep: &Report,
+    reasons: &BTreeMap<(i64, String), &str>,
+    terminals: impl Iterator<Item = (usize, &'a str, i64, f64)>,
+    room_named: impl Fn(usize) -> String,
+) -> Vec<String> {
+    // by room and side: terminals cut off, all, their air, all air, a reason
+    let mut by: BTreeMap<(usize, &str), (usize, usize, f64, f64, &str)> = BTreeMap::new();
+    for (room, side, id, q) in terminals {
+        let end = (id, "Air".to_string());
+        let e = by.entry((room, side)).or_insert((0, 0, 0.0, 0.0, ""));
+        e.1 += 1;
+        e.3 += q;
+        let unfed = rep.unfed.values().any(|u| u.contains(&end));
+        if unfed || rep.ends.contains(&end) {
+            e.0 += 1;
+            e.2 += q;
+            let other = if unfed { "on a branch no unit feeds" } else { "no run reaches it" };
+            e.4 = reasons.get(&end).copied().unwrap_or(other);
+        }
+    }
+    let mut short: Vec<String> = by
+        .into_iter()
+        .filter(|(_, e)| e.0 > 0)
+        .map(|((room, side), (cut, all, lost, need, why))| {
+            let of = room_named(room);
+            format!("{side} air of {of}: {:.0} of {need:.0} m3/h arrives, {cut} of {all} terminals not connected: {why}", need - lost)
+        })
+        .collect();
+    let more = short.len().saturating_sub(LOW_NAMED);
+    short.truncate(LOW_NAMED);
+    if more > 0 {
+        short.push(format!("air of {more} more rooms or sides does not all arrive"));
+    }
+    short
+}
+
 /// Air unit by flow, m3/h: type, length, width, height.
 fn air_unit(q: f64) -> (&'static str, f64, f64, f64) {
     match q {
@@ -857,38 +896,6 @@ impl Run<'_, '_, '_> {
         format!("{}, {}", r.area.label, self.b.levels[r.level].name)
     }
 
-    /// Rooms whose air does not all arrive, each with the volume that does and the reason.
-    fn air_short(&mut self, puts: &[Put], ids: &[i64]) {
-        // by room and side: terminals cut off, all, their air, all air, a reason
-        let mut by: BTreeMap<(usize, &str), (usize, usize, f64, f64, &str)> = BTreeMap::new();
-        for (p, id) in puts.iter().zip(ids) {
-            let (Some(room), "supply" | "extract") = (p.room, p.role) else { continue };
-            let end = (*id, "Air".to_string());
-            let q = p.spec.flow.unwrap_or(0.0);
-            let e = by.entry((room, p.role)).or_insert((0, 0, 0.0, 0.0, ""));
-            e.1 += 1;
-            e.3 += q;
-            if self.open.contains(&end) {
-                e.0 += 1;
-                e.2 += q;
-                e.4 = self.reasons.get(&end).copied().unwrap_or("not routed");
-            }
-        }
-        let short: Vec<String> = by
-            .into_iter()
-            .filter(|(_, e)| e.0 > 0)
-            .map(|((room, side), (cut, all, lost, need, why))| {
-                let of = self.room_named(room);
-                format!("{side} air of {of}: {:.0} of {need:.0} m3/h arrives, {cut} of {all} terminals not connected: {why}", need - lost)
-            })
-            .collect();
-        let more = short.len().saturating_sub(LOW_NAMED);
-        self.rep.not_done.extend(short.into_iter().take(LOW_NAMED));
-        if more > 0 {
-            self.rep.not_done.push(format!("air of {more} more rooms or sides does not all arrive"));
-        }
-    }
-
     /// The order the nets are routed in: one after another, but air systems of different storeys
     /// together, as long as none passes an earlier one of its own storey.
     fn waves(&self, nets: &[Net]) -> Result<Vec<Vec<usize>>, PlanError> {
@@ -1027,8 +1034,13 @@ impl Run<'_, '_, '_> {
         }
         nets.retain(|n| !left.contains(n.group));
         self.left_open(&ids)?;
-        self.air_short(&puts, &ids);
         self.unfed(&nets, &puts, &ids)?;
+        let terminals = puts.iter().zip(&ids).filter_map(|(p, id)| match (p.room, p.role) {
+            (Some(room), side @ ("supply" | "extract")) => Some((room, side, *id, p.spec.flow.unwrap_or(0.0))),
+            _ => None,
+        });
+        let short = air_short(&self.rep, &self.reasons, terminals, |r| self.room_named(r));
+        self.rep.not_done.extend(short);
         self.site_points(&nets, &puts, &ids)?;
         self.crossings()?;
         self.rep.rooms = self.b.rooms.iter().filter(|r| !r.core()).count();
@@ -1594,6 +1606,25 @@ fn answer(rep: &Report, item: J, changes: J, max: usize) -> fmt::Reply {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn air_that_does_not_arrive_is_told_by_room_with_its_volume() {
+        let end = |id: i64| (id, "Air".to_string());
+        let mut rep = Report::default();
+        rep.ends = vec![end(1), end(2)];
+        rep.unfed.insert("Extract air".into(), [end(3)].into());
+        let reasons = BTreeMap::from([(end(1), "no run with room for its load")]);
+        let terminals = [(0, "extract", 1, 100.0), (0, "extract", 4, 100.0), (1, "extract", 2, 50.0), (2, "supply", 3, 80.0), (3, "supply", 5, 80.0)];
+        let told = air_short(&rep, &reasons, terminals.into_iter(), |r| format!("room {r}"));
+        assert_eq!(
+            told,
+            [
+                "extract air of room 0: 100 of 200 m3/h arrives, 1 of 2 terminals not connected: no run with room for its load",
+                "extract air of room 1: 0 of 50 m3/h arrives, 1 of 1 terminals not connected: no run reaches it",
+                "supply air of room 2: 0 of 80 m3/h arrives, 1 of 1 terminals not connected: on a branch no unit feeds",
+            ]
+        );
+    }
 
     /// A layout with many open ends still tells where the site is joined: the lists are cut, the
     /// summary before them is not.
