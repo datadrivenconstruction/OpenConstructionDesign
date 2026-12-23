@@ -614,6 +614,8 @@ mod tests {
         fx: Option<crate::graphics::FrameFx>,
         /// Daylight of realistic frames, painted behind the model.
         sky: Option<crate::style::SkyPreset>,
+        /// Last change to each view's uniforms.
+        tweak: fn(FrameUniforms) -> FrameUniforms,
         _soft: Option<crate::soft_device::Hold>,
     }
 
@@ -669,7 +671,7 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, _soft: soft })
+                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, tweak: |u| u, _soft: soft })
             })
         }
 
@@ -684,6 +686,7 @@ mod tests {
                 if let Some(p) = self.sky {
                     u = u.with_sky_preset(p).with_painted_sky(true);
                 }
+                u = (self.tweak)(u);
                 let mut enc = self.device.create_command_encoder(&Default::default());
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
                 self.queue.submit([enc.finish()]);
@@ -2382,6 +2385,56 @@ mod tests {
         publish(TextureSet::default());
         let off = shots[0].chunks(4).zip(shots[1].chunks(4)).filter(|(a, b)| a != b).count();
         assert_eq!(off, 0, "pixels differ from the same faces held apart");
+    }
+
+    fn quad_mesh(element: u32, tag: u32, p: [[f32; 3]; 4]) -> SceneMesh {
+        SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]], ..Default::default() }
+    }
+
+    /// Water lies flat as before until the view asks for ripples; with them the same still frame
+    /// breaks into light and dark, and twice the same.
+    #[test]
+    fn water_ripples_are_still_and_only_on_request() {
+        let s = Scene::new(vec![quad_mesh(5, 25, [[-40.0, -40.0, 0.0], [40.0, -40.0, 0.0], [40.0, 40.0, 0.0], [-40.0, 40.0, 0.0]])]);
+        let cam = OrbitCamera { target: Vec3::ZERO, yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.2, distance: 14.0, scene_radius: 57.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let rough = |px: &[u8]| -> i64 {
+            (100..200).flat_map(|y| (60..190).map(move |x| (y * 256 + x) * 4)).map(|i| i64::from((i32::from(px[i + 1]) - i32::from(px[i + 13])).abs())).sum()
+        };
+        let flat = v.frame(std::slice::from_ref(&cam)).remove(0);
+        v.tweak = |u| u.with_water(1.0);
+        let waves = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let again = v.frame(std::slice::from_ref(&cam)).remove(0);
+        assert_eq!(waves, again, "a still picture repeats");
+        assert!(rough(&waves) > 2 * rough(&flat) + 6_000, "ripples show: {} against {}", rough(&waves), rough(&flat));
+    }
+
+    /// Ground mist greys the foot of a tall wall and leaves its top nearly alone.
+    #[test]
+    fn mist_is_thick_at_the_ground_and_thins_with_height() {
+        let s = Scene::new(vec![quad_mesh(5, 0, [[-10.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 0.0, 30.0], [-10.0, 0.0, 30.0]])]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 15.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 60.0, scene_radius: 20.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let clear = v.frame(std::slice::from_ref(&cam)).remove(0);
+        v.tweak = |u| u.with_air(1.0, 1.0, 4.0);
+        let mist = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let vp = cam.view_proj(1.0);
+        let change = |z: f32| {
+            let c = vp * Vec3::new(0.0, 0.0, z).extend(1.0);
+            let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 256.0) as usize, ((0.5 - c.y / c.w * 0.5) * 256.0) as usize);
+            (0..3).map(|k| (i32::from(mist[(y * 256 + x) * 4 + k]) - i32::from(clear[(y * 256 + x) * 4 + k])).abs()).sum::<i32>()
+        };
+        assert!(change(2.0) > change(26.0) + 15, "foot {} top {}", change(2.0), change(26.0));
     }
 
     /// Walls of two layers with a window each and wooden posts, all textured: what the finished

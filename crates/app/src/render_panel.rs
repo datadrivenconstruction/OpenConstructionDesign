@@ -124,6 +124,10 @@ fn rows_in(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
         r.turbidity = (haze >= 1.7).then_some(haze);
         changed = true;
     }
+    changed |= num(ui, "haze_distance", &mut r.haze_distance, 0.0, 4.0, 2, 0.1, "");
+    changed |= num(ui, "mist", &mut r.mist, 0.0, 1.0, 2, 0.05, "");
+    changed |= num(ui, "mist_height", &mut r.mist_height, 0.5, 200.0, 1, 1.0, "m");
+    changed |= num(ui, "water_waves", &mut r.water_waves, 0.0, 1.0, 2, 0.05, "");
     changed |= num(ui, "shadow_softness", &mut r.shadow_softness, 0.0, 8.0, 2, 0.25, "");
     changed |= num(ui, "ao_radius", &mut r.ao_radius, 0.25, 4.0, 2, 0.25, "");
     changed |= num(ui, "ao_strength", &mut r.ao_strength, 0.0, 2.0, 2, 0.1, "");

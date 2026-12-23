@@ -189,6 +189,18 @@ fn graphics_set(m: &mut Model, v: ViewKey, t: &str) -> Result<(), Error> {
     })
 }
 
+fn render_set(m: &mut Model, t: &str) -> Result<(), Error> {
+    let now = gfx(m, ViewKey::ThreeD)?.render;
+    let new = match serde_json::from_str::<J>(t) {
+        Ok(j @ J::Object(_)) => ddc_model::ViewRender::from_json(&j),
+        _ => crate::render_look::parse_words(&now, t).map_err(Error::Invalid)?,
+    };
+    if new == now {
+        return Ok(());
+    }
+    m.set_view_render(ViewKey::ThreeD, new)
+}
+
 fn phase_get(m: &Model, v: ViewKey) -> Result<String, Error> {
     let p = m.view_phase(v)?;
     Ok(json!([p.phase, p.filter.key()]).to_string())
@@ -257,7 +269,16 @@ macro_rules! view_fields {
 
 const PLAN: [Field; 3] = view_fields!("plan_view");
 const SECTION: [Field; 3] = view_fields!("section_view");
-const THREE_D: [Field; 3] = view_fields!("view_3d");
+const fn with_render(f: [Field; 3], r: Field) -> [Field; 4] {
+    let [a, b, c] = f;
+    [a, b, c, r]
+}
+
+const THREE_D: [Field; 4] = with_render(
+    view_fields!("view_3d"),
+    field!("view_3d", "render", "text", "camera and render of the realistic style: words like mist=0.3 waves=1 haze_distance=0.5 ev=1 sun=270/8, `reset`, or the JSON read back", [],
+        |m, _id| Ok(gfx(m, ViewKey::ThreeD)?.render.to_json().to_string()), |m, _id, t| render_set(m, t)),
+);
 
 pub static FIELDS: &[Field] = &[
     field!("material", "name", "text", "", [], |m, id| Ok(mat(m, id)?.name), |m, id, t| mat_edit(m, id, |s| {
@@ -417,5 +438,5 @@ pub static FIELDS: &[Field] = &[
     field!("plan_view", "range", "list", "[cut, bottom, depth, top or none], m from the level", [], range_get, range_set),
     PLAN[0], PLAN[1], PLAN[2],
     SECTION[0], SECTION[1], SECTION[2],
-    THREE_D[0], THREE_D[1], THREE_D[2],
+    THREE_D[0], THREE_D[1], THREE_D[2], THREE_D[3],
 ];
