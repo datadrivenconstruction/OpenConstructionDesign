@@ -510,7 +510,7 @@ fn fit_into(src: &[u8], dim: (u32, u32), want: (u32, u32)) -> Vec<u8> {
 }
 
 /// Pixels of `r` out of a `dim` frame.
-fn crop(px: &[u8], dim: (u32, u32), r: egui::Rect) -> (Vec<u8>, (u32, u32)) {
+pub(crate) fn crop(px: &[u8], dim: (u32, u32), r: egui::Rect) -> (Vec<u8>, (u32, u32)) {
     let (x0, y0) = (r.min.x.max(0.0).round() as u32, r.min.y.max(0.0).round() as u32);
     let w = (r.width().round() as u32).min(dim.0.saturating_sub(x0));
     let h = (r.height().round() as u32).min(dim.1.saturating_sub(y0));
