@@ -75,46 +75,9 @@ fn build(doc: &FamDoc) -> Option<Built> {
 
 /// What to propose, the overall sizes first. Empty: no size is written as a plain number where a
 /// parameter can take its place (nested parts and outlines are left alone).
-pub fn propose(doc: &FamDoc) -> Vec<Proposal> {
-    let Some(shape) = build(doc) else { return vec![] };
-    let extent = shape.bbox[1] - shape.bbox[0];
-    let top = shape.bbox[1].z;
-    let mut groups: Vec<(usize, f64, Vec<Seen>)> = vec![];
-    for x in seen(doc) {
-        match groups.iter_mut().find(|g| g.0 == x.axis && (g.1 - x.size).abs() < TOL) {
-            Some(g) => g.2.push(x),
-            None => groups.push((x.axis, x.size, vec![x])),
-        }
-    }
-    let overall = |axis: usize, size: f64| match axis {
-        0 => (size - extent.x).abs() < 1e-6,
-        1 => (size - extent.y).abs() < 1e-6,
-        2 => (size - top).abs() < 1e-6,
-        _ => false,
-    };
-    groups.sort_by(|a, b| overall(b.0, b.1).cmp(&overall(a.0, a.1)).then(b.2.len().cmp(&a.2.len())).then(b.1.total_cmp(&a.1)));
-    let taken = doc.names();
-    let mut used: BTreeSet<String> = BTreeSet::new();
-    let mut out = vec![];
-    for (axis, size, at) in groups {
-        if out.len() == MAX_PROPOSALS {
-            break;
-        }
-        let part = ["Width", "Depth", "Height", "Diameter"][axis];
-        let base = match at.first() {
-            Some(x) if !overall(axis, size) => format!("{}{part}", x.solid),
-            _ => part.to_string(),
-        };
-        let mut name = base.clone();
-        let mut n = 2;
-        while taken.labelled(&name).is_some() || doc.find("param", &name).is_some() || !used.insert(name.clone()) {
-            name = format!("{base}{n}");
-            n += 1;
-        }
-        let uses = at.iter().flat_map(|x| x.args.iter().map(|(c, i, e)| (x.solid.clone(), *c, *i, e.replace("{}", &name)))).collect();
-        out.push(Proposal { name, value: size, uses });
-    }
-    out
+pub fn propose(_doc: &FamDoc) -> Vec<Proposal> {
+    let _ = (seen as fn(&FamDoc) -> Vec<Seen>, MAX_PROPOSALS);
+    vec![]
 }
 
 fn corners(b: &Built) -> BTreeSet<[i64; 3]> {
