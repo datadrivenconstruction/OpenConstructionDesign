@@ -201,6 +201,20 @@ fn no_group() -> ToolOutcome {
     ]))
 }
 
+/// An export while draft `number` waits: what the file lacks and the way to put it in.
+fn not_in_file(out: ToolOutcome, number: u32) -> ToolOutcome {
+    let why = format!(
+        "your draft #{number} is not applied and an export reads the applied model only: do not make its elements or sheets again; \
+         call request_apply, wait until draft_status says last.state applied, then export under a new file name"
+    );
+    let text = match out.text.strip_suffix('}') {
+        _ if out.is_error => format!("{}; {why}", out.text),
+        Some(body) => format!("{body},\"draft\":{number},\"not_in_file\":{}}}", J::String(why)),
+        None => out.text.clone(),
+    };
+    ToolOutcome { text, ..out }
+}
+
 fn op_json(o: &AgentOp) -> J {
     json!({
         "item": o.item,
@@ -544,8 +558,7 @@ impl Core {
 
     /// Reads see the live model with this connection's draft on top, so steps can chain.
     pub(super) fn draft_read(&mut self, name: &str, args: &J, actor: &str) -> ToolOutcome {
-        let draft = self.number_of(actor);
-        let read = |c: &mut Core| {
+        self.draft_seen(actor, |c| {
             let cancel = c.stop.clone();
             let cx = CallCx {
                 mode: Mode::ReadOnly,
@@ -554,7 +567,12 @@ impl Core {
                 lang: c.lang,
             };
             c.call_tool(name, args, &cx, true)
-        };
+        })
+    }
+
+    /// `read` on the live model with this connection's draft on top; the answer says so.
+    pub(super) fn draft_seen(&mut self, actor: &str, read: impl FnOnce(&mut Core) -> ToolOutcome) -> ToolOutcome {
+        let draft = self.number_of(actor);
         // the chat's card is no agent's business: with one on the copy, the copy is swapped
         let out = if draft.is_some() || !self.plan.items.is_empty() {
             match self.on_draft(actor, false, read) {
@@ -565,6 +583,25 @@ impl Core {
             read(self)
         };
         mark_view(out, draft)
+    }
+
+    /// A file holds the applied model: neither the chat's card nor this draft goes into it, and
+    /// the answer says so when the draft waits.
+    pub(super) fn export_applied(&mut self, actor: &str, write: impl FnOnce(&mut Core) -> ToolOutcome) -> ToolOutcome {
+        let waiting = self.number_of(actor);
+        let out = if self.plan.items.is_empty() {
+            write(self)
+        } else {
+            // no connection is named "": its empty draft puts the copy on the applied model
+            match self.on_draft("", false, write) {
+                Ok(o) => o,
+                Err(e) => return crate::ai::refusals::outcome(e),
+            }
+        };
+        match waiting {
+            Some(n) => not_in_file(out, n),
+            None => out,
+        }
     }
 
     pub(super) fn draft_status(&self, actor: &str) -> ToolOutcome {
