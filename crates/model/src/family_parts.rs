@@ -31,7 +31,7 @@ pub struct PartDef {
 }
 
 /// Arguments every part takes besides its own.
-pub const COMMON: &[&str] = &["use", "name", "at", "axis", "mat", "material", "detail", "pattern"];
+pub const COMMON: &[&str] = &["use", "name", "at", "axis", "mat", "material", "color", "detail", "pattern"];
 
 const SECTIONS: &[&str] = &["I", "H", "C", "U", "L", "T", "RHS", "SHS", "CHS", "flat", "round"];
 const SHAPES: &[&str] = &["square", "round"];
@@ -330,7 +330,7 @@ pub fn expand(entry: &J, unit: Option<&str>) -> Result<Expanded, Vec<PartErr>> {
         forms: vec![],
         connectors: vec![],
     };
-    for k in ["mat", "material", "detail", "pattern"] {
+    for k in ["mat", "material", "color", "detail", "pattern"] {
         if let Some(v) = o.get(k) {
             cx.extra.insert(k.into(), v.clone());
         }
@@ -342,8 +342,7 @@ pub fn expand(entry: &J, unit: Option<&str>) -> Result<Expanded, Vec<PartErr>> {
 }
 
 fn ident(s: &str) -> bool {
-    let mut c = s.chars();
-    c.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_') && c.all(|c| c.is_ascii_alphanumeric() || c == '_')
+    ddc_geom::component::name::is_ident(s)
 }
 
 /// A number written bare: `500`, `-2.5`.
@@ -435,7 +434,7 @@ fn is_zero(s: &str) -> bool {
 
 fn atom(s: &str) -> bool {
     let t = s.trim();
-    (!t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.'))) || {
+    (!t.is_empty() && t.chars().all(|c| ddc_geom::component::name::continues(c) || c == '.')) || {
         // already one bracket group
         t.starts_with('(') && t.ends_with(')') && {
             let mut d = 0;
@@ -529,7 +528,7 @@ impl Ctx {
         if void {
             f.insert("void".into(), json!(true));
         } else {
-            for k in ["mat", "material"] {
+            for k in ["mat", "material", "color"] {
                 if let Some(m) = self.extra.get(k) {
                     f.insert(k.into(), m.clone());
                 }

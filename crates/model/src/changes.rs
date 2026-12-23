@@ -533,7 +533,7 @@ impl crate::Model {
     }
 
     /// Whether `meta` settings were written after `since`: `changes_since` does not show them.
-    pub(crate) fn meta_written_since(&self, since: u64) -> bool {
+    pub fn meta_written_since(&self, since: u64) -> bool {
         let Ok(t) = self.tracker.lock() else {
             return true;
         };

@@ -26,5 +26,6 @@
  "v3d.status.loading": "Läser in geometri: en del av modellen syns inte ännu",
  "v3d.status.coarse": "Förenklade former: {v}: den exakta meshen finns inte i minnet",
  "v3d.status.index": "Pekindex byggs: ingen hovring ännu, klick söker i allt",
- "v3d.status.refining": "Förfinar vyn: {v} kvar"
+ "v3d.status.refining": "Förfinar vyn: {v} kvar",
+ "v3d.status.families": "Familjer ritade enklare: {v}: över triangelgränsen, exporter behåller alla detaljer"
 }

@@ -52,6 +52,7 @@ fn table() -> FamilyDef {
         category: Category::Furniture,
         hosting: Hosting::None,
         tables: vec![],
+        labels: vec![],
         params: vec![
             len("Width", 1600.0, Some(400.0), Some(3000.0)),
             len("Depth", 800.0, Some(300.0), Some(1500.0)),
@@ -102,6 +103,7 @@ fn table() -> FamilyDef {
             visible: None,
             turn: None,
             look: None,
+            color: None,
             turn_axis: Axis::Z,
             round: vec![],
             shell: vec![],
@@ -124,6 +126,29 @@ fn table() -> FamilyDef {
         nests: vec![],
         groups: vec![],
     }
+}
+
+/// Every later step of a draft reads its families again: one accepted before is not checked anew,
+/// a changed one is.
+#[test]
+fn a_definition_accepted_before_is_not_checked_again() {
+    use std::cell::Cell;
+    use std::rc::Rc;
+    let stages = |d: &FamilyDef| {
+        let n = Rc::new(Cell::new(0));
+        let m = n.clone();
+        let a = crate::cancel::listen(move |_, _, _| m.set(m.get() + 1), || define(d).unwrap());
+        (a, n.get())
+    };
+    let mut d = table();
+    d.name = "ReadAgain".into();
+    let (a, n) = stages(&d);
+    assert!(n > 0, "the first reading checks types, tests and limits");
+    let (b, again) = stages(&d);
+    assert_eq!(again, 0);
+    assert_eq!((a.text, a.sweeps, a.family), (b.text, b.sweeps, b.family));
+    d.types[0].values[0].1 = Lit::Num(1500.0);
+    assert!(stages(&d).1 > 0, "a changed definition is checked");
 }
 
 #[test]

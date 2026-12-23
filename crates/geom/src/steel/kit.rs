@@ -298,7 +298,7 @@ pub(super) fn holes_at(f: &Frame, pts: &[V3], d: f64) -> Vec<(V2, f64)> {
 }
 
 /// Convex hull, counter-clockwise, without collinear points.
-pub(super) fn hull(mut pts: Vec<V2>) -> Vec<V2> {
+pub(crate) fn hull(mut pts: Vec<V2>) -> Vec<V2> {
     pts.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
     pts.dedup_by(|a, b| (*a - *b).len() < 1e-9);
     if pts.len() < 3 {

@@ -9,11 +9,14 @@ use std::collections::HashMap;
 
 use ddc_geom::component::from_mesh::{family_text, ImportSpec, Insertion, MeshPart};
 use ddc_geom::component::meshbody::MeshBody;
-use ddc_geom::component::{Category, Family, Hosting};
+use ddc_geom::component::{Category, Family, Hosting, Port, PortSide};
 use ddc_geom::math::v3;
+use ddc_model::MepDomain;
 
 use crate::ifc::schema_graph;
 
+use super::mep_links::pset_num;
+use super::segments::kind_said;
 use super::{dot, Entity, Frame, Rd, StepFile, Value, Why};
 
 /// Family made from one representation map, shared by every instance of the map.
@@ -22,6 +25,10 @@ pub(super) struct TypeFamily {
     pub def: String,
     pub type_name: String,
     pub type_vals: String,
+    /// What was simplified in the map's bodies; told for every instance.
+    pub approx: Vec<Why>,
+    /// Connector names and their points in the family.
+    ports: Vec<(String, [f64; 3])>,
 }
 
 #[derive(Default)]
@@ -35,6 +42,8 @@ pub(super) struct Placed {
     pub fam: TypeFamily,
     pub at: [f64; 3],
     pub rotation: f64,
+    /// Port entity → connector of the family.
+    pub ports: Vec<(u32, String)>,
 }
 
 /// Classes with their own family category (upper case, without the `TYPE` suffix). The flag marks
@@ -192,9 +201,60 @@ fn upright(fr: &Frame) -> bool {
         && (fr.x[0] * fr.y[1] - fr.x[1] * fr.y[0] - 1.0).abs() < 1e-6
 }
 
+/// Points this near are one connector of a family, m.
+const PORT_TOL: f64 = 0.01;
+
+/// Connector from an IfcDistributionPort of the instance placed at `place`; None when the file
+/// gives it no kind or no size.
+fn connector(rd: &mut Rd, props: &HashMap<u32, Vec<u32>>, port: u32, place: &Frame) -> Option<Port> {
+    const PIPE: &str = "Pset_DistributionPortTypePipe";
+    const DUCT: &str = "Pset_DistributionPortTypeDuct";
+    let f = rd.f;
+    let e = f.get(port)?;
+    let fr = rd.product_frame(e).ok()?;
+    let scale = rd.scale;
+    let num = |set: &str, key: &str| {
+        pset_num(f, props, port, set, key).map(|v| v * scale).filter(|v| v.is_finite() && *v > 1e-4)
+    };
+    let pipe = num(PIPE, "NominalDiameter").or_else(|| num(PIPE, "OuterDiameter"));
+    let wide = num(DUCT, "NominalWidth");
+    let name = Rd::arg(e, 2).as_str().unwrap_or("").trim().to_string();
+    let domain = match Rd::arg(e, 8).as_enum() {
+        Some("PIPE") => MepDomain::Pipe,
+        Some("DUCT") => MepDomain::Duct,
+        Some("CABLECARRIER") => MepDomain::CableTray,
+        Some("CABLE") => MepDomain::Conduit,
+        _ if pipe.is_some() => MepDomain::Pipe,
+        _ if wide.is_some() => MepDomain::Duct,
+        _ => return None,
+    };
+    let (size, height) = match domain {
+        MepDomain::Pipe => (pipe?, None),
+        MepDomain::Duct => (wide?, num(DUCT, "NominalHeight")),
+        _ => (num("DDC_PortSize", "NominalWidth")?, num("DDC_PortSize", "NominalHeight")),
+    };
+    let side = match Rd::arg(e, 7).as_enum() {
+        Some("SINK") => Some(PortSide::Inlet),
+        Some("SOURCE") => Some(PortSide::Outlet),
+        _ => None,
+    };
+    let (at, d) = (place.local(fr.o), [dot(fr.z, place.x), dot(fr.z, place.y), dot(fr.z, place.z)]);
+    Some(Port {
+        system: kind_said(domain, Rd::arg(e, 9).as_enum().unwrap_or(""), &name),
+        name: if name.is_empty() { "Port".into() } else { name },
+        domain,
+        side,
+        at: v3(at[0], at[1], at[2]),
+        dir: v3(d[0], d[1], d[2]),
+        size,
+        height,
+    })
+}
+
 impl Types {
-    /// Meshes of a representation map (origin applied), one part per surface style.
-    fn parts(&mut self, rd: &mut Rd, map: u32) -> Result<Vec<MeshPart>, Why> {
+    /// Meshes of a representation map (origin applied), one part per surface style, and what was
+    /// simplified in them.
+    fn parts(&mut self, rd: &mut Rd, map: u32) -> Result<(Vec<MeshPart>, Vec<Why>), Why> {
         let f = rd.f;
         if self.styles.is_none() {
             self.styles = Some(styles(f));
@@ -221,7 +281,7 @@ impl Types {
         if parts.is_empty() {
             return Err("type map has no surfaces");
         }
-        Ok(parts)
+        Ok((parts, approx))
     }
 
     /// Instance of a type family, or `None` when the product is not a plain placed type.
@@ -231,6 +291,8 @@ impl Types {
         e: &Entity,
         class: &str,
         ty: Option<u32>,
+        props: &HashMap<u32, Vec<u32>>,
+        ports: &[u32],
     ) -> Option<Result<Placed, Why>> {
         let f = rd.f;
         let ty = ty?;
@@ -263,14 +325,26 @@ impl Types {
             return None;
         }
         if !self.fams.contains_key(&src) {
-            let fam = self.family(rd, te, f.type_of(ty).unwrap_or(""), class, src);
+            let conns = ports.iter().filter_map(|p| connector(rd, props, *p, &place)).collect();
+            let fam = self.family(rd, te, f.type_of(ty).unwrap_or(""), class, src, conns);
             self.fams.insert(src, fam);
         }
         let fam = match self.fams.get(&src)? {
             Ok(x) => x.clone(),
             Err(w) => return Some(Err(w)),
         };
+        // the same connector of another instance stands at the same point of the family
+        let mut mine = vec![];
+        for p in ports {
+            let Some(at) = f.get(*p).and_then(|e| rd.product_frame(e).ok()).map(|fr| place.local(fr.o)) else { continue };
+            let far = |q: &[f64; 3]| (0..3).map(|i| (q[i] - at[i]).powi(2)).sum::<f64>().sqrt();
+            let near = fam.ports.iter().min_by(|a, b| far(&a.1).total_cmp(&far(&b.1)));
+            if let Some((n, _)) = near.filter(|x| far(&x.1) < PORT_TOL) {
+                mine.push((*p, n.clone()));
+            }
+        }
         Some(Ok(Placed {
+            ports: mine,
             fam,
             at: place.o,
             rotation: place.x[1].atan2(place.x[0]),
@@ -284,9 +358,10 @@ impl Types {
         type_class: &str,
         class: &str,
         map: u32,
+        connectors: Vec<Port>,
     ) -> Result<TypeFamily, Why> {
         let f = rd.f;
-        let parts = self.parts(rd, map)?;
+        let (parts, approx) = self.parts(rd, map)?;
         let name = Rd::arg(te, 2)
             .as_str()
             .filter(|s| !s.trim().is_empty())
@@ -308,6 +383,7 @@ impl Types {
             .filter(|p| *p != "NOTDEFINED" && *p != "USERDEFINED")
             .unwrap_or("NOTDEFINED");
         spec.ifc = class_name(class).map(|c| (c.to_string(), predefined.to_string()));
+        spec.connectors = connectors;
         spec.props = type_props(f, te);
         if let Some(g) = Rd::arg(te, 0).as_str() {
             spec.props.push(("IfcType.GlobalId".into(), g.to_string()));
@@ -315,10 +391,13 @@ impl Types {
         let def = family_text(&parts, &spec).map_err(|_| "type map does not make a family")?;
         let fam = Family::parse(&def).map_err(|_| "type map does not make a family")?;
         let t = fam.types.first().ok_or("type map does not make a family")?;
+        let ports = fam.resolve(&t.values, &[]).and_then(|r| fam.ports(&r)).unwrap_or_default();
         Ok(TypeFamily {
             type_name: t.name.clone(),
             type_vals: fam.assignments_text(&t.values),
+            ports: ports.into_iter().map(|p| (p.name, [p.at.x, p.at.y, p.at.z])).collect(),
             def,
+            approx,
         })
     }
 }
@@ -364,7 +443,7 @@ pub fn type_drafts(f: &StepFile) -> Result<Vec<TypeDraft>, String> {
         }
         let occ = ty.strip_suffix("TYPE").or_else(|| ty.strip_suffix("STYLE")).unwrap_or(&ty);
         let parts = match t.parts(&mut rd, map) {
-            Ok(p) => p,
+            Ok((p, _)) => p,
             Err(_) => continue,
         };
         let name = Rd::arg(te, 2)

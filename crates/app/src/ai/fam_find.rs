@@ -310,7 +310,7 @@ fn param_row(f: &Family, p: &Param) -> String {
         Value::Num(x) => fmt::num(*x).to_string(),
         Value::Text(t) => t.clone(),
     };
-    let mut s = format!("{} {def}{}", p.name, unit(p.kind));
+    let mut s = format!("{} {def}{}", f.label(&p.name), unit(p.kind));
     if let Some(l) = f.limits.iter().find(|l| l.param == p.name) {
         let b = |x: Option<f64>| x.map_or(String::new(), |x| fmt::num(x).to_string());
         s.push_str(&format!(" [{}..{}]", b(l.min), b(l.max)));
@@ -377,10 +377,11 @@ pub fn type_values(all: &[Known], family: &str, values: &J) -> Result<Option<Typ
             .params
             .iter()
             .find(|p| p.name == *name)
-            .or_else(|| f.params.iter().find(|p| p.name.eq_ignore_ascii_case(name)));
+            .or_else(|| f.params.iter().find(|p| p.name.eq_ignore_ascii_case(name)))
+            .or_else(|| f.param_shown(name));
         let Some(p) = p.filter(|p| settable(f, p)) else {
             let have: Vec<String> =
-                f.params.iter().filter(|p| settable(f, p)).map(|p| fmt::text(&p.name)).collect();
+                f.params.iter().filter(|p| settable(f, p)).map(|p| fmt::text(f.label(&p.name))).collect();
             return Err(bad(format!(
                 "values.{}: family {} has no such parameter to set; valid names: {}",
                 fmt::text(name),

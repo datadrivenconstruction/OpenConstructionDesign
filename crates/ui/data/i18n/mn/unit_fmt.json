@@ -1,5 +1,8 @@
 {
  "unit_fmt.unit.m2": "м²",
+ "unit_fmt.unit.l": "л",
+ "unit_fmt.unit.cm3": "см³",
+ "unit_fmt.unit.mm3": "мм³",
  "unit_fmt.unit.m3": "м³",
  "unit_fmt.unit.mm": "мм",
  "unit_fmt.units.empty": "хоосон оруулга",

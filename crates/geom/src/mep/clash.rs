@@ -5,6 +5,7 @@
 //! pieces (+ body, - hole inside it); the intersection volume is their sum.
 
 use crate::math::{v2, v3, V2, V3};
+use crate::steel::kit::hull;
 
 /// Convex polyhedron: faces are polygons counter-clockwise when viewed from outside.
 #[derive(Clone, Debug, PartialEq)]
@@ -75,6 +76,33 @@ impl Convex {
             }
         }
         c
+    }
+    /// Convex body that holds all the points: the prism over the hull of their plan, cut under a
+    /// slope to the hull of their side view along the longest edge. `None` without a volume.
+    pub fn around(pts: &[V3]) -> Option<Convex> {
+        // clearance of a cut, so that no point is lost to rounding
+        const SLACK: f64 = 1e-9;
+        let plan = hull(pts.iter().map(|p| v2(p.x, p.y)).collect());
+        let b = Aabb::of(pts.iter().copied());
+        if plan.len() < 3 || crate::poly::area(&plan).abs() < 1e-12 || !(b.max.z - b.min.z > 1e-9) {
+            return None;
+        }
+        let edges = (0..plan.len()).map(|k| plan[(k + 1) % plan.len()] - plan[k]);
+        let u = edges.max_by(|a, b| a.len().total_cmp(&b.len()))?;
+        let u = u * (1.0 / u.len());
+        let mut c = Convex::prism(&plan, b.min.z, b.max.z);
+        let side = hull(pts.iter().map(|p| v2(u.x * p.x + u.y * p.y, p.z)).collect());
+        for k in 0..side.len() {
+            let (p, d) = (side[k], side[(k + 1) % side.len()] - side[k]);
+            let l = d.len();
+            // level and upright edges are the prism itself
+            if l < 1e-6 || d.x.abs() < 1e-6 * l || d.y.abs() < 1e-6 * l {
+                continue;
+            }
+            let n = v2(d.y / l, -d.x / l);
+            c = c.clip(v3(u.x * n.x, u.y * n.x, n.y), n.dot(p) + SLACK);
+        }
+        (c.faces.len() >= 4).then_some(c)
     }
     /// Straight run: contour in (side, up) along a→b.
     pub fn segment(outline: &[V2], a: V3, b: V3, side: V3, up: V3) -> Convex {
@@ -221,6 +249,26 @@ impl Body {
     pub fn solid(c: Convex) -> Body {
         Body::new(vec![(c, 1.0)])
     }
+    /// Convex pieces that hold a mesh: one, or `parts` slices along `dir` for a bent one.
+    pub fn around(pos: &[V3], tri: &[[u32; 3]], along: Option<(V2, usize)>) -> Option<Body> {
+        let Some((dir, parts)) = along.filter(|(d, n)| d.len() > 1e-9 && *n > 1) else {
+            return Convex::around(pos).map(Body::solid);
+        };
+        let u = dir * (1.0 / dir.len());
+        let u = v3(u.x, u.y, 0.0);
+        let (lo, hi) = pos.iter().map(|p| u.dot(*p)).fold((f64::INFINITY, f64::NEG_INFINITY), |b, s| (b.0.min(s), b.1.max(s)));
+        let at = |k: usize| lo + (hi - lo) * k as f64 / parts as f64;
+        let mut pieces = vec![];
+        for k in 0..parts {
+            let mut pts = vec![];
+            for t in tri {
+                let t = t.map(|i| pos[i as usize]);
+                pts.extend(cut_polygon(&cut_polygon(&t, u, at(k + 1)), u * -1.0, -at(k)));
+            }
+            pieces.extend(Convex::around(&pts).map(|c| (c, 1.0)));
+        }
+        (!pieces.is_empty()).then(|| Body::new(pieces))
+    }
     /// Prism of a polygon with holes: pieces are contour triangles.
     pub fn prism_with_holes(outer: &[V2], holes: &[Vec<V2>], z0: f64, z1: f64) -> Body {
         let mut pieces = vec![];
@@ -263,6 +311,118 @@ impl Body {
         }
         (v.max(0.0), bounds)
     }
+    /// A body whose surface is a mesh kept elsewhere: only its box is known here.
+    pub fn boxed(aabb: Aabb) -> Body {
+        Body { pieces: vec![], boxes: vec![], aabb }
+    }
+    /// Corners of the pieces that add.
+    pub fn corners(&self) -> impl Iterator<Item = V3> + '_ {
+        self.pieces.iter().filter(|p| p.1 > 0.0).flat_map(|p| p.0.faces.iter().flatten().copied())
+    }
+    /// Points inside the material: the middle of every piece and halfway to its corners, except
+    /// those that fall into a hole.
+    pub fn inner_points(&self) -> Vec<V3> {
+        let holes: Vec<Vec<(V3, f64)>> = self.pieces.iter().filter(|p| p.1 < 0.0).map(|p| p.0.planes()).collect();
+        let mut out = vec![];
+        for (c, _) in self.pieces.iter().filter(|p| p.1 > 0.0) {
+            let n = c.faces.iter().map(Vec::len).sum::<usize>();
+            if n == 0 {
+                continue;
+            }
+            let mid = c.faces.iter().flatten().fold(v3(0.0, 0.0, 0.0), |s, p| s + *p) * (1.0 / n as f64);
+            out.push(mid);
+            out.extend(c.faces.iter().flatten().map(|p| (*p + mid) * 0.5));
+        }
+        out.retain(|p| !holes.iter().any(|h| !h.is_empty() && h.iter().all(|(n, c)| n.dot(*p) <= *c)));
+        out
+    }
+    /// The box of the parts of a surface that lie in the material deeper than `tol`. Contact along
+    /// a face, an edge or a point and a passage through a hole are none.
+    pub fn surface_inside(&self, tris: &[[V3; 3]], tol: f64) -> Option<Aabb> {
+        let sided = |sign: f64| {
+            self.pieces.iter().zip(&self.boxes).filter(move |(p, _)| p.1 * sign > 0.0).map(|(p, b)| (p.0.planes(), *b, &p.0))
+        };
+        // a piece thinner than the tolerance still has a middle
+        let solid: Vec<(Vec<(V3, f64)>, Aabb)> = sided(1.0)
+            .map(|(planes, b, c)| {
+                let shrunk = planes.into_iter().map(|(n, d)| {
+                    let far = c.faces.iter().flatten().map(|p| n.dot(*p)).fold(f64::INFINITY, f64::min);
+                    (n, d - tol.min((d - far).max(0.0) * 0.25))
+                });
+                (shrunk.collect(), b)
+            })
+            .collect();
+        let holes: Vec<(Vec<(V3, f64)>, Aabb)> = sided(-1.0)
+            .map(|(planes, b, _)| (planes.into_iter().map(|(n, d)| (n, d + tol)).collect(), b))
+            .collect();
+        let grown = |b: &Aabb| Aabb { min: b.min - v3(tol, tol, tol), max: b.max + v3(tol, tol, tol) };
+        let mut found: Option<Aabb> = None;
+        for t in tris {
+            let tb = Aabb::of(*t);
+            if !tb.overlaps(&self.aabb) {
+                continue;
+            }
+            for (planes, b) in solid.iter().filter(|s| !s.0.is_empty() && tb.overlaps(&s.1)) {
+                let mut poly = t.to_vec();
+                for (n, d) in planes {
+                    poly = cut_polygon(&poly, *n, *d);
+                }
+                let mut left = if poly.len() >= 3 { vec![poly] } else { vec![] };
+                for (h, hb) in holes.iter().filter(|h| !h.0.is_empty()) {
+                    let hb = grown(hb);
+                    if !hb.overlaps(&tb) || !hb.overlaps(b) {
+                        continue;
+                    }
+                    left = left.into_iter().flat_map(|p| outside_of(p, h)).collect();
+                }
+                for p in left.iter().filter(|p| polygon_area(p) > 1e-10) {
+                    let pb = Aabb::of(p.iter().copied());
+                    found = Some(found.map_or(pb, |f| f.union(&pb)));
+                }
+            }
+        }
+        found
+    }
+}
+
+/// The part of a flat polygon with `n·x <= c`.
+fn cut_polygon(poly: &[V3], n: V3, c: f64) -> Vec<V3> {
+    let mut out = vec![];
+    for k in 0..poly.len() {
+        let (p, q) = (poly[k], poly[(k + 1) % poly.len()]);
+        let (dp, dq) = (n.dot(p) - c, n.dot(q) - c);
+        if dp <= 0.0 {
+            out.push(p);
+        }
+        if (dp < 0.0 && dq > 0.0) || (dp > 0.0 && dq < 0.0) {
+            out.push(p + (q - p) * (dp / (dp - dq)));
+        }
+    }
+    out
+}
+
+/// The parts of a flat polygon outside a convex hole given by its planes.
+fn outside_of(poly: Vec<V3>, hole: &[(V3, f64)]) -> Vec<Vec<V3>> {
+    let (mut rest, mut out) = (poly, vec![]);
+    for &(n, c) in hole {
+        let far = cut_polygon(&rest, n * -1.0, -c);
+        if far.len() >= 3 {
+            out.push(far);
+        }
+        rest = cut_polygon(&rest, n, c);
+        if rest.len() < 3 {
+            break;
+        }
+    }
+    out
+}
+
+fn polygon_area(p: &[V3]) -> f64 {
+    let mut s = v3(0.0, 0.0, 0.0);
+    for k in 1..p.len().saturating_sub(1) {
+        s = s + (p[k] - p[0]).cross(p[k + 1] - p[0]);
+    }
+    s.len() / 2.0
 }
 
 /// BVH over bounding boxes: leaves are indices.

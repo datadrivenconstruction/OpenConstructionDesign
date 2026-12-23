@@ -376,7 +376,7 @@ mod tests {
             for (name, bytes) in got {
                 let start: &[u8] = match id {
                     "data.export_ifc4x3" | "data.export_ifc2x3" | "data.export_step" => b"ISO-10303-21;",
-                    "data.export_gltf" => b"glTF",
+                    "data.export_gltf" | "data.export_render_scene" | "data.export_render_scene_instanced" => b"glTF",
                     "data.export_3mf" => b"PK",
                     "data.export_dwg" => b"AC1015",
                     _ => b"",
@@ -384,6 +384,129 @@ mod tests {
                 assert!(bytes.len() > 100 && bytes.starts_with(start), "{id}: {name}, {} bytes", bytes.len());
             }
         }
+    }
+
+    /// Runs `id` over two equal walls on a level at +3 m; the written glb's JSON and binary.
+    fn render_glb(id: &str, setup: impl FnOnce(&mut EditorApp)) -> (serde_json::Value, Vec<u8>) {
+        let got = page(|a| {
+            let up = a.ed.model.add_level("Upper test", 3.0).unwrap();
+            a.ed.level = up;
+            a.ed.reload().unwrap();
+            a.ed.commit_walls(vec![(v2(0.0, 4.0), v2(4.0, 4.0))]);
+            a.ed.commit_walls(vec![(v2(0.0, 8.0), v2(4.0, 8.0))]);
+            setup(a);
+            assert!(a.run(id), "{id}");
+        });
+        let b = &got[0].1;
+        let n = u32::from_le_bytes(b[12..16].try_into().unwrap()) as usize;
+        (serde_json::from_slice(&b[20..20 + n]).unwrap(), b[28 + n..].to_vec())
+    }
+
+    fn matrix_of(j: &serde_json::Value, name: &str) -> Vec<f32> {
+        let n = j["nodes"].as_array().unwrap().iter().find(|n| n["name"] == name).unwrap();
+        n["matrix"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap() as f32).collect()
+    }
+
+    fn near(got: &[f32], want: [f32; 3]) {
+        assert!(got.iter().zip(want).all(|(g, w)| (g - w).abs() < 1e-3), "{got:?} {want:?}");
+    }
+
+    #[test]
+    fn the_render_scene_is_framed_and_lit_as_the_view_on_an_upper_level() {
+        let mut eye = [0.0; 3];
+        let (j, _) = render_glb("data.export_render_scene", |a| {
+            eye = a.view.camera.eye().to_array();
+            a.view.nav.style = ddc_render::VisualStyle::Realistic;
+            a.view.settings.sun = ddc_model::SunSetting::Angle { azimuth: 90.0, altitude: 30.0 };
+        });
+        near(&matrix_of(&j, "View")[12..15], [eye[0], eye[1], eye[2] + 3.0]);
+        near(&matrix_of(&j, "Sun")[8..11], [0.866, 0.0, 0.5]);
+        assert_eq!(j["extensions"]["KHR_lights_punctual"]["lights"][0]["intensity"], 100_000.0);
+        assert!(j.get("extensionsRequired").is_none(), "the default opens everywhere");
+    }
+
+    #[test]
+    fn an_orthographic_view_is_seen_from_its_render_eye() {
+        let (mut eye, mut distance) = ([0.0; 3], 0.0);
+        let (j, _) = render_glb("data.export_render_scene", |a| {
+            a.view.camera.ortho = true;
+            eye = a.view.camera.render_eye().to_array();
+            distance = a.view.camera.distance;
+        });
+        assert_eq!(j["cameras"][0]["type"], "orthographic");
+        near(&matrix_of(&j, "View")[12..15], [eye[0], eye[1], eye[2] + 3.0]);
+        assert!(j["cameras"][0]["orthographic"]["zfar"].as_f64().unwrap() > f64::from(distance));
+    }
+
+    #[test]
+    fn instanced_walls_require_the_extension_and_stay_on_their_level() {
+        let (j, bin) = render_glb("data.export_render_scene_instanced", |_| {});
+        assert_eq!(j["extensionsRequired"], serde_json::json!(["EXT_mesh_gpu_instancing"]));
+        let mut heights = vec![];
+        for n in j["nodes"].as_array().unwrap() {
+            let Some(at) = n["extensions"]["EXT_mesh_gpu_instancing"]["attributes"]["TRANSLATION"].as_u64() else {
+                continue;
+            };
+            let acc = &j["accessors"][at as usize];
+            let view = &j["bufferViews"][acc["bufferView"].as_u64().unwrap() as usize];
+            let start = view["byteOffset"].as_u64().unwrap() as usize;
+            for i in 0..acc["count"].as_u64().unwrap() as usize {
+                let z = start + 12 * i + 8;
+                heights.push(f32::from_le_bytes(bin[z..z + 4].try_into().unwrap()));
+            }
+        }
+        assert_eq!(heights.iter().filter(|z| (**z - 3.0).abs() < 1e-3).count(), 2, "{heights:?}");
+    }
+
+    #[test]
+    fn a_render_export_says_what_the_view_shows_and_the_file_does_not() {
+        for (id, noted) in [("data.export_render_scene", true), ("data.export_gltf", false)] {
+            page(|a| {
+                assert!(a.run(id), "{id}");
+                // the browser build writes over the next frames
+                settle(a);
+                let said = a.ed.status.clone().unwrap_or_default();
+                assert_eq!(said.ends_with(a.sh.cat.t("data_export.render_scene.left_out")), noted, "{id}: {said}");
+            });
+        }
+    }
+
+    #[test]
+    fn a_hidden_wall_is_left_out_of_the_render_scene_only() {
+        let walls = |j: &serde_json::Value| {
+            j["nodes"].as_array().unwrap().iter().filter(|n| n["extras"]["ddc"]["table"] == "wall").count()
+        };
+        let hide = |a: &mut EditorApp| {
+            let id = a.ed.walls.last().unwrap().id;
+            a.plan.b.vis.hide(&[crate::editor::Sel::Wall(id)]);
+        };
+        let all = walls(&render_glb("data.export_render_scene", |_| {}).0);
+        assert_eq!(walls(&render_glb("data.export_render_scene", hide).0), all - 1);
+        assert_eq!(walls(&render_glb("data.export_gltf", hide).0), all);
+    }
+
+    /// A room is a volume in the data export, but only a drawing aid in the view.
+    #[test]
+    fn a_room_marker_is_left_out_of_the_render_scene_only() {
+        let room = |a: &mut EditorApp| {
+            let level = a.ed.level;
+            let ring = [(10.0, 0.0), (14.0, 0.0), (14.0, 3.0), (10.0, 3.0)];
+            a.ed.commit_walls((0..4).map(|i| (v2(ring[i].0, ring[i].1), v2(ring[(i + 1) % 4].0, ring[(i + 1) % 4].1))).collect());
+            let spec = ddc_model::RoomSpec {
+                level,
+                name: "Room".into(),
+                number: "1".into(),
+                point: (12.0, 1.5),
+                height: 3.0,
+            };
+            a.ed.model.add_room(&spec).unwrap();
+            a.ed.reload().unwrap();
+        };
+        let rooms = |j: &serde_json::Value| {
+            j["nodes"].as_array().unwrap().iter().filter(|n| n["extras"]["ddc"]["table"] == "room").count()
+        };
+        assert_eq!(rooms(&render_glb("data.export_gltf", room).0), 1);
+        assert_eq!(rooms(&render_glb("data.export_render_scene", room).0), 0);
     }
 
     #[test]

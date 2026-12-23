@@ -105,6 +105,7 @@ fn run_min_leg_and_route_end() {
         name: "out".into(),
         domain: Domain::Duct,
         system: None,
+        side: None,
         at: (0.0, 0.0, 0.0),
         dir: (1.0, 0.0, 0.0),
         size: 0.2,

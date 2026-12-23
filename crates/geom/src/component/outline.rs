@@ -99,7 +99,7 @@ pub(super) fn parse<const N: usize>(what: &str, args: &[String]) -> Result<Vec<I
                 }
             }
             _ => {
-                if v.len() < 3 || !v[0].chars().all(|c| c.is_ascii_alphanumeric() || c == '_') || !v[0].starts_with(|c: char| c.is_ascii_alphabetic()) {
+                if v.len() < 3 || !super::name::is_ident(&v[0]) {
                     return Err(bad());
                 }
                 Item::Each(v[0].clone(), ex(&v[1])?, parse::<N>(what, &v[2..])?)
@@ -178,6 +178,7 @@ impl Track {
 
 struct Walk<'a> {
     n: usize,
+    sag: Option<f64>,
     what: &'a str,
     nodes: Vec<Node>,
     track: Track,
@@ -205,7 +206,7 @@ impl Walk<'_> {
     }
 
     fn steps(&self, rad: f64, angle: f64) -> usize {
-        let seg = look::scale_segments(self.n, rad) as f64;
+        let seg = look::facets(self.n, rad, self.sag) as f64;
         ((seg * angle.abs() / TAU).ceil() as usize).max((angle.abs() / (PI / 4.0)).ceil() as usize).max(1)
     }
 
@@ -432,7 +433,7 @@ fn spline(p: &[V3], ring: bool, per: usize) -> Vec<V3> {
 
 /// Points of the line at `n` segments per turn; `closed` for an outline.
 pub(super) fn track<const N: usize>(items: &[Item<N>], r: &Resolved, n: usize, closed: bool, what: &str) -> Result<Track, FamilyError> {
-    let mut w = Walk { n, what, nodes: vec![], track: Track::default() };
+    let mut w = Walk { n, sag: r.sag, what, nodes: vec![], track: Track::default() };
     w.items(items, r)?;
     w.finish(closed)
 }

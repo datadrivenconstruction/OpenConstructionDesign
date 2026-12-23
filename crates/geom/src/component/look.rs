@@ -32,8 +32,36 @@ pub fn scale_segments(base: usize, radius: f64) -> usize {
     n.min(base * 2)
 }
 
-/// Most triangles a family may show at a level. A family over the cap is drawn at the next
-/// coarser level instead, so one detailed object never stalls a model.
+/// Farthest a facet of a level may stay off the round body it stands for, m, once the family is
+/// over its triangle cap: at 0.5 and 2 mm a round part still looks round, and small parts need a
+/// third of the facets.
+pub fn view_sag(lod: Lod) -> Option<f64> {
+    match lod {
+        Lod::Coarse => None,
+        Lod::Medium => Some(0.002),
+        Lod::Fine => Some(0.0005),
+    }
+}
+
+/// Fewest segments per turn that keep a round body of `radius` within `sag`: a multiple of 4, at
+/// least the 12 of the coarse level.
+pub fn sag_segments(radius: f64, sag: f64) -> usize {
+    if !(radius.is_finite() && radius > sag) {
+        return 12;
+    }
+    let n = (std::f64::consts::PI / (1.0 - sag / radius).acos()).ceil() as usize;
+    (n.div_ceil(4) * 4).max(12)
+}
+
+/// `scale_segments`, or the fewer that keep within `sag`.
+pub fn facets(base: usize, radius: f64, sag: Option<f64>) -> usize {
+    let n = scale_segments(base, radius);
+    sag.map_or(n, |s| n.min(sag_segments(radius, s)))
+}
+
+/// Most triangles a family may show at a level. One over the cap first drops the facets its round
+/// bodies do not need (`view_sag`); still over it, it is drawn at the next coarser level, so one
+/// detailed object never stalls a model.
 pub fn tri_cap(lod: Lod) -> usize {
     match lod {
         Lod::Coarse => 6_000,
@@ -254,6 +282,33 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_family_of_many_small_round_parts_keeps_its_shape_under_the_cap() {
+        // 900 pins of 12 mm on a plate with a detail shown at the fine level only
+        let text = "family Pins\nextrude Plate rect(0, 0, 1.2m, 1.2m) z(0, 30mm)\nextrude P circle(0.02m, 0.02m, 6mm) z(30mm, 80mm) grid(30, 30, 40mm, 40mm)\nextrude Mark rect(1.1m, 0, 10mm, 10mm) z(30mm, 32mm) show(fine)\nrevolve Ring circle(0.3m, 0.2m, 5mm)\n";
+        let f = Family::parse(text).unwrap();
+        let r = f.resolve(&[], &[]).unwrap();
+        let full = f.build(&r, Lod::Fine).unwrap();
+        assert!(full.mesh.triangles.len() > tri_cap(Lod::Fine), "{}", full.mesh.triangles.len());
+        let (view, cut) = f.build_view(&r, Lod::Fine).unwrap();
+        assert!(!cut && view.mesh.triangles.len() <= tri_cap(Lod::Fine), "{cut} {}", view.mesh.triangles.len());
+        let shown = |b: &crate::component::Built| b.parts.iter().map(|p| (p.name.clone(), p.visible)).collect::<Vec<_>>();
+        assert_eq!(shown(&view), shown(&full), "every part of the level stays");
+        let lost = 1.0 - view.mesh.volume() / full.mesh.volume();
+        assert!(lost.abs() < 0.02, "the drawn shape lost {lost}");
+    }
+
+    #[test]
+    fn segments_for_a_sag_hold_it() {
+        for (rad, sag) in [(0.006, 0.0005), (0.05, 0.0005), (0.3, 0.002), (2.0, 0.0005)] {
+            let n = sag_segments(rad, sag);
+            let off = |n: usize| rad * (1.0 - (std::f64::consts::PI / n as f64).cos());
+            assert!(n % 4 == 0 && off(n) <= sag + 1e-12, "{rad}: {n}");
+            assert!(n == 12 || off(n - 4) > sag, "{rad}: {n} is more than needed");
+        }
+        assert_eq!(sag_segments(0.0001, 0.0005), 12);
     }
 
     #[test]

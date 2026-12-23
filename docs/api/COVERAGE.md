@@ -167,6 +167,8 @@ Every interactive command is one row below, with one of these kinds.
 | `data.export_ifc4x3` | api | `deliver_project:ifc_schema=IFC4X3` | exports IFC4x3 file |
 | `data.export_obj` | file |  | exports OBJ file with MTL |
 | `data.export_pdf` | file |  | prints sheets to PDF |
+| `data.export_render_scene` | file |  | exports glb of the visible 3D view with camera and sun for rendering programs |
+| `data.export_render_scene_instanced` | file |  | exports glb of the visible 3D view with camera and sun for rendering programs, repeated parts as GPU instances |
 | `data.export_step` | file |  | exports STEP file |
 | `data.export_stl` | file |  | exports STL file |
 | `data.export_xlsx` | api | `export_schedule` | exports XLSX book |

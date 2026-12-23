@@ -1,0 +1,7 @@
+{
+  "codec": "br",
+  "wasm_bytes": 92800000,
+  "wasm_compressed_bytes": 20700000,
+  "start_compressed_bytes": 20800000,
+  "on_demand_max_bytes": 2600000
+}

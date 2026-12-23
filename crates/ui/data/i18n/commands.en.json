@@ -42,6 +42,8 @@
  "cmd.data.clash": "Find clashes",
  "cmd.data.classify": "Classifications",
  "cmd.data.export_gltf": "Export glTF…",
+ "cmd.data.export_render_scene": "Export 3D scene for rendering (.glb)…",
+ "cmd.data.export_render_scene_instanced": "Export 3D scene for rendering, GPU instances (.glb)…",
  "cmd.data.export_stl": "Export STL…",
  "cmd.data.export_obj": "Export OBJ…",
  "cmd.data.export_step": "Export STEP…",
