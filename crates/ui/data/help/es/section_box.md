@@ -1,7 +1,7 @@
 # Cuadro de sección
 @tags cuadro de sección, recorte, cortar, interior, section box, clip, cut away, inside
 @context view.section_box
-@commands view.section_box view.3d mod.isolate
+@commands view.section_box view.section_plane view.section_face view.section_flip view.3d mod.isolate
 @see views_3d big_files navigation_3d
 
 Un cuadro de sección recorta la vista 3D a un volumen rectangular: solo es visible lo que queda dentro. Es la mejor manera de mirar dentro de un edificio y de aligerar una escena pesada.
@@ -14,6 +14,7 @@ Un cuadro de sección recorta la vista 3D a un volumen rectangular: solo es visi
 5. Al invocarlo de nuevo se desactiva el cuadro y vuelve el modelo completo.
 6. Para mostrar una sola planta, mueve las caras superior e inferior a su nivel.
 7. Cuadro alrededor de los elementos seleccionados: [[cmd:view.section_box_fit]]; relleno de corte en las caras: [[cmd:view.section_caps]]; vista 3D de un nivel: [[cmd:view.level_3d]].
+8. Un solo plano de corte en lugar de la caja: [[cmd:view.section_plane]] para un plano según un eje, [[cmd:view.section_face]] y un clic para un plano sobre una cara (Esc cancela). Arrastre la flecha para moverlo, gire el plano de cara con el tirador, [[cmd:view.section_flip]] muestra el otro lado. Se quita en su panel; una vista guardada lo conserva.
 
 ## keys
 - `BX` - cuadro de sección activado / desactivado

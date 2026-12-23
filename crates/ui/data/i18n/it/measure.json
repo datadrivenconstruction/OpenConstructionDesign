@@ -24,6 +24,7 @@
  "measure.keep": "Conserva la catena",
  "measure.copied": "Copiato: {value}",
  "measure.hint.3d": "Clic per misurare · tieni Q: valore rapido · Tab: snap successivo · Canc: elimina · Esc: annulla",
+ "measure.hint.next": "Fare clic sul punto o sulla faccia successiva · Esc: annulla la selezione",
  "measure.point": "Coordinate del punto",
  "measure.radius": "Raggio e diametro",
  "measure.level_zero": "sopra il livello zero",
@@ -32,6 +33,7 @@
  "measure.no_volume": "Il corpo non racchiude alcun volume",
  "measure.overlap": "le parti sovrapposte potrebbero essere contate due volte",
  "measure.zoom": "Zoom su",
+ "measure.zoom_elsewhere": "Apri la vista in cui è stata presa la misura",
  "measure.copy_table": "Copia come tabella",
  "measure.list_empty": "Nessuna misura salvata"
 }

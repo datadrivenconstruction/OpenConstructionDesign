@@ -24,6 +24,7 @@
  "measure.keep": "Simpan rantai",
  "measure.copied": "Disalin: {value}",
  "measure.hint.3d": "Klik untuk mengukur · tahan Q: nilai cepat · Tab: snap berikutnya · Del: hapus · Esc: batal",
+ "measure.hint.next": "Klik titik atau bidang berikutnya · Esc: batalkan pilihan",
  "measure.point": "Koordinat titik",
  "measure.radius": "Jari-jari dan diameter",
  "measure.level_zero": "di atas level nol",
@@ -32,6 +33,7 @@
  "measure.no_volume": "Benda ini tidak melingkupi volume",
  "measure.overlap": "bagian yang tumpang tindih mungkin dihitung dua kali",
  "measure.zoom": "Perbesar ke",
+ "measure.zoom_elsewhere": "Buka tampilan tempat pengukuran ini dibuat",
  "measure.copy_table": "Salin sebagai tabel",
  "measure.list_empty": "Belum ada ukuran tersimpan"
 }
