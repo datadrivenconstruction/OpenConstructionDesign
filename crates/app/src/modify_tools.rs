@@ -177,6 +177,8 @@ pub struct ModTool {
     /// Drafting view: points are not snapped to the (hidden) plan.
     pub free: bool,
     pub ghost: Ghost,
+    /// A body drag took the cursor past the snap: no marker for a point that is not used.
+    pub unbound: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -414,6 +416,7 @@ impl ModTool {
             held_back: String::new(),
             free: false,
             ghost: Default::default(),
+            unbound: false,
         }
     }
 
@@ -449,6 +452,7 @@ impl ModTool {
             .get(self.snap_idx)
             .copied()
             .filter(|s| s.kind != crate::snap::SnapKind::Free)
+            .filter(|_| !self.unbound)
     }
 
     /// Tab: next candidate under the cursor.
