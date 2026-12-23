@@ -121,7 +121,8 @@ fn golden_box_on_plate_with_edges() {
     let name = "edges_box_160x100.rgba";
     let krate = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let path = krate.join("tests/golden").join(name);
-    if std::env::var_os("OCD_UPDATE_GOLDEN").is_some() {
+    // DDC_GOLDEN_UPDATE: branch-check with `bless`, whose artifact holds `tests/golden`
+    if std::env::var_os("OCD_UPDATE_GOLDEN").is_some() || std::env::var_os("DDC_GOLDEN_UPDATE").is_some() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, &pic).unwrap();
     }
