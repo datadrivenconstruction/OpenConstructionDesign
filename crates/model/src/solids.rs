@@ -977,7 +977,38 @@ impl Model {
 
     /// Solid mesh in world coordinates.
     pub fn solid_mesh(&self, id: i64) -> Result<Mesh, Error> {
-        Ok((*mesh_of(&self.db, &read(&self.db, id)?)?).clone())
+        Ok((*self.solid_mesh_shared(id)?).clone())
+    }
+
+    /// [`Self::solid_mesh`] without the copy.
+    pub fn solid_mesh_shared(&self, id: i64) -> Result<std::sync::Arc<Mesh>, Error> {
+        mesh_of(&self.db, &read(&self.db, id)?)
+    }
+
+    /// (id, key) of a level's solids in [`Self::solids`] order: the key hashes the level elevation
+    /// and every column a body is read from, so an equal key means an equal mesh.
+    pub fn solid_keys(&self, level: i64) -> Result<Vec<(i64, u64)>, Error> {
+        use rusqlite::types::ValueRef;
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let z = elev(&self.db, level)?;
+        let mut st = self.db.prepare_cached(
+            "SELECT id,level,name,void,material,plane,def,ifc_class,ifc_type FROM solid WHERE level=?1 ORDER BY id",
+        )?;
+        let rows = st.query_map([level], |r| {
+            let mut h = DefaultHasher::new();
+            z.to_bits().hash(&mut h);
+            for i in 1..9 {
+                match r.get_ref(i)? {
+                    ValueRef::Null => 0u8.hash(&mut h),
+                    ValueRef::Integer(v) => (1u8, v).hash(&mut h),
+                    ValueRef::Real(v) => (2u8, v.to_bits()).hash(&mut h),
+                    ValueRef::Text(v) => (3u8, v).hash(&mut h),
+                    ValueRef::Blob(v) => (4u8, v).hash(&mut h),
+                }
+            }
+            Ok((r.get(0)?, h.finish()))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Cuts and lines of a level's solids in plan (`cut` is the cut-plane height above the level).

@@ -439,6 +439,7 @@ pub struct Editor {
     pub crs: crate::crs_ui::State,
     /// Structural outlines of the level (schema 26) for picking in plan.
     pub struct_fp: structx::StructFp,
+    pub(crate) solid_hulls: structx::HullMemo,
     /// Rebar and analytical layers shown in this editor's views.
     pub hosted: crate::rebar_scene::Shown,
     /// The running heavy edit: computed on a worker, applied here as one undo step.
@@ -655,6 +656,7 @@ impl Editor {
             site: Default::default(),
             map: Default::default(),
             struct_fp: Default::default(),
+            solid_hulls: Default::default(),
             hosted: Default::default(),
             heavy: None,
             index_job: Default::default(),
@@ -732,6 +734,7 @@ impl Editor {
         self.revision += 1;
         // a solid id of the old model may name another solid in this one
         crate::solid_tools::select(None);
+        self.solid_hulls.clear();
         crate::solid_tools::on_model_reset(self);
         crate::annot_text::on_model_reset();
         crate::shell::panels::browser::on_model_reset();

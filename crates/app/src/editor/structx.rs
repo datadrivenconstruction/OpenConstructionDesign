@@ -104,7 +104,7 @@ pub struct StructFp {
 }
 
 impl StructFp {
-    pub fn load(m: &Model, level: i64, shown: crate::rebar_scene::Shown) -> StructFp {
+    pub fn load(m: &Model, level: i64, shown: crate::rebar_scene::Shown, hulls: &mut HullMemo) -> StructFp {
         let mut fp = StructFp::default();
         let core = crate::tools::core_footprints(m, level);
         let own = m.struct_footprints(level).unwrap_or_default();
@@ -133,14 +133,21 @@ impl StructFp {
             }
         }
         // a solid is picked in plan by the hull of its body
-        for (id, _) in m.solids(Some(level)).unwrap_or_default() {
-            let Ok(mesh) = m.solid_mesh(id) else { continue };
-            let ring = crate::editor::bodies::hull(mesh.positions.iter().map(|p| v2(p.x, p.y)).collect());
-            if ring.len() >= 3 {
+        // only the level's bodies stay in the memo
+        let keys = m.solid_keys(level).unwrap_or_default();
+        let mut kept = HullMemo::with_capacity(keys.len());
+        for (id, key) in keys {
+            let ring = match hulls.remove(&id) {
+                Some((k, ring)) if k == key => ring,
+                _ => solid_hull(m, id),
+            };
+            if let Some(ring) = &ring {
                 fp.index.insert((crate::scene_ids::EXT_SOLID, id), fp.items.len());
-                fp.items.push((crate::scene_ids::EXT_SOLID, id, vec![ring]));
+                fp.items.push((crate::scene_ids::EXT_SOLID, id, vec![ring.clone()]));
             }
+            kept.insert(id, (key, ring));
         }
+        *hulls = kept;
         // terrains belong to the site: one outline on every level
         for (id, ring) in crate::elem::topo_fam::outlines(m) {
             fp.index.insert((EXT_TOPO, id), fp.items.len());
@@ -162,6 +169,15 @@ impl StructFp {
     pub fn sels(&self) -> impl Iterator<Item = Sel> + '_ {
         self.items.iter().map(|(c, id, _)| Sel::Ext(*c, *id))
     }
+}
+
+/// Plan hull of each solid with the key of what it was made from ([`Model::solid_keys`]).
+pub type HullMemo = HashMap<i64, (u64, Option<Vec<V2>>)>;
+
+fn solid_hull(m: &Model, id: i64) -> Option<Vec<V2>> {
+    let mesh = m.solid_mesh_shared(id).ok()?;
+    let ring = crate::editor::bodies::hull(mesh.positions.iter().map(|p| v2(p.x, p.y)).collect());
+    (ring.len() >= 3).then_some(ring)
 }
 
 /// Distance to a ring; an open polyline (bars, axes) has no closing segment.
@@ -237,7 +253,7 @@ pub fn level_parts(ed: &Editor, level: i64) -> Parts {
 impl Editor {
     /// Level outlines and a selection without vanished elements (called from `reload`).
     pub(super) fn struct_reload(&mut self) {
-        self.struct_fp = StructFp::load(&self.model, self.level, self.hosted);
+        self.struct_fp = StructFp::load(&self.model, self.level, self.hosted, &mut self.solid_hulls);
         let (fp, m) = (&self.struct_fp, &self.model);
         self.selection.retain(|s| {
             // a solid picked in 3D may stand on another level: only a deleted one goes
@@ -618,5 +634,57 @@ mod tests {
         assert_eq!(crate::selection::counts(&e, &got), vec![(CATEGORY, 2)]);
         let sim = crate::selection::similar(&e, got[0], false, |_| true);
         assert_eq!(sim.len(), 2);
+    }
+}
+
+#[cfg(test)]
+mod hull_memo_tests {
+    use super::*;
+    use ddc_geom::gsolid::{Form, Frame, Section};
+    use ddc_model::SolidSpec;
+
+    fn boxed(level: i64, x: f64, w: f64) -> SolidSpec {
+        SolidSpec {
+            level,
+            name: "box".into(),
+            void: false,
+            material: "S355".into(),
+            frame: Frame::default(),
+            form: Form::Extrusion {
+                profile: Section::polygon(vec![v2(x, 0.0), v2(x + w, 0.0), v2(x + w, w), v2(x, w)]),
+                start: 0.0,
+                end: 0.1,
+            },
+            ifc: None,
+        }
+    }
+
+    /// The editor's outlines equal those made with an empty memo; returns them.
+    fn check(ed: &mut Editor, step: &str) -> Vec<(u16, i64, Vec<Vec<V2>>)> {
+        ed.reload().unwrap();
+        let full = StructFp::load(&ed.model, ed.level, ed.hosted, &mut HullMemo::new());
+        assert_eq!(ed.struct_fp.items, full.items, "{step}");
+        assert_eq!(ed.solid_hulls.len(), ed.model.solids(Some(ed.level)).unwrap().len(), "{step}");
+        full.items
+    }
+
+    #[test]
+    fn a_kept_solid_outline_equals_a_fresh_one_after_every_edit() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let lv = ed.level;
+        let ids: Vec<i64> = (0..3).map(|i| ed.model.add_solid(&boxed(lv, f64::from(i), 0.2)).unwrap()).collect();
+        let first = check(&mut ed, "added");
+        assert_eq!(check(&mut ed, "again"), first);
+        ed.model.update_solid(ids[0], &boxed(lv, 0.0, 0.5)).unwrap();
+        assert_ne!(check(&mut ed, "resized under the same id"), first);
+        ed.model.update_solid(ids[1], &boxed(lv, 7.0, 0.2)).unwrap();
+        check(&mut ed, "moved");
+        ed.model.delete_solid(ids[2]).unwrap();
+        check(&mut ed, "deleted");
+        for step in ["delete undone", "move undone", "resize undone"] {
+            ed.model.undo().unwrap();
+            check(&mut ed, step);
+        }
+        assert_eq!(check(&mut ed, "end"), first);
     }
 }
