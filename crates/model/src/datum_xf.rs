@@ -228,7 +228,6 @@ fn shapes(db: &Connection, fol: &[Follower]) -> Result<Vec<(&'static str, i64, f
                 Ok((r.get::<_, f64>(2)? - r.get::<_, f64>(0)?).hypot(r.get::<_, f64>(3)? - r.get::<_, f64>(1)?))
             })?,
         };
-        let table = HELD.iter().map(|h| owner(h.table)).find(|t| *t == table).unwrap_or("slab");
         out.push((table, id, size));
     }
     Ok(out)
