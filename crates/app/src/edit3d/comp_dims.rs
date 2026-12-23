@@ -145,9 +145,13 @@ pub fn note(ctx: &egui::Context, comp: i64) -> Option<Note> {
 
 /// Keeps the note of the arrows in the status line only while it holds.
 fn say(c: &mut CompDims, ed: &mut Editor, why: Option<String>) {
+    // written once, so that newer messages are not hidden
+    if why == c.said {
+        return;
+    }
     if why.is_some() {
         ed.status = why.clone();
-    } else if c.said.is_some() && ed.status == c.said {
+    } else if ed.status == c.said {
         ed.status = None;
     }
     c.said = why;
