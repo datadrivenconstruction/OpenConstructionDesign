@@ -490,3 +490,22 @@ fn repeated_threads_are_equal_bodies_and_build_fast() {
     let budget = if cfg!(debug_assertions) { 10.0 } else { 1.0 };
     assert!(s < budget, "{s} s");
 }
+
+#[test]
+fn a_picture_below_the_fine_level_needs_no_fine_boolean() {
+    let text = format!("{PARAMS}{ROD}\nextrude Head ngon(0, 0, 17mm, 6) z(-6mm, 1mm)\ngroup Bolt parts(Rod, Head) union\n");
+    let f = Family::parse(&text).unwrap();
+    let r = f.resolve(&[], &[]).unwrap();
+    for lod in LODS {
+        let (shown, screen) = (f.build_shown(&r, lod).unwrap(), f.build_screen(&r, lod).unwrap());
+        // the same picture either way
+        assert_eq!(screen.mesh.triangles.len(), shown.mesh.triangles.len(), "{lod:?}");
+        if lod == Lod::Fine {
+            close(screen.volume, shown.volume, 1e-12, "volume");
+        } else {
+            // measured as drawn: the plain rod, not the ridges
+            close(screen.volume, screen.mesh.volume(), 1e-6, "volume");
+            assert!((screen.volume / shown.volume - 1.0).abs() > 1e-7, "{lod:?}: {}", screen.volume);
+        }
+    }
+}

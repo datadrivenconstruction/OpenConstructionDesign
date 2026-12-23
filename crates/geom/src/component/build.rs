@@ -1534,6 +1534,9 @@ pub(super) enum Cut {
     Show,
     /// `Show` with every helix as its plain rod.
     Plain,
+    /// `Show` for a picture only: below the fine level a group with ridges is measured as drawn,
+    /// so it needs no fine boolean.
+    Screen,
 }
 
 /// `body` minus the voids `hits` (index into `cuts`, mesh), and the volume they took; voids
@@ -1704,14 +1707,23 @@ impl Family {
         self.build_in(r, lod, None, Cut::Show)
     }
 
+    /// `build_shown` for a picture only: its volume and area are not to be listed.
+    pub fn build_screen(&self, r: &Resolved, lod: Lod) -> Result<Built, FamilyError> {
+        self.build_in(r, lod, None, Cut::Screen)
+    }
+
     /// `build_lenient` with the voids cut out of the display mesh, as `build_shown`.
     pub fn build_lenient_shown(&self, r: &Resolved, lod: Lod) -> Result<(Built, Vec<Fault>), FamilyError> {
-        let first = match self.build_shown(r, lod) {
+        self.lenient(r, lod, Cut::Show)
+    }
+
+    fn lenient(&self, r: &Resolved, lod: Lod, cut: Cut) -> Result<(Built, Vec<Fault>), FamilyError> {
+        let first = match self.build_in(r, lod, None, cut) {
             Ok(b) => return Ok((b, vec![])),
             Err(e) => e,
         };
         let mut faults = vec![];
-        let b = self.build_in(r, lod, Some(&mut faults), Cut::Show)?;
+        let b = self.build_in(r, lod, Some(&mut faults), cut)?;
         if b.mesh.triangles.is_empty() && b.plan.is_empty() {
             return Err(first);
         }
@@ -1722,7 +1734,7 @@ impl Family {
     /// level is drawn at the next coarser level (the flag says it was). Exports and schedules
     /// use `build`, which always gives the level asked for.
     pub fn build_view(&self, r: &Resolved, lod: Lod) -> Result<(Built, bool), FamilyError> {
-        let (b, _) = self.build_lenient_shown(r, lod)?;
+        let (b, _) = self.lenient(r, lod, Cut::Screen)?;
         Ok(self.within_budget(r, lod, b, false))
     }
 
@@ -1747,7 +1759,7 @@ impl Family {
                 }
             }
         }
-        match self.build_in(r, lower, None, Cut::Show) {
+        match self.build_in(r, lower, None, Cut::Screen) {
             Ok(c) => self.within_budget(r, lower, c, true),
             Err(_) => (b, cut),
         }
@@ -2009,7 +2021,7 @@ impl Family {
         for (g, each) in combos.iter().zip(&joins) {
             let turns = g.parts.iter().any(|p| self.solids.iter().any(|s| s.name == *p && helix_of(&s.shape).is_some()));
             // checks and the plain picture measure nothing, so they need no fine body
-            let measured = turns && matches!(cut, Cut::Measure | Cut::Show);
+            let measured = turns && matches!(cut, Cut::Measure | Cut::Show) || (cut == Cut::Screen && lod == Lod::Fine);
             let both = g.op.map(|op| -> Result<Option<(Mb, Option<[f64; 2]>)>, FamilyError> {
                 if !measured {
                     return Ok(joined(op, each, &g.name)?.map(|m| (m, None)));
@@ -2117,7 +2129,7 @@ impl Family {
         if sound && whole > 0.0 && taken / whole < 1.0 - 1e-6 {
             volume += held * (1.0 - (taken / whole).max(0.0));
         }
-        let shown_cuts = matches!(cut, Cut::Show | Cut::Plain) && cutting && lod != Lod::Coarse;
+        let shown_cuts = matches!(cut, Cut::Show | Cut::Plain | Cut::Screen) && cutting && lod != Lod::Coarse;
         // plain rods cut in place of ridges, on work of their own
         let mut spare = 0usize;
         for (fi, m, _, b, shown, _) in pieces {

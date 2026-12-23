@@ -354,7 +354,7 @@ fn form_key_hint(k: &str) -> String {
             "copies are one line in \"pattern\": \"array(n, dx, dy, dz)\", \"grid(nx, ny, dx, dy)\", \"polar(n, cx, cy)\", \"mirror(x, 0)\""
         }
         "rotate" | "rotation" | "rot" => "a turn is \"turn\": [angle, c1, c2] or [angle, c1, c2, \"x\"]",
-        "spiral" | "coil" | "rise" | "pitch" | "turns" | "thread" | "hand" => {
+        "spiral" | "rise" | "pitch" | "turns" | "thread" | "hand" => {
             "a helix is a sweep with \"helix\": pitch and \"z\": [from, to] in place of a path, its outline (r, h); \"core\": r for a thread, \"left\": true for the other hand"
         }
         "range" | "height" | "from" | "to" => "the extent along dir is \"z\": [from, to]",
