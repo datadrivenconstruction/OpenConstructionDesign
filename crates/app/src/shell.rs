@@ -304,6 +304,8 @@ pub struct EditorApp {
     host_base: Option<crate::links_ui::HostBase>,
     /// The scene read from the view file at start, for the first 3D frame.
     pub(crate) opening: Option<crate::open::viewcache::Opening>,
+    /// The picture of a large cached opening, paged while the model is only looked at.
+    pub(crate) paged: Option<Box<crate::open::paged::Paged>>,
     /// Waits for the view file to be written when the program ends.
     _view_write: crate::open::viewcache::Writing,
     scene_shown: Option<i64>,
@@ -543,7 +545,7 @@ impl EditorApp {
         let first = crate::open::viewcache::first_scene(&mut ed, &mut e3.cache);
         let (scene, e3_ext) = (first.scene, first.targets);
         // the first 3D frame takes a cached scene as it is instead of composing it again
-        let opening = first.cached.then(|| (crate::open::viewcache::stamp(&ed), scene.clone(), e3_ext.clone()));
+        let opening = (first.cached && first.paged.is_none()).then(|| (crate::open::viewcache::stamp(&ed), scene.clone(), e3_ext.clone()));
         e3.set_ext(e3_ext);
         if let Some(rs) = rs {
             install_renderer(rs, &scene);
@@ -554,6 +556,7 @@ impl EditorApp {
         let mut app = Self {
             keys2,
             opening,
+            paged: first.paged,
             _view_write: first.writing,
             seq: Default::default(),
             hint: None,

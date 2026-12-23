@@ -35,6 +35,8 @@ pub struct Viewport {
     /// Playback scale and frame: the camera smoothly keeps the batch being worked on in view.
     pub follow: Option<(std::sync::Arc<ddc_render::reveal::Timeline>, u32)>,
     pub sel_cache: crate::sel3d::SelCache,
+    /// Says that parts of the picture are stand-ins (a paged opening).
+    pub simplified: Option<String>,
     /// Element under the cursor and its highlight range (set by the editor: a panel or the whole wall).
     pub hovered: Option<u32>,
     pub hover_range: Option<(u32, u32)>,
@@ -159,6 +161,7 @@ impl Viewport {
             reveal: None,
             follow: None,
             sel_cache: Default::default(),
+            simplified: None,
             hovered: None,
             hover_range: None,
             cursor: None,
@@ -563,6 +566,11 @@ impl Viewport {
         let bare = crate::ai::render_off::capturing();
         if !bare {
             paint_queue(ui, rect, stats.pending);
+                if let Some(text) = &self.simplified {
+                    let at = rect.left_bottom() + Vec2::new(10.0, -28.0);
+                    let font = ddc_ui::theme::of(ui.ctx()).font(ddc_ui::theme::Role::CanvasLabel);
+                    ui.painter_at(rect).text(at, egui::Align2::LEFT_BOTTOM, text, font, ui.visuals().weak_text_color());
+                }
         }
         let cube = !bare && self.orient_cube(ui, rect, scene, aspect);
         if cube {

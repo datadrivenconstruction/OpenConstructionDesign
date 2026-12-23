@@ -256,7 +256,8 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         crate::web_files::pump(app);
     }
     app.ed.index_step();
-    if app.ed.big.storeys.busy() || (app.ed.bg && app.ed.index_job.pending()) {
+    let paging = app.paged.as_ref().is_some_and(|p| p.loading());
+    if paging || app.ed.big.storeys.busy() || (app.ed.bg && app.ed.index_job.pending()) {
         ctx.request_repaint_after(Duration::from_millis(50));
     }
     if app.ed.heavy.is_some() {

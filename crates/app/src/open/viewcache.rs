@@ -296,7 +296,7 @@ fn put_targets(v: &[Target]) -> Vec<u8> {
     out
 }
 
-fn read_targets(b: &[u8]) -> Option<Vec<Target>> {
+pub(super) fn read_targets(b: &[u8]) -> Option<Vec<Target>> {
     if b.len() % TARGET != 0 {
         return None;
     }
@@ -349,6 +349,8 @@ pub struct First {
     /// Read from the view file: nothing was composed.
     pub cached: bool,
     pub writing: Writing,
+    /// A cached scene too large to hold whole: `scene` is its overview.
+    pub paged: Option<Box<super::paged::Paged>>,
 }
 
 /// The first 3D scene of the open project: from the view file when nothing it follows changed,
@@ -367,10 +369,17 @@ fn first_scene_in(dir: Option<PathBuf>, ed: &mut Editor, c: &mut scene3d::Cache)
     });
     if let Some((key, dir, _)) = &place {
         let p = path(dir, *key);
+        if std::fs::metadata(&p).is_ok_and(|m| m.len() > super::paged::PAGE_ABOVE) {
+            if let Some((paged, scene)) = super::paged::Paged::open(&p, *key, stamp(ed)) {
+                scene3d::connect();
+                let targets = paged.targets.clone();
+                return First { scene, targets, cached: true, writing: Writing::default(), paged: Some(Box::new(paged)) };
+            }
+        }
         let read = FileSource::open(&p).ok().and_then(|f| read_from(f, &p, *key));
         if let Some((scene, targets)) = read.and_then(|(s, x)| Some((s, read_targets(&x)?))) {
             scene3d::connect();
-            return First { scene, targets, cached: true, writing: Writing::default() };
+            return First { scene, targets, cached: true, writing: Writing::default(), paged: None };
         }
     }
     let (scene, targets) = scene3d::compose_with(ed, c);
@@ -384,7 +393,7 @@ fn first_scene_in(dir: Option<PathBuf>, ed: &mut Editor, c: &mut scene3d::Cache)
         }
         _ => Writing::default(),
     };
-    First { scene, targets, cached: false, writing }
+    First { scene, targets, cached: false, writing, paged: None }
 }
 
 /// The 3D scene of the open project at `source`: from the cache, otherwise composed and cached.

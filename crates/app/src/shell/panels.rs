@@ -1634,8 +1634,26 @@ impl EditorApp {
             || self.host_base.is_none();
         let links_rev = self.links.rev3d();
         let mut relink = self.scene_links != links_rev;
+        // a paged opening lasts while the model and the view it was cut from are only looked at
+        let stamp = crate::open::viewcache::stamp(&self.ed);
+        let exact = self.ed.is_busy()
+            || self.ed.tool.mode != crate::wall_tool::Mode::Select
+            || self.view.e3.tool != crate::edit3d::Tool::Select;
+        if self.paged.as_ref().is_some_and(|p| exact || p.stamp != stamp) {
+            self.paged = None;
+            full = true;
+        }
+        let paged = self.paged.as_mut().and_then(|p| {
+            let selected = self.view.sel_cache.ranges(&self.ed);
+            let scene = p.step(&self.view.camera, &selected, full)?;
+            Some((scene, p.targets.clone()))
+        });
+        self.view.simplified = self.paged.as_ref().filter(|p| p.simplified() > 0).map(|p| {
+            crate::tr("v3d.status.coarse", &[("v", p.simplified().to_string().as_str())])
+        });
+        let paged_new = paged.is_some();
         // a large model: its storeys come from a worker, the last picture stays meanwhile
-        if full || self.ed.big.storeys.busy() || self.ed.big.storeys.unfinished() {
+        if self.paged.is_none() && (full || self.ed.big.storeys.busy() || self.ed.big.storeys.unfinished()) {
             use crate::editor::storeys_bg::Step;
             match self.ed.storeys_step(full) {
                 Step::Same => {}
@@ -1646,12 +1664,12 @@ impl EditorApp {
                 }
             }
         }
-        if full || relink || self.scene_prev != prev {
+        if full || relink || paged_new || self.scene_prev != prev {
             let _span = crate::shot_timing::span("meshes");
             // base scene before 3D view decorations (box fills, styles): shape previews
             // are layered on it, not on the `view3d` result
-            let (mut meshes, inst) = if full || relink {
-                let reuse = if full {
+            let (mut meshes, inst) = if full || relink || paged_new {
+                let reuse = if full || paged_new {
                     None
                 } else {
                     self.host_base.as_ref().map(crate::links_ui::HostBase::scene)
@@ -1660,9 +1678,12 @@ impl EditorApp {
                     Some(sc) => sc,
                     None => {
                         // editor and networks (`mep3d`) + `edit3d::scene3d` providers
-                        let cached = self.opening.take().filter(|o| o.0 == crate::open::viewcache::stamp(&self.ed));
+                        let cached = paged.or_else(|| {
+                            let o = self.opening.take().filter(|o| o.0 == crate::open::viewcache::stamp(&self.ed));
+                            o.map(|(_, sc, ext)| (sc, ext))
+                        });
                         let (sc, ext) = match cached {
-                            Some((_, sc, ext)) => (sc, ext),
+                            Some(c) => c,
                             None => crate::edit3d::scene3d::compose_with(&mut self.ed, &mut self.view.e3.cache),
                         };
                         self.scene_shown = None;

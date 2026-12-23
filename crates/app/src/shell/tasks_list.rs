@@ -23,6 +23,17 @@ pub struct Quiet {
 pub const QUIET: &[Quiet] = &[
     Quiet {
         source: Source {
+            view: |a| a.paged.as_ref().and_then(|p| p.view()),
+            cancel: |a| {
+                if let Some(p) = &mut a.paged {
+                    p.cancel();
+                }
+            },
+        },
+        open: |a| a.view3d = true,
+    },
+    Quiet {
+        source: Source {
             view: |_| crate::ai::ui::unseen_turn(),
             cancel: crate::ai::ui::stop_turn,
         },
