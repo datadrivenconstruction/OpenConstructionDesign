@@ -373,7 +373,7 @@ impl JointPreview {
             }
             nearest(&path, p, a.value, window).map(|v| drag::snap(v, step))
         };
-        let focused = grip::answer(ui, &resp, self, grip::Spec { index: k, value, at: knob, along: Vec2::ZERO, step, parse: &parse, track: &track });
+        let focused = grip::answer(ui, &resp, self, grip::Spec { index: k, value, at: knob, along: Vec2::ZERO, step, pressed: false, parse: &parse, track: &track });
         self.focused = focused;
         if focused && self.active.is_none() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             self.reset();

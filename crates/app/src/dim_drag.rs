@@ -25,6 +25,9 @@ pub type Project<'a> = dyn Fn(V3) -> Option<(Pos2, f32)> + 'a;
 /// Half the side of the square that takes a finger.
 const TOUCH: f32 = 22.0;
 
+/// Screen size of a body below which only one arrow is shown.
+const SMALL: f32 = 120.0;
+
 #[derive(Default)]
 pub struct DimDrag {
     key: String,
@@ -47,6 +50,14 @@ pub struct DimDrag {
     refused: Option<(String, f64, String)>,
     active: Option<Grab>,
     hits: Vec<Rect>,
+    /// Ends of the arrows not shown on a small body: the view leaves a press there alone.
+    hidden: Vec<Rect>,
+    /// On a small body: the pointer, or the focus, chose last.
+    pointer_at: Option<Pos2>,
+    by_pointer: bool,
+    last_focus: Option<usize>,
+    /// The note that found no free room over the view.
+    unplaced: Option<String>,
     /// An arrow has keyboard focus.
     focused: bool,
 }
@@ -124,9 +135,14 @@ impl DimDrag {
         self.active.is_some() || self.focused
     }
 
+    /// The note to say elsewhere: over the view it would cover a grip or a label.
+    pub fn unplaced(&self) -> Option<&str> {
+        self.unplaced.as_deref()
+    }
+
     /// Whether `p` is on an arrow of the last frame, so the view must not take the press.
     pub fn over(&self, p: Pos2) -> bool {
-        self.active.is_some() || self.hits.iter().any(|r| r.contains(p))
+        self.active.is_some() || self.hits.iter().chain(&self.hidden).any(|r| r.contains(p))
     }
 
     fn job(&self, change: Option<(&str, f64)>, lod: Lod) -> Option<Job> {
@@ -242,21 +258,54 @@ impl DimDrag {
         }
     }
 
+    /// On a body too small on screen for every arrow, the one shown: the pulled one, the one
+    /// under a pointer that moved, the focused one, else the one nearest to the pointer.
+    fn only(&mut self, ui: &egui::Ui, id: egui::Id, body: Rect, project: &Project<'_>) -> Option<usize> {
+        if !body.is_positive() || body.width().max(body.height()) >= SMALL || self.handles.len() < 2 {
+            return None;
+        }
+        let memory = ui.memory(|m| m.focused());
+        let focus = self.handles.iter().position(|h| Some(id.with(("dim", &h.param))) == memory);
+        let (pointer, pressed) = ui.input(|x| (x.pointer.latest_pos(), x.pointer.any_pressed()));
+        // Tab moves the choice to the focus, the next move of the pointer takes it back
+        if focus != self.last_focus {
+            self.last_focus = focus;
+            self.by_pointer = false;
+        }
+        if pressed || pointer != self.pointer_at {
+            self.pointer_at = pointer;
+            self.by_pointer = true;
+        }
+        if let Some(a) = &self.active {
+            if !a.released {
+                return Some(a.index);
+            }
+        }
+        let end = |i: usize| pointer.zip(project(self.handles[i].moving)).map(|(p, q)| q.0 - p);
+        let far = |i: &usize| end(*i).map_or(0.0, Vec2::length_sq);
+        let nearest = |a: &usize, b: &usize| far(a).total_cmp(&far(b));
+        let all = 0..self.handles.len();
+        let under = all.clone().filter(|i| end(*i).is_some_and(|d| d.x.abs() <= TOUCH && d.y.abs() <= TOUCH)).min_by(nearest);
+        under.filter(|_| self.by_pointer).or(self.active.as_ref().map(|a| a.index)).or(focus).or_else(|| all.min_by(nearest))
+    }
+
     /// Draws the arrows and answers them; `Some` is the value to write.
     pub fn show(&mut self, ui: &mut egui::Ui, id: egui::Id, clip: Rect, project: &Project<'_>, units: Units) -> Option<(String, f64)> {
         self.take_result();
         if self.live.busy() {
             ui.ctx().request_repaint();
         }
-        let th = ddc_ui::theme::of(ui.ctx());
         let step = drag::step_of(units == Units::Imperial);
         let length = |v: f64| format!("{} {}", format_length(v, units), unit_label(units));
         let painter = ui.painter_at(clip);
         let font = FontId::proportional(ddc_ui::theme::type_size::CAPTION);
         let out = self.commit();
         self.hits.clear();
+        self.hidden.clear();
         self.focused = false;
         let mut drawn: Vec<Drawn> = vec![];
+        let body = [&self.shape, &self.base].into_iter().flatten().map(|s| screen_box(s, project)).fold(Rect::NOTHING, Rect::union);
+        let only = self.only(ui, id, body, project);
         for i in 0..self.handles.len() {
             let h = self.handles[i].clone();
             let mine = self.active.as_ref().filter(|a| a.index == i);
@@ -272,6 +321,16 @@ impl DimDrag {
             if !clip.intersects(hit) && !self.active.as_ref().is_some_and(|a| a.index == i) {
                 continue;
             }
+            // too small for all: the others can still be reached with Tab
+            if only.is_some_and(|o| o != i) {
+                self.hidden.push(hit);
+                let resp = ui.interact(hit, id.with(("dim", &h.param)), Sense::focusable_noninteractive());
+                if resp.has_focus() {
+                    self.focused = true;
+                    ui.ctx().request_repaint();
+                }
+                continue;
+            }
             self.hits.push(hit);
             let resp = ui.interact(hit, id.with(("dim", &h.param)), Sense::click_and_drag());
             let resp = resp.on_hover_text(crate::tr("fe.drag.hint", &[("name", &h.param)]));
@@ -281,6 +340,8 @@ impl DimDrag {
                 (Some(p), Some(q)) => q.0 - p.0,
                 _ => Vec2::ZERO,
             };
+            // shown by this very press (a finger has no hover), so no drag of it was seen by egui
+            let pressed = only.is_some() && self.active.is_none() && ui.input(|x| x.pointer.primary_pressed()) && ui.rect_contains_pointer(hit);
             let parse = |t: &str| parse_edit_length(t, units);
             let speed = h.speed;
             let track = |a: &Grab, p: Pos2| {
@@ -289,7 +350,7 @@ impl DimDrag {
                 // a press that has not moved keeps the exact value
                 Some(if metres.abs() < 1e-9 { a.start } else { drag::snap(a.start + metres as f64 / speed, step) })
             };
-            let focused = grip::answer(ui, &resp, self, grip::Spec { index: i, value: h.value, at: b, along, step, parse: &parse, track: &track });
+            let focused = grip::answer(ui, &resp, self, grip::Spec { index: i, value: h.value, at: b, along, step, pressed, parse: &parse, track: &track });
             self.focused |= focused;
             let mine = self.active.as_ref().filter(|a| a.index == i);
             let hot = mine.is_some() || resp.hovered() || focused;
@@ -307,14 +368,12 @@ impl DimDrag {
                     label = format!("{label}\n{}", crate::tr("fe.drag.stop", &[("name", &h.param), ("value", &length(s.bound))]));
                 }
             }
-            drawn.push(Drawn { a, b, label, hot, focused, active: mine.is_some() });
+            drawn.push(Drawn { name: h.param.clone(), a, b, label, hot, focused, active: mine.is_some() });
         }
-        let body = [&self.shape, &self.base].into_iter().flatten().map(|s| screen_box(s, project)).fold(Rect::NOTHING, Rect::union);
-        paint_arrows(ui.ctx(), &painter, clip, body, drawn, font.clone());
-        let kept = self.refused.as_ref().map(|(name, v, why)| format!("{}\n{why}", crate::tr("fe.drag.kept", &[("name", name), ("value", &length(*v))])));
-        if let Some(why) = kept.or_else(|| self.broken.clone()) {
-            text_plate(&painter, clip, clip.left_top() + Vec2::new(8.0, 28.0), why, font, th.c("error"), th.c("canvas.paper"));
-        }
+        let kept = self.refused.as_ref().map(|(name, v, why)| (name.clone(), format!("{}\n{why}", crate::tr("fe.drag.kept", &[("name", name), ("value", &length(*v))]))));
+        let pulled = self.active.as_ref().and_then(|a| self.handles.get(a.index)).map(|h| h.param.clone());
+        let note = kept.or_else(|| self.broken.clone().map(|why| (pulled.unwrap_or_default(), why)));
+        self.unplaced = paint_arrows(ui.ctx(), &painter, clip, body, drawn, note, font);
         if self.active.as_ref().is_some_and(|a| a.released) {
             ui.ctx().request_repaint();
         }
@@ -345,6 +404,7 @@ impl grip::Host for DimDrag {
 }
 
 struct Drawn {
+    name: String,
     a: Pos2,
     b: Pos2,
     label: String,
@@ -353,9 +413,12 @@ struct Drawn {
     active: bool,
 }
 
-/// The arrows, then their labels outside the body; the others fade while one is dragged.
-fn paint_arrows(ctx: &egui::Context, painter: &egui::Painter, clip: Rect, body: Rect, mut drawn: Vec<Drawn>, font: FontId) {
+/// The arrows with an outline that shows on any body, then labels and the note where they cover
+/// no grip and not each other; the others fade while one is dragged. `note`: (parameter, text).
+/// Returns the note when no free room was left for it.
+fn paint_arrows(ctx: &egui::Context, painter: &egui::Painter, clip: Rect, body: Rect, mut drawn: Vec<Drawn>, note: Option<(String, String)>, font: FontId) -> Option<String> {
     let th = ddc_ui::theme::of(ctx);
+    let paper = th.c("canvas.paper");
     let dragging = drawn.iter().any(|d| d.active);
     drawn.sort_by_key(|d| !d.hot);
     let fade = |d: &Drawn, c: Color32| if dragging && !d.active { c.gamma_multiply(0.4) } else { c };
@@ -363,7 +426,33 @@ fn paint_arrows(ctx: &egui::Context, painter: &egui::Painter, clip: Rect, body: 
     let galleys: Vec<_> = drawn.iter().map(|d| painter.layout(d.label.clone(), font.clone(), col(d), 220.0)).collect();
     let at: Vec<_> = drawn.iter().zip(&galleys).map(|(d, g)| (d.b, d.b - d.a, g.size() + Vec2::splat(6.0))).collect();
     let lines: Vec<[Pos2; 2]> = drawn.iter().map(|d| [d.a, d.b]).collect();
-    let places = place(&at, body, &lines, clip);
+    let grips: Vec<Rect> = drawn.iter().map(|d| Rect::from_center_size(d.b, Vec2::splat(if d.hot { 2.0 * TOUCH * 0.6 } else { 14.0 }))).collect();
+    let places = place(&at, body, &lines, &grips, clip);
+    let mut unplaced = None;
+    let note = note.and_then(|(name, text)| {
+        let beside = drawn.iter().find(|d| d.name == name).map_or((clip.left_top() + Vec2::new(16.0, 40.0), Vec2::new(1.0, 1.0)), |d| (d.b, d.b - d.a));
+        let taken: Vec<Rect> = grips.iter().copied().chain(places.iter().copied().flatten()).collect();
+        let width = (clip.width() - 16.0).clamp(40.0, 260.0);
+        let whole = painter.layout(text.clone(), font.clone(), th.c("error"), width);
+        // one line of it, where the whole has no room
+        let mut job = egui::text::LayoutJob::simple(text.lines().next().unwrap_or_default().to_string(), font.clone(), th.c("error"), width);
+        job.wrap.max_rows = 1;
+        job.wrap.break_anywhere = true;
+        for galley in [whole, painter.layout_job(job)] {
+            let at = [(beside.0, beside.1, galley.size() + Vec2::splat(6.0))];
+            if let Some(r) = place(&at, body, &lines, &taken, clip).into_iter().flatten().next() {
+                return Some((galley, r.min + Vec2::splat(3.0)));
+            }
+        }
+        unplaced = Some(text);
+        None
+    });
+    // every outline first, so that none cuts another arrow
+    for d in &drawn {
+        let halo = fade(d, paper);
+        arrow(painter, d.a, d.b, Stroke::new(if d.hot { 6.0 } else { 4.5 }, halo));
+        painter.circle_filled(d.b, if d.hot { 9.5 } else { 7.5 }, halo);
+    }
     for d in &drawn {
         let c = col(d);
         arrow(painter, d.a, d.b, Stroke::new(if d.hot { 2.5 } else { 1.5 }, c));
@@ -372,24 +461,26 @@ fn paint_arrows(ctx: &egui::Context, painter: &egui::Painter, clip: Rect, body: 
             painter.circle_stroke(d.b, TOUCH * 0.6, Stroke::new(1.5, th.c("accent")));
         }
     }
-    for ((d, galley), r) in drawn.iter().zip(galleys).zip(places) {
+    for (d, r) in drawn.iter().zip(&places) {
+        let Some(r) = r else { continue };
         let near = r.clamp(d.b);
         if (near - d.b).length() > 9.0 {
             painter.line_segment([d.b, near], Stroke::new(0.75, col(d).gamma_multiply(0.6)));
         }
-        painter.rect_filled(r, 3.0, fade(d, th.c("canvas.paper")));
+    }
+    for ((d, galley), r) in drawn.iter().zip(galleys).zip(&places) {
+        let Some(r) = *r else { continue };
+        painter.rect_filled(r, 3.0, fade(d, paper));
         painter.galley(r.min + Vec2::splat(3.0), galley, col(d));
     }
+    if let Some((galley, at)) = note {
+        text_plate(painter, at, galley, th.c("error"), paper);
+    }
+    unplaced
 }
 
-fn text_plate(p: &egui::Painter, clip: Rect, at: Pos2, text: String, font: FontId, col: Color32, back: Color32) {
-    let galley = p.layout(text, font, col, (clip.width() - 16.0).max(80.0));
-    let size = galley.size();
-    let at = Pos2::new(
-        at.x.min(clip.right() - size.x - 4.0).max(clip.left() + 4.0),
-        at.y.min(clip.bottom() - size.y - 4.0).max(clip.top() + 4.0),
-    );
-    p.rect_filled(Rect::from_min_size(at, size).expand(3.0), 3.0, back);
+fn text_plate(p: &egui::Painter, at: Pos2, galley: Arc<egui::Galley>, col: Color32, back: Color32) {
+    p.rect_filled(Rect::from_min_size(at, galley.size()).expand(3.0), 3.0, back);
     p.galley(at, galley, col);
 }
 

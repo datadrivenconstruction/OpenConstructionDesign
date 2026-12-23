@@ -176,4 +176,8 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
     if let Some((name, v)) = dims.show(ui, resp.id, rect, &project, units) {
         write(cat, s, &name, v);
     }
+    // no free room over the view: said on hover
+    if let Some(why) = s.view3d.dims.unplaced() {
+        let _ = resp.on_hover_text(why);
+    }
 }
