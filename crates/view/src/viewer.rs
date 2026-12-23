@@ -6,13 +6,13 @@
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
-use ddc_render::caps::{self, Plane};
+use ddc_render::caps;
 use ddc_render::glam::Vec3;
 use ddc_render::pick::ray_aabb;
-use ddc_render::scene::mesh_box;
-use ddc_render::{tag_rgb, Aabb, Clip, Hit, OrbitCamera, Ray, Scene};
+use ddc_render::{tag_rgb, Aabb, Clip, HalfSpace, Hit, OrbitCamera, Ray, Scene};
 
 use crate::chain::Measure;
+use crate::fill;
 use crate::select::combine;
 use crate::{
     Budget, Cancel, ElementId, Instanced, Part, PartId, PartInfo, SceneMesh, SceneSource,
@@ -82,12 +82,17 @@ impl Viewer {
         for id in replaced {
             loaded.remove(&id);
         }
+        Ok((Self::from_parts(loaded.into_values().collect()), failed))
+    }
+
+    /// A view over parts the host has loaded itself.
+    pub fn from_parts(parts: Vec<Part>) -> Self {
         let mut view = Self {
-            parts: loaded.into_values().collect(),
+            parts,
             ..Self::default()
         };
         view.rebuild();
-        Ok((view, failed))
+        view
     }
 
     /// The visible geometry, coloured, without section fills.
@@ -200,68 +205,38 @@ impl Viewer {
         let Some(bounds) = self.scene.bounds else {
             return vec![];
         };
-        let gap = (f64::from((bounds.max - bounds.min).length()) * 1e-4).clamp(1e-4, 0.01);
-        let faces: Vec<_> = self.cut.half_spaces().collect();
+        let gap = fill::gap_for(&bounds);
+        let faces = fill::faces(&self.cut);
+        let tag = ddc_render::style::cap_tag(CAP_RGB);
         let mut out = Vec::new();
-        for (i, face) in faces.iter().enumerate() {
-            let plane = Plane {
-                normal: face.n.to_array().map(f64::from),
-                dist: f64::from(face.d),
-            };
-            let mut add = |m: &SceneMesh| {
-                let limit = caps::Budget::default();
-                let tag = ddc_render::style::cap_tag(CAP_RGB);
-                let Ok((Some(fill), _)) = caps::plane_cap(m, &plane, tag, gap, &limit) else {
+        for (i, plane) in fill::planes(&self.cut).into_iter().enumerate() {
+            let Some(plane) = plane else { continue };
+            let others: Vec<HalfSpace> = faces
+                .iter()
+                .enumerate()
+                .filter(|(j, _)| *j != i)
+                .filter_map(|(_, h)| *h)
+                .collect();
+            fill::met(&self.scene, &plane, &self.cut, |item, _, _| {
+                let (Some(m), Some(bb)) = (
+                    fill::body(&self.scene, item),
+                    fill::item_box(&self.scene, item),
+                ) else {
                     return;
                 };
-                // the other faces trim the fill
-                let mut kept = SceneMesh {
-                    element: fill.element,
-                    tag: fill.tag,
-                    ..SceneMesh::default()
+                if !wanted(&bb) {
+                    return;
+                }
+                let limit = caps::Budget::default();
+                let Ok((Some(made), _)) = caps::plane_cap(&m, &plane, tag, gap, &limit) else {
+                    return;
                 };
-                for t in &fill.triangles {
-                    let mut poly = t.map(|v| Vec3::from(fill.positions[v as usize])).to_vec();
-                    for (j, other) in faces.iter().enumerate() {
-                        if j != i && !poly.is_empty() {
-                            poly = other.cut(&poly);
-                        }
-                    }
-                    let first = kept.positions.len() as u32;
-                    kept.positions.extend(poly.iter().map(|p| p.to_array()));
-                    kept.triangles.extend(
-                        (2..poly.len() as u32).map(|k| [first, first + k - 1, first + k]),
-                    );
+                if fill::untrimmed(&bb, &self.cut, &others) {
+                    out.push(made);
+                } else {
+                    out.extend(fill::trim(&made, &self.cut, &others));
                 }
-                if !kept.triangles.is_empty() {
-                    out.push(kept);
-                }
-            };
-            for m in &self.scene.meshes {
-                let b = mesh_box(m);
-                if plane.meets(&b) && wanted(&b) {
-                    add(m);
-                }
-            }
-            for group in &self.scene.instanced {
-                for inst in group.inst.iter() {
-                    let b = group.world_bounds(inst);
-                    if !plane.meets(&b) || !wanted(&b) {
-                        continue;
-                    }
-                    add(&SceneMesh {
-                        element: inst.element,
-                        tag: group.proto.tag,
-                        positions: group
-                            .proto
-                            .positions
-                            .iter()
-                            .map(|p| inst.m.transform_point3(Vec3::from(*p)).to_array())
-                            .collect(),
-                        triangles: group.proto.triangles.clone(),
-                    });
-                }
-            }
+            });
         }
         out
     }

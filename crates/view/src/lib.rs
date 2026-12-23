@@ -3,6 +3,7 @@
 //! ddc-view: what a viewer needs beside the renderer. No UI toolkit, no project database.
 
 pub mod chain;
+pub mod fill;
 pub mod measure;
 pub mod section;
 pub mod select;
