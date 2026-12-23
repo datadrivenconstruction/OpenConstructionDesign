@@ -3388,3 +3388,7 @@ mod crease_tests {
         assert!(is_crease(&[side_a, Vec3::Z, cap_a, cap_b]), "a real corner beside the joint");
     }
 }
+
+#[cfg(all(test, feature = "gpu"))]
+#[path = "tests_vertex_cost.rs"]
+mod tests_vertex_cost;
