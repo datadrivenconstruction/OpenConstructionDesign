@@ -549,6 +549,11 @@ fn small_cards(ui: &mut egui::Ui, th: &Theme, c: &ddc_ui::Catalog, w: f32, rtl: 
         let resp = ui.interact(r, card_id(i + 1), Sense::click());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
         focus_card(ui, th, r, false, resp.hovered());
+        if resp.has_focus() {
+            // the screen moves between the cards itself: egui's arrow walk would step again
+            let keys = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, ..Default::default() };
+            ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, keys));
+        }
         let art = Rect::from_min_size(r.min + Vec2::splat(pad), Vec2::new(cw - 2.0 * pad, art_h));
         schematic(ui.painter(), th, s, art, rtl);
         let g = text_wrap(ui, th, Role::BodyStrong, &name, art.width(), "text.primary");
