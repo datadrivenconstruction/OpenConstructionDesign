@@ -24,6 +24,7 @@
  "measure.keep": "Säilita ahel",
  "measure.copied": "Kopeeritud: {value}",
  "measure.hint.3d": "Klõpsake mõõtmiseks · hoidke Q: kiirväärtus · Tab: järgmine haare · Del: kustuta · Esc: tühista",
+ "measure.hint.next": "Klõpsake järgmisel punktil või tahul · Esc: tühista valik",
  "measure.point": "Punkti koordinaadid",
  "measure.radius": "Raadius ja läbimõõt",
  "measure.level_zero": "nullkõrgusest kõrgemal",
@@ -32,6 +33,7 @@
  "measure.no_volume": "Keha ei piira ruumala",
  "measure.overlap": "kattuvad osad võivad olla loetud kaks korda",
  "measure.zoom": "Suumi juurde",
+ "measure.zoom_elsewhere": "Avage vaade, kus mõõtmine tehti",
  "measure.copy_table": "Kopeeri tabelina",
  "measure.list_empty": "Salvestatud mõõtmisi veel pole"
 }

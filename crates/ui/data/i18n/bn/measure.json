@@ -24,6 +24,7 @@
  "measure.keep": "শৃঙ্খলটি রাখুন",
  "measure.copied": "কপি হয়েছে: {value}",
  "measure.hint.3d": "মাপতে ক্লিক করুন · Q ধরে রাখুন: দ্রুত মান · Tab: পরের স্ন্যাপ · Del: মুছুন · Esc: বাতিল",
+ "measure.hint.next": "পরের বিন্দু বা তলে ক্লিক করুন · Esc: বাছাই বাতিল",
  "measure.point": "বিন্দুর স্থানাঙ্ক",
  "measure.radius": "ব্যাসার্ধ ও ব্যাস",
  "measure.level_zero": "শূন্য স্তরের উপরে",
@@ -32,6 +33,7 @@
  "measure.no_volume": "বস্তুটি কোনো আয়তন ঘেরে না",
  "measure.overlap": "পরস্পর ঢাকা অংশ দুবার গণনা হতে পারে",
  "measure.zoom": "এখানে জুম করুন",
+ "measure.zoom_elsewhere": "যে ভিউতে এই পরিমাপ করা হয়েছে সেটি খুলুন",
  "measure.copy_table": "টেবিল হিসেবে কপি",
  "measure.list_empty": "এখনও কোনো সংরক্ষিত পরিমাপ নেই"
 }
