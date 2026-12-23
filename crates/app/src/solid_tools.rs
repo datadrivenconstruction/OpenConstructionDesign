@@ -1178,7 +1178,7 @@ pub fn highlight(ed: &Editor) -> Option<(u32, u32)> {
 /// Meshes of solids on all levels (heights relative to the current level's elevation); voids as ghosts
 /// (selectable in 3D). Voids that 3D does not cut are reported in the problem list.
 pub fn scene_meshes(ed: &Editor, out: &mut Vec<ddc_render::SceneMesh>, issues: &mut Vec<String>) {
-    let (parts, bad) = crate::solid_scene::parts(&ed.model, None, ed.elevation);
+    let (parts, bad) = crate::solid_scene::parts(&ed.model, None, ed.scene_origin());
     for p in parts {
         if p.id < 0 || p.id as u64 >= SOLID_SPAN as u64 {
             continue;
@@ -2039,7 +2039,7 @@ mod tests {
         e.handle(Event::Key(Key::Tab));
         assert_eq!(selected(), Some(v));
         // a void is a translucent ghost in 3D, selectable there
-        let (parts, bad) = crate::solid_scene::parts(&e.model, None, e.elevation);
+        let (parts, bad) = crate::solid_scene::parts(&e.model, None, e.scene_origin());
         assert!(bad.is_empty());
         assert_eq!(parts.len(), 1);
         assert_eq!(parts[0].tag, crate::solid_scene::TAG_VOID);

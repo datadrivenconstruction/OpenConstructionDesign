@@ -30,7 +30,7 @@ impl SceneProvider for RampProvider {
             let Ok(meshes) = meshes else { continue };
             let mut p = Part::new(Target::new(Cat::Ext(code), id), ddc_render::TAG_SLAB);
             for m in &meshes {
-                p.push(m, ed.elevation);
+                p.push(m, ed.scene_origin());
             }
             if !p.is_empty() {
                 out.push(p);

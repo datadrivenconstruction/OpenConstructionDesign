@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The same model with the scene origin at zero and forced away from it: every scene point must
+//! move by exactly the origin. A cast that skips the origin stays where it was.
+
+use crate::edit3d::pick::{Cat, Target};
+use crate::edit3d::scene3d::{self, compose};
+use crate::editor::Editor;
+use crate::scene_origin::SceneOrigin;
+use ddc_render::glam::Vec3;
+
+/// Exact in f32 and f64, so the shift itself adds no error.
+const FORCED: SceneOrigin = SceneOrigin { x: 1234.5, y: -987.25, z: 0.0 };
+
+/// Vertices of the provider bodies of `t`, in scene order.
+fn points(ed: &mut Editor, t: Target) -> Vec<Vec3> {
+    let (sc, targets) = compose(ed);
+    sc.meshes
+        .iter()
+        .filter(|m| scene3d::target_of(m.element, &targets) == Some(Some(t)))
+        .flat_map(|m| m.positions.iter().map(|p| Vec3::from_array(*p)))
+        .collect()
+}
+
+/// The bodies of `targets` follow the origin.
+fn assert_follows(ed: &mut Editor, targets: &[Target]) {
+    for &t in targets {
+        ed.plan_origin = SceneOrigin::default();
+        let near = points(ed, t);
+        ed.plan_origin = FORCED;
+        let far = points(ed, t);
+        assert!(!near.is_empty(), "{t:?} is not in the scene");
+        assert_eq!(near.len(), far.len(), "{t:?}");
+        for (n, f) in near.iter().zip(&far) {
+            let w = FORCED.to_world(*f);
+            let d = [w[0] - f64::from(n.x), w[1] - f64::from(n.y), w[2] - f64::from(n.z)];
+            assert!(d.iter().all(|d| d.abs() < 1e-3), "{t:?}: {n} became {f}");
+        }
+    }
+    ed.plan_origin = SceneOrigin::default();
+}
+
+#[test]
+fn columns_beams_and_roofs_follow_the_scene_origin() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let lv = ed.level;
+    let mt = match ed.model.member_types().unwrap().first() {
+        Some(t) => t.0,
+        None => ed.model.add_catalog_member_type("R 400x400").unwrap(),
+    };
+    let column = ed
+        .model
+        .add_column(&ddc_model::ColumnSpec {
+            level: lv,
+            top_level: None,
+            member_type: mt,
+            structural: true,
+            at: (2.0, 3.0),
+            base_offset: 0.0,
+            top_offset: 3.0,
+            rotation: 0.3,
+            top_at: None,
+        })
+        .unwrap();
+    let beam = ed
+        .model
+        .add_beam(&ddc_model::BeamSpec {
+            top_level: None,
+            level: lv,
+            member_type: mt,
+            a: (0.0, 1.0, 3.0),
+            b: (4.0, 2.0, 3.0),
+            bulge: 0.0,
+            yjust: ddc_model::Just::Center,
+            zjust: ddc_model::Just::Center,
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: ddc_model::BeamJoin::default(),
+            join_end: ddc_model::BeamJoin::default(),
+        })
+        .unwrap();
+    let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+    let st = ed.model.add_slab_type("S origin", &layer).unwrap();
+    let roof = ed
+        .model
+        .add_roof(&ddc_model::RoofSpec {
+            level: lv,
+            slab_type: st,
+            offset: 3.0,
+            overhang: 0.0,
+            fascia: 0.2,
+            kind: ddc_model::RoofKind::Footprint {
+                ring: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)],
+                slopes: vec![Some(30.0); 4],
+                mansard: None,
+            },
+        })
+        .unwrap();
+    ed.reload().unwrap();
+    let targets = [Target::new(Cat::Column, column), Target::new(Cat::Beam, beam), Target::new(Cat::Roof, roof)];
+    assert_follows(&mut ed, &targets);
+}

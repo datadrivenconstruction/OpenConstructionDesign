@@ -26,6 +26,11 @@ impl SceneOrigin {
         Vec3::new((p[0] - self.x) as f32, (p[1] - self.y) as f32, (p[2] - self.z) as f32)
     }
 
+    /// A plan point of the world in the scene, `z` already a scene height.
+    pub fn at(self, x: f64, y: f64, z: f32) -> Vec3 {
+        Vec3::new((x - self.x) as f32, (y - self.y) as f32, z)
+    }
+
     pub fn to_world(self, p: Vec3) -> [f64; 3] {
         [f64::from(p.x) + self.x, f64::from(p.y) + self.y, f64::from(p.z) + self.z]
     }

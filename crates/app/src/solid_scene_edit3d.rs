@@ -4,6 +4,7 @@
 //! Wired in as `solid_edit3d` (`lib.rs`), `install()` runs from `edit3d::register`. The logic
 //! and its tests live in `solid_scene`.
 
+use crate::scene_origin::SceneOrigin;
 use std::sync::Arc;
 
 use crate::edit3d::grips::{self, Axis3, Grip3, Provider, Role3};
@@ -29,10 +30,10 @@ fn d(v: Vec3) -> V3 {
 }
 
 /// A solid's frame (level elevation in) as a scene placement, z from the scene's `z0`.
-fn placement(fr: &SolidFrame, z0: f64) -> Mat4 {
+fn placement(fr: &SolidFrame, origin: SceneOrigin) -> Mat4 {
     let c = |v: V3, w: f32| Vec4::new(v.x as f32, v.y as f32, v.z as f32, w);
-    let o = v3(fr.o.x, fr.o.y, fr.o.z - z0);
-    Mat4::from_cols(c(fr.x, 0.0), c(fr.y, 0.0), c(fr.z, 0.0), c(o, 1.0))
+    let o = origin.to_scene([fr.o.x, fr.o.y, fr.o.z]).extend(1.0);
+    Mat4::from_cols(c(fr.x, 0.0), c(fr.y, 0.0), c(fr.z, 0.0), o)
 }
 
 struct Solids;
@@ -43,7 +44,7 @@ impl SceneProvider for Solids {
     }
 
     fn parts(&self, ed: &Editor, level: i64) -> Vec<Part> {
-        let (parts, _) = ss::parts(&ed.model, Some(level), ed.elevation);
+        let (parts, _) = ss::parts(&ed.model, Some(level), ed.scene_origin());
         parts
             .into_iter()
             .map(|p| {
@@ -60,7 +61,7 @@ impl SceneProvider for Solids {
         let Ok(groups) = ed.model.solid_groups(Some(level)) else {
             return (vec![], vec![]);
         };
-        let z0 = ed.elevation;
+        let o = ed.scene_origin();
         let (mut plain, mut inst) = (vec![], vec![]);
         for grp in groups {
             let Ok(mesh) = &grp.mesh else { continue };
@@ -81,7 +82,7 @@ impl SceneProvider for Solids {
                         tag: ss::TAG_SOLID,
                         key: grp.key,
                         proto: pr.clone(),
-                        m: placement(&fr, z0),
+                        m: placement(&fr, o),
                     }),
                     _ => {
                         let mut q = Part::new(target, if void { ss::TAG_VOID } else { ss::TAG_SOLID });
@@ -90,7 +91,7 @@ impl SceneProvider for Solids {
                             .iter()
                             .map(|&p| {
                                 let w = fr.at(p);
-                                Vec3::new(w.x as f32, w.y as f32, (w.z - z0) as f32)
+                                o.to_scene([w.x, w.y, w.z])
                             })
                             .collect();
                         q.tris = mesh.triangles.clone();

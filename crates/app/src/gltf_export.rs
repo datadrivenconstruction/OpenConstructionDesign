@@ -592,7 +592,7 @@ impl Steps {
         let names: HashMap<i64, &str> = self.levels.iter().map(|l| (l.0, l.1.as_str())).collect();
     let m = &ed.model;
 
-    let (solids, bad) = crate::solid_scene::parts(m, None, 0.0);
+    let (solids, bad) = crate::solid_scene::parts(m, None, Default::default());
     issues.extend(bad.into_iter().map(|(id, e)| format!("solid {id}: {e}")));
     for p in solids.iter().filter(|p| !p.void) {
         let o = Owner {

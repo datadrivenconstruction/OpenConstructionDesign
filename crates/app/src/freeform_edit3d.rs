@@ -50,7 +50,7 @@ impl SceneProvider for Freeforms {
                 // a patch that does not tessellate stays out of the scene, the model keeps it
                 let fm = ed.model.freeform_mesh(id).ok()?;
                 let mut q = Part::new(Target::new(Cat::Ext(CAT), id), ddc_render::TAG_PANEL);
-                q.pos = fm.mesh.positions.iter().map(|p| g(*p) - Vec3::new(0.0, 0.0, z0)).collect();
+                q.pos = fm.mesh.positions.iter().map(|p| ed.plan_origin.at(p.x, p.y, p.z as f32 - z0)).collect();
                 q.tris = fm.mesh.triangles.clone();
                 Some(q)
             })
