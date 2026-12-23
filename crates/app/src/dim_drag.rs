@@ -6,12 +6,17 @@
 
 use std::sync::Arc;
 
-use ddc_geom::component::drag::{self, Handle, Job, Live, Stop};
+use ddc_geom::component::drag::{self, Handle, Job, Live};
+#[cfg(test)]
+use ddc_geom::component::drag::Stop;
 use ddc_geom::component::{Built, Family, Lod, Value};
 use ddc_geom::{v3, V3};
-use egui::{Color32, Event, FontId, Key, Modifiers, Pos2, Rect, Sense, Stroke, Vec2};
+use egui::{Color32, FontId, Pos2, Rect, Sense, Stroke, Vec2};
+#[cfg(test)]
+use egui::{Event, Key, Modifiers};
 
 use crate::dim_look::{edges, place, screen_box, Edges};
+use crate::grip::{self, Grab};
 use crate::units::{format_length, parse_edit_length, unit_label, Units};
 
 /// Screen point and depth (larger is farther) of a point in family coordinates.
@@ -19,23 +24,6 @@ pub type Project<'a> = dyn Fn(V3) -> Option<(Pos2, f32)> + 'a;
 
 /// Half the side of the square that takes a finger.
 const TOUCH: f32 = 22.0;
-
-struct Active {
-    index: usize,
-    start: f64,
-    value: f64,
-    typed: String,
-    pointer: bool,
-    /// Where the pointer drag began.
-    from: Pos2,
-    /// Screen pixels of one metre along the axis when it began, so a view that refits under the
-    /// finger does not move the value.
-    along: Vec2,
-    stop: Option<Stop>,
-    /// Let go: written once the full build of the value succeeds.
-    released: bool,
-    checked: Option<Result<(), String>>,
-}
 
 #[derive(Default)]
 pub struct DimDrag {
@@ -57,7 +45,7 @@ pub struct DimDrag {
     broken: Option<String>,
     /// A released value that could not be built: parameter, the value kept, why.
     refused: Option<(String, f64, String)>,
-    active: Option<Active>,
+    active: Option<Grab>,
     hits: Vec<Rect>,
     /// An arrow has keyboard focus.
     focused: bool,
@@ -89,7 +77,7 @@ impl DimDrag {
     fn hold(&mut self, name: &str, value: f64) -> Result<(), String> {
         let index = self.handles.iter().position(|h| h.param == name).ok_or_else(|| format!("no arrow of {name} yet"))?;
         let start = self.handles[index].value;
-        self.active = Some(Active { index, start, value: start, typed: String::new(), pointer: false, from: Pos2::ZERO, along: Vec2::ZERO, stop: None, released: false, checked: None });
+        self.active = Some(Grab { index, start, value: start, typed: String::new(), pointer: false, from: Pos2::ZERO, along: Vec2::ZERO, stop: None, released: false, checked: None });
         self.set(index, value);
         Ok(())
     }
@@ -288,98 +276,21 @@ impl DimDrag {
             let resp = ui.interact(hit, id.with(("dim", &h.param)), Sense::click_and_drag());
             let resp = resp.on_hover_text(crate::tr("fe.drag.hint", &[("name", &h.param)]));
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, format!("{} {}", h.param, length(value))));
-            if resp.clicked() || resp.drag_started() {
-                resp.request_focus();
-            }
             // pixels of one metre along the axis
             let along = match (project(h.moving), project(v3(h.moving.x + unit.x, h.moving.y + unit.y, h.moving.z + unit.z))) {
                 (Some(p), Some(q)) => q.0 - p.0,
                 _ => Vec2::ZERO,
             };
-            // a value still being built is not thrown away by grabbing another arrow
-            let waiting = self.active.as_ref().filter(|a| a.released).map(|a| (a.index, a.value));
-            if resp.drag_started_by(egui::PointerButton::Primary) && waiting.is_none_or(|w| w.0 == i) {
-                self.refused = None;
-                let from = ui.input(|x| x.pointer.press_origin()).unwrap_or(b);
-                self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: true, from, along, stop: None, released: false, checked: None });
-            }
-            let focused = resp.has_focus();
-            if focused {
-                self.focused = true;
-                // Esc returns the value and keeps the focus, also while pulling
-                ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, escape: true, ..Default::default() }));
-            }
-            let waiting = self.active.as_ref().filter(|a| a.released && a.index == i).map(|a| a.value);
-            if focused && (self.active.is_none() || waiting.is_some()) {
-                let presses = ui.input_mut(|x| {
-                    let up = x.count_and_consume_key(Modifiers::NONE, Key::ArrowUp) + x.count_and_consume_key(Modifiers::NONE, Key::ArrowRight);
-                    let down = x.count_and_consume_key(Modifiers::NONE, Key::ArrowDown) + x.count_and_consume_key(Modifiers::NONE, Key::ArrowLeft);
-                    up as f64 - down as f64
-                });
-                let typing = ui.input(|x| x.events.iter().any(|e| matches!(e, Event::Text(t) if t.starts_with(|c: char| c.is_ascii_digit()))));
-                if waiting.is_none() && (presses != 0.0 || typing) {
-                    self.refused = None;
-                    self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: false, from: b, along, stop: None, released: false, checked: None });
-                }
-                if presses != 0.0 {
-                    self.set(i, drag::snap(waiting.unwrap_or(h.value), step) + presses * step);
-                    self.release();
-                }
-            }
-            if self.active.as_ref().is_some_and(|a| a.index == i && a.released) {
-                if ui.input_mut(|x| x.consume_key(Modifiers::NONE, Key::Escape)) {
-                    self.back();
-                }
-            } else if self.active.as_ref().is_some_and(|a| a.index == i) {
-                let (enter, esc, text, erase) = ui.input_mut(|x| {
-                    let mut text = String::new();
-                    x.events.retain(|e| match e {
-                        Event::Text(t) => {
-                            text.push_str(t);
-                            false
-                        }
-                        _ => true,
-                    });
-                    (
-                        x.consume_key(Modifiers::NONE, Key::Enter),
-                        x.consume_key(Modifiers::NONE, Key::Escape),
-                        text,
-                        x.count_and_consume_key(Modifiers::NONE, Key::Backspace),
-                    )
-                });
-                let mut retyped = !text.is_empty() || erase > 0;
-                let mut want = None;
-                if let Some(act) = self.active.as_mut() {
-                    act.typed.push_str(&text);
-                    for _ in 0..erase {
-                        act.typed.pop();
-                    }
-                    retyped &= act.pointer || !act.typed.is_empty();
-                    if !act.typed.is_empty() {
-                        // an exact number is taken as written, not snapped
-                        want = parse_edit_length(&act.typed, units);
-                    } else if act.pointer {
-                        let k = act.along;
-                        let metres = ui.input(|x| x.pointer.latest_pos()).filter(|_| k.length_sq() > 1.0).map(|p| (p - act.from).dot(k) / k.length_sq());
-                        want = metres.map(|m| drag::snap(act.start + m as f64 / h.speed, step));
-                        // a press that has not moved keeps the exact value
-                        if metres.is_some_and(|m| m.abs() < 1e-9) {
-                            want = Some(act.start);
-                        }
-                    }
-                }
-                if let Some(v) = want {
-                    self.set(i, v);
-                } else if retyped {
-                    ui.ctx().request_repaint();
-                }
-                let pointer = self.active.as_ref().is_some_and(|a| a.pointer);
-                if esc {
-                    self.back();
-                } else if enter || (pointer && resp.drag_stopped()) || (!pointer && resp.lost_focus()) {
-                    self.release();
-                }
-            }
+            let parse = |t: &str| parse_edit_length(t, units);
+            let speed = h.speed;
+            let track = |a: &Grab, p: Pos2| {
+                let k = a.along;
+                let metres = (k.length_sq() > 1.0).then(|| (p - a.from).dot(k) / k.length_sq())?;
+                // a press that has not moved keeps the exact value
+                Some(if metres.abs() < 1e-9 { a.start } else { drag::snap(a.start + metres as f64 / speed, step) })
+            };
+            let focused = grip::answer(ui, &resp, self, grip::Spec { index: i, value: h.value, at: b, along, step, parse: &parse, track: &track });
+            self.focused |= focused;
             let mine = self.active.as_ref().filter(|a| a.index == i);
             let hot = mine.is_some() || resp.hovered() || focused;
             let mut label = match mine {
@@ -408,6 +319,28 @@ impl DimDrag {
             ui.ctx().request_repaint();
         }
         out
+    }
+}
+
+impl grip::Host for DimDrag {
+    fn grab(&mut self) -> &mut Option<Grab> {
+        &mut self.active
+    }
+
+    fn started(&mut self) {
+        self.refused = None;
+    }
+
+    fn set(&mut self, index: usize, raw: f64) {
+        DimDrag::set(self, index, raw);
+    }
+
+    fn release(&mut self) {
+        DimDrag::release(self);
+    }
+
+    fn back(&mut self) {
+        DimDrag::back(self);
     }
 }
 
