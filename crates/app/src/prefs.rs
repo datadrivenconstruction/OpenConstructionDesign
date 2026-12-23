@@ -756,6 +756,8 @@ fn prefs_round_trip_and_clamp() {
         erp_link: true,
         erp_hello_closed: true,
         ai_limits: [("copies".to_string(), 400)].into(),
+        work_style: "bim".into(),
+        work_saved: [("own".to_string(), "{}".to_string())].into(),
         path: None,
         write_fail: WriteFail::default(),
     };
