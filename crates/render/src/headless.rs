@@ -2979,4 +2979,46 @@ mod tests {
             golden(name, &img, v.class);
         }
     }
+
+    // probe, never merged: what each pass of the edges costs
+    #[test]
+    fn probe_edges_cost() {
+        let tree = "this";
+        let s = crate::synth::generate(&crate::synth::SynthSpec { elements: 10_000, ..Default::default() });
+        let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return };
+        v.r.redraw_at_rest = true;
+        let mut cam = OrbitCamera::default();
+        cam.fit(&s.bounds.unwrap(), 2.0);
+        for (name, samples, edges, contour, id) in [
+            ("none", 4, false, false, false),
+            ("contour", 4, false, true, false),
+            ("edge lines", 4, true, false, false),
+            ("lines+contour", 4, true, true, false),
+            ("none 1x", 1, false, false, false),
+            ("lines+contour 1x", 1, true, true, false),
+            ("contour+id", 4, false, true, true),
+            ("lines+contour+id", 4, true, true, true),
+            ("contour+id 1x", 1, false, true, true),
+        ] {
+            let _ = id;
+            v.fx = Some(crate::graphics::FrameFx {
+                samples,
+                edges,
+                contour,
+                id_edges: id, ..crate::graphics::FrameFx::from_quality(Quality::High)
+            });
+            for _ in 0..2 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            let mut best = f64::MAX;
+            for _ in 0..3 {
+                let t = std::time::Instant::now();
+                for _ in 0..4 {
+                    v.frame(std::slice::from_ref(&cam));
+                }
+                best = best.min(t.elapsed().as_secs_f64() * 250.0);
+            }
+            eprintln!("PROBE {tree} {name}: {best:.1} ms");
+        }
+    }
 }
