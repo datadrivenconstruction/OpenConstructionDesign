@@ -23,5 +23,8 @@
  "materials.run_outdated": "Veraltet: mit anderen Materialwerten berechnet. Bitte neu berechnen.",
  "materials.mat.calc_now": "Die Stabwerksberechnung rechnet mit E = {e}, G = {g}, Dichte = {density}.",
  "materials.mat.calc_none": "Für dieses Material kennt das Programm keinen typischen Wert: Ohne Steifigkeit und Querdehnzahl wird das Stabwerk nicht berechnet.",
- "materials.run_unknown": "Nicht bekannt, ob diese Ergebnisse zu den heutigen Materialwerten passen. Bitte neu berechnen."
+ "materials.run_unknown": "Nicht bekannt, ob diese Ergebnisse zu den heutigen Materialwerten passen. Bitte neu berechnen.",
+ "materials.mat.value_typical": "{value} (typisch)",
+ "materials.mat.value_own": "{value} (eigener Wert)",
+ "materials.mat.typical_check": "Typische Werte müssen für das tatsächliche Produkt geprüft werden."
 }

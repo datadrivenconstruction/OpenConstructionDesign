@@ -23,5 +23,8 @@
  "materials.run_outdated": "Non aggiornato: calcolato con altri valori del materiale. Eseguire di nuovo il calcolo.",
  "materials.mat.calc_now": "Il calcolo del telaio usa E = {e}, G = {g}, densità = {density}.",
  "materials.mat.calc_none": "Il programma non conosce un valore tipico per questo materiale: senza rigidezza e coefficiente di Poisson il telaio non viene calcolato.",
- "materials.run_unknown": "Non è noto se questi risultati corrispondano ai valori attuali del materiale. Eseguire di nuovo il calcolo."
+ "materials.run_unknown": "Non è noto se questi risultati corrispondano ai valori attuali del materiale. Eseguire di nuovo il calcolo.",
+ "materials.mat.value_typical": "{value} (tipico)",
+ "materials.mat.value_own": "{value} (proprio)",
+ "materials.mat.typical_check": "I valori tipici vanno verificati per il prodotto reale."
 }

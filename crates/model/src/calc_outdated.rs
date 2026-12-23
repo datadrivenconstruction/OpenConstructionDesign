@@ -71,6 +71,20 @@ impl Model {
         Ok(Some([e, g, density]))
     }
 
+    /// Which of E, G and density in [`Model::frame_material`] are the program's typical values.
+    /// G counts as typical as long as any part of it is.
+    pub fn frame_material_typical(&self, name: &str) -> Result<[bool; 3], Error> {
+        let mech = self.material_mech(name)?;
+        let e = mech.e.is_none();
+        let ratio = crate::mat_mech::mech_defaults(name)
+            .is_some_and(|d| (d.g / (d.e / (2.0 * (1.0 + d.nu))) - 1.0).abs() > 1e-6);
+        let g = mech.g.is_none() && (e || ratio || mech.nu.is_none());
+        let given = self.material_values(name)?[crate::MatKey::Density as usize].given;
+        let density = self.material(name)?.spec.density;
+        let typical = |d: f64| crate::typical_density_class(name, d).is_some();
+        Ok([e, g, !given && density.is_some_and(typical)])
+    }
+
     /// Values of every material the frame calculation meets in the model as it is now.
     pub fn frame_materials(&self) -> Result<BTreeMap<String, FrameMaterial>, Error> {
         let mut out = BTreeMap::new();

@@ -23,5 +23,8 @@
  "materials.run_outdated": "已过期：使用其他材料值计算。请重新运行计算。",
  "materials.mat.calc_now": "框架计算采用 E = {e}、G = {g}、密度 = {density}。",
  "materials.mat.calc_none": "程序没有该材料的典型值：缺少刚度和泊松比时不计算框架。",
- "materials.run_unknown": "无法确定这些结果是否与当前材料值一致。请重新运行计算。"
+ "materials.run_unknown": "无法确定这些结果是否与当前材料值一致。请重新运行计算。",
+ "materials.mat.value_typical": "{value}（典型值）",
+ "materials.mat.value_own": "{value}（自定义）",
+ "materials.mat.typical_check": "典型值必须针对实际产品进行核对。"
 }

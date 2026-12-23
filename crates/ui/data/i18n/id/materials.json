@@ -23,5 +23,8 @@
  "materials.run_outdated": "Usang: dihitung dengan nilai material lain. Jalankan lagi perhitungannya.",
  "materials.mat.calc_now": "Perhitungan rangka memakai E = {e}, G = {g}, massa jenis = {density}.",
  "materials.mat.calc_none": "Program tidak mengenal nilai khas untuk material ini: tanpa kekakuan dan rasio Poisson, rangka tidak dihitung.",
- "materials.run_unknown": "Tidak diketahui apakah hasil ini sesuai dengan nilai material saat ini. Jalankan lagi perhitungannya."
+ "materials.run_unknown": "Tidak diketahui apakah hasil ini sesuai dengan nilai material saat ini. Jalankan lagi perhitungannya.",
+ "materials.mat.value_typical": "{value} (khas)",
+ "materials.mat.value_own": "{value} (sendiri)",
+ "materials.mat.typical_check": "Nilai khas harus diperiksa untuk produk yang sebenarnya."
 }

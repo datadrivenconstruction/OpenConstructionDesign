@@ -23,5 +23,8 @@
  "materials.run_outdated": "Vanhentunut: laskettu muilla materiaaliarvoilla. Suorita laskenta uudelleen.",
  "materials.mat.calc_now": "Kehälaskenta käyttää arvoja E = {e}, G = {g}, tiheys = {density}.",
  "materials.mat.calc_none": "Ohjelma ei tunne tälle materiaalille tyypillistä arvoa: ilman jäykkyyttä ja Poissonin lukua kehää ei lasketa.",
- "materials.run_unknown": "Ei tiedetä, vastaavatko tulokset nykyisiä materiaaliarvoja. Suorita laskenta uudelleen."
+ "materials.run_unknown": "Ei tiedetä, vastaavatko tulokset nykyisiä materiaaliarvoja. Suorita laskenta uudelleen.",
+ "materials.mat.value_typical": "{value} (tyypillinen)",
+ "materials.mat.value_own": "{value} (oma)",
+ "materials.mat.typical_check": "Tyypilliset arvot on tarkistettava todelliselle tuotteelle."
 }

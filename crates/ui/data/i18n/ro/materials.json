@@ -23,5 +23,8 @@
  "materials.run_outdated": "Neactual: calculat cu alte valori de material. Rulați din nou calculul.",
  "materials.mat.calc_now": "Calculul structurii din bare folosește E = {e}, G = {g}, densitate = {density}.",
  "materials.mat.calc_none": "Programul nu cunoaște o valoare tipică pentru acest material: fără rigiditate și coeficientul lui Poisson structura nu se calculează.",
- "materials.run_unknown": "Nu se știe dacă aceste rezultate corespund valorilor actuale de material. Rulați din nou calculul."
+ "materials.run_unknown": "Nu se știe dacă aceste rezultate corespund valorilor actuale de material. Rulați din nou calculul.",
+ "materials.mat.value_typical": "{value} (tipic)",
+ "materials.mat.value_own": "{value} (propriu)",
+ "materials.mat.typical_check": "Valorile tipice trebuie verificate pentru produsul real."
 }
