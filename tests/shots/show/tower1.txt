@@ -1,0 +1,13 @@
+size 2400x1500
+open twisted_tower.ddc
+run view.3d
+wait 2
+ui-mode minimal
+run view.style_realistic
+sky evening
+render preset=final sun=240/26
+cam -205,-235,105 0,0,52
+quiet
+frames 10
+wait 4
+shot tower1.png
