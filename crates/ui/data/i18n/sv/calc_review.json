@@ -15,5 +15,11 @@
  "calc.review.kind.structural": "Konstruktionsanalys",
  "calc.review.kind.heating": "Värme- och kyllaster",
  "calc.review.report.checked": "Kontrollerad av",
- "calc.review.report.changed": "Ändrad sedan kontrollen av"
+ "calc.review.report.changed": "Ändrad sedan kontrollen av",
+ "calc.no_density": "Densitet inte angiven: {names}. Egenvikten för dessa material är inte medräknad i detta resultat.",
+ "calc.modal.mass_basis": "I massan: egenvikt av pelare, balkar och bjälklag samt permanenta laster. Inte i massan: variabla laster, väggar och {m} t bjälklag och laster som inte vilar på ramen.",
+ "calc.modal.old_mass": "Inaktuellt: detta modala resultat kommer från en tidigare version och saknar bjälklagens egenvikt. Perioder och jordbävningskrafter kan vara för små. Kör modalanalysen igen och låt en ingenjör kontrollera resultatet.",
+ "calc.suspect_lost": "Kontrollera detta resultat: {m} t bjälklag och laster fick inget stöd och saknas i det.",
+ "calc.suspect_balance": "Kontrollera detta resultat: laster och reaktioner är inte i jämvikt.",
+ "calc.suspect_edges": "Kontrollera detta resultat: bjälklagen {names} förs helt eller till största delen till sina kantbalkar eller väggar. Andra pelare under dem får för liten last och ska inte dimensioneras med det."
 }

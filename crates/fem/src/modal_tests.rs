@@ -213,3 +213,21 @@ fn modal_refuses_a_massless_model() {
     fr.materials[0].density = 0.0;
     assert!(modal(&fr, &Options::default(), &ModalOptions::default()).is_err());
 }
+
+#[test]
+fn an_upward_load_of_a_mass_case_takes_its_mass_away() {
+    let fr = cantilever(4, 2.0);
+    let kg = |up: f64| {
+        let mut fr = fr.clone();
+        let mut loads = vec![Load::udl(3, [0.0, 0.0, -1000.0], Axes::Global)];
+        loads.push(Load::Point { member: 3, a: 0.25, f: [0.0, 0.0, up], m: [0.0; 3], axes: Axes::Global });
+        fr.cases = vec![LoadCase { name: "slab".into(), loads }];
+        let o = ModalOptions { modes: 1, mass_cases: vec![(0, 1.0)], g: 10.0, ..ModalOptions::default() };
+        let r = modal(&fr, &Options::default(), &o).unwrap();
+        (r.case_mass[0], r.total_mass[1])
+    };
+    let (full, open) = (kg(0.0), kg(200.0));
+    close(full.0, 50.0, 1e-12);
+    close(open.0, 30.0, 1e-12);
+    close(full.1 - open.1, 20.0, 1e-9);
+}
