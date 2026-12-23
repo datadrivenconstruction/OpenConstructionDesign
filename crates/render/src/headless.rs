@@ -1344,8 +1344,9 @@ mod tests {
         let Ok(mut v) = Views::new(&s, 1, size) else { return };
         let b = Budgets::of(Tier::Balanced, v.class);
         let base = frame_fx(crate::VisualStyle::ShadedEdges, &b, &ladder(&b)[0], &Limits::default(), false);
-        let mut shot = |mode: AoMode| {
+        let mut shot = |mode: AoMode, gtao: bool| {
             let mut fx = base;
+            fx.gtao = gtao;
             fx.ao = mode;
             if mode != AoMode::Off {
                 fx.ao_alloc = mode;
@@ -1356,15 +1357,20 @@ mod tests {
             }
             v.frame(std::slice::from_ref(&cam)).remove(0)
         };
-        let off = shot(AoMode::Off);
+        let off = shot(AoMode::Off, true);
         let (crease, open) = (Vec3::new(0.4, 3.0, 0.0), Vec3::new(5.5, 5.5, 0.0));
         for mode in [AoMode::Low, AoMode::High, AoMode::Ultra] {
-            let on = shot(mode);
+            let on = shot(mode, true);
             let dark = lum_at(&off, &cam, size, crease) - lum_at(&on, &cam, size, crease);
             let flat = (lum_at(&off, &cam, size, open) - lum_at(&on, &cam, size, open)).abs();
             assert!(dark >= 15.0, "{mode:?}: the crease darkens by {dark:.1} (sum of channels)");
             assert!(flat <= 12.0, "{mode:?}: the open floor changes by {flat:.1}");
         }
+        // the older kernel still draws where GTAO is not chosen
+        let (kernel, gtao) = (shot(AoMode::Low, false), shot(AoMode::Low, true));
+        let dark = lum_at(&off, &cam, size, crease) - lum_at(&kernel, &cam, size, crease);
+        assert!(dark >= 5.0, "older kernel: the crease darkens by {dark:.1}");
+        assert!(kernel != gtao, "the two kernels draw the same picture");
     }
 
     /// The picture without occlusion at rest, then with it at each level, of a scene that stands

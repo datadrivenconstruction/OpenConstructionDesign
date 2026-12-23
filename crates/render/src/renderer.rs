@@ -1032,6 +1032,8 @@ pub struct Renderer {
     prepass_pipeline: wgpu::RenderPipeline,
     prepass_ground: wgpu::RenderPipeline,
     ssao_pipeline: wgpu::RenderPipeline,
+    /// `FrameFx::gtao` off.
+    ssao_kernel_pipeline: wgpu::RenderPipeline,
     composite_pipeline: wgpu::RenderPipeline,
     /// The accumulation path; `None` where `HDR` targets are refused (then frames go out as before).
     hdr_pipes: Option<HdrPipes>,
@@ -1343,6 +1345,10 @@ impl Renderer {
             bias: Default::default(),
             samples: 1,
         };
+        let kernel_p = P {
+            entry: ("vs_full", Some("fs_ssao_kernel")),
+            ..ssao_p
+        };
         let comp_p = P {
             layout: &comp_layout,
             module: &post,
@@ -1359,18 +1365,18 @@ impl Renderer {
         };
         // the first frame needs the main sets of 1 and (at medium quality and up) 4 samples:
         // compiled here with the rest, side by side, instead of one by one on that frame
-        let mut batch = vec![shadow_p, prepass_p, ground_p, ssao_p, comp_p];
+        let mut batch = vec![shadow_p, prepass_p, ground_p, ssao_p, kernel_p, comp_p];
         for s in WARM_SAMPLES {
             batch.extend(MainSet::descs(&main_layout, &shader, s, FRAME));
         }
         let mut warm_sets = vec![];
-        let (shadow_pipeline, prepass_pipeline, prepass_ground, ssao_pipeline, composite_pipeline);
+        let (shadow_pipeline, prepass_pipeline, prepass_ground, ssao_pipeline, ssao_kernel_pipeline, composite_pipeline);
         let (shadow_ok, ssao_ok);
         if let Some(v) = build_parallel(device, &batch) {
             let mut it = v.into_iter();
             let mut next = || it.next().unwrap_or_else(|| unreachable!("one per descriptor"));
             (shadow_pipeline, prepass_pipeline, prepass_ground) = (next(), next(), next());
-            (ssao_pipeline, composite_pipeline) = (next(), next());
+            (ssao_pipeline, ssao_kernel_pipeline, composite_pipeline) = (next(), next(), next());
             for samples in WARM_SAMPLES {
                 warm_sets.push(MainSet {
                     samples,
@@ -1394,7 +1400,9 @@ impl Renderer {
             let one = |p| scoped(device, wgpu::ErrorFilter::Validation, || build_pipeline(device, p));
             let (sp, sok) = one(shadow_p);
             let (ap, aok) = one(ssao_p);
-            (shadow_pipeline, ssao_pipeline, shadow_ok, ssao_ok) = (sp, ap, sok, aok);
+            let (kp, kok) = one(kernel_p);
+            ssao_kernel_pipeline = kp;
+            (shadow_pipeline, ssao_pipeline, shadow_ok, ssao_ok) = (sp, ap, sok, aok && kok);
             prepass_pipeline = build_pipeline(device, prepass_p);
             prepass_ground = build_pipeline(device, ground_p);
             composite_pipeline = build_pipeline(device, comp_p);
@@ -1457,6 +1465,7 @@ impl Renderer {
             prepass_pipeline,
             prepass_ground,
             ssao_pipeline,
+            ssao_kernel_pipeline,
             composite_pipeline,
             hdr_pipes,
             layouts,
@@ -2586,7 +2595,7 @@ impl Renderer {
                 timestamp_writes: None,
                 occlusion_query_set: None,
             });
-            pass.set_pipeline(&self.ssao_pipeline);
+            pass.set_pipeline(if fx.gtao { &self.ssao_pipeline } else { &self.ssao_kernel_pipeline });
             pass.set_bind_group(0, &self.bind_group, &[]);
             pass.set_bind_group(1, &f.ssao_bg, &[]);
             pass.draw(0..3, 0..1);

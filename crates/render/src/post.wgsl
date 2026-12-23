@@ -141,6 +141,69 @@ fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
 fn eye_dist(p: vec2<i32>) -> f32 {
     let d = depth_px(p);
     if (d <= 0.0) { return 1e9; }
+
+// The kernel before GTAO, for adapters and levels where GTAO is too dear or not measured
+// (`FrameFx::gtao`). Hemisphere sampling in world coordinates: normal from neighbouring depth points (the side
+// with the smaller jump), kernel rotation by per-pixel noise; the main pass does the blur.
+@fragment
+fn fs_ssao_kernel(i: FOut) -> @location(0) vec4<f32> {
+    let k = u.view.z;
+    let pc = i.clip.xy * k;
+    let ip = vec2<i32>(pc);
+    let d = depth_px(ip);
+    if (d <= 0.0) { return vec4<f32>(1.0); }
+    let p = world_at(pc, d);
+    let s = i32(k);
+    let pr = world_at(pc + vec2<f32>(k, 0.0), depth_px(ip + vec2<i32>(s, 0)));
+    let pl = world_at(pc - vec2<f32>(k, 0.0), depth_px(ip - vec2<i32>(s, 0)));
+    let pd = world_at(pc + vec2<f32>(0.0, k), depth_px(ip + vec2<i32>(0, s)));
+    let pu = world_at(pc - vec2<f32>(0.0, k), depth_px(ip - vec2<i32>(0, s)));
+    var dx = pr - p;
+    if (length(p - pl) < length(dx)) { dx = p - pl; }
+    var dy = pd - p;
+    if (length(p - pu) < length(dy)) { dy = p - pu; }
+    var n = normalize(cross(dx, dy));
+    let to_eye = u.eye.xyz - p;
+    if (dot(n, to_eye) < 0.0) { n = -n; }
+    let dist = eye_len(p);
+    // the samples of a still realistic frame reach from the corner's crease to the room's scale:
+    // their mean is a contact shadow with a wide soft skirt
+    let wide = select(1.0, 1.0 + 3.0 * fract(u.post.z * 0.618034), hdr_out() && u.post.z > 0.5);
+    let reach = select(1.0, u.grade[4].x, u.grade[4].x > 0.0);
+    let radius = clamp(dist * 0.035, 0.25, 0.9) * wide * reach;
+    let t = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(n.x) > 0.8);
+    let b1 = normalize(cross(n, t));
+    let b2 = cross(n, b1);
+    // interleaved gradient noise (published, Jimenez 2014); golden-angle spiral of samples below
+    let noise = sample_turn(fract(52.9829189 * fract(dot(i.clip.xy, vec2<f32>(0.06711056, 0.00583715)))));
+    let count = select(6, 10, u.params.z > 1.5);
+    var occ = 0.0;
+    for (var j = 0; j < count; j = j + 1) {
+        let fj = f32(j);
+        let a = (fj + noise) * 2.39996323;
+        let r = sqrt((fj + 0.5) / f32(count));
+        let h = sqrt(1.0 - r * r);
+        let len = radius * mix(0.2, 1.0, fract(fj * 0.618034 + noise));
+        let dir = b1 * (cos(a) * r) + b2 * (sin(a) * r) + n * h;
+        let sp = p + dir * len;
+        let c = u.view_proj * vec4<f32>(sp, 1.0);
+        let ndc = c.xy / c.w;
+        let spx = vec2<f32>((ndc.x * 0.5 + 0.5) * u.view.x, (0.5 - ndc.y * 0.5) * u.view.y);
+        let sd = depth_px(vec2<i32>(spx));
+        if (sd <= 0.0) { continue; }
+        let q = world_at(spx, sd);
+        let dq = eye_len(q);
+        let ds = eye_len(sp);
+        if (dq < ds - 0.02) {
+            occ = occ + smoothstep(0.0, 1.0, radius / max(abs(dist - dq), 1e-3));
+        }
+    }
+    let strength = select(1.0, u.grade[4].y, u.grade[4].w > 0.5);
+    let ao = clamp(1.0 - occ / f32(count) * 1.15 * strength, 0.0, 1.0);
+    // stored as `fs_ssao` stores it
+    let s = (ao + 0.6) / 1.6;
+    return vec4<f32>(s, s, s, 1.0);
+}
     return eye_len(world_at(vec2<f32>(p) + 0.5, d));
 }
 

@@ -57,9 +57,9 @@ pub enum Tier {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AoMode {
     Off,
-    /// 3 horizon steps per side, half resolution.
+    /// 3 horizon steps per side (older kernel: 6 samples), half resolution.
     Low,
-    /// 5 horizon steps per side, half resolution.
+    /// 5 horizon steps per side (older kernel: 10 samples), half resolution.
     High,
     /// 5 horizon steps per side, full resolution.
     Ultra,
@@ -111,6 +111,8 @@ pub struct Budgets {
     pub relief: bool,
     /// Per-pixel extras of the realistic style (`renderer::Looks`); off, its shader lacks them.
     pub looks: bool,
+    /// Occlusion by the horizon-based pass (GTAO); off, by the older sampling kernel.
+    pub gtao: bool,
 }
 
 impl Budgets {
@@ -132,6 +134,7 @@ impl Budgets {
                 still_fx: false,
                 relief: false,
                 looks: false,
+                gtao: false,
             },
             Tier::Lite => Self {
                 render_scale: 1.0,
@@ -149,6 +152,7 @@ impl Budgets {
                 still_fx: true,
                 relief: false,
                 looks: false,
+                gtao: false,
             },
             Tier::Balanced => Self {
                 render_scale: 1.0,
@@ -166,6 +170,7 @@ impl Budgets {
                 still_fx: false,
                 relief: true,
                 looks: true,
+                gtao: true,
             },
             Tier::Quality => Self {
                 render_scale: 1.0,
@@ -183,6 +188,7 @@ impl Budgets {
                 still_fx: false,
                 relief: true,
                 looks: true,
+                gtao: true,
             },
         };
         // a CPU rasterizer pays per pixel: stay usable rather than sharp
@@ -259,14 +265,14 @@ pub fn resolve(level: PerfLevel, f: &AdapterFacts, probe: Option<f32>, safe: boo
     }
 }
 
-/// The budgets of a level on this adapter. Ambient occlusion is not on by default on weak
-/// hardware and WebGL2: with the level on `Auto`, a processor or GL adapter, a computer short of
-/// memory or a tier below Balanced draws without it. A level chosen by name keeps its own.
+/// The budgets of a level on this adapter. Who has occlusion is the level's matter alone; GTAO
+/// is not on by default on weak hardware and WebGL2: with the level on `Auto`, a processor or GL
+/// adapter or a computer short of memory keeps the older kernel, as do the tiers below Balanced.
 pub fn budgets_for(level: PerfLevel, tier: Tier, f: &AdapterFacts) -> Budgets {
     let mut b = Budgets::of(tier, f.class);
     let low_ram = f.system_ram_mb != 0 && f.system_ram_mb < LOW_RAM_MB;
-    if level == PerfLevel::Auto && (f.class == GpuClass::Cpu || f.gl || low_ram || tier < Tier::Balanced) {
-        b.ao = AoMode::Off;
+    if level == PerfLevel::Auto && (f.class == GpuClass::Cpu || f.gl || low_ram) {
+        b.gtao = false;
     }
     b
 }
@@ -467,6 +473,8 @@ pub struct FrameFx {
     /// motion must not reallocate.
     pub ao: AoMode,
     pub ao_alloc: AoMode,
+    /// Occlusion by GTAO, else by the older kernel (`Budgets::gtao`).
+    pub gtao: bool,
     /// Crease edges of chunks that are not selected.
     pub edges: bool,
     /// Depth-jump silhouette in the composite.
@@ -525,6 +533,7 @@ impl FrameFx {
                 AoMode::Off
             },
             ao_alloc: AoMode::High,
+            gtao: true,
             edges: true,
             contour: true,
             id_edges: true,
@@ -614,6 +623,7 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         looks: b.looks,
         ao: if r.ao && !still_only { ao_alloc } else { AoMode::Off },
         ao_alloc,
+        gtao: b.gtao,
         edges: style.has_edges() && (lines || edges_now),
         contour: style.has_edges(),
         // not tied to the rung: the joints must not come and go with the motion level
@@ -1037,21 +1047,29 @@ mod tests {
     }
 
     #[test]
-    fn occlusion_is_off_by_default_on_weak_hardware_and_webgl2() {
+    fn nobody_loses_occlusion_and_gtao_is_off_by_default_on_weak_hardware_and_webgl2() {
         let strong = AdapterFacts { class: GpuClass::Discrete, ..AdapterFacts::default() };
-        let ao = |level, tier, f: &AdapterFacts| budgets_for(level, tier, f).ao;
-        assert!(ao(PerfLevel::Auto, Tier::Balanced, &strong) != AoMode::Off);
-        assert!(ao(PerfLevel::Auto, Tier::Quality, &strong) != AoMode::Off);
-        for weak in [
+        let weak = [
             AdapterFacts { gl: true, ..strong },
             AdapterFacts { class: GpuClass::Cpu, ..strong },
             AdapterFacts { system_ram_mb: LOW_RAM_MB - 1, ..strong },
-        ] {
-            assert_eq!(ao(PerfLevel::Auto, Tier::Balanced, &weak), AoMode::Off, "{weak:?}");
-            assert!(ao(PerfLevel::Balanced, Tier::Balanced, &weak) != AoMode::Off, "chosen by name: {weak:?}");
+        ];
+        // what each tier had before GTAO, whatever the adapter
+        let had = [(Tier::Speed, AoMode::Off), (Tier::Lite, AoMode::Low), (Tier::Balanced, AoMode::Low), (Tier::Quality, AoMode::Ultra)];
+        for f in weak.iter().chain([&strong]) {
+            for level in PerfLevel::ALL {
+                for (tier, ao) in had {
+                    assert_eq!(budgets_for(level, tier, f).ao, ao, "{level:?} {tier:?} {f:?}");
+                }
+            }
         }
-        assert_eq!(ao(PerfLevel::Auto, Tier::Lite, &strong), AoMode::Off);
-        assert_eq!(ao(PerfLevel::Lite, Tier::Lite, &strong), AoMode::Low);
+        let gtao = |level, tier, f: &AdapterFacts| budgets_for(level, tier, f).gtao;
+        assert!(gtao(PerfLevel::Auto, Tier::Balanced, &strong) && gtao(PerfLevel::Auto, Tier::Quality, &strong));
+        assert!(!gtao(PerfLevel::Auto, Tier::Lite, &strong) && !gtao(PerfLevel::Lite, Tier::Lite, &strong));
+        for f in &weak {
+            assert!(!gtao(PerfLevel::Auto, Tier::Balanced, f), "{f:?}");
+            assert!(gtao(PerfLevel::Balanced, Tier::Balanced, f), "chosen by name: {f:?}");
+        }
     }
 
     #[test]
