@@ -63,7 +63,7 @@ pub fn run(
     params: &J,
     allow_many: bool,
 ) -> Result<ScriptRun, String> {
-    run_at(ed, level_of(ed)?, script, params, allow_many)
+    run_at(ed, level_of(ed)?, script, params, allow_many, false)
 }
 
 /// The level a recipe was built on: that of its first element still in the model.
@@ -91,9 +91,14 @@ fn run_at(
     script: &str,
     params: &J,
     allow_many: bool,
+    stored: bool,
 ) -> Result<ScriptRun, String> {
     let mut opts = RunOpts::new(level, params.clone());
     opts.limits.allow_many = allow_many;
+    // a stored script ran once, maybe under `ddc run --max-ops`
+    if stored {
+        opts.limits.set_ops(ddc_script::OPS_HARD);
+    }
     opts.world = ddc_script::World::for_script(script, &ed.model)?;
     let r = Sandbox.run(script, &opts).map_err(script_err)?;
     if let Some(i) = r.env.check().first() {
@@ -408,7 +413,7 @@ pub fn rerun_item(
     })?;
     let new_params = merged(&old_params, params)?;
     let level = recipe_level(ed, id)?;
-    let old = run_at(ed, level.clone(), &rec.script, &old_params, true)?;
+    let old = run_at(ed, level.clone(), &rec.script, &old_params, true, true)?;
     if old.hash != rec.hash {
         return Err(format!(
             "recipe {id} no longer builds what it built (stored hash {}, now {}): the script, \
@@ -417,8 +422,10 @@ pub fn rerun_item(
             &old.hash[..old.hash.len().min(12)]
         ));
     }
+    // a script given now keeps the default limits
+    let stored = script.is_none();
     let script = script.map_or_else(|| rec.script.clone(), str::to_string);
-    let new = run_at(ed, level, &script, &new_params, true)?;
+    let new = run_at(ed, level, &script, &new_params, true, stored)?;
     let links = ed
         .model
         .recipe_parts(id)

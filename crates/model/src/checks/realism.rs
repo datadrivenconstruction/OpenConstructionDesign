@@ -497,7 +497,7 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
             let mut touching = false;
             let mut nearest: Option<(usize, f64)> = None;
             for j in grid.near(end) {
-                if j == i || inp.members[j].ecc || !inp.members[j].bearing {
+                if j == i || inp.members[j].ecc {
                     continue;
                 }
                 let o = &inp.members[j];
@@ -506,7 +506,8 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
                     touching = true;
                     break;
                 }
-                if d <= reach(o) && nearest.is_none_or(|n| d < n.1) {
+                // any body can be what an end rests on, only a frame member can be missed
+                if o.bearing && d <= reach(o) && nearest.is_none_or(|n| d < n.1) {
                     nearest = Some((j, d));
                 }
             }
