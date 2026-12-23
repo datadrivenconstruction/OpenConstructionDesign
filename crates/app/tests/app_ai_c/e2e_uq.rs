@@ -1254,13 +1254,7 @@ fn shots(ed: &Editor, id: &str) {
 }
 
 /// The live bench over the real tasks: one ledger line per run.
-fn real_bench(live: &Live, at: u64, rev: &str) {
-    let only: Vec<String> = std::env::var("UQ_ONLY")
-        .unwrap_or_default()
-        .split(',')
-        .map(|x| x.trim().to_string())
-        .filter(|x| !x.is_empty())
-        .collect();
+fn real_bench(live: &Live, at: u64, rev: &str, only: &[String], path: std::path::PathBuf) {
     let t = Instant::now();
     let (mut got, mut max, mut errors, mut steps) = (0usize, 0usize, 0usize, 0u64);
     let mut sum = Tokens::default();
@@ -1269,7 +1263,7 @@ fn real_bench(live: &Live, at: u64, rev: &str) {
     let mut solved: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
     let mut runs = vec![];
     let cap = cap_dollars();
-    let mut dropped = vec![];
+    let (mut dropped, mut refused) = (vec![], None);
     for c in REAL_CASES.iter().filter(|c| only.is_empty() || only.iter().any(|o| o == c.id)) {
         let spent = live.cost(sum.input, sum.cache_read, sum.cache_write, sum.output);
         // room for one more task: the dearest so far took a quarter of a dollar
@@ -1279,6 +1273,10 @@ fn real_bench(live: &Live, at: u64, rev: &str) {
         }
         let sc = run_real(c, live);
         let tk = sc.tokens;
+        if let Some(e) = tk.account {
+            refused = Some(format!("the account was refused at {}: {e}", c.id));
+            break;
+        }
         let n = sc.pass.values().filter(|p| **p).count();
         got += n;
         max += sc.pass.len();
@@ -1310,16 +1308,20 @@ fn real_bench(live: &Live, at: u64, rev: &str) {
         "UQ LIVE {} {got}/{max} {by_area:?} solved {solved:?} tool-error cases {errors} steps {steps} in {} cache_read {} out {} cost ${:.3}",
         live.profile.model, sum.input, sum.cache_read, sum.output, cost.unwrap_or(0.0)
     );
+    let runs_is_empty = runs.is_empty();
     let line = json!({"at": at, "rev": rev, "set": "real", "provider": "live", "model": live.profile.model,
         "label": std::env::var("UQ_LABEL").unwrap_or_default(), "score": got, "max": max, "areas": by_area, "solved": solved,
-        "dropped": dropped, "tool_error_cases": errors, "steps": steps, "in": sum.input, "cache_read": sum.cache_read,
+        "dropped": dropped, "stopped": refused, "tool_error_cases": errors, "steps": steps, "in": sum.input, "cache_read": sum.cache_read,
         "cache_write": sum.cache_write, "out": sum.output, "cost": cost, "ms": t.elapsed().as_millis(), "scenarios": runs});
-    let path = live_ledger();
-    if let Some(d) = path.parent() {
-        let _ = std::fs::create_dir_all(d);
+    // no task answered: there is no score to record, not a score of zero
+    if refused.is_none() || !runs_is_empty {
+        if let Some(d) = path.parent() {
+            let _ = std::fs::create_dir_all(d);
+        }
+        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).expect("open the live ledger");
+        writeln!(f, "{line}").expect("write the live ledger");
     }
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).expect("open the live ledger");
-    writeln!(f, "{line}").expect("write the live ledger");
+    assert!(refused.is_none(), "UQ: {}", refused.unwrap_or_default());
 }
 
 #[test]
@@ -1337,10 +1339,6 @@ fn uq_bench() {
     let (mut got, mut max) = (0usize, 0usize);
     let t = Instant::now();
     let live = Live::from_env();
-    if let Some(l) = live.as_ref().filter(|_| std::env::var("UQ_SET").as_deref() != Ok("atomic")) {
-        real_bench(l, at, &rev);
-        return;
-    }
     // UQ_ONLY=id,id runs a subset (live runs cost money)
     let only: Vec<String> = std::env::var("UQ_ONLY")
         .unwrap_or_default()
@@ -1348,11 +1346,20 @@ fn uq_bench() {
         .map(|x| x.trim().to_string())
         .filter(|x| !x.is_empty())
         .collect();
+    if let Some(l) = live.as_ref().filter(|_| std::env::var("UQ_SET").as_deref() != Ok("atomic")) {
+        real_bench(l, at, &rev, &only, live_ledger());
+        return;
+    }
     let mut runs = vec![];
     let mut sum = Tokens::default();
+    let mut refused = None;
     for c in CASES.iter().filter(|c| only.is_empty() || only.iter().any(|o| o == c.id)) {
         let sc = run_case(c, live.as_ref());
         let tk = sc.tokens;
+        if let Some(e) = tk.account {
+            refused = Some(format!("the account was refused at {}: {e}", c.id));
+            break;
+        }
         sum.input += tk.input;
         sum.cache_read += tk.cache_read;
         sum.cache_write += tk.cache_write;
@@ -1386,16 +1393,20 @@ fn uq_bench() {
             "UQ LIVE {} {got}/{max} in {} cache_read {} cache_write {} out {} cost ${:.3}",
             l.profile.model, sum.input, sum.cache_read, sum.cache_write, sum.output, cost.unwrap_or(0.0)
         );
-        let line = json!({"at": at, "rev": rev, "provider": "live", "model": l.profile.model,
+        let none = runs.is_empty();
+        let line = json!({"at": at, "rev": rev, "stopped": refused, "provider": "live", "model": l.profile.model,
             "label": std::env::var("UQ_LABEL").unwrap_or_default(), "score": got, "max": max, "areas": by_area,
             "in": sum.input, "cache_read": sum.cache_read, "cache_write": sum.cache_write, "out": sum.output,
             "requests": sum.requests, "cost": cost, "ms": t.elapsed().as_millis(), "scenarios": runs});
-        let path = live_ledger();
-        if let Some(d) = path.parent() {
-            let _ = std::fs::create_dir_all(d);
+        if refused.is_none() || !none {
+            let path = live_ledger();
+            if let Some(d) = path.parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+            let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).expect("open the live ledger");
+            writeln!(f, "{line}").expect("write the live ledger");
         }
-        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).expect("open the live ledger");
-        writeln!(f, "{line}").expect("write the live ledger");
+        assert!(refused.is_none(), "UQ: {}", refused.unwrap_or_default());
         return;
     }
     let path = ledger();
@@ -1409,6 +1420,37 @@ fn uq_bench() {
     // the bench measures; it only proves it measured every scenario
     assert_eq!(max, CASES.len() * ORACLES.len());
     assert!(CASES.len() >= 20, "the bench covers every element and edit kind");
+}
+
+#[test]
+fn uq_bench_stops_at_a_refused_account_and_does_not_score_it() {
+    let refusing = |turns| Live {
+        profile: ddc_ai::fake::profile(),
+        key: String::new(),
+        prices: None,
+        fake: Some(ScriptedProvider::new(turns)),
+    };
+    let no_credit = || vec![Script::Err(ProviderError::NoCredit("balance".into()))];
+    // the real tasks: one answered, the next one refused, a third must not run
+    let only: Vec<String> = REAL_CASES.iter().take(3).map(|c| c.id.to_string()).collect();
+    let live = refusing(vec![vec![Script::Text("ok".into())], no_credit()]);
+    let path = temp_file("uq_refused.jsonl");
+    let _ = std::fs::remove_file(&path);
+    let end = catch_unwind(AssertUnwindSafe(|| real_bench(&live, 0, "test", &only, path.clone())));
+    let why = panic_text(&end.expect_err("a refused account ends the run red"));
+    assert!(why.contains(REAL_CASES[1].id), "{why}");
+    let line: J = serde_json::from_str(std::fs::read_to_string(&path).unwrap().trim()).unwrap();
+    assert_eq!(line["scenarios"].as_array().unwrap().len(), 1, "{line}");
+    assert_eq!(line["max"], line["scenarios"][0]["max"], "{line}");
+    assert!(line["stopped"].as_str().is_some_and(|w| w.contains("refused")), "{line}");
+    // refused at once: nothing is recorded
+    let _ = std::fs::remove_file(&path);
+    let live = refusing(vec![no_credit()]);
+    assert!(catch_unwind(AssertUnwindSafe(|| real_bench(&live, 0, "test", &only, path.clone()))).is_err());
+    assert!(!std::path::Path::new(&path).exists());
+    // the scripted cases run live tell the same
+    let sc = run_case(&CASES[0], Some(&refusing(vec![no_credit()])));
+    assert!(sc.tokens.account.is_some());
 }
 
 /// The `doors_90` start is built through the journal, so one undo restores it.
