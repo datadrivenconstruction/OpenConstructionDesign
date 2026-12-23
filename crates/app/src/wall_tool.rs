@@ -341,7 +341,7 @@ impl WallTool {
             // the held axis (a rectangle needs both: `update` leaves it none there); object points and
             // guides keep their place, everything else goes onto the axis (`angle_aid`)
             (None, Some(f)) => match (self.ortho_axis, self.snaps.get(self.snap_idx)) {
-                (Some(_), Some(s)) if crate::angle_aid::binding(s.kind) => p,
+                (Some(_), Some(s)) if crate::angle_aid::binding(s.kind) && !s.kind.slides() => p,
                 (Some(ax), _) => crate::angle_aid::project(f, ax, p),
                 _ => p,
             },
