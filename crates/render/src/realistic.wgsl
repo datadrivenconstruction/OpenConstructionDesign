@@ -327,7 +327,7 @@ fn ssr(p: vec3<f32>, n: vec3<f32>, r: vec3<f32>, px: vec2<f32>) -> vec4<f32> {
                 let back = sky_env(o, normalize(world_at(sp, 0.5) - o), false);
                 let rad = m.rgb / max(u.tone.x, 1e-4) + back * (1.0 - clamp(m.a, 0.0, 1.0));
                 // the frame before has nothing past its own rim: the picture fades out towards it
-                let edge = edge_fade(sp / u.view.xy) * select(1.0, edge_fade(puv), ssr_live());
+                let edge = edge_fade(sp / u.view.xy) * select(1.0, edge_fade(puv) * 0.85, ssr_live());
                 return vec4<f32>(rad, edge);
             }
             // passed behind something thick: what it would mirror is hidden from the frame

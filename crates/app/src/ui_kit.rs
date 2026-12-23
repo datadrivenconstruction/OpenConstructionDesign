@@ -397,7 +397,7 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     }
     // the narrow panel gives the key less than its least width: a label it cannot hold is not
     // cut but takes the whole row, above its value
-    let full = g.elided && w < ddc_ui::theme::layout::PROP_KEY_MIN;
+    let full = false && g.elided && w < ddc_ui::theme::layout::PROP_KEY_MIN;
     if full {
         g = key_galley(ui, k, w + GAP + WIDGET_W, c);
     }
