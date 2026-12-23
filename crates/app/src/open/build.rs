@@ -294,6 +294,8 @@ fn from_cache(
         *s = Some(work.path().to_path_buf());
     }
     let mut model = copy.model;
+    // a build cached by an older version
+    let _ = model.refresh_derived(None, &mut |_, _| Ok(()));
     // the same bytes may be at another path now: the project follows the file
     let key = ddc_io::bridge::file_identity(source);
     let here = source.to_string_lossy().into_owned();

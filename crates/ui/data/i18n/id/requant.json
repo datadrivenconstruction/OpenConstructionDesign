@@ -10,5 +10,18 @@
  "requant.perimeter": "keliling",
  "requant.line": {
   "other": "# kuantitas berubah: versi ini menghitungnya secara berbeda. Berkas tetap seperti semula sampai Anda menyimpan."
+ },
+ "requant.count": "jumlah",
+ "requant.apply": "Terapkan pemindahan",
+ "requant.keep": "Buka dengan angka lama",
+ "requant.save": "Simpan sekarang",
+ "requant.save_copy": "Simpan salinan",
+ "requant.continue": "Lanjutkan",
+ "requant.old.title": "Angka lama",
+ "requant.old.warn": "Kuantitas proyek ini tidak dihitung oleh versi ini. Yang Anda ekspor atau kirim memuat angka lama.",
+ "requant.old.line": "Kuantitas yang ditampilkan adalah angka lama.",
+ "requant.newer": "Proyek ini dihitung oleh versi yang lebih baru. Kuantitas ditampilkan apa adanya.",
+ "requant.moved": {
+  "other": "Versi ini akan memindahkan elemen: #. Elemen tetap di tempat sampai Anda menerapkannya."
  }
 }

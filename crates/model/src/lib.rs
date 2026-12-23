@@ -649,7 +649,7 @@ pub use project::{
     autosave_file, open_project_copy, probe_project, remove_db_files, replace_file,
     save_project_file, LockError, OpenedCopy, ProjectError, ProjectLock, PROJECT_EXT, RENAME_WAIT,
 };
-pub use regen::REFRESH_STEPS;
+pub use regen::{Refreshed, REFRESH_STEPS};
 pub use requant::{QtyChange, QtyMeasure};
 pub use project_info::{read_info as read_project_info, write_in_batch as write_project_info_in_batch, ProjectInfo, LENGTH_UNITS};
 pub use project_logo::{png_size, MAX_LOGO_BYTES};
@@ -753,6 +753,7 @@ pub(crate) fn derives(kind: &str) -> bool {
     // curtain wall axes bound rooms; panel edits do not move them;
     // grid ops move walls locked to the grid (align_grid / lock_dist_grid)
     [
+        regen::APPLY_KIND,
         "wall",
         // split, trim, extend and offset of lines that are not walls
         "line_",

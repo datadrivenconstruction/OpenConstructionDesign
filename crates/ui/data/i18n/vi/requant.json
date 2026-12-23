@@ -10,5 +10,18 @@
  "requant.perimeter": "chu vi",
  "requant.line": {
   "other": "# khối lượng đã thay đổi: phiên bản này tính khác đi. Tệp giữ nguyên cho đến khi bạn lưu."
+ },
+ "requant.count": "số lượng",
+ "requant.apply": "Áp dụng di chuyển",
+ "requant.keep": "Mở với số liệu cũ",
+ "requant.save": "Lưu ngay",
+ "requant.save_copy": "Lưu bản sao",
+ "requant.continue": "Tiếp tục",
+ "requant.old.title": "Số liệu cũ",
+ "requant.old.warn": "Khối lượng trong dự án này không do phiên bản này tính. Dữ liệu xuất hoặc gửi đi mang số liệu cũ.",
+ "requant.old.line": "Khối lượng đang hiển thị là số liệu cũ.",
+ "requant.newer": "Dự án được tính bằng phiên bản mới hơn. Khối lượng được hiển thị nguyên trạng.",
+ "requant.moved": {
+  "other": "Phiên bản này sẽ di chuyển cấu kiện: #. Chúng được giữ nguyên đến khi bạn áp dụng."
  }
 }

@@ -10,5 +10,18 @@
  "requant.perimeter": "周长",
  "requant.line": {
   "other": "有 # 项工程量发生变化：此版本的计算方法不同。在保存之前文件保持不变。"
+ },
+ "requant.count": "数量",
+ "requant.apply": "应用移动",
+ "requant.keep": "用原有数值打开",
+ "requant.save": "立即保存",
+ "requant.save_copy": "保存副本",
+ "requant.continue": "继续",
+ "requant.old.title": "原有数值",
+ "requant.old.warn": "此项目的工程量并非由本版本计算。导出或发送的内容带有原有数值。",
+ "requant.old.line": "显示的工程量为原有数值。",
+ "requant.newer": "此项目由更新的版本计算，工程量按原样显示。",
+ "requant.moved": {
+  "other": "本版本会移动构件：#。在您应用之前保持原样。"
  }
 }

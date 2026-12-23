@@ -11,5 +11,19 @@
  "requant.line": {
   "one": "# mængde er ændret: denne version beregner den anderledes. Filen forbliver uændret, indtil du gemmer.",
   "other": "# mængder er ændret: denne version beregner dem anderledes. Filen forbliver uændret, indtil du gemmer."
+ },
+ "requant.count": "antal",
+ "requant.apply": "Udfør flytningen",
+ "requant.keep": "Åbn med de gamle tal",
+ "requant.save": "Gem nu",
+ "requant.save_copy": "Gem en kopi",
+ "requant.continue": "Fortsæt",
+ "requant.old.title": "Gamle tal",
+ "requant.old.warn": "Mængderne i dette projekt er ikke beregnet af denne version. Det, du eksporterer eller sender, har de gamle tal.",
+ "requant.old.line": "De viste mængder er gamle tal.",
+ "requant.newer": "Projektet er beregnet af en nyere version. Mængderne vises, som de er.",
+ "requant.moved": {
+  "one": "Denne version ville flytte elementer: #. De bliver stående, indtil du udfører det.",
+  "other": "Denne version ville flytte elementer: #. De bliver stående, indtil du udfører det."
  }
 }

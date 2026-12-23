@@ -923,7 +923,7 @@ impl Editor {
     ) -> Result<(), ProjectError> {
         let work = WorkFile::create()?;
         let mut copy = open_project_copy(path, work.path(), !read_only, &mut no_progress)?;
-        copy.refresh(&mut |_, _| Ok(()))?;
+        copy.refresh(None, &mut |_, _| Ok(()))?;
         self.adopt(Opened {
             copy,
             work,
@@ -987,7 +987,12 @@ impl Editor {
     pub(crate) fn adopt_untitled(&mut self, m: Model, level: Option<i64>) -> Result<(), Error> {
         let on_disk = WorkFile::create().ok().and_then(|w| {
             m.save_project_to(w.path(), &mut no_progress).ok()?;
-            let d = Model::open_working(w.path().to_str()?).ok()?;
+            let mut d = Model::open_working(w.path().to_str()?).ok()?;
+            if m.figures_kept() {
+                d.keep_figures();
+            } else {
+                let _ = d.refresh_derived(None, &mut |_, _| Ok(()));
+            }
             Some((d, w))
         });
         match on_disk {

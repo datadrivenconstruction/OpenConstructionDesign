@@ -984,8 +984,8 @@ fn open_old(p: &std::path::Path, work: &str) -> crate::OpenedCopy {
 
 fn steps_of(o: &mut crate::OpenedCopy) -> u64 {
     let mut steps = 0;
-    o.refresh(&mut |_, _| {
-        steps += 1;
+    o.refresh(None, &mut |k, _| {
+        steps = steps.max(k);
         Ok(())
     })
     .unwrap();
@@ -1008,7 +1008,7 @@ fn an_old_project_is_recomputed_once_on_opening() {
     let mut o = open_old(&p, "w1.ddc");
     let ops = journal(&o.model);
     assert_eq!(steps_of(&mut o), crate::REFRESH_STEPS);
-    let changes = o.requantified.clone().unwrap();
+    let changes = o.requantified.clone().unwrap().changes;
     let w = changes.iter().find(|c| c.kind == "wall" && c.id == id && c.measure == crate::QtyMeasure::Volume).unwrap();
     assert!((w.old - 2.0 * right).abs() < 1e-6 && (w.new - right).abs() < 1e-6, "{w:?}");
     assert!((wall_volume(&o.model, w.id) - right).abs() < 1e-6);
@@ -1035,7 +1035,7 @@ fn a_cancelled_recompute_leaves_the_figures_and_the_file() {
     let (p, w, right) = old_file("cancel");
     let bytes = std::fs::read(&p).unwrap();
     let mut o = open_old(&p, "w1.ddc");
-    let stop = o.refresh(&mut |k, _| if k < 3 { Ok(()) } else { Err(crate::Error::Invalid("cancel".into())) });
+    let stop = o.refresh(None, &mut |k, _| if k < 3 { Ok(()) } else { Err(crate::Error::Invalid("cancel".into())) });
     assert!(stop.is_err());
     assert!(o.requantified.is_none() && o.refresh_failed.is_none());
     let kept = wall_volume(&o.model, w);
@@ -1043,4 +1043,125 @@ fn a_cancelled_recompute_leaves_the_figures_and_the_file() {
     assert!(!super::is_sealed(o.model.sql()).unwrap());
     assert!(std::fs::read(&p).unwrap() == bytes);
     let _ = std::fs::remove_dir_all(p.parent().unwrap());
+}
+
+/// A footing whose column moved under rules that did not take it along.
+fn file_with_a_move(tag: &str) -> (std::path::PathBuf, i64) {
+    let d = std::env::temp_dir().join(format!("ddc-requant-{}-{tag}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let p = d.join("old.ddc");
+    let (mut m, b) = base();
+    let c = m.add_column(&column(&mut Rng(4), &b)).unwrap();
+    let f = m
+        .add_footing(&crate::FootingSpec {
+            level: b.lv[0],
+            column: Some(c),
+            at: (0.0, 0.0),
+            rotation: 0.0,
+            round: false,
+            steps: vec![ddc_geom::footing::Step { w: 1.0, l: 1.0, h: 0.3 }],
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        })
+        .unwrap();
+    m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+    let db = rusqlite::Connection::open(&p).unwrap();
+    db.execute("UPDATE col SET x = x + 1 WHERE id = ?1", [c]).unwrap();
+    db.execute_batch("PRAGMA user_version=0").unwrap();
+    (p, f)
+}
+
+fn footing_x(m: &Model, f: i64) -> f64 {
+    m.sql().query_row("SELECT x FROM iso_footing WHERE id = ?1", [f], |r| r.get(0)).unwrap()
+}
+
+#[test]
+fn opening_moves_nothing_and_the_move_is_a_step_of_the_person() {
+    let (p, f) = file_with_a_move("move");
+    let mut o = open_old(&p, "w1.ddc");
+    let (x, ops) = (footing_x(&o.model, f), journal(&o.model));
+    o.refresh(None, &mut |_, _| Ok(())).unwrap();
+    let moved = o.requantified.clone().unwrap().moved;
+    assert_eq!(moved, vec![("iso_footing".to_string(), f)]);
+    assert_eq!((footing_x(&o.model, f), journal(&o.model)), (x, ops), "nothing moved, no step");
+    assert!(!super::is_sealed(o.model.sql()).unwrap(), "named again next time");
+    o.model.apply_moves(&moved).unwrap();
+    assert!((footing_x(&o.model, f) - x - 1.0).abs() < 1e-9);
+    assert_eq!(journal(&o.model), ops + 1);
+    o.model.undo().unwrap();
+    assert_eq!(footing_x(&o.model, f), x, "undone");
+    let _ = std::fs::remove_dir_all(p.parent().unwrap());
+}
+
+#[test]
+fn figures_of_newer_rules_are_never_computed_again() {
+    let (p, w, right) = old_file("newer");
+    let db = rusqlite::Connection::open(&p).unwrap();
+    db.execute("UPDATE meta SET value=999 WHERE key='derived_rules'", []).unwrap();
+    drop(db);
+    let mut o = open_old(&p, "w1.ddc");
+    assert_eq!(steps_of(&mut o), 0);
+    assert!(o.requantified.as_ref().unwrap().newer);
+    o.model.add_level("L4", 9.0).unwrap();
+    assert!((wall_volume(&o.model, w) - 2.0 * right).abs() < 1e-6);
+    let kept: i64 =
+        o.model.sql().query_row("SELECT value FROM meta WHERE key='derived_rules'", [], |r| r.get(0)).unwrap();
+    assert_eq!(kept, 999);
+    let _ = std::fs::remove_dir_all(p.parent().unwrap());
+}
+
+#[test]
+fn kept_old_figures_are_not_marked_as_current() {
+    let (p, w, right) = old_file("kept");
+    let mut o = open_old(&p, "w1.ddc");
+    o.model.keep_figures();
+    o.model.add_level("L4", 9.0).unwrap();
+    assert!((wall_volume(&o.model, w) - 2.0 * right).abs() < 1e-6, "an unrelated edit leaves them");
+    assert!(!super::is_sealed(o.model.sql()).unwrap());
+    let _ = std::fs::remove_dir_all(p.parent().unwrap());
+}
+
+#[test]
+fn a_stop_ends_the_recompute_inside_a_stage() {
+    let (p, w, right) = old_file("stop");
+    let mut o = open_old(&p, "w1.ddc");
+    assert!(o.refresh(Some(std::sync::Arc::new(|| true)), &mut |_, _| Ok(())).is_err());
+    assert!((wall_volume(&o.model, w) - 2.0 * right).abs() < 1e-6);
+    let _ = std::fs::remove_dir_all(p.parent().unwrap());
+}
+
+/// (rules version, figures of the reference model). Append a line with every raised `RULES`;
+/// never change one.
+const GOLDEN: &[(u32, u64)] = &[];
+
+/// Any change of code or reference data that gives other figures must raise `RULES`, or old
+/// projects keep their figures without a word.
+#[test]
+fn the_figures_of_the_reference_model_belong_to_the_rules_version() {
+    let (mut m, b) = base();
+    let mut r = Rng(7);
+    (0..200).for_each(|_| step(&mut r, &mut m, &b));
+    super::full(m.sql()).unwrap();
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for t in super::DERIVED.iter().filter(|t| t.ends_with("_qty")).copied().chain(["wall", "slab_vertex", "col", "beam"]) {
+        for row in super::rows_of(m.sql(), t).unwrap().unwrap_or_default() {
+            let line: Vec<String> = row
+                .iter()
+                .map(|v| match v {
+                    rusqlite::types::Value::Real(x) => format!("{:.3}", x + 0.0),
+                    v => format!("{v:?}"),
+                })
+                .collect();
+            for c in format!("{t} {line:?}\n").bytes() {
+                h = (h ^ u64::from(c)).wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+    }
+    assert!(GOLDEN.windows(2).all(|w| w[0].0 < w[1].0), "GOLDEN is append-only, numbers rising");
+    assert!(
+        GOLDEN.last() == Some(&(super::RULES, h)),
+        "the figures differ from the pinned ones: raise RULES in regen.rs and append ({}, {h:#x}) to GOLDEN",
+        super::RULES
+    );
 }

@@ -11,5 +11,19 @@
  "requant.line": {
   "one": "# miktar değişti: bu sürüm farklı hesaplıyor. Kaydedene kadar dosya olduğu gibi kalır.",
   "other": "# miktar değişti: bu sürüm farklı hesaplıyor. Kaydedene kadar dosya olduğu gibi kalır."
+ },
+ "requant.count": "adet",
+ "requant.apply": "Taşımayı uygula",
+ "requant.keep": "Eski değerlerle aç",
+ "requant.save": "Şimdi kaydet",
+ "requant.save_copy": "Kopya kaydet",
+ "requant.continue": "Devam",
+ "requant.old.title": "Eski değerler",
+ "requant.old.warn": "Bu projenin miktarlarını bu sürüm hesaplamadı. Dışa aktardığınız veya gönderdiğiniz veri eski değerleri taşır.",
+ "requant.old.line": "Gösterilen miktarlar eski değerlerdir.",
+ "requant.newer": "Proje daha yeni bir sürümle hesaplanmış. Miktarlar olduğu gibi gösterilir.",
+ "requant.moved": {
+  "one": "Bu sürüm öğeleri taşırdı: #. Uygulayana kadar oldukları gibi kalır.",
+  "other": "Bu sürüm öğeleri taşırdı: #. Uygulayana kadar oldukları gibi kalır."
  }
 }

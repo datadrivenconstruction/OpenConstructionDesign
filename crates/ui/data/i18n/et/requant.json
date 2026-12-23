@@ -11,5 +11,19 @@
  "requant.line": {
   "one": "Muutus # kogus: see versioon arvutab seda teisiti. Fail jääb muutmata, kuni salvestate.",
   "other": "Muutus # kogust: see versioon arvutab neid teisiti. Fail jääb muutmata, kuni salvestate."
+ },
+ "requant.count": "arv",
+ "requant.apply": "Rakenda nihutamine",
+ "requant.keep": "Ava vanade arvudega",
+ "requant.save": "Salvesta kohe",
+ "requant.save_copy": "Salvesta koopia",
+ "requant.continue": "Jätka",
+ "requant.old.title": "Vanad arvud",
+ "requant.old.warn": "Selle projekti koguseid ei arvutanud see versioon. Eksporditav või saadetav sisaldab vanu arve.",
+ "requant.old.line": "Näidatud kogused on vanad arvud.",
+ "requant.newer": "Projekt on arvutatud uuema versiooniga. Kogused näidatakse sellisena, nagu need on.",
+ "requant.moved": {
+  "one": "See versioon nihutaks elemente: #. Need jäävad paigale, kuni rakendate.",
+  "other": "See versioon nihutaks elemente: #. Need jäävad paigale, kuni rakendate."
  }
 }

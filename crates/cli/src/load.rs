@@ -75,9 +75,17 @@ fn load_project(path: &Path) -> Result<Loaded, String> {
     if let Some(v) = opened.upgraded_from {
         warnings.push(format!("project format v{v} upgraded in memory only"));
     }
-    opened.refresh(&mut |_, _| Ok(())).map_err(|e| e.to_string())?;
-    if let Some(n) = opened.requantified.as_ref().map(Vec::len).filter(|n| *n > 0) {
-        warnings.push(format!("{n} quantities computed anew by this version; the file is unchanged"));
+    opened.refresh(None, &mut |_, _| Ok(())).map_err(|e| e.to_string())?;
+    if let Some(r) = &opened.requantified {
+        if r.newer {
+            warnings.push("computed by newer rules: the stored quantities are used as they are".into());
+        }
+        if !r.changes.is_empty() {
+            warnings.push(format!("{} quantities computed anew by this version; the file is unchanged", r.changes.len()));
+        }
+        if !r.moved.is_empty() {
+            warnings.push(format!("this version would move {} elements; they are left as they are", r.moved.len()));
+        }
     }
     if let Some(e) = &opened.refresh_failed {
         warnings.push(format!("quantities could not be computed anew, the file's are used: {e}"));

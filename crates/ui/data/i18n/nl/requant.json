@@ -11,5 +11,19 @@
  "requant.line": {
   "one": "# hoeveelheid is gewijzigd: deze versie berekent die anders. Het bestand blijft ongewijzigd tot u opslaat.",
   "other": "# hoeveelheden zijn gewijzigd: deze versie berekent ze anders. Het bestand blijft ongewijzigd tot u opslaat."
+ },
+ "requant.count": "aantal",
+ "requant.apply": "Verplaatsing toepassen",
+ "requant.keep": "Openen met de oude cijfers",
+ "requant.save": "Nu opslaan",
+ "requant.save_copy": "Kopie opslaan",
+ "requant.continue": "Doorgaan",
+ "requant.old.title": "Oude cijfers",
+ "requant.old.warn": "De hoeveelheden in dit project zijn niet door deze versie berekend. Wat u exporteert of verstuurt bevat de oude cijfers.",
+ "requant.old.line": "De getoonde hoeveelheden zijn oude cijfers.",
+ "requant.newer": "Dit project is door een nieuwere versie berekend. De hoeveelheden worden getoond zoals ze zijn.",
+ "requant.moved": {
+  "one": "Deze versie zou elementen verplaatsen: #. Ze blijven staan tot u dit toepast.",
+  "other": "Deze versie zou elementen verplaatsen: #. Ze blijven staan tot u dit toepast."
  }
 }

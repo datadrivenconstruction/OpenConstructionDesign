@@ -4,6 +4,7 @@
 //! messages, the window title and the File menu rows. Files themselves: `crate::project`.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -25,7 +26,7 @@ mod drafts_contract;
 #[cfg(test)]
 mod drafts_overwrite_tests;
 mod damaged;
-mod requant;
+pub(crate) mod requant;
 mod save_fail;
 mod web_save;
 pub use save_fail::{cause_text, save_fail_view, FailView};
@@ -106,6 +107,8 @@ struct OpenJob {
     size: Option<u64>,
     /// A kept copy of this damaged file is opening: it is adopted bound to no file.
     recovered_from: Option<PathBuf>,
+    /// "Open with the old figures" during the recompute; not the job's Cancel.
+    skip: Arc<AtomicBool>,
 }
 
 enum Running {
@@ -126,11 +129,16 @@ enum Notice {
     Damaged(damaged::Damaged),
     /// The opened project's quantities are not the ones its file had.
     Requant(requant::Requant),
+    /// Figures of other rules are about to leave the editor.
+    OldFigures(requant::Again),
 }
 
 #[derive(Default)]
 pub struct State {
     job: Option<Running>,
+    /// What the last open did about figures of other rules.
+    figures: Option<ddc_model::Refreshed>,
+    figures_ack: bool,
     /// Browser: the save dialog is up or the file is being written.
     web_saving: bool,
     prompt: Option<Pending>,
@@ -377,6 +385,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     job_window(a, ctx);
     prompt_window(a, ctx);
     notice_window(a, ctx);
+    requant::line(a, ctx);
     update_title(a, ctx);
     if a.project_ui.close_now {
         ctx.request_repaint();
@@ -654,6 +663,8 @@ fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
     let mark = a.ed.save_mark();
     let drawings = a.plan.drawings.stored_sig();
     let opened = path.clone();
+    let skip = Arc::new(AtomicBool::new(false));
+    let skipped = skip.clone();
     let job = Job::spawn("job.title.open", move |c: &Arc<Progress>| {
         c.phase("job.stage.open", 0.0, 0.9);
         let mut step = |done: u64, total: u64| progress(c, done, total);
@@ -664,14 +675,27 @@ fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
         // the check runs inside the open: reaching here means it passed
         let r = match r {
             Ok(mut copy) => {
-                let refreshed = copy.refresh(&mut |done, total| {
+                let stop: ddc_model::StopProbe = {
+                    let (c, skip) = (c.clone(), skipped.clone());
+                    Arc::new(move || c.is_cancelled() || skip.load(Ordering::Relaxed))
+                };
+                let refreshed = copy.refresh(Some(stop), &mut |done, total| {
                     c.phase("job.stage.requant", 0.9, 1.0);
                     c.set_total(total);
                     c.set(done);
+                    if skipped.load(Ordering::Relaxed) {
+                        return Err(Error::Invalid("kept".into()));
+                    }
                     check_cancel(c)
                 });
                 if refreshed.is_err() {
-                    return Err(CANCELLED.to_string());
+                    if c.is_cancelled() {
+                        return Err(CANCELLED.to_string());
+                    }
+                    copy.model.keep_figures();
+                    copy.requantified = Some(Default::default());
+                } else if !read_only && copy.requantified.as_ref().is_some_and(|d| !d.changes.is_empty()) {
+                    keep_old_file(&path);
                 }
                 Ok(copy)
             }
@@ -694,7 +718,30 @@ fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
         size: crate::bigfile::file_size(&opened),
         path: opened,
         recovered_from: None,
+        skip,
     }));
+}
+
+/// `<file>.bak-figures`: the file as it was, before a Save can replace its figures.
+fn keep_old_file(path: &Path) {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".bak-figures");
+    let bak = PathBuf::from(name);
+    if !bak.exists() {
+        let _ = std::fs::copy(path, bak);
+    }
+}
+
+/// Whether the open now running can still be told to keep the file's figures.
+pub(crate) fn can_keep_figures(a: &EditorApp) -> bool {
+    matches!(&a.project_ui.job, Some(Running::Open(j))
+        if j.job.view(STAGES_REQUANT, None).stage == "job.stage.requant")
+}
+
+pub(crate) fn keep_figures_of_open(a: &EditorApp) {
+    if let Some(Running::Open(j)) = &a.project_ui.job {
+        j.skip.store(true, Ordering::Relaxed);
+    }
 }
 
 fn progress(c: &Progress, done: u64, total: u64) -> Result<(), Error> {
@@ -924,7 +971,7 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
     let (upgraded, backup) = (o.copy.upgraded_from, o.copy.backup.clone());
     let (path, read_only) = (o.path.clone(), o.read_only);
     let recovered = o.recovered_from.is_some();
-    let changes = o.copy.requantified.clone().unwrap_or_default();
+    let requantified = o.copy.requantified.clone();
     let refresh_failed = o.copy.refresh_failed.clone();
     if let Err(e) = a.ed.adopt(o) {
         let detail = e.to_string();
@@ -932,9 +979,7 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
         return;
     }
     after_swap(a);
-    if !changes.is_empty() {
-        a.project_ui.notice = Some(Notice::Requant(requant::Requant::new(changes)));
-    }
+    requant::opened(a, requantified);
     if let Some(e) = refresh_failed {
         let msg = a.sh.cat.tf("requant.failed", &[("detail", e.as_str())]);
         a.sh.toasts.push(Level::Warning, msg, None);
@@ -1051,6 +1096,8 @@ fn poll_job(a: &mut EditorApp) {
 
 /// Stages of a project open: the page copy, then the check of the copy.
 pub const STAGES_OPEN: &[&str] = &["job.stage.open", "job.stage.check"];
+/// The same, with the recompute a project of other rules gets on top.
+const STAGES_REQUANT: &[&str] = &["job.stage.open", "job.stage.check", "job.stage.requant"];
 
 /// The running project open as the loading window shows it.
 pub fn open_view(a: &EditorApp) -> Option<crate::jobs::JobView> {
@@ -1058,7 +1105,8 @@ pub fn open_view(a: &EditorApp) -> Option<crate::jobs::JobView> {
         return None;
     };
     let name = j.path.file_name().map(|n| n.to_string_lossy().into_owned());
-    let mut v = j.job.view(STAGES_OPEN, name);
+    let requant = j.job.view(STAGES_REQUANT, None).stage == "job.stage.requant";
+    let mut v = j.job.view(if requant { STAGES_REQUANT } else { STAGES_OPEN }, name);
     v.size = j.size;
     Some(v)
 }
@@ -1380,6 +1428,7 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
         Some(Notice::SaveFailed(f)) => return save_fail::window(a, ctx, f),
         Some(Notice::Damaged(d)) => return damaged::window(a, ctx, d),
         Some(Notice::Requant(r)) => return requant::window(a, ctx, r),
+        Some(Notice::OldFigures(again)) => return requant::confirm(a, ctx, again),
         Some(n) => n,
     };
     let c = &a.sh.cat;
@@ -1416,7 +1465,7 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
             });
         }
         // drawn by their own windows above
-        Notice::SaveFailed(_) | Notice::Damaged(_) | Notice::Requant(_) => {}
+        Notice::SaveFailed(_) | Notice::Damaged(_) | Notice::Requant(_) | Notice::OldFigures(_) => {}
     });
     if let Some(pid) = switch {
         // the other window is the answer: nothing else to do here

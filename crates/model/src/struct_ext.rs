@@ -295,8 +295,12 @@ pub(crate) fn build_with(db: &Connection, members: &[Built]) -> Result<Vec<Part>
 /// (columns and beams come from `structure::regenerate`). Returns the inverse commands of the
 /// fallback geometry edits: `Model::op` journals them before the operation's inverse commands.
 pub(crate) fn regenerate(db: &Connection, members: Vec<Built>) -> Result<Inv, Error> {
-    let inv =
-        crate::footings::sync_hosts(db, &members)?.then(crate::framing::sync_hosts(db, &members)?);
+    let keep = crate::regen::KEEP_AUTHORED.with(std::cell::Cell::get);
+    let inv = if keep {
+        Inv::default()
+    } else {
+        crate::footings::sync_hosts(db, &members)?.then(crate::framing::sync_hosts(db, &members)?)
+    };
     db.execute("DELETE FROM struct_qty", [])?;
     db.execute("DELETE FROM struct_issue", [])?;
     let parts = build_with(db, &members)?;

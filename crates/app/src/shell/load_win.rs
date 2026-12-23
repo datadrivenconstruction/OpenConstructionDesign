@@ -249,12 +249,20 @@ pub fn draw(app: &mut EditorApp, ctx: &egui::Context) {
     };
     let end = app.chrome.load.end().cloned();
     let mut act = None;
+    let skippable = crate::project_ui::can_keep_figures(app);
+    let mut keep = false;
     let (th, c) = (&app.sh.theme, &app.sh.cat);
     let shown = kit::Dialog::hud(KEY, c.t(v.title), egui::Align2::CENTER_CENTER, [0.0, 0.0])
         .size([layout::DIALOG_FORM, 0.0])
         .stable()
         .no_title_bar()
-        .show(ctx, |ui| body(ui, th, c, &v, end.as_ref(), &mut act));
+        .show(ctx, |ui| {
+            body(ui, th, c, &v, end.as_ref(), &mut act);
+            keep = skippable && crate::ui_kit::secondary_button(ui, c.t("requant.keep")).clicked();
+        });
+    if keep {
+        crate::project_ui::keep_figures_of_open(app);
+    }
     app.chrome.load.drawn = Some(pass);
     app.chrome.load.hovered = shown.is_some_and(|s| s.response.contains_pointer());
     ctx.request_repaint_after(Duration::from_millis((REFRESH * 1000.0) as u64));

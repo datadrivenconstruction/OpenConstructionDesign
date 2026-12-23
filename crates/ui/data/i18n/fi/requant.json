@@ -11,5 +11,19 @@
  "requant.line": {
   "one": "# määrä muuttui: tämä versio laskee sen eri tavalla. Tiedosto pysyy ennallaan, kunnes tallennat.",
   "other": "# määrää muuttui: tämä versio laskee ne eri tavalla. Tiedosto pysyy ennallaan, kunnes tallennat."
+ },
+ "requant.count": "määrä",
+ "requant.apply": "Toteuta siirto",
+ "requant.keep": "Avaa vanhoilla luvuilla",
+ "requant.save": "Tallenna nyt",
+ "requant.save_copy": "Tallenna kopio",
+ "requant.continue": "Jatka",
+ "requant.old.title": "Vanhat luvut",
+ "requant.old.warn": "Tämä versio ei ole laskenut projektin määriä. Vienti ja lähetys sisältävät vanhat luvut.",
+ "requant.old.line": "Näytetyt määrät ovat vanhoja lukuja.",
+ "requant.newer": "Projekti on laskettu uudemmalla versiolla. Määrät näytetään sellaisinaan.",
+ "requant.moved": {
+  "one": "Tämä versio siirtäisi osia: #. Ne pysyvät paikoillaan, kunnes toteutat siirron.",
+  "other": "Tämä versio siirtäisi osia: #. Ne pysyvät paikoillaan, kunnes toteutat siirron."
  }
 }

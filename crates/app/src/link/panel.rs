@@ -670,6 +670,9 @@ pub(crate) fn blocked(a: &EditorApp) -> Option<String> {
 
 /// Saves the model, builds the revision and sends it: only from the second press of the page.
 pub(crate) fn send(a: &mut EditorApp) {
+    if crate::project_ui::requant::asks_first(a, crate::project_ui::requant::Again::Call(send)) {
+        return;
+    }
     if blocked(a).is_none() {
         start_publish(a);
     }

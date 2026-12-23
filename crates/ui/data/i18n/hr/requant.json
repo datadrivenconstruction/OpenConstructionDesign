@@ -12,5 +12,20 @@
   "one": "Promijenjena je # količina: ova je verzija računa drukčije. Datoteka ostaje ista dok je ne spremite.",
   "few": "Promijenjene su # količine: ova ih verzija računa drukčije. Datoteka ostaje ista dok je ne spremite.",
   "other": "Promijenjeno je # količina: ova ih verzija računa drukčije. Datoteka ostaje ista dok je ne spremite."
+ },
+ "requant.count": "broj",
+ "requant.apply": "Primijeni pomak",
+ "requant.keep": "Otvori sa starim vrijednostima",
+ "requant.save": "Spremi sada",
+ "requant.save_copy": "Spremi kopiju",
+ "requant.continue": "Nastavi",
+ "requant.old.title": "Stare vrijednosti",
+ "requant.old.warn": "Količine u ovom projektu nije izračunala ova verzija. Izvoz i slanje nose stare vrijednosti.",
+ "requant.old.line": "Prikazane količine su stare vrijednosti.",
+ "requant.newer": "Projekt je izračunala novija verzija. Količine se prikazuju kakve jesu.",
+ "requant.moved": {
+  "one": "Ova bi verzija pomaknula elemente: #. Ostaju gdje jesu dok to ne primijenite.",
+  "few": "Ova bi verzija pomaknula elemente: #. Ostaju gdje jesu dok to ne primijenite.",
+  "other": "Ova bi verzija pomaknula elemente: #. Ostaju gdje jesu dok to ne primijenite."
  }
 }

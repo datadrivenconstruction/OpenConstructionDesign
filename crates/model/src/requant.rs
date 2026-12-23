@@ -15,6 +15,7 @@ pub enum QtyMeasure {
     Length,
     Surface,
     Perimeter,
+    Count,
 }
 
 /// One quantity of one element that is not what the file had.
@@ -30,7 +31,7 @@ pub struct QtyChange {
 /// Under this a change does not show in any schedule.
 const SEEN: f64 = 0.005;
 
-use QtyMeasure::{Area, Length, Perimeter, Surface, Volume};
+use QtyMeasure::{Area, Count, Length, Perimeter, Surface, Volume};
 
 /// (query of kind, id and the values; what the values are). A layered element has one row per
 /// layer: volumes add up, the face of the element does not.
@@ -42,15 +43,15 @@ const QUERIES: &[(&str, &[QtyMeasure])] = &[
     ("SELECT 'ceiling', ceiling, MAX(area), SUM(volume) FROM ceiling_qty GROUP BY ceiling", &[Area, Volume]),
     ("SELECT kind, ref, length, volume, surface FROM member_qty", &[Length, Volume, Surface]),
     ("SELECT kind, ref, SUM(length), SUM(volume), SUM(area) FROM struct_qty GROUP BY kind, ref", &[Length, Volume, Area]),
-    ("SELECT 'stair', stair, volume FROM stair_qty", &[Volume]),
-    ("SELECT 'railing', railing, length, volume FROM railing_qty", &[Length, Volume]),
+    ("SELECT 'stair', stair, volume, risers, treads FROM stair_qty", &[Volume, Count, Count]),
+    ("SELECT 'railing', railing, length, volume, posts, balusters FROM railing_qty", &[Length, Volume, Count, Count]),
     ("SELECT 'comp', comp, volume, surface FROM comp_qty", &[Volume, Surface]),
     ("SELECT 'solid', solid, net_volume, area FROM solid_qty", &[Volume, Area]),
     ("SELECT 'mass', mass, SUM(area) FROM mass_qty GROUP BY mass", &[Area]),
 ];
 
 /// Keyed by query too: a member can have both a plain and a structural row.
-pub(crate) type Totals = BTreeMap<(usize, String, i64, QtyMeasure), f64>;
+pub(crate) type Totals = BTreeMap<(usize, String, i64, QtyMeasure, usize), f64>;
 
 pub(crate) fn totals(db: &Connection) -> Result<Totals, Error> {
     let mut out = Totals::new();
@@ -61,7 +62,7 @@ pub(crate) fn totals(db: &Connection) -> Result<Totals, Error> {
             let (kind, id): (String, i64) = (r.get(0)?, r.get(1)?);
             for (i, m) in measures.iter().enumerate() {
                 let v = r.get::<_, Option<f64>>(i + 2)?.unwrap_or(0.0);
-                out.insert((q, kind.clone(), id, *m), v);
+                out.insert((q, kind.clone(), id, *m, i), v);
             }
         }
     }

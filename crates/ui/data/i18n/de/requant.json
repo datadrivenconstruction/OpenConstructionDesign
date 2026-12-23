@@ -11,5 +11,19 @@
  "requant.line": {
   "one": "# Menge hat sich geändert: Diese Version berechnet sie anders. Die Datei bleibt unverändert, bis Sie speichern.",
   "other": "# Mengen haben sich geändert: Diese Version berechnet sie anders. Die Datei bleibt unverändert, bis Sie speichern."
+ },
+ "requant.count": "Anzahl",
+ "requant.apply": "Verschiebung anwenden",
+ "requant.keep": "Mit den alten Werten öffnen",
+ "requant.save": "Jetzt speichern",
+ "requant.save_copy": "Kopie speichern",
+ "requant.continue": "Weiter",
+ "requant.old.title": "Alte Werte",
+ "requant.old.warn": "Die Mengen dieses Projekts wurden nicht von dieser Version berechnet. Export und Versand enthalten die alten Werte.",
+ "requant.old.line": "Die gezeigten Mengen sind alte Werte.",
+ "requant.newer": "Dieses Projekt wurde von einer neueren Version berechnet. Die Mengen werden unverändert gezeigt.",
+ "requant.moved": {
+  "one": "Diese Version würde Elemente verschieben: #. Sie bleiben, bis Sie das anwenden.",
+  "other": "Diese Version würde Elemente verschieben: #. Sie bleiben, bis Sie das anwenden."
  }
 }

@@ -11,5 +11,19 @@
  "requant.line": {
   "one": "# quantidade mudou: esta versão a calcula de outra forma. O arquivo não muda até você salvar.",
   "other": "# quantidades mudaram: esta versão as calcula de outra forma. O arquivo não muda até você salvar."
+ },
+ "requant.count": "quantidade",
+ "requant.apply": "Aplicar o deslocamento",
+ "requant.keep": "Abrir com os valores antigos",
+ "requant.save": "Salvar agora",
+ "requant.save_copy": "Salvar uma cópia",
+ "requant.continue": "Continuar",
+ "requant.old.title": "Valores antigos",
+ "requant.old.warn": "As quantidades deste projeto não foram calculadas por esta versão. O que você exportar ou enviar leva os valores antigos.",
+ "requant.old.line": "As quantidades mostradas são valores antigos.",
+ "requant.newer": "Este projeto foi calculado por uma versão mais nova. As quantidades são mostradas como estão.",
+ "requant.moved": {
+  "one": "Esta versão moveria elementos: #. Eles ficam como estão até você aplicar.",
+  "other": "Esta versão moveria elementos: #. Eles ficam como estão até você aplicar."
  }
 }

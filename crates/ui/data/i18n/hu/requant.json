@@ -11,5 +11,19 @@
  "requant.line": {
   "one": "# mennyiség változott: ez a verzió másképp számolja. A fájl a mentésig változatlan marad.",
   "other": "# mennyiség változott: ez a verzió másképp számolja őket. A fájl a mentésig változatlan marad."
+ },
+ "requant.count": "darab",
+ "requant.apply": "Áthelyezés alkalmazása",
+ "requant.keep": "Megnyitás a régi értékekkel",
+ "requant.save": "Mentés most",
+ "requant.save_copy": "Másolat mentése",
+ "requant.continue": "Folytatás",
+ "requant.old.title": "Régi értékek",
+ "requant.old.warn": "A projekt mennyiségeit nem ez a verzió számolta. Az exportált vagy elküldött adat a régi értékeket tartalmazza.",
+ "requant.old.line": "A látható mennyiségek régi értékek.",
+ "requant.newer": "A projektet újabb verzió számolta. A mennyiségek változatlanul jelennek meg.",
+ "requant.moved": {
+  "one": "Ez a verzió elemeket helyezne át: #. Helyben maradnak, amíg nem alkalmazza.",
+  "other": "Ez a verzió elemeket helyezne át: #. Helyben maradnak, amíg nem alkalmazza."
  }
 }

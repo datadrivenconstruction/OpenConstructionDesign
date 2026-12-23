@@ -11,5 +11,19 @@
  "requant.line": {
   "one": "# mängd har ändrats: den här versionen räknar annorlunda. Filen är oförändrad tills du sparar.",
   "other": "# mängder har ändrats: den här versionen räknar annorlunda. Filen är oförändrad tills du sparar."
+ },
+ "requant.count": "antal",
+ "requant.apply": "Utför flytten",
+ "requant.keep": "Öppna med de gamla värdena",
+ "requant.save": "Spara nu",
+ "requant.save_copy": "Spara en kopia",
+ "requant.continue": "Fortsätt",
+ "requant.old.title": "Gamla värden",
+ "requant.old.warn": "Mängderna i projektet har inte räknats av den här versionen. Det du exporterar eller skickar har de gamla värdena.",
+ "requant.old.line": "Mängderna som visas är gamla värden.",
+ "requant.newer": "Projektet har räknats av en nyare version. Mängderna visas som de är.",
+ "requant.moved": {
+  "one": "Den här versionen skulle flytta element: #. De står kvar tills du utför flytten.",
+  "other": "Den här versionen skulle flytta element: #. De står kvar tills du utför flytten."
  }
 }

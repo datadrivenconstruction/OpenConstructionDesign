@@ -10,5 +10,18 @@
  "requant.perimeter": "周長",
  "requant.line": {
   "other": "# 件の数量が変わりました。このバージョンは計算方法が異なります。保存するまでファイルは変更されません。"
+ },
+ "requant.count": "個数",
+ "requant.apply": "移動を適用",
+ "requant.keep": "以前の数値で開く",
+ "requant.save": "今すぐ保存",
+ "requant.save_copy": "コピーを保存",
+ "requant.continue": "続行",
+ "requant.old.title": "以前の数値",
+ "requant.old.warn": "このプロジェクトの数量はこのバージョンで計算されていません。書き出しや送信には以前の数値が含まれます。",
+ "requant.old.line": "表示中の数量は以前の数値です。",
+ "requant.newer": "このプロジェクトは新しいバージョンで計算されています。数量はそのまま表示します。",
+ "requant.moved": {
+  "other": "このバージョンでは要素が移動します: #。適用するまで元のままです。"
  }
 }

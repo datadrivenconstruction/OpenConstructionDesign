@@ -420,8 +420,10 @@ impl WebEditor {
 
     /// Replaces the model with a `.ddc` file (bytes from the host); history and selection reset.
     pub fn load_model(&self, bytes: &[u8]) -> Result<(), JsValue> {
-        let m = Model::from_bytes(bytes).map_err(err)?;
-        self.adopt(m)
+        let mut m = Model::from_bytes(bytes).map_err(err)?;
+        let done = m.refresh_derived(None, &mut |_, _| Ok(())).ok().flatten();
+        self.adopt(m)?;
+        self.unlocked(|a| crate::project_ui::requant::opened(a, done))
     }
 
     /// The model as `.ddc` file bytes, for the host to store as a revision.

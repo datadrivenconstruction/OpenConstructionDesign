@@ -108,6 +108,9 @@ fn review_or_check(a: &mut EditorApp) {
 
 #[cfg(feature = "link")]
 fn send(a: &mut EditorApp) {
+    if crate::project_ui::requant::asks_first(a, crate::project_ui::requant::Again::Call(send)) {
+        return;
+    }
     crate::link::panel::send(a);
 }
 

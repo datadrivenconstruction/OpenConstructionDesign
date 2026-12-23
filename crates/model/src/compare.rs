@@ -576,6 +576,7 @@ pub(crate) fn content_meta_key(k: &str) -> bool {
             | crate::file::CHECKSUM_KEY_V2
             | crate::finite::WRITER_KEY
             | crate::finite::SEAL_KEY
+            | "derived_rules"
     );
     !state && !k.starts_with("view:") && !k.starts_with("pref:") && !k.starts_with("src_shared_")
 }

@@ -11,5 +11,19 @@
  "requant.line": {
   "one": "# dami ang nagbago: iba ang pagkalkula ng bersiyong ito. Hindi magbabago ang file hangga't hindi mo sine-save.",
   "other": "# na dami ang nagbago: iba ang pagkalkula ng bersiyong ito. Hindi magbabago ang file hangga't hindi mo sine-save."
+ },
+ "requant.count": "bilang",
+ "requant.apply": "Ilapat ang paglipat",
+ "requant.keep": "Buksan gamit ang lumang mga numero",
+ "requant.save": "I-save ngayon",
+ "requant.save_copy": "Mag-save ng kopya",
+ "requant.continue": "Magpatuloy",
+ "requant.old.title": "Lumang mga numero",
+ "requant.old.warn": "Hindi kinalkula ng bersiyong ito ang mga dami ng proyekto. Ang ie-export o ipapadala ay may lumang mga numero.",
+ "requant.old.line": "Lumang mga numero ang ipinapakitang dami.",
+ "requant.newer": "Kinalkula ang proyekto ng mas bagong bersiyon. Ipinapakita ang mga dami kung ano ang mga ito.",
+ "requant.moved": {
+  "one": "Maglilipat ang bersiyong ito ng mga elemento: #. Mananatili ang mga ito hangga't hindi mo inilalapat.",
+  "other": "Maglilipat ang bersiyong ito ng mga elemento: #. Mananatili ang mga ito hangga't hindi mo inilalapat."
  }
 }

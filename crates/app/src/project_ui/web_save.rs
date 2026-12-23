@@ -99,11 +99,14 @@ pub(super) fn open(a: &mut EditorApp, path: PathBuf) {
     let steps: Vec<crate::web_files::Step> = vec![
         Box::new(move |_, _| {
             let b = ddc_model::fs::read(&p).map_err(|e| e.to_string())?;
-            *read.borrow_mut() = Some(ddc_model::Model::from_bytes(&b).map_err(|e| e.to_string())?);
+            let mut m = ddc_model::Model::from_bytes(&b).map_err(|e| e.to_string())?;
+            // a model that cannot be computed anew still opens with its figures
+            let done = m.refresh_derived(None, &mut |_, _| Ok(())).ok().flatten();
+            *read.borrow_mut() = Some((m, done));
             Ok(true)
         }),
         Box::new(move |a, _| {
-            let m = got.borrow_mut().take().ok_or("no model")?;
+            let (m, done) = got.borrow_mut().take().ok_or("no model")?;
             let level = crate::bigfile::open_level(&m);
             a.ed.adopt_untitled(m, level).map_err(|e| e.to_string())?;
             after_swap(a);
@@ -113,6 +116,7 @@ pub(super) fn open(a: &mut EditorApp, path: PathBuf) {
                 a.close_start();
             }
             a.default_view();
+            super::requant::opened(a, done);
             Ok(true)
         }),
     ];

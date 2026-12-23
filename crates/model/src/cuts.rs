@@ -777,6 +777,9 @@ fn synced_walls(db: &Connection) -> Result<Vec<i64>, Error> {
 /// follow them (editing a slab changes the wall top in the same operation). Each slab's
 /// shape is built once per pass.
 pub(crate) fn sync_walls(db: &Connection) -> Result<(), Error> {
+    if crate::regen::KEEP_AUTHORED.with(std::cell::Cell::get) {
+        return Ok(());
+    }
     let mut sh = Shapes::default();
     for w in synced_walls(db)? {
         if roof_led(db, w)? {

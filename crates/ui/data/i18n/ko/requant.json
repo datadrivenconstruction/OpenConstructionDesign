@@ -10,5 +10,18 @@
  "requant.perimeter": "둘레",
  "requant.line": {
   "other": "수량 #개가 바뀌었습니다. 이 버전은 다르게 계산합니다. 저장하기 전까지 파일은 그대로입니다."
+ },
+ "requant.count": "개수",
+ "requant.apply": "이동 적용",
+ "requant.keep": "이전 수치로 열기",
+ "requant.save": "지금 저장",
+ "requant.save_copy": "사본 저장",
+ "requant.continue": "계속",
+ "requant.old.title": "이전 수치",
+ "requant.old.warn": "이 프로젝트의 수량은 이 버전에서 계산되지 않았습니다. 내보내거나 보내는 자료에는 이전 수치가 담깁니다.",
+ "requant.old.line": "표시된 수량은 이전 수치입니다.",
+ "requant.newer": "이 프로젝트는 더 새로운 버전에서 계산되었습니다. 수량을 그대로 표시합니다.",
+ "requant.moved": {
+  "other": "이 버전은 요소를 옮기게 됩니다: #. 적용하기 전까지 그대로 둡니다."
  }
 }

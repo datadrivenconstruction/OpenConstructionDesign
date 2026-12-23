@@ -882,6 +882,11 @@ impl EditorApp {
             self.ed.status = Some(self.sh.cat.t(why));
             return true;
         }
+        if (id.contains("export") || id.starts_with("erp."))
+            && crate::project_ui::requant::asks_first(self, crate::project_ui::requant::Again::Command(id.to_string()))
+        {
+            return true;
+        }
         // any other command clears "Level"; zoom and the palette do not change the view
         if !(id == "arch.level" || id == "app.palette" || id.starts_with("view.zoom")) {
             self.sview.level_tool = false;

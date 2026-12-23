@@ -780,11 +780,11 @@ impl Model {
         let _s = crate::perf::span("model.undo");
         self.cold_index()?;
         let tx = scope(&mut self.db)?;
-        let (seq, inv): (i64, String) = tx
+        let (seq, inv, kind): (i64, String, String) = tx
             .query_row(
-                "SELECT seq, inv FROM op ORDER BY seq DESC LIMIT 1",
+                "SELECT seq, inv, kind FROM op ORDER BY seq DESC LIMIT 1",
                 [],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .map_err(|e| match e {
                 rusqlite::Error::QueryReturnedNoRows => Error::NothingToUndo,
@@ -797,7 +797,9 @@ impl Model {
         crate::ai_audit::note_undo(&tx, seq)?;
         crate::struct_ext::clear_stash();
         crate::walls::LENIENT.with(|l| l.set(true));
+        crate::regen::KEEP_AUTHORED.with(|k| k.set(kind == crate::regen::APPLY_KIND));
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
+        crate::regen::KEEP_AUTHORED.with(|k| k.set(false));
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
         crate::regen::seal(&tx, &self.regen, true)?;

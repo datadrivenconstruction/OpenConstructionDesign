@@ -12,5 +12,20 @@
   "one": "Změnila se # výměra: tato verze ji počítá jinak. Soubor se nezmění, dokud jej neuložíte.",
   "few": "Změnily se # výměry: tato verze je počítá jinak. Soubor se nezmění, dokud jej neuložíte.",
   "other": "Změnilo se # výměr: tato verze je počítá jinak. Soubor se nezmění, dokud jej neuložíte."
+ },
+ "requant.count": "počet",
+ "requant.apply": "Použít přesun",
+ "requant.keep": "Otevřít se starými hodnotami",
+ "requant.save": "Uložit nyní",
+ "requant.save_copy": "Uložit kopii",
+ "requant.continue": "Pokračovat",
+ "requant.old.title": "Staré hodnoty",
+ "requant.old.warn": "Výměry v tomto projektu nespočítala tato verze. Export nebo odeslání ponesou staré hodnoty.",
+ "requant.old.line": "Zobrazené výměry jsou staré hodnoty.",
+ "requant.newer": "Projekt byl spočítán novější verzí. Výměry se zobrazují tak, jak jsou.",
+ "requant.moved": {
+  "one": "Tato verze by přesunula prvky: #. Zůstanou na místě, dokud přesun nepoužijete.",
+  "few": "Tato verze by přesunula prvky: #. Zůstanou na místě, dokud přesun nepoužijete.",
+  "other": "Tato verze by přesunula prvky: #. Zůstanou na místě, dokud přesun nepoužijete."
  }
 }

@@ -308,6 +308,8 @@ pub(crate) struct Index {
     trusted: bool,
     /// `trusted` is being checked on a copy; till then the tables count as right.
     checking: bool,
+    /// Stored figures are kept ([`crate::Model::keep_figures`]): never marked as computed.
+    frozen: bool,
     /// The last recompute was a full one: trusted once committed.
     whole: bool,
     /// The open transaction's rows the last recompute took in (`changes::tx_mark`).
@@ -1088,6 +1090,82 @@ fn diff(a: &Snapshot, b: &Snapshot) -> Option<String> {
 /// other figures for the same input: projects then recompute once on opening.
 const RULES: u32 = 2;
 
+/// Journal kind of [`crate::Model::apply_moves`].
+pub(crate) const APPLY_KIND: &str = "derived_apply";
+
+thread_local! {
+    /// Set while an [`APPLY_KIND`] step is undone: the rows it restored must not follow again.
+    pub(crate) static KEEP_AUTHORED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The rules version the file was last computed by; 0: before it was kept.
+fn file_rules(db: &Connection) -> Result<u32, Error> {
+    let v: Option<i64> =
+        db.query_row("SELECT value FROM meta WHERE key=?1", [RULES_KEY], |r| r.get(0)).optional()?;
+    Ok(v.and_then(|v| u32::try_from(v).ok()).unwrap_or(0))
+}
+
+pub(crate) const RULES_KEY: &str = "derived_rules";
+
+/// What an opening did about figures of other rules.
+#[derive(Clone, Debug, Default)]
+pub struct Refreshed {
+    pub changes: Vec<crate::QtyChange>,
+    /// Elements (table, row) these rules would move; their rows are as the file has them.
+    pub moved: Vec<(String, i64)>,
+    /// The file is of newer rules: nothing was computed.
+    pub newer: bool,
+}
+
+/// Rows of authored tables a full recompute of the copy wrote differently.
+fn moved_rows(
+    was: &Connection,
+    now: &Connection,
+    ch: &crate::Changes,
+) -> Result<Vec<(String, i64)>, Error> {
+    let row = |db: &Connection, t: &str, id: i64| -> Result<Option<Vec<Value>>, Error> {
+        let mut st = db.prepare_cached(&format!("SELECT * FROM {t} WHERE rowid=?1"))?;
+        let n = st.column_count();
+        Ok(st.query_row([id], |r| (0..n).map(|i| r.get(i)).collect()).optional()?)
+    };
+    let mut out = vec![];
+    for (t, ids) in &ch.rows {
+        let t = t.as_str();
+        // the second is a cache of built connections
+        if DERIVED.contains(&t) || t == "steel_conn_key" || unread(t) {
+            continue;
+        }
+        for &id in ids {
+            let equal = match (row(was, t, id)?, row(now, t, id)?) {
+                (Some(a), Some(b)) => a.iter().zip(&b).all(|(x, y)| same(x, y)),
+                (a, b) => a.is_none() && b.is_none(),
+            };
+            if !equal {
+                out.push((t.to_string(), id));
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+/// Table `t` of `to` made equal to that of `from`, if it is not.
+fn copy_table(from: &Connection, to: &Connection, t: &str) -> Result<(), Error> {
+    let (Some(a), Some(b)) = (rows_of(from, t)?, rows_of(to, t)?) else { return Ok(()) };
+    if a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| x.iter().zip(y).all(|(u, v)| same(u, v))) {
+        return Ok(());
+    }
+    to.execute(&format!("DELETE FROM {t}"), [])?;
+    if let Some(n) = a.first().map(Vec::len) {
+        let marks = vec!["?"; n].join(",");
+        let mut st = to.prepare(&format!("INSERT INTO {t} VALUES ({marks})"))?;
+        for r in &a {
+            st.execute(rusqlite::params_from_iter(r.iter()))?;
+        }
+    }
+    Ok(())
+}
+
 /// `PRAGMA user_version` of a file whose derived tables these rules computed for its last
 /// journal row. A version that does not know the mark adds or takes back journal rows with every
 /// edit (each has a random `stamp`), so the mark no longer fits and the tables count as unknown.
@@ -1126,12 +1204,21 @@ pub(crate) fn is_sealed(db: &Connection) -> Result<bool, Error> {
 
 /// For a writer of the journal that leaves the rows of the model as they are.
 pub(crate) fn reseal(db: &Connection) -> Result<(), Error> {
-    set_stamp(db, sealed(db)?)
+    set_stamp(db, sealed(db)?)?;
+    db.execute(
+        "INSERT INTO meta(key,value) SELECT ?1,?2 WHERE NOT EXISTS(SELECT 1 FROM meta WHERE key=?1 AND value=?2)
+         ON CONFLICT(key) DO UPDATE SET value=?2",
+        rusqlite::params![RULES_KEY, RULES],
+    )?;
+    Ok(())
 }
 
 /// At the end of every operation and undo, after its journal row. `ran`: this transaction
 /// recomputed the derived tables.
 pub(crate) fn seal(db: &Connection, idx: &Index, ran: bool) -> Result<(), Error> {
+    if idx.frozen && stamp(db)? != OWED {
+        return Ok(());
+    }
     if !ran && stamp(db)? == OWED {
         return Ok(());
     }
@@ -1173,37 +1260,93 @@ impl crate::Model {
             return Ok(());
         }
         self.regen.opened = Some(self.change_head());
-        self.regen.trusted = is_sealed(&self.db)?;
+        // figures of newer rules are never computed again by these
+        self.regen.frozen = file_rules(&self.db)? > RULES;
+        self.regen.trusted = self.regen.frozen || is_sealed(&self.db)?;
         Ok(())
     }
 
     /// For a project just opened on a private copy: figures stored by older rules are computed
-    /// anew, in one transaction and without a journal row, and the changed quantities returned.
-    /// `None`: they were current and nothing was done. An error from `on_step` leaves them as
-    /// they were.
+    /// anew, without a journal row. Only derived tables are written: elements these rules would
+    /// move stay as they are and are named ([`Self::apply_moves`]). `None`: nothing to say.
+    /// `stop` ends it inside a stage too; then, as on an error of `on_step`, nothing changed.
     pub fn refresh_derived(
         &mut self,
+        stop: Option<crate::StopProbe>,
         on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
-    ) -> Result<Option<Vec<crate::QtyChange>>, Error> {
+    ) -> Result<Option<Refreshed>, Error> {
         // owed rows were settled on adoption, or could not be
-        if stamp(&self.db)? == OWED || is_sealed(&self.db)? {
+        if stamp(&self.db)? == OWED {
+            return Ok(None);
+        }
+        if file_rules(&self.db)? > RULES {
+            self.keep_figures();
+            return Ok(Some(Refreshed { newer: true, ..Refreshed::default() }));
+        }
+        if is_sealed(&self.db)? {
             return Ok(None);
         }
         let _s = crate::perf::span("regen.refresh");
+        on_step(0, REFRESH_STEPS)?;
         let before = crate::requant::totals(&self.db)?;
-        let tx = self.db.unchecked_transaction()?;
+        on_step(0, REFRESH_STEPS)?;
+        let mut m = self.worker_copy()?.open()?;
+        if let Some(s) = stop {
+            m.db.progress_handler(2000, Some(move || s()))?;
+        }
+        let since = m.change_head();
+        let tx = m.db.unchecked_transaction()?;
         let mut done = 0;
         full_steps(&tx, None, true, &mut || {
             done += 1;
             on_step(done, REFRESH_STEPS)
         })?;
-        reseal(&tx)?;
+        tx.commit()?;
+        m.db.progress_handler(0, None::<fn() -> bool>)?;
+        let moved = moved_rows(&self.db, &m.db, &m.changes_since(since))?;
+        let tx = self.db.unchecked_transaction()?;
+        for t in DERIVED {
+            copy_table(&m.db, &tx, t)?;
+        }
+        // with moves left to apply the file stays unmarked: the next opening names them again
+        if moved.is_empty() {
+            reseal(&tx)?;
+        }
         let after = crate::requant::totals(&tx)?;
         tx.commit()?;
         self.regen.trusted = true;
         self.regen.checking = false;
+        self.regen.frozen = !moved.is_empty();
         self.regen.opened = Some(self.change_head());
-        Ok(Some(crate::requant::changes(&before, &after)))
+        Ok(Some(Refreshed { changes: crate::requant::changes(&before, &after), moved, newer: false }))
+    }
+
+    /// The stored figures stay: edits recompute only what they touch and the file is not marked
+    /// as computed by these rules, so a later opening computes it again.
+    pub fn keep_figures(&mut self) {
+        self.regen.frozen = true;
+        self.regen.trusted = true;
+        self.regen.checking = false;
+        self.regen.opened = Some(self.change_head());
+    }
+
+    pub fn figures_kept(&self) -> bool {
+        self.regen.frozen
+    }
+
+    /// [`Refreshed::moved`] taken over, as one step that can be undone.
+    pub fn apply_moves(&mut self, moved: &[(String, i64)]) -> Result<(), Error> {
+        let mut inv = crate::ops::Inv::default();
+        for (table, id) in moved {
+            inv = inv.restore(&self.db, table, "rowid", *id)?;
+        }
+        let was = std::mem::take(&mut self.regen.frozen);
+        (self.regen.trusted, self.regen.checking, self.regen.head) = (false, false, None);
+        let r = self.op(APPLY_KIND, |_| Ok(((), 0, inv)));
+        if r.is_err() {
+            self.regen.frozen = was;
+        }
+        r
     }
 
     /// Before the first operation after opening: the index from the rows as they are, so the
@@ -1228,6 +1371,7 @@ impl crate::Model {
                 opened: was.opened,
                 trusted: was.trusted,
                 checking: was.checking,
+                frozen: was.frozen,
                 ..cold
             };
         }

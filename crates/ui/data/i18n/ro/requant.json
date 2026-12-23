@@ -12,5 +12,20 @@
   "one": "# cantitate s-a schimbat: această versiune o calculează altfel. Fișierul rămâne neschimbat până salvați.",
   "few": "# cantități s-au schimbat: această versiune le calculează altfel. Fișierul rămâne neschimbat până salvați.",
   "other": "# de cantități s-au schimbat: această versiune le calculează altfel. Fișierul rămâne neschimbat până salvați."
+ },
+ "requant.count": "număr",
+ "requant.apply": "Aplică mutarea",
+ "requant.keep": "Deschide cu valorile vechi",
+ "requant.save": "Salvează acum",
+ "requant.save_copy": "Salvează o copie",
+ "requant.continue": "Continuă",
+ "requant.old.title": "Valori vechi",
+ "requant.old.warn": "Cantitățile din acest proiect nu au fost calculate de această versiune. Ce exportați sau trimiteți conține valorile vechi.",
+ "requant.old.line": "Cantitățile afișate sunt valori vechi.",
+ "requant.newer": "Proiectul a fost calculat de o versiune mai nouă. Cantitățile se afișează ca atare.",
+ "requant.moved": {
+  "one": "Această versiune ar muta elemente: #. Rămân pe loc până aplicați mutarea.",
+  "few": "Această versiune ar muta elemente: #. Rămân pe loc până aplicați mutarea.",
+  "other": "Această versiune ar muta elemente: #. Rămân pe loc până aplicați mutarea."
  }
 }

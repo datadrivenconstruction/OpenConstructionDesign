@@ -12,5 +12,21 @@
   "one": "Zmieniła się # ilość: ta wersja liczy ją inaczej. Plik pozostaje bez zmian do czasu zapisania.",
   "few": "Zmieniły się # ilości: ta wersja liczy je inaczej. Plik pozostaje bez zmian do czasu zapisania.",
   "many": "Zmieniło się # ilości: ta wersja liczy je inaczej. Plik pozostaje bez zmian do czasu zapisania."
+ },
+ "requant.count": "liczba",
+ "requant.apply": "Zastosuj przesunięcie",
+ "requant.keep": "Otwórz ze starymi wartościami",
+ "requant.save": "Zapisz teraz",
+ "requant.save_copy": "Zapisz kopię",
+ "requant.continue": "Dalej",
+ "requant.old.title": "Stare wartości",
+ "requant.old.warn": "Ilości w tym projekcie nie obliczyła ta wersja. Eksport i wysyłka zawierają stare wartości.",
+ "requant.old.line": "Pokazane ilości to stare wartości.",
+ "requant.newer": "Projekt obliczyła nowsza wersja. Ilości są pokazywane bez zmian.",
+ "requant.moved": {
+  "one": "Ta wersja przesunęłaby elementy: #. Zostają na miejscu, dopóki tego nie zastosujesz.",
+  "few": "Ta wersja przesunęłaby elementy: #. Zostają na miejscu, dopóki tego nie zastosujesz.",
+  "many": "Ta wersja przesunęłaby elementy: #. Zostają na miejscu, dopóki tego nie zastosujesz.",
+  "other": "Ta wersja przesunęłaby elementy: #. Zostają na miejscu, dopóki tego nie zastosujesz."
  }
 }
