@@ -101,7 +101,7 @@ pub(crate) fn opening_chains(
                 continue;
             }
             let mut pts = vec![from, to];
-            pts.extend(openings.iter().copied().filter(|p| *p > from && *p < to));
+            pts.extend(openings.iter().copied().filter(|p| *p > from + EPS && *p < to - EPS));
             // a wall that ends inside the run parts the chain only where that leaves a figure
             for e in spans.iter().flat_map(|s| [s.0, s.1]) {
                 if e > from && e < to && pts.iter().all(|p| (p - e).abs() >= MIN_PIECE) {
@@ -109,7 +109,8 @@ pub(crate) fn opening_chains(
                 }
             }
             pts.sort_by(f64::total_cmp);
-            pts.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+            // two edges a hair apart would measure "0"
+            pts.dedup_by(|a, b| (*a - *b).abs() < EPS);
             for k in 1..pts.len() {
                 let at = |t: f64| if horiz { (t, face) } else { (face, t) };
                 out.push(ViewPrim::Dim {
@@ -368,6 +369,15 @@ mod tests {
         let d = opening_chains(&walls, &[(0, 1.0, 1.0), (1, 0.5, 1.0)], [-1.0, -1.0, 11.0, 9.0]);
         let sum: f64 = values(&d).iter().sum();
         assert!((sum - 6.0).abs() < 1e-9, "{:?}", values(&d));
+    }
+
+    #[test]
+    fn an_opening_edge_a_hair_off_a_wall_end_gives_no_zero_figure() {
+        let walls = [row((0.0, 2.0), (4.0, 2.0), None)];
+        let d = opening_chains(&walls, &[(0, 0.0004, 1.0), (0, 2.9995, 1.0)], [-1.0, -1.0, 11.0, 9.0]);
+        let v = values(&d);
+        assert!(v.iter().all(|v| *v > 0.001), "{v:?}");
+        assert!((v.iter().sum::<f64>() - 4.0).abs() < 1e-9, "{v:?}");
     }
 
     #[test]

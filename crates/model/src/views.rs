@@ -776,7 +776,7 @@ impl Model {
         if !bbox[0].is_finite() {
             bbox = [0.0; 4];
         } else if implicit {
-            let sq = crate::views_axes::Square::of(walls, &prims, bbox);
+            let sq = crate::views_axes::Square::of(walls.clone(), &prims, bbox);
             let mut own = dims(&sq.walls, &ops_all, sq.bbox);
             let flat: Vec<(usize, f64, f64)> = ops_all.iter().map(|(i, o)| (*i, o.along, o.width)).collect();
             own.extend(crate::views_inner::opening_chains(&sq.walls, &flat, sq.bbox));

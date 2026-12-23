@@ -1257,7 +1257,7 @@ fn the_chains_of_a_plan_add_up_and_a_subject_plan_repeats_none() {
             let mut d = super::set::view_drawing(&m, &v).unwrap();
             let text = |k: &str| k.to_string();
             match &content {
-                Some(c) => super::dset_content::show(&m, c, &v.view, None, v.scale, &mut d, &text).unwrap(),
+                Some(c) => super::dset_content::show(&m, c, &v.view, None, v.scale, &mut d, &text, super::LengthUnits::Metric).unwrap(),
                 None => {}
             }
             let mut chains: BTreeMap<(Side, u8), Vec<(i64, i64)>> = BTreeMap::new();
@@ -1364,7 +1364,7 @@ fn the_ground_does_not_run_through_the_building() {
     let (_, v) = m.viewports(sheet_of(&m, "site")).unwrap().remove(0);
     let ViewRef::Plan { level, .. } = v.view else { panic!("a plan") };
     let mut d = super::set::view_drawing(&m, &v).unwrap();
-    super::dset_content::show(&m, &super::Content::Site, &v.view, None, v.scale, &mut d, &|k: &str| k.to_string()).unwrap();
+    super::dset_content::show(&m, &super::Content::Site, &v.view, None, v.scale, &mut d, &|k: &str| k.to_string(), super::LengthUnits::Metric).unwrap();
     let rings = m.storey_outlines(level).unwrap();
     let mut lines = 0;
     for p in &d.prims {
@@ -1446,7 +1446,7 @@ fn the_names_of_a_detail_never_lie_on_each_other() {
         let (m, _, _) = sample(s, Stage::Construction);
         for v in viewports_of(&m, "details") {
             let mut d = super::set::view_drawing(&m, &v).unwrap();
-            super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
+            super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string(), super::LengthUnits::Metric).unwrap();
             let mm = v.scale / 1000.0;
             let names: Vec<(String, Box4, [(f64, f64); 2])> = d
                 .prims
@@ -1714,7 +1714,7 @@ fn an_enlarged_part_has_no_size_cut_by_its_edge() {
     let mut sizes = 0;
     for v in viewports_of(&m, "enlarged") {
         let (c, mut d) = (v.crop.unwrap(), super::set::view_drawing(&m, &v).unwrap());
-        super::dset_content::show(&m, &super::Content::Enlarged, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string()).unwrap();
+        super::dset_content::show(&m, &super::Content::Enlarged, &v.view, v.crop, v.scale, &mut d, &|k| k.to_string(), super::LengthUnits::Metric).unwrap();
         for p in &d.prims {
             let ViewPrim::Dim { a, b, value, .. } = p else { continue };
             assert!([a, b].iter().all(|q| q.0 >= c[0] && q.0 <= c[2] && q.1 >= c[1] && q.1 <= c[3]), "{}: {value} runs out", v.title);
@@ -1811,7 +1811,7 @@ fn every_name_of_a_detail_points_into_its_layer() {
             super::dset_content::show(&m, &super::Content::Detail, &v.view, v.crop, v.scale, &mut d, &|k| match k {
                 "cmd.arch.stair" => "[stair]".into(),
                 _ => k.to_string(),
-            })
+            }, super::LengthUnits::Metric)
             .unwrap();
             let whole = ddc_model::cut_join::join(&d.prims).prims;
             let at = |prims: &[ViewPrim], q: (f64, f64), of: &dyn Fn(&str, &str) -> bool| {
