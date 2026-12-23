@@ -79,5 +79,6 @@
  "clash.motion.not_run": "the clash check covers the drawn position only",
  "clash.motion.unbounded": "its formula gives no bound on the travel",
  "clash.motion.run": "Check movement",
- "clash.motion.blocked": "Movement blocked"
+ "clash.motion.blocked": "Movement blocked",
+ "clash.motion.busy": "A movement check is running"
 }

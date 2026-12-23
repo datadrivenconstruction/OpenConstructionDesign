@@ -79,5 +79,6 @@
  "clash.motion.not_run": "pemeriksaan tabrakan hanya mencakup posisi yang digambar",
  "clash.motion.unbounded": "rumusnya tidak membatasi lintasan",
  "clash.motion.run": "Periksa gerakan",
- "clash.motion.blocked": "Gerakan terhalang"
+ "clash.motion.blocked": "Gerakan terhalang",
+ "clash.motion.busy": "Pemeriksaan gerakan sedang berjalan"
 }

@@ -79,5 +79,6 @@
  "clash.motion.not_run": "мөргөлдөөний шалгалт зөвхөн зурсан байрлалыг хамарна",
  "clash.motion.unbounded": "томьёо нь явах замыг хязгаарлахгүй",
  "clash.motion.run": "Хөдөлгөөнийг шалгах",
- "clash.motion.blocked": "Хөдөлгөөн хаагдсан"
+ "clash.motion.blocked": "Хөдөлгөөн хаагдсан",
+ "clash.motion.busy": "Хөдөлгөөний шалгалт явагдаж байна"
 }

@@ -79,5 +79,6 @@
  "clash.motion.not_run": "перевірка колізій охоплює лише накреслене положення",
  "clash.motion.unbounded": "формула не обмежує шлях",
  "clash.motion.run": "Перевірити рух",
- "clash.motion.blocked": "Рух заблоковано"
+ "clash.motion.blocked": "Рух заблоковано",
+ "clash.motion.busy": "Триває перевірка руху"
 }

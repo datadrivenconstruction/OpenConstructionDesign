@@ -79,5 +79,6 @@
  "clash.motion.not_run": "בדיקת ההתנגשויות מכסה רק את המצב המשורטט",
  "clash.motion.unbounded": "הנוסחה אינה תוחמת את המסלול",
  "clash.motion.run": "בדוק תנועה",
- "clash.motion.blocked": "התנועה חסומה"
+ "clash.motion.blocked": "התנועה חסומה",
+ "clash.motion.busy": "בדיקת תנועה פועלת"
 }

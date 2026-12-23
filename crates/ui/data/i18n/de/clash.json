@@ -79,5 +79,6 @@
  "clash.motion.not_run": "die Kollisionsprüfung erfasst nur die gezeichnete Stellung",
  "clash.motion.unbounded": "die Formel begrenzt den Weg nicht",
  "clash.motion.run": "Bewegung prüfen",
- "clash.motion.blocked": "Bewegung blockiert"
+ "clash.motion.blocked": "Bewegung blockiert",
+ "clash.motion.busy": "Eine Bewegungsprüfung läuft"
 }

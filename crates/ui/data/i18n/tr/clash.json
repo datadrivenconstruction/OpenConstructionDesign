@@ -79,5 +79,6 @@
  "clash.motion.not_run": "çakışma denetimi yalnızca çizilen konumu kapsar",
  "clash.motion.unbounded": "formülü hareket yolunu sınırlamıyor",
  "clash.motion.run": "Hareketi denetle",
- "clash.motion.blocked": "Hareket engelleniyor"
+ "clash.motion.blocked": "Hareket engelleniyor",
+ "clash.motion.busy": "Hareket denetimi sürüyor"
 }

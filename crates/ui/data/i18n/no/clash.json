@@ -79,5 +79,6 @@
  "clash.motion.not_run": "kollisjonskontrollen dekker bare den tegnede stillingen",
  "clash.motion.unbounded": "formelen begrenser ikke banen",
  "clash.motion.run": "Kontroller bevegelse",
- "clash.motion.blocked": "Bevegelse blokkert"
+ "clash.motion.blocked": "Bevegelse blokkert",
+ "clash.motion.busy": "Bevegelseskontroll pågår"
 }

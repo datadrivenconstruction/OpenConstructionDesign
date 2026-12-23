@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use std::io::Write as _;
 
-use crate::{CompHost, CompSpec, LayerSpec, Model, WallSpec, SWING_TEST};
+use ddc_geom::component::joint::JointKind;
+
+use crate::{CompHost, CompSpec, LayerSpec, Model, SwingFound, WallSpec, SWING_TEST};
 
 const DOOR: &str = "ddcf 4
 family Swing door
@@ -126,6 +128,28 @@ impl World {
         let (a, b) = (w.door(wall, 1.0), w.door(wall, 3.0));
         (w, wall, a, b)
     }
+}
+
+#[test]
+fn gathering_the_parts_counts_them_and_stops_on_cancel() {
+    let (w, ..) = World::two_doors();
+    let calls = std::cell::RefCell::new(vec![]);
+    let stopped = w.m.swing_input_with(None, &|done, of| {
+        calls.borrow_mut().push((done, of));
+        done < 1
+    });
+    assert!(matches!(stopped, Err(crate::Error::Cancelled)));
+    assert_eq!(*calls.borrow(), [(0, 2), (1, 2)]);
+}
+
+#[test]
+fn a_part_with_one_way_unfollowed_keeps_what_the_other_way_met() {
+    let (w, _, a, b) = World::two_doors();
+    let mark = w.m.swing_mark().unwrap();
+    let way = |hits, unchecked| SwingFound { comp: a, joint: "Swing".into(), kind: JointKind::Hinge, level: None, rest: 0.0, end: 1.0, reached: 0.5, hits, clear_width: None, unchecked };
+    w.m.swing_checked(mark, &[way(vec![(("comp".to_string(), b), 0.5, [0.0; 3])], false), way(vec![], true)]);
+    assert_eq!(w.m.swing_blocked().unwrap().len(), 1);
+    assert_eq!(w.left(), [a, b]);
 }
 
 #[test]

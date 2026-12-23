@@ -2091,13 +2091,14 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if a["motion"].as_bool() == Some(true) {
         phase("clash.running");
         let mark = c.ed.model.swing_mark().map_err(|e| e.to_string())?;
-        let found = c.ed.model.swing_input(None).map_err(|e| e.to_string())?.run(&|done, total| {
+        let heard = |done: usize, total: usize| {
             if let Some(p) = &prog {
                 p.set_total(total as u64);
                 p.set(done as u64);
             }
             !cx.cancel.is_cancelled() && !ddc_geom::cancel::requested()
-        });
+        };
+        let found = c.ed.model.swing_input_with(None, &heard).map_err(|e| e.to_string())?.run(&heard);
         // what was followed before a stop stays followed, the rest stays listed as not checked
         c.ed.model.swing_checked(mark, &found);
         if cx.cancel.is_cancelled() || ddc_geom::cancel::requested() {

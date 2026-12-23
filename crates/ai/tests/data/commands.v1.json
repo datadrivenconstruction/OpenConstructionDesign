@@ -2311,6 +2311,10 @@
             ],
             "type": "object"
           },
+          "motion": {
+            "description": "Also follow doors and other jointed parts over their travel",
+            "type": "boolean"
+          },
           "tolerance": {
             "description": "Metres",
             "type": "number"
@@ -2382,7 +2386,7 @@
       "summary": "Find clashes between two groups of elements.",
       "surface": "all",
       "text": "api.cmd.clash",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,

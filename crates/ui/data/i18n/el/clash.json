@@ -79,5 +79,6 @@
  "clash.motion.not_run": "ο έλεγχος συγκρούσεων καλύπτει μόνο τη σχεδιασμένη θέση",
  "clash.motion.unbounded": "ο τύπος δεν οριοθετεί τη διαδρομή",
  "clash.motion.run": "Έλεγχος κίνησης",
- "clash.motion.blocked": "Η κίνηση εμποδίζεται"
+ "clash.motion.blocked": "Η κίνηση εμποδίζεται",
+ "clash.motion.busy": "Εκτελείται έλεγχος κίνησης"
 }

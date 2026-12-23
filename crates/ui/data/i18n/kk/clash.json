@@ -79,5 +79,6 @@
  "clash.motion.not_run": "коллизия тексеруі тек сызылған күйді қамтиды",
  "clash.motion.unbounded": "формула жүріс жолын шектемейді",
  "clash.motion.run": "Қозғалысты тексеру",
- "clash.motion.blocked": "Қозғалыс бөгелген"
+ "clash.motion.blocked": "Қозғалыс бөгелген",
+ "clash.motion.busy": "Қозғалысты тексеру жүріп жатыр"
 }

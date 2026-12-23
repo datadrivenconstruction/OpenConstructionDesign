@@ -79,5 +79,6 @@
  "clash.motion.not_run": "törmäystarkistus kattaa vain piirretyn asennon",
  "clash.motion.unbounded": "kaava ei rajaa liikerataa",
  "clash.motion.run": "Tarkista liike",
- "clash.motion.blocked": "Liike estynyt"
+ "clash.motion.blocked": "Liike estynyt",
+ "clash.motion.busy": "Liiketarkistus on käynnissä"
 }

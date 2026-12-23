@@ -79,5 +79,6 @@
  "clash.motion.not_run": "verificarea coliziunilor acoperă doar poziția desenată",
  "clash.motion.unbounded": "formula nu limitează cursa",
  "clash.motion.run": "Verifică mișcarea",
- "clash.motion.blocked": "Mișcare blocată"
+ "clash.motion.blocked": "Mișcare blocată",
+ "clash.motion.busy": "Verificarea mișcării este în curs"
 }

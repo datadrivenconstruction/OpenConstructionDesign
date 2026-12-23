@@ -569,6 +569,9 @@ impl EditorApp {
     }
 
     fn motion_start(&mut self, w: &mut ClashWin) {
+        if w.job.is_some() || w.motion.is_some() {
+            return;
+        }
         let mark = match self.ed.model.swing_mark() {
             Ok(m) => m,
             Err(e) => {
@@ -577,13 +580,18 @@ impl EditorApp {
             }
         };
         let work = move |ed: &mut crate::editor::Editor, c: &Arc<crate::jobs::Progress>| {
-            let input = ed.model.swing_input(None).map_err(|e| e.to_string())?;
-            c.phase(STAGES[2], 0.15, 1.0);
-            let found = input.run(&|done, total| {
+            let heard = |done: usize, total: usize| {
                 c.set_total(total as u64);
                 c.set(done as u64);
                 !c.is_cancelled()
-            });
+            };
+            c.phase(STAGES[1], 0.1, 0.3);
+            let input = match ed.model.swing_input_with(None, &heard) {
+                Err(ddc_model::Error::Cancelled) => return Err(crate::jobs::CANCELLED.to_string()),
+                r => r.map_err(|e| e.to_string())?,
+            };
+            c.phase(STAGES[2], 0.3, 1.0);
+            let found = input.run(&heard);
             if c.is_cancelled() {
                 return Err(crate::jobs::CANCELLED.to_string());
             }
@@ -1061,6 +1069,7 @@ impl EditorApp {
             // a closed window is not polled: abort the run instead of merging its result later
             w.cancel_job();
             w.job = None;
+            w.motion = None;
             self.clash_reset_view(&mut w);
         }
         self.clash = w;
@@ -1077,9 +1086,13 @@ impl EditorApp {
         let weak = self.sh.theme.c("text.secondary");
         let t = |k: &str| self.t(k);
         let has_items = !w.items.is_empty();
+        // Esc stops a running check first; the next one closes the window
+        if (w.job.is_some() || w.motion.is_some()) && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+            acts.push(Act::Cancel);
+        }
         kit::Dialog::new("clash", t("clash.title"), kit::DialogSize::Wide)
             .open(&mut open)
-            .esc_closes(w.job.is_none())
+            .esc_closes(w.job.is_none() && w.motion.is_none())
             .show(ctx, |ui| {
                 ui.columns(2, |cols| {
                     for (i, ui) in cols.iter_mut().enumerate() {
@@ -1189,15 +1202,16 @@ impl EditorApp {
                             t("clash.rerun")
                         };
                         // the tolerance field keeps Enter: a long run starts on a click
+                        let busy = w.motion.is_some();
                         let r = ui
-                            .add_enabled_ui(tol_err.is_none(), |ui| {
+                            .add_enabled_ui(tol_err.is_none() && !busy, |ui| {
                                 Button::primary(&label).show(ui, th)
                             })
                             .inner;
                         if r.clicked() {
                             acts.push(Act::Run);
                         }
-                        if let Some(k) = tol_err {
+                        if let Some(k) = tol_err.or(busy.then_some("clash.motion.busy")) {
                             r.on_disabled_hover_text(t(k));
                         }
                     }
@@ -1288,8 +1302,14 @@ impl EditorApp {
                         acts.push(Act::Cancel);
                     }
                 } else if !w.unchecked.is_empty() && w.job.is_none() {
-                    if Button::quiet(&t("clash.motion.run")).show(ui, th).clicked() {
+                    // the path check cannot follow a part whose formulas give no bound
+                    let any = w.unchecked.iter().any(|u| !u.unbounded);
+                    let r = ui.add_enabled_ui(any, |ui| Button::quiet(&t("clash.motion.run")).show(ui, th)).inner;
+                    if r.clicked() {
                         acts.push(Act::RunMotion);
+                    }
+                    if !any {
+                        r.on_disabled_hover_text(t("clash.motion.unbounded"));
                     }
                 }
                 if !w.blocked.is_empty() && Button::quiet(&self.blocked_title(w)).show(ui, th).clicked() {
@@ -1708,6 +1728,38 @@ pub fn clash_html(
     s
 }
 
+/// `motion-demo` of the ui shots: a door and a sliding panel with a post in the door's way, the
+/// window open and the path check started.
+pub(crate) fn motion_demo(app: &mut EditorApp) -> Result<(), String> {
+    use ddc_model::{CompHost, CompSpec, LayerSpec, WallSpec};
+    const DOOR: &str = "ddcf 4\nfamily Swing door\ncategory door\nhost wall\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\nextrude Cut void rect(0, -200mm, 900mm, 200mm) z(0, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\n";
+    const PANEL: &str = "ddcf 4\nfamily Panel\nextrude Panel rect(0, 0, 900mm, 40mm) z(0, 2000mm)\njoint Pull slide moves(Panel) dir(x) range(0, 700mm)\n";
+    const POST: &str = "family Post\nextrude Post circle(0, 0, 40mm) z(0, 2000mm)\n";
+    let e = |x: ddc_model::Error| x.to_string();
+    let level = app.ed.level;
+    let m = &mut app.ed.model;
+    let wt = m.add_wall_type("W200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).map_err(e)?;
+    let wall = m
+        .add_wall(&WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+        .map_err(e)?;
+    let mut types = vec![];
+    for def in [DOOR, PANEL, POST] {
+        let f = m.load_family(def).map_err(e)?;
+        types.push(m.comp_types(f).map_err(e)?[0].0);
+    }
+    let mut door = CompSpec::at(level, types[0], 1.0, 0.1);
+    door.host = CompHost::Wall(wall);
+    m.add_component(&door).map_err(e)?;
+    m.add_component(&CompSpec::at(level, types[1], 3.0, 1.0)).map_err(e)?;
+    m.add_component(&CompSpec::at(level, types[2], 1.4, 0.8)).map_err(e)?;
+    app.ed.revision += 1;
+    let mut w = std::mem::take(&mut app.clash);
+    w.open = true;
+    app.motion_start(&mut w);
+    app.clash = w;
+    Ok(())
+}
+
 /// Snapshots: scene with a pipe, a wall and a floor, check run, first pair selected.
 pub fn demo(app: &mut EditorApp) -> Result<(), String> {
     use ddc_model::{
@@ -1851,6 +1903,56 @@ mod tests {
         assert!(shot.acts.iter().any(|x| matches!(x, Act::SelectUnchecked)));
         let report = a.clash_report(&w, units::active_units(), Loc::of(false));
         assert_eq!((report.rows.len(), report.total), (1, 0));
+    }
+
+    /// A moving part placed, its path check started and held on the worker.
+    fn held_motion_run() -> (EditorApp, ClashWin, Arc<std::sync::atomic::AtomicBool>) {
+        let mut a = app();
+        let level = a.ed.model.add_level("M0", 0.0).unwrap();
+        let fam = a.ed.model.load_family(MOVING).unwrap();
+        let ty = a.ed.model.comp_types(fam).unwrap()[0].0;
+        a.ed.model.add_component(&ddc_model::CompSpec::at(level, ty, 50.0, 50.0)).unwrap();
+        let mut w = ClashWin { open: true, ..ClashWin::default() };
+        let go = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        a.motion_start(&mut w);
+        assert!(w.motion.is_some(), "{}", w.msg);
+        (a, w, go)
+    }
+
+    #[test]
+    fn closing_the_window_ends_the_path_check() {
+        let (mut a, mut w, _go) = held_motion_run();
+        let ctl = w.motion.as_ref().unwrap().job.ctl.clone();
+        w.open = false;
+        a.clash = w;
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |c| a.clash_window(c));
+        assert!(a.clash.motion.is_none() && a.clash.task_view().is_none());
+        assert!(ctl.is_cancelled());
+    }
+
+    #[test]
+    fn esc_stops_the_path_check_and_keeps_the_window() {
+        let (a, mut w, _go) = held_motion_run();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let esc = egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let (acts, _) = pass(&a, &ctx, &mut th, &mut w, vec![esc]);
+        assert!(acts.iter().any(|x| matches!(x, Act::Cancel)));
+        assert!(w.open);
+        // the other check cannot be started beside it
+        let label = a.t("clash.run");
+        let shot = drive(&a, &mut w, Some(&label));
+        assert!(!shot.acts.iter().any(|x| matches!(x, Act::Run)));
     }
 
     const MOVING: &str = "ddcf 4

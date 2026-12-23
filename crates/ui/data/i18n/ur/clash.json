@@ -79,5 +79,6 @@
  "clash.motion.not_run": "تصادم کی جانچ صرف بنائی گئی حالت تک ہے",
  "clash.motion.unbounded": "اس کا فارمولا حرکت کے راستے کی حد مقرر نہیں کرتا",
  "clash.motion.run": "حرکت جانچیں",
- "clash.motion.blocked": "حرکت رکی ہوئی ہے"
+ "clash.motion.blocked": "حرکت رکی ہوئی ہے",
+ "clash.motion.busy": "حرکت کی جانچ جاری ہے"
 }

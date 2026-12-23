@@ -79,5 +79,6 @@
  "clash.motion.not_run": "간섭 검사는 작도된 위치만 다룹니다",
  "clash.motion.unbounded": "수식으로는 이동 범위의 상한을 알 수 없습니다",
  "clash.motion.run": "동작 검사",
- "clash.motion.blocked": "동작이 막힘"
+ "clash.motion.blocked": "동작이 막힘",
+ "clash.motion.busy": "동작 검사 실행 중"
 }

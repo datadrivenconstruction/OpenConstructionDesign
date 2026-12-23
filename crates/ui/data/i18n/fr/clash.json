@@ -79,5 +79,6 @@
  "clash.motion.not_run": "la détection de conflits ne couvre que la position dessinée",
  "clash.motion.unbounded": "sa formule ne borne pas la course",
  "clash.motion.run": "Vérifier le mouvement",
- "clash.motion.blocked": "Mouvement bloqué"
+ "clash.motion.blocked": "Mouvement bloqué",
+ "clash.motion.busy": "Une vérification du mouvement est en cours"
 }

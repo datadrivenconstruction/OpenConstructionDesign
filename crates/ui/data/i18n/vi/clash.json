@@ -79,5 +79,6 @@
  "clash.motion.not_run": "kiểm tra va chạm chỉ xét vị trí đã vẽ",
  "clash.motion.unbounded": "công thức không giới hạn được quãng di chuyển",
  "clash.motion.run": "Kiểm tra chuyển động",
- "clash.motion.blocked": "Chuyển động bị chặn"
+ "clash.motion.blocked": "Chuyển động bị chặn",
+ "clash.motion.busy": "Đang kiểm tra chuyển động"
 }

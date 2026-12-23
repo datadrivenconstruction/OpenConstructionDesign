@@ -79,5 +79,6 @@
  "clash.motion.not_run": "干渉チェックは作図された位置のみが対象です",
  "clash.motion.unbounded": "式から移動量の上限が定まりません",
  "clash.motion.run": "動作をチェック",
- "clash.motion.blocked": "動作が妨げられています"
+ "clash.motion.blocked": "動作が妨げられています",
+ "clash.motion.busy": "動作チェックを実行中です"
 }

@@ -79,5 +79,6 @@
  "clash.motion.not_run": "সংঘর্ষ পরীক্ষা কেবল আঁকা অবস্থানটি দেখে",
  "clash.motion.unbounded": "এর সূত্র চলার পথের সীমা দেয় না",
  "clash.motion.run": "গতি যাচাই করুন",
- "clash.motion.blocked": "গতি বাধাগ্রস্ত"
+ "clash.motion.blocked": "গতি বাধাগ্রস্ত",
+ "clash.motion.busy": "গতি যাচাই চলছে"
 }

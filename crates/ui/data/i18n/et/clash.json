@@ -79,5 +79,6 @@
  "clash.motion.not_run": "põrkekontroll hõlmab ainult joonistatud asendit",
  "clash.motion.unbounded": "valem ei piira liikumisteed",
  "clash.motion.run": "Kontrolli liikumist",
- "clash.motion.blocked": "Liikumine takistatud"
+ "clash.motion.blocked": "Liikumine takistatud",
+ "clash.motion.busy": "Liikumise kontroll käib"
 }

@@ -79,5 +79,6 @@
  "clash.motion.not_run": "kontrola kolizji obejmuje tylko narysowane położenie",
  "clash.motion.unbounded": "formuła nie ogranicza toru ruchu",
  "clash.motion.run": "Sprawdź ruch",
- "clash.motion.blocked": "Ruch zablokowany"
+ "clash.motion.blocked": "Ruch zablokowany",
+ "clash.motion.busy": "Trwa sprawdzanie ruchu"
 }

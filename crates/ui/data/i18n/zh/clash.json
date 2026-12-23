@@ -79,5 +79,6 @@
  "clash.motion.not_run": "碰撞检查仅涵盖绘制位置",
  "clash.motion.unbounded": "其公式无法界定运动行程",
  "clash.motion.run": "检查运动",
- "clash.motion.blocked": "运动受阻"
+ "clash.motion.blocked": "运动受阻",
+ "clash.motion.busy": "正在检查运动"
 }

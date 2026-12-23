@@ -79,5 +79,6 @@
  "clash.motion.not_run": "il controllo interferenze copre solo la posizione disegnata",
  "clash.motion.unbounded": "la formula non limita la corsa",
  "clash.motion.run": "Verifica movimento",
- "clash.motion.blocked": "Movimento bloccato"
+ "clash.motion.blocked": "Movimento bloccato",
+ "clash.motion.busy": "Verifica del movimento in corso"
 }

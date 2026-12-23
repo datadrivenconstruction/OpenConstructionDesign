@@ -107,7 +107,15 @@ pub struct SwingBlocked {
 /// open model only: any edit of its content makes every part unchecked again, since the check does
 /// not record which elements were near.
 #[derive(Default)]
-pub(crate) struct Seen(Mutex<HashMap<i64, (ContentMark, Vec<ElKey>, String)>>);
+pub(crate) struct Seen(Mutex<HashMap<i64, Checked>>);
+
+struct Checked {
+    mark: ContentMark,
+    /// Every way was followed; else what was met is kept but the part stays listed as not checked.
+    whole: bool,
+    meets: Vec<ElKey>,
+    note: String,
+}
 
 /// Owns everything the check reads, so it can run off the interface thread.
 pub struct SwingInput {
@@ -353,10 +361,20 @@ impl Model {
     /// Placed parts whose family has joints, the elements around them, ready to check off the
     /// interface thread. `only`: report these parts (all the others still stand in the way).
     pub fn swing_input(&self, only: Option<&[i64]>) -> Result<SwingInput, Error> {
+        self.swing_input_with(only, &|_, _| true)
+    }
+
+    /// [`Self::swing_input`] counted by placed part; `progress(done, of)` returning false ends it
+    /// with [`Error::Cancelled`].
+    pub fn swing_input_with(&self, only: Option<&[i64]>, progress: &dyn Fn(usize, usize) -> bool) -> Result<SwingInput, Error> {
         let (mut movers, mut shapes) = (vec![], HashMap::<(i64, String), Option<Arc<Shape>>>::new());
         let rows = self.motion_rows()?;
         let mut ids = HashSet::new();
-        for (id, ctype, vals, level) in rows {
+        let total = rows.len();
+        for (n, (id, ctype, vals, level)) in rows.into_iter().enumerate() {
+            if !progress(n, total) {
+                return Err(Error::Cancelled);
+            }
             let key = (ctype, vals);
             let shape = match shapes.get(&key) {
                 Some(s) => s.clone(),
@@ -394,7 +412,10 @@ impl Model {
             .map(|(key, tris)| Obstacle { key, others_only: false, tris })
             .collect();
         // a movable part stands in the way with what it does not move
-        for p in &movers {
+        for (n, p) in movers.iter().enumerate() {
+            if !progress(n, movers.len()) {
+                return Err(Error::Cancelled);
+            }
             let s = &p.shape;
             let placed_bodies = |jointed: bool| -> Vec<Tri> {
                 s.bodies
@@ -472,11 +493,7 @@ impl Model {
         }
         let mut seen = self.swing_seen.0.lock().unwrap_or_else(|e| e.into_inner());
         for (comp, (whole, meets, notes)) in parts {
-            if whole {
-                seen.insert(comp, (mark, meets, notes.join(", ")));
-            } else {
-                seen.remove(&comp);
-            }
+            seen.insert(comp, Checked { mark, whole, meets, note: notes.join(", ") });
         }
     }
 
@@ -486,8 +503,8 @@ impl Model {
         let seen = self.swing_seen.0.lock().unwrap_or_else(|e| e.into_inner());
         let mut out: Vec<SwingBlocked> = seen
             .iter()
-            .filter(|(_, s)| s.0 == now && !s.1.is_empty())
-            .map(|(&comp, s)| SwingBlocked { comp, meets: s.1.clone(), note: s.2.clone() })
+            .filter(|(_, s)| s.mark == now && !s.meets.is_empty())
+            .map(|(&comp, s)| SwingBlocked { comp, meets: s.meets.clone(), note: s.note.clone() })
             .collect();
         out.sort_by_key(|b| b.comp);
         Ok(out)
@@ -530,7 +547,7 @@ impl Model {
                     s
                 }
             };
-            let checked = self.swing_seen.0.lock().unwrap_or_else(|e| e.into_inner()).get(&id).is_some_and(|s| s.0 == now);
+            let checked = self.swing_seen.0.lock().unwrap_or_else(|e| e.into_inner()).get(&id).is_some_and(|s| s.mark == now && s.whole);
             match state {
                 Some(unbounded) if unbounded || !checked => out.push(Unchecked { comp: id, unbounded }),
                 _ => {}

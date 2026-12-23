@@ -79,5 +79,6 @@
  "clash.motion.not_run": "проверка коллизий охватывает только начерченное положение",
  "clash.motion.unbounded": "формула не ограничивает путь",
  "clash.motion.run": "Проверить движение",
- "clash.motion.blocked": "Движение заблокировано"
+ "clash.motion.blocked": "Движение заблокировано",
+ "clash.motion.busy": "Идёт проверка движения"
 }

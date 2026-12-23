@@ -79,5 +79,6 @@
  "clash.motion.not_run": "la detección de colisiones solo cubre la posición dibujada",
  "clash.motion.unbounded": "su fórmula no acota el recorrido",
  "clash.motion.run": "Comprobar movimiento",
- "clash.motion.blocked": "Movimiento bloqueado"
+ "clash.motion.blocked": "Movimiento bloqueado",
+ "clash.motion.busy": "Se está comprobando el movimiento"
 }

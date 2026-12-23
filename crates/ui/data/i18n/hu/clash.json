@@ -79,5 +79,6 @@
  "clash.motion.not_run": "az ütközésvizsgálat csak a megrajzolt helyzetre terjed ki",
  "clash.motion.unbounded": "a képlet nem korlátozza az utat",
  "clash.motion.run": "Mozgás ellenőrzése",
- "clash.motion.blocked": "A mozgás akadályozott"
+ "clash.motion.blocked": "A mozgás akadályozott",
+ "clash.motion.busy": "Mozgásellenőrzés fut"
 }

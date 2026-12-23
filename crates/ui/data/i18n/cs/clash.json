@@ -79,5 +79,6 @@
  "clash.motion.not_run": "kontrola kolizí zahrnuje jen nakreslenou polohu",
  "clash.motion.unbounded": "vzorec neomezuje dráhu pohybu",
  "clash.motion.run": "Zkontrolovat pohyb",
- "clash.motion.blocked": "Pohyb blokován"
+ "clash.motion.blocked": "Pohyb blokován",
+ "clash.motion.busy": "Probíhá kontrola pohybu"
 }

@@ -79,5 +79,6 @@
  "clash.motion.not_run": "кагылышууну текшерүү чийилген абалды гана камтыйт",
  "clash.motion.unbounded": "формула жүрүш жолун чектебейт",
  "clash.motion.run": "Кыймылды текшерүү",
- "clash.motion.blocked": "Кыймыл тосулган"
+ "clash.motion.blocked": "Кыймыл тосулган",
+ "clash.motion.busy": "Кыймылды текшерүү жүрүп жатат"
 }
