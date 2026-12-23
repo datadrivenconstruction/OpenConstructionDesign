@@ -9,6 +9,7 @@ mod memory;
 mod paging;
 pub mod section;
 pub mod select;
+mod file;
 mod source;
 mod viewer;
 pub mod visible;
@@ -17,6 +18,7 @@ pub use ddc_render::{
     camera, caps, clip, glam, nav, pick, scene, style, tag_rgb, Aabb, Clip, HalfSpace, Hit, Inst,
     Instanced, Move, OrbitCamera, Pose, Ray, Scene, SceneMesh, Transition,
 };
+pub use file::ViewSource;
 pub use memory::MemorySource;
 pub use paging::*;
 pub use source::*;
