@@ -34,7 +34,7 @@ pub(super) fn shafts(ed: &Editor, level: i64) -> Vec<Part> {
         };
         let tag = super::room3d::volume_tag(SHAFT_RGB);
         let mut p = Part::new(Target::new(Cat::Ext(code), id), tag);
-        p.push(&mesh, ed.elevation);
+        p.push(&mesh, ed.scene_origin());
         if !p.is_empty() {
             out.push(p);
         }
@@ -62,7 +62,7 @@ pub(super) fn zones(ed: &Editor, level: i64) -> Vec<Part> {
             Target::new(Cat::Ext(code), id),
             ddc_render::tag_rgb(ZONE_RGB, false),
         );
-        p.push(&mesh, ed.elevation);
+        p.push(&mesh, ed.scene_origin());
         if !p.is_empty() {
             out.push(p);
         }

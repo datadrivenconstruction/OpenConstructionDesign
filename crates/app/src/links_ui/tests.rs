@@ -48,7 +48,7 @@ fn link_groups_are_grey_and_unselectable() {
         dz: 1.0,
         ..Default::default()
     };
-    let gs = source::place(&d.source, 1, &xf, 3.0);
+    let gs = source::place(&d.source, 1, &xf, crate::scene_origin::SceneOrigin::level(3.0));
     assert_eq!(gs.len(), 1);
     assert!(gs.iter().all(|g| g.own
         && g.proto.element == LINK_ELEMENT

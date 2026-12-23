@@ -8,6 +8,7 @@
 //! `ed.tool.link_walls` (`sync_snaps`). Loads run in a queue, no more than
 //! `max_loads()` in parallel; the link cache is the `<project>.links` folder next to the project (`cache`).
 
+use crate::scene_origin::SceneOrigin;
 use crate::ui_kit as kit;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
@@ -49,7 +50,7 @@ pub fn max_loads() -> usize {
 }
 
 /// Source placement: the link position and the host level elevation (f64 bits).
-type PlaceKey = (Transform, u64);
+type PlaceKey = (Transform, [u64; 3]);
 
 /// Links up to this many triangles are cut for the plan on the UI thread (well under 16 ms).
 const INLINE_PLAN_TRIS: usize = 20_000;
@@ -86,16 +87,16 @@ impl Loaded {
         }
     }
 
-    /// 3D groups of link `id` at placement `xf` from elevation `z0`; recomputation is matrices only.
-    fn groups(&self, id: i64, xf: &Transform, z0: f64) -> Arc<Vec<ddc_render::Instanced>> {
-        let k = (*xf, z0.to_bits());
+    /// 3D groups of link `id` at placement `xf` in the scene of `o`; recomputation is matrices only.
+    fn groups(&self, id: i64, xf: &Transform, o: SceneOrigin) -> Arc<Vec<ddc_render::Instanced>> {
+        let k = (*xf, o.key());
         let mut p = self.placed.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((pk, g)) = p.as_ref() {
             if *pk == k {
                 return g.clone();
             }
         }
-        let g = Arc::new(source::place(&self.data.source, id, xf, z0));
+        let g = Arc::new(source::place(&self.data.source, id, xf, o));
         *p = Some((k, g.clone()));
         g
     }
@@ -458,7 +459,7 @@ pub fn groups(st: &State, ed: &Editor) -> Vec<ddc_render::Instanced> {
     let mut out = vec![];
     for l in links.iter().filter(|l| l.visible) {
         if let Some(ld) = st.loaded.get(&l.id) {
-            out.extend(ld.groups(l.id, &l.xf, ed.elevation).iter().cloned());
+            out.extend(ld.groups(l.id, &l.xf, ed.scene_origin()).iter().cloned());
         }
     }
     out

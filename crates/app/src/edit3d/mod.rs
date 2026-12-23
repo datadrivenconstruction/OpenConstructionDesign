@@ -228,7 +228,7 @@ pub struct Edit3d {
     /// Scope last handed to the editor's interaction (`sync_scope`).
     ix_last: crate::interact::Scope,
     pub ru: bool,
-    grip_cache: Option<(u64, Target, Vec<Grip3>)>,
+    grip_cache: Option<((u64, [u64; 3]), Target, Vec<Grip3>)>,
     /// Targets of `scene3d` parts in the view scene (element `EXT_BASE + k`).
     ext: Vec<Target>,
     /// Scene part builds kept between frames (`scene3d::compose_with`).
@@ -459,12 +459,12 @@ impl Edit3d {
         };
         let t = *t;
         if let Some((rev, ct, g)) = &self.grip_cache {
-            if *rev == ed.revision && *ct == t {
+            if *rev == (ed.revision, ed.scene_origin().key()) && *ct == t {
                 return g.clone();
             }
         }
-        let g = grips::grips_of(&ed.model, ed.elevation, t);
-        self.grip_cache = Some((ed.revision, t, g.clone()));
+        let g = grips::grips_of(&ed.model, ed.scene_origin(), t);
+        self.grip_cache = Some(((ed.revision, ed.scene_origin().key()), t, g.clone()));
         g
     }
 }
@@ -1121,7 +1121,7 @@ impl Edit3d {
             over_handle |= resp.hovered() || resp.dragged();
             if resp.drag_started() && self.drag.is_none() {
                 // Alt / Shift held at the press pick the provider's other drag (e.g. weight)
-                let g = grips::variant(&ed.model, ed.elevation, g, mods.alt, mods.shift);
+                let g = grips::variant(&ed.model, ed.scene_origin(), g, mods.alt, mods.shift);
                 self.aim3 = Default::default();
                 self.drag = Some(Drag3::Grip {
                     to: g.pos,
@@ -1301,7 +1301,7 @@ impl Edit3d {
                         *to = p;
                     }
                 }
-                let pv = grips::preview(&ed.model, z0, g, *to);
+                let pv = grips::preview(&ed.model, ed.scene_origin(), g, *to);
                 *ok = pv.is_ok();
                 let col = if *ok { ov.preview } else { ov.error };
                 for l in pv.unwrap_or_default() {
@@ -2103,9 +2103,9 @@ impl Edit3d {
     }
 
     fn commit_grip(&mut self, ed: &mut Editor, g: Grip3, to: Vec3) {
-        let z0 = ed.elevation;
+        let origin = ed.scene_origin();
         let r = ed.run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| {
-            grips::apply(m, z0, &g, to)
+            grips::apply(m, origin, &g, to)
         })));
         if let Err(e) = r {
             ed.status = Some(self.err(&e));
@@ -2160,14 +2160,19 @@ pub fn aim_grip(ed: &Editor, g: &Grip3, p: Vec3, rad: f64, hold: &mut crate::ang
     let grips::Role3::Plan(pg) = &g.role else {
         return p;
     };
-    let at = ddc_geom::v2(f64::from(p.x), f64::from(p.y));
+    let o = ed.scene_origin();
+    let plan = |p: Vec3| {
+        let w = o.to_world(p);
+        ddc_geom::v2(w[0], w[1])
+    };
+    let at = plan(p);
     let on = snap
         .filter(|s| s.kind.plan_kind().is_some())
-        .map(|s| ddc_geom::v2(f64::from(s.p.x), f64::from(s.p.y)));
+        .map(|s| plan(s.p));
     let free = snap.is_none_or(|s| s.kind == SnapKind::Plane);
     let grid = if free { f64::from(step) } else { 0.0 };
     match crate::grips::aim_point(ed, pg, at, rad, hold, on, grid) {
-        Some(q) => Vec3::new(q.x as f32, q.y as f32, p.z),
+        Some(q) => o.at(q.x, q.y, p.z),
         None => p,
     }
 }
