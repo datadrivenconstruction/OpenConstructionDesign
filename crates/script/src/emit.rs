@@ -251,6 +251,17 @@ impl Builder {
         Ok(self.parts.len() - 1)
     }
 
+    /// The topography element, keyed like a part; `make` takes its slot.
+    pub fn terrain(&mut self, name: &str, make: impl FnOnce(u32) -> GeoOp) -> Result<(), String> {
+        check_name(name)?;
+        self.count()?;
+        let slot = self.ops.len() as u32;
+        self.push_op(Op::Geometry(make(slot)));
+        self.geo.push(crate::audit::geo_terrain());
+        self.parts.push(PartRec { name: name.to_string(), path: vec![], slot });
+        Ok(())
+    }
+
     /// Surface values of a material row (`material.set_surface`).
     pub fn material_surface(
         &mut self,

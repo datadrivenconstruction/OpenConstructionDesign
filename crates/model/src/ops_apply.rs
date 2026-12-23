@@ -858,8 +858,10 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
     let (mut solids, mut masses, mut freeforms) = (vec![], vec![], vec![]);
     let (mut panels, mut shells, mut lattices) = (vec![], vec![], vec![]);
     let (mut beams, mut braces) = (vec![], vec![]);
+    let mut terrains = vec![];
     for &(cat, id) in &all {
         match cat {
+            Cat::Topography => terrains.push(id),
             Cat::Beam => beams.push(id),
             Cat::Brace => braces.push(id),
             Cat::Wall => walls.push(id),
@@ -907,6 +909,9 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
     }
     for &id in &masses {
         m.delete_mass(id)?;
+    }
+    for &id in &terrains {
+        m.delete_toposolid(id)?;
     }
     // panel systems before their hosts: deleting a host takes its systems with it
     for &id in &panels {

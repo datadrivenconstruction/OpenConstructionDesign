@@ -8,7 +8,7 @@ use std::cell::Cell;
 use std::f64::consts::PI;
 
 use ddc_geom::member::{catalog, Shape as GShape};
-use ddc_ops::{BoolKind, Len, Profile, P2};
+use ddc_ops::{BoolKind, GeoOp, Len, Profile, TerrainPad, TerrainRegion, P2, P3};
 use mlua::{AppDataRefMut, FromLua, Function, Lua, Table, Value, Variadic};
 use serde_json::Value as J;
 
@@ -220,6 +220,7 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
         })?,
     )?;
     f("slab", lua.create_function(slab)?)?;
+    f("terrain", lua.create_function(terrain)?)?;
     f("material", lua.create_function(material)?)?;
     f(
         "parts",
@@ -868,6 +869,83 @@ fn slab(lua: &Lua, t: Option<Table>) -> LResult<PartH> {
     let c = outline.iter().fold(V3::new(0.0, 0.0, 0.0), |s, p| s.add(*p)).scale(1.0 / outline.len() as f64);
     let (a, b) = (V3::new(c.x, c.y, z - th), V3::new(c.x, c.y, z));
     Ok(PartH { idx, a, b, len: th })
+}
+
+const TERRAIN_USE: &str = "terrain: needs points with heights, e.g. terrain{points = {{0, 0, -3}, {40, 0, -3}, {40, 30, 2}, {0, 30, 2}}}";
+
+fn xyz(p: V3) -> P3 {
+    P3::m(p.x, p.y, p.z)
+}
+
+/// A list of plan points `{{x, y}, ...}`.
+fn plan_of(o: &crate::blocks::Opts, k: &'static str) -> LResult<Vec<P2>> {
+    Ok(o.points(k)?.unwrap_or_default().iter().map(|p| P2::m(p.x, p.y)).collect())
+}
+
+/// `terrain{points, breaklines, outline, regions, pads, thickness, material, name}`: the ground
+/// (hill, shore, pit, sea bed) as the topography element, with contours, sections, cut and fill.
+fn terrain(lua: &Lua, t: Option<Table>) -> LResult<()> {
+    let o = crate::blocks::Opts::new("terrain", t, lua)?;
+    let name = o.text("name", "Terrain")?;
+    let material = o.mat("material", "earth")?;
+    let thickness = o.len_in("thickness", 1.0, 0.01, 1000.0)?;
+    let Some(points) = o.points("points")? else {
+        return err(TERRAIN_USE);
+    };
+    let points: Vec<P3> = points.into_iter().map(xyz).collect();
+    let mut breaklines = vec![];
+    if let Some(bt) = o.table("breaklines")? {
+        for line in bt.sequence_values::<Table>() {
+            let line = line?
+                .sequence_values::<Value>()
+                .map(|p| crate::blocks::point("terrain", "breaklines", p?).map(xyz))
+                .collect::<LResult<Vec<P3>>>()?;
+            breaklines.push(line);
+        }
+    }
+    let boundary = plan_of(&o, "outline")?;
+    let mut regions = vec![];
+    if let Some(rt) = o.table("regions")? {
+        for r in rt.sequence_values::<Table>() {
+            let r = crate::blocks::Opts::new("terrain region", Some(r?), lua)?;
+            regions.push(TerrainRegion {
+                name: r.text("name", "Area")?,
+                material: r.mat("material", "grass")?,
+                outline: plan_of(&r, "outline")?,
+            });
+            r.done()?;
+        }
+    }
+    let mut pads = vec![];
+    if let Some(pt) = o.table("pads")? {
+        for p in pt.sequence_values::<Table>() {
+            let p = crate::blocks::Opts::new("terrain pad", Some(p?), lua)?;
+            pads.push(TerrainPad {
+                name: p.text("name", "Pad")?,
+                elevation: Len::m(p.len("z", 0.0)?),
+                slope: p.num("slope", 1.5, 0.0, 100.0)?,
+                thickness: Len::m(p.len_in("thickness", 0.0, 0.0, 100.0)?),
+                material: p.mat("material", "gravel")?,
+                outline: plan_of(&p, "outline")?,
+            });
+            p.done()?;
+        }
+    }
+    o.done()?;
+    let title = name.clone();
+    ok(builder(lua)?
+        .terrain(&title, move |slot| GeoOp::Terrain {
+            slot,
+            name,
+            material: Some(material),
+            thickness: Len::m(thickness),
+            points,
+            breaklines,
+            boundary,
+            regions,
+            pads,
+        })
+        .map_err(|e| format!("terrain: {e}")))
 }
 
 /// Deepest list of lists `group` follows; a list that holds itself would never end.

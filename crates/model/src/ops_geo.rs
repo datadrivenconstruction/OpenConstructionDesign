@@ -13,14 +13,14 @@ use ddc_geom::gsolid::{self, Frame as GFrame, Section as GSection};
 use ddc_geom::profile_cat::{self, PointList, ProfileSpec, Quantity};
 use ddc_geom::{v2, v3};
 use ddc_ops::{
-    BoolKind, Cat, ConvertTo as OpConvertTo, Form, Frame, GeoOp, Len, Path, Profile, Ref, Tool, P2,
+    BoolKind, Cat, ConvertTo as OpConvertTo, Form, Frame, GeoOp, Len, Path, Profile, Ref, Tool, P2, P3,
 };
 
 use super::{bad_ref, bad_value, level_row, resolve, resolve_as, row_exists, table, unsupported};
 use super::{Fail, Run, EPS};
 use crate::{
     BoolRequest, ConvertRequest, ConvertTo, GeoBuilt, GeoMeta, GeoReq, LoftReq, LoftSection,
-    MassSpec, Model, PathReq, ProfileReq, SolidSpec, SweepReq, VoidRequest,
+    MassSpec, Model, PadSpec, PathReq, ProfileReq, SolidSpec, SweepReq, TopoSpec, VoidRequest,
 };
 
 /// Chord sag for arcs of a profile turned into a mass ring, metres.
@@ -71,6 +71,7 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
             made(run, *slot, built);
             Ok(())
         }
+        GeoOp::Terrain { .. } => terrain(m, run, g),
         GeoOp::Boolean { kind, a, b, keep_tool } => boolean(m, run, *kind, a, b, *keep_tool),
         GeoOp::Void { host, form } => void(m, run, host, form),
         GeoOp::Paint { target, material } => paint(m, run, target, material),
@@ -88,6 +89,54 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
             super::ops_member::lower(m, run, g)
         }
     }
+}
+
+/// The topography element with its patches and pads. A pad or patch the surface cannot take
+/// refuses the op: a script must not lose it silently.
+fn terrain(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail> {
+    let GeoOp::Terrain { slot, name, material, thickness, points, breaklines, boundary, regions, pads } = g else {
+        return Err(bad_value("not a terrain"));
+    };
+    let xyz = |p: &P3| {
+        let [x, y, z] = p.to_m();
+        (x, y, z)
+    };
+    let plan = |r: &[P2]| -> Vec<(f64, f64)> {
+        r.iter()
+            .map(|p| {
+                let [x, y] = p.to_m();
+                (x, y)
+            })
+            .collect()
+    };
+    let id = m.add_toposolid(&TopoSpec {
+        name: name.clone(),
+        thickness: thickness.to_m(),
+        material: material.clone().filter(|m| !m.trim().is_empty()).unwrap_or_else(|| "earth".into()),
+        points: points.iter().map(xyz).collect(),
+        breaklines: breaklines.iter().map(|l| l.iter().map(xyz).collect()).collect(),
+        boundary: plan(boundary),
+    })?;
+    for r in regions {
+        m.add_topo_region(id, &r.name, &r.material, &plan(&r.outline))?;
+    }
+    for p in pads {
+        m.add_pad(&PadSpec {
+            topo: id,
+            name: p.name.clone(),
+            elevation: p.elevation.to_m(),
+            slope: p.slope,
+            thickness: p.thickness.to_m(),
+            material: p.material.clone(),
+            outline: plan(&p.outline),
+        })?;
+    }
+    let skipped = m.topo_built_shared(id)?.warnings.join("; ");
+    if !skipped.is_empty() {
+        return Err(bad_value(format!("terrain `{name}`: {skipped}")));
+    }
+    run.made(*slot, Cat::Topography, id);
+    Ok(())
 }
 
 /// The family a role names, loaded on first use: a marker body only, the part's own solid is
