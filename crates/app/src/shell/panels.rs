@@ -1228,6 +1228,7 @@ impl EditorApp {
         crate::params_ui::props(ui, &mut self.ed, ru);
         crate::fam_params_ui::props(ui, &mut self.ed, ru);
         crate::scope_ui::props(ui, &mut self.ed, ru);
+        crate::loads_ui::props(ui, &self.sh.cat, &mut self.ed);
         // whole-model totals only when nothing is selected: a selection shows its own figures
         if self.ed.selection.is_empty() {
             ui.add_space(8.0);

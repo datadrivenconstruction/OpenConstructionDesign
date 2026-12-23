@@ -1647,6 +1647,7 @@ impl PlanView {
         crate::range_layer::paint_plan(&painter, self.b.vis.range.as_deref(), &to_s, t);
         let wires = self.wires.get(ed);
         crate::wire_plan::paint_plan(&painter, &wires, &self.b.vis.gfx.paint.hidden_cats, &to_s, t);
+        crate::loads_ui::paint_plan(&painter, ed, &to_s);
         crate::wp_views::paint_plan(&painter, ed, rect, &to_s, &to_w, t);
         // order: layer elements, then labels, handles and the draft, so a label is never crossed by anything
         crate::tools::paint_layer(&painter, ed, t, &to_s);

@@ -44,6 +44,7 @@
 //!   set-pdf FILE      every sheet of the project in one PDF
 //!   sched-dump PREFIX every category schedule with rows as PREFIX_<category>.xlsx, .csv, .pdf and .tsv
 //!   import FILE [underlay]  a DXF or DWG into the project, or placed under the active level
+//!   loads-demo [form|window]  loads on the slabs and walls of the model, shown in the views; the slabs selected
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
 //!   drawing-set       the whole drawing set of the model, as the assistant's `create_drawing_set` builds it
 //!   doc-house         the sample house with services, footings and project data, for the text documents
@@ -132,6 +133,7 @@ const ACTIONS: &[&str] = &[
     "doc-demo",
     "doc-house",
     "office-demo",
+    "loads-demo",
     "import",
     "onboard",
     "density",
@@ -868,6 +870,7 @@ pub fn run(
                 let id = all.get(n.max(1) - 1).ok_or_else(|| err("no such sheet"))?.0;
                 crate::sheet_view::open(id);
             }
+            "loads-demo" => crate::loads_ui::demo(&mut app.ed, &s.arg).map_err(|e| err(&e))?,
             "office-demo" => {
                 let m = &mut app.ed.model;
                 ddc_io::sheets::dset_fixture::build_unmarked_into(m, 2).map_err(|e| err(&e.to_string()))?;

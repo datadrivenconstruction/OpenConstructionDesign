@@ -82,6 +82,7 @@ pub mod ctx_menu;
 pub mod data_ui;
 pub mod depth_ui;
 pub mod scope_ui;
+pub mod loads_ui;
 pub mod deliver;
 pub mod issues_ui;
 pub mod remarks;

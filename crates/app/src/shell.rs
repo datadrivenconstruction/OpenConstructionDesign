@@ -1469,6 +1469,7 @@ impl EditorApp {
         crate::drafting_view::window(self, ctx);
         crate::params_ui::window(ctx, &mut self.ed, &mut self.sh.toasts, ru);
         crate::scope_ui::window(ctx, &mut self.ed, ru);
+        crate::loads_ui::window(ctx, &self.sh.cat, &mut self.ed);
         crate::view_gfx_ui::frame(self, ctx);
         // the canvas scale chip opens the view's properties: they show with nothing selected
         if crate::view_props::take_open(ctx) {
