@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Cea mai mare distanță de la un cap la un perete înainte ca un colț să rămână neacoperit.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler - perete, minim",
  "gen.rule.fire.head_wall_min.desc": "Cea mai mică distanță de la un cap la un perete pentru ca jetul să nu fie blocat.",
+ "gen.rule.fire.head_gain_min.title": "Câștigul unei rețele de sprinklere mai dense",
+ "gen.rule.fire.head_gain_min.desc": "Cota din încăpere pe care o rețea mai densă trebuie s-o acopere în plus ca s-o înlocuiască pe cea mai bună, când rămâne un punct neacoperit.",
  "gen.rule.fire.head_drop.title": "Coborâre sprinkler",
  "gen.rule.fire.head_drop.desc": "Distanța unui cap pendent sub fața inferioară a planșeului.",
  "gen.rule.fire.density.title": "Densitate sprinklere",

@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Najveća udaljenost glave od zida prije nego kut ostane nepokriven.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler do zida, najmanje",
  "gen.rule.fire.head_wall_min.desc": "Najmanja udaljenost glave od zida da mlaz ne bude blokiran.",
+ "gen.rule.fire.head_gain_min.title": "Dobitak gušće mreže sprinklera",
+ "gen.rule.fire.head_gain_min.desc": "Udio prostorije koji gušća mreža mora dodatno pokriti da zamijeni najbolju, kada ostavlja nepokriveno mjesto.",
  "gen.rule.fire.head_drop.title": "Spust sprinklera",
  "gen.rule.fire.head_drop.desc": "Udaljenost viseće glave ispod donje strane ploče.",
  "gen.rule.fire.density.title": "Gustoća sprinklera",

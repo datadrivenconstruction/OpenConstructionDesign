@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Khoảng cách lớn nhất từ đầu phun đến tường trước khi để hở một góc.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler đến tường, tối thiểu",
  "gen.rule.fire.head_wall_min.desc": "Khoảng cách nhỏ nhất từ đầu phun đến tường để tia phun không bị chắn.",
+ "gen.rule.fire.head_gain_min.title": "Lợi ích của lưới sprinkler dày hơn",
+ "gen.rule.fire.head_gain_min.desc": "Phần diện tích phòng mà lưới dày hơn phải phủ thêm để thay lưới tốt nhất, khi vẫn còn chỗ chưa được phủ.",
  "gen.rule.fire.head_drop.title": "Độ rủ đầu phun sprinkler",
  "gen.rule.fire.head_drop.desc": "Khoảng cách của đầu phun treo dưới đáy sàn.",
  "gen.rule.fire.density.title": "Mật độ sprinkler",

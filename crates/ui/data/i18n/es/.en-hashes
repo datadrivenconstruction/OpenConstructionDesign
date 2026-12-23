@@ -1027,6 +1027,8 @@
 "gen.rule.fire.hazard.workshop.title": "73f37307",
 "gen.rule.fire.head_area.desc": "5c4c8443",
 "gen.rule.fire.head_area.title": "7bdc5190",
+"gen.rule.fire.head_gain_min.desc": "6a71c98f",
+"gen.rule.fire.head_gain_min.title": "4e075397",
 "gen.rule.fire.head_drop.desc": "f81769d5",
 "gen.rule.fire.head_drop.title": "2e8ab521",
 "gen.rule.fire.head_spacing.desc": "4ab43cf1",

@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Suurim kaugus peast seinani, enne kui nurk jääb katmata.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler seinast, vähim",
  "gen.rule.fire.head_wall_min.desc": "Vähim kaugus peast seinani, et pihustus ei jääks blokeerituks.",
+ "gen.rule.fire.head_gain_min.title": "Tihedama sprinklerivõrgu võit",
+ "gen.rule.fire.head_gain_min.desc": "Ruumi osa, mille võrra tihedam võrk peab rohkem katma, et asendada parim, kui mõni koht jääb katmata.",
  "gen.rule.fire.head_drop.title": "Sprinklerpea langus",
  "gen.rule.fire.head_drop.desc": "Allasuunatud pea kaugus vahelae alaküljest.",
  "gen.rule.fire.density.title": "Sprinklerite tihedus",

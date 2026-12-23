@@ -7,7 +7,7 @@
 //! circuit lines for the plans and cable traces in 3D derived from the circuits.
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::sync::OnceLock;
 
 use ddc_geom::ampacity::{self, Cable, Laying, Metal};
@@ -334,32 +334,114 @@ fn gives_off(c: &GCircuit) -> f64 {
     ampacity::loss(&cable(c.section, c.poles, c.use_ == CircuitUse::Feeder), amps)
 }
 
-/// Thickens the circuits their neighbours leave too thin, a section a step at a time: neighbours
-/// only get cooler as they get thicker, so this ends within as many rounds as there are sections.
-/// Leaves every circuit its groups; one no section holds is named by `size`.
+/// The cable holds its breaker beside `together`.
+fn holds(c: &GCircuit, section: f64, together: &[Together]) -> bool {
+    iz(section, c.poles, c.use_ == CircuitUse::Feeder, c.breaker, together).is_some_and(|i| i + 1e-9 >= c.breaker)
+}
+
+/// Thickens the circuits their neighbours leave too thin, a section a step at a time, also while
+/// no section holds yet: the neighbours cool as they grow. Then takes back the steps the cooled
+/// run no longer asks for, and trades those only a neighbour needs: no cable stays thicker than
+/// its own breaker asks. Leaves every circuit its groups; one no section holds is named by `size`.
 fn settle(runs: &Runs, out: &mut [GCircuit]) {
     for c in out.iter_mut() {
         let (min, feeder) = (min_section(c), c.use_ == CircuitUse::Feeder);
         c.section = section_holding(min, c.breaker, c.poles, feeder, &[]).unwrap_or(min);
     }
-    for _ in 0..=table().sections.len() {
+    grow(runs, out);
+    take_back(runs, out);
+    hand_over(runs, out);
+}
+
+/// A step up for every circuit its neighbours leave too thin, until none is left.
+fn grow(runs: &Runs, out: &mut [GCircuit]) {
+    loop {
         let watts: Vec<f64> = out.iter().map(gives_off).collect();
         for (c, t) in out.iter_mut().zip(runs.together(&watts)) {
             c.together = t;
         }
         let mut grown = false;
         for c in out.iter_mut() {
-            let feeder = c.use_ == CircuitUse::Feeder;
-            if iz(c.section, c.poles, feeder, c.breaker, &c.together).is_some_and(|i| i + 1e-9 >= c.breaker) {
-                continue;
-            }
-            let held = section_holding(c.section, c.breaker, c.poles, feeder, &c.together);
-            if let Some(s) = held.and(section_up(c.section)) {
+            if let Some(s) = section_up(c.section).filter(|_| !holds(c, c.section, &c.together)) {
                 c.section = s;
                 grown = true;
             }
         }
         if !grown {
+            break;
+        }
+    }
+}
+
+/// The next section below, if the circuit itself holds with it as its run now is.
+fn step_down(c: &GCircuit) -> Option<f64> {
+    let s = table().sections.iter().copied().rfind(|s| *s < c.section - 1e-9 && *s + 1e-9 >= min_section(c))?;
+    holds(c, s, &c.together).then_some(s)
+}
+
+/// A step `take_back` left only cools a neighbour: it goes, and the neighbour, warmer now, takes
+/// its own. A trade that leaves one too thin, or comes back to sizes seen, is undone and that
+/// circuit keeps its step.
+fn hand_over(runs: &Runs, out: &mut [GCircuit]) {
+    let sizes = |out: &[GCircuit]| out.iter().map(|c| c.section.to_bits()).collect::<Vec<_>>();
+    let mut seen = HashSet::from([sizes(out)]);
+    let mut kept = HashSet::new();
+    while !ddc_geom::cancel::requested() {
+        let Some((i, s)) = out.iter().enumerate().filter(|(i, _)| !kept.contains(i)).find_map(|(i, c)| Some((i, step_down(c)?))) else { break };
+        let was: Vec<(f64, Vec<Together>, bool)> = out.iter().map(|c| (c.section, c.together.clone(), holds(c, c.section, &c.together))).collect();
+        out[i].section = s;
+        grow(runs, out);
+        take_back(runs, out);
+        let worse = out.iter().zip(&was).any(|(c, w)| w.2 && !holds(c, c.section, &c.together));
+        if worse || !seen.insert(sizes(out)) {
+            for (c, (section, together, _)) in out.iter_mut().zip(was) {
+                (c.section, c.together) = (section, together);
+            }
+            kept.insert(i);
+        }
+    }
+}
+
+/// Takes back a section step of every circuit that holds with it, as long as all that held
+/// still do. A set that would break one is halved, so most steps cost one look at the runs.
+fn take_back(runs: &Runs, out: &mut [GCircuit]) {
+    let mut watts: Vec<f64> = out.iter().map(gives_off).collect();
+    loop {
+        let down = |(i, c): (usize, &GCircuit)| {
+            Some((i, step_down(c)?))
+        };
+        let mut sets: Vec<Vec<(usize, f64)>> = vec![out.iter().enumerate().filter_map(down).collect()];
+        let mut shrunk = false;
+        while let Some(mut set) = sets.pop() {
+            if ddc_geom::cancel::requested() {
+                return;
+            }
+            set.retain(|&(i, s)| holds(&out[i], s, &out[i].together));
+            if set.is_empty() {
+                continue;
+            }
+            let was: Vec<(f64, f64)> = set.iter().map(|&(i, _)| (out[i].section, watts[i])).collect();
+            for &(i, s) in &set {
+                out[i].section = s;
+                watts[i] = gives_off(&out[i]);
+            }
+            let together = runs.together(&watts);
+            if out.iter().zip(&together).all(|(o, t)| holds(o, o.section, t) || !holds(o, o.section, &o.together)) {
+                for (o, t) in out.iter_mut().zip(together) {
+                    o.together = t;
+                }
+                shrunk = true;
+                continue;
+            }
+            for (&(i, _), &(section, w)) in set.iter().zip(&was) {
+                (out[i].section, watts[i]) = (section, w);
+            }
+            if set.len() > 1 {
+                let rest = set.split_off(set.len() / 2);
+                sets.extend([rest, set]);
+            }
+        }
+        if !shrunk {
             break;
         }
     }
@@ -378,6 +460,12 @@ fn breaker_for(c: &GCircuit) -> (f64, Option<f64>) {
     let base = if light { rule("services.elec.breaker_light") } else if feeder { rule("services.elec.feeder_min_a") } else { rule("services.elec.breaker_other") };
     let need = base.max(design_current(c.poles, c.demand) / rule("services.elec.load_margin"));
     (need, breaker_at_least(need))
+}
+
+/// The breaker of `breaker_for`, past the list its largest.
+fn set_breaker(c: &mut GCircuit) {
+    let (need, breaker) = breaker_for(c);
+    c.breaker = breaker.unwrap_or(*table().breakers.last().unwrap_or(&need));
 }
 
 /// Devices of one room for one use, in the order served.
@@ -581,10 +669,7 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
             together: vec![],
         });
     }
-    for c in &mut out {
-        let (need, breaker) = breaker_for(c);
-        c.breaker = breaker.unwrap_or(*table().breakers.last().unwrap_or(&need));
-    }
+    out.iter_mut().for_each(set_breaker);
     let runs = share_runs(p, &out);
     settle(&runs, &mut out);
     // feeders first, from the main board down, so every board knows the drop up to it
@@ -863,6 +948,7 @@ mod tests {
             drop_total: 0.0,
             together: vec![],
         };
+        set_breaker(&mut c);
         let why = size(&mut c, false, 0.0);
         (c, why)
     }

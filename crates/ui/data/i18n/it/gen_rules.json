@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Distanza massima da un erogatore a un muro prima che un angolo resti scoperto.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler-muro, minima",
  "gen.rule.fire.head_wall_min.desc": "Distanza minima da un erogatore a un muro affinché lo spruzzo non sia ostacolato.",
+ "gen.rule.fire.head_gain_min.title": "Guadagno di una maglia di sprinkler più fitta",
+ "gen.rule.fire.head_gain_min.desc": "Quota del locale che una maglia più fitta deve coprire in più per sostituire la migliore, quando lascia un punto scoperto.",
  "gen.rule.fire.head_drop.title": "Discesa sprinkler",
  "gen.rule.fire.head_drop.desc": "Distanza di un erogatore pendente sotto l'intradosso del solaio.",
  "gen.rule.fire.density.title": "Densità sprinkler",
