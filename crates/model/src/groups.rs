@@ -1104,9 +1104,10 @@ impl Model {
                         p.omit(k, *key);
                     }
                     p.run(s)?;
-                    // a copy that has loads keeps them; `group_load_differences` names where they differ
+                    // only new members: what a person set or removed on a copy stays, and
+                    // `group_load_differences` names where copies differ
                     s.watermark(db, "load")?;
-                    crate::floor_loads::insert(db, &def.loads, &p.pairs())?;
+                    crate::floor_loads::insert(db, &def.loads, &p.new_pairs())?;
                     save_members(db, s, *other)?;
                     add_members(db, *other, &def, &p)?;
                     s.save(db, "group_inst", "id", *other)?;

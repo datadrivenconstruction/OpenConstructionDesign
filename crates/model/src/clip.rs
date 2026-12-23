@@ -2283,6 +2283,13 @@ impl<'a> Paster<'a> {
         self.map.iter().flat_map(|(t, m)| m.iter().map(move |(a, b)| (t.as_str(), *a, *b))).collect()
     }
 
+    /// `pairs` without the elements that were there before the paste.
+    pub(crate) fn new_pairs(&self) -> Vec<(&str, i64, i64)> {
+        let mut v = self.pairs();
+        v.retain(|p| !self.existing.contains(&(p.0.to_string(), p.1)));
+        v
+    }
+
     pub(crate) fn prefill(&mut self, t: &str, old: i64, new: i64) {
         self.map.entry(t.to_string()).or_default().insert(old, new);
         self.existing.insert((t.to_string(), old));
@@ -3320,13 +3327,8 @@ fn paste_in(
     p.lift_terrains()?;
     p.paste_mesh_materials()?;
     crate::groups::paste_instances(db, clip, &p, o)?;
-    if p.same_project {
-        crate::floor_loads::insert(db, &clip.loads, &p.pairs())?;
-    } else {
-        for l in &clip.loads {
-            p.report.skipped.push(("load".into(), l.1, "loads are not carried into another project".into()));
-        }
-    }
+    let left = crate::floor_loads::insert(db, &clip.loads, &p.pairs())?;
+    p.report.skipped.extend(left);
     Ok(p.report)
 }
 

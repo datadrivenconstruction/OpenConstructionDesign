@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 
 use rusqlite::types::Value;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension};
 use serde_json::Value as J;
 
 use crate::ops::Inv;
@@ -68,25 +68,30 @@ pub(crate) fn prune(db: &Connection) -> Result<Inv, Error> {
     Ok(inv)
 }
 
-/// A load as the clipboard carries it, so that it survives its element: table, element id, case,
-/// kind, frame, direction, value, group, locked, source, note.
-pub type ClipLoad = (String, i64, i64, String, String, String, String, Option<String>, i64, String, Option<String>);
+/// A load as the clipboard carries it, so that it survives its element: table, element id, load case
+/// (name, category), kind, frame, direction, value, group, locked, source, note. The case goes by
+/// name: an id means another case in another project.
+pub type ClipLoad =
+    (String, i64, (String, String), String, String, String, String, Option<String>, i64, String, Option<String>);
+
+/// Loads that could not be placed: table, old element id, why.
+pub(crate) type LeftOut = Vec<(String, i64, String)>;
 
 /// The loads of the elements `wanted` names, one entry per load and element.
 pub(crate) fn read(db: &Connection, wanted: impl Fn(&str, i64) -> bool) -> Result<Vec<ClipLoad>, Error> {
+    let sql = "SELECT c.name, c.category, l.kind, l.frame, l.dir, l.value, l.grp, l.locked, l.src, l.why \
+               FROM load l JOIN load_case c ON c.id=l.lcase WHERE l.id=?1";
     let mut out = vec![];
     for (id, target) in targets(db)? {
         for (_, table, n) in keys(&target).iter().filter_map(|k| host(k)) {
             if !wanted(table, n) {
                 continue;
             }
-            let sql = "SELECT lcase, kind, frame, dir, value, grp, locked, src, why FROM load WHERE id=?1";
-            out.push(db.query_row(sql, [id], |r| {
+            let row = db.query_row(sql, [id], |r| {
                 Ok((
                     table.to_string(),
                     n,
-                    r.get(0)?,
-                    r.get(1)?,
+                    (r.get(0)?, r.get(1)?),
                     r.get(2)?,
                     r.get(3)?,
                     r.get(4)?,
@@ -94,11 +99,18 @@ pub(crate) fn read(db: &Connection, wanted: impl Fn(&str, i64) -> bool) -> Resul
                     r.get(6)?,
                     r.get(7)?,
                     r.get(8)?,
+                    r.get(9)?,
                 ))
-            })?);
+            });
+            out.extend(row.optional()?);
         }
     }
     Ok(out)
+}
+
+fn case_id(db: &Connection, case: &(String, String)) -> Result<Option<i64>, Error> {
+    let sql = "SELECT id FROM load_case WHERE name=?1 AND category=?2 ORDER BY id LIMIT 1";
+    Ok(db.query_row(sql, [&case.0, &case.1], |r| r.get(0)).optional()?)
 }
 
 fn loaded(db: &Connection) -> Result<HashSet<(&'static str, i64)>, Error> {
@@ -106,30 +118,36 @@ fn loaded(db: &Connection) -> Result<HashSet<(&'static str, i64)>, Error> {
 }
 
 /// New elements get the loads of the ones they were made from; `pairs`: (table, old, new). An
-/// element that already has loads (a group copy updated in place) keeps its own.
-pub(crate) fn insert(db: &Connection, loads: &[ClipLoad], pairs: &[(&str, i64, i64)]) -> Result<(), Error> {
+/// element that already has loads keeps its own. A load whose case is not here is left out and named.
+pub(crate) fn insert(db: &Connection, loads: &[ClipLoad], pairs: &[(&str, i64, i64)]) -> Result<LeftOut, Error> {
     let had = loaded(db)?;
+    let mut left = vec![];
     for l in loads {
         let Some(&(prefix, table)) = HOSTS.iter().find(|h| h.1 == l.0) else { continue };
         for (_, _, new) in pairs.iter().filter(|p| p.0 == l.0 && p.1 == l.1) {
             if had.contains(&(table, *new)) {
                 continue;
             }
+            let Some(lcase) = case_id(db, &l.2)? else {
+                let why = format!("load case \"{}\" is not in this project: the load is left out", l.2 .0);
+                left.push(("load".to_string(), l.1, why));
+                continue;
+            };
             db.execute(
                 "INSERT INTO load(lcase, kind, target, frame, dir, value, grp, locked, src, why) \
-                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 \
-                 WHERE EXISTS (SELECT 1 FROM load_case WHERE id=?1)",
-                rusqlite::params![l.2, l.3, format!("{prefix}{new}"), l.4, l.5, l.6, l.7, l.8, l.9, l.10],
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                rusqlite::params![lcase, l.3, format!("{prefix}{new}"), l.4, l.5, l.6, l.7, l.8, l.9, l.10],
             )?;
         }
     }
-    Ok(())
+    Ok(left)
 }
 
 /// Copies of elements get copies of their loads.
 pub(crate) fn copy(db: &Connection, pairs: &[(&str, i64, i64)]) -> Result<(), Error> {
     let loads = read(db, |t, i| pairs.iter().any(|p| p.0 == t && p.1 == i))?;
-    insert(db, &loads, pairs)
+    insert(db, &loads, pairs)?;
+    Ok(())
 }
 
 /// What a new copy of group `group` starts with, by definition key: the loads of the first copy that
@@ -173,7 +191,7 @@ impl Model {
             let mut v: Vec<String> = all
                 .iter()
                 .filter(|l| l.0 == kind && l.1 == id)
-                .map(|l| format!("{} {} {} {} {}", l.2, l.3, l.4, l.5, l.6))
+                .map(|l| format!("{:?} {} {} {} {}", l.2, l.3, l.4, l.5, l.6))
                 .collect();
             v.sort();
             v
@@ -191,6 +209,17 @@ impl Model {
                     }
                 }
                 _ => first = Some(r),
+            }
+        }
+        let sql = "SELECT name, def FROM el_group g WHERE EXISTS (SELECT 1 FROM group_inst i WHERE i.grp=g.id)";
+        let mut st = self.db.prepare(sql)?;
+        let defs: Vec<(String, String)> =
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        for (name, text) in defs {
+            for l in crate::clip::Clip::from_text(&text).map_or(vec![], |c| c.loads) {
+                if case_id(&self.db, &l.2)?.is_none() {
+                    out.push(format!("group {name}: its load case \"{}\" is not in this project, left out", l.2 .0));
+                }
             }
         }
         Ok(out)
@@ -243,12 +272,11 @@ pub(crate) fn split(db: &Connection, table: &str, old: i64, new: i64, t: f64, le
     // `t` and `len` come in plan; stations of loads run along the member
     let (mut t, mut len) = (t, len);
     if matches!(table, "beam" | "brace") {
-        let sql = format!("SELECT ax, ay, az, bx, by, bz FROM {table} WHERE id=?1");
-        let p: [f64; 6] =
-            db.query_row(&sql, [old], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?]))?;
-        let plan = (p[3] - p[0]).hypot(p[4] - p[1]);
-        if plan > 1e-9 {
-            let along = plan.hypot(p[5] - p[2]) / plan;
+        let sql = format!("SELECT bz - az FROM {table} WHERE id=?1");
+        let rise: f64 = db.query_row(&sql, [old], |r| r.get(0))?;
+        if len > 1e-9 {
+            // `len` is the plan length, of the arc too
+            let along = len.hypot(rise) / len;
             (t, len) = (t * along, len * along);
         }
     }
@@ -702,5 +730,61 @@ mod tests {
         // 72 on the source, 108 by hand on the copy, 64 on the wall and the beam
         assert!((total(&m) - 244_000.0).abs() < 1.0, "updated: {}", total(&m));
         assert_eq!(m.group_load_differences().unwrap().len(), 1);
+        // removed by hand on the copy: an update does not bring it back
+        let by_hand = m.loads(None).unwrap().into_iter().find(|l| l.value["p"] == 3000.0).unwrap();
+        m.delete_load(by_hand.id, "manual").unwrap();
+        m.group_finish_edit(inst, &[], &[]).unwrap();
+        assert!((total(&m) - 136_000.0).abs() < 1.0, "removed: {}", total(&m));
+        assert_eq!(m.group_load_differences().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn in_another_project_a_load_finds_its_case_by_name_or_is_named() {
+        let (mut m, slab, ..) = four_loads();
+        let clip = m.clip_copy(&[("slab", slab)]).unwrap();
+        let case = m.load_cases().unwrap()[0].clone();
+        for (name, want) in [("Other", 0.0), (case.name.as_str(), 72_000.0)] {
+            let mut to = Model::open(":memory:").unwrap();
+            let level = to.add_level("A", 0.0).unwrap();
+            // the first case takes the id the source load was in
+            to.add_load_case(&LoadCase { name: "First".into(), ..case.clone() }).unwrap();
+            to.add_load_case(&LoadCase { name: name.into(), ..case.clone() }).unwrap();
+            let o = PasteOpts { dx: 0.0, dy: 0.0, level: PlaceLevel::Base(level) };
+            let report = to.clip_paste(&Clip::from_text(&clip.to_text()).unwrap(), &o).unwrap();
+            assert!((total(&to) - want).abs() < 1.0, "{name}: {}", total(&to));
+            assert_eq!(report.skipped.iter().filter(|s| s.0 == "load").count(), usize::from(want == 0.0));
+        }
+    }
+
+    #[test]
+    fn a_sloped_arc_beam_is_cut_along_the_arc() {
+        let (mut m, ..) = four_loads();
+        let l0 = m.level_list().unwrap()[0].0;
+        let bt = m.add_member_type("A", &MemberShape::Rect { b: 0.2, h: 0.3 }, "Concrete").unwrap();
+        let spec = BeamSpec {
+            level: l0,
+            member_type: bt,
+            a: (0.0, 30.0, 0.0),
+            b: (4.0, 30.0, 4.0),
+            bulge: 1.0,
+            yjust: Default::default(),
+            zjust: Default::default(),
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: BeamJoin::None,
+            join_end: BeamJoin::None,
+            top_level: None,
+        };
+        let beam = m.add_beam(&spec).unwrap();
+        let first = m.loads(None).unwrap()[0].clone();
+        let value = serde_json::json!({"f": 5000.0, "x": 5.0});
+        m.add_load(&Load { kind: "point".into(), target: format!("m:beam:{beam}"), value, ..first }).unwrap();
+        m.divide_line("beam", beam, 2).unwrap();
+        // half a circle of radius 2 in plan, 4 m up
+        let half = (2.0 * std::f64::consts::PI).hypot(4.0) / 2.0;
+        let point = m.loads(None).unwrap().into_iter().find(|l| l.kind == "point").unwrap();
+        assert_ne!(point.target, format!("m:beam:{beam}"));
+        assert!((point.value["x"].as_f64().unwrap() - (5.0 - half)).abs() < 1e-6, "{}", point.value);
     }
 }
