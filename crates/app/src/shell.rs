@@ -483,7 +483,16 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
         rs.adapter.get_info().backend != wgpu::Backend::Gl,
     );
     r.set_adapter(&rs.adapter.get_info());
+    r.set_placement_cull(&rs.device, Some(rs.adapter.get_downlevel_capabilities().flags));
     rs.renderer.write().callback_resources.insert(r);
+}
+
+/// Draws every placement again (`gfx::present_path_only`).
+#[cfg(feature = "gui")]
+pub fn placement_cull_off(rs: &RenderState) {
+    if let Some(r) = rs.renderer.write().callback_resources.get_mut::<Renderer>() {
+        r.set_placement_cull(&rs.device, None);
+    }
 }
 
 /// Sample count of the pass `rs` paints into: offscreen states always multisample, the window

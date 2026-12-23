@@ -614,6 +614,12 @@ mod tests {
         fx: Option<crate::graphics::FrameFx>,
         /// Daylight of realistic frames, painted behind the model.
         sky: Option<crate::style::SkyPreset>,
+        /// Section box, its turn and the free plane of every view.
+        cut: (Option<Aabb>, f32, Option<crate::HalfSpace>),
+        /// Category coverage (`None`: all shown).
+        cats: Option<[f32; 16]>,
+        /// All views recorded into one submission, as the window does on a split's first frame.
+        together: bool,
         _soft: Option<crate::soft_device::Hold>,
     }
 
@@ -669,12 +675,13 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, _soft: soft })
+                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, cut: (None, 0.0, None), cats: None, together: false, _soft: soft })
             })
         }
 
         /// One app frame: the image of every view, RGBA rows.
         fn frame(&mut self, cams: &[OrbitCamera]) -> Vec<Vec<u8>> {
+            let mut enc = self.device.create_command_encoder(&Default::default());
             for (i, cam) in cams.iter().enumerate() {
                 let (w, h) = self.sizes.get(i).copied().unwrap_or(self.size);
                 let aspect = w as f32 / h as f32;
@@ -684,10 +691,17 @@ mod tests {
                 if let Some(p) = self.sky {
                     u = u.with_sky_preset(p).with_painted_sky(true);
                 }
-                let mut enc = self.device.create_command_encoder(&Default::default());
+                u = u.with_clip(self.cut.0).with_cut(self.cut.1, self.cut.2);
+                if let Some(c) = &self.cats {
+                    u = u.with_categories(c);
+                }
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
-                self.queue.submit([enc.finish()]);
+                if !self.together {
+                    let done = std::mem::replace(&mut enc, self.device.create_command_encoder(&Default::default()));
+                    self.queue.submit([done.finish()]);
+                }
             }
+            self.queue.submit([enc.finish()]);
             let (w, h) = self.size;
             let row = padded_row(w, 4);
             let bufs: Vec<wgpu::Buffer> = (0..cams.len())
@@ -761,6 +775,162 @@ mod tests {
         let pic = unpadded(&buf, (96, 3), 4);
         assert_eq!(pic.len(), 96 * 3 * 4);
         assert!(pic.chunks(384).zip(1u8..).all(|(r, v)| r.iter().all(|&b| b == v)), "a row holds padding");
+    }
+
+    /// A wall, and 1000 placed boxes behind it with their upper rows showing over its top.
+    fn boxes_behind_a_wall() -> Scene {
+        let block = |element, tag, a: [f32; 3], b: [f32; 3]| SceneMesh {
+            element,
+            tag,
+            positions: (0..8usize).map(|k| [[a, b][k & 1][0], [a, b][k >> 1 & 1][1], [a, b][k >> 2 & 1][2]]).collect(),
+            triangles: vec![
+                [0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4],
+                [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5],
+            ],
+        };
+        let inst: Vec<crate::chunks::Inst> = (0..1000u32)
+            .map(|i| crate::chunks::Inst {
+                m: glam::Mat4::from_translation(Vec3::new(
+                    -8.0 + (i % 10) as f32 * 1.6,
+                    2.0 + (i / 10 % 10) as f32 * 1.7,
+                    (i / 100) as f32 * 0.75,
+                )),
+                element: 100 + i,
+            })
+            .collect();
+        let boxes = crate::chunks::Instanced::new(1, std::sync::Arc::new(block(0, 0, [0.; 3], [0.8, 0.8, 0.5])), inst);
+        Scene::new(vec![block(1, 0, [-10., 0., 0.], [10., 0.3, 5.5])]).with_instanced(vec![boxes])
+    }
+
+    /// The renderer with placement culling draws the pictures it draws without, in one view and in
+    /// two of different size, also in the very frame a camera steps aside; the views keep their
+    /// own depth pyramids, and frames that do not test against depth make none.
+    #[test]
+    fn placement_culling_leaves_the_pictures_as_they_are() {
+        let s = boxes_behind_a_wall();
+        let cam = |yaw: f32| OrbitCamera {
+            target: Vec3::new(0., 4., 2.5),
+            yaw,
+            pitch: 0.1,
+            distance: 24.0,
+            scene_radius: 20.0,
+            ..Default::default()
+        };
+        // in front of the wall, and past its end
+        let (front, side) = (cam(-std::f32::consts::FRAC_PI_2), cam(-0.5));
+        for n in [1usize, 2] {
+            let make = |culled: bool, occlusion: bool| {
+                let mut v = Views::new(&s, n, (128, 96)).ok()?;
+                v.sizes = vec![(128, 96), (80, 112)];
+                // without the snapshot of earlier frames: only the placement culling tests against depth
+                (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (occlusion, 0);
+                if culled {
+                    v.r.set_placement_cull(&v.device, Some(wgpu::DownlevelFlags::all()));
+                }
+                Some(v)
+            };
+            let (Some(mut plain), Some(mut culled)) = (make(false, true), make(true, true)) else {
+                return eprintln!("offscreen skipped: no adapter");
+            };
+            if culled.r.chunks.cull_engine().is_none() {
+                return eprintln!("placement culling skipped: the device takes the CPU path");
+            }
+            let same = |plain: &mut Views, culled: &mut Views, cams: &[OrbitCamera], what: &str| {
+                let (a, b) = (plain.frame(cams), culled.frame(cams));
+                for (i, (a, b)) in a.iter().zip(&b).enumerate() {
+                    assert_eq!(diff(a, b), 0, "{n} views, view {i}, {what}");
+                }
+            };
+            let start = [front.clone(), side.clone()];
+            for k in 0..crate::perf::LADDER + 3 {
+                same(&mut plain, &mut culled, &start[..n], &format!("frame {k}"));
+            }
+            // turned a little: drawn again, with what the last frame saw as the early list
+            let mut turned = start.clone();
+            turned.iter_mut().for_each(|c| c.orbit(1.0, 0.0));
+            same(&mut plain, &mut culled, &turned[..n], "turned");
+            turned.iter_mut().for_each(|c| c.orbit(1.0, 0.0));
+            same(&mut plain, &mut culled, &turned[..n], "turned on");
+            let made = culled.r.chunks.cull_engine().map(|g| g.pyramids_made());
+            assert_eq!(made, Some(n as u64), "a pyramid per view, made once");
+            if n == 1 {
+                let count = |v: &Views| -> u32 {
+                    let of = |i| v.r.chunks.placement_counts(&v.device, &v.queue, i);
+                    (0..1100).filter_map(of).map(|(early, late)| early + late).sum()
+                };
+                let drawn = count(&culled);
+                assert!(drawn > 0 && drawn < 700, "{drawn} of 1000 placements drawn, most stand behind the wall");
+            }
+            let swapped = [side.clone(), front.clone()];
+            same(&mut plain, &mut culled, &swapped[..n], "stepped aside");
+            same(&mut plain, &mut culled, &swapped[..n], "the frame after");
+
+            // fresh renderers: both start from rest
+            let (Some(mut plain), Some(mut flat)) = (make(false, false), make(true, false)) else { return };
+            for k in 0..3 {
+                same(&mut plain, &mut flat, &start[..n], &format!("without depth test, frame {k}"));
+            }
+            let bytes = flat.r.chunks.cull_engine().map(|g| (g.pyramids_made(), g.pyramid_bytes()));
+            assert_eq!(bytes, Some((0, 0)), "no pyramid without the depth test");
+        }
+    }
+
+    /// Culled and unculled pictures agree over many cameras (perspective, orthographic, from
+    /// inside the boxes), section boxes and planes, a selection and a hidden category, on the GPU
+    /// and on the CPU path, also with both views recorded into one submission.
+    #[test]
+    fn placement_culling_hides_nothing_over_cameras_cuts_and_views() {
+        let s = boxes_behind_a_wall();
+        let cam = |k: u32| OrbitCamera {
+            target: Vec3::new(0., [4.0, 10.0, 0.5][k as usize % 3], 2.5),
+            yaw: k as f32 * 0.53,
+            pitch: [0.05, 0.5, 1.35, -0.2][k as usize % 4],
+            distance: [3.0, 14.0, 26.0, 60.0, 9.0][k as usize % 5],
+            scene_radius: 20.0,
+            ortho: k % 7 >= 4,
+            ..Default::default()
+        };
+        let part = Aabb { min: Vec3::new(-5.0, -1.0, -1.0), max: Vec3::new(5.0, 9.0, 3.0) };
+        let plane = crate::HalfSpace { n: Vec3::new(0.6, -0.8, 0.0), d: -2.0 };
+        let cuts = [(None, 0.0, None), (Some(part), 0.0, None), (Some(part), 0.7, None), (None, 0.0, Some(plane))];
+        for down in [wgpu::DownlevelFlags::all(), wgpu::DownlevelFlags::empty()] {
+            for together in [false, true] {
+                let make = |culled: bool| {
+                    let mut v = Views::new(&s, 2, (128, 96)).ok()?;
+                    (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (true, 0);
+                    v.together = together;
+                    if culled {
+                        v.r.set_placement_cull(&v.device, Some(down));
+                    }
+                    Some(v)
+                };
+                let (Some(mut plain), Some(mut culled)) = (make(false), make(true)) else {
+                    return eprintln!("offscreen skipped: no adapter");
+                };
+                for k in 0..24u32 {
+                    let cut = cuts[(k / 3) as usize % cuts.len()];
+                    let selected: std::sync::Arc<[(u32, u32)]> =
+                        if k % 5 == 3 { std::sync::Arc::from([(100, 140), (700, 720)]) } else { std::sync::Arc::from([]) };
+                    let mut cats = [1.0f32; 16];
+                    cats[0] = f32::from(u8::from(k % 11 != 7));
+                    for v in [&mut plain, &mut culled] {
+                        v.cut = cut;
+                        v.cats = Some(cats);
+                        v.r.set_selection(selected.clone());
+                    }
+                    // two cameras near each other, then one far away: lists carried over and replaced
+                    let cams = [cam(k), cam(k + 17)];
+                    for pass in 0..2 {
+                        let mut at = cams.clone();
+                        at.iter_mut().for_each(|c| c.orbit(3.0 * pass as f32, 0.0));
+                        let (a, b) = (plain.frame(&at), culled.frame(&at));
+                        for (i, (a, b)) in a.iter().zip(&b).enumerate() {
+                            assert_eq!(diff(a, b), 0, "{down:?} together {together}, camera {k}.{pass}, view {i}");
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// Three quads, elements 1, 3, 5, along x.

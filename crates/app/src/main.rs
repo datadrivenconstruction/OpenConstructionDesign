@@ -524,6 +524,7 @@ fn main() -> Result<(), String> {
             guarded: guard.is_some(),
         };
         let lost2 = gfx::LostFlag::default();
+        let present_only = gfx::present_path_only(a.safe, rung, resets);
         // the first project's default names follow the language the window will open in
         ddc_app::set_ui_lang(ddc_app::prefs::Prefs::load().startup_lang(
             &std::env::args().collect::<Vec<_>>(),
@@ -553,6 +554,9 @@ fn main() -> Result<(), String> {
                     app.view.gfx.safe = rung > 0;
                     app.view.gfx.crashed = crashed;
                     app.view.gfx.why = why_key.to_string();
+                    if present_only {
+                        shell::placement_cull_off(&rs);
+                    }
                     let lost = Some((lost2, loss));
                     *w = Some(Window(app, None, 0, guard, lost));
                 });
