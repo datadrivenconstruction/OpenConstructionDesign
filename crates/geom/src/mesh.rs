@@ -415,4 +415,51 @@ mod tests {
         // Edge (2,3) touches only at the shared endpoint.
         assert!(!edge_blocks(0, 2, 2, 3, &pt));
     }
+
+    #[test]
+    fn slab_with_holes_next_to_its_edges_and_each_other() {
+        // 1 mm from two edges, 1 mm from each other, a slot and a needle
+        let holes = vec![
+            sq(0.001, 0.001, 1.0),
+            sq(1.002, 0.001, 1.0),
+            sq(8.999, 4.999, 1.0),
+            vec![v2(3., 3.), v2(9.9, 3.), v2(9.9, 3.001), v2(3., 3.001)],
+        ];
+        let cut = 3.0 + 6.9 * 0.001;
+        for (turn, shift) in [
+            (0.0, v2(0., 0.)),
+            (0.3019, v2(0., 0.)),
+            (2.2, v2(912.5, -440.25)),
+        ] {
+            let (s, c) = f64::sin_cos(turn);
+            let at = |r: &[V2]| -> Vec<V2> {
+                r.iter()
+                    .map(|p| v2(p.x * c - p.y * s, p.x * s + p.y * c) + shift)
+                    .collect()
+            };
+            let outer = [v2(0., 0.), v2(10., 0.), v2(10., 6.), v2(0., 6.)];
+            let p = Profile::new(
+                at(&outer),
+                holes.iter().map(|h| at(h)).collect(),
+                Tol::default(),
+            )
+            .unwrap();
+            let m = Solid::extrude(&p, 0.3, Tol::default())
+                .triangulate()
+                .unwrap();
+            assert!(m.is_watertight(), "turn {turn}");
+            let o = m.positions[0];
+            let got: f64 = m
+                .triangles
+                .iter()
+                .map(|k| {
+                    let [a, b, c] = k.map(|i| m.positions[i as usize] - o);
+                    a.dot(b.cross(c))
+                })
+                .sum::<f64>()
+                / 6.0;
+            let want = (60.0 - cut) * 0.3;
+            assert!((got - want).abs() < 1e-7, "turn {turn}: {got} vs {want}");
+        }
+    }
 }

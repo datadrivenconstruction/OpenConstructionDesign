@@ -1483,6 +1483,29 @@ fn variants(c: &Case, base: &Roof, out: &mut Vec<String>) {
     }
 }
 
+/// The roof as a body 0.2 thick (measured vertically to the slope): closed, its volume area x t.
+fn check_body(roof: &Roof, out: &mut Vec<String>) {
+    let m = roof.mesh(0.2);
+    if !m.is_watertight() {
+        out.push("BODY is not closed".into());
+        return;
+    }
+    let want = roof.quantities().area * 0.2;
+    let o = m.positions.first().copied().unwrap_or_default();
+    let got: f64 = m
+        .triangles
+        .iter()
+        .map(|k| {
+            let [a, b, c] = k.map(|i| m.positions[i as usize] - o);
+            a.dot(b.cross(c))
+        })
+        .sum::<f64>()
+        / 6.0;
+    if (got - want).abs() > 1e-4 * want {
+        out.push(format!("BODY volume {got} vs {want}"));
+    }
+}
+
 fn json(c: &Case, roof: &Roof) -> String {
     let ring: Vec<String> = c
         .ring
@@ -1526,6 +1549,7 @@ fn judge(c: &Case) -> Vec<String> {
             let r = catch_unwind(AssertUnwindSafe(|| {
                 let mut o = vec![];
                 check_roof(c, &roof, &mut o);
+                check_body(&roof, &mut o);
                 check_walls(c, &roof, &mut o);
                 variants(c, &roof, &mut o);
                 o

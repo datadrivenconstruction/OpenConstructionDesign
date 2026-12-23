@@ -694,3 +694,54 @@ fn edge_ids_survive_vertex_insertion() {
     );
     assert!(p1.n.dot(p2.n) > 1.0 - 1e-9 && (p1.w - p2.w).abs() < 1e-9);
 }
+
+#[test]
+fn fillets_of_sharp_blunt_and_inner_corners_take_the_exact_section() {
+    // plan corners of 30, 150, 90 and (inner) 270 degrees
+    let sharp = [v2(4., 4.0 / 3f64.sqrt()), v2(0., 0.), v2(4., 0.)];
+    let blunt = [
+        v2(0., 0.),
+        v2(3., 0.),
+        v2(3. + 1.5 * 3f64.sqrt(), 1.5),
+        v2(0., 1.5),
+    ];
+    let ell = [
+        v2(0., 0.),
+        v2(3., 0.),
+        v2(3., 1.),
+        v2(1., 1.),
+        v2(1., 3.),
+        v2(0., 3.),
+    ];
+    let cases: [(&[_], u32, f64, f64); 3] = [
+        (&sharp, 0, PI / 6.0, -1.0),
+        (&blunt, 0, 5.0 * PI / 6.0, -1.0),
+        (&ell, 2, PI / 2.0, 1.0),
+    ];
+    for (ring, at, phi, sign) in cases {
+        for (height, turn) in [(2.0, 0.0), (2.0, 0.3019), (0.01, 2.2), (60.0, 4.066)] {
+            let (s, c) = f64::sin_cos(turn);
+            let ring: Vec<_> = ring
+                .iter()
+                .map(|p| v2(p.x * c - p.y * s + 7.5, p.x * s + p.y * c - 3.25))
+                .collect();
+            let b = extrude(&ring, 0.5, height);
+            // vertex `at + 1` lies between the sides of edges `at` and `at + 1`
+            let e = edge_between(&b, 2 + at, 3 + at, 1e-7).unwrap();
+            assert_eq!(e.concave(), sign > 0.0);
+            let (r, seg) = (0.2, 12);
+            let f = fillet(&b, &e, r, seg, 90, T).unwrap();
+            closed(&f);
+            let sweep = PI - phi;
+            let section =
+                r * r / (phi / 2.0).tan() - 0.5 * seg as f64 * r * r * (sweep / seg as f64).sin();
+            let want = b.volume() + sign * section * height;
+            assert!(
+                (f.volume() - want).abs() < 1e-7 * want.max(1.0),
+                "corner {at} of {}, height {height}, turn {turn}: {} vs {want}",
+                ring.len(),
+                f.volume()
+            );
+        }
+    }
+}

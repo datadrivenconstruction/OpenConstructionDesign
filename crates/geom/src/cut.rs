@@ -930,4 +930,109 @@ mod tests {
         assert!((v - 10_000.0 * (3.6 - 0.378 - 0.336)).abs() < 1e-6);
         assert!(ms < 1000.0);
     }
+
+    /// Volume of all layer bodies with the walls mirrored, turned and moved; openings keep their places.
+    fn placed(walls: &[Strip], ops: &[Vec<Opening>], mirror: bool, turn: f64, shift: V2) -> f64 {
+        let at = |p: V2| {
+            let p = if mirror { v2(-p.x, p.y) } else { p };
+            let (s, c) = turn.sin_cos();
+            v2(p.x * c - p.y * s, p.x * s + p.y * c) + shift
+        };
+        let walls: Vec<Strip> = walls
+            .iter()
+            .map(|w| Strip {
+                a: at(w.a),
+                b: at(w.b),
+                ..w.clone()
+            })
+            .collect();
+        let tol = Tol::default();
+        let j = join(&walls, tol).unwrap();
+        let fps: Vec<_> = walls
+            .iter()
+            .enumerate()
+            .map(|(i, s)| layer_footprints(s, &j.pieces[i], i, tol).unwrap())
+            .collect();
+        let cuts = cut_walls(&walls, &fps, ops, &[], &[], tol);
+        assert_eq!(cuts.errors().count(), 0);
+        let mut v = 0.0;
+        for b in cuts.walls.iter().flatten().flatten() {
+            let b = b.as_ref().unwrap();
+            assert!(b.mesh.is_watertight() && manifold(&b.mesh));
+            // about one of its own points: far from the origin the plain sum loses digits
+            let o = b.mesh.positions.first().copied().unwrap_or_default();
+            let own: f64 = b
+                .mesh
+                .triangles
+                .iter()
+                .map(|t| {
+                    let [p, q, r] = t.map(|i| b.mesh.positions[i as usize] - o);
+                    p.dot(q.cross(r))
+                })
+                .sum::<f64>()
+                / 6.0;
+            assert!((own - b.volume).abs() < 1e-6, "mesh {own} vs {}", b.volume);
+            v += b.volume;
+        }
+        v
+    }
+
+    #[test]
+    fn openings_near_corners_and_each_other_remove_exact_volumes() {
+        // a 6 x 4 room, walls 0.2 thick and 3 high: 12 m3
+        let none = || vec![vec![], vec![], vec![], vec![]];
+        let with = |w0: Vec<Opening>, w3: Vec<Opening>| {
+            let mut o = none();
+            (o[0], o[3]) = (w0, w3);
+            o
+        };
+        let cases = [
+            // both walls open right at their common corner: the corner square is taken once
+            (
+                with(vec![op(0.0, 0.9, 0.0, 2.1)], vec![op(3.0, 1.0, 0.0, 1.5)]),
+                0.2 * (0.9 * 2.1 + 1.0 * 1.5) - 0.1 * 0.1 * 1.5,
+            ),
+            // 1 mm short of the corner and half a millimetre apart
+            (
+                with(
+                    vec![op(0.001, 0.9, 0.0, 2.1), op(0.9015, 0.5, 0.0, 2.1)],
+                    vec![],
+                ),
+                0.2 * 1.4 * 2.1,
+            ),
+            // overlapping, and a light over a door sharing its edge
+            (
+                with(vec![op(1.0, 1.0, 0.0, 2.0), op(1.5, 1.0, 1.0, 1.5)], vec![]),
+                0.2 * (2.0 + 1.5 - 0.5),
+            ),
+            (
+                with(vec![op(2.0, 0.9, 0.0, 2.1), op(2.0, 0.9, 2.1, 0.5)], vec![]),
+                0.2 * 0.9 * 2.6,
+            ),
+            // as high as the wall, and a slit
+            (
+                with(
+                    vec![op(0.5, 1.0, 0.0, 3.0), op(4.0, 0.001, 0.2, 2.0)],
+                    vec![],
+                ),
+                0.2 * (3.0 + 0.002),
+            ),
+        ];
+        let room = room(0.2);
+        for (k, (ops, removed)) in cases.iter().enumerate() {
+            for (mirror, turn, shift) in [
+                (false, 0.0, v2(0., 0.)),
+                (false, 0.3019, v2(0., 0.)),
+                (true, 2.2, v2(-37.5, 11.25)),
+                (false, 4.066, v2(1234.5, -987.25)),
+            ] {
+                let got = placed(&room, ops, mirror, turn, shift);
+                assert!(
+                    (got - (12.0 - removed)).abs() < 1e-6,
+                    "case {k}, mirror {mirror}, turn {turn}: {got} vs {}",
+                    12.0 - removed
+                );
+            }
+        }
+    }
 }

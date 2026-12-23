@@ -1075,4 +1075,63 @@ mod tests {
             .iter()
             .all(|m| m.is_watertight() && m.volume() > 0.0));
     }
+
+    #[test]
+    fn flights_and_landings_are_closed_and_weigh_their_profile() {
+        let shapes = [
+            Shape::Straight,
+            Shape::L { left: true, first: None },
+            Shape::L { left: false, first: Some(2) },
+            Shape::U { left: true, first: Some(15), gap: 0.0 },
+            Shape::U { left: false, first: None, gap: 0.001 },
+        ];
+        for shape in shapes {
+            for (angle, origin, thickness, width) in [
+                (0.0, v2(0., 0.), 0.15, 1.2),
+                (0.3019, v2(-37.5, 11.25), 0.01, 0.05),
+                (3.9, v2(812.0, -450.5), 0.6, 9.0),
+            ] {
+                let mut d = def(shape);
+                (d.angle, d.origin, d.thickness, d.width) = (angle, origin, thickness, width);
+                let s = d.layout().unwrap();
+                let (r, t) = (s.riser, s.tread);
+                // steps under the nosings less the wedge below the sloping underside
+                let flights: f64 = s
+                    .flights
+                    .iter()
+                    .map(|f| {
+                        let m = (f.risers - 1) as f64;
+                        let waist = thickness * (1.0 + (r / t).powi(2)).sqrt();
+                        let (u0, rise) = (waist * t / r, r * m - waist);
+                        let below = if u0 < t * m && rise > 0.0 { (t * m - u0) * rise / 2.0 } else { 0.0 };
+                        (t * r * m * (m + 1.0) / 2.0 - below) * width
+                    })
+                    .sum();
+                let landings: f64 = s
+                    .landings
+                    .iter()
+                    .map(|l| poly::area(&l.ring).abs() * thickness)
+                    .sum();
+                let mut got = 0.0;
+                for m in s.meshes() {
+                    assert!(m.is_watertight(), "{shape:?} {angle}");
+                    let o = m.positions[0];
+                    let v: f64 = m
+                        .triangles
+                        .iter()
+                        .map(|k| {
+                            let [a, b, c] = k.map(|i| m.positions[i as usize] - o);
+                            a.dot(b.cross(c))
+                        })
+                        .sum::<f64>()
+                        / 6.0;
+                    assert!(v > 0.0, "{shape:?} {angle}: inside out");
+                    got += v;
+                }
+                let want = flights + landings;
+                assert!((got - want).abs() < 1e-6 * want, "{shape:?} {angle}: {got} vs {want}");
+                assert!((s.quantities().volume - want).abs() < 1e-9 * want, "{shape:?}");
+            }
+        }
+    }
 }
