@@ -1900,7 +1900,7 @@ mod tests {
             (json!({"wind_up": 0.4}), "wind_up"),
         ] {
             let e = windy_loads(&a).unwrap_err();
-            assert!(e.contains(&format!("\"{k}\"")) || e.contains(&format!("{k} ")), "{a}: {e}");
+            assert!(e.starts_with(&format!("args.{k}: ")), "{a}: {e}");
         }
         assert!(windy_loads(&json!({"wind": 31})).unwrap_err().contains("not a speed"));
     }
