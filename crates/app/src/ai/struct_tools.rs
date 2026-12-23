@@ -1610,7 +1610,7 @@ fn assumed_text(auto: &Auto) -> String {
 
 fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String> {
     let none = |why: String| CmdError::wire(ErrorCode::NoEffect, why);
-    let (_, rep) = auto.work(&c.ed.model).map_err(none)?;
+    let (_, mut rep) = auto.work(&c.ed.model).map_err(none)?;
     let sized = !matches!(auto, Auto::Join { .. });
     let limits = limited(&auto);
     let founded = matches!(auto, Auto::Found { .. });
