@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Әр қабаттың саны бар әр қабаттың шығын сметасын XLSX жұмыс кітабы ретінде сақтау",
  "first_card.card.estimate_file": "Смета",
  "first_card.card.saved": "{file} сақталды",
- "first_card.card.failed": "Сақтау мүмкін болмады: {e}"
+ "first_card.card.failed": "Сақтау мүмкін болмады: {e}",
+ "first_card.card.more": "Қадамдар",
+ "first_card.card.less": "Азырақ"
 }

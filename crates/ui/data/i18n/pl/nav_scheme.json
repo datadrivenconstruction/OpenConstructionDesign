@@ -1,0 +1,23 @@
+{
+ "v3d.hint.nav_pro": "Lewy: zaznaczanie i ramka · Środkowy: przesuwanie · Shift + środkowy: obrót · Kółko: zoom · Dwuklik środkowym: pokaż wszystko",
+ "v3d.hint.nav_game": "Lewy: zaznacz · Prawy: obrót · Prawy + W A S D: ruch · Środkowy: przesuwanie · Kółko: zoom · F: pokaż wszystko",
+ "v3d.hint.nav_keys": "Brak środkowego przycisku? Przytrzymaj spację i przeciągnij, aby przesunąć (spacja + Shift: obrót), lub użyj przycisków po prawej.",
+ "v3d.nav.orbit": "Obrót",
+ "v3d.nav.orbit_tip": "Lewy przycisk obraca widok, dopóki nie naciśniesz tego ponownie lub Esc.",
+ "v3d.nav.pan": "Przesuń",
+ "v3d.nav.pan_tip": "Lewy przycisk przesuwa widok, dopóki nie naciśniesz tego ponownie lub Esc.",
+ "v3d.nav.fit": "Pokaż wszystko",
+ "v3d.nav.fit_tip": "Pokaż cały model (F).",
+ "v3d.nav.card_new": "Jak poruszać się w 3D",
+ "v3d.nav.card_changed": "Nawigacja się zmieniła",
+ "v3d.nav.card_changed_body": "Lewy przycisk teraz tylko zaznacza, przeciąga ramkę zaznaczenia i przesuwa elementy. Przesuwanie widoku: środkowy przycisk, obrót: Shift + środkowy, zoom: kółko.",
+ "v3d.nav.card_ok": "Rozumiem",
+ "v3d.nav.card_game": "Nawigacja jak w grze",
+ "v3d.nav.card_classic": "Lewy przycisk obraca",
+ "v3d.nav.card_back": "Wróć do starego schematu",
+ "settings.nav_scheme": "Nawigacja myszą",
+ "settings.nav_scheme_desc": "Które przyciski zaznaczają, a które poruszają widok w 3D, rzucie, przekroju i arkuszu. Bez środkowego przycisku przytrzymaj spację i przeciągnij.",
+ "settings.nav_scheme.pro": "Standard: lewy zaznacza, środkowy przesuwa",
+ "settings.nav_scheme.game": "Jak w grze: prawy obraca, bliskie ściany ukryte",
+ "settings.nav_scheme.classic": "Stara: lewy przycisk obraca"
+}

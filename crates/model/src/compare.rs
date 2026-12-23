@@ -478,10 +478,13 @@ impl Sum {
 /// [`Model::content_hash`] of a database on its own connection (checksum key `content_checksum2`).
 pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
     let own = tables::content_names(db)?;
+    // view-keyed, without an id: counted once it holds something, so other files keep their sum
+    let hand = db.query_row("SELECT EXISTS(SELECT 1 FROM view_hand)", [], |r| r.get::<_, bool>(0)).unwrap_or(false);
     let names = own
         .iter()
         .map(String::as_str)
-        .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
+        .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"])
+        .chain(hand.then_some("view_hand"));
     let mut h = Sum(0xcbf2_9ce4_8422_2325);
     for n in names {
         h.bytes(n.as_bytes());

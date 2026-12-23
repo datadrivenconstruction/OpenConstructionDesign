@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "הזזת החלונית: גררו לקצה החלון או לחצו לרשימה",
+ "dock.place.left": "עגינה משמאל",
+ "dock.place.right": "עגינה מימין",
+ "dock.place.bottom": "עגינה למטה",
+ "dock.place.float": "ריחוף מעל השרטוט",
+ "dock.place.here": "החלונית כבר כאן",
+ "dock.place.go": "העברת החלונית לכאן",
+ "cmd.ui.panel.props_show": "הצגת מאפיינים (פותח או חושף את החלונית, לעולם לא מקפל אותה)"
+}

@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use ddc_model::cut_join::CutEdge;
 use ddc_model::{LineClass, PlanView, Side, TagCat, ViewPrim};
 use serde_json::Value;
 
@@ -49,6 +50,10 @@ mod dset_permit_tests;
 mod dset_tests;
 #[cfg(test)]
 mod stop_tests;
+#[cfg(test)]
+mod dset_hand_tests;
+#[cfg(test)]
+mod tag_frame_tests;
 mod output;
 pub mod pictures;
 pub mod table_pdf;
@@ -78,13 +83,17 @@ mod tests;
 mod tests_output;
 #[cfg(test)]
 mod tests_area_plan;
+mod mark_room;
+mod view_level;
+mod view_part;
 #[cfg(test)]
 mod arc_tests;
 mod view_style;
 
 pub use anno::{anno_fmt, view_anno_fmt, AnnoFmt};
 pub use annot::text_width;
-pub use arrange::{area_of, arrange, fits, free_spot, table_on, table_size, view_foot, Page};
+pub use arrange::{area_of, arrange, arrange_level, fits, free_spot, table_on, table_size, view_foot, view_zero, Page};
+pub use view_level::Zero;
 pub use dset::{
     add_default_views, compass_keys, flow_tables, footprint, levels_without_plan, mark_box, mark_prefix, pack_views, page_key, page_table,
     plan_drawing_set, section_through, tag_levels,
@@ -764,6 +773,23 @@ pub(super) fn tag_lines(tag: &ddc_model::Tag, unit: &str, sep: &str, finish: boo
 
 /// Half width and half height of a tag's frame about its head, mm; a window frame reaches
 /// `0.6 * half height` further on each side.
+fn v(p: [f64; 2]) -> ddc_geom::V2 {
+    ddc_geom::v2(p[0], p[1])
+}
+
+/// `q` turned counter-clockwise by `angle` about `c` (sheet mm).
+pub(super) fn turn_pt(c: [f64; 2], angle: f64, q: [f64; 2]) -> [f64; 2] {
+    let t = ddc_geom::turned_box::turn(v(c), angle, v(q));
+    [t.x, t.y]
+}
+
+/// Start (baseline, left) of text line `i` of `n`, width `w`, height `th`, of a tag at `c` whose
+/// frame and lines are turned by `angle` about `c`.
+pub(super) fn tag_line_at(c: [f64; 2], th: f64, w: f64, i: usize, n: usize, angle: f64) -> [f64; 2] {
+    let y = c[1] + (n as f64 - 1.0) * th * 0.8 - i as f64 * th * 1.6 - th * 0.4;
+    turn_pt(c, angle, [c[0] - w / 2.0, y])
+}
+
 pub(super) fn tag_half(cat: TagCat, lines: &[String], th: f64) -> (f64, f64) {
     let tw = lines.iter().map(|l| text_w(l, th)).fold(0.0, f64::max);
     if cat == TagCat::Room {
@@ -1034,6 +1060,10 @@ pub fn compose_stamped(
         let (grid_dash, hidden_dash) = (draw_std::dash_for(&dash, wt.thin), draw_std::dash_for(&hidden, wt.thin));
         let rect = vp.rect.unwrap_or([ix, iy + sh, iw, ih - sh]);
         let bb = vp.view.bbox;
+        // what a section cuts is drawn as it meets, each shared line once
+        let cuts = vp.view.prims.iter().any(|p| matches!(p, ViewPrim::SectionCut { .. }));
+        let joined = cuts.then(|| ddc_model::cut_join::join(&vp.view.prims));
+        let prims = joined.as_ref().map_or(&vp.view.prims, |j| &j.prims);
         let model_c = [(bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0];
         let sheet_c = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
         // Model in metres, sheet in mm: 1 m of model = 1000/denominator sheet mm.
@@ -1059,7 +1089,30 @@ pub fn compose_stamped(
         // chain figures go first: they stay on their lines, tags have room to move
         let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut bubbles_at: Vec<[f64; 4]> = vec![];
-        let chains = outer_chains(&vp.view.prims, &tf, num(&dim, "first"), num(&dim, "step"));
+        // the heights at which the marks of close levels stand, by the place of the level in `prims`
+        let ends = prims.iter().enumerate().filter_map(|(i, p)| match p {
+            ViewPrim::Level { b, .. } => Some((i, tf(*b))),
+            _ => None,
+        });
+        let ends: Vec<(usize, [f64; 2])> = ends.collect();
+        let mut level_at: std::collections::HashMap<usize, f64> = Default::default();
+        let mut drawn: Vec<[[f64; 2]; 2]> = vec![];
+        for p in prims.iter().filter(|_| !ends.is_empty()) {
+            match p {
+                ViewPrim::Edge { a, b, .. } => drawn.push([tf(*a), tf(*b)]),
+                ViewPrim::SectionCut { rings, .. } => drawn.extend((0..rings.len()).map(|i| [tf(rings[i]), tf(rings[(i + 1) % rings.len()])])),
+                _ => {}
+            }
+        }
+        for (_, q) in &ends {
+            let on: Vec<&(usize, [f64; 2])> = ends.iter().filter(|e| (e.1[0] - q[0]).abs() < 1.0).collect();
+            let y: Vec<f64> = on.iter().map(|e| e.1[1]).collect();
+            // a height above the line and a name below it
+            for (e, y) in on.iter().zip(mark_room::spread(&y, 3.1 * wt.tag + 2.0)) {
+                level_at.insert(e.0, y);
+            }
+        }
+        let chains = outer_chains(prims, &tf, num(&dim, "first"), num(&dim, "step"));
         // the figures of a chain stand on its line
         let past = num(&dim, "gap") + num(&dim, "text_gap") + wt.dim_text;
         let mut inner = vec![];
@@ -1067,13 +1120,13 @@ pub fn compose_stamped(
         let mut seen_edges = std::collections::HashSet::new();
         let style = styles.get(k).and_then(|s| s.as_ref());
         let first = pen.out.len();
-        let walls = declutter::cut_edges(&vp.view.prims, &tf);
+        let walls = declutter::cut_edges(prims, &tf);
         let mut blocks: Vec<[f64; 4]> = vec![];
         let quiet = |p: &ViewPrim| style.is_some_and(|s| s.is_quiet(p));
-        let soft = declutter::seen_edges(&vp.view.prims, &quiet, &tf);
+        let soft = declutter::seen_edges(prims, &quiet, &tf);
         // the background of a building drawing goes first, so the building covers it
-        let back = vp.view.prims.iter().filter(|p| quiet(p));
-        for p in back.chain(vp.view.prims.iter().filter(|p| !quiet(p))) {
+        let back = prims.iter().enumerate().filter(|(_, p)| quiet(p));
+        for (at, p) in back.chain(prims.iter().enumerate().filter(|(_, p)| !quiet(p))) {
             dset::go_on()?;
             let first_mark = pen.out.len();
             let paint = style.and_then(|s| s.paint_of(p));
@@ -1148,8 +1201,10 @@ pub fn compose_stamped(
                         let room = [paper_mm(w, vp.scale), paper_mm(h, vp.scale)];
                         let one = format!("{number} {name}");
                         let short: [&[&str]; 4] = [&lines, &[one.trim(), area.as_str()], &[one.trim()], &[number.as_str()]];
-                        let mut best: Option<annot::Pending> = None;
-                        for words in short {
+                        // the fewest cut lines under it, then the fewest seen ones; the number alone
+                        // only where nothing longer is clear of the cut
+                        let mut best: Option<((usize, usize), annot::Pending)> = None;
+                        for (form, words) in short.into_iter().enumerate() {
                             let mut tag = annot::room_tag(tf(*pos), words, wt.tag, TAGS);
                             let r = tag.rect();
                             if r[2] - r[0] > room[0] || r[3] - r[1] > room[1] {
@@ -1162,15 +1217,16 @@ pub fn compose_stamped(
                                 *q = [q[0] + d[0], q[1] + d[1]];
                             }
                             let r = tag.rect();
-                            let clear = !walls.iter().any(|s| declutter::crosses(s, r));
-                            if clear || best.is_none() {
-                                best = Some(tag);
+                            let under = |v: &[declutter::Seg]| v.iter().filter(|s| declutter::crosses(s, r)).count();
+                            let price = (under(&walls), under(&soft));
+                            if best.as_ref().is_none_or(|b| if form == 3 { b.0 .0 > price.0 } else { b.0 > price }) {
+                                best = Some((price, tag));
                             }
-                            if clear {
+                            if price == (0, 0) {
                                 break;
                             }
                         }
-                        pending.extend(best);
+                        pending.extend(best.map(|b| b.1));
                         continue;
                     }
                     pending.push(annot::room_tag(tf(*pos), &lines, wt.tag, TAGS));
@@ -1194,7 +1250,11 @@ pub fn compose_stamped(
                     let (c, at) = (tf(tag.head), tf(tag.anchor));
                     let (lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
                     let (hw, hh) = tag_half(tag.cat, &lines, th);
-                    blocks.push([c[0] - hw, c[1] - hh, c[0] + hw, c[1] + hh]);
+                    // a turned tag (along its element, upright): frame and text turn about the head
+                    let (sn, cs) = tag.angle.sin_cos();
+                    let turn = |q: [f64; 2]| turn_pt(c, tag.angle, q);
+                    let (bx, by) = (hw * cs.abs() + hh * sn.abs(), hw * sn.abs() + hh * cs.abs());
+                    blocks.push([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by]);
                     let frame = match tag.cat {
                         TagCat::Window => {
                             let k = hh * 0.6;
@@ -1216,24 +1276,27 @@ pub fn compose_stamped(
                         ],
                     };
                     if !frame.is_empty() {
-                        pen.line(frame, true, wt.thin, TAGS);
+                        pen.line(frame.into_iter().map(turn).collect(), true, wt.thin, TAGS);
                     }
-                    let outside = (at[0] - c[0]).abs() > hw || (at[1] - c[1]).abs() > hh;
+                    let away = ddc_geom::turned_box::local(v(c), tag.angle, v(at));
+                    let outside = away.x.abs() > hw || away.y.abs() > hh;
                     if tag.spec.leader && outside {
-                        let from = [
-                            at[0].clamp(c[0] - hw, c[0] + hw),
-                            at[1].clamp(c[1] - hh, c[1] + hh),
-                        ];
-                        pen.line(vec![from, at], false, wt.thin, TAGS);
+                        // a bent leader runs from the frame to the elbow, then to the host
+                        let elbow = tag.elbow.map(|e| tf(e));
+                        let aim = elbow.unwrap_or(at);
+                        let from = ddc_geom::turned_box::border_toward(v(c), hw, hh, tag.angle, v(aim));
+                        let from = [from.x, from.y];
+                        let mut path = vec![from];
+                        path.extend(elbow);
+                        path.push(at);
+                        pen.line(path, false, wt.thin, TAGS);
                         if tag.cat == TagCat::Room {
                             // the dot says which room a tag standing in another one belongs to
                             pen.fill(vec![arc_pts(at, th * 0.2, 0.0, 360.0)], 0, TAGS);
                         }
                     }
-                    let n = lines.len() as f64;
                     for (i, l) in lines.iter().enumerate() {
-                        let y = c[1] + (n - 1.0) * th * 0.8 - i as f64 * th * 1.6 - th * 0.4;
-                        pen.text([c[0] - text_w(l, th) / 2.0, y], th, 0.0, l, TAGS);
+                        pen.text(tag_line_at(c, th, text_w(l, th), i, lines.len(), tag.angle), th, tag.angle.to_degrees(), l, TAGS);
                     }
                 }
                 ViewPrim::Grid {
@@ -1263,10 +1326,11 @@ pub fn compose_stamped(
                         if !on {
                             continue;
                         }
-                        let c = [
-                            q[0] + sg * (pb[0] - pa[0]) / len * r,
-                            q[1] + sg * (pb[1] - pa[1]) / len * r,
-                        ];
+                        let out = [sg * (pb[0] - pa[0]) / len, sg * (pb[1] - pa[1]) / len];
+                        let c = mark_room::bubble([q[0] + out[0] * r, q[1] + out[1] * r], out, r, &bubbles_at);
+                        for s in mark_room::stem(q, [c[0] - out[0] * r, c[1] - out[1] * r], r, &bubbles_at) {
+                            pen.line(s.to_vec(), false, wt.thin, GRID);
+                        }
                         pen.line(arc_pts(c, r, 0.0, 360.0), true, wt.thin, GRID);
                         bubbles_at.push([c[0] - r, c[1] - r, c[0] + r, c[1] + r]);
                         let th = wt.grid_text;
@@ -1299,8 +1363,18 @@ pub fn compose_stamped(
                             hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch, hatch_k);
                         }
                     }
-                    for r in rs {
-                        pen.outline(r, wt.cut, CUT);
+                    for l in joined.iter().flat_map(|j| &j.lines[at]) {
+                        let w = match l.kind {
+                            CutEdge::Outer => wt.cut,
+                            CutEdge::Joint => wt.outline,
+                            CutEdge::Layer => wt.thin,
+                        };
+                        let pts = l.pts.iter().map(|&q| tf(q)).collect();
+                        if l.closed {
+                            pen.outline(pts, w, CUT);
+                        } else {
+                            pen.line(pts, false, w, CUT);
+                        }
                     }
                 }
                 ViewPrim::Edge { class, a, b, table, .. } => {
@@ -1339,6 +1413,14 @@ pub fn compose_stamped(
                     // Level mark: a triangle tick above the line end, labels — name and ±0.000.
                     let th = wt.tag;
                     let k = th * 0.8;
+                    let pb = match level_at.get(&at) {
+                        Some(&y) if (y - pb[1]).abs() > 1e-6 => {
+                            let q = [pb[0] + mark_room::ELBOW, y];
+                            pen.line(vec![pb, q], false, wt.thin, LEVELS);
+                            q
+                        }
+                        _ => pb,
+                    };
                     pen.line(
                         vec![pb, [pb[0] - k, pb[1] + k], [pb[0] + k, pb[1] + k]],
                         true,
@@ -1347,7 +1429,19 @@ pub fn compose_stamped(
                     );
                     let e = annot::elev_text(*elevation, &sep, spec.units);
                     pen.text([pb[0] + k + 1.0, pb[1] + k + 0.5], th, 0.0, &e, LEVELS);
-                    pen.text([pb[0] + k + 1.0, pb[1] - th - 0.5], th, 0.0, name, LEVELS);
+                    // the ground beside the building ends under the mark or just short of it: the name
+                    // goes above the height
+                    let (x, wide) = (pb[0] + k + 1.0, name.chars().count() as f64 * 0.6 * th);
+                    let above = ends.iter().all(|(i, q)| {
+                        let y = level_at.get(i).copied().unwrap_or(q[1]);
+                        *i == at || y < pb[1] || y - pb[1] > 6.0 * th
+                    });
+                    let low = if above && mark_room::crossed([x - 1.5, pb[1] - 1.4 * th - 0.5, x + wide, pb[1] - 0.3], &drawn) {
+                        k + 0.5 + 1.5 * th
+                    } else {
+                        -th - 0.5
+                    };
+                    pen.text([x, pb[1] + low], th, 0.0, name, LEVELS);
                 }
                 ViewPrim::Dim {
                     side,
@@ -1454,7 +1548,7 @@ pub fn compose_stamped(
                 }
             }
         }
-        let facade = declutter::facade_edges(&vp.view.prims, &quiet, &tf);
+        let facade = declutter::facade_edges(prims, &quiet, &tf);
         for ring in declutter::contours(&facade) {
             pen.line(ring, true, wt.cut, PROJ);
         }

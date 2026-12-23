@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Premjesti ploču: povucite je na rub prozora ili kliknite za popis",
+ "dock.place.left": "Usidri lijevo",
+ "dock.place.right": "Usidri desno",
+ "dock.place.bottom": "Usidri dolje",
+ "dock.place.float": "Lebdi iznad crteža",
+ "dock.place.here": "Ploča je već ovdje",
+ "dock.place.go": "Premjesti ploču ovamo",
+ "cmd.ui.panel.props_show": "Prikaži svojstva (otvara ili otkriva ploču, nikad je ne sklapa)"
+}

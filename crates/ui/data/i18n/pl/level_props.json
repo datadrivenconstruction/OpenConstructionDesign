@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Elewacja"
+ "level_props.level.elevation": "Elewacja",
+ "level_props.level.storey": "Wysokość kondygnacji",
+ "level_props.level.storey_up": "Do {name}. Poziomy powyżej przesuwają się o tę samą wartość.",
+ "level_props.level.storey_down": "Mierzona od {name}, poziomu poniżej.",
+ "level_props.level.storey_none": "Brak innego poziomu, do którego można mierzyć.",
+ "level_props.level.storey_bad": "Podaj wysokość większą od 0, na przykład {ex}."
 }

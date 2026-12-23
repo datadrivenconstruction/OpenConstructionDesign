@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "ہر تہ کی لاگت کا تخمینہ، منزل کے حساب سے مقداروں سمیت، XLSX ورک بک کے طور پر محفوظ کریں",
  "first_card.card.estimate_file": "تخمینہ",
  "first_card.card.saved": "{file} محفوظ ہو گئی",
- "first_card.card.failed": "محفوظ نہیں ہو سکا: {e}"
+ "first_card.card.failed": "محفوظ نہیں ہو سکا: {e}",
+ "first_card.card.more": "مراحل",
+ "first_card.card.less": "کم"
 }

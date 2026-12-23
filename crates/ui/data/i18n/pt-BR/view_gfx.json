@@ -149,6 +149,7 @@
  "view_gfx.hatch.cross": "Cruz",
  "view_gfx.hatch.dots": "Pontos",
  "view_gfx.hatch.back_diagonal": "Diagonal inversa",
+ "view_gfx.grid.hidden_3d": "Oculto em 3D. Para mostrar: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Ocultos nesta vista, mantidos e desselecionados: {n}",
  "view_gfx.flt.bad_value": "Valor de regra não reconhecido: introduza um número, opcionalmente com unidade",
  "view_gfx.name_taken": "Este nome já está em uso",

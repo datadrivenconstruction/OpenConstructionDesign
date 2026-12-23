@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Ukryj",
  "mcp.set.copy_config": "Kopiuj konfigurację agentów AI",
- "mcp.set.no_token": "Brak jeszcze tokenu dostępu. Najpierw włącz serwer."
+ "mcp.set.no_token": "Brak jeszcze tokenu dostępu. Najpierw włącz serwer.",
+ "mcp.check.caption": "Połączenie",
+ "mcp.check.button": "Sprawdź połączenie",
+ "mcp.check.running": "Sprawdzanie",
+ "mcp.check.tip": "Łączy się z tym serwerem tak jak klient AI i mówi, co jest nie tak i co zrobić dalej.",
+ "mcp.check.result": "Wynik",
+ "mcp.check.ok": "Połączono",
+ "mcp.check.bad": "Brak połączenia",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "BŁĄD",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "serwer",
+ "mcp.check.step.handshake": "uzgadnianie",
+ "mcp.check.step.tools": "lista narzędzi",
+ "mcp.check.step.editor": "okno edytora",
+ "mcp.check.next.ready": "Dodaj serwer do klienta AI: skopiuj tutaj konfigurację klienta lub podaj klientowi polecenie ddc mcp stdio.",
+ "mcp.check.next.not_running": "Nic nie odpowiada na porcie {port}. Włącz tutaj serwer MCP; jeśli jest włączony, błąd powyżej wyjaśnia, dlaczego nie mógł się uruchomić (np. port zajęty przez inny program: wybierz inny port).",
+ "mcp.check.next.not_ours": "Na porcie {port} odpowiada inny program, nie edytor. Wybierz tutaj inny port lub zamknij tamten program.",
+ "mcp.check.next.no_token": "Nie zapisano jeszcze tokenu dostępu. Włącz tutaj serwer MCP, który go utworzy, a potem skopiuj konfigurację klienta.",
+ "mcp.check.next.token_rejected": "Zapisany token nie jest tym, którego używa działający edytor (odnowiony, inny edytor lub starsza wersja). Skopiuj ponownie konfigurację klienta; polecenie ddc mcp stdio samo odczytuje bieżący token.",
+ "mcp.check.next.editor_not_taking_calls": "Serwer działa, ale okno edytora nie przyjmuje teraz wywołań: przenieś je na wierzch, zamknij okna dialogowe, poczekaj na zakończenie operacji i sprawdź ponownie.",
+ "mcp.check.next.broken": "Serwer odpowiada, ale nie tak, jak oczekiwano: przeczytaj wiersze powyżej, zaktualizuj edytor i spróbuj ponownie."
 }

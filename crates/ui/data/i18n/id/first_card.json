@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Simpan estimasi biaya setiap lapisan, dengan kuantitas per lantai, sebagai buku kerja XLSX",
  "first_card.card.estimate_file": "Estimasi",
  "first_card.card.saved": "Tersimpan {file}",
- "first_card.card.failed": "Tidak dapat disimpan: {e}"
+ "first_card.card.failed": "Tidak dapat disimpan: {e}",
+ "first_card.card.more": "Langkah",
+ "first_card.card.less": "Ringkas"
 }

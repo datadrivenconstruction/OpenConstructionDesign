@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Har bir qatlamning xarajat smetasini qavatlar bo'yicha miqdorlar bilan XLSX kitobi sifatida saqlang",
  "first_card.card.estimate_file": "Smeta",
  "first_card.card.saved": "{file} saqlandi",
- "first_card.card.failed": "Saqlab bo'lmadi: {e}"
+ "first_card.card.failed": "Saqlab bo'lmadi: {e}",
+ "first_card.card.more": "Qadamlar",
+ "first_card.card.less": "Kamroq"
 }

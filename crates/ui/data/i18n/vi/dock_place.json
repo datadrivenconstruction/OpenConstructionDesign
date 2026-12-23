@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Di chuyển bảng này: kéo đến mép cửa sổ, hoặc nhấp để xem danh sách",
+ "dock.place.left": "Gắn bên trái",
+ "dock.place.right": "Gắn bên phải",
+ "dock.place.bottom": "Gắn ở dưới",
+ "dock.place.float": "Nổi trên bản vẽ",
+ "dock.place.here": "Bảng đã ở đây",
+ "dock.place.go": "Chuyển bảng đến đây",
+ "cmd.ui.panel.props_show": "Hiện thuộc tính (mở hoặc làm hiện bảng, không bao giờ thu gọn)"
+}

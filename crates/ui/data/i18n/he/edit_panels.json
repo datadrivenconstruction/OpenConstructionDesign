@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "חזית מזרחית",
  "edit_panels.sec.west": "חזית מערבית",
  "edit_panels.sec.start": "חתך: תחילת הקו",
- "edit_panels.sec.end": "חתך: קצה הקו",
+ "edit_panels.sec.end": "חתך: קצה הקו; Enter: מדרגה בקו",
  "edit_panels.sec.flipped": "המבט הופך",
  "edit_panels.sec.deleted": "המבט נמחק",
  "edit_panels.sec.add_fail": "המבט לא נוסף: {e}",

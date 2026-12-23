@@ -1373,7 +1373,7 @@ pub fn decorate(app: &mut EditorApp, rs: Option<&RenderState>, t: &Tokens) {
     let key = nav.deco.step_caps(&app.ed, cut, poche_of(t), pointer_down);
     let Some(sc) = nav
         .deco
-        .output(&app.ed, key, &nav.view_hidden, nav.hidden_rev)
+        .output(&app.ed, key, &nav.hidden_all, nav.hidden_rev)
     else {
         return;
     };

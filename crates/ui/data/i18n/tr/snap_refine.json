@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Öncekine dik",
  "snap_refine.hint.parallel": "Öncekine paralel",
  "snap_refine.hint.on_axis": "Duvar ekseninde",
- "snap_refine.no_snap": "Yakalama yok (Alt)"
+ "snap_refine.no_snap": "Yakalama yok (Alt)",
+ "snap_refine.settings.angle_step": "Açı adımı",
+ "snap_refine.settings.angle_step_desc": "Çizerken ve sürüklerken yön çekimi: en güçlü dik açılar çeker, sonra üzerinde çalıştığınız duvarların eksenlerinden ölçülen bu açının adımları. 0 yalnızca dik açıları tutar. Serbest bırakmak için Shift tuşunu basılı tutun; durum çubuğundaki kilit yönü sabitler."
 }

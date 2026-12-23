@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Verbergen",
  "mcp.set.copy_config": "Configuratie van AI-agent kopiëren",
- "mcp.set.no_token": "Nog geen toegangstoken. Schakel eerst de server in."
+ "mcp.set.no_token": "Nog geen toegangstoken. Schakel eerst de server in.",
+ "mcp.check.caption": "Verbinding",
+ "mcp.check.button": "Verbinding controleren",
+ "mcp.check.running": "Controleren",
+ "mcp.check.tip": "Maakt verbinding met deze server zoals een AI-client dat doet en zegt wat er mis is en wat u nu moet doen.",
+ "mcp.check.result": "Resultaat",
+ "mcp.check.ok": "Verbonden",
+ "mcp.check.bad": "Niet verbonden",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "MISLUKT",
+ "mcp.check.step.listening": "poort",
+ "mcp.check.step.server": "server",
+ "mcp.check.step.handshake": "handshake",
+ "mcp.check.step.tools": "lijst met tools",
+ "mcp.check.step.editor": "editorvenster",
+ "mcp.check.next.ready": "Voeg de server toe aan uw AI-client: kopieer hier de clientconfiguratie of geef de client de opdracht ddc mcp stdio.",
+ "mcp.check.next.not_running": "Niets antwoordt op poort {port}. Zet hier de MCP-server aan; als die aan staat, zegt de fout hierboven waarom hij niet kon starten (bijvoorbeeld een poort die een ander programma bezet: kies een andere poort).",
+ "mcp.check.next.not_ours": "Een ander programma antwoordt op poort {port}, niet de editor. Kies hier een andere poort of sluit dat programma.",
+ "mcp.check.next.no_token": "Er is nog geen toegangstoken opgeslagen. Zet hier de MCP-server aan, die maakt het aan, en kopieer daarna de clientconfiguratie.",
+ "mcp.check.next.token_rejected": "Het opgeslagen token is niet het token dat de draaiende editor gebruikt (vernieuwd, een andere editor of een oudere versie). Kopieer de clientconfiguratie opnieuw; de opdracht ddc mcp stdio leest zelf het huidige token.",
+ "mcp.check.next.editor_not_taking_calls": "De server draait, maar het editorvenster neemt nu geen aanroepen aan: breng het naar voren, sluit dialoogvensters, wacht op een lopende bewerking en controleer opnieuw.",
+ "mcp.check.next.broken": "De server antwoordt, maar niet zoals verwacht: lees de regels hierboven, werk de editor bij en probeer opnieuw."
 }

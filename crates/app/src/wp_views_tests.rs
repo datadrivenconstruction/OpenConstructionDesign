@@ -142,6 +142,7 @@ fn section_segment_uses_the_view_line() {
         b: (10.0, 0.0),
         depth: 5.0,
         far_clip: false,
+        steps: vec![],
     };
     let (p, _) = section_segment(&ed, &spec, LO, HI).unwrap();
     assert!((p.x - 13.0).abs() < 1e-9);

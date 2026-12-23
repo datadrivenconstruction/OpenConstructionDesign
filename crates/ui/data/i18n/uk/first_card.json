@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Зберегти кошторис вартості кожного шару з кількостями за поверхами у книзі XLSX",
  "first_card.card.estimate_file": "Кошторис",
  "first_card.card.saved": "Збережено {file}",
- "first_card.card.failed": "Не вдалося зберегти: {e}"
+ "first_card.card.failed": "Не вдалося зберегти: {e}",
+ "first_card.card.more": "Кроки",
+ "first_card.card.less": "Менше"
 }

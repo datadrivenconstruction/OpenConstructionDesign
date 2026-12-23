@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Dölj",
  "mcp.set.copy_config": "Kopiera AI-agentens konfiguration",
- "mcp.set.no_token": "Ingen åtkomsttoken än. Slå på servern först."
+ "mcp.set.no_token": "Ingen åtkomsttoken än. Slå på servern först.",
+ "mcp.check.caption": "Anslutning",
+ "mcp.check.button": "Kontrollera anslutning",
+ "mcp.check.running": "Kontrollerar",
+ "mcp.check.tip": "Ansluter till denna server på samma sätt som en AI-klient och säger vad som är fel och vad du ska göra härnäst.",
+ "mcp.check.result": "Resultat",
+ "mcp.check.ok": "Ansluten",
+ "mcp.check.bad": "Inte ansluten",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "FEL",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "server",
+ "mcp.check.step.handshake": "handskakning",
+ "mcp.check.step.tools": "verktygslista",
+ "mcp.check.step.editor": "redigerarfönster",
+ "mcp.check.next.ready": "Lägg till servern i din AI-klient: kopiera klientkonfigurationen här eller ge klienten kommandot ddc mcp stdio.",
+ "mcp.check.next.not_running": "Inget svarar på port {port}. Slå på MCP-servern här; om den är på förklarar felet ovan varför den inte kunde starta (till exempel en port som ett annat program använder: välj en annan port).",
+ "mcp.check.next.not_ours": "Ett annat program svarar på port {port}, inte redigeraren. Välj en annan port här eller stäng det programmet.",
+ "mcp.check.next.no_token": "Ingen åtkomsttoken är sparad än. Slå på MCP-servern här, så skapas den, och kopiera sedan klientkonfigurationen.",
+ "mcp.check.next.token_rejected": "Den sparade token är inte den som den körande redigeraren använder (förnyad, en annan redigerare eller en äldre version). Kopiera klientkonfigurationen igen; kommandot ddc mcp stdio läser själv aktuell token.",
+ "mcp.check.next.editor_not_taking_calls": "Servern är igång, men redigerarfönstret tar inte emot anrop nu: ta fram det, stäng dialogrutor, vänta på pågående åtgärd och kontrollera igen.",
+ "mcp.check.next.broken": "Servern svarar, men inte som väntat: läs raderna ovan, uppdatera redigeraren och försök igen."
 }

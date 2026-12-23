@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Guardar el presupuesto de cada capa, con cantidades por planta, como libro XLSX",
  "first_card.card.estimate_file": "Presupuesto",
  "first_card.card.saved": "Guardado {file}",
- "first_card.card.failed": "No se pudo guardar: {e}"
+ "first_card.card.failed": "No se pudo guardar: {e}",
+ "first_card.card.more": "Pasos",
+ "first_card.card.less": "Menos"
 }

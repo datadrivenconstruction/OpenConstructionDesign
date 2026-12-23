@@ -337,6 +337,14 @@ fn run(a: &mut EditorApp) {
     }
 }
 
+/// The profile editor is open on this wall.
+pub fn open_on() -> Option<i64> {
+    WIN.with(|w| {
+        let w = w.borrow();
+        w.open.then_some(w.wall)
+    })
+}
+
 pub fn open_for_layout(ed: &Editor, id: i64) {
     let w = win_for(ed, id).expect("wall");
     WIN.with(|s| *s.borrow_mut() = w);

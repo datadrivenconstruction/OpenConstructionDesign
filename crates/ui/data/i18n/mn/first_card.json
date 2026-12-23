@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Давхар бүрийн тоо хэмжээтэй, давхар тутмын зардлын тооцоог XLSX ажлын номоор хадгална",
  "first_card.card.estimate_file": "Тооцоо",
  "first_card.card.saved": "{file} хадгалагдсан",
- "first_card.card.failed": "Хадгалж чадсангүй: {e}"
+ "first_card.card.failed": "Хадгалж чадсангүй: {e}",
+ "first_card.card.more": "Алхмууд",
+ "first_card.card.less": "Цөөн"
 }

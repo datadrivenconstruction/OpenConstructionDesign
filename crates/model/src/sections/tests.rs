@@ -136,6 +136,7 @@ pub(crate) fn cut_spec() -> SectionSpec {
         b: (1.45, 5.0),
         depth: 10.0,
         far_clip: false,
+        steps: vec![],
     }
 }
 
@@ -420,6 +421,7 @@ fn gable_panel_keeps_true_outline() {
         b: (5.0, 2.0),
         depth: 5.0,
         far_clip: false,
+        steps: vec![],
     };
     let v = m.section_view(&sec, &[]).unwrap();
     let glass: f64 = {
@@ -450,6 +452,7 @@ fn gable_panel_keeps_true_outline() {
         b: (5.0, -5.0),
         depth: 20.0,
         far_clip: false,
+        steps: vec![],
     };
     let v = m.section_view(&el, &[]).unwrap();
     let ends: Vec<(f64, f64)> = v
@@ -586,6 +589,7 @@ fn door_in_arc_wall_is_cut_in_section() {
         b: (0.0, 5.0),
         depth: 10.0,
         far_clip: false,
+        steps: vec![],
     };
     let total = |m: &Model| -> f64 {
         cuts(&m.section_view(&spec, &[]).unwrap())
@@ -638,6 +642,7 @@ fn section_on_the_ridge_cuts_the_roof_behind_it() {
         b: (13.0, 5.0),
         depth: 8.0,
         far_clip: true,
+        steps: vec![],
     };
     let v = m.section_view(&spec, &[]).unwrap();
     let cut: Vec<_> = v
@@ -719,6 +724,7 @@ fn gable_elevation_draws_only_visible_lines() {
         b: (10.0, -3.0),
         depth: 20.0,
         far_clip: false,
+        steps: vec![],
     };
     let v = m.section_view(&spec, &[]).unwrap();
     let edges: Vec<(&str, i64, (f64, f64), (f64, f64))> = v
@@ -772,7 +778,7 @@ fn gable_elevation_draws_only_visible_lines() {
 }
 
 fn elevation_south() -> SectionSpec {
-    SectionSpec { kind: ViewKind::Elevation, name: "S".into(), a: (-20.0, -20.0), b: (26.0, -20.0), depth: 60.0, far_clip: false }
+    SectionSpec { kind: ViewKind::Elevation, name: "S".into(), a: (-20.0, -20.0), b: (26.0, -20.0), depth: 60.0, far_clip: false, steps: vec![] }
 }
 
 /// The window of the north wall is glass on the north elevation alone: on the south one the
@@ -874,11 +880,37 @@ fn a_solid_too_heavy_for_a_view_is_drawn_and_counted() {
     let light = put(rect(20.0, 0.0, 24.0, 1.0), 3.0);
     let shaded = put(rect(21.0, 5.0, 23.0, 6.0), 2.0);
     let seen = |cap: usize| {
-        let v = m.section_view_within(&elevation_south(), &[], cap).unwrap();
+        let v = m.section_view_within(&elevation_south(), &[], cap, crate::Lod::Medium).unwrap();
         [heavy, behind, light, shaded].map(|id| v.count(|p| matches!(p, ViewPrim::Edge { table: "solid", element, .. } if *element == id)) > 0)
     };
     assert_eq!(seen(crate::mesh_edit::VIEW_TRIS), [true, false, true, false]);
     assert_eq!(m.view_overload().unwrap(), 0);
     assert_eq!(seen(1000), [true, true, true, false]);
     assert_eq!(m.view_overload_within(1000).unwrap(), 1);
+}
+
+#[test]
+fn an_axis_stands_in_a_section_only_where_it_reaches_it() {
+    let (m, _) = house();
+    let g = |label: &str, a: (f64, f64), b: (f64, f64)| GridAxis { label: label.into(), a, b };
+    let grids = [
+        g("through", (2.0, -1.0), (2.0, 5.0)),
+        g("behind", (4.0, 3.0), (4.0, 5.0)),
+        g("before", (5.0, -9.0), (5.0, 0.5)),
+        g("far off", (40.0, -1.0), (40.0, 5.0)),
+        g("other wing", (0.0, 20.0), (9.0, 29.0)),
+        g("askew", (0.0, 0.0), (5.0, 4.0)),
+        g("along", (0.0, 1.0), (6.0, 1.0)),
+    ];
+    let s = SectionSpec { kind: ViewKind::Section, name: "A".into(), a: (-1.0, 2.0), b: (7.0, 2.0), depth: 5.0, far_clip: false, steps: vec![] };
+    let v = m.section_view(&s, &grids).unwrap();
+    let on: Vec<(&str, f64)> = v
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::Grid { label, a, .. } => Some((label.as_str(), a.0)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(on, [("through", 3.0), ("behind", 5.0)]);
 }

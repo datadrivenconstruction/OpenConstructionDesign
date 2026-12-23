@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Élévation"
+ "level_props.level.elevation": "Élévation",
+ "level_props.level.storey": "Hauteur d’étage",
+ "level_props.level.storey_up": "Jusqu’à {name}. Les niveaux supérieurs se déplacent d’autant.",
+ "level_props.level.storey_down": "Mesurée depuis {name}, le niveau inférieur.",
+ "level_props.level.storey_none": "Aucun autre niveau jusqu’auquel mesurer.",
+ "level_props.level.storey_bad": "Saisissez une hauteur supérieure à 0, par exemple {ex}."
 }

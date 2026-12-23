@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "ارتفاع"
+ "level_props.level.elevation": "ارتفاع",
+ "level_props.level.storey": "ارتفاع طبقه",
+ "level_props.level.storey_up": "تا {name}. ترازهای بالاتر به همان اندازه جابه‌جا می‌شوند.",
+ "level_props.level.storey_down": "از {name}، تراز پایین‌تر، اندازه‌گیری می‌شود.",
+ "level_props.level.storey_none": "تراز دیگری برای اندازه‌گیری وجود ندارد.",
+ "level_props.level.storey_bad": "ارتفاعی بیشتر از 0 وارد کنید، برای نمونه {ex}."
 }

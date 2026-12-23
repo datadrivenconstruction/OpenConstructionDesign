@@ -76,6 +76,25 @@ impl SnapKind {
         }
     }
 
+    /// The answer lies on a line or ray and moves with the cursor along it; the others are points.
+    pub fn slides(self) -> bool {
+        !matches!(
+            self,
+            Self::Endpoint
+                | Self::Midpoint
+                | Self::Perpendicular
+                | Self::Intersection
+                | Self::Center
+                | Self::Tangent
+                | Self::Param
+                | Self::Quadrant
+                | Self::AlignXY
+                | Self::Grid
+                | Self::Free
+                | Self::Tracking(Guide::Cross)
+        )
+    }
+
     /// Locale key `snap.<kind>`; angle and free point have no key.
     pub fn key(self) -> Option<&'static str> {
         Some(match self {

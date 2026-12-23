@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Pindahkan panel: seret ke tepi jendela, atau klik untuk daftarnya",
+ "dock.place.left": "Pasang di kiri",
+ "dock.place.right": "Pasang di kanan",
+ "dock.place.bottom": "Pasang di bawah",
+ "dock.place.float": "Mengambang di atas gambar",
+ "dock.place.here": "Panel sudah di sini",
+ "dock.place.go": "Pindahkan panel ke sini",
+ "cmd.ui.panel.props_show": "Tampilkan properti (membuka atau memunculkan panel, tidak pernah melipatnya)"
+}

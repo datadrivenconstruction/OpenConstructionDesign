@@ -87,6 +87,7 @@ fn a_section_takes_its_scale_and_far_clip() {
         b: (6.0, 0.0),
         depth: 4.0,
         far_clip: false,
+        steps: vec![],
     };
     let id = e.model.add_view_def(&s).unwrap();
     let v = ViewKey::Section(id);

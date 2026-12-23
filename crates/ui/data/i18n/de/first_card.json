@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Die Kostenschätzung aller Schichten mit Mengen je Geschoss als XLSX-Arbeitsmappe speichern",
  "first_card.card.estimate_file": "Kalkulation",
  "first_card.card.saved": "{file} gespeichert",
- "first_card.card.failed": "Speichern nicht möglich: {e}"
+ "first_card.card.failed": "Speichern nicht möglich: {e}",
+ "first_card.card.more": "Schritte",
+ "first_card.card.less": "Weniger"
 }

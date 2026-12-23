@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Her katmanın maliyet tahminini, kata göre miktarlarla birlikte XLSX çalışma kitabı olarak kaydedin",
  "first_card.card.estimate_file": "Maliyet tahmini",
  "first_card.card.saved": "{file} kaydedildi",
- "first_card.card.failed": "Kaydedilemedi: {e}"
+ "first_card.card.failed": "Kaydedilemedi: {e}",
+ "first_card.card.more": "Adımlar",
+ "first_card.card.less": "Daha az"
 }

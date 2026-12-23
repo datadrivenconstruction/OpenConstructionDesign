@@ -234,8 +234,15 @@ pub fn select(id: Option<i64>) {
 
 /// The solid whose handles are live: the only item of the editor selection.
 fn own(ed: &Editor) -> Option<i64> {
-    let id = selected()?;
-    (ed.selection == [sel_of(id)]).then_some(id)
+    // a solid picked in 3D, in the browser, by a box or by a result carries its handles too
+    let id = match ed.selection.as_slice() {
+        [Sel::Ext(c, id)] if *c == crate::scene_ids::EXT_SOLID => *id,
+        _ => return None,
+    };
+    if selected() != Some(id) {
+        select(Some(id));
+    }
+    Some(id)
 }
 
 fn sel_of(id: i64) -> Sel {
@@ -1849,6 +1856,27 @@ mod tests {
         assert!(e.model.solids(None).unwrap().is_empty());
         e.undo();
         assert_eq!(e.model.solids(None).unwrap().len(), 1);
+        select(None);
+    }
+
+    /// A solid picked any way but a plan click (3D pick, browser, box) has its handles at once.
+    #[test]
+    fn a_solid_selected_from_elsewhere_has_its_handles() {
+        let mut e = Editor::new_in_memory().unwrap();
+        arm(&mut e, Kind::Extrusion, false, Lang::En);
+        with(|s| s.draft.as_mut().unwrap().opts.end = 2.0);
+        sketch(&mut e, &[v2(0.0, 0.0), v2(2.0, 0.0), v2(2.0, 1.0), v2(0.0, 1.0)]);
+        let id = e.model.solids(None).unwrap()[0].0;
+        e.handle(Event::Key(Key::Escape));
+        select(None);
+        e.selection = vec![sel_of(id)];
+        assert_eq!(selected(), None, "nothing went through the plan click");
+        e.handle(Event::Press(v2(2.0, 1.0)));
+        e.handle(Event::Move(v2(3.0, 1.0)));
+        e.handle(Event::Release(v2(3.0, 1.0)));
+        assert!(close(volume(&e, id), 5.0), "the vertex handle did not drag: {}", volume(&e, id));
+        e.undo();
+        assert!(close(volume(&e, id), 4.0), "one undo step");
         select(None);
     }
 

@@ -947,7 +947,7 @@ mod outputs {
     }
 
     fn section_cuts(f: &Fix, a: (f64, f64), b: (f64, f64), kind: ViewKind) -> Vec<(i64, f64)> {
-        let spec = SectionSpec { kind, name: "s".into(), a, b, depth: 10.0, far_clip: false };
+        let spec = SectionSpec { kind, name: "s".into(), a, b, depth: 10.0, far_clip: false, steps: vec![] };
         let v = f.m.section_view(&spec, &[]).unwrap();
         v.prims
             .iter()
@@ -980,7 +980,7 @@ mod outputs {
     #[test]
     fn elevation_shows_the_gable_wall_up_to_the_ridge() {
         let (f, walls, _) = gable_house();
-        let spec = |a, b| SectionSpec { kind: ViewKind::Elevation, name: "e".into(), a, b, depth: 4.0, far_clip: false };
+        let spec = |a, b| SectionSpec { kind: ViewKind::Elevation, name: "e".into(), a, b, depth: 4.0, far_clip: false, steps: vec![] };
         let mut top = f64::MIN;
         for s in [spec((12.0, -1.0), (12.0, 7.0)), spec((12.0, 7.0), (12.0, -1.0))] {
             let v = f.m.section_view(&s, &[]).unwrap();
@@ -1200,7 +1200,7 @@ mod arcs {
         let w = arc_wall(&mut f, 3.0);
         let l = axis().length();
         f.m.set_wall_top_profile(w, Some(&[(0.0, 1.0), (l / 2.0, 2.5), (l, 1.0)])).unwrap();
-        let spec = SectionSpec { kind: ViewKind::Section, name: "s".into(), a: (5.0, -1.0), b: (5.0, 5.0), depth: 10.0, far_clip: false };
+        let spec = SectionSpec { kind: ViewKind::Section, name: "s".into(), a: (5.0, -1.0), b: (5.0, 5.0), depth: 10.0, far_clip: false, steps: vec![] };
         let v = f.m.section_view(&spec, &[]).unwrap();
         let top = v
             .prims
@@ -1385,7 +1385,7 @@ mod reach {
         let walls = walls_in_the_span(&mut f);
         roof_shell(&mut f, nurbs::dome(v3(5.0, 3.0, 3.0), r, rise).unwrap(), ShellSide::Normal);
         // section across x = 4: the wall along y = 3 and the diagonal one are cut at the dome
-        let spec = SectionSpec { kind: ViewKind::Section, name: "s".into(), a: (4.0, -1.0), b: (4.0, 7.0), depth: 10.0, far_clip: false };
+        let spec = SectionSpec { kind: ViewKind::Section, name: "s".into(), a: (4.0, -1.0), b: (4.0, 7.0), depth: 10.0, far_clip: false, steps: vec![] };
         let v = f.m.section_view(&spec, &[]).unwrap();
         let cut_top = |w: i64| {
             v.prims
@@ -1403,7 +1403,7 @@ mod reach {
         // elevation from the south: the wall along y = 3 rises to the apex, not to its 6 m
         let mut top = f64::MIN;
         for (a, b) in [((-1.0, -2.0), (11.0, -2.0)), ((11.0, -2.0), (-1.0, -2.0))] {
-            let s = SectionSpec { kind: ViewKind::Elevation, name: "e".into(), a, b, depth: 10.0, far_clip: false };
+            let s = SectionSpec { kind: ViewKind::Elevation, name: "e".into(), a, b, depth: 10.0, far_clip: false, steps: vec![] };
             for p in &f.m.section_view(&s, &[]).unwrap().prims {
                 if let ViewPrim::Edge { element, a, b, .. } = p {
                     if *element == walls[0] {

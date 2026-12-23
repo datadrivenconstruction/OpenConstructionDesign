@@ -61,6 +61,7 @@ fn doc_fixture() -> (ddc_model::Model, Vec<(&'static str, i64)>) {
             b: (10.0, -1.0),
             depth: 5.0,
             far_clip: false,
+            steps: vec![],
         })
         .unwrap();
     let ids = [("material", material), ("sheet", sheet), ("viewport", viewport), ("plan_view", level), ("section_view", section), ("view_3d", 0)];
