@@ -146,6 +146,8 @@ pub struct Report {
     pub items: Vec<String>,
     /// Blocking issues of the card; `issue_lines` words them.
     pub blocked: Vec<crate::ai::validate::PlanIssue>,
+    /// The runs the plan leaves unconnected; `open_run_lines` words them.
+    pub open_runs: Vec<crate::ai::validate::PlanIssue>,
     pub tokens_in: u64,
     pub tokens_out: u64,
     pub cost: Option<f64>,
@@ -252,9 +254,17 @@ fn open(project: Option<&Path>) -> Result<Editor, String> {
 
 /// The blocking issues as the card words them, in the language of a locale code (`en`, `de_DE`).
 pub fn issue_lines(r: &Report, lang: &str) -> Vec<String> {
+    worded(&r.blocked, lang)
+}
+
+/// `open_runs` in the words of the card.
+pub fn open_run_lines(r: &Report, lang: &str) -> Vec<String> {
+    worded(&r.open_runs, lang)
+}
+
+fn worded(list: &[crate::ai::validate::PlanIssue], lang: &str) -> Vec<String> {
     let cat = ddc_ui::Catalog::new(ddc_ui::Lang::from_code(lang));
-    r.blocked
-        .iter()
+    list.iter()
         .map(|i| crate::ai::ui::logic::issue_text(&cat, i))
         .collect()
 }
@@ -395,6 +405,12 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
             .filter(|i| i.level == crate::ai::validate::IssueLevel::Block)
             .cloned()
             .collect();
+        r.open_runs = p
+            .issues
+            .iter()
+            .filter(|i| i.level == crate::ai::validate::IssueLevel::Warn && i.text_key.starts_with("ai.issue.torn_"))
+            .cloned()
+            .collect();
     }
     r.waits = crate::ai::ask_level::plan_waits(&s, ed, r.ask_level);
     // a plan a limit cut short is not applied unless asked for: it may lack parts
@@ -459,6 +475,7 @@ fn result_lines(r: &Report, failed: Option<&str>, undo: bool, deleted: &[String]
         let why = if failed.is_some() { "refused" } else { "only planned" };
         out.push(format!("Not applied ({why}), {} item(s): {titles}", r.items.len()));
     }
+    out.extend(open_run_lines(r, "en"));
     out.extend(r.undone.iter().cloned());
     if undo && r.undone.is_empty() {
         out.push("Nothing was undone: an undo needs --apply --out, no other changes, and a run that ends on its own".into());
@@ -914,6 +931,36 @@ mod tests {
             last.iter().any(|x| matches!(x, ddc_ai::Part::Text(t) if t.starts_with("This is your last step"))),
             "the step limit asks for the final report"
         );
+    }
+
+    #[test]
+    fn a_run_the_applied_plan_leaves_unconnected_is_named_in_the_report() {
+        use ddc_geom::mep::{Domain, Section, Shape, SystemKind};
+        use ddc_model::{CompSpec, DeviceSpec, RunSpec};
+        let mut ed = editor();
+        let l = ed.model.add_level("Duct level", 0.0).unwrap();
+        let sa = ed.model.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+        let main = Section::new(Domain::Duct, Shape::Round { d: 0.4 });
+        // runs far away keep the one left open under a quarter of all
+        for y in [0.0, 20.0, 30.0, 40.0] {
+            ed.model.add_mep_run(&RunSpec::new(sa, l, main, vec![(0.0, y, 2.9), (8.0, y, 2.9)])).unwrap();
+        }
+        let mut place = CompSpec::at(l, 0, 3.0, 2.0);
+        place.at.2 = 2.7;
+        let d = ed.model.mep_place(&DeviceSpec { family: "Supply Diffuser".into(), ty: "600x600".into(), place, system: Some(sa), flow: None }).unwrap();
+        ed.reload().unwrap();
+        // onto the main: the stub has no way to follow
+        let step = Script::Tool {
+            name: "move_elements".into(),
+            args: json!({"title": "Onto the main", "target": {"refs": [format!("comp:{}", d.comp)]}, "by": [0, -2]}),
+        };
+        let p = ScriptedProvider::new(vec![vec![step], vec![Script::Text("done".into())]]);
+        let r = run(&mut ed, &req(p, true));
+        assert!(r.applied.is_some() && r.blocked.is_empty(), "{r:?}");
+        let named = open_run_lines(&r, "en");
+        assert_eq!(named.len(), 1, "{r:?}");
+        assert!(named[0].contains(&d.runs[0].to_string()) && named[0].contains("Duct level"), "{named:?}");
+        assert!(r.result.contains(&named[0]), "{:?}", r.result);
     }
 
     #[test]

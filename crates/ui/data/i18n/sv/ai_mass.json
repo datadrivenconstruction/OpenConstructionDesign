@@ -1,4 +1,9 @@
 {
  "ai.issue.mass_delete": "{0} av {1} element skulle raderas. Detta måste bekräftas av användaren",
- "ai.issue.wipe": "Planen skulle radera alla {1} element i modellen ({0} raderade). Den tillämpas aldrig i ett enda steg"
+ "ai.issue.wipe": "Planen skulle radera alla {1} element i modellen ({0} raderade). Den tillämpas aldrig i ett enda steg",
+ "ai.issue.torn_blocked": "Sträckan {0} ({1}) ligger kvar utan anslutning: den kan inte följa {2}",
+ "ai.issue.torn_cable": "En kabel på {0} är utan anslutning: kontakten på {1} finns inte längre",
+ "ai.issue.torn_gone": "Sträckan {0} ({1}) ligger kvar utan anslutning: kontakten på {2} finns inte längre",
+ "ai.issue.torn_many": "{0} av {1} sträckor skulle bli utan anslutning. Personen måste bekräfta detta",
+ "ai.issue.torn_more": "{0} sträckor till är utan anslutning"
 }

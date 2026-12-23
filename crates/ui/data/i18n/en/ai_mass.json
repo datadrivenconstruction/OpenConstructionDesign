@@ -1,4 +1,9 @@
 {
  "ai.issue.mass_delete": "{0} of {1} elements would be deleted. The person has to confirm this",
- "ai.issue.wipe": "The plan would delete all {1} elements of the model ({0} deleted). It is never applied in one step"
+ "ai.issue.wipe": "The plan would delete all {1} elements of the model ({0} deleted). It is never applied in one step",
+ "ai.issue.torn_blocked": "Run {0} ({1}) stays in place, not connected: it cannot follow {2}",
+ "ai.issue.torn_cable": "A cable on {0} is left not connected: the connector of {1} is gone",
+ "ai.issue.torn_gone": "Run {0} ({1}) stays in place, not connected: the connector of {2} is gone",
+ "ai.issue.torn_many": "{0} of {1} runs would be left not connected. The person has to confirm this",
+ "ai.issue.torn_more": "{0} more runs are left not connected"
 }

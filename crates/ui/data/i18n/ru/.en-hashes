@@ -1,5 +1,10 @@
 {
 "ai.assumed.limits": "c37b4081",
+"ai.issue.torn_blocked": "9df7c548",
+"ai.issue.torn_cable": "4f21a147",
+"ai.issue.torn_gone": "1155390f",
+"ai.issue.torn_many": "5eab2c2e",
+"ai.issue.torn_more": "5e62502a",
 "ai.att.fix_corners": "77c6935a",
 "ai.att.fix_dims": "775615bb",
 "ai.att.fix_empty": "ddca652b",

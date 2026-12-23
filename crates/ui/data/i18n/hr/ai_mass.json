@@ -1,4 +1,9 @@
 {
  "ai.issue.mass_delete": "Bilo bi izbrisano {0} od {1} elemenata. Osoba to mora potvrditi",
- "ai.issue.wipe": "Plan bi izbrisao sve elemente modela: {1} ({0} izbrisano). Nikad se ne primjenjuje u jednom koraku"
+ "ai.issue.wipe": "Plan bi izbrisao sve elemente modela: {1} ({0} izbrisano). Nikad se ne primjenjuje u jednom koraku",
+ "ai.issue.torn_blocked": "Trasa {0} ({1}) ostaje na mjestu nespojena: ne može pratiti {2}",
+ "ai.issue.torn_cable": "Kabel na {0} ostaje nespojen: priključka elementa {1} više nema",
+ "ai.issue.torn_gone": "Trasa {0} ({1}) ostaje na mjestu nespojena: priključka elementa {2} više nema",
+ "ai.issue.torn_many": "{0} od {1} trasa ostalo bi nespojeno. Osoba to mora potvrditi",
+ "ai.issue.torn_more": "Još nespojenih trasa: {0}"
 }

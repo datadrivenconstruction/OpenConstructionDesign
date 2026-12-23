@@ -1,4 +1,9 @@
 {
  "ai.issue.mass_delete": "{0} de {1} elementos seriam excluídos. A pessoa precisa confirmar isso",
- "ai.issue.wipe": "O plano excluiria todos os {1} elementos do modelo ({0} excluídos). Nunca é aplicado em uma única etapa"
+ "ai.issue.wipe": "O plano excluiria todos os {1} elementos do modelo ({0} excluídos). Nunca é aplicado em uma única etapa",
+ "ai.issue.torn_blocked": "O trecho {0} ({1}) fica no lugar sem conexão: não consegue acompanhar {2}",
+ "ai.issue.torn_cable": "Um cabo em {0} fica sem conexão: o conector de {1} não existe mais",
+ "ai.issue.torn_gone": "O trecho {0} ({1}) fica no lugar sem conexão: o conector de {2} não existe mais",
+ "ai.issue.torn_many": "{0} de {1} trechos ficariam sem conexão. A pessoa precisa confirmar",
+ "ai.issue.torn_more": "Mais {0} trechos ficam sem conexão"
 }
