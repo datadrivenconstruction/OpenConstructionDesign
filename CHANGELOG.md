@@ -3,6 +3,13 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.2
+
+### Building services
+
+- A radiator or other piece along a wall now stands where its pipes can rise to the mains past doors and windows; a room where none can is named in the reply.
+- The reply of the services layout tells the site connections before its long lists.
+
 ## 2.1.1
 
 ### Small screens
