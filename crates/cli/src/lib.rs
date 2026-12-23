@@ -129,7 +129,7 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       An existing file is kept unless --force. Exit 0 written, 2 nothing written.
   ddc run <project> <script.lua>... --out <new.ddc|.ifc|.xlsx|.csv>
          [--param name=value]... [--level <name>] [--allow-many]
-         [--update] [--force] [--append] [--keep-done]
+         [--max-ops N] [--update] [--force] [--append] [--keep-done]
   ddc run --new <script.lua>... --out <new.ddc|.ifc|.xlsx|.csv> [--levels N] [...]
       Run geometry scripts in the order given on a private copy of the project (or, with
       --new, on a fresh empty project): one open, one save, to a NEW file (never the input).
@@ -141,6 +141,8 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       --append   add beside what the same script built before instead of replacing it
       --keep-done  when script k fails, save what scripts 1..k-1 built (default: save
                  nothing). The failed script adds nothing; later ones do not run.
+      --max-ops  operations (lines plus loop turns) each script may run, default 200000,
+                 at most 20000000; the CPU time limit grows with it. Ctrl+C stops the run.
       --param applies to every script that declares it. Script errors show line and
       column; each script reports its time. Exit 0 done, 2 failed.
 ";

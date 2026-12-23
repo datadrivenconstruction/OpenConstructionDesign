@@ -25,6 +25,7 @@ fn member(id: i64, pts: &[[f64; 3]]) -> Member {
         radius: None,
         bend: None,
         ecc: false,
+        bearing: true,
     }
 }
 

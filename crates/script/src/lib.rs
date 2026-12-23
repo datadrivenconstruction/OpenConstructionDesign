@@ -70,6 +70,8 @@ pub const STD_VERSION: u32 = 2;
 
 /// Hard ceiling of elements even with `allow_many`.
 pub const ELEMENTS_HARD: usize = 200_000;
+/// Highest operations limit a person may ask for.
+pub const OPS_HARD: u64 = 20_000_000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Limits {
@@ -82,6 +84,15 @@ pub struct Limits {
     /// Created elements; above it the person must allow many.
     pub elements: usize,
     pub allow_many: bool,
+}
+
+impl Limits {
+    /// Operations limit chosen by the person; the CPU time grows with it (10 µs per operation,
+    /// never under the default), else a long script would only hit the other limit.
+    pub fn set_ops(&mut self, ops: u64) {
+        self.ops = ops.min(OPS_HARD);
+        self.cpu = Duration::from_micros(self.ops * 10).max(Limits::default().cpu);
+    }
 }
 
 impl Default for Limits {

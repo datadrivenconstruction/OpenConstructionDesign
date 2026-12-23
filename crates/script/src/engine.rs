@@ -259,7 +259,7 @@ fn limit_error(kind: LimitKind, line: u32, opts: &RunOpts) -> ScriptError {
         line: line.max(1),
         col: 1,
         message,
-        hint: hint::limit(kind, opts.limits.allow_many, ELEMENTS_HARD),
+        hint: hint::limit(kind, opts.limits.allow_many, ELEMENTS_HARD, l.ops),
         log: vec![],
     }
 }

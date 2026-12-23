@@ -31,6 +31,8 @@ pub struct RunArgs {
     pub params: Vec<(String, String)>,
     pub level: Option<String>,
     pub allow_many: bool,
+    /// Operations limit of each script; `None` is the engine default.
+    pub max_ops: Option<u64>,
     pub levels: u32,
     /// Replace `out` when it exists, and build every script again even if it is unchanged.
     pub force: bool,
@@ -290,6 +292,9 @@ impl Ctx<'_> {
     fn opts(&self, params: Value, world: &Option<Arc<World>>) -> RunOpts {
         let mut opts = RunOpts::new(self.level.clone(), params);
         opts.limits.allow_many = self.a.allow_many;
+        if let Some(n) = self.a.max_ops {
+            opts.limits.set_ops(n);
+        }
         opts.shared_params = self.a.scripts.len() > 1;
         opts.world = world.clone();
         opts
@@ -367,6 +372,8 @@ impl Ctx<'_> {
         let params: Value = serde_json::from_str(&rec.params_json).ok()?;
         let mut opts = self.opts(params, world);
         opts.limits.allow_many = true;
+        // the stored script ran once, maybe under a raised limit
+        opts.limits.set_ops(ddc_script::OPS_HARD);
         opts.shared_params = true;
         guarded(|| Sandbox.run(&rec.script, &opts).map_err(|e| e.to_string())).ok()
     }

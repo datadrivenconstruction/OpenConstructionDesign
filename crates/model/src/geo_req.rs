@@ -133,7 +133,8 @@ pub enum GeoPlan {
         spec: SolidSpec,
         follow: Option<Value>,
     },
-    Mass(MassSpec),
+    /// A mass and the material its faces are painted with.
+    Mass(MassSpec, String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -216,7 +217,9 @@ fn resolve(db: &Connection, p: &PathReq, level: Option<i64>) -> Result<Resolved,
             let level = need_level(level, "a point path")?;
             elevation(db, level)?;
             let n = pts.len();
-            if n < 2 || (*closed && n < 3) {
+            // two points close a loop when the arcs do not run back over each other
+            let lens = *closed && n == 2 && bulges.len() == 2 && (bulges[0] + bulges[1]).abs() > 1e-9;
+            if n < 2 || (*closed && n < 3 && !lens) {
                 return invalid(format!(
                     "path: needs at least {} points, got {n}",
                     if *closed { 3 } else { 2 }
@@ -466,7 +469,7 @@ fn mass_plan(
     spec.form
         .eval()
         .map_err(|e| Error::Degenerate(format!("{what}: {e}")))?;
-    Ok(GeoPlan::Mass(spec))
+    Ok(GeoPlan::Mass(spec, meta.material.clone()))
 }
 
 fn plan_sweep(db: &Connection, r: &SweepReq) -> Result<GeoPlan, Error> {
@@ -729,7 +732,7 @@ impl Model {
                 })?;
                 Ok(GeoBuilt::Solid(id))
             }
-            GeoPlan::Mass(m) => Ok(GeoBuilt::Mass(self.add_mass(&m)?)),
+            GeoPlan::Mass(m, material) => Ok(GeoBuilt::Mass(self.add_mass_painted(&m, &material)?)),
         }
     }
 }

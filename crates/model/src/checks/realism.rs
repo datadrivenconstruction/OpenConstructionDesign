@@ -127,6 +127,8 @@ pub struct Member {
     pub bend: Option<BendMethod>,
     /// The eccentricity at the ends is declared on purpose.
     pub ecc: bool,
+    /// Part of a load-bearing frame: its axis has nodes to meet.
+    pub bearing: bool,
 }
 
 /// Any solid body.
@@ -488,14 +490,14 @@ fn rule_axis(inp: &Input, out: &mut Vec<Issue>) {
     let grid = Grid::new(&inp.members);
     let mut seen = std::collections::HashSet::new();
     for (i, m) in inp.members.iter().enumerate() {
-        if m.closed || m.ecc || m.axis.len() < 2 {
+        if !m.bearing || m.closed || m.ecc || m.axis.len() < 2 {
             continue;
         }
         for end in [m.axis[0], m.axis[m.axis.len() - 1]] {
             let mut touching = false;
             let mut nearest: Option<(usize, f64)> = None;
             for j in grid.near(end) {
-                if j == i || inp.members[j].ecc {
+                if j == i || inp.members[j].ecc || !inp.members[j].bearing {
                     continue;
                 }
                 let o = &inp.members[j];
