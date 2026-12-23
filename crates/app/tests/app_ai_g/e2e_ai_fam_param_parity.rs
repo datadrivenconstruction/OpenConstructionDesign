@@ -97,3 +97,32 @@ fn a_bare_length_from_the_ai_is_in_the_tool_unit_not_the_display_unit() {
     assert_eq!(r, None);
     assert_eq!(stored(&b), stored(&a), "0.9 from the AI is 900 mm whatever the display unit");
 }
+
+/// A family length whose name no own field has: its bare number is metres all the same, and
+/// the answer says so with the unit.
+#[test]
+fn a_bare_number_for_any_family_length_is_metres() {
+    const SHELF: &str = "family Shelf\ncategory furniture\nparam T length type 18mm\n\
+        extrude Plate rect(0, 0, 600mm, 200mm) z(0, T)\ntype \"T1\" T=18mm\n";
+    let make = || {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let level = ed.level;
+        let fid = ed.model.load_family(SHELF).unwrap();
+        let t = ed.model.comp_type_id(fid, "T1").unwrap().unwrap();
+        let id = ed.model.add_component(&CompSpec::at(level, t, 1.0, 2.0)).unwrap();
+        ed.reload().unwrap();
+        (ed, fid, id)
+    };
+    let (mut a, fid, id) = make();
+    commit_param(&mut a.model, id, fid, "T", "40mm").unwrap();
+    let (mut b, _, _) = make();
+    let (mut s, provider) = run(
+        &mut b,
+        vec![tool("update_elements", json!({"title": "Thickness", "target": {"refs": [format!("comp:{id}")]}, "set": {"T": 0.04}}))],
+    );
+    let r = tool_results(&provider);
+    assert!(!r[0].1, "{r:?}");
+    assert!(r[0].0.contains("0.04 m"), "the answer names the unit: {}", r[0].0);
+    apply_and_check(&mut s, &mut b);
+    assert_eq!(stored(&b), stored(&a), "0.04 is 40 mm");
+}
