@@ -636,7 +636,8 @@ fn game_scheme(size: (f32, f32)) {
         return;
     }
     let fov_pro = h.a.view.camera.fov_y;
-    crate::nav_scheme::set(crate::nav_scheme::Scheme::Game);
+    // as Settings does it: the preferences are what every frame takes the scheme from
+    h.a.prefs.nav_scheme = crate::nav_scheme::Scheme::Game;
     h.settle(40);
     let fov_game = h.a.view.camera.fov_y;
     if fov_game >= fov_pro - 0.01 {
