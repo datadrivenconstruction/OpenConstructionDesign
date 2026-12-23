@@ -9,6 +9,7 @@
 
 use super::member_fit::{stuff, Stuff, P};
 use super::rows::sql_rows;
+use super::struct_tools::ground;
 use ddc_model::{Gravity, GravityPart, GravityShape, MemberShape, Model};
 use std::collections::{BTreeMap, HashMap};
 
@@ -386,6 +387,34 @@ pub(super) fn inside(rings: &[Vec<(f64, f64)>], p: (f64, f64)) -> bool {
         }
     }
     odd
+}
+
+/// Inside the outlines or within `tol` of any of their edges, the same on every side.
+pub(super) fn at_plan(rings: &[Vec<(f64, f64)>], p: (f64, f64), tol: f64) -> bool {
+    let edge = |a: (f64, f64), b: (f64, f64)| {
+        let d = (b.0 - a.0, b.1 - a.1);
+        let l2 = d.0 * d.0 + d.1 * d.1;
+        let t = if l2 < 1e-12 {
+            0.0
+        } else {
+            (((p.0 - a.0) * d.0 + (p.1 - a.1) * d.1) / l2).clamp(0.0, 1.0)
+        };
+        (p.0 - a.0 - d.0 * t).hypot(p.1 - a.1 - d.1 * t)
+    };
+    inside(rings, p)
+        || rings
+            .iter()
+            .any(|r| (0..r.len()).any(|k| edge(r[k], r[(k + 1) % r.len()]) <= tol + 1e-9))
+}
+
+/// How far outside a floor's outline the axis of a unit may stand and still be under it.
+fn reach_of(u: &Unit) -> f64 {
+    let wide = if u.kind == Kind::Column {
+        u.b.max(u.h)
+    } else {
+        u.b
+    };
+    (wide / 2.0 + 0.05).max(0.4)
 }
 
 /// Convex outline of plan points, counter-clockwise.
@@ -1136,10 +1165,7 @@ fn decks_of(m: &Model, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<D
 /// Units under a floor; girders that three or more others hand their load to are left out.
 fn carriers(units: &[Unit], d: &Deck) -> Vec<usize> {
     let roof = d.slab.is_none();
-    let near = |p: P| {
-        const OFF: [(f64, f64); 5] = [(0.0, 0.0), (0.4, 0.0), (-0.4, 0.0), (0.0, 0.4), (0.0, -0.4)];
-        OFF.iter().any(|o| inside(&d.rings, (p.0 + o.0, p.1 + o.1)))
-    };
+    let near = |u: &Unit, p: P| at_plan(&d.rings, (p.0, p.1), reach_of(u));
     let (lo, hi) = (d.top - d.thick, d.top);
     let under: Vec<usize> = (0..units.len())
         .filter(|i| {
@@ -1148,8 +1174,12 @@ fn carriers(units: &[Unit], d: &Deck) -> Vec<usize> {
                 return false;
             }
             let z = bears_at(u);
-            let fits = if roof { z > lo - 1.0 && u.roof_level(units) } else { z > lo - 1.2 && z < hi + 0.15 };
-            fits && near(u.middle())
+            let fits = if roof {
+                z > lo - 1.0 && u.roof_level(units)
+            } else {
+                z > lo - 1.2 && z < hi + 0.15
+            };
+            fits && near(u, u.middle())
         })
         .collect();
     let mut v = first_line(units, &under);
@@ -1159,8 +1189,8 @@ fn carriers(units: &[Unit], d: &Deck) -> Vec<usize> {
         let top = z > lo - 0.6 && (z < hi + 0.1 || roof);
         let through = z > hi;
         let post = match u.kind {
-            Kind::Column => !touched.contains(&i) && near(u.pts[1]),
-            Kind::Wall => u.b >= BEARING && near(u.middle()),
+            Kind::Column => !touched.contains(&i) && near(u, u.pts[1]),
+            Kind::Wall => u.b >= BEARING && (near(u, u.middle()) || along(d, u) >= 0.6),
             _ => false,
         };
         if post && (top || through) && u.pts[0].2 < lo - 0.5 {
@@ -1168,6 +1198,18 @@ fn carriers(units: &[Unit], d: &Deck) -> Vec<usize> {
         }
     }
     v
+}
+
+/// The length of a wall that is under a deck, m, by points 0.25 m apart at most. A wall that only
+/// ends at an edge has less than 0.6 m.
+fn along(d: &Deck, u: &Unit) -> f64 {
+    let n = (u.len() / 0.25).ceil().max(1.0) as usize;
+    let step = u.len() / n as f64;
+    let under = (0..n).filter(|k| {
+        let p = u.at(step * (*k as f64 + 0.5));
+        at_plan(&d.rings, (p.0, p.1), reach_of(u))
+    });
+    under.count() as f64 * step
 }
 
 /// The members of `group` a deck lies on: those that carry three or more others of it are fed
@@ -1194,7 +1236,11 @@ fn spread(units: &mut [Unit], d: &mut Deck) {
     let area = (ring_area(o) - holes).max(0.0);
     // cells of each carrier by their place along it, mm
     let (mut hits, mut cells, mut far) = (vec![BTreeMap::<i64, f64>::new(); d.by.len()], 0usize, 0.0f64);
-    let mut near: Vec<(usize, f64)> = vec![];
+    // a cell that more than one carrier may hold is cut into CUT by CUT pieces, each going to the
+    // nearest one, equally near carriers sharing it
+    const CUT: usize = 8;
+    let diagonal = dx.hypot(dy);
+    let (mut offs, mut near, mut gaps, mut parts) = (vec![], vec![], vec![], vec![]);
     for i in 0..nx {
         for j in 0..ny {
             let p = (x0 + dx * (i as f64 + 0.5), y0 + dy * (j as f64 + 0.5));
@@ -1202,25 +1248,40 @@ fn spread(units: &mut [Unit], d: &mut Deck) {
                 continue;
             }
             cells += 1;
-            // equally near carriers share a cell
-            let mut best = f64::INFINITY;
-            for (k, u) in d.by.iter().enumerate() {
-                let (off, s, _) = units[*u].foot((p.0, p.1, 0.0));
-                if off < best - 1e-6 {
-                    best = off;
-                    near.clear();
-                }
-                if off < best + 1e-6 {
-                    near.push((k, s));
-                }
+            offs.clear();
+            offs.extend(d.by.iter().map(|u| {
+                let f = units[*u].foot((p.0, p.1, 0.0));
+                (f.0, f.1)
+            }));
+            let best = offs.iter().fold(f64::INFINITY, |a, o| a.min(o.0));
+            if !best.is_finite() {
+                continue;
             }
-            for (k, s) in &near {
-                *hits[*k].entry((s * 1000.0).round() as i64).or_default() += 1.0 / near.len() as f64;
-            }
-            if best.is_finite() {
-                far = far.max(best);
-            }
+            far = far.max(best);
             near.clear();
+            near.extend((0..offs.len()).filter(|k| offs[*k].0 <= best + diagonal));
+            parts.clear();
+            parts.resize(near.len(), if near.len() == 1 { 1.0 } else { 0.0 });
+            if near.len() > 1 {
+                for a in 0..CUT * CUT {
+                    let at = |n: usize| (n as f64 + 0.5) / CUT as f64 - 0.5;
+                    let q = (p.0 + dx * at(a / CUT), p.1 + dy * at(a % CUT), 0.0);
+                    gaps.clear();
+                    gaps.extend(near.iter().map(|k| units[d.by[*k]].foot(q).0));
+                    let low = gaps.iter().fold(f64::INFINITY, |a: f64, g: &f64| a.min(*g));
+                    let sharing = gaps.iter().filter(|g| **g < low + 1e-6).count();
+                    for (part, gap) in parts.iter_mut().zip(&gaps) {
+                        if *gap < low + 1e-6 {
+                            *part += 1.0 / (sharing * CUT * CUT) as f64;
+                        }
+                    }
+                }
+            }
+            for (&k, &part) in near.iter().zip(&parts) {
+                if part > 0.0 {
+                    *hits[k].entry((offs[k].1 * 1000.0).round() as i64).or_default() += part;
+                }
+            }
         }
     }
     let each = d.load * area / cells.max(1) as f64;
@@ -1292,10 +1353,20 @@ fn plant(units: &mut [Unit], decks: &[Deck]) {
         if !matches!(units[i].kind, Kind::Column | Kind::Wall) || !units[i].on.is_empty() {
             continue;
         }
-        let p = if units[i].kind == Kind::Wall { units[i].middle() } else { units[i].pts[0] };
-        let deck = decks.iter().find(|d| {
-            d.slab.is_some() && d.by.iter().any(|u| *u != i) && p.2 > d.top - d.thick - 0.1 && p.2 - d.top <= 0.6 && inside(&d.rings, (p.0, p.1))
+        let p = if units[i].kind == Kind::Wall {
+            units[i].middle()
+        } else {
+            units[i].pts[0]
+        };
+        let fits = decks.iter().filter(|d| {
+            d.slab.is_some()
+                && d.by.iter().any(|u| *u != i)
+                && p.2 > d.top - d.thick - 0.1
+                && p.2 - d.top <= 0.6
+                && at_plan(&d.rings, (p.0, p.1), reach_of(&units[i]))
         });
+        // the floor it stands in goes before one that only comes near it
+        let deck = fits.min_by_key(|d| !inside(&d.rings, (p.0, p.1)));
         let Some(d) = deck else { continue };
         let near = d.by.iter().copied().filter(|u| *u != i).map(|u| (units[u].foot(p), u));
         if let Some((f, u)) = near.min_by(|x, y| x.0 .0.total_cmp(&y.0 .0)) {
@@ -1418,33 +1489,67 @@ fn listed(mut ids: Vec<String>) -> String {
     ids.join(", ")
 }
 
+/// Why the model says that a floor without supports lies on the soil: the terrain reaches all of
+/// it, or a foundation slab is under it. Over a lower storey (`low` false) terrain far above the
+/// floor proves nothing: it may not be excavated in the model.
+fn on_soil(m: &Model, d: &Deck, z: &HashMap<i64, f64>, low: bool) -> Option<&'static str> {
+    let ring = d.rings.first()?;
+    d.slab?;
+    let n = ring.len() as f64;
+    let mid = ring
+        .iter()
+        .fold((0.0, 0.0), |a, p| (a.0 + p.0 / n, a.1 + p.1 / n));
+    let under = d.top - d.thick;
+    let points: Vec<(f64, f64)> = ring.iter().copied().chain([mid]).collect();
+    let touches = |g: f64| under <= g + 0.6 && (low || under >= g - 0.6);
+    if points.iter().all(|p| ground(m, *p).is_some_and(touches)) {
+        return Some("the terrain reaches it");
+    }
+    let rafts = sql_rows(m, "SELECT id FROM raft", |r| r.get::<_, i64>(0));
+    let rests = rafts.into_iter().filter_map(|id| m.raft(id).ok()).any(|r| {
+        let top = z.get(&r.level).copied().unwrap_or(0.0) + r.top_offset;
+        let on = |p: &(f64, f64)| at_plan(std::slice::from_ref(&r.ring), *p, 0.3);
+        (-0.6..=0.6).contains(&(under - top)) && points.iter().all(on)
+    });
+    rests.then_some("it lies on a foundation slab")
+}
+
 /// Floors and roofs that found no support, one note each. Their load goes nowhere (no support is
 /// invented), so what stands under them is named as not verified.
 fn lost_decks(m: &Model, units: &[Unit], decks: &[Deck]) -> Vec<String> {
     let posts = units
         .iter()
         .filter(|u| matches!(u.kind, Kind::Column | Kind::Wall));
-    let mut ground = posts.map(|u| u.pts[0].2).fold(f64::INFINITY, f64::min);
-    if !ground.is_finite() {
-        let levels = m.level_list().unwrap_or_default();
-        ground = levels.iter().map(|l| l.2).fold(f64::INFINITY, f64::min);
+    let mut foot = posts.map(|u| u.pts[0].2).fold(f64::INFINITY, f64::min);
+    let levels: HashMap<i64, f64> = m
+        .level_list()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|l| (l.0, l.2))
+        .collect();
+    let lowest = levels.values().copied().fold(f64::INFINITY, f64::min);
+    if !foot.is_finite() {
+        foot = lowest;
     }
     let mut out = vec![];
-    // a slab at the foot of the building lies on the ground
-    for d in decks
-        .iter()
-        .filter(|d| d.by.is_empty() && d.top > ground + 0.6)
-    {
+    for d in decks.iter().filter(|d| d.by.is_empty()) {
         let Some(ring) = d.rings.first() else {
             continue;
         };
         let holes: f64 = d.rings[1..].iter().map(|r| ring_area(r)).sum();
         let kn = d.load * (ring_area(ring) - holes).max(0.0);
-        let near = |p: P| {
-            const OFF: [(f64, f64); 5] =
-                [(0.0, 0.0), (0.4, 0.0), (-0.4, 0.0), (0.0, 0.4), (0.0, -0.4)];
-            OFF.iter().any(|o| inside(&d.rings, (p.0 + o.0, p.1 + o.1)))
-        };
+        // no storey under it: a level 2 m down or more would be one, with or without members
+        let low = lowest > d.top - 2.0;
+        // a slab at the foot of the building lies on the ground
+        if low && d.top <= foot + 0.6 {
+            continue;
+        }
+        let why = on_soil(m, d, &levels, low)
+            .or((low && d.top <= foot + 1.5).then_some("no storey is under it"));
+        if let Some(why) = why {
+            out.push(format!("{} rests on the ground ({why}): its {kn:.0} kN go into no column, wall or footing.", d.name));
+            continue;
+        }
         let (mut under, mut thin) = (vec![], vec![]);
         for u in units {
             let post = matches!(u.kind, Kind::Column | Kind::Wall);
@@ -1458,7 +1563,7 @@ fn lost_decks(m: &Model, units: &[Unit], decks: &[Deck]) -> Vec<String> {
             } else {
                 bears_at(u) < d.top + 0.1
             };
-            if !low || !near(p) {
+            if !low || !at_plan(&d.rings, (p.0, p.1), reach_of(u)) {
                 continue;
             }
             let kind = match u.kind {
@@ -2055,5 +2160,433 @@ mod tests {
         assert_eq!(h.len(), 4);
         assert!((ring_area(&h) - 12.0).abs() < 1e-9);
         assert!(inside(&[h], (2.0, 1.5)));
+    }
+
+    /// A slab on columns at `at` and walls along `walls`: the take-down and the kN on the slab.
+    fn plate(
+        at: &[(f64, f64)],
+        walls: &[[(f64, f64); 2]],
+        outer: Vec<(f64, f64)>,
+        holes: Vec<Vec<(f64, f64)>>,
+    ) -> (TakeDown, f64) {
+        let (mut m, l0, l1, c) = model();
+        for &p in at {
+            col(&mut m, l0, c, p, 3.5);
+        }
+        for w in walls {
+            let layer = LayerSpec {
+                material: "Concrete".into(),
+                thickness: 0.2,
+            };
+            let wall_type = m.add_wall_type("W", &[layer]).unwrap();
+            let s = ddc_model::WallSpec {
+                a: w[0],
+                b: w[1],
+                level: l0,
+                base_offset: 0.0,
+                height: 3.5,
+                wall_type,
+                offset0: None,
+            };
+            m.add_wall(&s).unwrap();
+        }
+        let layer = LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        };
+        let st = m.add_slab_type("S 200", &[layer]).unwrap();
+        let area = ring_area(&outer) - holes.iter().map(|h| ring_area(h)).sum::<f64>();
+        m.add_slab(&SlabSpec {
+            level: l1,
+            slab_type: st,
+            offset: 0.0,
+            outer,
+            holes,
+        })
+        .unwrap();
+        // 5 of its own, 1.5 of finishes, 3 live
+        (take_down(&m, &Loads::default()), 9.5 * area)
+    }
+
+    /// The load of the slab on the column standing at `p`.
+    fn on_column(td: &TakeDown, p: (f64, f64)) -> f64 {
+        let at = |u: &&Unit| {
+            u.kind == Kind::Column && (u.pts[0].0 - p.0).hypot(u.pts[0].1 - p.1) < 0.001
+        };
+        td.units.iter().find(at).unwrap().spread
+    }
+
+    fn all_of_it(td: &TakeDown, kn: f64) {
+        let carried: f64 = td.units.iter().map(|u| u.spread).sum();
+        assert!((carried - kn).abs() < 0.001 * kn, "{carried} of {kn}");
+    }
+
+    #[test]
+    fn a_column_on_any_edge_or_corner_of_a_slab_carries_it() {
+        let corners = [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        let edges = [(3.0, 0.0), (6.0, 3.0), (3.0, 6.0), (0.0, 3.0)];
+        let both: Vec<(f64, f64)> = corners.into_iter().chain(edges).collect();
+        // the outline on the axes, 1 cm short of them and 1 cm past them; the plan as drawn and turned
+        for out in [0.0, -0.01, 0.01] {
+            for turn in [0.0, 30.0_f64.to_radians()] {
+                let (sin, cos) = turn.sin_cos();
+                let rot = |p: (f64, f64)| {
+                    (
+                        3.0 + (p.0 - 3.0) * cos - (p.1 - 3.0) * sin,
+                        3.0 + (p.0 - 3.0) * sin + (p.1 - 3.0) * cos,
+                    )
+                };
+                let ring = [
+                    (-out, -out),
+                    (6.0 + out, -out),
+                    (6.0 + out, 6.0 + out),
+                    (-out, 6.0 + out),
+                ];
+                for posts in [&corners[..], &both[..]] {
+                    let at: Vec<(f64, f64)> = posts.iter().map(|p| rot(*p)).collect();
+                    let (td, kn) = plate(&at, &[], ring.iter().map(|p| rot(*p)).collect(), vec![]);
+                    all_of_it(&td, kn);
+                    for group in at.chunks(4) {
+                        let first = on_column(&td, group[0]);
+                        assert!(first > 0.02 * kn, "{out} {turn}: {first} of {kn}");
+                        for p in group {
+                            let got = on_column(&td, *p);
+                            assert!(
+                                (got - first).abs() < 0.001 * first,
+                                "{out} {turn}: {p:?} {got} {first}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_l_shaped_slab_and_an_opening_at_a_column_lose_no_column() {
+        let ring = vec![
+            (0.0, 0.0),
+            (12.0, 0.0),
+            (12.0, 6.0),
+            (6.0, 6.0),
+            (6.0, 12.0),
+            (0.0, 12.0),
+        ];
+        let (td, kn) = plate(&ring, &[], ring.clone(), vec![]);
+        all_of_it(&td, kn);
+        for (p, mirrored) in [((12.0, 0.0), (0.0, 12.0)), ((12.0, 6.0), (6.0, 12.0))] {
+            let (a, b) = (on_column(&td, p), on_column(&td, mirrored));
+            assert!(a > 1.0 && (a - b).abs() < 0.001 * a, "{p:?}: {a} {b}");
+        }
+        let at = [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0), (3.0, 3.0)];
+        let hole = vec![(2.7, 2.7), (3.3, 2.7), (3.3, 3.3), (2.7, 3.3)];
+        let (td, kn) = plate(&at, &[], at[..4].to_vec(), vec![hole]);
+        all_of_it(&td, kn);
+        assert!(on_column(&td, (3.0, 3.0)) > 0.1 * kn);
+    }
+
+    #[test]
+    fn walls_on_the_four_edges_of_a_slab_take_a_quarter_each() {
+        let r = [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        let walls = [[r[0], r[1]], [r[1], r[2]], [r[3], r[2]], [r[0], r[3]]];
+        for out in [0.0, -0.01, 0.01] {
+            let ring = vec![
+                (-out, -out),
+                (6.0 + out, -out),
+                (6.0 + out, 6.0 + out),
+                (-out, 6.0 + out),
+            ];
+            let (td, kn) = plate(&[], &walls, ring, vec![]);
+            all_of_it(&td, kn);
+            for u in td.units.iter().filter(|u| u.kind == Kind::Wall) {
+                assert!(
+                    (u.spread - kn / 4.0).abs() < 0.001 * kn,
+                    "{out}: {} of {kn}",
+                    u.spread
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_column_planted_on_an_edge_of_a_slab_rests_on_it() {
+        let (mut m, l0, l1, c) = model();
+        for p in [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)] {
+            col(&mut m, l0, c, p, 3.5);
+        }
+        col(&mut m, l1, c, (6.0, 3.0), 3.0);
+        let layer = LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        };
+        let st = m.add_slab_type("S 200", &[layer]).unwrap();
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        m.add_slab(&SlabSpec {
+            level: l1,
+            slab_type: st,
+            offset: 0.0,
+            outer,
+            holes: vec![],
+        })
+        .unwrap();
+        let td = take_down(&m, &Loads::default());
+        assert_eq!(td.bases().len(), 4);
+    }
+
+    /// The most a column of an `nx` by `ny` grid gets below and above its share of the floor, %.
+    fn off_share(bay: f64, nx: usize, ny: usize) -> (f64, f64) {
+        let at: Vec<(f64, f64)> = (0..=nx).flat_map(|i| (0..=ny).map(move |j| (bay * i as f64, bay * j as f64))).collect();
+        let (w, h) = (bay * nx as f64, bay * ny as f64);
+        let (td, kn) = plate(&at, &[], vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)], vec![]);
+        all_of_it(&td, kn);
+        // half a bay at an outer column, a whole one inside
+        let side = |v: f64, end: f64| if v < 0.1 || v > end - 0.1 { bay / 2.0 } else { bay };
+        let (mut low, mut high) = (0.0_f64, 0.0_f64);
+        for p in at {
+            let want = kn * side(p.0, w) * side(p.1, h) / (w * h);
+            let off = 100.0 * (on_column(&td, p) / want - 1.0);
+            (low, high) = (low.min(off), high.max(off));
+        }
+        (low, high)
+    }
+
+    #[test]
+    fn each_column_of_a_regular_grid_takes_its_own_share_of_the_floor() {
+        for (bay, nx, ny) in [(6.0, 10, 5), (7.0, 9, 5)] {
+            let (low, high) = off_share(bay, nx, ny);
+            assert!(low > -1.5 && high < 1.5, "{bay} m bays: columns off their share by {low:.1} to {high:.1} %");
+        }
+    }
+
+    /// Bays in steps of 0.1 m; the worst figures go to the log, also when it passes. 5 to 9 m are
+    /// cut into several tests to keep each short.
+    fn sweep(nx: usize, ny: usize, tenths: std::ops::RangeInclusive<i32>) {
+        use std::io::Write;
+        let (mut low, mut high) = ((0.0_f64, 0.0_f64), (0.0_f64, 0.0_f64));
+        let (from, to) = (*tenths.start() as f64 / 10.0, *tenths.end() as f64 / 10.0);
+        for k in tenths {
+            let bay = k as f64 / 10.0;
+            let (l, h) = off_share(bay, nx, ny);
+            if l < low.0 {
+                low = (l, bay);
+            }
+            if h > high.0 {
+                high = (h, bay);
+            }
+        }
+        let said = format!(
+            "column shares, {nx} by {ny} bays of {from} to {to} m: {:.1} % at {} m, +{:.1} % at {} m",
+            low.0, low.1, high.0, high.1
+        );
+        // written past the capture of the test runner
+        let _ = writeln!(std::io::stderr(), "{said}");
+        assert!(low.0 > -1.5 && high.0 < 1.5, "{said}");
+    }
+
+    #[test]
+    fn the_shares_of_a_10_by_5_grid_hold_over_bays_of_50_to_57_dm() {
+        sweep(10, 5, 50..=57);
+    }
+
+    #[test]
+    fn the_shares_of_a_10_by_5_grid_hold_over_bays_of_58_to_65_dm() {
+        sweep(10, 5, 58..=65);
+    }
+
+    #[test]
+    fn the_shares_of_a_10_by_5_grid_hold_over_bays_of_66_to_73_dm() {
+        sweep(10, 5, 66..=73);
+    }
+
+    #[test]
+    fn the_shares_of_a_10_by_5_grid_hold_over_bays_of_74_to_81_dm() {
+        sweep(10, 5, 74..=81);
+    }
+
+    #[test]
+    fn the_shares_of_a_10_by_5_grid_hold_over_bays_of_82_to_90_dm() {
+        sweep(10, 5, 82..=90);
+    }
+
+    #[test]
+    fn the_shares_of_a_9_by_5_grid_hold_over_bays_of_50_to_57_dm() {
+        sweep(9, 5, 50..=57);
+    }
+
+    #[test]
+    fn the_shares_of_a_9_by_5_grid_hold_over_bays_of_58_to_65_dm() {
+        sweep(9, 5, 58..=65);
+    }
+
+    #[test]
+    fn the_shares_of_a_9_by_5_grid_hold_over_bays_of_66_to_73_dm() {
+        sweep(9, 5, 66..=73);
+    }
+
+    #[test]
+    fn the_shares_of_a_9_by_5_grid_hold_over_bays_of_74_to_81_dm() {
+        sweep(9, 5, 74..=81);
+    }
+
+    #[test]
+    fn the_shares_of_a_9_by_5_grid_hold_over_bays_of_82_to_90_dm() {
+        sweep(9, 5, 82..=90);
+    }
+
+    fn floor(m: &mut Model, level: i64, x: [f64; 2], y: [f64; 2]) {
+        let layer = LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        };
+        let st = m.add_slab_type("S 200", &[layer]).unwrap();
+        let outer = vec![(x[0], y[0]), (x[1], y[0]), (x[1], y[1]), (x[0], y[1])];
+        m.add_slab(&SlabSpec {
+            level,
+            slab_type: st,
+            offset: 0.0,
+            outer,
+            holes: vec![],
+        })
+        .unwrap();
+    }
+
+    fn said(td: &TakeDown, what: &str) -> bool {
+        td.notes.iter().any(|n| n.contains(what))
+    }
+
+    #[test]
+    fn each_floor_on_a_long_wall_gets_the_piece_that_lies_on_it() {
+        let (mut m, l0, l1, _) = model();
+        let layer = LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        };
+        let wall_type = m.add_wall_type("W", &[layer]).unwrap();
+        for y in [0.0, 6.0] {
+            let w = ddc_model::WallSpec {
+                a: (0.0, y),
+                b: (16.0, y),
+                level: l0,
+                base_offset: 0.0,
+                height: 3.5,
+                wall_type,
+                offset0: None,
+            };
+            m.add_wall(&w).unwrap();
+        }
+        // the middle of the walls is under the first floor only
+        floor(&mut m, l1, [0.0, 10.0], [0.0, 6.0]);
+        floor(&mut m, l1, [10.0, 16.0], [0.0, 6.0]);
+        let td = take_down(&m, &Loads::default());
+        assert!(!said(&td, NOT_CARRIED), "{:?}", td.notes);
+        all_of_it(&td, 9.5 * 96.0);
+    }
+
+    #[test]
+    fn a_floor_over_an_empty_lowest_storey_is_not_taken_as_ground() {
+        let (mut m, _, l1, c) = model();
+        for at in [(0.0, 0.0), (6.0, 0.0), (0.0, 6.0), (6.0, 6.0)] {
+            col(&mut m, l1, c, at, 3.5);
+        }
+        floor(&mut m, l1, [0.0, 6.0], [0.0, 6.0]);
+        let td = take_down(&m, &Loads::default());
+        assert!(said(&td, "LOAD NOT CARRIED: slab:"), "{:?}", td.notes);
+        assert!(said(&td, ", 342 kN,"), "{:?}", td.notes);
+    }
+
+    #[test]
+    fn a_terrace_on_the_terrain_above_the_lowest_column_rests_on_the_ground() {
+        let (mut m, l0, l1, c) = model();
+        col(&mut m, l0, c, (-10.0, 0.0), 3.5);
+        floor(&mut m, l1, [0.0, 6.0], [0.0, 6.0]);
+        assert!(said(
+            &take_down(&m, &Loads::default()),
+            "LOAD NOT CARRIED: slab:"
+        ));
+        let points = [(-1.0, -1.0), (7.0, -1.0), (7.0, 7.0), (-1.0, 7.0)].map(|p| (p.0, p.1, 3.3));
+        let hill = ddc_model::TopoSpec {
+            name: "hill".into(),
+            thickness: 1.0,
+            material: "Soil".into(),
+            points: points.to_vec(),
+            breaklines: vec![],
+            boundary: vec![],
+        };
+        m.add_toposolid(&hill).unwrap();
+        let td = take_down(&m, &Loads::default());
+        assert!(!said(&td, NOT_CARRIED), "{:?}", td.notes);
+        assert!(
+            said(
+                &td,
+                "rests on the ground (the terrain reaches it): its 342 kN"
+            ),
+            "{:?}",
+            td.notes
+        );
+    }
+
+    #[test]
+    fn a_floor_on_a_foundation_slab_rests_on_the_ground() {
+        let (mut m, l0, l1, c) = model();
+        col(&mut m, l0, c, (-10.0, 0.0), 3.5);
+        floor(&mut m, l1, [0.0, 6.0], [0.0, 6.0]);
+        let under = ddc_model::RaftSpec {
+            level: l1,
+            ring: vec![(-0.5, -0.5), (6.5, -0.5), (6.5, 6.5), (-0.5, 6.5)],
+            thickness: 0.4,
+            edge_width: 0.4,
+            edge_depth: 0.2,
+            top_offset: -0.2,
+            material: "Concrete".into(),
+        };
+        m.add_raft(&under).unwrap();
+        let td = take_down(&m, &Loads::default());
+        assert!(!said(&td, NOT_CARRIED), "{:?}", td.notes);
+        assert!(
+            said(&td, "rests on the ground (it lies on a foundation slab)"),
+            "{:?}",
+            td.notes
+        );
+    }
+
+    #[test]
+    fn bracing_a_frame_names_a_floor_that_finds_no_support() {
+        let (mut m, l0, l1, c) = model();
+        for x in [0.0, 6.0] {
+            for y in [0.0, 6.0] {
+                col(&mut m, l0, c, (x, y), 3.5);
+            }
+            beam(&mut m, l1, c, (x, 0.0, 0.0), (x, 6.0, 0.0));
+        }
+        for y in [0.0, 6.0] {
+            beam(&mut m, l1, c, (0.0, y, 0.0), (6.0, y, 0.0));
+        }
+        floor(&mut m, l1, [20.0, 26.0], [0.0, 6.0]);
+        let said = match crate::ai::struct_tools::brace_frame_of(&m, "x", None, None) {
+            Ok((_, report)) => format!("{:?}", report.notes),
+            Err(why) => why,
+        };
+        assert!(said.contains("LOAD NOT CARRIED: slab:"), "{said}");
+    }
+
+    #[test]
+    fn terrain_high_above_a_floor_over_a_basement_does_not_ground_it() {
+        let (mut m, l0, _, c) = model();
+        m.add_level("Basement", -3.0).unwrap();
+        col(&mut m, l0, c, (-10.0, 0.0), 3.5);
+        floor(&mut m, l0, [0.0, 6.0], [0.0, 6.0]);
+        // terrain not excavated, 1.7 m above the underside
+        let points = [(-1.0, -1.0), (7.0, -1.0), (7.0, 7.0), (-1.0, 7.0)].map(|p| (p.0, p.1, 1.5));
+        let hill = ddc_model::TopoSpec {
+            name: "hill".into(),
+            thickness: 1.0,
+            material: "Soil".into(),
+            points: points.to_vec(),
+            breaklines: vec![],
+            boundary: vec![],
+        };
+        m.add_toposolid(&hill).unwrap();
+        let td = take_down(&m, &Loads::default());
+        assert!(said(&td, "LOAD NOT CARRIED: slab:"), "{:?}", td.notes);
     }
 }

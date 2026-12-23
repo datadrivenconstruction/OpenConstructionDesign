@@ -16,7 +16,7 @@ use super::session::{Core, Done};
 use super::struct_brace::{core, stiffen, Found};
 use super::struct_cross::clear;
 use super::struct_load::{
-    covered, hull, inside, layers_of, line_weight, ring_area, take_down, take_down_with, Heavier, Kind,
+    at_plan, covered, hull, layers_of, line_weight, ring_area, take_down, take_down_with, Heavier, Kind,
     Loads, TakeDown, Unit, NOT_CARRIED,
 };
 use super::struct_size as size;
@@ -109,11 +109,11 @@ pub struct Frame {
 
 /// What the reply tells besides the created elements.
 #[derive(Debug, Default)]
-struct Report {
+pub(super) struct Report {
     /// Results, one line per group.
     lines: Vec<String>,
     assumed: Vec<String>,
-    notes: Vec<String>,
+    pub(super) notes: Vec<String>,
     /// Forces, reactions and deflections per group, with units.
     forces: Vec<String>,
     /// Concrete volume by host kind, m3.
@@ -436,7 +436,8 @@ fn size_pass(
                 let portal = td.portal(u) && u.stuff != Stuff::Timber;
                 let mid = u.at(u.len() / 2.0);
                 let slabbed = td.decks.iter().any(|d| {
-                    d.slab.is_some() && (d.by.contains(&ui) || inside(&d.rings, (mid.0, mid.1)))
+                    d.slab.is_some()
+                        && (d.by.contains(&ui) || at_plan(&d.rings, (mid.0, mid.1), 0.05))
                 });
                 let free = if slabbed { 0.0 } else { unheld(&td, ui) };
                 let of = |s: &super::struct_load::Span| size::Demand {
@@ -566,8 +567,14 @@ fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f
         let flat = level.is_none_or(|l| l == u.level) && u.pts.iter().all(|p| (p.2 - z).abs() < 0.01);
         let centred = u.ids.iter().all(|id| m.beam(*id).is_ok_and(|b| b.zjust == Just::Center));
         let mid = u.at(u.len() / 2.0);
-        let on_it = td.decks.iter().filter(|d| flat && centred && d.slab.is_some() && (d.by.contains(&i) || inside(&d.rings, (mid.0, mid.1))));
-        on_it.map(|d| (d.top, d.top - d.thick)).find(|(top, low)| z <= *top && z + u.h / 2.0 >= low - 0.08)
+        let on_it = td.decks.iter().filter(|d| {
+            flat && centred
+                && d.slab.is_some()
+                && (d.by.contains(&i) || at_plan(&d.rings, (mid.0, mid.1), 0.05))
+        });
+        on_it
+            .map(|d| (d.top, d.top - d.thick))
+            .find(|(top, low)| z <= *top && z + u.h / 2.0 >= low - 0.08)
     };
     for (i, u) in td.units.iter().enumerate().filter(|(_, u)| u.kind == Kind::Beam && !u.on.is_empty()) {
         if let Some((top, low)) = slab(i, u) {
@@ -599,21 +606,51 @@ fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f
     out
 }
 
-fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>, given: Option<f64>) -> Result<(Frame, Report), String> {
-    let loads = Loads { wind: given, ..Loads::default() };
+pub(super) fn brace_frame_of(
+    m: &Model,
+    pattern: &str,
+    rect: Option<Option<(P2, P2)>>,
+    given: Option<f64>,
+) -> Result<(Frame, Report), String> {
+    let loads = Loads {
+        wind: given,
+        ..Loads::default()
+    };
     let td = take_down(m, &loads);
     let ext = wind::Ext::of(&td);
-    let Found { braces, walls, doors, notes } = match rect {
-        Some(r) => core(&td, r)?,
-        None => stiffen(m, &td, pattern)?,
+    let Found {
+        braces,
+        walls,
+        doors,
+        notes,
+    } = match rect {
+        Some(r) => core(&td, r).map_err(|why| lost_first(&td.notes, why))?,
+        None => stiffen(m, &td, pattern).map_err(|why| lost_first(&td.notes, why))?,
     };
     if braces.is_empty() && walls.is_empty() {
-        return Err(format!("nothing to add: {}", notes.join("; ")));
+        return Err(lost_first(
+            &td.notes,
+            format!("nothing to add: {}", notes.join("; ")),
+        ));
     }
     let z = levels(m);
     let lz = |l: i64| z.get(&l).copied().unwrap_or(0.0);
-    let (mut out, mut rep) = (Frame::default(), Report { notes, ..Default::default() });
-    let long = |b: &(P, P, i64, Stuff, bool)| ((b.1 .0 - b.0 .0).powi(2) + (b.1 .1 - b.0 .1).powi(2) + (b.1 .2 - b.0 .2).powi(2)).sqrt();
+    let lost = td
+        .notes
+        .iter()
+        .filter(|n| n.starts_with(NOT_CARRIED))
+        .cloned();
+    let notes = lost.chain(notes).collect();
+    let (mut out, mut rep) = (
+        Frame::default(),
+        Report {
+            notes,
+            ..Default::default()
+        },
+    );
+    let long = |b: &(P, P, i64, Stuff, bool)| {
+        ((b.1 .0 - b.0 .0).powi(2) + (b.1 .1 - b.0 .1).powi(2) + (b.1 .2 - b.0 .2).powi(2)).sqrt()
+    };
     for roof in [false, true] {
         for st in [Stuff::Steel, Stuff::Timber] {
             let mine: Vec<_> = braces.iter().filter(|b| b.4 == roof && (b.3 == st)).collect();
@@ -684,8 +721,12 @@ fn levels(m: &Model) -> HashMap<i64, f64> {
 }
 
 /// Height of the terrain at a point, the highest of those there.
-fn ground(m: &Model, at: P2) -> Option<f64> {
-    let z = m.toposolids().ok()?.into_iter().filter_map(|t| m.topo_built_shared(t.0).ok()?.tin.z_at(v2(at.0, at.1)));
+pub(super) fn ground(m: &Model, at: P2) -> Option<f64> {
+    let z = m
+        .toposolids()
+        .ok()?
+        .into_iter()
+        .filter_map(|t| m.topo_built_shared(t.0).ok()?.tin.z_at(v2(at.0, at.1)));
     z.reduce(f64::max)
 }
 
@@ -795,8 +836,15 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
     let founded = |u: &Unit| {
         let a = u.at(u.len() / 2.0);
         let p = (a.0, a.1);
-        let hosted = if u.kind == Kind::Column { padded.contains(&u.ids[0]) || on_strip(p) } else { strung.contains(&u.ids[0]) };
-        hosted || slabs.iter().any(|r| inside(std::slice::from_ref(r), p))
+        let hosted = if u.kind == Kind::Column {
+            padded.contains(&u.ids[0]) || on_strip(p)
+        } else {
+            strung.contains(&u.ids[0])
+        };
+        hosted
+            || slabs
+                .iter()
+                .any(|r| at_plan(std::slice::from_ref(r), p, 0.05))
     };
     let all = td.bases();
     let bases: Vec<&Unit> = all.iter().copied().filter(|u| !founded(u)).collect();
@@ -1453,10 +1501,28 @@ fn foundation_bars(
             continue;
         }
         let a = ring_area(&s.ring);
-        let under: Vec<&Unit> = td.bases().into_iter().filter(|u| inside(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1))).collect();
-        let cols: Vec<&Unit> = under.iter().copied().filter(|u| u.kind == Kind::Column).collect();
-        let edge = (0..s.ring.len()).map(|k| (s.ring[k], s.ring[(k + 1) % s.ring.len()])).map(|(a, b)| (b.0 - a.0, b.1 - a.1));
-        let axis = edge.max_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1))).unwrap_or((1.0, 0.0));
+        let under: Vec<&Unit> = td
+            .bases()
+            .into_iter()
+            .filter(|u| {
+                at_plan(
+                    std::slice::from_ref(&s.ring),
+                    (u.pts[0].0, u.pts[0].1),
+                    0.05,
+                )
+            })
+            .collect();
+        let cols: Vec<&Unit> = under
+            .iter()
+            .copied()
+            .filter(|u| u.kind == Kind::Column)
+            .collect();
+        let edge = (0..s.ring.len())
+            .map(|k| (s.ring[k], s.ring[(k + 1) % s.ring.len()]))
+            .map(|(a, b)| (b.0 - a.0, b.1 - a.1));
+        let axis = edge
+            .max_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)))
+            .unwrap_or((1.0, 0.0));
         let at: Vec<(f64, f64)> = cols.iter().map(|u| (u.pts[0].0, u.pts[0].1)).collect();
         let Some((r, span, narrow)) = size::raft_bay(&at, axis) else {
             rep.notes.insert(0, format!("raft:{id} gets no bars: its columns do not form a grid of two rows both ways, so no bay can be read: an engineer must calculate it"));
@@ -1657,7 +1723,7 @@ fn skipped_text(n: usize) -> String {
 
 /// What the sizing of members, footings and their bars does not cover, said with the result
 /// (the card's `ai.assumed.limits`).
-pub(super) const LIMITS: &str = "Covered: continuity of concrete beams, cantilevers, point loads, stirrups for the shear, raft bars from bays and loads. Not covered: strongly unequal spans, the peak over a column, punching, bending of columns by unequal spans or the frame, a slab continuous over beams, uplift, soft or uneven ground, walls on a raft. An engineer has to check. Also not checked: shear of rafts, deflection of slabs, creep of timber, fire, stability against wind, moments at edge and corner columns. Flat slabs on columns need a punching check.";
+pub(super) const LIMITS: &str = "Covered: continuity of concrete beams, cantilevers, point loads, stirrups for the shear, foundation slab bars from bays and loads. Not covered: strongly unequal spans, the peak over a column, punching, bending of columns by unequal spans or the frame, a slab continuous over beams, uplift, soft or uneven ground, walls on a foundation slab. An engineer has to check. Also not checked: shear of foundation slabs, deflection of slabs, creep of timber, fire, stability against wind, moments at edge and corner columns. Flat slabs on columns need a punching check.";
 
 pub(super) fn limited(auto: &Auto) -> bool {
     matches!(auto, Auto::Size { .. } | Auto::Found { .. } | Auto::Rebar { .. })

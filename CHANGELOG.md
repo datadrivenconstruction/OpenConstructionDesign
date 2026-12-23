@@ -31,13 +31,27 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
 
+### Structural sizing: floors find their supports
+
+- A long wall under several floors carried only the floor its middle stood under, and the load of the others was lost or went elsewhere. Every floor now counts the wall along its length. Run the sizing commands again.
+- A floor over a lowest storey without columns or walls was taken as lying on the ground, and its load was silently left out. It is now named. A floor on the terrain or on a foundation slab is reported as resting on the ground.
+- `brace_frame` names a floor or roof that finds no support.
+
+## 2.1.1
+
 ### Structural sizing: sizes grow when it runs again
 
+- Floor loads were shared among beams, columns and walls on a coarse grid, and a piece as near to two of them went to one of them: on regular column grids of 5 to 9 m a single column could get about 20 % too little or too much (2.0.7 to 2.1.0). Delete footings and bars sized with those versions first, then run the three commands again.
+- A column at a slab corner that points to +x and +y, on the corner or just outside it, could be left out of the slab load: it, its footing and its bars came out for its own weight only, and its neighbours too large. All sides now count the same. Delete those footings and bars first, then run `size_members`, `size_foundations` and `reinforce_members` again on models sized with 2.1.0 or older.
 - `size_members` and `size_foundations` now give larger sections and deeper footings than before for the same model: each member carries the weight of the section it gets, timber is taken more cautiously, a steel beam without a slab on it is checked for lateral buckling, pads, combined footings (along and across) and pile caps are deepened until a simple shear and punching check passes, and a round concrete column gets the steel of its round area. A footing that would pass 2.5 m is refused with the reason. Nothing that is already placed changes by itself.
 - `size_foundations` says how many columns and walls it skipped because they have foundations, and the card warns when something is too small for its load.
 - A floor or roof that finds no support is named with its load, and what stands under it is marked to be checked.
 - `reinforce_members` says how many elements it skipped because they already have bars, and warns of beams too small for their load.
 - This is preliminary sizing, not a structural check. Deflection and punching of slabs, creep of timber, fire, stability against wind and moments at edge and corner columns are not checked; flat slabs on columns are warned about.
+
+### Walls
+
+- A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
 
 ### Small screens
 
