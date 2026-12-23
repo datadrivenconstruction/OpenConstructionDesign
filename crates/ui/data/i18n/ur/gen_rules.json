@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "ہیڈ سے دیوار تک زیادہ سے زیادہ فاصلہ اس سے پہلے کہ کونا بے ڈھکا رہ جائے۔",
  "gen.rule.fire.head_wall_min.title": "اسپرنکلر سے دیوار، کم از کم",
  "gen.rule.fire.head_wall_min.desc": "ہیڈ سے دیوار تک کم از کم فاصلہ تاکہ چھڑکاؤ نہ رکے۔",
+ "gen.rule.fire.head_gain_min.title": "گھنے اسپرنکلر گرڈ کا فائدہ",
+ "gen.rule.fire.head_gain_min.desc": "جب کوئی جگہ کھلی رہ جائے تو بہترین گرڈ کی جگہ لینے کے لیے گھنے گرڈ کو کمرے کا جتنا زیادہ حصہ ڈھانپنا ہوگا۔",
  "gen.rule.fire.head_drop.title": "اسپرنکلر ڈراپ",
  "gen.rule.fire.head_drop.desc": "سلیب کے سوفٹ سے نیچے لٹکے ہوئے ہیڈ کا فاصلہ۔",
  "gen.rule.fire.density.title": "اسپرنکلر کثافت",

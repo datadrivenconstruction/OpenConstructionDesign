@@ -140,13 +140,10 @@ pub(super) const DENSER: usize = 3;
 /// Least distance between two lines of a denser grid, m: heads closer than this wet each other
 /// and open late. Design choice.
 pub(super) const HEAD_PITCH_MIN: f64 = 2.0;
-/// Share of the room a denser grid must win when it does not close every spot.
-const GAIN_MIN: f64 = 0.005;
-
 /// Whether a grid covering `share` replaces the best so far: it closes every spot or covers
 /// clearly more.
 pub(super) fn gains(best: Option<f64>, share: f64, closes: bool) -> bool {
-    best.is_none_or(|b| closes || share > b + GAIN_MIN)
+    best.is_none_or(|b| closes || share > b + rule("fire.head_gain_min"))
 }
 
 /// The grid lines of a room and the heads on them. The grid is drawn for the room's box: where

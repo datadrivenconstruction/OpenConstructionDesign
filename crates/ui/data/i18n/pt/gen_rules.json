@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Maior distância de uma cabeça a uma parede antes de um canto ficar por cobrir.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler à parede, mínimo",
  "gen.rule.fire.head_wall_min.desc": "Distância mínima de uma cabeça a uma parede para que o jato não seja bloqueado.",
+ "gen.rule.fire.head_gain_min.title": "Ganho de uma malha de sprinklers mais densa",
+ "gen.rule.fire.head_gain_min.desc": "Parte do compartimento que uma malha mais densa tem de cobrir a mais para substituir a melhor, quando deixa um ponto por cobrir.",
  "gen.rule.fire.head_drop.title": "Descida do sprinkler",
  "gen.rule.fire.head_drop.desc": "Distância de uma cabeça pendente abaixo do tardoz da laje.",
  "gen.rule.fire.density.title": "Densidade dos sprinklers",
