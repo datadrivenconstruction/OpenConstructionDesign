@@ -11,6 +11,7 @@ mod stage;
 pub(super) use stage::raw_plan;
 pub use stage::{left_out, not_enlarged, scope_of, set_levels, Stage, DISCIPLINES};
 
+use super::dset_step as step;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Range;
 
@@ -961,7 +962,7 @@ fn view_bounds(m: &Model) -> Result<Option<([f64; 4], [f64; 4])>, SheetError> {
             return Ok(Some((all, all)));
         }
     }
-    let (plans, bb, body) = level_plans(m, &site, false)?;
+    let (plans, bb, body) = step::finish(level_plans(m, &site, false))?;
     Ok((!plans.is_empty()).then_some((bb, body)))
 }
 
@@ -1269,6 +1270,7 @@ fn measured(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: 
         return Ok((f, c));
     }
     go_on()?;
+    step::interrupt()?;
     let crop = crop_box(i, scale, std, pens, ctx)?;
     let f = foot_of(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop, i.part.as_ref())?;
     count::measured();
@@ -1362,10 +1364,18 @@ struct Fit {
 /// The drawing set plan for the model; see the module note. `ctx.schedules` gives the model
 /// schedules by key, `ctx.text` every word on the sheets.
 pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Planned, SheetError> {
-    if opt.standard.trim().is_empty() {
-        let o = DsetOptions { standard: super::draw_std::title_standard(m)?, ..opt.clone() };
-        return plan_drawing_set(m, &o, ctx);
-    }
+    step::finish(plan_drawing_set_stepped(m, opt, ctx))
+}
+
+/// [`plan_drawing_set`] in steps: under [`step::paced`] it stays pending between them.
+pub async fn plan_drawing_set_stepped(m: &Model, opt: &DsetOptions, ctx: &Ctx<'_>) -> Result<Planned, SheetError> {
+    let titled;
+    let opt = if opt.standard.trim().is_empty() {
+        titled = DsetOptions { standard: super::draw_std::title_standard(m)?, ..opt.clone() };
+        &titled
+    } else {
+        opt
+    };
     let text = ctx.text;
     let mut warnings = vec![];
     super::check_pens_name(m, &opt.pens, opt.pen_set.as_ref())?;
@@ -1382,7 +1392,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         cuts += if opt.sections { 2 } else { 0 } + if opt.elevations { COMPASS.len() } else { 0 };
     }
     count::start(3 * levels + 2 * cuts + scope.service_plans(m)?);
-    let (plans, bb, body) = level_plans(m, &site, opt.empty_levels)?;
+    let (plans, bb, body) = level_plans(m, &site, opt.empty_levels).await?;
     if plans.is_empty() {
         return Err(SheetError(text("dset.err.empty")));
     }
@@ -1406,7 +1416,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     count::less(2 * levels.saturating_sub(plan_items.len()));
     scope.floors(m, &mut plan_items, text, ctx.units)?;
     let views: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
-    let (sec_items, elev_items) = view_items(m, &views, &grids, text, &site)?;
+    let (sec_items, elev_items) = view_items(m, &views, &grids, text, &site).await?;
     let plan_refs: Vec<&Item> = plan_items.iter().map(|(i, _)| i).collect();
     let view_refs: Vec<&Item> = sec_items.iter().chain(&elev_items).collect();
     let limits = match opt.scale {
@@ -1415,13 +1425,18 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     };
     let view_limit = limits.views(!sec_items.is_empty(), !elev_items.is_empty());
     let fit = match limits.any() {
-        true => fit_country(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, limits.plan, view_limit)?,
+        true => step::retry(|| fit_country(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, limits.plan, view_limit)).await?,
         false => None,
     };
     let fit = match fit {
         Some(f) => f,
         None => {
-            let f = choose_fit(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, &mut warnings)?;
+            let (f, said) = step::retry(|| {
+                let mut said = warnings.clone();
+                Ok((choose_fit(opt, rev_h, pens.as_ref(), ctx, &plan_refs, &view_refs, &mut said)?, said))
+            })
+            .await?;
+            warnings = said;
             warnings.extend(country_warning(&f, &limits, &plan_items, view_limit, text));
             f
         }
@@ -1430,9 +1445,9 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     // each view at the finest scale it fits the paper at alone, never coarser than the set's
     let finest = opt.scale.unwrap_or(SCALES[0]);
     let own = |items: &[&Item], cap: f64| own_scales(items, finest, cap, &reg, &opt.standard, pens.as_ref(), ctx);
-    let plan_scales = own(&plan_refs[..], fit.plan_scale)?;
-    let sec_scales = own(&sec_items.iter().collect::<Vec<_>>()[..], fit.view_scale)?;
-    let elev_scales = own(&elev_items.iter().collect::<Vec<_>>()[..], fit.view_scale)?;
+    let plan_scales = step::retry(|| own(&plan_refs[..], fit.plan_scale)).await?;
+    let sec_scales = step::retry(|| own(&sec_items.iter().collect::<Vec<_>>()[..], fit.view_scale)).await?;
+    let elev_scales = step::retry(|| own(&elev_items.iter().collect::<Vec<_>>()[..], fit.view_scale)).await?;
     // a basic set keeps one paper; the sheets of a fuller one take the paper they need
     let papers = paper_rooms(&opt.standard, &fit.paper, rev_h, scope.fits_each_sheet() && opt.paper.is_none())?;
     let lay = stage::Lay {
@@ -1446,17 +1461,26 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         ctx,
         site: &site,
     };
-    let mut cut = Cut::default();
-    let (mut view_sheets, plan_scales) = plan_sheets(&plan_items, &plan_scales, &lay, &mut cut)?;
     let names: Vec<&str> = secs.iter().map(|s| s.name.as_str()).collect();
-    view_sheets.extend(packed_sheets(&sec_items, "sections", &names, &sec_scales, &lay, &mut cut)?);
-    view_sheets.extend(packed_sheets(&elev_items, "elevations", &[], &elev_scales, &lay, &mut cut)?);
+    let (mut view_sheets, plan_scales, mut cut) = step::retry(|| {
+        let mut cut = Cut::default();
+        let (mut sheets, scales) = plan_sheets(&plan_items, &plan_scales, &lay, &mut cut)?;
+        sheets.extend(packed_sheets(&sec_items, "sections", &names, &sec_scales, &lay, &mut cut)?);
+        sheets.extend(packed_sheets(&elev_items, "elevations", &[], &elev_scales, &lay, &mut cut)?);
+        Ok((sheets, scales, cut))
+    })
+    .await?;
     if !cut.notes.is_empty() && !cut.over {
         let too_big = text("dset.warn.too_big");
         warnings.retain(|w| *w != too_big);
     }
     warnings.append(&mut cut.notes);
-    let skipped = scope.add_sheets(m, &lay, &plans, &plan_items, &ends, &sec_items, &mut view_sheets)?;
+    let (skipped, all) = step::retry(|| {
+        let mut all = view_sheets.clone();
+        Ok((scope.add_sheets(m, &lay, &plans, &plan_items, &ends, &sec_items, &mut all)?, all))
+    })
+    .await?;
+    view_sheets = all;
     if scope.enlarges() {
         let levels: Vec<i64> = plans.iter().map(|p| p.0).collect();
         let (drawn, rest) = not_enlarged(m, &levels, text)?;
@@ -1499,13 +1523,14 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         .collect();
     for ((i, _), &sc) in plan_items.iter().zip(&plan_scales) {
         go_on()?;
+        step::pause().await;
         let std = &opt.standard;
         let rooms = room_rings(m, &i.draw)?;
         let frames: Vec<[f64; 4]> = match &i.view {
             DsetRef::Plan { level, .. } => enlarged.iter().filter(|e| e.0 == *level).map(|e| e.1).collect(),
             DsetRef::Def(_) => vec![],
         };
-        tags.extend(settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks, &frames)?);
+        tags.extend(step::retry(|| settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks, &frames)).await?);
         count::step();
     }
     let coarsest = |of: &[&str], set: f64| {
@@ -1580,7 +1605,7 @@ fn with_pens(mut fields: BTreeMap<String, String>, pens: &str) -> BTreeMap<Strin
 /// building of their own: nothing, only the site, or what other levels show), in level order.
 pub fn levels_without_plan(m: &Model) -> Result<Vec<String>, SheetError> {
     let site = m.site_elements().map_err(me)?;
-    let (plans, ..) = level_plans(m, &site, false)?;
+    let (plans, ..) = step::finish(level_plans(m, &site, false))?;
     Ok(m.level_list()
         .map_err(me)?
         .into_iter()
@@ -1590,7 +1615,7 @@ pub fn levels_without_plan(m: &Model) -> Result<Vec<String>, SheetError> {
 }
 
 /// A level that shows no element of its own (`shows_building`) is left out, unless `keep_empty`.
-fn level_plans(m: &Model, site: &Site, keep_empty: bool) -> Result<(Vec<LevelPlan>, [f64; 4], [f64; 4]), SheetError> {
+async fn level_plans(m: &Model, site: &Site, keep_empty: bool) -> Result<(Vec<LevelPlan>, [f64; 4], [f64; 4]), SheetError> {
     let mut plans = vec![];
     let empty = [
         f64::INFINITY,
@@ -1601,6 +1626,7 @@ fn level_plans(m: &Model, site: &Site, keep_empty: bool) -> Result<(Vec<LevelPla
     let (mut bb, mut body) = (empty, empty);
     for (lv, name, z) in m.level_list().map_err(me)? {
         go_on()?;
+        step::pause().await;
         let vp = ViewportDef {
             sheet: 0,
             view: ViewRef::Plan {
@@ -1738,7 +1764,7 @@ fn plan_items(
 }
 
 /// Section and elevation items of `views` (indices are `DsetRef::Def`), sections first.
-fn view_items(
+async fn view_items(
     m: &Model,
     views: &[SectionSpec],
     grids: &[GridAxis],
@@ -1748,6 +1774,7 @@ fn view_items(
     let (mut secs, mut elevs) = (vec![], vec![]);
     for (k, s) in views.iter().enumerate() {
         go_on()?;
+        step::pause().await;
         let section = s.kind == ViewKind::Section;
         let view = DsetRef::Def(k);
         let (draw, crop) = framed(m, &view, Some(s), &m.section_view(s, grids).map_err(me)?, site)?;
@@ -2623,7 +2650,7 @@ mod bounds_tests {
 
     /// The bounds of `add_default_views` are the ones the per-level plans gave.
     fn assert_as_plans(m: &Model, name: &str) {
-        let (plans, bb, body) = level_plans(m, &m.site_elements().unwrap(), false).unwrap();
+        let (plans, bb, body) = step::finish(level_plans(m, &m.site_elements().unwrap(), false)).unwrap();
         let got = view_bounds(m).unwrap();
         if plans.is_empty() {
             assert!(got.is_none(), "{name}: nothing drawn, yet bounds {got:?}");

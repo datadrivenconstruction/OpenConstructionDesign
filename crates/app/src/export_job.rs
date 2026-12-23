@@ -7,6 +7,7 @@
 //! Esc, and the result comes back to the UI thread. The project is only read meanwhile, so a
 //! Cancel leaves it as it was.
 
+use crate::jobs::LocalFuture;
 use std::any::Any;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -112,12 +113,12 @@ pub(crate) fn on_copy<R>(
             t
         }
     };
-    check(c)?;
+    check(&c)?;
     let m = ddc_model::Model::open_copy(&t.0.to_string_lossy()).map_err(|e| e.to_string())?;
     let mut ed = Editor::new_in_memory().map_err(|e| e.to_string())?;
     ed.replace_model(m).map_err(|e| e.to_string())?;
     ed.set_units(units);
-    check(c)?;
+    check(&c)?;
     Ok(f(&ed))
 }
 
@@ -163,11 +164,31 @@ where
     W: FnOnce(&mut Editor, &Arc<Progress>) -> Result<T, String> + Send + 'static,
     F: FnOnce(&mut EditorApp, Result<T, String>) + 'static,
 {
+    start_copy_steps(a, title, stages, file, move |mut ed, c| Box::pin(async move { work(&mut ed, &c) }), finish)
+}
+
+/// [`start_copy`] for work in steps, see [`copy_job_steps`].
+pub fn start_copy_steps<T, W, F>(
+    a: &mut EditorApp,
+    title: &'static str,
+    stages: &'static [&'static str],
+    file: Option<String>,
+    work: W,
+    finish: F,
+) -> bool
+where
+    T: Send + 'static,
+    W: FnOnce(Editor, Arc<Progress>) -> LocalFuture<T> + Send + 'static,
+    F: FnOnce(&mut EditorApp, Result<T, String>) + 'static,
+{
     if refused(a) {
         return false;
     }
-    let work = move |ed: &mut Editor, c: &Arc<Progress>| work(ed, c).map(|v| Box::new(v) as Box<dyn Any + Send>);
-    let job = match copy_job(a, title, stages, work) {
+    let work = move |ed: Editor, c: Arc<Progress>| -> LocalFuture<Box<dyn Any + Send>> {
+        let out = work(ed, c);
+        Box::pin(async move { out.await.map(|v| Box::new(v) as Box<dyn Any + Send>) })
+    };
+    let job = match copy_job_steps(a, title, stages, work) {
         Ok(j) => j,
         Err(e) => {
             a.ed.status = Some(e);
@@ -185,6 +206,15 @@ pub fn copy_job<T, W>(a: &EditorApp, title: &'static str, stages: &'static [&'st
 where
     T: Send + 'static,
     W: FnOnce(&mut Editor, &Arc<Progress>) -> Result<T, String> + Send + 'static,
+{
+    copy_job_steps(a, title, stages, move |mut ed, c| Box::pin(async move { work(&mut ed, &c) }))
+}
+
+/// [`copy_job`] for work in steps: `work` owns the copy and may give the frame back.
+pub fn copy_job_steps<T, W>(a: &EditorApp, title: &'static str, stages: &'static [&'static str], work: W) -> Result<Job<T>, String>
+where
+    T: Send + 'static,
+    W: FnOnce(Editor, Arc<Progress>) -> LocalFuture<T> + Send + 'static,
 {
     let (first, during) = (stages[0], stages.get(1).copied().unwrap_or("job.stage.kernel"));
     // a file project is copied by the worker; one in memory only this thread can reach
@@ -208,14 +238,13 @@ where
     let held = a.ed.project.work_hold();
     #[cfg(test)]
     let go = HOLD.with(|h| h.borrow_mut().take());
-    let job = Job::spawn(title, move |c: &Arc<Progress>| {
+    let job = Job::spawn_local(title, move |c: Arc<Progress>| Box::pin(Looked(look, Box::pin(async move {
         let _held = held;
-        let _look = look.enter();
         c.phase(first, 0.0, 0.1);
         #[cfg(test)]
-        hold(c, go);
+        hold(&c, go);
         let mut gone: Vec<PathBuf> = vec![];
-        let out = (|| {
+        let out: Result<T, String> = async {
             let m = match src {
                 Src::File(f) => {
                     let t = temp_copy();
@@ -223,16 +252,16 @@ where
                     let m = ddc_model::Model::open_copy(&f.to_string_lossy()).map_err(|e| e.to_string())?;
                     snapshot_retry(&m, &t)?;
                     drop(m);
-                    check(c)?;
+                    check(&c)?;
                     ddc_model::Model::open_copy(&t.to_string_lossy())
                 }
                 Src::Temp(t) => {
                     gone.push(t.clone());
-                    check(c)?;
+                    check(&c)?;
                     ddc_model::Model::open_copy(&t.to_string_lossy())
                 }
                 Src::Bytes(b) => {
-                    check(c)?;
+                    check(&c)?;
                     ddc_model::Model::from_bytes(&b)
                 }
             }
@@ -241,10 +270,11 @@ where
             ed.replace_model(m).map_err(|e| e.to_string())?;
             ed.set_units(units_ed);
             c.phase(during, 0.1, 0.85);
-            let r = work(&mut ed, c)?;
+            let r = work(ed, c.clone()).await?;
             c.finish();
             Ok(r)
-        })();
+        }
+        .await;
         for t in gone {
             ddc_model::remove_db_files(&t);
         }
@@ -253,7 +283,7 @@ where
             Err(_) if c.is_cancelled() => Err(CANCELLED.to_string()),
             out => out,
         }
-    });
+    }))));
     Ok(job)
 }
 
@@ -302,7 +332,7 @@ where
         c.phase(stages[0], 0.0, 1.0);
         #[cfg(test)]
         hold(c, go);
-        check(c)?;
+        check(&c)?;
         let r = work(c);
         match r {
             Err(_) if c.is_cancelled() => Err(CANCELLED.to_string()),
@@ -398,3 +428,15 @@ pub fn cancel(a: &mut EditorApp) {
 #[cfg(test)]
 #[path = "export_job_tests.rs"]
 mod tests;
+
+/// The job's units and number format, entered for each poll and left again, so that in the
+/// browser the frames in between keep their own.
+struct Looked<T>(crate::units::Look, LocalFuture<T>);
+
+impl<T> std::future::Future for Looked<T> {
+    type Output = Result<T, String>;
+    fn poll(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<Self::Output> {
+        let _look = self.0.enter();
+        self.1.as_mut().poll(cx)
+    }
+}

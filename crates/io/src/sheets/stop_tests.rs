@@ -7,7 +7,8 @@ use ddc_model::{PlanView, PlanViewSpec, ViewPrim};
 
 use std::rc::Rc;
 
-use super::dset::{footprint, mark_prefix, plan_drawing_set, tag_levels, DsetOptions, Foot, Stage};
+use super::dset::{footprint, mark_prefix, plan_drawing_set, plan_drawing_set_stepped, tag_levels, DsetOptions, Foot, Stage};
+use super::dset_step::{paced, poll, Over};
 use super::dset_count::{counting, REDRAWN};
 use super::dset_samples::{sample_into, Sample};
 use super::dset_fixture::building;
@@ -132,4 +133,36 @@ fn the_count_of_a_set_ends_full() {
         }
     }
     assert!(REDRAWN.with(|c| c.get()) > redrawn, "no view was drawn again: the case is not covered");
+}
+
+/// The browser's way: the same planner polled frame by frame, cut short again and again.
+/// What comes out is what one go gives, and a plan dropped halfway leaves nothing behind.
+#[test]
+fn the_set_planned_in_steps_is_the_set_planned_in_one_go() {
+    let m = building(2).unwrap().0;
+    let none = |_: &str| -> Option<Table> { None };
+    let text = |k: &str| k.to_string();
+    let ctx = Ctx { units: LengthUnits::Metric, schedules: &none, index: None, paper: None, text: &text, refs: None };
+    let opt = DsetOptions::default();
+    let shown = |p: super::dset::Planned| format!("{:?} {:?} {} {}", p.plan, p.warnings, p.plan_scale, p.view_scale);
+    // a stage gets through on its fourth attempt: every one is cut short on the way
+    let over: Over = Rc::new(|attempt| attempt < 3);
+    let mut run = std::pin::pin!(plan_drawing_set_stepped(&m, &opt, &ctx));
+    let mut frames = 1;
+    let stepped = loop {
+        if let Some(p) = paced(over.clone(), || poll(run.as_mut())) {
+            break p.map_err(|e| e.0).unwrap();
+        }
+        frames += 1;
+        assert!(frames < 100_000, "a stage that never gets through");
+    };
+    assert!(frames > 10, "{frames} frames");
+    {
+        let mut dropped = std::pin::pin!(plan_drawing_set_stepped(&m, &opt, &ctx));
+        for _ in 0..5 {
+            assert!(paced(over.clone(), || poll(dropped.as_mut())).is_none());
+        }
+    }
+    let whole = plan_drawing_set(&m, &opt, &ctx).map_err(|e| e.0).unwrap();
+    assert_eq!(shown(stepped), shown(whole));
 }

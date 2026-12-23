@@ -221,7 +221,13 @@ pub struct Job<T> {
     /// A cooperative job: a frame's worth of steps per poll, the result goes out through the sender.
     #[cfg(target_arch = "wasm32")]
     stepper: Option<(Stepper<T>, std::sync::mpsc::Sender<Result<T, String>>)>,
+    /// Browser: a job polled once a frame, whether its card was drawn, and where its result goes.
+    #[cfg(target_arch = "wasm32")]
+    local: Option<(bool, LocalFuture<T>, std::sync::mpsc::Sender<Result<T, String>>)>,
 }
+
+/// Work that gives the thread back between its steps.
+pub type LocalFuture<T> = std::pin::Pin<Box<dyn std::future::Future<Output = Result<T, String>>>>;
 
 impl<T: Send + 'static> Job<T> {
     /// Runs `work` on a new thread. `work` checks `ctl.is_cancelled()` at its own pace.
@@ -257,6 +263,8 @@ impl<T: Send + 'static> Job<T> {
                 eta: Eta::default(),
                 deferred: Some((false, run)),
                 stepper: None,
+                #[cfg(target_arch = "wasm32")]
+                local: None,
             };
         }
         #[cfg(not(target_arch = "wasm32"))]
@@ -293,6 +301,27 @@ impl<T: Send + 'static> Job<T> {
             deferred: None,
             #[cfg(target_arch = "wasm32")]
             stepper: None,
+            #[cfg(target_arch = "wasm32")]
+            local: None,
+        }
+    }
+
+    /// Runs the future `make` returns: to its end on a thread of its own, or in the browser one
+    /// poll per frame, so the card repaints and Cancel drops it between two steps.
+    pub fn spawn_local<F>(title: &'static str, make: F) -> Self
+    where
+        T: 'static,
+        F: FnOnce(Arc<Progress>) -> LocalFuture<T> + Send + 'static,
+    {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            Self::spawn(title, move |c| ddc_io::sheets::finish(make(c.clone())))
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let (mut job, tx) = Self::outside(title);
+            job.local = Some((false, make(job.ctl.clone()), tx));
+            job
         }
     }
 
@@ -321,6 +350,8 @@ impl<T: Send + 'static> Job<T> {
                 eta: Eta::default(),
                 deferred: None,
                 stepper: Some((stepper, tx)),
+                #[cfg(target_arch = "wasm32")]
+                local: None,
             }
         }
     }
@@ -341,6 +372,8 @@ impl<T> Job<T> {
             deferred: None,
             #[cfg(target_arch = "wasm32")]
             stepper: None,
+            #[cfg(target_arch = "wasm32")]
+            local: None,
         };
         (job, tx)
     }
@@ -604,6 +637,16 @@ impl<T> Job<T> {
             if let Some(r) = s.frame(steps::FRAME_BUDGET, &mut || t0.elapsed().as_secs_f64()) {
                 let _ = tx.send(r);
                 self.stepper = None;
+            }
+        }
+        #[cfg(target_arch = "wasm32")]
+        if let Some((shown, mut work, tx)) = self.local.take() {
+            if self.ctl.is_cancelled() {
+                let _ = tx.send(Err(CANCELLED.to_string()));
+            } else if let Some(r) = shown.then(|| ddc_io::sheets::poll(work.as_mut())).flatten() {
+                let _ = tx.send(r);
+            } else {
+                self.local = Some((true, work, tx));
             }
         }
         let t = self.elapsed();
