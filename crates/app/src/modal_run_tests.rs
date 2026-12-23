@@ -177,6 +177,10 @@ fn a_stored_run_without_its_mass_parts_never_answers() {
     assert_eq!(other.calc_runs().expect("runs")[0].notes()[0].key, "calc.modal.old_mass");
     let h = ensure(&other).unwrap_or_else(|e| panic!("refused: {e:?}"));
     assert!(h.fresh, "the old result is solved again");
-    let new = other.calc_run(h.id).expect("run").expect("stored");
+    let mut new = other.calc_run(h.id).expect("run").expect("stored");
+    new.status = "suspect".into();
+    new.stats["lost"] = 17280.0.into();
+    let line = super::done_text(&new);
+    assert!(line.contains("17.3") && !line.contains('{'), "the status line names the lost tonnes: {line}");
     assert!(new.notes().iter().all(|n| n.key != "calc.modal.old_mass"), "{:?}", new.notes());
 }
