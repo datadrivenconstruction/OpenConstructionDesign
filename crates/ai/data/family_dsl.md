@@ -92,6 +92,18 @@ end
 Parameter formulas cannot read free planes and lines (the sketch solves them later); solids, nests and the
 insertion point can.
 
+## Joints (ddcf 4)
+
+```
+joint Leaf hinge moves(Panel, Handle) at(0, 0, 0) dir(z) range(0deg, 90deg)
+joint Drawer slide moves(Box) dir(0, -1, 0) range(0, 450mm)
+joint Second hinge moves(Panel2) at(1800mm, 0, 0) dir(z) drive(-Leaf) # coupled; a gear: drive(-Leaf * 2)
+joint Latch hinge moves(Lever) at(800mm, 0, 1m) dir(y) range(0deg, 45deg) on(Leaf)
+```
+
+The family is drawn at `rest` (0 unless `rest(v)`). `moves` names bodies, groups or nests. A positive angle
+turns by the right hand about `dir`. A placed part takes `joint:Leaf=45deg`. `define_family`: `"joints": ["Leaf hinge ..."]`.
+
 Detail: `show(coarse, medium, fine)`: levels a body or symbol is drawn at (default all); `define_family`: `"detail": ["fine"]`; `family_read`: `detail_levels`.
 
 ## Recipes and rights (ddcf 3)

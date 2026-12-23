@@ -339,6 +339,8 @@ pub struct FamilyDef {
     pub groups: Vec<GroupDef>,
     /// Names people read, by identifier (`label` lines).
     pub labels: Vec<(String, String)>,
+    /// `joint` statements without the word `joint` (see `component::joint`).
+    pub joints: Vec<String>,
 }
 
 /// What a nest places: a nested family (and optional type), or the type a familytype
@@ -779,6 +781,10 @@ impl FamilyDef {
     }
 
     /// Lines of a checked definition; a nested one (`top` false) carries no `status draft`.
+    fn moves(&self) -> bool {
+        !self.joints.is_empty() || self.families.iter().any(FamilyDef::moves)
+    }
+
     fn lines_at(&self, top: bool) -> Result<Vec<(String, String)>, Rejection> {
         let mut out: Vec<(String, String)> = vec![
             (format!("family {}", self.name), "/name".into()),
@@ -923,6 +929,12 @@ impl FamilyDef {
             if let Some(v) = &g.visible {
                 out.push((format!("visible {} {}", g.name, v.trim()), format!("/groups/{i}/visible")));
             }
+        }
+        for (i, j) in self.joints.iter().enumerate() {
+            out.push((format!("joint {}", j.split_whitespace().collect::<Vec<_>>().join(" ")), format!("/joints/{i}")));
+        }
+        if top && self.moves() {
+            out.insert(0, (format!("ddcf {}", super::ddcf::JOINT_FORMAT), "/joints".into()));
         }
         for (i, c) in self.families.iter().enumerate() {
             let path = format!("/families/{i}");

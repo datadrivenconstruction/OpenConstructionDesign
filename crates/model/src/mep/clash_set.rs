@@ -329,6 +329,27 @@ impl ClashHit {
 }
 
 impl ClashInput {
+    /// Every element of side `a` as triangles in the world.
+    pub(crate) fn soups(&self) -> Vec<(ElKey, Vec<[ddc_geom::math::V3; 3]>)> {
+        self.a
+            .iter()
+            .map(|(k, body)| {
+                let tris = match self.meshes.get(k) {
+                    Some(s) => {
+                        let w = s.world();
+                        let p = |i: u32| {
+                            let q = w.pos[i as usize];
+                            ddc_geom::math::v3(q[0], q[1], q[2])
+                        };
+                        w.tri.iter().map(|t| [p(t[0]), p(t[1]), p(t[2])]).collect()
+                    }
+                    None => body.triangles(),
+                };
+                (k.clone(), tris)
+            })
+            .collect()
+    }
+
     pub fn len(&self) -> usize {
         self.a.len()
     }
@@ -1135,6 +1156,16 @@ impl Model {
     /// "Active", "Resolved" → "Active" (it came back), "Reviewed"/"Accepted" are unchanged;
     /// vanished: "Accepted" stays, the rest become "Resolved".
     /// Pairs of other checks are untouched; pairs of deleted elements are forgotten.
+    /// Sets the note of a found pair that has none yet.
+    pub(crate) fn clash_note(&mut self, test: &str, a: &ElKey, b: &ElKey, note: &str) -> Result<(), Error> {
+        let (a, b) = key_order(a, b);
+        self.db.execute(
+            "UPDATE clash_item SET comment=?5 WHERE test=?6 AND ka=?1 AND ia=?2 AND kb=?3 AND ib=?4 AND comment=''",
+            params![a.0, a.1, b.0, b.1, note, test],
+        )?;
+        Ok(())
+    }
+
     pub fn clash_merge(&mut self, test: &str, hits: &[ClashHit]) -> Result<ClashMerge, Error> {
         self.clash_table()?;
         let run: i64 = self.db.query_row(

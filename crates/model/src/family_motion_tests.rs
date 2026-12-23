@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use std::io::Write as _;
+
+use crate::{CompHost, CompSpec, LayerSpec, Model, WallSpec, SWING_TEST};
+
+const DOOR: &str = "ddcf 4
+family Swing door
+category door
+host wall
+param Width length type 900mm
+extrude Leaf rect(0, 0, Width, 40mm) z(10mm, 2100mm)
+extrude Cut void rect(0, -200mm, Width, 200mm) z(0, 2100mm)
+joint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)
+";
+
+const ROD: &str = "family Rod
+extrude Rod circle(0, 0, 2mm) z(0, 2000mm)
+";
+
+struct World {
+    m: Model,
+    level: i64,
+    door: i64,
+    rod: i64,
+    wall_type: i64,
+}
+
+fn world() -> World {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L0", 0.0).unwrap();
+    let wall_type = m
+        .add_wall_type("W200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
+        .unwrap();
+    let door = m.load_family(DOOR).unwrap();
+    let door = m.comp_types(door).unwrap()[0].0;
+    let rod = m.load_family(ROD).unwrap();
+    let rod = m.comp_types(rod).unwrap()[0].0;
+    World { m, level, door, rod, wall_type }
+}
+
+impl World {
+    fn wall(&mut self, y: f64, len: f64) -> i64 {
+        let spec = WallSpec { a: (0.0, y), b: (len, y), level: self.level, base_offset: 0.0, height: 3.0, wall_type: self.wall_type, offset0: None };
+        self.m.add_wall(&spec).unwrap()
+    }
+
+    /// A door `along` the wall, its hinge face 100 mm to the left of the axis (the wall face).
+    fn door(&mut self, wall: i64, along: f64) -> i64 {
+        let mut s = CompSpec::at(self.level, self.door, along, 0.1);
+        s.host = CompHost::Wall(wall);
+        self.m.add_component(&s).unwrap()
+    }
+
+    fn rod(&mut self, x: f64, y: f64) -> i64 {
+        self.m.add_component(&CompSpec::at(self.level, self.rod, x, y)).unwrap()
+    }
+}
+
+#[test]
+fn swing_reports_the_angle_of_first_contact_and_the_clash_entry() {
+    let mut w = world();
+    let wall = w.wall(0.0, 6.0);
+    let door = w.door(wall, 1.0);
+    let free = w.m.swing_input(None).unwrap().run(&|_, _| true);
+    assert_eq!(free.len(), 1, "{free:?}");
+    assert!(!free[0].blocked(), "{free:?}");
+    let width = free[0].clear_width.unwrap();
+    assert!((0.85..=0.9).contains(&width), "{width}");
+    // a 4 mm rod on the arc of radius 0.85 at 64 degrees from the wall
+    let (s, c) = 64f64.to_radians().sin_cos();
+    let rod = w.rod(1.0 + 0.85 * c, 0.1 + 0.85 * s);
+    let found = w.m.swing_input(None).unwrap().run(&|_, _| true);
+    let reached = found[0].reached.to_degrees();
+    assert!((59.0..62.0).contains(&reached), "{reached}");
+    assert_eq!(found[0].hits[0].0, ("comp".to_string(), rod));
+    assert_eq!(w.m.swing_record(&found).unwrap(), 1);
+    let items = w.m.clash_items().unwrap();
+    let item = items.iter().find(|i| i.test == SWING_TEST).unwrap();
+    assert!([item.a.1, item.b.1].contains(&door), "{item:?}");
+    assert!(item.comment.starts_with("Swing ") && item.comment.ends_with("°/90°"), "{}", item.comment);
+}
+
+#[test]
+fn swing_does_not_change_quantities_until_a_person_sets_the_position() {
+    let mut w = world();
+    let wall = w.wall(0.0, 6.0);
+    let door = w.door(wall, 1.0);
+    let shut = w.m.component_scene_of(ddc_geom::component::Lod::Fine, &[door].into_iter().collect()).unwrap();
+    w.m.swing_input(None).unwrap().run(&|_, _| true);
+    let after = w.m.component_scene_of(ddc_geom::component::Lod::Fine, &[door].into_iter().collect()).unwrap();
+    assert_eq!(shut.meshes[0].positions, after.meshes[0].positions);
+}
+
+/// Time on a floor of doors; the figure goes to the log past the test capture.
+#[test]
+fn swing_of_four_hundred_doors() {
+    let mut w = world();
+    let mut doors = 0;
+    for row in 0..20 {
+        let y = row as f64 * 3.0;
+        let wall = w.wall(y, 30.0);
+        for k in 0..20 {
+            w.door(wall, 0.2 + k as f64 * 1.4);
+            doors += 1;
+        }
+        w.rod(0.6, y + 0.6);
+    }
+    let t = std::time::Instant::now();
+    let input = w.m.swing_input(None).unwrap();
+    let prepared = t.elapsed();
+    let found = input.run(&|_, _| true);
+    let all = t.elapsed();
+    let blocked = found.iter().filter(|f| f.blocked()).count();
+    let _ = writeln!(std::io::stderr(), "SWING-TIME doors={doors} blocked={blocked} prepare={prepared:?} total={all:?}");
+    assert_eq!(found.len(), doors);
+    assert_eq!(blocked, 20);
+}

@@ -182,6 +182,10 @@ mod family_names;
 #[cfg(test)]
 mod family_names_tests;
 mod family_edit;
+mod family_motion;
+#[cfg(test)]
+mod family_motion_tests;
+pub use family_motion::{SwingFound, SwingInput, SWING_TEST};
 mod fastload;
 mod file;
 mod find_text;
