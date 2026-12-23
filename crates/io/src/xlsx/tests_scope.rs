@@ -497,12 +497,19 @@ fn families_without_a_category_follow_the_scope_and_lose_nothing_outside_it() {
     for p in [&level, &walls_only, &beam] {
         assert_eq!(deleted(&mut m, p), vec![], "{}", p.display());
     }
+    // a sheet left with its header only keeps what it held: a cleared sheet is not a deletion
+    let keep_rows = |src: &Path, name: &str, n: usize| {
+        let out = tmp(name);
+        rewrite(src, &out, |sheet, g| {
+            if sheet == CEILINGS {
+                g.truncate(n);
+            }
+        });
+        out
+    };
+    assert_eq!(deleted(&mut m, &keep_rows(&level, "oth_empty", 1)), vec![]);
     // a row taken out of the book deletes that element and none of the other level
-    let cut = tmp("oth_cut");
-    rewrite(&level, &cut, |name, g| {
-        if name == CEILINGS {
-            g.truncate(1);
-        }
-    });
-    assert_eq!(deleted(&mut m, &cut), vec![("ceiling", 2)]);
+    m.sql().execute_batch(&format!("INSERT INTO ceiling(id,level,stype,height) VALUES(3,{l2},1,2.7)")).unwrap();
+    let two = write(&m, "oth_two", Scope { label: "L2".into(), level: Some(l2), ..Scope::default() });
+    assert_eq!(deleted(&mut m, &keep_rows(&two, "oth_cut", 2)), vec![("ceiling", 3)]);
 }
