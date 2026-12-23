@@ -230,7 +230,8 @@ fn assumed(l: &Loads) -> Vec<String> {
             "floors: own weight + {:.1} kN/m2 finishes and partitions + {:.1} kN/m2 live load; light roofs {:.1} kN/m2 in all; factor {:.2} on all loads for strength",
             l.dead, l.live, l.roof, l.factor
         ),
-        "loads go to the nearest support and down the frame, beams as simple spans; no earthquake or crane loads".to_string(),
+        "loads go to the nearest support and down the frame, beams as simple spans; floor load lies on a beam as the floor nearest to it (triangles and trapezoids of two-way bays), moment, shear and deflection follow that shape and the point loads; spans filled almost evenly (long one-way bays) take their highest load over the whole length; no earthquake or crane loads".to_string(),
+        "columns take the reactions of simple spans, with no moment from unequal spans; a beam that runs over a column loads it up to a quarter more than this".to_string(),
     ]
 }
 
@@ -252,7 +253,7 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
     // the moment a stiff knee brings into the columns of a clear-span frame
     let mut knee: HashMap<i64, f64> = HashMap::new();
     for u in td.units.iter().filter(|u| td.portal(u) && u.stuff != Stuff::Timber) {
-        let mk = u.spans().iter().map(|s| s.m).fold(0.0, f64::max) * 8.0 / 12.0;
+        let mk = u.spans().iter().map(|s| s.fixed).fold(0.0, f64::max);
         for o in &u.on {
             let e = knee.entry(td.units[o.1].ids[0]).or_insert(0.0);
             *e = e.max(mk);
@@ -279,14 +280,13 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
             }
             Kind::Beam => {
                 let portal = td.portal(u) && u.stuff != Stuff::Timber;
-                let k = if portal { 8.0 / 12.0 } else { 1.0 };
                 let of = |s: &super::struct_load::Span| size::Demand {
                     column: false,
                     l: if s.cantilever { 2.0 * s.l } else { s.l },
-                    m: s.m * f * k,
+                    m: if portal { s.fixed } else { s.m } * f,
                     v: s.v * f,
                     n: 0.0,
-                    mk: s.m * k,
+                    mk: if portal && !s.cantilever { s.d * s.fixed / s.m.max(1e-9) } else { s.d },
                     bend: if portal { 0.6 } else { 1.0 },
                 };
                 (false, portal, u.spans().iter().map(of).collect())
@@ -357,7 +357,7 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
     rep.lines = lines.into_iter().map(|(text, at)| format!("{}: {text}", at.join(", "))).collect();
     rep.assumed.extend(size::rules(&kinds));
     if groups.keys().any(|g| g.portal) {
-        rep.assumed.push("clear-span roof frames: stiff knees, a moment of w L2 / 12 in rafters and columns".into());
+        rep.assumed.push("clear-span roof frames: stiff knees, the moments of held ends (w L2 / 12 for a uniform load) in rafters and columns".into());
     }
     rep.assumed.push(wind::assumed(loads, "the columns of the outer line, which bend between floors under it on their share of facade (p b h2 / 8), and the columns at braced bays, which its overturning moment presses; the sway of a frame without bracing is not calculated; brace_frame and size_foundations take the same wind"));
     if windy && level.is_none() && outer.is_empty() {
@@ -748,7 +748,9 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
                 let deep = g.iter().map(|i| posts[*i].down).fold(0.0, f64::max);
                 let size_of = g.iter().map(|i| posts[*i].foot).fold(0.0, f64::max);
                 let len = l + 2.0 * e;
-                let width = round_to((1.1 * n / soil / len).max(size_of + 0.3) + 2.0 * off + 0.049, 0.1);
+                let along: Vec<(f64, f64)> = g.iter().map(|i| &posts[*i]).map(|p| ((p.at.0 - a.0) * u.0 + (p.at.1 - a.1) * u.1 + e, p.n)).collect();
+                let peak = size::peak_factor(len, &along);
+                let width = round_to((1.1 * n * peak / soil / len).max(size_of + 0.3) + 2.0 * off + 0.049, 0.1);
                 let depth = round_to(size::pad_depth(width, size_of).max(0.5).max(deep), 0.05);
                 out.strips.push(StripFootingSpec {
                     level: first.u.level,
@@ -938,7 +940,9 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads, pil
                     let least = 0.0015 * u.b * eff;
                     let below = size::steel_for(worst(false), eff).max(least);
                     // half of the span moment over the supports, or all of a cantilever's
-                    let above = size::steel_for((worst(false) / 2.0).max(worst(true)), eff).max(least);
+                    // a beam that runs over a support may carry the whole span moment there
+                    let over = if spans.iter().filter(|s| !s.cantilever).count() > 1 { 1.0 } else { 0.5 };
+                    let above = size::steel_for((worst(false) * over).max(worst(true)), eff).max(least);
                     let ((n, mm), (nt, mt)) = (size::beam_bars(below, u.b), size::beam_bars(above, u.b));
                     if n as f64 * size::bar_area(mm) < below * 0.98 || nt as f64 * size::bar_area(mt) < above * 0.98 {
                         rep.notes.push(format!("beam:{id} needs more bars than one layer holds: make it deeper or wider"));
@@ -982,7 +986,7 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads, pil
             }
             let deck = td.decks.iter().find(|d| d.slab == Some(id));
             let (span, load) = deck.filter(|d| !d.by.is_empty()).map_or((0.0, 0.0), |d| (d.span, d.load));
-            let need = size::steel_for(load * f * span * span / 10.0, thick - 0.035);
+            let need = size::steel_for(load * f * span * span / 8.0, thick - 0.035);
             let (mm, s) = size::mesh(need.max(0.0015 * thick));
             if need > 0.015 * thick {
                 rep.notes.push(format!("slab:{id} is thin for its span of {span:.1} m ({:.0} mm): thicken it or add beams", thick * 1e3));
@@ -1003,7 +1007,7 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads, pil
         return Err(if seen == 0 { format!("no concrete {} there", parts.join(", ")) } else { format!("all {seen} concrete elements have reinforcement already") });
     }
     rep.lines = counted(lines);
-    rep.assumed.push("wind is not in the bars: columns take the axial force of the load take-down only, beams and slabs their span moments; pads that hold a lift and piles in tension need bars of their own for it".into());
+    rep.assumed.push("wind is not in the bars: columns take the axial force of the load take-down only, beams and slabs their span moments (slab meshes by q L2 / 8 on twice the farthest distance to a support, walls standing on a slab and punching not included); pads that hold a lift and piles in tension need bars of their own for it".into());
     if want("foundations") {
         rep.assumed.push("foundations: pads and strips by the cantilever moment of the soil pressure over the outstand, pile caps by the tie of the struts from the column to every pile; meshes of 12 mm bars at least; bars along strips and combined footings are the same mesh, not calculated for spans between columns or piles; piles only with the share of steel that was given, six bars and ties of 8 mm at least; no cage was designed for bending, tension or handling".into());
     }
@@ -1116,9 +1120,11 @@ fn foundation_bars(
         }
         let a = ring_area(&s.ring);
         let on: Vec<f64> = td.bases().iter().filter(|u| inside(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1))).map(|u| u.total()).collect();
-        let span2 = a / on.len().max(1) as f64;
-        let w = on.iter().sum::<f64>() * f / a.max(0.1);
-        let (mm, sp) = size::mesh(size::steel_for(w * span2 / 10.0, s.thickness - 0.07).max(0.0015 * s.thickness));
+        // q L2 is the load of a column: an eighth of the average or of the heaviest column's
+        let mean = on.iter().sum::<f64>() / on.len().max(1) as f64;
+        let inside_ring = |u: &&&Unit| u.kind == Kind::Column && inside(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1));
+        let heaviest = td.bases().iter().filter(inside_ring).map(|u| u.total()).fold(mean, f64::max);
+        let (mm, sp) = size::mesh(size::steel_for(heaviest * f / 8.0, s.thickness - 0.07).max(0.0015 * s.thickness));
         let mm = mm.max(12);
         out.bars.push(Bars { host: ("raft", id), mm, layout: area(Faces::Both, sp) });
         lines.push(format!("raft {:.0} mm: mesh D{mm} at {:.0} mm on both faces", s.thickness * 1e3, sp * 1e3));
@@ -1152,7 +1158,9 @@ fn foundation_bars(
                         along > -0.2 && along < len + 0.2 && off.abs() <= width / 2.0 + 0.1
                     })
                     .collect();
-                (on.iter().map(|u| u.total()).sum::<f64>() * f / len, on.iter().map(|u| u.b.max(u.h)).fold(0.0, f64::max))
+                let along: Vec<(f64, f64)> = on.iter().map(|u| ((u.pts[0].0 - e[0]) * d + (u.pts[0].1 - e[1]) * o, u.total())).collect();
+                let peak = size::peak_factor(len, &along);
+                (on.iter().map(|u| u.total()).sum::<f64>() * f * peak / len, on.iter().map(|u| u.b.max(u.h)).fold(0.0, f64::max))
             }
         };
         let out_by = ((width - thick) / 2.0).max(0.0);

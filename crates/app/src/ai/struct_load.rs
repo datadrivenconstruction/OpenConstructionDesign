@@ -10,7 +10,7 @@
 use super::member_fit::{stuff, Stuff, P};
 use super::rows::sql_rows;
 use ddc_model::{MemberShape, Model};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Reach in plan of a member end to what holds it, m.
 const REACH: f64 = 0.35;
@@ -66,6 +66,8 @@ pub(super) struct Unit {
     /// Own weight and the share of the decks, kN.
     pub own: f64,
     pub spread: f64,
+    /// Where `spread` sits: distance along, kN and the length along that each lump covers.
+    pub line: Vec<(f64, f64, f64)>,
     /// Point loads (distance along, kN).
     pub points: Vec<(f64, f64)>,
     /// What holds it: distance along, the unit below and the place on that unit.
@@ -76,13 +78,81 @@ pub(super) struct Unit {
     pub roof: bool,
 }
 
-/// One span between supports (`cantilever`: beyond the last one): characteristic moment and shear.
+/// One span between supports (`cantilever`: beyond the last one), characteristic: moment and shear
+/// of the simple beam; `d` the uniform-load moment that deflects as much; `fixed` the largest
+/// moment with both ends held stiff.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Span {
     pub l: f64,
     pub m: f64,
     pub v: f64,
+    pub d: f64,
+    pub fixed: f64,
     pub cantilever: bool,
+}
+
+/// A simple span `l` under `w` per metre and `loads` (distance from its start, kN).
+fn simple(l: f64, w: f64, loads: &[(f64, f64)]) -> Span {
+    let mut loads = loads.to_vec();
+    loads.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let ra = w * l / 2.0 + loads.iter().map(|(a, p)| p * (l - a) / l).sum::<f64>();
+    let rb = w * l / 2.0 + loads.iter().map(|(a, p)| p * a / l).sum::<f64>();
+    // moments of the held ends
+    let (ma, mb) = loads.iter().fold((w * l * l / 12.0, w * l * l / 12.0), |(ma, mb), (a, p)| {
+        let b = l - a;
+        (ma + p * a * b * b / (l * l), mb + p * a * a * b / (l * l))
+    });
+    // largest moment between the ends, `ea` and `eb` hogging at them
+    let peak = |ea: f64, eb: f64| {
+        let start = ra + (ea - eb) / l;
+        let (mut best, mut m, mut x, mut v) = (0.0f64, -ea, 0.0, start);
+        for (a, p) in loads.iter().copied().chain([(l, 0.0)]) {
+            if w > 0.0 && v > 0.0 && v / w < a - x {
+                best = best.max(m + v * v / (2.0 * w));
+            }
+            let d = a - x;
+            m += v * d - w * d * d / 2.0;
+            v -= w * d + p;
+            x = a;
+            best = best.max(m);
+        }
+        best
+    };
+    let sag = (12..=28).map(|k| {
+        let x = l * k as f64 / 40.0;
+        let uniform = w * x * (l * l * l - 2.0 * l * x * x + x * x * x) / 24.0;
+        uniform
+            + loads
+                .iter()
+                .map(|(a, p)| {
+                    let (near, x, b) = if x <= *a { (*p, x, l - a) } else { (*p, l - x, *a) };
+                    near * b * x * (l * l - b * b - x * x) / (6.0 * l)
+                })
+                .sum::<f64>()
+    });
+    let d = sag.fold(0.0, f64::max) * 9.6 / (l * l);
+    Span { l, m: peak(0.0, 0.0), v: ra.max(rb), d, fixed: peak(ma, mb).max(ma).max(mb), cantilever: false }
+}
+
+/// The highest load per metre of lumps over a sixth of the span, when they fill it so evenly that
+/// the floor may as well span one way: then the whole span takes that much.
+fn one_way(l: f64, lumps: &[(f64, f64, f64)]) -> Option<f64> {
+    const N: usize = 6;
+    let bin = l / N as f64;
+    let mut at = [0.0f64; N];
+    for (x, p, width) in lumps {
+        let (lo, hi) = ((x - width / 2.0).max(0.0), (x + width / 2.0).min(l));
+        for (k, v) in at.iter_mut().enumerate() {
+            let over = hi.min((k + 1) as f64 * bin) - lo.max(k as f64 * bin);
+            if over > 0.0 {
+                *v += p * over / (hi - lo);
+            }
+        }
+    }
+    let top = at.iter().copied().fold(0.0, f64::max) / bin;
+    let total: f64 = at.iter().sum();
+    // a triangle fills 0.6 of its peak, two-way bays up to 1.8 : 1 less than 0.72
+    (total > 0.0 && total >= 0.72 * top * l).then_some(top)
 }
 
 impl Unit {
@@ -142,11 +212,13 @@ impl Unit {
         v
     }
 
-    /// Spans with the characteristic moment and shear of simple beams between the supports.
+    /// Spans with the characteristic moment and shear of simple beams between the supports, under
+    /// the floor load as it lies along the beam; a long, evenly filled span as one-way.
     pub(super) fn spans(&self) -> Vec<Span> {
         let l = self.len();
         let sup = self.supports();
-        let w = (self.own + self.spread) / l.max(1e-6);
+        let w = self.own / l.max(1e-6);
+        let loads = || self.line.iter().map(|x| (x.0, x.1)).chain(self.points.iter().copied());
         let mut out = vec![];
         let (Some(&first), Some(&last)) = (sup.first(), sup.last()) else { return out };
         for (c, start) in [(first, true), (l - last, false)] {
@@ -154,25 +226,29 @@ impl Unit {
                 continue;
             }
             let (mut m, mut v) = (w * c * c / 2.0, w * c);
-            for (x, p) in &self.points {
+            for (x, p) in loads() {
                 let arm = if start { first - x } else { x - last };
                 if arm > 1e-6 {
                     m += p * arm;
                     v += p;
                 }
             }
-            out.push(Span { l: c, m, v, cantilever: true });
+            out.push(Span { l: c, m, v, d: m, fixed: m, cantilever: true });
         }
         for k in sup.windows(2) {
             let d = k[1] - k[0];
-            let (mut m, mut va, mut vb) = (w * d * d / 8.0, w * d / 2.0, w * d / 2.0);
-            for (x, p) in self.points.iter().filter(|p| p.0 > k[0] + 1e-6 && p.0 < k[1] - 1e-6) {
-                let a = x - k[0];
-                m += p * a * (d - a) / d;
-                va += p * (d - a) / d;
-                vb += p * a / d;
+            let inside = |x: f64| x > k[0] + 1e-6 && x < k[1] - 1e-6;
+            let at = |v: &[(f64, f64)]| v.iter().filter(|p| inside(p.0)).map(|p| (p.0 - k[0], p.1)).collect::<Vec<_>>();
+            let mut span = simple(d, w, &at(&loads().collect::<Vec<_>>()));
+            let lumps: Vec<(f64, f64, f64)> = self.line.iter().filter(|x| inside(x.0)).map(|x| (x.0 - k[0], x.1, x.2)).collect();
+            if let Some(top) = one_way(d, &lumps) {
+                let even = simple(d, w + top, &at(&self.points));
+                span.m = span.m.max(even.m);
+                span.v = span.v.max(even.v);
+                span.d = span.d.max(even.d);
+                span.fixed = span.fixed.max(even.fixed);
             }
-            out.push(Span { l: d, m, v: va.max(vb), cantilever: false });
+            out.push(span);
         }
         out
     }
@@ -353,6 +429,7 @@ fn unit_of(kind: Kind, b: &Bar, s: Section) -> Unit {
         h: s.h,
         stuff: s.stuff,
         spread: 0.0,
+        line: vec![],
         points: vec![],
         on: vec![],
         held: vec![],
@@ -840,12 +917,14 @@ fn spread(units: &mut [Unit], d: &mut Deck) {
     let Some(o) = d.rings.first() else { return };
     let (x0, x1) = o.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, p| (a.0.min(p.0), a.1.max(p.0)));
     let (y0, y1) = o.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, p| (a.0.min(p.1), a.1.max(p.1)));
-    let step = (((x1 - x0) * (y1 - y0)).max(0.0) / 3000.0).sqrt().clamp(0.2, 1.5);
+    let step = (((x1 - x0) * (y1 - y0)).max(0.0) / 20_000.0).sqrt().clamp(0.2, 1.0);
     let (nx, ny) = (((x1 - x0) / step).ceil().max(1.0) as usize, ((y1 - y0) / step).ceil().max(1.0) as usize);
     let (dx, dy) = ((x1 - x0) / nx as f64, (y1 - y0) / ny as f64);
     let holes: f64 = d.rings[1..].iter().map(|r| ring_area(r)).sum();
     let area = (ring_area(o) - holes).max(0.0);
-    let (mut hits, mut cells, mut far) = (vec![0usize; d.by.len()], 0usize, 0.0f64);
+    // cells of each carrier by their place along it, mm
+    let (mut hits, mut cells, mut far) = (vec![BTreeMap::<i64, f64>::new(); d.by.len()], 0usize, 0.0f64);
+    let mut near: Vec<(usize, f64)> = vec![];
     for i in 0..nx {
         for j in 0..ny {
             let p = (x0 + dx * (i as f64 + 0.5), y0 + dy * (j as f64 + 0.5));
@@ -853,21 +932,35 @@ fn spread(units: &mut [Unit], d: &mut Deck) {
                 continue;
             }
             cells += 1;
-            let mut best = (f64::INFINITY, 0);
+            // equally near carriers share a cell
+            let mut best = f64::INFINITY;
             for (k, u) in d.by.iter().enumerate() {
-                let off = units[*u].foot((p.0, p.1, 0.0)).0;
-                if off < best.0 - 1e-6 {
-                    best = (off, k);
+                let (off, s, _) = units[*u].foot((p.0, p.1, 0.0));
+                if off < best - 1e-6 {
+                    best = off;
+                    near.clear();
+                }
+                if off < best + 1e-6 {
+                    near.push((k, s));
                 }
             }
-            if best.0.is_finite() {
-                hits[best.1] += 1;
-                far = far.max(best.0);
+            for (k, s) in &near {
+                *hits[*k].entry((s * 1000.0).round() as i64).or_default() += 1.0 / near.len() as f64;
             }
+            if best.is_finite() {
+                far = far.max(best);
+            }
+            near.clear();
         }
     }
+    let each = d.load * area / cells.max(1) as f64;
     for (k, u) in d.by.iter().enumerate() {
-        units[*u].spread += d.load * area * hits[k] as f64 / cells.max(1) as f64;
+        let dir = units[*u].dir();
+        let width = dx * dir.0.abs() + dy * dir.1.abs();
+        for (at, n) in &hits[k] {
+            units[*u].spread += each * n;
+            units[*u].line.push((*at as f64 / 1000.0, each * n, width));
+        }
     }
     d.span = 2.0 * far;
 }
@@ -1007,9 +1100,12 @@ fn reactions(u: &Unit) -> Vec<f64> {
         }
     };
     const N: usize = 60;
-    let w = (u.own + u.spread) / N as f64;
+    let w = u.own / N as f64;
     for k in 0..N {
         put(u.len() * (k as f64 + 0.5) / N as f64, w);
+    }
+    for (x, p, _) in &u.line {
+        put(*x, *p);
     }
     for (x, p) in &u.points {
         put(*x, *p);
@@ -1165,6 +1261,82 @@ mod tests {
         let main = s.iter().find(|s| !s.cantilever).unwrap();
         assert!((main.m - 4.0 * 64.0 / 8.0).abs() < 0.1, "{main:?}");
         assert!(s.iter().any(|s| s.cantilever && (s.l - 2.0).abs() < 0.05));
+    }
+
+    /// Beams 250 x 400 on columns at the corners of bays `xs` x `y`, a 200 mm slab to the axes.
+    fn bay(x: f64, y: f64, along_y: bool) -> TakeDown {
+        let (mut m, l0, l1, t) = model();
+        let b = m.add_member_type("B 250x400", &MemberShape::Rect { b: 0.25, h: 0.4 }, "Concrete").unwrap();
+        for p in [(0.0, 0.0), (x, 0.0), (0.0, y), (x, y)] {
+            col(&mut m, l0, t, p, 3.5);
+        }
+        for yy in [0.0, y] {
+            beam(&mut m, l1, b, (0.0, yy, 0.0), (x, yy, 0.0));
+        }
+        if along_y {
+            for xx in [0.0, x] {
+                beam(&mut m, l1, b, (xx, 0.0, 0.0), (xx, y, 0.0));
+            }
+        }
+        let st = m.add_slab_type("S 200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let outer = vec![(0.0, 0.0), (x, 0.0), (x, y), (0.0, y)];
+        m.add_slab(&SlabSpec { level: l1, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        take_down(&m, &Loads::default())
+    }
+
+    fn spans_of(td: &TakeDown, l: f64) -> Vec<Span> {
+        let mine = td.units.iter().filter(|u| u.kind == Kind::Beam && (u.len() - l).abs() < 1e-6);
+        mine.map(|u| u.spans()[0]).collect()
+    }
+
+    fn near(got: f64, want: f64) -> bool {
+        (got - want).abs() < 0.015 * want
+    }
+
+    // floor 5.0 + 1.5 + 3.0 = 9.5 kN/m2, beam own weight 2.5 kN/m
+
+    #[test]
+    fn a_square_two_way_bay_loads_its_beams_in_triangles() {
+        let spans = spans_of(&bay(6.0, 6.0, true), 6.0);
+        assert_eq!(spans.len(), 4);
+        for s in spans {
+            // W = 9 m2 x 9.5 = 85.5: W L / 6 + 2.5 x 36 / 8; deflection W L3 / 60
+            assert!(near(s.m, 85.5 + 11.25), "{s:?}");
+            assert!(near(s.v, (85.5 + 15.0) / 2.0), "{s:?}");
+            assert!(near(s.d, 0.16 * 85.5 * 6.0 + 11.25), "{s:?}");
+        }
+    }
+
+    #[test]
+    fn a_two_way_bay_loads_its_long_beams_in_trapezoids() {
+        let td = bay(9.0, 6.0, true);
+        // peak 28.5 kN/m, ramps 3 m: w (3 L2 - 4 a2) / 24
+        let long = 28.5 * (3.0 * 81.0 - 36.0) / 24.0 + 2.5 * 81.0 / 8.0;
+        assert!(spans_of(&td, 9.0).iter().all(|s| near(s.m, long)), "{:?} {long}", spans_of(&td, 9.0));
+        assert!(spans_of(&td, 6.0).iter().all(|s| near(s.m, 96.75)), "{:?}", spans_of(&td, 6.0));
+    }
+
+    #[test]
+    fn a_long_bay_and_two_beams_span_one_way() {
+        // 4 x 12 m: the long beams take 19 kN/m over the whole length
+        let long = spans_of(&bay(12.0, 4.0, true), 12.0);
+        assert!(long.iter().all(|s| near(s.m, (19.0 + 2.5) * 144.0 / 8.0)), "{long:?}");
+        let two = spans_of(&bay(6.0, 4.0, false), 6.0);
+        assert!(two.iter().all(|s| near(s.m, 21.5 * 36.0 / 8.0)), "{two:?}");
+    }
+
+    #[test]
+    fn point_loads_and_held_ends_follow_mechanics() {
+        let close = |a: f64, b: f64| (a - b).abs() < 0.01 * b;
+        // P = 30 at 2 m of 6: P a b / L; largest sag P b (L2 - b2)^1.5 / (9 root 3 L)
+        let s = simple(6.0, 0.0, &[(2.0, 30.0)]);
+        assert!(close(s.m, 40.0) && close(s.v, 20.0), "{s:?}");
+        assert!(close(s.d, 30.0 * 2.0 * 32f64.powf(1.5) / (9.0 * 3f64.sqrt() * 6.0) * 9.6 / 36.0), "{s:?}");
+        // in the middle: P L / 4, held ends P L / 8, sag P L3 / 48
+        let s = simple(6.0, 0.0, &[(3.0, 30.0)]);
+        assert!(close(s.m, 45.0) && close(s.fixed, 22.5) && close(s.d, 36.0), "{s:?}");
+        let s = simple(6.0, 10.0, &[]);
+        assert!(close(s.m, 45.0) && close(s.fixed, 30.0) && close(s.d, 45.0) && close(s.v, 30.0), "{s:?}");
     }
 
     #[test]
