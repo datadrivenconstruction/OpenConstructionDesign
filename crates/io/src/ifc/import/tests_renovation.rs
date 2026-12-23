@@ -197,3 +197,21 @@ fn segments_that_meet_without_a_fitting_are_not_cut_back() {
     assert_eq!((p.meps.len(), p.meshes.len()), (0, 2), "{:?}", p.report.as_mesh);
 }
 
+#[test]
+fn the_report_names_what_the_import_changed() {
+    let body = format!(
+        "#40=IFCCARTESIANPOINT((0.,0.));\n#41=IFCAXIS2PLACEMENT2D(#40,$);\n{}\
+#50=IFCFURNISHINGELEMENT('0000000000000000000F01',$,'Desk',$,$,#12,#45,$);\n",
+        extrusion(42, "IFCRECTANGLEPROFILEDEF(.AREA.,$,#41,40.,20.)", 30.0, "$")
+    );
+    let inches = file(&body).replace(
+        "#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);",
+        "#4=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#5=IFCMEASUREWITHUNIT(IFCLENGTHMEASURE(0.0254),#4);\n\
+#6=IFCDIMENSIONALEXPONENTS(1,0,0,0,0,0,0);\n#1=IFCCONVERSIONBASEDUNIT(#6,.LENGTHUNIT.,'INCH',#5);",
+    );
+    let mut m = Model::open(":memory:").unwrap();
+    let rep = import_ifc(&mut m, inches.as_bytes()).unwrap();
+    let said = rep.changes().join("\n");
+    assert!(said.contains("from inches to metres"), "{said}");
+    assert!(said.contains("1 IFCFURNISHINGELEMENT: in no storey"), "{said}");
+}

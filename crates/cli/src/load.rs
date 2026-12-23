@@ -116,6 +116,7 @@ fn load_ifc(path: &Path) -> Result<Loaded, String> {
 /// how many, as what, and why.
 fn ifc_notes(rep: &ddc_io::ifc::ImportReport) -> Vec<String> {
     let mut v = rep.warnings.clone();
+    v.extend(rep.changes());
     v.extend(rep.not_native().into_iter().map(|(class, n, why)| format!("{n} {class}: {why}")));
     v.extend(rep.approximated.iter().map(|(what, n)| format!("{n} {what}: approximated")));
     v
