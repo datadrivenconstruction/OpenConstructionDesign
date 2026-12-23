@@ -894,6 +894,34 @@ impl Model {
         })
     }
 
+    /// [`Model::add_viewport`] at a scale the program chose to fit the paper: a view with no scale
+    /// of its own and on no sheet yet keeps the 1:100 it has on screen, in the same undo step.
+    pub fn add_viewport_fitted(&mut self, v: &ViewportDef) -> Result<i64, Error> {
+        let view = match v.view {
+            ViewRef::Plan { level, .. } => Some(("plan", level, "level")),
+            _ => None,
+        };
+        self.op("viewport_add", |db| {
+            check_viewport(db, v)?;
+            let mut inv = Inv::default();
+            if let Some((kind, id, col)) = view {
+                let pinned = db.execute(
+                    &format!(
+                        "INSERT OR IGNORE INTO anno_view_scale(view_kind,view_id,scale)
+                         SELECT ?1,?2,100.0 WHERE NOT EXISTS(SELECT 1 FROM viewport WHERE {col}=?2)"
+                    ),
+                    params![kind, id],
+                )?;
+                if pinned > 0 {
+                    let keys = vec![rusqlite::types::Value::Text(kind.into()), rusqlite::types::Value::Integer(id)];
+                    inv = inv.sql("DELETE FROM anno_view_scale WHERE view_kind=?1 AND view_id=?2", keys);
+                }
+            }
+            let id = write_viewport(db, None, v)?;
+            Ok((id, id, inv.delete("viewport", "id", id)))
+        })
+    }
+
     pub fn update_viewport(&mut self, id: i64, v: &ViewportDef) -> Result<(), Error> {
         self.op("viewport_update", |db| {
             if !exists(db, "viewport", id)? {

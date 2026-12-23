@@ -791,7 +791,8 @@ pub fn place(
 ) -> Result<(), String> {
     match p {
         Payload::View(view, title) => {
-            let scale = if scale > 0.0 {
+            let fitted = scale <= 0.0;
+            let scale = if !fitted {
                 scale
             } else {
                 auto_scale(ed, *view, paper_of(ed, sheet))
@@ -804,7 +805,9 @@ pub fn place(
                 crop: None,
                 title: title.clone(),
             };
-            op(ed, move |m| m.add_viewport(&v).map(|_| ()))
+            op(ed, move |m| {
+                if fitted { m.add_viewport_fitted(&v) } else { m.add_viewport(&v) }.map(|_| ())
+            })
         }
         Payload::Schedule(key) if schedule::views::is_key(key) => {
             // a view without a number gets one with its placement: one undo step
@@ -4010,6 +4013,27 @@ mod tests {
         for i in ALL_ITEMS.into_iter().filter(|i| *i != Item::Done) {
             assert_eq!(i.keys(), "", "{i:?}");
         }
+    }
+
+    #[test]
+    fn fit_to_sheet_leaves_the_scale_of_the_plan_alone() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (120.0, 0.0)), ((0.0, 80.0), (120.0, 80.0))]);
+        let sheet = SheetDef::new("A-1", "Plan");
+        op(&mut ed, move |m| m.add_sheet(&sheet).map(|_| ())).unwrap();
+        let sheet = ed.model.sheets().unwrap()[0].0;
+        let level = ed.level;
+        let view = Payload::View(ViewRef::Plan { level, cut: DEFAULT_CUT }, "Plan".into());
+        let on_screen = |ed: &Editor| ed.model.anno_scale(ddc_model::AnnoView::Plan(level)).unwrap();
+        place(&mut ed, sheet, &view, (200.0, 150.0), 0.0).unwrap();
+        let placed = ed.model.viewports(sheet).unwrap()[0].1.scale;
+        assert!(placed > 100.0, "the walls are too long for 1:100: {placed}");
+        assert_eq!(on_screen(&ed), 100.0);
+        ed.undo();
+        assert!(ed.model.viewports(sheet).unwrap().is_empty());
+        // a scale the user names is the plan's scale from then on
+        place(&mut ed, sheet, &view, (200.0, 150.0), 200.0).unwrap();
+        assert_eq!(on_screen(&ed), 200.0);
     }
 
     #[test]
