@@ -1090,7 +1090,11 @@ fn spread(units: &mut [Unit], d: &mut Deck) {
     let area = (ring_area(o) - holes).max(0.0);
     // cells of each carrier by their place along it, mm
     let (mut hits, mut cells, mut far) = (vec![BTreeMap::<i64, f64>::new(); d.by.len()], 0usize, 0.0f64);
-    let mut near: Vec<(usize, f64)> = vec![];
+    // a cell that more than one carrier may hold is cut into CUT by CUT pieces, each going to the
+    // nearest one, equally near carriers sharing it
+    const CUT: usize = 8;
+    let diagonal = dx.hypot(dy);
+    let (mut offs, mut near, mut gaps, mut parts) = (vec![], vec![], vec![], vec![]);
     for i in 0..nx {
         for j in 0..ny {
             let p = (x0 + dx * (i as f64 + 0.5), y0 + dy * (j as f64 + 0.5));
@@ -1098,25 +1102,40 @@ fn spread(units: &mut [Unit], d: &mut Deck) {
                 continue;
             }
             cells += 1;
-            // equally near carriers share a cell
-            let mut best = f64::INFINITY;
-            for (k, u) in d.by.iter().enumerate() {
-                let (off, s, _) = units[*u].foot((p.0, p.1, 0.0));
-                if off < best - 1e-6 {
-                    best = off;
-                    near.clear();
-                }
-                if off < best + 1e-6 {
-                    near.push((k, s));
-                }
+            offs.clear();
+            offs.extend(d.by.iter().map(|u| {
+                let f = units[*u].foot((p.0, p.1, 0.0));
+                (f.0, f.1)
+            }));
+            let best = offs.iter().fold(f64::INFINITY, |a, o| a.min(o.0));
+            if !best.is_finite() {
+                continue;
             }
-            for (k, s) in &near {
-                *hits[*k].entry((s * 1000.0).round() as i64).or_default() += 1.0 / near.len() as f64;
-            }
-            if best.is_finite() {
-                far = far.max(best);
-            }
+            far = far.max(best);
             near.clear();
+            near.extend((0..offs.len()).filter(|k| offs[*k].0 <= best + diagonal));
+            parts.clear();
+            parts.resize(near.len(), if near.len() == 1 { 1.0 } else { 0.0 });
+            if near.len() > 1 {
+                for a in 0..CUT * CUT {
+                    let at = |n: usize| (n as f64 + 0.5) / CUT as f64 - 0.5;
+                    let q = (p.0 + dx * at(a / CUT), p.1 + dy * at(a % CUT), 0.0);
+                    gaps.clear();
+                    gaps.extend(near.iter().map(|k| units[d.by[*k]].foot(q).0));
+                    let low = gaps.iter().fold(f64::INFINITY, |a: f64, g: &f64| a.min(*g));
+                    let sharing = gaps.iter().filter(|g| **g < low + 1e-6).count();
+                    for (part, gap) in parts.iter_mut().zip(&gaps) {
+                        if *gap < low + 1e-6 {
+                            *part += 1.0 / (sharing * CUT * CUT) as f64;
+                        }
+                    }
+                }
+            }
+            for (&k, &part) in near.iter().zip(&parts) {
+                if part > 0.0 {
+                    *hits[k].entry((offs[k].1 * 1000.0).round() as i64).or_default() += part;
+                }
+            }
         }
     }
     let each = d.load * area / cells.max(1) as f64;
@@ -1985,5 +2004,24 @@ mod tests {
         .unwrap();
         let td = take_down(&m, &Loads::default());
         assert_eq!(td.bases().len(), 4);
+    }
+
+    #[test]
+    fn each_column_of_a_regular_grid_takes_its_own_share_of_the_floor() {
+        for (bay, nx, ny) in [(6.0, 10, 5), (7.0, 9, 5)] {
+            let at: Vec<(f64, f64)> = (0..=nx).flat_map(|i| (0..=ny).map(move |j| (bay * i as f64, bay * j as f64))).collect();
+            let (w, h) = (bay * nx as f64, bay * ny as f64);
+            let (td, kn) = plate(&at, &[], vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)], vec![]);
+            all_of_it(&td, kn);
+            // half a bay at an outer column, a whole one inside
+            let side = |v: f64, end: f64| if v < 0.1 || v > end - 0.1 { bay / 2.0 } else { bay };
+            let (mut low, mut high) = (0.0_f64, 0.0_f64);
+            for p in at {
+                let want = kn * side(p.0, w) * side(p.1, h) / (w * h);
+                let off = 100.0 * (on_column(&td, p) / want - 1.0);
+                (low, high) = (low.min(off), high.max(off));
+            }
+            assert!(low > -1.5 && high < 1.5, "{bay} m bays: columns off their share by {low:.1} to {high:.1} %");
+        }
     }
 }
