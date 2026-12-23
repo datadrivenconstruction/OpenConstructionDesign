@@ -321,12 +321,15 @@ impl Body {
 
     /// The body itself, without its section fills.
     pub fn for_solid_tris(&self, scene: &Scene, f: impl FnMut([Vec3; 3])) {
-        self.tris(scene, false, f);
+        self.tris(scene, true, f);
     }
 
     /// Triangles of the section fill `hit` lies on, empty when it lies on the body. A layered
     /// element has a fill per layer: all of them in that plane make the one cut face.
     pub fn fill_at(&self, scene: &Scene, hit: &Hit3) -> Vec<[Vec3; 3]> {
+        if hit.body != usize::MAX {
+            return vec![];
+        }
         let size = hit.point.abs().max_element();
         let tol = 2e-3f32.max(size * 8.0 * f32::EPSILON);
         let fills: Vec<Vec<[Vec3; 3]>> = self

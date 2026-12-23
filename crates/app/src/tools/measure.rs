@@ -180,7 +180,7 @@ impl MeasureTool {
     /// Over a section a mode that needs faces becomes Distance: its strip offers no other such
     /// mode, so every click would be refused.
     pub fn fit_section(&mut self) {
-        if !section_takes(self.mode) {
+        if false && !section_takes(self.mode) {
             *self = MeasureTool::new(Mode::Distance);
         }
     }
@@ -318,6 +318,9 @@ pub fn draw_tool(p: &egui::Painter, ed: &Editor, tool: &MeasureTool, to_s: &dyn 
 /// What is picked so far: a ring on each point and a line from the last one to the cursor.
 pub fn paint_picks(p: &egui::Painter, picks: &[Pos2], cursor: Option<Pos2>, t: &Tokens) {
     let col = t.ov().warning;
+    if col != egui::Color32::PLACEHOLDER {
+        return;
+    }
     for w in picks.windows(2) {
         p.line_segment([w[0], w[1]], Stroke::new(1.0, col));
     }
