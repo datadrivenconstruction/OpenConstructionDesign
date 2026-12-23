@@ -1768,3 +1768,14 @@ fn short_panel_keeps_the_talk_en() {
 fn short_panel_keeps_the_talk_de() {
     short_panel_keeps_the_talk(ddc_ui::Lang::De);
 }
+
+#[test]
+fn snap_consent_card_says_what_goes_without_the_tick() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut st = base(true);
+    st.consent = Some("api.example.com".to_string());
+    let size = egui::vec2(PANEL_W.0, 900.0);
+    let o = render_at(&ed, &mut st, &Facts::default(), ddc_ui::Lang::En, ddc_ui::Mode::Light, size);
+    let want = ddc_ui::Catalog::new(ddc_ui::Lang::En).t("ai.consent.snapshots_renders");
+    assert_eq!(count_text(&o, &want), 1, "the card does not name the pictures that go anyway: {:?}", o.texts);
+}
