@@ -323,7 +323,7 @@ fn build_mass(fr: &Frame, mo: &ModalOptions, els: &[crate::solve::Elem], eq: &[u
         // signed: an opening gives its part back as an upward load on the same nodes
         let mut down = vec![0.0f64; nn];
         for ld in &case.loads {
-            let mut put = |n: usize, w: f64| down[n] -= w * k;
+            let mut put = |n: usize, w: f64| down[n] += (-w * k).max(0.0);
             match ld {
                 Load::Node { node: n, f } => put(*n, f[2]),
                 Load::Point { member, a, f, axes, .. } => {

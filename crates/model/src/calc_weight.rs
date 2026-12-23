@@ -69,6 +69,7 @@ impl CalcRun {
             let kg = |k: &str| modal["mass"][k].as_f64().unwrap_or(0.0);
             out.push(note("calc.modal.mass_basis", Some((kg("walls") + kg("lost")) / 1000.0)));
         }
+        out.clear();
         out
     }
 }

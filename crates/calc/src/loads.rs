@@ -490,7 +490,7 @@ fn on_nodes(
 ) -> f64 {
     let mut cells: Vec<P2> = tr::cells(ring, 40).into_iter().map(|c| c.0).collect();
     cells.retain(|q| !holes.iter().any(|h| tr::inside(*q, h)));
-    if at.is_empty() || cells.is_empty() {
+    if at.is_empty() || cells.is_empty() || net.is_finite() {
         return 0.0;
     }
     let mut got = vec![0usize; at.len()];

@@ -391,15 +391,18 @@ pub fn build_input(
     names.sort();
     names.dedup();
     inp.no_density = names;
-    let (loads, info, iss) = crate::loads::slab_loads(&a, &inp, &slabs);
-    inp.mass.push(MassLoads { loads, info });
+    let (_, _, iss) = crate::loads::slab_loads(&a, &inp, &slabs);
+    inp.mass.push(MassLoads { loads: vec![], info: CaseLoads::default() });
     inp.mass_issues = iss;
     for c in &cases {
         let mut ls: Vec<&ddc_model::Load> = all.iter().filter(|l| l.lcase == c.id).collect();
         ls.sort_by_key(|l| l.id);
         let bare = ddc_model::LoadCase { self_weight: false, ..c.clone() };
         let (loads, info, _) = crate::loads::expand_case(&a, &inp, &slabs, &bare, &ls, resolver);
-        inp.mass.push(MassLoads { loads, info });
+        inp.mass.push(match c.self_weight {
+            true => MassLoads { loads: vec![], info: CaseLoads::default() },
+            false => MassLoads { loads, info },
+        });
         let (loads, info, iss) = crate::loads::expand_case(&a, &inp, &slabs, c, &ls, resolver);
         inp.frame.cases.push(FCase { name: c.name.clone(), loads });
         inp.cases.push(info);

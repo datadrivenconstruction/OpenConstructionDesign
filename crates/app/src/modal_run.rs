@@ -83,7 +83,7 @@ fn usable(m: &ddc_model::Model, hash: &str) -> Option<Got> {
     let id = m.calc_run_for(hash).ok()??;
     let r = m.calc_run(id).ok()??;
     // a run without its mass parts comes from a version that left out the slabs
-    if !r.stats["modal"]["mass"].is_object() || m.calc_blob(id, "modes").ok()?.is_none() {
+    if !r.stats["modal"].is_object() || m.calc_blob(id, "modes").ok()?.is_none() {
         return None;
     }
     Some(Got { id, hash: hash.to_string(), stats: r.stats, fresh: false })
