@@ -205,7 +205,9 @@ fn info_changed(m: &Model, b: &InfoBuf) -> bool {
 }
 
 pub fn register(a: &mut EditorApp) {
-    a.register_command("data.export_gltf", export_gltf);
+    a.register_command("data.export_gltf", |a| export_gltf_with(a, None));
+    a.register_command("data.export_render_scene", |a| export_gltf_with(a, Some(false)));
+    a.register_command("data.export_render_scene_instanced", |a| export_gltf_with(a, Some(true)));
     crate::mesh_io::register(a);
     crate::dwg_export::register(a);
     crate::energy_export::register(a);
@@ -249,7 +251,13 @@ fn glb_path(p: PathBuf) -> PathBuf {
     s.into()
 }
 
-fn export_gltf(a: &mut EditorApp) {
+/// `render`: the file holds what the 3D view shows (not linked models or clash colours), with its
+/// camera and sun. `Some(true)` also
+/// writes repeated parts as GPU instances (their names and ids move into the instanced node's
+/// `extras.instances`); a program without that extension cannot open such a file.
+fn export_gltf_with(a: &mut EditorApp, render: Option<bool>) {
+    let view = render.map(|_| crate::gltf_export::RenderView::of(a));
+    let opts = ddc_io::gltf::Options { gpu_instancing: render == Some(true) };
     let name =
         a.ed.model
             .project_info()
@@ -261,7 +269,7 @@ fn export_gltf(a: &mut EditorApp) {
         PathBuf::from(format!("{stem}.glb"))
     } else {
         let Some(p) = crate::file_pick::Dlg::new()
-            .set_title(a.sh.cat.t("data_export.gltf.title"))
+            .set_title(a.sh.cat.t(if render.is_some() { "data_export.render_scene.title" } else { "data_export.gltf.title" }))
             .add_filter("glTF", &["glb"])
             .set_file_name(format!("{stem}.glb"))
             .save_file()
@@ -272,7 +280,7 @@ fn export_gltf(a: &mut EditorApp) {
     };
     let title = if name.is_empty() { stem.clone() } else { name };
     if web {
-        return web_gltf(a, path, title);
+        return web_gltf(a, path, title, view, opts);
     }
     // every level's bodies are built on a worker: the window stays live, Esc stops it
     let file = path.file_name().map(|n| n.to_string_lossy().into_owned());
@@ -281,15 +289,19 @@ fn export_gltf(a: &mut EditorApp) {
         a,
         file,
         move |ed, c| {
-            let e = crate::gltf_export::build_ctl(ed, &title, Some(c))?;
+            let shown = view.as_ref().map(|v| v.shown.clone());
+            let mut e = crate::gltf_export::build_shown(ed, &title, shown, Some(c))?;
             if e.gltf.nodes.is_empty() {
                 return Err(String::new());
             }
+            if let Some(v) = &view {
+                crate::gltf_export::add_view(&mut e.gltf, v);
+            }
             c.phase("save.stage.write", 0.85, 1.0);
-            ddc_io::gltf::write_glb_file(&e.gltf, &to)?;
+            ddc_io::gltf::write_glb_file_with(&e.gltf, &to, &opts)?;
             Ok(e)
         },
-        move |a, done| gltf_done(a, &path, done),
+        move |a, done| gltf_done(a, &path, render.is_some(), done),
     );
 }
 
@@ -298,18 +310,29 @@ fn export_gltf(a: &mut EditorApp) {
 pub const GLTF_STAGES: &[&str] = &["job.stage.meshes", "save.stage.write"];
 
 /// In the browser: bodies in one frame, the file in the next, each after the card has drawn.
-fn web_gltf(a: &mut EditorApp, path: PathBuf, title: String) {
+fn web_gltf(
+    a: &mut EditorApp,
+    path: PathBuf,
+    title: String,
+    view: Option<crate::gltf_export::RenderView>,
+    opts: ddc_io::gltf::Options,
+) {
     use std::{cell::RefCell, rc::Rc};
     let built = Rc::new(RefCell::new(None));
     let (b1, b2, b3) = (built.clone(), built.clone(), built);
+    let render = view.is_some();
     let shown = path.display().to_string();
     let file = shown.clone();
     let share = RefCell::new(None);
     let steps: Vec<crate::web_files::Step> = vec![
         Box::new(move |a: &mut EditorApp, c: &crate::jobs::Progress| {
-            let Some(e) = crate::gltf_export::web_share(&share, &mut a.ed, &title, c)? else {
+            let shown = view.as_ref().map(|v| &v.shown);
+            let Some(mut e) = crate::gltf_export::web_shown(&share, &mut a.ed, &title, shown, c)? else {
                 return Ok(false);
             };
+            if let Some(v) = &view {
+                crate::gltf_export::add_view(&mut e.gltf, v);
+            }
             *b1.borrow_mut() = Some(e);
             Ok(true)
         }),
@@ -319,7 +342,7 @@ fn web_gltf(a: &mut EditorApp, path: PathBuf, title: String) {
             if e.gltf.nodes.is_empty() {
                 return Err(String::new());
             }
-            ddc_io::gltf::write_glb(&e.gltf).and_then(|b| crate::web_files::download(&file, &b)).map(|()| true)
+            ddc_io::gltf::write_glb_with(&e.gltf, &opts).and_then(|b| crate::web_files::download(&file, &b)).map(|()| true)
         }),
     ];
     crate::web_files::run_steps(
@@ -333,14 +356,19 @@ fn web_gltf(a: &mut EditorApp, path: PathBuf, title: String) {
             // a failed build says so; after it the outcome is the one of a written file
             match (done, e) {
                 (Err(e), None) => status(a, "data_export.gltf.failed", &[("error", &e)]),
-                (done, Some(e)) => gltf_done(a, &path, done.map(|()| e)),
+                (done, Some(e)) => gltf_done(a, &path, render, done.map(|()| e)),
                 (Ok(()), None) => {}
             }
         }),
     );
 }
 
-fn gltf_done(a: &mut EditorApp, path: &std::path::Path, done: Result<crate::gltf_export::Export, String>) {
+fn gltf_done(
+    a: &mut EditorApp,
+    path: &std::path::Path,
+    render: bool,
+    done: Result<crate::gltf_export::Export, String>,
+) {
     let shown = path.display().to_string();
     match done {
         Ok(e) => {
@@ -359,6 +387,11 @@ fn gltf_done(a: &mut EditorApp, path: &std::path::Path, done: Result<crate::gltf
                 )
             } else {
                 status(a, "data_export.gltf.partial", &[("path", &shown), ("n", &e.issues.len().to_string())])
+            }
+            // the render export promises the view: say what of it stays behind
+            if let (true, Some(said)) = (render, a.ed.status.as_mut()) {
+                said.push(' ');
+                said.push_str(a.sh.cat.t("data_export.render_scene.left_out"));
             }
         }
         Err(e) if e.is_empty() => status(a, "data_export.gltf.empty", &[]),
