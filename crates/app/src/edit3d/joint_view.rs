@@ -69,7 +69,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
 /// While a part is shown moved, its saved shape leaves the scene.
 pub fn hide_into(ed: &Editor, vis: &mut crate::isolate::Vis) {
     // a preview that an edit has outrun is about to be dropped: hiding for it would lose the part
-    if let Some(id) = single(ed).filter(|&id| ed.joint_view.changed() && ed.joint_view.is_for(&key_of(ed, id))) {
+    if let Some(id) = single(ed).filter(|&id| ed.joint_view.changed()) {
         vis.hidden.insert(Sel::Comp(id));
     }
 }
