@@ -7,7 +7,7 @@
 //! circuit lines for the plans and cable traces in 3D derived from the circuits.
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::sync::OnceLock;
 
 use ddc_geom::ampacity::{self, Cable, Laying, Metal};
@@ -341,13 +341,20 @@ fn holds(c: &GCircuit, section: f64, together: &[Together]) -> bool {
 
 /// Thickens the circuits their neighbours leave too thin, a section a step at a time, also while
 /// no section holds yet: the neighbours cool as they grow. Then takes back the steps the cooled
-/// run no longer asks for. Leaves every circuit its groups;
-/// one no section holds is named by `size`.
+/// run no longer asks for, and trades those only a neighbour needs: no cable stays thicker than
+/// its own breaker asks. Leaves every circuit its groups; one no section holds is named by `size`.
 fn settle(runs: &Runs, out: &mut [GCircuit]) {
     for c in out.iter_mut() {
         let (min, feeder) = (min_section(c), c.use_ == CircuitUse::Feeder);
         c.section = section_holding(min, c.breaker, c.poles, feeder, &[]).unwrap_or(min);
     }
+    grow(runs, out);
+    take_back(runs, out);
+    hand_over(runs, out);
+}
+
+/// A step up for every circuit its neighbours leave too thin, until none is left.
+fn grow(runs: &Runs, out: &mut [GCircuit]) {
     loop {
         let watts: Vec<f64> = out.iter().map(gives_off).collect();
         for (c, t) in out.iter_mut().zip(runs.together(&watts)) {
@@ -364,7 +371,33 @@ fn settle(runs: &Runs, out: &mut [GCircuit]) {
             break;
         }
     }
-    take_back(runs, out);
+}
+
+/// The next section below, if the circuit itself holds with it as its run now is.
+fn step_down(c: &GCircuit) -> Option<f64> {
+    let s = table().sections.iter().copied().rfind(|s| *s < c.section - 1e-9 && *s + 1e-9 >= min_section(c))?;
+    holds(c, s, &c.together).then_some(s)
+}
+
+/// A step `take_back` left only cools a neighbour: it goes, and the neighbour, warmer now, takes
+/// its own. Undone, and the end, where that leaves one too thin or comes back to sizes seen.
+fn hand_over(runs: &Runs, out: &mut [GCircuit]) {
+    let sizes = |out: &[GCircuit]| out.iter().map(|c| c.section.to_bits()).collect::<Vec<_>>();
+    let mut seen = HashSet::from([sizes(out)]);
+    while !ddc_geom::cancel::requested() {
+        let Some((i, s)) = out.iter().enumerate().find_map(|(i, c)| Some((i, step_down(c)?))) else { break };
+        let was: Vec<(f64, Vec<Together>, bool)> = out.iter().map(|c| (c.section, c.together.clone(), holds(c, c.section, &c.together))).collect();
+        out[i].section = s;
+        grow(runs, out);
+        take_back(runs, out);
+        let worse = out.iter().zip(&was).any(|(c, w)| w.2 && !holds(c, c.section, &c.together));
+        if worse || !seen.insert(sizes(out)) {
+            for (c, (section, together, _)) in out.iter_mut().zip(was) {
+                (c.section, c.together) = (section, together);
+            }
+            break;
+        }
+    }
 }
 
 /// Takes back a section step of every circuit that holds with it, as long as all that held
@@ -373,8 +406,7 @@ fn take_back(runs: &Runs, out: &mut [GCircuit]) {
     let mut watts: Vec<f64> = out.iter().map(gives_off).collect();
     loop {
         let down = |(i, c): (usize, &GCircuit)| {
-            let s = table().sections.iter().copied().rfind(|s| *s < c.section - 1e-9 && *s + 1e-9 >= min_section(c))?;
-            holds(c, s, &c.together).then_some((i, s))
+            Some((i, step_down(c)?))
         };
         let mut sets: Vec<Vec<(usize, f64)>> = vec![out.iter().enumerate().filter_map(down).collect()];
         let mut shrunk = false;
