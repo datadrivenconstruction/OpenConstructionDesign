@@ -665,7 +665,7 @@ pub fn check(f: &Family, r: &Resolved) -> Vec<Broken> {
 
 /// [`check`] with its own time limit.
 pub fn check_within(f: &Family, r: &Resolved, limit: Duration) -> Vec<Broken> {
-    let end = Instant::now() + limit;
+    let end = Instant::now() + limit.max(LIMIT);
     let token = crate::cancel::current().map_or_else(|| crate::cancel::Token::new().within(end), |t| t.part(end));
     let mut out = vec![];
     let mut shown: Option<Result<Shown, String>> = None;
