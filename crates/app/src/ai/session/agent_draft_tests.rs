@@ -205,10 +205,10 @@ fn a_slow_card_is_left_out_for_four_times_what_it_cost() {
     let c = run.core_mut();
     wall(c, 1);
     let ago = |ms| Instant::now().checked_sub(Duration::from_millis(ms));
-    c.drafts.view_cost = Duration::from_millis(200);
-    c.drafts.last_view = ago(300);
+    c.drafts.view_cost = Duration::from_millis(250);
+    c.drafts.last_view = ago(150);
     wall(c, 2);
-    assert_eq!(c.drafts.view_late, [ACTOR], "300 ms is inside the gap of a 200 ms card");
+    assert_eq!(c.drafts.view_late, [ACTOR], "150 ms is inside the gap of a 250 ms card");
     c.drafts.view_cost = Duration::ZERO;
     c.drafts.last_view = ago(300);
     wall(c, 3);
