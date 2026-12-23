@@ -318,6 +318,8 @@ pub use nest_swap::NestPart;
 pub mod type_library;
 #[cfg(test)]
 mod type_library_tests;
+#[cfg(test)]
+mod stop_commit_tests;
 mod types;
 pub mod elem_api;
 mod underlay_store;

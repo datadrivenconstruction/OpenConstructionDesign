@@ -1464,6 +1464,10 @@ fn feature_body(tl: &crate::feature::Timeline, r: &Resolved) -> Result<crate::cs
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     let out = rebuild(&t, standard(), &mut c, 0).map_err(|e| e.to_string())?;
+    // the body before the stopped step, or the leaves joined half way, is not the family's
+    if crate::cancel::requested() {
+        return Err("cancelled".into());
+    }
     if out.body.is_some() {
         return Ok(out.body.unwrap());
     }

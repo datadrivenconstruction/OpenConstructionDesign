@@ -721,6 +721,10 @@ pub struct Core {
     target: catalog::Target,
     /// A turn waiting for the host page's answer (browser build): what its end still needs.
     turn_wait: Option<TurnWait>,
+    /// The family check the calls of the waiting step need (browser build).
+    pub(super) fam_wait: Option<super::fam_wait::Wait>,
+    /// The calls got every report they waited for.
+    pub(super) fam_ready: bool,
     /// When the running turn began; its length goes to the log with the turn.
     turn_t0: Option<Instant>,
     /// The chat tool step running now, if any.
@@ -2094,6 +2098,8 @@ impl Core {
             self.turn_wait = Some(TurnWait { kept, last });
             return;
         }
+        super::fam_wait::end(self);
+        ddc_ai::family_check::forget_stopped();
         let status = match &res {
             Ok(TurnEnd::Answered) => "ok",
             Ok(TurnEnd::LimitHit(_)) => "limit",
@@ -2437,6 +2443,10 @@ impl ToolHost for Core {
         out
     }
 
+    fn prepare(&mut self, calls: &[(String, J)]) -> bool {
+        !ddc_ai::family_check::is_stepped() || super::fam_wait::ready(self, calls)
+    }
+
     fn take_side_steps(&mut self) -> Vec<ddc_ai::family_quick::SideStep> {
         std::mem::take(&mut self.side)
     }
@@ -2606,6 +2616,8 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         requirements: Vec::new(),
         checkpoints: Default::default(),
         turn_wait: None,
+        fam_wait: None,
+        fam_ready: false,
         turn_t0: None,
         step_link: {
             let link = Arc::new(StepLink::default());
@@ -2834,10 +2846,15 @@ impl UiSession {
             return;
         };
         let Stepped { core, conv, .. } = &mut **s;
-        if !core.step(conv) {
-            if let Some(mut s) = self.stepped.take() {
-                s.core.discard_pending();
+        // no tool may check a family in place here: the frame would stand still
+        if ddc_ai::family_check::stepped(|| core.step(conv)) {
+            if core.fam_wait.is_some() {
+                if let Some(ctx) = self.wake.get() {
+                    ctx.request_repaint();
+                }
             }
+        } else if let Some(mut s) = self.stepped.take() {
+            s.core.discard_pending();
         }
     }
 

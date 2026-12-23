@@ -1697,6 +1697,19 @@ fn with_type(def: String) -> String {
     }
 }
 
+/// The definition `load_family` would check for `a`, when it names one.
+pub(super) fn placed_def(c: &mut Core, a: &J) -> Option<String> {
+    let def = match (a["def"].as_str(), a["draft"].as_str()) {
+        (Some(d), None) => d.to_string(),
+        (None, Some(id)) => {
+            let book = c.fam_repair.state(ddc_ai::convo::ACTOR_CHAT, web_time::Instant::now());
+            book.drafted(id).map(str::to_string).or_else(|| c.kept_draft(id))?
+        }
+        _ => return None,
+    };
+    Some(with_type(ddc_geom::component::parts::embed(&def)))
+}
+
 fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let def = match (a["def"].as_str(), a["draft"].as_str()) {
         (Some(d), None) => d.to_string(),

@@ -713,3 +713,26 @@ fn component_family_from_a_timeline_builds_each_instance_from_its_values() {
     });
     assert!(from_feature::family_text("Bad", Category::Generic, &bad).is_err());
 }
+
+#[test]
+fn a_cancelled_rebuild_keeps_nothing_partial() {
+    use crate::cancel::{checks, scope, trip_at, Token};
+    let mut t = Timeline::default();
+    let mut body = |w: &str, h: &str, from: &str| {
+        let sketch = t.add("", rect(w, w)).unwrap();
+        t.add("", Kind::Extrude { sketch, dist: s(h), start: s(from) }).unwrap()
+    };
+    let (a, b) = (body("2m", "1m", "0"), body("1m", "1m", "500mm"));
+    t.add("", Kind::Boolean { op: BoolOp::Union, a, b }).unwrap();
+    let from = checks();
+    let whole = vol(&rebuild(&t, reg(), &mut Cache::default(), 0).unwrap());
+    let made = checks() - from;
+    assert!(made > 0, "the boolean has nowhere to stop");
+    for k in 1..=made {
+        let mut cache = Cache::default();
+        trip_at(Some(checks() + k));
+        scope(&Token::new(), || rebuild(&t, reg(), &mut cache, 0).unwrap());
+        trip_at(None);
+        near(vol(&rebuild(&t, reg(), &mut cache, 0).unwrap()), whole);
+    }
+}

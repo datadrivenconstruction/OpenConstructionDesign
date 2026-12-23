@@ -432,3 +432,19 @@ fn no_further_type_is_built_once_the_work_is_over() {
     let got = crate::cancel::scope(&meter, || super::validate::check_types(&f, &targets, far, 0));
     assert!(meter.over_work() && got.iter().all(Option::is_none));
 }
+
+/// A hidden tab between two steps is not work: the clock of the check does not run then.
+#[test]
+fn time_between_the_steps_is_not_counted() {
+    let text = "family Box\ncategory generic\nextrude A rect(0, 0, 100mm, 100mm) z(0, 100mm)\n";
+    let lim = Limits { eval_ms: 3_000, ..Limits::default() };
+    let mut check = super::validate::Checking::new(text, &lim);
+    std::thread::sleep(std::time::Duration::from_millis(3_100));
+    let report = loop {
+        if let Some(r) = check.step() {
+            break r;
+        }
+    };
+    assert!(!report.findings.iter().any(|f| f.code == "eval_timeout"), "{report:?}");
+    assert!(!check.stopped());
+}

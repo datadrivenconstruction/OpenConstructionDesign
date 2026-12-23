@@ -20,25 +20,24 @@ const RECHECK: Duration = Duration::from_millis(300);
 /// Stage of a check, done and total.
 type At = (&'static str, usize, usize);
 
-#[cfg(not(target_arch = "wasm32"))]
 enum Msg {
     At(At),
     Done(Report),
 }
 
-/// A check under way: on its own thread; the browser has none and does a step in each frame.
+/// A check under way: on its own thread; the browser has none and does steps in the frames.
 struct Job {
     text: String,
     stop: cancel::Token,
     at: At,
     since: Instant,
-    #[cfg(not(target_arch = "wasm32"))]
-    rx: std::sync::mpsc::Receiver<Result<Msg, String>>,
-    #[cfg(target_arch = "wasm32")]
-    check: Checking,
-    /// The browser paints the phase before the first step holds its one thread.
-    #[cfg(target_arch = "wasm32")]
-    painted: bool,
+    work: Work,
+}
+
+enum Work {
+    Thread(std::sync::mpsc::Receiver<Result<Msg, String>>),
+    /// The phase is painted before the first step holds the one thread.
+    Steps { check: Box<Checking>, painted: bool },
 }
 
 impl Drop for Job {
@@ -47,8 +46,26 @@ impl Drop for Job {
     }
 }
 
+/// The time the stepped checks of all drafts take of one frame, past their first step.
+const FRAME: Duration = Duration::from_millis(8);
+
+/// Lets the stepped checks of every draft go on, a different one first each frame, so one
+/// that was started for a load goes on while another tab shows. True while one is under way.
+pub(super) fn pump_all(docs: &mut [Session], turn: usize) -> bool {
+    let until = Instant::now() + FRAME;
+    let n = docs.len().max(1);
+    let (mut pending, mut ran) = (false, false);
+    for k in 0..docs.len() {
+        let Some(m) = &mut docs[(turn + k) % n].ai else { continue };
+        if !ran || Instant::now() < until {
+            ran |= m.pump(until);
+        }
+        pending |= matches!(&m.job, Some(Job { work: Work::Steps { .. }, .. }));
+    }
+    pending
+}
+
 /// The steps of the check of `text`, each told to `tell`, until the report or the stop.
-#[cfg(not(target_arch = "wasm32"))]
 fn run_check(text: &str, stop: &cancel::Token, tell: impl Fn(Msg)) {
     let mut check = cancel::scope(stop, || Checking::new(text, &Limits::default()));
     while !stop.is_cancelled() {
@@ -62,7 +79,6 @@ fn run_check(text: &str, stop: &cancel::Token, tell: impl Fn(Msg)) {
 }
 
 /// A report that says the check itself failed.
-#[cfg(not(target_arch = "wasm32"))]
 fn failed(why: String) -> Report {
     use ddc_geom::component::validate::Finding;
     let f = Finding { code: "eval_timeout", severity: Severity::Error, lines: vec![], msg: why, hint: String::new() };
@@ -123,42 +139,44 @@ impl Meta {
         }
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn start(&mut self, text: &str) {
-        let (tx, rx) = std::sync::mpsc::channel();
-        let stop = cancel::Token::new();
-        let (own, stop2, lost) = (text.to_string(), stop.clone(), tx.clone());
-        let spawned = crate::jobs::spawn_guarded(
-            "ddc-family-check",
-            move || {
-                run_check(&own, &stop2, |m| {
-                    let _ = tx.send(Ok(m));
-                })
-            },
-            move |why| {
-                let _ = lost.send(Err(why));
-            },
-        );
-        match spawned {
-            Ok(_) => self.job = Some(Job { text: text.to_string(), stop, at: ("parse", 0, 1), since: Instant::now(), rx }),
-            Err(e) => self.cache = Some((text.to_string(), failed(e.to_string()))),
-        }
+        self.start_as(text, cfg!(target_arch = "wasm32"));
     }
 
-    #[cfg(target_arch = "wasm32")]
-    fn start(&mut self, text: &str) {
+    fn start_as(&mut self, text: &str, stepped: bool) {
         let stop = cancel::Token::new();
-        let check = cancel::scope(&stop, || Checking::new(text, &Limits::default()));
-        let (at, since) = (check.at(), Instant::now());
-        self.job = Some(Job { text: text.to_string(), stop, at, since, check, painted: false });
+        let work = if stepped {
+            let check = cancel::scope(&stop, || Checking::new(text, &Limits::default()));
+            Work::Steps { check: Box::new(check), painted: false }
+        } else {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let (own, stop2, lost) = (text.to_string(), stop.clone(), tx.clone());
+            let spawned = crate::jobs::spawn_guarded(
+                "ddc-family-check",
+                move || {
+                    run_check(&own, &stop2, |m| {
+                        let _ = tx.send(Ok(m));
+                    })
+                },
+                move |why| {
+                    let _ = lost.send(Err(why));
+                },
+            );
+            if let Err(e) = spawned {
+                self.cache = Some((text.to_string(), failed(e.to_string())));
+                return;
+            }
+            Work::Thread(rx)
+        };
+        self.job = Some(Job { text: text.to_string(), stop, at: ("parse", 0, 1), since: Instant::now(), work });
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     fn receive(&mut self) {
         use std::sync::mpsc::TryRecvError;
         let Some(job) = &mut self.job else { return };
+        let Work::Thread(rx) = &job.work else { return };
         let report = loop {
-            match job.rx.try_recv() {
+            match rx.try_recv() {
                 Ok(Ok(Msg::At(at))) => job.at = at,
                 Ok(Ok(Msg::Done(r))) => break r,
                 Ok(Err(why)) => break failed(why),
@@ -170,31 +188,22 @@ impl Meta {
         self.job = None;
     }
 
-    /// The steps run in [`Meta::pump`], once a frame.
-    #[cfg(target_arch = "wasm32")]
-    fn receive(&mut self) {}
-
-    /// Lets the check go on; the panel calls it once a frame.
-    #[cfg(not(target_arch = "wasm32"))]
-    fn pump(&mut self) {}
-
-    /// At least one step, and more while the frame has time.
-    #[cfg(target_arch = "wasm32")]
-    fn pump(&mut self) {
-        let Some(job) = &mut self.job else { return };
-        if !std::mem::replace(&mut job.painted, true) {
-            return;
+    /// One step of a stepped check, and more until `until`; true when it ran one.
+    fn pump(&mut self, until: Instant) -> bool {
+        let Some(job) = &mut self.job else { return false };
+        let Work::Steps { check, painted } = &mut job.work else { return false };
+        if !std::mem::replace(painted, true) {
+            return false;
         }
-        let from = Instant::now();
         loop {
-            if let Some(report) = job.check.step() {
+            if let Some(report) = check.step() {
                 self.cache = Some((job.text.clone(), report));
                 self.job = None;
-                return;
+                return true;
             }
-            job.at = job.check.at();
-            if from.elapsed() >= Duration::from_millis(8) {
-                return;
+            job.at = check.at();
+            if Instant::now() >= until {
+                return true;
             }
         }
     }
@@ -275,7 +284,6 @@ pub fn panel(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
     };
     let text = s.doc.text().to_string();
     meta.advance(&text);
-    meta.pump();
     // the old report stays on screen while the new text is checked
     let report = meta.cache.as_ref().map(|c| c.1.clone());
     let fresh = meta.known(&text).is_some();
@@ -410,6 +418,29 @@ mod tests {
         m.again();
         m.settle(OLD);
         assert!(m.blocked(OLD).is_none());
+    }
+
+    /// The browser has one thread: a draft started for a load goes on while another tab shows.
+    #[test]
+    fn stepped_checks_of_every_draft_go_on() {
+        let mut docs: Vec<Session> = [OLD.to_string(), OLD.replace("1200mm", "1400mm")]
+            .map(|t| {
+                let mut s = Session::new(FamDoc::new(t.clone()), None);
+                let mut m = Meta::new(OLD.into());
+                m.start_as(&t, true);
+                s.ai = Some(m);
+                s
+            })
+            .into();
+        for turn in 0..1000 {
+            if !pump_all(&mut docs, turn) {
+                break;
+            }
+        }
+        for s in &mut docs {
+            let text = s.doc.text().to_string();
+            assert!(s.ai.as_ref().is_some_and(|m| m.known(&text).is_some()), "{text}");
+        }
     }
 
     #[test]

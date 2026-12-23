@@ -129,7 +129,10 @@ impl Default for Limits {
 
 struct Run {
     lim: Limits,
-    start: Instant,
+    /// Time the finished steps took, and when the one under way began: the clock of the check
+    /// counts work only, not the time between steps (a hidden tab).
+    worked: Duration,
+    began: Instant,
     /// Carries the clock, the work limit and the caller's stop.
     token: crate::cancel::Token,
     findings: Vec<Finding>,
@@ -173,6 +176,14 @@ fn nest_depth(f: &Family) -> usize {
 }
 
 impl Run {
+    fn spent(&self) -> Duration {
+        self.worked + self.began.elapsed()
+    }
+
+    fn deadline(&self) -> Instant {
+        self.began + Duration::from_millis(self.lim.eval_ms).saturating_sub(self.worked)
+    }
+
     fn err(&mut self, f: Finding) {
         self.findings.push(f);
     }
@@ -192,7 +203,7 @@ impl Run {
         let msg = if self.token.over_work() {
             format!("checking builds more than {} triangles", self.lim.work)
         } else {
-            format!("checking was stopped after {} ms", self.start.elapsed().as_millis())
+            format!("checking was stopped after {} ms", self.spent().as_millis())
         };
         self.err(finding(
             "eval_timeout",
@@ -341,11 +352,13 @@ struct Parsed {
 
 impl Checking {
     pub fn new(text: &str, lim: &Limits) -> Self {
-        let start = Instant::now();
+        let began = Instant::now();
         let outer = crate::cancel::current().unwrap_or_default();
-        let token = outer.part(start + Duration::from_millis(lim.eval_ms)).metered(lim.work);
+        // each step sets its own end; this one only keeps the caller's
+        let token = outer.part(began + Duration::from_secs(365 * 24 * 3600)).metered(lim.work);
         let stats = Stats { lines: text.lines().count(), ..Stats::default() };
-        let run = Run { lim: lim.clone(), start, token: token.clone(), findings: vec![], stats, st: vec![], cons_all: vec![] };
+        let worked = Duration::ZERO;
+        let run = Run { lim: lim.clone(), worked, began, token: token.clone(), findings: vec![], stats, st: vec![], cons_all: vec![] };
         Checking { run, text: text.to_string(), token, grove: super::plant::Grove::current(), next: Next::Head }
     }
 
@@ -359,10 +372,19 @@ impl Checking {
         }
     }
 
+    /// Whether the check was cut short by the clock or by the caller: its report is not one to
+    /// keep for the text. The work limit is the same on every run, so its report is.
+    pub fn stopped(&self) -> bool {
+        self.run.token.is_cancelled() && !self.run.token.over_work()
+    }
+
     /// Does the next step; the report once there is nothing left. Not to be called after that.
     pub fn step(&mut self) -> Option<Report> {
-        let Checking { run, text, token, grove, next } = self;
-        let more = crate::cancel::scope(token, || {
+        self.run.began = Instant::now();
+        self.run.token = self.token.within(self.run.deadline());
+        let Checking { run, text, grove, next, .. } = self;
+        let token = run.token.clone();
+        let more = crate::cancel::scope(&token, || {
             grove.within(|| -> Option<Next> {
                 match std::mem::replace(next, Next::Head) {
                     Next::Head => head(run, text).map(Next::Types),
@@ -381,12 +403,14 @@ impl Checking {
         match more {
             Some(n) => {
                 self.next = n;
+                self.run.worked = self.run.spent();
                 None
             }
             None => {
                 // a stop in the last step leaves a part of the work unchecked
-                crate::cancel::scope(&self.token, || self.run.timed_out());
-                self.run.stats.ms = self.run.start.elapsed().as_millis() as u64;
+                let token = self.run.token.clone();
+                crate::cancel::scope(&token, || self.run.timed_out());
+                self.run.stats.ms = self.run.spent().as_millis() as u64;
                 let findings = std::mem::take(&mut self.run.findings);
                 let ok = !findings.iter().any(|f| f.severity == Severity::Error);
                 Some(Report { ok, findings, stats: self.run.stats.clone() })
@@ -501,7 +525,7 @@ fn head(run: &mut Run, text: &str) -> Option<Box<Parsed>> {
 /// Builds the next types, one for each thread there is.
 fn types(run: &mut Run, mut p: Box<Parsed>) -> Option<Next> {
     run.stats.stage = "types";
-    let deadline = run.start + Duration::from_millis(run.lim.eval_ms);
+    let deadline = run.deadline();
     let lease = crate::pool::lease_for(p.targets.len() - p.done, usize::MAX);
     let upto = (p.done + lease.count() + 1).min(p.targets.len());
     let chunk = &p.targets[p.done..upto];

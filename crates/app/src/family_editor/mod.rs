@@ -1064,6 +1064,9 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     for d in &mut st.docs {
         d.psk.area = None;
     }
+    if ai_draft::pump_all(&mut st.docs, ctx.cumulative_pass_nr() as usize) {
+        ctx.request_repaint();
+    }
     let mut acts = vec![];
     let mut open = true;
     let cat = &app.sh.cat;
