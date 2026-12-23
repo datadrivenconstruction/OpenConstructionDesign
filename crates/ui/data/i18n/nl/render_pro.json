@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Contouren en scherpe randen van het model. Automatisch volgt de weergavestijl.",
  "render_pro.edges.auto": "Automatisch",
  "render_pro.edges.on": "Aan",
- "render_pro.edges.off": "Uit"
+ "render_pro.edges.off": "Uit",
+ "render_pro.ground": "Grond",
+ "render_pro.ground.auto": "Automatisch",
+ "render_pro.ground.off": "Geen",
+ "render_pro.ground.height": "Op een hoogte",
+ "render_pro.ground_z": "Grondniveau",
+ "render_pro.ground_tip": "De geschilderde grond rond het model. Zet deze uit of lager om water en putten onder nul te zien."
 }

@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use ddc_model::{Model, RenderPreset, SunSetting, ViewKey, ViewRender};
+use ddc_model::{Ground, Model, RenderPreset, SunSetting, ViewKey, ViewRender};
 
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit::{self, NumKind};
@@ -131,6 +131,27 @@ fn rows_in(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
     changed |= num(ui, "shadow_softness", &mut r.shadow_softness, 0.0, 8.0, 2, 0.25, "");
     changed |= num(ui, "ao_radius", &mut r.ao_radius, 0.25, 4.0, 2, 0.25, "");
     changed |= num(ui, "ao_strength", &mut r.ao_strength, 0.0, 2.0, 2, 0.1, "");
+    // the painted ground
+    let grounds = [tr("ground.auto"), tr("ground.off"), tr("ground.height")];
+    let refs: Vec<&str> = grounds.iter().map(String::as_str).collect();
+    let mut g = match r.ground {
+        Ground::Auto => 0,
+        Ground::Off => 1,
+        Ground::Height(_) => 2,
+    };
+    let before = g;
+    ui_kit::kv_dropdown(ui, &tr("ground"), "render_pro.ground", &mut g, &refs).on_hover_text(tr("ground_tip"));
+    if g != before {
+        r.ground = match g {
+            1 => Ground::Off,
+            2 => Ground::Height(0.0),
+            _ => Ground::Auto,
+        };
+        changed = true;
+    }
+    if let Ground::Height(z) = &mut r.ground {
+        changed |= num(ui, "ground_z", z, -1000.0, 1000.0, 2, 0.5, "m");
+    }
     // lens
     let mut mm = r.focal_mm.unwrap_or(0.0);
     if num(ui, "focal", &mut mm, 0.0, 300.0, 0, 1.0, "mm") {

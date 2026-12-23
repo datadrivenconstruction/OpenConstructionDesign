@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Umrisse und scharfe Kanten des Modells. Automatisch folgt dem Ansichtsstil.",
  "render_pro.edges.auto": "Automatisch",
  "render_pro.edges.on": "An",
- "render_pro.edges.off": "Aus"
+ "render_pro.edges.off": "Aus",
+ "render_pro.ground": "Gelände",
+ "render_pro.ground.auto": "Automatisch",
+ "render_pro.ground.off": "Keines",
+ "render_pro.ground.height": "Auf einer Höhe",
+ "render_pro.ground_z": "Geländehöhe",
+ "render_pro.ground_tip": "Der gemalte Boden rund um das Modell. Ausschalten oder tiefer legen, um Wasser und Gruben unter null zu sehen."
 }

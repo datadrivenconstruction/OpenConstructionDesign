@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Đường viền và cạnh sắc của mô hình. Tự động theo kiểu hiển thị.",
  "render_pro.edges.auto": "Tự động",
  "render_pro.edges.on": "Bật",
- "render_pro.edges.off": "Tắt"
+ "render_pro.edges.off": "Tắt",
+ "render_pro.ground": "Mặt đất",
+ "render_pro.ground.auto": "Tự động",
+ "render_pro.ground.off": "Không có",
+ "render_pro.ground.height": "Ở một cao độ",
+ "render_pro.ground_z": "Cao độ mặt đất",
+ "render_pro.ground_tip": "Mặt đất được vẽ quanh mô hình. Tắt hoặc hạ xuống để thấy nước và hố đào dưới cốt không."
 }

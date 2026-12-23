@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "模型的轮廓和锐边。自动跟随视图样式。",
  "render_pro.edges.auto": "自动",
  "render_pro.edges.on": "开",
- "render_pro.edges.off": "关"
+ "render_pro.edges.off": "关",
+ "render_pro.ground": "地面",
+ "render_pro.ground.auto": "自动",
+ "render_pro.ground.off": "无",
+ "render_pro.ground.height": "指定高度",
+ "render_pro.ground_z": "地面标高",
+ "render_pro.ground_tip": "模型周围绘制的地面。关闭或降低它即可看到零标高以下的水和基坑。"
 }

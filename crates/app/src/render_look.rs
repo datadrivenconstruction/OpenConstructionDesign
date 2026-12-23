@@ -3,7 +3,7 @@
 //! The camera and render settings of a view (`ddc_model::ViewRender`) in the frame of the
 //! realistic style: the sun, the air, the picture settings and the lens.
 
-use ddc_model::{RenderPreset, SunSetting, ViewRender};
+use ddc_model::{Ground, RenderPreset, SunSetting, ViewRender};
 use ddc_render::grade::{Grade, ToneCurve};
 use ddc_render::{glam::Vec3, FrameUniforms, OrbitCamera, SkyPreset};
 
@@ -62,6 +62,11 @@ pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>) -> FrameU
         atm.sun_radius *= r.shadow_softness.max(0.0) as f32;
         u = u.with_atmosphere(atm);
     }
+    let u = match r.ground {
+        Ground::Auto => u,
+        Ground::Off => u.without_ground(),
+        Ground::Height(z) => u.with_ground_at(z as f32),
+    };
     u.with_grade(&grade(r))
         .with_occlusion(r.ao_radius as f32, r.ao_strength as f32)
         .with_air(r.haze_distance as f32, r.mist as f32, r.mist_height as f32)
@@ -88,6 +93,7 @@ pub fn parse_words(now: &ViewRender, words: &str) -> Result<ViewRender, String> 
             "auto" => r.auto_exposure = v == "on",
             "white" => r.white_k = n(v)?,
             "curve" => r.curve = v.to_string(),
+            "ground" => r.ground = Ground::parse(v).ok_or_else(|| format!("{k}: auto|off|height in metres"))?,
             "contrast" => r.contrast = n(v)?,
             "saturation" => r.saturation = n(v)?,
             "vignette" => r.vignette = n(v)?,
@@ -217,6 +223,20 @@ mod tests {
         assert!(on.edges && on.contour && on.id_edges);
         assert_eq!((with(None, on), with(None, off)), (on, off));
         assert_eq!((with(Some(true), off), with(Some(false), on)), (on, off));
+    }
+
+    #[test]
+    fn ground_words_reach_the_frame() {
+        let u = FrameUniforms::new(&OrbitCamera::default(), 1.0, None);
+        let ground = |w: &str| {
+            let r = parse_words(&ViewRender::default(), w).unwrap();
+            apply(u, &r, None).view
+        };
+        assert_eq!(ground("ground=auto"), u.view);
+        assert_eq!(ground("ground=off"), u.without_ground().view);
+        assert_eq!(ground("ground=-3.5"), u.with_ground_at(-3.5).view);
+        assert_ne!(ground("ground=off"), u.view);
+        assert!(parse_words(&ViewRender::default(), "ground=sea").is_err());
     }
 
     #[test]

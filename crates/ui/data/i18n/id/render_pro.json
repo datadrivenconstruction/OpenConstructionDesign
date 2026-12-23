@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Kontur dan tepi tajam model. Otomatis mengikuti gaya tampilan.",
  "render_pro.edges.auto": "Otomatis",
  "render_pro.edges.on": "Aktif",
- "render_pro.edges.off": "Nonaktif"
+ "render_pro.edges.off": "Nonaktif",
+ "render_pro.ground": "Tanah",
+ "render_pro.ground.auto": "Otomatis",
+ "render_pro.ground.off": "Tidak ada",
+ "render_pro.ground.height": "Pada ketinggian",
+ "render_pro.ground_z": "Elevasi tanah",
+ "render_pro.ground_tip": "Tanah yang digambar di sekitar model. Matikan atau turunkan untuk melihat air dan galian di bawah nol."
 }

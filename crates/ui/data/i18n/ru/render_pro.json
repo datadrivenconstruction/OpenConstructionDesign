@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Контуры и острые рёбра модели. «Авто» следует стилю вида.",
  "render_pro.edges.auto": "Авто",
  "render_pro.edges.on": "Вкл.",
- "render_pro.edges.off": "Выкл."
+ "render_pro.edges.off": "Выкл.",
+ "render_pro.ground": "Грунт",
+ "render_pro.ground.auto": "Авто",
+ "render_pro.ground.off": "Нет",
+ "render_pro.ground.height": "На отметке",
+ "render_pro.ground_z": "Отметка грунта",
+ "render_pro.ground_tip": "Нарисованная земля вокруг модели. Отключите или опустите её, чтобы видеть воду и котлованы ниже нуля."
 }

@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Obrisi i oštri rubovi modela. Automatski prati stil prikaza.",
  "render_pro.edges.auto": "Automatski",
  "render_pro.edges.on": "Uključeno",
- "render_pro.edges.off": "Isključeno"
+ "render_pro.edges.off": "Isključeno",
+ "render_pro.ground": "Tlo",
+ "render_pro.ground.auto": "Automatski",
+ "render_pro.ground.off": "Bez tla",
+ "render_pro.ground.height": "Na visini",
+ "render_pro.ground_z": "Razina tla",
+ "render_pro.ground_tip": "Naslikano tlo oko modela. Isključite ga ili spustite da vidite vodu i jame ispod nule."
 }

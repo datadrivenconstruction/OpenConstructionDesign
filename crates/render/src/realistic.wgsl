@@ -805,7 +805,7 @@ fn fs_glass_real(i: VOut) -> @location(0) vec4<f32> {
     }
     if (clipped(i.world) || (u.style.x > 2.5 && u.style.x < 3.5)) { discard; }
     // glass in the ground is hidden by the painted meadow
-    if (painted_sky() && i.world.z < u.view.w && u.eye.z > u.view.w) { discard; }
+    if (painted_sky() && !no_ground() && i.world.z < u.view.w && u.eye.z > u.view.w) { discard; }
     var n = normalize(i.nrm);
     // no pane hangs quite true: every one mirrors a slightly other part of the sky
     let cell = floor(surface_uv(i.world, n) / vec2<f32>(1.5, 1.8));

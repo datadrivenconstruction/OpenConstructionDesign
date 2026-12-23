@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Загварын контур ба хурц ирмэг. Автомат нь харагдах хэв маягийг дагана.",
  "render_pro.edges.auto": "Автомат",
  "render_pro.edges.on": "Асаалттай",
- "render_pro.edges.off": "Унтраалттай"
+ "render_pro.edges.off": "Унтраалттай",
+ "render_pro.ground": "Газрын гадарга",
+ "render_pro.ground.auto": "Автомат",
+ "render_pro.ground.off": "Байхгүй",
+ "render_pro.ground.height": "Тодорхой өндөрт",
+ "render_pro.ground_z": "Газрын түвшин",
+ "render_pro.ground_tip": "Загварын эргэн тойрны зурсан газар. Тэгээс доорх ус, нүхийг харахын тулд унтраах эсвэл доошлуулна уу."
 }

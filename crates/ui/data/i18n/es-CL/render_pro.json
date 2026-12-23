@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Contornos y aristas vivas del modelo. Automático sigue el estilo de la vista.",
  "render_pro.edges.auto": "Automático",
  "render_pro.edges.on": "Activado",
- "render_pro.edges.off": "Desactivado"
+ "render_pro.edges.off": "Desactivado",
+ "render_pro.ground": "Terreno",
+ "render_pro.ground.auto": "Automático",
+ "render_pro.ground.off": "Ninguno",
+ "render_pro.ground.height": "A una altura",
+ "render_pro.ground_z": "Cota del terreno",
+ "render_pro.ground_tip": "El suelo pintado alrededor del modelo. Desactívelo o bájelo para ver el agua y las excavaciones bajo cero."
 }

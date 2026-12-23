@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Modelning kontur va o‘tkir qirralari. Avtomatik ko‘rinish uslubiga amal qiladi.",
  "render_pro.edges.auto": "Avtomatik",
  "render_pro.edges.on": "Yoqilgan",
- "render_pro.edges.off": "O‘chirilgan"
+ "render_pro.edges.off": "O‘chirilgan",
+ "render_pro.ground": "Yer",
+ "render_pro.ground.auto": "Avto",
+ "render_pro.ground.off": "Yo'q",
+ "render_pro.ground.height": "Belgilangan balandlikda",
+ "render_pro.ground_z": "Yer sathi",
+ "render_pro.ground_tip": "Model atrofidagi chizilgan yer. Noldan pastdagi suv va chuqurlarni ko'rish uchun uni o'chiring yoki pasaytiring."
 }

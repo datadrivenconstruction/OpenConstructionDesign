@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Контури та гострі ребра моделі. «Авто» слідує стилю виду.",
  "render_pro.edges.auto": "Авто",
  "render_pro.edges.on": "Увімк.",
- "render_pro.edges.off": "Вимк."
+ "render_pro.edges.off": "Вимк.",
+ "render_pro.ground": "Ґрунт",
+ "render_pro.ground.auto": "Авто",
+ "render_pro.ground.off": "Немає",
+ "render_pro.ground.height": "На позначці",
+ "render_pro.ground_z": "Позначка ґрунту",
+ "render_pro.ground_tip": "Намальована земля навколо моделі. Вимкніть або опустіть її, щоб бачити воду та котловани нижче нуля."
 }

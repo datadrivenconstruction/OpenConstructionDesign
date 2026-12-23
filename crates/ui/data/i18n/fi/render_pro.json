@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Mallin ääriviivat ja terävät reunat. Automaattinen seuraa näkymän tyyliä.",
  "render_pro.edges.auto": "Automaattinen",
  "render_pro.edges.on": "Päällä",
- "render_pro.edges.off": "Pois"
+ "render_pro.edges.off": "Pois",
+ "render_pro.ground": "Maanpinta",
+ "render_pro.ground.auto": "Automaattinen",
+ "render_pro.ground.off": "Ei mitään",
+ "render_pro.ground.height": "Korkeudella",
+ "render_pro.ground_z": "Maanpinnan taso",
+ "render_pro.ground_tip": "Maalattu maa mallin ympärillä. Poista tai laske sitä nähdäksesi veden ja kaivannot nollan alapuolella."
 }

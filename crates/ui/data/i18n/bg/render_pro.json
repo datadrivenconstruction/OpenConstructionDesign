@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Контури и остри ръбове на модела. «Автоматично» следва стила на изгледа.",
  "render_pro.edges.auto": "Автоматично",
  "render_pro.edges.on": "Вкл.",
- "render_pro.edges.off": "Изкл."
+ "render_pro.edges.off": "Изкл.",
+ "render_pro.ground": "Терен",
+ "render_pro.ground.auto": "Автоматично",
+ "render_pro.ground.off": "Без",
+ "render_pro.ground.height": "На височина",
+ "render_pro.ground_z": "Ниво на терена",
+ "render_pro.ground_tip": "Нарисуваната земя около модела. Изключете я или я свалете, за да се виждат вода и изкопи под нулата."
 }

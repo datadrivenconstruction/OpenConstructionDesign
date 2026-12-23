@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "Mudeli kontuurid ja teravad servad. Automaatne järgib vaate stiili.",
  "render_pro.edges.auto": "Automaatne",
  "render_pro.edges.on": "Sees",
- "render_pro.edges.off": "Väljas"
+ "render_pro.edges.off": "Väljas",
+ "render_pro.ground": "Maapind",
+ "render_pro.ground.auto": "Automaatne",
+ "render_pro.ground.off": "Puudub",
+ "render_pro.ground.height": "Kõrgusel",
+ "render_pro.ground_z": "Maapinna kõrgus",
+ "render_pro.ground_tip": "Mudelit ümbritsev maalitud maapind. Lülitage välja või langetage, et näha vett ja süvendeid allpool nulli."
 }

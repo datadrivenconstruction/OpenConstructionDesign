@@ -52,5 +52,11 @@
  "render_pro.edges_tip": "মডেলের রূপরেখা ও তীক্ষ্ণ প্রান্ত। স্বয়ংক্রিয় ভিউয়ের শৈলী অনুসরণ করে।",
  "render_pro.edges.auto": "স্বয়ংক্রিয়",
  "render_pro.edges.on": "চালু",
- "render_pro.edges.off": "বন্ধ"
+ "render_pro.edges.off": "বন্ধ",
+ "render_pro.ground": "ভূমি",
+ "render_pro.ground.auto": "স্বয়ংক্রিয়",
+ "render_pro.ground.off": "নেই",
+ "render_pro.ground.height": "নির্দিষ্ট উচ্চতায়",
+ "render_pro.ground_z": "ভূমির স্তর",
+ "render_pro.ground_tip": "মডেলের চারপাশের আঁকা ভূমি। শূন্যের নিচের পানি ও গর্ত দেখতে এটি বন্ধ করুন বা নামিয়ে দিন।"
 }
