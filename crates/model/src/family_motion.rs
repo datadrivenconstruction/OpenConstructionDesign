@@ -74,6 +74,8 @@ struct Placed {
 
 struct Obstacle {
     key: ElKey,
+    /// The drawn position of a way that cannot be checked: in the way of others only.
+    others_only: bool,
     tris: Vec<Tri>,
 }
 
@@ -272,6 +274,9 @@ impl SwingInput {
                 near.sort_unstable();
                 for &i in &near {
                     let o = &self.still[i];
+                    if o.others_only && o.key.1 == p.id {
+                        continue;
+                    }
                     // its own static bodies count too: a lid must not pass through its box
                     if let Some(c) = run.against(&o.tris, 1.0) {
                         add(o.key.clone(), c);
@@ -356,20 +361,24 @@ impl Model {
             .soups()
             .into_iter()
             .filter(|(k, _)| !(k.0 == "comp" && ids.contains(&k.1)))
-            .map(|(key, tris)| Obstacle { key, tris })
+            .map(|(key, tris)| Obstacle { key, others_only: false, tris })
             .collect();
         // a movable part stands in the way with what it does not move
         for p in &movers {
             let s = &p.shape;
-            let tris: Vec<Tri> = s
-                .bodies
-                .iter()
-                .zip(&s.joints)
-                .filter(|x| x.1.is_none())
-                .flat_map(|x| x.0.iter().map(|t| t.map(|q| p.place.point(q))))
-                .collect();
-            if !tris.is_empty() {
-                still.push(Obstacle { key: ("comp".to_string(), p.id), tris });
+            let placed_bodies = |jointed: bool| -> Vec<Tri> {
+                s.bodies
+                    .iter()
+                    .zip(&s.joints)
+                    .filter(|x| x.1.is_some() == jointed)
+                    .flat_map(|x| x.0.iter().map(|t| t.map(|q| p.place.point(q))))
+                    .collect()
+            };
+            let unbounded = ways(&s.motion).into_iter().any(|(k, end)| !Path::new(&s.motion, p.place, k, end).checkable());
+            for (others_only, tris) in [(false, placed_bodies(false)), (true, if unbounded { placed_bodies(true) } else { vec![] })] {
+                if !tris.is_empty() {
+                    still.push(Obstacle { key: ("comp".to_string(), p.id), others_only, tris });
+                }
             }
         }
         let asked = (0..movers.len()).filter(|&k| only.is_none_or(|o| o.contains(&movers[k].id))).collect();
