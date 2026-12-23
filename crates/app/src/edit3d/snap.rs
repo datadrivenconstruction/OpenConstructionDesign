@@ -259,8 +259,8 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         };
         let r = cam.ray(at);
         let depth = (p - r.origin).dot(r.dir) - HIDDEN_TOL;
-        // where the ray enters the section box, when it enters it in front of the point
-        let cap = q.clip.and_then(|c| ray_aabb(&r, &c)).filter(|&e| e > 1e-3 && e < depth);
+        // where the ray enters the kept part, when it enters it in front of the point
+        let cap = q.clip.entry(&r).filter(|&e| e > 1e-3 && e < depth);
         !cover.iter().any(|c| {
             // a body wholly behind the point cannot hide it
             if ray_aabb(&r, &c.aabb).is_none_or(|t| t >= depth) {

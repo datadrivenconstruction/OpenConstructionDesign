@@ -610,6 +610,7 @@ mod tests {
             }],
             views: vec![],
             bounds: Some([0.0, 0.0, 0.0, 6.0, 4.0, 6.0]),
+            view_cut: ddc_render::Clip::default(),
         }
     }
 
