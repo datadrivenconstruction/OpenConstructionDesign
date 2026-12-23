@@ -587,6 +587,9 @@ fn seen_part(corners: [V3; 3], project: &Project<'_>) -> Vec<(Pos2, f32)> {
         let (a, b) = (corners[i], corners[(i + 1) % 3]);
         let (on_a, on_b) = (project(a), project(b));
         out.extend(on_a);
+        if on_a.is_none() || on_b.is_none() {
+            return Vec::new();
+        }
         if on_a.is_some() != on_b.is_some() {
             let (mut near, mut far) = if on_a.is_some() { (a, b) } else { (b, a) };
             for _ in 0..24 {
