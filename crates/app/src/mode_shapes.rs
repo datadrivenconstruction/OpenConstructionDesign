@@ -189,7 +189,7 @@ pub fn styles(p: &crate::overlay::Palette) -> [Stroke; 2] {
 
 /// What the mass of a modal run leaves out, so that nobody designs with its periods.
 pub fn limits_text(cat: &ddc_ui::i18n::Catalog, no_density: &Option<Vec<String>>) -> String {
-    let only = cat.t("calc.modal.members_only");
+    let only = cat.t("calc.modal.note");
     let light = match no_density.as_deref() {
         None => return only,
         Some([]) => cat.t("calc.no_density_some"),
