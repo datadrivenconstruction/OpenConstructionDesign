@@ -658,13 +658,19 @@ pub struct Warm {
     scene: Scene,
     targets: Vec<Target>,
     building: Option<Building>,
-    /// Triangles up to which an edit composes on the window.
+    /// Triangles below which an edit composes on the window.
     pub(crate) in_place: usize,
 }
 
 impl Warm {
     pub fn new(stamp: Stamp, head: u64, scene: Scene, targets: Vec<Target>) -> Self {
         Warm { stamp, head, scene, targets, building: None, in_place: IN_PLACE }
+    }
+
+    /// Only the caches and the composed scene are wanted, another picture stays on screen:
+    /// an edit never composes on the window.
+    pub fn base(stamp: Stamp, head: u64) -> Self {
+        Warm { in_place: 0, ..Warm::new(stamp, head, Scene::default(), Vec::new()) }
     }
 
     /// The worker is still to be started.
@@ -693,8 +699,9 @@ pub enum Warmed {
     Again { scene: Scene, targets: Vec<Target> },
     /// The worker's scene, which is the model as it is.
     Show { scene: Scene, targets: Vec<Target> },
-    /// The caches are in and the model moved meanwhile: compose what changed.
-    Compose,
+    /// The caches are in and the model moved meanwhile: compose what changed. The worker's
+    /// scene is the model as it was before.
+    Compose { scene: Scene, targets: Vec<Target> },
 }
 
 /// One frame of the warm build. `refilter`: hiding, phases or view graphics changed.
@@ -705,7 +712,7 @@ pub fn warm(slot: &mut Option<Warm>, ed: &mut Editor, cache: &mut scene3d::Cache
     if w.stamp.5 != now.5 {
         return Warmed::Idle;
     }
-    if ed.model.change_head() != w.head && w.scene.triangle_count() <= w.in_place {
+    if ed.model.change_head() != w.head && w.scene.triangle_count() < w.in_place {
         return Warmed::Idle;
     }
     // another view of the model: the build starts again
@@ -760,7 +767,7 @@ pub fn warm(slot: &mut Option<Warm>, ed: &mut Editor, cache: &mut scene3d::Cache
     if ed.model.change_head() == b.head {
         Warmed::Show { scene: built.scene, targets: built.targets }
     } else {
-        Warmed::Compose
+        Warmed::Compose { scene: built.scene, targets: built.targets }
     }
 }
 

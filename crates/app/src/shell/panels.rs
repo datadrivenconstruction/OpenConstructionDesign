@@ -1667,7 +1667,7 @@ impl EditorApp {
                 Warmed::Show { scene, targets } => {
                     (ready, parts_arrived, full) = (Some((scene, targets)), true, true);
                 }
-                Warmed::Compose => (full, parts_arrived) = (true, true),
+                Warmed::Compose { .. } => (full, parts_arrived) = (true, true),
             }
         }
         // a large model: its storeys come from a worker, the last picture stays meanwhile
