@@ -309,7 +309,7 @@ pub(super) fn pad_depth(side: f64, column: f64, design: f64) -> f64 {
 
 /// Depth of a combined footing `len` by `width` for shear along its length: `at` are the columns
 /// (distance from its end, factored load, column width), the soil pressure linear under them. As a
-/// beam without stirrups, along lines beside every column.
+/// beam without stirrups, along lines beside every column, and in punching around each of them.
 pub(super) fn long_depth(len: f64, width: f64, at: &[(f64, f64, f64)]) -> f64 {
     let total: f64 = at.iter().map(|c| c.1).sum();
     let off = at.iter().map(|c| c.0 * c.1).sum::<f64>() / total.max(1e-9) - len / 2.0;
@@ -318,15 +318,29 @@ pub(super) fn long_depth(len: f64, width: f64, at: &[(f64, f64, f64)]) -> f64 {
         (soil - at.iter().filter(|c| c.0 < x).map(|c| c.1).sum::<f64>()).abs()
     };
     // at the effective depth from a face, no farther than half way to the next column
+    // around each column at half the depth, its own load less the soil inside; a side shared with
+    // a column nearer than the depth is not counted
+    let punches = |d: f64, c: &(f64, f64, f64)| {
+        let a = c.2 + d;
+        let near = |o: &&(f64, f64, f64)| o.0 != c.0 && (o.0 - c.0).abs() - (o.2 + c.2) / 2.0 < d;
+        let sides = if a < width {
+            (4.0 - at.iter().filter(near).count().min(2) as f64) * a
+        } else {
+            2.0 * width
+        };
+        let soil = total / len * (1.0 + 12.0 * off * (c.0 - len / 2.0) / (len * len)) / width;
+        c.1 - soil * a * a.min(width) <= TAU_RING * sides * d
+    };
     let holds = |d: f64| {
         at.iter().all(|c| {
-            [-1.0, 1.0].iter().all(|way| {
-                let face = c.0 + way * c.2 / 2.0;
-                let gaps = at.iter().map(|o| (o.0 - way * o.2 / 2.0 - face) * way);
-                let gap = gaps.filter(|g| *g > 0.0).fold(f64::INFINITY, f64::min);
-                let x = face + way * d.min(gap / 2.0);
-                x <= 0.0 || x >= len || shear(x) <= TAU_LINE * width * d
-            })
+            punches(d, c)
+                && [-1.0, 1.0].iter().all(|way| {
+                    let face = c.0 + way * c.2 / 2.0;
+                    let gaps = at.iter().map(|o| (o.0 - way * o.2 / 2.0 - face) * way);
+                    let gap = gaps.filter(|g| *g > 0.0).fold(f64::INFINITY, f64::min);
+                    let x = face + way * d.min(gap / 2.0);
+                    x <= 0.0 || x >= len || shear(x) <= TAU_LINE * width * d
+                })
         })
     };
     let h = (0..200)
@@ -756,6 +770,19 @@ mod tests {
             &[(2.8, 980.0, 1.0), (5.8, 5600.0, 2.0), (8.8, 980.0, 1.0)],
         );
         assert_eq!(h, 1.5);
+    }
+
+    #[test]
+    fn each_column_of_a_combined_footing_punches_with_its_own_load() {
+        // 12 x 6 m, 0.4 columns with 700, 5600, 700 kN: along it d = 1.02 is enough (h = 1.1).
+        // Around the middle one, 97 kPa of soil inside: at d = 1.17 5600 - 240 = 5360 kN exceed
+        // 700 x 4 x 1.57 x 1.17 = 5143, at d = 1.22 5345 are held by 5534: h = 1.3
+        let h = long_depth(
+            12.0,
+            6.0,
+            &[(2.0, 700.0, 0.4), (6.0, 5600.0, 0.4), (10.0, 700.0, 0.4)],
+        );
+        assert_eq!(h, 1.3);
     }
 
     #[test]
