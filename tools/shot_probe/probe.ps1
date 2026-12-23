@@ -48,10 +48,10 @@ function Run($size, $ss, $copies, $heap, $style) {
              "--camera 6,-11,5:0,0,4 --sky noon --sun 45,172,15.5 --supersample $ss --no-recovery"
         $p = Start-Process $app -ArgumentList $a -PassThru -NoNewWindow -RedirectStandardOutput "$Out\logs\$tag.out" -RedirectStandardError "$Out\logs\$tag.err"
         $null = $p.Handle
-        [pscustomobject]@{ p = $p; tag = $tag; peak = 0 }
+        [pscustomobject]@{ p = $p; tag = $tag; peak = [long]0 }
     }
     while (($procs | Where-Object { -not $_.p.HasExited }) -and $t.Elapsed.TotalSeconds -lt 600) {
-        foreach ($r in $procs) { if (-not $r.p.HasExited) { $r.p.Refresh(); $r.peak = [math]::Max($r.peak, $r.p.PeakWorkingSet64) } }
+        foreach ($r in $procs) { if (-not $r.p.HasExited) { $r.p.Refresh(); $r.peak = [math]::Max([long]$r.peak, [long]$r.p.PeakWorkingSet64) } }
         Start-Sleep -Milliseconds 500
     }
     foreach ($r in $procs) {
