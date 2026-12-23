@@ -196,6 +196,7 @@
   "fe.joint.play": "再生",
   "fe.joint.stop": "停止",
   "fe.joint.reduced": "視差効果を減らす設定中は再生できません",
+  "fe.joint.plan": "部品の動きを見るには 3D ビューを開いてください。",
   "fe.joint.one": "動かすには部材を 1 つ選択してください",
   "fe.joint.preview": "プレビュー（モデルの手前に描画）",
   "fe.joint.meets": "{value} で {what} に当たります",

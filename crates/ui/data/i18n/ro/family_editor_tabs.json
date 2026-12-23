@@ -196,6 +196,7 @@
   "fe.joint.play": "Redă",
   "fe.joint.stop": "Oprește",
   "fe.joint.reduced": "Redarea este oprită când mișcarea este redusă",
+  "fe.joint.plan": "Deschideți o vedere 3D pentru a vedea piesa mișcându-se.",
   "fe.joint.one": "Selectați o singură piesă pentru a o mișca",
   "fe.joint.preview": "Previzualizare, desenată peste model",
   "fe.joint.meets": "Atinge {what} la {value}",

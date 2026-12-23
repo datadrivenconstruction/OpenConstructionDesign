@@ -196,6 +196,7 @@
   "fe.joint.play": "Odtwórz",
   "fe.joint.stop": "Zatrzymaj",
   "fe.joint.reduced": "Odtwarzanie jest wyłączone przy ograniczonym ruchu",
+  "fe.joint.plan": "Otwórz widok 3D, aby zobaczyć ruch elementu.",
   "fe.joint.one": "Zaznacz jeden element, aby nim poruszyć",
   "fe.joint.preview": "Podgląd rysowany na modelu",
   "fe.joint.meets": "Dotyka {what} przy {value}",

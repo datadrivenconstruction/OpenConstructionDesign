@@ -196,6 +196,7 @@
   "fe.joint.play": "Lire",
   "fe.joint.stop": "Arrêter",
   "fe.joint.reduced": "La lecture est désactivée lorsque les animations sont réduites",
+  "fe.joint.plan": "Ouvrez une vue 3D pour voir la pièce bouger.",
   "fe.joint.one": "Sélectionnez un seul élément pour le déplacer",
   "fe.joint.preview": "Aperçu, dessiné par-dessus la maquette",
   "fe.joint.meets": "Touche {what} à {value}",

@@ -196,6 +196,7 @@
   "fe.joint.play": "چلائیں",
   "fe.joint.stop": "روکیں",
   "fe.joint.reduced": "کم حرکت منتخب ہونے پر چلانا بند ہے",
+  "fe.joint.plan": "پرزے کی حرکت دیکھنے کے لیے 3D منظر کھولیں۔",
   "fe.joint.one": "حرکت دینے کے لیے ایک حصہ منتخب کریں",
   "fe.joint.preview": "پیش منظر، ماڈل کے اوپر کھینچا گیا",
   "fe.joint.meets": "{value} پر {what} سے ٹکراتا ہے",

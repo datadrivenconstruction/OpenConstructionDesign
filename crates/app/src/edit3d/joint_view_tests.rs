@@ -56,6 +56,72 @@ fn an_edit_while_playing_leaves_the_part_where_the_model_has_it() {
     assert!(!ed.joint_view.changed());
 }
 
+fn props_frame(ctx: &egui::Context, ed: &mut Editor, in_3d: bool) {
+    let screen = Rect::from_min_size(Pos2::ZERO, vec2(400.0, 700.0));
+    let _ = ctx.run(egui::RawInput { screen_rect: Some(screen), ..Default::default() }, |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            if in_3d {
+                ed.joint_view.mark_3d(ui.ctx().cumulative_pass_nr());
+            }
+            props(ui, ed);
+        });
+    });
+}
+
+#[test]
+fn the_sliders_are_greyed_where_no_view_shows_the_movement() {
+    let (mut ed, _) = doors(1, 1);
+    let ctx = egui::Context::default();
+    props_frame(&ctx, &mut ed, false);
+    assert!(ed.joint_view.greyed);
+    props_frame(&ctx, &mut ed, true);
+    assert!(!ed.joint_view.greyed);
+}
+
+#[test]
+fn a_multi_selection_is_asked_about_its_joints_once() {
+    let (mut ed, id) = doors(1, 2);
+    let other = ed.model.components(None).unwrap().into_iter().find(|i| *i != id).unwrap();
+    ed.selection = vec![Sel::Comp(id), Sel::Comp(other)];
+    let ctx = egui::Context::default();
+    for _ in 0..4 {
+        props_frame(&ctx, &mut ed, true);
+    }
+    assert_eq!(ed.joint_view.asked, 1);
+}
+
+#[test]
+fn a_saved_position_says_what_the_last_check_met_on_the_way_to_it() {
+    let (mut ed, id) = doors(1, 1);
+    let rod = ed.model.load_family("family Rod\nextrude Rod circle(0, 0, 2mm) z(0, 2000mm)\n").unwrap();
+    let rod = ed.model.comp_types(rod).unwrap()[0].0;
+    let (s, c) = 64f64.to_radians().sin_cos();
+    let rod = ed.model.add_component(&CompSpec::at(ed.level, rod, 0.5 + 0.85 * c, 0.1 + 0.85 * s)).unwrap();
+    let check = |ed: &mut Editor| {
+        let mark = ed.model.swing_mark().unwrap();
+        let found = ed.model.swing_input(Some(&[id])).unwrap().run(&|_, _| true);
+        ed.model.swing_checked(mark, &found);
+    };
+    let save = |ed: &mut Editor, degrees: f64| {
+        ed.model.comp_set_joints(id, &[("Swing".into(), degrees.to_radians())]).unwrap();
+        follow(ed, id);
+    };
+    let met = |ed: &Editor| meet_of(ed, id, &ed.joint_view);
+
+    save(&mut ed, 80.0);
+    assert_eq!(met(&ed), Meet::Unchecked, "never checked");
+    check(&mut ed);
+    match met(&ed) {
+        Meet::At(all) => assert!(all.iter().any(|m| m.0 == ("comp".to_string(), rod)), "{all:?}"),
+        other => panic!("{other:?}"),
+    }
+    save(&mut ed, 40.0);
+    check(&mut ed);
+    assert_eq!(met(&ed), Meet::Clear);
+    save(&mut ed, 0.0);
+    assert_eq!(met(&ed), Meet::Drawn);
+}
+
 /// Time the window adds for each slider step and each Play frame among several hundred doors
 /// (perf run). One frame is 16.7 ms at 60 Hz; half of it is left for painting the model.
 #[test]

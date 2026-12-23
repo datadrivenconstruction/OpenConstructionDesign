@@ -196,6 +196,7 @@
   "fe.joint.play": "Abspielen",
   "fe.joint.stop": "Anhalten",
   "fe.joint.reduced": "Abspielen ist aus, solange reduzierte Bewegung eingestellt ist",
+  "fe.joint.plan": "Öffnen Sie eine 3D-Ansicht, um die Bewegung des Bauteils zu sehen.",
   "fe.joint.one": "Zum Bewegen ein einzelnes Teil auswählen",
   "fe.joint.preview": "Vorschau, über das Modell gezeichnet",
   "fe.joint.meets": "Trifft {what} bei {value}",

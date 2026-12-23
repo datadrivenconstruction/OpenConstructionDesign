@@ -196,6 +196,7 @@
   "fe.joint.play": "Lejátszás",
   "fe.joint.stop": "Leállítás",
   "fe.joint.reduced": "A lejátszás csökkentett mozgás mellett ki van kapcsolva",
+  "fe.joint.plan": "Az alkatrész mozgásának megtekintéséhez nyisson meg egy 3D nézetet.",
   "fe.joint.one": "A mozgatáshoz jelöljön ki egy elemet",
   "fe.joint.preview": "Előnézet, a modell fölé rajzolva",
   "fe.joint.meets": "Ütközik: {what}, itt: {value}",

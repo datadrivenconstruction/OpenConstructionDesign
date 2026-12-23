@@ -9,7 +9,7 @@ use egui::{Pos2, Rect, Stroke};
 
 use crate::dim_look::paint_shape;
 use crate::editor::{Editor, OpFn, Sel};
-use crate::joint_preview::{position_text, Meet, Source};
+use crate::joint_preview::{position_text, JointPreview, Meet, Source};
 use crate::viewport::Viewport;
 
 /// The one selected component, if exactly one thing is selected.
@@ -46,7 +46,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
     if single(ed).is_none() {
         ed.joint_view.clear();
         // a reason instead of a slider, only where there would be one
-        let jointed = ed.model.component(first).is_ok() && source(ed, first).is_some();
+        let (key, model) = (key_of(ed, first), &ed.model);
+        let jointed = ed.joint_view.jointed(&key, || model.comp_has_joints(first));
         if jointed && crate::ui_kit::heading(ui, &crate::tr("fe.joint.title", &[])) {
             ui.label(crate::tr("fe.joint.one", &[]));
         }
@@ -57,7 +58,20 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
         return;
     }
     let units = ed.tool.units;
-    if ed.joint_view.rows(ui, units, true) {
+    // nothing but a 3D view shows the movement
+    let seen = ed.joint_view.in_3d(ui.ctx().cumulative_pass_nr());
+    #[cfg(test)]
+    {
+        ed.joint_view.greyed = !seen;
+    }
+    if !seen {
+        if ed.joint_view.changed() {
+            ed.joint_view.reset();
+        }
+        ed.joint_view.stop();
+        ui.label(crate::tr("fe.joint.plan", &[]));
+    }
+    if ui.add_enabled_ui(seen, |ui| ed.joint_view.rows(ui, units, true)).inner {
         let positions = ed.joint_view.unsaved();
         match ed.run_op(OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.comp_set_joints(first, &positions)))) {
             Ok(()) => ed.revision += 1,
@@ -74,8 +88,20 @@ pub fn hide_into(ed: &Editor, vis: &mut crate::isolate::Vis) {
     }
 }
 
+/// What the last path check says about the part as it is shown, saved position or preview.
+fn meet_of(ed: &Editor, id: i64, jp: &JointPreview) -> Meet {
+    let contacts = if jp.off_rest() { ed.model.swing_contacts(id).ok().flatten() } else { None };
+    jp.meeting(contacts.as_ref())
+}
+
 /// The preview over the 3D view. `z0`, the elevation of the scene origin, is the editor's.
-pub fn show(ui: &mut egui::Ui, view: &Viewport, scene: &Scene, ed: &mut Editor, rect: Rect) {
+/// `pick`: the view's tool selects, so the handle may take the pointer.
+pub fn show(ui: &mut egui::Ui, view: &Viewport, scene: &Scene, ed: &mut Editor, rect: Rect, pick: bool) {
+    let pass = ui.ctx().cumulative_pass_nr();
+    ed.joint_view.settle(pass);
+    if ed.joint_view.mark_3d(pass) {
+        ui.ctx().request_repaint();
+    }
     let Some(id) = single(ed) else {
         ed.joint_view.clear();
         return;
@@ -100,8 +126,7 @@ pub fn show(ui: &mut egui::Ui, view: &Viewport, scene: &Scene, ed: &mut Editor, 
     let mut jp = std::mem::take(&mut ed.joint_view);
     let th = ddc_ui::theme::of(ui.ctx());
     let painter = ui.painter_at(rect);
-    let contacts = if jp.changed() { ed.model.swing_contacts(id).ok().flatten() } else { None };
-    let meet = jp.meeting(contacts.as_ref());
+    let meet = meet_of(ed, id, &jp);
     let mut notes = vec![];
     if let Some((b, edges)) = jp.posed() {
         let face = if matches!(meet, Meet::At(_)) { th.c("error") } else { th.c("accent") };
@@ -131,7 +156,7 @@ pub fn show(ui: &mut egui::Ui, view: &Viewport, scene: &Scene, ed: &mut Editor, 
         painter.galley(at, galley, colour);
         at.y = r.bottom() + 8.0;
     }
-    jp.handle(ui, ui.id().with("joint_view"), rect, &project, ed.tool.units);
+    jp.handle_if(pick, ui, ui.id().with("joint_view"), rect, &project, ed.tool.units);
     if jp.changed() && !ui.ctx().wants_keyboard_input() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
         jp.reset();
     }

@@ -196,6 +196,7 @@
   "fe.joint.play": "Spela upp",
   "fe.joint.stop": "Stoppa",
   "fe.joint.reduced": "Uppspelning är av när minskad rörelse är inställd",
+  "fe.joint.plan": "Öppna en 3D-vy för att se delen röra sig.",
   "fe.joint.one": "Markera en del för att röra den",
   "fe.joint.preview": "Förhandsvisning, ritad ovanpå modellen",
   "fe.joint.meets": "Möter {what} vid {value}",

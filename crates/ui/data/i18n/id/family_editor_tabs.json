@@ -196,6 +196,7 @@
   "fe.joint.play": "Putar",
   "fe.joint.stop": "Hentikan",
   "fe.joint.reduced": "Pemutaran mati saat gerakan dikurangi",
+  "fe.joint.plan": "Buka tampilan 3D untuk melihat bagian bergerak.",
   "fe.joint.one": "Pilih satu bagian untuk menggerakkannya",
   "fe.joint.preview": "Pratinjau, digambar di atas model",
   "fe.joint.meets": "Menyentuh {what} pada {value}",

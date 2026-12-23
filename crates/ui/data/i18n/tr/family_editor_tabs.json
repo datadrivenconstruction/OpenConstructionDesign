@@ -196,6 +196,7 @@
   "fe.joint.play": "Oynat",
   "fe.joint.stop": "Durdur",
   "fe.joint.reduced": "Azaltılmış hareket ayarlıyken oynatma kapalıdır",
+  "fe.joint.plan": "Parçanın hareketini görmek için bir 3B görünüm açın.",
   "fe.joint.one": "Hareket ettirmek için tek bir parça seçin",
   "fe.joint.preview": "Önizleme, modelin üzerine çizilmiştir",
   "fe.joint.meets": "{what} ile {value} konumunda temas eder",

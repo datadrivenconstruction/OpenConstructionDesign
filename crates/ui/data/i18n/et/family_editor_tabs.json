@@ -196,6 +196,7 @@
   "fe.joint.play": "Esita",
   "fe.joint.stop": "Peata",
   "fe.joint.reduced": "Esitamine on vähendatud liikumise korral väljas",
+  "fe.joint.plan": "Osa liikumise nägemiseks avage 3D-vaade.",
   "fe.joint.one": "Liigutamiseks valige üks osa",
   "fe.joint.preview": "Eelvaade, joonistatud mudeli peale",
   "fe.joint.meets": "Puutub vastu {what} asendis {value}",

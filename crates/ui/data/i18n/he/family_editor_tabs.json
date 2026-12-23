@@ -196,6 +196,7 @@
   "fe.joint.play": "הפעלה",
   "fe.joint.stop": "עצירה",
   "fe.joint.reduced": "ההפעלה כבויה כשנבחרה תנועה מופחתת",
+  "fe.joint.plan": "פתחו תצוגת תלת־ממד כדי לראות את תנועת החלק.",
   "fe.joint.one": "בחרו חלק אחד כדי להזיז אותו",
   "fe.joint.preview": "תצוגה מקדימה, מצוירת מעל המודל",
   "fe.joint.meets": "פוגע ב-{what} ב-{value}",

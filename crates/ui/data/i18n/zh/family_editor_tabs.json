@@ -196,6 +196,7 @@
   "fe.joint.play": "播放",
   "fe.joint.stop": "停止",
   "fe.joint.reduced": "已开启减弱动态效果，无法播放",
+  "fe.joint.plan": "打开三维视图以查看构件的运动。",
   "fe.joint.one": "请选择一个构件以移动它",
   "fe.joint.preview": "预览，绘制在模型之上",
   "fe.joint.meets": "在 {value} 处碰到 {what}",

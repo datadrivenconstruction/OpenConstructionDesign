@@ -196,6 +196,7 @@
   "fe.joint.play": "Spill av",
   "fe.joint.stop": "Stopp",
   "fe.joint.reduced": "Avspilling er av når redusert bevegelse er valgt",
+  "fe.joint.plan": "Åpne en 3D-visning for å se delen bevege seg.",
   "fe.joint.one": "Velg én del for å bevege den",
   "fe.joint.preview": "Forhåndsvisning, tegnet oppå modellen",
   "fe.joint.meets": "Treffer {what} ved {value}",

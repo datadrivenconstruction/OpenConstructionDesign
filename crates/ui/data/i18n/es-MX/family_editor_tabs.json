@@ -196,6 +196,7 @@
   "fe.joint.play": "Reproducir",
   "fe.joint.stop": "Detener",
   "fe.joint.reduced": "La reproducción está desactivada con el movimiento reducido",
+  "fe.joint.plan": "Abra una vista 3D para ver moverse la pieza.",
   "fe.joint.one": "Seleccione una sola pieza para moverla",
   "fe.joint.preview": "Vista previa, dibujada sobre el modelo",
   "fe.joint.meets": "Toca {what} en {value}",

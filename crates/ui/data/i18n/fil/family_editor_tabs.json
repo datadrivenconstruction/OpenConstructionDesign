@@ -196,6 +196,7 @@
   "fe.joint.play": "I-play",
   "fe.joint.stop": "Ihinto",
   "fe.joint.reduced": "Naka-off ang pag-play habang binawasan ang galaw",
+  "fe.joint.plan": "Magbukas ng 3D view para makita ang paggalaw ng piyesa.",
   "fe.joint.one": "Pumili ng isang bahagi para igalaw ito",
   "fe.joint.preview": "Preview, iginuhit sa ibabaw ng modelo",
   "fe.joint.meets": "Tumatama sa {what} sa {value}",

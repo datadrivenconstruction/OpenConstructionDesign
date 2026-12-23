@@ -196,6 +196,7 @@
   "fe.joint.play": "चलाएँ",
   "fe.joint.stop": "रोकें",
   "fe.joint.reduced": "कम गति चुनी होने पर चलाना बंद है",
+  "fe.joint.plan": "पुर्ज़े की गति देखने के लिए 3D दृश्य खोलें।",
   "fe.joint.one": "हिलाने के लिए एक भाग चुनें",
   "fe.joint.preview": "पूर्वावलोकन, मॉडल के ऊपर खींचा गया",
   "fe.joint.meets": "{value} पर {what} को छूता है",

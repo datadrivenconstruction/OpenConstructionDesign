@@ -196,6 +196,7 @@
   "fe.joint.play": "재생",
   "fe.joint.stop": "정지",
   "fe.joint.reduced": "동작 줄이기를 설정하면 재생이 꺼집니다",
+  "fe.joint.plan": "부품의 움직임을 보려면 3D 뷰를 여세요.",
   "fe.joint.one": "움직이려면 부재 하나를 선택하세요",
   "fe.joint.preview": "미리보기, 모델 위에 그림",
   "fe.joint.meets": "{value}에서 {what}에 닿습니다",

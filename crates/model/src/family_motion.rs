@@ -109,7 +109,7 @@ pub struct SwingContacts {
     /// Every way was followed: where nothing is listed, nothing was met.
     pub whole: bool,
     /// Joint, drawn position, element met and the position where it is first met.
-    pub ways: Vec<(String, f64, ElKey, f64)>,
+    pub ways: Vec<(String, f64, ElKey, f64, f64)>,
 }
 
 /// A placed part with joints as its family draws it, and the positions a person saved.
@@ -131,7 +131,7 @@ struct Checked {
     whole: bool,
     meets: Vec<ElKey>,
     note: String,
-    ways: Vec<(String, f64, ElKey, f64)>,
+    ways: Vec<(String, f64, ElKey, f64, f64)>,
 }
 
 /// Owns everything the check reads, so it can run off the interface thread.
@@ -484,6 +484,11 @@ impl Model {
         Ok((!motion.is_empty()).then_some((family, resolved, motion, built, saved)))
     }
 
+    /// Whether the family of part `id` has joints; builds no geometry.
+    pub fn comp_has_joints(&self, id: i64) -> bool {
+        self.resolve_component(id).is_ok_and(|(family, _)| family.has_joints())
+    }
+
     pub fn comp_motion(&self, id: i64) -> Result<Option<CompMotion>, Error> {
         Ok(self.drawn_of(id)?.map(|(_, _, motion, drawn, saved)| CompMotion { motion, drawn, saved }))
     }
@@ -540,7 +545,7 @@ impl Model {
         for f in found {
             let p = parts.entry(f.comp).or_insert_with(|| Checked { mark, whole: true, meets: vec![], note: String::new(), ways: vec![] });
             p.whole &= !f.unchecked;
-            p.ways.extend(f.hits.iter().map(|h| (f.joint.clone(), f.rest, h.0.clone(), h.1)));
+            p.ways.extend(f.hits.iter().map(|h| (f.joint.clone(), f.rest, h.0.clone(), h.1, f.end)));
             if f.blocked() {
                 let sep = if p.note.is_empty() { "" } else { ", " };
                 p.note = format!("{}{sep}{}", p.note, f.note());

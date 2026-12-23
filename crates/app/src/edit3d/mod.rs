@@ -491,6 +491,7 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     let tab = busy || over;
     // a selected measurement takes Delete and Ctrl+C from the elements
     let measure_picked = e.tool == Tool::Measure && e.ms.selected.is_some();
+    a.ed.joint_view.settle(ctx.cumulative_pass_nr());
     // an arrow or a joint handle that is pulled or focused keeps its keys
     let (handle_keys, joint_esc) = (e.comp_dims.dims.takes_keys() || a.ed.joint_view.takes_keys(), a.ed.joint_view.takes_esc());
     let mut keys = vec![];
@@ -602,7 +603,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut Viewport, scene: &Scene, ed: &mut Edit
     // the arrows measure the drawn shape: not while the part is shown moved
     let one = one.filter(|_| !ed.joint_view.changed());
     comp_dims::show(ui, &mut e.comp_dims, view, ed, one, rect);
-    joint_view::show(ui, view, scene, ed, rect);
+    joint_view::show(ui, view, scene, ed, rect, e.tool == Tool::Select);
     view.e3 = e;
     // map data shown in 3D names its sources there too, as its licence asks
     let v = ui.visuals();
@@ -974,6 +975,10 @@ impl Edit3d {
         };
         let old = bodies.out_of_date(ed, scene);
         ray_hits.retain(|h| !old.contains(&h.body));
+        // on a part shown moved, nothing behind it is hovered or picked
+        if pointer.is_some_and(|p| ed.joint_view.over_body(p)) {
+            ray_hits.clear();
+        }
         // hover, Tab and click share one list: the status bar filter and pins apply to all
         let hits = match &self.drag {
             None | Some(Drag3::Box { .. }) => crate::pick_rules::filter3(ed, ray_hits.clone()),
@@ -1108,7 +1113,7 @@ impl Edit3d {
 
         // ---- grips ----
         // a press on a dimension arrow is not a press on the model
-        let mut over_handle = pointer.is_some_and(|p| self.comp_dims.dims.over(p) || ed.joint_view.over(p));
+        let mut over_handle = pointer.is_some_and(|p| self.comp_dims.dims.over(p) || ed.joint_view.over(p) || ed.joint_view.over_body(p));
         let gs = if self.tool == Tool::Select {
             self.grips(ed)
         } else {

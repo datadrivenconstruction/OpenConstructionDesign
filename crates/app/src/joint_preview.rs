@@ -53,9 +53,25 @@ pub struct JointPreview {
     play_button: Option<Rect>,
     posed: Option<(Built, Edges)>,
     active: Option<Grab>,
-    hit: Option<Rect>,
-    focused: bool,
+    // several 3D panes show one preview: each pane owns only what it wrote, keyed by its corner
+    pane: Pos2,
+    drag_pane: Option<Pos2>,
+    knobs: Vec<(Pos2, Rect, u64)>,
+    bodies: Vec<(Pos2, Vec<[Pos2; 3]>, u64)>,
+    focused: Option<(Pos2, u64)>,
     ctx: Option<egui::Context>,
+    /// Frame the sliders were last drawn in.
+    rows_pass: u64,
+    // kept across parts
+    seen_3d: Option<u64>,
+    many: Option<(String, bool)>,
+    #[cfg(test)]
+    pub(crate) asked: u32,
+    #[cfg(test)]
+    pub(crate) sliders: Vec<egui::Id>,
+    /// The sliders are greyed: no 3D view shows the movement.
+    #[cfg(test)]
+    pub(crate) greyed: bool,
 }
 
 /// `12°`, `250 mm`: a position of a joint.
@@ -88,7 +104,7 @@ impl JointPreview {
         }
         let src = source();
         let set = src.as_ref().map_or_else(Vec::new, |s| s.saved.clone());
-        *self = JointPreview { key: key.to_string(), src, set, ..Default::default() };
+        self.start(JointPreview { key: key.to_string(), src, set, ..Default::default() });
         self.held = self.free().first().copied().unwrap_or(0);
         self.repose();
     }
@@ -98,7 +114,52 @@ impl JointPreview {
     }
 
     pub fn clear(&mut self) {
-        *self = JointPreview::default();
+        self.start(JointPreview::default());
+    }
+
+    fn start(&mut self, mut new: JointPreview) {
+        (new.seen_3d, new.many) = (self.seen_3d, self.many.take());
+        #[cfg(test)]
+        {
+            new.asked = self.asked;
+        }
+        *self = new;
+    }
+
+    /// Whether the part of `key` has joints, asked once per state of the model.
+    pub fn jointed(&mut self, key: &str, ask: impl FnOnce() -> bool) -> bool {
+        if let Some(m) = self.many.as_ref().filter(|m| m.0 == key) {
+            return m.1;
+        }
+        #[cfg(test)]
+        {
+            self.asked += 1;
+        }
+        let yes = ask();
+        self.many = Some((key.to_string(), yes));
+        yes
+    }
+
+    /// A 3D view is drawn in frame `pass`. True: it was not before.
+    pub fn mark_3d(&mut self, pass: u64) -> bool {
+        let new = !self.in_3d(pass);
+        self.seen_3d = Some(pass);
+        new
+    }
+
+    pub fn in_3d(&self, pass: u64) -> bool {
+        self.seen_3d.is_some_and(|p| pass <= p + 1)
+    }
+
+    /// Ends Play when its sliders are no longer drawn: a closed section or panel.
+    pub fn settle(&mut self, pass: u64) {
+        if pass > self.rows_pass + 1 {
+            self.play = None;
+        }
+    }
+
+    pub fn stop(&mut self) {
+        self.play = None;
     }
 
     /// Joints a person can move; driven ones follow them.
@@ -161,7 +222,11 @@ impl JointPreview {
 
     /// Whether the keys belong to the handle, not to the view behind it.
     pub fn takes_keys(&self) -> bool {
-        self.active.is_some() || self.focused
+        self.active.is_some() || self.focused.is_some_and(|f| self.fresh(f.1))
+    }
+
+    fn fresh(&self, pass: u64) -> bool {
+        self.ctx.as_ref().is_some_and(|c| c.cumulative_pass_nr() <= pass + 1)
     }
 
     /// Whether Esc has something to put back here.
@@ -170,7 +235,29 @@ impl JointPreview {
     }
 
     pub fn over(&self, p: Pos2) -> bool {
-        self.active.is_some() || self.hit.is_some_and(|r| r.contains(p))
+        self.active.is_some() || self.knobs.iter().any(|k| self.fresh(k.2) && k.1.contains(p))
+    }
+
+    /// Whether `p` is on the part where it is shown moved: the scene does not hold it there.
+    pub fn over_body(&self, p: Pos2) -> bool {
+        let side = |a: Pos2, b: Pos2| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+        self.bodies.iter().filter(|b| self.fresh(b.2)).any(|b| {
+            b.1.iter().any(|t| {
+                let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
+                (s.iter().all(|v| *v >= 0.0) || s.iter().all(|v| *v <= 0.0)) && s.iter().any(|v| v.abs() > 1e-3)
+            })
+        })
+    }
+
+    fn moved(&self) -> Vec<usize> {
+        let Some(s) = self.src.as_ref() else { return vec![] };
+        let now = s.motion.values(&self.set);
+        self.free().into_iter().filter(|&k| (now[k] - s.motion.joints[k].rest).abs() > 1e-9).collect()
+    }
+
+    /// Whether a joint is away from where the family draws it, saved or not.
+    pub fn off_rest(&self) -> bool {
+        !self.moved().is_empty()
     }
 
     /// What the last check says about the shown position. A check moves one joint with the
@@ -178,7 +265,7 @@ impl JointPreview {
     pub fn meeting(&self, contacts: Option<&SwingContacts>) -> Meet {
         let Some(s) = self.src.as_ref() else { return Meet::Drawn };
         let now = s.motion.values(&self.set);
-        let moved: Vec<usize> = self.free().into_iter().filter(|&k| (now[k] - s.motion.joints[k].rest).abs() > 1e-9).collect();
+        let moved = self.moved();
         let [k] = moved[..] else {
             return if moved.is_empty() { Meet::Drawn } else { Meet::Unchecked };
         };
@@ -188,7 +275,7 @@ impl JointPreview {
         let met: Vec<(ElKey, f64)> = c
             .ways
             .iter()
-            .filter(|w| w.0 == j.name && (w.3 - w.1) * by >= 0.0 && by.abs() + 1e-9 >= (w.3 - w.1).abs())
+            .filter(|w| w.0 == j.name && (w.4 - w.1) * by > 0.0 && by.abs() + 1e-9 >= (w.3 - w.1).abs())
             .map(|w| (w.2.clone(), w.3))
             .collect();
         match met.is_empty() {
@@ -279,6 +366,9 @@ impl JointPreview {
 
     /// Sliders, typed values, Play and, with `save`, "Set as position". True: save asked.
     pub fn rows(&mut self, ui: &mut egui::Ui, units: Units, save: bool) -> bool {
+        self.rows_pass = ui.ctx().cumulative_pass_nr();
+        #[cfg(test)]
+        self.sliders.clear();
         self.tick(ui);
         let th = ddc_ui::theme::of(ui.ctx());
         let free = self.free();
@@ -304,6 +394,12 @@ impl JointPreview {
             ui.spacing_mut().slider_width = (ui.available_width() - 16.0).max(80.0);
             let r = ui.add(egui::Slider::new(&mut v, min..=max).show_value(false)).on_hover_text(crate::tr("fe.joint.tip", &[]));
             r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, format!("{name} {shown}")));
+            #[cfg(test)]
+            self.sliders.push(r.id);
+            if r.has_focus() {
+                // Esc would otherwise drop the focus before the preview hears of it
+                ui.memory_mut(|m| m.set_focus_lock_filter(r.id, egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, escape: true, ..Default::default() }));
+            }
             focus |= r.has_focus();
             if r.changed() {
                 self.play = None;
@@ -343,11 +439,37 @@ impl JointPreview {
         ask
     }
 
+    /// [`Self::handle`] while the view's tool leaves the pointer to it; else this pane lets go.
+    pub fn handle_if(&mut self, on: bool, ui: &mut egui::Ui, id: egui::Id, clip: Rect, project: &Project<'_>, units: Units) {
+        if on {
+            return self.handle(ui, id, clip, project, units);
+        }
+        let pane = clip.min;
+        self.knobs.retain(|k| k.0 != pane);
+        self.bodies.retain(|b| b.0 != pane);
+        self.focused = self.focused.filter(|f| f.0 != pane);
+        if self.drag_pane == Some(pane) {
+            self.active = None;
+        }
+    }
+
     /// The handle of the chosen joint on its path: an arc for a hinge, a line for a slide.
     pub fn handle(&mut self, ui: &mut egui::Ui, id: egui::Id, clip: Rect, project: &Project<'_>, units: Units) {
         self.ctx = Some(ui.ctx().clone());
-        self.hit = None;
-        self.focused = false;
+        let (pane, pass) = (clip.min, ui.ctx().cumulative_pass_nr());
+        self.pane = pane;
+        self.knobs.retain(|k| k.0 != pane && pass <= k.2 + 1);
+        self.bodies.retain(|b| b.0 != pane && pass <= b.2 + 1);
+        self.focused = self.focused.filter(|f| f.0 != pane);
+        if let Some((b, _)) = &self.posed {
+            let tris = b.mesh.triangles.iter().filter_map(|t| {
+                let [a, b, c] = t.map(|i| project(b.mesh.positions[i as usize]));
+                Some([a?.0, b?.0, c?.0])
+            });
+            self.bodies.push((pane, tris.filter(|t| t.iter().any(|q| clip.contains(*q))).collect(), pass));
+        }
+        // a pull in another pane is that pane's to move and to end
+        let foreign = self.active.is_some() && self.drag_pane != Some(pane);
         let k = self.held;
         let Some((name, kind, min, max)) = self.src.as_ref().and_then(|s| s.motion.joints.get(k)).filter(|j| !j.driven()).map(|j| (j.name.clone(), j.kind, j.min, j.max)) else {
             return;
@@ -360,13 +482,13 @@ impl JointPreview {
         if !clip.intersects(hit) && self.active.is_none() {
             return;
         }
-        self.hit = Some(hit);
-        let resp = ui.interact(hit, id.with(("joint", &name)), Sense::click_and_drag());
+        self.knobs.push((pane, hit, pass));
+        let resp = ui.interact(hit, id.with(("joint", &name, pane.x as i32, pane.y as i32)), Sense::click_and_drag());
         let resp = resp.on_hover_text(crate::tr("fe.joint.tip", &[]));
         let shown = position_text(kind, value, units);
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, format!("{name} {shown}")));
         // a pull that leaves the view ends there
-        if self.active.as_ref().is_some_and(|a| a.pointer) && !ui.input(|i| i.pointer.latest_pos().is_some_and(|p| clip.contains(p))) {
+        if !foreign && self.active.as_ref().is_some_and(|a| a.pointer) && !ui.input(|i| i.pointer.latest_pos().is_some_and(|p| clip.contains(p))) {
             self.active = None;
         }
         let step = step_of(kind, units);
@@ -375,10 +497,12 @@ impl JointPreview {
         let track = |a: &Grab, p: Pos2| {
             nearest(&path, p, a.value, window).map(|v| drag::snap(v, step))
         };
-        let focused = grip::answer(ui, &resp, self, grip::Spec { index: k, value, at: knob, along: Vec2::ZERO, step, pressed: false, parse: &parse, track: &track });
-        self.focused = focused;
-        if focused && self.active.is_none() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
-            self.reset();
+        let focused = !foreign && grip::answer(ui, &resp, self, grip::Spec { index: k, value, at: knob, along: Vec2::ZERO, step, pressed: false, parse: &parse, track: &track });
+        if focused {
+            self.focused = Some((pane, pass));
+            if self.active.is_none() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+                self.reset();
+            }
         }
         let th = ddc_ui::theme::of(ui.ctx());
         let painter = ui.painter_at(clip);
@@ -420,6 +544,7 @@ impl grip::Host for JointPreview {
 
     fn started(&mut self) {
         self.play = None;
+        self.drag_pane = Some(self.pane);
     }
 
     fn set(&mut self, index: usize, raw: f64) {

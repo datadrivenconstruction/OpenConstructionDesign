@@ -196,6 +196,7 @@
   "fe.joint.play": "تشغيل",
   "fe.joint.stop": "إيقاف",
   "fe.joint.reduced": "التشغيل متوقف ما دام تقليل الحركة مفعّلاً",
+  "fe.joint.plan": "افتح عرضًا ثلاثي الأبعاد لرؤية حركة الجزء.",
   "fe.joint.one": "حدد جزءًا واحدًا لتحريكه",
   "fe.joint.preview": "معاينة مرسومة فوق النموذج",
   "fe.joint.meets": "يلامس {what} عند {value}",

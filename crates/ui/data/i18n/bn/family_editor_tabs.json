@@ -196,6 +196,7 @@
   "fe.joint.play": "চালান",
   "fe.joint.stop": "থামান",
   "fe.joint.reduced": "কম গতি বেছে নিলে চালানো বন্ধ থাকে",
+  "fe.joint.plan": "অংশটির নড়াচড়া দেখতে একটি 3D ভিউ খুলুন।",
   "fe.joint.one": "নাড়াতে একটি অংশ নির্বাচন করুন",
   "fe.joint.preview": "প্রাকদর্শন, মডেলের উপরে আঁকা",
   "fe.joint.meets": "{value}-এ {what} স্পর্শ করে",

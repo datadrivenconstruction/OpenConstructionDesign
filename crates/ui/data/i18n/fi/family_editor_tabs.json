@@ -196,6 +196,7 @@
   "fe.joint.play": "Toista",
   "fe.joint.stop": "Pysäytä",
   "fe.joint.reduced": "Toisto on pois, kun liikettä on vähennetty",
+  "fe.joint.plan": "Avaa 3D-näkymä nähdäksesi osan liikkeen.",
   "fe.joint.one": "Valitse yksi osa liikuttaaksesi sitä",
   "fe.joint.preview": "Esikatselu, piirretty mallin päälle",
   "fe.joint.meets": "Osuu: {what} kohdassa {value}",

@@ -196,6 +196,7 @@
   "fe.joint.play": "Afspelen",
   "fe.joint.stop": "Stoppen",
   "fe.joint.reduced": "Afspelen staat uit zolang minder beweging is ingesteld",
+  "fe.joint.plan": "Open een 3D-aanzicht om het onderdeel te zien bewegen.",
   "fe.joint.one": "Selecteer één onderdeel om het te bewegen",
   "fe.joint.preview": "Voorbeeld, over het model getekend",
   "fe.joint.meets": "Raakt {what} bij {value}",

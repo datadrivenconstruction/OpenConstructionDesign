@@ -196,6 +196,7 @@
   "fe.joint.play": "Play",
   "fe.joint.stop": "Stop",
   "fe.joint.reduced": "Playing is off while reduced motion is set",
+  "fe.joint.plan": "Open a 3D view to see the part move.",
   "fe.joint.one": "Select one part to move it",
   "fe.joint.preview": "Preview, drawn over the model",
   "fe.joint.meets": "Meets {what} at {value}",

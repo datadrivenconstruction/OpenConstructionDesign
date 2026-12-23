@@ -196,6 +196,7 @@
   "fe.joint.play": "Reproduciraj",
   "fe.joint.stop": "Zaustavi",
   "fe.joint.reduced": "Reprodukcija je isključena uz smanjeno kretanje",
+  "fe.joint.plan": "Otvorite 3D prikaz da biste vidjeli kretanje dijela.",
   "fe.joint.one": "Za pomicanje odaberite jedan dio",
   "fe.joint.preview": "Pregled nacrtan preko modela",
   "fe.joint.meets": "Dodiruje {what} na {value}",

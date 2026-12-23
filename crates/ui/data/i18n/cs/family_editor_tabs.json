@@ -196,6 +196,7 @@
   "fe.joint.play": "Přehrát",
   "fe.joint.stop": "Zastavit",
   "fe.joint.reduced": "Přehrávání je vypnuté při omezeném pohybu",
+  "fe.joint.plan": "Chcete-li vidět pohyb dílu, otevřete 3D pohled.",
   "fe.joint.one": "Pro pohyb vyberte jeden prvek",
   "fe.joint.preview": "Náhled kreslený přes model",
   "fe.joint.meets": "Naráží na {what} při {value}",

@@ -196,6 +196,7 @@
   "fe.joint.play": "Ijro etish",
   "fe.joint.stop": "To‘xtatish",
   "fe.joint.reduced": "Harakat kamaytirilganda ijro o‘chirilgan",
+  "fe.joint.plan": "Detal harakatini ko‘rish uchun 3D ko‘rinishni oching.",
   "fe.joint.one": "Harakatlantirish uchun bitta qismni tanlang",
   "fe.joint.preview": "Oldindan ko‘rish, model ustiga chizilgan",
   "fe.joint.meets": "{what} ga {value} da tegadi",
