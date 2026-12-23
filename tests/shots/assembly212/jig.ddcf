@@ -13,6 +13,10 @@ tolerance A 0.05mm
 tolerance B +0.021mm 0mm H7
 stack Gap A -B
 surface Base.Over "Ra 3.2"
+datum A Base.Under
+datum B Base.West
+gtol Base.Over parallelism 0.04mm datum A
+gtol Base.Bore position 0.1mm datum A B
 begin
 family Plate
 param T length type 10mm

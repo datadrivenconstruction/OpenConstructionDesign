@@ -1,5 +1,6 @@
 {
  "fsheet.explode": "Patlatılmış görünüm açıklığı",
+ "fsheet.noface": "{at}: bu adda bir yüzey veya delik yok",
  "fsheet.front": "Ön görünüş",
  "fsheet.side": "Yan görünüş",
  "fsheet.top": "Üst görünüş",

@@ -1,5 +1,6 @@
 {
  "fsheet.explode": "Разнесение деталей",
+ "fsheet.noface": "{at}: нет грани или отверстия с таким именем",
  "fsheet.front": "Вид спереди",
  "fsheet.side": "Вид сбоку",
  "fsheet.top": "Вид сверху",

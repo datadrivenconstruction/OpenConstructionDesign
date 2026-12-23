@@ -896,9 +896,11 @@ pub(super) fn draw(
         on[k].push((spot(k, h.at), Note::Text(text)));
     }
     let mut seen: BTreeMap<&str, (usize, usize, [f64; 2])> = BTreeMap::new();
+    let mut unknown: Vec<String> = vec![];
     for c in &s.family.ext.marks.surfaces {
         let Some((k, point)) = face_of(s, &c.at) else {
-            return Err(SheetError(format!("surface {}: no face or hole of that name", c.at)));
+            unknown.push(c.at.clone());
+            continue;
         };
         let e = seen.entry(c.text.as_str()).or_insert((0, k, spot(k, point)));
         e.0 += 1;
@@ -913,8 +915,10 @@ pub(super) fn draw(
         (&g.at, Note::Frame { kind: g.kind.clone(), value: w.len(g.value), datums: g.datums.clone() })
     });
     for (at, note) in datums.chain(frames).take(0) {
-        let (k, point) = face_of(s, at).ok_or_else(|| SheetError(format!("{at}: no face or hole of that name")))?;
-        on[k].push((spot(k, point), note));
+        match face_of(s, at) {
+            Some((k, point)) => on[k].push((spot(k, point), note)),
+            None => unknown.push(at.clone()),
+        }
     }
     for (k, c) in [cell(0, 0), cell(1, 0), cell(0, 1)].into_iter().enumerate() {
         callouts(&mut pen, c, &on[k]);
@@ -951,7 +955,8 @@ pub(super) fn draw(
         let rect = layout.part(&mut pen, [tables_x, y], &t.swatches, 0..n, &t.title, SCHED);
         y = rect[1] - 4.0;
     }
-    let (lines, warnings) = notes(s, &w)?;
+    let (lines, mut warnings) = notes(s, &w)?;
+    warnings.extend(unknown.iter().map(|at| w.t("fsheet.noface").replace("{at}", at)));
     for note in lines {
         for line in wrap(&note, TEXT, TABLE_W) {
             y -= TEXT * 1.5;

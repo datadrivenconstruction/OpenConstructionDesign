@@ -1,5 +1,6 @@
 {
  "fsheet.explode": "分解図の間隔",
+ "fsheet.noface": "{at}: その名前の面も穴もありません",
  "fsheet.front": "正面図",
  "fsheet.side": "側面図",
  "fsheet.top": "平面図",

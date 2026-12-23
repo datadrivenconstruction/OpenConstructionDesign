@@ -1,5 +1,6 @@
 {
  "fsheet.explode": "تباعد العرض المفكك",
+ "fsheet.noface": "{at}: لا يوجد وجه أو ثقب بهذا الاسم",
  "fsheet.front": "منظر أمامي",
  "fsheet.side": "منظر جانبي",
  "fsheet.top": "منظر علوي",
