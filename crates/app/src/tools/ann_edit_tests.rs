@@ -201,7 +201,7 @@ fn a_right_click_on_a_tag_selects_it_and_asks_for_the_menu() {
 fn a_level_mark_dragged_in_a_section_view_stays_through_undo_and_reopen() {
     let mut ed = Editor::new_in_memory().unwrap();
     walls(&mut ed, &[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))]);
-    let spec = SectionSpec { kind: ViewKind::Section, name: "1-1".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 10.0, far_clip: false };
+    let spec = SectionSpec { kind: ViewKind::Section, name: "1-1".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 10.0, far_clip: false, steps: vec![] };
     let id = ed.model.add_view_def(&spec).unwrap();
     ed.reload().unwrap();
     let (mut sv, vis, t) = (crate::section_view::SectionView::default(), crate::isolate::Vis::default(), crate::ui_kit::light());
@@ -263,7 +263,7 @@ fn the_live_plan_drags_a_tag_from_where_the_button_went_down_and_a_click_only_se
 fn a_press_on_empty_paper_of_a_section_moves_no_mark_and_makes_no_edit() {
     let mut ed = Editor::new_in_memory().unwrap();
     walls(&mut ed, &[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))]);
-    let spec = SectionSpec { kind: ViewKind::Section, name: "1-1".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 10.0, far_clip: false };
+    let spec = SectionSpec { kind: ViewKind::Section, name: "1-1".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 10.0, far_clip: false, steps: vec![] };
     let id = ed.model.add_view_def(&spec).unwrap();
     ed.reload().unwrap();
     let (mut sv, vis, t) = (crate::section_view::SectionView::default(), crate::isolate::Vis::default(), crate::ui_kit::light());
@@ -290,7 +290,7 @@ fn a_mark_dragged_in_a_section_does_not_pan_the_view() {
     crate::nav_scheme::set(crate::nav_scheme::Scheme::Classic);
     let mut ed = Editor::new_in_memory().unwrap();
     walls(&mut ed, &[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))]);
-    let spec = SectionSpec { kind: ViewKind::Section, name: "1-1".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 10.0, far_clip: false };
+    let spec = SectionSpec { kind: ViewKind::Section, name: "1-1".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 10.0, far_clip: false, steps: vec![] };
     let id = ed.model.add_view_def(&spec).unwrap();
     ed.reload().unwrap();
     let (mut sv, vis, t) = (crate::section_view::SectionView::default(), crate::isolate::Vis::default(), crate::ui_kit::light());

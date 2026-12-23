@@ -13,6 +13,7 @@ fn section(m: &mut Model) -> i64 {
         b: (3.0, 5.0),
         depth: 10.0,
         far_clip: false,
+        steps: vec![],
     })
     .unwrap()
 }

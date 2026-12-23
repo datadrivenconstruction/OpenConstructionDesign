@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "Чыгыш фасады",
  "edit_panels.sec.west": "Батыш фасады",
  "edit_panels.sec.start": "кесим: сызыктын башы",
- "edit_panels.sec.end": "кесим: сызыктын аягы",
+ "edit_panels.sec.end": "кесим: сызыктын аягы; Enter: сызыкты жылдыруу",
  "edit_panels.sec.flipped": "көрүнүш аударылды",
  "edit_panels.sec.deleted": "көрүнүш өчүрүлдү",
  "edit_panels.sec.add_fail": "көрүнүш кошулган жок: {e}",

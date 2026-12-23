@@ -482,6 +482,37 @@ fn create_section_matches_the_two_click_tool() {
 }
 
 #[test]
+fn a_stepped_section_is_the_one_drawn_with_its_corners() {
+    let args = |_: &Fx| json!({"title": "Cut", "a": [-1.0, 2.0], "b": [9.0, 2.0], "flip": true, "steps": [[4.0, 1.5], [7.0, 0.5]]});
+    same_as_ui("create_section", args, |t| {
+        let name = t.ed.next_section_name();
+        let corners = [(-1.0, 2.0), (3.0, 2.0), (6.0, 3.5), (9.0, 2.5)];
+        let (a, b, steps) = ddc_model::section_steps::through(&corners).unwrap();
+        let v = |p: (f64, f64)| ddc_geom::v2(p.0, p.1);
+        let straight = ddc_app::editor::sec::section_two_points(&name, v(a), v(b), false).unwrap();
+        t.ed.add_view(&ddc_model::SectionSpec { steps, ..straight }.flipped()).unwrap();
+    });
+}
+
+#[test]
+fn a_jog_off_the_section_line_is_refused_with_its_place() {
+    for (steps, at) in [
+        (json!([[12.0, 1.0]]), "steps[0]"),
+        (json!([[4.0, 1.0], [3.0, 2.0]]), "steps[1]"),
+        (json!([[4.0, 0.0]]), "steps[0]"),
+    ] {
+        let mut fx = fixture();
+        let before = live_hash(&fx.ed.model);
+        let args = json!({"title": "x", "a": [0.0, 2.0], "b": [10.0, 2.0], "steps": steps});
+        let (_s, provider) = run(&mut fx.ed, vec![tool("create_section", args.clone())]);
+        let results = tool_results(&provider);
+        assert!(results.iter().any(|r| r.1), "{args}: refused, {results:?}");
+        assert!(format!("{results:?}").contains(at), "{args}: names {at}, {results:?}");
+        assert_eq!(live_hash(&fx.ed.model), before, "{args}");
+    }
+}
+
+#[test]
 fn view_tools_refuse_what_the_panel_refuses_and_leave_the_model() {
     for args in [
         json!({"title": "x", "view": "3d", "scale": 50}),
