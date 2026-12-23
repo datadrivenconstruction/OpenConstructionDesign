@@ -3,5 +3,6 @@
  "ai.assumed.dead": "finisaje {v} kN/m²",
  "ai.assumed.live": "sarcină utilă {v} kN/m²",
  "ai.assumed.roof": "acoperiș {v} kN/m²",
- "ai.assumed.prelim": "Fără încărcări din vânt, seism sau pod rulant. Preliminar, un inginer trebuie să verifice."
+ "ai.assumed.prelim": "Fără încărcări din vânt, seism sau pod rulant. Preliminar, un inginer trebuie să verifice.",
+ "ai.assumed.limits": "Acoperit: continuitatea grinzilor din beton, console, încărcări concentrate, etrieri pentru forța tăietoare, armarea radierului după deschideri și încărcări. Neacoperit: deschideri foarte inegale, vârful de moment peste stâlp, străpungerea, încovoierea stâlpilor din deschideri inegale sau din cadru, placă continuă peste grinzi, smulgerea, teren moale sau neuniform, pereți pe radier. Trebuie verificat de un inginer. Nu se verifică nici: forța tăietoare pe o direcție la fundații, săgeata plăcilor, greutatea proprie a grinzilor mărite."
 }

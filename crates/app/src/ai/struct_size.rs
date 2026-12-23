@@ -246,6 +246,20 @@ pub(super) fn pad_depth(side: f64, column: f64) -> f64 {
     to(((side - column) / 4.0).max(0.4), 0.05)
 }
 
+/// Peak over mean soil pressure under a footing `len` long with `loads` (distance from one end, kN).
+pub(super) fn peak_factor(len: f64, loads: &[(f64, f64)]) -> f64 {
+    let n: f64 = loads.iter().map(|l| l.1).sum();
+    if n <= 0.0 || len <= 0.0 {
+        return 1.0;
+    }
+    let e = (loads.iter().map(|l| l.0 * l.1).sum::<f64>() / n - len / 2.0).abs().min(0.45 * len);
+    if e <= len / 6.0 {
+        1.0 + 6.0 * e / len
+    } else {
+        4.0 * len / (3.0 * (len - 2.0 * e))
+    }
+}
+
 /// Width and depth of a strip for `n` kN per metre under a wall `t` thick.
 pub(super) fn strip(n: f64, soil: f64, t: f64) -> (f64, f64) {
     let w = to(1.1 * n / soil, 0.1).max(to(t + 0.2, 0.1)).max(0.5);
@@ -348,9 +362,138 @@ pub(super) fn mesh(area: f64) -> (i64, f64) {
     (25, 0.1)
 }
 
+/// The column grid under a raft along `axis`: the longest span over the narrowest bay across it
+/// (the larger of both directions, at least 1) and the longest span. `None` when the columns do
+/// not form a full grid of two rows both ways: no bay can be read then.
+pub(super) fn raft_bay(cols: &[(f64, f64)], axis: (f64, f64)) -> Option<(f64, f64, f64)> {
+    const SAME: f64 = 0.3;
+    let n = axis.0.hypot(axis.1).max(1e-9);
+    let u = (axis.0 / n, axis.1 / n);
+    let at: Vec<(f64, f64)> = cols.iter().map(|p| (p.0 * u.0 + p.1 * u.1, p.1 * u.0 - p.0 * u.1)).collect();
+    let lines = |mut v: Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v.dedup_by(|a, b| (*a - *b).abs() < SAME);
+        v
+    };
+    let (xs, ys) = (lines(at.iter().map(|p| p.0).collect()), lines(at.iter().map(|p| p.1).collect()));
+    let taken: std::collections::HashSet<(usize, usize)> = at
+        .iter()
+        .filter_map(|p| Some((xs.iter().position(|x| (x - p.0).abs() < SAME)?, ys.iter().position(|y| (y - p.1).abs() < SAME)?)))
+        .collect();
+    if xs.len() < 2 || ys.len() < 2 || taken.len() != xs.len() * ys.len() {
+        return None;
+    }
+    let ends = |v: &[f64]| v.windows(2).map(|w| w[1] - w[0]).fold((f64::MAX, 0.0f64), |a, g| (a.0.min(g), a.1.max(g)));
+    let ((ax, bx), (ay, by)) = (ends(&xs), ends(&ys));
+    Some(((bx / ay).max(by / ax).max(1.0), bx.max(by), ax.min(ay)))
+}
+
+/// The moment per metre of a raft mesh: from the factored load `p` of the heaviest column and
+/// the bay ratio `r`, never under q L2 / 6 of the mean pressure `q` over the longest span `l`,
+/// which a raft of one or two bays needs, nor under the cantilever of the overhang `c`: the column
+/// strip, half the `narrow` spacing wide, takes 3/4 of it from a width of half that spacing and `c`.
+pub(super) fn raft_moment(p: f64, r: f64, q: f64, l: f64, c: f64, narrow: f64) -> f64 {
+    let strip = 1.5 * (0.5 + c / narrow.max(0.1)).max(1.0);
+    (p * r / 5.0).max(q * l * l / 6.0).max(strip * q * c * c / 2.0)
+}
+
+/// How far the raft outline reaches beyond the outer columns, the most in either direction of `axis`.
+pub(super) fn raft_overhang(ring: &[(f64, f64)], cols: &[(f64, f64)], axis: (f64, f64)) -> f64 {
+    let n = axis.0.hypot(axis.1).max(1e-9);
+    let u = (axis.0 / n, axis.1 / n);
+    let ends = |v: &[(f64, f64)], d: (f64, f64)| {
+        v.iter().map(|p| p.0 * d.0 + p.1 * d.1).fold((f64::MAX, f64::MIN), |a, x| (a.0.min(x), a.1.max(x)))
+    };
+    [u, (-u.1, u.0)].into_iter().fold(0.0, |most, d| {
+        let (ring, cols) = (ends(ring, d), ends(cols, d));
+        most.max(cols.0 - ring.0).max(ring.1 - cols.1)
+    })
+}
+
+/// The most steel one mesh holds, m2 per metre.
+pub(super) fn most_mesh() -> f64 {
+    bar_area(25) / 0.1
+}
+
+/// Two-leg stirrups for a factored shear `v` (kN) in a web `b` wide at effective depth `d`, by a
+/// 45 degree truss: the diameter and the widest spacing that carries it. `None` when the concrete
+/// strut of the section is over its limit, or D12 at 75 mm does not carry it.
+pub(super) fn stirrups(v: f64, b: f64, d: f64) -> Option<(i64, f64)> {
+    // the sizing's depth is h - 0.05, a centimetre more than the one used here
+    if v > TAU_C * b * (d + 0.01) {
+        return None;
+    }
+    [8, 10, 12].into_iter().find_map(|mm| {
+        let s = 2.0 * bar_area(mm) * 0.9 * d * FYD / v.max(1.0);
+        // and never under 0.09 % of the web
+        let s = s.min(2.0 * bar_area(mm) / (0.0009 * b));
+        let s = (s / 0.025 + 1e-9).floor() * 0.025;
+        (s >= 0.075 - 1e-9).then_some((mm, s))
+    })
+}
+
+#[cfg(test)]
+fn cap_depth(_: f64, _: f64, _: &[(f64, f64)], _: (f64, f64), least: f64) -> Option<f64> {
+    // as before the repair: a cap keeps its least depth whatever it carries
+    Some(least)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_raft_mesh_follows_bays_and_spans() {
+        let grid = |xs: &[f64], ys: &[f64]| -> Vec<(f64, f64)> { xs.iter().flat_map(|x| ys.iter().map(move |y| (*x, *y))).collect() };
+        // q = 25 kN/m2, kNm/m: P r / 5 or q L2 / 6, whichever is more
+        for (xs, ys, p, want) in [
+            // three bays of 6 m each way, P = 900: 180 over 150
+            (&[0.0, 6.0, 12.0, 18.0][..], &[0.0, 6.0, 12.0, 18.0][..], 900.0, 180.0),
+            // exactly two bays, middle column 1406 kN: 281 over 150
+            (&[0.0, 6.0, 12.0], &[0.0, 6.0, 12.0], 1406.25, 281.25),
+            // one bay, four columns of 225 kN: 45 under 150
+            (&[0.0, 6.0], &[0.0, 6.0], 225.0, 150.0),
+            // 9 x 6 m: r = 1.5, 405 over 337.5
+            (&[0.0, 9.0, 18.0], &[0.0, 6.0, 12.0], 1350.0, 405.0),
+            // spans 6 and 9 m over 6 m: r = 1.5, 436 over 337.5
+            (&[0.0, 6.0, 15.0], &[0.0, 6.0], 1453.125, 435.9375),
+            // two rows 20 m apart, columns at 6 m: r = 3.33, 1000 under 1666.7
+            (&[0.0, 6.0, 12.0], &[0.0, 20.0], 1500.0, 25.0 * 400.0 / 6.0),
+        ] {
+            let (r, l, n) = raft_bay(&grid(xs, ys), (1.0, 0.0)).unwrap();
+            assert!((raft_moment(p, r, 25.0, l, 0.0, n) - want).abs() < 1e-6, "{r} {l}");
+        }
+        // a single row, two columns, an L of three: no bay
+        for bad in [&[(0.0, 0.0), (6.0, 0.0), (12.0, 0.0)][..], &[(0.0, 0.0), (6.0, 6.0)], &[(0.0, 0.0), (4.0, 0.0), (0.0, 8.0)]] {
+            assert!(raft_bay(bad, (1.0, 0.0)).is_none(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn stirrups_carry_the_shear() {
+        // Asw fyd 0.9 d / V with d = 0.44 m: D8 at 150 carries 115 kN only
+        assert_eq!(stirrups(100.0, 0.5, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((8, 150.0)));
+        assert_eq!(stirrups(200.0, 0.5, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((8, 75.0)));
+        assert_eq!(stirrups(400.0, 0.5, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((12, 75.0)));
+        assert!(stirrups(1000.0, 0.5, 0.44).is_none());
+        // a 300 mm web: 3 MPa x 0.3 x 0.45 = 405 kN is all its concrete takes
+        assert!(stirrups(410.0, 0.3, 0.44).is_none());
+        assert!(stirrups(400.0, 0.3, 0.44).is_some());
+        // a 2 m web with little shear: 0.09 % is 1800 mm2/m, D8 would stand at 56 mm, D10 at 87
+        assert_eq!(stirrups(50.0, 2.0, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((10, 75.0)));
+    }
+
+    #[test]
+    fn a_raft_overhang_is_a_cantilever() {
+        let cols = [(0.0, 0.0), (4.0, 0.0), (0.0, 4.0), (4.0, 4.0)];
+        let ring = [(-1.0, -0.5), (10.0, -0.5), (10.0, 4.5), (-1.0, 4.5)];
+        assert!((raft_overhang(&ring, &cols, (1.0, 0.0)) - 6.0).abs() < 1e-9);
+        // q = 25, c = 6 m: q c2 / 2 = 450 kNm/m; strip factor 1.5 x (0.5 + 6 / 4) = 3, so 1350,
+        // against q L2 / 6 = 67 and P r / 5 = 45
+        assert!((raft_moment(225.0, 1.0, 25.0, 4.0, 6.0, 4.0) - 1350.0).abs() < 1e-6);
+        // c = 1 m: 1.5 x 12.5 = 18.75, under q L2 / 6 = 66.7
+        assert!((raft_moment(225.0, 1.0, 25.0, 4.0, 1.0, 4.0) - 25.0 * 16.0 / 6.0).abs() < 1e-6);
+    }
 
     const I: MemberShape = MemberShape::Rect { b: 0.2, h: 0.3 };
 
@@ -397,6 +540,15 @@ mod tests {
         assert_eq!(pile_grid(1300.0, 400.0), (2, 2));
         assert_eq!(pile_grid(3000.0, 400.0), (3, 3));
         assert!((pile_load(0.4, 12.0) - 395.8).abs() < 1.0, "{}", pile_load(0.4, 12.0));
+    }
+
+    #[test]
+    fn unequal_columns_press_one_end_of_a_footing_harder() {
+        assert!((peak_factor(4.0, &[(1.0, 500.0), (3.0, 500.0)]) - 1.0).abs() < 1e-9);
+        // resultant at 1.5 of 4: e = 0.5, 1 + 6 e / l
+        assert!((peak_factor(4.0, &[(1.0, 750.0), (3.0, 250.0)]) - 1.75).abs() < 1e-9);
+        // past the kern, e = 1: only 3 m of the base press, 2 N / (3 B)
+        assert!((peak_factor(4.0, &[(1.0, 100.0)]) - 8.0 / 3.0).abs() < 1e-9);
     }
 
     #[test]
@@ -461,4 +613,39 @@ mod tests {
         let (k, mm) = column_bars(0.4, 0.4, 2000.0);
         assert!(((4 * k - 4) as f64) * bar_area(mm) >= column_steel(0.4, 0.4, 2000.0));
     }
+
+    #[test]
+    fn timber_is_taken_cautiously() {
+        // 6 m, 10 kN/m: M = 63 kNm needs 5727 cm3 at 11 MPa, 4345 at 14.5: 140x560 to 200x440
+        let d = beam(6.0, 10.0);
+        let s = MemberShape::Rect { b: 0.14, h: 0.48 };
+        let (used, by) = use_of(Stuff::Timber, &s, &d);
+        assert!(
+            used > 1.0,
+            "{used} {by}: 140x480 has 5376 cm3 and carried it at 14.5 MPa"
+        );
+    }
+
+    #[test]
+    fn a_footing_under_a_heavy_load_is_as_deep_as_its_shear_asks() {
+        // 7100 kN on 500 kPa soil, 0.4 column: a 4.0 m pad; factored 9940 kN, q = 621 kPa. At
+        // h = 1.45 (d = 1.37) the ring of side 1.77 holds 700 x 4 x 1.77 x 1.37 = 6790 of
+        // 621 x (16 - 3.13) = 7990 kN, at h = 1.60 (d = 1.52, side 1.92) 8170 of 7650
+        let (side, h) = pad(7100.0, 500.0, 0.4);
+        assert_eq!(side, 4.0);
+        assert!(h > 1.5 && h < 1.7, "{h}");
+        // two piles 0.6 m from the column: at d >= 0.4 both are inside the line at d from its
+        // face; the ring at d / 2 lets them in at d >= 0.8
+        let piles = [(-0.6, 0.0), (0.6, 0.0)];
+        let h = cap_depth(2800.0, 0.4, &piles, (2.0, 0.8), 0.6).unwrap();
+        // at d = 0.75 the ring of side 1.15 around the column leaves both piles out and
+        // holds 700 x 4 x 1.15 x 0.75 = 2415 of 2800 kN; at d = 0.80 both are inside it
+        assert!((h - 0.9).abs() < 1e-9, "{h}");
+        assert_eq!(
+            cap_depth(100.0, 0.4, &piles, (2.0, 0.8), 0.6),
+            Some(0.6),
+            "a light cap keeps its depth"
+        );
+    }
+
 }

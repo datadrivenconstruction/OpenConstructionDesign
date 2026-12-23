@@ -3,5 +3,6 @@
  "ai.assumed.dead": "burkolatok {v} kN/m²",
  "ai.assumed.live": "hasznos teher {v} kN/m²",
  "ai.assumed.roof": "tető {v} kN/m²",
- "ai.assumed.prelim": "Szél-, földrengés- és darumunka teher nélkül. Előzetes, mérnöknek ellenőriznie kell."
+ "ai.assumed.prelim": "Szél-, földrengés- és darumunka teher nélkül. Előzetes, mérnöknek ellenőriznie kell.",
+ "ai.assumed.limits": "Kiterjed: vasbeton gerendák folytatólagossága, konzolok, koncentrált terhek, nyírási kengyelek, lemezalap vasalása a nyílások és terhek szerint. Nem terjed ki: erősen eltérő nyílások, nyomatékcsúcs az oszlop felett, átszúródás, oszlopok hajlítása eltérő nyílásokból vagy a keretből, gerendákon folytatólagos födém, felemelkedés, puha vagy egyenetlen talaj, falak a lemezalapon. Mérnöknek ellenőriznie kell. Szintén nem ellenőrzött: az alapok egyirányú nyírása, a födémek lehajlása, a megnövelt gerendák önsúlya."
 }
