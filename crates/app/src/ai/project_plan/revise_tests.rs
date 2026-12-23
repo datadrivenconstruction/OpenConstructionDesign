@@ -165,6 +165,29 @@ fn a_system_made_or_changed_by_hand_keeps_its_kind_and_the_revision_says_why() {
 }
 
 #[test]
+fn every_build_records_the_connector_a_run_serves() {
+    let mut ed = editor();
+    let l = ed.level;
+    let ctype = types(&mut ed, "Exhaust Grille")[0];
+    let comp = ed.model.add_component(&ddc_model::CompSpec::at(l, ctype, 2.0, 2.0)).unwrap();
+    ed.model.settle_derived().unwrap();
+    let port = ed.model.component_ports(Some(comp)).unwrap().remove(0);
+    let (a, b) = (port.at, (port.at.0 + 3.0, port.at.1, port.at.2));
+    let of = || {
+        let mut build = net_of("E1", SystemKind::ExhaustAir, &[duct(l, 0.2, a, b)]);
+        build.links = vec![(comp, port.name.clone(), SysRef::New(0))];
+        build
+    };
+    let keyed = |recs: &Recs| recs.values().all(|r| r.what.is_some_and(|w| w.1.is_some()));
+    let (was, _) = sync_net(&mut ed, &Recs::new(), of());
+    assert!(!was.is_empty() && keyed(&was), "the first build");
+    // a revision that changes nothing keeps what was recorded
+    let (now, _) = sync_net(&mut ed, &was, of());
+    assert_eq!(ids(&now), ids(&was));
+    assert!(keyed(&now), "the unchanged revision");
+}
+
+#[test]
 fn a_run_of_another_size_and_length_keeps_its_id_and_its_lock() {
     let mut ed = editor();
     let l = ed.level;
