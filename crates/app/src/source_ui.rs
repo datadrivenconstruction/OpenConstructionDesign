@@ -31,6 +31,8 @@ const TITLE_CHARS: usize = 64;
 
 #[derive(Default)]
 pub struct State {
+    /// The running re-import the assistant started (source, its card item): it deletes nothing.
+    pub assistant: Option<(String, Option<u32>)>,
     pub panel: bool,
     pub conflicts: bool,
     /// Source the windows operate on (None — the last imported one).
@@ -86,6 +88,29 @@ fn pick_source<'s>(all: &'s [SourceInfo], want: Option<&str>) -> Option<&'s Sour
     match want {
         Some(s) => all.iter().find(|i| i.source == s),
         None => all.first(),
+    }
+}
+
+impl State {
+    pub fn job_running(&self) -> bool {
+        self.job.is_some()
+    }
+
+    /// The policy of the finished re-import of `source`: the window's checkboxes for the
+    /// person's own, neither deletion nor a mass change for the assistant's.
+    pub fn policy_for(&self, source: &str) -> Policy {
+        match &self.assistant {
+            Some((s, _)) if s == source => Policy::default(),
+            _ => policy(self),
+        }
+    }
+
+    /// The re-import of `source` ended: the session hears of the assistant's.
+    pub(crate) fn settle(&mut self, source: &str, landed: bool) {
+        if self.assistant.as_ref().is_some_and(|a| a.0 == source) {
+            let item = self.assistant.take().and_then(|a| a.1);
+            crate::source_watch::settled(item, landed);
+        }
     }
 }
 
@@ -262,6 +287,7 @@ pub(crate) fn reimport_path(a: &mut EditorApp, path: &Path, source: &str) {
     let Some((dir, trust)) = a.bridge_for(path) else {
         return status(a, "src.status.no_reader", &[]);
     };
+    a.src.assistant = None;
     let job = crate::import::Job::start(dir, trust, path.to_path_buf());
     a.src.job = Some((job, source.to_string()));
 }
@@ -279,7 +305,7 @@ fn apply_reimport(
     let how = ImportAs {
         file_key: Some(info.file_key),
         source: Some(info.source),
-        policy: policy(&a.src),
+        policy: a.src.policy_for(source),
     };
     let out: Arc<Mutex<Option<Report>>> = Arc::default();
     let (o, input2, frames) = (out.clone(), input.to_path_buf(), Arc::new(frames));
@@ -291,7 +317,9 @@ fn apply_reimport(
         }
         Ok(())
     }));
-    match a.ed.run_op(f) {
+    let ran = a.ed.run_op(f);
+    a.src.settle(source, ran.is_ok());
+    match ran {
         Ok(()) => {
             let r = out.lock().ok().and_then(|mut g| g.take());
             let pairs = r
