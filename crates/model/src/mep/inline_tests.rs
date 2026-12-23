@@ -633,3 +633,34 @@ fn a_cancel_after_the_type_is_written_takes_everything_back() {
     assert!(matches!(r, Err(Error::Cancelled)), "{r:?}");
     assert_eq!((ends(&m), m.component(comp).unwrap()), (before, was));
 }
+
+#[test]
+fn seating_under_a_hold_recomputes_nothing_else_and_seats_the_same() {
+    let seated = |held: bool| {
+        let (mut m, l, cw, _) = line(100, vec![(0.0, 0.0, 3.0), (10.0, 0.0, 3.0)]);
+        let fam = m.load_library_family("Linear Valve").unwrap();
+        let ty = m.comp_type_id(fam, "DN100").unwrap().unwrap();
+        if held {
+            m.hold_derived();
+        }
+        // one unit on the line, one away from every run
+        let ids: Vec<i64> = [(5.0, 0.0), (5.0, 4.0)]
+            .iter()
+            .map(|&(x, y)| {
+                let mut s = CompSpec::at(l, ty, x, y);
+                s.at.2 = 2.95;
+                m.add_component(&s).unwrap()
+            })
+            .collect();
+        let before = crate::regen::stats();
+        m.mep_seat_inline(&ids).unwrap();
+        if held {
+            assert_eq!(crate::regen::stats(), before, "no recompute while the hold lasts");
+            m.settle_derived().unwrap();
+        }
+        assert!(joined(&m, ids[0]), "{:?} {:?}", ports(&m, ids[0]), ends(&m));
+        assert_eq!(torn(&m, cw), vec![]);
+        (ends(&m), ports(&m, ids[0]), ports(&m, ids[1]))
+    };
+    assert_eq!(seated(true), seated(false));
+}

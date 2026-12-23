@@ -361,7 +361,11 @@ impl Model {
         if self.mep_runs(None)?.is_empty() {
             return Ok(());
         }
-        self.place_ports(comps)?;
+        // held derived tables: only these units' connectors are needed here, and a full
+        // recompute for each batch of a large Apply costs seconds
+        if self.regen.held && self.any_ports(comps)? {
+            crate::components::regenerate_ids(&self.db, &comps.iter().copied().collect())?;
+        }
         for &c in comps {
             self.seat(c, false, None)?;
         }
