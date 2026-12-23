@@ -324,10 +324,16 @@ fn fits(wall: &Op, opening: &Op) -> bool {
     along - w / 2.0 >= -EPS && along + w / 2.0 <= (b[0] - a[0]).hypot(b[1] - a[1]) + EPS && sill + h <= height.to_m() + EPS
 }
 
+/// Kinds a recipe stored before their links existed could have made.
+fn element(el: &NewEl) -> bool {
+    use NewEl::*;
+    matches!(el, Wall { .. } | Door { .. } | Window { .. } | Room { .. } | Roof { .. } | Component { .. } | MepRun { .. })
+}
+
 /// Whether the elements of `run` were stored without links: the recipe is older than they are.
 pub fn unlinked(run: &ScriptRun, links: &[Link], held: &Held) -> bool {
     let ops = ops_of(run);
-    let mut made = run.parts.iter().filter(|p| matches!(ops.get(p.slot as usize), Some(Op::Create { .. }))).peekable();
+    let mut made = run.parts.iter().filter(|p| matches!(ops.get(p.slot as usize), Some(Op::Create { el, .. }) if element(el))).peekable();
     made.peek().is_some() && made.all(|p| !links.iter().any(|l| l.key == p.key) && !held.removed.contains(&p.key))
 }
 

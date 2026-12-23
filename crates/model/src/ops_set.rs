@@ -151,7 +151,8 @@ pub(super) fn set_fields(m: &mut Model, run: &mut Run, t: &Targets, fields: &[Fi
         return Err(bad_value("`set` without fields"));
     }
     if let [f] = fields {
-        if f.name == "definition" {
+        // a user parameter of that name takes a plain value
+        if f.name == "definition" && f.value.v.is_object() {
             for (cat, id) in targets(m, run, t)? {
                 super::ops_create::redefine(m, run, cat, id, &f.value.v)?;
             }
