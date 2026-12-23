@@ -336,10 +336,10 @@ impl Scope {
     }
 
     /// The floor plans of the set: without service runs where those have their own sheets.
-    pub fn floors(&self, m: &Model, plans: &mut [(Item, Vec<i64>)], text: &dyn Fn(&str) -> String) -> Result<(), SheetError> {
+    pub fn floors(&self, m: &Model, plans: &mut [(Item, Vec<i64>)], text: &dyn Fn(&str) -> String, units: LengthUnits) -> Result<(), SheetError> {
         if self.split_services {
             for (i, lvs) in plans {
-                show(m, &Content::Floor, &plan_ref(lvs[0]), None, SCALES[0], &mut i.draw, text)?;
+                show(m, &Content::Floor, &plan_ref(lvs[0]), None, SCALES[0], &mut i.draw, text, units)?;
             }
         }
         Ok(())
@@ -480,7 +480,7 @@ fn content_item(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale:
 #[allow(clippy::too_many_arguments)]
 fn drawn(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale: f64, d: &PlanView, title: String) -> Result<Item, SheetError> {
     let mut d = d.clone();
-    show(m, c, &plan_ref(level), None, scale, &mut d, lay.ctx.text)?;
+    show(m, c, &plan_ref(level), None, scale, &mut d, lay.ctx.text, lay.ctx.units)?;
     d.bbox = extent(&d);
     let view = DsetRef::Plan { level, cut: DEFAULT_CUT };
     let (draw, crop) = match c {
@@ -761,7 +761,7 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
     for (what, z) in at {
         let mut draw = sec.draw.clone();
         let crop = [x - JOINT, z - JOINT, x + JOINT, z + JOINT];
-        show(m, &Content::Detail, &ViewRef::View(0), Some(crop), DETAIL_SCALE, &mut draw, lay.ctx.text)?;
+        show(m, &Content::Detail, &ViewRef::View(0), Some(crop), DETAIL_SCALE, &mut draw, lay.ctx.text, lay.ctx.units)?;
         draw.bbox = crop;
         items.push(Item {
             view: sec.view,
@@ -818,7 +818,7 @@ fn framework(m: &Model, lay: &Lay, c: &Content, key: &str, title: &str) -> Resul
         }
         let d = raw_plan(m, lv)?;
         let mut shown = d.clone();
-        show(m, c, &plan_ref(lv), None, SCALES[0], &mut shown, lay.ctx.text)?;
+        show(m, c, &plan_ref(lv), None, SCALES[0], &mut shown, lay.ctx.text, lay.ctx.units)?;
         shown.bbox = extent(&shown);
         raw.push(d);
         plans.push((lv, name, z, shown));

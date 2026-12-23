@@ -1191,7 +1191,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         vec![]
     };
     count::less(2 * levels.saturating_sub(plan_items.len()));
-    scope.floors(m, &mut plan_items, text)?;
+    scope.floors(m, &mut plan_items, text, ctx.units)?;
     let views: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
     let (sec_items, elev_items) = view_items(m, &views, &grids, text, &site)?;
     let plan_refs: Vec<&Item> = plan_items.iter().map(|(i, _)| i).collect();
