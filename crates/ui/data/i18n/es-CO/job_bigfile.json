@@ -14,6 +14,7 @@
  "job.redo_reimport": "una importación grande no se conserva para rehacer: importe el archivo de nuevo",
  "job.cancel": "Cancelar",
  "job.cancelled": "Cancelado, el modelo no ha cambiado",
+ "job.memory.stopped": "Importación detenida: quedaba poca memoria libre. El proyecto no cambió. Cierre otros programas e inténtelo de nuevo.",
  "job.failed": "Error",
  "job.retry": "Reintentar",
  "job.state.failed": "Error",

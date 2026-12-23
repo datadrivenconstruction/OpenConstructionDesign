@@ -14,6 +14,7 @@
  "job.redo_reimport": "velký import se nepodrží pro zpětné vrácení: importujte soubor znovu",
  "job.cancel": "Zrušit",
  "job.cancelled": "Zrušeno, model beze změny",
+ "job.memory.stopped": "Import zastaven: docházela volná paměť. Projekt se nezměnil. Zavřete ostatní programy a zkuste to znovu.",
  "job.failed": "Selhalo",
  "job.retry": "Opakovat",
  "job.state.failed": "Selhalo",

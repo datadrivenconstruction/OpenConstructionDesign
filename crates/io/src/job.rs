@@ -20,6 +20,10 @@ struct Phase {
 #[derive(Debug)]
 pub struct Progress {
     cancel: Arc<AtomicBool>,
+    /// The cancel was raised by the memory guard.
+    starved: Arc<AtomicBool>,
+    /// Bytes the guard keeps free; 0 = its default.
+    floor: AtomicU64,
     done: AtomicU64,
     total: AtomicU64,
     phase: Mutex<Phase>,
@@ -37,6 +41,8 @@ impl Default for Progress {
     fn default() -> Self {
         Self {
             cancel: Arc::new(AtomicBool::new(false)),
+            starved: Arc::new(AtomicBool::new(false)),
+            floor: AtomicU64::new(0),
             done: AtomicU64::new(0),
             total: AtomicU64::new(0),
             phase: Mutex::new(Phase {
@@ -94,7 +100,7 @@ impl Progress {
 
     /// Own counters, the same cancel: for a step inside a counted one.
     pub fn child(&self) -> Self {
-        Self { cancel: self.cancel.clone(), ..Self::default() }
+        Self { cancel: self.cancel.clone(), starved: self.starved.clone(), ..Self::default() }
     }
 
     pub fn cancel(&self) {
@@ -103,6 +109,25 @@ impl Progress {
 
     pub fn is_cancelled(&self) -> bool {
         self.cancel.load(Ordering::Relaxed)
+    }
+
+    /// Stops the job because free memory ran low ([`crate::mem_guard`]).
+    pub fn run_out_of_memory(&self) {
+        self.starved.store(true, Ordering::Relaxed);
+        self.cancel();
+    }
+
+    pub fn out_of_memory(&self) -> bool {
+        self.starved.load(Ordering::Relaxed)
+    }
+
+    /// Replaces the guard's floor of free memory (tests, small budgets).
+    pub fn set_memory_floor(&self, bytes: u64) {
+        self.floor.store(bytes, Ordering::Relaxed);
+    }
+
+    pub fn memory_floor(&self) -> u64 {
+        self.floor.load(Ordering::Relaxed)
     }
 
     /// The same flag for APIs that take `Arc<AtomicBool>`.
