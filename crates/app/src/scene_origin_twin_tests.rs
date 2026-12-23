@@ -231,3 +231,13 @@ fn grips_and_their_drags_follow_the_scene_origin() {
     let b: (f64, f64) = ed.model.sql().query_row("SELECT bx, by FROM wall WHERE id=?1", [wall], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
     assert!((b.0 - 9.0).abs() < 1e-3 && (b.1 - 1.0).abs() < 1e-3, "{b:?}");
 }
+
+#[test]
+fn a_linked_model_is_placed_relative_to_the_scene_origin() {
+    let xf = ddc_model::links::Transform::default();
+    let a = [12.0, -7.0, 4.0];
+    let at = |o: SceneOrigin| crate::links_ui::source::matrix(&xf, o, a).w_axis.truncate();
+    let w = FORCED.to_world(at(FORCED));
+    let n = at(SceneOrigin::default());
+    assert!((w[0] - f64::from(n.x)).abs() < 1e-3 && (w[1] - f64::from(n.y)).abs() < 1e-3 && (w[2] - f64::from(n.z)).abs() < 1e-3);
+}

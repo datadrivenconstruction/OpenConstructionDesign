@@ -602,6 +602,9 @@ impl Bodies {
             .map(|g| (g.id, crate::elem::datum::grid_line(g.spec.a, g.spec.b, g.spec.bulge)))
             .collect();
         self.grid_segs.clear();
+        // shifted while still f64, like the grid bodies they sit on
+        let o = ed.scene_origin();
+        let lines: Vec<_> = lines.into_iter().map(|(id, l)| (id, l.into_iter().map(|q| (q.0 - o.x, q.1 - o.y)).collect())).collect();
         self.add_grid_lines(&lines);
     }
 
