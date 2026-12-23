@@ -2341,6 +2341,41 @@ mod tests {
         assert!(change(2.0) > change(26.0) + 15, "foot {} top {}", change(2.0), change(26.0));
     }
 
+    /// A relief map leans the light on a flat white wall one way and then the other; without the
+    /// map the two places look alike.
+    #[test]
+    fn a_relief_map_leans_the_light() {
+        use crate::texture::{publish, surface_maps, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let white = [255u8; 8];
+        let mut pic = TexLayer::from_image(2, 1, &white, 4.0, 0.0, 0.9).unwrap();
+        let s = Scene::new(vec![quad_mesh(5, with_layer(crate::scene::TAG_PANEL, 0), [[-4.0, 0.0, 0.0], [4.0, 0.0, 0.0], [4.0, 0.0, 4.0], [-4.0, 0.0, 4.0]])]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 2.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 9.0, scene_radius: 6.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Morning);
+        let vp = cam.view_proj(1.0);
+        let at = |px: &[u8], x: f32| {
+            let c = vp * Vec3::new(x, 0.0, 2.0).extend(1.0);
+            let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 256.0) as usize, ((0.5 - c.y / c.w * 0.5) * 256.0) as usize);
+            (0..3).map(|k| i32::from(px[(y * 256 + x) * 4 + k])).sum::<i32>()
+        };
+        publish(TextureSet { layers: vec![pic.clone()], faces: vec![None] });
+        let flat = v.frame(std::slice::from_ref(&cam)).remove(0);
+        // left half of the tile leans one way, right half the other
+        pic.maps = surface_maps(Some((2, 1, &[220, 128, 220, 255, 36, 128, 220, 255])), None);
+        publish(TextureSet { layers: vec![pic], faces: vec![None] });
+        let relief = v.frame(std::slice::from_ref(&cam)).remove(0);
+        publish(TextureSet::default());
+        // the middles of the two halves of one tile (4 m, starting at x = 0)
+        let (a, b) = (1.0, 3.0);
+        assert!((at(&flat, a) - at(&flat, b)).abs() < 12, "flat: {} {}", at(&flat, a), at(&flat, b));
+        assert!((at(&relief, a) - at(&relief, b)).abs() > 25, "relief: {} {}", at(&relief, a), at(&relief, b));
+    }
+
     /// Walls of two layers with a window each and wooden posts, all textured: what the finished
     /// reveals and the grain cost. Returns the scene and the frames of the walls.
     fn walled_street() -> (Scene, Vec<(u32, [f32; 3], f32)>) {

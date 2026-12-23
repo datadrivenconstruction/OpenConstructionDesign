@@ -1,0 +1,14 @@
+size 1366x900
+scene round_relief
+quiet
+frames 8
+run view.3d
+frames 8
+run view.style_realistic
+sky noon
+cam 4,-4,2.5 7,2,2
+frames 60
+shot noon-close.png
+sky evening
+frames 60
+shot evening-close.png
