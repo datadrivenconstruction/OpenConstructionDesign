@@ -339,6 +339,10 @@ pub fn show(
     rects.extend(super::nav_ui::card(&ctx, id, v, rect, acted));
 
     let hover = ctx.pointer_hover_pos();
+    #[cfg(test)]
+    if hover.is_some_and(|h| rects.iter().any(|r| r.contains(h))) {
+        eprintln!("DIAG over {hover:?} rects {rects:?} view {rect:?}");
+    }
     hover.is_some_and(|h| rects.iter().any(|r| r.contains(h)))
 }
 

@@ -47,6 +47,7 @@ impl Rig {
             focused: self.focused,
             ..Default::default()
         };
+        let what = events.first().map(|e| format!("{e:?}"));
         let (view, scene, ed) = (&mut self.view, &self.scene, &mut self.ed);
         let mut clicks = 0;
         let _ = self.ctx.run(input, |c| {
@@ -54,6 +55,19 @@ impl Rig {
             clicks += u32::from(c.input(|i| i.pointer.button_clicked(PointerButton::Secondary)));
         });
         self.right_clicks += clicks;
+        if let Some(w) = what {
+            let at = self.ctx.input(|i| i.pointer.latest_pos());
+            eprintln!(
+                "DIAG {w} | over {} capture {} drag {} tool {:?} routed {} sel {:?} layer {:?}",
+                self.view.overlay_hover,
+                self.view.capture,
+                self.view.e3.drag.is_some(),
+                self.view.e3.tool,
+                super::plan_route::takes_pointer(&self.ed),
+                self.ed.selection,
+                at.and_then(|p| self.ctx.layer_id_at(p)),
+            );
+        }
     }
 
     /// A frame of the window in which the 3D view is not drawn.
