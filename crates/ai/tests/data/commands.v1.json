@@ -7497,7 +7497,7 @@
           }
         ]
       },
-      "summary": "Plan: run a stored geometry recipe again with new params (only the ones that change). Parts with the same key stay; changed extrusions are reshaped in place, other changed parts replaced, vanished parts deleted. Nothing outside the recipe is touched. Parts the person edited or deleted stay as they are (`held` in the diff). The reply is the diff. Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: rerun a stored recipe with changed params or a new script. Same-key parts stay; changed extrusions are reshaped, other changed parts replaced, vanished ones deleted; nothing else is touched. Parts the person edited or deleted stay (`held`). The reply is the diff. Draft only.",
       "surface": "all",
       "text": "api.cmd.rerun_recipe",
       "version": 3
