@@ -1304,7 +1304,7 @@ fn forces_of(what: &str, level: &str, column: bool, stuff: Stuff, s: &MemberShap
     }
     let sag = demands.iter().filter_map(|d| size::sag_mm(stuff, s, d)).fold(None, |a: Option<f64>, x| Some(a.map_or(x, |a| a.max(x))));
     let sag = sag.map_or("deflection not calculated for concrete".to_string(), |x| format!("deflection {x:.1} mm"));
-    format!("{level}: {what}: M = {:.1} kNm, V = largest support reaction of a span = {:.1} kN, {sag}", max(|d| d.m), max(|d| d.v))
+    format!("{level}: {what}: M = {:.1} kNm, V = reaction at the end of a span (a support between two spans takes both) = {:.1} kN, {sag}", max(|d| d.m), max(|d| d.v))
 }
 
 fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String> {
@@ -1549,7 +1549,7 @@ mod tests {
     fn struct_forces_come_with_units_and_deflection() {
         let d = size::Demand { l: 4.0, m: 15.0, v: 15.0, mk: 10.0, bend: 1.0, ..Default::default() };
         let said = forces_of("1 beam over 4.0 m", "L1", false, Stuff::Timber, &MemberShape::Rect { b: 0.1, h: 0.2 }, &[d]);
-        assert_eq!(said, "L1: 1 beam over 4.0 m: M = 15.0 kNm, V = largest support reaction of a span = 15.0 kN, deflection 22.7 mm");
+        assert_eq!(said, "L1: 1 beam over 4.0 m: M = 15.0 kNm, V = reaction at the end of a span (a support between two spans takes both) = 15.0 kN, deflection 22.7 mm");
         let c = size::Demand { column: true, n: 420.0, ..Default::default() };
         let said = forces_of("4 columns", "L1", true, Stuff::Concrete, &MemberShape::Rect { b: 0.3, h: 0.3 }, &[c]);
         assert!(said.contains("reaction at the foot = 420 kN"), "{said}");
