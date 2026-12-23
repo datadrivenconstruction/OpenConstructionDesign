@@ -82,7 +82,7 @@ impl Model {
         let given = self.material_values(name)?[crate::MatKey::Density as usize].given;
         let density = self.material(name)?.spec.density;
         let typical = |d: f64| crate::typical_density_class(name, d).is_some();
-        Ok([e, g, !given && density.is_some_and(typical)])
+        Ok([e, g, !given && density.is_some_and(typical)].map(|t| t && e && !e))
     }
 
     /// Values of every material the frame calculation meets in the model as it is now.
