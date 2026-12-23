@@ -560,17 +560,19 @@ fn too_many_requests_get_429_and_the_limit_recovers() {
 #[test]
 fn a_refused_call_says_that_it_did_not_run_and_when_to_send_it_again() {
     let (_h, c, seen) = start_with(McpLimits {
-        rate_per_s: 0.2,
+        rate_per_s: 0.01,
         rate_burst: 1.0,
         ..McpLimits::default()
     });
     c.tool("get_context", json!({}));
     let refused = c.request("tools/call", json!({"name": "get_context", "arguments": {}})).unwrap();
     assert_eq!(refused.status, 429);
-    assert_eq!(refused.header("Retry-After"), Some("5"));
+    let wait: u64 = refused.header("Retry-After").unwrap().parse().unwrap();
+    // 100 s less whatever a slow runner spent between the two requests
+    assert!((70..=100).contains(&wait), "{wait}");
     assert_eq!(
         refused.json()["error"]["message"],
-        "too many calls: this call did not run, send it again in 5 s"
+        format!("too many calls: this call did not run, send it again in {wait} s")
     );
     assert_eq!(seen.load(Ordering::SeqCst), 1, "a refused call runs nothing");
 }
@@ -578,7 +580,7 @@ fn a_refused_call_says_that_it_did_not_run_and_when_to_send_it_again() {
 #[test]
 fn the_stdio_bridge_passes_the_rate_refusal_on_with_the_call_id() {
     let (_h, c, _) = start_with(McpLimits {
-        rate_per_s: 0.2,
+        rate_per_s: 0.01,
         rate_burst: 1.0,
         ..McpLimits::default()
     });
@@ -595,10 +597,10 @@ fn the_stdio_bridge_passes_the_rate_refusal_on_with_the_call_id() {
     run(&cfg, &mut (line(1) + &line(2)).as_bytes(), &mut out).unwrap();
     let last: J = serde_json::from_str(std::str::from_utf8(&out).unwrap().lines().last().unwrap()).unwrap();
     assert_eq!(last["id"], 2);
-    assert_eq!(
-        last["error"]["message"],
-        "too many calls: this call did not run, send it again in 5 s"
-    );
+    let why = last["error"]["message"].as_str().unwrap();
+    let wait = why.strip_prefix("too many calls: this call did not run, send it again in ").unwrap();
+    let wait: u64 = wait.strip_suffix(" s").unwrap().parse().unwrap();
+    assert!((70..=100).contains(&wait), "{why}");
 }
 
 #[test]
