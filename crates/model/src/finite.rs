@@ -465,6 +465,18 @@ mod tests {
     }
 
     #[test]
+    fn the_stamp_takes_no_row_number_of_the_model() {
+        // the assistant's Apply names a new setting by its row: in the copy and in the model alike
+        let live = Model::open(":memory:").unwrap();
+        let copy = Model::from_bytes(&live.to_bytes().unwrap()).unwrap();
+        let add = |m: &Model| {
+            m.sql().execute("INSERT INTO meta(key, value) VALUES('grid', '7')", []).unwrap();
+            m.sql().last_insert_rowid()
+        };
+        assert_eq!(add(&copy), add(&live));
+    }
+
+    #[test]
     fn a_dropped_model_leaves_the_file_to_the_next_save() {
         let p = saved("dropped", 200_000);
         let work = tmp("dropped-w");
