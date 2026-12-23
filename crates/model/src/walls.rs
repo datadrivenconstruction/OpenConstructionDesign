@@ -142,11 +142,6 @@ impl Model {
         if name.trim().is_empty() || !elevation.is_finite() {
             return invalid("level needs a name and a finite elevation");
         }
-        let welled = self.welled_rises()?;
-        let head = |m: &Model| -> Result<i64, Error> {
-            Ok(m.db.query_row("SELECT COALESCE(MAX(seq),0) FROM op", [], |r| r.get(0))?)
-        };
-        let start = head(self)?;
         self.op("level_edit", |db| {
             if !exists(db, "level", id)? {
                 return invalid("no such level");
@@ -175,23 +170,14 @@ impl Model {
                     Value::Real(old_z),
                 ],
             );
-            let before = crate::level_follow::elevations(db)?;
             db.execute(
                 "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
                 params![id, name, elevation],
             )?;
             let inv = inv.then(crate::constraints::propagate_levels(db, id)?);
             let inv = crate::structure::follow_levels(db, inv)?;
-            let inv = crate::level_follow::follow(db, &before, inv)?;
             Ok(((), id, inv))
-        })?;
-        if let Err(e) = self.recut_wells(&welled) {
-            while head(self)? > start {
-                self.undo()?;
-            }
-            return Err(e);
-        }
-        crate::ops::merge_ops(&mut self.db, "level_edit", start)
+        })
     }
 
     pub fn add_wall_type(&mut self, name: &str, layers: &[LayerSpec]) -> Result<i64, Error> {

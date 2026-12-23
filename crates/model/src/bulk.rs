@@ -385,7 +385,6 @@ impl Model {
                     }
                     Edit::Level { id, name, elevation } => {
                         inv = snap(db, inv, &mut seen, "level", "id", *id)?;
-                        let before = crate::level_follow::elevations(db)?;
                         let n = exec(
                             db,
                             "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
@@ -394,7 +393,6 @@ impl Model {
                         .map_err(|e| taken(e, "level", name))?;
                         changed(n, "level", *id)?;
                         inv = inv.then(crate::constraints::propagate_levels(db, *id)?);
-                        inv = crate::level_follow::follow(db, &before, inv)?;
                     }
                     Edit::NewLevel { name, elevation } => {
                         exec(

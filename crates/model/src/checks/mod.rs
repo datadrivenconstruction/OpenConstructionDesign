@@ -38,7 +38,6 @@ pub mod norm_types;
 mod norm_pack_tests;
 mod rule_cases;
 mod rule_din276;
-mod rule_follow;
 #[cfg(test)]
 mod rule_follow_tests;
 mod rule_value_src;
@@ -161,10 +160,6 @@ pub fn rules() -> &'static [&'static dyn CheckRule] {
         &rule_place::OffLevel,
         &rule_place::ShaftCutsNothing,
         &rule_place::StairOutsideShaft,
-        &rule_follow::RoomAboveStorey,
-        &rule_follow::StairNoArrival,
-        &rule_follow::WallInOpening,
-        &rule_follow::GridClear,
         &rule_opening::NoHost,
         &rule_opening::OutsideWall,
         &rule_opening::OpeningOverlap,

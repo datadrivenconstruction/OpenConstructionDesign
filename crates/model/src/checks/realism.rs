@@ -918,9 +918,6 @@ pub fn critique(m: &Model, scope: &CheckScope) -> Result<Vec<Finding>, Error> {
         &super::rule_place::OffLevel,
         &super::rule_place::ShaftCutsNothing,
         &super::rule_place::StairOutsideShaft,
-        &super::rule_follow::RoomAboveStorey,
-        &super::rule_follow::StairNoArrival,
-        &super::rule_follow::WallInOpening,
     ] {
         r.run(m, scope, &mut out)?;
     }

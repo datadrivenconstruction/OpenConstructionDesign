@@ -25,7 +25,6 @@ use ddc_model::{
     Edit, LayerSpec, Model, OpeningSpec, PVal, ParamSpec, ParamType, RoomSpec, Swing, WallSpec,
 };
 use rusqlite::types::Value;
-use rusqlite::OptionalExtension;
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -561,89 +560,29 @@ fn elevation_of(cx: &CompileCx<'_>, level: i64) -> Result<f64, PlanError> {
     Ok(cx.ed.model.sql().query_row(sql, [level], |r| r.get(0))?)
 }
 
-/// The levels of one build: which the project had before, which other projects stand on, which
-/// this build has taken, and which have to move to their storey's new elevation.
-struct LevelPick {
-    ground: i64,
-    own: BTreeSet<i64>,
-    prior: BTreeSet<i64>,
-    foreign: BTreeSet<i64>,
-    claimed: BTreeSet<i64>,
-    /// (level, name, from, to)
-    moves: Vec<(i64, String, f64, f64)>,
-}
-
-impl LevelPick {
-    fn new(m: &Model, pid: &str, ground: i64, head: &J) -> Result<Self, PlanError> {
-        let ids = |v: &J| v.as_array().map(|a| a.iter().filter_map(J::as_i64).collect::<Vec<_>>()).unwrap_or_default();
-        let used = |h: &J| {
-            let mut v = ids(&h["own_levels"]);
-            v.extend(ids(&h["levels"]));
-            v.extend(h["roof"].as_i64());
-            v.extend(h["level"].as_i64());
-            v
-        };
-        Ok(Self {
-            ground,
-            own: ids(&head["own_levels"]).into_iter().collect(),
-            prior: used(head).into_iter().collect(),
-            foreign: stored(m)?.iter().filter(|p| p.0 != pid).flat_map(|p| used(&p.1)).collect(),
-            claimed: BTreeSet::from([ground]),
-            moves: vec![],
-        })
+/// The level at this elevation, or a new one under a free name, added to `own`: the levels
+/// the project made, which it renames and deletes as storeys come and go.
+fn level_at(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    elevation: f64,
+    name: &str,
+    own: &mut BTreeSet<i64>,
+) -> Result<i64, PlanError> {
+    let found = cx.ed.model.sql().query_row(
+        "SELECT id FROM level WHERE abs(elevation-?1)<0.001 ORDER BY id LIMIT 1",
+        [elevation],
+        |r| r.get::<_, i64>(0),
+    );
+    match found {
+        Ok(id) => return Ok(id),
+        Err(rusqlite::Error::QueryReturnedNoRows) => {}
+        Err(e) => return Err(e.into()),
     }
-
-    /// The level of the storey `name`: the one that already carries the name, brought to the
-    /// elevation when it is the project's or holds nothing; else the level at this elevation,
-    /// else a new one under a free name, added to `own`: the levels the project made, which it
-    /// renames and deletes as storeys come and go.
-    fn at(&mut self, cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, elevation: f64, name: &str) -> Result<i64, PlanError> {
-        let named: Option<(i64, f64)> = {
-            let sql = "SELECT id, elevation FROM level WHERE name=?1 ORDER BY id LIMIT 1";
-            cx.ed.model.sql().query_row(sql, [name], |r| Ok((r.get(0)?, r.get(1)?))).optional()?
-        };
-        if let Some((id, now)) = named.filter(|(id, _)| !self.claimed.contains(id)) {
-            let same = (now - elevation).abs() < 0.001;
-            let ours = self.prior.contains(&id) || cx.ed.model.level_contents(id)?.is_empty();
-            if same || (ours && !self.foreign.contains(&id) && id != self.ground) {
-                if !same {
-                    self.moves.push((id, name.to_string(), now, elevation));
-                }
-                self.claimed.insert(id);
-                return Ok(id);
-            }
-        }
-        let found: Vec<i64> = {
-            let sql = "SELECT id FROM level WHERE abs(elevation-?1)<0.001 ORDER BY id";
-            let mut st = cx.ed.model.sql().prepare(sql)?;
-            let v = st.query_map([elevation], |r| r.get(0))?.collect::<Result<_, _>>()?;
-            v
-        };
-        if let Some(id) = found.into_iter().find(|id| !self.claimed.contains(id)) {
-            self.claimed.insert(id);
-            return Ok(id);
-        }
-        let free = ddc_model::free_name(name, |k| format!("{name} ({k})"), |c| level_taken(cx, c))?;
-        let id = new_level(cx, out, &free, elevation)?;
-        self.own.insert(id);
-        self.claimed.insert(id);
-        Ok(id)
-    }
-
-    /// Levels going up move from the top, then the others from the bottom, so no storey turns
-    /// over on the way and breaks a wall bound to the level above.
-    fn settle(&mut self, cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
-        let mut moves = std::mem::take(&mut self.moves);
-        moves.sort_by(|a, b| {
-            let up = |m: &(i64, String, f64, f64)| m.3 > m.2;
-            up(b).cmp(&up(a)).then(if up(a) { b.2.total_cmp(&a.2) } else { a.2.total_cmp(&b.2) })
-        });
-        for (id, name, _, elevation) in moves {
-            push(cx, out, ModelStep::Edits(vec![Edit::Level { id, name, elevation }]))?;
-            cx.declared.insert(("level".to_string(), id));
-        }
-        Ok(())
-    }
+    let free = ddc_model::free_name(name, |k| format!("{name} ({k})"), |c| level_taken(cx, c))?;
+    let id = new_level(cx, out, &free, elevation)?;
+    own.insert(id);
+    Ok(id)
 }
 
 /// After the elements moved: own levels no storey uses go (a level that holds elements
@@ -2491,7 +2430,10 @@ pub fn compile(
     let (spec, p) = (&b.spec, &merged);
     let mech = project::mech::design(spec, p).map(|m| project::mech::model::content(p, &m));
     let prev = load(&cx.ed.model, &op.pid)?;
-    let mut pick = LevelPick::new(&cx.ed.model, &op.pid, op.level, &prev.head)?;
+    let mut own: BTreeSet<i64> = prev.head["own_levels"]
+        .as_array()
+        .map(|a| a.iter().filter_map(J::as_i64).collect())
+        .unwrap_or_default();
     let params_changed = prev.head["input"]["params"] != op.input["params"];
     let mut sy = Sync {
         slot0: op.slot0,
@@ -2510,14 +2452,14 @@ pub fn compile(
     let base = elevation_of(cx, op.level)?;
     let mut levels = vec![op.level];
     for s in &p.storeys[1..] {
-        levels.push(pick.at(cx, out, base + s.elevation, &s.name)?);
+        levels.push(level_at(cx, out, base + s.elevation, &s.name, &mut own)?);
     }
-    let roof_level = pick.at(cx, out, base + p.roof.elevation, &p.roof.name)?;
+    let roof_level = level_at(cx, out, base + p.roof.elevation, &p.roof.name, &mut own)?;
     sy.storeys.insert(roof_level, "roof".to_string());
     sy.storeys.extend(levels.iter().enumerate().map(|(k, id)| (*id, k.to_string())));
     let mut down = vec![];
     for s in &p.basements {
-        down.push(pick.at(cx, out, base + s.elevation, &s.name)?);
+        down.push(level_at(cx, out, base + s.elevation, &s.name, &mut own)?);
     }
     // split levels: a level for the lower block of each storey that has one
     let split = p.site.split.as_ref();
@@ -2526,15 +2468,12 @@ pub fn compile(
         let low = match split {
             Some(sp) if sp.pieces(&s.layout.slab, &s.layout.slab_holes).is_some_and(|x| !x.1.is_empty()) => {
                 let name = GSplit::low_name(&s.name);
-                Some((pick.at(cx, out, base + s.elevation - sp.drop, &name)?, name))
+                Some((level_at(cx, out, base + s.elevation - sp.drop, &name, &mut own)?, name))
             }
             _ => None,
         };
         lows.push(low);
     }
-    pick.settle(cx, out)?;
-    let mut own = std::mem::take(&mut pick.own);
-    let used: Vec<i64> = pick.claimed.iter().copied().collect();
     let sys = structure::system(spec.design.structure);
     let types = project_types(cx, out, spec, p)?;
     let type_of = |u: Use, rev: bool| types.get(&(u, rev)).map_or(0, |t| t.1);
@@ -2765,7 +2704,6 @@ pub fn compile(
         "level": op.level,
         "roof": roof_level,
         "own_levels": own.iter().collect::<Vec<_>>(),
-        "levels": used,
         "splines": spline_recs,
         "shell": shell_head,
     });

@@ -538,17 +538,6 @@ fn need(o: &J, k: &str) -> Result<f64, String> {
         .ok_or_else(|| format!("{k} must be a number"))
 }
 
-/// `along`, the distance from the wall start to the nearer jamb, or from `centre`, the same to
-/// the middle of the opening.
-fn along_of(o: &J, width: f64) -> Result<f64, String> {
-    let centre = if o["centre"].is_null() { "center" } else { "centre" };
-    match (o["along"].is_null(), o[centre].is_null()) {
-        (_, true) => need(o, "along"),
-        (true, false) => Ok(need(o, centre)? - width / 2.0),
-        (false, false) => Err("give along (to the nearer jamb) or centre (to the middle), not both".to_string()),
-    }
-}
-
 pub(super) fn p2(v: &J, what: &str) -> Result<(f64, f64), String> {
     let a = v
         .as_array()
@@ -688,7 +677,7 @@ fn stair_shape(o: &J) -> Result<ddc_model::StairShape, String> {
 fn item_fields(cat: &str) -> Option<&'static [&'static str]> {
     Some(match cat {
         "wall" => &["a", "b", "base_offset", "height", "wall_type", "bulge"],
-        "door" | "window" => &["wall", "along", "centre", "center", "width", "height", "sill"],
+        "door" | "window" => &["wall", "along", "width", "height", "sill"],
         "floor" => &["slab_type", "offset", "outer", "holes"],
         "room" => &["point", "name", "number", "height", "kind"],
         "column" => &["at", "member_type", "top_level", "base_offset", "top_offset", "rotation", "structural", "top_at"],
@@ -787,7 +776,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             NewElem::Opening {
                 wall: ElRef::parse(o["wall"].as_str().ok_or("wall must be a reference")?)
                     .map_err(|e| e.0)?,
-                along: along_of(o, pos(o, "width", w)?)?,
+                along: need(o, "along")?,
                 width: pos(o, "width", w)?,
                 height: pos(o, "height", h)?,
                 sill: f(o, "sill", sill)?,
