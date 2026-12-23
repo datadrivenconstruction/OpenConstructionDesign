@@ -1597,4 +1597,108 @@ mod tests {
         assert!((ring_area(&h) - 12.0).abs() < 1e-9);
         assert!(inside(&[h], (2.0, 1.5)));
     }
+
+    /// A slab on columns at `at` and walls along `walls`: the take-down and the kN on the slab.
+    fn plate(at: &[(f64, f64)], walls: &[[(f64, f64); 2]], outer: Vec<(f64, f64)>, holes: Vec<Vec<(f64, f64)>>) -> (TakeDown, f64) {
+        let (mut m, l0, l1, c) = model();
+        for &p in at {
+            col(&mut m, l0, c, p, 3.5);
+        }
+        for w in walls {
+            let layer = LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+            let wall_type = m.add_wall_type("W", &[layer]).unwrap();
+            let s = ddc_model::WallSpec { a: w[0], b: w[1], level: l0, base_offset: 0.0, height: 3.5, wall_type, offset0: None };
+            m.add_wall(&s).unwrap();
+        }
+        let layer = LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let st = m.add_slab_type("S 200", &[layer]).unwrap();
+        let area = ring_area(&outer) - holes.iter().map(|h| ring_area(h)).sum::<f64>();
+        m.add_slab(&SlabSpec { level: l1, slab_type: st, offset: 0.0, outer, holes }).unwrap();
+        // 5 of its own, 1.5 of finishes, 3 live
+        (take_down(&m, &Loads::default()), 9.5 * area)
+    }
+
+    /// The load of the slab on the column standing at `p`.
+    fn on_column(td: &TakeDown, p: (f64, f64)) -> f64 {
+        let at = |u: &&Unit| u.kind == Kind::Column && (u.pts[0].0 - p.0).hypot(u.pts[0].1 - p.1) < 0.001;
+        td.units.iter().find(at).unwrap().spread
+    }
+
+    fn all_of_it(td: &TakeDown, kn: f64) {
+        let carried: f64 = td.units.iter().map(|u| u.spread).sum();
+        assert!((carried - kn).abs() < 0.001 * kn, "{carried} of {kn}");
+    }
+
+    #[test]
+    fn a_column_on_any_edge_or_corner_of_a_slab_carries_it() {
+        let corners = [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        let edges = [(3.0, 0.0), (6.0, 3.0), (3.0, 6.0), (0.0, 3.0)];
+        let both: Vec<(f64, f64)> = corners.into_iter().chain(edges).collect();
+        // the outline on the axes, 1 cm short of them and 1 cm past them; the plan as drawn and turned
+        for out in [0.0, -0.01, 0.01] {
+            for turn in [0.0, 30.0_f64.to_radians()] {
+                let (sin, cos) = turn.sin_cos();
+                let rot = |p: (f64, f64)| (3.0 + (p.0 - 3.0) * cos - (p.1 - 3.0) * sin, 3.0 + (p.0 - 3.0) * sin + (p.1 - 3.0) * cos);
+                let ring = [(-out, -out), (6.0 + out, -out), (6.0 + out, 6.0 + out), (-out, 6.0 + out)];
+                for posts in [&corners[..], &both[..]] {
+                    let at: Vec<(f64, f64)> = posts.iter().map(|p| rot(*p)).collect();
+                    let (td, kn) = plate(&at, &[], ring.iter().map(|p| rot(*p)).collect(), vec![]);
+                    all_of_it(&td, kn);
+                    for group in at.chunks(4) {
+                        let first = on_column(&td, group[0]);
+                        assert!(first > 0.02 * kn, "{out} {turn}: {first} of {kn}");
+                        for p in group {
+                            let got = on_column(&td, *p);
+                            assert!((got - first).abs() < 0.001 * first, "{out} {turn}: {p:?} {got} {first}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_l_shaped_slab_and_an_opening_at_a_column_lose_no_column() {
+        let ring = vec![(0.0, 0.0), (12.0, 0.0), (12.0, 6.0), (6.0, 6.0), (6.0, 12.0), (0.0, 12.0)];
+        let (td, kn) = plate(&ring, &[], ring.clone(), vec![]);
+        all_of_it(&td, kn);
+        for (p, mirrored) in [((12.0, 0.0), (0.0, 12.0)), ((12.0, 6.0), (6.0, 12.0))] {
+            let (a, b) = (on_column(&td, p), on_column(&td, mirrored));
+            assert!(a > 1.0 && (a - b).abs() < 0.001 * a, "{p:?}: {a} {b}");
+        }
+        let at = [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0), (3.0, 3.0)];
+        let hole = vec![(2.7, 2.7), (3.3, 2.7), (3.3, 3.3), (2.7, 3.3)];
+        let (td, kn) = plate(&at, &[], at[..4].to_vec(), vec![hole]);
+        all_of_it(&td, kn);
+        assert!(on_column(&td, (3.0, 3.0)) > 0.1 * kn);
+    }
+
+    #[test]
+    fn walls_on_the_four_edges_of_a_slab_take_a_quarter_each() {
+        let r = [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        let walls = [[r[0], r[1]], [r[1], r[2]], [r[3], r[2]], [r[0], r[3]]];
+        for out in [0.0, -0.01, 0.01] {
+            let ring = vec![(-out, -out), (6.0 + out, -out), (6.0 + out, 6.0 + out), (-out, 6.0 + out)];
+            let (td, kn) = plate(&[], &walls, ring, vec![]);
+            all_of_it(&td, kn);
+            for u in td.units.iter().filter(|u| u.kind == Kind::Wall) {
+                assert!((u.spread - kn / 4.0).abs() < 0.001 * kn, "{out}: {} of {kn}", u.spread);
+            }
+        }
+    }
+
+    #[test]
+    fn a_column_planted_on_an_edge_of_a_slab_rests_on_it() {
+        let (mut m, l0, l1, c) = model();
+        for p in [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)] {
+            col(&mut m, l0, c, p, 3.5);
+        }
+        col(&mut m, l1, c, (6.0, 3.0), 3.0);
+        let layer = LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let st = m.add_slab_type("S 200", &[layer]).unwrap();
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        m.add_slab(&SlabSpec { level: l1, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        let td = take_down(&m, &Loads::default());
+        assert_eq!(td.bases().len(), 4);
+    }
 }

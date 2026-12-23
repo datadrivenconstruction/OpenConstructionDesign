@@ -433,6 +433,12 @@ pub(super) fn stirrups(v: f64, b: f64, d: f64) -> Option<(i64, f64)> {
 }
 
 #[cfg(test)]
+fn cap_depth(_: f64, _: f64, _: &[(f64, f64)], _: (f64, f64), least: f64) -> Option<f64> {
+    // as before the repair: a cap keeps its least depth whatever it carries
+    Some(least)
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
