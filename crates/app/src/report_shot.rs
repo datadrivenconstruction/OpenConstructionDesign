@@ -1220,7 +1220,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ddc_shot_list_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let list = dir.join("list.json");
-        let line = |name: &str| Ok(match name { "--view" => Some("3d".into()), "--size" => Some("320x200".into()), _ => None });
+        let line = |name: &str| -> Result<Option<String>, String> { Ok(match name { "--view" => Some("3d".into()), "--size" => Some("320x200".into()), _ => None }) };
         let shot = dir.join("base.png");
         std::fs::write(&list, r#"[{}, {"out":"b.png","size":"100x80","supersample":2,"camera":"1,2,3"}]"#).unwrap();
         let f = frames(&list, &shot, &line).unwrap();
