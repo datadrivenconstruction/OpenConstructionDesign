@@ -224,6 +224,20 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         assert!(!o.is_error, "{}", o.text);
     }
 
+    #[test]
+    fn a_family_whose_own_rule_is_broken_is_not_defined() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_rules");
+        let family = |d: &str| {
+            json!({"name": "Bush", "category": "generic", "host": "none", "rules": [format!("{d} < 100mm")],
+                "forms": [{"name": "Plate", "extrude": {"rect": [0, 0, d, "20mm"]}, "z": [0, "1m"]}]})
+        };
+        let o = run.call("define_family", &json!({"title": "Too wide", "family": family("150mm")}));
+        assert!(o.is_error && o.text.contains("150mm < 100mm") && !o.text.contains("internal"), "{}", o.text);
+        let o = run.call("define_family", &json!({"title": "Fits", "family": family("50mm")}));
+        assert!(!o.is_error, "{}", o.text);
+    }
+
     /// The chat's own path: a refusal longer than one clipped message keeps the repair whole.
     #[test]
     fn a_long_draft_refusal_reaches_the_chat_whole() {

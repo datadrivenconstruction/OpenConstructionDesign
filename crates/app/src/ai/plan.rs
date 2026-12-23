@@ -1834,6 +1834,7 @@ fn route_fam_params<'a>(
     out: &mut Vec<ModelStep>,
 ) -> Result<Vec<&'a query::Assign>, PlanError> {
     let mut left = vec![];
+    let mut changed: std::collections::BTreeMap<(i64, i64), Vec<(String, String)>> = Default::default();
     for a in fields {
         let mut rest = false;
         for k in keys {
@@ -1874,6 +1875,7 @@ fn route_fam_params<'a>(
                     }
                 }
             };
+            changed.entry((k.id, fid)).or_default().push((p.name.clone(), text.clone()));
             let step = super::modify_plan::ToolStep::FamParam { inst: k.id, fid, name: p.name.clone(), text };
             push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
             cx.declared.insert(k.el());
@@ -1881,6 +1883,12 @@ fn route_fam_params<'a>(
         }
         if rest {
             left.push(a);
+        }
+    }
+    for ((inst, fid), values) in changed {
+        let broken = crate::fam_params_ui::rules_broken_by(&cx.ed.model, inst, fid, &values);
+        if !broken.is_empty() {
+            return Err(PlanError(CmdError::wire(ErrorCode::InvalidArgs, broken.join("; "))));
         }
     }
     Ok(left)

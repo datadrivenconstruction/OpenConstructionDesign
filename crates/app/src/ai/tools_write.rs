@@ -1926,11 +1926,18 @@ fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     super::geo_tools::check_family(&def)?;
     let name = fmt::text(def["name"].as_str().unwrap_or_default());
     // what the build had to change, such as an edge size cut down to fit, is said at once
-    let warnings: Vec<String> = ddc_model::family_def_from_json(&def.to_string())
+    let built = ddc_model::family_def_from_json(&def.to_string())
         .ok()
-        .and_then(|d| ddc_geom::component::define::define(&d).ok())
-        .map(|a| a.notes)
-        .unwrap_or_default();
+        .and_then(|d| ddc_geom::component::define::define(&d).ok());
+    let warnings: Vec<String> = built.as_ref().map(|a| a.notes.clone()).unwrap_or_default();
+    // the family's own rules hold for what it declares; what only this request expects is reported
+    if let Some(a) = built.as_ref().filter(|_| rules.is_none_or(|r| r.is_empty())) {
+        let broken: Vec<String> =
+            ddc_geom::component::rules::check_all(&a.family).iter().filter(|b| !b.unmeasured).map(|b| b.message()).collect();
+        if !broken.is_empty() {
+            return Err(CmdError::wire(ErrorCode::InvalidArgs, broken.join("; ")));
+        }
+    }
     // a placed family keeps building with the radius that fits; a new one is written right
     if let Some(w) = warnings.iter().find(|w| w.contains(ddc_geom::component::BEND_UNFIT)) {
         return Err(CmdError::wire(ErrorCode::InvalidArgs, w.clone()));
