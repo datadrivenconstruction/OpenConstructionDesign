@@ -67,6 +67,10 @@ impl Frame {
     }
 }
 
+/// Vertices per entry of the table's block index.
+const BLOCK: usize = 64;
+/// Tables share pages of this many texels a row (512 B) and rows (256 KB): a texture of its own
+/// for a few hundred bytes would cost a whole allocation of the device.
 const PAGE_WIDTH: usize = 32;
 const PAGE_ROWS: usize = 512;
 /// Texels a table of a shared page starts on and is rounded up to: small streams share a row.
