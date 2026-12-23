@@ -156,6 +156,7 @@ mod comp_export;
 mod comp_seen;
 mod components;
 pub mod content_pack;
+pub mod coord;
 mod constraints;
 mod curtain;
 pub mod cut_join;

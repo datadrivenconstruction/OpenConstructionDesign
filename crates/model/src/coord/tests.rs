@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+
+use super::*;
+
+fn boxed(source: &str, id: &str, kind: &str, lo: P3, hi: P3) -> CoordElem {
+    let pos = (0..8)
+        .map(|i| std::array::from_fn(|k| if i & (1 << k) == 0 { lo[k] } else { hi[k] }))
+        .collect();
+    let tri = vec![
+        [0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4],
+        [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5],
+    ];
+    CoordElem {
+        source: source.into(),
+        id: id.into(),
+        kind: kind.into(),
+        level: "L1".into(),
+        system: String::new(),
+        body: Body { pos, tri },
+    }
+}
+
+fn test_of(a: &str, b: &str) -> CoordTest {
+    CoordTest {
+        name: "t".into(),
+        a: CoordSet { sources: vec![a.into()], kinds: vec![] },
+        b: CoordSet { sources: vec![b.into()], kinds: vec![] },
+        rules: CoordRules::default(),
+    }
+}
+
+/// A duct of "mech" through `n` beams of "struct".
+fn crossing(n: usize) -> Vec<CoordElem> {
+    let mut v = vec![boxed("mech", "duct", "duct", [0.0, 0.0, 3.0], [n as f64, 0.4, 3.4])];
+    for i in 0..n {
+        let x = i as f64;
+        v.push(boxed("struct", &format!("b{i}"), "beam", [x + 0.3, -1.0, 3.2], [x + 0.5, 1.0, 3.6]));
+    }
+    v
+}
+
+fn go(_: usize, _: usize) -> bool {
+    true
+}
+
+fn both() -> BTreeSet<String> {
+    ["mech", "struct"].iter().map(|s| s.to_string()).collect()
+}
+
+fn run(m: &Model, elems: &[CoordElem]) -> CoordRun {
+    let hits = coord_find(&m.coord_tests().unwrap()[0], elems, &go).unwrap();
+    m.coord_store("t", hits, &both()).unwrap()
+}
+
+#[test]
+fn a_clash_keeps_its_identity_over_a_revision() {
+    let m = Model::open(":memory:").unwrap();
+    m.coord_save_test(&test_of("mech", "struct")).unwrap();
+    let mut elems = crossing(3);
+    assert_eq!(run(&m, &elems), CoordRun { run: 1, new: 3, ..CoordRun::default() });
+    // the revision: b0 moves away, b1 only shifts, a fourth beam appears, the order changes
+    elems[1] = boxed("struct", "b0", "beam", [0.3, -1.0, 5.0], [0.5, 1.0, 5.4]);
+    elems[2] = boxed("struct", "b1", "beam", [1.4, -1.0, 3.2], [1.6, 1.0, 3.6]);
+    elems.push(boxed("struct", "b9", "beam", [2.6, -1.0, 3.2], [2.8, 1.0, 3.6]));
+    elems.reverse();
+    assert_eq!(run(&m, &elems), CoordRun { run: 2, new: 1, open: 2, fixed: 1, ..CoordRun::default() });
+    let all = m.coord_clashes("t").unwrap();
+    let of = |id: &str| all.iter().find(|c| c.b.id == id).unwrap().clone();
+    assert_eq!(of("b0").status, CoordStatus::Fixed);
+    assert_eq!((of("b1").status, of("b1").first_run), (CoordStatus::Open, 1));
+    assert_eq!(of("b9").status, CoordStatus::New);
+}
+
+#[test]
+fn an_unloaded_source_fixes_nothing_and_accepted_keeps_who_and_why() {
+    let m = Model::open(":memory:").unwrap();
+    m.coord_save_test(&test_of("mech", "struct")).unwrap();
+    let elems = crossing(2);
+    run(&m, &elems);
+    let pair = ("mech/duct".to_string(), "struct/b0".to_string());
+    assert!(m.coord_accept("t", std::slice::from_ref(&pair), true, "ann", "").is_err());
+    assert_eq!(m.coord_accept("t", std::slice::from_ref(&pair), true, "ann", "sleeve on site").unwrap(), 1);
+    let only: BTreeSet<String> = ["mech".to_string()].into();
+    let sum = m.coord_store("t", vec![], &only).unwrap();
+    assert_eq!((sum.fixed, sum.unchecked), (0, 2));
+    let sum = run(&m, &elems);
+    assert_eq!((sum.accepted, sum.open), (1, 1));
+    let c = &m.coord_clashes("t").unwrap()[0];
+    assert_eq!((c.status, c.by.as_str(), c.why.as_str()), (CoordStatus::Accepted, "ann", "sleeve on site"));
+}
+
+#[test]
+fn many_hits_of_one_element_are_one_group() {
+    let m = Model::open(":memory:").unwrap();
+    m.coord_save_test(&test_of("mech", "struct")).unwrap();
+    run(&m, &crossing(40));
+    let all = m.coord_clashes("t").unwrap();
+    assert_eq!(all.len(), 40);
+    for by in [GroupBy::Element, GroupBy::Level, GroupBy::System] {
+        let g = coord_groups(&all, by);
+        assert_eq!((g.len(), g[0].items.len(), g[0].new), (1, 40, 40), "{by:?}");
+    }
+    assert_eq!(coord_groups(&all, GroupBy::Element)[0].key, "element:mech/duct");
+}
+
+#[test]
+fn clearance_takes_a_gap_and_touching_is_not_a_clash() {
+    let a = boxed("mech", "p", "pipe", [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
+    let near = boxed("struct", "w", "wall", [1.03, 0.0, 0.0], [2.0, 1.0, 1.0]);
+    let touch = boxed("struct", "t", "wall", [0.0, 1.0, 0.0], [1.0, 2.0, 1.0]);
+    let elems = [a, near, touch];
+    let mut t = test_of("mech", "struct");
+    assert!(coord_find(&t, &elems, &go).unwrap().is_empty());
+    t.rules.clearance = 0.05;
+    let hits = coord_find(&t, &elems, &go).unwrap();
+    let w = hits.iter().find(|h| h.b.id == "w").unwrap();
+    assert!((w.gap - 0.03).abs() < 1e-9, "{}", w.gap);
+    assert!(hits.iter().any(|h| h.b.id == "t" && h.gap == 0.0));
+    t.rules.clearance = 0.02;
+    assert!(coord_find(&t, &elems, &go).unwrap().iter().all(|h| h.b.id != "w"));
+}
+
+#[test]
+fn rules_leave_out_pairs_and_cancel_returns_no_part_result() {
+    let elems = crossing(5);
+    let mut t = test_of("mech", "struct");
+    assert_eq!(coord_find(&t, &elems, &go).unwrap().len(), 5);
+    t.rules.ignore_kinds = vec![("beam".into(), "duct".into())];
+    assert!(coord_find(&t, &elems, &go).unwrap().is_empty());
+    t.rules.ignore_kinds.clear();
+    t.rules.ignore_under = 0.3;
+    assert!(coord_find(&t, &elems, &go).unwrap().is_empty());
+    t.rules.ignore_under = 0.0;
+    assert!(matches!(coord_find(&t, &elems, &|_, _| false), Err(Error::Cancelled)));
+}
+
+#[test]
+fn a_group_makes_one_issue_with_its_view_and_elements() {
+    let m = Model::open(":memory:").unwrap();
+    m.coord_save_test(&test_of("mech", "struct")).unwrap();
+    run(&m, &crossing(3));
+    let all = m.coord_clashes("t").unwrap();
+    let g = &coord_groups(&all, GroupBy::Element)[0];
+    let id = m.coord_issue("t", g, &all, "duct through beams", "ann").unwrap();
+    assert_eq!(m.coord_issue("t", g, &all, "again", "ann").unwrap(), id);
+    let topic = m.topic_get(id).unwrap();
+    assert_eq!(topic.elements.len(), 4);
+    assert_eq!(topic.viewpoint.unwrap().clip.len(), 6);
+}

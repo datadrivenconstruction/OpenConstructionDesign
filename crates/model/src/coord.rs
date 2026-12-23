@@ -1,0 +1,697 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Coordination of several models: clash tests between sets of elements from any source (the
+//! project itself or a linked model), saved with their rules and rerun after a revision. A clash is
+//! named by the two elements (source and the element's own id), so it keeps its status while the
+//! geometry changes. Sources are only read. The two tables appear on first use; runs and statuses
+//! are check data and are not written to the edit journal.
+
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet};
+
+use ddc_geom::math::v3;
+use ddc_geom::mep::clash::{Aabb, Bvh};
+use rusqlite::{params, OptionalExtension};
+use serde::{Deserialize, Serialize};
+
+use crate::links::{clash_deep, Body};
+use crate::{ClipPlane, Error, Model, Orbit, Topic, TopicElem, Viewpoint};
+
+type P3 = [f64; 3];
+
+/// The source key of the project's own elements.
+pub const HOST: &str = "";
+/// Surfaces nearer than this only touch, m.
+const CONTACT: f64 = 0.001;
+/// Candidate pairs between two looks at `progress`.
+const LOOK: usize = 64;
+
+/// One element of one source, in project coordinates.
+#[derive(Clone, Debug, Default)]
+pub struct CoordElem {
+    /// [`HOST`] or the name of the linked model.
+    pub source: String,
+    /// The element's id in its source file (its GlobalId), else `kind#number`.
+    pub id: String,
+    pub kind: String,
+    pub level: String,
+    /// Building service system, empty for anything else.
+    pub system: String,
+    pub body: Body,
+}
+
+/// One side of a test. An empty list takes everything.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CoordSet {
+    pub sources: Vec<String>,
+    pub kinds: Vec<String>,
+}
+
+impl CoordSet {
+    fn takes(&self, e: &CoordElem) -> bool {
+        (self.sources.is_empty() || self.sources.contains(&e.source))
+            && (self.kinds.is_empty() || self.kinds.contains(&e.kind))
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CoordRules {
+    /// An overlap no deeper than this is not a clash, m.
+    pub tolerance: f64,
+    /// Required gap, m; 0 checks intersections only.
+    pub clearance: f64,
+    /// Also check two elements of one source against each other.
+    pub within_source: bool,
+    /// Pairs of kinds that are never reported.
+    pub ignore_kinds: Vec<(String, String)>,
+    /// Intersections whose overlap box has a side shorter than this are ignored, m.
+    pub ignore_under: f64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CoordTest {
+    pub name: String,
+    pub a: CoordSet,
+    pub b: CoordSet,
+    pub rules: CoordRules,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CoordRef {
+    pub source: String,
+    pub id: String,
+    pub kind: String,
+    pub level: String,
+    pub system: String,
+}
+
+impl CoordRef {
+    fn of(e: &CoordElem) -> Self {
+        CoordRef {
+            source: e.source.clone(),
+            id: e.id.clone(),
+            kind: e.kind.clone(),
+            level: e.level.clone(),
+            system: e.system.clone(),
+        }
+    }
+
+    /// Identity of the element across runs and revisions.
+    pub fn key(&self) -> String {
+        format!("{}/{}", self.source, self.id)
+    }
+}
+
+/// A pair found by a run; `a` has the lower key.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoordHit {
+    pub a: CoordRef,
+    pub b: CoordRef,
+    /// Box of the overlap, or of the two nearest points for a clearance.
+    pub lo: P3,
+    pub hi: P3,
+    /// 0 for an intersection, else the free distance, m.
+    pub gap: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CoordStatus {
+    /// First seen in the last run.
+    #[default]
+    New,
+    /// Seen before and still there (or back again).
+    Open,
+    Fixed,
+    Accepted,
+}
+
+impl CoordStatus {
+    pub fn name(self) -> &'static str {
+        match self {
+            CoordStatus::New => "new",
+            CoordStatus::Open => "open",
+            CoordStatus::Fixed => "fixed",
+            CoordStatus::Accepted => "accepted",
+        }
+    }
+}
+
+/// A stored clash.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CoordClash {
+    pub a: CoordRef,
+    pub b: CoordRef,
+    pub status: CoordStatus,
+    /// Who accepted it and why.
+    pub by: String,
+    pub why: String,
+    pub lo: P3,
+    pub hi: P3,
+    pub gap: f64,
+    pub first_run: i64,
+    pub last_run: i64,
+}
+
+impl CoordClash {
+    pub fn live(&self) -> bool {
+        matches!(self.status, CoordStatus::New | CoordStatus::Open)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CoordRun {
+    pub run: i64,
+    pub new: usize,
+    pub open: usize,
+    pub fixed: usize,
+    pub accepted: usize,
+    /// Stored clashes left as they were because a source of theirs was not loaded.
+    pub unchecked: usize,
+}
+
+// ---- geometry ----
+
+fn sub(a: P3, b: P3) -> P3 {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn dot(a: P3, b: P3) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn along(a: P3, d: P3, t: f64) -> P3 {
+    [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t]
+}
+
+fn bounds(b: &Body) -> Option<(P3, P3)> {
+    let mut it = b.tri.iter().flatten().filter_map(|&i| b.pos.get(i as usize));
+    let first = *it.next()?;
+    Some(it.fold((first, first), |(lo, hi), p| {
+        (
+            std::array::from_fn(|k| lo[k].min(p[k])),
+            std::array::from_fn(|k| hi[k].max(p[k])),
+        )
+    }))
+}
+
+/// Nearest points of two segments.
+fn seg_seg(p1: P3, q1: P3, p2: P3, q2: P3) -> (P3, P3) {
+    let (d1, d2, r) = (sub(q1, p1), sub(q2, p2), sub(p1, p2));
+    let (a, e, f) = (dot(d1, d1), dot(d2, d2), dot(d2, r));
+    let (mut s, t);
+    if a <= 1e-18 && e <= 1e-18 {
+        return (p1, p2);
+    }
+    if a <= 1e-18 {
+        s = 0.0;
+        t = (f / e).clamp(0.0, 1.0);
+    } else {
+        let c = dot(d1, r);
+        if e <= 1e-18 {
+            t = 0.0;
+            s = (-c / a).clamp(0.0, 1.0);
+        } else {
+            let b = dot(d1, d2);
+            let den = a * e - b * b;
+            s = if den > 1e-12 * a * e { ((b * f - c * e) / den).clamp(0.0, 1.0) } else { 0.0 };
+            let raw = (b * s + f) / e;
+            t = raw.clamp(0.0, 1.0);
+            if raw != t {
+                s = ((b * t - c) / a).clamp(0.0, 1.0);
+            }
+        }
+    }
+    (along(p1, d1, s), along(p2, d2, t))
+}
+
+/// The foot of `p` on the triangle's plane, when it falls inside the triangle.
+fn foot(p: P3, t: &[P3; 3]) -> Option<P3> {
+    let (e1, e2, w) = (sub(t[1], t[0]), sub(t[2], t[0]), sub(p, t[0]));
+    let (a, b, c) = (dot(e1, e1), dot(e1, e2), dot(e2, e2));
+    let (d, e) = (dot(w, e1), dot(w, e2));
+    let den = a * c - b * b;
+    if den <= 1e-18 {
+        return None;
+    }
+    let (u, v) = ((c * d - b * e) / den, (a * e - b * d) / den);
+    (u >= 0.0 && v >= 0.0 && u + v <= 1.0).then(|| along(along(t[0], e1, u), e2, v))
+}
+
+/// The nearest points of two meshes that do not cross, if nearer than `within`.
+fn nearest(a: &Body, b: &Body, within: f64) -> Option<(f64, P3, P3)> {
+    let close = |body: &Body, other: (P3, P3)| -> Vec<[P3; 3]> {
+        body.tris()
+            .filter(|t| {
+                (0..3).all(|k| {
+                    let lo = t[0][k].min(t[1][k]).min(t[2][k]);
+                    let hi = t[0][k].max(t[1][k]).max(t[2][k]);
+                    lo <= other.1[k] + within && hi >= other.0[k] - within
+                })
+            })
+            .collect()
+    };
+    let (ta, tb) = (close(a, bounds(b)?), close(b, bounds(a)?));
+    let mut best: Option<(f64, P3, P3)> = None;
+    let mut keep = |p: P3, q: P3| {
+        let d = dot(sub(p, q), sub(p, q)).sqrt();
+        if d < within && best.is_none_or(|x| d < x.0) {
+            best = Some((d, p, q));
+        }
+    };
+    for x in &ta {
+        for y in &tb {
+            for i in 0..3 {
+                for j in 0..3 {
+                    let (p, q) = seg_seg(x[i], x[(i + 1) % 3], y[j], y[(j + 1) % 3]);
+                    keep(p, q);
+                }
+                if let Some(q) = foot(x[i], y) {
+                    keep(x[i], q);
+                }
+                if let Some(p) = foot(y[i], x) {
+                    keep(p, y[i]);
+                }
+            }
+        }
+    }
+    best
+}
+
+/// All clashes of `test` among `elems`, ordered by the pair. `progress(done, total)` returning
+/// `false` stops with [`Error::Cancelled`], so a part result is never merged.
+pub fn coord_find(
+    test: &CoordTest,
+    elems: &[CoordElem],
+    progress: &dyn Fn(usize, usize) -> bool,
+) -> Result<Vec<CoordHit>, Error> {
+    let r = &test.rules;
+    if ![r.tolerance, r.clearance, r.ignore_under].iter().all(|v| v.is_finite() && *v >= 0.0) {
+        return Err(Error::Invalid("coordination: distances must be 0 or more".into()));
+    }
+    let boxes: Vec<Option<(P3, P3)>> = elems.iter().map(|e| bounds(&e.body)).collect();
+    let side = |s: &CoordSet| -> Vec<usize> {
+        (0..elems.len()).filter(|&i| boxes[i].is_some() && s.takes(&elems[i])).collect()
+    };
+    let (a, b) = (side(&test.a), side(&test.b));
+    let grow = r.clearance;
+    let aabb = |i: usize, g: f64| {
+        let (lo, hi) = boxes[i].unwrap_or_default();
+        Aabb { min: v3(lo[0] - g, lo[1] - g, lo[2] - g), max: v3(hi[0] + g, hi[1] + g, hi[2] + g) }
+    };
+    let tree = Bvh::build(&b.iter().map(|&i| aabb(i, grow)).collect::<Vec<_>>());
+    let ignored: HashSet<(&str, &str)> = r
+        .ignore_kinds
+        .iter()
+        .flat_map(|(x, y)| [(x.as_str(), y.as_str()), (y.as_str(), x.as_str())])
+        .collect();
+    let contact = r.tolerance.max(CONTACT);
+    // a source may give one element in several bodies: they are one clash
+    let mut found: BTreeMap<(String, String), CoordHit> = BTreeMap::new();
+    let mut seen: HashSet<(usize, usize)> = HashSet::new();
+    let (mut cand, mut looked) = (vec![], 0usize);
+    for (n, &i) in a.iter().enumerate() {
+        if !progress(n, a.len()) || ddc_geom::cancel::requested() {
+            return Err(Error::Cancelled);
+        }
+        cand.clear();
+        tree.query(&aabb(i, 0.0), &mut cand);
+        cand.sort_unstable();
+        for &c in &cand {
+            let j = b[c];
+            looked += 1;
+            if looked % LOOK == 0 && !progress(n, a.len()) {
+                return Err(Error::Cancelled);
+            }
+            let (x, y) = (&elems[i], &elems[j]);
+            if (x.source == y.source && (x.id == y.id || !r.within_source))
+                || ignored.contains(&(x.kind.as_str(), y.kind.as_str()))
+                || !seen.insert((i.min(j), i.max(j)))
+            {
+                continue;
+            }
+            let (one, two) = (std::slice::from_ref(&x.body), std::slice::from_ref(&y.body));
+            let (lo, hi, gap) = match clash_deep(one, two, contact, 1).first() {
+                Some(h) => {
+                    if (0..3).any(|k| h.max[k] - h.min[k] < r.ignore_under) {
+                        continue;
+                    }
+                    (h.min, h.max, 0.0)
+                }
+                None => {
+                    let Some((d, p, q)) = (r.clearance > 0.0).then(|| nearest(&x.body, &y.body, r.clearance)).flatten()
+                    else {
+                        continue;
+                    };
+                    (std::array::from_fn(|k| p[k].min(q[k])), std::array::from_fn(|k| p[k].max(q[k])), d)
+                }
+            };
+            let (mut p, mut q) = (CoordRef::of(x), CoordRef::of(y));
+            if q.key() < p.key() {
+                std::mem::swap(&mut p, &mut q);
+            }
+            found
+                .entry((p.key(), q.key()))
+                .and_modify(|h| {
+                    h.lo = std::array::from_fn(|k| h.lo[k].min(lo[k]));
+                    h.hi = std::array::from_fn(|k| h.hi[k].max(hi[k]));
+                    h.gap = h.gap.min(gap);
+                })
+                .or_insert(CoordHit { a: p, b: q, lo, hi, gap });
+        }
+    }
+    progress(a.len(), a.len());
+    Ok(found.into_values().collect())
+}
+
+/// The stored clashes after a run. A pair that is gone becomes "fixed" only when both its sources
+/// were loaded; "accepted" stays with its author and reason whether the pair is there or not.
+pub fn coord_merge(
+    before: Vec<CoordClash>,
+    hits: Vec<CoordHit>,
+    run: i64,
+    loaded: &BTreeSet<String>,
+) -> (Vec<CoordClash>, CoordRun) {
+    let mut old: BTreeMap<(String, String), CoordClash> =
+        before.into_iter().map(|c| ((c.a.key(), c.b.key()), c)).collect();
+    let mut sum = CoordRun { run, ..CoordRun::default() };
+    let mut out = vec![];
+    for h in hits {
+        let prev = old.remove(&(h.a.key(), h.b.key()));
+        let status = match prev.as_ref().map(|p| p.status) {
+            None => CoordStatus::New,
+            Some(CoordStatus::Accepted) => CoordStatus::Accepted,
+            Some(_) => CoordStatus::Open,
+        };
+        match status {
+            CoordStatus::New => sum.new += 1,
+            CoordStatus::Accepted => sum.accepted += 1,
+            _ => sum.open += 1,
+        }
+        let p = prev.unwrap_or_default();
+        out.push(CoordClash {
+            status,
+            by: p.by,
+            why: p.why,
+            first_run: if status == CoordStatus::New { run } else { p.first_run },
+            last_run: run,
+            a: h.a,
+            b: h.b,
+            lo: h.lo,
+            hi: h.hi,
+            gap: h.gap,
+        });
+    }
+    for (_, mut c) in old {
+        if !loaded.contains(&c.a.source) || !loaded.contains(&c.b.source) {
+            sum.unchecked += 1;
+        } else if c.status == CoordStatus::Accepted {
+            sum.accepted += 1;
+        } else {
+            if c.status != CoordStatus::Fixed {
+                sum.fixed += 1;
+                c.last_run = run;
+            }
+            c.status = CoordStatus::Fixed;
+        }
+        out.push(c);
+    }
+    out.sort_by_cached_key(|c| (c.a.key(), c.b.key()));
+    (out, sum)
+}
+
+// ---- grouping ----
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GroupBy {
+    /// The element most clashes share: one duct through forty beams is one issue.
+    #[default]
+    Element,
+    /// Level and the two kinds.
+    Level,
+    /// The two systems (the kind for anything without one).
+    System,
+}
+
+impl GroupBy {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "element" => Some(GroupBy::Element),
+            "level" => Some(GroupBy::Level),
+            "system" => Some(GroupBy::System),
+            _ => None,
+        }
+    }
+}
+
+/// Clashes to be solved together.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CoordGroup {
+    /// Stable across runs: the shared element, or the level and kinds, or the systems.
+    pub key: String,
+    /// Positions in the input list.
+    pub items: Vec<usize>,
+    pub lo: P3,
+    pub hi: P3,
+    /// Clashes of the group seen for the first time.
+    pub new: usize,
+}
+
+fn group_of(key: String, items: Vec<usize>, all: &[CoordClash]) -> CoordGroup {
+    let (mut lo, mut hi, mut new) = ([f64::MAX; 3], [f64::MIN; 3], 0);
+    for &i in &items {
+        lo = std::array::from_fn(|k| lo[k].min(all[i].lo[k]));
+        hi = std::array::from_fn(|k| hi[k].max(all[i].hi[k]));
+        new += usize::from(all[i].status == CoordStatus::New);
+    }
+    CoordGroup { key, items, lo, hi, new }
+}
+
+/// Groups of the new and open clashes, largest first; each clash is in exactly one group.
+pub fn coord_groups(all: &[CoordClash], by: GroupBy) -> Vec<CoordGroup> {
+    let live = (0..all.len()).filter(|&i| all[i].live());
+    let mut out: Vec<CoordGroup> = match by {
+        GroupBy::Element => by_element(all),
+        GroupBy::Level | GroupBy::System => {
+            let mut map: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+            for i in live {
+                let c = &all[i];
+                let name = |r: &CoordRef| {
+                    if by == GroupBy::System && !r.system.is_empty() { r.system.clone() } else { r.kind.clone() }
+                };
+                let (mut x, mut y) = (name(&c.a), name(&c.b));
+                if y < x {
+                    std::mem::swap(&mut x, &mut y);
+                }
+                let key = if by == GroupBy::Level {
+                    let level = if c.a.level.is_empty() { &c.b.level } else { &c.a.level };
+                    format!("level:{level}|{x}|{y}")
+                } else {
+                    format!("system:{x}|{y}")
+                };
+                map.entry(key).or_default().push(i);
+            }
+            map.into_iter().map(|(k, v)| group_of(k, v, all)).collect()
+        }
+    };
+    out.sort_by(|p, q| q.items.len().cmp(&p.items.len()).then_with(|| p.key.cmp(&q.key)));
+    out
+}
+
+/// Greedy cover: take the element with the most clashes not yet grouped, until none is left.
+fn by_element(all: &[CoordClash]) -> Vec<CoordGroup> {
+    let mut of: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, c) in all.iter().enumerate().filter(|(_, c)| c.live()) {
+        of.entry(c.a.key()).or_default().push(i);
+        of.entry(c.b.key()).or_default().push(i);
+    }
+    // ties go to the lower key, so the same list gives the same groups
+    let mut heap: BinaryHeap<(usize, std::cmp::Reverse<&String>)> =
+        of.iter().map(|(k, v)| (v.len(), std::cmp::Reverse(k))).collect();
+    let mut done = vec![false; all.len()];
+    let mut out = vec![];
+    while let Some((said, std::cmp::Reverse(key))) = heap.pop() {
+        let items: Vec<usize> = of[key].iter().copied().filter(|&i| !done[i]).collect();
+        if items.len() < said {
+            if !items.is_empty() {
+                heap.push((items.len(), std::cmp::Reverse(key)));
+            }
+            continue;
+        }
+        for &i in &items {
+            done[i] = true;
+        }
+        out.push(group_of(format!("element:{key}"), items, all));
+    }
+    out
+}
+
+/// Camera and six section planes around a box, `margin` metres outside it.
+pub fn coord_view(lo: P3, hi: P3, margin: f64) -> Viewpoint {
+    let lo: P3 = std::array::from_fn(|k| lo[k] - margin);
+    let hi: P3 = std::array::from_fn(|k| hi[k] + margin);
+    let target: P3 = std::array::from_fn(|k| (lo[k] + hi[k]) / 2.0);
+    let size = dot(sub(hi, lo), sub(hi, lo)).sqrt();
+    let mut v = Viewpoint::from_orbit(&Orbit {
+        target,
+        yaw: -std::f64::consts::FRAC_PI_4,
+        pitch: std::f64::consts::FRAC_PI_6,
+        distance: (size * 1.5).max(2.0),
+        fov_y: std::f64::consts::FRAC_PI_4,
+        ortho: false,
+    });
+    for k in 0..3 {
+        for (at, sign) in [(lo, -1.0), (hi, 1.0)] {
+            let mut p = target;
+            p[k] = at[k];
+            let mut dir = [0.0; 3];
+            dir[k] = sign;
+            v.clip.push(ClipPlane { at: p, dir });
+        }
+    }
+    v
+}
+
+// ---- stored tests ----
+
+const DDL: &str = "CREATE TABLE IF NOT EXISTS coord_test(name TEXT PRIMARY KEY, def TEXT NOT NULL, \
+    run INTEGER NOT NULL DEFAULT 0); \
+    CREATE TABLE IF NOT EXISTS coord_clash(test TEXT NOT NULL, ka TEXT NOT NULL, kb TEXT NOT NULL, \
+    data TEXT NOT NULL, PRIMARY KEY(test, ka, kb));";
+
+impl Model {
+    fn coord_tables(&self) -> Result<(), Error> {
+        self.sql().execute_batch(DDL)?;
+        Ok(())
+    }
+
+    /// Adds a test or replaces the rules of the one with this name; stored clashes stay.
+    pub fn coord_save_test(&self, t: &CoordTest) -> Result<(), Error> {
+        if t.name.trim().is_empty() {
+            return Err(Error::Invalid("coordination: the test needs a name".into()));
+        }
+        self.coord_tables()?;
+        self.sql().execute(
+            "INSERT INTO coord_test(name, def) VALUES (?1, ?2) ON CONFLICT(name) DO UPDATE SET def=?2",
+            params![t.name, serde_json::to_string(t)?],
+        )?;
+        Ok(())
+    }
+
+    pub fn coord_tests(&self) -> Result<Vec<CoordTest>, Error> {
+        self.coord_tables()?;
+        let mut st = self.sql().prepare("SELECT def FROM coord_test ORDER BY name")?;
+        let rows = st.query_map([], |r| r.get::<_, String>(0))?;
+        rows.map(|d| Ok(serde_json::from_str(&d?)?)).collect()
+    }
+
+    pub fn coord_delete_test(&self, name: &str) -> Result<(), Error> {
+        self.coord_tables()?;
+        self.sql().execute("DELETE FROM coord_clash WHERE test=?1", [name])?;
+        self.sql().execute("DELETE FROM coord_test WHERE name=?1", [name])?;
+        Ok(())
+    }
+
+    pub fn coord_clashes(&self, test: &str) -> Result<Vec<CoordClash>, Error> {
+        self.coord_tables()?;
+        let mut st = self.sql().prepare("SELECT data FROM coord_clash WHERE test=?1 ORDER BY ka, kb")?;
+        let rows = st.query_map([test], |r| r.get::<_, String>(0))?;
+        rows.map(|d| Ok(serde_json::from_str(&d?)?)).collect()
+    }
+
+    fn coord_put(&self, test: &str, c: &CoordClash) -> Result<(), Error> {
+        self.sql()
+            .prepare_cached("INSERT OR REPLACE INTO coord_clash(test, ka, kb, data) VALUES (?1,?2,?3,?4)")?
+            .execute(params![test, c.a.key(), c.b.key(), serde_json::to_string(c)?])?;
+        Ok(())
+    }
+
+    /// Merges the hits of a run of `test` with what is stored; `loaded` names the sources that
+    /// were read for it.
+    pub fn coord_store(&self, test: &str, hits: Vec<CoordHit>, loaded: &BTreeSet<String>) -> Result<CoordRun, Error> {
+        let before = self.coord_clashes(test)?;
+        let run: Option<i64> = self
+            .sql()
+            .query_row("SELECT run FROM coord_test WHERE name=?1", [test], |r| r.get(0))
+            .optional()?;
+        let Some(run) = run else {
+            return Err(Error::Invalid(format!("coordination: no test '{test}'")));
+        };
+        let (all, sum) = coord_merge(before, hits, run + 1, loaded);
+        let tx = self.sql().unchecked_transaction()?;
+        for c in &all {
+            self.coord_put(test, c)?;
+        }
+        self.sql().execute("UPDATE coord_test SET run=?2 WHERE name=?1", params![test, sum.run])?;
+        tx.commit()?;
+        Ok(sum)
+    }
+
+    /// Accepts (`why` is required) or reopens the clashes with these pair keys. Returns how many.
+    pub fn coord_accept(
+        &self,
+        test: &str,
+        pairs: &[(String, String)],
+        accept: bool,
+        by: &str,
+        why: &str,
+    ) -> Result<usize, Error> {
+        if accept && (by.trim().is_empty() || why.trim().is_empty()) {
+            return Err(Error::Invalid("coordination: accepting needs who and why".into()));
+        }
+        let want: HashSet<&(String, String)> = pairs.iter().collect();
+        let mut n = 0;
+        let all = self.coord_clashes(test)?;
+        let tx = self.sql().unchecked_transaction()?;
+        for mut c in all {
+            if !want.contains(&(c.a.key(), c.b.key())) || c.status == CoordStatus::Fixed {
+                continue;
+            }
+            c.status = if accept { CoordStatus::Accepted } else { CoordStatus::Open };
+            c.by = if accept { by.trim().to_string() } else { String::new() };
+            c.why = if accept { why.trim().to_string() } else { String::new() };
+            self.coord_put(test, &c)?;
+            n += 1;
+        }
+        tx.commit()?;
+        Ok(n)
+    }
+
+    /// The issue of a group, with its view and both elements of every pair; the same group asked
+    /// again gives the same issue.
+    pub fn coord_issue(
+        &self,
+        test: &str,
+        group: &CoordGroup,
+        all: &[CoordClash],
+        title: &str,
+        author: &str,
+    ) -> Result<i64, Error> {
+        let key = format!("{test}/{}", group.key);
+        if let Some(id) = self.topic_by_source("clash", &key)? {
+            return Ok(id);
+        }
+        let mut seen = HashSet::new();
+        let mut elements = vec![];
+        for r in group.items.iter().filter_map(|&i| all.get(i)).flat_map(|c| [&c.a, &c.b]) {
+            if seen.insert(r.key()) && !r.id.contains('#') {
+                elements.push(TopicElem::external(&r.id));
+            }
+        }
+        self.topic_add(&Topic {
+            title: title.to_string(),
+            author: author.to_string(),
+            source: "clash".into(),
+            source_key: key,
+            viewpoint: Some(coord_view(group.lo, group.hi, 0.5)),
+            elements,
+            ..Topic::default()
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;
