@@ -871,6 +871,8 @@ fn structure(key: &str, u: f32, v: f32) -> Option<f32> {
             let (fx, fy) = (gx - gx.floor() - 0.5, gy - gy.floor() - 0.5);
             0.3 + 0.7 * (1.0 - (fx * fx + fy * fy).sqrt() * 3.2).max(0.0)
         }
+        // a pane bends what it reflects in long waves, not by the grain of its tint
+        "glass" => 0.76 + 0.32 * (fbm(u, v, 2, 2, 61) - 0.5),
         _ => return None,
     })
 }
@@ -1283,13 +1285,7 @@ mod tests {
             let with = generate_with_height(key).unwrap();
             assert!(plain.chunks(4).zip(with.chunks(4)).all(|(a, b)| a[..3] == b[..3]), "{key} colour");
             let (lo, hi) = with.chunks(4).fold((255u8, 0u8), |(l, h), p| (l.min(p[3]), h.max(p[3])));
-            let steps = i32::from(hi) - i32::from(lo);
-            if key == "glass" {
-                // a float pane is flat: relief would bend what it reflects
-                assert!(steps < 20, "glass stays flat: {lo}..{hi}");
-            } else {
-                assert!(steps >= 20, "{key} has relief: {lo}..{hi}");
-            }
+            assert!(hi as i32 - lo as i32 >= 20, "{key} has relief: {lo}..{hi}");
         }
         let l = TexLayer::look("brick", [0xA8, 0x5C, 0x46], 0.6, 0.85, 0.0).unwrap();
         assert!(l.rgba.chunks(4).any(|p| p[3] != 255));
