@@ -47,10 +47,5 @@
  "deliver.toast.show": "显示",
  "deliver.job.ifc": "正在写入 IFC 文件",
  "deliver.card.after": "应用后写入以下文件",
- "deliver.card.folder": "至 {dir}",
- "deliver.busy": "文件未写出：另一项交付仍在进行。结束后请打开“文件 > 交付”。",
- "deliver.busy_apply": "未应用：另一项交付仍在进行。结束后请再次应用。",
- "deliver.card.exists": "{name} 已存在：保留原文件，新文件使用未占用的名称",
- "deliver.card.replace": "替换 {name}",
- "deliver.done.undo_keeps": "撤销不会删除这些文件。"
+ "deliver.card.folder": "至 {dir}"
 }

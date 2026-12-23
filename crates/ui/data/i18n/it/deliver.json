@@ -47,10 +47,5 @@
  "deliver.toast.show": "Mostra",
  "deliver.job.ifc": "Scrittura del file IFC",
  "deliver.card.after": "Dopo Applica, scrivi questi file",
- "deliver.card.folder": "in {dir}",
- "deliver.busy": "File non scritti: un’altra consegna è ancora in corso. Apri File > Consegna quando termina.",
- "deliver.busy_apply": "Non applicato: un’altra consegna è ancora in corso. Applica di nuovo quando termina.",
- "deliver.card.exists": "{name} esiste: viene conservato, il nuovo file riceve un nome libero",
- "deliver.card.replace": "Sostituisci {name}",
- "deliver.done.undo_keeps": "Annulla non elimina questi file."
+ "deliver.card.folder": "in {dir}"
 }
