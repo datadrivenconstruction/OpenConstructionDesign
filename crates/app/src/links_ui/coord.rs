@@ -310,5 +310,7 @@ pub fn apply(ed: &mut crate::editor::Editor, c: Cmd) -> Result<(), String> {
     ed.apply_remark(rec).map_err(|e| e.to_string())
 }
 
+pub mod window;
+
 #[cfg(test)]
 mod tests;

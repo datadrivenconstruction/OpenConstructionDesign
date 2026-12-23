@@ -522,7 +522,7 @@ impl GroupBy {
 }
 
 /// Clashes to be solved together.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct CoordGroup {
     /// Stable across runs: the shared element, or the level and kinds, or the systems.
     pub key: String,
