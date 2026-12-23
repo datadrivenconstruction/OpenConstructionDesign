@@ -1049,12 +1049,18 @@ fn picture_of_a_layered_wall_with_a_door_cut() {
             _ => bands.push((y, 1, c)),
         }
     }
-    let inks = [0.2, 0.05, -0.2].map(|y| ink(&img.rgba, 1.0, y));
-    assert!(strong(&img.rgba, 1.0), "ink of face, layer line, face: {inks:?}\ncolumn {bands:?}");
+    // the hatch runs up to both faces and would count as background or ink there: the lines
+    // are measured on the same picture without it
+    let lines: Vec<_> = scene.cut_lines.iter().filter(|l| l.step == [0.0; 3]).copied().collect();
+    assert!(lines.len() < scene.cut_lines.len(), "a hatch");
+    scene.cut_lines = Arc::new(lines);
+    let bare = render_rgba(&scene, &cam, (900, 900), &look).unwrap();
+    let inks = [0.2, 0.05, -0.2].map(|y| ink(&bare.rgba, 1.0, y));
+    assert!(strong(&bare.rgba, 1.0), "ink of face, layer line, face: {inks:?}\ncolumn with the hatch {bands:?}");
     // unbroken from the end of the wall up to the door
     for k in 1..=28 {
         let x = k as f32 * 0.05;
-        assert!(strong(&img.rgba, x), "the contour breaks at x = {x}");
+        assert!(strong(&bare.rgba, x), "the contour breaks at x = {x}: {:?}", [0.2, 0.05, -0.2].map(|y| ink(&bare.rgba, x, y)));
     }
     let fills: std::collections::HashSet<[u8; 3]> = (0..900)
         .map(|y| {
