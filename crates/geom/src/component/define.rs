@@ -86,6 +86,49 @@ pub struct VaryDef {
     pub scale: Vec<String>,
     pub twist: Option<String>,
     pub upright: bool,
+    /// Turns about an axis in place of a path.
+    pub helix: Option<Box<HelixDef>>,
+}
+
+/// A helical sweep (`sweep::Helix`), formulas as text.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HelixDef {
+    pub pitch: String,
+    pub z: [String; 2],
+    pub core: Option<String>,
+    pub starts: Option<String>,
+    pub left: bool,
+    pub taper: Option<String>,
+    pub runout: Vec<String>,
+    pub clear: Option<String>,
+    pub dir: Axis,
+    pub axis: [String; 2],
+}
+
+impl HelixDef {
+    fn clauses(&self) -> String {
+        let mut l = format!(" helix({}) z({})", self.pitch.trim(), flat(&self.z));
+        for (w, v) in [("core", &self.core), ("starts", &self.starts), ("taper", &self.taper), ("clear", &self.clear)] {
+            if let Some(v) = v {
+                l.push_str(&format!(" {w}({})", v.trim()));
+            }
+        }
+        if !self.runout.is_empty() {
+            l.push_str(&format!(" runout({})", flat(&self.runout)));
+        }
+        if self.left {
+            l.push_str(" left");
+        }
+        l.push_str(dir_clause(self.dir));
+        if self.axis.iter().any(|a| a.trim() != "0") {
+            l.push_str(&format!(" axis({})", flat(&self.axis)));
+        }
+        l
+    }
+    fn exprs(&self) -> impl Iterator<Item = &String> {
+        let all = std::iter::once(&self.pitch).chain(&self.z).chain(&self.axis).chain(&self.runout);
+        all.chain(&self.core).chain(&self.starts).chain(&self.taper).chain(&self.clear)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -566,11 +609,11 @@ impl FamilyDef {
             if f.shell.len() > 2 {
                 return Err(rej(format!("/forms/{i}/shell"), "invalid", "shell is a wall or [wall, floor]; floor 0 opens both ends"));
             }
-            if let FormShape::Sweep { path, more, .. } = &f.shape {
+            if let FormShape::Sweep { path, vary, more, .. } = &f.shape {
                 if let Some(c) = more.curve.as_deref().filter(|c| !matches!(c.trim(), "line" | "arc" | "spline")) {
                     return Err(rej(format!("/forms/{i}/curve"), "invalid", format!("curve '{c}': use line, arc or spline")));
                 }
-                if path.is_empty() == more.coil.is_empty() {
+                if vary.helix.is_none() && path.is_empty() == more.coil.is_empty() {
                     let m = "a sweep follows path points or a coil [radius, pitch, turns], one of the two";
                     return Err(rej(format!("/forms/{i}/path"), "invalid", m));
                 }
@@ -982,8 +1025,10 @@ impl FormDef {
                 let list = |v: &[String]| v.iter().map(|x| x.trim()).collect::<Vec<_>>().join(", ");
                 let mut l = format!("sweep {} {}", self.name, profile.text());
                 vary.more.iter().for_each(|p| l.push_str(&format!(" {}", p.text())));
-                if !path.is_empty() {
-                    l.push_str(&format!(" path({})", flat(path)));
+                match &vary.helix {
+                    Some(h) => l.push_str(&h.clauses()),
+                    None if !path.is_empty() => l.push_str(&format!(" path({})", flat(path))),
+                    None => {}
                 }
                 for (w, v) in [("at", &vary.at), ("scale", &vary.scale)] {
                     if !v.is_empty() {
@@ -1116,6 +1161,7 @@ impl FormDef {
                 v.extend(vary.at.iter().chain(&vary.scale).chain(&vary.twist).map(|s| s.as_str()));
                 v.extend(path.iter().map(|s| s.as_str()));
                 v.extend(more.bulge.iter().chain(&more.coil).chain(more.up.iter().flatten()).map(|s| s.as_str()));
+                v.extend(vary.helix.iter().flat_map(|h| h.exprs()).map(|s| s.as_str()));
                 v
             }
             FormShape::Blend { bottom, top, from, to, .. } => {

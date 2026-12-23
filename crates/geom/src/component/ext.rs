@@ -1009,6 +1009,13 @@ fn append(b: &mut Built, c: &Built, name: &str, tf: &Tf, first: &mut bool) {
     }
     b.volume += c.volume;
     b.surface += c.surface;
+    b.helix |= c.helix;
+    for (body, msg) in &c.notes {
+        let n = (format!("{name}/{body}"), msg.clone());
+        if !b.notes.contains(&n) {
+            b.notes.push(n);
+        }
+    }
     let [lo, hi] = c.bbox;
     for x in [lo.x, hi.x] {
         for y in [lo.y, hi.y] {

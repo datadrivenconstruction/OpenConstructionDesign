@@ -27,6 +27,8 @@ use std::rc::Rc;
 
 #[path = "skin.rs"]
 mod skin;
+#[path = "helix.rs"]
+mod helix;
 #[path = "exact.rs"]
 mod exact;
 pub use exact::{Exact, Frame, Outline};
@@ -83,7 +85,9 @@ pub struct Built {
     pub parts: Vec<Part>,
     /// Plan lines: symbols and outlines of bodies with `plan` visibility.
     pub plan: Vec<(V2, V2)>,
-    /// (body, message): what the build changed to make it work, such as an edge size cut down.
+    /// A helix on a core is part of it: its ridges show at the fine level.
+    pub helix: bool,
+    /// (body, message): what the build changed or draws simpler than the family asks.
     pub notes: Vec<(String, String)>,
 }
 
@@ -128,6 +132,18 @@ impl Drop for NoteScope {
     fn drop(&mut self) {
         NOTES.with(|n| n.borrow_mut().1 -= 1);
     }
+}
+
+/// The build's notes and the "body: message" lines of its ridged bodies, as one list.
+fn all_notes(mut all: Vec<(String, String)>, said: Vec<String>) -> Vec<(String, String)> {
+    for s in said {
+        let (body, msg) = s.split_once(": ").unwrap_or(("", &s));
+        let x = (body.to_string(), msg.to_string());
+        if !all.contains(&x) {
+            all.push(x);
+        }
+    }
+    all
 }
 
 /// A size cut down by less than this is a rounding detail, not worth a note.
@@ -598,7 +614,42 @@ fn placed(m: &Mb, outline: &[(V2, V2)], tf: &Tf) -> (Mb, Vec<(V2, V2)>) {
 struct Copies<'r> {
     env: Cow<'r, Resolved>,
     body: Rc<(Mb, f64, Vec<(V2, V2)>)>,
+    /// Exact area of a helix.
+    skin: Option<f64>,
+    /// The plain body of a void drawn with its ridges, for a cut that is too much with them.
+    bare: Option<Rc<Mb>>,
+    /// A helix drawn without its ridges.
+    plain: bool,
+    note: Option<String>,
     tfs: Vec<Tf>,
+}
+
+fn helix_of(s: &Shape) -> Option<(&Profile, &super::sweep::Helix)> {
+    match s {
+        Shape::Sweep { profile, vary, .. } => vary.helix.as_deref().map(|h| (profile, h)),
+        _ => None,
+    }
+}
+
+/// A helical sweep and its plan; `plain`: without its ridges.
+fn turned(
+    (profile, hx): (&Profile, &super::sweep::Helix),
+    r: &Resolved,
+    lod: Lod,
+    plain: bool,
+    name: &str,
+) -> Result<(helix::Turned, Vec<(V2, V2)>), FamilyError> {
+    let x = helix::body(profile, hx, r, lod, plain, name)?;
+    let mut plan = vec![];
+    if hx.dir == Axis::Z {
+        let c = v2(num(&hx.axis[0], r, LENGTH, name)?, num(&hx.axis[1], r, LENGTH, name)?);
+        let n = lod.segments();
+        let ring: Vec<V2> = (0..n).map(|k| TAU * k as f64 / n as f64).map(|a| c + v2(a.cos(), a.sin()) * x.far).collect();
+        ring_edges(&ring, &mut plan);
+    } else {
+        bbox_rect(&x.m, &mut plan);
+    }
+    Ok((x, plan))
 }
 
 /// Lines of a symbol that turns, mirrors or repeats.
@@ -1034,6 +1085,10 @@ fn shape(
             th * p.area * p.centroid.x
         }
         Shape::Sweep { profile, path, bend, vary, edges, more } => {
+            if let Some(hx) = &vary.helix {
+                let (x, plan) = turned((profile, hx), r, lod, false, name)?;
+                return Ok((x.m, x.vol, plan));
+            }
             curved::build(&mut m, &mut plan, profile, path, bend.as_ref(), vary, edges.as_ref(), more.as_deref(), r, lod, name)?
         }
         Shape::Blend {
@@ -1483,6 +1538,11 @@ pub(super) enum Cut {
     Measure,
     /// `Measure`, and cut them out of the display mesh at medium and fine.
     Show,
+    /// `Show` with every helix as its plain rod.
+    Plain,
+    /// `Show` for a picture only: below the fine level a group with ridges is measured as drawn,
+    /// so it needs no fine boolean.
+    Screen,
 }
 
 /// `body` minus the voids `hits` (index into `cuts`, mesh), and the volume they took; voids
@@ -1522,7 +1582,12 @@ fn subtract(body: &Mb, hits: &[(usize, &Mb)], cuts: &[(Mb, Option<Mb>, [V3; 2], 
 fn welded(ms: &[&Mb]) -> Mesh {
     let mut out = Mesh::default();
     for m in ms {
-        let w = super::meshbody::MeshBody { pos: m.pos.clone(), tris: m.tris.clone() }.welded();
+        let own = super::meshbody::MeshBody { pos: m.pos.clone(), tris: m.tris.clone() };
+        let mut w = own.welded();
+        // a closed body finer than the weld (a small thread) would fold: it stays as it is
+        if w.pos.len() < own.pos.len() && own.closed() {
+            w = own;
+        }
         let base = out.positions.len() as u32;
         out.positions.extend(w.pos);
         out.triangles.extend(w.tris.iter().map(|t| t.map(|i| i + base)));
@@ -1648,14 +1713,23 @@ impl Family {
         self.build_in(r, lod, None, Cut::Show)
     }
 
+    /// `build_shown` for a picture only: its volume and area are not to be listed.
+    pub fn build_screen(&self, r: &Resolved, lod: Lod) -> Result<Built, FamilyError> {
+        self.build_in(r, lod, None, Cut::Screen)
+    }
+
     /// `build_lenient` with the voids cut out of the display mesh, as `build_shown`.
     pub fn build_lenient_shown(&self, r: &Resolved, lod: Lod) -> Result<(Built, Vec<Fault>), FamilyError> {
-        let first = match self.build_shown(r, lod) {
+        self.lenient(r, lod, Cut::Show)
+    }
+
+    fn lenient(&self, r: &Resolved, lod: Lod, cut: Cut) -> Result<(Built, Vec<Fault>), FamilyError> {
+        let first = match self.build_in(r, lod, None, cut) {
             Ok(b) => return Ok((b, vec![])),
             Err(e) => e,
         };
         let mut faults = vec![];
-        let b = self.build_in(r, lod, Some(&mut faults), Cut::Show)?;
+        let b = self.build_in(r, lod, Some(&mut faults), cut)?;
         if b.mesh.triangles.is_empty() && b.plan.is_empty() {
             return Err(first);
         }
@@ -1666,7 +1740,7 @@ impl Family {
     /// level is drawn at the next coarser level (the flag says it was). Exports and schedules
     /// use `build`, which always gives the level asked for.
     pub fn build_view(&self, r: &Resolved, lod: Lod) -> Result<(Built, bool), FamilyError> {
-        let (b, _) = self.build_lenient_shown(r, lod)?;
+        let (b, _) = self.lenient(r, lod, Cut::Screen)?;
         Ok(self.within_budget(r, lod, b, false))
     }
 
@@ -1681,9 +1755,69 @@ impl Family {
         if fixed || b.mesh.triangles.len() <= look::tri_cap(lod) {
             return (b, cut);
         }
-        match self.build_in(r, lower, None, Cut::Show) {
+        // the ridges of a helix go first, the rest keeps its level
+        if b.helix && lod != Lod::Coarse {
+            if let Ok(p) = self.build_in(r, lod, None, Cut::Plain) {
+                if p.mesh.triangles.len() <= look::tri_cap(lod) {
+                    let mut notes = b.notes;
+                    notes.push((self.name.clone(), format!("with its ridges it is over {} triangles, so the view shows plain rods in their place", look::tri_cap(lod))));
+                    return (Built { mesh: p.mesh, notes, ..b }, true);
+                }
+            }
+        }
+        match self.build_in(r, lower, None, Cut::Screen) {
             Ok(c) => self.within_budget(r, lower, c, true),
             Err(_) => (b, cut),
+        }
+    }
+
+    /// `b`, the medium body, as a picture of the family alone shows it: a helix at the fine level,
+    /// where its ridges are, within the budget of that level.
+    pub fn pictured(&self, r: &Resolved, b: Built) -> Built {
+        if !b.helix {
+            return b;
+        }
+        self.build_view(r, Lod::Fine).map_or(b, |x| x.0)
+    }
+
+    /// The placed copies of each part of a group at the fine level, and the volume and area to add
+    /// for its helices drawn as plain rods; `plain`: all of them.
+    fn members(&self, op: crate::csg::BoolOp, g: &super::repeat::Group, r: &Resolved, plain: bool) -> Result<(Vec<Vec<Mb>>, [f64; 2]), FamilyError> {
+        use crate::csg::BoolOp;
+        let (mut out, mut more) = (vec![], [0.0; 2]);
+        for (k, p) in g.parts.iter().enumerate() {
+            let mut l = vec![];
+            for s in self.solids.iter().filter(|s| s.name == *p && !r.hidden.contains(&s.name)) {
+                for c in self.copies_of(s, r, Lod::Fine, plain)? {
+                    if let Some(area) = c.skin.filter(|_| c.plain && op != BoolOp::Intersect) {
+                        let (n, side) = (c.tfs.len() as f64, if op == BoolOp::Subtract && k > 0 { -1.0 } else { 1.0 });
+                        more[0] += side * n * (c.body.1 - c.body.0.volume());
+                        more[1] += n * (area - c.body.0.area());
+                    }
+                    l.extend(c.tfs.iter().map(|tf| placed(&c.body.0, &[], tf).0));
+                }
+            }
+            out.push(l);
+        }
+        Ok((out, more))
+    }
+
+    /// The fine body of a group with a helix, the volume and area every level gives it, and a
+    /// note when it joins only without the ridges.
+    fn joined_fine(&self, op: crate::csg::BoolOp, g: &super::repeat::Group, r: &Resolved) -> Result<Option<(Mb, [f64; 2], Option<String>)>, FamilyError> {
+        let make = |plain: bool| -> Result<Option<(Mb, [f64; 2])>, FamilyError> {
+            let (each, more) = self.members(op, g, r, plain)?;
+            Ok(joined(op, &each, &g.name)?.map(|m| {
+                let sums = [(m.volume().abs() + more[0]).max(0.0), (m.area() + more[1]).max(0.0)];
+                (m, sums)
+            }))
+        };
+        match make(false) {
+            Ok(m) => Ok(m.map(|(m, sums)| (m, sums, None))),
+            Err(e) => {
+                let note = format!("{}: its parts join only with plain rods in place of the ridges; volume and area allow for them", g.name);
+                make(true).map(|m| m.map(|(m, sums)| (m, sums, Some(note)))).map_err(|_| e)
+            }
         }
     }
 
@@ -1769,8 +1903,9 @@ impl Family {
         let mut pieces: Vec<(u32, Mb, Option<Mb>, [V3; 2], bool, bool)> = vec![];
         // voids: (mesh, coarse mesh, box, exact volume)
         let mut cuts: Vec<(Mb, Option<Mb>, [V3; 2], f64)> = vec![];
-        // the solid each of `cuts` is a copy of, and its index in `voids`
-        let mut cutters: Vec<(&super::Solid, usize)> = vec![];
+        // the solid each of `cuts` is a copy of, its index in `voids`, a plain mesh for a helix
+        let mut cutters: Vec<(&super::Solid, usize, Option<Mb>)> = vec![];
+        let (mut helix, mut said) = (false, Vec::<String>::new());
         let (mut parts, mut plan) = (vec![], vec![]);
         // open mesh pieces: (index in `parts`, positions, triangles)
         let mut open: Vec<(usize, Vec<V3>, Vec<[u32; 3]>)> = vec![];
@@ -1781,7 +1916,8 @@ impl Family {
             if r.hidden.contains(&s.name) {
                 continue;
             }
-            let made = self.copies_of(s, r, lod).and_then(|c| {
+            helix |= helix_of(&s.shape).is_some_and(|h| h.1.core.is_some());
+            let made = self.copies_of(s, r, lod, cut == Cut::Plain).and_then(|c| {
                 let n: usize = c.iter().map(|x| x.tfs.len()).sum();
                 if !self.ext.stands_alone(&s.name, &s.pattern) && parts.len() + n > MAX_BUILT {
                     return Err(gerr(&s.name, format!("patterns make more than {MAX_BUILT} bodies")));
@@ -1796,7 +1932,8 @@ impl Family {
                 }
                 (Err(e), None) => return Err(e),
             };
-            'copies: for Copies { env, body, tfs } in made {
+            'copies: for Copies { env, body, skin, bare, note, tfs, .. } in made {
+            said.extend(note.filter(|n| !said.contains(n)));
             let (m0, v, outline0) = &*body;
             let v = *v;
             let r = &*env;
@@ -1852,13 +1989,13 @@ impl Family {
                     for_host.push(voids.len() - 1);
                 }
                 if bodies {
-                    cutters.push((s, voids.len() - 1));
+                    cutters.push((s, voids.len() - 1, bare.as_ref().map(|m| placed(m, &[], &tf).0)));
                     cuts.push((Mb { pos: m.pos.clone(), tris: m.tris.clone() }, coarse(s, r, &tf), b, v));
                 }
             } else {
                 if !s.alt {
                     volume += v;
-                    surface += m.area();
+                    surface += skin.unwrap_or_else(|| m.area());
                 }
                 bbox = Some(match bbox {
                     None => b,
@@ -1889,7 +2026,21 @@ impl Family {
             }
         }
         for (g, each) in combos.iter().zip(&joins) {
-            let one = match (g.op.map(|op| joined(op, each, &g.name)), faults.as_mut()) {
+            let turns = g.parts.iter().any(|p| self.solids.iter().any(|s| s.name == *p && helix_of(&s.shape).is_some()));
+            // checks and the plain picture measure nothing, so they need no fine body
+            let measured = turns && matches!(cut, Cut::Measure | Cut::Show) || (cut == Cut::Screen && lod == Lod::Fine);
+            let both = g.op.map(|op| -> Result<Option<(Mb, Option<[f64; 2]>)>, FamilyError> {
+                if !measured {
+                    return Ok(joined(op, each, &g.name)?.map(|m| (m, None)));
+                }
+                let Some((full, sums, note)) = self.joined_fine(op, g, r)? else { return Ok(None) };
+                said.extend(note);
+                if lod == Lod::Fine {
+                    return Ok(Some((full, Some(sums))));
+                }
+                Ok(joined(op, each, &g.name)?.map(|m| (m, Some(sums))))
+            });
+            let (one, sums) = match (both, faults.as_mut()) {
                 (Some(Ok(Some(m))), _) => m,
                 (Some(Err(e)), Some(f)) => {
                     f.push(Fault::of(&g.name, e));
@@ -1901,10 +2052,10 @@ impl Family {
             let of = |p: &String| self.solids.iter().find(|s| &s.name == p);
             let at = |bit: Vis| g.parts.iter().filter_map(of).any(|s| s.vis & bit != 0 && s.vis & lod.bit() != 0);
             let (visible, drawn) = (at(MODEL), at(PLAN));
-            let v = one.volume().abs();
+            let v = sums.map_or_else(|| one.volume().abs(), |s| s[0]);
             let b = bounds(&one);
             volume += v;
-            surface += one.area();
+            surface += sums.map_or_else(|| one.area(), |s| s[1]);
             bbox = Some(match bbox {
                 None => b,
                 Some(o) => [
@@ -1932,7 +2083,7 @@ impl Family {
         // a void that names its bodies: copies that meet none of them take nothing, and one
         // of them has to meet one
         let mut lost: Vec<(&super::Solid, bool, bool)> = vec![];
-        for (c, &(s, at)) in cuts.iter().zip(&cutters).filter(|(_, (s, _))| s.cuts.is_some()) {
+        for (c, &(s, at, _)) in cuts.iter().zip(&cutters).filter(|(_, (s, ..))| s.cuts.is_some()) {
             let mut named = pieces.iter().filter(|p| self.cut_by(s, &parts[p.0 as usize].name)).peekable();
             let there = named.peek().is_some();
             let meets = named.any(|p| !apart(&c.2, &p.3));
@@ -1985,7 +2136,9 @@ impl Family {
         if sound && whole > 0.0 && taken / whole < 1.0 - 1e-6 {
             volume += held * (1.0 - (taken / whole).max(0.0));
         }
-        let shown_cuts = cut == Cut::Show && cutting && lod != Lod::Coarse;
+        let shown_cuts = matches!(cut, Cut::Show | Cut::Plain | Cut::Screen) && cutting && lod != Lod::Coarse;
+        // plain rods cut in place of ridges, on work of their own
+        let mut spare = 0usize;
         for (fi, m, _, b, shown, _) in pieces {
             if !shown {
                 continue;
@@ -1997,7 +2150,19 @@ impl Family {
                     .filter(|(i, c)| !apart(&c.2, &b) && self.cut_by(cutters[*i].0, &parts[fi as usize].name))
                     .map(|(i, c)| (i, &c.0))
                     .collect();
-                subtract(&m, &hits, &cuts, &mut work).map(|x| x.0)
+                let before = work;
+                let got = subtract(&m, &hits, &cuts, &mut work).map(|x| x.0);
+                if got.is_none() && hits.iter().any(|(i, _)| cutters[*i].2.is_some()) {
+                    work = before;
+                    let plain: Vec<(usize, &Mb)> = hits.iter().map(|(i, m)| (*i, cutters[*i].2.as_ref().unwrap_or(m))).collect();
+                    let got = subtract(&m, &plain, &cuts, &mut spare).map(|x| x.0);
+                    if got.is_some() {
+                        said.push(format!("{}: its inner ridges are too many to cut, so its holes are drawn plain; the volume is that of the ridges", parts[fi as usize].name));
+                    }
+                    got
+                } else {
+                    got
+                }
             } else {
                 None
             };
@@ -2103,7 +2268,8 @@ impl Family {
             bbox,
             parts,
             plan,
-            notes: notes.take(),
+            helix,
+            notes: all_notes(notes.take(), said),
         };
         self.ext.finish_build(r, lod, &mut b, faults, cut)?;
         Ok(b)
@@ -2118,7 +2284,7 @@ impl Family {
     fn meshes_of(&self, r: &Resolved, lod: Lod, take: impl Fn(&super::Solid) -> bool) -> Result<Vec<Mesh>, FamilyError> {
         let mut out = vec![];
         for s in self.solids.iter().filter(|s| take(s) && !r.hidden.contains(&s.name)) {
-            for c in self.copies_of(s, r, lod)? {
+            for c in self.copies_of(s, r, lod, false)? {
                 for tf in &c.tfs {
                     let (m, _) = placed(&c.body.0, &[], tf);
                     out.push(Mesh {
@@ -2133,8 +2299,8 @@ impl Family {
     }
 
     /// The bodies of one solid: a body for each copy number (one for all while no formula of the
-    /// shape reads the number) and where it stands.
-    fn copies_of<'r>(&self, s: &super::Solid, r: &'r Resolved, lod: Lod) -> Result<Vec<Copies<'r>>, FamilyError> {
+    /// shape reads the number) and where it stands. `plain`: a helix without its ridges.
+    fn copies_of<'r>(&self, s: &super::Solid, r: &'r Resolved, lod: Lod, plain: bool) -> Result<Vec<Copies<'r>>, FamilyError> {
         let chain = self.ext.chain(&s.name, &s.pattern);
         let mut read = vec![];
         s.shape_exprs().iter().for_each(|e| e.vars(&mut read));
@@ -2145,16 +2311,23 @@ impl Family {
         let mut out: Vec<Copies> = vec![];
         let mut n = 0;
         for env in chain.copies(r).map_err(|m| gerr(&s.name, m))? {
-            let body = match out.last().filter(|_| !varies) {
-                Some(l) => l.body.clone(),
-                None => Rc::new(shape(&s.shape, &env, lod, &s.name)?),
+            let (body, skin, bare, plain_rod, note) = match (out.last().filter(|_| !varies), helix_of(&s.shape)) {
+                (Some(l), _) => (l.body.clone(), l.skin, l.bare.clone(), l.plain, None),
+                (None, Some(hx)) => {
+                    let (x, plan) = turned(hx, &env, lod, plain, &s.name)?;
+                    let bare = (s.void && x.ridged && hx.1.core.is_some())
+                        .then(|| turned(hx, &env, lod, true, &s.name).map(|x| Rc::new(x.0.m)))
+                        .transpose()?;
+                    (Rc::new((x.m, x.vol, plan)), Some(x.area), bare, !x.ridged, x.note)
+                }
+                (None, None) => (Rc::new(shape(&s.shape, &env, lod, &s.name)?), None, None, false, None),
             };
             let tfs = placements(chain.patterns(), &env, &s.name)?;
             n += tfs.len();
             if n > MAX_PATTERN {
                 return Err(gerr(&s.name, format!("makes more than {MAX_PATTERN} copies; each and the patterns multiply")));
             }
-            out.push(Copies { env, body, tfs });
+            out.push(Copies { env, body, skin, bare, plain: plain_rod, note, tfs });
         }
         Ok(out)
     }

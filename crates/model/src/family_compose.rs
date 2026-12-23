@@ -904,7 +904,7 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
         })
         .collect();
     let slots: [(&str, &[&str], &[&str]); 6] = [
-        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend", "chamfer", "thick"], &["angle", "twist"]),
+        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend", "chamfer", "thick", "helix", "core", "runout", "clear"], &["angle", "twist"]),
         (
             "symbols",
             &["line", "circle", "rect", "poly", "loop", "ellipse", "rrect", "superellipse", "egg", "ngon", "ring", "frame"],

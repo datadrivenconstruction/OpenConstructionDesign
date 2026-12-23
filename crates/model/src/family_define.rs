@@ -33,7 +33,9 @@
 //! both `"thick": t, "side": "out|in|both", "cap": "first|last|both", "open": true` sheets); profiles `ring` [cx, cy, r_out,
 //! r_in] and `frame` [x0, y0, x1, y1, wall] (hollow), `rrect`, `ellipse`, `superellipse`, `egg`; `"round"` and `"shell"` on extrude and loft; `"edges"` {round|chamfer, on: [rules]}; `"bend": r` rounds the
 //! corners of a sweep path; a sweep also takes `"curve": "arc"|"spline"`, `"bulge"`, `"coil"`,
-//! `"twist"`, `"up"`, `"scale"`, `"closed"` and a list of outlines; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
+//! `"twist"`, `"up"`, `"scale"`, `"closed"` and a list of outlines; `{"sweep": profile, "helix": pitch,
+//! "z": [a, b]}` turns an outline (r, h) about an axis, with `"core"`, `"starts"`, `"left"`, `"taper"`,
+//! `"runout": [a, b]`, `"clear"`; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
 //! about a pipe axis. `"symbols": [{"name": "Swing", "arc": [cx, cy, r, a0, a1],
 //! "visible": "Leaves == 2"}]` draws plan lines.
 //! Nesting: `"families": [<family JSON>]` are nested definitions (same grammar, recursive);
@@ -346,11 +348,11 @@ fn detail(v: Option<&J>, path: &str) -> Result<Vec<String>, Rejection> {
 }
 
 /// Keys a form reads; any other key would be dropped without a word.
-const FORM_KEYS: [&str; 41] = [
+const FORM_KEYS: [&str; 48] = [
     "name", "extrude", "revolve", "sweep", "blend", "loft", "z", "dir", "axis", "angle", "path", "at", "scale", "twist",
     "upright", "void", "cuts", "inside", "mat", "material", "pattern", "detail", "views", "visible", "turn", "round",
     "bend", "chamfer", "shell", "edges", "curve", "bulge", "coil", "up", "closed", "smooth", "follow", "thick", "side",
-    "cap", "open",
+    "cap", "open", "helix", "core", "starts", "left", "taper", "runout", "clear",
 ];
 
 /// Keys only some shapes read, and those shapes: on another one they would change nothing.
@@ -372,7 +374,9 @@ fn form_key_hint(k: &str) -> String {
             "copies are one line in \"pattern\": \"array(n, dx, dy, dz)\", \"grid(nx, ny, dx, dy)\", \"polar(n, cx, cy)\", \"mirror(x, 0)\""
         }
         "rotate" | "rotation" | "rot" => "a turn is \"turn\": [angle, c1, c2] or [angle, c1, c2, \"x\"]",
-        "helix" | "spiral" | "rise" => "a spring is a sweep with \"coil\": [radius, pitch, turns] instead of a path",
+        "spiral" | "rise" | "pitch" | "turns" | "thread" | "hand" => {
+            "a spring is a sweep with \"coil\": [radius, pitch, turns]; a helix (thread, flight) is a sweep with \"helix\": pitch and \"z\": [from, to] in place of a path, its outline (r, h); \"core\": r for a thread, \"left\": true for the other hand"
+        }
         "range" | "height" | "from" | "to" => "the extent along dir is \"z\": [from, to]",
         "material_name" | "finish" => "a material is \"mat\": \"<material parameter>\" or \"material\": \"<name>\"",
         _ => "",
@@ -398,6 +402,47 @@ fn strsim_lev(a: &str, b: &str) -> usize {
         }
     }
     row[b.len()]
+}
+
+/// Keys of a helical sweep; `None` when the form names none of them.
+fn helix(o: &Map<String, J>, path: &str) -> Result<Option<define::HelixDef>, Rejection> {
+    let p = |k: &str| format!("{path}/{k}");
+    let has = |k: &&str| o.get(*k).is_some_and(|v| !v.is_null());
+    if !has(&"helix") {
+        return match ["core", "starts", "left", "taper", "runout", "clear"].iter().find(|k| has(k)) {
+            Some(k) => Err(rej(&p(k), format!("\"{k}\" belongs to a helix: add \"helix\": pitch and \"z\": [from, to]"))),
+            None => Ok(None),
+        };
+    }
+    if let Some(k) = ["path", "at", "scale", "twist", "upright", "bend", "round"].iter().find(|k| has(k)) {
+        return Err(rej(&p(k), "a helix turns one outline about its axis: no path, at, scale, twist, upright or bend"));
+    }
+    if o["sweep"].as_array().is_some_and(|a| a.len() > 1) {
+        return Err(rej(&p("sweep"), "a helix takes one outline"));
+    }
+    if !has(&"z") {
+        return Err(rej(&p("z"), "a helix needs its length along the axis: \"z\": [from, to]; N turns are [0, \"N * pitch\"]"));
+    }
+    let one = |k: &str| if has(&k) { expr(o.get(k), &p(k)).map(Some) } else { Ok(None) };
+    Ok(Some(define::HelixDef {
+        pitch: expr(o.get("helix"), &p("helix"))?,
+        z: exprs::<2>(o.get("z"), &p("z"))?,
+        core: one("core")?,
+        starts: one("starts")?,
+        left: match o.get("left") {
+            None | Some(J::Null) => false,
+            Some(J::Bool(b)) => *b,
+            _ => return Err(rej(&p("left"), "left is true or false")),
+        },
+        taper: one("taper")?,
+        runout: match o.get("runout") {
+            Some(J::Array(_)) => exprs::<2>(o.get("runout"), &p("runout"))?.to_vec(),
+            _ => one("runout")?.into_iter().collect(),
+        },
+        clear: one("clear")?,
+        dir: axis(o.get("dir"), &p("dir"), Some(Axis::Z))?,
+        axis: if has(&"axis") { exprs::<2>(o.get("axis"), &p("axis"))? } else { ["0".into(), "0".into()] },
+    }))
 }
 
 fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
@@ -477,8 +522,12 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             },
             closed: flag(o.get("closed"), &p("closed"))?,
         };
+        let turned = helix(o, path)?;
+        if turned.is_some() && (more != define::SweepDef::default() || o.get("edges").is_some_and(|v| !v.is_null())) {
+            return Err(rej(&p("helix"), "a helix turns one outline about its axis: no edges, curve, bulge, coil, up or closed"));
+        }
         let path = match o.get("path") {
-            None | Some(J::Null) if !more.coil.is_empty() => vec![],
+            None | Some(J::Null) if turned.is_some() || !more.coil.is_empty() => vec![],
             v => line::<3>(v, &p("path"))?,
         };
         FormShape::Sweep {
@@ -492,6 +541,7 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
                     v => Some(expr(v, &p("twist"))?),
                 },
                 upright: o.get("upright").and_then(|v| v.as_bool()).unwrap_or(false),
+                helix: turned.map(Box::new),
             },
             path,
             more,
@@ -1151,7 +1201,7 @@ mod tests {
             assert_eq!(r.path, format!("/forms/0/{k}"), "{}", r.msg);
             assert!(r.msg.contains(shape), "{k}: {}", r.msg);
         }
-        let r = m.define_family_json(&with("helix")).unwrap().unwrap_err();
+        let r = m.define_family_json(&with("spiral")).unwrap().unwrap_err();
         assert!(r.msg.contains("\"coil\": [radius, pitch, turns]"), "{}", r.msg);
         // a note is no geometry: it passes
         assert!(m.define_family_json(&with("note").replace("\"note\": 5", "\"note\": \"top board\"")).unwrap().is_ok());
@@ -1303,6 +1353,24 @@ mod tests {
         let view = m.component_scene_plants(Lod::Fine, Lod::Fine, None).unwrap();
         assert_eq!(view.simplified, ["Heavy"], "the view says which family it simplified");
         assert!(view.meshes[0].triangles.len() <= cap);
+    }
+
+    #[test]
+    fn placed_bolts_of_one_type_share_one_mesh() {
+        use ddc_geom::component::Lod;
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let bolt = "family Bolt\ncategory generic\nhost floor\nparam P length type 2mm\ntype \"Std\" P=2mm\n\
+            sweep Rod poly(4mm, 0, 5mm, P / 2, 4mm, P) helix(P) z(0, 40mm) core(4mm)\n\
+            extrude Head ngon(0, 0, 17mm, 6) z(-6mm, 1mm)\ngroup Body parts(Rod, Head) union\n";
+        let fid = m.load_family(bolt).unwrap();
+        let t = m.comp_type_id(fid, "Std").unwrap().unwrap();
+        for k in 0..50 {
+            m.add_component(&crate::CompSpec::at(level, t, k as f64 * 0.1, 0.0)).unwrap();
+        }
+        let view = m.component_scene_plants(Lod::Fine, Lod::Fine, None).unwrap();
+        assert_eq!(view.meshes.len(), 1, "fifty bolts, one mesh");
+        assert!(view.meshes[0].triangles.len() > 1000 && view.simplified.is_empty());
     }
 }
 
