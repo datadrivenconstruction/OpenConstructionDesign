@@ -857,3 +857,32 @@ fn a_bathroom_keeps_its_least_side_on_houses_of_every_size() {
     }
     assert!(seen > 0, "no house with a bath was built");
 }
+
+#[test]
+fn a_garage_without_a_vehicle_door_is_said_not_to_be_met() {
+    let s = parse_spec(&serde_json::json!({
+        "typology": "house", "floors": 2,
+        "ground_rooms": [{"kind": "living", "area": 34}, {"kind": "kitchen", "area": 13}, {"kind": "parking", "name": "Garage", "area": 20}],
+        "rooms": [{"kind": "bedroom", "area": 17}, {"kind": "bath", "area": 9}],
+    }))
+    .unwrap();
+    let p = build_project(&s).unwrap();
+    let report = ddc_gen::project::brief::check(&s, &p).report;
+    let lines = report["not_met"].to_string();
+    assert!(lines.contains("Garage: no vehicle door is built"), "{report}");
+}
+
+#[test]
+fn south_is_judged_only_with_a_north() {
+    let s = parse_spec(&serde_json::json!({
+        "typology": "house", "floors": 1,
+        "ground_rooms": [{"kind": "living", "area": 34}, {"kind": "kitchen", "area": 13}, {"kind": "bedroom", "area": 17}],
+        "features": ["large glazing to the south"],
+    }))
+    .unwrap();
+    let p = build_project(&s).unwrap();
+    let unset = ddc_gen::project::brief::check(&s, &p).report["not_met"].to_string();
+    assert!(unset.contains("north is not set"), "{unset}");
+    let set = ddc_gen::project::brief::check_with_north(&s, &p, Some(0.0)).report["not_met"].to_string();
+    assert!(!set.contains("north is not set"), "{set}");
+}

@@ -9,5 +9,6 @@
  "level.last": "لا يمكن حذف المستوى الأخير",
  "level.deleted": "تم حذف المستوى",
  "level.not_empty": "المستوى غير فارغ: احذف عناصره أولاً",
- "level.err_delete": "لم يُحذف المستوى: {e}"
+ "level.err_delete": "لم يُحذف المستوى: {e}",
+ "level.left_behind": "لم يتكيف مع ارتفاع الطابق الجديد: {list}"
 }

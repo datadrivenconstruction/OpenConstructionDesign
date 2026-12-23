@@ -259,8 +259,20 @@ pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         name.as_ref().map(|n| format!(" name {}", super::fmt::text(n))).unwrap_or_default(),
         elevation.map(|z| format!(" elevation {z} m")).unwrap_or_default()
     );
+    let before = c.ed.model.level_elevations().map_err(|e| e.to_string())?;
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::EditLevel { id, name, elevation }))?;
     done.reply.text = with_field(&done.reply.text, "level", &said);
+    let left = c.ed.model.storey_leftovers(&before).map_err(|e| e.to_string())?;
+    if !left.is_empty() {
+        let names: Vec<String> = left
+            .iter()
+            .take(20)
+            .map(|(table, id, h, storey)| format!("{}:{id} {h:.2} m in a {storey:.2} m storey", cat_of_table(table)))
+            .collect();
+        let more = left.len().saturating_sub(names.len());
+        let tail = if more > 0 { format!(", and {more} more") } else { String::new() };
+        done.reply.text = with_field(&done.reply.text, "did_not_follow", &format!("{}{tail}", names.join(", ")));
+    }
     Ok(done)
 }
 
