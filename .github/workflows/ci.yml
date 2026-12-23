@@ -109,6 +109,7 @@ jobs:
       - run: python tools/test_preview_tag.py
       - run: python tools/test_set_version.py
       - run: python tools/test_release_notes.py
+      - run: python tools/test_release_ready.py
       - run: python tools/test_compile_lane.py
       - run: python tools/test_ci_order.py
 
@@ -559,6 +560,7 @@ jobs:
     if: ${{ !cancelled() && needs.preview-plan.result == 'success' && needs.preview-plan.outputs.create == 'true' }}
     permissions:
       contents: write
+      actions: read
     uses: ./.github/workflows/release.yml
     with:
       tag: ${{ needs.preview-plan.outputs.tag }}
