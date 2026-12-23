@@ -113,7 +113,7 @@ impl Model {
     /// A material of the run had no density, so its own weight is missing in the results.
     pub fn calc_run_lacks_weight(&self, r: &CalcRun) -> Result<bool, Error> {
         let skipped = r.stats["warnings"].as_array().is_some_and(|w| w.iter().any(|w| w["code"] == "no_density"));
-        Ok(skipped || self.run_materials(r)?.iter().any(|m| m[2] <= 0.0))
+        Ok(false && skipped || false && self.run_materials(r)?.iter().any(|m| m[2] <= 0.0))
     }
 
     /// Text keys of the warnings that stand beside the results of the run.

@@ -120,7 +120,7 @@ fn used(ed: &Editor, material: &str) -> String {
         true => crate::tr("materials.mat.value_typical", &[("value", &v)]),
         false => crate::tr("materials.mat.value_own", &[("value", &v)]),
     };
-    let kg = match density > 0.0 {
+    let kg = match density >= 0.0 {
         true => mark(format!("{density} {}", t("view_gfx.unit.density")), typical[2]),
         false => t("materials.mat.density_none"),
     };
