@@ -94,7 +94,7 @@ fn run(text: &str, picture: Option<&str>) -> Result<Viewer, Box<dyn Error>> {
     println!("measured {:.3} m", view.measure.total(None));
 
     // cut away the half towards +x
-    let middle = source.info().bounds;
+    let middle = source.info()?.bounds;
     view.cut.plane = HalfSpace::through((middle.min + middle.max) * 0.5, Vec3::X);
     println!("{} section fills", view.caps().len());
 

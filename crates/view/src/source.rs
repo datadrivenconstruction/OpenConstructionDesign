@@ -38,6 +38,7 @@ pub struct PartInfo {
     /// Memory the loaded part takes: what [`Budget`] is charged.
     pub bytes: u64,
     /// Equal stamps of one part mean equal content: an edit reloads only the parts it changed.
+    /// The loaded [`Part::stamp`] says which content actually arrived.
     pub stamp: u64,
     /// Simplification error, m; 0 is exact.
     pub error: f32,
@@ -54,11 +55,16 @@ pub struct PartInfo {
 /// hiding, colouring, sections and picking work on stand-ins too.
 #[derive(Debug, Default)]
 pub struct Part {
+    /// The stamp of exactly the content held here. If it differs from the [`PartInfo::stamp`]
+    /// the part was asked for with, the source changed in between: keep the content under this
+    /// stamp and ask for [`SceneSource::parts`] again.
+    pub stamp: u64,
     pub meshes: Vec<Arc<SceneMesh>>,
     /// Repeated bodies. A prototype used by several parts is the same `Arc`, under the same key.
     pub instanced: Vec<Instanced>,
     /// Category per mesh, then per instanced group; empty: none (`Scene::cats`).
     pub cats: Vec<u8>,
+    /// Every element with geometry in the part, each once, with its box.
     pub elements: Vec<(ElementId, Aabb)>,
     /// The budget the part occupies, given back when the part is dropped.
     pub held: Held,
@@ -217,12 +223,19 @@ pub struct Property {
 
 /// A scene that hands out its geometry in parts. All methods block and may be called from
 /// several threads at once.
+///
+/// Changes are published in this order: the new content, then its stamp in `parts()`, then
+/// `revision()`. A caller reads `revision()` before `parts()`, so a change in between shows as a
+/// newer revision at the next look and is never missed.
+///
+/// An error of `info()`, `parts()` or `parts_of()` is about the source as a whole
+/// ([`SourceError::Io`], [`SourceError::Damaged`]); a single bad part is reported by `load()`.
 pub trait SceneSource: Send + Sync {
-    fn info(&self) -> SourceInfo;
+    fn info(&self) -> Result<SourceInfo, SourceError>;
 
-    fn parts(&self) -> Vec<PartInfo>;
+    fn parts(&self) -> Result<Vec<PartInfo>, SourceError>;
 
-    /// Changes whenever [`SceneSource::parts`] would answer differently.
+    /// Never goes back, and is higher after every change of what [`SceneSource::parts`] answers.
     fn revision(&self) -> u64 {
         0
     }
@@ -237,7 +250,7 @@ pub trait SceneSource: Send + Sync {
     );
 
     /// Parts that hold geometry of an element.
-    fn parts_of(&self, element: ElementId) -> Vec<PartId>;
+    fn parts_of(&self, element: ElementId) -> Result<Vec<PartId>, SourceError>;
 
     /// Works whether or not the element's parts are loaded.
     fn exact(&self, _element: ElementId, _cancel: &Cancel) -> Result<Vec<ExactMesh>, SourceError> {

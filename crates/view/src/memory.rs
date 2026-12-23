@@ -58,17 +58,17 @@ impl MemorySource {
 }
 
 impl SceneSource for MemorySource {
-    fn info(&self) -> SourceInfo {
+    fn info(&self) -> Result<SourceInfo, SourceError> {
         let p = self.part_info();
-        SourceInfo {
+        Ok(SourceInfo {
             origin: [0.0; 3],
             bounds: p.bounds,
             elements: p.elements.into(),
-        }
+        })
     }
 
-    fn parts(&self) -> Vec<PartInfo> {
-        vec![self.part_info()]
+    fn parts(&self) -> Result<Vec<PartInfo>, SourceError> {
+        Ok(vec![self.part_info()])
     }
 
     fn load(
@@ -101,12 +101,12 @@ impl SceneSource for MemorySource {
         }
     }
 
-    fn parts_of(&self, element: ElementId) -> Vec<PartId> {
-        if self.meshes.iter().any(|m| m.element == element) {
+    fn parts_of(&self, element: ElementId) -> Result<Vec<PartId>, SourceError> {
+        Ok(if self.meshes.iter().any(|m| m.element == element) {
             vec![PartId(0)]
         } else {
             vec![]
-        }
+        })
     }
 
     fn exact(&self, element: ElementId, cancel: &Cancel) -> Result<Vec<ExactMesh>, SourceError> {

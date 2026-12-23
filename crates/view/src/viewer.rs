@@ -43,7 +43,7 @@ impl Viewer {
         cancel: &Cancel,
         progress: &mut dyn FnMut(usize, usize),
     ) -> Result<(Self, Vec<(PartId, SourceError)>), SourceError> {
-        let infos = source.parts();
+        let infos = source.parts()?;
         let wants: Vec<Want> = infos
             .iter()
             .map(|p| Want {
