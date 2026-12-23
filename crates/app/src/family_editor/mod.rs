@@ -127,7 +127,7 @@ impl RuleCheck {
 
     pub fn poll(&mut self, eval: &Eval, now: f64) {
         use std::sync::mpsc::TryRecvError;
-        let has = eval.error.is_none() && eval.family.as_ref().is_some_and(|f| !f.rules.is_empty());
+        let has = eval.error.is_none() && eval.family.as_ref().is_some_and(ddc_geom::component::rules::has_rules);
         if self.key.0 != eval.text || self.key.1 != eval.ty {
             self.stop();
             self.key = (eval.text.clone(), eval.ty.clone());

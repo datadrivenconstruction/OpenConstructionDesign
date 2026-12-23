@@ -16,10 +16,12 @@
 //! limit (at least 2 um) is let pass.
 
 use super::expr::{self, Expr, Op, LENGTH};
+use super::ext::{NestPlace, NestVal};
 use super::{Family, Lod, Resolved, Value};
 use crate::csg::BoolOp;
 use crate::math::{v3, V3};
 use crate::Mesh;
+use std::sync::Arc;
 use web_time::{Duration, Instant};
 
 /// Codes of the findings of a file's own rules (beside `validate::CODES`).
@@ -667,6 +669,10 @@ pub fn check(f: &Family, r: &Resolved) -> Vec<Broken> {
 pub fn check_within(f: &Family, r: &Resolved, limit: Duration) -> Vec<Broken> {
     let end = Instant::now() + limit.max(LIMIT);
     let token = crate::cancel::current().map_or_else(|| crate::cancel::Token::new().within(end), |t| t.part(end));
+    run(f, r, end, limit, &token)
+}
+
+fn run(f: &Family, r: &Resolved, end: Instant, limit: Duration, token: &crate::cancel::Token) -> Vec<Broken> {
     let mut out = vec![];
     let mut shown: Option<Result<Shown, String>> = None;
     for (k, rule) in f.rules.iter().enumerate() {
@@ -674,14 +680,48 @@ pub fn check_within(f: &Family, r: &Resolved, limit: Duration) -> Vec<Broken> {
         // a comparison costs nothing: it is told whatever the clock says
         let free = matches!(rule.kind, RuleKind::Holds(_));
         if free || Instant::now() < end {
-            crate::cancel::scope(&token, || one(f, r, k, &mut shown, &mut out));
+            crate::cancel::scope(token, || one(f, r, k, &mut shown, &mut out));
         }
         if !free && Instant::now() >= end {
             out.truncate(before);
             out.push(unchecked(k, rule, format!("not checked: past the time limit of {} s", limit.as_secs_f64())));
         }
     }
+    nested(f, r, end, limit, token, &mut out);
     out
+}
+
+/// The rules of the nested families with the values the parent gives each copy.
+fn nested(f: &Family, r: &Resolved, end: Instant, limit: Duration, token: &crate::cancel::Token, out: &mut Vec<Broken>) {
+    for (i, n) in f.ext.nests.iter().enumerate().filter(|(_, n)| !r.hidden.contains(&n.name)) {
+        // its own numbers, past the rules of this file
+        let base = f.rules.len() + 1000 * (i + 1);
+        let of = |b: &mut Broken| {
+            b.rule += base;
+            b.text = format!("{} of nest {}", b.text, n.name);
+            let bound = n.set.iter().filter_map(|x| match &x.1 {
+                NestVal::Num(e) => Some(e),
+                NestVal::Text(_) => None,
+            });
+            b.change = settable(f, bound);
+        };
+        // a copy that cannot be made is reported by the build
+        let Ok(places) = f.ext.nest_values(n, r) else { continue };
+        let mut seen: Vec<&NestPlace> = vec![];
+        for p in &places {
+            if seen.iter().any(|q| q.ty == p.ty && q.values == p.values && Arc::ptr_eq(&q.family, &p.family)) {
+                continue;
+            }
+            seen.push(p);
+            let Ok(cr) = p.family.resolve(&p.values, &[]) else { continue };
+            for mut b in run(&p.family, &cr, end, limit, token) {
+                of(&mut b);
+                if !out.iter().any(|x| x.rule == b.rule) {
+                    out.push(b);
+                }
+            }
+        }
+    }
 }
 
 fn unchecked(k: usize, rule: &Rule, why_not: String) -> Broken {
@@ -858,10 +898,15 @@ fn one(f: &Family, r: &Resolved, k: usize, shown: &mut Option<Result<Shown, Stri
     }
 }
 
+/// Whether there is anything to check, here or in a nested family.
+pub fn has_rules(f: &Family) -> bool {
+    !f.rules.is_empty() || !f.ext.nests.is_empty()
+}
+
 /// `check` for every type and for every limit of a parameter; a rule is told once, where it
 /// first fails.
 pub fn check_all(f: &Family) -> Vec<Broken> {
-    if f.rules.is_empty() {
+    if !has_rules(f) {
         return vec![];
     }
     let mut cases: Vec<(String, Vec<(String, Value)>)> = f.types.iter().map(|t| (format!("type '{}'", t.name), t.values.clone())).collect();
