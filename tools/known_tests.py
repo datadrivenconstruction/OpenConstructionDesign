@@ -151,10 +151,11 @@ def probe_h01():
     base = ["cargo", "test", "-p", "ddc-app", "--locked", "--no-fail-fast", "--test", "app_ai_b", "--", "--nocapture"]
     one = ["e2e_ai_h01_tower::h01_tower_through_the_tools_meets_every_oracle",
            "e2e_ai_h01_tower::h11_russian_tower_through_the_tools_meets_every_oracle"]
-    runs = [("alone h11", ["--exact", one[1]])]
-    for label, rest in runs:
+    runs = [("alone h11", base, ["--exact", one[1]]),
+            ("release h11", base[:2] + ["--release"] + base[2:], ["--exact", one[1]])]
+    for label, cmd, rest in runs:
         began = time.time()
-        p = subprocess.Popen(base + rest, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        p = subprocess.Popen(cmd + rest, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         with open("check.log", "ab") as log:
             for raw in iter(p.stdout.readline, b""):
                 for out in (sys.stdout.buffer, log):
