@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "ระยะมากที่สุดจากหัวถึงผนังก่อนที่มุมจะไม่ถูกครอบคลุม",
  "gen.rule.fire.head_wall_min.title": "สปริงเกลอร์ถึงผนัง ขั้นต่ำ",
  "gen.rule.fire.head_wall_min.desc": "ระยะน้อยที่สุดจากหัวถึงผนังเพื่อไม่ให้ละอองน้ำถูกบัง",
+ "gen.rule.fire.head_gain_min.title": "ผลได้จากผังหัวสปริงเกลอร์ที่ถี่ขึ้น",
+ "gen.rule.fire.head_gain_min.desc": "สัดส่วนของห้องที่ผังที่ถี่กว่าต้องครอบคลุมเพิ่มจึงจะแทนผังที่ดีที่สุด เมื่อยังมีจุดที่ไม่ครอบคลุม",
  "gen.rule.fire.head_drop.title": "ระยะห้อยสปริงเกลอร์",
  "gen.rule.fire.head_drop.desc": "ระยะของหัวแบบห้อยลงใต้ท้องพื้น",
  "gen.rule.fire.density.title": "ความหนาแน่นสปริงเกลอร์",

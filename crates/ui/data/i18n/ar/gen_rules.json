@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "أكبر مسافة من الرأس إلى الجدار قبل أن يُترك ركن بلا تغطية.",
  "gen.rule.fire.head_wall_min.title": "الرشاش إلى الجدار، الأدنى",
  "gen.rule.fire.head_wall_min.desc": "أقل مسافة من الرأس إلى الجدار حتى لا يُحجب الرذاذ.",
+ "gen.rule.fire.head_gain_min.title": "مكسب شبكة الرشاشات الأكثف",
+ "gen.rule.fire.head_gain_min.desc": "حصة الغرفة التي يجب أن تزيدها تغطية الشبكة الأكثف لتحل محل الأفضل، عندما تبقى فيها بقعة غير مغطاة.",
  "gen.rule.fire.head_drop.title": "نزلة الرشاش",
  "gen.rule.fire.head_drop.desc": "مسافة الرأس المتدلي تحت الوجه السفلي للبلاطة.",
  "gen.rule.fire.density.title": "كثافة الرشاشات",
