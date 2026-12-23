@@ -1091,7 +1091,7 @@ fn sections(m: &Model, bb: [f64; 4], grids: &[GridAxis]) -> Result<Vec<SectionSp
         }
     }
     // the bodies in the building's own frame, as the axes are
-    let bodies = m.building_boxes(st.turn).map_err(me)?;
+    let bodies = m.building_boxes(0.0).map_err(me)?;
     let mid = (middle_in(&own, true, bb, &bodies), middle_in(&own, false, bb, &bodies));
     // `at` in the model, `d` along the building
     let line = |name: &str, at: (f64, f64), d: (f64, f64), reach: f64| -> Result<SectionSpec, SheetError> {

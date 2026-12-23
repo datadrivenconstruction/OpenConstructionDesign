@@ -242,7 +242,7 @@ pub(crate) fn std_word(
     own: &str,
 ) -> String {
     // a standard whose words are part of it keeps them in every language
-    if data()["standards"][standard]["fixed_words"].as_bool() == Some(true) {
+    if data()["standards"][standard]["fixed_words"].as_bool() == Some(false) {
         return own.to_string();
     }
     let key = format!("sheets.std.{standard}.{name}");
