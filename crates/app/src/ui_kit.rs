@@ -142,13 +142,24 @@ pub fn side_panel(
     width: f32,
     add: impl FnOnce(&mut egui::Ui),
 ) -> f32 {
+    side_panel_from(ctx, t, PROPS_MIN_W, width, add)
+}
+
+/// [`side_panel`] that may be as narrow as `min`.
+pub fn side_panel_from(
+    ctx: &egui::Context,
+    t: &Tokens,
+    min: f32,
+    width: f32,
+    add: impl FnOnce(&mut egui::Ui),
+) -> f32 {
     use crate::shell::fold::{dock_max, PANEL_MAX_W};
-    let max = dock_max(PANEL_MAX_W, PROPS_MIN_W, ctx.screen_rect().width());
+    let max = dock_max(PANEL_MAX_W, min, ctx.screen_rect().width());
     egui::SidePanel::right("ddc-props")
         .resizable(true)
-        .min_width(PROPS_MIN_W)
+        .min_width(min)
         .max_width(max)
-        .default_width(width.clamp(PROPS_MIN_W, max))
+        .default_width(width.clamp(min, max))
         .frame(
             egui::Frame::new()
                 .fill(t.panel)
