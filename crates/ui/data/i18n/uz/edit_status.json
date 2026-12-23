@@ -41,5 +41,6 @@
  "edit_status.diag.filler": "Birikma to'ldirgichi: {e}",
  "edit_status.corner.pinned": "#{id} devor mahkamlangan: joyida qoldi, burchak ochiq",
  "edit_status.corner.join_off": "#{id} devorga bu yerda ulanishga ruxsat yo'q: joyida qoldi, burchak ochiq",
- "edit_status.corner.no_room": "#{id} devor o'rnatilgan elementni kesardi yoki yo'qolardi: joyida qoldi, burchak ochiq"
+ "edit_status.corner.no_room": "#{id} devor o'rnatilgan elementni kesardi yoki yo'qolardi: joyida qoldi, burchak ochiq",
+ "edit_status.corner.pinned_hosted": "#{id} devorda mahkamlangan element bor: joyida qoldi, burchak ochiq"
 }

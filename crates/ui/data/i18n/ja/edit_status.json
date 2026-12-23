@@ -41,5 +41,6 @@
  "edit_status.diag.filler": "接合フィラー: {e}",
  "edit_status.corner.pinned": "壁 #{id} はピン留めされています: 元の位置のままで、角が開いています",
  "edit_status.corner.join_off": "壁 #{id} はここで結合できません: 元の位置のままで、角が開いています",
- "edit_status.corner.no_room": "壁 #{id} は取り付けた要素を分断するか消えてしまいます: 元の位置のままで、角が開いています"
+ "edit_status.corner.no_room": "壁 #{id} は取り付けた要素を分断するか消えてしまいます: 元の位置のままで、角が開いています",
+ "edit_status.corner.pinned_hosted": "壁 #{id} にはピン留めされた要素があります: 元の位置のままで、角が開いています"
 }

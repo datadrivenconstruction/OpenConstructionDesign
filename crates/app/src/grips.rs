@@ -1269,6 +1269,7 @@ pub(crate) fn reshape_wall(m: &mut Model, id: i64, a: (f64, f64), b: (f64, f64))
             Stayed::Pinned => "edit_status.corner.pinned",
             Stayed::JoinOff => "edit_status.corner.join_off",
             Stayed::NoRoom => "edit_status.corner.no_room",
+            Stayed::PinnedHosted => "edit_status.corner.pinned_hosted",
         };
         let text = crate::tr(key, &[("id", wall.to_string().as_str())]);
         WARNINGS.with(|c| c.borrow_mut().push(text));
@@ -1278,14 +1279,20 @@ pub(crate) fn reshape_wall(m: &mut Model, id: i64, a: (f64, f64), b: (f64, f64))
 
 /// Warnings of the edit just run on this thread, for the status line.
 pub(crate) fn take_warnings() -> Option<String> {
-    let w = WARNINGS.with(|c| std::mem::take(&mut *c.borrow_mut()));
+    let mut w = WARNINGS.with(|c| std::mem::take(&mut *c.borrow_mut()));
+    // a drafted step runs more than once
+    w.dedup();
     (!w.is_empty()).then(|| w.join("; "))
 }
 
 /// The outline of a pending change and, for a wall end, the walls that follow it.
 pub(crate) fn preview_of(m: &Model, c: &Change) -> Vec<Vec<V2>> {
     let mut out = outline(c);
+    // a flip writes the same axis turned round: nothing follows it
     if let Change::Wall(id, a, b) = c {
+        if wall_axis(m, *id).ok() == Some((*b, *a)) {
+            return out;
+        }
         // a refusal shows on release; the pulled wall is drawn either way
         if let Ok(axes) = m.reshape_preview(*id, p2(*a), p2(*b)) {
             out.extend(axes.iter().skip(1).map(|&(_, a, b)| vec![v2(a.0, a.1), v2(b.0, b.1)]));

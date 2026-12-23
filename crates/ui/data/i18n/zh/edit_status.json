@@ -41,5 +41,6 @@
  "edit_status.diag.filler": "接缝填充：{e}",
  "edit_status.corner.pinned": "墙 #{id} 已固定：保持原位，转角已断开",
  "edit_status.corner.join_off": "墙 #{id} 不允许在此连接：保持原位，转角已断开",
- "edit_status.corner.no_room": "墙 #{id} 会切断其上的构件或消失：保持原位，转角已断开"
+ "edit_status.corner.no_room": "墙 #{id} 会切断其上的构件或消失：保持原位，转角已断开",
+ "edit_status.corner.pinned_hosted": "墙 #{id} 上有已固定的构件：保持原位，转角已断开"
 }

@@ -1731,6 +1731,8 @@ pub enum Stayed {
     JoinOff,
     /// Its new length would cut a hosted opening or leave no wall.
     NoRoom,
+    /// Its start would move under a pinned opening or hosted element.
+    PinnedHosted,
 }
 
 /// What pulling the ends of a wall does to the walls joined to it.
@@ -1763,8 +1765,9 @@ fn join_off(db: &Connection, wall: i64, end_b: bool) -> Result<bool, Error> {
     Ok(allowed == Some(0))
 }
 
-/// Whether the axis `na`-`nb` would leave an opening or a hosted element of the wall outside it.
-fn cuts(db: &Connection, wall: i64, na: P, nb: P) -> Result<bool, Error> {
+/// What keeps the wall from taking the axis `na`-`nb`: an opening or hosted element left outside
+/// it, or a pinned one whose position along the wall would have to be rewritten.
+fn blocked(db: &Connection, wall: i64, na: P, nb: P) -> Result<Option<Stayed>, Error> {
     let w = wall_row(db, wall)?;
     let (shift, l) = (dot(sub(na, w.a), unit(sub(w.b, w.a))), len(sub(nb, na)));
     let n: i64 = db.query_row(
@@ -1773,7 +1776,21 @@ fn cuts(db: &Connection, wall: i64, na: P, nb: P) -> Result<bool, Error> {
         params![wall, shift, l],
         |r| r.get(0),
     )?;
-    Ok(n > 0)
+    if n > 0 {
+        return Ok(Some(Stayed::NoRoom));
+    }
+    if shift.abs() > 1e-9 {
+        for (kind, sql) in [("opening", "SELECT id FROM opening WHERE wall=?1"), ("comp", "SELECT id FROM comp WHERE host_wall=?1")] {
+            let mut st = db.prepare_cached(sql)?;
+            let ids: Vec<i64> = st.query_map([wall], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            for id in ids {
+                if crate::groups::is_pinned_in(db, kind, id)? {
+                    return Ok(Some(Stayed::PinnedHosted));
+                }
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// A free straight neighbour at a pulled corner keeps its direction: its line goes through the new
@@ -1821,7 +1838,7 @@ fn plan_reshape(db: &Connection, id: i64, a: (f64, f64), b: (f64, f64)) -> Resul
                 continue;
             }
             match neighbour_axes(db, m, q, shift, far, &node, &out.axes)? {
-                Some(plan) => {
+                Ok(plan) => {
                     for x in plan {
                         match out.axes.iter_mut().find(|y| y.0 == x.0) {
                             Some(y) => *y = x,
@@ -1829,7 +1846,7 @@ fn plan_reshape(db: &Connection, id: i64, a: (f64, f64), b: (f64, f64)) -> Resul
                         }
                     }
                 }
-                None => out.stayed.push((m.wall, Stayed::NoRoom)),
+                Err(why) => out.stayed.push((m.wall, why)),
             }
         }
     }
@@ -1864,8 +1881,10 @@ fn plan_reshape(db: &Connection, id: i64, a: (f64, f64), b: (f64, f64)) -> Resul
         }
         if crate::groups::is_pinned_in(db, "wall", n)? {
             out.stayed.push((n, Stayed::Pinned));
-        } else if len(sub(eb, ea)) < 1e-3 || cuts(db, n, ea, eb)? {
+        } else if len(sub(eb, ea)) < 1e-3 {
             out.stayed.push((n, Stayed::NoRoom));
+        } else if let Some(why) = blocked(db, n, ea, eb)? {
+            out.stayed.push((n, why));
         } else {
             out.axes.push((n, ea, eb));
         }
@@ -1873,7 +1892,7 @@ fn plan_reshape(db: &Connection, id: i64, a: (f64, f64), b: (f64, f64)) -> Resul
     Ok(out)
 }
 
-/// New axes of the neighbour `m` and of the walls that follow its shift; None: no room.
+/// New axes of the neighbour `m` and of the walls that follow its shift, or why it stays.
 fn neighbour_axes(
     db: &Connection,
     m: &Met,
@@ -1882,7 +1901,7 @@ fn neighbour_axes(
     far: P,
     node: &[Met],
     planned: &[(i64, P, P)],
-) -> Result<Option<Vec<(i64, P, P)>>, Error> {
+) -> Result<Result<Vec<(i64, P, P)>, Stayed>, Error> {
     // the other corner of the same pull may have moved a wall already
     let now = |w: i64, a: P, b: P| planned.iter().find(|x| x.0 == w).map_or((a, b), |x| (x.1, x.2));
     let pulled = planned[0].0;
@@ -1901,7 +1920,7 @@ fn neighbour_axes(
         }
         match follow_ends(&mut axes, &joined, shift) {
             Ok(ends) => changed.extend(ends.into_iter().map(|e| e.0).filter(|&x| x != m.wall)),
-            Err(_) => return Ok(None),
+            Err(_) => return Ok(Err(Stayed::NoRoom)),
         }
     }
     let (ma, mb) = axes[&m.wall];
@@ -1909,18 +1928,18 @@ fn neighbour_axes(
     let (na, nb) = if m.end_b { (kept, q) } else { (q, kept) };
     // turned back on itself or gone
     if len(sub(q, kept)) < 1e-3 || dot(sub(q, kept), sub(if m.end_b { m.b } else { m.a }, far)) <= 0.0 {
-        return Ok(None);
+        return Ok(Err(Stayed::NoRoom));
     }
     let mut plan = vec![(m.wall, na, nb)];
     changed.sort_unstable();
     changed.dedup();
     plan.extend(changed.into_iter().map(|x| (x, axes[&x].0, axes[&x].1)));
     for &(wall, a, b) in &plan {
-        if cuts(db, wall, a, b)? {
-            return Ok(None);
+        if let Some(why) = blocked(db, wall, a, b)? {
+            return Ok(Err(why));
         }
     }
-    Ok(Some(plan))
+    Ok(Ok(plan))
 }
 
 impl Model {
