@@ -471,19 +471,14 @@ pub fn compose(ed: &mut Editor) -> (Scene, Vec<Target>) {
     out
 }
 
-/// What a composed scene leaves set on the editor; a scene read from the view file needs it too.
-pub(crate) fn connect_scene(ed: &mut Editor) {
-    if !provided("solid") {
-        crate::solid_edit3d::install();
-    }
-    ed.scene_providers = true;
-}
-
 /// Scene of all levels plus the active level's part targets (element `EXT_BASE + k` maps to `targets[k]`).
 pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
     // roofs, columns, beams, ceilings and meshes are drawn by the providers below, not by the editor scene;
     // solids too (repeated ones as instances), so their provider is always connected here
-    connect_scene(ed);
+    if !provided("solid") {
+        crate::solid_edit3d::install();
+    }
+    ed.scene_providers = true;
     let span = ddc_model::perf::span("compose.base");
     let mut base = crate::mep3d::scene(ed);
     drop(span);
