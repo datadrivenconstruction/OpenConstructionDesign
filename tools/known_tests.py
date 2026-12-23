@@ -147,15 +147,20 @@ def report(crate, o, unfinished, timing, out=None):
 
 
 def probe_h01():
-    """H01 and H11 alone, then beside the whole binary, on one machine (probe branch only)."""
-    base = ["cargo", "test", "-p", "ddc-app", "--locked", "--no-fail-fast", "--test", "app_ai_b", "--", "--nocapture"]
-    one = ["e2e_ai_h01_tower::h01_tower_through_the_tools_meets_every_oracle",
-           "e2e_ai_h01_tower::h11_russian_tower_through_the_tools_meets_every_oracle"]
-    runs = [("alone h11", ["--exact", one[1]])]
-    for label, rest in runs:
+    """The revise tower tests and H01, each alone and then the towers together (probe branch only)."""
+    base = ["cargo", "test", "-p", "ddc-app", "--locked", "--no-fail-fast", "--test"]
+    towers = ["a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes",
+              "a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey"]
+    h01 = "e2e_ai_h01_tower::h01_tower_through_the_tools_meets_every_oracle"
+    runs = [("alone 40to41", "e2e_ai_project", ["--exact", towers[0]]),
+            ("alone 41to64", "e2e_ai_project", ["--exact", towers[1]]),
+            ("towers together", "e2e_ai_project", ["--exact", *towers]),
+            ("alone h01", "app_ai_b", ["--exact", h01])]
+    for label, target, rest in runs:
         began = time.time()
-        p = subprocess.Popen(base + rest, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        p = subprocess.Popen(base + [target, "--", "--nocapture", *rest], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         with open("check.log", "ab") as log:
+            log.write(f"PROBE start '{label}'\n".encode())
             for raw in iter(p.stdout.readline, b""):
                 for out in (sys.stdout.buffer, log):
                     out.write(raw)
