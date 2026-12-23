@@ -40,7 +40,7 @@ fn cube(m: &mut Model, at: f64) -> i64 {
         face_of: vec![0; 12],
     };
     let (pb, ib) = mesh_blobs(&mesh);
-    m.batch_walls("test_import", |db| {
+    m.batch_walls("wall_import_test", |db| {
         db.execute(
             "INSERT INTO mesh(level,category,name,positions,indices) VALUES (NULL,'x','c',?1,?2)",
             (pb, ib),

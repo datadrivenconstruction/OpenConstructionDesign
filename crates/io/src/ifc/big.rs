@@ -428,7 +428,7 @@ mod tests {
 
     /// Everything an import writes that the two paths could differ in.
     fn same_model(a: &Model, b: &Model, what: &str) {
-        for t in ["level", "wall", "slab", "room", "component", "member", "mep_run", "solid"] {
+        for t in ["level", "wall", "slab", "room", "comp", "col", "beam", "mep_run", "solid"] {
             assert_eq!(count(a, t), count(b, t), "{what}: {t}");
         }
         let q = "SELECT level,category,name,positions,indices FROM mesh ORDER BY id";
