@@ -547,7 +547,17 @@ fn create_grids() -> Schema {
 fn create_drawing_set() -> Schema {
     let mut f = vec![("title", title()), ("why", why())];
     f.extend(dset_fields());
+    f.push(("outputs", opt(outputs_schema())));
+    f.push(("ifc_schema", opt(ifc_schema())));
     obj(f)
+}
+
+fn outputs_schema() -> Schema {
+    desc("Files written after the person's Apply: pdf (the set in one file), ifc", arr_max(enum_(&["pdf", "ifc"]), 2))
+}
+
+fn ifc_schema() -> Schema {
+    desc("IFC schema; default IFC4X3", enum_(&["IFC4X3", "IFC4", "IFC2X3"]))
 }
 
 fn stamp_template() -> Schema {
@@ -582,7 +592,6 @@ fn stamp_template() -> Schema {
 }
 
 fn deliver_project() -> Schema {
-    let out = enum_(&["pdf", "ifc"]);
     obj(vec![
         ("title", opt(title())),
         ("why", why()),
@@ -595,17 +604,8 @@ fn deliver_project() -> Schema {
                 one_of(vec![bool_(), obj(dset_fields())]),
             )),
         ),
-        (
-            "outputs",
-            desc(
-                "Files written after the person's Apply: pdf (the set in one file), ifc",
-                arr_max(out, 2),
-            ),
-        ),
-        (
-            "ifc_schema",
-            opt(desc("IFC schema; default IFC4X3", enum_(&["IFC4X3", "IFC4", "IFC2X3"]))),
-        ),
+        ("outputs", outputs_schema()),
+        ("ifc_schema", opt(ifc_schema())),
     ])
 }
 
@@ -1119,10 +1119,16 @@ fn load_args(mut v: Vec<(&'static str, Schema)>) -> Schema {
     obj(v)
 }
 
+/// The wind of the structure tools: one pressure for the whole facade, never assumed.
+fn wind_arg() -> (&'static str, Schema) {
+    ("wind", opt(desc("Net wind pressure on the facade in kN/m2, push and suction with their factors, from the user's code or engineer; ask, never guess; none: no wind in the result", num())))
+}
+
 fn size_members() -> Schema {
     load_args(vec![
         ("title", title()),
         ("why", why()),
+        wind_arg(),
         ("level", opt(desc("Only the columns and beams of this level (level:3 or its name); default the whole frame", str_max(80)))),
     ])
 }
@@ -1131,6 +1137,7 @@ fn brace_frame() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
+        wind_arg(),
         ("kind", opt(desc("auto (default): braces in steel and timber frames, shear walls in concrete ones; x, single, chevron, v: that brace pattern; core: four concrete walls with a door per storey through all floors", enum_(&["auto", "x", "single", "chevron", "v", "core"])))),
         ("rect", opt(desc("core only: [x0, y0, x1, y1] in metres; default near the middle of the floors, clear of columns", arr_max(num(), 4)))),
     ])
@@ -1140,6 +1147,8 @@ fn size_foundations() -> Schema {
     load_args(vec![
         ("title", title()),
         ("why", why()),
+        wind_arg(),
+        ("wind_up", opt(desc("Net wind suction on light roofs in kN/m2, from the same source", num()))),
         ("kind", opt(desc("auto (default): pads under columns and strips under walls, a raft when they would cover half of the plan, piles on soil under 75 kPa; pad, raft, pile_cap: that kind", enum_(&["auto", "pad", "raft", "pile_cap"])))),
         ("soil", opt(desc("Pressure the soil bears in kPa, default 150; say that it is assumed when the brief gives none", num()))),
         ("cover", opt(desc("Least depth of the underside below the ground in metres (frost), default 0.8; with a terrain every pad follows it", num()))),
@@ -1163,6 +1172,7 @@ fn reinforce_members() -> Schema {
         ("why", why()),
         ("parts", opt(desc("Which concrete elements, default all of them", arr_max(enum_(&["beams", "columns", "slabs", "walls", "foundations"]), 5)))),
         ("level", opt(desc("Only the elements of this level (level:3 or its name)", str_max(80)))),
+        ("pile_steel", opt(desc("Steel of a bored pile in % of its section, from the user's code or engineer; none: piles get no bars", num()))),
     ])
 }
 
@@ -4723,6 +4733,8 @@ mod tests {
                 "issue": { "mark": "B", "description": "For tender" }
             }),
         );
+        ok("create_drawing_set", json!({ "title": "t", "outputs": ["pdf", "ifc"], "ifc_schema": "IFC4" }));
+        bad("create_drawing_set", json!({ "title": "t", "outputs": ["dwg"] }));
         bad("create_drawing_set", json!({ "title": "t", "stage": "tender" }));
         bad("create_drawing_set", json!({ "title": "t", "disciplines": ["landscape"] }));
         bad("create_drawing_set", json!({ "title": "t", "issue": { "date": "2026-01-01" } }));

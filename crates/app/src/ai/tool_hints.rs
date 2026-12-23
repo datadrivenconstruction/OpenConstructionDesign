@@ -150,6 +150,28 @@ mod tests {
         assert!(over.is_empty(), "{}", over.join("\n"));
     }
 
+    /// A component family is a subject of its own; a family that lives in the house is none.
+    #[test]
+    fn a_family_request_offers_the_family_tools_and_no_scripts() {
+        let _off = toolset::generator_tools_scope(false);
+        for (l, t) in [
+            (Lang::En, "Make a parametric window family in three sizes"),
+            (Lang::De, "Erstelle eine Familie für ein Fenster in drei Größen"),
+            (Lang::Es, "Crea una familia de ventana en tres tamaños"),
+        ] {
+            let got = tools_for(t, l, &[], false);
+            assert!(got.contains("families") && !got.contains("scripts"), "{t}: {got:?}");
+        }
+        for (l, t) in [
+            (Lang::En, "A two-storey family house with a family room"),
+            (Lang::De, "Ein Familienhaus mit Garage"),
+            (Lang::Es, "Una casa familiar con garaje"),
+        ] {
+            let got = tools_for(t, l, &[], false);
+            assert!(got.is_empty(), "{t}: {got:?}");
+        }
+    }
+
     /// Words of a plain request bring nothing.
     #[test]
     fn an_everyday_request_stays_with_the_core() {

@@ -5,10 +5,12 @@
 //! (`UiSession::apply_agent_draft`), Discard drops them, and a stale draft asks for a re-check.
 
 use super::kit::{self, space, Button};
-use super::plan_card::{apply_armed, chip, draft_stale, reason_note, reject_confirm, reject_step};
+use super::plan_card::{apply_armed, chip, draft_stale, files_row, reason_note, reject_confirm, reject_step};
 use super::plan_card::{Ask, Tone};
 use super::{Action, Cx, Facts};
 use crate::ai::session::{AgentDraftView, AgentOp};
+use crate::deliver::Outputs;
+use crate::deliver::Replace;
 use ddc_model::{ElKey, RowKind};
 use ddc_ui::theme::Role;
 use egui::{self, RichText, Ui};
@@ -84,11 +86,25 @@ fn op_row(
     }
 }
 
+/// The files this draft's Apply writes, ticked as the agent asked and the person's to change.
+fn files(ui: &mut Ui, cx: &Cx<'_>, d: &AgentDraftView) -> Option<(Outputs, Replace)> {
+    let asked = d.plan.deliver?;
+    let id = egui::Id::new(("ag7.card.files", d.actor.as_str(), d.number));
+    let (mut o, mut replace) = match ui.ctx().data(|m| m.get_temp::<(Outputs, Outputs, Replace)>(id)) {
+        Some((was, ticked, replace)) if was == asked => (ticked, replace),
+        _ => (asked, Replace::default()),
+    };
+    files_row(ui, cx, &mut o, &mut replace);
+    ui.ctx().data_mut(|m| m.insert_temp(id, (asked, o, replace)));
+    Some((o, replace))
+}
+
 fn buttons(
     ui: &mut Ui,
     cx: &Cx<'_>,
     d: &AgentDraftView,
     ready: bool,
+    files: Option<(Outputs, Replace)>,
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
 ) {
@@ -128,6 +144,7 @@ fn buttons(
                 acts.push(Action::ApplyAgentDraft {
                     actor: d.actor.clone(),
                     rev: d.rev,
+                    files,
                 });
             }
             // the outline of the draft is on the canvas while the pointer is on the button
@@ -137,7 +154,7 @@ fn buttons(
             if look.hovered() || look.has_focus() {
                 *hot = Some(d.keys());
             }
-            if stale
+            if (stale || d.needs_recheck())
                 && Button::secondary(&cat.t("agent_draft.card.recheck"))
                     .tooltip(&cat.t("agent_draft.card.recheck.desc"), "")
                     .show(ui, th)
@@ -229,8 +246,9 @@ fn one(
         for op in &d.ops {
             ui.push_id(("ag7.op", op.item), |ui| op_row(ui, cx, d, op, acts, hot));
         }
+        let files = files(ui, cx, d);
         ui.add_space(space::XS);
-        buttons(ui, cx, d, ready, acts, hot);
+        buttons(ui, cx, d, ready, files, acts, hot);
     });
 }
 

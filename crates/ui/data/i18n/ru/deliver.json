@@ -47,5 +47,9 @@
  "deliver.toast.show": "Показать",
  "deliver.job.ifc": "Запись файла IFC",
  "deliver.card.after": "После применения записать файлы",
- "deliver.card.folder": "в {dir}"
+ "deliver.card.folder": "в {dir}",
+ "deliver.busy": "Файлы не записаны: ещё идёт другая выдача. Откройте «Файл > Выдать», когда она закончится.",
+ "deliver.done.undo_keeps": "Отмена не удаляет эти файлы.",
+ "deliver.card.exists": "{name} уже есть: он останется, новый файл получит свободное имя",
+ "deliver.card.replace": "Заменить {name}"
 }
