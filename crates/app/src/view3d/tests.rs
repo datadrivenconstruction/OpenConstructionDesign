@@ -1020,7 +1020,18 @@ fn picture_of_a_layered_wall_with_a_door_cut() {
         .map(<[bool]>::len)
         .filter(|n| *n > 0)
         .collect();
-    assert!(runs.iter().filter(|n| **n >= 2).count() >= 2, "{runs:?}");
+    // the column as (first row, rows, colour): says where each line lies and how it is shaded
+    let mut bands: Vec<(usize, usize, [u8; 3])> = Vec::new();
+    for y in 0..900 {
+        let p = &img.rgba[(y * 900 + 450) * 4..];
+        let c = [p[0], p[1], p[2]];
+        match bands.last_mut() {
+            Some(b) if b.2 == c => b.1 += 1,
+            _ => bands.push((y, 1, c)),
+        }
+    }
+    let lines: Vec<(f32, [f32; 3], [f32; 3])> = scene.cut_lines.iter().map(|l| (l.width, l.a, l.b)).collect();
+    assert!(runs.iter().filter(|n| **n >= 2).count() >= 2, "{runs:?}\ncolumn {bands:?}\ncut lines {lines:?}");
     let fills: std::collections::HashSet<[u8; 3]> = (0..900)
         .map(|y| {
             let p = &img.rgba[(y * 900 + 450) * 4..];
