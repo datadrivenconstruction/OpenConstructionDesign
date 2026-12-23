@@ -4,6 +4,7 @@
 //! vertical) and whole-run move (`Role3::Ext(MOVE)`). The result is `mep3d::dragged` (an f64 shift
 //! added to the previous points) as one `update_mep_run` operation; copy-by-move uses the gizmo (Alt).
 
+use crate::scene_origin::SceneOrigin;
 use ddc_model::{Error, Model};
 use ddc_render::glam::Vec3;
 
@@ -76,9 +77,9 @@ impl Provider for MepGrips {
         t.cat == Cat::Mep
     }
 
-    fn grips(&self, m: &Model, z0: f64, t: Target) -> Result<Vec<Grip3>, Error> {
+    fn grips(&self, m: &Model, o: SceneOrigin, t: Target) -> Result<Vec<Grip3>, Error> {
         let s = m.mep_run(t.id)?;
-        let p = |q: &(f64, f64, f64)| Vec3::new(q.0 as f32, q.1 as f32, (q.2 - z0) as f32);
+        let p = |q: &(f64, f64, f64)| o.to_scene([q.0, q.1, q.2]);
         let mut out: Vec<Grip3> = s
             .points
             .iter()
@@ -131,7 +132,7 @@ impl Provider for MepGrips {
         Ok(out)
     }
 
-    fn apply(&self, m: &mut Model, _z0: f64, g: &Grip3, to: Vec3) -> Result<(), Error> {
+    fn apply(&self, m: &mut Model, _o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<(), Error> {
         if let Some((at_start, u)) = stretch_of(g, &m.mep_run(g.target.id)?) {
             let d = stretch_delta(g, u, to);
             return if d.abs() < 1e-9 { Ok(()) } else { m.mep_stretch_end(g.target.id, at_start, d) };
@@ -147,7 +148,7 @@ impl Provider for MepGrips {
         m.mep_edit_run(g.target.id, &s)
     }
 
-    fn preview(&self, m: &Model, z0: f64, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
+    fn preview(&self, m: &Model, o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
         let cur = m.mep_run(g.target.id)?;
         let s = if let Some((at_start, u)) = stretch_of(g, &cur) {
             let total = ddc_model::run_axis_length(&cur) + stretch_delta(g, u, to);
@@ -160,10 +161,10 @@ impl Provider for MepGrips {
         let mut out = vec![s
             .points
             .iter()
-            .map(|q| Vec3::new(q.0 as f32, q.1 as f32, (q.2 - z0) as f32))
+            .map(|q| o.to_scene([q.0, q.1, q.2]))
             .collect()];
         // connected runs follow: ghosts only, the model is written on release
-        out.extend(crate::mep_follow::run_ghosts(m, g.target.id, &s, z0)?);
+        out.extend(crate::mep_follow::run_ghosts(m, g.target.id, &s, o)?);
         Ok(out)
     }
 }

@@ -5,6 +5,7 @@
 //! Plan grips live in `grips.rs` (`Kind::Curtain`): ends, move, arc. Every drag is one model
 //! operation, so one undo restores it.
 
+use crate::scene_origin::SceneOrigin;
 use crate::edit3d::grips::{elev, lifted, p3, Axis3, Grip3, Provider, Role3};
 use crate::edit3d::pick::{Cat, Target};
 use crate::editor::cw::{panel_of, PANEL_KINDS};
@@ -53,9 +54,9 @@ impl Provider for CurtainGrips {
         t.cat == Cat::Curtain
     }
 
-    fn grips(&self, m: &Model, z0: f64, t: Target) -> Result<Vec<Grip3>, Error> {
+    fn grips(&self, m: &Model, o: SceneOrigin, t: Target) -> Result<Vec<Grip3>, Error> {
         let mut out = vec![];
-        lifted(m, z0, t, &mut out)?;
+        lifted(m, o, t, &mut out)?;
         let s = m.curtain_wall(t.id)?;
         // a sloped top is edited as a profile: a height grip would fight it
         if s.top.is_empty() {
@@ -65,8 +66,8 @@ impl Provider for CurtainGrips {
             } else {
                 (a + b) * 0.5
             };
-            let zb = elev(m, s.level)? + s.base_offset - z0;
-            let (base, top) = (p3(c.x, c.y, zb), p3(c.x, c.y, zb + s.height));
+            let zb = elev(m, s.level)? + s.base_offset - o.z;
+            let (base, top) = (o.at(c.x, c.y, zb as f32), o.at(c.x, c.y, (zb + s.height) as f32));
             out.push(Grip3 {
                 target: t,
                 role: Role3::Top,
@@ -85,7 +86,7 @@ impl Provider for CurtainGrips {
         Ok(out)
     }
 
-    fn apply(&self, m: &mut Model, _z0: f64, g: &Grip3, to: Vec3) -> Result<(), Error> {
+    fn apply(&self, m: &mut Model, _o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<(), Error> {
         let d = g.delta(to);
         match &g.role {
             Role3::Plan(p) => crate::grips::apply(m, p, v2(p.pos.x + d.0, p.pos.y + d.1)),
@@ -97,7 +98,7 @@ impl Provider for CurtainGrips {
         }
     }
 
-    fn preview(&self, m: &Model, _z0: f64, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
+    fn preview(&self, m: &Model, o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
         let d = g.delta(to);
         let (change, z) = match &g.role {
             Role3::Plan(p) => (
@@ -112,7 +113,7 @@ impl Provider for CurtainGrips {
         };
         Ok(crate::grips::outline(&change)
             .into_iter()
-            .map(|l| l.into_iter().map(|p| p3(p.x, p.y, 0.0).with_z(z)).collect())
+            .map(|l| l.into_iter().map(|p| o.at(p.x, p.y, z)).collect())
             .collect())
     }
 }

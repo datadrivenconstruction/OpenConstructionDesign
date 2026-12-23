@@ -125,41 +125,42 @@ impl Provider for SolidGrips {
         t.cat == Cat::Ext(CAT)
     }
 
-    fn grips(&self, m: &Model, z0: f64, t: Target) -> Result<Vec<Grip3>, Error> {
+    fn grips(&self, m: &Model, o: SceneOrigin, t: Target) -> Result<Vec<Grip3>, Error> {
         let s = m.solid(t.id)?;
-        let dz = level_dz(m, s.level, z0)?;
+        let dz = level_dz(m, s.level, o.z)?;
+        let plan = v3(o.x, o.y, 0.0);
         Ok(ss::grips3(&s, dz)
             .into_iter()
             .map(|k| Grip3 {
                 target: t,
                 role: Role3::Ext(k.handle.code()),
-                pos: g(k.pos),
+                pos: g(k.pos - plan),
                 axis: match k.axis {
                     Axis::Line(v) => Axis3::Line(g(v)),
                     Axis::Point => Axis3::Plane(Vec3::Z),
                     Axis::Ring { center, axis, zero } => Axis3::Ring {
-                        center: g(center),
+                        center: g(center - plan),
                         axis: g(axis),
                         zero: g(zero),
                     },
                 },
-                anchor: g(k.anchor),
+                anchor: g(k.anchor - plan),
             })
             .collect())
     }
 
-    fn apply(&self, m: &mut Model, z0: f64, gr: &Grip3, to: Vec3) -> Result<(), Error> {
+    fn apply(&self, m: &mut Model, o: SceneOrigin, gr: &Grip3, to: Vec3) -> Result<(), Error> {
         let Role3::Ext(code) = gr.role else {
             return Err(Error::Invalid("foreign grip".into()));
         };
         let h = Handle::from_code(code).ok_or_else(|| Error::Invalid("foreign grip".into()))?;
         let s = m.solid(gr.target.id)?;
-        let dz = level_dz(m, s.level, z0)?;
+        let dz = level_dz(m, s.level, o.z)?;
         let k = ss::grips3(&s, dz)
             .into_iter()
             .find(|k| k.handle == h)
             .ok_or_else(|| Error::Invalid("stale grip".into()))?;
-        let next = ss::apply_at(&s, &k, d(to), dz)
+        let next = ss::apply_at(&s, &k, d(to) + v3(o.x, o.y, 0.0), dz)
             .ok_or_else(|| Error::Invalid("solid: invalid size or path".into()))?;
         m.update_solid(gr.target.id, &next)
     }

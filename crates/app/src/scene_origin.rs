@@ -69,6 +69,13 @@ impl Editor {
     }
 }
 
+/// A level height alone: the scene of a model that stands near zero.
+impl From<f64> for SceneOrigin {
+    fn from(z: f64) -> Self {
+        SceneOrigin { x: 0.0, y: 0.0, z }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

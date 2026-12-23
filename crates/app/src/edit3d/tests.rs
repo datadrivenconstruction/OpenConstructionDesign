@@ -528,13 +528,13 @@ impl super::grips::Provider for Dummy {
     fn owns(&self, _t: Target) -> bool {
         false
     }
-    fn grips(&self, _m: &Model, _z0: f64, _t: Target) -> Result<Vec<Grip3>, ddc_model::Error> {
+    fn grips(&self, _m: &Model, _o: crate::scene_origin::SceneOrigin, _t: Target) -> Result<Vec<Grip3>, ddc_model::Error> {
         Ok(vec![])
     }
     fn apply(
         &self,
         _m: &mut Model,
-        _z0: f64,
+        _o: crate::scene_origin::SceneOrigin,
         _g: &Grip3,
         _to: Vec3,
     ) -> Result<(), ddc_model::Error> {

@@ -178,3 +178,56 @@ fn pipe_and_duct_bodies_follow_the_scene_origin() {
         assert!(d.iter().all(|d| d.abs() < 1e-3), "{n} became {f}");
     }
 }
+
+/// Grips stand where the body stands, and a plan drag of an end writes the same model.
+#[test]
+fn grips_and_their_drags_follow_the_scene_origin() {
+    use crate::edit3d::grips::{self, Role3};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let lv = ed.level;
+    let wt = ed.types[0].id;
+    let wall = ed
+        .model
+        .add_wall(&ddc_model::WallSpec {
+            a: (0.0, 0.0),
+            b: (8.0, 1.0),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap();
+    let window = ed
+        .model
+        .add_opening(wall, &ddc_model::OpeningSpec { along: 2.0, width: 1.2, sill: 0.9, height: 1.4, kind: "window".into() })
+        .unwrap();
+    let shift = |f: Vec3, n: Vec3| {
+        let w = FORCED.to_world(f);
+        let d = [w[0] - f64::from(n.x), w[1] - f64::from(n.y), w[2] - f64::from(n.z)];
+        assert!(d.iter().all(|d| d.abs() < 1e-3), "{n} became {f}");
+    };
+    for t in [Target::new(Cat::Wall, wall), Target::new(Cat::Opening, window)] {
+        let near = grips::grips_of(&ed.model, SceneOrigin::default(), t);
+        let far = grips::grips_of(&ed.model, FORCED, t);
+        assert!(!near.is_empty());
+        assert_eq!(near.len(), far.len());
+        for (n, f) in near.iter().zip(&far) {
+            shift(f.pos, n.pos);
+            shift(f.anchor, n.anchor);
+            let to = Vec3::new(0.5, 0.25, 0.0);
+            let a = grips::preview(&ed.model, SceneOrigin::default(), n, n.pos + to).unwrap();
+            let b = grips::preview(&ed.model, FORCED, f, f.pos + to).unwrap();
+            for (n, f) in a.iter().flatten().zip(b.iter().flatten()) {
+                shift(*f, *n);
+            }
+        }
+    }
+    let end = grips::grips_of(&ed.model, FORCED, Target::new(Cat::Wall, wall))
+        .into_iter()
+        .find(|g| matches!(&g.role, Role3::Plan(p) if p.role == crate::grips::Role::End(1)))
+        .unwrap();
+    grips::apply(&mut ed.model, FORCED, &end, end.pos + Vec3::new(1.0, 0.0, 0.0)).unwrap();
+    let b: (f64, f64) = ed.model.sql().query_row("SELECT bx, by FROM wall WHERE id=?1", [wall], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert!((b.0 - 9.0).abs() < 1e-3 && (b.1 - 1.0).abs() < 1e-3, "{b:?}");
+}
