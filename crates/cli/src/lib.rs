@@ -21,6 +21,7 @@ pub mod replay;
 pub mod info;
 pub mod load;
 pub mod new;
+pub mod part_stress;
 pub mod check;
 #[cfg(feature = "link")]
 pub mod publish;

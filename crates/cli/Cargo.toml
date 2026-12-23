@@ -29,6 +29,8 @@ ai-photo = ["ai", "ddc-ai/photo"]
 web-time.workspace = true
 ddc-geom = { path = "../geom" }
 ddc-model = { path = "../model" }
+ddc-fem = { path = "../fem" }
+ddc-calc = { path = "../calc" }
 ddc-io = { path = "../io" }
 ddc-ops = { path = "../ops" }
 ddc-script = { path = "../script" }

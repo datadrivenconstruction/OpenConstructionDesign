@@ -45,6 +45,7 @@ pub enum Cmd {
     Publish(crate::publish::Args),
     AiProfile(crate::ai_profile::Args),
     Site(crate::site::SiteArgs),
+    PartStress(crate::part_stress::Args),
     #[cfg(feature = "ai")]
     Ai(crate::ai::AiArgs),
     #[cfg(feature = "ai")]
@@ -100,6 +101,10 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         Some("site") if !asks_help => {
             let (a, json, quiet) = crate::site::parse(&argv[1..])?;
             return Ok(Parsed { cmd: Cmd::Site(a), json, quiet });
+        }
+        Some(crate::part_stress::NAME) => {
+            let (a, json, quiet) = crate::part_stress::parse(&argv[1..])?;
+            return Ok(Parsed { cmd: Cmd::PartStress(a), json, quiet });
         }
         Some("ai-profile") => {
             let (a, json, quiet) = crate::ai_profile::parse(&argv[1..])?;

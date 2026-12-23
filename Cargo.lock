@@ -1166,6 +1166,8 @@ version = "2.1.0"
 dependencies = [
  "ddc-ai",
  "ddc-app",
+ "ddc-calc",
+ "ddc-fem",
  "ddc-geom",
  "ddc-io",
  "ddc-model",
