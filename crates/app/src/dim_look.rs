@@ -163,42 +163,65 @@ fn overlap(a: Rect, b: Rect) -> f32 {
 }
 
 /// A place for each label, in order of importance: beyond its arrow end and outside the body,
-/// never on an earlier label or an arrow while another place exists. `at`: (end, outward, size).
-pub fn place(at: &[(Pos2, Vec2, Vec2)], body: Rect, arrows: &[[Pos2; 2]], clip: Rect) -> Vec<Rect> {
-    let mut out: Vec<Rect> = vec![];
+/// clear of arrows while it can be, never on an earlier label or a grip. `at`: (end, outward,
+/// size). `None`: the view has no free room for it.
+pub fn place(at: &[(Pos2, Vec2, Vec2)], body: Rect, arrows: &[[Pos2; 2]], grips: &[Rect], clip: Rect) -> Vec<Option<Rect>> {
+    let mut out: Vec<Option<Rect>> = vec![];
     let inside = clip.shrink(4.0);
     for &(tip, dir, size) in at {
         let dir = if dir.length_sq() > 1e-6 { dir.normalized() } else { Vec2::new(1.0, -1.0).normalized() };
+        let free = |r: Rect| {
+            let pad = r.expand(2.0);
+            inside.expand(0.5).contains_rect(r) && !out.iter().flatten().chain(grips).any(|o| pad.intersects(*o))
+        };
+        let cost = |r: Rect| arrows.iter().filter(|a| crosses(r.expand(3.0), **a)).count() as f32 * 1e4 + overlap(r, body);
         let mut best: Option<(f32, Rect)> = None;
-        'search: for extra in [0.0, size.y + 6.0, 2.0 * (size.y + 6.0), 4.0 * (size.y + 6.0)] {
+        'near: for extra in [0.0, size.y + 6.0, 2.0 * (size.y + 6.0), 4.0 * (size.y + 6.0)] {
             for turn in [0.0f32, 45.0, -45.0, 90.0, -90.0, 135.0, -135.0, 180.0] {
-                let (s, c) = turn.to_radians().sin_cos();
-                let d = Vec2::new(dir.x * c - dir.y * s, dir.x * s + dir.y * c);
+                let (sn, cs) = turn.to_radians().sin_cos();
+                let d = Vec2::new(dir.x * cs - dir.y * sn, dir.x * sn + dir.y * cs);
                 // past the body's box
                 let mut t = 0.0f32;
                 while body.is_positive() && body.contains(tip + d * t) && t < 2000.0 {
                     t += 4.0;
                 }
-                let p = tip + d * (t + 12.0 + extra);
+                let p = tip + d * (t + 18.0 + extra);
                 let mut r = Rect::from_center_size(p + Vec2::new(d.x * size.x / 2.0, d.y * size.y / 2.0), size);
-                let shift = Vec2::new(
+                r = r.translate(Vec2::new(
                     (inside.left() - r.left()).max(0.0) + (inside.right() - r.right()).min(0.0),
                     (inside.top() - r.top()).max(0.0) + (inside.bottom() - r.bottom()).min(0.0),
-                );
-                r = r.translate(shift);
-                let pad = r.expand(3.0);
-                let cost = out.iter().map(|o| overlap(pad, *o) * 100.0).sum::<f32>()
-                    + arrows.iter().filter(|a| crosses(pad, **a)).count() as f32 * 1e4
-                    + overlap(r, body);
-                if best.is_none_or(|b| cost < b.0) {
-                    best = Some((cost, r));
+                ));
+                if !free(r) {
+                    continue;
                 }
-                if cost == 0.0 {
-                    break 'search;
+                let c = cost(r);
+                if best.is_none_or(|b| c < b.0) {
+                    best = Some((c, r));
+                }
+                if c == 0.0 {
+                    break 'near;
                 }
             }
         }
-        out.extend(best.map(|b| b.1));
+        // crowded: the free spot of the whole view that is nearest to the end
+        if best.is_none() {
+            let step = 6.0;
+            let (nx, ny) = (((inside.width() - size.x) / step).floor(), ((inside.height() - size.y) / step).floor());
+            for y in 0..=ny.max(-1.0) as i32 {
+                for x in 0..=nx.max(-1.0) as i32 {
+                    let r = Rect::from_min_size(inside.min + Vec2::new(x as f32, y as f32) * step, size);
+                    let near = (r.clamp(tip) - tip).length();
+                    if best.is_some_and(|b| near >= b.0) || !free(r) {
+                        continue;
+                    }
+                    let c = near + cost(r);
+                    if best.is_none_or(|b| c < b.0) {
+                        best = Some((c, r));
+                    }
+                }
+            }
+        }
+        out.push(best.map(|b| b.1));
     }
     out
 }
@@ -216,7 +239,7 @@ mod tests {
         let arrows: Vec<[Pos2; 2]> = tips.iter().map(|t| [centre, *t]).collect();
         let at: Vec<(Pos2, Vec2, Vec2)> = tips.iter().map(|t| (*t, *t - centre, vec2(110.0, 18.0))).collect();
         let clip = Rect::from_min_max(pos2(0.0, 0.0), pos2(800.0, 600.0));
-        let got = place(&at, body, &arrows, clip);
+        let got: Vec<Rect> = place(&at, body, &arrows, &[], clip).into_iter().flatten().collect();
         for (i, r) in got.iter().enumerate() {
             assert!(!r.intersects(body), "{i} {r:?}");
             assert!(clip.contains_rect(*r));
@@ -224,6 +247,33 @@ mod tests {
             assert!(!arrows.iter().any(|a| crosses(*r, *a)));
         }
         assert_eq!(got.len(), 3);
+    }
+
+    #[test]
+    fn three_labels_and_a_note_of_a_small_body_stay_apart_from_right_to_left() {
+        // mirrored: ends point left from a body at the right edge of a narrow view
+        let clip = Rect::from_min_max(pos2(0.0, 0.0), pos2(420.0, 300.0));
+        let body = Rect::from_min_max(pos2(370.0, 130.0), pos2(410.0, 170.0));
+        let tips = [pos2(372.0, 150.0), pos2(380.0, 158.0), pos2(390.0, 132.0)];
+        let grips: Vec<Rect> = tips.iter().map(|t| Rect::from_center_size(*t, vec2(18.0, 18.0))).collect();
+        let arrows: Vec<[Pos2; 2]> = tips.iter().map(|t| [body.center(), *t]).collect();
+        let mut at: Vec<(Pos2, Vec2, Vec2)> = tips.iter().map(|t| (*t, *t - body.center(), vec2(150.0, 48.0))).collect();
+        at.push((tips[0], vec2(-1.0, 0.0), vec2(220.0, 34.0)));
+        let got: Vec<Rect> = place(&at, body, &arrows, &grips, clip).into_iter().flatten().collect();
+        assert_eq!(got.len(), 4);
+        for (i, r) in got.iter().enumerate() {
+            assert!(clip.contains_rect(*r), "{i} {r:?}");
+            assert!(!grips.iter().any(|g| r.intersects(*g)), "{i} on a grip: {r:?}");
+            assert!(got.iter().skip(i + 1).all(|o| !r.intersects(*o)), "{got:?}");
+        }
+    }
+
+    #[test]
+    fn with_no_free_room_nothing_is_put_on_a_grip() {
+        let clip = Rect::from_min_max(pos2(0.0, 0.0), pos2(120.0, 60.0));
+        let grips = [Rect::from_center_size(clip.center(), vec2(20.0, 20.0))];
+        let got = place(&[(clip.center(), vec2(1.0, 0.0), vec2(100.0, 40.0))], Rect::NOTHING, &[], &grips, clip);
+        assert_eq!(got, [None]);
     }
 
     /// Time per frame of the dragged shape over the heaviest families (perf run).

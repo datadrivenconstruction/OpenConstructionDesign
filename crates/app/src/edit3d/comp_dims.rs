@@ -102,6 +102,9 @@ pub fn show(ui: &mut egui::Ui, c: &mut CompDims, view: &Viewport, ed: &mut Edito
             }
         }
     }
+    if let Some(why) = c.dims.unplaced() {
+        ed.status = Some(why.replace('\n', ": "));
+    }
     ask(ui.ctx(), c, ed);
     publish(ui.ctx(), c, id);
 }

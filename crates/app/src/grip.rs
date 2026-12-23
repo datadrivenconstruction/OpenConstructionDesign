@@ -45,6 +45,8 @@ pub struct Spec<'a> {
     pub at: Pos2,
     pub along: Vec2,
     pub step: f64,
+    /// The press that showed the handle starts the pull: egui saw no drag of it.
+    pub pressed: bool,
     pub parse: &'a dyn Fn(&str) -> Option<f64>,
     /// The value a pull to this point means.
     pub track: &'a dyn Fn(&Grab, Pos2) -> Option<f64>,
@@ -70,7 +72,11 @@ pub fn answer(ui: &mut egui::Ui, resp: &egui::Response, host: &mut impl Host, sp
     }
     // a value still being built is not thrown away by grabbing another handle
     let waiting = host.grab().as_ref().filter(|a| a.released).map(|a| a.index);
-    if resp.drag_started_by(egui::PointerButton::Primary) && waiting.is_none_or(|w| w == i) {
+    let pulled = host.grab().as_ref().is_some_and(|a| a.pointer && a.index == i && !a.released);
+    if (spec.pressed || resp.drag_started_by(egui::PointerButton::Primary) && !pulled) && waiting.is_none_or(|w| w == i) {
+        if spec.pressed {
+            resp.request_focus();
+        }
         host.started();
         let from = ui.input(|x| x.pointer.press_origin()).unwrap_or(spec.at);
         *host.grab() = Some(begin(true, from));
@@ -142,7 +148,7 @@ pub fn answer(ui: &mut egui::Ui, resp: &egui::Response, host: &mut impl Host, sp
         let pointer = host.grab().as_ref().is_some_and(|a| a.pointer);
         if esc {
             host.back();
-        } else if enter || (pointer && resp.drag_stopped()) || (!pointer && resp.lost_focus()) {
+        } else if enter || (pointer && (resp.drag_stopped() || ui.input(|x| !x.pointer.primary_down()))) || (!pointer && resp.lost_focus()) {
             host.release();
         }
     }
