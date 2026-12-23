@@ -141,6 +141,14 @@ fn snap_consent_of_the_chat_is_not_a_connected_agents() {
 #[test]
 fn snap_consent_of_the_chat_holds_screenshots_not_asked_renders() {
     let shot = || json!({"pose": {"top": true}, "max_px": 256});
+    let mut drawn = Editor::new_in_memory().unwrap();
+    ddc_io::sheets::dset_fixture::build_into(&mut drawn.model, 2).unwrap();
+    drawn.reload().unwrap();
+    let set = json!({"title": "Drawings", "language": "en"});
+    let (mut s, _) = run(&mut drawn, vec![tool("create_drawing_set", set)]);
+    apply_and_check(&mut s, &mut drawn);
+    drop(s);
+    let sheet = drawn.model.sheets().unwrap()[0].0;
     for allowed in [false, true] {
         let (n, _) = chat(&mut walls(), "view_snapshot", shot(), allowed);
         assert_eq!(n > 0, allowed, "view_snapshot with the box {allowed}: {n}");
@@ -148,11 +156,7 @@ fn snap_consent_of_the_chat_holds_screenshots_not_asked_renders() {
             let (n, _) = chat(&mut walls(), name, json!({}), allowed);
             assert!(n > 0, "{name} with the box {allowed}: {n}");
         }
-        let mut ed = Editor::new_in_memory().unwrap();
-        ddc_io::sheets::dset_fixture::build_into(&mut ed.model, 2).unwrap();
-        ed.reload().unwrap();
-        let sheet = ed.model.sheets().unwrap()[0].0;
-        let (n, _) = chat(&mut ed, "render_sheet", json!({"sheet": sheet}), allowed);
+        let (n, _) = chat(&mut drawn, "render_sheet", json!({"sheet": sheet}), allowed);
         assert!(n > 0, "render_sheet with the box {allowed}: {n}");
     }
 }
