@@ -159,6 +159,7 @@ pub struct Want {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SourceError {
     Cancelled,
     OverBudget { need: u64, free: u64 },
@@ -199,6 +200,7 @@ pub struct ExactMesh {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Value {
     Text(String),
     Number(f64),

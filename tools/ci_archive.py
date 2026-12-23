@@ -47,10 +47,10 @@ GROUPS = {
     # ddc-cli builds and tests in its own job beside the app build, which it no longer lengthens
     "cli": ("test ddc-cli", "ddc-cli!", 0),
     # link adds the elements.parquet writer and the contract check to the run of ddc-io
-    "libs": ("build libs", "ddc-io+link ddc-render ddc-ui ddc-ai ddc-script bigfile-bench", 2),
+    "libs": ("build libs", "ddc-io+link ddc-render ddc-view ddc-ui ddc-ai ddc-script bigfile-bench", 2),
     # pure logic: the gate runs them on ubuntu only, the full tier on every OS
     # mock-erp runs the link client against the in-process ERP
-    "libs-any": ("build os-agnostic libs", "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-ops ddc-fem ddc-calc ddc-view ddc-link+mock-erp", 2),
+    "libs-any": ("build os-agnostic libs", "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-ops ddc-fem ddc-calc ddc-link+mock-erp", 2),
 }
 WIN, LINUX = "windows-latest", "ubuntu-latest"
 LIB_KINDS = {"lib", "rlib", "cdylib", "staticlib", "dylib", "proc-macro"}

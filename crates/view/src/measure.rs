@@ -425,7 +425,7 @@ pub fn volume(tris: &[Tri]) -> Result<Reading, Why> {
     Ok(r)
 }
 
-pub(crate) fn dist_to_tri(p: DVec3, [a, b, c]: Tri) -> f64 {
+pub fn dist_to_tri(p: DVec3, [a, b, c]: Tri) -> f64 {
     let n = (b - a).cross(c - a).normalize_or_zero();
     let q = p - n * (p - a).dot(n);
     let inside = [(a, b), (b, c), (c, a)]

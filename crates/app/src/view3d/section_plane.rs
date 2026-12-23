@@ -5,13 +5,11 @@
 //! plane, inside it: rendering, picking, snaps and the face-drag undo step all come with the box.
 //! Only the plane's grip is shown; toggling off brings back the box the view had before.
 
-use super::boxdrag::{Face, MIN_SIZE};
+use super::boxdrag::Face;
+pub use ddc_view::section::{face_toward, plane_box};
 use crate::viewport::Viewport;
 use ddc_render::glam::Vec3;
 use ddc_render::Aabb;
-
-/// Margin of the five outer faces around the model, m.
-pub const PAD: f32 = 1.0;
 
 /// The plane on the view: its face of `frame`, and the section box it replaced.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -32,40 +30,6 @@ impl Cut {
             super::boxdrag::lower(b, dz);
         }
     }
-}
-
-/// Face of the cut for a view direction: the dominant axis; the half on the camera's side goes.
-pub fn face_toward(fwd: Vec3) -> Face {
-    let a = fwd.abs();
-    let axis = if a.x >= a.y && a.x >= a.z {
-        0
-    } else if a.y >= a.z {
-        1
-    } else {
-        2
-    };
-    // looking along +axis the camera is on the low side: the kept box starts at the plane
-    Face {
-        axis,
-        hi: fwd[axis] < 0.0,
-    }
-}
-
-/// Box of a plane at `at` along `face.axis`: the model bounds with a margin, `face` moved to the plane.
-pub fn plane_box(bounds: Aabb, face: Face, at: f32) -> Aabb {
-    let pad = Vec3::splat(PAD);
-    let mut b = Aabb {
-        min: bounds.min - pad,
-        max: bounds.max + pad,
-    };
-    let a = face.axis;
-    let v = at.clamp(b.min[a] + MIN_SIZE, b.max[a] - MIN_SIZE);
-    if face.hi {
-        b.max[a] = v;
-    } else {
-        b.min[a] = v;
-    }
-    b
 }
 
 /// The plane's box is still on the view: only the cut face moved since the toggle. A box set
@@ -136,7 +100,7 @@ pub fn toggle(v: &mut Viewport, bounds: Option<Aabb>, around: Option<Aabb>) -> b
 mod tests {
     use super::*;
     use crate::editor::Editor;
-    use crate::view3d::boxdrag::{handle_positions, sync_undo, FACES};
+    use crate::view3d::boxdrag::{handle_positions, sync_undo, FACES, MIN_SIZE};
 
     fn model() -> Aabb {
         Aabb {

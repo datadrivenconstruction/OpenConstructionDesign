@@ -11,3 +11,14 @@ description = "Viewer core: scene sources, without a UI toolkit or the project d
 [dependencies]
 # scene, camera and picking types only; the GPU renderer is the host's choice
 ddc-render = { path = "../render", default-features = false }
+
+[features]
+default = ["gpu"]
+# pictures through the GPU renderer
+gpu = ["ddc-render/gpu"]
+
+[[example]]
+name = "viewer"
+# `cargo test` runs the example's own test, so it cannot rot
+test = true
+required-features = ["gpu"]
