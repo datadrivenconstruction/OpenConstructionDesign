@@ -3,6 +3,7 @@
 //! Wall joins checked by areas worked out by hand: nodes of three walls, partitions near the end
 //! of a wall, and the same answer for a moved, turned, mirrored or reordered plan.
 
+use ddc_geom::arc::arc_walls;
 use ddc_geom::layered::{join, join_with, layer_footprints, JoinError, Layer, Strip};
 use ddc_geom::wall_edit::{EndPrefs, JoinKind};
 use ddc_geom::profile::signed_area;
@@ -284,4 +285,88 @@ fn filler_owner_among_equals_does_not_depend_on_drawing_order() {
             assert!((got.0 - want.0).len() < 1e-12 && got.1 == want.1, "{order:?}: {got:?} vs {want:?}");
         }
     }
+}
+
+/// A half circle of radius 5 about the origin, 0.3 thick, passing through (0, -5).
+fn bay() -> Strip {
+    core(v2(-5., 0.), v2(5., 0.), 0.3)
+}
+
+fn arc_rings_of(walls: &[Strip]) -> (Vec<Vec<Vec<V2>>>, Vec<Vec<V2>>) {
+    let mut bulges = vec![0.0; walls.len()];
+    bulges[0] = 1.0;
+    let got = arc_walls(walls, &bulges, Tol::default()).unwrap();
+    let rings = got
+        .rings
+        .iter()
+        .map(|w| w.iter().flatten().map(|r| r.tessellate(1e-5)).collect())
+        .collect();
+    (rings, got.fillers)
+}
+
+#[test]
+fn two_walls_to_one_point_on_a_curved_wall_stop_at_its_face() {
+    // outwards from the curve, then inwards
+    for (far, inner) in [
+        ([v2(-2., -8.), v2(2., -8.)], false),
+        ([v2(-1., -3.5), v2(1., -3.5)], true),
+    ] {
+        let walls = [
+            bay(),
+            core(v2(0., -5.), far[0], 0.3),
+            core(v2(0., -5.), far[1], 0.3),
+        ];
+        let (rings, fillers) = arc_rings_of(&walls);
+        let pieces: Vec<&Vec<V2>> = rings[1..].iter().flatten().chain(&fillers).collect();
+        let beyond = |p: V2| {
+            if inner {
+                p.len() < 4.85
+            } else {
+                p.len() > 5.15
+            }
+        };
+        let step = 0.002;
+        let (mut got, mut want, mut most) = (0usize, 0usize, 0usize);
+        for a in 0..600 {
+            for b in 0..500 {
+                let x = -0.6 + step * (a as f64 + 0.37);
+                let y = if inner {
+                    -5.0 + step * (b as f64 + 0.61)
+                } else {
+                    -6.0 + step * (b as f64 + 0.61)
+                };
+                let p = v2(x, y);
+                // the chords of the drawn face are within 1 mm of the circle: that band is left out
+                let r = p.len();
+                if (r - 4.85).abs() < 0.0015 || (r - 5.15).abs() < 0.0015 {
+                    continue;
+                }
+                let n = pieces.iter().filter(|g| inside(g, p)).count();
+                most = most.max(n);
+                got += usize::from(n > 0);
+                want += usize::from(
+                    beyond(p) && (in_wall(&walls[1], 0.3, p) || in_wall(&walls[2], 0.3, p)),
+                );
+            }
+        }
+        let (got, want) = (got as f64 * step * step, want as f64 * step * step);
+        assert!(most <= 1, "inner {inner}: {most} outlines over one point");
+        assert!((got - want).abs() < 5e-4, "inner {inner}: {got} vs {want}");
+    }
+}
+
+#[test]
+fn a_wall_onto_a_curve_keeps_its_straight_joint_at_the_other_end() {
+    let walls = [
+        bay(),
+        core(v2(0., -5.), v2(0., -9.), 0.3),
+        core(v2(-4., -9.), v2(4., -9.), 0.3),
+    ];
+    let (rings, _) = arc_rings_of(&walls);
+    let got: f64 = rings[1].iter().map(|r| signed_area(r).abs()).sum();
+    // from the face of the crossing wall (y = -8.85) to the outer face of the curve (radius 5.15)
+    let (x, r) = (0.15f64, 5.15f64);
+    let under = x * (r * r - x * x).sqrt() + r * r * (x / r).asin();
+    let want = 0.3 * 8.85 - under;
+    assert!((got - want).abs() < 1e-4, "{got} vs {want}");
 }
