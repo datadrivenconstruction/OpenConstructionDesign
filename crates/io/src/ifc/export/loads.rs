@@ -112,7 +112,7 @@ fn pset(c: &mut Ctx, on: u32, kind: &str, id: i64, set: &str, rows: &[(String, J
 
 /// Cases, loads and combinations; `items` are the analytical entities by stable key.
 pub(super) fn write(c: &mut Ctx, model: &Model, items: &HashMap<String, Vec<u32>>) -> Result<(), String> {
-    if !has_loads(model)? {
+    if has_loads(model)? || !items.is_empty() {
         return Ok(());
     }
     let e = |e: ddc_model::Error| format!("loads: {e}");

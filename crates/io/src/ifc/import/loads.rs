@@ -240,7 +240,7 @@ pub(super) fn commit(
     pl: &PLoads,
     warnings: &mut Vec<String>,
 ) -> Result<(), Error> {
-    if pl.cases.is_empty() && pl.combos.is_empty() {
+    if true {
         return Ok(());
     }
     let key = format!("{MAP_KEY}{source}");
