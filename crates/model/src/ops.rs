@@ -562,6 +562,10 @@ impl Model {
         };
         log(&tx, kind, element, meta, &inv)?;
         crate::regen::seal(&tx, &self.regen, crate::derives(kind) && !held)?;
+        if ddc_geom::cancel::requested() {
+            drop(tx);
+            return Err(self.gave_up());
+        }
         tx.commit()?;
         if crate::derives(kind) {
             self.regen.promote(self.change_head());
@@ -727,6 +731,9 @@ impl Model {
             if quiet {
                 join_top(&tx, &inv)?;
                 crate::regen::seal(&tx, &self.regen, true)?;
+                if ddc_geom::cancel::requested() {
+                    return Err(Error::Cancelled);
+                }
                 tx.commit()?;
                 return Ok(());
             }
@@ -737,12 +744,15 @@ impl Model {
             };
             log(&tx, SETTLE_KIND, 0, meta, &inv)?;
             crate::regen::seal(&tx, &self.regen, true)?;
+            if ddc_geom::cancel::requested() {
+                return Err(Error::Cancelled);
+            }
             tx.commit()?;
             Ok(())
         })();
         if res.is_err() {
             // the rows stay: the next recompute is a full one
-            self.regen = Default::default();
+            self.forget_built();
             return res;
         }
         self.regen.promote(self.change_head());
@@ -801,6 +811,10 @@ impl Model {
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
         crate::regen::seal(&tx, &self.regen, true)?;
+        if ddc_geom::cancel::requested() {
+            drop(tx);
+            return Err(self.gave_up());
+        }
         tx.commit()?;
         self.regen.promote(self.change_head());
         self.adopt_struct();
