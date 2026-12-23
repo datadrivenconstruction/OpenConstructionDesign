@@ -158,6 +158,8 @@ pub enum ToWorker {
         mode: Mode,
     },
     SetChecked(Vec<(u32, bool)>),
+    /// The re-import this item belongs to did not land: it leaves the card.
+    DropItem(u32),
     SetVariant(u32),
     AllowLarge(bool),
     /// A run without a window: offers `undo_last`, says whether the plan is applied at the end,
@@ -652,6 +654,8 @@ pub struct Core {
     pub run_own: Result<(i64, String), String>,
     /// The surface runs an accepted `undo_step` (a file run, an agent's draft); the chat window does not.
     pub hist_open: bool,
+    /// A run without a window: nobody takes what would be handed to one.
+    pub windowless: bool,
     /// The surface has an editor history a `redo_step` may use.
     pub hist_redo: bool,
     /// The undo or redo the last call accepted, until the surface takes it.
@@ -2242,6 +2246,14 @@ impl Core {
                 }
                 self.refresh();
             }
+            ToWorker::DropItem(id) => {
+                self.ack += 1;
+                self.plan.items.retain(|i| i.id != id);
+                if let Err(e) = self.replan() {
+                    self.send(FromWorker::Failed(e));
+                }
+                self.refresh();
+            }
             ToWorker::SetVariant(v) => {
                 self.ack += 1;
                 self.set_variant(v);
@@ -2273,6 +2285,7 @@ impl Core {
             }
             ToWorker::SetRun { apply, own } => {
                 conv.set_undo_tool(true);
+                self.windowless = true;
                 self.run_apply = Some(apply);
                 self.run_own = own;
             }
@@ -2542,6 +2555,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         run_apply: None,
         run_own: Err("undo is not available here".into()),
         hist_open: false,
+        windowless: false,
         hist_redo: false,
         hist_ask: None,
         run_lang: "the language of the request".to_string(),
@@ -2708,6 +2722,8 @@ pub struct UiSession {
     busy: bool,
     stale: bool,
     sync_out: bool,
+    /// Card items waiting for their re-import to land; Apply is off until it has.
+    reimport_waits: Vec<u32>,
     next_sync: Option<Instant>,
     force_sync: bool,
     sent: u64,
@@ -2878,6 +2894,7 @@ impl UiSession {
             busy: true,
             stale: false,
             sync_out: false,
+            reimport_waits: vec![],
             next_sync: None,
             force_sync: false,
             sent: 0,
@@ -3669,6 +3686,7 @@ impl UiSession {
         };
         !p.blocked()
             && !p.main_gate_blocks()
+            && self.reimport_waits.is_empty()
             && p.ack == self.sent
             && !self.stale
             && !self.sync_out
@@ -3757,7 +3775,7 @@ impl UiSession {
         let Some(p) = self.plan.clone() else {
             return Err(AiError::EmptyPlan);
         };
-        if self.busy || p.ack != self.sent || self.sync_out || !self.agent_free() {
+        if self.busy || p.ack != self.sent || self.sync_out || !self.agent_free() || !self.reimport_waits.is_empty() {
             return Err(AiError::Busy);
         }
         // a revision the person has not seen is not the one they meant to apply
@@ -3929,6 +3947,15 @@ impl UiSession {
         // Save As moves the project: agents must see the new file at once
         mcp_info::set_project(ed.project.path());
         self.step_worker();
+        if !self.reimport_waits.is_empty() {
+            for (id, landed) in crate::source_watch::take_settled() {
+                let before = self.reimport_waits.len();
+                self.reimport_waits.retain(|w| *w != id);
+                if !landed && self.reimport_waits.len() < before {
+                    self.acked_send(ToWorker::DropItem(id));
+                }
+            }
+        }
         loop {
             match self.rx.try_recv() {
                 Ok(m) => self.on_message(m, ed),
@@ -4124,7 +4151,14 @@ impl UiSession {
                 offer.model = ed.model.db_path();
                 crate::collab::offer(offer)
             }
-            FromWorker::Reimport(offer) => crate::source_watch::offer(offer),
+            FromWorker::Reimport(offer) => {
+                if let Some(id) = offer.item {
+                    // item numbers restart with a session: drop what an older one left
+                    let _ = crate::source_watch::take_settled();
+                    self.reimport_waits.push(id);
+                }
+                crate::source_watch::offer(offer);
+            }
             FromWorker::UndoAsked { seq } => self.events.push_back(UiEvent::UndoAsked(seq)),
         }
     }

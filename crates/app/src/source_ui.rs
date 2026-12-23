@@ -31,8 +31,8 @@ const TITLE_CHARS: usize = 64;
 
 #[derive(Default)]
 pub struct State {
-    /// The source whose running re-import the assistant started: it deletes nothing.
-    pub assistant: Option<String>,
+    /// The running re-import the assistant started (source, its card item): it deletes nothing.
+    pub assistant: Option<(String, Option<u32>)>,
     pub panel: bool,
     pub conflicts: bool,
     /// Source the windows operate on (None — the last imported one).
@@ -98,12 +98,19 @@ impl State {
 
     /// The policy of the finished re-import of `source`: the window's checkboxes for the
     /// person's own, neither deletion nor a mass change for the assistant's.
-    pub fn take_policy(&mut self, source: &str) -> Policy {
-        if self.assistant.as_deref() == Some(source) {
-            self.assistant = None;
-            return Policy::default();
+    pub fn policy_for(&self, source: &str) -> Policy {
+        match &self.assistant {
+            Some((s, _)) if s == source => Policy::default(),
+            _ => policy(self),
         }
-        policy(self)
+    }
+
+    /// The re-import of `source` ended: the session hears of the assistant's.
+    pub(crate) fn settle(&mut self, source: &str, landed: bool) {
+        if self.assistant.as_ref().is_some_and(|a| a.0 == source) {
+            let item = self.assistant.take().and_then(|a| a.1);
+            crate::source_watch::settled(item, landed);
+        }
     }
 }
 
@@ -298,7 +305,7 @@ fn apply_reimport(
     let how = ImportAs {
         file_key: Some(info.file_key),
         source: Some(info.source),
-        policy: a.src.take_policy(source),
+        policy: a.src.policy_for(source),
     };
     let out: Arc<Mutex<Option<Report>>> = Arc::default();
     let (o, input2, frames) = (out.clone(), input.to_path_buf(), Arc::new(frames));
@@ -310,7 +317,9 @@ fn apply_reimport(
         }
         Ok(())
     }));
-    match a.ed.run_op(f) {
+    let ran = a.ed.run_op(f);
+    a.src.settle(source, ran.is_ok());
+    match ran {
         Ok(()) => {
             let r = out.lock().ok().and_then(|mut g| g.take());
             let pairs = r
