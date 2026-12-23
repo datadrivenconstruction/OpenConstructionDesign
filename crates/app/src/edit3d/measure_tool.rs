@@ -97,24 +97,33 @@ pub struct Surface {
     pub tris: Vec<api::Tri>,
     pub at: DVec3,
     pub normal: DVec3,
+    /// The section fill the click landed on: a face of the cut, not of the body.
+    pub cut: Vec<api::Tri>,
 }
 
 impl Surface {
     pub fn of(bodies: &Bodies, scene: &Scene, hit: &Hit3, z0: f64) -> Surface {
         let model = |p: Vec3| DVec3::from(model_point(p, z0));
-        let mut tris = vec![];
+        let (mut tris, mut cut) = (vec![], vec![]);
         if let Some(b) = bodies.list.get(hit.body) {
-            b.for_tris(scene, |t| tris.push(t.map(model)));
+            // without the fills: a sheet across a closed body would make it "not closed"
+            b.for_solid_tris(scene, |t| tris.push(t.map(model)));
+            cut = b.fill_at(scene, hit).into_iter().map(|t| t.map(model)).collect();
         }
         Surface {
             tris,
             at: model(hit.point),
             normal: hit.normal.as_dvec3(),
+            cut,
         }
     }
 
     fn face(&self) -> Result<Face, Why> {
-        api::flat_face(&self.tris, self.at, self.normal)
+        if self.cut.is_empty() {
+            api::flat_face(&self.tris, self.at, self.normal)
+        } else {
+            api::cut_face(&self.cut, self.normal)
+        }
     }
 }
 

@@ -24,6 +24,7 @@
  "measure.keep": "Giữ chuỗi điểm",
  "measure.copied": "Đã sao chép: {value}",
  "measure.hint.3d": "Nhấp để đo · giữ Q: giá trị nhanh · Tab: bắt điểm tiếp theo · Del: xóa · Esc: hủy",
+ "measure.hint.next": "Nhấp điểm hoặc mặt tiếp theo · Esc: hủy lựa chọn",
  "measure.point": "Tọa độ điểm",
  "measure.radius": "Bán kính và đường kính",
  "measure.level_zero": "trên cao độ không",
@@ -32,6 +33,7 @@
  "measure.no_volume": "Vật thể không bao thể tích nào",
  "measure.overlap": "phần chồng lấn có thể được tính hai lần",
  "measure.zoom": "Phóng tới",
+ "measure.zoom_elsewhere": "Mở khung nhìn đã đo giá trị này",
  "measure.copy_table": "Sao chép dạng bảng",
  "measure.list_empty": "Chưa có số đo nào được lưu"
 }

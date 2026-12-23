@@ -24,6 +24,7 @@
  "measure.keep": "शृंखला रखें",
  "measure.copied": "कॉपी किया गया: {value}",
  "measure.hint.3d": "मापने के लिए क्लिक करें · Q दबाए रखें: त्वरित मान · Tab: अगला स्नैप · Del: हटाएँ · Esc: रद्द करें",
+ "measure.hint.next": "अगले बिंदु या फलक पर क्लिक करें · Esc: चयन रद्द करें",
  "measure.point": "बिंदु के निर्देशांक",
  "measure.radius": "त्रिज्या और व्यास",
  "measure.level_zero": "शून्य स्तर से ऊपर",
@@ -32,6 +33,7 @@
  "measure.no_volume": "यह पिंड कोई आयतन नहीं घेरता",
  "measure.overlap": "एक-दूसरे पर चढ़े भाग दो बार गिने जा सकते हैं",
  "measure.zoom": "यहाँ ज़ूम करें",
+ "measure.zoom_elsewhere": "वह दृश्य खोलें जिसमें यह माप लिया गया था",
  "measure.copy_table": "तालिका के रूप में कॉपी करें",
  "measure.list_empty": "अभी कोई सहेजा गया माप नहीं"
 }
