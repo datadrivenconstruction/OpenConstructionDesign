@@ -143,13 +143,14 @@ fn shape(db: &Connection, who: &str) -> Result<String, Error> {
 
 /// Marks the file as written by this program (no word on its numbers). The stamp and the seal
 /// keep rows below zero: a later setting gets the same row in a stamped copy and in its source.
-pub(crate) fn stamp_writer(db: &Connection) -> Result<(), Error> {
-    db.execute(
+/// `true` if the file was written to.
+pub(crate) fn stamp_writer(db: &Connection) -> Result<bool, Error> {
+    let n = db.execute(
         "INSERT INTO meta(rowid, key, value) VALUES(-1, ?1, ?2) \
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value IS NOT excluded.value",
         [WRITER_KEY, writer().as_str()],
     )?;
-    Ok(())
+    Ok(n > 0)
 }
 
 /// The file was written by this program, sealed or not.
