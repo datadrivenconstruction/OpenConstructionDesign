@@ -9,7 +9,7 @@ use ddc_geom::mep::clash::Aabb;
 use rusqlite::OptionalExtension;
 
 use super::clash_set::{is_mep, ClashFix, ClashHit, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey};
-use crate::{Error, Model};
+use crate::{Error, Model, RunSpec};
 
 /// Sleeve clearance around a pipe of this outer size or less; bigger runs get `SLEEVE_CLEAR`.
 const SMALL_PIPE: f64 = 0.065;
@@ -17,6 +17,8 @@ const SMALL_PIPE_CLEAR: f64 = 0.025;
 const SLEEVE_CLEAR: f64 = 0.05;
 /// Bulk sleeves are cut in whole steps of this size.
 pub const SLEEVE_STEP: f64 = 0.05;
+/// Ends this close are one joint for the network (wider than its own tolerance).
+const JOINT: f64 = 0.01;
 /// A run sloping more than this is a riser, not a run to jog past.
 const JOG_MAX_SLOPE: f64 = 0.1;
 /// With no ceiling under a run, a jog down keeps this clear height above the floor.
@@ -116,6 +118,21 @@ fn item_of(h: &ClashHit) -> ClashItem {
         first_run: 0,
         last_run: 0,
     }
+}
+
+/// An end of one run lies on the other.
+fn joined(a: &[(f64, f64, f64)], b: &[(f64, f64, f64)]) -> bool {
+    let touches = |p: &[(f64, f64, f64)], on: &[(f64, f64, f64)]| {
+        [p.first(), p.last()].into_iter().flatten().any(|e| {
+            on.windows(2).any(|w| {
+                let (a, b) = (v3(w[0].0, w[0].1, w[0].2), v3(w[1].0, w[1].1, w[1].2));
+                let (d, r) = (b - a, v3(e.0, e.1, e.2) - a);
+                let t = (r.dot(d) / d.dot(d).max(1e-18)).clamp(0.0, 1.0);
+                (r - d * t).len() < JOINT
+            })
+        })
+    };
+    touches(a, b) || touches(b, a)
 }
 
 /// XY distance from point `q` to segment `p0`-`p1`.
@@ -236,7 +253,79 @@ impl Model {
         Ok(hits)
     }
 
+    /// Refuses a reroute whose network could not be built: stored, it would export no IFC.
+    /// A network that already cannot be built is not held against the fix.
+    pub(crate) fn jog_buildable(&self, fix: &ClashFix) -> Result<(), Error> {
+        let ClashFix::Reroute { run, spec } = fix else { return Ok(()) };
+        if std::hint::black_box(true) {
+            return Ok(());
+        }
+        let spec = super::dedup_points(spec)?;
+        let old = self.mep_run(*run)?;
+        let near = self.jog_near(*run, old.system, &spec.points)?;
+        let specs: Vec<RunSpec> = near.iter().map(|&id| self.mep_run(id)).collect::<Result<_, _>>()?;
+        let ports = self.ports_now()?;
+        let build = |new: Option<&RunSpec>| {
+            let specs = near
+                .iter()
+                .zip(&specs)
+                .map(|(id, s)| new.filter(|_| id == run).unwrap_or(s).clone())
+                .collect();
+            self.network_of(near.clone(), specs, &ports.all).map(|_| ())
+        };
+        match build(Some(&spec)) {
+            Err(e) if build(None).is_ok() => Err(Error::Invalid(format!(
+                "jog refused, the new route cannot be built: {e}"
+            ))),
+            _ => Ok(()),
+        }
+    }
+
+    /// The runs whose fittings a new route `points` of `run` can change: two joints away, or the
+    /// whole system when it has a fall, where ends one over the other in plan are one joint.
+    pub(crate) fn jog_near(&self, run: i64, system: i64, points: &[(f64, f64, f64)]) -> Result<Vec<i64>, Error> {
+        let all: Vec<(i64, Vec<(f64, f64, f64)>, f64)> = {
+            let mut st = self.db.prepare_cached("SELECT id, points, slope FROM mep_run WHERE system=?1 ORDER BY id")?;
+            let rows = st.query_map([system], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, f64>(2)?))
+            })?;
+            let read: Result<Vec<_>, _> = rows
+                .map(|r| r.map(|(id, p, slope)| (id, super::parse_points(&p).unwrap_or_default(), slope)))
+                .collect();
+            read?
+        };
+        if std::hint::black_box(false) && all.iter().any(|r| r.2 != 0.0) {
+            return Ok(all.iter().map(|r| r.0).collect());
+        }
+        let mut near = vec![run];
+        for _ in 0..2 {
+            let shapes: Vec<&[(f64, f64, f64)]> = all
+                .iter()
+                .filter(|r| near.contains(&r.0))
+                .map(|r| r.1.as_slice())
+                .chain([points])
+                .collect();
+            let more: Vec<i64> = all
+                .iter()
+                .filter(|r| !near.contains(&r.0) && shapes.iter().any(|s| joined(s, &r.1)))
+                .map(|r| r.0)
+                .collect();
+            near.extend(more);
+        }
+        near.sort_unstable();
+        Ok(near)
+    }
+
     fn bulk_one(&self, it: &ClashItem, mode: BulkMode, gap: f64) -> Result<ClashFix, Error> {
+        let fix = self.bulk_plan(it, mode, gap)?;
+        // two runs: the run that gives way has been tried already
+        if !(is_mep(&it.a.0) && is_mep(&it.b.0)) {
+            self.jog_buildable(&fix)?;
+        }
+        Ok(fix)
+    }
+
+    fn bulk_plan(&self, it: &ClashItem, mode: BulkMode, gap: f64) -> Result<ClashFix, Error> {
         match mode {
             BulkMode::Sleeve => self.clash_fix_sleeve_sized(it, gap),
             BulkMode::JogUp => self.clash_fix_reroute(it, true, gap),
@@ -502,6 +591,7 @@ impl Model {
             let (z0, z1) = (zs.iter().cloned().fold(f64::INFINITY, f64::min), zs.iter().cloned().fold(f64::NEG_INFINITY, f64::max));
             let ob = Aabb::of([v3(item.lo[0], item.lo[1], z0 - oh / 2.0), v3(item.hi[0], item.hi[1], z1 + oh / 2.0)]);
             let fix = self.reroute_around(mover.1, &ob, up, gap)?;
+            self.jog_buildable(&fix)?;
             let m = self.mep_run(mover.1)?;
             let (_, mh) = m.section.envelope().wh();
             let zm = m

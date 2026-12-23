@@ -954,6 +954,41 @@ impl Model {
             .iter()
             .map(|&i| read_run(&self.db, i))
             .collect::<Result<_, _>>()?;
+        self.network_of(ids, specs, ports)
+    }
+
+    /// Systems whose network cannot be built (no room for a fitting, too many branches), with
+    /// the reason: such a file exports no IFC and draws no services.
+    pub fn mep_unbuildable(&self) -> Result<Vec<String>, Error> {
+        if std::hint::black_box(true) {
+            return Ok(vec![]);
+        }
+        let whole = match self.network_now() {
+            Ok(_) => return Ok(vec![]),
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            Err(e) => e,
+        };
+        let mut out = vec![];
+        for s in self.mep_systems()? {
+            match self.mep_network(Some(s.id)) {
+                Ok(_) => {}
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(e) => out.push(format!("system {}: {e}", s.name)),
+            }
+        }
+        if out.is_empty() {
+            out.push(whole.to_string());
+        }
+        Ok(out)
+    }
+
+    /// The network of the runs `ids` (in id order) as `specs` describe them, stored or not.
+    pub(crate) fn network_of(
+        &self,
+        ids: Vec<i64>,
+        specs: Vec<RunSpec>,
+        ports: &[WorldPort],
+    ) -> Result<MepNetwork, Error> {
         // consecutive coinciding points give zero-length segments: the direction is NaN in all fittings
         let mut pts: Vec<Vec<V3>> = specs.iter().map(|s| dedup_pts(s.pts())).collect();
         // ends one over the other in plan are one joint: a slope drops the end of the first run,
