@@ -814,7 +814,7 @@ fn shade(i: VOut) -> vec4<f32> {
     }
     let aoc = ao_bounce(ao, clamp(base, vec3<f32>(0.0), vec3<f32>(1.0)));
     var c = base * ((hemi * amb + fill) * aoc + vec3<f32>(1.0, 0.97, 0.92) * (1.0 - amb) * sun * mix(0.85, 1.0, ao));
-    c = haze(tone_neutral(c), eye_len(i.world));
+    c = haze(tone_neutral(c), eye_len(i.world), i.world.z);
     return vec4<f32>(mark(c, n, to_eye, selected, hovered, i.elem), 1.0);
 }
 

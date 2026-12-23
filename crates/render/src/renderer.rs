@@ -1754,6 +1754,11 @@ impl Renderer {
         self.hiz.as_ref().and_then(|h| h.usable(vp))
     }
 
+    /// GPU bytes of the materials' relief and roughness maps; 0 when no material has one.
+    pub fn surface_map_bytes(&self) -> u64 {
+        self.tex.map_bytes
+    }
+
     /// Frame and memory limits for the actual adapter.
     pub fn set_adapter(&mut self, info: &wgpu::AdapterInfo) {
         let class = crate::perf::GpuClass::of(info.device_type);
@@ -2300,6 +2305,7 @@ impl Renderer {
             if let Some((rev, set)) = crate::texture::current(self.tex_seen) {
                 self.tex_seen = rev;
                 let ok = self.tex.load(device, queue, &set);
+                self.chunks.set_reserved(self.tex.map_bytes);
                 self.health.textures_failed = !ok;
                 self.unrest();
             }
@@ -2355,6 +2361,8 @@ impl Renderer {
         // haze is a perspective cue: none in an orthographic view
         if u.style[3] > 0.0 {
             u.sky[1][3] = 0.0;
+            u.sky[0][3] = 0.0;
+            u.live[2] = 0.0;
         }
         u.look = edge_look(size.1, fx.ao != crate::graphics::AoMode::Off);
         // soft penumbra only where the shadow map is large enough to pay for it

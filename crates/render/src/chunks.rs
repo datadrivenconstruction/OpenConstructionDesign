@@ -1365,6 +1365,7 @@ pub struct Chunks {
     jobs: usize,
     workers: Option<Workers>,
     residency: Residency,
+    reserved: u64,
     motion: Motion,
     pub cfg: PerfConfig,
     generation: u64,
@@ -1428,6 +1429,7 @@ impl Default for Chunks {
             jobs: 0,
             workers: None,
             residency: Residency::new(cfg.gpu_budget),
+            reserved: 0,
             motion: Motion::default(),
             cfg,
             generation: 0,
@@ -1673,7 +1675,21 @@ impl Chunks {
     /// Limits for the adapter.
     pub fn set_gpu_class(&mut self, class: GpuClass) {
         self.cfg = self.cfg.for_class(class);
-        self.residency.set_budget(self.cfg.gpu_budget);
+        self.residency.set_budget(self.cfg.gpu_budget.saturating_sub(self.reserved));
+    }
+
+    /// Bytes the chunks may hold.
+    #[cfg(test)]
+    pub(crate) fn budget(&self) -> u64 {
+        self.residency.budget()
+    }
+
+    /// GPU memory held outside the chunks (surface maps): it comes out of the same budget.
+    pub fn set_reserved(&mut self, bytes: u64) {
+        if bytes != self.reserved {
+            self.reserved = bytes;
+            self.residency.set_budget(self.cfg.gpu_budget.saturating_sub(bytes));
+        }
     }
 
     /// Shared scene matrices; chunk rows are rebuilt in `pump`.

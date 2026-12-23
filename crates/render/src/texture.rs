@@ -53,7 +53,7 @@ pub fn target_px() -> u32 {
 /// Layers the shader table holds (`tex_par` in realistic.wgsl).
 pub const MAX_LAYERS: usize = 64;
 /// Rows of the shader table: one per layer, then the colours of `TextureSet::faces`.
-pub const TABLE_ROWS: usize = MAX_LAYERS + MAX_LAYERS / 4;
+pub const TABLE_ROWS: usize = MAX_LAYERS + MAX_LAYERS / 2;
 /// Smallest and largest tile size accepted, metres.
 pub const SCALE_MIN: f32 = 0.01;
 pub const SCALE_MAX: f32 = 100.0;
@@ -184,6 +184,8 @@ pub struct TexLayer {
     pub roughness: f32,
     /// 0 is a dielectric, 1 a bare metal; the shader reads it in steps of 1/8.
     pub metallic: f32,
+    /// Surface maps made by [`surface_maps`]; `None` costs nothing.
+    pub maps: Option<std::sync::Arc<Vec<u8>>>,
 }
 
 impl TexLayer {
@@ -197,6 +199,7 @@ impl TexLayer {
             rotation_deg: 0.0,
             roughness: roughness.clamp(0.0, 1.0),
             metallic: if metallic.is_finite() { metallic.clamp(0.0, 1.0) } else { 0.0 },
+            maps: None,
         })
     }
 
@@ -218,6 +221,7 @@ impl TexLayer {
             rotation_deg: if rotation_deg.is_finite() { rotation_deg } else { 0.0 },
             roughness: roughness.clamp(0.0, 1.0),
             metallic: 0.0,
+            maps: None,
         })
     }
 
@@ -231,6 +235,7 @@ impl TexLayer {
             rotation_deg: if rotation_deg.is_finite() { rotation_deg } else { 0.0 },
             roughness: rough,
             metallic: 0.0,
+            maps: None,
         })
     }
 }
@@ -253,15 +258,90 @@ impl TextureSet {
         let mut out = [[0.0; 4]; TABLE_ROWS];
         for (o, l) in out.iter_mut().zip(&self.layers) {
             let (s, c) = l.rotation_deg.to_radians().sin_cos();
-            *o = [1.0 / clamp_scale(l.scale_m), c, s, pack_surface(l.roughness, l.metallic)];
+            // the shader ripples water: 32 above the packed surface marks its layers
+            let wet = if l.pattern.as_ref().is_some_and(|p| p.0 == "water") { 32.0 } else { 0.0 };
+            *o = [1.0 / clamp_scale(l.scale_m), c, s, pack_surface(l.roughness, l.metallic) + wet];
         }
         for (i, c) in self.faces.iter().take(MAX_LAYERS.min(self.layers.len())).enumerate() {
             if let Some([r, g, b]) = *c {
                 out[MAX_LAYERS + i / 4][i % 4] = (u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b)) as f32 + 1.0;
             }
         }
+        // map slot + 1 of the layers that have maps, in the order the renderer uploads them
+        let with_maps = self.layers.iter().take(MAX_LAYERS).enumerate().filter(|(_, l)| l.maps.is_some());
+        for (slot, (i, _)) in with_maps.enumerate() {
+            out[MAX_LAYERS + MAX_LAYERS / 4 + i / 4][i % 4] = (slot + 1) as f32;
+        }
         out
     }
+}
+
+/// A picture for [`surface_maps`]: width, height, RGBA8.
+pub type MapSource<'a> = (u32, u32, &'a [u8]);
+
+/// Relief and roughness pictures packed into one `LAYER_PX` square of linear data: red and green
+/// the normal's x and y, blue the roughness, alpha which of the two there are (85 relief,
+/// 170 roughness, 255 both).
+pub fn surface_maps(normal: Option<MapSource>, rough: Option<MapSource>) -> Option<std::sync::Arc<Vec<u8>>> {
+    let px = LAYER_PX as usize;
+    let fit = |src: MapSource| -> Option<Vec<[u8; 2]>> {
+        let (w, h, rgba) = (src.0 as usize, src.1 as usize, src.2);
+        if w == 0 || h == 0 || rgba.len() != w * h * 4 {
+            return None;
+        }
+        let mut out = Vec::with_capacity(px * px);
+        for y in 0..px {
+            let (y0, y1) = span(y, px, h);
+            for x in 0..px {
+                let (x0, x1) = span(x, px, w);
+                let mut acc = [0u32; 2];
+                for sy in y0..y1 {
+                    for sx in x0..x1 {
+                        let i = (sy * w + sx) * 4;
+                        acc[0] += u32::from(rgba[i]);
+                        acc[1] += u32::from(rgba[i + 1]);
+                    }
+                }
+                let n = ((y1 - y0) * (x1 - x0)) as u32;
+                out.push([((acc[0] + n / 2) / n) as u8, ((acc[1] + n / 2) / n) as u8]);
+            }
+        }
+        Some(out)
+    };
+    let (n, r) = (normal.and_then(fit), rough.and_then(fit));
+    let has = u8::from(n.is_some()) + 2 * u8::from(r.is_some());
+    if has == 0 {
+        return None;
+    }
+    let out = (0..px * px)
+        .flat_map(|i| {
+            let xy = n.as_ref().map_or([128, 128], |v| v[i]);
+            [xy[0], xy[1], r.as_ref().map_or(0, |v| v[i][0]), has * 85]
+        })
+        .collect();
+    Some(std::sync::Arc::new(out))
+}
+
+/// Mip levels of linear data: plain means, no sRGB curve.
+pub(crate) fn data_mips(base: &[u8], px: u32) -> Vec<Vec<u8>> {
+    let mut out = vec![base.to_vec()];
+    let mut n = px as usize;
+    while n > 1 {
+        let prev = out.last().map_or(base, |v| v.as_slice());
+        let m = n / 2;
+        let mut next = vec![0u8; m * m * 4];
+        for y in 0..m {
+            for x in 0..m {
+                for c in 0..4 {
+                    let at = |dx: usize, dy: usize| u32::from(prev[((2 * y + dy) * n + 2 * x + dx) * 4 + c]);
+                    next[(y * m + x) * 4 + c] = ((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1) + 2) / 4) as u8;
+                }
+            }
+        }
+        out.push(next);
+        n = m;
+    }
+    out
 }
 
 /// Roughness and metallic in one float: roughness + 2 * round(metallic * 8).
@@ -1034,6 +1114,22 @@ mod tests {
 
     fn close(a: [f32; 2], b: [f32; 2]) -> bool {
         (a[0] - b[0]).abs() < 1e-4 && (a[1] - b[1]).abs() < 1e-4
+    }
+
+    #[test]
+    fn surface_maps_pack_what_they_have() {
+        assert!(super::surface_maps(None, None).is_none());
+        let px = [200u8, 60, 255, 255];
+        let both = super::surface_maps(Some((1, 1, &px)), Some((1, 1, &px))).unwrap();
+        assert_eq!(&both[..4], &[200, 60, 200, 255]);
+        let rough = super::surface_maps(None, Some((1, 1, &px))).unwrap();
+        assert_eq!(&rough[..4], &[128, 128, 200, 170]);
+        let mut a = super::TexLayer::builtin("brick", None, 0.0).unwrap();
+        let b = a.clone();
+        a.maps = Some(both);
+        let set = super::TextureSet { layers: vec![b, a], faces: vec![None, None] };
+        let at = super::MAX_LAYERS + super::MAX_LAYERS / 4;
+        assert_eq!(set.params()[at], [0.0, 1.0, 0.0, 0.0]);
     }
 
     #[test]

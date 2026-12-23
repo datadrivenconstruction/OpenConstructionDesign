@@ -7,12 +7,14 @@
 @group(2) @binding(0) var tex_arr: texture_2d_array<f32>;
 @group(2) @binding(1) var tex_smp: sampler;
 // row 80: the round bodies in `tex_anchor` (x: how many, y: their first row)
-@group(2) @binding(2) var<uniform> tex_par: array<vec4<f32>, 81>;
+@group(2) @binding(2) var<uniform> tex_par: array<vec4<f32>, 97>;
 
 // element anchors: two texels per element, (origin, 1) then (cos, sin); w of the first is 0 when
 // the element has none and is projected in world space. An arc wall with finishes has w = 300, its
 // centre for the origin and in z the radius that parts the sides, below zero for a clockwise arc
 @group(2) @binding(3) var tex_anchor: texture_2d<f32>;
+// surface maps: rg normal xy, b roughness, a which there are (`surface_maps` in texture.rs)
+@group(2) @binding(4) var tex_maps: texture_2d_array<f32>;
 
 struct Frame {
     on: bool,
@@ -23,7 +25,7 @@ struct Frame {
 
 // Rows from the first of the round bodies on hold no anchors.
 fn anchor_row(y: i32) -> bool {
-    let g = tex_par[80];
+    let g = tex_par[96];
     return g.x == 0.0 || f32(y) < g.y;
 }
 
@@ -70,7 +72,7 @@ fn finish_texel(elem: u32, k: u32) -> vec4<f32> {
 // The upright body of revolution element `elem` is (radius, axis x, y), zero when it is none:
 // entries sorted by element, two texels each (`upload_elements`).
 fn round_of(elem: u32) -> vec3<f32> {
-    let g = tex_par[80];
+    let g = tex_par[96];
     var lo = 0u;
     var hi = u32(g.x);
     for (var k = 0u; k < 27u && lo < hi; k = k + 1u) {
@@ -268,6 +270,8 @@ struct Tile {
     height: f32,
     tone: f32,
     tilt: vec3<f32>,
+    // roughness from the material's map, below 0 without one
+    rough: f32,
 };
 
 fn tile_of(q: Proj, k: u32, par: vec4<f32>) -> Tile {
@@ -278,7 +282,7 @@ fn tile_of(q: Proj, k: u32, par: vec4<f32>) -> Tile {
     let t0 = textureSampleGrad(tex_arr, tex_smp, uv, k, gx, gy);
     // drifts of tone over metres: a wide face does not show its tile repeating
     let tone = mix(1.0, 0.88 + 0.13 * vnoise2(q.wp * 0.9) + 0.10 * vnoise2(q.wp * 0.23 + vec2<f32>(4.1, 9.7)) + 0.06 * vnoise2(q.wp * 0.07 + vec2<f32>(1.3, 5.9)), u.fx.w);
-    var res = Tile(t0.rgb, t0.a, tone, vec3<f32>(0.0));
+    var res = Tile(t0.rgb, t0.a, tone, vec3<f32>(0.0), -1.0);
     // relief from the image: brightness slope one texel across, as a tilt along the projection
     // axes. wind.z > 0.5 (the lite level): one sample per pixel, no relief
     if (u.wind.z < 0.5) {
@@ -288,6 +292,19 @@ fn tile_of(q: Proj, k: u32, par: vec4<f32>) -> Tile {
         let g = transpose(rot) * vec2<f32>(hu - t0.a, hv - t0.a);
         res.tilt = g.x * q.au + g.y * q.av;
     }
+    let slot = u32(tex_par[80u + k / 4u][k % 4u]);
+    // the lite level reads neither map
+    if (slot > 0u && u.wind.z < 0.5) {
+        let m = textureSampleGrad(tex_maps, tex_smp, uv, slot - 1u, gx, gy);
+        let has = u32(m.a * 3.0 + 0.5);
+        if ((has & 2u) != 0u) { res.rough = m.b; }
+        if ((has & 1u) != 0u && u.wind.z < 0.5) {
+            // the picture's up is against v; its lean takes the place of the height tilt
+            let xy = m.rg * 2.0 - vec2<f32>(1.0);
+            let g = transpose(rot) * vec2<f32>(xy.x, -xy.y) / sqrt(max(1.0 - dot(xy, xy), 0.04));
+            res.tilt = -(g.x * q.au + g.y * q.av) / 5.0;
+        }
+    }
     return res;
 }
 
@@ -296,6 +313,27 @@ fn tile_of(q: Proj, k: u32, par: vec4<f32>) -> Tile {
 fn share(a: f32, m: f32) -> f32 {
     let x = max(a - m + 0.2, 0.0);
     return x * x;
+}
+
+// Still ripples of water: the slope of three octaves of value noise, read by place alone, so a
+// picture repeats. xy: slope; z: the share too fine for a pixel `foot` metres wide.
+fn ripple(p: vec2<f32>, foot: f32) -> vec3<f32> {
+    var slope = vec2<f32>(0.0);
+    var lost = 0.0;
+    var wave = 1.7;
+    var q = p;
+    for (var j = 0u; j < 3u; j = j + 1u) {
+        // each octave turned, so no lattice direction shows
+        q = mat2x2<f32>(0.8, 0.6, -0.6, 0.8) * q + vec2<f32>(3.7, 1.9);
+        let at = q / wave * vec2<f32>(1.0, 1.6);
+        let h = vnoise2(at);
+        let g = vec2<f32>(vnoise2(at + vec2<f32>(0.12, 0.0)) - h, vnoise2(at + vec2<f32>(0.0, 0.12)) - h) / 0.12;
+        let seen = 1.0 - smoothstep(wave * 0.15, wave * 0.5, foot);
+        slope = slope + g * 0.09 * seen;
+        lost = lost + (1.0 - seen) / 3.0;
+        wave = wave * 0.45;
+    }
+    return vec3<f32>(slope, lost);
 }
 
 // Sun highlight from a microfacet model: GGX distribution, Smith visibility, Schlick Fresnel.
@@ -552,6 +590,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     var rough = s.y;
     var metal = 0.0;
     var base = palette(tag) * tone;
+    var wet = tag == 25u;
     // image texture: world-metre box projection, flat colour when switched off
     var layer = tex_layer(face);
     // a component's parts are small and turned every way: their pattern stays a faint one
@@ -655,6 +694,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         var height = 0.0;
         var drift = 0.0;
         var tilt = vec3<f32>(0.0);
+        var mapped = 0.0;
         for (var j = 0u; j < count; j = j + 1u) {
             let q = proj[j];
             let t = tile_of(q, k, par);
@@ -666,17 +706,34 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
             // of a round body in the world's
             if (fr.on && abs(radial) <= 0.9) { lean = from_frame(lean, fr); }
             tilt = tilt + lean * q.w;
+            mapped = mapped + t.rough * q.w;
         }
         base = col;
         if (part) { base = mix(plain, base, 0.4); }
         base = base * drift;
         // the alpha of a layer is its height: recesses (joints, laps) sit darker and rougher
         base = base * mix(1.0, mix(0.72, 1.06, smoothstep(0.0, 0.7, height)), u.fx.w * (1.0 - (select(0.0, 0.6, part))));
-        let sf = tex_surface(par.w);
+        // a water layer carries 32 above its roughness and metallic
+        let flag = select(0.0, 32.0, par.w >= 32.0);
+        wet = wet || flag > 0.0;
+        let sf = tex_surface(par.w - flag);
         rough = clamp(sf.x + 0.3 * (0.5 - height) * u.fx.w, 0.0, 1.0);
         metal = sf.y;
+        if (mapped >= 0.0) { rough = mapped; }
         // fades with distance like the other detail
         if (u.wind.z < 0.5) { n = normalize(n - tilt * 5.0 * detail); }
+    }
+
+    // water with ripples set in the view: level tops only, the slope replaces the picture's relief
+    wet = wet && u.live.y > 0.0 && n.z > 0.9;
+    if (wet) {
+        // the lite level keeps the water flat: no noise per pixel
+        var w = vec3<f32>(0.0);
+        if (u.wind.z < 0.5) { w = ripple(i.world.xy, max(length(dp_x), length(dp_y))); }
+        n = normalize(vec3<f32>(-w.xy * u.live.y, 1.0));
+        rough = 0.08 + 0.22 * w.z;
+        metal = 0.0;
+        base = base * 0.55;
     }
 
     let l = normalize(-u.light_dir.xyz);
@@ -718,7 +775,10 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     env = env * mix(1.0, 0.3, u.room[0].w);
     let refl = env * spec_c;
     let f0 = mix(0.04, 0.6, metal);
-    c = mix(c, refl * ao, (f0 + (1.0 - f0) * fres) * (1.0 - rough) * 0.6);
+    var mirror = (f0 + (1.0 - f0) * fres) * (1.0 - rough) * 0.6;
+    // still water mirrors the sky by Fresnel alone: little face-on, nearly all at grazing angles
+    if (wet) { mirror = 0.02 + 0.98 * fres; }
+    c = mix(c, refl * ao, mirror);
     // a facade's bars thinner than a pixel melt into the sky their glass mirrors, not into grey
     if (LOOK_BARS && tag == 9u) {
         let px = max(length(dp_x), length(dp_y));
@@ -726,7 +786,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     }
     // filmic curve keeps highlights from clipping, then distance haze; on the accumulation path
     // the curve comes after the samples are averaged and the bloom is added
-    c = haze(select(tone_out(c * u.tone.x, i.clip.xy / u.view.xy), c * u.tone.x, hdr_out()), dist);
+    c = haze(select(tone_out(c * u.tone.x, i.clip.xy / u.view.xy), c * u.tone.x, hdr_out()), dist, i.world.z);
     return vec4<f32>(mark(c, n, to_eye, selected, hovered, i.elem), 1.0);
 }
 

@@ -620,6 +620,8 @@ mod tests {
         cats: Option<[f32; 16]>,
         /// All views recorded into one submission, as the window does on a split's first frame.
         together: bool,
+        /// Last change to each view's uniforms.
+        tweak: fn(FrameUniforms) -> FrameUniforms,
         _soft: Option<crate::soft_device::Hold>,
     }
 
@@ -675,7 +677,7 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, cut: (None, 0.0, None), cats: None, together: false, _soft: soft })
+                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, cut: (None, 0.0, None), cats: None, together: false, tweak: |u| u, _soft: soft })
             })
         }
 
@@ -695,6 +697,7 @@ mod tests {
                 if let Some(c) = &self.cats {
                     u = u.with_categories(c);
                 }
+                u = (self.tweak)(u);
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
                 if !self.together {
                     let done = std::mem::replace(&mut enc, self.device.create_command_encoder(&Default::default()));
@@ -2646,6 +2649,157 @@ mod tests {
         publish(TextureSet::default());
         let off = shots[0].chunks(4).zip(shots[1].chunks(4)).filter(|(a, b)| a != b).count();
         assert_eq!(off, 0, "pixels differ from the same faces held apart");
+    }
+
+    fn quad_mesh(element: u32, tag: u32, p: [[f32; 3]; 4]) -> SceneMesh {
+        SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]], ..Default::default() }
+    }
+
+    /// Water lies flat as before until the view asks for ripples; with them the same still frame
+    /// breaks into light and dark, and twice the same.
+    #[test]
+    fn water_ripples_are_still_and_only_on_request() {
+        let s = Scene::new(vec![quad_mesh(5, 25, [[-40.0, -40.0, 0.0], [40.0, -40.0, 0.0], [40.0, 40.0, 0.0], [-40.0, 40.0, 0.0]])]);
+        let cam = OrbitCamera { target: Vec3::ZERO, yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.2, distance: 14.0, scene_radius: 57.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let rough = |px: &[u8]| -> i64 {
+            (100..200).flat_map(|y| (60..190).map(move |x| (y * 256 + x) * 4)).map(|i| i64::from((i32::from(px[i + 1]) - i32::from(px[i + 13])).abs())).sum()
+        };
+        let flat = v.frame(std::slice::from_ref(&cam)).remove(0);
+        v.tweak = |u| u.with_water(1.0);
+        let waves = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let again = v.frame(std::slice::from_ref(&cam)).remove(0);
+        assert_eq!(waves, again, "a still picture repeats");
+        assert!(rough(&waves) > 2 * rough(&flat) + 6_000, "ripples show: {} against {}", rough(&waves), rough(&flat));
+    }
+
+    /// Ground mist greys the foot of a tall wall and leaves its top nearly alone.
+    #[test]
+    fn mist_is_thick_at_the_ground_and_thins_with_height() {
+        let s = Scene::new(vec![quad_mesh(5, 0, [[-10.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 0.0, 30.0], [-10.0, 0.0, 30.0]])]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 15.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 60.0, scene_radius: 20.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let clear = v.frame(std::slice::from_ref(&cam)).remove(0);
+        v.tweak = |u| u.with_air(1.0, 1.0, 4.0);
+        let mist = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let vp = cam.view_proj(1.0);
+        let change = |z: f32| {
+            let c = vp * Vec3::new(0.0, 0.0, z).extend(1.0);
+            let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 256.0) as usize, ((0.5 - c.y / c.w * 0.5) * 256.0) as usize);
+            (0..3).map(|k| (i32::from(mist[(y * 256 + x) * 4 + k]) - i32::from(clear[(y * 256 + x) * 4 + k])).abs()).sum::<i32>()
+        };
+        assert!(change(2.0) > change(26.0) + 15, "foot {} top {}", change(2.0), change(26.0));
+    }
+
+    /// A relief map leans the light on a flat white wall one way and then the other; without the
+    /// map the two places look alike.
+    #[test]
+    fn a_relief_map_leans_the_light() {
+        use crate::texture::{publish, surface_maps, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let white = [255u8; 8];
+        let mut pic = TexLayer::from_image(2, 1, &white, 4.0, 0.0, 0.9).unwrap();
+        let s = Scene::new(vec![quad_mesh(5, with_layer(crate::scene::TAG_PANEL, 0), [[-4.0, 0.0, 0.0], [4.0, 0.0, 0.0], [4.0, 0.0, 4.0], [-4.0, 0.0, 4.0]])]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 2.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 9.0, scene_radius: 6.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (256, 256)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+        v.sky = Some(crate::style::SkyPreset::Morning);
+        // a sun in front of the wall and well to one side
+        v.tweak = |u| u.with_sun_dir(Vec3::new(0.6, -0.6, 0.5).normalize());
+        let vp = cam.view_proj(1.0);
+        let at = |px: &[u8], x: f32| {
+            let c = vp * Vec3::new(x, 0.0, 2.0).extend(1.0);
+            let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 256.0) as usize, ((0.5 - c.y / c.w * 0.5) * 256.0) as usize);
+            (0..3).map(|k| i32::from(px[(y * 256 + x) * 4 + k])).sum::<i32>()
+        };
+        publish(TextureSet { layers: vec![pic.clone()], faces: vec![None] });
+        let flat = v.frame(std::slice::from_ref(&cam)).remove(0);
+        assert_eq!(v.r.surface_map_bytes(), 0, "no map, no memory");
+        // left half of the tile leans one way, right half the other
+        pic.maps = surface_maps(Some((2, 1, &[220, 128, 220, 255, 36, 128, 220, 255])), None);
+        publish(TextureSet { layers: vec![pic], faces: vec![None] });
+        let relief = v.frame(std::slice::from_ref(&cam)).remove(0);
+        assert!(v.r.surface_map_bytes() > 0, "the map is counted");
+        let cfg = v.r.chunks.cfg.gpu_budget;
+        assert_eq!(v.r.chunks.budget(), cfg.saturating_sub(v.r.surface_map_bytes()), "the map comes out of the budget");
+        publish(TextureSet::default());
+        // the middles of the two halves of one tile (4 m, starting at x = 0)
+        let (a, b) = (1.0, 3.0);
+        assert!((at(&flat, a) - at(&flat, b)).abs() < 12, "flat: {} {}", at(&flat, a), at(&flat, b));
+        assert!((at(&relief, a) - at(&relief, b)).abs() > 25, "relief: {} {}", at(&relief, a), at(&relief, b));
+    }
+
+    /// Frame time per option, on the lite and the high level. Run with `--ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn frame_cost_per_option() {
+        use crate::texture::{publish, surface_maps, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let mut meshes = vec![
+            quad_mesh(1, 25, [[-40.0, -40.0, 0.0], [40.0, -40.0, 0.0], [40.0, 4.0, 0.0], [-40.0, 4.0, 0.0]]),
+            quad_mesh(2, with_layer(crate::scene::TAG_PANEL, 0), [[-12.0, 4.0, 0.0], [12.0, 4.0, 0.0], [12.0, 4.0, 9.0], [-12.0, 4.0, 9.0]]),
+        ];
+        let n = 64u32;
+        let mut m = SceneMesh { element: 3, tag: with_layer(crate::scene::TAG_PANEL, 0), ..Default::default() };
+        for k in 0..n {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            m.positions.extend([[1.5 * a.cos(), 1.5 * a.sin(), 0.0], [1.5 * a.cos(), 1.5 * a.sin(), 6.0]]);
+            let (p, q) = (2 * k, 2 * ((k + 1) % n));
+            m.triangles.extend([[p, q, q + 1], [p, q + 1, p + 1]]);
+        }
+        meshes.push(m);
+        let s = Scene::new(meshes);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 2.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.2, distance: 14.0, scene_radius: 40.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (1280, 720)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let plain = TexLayer::builtin("brick", None, 0.0).unwrap();
+        let mut mapped = plain.clone();
+        let data = [160u8, 160, 200, 255];
+        mapped.maps = surface_maps(Some((1, 1, &data)), Some((1, 1, &data)));
+        let high = crate::graphics::FrameFx { materials: true, textures: true, looks: true, ..realistic_fx(1, false) };
+        let lite = crate::graphics::FrameFx { samples: 1, realistic: true, materials: true, textures: true, looks: true, accum: 1, relief: false, ..crate::graphics::FrameFx::from_quality(Quality::Medium) };
+        let options: [(&str, bool, fn(FrameUniforms) -> FrameUniforms); 5] = [
+            ("base", false, |u| u),
+            ("haze_distance=2", false, |u| u.with_air(2.0, 0.0, 8.0)),
+            ("mist=0.5", false, |u| u.with_air(1.0, 0.5, 8.0)),
+            ("waves=1", false, |u| u.with_water(1.0)),
+            ("relief+rough maps", true, |u| u),
+        ];
+        for (level, fx) in [("lite", lite), ("high", high)] {
+            v.fx = Some(fx);
+            for (name, maps, tweak) in options {
+                publish(TextureSet { layers: vec![if maps { mapped.clone() } else { plain.clone() }], faces: vec![None] });
+                v.tweak = tweak;
+                let mut ms = vec![];
+                for k in 0..25 {
+                    // the eye moves a hair, so every frame is drawn anew
+                    let c = OrbitCamera { yaw: cam.yaw + 0.0005 * k as f32, ..cam.clone() };
+                    let t = std::time::Instant::now();
+                    let _ = v.frame(std::slice::from_ref(&c));
+                    ms.push(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                let mut ms = ms.split_off(5);
+                ms.sort_by(f64::total_cmp);
+                println!("frame_cost {level} {name}: median {:.2} ms (1280x720, {:?} adapter)", ms[ms.len() / 2], v.class);
+            }
+        }
+        publish(TextureSet::default());
     }
 
     /// Walls of two layers with a window each and wooden posts, all textured: what the finished
