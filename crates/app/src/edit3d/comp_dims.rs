@@ -9,7 +9,8 @@ use ddc_render::glam::Vec3;
 use ddc_ui::widgets::Button;
 use egui::Rect;
 
-use crate::dim_drag::{paint_shape, DimDrag};
+use crate::dim_drag::DimDrag;
+use crate::dim_look::{paint_outline, paint_shape};
 use crate::editor::{Editor, OpFn};
 use crate::family_make::t;
 use crate::family_part_ask::{button, name_off, new_type_name, this_one};
@@ -24,6 +25,16 @@ pub struct CompDims {
     /// The instance and revision the arrows are made from, to read the model once per change.
     seen: (i64, u64),
     key: String,
+}
+
+impl CompDims {
+    /// While a size is dragged or asked about, the old body leaves the scene, so that the new
+    /// shape is read alone; its outline is drawn instead.
+    pub fn hide_into(&self, vis: &mut crate::isolate::Vis) {
+        if (self.dims.dragging() || self.pending.is_some()) && self.dims.shape().is_some() {
+            vis.hidden.insert(crate::editor::Sel::Comp(self.seen.0));
+        }
+    }
 }
 
 /// Writes one dragged value as one undo step; `Ok(false)`: a shared type, to be asked.
@@ -75,9 +86,23 @@ pub fn show(ui: &mut egui::Ui, c: &mut CompDims, view: &Viewport, ed: &mut Edito
     };
     if c.dims.dragging() || c.pending.is_some() {
         if let Some(b) = c.dims.shape() {
-            let accent = ddc_ui::theme::of(ui.ctx()).c("accent");
-            paint_shape(&ui.painter_at(rect), b, &project, accent, 150);
+            // the old body is out of the scene meanwhile: the new one is the main one
+            let th = ddc_ui::theme::of(ui.ctx());
+            let painter = ui.painter_at(rect);
+            paint_shape(&painter, b, &project, th.c("accent"), th.c("text.primary"));
+            if let Some(old) = c.dims.base() {
+                paint_outline(&painter, old, &project, th.c("text.primary").gamma_multiply(0.45));
+            }
         }
+    }
+    if c.dims.no_arrows() {
+        let why = crate::tr("fe.adjust.why", &[]);
+        let th = ddc_ui::theme::of(ui.ctx());
+        let font = egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION);
+        let galley = ui.painter().layout(why, font, th.c("text.primary"), (rect.width() - 24.0).max(120.0));
+        let r = Rect::from_min_size(rect.left_bottom() + egui::vec2(12.0, -galley.size().y - 48.0), galley.size());
+        ui.painter_at(rect).rect_filled(r.expand(4.0), 3.0, th.c("canvas.paper"));
+        ui.painter_at(rect).galley(r.min, galley, th.c("text.primary"));
     }
     if c.pending.is_none() {
         if let Some((name, v)) = c.dims.show(ui, ui.id().with("comp_dims"), rect, &project, ed.tool.units) {
