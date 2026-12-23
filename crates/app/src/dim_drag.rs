@@ -321,7 +321,7 @@ pub fn demo(app: &mut crate::shell::EditorApp, arg: &str) -> Result<(), String> 
             Ok(())
         }
         ["hold", whose, name, mm] => {
-            let v = mm.parse::<f64>().map_err(|e| e.to_string())? / 1000.0;
+            let v = ddc_model::parse_stored(mm).ok_or("not a number")? / 1000.0;
             match *whose {
                 "family" => crate::family_editor::hold_3d(|d| d.hold(name, v)),
                 _ => app.view.e3.comp_dims.dims.hold(name, v),
