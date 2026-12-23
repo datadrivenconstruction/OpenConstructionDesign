@@ -729,7 +729,7 @@ pub struct PanelUi {
     /// The AI tabs of the view bar: they draw this same conversation full size.
     pub modes: modes::Modes,
     /// The card and the op top of an Apply whose write runs on a worker.
-    applying: Option<(Option<Arc<crate::ai::plan::PlanView>>, i64)>,
+    applying: Option<(Option<Arc<crate::ai::plan::PlanView>>, i64, ddc_model::Elevations)>,
     /// Plans of this many changed rows and more are written on a worker (`None`: one part).
     apply_away_from: Option<usize>,
     /// The card's files as the person ticked them, and the card's own they started from.
@@ -1779,7 +1779,8 @@ impl PanelUi {
             Some(Err(e)) => return self.applied_with(app, plan, before_seq, Some(Err(e))),
             None => return,
         };
-        self.applying = Some((plan, before_seq));
+        let levels = app.ed.model.level_elevations().unwrap_or_default();
+        self.applying = Some((plan, before_seq, levels));
         if let Some((job, done, parts)) = crate::ai::apply_job::start(&mut app.ed, job, away) {
             self.finish_apply(app, job, done, parts);
         }
@@ -1792,7 +1793,7 @@ impl PanelUi {
         done: Option<crate::ai::apply_verify::Written>,
         parts: Vec<crate::ai::exec::Part>,
     ) {
-        let (plan, before_seq) = self.applying.take().unwrap_or((None, 0));
+        let (plan, before_seq, levels) = self.applying.take().unwrap_or((None, 0, Default::default()));
         let cancelled = done.as_ref().is_some_and(crate::ai::apply_verify::Written::cancelled);
         let r = with_session(|s| s.as_mut().map(|u| u.apply_end(&mut app.ed, job, done, parts)));
         // stopped from the progress card: the card stays as it was, nothing to report as a failure
@@ -1802,7 +1803,11 @@ impl PanelUi {
             app.sh.toasts.push(Level::Info, text, None);
             return;
         }
+        let applied = matches!(r, Some(Ok(_)));
         self.applied_with(app, plan, before_seq, r);
+        if let Some(said) = app.ed.left_behind(&levels).filter(|_| applied) {
+            app.sh.toasts.push(Level::Warning, said, None);
+        }
     }
 
     fn applied_with(
@@ -2365,6 +2370,8 @@ impl PanelUi {
                     self.consent = None;
                     self.local_wait = false;
                     self.once_host = None;
+                    // the answer for one provider is not the answer for the next
+                    self.snapshots.store(connect::snapshots_for(&app.ed.model, self.active()), Ordering::Relaxed);
                     app.prefs.ai_profile = self.profiles[i].id.clone();
                     app.prefs.save();
                 }
@@ -2482,6 +2489,7 @@ impl PanelUi {
                 self.consent = None;
                 self.local_wait = false;
                 self.once_host = None;
+                self.snapshots.store(connect::snapshots_for(&app.ed.model, self.active()), Ordering::Relaxed);
                 app.prefs.ai_profile = self.active().map(|p| p.id.clone()).unwrap_or_default();
                 app.prefs.save();
                 if self.pending.is_some() {

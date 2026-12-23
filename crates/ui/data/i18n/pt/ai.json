@@ -54,6 +54,7 @@
  "ai.consent.project": "Para este projeto e endereço",
  "ai.consent.snapshots": "Capturas da planta ou da vista 3D atual",
  "ai.consent.snapshots_hint": "Uma captura mostra tudo o que está visível, incluindo as bases.",
+ "ai.consent.snapshots_renders": "Sem a marca não são enviadas capturas de ecrã nem imagens automáticas. As imagens de planta, 3D e folhas que a própria IA pede são enviadas na mesma.",
  "ai.consent.stays": "O que fica",
  "ai.consent.stays_list": "Todo o ficheiro do projeto, malhas, caminhos e dados fora dos pedidos.",
  "ai.consent.title": "Enviar dados para este endereço?",

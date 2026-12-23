@@ -4,6 +4,7 @@
 //! second registry of model operations, and no tool for settings, tokens, files, the network or SQL.
 
 use crate::catalog::{self, propose, read, Effect, Kind, ToolSpec};
+use crate::convo::{Mode, ToolOutcome};
 use crate::schema::{arr_max, bool_, desc, int_range, map, obj, opt, str_, str_max, Schema};
 use crate::J;
 use serde_json::json;
@@ -507,6 +508,41 @@ pub fn find_tools(query: &str) -> J {
 /// `describe_tool`: the entry the full list has for this name.
 pub fn describe_tool(name: &str) -> Option<J> {
     list_json().as_array()?.iter().find(|t| t["name"] == name).cloned()
+}
+
+/// Why `name` is no tool: the nearest names and how to search.
+pub fn unknown_name(name: &str) -> String {
+    let shown: String = name.chars().filter(|c| !c.is_control()).take(60).collect();
+    let all: Vec<&str> = list_json().as_array().into_iter().flatten().filter_map(|t| t["name"].as_str()).collect();
+    let mut near: Vec<String> = crate::schema::closest_name(&shown, &all).into_iter().map(str::to_string).collect();
+    if near.is_empty() {
+        let found = find_tools(&shown.replace('_', " "));
+        near = found["tools"].as_array().into_iter().flatten().take(3).filter_map(|t| t["name"].as_str()).map(str::to_string).collect();
+    }
+    let near = if near.is_empty() { String::new() } else { format!("; did you mean {}?", near.join(" or ")) };
+    format!("unknown tool: {shown}{near} find_tools {{\"query\":\"words of the task\"}} searches the tools")
+}
+
+/// The note a tool text points to with `help <topic>`: MCP has no chat `help` tool, so it is
+/// read by that name, by `find_tools` or as the resource `ddc://help/<topic>`.
+pub fn help(topic: &str) -> ToolOutcome {
+    let topic = topic.trim();
+    let mut out = match describe_tool(topic) {
+        Some(t) => ToolOutcome::ok(json!({"tool": t}).to_string()),
+        None => {
+            let mut loaded = std::collections::BTreeSet::new();
+            let args = json!({"topic": topic});
+            crate::toolset::meta_call(crate::toolset::HELP, Some(&args), Mode::Propose, false, &mut loaded)
+        }
+    };
+    if !out.is_error {
+        if let Ok(J::Object(mut m)) = serde_json::from_str(&out.text) {
+            // the chat's way to load a group; over MCP its tools are called as they are
+            m.remove("next");
+            out.text = format!("{FENCE},{}", &J::Object(m).to_string()[1..]);
+        }
+    }
+    out
 }
 
 pub fn list_json() -> &'static J {

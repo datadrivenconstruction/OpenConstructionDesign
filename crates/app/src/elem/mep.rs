@@ -39,11 +39,15 @@ pub fn explain(e: &Error) -> String {
         Error::Invalid(k) if k.starts_with("mep.err.") => tr(k, &[]),
         Error::Modify(ModifyError::Parallel) => tr("tr.parallel", &[]),
         Error::Modify(ModifyError::Line(key, what)) => {
-            // "wall 5": the table gets its name
-            let name = match what.split_once(' ') {
-                Some((t, id)) => format!("{} {id}", crate::level_ask::kind_name(crate::ui_lang_now(), t)),
-                None => what.clone(),
-            };
+            // "wall 5, beam 7": every table gets its name
+            let name = what
+                .split(", ")
+                .map(|w| match w.split_once(' ') {
+                    Some((t, id)) => format!("{} {id}", crate::level_ask::kind_name(crate::ui_lang_now(), t)),
+                    None => w.to_string(),
+                })
+                .collect::<Vec<_>>()
+                .join(", ");
             let k = format!("modify_ops.line.{key}");
             let s = tr(&k, &[("what", &name)]);
             if s == k { e.to_string() } else { s }

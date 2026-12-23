@@ -9,5 +9,6 @@
  "level.last": "Poslední podlaží nelze smazat",
  "level.deleted": "Podlaží smazáno",
  "level.not_empty": "Podlaží není prázdné: nejprve smažte jeho prvky",
- "level.err_delete": "Podlaží nesmazáno: {e}"
+ "level.err_delete": "Podlaží nesmazáno: {e}",
+ "level.left_behind": "Nepřizpůsobeno nové výšce podlaží: {list}"
 }

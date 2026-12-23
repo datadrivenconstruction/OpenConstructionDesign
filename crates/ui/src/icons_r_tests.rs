@@ -160,7 +160,7 @@ fn every_ribbon_command_has_an_icon_in_both_styles() {
 #[test]
 fn classic_keeps_the_glyph_of_the_renamed_commands() {
     let classic = set("classic").unwrap().style();
-    for (new, old) in [("model-check", "check"), ("layout-reset", "chevron-left")] {
+    for (new, old) in [("model-check", "check"), ("layout-reset", "chevron-left"), ("render-out", "gltf-out")] {
         assert_eq!(resolve_with(classic, new, 24), (classic.base, old));
         assert_eq!(source(new), source(old));
         assert!(source(new).is_some(), "{new}");

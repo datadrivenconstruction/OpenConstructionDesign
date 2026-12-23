@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "标高间距锁定",
  "modify_ops.con.top_to_level": "顶部至标高",
  "modify_ops.op.pick_offset": "拾取墙、线性构件或楼板",
+ "modify_ops.line.follow": "轴网不能移到那里：{what} 会被破坏。未做任何更改。",
  "modify_ops.line.not_line": "此构件没有可切断的线",
  "modify_ops.line.hosted": "它跟随其宿主（{what}）：请先更改宿主或将其分离",
  "modify_ops.line.steel": "钢连接 {what} 与其相连：请先删除该连接",

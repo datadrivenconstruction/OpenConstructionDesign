@@ -54,6 +54,7 @@
  "ai.consent.project": "Dla tego projektu i adresu",
  "ai.consent.snapshots": "Zrzuty bieżącego rzutu lub widoku 3D",
  "ai.consent.snapshots_hint": "Zrzut pokazuje wszystko, co widać, także podkłady.",
+ "ai.consent.snapshots_renders": "Bez zaznaczenia nie są wysyłane zrzuty ekranu ani obrazy automatyczne. Obrazy rzutu, 3D i arkuszy, o które AI sama poprosi, są mimo to wysyłane.",
  "ai.consent.stays": "Co zostaje u Ciebie",
  "ai.consent.stays_list": "Cały plik projektu, siatki, ścieżki, dane poza zapytaniami.",
  "ai.consent.title": "Wysłać dane na ten adres?",

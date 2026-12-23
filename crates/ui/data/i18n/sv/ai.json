@@ -54,6 +54,7 @@
  "ai.consent.project": "För detta projekt och denna adress",
  "ai.consent.snapshots": "Ögonblicksbilder av aktuell plan- eller 3D-vy",
  "ai.consent.snapshots_hint": "En ögonblicksbild visar allt synligt, inklusive underlag.",
+ "ai.consent.snapshots_renders": "Utan bocken skickas inga skärmbilder och inga automatiska bilder. Bilder av plan, 3D och ritningsblad som AI:n själv begär skickas ändå.",
  "ai.consent.stays": "Vad som stannar kvar",
  "ai.consent.stays_list": "Hela projektfilen, nät, sökvägar, data utanför begärandena.",
  "ai.consent.title": "Skicka data till den här adressen?",

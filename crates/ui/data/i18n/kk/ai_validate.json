@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Ойық қабырғаға сыймайды: {0}",
  "ai.issue.opening_overlap": "Ойық {0} ойығымен қабаттасады",
  "ai.issue.wall_warning": "Қабырға: {0}",
+ "ai.issue.loose_end": "{0}: бір ұшы енді ештеңеге тірелмейді",
+ "ai.issue.not_followed": "{0} жылжытылған осьте тұрған еді, бірге жылжымады",
  "ai.issue.cut_warning": "Кесу: {0}",
  "ai.issue.room_open": "Бөлме жабық емес",
  "ai.issue.material_unknown": "Жобада «{0}» материалы жоқ: Қолдану оны әдепкі қасиеттермен жаңасын қосады",

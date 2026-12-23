@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "A nyílás nem fér el a falban: {0}",
  "ai.issue.opening_overlap": "A nyílás átfedésben van a(z) {0} nyílással",
  "ai.issue.wall_warning": "Fal: {0}",
+ "ai.issue.loose_end": "{0}: az egyik vége már semmire sem támaszkodik",
+ "ai.issue.not_followed": "{0} az elmozgatott rasztervonalon állt, és nem követte",
  "ai.issue.cut_warning": "Vágás: {0}",
  "ai.issue.room_open": "A helyiség nincs lezárva",
  "ai.issue.material_unknown": "Nincs „{0}” nevű anyag a projektben: az alkalmazás alapértelmezett tulajdonságokkal hozna létre újat",

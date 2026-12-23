@@ -3,7 +3,20 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.2
+
+- Moving a grid line takes the beam, brace and truss ends, deck and raft corners and free footings on its crossings along, and railings on a deck edge with them. A move that would leave a member without length or a deck crossing itself is refused as a whole and names the elements.
+- Footings, rafts, braces and trusses are in the quantities by material, so their concrete is in the concrete total. Sizing a raft under a slab on grade says that the two overlap.
+- The IFC export gives beams and columns the net volume of the model, so concrete shared with a slab is no longer counted twice in their quantities. The bodies are unchanged.
+- In a layered wall new reinforcement is placed in the concrete layer, with the cover counted from its faces, and is designed for its thickness. A wall with several separate concrete layers gets no automatic bars and is named. Bars already in a project stay where they are.
+- Member sizing answers with the moments, shear forces, axial forces, support reactions and elastic deflections per group, with units and the load case. Deflection of concrete members is not calculated.
+- A plan of the assistant names the beams it leaves without a support at an end, and the free railings, shafts and slab holes that stood on a moved grid line and did not follow.
+
 ## 2.1.1
+
+### Walls
+
+- A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
 
 ### Small screens
 
@@ -27,6 +40,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Families
 - Volumes and tessellation of bent `round` sweeps are now computed on the exact path, so figures can differ slightly from 2.1.0.
+- A family exported as STEP or glTF now contains its holes and cuts; export files made earlier again. Where they cannot be cut, the export says so and writes no file.
 
 ### Building generator
 - Generating a building from an older brief again can move sprinkler heads, risers, pipes and stairs, and change their number. A saved model stays as it is until it is generated again.

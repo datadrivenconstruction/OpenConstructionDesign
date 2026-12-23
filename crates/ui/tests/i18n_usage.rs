@@ -51,7 +51,6 @@ const UNUSED_OK: &[(&str, &str)] = &[
     ("edst.undone", OPEN),
     ("edst.wall_changed", OPEN),
     ("annot_text.detail", SLUG),
-    ("annot_text.legend", OPEN),
     ("annot_text.lstyle", SLUG),
     ("annot_text.tstyle", SLUG),
     ("fe.close", OPEN),

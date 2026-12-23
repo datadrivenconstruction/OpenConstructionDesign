@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Нээлх ханад багтахгүй байна: {0}",
  "ai.issue.opening_overlap": "Нээлх {0}-тэй давхцаж байна",
  "ai.issue.wall_warning": "Хана: {0}",
+ "ai.issue.loose_end": "{0}: нэг үзүүр нь юунд ч тулахаа больсон",
+ "ai.issue.not_followed": "{0} зөөсөн тэнхлэг дээр байсан ч дагаж хөдлөөгүй",
  "ai.issue.cut_warning": "Таслалт: {0}",
  "ai.issue.room_open": "Өрөө хаагдаагүй байна",
  "ai.issue.material_unknown": "Төсөлд “{0}” нэртэй материал байхгүй: Хэрэгжүүлэх нь стандарт шинж чанартай шинийг нэмнэ",

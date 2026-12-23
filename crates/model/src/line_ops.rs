@@ -53,6 +53,7 @@ fn why<T>(key: &'static str, what: impl Into<String>) -> Result<T, Error> {
 pub(super) fn why_text(key: &str, what: &str) -> String {
     match key {
         "not_line" => format!("{what} has no line axis that can be cut"),
+        "follow" => format!("the grid move would break {what}: nothing was changed"),
         "hosted" => format!("it follows its host ({what}): change the host or detach it first"),
         "steel" => format!("it is joined by steel connection {what}: delete the connection first"),
         "load" => "it carries loads or analysis settings: remove them first".into(),

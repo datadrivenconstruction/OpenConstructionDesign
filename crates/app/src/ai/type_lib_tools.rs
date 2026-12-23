@@ -79,7 +79,9 @@ pub fn edit_wall_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     };
     let (hit, walls) = tl::walls_hit(m, &op)?;
     let name = tl::type_name(m, ty)?;
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::WallType(op), cx.actor)?;
+    let mut added = c.add_item(title_of(a), why_of(a), PlanOp::WallType(op), cx.actor)?;
+    // a layer changes the walls themselves though their rows stay: never "changed 0" beside them
+    added.1 .1 = added.1 .1.max(hit);
     let extra = [
         ("wall_type", json!(format!("wall_type:{ty}"))),
         ("name", json!(fmt::text(&name))),

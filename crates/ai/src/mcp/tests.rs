@@ -338,6 +338,50 @@ fn unknown_methods_and_tools_are_errors_not_calls() {
     assert_eq!(post(&c, &c.base_headers(note.len()), note).status, 202);
 }
 
+/// A wrong name is answered with a right one, and the `help <topic>` of the tool texts is
+/// readable without the chat's `help` tool.
+#[test]
+fn a_wrong_name_suggests_a_tool_and_a_help_topic_answers() {
+    let (_h, c, seen) = start();
+    let r = c.request("tools/call", json!({"name": "create_element", "arguments": {}})).unwrap().json();
+    let said = r["error"]["message"].as_str().unwrap();
+    assert!(said.starts_with("unknown tool: create_element; did you mean create_elements?"), "{said}");
+    let (d, is_error) = c.tool(tools::DESCRIBE_TOOL, json!({"name": "export_if"}));
+    assert!(is_error && d["error"].as_str().unwrap().contains("did you mean export_ifc?"), "{d}");
+
+    for (tool, args, field) in [
+        (tools::DESCRIBE_TOOL, json!({}), "name"),
+        (tools::FIND_TOOLS, json!({"querry": "wall"}), "query"),
+    ] {
+        let (v, is_error) = c.tool(tool, args);
+        let said = v["error"].as_str().unwrap();
+        assert!(is_error && said.contains(&format!("needs the field {field}, e.g. {{")), "{v}");
+    }
+
+    let note = |v: &J| v["text"].as_str().is_some_and(|t| t.len() > 40);
+    let (v, is_error) = c.tool(tools::USE_TOOL, json!({"name": "help", "arguments": {"topic": "field_notes"}}));
+    assert!(!is_error && note(&v), "{v}");
+    let (v, is_error) = c.tool(tools::FIND_TOOLS, json!({"query": "help field_notes"}));
+    assert!(!is_error && note(&v), "{v}");
+    let r = c.request("resources/read", json!({"uri": "ddc://help/field_notes"})).unwrap().json();
+    assert!(r["result"]["contents"][0]["text"].as_str().is_some_and(|t| t.contains("field_notes")), "{r}");
+    let r = c.request("resources/read", json!({"uri": "ddc://help/no_such_topic_here"})).unwrap().json();
+    assert_eq!(r["error"]["code"], -32002, "{r}");
+    assert_eq!(seen.load(Ordering::SeqCst), 0, "the editor is not asked");
+
+    // every topic a listed tool text sends the agent to
+    for t in tools::list_json().as_array().unwrap() {
+        let text = t["description"].as_str().unwrap();
+        for (at, m) in text.match_indices("help ") {
+            let topic: String = text[at + m.len()..].chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '_').collect();
+            if topic.contains('_') {
+                let (v, is_error) = c.tool(tools::FIND_TOOLS, json!({"query": format!("help {topic}")}));
+                assert!(!is_error, "{}: help {topic}: {v}", t["name"]);
+            }
+        }
+    }
+}
+
 #[test]
 fn only_the_token_opens_the_door() {
     let (_h, c, seen) = start();
@@ -555,6 +599,52 @@ fn too_many_requests_get_429_and_the_limit_recovers() {
     }
     thread::sleep(Duration::from_millis(800));
     assert_eq!(post(&c, &h, &body).status, 200);
+}
+
+#[test]
+fn a_refused_call_says_that_it_did_not_run_and_when_to_send_it_again() {
+    let (_h, c, seen) = start_with(McpLimits {
+        rate_per_s: 0.01,
+        rate_burst: 1.0,
+        ..McpLimits::default()
+    });
+    c.tool("get_context", json!({}));
+    let refused = c.request("tools/call", json!({"name": "get_context", "arguments": {}})).unwrap();
+    assert_eq!(refused.status, 429);
+    let wait: u64 = refused.header("Retry-After").unwrap().parse().unwrap();
+    // 100 s less whatever a slow runner spent between the two requests
+    assert!((70..=100).contains(&wait), "{wait}");
+    assert_eq!(
+        refused.json()["error"]["message"],
+        format!("too many calls: this call did not run, send it again in {wait} s")
+    );
+    assert_eq!(seen.load(Ordering::SeqCst), 1, "a refused call runs nothing");
+}
+
+#[test]
+fn the_stdio_bridge_passes_the_rate_refusal_on_with_the_call_id() {
+    let (_h, c, _) = start_with(McpLimits {
+        rate_per_s: 0.01,
+        rate_burst: 1.0,
+        ..McpLimits::default()
+    });
+    let line = |id: u32| {
+        json!({"jsonrpc": "2.0", "id": id, "method": "tools/list", "params": {"_meta": Client::new(0, "").meta()}}).to_string() + "\n"
+    };
+    let cfg = StdioConfig {
+        port: c.port,
+        token: Secret::new(TOKEN),
+        compact: false,
+        core: false,
+    };
+    let mut out = Vec::new();
+    run(&cfg, &mut (line(1) + &line(2)).as_bytes(), &mut out).unwrap();
+    let last: J = serde_json::from_str(std::str::from_utf8(&out).unwrap().lines().last().unwrap()).unwrap();
+    assert_eq!(last["id"], 2);
+    let why = last["error"]["message"].as_str().unwrap();
+    let wait = why.strip_prefix("too many calls: this call did not run, send it again in ").unwrap();
+    let wait: u64 = wait.strip_suffix(" s").unwrap().parse().unwrap();
+    assert!((70..=100).contains(&wait), "{why}");
 }
 
 #[test]

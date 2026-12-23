@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "Nie zapisano {n} wierszy: nie mają jeszcze postaci IFC.",
  "deliver.err.folder": "Nie można utworzyć folderu {dir}:",
  "deliver.err.no_sheets": "Projekt nie ma arkuszy do wydruku. Włącz komplet rysunków i uruchom ponownie.",
+ "deliver.err.empty_over_full": "Nic nie zapisano: model jest pusty, a plik już zawiera treść. Plik nie został zmieniony.",
  "deliver.toast.done": "Pliki są gotowe w {dir}",
  "deliver.toast.failed": "Niektórych plików nie zapisano",
  "deliver.toast.show": "Pokaż",

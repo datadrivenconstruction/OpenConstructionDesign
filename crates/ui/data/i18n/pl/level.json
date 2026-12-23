@@ -9,5 +9,6 @@
  "level.last": "Ostatniego poziomu nie można usunąć",
  "level.deleted": "Usunięto poziom",
  "level.not_empty": "Poziom nie jest pusty: najpierw usuń jego elementy",
- "level.err_delete": "Nie usunięto poziomu: {e}"
+ "level.err_delete": "Nie usunięto poziomu: {e}",
+ "level.left_behind": "Niedopasowane do nowej wysokości kondygnacji: {list}"
 }

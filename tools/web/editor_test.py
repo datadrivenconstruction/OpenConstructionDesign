@@ -28,6 +28,8 @@ from playwright.sync_api import sync_playwright
 WEB = pathlib.Path(__file__).resolve().parent
 ROOT = WEB.parent.parent
 VIEW = {"width": 1400, "height": 900}
+# from 1500 points on, a new profile starts with the project tree open; below, folded to a rail
+WIDE = {"width": 1600, "height": 900}
 
 
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -144,8 +146,8 @@ class T:
         self._sample = None
 
     # ---- fixtures
-    def context(self):
-        ctx = self.browser.new_context(viewport=VIEW, accept_downloads=True)
+    def context(self, view=VIEW):
+        ctx = self.browser.new_context(viewport=view, accept_downloads=True)
 
         def route(r):
             if r.request.url.startswith(("http://127.0.0.1", "data:", "blob:")):
@@ -251,11 +253,12 @@ class T:
         s = p.screen()
         assert s["selected"] == 0 and json.loads(p.ev("window.ddc.ed.selection_keys()")) == []
         before = {t["t"] for t in s["texts"]}
-        # the longest wall of the level: its middle is on the plan
         def length(w):
             a = json.loads(p.ev("id => window.ddc.ed.wall_line(id)", w["id"]))
             return ((a[2] - a[0]) ** 2 + (a[3] - a[1]) ** 2) ** 0.5
-        wall = max(s["walls"], key=length)
+        # a partition of 3.2 m with no opening at its middle; the long outer walls have windows there
+        wall = next((w for w in s["walls"] if w["id"] == 16), None)
+        assert wall and abs(length(wall) - 3.2) < 1e-6, f"wall #16 of the example is not on the plan: {s['walls']}"
         s2 = p.act(lambda: p.click_at(wall["x"], wall["y"]))
         picked = json.loads(p.ev("window.ddc.ed.selection_keys()"))
         assert s2["selected"] >= 1 and picked, f"the click selected nothing\n{p.dump(s2)}"
@@ -271,7 +274,7 @@ class T:
             assert want in shown, f"the properties lack {want!r}: {sorted(shown)}"
 
     def web_3_plan_3d_switch_and_the_project_tree(self):
-        p = self.demo()
+        p = self.demo(self.context(WIDE))
         s = p.screen()
         assert s["view3d"] is False, "the demo does not start in the plan"
         levels = {n: i for i, n, _ in json.loads(p.ev("window.ddc.ed.levels()"))["levels"]}
@@ -301,6 +304,17 @@ class T:
         assert cur == levels["Level 3"], f"level {cur} is shown, wanted {levels['Level 3']}\n{p.dump(s6)}"
         assert any(t["t"] == "Plan: Level 3" for t in s6["texts"]), p.dump(s6)
         self.shot(p, "project_tree_level3")
+        p.g.context.close()
+        # a narrow window starts with the rail: Ctrl+B opens the whole tree over the view
+        n = self.demo()
+        everything = lambda sc: {t["t"] for t in sc["texts"]}
+        assert not {"Project browser", "LEVELS", "VIEWS"} & everything(n.screen()), f"the tree is open on a narrow window\\n{n.dump(n.screen())}"
+        s7 = n.act(lambda: n.key("Control+b"))
+        assert want <= everything(s7), f"Ctrl+B did not open the project tree: {sorted(want - everything(s7))}\\n{n.dump(s7)}"
+        self.shot(n, "project_tree_from_rail")
+        s8 = n.act(lambda: n.click_text("Level 3"))
+        cur = json.loads(n.ev("window.ddc.ed.levels()"))["current"]
+        assert cur == levels["Level 3"], f"level {cur} is shown, wanted {levels['Level 3']}\\n{n.dump(s8)}"
 
     def web_4_ai_panel_without_a_key_has_links_to_the_app_and_to_keys(self):
         p = self.demo()

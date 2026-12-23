@@ -54,6 +54,7 @@
  "ai.consent.project": "Per questo progetto e questo indirizzo",
  "ai.consent.snapshots": "Istantanee della pianta o della vista 3D attuale",
  "ai.consent.snapshots_hint": "Un'istantanea mostra tutto ciò che è visibile, sottofondi compresi.",
+ "ai.consent.snapshots_renders": "Senza la spunta non vengono inviate schermate né immagini automatiche. Le immagini di pianta, 3D e tavole che l’IA richiede da sé vengono inviate comunque.",
  "ai.consent.stays": "Cosa resta",
  "ai.consent.stays_list": "L'intero file di progetto, mesh, percorsi, dati fuori dalle richieste.",
  "ai.consent.title": "Inviare dati a questo indirizzo?",

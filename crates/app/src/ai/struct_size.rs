@@ -57,6 +57,17 @@ pub(super) struct Demand {
     pub bend: f64,
 }
 
+/// Elastic deflection of the section under the characteristic moment, mm; None for concrete,
+/// whose cracked stiffness is not worked out here.
+pub(super) fn sag_mm(stuff: Stuff, s: &MemberShape, d: &Demand) -> Option<f64> {
+    let e = match stuff {
+        Stuff::Steel => E_STEEL,
+        Stuff::Timber => E_TIMBER,
+        Stuff::Concrete => return None,
+    };
+    Some(5.0 / 48.0 * d.mk * d.bend * d.l * d.l / (e * of_shape(s).iy.max(1e-12)) * 1000.0)
+}
+
 /// How much of a section the demand uses and what governs; above 1 it does not pass.
 pub(super) fn use_of(stuff: Stuff, s: &MemberShape, d: &Demand) -> (f64, &'static str) {
     let p = of_shape(s);
@@ -246,6 +257,20 @@ pub(super) fn pad_depth(side: f64, column: f64) -> f64 {
     to(((side - column) / 4.0).max(0.4), 0.05)
 }
 
+/// Peak over mean soil pressure under a footing `len` long with `loads` (distance from one end, kN).
+pub(super) fn peak_factor(len: f64, loads: &[(f64, f64)]) -> f64 {
+    let n: f64 = loads.iter().map(|l| l.1).sum();
+    if n <= 0.0 || len <= 0.0 {
+        return 1.0;
+    }
+    let e = (loads.iter().map(|l| l.0 * l.1).sum::<f64>() / n - len / 2.0).abs().min(0.45 * len);
+    if e <= len / 6.0 {
+        1.0 + 6.0 * e / len
+    } else {
+        4.0 * len / (3.0 * (len - 2.0 * e))
+    }
+}
+
 /// Width and depth of a strip for `n` kN per metre under a wall `t` thick.
 pub(super) fn strip(n: f64, soil: f64, t: f64) -> (f64, f64) {
     let w = to(1.1 * n / soil, 0.1).max(to(t + 0.2, 0.1)).max(0.5);
@@ -397,6 +422,15 @@ mod tests {
         assert_eq!(pile_grid(1300.0, 400.0), (2, 2));
         assert_eq!(pile_grid(3000.0, 400.0), (3, 3));
         assert!((pile_load(0.4, 12.0) - 395.8).abs() < 1.0, "{}", pile_load(0.4, 12.0));
+    }
+
+    #[test]
+    fn unequal_columns_press_one_end_of_a_footing_harder() {
+        assert!((peak_factor(4.0, &[(1.0, 500.0), (3.0, 500.0)]) - 1.0).abs() < 1e-9);
+        // resultant at 1.5 of 4: e = 0.5, 1 + 6 e / l
+        assert!((peak_factor(4.0, &[(1.0, 750.0), (3.0, 250.0)]) - 1.75).abs() < 1e-9);
+        // past the kern, e = 1: only 3 m of the base press, 2 N / (3 B)
+        assert!((peak_factor(4.0, &[(1.0, 100.0)]) - 8.0 / 3.0).abs() < 1e-9);
     }
 
     #[test]

@@ -331,12 +331,12 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
     let geometry = "numbers in metres, z above the level";
     Some(match cat {
         "wall" => json!({"create": ["a [x,y]", "b [x,y]", level, "height (default: up to the level above; a top on the next level is bound to it and follows its moves)", "base_offset (0)", "type wall_type ref or name"], "edit": ["type", "level", "height", "offset", "name", "lean (degrees toward the wall's left, straight flat-topped walls)", "top_scale (top/base thickness ratio)"]}),
-        "door" | "window" => json!({"create": ["wall ref, may be wall:nK", "along: from the wall start", "type: a library type name, gives the sizes left out", "width", "height", "sill"], "edit": ["width", "height", "sill"], "types": super::room_cmd::opening_types_json(cat), "note": "marks (D1, W1, ...) number the openings of one kind and size on the drawings"}),
+        "door" | "window" => json!({"create": ["wall ref, may be wall:nK", "along: metres from the wall start to the nearer jamb", "centre: metres from the wall start to the middle of the opening, instead of along", "type: a library type name, gives the sizes left out", "width", "height", "sill"], "edit": ["width", "height", "sill"], "types": super::room_cmd::opening_types_json(cat), "note": "marks (D1, W1, ...) number the openings of one kind and size on the drawings"}),
         "floor" => json!({"create": ["outer [[x,y],...]", "holes", level, "offset", "type slab_type ref or name"], "edit": ["type", "level", "offset", "outer [[x,y],...] keeps the id and the holes", "holes", "slope [x, y, rise per m in x, rise per m in y]: 0.02 is 2 percent", "tapers [[gradient m per m, minimum thickness m, [[x,y] drains,..]],...] insulation wedge over the slab, one left out is deleted", "shape {mode varying or constant, vertices [[ring, index, dz],..], points [[x,y,dz],..], lines [[ax,ay,bx,by,dza,dzb],..]} or {drain [x,y,depth]}: elevations of the top in m, none clears"]}),
         "room" => json!({"create": ["point [x,y] inside the room", "name", "number", "height", "kind (office, living, corridor, stair, wc, technical, ...)", level], "edit": ["name", "mark", "height"]}),
         "column" => json!({"create": ["at [x,y]", "type member_type ref or name (a catalogue section such as HEB 300 is added; none: sized for the height)", level, "top_level (with no top_offset either: the level above)", "base_offset", "top_offset", "rotation in degrees, counter-clockwise", "structural", "top_at [x,y] top point of a slanted (V, raked) column"], "edit": ["parameters, type (name or id), own fields: level, top_level, base_offset, top_offset, x, y, rotation in degrees, top_at"]}),
         "beam" => json!({"create": ["a [x,y,z]", "b [x,y,z] (an end within 0.3 m of a column, beam or wall top lands on it; a beam already there is not placed twice)", "type member_type ref or name (a catalogue section such as IPE 300 is added; none: sized for the span)", level], "edit": ["parameters, type (name or id), own fields: level, top_level (level the end b hangs from, or none; z_end is then measured from it), a, b, z_start, z_end, rotation in degrees, start_ext, end_ext, yjust side_a|center|side_b, zjust bottom|center|top, bulge, join_start, join_end"]}),
-        "comp" => json!({"create": ["type comp_type ref or name (list_types shows both; a name two families share needs the ref)", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters (project and family parameters by name: elem_describe comp:ID lists them, a bare number in a length is in the tool units), replace_type, own fields: level, at, rotation in degrees, mirror"]}),
+        "comp" => json!({"create": ["type comp_type ref or name (list_types shows both; a name two families share needs the ref)", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters (project and family parameters by name: elem_describe comp:ID lists them, a JSON number in a length is metres, a text takes the tool units), replace_type, own fields: level, at, rotation in degrees, mirror"]}),
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, type (name or id), own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", "vault {a, b, profile [[u,z],...], depth, arcs}: the profile stands over a->b (u from a) and is swept depth m to the left of a->b; barrel: a->b across the span, profile [[0,0],[span,0]], arcs [-2*rise/span]", level], "edit": ["parameters, type (name or id), own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level", "form gable, hip, shed, mansard or gambrel: the roof form tools' slopes (30 deg; mansard 70 and 25 deg, gambrel 60 and 25 deg), numbers may follow (hip 35; mansard 70 25 1.5: slope, upper slope, break height m), then slope or slopes in degrees change them", "walls: wall <id>, ... whose tops follow the roof underside in one step, or none", "edges [[fascia or gutter, profile, height shift m, rakes yes or no, shift out m, shift up m], [soffit, drop m, thickness m], [skylight, x, y, width m, length m, curb m],...] sets the whole list, one left out is deleted"]}),
         "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, base_offset, top_offset, width, thickness, landing, max_riser, tread, stringer_w, stringer_h, stair_shape straight|l|u, stair_turn left|right (l and u only)"]}),
@@ -456,6 +456,24 @@ fn columns(fields: &[String]) -> Vec<String> {
     cols
 }
 
+/// The asked columns no element of this model has, each with the nearest name: their cells are
+/// null for that reason, not because the value is empty.
+fn unknown_fields(ed: &crate::editor::Editor, fields: &[String]) -> Option<String> {
+    const OWN: [&str; 12] = ["ref", "cat", "category", "type", "lvl", "level", "name", "mark", "id", "bbox", "outline", "axis"];
+    let known = plan::filter_key_names(ed);
+    let mut all: Vec<&str> = OWN.to_vec();
+    all.extend(known.iter().map(String::as_str));
+    let bad: Vec<String> = fields
+        .iter()
+        .filter(|f| !all.contains(&f.to_lowercase().as_str()) && !all.contains(&query::canon(f).as_str()))
+        .map(|f| match ddc_ai::schema::closest_name(f, &all) {
+            Some(n) => format!("{} (did you mean {n}?)", fmt::clip(f, 40)),
+            None => fmt::clip(f, 40),
+        })
+        .collect();
+    (!bad.is_empty()).then(|| format!("no element has {}; fields: {}", bad.join(", "), fmt::clip(&all.join(", "), 300)))
+}
+
 fn level_lookup(c: &Core) -> HashMap<i64, String> {
     c.ed.levels().into_iter().map(|l| (l.0, l.1)).collect()
 }
@@ -486,6 +504,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     if !q.set.is_empty() {
         return Err(bad("a filter cannot assign values".to_string()));
     }
+    let q = query::Query { expr: query::ref_terms(q.expr, filter), ..q };
     plan::check_filter_keys(&c.ed, &q.expr)?;
     let limit = a["limit"].as_u64().map_or(PAGE, |n| (n as usize).min(200));
     let offset = a["offset"].as_u64().map_or(0, |n| n as usize);
@@ -518,6 +537,13 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     }
     let keys: Vec<Key> = hits.iter().map(|r| rows::key_of(r)).collect();
     let total = keys.len();
+    let found: Vec<(&str, i64)> = keys.iter().map(|k| (k.cat, k.id)).collect();
+    if let Some(why) = query::ambiguous_id(filter, &found) {
+        facets["ambiguous"] = json!(why);
+    }
+    if let Some(unknown) = unknown_fields(&c.ed, &fields) {
+        facets["unknown_fields"] = json!(unknown);
+    }
     c.reads.filter(c.ed.model.sql(), &q.expr, &keys);
     super::view_tools::query_card(c, &all, filter, &q.expr, &keys);
     let show = a["show"].as_str();
@@ -1363,6 +1389,9 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let mut o = out(c);
     o.put("set", &json!(format!("s{set}")));
     o.put("total", &json!(total));
+    if wanted.iter().any(|w| w.0 == "wall") {
+        o.put("area_basis", &json!("wall area is net: one face, openings deducted"));
+    }
     o.put("group_by", &json!(group_by));
     o.put("not_measured", &json!(total - measured.len()));
     o.list("groups", &list);

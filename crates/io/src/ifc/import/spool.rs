@@ -56,7 +56,7 @@ impl Sink {
         static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let stamp = nanos + u128::from(SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         let path = ddc_model::temp_dir()
-            .join(format!("ddc-mesh-spool-{}-{stamp}.bin", std::process::id()));
+            .join(format!("ddc-mesh-spool-{}-{stamp}.bin", ddc_model::process_id()));
         let file = scratch(&path)?;
         let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let out = Counted { file: file.try_clone()?, writes: writes.clone() };

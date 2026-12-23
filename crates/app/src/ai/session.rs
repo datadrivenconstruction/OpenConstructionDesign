@@ -57,6 +57,7 @@ mod lifecycle;
 mod mcp_core;
 mod mcp_info;
 mod mcp_ops;
+mod odd_sizes;
 #[doc(hidden)]
 pub mod pure_exec;
 mod merge_card;
@@ -91,6 +92,7 @@ pub fn apply_note(proposers: &[String]) -> Option<String> {
 
 pub use agent_draft::{ops_of, queued_note, AgentDraftView, AgentOp};
 pub use mcp_core::{ACTOR_PREFIX, AWAITING_APPLY, AWAITING_CARD_SAVE, POLICY_KEY};
+pub(crate) use odd_sizes::odd_sizes;
 pub use mcp_ops::{
     join_runner, DryRun, EnvelopeRunner, Proposal, ProposalCard, ProposalState, Proposals, Rejection,
 };
@@ -213,6 +215,8 @@ pub enum ToWorker {
     /// Every write of the call lands in the connection's own draft, never on the live model.
     Mcp {
         call: McpCall,
+        /// The project's saved yes to pictures: all a connected agent goes by.
+        pictures: bool,
     },
     /// The person's picture answers for external agents, ahead of their calls.
     SetAgentPictures(super::picture_consent::Answers),
@@ -1808,6 +1812,14 @@ impl Core {
         if !catalog::allowed(spec, cx.mode, images) {
             return CmdError::new(ErrorCode::NotAllowed, "not_allowed").outcome();
         }
+        let named = catalog::aliased(spec, args);
+        let args = named.as_ref().unwrap_or(args);
+        // a read is asked about what this session queued by the refs its answers gave
+        let mut real = matches!(spec.kind, catalog::Kind::Query | catalog::Kind::View).then(|| args.clone());
+        if real.as_mut().is_some_and(|a| !super::said::real_refs(a, &self.plan.slots)) {
+            real = None;
+        }
+        let args = real.as_ref().unwrap_or(args);
         if let Err(e) = catalog::validate(spec, args) {
             return CmdError::invalid(spec, args, &e).outcome();
         }
@@ -1892,6 +1904,9 @@ impl Core {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
+                if let Some(w) = super::said::units_warning(args).filter(|_| spec.kind == catalog::Kind::Edit) {
+                    text = super::modify_cmds::with_field(&text, "units_warning", &w);
+                }
                 if let Some((seen, img)) = seen {
                     // what the note does not need is free for the reply and the look
                     let kept = note.as_ref().map_or(0, |_| critic_hook::note_room(self.max_chars));
@@ -1902,7 +1917,7 @@ impl Core {
                     text = critic_hook::with_note(&text, &note, self.max_chars);
                 }
                 images.extend(views);
-                if let Some(id) = self.show_sheet.take().filter(|_| can_see) {
+                if let Some(id) = self.show_sheet.take().filter(|_| can_see && self.allow_snapshots.load(Ordering::Relaxed)) {
                     if let Some((img, sheet)) = super::sheet_edit::picture(self, id) {
                         text = super::modify_cmds::with_field(&text, "picture", &sheet);
                         images.push(img);
@@ -2442,7 +2457,7 @@ impl Core {
             }
             ToWorker::View(view) => self.set_view(view),
             ToWorker::File { project, unsaved } => (self.live_file, self.live_unsaved) = (project, unsaved),
-            ToWorker::Mcp { call } => self.on_mcp(call),
+            ToWorker::Mcp { call, pictures } => self.on_mcp(call, pictures),
             ToWorker::McpCut => self.drop_groups("revoked"),
             ToWorker::AgentDiscard(actor) => {
                 self.drafts.ack += 1;
@@ -2542,6 +2557,9 @@ impl ToolHost for Core {
         if !self.images {
             super::picture_consent::skipped(self.picture_skip(true));
             return Default::default();
+        }
+        if !self.allow_snapshots.load(Ordering::Relaxed) {
+            return ddc_ai::CheckViews { views: vec![], skipped: Some(super::self_check::NO_CONSENT.into()) };
         }
         self.drain_inbox();
         if !self.allow_snapshots.load(Ordering::Relaxed) {
@@ -3349,7 +3367,9 @@ impl UiSession {
         self.tell_file(ed);
         self.sync_if_stale(ed);
         self.agent_out += 1;
-        self.send(ToWorker::Mcp { call });
+        // never the chat's switch: its yes, or a local chat provider, is not this agent's
+        let pictures = super::ui::connect::snapshots_on(&ed.model);
+        self.send(ToWorker::Mcp { call, pictures });
     }
 
     fn sync_if_stale(&mut self, ed: &Editor) {
@@ -4352,6 +4372,11 @@ impl UiSession {
     /// Time per tool in this session.
     pub fn tool_times(&self) -> std::collections::BTreeMap<String, super::tool_progress::ToolTime> {
         super::tool_progress::times(&self.tools_now)
+    }
+
+    /// Every finished tool call of this session with its time and its limit.
+    pub fn tool_log(&self) -> Vec<super::tool_progress::CallTime> {
+        super::tool_progress::log(&self.tools_now)
     }
 
     /// For tests: the next `layout_services` ends after `plans` routing plans, not by its time;

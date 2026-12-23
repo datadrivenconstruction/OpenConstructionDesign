@@ -64,6 +64,7 @@ pub fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) 
             &cat.t("ai.consent.snapshots"),
         );
         kit::caption(ui, th, &cat.t("ai.consent.snapshots_hint"));
+        kit::caption(ui, th, &cat.t("ai.consent.snapshots_renders"));
         ui.add_space(space::SM);
         let snapshots = st.consent_snapshots;
         ui.horizontal_wrapped(|ui| {
