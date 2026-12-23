@@ -22,7 +22,7 @@ ref Left x = -Width / 2
 type "1600x800" Width=1600mm, Depth=800mm
 extrude Top rect(Left, Front, Right, Back) z(LegH, Height) mat(Material) show(medium, fine, 3d)
 revolve Bowl poly(0,0, 250mm,0, 250mm,180mm) axis(0, 0) angle(360deg)
-sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
+sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0) round(5cm) # bend radius; round(r, whole) may take a whole end leg
 sweep Grip circle(0,0,9mm) path(0,0,0, 6cm,0,8cm, 0,0,16cm) curve(spline) # curve(arc) bulge(b) coil(r,pitch,turns) up(x,y,z) closed
 blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
 loft Horn egg(..) circle(0,0,r) path(0,0,0, 0,0,H) follow smooth(1|2|3)

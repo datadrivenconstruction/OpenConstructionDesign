@@ -129,6 +129,34 @@ pub fn commit_param(m: &mut Model, inst: i64, fid: i64, name: &str, text: &str) 
     }
 }
 
+/// The family's own rules that hold for component `inst` now and would not after `values`
+/// (parameter, text): a family already broken can still be put right one value at a time.
+pub fn rules_broken_by(m: &Model, inst: i64, fid: i64, values: &[(String, String)]) -> Vec<String> {
+    let broken = || -> Option<Vec<String>> {
+        let f = m.family(fid).ok().filter(|f| !f.rules.is_empty())?;
+        let s = m.component(inst).ok()?;
+        let (mut tv, mut iv) = (m.comp_type_values(s.ctype).ok()?, s.values);
+        let at = |tv: &[(String, Value)], iv: &[(String, Value)]| -> Option<Vec<ddc_geom::component::rules::Broken>> {
+            Some(ddc_geom::component::rules::check(&f, &f.resolve(tv, iv).ok()?))
+        };
+        let was: Vec<usize> = at(&tv, &iv)?.iter().map(|b| b.rule).collect();
+        for (name, text) in values {
+            let p = f.param(name)?;
+            // a formula is checked by the model when it is set
+            if text.trim().starts_with('=') {
+                continue;
+            }
+            let src = value_src(p.kind, text.trim()).ok()?;
+            let v = f.assignments(&format!("{name}={src}")).ok()?.pop()?.1;
+            let vals = if p.instance { &mut iv } else { &mut tv };
+            vals.retain(|x| &x.0 != name);
+            vals.push((name.clone(), v));
+        }
+        Some(at(&tv, &iv)?.into_iter().filter(|b| !b.unmeasured && !was.contains(&b.rule)).map(|b| b.message()).collect())
+    };
+    broken().unwrap_or_default()
+}
+
 /// Spreadsheet text of the types table (tab separated, header first): what "Copy" puts out
 /// and what a paste reads back.
 pub fn types_tsv(t: &TypesTable) -> String {

@@ -283,6 +283,28 @@ pub(super) fn simple(p: &[V2]) -> bool {
 }
 
 fn prof(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyError> {
+    let name = match p {
+        Profile::Rect(_) => "rect",
+        Profile::Circle(_) => "circle",
+        Profile::Ring(_) => "ring",
+        Profile::Frame(_) => "frame",
+        Profile::Curve(c, _) => {
+            return outline_of(p, r, n, what).map_err(|e| written(e, c.usage()));
+        }
+        _ => return outline_of(p, r, n, what),
+    };
+    outline_of(p, r, n, what).map_err(|e| written(e, super::signature(name).unwrap_or(name)))
+}
+
+/// A refused outline says how it is written, so a value in the wrong place is seen.
+fn written(e: FamilyError, how: &str) -> FamilyError {
+    match e {
+        FamilyError::Geometry { solid, msg } => FamilyError::Geometry { solid, msg: format!("{msg}; write {how}") },
+        e => e,
+    }
+}
+
+fn outline_of(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyError> {
     let l = |e: &Expr| num(e, r, LENGTH, what);
     match p {
         Profile::Rect(a) => {
@@ -1212,7 +1234,7 @@ fn shape(
                     z.swap(0, 1);
                 }
                 if z.windows(2).any(|w| w[1] - w[0] <= 1e-6) {
-                    return Err(gerr(name, "heights in z() must grow"));
+                    return Err(gerr(name, format!("heights in z() must grow from the first outline to the last, got {z:?} m")));
                 }
                 let height = z[z.len() - 1] - z[0];
                 // per section: outline, inner outline and how their segments follow the edges

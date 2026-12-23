@@ -239,9 +239,13 @@ fn profile(v: &J, path: &str) -> Result<ProfileDef, Rejection> {
     for (name, n) in define::CURVES {
         if let Some(c) = o.get(name) {
             let p = format!("{path}/{name}");
-            let a = arr(Some(c), &p)?;
+            let a = arr(Some(c), &p).map_err(|mut e| {
+                e.msg = format!("{}: the values of {}", e.msg, ddc_geom::component::signature(name).unwrap_or(name));
+                e
+            })?;
             if a.len() != n {
-                return Err(rej(&p, format!("{name} takes {n} values")));
+                let how = ddc_geom::component::signature(name).unwrap_or(name);
+                return Err(rej(&p, format!("{name} takes {n} values, got {}; write {how}", a.len())));
             }
             let v = a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{p}/{k}"))).collect::<Result<_, _>>()?;
             return Ok(ProfileDef::Curve(name.to_string(), v));
@@ -592,6 +596,8 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{}/{k}", p("round")))).collect::<Result<_, _>>()?
         }
         (Some(v), None) => vec![expr(Some(v), &p("round"))?],
+        // [r, "whole"]: the bend may take a whole end leg of an open path
+        (None, Some(J::Array(a))) if a.len() == 2 && a[1] == "whole" => vec![expr(Some(&a[0]), &p("bend"))?, "whole".into()],
         (None, Some(v)) => vec![expr(Some(v), &p("bend"))?],
         (None, None) => vec![],
     };
@@ -725,7 +731,8 @@ fn symbol(v: &J, path: &str) -> Result<SymDef, Rejection> {
         n => {
             let a = arr(o.get(shape), &p(shape))?;
             if a.len() != n {
-                return Err(rej(&p(shape), format!("{shape} takes {n} values")));
+                let how = ddc_geom::component::signature(shape).unwrap_or(shape);
+                return Err(rej(&p(shape), format!("{shape} takes {n} values, got {}; write {how}", a.len())));
             }
             let v = a.iter().enumerate().map(|(k, x)| expr(Some(x), &format!("{}/{k}", p(shape)))).collect::<Result<_, _>>()?;
             (v, vec![])
@@ -1114,7 +1121,7 @@ impl Model {
             return Ok(Err(Rejection {
                 path: "/name".into(),
                 code: "exists",
-                msg: format!("family {} already exists", a.family.name),
+                msg: format!("family {} already exists: send \"replace\": true inside family to replace it, keeping its types and placed components", a.family.name),
                 test: None,
             }));
         }
@@ -1122,8 +1129,18 @@ impl Model {
         Ok(Ok((id, a.sweeps)))
     }
 
+    /// `"replace": true` beside the name replaces a saved family: its types and placed
+    /// components are kept and must still build.
     pub fn define_family_json(&mut self, json: &str) -> Result<Defined, Error> {
+        let replace = serde_json::from_str::<J>(json).is_ok_and(|v| v["replace"] == true);
         match family_def_from_json(json) {
+            Ok(d) if replace => match define::define(&d) {
+                Ok(a) => {
+                    let load = self.load_family_def(&a.text, true)?;
+                    Ok(Ok((load.family, a.sweeps)))
+                }
+                Err(r) => Ok(Err(r)),
+            },
             Ok(d) => self.define_family(&d),
             Err(r) => Ok(Err(r)),
         }
