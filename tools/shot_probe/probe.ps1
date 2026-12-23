@@ -59,7 +59,7 @@ shot logs\ui3.png canvas
     }
     foreach ($c in $cases.Keys) {
         $t.Restart()
-        & $app @($cases[$c]) --no-recovery --timing --timing-json "$Out\timing-$c.json" *> "$Out\logs\$c.log"
+        & $app @($cases[$c]) --no-recovery --timing --timing-json "$Out\timing-$c.json" 2>&1 | ForEach-Object { "$_" } | Set-Content "$Out\logs\$c.log"   # a pipe makes PowerShell wait for a windowed program
         Say ("=== {0}: exit {1}, {2:n1} s" -f $c, $LASTEXITCODE, $t.Elapsed.TotalSeconds)
         Select-String "$Out\logs\$c.log" -Pattern '^(timing|shot |phase|error)' | ForEach-Object { Say $_.Line }
     }
