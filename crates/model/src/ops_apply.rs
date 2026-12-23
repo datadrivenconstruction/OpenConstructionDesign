@@ -135,12 +135,29 @@ struct Run {
     receipt: Receipt,
     /// Data imports (XLSX) keep wall heights as given; other actors bind a top on the next level.
     keep_heights: bool,
+    /// Checked solids waiting to be written together.
+    pending: Vec<(u32, crate::SolidSpec)>,
 }
+
+/// Solids written by one operation at most: progress and Cancel stay live between them.
+const SOLID_BATCH: usize = 500;
 
 impl Run {
     fn made(&mut self, slot: u32, cat: Cat, id: i64) {
         self.slots.insert(slot, (cat, id));
         self.receipt.created.push((slot, Ref::id(cat, id)));
+    }
+
+    /// Writes the queued solids.
+    fn flush(&mut self, m: &mut Model) -> Result<(), Fail> {
+        if self.pending.is_empty() {
+            return Ok(());
+        }
+        let (slots, specs): (Vec<u32>, Vec<crate::SolidSpec>) = std::mem::take(&mut self.pending).into_iter().unzip();
+        for (slot, id) in slots.into_iter().zip(m.add_solids(&specs)?) {
+            self.made(slot, Cat::Solid, id);
+        }
+        Ok(())
     }
 }
 
@@ -199,6 +216,10 @@ impl Model {
                         }
                     }
                 }
+                if let Err(f) = run.flush(m) {
+                    failed = Some(f.rejection());
+                    return Err(Error::Invalid("envelope rejected".into()));
+                }
                 progress(total, total);
                 Ok(run.receipt)
             })?;
@@ -243,6 +264,7 @@ impl Model {
                 lower(self, &mut run, op).map_err(|f| f.rejection().in_op(env, gi, oi))?;
             }
         }
+        run.flush(self).map_err(|f| f.rejection())?;
         let mut r = run.receipt;
         tidy(&mut r);
         Ok(r)
@@ -377,6 +399,10 @@ fn tidy(r: &mut Receipt) {
 }
 
 fn lower(m: &mut Model, run: &mut Run, op: &Op) -> Result<(), Fail> {
+    // any other op may name a queued solid or count the rows: they are written first
+    if run.pending.len() >= SOLID_BATCH || !ops_geo::queues(op) {
+        run.flush(m)?;
+    }
     match op {
         Op::Create { slot, el } => create(m, run, *slot, el),
         Op::Set { target, fields } => set::set_fields(m, run, target, fields),

@@ -13,7 +13,7 @@ use ddc_geom::gsolid::{self, Frame as GFrame, Section as GSection};
 use ddc_geom::profile_cat::{self, PointList, ProfileSpec, Quantity};
 use ddc_geom::{v2, v3};
 use ddc_ops::{
-    BoolKind, Cat, ConvertTo as OpConvertTo, Form, Frame, GeoOp, Len, Path, Profile, Ref, Tool, P2,
+    BoolKind, Cat, ConvertTo as OpConvertTo, Form, Frame, GeoOp, Len, Op, Path, Profile, Ref, Tool, P2,
 };
 
 use super::{bad_ref, bad_value, level_row, resolve, resolve_as, row_exists, table, unsupported};
@@ -27,6 +27,11 @@ use crate::{
 const SAG: f64 = 1e-3;
 /// Tables a void may cut (`mass_bool::apply_void` hosts).
 const VOID_HOSTS: [&str; 6] = ["wall", "slab", "roof", "col", "beam", "mass"];
+
+/// An extruded solid without a role: queued and written together with its neighbours.
+pub(super) fn queues(op: &Op) -> bool {
+    matches!(op, Op::Geometry(GeoOp::Solid { form: Form::Extrude { .. }, role: None, .. }))
+}
 
 pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail> {
     match g {
@@ -46,6 +51,12 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
                 void: false,
                 ifc,
             };
+            if let (Form::Extrude { profile, frame, start, end }, None) = (form, role) {
+                let spec = extrusion(m, &meta, profile, frame, start, end)?;
+                crate::solids::check(&m.db, &spec)?;
+                run.pending.push((*slot, spec));
+                return Ok(());
+            }
             let built = build(m, run, &meta, form, false)?;
             let solid = match &built {
                 GeoBuilt::Solid(id) => Some(*id),
@@ -148,6 +159,27 @@ fn elevation(m: &Model, level: i64) -> Result<f64, Fail> {
     Ok(level_row(m, level)?.1)
 }
 
+/// The solid of an extrusion on its level.
+fn extrusion(m: &Model, meta: &GeoMeta, profile: &Profile, frame: &Frame, start: &Len, end: &Len) -> Result<SolidSpec, Fail> {
+    let level = need_level(meta.level, "an extrusion")?;
+    let elev = elevation(m, level)?;
+    let spec = SolidSpec {
+        level,
+        name: meta.name.clone(),
+        void: meta.void,
+        material: meta.material.clone(),
+        frame: frame_of(frame, elev)?,
+        form: gsolid::Form::Extrusion {
+            profile: section(profile)?,
+            start: start.to_m(),
+            end: end.to_m(),
+        },
+        ifc: meta.ifc.clone(),
+    };
+    gsolid::validate(&spec.form).map_err(|e| bad_value(format!("extrude: {e}")))?;
+    Ok(spec)
+}
+
 /// One element from a form: a solid, or a mass for `geometry.mass` extrusions. Sweeps and lofts
 /// go through `geo_req`, which picks solid or mass by the form; the receipt carries the real cat.
 fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> Result<GeoBuilt, Fail> {
@@ -159,21 +191,7 @@ fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> R
                 spec.inplace = false;
                 return Ok(GeoBuilt::Mass(m.add_mass(&spec)?));
             }
-            let elev = elevation(m, level)?;
-            let spec = SolidSpec {
-                level,
-                name: meta.name.clone(),
-                void: meta.void,
-                material: meta.material.clone(),
-                frame: frame_of(frame, elev)?,
-                form: gsolid::Form::Extrusion {
-                    profile: section(profile)?,
-                    start: start.to_m(),
-                    end: end.to_m(),
-                },
-                ifc: meta.ifc.clone(),
-            };
-            gsolid::validate(&spec.form).map_err(|e| bad_value(format!("extrude: {e}")))?;
+            let spec = extrusion(m, meta, profile, frame, start, end)?;
             Ok(GeoBuilt::Solid(m.add_solid(&spec)?))
         }
         Form::Sweep { profile, path, twist, scale } => {
