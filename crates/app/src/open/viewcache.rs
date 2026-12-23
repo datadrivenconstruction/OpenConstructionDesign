@@ -10,6 +10,8 @@
 //! yet; only the bench does (`DDC_BENCH_VIEW_CACHE`).
 
 use super::cache::plan_eviction;
+use crate::edit3d::pick::{Cat, Target};
+use crate::edit3d::scene3d;
 use crate::editor::Editor;
 use ddc_render::viewfile::{self, FileSource, ReadAt, ViewFile};
 use ddc_render::Scene;
@@ -46,7 +48,7 @@ fn outside_the_scene(t: &str) -> bool {
         || t.ends_with("_qty")
         || matches!(
             t,
-            "op" | "calc_run" | "calc_blob" | "join_cache" | "mass_cache" | "comp_thumb" | "attachment"
+            "op" | "gid_gen" | "calc_run" | "calc_blob" | "join_cache" | "mass_cache" | "comp_thumb" | "attachment"
         )
 }
 
@@ -122,7 +124,13 @@ pub fn load(dir: &Path, key: u64) -> Option<Scene> {
 }
 
 fn load_from(src: impl ReadAt, p: &Path, key: u64) -> Option<Scene> {
-    match ViewFile::open(src, Some(key)).and_then(|f| f.load_all()) {
+    read_from(src, p, key).map(|(s, _)| s)
+}
+
+/// The scene and the caller's bytes of the file at `p`.
+fn read_from(src: impl ReadAt, p: &Path, key: u64) -> Option<(Scene, Vec<u8>)> {
+    let read = ViewFile::open(src, Some(key)).and_then(|f| Ok((f.load_all()?, f.extra()?)));
+    match read {
         Ok(s) => {
             if let Ok(f) = std::fs::OpenOptions::new().write(true).open(p) {
                 let _ = f.set_modified(ddc_model::wtime::to_std(SystemTime::now()));
@@ -154,12 +162,15 @@ pub fn store(dir: &Path, key: u64, scene: &Scene, source: &Path) -> bool {
 }
 
 fn store_capped(dir: &Path, key: u64, scene: &Scene, source: &Path, cap: u64) -> bool {
+    store_bytes(dir, key, &viewfile::encode(scene, key), source, cap)
+}
+
+fn store_bytes(dir: &Path, key: u64, bytes: &[u8], source: &Path, cap: u64) -> bool {
     let to = path(dir, key);
     let tmp = to.with_extension(format!("partial{}", std::process::id()));
     if std::fs::create_dir_all(dir).is_err() {
         return false;
     }
-    let bytes = viewfile::encode(scene, key);
     if bytes.len() as u64 > cap {
         return false;
     }
@@ -247,6 +258,133 @@ pub fn clear(dir: &Path) -> u64 {
         }
     }
     freed
+}
+
+const CATS: [Cat; 15] = [
+    Cat::Wall,
+    Cat::Opening,
+    Cat::Curtain,
+    Cat::Panel,
+    Cat::Slab,
+    Cat::Roof,
+    Cat::Ceiling,
+    Cat::Column,
+    Cat::Beam,
+    Cat::Stair,
+    Cat::Railing,
+    Cat::Comp,
+    Cat::Room,
+    Cat::Mep,
+    Cat::Mesh,
+];
+/// A target: category, number of a provider's own category, element, part.
+const TARGET: usize = 1 + 2 + 8 + 4;
+
+/// What picking needs to know about the parts of a cached scene.
+fn put_targets(v: &[Target]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(v.len() * TARGET);
+    for t in v {
+        let (cat, ext) = match t.cat {
+            Cat::Ext(n) => (CATS.len(), n),
+            c => (CATS.iter().position(|x| *x == c).unwrap_or(CATS.len()), 0),
+        };
+        out.push(cat as u8);
+        out.extend_from_slice(&ext.to_le_bytes());
+        out.extend_from_slice(&t.id.to_le_bytes());
+        out.extend_from_slice(&t.sub.to_le_bytes());
+    }
+    out
+}
+
+fn read_targets(b: &[u8]) -> Option<Vec<Target>> {
+    if b.len() % TARGET != 0 {
+        return None;
+    }
+    b.chunks_exact(TARGET)
+        .map(|c| {
+            let ext = u16::from_le_bytes(c[1..3].try_into().ok()?);
+            let cat = match usize::from(c[0]) {
+                n if n == CATS.len() => Cat::Ext(ext),
+                n => *CATS.get(n)?,
+            };
+            let id = i64::from_le_bytes(c[3..11].try_into().ok()?);
+            let sub = u32::from_le_bytes(c[11..15].try_into().ok()?);
+            Some(Target { cat, id, sub })
+        })
+        .collect()
+}
+
+/// The write of a view file in the background; finished before the program ends.
+#[derive(Default)]
+pub struct Writing(Option<std::thread::JoinHandle<Option<bool>>>);
+
+impl Writing {
+    pub fn wait(&mut self) -> bool {
+        self.0.take().and_then(|h| h.join().ok().flatten()).unwrap_or(false)
+    }
+}
+
+impl Drop for Writing {
+    fn drop(&mut self) {
+        self.wait();
+    }
+}
+
+/// What must not have changed between reading a scene and drawing it, without reading the file
+/// again.
+pub fn stamp(ed: &Editor) -> Stamp {
+    let path = ed.project.path().map(Path::to_path_buf);
+    (ed.revision, ed.level, ed.elevation.to_bits(), ed.scene_one_level, ed.big.plants_fine, path)
+}
+
+/// A cached scene waiting for the first 3D frame, with its stamp.
+pub type Opening = (Stamp, Scene, Vec<Target>);
+/// Revision, level, elevation, one level or all, plant detail, project file.
+pub type Stamp = (u64, i64, u64, bool, bool, Option<PathBuf>);
+
+/// The first picture of an opening.
+pub struct First {
+    pub scene: Scene,
+    pub targets: Vec<Target>,
+    /// Read from the view file: nothing was composed.
+    pub cached: bool,
+    pub writing: Writing,
+}
+
+/// The first 3D scene of the open project: from the view file when nothing it follows changed,
+/// otherwise composed as always and written in the background for the next opening. A project
+/// without a file of its own leaves nothing behind.
+pub fn first_scene(ed: &mut Editor, c: &mut scene3d::Cache) -> First {
+    let dir = if cfg!(target_arch = "wasm32") { None } else { dir() };
+    first_scene_in(dir, ed, c)
+}
+
+fn first_scene_in(dir: Option<PathBuf>, ed: &mut Editor, c: &mut scene3d::Cache) -> First {
+    let source = ed.project.path().map(Path::to_path_buf);
+    let place = dir.zip(source).and_then(|(dir, source)| {
+        sweep(&dir);
+        Some((key(ed).ok()?, dir, source))
+    });
+    if let Some((key, dir, _)) = &place {
+        let p = path(dir, *key);
+        let read = FileSource::open(&p).ok().and_then(|f| read_from(f, &p, *key));
+        if let Some((scene, targets)) = read.and_then(|(s, x)| Some((s, read_targets(&x)?))) {
+            scene3d::connect(ed);
+            return First { scene, targets, cached: true, writing: Writing::default() };
+        }
+    }
+    let (scene, targets) = scene3d::compose_with(ed, c);
+    // storeys still on their way are not in the scene yet: such a picture is not kept
+    let whole = !ed.big.storeys.busy() && !ed.big.storeys.unfinished();
+    let writing = match place {
+        Some((key, dir, source)) if whole => {
+            let (s, x) = (scene.clone(), put_targets(&targets));
+            let work = move || store_bytes(&dir, key, &viewfile::encode_extra(&s, key, &x), &source, CAP);
+            Writing(crate::jobs::spawn_guarded("view-file", work, |_| {}).ok())
+        }
+        _ => Writing::default(),
+    };
+    First { scene, targets, cached: false, writing }
 }
 
 /// The 3D scene of the open project at `source`: from the cache, otherwise composed and cached.
@@ -367,6 +505,48 @@ mod tests {
         trim(&d, 0);
         assert!(!path(&d, 1).exists() && !path(&d, 2).exists());
         assert!(file.exists(), "only view files are trimmed");
+    }
+
+    #[test]
+    fn viewcache_the_second_opening_shows_what_the_first_did() {
+        let d = tmp("open");
+        let file = d.join("house.ddc");
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::shot_scenes::build(&mut ed, "all3d").unwrap();
+        ed.model.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+        let open = || {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.open_project(&file).unwrap();
+            ed
+        };
+        let views = d.join("view_cache");
+        let mut a = open();
+        let mut first = first_scene_in(Some(views.clone()), &mut a, &mut Default::default());
+        assert!(!first.cached);
+        assert!(first.writing.wait(), "not written");
+        drop(a);
+        let mut b = open();
+        let second = first_scene_in(Some(views.clone()), &mut b, &mut Default::default());
+        assert!(second.cached, "the same project must be found again");
+        assert_eq!(ids(&first.scene), ids(&second.scene));
+        assert_eq!(first.scene.triangle_count(), second.scene.triangle_count());
+        assert_eq!(first.targets, second.targets);
+        // a change composes again
+        b.elevation += 3.0;
+        assert!(!first_scene_in(Some(views), &mut b, &mut Default::default()).cached);
+    }
+
+    #[test]
+    fn viewcache_targets_come_back() {
+        let v: Vec<Target> = CATS
+            .iter()
+            .copied()
+            .chain([Cat::Ext(513)])
+            .enumerate()
+            .map(|(k, cat)| Target { cat, id: -(k as i64) - 1, sub: k as u32 })
+            .collect();
+        assert_eq!(read_targets(&put_targets(&v)), Some(v));
+        assert_eq!(read_targets(&[0; TARGET - 1]), None);
     }
 
     #[test]

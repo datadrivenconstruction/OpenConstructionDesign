@@ -19,7 +19,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::sync::{Arc, Mutex};
 
 /// Layout number: a file of another one is rebuilt.
-pub const FORMAT: u32 = 2;
+pub const FORMAT: u32 = 3;
 pub const EXT: &str = "ddcview";
 /// Coarsest quantisation step, m: a power of two, so that far from zero, where `f32` is coarser
 /// than the step, positions come back exactly.
@@ -560,10 +560,15 @@ fn blob(scene: &Scene, ids: &[u64], items: &[Item]) -> Blob {
 /// The whole view file of `scene`; `key` names the content it was made from. The same scene
 /// gives the same bytes, and an edit changes only the chunk that holds the edited body.
 pub fn encode(scene: &Scene, key: u64) -> Vec<u8> {
-    encode_with(scene, key, OVERVIEW)
+    encode_with(scene, key, OVERVIEW, &[])
 }
 
-fn encode_with(scene: &Scene, key: u64, overview_limit: usize) -> Vec<u8> {
+/// [`encode`] with bytes of the caller's own that describe the same scene.
+pub fn encode_extra(scene: &Scene, key: u64, extra: &[u8]) -> Vec<u8> {
+    encode_with(scene, key, OVERVIEW, extra)
+}
+
+fn encode_with(scene: &Scene, key: u64, overview_limit: usize, extra: &[u8]) -> Vec<u8> {
     let cat_of = |i: usize| scene.cats.get(i).copied().unwrap_or(0);
     let meshes = scene.meshes.len();
     let ids = group_ids(scene);
@@ -654,6 +659,7 @@ fn encode_with(scene: &Scene, key: u64, overview_limit: usize) -> Vec<u8> {
     put_boxes(&mut o, &all);
     let overview = add(&mut out, &o.0);
 
+    let extra = add(&mut out, extra);
     let mut d = W::default();
     d.u8(u8::from(!scene.cats.is_empty()));
     d.u8(u8::from(scene.focus.is_some()));
@@ -661,6 +667,7 @@ fn encode_with(scene: &Scene, key: u64, overview_limit: usize) -> Vec<u8> {
     d.section(protos);
     d.section(overview);
     d.section(datums);
+    d.section(extra);
     d.u32(left_out as u32);
     d.u32(written.len() as u32);
     for c in &written {
@@ -735,6 +742,7 @@ pub struct ViewFile<S: ReadAt> {
     by_id: HashMap<u64, u32>,
     /// Axes and reference planes: part of every picture.
     datums: Chunk,
+    extra: Section,
     /// Element boxes the overview had no room for; they appear with their chunks.
     pub left_out: u32,
     pub chunks: Vec<ChunkInfo>,
@@ -810,6 +818,7 @@ impl<S: ReadAt> ViewFile<S> {
         let protos = r.section()?;
         let overview = r.section()?;
         let datums = r.section()?;
+        let extra = r.section()?;
         let left_out = r.u32()?;
         let n = r.count(104)?;
         let mut chunks = Vec::with_capacity(n);
@@ -834,9 +843,15 @@ impl<S: ReadAt> ViewFile<S> {
             overview,
             by_id,
             datums,
+            extra,
             left_out,
             chunks,
         })
+    }
+
+    /// The bytes [`encode_extra`] was given.
+    pub fn extra(&self) -> Result<Vec<u8>, Error> {
+        section(&self.src, self.size, self.extra)
     }
 
     pub fn chunk(&self, i: usize) -> Result<Chunk, Error> {

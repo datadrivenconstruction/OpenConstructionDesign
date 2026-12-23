@@ -1647,10 +1647,11 @@ impl EditorApp {
                     Some(sc) => sc,
                     None => {
                         // editor and networks (`mep3d`) + `edit3d::scene3d` providers
-                        let (sc, ext) = crate::edit3d::scene3d::compose_with(
-                            &mut self.ed,
-                            &mut self.view.e3.cache,
-                        );
+                        let cached = self.opening.take().filter(|o| o.0 == crate::open::viewcache::stamp(&self.ed));
+                        let (sc, ext) = match cached {
+                            Some((_, sc, ext)) => (sc, ext),
+                            None => crate::edit3d::scene3d::compose_with(&mut self.ed, &mut self.view.e3.cache),
+                        };
                         self.scene_shown = None;
                         self.clash.dirty3d = false;
                         let _span = ddc_model::perf::span("frame3d.paint");

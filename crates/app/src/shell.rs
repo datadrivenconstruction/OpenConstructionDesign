@@ -302,6 +302,10 @@ pub struct EditorApp {
     scene_links: u64,
     /// Host scene before link groups: changing the link set does not rebuild the host.
     host_base: Option<crate::links_ui::HostBase>,
+    /// The scene read from the view file at start, for the first 3D frame.
+    pub(crate) opening: Option<crate::open::viewcache::Opening>,
+    /// Waits for the view file to be written when the program ends.
+    _view_write: crate::open::viewcache::Writing,
     scene_shown: Option<i64>,
     /// Hide/isolate state the 3D scene was built with.
     scene_vis: crate::isolate::VisKey,
@@ -533,7 +537,10 @@ impl EditorApp {
         crate::clip_tools::reset();
         let mut e3 = crate::edit3d::Edit3d::default();
         e3.cache.inst.enable();
-        let (scene, e3_ext) = crate::edit3d::scene3d::compose_with(&mut ed, &mut e3.cache);
+        let first = crate::open::viewcache::first_scene(&mut ed, &mut e3.cache);
+        let (scene, e3_ext) = (first.scene, first.targets);
+        // the first 3D frame takes a cached scene as it is instead of composing it again
+        let opening = first.cached.then(|| (crate::open::viewcache::stamp(&ed), scene.clone(), e3_ext.clone()));
         e3.set_ext(e3_ext);
         if let Some(rs) = rs {
             install_renderer(rs, &scene);
@@ -543,6 +550,8 @@ impl EditorApp {
         let keys2 = ddc_ui::shortcuts2::Keymap::load(&sh.reg, crate::gfx::data_dir().as_deref());
         let mut app = Self {
             keys2,
+            opening,
+            _view_write: first.writing,
             seq: Default::default(),
             hint: None,
             handlers: Default::default(),
