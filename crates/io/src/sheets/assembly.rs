@@ -40,8 +40,8 @@ const TITLE_MM: f64 = 9.0;
 const EDGE: f64 = 0.01;
 const LB: f64 = 2.204_622_621_8;
 /// The eye of the isometric view: from the south-west, down at the angle of the true isometric.
-const ISO_YAW: f64 = -3.0 * std::f64::consts::FRAC_PI_4;
-const ISO_PITCH: f64 = 0.615_479_708_670_387_4;
+pub(super) const ISO_YAW: f64 = -3.0 * std::f64::consts::FRAC_PI_4;
+pub(super) const ISO_PITCH: f64 = 0.615_479_708_670_387_4;
 
 fn me(e: ddc_model::Error) -> SheetError {
     SheetError(e.to_string())
@@ -258,6 +258,9 @@ enum Room {
 pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx) -> Result<AssemblyPlan, SheetError> {
     let keys = parse_assembly_key(&assembly_key(keys))?;
     let key = assembly_key(&keys);
+    if let Some(s) = super::family_sheet::subject(m, &keys)? {
+        return super::family_sheet::plan(m, &s, key, opt, ctx);
+    }
     let text = ctx.text;
     let bx = m
         .assembly_box(&keys)

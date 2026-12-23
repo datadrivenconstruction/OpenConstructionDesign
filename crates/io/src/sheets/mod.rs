@@ -15,6 +15,9 @@ use crate::pdf;
 
 mod anno;
 mod assembly;
+mod family_sheet;
+#[cfg(test)]
+mod family_sheet_tests;
 mod annot;
 mod arrange;
 mod declutter;

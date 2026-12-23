@@ -209,6 +209,9 @@ pub struct MateReport {
     pub free: Vec<(String, [bool; 3], bool)>,
     /// Mates that say again what earlier ones say, with those earlier ones.
     pub redundant: Vec<(String, Vec<String>)>,
+    /// What each mate joins (`None`: the family) and the direction it holds along, axes first:
+    /// the way the two come apart.
+    pub joins: Vec<(Option<String>, Option<String>, V3)>,
 }
 
 fn fail(labels: &[String]) -> FamilyError {
@@ -439,6 +442,13 @@ pub(super) fn solve(
         let spins = yaw[k].is_none() || (rootless[k] && root(&mut group, k) != k);
         if slide.iter().any(|s| *s) || spins {
             out.free.push((body.name.clone(), slide, spins));
+        }
+    }
+    for axes in [true, false] {
+        for (m, (a, _)) in mates.iter().zip(&ends) {
+            if (m.kind == MateKind::Axis) == axes && !matches!(m.kind, MateKind::Angle(_)) {
+                out.joins.push((m.a.part.clone(), m.b.part.clone(), turn(unit(a.dir()), at_yaw(a.part))));
+            }
         }
     }
     let mut seen = RowSpace::default();

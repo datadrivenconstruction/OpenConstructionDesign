@@ -1,0 +1,19 @@
+{
+ "fsheet.front": "מבט חזית",
+ "fsheet.side": "מבט צד",
+ "fsheet.top": "מבט על",
+ "fsheet.iso": "מבט איזומטרי",
+ "fsheet.exploded": "מבט מפורק",
+ "fsheet.parts": "רשימת חלקים",
+ "fsheet.part": "חלק",
+ "fsheet.size": "מידה",
+ "fsheet.holes": "קדחים",
+ "fsheet.depth": "עומק",
+ "fsheet.through": "עובר",
+ "fsheet.tolerances": "סבולות",
+ "fsheet.general": "סבולת כללית {t}",
+ "fsheet.worst": "המקרה הגרוע",
+ "fsheet.statistical": "סטטיסטי",
+ "fsheet.free": "{part} חופשי: {axes}",
+ "fsheet.repeats": "האילוץ {mate} חוזר על {earlier}"
+}
