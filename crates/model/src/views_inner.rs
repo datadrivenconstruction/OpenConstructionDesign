@@ -77,7 +77,7 @@ pub(crate) fn opening_chains(
         }
         let (a, b) = (along(0.0), along(len));
         let span = (a.min(b), a.max(b));
-        match lines.iter_mut().find(|l| l.horiz == horiz && (l.face - face).abs() < EPS) {
+        match lines.iter_mut().find(|l| l.horiz == horiz && (l.face - face).abs() < -EPS) {
             Some(l) => {
                 l.spans.push(span);
                 l.openings.extend(pts);
@@ -101,7 +101,7 @@ pub(crate) fn opening_chains(
                 continue;
             }
             let mut pts = vec![from, to];
-            pts.extend(openings.iter().copied().filter(|p| *p > from + EPS && *p < to - EPS));
+            pts.extend(openings.iter().copied().filter(|p| *p > from && *p < to));
             // a wall that ends inside the run parts the chain only where that leaves a figure
             for e in spans.iter().flat_map(|s| [s.0, s.1]) {
                 if e > from && e < to && pts.iter().all(|p| (p - e).abs() >= MIN_PIECE) {
@@ -110,7 +110,7 @@ pub(crate) fn opening_chains(
             }
             pts.sort_by(f64::total_cmp);
             // two edges a hair apart would measure "0"
-            pts.dedup_by(|a, b| (*a - *b).abs() < EPS);
+            pts.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
             for k in 1..pts.len() {
                 let at = |t: f64| if horiz { (t, face) } else { (face, t) };
                 out.push(ViewPrim::Dim {
