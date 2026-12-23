@@ -116,6 +116,7 @@ use crate::Error;
 /// [`HAND_READER`]: the auto-dimensioning of an older build would delete it without a word.
 /// 65 - turned mass forms and solid bodies as masses (`mass.form` kinds `placed`, `solid`; no new column, `mass::turned_migrate`). A file
 /// that holds one raises its `min_reader` to `mass::TURNED_READER`.
+/// 66 (chamfer and fillet) and 67 (`mesh_body`) belong to other branches: one number, one meaning.
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
