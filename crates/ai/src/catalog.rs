@@ -3867,7 +3867,7 @@ fn edit_phases() -> Schema {
         ("name", opt(desc("add, rename: the phase name, at most 80 characters", str_max(80)))),
         ("after", opt(desc("add: the phase it follows, name or phase:ID; default last", str_max(80)))),
         ("phase", opt(desc("rename: the phase, name or phase:ID", str_max(80)))),
-        ("refs", opt(desc("set: elements, such as wall:5, at most 500", arr_max(str_max(40), 500)))),
+        ("refs", opt(desc("set: elements, such as wall:5, at most 500, or all", arr_max(str_max(40), 500)))),
         ("created", opt(desc("set: the phase in which they are built, name or phase:ID", str_max(80)))),
         ("demolished", opt(desc("set: the phase in which they are demolished, name or phase:ID; none clears it", str_max(80)))),
     ])

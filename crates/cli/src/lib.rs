@@ -87,6 +87,8 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       dwg (AC1015) writes every sheet as a layout of one file; the export log lists what
       was not written or stored approximately.
       --auto-sheets: a model without sheets gets one plan sheet per level (A3, 1:100) in the
+      --phase existing|new|current|<name>: the phase of IFC elements the file gives no status
+      (default existing; current for files this program wrote).
       private copy first, so svg, pdf and dwg work on any project. --view plan:<level> writes only
       one plan sheet of that level. --units imperial|metric sets the units of svg, pdf and dwg
       captions and level marks (default: the project's display units, else metric).

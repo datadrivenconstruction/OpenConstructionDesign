@@ -656,6 +656,7 @@ pub use phase_dates::{parse_dates, Date, DATES_KEY};
 pub use phases::{
     find_phase, status_of, std_phase_en, Demolition, ElemPhase, Phase, PhaseFilter, PhaseIndex,
     PhaseShow, PhaseStatus, ViewKey, ViewPhase, DEFAULT_PHASES, PHASED,
+    put_phase_in_batch, phases_in_batch, Renovation,
 };
 pub use project::{
     autosave_file, open_project_copy, probe_project, remove_db_files, replace_file,

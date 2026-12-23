@@ -38,6 +38,9 @@ pub fn ext_of(p: &Path) -> String {
         .to_ascii_lowercase()
 }
 
+/// `--phase`: the phase of the elements an IFC file gives no status.
+pub static PHASE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
 pub fn load(path: &Path) -> Result<Loaded, String> {
     if !path.is_file() {
         return Err(format!("file not found: {}", path.display()));
@@ -95,7 +98,12 @@ fn load_project(path: &Path) -> Result<Loaded, String> {
 
 fn load_ifc(path: &Path) -> Result<Loaded, String> {
     let mut model = mem()?;
-    let rep = ddc_io::ifc::import_ifc_path(&mut model, path).map_err(|e| e.to_string())?;
+    let choice = PHASE.lock().map_err(|e| e.to_string())?.clone();
+    let rep = match choice {
+        Some(p) => ddc_io::ifc::import_ifc_path_as(&mut model, path, &p),
+        None => ddc_io::ifc::import_ifc_path(&mut model, path),
+    }
+    .map_err(|e| e.to_string())?;
     Ok(Loaded {
         model,
         kind: "ifc",

@@ -14,6 +14,7 @@ pub use gsolid::PSolid;
 mod host_voids;
 mod matdef;
 mod mep_links;
+mod phasing;
 mod project;
 mod routes;
 mod props;
@@ -46,6 +47,7 @@ use rusqlite::Connection;
 use super::reader::{Args, Entity, StepError, StepFile, Value};
 
 pub(in crate::ifc) use commit::commit_with_ctl;
+pub(in crate::ifc) use phasing::around;
 pub use mep_links::{PEnd, PMepLink};
 pub use source::IfcFile;
 pub use elem_types::PElemType;
@@ -133,6 +135,10 @@ pub struct ImportReport {
     /// Re-import: locked parameter values the file would change, kept as they are
     /// (table, id, parameter).
     pub locked: Vec<(String, i64, String)>,
+    /// "how the phase was chosen" → count of elements.
+    pub phases: BTreeMap<String, usize>,
+    /// Class → products the file places in no storey, put on one by their height.
+    pub by_height: BTreeMap<String, usize>,
     /// File-level problems that did not stop the import (dangling references, duplicate ids).
     pub warnings: Vec<String>,
     /// "TYPE: what" → count of geometry imported approximately.
@@ -153,6 +159,27 @@ impl ImportReport {
             format!("{ty}: {why}")
         };
         *self.skipped.entry(k).or_default() += 1;
+    }
+
+    /// What the import changed without being asked, one counted line each.
+    pub fn changes(&self) -> Vec<String> {
+        let mut v = vec![];
+        let elements = self.walls + self.openings + self.slabs + self.curtain_walls + self.rooms
+            + self.components + self.mep_runs + self.meshes + self.columns + self.beams
+            + self.roofs + self.ceilings + self.stairs + self.ramps + self.railings + self.footings;
+        // metric files are exact decimals of a metre; only the imperial ones are worth a line
+        for (unit, metres) in [("inches", 0.0254), ("feet", 0.3048)] {
+            if (self.length_unit - metres).abs() < 1e-9 {
+                v.push(format!("{elements} elements: lengths converted from {unit} to metres"));
+            }
+        }
+        for (class, n) in &self.by_height {
+            v.push(format!("{n} {class}: in no storey of the file, put on a storey by height"));
+        }
+        for (how, n) in &self.phases {
+            v.push(format!("{n} elements: {how}"));
+        }
+        v
     }
 
     /// Per IFC class: (class, count, reason) of every product not imported as its native
@@ -448,6 +475,13 @@ pub struct PZone {
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Plan {
+    /// Phases the file states, by (table, plan index).
+    pub(in crate::ifc) phases: HashMap<(&'static str, usize), phasing::FilePhase>,
+    /// Phase of the elements the file gives no status: a phase name or key, `current`; `None`
+    /// is Existing for another program's file and the current phase for one of ours.
+    pub phase_choice: Option<String>,
+    /// The file was written by this program.
+    pub ours: bool,
     /// Source entities and relations the plan has no place for.
     pub foreign: Vec<crate::ifc::foreign::Unit>,
     /// Materials with a colour or physical values; they become rows only when the name is new.
@@ -2567,6 +2601,19 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     pl.circuits = circuits::read(f, &props, &comp_ent, &mut pl.report.warnings);
     fit_openings(&mut pl);
     pl.etypes = elem_types::collect(f, &typed, &pl.elems);
+    phasing::take(&mut pl);
+    // openings belong to their host, never to a storey
+    let placed: HashSet<&str> = pl.elems.iter().map(|e| e.guid.as_str()).collect();
+    if !placed.is_empty() {
+        for (id, ty) in f.iter() {
+            if is_resource(ty) || ty == "IFCOPENINGELEMENT" || ty.starts_with("IFCREL") || ty.starts_with("IFCPROPERTY") {
+                continue;
+            }
+            if storey_of(id).is_none() && placed.contains(guid_of(id).as_str()) {
+                *pl.report.by_height.entry(ty.to_string()).or_default() += 1;
+            }
+        }
+    }
     crate::ifc::laps::mark("links_types");
     pl.report.levels = pl.levels.len();
     pl.report.wall_types = pl.types.len();
@@ -4807,16 +4854,18 @@ pub fn import_plan(
     pl: Plan,
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
-    let sync = model
-        .batch_walls_edit("wall_import_ifc", |db, snaps| {
-            let sync = commit::commit_with(db, snaps, &pl, policy)?;
-            apply_project_info(db, snaps, &pl)?;
-            Ok(sync)
-        })
-        .map_err(|e| ImportError::Model(e.to_string()))?;
-    let mut rep = pl.report;
-    sync.fill(&mut rep);
-    Ok(rep)
+    phasing::around(model, &pl, |model| {
+        let sync = model
+            .batch_walls_edit("wall_import_ifc", |db, snaps| {
+                let sync = commit::commit_with(db, snaps, &pl, policy)?;
+                apply_project_info(db, snaps, &pl)?;
+                Ok(sync)
+            })
+            .map_err(|e| ImportError::Model(e.to_string()))?;
+        let mut rep = pl.report.clone();
+        sync.fill(&mut rep);
+        Ok(rep)
+    })
 }
 
 /// Fills the model's empty project fields from the file inside the import batch (one undo step
@@ -4847,7 +4896,15 @@ pub fn plan_bytes(bytes: &[u8]) -> Result<Plan, ImportError> {
         bytes
     };
     let f = StepFile::parse_tolerant(b)?;
-    plan(&f)
+    let mut pl = plan(&f)?;
+    pl.ours = written_here(b);
+    Ok(pl)
+}
+
+/// The header of the file names this program as its writer.
+pub(in crate::ifc) fn written_here(head: &[u8]) -> bool {
+    let mark = crate::ifc::step::SOFTWARE.as_bytes();
+    head[..head.len().min(4096)].windows(mark.len()).any(|w| w == mark)
 }
 
 pub fn import_ifc_file(model: &mut Model, path: &Path) -> Result<ImportReport, ImportError> {
@@ -4871,6 +4928,17 @@ pub fn import_ifc_file_with(
 /// The archive is detected by its signature, so a mislabelled extension still works.
 pub fn import_ifc_path(model: &mut Model, path: &Path) -> Result<ImportReport, ImportError> {
     import_ifc_file(model, path)
+}
+
+/// [`import_ifc_path`] with the phase of the elements the file gives no status
+/// (see [`Plan::phase_choice`]).
+pub fn import_ifc_path_as(model: &mut Model, path: &Path, phase: &str) -> Result<ImportReport, ImportError> {
+    let stat = ddc_model::source::file::stat_of(path).ok();
+    let b = ddc_model::fs::read(path).map_err(|e| ImportError::Io(e.to_string()))?;
+    let mut pl = plan_bytes(&b)?;
+    pl.file = IfcFile::from_bytes(path, &b, stat);
+    pl.phase_choice = Some(phase.to_string());
+    import_plan(model, pl, ddc_model::source::Policy::default())
 }
 
 #[cfg(test)]

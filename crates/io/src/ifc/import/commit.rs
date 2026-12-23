@@ -116,6 +116,10 @@ struct Linker<'a> {
     zombies: Vec<(&'static str, i64)>,
     /// Counts written elements and names their category; a cancel stops the commit.
     ctl: Option<&'a crate::job::Progress>,
+    /// Phases the file states, the project's phases, and the phase of an element with none.
+    said: &'a HashMap<(&'static str, usize), super::phasing::FilePhase>,
+    phases: Vec<ddc_model::Phase>,
+    rest: i64,
 }
 
 /// Catalog key naming an element category while it is written.
@@ -403,6 +407,11 @@ impl<'a> Linker<'a> {
                         }
                     }
                     _ => {
+                        // a new element: what its file says of its phases
+                        if let Some(said) = self.said.get(&(kind, index)) {
+                            let e = super::phasing::of(said, &self.phases, self.rest, &mut vec![]);
+                            ddc_model::put_phase_in_batch(db, &mut *self.snaps, kind, id, e)?;
+                        }
                         if !guid.is_empty() {
                             exec(
                                 db,
@@ -777,6 +786,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     let merge = Merge::new(&source, policy);
+    let (phases, rest) = ddc_model::phases_in_batch(db)?;
     let mut lk = Linker {
         db,
         snaps,
@@ -798,6 +808,9 @@ pub(in crate::ifc) fn commit_with_ctl(
         dead: None,
         zombies: vec![],
         ctl,
+        said: &pl.phases,
+        phases,
+        rest,
     };
 
     let mut lv = vec![];

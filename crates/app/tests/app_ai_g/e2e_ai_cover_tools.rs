@@ -179,3 +179,22 @@ fn phases_are_added_and_set_and_an_unknown_one_names_the_phases() {
     let e = ed.model.element_phase("wall", 1).unwrap();
     assert_eq!(e.demolished.map(|p| ix.name(p).to_string()).as_deref(), Some("Phase X"));
 }
+
+#[test]
+fn every_element_is_moved_to_a_phase_at_once_and_quantities_split_by_phase() {
+    let (mut ed, _) = fixture();
+    let calls = vec![
+        ("edit_phases", json!({"title": "Stock", "action": "set", "refs": ["all"], "created": "Existing"})),
+        ("edit_phases", json!({"title": "Dem", "action": "set", "refs": ["wall:1"], "demolished": "Demolition"})),
+    ];
+    let r = run_all(&mut ed, calls);
+    assert!(!r[0].1 && !r[1].1, "{r:?}");
+    let existing = ed.model.phases().unwrap()[0].id;
+    for (table, id) in ed.model.phased_elements().unwrap() {
+        assert_eq!(ed.model.element_phase(table, id).unwrap().created, existing, "{table} {id}");
+    }
+    let (_s, p) = run(&mut ed, vec![tool("quantities", json!({"target": "wall", "group_by": "phase"}))]);
+    let text = format!("{:?}", tool_results(&p));
+    assert!(text.contains("demolished") && text.contains("existing"), "{text}");
+}
+

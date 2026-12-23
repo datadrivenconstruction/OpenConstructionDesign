@@ -38,6 +38,60 @@ fn renovated() -> (Model, i64, [i64; 2]) {
     (m, l, w)
 }
 
+fn export(m: &Model) -> String {
+    crate::ifc::export_ifc(m).unwrap()
+}
+
+fn foreign(text: &str) -> String {
+    text.replace(crate::ifc::step::SOFTWARE, "Another program")
+}
+
+fn phases_of(m: &Model) -> Vec<(usize, Option<usize>)> {
+    let ix = m.phase_index().unwrap();
+    let at = |e: ElemPhase| (ix.pos(e.created).unwrap(), e.demolished.and_then(|d| ix.pos(d)));
+    let mut st = m.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+    let ids: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    ids.into_iter().map(|id| at(m.element_phase("wall", id).unwrap())).collect()
+}
+
+#[test]
+fn renovation_status_goes_out_and_comes_back() {
+    let (m, _, _) = renovated();
+    let text = export(&m);
+    for code in ["DEMOLISH", "EXISTING"] {
+        let want = format!("IFCPROPERTYENUMERATEDVALUE('Status',$,(IFCLABEL('{code}')),$)");
+        assert!(text.contains(&want), "no {code} in the file");
+    }
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, text.as_bytes()).unwrap();
+    assert_eq!(phases_of(&back), vec![(0, Some(1)), (0, None)]);
+}
+
+#[test]
+fn a_file_without_status_comes_in_as_existing_unless_asked_otherwise() {
+    let (m, _, _) = walls();
+    let text = export(&m);
+    assert!(!text.contains("'Status'"), "an all-new model states nothing");
+
+    let mut stock = Model::open(":memory:").unwrap();
+    let current = stock.current_phase().unwrap();
+    let rep = import_ifc(&mut stock, foreign(&text).as_bytes()).unwrap();
+    assert_eq!(phases_of(&stock), vec![(0, None), (0, None)]);
+    assert_eq!(stock.current_phase().unwrap(), current, "drawing goes on in the same phase");
+    assert!(rep.changes().iter().any(|l| l.contains("no status in the file")), "{:?}", rep.changes());
+
+    let mut own = Model::open(":memory:").unwrap();
+    import_ifc(&mut own, text.as_bytes()).unwrap();
+    assert_eq!(phases_of(&own), vec![(2, None), (2, None)]);
+
+    let path = std::env::temp_dir().join(format!("ddc_renov_{}.ifc", std::process::id()));
+    std::fs::write(&path, foreign(&text)).unwrap();
+    let mut asked = Model::open(":memory:").unwrap();
+    import_ifc_path_as(&mut asked, &path, "new").unwrap();
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(phases_of(&asked), vec![(2, None), (2, None)]);
+}
+
 #[test]
 fn a_printed_plan_draws_demolished_walls_dashed() {
     let (m, level, w) = renovated();
