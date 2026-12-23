@@ -1888,7 +1888,9 @@ fn route_fam_params<'a>(
     for ((inst, fid), values) in changed {
         let broken = crate::fam_params_ui::rules_broken_by(&cx.ed.model, inst, fid, &values);
         if !broken.is_empty() {
-            return Err(PlanError(CmdError::wire(ErrorCode::InvalidArgs, broken.join("; "))));
+            let given: Vec<String> = values.iter().map(|(n, v)| format!("{n}={v}")).collect();
+            let msg = format!("{}: {}", given.join(", "), broken.join("; "));
+            return Err(PlanError(CmdError::wire(ErrorCode::InvalidArgs, msg)));
         }
     }
     Ok(left)

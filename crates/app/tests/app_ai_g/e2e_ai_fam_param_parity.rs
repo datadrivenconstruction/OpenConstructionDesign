@@ -140,7 +140,7 @@ fn a_value_that_breaks_a_family_rule_is_refused_with_the_rule() {
     ed.reload().unwrap();
     let before = stored(&ed);
     let r = by_ai(&mut ed, id, "D", json!("150mm")).expect("refused");
-    assert!(r.contains("D < S") && !r.contains("internal"), "{r}");
+    assert!(r.contains("D < S") && r.contains("D=150mm") && !r.contains("internal"), "{r}");
     assert_eq!(stored(&ed), before);
     assert_eq!(by_ai(&mut ed, id, "D", json!("60mm")), None);
 }
