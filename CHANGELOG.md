@@ -7,7 +7,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### First start and interface
 - The first start asks how you want to work: with AI, BIM by hand, simple 3D or 2D drafting. You can switch at any time, and "My setup" brings back your own panels and mouse.
-- Mouse navigation has a standard, a game and the old scheme. In the standard one the left button selects, the middle one pans, Shift with it orbits. Without a middle button, hold Space and drag.
+- **The mouse works differently now**, also on existing profiles: the left button selects, the middle one pans, Shift with it orbits. Without a middle button, hold Space and drag. A card says so once; a game scheme and the old one are in the settings.
 - The project browser and properties dock left, right, bottom or afloat. The selection bar can be pinned to the top or bottom edge or slimmed to its actions.
 - On a window narrower than 1500 points a new profile starts with the project browser as a rail that opens over the drawing, narrower Properties and lower title and option rows. Saved settings keep their layout; reset the panels or pick a work style to get the new one.
 - A long label in Properties gets a row of its own, with the field below.
