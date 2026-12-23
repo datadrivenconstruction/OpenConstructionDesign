@@ -287,6 +287,7 @@ pub fn show(
 
     // navigation hint: until the first action in this view (an armed tool is one)
     v.nav.hint_used |= v.modelling;
+    v.nav.hint_waits = false;
     if !v.nav.hint_used && empty.is_none() {
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
@@ -311,6 +312,7 @@ pub fn show(
                 });
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
             } else {
+                v.nav.hint_waits = true;
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
             }
         }
