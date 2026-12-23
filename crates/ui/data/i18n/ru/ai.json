@@ -104,6 +104,7 @@
  "ai.export.group": "Группировка: {col}",
  "ai.export.offer": "ИИ-помощник предлагает выгрузить ведомость: {cat}",
  "ai.export.path": "Файл: {path}",
+ "ai.export.replaces": "Заменит существующий файл: {path}",
  "ai.export.save": "Сохранить в таблицу XLSX",
  "ai.export.saved": "Сохранено",
  "ai.export.unknown": "Нет ведомости такой категории: {cat}",

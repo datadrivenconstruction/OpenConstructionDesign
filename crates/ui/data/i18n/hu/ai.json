@@ -349,6 +349,7 @@
  "ai.ask.best": "Ajánlott",
  "ai.err.limit_repeat": "Az AI-modell többször ismételte az elutasított hívást, ezért a kört leállítottuk. Több nem történt: módosítsa a kérést vagy a modellt, vagy javítsa ki, ami blokkolja a hívást.",
  "ai.export.path": "Fájl: {path}",
+ "ai.export.replaces": "Lecseréli a meglévő fájlt: {path}",
  "ai.state.no_profile.kept": "A kérdése megmarad. Az AI-asszisztens csatlakozása után lesz elküldve.",
  "ai.tool.check_layout": "Ajtók és közlekedés ellenőrzése",
  "ai.tool.render_sheet": "Tervlap renderelése",

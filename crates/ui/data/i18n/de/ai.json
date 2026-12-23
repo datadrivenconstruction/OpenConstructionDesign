@@ -104,6 +104,7 @@
  "ai.export.group": "Gruppiert nach: {col}",
  "ai.export.offer": "Der KI-Assistent bietet an, einen Auszug zu exportieren: {cat}",
  "ai.export.path": "Datei: {path}",
+ "ai.export.replaces": "Ersetzt die vorhandene Datei: {path}",
  "ai.export.save": "In XLSX-Tabelle speichern",
  "ai.export.saved": "Gespeichert",
  "ai.export.unknown": "Es gibt keinen Auszug dieser Kategorie: {cat}",

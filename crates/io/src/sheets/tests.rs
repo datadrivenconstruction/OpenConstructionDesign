@@ -102,12 +102,24 @@ fn a3_gost(view: &PlanView) -> SheetDrawing {
 }
 
 #[test]
+fn scale_captions_in_feet_and_inches() {
+    use super::LengthUnits::{Imperial, Metric};
+    assert_eq!(scale_text(96.0, Imperial), "1/8\" = 1'-0\"");
+    assert_eq!(scale_text(192.0, Imperial), "1/16\" = 1'-0\"");
+    assert_eq!(scale_text(240.0, Imperial), "1\" = 20'");
+    assert_eq!(scale_text(100.0, Imperial), "1:100");
+    assert_eq!(scale_text(96.0, Metric), "1:96");
+    assert_eq!(paper_size("ARCH D", true).unwrap(), (914.4, 609.6));
+    assert!(standards().contains(&"us".to_string()));
+}
+
+#[test]
 fn paper_and_profiles() {
     assert_eq!(paper_size("A3", true).unwrap(), (420.0, 297.0));
     assert_eq!(paper_size("A4", false).unwrap(), (210.0, 297.0));
     assert_eq!(paper_size("ANSI B", true).unwrap(), (431.8, 279.4));
     assert!(paper_size("B7", true).is_err());
-    assert_eq!(papers().len(), 10);
+    assert_eq!(papers().len(), 15);
     assert!(standards().contains(&"iso".to_string()) && standards().contains(&"gost".to_string()));
     let g50 = weights("gost", 50.0).unwrap();
     let g100 = weights("gost", 100.0).unwrap();

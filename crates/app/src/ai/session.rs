@@ -205,6 +205,11 @@ pub enum ToWorker {
         stamped: Option<(Vec<(String, i64, String)>, ddc_model::ValueSrc)>,
     },
     View(ViewCtx),
+    /// The live editor's project file and whether it holds work that file does not.
+    File {
+        project: Option<std::path::PathBuf>,
+        unsaved: bool,
+    },
     /// Every write of the call lands in the connection's own draft, never on the live model.
     Mcp {
         call: McpCall,
@@ -326,6 +331,10 @@ pub enum FromWorker {
         ty: Option<String>,
         ext: String,
         path: Option<String>,
+    },
+    /// The open project offered for saving: its file name.
+    SaveOffer {
+        file: String,
     },
     /// Text documents offered as one PDF: their keys.
     DocsOffer {
@@ -463,6 +472,10 @@ pub enum UiEvent {
         ext: String,
         path: Option<String>,
     },
+    /// The open project offered for saving: its file name.
+    SaveOffer {
+        file: String,
+    },
     /// Text documents offered as one PDF: their keys.
     DocsOffer {
         keys: Vec<String>,
@@ -566,6 +579,9 @@ impl Core {
 /// The heart of the worker. The field order matters: connections close before `copies` removes
 /// their files.
 pub struct Core {
+    /// As the editor last told it (`ToWorker::File`).
+    pub(crate) live_file: Option<std::path::PathBuf>,
+    live_unsaved: bool,
     pub ed: Editor,
     /// Session language of refusal texts the chat model reads (`refusal::langs`, else English).
     pub(crate) lang: &'static str,
@@ -1709,6 +1725,7 @@ impl Core {
                     head,
                     changes,
                 } => self.on_sync(source, head, changes, true),
+                ToWorker::File { project, unsaved } => (self.live_file, self.live_unsaved) = (project, unsaved),
                 other => self.deferred.push_back(other),
             }
         }
@@ -2318,6 +2335,7 @@ impl Core {
                 self.send(FromWorker::Plan(Arc::new(self.empty_view())));
             }
             ToWorker::View(view) => self.set_view(view),
+            ToWorker::File { project, unsaved } => (self.live_file, self.live_unsaved) = (project, unsaved),
             ToWorker::Mcp { call } => self.on_mcp(call),
             ToWorker::McpCut => self.drop_groups("revoked"),
             ToWorker::AgentDiscard(actor) => {
@@ -2483,6 +2501,8 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
     conv.share_live(live);
     conv.set_snapshots(cfg.allow_snapshots.clone());
     let mut core = Core {
+        live_file: None,
+        live_unsaved: false,
         ed: Editor::new_in_memory()?,
         lang,
         before: None,
@@ -2690,6 +2710,8 @@ pub struct UiSession {
     pub(crate) tools_now: super::tool_progress::Slot,
     /// The worker without a thread (browser build), stepped in `pump_core`.
     stepped: Option<Box<Stepped>>,
+    /// What the worker was last told of the project file (`ToWorker::File`).
+    told_file: Option<(Option<std::path::PathBuf>, bool)>,
     /// The worker's copies are in memory: syncs carry the model's bytes, never a temp file.
     memory: bool,
     tx: mpsc::Sender<ToWorker>,
@@ -2814,7 +2836,6 @@ impl UiSession {
         ddc_model::set_audit_scrubber(ddc_ai::secret::scrub_known);
         let head = ed.model.change_head();
         let source = source_of(ed, stepped)?;
-        mcp_info::set_project(ed.project.path());
         let (to_tx, to_rx) = mpsc::channel();
         let (from_tx, from_rx) = mpsc::channel();
         let cancel = CancelToken::new();
@@ -2860,7 +2881,8 @@ impl UiSession {
             .map_err(|e| AiError::Internal(e.to_string()))?;
             (Some(join), None)
         };
-        Ok(UiSession {
+        let mut s = UiSession {
+            told_file: None,
             tools_now,
             stepped: stepped_worker,
             memory: stepped,
@@ -2912,7 +2934,9 @@ impl UiSession {
             partial_log: vec![],
             #[cfg(test)]
             partial_last: None,
-        })
+        };
+        s.tell_file(ed);
+        Ok(s)
     }
 
     pub fn plan(&self) -> Option<&Arc<PlanView>> {
@@ -3172,8 +3196,18 @@ impl UiSession {
         self.acked_send(ToWorker::Reject);
     }
 
+    fn tell_file(&mut self, ed: &Editor) {
+        let now = (ed.project.path().map(std::path::Path::to_path_buf), ed.is_dirty());
+        if self.told_file.as_ref() != Some(&now) {
+            let (project, unsaved) = now.clone();
+            self.told_file = Some(now);
+            self.send(ToWorker::File { project, unsaved });
+        }
+    }
+
     /// Whatever the call does, its writes wait in the connection's draft for the person.
-    pub fn mcp(&mut self, _ed: &Editor, call: McpCall) {
+    pub fn mcp(&mut self, ed: &Editor, call: McpCall) {
+        self.tell_file(ed);
         self.agent_out += 1;
         self.send(ToWorker::Mcp { call });
     }
@@ -3929,7 +3963,7 @@ impl UiSession {
 
     pub fn pump_core(&mut self, ed: &mut Editor) {
         // Save As moves the project: agents must see the new file at once
-        mcp_info::set_project(ed.project.path());
+        self.tell_file(ed);
         self.step_worker();
         loop {
             match self.rx.try_recv() {
@@ -4103,6 +4137,7 @@ impl UiSession {
             FromWorker::FamilyExportOffer { name, ty, ext, path } => {
                 self.events.push_back(UiEvent::FamilyExportOffer { name, ty, ext, path })
             }
+            FromWorker::SaveOffer { file } => self.events.push_back(UiEvent::SaveOffer { file }),
             FromWorker::DocsOffer { keys, titles } => self.events.push_back(UiEvent::DocsOffer { keys, titles }),
             FromWorker::View(cmd) => self.events.push_back(UiEvent::View(cmd)),
             FromWorker::Found(f) => self.events.push_back(UiEvent::Found(f)),

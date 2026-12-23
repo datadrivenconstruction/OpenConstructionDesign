@@ -275,9 +275,9 @@ pub(super) fn builtin_table(
         return Ok(Some(t));
     }
     match key {
-        super::dset_area::AREAS => super::dset_area::areas(m, text).map(Some),
-        super::dset_area::FINISHES => super::dset_area::finishes(m, text).map(Some),
-        super::dset_area::AREA_PLAN => super::dset_area::din277(m, text).map(Some),
+        super::dset_area::AREAS => super::dset_area::areas(m, text, ctx.units).map(Some),
+        super::dset_area::FINISHES => super::dset_area::finishes(m, text, ctx.units).map(Some),
+        super::dset_area::AREA_PLAN => super::dset_area::din277(m, text, ctx.units).map(Some),
         LEGEND_MATERIALS => {
             let names = m.material_names().map_err(me)?;
             Ok(Some(Table {

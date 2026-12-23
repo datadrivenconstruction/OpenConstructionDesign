@@ -222,6 +222,7 @@ fn ctx_of(its: &Items) -> AnnoCtx<'_> {
         north: &its.fmt.north,
         east: &its.fmt.east,
         measure: &measure,
+        feet: its.fmt.feet,
     }
 }
 
@@ -360,10 +361,11 @@ fn fill_cells(strokes: &[AnnoStroke]) -> Vec<Vec<[P; 4]>> {
 
 fn items(ed: &Editor, view: AnnoView) -> Rc<Items> {
     let rev = ed.cache_key();
+    let feet = ed.tool.units == crate::units::Units::Imperial;
     let cached = with(|s| {
         s.cache
             .as_ref()
-            .filter(|c| c.view == view && c.rev == rev)
+            .filter(|c| c.view == view && c.rev == rev && c.items.fmt.feet == feet)
             .map(|c| c.items.clone())
     });
     if let Some(c) = cached {
@@ -372,13 +374,15 @@ fn items(ed: &Editor, view: AnnoView) -> Rc<Items> {
     let scale = ed.model.anno_scale(view).unwrap_or(100.0);
     let lang = crate::doc_lang::doc_lang(&ed.model);
     let words = |k: &str| crate::tr_in(lang, k, &[]);
-    let fmt = view_anno_fmt(&ed.model, view, Some(&words));
+    let mut fmt = view_anno_fmt(&ed.model, view, Some(&words));
+    fmt.feet = feet;
     let ctx = AnnoCtx {
         scale,
         sep: &fmt.sep,
         north: &fmt.north,
         east: &fmt.east,
         measure: &measure,
+        feet: fmt.feet,
     };
     let list = ed
         .model

@@ -15,7 +15,7 @@ use ddc_model::{
 };
 
 use super::annot::elev_text;
-use super::{text_w, SheetError};
+use super::{format_length, text_w, LengthUnits, SheetError};
 
 type P = (f64, f64);
 type Text<'a> = &'a dyn Fn(&str) -> String;
@@ -37,12 +37,13 @@ fn sql(e: rusqlite::Error) -> SheetError {
 pub(super) struct Draft {
     level: i64,
     scale: f64,
+    units: LengthUnits,
     pub out: Vec<ViewPrim>,
 }
 
 impl Draft {
-    pub fn new(level: i64, scale: f64) -> Draft {
-        Draft { level, scale, out: vec![] }
+    pub fn new(level: i64, scale: f64, units: LengthUnits) -> Draft {
+        Draft { level, scale, units, out: vec![] }
     }
 
     /// Metres a length of `v` mm on paper stands for.
@@ -296,7 +297,7 @@ fn roof_levels(g: &Roof, dr: &mut Draft, text: Text, sep: &str) {
             }
         }
         for (long, a, b, z) in by.into_values() {
-            let s = format!("{} {}", text(word), elev_text(z, sep));
+            let s = format!("{} {}", text(word), elev_text(z, sep, dr.units));
             let half = dr.mm(text_w(&s, H) / 2.0 + 2.0);
             let Some(u) = unit((b.0 - a.0, b.1 - a.1)).filter(|_| long >= 2.0 * half) else { continue };
             let rot = upright(u);
@@ -356,9 +357,12 @@ pub(super) fn building(m: &Model, level: i64, rings: &[Vec<P>], plot: &[Vec<P>],
     let z = m.level_list().map_err(me)?.iter().find(|l| l.0 == level).map_or(0.0, |l| l.2);
     let sep = text("dset.area.decimal");
     let site = m.site().map_err(me)?.base.2;
-    let mut s = format!("{}\n{}", text("dset.site.storeys").replace("{n}", &storeys.to_string()), elev_text(z, &sep));
+    let mut s = format!("{}\n{}", text("dset.site.storeys").replace("{n}", &storeys.to_string()), elev_text(z, &sep, dr.units));
     if site.abs() > 5e-4 {
-        s += &format!(" = {}", format!("{:.2}", z + site).replace('.', &sep));
+        s += &match dr.units {
+            LengthUnits::Imperial => format!(" = {}", format_length(z + site, dr.units)),
+            LengthUnits::Metric => format!(" = {}", format!("{:.2}", z + site).replace('.', &sep)),
+        };
     }
     let c = poly::centroid(&main.iter().map(|p| v2(p.0, p.1)).collect::<Vec<_>>());
     dr.text_on_blank((c.x, c.y), &s);
@@ -446,7 +450,8 @@ pub(super) fn is_foundation(kind: &str) -> bool {
 
 /// Size of every footing of a level and the level of its underside, beside it, clear of the walls.
 pub(super) fn footing_sizes(m: &Model, level: i64, dr: &mut Draft, text: Text) -> Result<(), SheetError> {
-    let mm = |v: f64| (v * 1000.0).round() as i64;
+    let units = dr.units;
+    let mm = |v: f64| format_length(v, units);
     let sep = text("dset.area.decimal");
     let base = m.level_list().map_err(me)?.iter().find(|l| l.0 == level).map_or(0.0, |l| l.2);
     let strips: Vec<(P, P, f64, f64, f64)> = rows(m, "SELECT ax, ay, bx, by, width, depth, top_offset FROM strip_footing WHERE level=?1 ORDER BY id", [level], |r| {
@@ -460,7 +465,7 @@ pub(super) fn footing_sizes(m: &Model, level: i64, dr: &mut Draft, text: Text) -
     };
     for (a, b, w, h, top) in strips {
         let Some(u) = unit((b.0 - a.0, b.1 - a.1)) else { continue };
-        let s = format!("{} x {}\n{}", mm(w), mm(h), elev_text(base + top - h, &sep));
+        let s = format!("{} x {}\n{}", mm(w), mm(h), elev_text(base + top - h, &sep, units));
         // a third along: the middle is where axes and other marks meet; on the building's side
         let at = lerp(a, b, 0.3);
         let mut n = (-u.1, u.0);
@@ -482,7 +487,7 @@ pub(super) fn footing_sizes(m: &Model, level: i64, dr: &mut Draft, text: Text) -
             None => f.top_offset,
         };
         let h: f64 = f.steps.iter().map(|s| s.h).sum();
-        let s = format!("{} x {} x {}\n{}", mm(first.w), mm(first.l), mm(h), elev_text(base + top - h, &sep));
+        let s = format!("{} x {} x {}\n{}", mm(first.w), mm(first.l), mm(h), elev_text(base + top - h, &sep, units));
         let by = first.l.max(first.w) / 2.0 + dr.mm(H * 2.5 / 2.0 + 1.5);
         dr.text((at.0, at.1 - by), 0.0, &s);
     }
@@ -494,9 +499,9 @@ pub(super) fn footing_sizes(m: &Model, level: i64, dr: &mut Draft, text: Text) -
 /// A run shorter than this gets no label, m.
 const LABEL_RUN: f64 = 1.5;
 
-/// Size of a service run: `DN50`, `400 x 200`, `D160`, mm.
-fn run_size(shape: &str, w: f64, h: f64, dn: Option<i64>) -> String {
-    let mm = |v: f64| (v * 1000.0).round() as i64;
+/// Size of a service run: `DN50`, `400 x 200`, `D160`, in the sheet's units.
+fn run_size(shape: &str, w: f64, h: f64, dn: Option<i64>, units: LengthUnits) -> String {
+    let mm = |v: f64| format_length(v, units);
     match dn {
         Some(d) if d > 0 => format!("DN{d}"),
         _ if shape == "round" => format!("D{}", mm(w.max(h))),
@@ -527,7 +532,7 @@ pub(super) fn runs(m: &Model, level: i64, domain: &str, dr: &mut Draft, text: Te
             continue;
         };
         let (a, b) = ((s[0].0, s[0].1), (s[1].0, s[1].1));
-        let what = [run_size(&shape, w, h, dn), system.unwrap_or_default(), elev_text((s[0].2 + s[1].2) / 2.0, &sep)];
+        let what = [run_size(&shape, w, h, dn, dr.units), system.unwrap_or_default(), elev_text((s[0].2 + s[1].2) / 2.0, &sep, dr.units)];
         let what = what.iter().filter(|t| !t.is_empty()).cloned().collect::<Vec<_>>().join(", ");
         let Some(u) = unit((b.0 - a.0, b.1 - a.1)) else { continue };
         let rot = upright(u);
@@ -545,7 +550,8 @@ pub(super) fn runs(m: &Model, level: i64, domain: &str, dr: &mut Draft, text: Te
 
 /// Number and size of the risers of the stairs inside `c`, along the flight on its free side.
 pub(super) fn stair_sizes(m: &Model, level: i64, c: [f64; 4], d: &PlanView, dr: &mut Draft, text: Text) -> Result<(), SheetError> {
-    let len = |v: f64| format!("{:.0}", v * 1000.0);
+    let units = dr.units;
+    let len = |v: f64| format_length(v, units);
     for id in m.stairs(level).map_err(me)? {
         let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
         for p in &d.prims {

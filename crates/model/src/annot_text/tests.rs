@@ -15,6 +15,7 @@ fn strokes(a: &Anno, scale: f64) -> Vec<AnnoStroke> {
         north: "N",
         east: "E",
         measure: &width,
+        feet: false,
     })
 }
 
@@ -706,6 +707,7 @@ fn strokes_bbox_covers_rotated_text() {
         north: "N",
         east: "E",
         measure: &width,
+        feet: false,
     };
     let bb = strokes_bbox(&s, &c).unwrap();
     // width 4·2.5·0.6 = 6 mm = 0.6 m along Y, height 0.25 m to the left
@@ -862,6 +864,7 @@ fn hit_test_finds_lines_fills_and_text() {
         north: "N",
         east: "E",
         measure: &width,
+        feet: false,
     };
     let ss = vec![
         AnnoStroke::Line {

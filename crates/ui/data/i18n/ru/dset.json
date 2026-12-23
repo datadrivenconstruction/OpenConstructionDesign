@@ -35,6 +35,7 @@
  "dset.dlg.auto": "Авто",
  "dset.dlg.std_gost": "ГОСТ Р 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Предпросмотр",
  "dset.dlg.apply": "Создать листы",
  "dset.dlg.summary": "Листов: {n}, планы 1:{plan}, разрезы и фасады 1:{views}, {paper}",

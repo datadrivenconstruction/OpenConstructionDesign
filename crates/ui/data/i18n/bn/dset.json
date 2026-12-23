@@ -34,6 +34,7 @@
  "dset.dlg.auto": "স্বয়ংক্রিয়",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "প্রিভিউ",
  "dset.dlg.apply": "শিট তৈরি করুন",
  "dset.dlg.summary": "{n}টি শিট, প্ল্যান 1:{plan}, সেকশন ও এলিভেশন 1:{views}, {paper}",

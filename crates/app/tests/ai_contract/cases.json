@@ -1553,6 +1553,20 @@
   "writes": true
  },
  {
+  "id": "set_display_units",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "set_display_units",
+    "args": {
+     "title": "Feet and inches",
+     "units": "imperial"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "set_view_visibility",
   "base": "house",
   "calls": [

@@ -307,6 +307,17 @@ pub fn set_project_units(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, S
     add_op(c, a, cx, PlanOp::Tool(ToolAct::LengthUnit(unit)))
 }
 
+/// `set_display_units`: metric or imperial as a project field the sheets, exports and the
+/// command line read; the editor follows it when the plan is applied.
+pub fn set_display_units(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let u = a["units"].as_str().map(str::trim).filter(|u| ["metric", "imperial"].contains(u));
+    let u = u.ok_or_else(|| bad("units", "needs metric or imperial"))?;
+    if c.ed.model.display_units().map_err(|e| e.to_string())?.as_deref() == Some(u) {
+        return Err(bad("units", "the project already has these display units"));
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::DisplayUnits(u.to_string())))
+}
+
 /// `insert_mep_fitting`: a transition or an end cap on one run, as the "Insert fitting" window.
 pub fn insert_mep_fitting(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     use crate::fitting_insert::{other_dns, Kind};

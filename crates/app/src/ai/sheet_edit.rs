@@ -411,9 +411,9 @@ fn new_sheet(all: &[Work], number: &str, name: &str, made: usize) -> Work {
 
 /// The larger papers of the same family, smallest first.
 fn larger(paper: &str) -> Vec<&'static str> {
-    let ansi = paper.starts_with("ANSI");
-    let mut family: Vec<&'static str> = PAPERS.iter().copied().filter(|p| p.starts_with("ANSI") == ansi).collect();
-    if !ansi {
+    let kind = |p: &str| u8::from(p.starts_with("ANSI")) + 2 * u8::from(p.starts_with("ARCH"));
+    let mut family: Vec<&'static str> = PAPERS.iter().copied().filter(|p| kind(p) == kind(paper)).collect();
+    if kind(paper) == 0 {
         family.reverse();
     }
     let at = family.iter().position(|p| *p == paper).map_or(0, |i| i + 1);
@@ -1176,6 +1176,8 @@ mod tests {
         assert_eq!(larger("A3"), ["A2", "A1", "A0"]);
         assert!(larger("A0").is_empty());
         assert_eq!(larger("ANSI D"), ["ANSI E"]);
+        assert_eq!(larger("ARCH C"), ["ARCH D", "ARCH E"]);
+        assert_eq!(larger("ARCH A")[0], "ARCH B");
     }
 
     #[test]

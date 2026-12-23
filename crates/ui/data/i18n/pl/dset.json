@@ -34,6 +34,7 @@
  "dset.dlg.auto": "Auto",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Podgląd",
  "dset.dlg.apply": "Utwórz arkusze",
  "dset.dlg.summary": "{n} arkuszy, rzuty 1:{plan}, przekroje i elewacje 1:{views}, {paper}",

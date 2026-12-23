@@ -349,6 +349,7 @@
  "ai.ask.best": "推荐",
  "ai.err.limit_repeat": "AI 模型反复调用一个被拒绝的操作，因此已停止本轮。未执行任何操作：请更改请求或模型，或修复阻止该调用的问题。",
  "ai.export.path": "文件：{path}",
+ "ai.export.replaces": "将替换现有文件：{path}",
  "ai.state.no_profile.kept": "您的问题已保留，AI 助手连接后将发送。",
  "ai.tool.check_layout": "正在检查门和通行路线",
  "ai.tool.render_sheet": "正在渲染图纸",

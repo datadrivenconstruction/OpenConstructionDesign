@@ -365,13 +365,7 @@ pub fn dwg_offer(app: &mut EditorApp, numbers: &[String], rel: Option<&str>) -> 
         ids = Some(picked);
     }
     let path = match rel {
-        Some(r) => {
-            let f = crate::ai::sched_tool::project_file(app.ed.model.db_path().as_deref(), r)?;
-            if let Some(d) = f.parent() {
-                std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-            }
-            Some(f)
-        }
+        Some(r) => Some(crate::ai::sched_tool::card_file(app.ed.model.db_path().as_deref(), r)?),
         None => None,
     };
     crate::dwg_export::request(ids, path);
@@ -393,13 +387,7 @@ pub fn family_export(
         .ok_or_else(|| format!("no family {name}"))?;
     let bytes = ddc_io::family_export::file_bytes(&def, ext, ty)?;
     let path = match rel {
-        Some(r) => {
-            let f = crate::ai::sched_tool::project_file(app.ed.model.db_path().as_deref(), r)?;
-            if let Some(d) = f.parent() {
-                std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-            }
-            f
-        }
+        Some(r) => crate::ai::sched_tool::card_file(app.ed.model.db_path().as_deref(), r)?,
         None => {
             let label = if ext == "glb" { "glTF" } else { "STEP" };
             let Some(f) = crate::file_pick::Dlg::new()
@@ -439,11 +427,7 @@ pub fn export_preset(
 /// when missing), else the one the person picks. `Ok(None)`: the dialog was closed.
 fn destination(app: &EditorApp, rel: Option<&str>, title: &str) -> Result<Option<std::path::PathBuf>, String> {
     if let Some(r) = rel {
-        let f = crate::ai::sched_tool::project_file(app.ed.model.db_path().as_deref(), r)?;
-        if let Some(d) = f.parent() {
-            std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
-        }
-        return Ok(Some(f));
+        return crate::ai::sched_tool::card_file(app.ed.model.db_path().as_deref(), r).map(Some);
     }
     Ok(crate::file_pick::Dlg::new()
         .add_filter("XLSX", &["xlsx"])

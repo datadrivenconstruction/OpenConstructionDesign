@@ -104,6 +104,7 @@
  "ai.export.group": "Agrupado por: {col}",
  "ai.export.offer": "El asistente de IA ofrece exportar un cuadro: {cat}",
  "ai.export.path": "Archivo: {path}",
+ "ai.export.replaces": "Reemplaza el archivo existente: {path}",
  "ai.export.save": "Guardar en una hoja de cálculo",
  "ai.export.saved": "Guardado",
  "ai.export.unknown": "No hay ningún cuadro de esta categoría: {cat}",

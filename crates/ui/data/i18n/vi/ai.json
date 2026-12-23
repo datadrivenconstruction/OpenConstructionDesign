@@ -349,6 +349,7 @@
  "ai.ask.best": "Đề xuất",
  "ai.err.limit_repeat": "Mô hình AI lặp lại một lệnh đã bị từ chối nên lượt này đã bị dừng. Chưa làm thêm gì: hãy thay đổi yêu cầu hoặc mô hình, hoặc sửa điều đang chặn lệnh.",
  "ai.export.path": "Tệp: {path}",
+ "ai.export.replaces": "Thay thế tệp hiện có: {path}",
  "ai.state.no_profile.kept": "Câu hỏi của bạn được giữ lại. Nó sẽ được gửi khi trợ lý AI đã kết nối.",
  "ai.tool.check_layout": "Đang kiểm tra cửa và lối đi",
  "ai.tool.render_sheet": "Đang dựng bản vẽ tờ",

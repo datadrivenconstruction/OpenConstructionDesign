@@ -14,6 +14,25 @@ pub enum Units {
     Imperial,
 }
 
+impl Units {
+    /// See [`Units::of_key`].
+    pub fn key(self) -> &'static str {
+        match self {
+            Units::Metric => "metric",
+            Units::Imperial => "imperial",
+        }
+    }
+
+    /// The word a project stores for its display units.
+    pub fn of_key(key: &str) -> Option<Units> {
+        match key {
+            "metric" => Some(Units::Metric),
+            "imperial" => Some(Units::Imperial),
+            _ => None,
+        }
+    }
+}
+
 pub const FOOT: f64 = 0.3048;
 pub const INCH: f64 = 0.0254;
 pub(crate) const MAX_LEN: f64 = 1000.0;

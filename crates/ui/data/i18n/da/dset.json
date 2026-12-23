@@ -34,6 +34,7 @@
  "dset.dlg.auto": "Auto",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Forhåndsvisning",
  "dset.dlg.apply": "Opret ark",
  "dset.dlg.summary": "{n} ark, planer 1:{plan}, snit og facader 1:{views}, {paper}",

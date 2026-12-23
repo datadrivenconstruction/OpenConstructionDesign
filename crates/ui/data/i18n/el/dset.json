@@ -34,6 +34,7 @@
  "dset.dlg.auto": "Αυτόματο",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Προεπισκόπηση",
  "dset.dlg.apply": "Δημιουργία φύλλων",
  "dset.dlg.summary": "{n} φύλλα, κατόψεις 1:{plan}, τομές και όψεις 1:{views}, {paper}",
