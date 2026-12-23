@@ -1430,7 +1430,8 @@ mod tests {
     }
 
     /// A drag of `button` (with Space held when `space`) from `a` to `b` in four steps.
-    fn drag_with(v: &mut SectionView, ed: &mut Editor, id: i64, ctx: &egui::Context, button: egui::PointerButton, space: bool, a: Pos2, b: Pos2) {
+    fn drag_with(v: &mut SectionView, ed: &mut Editor, id: i64, ctx: &egui::Context, button: egui::PointerButton, space: bool, a: Pos2, b: Pos2) -> String {
+        let mut seen = String::new();
         let btn = |pos, pressed| egui::Event::PointerButton { pos, button, pressed, modifiers: Default::default() };
         let key = |pressed| egui::Event::Key {
             key: egui::Key::Space,
@@ -1447,11 +1448,14 @@ mod tests {
         for k in 1..=4 {
             let p = a + (b - a) * (k as f32 / 4.0);
             frame(v, ed, id, ctx, vec![egui::Event::PointerMoved(p)]);
+            let held = ctx.input(|i| (i.key_down(egui::Key::Space), i.pointer.button_down(button)));
+            seen += &format!("[space, button, dragged] {held:?} {:?}; ", ctx.dragged_id());
         }
         frame(v, ed, id, ctx, vec![btn(b, false)]);
         if space {
             frame(v, ed, id, ctx, vec![key(false)]);
         }
+        seen
     }
 
     /// The default scheme: the left button on empty paper does not pan (it is for selecting and
@@ -1477,8 +1481,8 @@ mod tests {
         drag_with(&mut v, &mut ed, id, &ctx, Middle, false, p, q);
         assert!((v.center - c).len() > 0.01, "the middle drag did not pan");
         let c = v.center;
-        drag_with(&mut v, &mut ed, id, &ctx, Primary, true, p, q);
-        assert!((v.center - c).len() > 0.01, "Space + left did not pan");
+        let seen = drag_with(&mut v, &mut ed, id, &ctx, Primary, true, p, q);
+        assert!((v.center - c).len() > 0.01, "Space + left did not pan: {seen}");
         let moved = v.center;
         let btn = |pressed| egui::Event::PointerButton { pos: p, button: Middle, pressed, modifiers: Default::default() };
         frame(&mut v, &mut ed, id, &ctx, vec![egui::Event::PointerMoved(p)]);
