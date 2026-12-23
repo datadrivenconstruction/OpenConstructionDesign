@@ -5,5 +5,5 @@
  "ai.assumed.roof": "Dach {v} kN/m²",
  "ai.assumed.prelim": "Ohne Wind-, Erdbeben- und Kranlasten. Vorläufig, ein Ingenieur muss es prüfen.",
  "ai.assumed.prelim_wind": "Wind {v} kN/m² wie angegeben. Ohne Erdbeben- und Kranlasten. Vorläufig, ein Ingenieur muss es prüfen.",
- "ai.assumed.limits": "Träger werden als Einfeldträger berechnet. Wo Träger durchlaufen oder auskragen, können Querkraft, obere Bewehrung und die Last auf Stützen und Fundamente erheblich größer sein als angezeigt: etwa ein Viertel bei gleichen Feldern unter gleichmäßiger Last, deutlich mehr bei ungleichen Feldern, Einzellasten oder langen Kragarmen. Die Bewehrung der Fundamentplatte ist ein Mittelwert: die Streifen über den Stützen brauchen mehr."
+ "ai.assumed.limits": "Erfasst: Durchlaufwirkung von Stahlbetonträgern, Kragarme, Einzellasten, Bügel für die Querkraft, Bewehrung der Fundamentplatte nach Feldern und Lasten. Nicht erfasst: stark ungleiche Felder, die Momentenspitze über einer Stütze, Durchstanzen, Stützenbiegung aus ungleichen Feldern oder dem Rahmen, über Träger durchlaufende Decken, abhebende Kräfte, weicher oder ungleichmäßiger Baugrund, Wände auf der Fundamentplatte. Ein Ingenieur muss das prüfen."
 }

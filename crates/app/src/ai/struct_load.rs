@@ -56,6 +56,10 @@ pub(super) struct Tie {
     at: f64,
     far: f64,
     other: f64,
+    /// The span beside it when it is another element: its unit, support and other end.
+    peer: Option<(usize, f64, f64)>,
+    /// That span's own moment at the support, filled once the loads are down.
+    beside: f64,
 }
 
 /// A part of one line: a column, a wall, or a beam with the beams that continue it.
@@ -200,7 +204,7 @@ impl Unit {
     /// under that of the longer neighbour span under the same load per metre.
     pub(super) fn support_moment(&self) -> f64 {
         let at = |t: &Tie| self.propped(t) * (t.other / (t.at - t.far).abs().max(1e-6)).powi(2).max(1.0);
-        self.over.iter().map(at).fold(0.0, f64::max)
+        self.over.iter().map(at).chain(self.over.iter().map(|t| t.beside)).fold(0.0, f64::max)
     }
 
     pub(super) fn z(&self) -> (f64, f64) {
@@ -294,7 +298,7 @@ impl Unit {
             span.v += beyond.map(|s| s.m).fold(0.0, f64::max) / d;
             // and the support moment of a continuous beam, at most that of the longer side
             let ties = self.over.iter().filter(|t| (t.at.min(t.far) - k[0]).abs() < REACH && (t.at.max(t.far) - k[1]).abs() < REACH);
-            span.v += ties.map(|t| self.propped(t) / d * (t.other / d).powi(2).max(1.0)).fold(0.0, f64::max);
+            span.v += ties.map(|t| (self.propped(t) * (t.other / d).powi(2).max(1.0)).max(t.beside) / d).fold(0.0, f64::max);
             out.push(span);
         }
         out
@@ -793,20 +797,18 @@ fn continuity(units: &[Unit]) -> Vec<Vec<Tie>> {
         let k = (0..sup.len()).min_by(|a, b| (sup[*a] - s).abs().total_cmp(&(sup[*b] - s).abs()))?;
         Some((sup[k], k.checked_sub(1).map(|j| sup[j]), sup.get(k + 1).copied()))
     };
-    let goes_on = |i: usize, s: f64, post: usize| -> Option<f64> {
+    let goes_on = |i: usize, s: f64, post: usize| -> Option<(f64, (usize, f64, f64))> {
         let (u, at) = (&units[i], units[i].at(s));
-        if units[post].kind != Kind::Column {
-            return None;
-        }
         on_post.get(&post)?.iter().find_map(|(j, s2)| {
             let (v, d, e) = (&units[*j], u.dir(), units[*j].dir());
             let (a, b) = (u.middle(), v.middle());
             let on_line = *j != i
                 && (d.0 * e.0 + d.1 * e.1).abs() > ALONG
                 && (bears_at(u) - bears_at(v)).abs() < 0.3
+                && (v.at(*s2).0 - at.0).hypot(v.at(*s2).1 - at.1) < 1.0
                 && (a.0 - at.0) * (b.0 - at.0) + (a.1 - at.1) * (b.1 - at.1) < 0.0;
             let (here, before, after) = beside(v, *s2).filter(|_| on_line)?;
-            before.or(after).map(|far| (far - here).abs())
+            before.or(after).map(|far| ((far - here).abs(), (*j, here, far)))
         })
     };
     units
@@ -819,15 +821,15 @@ fn continuity(units: &[Unit]) -> Vec<Vec<Tie>> {
             }
             let sup = u.supports();
             for w in sup.windows(3) {
-                v.push(Tie { at: w[1], far: w[0], other: w[2] - w[1] });
-                v.push(Tie { at: w[1], far: w[2], other: w[1] - w[0] });
+                v.push(Tie { at: w[1], far: w[0], other: w[2] - w[1], peer: None, beside: 0.0 });
+                v.push(Tie { at: w[1], far: w[2], other: w[1] - w[0], peer: None, beside: 0.0 });
             }
             if beam(i) {
                 for o in &u.on {
                     let Some((at, before, after)) = beside(u, o.0) else { continue };
                     let ((Some(far), None) | (None, Some(far))) = (before, after) else { continue };
-                    let Some(other) = goes_on(i, o.0, o.1) else { continue };
-                    v.push(Tie { at, far, other });
+                    let Some((other, peer)) = goes_on(i, o.0, o.1) else { continue };
+                    v.push(Tie { at, far, other, peer: Some(peer), beside: 0.0 });
                 }
             }
             v
@@ -1262,6 +1264,15 @@ pub(super) fn take_down(m: &Model, l: &Loads) -> TakeDown {
     bare_frames(&mut units, &mut decks, l, &mut notes);
     plant(&mut units, &decks);
     hand_down(&mut units, &mut notes);
+    // what the span of the neighbouring element brings to a support they share
+    for i in 0..units.len() {
+        for k in 0..units[i].over.len() {
+            if let Some((j, at, far)) = units[i].over[k].peer {
+                let tie = Tie { at, far, other: 0.0, peer: None, beside: 0.0 };
+                units[i].over[k].beside = units[j].propped(&tie);
+            }
+        }
+    }
     TakeDown { units, decks, notes }
 }
 

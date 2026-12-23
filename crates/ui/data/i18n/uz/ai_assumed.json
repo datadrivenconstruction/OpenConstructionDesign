@@ -4,5 +4,5 @@
  "ai.assumed.live": "foydali yuk {v} kN/m²",
  "ai.assumed.roof": "tom {v} kN/m²",
  "ai.assumed.prelim": "Shamol, zilzila va kran yuklarisiz. Dastlabki, muhandis tekshirishi kerak.",
- "ai.assumed.limits": "To'sinlar oddiy tayanchli oraliq sifatida hisoblanadi. To'sinlar uzluksiz yoki konsolli bo'lsa, ko'ndalang kuch, yuqori armatura hamda ustun va poydevorlarga tushadigan yuk ko'rsatilganidan ancha katta bo'lishi mumkin: teng oraliqlar va tekis yukda taxminan chorakka, teng bo'lmagan oraliqlar, to'plangan yuklar yoki uzun konsollarda ancha ko'proq. Poydevor plitasi armaturasi o'rtacha qiymat: ustunlar ustidagi tasmalarga ko'proq kerak."
+ "ai.assumed.limits": "Qamrab olingan: beton to'sinlarning uzluksizligi, konsollar, to'plangan yuklar, kesish xomutlari, oraliq va yuklarga ko'ra poydevor plitasi armaturasi. Qamrab olinmagan: juda teng bo'lmagan oraliqlar, ustun ustidagi moment cho'qqisi, teshib o'tish, teng bo'lmagan oraliqlar yoki ramadan ustunlarning egilishi, to'sinlar ustidagi uzluksiz plita, ko'tarilish, bo'sh yoki notekis grunt, plitadagi devorlar. Muhandis tekshirishi shart."
 }

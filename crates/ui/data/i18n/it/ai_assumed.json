@@ -4,5 +4,5 @@
  "ai.assumed.live": "carico variabile {v} kN/m²",
  "ai.assumed.roof": "copertura {v} kN/m²",
  "ai.assumed.prelim": "Senza carichi da vento, sisma o gru. Preliminare, un ingegnere deve verificarlo.",
- "ai.assumed.limits": "Le travi sono calcolate come campate semplicemente appoggiate. Se le travi sono continue o a sbalzo, il taglio, l'armatura superiore e il carico su pilastri e plinti possono essere sensibilmente maggiori di quanto indicato: circa un quarto per campate uguali con carico uniforme, molto di più per campate disuguali, carichi concentrati o sbalzi lunghi. L'armatura della platea è un valore medio: le strisce sopra i pilastri ne richiedono di più."
+ "ai.assumed.limits": "Coperto: continuità delle travi in calcestruzzo, sbalzi, carichi concentrati, staffe per il taglio, armatura della platea secondo campate e carichi. Non coperto: campate molto disuguali, picco di momento sul pilastro, punzonamento, flessione dei pilastri da campate disuguali o dal telaio, solaio continuo sulle travi, sollevamento, terreno soffice o disomogeneo, pareti sulla platea. Deve verificare un ingegnere."
 }

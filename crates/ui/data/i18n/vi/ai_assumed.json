@@ -4,5 +4,5 @@
  "ai.assumed.live": "hoạt tải {v} kN/m²",
  "ai.assumed.roof": "mái {v} kN/m²",
  "ai.assumed.prelim": "Không có tải gió, động đất hay cầu trục. Sơ bộ, kỹ sư cần kiểm tra.",
- "ai.assumed.limits": "Dầm được tính như nhịp đơn giản. Khi dầm liên tục hoặc có công xôn, lực cắt, cốt thép trên và tải lên cột, móng có thể lớn hơn đáng kể so với giá trị hiển thị: khoảng một phần tư với các nhịp bằng nhau chịu tải đều, lớn hơn nhiều với nhịp không đều, tải tập trung hoặc công xôn dài. Cốt thép móng bè là giá trị trung bình: các dải trên đầu cột cần nhiều hơn."
+ "ai.assumed.limits": "Đã xét: tính liên tục của dầm bê tông, công xôn, tải tập trung, cốt đai chịu cắt, cốt thép móng bè theo nhịp và tải. Chưa xét: nhịp chênh lệch lớn, đỉnh mô men trên cột, chọc thủng, uốn cột do nhịp không đều hoặc khung, sàn liên tục trên dầm, nhổ lên, đất yếu hoặc không đồng nhất, tường trên móng bè. Cần kỹ sư kiểm tra."
 }

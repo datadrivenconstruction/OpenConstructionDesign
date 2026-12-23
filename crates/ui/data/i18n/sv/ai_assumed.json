@@ -4,5 +4,5 @@
  "ai.assumed.live": "nyttig last {v} kN/m²",
  "ai.assumed.roof": "tak {v} kN/m²",
  "ai.assumed.prelim": "Utan vind-, jordskalvs- och kranlast. Preliminärt, en ingenjör måste kontrollera det.",
- "ai.assumed.limits": "Balkar beräknas som fritt upplagda fack. Där balkar är kontinuerliga eller har en konsol kan tvärkraften, överkantsarmeringen och lasten på pelare och fundament vara betydligt större än vad som visas: ungefär en fjärdedel vid lika fack med jämnt fördelad last, mycket mer vid olika fack, punktlaster eller långa konsoler. Bottenplattans armering är ett medelvärde: stråken över pelarna behöver mer."
+ "ai.assumed.limits": "Omfattas: betongbalkars kontinuitet, konsoler, punktlaster, byglar för tvärkraft, bottenplattans armering efter fack och laster. Omfattas inte: mycket olika fack, momenttoppen över en pelare, genomstansning, böjning av pelare från olika fack eller ramen, platta kontinuerlig över balkar, lyftkraft, lös eller ojämn mark, väggar på bottenplattan. En ingenjör måste kontrollera."
 }

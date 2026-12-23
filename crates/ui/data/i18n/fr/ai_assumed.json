@@ -4,5 +4,5 @@
  "ai.assumed.live": "charge d'exploitation {v} kN/m²",
  "ai.assumed.roof": "toiture {v} kN/m²",
  "ai.assumed.prelim": "Sans charges de vent, de séisme ni de pont roulant. Préliminaire, un ingénieur doit le vérifier.",
- "ai.assumed.limits": "Les poutres sont calculées en travées isostatiques. Lorsque les poutres sont continues ou en porte-à-faux, l'effort tranchant, les armatures supérieures et la charge sur les poteaux et les semelles peuvent être nettement supérieurs aux valeurs affichées : environ un quart pour des travées égales sous charge uniforme, beaucoup plus pour des travées inégales, des charges ponctuelles ou de longs porte-à-faux. Le ferraillage du radier est une moyenne : les bandes au droit des poteaux en demandent davantage."
+ "ai.assumed.limits": "Couvert : continuité des poutres en béton, porte-à-faux, charges ponctuelles, cadres pour l'effort tranchant, ferraillage du radier selon les travées et les charges. Non couvert : travées très inégales, pointe de moment sur poteau, poinçonnement, flexion des poteaux due aux travées inégales ou au portique, dalle continue sur poutres, soulèvement, sol mou ou hétérogène, voiles sur radier. Un ingénieur doit vérifier."
 }

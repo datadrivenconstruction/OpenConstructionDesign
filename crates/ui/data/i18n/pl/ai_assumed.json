@@ -4,5 +4,5 @@
  "ai.assumed.live": "obciążenie użytkowe {v} kN/m²",
  "ai.assumed.roof": "dach {v} kN/m²",
  "ai.assumed.prelim": "Bez obciążeń wiatrem, trzęsieniem ziemi i suwnicą. Wstępnie, inżynier musi to sprawdzić.",
- "ai.assumed.limits": "Belki są obliczane jako swobodnie podparte. Przy belkach ciągłych lub ze wspornikiem ścinanie, zbrojenie górne oraz obciążenie słupów i fundamentów mogą być znacznie większe niż pokazane: o około jedną czwartą przy równych przęsłach i obciążeniu równomiernym, znacznie więcej przy nierównych przęsłach, siłach skupionych lub długich wspornikach. Zbrojenie płyty fundamentowej to wartość średnia: pasma nad słupami wymagają więcej."
+ "ai.assumed.limits": "Uwzględnione: ciągłość belek żelbetowych, wsporniki, siły skupione, strzemiona na ścinanie, zbrojenie płyty fundamentowej według przęseł i obciążeń. Nieuwzględnione: bardzo nierówne przęsła, szczyt momentu nad słupem, przebicie, zginanie słupów od nierównych przęseł lub ramy, płyta ciągła nad belkami, odrywanie, słaby lub niejednorodny grunt, ściany na płycie fundamentowej. Musi sprawdzić inżynier."
 }

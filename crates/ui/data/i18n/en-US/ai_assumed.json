@@ -4,5 +4,5 @@
  "ai.assumed.live": "live load {v} kN/m²",
  "ai.assumed.roof": "roof {v} kN/m²",
  "ai.assumed.prelim": "No wind, earthquake or crane loads. Preliminary, an engineer has to check.",
- "ai.assumed.limits": "Beams are calculated as simple spans. Where beams are continuous or have a cantilever, shear, top reinforcement and the load on columns and footings can be considerably higher than shown: about a quarter for equal spans under an even load, much more for unequal spans, point loads or long cantilevers. Raft reinforcement is an average: the strips over the columns need more."
+ "ai.assumed.limits": "Covered: continuity of concrete beams, cantilevers, point loads, stirrups for the shear, raft bars from bays and loads. Not covered: strongly unequal spans, the peak over a column, punching, bending of columns by unequal spans or the frame, a slab continuous over beams, uplift, soft or uneven ground, walls on a raft. An engineer has to check."
 }

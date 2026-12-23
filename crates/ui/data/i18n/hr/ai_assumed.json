@@ -4,5 +4,5 @@
  "ai.assumed.live": "korisno opterećenje {v} kN/m²",
  "ai.assumed.roof": "krov {v} kN/m²",
  "ai.assumed.prelim": "Bez opterećenja vjetrom, potresom i dizalicom. Okvirno, inženjer to mora provjeriti.",
- "ai.assumed.limits": "Grede se proračunavaju kao proste grede. Kod kontinuiranih greda ili greda s konzolom posmik, gornja armatura i opterećenje stupova i temelja mogu biti znatno veći od prikazanih: oko četvrtine kod jednakih raspona i jednolikog opterećenja, mnogo više kod nejednakih raspona, koncentriranih sila ili dugih konzola. Armatura temeljne ploče je prosjek: trake iznad stupova trebaju više."
+ "ai.assumed.limits": "Obuhvaćeno: kontinuitet betonskih greda, konzole, koncentrirane sile, spone za posmik, armatura temeljne ploče prema rasponima i opterećenjima. Nije obuhvaćeno: jako nejednaki rasponi, vršni moment nad stupom, proboj, savijanje stupova od nejednakih raspona ili okvira, ploča kontinuirana preko greda, odizanje, meko ili neujednačeno tlo, zidovi na temeljnoj ploči. Mora provjeriti inženjer."
 }

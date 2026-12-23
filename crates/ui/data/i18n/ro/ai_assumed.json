@@ -4,5 +4,5 @@
  "ai.assumed.live": "sarcină utilă {v} kN/m²",
  "ai.assumed.roof": "acoperiș {v} kN/m²",
  "ai.assumed.prelim": "Fără încărcări din vânt, seism sau pod rulant. Preliminar, un inginer trebuie să verifice.",
- "ai.assumed.limits": "Grinzile sunt calculate ca deschideri simplu rezemate. La grinzile continue sau cu consolă, forța tăietoare, armătura superioară și încărcarea pe stâlpi și fundații pot fi considerabil mai mari decât cele afișate: cu circa un sfert la deschideri egale cu încărcare uniformă, mult mai mult la deschideri inegale, încărcări concentrate sau console lungi. Armarea radierului este o valoare medie: fâșiile de deasupra stâlpilor necesită mai mult."
+ "ai.assumed.limits": "Acoperit: continuitatea grinzilor din beton, console, încărcări concentrate, etrieri pentru forța tăietoare, armarea radierului după deschideri și încărcări. Neacoperit: deschideri foarte inegale, vârful de moment peste stâlp, străpungerea, încovoierea stâlpilor din deschideri inegale sau din cadru, placă continuă peste grinzi, smulgerea, teren moale sau neuniform, pereți pe radier. Trebuie verificat de un inginer."
 }

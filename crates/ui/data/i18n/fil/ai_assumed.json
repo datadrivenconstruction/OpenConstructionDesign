@@ -4,5 +4,5 @@
  "ai.assumed.live": "live load {v} kN/m²",
  "ai.assumed.roof": "bubong {v} kN/m²",
  "ai.assumed.prelim": "Walang karga ng hangin, lindol, o crane. Paunang, kailangang suriin ng inhinyero.",
- "ai.assumed.limits": "Kinakalkula ang mga biga bilang simpleng span. Kapag tuloy-tuloy ang biga o may cantilever, ang shear, pang-itaas na bakal at ang karga sa mga haligi at footing ay maaaring mas mataas nang malaki kaysa sa ipinapakita: mga sangkapat para sa magkakapantay na span na may pantay na karga, at higit pa para sa di-pantay na span, point load o mahahabang cantilever. Ang bakal ng raft ay karaniwang halaga: mas marami ang kailangan ng mga strip sa ibabaw ng haligi."
+ "ai.assumed.limits": "Sakop: pagkakatuloy ng mga konkretong biga, cantilever, point load, stirrup para sa shear, bakal ng raft ayon sa span at karga. Hindi sakop: lubhang di-pantay na span, rurok ng moment sa ibabaw ng haligi, punching, pagbaluktot ng haligi dahil sa di-pantay na span o frame, slab na tuloy-tuloy sa biga, uplift, malambot o di-pantay na lupa, pader sa raft. Kailangang suriin ng inhinyero."
 }

@@ -4,5 +4,5 @@
  "ai.assumed.live": "hasznos teher {v} kN/m²",
  "ai.assumed.roof": "tető {v} kN/m²",
  "ai.assumed.prelim": "Szél-, földrengés- és darumunka teher nélkül. Előzetes, mérnöknek ellenőriznie kell.",
- "ai.assumed.limits": "A gerendák kéttámaszú tartóként vannak számítva. Folytatólagos vagy konzolos gerendáknál a nyíróerő, a felső vasalás, valamint az oszlopok és alapok terhe jóval nagyobb lehet a megjelenítettnél: azonos nyílások és egyenletes teher esetén körülbelül negyedével, eltérő nyílások, koncentrált terhek vagy hosszú konzolok esetén jóval többel. A lemezalap vasalása átlagérték: az oszlopok feletti sávokba több kell."
+ "ai.assumed.limits": "Kiterjed: vasbeton gerendák folytatólagossága, konzolok, koncentrált terhek, nyírási kengyelek, lemezalap vasalása a nyílások és terhek szerint. Nem terjed ki: erősen eltérő nyílások, nyomatékcsúcs az oszlop felett, átszúródás, oszlopok hajlítása eltérő nyílásokból vagy a keretből, gerendákon folytatólagos födém, felemelkedés, puha vagy egyenetlen talaj, falak a lemezalapon. Mérnöknek ellenőriznie kell."
 }

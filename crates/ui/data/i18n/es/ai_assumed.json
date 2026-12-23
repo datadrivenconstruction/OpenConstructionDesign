@@ -5,5 +5,5 @@
  "ai.assumed.roof": "cubierta {v} kN/m²",
  "ai.assumed.prelim": "Sin cargas de viento, sismo ni grúa. Preliminar, un ingeniero debe comprobarlo.",
  "ai.assumed.prelim_wind": "Viento {v} kN/m² según lo indicado. Sin cargas de sismo ni grúa. Preliminar, un ingeniero debe comprobarlo.",
- "ai.assumed.limits": "Las vigas se calculan como vanos simplemente apoyados. Cuando las vigas son continuas o tienen voladizo, el cortante, la armadura superior y la carga sobre pilares y zapatas pueden ser considerablemente mayores que lo mostrado: alrededor de una cuarta parte con vanos iguales y carga uniforme, mucho más con vanos desiguales, cargas puntuales o voladizos largos. La armadura de la losa de cimentación es un promedio: las franjas sobre los pilares necesitan más."
+ "ai.assumed.limits": "Cubierto: continuidad de vigas de hormigón, voladizos, cargas puntuales, estribos para el cortante, armadura de la losa de cimentación según vanos y cargas. No cubierto: vanos muy desiguales, el pico de momento sobre un pilar, punzonamiento, flexión de pilares por vanos desiguales o el pórtico, losas continuas sobre vigas, levantamiento, terreno blando o irregular, muros sobre la losa de cimentación. Debe comprobarlo un ingeniero."
 }
