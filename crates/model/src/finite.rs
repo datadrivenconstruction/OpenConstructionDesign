@@ -141,9 +141,14 @@ fn shape(db: &Connection, who: &str) -> Result<String, Error> {
     Ok(format!("{h:016x}"))
 }
 
-/// Marks the file as written by this program (no word on its numbers).
+/// Marks the file as written by this program (no word on its numbers). The stamp and the seal
+/// keep rows below zero: a later setting gets the same row in a stamped copy and in its source.
 pub(crate) fn stamp_writer(db: &Connection) -> Result<(), Error> {
-    db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)", [WRITER_KEY, writer().as_str()])?;
+    db.execute(
+        "INSERT INTO meta(rowid, key, value) VALUES(-1, ?1, ?2) \
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        [WRITER_KEY, writer().as_str()],
+    )?;
     Ok(())
 }
 
@@ -171,7 +176,7 @@ pub(crate) fn write_seal(db: &Connection) -> Result<(), Error> {
         return Ok(());
     }
     let who = writer();
-    db.execute("INSERT INTO meta(key, value) VALUES(?1, ?2)", [SEAL_KEY, SEAL_BLANK])?;
+    db.execute("INSERT INTO meta(rowid, key, value) VALUES(-2, ?1, ?2)", [SEAL_KEY, SEAL_BLANK])?;
     let seal = shape(db, &who)?;
     db.execute("UPDATE meta SET value = ?2 WHERE key = ?1", [SEAL_KEY, seal.as_str()])?;
     Ok(())
