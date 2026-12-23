@@ -148,7 +148,7 @@ pub fn snap(v: f64, step: f64) -> f64 {
     }
 }
 
-/// `v` kept inside the parameter's limit and above zero.
+/// `v` kept inside the parameter's limit, and above zero for a size (an offset may be signed).
 pub fn settle(f: &Family, name: &str, v: f64) -> (f64, Option<Stop>) {
     let l = f.limits.iter().find(|l| l.param == name);
     if let Some(a) = l.and_then(|l| l.min).filter(|a| v < *a) {
@@ -157,7 +157,8 @@ pub fn settle(f: &Family, name: &str, v: f64) -> (f64, Option<Stop>) {
     if let Some(b) = l.and_then(|l| l.max).filter(|b| v > *b) {
         return (b, Some(Stop { bound: b, upper: true }));
     }
-    (v.max(0.001), None)
+    let signed = f.param(name).is_some_and(|p| matches!(p.default, Value::Num(d) if d <= 0.0));
+    (if signed { v } else { v.max(0.001) }, None)
 }
 
 /// Whether a running rebuild gives way to a newer value. Not once nothing new was shown for a

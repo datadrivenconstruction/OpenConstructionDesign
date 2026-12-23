@@ -101,8 +101,11 @@ pub fn propose(doc: &FamDoc) -> Vec<Proposal> {
             break;
         }
         let part = ["Width", "Depth", "Height", "Diameter"][axis];
+        // a lower bound raised is not a taller body
+        let bottom = axis == 2 && at.iter().all(|x| x.args.iter().all(|a| a.1 == 0));
+        let part = if bottom { "Bottom" } else { part };
         let base = match at.first() {
-            Some(x) if !overall(axis, size) => format!("{}{part}", x.solid),
+            Some(x) if bottom || !overall(axis, size) => format!("{}{part}", x.solid),
             _ => part.to_string(),
         };
         let mut name = base.clone();

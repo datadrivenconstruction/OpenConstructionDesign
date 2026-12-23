@@ -52,6 +52,8 @@ pub struct DimDrag {
     broken: Option<String>,
     active: Option<Active>,
     hits: Vec<Rect>,
+    /// An arrow has keyboard focus.
+    focused: bool,
 }
 
 impl DimDrag {
@@ -60,10 +62,12 @@ impl DimDrag {
         if self.key == key {
             return;
         }
-        let kept = self.shape.take();
-        *self = DimDrag { key: key.to_string(), shape: kept, ..Default::default() };
+        // the old shape and arrows stay until the new ones are found, and with them the focus
+        let (shape, handles) = (self.shape.take(), std::mem::take(&mut self.handles));
+        *self = DimDrag { key: key.to_string(), shape, handles, ..Default::default() };
         let Some((f, types, inst)) = family() else {
             self.shape = None;
+            self.handles.clear();
             return;
         };
         self.family = Some(Arc::new(f));
@@ -104,6 +108,11 @@ impl DimDrag {
 
     pub fn dragging(&self) -> bool {
         self.active.is_some()
+    }
+
+    /// Whether the keys belong to an arrow, not to the view behind it.
+    pub fn takes_keys(&self) -> bool {
+        self.active.is_some() || self.focused
     }
 
     /// Whether `p` is on an arrow of the last frame, so the view must not take the press.
@@ -151,6 +160,12 @@ impl DimDrag {
             self.back();
             return None;
         }
+        // the arrow shows the written value until it is probed again
+        if let Some(h) = self.handles.get_mut(a.index) {
+            let moved = (a.value - h.value) * h.speed;
+            h.moving = h.moving + [v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0)][h.axis] * moved;
+            h.value = a.value;
+        }
         Some((name, a.value))
     }
 
@@ -186,6 +201,7 @@ impl DimDrag {
         let font = FontId::proportional(ddc_ui::theme::type_size::CAPTION);
         let mut out = None;
         self.hits.clear();
+        self.focused = false;
         let mut drawn: Vec<Drawn> = vec![];
         for i in 0..self.handles.len() {
             let h = self.handles[i].clone();
@@ -198,7 +214,8 @@ impl DimDrag {
             let (Some(a), Some(b)) = (project(h.fixed), project(tip)) else { continue };
             let (a, b) = (a.0, b.0);
             let hit = Rect::from_center_size(b, Vec2::splat(2.0 * TOUCH));
-            if !clip.intersects(hit) {
+            // the one being pulled is answered wherever its end is, or it would never be let go
+            if !clip.intersects(hit) && !self.active.as_ref().is_some_and(|a| a.index == i) {
                 continue;
             }
             self.hits.push(hit);
@@ -218,8 +235,12 @@ impl DimDrag {
                 self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: true, from, along, stop: None });
             }
             let focused = resp.has_focus();
-            if focused && self.active.is_none() {
+            if focused {
+                self.focused = true;
+                // Esc returns the value and keeps the focus, also while pulling
                 ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, escape: true, ..Default::default() }));
+            }
+            if focused && self.active.is_none() {
                 let presses = ui.input_mut(|x| {
                     let up = x.count_and_consume_key(Modifiers::NONE, Key::ArrowUp) + x.count_and_consume_key(Modifiers::NONE, Key::ArrowRight);
                     let down = x.count_and_consume_key(Modifiers::NONE, Key::ArrowDown) + x.count_and_consume_key(Modifiers::NONE, Key::ArrowLeft);

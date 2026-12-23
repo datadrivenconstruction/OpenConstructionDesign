@@ -9,6 +9,12 @@ fn family(t: &str) -> Arc<Family> {
 }
 
 #[test]
+fn a_signed_offset_is_not_pushed_above_zero() {
+    let f = Family::parse("family O\ncategory generic\nparam Offset length type -50mm\nextrude B rect(Offset, 0mm, 100mm, 100mm) z(0mm, 100mm)\n").unwrap();
+    assert_eq!(settle(&f, "Offset", -0.07), (-0.07, None));
+}
+
+#[test]
 fn arrows_go_to_the_parameters_that_move_a_side() {
     let h = handles(&family(BOX), &[], &[]);
     let got: Vec<_> = h.iter().map(|x| (x.param.as_str(), x.axis, x.speed)).collect();
