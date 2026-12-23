@@ -81,7 +81,7 @@ fn options(m: &ddc_model::Model) -> RunOptions<'static> {
 /// The newest stored run when it has mode shapes for this exact solver input: windows and
 /// reports show the newest run only, so an older match would leave them on other values.
 fn usable(m: &ddc_model::Model, hash: &str) -> Option<Got> {
-    let r = m.calc_runs().ok()?.into_iter().next().filter(|r| r.input_hash == hash)?;
+    let r = m.calc_run(m.calc_run_for(hash).ok()??).ok()??;
     let id = r.id;
     if r.stats.get("modal").is_none_or(serde_json::Value::is_null) || m.calc_blob(id, "modes").ok()?.is_none() {
         return None;

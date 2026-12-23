@@ -248,7 +248,7 @@ impl Model {
                 "UPDATE material SET e_mod=?2, poisson=?3, fy=?4, given=?5 WHERE id=?1",
                 params![id, si[0], si[1], si[2], marks],
             )?;
-            if shear {
+            if shear && id < 0 {
                 db.execute("UPDATE material SET g_mod=NULL WHERE id=?1", params![id])?;
             }
             // a row just made from a text keeps the density of its class

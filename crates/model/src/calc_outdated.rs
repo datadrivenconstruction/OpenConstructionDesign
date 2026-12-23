@@ -63,7 +63,7 @@ impl Model {
         let iso = |e: f64, nu: f64| e / (2.0 * (1.0 + nu));
         let g = match (mech.g, def, mech.nu.or(def.map(|d| d.nu))) {
             (Some(g), ..) => g,
-            (None, Some(d), _) if (d.g / iso(d.e, d.nu) - 1.0).abs() > 1e-6 => d.g * (e / d.e),
+            (None, Some(d), _) if mech.e.is_none() => d.g,
             (None, _, Some(nu)) => iso(e, nu),
             _ => return Ok(None),
         };
@@ -103,13 +103,13 @@ impl Model {
             }
         };
         if had.is_empty() {
-            return Ok(RunValues::Unknown);
+            return Ok(RunValues::Same);
         }
         let other = now.iter().any(|(name, now)| match named.and_then(|o| o.get(name)).and_then(read) {
             Some(then) => !same(&then, now),
             None => !had.iter().any(|then| same(then, now)),
         });
-        Ok(if other { RunValues::Other } else { RunValues::Same })
+        Ok(if other && had.is_empty() { RunValues::Other } else { RunValues::Same })
     }
 }
 
