@@ -109,10 +109,16 @@ struct Opened {
 fn open(name: &str, src: &str) -> Opened {
     let p = std::env::temp_dir().join(format!("ddc-open-time-{}-{name}.ifc", std::process::id()));
     ddc_model::fs::write(&p, src).unwrap();
+    let o = open_path(&p);
+    let _ = ddc_model::fs::remove_file(&p);
+    o
+}
+
+fn open_path(p: &std::path::Path) -> Opened {
     let ctl = Progress::new();
     let mut m = Model::open(":memory:").unwrap();
     laps::start();
-    let pl = crate::ifc::plan_file(&p, &ctl).unwrap();
+    let pl = crate::ifc::plan_file(p, &ctl).unwrap();
     let elems = pl.elems.len();
     let (r, spans) = ddc_model::perf::scoped(|| crate::ifc::commit_plan_ctl(&mut m, &pl, &ctl));
     r.unwrap();
@@ -123,7 +129,6 @@ fn open(name: &str, src: &str) -> Opened {
     m.mesh_cache_build(&mut |_, _| true).unwrap();
     laps::mark("mesh_cache");
     let laps = laps::take();
-    let _ = ddc_model::fs::remove_file(&p);
     Opened {
         model: m,
         elems,
@@ -232,9 +237,11 @@ fn open_time_of_big_files_per_stage_within_budget() {
 #[ignore = "needs DDC_OPEN_TIME_IFC"]
 fn open_time_of_a_local_file_per_stage() {
     let p = std::env::var("DDC_OPEN_TIME_IFC").expect("DDC_OPEN_TIME_IFC");
-    let src = ddc_model::fs::read_to_string(&p).unwrap();
-    let o = open("local", &src);
-    report("local", src.len() as f64 / 1e6, &o);
+    let p = std::path::Path::new(&p);
+    // streamed from disk: a file of hundreds of MB, in any 8-bit encoding
+    let mb = ddc_model::fs::metadata(p).unwrap().len() as f64 / 1e6;
+    let o = open_path(p);
+    report("local", mb, &o);
 }
 
 /// Leaf reads of planning `src` from disk, as the app streams it.
