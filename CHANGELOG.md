@@ -9,9 +9,9 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Structure: modal analysis and frame loads
 
-- Correction to 2.1.0 (and preview 1.5.0-preview.11): modal analysis counted only the mass of the members (columns, beams and braces). Slabs and permanent loads were missing, so periods were too short and base shear too small. The own weight of all slab layers and the permanent load cases are now counted, each once. Modal results made before are marked as out of date in the window, the report, the IFC file and the assistant's answers: run the analysis again and have the result checked by an engineer.
+- Correction to 2.1.0 (and preview 1.5.0-preview.11): modal analysis left the own weight of slabs out of the mass, so periods were too short and base shear too small. The own weight of all slab layers and the permanent load cases are now counted, each once. Modal results made before are marked as out of date in the window, the report, the IFC file and the assistant's answers: run the analysis again and have the result checked by an engineer.
 - Variable loads and walls are not in the mass. Every result says so and gives the tonnes of slabs and loads that do not rest on the frame.
-- The weight of a layered slab is the sum of its layers. Before, the density of the thickest layer was used for the whole thickness, in the static calculation too, since version 0.9.0.
+- The weight of a layered slab is the sum of its layers. Before, the density of the thickest layer was used for the whole thickness, also in the static part of the modal analysis.
 - A slab without edge beams now rests on the columns under it, each with the area nearest to it. The same holds for the part of a slab beside an edge beam that is too short. Before, such loads were lost in the frame calculation without a warning, or only with a line in the list of warnings. The frame does not calculate the slab itself, nor punching. No released version had a place to enter load cases, so projects made with the app hold no static results to run again.
 - A slab with a full edge beam or wall still goes to that edge, even when other columns stand under it. Those columns get too little load, so the result is marked as one to check and names the slab.
 - A slab or load that finds no support marks the result as one to check, with the tonnes that are missing. Materials without a density are named with the result.
@@ -28,7 +28,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Walls
 
-- A wall with a partition ending flush with its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
+- A layered wall with a partition ending flush with its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
 
 ### First start and interface
 - The first start asks how you want to work: with AI, BIM by hand, simple 3D or 2D drafting. You can switch at any time, and "My setup" brings back your own panels and mouse.
@@ -51,7 +51,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A cut is filled in the colours of the materials, with its outline, the lines between wall layers and the material hatch. Small gaps are closed; elements that cannot be filled are counted and can be selected.
 - Saved views and BCF issues keep the plane and the turn. Older versions show only the box.
 - Picking, box selection, snaps, point clouds, drawings of saved views and AI pictures follow the cut.
-- `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.
 
 ### Measuring
 - Any visible body is measured in 3D: distance and slope between snapped points, gap and angle between flat faces, area, volume, point coordinates, radius and diameter. When something cannot be measured, the program says why.
@@ -61,7 +60,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Building services and electrical
 - A button shows the building services in 3D in the colours of their systems, with the building as a pale ghost, one storey at a time.
-- Moving, turning, mirroring, replacing or resizing a device or fitting takes the joined pipes, ducts and cables along. A valve or pump turned end for end keeps each pipe on its side.
+- Replacing or resizing a device or fitting, or editing its family, now takes the joined pipes, ducts and cables along, as moving does. A valve or pump turned end for end keeps each pipe on its side.
 - A unit with two connectors in line cuts the run it is put on. A standing unit takes only a run near the height of its connectors, and the status line names the run that was cut. A pump, fan or check valve follows the flow of the system, or asks you to check it.
 - Replacing a type on many devices is one step with progress and Cancel.
 - Following does not check for clashes, and copies stay unconnected.
@@ -71,7 +70,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - In generated schools some lighting cables are now 2.5 mm² instead of 1.5, and some socket cables 4 or 6 mm² instead of 2.5, because circuits that share a run warm each other. Saved projects keep their cables; a school generated by an earlier version may now be reported as having circuits whose cable does not hold the breaker beside the others.
 
 ### Clashes and linked models
-- The clash check covers braces, footings, stairs, railings, roofs, ceilings and family elements, and tests walls, beams and columns by their shape. The window shows progress and can be cancelled.
+- The clash check covers braces, footings, stairs, railings, roofs, ceilings and family elements, and tests walls, beams and columns by their shape. The window shows progress and can be cancelled. By default it checks runs, walls, slabs, columns and beams; other kinds are chosen by hand.
 - Linked models bring every element kind, including runs, fittings, families, stairs, railings and ramps; a plan shows what its cut plane goes through. The list gives the clashes by kind of linked element.
 - Because more is checked, clash counts of an existing project can change.
 
@@ -95,22 +94,22 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ### Realistic view and pictures
 - Glass looks the same from any side of crossing panes (from the Balanced quality up), the sun casts finer shadows near the camera, and glow and mirrors stay while the view moves, as far as the quality level allows.
 - Edges of the model can be switched on, off or left to the view style.
-- Textures take their relief from real heights and follow the slope of a pitched face.
+- Built-in textures such as brick, tile and stone take their relief from their own joints and laps, and follow the slope of a pitched face.
 - The 3D view can be saved as a .glb for rendering programs, with materials, camera and sun, also with repeated parts as instances. Linked models and clash colours are not in the file, and the section box is not applied.
 
 ### Structure tools of the assistant
 - A wind load you give sizes braces, outer columns and pads, and uplift lifts light roofs. No wind map or shape factor is built in; with no wind given, none is assumed and the answer says so.
-- Strip footings get a bottom mesh, piles a round cage, pile caps the ties to all piles. The results stay preliminary and an engineer has to check them.
+- Strip footings get a bottom mesh, pile caps a bottom mesh sized for the ties to all piles, and piles a round cage when you give their steel share. The results stay preliminary and an engineer has to check them.
 
 ### AI assistant and connection
 - The AI settings have a **Check connection** button, and `ddc mcp check` does the same on the command line: it says what is wrong and what to do.
 - `ddc mcp stdio` is the bridge for clients that start a program. It answers the handshake while the editor is closed and follows a renewed token.
 - A call the editor window does not take is answered after 10 seconds with the reason, and a port that cannot be bound can be changed in the settings.
-- Connected AI programs can send up to 50 independent calls in one request, write the sheets as PDF and an .xlsx without replacing files, set the display units, and offer to save the project; saving waits for your click.
+- With the compact tool list (`--compact` or `?tools=compact`) connected AI programs can send up to 50 independent calls in one request. They can also write the sheets as PDF and an .xlsx without replacing files, set the display units, and offer to save the project; saving waits for your click.
 - Queries on large imported models filter by the properties of the file and by IFC GlobalId, and can show and colour what they find.
 - A long answer of a tool is shortened so that it stays readable for the AI.
 - Pictures of the model go to the assistant or to a connected program only after your saved consent.
-- A re-import started by the AI never deletes by itself: what the file no longer has waits on the card for your Apply, and the AI cannot allow a mass change.
+- A re-import started by the AI does not delete by itself: what the file no longer has is a separate deletion, confirmed like any other deletion of the assistant, and the AI cannot allow a mass change.
 - `ddc tool serve` keeps an existing output file unless `--force` is given and no longer loses queued work; `ddc ai` refuses an existing output file.
 
 ### IFC and quantities
@@ -119,26 +118,27 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Scaled, cut, split or merged imported meshes no longer keep the file's quantities, which no longer fit.
 
 ### Large models
-- After a change, only the changed walls of a plan are rebuilt, a sheet is composed again only when its content changed, and renaming a level no longer rebuilds bodies.
+- After a wall change only the changed walls of a plan are rebuilt, a plain sheet is composed again only when something it shows changed, and renaming a level no longer rebuilds bodies.
 - Picking and hovering on large bodies use a search tree built in the background.
-- The desktop program writes imported meshes to disk while it reads them.
+- The desktop program writes the meshes of an IFC file to disk while it reads it.
 
 ### Building generator
 - A brief with a terrain gets it as ground in the model.
 - Generating a building from an older brief again can move sprinkler heads, risers, pipes and stairs, and change their number. A saved model stays as it is until it is generated again.
 - Sprinkler risers keep clear of the slab edge, and a room whose outline or columns leave a spot without a head gets a denser grid.
-- Where one main under the ground slab cannot serve every riser, hot water, cold water and drains get several, each with its own inlet or outlet. A riser left without a main is named in the findings.
+- Where one main under the ground slab cannot serve every riser, hot water, cold water and drains get several, each with its own inlet or outlet. Risers left without a main are counted in the findings.
 - A stair counts as an exit only when its flights go on without a break to the exit storey.
 
 ### Projects and older versions
 - A project that holds a dimension edited by hand asks for 2.1.1 or newer: 2.1.0 says it is from a newer version and leaves it unchanged. The first opening keeps a copy of the old file next to it (.bak).
 - A project with sheets on the US title block or on ARCH paper opens in 2.1.0 and older, but those versions cannot draw, print or edit those sheets.
-- Files saved by 2.1.1 carry a new content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
+- Files saved by 2.1.1 carry a new content checksum: `ddc info --verify` of 2.1.0 and older reports "no checksum" for them.
 - A project of an older release that holds an infinite number opens again, with a warning that names the element.
 
 ### Known limits
 - A model more than about 16 km from the origin gets a warning. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **Nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
 - In stepped-back buildings (ziggurat form) the longest escape route of a generated plan can be longer than in 2.1.0: 82.55 m instead of 65.89 m in our test building. Check the escape routes of such plans.
+- Pulling the end of a wall moves only that wall; a joined neighbour does not follow yet.
 - Building services, cable sizes, structure and sprinklers from the program or the assistant are preliminary and need a qualified engineer.
 
 ## 2.1.0 (2026-12-23)
@@ -163,7 +163,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Structure and energy
 - The assistant says in its answers about structural runs and heating loads whether an engineer has checked the result.
-- Run modal analysis: natural periods, shares of the mass in motion and moving mode shapes of the frame in 3D. The masses come from the members only: slabs and permanent loads were missing (corrected in 2.1.1). **A qualified engineer has to check the result.**
+- Run modal analysis: natural periods, shares of the mass in motion and moving mode shapes of the frame in 3D. The masses come from the members and the permanent load cases; the own weight of slabs was missing (corrected in 2.1.1). **A qualified engineer has to check the result.**
 - An engineer can mark structural runs and heating loads as checked, with a name. The mark falls when the result changes, and it stands in reports and IFC.
 - The energy model can be saved as gbXML and EnergyPlus IDF. Values the model does not have, such as the U-value of a window, are not guessed: the program lists what to enter, and the IDF file is not written until it is there.
 
