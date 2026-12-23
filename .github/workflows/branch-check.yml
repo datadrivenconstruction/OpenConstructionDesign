@@ -276,13 +276,13 @@ jobs:
             # the filters are words: left unquoted on purpose
             rc=0; python tools/known_tests.py run ddc-app --out . -- --locked -- $app_filter > app_tests.log 2>&1 || rc=$?
             cat app_tests.log >> check.log; echo "[ddc-app filter] exit $rc" >> check.log
-            # a word that names no test (a typo, a renamed test) must not look like a green check
+            # a word that ran no test (a typo, an ignored or a skipped generator test) must not look like a green check
             skip=
-            grep -E '^test .+ \.\.\. ' app_tests.log > app_names.txt || true
+            grep -E '^test .+ \.\.\. ' app_tests.log | grep -vE '\.\.\. ignored(,.*)?.?$' | sed -E 's/^test (.+) \.\.\. .*/\1/' > app_names.txt || true
             for w in $app_filter; do
               if [ -n "$skip" ]; then skip=; continue; fi
               case $w in --skip) skip=1; continue ;; -*) continue ;; esac
-              grep -qF -- "$w" app_names.txt || { echo "no test of ddc-app matches the filter '$w'" | tee -a build_errors.txt >> check.log; }
+              grep -qF -- "$w" app_names.txt || { echo "no test of ddc-app ran for the filter '$w' (no such name, ignored, or skipped by tests/generator.txt: give its module::name)" | tee -a build_errors.txt >> check.log; }
             done
             echo "== cargo test --features link: ddc-app $app_filter, ddc-cli publish" >> check.log
             rc=0; cargo test --locked -p ddc-app --features link --lib -- $app_filter >> check.log 2>&1 || rc=$?; echo "[link app] exit $rc" >> check.log
