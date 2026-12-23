@@ -154,7 +154,7 @@ pub(crate) fn tables(db: &Connection) -> Result<Tables, Error> {
             Err(_) if derived(&t) => (db.prepare(&format!("SELECT * FROM \"{t}\""))?, 0),
             Err(_) => continue,
         };
-        let cols: Vec<String> = st.column_names().iter().skip(key).map(|c| c.to_string()).collect();
+        let cols: Vec<String> = st.column_names().skip(key).map(|c| c.to_string()).collect();
         let n = cols.len();
         let mut rows = BTreeMap::new();
         let mut q = st.query([])?;
