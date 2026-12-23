@@ -21,6 +21,9 @@ use crate::adapter::{to_global, CalcInput, CaseLoads, Seg};
 use crate::tributary::{self as tr, Piece, PieceLoad, P2};
 use crate::{add3, dot3, mul3, norm3, push_resultant, sub3, unit3, Issue, Resolver, P3, G};
 
+/// Issue of a slab whose edges take the load of other columns under it; its key names the slab.
+pub(crate) const EDGES_TAKE_ALL: &str = "edges_take_all";
+
 struct Ex {
     loads: Vec<FLoad>,
     info: CaseLoads,
@@ -426,8 +429,20 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
     }
     // what the edges leave over, of either sign: a gap beside a short beam, cells of an opening
     let rest = net - carried;
+    // a column that no carrying edge meets, while the edges take most of the slab
+    let free = |i: &usize| {
+        let q = inp.frame.nodes[*i];
+        !rests.iter().any(|(r, pa, t, len)| {
+            !matches!(r, Rest::None) && on_piece(q, *pa, *t, *len).is_some()
+        })
+    };
+    if carried > 0.5 * net && under(a, inp, p).0.iter().any(free) {
+        let note = "the edges take most of the slab, other columns under it get too little";
+        ex.issues.push(Issue::warn(EDGES_TAKE_ALL, p.key.clone(), note));
+    }
     if rest.abs() > 1e-9 * net.abs() {
-        let at = under(a, inp, p);
+        let (heads, flat) = under(a, inp, p);
+        let at = if heads.is_empty() { flat } else { heads };
         carried += on_nodes(inp, &at, &ring, &holes, rest, v, ex);
         if at.is_empty() && rest < 0.0 && rests.iter().any(|r| matches!(r.0, Rest::Wall)) {
             let sum = (0..n).fold([0.0; 3], |s, k| add3(s, pos(k)));
@@ -445,9 +460,9 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
     }
 }
 
-/// Solver nodes a panel rests on: heads of columns below it, else other members that do not rise
-/// from it. The foot of a column standing on the slab carries nothing.
-fn under(a: &Analytical, inp: &CalcInput, p: &ddc_model::AnPanel) -> Vec<usize> {
+/// Solver nodes a panel can rest on: heads of columns below it, and nodes of other members that
+/// do not rise from it. The foot of a column standing on the slab carries nothing.
+fn under(a: &Analytical, inp: &CalcInput, p: &ddc_model::AnPanel) -> (Vec<usize>, Vec<usize>) {
     let (mut heads, mut flat) = (vec![], vec![]);
     for (i, n) in inp.an_node.iter().enumerate() {
         if !p.nodes.contains(n) && !p.inner.contains(n) {
@@ -470,11 +485,7 @@ fn under(a: &Analytical, inp: &CalcInput, p: &ddc_model::AnPanel) -> Vec<usize> 
             flat.push(i);
         }
     }
-    if heads.is_empty() {
-        flat
-    } else {
-        heads
-    }
+    (heads, flat)
 }
 
 /// Puts `net` m2 of a slab on the solver nodes `at`, each with its share of the area nearest to

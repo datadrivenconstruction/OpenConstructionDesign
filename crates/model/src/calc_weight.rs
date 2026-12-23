@@ -21,9 +21,12 @@ pub struct RunNote {
     pub key: &'static str,
     /// Value of `{m}`, tonnes.
     pub t: Option<f64>,
-    /// Material names of `{names}`.
+    /// Material names, or slabs as `#id`, of `{names}`.
     pub names: Vec<String>,
 }
+
+/// Slabs a note names before it only counts them.
+const SLABS_NAMED: usize = 12;
 
 impl RunNote {
     /// The English text, for files and the assistant; windows and reports take it by `key`.
@@ -32,6 +35,7 @@ impl RunNote {
             "calc.modal.old_mass" => "Out of date: this modal result comes from an earlier version and lacks the own weight of slabs. Periods and earthquake forces can be too small. Run the modal analysis again and have the result checked by an engineer.",
             "calc.modal.mass_basis" => "In the mass: own weight of columns, beams and slabs, and permanent loads. Not in the mass: variable loads, walls, and {m} t of slabs and loads that do not rest on the frame.",
             "calc.suspect_lost" => "Check this result: {m} t of slabs and loads found no support and are missing in it.",
+            "calc.suspect_edges" => "Check this result: slabs {names} go wholly or mostly to their edge beams or walls. Other columns under them get too little load, so do not design those columns with it.",
             "calc.suspect_balance" => "Check this result: loads and reactions do not balance.",
             _ => "Density not set: {names}. The own weight of these materials is not counted in this result.",
         };
@@ -56,7 +60,15 @@ impl CalcRun {
         if self.status == "suspect" {
             let lost = s["lost"].as_f64().filter(|k| *k > 0.0);
             out.extend(lost.map(|k| note("calc.suspect_lost", Some(k / 1000.0))));
-            if lost.is_none() || s["balanced"] == Value::Bool(false) {
+            let ids = s["edge_slabs"].as_array().map_or(&[][..], Vec::as_slice);
+            if !ids.is_empty() {
+                let mut names: Vec<String> = ids.iter().take(SLABS_NAMED).map(|i| format!("#{i}")).collect();
+                if ids.len() > SLABS_NAMED {
+                    names.push(format!("(+{})", ids.len() - SLABS_NAMED));
+                }
+                out.push(RunNote { key: "calc.suspect_edges", t: None, names });
+            }
+            if (lost.is_none() && ids.is_empty()) || s["balanced"] == Value::Bool(false) {
                 out.push(note("calc.suspect_balance", None));
             }
         }

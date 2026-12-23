@@ -9,8 +9,9 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - Correction to 2.1.0: modal analysis counted only the mass of the members (columns, beams and braces). Slabs and permanent loads were missing, so periods were too short and base shear too small. The own weight of all slab layers and the permanent load cases are now counted, each once. Modal results made before are marked as out of date in the window, the report, the IFC file and the assistant's answers: run the analysis again and have the result checked by an engineer.
 - Variable loads and walls are not in the mass. Every result says so and gives the tonnes of slabs and loads that do not rest on the frame.
-- The weight of a layered slab is the sum of its layers. Before, the density of the thickest layer was used for the whole thickness, in the static calculation too: frame results with layered slabs change.
-- A slab without edge beams now rests on the columns under it, each with the area nearest to it. The same holds for the part of a slab beside an edge beam that is too short. Before, such loads were lost in the frame calculation without a warning, or only with a line in the list of warnings. The frame does not calculate the slab itself, nor punching.
+- The weight of a layered slab is the sum of its layers. Before, the density of the thickest layer was used for the whole thickness, in the static calculation too, as long as the frame calculation has existed.
+- A slab without edge beams now rests on the columns under it, each with the area nearest to it. The same holds for the part of a slab beside an edge beam that is too short. Before, such loads were lost in the frame calculation without a warning, or only with a line in the list of warnings. The frame does not calculate the slab itself, nor punching. No released version had a place to enter load cases, so projects made with the app hold no static results to run again.
+- A slab with a full edge beam or wall still goes to that edge, even when other columns stand under it. Those columns get too little load, so the result is marked as one to check and names the slab.
 - A slab or load that finds no support marks the result as one to check, with the tonnes that are missing. Materials without a density are named with the result.
 
 ### Walls
