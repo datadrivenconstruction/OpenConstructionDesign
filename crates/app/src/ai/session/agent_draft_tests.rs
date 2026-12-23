@@ -50,7 +50,10 @@ fn a_draft_without_a_number_is_not_remembered() {
 const ACTOR: &str = "mcp:t";
 
 fn rig() -> PureRun {
-    PureRun::of_editor(&crate::editor::Editor::new_in_memory().unwrap(), "agent-draft")
+    PureRun::of_editor(
+        &crate::editor::Editor::new_in_memory().unwrap(),
+        "agent-draft",
+    )
 }
 
 /// One call as `Core::on_mcp` makes it.
@@ -64,7 +67,11 @@ fn agent(c: &mut Core, name: &str, args: J) -> J {
 
 fn wall(c: &mut Core, y: u32) {
     let item = json!({"a": [0, y], "b": [5, y]});
-    agent(c, "create_elements", json!({"title": format!("Wall {y}"), "cat": "wall", "items": [item]}));
+    agent(
+        c,
+        "create_elements",
+        json!({"title": format!("Wall {y}"), "cat": "wall", "items": [item]}),
+    );
 }
 
 /// Makes every later draw wait for a flush, however slow the machine is.
@@ -73,7 +80,10 @@ fn hold_draws(c: &mut Core) {
 }
 
 fn card_of(c: &Core) -> Arc<AgentDraftView> {
-    c.drafts.open[ACTOR].view.clone().expect("a draft with records always has a card")
+    c.drafts.open[ACTOR]
+        .view
+        .clone()
+        .expect("a draft with records always has a card")
 }
 
 /// `cold`: the copy left the draft before the draw, so the replay fails; else the draw itself.
@@ -131,7 +141,10 @@ fn fifty_writes_inside_the_gap_draw_one_card() {
         wall(c, y);
         c.draw_due_views();
     }
-    assert_eq!(c.drafts.rev, first, "no write draws the card before its time");
+    assert_eq!(
+        c.drafts.rev, first,
+        "no write draws the card before its time"
+    );
     c.flush_views(true);
     assert_eq!(c.drafts.rev, first + 1);
     assert_eq!(card_of(c).ops.len(), 50);
@@ -149,9 +162,18 @@ impl ddc_gen::Generator for Rows {
     }
     fn build(&self, _: &J, seed: u64) -> Result<ddc_gen::GenOut, ddc_gen::GenError> {
         let walls = (0..seed)
-            .map(|i| ddc_gen::GWall::line((0.0, i as f64 * 3.0), (5.0, i as f64 * 3.0), ddc_gen::WallRole::Exterior))
+            .map(|i| {
+                ddc_gen::GWall::line(
+                    (0.0, i as f64 * 3.0),
+                    (5.0, i as f64 * 3.0),
+                    ddc_gen::WallRole::Exterior,
+                )
+            })
             .collect();
-        Ok(ddc_gen::GenOut::Layout(ddc_gen::GLayout { walls, ..Default::default() }))
+        Ok(ddc_gen::GenOut::Layout(ddc_gen::GLayout {
+            walls,
+            ..Default::default()
+        }))
     }
 }
 
@@ -168,10 +190,16 @@ fn a_commit_with_a_variant_answers_with_that_variants_receipt() {
     agent(c, "run_generator", args);
     let walls = |r: &J| {
         let list = r["created"].as_array().expect("created");
-        list.iter().filter(|e| e.as_str().is_some_and(|e| e.starts_with("wall:"))).count()
+        list.iter()
+            .filter(|e| e.as_str().is_some_and(|e| e.starts_with("wall:")))
+            .count()
     };
     hold_draws(c);
-    let done = agent(c, mcp_tools::CHANGESET_COMMIT, json!({"changeset": handle, "variant": 2}));
+    let done = agent(
+        c,
+        mcp_tools::CHANGESET_COMMIT,
+        json!({"changeset": handle, "variant": 2}),
+    );
     assert_eq!(walls(&done["receipt"]), 3, "{done}");
     assert_eq!(card_of(c).plan.variant, 2);
 }
@@ -196,5 +224,9 @@ extrude Top rect(0, 0, Width, 400mm) z(0, 40mm)
 ";
     let reply = agent(c, "family_draft", json!({ "text": text }));
     assert_eq!(reply["status"], "pending_user", "{reply}");
-    assert_eq!(card_of(c).ops.len(), 1, "the queued family stays in the draft");
+    assert_eq!(
+        card_of(c).ops.len(),
+        1,
+        "the queued family stays in the draft"
+    );
 }

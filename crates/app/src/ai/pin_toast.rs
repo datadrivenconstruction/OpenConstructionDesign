@@ -68,7 +68,10 @@ pub fn fire(a: &mut EditorApp) {
     };
     let (level, text) = match project_plan::pin(&mut a.ed.model, &pid, &at) {
         Ok(_) => (Level::Success, crate::tr("gen.pin.done", &[])),
-        Err(e) => (Level::Error, format!("{}: {e}", crate::tr("gen.pin.failed", &[]))),
+        Err(e) => (
+            Level::Error,
+            format!("{}: {e}", crate::tr("gen.pin.failed", &[])),
+        ),
     };
     a.sh.toasts.push(level, text, None);
 }
@@ -84,7 +87,13 @@ mod tests {
     #[test]
     fn a_fresh_room_comes_before_a_storey_and_a_seen_part_is_not_offered_again() {
         let storey = part("P1", PinAt::Storey(0));
-        let room = part("P1", PinAt::Room { storey: 1, index: 4 });
+        let room = part(
+            "P1",
+            PinAt::Room {
+                storey: 1,
+                index: 4,
+            },
+        );
         let now: BTreeSet<Part> = [storey.clone(), room.clone()].into();
         assert_eq!(fresh(&now, &BTreeSet::new()), Some(room.clone()));
         assert_eq!(fresh(&now, &[room.clone()].into()), Some(storey.clone()));
@@ -95,7 +104,14 @@ mod tests {
     #[test]
     fn opening_a_model_with_old_hand_edits_offers_no_pin() {
         let now: BTreeSet<Part> = [part("P1", PinAt::Storey(0))].into();
-        assert_eq!(offer(&now, &BTreeSet::new(), false), None, "a file just opened is no hand edit");
-        assert_eq!(offer(&now, &BTreeSet::new(), true), Some(part("P1", PinAt::Storey(0))));
+        assert_eq!(
+            offer(&now, &BTreeSet::new(), false),
+            None,
+            "a file just opened is no hand edit"
+        );
+        assert_eq!(
+            offer(&now, &BTreeSet::new(), true),
+            Some(part("P1", PinAt::Storey(0)))
+        );
     }
 }

@@ -40,10 +40,10 @@ struct Words {
 fn lexicon() -> &'static Words {
     static W: std::sync::OnceLock<Words> = std::sync::OnceLock::new();
     W.get_or_init(|| {
-        serde_json::from_str(include_str!("../../data/family_words.json")).expect("family_words.json")
+        serde_json::from_str(include_str!("../../data/family_words.json"))
+            .expect("family_words.json")
     })
 }
-
 
 #[derive(Clone, Debug)]
 pub struct Known {
@@ -60,10 +60,17 @@ pub fn known(m: &Model, user: Option<&Path>) -> Vec<Known> {
     for (id, _) in m.families().unwrap_or_default() {
         if let (Ok(fam), Ok(def)) = (m.family(id), m.family_def(id)) {
             let types = m.comp_types(id).unwrap_or_default();
-            out.push(Known { fam, source: Source::Project, def, types });
+            out.push(Known {
+                fam,
+                source: Source::Project,
+                def,
+                types,
+            });
         }
     }
-    let mine = user.map(|d| complib::user_families(d).0).unwrap_or_default();
+    let mine = user
+        .map(|d| complib::user_families(d).0)
+        .unwrap_or_default();
     let bundled = ddc_model::library_sources()
         .into_iter()
         .filter_map(|s| Some((Family::parse(s).ok()?, s.to_string())));
@@ -73,7 +80,12 @@ pub fn known(m: &Model, user: Option<&Path>) -> Vec<Known> {
         .chain(bundled.map(|(f, d)| (Source::Builtin, f, d)));
     for (source, fam, def) in rest {
         if !out.iter().any(|k| same(&k.fam.name, &fam.name)) {
-            out.push(Known { fam, source, def, types: vec![] });
+            out.push(Known {
+                fam,
+                source,
+                def,
+                types: vec![],
+            });
         }
     }
     out
@@ -104,7 +116,8 @@ fn words(s: &str) -> Vec<String> {
 }
 
 fn cjk(s: &str) -> bool {
-    s.chars().any(|c| matches!(c as u32, 0x2E80..=0xD7FF | 0x0E00..=0x0EFF))
+    s.chars()
+        .any(|c| matches!(c as u32, 0x2E80..=0xD7FF | 0x0E00..=0x0EFF))
 }
 
 /// How well query word `q` is term `t`: inflection, a compound's last part, text without spaces.
@@ -208,7 +221,10 @@ pub fn missing(want: &str, near: Option<&Known>) -> String {
 pub fn use_instead(want: &str, k: &Known) -> String {
     let label = crate::fam_label::family(ddc_ui::i18n::current(), &k.fam.name);
     let want = fmt::text(want);
-    crate::tr("ux_library.ai_use_family", &[("want", &want), ("label", &label), ("name", &k.fam.name)])
+    crate::tr(
+        "ux_library.ai_use_family",
+        &[("want", &want), ("label", &label), ("name", &k.fam.name)],
+    )
 }
 
 /// Search terms of a family with their weight.
@@ -227,16 +243,29 @@ fn terms(k: &Known) -> Vec<(String, f64)> {
     let ifc = f.ifc.0.to_lowercase();
     out.push((ifc.trim_start_matches("ifc").to_string(), 4.0));
     out.push((ifc, 6.0));
-    for t in f.types.iter().map(|t| &t.name).chain(k.types.iter().map(|t| &t.1)) {
+    for t in f
+        .types
+        .iter()
+        .map(|t| &t.name)
+        .chain(k.types.iter().map(|t| &t.1))
+    {
         out.extend(words(t).into_iter().map(|w| (w, 3.0)));
     }
-    out.extend(numbers(f).iter().flat_map(|p| words(&p.name)).map(|w| (w, 1.5)));
+    out.extend(
+        numbers(f)
+            .iter()
+            .flat_map(|p| words(&p.name))
+            .map(|w| (w, 1.5)),
+    );
     out
 }
 
 /// Type parameters a person or a model may set to a number.
 pub fn numbers(f: &Family) -> Vec<&Param> {
-    f.params.iter().filter(|p| settable(f, p) && !p.kind.is_text()).collect()
+    f.params
+        .iter()
+        .filter(|p| settable(f, p) && !p.kind.is_text())
+        .collect()
 }
 
 fn settable(f: &Family, p: &Param) -> bool {
@@ -245,11 +274,23 @@ fn settable(f: &Family, p: &Param) -> bool {
 
 /// The best `TOP` families for `query`, best first. Words met only as parameter or type names
 /// find nothing by themselves.
-pub fn rank(all: Vec<Known>, query: &str, category: Option<&str>, host: Option<&str>) -> Vec<Known> {
-    let q: Vec<String> = words(query).into_iter().filter(|w| !lexicon().stop.contains(w)).collect();
+pub fn rank(
+    all: Vec<Known>,
+    query: &str,
+    category: Option<&str>,
+    host: Option<&str>,
+) -> Vec<Known> {
+    let q: Vec<String> = words(query)
+        .into_iter()
+        .filter(|w| !lexicon().stop.contains(w))
+        .collect();
     let pool: Vec<(Known, Vec<(String, f64)>)> = all
         .into_iter()
-        .filter(|k| category.map_or(true, |c| same(c, k.fam.category.name()) || same(c, &k.fam.ifc.0)))
+        .filter(|k| {
+            category.map_or(true, |c| {
+                same(c, k.fam.category.name()) || same(c, &k.fam.ifc.0)
+            })
+        })
         .filter(|k| host.map_or(true, |h| same(h, k.fam.hosting.name())))
         .map(|k| {
             let t = terms(&k);
@@ -258,7 +299,9 @@ pub fn rank(all: Vec<Known>, query: &str, category: Option<&str>, host: Option<&
         .collect();
     let best = |t: &[(String, f64)], w: &str| {
         let zero = (0.0_f64, 0.0_f64);
-        t.iter().map(|(x, p)| (hit(w, x) * p, *p)).fold(zero, |a, b| if b.0 > a.0 { b } else { a })
+        t.iter()
+            .map(|(x, p)| (hit(w, x) * p, *p))
+            .fold(zero, |a, b| if b.0 > a.0 { b } else { a })
     };
     // a word many families hold says little about which one is meant
     let total = pool.len() as f64;
@@ -288,9 +331,17 @@ pub fn rank(all: Vec<Known>, query: &str, category: Option<&str>, host: Option<&
             Some((s * (1.0 + near) / (1.0 + 0.1 * (n - 1.0)), k))
         })
         .collect();
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.fam.name.cmp(&b.1.fam.name)));
+    scored.sort_by(|a, b| {
+        b.0.total_cmp(&a.0)
+            .then_with(|| a.1.fam.name.cmp(&b.1.fam.name))
+    });
     let top = scored.first().map_or(0.0, |s| s.0);
-    scored.into_iter().filter(|s| s.0 >= top * KEEP).take(TOP).map(|s| s.1).collect()
+    scored
+        .into_iter()
+        .filter(|s| s.0 >= top * KEEP)
+        .take(TOP)
+        .map(|s| s.1)
+        .collect()
 }
 
 fn unit(k: Kind) -> &'static str {
@@ -321,11 +372,23 @@ fn param_row(f: &Family, p: &Param) -> String {
 pub fn row(k: &Known) -> J {
     let f = &k.fam;
     let types: Vec<String> = if k.source == Source::Project {
-        k.types.iter().take(ROW_TYPES).map(|(id, n)| format!("{n} comp_type:{id}")).collect()
+        k.types
+            .iter()
+            .take(ROW_TYPES)
+            .map(|(id, n)| format!("{n} comp_type:{id}"))
+            .collect()
     } else {
-        f.types.iter().take(ROW_TYPES).map(|t| t.name.clone()).collect()
+        f.types
+            .iter()
+            .take(ROW_TYPES)
+            .map(|t| t.name.clone())
+            .collect()
     };
-    let params: Vec<String> = numbers(f).into_iter().take(ROW_PARAMS).map(|p| param_row(f, p)).collect();
+    let params: Vec<String> = numbers(f)
+        .into_iter()
+        .take(ROW_PARAMS)
+        .map(|p| param_row(f, p))
+        .collect();
     let source = match k.source {
         Source::Project => "project",
         Source::User => "user",
@@ -380,8 +443,12 @@ pub fn type_values(all: &[Known], family: &str, values: &J) -> Result<Option<Typ
             .or_else(|| f.params.iter().find(|p| p.name.eq_ignore_ascii_case(name)))
             .or_else(|| f.param_shown(name));
         let Some(p) = p.filter(|p| settable(f, p)) else {
-            let have: Vec<String> =
-                f.params.iter().filter(|p| settable(f, p)).map(|p| fmt::text(f.label(&p.name))).collect();
+            let have: Vec<String> = f
+                .params
+                .iter()
+                .filter(|p| settable(f, p))
+                .map(|p| fmt::text(f.label(&p.name)))
+                .collect();
             return Err(bad(format!(
                 "values.{}: family {} has no such parameter to set; valid names: {}",
                 fmt::text(name),
@@ -391,7 +458,11 @@ pub fn type_values(all: &[Known], family: &str, values: &J) -> Result<Option<Typ
         };
         let wrong = |got: &str| {
             let need = p.kind.name();
-            bad(format!("values.{}: {} is not a {need} (a number in SI, or text with a unit)", p.name, fmt::text(got)))
+            bad(format!(
+                "values.{}: {} is not a {need} (a number in SI, or text with a unit)",
+                p.name,
+                fmt::text(got)
+            ))
         };
         let val = match v {
             J::Bool(b) if p.kind == Kind::Bool => Value::Num(f64::from(u8::from(*b))),
@@ -402,9 +473,14 @@ pub fn type_values(all: &[Known], family: &str, values: &J) -> Result<Option<Typ
         };
         out.push((p.name.clone(), val));
     }
-    f.resolve(&out, &[]).map_err(|e| bad(format!("values: {}", fmt::text(&e.to_string()))))?;
+    f.resolve(&out, &[])
+        .map_err(|e| bad(format!("values: {}", fmt::text(&e.to_string()))))?;
     let def = (k.source != Source::Project).then(|| k.def.clone());
-    Ok(Some(TypeValues { family: f.name.clone(), values: out, def }))
+    Ok(Some(TypeValues {
+        family: f.name.clone(),
+        values: out,
+        def,
+    }))
 }
 
 /// "1800mm" in SI; a bare number fits only a parameter without a dimension.
@@ -420,21 +496,30 @@ pub fn exact(all: &[Known], text: &str) -> Option<J> {
     if !text.contains('=') || text.chars().count() > 300 {
         return None;
     }
-    let text = text.replace([';', '\n'], " ").replace(", ", " ").replace('=', " = ");
+    let text = text
+        .replace([';', '\n'], " ")
+        .replace(", ", " ")
+        .replace('=', " = ");
     let mut tok: Vec<&str> = text.split_whitespace().collect();
     let mut sets: Vec<(String, String)> = vec![];
     while let Some(i) = tok.iter().position(|t| *t == "=") {
-        let (k, v) = (tok.get(i.checked_sub(1)?)?.to_string(), tok.get(i + 1)?.to_string());
+        let (k, v) = (
+            tok.get(i.checked_sub(1)?)?.to_string(),
+            tok.get(i + 1)?.to_string(),
+        );
         let unit = tok.get(i + 2).copied().filter(|u| UNITS.contains(u));
         sets.push((k, format!("{v}{}", unit.unwrap_or_default())));
         tok.drain(i - 1..i + 2 + usize::from(unit.is_some()));
     }
     let name = words(&tok.join(" "));
-    let mut fit = all.iter().filter(|k| !name.is_empty() && names(&k.fam).iter().any(|n| words(n) == name));
+    let mut fit = all
+        .iter()
+        .filter(|k| !name.is_empty() && names(&k.fam).iter().any(|n| words(n) == name));
     let (Some(k), None) = (fit.next(), fit.next()) else {
         return None;
     };
-    let values: serde_json::Map<String, J> = sets.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
+    let values: serde_json::Map<String, J> =
+        sets.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
     if values.len() != sets.len() {
         return None;
     }
@@ -451,10 +536,14 @@ pub fn exact(all: &[Known], text: &str) -> Option<J> {
 pub fn to_keep(made: Vec<String>, user: Option<&Path>) -> Vec<String> {
     let mut have: HashSet<String> = HashSet::new();
     if !made.is_empty() {
-        let mine = user.map(|d| complib::user_families(d).0).unwrap_or_default();
+        let mine = user
+            .map(|d| complib::user_families(d).0)
+            .unwrap_or_default();
         have.extend(mine.into_iter().map(|e| e.0.name.to_lowercase()));
     }
-    made.into_iter().filter(|n| have.insert(n.to_lowercase())).collect()
+    made.into_iter()
+        .filter(|n| have.insert(n.to_lowercase()))
+        .collect()
 }
 
 #[cfg(test)]

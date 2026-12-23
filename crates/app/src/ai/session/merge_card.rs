@@ -35,7 +35,12 @@ impl Core {
                 self.audit("option_merge", None, Some(opt_merge::summary(&card)), "ok");
             }
             Err(e) => {
-                self.audit("option_merge", None, Some(opt_merge::summary(&card)), "failed");
+                self.audit(
+                    "option_merge",
+                    None,
+                    Some(opt_merge::summary(&card)),
+                    "failed",
+                );
                 self.send(FromWorker::Failed(e));
                 self.send(FromWorker::NeedSync);
             }

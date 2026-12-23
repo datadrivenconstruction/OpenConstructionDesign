@@ -155,7 +155,10 @@ fn four_options_deterministic_by_seed() {
     let rb = run(&b, lhs4(3), &Fake::roomy()).unwrap();
     assert_eq!(ra.options.len(), 4, "{:?}", ra.dropped);
     let key = |r: &GenReport| -> Vec<(usize, u64, u64)> {
-        r.options.iter().map(|o| (o.index, o.seed, o.diff_hash)).collect()
+        r.options
+            .iter()
+            .map(|o| (o.index, o.seed, o.diff_hash))
+            .collect()
     };
     assert_eq!(key(&ra), key(&rb), "same seed, same options");
     let recs = a.main.ai_option_list(Some(SET_NAME)).unwrap();
@@ -218,9 +221,16 @@ fn n_capped_by_disk_check() {
     let probe = Fake::with(DISK_RESERVE + 2 * per + 1, 16 * GIB);
     let r = run(&fx, lhs4(3), &probe).unwrap();
     assert_eq!(r.options.len(), 2);
-    assert!(r.capped.iter().any(|c| c.contains("fit the disk check")), "{:?}", r.capped);
+    assert!(
+        r.capped.iter().any(|c| c.contains("fit the disk check")),
+        "{:?}",
+        r.capped
+    );
     assert_eq!(
-        r.dropped.iter().filter(|d| d.1 == "over the disk check").count(),
+        r.dropped
+            .iter()
+            .filter(|d| d.1 == "over the disk check")
+            .count(),
         2
     );
     assert_eq!(fx.main.ai_option_list(None).unwrap().len(), 2);
@@ -263,7 +273,11 @@ fn disk_guard_refuses_and_leaves_no_partial_files() {
         3
     );
     let left = files(&out_dir(&fx));
-    assert_eq!(left, vec![format!("opt-{}.db", r.options[0].id)], "{left:?}");
+    assert_eq!(
+        left,
+        vec![format!("opt-{}.db", r.options[0].id)],
+        "{left:?}"
+    );
 }
 
 #[test]
@@ -279,14 +293,18 @@ fn main_model_untouched_after_generating() {
     assert_eq!(fx.main.ai_option_head().unwrap(), head);
     let recs = fx.main.ai_option_list(None).unwrap();
     assert_eq!(recs.len(), r.options.len());
-    assert!(recs.iter().all(|r| r.base_head == head.0 && r.base_stamp == head.1));
+    assert!(recs
+        .iter()
+        .all(|r| r.base_head == head.0 && r.base_stamp == head.1));
 }
 
 #[test]
 fn unknown_generator_is_refused() {
     let fx = fixture("unknown");
     let a = json!({"request": {"generator": "nope"}, "n": 2});
-    assert!(run(&fx, a, &Fake::roomy()).unwrap_err().contains("no generator"));
+    assert!(run(&fx, a, &Fake::roomy())
+        .unwrap_err()
+        .contains("no generator"));
     assert!(!out_dir(&fx).exists());
 }
 
@@ -347,8 +365,15 @@ fn generate_options_never_touches_project_file() {
     .unwrap();
     assert!(!r.options.is_empty());
     assert_eq!(store.list(None).unwrap().len(), r.options.len());
-    assert!(fx.main.ai_option_list(None).unwrap().is_empty(), "no recipe rows in the project");
-    assert_eq!(fs::read(&main_path).unwrap(), bytes, "project file bytes unchanged");
+    assert!(
+        fx.main.ai_option_list(None).unwrap().is_empty(),
+        "no recipe rows in the project"
+    );
+    assert_eq!(
+        fs::read(&main_path).unwrap(),
+        bytes,
+        "project file bytes unchanged"
+    );
 }
 
 #[test]
@@ -359,8 +384,14 @@ fn generated_recipes_go_through_the_freeze_gate_unchanged() {
     for o in &rep.options {
         let r = fx.main.ai_option_get(o.id).unwrap().unwrap();
         let env: J = serde_json::from_str(&r.envelope).unwrap();
-        assert_eq!(env["op"], "generate", "the generator recipe is stored as made");
-        assert_eq!(crate::ai::option_freeze::check_frozen(&fx.main, o.id), Ok(()));
+        assert_eq!(
+            env["op"], "generate",
+            "the generator recipe is stored as made"
+        );
+        assert_eq!(
+            crate::ai::option_freeze::check_frozen(&fx.main, o.id),
+            Ok(())
+        );
     }
 }
 
@@ -392,8 +423,15 @@ fn options_compare_the_whole_diff_not_its_first_page() {
     };
     let whole = gen("page-all", DIFF_LIMIT);
     assert_eq!(whole.len(), 4, "{whole:?}");
-    assert!(whole.iter().all(|o| o.1 > 2), "more created than a page holds: {whole:?}");
+    assert!(
+        whole.iter().all(|o| o.1 > 2),
+        "more created than a page holds: {whole:?}"
+    );
     for page in [1, 2] {
-        assert_eq!(gen(&format!("page-{page}"), page), whole, "pages of {page} rows");
+        assert_eq!(
+            gen(&format!("page-{page}"), page),
+            whole,
+            "pages of {page} rows"
+        );
     }
 }

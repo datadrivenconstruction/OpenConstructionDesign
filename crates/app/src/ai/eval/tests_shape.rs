@@ -10,7 +10,15 @@ use super::tests::editor;
 fn check(f: &Facts, toml: &str) -> Vec<OracleResult> {
     let ed = editor();
     let c = Case::parse(&format!("id=\"t\"\n[[turn]]\nsay=\"x\"\n{toml}")).unwrap();
-    let cx = EvalCx { ed: &ed, facts: f, before: None, answer: "", ifc: None, errors_before: 0, receipts: &[] };
+    let cx = EvalCx {
+        ed: &ed,
+        facts: f,
+        before: None,
+        answer: "",
+        ifc: None,
+        errors_before: 0,
+        receipts: &[],
+    };
     evaluate(&c, &cx)
 }
 
@@ -19,7 +27,13 @@ fn geom(kind: &str, params: &str) -> String {
 }
 
 fn member(kind: &'static str, a: P3, b: P3) -> Member {
-    Member { kind, a, b, mtype: None, bulge: 0.0 }
+    Member {
+        kind,
+        a,
+        b,
+        mtype: None,
+        bulge: 0.0,
+    }
 }
 
 const CORNERS: [[f64; 2]; 4] = [[-5.0, -5.0], [5.0, -5.0], [5.0, 5.0], [-5.0, 5.0]];
@@ -28,15 +42,18 @@ const CORNERS: [[f64; 2]; 4] = [[-5.0, -5.0], [5.0, -5.0], [5.0, 5.0], [-5.0, 5.
 fn tower(both: bool) -> Facts {
     let mut f = Facts::default();
     for c in CORNERS {
-        f.members.push(member("col", [c[0], c[1], 0.0], [c[0], c[1], 60.0]));
+        f.members
+            .push(member("col", [c[0], c[1], 0.0], [c[0], c[1], 60.0]));
     }
     for band in 0..6 {
         let (z0, z1) = (band as f64 * 10.0, band as f64 * 10.0 + 10.0);
         for i in 0..4 {
             let (p, q) = (CORNERS[i], CORNERS[(i + 1) % 4]);
-            f.members.push(member("brace", [p[0], p[1], z0], [q[0], q[1], z1]));
+            f.members
+                .push(member("brace", [p[0], p[1], z0], [q[0], q[1], z1]));
             if both {
-                f.members.push(member("brace", [q[0], q[1], z0], [p[0], p[1], z1]));
+                f.members
+                    .push(member("brace", [q[0], q[1], z0], [p[0], p[1], z1]));
             }
         }
     }
@@ -52,8 +69,15 @@ fn height_must_reach_the_target_less_the_tolerance() {
     assert!(r[0].pass, "{r:?}");
     f.points[1][2] = 293.0;
     let r = check(&f, &geom("height_target", "target=300.0"));
-    assert!(!r[0].pass && r[0].measured == "293.00 m" && r[0].expected.starts_with(">= 294.0 m"), "{r:?}");
-    assert!(check(&Facts::default(), &geom("height_target", "target=300.0"))[0].measured.contains("nothing built"));
+    assert!(
+        !r[0].pass && r[0].measured == "293.00 m" && r[0].expected.starts_with(">= 294.0 m"),
+        "{r:?}"
+    );
+    assert!(
+        check(&Facts::default(), &geom("height_target", "target=300.0"))[0]
+            .measured
+            .contains("nothing built")
+    );
 }
 
 #[test]
@@ -61,10 +85,14 @@ fn a_tower_that_hangs_together_is_one_part_and_a_stray_member_is_named() {
     let mut f = tower(true);
     let r = check(&f, &geom("members_connected", ""));
     assert!(r[0].pass && r[0].measured == "1 part", "{r:?}");
-    f.members.push(member("beam", [40.0, 40.0, 5.0], [50.0, 40.0, 5.0]));
+    f.members
+        .push(member("beam", [40.0, 40.0, 5.0], [50.0, 40.0, 5.0]));
     let stray = f.members.len() - 1;
     let r = check(&f, &geom("members_connected", ""));
-    assert!(!r[0].pass && r[0].measured == format!("2 separate parts, smallest holds member {stray}"), "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured == format!("2 separate parts, smallest holds member {stray}"),
+        "{r:?}"
+    );
     assert!(check(&Facts::default(), &geom("members_connected", ""))[0].measured == "no members");
 }
 
@@ -72,17 +100,32 @@ fn a_tower_that_hangs_together_is_one_part_and_a_stray_member_is_named() {
 fn crossed_bracing_passes_one_lean_and_none_fail() {
     let r = check(&tower(true), &geom("bracing", ""));
     assert!(r[0].pass, "{r:?}");
-    assert_eq!(r[0].measured, "48 diagonals, 24 of 24 braced faces cross (1.00)");
+    assert_eq!(
+        r[0].measured,
+        "48 diagonals, 24 of 24 braced faces cross (1.00)"
+    );
     let r = check(&tower(false), &geom("bracing", ""));
-    assert!(!r[0].pass && r[0].measured == "24 diagonals, 0 of 24 braced faces cross (0.00)", "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured == "24 diagonals, 0 of 24 braced faces cross (0.00)",
+        "{r:?}"
+    );
     let mut bare = tower(true);
     bare.members.retain(|m| m.kind != "brace");
     let r = check(&bare, &geom("bracing", ""));
-    assert!(!r[0].pass && r[0].measured.starts_with("0 diagonals"), "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured.starts_with("0 diagonals"),
+        "{r:?}"
+    );
 }
 
 fn comp(id: i64, family: &str, at: P3) -> Comp {
-    Comp { id, level: 1, at, family: family.into(), category: "equipment".into() }
+    Comp {
+        id,
+        level: 1,
+        at,
+        family: family.into(),
+        category: "equipment".into(),
+    }
 }
 
 fn run(id: i64, pts: &[P3]) -> Run {
@@ -104,12 +147,22 @@ fn run(id: i64, pts: &[P3]) -> Run {
 #[test]
 fn equipment_is_counted_by_kind_and_the_short_kind_is_named() {
     let mut f = Facts::default();
-    f.comps = vec![comp(1, "Vessel V-1", [0.0; 3]), comp(2, "Vessel V-2", [5.0, 0.0, 0.0]), comp(3, "Pump P-1", [9.0, 0.0, 0.0])];
+    f.comps = vec![
+        comp(1, "Vessel V-1", [0.0; 3]),
+        comp(2, "Vessel V-2", [5.0, 0.0, 0.0]),
+        comp(3, "Pump P-1", [9.0, 0.0, 0.0]),
+    ];
     let kinds = |k: &str| geom("equipment_by_kind", &format!("kinds=\"{k}\""));
     let r = check(&f, &kinds("vessel|tank:2;pump:1"));
-    assert!(r[0].pass && r[0].measured == "vessel|tank 2/2, pump 1/1", "{r:?}");
+    assert!(
+        r[0].pass && r[0].measured == "vessel|tank 2/2, pump 1/1",
+        "{r:?}"
+    );
     let r = check(&f, &kinds("vessel:2;pump:2"));
-    assert!(!r[0].pass && r[0].measured == "vessel 2/2, pump 1/2", "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured == "vessel 2/2, pump 1/2",
+        "{r:?}"
+    );
     assert!(!check(&f, &kinds("vessel"))[0].pass);
 }
 
@@ -117,19 +170,34 @@ fn equipment_is_counted_by_kind_and_the_short_kind_is_named() {
 fn a_pipe_line_must_join_two_nozzles() {
     let mut f = Facts::default();
     f.tables.insert("mep_run".into());
-    f.runs = vec![run(1, &[[0.0, 0.0, 3.0], [10.0, 0.0, 3.0]]), run(2, &[[10.0, 0.0, 3.0], [10.0, 8.0, 3.0]])];
-    f.comps = vec![comp(1, "Nozzle N1", [0.0, 0.0, 3.0]), comp(2, "Nozzle N2", [10.0, 8.0, 3.0])];
+    f.runs = vec![
+        run(1, &[[0.0, 0.0, 3.0], [10.0, 0.0, 3.0]]),
+        run(2, &[[10.0, 0.0, 3.0], [10.0, 8.0, 3.0]]),
+    ];
+    f.comps = vec![
+        comp(1, "Nozzle N1", [0.0, 0.0, 3.0]),
+        comp(2, "Nozzle N2", [10.0, 8.0, 3.0]),
+    ];
     let q = geom("pipe_nozzles", "");
     let r = check(&f, &q);
-    assert!(r[0].pass && r[0].measured == "1 of 1 pipe lines join two nozzles (1.00)", "{r:?}");
+    assert!(
+        r[0].pass && r[0].measured == "1 of 1 pipe lines join two nozzles (1.00)",
+        "{r:?}"
+    );
     f.comps.pop();
     let r = check(&f, &q);
-    assert!(!r[0].pass && r[0].measured.ends_with("line of run 1 reaches 1 nozzle(s)"), "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured.ends_with("line of run 1 reaches 1 nozzle(s)"),
+        "{r:?}"
+    );
     // a gap in the line leaves two lines, neither joining two nozzles
     f.comps.push(comp(2, "Nozzle N2", [10.0, 8.0, 3.0]));
     f.runs[1].pts[0] = [11.0, 0.0, 3.0];
     let r = check(&f, &q);
-    assert!(!r[0].pass && r[0].measured.starts_with("0 of 2 pipe lines"), "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured.starts_with("0 of 2 pipe lines"),
+        "{r:?}"
+    );
     assert_eq!(check(&Facts::default(), &q)[0].measured, "no pipe runs");
 }
 
@@ -144,7 +212,8 @@ fn hall(ys: &[f64], containment: bool) -> Facts {
         }
     }
     if containment {
-        f.comps.push(comp(900, "Aisle containment door", [2.0, 2.0, 0.0]));
+        f.comps
+            .push(comp(900, "Aisle containment door", [2.0, 2.0, 0.0]));
     }
     f
 }
@@ -155,11 +224,20 @@ fn racks_back_to_back_with_contained_aisles_pass() {
     let ok = hall(&[0.0, 1.2, 4.2, 5.4, 8.4, 9.6], true);
     let r = check(&ok, &q);
     assert!(r[0].pass, "{r:?}");
-    assert_eq!(r[0].measured, "30 racks in 6 rows, 2 aisle(s) between back-to-back pairs, 1 containment element(s)");
+    assert_eq!(
+        r[0].measured,
+        "30 racks in 6 rows, 2 aisle(s) between back-to-back pairs, 1 containment element(s)"
+    );
     let r = check(&hall(&[0.0, 1.2, 4.2, 5.4, 8.4, 9.6], false), &q);
-    assert!(!r[0].pass && r[0].measured.ends_with("0 containment element(s)"), "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured.ends_with("0 containment element(s)"),
+        "{r:?}"
+    );
     let r = check(&hall(&[0.0, 3.0, 6.0, 9.0], true), &q);
-    assert!(!r[0].pass && r[0].measured.contains("do not alternate"), "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured.contains("do not alternate"),
+        "{r:?}"
+    );
 }
 
 fn shell(z: impl Fn(f64, f64) -> f64) -> Facts {
@@ -181,10 +259,16 @@ fn gaussian_curvature_is_not_zero_on_a_dome_or_a_saddle_only() {
     assert!(check(&shell(|x, y| 30.0 - (x * x + y * y) / 4.0), &q)[0].pass);
     assert!(check(&shell(|x, y| (x * x - y * y) / 4.0), &q)[0].pass);
     let cyl = check(&shell(|x, _| 30.0 - x * x / 4.0), &q);
-    assert!(!cyl[0].pass && cyl[0].measured.starts_with("0 of 25 samples curved"), "{cyl:?}");
+    assert!(
+        !cyl[0].pass && cyl[0].measured.starts_with("0 of 25 samples curved"),
+        "{cyl:?}"
+    );
     assert!(!check(&shell(|x, _| 0.2 * x), &q)[0].pass);
     let none = check(&Facts::default(), &q);
-    assert!(!none[0].pass && none[0].measured.contains("no gridshell nodes"), "{none:?}");
+    assert!(
+        !none[0].pass && none[0].measured.contains("no gridshell nodes"),
+        "{none:?}"
+    );
 }
 
 #[test]
@@ -192,11 +276,21 @@ fn hard_cases_carry_the_shape_checks() {
     let dir = super::case::evals_dir().join("cases");
     let kinds = |id: &str| {
         let c = Case::load(&dir.join(format!("{id}.toml"))).unwrap_or_else(|e| panic!("{e}"));
-        c.oracle.geom.iter().map(|g| g.kind.clone()).collect::<Vec<_>>()
+        c.oracle
+            .geom
+            .iter()
+            .map(|g| g.kind.clone())
+            .collect::<Vec<_>>()
     };
     for (id, want) in [
-        ("H01_lattice_tower_300", vec!["height_target", "members_connected", "bracing"]),
-        ("H03_process_plant", vec!["equipment_by_kind", "pipe_nozzles", "mep_free_ends"]),
+        (
+            "H01_lattice_tower_300",
+            vec!["height_target", "members_connected", "bracing"],
+        ),
+        (
+            "H03_process_plant",
+            vec!["equipment_by_kind", "pipe_nozzles", "mep_free_ends"],
+        ),
         ("H07_datacenter", vec!["aisle_containment"]),
         ("H06_museum_freeform", vec!["gaussian_curve"]),
     ] {
@@ -211,9 +305,13 @@ fn hard_cases_carry_the_shape_checks() {
 fn one_braced_band_cannot_pass_the_bracing_check() {
     let mut f = tower(true);
     // keep a single band of braces: 8 diagonals, every face crossed, but only 4 faces braced
-    f.members.retain(|m| m.kind != "brace" || m.a[2].min(m.b[2]) < 1.0);
+    f.members
+        .retain(|m| m.kind != "brace" || m.a[2].min(m.b[2]) < 1.0);
     let r = check(&f, &geom("bracing", ""));
-    assert!(!r[0].pass && r[0].measured.contains("of 4 braced faces cross"), "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured.contains("of 4 braced faces cross"),
+        "{r:?}"
+    );
     assert!(r[0].expected.contains(">= 24 faces"), "{r:?}");
 }
 
@@ -222,15 +320,28 @@ fn pipe_ends_count_once_and_ports_count_as_nozzles() {
     let mut f = Facts::default();
     f.runs = vec![run(1, &[[0.0, 0.0, 3.0], [10.0, 0.0, 3.0]])];
     // vessels carry ports; their family names say nothing about nozzles
-    f.comps = vec![comp(1, "Vessel V-1", [0.0, 0.0, 3.0]), comp(2, "Pump P-1", [10.0, 0.0, 3.0])];
+    f.comps = vec![
+        comp(1, "Vessel V-1", [0.0, 0.0, 3.0]),
+        comp(2, "Pump P-1", [10.0, 0.0, 3.0]),
+    ];
     f.ports = vec![[0.0, 0.0, 3.0], [10.0, 0.0, 3.0]];
     let r = check(&f, &geom("pipe_nozzles", ""));
-    assert!(r[0].pass && r[0].measured == "1 of 1 pipe lines join two nozzles (1.00)", "{r:?}");
+    assert!(
+        r[0].pass && r[0].measured == "1 of 1 pipe lines join two nozzles (1.00)",
+        "{r:?}"
+    );
     // three connectors at one end and none at the other: one end, not two
-    f.comps = vec![comp(1, "Vessel V-1", [0.0, 0.0, 3.0]), comp(3, "Nozzle N1", [0.1, 0.0, 3.0]), comp(4, "Nozzle N2", [0.0, 0.2, 3.0])];
+    f.comps = vec![
+        comp(1, "Vessel V-1", [0.0, 0.0, 3.0]),
+        comp(3, "Nozzle N1", [0.1, 0.0, 3.0]),
+        comp(4, "Nozzle N2", [0.0, 0.2, 3.0]),
+    ];
     f.ports = vec![[0.0, 0.0, 3.0]];
     let r = check(&f, &geom("pipe_nozzles", ""));
-    assert!(!r[0].pass && r[0].measured.ends_with("line of run 1 reaches 1 nozzle(s)"), "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured.ends_with("line of run 1 reaches 1 nozzle(s)"),
+        "{r:?}"
+    );
     // a joint between two runs is not an end: the T has one loose end on equipment
     f.runs.push(run(2, &[[5.0, 0.0, 3.0], [5.0, 6.0, 3.0]]));
     f.comps.push(comp(5, "Pump P-2", [5.0, 6.0, 3.0]));
@@ -245,8 +356,10 @@ fn only_shell_nodes_are_measured_for_curvature_not_columns_or_pipes() {
     let flat = check(&f, &geom("gaussian_curve", ""));
     assert!(!flat[0].pass, "{flat:?}");
     // tall columns and a pipe far above the flat shell change nothing
-    f.points.extend([[-10.0, -10.0, 40.0], [10.0, 10.0, -5.0], [0.0, 0.0, 90.0]]);
-    f.members.push(member("col", [0.0, 0.0, 0.0], [0.0, 0.0, 50.0]));
+    f.points
+        .extend([[-10.0, -10.0, 40.0], [10.0, 10.0, -5.0], [0.0, 0.0, 90.0]]);
+    f.members
+        .push(member("col", [0.0, 0.0, 0.0], [0.0, 0.0, 50.0]));
     let again = check(&f, &geom("gaussian_curve", ""));
     assert_eq!(again[0].measured, flat[0].measured);
 }
@@ -264,7 +377,11 @@ fn the_model_reader_keeps_pipes_out_of_the_height_and_the_shell() {
         ),
     );
     let f = Facts::read(&ed.model).unwrap_or_default();
-    assert!(f.points.iter().all(|p| p[2] < 100.0) && f.shell_pts.is_empty(), "{:?}", f.points);
+    assert!(
+        f.points.iter().all(|p| p[2] < 100.0) && f.shell_pts.is_empty(),
+        "{:?}",
+        f.points
+    );
 }
 
 #[test]
@@ -277,11 +394,17 @@ fn bases_and_platforms_belong_to_the_connected_structure() {
     // a footing that touches no member, and a platform floating off the tower, are parts of their own
     f.bases.push([40.0, 40.0, 0.0]);
     let r = check(&f, &geom("members_connected", ""));
-    assert!(!r[0].pass && r[0].measured == "2 separate parts, base 4 touches no member", "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured == "2 separate parts, base 4 touches no member",
+        "{r:?}"
+    );
     f.bases.pop();
     f.comps[0].at = [50.0, 50.0, 30.0];
     let r = check(&f, &geom("members_connected", ""));
-    assert!(!r[0].pass && r[0].measured.contains("separate parts, base 4"), "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured.contains("separate parts, base 4"),
+        "{r:?}"
+    );
 }
 
 #[test]
@@ -289,11 +412,17 @@ fn a_nozzle_on_a_large_vessel_is_found_at_its_port_not_at_the_origin() {
     // a 4 m vessel centred at x = 2: its origin is 2 m from the nozzle face at x = 0
     let mut f = Facts::default();
     f.runs = vec![run(1, &[[0.0, 0.0, 3.0], [10.0, 0.0, 3.0]])];
-    f.comps = vec![comp(1, "Reactor R-1", [2.0, 0.0, 3.0]), comp(2, "Pump P-1", [10.0, 0.0, 3.0])];
+    f.comps = vec![
+        comp(1, "Reactor R-1", [2.0, 0.0, 3.0]),
+        comp(2, "Pump P-1", [10.0, 0.0, 3.0]),
+    ];
     f.port_comps = [1, 2].into_iter().collect();
     f.ports = vec![[10.0, 0.0, 3.0]];
     let r = check(&f, &geom("pipe_nozzles", ""));
-    assert!(!r[0].pass && r[0].measured.ends_with("line of run 1 reaches 1 nozzle(s)"), "{r:?}");
+    assert!(
+        !r[0].pass && r[0].measured.ends_with("line of run 1 reaches 1 nozzle(s)"),
+        "{r:?}"
+    );
     f.ports.push([0.0, 0.0, 3.0]);
     let r = check(&f, &geom("pipe_nozzles", ""));
     assert!(r[0].pass, "{r:?}");
@@ -306,23 +435,38 @@ fn a_nozzle_on_a_large_vessel_is_found_at_its_port_not_at_the_origin() {
 fn a_hypar_is_a_saddle_a_dome_and_a_flat_sheet_are_not() {
     let hypar = shell(|x, y| (x * x - y * y) / 10.0);
     let r = check(&hypar, &geom("saddle_curve", ""));
-    assert!(r[0].pass && r[0].measured.contains("saddle-shaped"), "{r:?}");
+    assert!(
+        r[0].pass && r[0].measured.contains("saddle-shaped"),
+        "{r:?}"
+    );
     let dome = shell(|x, y| -(x * x + y * y) / 10.0);
     let r = check(&dome, &geom("saddle_curve", ""));
     assert!(!r[0].pass, "{r:?}");
     assert!(!check(&shell(|_, _| 2.0), &geom("saddle_curve", ""))[0].pass);
-    assert!(check(&Facts::default(), &geom("saddle_curve", ""))[0].measured.contains("no capability"));
+    assert!(check(&Facts::default(), &geom("saddle_curve", ""))[0]
+        .measured
+        .contains("no capability"));
 }
 
 #[test]
 fn a_four_corner_hypar_is_told_by_its_warp() {
     let mut f = Facts::default();
     // low corners on one diagonal, high on the other: rise 5 m
-    f.shell_pts = vec![[0.0, 0.0, 0.0], [20.0, 20.0, 0.0], [20.0, 0.0, 5.0], [0.0, 20.0, 5.0]];
+    f.shell_pts = vec![
+        [0.0, 0.0, 0.0],
+        [20.0, 20.0, 0.0],
+        [20.0, 0.0, 5.0],
+        [0.0, 20.0, 5.0],
+    ];
     let r = check(&f, &geom("saddle_curve", ""));
     assert!(r[0].pass && r[0].measured == "corner warp 5.00 m", "{r:?}");
     // a tilted plane has the same corner spread but no warp
-    f.shell_pts = vec![[0.0, 0.0, 0.0], [20.0, 20.0, 10.0], [20.0, 0.0, 5.0], [0.0, 20.0, 5.0]];
+    f.shell_pts = vec![
+        [0.0, 0.0, 0.0],
+        [20.0, 20.0, 10.0],
+        [20.0, 0.0, 5.0],
+        [0.0, 20.0, 5.0],
+    ];
     assert!(!check(&f, &geom("saddle_curve", ""))[0].pass);
 }
 
@@ -345,20 +489,44 @@ fn a_sculpture_must_turn_and_scale_along_its_path() {
         })
     };
     // one and a half turns, 0.3 -> 1.2, rising 5 m
-    let ok = sweep_facts(helix(3.0 * std::f64::consts::PI, serde_json::json!({"kind": "linear", "a": 0.3, "b": 1.2})));
+    let ok = sweep_facts(helix(
+        3.0 * std::f64::consts::PI,
+        serde_json::json!({"kind": "linear", "a": 0.3, "b": 1.2}),
+    ));
     let r = check(&ok, &q);
-    assert!(r[0].pass && r[0].measured == "sweep 7: 1.50 turns, scale x4.00, rise 5.0 m", "{r:?}");
+    assert!(
+        r[0].pass && r[0].measured == "sweep 7: 1.50 turns, scale x4.00, rise 5.0 m",
+        "{r:?}"
+    );
     // constant section: fails on scale; half a turn: fails on turns
-    assert!(!check(&sweep_facts(helix(3.0 * std::f64::consts::PI, serde_json::json!(1.0))), &q)[0].pass);
-    let r = check(&sweep_facts(helix(std::f64::consts::PI, serde_json::json!({"kind": "linear", "a": 0.3, "b": 1.2}))), &q);
+    assert!(
+        !check(
+            &sweep_facts(helix(3.0 * std::f64::consts::PI, serde_json::json!(1.0))),
+            &q
+        )[0]
+        .pass
+    );
+    let r = check(
+        &sweep_facts(helix(
+            std::f64::consts::PI,
+            serde_json::json!({"kind": "linear", "a": 0.3, "b": 1.2}),
+        )),
+        &q,
+    );
     assert!(!r[0].pass && r[0].measured.contains("0.50 turns"), "{r:?}");
     // twist of the profile counts as turning
     let mut d = helix(0.0, serde_json::json!({"kind": "ease", "a": 0.3, "b": 1.2}));
-    d["smooth"]["twist"] = serde_json::json!({"kind": "linear", "a": 0.0, "b": 3.0 * std::f64::consts::PI});
+    d["smooth"]["twist"] =
+        serde_json::json!({"kind": "linear", "a": 0.0, "b": 3.0 * std::f64::consts::PI});
     assert!(check(&sweep_facts(d), &q)[0].pass);
     // a straight extrusion is no sweep; no solids at all is a no capability
-    assert!(check(&sweep_facts(serde_json::json!({"kind": "extrusion"})), &q)[0].measured == "no swept solid");
-    assert!(check(&Facts::default(), &q)[0].measured.contains("no capability"));
+    assert!(
+        check(&sweep_facts(serde_json::json!({"kind": "extrusion"})), &q)[0].measured
+            == "no swept solid"
+    );
+    assert!(check(&Facts::default(), &q)[0]
+        .measured
+        .contains("no capability"));
 }
 
 /// G28: the two legs of a V-column share their base; read with their top points they are two
@@ -366,7 +534,14 @@ fn a_sculpture_must_turn_and_scale_along_its_path() {
 #[test]
 fn v_column_legs_are_two_members() {
     let mut ed = editor();
-    let mt = ed.model.add_member_type("V-C600", &ddc_model::MemberShape::Rect { b: 0.6, h: 0.6 }, "Concrete").unwrap();
+    let mt = ed
+        .model
+        .add_member_type(
+            "V-C600",
+            &ddc_model::MemberShape::Rect { b: 0.6, h: 0.6 },
+            "Concrete",
+        )
+        .unwrap();
     let leg = |top: (f64, f64)| ddc_model::ColumnSpec {
         level: ed.level,
         top_level: None,
@@ -383,7 +558,11 @@ fn v_column_legs_are_two_members() {
     let f = Facts::read(&ed.model).unwrap();
     let cols: Vec<&Member> = f.members.iter().filter(|m| m.kind == "col").collect();
     assert_eq!(cols.len(), 2);
-    assert_eq!((cols[0].b[0], cols[0].b[1]), (42.0, 3.0), "the leg ends at its top point");
+    assert_eq!(
+        (cols[0].b[0], cols[0].b[1]),
+        (42.0, 3.0),
+        "the leg ends at its top point"
+    );
     assert_eq!(super::geom_oracles::duplicates(&f.members), 0);
 }
 
@@ -414,9 +593,20 @@ fn a_tree_canopy_from_the_steel_generator_meets_the_fractal_tree_case() {
     let (frame, _) = ddc_gen::steel::build_frame(&p, 1).unwrap();
     ed.model.add_steel_frame(lv, &frame).unwrap();
     let f = Facts::read(&ed.model).unwrap();
-    assert!(f.count("col").unwrap() == 1 && f.count("brace").unwrap() == 120, "{}", f.count("col+brace").unwrap());
+    assert!(
+        f.count("col").unwrap() == 1 && f.count("brace").unwrap() == 120,
+        "{}",
+        f.count("col+brace").unwrap()
+    );
     assert!(f.count("col+beam+brace+solid").unwrap() >= 80);
-    let r = check(&f, &format!("{}{}", geom("height", "min=10.0\nmax=15.0"), geom("no_dup_members", "")));
+    let r = check(
+        &f,
+        &format!(
+            "{}{}",
+            geom("height", "min=10.0\nmax=15.0"),
+            geom("no_dup_members", "")
+        ),
+    );
     let geo: Vec<&OracleResult> = r.iter().filter(|x| x.name.starts_with("geom")).collect();
     assert!(geo.len() == 2 && geo.iter().all(|x| x.pass), "{r:?}");
 }
@@ -429,16 +619,29 @@ fn a_stadium_ring_on_masts_meets_the_stadium_bowl_case() {
     let mut ed = editor();
     let lv = super::tests::level(&ed);
     let src = super::scenes::scene("stadium_roof").unwrap();
-    let opts = ddc_script::RunOpts::new(ddc_ops::Ref::id(ddc_ops::Cat::Level, lv), serde_json::json!({}));
-    let run = ddc_script::Sandbox.run(src, &opts).unwrap_or_else(|e| panic!("{e}"));
+    let opts = ddc_script::RunOpts::new(
+        ddc_ops::Ref::id(ddc_ops::Cat::Level, lv),
+        serde_json::json!({}),
+    );
+    let run = ddc_script::Sandbox
+        .run(src, &opts)
+        .unwrap_or_else(|e| panic!("{e}"));
     assert!(ed.model.apply_envelope(&run.env).is_ok());
     let p = serde_json::json!({"kind": "stadium_ring", "length": 150.0, "width": 110.0, "roof_depth": 30.0, "height": 25.0, "masts": 16});
     let (frame, _) = ddc_gen::steel::build_frame(&p, 1).unwrap();
     ed.model.add_steel_frame(lv, &frame).unwrap();
     let f = Facts::read(&ed.model).unwrap();
-    assert!(f.count("solid").unwrap() >= 40, "{}", f.count("solid").unwrap());
+    assert!(
+        f.count("solid").unwrap() >= 40,
+        "{}",
+        f.count("solid").unwrap()
+    );
     assert_eq!(f.count("col").unwrap(), 32);
-    assert!(f.count("col+beam+brace").unwrap() >= 50, "{}", f.count("col+beam+brace").unwrap());
+    assert!(
+        f.count("col+beam+brace").unwrap() >= 50,
+        "{}",
+        f.count("col+beam+brace").unwrap()
+    );
     let r = check(&f, &geom("no_dup_members", ""));
     let geo: Vec<&OracleResult> = r.iter().filter(|x| x.name.starts_with("geom")).collect();
     assert!(geo.len() == 1 && geo[0].pass, "{r:?}");

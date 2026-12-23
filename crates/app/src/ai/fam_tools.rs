@@ -50,7 +50,10 @@ pub fn grey_parts(m: &Model, def: &str) -> Result<Vec<(String, String)>, String>
             let b = f.build(&r, lod).map_err(|e| e.to_string())?;
             for p in b.parts.iter().filter(|p| p.visible && !p.void) {
                 let part = (p.name.clone(), p.material.clone());
-                let looked = m.material_look(&p.material).map_err(|e| e.to_string())?.is_some();
+                let looked = m
+                    .material_look(&p.material)
+                    .map_err(|e| e.to_string())?
+                    .is_some();
                 if !looked && !out.contains(&part) {
                     out.push(part);
                 }
@@ -86,16 +89,31 @@ fn family_export(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> 
     let name = a["name"].as_str().ok_or("name must be text")?;
     let ty = a["type"].as_str().map(str::to_string);
     let rel = a["path"].as_str().map(|p| p.trim().to_lowercase());
-    let ext = match rel.as_deref().and_then(|p| p.rsplit_once('.')).map(|(_, e)| e.to_string()) {
+    let ext = match rel
+        .as_deref()
+        .and_then(|p| p.rsplit_once('.'))
+        .map(|(_, e)| e.to_string())
+    {
         Some(e) if matches!(e.as_str(), "glb" | "step" | "stp") => e,
         Some(_) => return Err("path must end with .glb, .step or .stp".to_string()),
         None if rel.is_some() => return Err("path must end with .glb, .step or .stp".to_string()),
-        None => (if a["format"].as_str() == Some("step") { "step" } else { "glb" }).to_string(),
+        None => (if a["format"].as_str() == Some("step") {
+            "step"
+        } else {
+            "glb"
+        })
+        .to_string(),
     };
     let path = super::sched_tool::export_path_ext(a, &ext)?;
-    let def = any_def(&c.ed.model, name).ok_or_else(|| fd::Refusal::UnknownFamily(name.to_string()).wire())?;
+    let def = any_def(&c.ed.model, name)
+        .ok_or_else(|| fd::Refusal::UnknownFamily(name.to_string()).wire())?;
     ddc_io::family_export::file_bytes(&def, &ext, ty.as_deref())?;
-    c.send(FromWorker::FamilyExportOffer { name: name.to_string(), ty, ext: ext.clone(), path });
+    c.send(FromWorker::FamilyExportOffer {
+        name: name.to_string(),
+        ty,
+        ext: ext.clone(),
+        path,
+    });
     let mut o = Out::new(c.max_chars);
     o.put("status", &json!("offered"));
     o.put("format", &json!(ext));
@@ -116,9 +134,16 @@ fn family_validate(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let mut o = Out::new(c.max_chars);
     o.put("report", &report);
     if report["ok"] == true {
-        let id = c.fam_repair.state(cx.actor, web_time::Instant::now()).passed(text);
+        let id = c
+            .fam_repair
+            .state(cx.actor, web_time::Instant::now())
+            .passed(text);
         o.put("draft_id", &json!(id));
-    } else if let Some(r) = c.fam_repair.state(cx.actor, web_time::Instant::now()).offer(text) {
+    } else if let Some(r) = c
+        .fam_repair
+        .state(cx.actor, web_time::Instant::now())
+        .offer(text)
+    {
         o.put("auto_repair", &r);
     }
     Ok(o.finish().into())
@@ -134,7 +159,11 @@ pub fn family_draft(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let mut a = a.clone();
     a["precise"] = json!(c.ed.model.precise_sources());
     let d = repair.draft(&a, &|n| project_def(&c.ed.model, n));
-    let (rounds, tokens) = if d.is_ok() { before } else { (repair.rounds, repair.tokens) };
+    let (rounds, tokens) = if d.is_ok() {
+        before
+    } else {
+        (repair.rounds, repair.tokens)
+    };
     c.fam_repair = book;
     let d = d?;
     c.keep_draft(&d.name, &d.text);
@@ -147,10 +176,20 @@ pub fn family_draft(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     });
     let mut o = Out::new(c.max_chars);
     o.put("draft_id", &json!(d.name))
-        .put("status", &json!(if c.fam_from_agent { "pending_user" } else { "draft" }))
+        .put(
+            "status",
+            &json!(if c.fam_from_agent {
+                "pending_user"
+            } else {
+                "draft"
+            }),
+        )
         .put("in_project", &json!(false))
         .put("report", &d.report)
-        .put("repair", &json!({ "rounds_used": rounds, "tokens": tokens }));
+        .put(
+            "repair",
+            &json!({ "rounds_used": rounds, "tokens": tokens }),
+        );
     Ok(o.finish().into())
 }
 
@@ -173,7 +212,9 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         let r = fd::draft(&json!({ "text": DESK }), &|n| project_def(&m, n)).unwrap_err();
         assert_eq!(r.kind(), "name_taken");
         assert_eq!(r.code(), ddc_model::refusal::RefusalCode::NameTaken);
-        let ok = fd::draft(&json!({ "text": DESK, "base_family": "Desk" }), &|n| project_def(&m, n));
+        let ok = fd::draft(&json!({ "text": DESK, "base_family": "Desk" }), &|n| {
+            project_def(&m, n)
+        });
         assert!(ok.is_ok());
     }
 
@@ -184,7 +225,12 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_whole_texts");
         let o = run.call("family_reference", &json!({}));
         let v: J = serde_json::from_str(&o.text).unwrap();
-        assert_eq!(v["reference"].as_str(), Some(ddc_ai::family_repair::DSL_REFERENCE), "{}", o.text);
+        assert_eq!(
+            v["reference"].as_str(),
+            Some(ddc_ai::family_repair::DSL_REFERENCE),
+            "{}",
+            o.text
+        );
         let o = run.call("family_read", &json!({ "name": "Desk" }));
         let v: J = serde_json::from_str(&o.text).unwrap();
         let text = v["text"].as_str().expect("text");
@@ -202,16 +248,25 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         assert_eq!(v["report"]["ok"], false, "{}", o.text);
         assert!(o.text.contains("largest possible is 50mm"), "{}", o.text);
         let o = run.call("family_draft", &json!({ "text": text }));
-        assert!(o.is_error && o.text.contains("largest possible is 50mm"), "{}", o.text);
+        assert!(
+            o.is_error && o.text.contains("largest possible is 50mm"),
+            "{}",
+            o.text
+        );
         let o = run.call("define_family", &json!({"title": "Bar", "family": {"name": "AiBar", "category": "generic", "host": "none",
             "forms": [{"name": "P", "sweep": {"circle": [0, 0, "5mm"]}, "path": [[0, 0, 0], ["100mm", 0, 0], ["100mm", "100mm", 0]], "bend": "500mm"}]}}));
-        assert!(o.is_error && o.text.contains("largest possible is 50mm"), "{}", o.text);
+        assert!(
+            o.is_error && o.text.contains("largest possible is 50mm"),
+            "{}",
+            o.text
+        );
     }
 
     /// The chat's own path: a refusal longer than one clipped message keeps the repair whole.
     #[test]
     fn a_long_draft_refusal_reaches_the_chat_whole() {
-        let mut text = String::from("family Desk\ncategory furniture\nparam Height length type 740mm\n");
+        let mut text =
+            String::from("family Desk\ncategory furniture\nparam Height length type 740mm\n");
         for i in 0..8 {
             text.push_str(&format!(
                 "extrude Leg{i} rect(InsetFromLeftEdge{i}, InsetFromFrontEdge{i}, InsetFromLeftEdge{i} + 50mm, InsetFromFrontEdge{i} + 50mm) z(0, Height - 40mm) mat(\"Oak, natural oiled finish, brushed matt, grade A\")\n"
@@ -221,15 +276,31 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_long_refusal");
         let o = run.call("family_draft", &json!({ "text": text }));
         assert!(o.is_error, "{}", o.text);
-        assert!(o.text.len() <= ddc_ai::limits::ERROR_REPLY.us(), "{} bytes", o.text.len());
+        assert!(
+            o.text.len() <= ddc_ai::limits::ERROR_REPLY.us(),
+            "{} bytes",
+            o.text.len()
+        );
         let v: J = serde_json::from_str(&o.text).unwrap();
         let detail = v["refused"]["detail"].as_str().expect("detail");
-        assert!(detail.chars().count() > ddc_ai::limits::ERROR_CLIP.us(), "too short to prove anything: {detail}");
+        assert!(
+            detail.chars().count() > ddc_ai::limits::ERROR_CLIP.us(),
+            "too short to prove anything: {detail}"
+        );
         let d: J = serde_json::from_str(detail).expect("the detail is whole JSON");
-        assert!(d["note"].as_str().is_some_and(|n| n.contains("patch") && !n.contains("chars cut")), "{d}");
+        assert!(
+            d["note"]
+                .as_str()
+                .is_some_and(|n| n.contains("patch") && !n.contains("chars cut")),
+            "{d}"
+        );
         assert_eq!(d["repair"]["round"], 1, "{d}");
         let msg = d["findings"][0]["msg"].as_str().expect("a finding");
-        assert!(!v["error"].as_str().unwrap().contains(msg) && !v["reason"].as_str().unwrap().contains(msg), "said once: {v}");
+        assert!(
+            !v["error"].as_str().unwrap().contains(msg)
+                && !v["reason"].as_str().unwrap().contains(msg),
+            "said once: {v}"
+        );
     }
 }
 

@@ -70,12 +70,37 @@ pub(super) fn choose(storeys: &[Storey]) -> Choice {
     let total: f64 = storeys.iter().map(|s| s.flow).sum();
     let (w, h) = main(total);
     let size = |(w, h): (f64, f64)| format!("{w:.2} x {h:.2} m");
-    let done = |way, why: String| Choice { way, units: vec![], why, lower: vec![], missing: vec![] };
-    let on = |q: &dyn Fn(usize) -> f64| storeys.iter().enumerate().all(|(i, s)| fits(q(i), s.void, s.wide));
+    let done = |way, why: String| Choice {
+        way,
+        units: vec![],
+        why,
+        lower: vec![],
+        missing: vec![],
+    };
+    let on = |q: &dyn Fn(usize) -> f64| {
+        storeys
+            .iter()
+            .enumerate()
+            .all(|(i, s)| fits(q(i), s.void, s.wide))
+    };
     // the storey of the plant carries everything from the unit to the riser
-    let central = |k: f64| on(&|i| if i == 0 { total / k } else { storeys[i].flow / k });
+    let central = |k: f64| {
+        on(&|i| {
+            if i == 0 {
+                total / k
+            } else {
+                storeys[i].flow / k
+            }
+        })
+    };
     if central(1.0) {
-        return done(Way::One, format!("one air unit: its main of {} fits the ceiling void", size((w, h))));
+        return done(
+            Way::One,
+            format!(
+                "one air unit: its main of {} fits the ceiling void",
+                size((w, h))
+            ),
+        );
     }
     let whole = format!("a common main for {total:.0} m3/h needs {}", size((w, h)));
     if storeys.len() > 1 {
@@ -114,9 +139,19 @@ pub(super) fn per_storey(storeys: &[Storey], whole: &str) -> Choice {
     let mut why = format!("air units on every storey: {whole}, too much for the void or its turns");
     if !lower.is_empty() {
         let names: Vec<&str> = lower.iter().map(|i| storeys[*i].name.as_str()).collect();
-        why += &format!("; corridor ceilings at {} m on {}", assume::CLEAR, names.join(", "));
+        why += &format!(
+            "; corridor ceilings at {} m on {}",
+            assume::CLEAR,
+            names.join(", ")
+        );
     }
-    Choice { way: Way::Storeys, units, why, lower, missing }
+    Choice {
+        way: Way::Storeys,
+        units,
+        why,
+        lower,
+        missing,
+    }
 }
 
 fn short(s: &Storey, w: f64, h: f64) -> String {
@@ -134,7 +169,16 @@ mod tests {
     use super::*;
 
     fn storeys(n: usize, flow: f64, area: f64, void: f64) -> Vec<Storey> {
-        (0..n).map(|i| Storey { name: format!("L{i}"), void, lowered: void + 0.15, area, flow, wide: 0.8 }).collect()
+        (0..n)
+            .map(|i| Storey {
+                name: format!("L{i}"),
+                void,
+                lowered: void + 0.15,
+                area,
+                flow,
+                wide: 0.8,
+            })
+            .collect()
     }
 
     /// The space the main needs decides, in this order: one unit, zones, a unit per storey, a
@@ -146,7 +190,11 @@ mod tests {
         assert_eq!(choose(&storeys(2, 3000.0, 900.0, 0.7)).way, Way::Zones(2));
         // the same air on small floors: no second riser pays
         let c = choose(&storeys(5, 2000.0, 420.0, 0.7));
-        assert!(c.way == Way::Storeys && c.lower.is_empty() && c.missing.is_empty(), "{}", c.why);
+        assert!(
+            c.way == Way::Storeys && c.lower.is_empty() && c.missing.is_empty(),
+            "{}",
+            c.why
+        );
         assert!(c.why.contains("10000 m3/h"), "{}", c.why);
         assert_eq!(c.units, vec![1; 5]);
         // too wide for one storey's unit: two of them

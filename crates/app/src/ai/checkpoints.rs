@@ -17,13 +17,20 @@ const MAX_LEDGER: usize = ddc_ai::limits::CHECKPOINT_LEDGER.us();
 pub type Print = HashMap<String, Vec<ElKey>>;
 
 pub fn fingerprint(f: &Finding) -> String {
-    let mut els: Vec<String> = f.elements.iter().map(|e| format!("{}:{}", e.0, e.1)).collect();
+    let mut els: Vec<String> = f
+        .elements
+        .iter()
+        .map(|e| format!("{}:{}", e.0, e.1))
+        .collect();
     els.sort();
     format!("{}|{}|{}", f.rule, f.key(), els.join(","))
 }
 
 pub fn print_of(found: &[Finding]) -> Print {
-    found.iter().map(|f| (fingerprint(f), f.elements.clone())).collect()
+    found
+        .iter()
+        .map(|f| (fingerprint(f), f.elements.clone()))
+        .collect()
 }
 
 pub fn token_text(head: u64) -> String {
@@ -92,7 +99,9 @@ impl Checkpoints {
         let mut set: BTreeSet<ElKey> = ch
             .rows
             .iter()
-            .filter(|(t, _)| super::rows::ELEMENT_TABLES.contains(&t.as_str()) || t.as_str() == "grid")
+            .filter(|(t, _)| {
+                super::rows::ELEMENT_TABLES.contains(&t.as_str()) || t.as_str() == "grid"
+            })
             .flat_map(|(t, ids)| ids.iter().map(move |i| (t.clone(), *i)))
             .collect();
         add_neighbours(m, &mut set);
@@ -116,7 +125,8 @@ fn add_neighbours(m: &Model, set: &mut BTreeSet<ElKey>) {
     let meet = db.prepare(
         "SELECT id FROM wall WHERE id <> ?1 AND level = ?2 AND          ((abs(ax-?3) < 1e-6 AND abs(ay-?4) < 1e-6) OR (abs(bx-?3) < 1e-6 AND abs(by-?4) < 1e-6))",
     );
-    let (Ok(mut host), Ok(mut holes), Ok(mut ends), Ok(mut meet)) = (host, holes, ends, meet) else {
+    let (Ok(mut host), Ok(mut holes), Ok(mut ends), Ok(mut meet)) = (host, holes, ends, meet)
+    else {
         return;
     };
     for (t, id) in set.iter() {
@@ -131,12 +141,20 @@ fn add_neighbours(m: &Model, set: &mut BTreeSet<ElKey>) {
                     add.extend(rows.flatten().map(|o| ("opening".to_string(), o)));
                 }
                 let Ok((ax, ay, bx, by, level)) = ends.query_row([id], |r| {
-                    Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, i64>(4)?))
+                    Ok((
+                        r.get::<_, f64>(0)?,
+                        r.get::<_, f64>(1)?,
+                        r.get::<_, f64>(2)?,
+                        r.get::<_, f64>(3)?,
+                        r.get::<_, i64>(4)?,
+                    ))
                 }) else {
                     continue;
                 };
                 for (x, y) in [(ax, ay), (bx, by)] {
-                    if let Ok(rows) = meet.query_map(rusqlite::params![id, level, x, y], |r| r.get::<_, i64>(0)) {
+                    if let Ok(rows) =
+                        meet.query_map(rusqlite::params![id, level, x, y], |r| r.get::<_, i64>(0))
+                    {
                         add.extend(rows.flatten().map(|w| ("wall".to_string(), w)));
                     }
                 }
@@ -174,13 +192,28 @@ mod tests {
         let (level, wall_type) = (ed.level, ed.types[0].id);
         let mut wall = |a, b| {
             ed.model
-                .add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+                .add_wall(&WallSpec {
+                    a,
+                    b,
+                    level,
+                    base_offset: 0.0,
+                    height: 3.0,
+                    wall_type,
+                    offset0: None,
+                })
                 .unwrap()
         };
-        let (w1, w2, far) = (wall((0.0, 0.0), (5.0, 0.0)), wall((5.0, 0.0), (5.0, 4.0)), wall((20.0, 0.0), (25.0, 0.0)));
+        let (w1, w2, far) = (
+            wall((0.0, 0.0), (5.0, 0.0)),
+            wall((5.0, 0.0), (5.0, 4.0)),
+            wall((20.0, 0.0), (25.0, 0.0)),
+        );
         let mut set: BTreeSet<ElKey> = [("wall".to_string(), w1)].into();
         add_neighbours(&ed.model, &mut set);
-        assert!(set.contains(&("wall".to_string(), w2)), "the wall that joins at an end: {set:?}");
+        assert!(
+            set.contains(&("wall".to_string(), w2)),
+            "the wall that joins at an end: {set:?}"
+        );
         assert!(!set.contains(&("wall".to_string(), far)), "{set:?}");
     }
 

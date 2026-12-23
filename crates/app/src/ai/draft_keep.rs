@@ -50,7 +50,9 @@ impl Meta {
 }
 
 pub fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
 }
 
 /// The kept draft file of `project`.
@@ -76,7 +78,12 @@ pub fn find(project: &Path) -> Option<(PathBuf, Meta)> {
 /// Copies the project as it is now (`base`, already written by the caller with
 /// `Model::snapshot_to` at the plan's base) into the kept file with `plan` on it as one journal
 /// step. Runs off the UI thread; the file appears whole or not at all.
-pub fn write(project: &Path, base: &Path, plan: &CompiledPlan, meta: &Meta) -> Result<PathBuf, String> {
+pub fn write(
+    project: &Path,
+    base: &Path,
+    plan: &CompiledPlan,
+    meta: &Meta,
+) -> Result<PathBuf, String> {
     let dir = options_dir(project);
     fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     let tmp = dir.join(TMP);
@@ -84,10 +91,15 @@ pub fn write(project: &Path, base: &Path, plan: &CompiledPlan, meta: &Meta) -> R
     fs::copy(base, &tmp).map_err(|e| format!("cannot copy the project: {e}"))?;
     let res = (|| {
         let mut ed = crate::editor::Editor::new_in_memory().map_err(|e| e.to_string())?;
-        ed.replace_model(ddc_model::Model::open(&tmp.to_string_lossy()).map_err(|e| e.to_string())?)
-            .map_err(|e| e.to_string())?;
+        ed.replace_model(
+            ddc_model::Model::open(&tmp.to_string_lossy()).map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
         // the copy has its own change counter: the steps are pinned to it, not to the live one
-        let here = CompiledPlan { base_head: ed.model.change_head(), steps: plan.steps.clone() };
+        let here = CompiledPlan {
+            base_head: ed.model.change_head(),
+            steps: plan.steps.clone(),
+        };
         exec::apply(&mut ed, &here).map_err(|e| e.to_string())?;
         Ok::<(), String>(())
     })();
@@ -98,7 +110,8 @@ pub fn write(project: &Path, base: &Path, plan: &CompiledPlan, meta: &Meta) -> R
     let file = dir.join(FILE);
     let _ = fs::remove_file(&file);
     fs::rename(&tmp, &file).map_err(|e| format!("cannot keep the draft: {e}"))?;
-    fs::write(meta_of(project), meta.to_json().to_string()).map_err(|e| format!("cannot keep the draft: {e}"))?;
+    fs::write(meta_of(project), meta.to_json().to_string())
+        .map_err(|e| format!("cannot keep the draft: {e}"))?;
     Ok(file)
 }
 
@@ -132,8 +145,15 @@ pub fn rescue(project: &Path) -> Result<bool, String> {
     fs::rename(&last.file, &file).map_err(|e| format!("cannot keep the draft: {e}"))?;
     ddc_model::forget_rescued(&last.file);
     // the plan's items lived in the lost session: the changed elements stand for them
-    let meta = Meta { items: last.elements, elements: last.elements, stopped: None, request: String::new(), saved_ms: now_ms() };
-    fs::write(meta_of(project), meta.to_json().to_string()).map_err(|e| format!("cannot keep the draft: {e}"))?;
+    let meta = Meta {
+        items: last.elements,
+        elements: last.elements,
+        stopped: None,
+        request: String::new(),
+        saved_ms: now_ms(),
+    };
+    fs::write(meta_of(project), meta.to_json().to_string())
+        .map_err(|e| format!("cannot keep the draft: {e}"))?;
     Ok(true)
 }
 
@@ -171,7 +191,9 @@ mod tests {
     }
 
     fn walls(m: &ddc_model::Model) -> i64 {
-        m.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
+        m.sql()
+            .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
+            .unwrap()
     }
 
     /// A project on disk with one wall, and a draft of two more walls.
@@ -187,7 +209,10 @@ mod tests {
         live.model.snapshot_to(&file).unwrap();
         let plan = CompiledPlan {
             base_head: live.model.change_head(),
-            steps: Arc::new(vec![ModelStep::Walls { specs: vec![spec(&live, 5.0), spec(&live, 10.0)], expect: vec![] }]),
+            steps: Arc::new(vec![ModelStep::Walls {
+                specs: vec![spec(&live, 5.0), spec(&live, 10.0)],
+                expect: vec![],
+            }]),
         };
         (dir, file, plan)
     }
@@ -207,18 +232,34 @@ mod tests {
         plan.steps = Arc::new(steps);
         let base = dir.join("base.ddc");
         fs::copy(&file, &base).unwrap();
-        let meta = Meta { items: 1, elements: 2, stopped: Some("tool_calls".into()), request: "two walls".into(), saved_ms: 7 };
+        let meta = Meta {
+            items: 1,
+            elements: 2,
+            stopped: Some("tool_calls".into()),
+            request: "two walls".into(),
+            saved_ms: 7,
+        };
         let kept = write(&file, &base, &plan, &meta).unwrap();
         assert_eq!(kept, file_of(&file));
         let copy = ddc_model::Model::open(&kept.to_string_lossy()).unwrap();
         assert_eq!(walls(&copy), 3, "the draft's walls are in the kept copy");
-        assert!(copy.op_top().unwrap() > 0, "the draft is a journal step the merge can take in");
+        assert!(
+            copy.op_top().unwrap() > 0,
+            "the draft is a journal step the merge can take in"
+        );
         let proj = ddc_model::Model::open(&file.to_string_lossy()).unwrap();
         assert_eq!(walls(&proj), 1, "the project itself is not changed");
         drop((copy, proj));
-        assert_eq!(find(&file), Some((kept.clone(), meta)), "reopened, the draft and its description are found");
+        assert_eq!(
+            find(&file),
+            Some((kept.clone(), meta)),
+            "reopened, the draft and its description are found"
+        );
         let moved = discard(&file).unwrap().expect("the copy is archived");
-        assert!(moved.is_file() && !kept.exists() && find(&file).is_none(), "discard archives, never deletes");
+        assert!(
+            moved.is_file() && !kept.exists() && find(&file).is_none(),
+            "discard archives, never deletes"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -227,12 +268,19 @@ mod tests {
     #[test]
     fn the_work_copy_of_a_crashed_turn_comes_back_as_the_kept_draft() {
         let (dir, file, _) = project("crash");
-        let old = Meta { items: 1, elements: 1, stopped: None, request: "older".into(), saved_ms: 1 };
+        let old = Meta {
+            items: 1,
+            elements: 1,
+            stopped: None,
+            request: "older".into(),
+            saved_ms: 1,
+        };
         fs::create_dir_all(options_dir(&file)).unwrap();
         fs::copy(&file, file_of(&file)).unwrap();
         fs::write(meta_of(&file), old.to_json().to_string()).unwrap();
         // the folder a crashed session leaves: copies, its project noted, the lock free
-        let copies = ddc_model::temp_dir().join(format!("ddc-ai-{}-keeptest-crash", std::process::id()));
+        let copies =
+            ddc_model::temp_dir().join(format!("ddc-ai-{}-keeptest-crash", std::process::id()));
         let _ = fs::remove_dir_all(&copies);
         fs::create_dir_all(&copies).unwrap();
         drop(rusqlite::Connection::open(copies.join("lock.db")).unwrap());
@@ -251,9 +299,17 @@ mod tests {
         let copy = ddc_model::Model::open(&kept.to_string_lossy()).expect("it opens as a project");
         assert_eq!(walls(&copy), 3, "the project's wall and the turn's two");
         drop(copy);
-        let archived = fs::read_dir(crate::ai::options_keep::archive_dir(&options_dir(&file))).unwrap().count();
-        assert!(archived >= 2, "the older kept draft and its description are archived, not lost");
-        assert!(!copies.exists(), "the crashed session's folder is gone once given back");
+        let archived = fs::read_dir(crate::ai::options_keep::archive_dir(&options_dir(&file)))
+            .unwrap()
+            .count();
+        assert!(
+            archived >= 2,
+            "the older kept draft and its description are archived, not lost"
+        );
+        assert!(
+            !copies.exists(),
+            "the crashed session's folder is gone once given back"
+        );
         assert_eq!(rescue(&file), Ok(false), "given back once");
         let _ = fs::remove_dir_all(&dir);
     }
@@ -262,11 +318,18 @@ mod tests {
     #[test]
     fn an_older_crashed_copy_never_replaces_a_newer_kept_draft() {
         let (dir, file, _) = project("newer");
-        let newer = Meta { items: 3, elements: 3, stopped: None, request: "newer".into(), saved_ms: now_ms() + 60_000 };
+        let newer = Meta {
+            items: 3,
+            elements: 3,
+            stopped: None,
+            request: "newer".into(),
+            saved_ms: now_ms() + 60_000,
+        };
         fs::create_dir_all(options_dir(&file)).unwrap();
         fs::copy(&file, file_of(&file)).unwrap();
         fs::write(meta_of(&file), newer.to_json().to_string()).unwrap();
-        let copies = ddc_model::temp_dir().join(format!("ddc-ai-{}-keeptest-newer", std::process::id()));
+        let copies =
+            ddc_model::temp_dir().join(format!("ddc-ai-{}-keeptest-newer", std::process::id()));
         let _ = fs::remove_dir_all(&copies);
         fs::create_dir_all(&copies).unwrap();
         drop(rusqlite::Connection::open(copies.join("lock.db")).unwrap());
@@ -282,8 +345,13 @@ mod tests {
         let (_, meta) = find(&file).expect("the kept draft stays");
         assert_eq!(meta, newer, "the newer kept draft is untouched");
         assert!(!copies.exists(), "the crashed folder is consumed");
-        let archived = fs::read_dir(crate::ai::options_keep::archive_dir(&options_dir(&file))).unwrap().count();
-        assert_eq!(archived, 1, "the older crashed copy is what goes to _archive");
+        let archived = fs::read_dir(crate::ai::options_keep::archive_dir(&options_dir(&file)))
+            .unwrap()
+            .count();
+        assert_eq!(
+            archived, 1,
+            "the older crashed copy is what goes to _archive"
+        );
         assert_eq!(rescue(&file), Ok(false));
         let _ = fs::remove_dir_all(&dir);
     }
@@ -294,8 +362,20 @@ mod tests {
         assert!(find(&file).is_none());
         fs::create_dir_all(options_dir(&file)).unwrap();
         fs::write(file_of(&file), b"x").unwrap();
-        assert!(find(&file).is_none(), "a file without its description is not offered");
-        fs::write(meta_of(&file), Meta { items: 2, ..Meta::default() }.to_json().to_string()).unwrap();
+        assert!(
+            find(&file).is_none(),
+            "a file without its description is not offered"
+        );
+        fs::write(
+            meta_of(&file),
+            Meta {
+                items: 2,
+                ..Meta::default()
+            }
+            .to_json()
+            .to_string(),
+        )
+        .unwrap();
         assert_eq!(find(&file).map(|f| f.1.items), Some(2));
         drop_applied(&file);
         assert!(find(&file).is_none());
@@ -309,12 +389,18 @@ mod tests {
         fs::create_dir_all(options_dir(&file)).unwrap();
         let left = options_dir(&file).join(format!("{}x.ddc", ddc_model::RESCUED_PREFIX));
         fs::copy(&file, &left).unwrap();
-        fs::write(options_dir(&file).join(format!("{}x.ddc.n", ddc_model::RESCUED_PREFIX)), "4").unwrap();
+        fs::write(
+            options_dir(&file).join(format!("{}x.ddc.n", ddc_model::RESCUED_PREFIX)),
+            "4",
+        )
+        .unwrap();
         assert_eq!(rescue(&file), Ok(true));
         let (kept, meta) = find(&file).expect("offered");
         assert!(kept.is_file() && !left.exists(), "taken over");
         assert_eq!(meta.elements, 4, "{meta:?}");
-        assert!(!options_dir(&file).join(format!("{}x.ddc.n", ddc_model::RESCUED_PREFIX)).exists());
+        assert!(!options_dir(&file)
+            .join(format!("{}x.ddc.n", ddc_model::RESCUED_PREFIX))
+            .exists());
         let _ = fs::remove_dir_all(&dir);
     }
 }

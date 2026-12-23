@@ -33,13 +33,21 @@ pub(super) fn system_of(a: &J) -> Option<Result<Which, String>> {
     let (word, n) = a["ref"].as_str()?.trim().split_once(':')?;
     (word.trim() == WORD).then(|| match n.trim() {
         "all" => Ok(Which::All),
-        n => n.parse().map(Which::One).map_err(|_| format!("bad id: {}; give mep_system:3 or mep_system:all", fmt::text(n))),
+        n => n.parse().map(Which::One).map_err(|_| {
+            format!(
+                "bad id: {}; give mep_system:3 or mep_system:all",
+                fmt::text(n)
+            )
+        }),
     })
 }
 
 fn system_list(m: &Model) -> Result<String, String> {
     let all = m.mep_systems().map_err(|e| e.to_string())?;
-    let names: Vec<String> = all.iter().map(|s| format!("{WORD}:{} {}", s.id, fmt::text(&s.name))).collect();
+    let names: Vec<String> = all
+        .iter()
+        .map(|s| format!("{WORD}:{} {}", s.id, fmt::text(&s.name)))
+        .collect();
     Ok(if names.is_empty() {
         format!("the project has none; create_elements cat {WORD} makes one")
     } else {
@@ -48,7 +56,11 @@ fn system_list(m: &Model) -> Result<String, String> {
 }
 
 fn check_of(m: &Model, id: i64) -> Result<MepSystemCheck, String> {
-    let known = m.mep_systems().map_err(|e| e.to_string())?.iter().any(|s| s.id == id);
+    let known = m
+        .mep_systems()
+        .map_err(|e| e.to_string())?
+        .iter()
+        .any(|s| s.id == id);
     if !known {
         return Err(format!("no system {id}; systems: {}", system_list(m)?));
     }
@@ -128,7 +140,12 @@ pub(super) fn describe(c: &mut Core, w: Which, cx: &CallCx<'_>) -> Result<Done, 
     let third = o.left() / 3;
     o.list_capped("findings", &findings, third);
     let mut runs: Vec<_> = s.runs.iter().collect();
-    runs.sort_by(|a, b| b.speed.unwrap_or(0.0).total_cmp(&a.speed.unwrap_or(0.0)).then(a.run.cmp(&b.run)));
+    runs.sort_by(|a, b| {
+        b.speed
+            .unwrap_or(0.0)
+            .total_cmp(&a.speed.unwrap_or(0.0))
+            .then(a.run.cmp(&b.run))
+    });
     let runs: Vec<J> = runs
         .into_iter()
         .map(|r| {
@@ -165,7 +182,12 @@ pub(super) fn run_facts(m: &Model, run: i64, lang: &str) -> Option<J> {
     let s = m.mep_check(sys).ok()?;
     let r = s.runs.iter().find(|r| r.run == run)?;
     let cat = Catalog::new(ddc_ui::Lang::from_code(lang));
-    let findings: Vec<J> = s.issues.iter().filter(|i| i.run() == Some(run)).map(|i| issue_json(&cat, i)).collect();
+    let findings: Vec<J> = s
+        .issues
+        .iter()
+        .filter(|i| i.run() == Some(run))
+        .map(|i| issue_json(&cat, i))
+        .collect();
     Some(json!({
         "system": format!("{WORD}:{sys}"),
         "flow": fmt::num(r.flow),
@@ -177,12 +199,26 @@ pub(super) fn run_facts(m: &Model, run: i64, lang: &str) -> Option<J> {
 
 fn params(k: SystemKind) -> Vec<J> {
     let one = |name: &str, unit: &str, what: &str| json!({"name": name, "unit": unit, "editable": true, "what": what});
-    let speed = one(SIZE_SPEED, "m/s", "sizes every run of the network to at most this speed");
+    let speed = one(
+        SIZE_SPEED,
+        "m/s",
+        "sizes every run of the network to at most this speed",
+    );
     match k {
         SystemKind::SupplyAir | SystemKind::ReturnAir | SystemKind::ExhaustAir => {
-            vec![speed, one(SIZE_FRICTION, "Pa/m", "sizes every duct of the network to at most this friction")]
+            vec![
+                speed,
+                one(
+                    SIZE_FRICTION,
+                    "Pa/m",
+                    "sizes every duct of the network to at most this friction",
+                ),
+            ]
         }
-        SystemKind::ColdWater | SystemKind::HotWater | SystemKind::Heating | SystemKind::ChilledWater => vec![speed],
+        SystemKind::ColdWater
+        | SystemKind::HotWater
+        | SystemKind::Heating
+        | SystemKind::ChilledWater => vec![speed],
         _ => vec![],
     }
 }
@@ -195,20 +231,47 @@ pub(super) fn set(c: &mut Core, a: &J, w: Which, cx: &CallCx<'_>) -> Result<Done
     let s = check_of(&c.ed.model, system)?;
     let name = a["name"].as_str().ok_or("name must be text")?.trim();
     let text = a["value"].as_str().ok_or("value must be text")?.trim();
-    let have: Vec<String> = params(s.kind).iter().filter_map(|p| p["name"].as_str().map(str::to_string)).collect();
+    let have: Vec<String> = params(s.kind)
+        .iter()
+        .filter_map(|p| p["name"].as_str().map(str::to_string))
+        .collect();
     if !have.iter().any(|h| h == name) {
-        let have = if have.is_empty() { "nothing".to_string() } else { ddc_ai::contract::words(&have) };
-        return Err(format!("a {} system has no parameter {}; it takes {have}", s.kind.name(), fmt::text(name)));
+        let have = if have.is_empty() {
+            "nothing".to_string()
+        } else {
+            ddc_ai::contract::words(&have)
+        };
+        return Err(format!(
+            "a {} system has no parameter {}; it takes {have}",
+            s.kind.name(),
+            fmt::text(name)
+        ));
     }
-    let v: f64 = text.parse().map_err(|_| format!("value must be a number, not {}", fmt::text(text)))?;
-    let limit = if name == SIZE_SPEED { MepLimit::Speed(v) } else { MepLimit::Friction(v) };
-    c.ed.model.mep_plan_sizes(system, limit).map_err(|e| e.to_string())?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::SizeSystem { system, limit }))
+    let v: f64 = text
+        .parse()
+        .map_err(|_| format!("value must be a number, not {}", fmt::text(text)))?;
+    let limit = if name == SIZE_SPEED {
+        MepLimit::Speed(v)
+    } else {
+        MepLimit::Friction(v)
+    };
+    c.ed.model
+        .mep_plan_sizes(system, limit)
+        .map_err(|e| e.to_string())?;
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::SizeSystem { system, limit }),
+    )
 }
 
 /// `create_elements` with cat `mep_system`: items {name, kind}, one plan item.
 pub(super) fn create(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let list = a["items"].as_array().filter(|l| !l.is_empty()).ok_or("items must be a list of {name, kind}")?;
+    let list = a["items"]
+        .as_array()
+        .filter(|l| !l.is_empty())
+        .ok_or("items must be a list of {name, kind}")?;
     if list.len() > MAX_SYSTEMS {
         return Err(format!("at most {MAX_SYSTEMS} systems per call"));
     }
@@ -220,10 +283,15 @@ pub(super) fn create(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         if name.is_empty() {
             return Err(format!("items[{i}].name: a system needs a name"));
         }
-        let kind = o["kind"].as_str().ok_or_else(|| format!("items[{i}].kind must be text such as supply_air"))?;
+        let kind = o["kind"]
+            .as_str()
+            .ok_or_else(|| format!("items[{i}].kind must be text such as supply_air"))?;
         let kind = kind_of(kind).map_err(|e| format!("items[{i}].kind: {e}"))?;
         if let Some(s) = there.iter().find(|s| same(&s.name, &name)) {
-            return Err(format!("items[{i}].name: {name} is there already: {WORD}:{}", s.id));
+            return Err(format!(
+                "items[{i}].name: {name} is there already: {WORD}:{}",
+                s.id
+            ));
         }
         if new.iter().any(|n| same(&n.0, &name)) {
             return Err(format!("items[{i}].name: {name} is twice in the list"));

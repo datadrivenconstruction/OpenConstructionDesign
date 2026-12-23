@@ -151,7 +151,8 @@ pub fn answer_json(text: &str) -> Result<J, String> {
     if j < i {
         return Err("the answer holds no plan".into());
     }
-    serde_json::from_str(&text[i..=j]).map_err(|_| "the plan in the answer is cut off or malformed".to_string())
+    serde_json::from_str(&text[i..=j])
+        .map_err(|_| "the plan in the answer is cut off or malformed".to_string())
 }
 
 fn numbers(v: &J, n: usize) -> Option<Vec<f64>> {
@@ -179,17 +180,29 @@ pub fn repair(j: &J) -> Result<Plan, String> {
     let mut walls = vec![];
     for (i, v) in rows(j, "walls")?.iter().enumerate() {
         let Some(n) = numbers(v, 4) else {
-            p.check.push(json!({"what": "wall", "index": i, "reason": "not [x0, y0, x1, y1, thickness]"}));
+            p.check.push(
+                json!({"what": "wall", "index": i, "reason": "not [x0, y0, x1, y1, thickness]"}),
+            );
             continue;
         };
-        walls.push(Wall { a: (n[0], n[1]), b: (n[2], n[3]), t: n.get(4).copied().unwrap_or(DEFAULT_THICKNESS) });
+        walls.push(Wall {
+            a: (n[0], n[1]),
+            b: (n[2], n[3]),
+            t: n.get(4).copied().unwrap_or(DEFAULT_THICKNESS),
+        });
     }
     let mut raw = vec![];
     for (k, door) in [("doors", true), ("windows", false)] {
         for (i, v) in rows(j, k)?.iter().enumerate() {
             match numbers(v, 3) {
-                Some(n) => raw.push(Raw { door, at: (n[0], n[1]), width: n[2] }),
-                None => p.check.push(json!({"what": k, "index": i, "reason": "not [x, y, width]"})),
+                Some(n) => raw.push(Raw {
+                    door,
+                    at: (n[0], n[1]),
+                    width: n[2],
+                }),
+                None => p
+                    .check
+                    .push(json!({"what": k, "index": i, "reason": "not [x, y, width]"})),
             }
         }
     }
@@ -197,8 +210,13 @@ pub fn repair(j: &J) -> Result<Plan, String> {
     for (i, v) in rows(j, "rooms")?.iter().enumerate() {
         let name = v[0].as_str().unwrap_or_default().trim();
         match (name.is_empty(), v[1].as_f64(), v[2].as_f64()) {
-            (false, Some(x), Some(y)) => labels.push(Label { name: name.to_string(), at: (x, y) }),
-            _ => p.check.push(json!({"what": "room", "index": i, "reason": "not [name, x, y]"})),
+            (false, Some(x), Some(y)) => labels.push(Label {
+                name: name.to_string(),
+                at: (x, y),
+            }),
+            _ => p
+                .check
+                .push(json!({"what": "room", "index": i, "reason": "not [name, x, y]"})),
         }
     }
     let far = |q: P2| q.0.abs() > MAX_EXTENT || q.1.abs() > MAX_EXTENT;
@@ -215,23 +233,39 @@ pub fn repair(j: &J) -> Result<Plan, String> {
 
     let evened = even_thickness(&mut walls);
     if evened > 0 {
-        p.fix("ai.att.fix_thickness", vec![("n", evened.to_string())], format!("{evened} wall thicknesses evened to the common one"));
+        p.fix(
+            "ai.att.fix_thickness",
+            vec![("n", evened.to_string())],
+            format!("{evened} wall thicknesses evened to the common one"),
+        );
     }
     let n = walls.len();
     walls.retain(|w| w.len() >= 0.05);
     if walls.len() < n {
-        p.fix("ai.att.fix_empty", vec![("n", (n - walls.len()).to_string())], format!("{} empty walls left out", n - walls.len()));
+        p.fix(
+            "ai.att.fix_empty",
+            vec![("n", (n - walls.len()).to_string())],
+            format!("{} empty walls left out", n - walls.len()),
+        );
     }
     straighten(&mut walls);
     snap_to_dims(&mut walls, &j["dims"], &mut p);
     let n = walls.len();
     join_pieces(&mut walls, &raw);
     if walls.len() < n {
-        p.fix("ai.att.fix_joined", vec![("n", (n - walls.len()).to_string())], format!("{} wall pieces joined or doubles left out", n - walls.len()));
+        p.fix(
+            "ai.att.fix_joined",
+            vec![("n", (n - walls.len()).to_string())],
+            format!("{} wall pieces joined or doubles left out", n - walls.len()),
+        );
     }
     let moved = close_corners(&mut walls);
     if moved > 0 {
-        p.fix("ai.att.fix_corners", vec![("n", moved.to_string())], format!("{moved} wall ends moved to their corners"));
+        p.fix(
+            "ai.att.fix_corners",
+            vec![("n", moved.to_string())],
+            format!("{moved} wall ends moved to their corners"),
+        );
     }
     join_pieces(&mut walls, &raw);
     walls.retain(|w| {
@@ -283,7 +317,11 @@ fn straighten(walls: &mut [Wall]) {
 fn snap_to_dims(walls: &mut [Wall], dims: &J, p: &mut Plan) {
     for (axis, key) in [(0, "x"), (1, "y")] {
         let line = |w: &Wall| if axis == 0 { w.a.0 } else { w.a.1 };
-        let far = walls.iter().filter(|w| w.fixed_axis() == Some(axis)).map(line).fold(0.0, f64::max);
+        let far = walls
+            .iter()
+            .filter(|w| w.fixed_axis() == Some(axis))
+            .map(line)
+            .fold(0.0, f64::max);
         let mut lines: Vec<f64> = vec![];
         for chain in dims[key].as_array().into_iter().flatten() {
             let Some(c) = numbers(chain, 1).filter(|c| c.iter().all(|x| *x > 0.0)) else {
@@ -306,8 +344,13 @@ fn snap_to_dims(walls: &mut [Wall], dims: &J, p: &mut Plan) {
         let mut n = 0;
         for w in walls.iter_mut().filter(|w| w.fixed_axis() == Some(axis)) {
             let v = line(w);
-            let near = lines.iter().copied().min_by(|a, b| (a - v).abs().total_cmp(&(b - v).abs()));
-            let Some(l) = near.filter(|l| (l - v).abs() <= SNAP) else { continue };
+            let near = lines
+                .iter()
+                .copied()
+                .min_by(|a, b| (a - v).abs().total_cmp(&(b - v).abs()));
+            let Some(l) = near.filter(|l| (l - v).abs() <= SNAP) else {
+                continue;
+            };
             n += usize::from((l - v).abs() > 1e-3);
             if axis == 0 {
                 (w.a.0, w.b.0) = (l, l);
@@ -316,7 +359,11 @@ fn snap_to_dims(walls: &mut [Wall], dims: &J, p: &mut Plan) {
             }
         }
         if n > 0 {
-            p.fix("ai.att.fix_dims", vec![("n", n.to_string()), ("axis", key.to_string())], format!("{n} walls moved to the printed {key} dimensions"));
+            p.fix(
+                "ai.att.fix_dims",
+                vec![("n", n.to_string()), ("axis", key.to_string())],
+                format!("{n} walls moved to the printed {key} dimensions"),
+            );
         }
     }
 }
@@ -372,7 +419,11 @@ fn joined(w: &Wall, o: &Wall, raw: &[Raw]) -> Option<Wall> {
     if gap > 0.05 && !cut {
         return None;
     }
-    Some(Wall { a: w.at(lo.min(0.0)), b: w.at(hi.max(len)), t: w.t })
+    Some(Wall {
+        a: w.at(lo.min(0.0)),
+        b: w.at(hi.max(len)),
+        t: w.t,
+    })
 }
 
 /// Slides each wall end along its own line to the wall it nearly meets; returns how many moved.
@@ -390,18 +441,29 @@ fn close_corners(walls: &mut [Wall]) -> usize {
                 }
                 let x = me.at(cross(sub(o.a, me.a), o.dir()) / den);
                 let (t, d) = (o.locate(x).0, dist(x, e));
-                if d <= CORNER && t >= -CORNER && t <= o.len() + CORNER && best.is_none_or(|b| d < b.0) {
+                if d <= CORNER
+                    && t >= -CORNER
+                    && t <= o.len() + CORNER
+                    && best.is_none_or(|b| d < b.0)
+                {
                     best = Some((d, x));
                 }
             }
             let q = best.map_or(e, |b| b.1);
             (mm(q.0), mm(q.1))
         };
-        let next = Wall { a: to(me.a), b: to(me.b), t: me.t };
+        let next = Wall {
+            a: to(me.a),
+            b: to(me.b),
+            t: me.t,
+        };
         if dot(sub(next.b, next.a), me.dir()) < MIN_WALL {
             continue;
         }
-        n += [(next.a, me.a), (next.b, me.b)].iter().filter(|(q, r)| dist(*q, *r) > 2e-3).count();
+        n += [(next.a, me.a), (next.b, me.b)]
+            .iter()
+            .filter(|(q, r)| dist(*q, *r) > 2e-3)
+            .count();
         *w = next;
     }
     n
@@ -409,16 +471,19 @@ fn close_corners(walls: &mut [Wall]) -> usize {
 
 /// Half the thickest wall standing at the end `e` of wall `i`: an opening keeps clear of it.
 fn clear_at(walls: &[Wall], i: usize, e: P2) -> f64 {
-    walls.iter().enumerate().filter(|(k, o)| *k != i && o.has(e)).map(|(_, o)| o.t / 2.0).fold(0.05, f64::max)
+    walls
+        .iter()
+        .enumerate()
+        .filter(|(k, o)| *k != i && o.has(e))
+        .map(|(_, o)| o.t / 2.0)
+        .fold(0.05, f64::max)
 }
 
 fn place_openings(p: &mut Plan, raw: &[Raw]) {
     let mut moved = 0;
     for r in raw {
         let what = if r.door { "door" } else { "window" };
-        let note = |reason: &str| {
-            json!({"what": what, "at": [cm(r.at.0), cm(r.at.1)], "width": cm(r.width), "reason": reason})
-        };
+        let note = |reason: &str| json!({"what": what, "at": [cm(r.at.0), cm(r.at.1)], "width": cm(r.width), "reason": reason});
         if !(0.3..=8.0).contains(&r.width) {
             p.check.push(note("width is not plausible"));
             continue;
@@ -429,7 +494,8 @@ fn place_openings(p: &mut Plan, raw: &[Raw]) {
             .enumerate()
             .filter_map(|(i, w)| {
                 let (t, d) = w.locate(r.at);
-                (d <= (w.t / 2.0 + 0.2).max(0.3) && t > -0.1 && t < w.len() + 0.1).then_some((i, t, d))
+                (d <= (w.t / 2.0 + 0.2).max(0.3) && t > -0.1 && t < w.len() + 0.1)
+                    .then_some((i, t, d))
             })
             .min_by(|a, b| a.2.total_cmp(&b.2));
         let Some((i, t, d)) = host else {
@@ -447,10 +513,16 @@ fn place_openings(p: &mut Plan, raw: &[Raw]) {
         let over = p
             .openings
             .iter()
-            .find(|o| o.wall == i && along.max(o.along) < (along + r.width).min(o.along + o.width) - 0.01)
+            .find(|o| {
+                o.wall == i && along.max(o.along) < (along + r.width).min(o.along + o.width) - 0.01
+            })
             .map(|o| o.door == r.door);
         if let Some(same) = over {
-            p.check.push(note(if same { "read twice" } else { "overlaps another opening" }));
+            p.check.push(note(if same {
+                "read twice"
+            } else {
+                "overlaps another opening"
+            }));
             continue;
         }
         moved += usize::from((along + r.width / 2.0 - t).hypot(d) > 0.01);
@@ -465,10 +537,19 @@ fn place_openings(p: &mut Plan, raw: &[Raw]) {
         if crossed {
             p.check.push(note("drafted, but a wall ends inside it"));
         }
-        p.openings.push(Opening { door: r.door, wall: i, along, width: r.width });
+        p.openings.push(Opening {
+            door: r.door,
+            wall: i,
+            along,
+            width: r.width,
+        });
     }
     if moved > 0 {
-        p.fix("ai.att.fix_openings", vec![("n", moved.to_string())], format!("{moved} openings moved onto their walls"));
+        p.fix(
+            "ai.att.fix_openings",
+            vec![("n", moved.to_string())],
+            format!("{moved} openings moved onto their walls"),
+        );
     }
 }
 
@@ -486,7 +567,12 @@ fn even_thickness(walls: &mut [Wall]) -> usize {
     }
     let total: f64 = weight.iter().map(|k| k.1).sum();
     let mut order: Vec<usize> = (0..weight.len()).collect();
-    order.sort_by(|&a, &b| weight[b].1.total_cmp(&weight[a].1).then(weight[a].0.total_cmp(&weight[b].0)));
+    order.sort_by(|&a, &b| {
+        weight[b]
+            .1
+            .total_cmp(&weight[a].1)
+            .then(weight[a].0.total_cmp(&weight[b].0))
+    });
     let mut to: Vec<Option<f64>> = vec![None; weight.len()];
     for &c in &order {
         if to[c].is_some() {
@@ -495,7 +581,8 @@ fn even_thickness(walls: &mut [Wall]) -> usize {
         to[c] = Some(weight[c].0);
         for &o in &order {
             let near = (weight[o].0 - weight[c].0).abs() <= EVEN_THICKNESS + 1e-9;
-            let both_big = weight[c].1 > OWN_TYPE_SHARE * total && weight[o].1 > OWN_TYPE_SHARE * total;
+            let both_big =
+                weight[c].1 > OWN_TYPE_SHARE * total && weight[o].1 > OWN_TYPE_SHARE * total;
             if to[o].is_none() && near && !both_big {
                 to[o] = Some(weight[c].0);
             }
@@ -504,7 +591,9 @@ fn even_thickness(walls: &mut [Wall]) -> usize {
     let mut moved = 0;
     for w in walls.iter_mut() {
         let t = (w.t * 1000.0).round() / 1000.0;
-        let Some(i) = weight.iter().position(|k| (k.0 - t).abs() < 1e-9) else { continue };
+        let Some(i) = weight.iter().position(|k| (k.0 - t).abs() < 1e-9) else {
+            continue;
+        };
         if let Some(new) = to[i].filter(|n| (n - w.t).abs() > 5e-4) {
             w.t = new;
             moved += 1;
@@ -532,7 +621,9 @@ fn is_room(r: &ddc_geom::rooms::Region) -> bool {
 }
 
 fn inside(r: &ddc_geom::rooms::Region) -> Option<P2> {
-    let rings: Vec<&[V2]> = std::iter::once(r.outer.as_slice()).chain(r.holes.iter().map(Vec::as_slice)).collect();
+    let rings: Vec<&[V2]> = std::iter::once(r.outer.as_slice())
+        .chain(r.holes.iter().map(Vec::as_slice))
+        .collect();
     interior_point(&rings).map(|q| (q.x, q.y))
 }
 
@@ -562,7 +653,12 @@ fn place_rooms(p: &mut Plan, labels: Vec<Label>) {
         };
         p.check.push(json!({"what": "room", "name": l.name, "at": [cm(l.at.0), cm(l.at.1)], "reason": reason}));
     }
-    p.spaces = rooms.iter().zip(&taken).filter(|(r, t)| !**t && is_room(r)).filter_map(|(r, _)| inside(r)).collect();
+    p.spaces = rooms
+        .iter()
+        .zip(&taken)
+        .filter(|(r, t)| !**t && is_room(r))
+        .filter_map(|(r, _)| inside(r))
+        .collect();
 }
 
 #[cfg(test)]
@@ -584,8 +680,12 @@ mod tests {
     #[test]
     fn lines_snap_to_printed_dimensions_and_corners_close() {
         let mut j = square();
-        j["walls"] = json!([[0.1, 0.02, 5.8, 0.02, 0.3], [6.08, 0.1, 6.08, 3.9, 0.3],
-            [6, 3.95, 0, 3.95, 0.3], [0, 4, 0, 0.2, 0.3]]);
+        j["walls"] = json!([
+            [0.1, 0.02, 5.8, 0.02, 0.3],
+            [6.08, 0.1, 6.08, 3.9, 0.3],
+            [6, 3.95, 0, 3.95, 0.3],
+            [0, 4, 0, 0.2, 0.3]
+        ]);
         j["dims"] = json!({"x": [[6000]], "y": [[4000]]});
         let p = repair(&j).unwrap();
         let mut ends: Vec<P2> = p.walls.iter().flat_map(|w| [w.a, w.b]).collect();
@@ -603,18 +703,34 @@ mod tests {
         let mut j = square();
         j["dims"] = json!({"x": [[5500]]});
         let p = repair(&j).unwrap();
-        assert!(p.check.iter().any(|c| c["what"] == "dimensions"), "{:?}", p.check);
+        assert!(
+            p.check.iter().any(|c| c["what"] == "dimensions"),
+            "{:?}",
+            p.check
+        );
         assert!(p.walls.iter().any(|w| w.a.0 == 6.0));
     }
 
     #[test]
     fn pieces_join_only_over_an_opening_and_doubles_go() {
         let mut j = square();
-        j["walls"] = json!([[0, 0, 2.5, 0, 0.3], [3.5, 0, 6, 0, 0.3], [6, 0, 6, 4, 0.3], [6, 4, 0, 4, 0.3],
-            [0, 4.05, 6, 4.05, 0.3], [0, 4, 0, 0, 0.3], [2, 0, 2, 1, 0.1], [2, 3, 2, 4, 0.1]]);
+        j["walls"] = json!([
+            [0, 0, 2.5, 0, 0.3],
+            [3.5, 0, 6, 0, 0.3],
+            [6, 0, 6, 4, 0.3],
+            [6, 4, 0, 4, 0.3],
+            [0, 4.05, 6, 4.05, 0.3],
+            [0, 4, 0, 0, 0.3],
+            [2, 0, 2, 1, 0.1],
+            [2, 3, 2, 4, 0.1]
+        ]);
         let p = repair(&j).unwrap();
         assert_eq!(p.walls.len(), 6, "{:?}", p.walls);
-        assert_eq!(p.walls.iter().filter(|w| w.t < 0.2).count(), 2, "a real gap stays open");
+        assert_eq!(
+            p.walls.iter().filter(|w| w.t < 0.2).count(),
+            2,
+            "a real gap stays open"
+        );
     }
 
     #[test]
@@ -624,8 +740,16 @@ mod tests {
         j["rooms"] = json!([["Room", 3, 2], ["Again", 2, 2], ["Out", 9, 9]]);
         let p = repair(&j).unwrap();
         assert_eq!(p.openings.iter().filter(|o| o.door).count(), 2);
-        let last = p.openings.iter().filter(|o| o.door).map(|o| o.along).fold(0.0, f64::max);
-        assert!((last - (6.0 - 0.15 - 0.9)).abs() < 1e-9, "clear of the corner wall: {last}");
+        let last = p
+            .openings
+            .iter()
+            .filter(|o| o.door)
+            .map(|o| o.along)
+            .fold(0.0, f64::max);
+        assert!(
+            (last - (6.0 - 0.15 - 0.9)).abs() < 1e-9,
+            "clear of the corner wall: {last}"
+        );
         assert_eq!(p.rooms.len(), 1);
         assert_eq!(p.check.len(), 4, "{:?}", p.check);
     }
@@ -633,7 +757,13 @@ mod tests {
     #[test]
     fn a_wavering_thickness_is_evened() {
         let mut j = square();
-        j["walls"] = json!([[0, 0, 6, 0, 0.3], [6, 0, 6, 4, 0.29], [6, 4, 0, 4, 0.3], [0, 4, 0, 0, 0.31], [3, 0, 3, 4, 0.1]]);
+        j["walls"] = json!([
+            [0, 0, 6, 0, 0.3],
+            [6, 0, 6, 4, 0.29],
+            [6, 4, 0, 4, 0.3],
+            [0, 4, 0, 0, 0.31],
+            [3, 0, 3, 4, 0.1]
+        ]);
         j["rooms"] = json!([["Left", 1.5, 2], ["Right", 4.5, 2]]);
         j["doors"] = json!([]);
         j["windows"] = json!([]);
@@ -641,21 +771,37 @@ mod tests {
         let mut t: Vec<f64> = p.walls.iter().map(|w| w.t).collect();
         t.sort_by(f64::total_cmp);
         assert_eq!(t, [0.1, 0.3, 0.3, 0.3, 0.3], "{:?}", p.walls);
-        assert!(p.fixed.iter().any(|f| f.starts_with("2 wall thicknesses evened")), "{:?}", p.fixed);
+        assert!(
+            p.fixed
+                .iter()
+                .any(|f| f.starts_with("2 wall thicknesses evened")),
+            "{:?}",
+            p.fixed
+        );
         assert!(p.check.is_empty(), "{:?}", p.check);
     }
 
     #[test]
     fn different_wall_types_stay_and_clusters_do_not_chain() {
         let thick = |ts: &[(f64, f64)]| {
-            let mut w: Vec<Wall> = ts.iter().map(|&(t, len)| Wall { a: (0.0, 0.0), b: (len, 0.0), t }).collect();
+            let mut w: Vec<Wall> = ts
+                .iter()
+                .map(|&(t, len)| Wall {
+                    a: (0.0, 0.0),
+                    b: (len, 0.0),
+                    t,
+                })
+                .collect();
             even_thickness(&mut w);
             w.iter().map(|w| w.t).collect::<Vec<_>>()
         };
         // 240 and 250 mm, both heavy: two real types
         assert_eq!(thick(&[(0.24, 10.0), (0.25, 10.0)]), [0.24, 0.25]);
         // 300 / 308 / 316: 316 is 16 mm from the heaviest, so it is not pulled along through 308
-        assert_eq!(thick(&[(0.3, 10.0), (0.308, 2.0), (0.316, 1.0)]), [0.3, 0.3, 0.316]);
+        assert_eq!(
+            thick(&[(0.3, 10.0), (0.308, 2.0), (0.316, 1.0)]),
+            [0.3, 0.3, 0.316]
+        );
         // a light reading next to a heavy type still joins it
         assert_eq!(thick(&[(0.3, 20.0), (0.29, 1.0)]), [0.3, 0.3]);
     }
@@ -663,8 +809,14 @@ mod tests {
     #[test]
     fn closed_spaces_without_a_label_are_found() {
         let mut j = square();
-        j["walls"] = json!([[0, 0, 6, 0, 0.3], [6, 0, 6, 4, 0.3], [6, 4, 0, 4, 0.3], [0, 4, 0, 0, 0.3], [3, 0, 3, 4, 0.1],
-            [4.5, 0, 4.5, 4, 0.1]]);
+        j["walls"] = json!([
+            [0, 0, 6, 0, 0.3],
+            [6, 0, 6, 4, 0.3],
+            [6, 4, 0, 4, 0.3],
+            [0, 4, 0, 0, 0.3],
+            [3, 0, 3, 4, 0.1],
+            [4.5, 0, 4.5, 4, 0.1]
+        ]);
         j["rooms"] = json!([["Left", 1.5, 2]]);
         j["doors"] = json!([]);
         j["windows"] = json!([]);
@@ -672,7 +824,11 @@ mod tests {
         assert_eq!(p.rooms.len(), 1);
         let ats: Vec<f64> = p.spaces.iter().map(|q| q.0).collect();
         assert_eq!(ats.len(), 2, "{ats:?}");
-        assert!(ats.iter().any(|x| (3.0..4.5).contains(x)) && ats.iter().any(|x| (4.5..6.0).contains(x)), "{ats:?}");
+        assert!(
+            ats.iter().any(|x| (3.0..4.5).contains(x))
+                && ats.iter().any(|x| (4.5..6.0).contains(x)),
+            "{ats:?}"
+        );
         assert!(p.check.is_empty(), "{:?}", p.check);
     }
 
@@ -682,6 +838,9 @@ mod tests {
         assert!(repair(&answer_json(t).unwrap()).is_err(), "no walls");
         assert!(answer_json("no plan").is_err());
         assert!(answer_json("{\"walls\": [[0, 0, 1").is_err());
-        assert!(repair(&json!({"walls": [[0, 0, 9600, 0, 300]]})).is_err(), "millimetres");
+        assert!(
+            repair(&json!({"walls": [[0, 0, 9600, 0, 300]]})).is_err(),
+            "millimetres"
+        );
     }
 }

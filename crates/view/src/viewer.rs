@@ -82,12 +82,17 @@ impl Viewer {
         for id in replaced {
             loaded.remove(&id);
         }
+        Ok((Self::from_parts(loaded.into_values().collect()), failed))
+    }
+
+    /// A view over parts the host has loaded itself.
+    pub fn from_parts(parts: Vec<Part>) -> Self {
         let mut view = Self {
-            parts: loaded.into_values().collect(),
+            parts,
             ..Self::default()
         };
         view.rebuild();
-        Ok((view, failed))
+        view
     }
 
     /// The visible geometry, coloured, without section fills.
@@ -103,12 +108,10 @@ impl Viewer {
     }
 
     /// What is under pixel (x, y) of a view of `size` pixels, inside the cut. On a section fill
-    /// the point lies on the cut face and `Hit::triangle` is `usize::MAX`.
+    /// the point lies on the cut face; `Hit::triangle` and `Hit::mesh` are `usize::MAX`.
     pub fn pick(&self, x: f32, y: f32, size: (u32, u32)) -> Option<Hit> {
         let (w, h) = (size.0.max(1) as f32, size.1.max(1) as f32);
-        let ray = self
-            .camera
-            .ray(2.0 * x / w - 1.0, 1.0 - 2.0 * y / h, w / h);
+        let ray = self.camera.ray(2.0 * x / w - 1.0, 1.0 - 2.0 * y / h, w / h);
         // start where the ray enters what the cut keeps
         let entry = self.cut.entry(&ray);
         let skip = entry.map_or(0.0, |t| (t - ddc_render::clip::tolerance(t)).max(0.0));
@@ -126,6 +129,7 @@ impl Viewer {
                 let tie = ddc_render::clip::tolerance(skip);
                 if hit.is_none_or(|h| fill.t <= h.t + tie) {
                     hit = Some(Hit {
+                        mesh: usize::MAX,
                         triangle: usize::MAX,
                         ..fill
                     });
@@ -139,7 +143,11 @@ impl Viewer {
 
     /// A click: Ctrl adds to the selection, Shift removes, otherwise replaces.
     pub fn select_at(&mut self, x: f32, y: f32, size: (u32, u32), ctrl: bool, shift: bool) {
-        let hit: Vec<ElementId> = self.pick(x, y, size).map(|h| h.element).into_iter().collect();
+        let hit: Vec<ElementId> = self
+            .pick(x, y, size)
+            .map(|h| h.element)
+            .into_iter()
+            .collect();
         self.selection = combine(&self.selection, &hit, ctrl, shift);
     }
 
@@ -229,9 +237,8 @@ impl Viewer {
                     }
                     let first = kept.positions.len() as u32;
                     kept.positions.extend(poly.iter().map(|p| p.to_array()));
-                    kept.triangles.extend(
-                        (2..poly.len() as u32).map(|k| [first, first + k - 1, first + k]),
-                    );
+                    kept.triangles
+                        .extend((2..poly.len() as u32).map(|k| [first, first + k - 1, first + k]));
                 }
                 if !kept.triangles.is_empty() {
                     out.push(kept);
@@ -330,16 +337,15 @@ impl Viewer {
         if cats.iter().all(|&c| c == 0) {
             cats.clear();
         }
-        self.scene = Scene::shared(meshes)
-            .with_instanced(groups)
-            .with_cats(cats);
+        self.scene = Scene::shared(meshes).with_instanced(groups).with_cats(cats);
     }
 
     /// The group without hidden placements, split by the colour given to them.
     fn visible(&self, group: &Instanced) -> Vec<Instanced> {
-        let touched = group.inst.iter().any(|i| {
-            self.hidden.contains(&i.element) || self.colors.contains_key(&i.element)
-        });
+        let touched = group
+            .inst
+            .iter()
+            .any(|i| self.hidden.contains(&i.element) || self.colors.contains_key(&i.element));
         if !touched {
             return vec![group.clone()];
         }
@@ -379,10 +385,10 @@ fn patch(source: &dyn SceneSource, infos: &[PartInfo], loaded: &mut BTreeMap<Par
         .filter(|p| !p.overview && !loaded.contains_key(&p.id))
         .map(|p| p.id)
         .collect();
-    let lost = |e: ElementId| {
-        source
-            .parts_of(e)
-            .is_ok_and(|parts| parts.iter().any(|p| missing.contains(p)))
+    // an element the source cannot place counts as lost: better coarse twice than a hole
+    let lost = |e: ElementId| match source.parts_of(e) {
+        Ok(parts) => parts.iter().any(|p| missing.contains(p)),
+        Err(_) => true,
     };
     let parent: BTreeMap<PartId, Option<PartId>> =
         infos.iter().map(|p| (p.id, p.stand_in)).collect();

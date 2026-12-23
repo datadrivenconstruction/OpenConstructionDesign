@@ -90,9 +90,10 @@ impl Divergence {
                     ("applied", &t(kind_key(*applied), &[])),
                 ],
             ),
-            Divergence::Value { key, col } => {
-                t("apply_verify.diff.value", &[("what", &what(key)), ("col", col)])
-            }
+            Divergence::Value { key, col } => t(
+                "apply_verify.diff.value",
+                &[("what", &what(key)), ("col", col)],
+            ),
             Divergence::Truncated => t("apply_verify.diff.truncated", &[]),
             Divergence::Beyond { shown } => {
                 t("apply_verify.diff.beyond", &[("n", &shown.to_string())])
@@ -263,7 +264,11 @@ impl Written {
 impl Write<'static> {
     /// A write of the app's own with nothing to check it against.
     pub fn plain(op: crate::editor::OpFn) -> Self {
-        Write { op, since: 0, check: Box::new(|_, _| Ok(())) }
+        Write {
+            op,
+            since: 0,
+            check: Box::new(|_, _| Ok(())),
+        }
     }
 }
 
@@ -279,12 +284,16 @@ impl Write<'_> {
         // a check that panics proves nothing: the write is kept known, so it can be taken back
         let verdict = wrote.wrote.is_ok().then(|| {
             // the write is in: a stop that comes now is too late
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ddc_geom::cancel::shielded(|| (self.check)(m, self.since))))
-                .unwrap_or_else(|p| {
-                    let why = crate::jobs::payload_text(p.as_ref());
-                    let why = why.split_whitespace().collect::<Vec<_>>().join(" ");
-                    Err(Divergence::Unreadable(format!("internal error in the apply check: {why}")))
-                })
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                ddc_geom::cancel::shielded(|| (self.check)(m, self.since))
+            }))
+            .unwrap_or_else(|p| {
+                let why = crate::jobs::payload_text(p.as_ref());
+                let why = why.split_whitespace().collect::<Vec<_>>().join(" ");
+                Err(Divergence::Unreadable(format!(
+                    "internal error in the apply check: {why}"
+                )))
+            })
         });
         Written { wrote, verdict }
     }
@@ -336,19 +345,30 @@ pub fn finish(
     let Written { wrote, mut verdict } = done;
     let mut found: Option<Divergence> = None;
     let since = w.since;
-    let res = exec::apply_end(ed, pending, w.op.clone(), wrote, &mut |ed: &mut Editor, top: i64| {
-        // a write that failed after its commit is checked here, on the model as it came back
-        let v = verdict.take().unwrap_or_else(|| (w.check)(&ed.model, since));
-        let Err(d) = v else {
-            return Ok(());
-        };
-        let mut msg = d.text(ru);
-        if let Err(e) = ed.take_back_ai(top) {
-            msg = format!("{msg} {}", crate::tr_lang(ru, "apply_verify.take_back_failed", &[("e", &e)]));
-        }
-        found = Some(d);
-        Err(AiError::Diverged(msg))
-    });
+    let res = exec::apply_end(
+        ed,
+        pending,
+        w.op.clone(),
+        wrote,
+        &mut |ed: &mut Editor, top: i64| {
+            // a write that failed after its commit is checked here, on the model as it came back
+            let v = verdict
+                .take()
+                .unwrap_or_else(|| (w.check)(&ed.model, since));
+            let Err(d) = v else {
+                return Ok(());
+            };
+            let mut msg = d.text(ru);
+            if let Err(e) = ed.take_back_ai(top) {
+                msg = format!(
+                    "{msg} {}",
+                    crate::tr_lang(ru, "apply_verify.take_back_failed", &[("e", &e)])
+                );
+            }
+            found = Some(d);
+            Err(AiError::Diverged(msg))
+        },
+    );
     if let (Some(d), Err(AiError::Diverged(msg))) = (&found, &res) {
         diverged(ed, d, msg, p, audit);
     }

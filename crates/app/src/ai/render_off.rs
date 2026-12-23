@@ -7,17 +7,17 @@
 use super::render_req::{self as rq, Legend, PlanReq, Render3d, Size, Target};
 use super::session::{encode_png, open_editor, view_rect};
 use crate::editor::{Editor, Sel};
-use crate::shell::EditorApp;
-use crate::units::Units;
 #[cfg(feature = "gui")]
 use crate::gfx;
+use crate::shell::EditorApp;
 use crate::shot;
+use crate::units::Units;
+use crate::RenderState;
 use ddc_ai::ImageData;
 use ddc_geom::v2;
 use ddc_render::glam::Vec3;
 use ddc_render::Aabb;
 use egui::{self, Align2, Color32, FontId};
-use crate::RenderState;
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -75,9 +75,14 @@ fn shared() -> Result<(u64, RenderState), String> {
                 });
                 let f = flag.clone();
                 // out of memory and the like fail the picture, never the assistant's thread
-                rs.device.on_uncaptured_error(Box::new(move |e| f.mark(format!("device error: {e}"))));
+                rs.device
+                    .on_uncaptured_error(Box::new(move |e| f.mark(format!("device error: {e}"))));
                 let gen = GEN.fetch_add(1, Ordering::Relaxed);
-                *s = Some(Shared { rs: rs.clone(), flag, gen });
+                *s = Some(Shared {
+                    rs: rs.clone(),
+                    flag,
+                    gen,
+                });
                 return Ok((gen, rs));
             }
             Err(e) => last = e,
@@ -104,7 +109,11 @@ fn take_device_error() -> Option<String> {
 /// The generation of the shared device, 0 when none is open.
 #[cfg(feature = "gui")]
 fn shared_gen() -> u64 {
-    SHARED.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map_or(0, |s| s.gen)
+    SHARED
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .as_ref()
+        .map_or(0, |s| s.gen)
 }
 
 pub struct Out {
@@ -185,7 +194,9 @@ fn copy_at(src: &Editor, units: Units) -> Result<(Editor, CopyFile), String> {
         ddc_model::process_id(),
         COPY_SEQ.fetch_add(1, Ordering::Relaxed)
     )));
-    let copied = src.model.backup_to_while(&file.0, &mut || !ddc_geom::cancel::requested());
+    let copied = src
+        .model
+        .backup_to_while(&file.0, &mut || !ddc_geom::cancel::requested());
     stop()?;
     copied.map_err(|e| e.to_string())?;
     let ed = open_editor(&file.0, units).map_err(|e| format!("{e:?}"))?;
@@ -205,7 +216,11 @@ impl Shots {
         let rs = gpu()?;
         let (ed, file) = copy_at(src, units)?;
         let app = app_for(ed, &rs);
-        Ok(Shots { rs, app, _file: file })
+        Ok(Shots {
+            rs,
+            app,
+            _file: file,
+        })
     }
 
     pub fn view3d(&mut self, req: &Render3d) -> Result<View3dOut, String> {
@@ -300,19 +315,23 @@ fn capture_clean(
     let _marks = super::ui::point_marks::hide();
     let stop = || ddc_geom::cancel::check().map_err(|e| e.to_string());
     stop()?;
-    let canvas = |app: &mut EditorApp, dim: (u32, u32), frames: usize, step: &mut dyn FnMut(&mut EditorApp, &egui::Context, usize, egui::Rect)| {
-        let ctx = egui::Context::default();
-        let mut seen = None;
-        let px = shot::frame(rs, &ctx, dim, 1.0, frames, None, |c, i| {
-            app.ui(c, Some(rs));
-            // below the strip of view and assistant tabs: the picture is the view alone
-            if let Some(r) = view_rect().map(crate::report_shot::below_tabs) {
-                step(app, c, i, r);
-                seen = Some(r);
-            }
-        });
-        (px, seen)
-    };
+    let canvas =
+        |app: &mut EditorApp,
+         dim: (u32, u32),
+         frames: usize,
+         step: &mut dyn FnMut(&mut EditorApp, &egui::Context, usize, egui::Rect)| {
+            let ctx = egui::Context::default();
+            let mut seen = None;
+            let px = shot::frame(rs, &ctx, dim, 1.0, frames, None, |c, i| {
+                app.ui(c, Some(rs));
+                // below the strip of view and assistant tabs: the picture is the view alone
+                if let Some(r) = view_rect().map(crate::report_shot::below_tabs) {
+                    step(app, c, i, r);
+                    seen = Some(r);
+                }
+            });
+            (px, seen)
+        };
     let big = (want.0 + PAD.0, want.1 + PAD.1);
     let (_, probe) = canvas(app, big, 3, &mut |_, _, _, _| {});
     stop()?;
@@ -325,7 +344,9 @@ fn capture_clean(
     let (mut px, mut seen) = canvas(app, dim, 8, &mut step);
     // panels need not keep their width when the window shrinks: correct until the canvas is `want`
     for _ in 0..4 {
-        let Some(off) = seen.and_then(|r| canvas_off(r, want)) else { break };
+        let Some(off) = seen.and_then(|r| canvas_off(r, want)) else {
+            break;
+        };
         stop()?;
         dim = (shifted(dim.0, off.0), shifted(dim.1, off.1));
         (px, seen) = canvas(app, dim, 8, &mut step);
@@ -379,7 +400,7 @@ fn badge(ctx: &egui::Context, at: egui::Pos2, label: &str) {
         Align2::CENTER_CENTER,
         label,
         FontId::proportional(11.0), // design-lint: data
-        Color32::WHITE, // design-lint: data
+        Color32::WHITE,             // design-lint: data
     );
 }
 
@@ -434,9 +455,16 @@ pub fn plan(src: &Editor, units: Units, req: &PlanReq) -> Result<PlanOut, String
 }
 
 /// `plan` with the pictures `place_underlay` put under the plan; those of other levels are left out.
-pub fn plan_with(src: &Editor, units: Units, req: &PlanReq, placed: &[Arc<super::place_underlay::Placed>]) -> Result<PlanOut, String> {
+pub fn plan_with(
+    src: &Editor,
+    units: Units,
+    req: &PlanReq,
+    placed: &[Arc<super::place_underlay::Placed>],
+) -> Result<PlanOut, String> {
     let mut s = Shots::open(src, units)?;
-    plan_on(&s.rs, &mut s.app, req.level, req.region, placed, |_| req.scale)
+    plan_on(&s.rs, &mut s.app, req.level, req.region, placed, |_| {
+        req.scale
+    })
 }
 
 /// The plan area drawn without an explicit region: the walls of the editor's current level (set
@@ -452,7 +480,9 @@ pub fn plan_region(ed: &Editor, level: i64) -> Result<[f64; 4], String> {
         }
     }
     if pts.is_empty() {
-        return Err("nothing to draw on this level: no element has a body; pass an explicit region".into());
+        return Err(
+            "nothing to draw on this level: no element has a body; pass an explicit region".into(),
+        );
     }
     let f = |g: fn(f64, f64) -> f64, k: fn(&ddc_geom::V2) -> f64, init| {
         pts.iter().map(k).fold(init, |a, b| g(a, b))
@@ -481,18 +511,33 @@ fn plan_on(
         Some(r) => r,
         None if ed.walls.is_empty() && !placed.is_empty() => {
             // no walls: the pictures placed under the plan frame the view, with any element bodies
-            let b = placed.iter().filter_map(|p| p.underlay.bbox()).reduce(|a, b| {
-                ((a.0 .0.min(b.0 .0), a.0 .1.min(b.0 .1)), (a.1 .0.max(b.1 .0), a.1 .1.max(b.1 .1)))
-            });
+            let b = placed
+                .iter()
+                .filter_map(|p| p.underlay.bbox())
+                .reduce(|a, b| {
+                    (
+                        (a.0 .0.min(b.0 .0), a.0 .1.min(b.0 .1)),
+                        (a.1 .0.max(b.1 .0), a.1 .1.max(b.1 .1)),
+                    )
+                });
             match (b, plan_region(ed, level)) {
-                (Some((lo, hi)), Ok(r)) => [r[0].min(lo.0 - 1.0), r[1].min(lo.1 - 1.0), r[2].max(hi.0 + 1.0), r[3].max(hi.1 + 1.0)],
+                (Some((lo, hi)), Ok(r)) => [
+                    r[0].min(lo.0 - 1.0),
+                    r[1].min(lo.1 - 1.0),
+                    r[2].max(hi.0 + 1.0),
+                    r[3].max(hi.1 + 1.0),
+                ],
                 (Some((lo, hi)), Err(_)) => [lo.0, lo.1, hi.0, hi.1],
                 (None, r) => r?,
             }
         }
         None => plan_region(ed, level)?,
     };
-    let size = rq::plan_size(region[2] - region[0], region[3] - region[1], scale_of(&region));
+    let size = rq::plan_size(
+        region[2] - region[0],
+        region[3] - region[1],
+        scale_of(&region),
+    );
     let (cx, cy) = ((region[0] + region[2]) / 2.0, (region[1] + region[3]) / 2.0);
     let items = ed
         .walls
@@ -517,7 +562,15 @@ fn plan_on(
     // the pictures are underlays of the offscreen app for this one capture
     let kept = app.plan.drawings.list.len();
     for p in &placed {
-        app.plan.drawings.add_underlay(p.underlay.clone(), 1.0, &p.name, None, level, crate::drawing::Origin::AsIs, v2(0.0, 0.0));
+        app.plan.drawings.add_underlay(
+            p.underlay.clone(),
+            1.0,
+            &p.name,
+            None,
+            level,
+            crate::drawing::Origin::AsIs,
+            v2(0.0, 0.0),
+        );
     }
     let shot = capture(rs, app, (size.w, size.h), |app, ctx, _, r| {
         app.plan.center = v2(cx, cy);
@@ -597,9 +650,18 @@ fn view3d_on(rs: &RenderState, app: &mut EditorApp, req: &Render3d) -> Result<Vi
         ));
     }
     for key in refs.iter().flatten() {
-        let Some(id) = key.strip_prefix("comp:").and_then(|s| s.parse::<i64>().ok()) else { continue };
-        let Ok(q) = ed.model.component_quantities(id) else { continue };
-        let [a, z] = q.bbox.map(|p| Vec3::new(p.0 as f32, p.1 as f32, p.2 as f32));
+        let Some(id) = key
+            .strip_prefix("comp:")
+            .and_then(|s| s.parse::<i64>().ok())
+        else {
+            continue;
+        };
+        let Ok(q) = ed.model.component_quantities(id) else {
+            continue;
+        };
+        let [a, z] = q
+            .bbox
+            .map(|p| Vec3::new(p.0 as f32, p.1 as f32, p.2 as f32));
         let b = Aabb { min: a, max: z };
         target = Some(target.map_or(b, |t| union(t, b)));
         let at = [0, 1, 2].map(|k| (a[k] + z[k]) as f64 / 2.0);
@@ -609,18 +671,26 @@ fn view3d_on(rs: &RenderState, app: &mut EditorApp, req: &Render3d) -> Result<Vi
     if let Ok(sp) = super::qspatial::space_of(ed) {
         let have: Vec<String> = items.iter().map(|i| i.0.clone()).collect();
         for (key, cat, lo, hi) in frame_els(&sp.els, refs.as_deref(), &have) {
-            let b = Aabb { min: Vec3::new(lo[0] as f32, lo[1] as f32, lo[2] as f32), max: Vec3::new(hi[0] as f32, hi[1] as f32, hi[2] as f32) };
+            let b = Aabb {
+                min: Vec3::new(lo[0] as f32, lo[1] as f32, lo[2] as f32),
+                max: Vec3::new(hi[0] as f32, hi[1] as f32, hi[2] as f32),
+            };
             target = Some(target.map_or(b, |t| union(t, b)));
             if refs.is_some() {
-                items.push((key, cat.to_string(), [0, 1, 2].map(|k| (lo[k] + hi[k]) / 2.0)));
+                items.push((
+                    key,
+                    cat.to_string(),
+                    [0, 1, 2].map(|k| (lo[k] + hi[k]) / 2.0),
+                ));
             }
         }
     }
     if let Some(r) = &refs {
-        if let Some(bad) = r
-            .iter()
-            .find(|k| !items.iter().any(|i: &(String, String, [f64; 3])| &i.0 == *k))
-        {
+        if let Some(bad) = r.iter().find(|k| {
+            !items
+                .iter()
+                .any(|i: &(String, String, [f64; 3])| &i.0 == *k)
+        }) {
             return Err(format!(
                 "cannot frame {bad}: it has no 3D body in the model or the draft (all frames the whole model)"
             ));
@@ -640,10 +710,10 @@ fn view3d_on(rs: &RenderState, app: &mut EditorApp, req: &Render3d) -> Result<Vi
         if let Some(b) = b {
             app.view.camera = rq::camera_for(&req, &b, (r.width() as u32, r.height() as u32));
             for m in &marks {
-                let n = app
-                    .view
-                    .camera
-                    .project(Vec3::new(m.at[0] as f32, m.at[1] as f32, m.at[2] as f32), aspect);
+                let n = app.view.camera.project(
+                    Vec3::new(m.at[0] as f32, m.at[1] as f32, m.at[2] as f32),
+                    aspect,
+                );
                 if n.x.abs() <= 1.0 && n.y.abs() <= 1.0 {
                     let at = egui::pos2(
                         r.min.x + (n.x + 1.0) / 2.0 * r.width(),
@@ -799,10 +869,20 @@ mod tests {
             return;
         }
         let before = shared_gen();
-        SHARED.lock().unwrap().as_ref().unwrap().flag.mark("device error: Not enough memory left".into());
+        SHARED
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .flag
+            .mark("device error: Not enough memory left".into());
         assert!(take_device_error().is_some_and(|e| e.contains("memory")));
         let ed = scene();
-        let r = view3d(&ed, Units::default(), &parse_3d(&json!({"max_px": 160})).unwrap());
+        let r = view3d(
+            &ed,
+            Units::default(),
+            &parse_3d(&json!({"max_px": 160})).unwrap(),
+        );
         assert!(r.is_ok(), "{:?}", r.err());
         assert_ne!(shared_gen(), before);
     }
@@ -821,7 +901,10 @@ mod tests {
             let mine = format!("ddc_render_{}_{at}.db", std::process::id());
             // other tests copy too: only this thread's first name is looked for
             if n > 1 && COPY_SEQ.load(Ordering::Relaxed) == at + 1 {
-                assert!(!std::env::temp_dir().join(&mine).exists(), "{mine} left behind");
+                assert!(
+                    !std::env::temp_dir().join(&mine).exists(),
+                    "{mine} left behind"
+                );
             }
         }
         assert!(copy_of(&ed, Units::default()).is_ok());
@@ -841,11 +924,21 @@ mod tests {
         let shared = s.plan_fit(level, 200).unwrap();
         s.view3d(&r).unwrap();
         assert_eq!(copies_made(), before + 1);
-        let req = PlanReq { level, region: None, scale: shared.size.scale };
+        let req = PlanReq {
+            level,
+            region: None,
+            scale: shared.size.scale,
+        };
         let alone = plan(&ed, Units::default(), &req).unwrap();
         assert_eq!(copies_made(), before + 2);
-        assert_eq!((shared.out.image.width, shared.out.image.height), (alone.out.image.width, alone.out.image.height));
-        assert!(shared.out.image.bytes == alone.out.image.bytes, "a plan after a 3D view is the plan itself");
+        assert_eq!(
+            (shared.out.image.width, shared.out.image.height),
+            (alone.out.image.width, alone.out.image.height)
+        );
+        assert!(
+            shared.out.image.bytes == alone.out.image.bytes,
+            "a plan after a 3D view is the plan itself"
+        );
     }
 
     #[test]
@@ -862,14 +955,21 @@ mod tests {
         assert!(img.width <= MAX_SIDE && img.height <= MAX_SIDE);
         assert!(img.width as u64 * img.height as u64 <= MAX_PIXELS);
         assert!(!r.out.legend.is_empty());
-        assert!(r.out.legend.iter().all(|l| l.reference.starts_with("wall:")));
+        assert!(r
+            .out
+            .legend
+            .iter()
+            .all(|l| l.reference.starts_with("wall:")));
         assert!(r.size.scale > 0.0);
     }
 
     /// Share of strongly red pixels of a PNG.
     fn red_share(png: &[u8]) -> f64 {
         let (w, h, px) = crate::mat_tex::decode_image(png).expect("the plan is a picture");
-        let red = px.chunks_exact(4).filter(|p| p[0] > 200 && p[1] < 60 && p[2] < 60).count();
+        let red = px
+            .chunks_exact(4)
+            .filter(|p| p[0] > 200 && p[1] < 60 && p[2] < 60)
+            .count();
         red as f64 / f64::from(w * h)
     }
 
@@ -890,14 +990,44 @@ mod tests {
         let red: Vec<u8> = (0..64).flat_map(|_| [255, 0, 0, 255]).collect();
         to.write_image_data(&red).unwrap();
         to.finish().unwrap();
-        let u = raster_underlay("scan.png", Arc::new(file), corners((8, 8), 50.0, 0.0, (4.0, 4.0), (0.0, 0.0)));
-        let on = |level| vec![Arc::new(Placed { name: "scan.png".into(), level, underlay: u.clone() })];
+        let u = raster_underlay(
+            "scan.png",
+            Arc::new(file),
+            corners((8, 8), 50.0, 0.0, (4.0, 4.0), (0.0, 0.0)),
+        );
+        let on = |level| {
+            vec![Arc::new(Placed {
+                name: "scan.png".into(),
+                level,
+                underlay: u.clone(),
+            })]
+        };
         let plain = plan(&ed, Units::default(), &req).unwrap().out.image.bytes;
-        let over = plan_with(&ed, Units::default(), &req, &on(levels[0].0)).unwrap().out.image.bytes;
-        let other = plan_with(&ed, Units::default(), &req, &on(levels[0].0 + 1000)).unwrap().out.image.bytes;
-        assert!(red_share(&plain) < 0.01, "no scan, no red: {}", red_share(&plain));
-        assert!(red_share(&over) > 0.5, "the scan fills the plan: {}", red_share(&over));
-        assert!(red_share(&other) < 0.01, "a scan of another level is not drawn: {}", red_share(&other));
+        let over = plan_with(&ed, Units::default(), &req, &on(levels[0].0))
+            .unwrap()
+            .out
+            .image
+            .bytes;
+        let other = plan_with(&ed, Units::default(), &req, &on(levels[0].0 + 1000))
+            .unwrap()
+            .out
+            .image
+            .bytes;
+        assert!(
+            red_share(&plain) < 0.01,
+            "no scan, no red: {}",
+            red_share(&plain)
+        );
+        assert!(
+            red_share(&over) > 0.5,
+            "the scan fills the plan: {}",
+            red_share(&over)
+        );
+        assert!(
+            red_share(&other) < 0.01,
+            "a scan of another level is not drawn: {}",
+            red_share(&other)
+        );
     }
 
     #[test]
@@ -920,12 +1050,18 @@ mod tests {
         }
         let ed = scene();
         let id = ed.walls[0].id;
-        for a in [json!({"max_px": 320}), json!({"target": {"refs": [format!("wall:{id}")]}, "max_px": 320})] {
+        for a in [
+            json!({"max_px": 320}),
+            json!({"target": {"refs": [format!("wall:{id}")]}, "max_px": 320}),
+        ] {
             let r = view3d(&ed, Units::default(), &parse_3d(&a).unwrap()).unwrap();
             assert!(r.out.image.width > 0 && r.out.image.width <= 320);
         }
         let bad = parse_3d(&json!({"target": {"refs": ["door:1"]}})).unwrap();
-        assert!(view3d(&ed, Units::default(), &bad).err().expect("bad ref must fail").contains("door:1"));
+        assert!(view3d(&ed, Units::default(), &bad)
+            .err()
+            .expect("bad ref must fail")
+            .contains("door:1"));
     }
 
     // the window dropped to one sample (recovery rung, weak adapter) while the offscreen pass keeps 4
@@ -938,7 +1074,11 @@ mod tests {
         let was = crate::gfx::window_samples();
         crate::gfx::set_window_samples(1);
         let ed = scene();
-        let r = view3d(&ed, Units::default(), &parse_3d(&json!({"camera": {"preset": "iso"}, "max_px": 320})).unwrap());
+        let r = view3d(
+            &ed,
+            Units::default(),
+            &parse_3d(&json!({"camera": {"preset": "iso"}, "max_px": 320})).unwrap(),
+        );
         crate::gfx::set_window_samples(was);
         let r = r.expect("render_3d must not fail on a sample count mismatch");
         assert!(r.out.image.bytes.starts_with(&[0x89, b'P', b'N', b'G']));
@@ -947,18 +1087,33 @@ mod tests {
 
 #[cfg(test)]
 mod frame_tests {
-    use super::*;
     use super::super::qspatial::El;
+    use super::*;
 
     fn el(cat: &'static str, id: i64, level: i64, z: f64) -> El {
-        El { cat, id, level, lo: [0.0, 0.0, z], hi: [1.0, 1.0, z + 3.0], axis: None }
+        El {
+            cat,
+            id,
+            level,
+            lo: [0.0, 0.0, z],
+            hi: [1.0, 1.0, z + 3.0],
+            axis: None,
+        }
     }
 
     #[test]
     fn a_render_frames_every_level_and_the_asked_glazing() {
-        let els = [el("wall", 1, 1, 0.0), el("curtain", 7, 2, 3.0), el("floor", 9, 3, 6.0)];
+        let els = [
+            el("wall", 1, 1, 0.0),
+            el("curtain", 7, 2, 3.0),
+            el("floor", 9, 3, 6.0),
+        ];
         let all = frame_els(&els, None, &["wall:1".to_string()]);
-        assert_eq!(all.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["curtain:7", "floor:9"], "upper levels frame too");
+        assert_eq!(
+            all.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
+            ["curtain:7", "floor:9"],
+            "upper levels frame too"
+        );
         let asked = ["curtain:7".to_string()];
         let one = frame_els(&els, Some(&asked), &[]);
         assert_eq!((one.len(), one[0].1, one[0].3[2]), (1, "curtain", 6.0));

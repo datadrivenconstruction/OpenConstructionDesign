@@ -240,8 +240,7 @@ fn round_facet(
         let dot = normals[j].dot(n).abs();
         dot > cos && dot <= 1.0 - 1e-5
     };
-    let bent_edge =
-        |a: usize, b: usize| edges[&(a.min(b), a.max(b))].iter().any(|&j| gentle(j));
+    let bent_edge = |a: usize, b: usize| edges[&(a.min(b), a.max(b))].iter().any(|&j| gentle(j));
     let mut bent: Vec<DVec3> = vec![];
     let mut own = None;
     for &i in region {

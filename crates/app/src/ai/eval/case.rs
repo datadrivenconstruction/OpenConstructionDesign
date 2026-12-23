@@ -149,7 +149,9 @@ pub(super) fn to_json(item: &toml_edit::Item) -> J {
             Value::Boolean(b) => J::from(*b.value()),
             Value::Datetime(d) => J::from(d.value().to_string()),
             Value::Array(a) => J::Array(a.iter().map(val).collect()),
-            Value::InlineTable(t) => J::Object(t.iter().map(|(k, v)| (k.to_string(), val(v))).collect()),
+            Value::InlineTable(t) => {
+                J::Object(t.iter().map(|(k, v)| (k.to_string(), val(v))).collect())
+            }
         }
     }
     match item {
@@ -180,7 +182,15 @@ impl Case {
     pub fn to_toml(&self) -> String {
         let mut s = String::new();
         let q = |t: &str| J::from(t).to_string();
-        s += &format!("id = {}\ntier = {}\ngroup = {}\ntitle = {}\nlang = {}\nbase = {}\n", q(&self.id), q(&self.tier), q(&self.group), q(&self.title), q(&self.lang), q(&self.base));
+        s += &format!(
+            "id = {}\ntier = {}\ngroup = {}\ntitle = {}\nlang = {}\nbase = {}\n",
+            q(&self.id),
+            q(&self.tier),
+            q(&self.group),
+            q(&self.title),
+            q(&self.lang),
+            q(&self.base)
+        );
         for t in &self.turns {
             s += &format!("\n[[turn]]\nsay = {}\n", q(&t.say));
         }
@@ -193,26 +203,53 @@ impl Case {
         let num = |v: Option<f64>, k: &str| v.map(|v| format!("{k} = {v:?}\n")).unwrap_or_default();
         for (table, list) in [("count", &self.oracle.count), ("grow", &self.oracle.grow)] {
             for c in list {
-                s += &format!("\n[[oracle.{table}]]\nspec = {}\n{}{}", q(&c.spec), num(c.min, "min"), num(c.max, "max"));
+                s += &format!(
+                    "\n[[oracle.{table}]]\nspec = {}\n{}{}",
+                    q(&c.spec),
+                    num(c.min, "min"),
+                    num(c.max, "max")
+                );
             }
         }
         for c in &self.oracle.query {
-            s += &format!("
+            s += &format!(
+                "
 [[oracle.query]]
 q = {}
-{}{}", q(&c.q), num(c.min, "min"), num(c.max, "max"));
+{}{}",
+                q(&c.q),
+                num(c.min, "min"),
+                num(c.max, "max")
+            );
         }
         for c in &self.oracle.qty {
-            let lv = c.level.map(|l| format!("level = {l}
-")).unwrap_or_default();
-            s += &format!("
+            let lv = c
+                .level
+                .map(|l| {
+                    format!(
+                        "level = {l}
+"
+                    )
+                })
+                .unwrap_or_default();
+            s += &format!(
+                "
 [[oracle.qty]]
 key = {}
 {lv}value = {:?}
-{}", q(&c.key), c.value, num(c.tol, "tol"));
+{}",
+                q(&c.key),
+                c.value,
+                num(c.tol, "tol")
+            );
         }
         for c in &self.oracle.receipt {
-            s += &format!("\n[[oracle.receipt]]\nfield = {}\n{}{}", q(&c.field), num(c.min, "min"), num(c.max, "max"));
+            s += &format!(
+                "\n[[oracle.receipt]]\nfield = {}\n{}{}",
+                q(&c.field),
+                num(c.min, "min"),
+                num(c.max, "max")
+            );
         }
         for g in &self.oracle.geom {
             s += &format!("\n[[oracle.geom]]\nkind = {}\n", q(&g.kind));
@@ -221,10 +258,20 @@ key = {}
             }
         }
         for t in &self.oracle.text {
-            s += &format!("\n[[oracle.text]]\nname = {}\nre = {}\n", q(&t.name), q(&t.re));
+            s += &format!(
+                "\n[[oracle.text]]\nname = {}\nre = {}\n",
+                q(&t.name),
+                q(&t.re)
+            );
         }
         for c in &self.oracle.claim {
-            s += &format!("\n[[oracle.claim]]\nname = {}\nsay = {}\nhave = {}\nmin = {:?}\n", q(&c.name), q(&c.say), q(&c.have), c.min);
+            s += &format!(
+                "\n[[oracle.claim]]\nname = {}\nsay = {}\nhave = {}\nmin = {:?}\n",
+                q(&c.name),
+                q(&c.say),
+                q(&c.have),
+                c.min
+            );
         }
         if let Some(i) = &self.oracle.ifc {
             s += "\n[oracle.ifc.classes_min]\n";
@@ -247,7 +294,10 @@ pub fn load_dir(dir: &Path) -> Result<Vec<Case>, String> {
         .filter(|p| p.extension().is_some_and(|x| x == "toml"))
         .collect();
     files.sort();
-    let cases = files.iter().map(|p| Case::load(p)).collect::<Result<Vec<_>, _>>()?;
+    let cases = files
+        .iter()
+        .map(|p| Case::load(p))
+        .collect::<Result<Vec<_>, _>>()?;
     Ok(ordered(cases))
 }
 

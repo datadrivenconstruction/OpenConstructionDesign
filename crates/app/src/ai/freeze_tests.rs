@@ -69,7 +69,9 @@ fn env_of(groups: Vec<Vec<Op>>) -> Envelope {
 }
 
 fn wall_refs(ids: &[i64]) -> Vec<Ref> {
-    ids.iter().map(|&id| Ref::Id { cat: Cat::Wall, id }).collect()
+    ids.iter()
+        .map(|&id| Ref::Id { cat: Cat::Wall, id })
+        .collect()
 }
 
 fn frozen_refs(env: &Envelope) -> Vec<Ref> {
@@ -88,13 +90,20 @@ fn envelope_filter_target_applies_frozen_refs() {
     let j0 = ed.model.journal_len().unwrap();
     let env = env_of(vec![vec![set_height(filter("walls"), 5.0)]]);
     let f = freeze(&ed, None, &env).unwrap();
-    assert_eq!(frozen_refs(&f), wall_refs(&ids), "sorted ids of every match");
+    assert_eq!(
+        frozen_refs(&f),
+        wall_refs(&ids),
+        "sorted ids of every match"
+    );
     ed.run_ops(env).unwrap();
     assert!(ids.iter().all(|&id| (height(&ed, id) - 5.0).abs() < 1e-9));
     assert_eq!(ed.model.journal_len().unwrap(), j0 + 1, "one journal entry");
     let h1 = ed.model.content_hash().unwrap();
     ed.undo();
-    assert!(ids.iter().all(|&id| (height(&ed, id) - 3.0).abs() < 1e-9), "one undo step");
+    assert!(
+        ids.iter().all(|&id| (height(&ed, id) - 3.0).abs() < 1e-9),
+        "one undo step"
+    );
     ed.redo();
     assert_eq!(ed.model.content_hash().unwrap(), h1);
 }
@@ -102,23 +111,34 @@ fn envelope_filter_target_applies_frozen_refs() {
 #[test]
 fn filter_matching_nothing_refused_model_unchanged() {
     let (mut ed, _) = walls(1);
-    let (h0, j0) = (ed.model.content_hash().unwrap(), ed.model.journal_len().unwrap());
+    let (h0, j0) = (
+        ed.model.content_hash().unwrap(),
+        ed.model.journal_len().unwrap(),
+    );
     let env = env_of(vec![vec![set_height(filter("doors"), 5.0)]]);
     let r = freeze(&ed, None, &env).unwrap_err();
     assert_eq!(r.code, Code::NotFound);
     assert_eq!(r.path, "/groups/0/ops/0/target");
-    assert!(r.got.as_deref().unwrap_or("").contains("doors"), "names the query: {r}");
+    assert!(
+        r.got.as_deref().unwrap_or("").contains("doors"),
+        "names the query: {r}"
+    );
     let e = ed.run_ops(env).unwrap_err();
     assert!(e.to_string().contains("doors"), "{e}");
     assert_eq!(ed.model.content_hash().unwrap(), h0);
     assert_eq!(ed.model.journal_len().unwrap(), j0);
-    assert!(ed.preview_ops(env_of(vec![vec![set_height(filter("doors"), 5.0)]])).is_err());
+    assert!(ed
+        .preview_ops(env_of(vec![vec![set_height(filter("doors"), 5.0)]]))
+        .is_err());
 }
 
 #[test]
 fn no_partial_apply_when_a_later_group_fails() {
     let (mut ed, ids) = walls(2);
-    let (h0, j0) = (ed.model.content_hash().unwrap(), ed.model.journal_len().unwrap());
+    let (h0, j0) = (
+        ed.model.content_hash().unwrap(),
+        ed.model.journal_len().unwrap(),
+    );
     // the first group resolves, the second matches nothing: nothing runs
     let empty = env_of(vec![
         vec![set_height(filter("walls"), 5.0)],
@@ -128,7 +148,12 @@ fn no_partial_apply_when_a_later_group_fails() {
     // both resolve, the executor refuses the second (gone id): the first is rolled back too
     let gone = env_of(vec![
         vec![set_height(filter("walls"), 5.0)],
-        vec![set_height(Targets::Refs { refs: wall_refs(&[9_999_999]) }, 2.0)],
+        vec![set_height(
+            Targets::Refs {
+                refs: wall_refs(&[9_999_999]),
+            },
+            2.0,
+        )],
     ]);
     assert!(ed.run_ops(gone).is_err());
     assert_eq!(ed.model.content_hash().unwrap(), h0);
@@ -139,27 +164,42 @@ fn no_partial_apply_when_a_later_group_fails() {
 #[test]
 fn redo_replays_frozen_filter_ids() {
     let (mut ed, ids) = walls(2);
-    ed.run_ops(env_of(vec![vec![set_height(filter("walls"), 5.0)]])).unwrap();
+    ed.run_ops(env_of(vec![vec![set_height(filter("walls"), 5.0)]]))
+        .unwrap();
     ed.undo();
     // a wall that appears under the redo entry must not be picked up by the replay
     let late = add_walls(&mut ed, 1, 20.0)[0];
     ed.redo();
     assert!(ids.iter().all(|&id| (height(&ed, id) - 5.0).abs() < 1e-9));
-    assert!((height(&ed, late) - 3.0).abs() < 1e-9, "redo ran the frozen ids, not the filter");
+    assert!(
+        (height(&ed, late) - 3.0).abs() < 1e-9,
+        "redo ran the frozen ids, not the filter"
+    );
 }
 
 #[test]
 fn preview_freezes_and_a_changed_model_refuses_apply() {
     let (mut ed, ids) = walls(2);
-    let p = ed.preview_ops(env_of(vec![vec![set_height(filter("walls"), 5.0)]])).unwrap();
-    assert_eq!(frozen_refs(&p.env), wall_refs(&ids), "the preview holds the refs it showed");
+    let p = ed
+        .preview_ops(env_of(vec![vec![set_height(filter("walls"), 5.0)]]))
+        .unwrap();
+    assert_eq!(
+        frozen_refs(&p.env),
+        wall_refs(&ids),
+        "the preview holds the refs it showed"
+    );
     let late = add_walls(&mut ed, 1, 20.0)[0];
     let h = ed.model.content_hash().unwrap();
-    assert!(ed.apply_preview(p).is_err(), "the model moved since the preview");
+    assert!(
+        ed.apply_preview(p).is_err(),
+        "the model moved since the preview"
+    );
     assert_eq!(ed.model.content_hash().unwrap(), h);
     assert!((height(&ed, late) - 3.0).abs() < 1e-9);
     // unchanged model: Apply writes exactly the previewed ids
-    let p = ed.preview_ops(env_of(vec![vec![set_height(filter("walls"), 5.0)]])).unwrap();
+    let p = ed
+        .preview_ops(env_of(vec![vec![set_height(filter("walls"), 5.0)]]))
+        .unwrap();
     let mut all = ids.clone();
     all.push(late);
     assert_eq!(frozen_refs(&p.env), wall_refs(&all));
@@ -173,9 +213,18 @@ fn envelope_set_target_lowers_to_refs() {
     let mut sets = Sets::default();
     // given out of order and twice: the refs come back sorted and once
     let keys = vec![
-        Key { cat: "wall", id: ids[1] },
-        Key { cat: "wall", id: ids[0] },
-        Key { cat: "wall", id: ids[1] },
+        Key {
+            cat: "wall",
+            id: ids[1],
+        },
+        Key {
+            cat: "wall",
+            id: ids[0],
+        },
+        Key {
+            cat: "wall",
+            id: ids[1],
+        },
     ];
     let n = sets.add(keys, vec![]);
     let del = PlanOp::Delete {
@@ -185,20 +234,29 @@ fn envelope_set_target_lowers_to_refs() {
     assert_eq!(
         ops,
         vec![Op::Delete {
-            target: Targets::Refs { refs: wall_refs(&ids) }
+            target: Targets::Refs {
+                refs: wall_refs(&ids)
+            }
         }]
     );
-    assert!(matches!(
-        &lower_op(&del, None).unwrap()[0],
-        Op::Delete { target: Targets::Set { .. } }
-    ), "without sets the name stays");
+    assert!(
+        matches!(
+            &lower_op(&del, None).unwrap()[0],
+            Op::Delete {
+                target: Targets::Set { .. }
+            }
+        ),
+        "without sets the name stays"
+    );
     let gone = PlanOp::Delete {
         target: PlanTargets::Set(n + 1),
     };
     assert!(lower_op_in(&gone, None, Some(&sets)).is_err());
     // a set name in an envelope freezes the same way, and runs as one step
     let env = env_of(vec![vec![Op::Delete {
-        target: Targets::Set { name: format!("s{n}") },
+        target: Targets::Set {
+            name: format!("s{n}"),
+        },
     }]]);
     let f = freeze(&ed, Some(&sets), &env).unwrap();
     assert_eq!(f.groups[0].ops, ops);
@@ -220,12 +278,25 @@ fn envelope_set_target_lowers_to_refs() {
 fn cat_restricts_filter_keys() {
     let keys = [
         Key { cat: "door", id: 4 },
-        Key { cat: "window", id: 3 },
+        Key {
+            cat: "window",
+            id: 3,
+        },
         Key { cat: "wall", id: 2 },
     ];
     let only = |c| key_refs(&keys, Some(c)).unwrap();
-    assert_eq!(only(Cat::Door), vec![Ref::Id { cat: Cat::Door, id: 4 }]);
-    assert_eq!(only(Cat::Opening).len(), 2, "opening takes doors and windows");
+    assert_eq!(
+        only(Cat::Door),
+        vec![Ref::Id {
+            cat: Cat::Door,
+            id: 4
+        }]
+    );
+    assert_eq!(
+        only(Cat::Opening).len(),
+        2,
+        "opening takes doors and windows"
+    );
     assert_eq!(key_refs(&keys, None).unwrap().len(), 3);
 }
 
@@ -261,7 +332,10 @@ fn plan_apply_with_set_target_runs_the_session_set_as_one_undo_step() {
     let (mut scratch, sids) = walls(2);
     assert_eq!(ids, sids, "the scratch copy has the live ids");
     let mut sets = Sets::default();
-    let n = sets.add(ids.iter().map(|&id| Key { cat: "wall", id }).collect(), vec![]);
+    let n = sets.add(
+        ids.iter().map(|&id| Key { cat: "wall", id }).collect(),
+        vec![],
+    );
     // the worker compiles with the session's sets; Apply runs only the resolved steps
     let mut slots = std::collections::HashMap::new();
     let mut cx = CompileCx {
@@ -292,7 +366,10 @@ fn lowered_plan_set_target_needs_the_session_sets_at_apply() {
     use crate::ai::lower::{lower_plan, lower_plan_in};
     let (mut ed, ids) = walls(2);
     let mut sets = Sets::default();
-    let n = sets.add(ids.iter().map(|&id| Key { cat: "wall", id }).collect(), vec![]);
+    let n = sets.add(
+        ids.iter().map(|&id| Key { cat: "wall", id }).collect(),
+        vec![],
+    );
     let st = set_plan(n);
     let (top, h0) = (ed.model.op_top().unwrap(), ed.model.content_hash().unwrap());
     // without the sets the set name reaches the live editor: refused, nothing journaled
@@ -300,7 +377,10 @@ fn lowered_plan_set_target_needs_the_session_sets_at_apply() {
     assert!(bare.refused.is_empty());
     let err = ed.run_ops(bare.envelope.clone()).unwrap_err().to_string();
     assert!(err.contains("not available at Apply"), "{err}");
-    assert_eq!(freeze(&ed, None, &bare.envelope).unwrap_err().code, Code::Unsupported);
+    assert_eq!(
+        freeze(&ed, None, &bare.envelope).unwrap_err().code,
+        Code::Unsupported
+    );
     assert_eq!(ed.model.op_top().unwrap(), top);
     assert_eq!(ed.model.content_hash().unwrap(), h0);
     assert!(!ed.can_undo());

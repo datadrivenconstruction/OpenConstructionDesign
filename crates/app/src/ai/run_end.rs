@@ -14,7 +14,8 @@ const NAMED: usize = 40;
 
 /// Words that mark a Latin-script request as English.
 const ENGLISH: [&str; 14] = [
-    "the", "and", "of", "to", "all", "with", "is", "what", "how", "make", "draw", "delete", "change", "add",
+    "the", "and", "of", "to", "all", "with", "is", "what", "how", "make", "draw", "delete",
+    "change", "add",
 ];
 
 /// The language to answer in, read from the request alone: level and type names do not count.
@@ -31,7 +32,11 @@ pub fn answer_language(request: &str) -> &'static str {
         return "the language of the request (Cyrillic script)";
     }
     let low = request.to_lowercase();
-    if request.is_ascii() && low.split(|c: char| !c.is_alphabetic()).any(|w| ENGLISH.contains(&w)) {
+    if request.is_ascii()
+        && low
+            .split(|c: char| !c.is_alphabetic())
+            .any(|w| ENGLISH.contains(&w))
+    {
         return "English";
     }
     "the language of the request, not of names in the model"
@@ -44,13 +49,19 @@ const SHORT_LETTERS: usize = 12;
 /// when the request is short or mixes scripts and so says too little.
 pub fn answer_language_for(request: &str, ui: &str) -> String {
     let letters: Vec<char> = request.chars().filter(|c| c.is_alphabetic()).collect();
-    let share = |f: fn(char) -> bool| letters.iter().filter(|c| f(**c)).count() * 100 / letters.len().max(1);
+    let share = |f: fn(char) -> bool| {
+        letters.iter().filter(|c| f(**c)).count() * 100 / letters.len().max(1)
+    };
     let cyrillic = share(|c| ('\u{400}'..='\u{4ff}').contains(&c));
-    let cjk = share(|c| ('\u{3040}'..='\u{30ff}').contains(&c) || ('\u{ac00}'..='\u{d7a3}').contains(&c));
+    let cjk =
+        share(|c| ('\u{3040}'..='\u{30ff}').contains(&c) || ('\u{ac00}'..='\u{d7a3}').contains(&c));
     let latin = share(|c| c.is_ascii_alphabetic() || ('\u{c0}'..='\u{24f}').contains(&c));
     let mixed = [cyrillic, cjk, latin].iter().filter(|s| **s >= 25).count() > 1;
     let low = request.to_lowercase();
-    let english = request.is_ascii() && low.split(|c: char| !c.is_alphabetic()).any(|w| ENGLISH.contains(&w));
+    let english = request.is_ascii()
+        && low
+            .split(|c: char| !c.is_alphabetic())
+            .any(|w| ENGLISH.contains(&w));
     let short = latin >= 75 && letters.len() < SHORT_LETTERS && !english;
     if mixed || short {
         return format!("the interface language ({ui})");
@@ -61,12 +72,18 @@ pub fn answer_language_for(request: &str, ui: &str) -> String {
 /// The journal step of the assistant's own last change and what it was; refused when the last
 /// step is anyone else's.
 pub fn own_last(m: &Model) -> Result<(i64, String), String> {
-    let last = m.last_op_seq().map_err(|e| e.to_string())?.ok_or("there is nothing to undo")?;
+    let last = m
+        .last_op_seq()
+        .map_err(|e| e.to_string())?
+        .ok_or("there is nothing to undo")?;
     let log = m.audit_list(0, usize::MAX).map_err(|e| e.to_string())?;
     for (seq, _, e) in log.into_iter().rev() {
         let own = e.op_seq == Some(last) && e.event == "apply" && e.status.starts_with("ok");
         if own && m.audit_op_live(seq).map_err(|e| e.to_string())? {
-            return Ok((last, format!("step {last} ({})", e.plan.unwrap_or_default())));
+            return Ok((
+                last,
+                format!("step {last} ({})", e.plan.unwrap_or_default()),
+            ));
         }
     }
     Err("the last change was not made by the assistant: only its own last change can be undone here".into())
@@ -78,20 +95,44 @@ fn rows(m: &Model, table: &str) -> Option<i64> {
     if !plain {
         return None;
     }
-    m.sql().query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).ok()
+    m.sql()
+        .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+        .ok()
 }
 
 fn exists(m: &Model, k: &ElKey) -> bool {
     rows(m, &k.0).is_some()
         && m.sql()
-            .query_row(&format!("SELECT EXISTS(SELECT 1 FROM {} WHERE id=?1)", k.0), [k.1], |r| r.get(0))
+            .query_row(
+                &format!("SELECT EXISTS(SELECT 1 FROM {} WHERE id=?1)", k.0),
+                [k.1],
+                |r| r.get(0),
+            )
             .unwrap_or(false)
 }
 
 /// Element tables an undo reports.
 const TABLES: [&str; 20] = [
-    "wall", "opening", "slab", "room", "col", "beam", "roof", "ceiling", "stair", "railing", "curtain_wall",
-    "mep_run", "comp", "shaft", "grid", "level", "steel_conn", "solid", "mass", "mesh",
+    "wall",
+    "opening",
+    "slab",
+    "room",
+    "col",
+    "beam",
+    "roof",
+    "ceiling",
+    "stair",
+    "railing",
+    "curtain_wall",
+    "mep_run",
+    "comp",
+    "shaft",
+    "grid",
+    "level",
+    "steel_conn",
+    "solid",
+    "mass",
+    "mesh",
 ];
 
 fn ids(m: &Model) -> BTreeMap<&'static str, BTreeSet<i64>> {
@@ -109,7 +150,12 @@ fn ids(m: &Model) -> BTreeMap<&'static str, BTreeSet<i64>> {
 
 fn named(keys: &[String]) -> String {
     let more = keys.len().saturating_sub(NAMED);
-    let mut t = keys.iter().take(NAMED).cloned().collect::<Vec<_>>().join(", ");
+    let mut t = keys
+        .iter()
+        .take(NAMED)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
     if more > 0 {
         t.push_str(&format!(" and {more} more"));
     }
@@ -143,7 +189,12 @@ pub fn take_back(ed: &mut Editor, seq: i64, what: String) -> Result<Vec<String>,
         let same: BTreeSet<i64> = touched
             .rows
             .get(*t)
-            .map(|s| s.iter().copied().filter(|i| was.contains(i) && now.contains(i)).collect())
+            .map(|s| {
+                s.iter()
+                    .copied()
+                    .filter(|i| was.contains(i) && now.contains(i))
+                    .collect()
+            })
             .unwrap_or_default();
         let gone: BTreeSet<i64> = was.difference(now).copied().collect();
         let back: BTreeSet<i64> = now.difference(was).copied().collect();
@@ -173,10 +224,22 @@ pub fn deletes(m: &Model, p: &PlanView) -> Deletes {
         .diff
         .iter()
         .filter(|e| e.kind == ddc_model::RowKind::Deleted)
-        .map(|e| (e.key.clone(), format!("{} ({}:{})", e.label, e.key.0, e.key.1)))
+        .map(|e| {
+            (
+                e.key.clone(),
+                format!("{} ({}:{})", e.label, e.key.0, e.key.1),
+            )
+        })
         .collect();
-    let before = keys.iter().filter_map(|(k, _)| Some((k.0.clone(), rows(m, &k.0)?))).collect();
-    Deletes { keys, before, more: p.truncated }
+    let before = keys
+        .iter()
+        .filter_map(|(k, _)| Some((k.0.clone(), rows(m, &k.0)?)))
+        .collect();
+    Deletes {
+        keys,
+        before,
+        more: p.truncated,
+    }
 }
 
 impl Deletes {
@@ -193,12 +256,20 @@ impl Deletes {
                 gone.push(label.clone());
             }
         }
-        let mut out = vec![format!("deleted, with everything attached, {}: {}", gone.len(), named(&gone))];
+        let mut out = vec![format!(
+            "deleted, with everything attached, {}: {}",
+            gone.len(),
+            named(&gone)
+        )];
         if self.more {
             out.push("the list is only the first page of the changes".into());
         }
         if !kept.is_empty() {
-            out.push(format!("still in the model, {}: {}", kept.len(), named(&kept)));
+            out.push(format!(
+                "still in the model, {}: {}",
+                kept.len(),
+                named(&kept)
+            ));
         }
         for (t, b) in &self.before {
             if let Some(a) = rows(m, t) {
@@ -228,19 +299,33 @@ fn subject(line: &str) -> Option<(&str, &str)> {
     let rest = rest.trim();
     let name = match rest.strip_prefix('"') {
         Some(q) => q.split('"').next()?,
-        None => rest.split(|c: char| !(c.is_alphanumeric() || c == '_')).next()?,
+        None => rest
+            .split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .next()?,
     };
-    let name = if word == "family" { rest.trim_matches('"') } else { name };
+    let name = if word == "family" {
+        rest.trim_matches('"')
+    } else {
+        name
+    };
     (!name.is_empty() && !word.starts_with('#')).then_some((word, name))
 }
 
 pub fn draft(m: &Model, name: String, text: String, request: &str) -> Draft {
     // the load goes by the family line, whatever the draft is called
-    let family = text.lines().filter_map(subject).find(|s| s.0 == "family").map(|s| s.1.to_string());
+    let family = text
+        .lines()
+        .filter_map(subject)
+        .find(|s| s.0 == "family")
+        .map(|s| s.1.to_string());
     let name = family.unwrap_or(name);
     let base = super::fam_tools::project_def(m, &name).unwrap_or_default();
     let lines = |t: &str| -> Vec<String> {
-        t.lines().map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect()
+        t.lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(str::to_string)
+            .collect()
     };
     let (old, new) = (lines(&base), lines(&text));
     let removed: Vec<&String> = old.iter().filter(|l| !new.contains(l)).collect();
@@ -261,20 +346,31 @@ pub fn draft(m: &Model, name: String, text: String, request: &str) -> Draft {
     }
     let mut diff: Vec<String> = removed.iter().map(|l| format!("- {l}")).collect();
     diff.extend(added.iter().map(|l| format!("+ {l}")));
-    Draft { name, text, diff, unasked, ..Draft::default() }
+    Draft {
+        name,
+        text,
+        diff,
+        unasked,
+        ..Draft::default()
+    }
 }
 
 /// Loads an accepted draft as one undo step; with changes nobody asked for only when allowed.
 pub fn accept(ed: &mut Editor, d: &mut Draft, allow_unasked: bool) -> Result<(), String> {
     if !d.unasked.is_empty() && !allow_unasked {
-        let e = format!("the draft also changes what the request does not name: {}", d.unasked.join("; "));
+        let e = format!(
+            "the draft also changes what the request does not name: {}",
+            d.unasked.join("; ")
+        );
         d.refused = Some(e.clone());
         return Err(e);
     }
     let text = d.text.clone();
-    let op = OpFn(Arc::new(move |m: &mut Model| -> Result<(), ddc_model::Error> {
-        m.load_family_def(&text, true).map(|_| ())
-    }));
+    let op = OpFn(Arc::new(
+        move |m: &mut Model| -> Result<(), ddc_model::Error> {
+            m.load_family_def(&text, true).map(|_| ())
+        },
+    ));
     if let Err(e) = ed.run_op(op) {
         d.refused = Some(e.to_string());
         return Err(e.to_string());

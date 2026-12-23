@@ -147,7 +147,13 @@ pub fn list_rows(m: &Model, store: &OptionStore, set: Option<&str>) -> Result<Ve
     Ok(recs
         .iter()
         .map(|r| match model_twin(m, r).filter(|t| applied(t.status)) {
-            Some(t) => option_row(&OptionRec { status: t.status, ..r.clone() }, head),
+            Some(t) => option_row(
+                &OptionRec {
+                    status: t.status,
+                    ..r.clone()
+                },
+                head,
+            ),
             None => option_row(r, head),
         })
         .collect())
@@ -156,7 +162,11 @@ pub fn list_rows(m: &Model, store: &OptionStore, set: Option<&str>) -> Result<Ve
 /// Discard of `discard_option` and of the Options tab: the row stays, marked rejected, and its
 /// copy in `dir` (if any) goes to `_archive`. Refuses an accepted option (it is part of the model
 /// now) and one already discarded. Returns the archived path, if there was a copy.
-pub fn discard(store: &dyn RecipeStore, dir: Option<&Path>, id: i64) -> Result<Option<PathBuf>, String> {
+pub fn discard(
+    store: &dyn RecipeStore,
+    dir: Option<&Path>,
+    id: i64,
+) -> Result<Option<PathBuf>, String> {
     let rec = store
         .get_recipe(id)
         .map_err(|e| e.to_string())?
@@ -168,7 +178,9 @@ pub fn discard(store: &dyn RecipeStore, dir: Option<&Path>, id: i64) -> Result<O
             ))
         }
         OptionStatus::Merged => {
-            return Err(format!("option {id} is merged: it is already in the model and cannot be discarded"))
+            return Err(format!(
+                "option {id} is merged: it is already in the model and cannot be discarded"
+            ))
         }
         OptionStatus::Rejected => return Err(format!("option {id} is already discarded")),
         OptionStatus::Draft => {}
@@ -202,8 +214,21 @@ pub fn live_session_dir() -> Option<PathBuf> {
 /// The open model's row holding the same recipe as `r` (a store recipe copied in by Apply).
 pub fn model_twin(m: &Model, r: &OptionRec) -> Option<OptionRec> {
     m.ai_option_list(Some(&r.set)).ok()?.into_iter().find(|t| {
-        (t.name.as_str(), t.base_head, t.base_stamp, t.envelope.as_str(), t.seed, t.params.as_str())
-            == (r.name.as_str(), r.base_head, r.base_stamp, r.envelope.as_str(), r.seed, r.params.as_str())
+        (
+            t.name.as_str(),
+            t.base_head,
+            t.base_stamp,
+            t.envelope.as_str(),
+            t.seed,
+            t.params.as_str(),
+        ) == (
+            r.name.as_str(),
+            r.base_head,
+            r.base_stamp,
+            r.envelope.as_str(),
+            r.seed,
+            r.params.as_str(),
+        )
     })
 }
 

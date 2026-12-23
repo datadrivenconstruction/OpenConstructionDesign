@@ -6,7 +6,9 @@
 
 use super::case::GeomO;
 use super::facts::{rx, sample, Cells, Comp, Facts, Run, P3};
-use super::oracle::{in_range, no_capability, num, range_text, result, text, EvalCx, Oracle, OracleResult};
+use super::oracle::{
+    in_range, no_capability, num, range_text, result, text, EvalCx, Oracle, OracleResult,
+};
 use std::collections::{BTreeMap, HashSet};
 
 const TOUCH: f64 = 0.15;
@@ -16,9 +18,16 @@ const DEFAULT_EQUIPMENT: &str =
     "ahu|pump|valve|damper|fan|sprinkler|boiler|chiller|diffuser|grille|terminal|equipment|plumbing|mechanical|electrical";
 
 pub fn build(g: &GeomO) -> Option<Box<dyn Oracle>> {
-    ["mep_connected", "mep_free_ends", "mep_clashes", "served_rooms", "mep_kept", "mep_new_scope"]
-        .contains(&g.kind.as_str())
-        .then(|| Box::new(Mep(g.clone())) as Box<dyn Oracle>)
+    [
+        "mep_connected",
+        "mep_free_ends",
+        "mep_clashes",
+        "served_rooms",
+        "mep_kept",
+        "mep_new_scope",
+    ]
+    .contains(&g.kind.as_str())
+    .then(|| Box::new(Mep(g.clone())) as Box<dyn Oracle>)
 }
 
 struct Mep(GeomO);
@@ -74,14 +83,20 @@ fn is_equipment(c: &Comp, re: &regex::Regex, ports: &HashSet<i64>) -> bool {
 /// The system a run belongs to: its name when the model has one (paths A and B of one kind
 /// are two systems), else its kind.
 fn net<'a>(f: &'a Facts, r: &'a Run) -> &'a str {
-    f.run_net.get(&r.id).map_or(r.system.as_str(), |n| n.as_str())
+    f.run_net
+        .get(&r.id)
+        .map_or(r.system.as_str(), |n| n.as_str())
 }
 
 /// Runs joined into parts: per system, the lists of run ids of every part, biggest first.
 pub fn parts(f: &Facts) -> BTreeMap<String, Vec<Vec<i64>>> {
     let runs = &f.runs;
     let ix = index(runs);
-    let ported: Vec<&Comp> = f.comps.iter().filter(|c| f.port_comps.contains(&c.id)).collect();
+    let ported: Vec<&Comp> = f
+        .comps
+        .iter()
+        .filter(|c| f.port_comps.contains(&c.id))
+        .collect();
     let mut dsu = Dsu((0..runs.len() + ported.len()).collect());
     for (i, r) in runs.iter().enumerate() {
         for (_, p) in ends(r) {
@@ -100,7 +115,11 @@ pub fn parts(f: &Facts) -> BTreeMap<String, Vec<Vec<i64>>> {
     let mut by: BTreeMap<String, BTreeMap<usize, Vec<i64>>> = BTreeMap::new();
     for (i, r) in runs.iter().enumerate() {
         let root = dsu.find(i);
-        by.entry(net(f, r).to_string()).or_default().entry(root).or_default().push(r.id);
+        by.entry(net(f, r).to_string())
+            .or_default()
+            .entry(root)
+            .or_default()
+            .push(r.id);
     }
     by.into_iter()
         .map(|(s, m)| {
@@ -114,7 +133,9 @@ pub fn parts(f: &Facts) -> BTreeMap<String, Vec<Vec<i64>>> {
 /// An end on a connector linked to the run's own system, within `TOUCH`: a port off its
 /// component's origin (a top feed) holds the end; a port of another system does not.
 pub fn on_port(f: &Facts, system: &str, p: P3) -> bool {
-    f.sys_ports.iter().any(|(s, q)| s == system && super::facts::dist(*q, p) <= TOUCH)
+    f.sys_ports
+        .iter()
+        .any(|(s, q)| s == system && super::facts::dist(*q, p) <= TOUCH)
 }
 
 /// Ends that touch nothing: (run id, end, point), and the number of ends.
@@ -155,7 +176,8 @@ pub fn free_ends(f: &Facts, equipment: &regex::Regex) -> (Vec<(i64, usize, P3)>,
 }
 
 fn radius(r: &Run) -> f64 {
-    let dn = r.dn.map_or(0.0, |d| if d < 5 { d as f64 } else { d as f64 / 1000.0 });
+    let dn =
+        r.dn.map_or(0.0, |d| if d < 5 { d as f64 } else { d as f64 / 1000.0 });
     r.w.max(r.h).max(dn) / 2.0
 }
 
@@ -184,7 +206,18 @@ pub fn clashes(f: &Facts) -> Vec<(i64, usize)> {
 }
 
 fn run_key(r: &Run) -> String {
-    let p: Vec<String> = r.pts.iter().map(|p| format!("{:.0},{:.0},{:.0}", p[0] * 100.0, p[1] * 100.0, p[2] * 100.0)).collect();
+    let p: Vec<String> = r
+        .pts
+        .iter()
+        .map(|p| {
+            format!(
+                "{:.0},{:.0},{:.0}",
+                p[0] * 100.0,
+                p[1] * 100.0,
+                p[2] * 100.0
+            )
+        })
+        .collect();
     format!("{}|{}|{}", r.system, r.domain, p.join(";"))
 }
 
@@ -198,12 +231,17 @@ impl Oracle for Mep {
         let name = self.name();
         let f = cx.facts;
         if !f.has("mep_run") {
-            return no_capability(&name, "a model with network runs".into(), "no capability: the model has no table mep_run");
+            return no_capability(
+                &name,
+                "a model with network runs".into(),
+                "no capability: the model has no table mep_run",
+            );
         }
-        let equipment = match rx(&text(p, "equipment").unwrap_or_else(|| DEFAULT_EQUIPMENT.to_string())) {
-            Ok(r) => r,
-            Err(e) => return no_capability(&name, "a valid pattern".into(), &e),
-        };
+        let equipment =
+            match rx(&text(p, "equipment").unwrap_or_else(|| DEFAULT_EQUIPMENT.to_string())) {
+                Ok(r) => r,
+                Err(e) => return no_capability(&name, "a valid pattern".into(), &e),
+            };
         match self.0.kind.as_str() {
             "mep_connected" => {
                 let comp_max = num(p, "components_max").unwrap_or(1.0);
@@ -213,13 +251,26 @@ impl Oracle for Mep {
                 for (sys, v) in &by {
                     if v.len() as f64 > comp_max {
                         // name the pieces cut off from the biggest one
-                        let lost: Vec<String> = v[1..].iter().take(3).map(|part| format!("run {}", part[0])).collect();
-                        bad.push(format!("{sys}: {} parts, cut off: {}", v.len(), lost.join(", ")));
+                        let lost: Vec<String> = v[1..]
+                            .iter()
+                            .take(3)
+                            .map(|part| format!("run {}", part[0]))
+                            .collect();
+                        bad.push(format!(
+                            "{sys}: {} parts, cut off: {}",
+                            v.len(),
+                            lost.join(", ")
+                        ));
                     }
                 }
                 if let Some(min) = num(p, "system_min") {
                     exp += &format!(", at least {min} system(s)");
-                    let kinds = f.runs.iter().map(|r| r.system.as_str()).collect::<std::collections::BTreeSet<_>>().len();
+                    let kinds = f
+                        .runs
+                        .iter()
+                        .map(|r| r.system.as_str())
+                        .collect::<std::collections::BTreeSet<_>>()
+                        .len();
                     if (kinds as f64) < min {
                         bad.push(format!("{kinds} system(s)"));
                     }
@@ -227,7 +278,11 @@ impl Oracle for Mep {
                 let mut shown = format!("{} system(s), {} run(s)", by.len(), f.runs.len());
                 if let Some(share) = num(p, "ends_min") {
                     let (free, total) = free_ends(f, &equipment);
-                    let got = if total == 0 { 0.0 } else { 1.0 - free.len() as f64 / total as f64 };
+                    let got = if total == 0 {
+                        0.0
+                    } else {
+                        1.0 - free.len() as f64 / total as f64
+                    };
                     exp += &format!(", ends connected >= {share}");
                     shown += &format!(", ends connected {got:.3}");
                     if got + 1e-9 < share {
@@ -248,46 +303,113 @@ impl Oracle for Mep {
                 let named: Vec<String> = free
                     .iter()
                     .take(3)
-                    .map(|(id, k, q)| format!("run {id} end {k} at ({:.1}, {:.1}, {:.1})", q[0], q[1], q[2]))
+                    .map(|(id, k, q)| {
+                        format!(
+                            "run {id} end {k} at ({:.1}, {:.1}, {:.1})",
+                            q[0], q[1], q[2]
+                        )
+                    })
                     .collect();
-                let shown = format!("{} free of {total} ends{}", free.len(), if named.is_empty() { String::new() } else { format!(": {}", named.join("; ")) });
+                let shown = format!(
+                    "{} free of {total} ends{}",
+                    free.len(),
+                    if named.is_empty() {
+                        String::new()
+                    } else {
+                        format!(": {}", named.join("; "))
+                    }
+                );
                 result(&name, format!("<= {max}"), shown, free.len() as f64 <= max)
             }
             "mep_clashes" => {
                 let max = num(p, "max").unwrap_or(0.0);
                 let c = clashes(f);
-                let first = c.first().map(|(r, m)| format!(", first: run {r} with member {m}")).unwrap_or_default();
-                result(&name, format!("<= {max}"), format!("{} clashing pair(s){first}", c.len()), c.len() as f64 <= max)
+                let first = c
+                    .first()
+                    .map(|(r, m)| format!(", first: run {r} with member {m}"))
+                    .unwrap_or_default();
+                result(
+                    &name,
+                    format!("<= {max}"),
+                    format!("{} clashing pair(s){first}", c.len()),
+                    c.len() as f64 <= max,
+                )
             }
             "served_rooms" => {
-                let (Some(terminal), share_min) = (text(p, "terminal"), num(p, "share_min").unwrap_or(1.0)) else {
-                    return no_capability(&name, "a terminal pattern".into(), "missing parameter terminal");
+                let (Some(terminal), share_min) =
+                    (text(p, "terminal"), num(p, "share_min").unwrap_or(1.0))
+                else {
+                    return no_capability(
+                        &name,
+                        "a terminal pattern".into(),
+                        "missing parameter terminal",
+                    );
                 };
-                let pick = |k: &str| text(p, k).filter(|s| !s.is_empty()).map(|s| rx(&s)).transpose();
+                let pick = |k: &str| {
+                    text(p, k)
+                        .filter(|s| !s.is_empty())
+                        .map(|s| rx(&s))
+                        .transpose()
+                };
                 let (term, only, skip) = match (rx(&terminal), pick("rooms"), pick("exclude")) {
                     (Ok(a), Ok(b), Ok(c)) => (a, b, c),
-                    (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => return no_capability(&name, "valid patterns".into(), &e),
+                    (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => {
+                        return no_capability(&name, "valid patterns".into(), &e)
+                    }
                 };
                 let reach = num(p, "radius").unwrap_or(6.0);
-                let terms: Vec<&Comp> = f.comps.iter().filter(|c| term.is_match(&c.family) || term.is_match(&c.category)).collect();
+                let terms: Vec<&Comp> = f
+                    .comps
+                    .iter()
+                    .filter(|c| term.is_match(&c.family) || term.is_match(&c.category))
+                    .collect();
                 let rooms: Vec<_> = f
                     .rooms
                     .iter()
-                    .filter(|r| only.as_ref().is_none_or(|o| o.is_match(&r.name)) && !skip.as_ref().is_some_and(|s| s.is_match(&r.name)))
+                    .filter(|r| {
+                        only.as_ref().is_none_or(|o| o.is_match(&r.name))
+                            && !skip.as_ref().is_some_and(|s| s.is_match(&r.name))
+                    })
                     .collect();
                 let unserved: Vec<&str> = rooms
                     .iter()
-                    .filter(|r| !terms.iter().any(|c| c.level == r.level && (c.at[0] - r.at[0]).hypot(c.at[1] - r.at[1]) <= reach))
+                    .filter(|r| {
+                        !terms.iter().any(|c| {
+                            c.level == r.level
+                                && (c.at[0] - r.at[0]).hypot(c.at[1] - r.at[1]) <= reach
+                        })
+                    })
                     .map(|r| r.name.as_str())
                     .collect();
-                let share = if rooms.is_empty() { 0.0 } else { 1.0 - unserved.len() as f64 / rooms.len() as f64 };
+                let share = if rooms.is_empty() {
+                    0.0
+                } else {
+                    1.0 - unserved.len() as f64 / rooms.len() as f64
+                };
                 let shown = format!(
                     "{} of {} rooms served ({share:.3}){}",
                     rooms.len() - unserved.len(),
                     rooms.len(),
-                    if unserved.is_empty() { String::new() } else { format!("; without: {}", unserved.iter().take(6).copied().collect::<Vec<_>>().join(", ")) }
+                    if unserved.is_empty() {
+                        String::new()
+                    } else {
+                        format!(
+                            "; without: {}",
+                            unserved
+                                .iter()
+                                .take(6)
+                                .copied()
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        )
+                    }
                 );
-                result(&name, format!(">= {share_min} of rooms within {reach} m of a terminal"), shown, !rooms.is_empty() && share + 1e-9 >= share_min)
+                result(
+                    &name,
+                    format!(">= {share_min} of rooms within {reach} m of a terminal"),
+                    shown,
+                    !rooms.is_empty() && share + 1e-9 >= share_min,
+                )
             }
             "mep_kept" | "mep_new_scope" => {
                 let Some(b) = cx.before else {
@@ -298,16 +420,47 @@ impl Oracle for Mep {
                 if self.0.kind == "mep_kept" {
                     let min = num(p, "min").unwrap_or(1.0);
                     let kept = old.iter().filter(|k| now.contains(*k)).count();
-                    let share = if old.is_empty() { 1.0 } else { kept as f64 / old.len() as f64 };
-                    result(&name, range_text(Some(min), None), format!("{kept} of {} runs unchanged ({share:.3})", old.len()), in_range(share, Some(min), None))
+                    let share = if old.is_empty() {
+                        1.0
+                    } else {
+                        kept as f64 / old.len() as f64
+                    };
+                    result(
+                        &name,
+                        range_text(Some(min), None),
+                        format!("{kept} of {} runs unchanged ({share:.3})", old.len()),
+                        in_range(share, Some(min), None),
+                    )
                 } else {
-                    let new: Vec<&Run> = f.runs.iter().filter(|r| !old.contains(&run_key(r))).collect();
+                    let new: Vec<&Run> = f
+                        .runs
+                        .iter()
+                        .filter(|r| !old.contains(&run_key(r)))
+                        .collect();
                     let systems: HashSet<&str> = new.iter().map(|r| r.system.as_str()).collect();
                     let levels: HashSet<i64> = new.iter().map(|r| r.level).collect();
-                    let (smax, lmax, nmin) = (num(p, "systems_max").unwrap_or(1.0), num(p, "levels_max").unwrap_or(1.0), num(p, "new_min").unwrap_or(1.0));
-                    let ok = new.len() as f64 >= nmin && systems.len() as f64 <= smax && levels.len() as f64 <= lmax;
-                    let exp = format!(">= {nmin} new run(s) in <= {smax} system(s) on <= {lmax} level(s)");
-                    result(&name, exp, format!("{} new run(s) in {} system(s) on {} level(s)", new.len(), systems.len(), levels.len()), ok)
+                    let (smax, lmax, nmin) = (
+                        num(p, "systems_max").unwrap_or(1.0),
+                        num(p, "levels_max").unwrap_or(1.0),
+                        num(p, "new_min").unwrap_or(1.0),
+                    );
+                    let ok = new.len() as f64 >= nmin
+                        && systems.len() as f64 <= smax
+                        && levels.len() as f64 <= lmax;
+                    let exp = format!(
+                        ">= {nmin} new run(s) in <= {smax} system(s) on <= {lmax} level(s)"
+                    );
+                    result(
+                        &name,
+                        exp,
+                        format!(
+                            "{} new run(s) in {} system(s) on {} level(s)",
+                            new.len(),
+                            systems.len(),
+                            levels.len()
+                        ),
+                        ok,
+                    )
                 }
             }
             _ => unreachable!("build admits only known kinds"),

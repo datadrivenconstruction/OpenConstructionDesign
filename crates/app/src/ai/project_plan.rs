@@ -8,21 +8,21 @@
 
 use super::exec::{ModelStep, NewResolved, PropSet};
 use super::gen_import;
-use super::modify_plan::ToolStep;
 use super::gen_map::{free_grid, layout_items, level_taken, new_level, new_type, type_ref, Bound};
+use super::modify_plan::ToolStep;
 use super::plan::{
     compile_create, push, resolve_group, CompileCx, ElRef, IdOrNew, NewElem, PlanError, RoofVault,
 };
 use super::rel_value::Skip;
 use ddc_gen::project::assembly::{self, Assembly, Use, WallUse};
+use ddc_gen::project::railings::RailOn;
 use ddc_gen::project::site::{GSplit, Terrain};
+use ddc_gen::project::structure;
 use ddc_gen::project::{self, locks, project_keys, slots, GProject, Gates, PStorey, ProjectSpec};
 use ddc_gen::{FireSep, WallFire, WallRole};
-use ddc_gen::project::railings::RailOn;
-use ddc_gen::project::structure;
 use ddc_model::{
-    TopoSpec,
-    Edit, LayerSpec, Model, OpeningSpec, PVal, ParamSpec, ParamType, RoomSpec, Swing, WallSpec,
+    Edit, LayerSpec, Model, OpeningSpec, PVal, ParamSpec, ParamType, RoomSpec, Swing, TopoSpec,
+    WallSpec,
 };
 use rusqlite::types::Value;
 use serde_json::{json, Value as J};
@@ -50,7 +50,22 @@ const DOOR_PSET: &str = "Pset_DoorCommon";
 const WINDOW_PSET: &str = "Pset_WindowCommon";
 /// Deleted first: hosted and bounded elements before their hosts.
 const DELETE_ORDER: [&str; 16] = [
-    "railing", "elec_circuit", "mep_run", "comp", "curtain_wall", "beam", "col", "opening", "room", "stair", "shaft", "roof", "grid", "slab", "wall", "toposolid",
+    "railing",
+    "elec_circuit",
+    "mep_run",
+    "comp",
+    "curtain_wall",
+    "beam",
+    "col",
+    "opening",
+    "room",
+    "stair",
+    "shaft",
+    "roof",
+    "grid",
+    "slab",
+    "wall",
+    "toposolid",
 ];
 
 #[derive(Clone, Debug)]
@@ -73,7 +88,11 @@ pub struct Built {
 
 impl From<project::block::Built> for Built {
     fn from(b: project::block::Built) -> Built {
-        Built { spec: b.spec, project: b.project, gates: b.gates }
+        Built {
+            spec: b.spec,
+            project: b.project,
+            gates: b.gates,
+        }
     }
 }
 
@@ -146,7 +165,10 @@ pub fn with_model_terrain(m: &Model, input: &J) -> J {
     let Some(id) = m.toposolids().ok().and_then(|t| t.first().map(|x| x.0)) else {
         return input.clone();
     };
-    let o = (input["origin"][0].as_f64().unwrap_or(0.0), input["origin"][1].as_f64().unwrap_or(0.0));
+    let o = (
+        input["origin"][0].as_f64().unwrap_or(0.0),
+        input["origin"][1].as_f64().unwrap_or(0.0),
+    );
     let pts: Vec<J> = m
         .topo_points(id)
         .unwrap_or_default()
@@ -336,12 +358,16 @@ pub fn locked_storeys(m: &Model) -> Result<Vec<super::storey_lock::Held>, PlanEr
             locks::Target::Storey(k) => Some((*k, l.label())),
             _ => None,
         };
-        let storeys: Vec<(usize, String)> =
-            locks::of_brief(&head["input"])?.iter().filter_map(of_storey).collect();
+        let storeys: Vec<(usize, String)> = locks::of_brief(&head["input"])?
+            .iter()
+            .filter_map(of_storey)
+            .collect();
         if storeys.is_empty() {
             continue;
         }
-        let basements = project::parse_spec(&head["input"]).map(|s| s.basements).unwrap_or(0) as usize;
+        let basements = project::parse_spec(&head["input"])
+            .map(|s| s.basements)
+            .unwrap_or(0) as usize;
         let s = load(m, &pid)?;
         for (k, label) in storeys {
             let on = |rel: u32| {
@@ -359,7 +385,11 @@ pub fn locked_storeys(m: &Model) -> Result<Vec<super::storey_lock::Held>, PlanEr
             // with every wall and room of the ground storey gone its level is in the head
             let level = level.or_else(|| head["level"].as_i64().filter(|_| k == 0));
             if let Some(level) = level {
-                out.push(super::storey_lock::Held { pid: pid.clone(), label, level });
+                out.push(super::storey_lock::Held {
+                    pid: pid.clone(),
+                    label,
+                    level,
+                });
             }
         }
     }
@@ -386,7 +416,9 @@ pub fn hand_changed(m: &Model, pid: &str) -> Result<Vec<String>, PlanError> {
             let cat = match r.table.as_str() {
                 "opening" => m
                     .sql()
-                    .query_row("SELECT kind FROM opening WHERE id=?1", [r.id], |x| x.get::<_, String>(0))
+                    .query_row("SELECT kind FROM opening WHERE id=?1", [r.id], |x| {
+                        x.get::<_, String>(0)
+                    })
                     .unwrap_or_else(|_| "opening".to_string()),
                 t => super::modify_plan::cat_of_table(t).to_string(),
             };
@@ -532,11 +564,18 @@ fn type_id(
     for l in &a.layers {
         let m = &l.material;
         let fresh = cx.ed.model.material(&m.name)?.id == 0;
-        if fresh && !mats.iter().any(|e| matches!(e, Edit::Material { name, .. } if *name == m.name)) {
+        if fresh
+            && !mats
+                .iter()
+                .any(|e| matches!(e, Edit::Material { name, .. } if *name == m.name))
+        {
             let mut spec = ddc_model::material_defaults(&m.name);
             spec.density = Some(m.density);
             spec.conductivity = Some(m.lambda);
-            mats.push(Edit::Material { name: m.name.clone(), spec });
+            mats.push(Edit::Material {
+                name: m.name.clone(),
+                spec,
+            });
         }
     }
     if !mats.is_empty() {
@@ -545,10 +584,17 @@ fn type_id(
     let layers: Vec<LayerSpec> = a
         .layers
         .iter()
-        .map(|l| LayerSpec { material: l.material.name.clone(), thickness: l.thickness() })
+        .map(|l| LayerSpec {
+            material: l.material.name.clone(),
+            thickness: l.thickness(),
+        })
         .collect();
     let elem = if wall {
-        NewResolved::WallType { name, layers, roles: vec![] }
+        NewResolved::WallType {
+            name,
+            layers,
+            roles: vec![],
+        }
     } else {
         NewResolved::SlabType { name, layers }
     };
@@ -753,12 +799,18 @@ fn delete(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(
         "shaft" => ModelStep::Delete { table: "shaft", id },
         "roof" => ModelStep::Delete { table: "roof", id },
         "grid" => ModelStep::Delete { table: "grid", id },
-        "toposolid" => ModelStep::Delete { table: "toposolid", id },
+        "toposolid" => ModelStep::Delete {
+            table: "toposolid",
+            id,
+        },
         "col" => ModelStep::Edits(vec![Edit::DeleteColumn(id)]),
         "beam" => ModelStep::Edits(vec![Edit::DeleteBeam(id)]),
         "comp" => ModelStep::Delete { table: "comp", id },
         "curtain_wall" => ModelStep::Edits(vec![Edit::DeleteCurtain(id)]),
-        "railing" => ModelStep::Delete { table: "railing", id },
+        "railing" => ModelStep::Delete {
+            table: "railing",
+            id,
+        },
         "mep_run" => ModelStep::Delete {
             table: "mep_run",
             id,
@@ -886,11 +938,15 @@ fn update(
             let step = match resolve_group(cx, std::slice::from_ref(&w.elem))? {
                 ModelStep::Add { elem, .. } => ModelStep::Update { id, elem },
                 ModelStep::Columns { mut specs, .. } if specs.len() == 1 => {
-                    ModelStep::Edits(vec![Edit::Column { id, spec: specs.remove(0) }])
+                    ModelStep::Edits(vec![Edit::Column {
+                        id,
+                        spec: specs.remove(0),
+                    }])
                 }
-                ModelStep::Comps { mut specs, .. } if specs.len() == 1 => {
-                    ModelStep::Comp { id, spec: specs.remove(0) }
-                }
+                ModelStep::Comps { mut specs, .. } if specs.len() == 1 => ModelStep::Comp {
+                    id,
+                    spec: specs.remove(0),
+                },
                 _ => return Err(format!("a {} is not updated in place", w.table).into()),
             };
             push(cx, out, step)?;
@@ -955,8 +1011,17 @@ fn sync_terrain(
         Terrain::Points(q) => q.iter().map(|q| (q.0 + o.0, q.1 + o.1, z0 + q.2)).collect(),
         // a plane is exact on four corners: the plot and the building, with room around
         Terrain::Plane { z, slope, downhill } => {
-            let plot = spec.site.plot.iter().flatten().map(|q| (q.0 + o.0, q.1 + o.1));
-            let built = p.storeys.first().into_iter().flat_map(|s| s.layout.slab.iter().copied());
+            let plot = spec
+                .site
+                .plot
+                .iter()
+                .flatten()
+                .map(|q| (q.0 + o.0, q.1 + o.1));
+            let built = p
+                .storeys
+                .first()
+                .into_iter()
+                .flat_map(|s| s.layout.slab.iter().copied());
             let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
             for q in plot.chain(built) {
                 lo = (lo.0.min(q.0), lo.1.min(q.1));
@@ -966,7 +1031,13 @@ fn sync_terrain(
             let fall = slope / downhill.0.hypot(downhill.1).max(f64::EPSILON);
             [lo, (hi.0, lo.1), hi, (lo.0, hi.1)]
                 .into_iter()
-                .map(|q| (q.0, q.1, z0 + z - fall * ((q.0 - o.0) * downhill.0 + (q.1 - o.1) * downhill.1)))
+                .map(|q| {
+                    (
+                        q.0,
+                        q.1,
+                        z0 + z - fall * ((q.0 - o.0) * downhill.0 + (q.1 - o.1) * downhill.1),
+                    )
+                })
                 .collect()
         }
     };
@@ -981,26 +1052,45 @@ fn sync_terrain(
     let intent = fnv(&format!("{topo:?}"));
     let id = match prev {
         None => {
-            let step = ModelStep::Tool { step: ToolStep::AddTerrain(topo), expect: vec![] };
-            push(cx, out, step)?.first().copied().ok_or("the terrain was not made")?
+            let step = ModelStep::Tool {
+                step: ToolStep::AddTerrain(topo),
+                expect: vec![],
+            };
+            push(cx, out, step)?
+                .first()
+                .copied()
+                .ok_or("the terrain was not made")?
         }
         Some(r) => {
             let now = row_hash(&cx.ed.model, &r.table, r.id)?;
             if now != Some(r.row) || r.intent == intent {
                 if now != Some(r.row) && r.intent != intent {
-                    let why = "changed by hand after Apply: kept as it is, the revision would change it";
+                    let why =
+                        "changed by hand after Apply: kept as it is, the revision would change it";
                     skip(cx, &r.table, r.id, why);
                 }
                 sy.recs.insert(rel, r);
                 return Ok(());
             }
-            let step = ModelStep::Tool { step: ToolStep::SetTerrain(r.id, topo), expect: vec![] };
+            let step = ModelStep::Tool {
+                step: ToolStep::SetTerrain(r.id, topo),
+                expect: vec![],
+            };
             push(cx, out, step)?;
             cx.declared.insert(("toposolid".to_string(), r.id));
             r.id
         }
     };
-    sy.recs.insert(rel, Rec { table: "toposolid".into(), id, intent, row: 0, what: None });
+    sy.recs.insert(
+        rel,
+        Rec {
+            table: "toposolid".into(),
+            id,
+            intent,
+            row: 0,
+            what: None,
+        },
+    );
     sy.fresh.insert(rel);
     Ok(())
 }
@@ -1111,16 +1201,27 @@ fn rails_off_gone_stairs(
     asked: &BTreeSet<u32>,
     gone: &mut Vec<(u32, Rec)>,
 ) -> Result<(), PlanError> {
-    let stairs: BTreeSet<i64> = gone.iter().filter(|g| g.1.table == "stair").map(|g| g.1.id).collect();
+    let stairs: BTreeSet<i64> = gone
+        .iter()
+        .filter(|g| g.1.table == "stair")
+        .map(|g| g.1.id)
+        .collect();
     if stairs.is_empty() {
         return Ok(());
     }
     let m = &cx.ed.model;
     let mut moved = vec![];
-    for (rel, r) in sy.prev.recs.iter().filter(|(rel, r)| r.table == "railing" && asked.contains(rel)) {
+    for (rel, r) in sy
+        .prev
+        .recs
+        .iter()
+        .filter(|(rel, r)| r.table == "railing" && asked.contains(rel))
+    {
         let on: Option<i64> = m
             .sql()
-            .query_row("SELECT stair FROM railing WHERE id=?1", [r.id], |x| x.get(0))
+            .query_row("SELECT stair FROM railing WHERE id=?1", [r.id], |x| {
+                x.get(0)
+            })
             .unwrap_or(None);
         if on.is_some_and(|s| stairs.contains(&s)) && row_hash(m, &r.table, r.id)? == Some(r.row) {
             moved.push(*rel);
@@ -1135,7 +1236,12 @@ fn rails_off_gone_stairs(
 }
 
 /// Wall type by role, the floor type, and the component type of each fixture of a storey.
-type StoreyTypes<'a> = (&'a dyn Fn(WallUse, WallRole, Option<WallFire>) -> Option<ElRef>, i64, Vec<i64>, Vec<i64>);
+type StoreyTypes<'a> = (
+    &'a dyn Fn(WallUse, WallRole, Option<WallFire>) -> Option<ElRef>,
+    i64,
+    Vec<i64>,
+    Vec<i64>,
+);
 
 /// The library family of each fixture loaded once, and the type id each fixture names.
 fn fixture_types(
@@ -1197,13 +1303,33 @@ fn lower(
     room: Option<&[(f64, f64)]>,
 ) -> Vec<NewElem> {
     let sp = lw.sp;
-    if let NewElem::Slab { level, stype, offset, outer, holes } = elem {
-        let Some((hi, lo)) = sp.pieces(outer, holes) else { return vec![] };
+    if let NewElem::Slab {
+        level,
+        stype,
+        offset,
+        outer,
+        holes,
+    } = elem
+    {
+        let Some((hi, lo)) = sp.pieces(outer, holes) else {
+            return vec![];
+        };
         let up = *level;
-        let mut faces = hi.into_iter().map(|f| (up, f)).chain(lo.into_iter().map(|f| (lw.level, f)));
-        let Some((l0, (o0, h0))) = faces.next() else { return vec![] };
+        let mut faces = hi
+            .into_iter()
+            .map(|f| (up, f))
+            .chain(lo.into_iter().map(|f| (lw.level, f)));
+        let Some((l0, (o0, h0))) = faces.next() else {
+            return vec![];
+        };
         let rest = faces
-            .map(|(l, (o, h))| NewElem::Slab { level: l, stype: stype.clone(), offset: *offset, outer: o, holes: h })
+            .map(|(l, (o, h))| NewElem::Slab {
+                level: l,
+                stype: stype.clone(),
+                offset: *offset,
+                outer: o,
+                holes: h,
+            })
             .collect();
         (*level, *outer, *holes) = (l0, o0, h0);
         return rest;
@@ -1219,13 +1345,31 @@ fn lower(
     };
     if is_low {
         match elem {
-            NewElem::Wall { level, .. } | NewElem::Room { level, .. } | NewElem::Comp { level, .. } => *level = lw.level,
-            NewElem::Column { level, top_level, top_offset, .. } => {
+            NewElem::Wall { level, .. }
+            | NewElem::Room { level, .. }
+            | NewElem::Comp { level, .. } => *level = lw.level,
+            NewElem::Column {
+                level,
+                top_level,
+                top_offset,
+                ..
+            } => {
                 *level = lw.level;
                 *top_level = Some(lw.top.0);
                 *top_offset = lw.top.1;
             }
-            NewElem::GenStair { level, top_level, top_offset, .. } | NewElem::Shaft { level, top_level, top_offset, .. } => {
+            NewElem::GenStair {
+                level,
+                top_level,
+                top_offset,
+                ..
+            }
+            | NewElem::Shaft {
+                level,
+                top_level,
+                top_offset,
+                ..
+            } => {
                 *level = lw.level;
                 *top_level = lw.top.0;
                 *top_offset = lw.top.1;
@@ -1293,7 +1437,12 @@ fn storey_wants(
         };
         let (mut role, mut wall_rel) = (None, None);
         match &mut elem {
-            NewElem::Wall { wtype: t, height, bulge, .. } => {
+            NewElem::Wall {
+                wtype: t,
+                height,
+                bulge,
+                ..
+            } => {
                 role = Some(l.walls[i].role);
                 *t = wtype(uses[i], l.walls[i].role, l.walls[i].fire);
                 *bulge = bulges.get(i).copied().unwrap_or(l.walls[i].bulge);
@@ -1365,7 +1514,10 @@ fn storey_wants(
         let (path, stair, host) = match &r.on {
             RailOn::Stair { stair, side } => {
                 let rel = slots::stair(blk, *stair as u32);
-                let at = ElRef { cat: "stair".into(), id: IdOrNew::New(slot0 + rel) };
+                let at = ElRef {
+                    cat: "stair".into(),
+                    id: IdOrNew::New(slot0 + rel),
+                };
                 (vec![], Some((at, *side)), Some(rel))
             }
             RailOn::Path(p) => (p.clone(), None, None),
@@ -1373,7 +1525,12 @@ fn storey_wants(
         groups[9].push(Want {
             rel: slots::railing_base(blk) + i as u32,
             table: "railing",
-            elem: NewElem::Railing { level, path, stair, height: r.height },
+            elem: NewElem::Railing {
+                level,
+                path,
+                stair,
+                height: r.height,
+            },
             role: None,
             wall_rel: host,
         });
@@ -1464,7 +1621,12 @@ fn prop(kind: &str, id: i64, key: &str, value: Option<Value>) -> PropSet {
 
 /// Load bearing and fire rating as the IFC common property sets read them: every wall but
 /// the partitions carries the structure and the fire separation, and so does every slab.
-fn structure_props(sy: &Sync, fire: &str, slab_fire: Option<u32>, ids: &[(u32, &Rec)]) -> Vec<PropSet> {
+fn structure_props(
+    sy: &Sync,
+    fire: &str,
+    slab_fire: Option<u32>,
+    ids: &[(u32, &Rec)],
+) -> Vec<PropSet> {
     let mut out = vec![];
     for (rel, r) in ids {
         match r.table.as_str() {
@@ -1488,12 +1650,18 @@ fn structure_props(sy: &Sync, fire: &str, slab_fire: Option<u32>, ids: &[(u32, &
             }
             "opening" => {
                 if let Some(min) = sy.door_fires.get(rel) {
-                    out.push(prop("opening", r.id, DOOR_FIRE, Some(Value::Text(format!("EI{min}")))));
+                    out.push(prop(
+                        "opening",
+                        r.id,
+                        DOOR_FIRE,
+                        Some(Value::Text(format!("EI{min}"))),
+                    ));
                 }
             }
             "slab" => {
                 out.push(prop("slab", r.id, SLAB_BEARING, Some(Value::Integer(1))));
-                let f = Value::Text(slab_fire.map_or_else(|| fire.to_string(), |m| format!("REI{m}")));
+                let f =
+                    Value::Text(slab_fire.map_or_else(|| fire.to_string(), |m| format!("REI{m}")));
                 out.push(prop("slab", r.id, SLAB_FIRE, Some(f)));
             }
             _ => {}
@@ -1508,20 +1676,44 @@ fn opening_props(sy: &Sync, ids: &[(u32, &Rec)]) -> Vec<PropSet> {
     let mut out = vec![];
     for (rel, r) in ids.iter().filter(|(_, r)| r.table == "opening") {
         let Some(t) = sy.opens.get(rel) else { continue };
-        let set = if t.function == "window" { WINDOW_PSET } else { DOOR_PSET };
+        let set = if t.function == "window" {
+            WINDOW_PSET
+        } else {
+            DOOR_PSET
+        };
         let key = |name: &str| format!("{set}.{name}");
         let text = |v: String| Some(Value::Text(v));
-        out.push(prop("opening", r.id, &key("Reference"), text(t.mark.clone())));
-        out.push(prop("opening", r.id, &key("AcousticRating"), (t.rw > 0).then(|| Value::Text(format!("Rw {} dB", t.rw)))));
+        out.push(prop(
+            "opening",
+            r.id,
+            &key("Reference"),
+            text(t.mark.clone()),
+        ));
+        out.push(prop(
+            "opening",
+            r.id,
+            &key("AcousticRating"),
+            (t.rw > 0).then(|| Value::Text(format!("Rw {} dB", t.rw))),
+        ));
         if t.u > 0.0 {
-            out.push(prop("opening", r.id, &key("ThermalTransmittance"), Some(Value::Real(t.u))));
+            out.push(prop(
+                "opening",
+                r.id,
+                &key("ThermalTransmittance"),
+                Some(Value::Real(t.u)),
+            ));
         }
         if t.function != "window" {
             let fire = (t.fire > 0).then(|| Value::Text(format!("EI {}", t.fire)));
             out.push(prop("opening", r.id, &key("FireRating"), fire));
             let flag = |b: bool| Some(Value::Integer(i64::from(b)));
             out.push(prop("opening", r.id, &key("FireExit"), flag(t.exit)));
-            out.push(prop("opening", r.id, &key("HandicapAccessible"), flag(t.accessible)));
+            out.push(prop(
+                "opening",
+                r.id,
+                &key("HandicapAccessible"),
+                flag(t.accessible),
+            ));
             out.push(prop("opening", r.id, &key("SelfClosing"), flag(t.fire > 0)));
         }
     }
@@ -1560,7 +1752,11 @@ fn key_map(p: &GProject, building: u32) -> BTreeMap<u32, String> {
     // the other roofs, and the walls, the door and the cover of every stair head
     for (rel, _, _) in split_roofs(p) {
         if rel != ROOF_REL {
-            let part = if rel < slots::HEADS { rel - ROOF_REL } else { rel };
+            let part = if rel < slots::HEADS {
+                rel - ROOF_REL
+            } else {
+                rel
+            };
             m.insert(rel, format!("{}/part-{part}", pk.roof));
         }
     }
@@ -1596,7 +1792,12 @@ fn key_props(m: &Model, sy: &Sync, keys: &BTreeMap<u32, String>) -> Vec<PropSet>
             .ok()
             .flatten();
         if now.as_deref() != Some(key.as_str()) {
-            out.push(prop(&r.table, r.id, ddc_model::KEY_PROP, Some(Value::Text(key.clone()))));
+            out.push(prop(
+                &r.table,
+                r.id,
+                ddc_model::KEY_PROP,
+                Some(Value::Text(key.clone())),
+            ));
         }
     }
     out
@@ -1638,13 +1839,18 @@ const ROOF_REL: u32 = slots::ROOF;
 fn split_roofs(p: &GProject) -> Vec<(u32, ddc_gen::project::PRoof, bool)> {
     let roofs = std::iter::once(&p.roof).chain(&p.extra_roofs).enumerate();
     let Some(sp) = &p.site.split else {
-        return roofs.map(|(i, r)| (ROOF_REL + i as u32, r.clone(), false)).collect();
+        return roofs
+            .map(|(i, r)| (ROOF_REL + i as u32, r.clone(), false))
+            .collect();
     };
     let mut out = vec![];
     let mut extra = 0u32;
     for (i, r) in roofs {
         let (hi, lo) = sp.roofs(r);
-        let pieces = hi.into_iter().map(|x| (x, false)).chain(lo.into_iter().map(|x| (x, true)));
+        let pieces = hi
+            .into_iter()
+            .map(|x| (x, false))
+            .chain(lo.into_iter().map(|x| (x, true)));
         for (j, (x, low)) in pieces.enumerate() {
             let rel = if j == 0 {
                 ROOF_REL + i as u32
@@ -1666,7 +1872,14 @@ fn heads(p: &GProject) -> &[ddc_gen::project::GStairHead] {
 /// Stair heads on the roof level: four walls rated as the stair, the exit door in the edge the
 /// flight arrives at, and the cover; the walls stand on the roof level through the deck. Walls,
 /// doors and covers are groups of their own, so a door finds its wall made.
-fn head_wants(p: &GProject, slot0: u32, roof_level: i64, deck: f64, wall: &dyn Fn(u32) -> Option<ElRef>, cover: i64) -> [Vec<Want>; 3] {
+fn head_wants(
+    p: &GProject,
+    slot0: u32,
+    roof_level: i64,
+    deck: f64,
+    wall: &dyn Fn(u32) -> Option<ElRef>,
+    cover: i64,
+) -> [Vec<Want>; 3] {
     let mut out: [Vec<Want>; 3] = Default::default();
     for (h, hd) in heads(p).iter().enumerate() {
         let base = slots::HEADS + h as u32 * slots::HEAD_SLOTS;
@@ -1723,7 +1936,13 @@ fn head_wants(p: &GProject, slot0: u32, roof_level: i64, deck: f64, wall: &dyn F
             out[2].push(Want {
                 rel: base + HEAD_CUT,
                 table: "shaft",
-                elem: NewElem::Shaft { level: roof_level, top_level: roof_level, base_offset: 0.0, top_offset: deck + hd.height / 2.0, ring: hd.ring.clone() },
+                elem: NewElem::Shaft {
+                    level: roof_level,
+                    top_level: roof_level,
+                    base_offset: 0.0,
+                    top_offset: deck + hd.height / 2.0,
+                    ring: hd.ring.clone(),
+                },
                 role: None,
                 wall_rel: None,
             });
@@ -1737,7 +1956,9 @@ const HEAD_CUT: u32 = 6;
 
 /// Every slot the project asks for, before anything is deleted or named.
 fn asked_slots(p: &GProject, mech: Option<&project::mech::model::Content>) -> BTreeSet<u32> {
-    let mut asked: BTreeSet<u32> = (0..=p.extra_roofs.len() as u32).map(|i| ROOF_REL + i).collect();
+    let mut asked: BTreeSet<u32> = (0..=p.extra_roofs.len() as u32)
+        .map(|i| ROOF_REL + i)
+        .collect();
     for (k, s) in p.blocks() {
         let block = slots::block_base(k);
         let l = &s.layout;
@@ -1760,7 +1981,9 @@ fn asked_slots(p: &GProject, mech: Option<&project::mech::model::Content>) -> BT
         asked.extend((0..s.railings.len() as u32).map(|i| slots::railing_base(k) + i));
         if let Some(sp) = &p.site.split {
             let faces = match sp.pieces(&l.slab, &l.slab_holes) {
-                Some((hi, lo)) if l.slab.len() >= 3 => (hi.len() + lo.len()).saturating_sub(1) as u32,
+                Some((hi, lo)) if l.slab.len() >= 3 => {
+                    (hi.len() + lo.len()).saturating_sub(1) as u32
+                }
                 _ => 0,
             };
             let n = faces + sp.flights.iter().filter(|f| f.0 == k).count() as u32;
@@ -1832,19 +2055,33 @@ fn plant_wants(
 
 /// Units of the mechanical design in their own slot block: all but the air handling unit,
 /// which takes the plant slot of the ventilation.
-fn mech_units(c: &project::mech::model::Content) -> impl Iterator<Item = &project::mech::model::ModelUnit> {
+fn mech_units(
+    c: &project::mech::model::Content,
+) -> impl Iterator<Item = &project::mech::model::ModelUnit> {
     c.units.iter().skip(ahus(c))
 }
 
 /// The air handling units lead the units of the design, one per plant slot.
 fn ahus(c: &project::mech::model::Content) -> usize {
-    c.units.iter().take_while(|u| u.kind == project::mech::equip::Kind::Ahu).count()
+    c.units
+        .iter()
+        .take_while(|u| u.kind == project::mech::equip::Kind::Ahu)
+        .count()
 }
 
 /// The component of unit `i` of the design, once placed.
-fn mech_comp(cx: &CompileCx<'_>, sy: &Sync, c: &project::mech::model::Content, i: usize) -> Option<i64> {
+fn mech_comp(
+    cx: &CompileCx<'_>,
+    sy: &Sync,
+    c: &project::mech::model::Content,
+    i: usize,
+) -> Option<i64> {
     let k = ahus(c);
-    let rel = if i < k { slots::PLANT + i as u32 } else { slots::MECH + (i - k) as u32 };
+    let rel = if i < k {
+        slots::PLANT + i as u32
+    } else {
+        slots::MECH + (i - k) as u32
+    };
     cx.slots.get(&(sy.slot0 + rel)).copied()
 }
 
@@ -1882,7 +2119,11 @@ fn mech_types(
             ids.push(id);
             continue;
         }
-        let values = u.values.iter().map(|(k, v)| (k.clone(), ddc_model::ParamValue::Num(*v))).collect();
+        let values = u
+            .values
+            .iter()
+            .map(|(k, v)| (k.clone(), ddc_model::ParamValue::Num(*v)))
+            .collect();
         let elem = NewResolved::CompType {
             family: fam,
             name: u.ty.clone(),
@@ -1987,7 +2228,14 @@ fn sync_ducts(
         })
         .collect();
     // (storey, system, points, size, bend, insulation)
-    type Piece = (usize, usize, Vec<(f64, f64, f64)>, (f64, f64), Option<f64>, f64);
+    type Piece = (
+        usize,
+        usize,
+        Vec<(f64, f64, f64)>,
+        (f64, f64),
+        Option<f64>,
+        f64,
+    );
     let pieces: Vec<Piece> = match mech {
         Some(c) => {
             use project::mech::model::Net;
@@ -2015,7 +2263,16 @@ fn sync_ducts(
         None => h
             .ducts
             .iter()
-            .map(|d| (d.storey, usize::from(d.net) * 2 + usize::from(d.sys == AirSys::Extract), d.points.clone(), d.size, d.bend, 0.0))
+            .map(|d| {
+                (
+                    d.storey,
+                    usize::from(d.net) * 2 + usize::from(d.sys == AirSys::Extract),
+                    d.points.clone(),
+                    d.size,
+                    d.bend,
+                    0.0,
+                )
+            })
             .collect(),
     };
     if pieces.len() > slots::DUCTS_MAX as usize {
@@ -2037,7 +2294,12 @@ fn sync_ducts(
         sec.insulation = *insulation;
         let level = levels.get(*storey).copied().unwrap_or(roof_level);
         let stepped = p.site.split.as_ref().map(|sp| sp.step(points));
-        let pts = stepped.as_ref().unwrap_or(points).iter().map(|q| (q.0, q.1, base + q.2)).collect();
+        let pts = stepped
+            .as_ref()
+            .unwrap_or(points)
+            .iter()
+            .map(|q| (q.0, q.1, base + q.2))
+            .collect();
         let mut spec = RunSpec::new(0, level, sec, pts);
         spec.bend = *bend;
         runs.push((SysRef::New(*sys), spec));
@@ -2048,7 +2310,11 @@ fn sync_ducts(
             .enumerate()
             // with a dedicated unit the general extract is the return air, the dedicated one is exhausted
             .flat_map(|(i, n)| {
-                let out = if i == 0 && !h.nets.is_empty() { SystemKind::ReturnAir } else { SystemKind::ExhaustAir };
+                let out = if i == 0 && !h.nets.is_empty() {
+                    SystemKind::ReturnAir
+                } else {
+                    SystemKind::ExhaustAir
+                };
                 [(n.0.clone(), SystemKind::SupplyAir), (n.1.clone(), out)]
             })
             .collect(),
@@ -2057,7 +2323,18 @@ fn sync_ducts(
         ..MepBuild::default()
     };
     let at = slots::DUCTS..slots::DUCTS + slots::DUCTS_MAX;
-    net::sync(cx, out, sy, net::Net { at, circuits: 0..0, build, what: "ducts", whole: None })
+    net::sync(
+        cx,
+        out,
+        sy,
+        net::Net {
+            at,
+            circuits: 0..0,
+            build,
+            what: "ducts",
+            whole: None,
+        },
+    )
 }
 
 /// Water and drainage, then power and circuits: two network builds, so a change to one
@@ -2081,9 +2358,12 @@ fn sync_services(
             .ok_or_else(|| PlanError(format!("the services name no system {i}")))
     };
     let comp = |cx: &CompileCx<'_>, storey: usize, fixture: usize| -> Result<i64, PlanError> {
-        let rel = slots::fixture_base(slots::storey_block(storey, p.basements.len())) + fixture as u32;
+        let rel =
+            slots::fixture_base(slots::storey_block(storey, p.basements.len())) + fixture as u32;
         cx.slots.get(&(slot0 + rel)).copied().ok_or_else(|| {
-            PlanError(format!("service fixture {fixture} of storey {storey} was not placed"))
+            PlanError(format!(
+                "service fixture {fixture} of storey {storey} was not placed"
+            ))
         })
     };
     let run_spec = |r: &GRun| -> Result<RunSpec, PlanError> {
@@ -2121,7 +2401,9 @@ fn sync_services(
     }
     for l in sv.links.iter().filter(|l| l.sys == SvcSys::Power) {
         let c = comp(cx, l.storey, l.fixture)?;
-        build.links.push((c, l.connector.to_string(), SysRef::New(0)));
+        build
+            .links
+            .push((c, l.connector.to_string(), SysRef::New(0)));
     }
     let standard = cx.ed.model.elec_standard()?;
     let rules = cx.ed.model.cable_rules()?;
@@ -2188,7 +2470,9 @@ fn sync_services(
     }
     for l in &fire.links {
         let c = comp(cx, l.storey, l.fixture)?;
-        build.links.push((c, l.connector.to_string(), SysRef::New(0)));
+        build
+            .links
+            .push((c, l.connector.to_string(), SysRef::New(0)));
     }
     sync_mep(cx, out, sy, [slots::SPRINKLER, slots::CIRCUITS], build)?;
     // each standpipe is its own network, fed by the fire service apart from the sprinklers,
@@ -2201,7 +2485,9 @@ fn sync_services(
         }
         for l in &sp.links {
             let c = comp(cx, l.storey, l.fixture)?;
-            build.links.push((c, l.connector.to_string(), SysRef::New(i)));
+            build
+                .links
+                .push((c, l.connector.to_string(), SysRef::New(i)));
         }
     }
     sync_mep(cx, out, sy, [slots::STANDPIPE, slots::CIRCUITS], build)
@@ -2224,21 +2510,35 @@ fn sync_mech_pipes(
     use project::mech::model::{water_names, Net};
     let mut build = MepBuild::default();
     if let Some(c) = mech.filter(|c| !c.pipes.is_empty()) {
-        let kinds = [SystemKind::ChilledWater, SystemKind::ChilledWater, SystemKind::Heating, SystemKind::Heating];
-        for (name, kind) in water_names(if ru { "ru" } else { "en" }).into_iter().zip(kinds) {
+        let kinds = [
+            SystemKind::ChilledWater,
+            SystemKind::ChilledWater,
+            SystemKind::Heating,
+            SystemKind::Heating,
+        ];
+        for (name, kind) in water_names(if ru { "ru" } else { "en" })
+            .into_iter()
+            .zip(kinds)
+        {
             build.systems.push((name.to_string(), kind));
         }
         let base = elevation_of(cx, levels[0])?;
         for r in &c.pipes {
             let Net::Water(s) = r.net else { continue };
-            let level = if r.storey < p.storeys.len() { levels[r.storey] } else { roof_level };
+            let level = if r.storey < p.storeys.len() {
+                levels[r.storey]
+            } else {
+                roof_level
+            };
             let pts = r.points.iter().map(|q| (q.0, q.1, base + q.2)).collect();
             let mut spec = RunSpec::pipe(0, level, PipeMaterial::Steel, r.dn, pts)?;
             spec.section.insulation = r.insulation;
             build.runs.push((SysRef::New(s), spec));
         }
         for (i, u) in c.units.iter().enumerate() {
-            let Some(id) = mech_comp(cx, sy, c, i) else { continue };
+            let Some(id) = mech_comp(cx, sy, c, i) else {
+                continue;
+            };
             for (port, net) in &u.links {
                 if let Net::Water(s) = net {
                     build.links.push((id, port.to_string(), SysRef::New(*s)));
@@ -2265,8 +2565,23 @@ fn sync_mep(
         _ => slots::ELEC_MAX,
     };
     // only the electrical build owns circuit slots
-    let circuits = if at[0] == slots::ELEC { at[1]..at[1] + slots::CIRCUITS_MAX } else { 0..0 };
-    net::sync(cx, out, sy, net::Net { at: at[0]..at[0] + max, circuits, build, what: "services", whole: None })
+    let circuits = if at[0] == slots::ELEC {
+        at[1]..at[1] + slots::CIRCUITS_MAX
+    } else {
+        0..0
+    };
+    net::sync(
+        cx,
+        out,
+        sy,
+        net::Net {
+            at: at[0]..at[0] + max,
+            circuits,
+            build,
+            what: "services",
+            whole: None,
+        },
+    )
 }
 
 /// A wall type for every distinct rated wall of the project: the build-up of its role with
@@ -2298,8 +2613,19 @@ fn fire_wall_types(
     }
     let mut made = vec![];
     for (r, sep, min) in kinds {
-        let (role, sep) = (roles[r as usize], if sep == 1 { FireSep::Stair } else { FireSep::Compartment });
-        let what = if sep == FireSep::Stair { "Stair" } else { "Fire" };
+        let (role, sep) = (
+            roles[r as usize],
+            if sep == 1 {
+                FireSep::Stair
+            } else {
+                FireSep::Compartment
+            },
+        );
+        let what = if sep == FireSep::Stair {
+            "Stair"
+        } else {
+            "Fire"
+        };
         // the layers reach the rating (fire board added inside); the name tells what they reach
         let mut a = assembly::rated_in(&spec.rules, Use::of_role(role), spec.design.structure, min);
         a.name = format!("{what} Wall EI{} {}", a.fire_minutes, a.name);
@@ -2319,7 +2645,11 @@ fn project_types(
 ) -> Result<BTreeMap<(Use, bool), (Assembly, i64)>, PlanError> {
     let mut wanted: BTreeSet<(Use, bool)> = BTreeSet::new();
     for s in p.storeys.iter().chain(&p.basements) {
-        wanted.extend(assembly::wall_uses(s).into_iter().map(|w| (w.use_, w.reversed)));
+        wanted.extend(
+            assembly::wall_uses(s)
+                .into_iter()
+                .map(|w| (w.use_, w.reversed)),
+        );
     }
     for u in assembly::uses_of(p).into_iter().filter(|u| !u.is_wall()) {
         wanted.insert((u, false));
@@ -2387,7 +2717,12 @@ fn write_values(
         .filter(|v| v.1.table == "room")
         .map(|v| v.1.id)
         .collect();
-    let mut sets = structure_props(sy, &spec.fire_rating, project::fire::slab_rating(spec), &valued);
+    let mut sets = structure_props(
+        sy,
+        &spec.fire_rating,
+        project::fire::slab_rating(spec),
+        &valued,
+    );
     sets.extend(opening_props(sy, &valued));
     sets.extend(key_props(&cx.ed.model, sy, keys));
     write_finishes(cx, out, spec, &rooms)?;
@@ -2456,7 +2791,12 @@ pub fn compile(
     }
     let roof_level = level_at(cx, out, base + p.roof.elevation, &p.roof.name, &mut own)?;
     sy.storeys.insert(roof_level, "roof".to_string());
-    sy.storeys.extend(levels.iter().enumerate().map(|(k, id)| (*id, k.to_string())));
+    sy.storeys.extend(
+        levels
+            .iter()
+            .enumerate()
+            .map(|(k, id)| (*id, k.to_string())),
+    );
     let mut down = vec![];
     for s in &p.basements {
         down.push(level_at(cx, out, base + s.elevation, &s.name, &mut own)?);
@@ -2466,9 +2806,16 @@ pub fn compile(
     let mut lows: Vec<Option<(i64, String)>> = vec![];
     for s in p.storeys.iter().chain(&p.basements) {
         let low = match split {
-            Some(sp) if sp.pieces(&s.layout.slab, &s.layout.slab_holes).is_some_and(|x| !x.1.is_empty()) => {
+            Some(sp)
+                if sp
+                    .pieces(&s.layout.slab, &s.layout.slab_holes)
+                    .is_some_and(|x| !x.1.is_empty()) =>
+            {
                 let name = GSplit::low_name(&s.name);
-                Some((level_at(cx, out, base + s.elevation - sp.drop, &name, &mut own)?, name))
+                Some((
+                    level_at(cx, out, base + s.elevation - sp.drop, &name, &mut own)?,
+                    name,
+                ))
             }
             _ => None,
         };
@@ -2480,12 +2827,26 @@ pub fn compile(
     // the lowest storey stands on the ground; every slab above it is a floor between storeys
     let fire_types = fire_wall_types(cx, out, spec, p)?;
     let wtype = |w: WallUse, r: WallRole, f: Option<WallFire>| {
-        let rated = f.and_then(|f| fire_types.iter().find(|t| t.0 == (r, f.sep, f.minutes)).map(|t| t.1));
-        Some(type_ref("wall_type", rated.unwrap_or_else(|| type_of(w.use_, w.reversed))))
+        let rated = f.and_then(|f| {
+            fire_types
+                .iter()
+                .find(|t| t.0 == (r, f.sep, f.minutes))
+                .map(|t| t.1)
+        });
+        Some(type_ref(
+            "wall_type",
+            rated.unwrap_or_else(|| type_of(w.use_, w.reversed)),
+        ))
     };
-    let ground_block = p.basements.len().checked_sub(1).map_or(0, slots::basement_block);
+    let ground_block = p
+        .basements
+        .len()
+        .checked_sub(1)
+        .map_or(0, slots::basement_block);
     let roof_type = |slope: f64| type_of(assembly::roof_use(slope), false);
-    let flat_deck = types.get(&(Use::FlatRoof, false)).map_or(0.0, |t| t.0.thickness());
+    let flat_deck = types
+        .get(&(Use::FlatRoof, false))
+        .map_or(0.0, |t| t.0.thickness());
     let runs = spline_keys(p, &curved);
     let (kept_splines, absorbed) = drop_splines(cx, out, &mut sy, &runs)?;
     let dc = ddc_gen::project::dc::design(spec, p);
@@ -2509,7 +2870,13 @@ pub fn compile(
         .enumerate()
         .map(|(k, s)| {
             let top = levels.get(k + 1).copied().unwrap_or(roof_level);
-            (slots::storey_block(k, p.basements.len()), s, levels[k], top, lows[k].as_ref().map(|x| x.0))
+            (
+                slots::storey_block(k, p.basements.len()),
+                s,
+                levels[k],
+                top,
+                lows[k].as_ref().map(|x| x.0),
+            )
         })
         .collect();
     for (b, s) in p.basements.iter().enumerate() {
@@ -2525,7 +2892,8 @@ pub fn compile(
         let block = slots::block_base(k);
         for (i, o) in s.layout.openings.iter().enumerate() {
             if let Some(t) = &o.ty {
-                sy.opens.insert(block + slots::OPENINGS + i as u32, t.clone());
+                sy.opens
+                    .insert(block + slots::OPENINGS + i as u32, t.clone());
             }
         }
         let ft = if k == ground_block {
@@ -2535,7 +2903,12 @@ pub fn compile(
         };
         let fixtures = fixture_types(cx, out, &mut fam_types, &s.layout)?;
         let members = super::gen_map::member_types(cx, &s.layout, out, sys)?;
-        let types = (&wtype as &dyn Fn(WallUse, WallRole, Option<WallFire>) -> Option<ElRef>, ft, fixtures, members);
+        let types = (
+            &wtype as &dyn Fn(WallUse, WallRole, Option<WallFire>) -> Option<ElRef>,
+            ft,
+            fixtures,
+            members,
+        );
         let parapet = if flat && top == roof_level {
             flat_deck + PARAPET
         } else {
@@ -2559,18 +2932,36 @@ pub fn compile(
                 project::PRole::Apartment(a) => Some(a.to_string()),
                 project::PRole::Public => None,
             };
-            let sem = vec![(gen_import::ROOM_KIND, Some(r.kind.key().to_string())), (gen_import::UNIT, unit)];
+            let sem = vec![
+                (gen_import::ROOM_KIND, Some(r.kind.key().to_string())),
+                (gen_import::UNIT, unit),
+            ];
             sy.sem.insert(first + slots::ROOMS + i as u32, sem);
         }
         for (i, h) in s.layout.shafts.iter().enumerate() {
-            sy.sem.insert(first + slots::SHAFTS + i as u32, vec![(gen_import::SHAFT_KIND, Some(h.kind.key().to_string()))]);
+            sy.sem.insert(
+                first + slots::SHAFTS + i as u32,
+                vec![(gen_import::SHAFT_KIND, Some(h.kind.key().to_string()))],
+            );
         }
         for (i, o) in s.layout.openings.iter().enumerate().filter(|(_, o)| o.door) {
             if let Some(f) = s.layout.walls.get(o.wall).and_then(|w| w.fire) {
-                sy.door_fires.insert(first + slots::OPENINGS + i as u32, f.minutes);
+                sy.door_fires
+                    .insert(first + slots::OPENINGS + i as u32, f.minutes);
             }
         }
-        for mut g in storey_wants(s, arcs, op.slot0, k, level, top, parapet, &types, lower, &mut grid_name)? {
+        for mut g in storey_wants(
+            s,
+            arcs,
+            op.slot0,
+            k,
+            level,
+            top,
+            parapet,
+            &types,
+            lower,
+            &mut grid_name,
+        )? {
             // the walls of a kept spline wall are its pieces: carried over as they are, never
             // edited one by one; a chord it absorbed is not made again
             for w in g.iter().filter(|w| absorbed.contains(&w.rel)) {
@@ -2582,14 +2973,21 @@ pub fn compile(
                 }
             }
             g.retain(|w| !absorbed.contains(&w.rel));
-            if let (true, Some(i)) = (p.site.split.is_none(), p.storeys.iter().position(|x| std::ptr::eq(x, s))) {
+            if let (true, Some(i)) = (
+                p.site.split.is_none(),
+                p.storeys.iter().position(|x| std::ptr::eq(x, s)),
+            ) {
                 timber_plan::cut_slab(&timber, i, &mut g);
             }
             sync_group(cx, out, &mut sy, g)?;
         }
     }
     // wings and corner halls each carry their own roof after the main one
-    let roof_at = |rel: u32, ring: Vec<(f64, f64)>, offset: f64, r: &ddc_gen::project::PRoof, edges: Vec<Option<f64>>| Want {
+    let roof_at = |rel: u32,
+                   ring: Vec<(f64, f64)>,
+                   offset: f64,
+                   r: &ddc_gen::project::PRoof,
+                   edges: Vec<Option<f64>>| Want {
         rel,
         table: "roof",
         elem: NewElem::Roof {
@@ -2616,7 +3014,15 @@ pub fn compile(
     let drop = split.map_or(0.0, |sp| sp.drop);
     let roofs: Vec<Want> = split_roofs(p)
         .into_iter()
-        .map(|(rel, r, low)| roof_at(rel, r.ring.clone(), (if low { deck - drop } else { deck }) + r.lift, &r, r.edges.clone()))
+        .map(|(rel, r, low)| {
+            roof_at(
+                rel,
+                r.ring.clone(),
+                (if low { deck - drop } else { deck }) + r.lift,
+                &r,
+                r.edges.clone(),
+            )
+        })
         .collect();
     sync_group(cx, out, &mut sy, roofs)?;
     for (h, hd) in heads(p).iter().enumerate() {
@@ -2627,7 +3033,9 @@ pub fn compile(
         sy.door_fires.insert(base + 4, hd.fire);
     }
     let head_wall = |min: u32| {
-        let rated = fire_types.iter().find(|t| t.0 == (WallRole::Exterior, FireSep::Stair, min));
+        let rated = fire_types
+            .iter()
+            .find(|t| t.0 == (WallRole::Exterior, FireSep::Stair, min));
         rated.map(|t| type_ref("wall_type", t.1))
     };
     for g in head_wants(p, op.slot0, roof_level, deck, &head_wall, roof_type(0.0)) {
@@ -2649,7 +3057,11 @@ pub fn compile(
     let mut plant = plant_wants(cx, out, &mut fam_types, p, roof_level)?;
     if let Some(c) = &mech {
         // the designed units, sized with all their ports, stand where the ventilation put them
-        for (i, (w, u)) in plant.iter_mut().zip(c.units.iter().take(ahus(c))).enumerate() {
+        for (i, (w, u)) in plant
+            .iter_mut()
+            .zip(c.units.iter().take(ahus(c)))
+            .enumerate()
+        {
             w.elem = NewElem::Comp {
                 level: roof_level,
                 ctype: type_ref("comp_type", mech_types[i]),
@@ -2657,9 +3069,9 @@ pub fn compile(
                 rotation: u.rot,
                 host: None,
                 scale: 1.0,
-                    min_clear: 0.0,
-                    values: vec![],
-                    named: None,
+                min_clear: 0.0,
+                values: vec![],
+                named: None,
             };
         }
     }
@@ -2672,7 +3084,16 @@ pub fn compile(
     }
     sync_ducts(cx, out, &mut sy, p, &levels, roof_level, mech.as_ref())?;
     sync_services(cx, out, &mut sy, p, &levels)?;
-    sync_mech_pipes(cx, out, &mut sy, p, spec.ru, &levels, roof_level, mech.as_ref())?;
+    sync_mech_pipes(
+        cx,
+        out,
+        &mut sy,
+        p,
+        spec.ru,
+        &levels,
+        roof_level,
+        mech.as_ref(),
+    )?;
     dc_plan::sync(cx, out, &mut sy, spec, &dc, &levels)?;
     timber_plan::sync(cx, out, &mut sy, &timber, &levels)?;
     let given = op.input["site"]["terrain"].as_str() != Some("model");
@@ -2708,7 +3129,16 @@ pub fn compile(
         "shell": shell_head,
     });
     let keys = key_map(p, pid_number(&op.pid).max(1) as u32);
-    write_values(cx, out, &mut sy, spec, params_changed, &op.pid, &head, &keys)
+    write_values(
+        cx,
+        out,
+        &mut sy,
+        spec,
+        params_changed,
+        &op.pid,
+        &head,
+        &keys,
+    )
 }
 
 // ---- revisions around locks, and pinning hand edits ----
@@ -2724,15 +3154,29 @@ pub fn revise(m: &Model, old: &J, patch: &J) -> Result<(J, Vec<J>), String> {
     // a whole-storey lock: its storey and what it keeps
     let whole = |l: &J| {
         let plain = l.get("room").is_none() && l.get("zone").is_none() && l.get("rule").is_none();
-        l["storey"].as_u64().filter(|_| plain).map(|k| (k, l["keep"].as_str().unwrap_or("").to_string()))
+        l["storey"]
+            .as_u64()
+            .filter(|_| plain)
+            .map(|k| (k, l["keep"].as_str().unwrap_or("").to_string()))
     };
     let mut autos: Vec<J> = vec![];
     if let Some(o) = patch["storey_rooms"].as_object() {
         let free: Vec<usize> = o.keys().filter_map(|k| k.parse().ok()).collect();
         old = locks::lock_all_but(&with_model_terrain(m, &old), &free)?;
         keep_model_terrain(&next, &mut old);
-        let had: Vec<_> = given.as_array().into_iter().flatten().filter_map(&whole).collect();
-        autos = old["locks"].as_array().into_iter().flatten().filter(|l| whole(l).is_some_and(|k| !had.contains(&k))).cloned().collect();
+        let had: Vec<_> = given
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(&whole)
+            .collect();
+        autos = old["locks"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|l| whole(l).is_some_and(|k| !had.contains(&k)))
+            .cloned()
+            .collect();
         next = old.clone();
     }
     // the storey locks were for this change only: they come out of the stored brief again, and
@@ -2740,7 +3184,13 @@ pub fn revise(m: &Model, old: &J, patch: &J) -> Result<(J, Vec<J>), String> {
     let unlock = |mut b: J| {
         if !autos.is_empty() {
             let mine: Vec<_> = autos.iter().filter_map(&whole).collect();
-            let kept: Vec<J> = b["locks"].as_array().into_iter().flatten().filter(|l| !whole(l).is_some_and(|k| mine.contains(&k))).cloned().collect();
+            let kept: Vec<J> = b["locks"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|l| !whole(l).is_some_and(|k| mine.contains(&k)))
+                .cloned()
+                .collect();
             if kept.is_empty() {
                 b.as_object_mut().map(|o| o.remove("locks"));
             } else {
@@ -2755,7 +3205,12 @@ pub fn revise(m: &Model, old: &J, patch: &J) -> Result<(J, Vec<J>), String> {
     if !autos.is_empty() {
         let mut all: Vec<J> = next["locks"].as_array().cloned().unwrap_or_default();
         let have: Vec<_> = all.iter().filter_map(&whole).collect();
-        all.extend(autos.iter().filter(|l| whole(l).is_some_and(|k| !have.contains(&k))).cloned());
+        all.extend(
+            autos
+                .iter()
+                .filter(|l| whole(l).is_some_and(|k| !have.contains(&k)))
+                .cloned(),
+        );
         next["locks"] = J::Array(all);
     }
     let all = locks::of_brief(&next)?;
@@ -2766,10 +3221,17 @@ pub fn revise(m: &Model, old: &J, patch: &J) -> Result<(J, Vec<J>), String> {
         }
         return Ok((unlock(next), vec![]));
     }
-    let r = locks::regenerate(&with_model_terrain(m, old), &with_model_terrain(m, &next), &all)?;
+    let r = locks::regenerate(
+        &with_model_terrain(m, old),
+        &with_model_terrain(m, &next),
+        &all,
+    )?;
     let mut brief = r.brief;
     keep_model_terrain(&next, &mut brief);
-    Ok((unlock(brief), r.refused.iter().map(locks::Refusal::to_json).collect()))
+    Ok((
+        unlock(brief),
+        r.refused.iter().map(locks::Refusal::to_json).collect(),
+    ))
 }
 
 /// What of a stored project a pin keeps: one room, or a storey's walls, openings and slab.
@@ -2782,9 +3244,14 @@ pub enum PinAt {
 fn pin_at(rel: u32, basements: usize) -> Option<PinAt> {
     let (blk, off) = slots::locate(rel)?;
     // a basement is no storey a lock can name
-    let slots::Floor::Storey(k) = slots::floor_of(blk, basements)? else { return None };
+    let slots::Floor::Storey(k) = slots::floor_of(blk, basements)? else {
+        return None;
+    };
     if (slots::ROOMS..slots::SLAB).contains(&off) {
-        Some(PinAt::Room { storey: k, index: (off - slots::ROOMS) as usize })
+        Some(PinAt::Room {
+            storey: k,
+            index: (off - slots::ROOMS) as usize,
+        })
     } else if off < slots::ROOMS || off == slots::SLAB {
         Some(PinAt::Storey(k))
     } else {
@@ -2799,7 +3266,9 @@ pub fn hand_edited(m: &Model) -> Result<BTreeSet<(String, PinAt)>, PlanError> {
         let s = load(m, &pid)?;
         let basements = project::parse_spec(&s.head["input"]).map_or(0, |x| x.basements as usize);
         for (rel, r) in &s.recs {
-            let Some(at) = pin_at(*rel, basements) else { continue };
+            let Some(at) = pin_at(*rel, basements) else {
+                continue;
+            };
             if out.contains(&(pid.clone(), at.clone())) {
                 continue;
             }
@@ -2819,21 +3288,39 @@ pub fn pin(m: &mut Model, pid: &str, at: &PinAt) -> Result<String, String> {
     let b = build_on(m, &input)?;
     let target = match *at {
         PinAt::Room { storey, index } => {
-            let st = b.project.storeys.get(storey).ok_or("the storey is no longer in the project")?;
-            let r = st.rooms.get(index).ok_or("the room is no longer in the project")?;
-            locks::Target::Room { storey, number: r.number.clone() }
+            let st = b
+                .project
+                .storeys
+                .get(storey)
+                .ok_or("the storey is no longer in the project")?;
+            let r = st
+                .rooms
+                .get(index)
+                .ok_or("the room is no longer in the project")?;
+            locks::Target::Room {
+                storey,
+                number: r.number.clone(),
+            }
         }
         PinAt::Storey(k) => locks::Target::Storey(k),
     };
     let lock = locks::Lock::take(target, locks::Keep::Geometry, &input, &b.spec, &b.project)?;
     let mut all = locks::of_brief(&input)?;
-    if all.iter().any(|l| l.target == lock.target && l.keep == lock.keep) {
+    if all
+        .iter()
+        .any(|l| l.target == lock.target && l.keep == lock.keep)
+    {
         return Ok(lock.label());
     }
     all.push(lock.clone());
     head["input"]["locks"] = J::Array(all.iter().map(locks::Lock::to_json).collect());
-    m.set_prop(RECIPE, 0, &format!("{pid}|spec"), Some((Value::Text(head.to_string()), "")))
-        .map_err(|e| e.to_string())?;
+    m.set_prop(
+        RECIPE,
+        0,
+        &format!("{pid}|spec"),
+        Some((Value::Text(head.to_string()), "")),
+    )
+    .map_err(|e| e.to_string())?;
     Ok(lock.label())
 }
 
@@ -2852,7 +3339,15 @@ mod tests {
         let rules = CableRules::shared();
         let conduit = CircuitSpec::new(1, CircuitKind::Power, vec![]).laying;
         let mut cases = vec![];
-        for (poles, breaker) in [(1, 20.0), (1, 25.0), (1, 32.0), (3, 20.0), (3, 25.0), (3, 32.0), (3, 63.0)] {
+        for (poles, breaker) in [
+            (1, 20.0),
+            (1, 25.0),
+            (1, 32.0),
+            (3, 20.0),
+            (3, 25.0),
+            (3, 32.0),
+            (3, 63.0),
+        ] {
             cases.push((poles, breaker, conduit.as_str()));
         }
         cases.extend([63.0, 80.0, 100.0, 125.0, 160.0, 200.0].map(|b| (3, b, "tray")));
@@ -2882,7 +3377,11 @@ mod tests {
                     measured_drop: None,
                 };
                 let holds = rules.derated(&i).unwrap();
-                assert!(holds >= *breaker, "{standard:?} {poles}x{breaker} A {laying}: {} mm2 for {holds} A", s.cable);
+                assert!(
+                    holds >= *breaker,
+                    "{standard:?} {poles}x{breaker} A {laying}: {} mm2 for {holds} A",
+                    s.cable
+                );
             }
         }
     }
@@ -2895,13 +3394,24 @@ mod tests {
         (s.poles, s.voltage, s.breaker, s.cable) = (3, 400.0, 250.0, 95.0);
         s.laying = "tray".into();
         let drawn = s.clone();
-        let why = hold_breaker(CableRules::shared(), Standard::Iec, &mut s, 400_000.0, 10.0).unwrap_err();
-        assert!(why.contains("F1") && why.contains("400.0 kW") && why.contains("250 A"), "{why}");
+        let why =
+            hold_breaker(CableRules::shared(), Standard::Iec, &mut s, 400_000.0, 10.0).unwrap_err();
+        assert!(
+            why.contains("F1") && why.contains("400.0 kW") && why.contains("250 A"),
+            "{why}"
+        );
         assert!(why.contains("holds the breaker"), "{why}");
         assert_eq!(s, drawn, "it stays as drawn");
         // 80 kW over 5 km: the breaker of 160 A is held, the voltage drop is not kept
         s.breaker = 160.0;
-        let why = hold_breaker(CableRules::shared(), Standard::Iec, &mut s, 80_000.0, 5000.0).unwrap_err();
+        let why = hold_breaker(
+            CableRules::shared(),
+            Standard::Iec,
+            &mut s,
+            80_000.0,
+            5000.0,
+        )
+        .unwrap_err();
         assert!(why.contains("keeps the voltage drop"), "{why}");
     }
 
@@ -2913,18 +3423,51 @@ mod tests {
         let brief = json!({"typology": "hospital_wing", "floors": 4});
         let spec = project::parse_spec(&brief).unwrap();
         let p = project::build_project(&spec).unwrap();
-        let mine = locks::Lock::take(locks::Target::Storey(0), locks::Keep::Program, &brief, &spec, &p).unwrap().to_json();
+        let mine = locks::Lock::take(
+            locks::Target::Storey(0),
+            locks::Keep::Program,
+            &brief,
+            &spec,
+            &p,
+        )
+        .unwrap()
+        .to_json();
         let mut old = brief.clone();
         old["locks"] = json!([mine]);
         let room = json!({"name": "Operating theatre", "kind": "technical", "area": 48, "tags": ["operating"]});
         let storeys = |b: &J| -> Vec<(u64, String)> {
-            b["locks"].as_array().into_iter().flatten().map(|l| (l["storey"].as_u64().unwrap(), l["keep"].as_str().unwrap().to_string())).collect()
+            b["locks"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|l| {
+                    (
+                        l["storey"].as_u64().unwrap(),
+                        l["keep"].as_str().unwrap().to_string(),
+                    )
+                })
+                .collect()
         };
         let (out, _) = revise(&m, &old, &json!({"storey_rooms": {"2": [room.clone()]}})).unwrap();
-        assert_eq!(storeys(&out), vec![(0, "program".to_string())], "{:?}", out["locks"]);
+        assert_eq!(
+            storeys(&out),
+            vec![(0, "program".to_string())],
+            "{:?}",
+            out["locks"]
+        );
         // the patch sets its own locks: they stay, and the storey locks still go
-        let (out, _) = revise(&m, &brief, &json!({"storey_rooms": {"2": [room]}, "locks": [mine]})).unwrap();
-        assert_eq!(storeys(&out), vec![(0, "program".to_string())], "{:?}", out["locks"]);
+        let (out, _) = revise(
+            &m,
+            &brief,
+            &json!({"storey_rooms": {"2": [room]}, "locks": [mine]}),
+        )
+        .unwrap();
+        assert_eq!(
+            storeys(&out),
+            vec![(0, "program".to_string())],
+            "{:?}",
+            out["locks"]
+        );
     }
 
     /// A model whose toposolid is the plane z = 50 - s * x, surveyed every 5 m.
@@ -2955,19 +3498,41 @@ mod tests {
             "site": {"terrain": "model", "pad_margin": 0}});
         let b = build_on(&m, &input).unwrap();
         let p = &b.project;
-        assert!(p.site.terrain && p.site.split.is_none(), "{}", p.site.split_why);
+        assert!(
+            p.site.terrain && p.site.split.is_none(),
+            "{}",
+            p.site.split_why
+        );
         // the model frame: the project already stands at its origin
         let slab = &p.storeys[0].layout.slab;
-        let (lo, hi) = slab.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(lo, hi), q| {
-            ((lo.0.min(q.0), lo.1.min(q.1)), (hi.0.max(q.0), hi.1.max(q.1)))
-        });
+        let (lo, hi) = slab.iter().fold(
+            ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)),
+            |(lo, hi), q| {
+                (
+                    (lo.0.min(q.0), lo.1.min(q.1)),
+                    (hi.0.max(q.0), hi.1.max(q.1)),
+                )
+            },
+        );
         let (l, a) = (hi.0 - lo.0, (hi.0 - lo.0) * (hi.1 - lo.1));
         // balanced on a plane: the level at the middle, s * L * A / 8 cut and as much fill
         let mid = 50.0 - 0.1 * (lo.0 + hi.0) / 2.0;
-        assert!((p.site.ground_z - mid).abs() <= 0.03, "{} vs {mid}", p.site.ground_z);
+        assert!(
+            (p.site.ground_z - mid).abs() <= 0.03,
+            "{} vs {mid}",
+            p.site.ground_z
+        );
         let each = 0.1 * l * a / 8.0;
-        assert!((p.site.cut - each).abs() < 0.05 * each + a * 0.03, "cut {} vs {each}", p.site.cut);
-        assert!((p.site.fill - each).abs() < 0.05 * each + a * 0.03, "fill {} vs {each}", p.site.fill);
+        assert!(
+            (p.site.cut - each).abs() < 0.05 * each + a * 0.03,
+            "cut {} vs {each}",
+            p.site.cut
+        );
+        assert!(
+            (p.site.fill - each).abs() < 0.05 * each + a * 0.03,
+            "fill {} vs {each}",
+            p.site.fill
+        );
         // the stored input keeps the word, so a rebuild reads the terrain as it is then
         assert_eq!(input["site"]["terrain"], "model");
         // a model without a toposolid leaves the word to the reader, which names the field
@@ -2985,10 +3550,17 @@ mod tests {
             "site": {"terrain": "model"}, "mep_auto": false});
         let b = build_on(&m, &input).unwrap();
         let p = &b.project;
-        let sp = p.site.split.as_ref().unwrap_or_else(|| panic!("one level: {}", p.site.split_why));
+        let sp = p
+            .site
+            .split
+            .as_ref()
+            .unwrap_or_else(|| panic!("one level: {}", p.site.split_why));
         let asked = asked_slots(p, None);
         for k in 0..p.storeys.len() as u32 {
-            assert!(asked.contains(&slots::split_block(k)), "lower slab of storey {k}");
+            assert!(
+                asked.contains(&slots::split_block(k)),
+                "lower slab of storey {k}"
+            );
         }
         let roofs = split_roofs(p);
         let extra = roofs.iter().filter(|r| r.0 >= slots::SPLIT_ROOF).count();
@@ -2997,24 +3569,40 @@ mod tests {
         let faces: usize = p
             .storeys
             .iter()
-            .map(|s| sp.pieces(&s.layout.slab, &s.layout.slab_holes).map_or(0, |(h, l)| h.len() + l.len() - 1))
+            .map(|s| {
+                sp.pieces(&s.layout.slab, &s.layout.slab_holes)
+                    .map_or(0, |(h, l)| h.len() + l.len() - 1)
+            })
             .sum();
         assert_eq!(
-            asked.iter().filter(|r| (slots::SPLIT..slots::SPLIT_ROOF).contains(*r)).count(),
+            asked
+                .iter()
+                .filter(|r| (slots::SPLIT..slots::SPLIT_ROOF).contains(*r))
+                .count(),
             faces + sp.flights.len()
         );
         // the roof pieces cover the roofs exactly, the lower ones on the lower half-level
         let area = |r: &[(f64, f64)]| {
             let n = r.len();
-            ((0..n).map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1).sum::<f64>() / 2.0).abs()
+            ((0..n)
+                .map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1)
+                .sum::<f64>()
+                / 2.0)
+                .abs()
         };
-        let whole: f64 = std::iter::once(&p.roof).chain(&p.extra_roofs).map(|r| area(&r.ring)).sum();
+        let whole: f64 = std::iter::once(&p.roof)
+            .chain(&p.extra_roofs)
+            .map(|r| area(&r.ring))
+            .sum();
         assert!((roofs.iter().map(|r| area(&r.1.ring)).sum::<f64>() - whole).abs() < 1e-6);
         for (_, r, low) in &roofs {
             assert_eq!(sp.ring_low(&r.ring), *low);
         }
         // a lift reaches both half-levels: a platform lift beside each flight here
-        assert!(sp.access.iter().any(|a| a.kind == ddc_gen::project::site::Access::Platform));
+        assert!(sp
+            .access
+            .iter()
+            .any(|a| a.kind == ddc_gen::project::site::Access::Platform));
         assert!(ddc_gen::project::site::barrier_free(p).is_empty());
     }
 }
@@ -3027,19 +3615,32 @@ struct RunKey<'a> {
     run: &'a super::gen_arcs::SplineRun,
 }
 
-fn spline_keys<'a>(p: &GProject, curved: &'a BTreeMap<u32, super::gen_arcs::Curved>) -> Vec<RunKey<'a>> {
+fn spline_keys<'a>(
+    p: &GProject,
+    curved: &'a BTreeMap<u32, super::gen_arcs::Curved>,
+) -> Vec<RunKey<'a>> {
     let mut out = vec![];
     for (k, s) in p.blocks() {
         let Some(c) = curved.get(&k) else { continue };
         let l = &s.layout;
         for run in &c.splines {
-            let rels: Vec<u32> =
-                run.walls.iter().map(|&w| slots::block_base(k) + slots::WALLS + w as u32).collect();
+            let rels: Vec<u32> = run
+                .walls
+                .iter()
+                .map(|&w| slots::block_base(k) + slots::WALLS + w as u32)
+                .collect();
             let on = |w: usize| run.walls.contains(&w);
             let walls: Vec<_> = run.walls.iter().map(|&w| &l.walls[w]).collect();
             let openings: Vec<_> = l.openings.iter().filter(|o| on(o.wall)).collect();
-            let fixtures: Vec<_> = l.fixtures.iter().filter(|f| f.wall.is_some_and(on)).collect();
-            let intent = fnv(&format!("{rels:?}|{:?}|{walls:?}|{openings:?}|{fixtures:?}|{}", run.axis, l.height));
+            let fixtures: Vec<_> = l
+                .fixtures
+                .iter()
+                .filter(|f| f.wall.is_some_and(on))
+                .collect();
+            let intent = fnv(&format!(
+                "{rels:?}|{:?}|{walls:?}|{openings:?}|{fixtures:?}|{}",
+                run.axis, l.height
+            ));
             out.push(RunKey { rels, intent, run });
         }
     }
@@ -3056,37 +3657,62 @@ fn drop_splines(
     sy: &mut Sync,
     runs: &[RunKey<'_>],
 ) -> Result<(Vec<J>, BTreeSet<u32>), PlanError> {
-    let stored: Vec<J> = sy.prev.head["splines"].as_array().cloned().unwrap_or_default();
+    let stored: Vec<J> = sy.prev.head["splines"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
     let (mut kept, mut absorbed) = (vec![], BTreeSet::new());
     for s in stored {
-        let (Some(id), Some(intent)) = (s["id"].as_i64(), s["intent"].as_u64()) else { continue };
+        let (Some(id), Some(intent)) = (s["id"].as_i64(), s["intent"].as_u64()) else {
+            continue;
+        };
         let rels: Vec<u32> = s["rels"]
             .as_array()
-            .map(|a| a.iter().filter_map(|r| r.as_u64().map(|r| r as u32)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|r| r.as_u64().map(|r| r as u32))
+                    .collect()
+            })
             .unwrap_or_default();
         // deleted by hand: the revision does not bring it back, as for any element
         let pieces = match cx.ed.model.spline_wall_pieces(id) {
             Ok(p) if !p.is_empty() => p,
             _ => {
-                skip(cx, "wall_spline", id, "deleted by hand after Apply: the revision does not bring it back");
+                skip(
+                    cx,
+                    "wall_spline",
+                    id,
+                    "deleted by hand after Apply: the revision does not bring it back",
+                );
                 absorbed.extend(rels);
                 continue;
             }
         };
         let same = runs.iter().any(|r| r.rels == rels && r.intent == intent);
         let mut by_hand = false;
-        for r in sy.prev.recs.values().filter(|r| r.table == "wall" && pieces.contains(&r.id)) {
+        for r in sy
+            .prev
+            .recs
+            .values()
+            .filter(|r| r.table == "wall" && pieces.contains(&r.id))
+        {
             by_hand |= row_hash(&cx.ed.model, "wall", r.id)? != Some(r.row);
         }
         if same || by_hand {
             if by_hand && !same {
-                skip(cx, "wall_spline", id, "changed by hand after Apply: kept as it is, the revision would change it");
+                skip(
+                    cx,
+                    "wall_spline",
+                    id,
+                    "changed by hand after Apply: kept as it is, the revision would change it",
+                );
             }
             absorbed.extend(rels);
             kept.push(s);
             continue;
         }
-        let mut gone: BTreeSet<(String, i64)> = pieces.iter().map(|&w| ("wall".to_string(), w)).collect();
+        let mut gone: BTreeSet<(String, i64)> =
+            pieces.iter().map(|&w| ("wall".to_string(), w)).collect();
         for &w in &pieces {
             for (table, sql) in [
                 ("opening", "SELECT id FROM opening WHERE wall=?1"),
@@ -3102,8 +3728,17 @@ fn drop_splines(
                 gone.extend(ids.into_iter().map(|i| (table.to_string(), i)));
             }
         }
-        sy.prev.recs.retain(|_, r| !gone.contains(&(r.table.clone(), r.id)));
-        push(cx, out, ModelStep::Delete { table: "wall_spline", id })?;
+        sy.prev
+            .recs
+            .retain(|_, r| !gone.contains(&(r.table.clone(), r.id)));
+        push(
+            cx,
+            out,
+            ModelStep::Delete {
+                table: "wall_spline",
+                id,
+            },
+        )?;
     }
     Ok((kept, absorbed))
 }
@@ -3122,10 +3757,16 @@ fn splines(
 ) -> Result<Vec<J>, PlanError> {
     let mut made_recs = vec![];
     for RunKey { rels, intent, run } in runs {
-        let ids: Option<Vec<i64>> = rels.iter().map(|&r| cx.slots.get(&(sy.slot0 + r)).copied()).collect();
+        let ids: Option<Vec<i64>> = rels
+            .iter()
+            .map(|&r| cx.slots.get(&(sy.slot0 + r)).copied())
+            .collect();
         // a kept spline wall, a wall kept by hand, or a piece already: the chords stay
         let Some(ids) = ids else { continue };
-        if ids.iter().any(|&w| cx.ed.model.spline_of_wall(w).ok().flatten().is_some()) {
+        if ids
+            .iter()
+            .any(|&w| cx.ed.model.spline_of_wall(w).ok().flatten().is_some())
+        {
             continue;
         }
         {
@@ -3145,7 +3786,10 @@ fn splines(
                     offset0: row.4,
                     tol,
                 };
-                let step = ModelStep::Splines { specs: vec![(ids.clone(), spec)], expect: vec![] };
+                let step = ModelStep::Splines {
+                    specs: vec![(ids.clone(), spec)],
+                    expect: vec![],
+                };
                 match push(cx, out, step) {
                     Ok(made) => {
                         for &id in &made {
@@ -3159,7 +3803,10 @@ fn splines(
                 }
             }
             if let Some(e) = last {
-                return Err(PlanError(format!("a curved facade as a spline wall: {}", e.0)));
+                return Err(PlanError(format!(
+                    "a curved facade as a spline wall: {}",
+                    e.0
+                )));
             }
         }
         for (rel, &w) in rels.iter().zip(&ids) {

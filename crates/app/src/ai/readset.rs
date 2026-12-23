@@ -121,7 +121,9 @@ impl ReadSet {
             if ch.whole(t) {
                 w.table(t);
             } else {
-                let ids = ch.ids(t).filter(|id| made.is_empty() || !made.contains(&(t.to_string(), *id)));
+                let ids = ch
+                    .ids(t)
+                    .filter(|id| made.is_empty() || !made.contains(&(t.to_string(), *id)));
                 w.rows.entry(t).or_default().extend(ids.inspect(|_| put(1)));
             }
         }
@@ -213,15 +215,28 @@ const ELEMENT_TABLES: &[&str] = &super::rows::ELEMENT_TABLES;
 
 /// Every table a filter without a category reads.
 fn listed_tables() -> impl Iterator<Item = &'static str> {
-    ELEMENT_TABLES.iter().chain(&super::rows::MORE_TABLES).copied()
+    ELEMENT_TABLES
+        .iter()
+        .chain(&super::rows::MORE_TABLES)
+        .copied()
 }
 
 const TYPE_TABLES: &[&str] = &["wall_type", "slab_type", "member_type", "comp_type"];
 
 /// Row fields of the query that are not element parameters (`query::canon`).
 const BUILTIN: &[&str] = &[
-    "id", "category", "name", "mark", "width", "height", "sill", "length", "thickness", "area",
-    "offset", "volume",
+    "id",
+    "category",
+    "name",
+    "mark",
+    "width",
+    "height",
+    "sill",
+    "length",
+    "thickness",
+    "area",
+    "offset",
+    "volume",
 ];
 
 /// Column → table a row stands on. `opening.wall` is a host; `mep_run.wall` is a thickness.
@@ -249,7 +264,11 @@ fn links(table: &str) -> Option<&'static [(&'static str, &'static str)]> {
         "grid" => &[("base_level", "level"), TOP],
         "iso_footing" | "strip_footing" | "raft" | "room_sep" => &[LV],
         "brace" | "beam_system" => &[LV, ("mtype", "member_type")],
-        "truss" => &[LV, ("chord_type", "member_type"), ("web_type", "member_type")],
+        "truss" => &[
+            LV,
+            ("chord_type", "member_type"),
+            ("web_type", "member_type"),
+        ],
         "ramp" => &[LV, TOP],
         _ => return None,
     };
@@ -350,7 +369,10 @@ fn levels_named(conn: &Connection, name: &str) -> Vec<i64> {
             .collect()
     };
     let all = read().unwrap_or_default();
-    all.into_iter().filter(|(_, n)| level_key(n) == want).map(|(id, _)| id).collect()
+    all.into_iter()
+        .filter(|(_, n)| level_key(n) == want)
+        .map(|(id, _)| id)
+        .collect()
 }
 
 /// Element, type and level tables: rows people edit. Other tables hold derived data, rebuilt
@@ -479,15 +501,27 @@ mod tests {
             .query_row("SELECT wtype FROM wall WHERE id=?1", [w], |r| r.get(0))
             .unwrap();
         let mut r = ReadSet::default();
-        r.keys(m.sql(), &[Key { cat: "door", id: door }]);
+        r.keys(
+            m.sql(),
+            &[Key {
+                cat: "door",
+                id: door,
+            }],
+        );
         assert!(r.covers("opening", door));
         assert!(r.covers("wall", w), "the host");
         assert!(r.covers("level", lv), "the host's level");
         assert!(r.covers("wall_type", ty), "the host's type");
         // the same through one pass over the table
         let many: Vec<Key> = (0..SCAN_FROM as i64 + 5)
-            .map(|i| Key { cat: "door", id: door + 1000 + i })
-            .chain([Key { cat: "door", id: door }])
+            .map(|i| Key {
+                cat: "door",
+                id: door + 1000 + i,
+            })
+            .chain([Key {
+                cat: "door",
+                id: door,
+            }])
             .collect();
         let mut s = ReadSet::default();
         s.keys(m.sql(), &many);
@@ -499,7 +533,14 @@ mod tests {
         let (m, lv, w, door) = model();
         let q = crate::query::parse("door level=L2").unwrap();
         let mut r = ReadSet::default();
-        r.filter(m.sql(), &q.expr, &[Key { cat: "door", id: door }]);
+        r.filter(
+            m.sql(),
+            &q.expr,
+            &[Key {
+                cat: "door",
+                id: door,
+            }],
+        );
         assert!(r.tables.contains("opening"), "{r:?}");
         assert!(r.covers("opening", door + 77), "a new door may match");
         assert!(!r.tables.contains("wall"), "walls are read by id only");
@@ -539,13 +580,22 @@ mod tests {
             .execute("UPDATE opening SET width=1.0 WHERE id=?1", [door])
             .unwrap();
         let ws = ReadSet::from_changes(&m.changes_since(h));
-        assert!(ws.covers("opening", door) && !ws.covers("wall", w), "{ws:?}");
+        assert!(
+            ws.covers("opening", door) && !ws.covers("wall", w),
+            "{ws:?}"
+        );
         assert!(ReadSet::from_changes(&m.changes_since(u64::MAX)).meta);
         assert!(std::ptr::eq(intern("some_table"), intern("some_table")));
     }
 
     /// One plan item per wall: its height by reference.
-    fn wall_plan(n: usize) -> (crate::editor::Editor, super::super::plan::PlanState, Vec<i64>) {
+    fn wall_plan(
+        n: usize,
+    ) -> (
+        crate::editor::Editor,
+        super::super::plan::PlanState,
+        Vec<i64>,
+    ) {
         use super::super::plan::{ElRef, PlanItem, PlanOp, PlanState, Targets};
         use crate::query::{Assign, Val};
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
@@ -600,7 +650,10 @@ mod tests {
         let top = ed.model.op_top().unwrap();
         replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
         let s = &st.items[0].sets;
-        assert!(s.reads.tables.contains("opening"), "the tool read stays: {s:?}");
+        assert!(
+            s.reads.tables.contains("opening"),
+            "the tool read stays: {s:?}"
+        );
         assert!(s.reads.covers("wall", walls[0]) && s.reads.covers("level", ed.level));
         assert!(!s.reads.covers("wall", walls[1]), "the other item's wall");
         assert!(s.writes.covers("wall", walls[0]) && !s.writes.covers("wall", walls[1]));
@@ -626,18 +679,38 @@ mod tests {
         let t = web_time::Instant::now();
         replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
         let compile = t.elapsed();
-        assert!(st.items.iter().all(|i| i.conflict.is_none() && !i.sets.writes.is_empty()));
+        assert!(st
+            .items
+            .iter()
+            .all(|i| i.conflict.is_none() && !i.sets.writes.is_empty()));
         let size = |s: &ReadSet| (s.row_count(), s.tables.len());
-        let (reads, writes) = (size(&st.items[0].sets.reads), size(&st.items[0].sets.writes));
+        let (reads, writes) = (
+            size(&st.items[0].sets.reads),
+            size(&st.items[0].sets.writes),
+        );
         eprintln!("READSET reads {reads:?}, writes {writes:?}");
         for i in &st.items {
             for (s, first) in [(size(&i.sets.reads), reads), (size(&i.sets.writes), writes)] {
-                assert!(s.0 <= first.0 + 4 && s.1 <= first.1, "item {}: {s:?}, the first {first:?}", i.id);
+                assert!(
+                    s.0 <= first.0 + 4 && s.1 <= first.1,
+                    "item {}: {s:?}, the first {first:?}",
+                    i.id
+                );
             }
         }
         // the same bookkeeping alone
         fn book(ed: &crate::editor::Editor, it: &PlanItem, wall: i64, head: ChangeToken) {
-            let ((), r) = record(|| note(|r| r.keys(ed.model.sql(), &[Key { cat: "wall", id: wall }])));
+            let ((), r) = record(|| {
+                note(|r| {
+                    r.keys(
+                        ed.model.sql(),
+                        &[Key {
+                            cat: "wall",
+                            id: wall,
+                        }],
+                    )
+                })
+            });
             let mut own = (*it.sets).clone();
             own.reads.merge(r);
             own.writes = ReadSet::from_changes(&ed.model.changes_since(head));
@@ -652,8 +725,14 @@ mod tests {
         }
         let noting = t.elapsed();
         let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
-        eprintln!("report read sets of 1000 items, noting: {:.3} ms", ms(noting));
-        eprintln!("report read sets of 1000 items, compiling: {:.3} ms", ms(compile));
+        eprintln!(
+            "report read sets of 1000 items, noting: {:.3} ms",
+            ms(noting)
+        );
+        eprintln!(
+            "report read sets of 1000 items, compiling: {:.3} ms",
+            ms(compile)
+        );
 
         ed.model.count_sql().unwrap();
         sql_count::take();
@@ -662,19 +741,44 @@ mod tests {
             PUT.with(|c| c.set(0));
             book(&ed, it, *w, head);
             let w = sql_count::take();
-            work.push([w.statements, w.steps, w.journal, PUT.with(|c| c.get()) as i64]);
+            work.push([
+                w.statements,
+                w.steps,
+                w.journal,
+                PUT.with(|c| c.get()) as i64,
+            ]);
         }
         replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
         let whole = sql_count::take();
         let steps: i64 = work.iter().map(|w| w[1]).sum();
-        eprintln!("READSET per item [statements, steps, journal, put] {:?}; {steps} of {whole:?}", work[0]);
-        assert!(work[0][0] >= 1 && work[0][1] >= 1 && work[0][3] >= 1, "nothing was counted: {:?}", work[0]);
+        eprintln!(
+            "READSET per item [statements, steps, journal, put] {:?}; {steps} of {whole:?}",
+            work[0]
+        );
+        assert!(
+            work[0][0] >= 1 && work[0][1] >= 1 && work[0][3] >= 1,
+            "nothing was counted: {:?}",
+            work[0]
+        );
         for (w, it) in work.iter().zip(&st.items) {
             let most = [4, 200, 16, 32];
-            assert!(w.iter().zip(most).all(|(n, m)| *n <= m), "item {}: {w:?}, at most {most:?}", it.id);
-            assert!(w.iter().zip(work[0]).all(|(n, f)| *n <= f + 4), "item {}: {w:?}, the first {:?}", it.id, work[0]);
+            assert!(
+                w.iter().zip(most).all(|(n, m)| *n <= m),
+                "item {}: {w:?}, at most {most:?}",
+                it.id
+            );
+            assert!(
+                w.iter().zip(work[0]).all(|(n, f)| *n <= f + 4),
+                "item {}: {w:?}, the first {:?}",
+                it.id,
+                work[0]
+            );
         }
-        assert!(20 * steps <= whole.steps, "noting {steps} steps, compiling {}", whole.steps);
+        assert!(
+            20 * steps <= whole.steps,
+            "noting {steps} steps, compiling {}",
+            whole.steps
+        );
     }
 
     #[test]
@@ -686,7 +790,10 @@ mod tests {
             assert!(inner.covers("wall", 3) && !inner.covers("wall", 2));
         });
         assert!(outer.covers("wall", 2) && outer.covers("wall", 3));
-        assert!(!outer.covers("wall", 1), "nothing is noted outside a recording");
+        assert!(
+            !outer.covers("wall", 1),
+            "nothing is noted outside a recording"
+        );
         let ((), after) = record(|| {});
         assert!(after.is_empty());
     }

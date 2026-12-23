@@ -27,7 +27,11 @@ const WORDS_KEPT: usize = 40_000;
 pub enum ScopeEdit {
     Intent(IntentSpec),
     /// Wanted, not here, or (`None`) as inherited.
-    On { intent: i64, on: Vec<Subject>, wanted: Option<bool> },
+    On {
+        intent: i64,
+        on: Vec<Subject>,
+        wanted: Option<bool>,
+    },
     Fact(FactSpec),
 }
 
@@ -37,10 +41,18 @@ impl ScopeEdit {
             ScopeEdit::Intent(s) => {
                 m.add_intent(s)?;
             }
-            ScopeEdit::On { intent, on, wanted: Some(w) } => {
+            ScopeEdit::On {
+                intent,
+                on,
+                wanted: Some(w),
+            } => {
                 m.set_intent_on(*intent, on, *w)?;
             }
-            ScopeEdit::On { intent, on, wanted: None } => {
+            ScopeEdit::On {
+                intent,
+                on,
+                wanted: None,
+            } => {
                 m.clear_intent_on(*intent, on)?;
             }
             ScopeEdit::Fact(f) => {
@@ -64,7 +76,9 @@ fn bad(path: &str, why: &str) -> String {
 }
 
 fn since_epoch() -> std::time::Duration {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default()
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
 }
 
 fn uid(seed: &str) -> String {
@@ -89,7 +103,10 @@ fn subject(c: &Core, text: &str) -> Result<Subject, String> {
         let (f, id) = super::elem_tools::elem_of(c, &json!({ "ref": head }))?;
         return Ok(Subject::part(f.table, id, part));
     };
-    let id = n.trim().parse::<i64>().map_err(|_| super::elem_tools::bad_id(n))?;
+    let id = n
+        .trim()
+        .parse::<i64>()
+        .map_err(|_| super::elem_tools::bad_id(n))?;
     Ok(Subject::part(k, id, part))
 }
 
@@ -163,11 +180,20 @@ fn known_json(k: &Known) -> J {
 }
 
 fn put_effective(o: &mut Out, e: &Effective) {
-    o.list("intents", &e.intents.iter().map(intent_json).collect::<Vec<_>>());
-    o.list("not_here", &e.excluded.iter().map(intent_json).collect::<Vec<_>>());
+    o.list(
+        "intents",
+        &e.intents.iter().map(intent_json).collect::<Vec<_>>(),
+    );
+    o.list(
+        "not_here",
+        &e.excluded.iter().map(intent_json).collect::<Vec<_>>(),
+    );
     o.list("facts", &e.facts.iter().map(fact_json).collect::<Vec<_>>());
-    let conflicts: Vec<J> =
-        e.conflicts.iter().map(|v| J::Array(v.iter().map(fact_json).collect())).collect();
+    let conflicts: Vec<J> = e
+        .conflicts
+        .iter()
+        .map(|v| J::Array(v.iter().map(fact_json).collect()))
+        .collect();
     o.list("conflicts", &conflicts);
 }
 
@@ -217,7 +243,9 @@ fn quoted(c: &Core, words: &str) -> Result<bool, String> {
         })
         .collect();
     let all = c.ed.model.intents().map_err(|e| e.to_string())?;
-    Ok(all.iter().any(|i| !drafted.contains(&i.uid.as_str()) && evidence_in(&i.text, words)))
+    Ok(all
+        .iter()
+        .any(|i| !drafted.contains(&i.uid.as_str()) && evidence_in(&i.text, words)))
 }
 
 pub fn scope_set_intent(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -231,7 +259,10 @@ pub fn scope_set_intent(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
     let edit = match (a["intent"].as_i64(), text) {
         (Some(id), None) => {
             let have = c.ed.model.intent(id).map_err(|_| {
-                CmdError::wire(ErrorCode::NotFound, format!("no intent {id}; scope_get lists them"))
+                CmdError::wire(
+                    ErrorCode::NotFound,
+                    format!("no intent {id}; scope_get lists them"),
+                )
             })?;
             let wanted = match a["state"].as_str().unwrap_or("wanted") {
                 "wanted" => Some(true),
@@ -240,13 +271,23 @@ pub fn scope_set_intent(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
                 _ => return Err(bad("state", "needs wanted, not_here or inherit")),
             };
             if wanted != Some(true) && have.on.iter().all(|s| on.contains(s)) {
-                return Err(bad("on", "is the only place of this work; set another place first"));
+                return Err(bad(
+                    "on",
+                    "is the only place of this work; set another place first",
+                ));
             }
-            ScopeEdit::On { intent: id, on, wanted }
+            ScopeEdit::On {
+                intent: id,
+                on,
+                wanted,
+            }
         }
         (None, Some(text)) => {
             if !quoted(c, text)? {
-                return Err(bad("text", "must be the person's own words, copied as they wrote them"));
+                return Err(bad(
+                    "text",
+                    "must be the person's own words, copied as they wrote them",
+                ));
             }
             ScopeEdit::Intent(IntentSpec {
                 uid: uid(text),
@@ -257,7 +298,12 @@ pub fn scope_set_intent(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
                 on,
             })
         }
-        _ => return Err(bad("text", "give either text (new work) or intent (work already there)")),
+        _ => {
+            return Err(bad(
+                "text",
+                "give either text (new work) or intent (work already there)",
+            ))
+        }
     };
     add_op(c, a, cx, PlanOp::Tool(ToolAct::Scope(edit)))
 }
@@ -273,11 +319,18 @@ pub fn scope_set_fact(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     };
     let evidence = a["evidence"].as_str().unwrap_or_default().to_string();
     if source == FactSource::Extracted && !quoted(c, &evidence)? {
-        return Err(bad("evidence", "must be an exact quote of what the person wrote"));
+        return Err(bad(
+            "evidence",
+            "must be an exact quote of what the person wrote",
+        ));
     }
     let range = match a["range"].as_array() {
         None => None,
-        Some(v) => match (v.len(), v.first().and_then(J::as_f64), v.get(1).and_then(J::as_f64)) {
+        Some(v) => match (
+            v.len(),
+            v.first().and_then(J::as_f64),
+            v.get(1).and_then(J::as_f64),
+        ) {
             (2, Some(lo), Some(hi)) if lo <= hi => Some((lo, hi)),
             _ => return Err(bad("range", "needs [low, high]")),
         },
@@ -290,7 +343,11 @@ pub fn scope_set_fact(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         Ok(Some((k, _))) => k,
         _ => ddc_model::minted_key(&s.kind, s.id),
     };
-    let seed = format!("fact|{key}|{}|{}|{n}|{value}|{evidence}", s.part, moment.key());
+    let seed = format!(
+        "fact|{key}|{}|{}|{n}|{value}|{evidence}",
+        s.part,
+        moment.key()
+    );
     let f = FactSpec {
         uid: ddc_model::new_guid(&seed),
         moment,
@@ -310,7 +367,10 @@ mod tests {
     fn run_with(tag: &str, words: &str) -> (PureRun, i64) {
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
         let level = ed.model.add_level("Scope", 30.0).unwrap();
-        let layer = ddc_model::LayerSpec { material: "brick".into(), thickness: 0.2 };
+        let layer = ddc_model::LayerSpec {
+            material: "brick".into(),
+            thickness: 0.2,
+        };
         let wall_type = ed.model.add_wall_type("scope", &[layer]).unwrap();
         let spec = ddc_model::WallSpec {
             a: (0.0, 0.0),
@@ -333,8 +393,14 @@ mod tests {
         let (mut run, w) = run_with("scope_words", "Please repaint this wall in two coats.");
         let on = json!([format!("wall:{w}")]);
         let made_up = json!({"title": "T", "text": "Plaster the wall", "on": on});
-        assert!(run.call("scope_set_intent", &made_up).is_error, "not the person's words");
-        let o = run.call("scope_set_intent", &json!({"title": "T", "text": "repaint this wall", "on": on}));
+        assert!(
+            run.call("scope_set_intent", &made_up).is_error,
+            "not the person's words"
+        );
+        let o = run.call(
+            "scope_set_intent",
+            &json!({"title": "T", "text": "repaint this wall", "on": on}),
+        );
         assert!(!o.is_error, "{}", o.text);
         let g = run.call("scope_get", &json!({"on": format!("wall:{w}")}));
         assert!(g.text.contains("repaint this wall"), "{}", g.text);
@@ -351,14 +417,24 @@ mod tests {
                 "source": source, "evidence": evidence,
             })
         };
-        assert!(run.call("scope_set_fact", &args("extracted", "in three coats")).is_error);
+        assert!(
+            run.call("scope_set_fact", &args("extracted", "in three coats"))
+                .is_error
+        );
         assert!(run.call("scope_set_fact", &args("extracted", "")).is_error);
         for source in ["measured", "entered", "drawn", "document"] {
-            assert!(run.call("scope_set_fact", &args(source, "two coats")).is_error, "{source}");
+            assert!(
+                run.call("scope_set_fact", &args(source, "two coats"))
+                    .is_error,
+                "{source}"
+            );
         }
         let mut signed = args("extracted", "two coats");
         signed["confirmed_by"] = json!("someone");
-        assert!(run.call("scope_set_fact", &signed).is_error, "no field to confirm with");
+        assert!(
+            run.call("scope_set_fact", &signed).is_error,
+            "no field to confirm with"
+        );
         let o = run.call("scope_set_fact", &args("extracted", "two coats"));
         assert!(!o.is_error, "{}", o.text);
         let m = &run.core_mut().ed.model;
@@ -371,7 +447,10 @@ mod tests {
     fn drafted_work_is_no_source_to_quote() {
         let (mut run, w) = run_with("scope_draft", "Repaint this wall.");
         let on = json!([format!("wall:{w}")]);
-        let o = run.call("scope_set_intent", &json!({"title": "T", "text": "Repaint", "on": on}));
+        let o = run.call(
+            "scope_set_intent",
+            &json!({"title": "T", "text": "Repaint", "on": on}),
+        );
         assert!(!o.is_error, "{}", o.text);
         run.core_mut().user_words.clear();
         let again = json!({"title": "T", "text": "Repaint", "on": on});

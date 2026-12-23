@@ -293,7 +293,10 @@ fn state_of(ops: Vec<PlanOp>) -> PlanState {
 
 #[test]
 fn a_new_wall_type_keeps_the_roles_the_ai_named() {
-    let layer = |m: &str| LayerSpec { material: m.into(), thickness: 0.1 };
+    let layer = |m: &str| LayerSpec {
+        material: m.into(),
+        thickness: 0.1,
+    };
     let t = NewType {
         slot: 1,
         cat: "wall".into(),
@@ -306,20 +309,37 @@ fn a_new_wall_type_keeps_the_roles_the_ai_named() {
         def: None,
     };
     let roles = vec![None, Some(ddc_model::LayerFn::Insulation)];
-    let l = lower_plan(&state_of(vec![PlanOp::NewTypeRoles(t.clone(), roles.clone())]), ai(), "plan");
+    let l = lower_plan(
+        &state_of(vec![PlanOp::NewTypeRoles(t.clone(), roles.clone())]),
+        ai(),
+        "plan",
+    );
     let back = lift(&l.envelope).unwrap();
-    assert!(matches!(&back[0].item.op, PlanOp::NewTypeRoles(b, r) if *b == t && *r == roles), "{:?}", back[0].item.op);
+    assert!(
+        matches!(&back[0].item.op, PlanOp::NewTypeRoles(b, r) if *b == t && *r == roles),
+        "{:?}",
+        back[0].item.op
+    );
     // applied, only the named role is stored
     let mut ed = Editor::new_in_memory().unwrap();
     let mut st = state_of(vec![PlanOp::NewTypeRoles(t.clone(), roles)]);
     replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
-    let got: Vec<bool> =
-        ed.model.wall_type_layers_full(st.slots[&1]).unwrap().iter().map(|l| l.guessed).collect();
+    let got: Vec<bool> = ed
+        .model
+        .wall_type_layers_full(st.slots[&1])
+        .unwrap()
+        .iter()
+        .map(|l| l.guessed)
+        .collect();
     assert_eq!(got, [true, false]);
     // no role named: the plain op, nothing stored
     let l = lower_plan(&state_of(vec![PlanOp::NewType(t.clone())]), ai(), "plan");
     let back = lift(&l.envelope).unwrap();
-    assert!(matches!(&back[0].item.op, PlanOp::NewType(b) if *b == t), "{:?}", back[0].item.op);
+    assert!(
+        matches!(&back[0].item.op, PlanOp::NewType(b) if *b == t),
+        "{:?}",
+        back[0].item.op
+    );
 }
 
 #[test]
@@ -333,14 +353,25 @@ fn every_plan_op_variant_lowers_or_is_refused_with_reason() {
                 lowered.push(op_kind(&op));
             }
             Err(why) => {
-                assert!(!why.trim().is_empty(), "{} refused without a reason", op_kind(&op));
+                assert!(
+                    !why.trim().is_empty(),
+                    "{} refused without a reason",
+                    op_kind(&op)
+                );
                 refused.push(op_kind(&op));
             }
         }
     }
     assert_eq!(
         lowered,
-        ["assign", "replace_type", "create", "delete", "new_type", "new_param"]
+        [
+            "assign",
+            "replace_type",
+            "create",
+            "delete",
+            "new_type",
+            "new_param"
+        ]
     );
     assert_eq!(refused, ["load_family", "generate", "fix"]);
 
@@ -358,7 +389,12 @@ fn every_plan_op_variant_lowers_or_is_refused_with_reason() {
     let ids: Vec<(u32, &str)> = l.refused.iter().map(|x| (x.item, x.kind)).collect();
     assert_eq!(
         ids,
-        [(7, "load_family"), (8, "generate"), (9, "fix"), (10, "delete")]
+        [
+            (7, "load_family"),
+            (8, "generate"),
+            (9, "fix"),
+            (10, "delete")
+        ]
     );
     assert!(l.refused.iter().all(|x| !x.reason.is_empty()));
 }
@@ -387,10 +423,7 @@ fn lowering_is_deterministic() {
     let a = lower_plan(&st, ai(), "plan");
     let b = lower_plan(&st, ai(), "plan");
     assert_eq!(a, b);
-    assert_eq!(
-        a.envelope.to_json().unwrap(),
-        b.envelope.to_json().unwrap()
-    );
+    assert_eq!(a.envelope.to_json().unwrap(), b.envelope.to_json().unwrap());
 }
 
 #[test]
@@ -628,7 +661,11 @@ fn plan_diff_identical_after_lowering() {
     for id in [1, 2, 5] {
         assert_eq!(c1[id as usize - 1], (id, None), "item {id} must compile");
     }
-    assert_ne!(d1, dump(&Editor::new_in_memory().unwrap()), "the plan changed nothing");
+    assert_ne!(
+        d1,
+        dump(&Editor::new_in_memory().unwrap()),
+        "the plan changed nothing"
+    );
     assert_eq!(c2, c1);
     assert_eq!(s2, s1);
     assert_eq!(d2, d1);
@@ -658,9 +695,15 @@ fn replay_after_sync_keeps_slots() {
 
     let (_, first, _) = run(&mut lowered);
     let (_, again, conflicts) = run(&mut lowered);
-    assert_eq!(first.iter().map(|s| s.0).collect::<Vec<_>>(), [1, 2, 3, 4, 5]);
+    assert_eq!(
+        first.iter().map(|s| s.0).collect::<Vec<_>>(),
+        [1, 2, 3, 4, 5]
+    );
     assert_eq!(again, first);
-    assert!(conflicts.iter().take(2).all(|c| c.1.is_none()), "{conflicts:?}");
+    assert!(
+        conflicts.iter().take(2).all(|c| c.1.is_none()),
+        "{conflicts:?}"
+    );
     let (_, orig, _) = run(&mut model_plan());
     assert_eq!(first, orig);
 }
@@ -670,8 +713,14 @@ fn lifted_item_has_empty_why() {
     let st = model_plan();
     let (env, back) = relift(&st);
     assert!(!back.items.is_empty());
-    assert!(back.items.iter().all(|i| i.why.is_empty()), "no rationale in, none out");
-    assert!(!env.to_json().unwrap().contains("\"why\":\"\""), "empty group why is not serialized");
+    assert!(
+        back.items.iter().all(|i| i.why.is_empty()),
+        "no rationale in, none out"
+    );
+    assert!(
+        !env.to_json().unwrap().contains("\"why\":\"\""),
+        "empty group why is not serialized"
+    );
 }
 
 #[test]
@@ -712,7 +761,11 @@ fn exec_editor() -> (Editor, i64) {
     };
     ed.model.add_walls(&[spec]).unwrap();
     ed.model
-        .add_member_type("lower-C300", &ddc_model::MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete")
+        .add_member_type(
+            "lower-C300",
+            &ddc_model::MemberShape::Rect { b: 0.3, h: 0.3 },
+            "Concrete",
+        )
         .unwrap();
     ed.reload().unwrap();
     let wall: i64 = ed
@@ -734,7 +787,15 @@ fn exec_state(ed: &Editor) -> (u64, usize, usize) {
 
 fn create_plan(items: Vec<NewElem>) -> PlanState {
     let mut st = PlanState::default();
-    st.items = vec![item(1, PlanOp::Create { slot0: 1, items, lib: vec![] }, vec![])];
+    st.items = vec![item(
+        1,
+        PlanOp::Create {
+            slot0: 1,
+            items,
+            lib: vec![],
+        },
+        vec![],
+    )];
     st.next_item = 1;
     st
 }
@@ -760,10 +821,11 @@ fn an_ai_door_lands_where_the_plan_puts_it() {
     // the envelope names the centre; the plan named the start
     match &env.groups[0].ops[0] {
         Op::Create {
-            el: NewEl::Door {
-                at: Place::OnHost { along, .. },
-                ..
-            },
+            el:
+                NewEl::Door {
+                    at: Place::OnHost { along, .. },
+                    ..
+                },
             ..
         } => assert!((along.to_m() - 2.45).abs() < 1e-9, "{along:?}"),
         other => panic!("{other:?}"),
@@ -772,11 +834,16 @@ fn an_ai_door_lands_where_the_plan_puts_it() {
     let (along, width): (f64, f64) = ed
         .model
         .sql()
-        .query_row("SELECT along,width FROM opening WHERE wall=?1", [wall], |r| {
-            Ok((r.get(0)?, r.get(1)?))
-        })
+        .query_row(
+            "SELECT along,width FROM opening WHERE wall=?1",
+            [wall],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
         .unwrap();
-    assert!((along - 2.0).abs() < 1e-9 && (width - 0.9).abs() < 1e-9, "{along} {width}");
+    assert!(
+        (along - 2.0).abs() < 1e-9 && (width - 0.9).abs() < 1e-9,
+        "{along} {width}"
+    );
     crate::editor::ops_run::set_thread_exec(None);
 }
 
@@ -807,7 +874,13 @@ fn an_ai_room_and_column_are_made_in_one_step_with_the_room_height() {
     ]);
     let env = lowered_env(&st);
     assert!(
-        env.ops().all(|o| !matches!(o, Op::Create { el: NewEl::Generic { .. }, .. })),
+        env.ops().all(|o| !matches!(
+            o,
+            Op::Create {
+                el: NewEl::Generic { .. },
+                ..
+            }
+        )),
         "room and column go typed, the executor refuses generic"
     );
     let s0 = exec_state(&ed);
@@ -821,7 +894,10 @@ fn an_ai_room_and_column_are_made_in_one_step_with_the_room_height() {
         })
         .unwrap();
     assert_eq!((name.as_str(), number.as_str()), ("Hall", "101"));
-    assert!((h - 2.7).abs() < 1e-9, "room height {h}, not the 3.0 default");
+    assert!(
+        (h - 2.7).abs() < 1e-9,
+        "room height {h}, not the 3.0 default"
+    );
     let made: Vec<(Cat, i64)> = rc
         .created
         .iter()
@@ -830,11 +906,21 @@ fn an_ai_room_and_column_are_made_in_one_step_with_the_room_height() {
             other => panic!("{other:?}"),
         })
         .collect();
-    assert_eq!(made.iter().map(|m| m.0).collect::<Vec<_>>(), [Cat::Room, Cat::Column]);
+    assert_eq!(
+        made.iter().map(|m| m.0).collect::<Vec<_>>(),
+        [Cat::Room, Cat::Column]
+    );
     let col = ed.model.column(made[1].1).unwrap();
-    assert!((col.top_offset - 2.8).abs() < 1e-9 && col.at == (3.0, 2.0), "{col:?}");
+    assert!(
+        (col.top_offset - 2.8).abs() < 1e-9 && col.at == (3.0, 2.0),
+        "{col:?}"
+    );
     let s1 = exec_state(&ed);
-    assert_eq!((s1.1, s1.2), (s0.1 + 1, s0.2 + 1), "one journal entry, one undo step");
+    assert_eq!(
+        (s1.1, s1.2),
+        (s0.1 + 1, s0.2 + 1),
+        "one journal entry, one undo step"
+    );
     ed.undo();
     assert_eq!(ed.model.content_hash().unwrap(), s0.0, "undo removes both");
     crate::editor::ops_run::set_thread_exec(None);
@@ -864,7 +950,11 @@ fn an_ai_slab_with_a_bad_outline_changes_nothing() {
     let env = lowered_env(&st);
     let s0 = exec_state(&ed);
     assert!(ed.run_ops(env).is_err());
-    assert_eq!(exec_state(&ed), s0, "all or nothing: the room is not kept either");
+    assert_eq!(
+        exec_state(&ed),
+        s0,
+        "all or nothing: the room is not kept either"
+    );
     crate::editor::ops_run::set_thread_exec(None);
 }
 
@@ -896,7 +986,14 @@ fn assign_plan(target: ElRef, set: &[(&str, &str)]) -> PlanState {
             val: Val::Lit((*v).into()),
         })
         .collect();
-    st.items = vec![item(1, PlanOp::Assign { target: Targets::Refs(vec![target]), set }, vec![])];
+    st.items = vec![item(
+        1,
+        PlanOp::Assign {
+            target: Targets::Refs(vec![target]),
+            set,
+        },
+        vec![],
+    )];
     st.next_item = 1;
     st
 }
@@ -913,15 +1010,32 @@ fn an_ai_assign_with_type_and_instance_params_lands_in_one_step() {
         .sql()
         .query_row("SELECT wtype FROM wall WHERE id=?1", [wall], |r| r.get(0))
         .unwrap();
-    let st = assign_plan(r("wall", wall), &[("Fire rating", "EI60"), ("Acoustic class", "B")]);
+    let st = assign_plan(
+        r("wall", wall),
+        &[("Fire rating", "EI60"), ("Acoustic class", "B")],
+    );
     let s0 = exec_state(&ed);
     ed.run_ops(lowered_env(&st)).unwrap();
-    assert_eq!(text_param(&ed, "Fire rating", "wall", wall), Some(ddc_model::PVal::Text("EI60".into())));
-    assert_eq!(text_param(&ed, "Acoustic class", "wall_type", wt), Some(ddc_model::PVal::Text("B".into())));
+    assert_eq!(
+        text_param(&ed, "Fire rating", "wall", wall),
+        Some(ddc_model::PVal::Text("EI60".into()))
+    );
+    assert_eq!(
+        text_param(&ed, "Acoustic class", "wall_type", wt),
+        Some(ddc_model::PVal::Text("B".into()))
+    );
     let s1 = exec_state(&ed);
-    assert_eq!((s1.1, s1.2), (s0.1 + 1, s0.2 + 1), "one journal entry, one undo step");
+    assert_eq!(
+        (s1.1, s1.2),
+        (s0.1 + 1, s0.2 + 1),
+        "one journal entry, one undo step"
+    );
     ed.undo();
-    assert_eq!(ed.model.content_hash().unwrap(), s0.0, "undo takes both values back");
+    assert_eq!(
+        ed.model.content_hash().unwrap(),
+        s0.0,
+        "undo takes both values back"
+    );
     crate::editor::ops_run::set_thread_exec(None);
 }
 
@@ -932,7 +1046,10 @@ fn an_ai_instance_param_on_a_type_row_changes_nothing() {
     add_text_param(&mut ed, "Fire rating", false);
     add_text_param(&mut ed, "Acoustic class", true);
     let wt = ed.types[0].id;
-    let st = assign_plan(r("wall_type", wt), &[("Acoustic class", "B"), ("Fire rating", "EI60")]);
+    let st = assign_plan(
+        r("wall_type", wt),
+        &[("Acoustic class", "B"), ("Fire rating", "EI60")],
+    );
     let s0 = exec_state(&ed);
     let e = ed.run_ops(lowered_env(&st)).unwrap_err();
     assert!(e.to_string().contains("instance parameter"), "{e}");
@@ -943,7 +1060,11 @@ fn an_ai_instance_param_on_a_type_row_changes_nothing() {
 
 #[test]
 fn spiral_stairs_are_written_with_their_radius_core_and_turn() {
-    let shape = StairShape::Spiral { radius: 1.2, core: 0.3, turn: 4.5 };
+    let shape = StairShape::Spiral {
+        radius: 1.2,
+        core: 0.3,
+        turn: 4.5,
+    };
     let (j, _) = shape_json(&shape);
     assert_eq!(j["kind"], "spiral");
     assert_eq!(j["radius"], 1.2);
@@ -969,18 +1090,30 @@ fn a_slanted_column_keeps_its_top_point() {
     let tops = |ed: &Editor| -> Vec<(Option<f64>, Option<f64>)> {
         let db = ed.model.sql();
         let mut s = db.prepare("SELECT tx, ty FROM col ORDER BY id").unwrap();
-        let v: Vec<_> = s.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect();
+        let v: Vec<_> = s
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .map(Result::unwrap)
+            .collect();
         v
     };
     let (mut ed, _) = exec_editor();
     let lvl = ed.level;
     let mut st = create_plan(vec![col(lvl, (42.0, 3.0)), col(lvl, (42.0, -3.0))]);
     replay(&mut st, &mut ed, &Sets::default(), &[], &[]).unwrap();
-    assert_eq!(tops(&ed), vec![(Some(42.0), Some(3.0)), (Some(42.0), Some(-3.0))], "the V pair");
+    assert_eq!(
+        tops(&ed),
+        vec![(Some(42.0), Some(3.0)), (Some(42.0), Some(-3.0))],
+        "the V pair"
+    );
     let (mut ed, _) = exec_editor();
     let st = create_plan(vec![col(ed.level, (42.0, 3.0))]);
     ed.run_ops(lowered_env(&st)).unwrap();
-    assert_eq!(tops(&ed), vec![(Some(42.0), Some(3.0))], "the envelope executor");
+    assert_eq!(
+        tops(&ed),
+        vec![(Some(42.0), Some(3.0))],
+        "the envelope executor"
+    );
     crate::editor::ops_run::set_thread_exec(None);
 }
 
@@ -988,9 +1121,15 @@ fn a_slanted_column_keeps_its_top_point() {
 fn a_wrong_level_or_type_ref_names_the_tool_that_lists_them() {
     let wall = Ref::id(Cat::Wall, 5);
     let e = lift_level(&wall).unwrap_err();
-    assert!(e.starts_with("wall:5 is not a level id") && e.contains("list_levels"), "{e}");
+    assert!(
+        e.starts_with("wall:5 is not a level id") && e.contains("list_levels"),
+        "{e}"
+    );
     let e = lift_type_ref(&wall, None, &HashMap::new()).unwrap_err();
-    assert!(e.starts_with("wall:5 is not a type") && e.contains("list_types"), "{e}");
+    assert!(
+        e.starts_with("wall:5 is not a type") && e.contains("list_types"),
+        "{e}"
+    );
     for t in ["list_levels", "list_types"] {
         assert!(ddc_ai::catalog::find(t).is_some(), "{t} is no tool");
     }
@@ -1001,18 +1140,27 @@ fn mep_run_section_errors_name_input_and_allowed_values() {
     assert_eq!(run_height_mm(" 200 ").unwrap(), 200.0);
     for bad in ["abc", "0", "-5", "NaN", ""] {
         let e = run_height_mm(bad).unwrap_err();
-        assert!(e.contains("height_mm") && e.contains("millimetres") && e.contains("200"), "{e}");
+        assert!(
+            e.contains("height_mm") && e.contains("millimetres") && e.contains("200"),
+            "{e}"
+        );
     }
     assert!(run_height_mm("tall").unwrap_err().contains("tall"));
     assert_eq!(run_domain("duct").unwrap().name(), "duct");
     let e = run_domain("air").unwrap_err();
-    assert!(e.contains("air") && e.contains("duct, pipe, cable_tray, conduit"), "{e}");
+    assert!(
+        e.contains("air") && e.contains("duct, pipe, cable_tray, conduit"),
+        "{e}"
+    );
 }
 
 #[test]
 fn bad_ref_id_names_the_input_and_the_forms() {
     let e = crate::ai::elem_tools::bad_id("x7");
-    assert!(e.contains("x7") && e.contains("wall:12") && e.contains("n1"), "{e}");
+    assert!(
+        e.contains("x7") && e.contains("wall:12") && e.contains("n1"),
+        "{e}"
+    );
 }
 
 fn lib_spec(kind: &str, name: &str) -> ddc_model::DoorWindowTypeSpec {
@@ -1025,23 +1173,56 @@ fn lib_spec(kind: &str, name: &str) -> ddc_model::DoorWindowTypeSpec {
 }
 
 fn opening_on(wall: ElRef, along: f64, kind: &str) -> NewElem {
-    let (height, sill) = if kind == "door" { (2.1, 0.0) } else { (1.2, 0.9) };
-    NewElem::Opening { wall, along, width: 1.0, height, sill, kind: kind.into() }
+    let (height, sill) = if kind == "door" {
+        (2.1, 0.0)
+    } else {
+        (1.2, 0.9)
+    };
+    NewElem::Opening {
+        wall,
+        along,
+        width: 1.0,
+        height,
+        sill,
+        kind: kind.into(),
+    }
 }
 
 #[test]
 fn a_library_door_and_window_keep_their_type_through_v1_and_back() {
     let wall = r("wall", 7);
     let mut st = PlanState::default();
-    let items = vec![opening_on(wall.clone(), 1.0, "door"), opening_on(wall.clone(), 2.5, "void"), opening_on(wall, 4.0, "window")];
-    let lib = vec![Some(lib_spec("door", "Door 900 Oak")), None, Some(lib_spec("window", "Casement 900"))];
-    st.items = vec![item(1, PlanOp::Create { slot0: 1, items, lib }, vec![])];
+    let items = vec![
+        opening_on(wall.clone(), 1.0, "door"),
+        opening_on(wall.clone(), 2.5, "void"),
+        opening_on(wall, 4.0, "window"),
+    ];
+    let lib = vec![
+        Some(lib_spec("door", "Door 900 Oak")),
+        None,
+        Some(lib_spec("window", "Casement 900")),
+    ];
+    st.items = vec![item(
+        1,
+        PlanOp::Create {
+            slot0: 1,
+            items,
+            lib,
+        },
+        vec![],
+    )];
     st.next_item = 1;
     let (env, back) = relift(&st);
-    assert_eq!(format!("{:?}", back.items[0].op), format!("{:?}", st.items[0].op));
+    assert_eq!(
+        format!("{:?}", back.items[0].op),
+        format!("{:?}", st.items[0].op)
+    );
     // the redraft an agent is shown (replan) names the type too
     let shown = serde_json::to_string(&lower_op(&st.items[0].op, None).unwrap()).unwrap();
-    assert!(shown.contains("Door 900 Oak") && shown.contains("Casement 900"), "{shown}");
+    assert!(
+        shown.contains("Door 900 Oak") && shown.contains("Casement 900"),
+        "{shown}"
+    );
     assert_eq!(lower_plan(&back, ai(), "plan").envelope, env);
 }
 
@@ -1053,13 +1234,25 @@ fn an_ai_library_door_run_as_an_envelope_takes_its_type_and_mark() {
         *lib = vec![Some(lib_spec("door", "Door 900 Oak"))];
     }
     ed.run_ops(lowered_env(&st)).unwrap();
-    let id: i64 = ed.model.sql().query_row("SELECT id FROM opening WHERE wall=?1", [wall], |r| r.get(0)).unwrap();
-    let t = ed.model.door_window_type(id).unwrap().expect("the door keeps its library type");
+    let id: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT id FROM opening WHERE wall=?1", [wall], |r| r.get(0))
+        .unwrap();
+    let t = ed
+        .model
+        .door_window_type(id)
+        .unwrap()
+        .expect("the door keeps its library type");
     assert_eq!((t.name.as_str(), t.prefix.as_str()), ("Door 900 Oak", "TD"));
     let mark: String = ed
         .model
         .sql()
-        .query_row("SELECT value FROM prop WHERE kind='opening' AND key='mark' AND ref=?1", [id], |r| r.get(0))
+        .query_row(
+            "SELECT value FROM prop WHERE kind='opening' AND key='mark' AND ref=?1",
+            [id],
+            |r| r.get(0),
+        )
         .unwrap();
     assert_eq!(mark, "TD1");
     crate::editor::ops_run::set_thread_exec(None);

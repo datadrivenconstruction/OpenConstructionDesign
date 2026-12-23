@@ -87,7 +87,13 @@ fn point_wall_3d_golden() {
     });
     let c = collect(&ed, &inp);
     let t = &c.targets[0];
-    assert_eq!(t.el, ElRef { cat: "wall".into(), id: IdOrNew::Id(w) });
+    assert_eq!(
+        t.el,
+        ElRef {
+            cat: "wall".into(),
+            id: IdOrNew::Id(w)
+        }
+    );
     assert_eq!(t.family, "wall");
     assert_eq!(t.level, Some(ed.level));
     assert_eq!(t.face, None);
@@ -113,22 +119,45 @@ fn point_face_label_mass() {
     let tag_of = |n: (f64, f64, f64)| {
         faces
             .iter()
-            .find(|f| (f.normal.0 - n.0).abs() + (f.normal.1 - n.1).abs() + (f.normal.2 - n.2).abs() < 1e-6)
+            .find(|f| {
+                (f.normal.0 - n.0).abs() + (f.normal.1 - n.1).abs() + (f.normal.2 - n.2).abs()
+                    < 1e-6
+            })
             .unwrap()
             .tag
     };
-    let side = collect(&ed, &input(ViewKind::View3d, vec![(Sel::Mass(id), [4.0, 1.5, 1.0])]));
-    let top = collect(&ed, &input(ViewKind::View3d, vec![(Sel::Mass(id), [2.0, 1.5, 2.0])]));
-    assert_eq!(side.targets[0].face, Some(FaceLabel(tag_of((1.0, 0.0, 0.0)))));
-    assert_eq!(top.targets[0].face, Some(FaceLabel(tag_of((0.0, 0.0, 1.0)))));
+    let side = collect(
+        &ed,
+        &input(ViewKind::View3d, vec![(Sel::Mass(id), [4.0, 1.5, 1.0])]),
+    );
+    let top = collect(
+        &ed,
+        &input(ViewKind::View3d, vec![(Sel::Mass(id), [2.0, 1.5, 2.0])]),
+    );
+    assert_eq!(
+        side.targets[0].face,
+        Some(FaceLabel(tag_of((1.0, 0.0, 0.0))))
+    );
+    assert_eq!(
+        top.targets[0].face,
+        Some(FaceLabel(tag_of((0.0, 0.0, 1.0))))
+    );
     assert_ne!(side.targets[0].face, top.targets[0].face);
     // a hit off every face carries no label
-    let air = collect(&ed, &input(ViewKind::View3d, vec![(Sel::Mass(id), [9.0, 9.0, 9.0])]));
+    let air = collect(
+        &ed,
+        &input(ViewKind::View3d, vec![(Sel::Mass(id), [9.0, 9.0, 9.0])]),
+    );
     assert_eq!(air.targets[0].face, None);
     // the label survives an unrelated edit
-    ed.model.add_walls(&[wall(&ed, (20.0, 0.0), (24.0, 0.0))]).unwrap();
+    ed.model
+        .add_walls(&[wall(&ed, (20.0, 0.0), (24.0, 0.0))])
+        .unwrap();
     ed.reload().unwrap();
-    let again = collect(&ed, &input(ViewKind::View3d, vec![(Sel::Mass(id), [4.0, 1.5, 1.0])]));
+    let again = collect(
+        &ed,
+        &input(ViewKind::View3d, vec![(Sel::Mass(id), [4.0, 1.5, 1.0])]),
+    );
     assert_eq!(again.targets[0].face, side.targets[0].face);
     assert_ne!(again.token, side.token);
 }
@@ -136,20 +165,34 @@ fn point_face_label_mass() {
 #[test]
 fn point_room_plan() {
     let (ed, w, room) = room_fixture();
-    let inside = collect(&ed, &input(ViewKind::Plan, vec![(Sel::Wall(w), [2.0, 2.0, 0.0])]));
+    let inside = collect(
+        &ed,
+        &input(ViewKind::Plan, vec![(Sel::Wall(w), [2.0, 2.0, 0.0])]),
+    );
     assert_eq!(inside.targets[0].room, Some(room));
-    let outside = collect(&ed, &input(ViewKind::Plan, vec![(Sel::Wall(w), [9.0, 9.0, 0.0])]));
+    let outside = collect(
+        &ed,
+        &input(ViewKind::Plan, vec![(Sel::Wall(w), [9.0, 9.0, 0.0])]),
+    );
     assert_eq!(outside.targets[0].room, None);
-    let own = collect(&ed, &input(ViewKind::Plan, vec![(Sel::Room(room), [2.0, 2.0, 0.0])]));
+    let own = collect(
+        &ed,
+        &input(ViewKind::Plan, vec![(Sel::Room(room), [2.0, 2.0, 0.0])]),
+    );
     assert_eq!(own.targets[0].room, Some(room));
     assert_eq!(own.targets[0].family, "room");
-    assert!(own.targets[0].qty.iter().any(|(k, v)| k == "area" && (*v - 16.0).abs() < 1.0));
+    assert!(own.targets[0]
+        .qty
+        .iter()
+        .any(|(k, v)| k == "area" && (*v - 16.0).abs() < 1.0));
 }
 
 #[test]
 fn point_box_50_cap() {
     let mut ed = Editor::new_in_memory().unwrap();
-    let ws: Vec<WallSpec> = (0..60).map(|k| wall(&ed, (k as f64 * 5.0, 0.0), (k as f64 * 5.0 + 4.0, 0.0))).collect();
+    let ws: Vec<WallSpec> = (0..60)
+        .map(|k| wall(&ed, (k as f64 * 5.0, 0.0), (k as f64 * 5.0 + 4.0, 0.0)))
+        .collect();
     let ids = ed.model.add_walls(&ws).unwrap();
     ed.reload().unwrap();
     let mut hits: Vec<_> = ids.iter().map(|&i| (Sel::Wall(i), [0.0; 3])).collect();
@@ -182,11 +225,19 @@ fn point_props_capped() {
     let (mut ed, w, _) = room_fixture();
     for k in 0..40 {
         ed.model
-            .set_prop("wall", w, &format!("p{k:02}"), Some((rusqlite::types::Value::Real(1.0), "")))
+            .set_prop(
+                "wall",
+                w,
+                &format!("p{k:02}"),
+                Some((rusqlite::types::Value::Real(1.0), "")),
+            )
             .unwrap();
     }
     ed.reload().unwrap();
-    let c = collect(&ed, &input(ViewKind::Plan, vec![(Sel::Wall(w), [2.0, 0.0, 0.0])]));
+    let c = collect(
+        &ed,
+        &input(ViewKind::Plan, vec![(Sel::Wall(w), [2.0, 0.0, 0.0])]),
+    );
     assert!(c.targets[0].props.len() <= MAX_PROPS);
 }
 
@@ -194,7 +245,13 @@ fn point_props_capped() {
 fn point_section_and_sheet() {
     let (ed, w, room) = room_fixture();
     for (kind, name) in [(ViewKind::Section, "A-A"), (ViewKind::Sheet, "A101")] {
-        let mut inp = input(kind, vec![(Sel::Wall(w), [2.0, 0.0, 1.5]), (Sel::Room(room), [2.0, 2.0, 0.0])]);
+        let mut inp = input(
+            kind,
+            vec![
+                (Sel::Wall(w), [2.0, 0.0, 1.5]),
+                (Sel::Room(room), [2.0, 2.0, 0.0]),
+            ],
+        );
         inp.view = view(kind, name, Some(ed.level));
         inp.crop = Some(ImageRef("frame-1".into()));
         let c = collect(&ed, &inp);
@@ -233,7 +290,10 @@ fn point_esc_leaves_nothing() {
     let mut m = PointMode::default();
     m.toggle();
     assert!(m.active());
-    m.point(collect(&ed, &input(ViewKind::Plan, vec![(Sel::Wall(w), [2.0, 0.0, 0.0])])));
+    m.point(collect(
+        &ed,
+        &input(ViewKind::Plan, vec![(Sel::Wall(w), [2.0, 0.0, 0.0])]),
+    ));
     m.esc();
     assert_eq!(m, PointMode::Off);
     assert_eq!(m.send("hi"), None);
@@ -243,5 +303,8 @@ fn point_esc_leaves_nothing() {
     m.toggle();
     assert_eq!(m.send("plain").as_deref(), Some("plain"));
     assert!(!m.active());
-    assert_eq!((ed.revision, ed.model.sql().total_changes()), (rev, changes));
+    assert_eq!(
+        (ed.revision, ed.model.sql().total_changes()),
+        (rev, changes)
+    );
 }

@@ -4,9 +4,9 @@
 
 pub mod chain;
 pub mod measure;
+mod memory;
 pub mod section;
 pub mod select;
-mod memory;
 mod source;
 mod viewer;
 

@@ -10,14 +10,22 @@ extrude Body rect(0, 0, 100mm, 100mm) z(0, H)\ntype \"Small\" H=200mm\n";
 fn run(tag: &str) -> PureRun {
     let mut ed = crate::editor::Editor::new_in_memory().unwrap();
     ed.model.load_family(LAMP).unwrap();
-    ed.model.add_mep_system("CW", ddc_geom::mep::SystemKind::ColdWater).unwrap();
-    let layer = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.25 };
+    ed.model
+        .add_mep_system("CW", ddc_geom::mep::SystemKind::ColdWater)
+        .unwrap();
+    let layer = ddc_model::LayerSpec {
+        material: "Brick".into(),
+        thickness: 0.25,
+    };
     ed.model.add_wall_type("Own Brick", &[layer]).unwrap();
     PureRun::of_editor(&ed, tag)
 }
 
 fn call(r: &mut PureRun, cat: &str, items: J) -> (bool, J) {
-    let o = r.call("create_elements", &json!({"title": "t", "cat": cat, "items": items}));
+    let o = r.call(
+        "create_elements",
+        &json!({"title": "t", "cat": cat, "items": items}),
+    );
     (o.is_error, serde_json::from_str(&o.text).unwrap())
 }
 
@@ -37,38 +45,90 @@ fn mended(r: &mut PureRun, cat: &str, items: J, hint: &str) -> J {
     let fixed = v["suggested_args"].clone();
     let o = r.call("create_elements", &fixed);
     assert!(!o.is_error, "{fixed}: {}", o.text);
-    assert!(!o.text.contains("\"achieved\":false"), "{fixed}: {}", o.text);
+    assert!(
+        !o.text.contains("\"achieved\":false"),
+        "{fixed}: {}",
+        o.text
+    );
     fixed
 }
 
 #[test]
 fn right_calls_of_every_kind_are_not_flagged() {
     let mut r = run("achieved_kinds");
-    let w = made(&mut r, "wall", json!([{"a": [0, 0], "b": [6, 0], "height": 3, "type": "Own Brick"}]));
+    let w = made(
+        &mut r,
+        "wall",
+        json!([{"a": [0, 0], "b": [6, 0], "height": 3, "type": "Own Brick"}]),
+    );
     let wall = w["created"][0].as_str().unwrap().to_string();
-    made(&mut r, "door", json!([{"wall": wall, "along": 1.0, "width": 0.9, "height": 2.1}]));
-    made(&mut r, "window", json!([{"wall": wall, "along": 3.0, "width": 1.2, "height": 1.4, "sill": 0.9}]));
-    made(&mut r, "floor", json!([{"outer": [[0, 0], [0, 4], [6, 4], [6, 0]], "offset": 0.0}]));
-    made(&mut r, "ceiling", json!([{"outer": [[0, 0], [6, 0], [6, 4], [0, 4]], "height": 2.7}]));
-    made(&mut r, "column", json!([{"at": [2, 2], "base_offset": 0.1}]));
+    made(
+        &mut r,
+        "door",
+        json!([{"wall": wall, "along": 1.0, "width": 0.9, "height": 2.1}]),
+    );
+    made(
+        &mut r,
+        "window",
+        json!([{"wall": wall, "along": 3.0, "width": 1.2, "height": 1.4, "sill": 0.9}]),
+    );
+    made(
+        &mut r,
+        "floor",
+        json!([{"outer": [[0, 0], [0, 4], [6, 4], [6, 0]], "offset": 0.0}]),
+    );
+    made(
+        &mut r,
+        "ceiling",
+        json!([{"outer": [[0, 0], [6, 0], [6, 4], [0, 4]], "height": 2.7}]),
+    );
+    made(
+        &mut r,
+        "column",
+        json!([{"at": [2, 2], "base_offset": 0.1}]),
+    );
     made(&mut r, "beam", json!([{"a": [0, 0, 3], "b": [6, 0, 3]}]));
-    made(&mut r, "grid", json!([{"name": "Q", "a": [0, 0], "b": [0, 9]}]));
-    made(&mut r, "mep", json!([{"system": "mep_system:1", "dn": 25, "material": "Steel", "points": [[0, 0, 1], [3, 0, 1]]}]));
-    made(&mut r, "comp", json!([{"type": "Small", "host": wall, "at": [2.5, 0, 1.2]}]));
-    made(&mut r, "wall_type", json!([{"name": "Two", "layers": [{"material": "Brick", "thickness": 0.12}, {"material": "Concrete", "thickness": 0.2}]}]));
-    made(&mut r, "member_type", json!([{"name": "C40", "shape": "rect 0.4 0.4", "material": "concrete"}]));
+    made(
+        &mut r,
+        "grid",
+        json!([{"name": "Q", "a": [0, 0], "b": [0, 9]}]),
+    );
+    made(
+        &mut r,
+        "mep",
+        json!([{"system": "mep_system:1", "dn": 25, "material": "Steel", "points": [[0, 0, 1], [3, 0, 1]]}]),
+    );
+    made(
+        &mut r,
+        "comp",
+        json!([{"type": "Small", "host": wall, "at": [2.5, 0, 1.2]}]),
+    );
+    made(
+        &mut r,
+        "wall_type",
+        json!([{"name": "Two", "layers": [{"material": "Brick", "thickness": 0.12}, {"material": "Concrete", "thickness": 0.2}]}]),
+    );
+    made(
+        &mut r,
+        "member_type",
+        json!([{"name": "C40", "shape": "rect 0.4 0.4", "material": "concrete"}]),
+    );
 }
 
 #[test]
 fn a_layer_role_is_optional_and_a_wrong_one_is_refused() {
     let mut r = run("layer_role");
     let layers = |f: &str| json!([{"material": "Brick", "thickness": 0.2}, {"material": "Wool", "thickness": 0.1, "function": f}]);
-    let args = |n: &str, f: &str| json!({"title": "t", "cat": "wall", "name": n, "layers": layers(f)});
+    let args =
+        |n: &str, f: &str| json!({"title": "t", "cat": "wall", "name": n, "layers": layers(f)});
     let o = r.call("create_type", &args("Good", "insulation"));
     assert!(!o.is_error, "{}", o.text);
     let mut both = args("Both", "insulation");
     both["fields"] = json!({"layers": layers("insulation")});
-    assert!(r.call("create_type", &both).is_error, "layers and fields.layers");
+    assert!(
+        r.call("create_type", &both).is_error,
+        "layers and fields.layers"
+    );
     let o = r.call("create_type", &args("Bad", "nope"));
     assert!(o.is_error, "{}", o.text);
     let roles: Vec<_> = r
@@ -81,28 +141,69 @@ fn a_layer_role_is_optional_and_a_wrong_one_is_refused() {
             _ => None,
         })
         .collect();
-    assert_eq!(roles, [("Good".to_string(), vec![None, Some(ddc_model::LayerFn::Insulation)])]);
+    assert_eq!(
+        roles,
+        [(
+            "Good".to_string(),
+            vec![None, Some(ddc_model::LayerFn::Insulation)]
+        )]
+    );
 }
 
 #[test]
 fn a_wall_hosted_family_without_its_wall_gets_the_wall() {
     let mut r = run("advice_host");
     made(&mut r, "wall", json!([{"a": [0, 0], "b": [6, 0]}]));
-    let fixed = mended(&mut r, "comp", json!([{"type": "Small", "at": [2.0, 0.1, 1.2]}]), "host wall:ID");
+    let fixed = mended(
+        &mut r,
+        "comp",
+        json!([{"type": "Small", "at": [2.0, 0.1, 1.2]}]),
+        "host wall:ID",
+    );
     assert_eq!(fixed["items"][0]["at"], json!([2.0, 0.1, 1.2]), "{fixed}");
-    assert!(fixed["items"][0]["host"].as_str().unwrap().starts_with("wall:"));
+    assert!(fixed["items"][0]["host"]
+        .as_str()
+        .unwrap()
+        .starts_with("wall:"));
 }
 
 #[test]
 fn wrong_words_list_the_valid_ones() {
     let mut r = run("advice_words");
     made(&mut r, "wall", json!([{"a": [0, 0], "b": [6, 0]}]));
-    mended(&mut r, "comp", json!([{"type": "Lamp", "host": "wall:1", "at": [2.0, 0, 1.2]}]), "Lamp / Small");
-    mended(&mut r, "wall", json!([{"a": [0, 2], "b": [6, 2], "type": "Own Brik"}]), "Own Brick");
-    mended(&mut r, "mep", json!([{"system": "CW", "dn": 25, "points": [[0, 0, 1], [3, 0, 1]]}]), "mep_system:1 CW");
-    mended(&mut r, "mep", json!([{"system": "mep_system:1", "domain": "pipes", "dn": 25, "points": [[0, 5, 1], [3, 5, 1]]}]), "cable_tray");
-    let (err, v) = call(&mut r, "steel_conn", json!([{"type": "weld", "members": ["column:1"]}]));
-    assert!(err && v["hint"].as_str().unwrap().contains("foot_plate"), "{v}");
+    mended(
+        &mut r,
+        "comp",
+        json!([{"type": "Lamp", "host": "wall:1", "at": [2.0, 0, 1.2]}]),
+        "Lamp / Small",
+    );
+    mended(
+        &mut r,
+        "wall",
+        json!([{"a": [0, 2], "b": [6, 2], "type": "Own Brik"}]),
+        "Own Brick",
+    );
+    mended(
+        &mut r,
+        "mep",
+        json!([{"system": "CW", "dn": 25, "points": [[0, 0, 1], [3, 0, 1]]}]),
+        "mep_system:1 CW",
+    );
+    mended(
+        &mut r,
+        "mep",
+        json!([{"system": "mep_system:1", "domain": "pipes", "dn": 25, "points": [[0, 5, 1], [3, 5, 1]]}]),
+        "cable_tray",
+    );
+    let (err, v) = call(
+        &mut r,
+        "steel_conn",
+        json!([{"type": "weld", "members": ["column:1"]}]),
+    );
+    assert!(
+        err && v["hint"].as_str().unwrap().contains("foot_plate"),
+        "{v}"
+    );
     let (err, v) = call(&mut r, "windw", json!([{"along": 1}]));
     assert!(err && v["suggested_args"]["cat"] == "window", "{v}");
 }
@@ -125,24 +226,50 @@ fn a_family_text_names_the_words_it_takes() {
 #[test]
 fn an_edit_that_did_not_take_is_flagged() {
     let mut r = run("achieved_edit");
-    let v = made(&mut r, "wall", json!([{"a": [0, 0], "b": [6, 0], "height": 3}]));
+    let v = made(
+        &mut r,
+        "wall",
+        json!([{"a": [0, 0], "b": [6, 0], "height": 3}]),
+    );
     let wall = v["created"][0].as_str().unwrap().to_string();
-    let o = r.call("update_elements", &json!({"title": "t", "target": {"refs": [wall]}, "set": {"height": 2.5}}));
+    let o = r.call(
+        "update_elements",
+        &json!({"title": "t", "target": {"refs": [wall]}, "set": {"height": 2.5}}),
+    );
     assert!(!o.is_error && !o.text.contains("achieved"), "{}", o.text);
     let id = *r.core.plan.slots.values().next().unwrap();
     let set = json!({"height": 2.6}).as_object().unwrap().clone();
-    let ask = crate::ai::achieved::Ask { units: crate::units::Units::Metric, slots: None };
-    let bad = crate::ai::achieved::check_set(&r.core.ed.model, &[("wall".into(), id)], &set, ask).expect("flagged");
+    let ask = crate::ai::achieved::Ask {
+        units: crate::units::Units::Metric,
+        slots: None,
+    };
+    let bad = crate::ai::achieved::check_set(&r.core.ed.model, &[("wall".into(), id)], &set, ask)
+        .expect("flagged");
     assert_eq!(bad.arg_of("path"), Some("args.set.height"));
 }
 
 #[test]
 fn a_curtain_wall_takes_a_frame_material() {
     let mut r = run("curtain_frame");
-    let v = made(&mut r, "curtain", json!([{"a": [0, 0], "b": [6, 0], "height": 3}]));
+    let v = made(
+        &mut r,
+        "curtain",
+        json!([{"a": [0, 0], "b": [6, 0], "height": 3}]),
+    );
     let cw = v["created"][0].as_str().unwrap().to_string();
-    let o = r.call("update_elements", &json!({"title": "t", "target": {"refs": [cw]}, "set": {"material": "White Paint"}}));
+    let o = r.call(
+        "update_elements",
+        &json!({"title": "t", "target": {"refs": [cw]}, "set": {"material": "White Paint"}}),
+    );
     assert!(!o.is_error, "{}", o.text);
     let id = *r.core.plan.slots.values().next().unwrap();
-    assert_eq!(r.core.ed.model.curtain_frame_material(id).unwrap().as_deref(), Some("White Paint"));
+    assert_eq!(
+        r.core
+            .ed
+            .model
+            .curtain_frame_material(id)
+            .unwrap()
+            .as_deref(),
+        Some("White Paint")
+    );
 }

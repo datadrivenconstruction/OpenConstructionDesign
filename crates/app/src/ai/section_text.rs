@@ -13,19 +13,27 @@ pub(super) const FORMS: &str = "a catalogue name such as HEA 200, or text in met
 const MAX_SIZE: f64 = ddc_ai::limits::SECTION_SIZE.f();
 
 fn key(s: &str) -> String {
-    s.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_lowercase()
+    s.chars()
+        .filter(|c| !c.is_whitespace())
+        .collect::<String>()
+        .to_lowercase()
 }
 
 fn named(s: &str) -> Option<MemberShape> {
     let k = key(s);
-    ddc_geom::member::catalog().into_iter().find(|c| key(c.0) == k).map(|c| c.1)
+    ddc_geom::member::catalog()
+        .into_iter()
+        .find(|c| key(c.0) == k)
+        .map(|c| c.1)
 }
 
 /// A type name that starts with a catalogue section, `HEB 300 column`: that section. The longest
 /// match wins, so `HEA 1000` is not read as `HEA 100`.
 fn named_in(name: &str) -> Option<MemberShape> {
     let words: Vec<&str> = name.split_whitespace().collect();
-    (1..=words.len().min(3)).rev().find_map(|n| named(&words[..n].join(" ")))
+    (1..=words.len().min(3))
+        .rev()
+        .find_map(|n| named(&words[..n].join(" ")))
 }
 
 fn size(f: &J, names: &[&str]) -> Result<String, String> {
@@ -34,7 +42,10 @@ fn size(f: &J, names: &[&str]) -> Result<String, String> {
         .filter(|v| v.is_finite())
         .ok_or_else(|| format!("the section needs {}; {FORMS}", names[0]))?;
     if v <= 0.0 || v > MAX_SIZE {
-        return Err(format!("{} = {v}: section sizes are metres, above 0 and at most {MAX_SIZE}", names[0]));
+        return Err(format!(
+            "{} = {v}: section sizes are metres, above 0 and at most {MAX_SIZE}",
+            names[0]
+        ));
     }
     Ok(v.to_string())
 }
@@ -70,8 +81,13 @@ fn h_text(s: &str) -> Option<Result<String, String>> {
     }
     let v: Vec<f64> = it.map(|x| x.parse().ok()).collect::<Option<_>>()?;
     let [p, q, tw, tf] = v[..] else { return None };
-    if let Some(bad) = v.iter().find(|x| !x.is_finite() || **x <= 0.0 || **x > MAX_SIZE) {
-        return Some(Err(format!("{bad}: section sizes are metres, above 0 and at most {MAX_SIZE}")));
+    if let Some(bad) = v
+        .iter()
+        .find(|x| !x.is_finite() || **x <= 0.0 || **x > MAX_SIZE)
+    {
+        return Some(Err(format!(
+            "{bad}: section sizes are metres, above 0 and at most {MAX_SIZE}"
+        )));
     }
     if p == q {
         return Some(Ok(format!("i {p} {q} {tw} {tf}")));
@@ -100,21 +116,38 @@ const KINDS: &[(&[&str], usize, &str)] = &[
 /// (`HEA` gives `HEA 100`), or the shape word with its sizes (`H 300x300x10x15` gives
 /// `i 0.3 0.3 0.01 0.015`; a number above the metre limit is read as millimetres).
 fn nearest(s: &str) -> Option<String> {
-    let mut it = s.split(|c: char| c.is_whitespace() || c == 'x' || c == 'X' || c == '\u{d7}').filter(|w| !w.is_empty());
+    let mut it = s
+        .split(|c: char| c.is_whitespace() || c == 'x' || c == 'X' || c == '\u{d7}')
+        .filter(|w| !w.is_empty());
     let first = it.next()?.to_lowercase();
-    let nums: Vec<f64> = it.map_while(ddc_model::parse_invariant).filter(|v| v.is_finite() && *v > 0.0).collect();
+    let nums: Vec<f64> = it
+        .map_while(ddc_model::parse_invariant)
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .collect();
     if let Some(&(_, n, ex)) = KINDS.iter().find(|k| k.0.contains(&first.as_str())) {
         if nums.len() != n {
             return Some(ex.to_string());
         }
-        let k = if nums.iter().any(|v| *v > MAX_SIZE) { 1000.0 } else { 1.0 };
+        let k = if nums.iter().any(|v| *v > MAX_SIZE) {
+            1000.0
+        } else {
+            1.0
+        };
         let sizes: Vec<String> = nums.iter().map(|v| (v / k).to_string()).collect();
-        return Some(format!("{} {}", ex.split(' ').next().unwrap_or("rect"), sizes.join(" ")));
+        return Some(format!(
+            "{} {}",
+            ex.split(' ').next().unwrap_or("rect"),
+            sizes.join(" ")
+        ));
     }
     let same: Vec<&str> = ddc_geom::member::catalog()
         .into_iter()
         .map(|c| c.0)
-        .filter(|n| n.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case(&first)))
+        .filter(|n| {
+            n.split_whitespace()
+                .next()
+                .is_some_and(|w| w.eq_ignore_ascii_case(&first))
+        })
         .take(3)
         .collect();
     (!same.is_empty()).then(|| same.join(", "))
@@ -124,8 +157,16 @@ fn nearest(s: &str) -> Option<String> {
 /// forms and examples, and the nearest valid text when the input is close to one.
 pub(super) fn of(name: &str, f: &J) -> Result<String, String> {
     read(name, f).map_err(|e| {
-        let s = f["shape"].as_str().or(f["section"].as_str()).map(str::trim).unwrap_or("");
-        let mut e = if e.contains("rect b h") { e } else { format!("{e}; allowed: {FORMS}") };
+        let s = f["shape"]
+            .as_str()
+            .or(f["section"].as_str())
+            .map(str::trim)
+            .unwrap_or("");
+        let mut e = if e.contains("rect b h") {
+            e
+        } else {
+            format!("{e}; allowed: {FORMS}")
+        };
         if !e.contains("e.g. ") {
             e = format!("{e} ({EXAMPLES})");
         }
@@ -187,7 +228,10 @@ mod tests {
         assert_eq!(of("HEB 300 column", &json!({"shape": "H"})).unwrap(), heb);
         assert_eq!(of("HEB 300 column", &json!({})).unwrap(), heb);
         assert!(of("Column", &json!({"shape": "H"})).is_err());
-        assert_eq!(of("P", &json!({"shape": "rect 0.1 0.2"})).unwrap(), "rect 0.1 0.2");
+        assert_eq!(
+            of("P", &json!({"shape": "rect 0.1 0.2"})).unwrap(),
+            "rect 0.1 0.2"
+        );
         let f = json!({"shape": "rect", "width": 0.1, "height": 0.2});
         assert_eq!(of("P", &f).unwrap(), "rect 0.1 0.2");
         let f = json!({"shape": "H", "h": 0.2, "b": 0.2, "tw": 0.009, "tf": 0.015});
@@ -201,16 +245,29 @@ mod tests {
             assert_eq!(of(s).unwrap(), "i 0.2 0.2 0.009 0.015");
         }
         let e = of("H 0.3 0.36 0.0125 0.0225").unwrap_err();
-        assert!(e.contains("i 0.3 0.36 0.0125 0.0225") && e.contains("i 0.36 0.3 0.0125 0.0225"), "{e}");
+        assert!(
+            e.contains("i 0.3 0.36 0.0125 0.0225") && e.contains("i 0.36 0.3 0.0125 0.0225"),
+            "{e}"
+        );
         assert!(of("H 200 200 9 15").unwrap_err().contains("metres, above"));
-        for s in ["H 0.2 0.2", "H 0.2 0.2 a b", "H 0.2 0.2 0 0.015", "H NaN NaN 0.009 0.015"] {
+        for s in [
+            "H 0.2 0.2",
+            "H 0.2 0.2 a b",
+            "H 0.2 0.2 0 0.015",
+            "H NaN NaN 0.009 0.015",
+        ] {
             assert!(of(s).is_err(), "{s}");
         }
     }
 
     #[test]
     fn section_text_refuses_guesses_and_says_the_forms() {
-        for f in [json!({"shape": "blob"}), json!({}), json!({"shape": "rect"}), json!({"shape": "rect", "b": 0.1})] {
+        for f in [
+            json!({"shape": "blob"}),
+            json!({}),
+            json!({"shape": "rect"}),
+            json!({"shape": "rect", "b": 0.1}),
+        ] {
             assert!(of("P", &f).unwrap_err().contains("rect b h"), "{f}");
         }
         let f = json!({"shape": "rect", "b": 100, "h": 200});
@@ -231,13 +288,20 @@ mod tests {
         ];
         for (shape, near) in cases {
             let e = of("Column", &json!({ "shape": shape })).unwrap_err();
-            assert!(e.contains("rect b h") && e.contains("give e.g. HEA 200"), "{shape}: {e}");
+            assert!(
+                e.contains("rect b h") && e.contains("give e.g. HEA 200"),
+                "{shape}: {e}"
+            );
             if !near.is_empty() {
                 assert!(e.contains(&format!("did you mean: {near}")), "{shape}: {e}");
             } else {
                 assert!(!e.contains("did you mean"), "{shape}: {e}");
             }
-            assert_eq!(CmdError::from_text(&e).code, ErrorCode::InvalidArgs, "{shape}: {e}");
+            assert_eq!(
+                CmdError::from_text(&e).code,
+                ErrorCode::InvalidArgs,
+                "{shape}: {e}"
+            );
         }
     }
 }

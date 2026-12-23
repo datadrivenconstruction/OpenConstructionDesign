@@ -7,8 +7,8 @@
 use super::session::{Core, Done, FromWorker};
 use super::view_tools::ViewCmd;
 use ddc_ai::CallCx;
-use ddc_io::drawing_model::{UImage, Underlay};
 use ddc_io::attach::Kind;
+use ddc_io::drawing_model::{UImage, Underlay};
 use serde_json::{json, Value as J};
 use std::sync::Arc;
 
@@ -23,7 +23,13 @@ pub struct Placed {
 /// The four corners (below left, below right, above right, above left) of a picture of `px`
 /// pixels at `m_per_px`, turned by `rot_deg` about its pixel `anchor` (from the upper left),
 /// with that pixel put at `at`.
-pub fn corners(px: (u32, u32), m_per_px: f64, rot_deg: f64, anchor: (f64, f64), at: (f64, f64)) -> [(f64, f64); 4] {
+pub fn corners(
+    px: (u32, u32),
+    m_per_px: f64,
+    rot_deg: f64,
+    anchor: (f64, f64),
+    at: (f64, f64),
+) -> [(f64, f64); 4] {
     let (w, h) = (f64::from(px.0) * m_per_px, f64::from(px.1) * m_per_px);
     let pin = (anchor.0 * m_per_px, h - anchor.1 * m_per_px);
     let (s, c) = rot_deg.to_radians().sin_cos();
@@ -37,7 +43,13 @@ pub fn corners(px: (u32, u32), m_per_px: f64, rot_deg: f64, anchor: (f64, f64), 
 /// The underlay of one picture; `name` is shown in the underlay list.
 pub fn raster_underlay(name: &str, bytes: Arc<Vec<u8>>, corners: [(f64, f64); 4]) -> Underlay {
     Underlay {
-        images: vec![UImage { layer: "0".into(), corners, uv: [(0.0, 0.0), (1.0, 1.0)], path: name.to_string(), data: bytes }],
+        images: vec![UImage {
+            layer: "0".into(),
+            corners,
+            uv: [(0.0, 0.0), (1.0, 1.0)],
+            path: name.to_string(),
+            data: bytes,
+        }],
         ..Underlay::default()
     }
 }
@@ -46,7 +58,10 @@ fn pair(a: &J, k: &str) -> Result<Option<(f64, f64)>, String> {
     match &a[k] {
         J::Null => Ok(None),
         v => {
-            let r: Vec<f64> = v.as_array().map(|r| r.iter().filter_map(J::as_f64).collect()).unwrap_or_default();
+            let r: Vec<f64> = v
+                .as_array()
+                .map(|r| r.iter().filter_map(J::as_f64).collect())
+                .unwrap_or_default();
             if r.len() == 2 && r.iter().all(|x| x.is_finite()) {
                 Ok(Some((r[0], r[1])))
             } else {
@@ -86,7 +101,10 @@ fn m_per_px(a: &J, px: (u32, u32)) -> Result<f64, String> {
 /// The picture's bytes: a png or jpg attachment as it is, a PDF page as its scan.
 fn picture(f: &super::attach::AttachData, page: usize) -> Result<Arc<Vec<u8>>, String> {
     match f.kind {
-        Kind::Image => f.bytes.clone().ok_or_else(|| "the picture is not kept".to_string()),
+        Kind::Image => f
+            .bytes
+            .clone()
+            .ok_or_else(|| "the picture is not kept".to_string()),
         Kind::Pdf => {
             let bytes = f.bytes.clone().ok_or("the PDF is not kept")?;
             super::plan_read::scan_picture_page(&bytes, page - 1)
@@ -101,13 +119,22 @@ pub fn place_underlay(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
     let f = super::attach::shared(c, super::attach::id_of(a)?)?;
     let page = a["page"].as_u64().unwrap_or(1).max(1) as usize;
     let bytes = picture(&f, page)?;
-    let (w, h, _) = crate::mat_tex::decode_image(&bytes).ok_or("the picture does not decode (png or jpg)")?;
+    let (w, h, _) =
+        crate::mat_tex::decode_image(&bytes).ok_or("the picture does not decode (png or jpg)")?;
     let m = m_per_px(a, (w, h))?;
     let level = match &a["level"] {
-        J::Null => c.ed.levels().first().map(|l| l.0).ok_or("the project has no levels")?,
+        J::Null => {
+            c.ed.levels()
+                .first()
+                .map(|l| l.0)
+                .ok_or("the project has no levels")?
+        }
         v => super::render_req::resolve_level(v, &c.ed.levels())?,
     };
-    let rot = a["rotation"].as_f64().filter(|r| r.is_finite()).unwrap_or(0.0);
+    let rot = a["rotation"]
+        .as_f64()
+        .filter(|r| r.is_finite())
+        .unwrap_or(0.0);
     let (anchor_px, at) = match &a["anchor"] {
         J::Null => ((0.0, f64::from(h)), (0.0, 0.0)),
         v => (
@@ -115,9 +142,17 @@ pub fn place_underlay(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
             pair(v, "at")?.ok_or("anchor needs at: [x, y] in metres")?,
         ),
     };
-    let name = if f.kind == Kind::Pdf { format!("{} p{page}", f.name) } else { f.name.clone() };
+    let name = if f.kind == Kind::Pdf {
+        format!("{} p{page}", f.name)
+    } else {
+        f.name.clone()
+    };
     let u = raster_underlay(&name, bytes, corners((w, h), m, rot, anchor_px, at));
-    let placed = Arc::new(Placed { name: name.clone(), level, underlay: u });
+    let placed = Arc::new(Placed {
+        name: name.clone(),
+        level,
+        underlay: u,
+    });
     c.placed.retain(|p| p.name != name || p.level != level);
     c.placed.push(placed.clone());
     c.send(FromWorker::View(ViewCmd::PlaceUnderlay(placed)));
@@ -125,8 +160,17 @@ pub fn place_underlay(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
     o.put("underlay", &json!(name));
     o.put("level", &json!(level));
     o.put("picture_px", &json!([w, h]));
-    o.put("size_m", &json!([(f64::from(w) * m * 1000.0).round() / 1000.0, (f64::from(h) * m * 1000.0).round() / 1000.0]));
-    o.put("note", &json!("render_plan with underlay true shows the plan over it"));
+    o.put(
+        "size_m",
+        &json!([
+            (f64::from(w) * m * 1000.0).round() / 1000.0,
+            (f64::from(h) * m * 1000.0).round() / 1000.0
+        ]),
+    );
+    o.put(
+        "note",
+        &json!("render_plan with underlay true shows the plan over it"),
+    );
     Ok(o.finish().into())
 }
 
@@ -135,7 +179,10 @@ mod tests {
     use super::*;
 
     fn close(a: (f64, f64), b: (f64, f64)) {
-        assert!((a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9, "{a:?} vs {b:?}");
+        assert!(
+            (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9,
+            "{a:?} vs {b:?}"
+        );
     }
 
     #[test]
@@ -161,16 +208,30 @@ mod tests {
     fn the_scale_comes_from_the_width_or_from_a_known_distance() {
         assert!((m_per_px(&json!({"width_m": 129.0}), (1290, 800)).unwrap() - 0.1).abs() < 1e-12);
         // 600 px along x are a 19.25 m bay
-        let m = m_per_px(&json!({"calibrate": [100, 50, 700, 50], "length_m": 19.25}), (1290, 800)).unwrap();
+        let m = m_per_px(
+            &json!({"calibrate": [100, 50, 700, 50], "length_m": 19.25}),
+            (1290, 800),
+        )
+        .unwrap();
         assert!((m - 19.25 / 600.0).abs() < 1e-12);
-        for bad in [json!({}), json!({"calibrate": [0, 0, 1, 1]}), json!({"calibrate": [5, 5, 5, 5], "length_m": 3}), json!({"width_m": -1}), json!({"width_m": 3, "calibrate": [0, 0, 9, 9], "length_m": 2})] {
+        for bad in [
+            json!({}),
+            json!({"calibrate": [0, 0, 1, 1]}),
+            json!({"calibrate": [5, 5, 5, 5], "length_m": 3}),
+            json!({"width_m": -1}),
+            json!({"width_m": 3, "calibrate": [0, 0, 9, 9], "length_m": 2}),
+        ] {
             assert!(m_per_px(&bad, (10, 10)).is_err(), "{bad}");
         }
     }
 
     #[test]
     fn the_underlay_holds_one_picture_inside_its_bounds() {
-        let u = raster_underlay("scan.png", Arc::new(vec![1]), corners((10, 10), 1.0, 0.0, (0.0, 10.0), (0.0, 0.0)));
+        let u = raster_underlay(
+            "scan.png",
+            Arc::new(vec![1]),
+            corners((10, 10), 1.0, 0.0, (0.0, 10.0), (0.0, 0.0)),
+        );
         assert_eq!(u.images.len(), 1);
         let (lo, hi) = u.bbox().expect("the picture has bounds");
         assert_eq!((lo, hi), ((0.0, 0.0), (10.0, 10.0)));
@@ -182,7 +243,8 @@ mod tests {
         e.set_color(png::ColorType::Rgba);
         e.set_depth(png::BitDepth::Eight);
         let mut to = e.write_header().unwrap();
-        to.write_image_data(&vec![90; (w * h * 4) as usize]).unwrap();
+        to.write_image_data(&vec![90; (w * h * 4) as usize])
+            .unwrap();
         to.finish().unwrap();
         out
     }
@@ -205,7 +267,10 @@ mod tests {
         assert_eq!(placed[0].name, "scan.png");
         assert_eq!(placed[0].underlay.bbox(), Some(((0.0, 0.0), (20.0, 10.0))));
         let sent = run.sent();
-        assert!(sent.iter().any(|m| matches!(m, super::super::session::FromWorker::View(ViewCmd::PlaceUnderlay(_)))));
+        assert!(sent.iter().any(|m| matches!(
+            m,
+            super::super::session::FromWorker::View(ViewCmd::PlaceUnderlay(_))
+        )));
         // the same picture on the same level replaces the older placing
         let o = run.call("place_underlay", &json!({"id": 1, "width_m": 40.0}));
         assert!(!o.is_error, "{}", o.text);
@@ -220,16 +285,32 @@ mod tests {
         let o = run.call("place_underlay", &json!({"id": 1}));
         assert!(o.is_error && o.text.contains("scale"), "{}", o.text);
         let o = run.call("place_underlay", &json!({"id": 9, "width_m": 5.0}));
-        assert!(o.is_error && o.text.contains("attachments_list"), "{}", o.text);
+        assert!(
+            o.is_error && o.text.contains("attachments_list"),
+            "{}",
+            o.text
+        );
         assert!(run.core_mut().placed.is_empty());
     }
 
     #[test]
     fn the_view_shows_the_picture_on_its_level_once() {
-        let mut app = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let mut app = crate::shell::EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "test".into(),
+        );
         let level = app.ed.level;
-        let u = raster_underlay("scan.png", Arc::new(png(20, 10)), corners((20, 10), 1.0, 0.0, (0.0, 10.0), (5.0, 5.0)));
-        let cmd = ViewCmd::PlaceUnderlay(Arc::new(Placed { name: "scan.png".into(), level, underlay: u }));
+        let u = raster_underlay(
+            "scan.png",
+            Arc::new(png(20, 10)),
+            corners((20, 10), 1.0, 0.0, (0.0, 10.0), (5.0, 5.0)),
+        );
+        let cmd = ViewCmd::PlaceUnderlay(Arc::new(Placed {
+            name: "scan.png".into(),
+            level,
+            underlay: u,
+        }));
         assert!(super::super::view_state::apply(&mut app, &cmd).is_empty());
         assert!(super::super::view_state::apply(&mut app, &cmd).is_empty());
         let list = &app.plan.drawings.list;
@@ -241,24 +322,40 @@ mod tests {
 
     #[test]
     fn the_placed_picture_is_saved_in_the_project_and_follows_undo_and_redo() {
-        let mut app = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        let mut app = crate::shell::EditorApp::new(
+            crate::editor::Editor::new_in_memory().unwrap(),
+            None,
+            "test".into(),
+        );
         let level = app.ed.level;
         let file = Arc::new(png(20, 10));
-        let u = raster_underlay("scan.png", file.clone(), corners((20, 10), 1.0, 0.0, (0.0, 10.0), (0.0, 0.0)));
-        let cmd = ViewCmd::PlaceUnderlay(Arc::new(Placed { name: "scan.png".into(), level, underlay: u }));
+        let u = raster_underlay(
+            "scan.png",
+            file.clone(),
+            corners((20, 10), 1.0, 0.0, (0.0, 10.0), (0.0, 0.0)),
+        );
+        let cmd = ViewCmd::PlaceUnderlay(Arc::new(Placed {
+            name: "scan.png".into(),
+            level,
+            underlay: u,
+        }));
         super::super::view_state::apply(&mut app, &cmd);
         app.plan.drawings.sync_undo(&mut app.ed);
         assert_eq!(app.plan.drawings.list.len(), 1);
         // one undo step takes it away and redo brings it back
         app.ed.undo();
         app.plan.drawings.sync_undo(&mut app.ed);
-        assert!(app.plan.drawings.list.is_empty(), "undo removes the picture");
+        assert!(
+            app.plan.drawings.list.is_empty(),
+            "undo removes the picture"
+        );
         app.ed.redo();
         app.plan.drawings.sync_undo(&mut app.ed);
         assert_eq!(app.plan.drawings.list.len(), 1, "redo places it again");
         // the next save writes it into the project, pixels included
         app.plan.drawings.persist(&mut app.ed.model).unwrap();
-        let (back, notes) = crate::drawing::Drawings::for_model(&app.ed.model, 1, Default::default());
+        let (back, notes) =
+            crate::drawing::Drawings::for_model(&app.ed.model, 1, Default::default());
         assert!(notes.is_empty(), "{notes:?}");
         assert_eq!(back.list.len(), 1);
         assert_eq!(back.list[0].u.images[0].data, file);

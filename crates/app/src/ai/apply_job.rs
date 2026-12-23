@@ -48,12 +48,21 @@ pub fn spawn(ed: &mut Editor, w: Write<'static>) -> Result<Handle, Write<'static
 }
 
 /// [`spawn`] of a card that counted `rows` changes: the bar goes by rows written of those.
-pub fn spawn_counted(ed: &mut Editor, w: Write<'static>, rows: usize) -> Result<Handle, Write<'static>> {
+pub fn spawn_counted(
+    ed: &mut Editor,
+    w: Write<'static>,
+    rows: usize,
+) -> Result<Handle, Write<'static>> {
     spawn_with(ed, w, rows, false)
 }
 
 /// With `ticks` the bar goes by the count the model's own long loops tell.
-fn spawn_with(ed: &mut Editor, w: Write<'static>, rows: usize, ticks: bool) -> Result<Handle, Write<'static>> {
+fn spawn_with(
+    ed: &mut Editor,
+    w: Write<'static>,
+    rows: usize,
+    ticks: bool,
+) -> Result<Handle, Write<'static>> {
     let Ok(away) = Model::open(":memory:") else {
         return Err(w);
     };
@@ -71,7 +80,10 @@ fn spawn_with(ed: &mut Editor, w: Write<'static>, rows: usize, ticks: bool) -> R
     let slot: Slot = Arc::new(Mutex::new(Some((m, w))));
     let taken = slot.clone();
     // numbers read on the worker as the UI thread reads them
-    let (units, mark) = (crate::units::active_units(), crate::units::ui_decimal_mark());
+    let (units, mark) = (
+        crate::units::active_units(),
+        crate::units::ui_decimal_mark(),
+    );
     #[cfg(test)]
     let hold = HOLD.with(|h| h.borrow_mut().take());
     let work = move || {
@@ -249,14 +261,24 @@ struct RunningOp {
 /// Cancel; one undo step. Without threads or when no worker can start it runs here.
 pub fn start_op(ed: &mut Editor, title: &'static str, op: OpFn, then: Then) {
     if away() {
-        then(ed, Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[]))));
+        then(
+            ed,
+            Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[]))),
+        );
         return;
     }
     if cfg!(not(target_arch = "wasm32")) {
         let before = ed.op_before();
         if let Ok(mut handle) = spawn_with(ed, Write::plain(op.clone()), 0, true) {
             handle.watch.title = title;
-            OP.with(|r| *r.borrow_mut() = Some(RunningOp { before, op, handle, then }));
+            OP.with(|r| {
+                *r.borrow_mut() = Some(RunningOp {
+                    before,
+                    op,
+                    handle,
+                    then,
+                })
+            });
             return;
         }
     }
@@ -271,7 +293,13 @@ fn step_op(app: &mut crate::shell::EditorApp) {
         let (_, written) = g.as_mut()?.handle.poll(&mut app.ed)?;
         Some((g.take()?, written))
     });
-    if let Some((RunningOp { before, op, then, .. }, written)) = done {
+    if let Some((
+        RunningOp {
+            before, op, then, ..
+        },
+        written,
+    )) = done
+    {
         let r = app.ed.op_done(before, op, written.into_op());
         then(&mut app.ed, r);
     }
@@ -317,8 +345,18 @@ pub fn cancel() {
 
 /// The running Apply as the task card shows it.
 pub fn view() -> Option<crate::jobs::JobView> {
-    OP.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.view(STAGES, None)))
-        .or_else(|| RUNNING.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.view(STAGES, None))))
+    OP.with(|r| {
+        r.borrow()
+            .as_ref()
+            .map(|x| x.handle.watch.view(STAGES, None))
+    })
+    .or_else(|| {
+        RUNNING.with(|r| {
+            r.borrow()
+                .as_ref()
+                .map(|x| x.handle.watch.view(STAGES, None))
+        })
+    })
 }
 
 /// Before the app ends outside a frame (a crash, a lost graphics device): waits for a running

@@ -45,7 +45,11 @@ fn read_obj(text: &str) -> (Vec<SceneMesh>, Vec<String>) {
                 let face: Vec<[f32; 3]> = words
                     .filter_map(|w| w.split('/').next()?.parse::<i64>().ok())
                     .filter_map(|i| {
-                        let i = if i < 0 { points.len() as i64 + i } else { i - 1 };
+                        let i = if i < 0 {
+                            points.len() as i64 + i
+                        } else {
+                            i - 1
+                        };
                         points.get(usize::try_from(i).ok()?).copied()
                     })
                     .collect();
@@ -74,9 +78,10 @@ fn run(text: &str, picture: Option<&str>) -> Result<Viewer, Box<dyn Error>> {
     }
 
     let cancel = Cancel::new();
-    let (mut view, failed) = Viewer::open(&source, &Budget::new(1 << 30), &cancel, &mut |n, of| {
-        println!("loading: {n} of {of} parts")
-    })?;
+    let (mut view, failed) =
+        Viewer::open(&source, &Budget::new(1 << 30), &cancel, &mut |n, of| {
+            println!("loading: {n} of {of} parts")
+        })?;
     for (part, why) in failed {
         eprintln!("part {}: {why}", part.0);
     }
@@ -87,7 +92,10 @@ fn run(text: &str, picture: Option<&str>) -> Result<Viewer, Box<dyn Error>> {
 
     view.select_at(400.0, 300.0, size, false, false);
     for &element in &view.selection {
-        println!("selected {element}: {:?}", source.properties(element, &cancel)?);
+        println!(
+            "selected {element}: {:?}",
+            source.properties(element, &cancel)?
+        );
     }
     view.measure_at(400.0, 300.0, size);
     view.measure_at(430.0, 300.0, size);
@@ -130,15 +138,15 @@ mod tests {
         assert!(view.measure.total(None) > 0.01);
         let fills = view.caps();
         assert_eq!(fills.len(), 1);
-        assert!(fills[0]
-            .positions
-            .iter()
-            .all(|p| (p[0] - 2.0).abs() < 1e-3));
+        assert!(fills[0].positions.iter().all(|p| (p[0] - 2.0).abs() < 1e-3));
         // nothing is picked in the part cut away
         let hit = view.pick(400.0, 300.0, (800, 600));
         assert!(hit.is_none_or(|h| h.point.x <= 2.001));
         view.color(&[0], Some([200, 0, 0]));
-        assert_eq!(view.scene().meshes[0].tag, ddc_view::tag_rgb([200, 0, 0], false));
+        assert_eq!(
+            view.scene().meshes[0].tag,
+            ddc_view::tag_rgb([200, 0, 0], false)
+        );
         view.hide(&[0]);
         assert!(view.scene().meshes.is_empty() && view.selection.is_empty());
         assert!(view.pick(400.0, 300.0, (800, 600)).is_none());

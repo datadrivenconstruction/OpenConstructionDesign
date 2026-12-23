@@ -20,7 +20,11 @@ use serde_json::Value as J;
 /// One resolved step: every value is fixed when the item is added, so Apply replays the preview.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BuildStep {
-    Strip { walls: Vec<i64>, width: f64, depth: f64 },
+    Strip {
+        walls: Vec<i64>,
+        width: f64,
+        depth: f64,
+    },
     Raft(RaftSpec),
     /// A request of the structure tools, and what it comes to on the model it is compiled on.
     Auto(super::struct_tools::Auto),
@@ -39,7 +43,10 @@ impl BuildStep {
     /// The step with every value fixed: a structure request read off the model as it is now.
     pub fn resolved(&self, m: &Model) -> Result<BuildStep, String> {
         Ok(match self {
-            BuildStep::Auto(a) => BuildStep::Frame(Box::new(a.resolve(m).map_err(|why| CmdError::wire(ErrorCode::NoEffect, why))?)),
+            BuildStep::Auto(a) => BuildStep::Frame(Box::new(
+                a.resolve(m)
+                    .map_err(|why| CmdError::wire(ErrorCode::NoEffect, why))?,
+            )),
             s => s.clone(),
         })
     }
@@ -56,14 +63,22 @@ impl BuildStep {
 /// Runs a step's model call; the rows it created.
 pub fn run(m: &mut Model, s: &BuildStep) -> Result<Made, Error> {
     Ok(match s {
-        BuildStep::Strip { walls, width, depth } => m
+        BuildStep::Strip {
+            walls,
+            width,
+            depth,
+        } => m
             .strip_footings_under_walls(walls, *width, *depth, crate::tools::structx::CONCRETE)?
             .into_iter()
             .map(|id| ("strip_footing", id))
             .collect(),
         BuildStep::Raft(s) => vec![("raft", m.add_raft(s)?)],
         BuildStep::Frame(f) => f.run(m)?,
-        BuildStep::Auto(_) => return Err(Error::Invalid("a structure request was not resolved".into())),
+        BuildStep::Auto(_) => {
+            return Err(Error::Invalid(
+                "a structure request was not resolved".into(),
+            ))
+        }
     })
 }
 
@@ -90,7 +105,11 @@ pub(super) fn word(a: &J, k: &str, allowed: &[&str]) -> Result<String, String> {
 fn ref_id(v: &J, k: &str, word: &str) -> Result<i64, String> {
     let id = v.as_i64().or_else(|| {
         let s = v.as_str()?.trim();
-        s.strip_prefix(&format!("{word}:")).unwrap_or(s).trim().parse().ok()
+        s.strip_prefix(&format!("{word}:"))
+            .unwrap_or(s)
+            .trim()
+            .parse()
+            .ok()
     });
     id.ok_or_else(|| bad(k, &format!("needs {word}:ID such as {word}:3")))
 }
@@ -103,7 +122,9 @@ fn not_found(what: &str, id: impl std::fmt::Display, hint: &str) -> String {
 pub(super) fn positive(a: &J, k: &str, unit: &str, default: f64) -> Result<f64, String> {
     match &a[k] {
         J::Null => Ok(default),
-        v => finite(v).filter(|x| *x > 0.0).ok_or_else(|| bad(k, &format!("needs a number above zero in {unit}"))),
+        v => finite(v)
+            .filter(|x| *x > 0.0)
+            .ok_or_else(|| bad(k, &format!("needs a number above zero in {unit}"))),
     }
 }
 
@@ -134,8 +155,14 @@ pub fn place_foundation(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
     let level = level_arg(c, a, "level")?;
     let step = if kind == "strip" {
         let all: Vec<i64> = {
-            let mut st = c.ed.model.sql().prepare("SELECT id FROM wall WHERE level=?1 ORDER BY id").map_err(|e| e.to_string())?;
-            let rows = st.query_map([level], |r| r.get::<_, i64>(0)).map_err(|e| e.to_string())?;
+            let mut st =
+                c.ed.model
+                    .sql()
+                    .prepare("SELECT id FROM wall WHERE level=?1 ORDER BY id")
+                    .map_err(|e| e.to_string())?;
+            let rows = st
+                .query_map([level], |r| r.get::<_, i64>(0))
+                .map_err(|e| e.to_string())?;
             rows.flatten().collect()
         };
         let walls: Vec<i64> = match &a["walls"] {
@@ -144,14 +171,20 @@ pub fn place_foundation(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
             J::String(s) if s.trim().eq_ignore_ascii_case("exterior") => all
                 .iter()
                 .copied()
-                .filter(|w| prop(&c.ed.model, "wall", *w, WALL_ROLE).is_some_and(|r| r == "exterior"))
+                .filter(|w| {
+                    prop(&c.ed.model, "wall", *w, WALL_ROLE).is_some_and(|r| r == "exterior")
+                })
                 .collect(),
             J::Array(list) => {
                 let mut out = vec![];
                 for v in list {
                     let id = ref_id(v, "walls", "wall")?;
                     if !all.contains(&id) {
-                        return Err(not_found("wall", id, "it is not on that level; query_elements with cat wall lists them"));
+                        return Err(not_found(
+                            "wall",
+                            id,
+                            "it is not on that level; query_elements with cat wall lists them",
+                        ));
                     }
                     out.push(id);
                 }
@@ -160,7 +193,8 @@ pub fn place_foundation(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
             _ => return Err(bad("walls", "needs all, exterior or a list of wall:ID")),
         };
         if walls.is_empty() {
-            let why = if matches!(&a["walls"], J::String(s) if s.trim().eq_ignore_ascii_case("exterior")) {
+            let why = if matches!(&a["walls"], J::String(s) if s.trim().eq_ignore_ascii_case("exterior"))
+            {
                 "no wall of that level has the WallRole property exterior; give wall refs or walls \"all\""
             } else {
                 "that level has no walls"
@@ -176,7 +210,10 @@ pub fn place_foundation(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
         }
     } else {
         let pts: Vec<ddc_geom::V2> = ring(a, "ring")?.into_iter().map(|p| v2(p.0, p.1)).collect();
-        let edge = (not_negative(a, "edge_width", 0.0)?, not_negative(a, "edge_depth", 0.0)?);
+        let edge = (
+            not_negative(a, "edge_width", 0.0)?,
+            not_negative(a, "edge_depth", 0.0)?,
+        );
         BuildStep::Raft(crate::tools::structx::raft_spec(
             level,
             &pts,
@@ -192,6 +229,8 @@ pub fn place_foundation(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
 fn not_negative(a: &J, k: &str, default: f64) -> Result<f64, String> {
     match &a[k] {
         J::Null => Ok(default),
-        v => finite(v).filter(|x| *x >= 0.0).ok_or_else(|| bad(k, "needs a number of metres, 0 for none")),
+        v => finite(v)
+            .filter(|x| *x >= 0.0)
+            .ok_or_else(|| bad(k, "needs a number of metres, 0 for none")),
     }
 }

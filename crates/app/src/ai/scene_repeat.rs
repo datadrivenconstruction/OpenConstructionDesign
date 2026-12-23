@@ -46,7 +46,11 @@ impl Spelled {
 
     /// The problems by the entries the model wrote: a copy's only when the storey has none.
     pub fn problems(&self, all: Vec<Problem>) -> Vec<Problem> {
-        let copied = |p: &Problem| self.from.iter().any(|(list, i, ..)| p.0.starts_with(&format!("{list}[{i}]")));
+        let copied = |p: &Problem| {
+            self.from
+                .iter()
+                .any(|(list, i, ..)| p.0.starts_with(&format!("{list}[{i}]")))
+        };
         let own: Vec<Problem> = all.iter().filter(|p| !copied(p)).cloned().collect();
         if !own.is_empty() {
             return own;
@@ -70,13 +74,22 @@ fn pt(v: &J) -> Option<P> {
 }
 
 fn ring(o: &J) -> Vec<P> {
-    o["polygon"].as_array().into_iter().flatten().filter_map(pt).collect()
+    o["polygon"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(pt)
+        .collect()
 }
 
 fn seg_dist(q: P, a: P, b: P) -> f64 {
     let d = (b.0 - a.0, b.1 - a.1);
     let l2 = d.0 * d.0 + d.1 * d.1;
-    let t = if l2 < 1e-12 { 0.0 } else { (((q.0 - a.0) * d.0 + (q.1 - a.1) * d.1) / l2).clamp(0.0, 1.0) };
+    let t = if l2 < 1e-12 {
+        0.0
+    } else {
+        (((q.0 - a.0) * d.0 + (q.1 - a.1) * d.1) / l2).clamp(0.0, 1.0)
+    };
     (q.0 - a.0 - d.0 * t).hypot(q.1 - a.1 - d.1 * t)
 }
 
@@ -94,7 +107,13 @@ fn inside(r: &[P], q: P) -> bool {
 /// Does a door of `rooms[me]` lead out of the building, with no floor of the storey beyond it?
 fn leads_out(door: &J, me: usize, rings: &[Vec<P>], floors: &[Vec<P>]) -> bool {
     let r = &rings[me];
-    let Some(e) = door["edge"].as_u64().map(|e| e as usize).filter(|e| *e < r.len()) else { return false };
+    let Some(e) = door["edge"]
+        .as_u64()
+        .map(|e| e as usize)
+        .filter(|e| *e < r.len())
+    else {
+        return false;
+    };
     let (a, b) = (r[e], r[(e + 1) % r.len()]);
     let l = (b.0 - a.0).hypot(b.1 - a.1);
     if l < ON {
@@ -107,14 +126,20 @@ fn leads_out(door: &J, me: usize, rings: &[Vec<P>], floors: &[Vec<P>]) -> bool {
     });
     let n = ((b.1 - a.1) / l, (a.0 - b.0) / l);
     let off = |d: f64| (at.0 + n.0 * d, at.1 + n.1 * d);
-    let beyond = if inside(r, off(0.6)) { off(-0.6) } else { off(0.6) };
+    let beyond = if inside(r, off(0.6)) {
+        off(-0.6)
+    } else {
+        off(0.6)
+    };
     !shared && !floors.iter().any(|f| inside(f, beyond))
 }
 
 /// The room as it stands on a copy above the ground.
 fn upstairs(room: &J, out: &[bool]) -> J {
     let mut r = room.clone();
-    let Some(doors) = room["doors"].as_array().filter(|_| out.contains(&true)) else { return r };
+    let Some(doors) = room["doors"].as_array().filter(|_| out.contains(&true)) else {
+        return r;
+    };
     let mut windows = room["windows"].as_array().cloned().unwrap_or_default();
     let mut kept = vec![];
     for (d, out) in doors.iter().zip(out) {
@@ -134,7 +159,12 @@ fn upstairs(room: &J, out: &[bool]) -> J {
 
 /// The scene with every `repeat` spelled out; `None` when there is none.
 pub fn spelled(a: &J) -> Result<Option<Spelled>, Problem> {
-    let Some(levels) = a["levels"].as_array().filter(|l| l.iter().any(|x| !x["repeat"].is_null())) else { return Ok(None) };
+    let Some(levels) = a["levels"]
+        .as_array()
+        .filter(|l| l.iter().any(|x| !x["repeat"].is_null()))
+    else {
+        return Ok(None);
+    };
     let only = levels.len() == 1;
     let mut out = a.clone();
     let mut all: Vec<J> = levels.clone();
@@ -150,11 +180,21 @@ pub fn spelled(a: &J) -> Result<Option<Spelled>, Problem> {
         };
         let path = format!("levels[{i}]");
         let Some(n) = n else {
-            return Err((format!("{path}.repeat"), format!("needs a whole number of storeys, 1 to {REPEAT_MOST}, the level itself counted")));
+            return Err((
+                format!("{path}.repeat"),
+                format!(
+                    "needs a whole number of storeys, 1 to {REPEAT_MOST}, the level itself counted"
+                ),
+            ));
         };
-        let Some(name) = l["name"].as_str().map(str::trim).filter(|s| !s.is_empty()) else { continue };
+        let Some(name) = l["name"].as_str().map(str::trim).filter(|s| !s.is_empty()) else {
+            continue;
+        };
         let Some(z) = l["elevation"].as_f64() else {
-            return Err((format!("{path}.elevation"), "a repeated level gives its elevation in metres".into()));
+            return Err((
+                format!("{path}.elevation"),
+                "a repeated level gives its elevation in metres".into(),
+            ));
         };
         let h = l["height"].as_f64().unwrap_or(HEIGHT);
         if n < 2 || !(h > 0.0) {
@@ -162,7 +202,10 @@ pub fn spelled(a: &J) -> Result<Option<Spelled>, Problem> {
         }
         let top = z + h * n as f64;
         for (k, o) in levels.iter().enumerate().filter(|x| x.0 != i) {
-            if let Some(e) = o["elevation"].as_f64().filter(|e| *e > z + 1e-6 && *e < top - 1e-6) {
+            if let Some(e) = o["elevation"]
+                .as_f64()
+                .filter(|e| *e > z + 1e-6 && *e < top - 1e-6)
+            {
                 return Err((
                     format!("levels[{k}].elevation"),
                     format!("{e} m stands among the {n} storeys of {name:?}, which reach {top:.2} m: give {top:.2} or more"),
@@ -174,14 +217,23 @@ pub fn spelled(a: &J) -> Result<Option<Spelled>, Problem> {
             None => only && o["level"].is_null(),
         };
         let names: Vec<String> = (1..n).map(|k| next_name(name, k)).collect();
-        if let Some(t) = names.iter().find(|t| levels.iter().any(|x| x["name"].as_str().map(str::trim) == Some(t.as_str()))) {
-            return Err((format!("{path}.repeat"), format!("storey {t:?} is named in levels too: leave it out or lower repeat")));
+        if let Some(t) = names.iter().find(|t| {
+            levels
+                .iter()
+                .any(|x| x["name"].as_str().map(str::trim) == Some(t.as_str()))
+        }) {
+            return Err((
+                format!("{path}.repeat"),
+                format!("storey {t:?} is named in levels too: leave it out or lower repeat"),
+            ));
         }
         let last = names.last().cloned().unwrap_or_default();
         // rooms above the copies need the stair to go on
         let on_top = levels.iter().any(|x| {
             x["elevation"].as_f64().is_some_and(|e| e >= top - 1e-6)
-                && a["rooms"].as_array().into_iter().flatten().any(|r| r["level"].as_str().map(str::trim) == x["name"].as_str().map(str::trim))
+                && a["rooms"].as_array().into_iter().flatten().any(|r| {
+                    r["level"].as_str().map(str::trim) == x["name"].as_str().map(str::trim)
+                })
         });
         for (k, t) in names.iter().enumerate() {
             let mut c = json!({"name": t, "elevation": z + h * (k + 1) as f64, "height": h});
@@ -190,13 +242,31 @@ pub fn spelled(a: &J) -> Result<Option<Spelled>, Problem> {
             }
             all.push(c);
         }
-        let rooms: Vec<&J> = a["rooms"].as_array().into_iter().flatten().filter(|r| here(r)).collect();
+        let rooms: Vec<&J> = a["rooms"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|r| here(r))
+            .collect();
         let rings: Vec<Vec<P>> = rooms.iter().map(|r| ring(r)).collect();
-        let floors: Vec<Vec<P>> = a["slabs"].as_array().into_iter().flatten().filter(|s| here(s)).map(ring).collect();
+        let floors: Vec<Vec<P>> = a["slabs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|s| here(s))
+            .map(ring)
+            .collect();
         let outer: Vec<Vec<bool>> = rooms
             .iter()
             .enumerate()
-            .map(|(me, r)| r["doors"].as_array().into_iter().flatten().map(|d| z < GROUND && leads_out(d, me, &rings, &floors)).collect())
+            .map(|(me, r)| {
+                r["doors"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|d| z < GROUND && leads_out(d, me, &rings, &floors))
+                    .collect()
+            })
             .collect();
         for (list, ptr) in [
             ("rooms", "/rooms"),
@@ -206,8 +276,12 @@ pub fn spelled(a: &J) -> Result<Option<Spelled>, Problem> {
             ("structure.beams", "/structure/beams"),
             ("families", "/families"),
         ] {
-            let Some(src) = a.pointer(ptr).and_then(J::as_array) else { continue };
-            let Some(dst) = out.pointer_mut(ptr).and_then(J::as_array_mut) else { continue };
+            let Some(src) = a.pointer(ptr).and_then(J::as_array) else {
+                continue;
+            };
+            let Some(dst) = out.pointer_mut(ptr).and_then(J::as_array_mut) else {
+                continue;
+            };
             // a level left out means this one: with the copies there is more than one
             for o in dst.iter_mut().filter(|o| here(o)) {
                 o["level"] = json!(name);
@@ -219,7 +293,11 @@ pub fn spelled(a: &J) -> Result<Option<Spelled>, Problem> {
                     if list == "structure.columns" && !o["top_level"].is_null() {
                         continue;
                     }
-                    let mut c = if list == "rooms" { upstairs(o, &outer[nth]) } else { o.clone() };
+                    let mut c = if list == "rooms" {
+                        upstairs(o, &outer[nth])
+                    } else {
+                        o.clone()
+                    };
                     nth += 1;
                     c["level"] = json!(t);
                     from.push((list, dst.len(), of, t.clone()));
@@ -227,15 +305,31 @@ pub fn spelled(a: &J) -> Result<Option<Spelled>, Problem> {
                 }
             }
         }
-        for r in out["roofs"].as_array_mut().into_iter().flatten().filter(|r| here(r)) {
+        for r in out["roofs"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+            .filter(|r| here(r))
+        {
             r["level"] = json!(last);
         }
         let moved = outer.iter().flatten().filter(|x| **x).count();
-        let doors = if moved > 0 { format!("; {moved} outer door(s) of {name} are windows on the copies") } else { String::new() };
-        made.push(format!("{name} stands {n} times, up to {last} at {:.2} m{doors}", top - h));
+        let doors = if moved > 0 {
+            format!("; {moved} outer door(s) of {name} are windows on the copies")
+        } else {
+            String::new()
+        };
+        made.push(format!(
+            "{name} stands {n} times, up to {last} at {:.2} m{doors}",
+            top - h
+        ));
     }
     out["levels"] = J::from(all);
-    Ok(Some(Spelled { args: out, made, from }))
+    Ok(Some(Spelled {
+        args: out,
+        made,
+        from,
+    }))
 }
 
 #[cfg(test)]
@@ -258,16 +352,34 @@ mod tests {
     fn a_typical_storey_stands_as_often_as_asked() {
         let s = spelled(&block()).unwrap().unwrap();
         let a = &s.args;
-        let names: Vec<&str> = a["levels"].as_array().unwrap().iter().filter_map(|l| l["name"].as_str()).collect();
+        let names: Vec<&str> = a["levels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|l| l["name"].as_str())
+            .collect();
         assert_eq!(names, ["Level 1", "Roof", "Level 2", "Level 3", "Level 4"]);
         assert_eq!(a["levels"][4]["elevation"], json!(9.0));
         assert_eq!(a["rooms"].as_array().unwrap().len(), 8);
         assert_eq!(a["slabs"].as_array().unwrap().len(), 4);
         // the stair climbs to the top copy, no farther: the roof level holds no rooms
-        let stairs: Vec<bool> = a["levels"].as_array().unwrap().iter().map(|l| !l["stair"].is_null()).collect();
+        let stairs: Vec<bool> = a["levels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|l| !l["stair"].is_null())
+            .collect();
         assert_eq!(stairs, [true, false, true, true, false]);
-        assert_eq!(a["roofs"][0]["level"], json!("Level 4"), "the storey's roof goes on top");
-        assert!(a["levels"].as_array().unwrap().iter().all(|l| l["repeat"].is_null()));
+        assert_eq!(
+            a["roofs"][0]["level"],
+            json!("Level 4"),
+            "the storey's roof goes on top"
+        );
+        assert!(a["levels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|l| l["repeat"].is_null()));
     }
 
     #[test]
@@ -276,11 +388,22 @@ mod tests {
         let rooms = s.args["rooms"].as_array().unwrap();
         let (flat, stair) = (&rooms[2], &rooms[3]);
         assert_eq!(flat["doors"].as_array().unwrap().len(), 1);
-        assert!(stair["doors"].as_array().unwrap().is_empty() && stair["windows"].as_array().unwrap().len() == 1, "{stair}");
-        assert_eq!(rooms[1]["doors"].as_array().unwrap().len(), 1, "the ground floor keeps its entrance");
+        assert!(
+            stair["doors"].as_array().unwrap().is_empty()
+                && stair["windows"].as_array().unwrap().len() == 1,
+            "{stair}"
+        );
+        assert_eq!(
+            rooms[1]["doors"].as_array().unwrap().len(),
+            1,
+            "the ground floor keeps its entrance"
+        );
         // a balcony slab beyond the door keeps it a door on every storey
         let mut b = block();
-        b["slabs"].as_array_mut().unwrap().push(json!({"level": "Level 1", "polygon": [[4, -1.5], [7, -1.5], [7, 0], [4, 0]]}));
+        b["slabs"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"level": "Level 1", "polygon": [[4, -1.5], [7, -1.5], [7, 0], [4, 0]]}));
         let s = spelled(&b).unwrap().unwrap();
         assert_eq!(s.args["rooms"][3]["doors"].as_array().unwrap().len(), 1);
     }
@@ -292,7 +415,10 @@ mod tests {
         assert!(spelled(&a).unwrap_err().1.contains("1 to 60"));
         a["levels"][0]["repeat"] = json!(5);
         let e = spelled(&a).unwrap_err();
-        assert!(e.0 == "levels[1].elevation" && e.1.contains("15.00"), "{e:?}");
+        assert!(
+            e.0 == "levels[1].elevation" && e.1.contains("15.00"),
+            "{e:?}"
+        );
         a = block();
         a["levels"][0]["repeat"] = J::Null;
         assert!(spelled(&a).unwrap().is_none());
@@ -302,9 +428,19 @@ mod tests {
     fn problems_of_a_copy_are_named_by_the_storey_written() {
         let s = spelled(&block()).unwrap().unwrap();
         let p = vec![("rooms[3].doors[0].offset".to_string(), "off".to_string())];
-        assert_eq!(s.problems(p.clone())[0].0, "rooms[1] as repeated on Level 2.doors[0].offset");
-        let both = vec![("rooms[1].polygon".to_string(), "x".to_string()), p[0].clone()];
-        assert_eq!(s.problems(both).len(), 1, "the storey's own problem is enough");
+        assert_eq!(
+            s.problems(p.clone())[0].0,
+            "rooms[1] as repeated on Level 2.doors[0].offset"
+        );
+        let both = vec![
+            ("rooms[1].polygon".to_string(), "x".to_string()),
+            p[0].clone(),
+        ];
+        assert_eq!(
+            s.problems(both).len(),
+            1,
+            "the storey's own problem is enough"
+        );
     }
 
     #[test]

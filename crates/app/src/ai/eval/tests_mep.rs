@@ -26,7 +26,13 @@ fn run(id: i64, system: &str, level: i64, pts: &[P3]) -> Run {
 }
 
 fn comp(id: i64, level: i64, family: &str, category: &str, at: P3) -> Comp {
-    Comp { id, level, at, family: family.into(), category: category.into() }
+    Comp {
+        id,
+        level,
+        at,
+        family: family.into(),
+        category: category.into(),
+    }
 }
 
 fn facts(runs: Vec<Run>, comps: Vec<Comp>, ported: &[i64]) -> Facts {
@@ -57,7 +63,15 @@ fn network() -> Facts {
 fn check(f: &Facts, before: Option<&Facts>, kinds: &str) -> Vec<OracleResult> {
     let ed = editor();
     let c = Case::parse(&format!("id=\"t\"\n[[turn]]\nsay=\"x\"\n{kinds}")).unwrap();
-    let cx = EvalCx { ed: &ed, facts: f, before, answer: "", ifc: None, errors_before: 0, receipts: &[] };
+    let cx = EvalCx {
+        ed: &ed,
+        facts: f,
+        before,
+        answer: "",
+        ifc: None,
+        errors_before: 0,
+        receipts: &[],
+    };
     evaluate(&c, &cx)
 }
 
@@ -68,7 +82,12 @@ fn geom(kind: &str, params: &str) -> String {
 #[test]
 fn oracle_connected_network_passes_and_a_gap_names_the_run() {
     let ok = network();
-    let r = check(&ok, None, &(geom("mep_connected", "components_max=1.0\nends_min=1.0") + &geom("mep_free_ends", "max=0.0")));
+    let r = check(
+        &ok,
+        None,
+        &(geom("mep_connected", "components_max=1.0\nends_min=1.0")
+            + &geom("mep_free_ends", "max=0.0")),
+    );
     assert!(r.iter().all(|x| x.pass), "{r:?}");
     assert_eq!(r[0].measured, "1 system(s), 3 run(s), ends connected 1.000");
     assert_eq!(r[1].measured, "0 free of 6 ends");
@@ -76,9 +95,18 @@ fn oracle_connected_network_passes_and_a_gap_names_the_run() {
     // the same network, the last duct starts half a metre from where the second one ends
     let mut gap = network();
     gap.runs[2].pts[0] = [10.5, 10.0, 3.0];
-    let r = check(&gap, None, &(geom("mep_connected", "components_max=1.0") + &geom("mep_free_ends", "max=0.0")));
+    let r = check(
+        &gap,
+        None,
+        &(geom("mep_connected", "components_max=1.0") + &geom("mep_free_ends", "max=0.0")),
+    );
     assert!(!r[0].pass && !r[1].pass, "{r:?}");
-    assert!(r[0].measured.contains("supply_air: 2 parts, cut off: run 3"), "{}", r[0].measured);
+    assert!(
+        r[0].measured
+            .contains("supply_air: 2 parts, cut off: run 3"),
+        "{}",
+        r[0].measured
+    );
     assert_eq!(
         r[1].measured,
         "2 free of 6 ends: run 2 end 1 at (10.0, 10.0, 3.0); run 3 end 0 at (10.5, 10.0, 3.0)"
@@ -92,21 +120,43 @@ fn oracle_connected_network_passes_and_a_gap_names_the_run() {
 fn oracle_systems_do_not_join_across_each_other() {
     let mut f = network();
     // a return duct ending exactly on the supply duct is still another system
-    f.runs.push(run(4, "return_air", 1, &[[5.0, 0.0, 3.0], [5.0, -8.0, 3.0]]));
+    f.runs.push(run(
+        4,
+        "return_air",
+        1,
+        &[[5.0, 0.0, 3.0], [5.0, -8.0, 3.0]],
+    ));
     f.runs[3].cap = [false, true];
-    let r = check(&f, None, &geom("mep_connected", "components_max=1.0\nsystem_min=2.0"));
+    let r = check(
+        &f,
+        None,
+        &geom("mep_connected", "components_max=1.0\nsystem_min=2.0"),
+    );
     assert!(r[0].pass, "{r:?}");
-    assert!(r[0].measured.starts_with("2 system(s), 4 run(s)"), "{}", r[0].measured);
+    assert!(
+        r[0].measured.starts_with("2 system(s), 4 run(s)"),
+        "{}",
+        r[0].measured
+    );
 }
 
 #[test]
 fn oracle_clash_counts_members_through_a_duct() {
     let mut f = network();
-    let beam = |z: f64| Member { kind: "beam", a: [5.0, -2.0, z], b: [5.0, 2.0, z], mtype: None, bulge: 0.0 };
+    let beam = |z: f64| Member {
+        kind: "beam",
+        a: [5.0, -2.0, z],
+        b: [5.0, 2.0, z],
+        mtype: None,
+        bulge: 0.0,
+    };
     f.members = vec![beam(3.0)];
     let r = check(&f, None, &geom("mep_clashes", "max=0.0"));
     assert!(!r[0].pass);
-    assert_eq!(r[0].measured, "1 clashing pair(s), first: run 1 with member 0");
+    assert_eq!(
+        r[0].measured,
+        "1 clashing pair(s), first: run 1 with member 0"
+    );
     f.members = vec![beam(4.0)];
     let r = check(&f, None, &geom("mep_clashes", "max=0.0"));
     assert!(r[0].pass, "{r:?}");
@@ -117,17 +167,47 @@ fn oracle_clash_counts_members_through_a_duct() {
 fn oracle_served_rooms_by_name_and_reach() {
     let mut f = network();
     f.rooms = vec![
-        Room { id: 1, level: 1, name: "Ward 1".into(), at: [18.0, 8.0] },
-        Room { id: 2, level: 1, name: "Ward 2".into(), at: [60.0, 60.0] },
-        Room { id: 3, level: 1, name: "Shaft".into(), at: [90.0, 90.0] },
+        Room {
+            id: 1,
+            level: 1,
+            name: "Ward 1".into(),
+            at: [18.0, 8.0],
+        },
+        Room {
+            id: 2,
+            level: 1,
+            name: "Ward 2".into(),
+            at: [60.0, 60.0],
+        },
+        Room {
+            id: 3,
+            level: 1,
+            name: "Shaft".into(),
+            at: [90.0, 90.0],
+        },
     ];
-    let q = |extra: &str| geom("served_rooms", &format!("terminal=\"diffuser|grille\"\nexclude=\"shaft\"\n{extra}"));
+    let q = |extra: &str| {
+        geom(
+            "served_rooms",
+            &format!("terminal=\"diffuser|grille\"\nexclude=\"shaft\"\n{extra}"),
+        )
+    };
     let r = check(&f, None, &q("share_min=1.0"));
     assert!(!r[0].pass);
-    assert_eq!(r[0].measured, "1 of 2 rooms served (0.500); without: Ward 2");
+    assert_eq!(
+        r[0].measured,
+        "1 of 2 rooms served (0.500); without: Ward 2"
+    );
     assert!(check(&f, None, &q("share_min=0.5"))[0].pass);
     // the theatre category alone
-    let r = check(&f, None, &geom("served_rooms", "terminal=\"diffuser\"\nrooms=\"ward 1\"\nshare_min=1.0"));
+    let r = check(
+        &f,
+        None,
+        &geom(
+            "served_rooms",
+            "terminal=\"diffuser\"\nrooms=\"ward 1\"\nshare_min=1.0",
+        ),
+    );
     assert!(r[0].pass, "{r:?}");
     // a diffuser on another level serves nobody
     f.comps[1].level = 2;
@@ -138,18 +218,32 @@ fn oracle_served_rooms_by_name_and_reach() {
 fn oracle_edit_scope_one_system_one_level() {
     let before = network();
     let mut after = network();
-    after.runs.push(run(9, "extract_air", 3, &[[0.0, 20.0, 9.0], [8.0, 20.0, 9.0]]));
-    let kinds = geom("mep_kept", "min=1.0") + &geom("mep_new_scope", "systems_max=1.0\nlevels_max=1.0");
+    after.runs.push(run(
+        9,
+        "extract_air",
+        3,
+        &[[0.0, 20.0, 9.0], [8.0, 20.0, 9.0]],
+    ));
+    let kinds =
+        geom("mep_kept", "min=1.0") + &geom("mep_new_scope", "systems_max=1.0\nlevels_max=1.0");
     let r = check(&after, Some(&before), &kinds);
     assert!(r.iter().all(|x| x.pass), "{r:?}");
     assert_eq!(r[1].measured, "1 new run(s) in 1 system(s) on 1 level(s)");
     // a second new run in another system and on another level, and an old run moved
-    after.runs.push(run(10, "supply_air", 2, &[[0.0, 30.0, 6.0], [8.0, 30.0, 6.0]]));
+    after.runs.push(run(
+        10,
+        "supply_air",
+        2,
+        &[[0.0, 30.0, 6.0], [8.0, 30.0, 6.0]],
+    ));
     after.runs[0].pts[1] = [10.0, 0.5, 3.0];
     let r = check(&after, Some(&before), &kinds);
     assert!(!r[0].pass && !r[1].pass, "{r:?}");
     assert_eq!(r[0].measured, "2 of 3 runs unchanged (0.667)");
-    assert!(check(&after, None, &kinds).iter().all(|x| !x.pass), "no base: no capability");
+    assert!(
+        check(&after, None, &kinds).iter().all(|x| !x.pass),
+        "no base: no capability"
+    );
 }
 
 #[test]
@@ -157,16 +251,30 @@ fn no_network_table_fails_with_the_reason() {
     let f = Facts::default();
     let r = check(&f, None, &geom("mep_connected", "components_max=1.0"));
     assert!(!r[0].pass);
-    assert!(r[0].measured.contains("no table mep_run"), "{}", r[0].measured);
+    assert!(
+        r[0].measured.contains("no table mep_run"),
+        "{}",
+        r[0].measured
+    );
 }
 
 #[test]
 fn facts_read_parses_runs_and_systems_from_the_model() {
     let ed = editor();
     let lv = level(&ed);
-    sql(&ed, "INSERT INTO mep_system(name, kind, color) VALUES('Supply 1', 'supply_air', 255)");
-    let sys: i64 = ed.model.sql().query_row("SELECT id FROM mep_system", [], |r| r.get(0)).unwrap();
-    for (i, pts) in ["0 0 3;10 0 3", "10 0 3;10 10 3;20 10 3"].iter().enumerate() {
+    sql(
+        &ed,
+        "INSERT INTO mep_system(name, kind, color) VALUES('Supply 1', 'supply_air', 255)",
+    );
+    let sys: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT id FROM mep_system", [], |r| r.get(0))
+        .unwrap();
+    for (i, pts) in ["0 0 3;10 0 3", "10 0 3;10 10 3;20 10 3"]
+        .iter()
+        .enumerate()
+    {
         sql(
             &ed,
             &format!(
@@ -185,7 +293,11 @@ fn facts_read_parses_runs_and_systems_from_the_model() {
     assert_eq!(f.count("mep:duct").unwrap(), 2);
     assert_eq!(f.count("sysk:supply").unwrap(), 1);
     // the two runs share the point (10, 0, 3): one part, one free end at each far end
-    let r = check(&f, None, &(geom("mep_connected", "components_max=1.0") + &geom("mep_free_ends", "max=3.0")));
+    let r = check(
+        &f,
+        None,
+        &(geom("mep_connected", "components_max=1.0") + &geom("mep_free_ends", "max=3.0")),
+    );
     assert!(r.iter().all(|x| x.pass), "{r:?}");
 }
 
@@ -194,9 +306,20 @@ fn two_systems_of_one_kind_are_counted_apart() {
     let ed = editor();
     let lv = level(&ed);
     for n in ["Power A", "Power B"] {
-        sql(&ed, &format!("INSERT INTO mep_system(name, kind, color) VALUES('{n}', 'power', 255)"));
+        sql(
+            &ed,
+            &format!("INSERT INTO mep_system(name, kind, color) VALUES('{n}', 'power', 255)"),
+        );
     }
-    let ids: Vec<i64> = ed.model.sql().prepare("SELECT id FROM mep_system ORDER BY id").unwrap().query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
+    let ids: Vec<i64> = ed
+        .model
+        .sql()
+        .prepare("SELECT id FROM mep_system ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .map(|x| x.unwrap())
+        .collect();
     // path A and path B: each one joined run, 40 m apart
     for (sys, pts) in ids.iter().zip(["0 0 3;10 0 3", "0 40 3;10 40 3"]) {
         sql(
@@ -209,7 +332,11 @@ fn two_systems_of_one_kind_are_counted_apart() {
     let f = Facts::read(&ed.model).unwrap();
     let r = check(&f, None, &geom("mep_connected", "components_max=1.0"));
     assert!(r[0].pass, "{r:?}");
-    assert!(r[0].measured.starts_with("2 system(s), 2 run(s)"), "{}", r[0].measured);
+    assert!(
+        r[0].measured.starts_with("2 system(s), 2 run(s)"),
+        "{}",
+        r[0].measured
+    );
     // one system cut in two stays a failure
     let mut cut = f.clone();
     cut.run_net.insert(cut.runs[1].id, "Power A".into());
@@ -237,15 +364,31 @@ fn mep_oracle_budget() {
     let limit = if cfg!(debug_assertions) { 5000 } else { 200 };
     assert!(ms <= limit, "10 000 runs took {ms} ms, budget {limit} ms");
     let r = check(&f, None, &geom("mep_connected", "components_max=99.0"));
-    assert!(!r[0].pass && r[0].measured.contains("100 parts"), "{}", r[0].measured);
+    assert!(
+        !r[0].pass && r[0].measured.contains("100 parts"),
+        "{}",
+        r[0].measured
+    );
 }
 
 #[test]
 fn hard_network_cases_are_complete() {
     let dir = super::case::evals_dir().join("cases");
-    let get = |id: &str| Case::load(&dir.join(format!("{id}.toml"))).unwrap_or_else(|e| panic!("{e}"));
-    let kinds = |c: &Case| c.oracle.geom.iter().map(|g| g.kind.clone()).collect::<Vec<_>>();
-    for id in ["H02_hospital_hvac", "H03_process_plant", "H07_datacenter", "H15_hospital_add_theatre"] {
+    let get =
+        |id: &str| Case::load(&dir.join(format!("{id}.toml"))).unwrap_or_else(|e| panic!("{e}"));
+    let kinds = |c: &Case| {
+        c.oracle
+            .geom
+            .iter()
+            .map(|g| g.kind.clone())
+            .collect::<Vec<_>>()
+    };
+    for id in [
+        "H02_hospital_hvac",
+        "H03_process_plant",
+        "H07_datacenter",
+        "H15_hospital_add_theatre",
+    ] {
         let c = get(id);
         assert_eq!(c.tier, "hard", "{id}");
         for k in ["mep_connected", "mep_free_ends", "mep_clashes"] {
@@ -256,14 +399,30 @@ fn hard_network_cases_are_complete() {
     assert!(kinds(&get("H02_hospital_hvac")).contains(&"served_rooms".to_string()));
     let h15 = get("H15_hospital_add_theatre");
     assert_eq!(h15.base, "@H02_hospital_hvac");
-    assert!(kinds(&h15).contains(&"mep_kept".to_string()) && kinds(&h15).contains(&"mep_new_scope".to_string()));
+    assert!(
+        kinds(&h15).contains(&"mep_kept".to_string())
+            && kinds(&h15).contains(&"mep_new_scope".to_string())
+    );
     // every kind a case names is one the oracles know: none falls into "unknown oracle kind"
     let ed = editor();
     let f = Facts::default();
     for c in super::case::load_dir(&dir).unwrap() {
-        let cx = EvalCx { ed: &ed, facts: &f, before: None, answer: "", ifc: None, errors_before: 0, receipts: &[] };
+        let cx = EvalCx {
+            ed: &ed,
+            facts: &f,
+            before: None,
+            answer: "",
+            ifc: None,
+            errors_before: 0,
+            receipts: &[],
+        };
         for r in evaluate(&c, &cx) {
-            assert!(!r.measured.contains("unknown oracle kind"), "{}: {}", c.id, r.name);
+            assert!(
+                !r.measured.contains("unknown oracle kind"),
+                "{}: {}",
+                c.id,
+                r.name
+            );
         }
     }
 }
@@ -274,7 +433,11 @@ fn hard_network_cases_are_complete() {
 #[test]
 fn oracle_free_ends_holds_an_end_only_on_a_port_of_its_own_system() {
     let drop = |sys: &str, port: (&str, P3)| {
-        let mut f = facts(vec![run(1, sys, 1, &[[0.0, 0.0, 2.0], [0.0, 0.0, 2.8]])], vec![], &[]);
+        let mut f = facts(
+            vec![run(1, sys, 1, &[[0.0, 0.0, 2.0], [0.0, 0.0, 2.8]])],
+            vec![],
+            &[],
+        );
         f.runs[0].cap = [false, true];
         f.sys_ports = vec![(port.0.to_string(), port.1)];
         f
@@ -282,9 +445,23 @@ fn oracle_free_ends_holds_an_end_only_on_a_port_of_its_own_system() {
     let kinds = geom("mep_free_ends", "max=0.0");
     let on = check(&drop("power", ("power", [0.0, 0.0, 2.0])), None, &kinds);
     assert!(on[0].pass, "{on:?}");
-    let other = check(&drop("power", ("chilled_water", [0.0, 0.0, 2.0])), None, &kinds);
-    assert!(!other[0].pass, "an end on another system's port is free: {other:?}");
+    let other = check(
+        &drop("power", ("chilled_water", [0.0, 0.0, 2.0])),
+        None,
+        &kinds,
+    );
+    assert!(
+        !other[0].pass,
+        "an end on another system's port is free: {other:?}"
+    );
     let off = check(&drop("power", ("power", [0.0, 0.5, 2.0])), None, &kinds);
-    assert!(!off[0].pass, "an end half a metre off the port is free: {off:?}");
-    assert!(super::mep_oracles::on_port(&drop("power", ("power", [0.0, 0.0, 2.0])), "power", [0.05, 0.0, 2.0]));
+    assert!(
+        !off[0].pass,
+        "an end half a metre off the port is free: {off:?}"
+    );
+    assert!(super::mep_oracles::on_port(
+        &drop("power", ("power", [0.0, 0.0, 2.0])),
+        "power",
+        [0.05, 0.0, 2.0]
+    ));
 }

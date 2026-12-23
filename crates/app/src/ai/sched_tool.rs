@@ -45,11 +45,20 @@ pub fn export_path(a: &J) -> Result<Option<String>, String> {
 
 /// The same for a file of another type.
 pub fn export_path_ext(a: &J, ext: &str) -> Result<Option<String>, String> {
-    let Some(p) = a["path"].as_str() else { return Ok(None) };
+    let Some(p) = a["path"].as_str() else {
+        return Ok(None);
+    };
     let p = p.trim().replace('\\', "/");
     let rel = p.strip_prefix("./").unwrap_or(&p);
-    if rel.is_empty() || rel.starts_with('/') || rel.contains(':') || rel.split('/').any(|s| s.is_empty() || s == "..") {
-        return Err("path must be a relative file name inside the project's folder, no .. and no drive".to_string());
+    if rel.is_empty()
+        || rel.starts_with('/')
+        || rel.contains(':')
+        || rel.split('/').any(|s| s.is_empty() || s == "..")
+    {
+        return Err(
+            "path must be a relative file name inside the project's folder, no .. and no drive"
+                .to_string(),
+        );
     }
     if !rel.to_lowercase().ends_with(&format!(".{ext}")) {
         return Err(format!("path must end with .{ext}"));
@@ -83,7 +92,9 @@ pub fn stays_inside(home: &std::path::Path, file: &std::path::Path) -> Result<()
 /// The file a confirmed card writes: `rel` in the project's folder, its own folder made.
 pub fn card_file(project: Option<&str>, rel: &str) -> Result<std::path::PathBuf, String> {
     let f = project_file(project, rel)?;
-    let home = project.and_then(|p| std::path::Path::new(p).parent()).ok_or("no project folder")?;
+    let home = project
+        .and_then(|p| std::path::Path::new(p).parent())
+        .ok_or("no project folder")?;
     stays_inside(home, &f)?;
     if let Some(d) = f.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
@@ -113,7 +124,11 @@ pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
     };
     let names = |k: &str| -> Vec<String> {
         a[k].as_array()
-            .map(|v| v.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+            .map(|v| {
+                v.iter()
+                    .filter_map(|x| x.as_str().map(str::to_string))
+                    .collect()
+            })
             .unwrap_or_default()
     };
     let mut columns = vec![];
@@ -125,7 +140,9 @@ pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
             if grouped {
                 continue;
             }
-            return Err(format!("{n}: a schedule counts rows per group: give group_by (type) and leave {n} out"));
+            return Err(format!(
+                "{n}: a schedule counts rows per group: give group_by (type) and leave {n} out"
+            ));
         }
         columns.push(key("column", n)?);
     }
@@ -168,7 +185,14 @@ pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
     let word = a["cat"].as_str().unwrap_or_default();
     let cat = super::ui::consent::schedule_cat(word)
         .ok_or_else(|| super::ui::consent::no_schedule(word))?;
-    Ok(Preset { cat, columns, group, sort, filters, subtotals })
+    Ok(Preset {
+        cat,
+        columns,
+        group,
+        sort,
+        filters,
+        subtotals,
+    })
 }
 
 pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -210,7 +234,11 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
                     .collect();
                 if !blank.is_empty() {
                     let n = laid.ord.len();
-                    o["partial"] = json!(format!("partial: {} of {} rows have a value; the total leaves out the others", n - blank.len(), n));
+                    o["partial"] = json!(format!(
+                        "partial: {} of {} rows have a value; the total leaves out the others",
+                        n - blank.len(),
+                        n
+                    ));
                     o["rows_without_value"] = json!(blank.iter().take(20).collect::<Vec<_>>());
                 }
             }
@@ -252,7 +280,9 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
     o.put("of", &json!(en.rows.len()));
     o.put("scope", &scope);
     // the wall table has two face areas; the reply says which one a total is
-    if cat == schedule::Cat::Walls && (preset.columns.is_empty() || preset.columns.iter().any(|k| k == "side")) {
+    if cat == schedule::Cat::Walls
+        && (preset.columns.is_empty() || preset.columns.iter().any(|k| k == "side"))
+    {
         o.put("note", &json!("side is the gross face (length x height); net is the face less its openings: quote net for finishes and say which one a figure is"));
     }
     o.put("group_by", &json!(preset.group));
@@ -267,7 +297,13 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
 /// every level are counted too, so a reply never passes one level's count off as the model's.
 fn level_scope(ed: &crate::editor::Editor, cat: schedule::Cat, here: usize) -> J {
     use schedule::Cat as C;
-    let name = |id: i64| ed.levels().into_iter().find(|l| l.0 == id).map(|l| fmt::text(&l.1)).unwrap_or_else(|| id.to_string());
+    let name = |id: i64| {
+        ed.levels()
+            .into_iter()
+            .find(|l| l.0 == id)
+            .map(|l| fmt::text(&l.1))
+            .unwrap_or_else(|| id.to_string())
+    };
     let mut o = json!({"covers": "level", "level": name(ed.level)});
     // The editor caches the current level only, so the other levels are counted in the model.
     let sql = match cat {
@@ -285,7 +321,10 @@ fn level_scope(ed: &crate::editor::Editor, cat: schedule::Cat, here: usize) -> J
         .model
         .sql()
         .prepare(sql)
-        .and_then(|mut st| st.query_map([], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)))?.collect())
+        .and_then(|mut st| {
+            st.query_map([], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as usize)))?
+                .collect()
+        })
         .unwrap_or_default();
     let all = per.iter().map(|p| p.1).sum::<usize>().max(here);
     o["in_model"] = json!(all);
@@ -305,7 +344,12 @@ pub(crate) fn link_dir(target: &std::path::Path, link: &std::path::Path) {
     std::os::unix::fs::symlink(target, link).unwrap();
     #[cfg(windows)]
     {
-        let made = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(link).arg(target).output().unwrap();
+        let made = std::process::Command::new("cmd")
+            .args(["/c", "mklink", "/J"])
+            .arg(link)
+            .arg(target)
+            .output()
+            .unwrap();
         assert!(made.status.success(), "{made:?}");
     }
 }
@@ -337,15 +381,24 @@ mod tests {
         let (en, ru) = tables();
         for word in ["area", "Area"] {
             let a = json!({"cat": "wall", "columns": ["type", "len", word], "group_by": ["type"]});
-            assert_eq!(preset_of(&en, &ru, &a).unwrap().columns, ["type", "len", "side"]);
+            assert_eq!(
+                preset_of(&en, &ru, &a).unwrap().columns,
+                ["type", "len", "side"]
+            );
         }
         // a table with its own area column keeps it, and one without either still refuses
         let ed = crate::editor::Editor::new_in_memory().unwrap();
         let table = |cat, ru| schedule::build_in(&ed, cat, ru);
-        let (en, ru) = (table(schedule::Cat::Roofs, false), table(schedule::Cat::Roofs, true));
+        let (en, ru) = (
+            table(schedule::Cat::Roofs, false),
+            table(schedule::Cat::Roofs, true),
+        );
         let a = json!({"cat": "roof", "columns": ["area"]});
         assert_eq!(preset_of(&en, &ru, &a).unwrap().columns, ["area"]);
-        let (en, ru) = (table(schedule::Cat::Curtains, false), table(schedule::Cat::Curtains, true));
+        let (en, ru) = (
+            table(schedule::Cat::Curtains, false),
+            table(schedule::Cat::Curtains, true),
+        );
         let e = preset_of(&en, &ru, &json!({"cat": "curtain", "columns": ["area"]})).unwrap_err();
         assert!(e.contains("unknown column: area"), "{e}");
     }
@@ -355,17 +408,37 @@ mod tests {
         // UQ qty_export: columns [type, count, length, area, volume] was refused for count
         let (en, ru) = tables();
         let a = json!({"cat": "wall", "columns": ["type", "count", "length", "area", "volume"], "group_by": ["type"]});
-        assert_eq!(preset_of(&en, &ru, &a).unwrap().columns, ["type", "len", "side", "vol"]);
-        let e = preset_of(&en, &ru, &json!({"cat": "wall", "columns": ["type", "count"]})).unwrap_err();
+        assert_eq!(
+            preset_of(&en, &ru, &a).unwrap().columns,
+            ["type", "len", "side", "vol"]
+        );
+        let e = preset_of(
+            &en,
+            &ru,
+            &json!({"cat": "wall", "columns": ["type", "count"]}),
+        )
+        .unwrap_err();
         assert!(e.contains("group_by"), "{e}");
     }
 
     #[test]
     fn export_path_stays_inside_the_project_folder() {
         let p = |t: &str| export_path(&json!({"path": t}));
-        assert_eq!(p("out/walls.xlsx").unwrap().as_deref(), Some("out/walls.xlsx"));
+        assert_eq!(
+            p("out/walls.xlsx").unwrap().as_deref(),
+            Some("out/walls.xlsx")
+        );
         assert_eq!(p(".\\walls.XLSX").unwrap().as_deref(), Some("walls.XLSX"));
-        for bad in ["../x.xlsx", "/etc/x.xlsx", "C:/x.xlsx", "a/../../x.xlsx", "x.csv", "", "\\\\host\\share\\x.xlsx", "//host/share/x.xlsx"] {
+        for bad in [
+            "../x.xlsx",
+            "/etc/x.xlsx",
+            "C:/x.xlsx",
+            "a/../../x.xlsx",
+            "x.csv",
+            "",
+            "\\\\host\\share\\x.xlsx",
+            "//host/share/x.xlsx",
+        ] {
             assert!(p(bad).is_err(), "{bad}");
         }
         assert_eq!(export_path(&json!({})).unwrap(), None);
@@ -394,7 +467,13 @@ mod tests {
     #[test]
     fn names_resolve_to_keys_in_either_language() {
         let (en, ru) = tables();
-        let title_ru = ru.cols.iter().find(|c| c.key == "type").unwrap().title.clone();
+        let title_ru = ru
+            .cols
+            .iter()
+            .find(|c| c.key == "type")
+            .unwrap()
+            .title
+            .clone();
         let a = json!({
             "cat": "wall",
             "columns": ["id", title_ru, "Vol"],
@@ -407,7 +486,10 @@ mod tests {
         assert_eq!(p.group, vec!["type"], "a repeated level is dropped");
         assert_eq!(p.sort, Some(("len".to_string(), false)));
         assert_eq!(p.filters, vec![("h".to_string(), ">=2".to_string())]);
-        assert!(p.subtotals, "groups come with subtotals unless asked otherwise");
+        assert!(
+            p.subtotals,
+            "groups come with subtotals unless asked otherwise"
+        );
     }
 
     #[test]
@@ -418,7 +500,10 @@ mod tests {
         assert_eq!(p.columns, vec!["id", "type"]);
         let bad = json!({"cat": "wall", "group_by": ["nope"]});
         let e = preset_of(&en, &ru, &bad).unwrap_err();
-        assert!(e.contains("nope") && e.contains("valid keys") && e.contains("type"), "{e}");
+        assert!(
+            e.contains("nope") && e.contains("valid keys") && e.contains("type"),
+            "{e}"
+        );
         assert!(!e.contains("group_by level"), "{e}");
         let bad = json!({"cat": "wall", "filters": {"zzz": "1"}});
         assert!(preset_of(&en, &ru, &bad).is_err());
@@ -431,9 +516,15 @@ mod tests {
     #[test]
     fn rejected_level_column_names_the_tool_that_groups_by_level() {
         let (en, ru) = tables();
-        for a in [json!({"cat": "wall", "columns": ["id", "level"]}), json!({"cat": "wall", "group_by": ["Storey"]})] {
+        for a in [
+            json!({"cat": "wall", "columns": ["id", "level"]}),
+            json!({"cat": "wall", "group_by": ["Storey"]}),
+        ] {
             let e = preset_of(&en, &ru, &a).unwrap_err();
-            assert!(e.contains("valid keys") && e.contains("quantities and group_by level"), "{e}");
+            assert!(
+                e.contains("valid keys") && e.contains("quantities and group_by level"),
+                "{e}"
+            );
         }
     }
 

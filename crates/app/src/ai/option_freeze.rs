@@ -19,7 +19,10 @@ pub fn freeze_recipe(
     sets: Option<&Sets>,
     rec: &OptionRec,
 ) -> Result<OptionRec, OptionApplyError> {
-    let head = ed.model.ai_option_head().map_err(|e| OptionApplyError::Model(e.to_string()))?;
+    let head = ed
+        .model
+        .ai_option_head()
+        .map_err(|e| OptionApplyError::Model(e.to_string()))?;
     if head != (rec.base_head, rec.base_stamp) {
         return Err(OptionApplyError::Stale);
     }
@@ -31,7 +34,9 @@ pub fn freeze_recipe(
         return Ok(out);
     }
     let frozen = freeze(ed, sets, &env).map_err(OptionApplyError::Rejected)?;
-    out.envelope = frozen.to_json().map_err(|e| OptionApplyError::Envelope(e.to_string()))?;
+    out.envelope = frozen
+        .to_json()
+        .map_err(|e| OptionApplyError::Envelope(e.to_string()))?;
     Ok(out)
 }
 
@@ -52,7 +57,9 @@ pub fn add_option(
             rec.clone()
         }
     };
-    store.add_recipe(&frozen).map_err(|e| OptionApplyError::Model(e.to_string()))
+    store
+        .add_recipe(&frozen)
+        .map_err(|e| OptionApplyError::Model(e.to_string()))
 }
 
 /// `Err` when `envelope` is an op envelope that still names a filter or a set.
@@ -69,7 +76,10 @@ fn unfrozen_refusal(envelope: &str) -> Result<(), OptionApplyError> {
 /// Refuses a stored recipe whose envelope still names a filter or a set: Apply runs only what
 /// was frozen when the option was made, never a fresh match.
 pub fn check_frozen(m: &Model, id: i64) -> Result<(), OptionApplyError> {
-    let Some(rec) = m.ai_option_get(id).map_err(|e| OptionApplyError::Model(e.to_string()))? else {
+    let Some(rec) = m
+        .ai_option_get(id)
+        .map_err(|e| OptionApplyError::Model(e.to_string()))?
+    else {
         return Ok(());
     };
     unfrozen_refusal(&rec.envelope)

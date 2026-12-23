@@ -34,18 +34,33 @@ fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang
     };
     let lang = match a["language"].as_str() {
         None => ddc_ui::Lang::from_code(ui),
-        Some(l) if ddc_gen::project::names::locales().iter().any(|x| x.eq_ignore_ascii_case(l)) => ddc_ui::Lang::from_code(l),
-        Some(_) => return Err("language must be a locale code such as ar, de, en, ja, pt-BR".into()),
+        Some(l)
+            if ddc_gen::project::names::locales()
+                .iter()
+                .any(|x| x.eq_ignore_ascii_case(l)) =>
+        {
+            ddc_ui::Lang::from_code(l)
+        }
+        Some(_) => {
+            return Err("language must be a locale code such as ar, de, en, ja, pt-BR".into())
+        }
     };
     // without a named standard the block of the project, as the dialog does
     let standard = a["standard"].as_str().unwrap_or(block).to_string();
     if !ddc_model::STANDARDS.contains(&standard.as_str()) {
-        return Err(format!("standard must be one of {}", ddc_model::STANDARDS.join(", ")));
+        return Err(format!(
+            "standard must be one of {}",
+            ddc_model::STANDARDS.join(", ")
+        ));
     }
     let mut stamp = std::collections::BTreeMap::new();
     for (k, v) in a["stamp"].as_object().into_iter().flatten() {
         let v = v.as_str().unwrap_or_default().trim();
-        if !ddc_model::ProjectInfo::default().fields().iter().any(|f| f.0 == k) {
+        if !ddc_model::ProjectInfo::default()
+            .fields()
+            .iter()
+            .any(|f| f.0 == k)
+        {
             return Err(format!("stamp: unknown field '{k}'"));
         }
         if !v.is_empty() {
@@ -59,15 +74,29 @@ fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang
     // a new set without `pens` is the one the sheets take
     let pens = match a["pens"].as_str() {
         Some(p) => p.trim().to_string(),
-        None => pen_set.as_ref().map(|p| p.name.trim().to_string()).unwrap_or_default(),
+        None => pen_set
+            .as_ref()
+            .map(|p| p.name.trim().to_string())
+            .unwrap_or_default(),
     };
     let stage = match a["stage"].as_str() {
         None => Stage::Basic,
         Some(s) => Stage::parse(s).ok_or("stage must be basic, permit or construction")?,
     };
     let issue = a["issue"].as_object().map(|o| {
-        let f = |k: &str| o.get(k).and_then(J::as_str).unwrap_or_default().trim().to_string();
-        ddc_model::Revision { mark: f("mark"), date: f("date"), description: f("description"), author: f("author") }
+        let f = |k: &str| {
+            o.get(k)
+                .and_then(J::as_str)
+                .unwrap_or_default()
+                .trim()
+                .to_string()
+        };
+        ddc_model::Revision {
+            mark: f("mark"),
+            date: f("date"),
+            description: f("description"),
+            author: f("author"),
+        }
     });
     Ok((
         DsetOptions {
@@ -83,7 +112,13 @@ fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang
             pen_set,
             empty_levels: a["empty_levels"].as_bool().unwrap_or(false),
             stage,
-            disciplines: a["disciplines"].as_array().into_iter().flatten().filter_map(J::as_str).map(String::from).collect(),
+            disciplines: a["disciplines"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(J::as_str)
+                .map(String::from)
+                .collect(),
             issue,
             axes: on("axes"),
         },
@@ -120,7 +155,11 @@ fn check_pen_set(m: &ddc_model::Model, p: &ddc_io::sheets::PenSet) -> Result<(),
 
 /// `options_of` for the project `m`: without `language` the words follow the project's document
 /// language, as a set made by hand does, and only then the interface language `ui`.
-pub fn options_for(m: &ddc_model::Model, a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String> {
+pub fn options_for(
+    m: &ddc_model::Model,
+    a: &J,
+    ui: &str,
+) -> Result<(DsetOptions, ddc_ui::Lang), String> {
     let doc = crate::doc_lang::doc_lang_in(m, ddc_ui::Lang::from_code(ui));
     let block = crate::sheet_view::project_standard(m).map_err(|e| e.to_string())?;
     let (mut o, lang) = options_of(a, doc.code(), &block)?;
@@ -168,8 +207,15 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
             p.set(done as u64);
         }
     });
-    let added = ddc_io::sheets::counting(tell, || c.add_item(title, why_of(a), PlanOp::DrawingSet(opt, lang), cx.actor))?;
-    let axes_added = c.ed.model.grids().map(|g| g.len()).unwrap_or(0).saturating_sub(axes_before);
+    let added = ddc_io::sheets::counting(tell, || {
+        c.add_item(title, why_of(a), PlanOp::DrawingSet(opt, lang), cx.actor)
+    })?;
+    let axes_added =
+        c.ed.model
+            .grids()
+            .map(|g| g.len())
+            .unwrap_or(0)
+            .saturating_sub(axes_before);
     // the set already is as asked: nothing to draft, which is the answer
     let unchanged = c.take_back_unchanged(added.0)?;
     let m = &c.ed.model;
@@ -273,7 +319,10 @@ fn rooms_past_limit(m: &ddc_model::Model) -> Result<Option<(usize, usize)>, Stri
         _ => return Ok(None),
     }
     let levels = sheets_io::set_levels(m).map_err(|e| e.0)?;
-    let n = sheets_io::not_enlarged(m, &levels, &|k: &str| crate::sheet_view::words_in(ddc_ui::Lang::En, k)).map_err(|e| e.0)?;
+    let n = sheets_io::not_enlarged(m, &levels, &|k: &str| {
+        crate::sheet_view::words_in(ddc_ui::Lang::En, k)
+    })
+    .map_err(|e| e.0)?;
     Ok((n.1 > 0).then_some(n))
 }
 
@@ -284,7 +333,12 @@ const FOUND: usize = 30;
 /// that fixes it.
 pub fn check_drawings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let all: Vec<(i64, String, String)> =
-        c.ed.model.sheets().map_err(|e| e.to_string())?.into_iter().map(|(id, d)| (id, d.number, d.name)).collect();
+        c.ed.model
+            .sheets()
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .map(|(id, d)| (id, d.number, d.name))
+            .collect();
     let ids = match a["sheet"].is_null() {
         true => vec![],
         false => vec![super::render_req::parse_sheet(&json!({"sheet": a["sheet"]}), &all)?.sheet],
@@ -297,7 +351,9 @@ pub fn check_drawings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         ctl.set(done as u64);
         !ctl.is_cancelled() && !cx.cancel.is_cancelled()
     };
-    let r = ddc_geom::cancel::scope(&tok, || crate::sheet_view::audit_drawings(&c.ed, &ids, ddc_ui::Lang::En, &mut step));
+    let r = ddc_geom::cancel::scope(&tok, || {
+        crate::sheet_view::audit_drawings(&c.ed, &ids, ddc_ui::Lang::En, &mut step)
+    });
     super::tool_progress::end(&c.tools_now);
     let r = r?;
     let mut o = Out::new(c.max_chars);
@@ -325,20 +381,31 @@ pub fn check_drawings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
 pub fn stamp_edit_of(a: &J) -> Result<ddc_io::sheets::StampEdit, String> {
     use ddc_ai::registry::{CmdError, ErrorCode};
     use ddc_io::sheets::{SheetScope, StampEdit, StampTemplate};
-    let bad = |k: &str, why: &str| CmdError::wire(ErrorCode::InvalidArgs, format!("args.{k}: {why}"));
+    let bad =
+        |k: &str, why: &str| CmdError::wire(ErrorCode::InvalidArgs, format!("args.{k}: {why}"));
     let name = match &a["name"] {
         J::String(s) if !s.trim().is_empty() => s.trim().to_string(),
-        _ => return Err(bad("name", "needs the template name, or iso / gost for the profile's own stamp")),
+        _ => {
+            return Err(bad(
+                "name",
+                "needs the template name, or iso / gost for the profile's own stamp",
+            ))
+        }
     };
     let template = match &a["template"] {
         J::Null => None,
         v => Some(StampTemplate::from_json(v).map_err(|e| {
-            CmdError::wire(ErrorCode::InvalidArgs, format!("args.template: {}", ddc_io::sheets::issues_text(&e, None)))
+            CmdError::wire(
+                ErrorCode::InvalidArgs,
+                format!("args.template: {}", ddc_io::sheets::issues_text(&e, None)),
+            )
         })?),
     };
     let delete = match &a["delete"] {
         J::Null => false,
-        v => v.as_bool().ok_or_else(|| bad("delete", "needs true or false"))?,
+        v => v
+            .as_bool()
+            .ok_or_else(|| bad("delete", "needs true or false"))?,
     };
     let select = match &a["select"] {
         J::Null => None,
@@ -350,7 +417,12 @@ pub fn stamp_edit_of(a: &J) -> Result<ddc_io::sheets::StampEdit, String> {
         }),
         _ => return Err(bad("select", "needs all, drawing_set or a sheet set name")),
     };
-    Ok(StampEdit { name, template, delete, select })
+    Ok(StampEdit {
+        name,
+        template,
+        delete,
+        select,
+    })
 }
 
 /// `stamp_template`: saves, deletes or selects an own title block through the function the
@@ -359,7 +431,11 @@ pub fn stamp_template(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     use ddc_ai::registry::{CmdError, ErrorCode};
     let e = stamp_edit_of(a)?;
     let change = ddc_io::sheets::plan_stamp_edit(&c.ed.model, &e).map_err(|f| {
-        let code = if f.is_no_effect() { ErrorCode::NoEffect } else { ErrorCode::InvalidArgs };
+        let code = if f.is_no_effect() {
+            ErrorCode::NoEffect
+        } else {
+            ErrorCode::InvalidArgs
+        };
         CmdError::wire(code, f.text(None))
     })?;
     let title = fmt::text(a["title"].as_str().unwrap_or_default());
@@ -377,8 +453,14 @@ pub fn stamp_template(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
 /// What the stamp of the set's first sheet holds, and the project cells of the standard it leaves
 /// empty: the reply says what is written, not what was asked.
 fn stamp_report(m: &ddc_model::Model, standard: &str) -> (J, J) {
-    let first = m.drawing_set_sheets().ok().and_then(|s| s.first().map(|f| f.0));
-    let fields = first.and_then(|id| m.sheet(id).ok()).map(|s| s.fields).unwrap_or_default();
+    let first = m
+        .drawing_set_sheets()
+        .ok()
+        .and_then(|s| s.first().map(|f| f.0));
+    let fields = first
+        .and_then(|id| m.sheet(id).ok())
+        .map(|s| s.fields)
+        .unwrap_or_default();
     let mut held = serde_json::Map::new();
     let mut empty = vec![];
     for (cell, key) in ddc_io::sheets::project_cells(standard) {
@@ -410,16 +492,34 @@ mod tests {
     #[test]
     fn a_set_without_standard_takes_iso_and_gost_only_for_russian_sheets() {
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
-        let std = |ed: &crate::editor::Editor, a: J, ui: &str| options_for(&ed.model, &a, ui).unwrap().0.standard;
+        let std = |ed: &crate::editor::Editor, a: J, ui: &str| {
+            options_for(&ed.model, &a, ui).unwrap().0.standard
+        };
         for &l in Lang::ALL {
             let want = "iso";
             assert_eq!(std(&ed, json!({}), l.code()), want, "{l:?} interface");
-            assert_eq!(std(&ed, json!({"language": l.code()}), "ru"), want, "{l:?} asked");
+            assert_eq!(
+                std(&ed, json!({"language": l.code()}), "ru"),
+                want,
+                "{l:?} asked"
+            );
         }
-        assert_eq!(std(&ed, json!({"standard": "gost"}), "de"), "gost", "an asked standard wins");
-        assert_eq!(std(&ed, json!({"standard": "iso"}), "ru"), "iso", "an asked standard wins");
+        assert_eq!(
+            std(&ed, json!({"standard": "gost"}), "de"),
+            "gost",
+            "an asked standard wins"
+        );
+        assert_eq!(
+            std(&ed, json!({"standard": "iso"}), "ru"),
+            "iso",
+            "an asked standard wins"
+        );
         ed.model.set_document_lang(Some("de")).unwrap();
-        assert_eq!(std(&ed, json!({}), "ru"), "iso", "the sheet language counts, not the interface");
+        assert_eq!(
+            std(&ed, json!({}), "ru"),
+            "iso",
+            "the sheet language counts, not the interface"
+        );
         ed.model.set_document_lang(Some("ru")).unwrap();
         assert_eq!(std(&ed, json!({}), "en"), "iso");
         assert!(options_for(&ed.model, &json!({"standard": "din"}), "en").is_err());
@@ -431,8 +531,14 @@ mod tests {
         let lang = |ed: &crate::editor::Editor, a: J| options_for(&ed.model, &a, "en").unwrap().1;
         assert!(lang(&ed, json!({})) == Lang::from_code("en"));
         ed.model.set_document_lang(Some("de")).unwrap();
-        assert!(lang(&ed, json!({})) == Lang::from_code("de"), "the stamp words of the project");
-        assert!(lang(&ed, json!({"language": "ru"})) == Lang::Ru, "an asked language still wins");
+        assert!(
+            lang(&ed, json!({})) == Lang::from_code("de"),
+            "the stamp words of the project"
+        );
+        assert!(
+            lang(&ed, json!({"language": "ru"})) == Lang::Ru,
+            "an asked language still wins"
+        );
     }
 
     /// Stop in the chat ends the check between two sheets; nothing is left running on the card.
@@ -440,15 +546,33 @@ mod tests {
     fn the_check_of_the_drawings_stops_with_the_turn() {
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
         for n in ["A-1", "A-2"] {
-            ed.model.add_sheet(&ddc_model::SheetDef::new(n, "Plan")).unwrap();
+            ed.model
+                .add_sheet(&ddc_model::SheetDef::new(n, "Plan"))
+                .unwrap();
         }
         let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "check_stop");
         let cancel = ddc_ai::convo::CancelToken::new();
-        let cx = CallCx { mode: ddc_ai::convo::Mode::Propose, cancel: &cancel, actor: ddc_ai::convo::ACTOR_CHAT, lang: "en" };
-        assert!(check_drawings(run.core_mut(), &json!({}), &cx).is_ok(), "runs to its end when nobody stops it");
+        let cx = CallCx {
+            mode: ddc_ai::convo::Mode::Propose,
+            cancel: &cancel,
+            actor: ddc_ai::convo::ACTOR_CHAT,
+            lang: "en",
+        };
+        assert!(
+            check_drawings(run.core_mut(), &json!({}), &cx).is_ok(),
+            "runs to its end when nobody stops it"
+        );
         cancel.cancel();
-        let err = check_drawings(run.core_mut(), &json!({}), &cx).err().expect("stopped");
-        assert_eq!(err, crate::sheet_view::words_in(Lang::En, "dset.audit.stopped"));
-        assert!(run.core_mut().tools_now.lock().unwrap().is_none(), "the card shows no step");
+        let err = check_drawings(run.core_mut(), &json!({}), &cx)
+            .err()
+            .expect("stopped");
+        assert_eq!(
+            err,
+            crate::sheet_view::words_in(Lang::En, "dset.audit.stopped")
+        );
+        assert!(
+            run.core_mut().tools_now.lock().unwrap().is_none(),
+            "the card shows no step"
+        );
     }
 }

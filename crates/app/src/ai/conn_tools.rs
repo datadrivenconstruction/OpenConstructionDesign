@@ -21,20 +21,37 @@ pub const HANDLERS: &[(&str, Handler)] = &[
 
 /// `column:3`, `beam:7`, `brace:2` as (kind, id).
 fn member_ref(c: &Core, s: &str) -> Result<(String, i64), String> {
-    let (cat, id) = s.split_once(':').ok_or("members are references like column:3")?;
+    let (cat, id) = s
+        .split_once(':')
+        .ok_or("members are references like column:3")?;
     let cat = cat.trim();
-    let cat = norm_cat(cat).or((cat == "brace").then_some("brace")).unwrap_or("");
+    let cat = norm_cat(cat)
+        .or((cat == "brace").then_some("brace"))
+        .unwrap_or("");
     if !STEEL_MEMBER_KINDS.contains(&cat) {
-        return Err(format!("{}: only columns, beams and braces connect", fmt::text(s)));
+        return Err(format!(
+            "{}: only columns, beams and braces connect",
+            fmt::text(s)
+        ));
     }
-    if let Some(slot) = id.trim().strip_prefix('n').and_then(|n| n.parse::<u32>().ok()) {
+    if let Some(slot) = id
+        .trim()
+        .strip_prefix('n')
+        .and_then(|n| n.parse::<u32>().ok())
+    {
         // the copy already holds what the plan creates
         let id = c.plan.slots.get(&slot).copied().ok_or_else(|| {
             format!("{}: not in this plan; connect_members and this tool take the refs create_elements returned", fmt::text(s))
         })?;
         return Ok((cat.to_string(), id));
     }
-    let id = id.trim().parse::<i64>().map_err(|_| format!("{} in {}", super::elem_tools::bad_id(id.trim()), fmt::text(s)))?;
+    let id = id.trim().parse::<i64>().map_err(|_| {
+        format!(
+            "{} in {}",
+            super::elem_tools::bad_id(id.trim()),
+            fmt::text(s)
+        )
+    })?;
     Ok((cat.to_string(), id))
 }
 
@@ -43,7 +60,13 @@ fn members_of(c: &Core, v: &J) -> Result<Option<Vec<(String, i64)>>, String> {
         J::Null => Ok(None),
         J::Array(l) => l
             .iter()
-            .map(|x| member_ref(c, x.as_str().ok_or("members must be references like column:3")?))
+            .map(|x| {
+                member_ref(
+                    c,
+                    x.as_str()
+                        .ok_or("members must be references like column:3")?,
+                )
+            })
             .collect::<Result<Vec<_>, _>>()
             .map(Some),
         _ => Err("members must be a list".into()),
@@ -77,7 +100,10 @@ fn scope(c: &Core, a: &J) -> Result<Option<Vec<(String, i64)>>, String> {
 fn level_arg(a: &J) -> Result<Option<i64>, String> {
     match &a["level"] {
         J::Null => Ok(None),
-        v => v.as_i64().map(Some).ok_or_else(|| "level must be a level id".into()),
+        v => v
+            .as_i64()
+            .map(Some)
+            .ok_or_else(|| "level must be a level id".into()),
     }
 }
 
@@ -85,7 +111,10 @@ fn level_arg(a: &J) -> Result<Option<i64>, String> {
 fn suggest_connections(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let only = scope(c, a)?;
     let level = level_arg(a)?;
-    let list = c.ed.model.conn_suggest(only.as_deref(), level).map_err(|e| e.to_string())?;
+    let list =
+        c.ed.model
+            .conn_suggest(only.as_deref(), level)
+            .map_err(|e| e.to_string())?;
     let items: Vec<J> = list
         .iter()
         .map(|s| {
@@ -101,7 +130,11 @@ fn suggest_connections(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
                         o["blocked"] = json!(why);
                     }
                     o["params"] = json!(sp.params.text());
-                    o["materials"] = json!(sp.params.mat.as_ref().map(|m| m.iter().map(|x| x.key()).collect::<Vec<_>>()));
+                    o["materials"] = json!(sp
+                        .params
+                        .mat
+                        .as_ref()
+                        .map(|m| m.iter().map(|x| x.key()).collect::<Vec<_>>()));
                 }
                 None => o["type"] = J::Null,
             }
@@ -119,7 +152,11 @@ fn suggest_connections(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
 }
 
 fn finding_json(f: &Finding, rep: &SteelConnReport) -> J {
-    let mark = rep.conn.as_ref().and_then(|c| c.parts.get(f.part)).map(|p| p.mark.clone());
+    let mark = rep
+        .conn
+        .as_ref()
+        .and_then(|c| c.parts.get(f.part))
+        .map(|p| p.mark.clone());
     json!({
         "rule": f.rule.key(),
         "severity": if f.rule.is_error() { "error" } else { "warning" },
@@ -132,7 +169,10 @@ fn finding_json(f: &Finding, rep: &SteelConnReport) -> J {
 
 /// `4`, `steel_conn:4`, or `steel_conn:n3` of the plan (the copy already holds it).
 fn conn_id(c: &Core, v: &J) -> Result<i64, String> {
-    let form = || "ids are steel_conn ids, steel_conn:ID or the steel_conn:n3 connect_members returned".to_string();
+    let form = || {
+        "ids are steel_conn ids, steel_conn:ID or the steel_conn:n3 connect_members returned"
+            .to_string()
+    };
     if let Some(id) = v.as_i64() {
         return Ok(id);
     }
@@ -170,16 +210,22 @@ fn check_connections(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
             Some(l) => l,
             None => c.ed.levels().first().map(|l| l.0).unwrap_or(0),
         };
-        let spec = SteelConnSpec { level, kind, members, params };
-        reports.push((None, c.ed.model.steel_conn_preview(spec).map_err(|e| e.to_string())?));
+        let spec = SteelConnSpec {
+            level,
+            kind,
+            members,
+            params,
+        };
+        reports.push((
+            None,
+            c.ed.model
+                .steel_conn_preview(spec)
+                .map_err(|e| e.to_string())?,
+        ));
     } else {
         let ids: Option<Vec<i64>> = match &a["ids"] {
             J::Null => None,
-            J::Array(l) => Some(
-                l.iter()
-                    .map(|v| conn_id(c, v))
-                    .collect::<Result<_, _>>()?,
-            ),
+            J::Array(l) => Some(l.iter().map(|v| conn_id(c, v)).collect::<Result<_, _>>()?),
             _ => return Err("ids must be a list".into()),
         };
         let level = level_arg(a)?;
@@ -187,11 +233,18 @@ fn check_connections(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
         for (id, s) in c.ed.model.steel_conns().map_err(|e| e.to_string())? {
             if ids.as_ref().is_some_and(|l| !l.contains(&id))
                 || level.is_some_and(|l| l != s.level)
-                || only.as_ref().is_some_and(|o| !s.members.iter().any(|m| o.contains(m)))
+                || only
+                    .as_ref()
+                    .is_some_and(|o| !s.members.iter().any(|m| o.contains(m)))
             {
                 continue;
             }
-            reports.push((Some(id), c.ed.model.steel_conn_report(id).map_err(|e| e.to_string())?));
+            reports.push((
+                Some(id),
+                c.ed.model
+                    .steel_conn_report(id)
+                    .map_err(|e| e.to_string())?,
+            ));
         }
     }
     let mut errors = 0;

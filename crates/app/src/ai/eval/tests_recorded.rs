@@ -50,8 +50,17 @@ fn a_recorded_empty_model_fails_the_counts_and_keeps_the_answer() {
     .unwrap();
     let m = run_recorded(&c, &root);
     assert_eq!(m.status, Status::Fail, "{m:?}");
-    assert_eq!((m.steps, m.tokens_in, m.refusals.get("help").copied()), (3, 1200, Some(1)));
-    let by = |n: &str| m.oracles.iter().find(|o| o.name == n).unwrap_or_else(|| panic!("{n}")).pass;
+    assert_eq!(
+        (m.steps, m.tokens_in, m.refusals.get("help").copied()),
+        (3, 1200, Some(1))
+    );
+    let by = |n: &str| {
+        m.oracles
+            .iter()
+            .find(|o| o.name == n)
+            .unwrap_or_else(|| panic!("{n}"))
+            .pass
+    };
     assert!(!by("count wall"));
     assert!(by("text says sprinklers"));
 }
@@ -60,7 +69,12 @@ fn a_recorded_empty_model_fails_the_counts_and_keeps_the_answer() {
 fn scores_table_lists_every_oracle_of_every_case() {
     use super::metrics::{scores_json, CaseMetrics};
     use super::oracle::OracleResult;
-    let o = |n: &str, pass: bool| OracleResult { name: n.into(), expected: ">= 1".into(), measured: "0".into(), pass };
+    let o = |n: &str, pass: bool| OracleResult {
+        name: n.into(),
+        expected: ">= 1".into(),
+        measured: "0".into(),
+        pass,
+    };
     let mut a = CaseMetrics::new("A");
     a.status = Status::Fail;
     a.oracles = vec![o("count wall", false), o("text x", true)];

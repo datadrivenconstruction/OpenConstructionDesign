@@ -16,7 +16,10 @@ pub const POLICY_MEP_AUTO: &str = "gen.mep_auto";
 pub fn default_on(pack: &str, ui_lang: &str) -> bool {
     // a chosen pack decides; with none, only the explicit US locale tag does (bare "en" is not US)
     match pack {
-        "" => !ui_lang.trim().replace('_', "-").eq_ignore_ascii_case("en-US"),
+        "" => !ui_lang
+            .trim()
+            .replace('_', "-")
+            .eq_ignore_ascii_case("en-US"),
         p => !p.eq_ignore_ascii_case("us"),
     }
 }

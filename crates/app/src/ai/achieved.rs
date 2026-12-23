@@ -47,7 +47,9 @@ const LEVEL: (&str, At) = ("level", Ref("level", "level", "level"));
 const XY_A: (&str, At) = ("a", Point(&["ax", "ay"]));
 const XY_B: (&str, At) = ("b", Point(&["bx", "by"]));
 const WALL: &[(&str, At)] = &[
-    LEVEL, XY_A, XY_B,
+    LEVEL,
+    XY_A,
+    XY_B,
     ("height", Value("height")),
     ("base_offset", Value("base_offset")),
     ("type", Ref("wall_type", "wall_type", "wtype")),
@@ -121,7 +123,9 @@ const MEP: &[(&str, At)] = &[
     ("dn", Value("dn")),
 ];
 const CURTAIN: &[(&str, At)] = &[
-    LEVEL, XY_A, XY_B,
+    LEVEL,
+    XY_A,
+    XY_B,
     ("name", Value("name")),
     ("base_offset", Value("base_offset")),
     ("height", Value("height")),
@@ -136,7 +140,10 @@ const GRID: &[(&str, At)] = &[("name", Value("name")), XY_A, XY_B];
 const CONNECTION: &[(&str, At)] = &[LEVEL, ("type", Value("kind"))];
 const WALL_TYPE: &[(&str, At)] = &[("name", Value("name"))];
 const MEMBER_TYPE: &[(&str, At)] = &[("name", Value("name")), ("material", Value("material"))];
-const COMP_TYPE: &[(&str, At)] = &[("name", Value("name")), ("family", Ref("family", "comp_family", "family"))];
+const COMP_TYPE: &[(&str, At)] = &[
+    ("name", Value("name")),
+    ("family", Ref("family", "comp_family", "family")),
+];
 
 fn layout(cat: &str) -> Option<(&'static str, &'static [(&'static str, At)])> {
     Some(match cat {
@@ -188,12 +195,19 @@ fn fetch(m: &Model, sql: &str, id: i64) -> Option<Vec<Vec<(String, J)>>> {
 }
 
 pub(super) fn one_row(m: &Model, table: &str, id: i64) -> Option<HashMap<String, J>> {
-    let row = fetch(m, &format!("SELECT * FROM {table} WHERE id=?1"), id)?.into_iter().next()?;
+    let row = fetch(m, &format!("SELECT * FROM {table} WHERE id=?1"), id)?
+        .into_iter()
+        .next()?;
     Some(row.into_iter().collect())
 }
 
 fn cell(m: &Model, sql: &str, id: i64) -> Option<J> {
-    fetch(m, sql, id)?.into_iter().next()?.into_iter().next().map(|c| c.1)
+    fetch(m, sql, id)?
+        .into_iter()
+        .next()?
+        .into_iter()
+        .next()
+        .map(|c| c.1)
 }
 
 /// What an element holds, under the names of its create arguments; `None`: not in the model.
@@ -204,18 +218,34 @@ pub fn held(m: &Model, cat: &str, id: i64) -> Option<Record> {
     for (arg, at) in fields {
         let v = match at {
             Value(c) => row.get(*c).cloned(),
-            Point(cols) => Some(J::Array(cols.iter().map(|c| row.get(*c).cloned().unwrap_or_default()).collect())),
+            Point(cols) => Some(J::Array(
+                cols.iter()
+                    .map(|c| row.get(*c).cloned().unwrap_or_default())
+                    .collect(),
+            )),
             Ref(word, t, c) => row.get(*c).and_then(J::as_i64).map(|r| {
                 let name = cell(m, &format!("SELECT name FROM {t} WHERE id=?1"), r);
                 json!({"ref": format!("{word}:{r}"), "name": name})
             }),
             Ring(t, key, cond) => {
-                let rows = fetch(m, &format!("SELECT x, y FROM {t} WHERE {key}=?1 AND {cond} ORDER BY idx"), id);
-                rows.map(|l| l.into_iter().map(|p| p.into_iter().map(|c| c.1).collect::<Vec<J>>()).collect::<Vec<_>>())
-                    .map(|l| json!({ "ring": l }))
+                let rows = fetch(
+                    m,
+                    &format!("SELECT x, y FROM {t} WHERE {key}=?1 AND {cond} ORDER BY idx"),
+                    id,
+                );
+                rows.map(|l| {
+                    l.into_iter()
+                        .map(|p| p.into_iter().map(|c| c.1).collect::<Vec<J>>())
+                        .collect::<Vec<_>>()
+                })
+                .map(|l| json!({ "ring": l }))
             }
-            Holes(t, key) => cell(m, &format!("SELECT count(DISTINCT ring) FROM {t} WHERE {key}=?1 AND ring>0"), id)
-                .map(|n| json!({ "holes": n })),
+            Holes(t, key) => cell(
+                m,
+                &format!("SELECT count(DISTINCT ring) FROM {t} WHERE {key}=?1 AND ring>0"),
+                id,
+            )
+            .map(|n| json!({ "holes": n })),
         };
         if let Some(v) = v.filter(|v| !v.is_null()) {
             out.insert((*arg).to_string(), v);
@@ -233,20 +263,35 @@ pub fn held(m: &Model, cat: &str, id: i64) -> Option<Record> {
                     out.insert("height".into(), h);
                 }
             }
-            let pts = row.get("points").and_then(J::as_str).and_then(ddc_model::parse_points);
+            let pts = row
+                .get("points")
+                .and_then(J::as_str)
+                .and_then(ddc_model::parse_points);
             if let Some((a, b)) = pts.as_ref().and_then(|p| Some((p.first()?, p.last()?))) {
-                out.insert("points".into(), json!({"ends": [[a.0, a.1, a.2], [b.0, b.1, b.2]]}));
+                out.insert(
+                    "points".into(),
+                    json!({"ends": [[a.0, a.1, a.2], [b.0, b.1, b.2]]}),
+                );
             }
         }
         "steel_conn" => {
-            let list: Vec<&str> = row.get("members")?.as_str()?.split(';').filter(|s| !s.is_empty()).collect();
+            let list: Vec<&str> = row
+                .get("members")?
+                .as_str()?
+                .split(';')
+                .filter(|s| !s.is_empty())
+                .collect();
             out.insert("members".into(), json!({ "refs": list }));
         }
         "wall_type" | "slab_type" => {
             let key = if cat == "wall_type" { "wtype" } else { "stype" };
-            let sql = format!("SELECT material, thickness FROM {cat}_layer WHERE {key}=?1 ORDER BY pos");
+            let sql =
+                format!("SELECT material, thickness FROM {cat}_layer WHERE {key}=?1 ORDER BY pos");
             let rows = fetch(m, &sql, id)?;
-            let layers: Vec<J> = rows.into_iter().map(|r| J::Object(r.into_iter().collect())).collect();
+            let layers: Vec<J> = rows
+                .into_iter()
+                .map(|r| J::Object(r.into_iter().collect()))
+                .collect();
             if let [only] = layers.as_slice() {
                 out.insert("material".into(), only["material"].clone());
                 out.insert("thickness".into(), only["thickness"].clone());
@@ -268,7 +313,9 @@ fn near(a: f64, b: f64, slack: f64) -> bool {
 
 /// Two points, the shorter one filled with zeros (z is optional in a call).
 fn same_place(a: &J, b: &J, k: f64) -> bool {
-    let (Some(a), Some(b)) = (floats(a), floats(b)) else { return true };
+    let (Some(a), Some(b)) = (floats(a), floats(b)) else {
+        return true;
+    };
     let at = |v: &[f64], i: usize| v.get(i).copied().unwrap_or(0.0);
     (0..a.len().max(b.len())).all(|i| near(at(&a, i) * k, at(&b, i), PLACE_SLACK))
 }
@@ -283,7 +330,13 @@ fn extent(v: &J, k: f64) -> Option<[f64; 5]> {
     for (i, q) in p.iter().enumerate() {
         let (x, y) = (q[0] * k, q[1] * k);
         let n = &p[(i + 1) % p.len()];
-        b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y), b[4] + (x * n[1] - n[0] * y) * k / 2.0];
+        b = [
+            b[0].min(x),
+            b[1].min(y),
+            b[2].max(x),
+            b[3].max(y),
+            b[4] + (x * n[1] - n[0] * y) * k / 2.0,
+        ];
     }
     b[4] = b[4].abs();
     Some(b)
@@ -292,11 +345,15 @@ fn extent(v: &J, k: f64) -> Option<[f64; 5]> {
 /// Whether a reference, an id or a name of the call means the held `{ref, name}`.
 fn same_ref(asked: &J, held: &J, ask: Ask<'_>) -> bool {
     let held_ref = held["ref"].as_str().unwrap_or_default();
-    let held_id = held_ref.split_once(':').and_then(|r| r.1.parse::<i64>().ok());
+    let held_id = held_ref
+        .split_once(':')
+        .and_then(|r| r.1.parse::<i64>().ok());
     if let Some(n) = asked.as_i64() {
         return held_id == Some(n);
     }
-    let Some(text) = asked.as_str().map(str::trim) else { return true };
+    let Some(text) = asked.as_str().map(str::trim) else {
+        return true;
+    };
     if let Ok(r) = ElRef::parse(text) {
         return match (r.id, ask.slots) {
             (IdOrNew::Id(n), _) => held_id == Some(n),
@@ -304,24 +361,34 @@ fn same_ref(asked: &J, held: &J, ask: Ask<'_>) -> bool {
             (IdOrNew::New(_), None) => true,
         };
     }
-    let name = held["name"].as_str().unwrap_or_default().trim().to_lowercase();
+    let name = held["name"]
+        .as_str()
+        .unwrap_or_default()
+        .trim()
+        .to_lowercase();
     name == text.to_lowercase() || held_id.is_some_and(|n| n.to_string() == text)
 }
 
 /// A connection joins the same members in any order.
 fn same_members(asked: &J, held: &J, ask: Ask<'_>) -> bool {
-    let (Some(a), Some(h)) = (asked.as_array(), held["refs"].as_array()) else { return true };
+    let (Some(a), Some(h)) = (asked.as_array(), held["refs"].as_array()) else {
+        return true;
+    };
     let word = |v: &J| -> Option<(String, i64)> {
         let r = ElRef::parse(v.as_str()?).ok()?;
         let id = match r.id {
             IdOrNew::Id(n) => n,
             IdOrNew::New(s) => *ask.slots?.get(&s)?,
         };
-        Some((super::sets::norm_cat(&r.cat).unwrap_or(&r.cat).to_string(), id))
+        Some((
+            super::sets::norm_cat(&r.cat).unwrap_or(&r.cat).to_string(),
+            id,
+        ))
     };
-    let (Some(mut a), Some(mut h)) =
-        (a.iter().map(word).collect::<Option<Vec<_>>>(), h.iter().map(word).collect::<Option<Vec<_>>>())
-    else {
+    let (Some(mut a), Some(mut h)) = (
+        a.iter().map(word).collect::<Option<Vec<_>>>(),
+        h.iter().map(word).collect::<Option<Vec<_>>>(),
+    ) else {
         return true;
     };
     a.sort();
@@ -332,17 +399,24 @@ fn same_members(asked: &J, held: &J, ask: Ask<'_>) -> bool {
 /// A material word, as the project and the pipe catalogue read it.
 fn same_material(asked: &str, held: &str, known: &[String]) -> bool {
     let pipe = materials::pipe_material(asked);
-    let word = |s: &str| materials::canon(known, &fmt::visible(s)).trim().to_lowercase();
+    let word = |s: &str| {
+        materials::canon(known, &fmt::visible(s))
+            .trim()
+            .to_lowercase()
+    };
     word(asked) == word(held) || (pipe.is_some() && pipe == materials::pipe_material(held))
 }
 
 fn same_layers(asked: &J, held: &J, k: f64, known: &[String]) -> bool {
-    let (Some(a), Some(h)) = (asked.as_array(), held["layers"].as_array()) else { return true };
+    let (Some(a), Some(h)) = (asked.as_array(), held["layers"].as_array()) else {
+        return true;
+    };
     a.len() == h.len()
         && a.iter().zip(h).all(|(a, h)| {
             let size = a["thickness"].as_f64().zip(h["thickness"].as_f64());
             let mat = a["material"].as_str().zip(h["material"].as_str());
-            size.is_none_or(|(a, h)| near(a * k, h, SIZE_SLACK)) && mat.is_none_or(|(a, h)| same_material(a, h, known))
+            size.is_none_or(|(a, h)| near(a * k, h, SIZE_SLACK))
+                && mat.is_none_or(|(a, h)| same_material(a, h, known))
         })
 }
 
@@ -359,17 +433,25 @@ fn same(key: &str, asked: &J, held: &J, k: f64, ask: Ask<'_>, known: &[String]) 
             asked.as_array().is_none_or(|l| l.len() as u64 == n)
         } else if let Some(ends) = held["ends"].as_array() {
             let l = asked.as_array().map(Vec::as_slice).unwrap_or_default();
-            l.first().zip(l.last()).is_none_or(|(a, b)| same_place(a, &ends[0], k) && same_place(b, &ends[1], k))
+            l.first()
+                .zip(l.last())
+                .is_none_or(|(a, b)| same_place(a, &ends[0], k) && same_place(b, &ends[1], k))
         } else {
-            extent(asked, k).zip(extent(&held["ring"], 1.0)).is_none_or(|(a, h)| {
-                (0..4).all(|i| near(a[i], h[i], PLACE_SLACK)) && near(a[4], h[4], PLACE_SLACK * (1.0 + h[4]))
-            })
+            extent(asked, k)
+                .zip(extent(&held["ring"], 1.0))
+                .is_none_or(|(a, h)| {
+                    (0..4).all(|i| near(a[i], h[i], PLACE_SLACK))
+                        && near(a[4], h[4], PLACE_SLACK * (1.0 + h[4]))
+                })
         };
     }
     let k = if PLAIN.contains(&key) { 1.0 } else { k };
     match (asked, held) {
         (J::Number(_), J::Number(_)) => {
-            let (a, h) = (asked.as_f64().unwrap_or_default(), held.as_f64().unwrap_or_default());
+            let (a, h) = (
+                asked.as_f64().unwrap_or_default(),
+                held.as_f64().unwrap_or_default(),
+            );
             near(a * k, h, SIZE_SLACK)
         }
         (J::String(a), J::String(h)) => {
@@ -402,8 +484,15 @@ fn shown(v: &J) -> String {
 }
 
 /// Arguments of one item that the model holds otherwise: (argument, asked, held).
-fn differing(item: &J, row: &Record, ask: Ask<'_>, known: &[String]) -> Vec<(String, String, String)> {
-    let Some(item) = item.as_object() else { return vec![] };
+fn differing(
+    item: &J,
+    row: &Record,
+    ask: Ask<'_>,
+    known: &[String],
+) -> Vec<(String, String, String)> {
+    let Some(item) = item.as_object() else {
+        return vec![];
+    };
     let unit = match ask.units {
         Units::Metric => 0.001,
         Units::Imperial => INCH,
@@ -430,15 +519,29 @@ fn differing(item: &J, row: &Record, ask: Ask<'_>, known: &[String]) -> Vec<(Str
 
 fn verdict(diffs: Vec<(String, String)>, made: usize, of: usize) -> Option<Refusal> {
     let field = diffs.first()?.0.clone();
-    let mut said: Vec<String> = diffs.iter().take(SPELLED).map(|(f, d)| format!("{f}: {d}")).collect();
+    let mut said: Vec<String> = diffs
+        .iter()
+        .take(SPELLED)
+        .map(|(f, d)| format!("{f}: {d}"))
+        .collect();
     if let Some(n) = diffs.len().checked_sub(SPELLED).filter(|n| *n > 0) {
         said.push(format!("+{n} more"));
     }
     let r = refusal::of(RefusalCode::NoEffect);
-    Some(r.arg("path", field).arg("n", made.to_string()).arg("of", of.to_string()).detail(said.join("; ")))
+    Some(
+        r.arg("path", field)
+            .arg("n", made.to_string())
+            .arg("of", of.to_string())
+            .detail(said.join("; ")),
+    )
 }
 
-fn compare(items: &[J], rows: &[Option<Record>], ask: Ask<'_>, known: &[String]) -> Option<Refusal> {
+fn compare(
+    items: &[J],
+    rows: &[Option<Record>],
+    ask: Ask<'_>,
+    known: &[String],
+) -> Option<Refusal> {
     let made = rows.iter().flatten().count();
     let mut diffs = vec![];
     if made != items.len() {
@@ -449,7 +552,9 @@ fn compare(items: &[J], rows: &[Option<Record>], ask: Ask<'_>, known: &[String])
             None => diffs.push((format!("args.items[{i}]"), fixed::absent())),
             Some(row) => {
                 let d = differing(item, row, ask, known).into_iter();
-                diffs.extend(d.map(|(key, a, h)| (format!("args.items[{i}].{key}"), fixed::differs(&a, &h))));
+                diffs.extend(
+                    d.map(|(key, a, h)| (format!("args.items[{i}].{key}"), fixed::differs(&a, &h))),
+                );
             }
         }
     }
@@ -458,30 +563,63 @@ fn compare(items: &[J], rows: &[Option<Record>], ask: Ask<'_>, known: &[String])
 
 /// The items of a call against the records of their elements, in a metric project.
 pub fn check_items(items: &[J], rows: &[Option<Record>]) -> Option<Refusal> {
-    compare(items, rows, Ask { units: Units::Metric, slots: None }, &[])
+    compare(
+        items,
+        rows,
+        Ask {
+            units: Units::Metric,
+            slots: None,
+        },
+        &[],
+    )
 }
 
 /// A create call (`cat`, `items`) against the elements it made, `ids[i]` for `items[i]`.
 pub fn check_made(m: &Model, args: &J, ids: &[Option<i64>], ask: Ask<'_>) -> Option<Refusal> {
     let word = args["cat"].as_str()?;
-    let cat = super::plan::type_table(word).ok().or_else(|| super::sets::norm_cat(word))?;
+    let cat = super::plan::type_table(word)
+        .ok()
+        .or_else(|| super::sets::norm_cat(word))?;
     layout(cat)?;
-    let items: Vec<J> = args["items"].as_array()?.iter().map(|o| in_own_words(cat, o)).collect();
-    let rows: Vec<Option<Record>> = ids.iter().map(|id| id.and_then(|id| held(m, cat, id))).collect();
-    let known = if cat.ends_with("_type") { materials::names(m) } else { vec![] };
+    let items: Vec<J> = args["items"]
+        .as_array()?
+        .iter()
+        .map(|o| in_own_words(cat, o))
+        .collect();
+    let rows: Vec<Option<Record>> = ids
+        .iter()
+        .map(|id| id.and_then(|id| held(m, cat, id)))
+        .collect();
+    let known = if cat.ends_with("_type") {
+        materials::names(m)
+    } else {
+        vec![]
+    };
     compare(&items, &rows, ask, &known)
 }
 
 /// `check_made` in the interface's unit, references to new elements left unread.
 pub fn check_create(m: &Model, args: &J, ids: &[Option<i64>]) -> Option<Refusal> {
-    check_made(m, args, ids, Ask { units: crate::units::active_units(), slots: None })
+    check_made(
+        m,
+        args,
+        ids,
+        Ask {
+            units: crate::units::active_units(),
+            slots: None,
+        },
+    )
 }
 
 /// An item under the argument names `held` uses.
 fn in_own_words(cat: &str, o: &J) -> J {
     let mut o = match cat {
         "wall_type" | "slab_type" | "member_type" | "comp_type" => {
-            let mut f = if o["fields"].is_object() { o["fields"].clone() } else { o.clone() };
+            let mut f = if o["fields"].is_object() {
+                o["fields"].clone()
+            } else {
+                o.clone()
+            };
             f["name"] = o["name"].clone();
             // `layers` decides when both are given
             if let (true, Some(m)) = (f["layers"].is_array(), f.as_object_mut()) {
@@ -502,7 +640,12 @@ fn in_own_words(cat: &str, o: &J) -> J {
 }
 
 /// Sizes an edit set on named elements, against what they hold now.
-pub fn check_set(m: &Model, elems: &[(String, i64)], set: &Record, ask: Ask<'_>) -> Option<Refusal> {
+pub fn check_set(
+    m: &Model,
+    elems: &[(String, i64)],
+    set: &Record,
+    ask: Ask<'_>,
+) -> Option<Refusal> {
     let asked: Record = set
         .iter()
         .filter(|(k, v)| ["width", "height", "sill"].contains(&k.as_str()) && v.is_number())
@@ -513,10 +656,17 @@ pub fn check_set(m: &Model, elems: &[(String, i64)], set: &Record, ask: Ask<'_>)
     }
     let (asked, mut diffs, mut kept) = (J::Object(asked), vec![], 0);
     for (cat, id) in elems {
-        let Some(row) = held(m, super::sets::norm_cat(cat).unwrap_or(cat), *id) else { continue };
+        let Some(row) = held(m, super::sets::norm_cat(cat).unwrap_or(cat), *id) else {
+            continue;
+        };
         let d = differing(&asked, &row, ask, &[]);
         kept += usize::from(d.is_empty());
-        diffs.extend(d.into_iter().map(|(k, a, h)| (format!("args.set.{k}"), format!("{cat}:{id}: {}", fixed::differs(&a, &h)))));
+        diffs.extend(d.into_iter().map(|(k, a, h)| {
+            (
+                format!("args.set.{k}"),
+                format!("{cat}:{id}: {}", fixed::differs(&a, &h)),
+            )
+        }));
     }
     verdict(diffs, kept, elems.len())
 }
@@ -558,61 +708,148 @@ mod tests {
     #[test]
     fn a_length_is_metres_or_the_projects_unit_for_the_whole_item() {
         use Units::{Imperial, Metric};
-        assert_eq!(check(json!({"height": 2700, "width": 900}), json!({"height": 2.7, "width": 0.9}), Metric), None);
-        assert!(check(json!({"height": 2700, "width": 0.9}), json!({"height": 2.7, "width": 0.9}), Metric).is_some());
+        assert_eq!(
+            check(
+                json!({"height": 2700, "width": 900}),
+                json!({"height": 2.7, "width": 0.9}),
+                Metric
+            ),
+            None
+        );
+        assert!(check(
+            json!({"height": 2700, "width": 0.9}),
+            json!({"height": 2.7, "width": 0.9}),
+            Metric
+        )
+        .is_some());
         // feet in a metric project are no unit of it
         assert!(check(json!({"height": 10}), json!({"height": 3.048}), Metric).is_some());
-        assert_eq!(check(json!({"height": 120}), json!({"height": 3.048}), Imperial), None);
+        assert_eq!(
+            check(json!({"height": 120}), json!({"height": 3.048}), Imperial),
+            None
+        );
         assert!(check(json!({"height": 3048}), json!({"height": 3.048}), Imperial).is_some());
     }
 
     #[test]
     fn a_place_is_compared_and_an_outline_by_its_shape() {
         let h = json!({"a": [0.0, 0.0], "b": [4.0, 0.0]});
-        assert_eq!(check(json!({"a": [0, 0], "b": [4, 0]}), h.clone(), Units::Metric), None);
+        assert_eq!(
+            check(json!({"a": [0, 0], "b": [4, 0]}), h.clone(), Units::Metric),
+            None
+        );
         let r = check(json!({"a": [0, 0], "b": [5, 0]}), h, Units::Metric).unwrap();
         assert_eq!(r.arg_of("path"), Some("args.items[0].b"));
         let ring = json!({"outer": {"ring": [[4.0, 3.0], [4.0, 0.0], [0.0, 0.0], [0.0, 3.0]]}});
-        assert_eq!(check(json!({"outer": [[0, 0], [4, 0], [4, 3], [0, 3]]}), ring.clone(), Units::Metric), None);
-        assert!(check(json!({"outer": [[0, 0], [4, 0], [4, 3]]}), ring, Units::Metric).is_some());
+        assert_eq!(
+            check(
+                json!({"outer": [[0, 0], [4, 0], [4, 3], [0, 3]]}),
+                ring.clone(),
+                Units::Metric
+            ),
+            None
+        );
+        assert!(check(
+            json!({"outer": [[0, 0], [4, 0], [4, 3]]}),
+            ring,
+            Units::Metric
+        )
+        .is_some());
     }
 
     #[test]
     fn hosts_types_and_members_are_compared_by_element() {
         let h = json!({"wall": {"ref": "wall:7", "name": null}, "type": {"ref": "wall_type:2", "name": "Brick 250"}});
-        for ok in [json!({"wall": "wall:7", "type": "brick 250"}), json!({"type": "wall_type:2"}), json!({"wall": "wall:n4"})] {
+        for ok in [
+            json!({"wall": "wall:7", "type": "brick 250"}),
+            json!({"type": "wall_type:2"}),
+            json!({"wall": "wall:n4"}),
+        ] {
             assert_eq!(check(ok.clone(), h.clone(), Units::Metric), None, "{ok}");
         }
         let r = check(json!({"wall": "wall:8"}), h, Units::Metric).unwrap();
         assert!(r.detail.unwrap().contains("wall:7"));
         let c = json!({"members": {"refs": ["column:1", "beam:2"]}});
-        assert_eq!(check(json!({"members": ["beam:2", "column:1"]}), c.clone(), Units::Metric), None);
-        assert!(check(json!({"members": ["beam:2", "column:3"]}), c.clone(), Units::Metric).is_some());
+        assert_eq!(
+            check(
+                json!({"members": ["beam:2", "column:1"]}),
+                c.clone(),
+                Units::Metric
+            ),
+            None
+        );
+        assert!(check(
+            json!({"members": ["beam:2", "column:3"]}),
+            c.clone(),
+            Units::Metric
+        )
+        .is_some());
         let slots = HashMap::from([(5, 3)]);
-        let ask = Ask { units: Units::Metric, slots: Some(&slots) };
-        assert!(compare(&[json!({"members": ["beam:2", "column:n5"]})], &[row(c)], ask, &[]).is_some());
+        let ask = Ask {
+            units: Units::Metric,
+            slots: Some(&slots),
+        };
+        assert!(compare(
+            &[json!({"members": ["beam:2", "column:n5"]})],
+            &[row(c)],
+            ask,
+            &[]
+        )
+        .is_some());
     }
 
     #[test]
     fn a_run_a_type_and_a_material_are_compared() {
         let h = json!({"dn": 25, "material": "copper", "points": {"ends": [[0.0, 0.0, 1.0], [3.0, 0.0, 1.0]]}});
-        assert_eq!(check(json!({"dn": 25, "material": "Copper", "points": [[0, 0, 1], [1, 0, 1], [3, 0, 1]]}), h.clone(), Units::Metric), None);
-        for bad in [json!({"dn": 32}), json!({"material": "steel"}), json!({"points": [[0, 0, 1], [2, 0, 1]]})] {
-            assert!(check(bad.clone(), h.clone(), Units::Metric).is_some(), "{bad}");
+        assert_eq!(
+            check(
+                json!({"dn": 25, "material": "Copper", "points": [[0, 0, 1], [1, 0, 1], [3, 0, 1]]}),
+                h.clone(),
+                Units::Metric
+            ),
+            None
+        );
+        for bad in [
+            json!({"dn": 32}),
+            json!({"material": "steel"}),
+            json!({"points": [[0, 0, 1], [2, 0, 1]]}),
+        ] {
+            assert!(
+                check(bad.clone(), h.clone(), Units::Metric).is_some(),
+                "{bad}"
+            );
         }
         let t = json!({"layers": {"layers": [{"material": "Brick", "thickness": 0.25}]}});
-        assert_eq!(check(json!({"layers": [{"material": "brick", "thickness": 0.25}]}), t.clone(), Units::Metric), None);
-        assert!(check(json!({"layers": [{"material": "Brick", "thickness": 0.12}]}), t, Units::Metric).is_some());
+        assert_eq!(
+            check(
+                json!({"layers": [{"material": "brick", "thickness": 0.25}]}),
+                t.clone(),
+                Units::Metric
+            ),
+            None
+        );
+        assert!(check(
+            json!({"layers": [{"material": "Brick", "thickness": 0.12}]}),
+            t,
+            Units::Metric
+        )
+        .is_some());
     }
 
     #[test]
     fn every_category_create_elements_takes_is_read_back() {
         for w in ddc_ai::catalog::CREATE_CATS {
-            let cat = super::super::plan::type_table(w).ok().or_else(|| super::super::sets::norm_cat(w)).unwrap_or(w);
+            let cat = super::super::plan::type_table(w)
+                .ok()
+                .or_else(|| super::super::sets::norm_cat(w))
+                .unwrap_or(w);
             let (table, fields) = layout(cat).unwrap_or_else(|| panic!("{w} is not read back"));
             let ed = crate::editor::Editor::new_in_memory().unwrap();
             let m = &ed.model;
-            assert!(m.sql().prepare(&format!("SELECT * FROM {table}")).is_ok(), "{table}");
+            assert!(
+                m.sql().prepare(&format!("SELECT * FROM {table}")).is_ok(),
+                "{table}"
+            );
             for (arg, at) in fields {
                 let sql = match at {
                     Value(c) => format!("SELECT {c} FROM {table}"),
@@ -622,7 +859,11 @@ mod tests {
                     Holes(t, key) => format!("SELECT ring, {key} FROM {t}"),
                 };
                 // a host has no name of its own: its record reads the reference alone
-                let sql = if matches!(at, Ref("wall" | "floor" | "ceiling", ..)) { sql.replace(", t.name", "") } else { sql };
+                let sql = if matches!(at, Ref("wall" | "floor" | "ceiling", ..)) {
+                    sql.replace(", t.name", "")
+                } else {
+                    sql
+                };
                 assert!(m.sql().prepare(&sql).is_ok(), "{w}.{arg}: {sql}");
             }
         }

@@ -187,7 +187,12 @@ pub fn run_project(project: Option<&Path>, out: Option<&Path>, req: &Request) ->
     run_project_with(project, out, req, Extras::default())
 }
 
-pub fn run_project_with(project: Option<&Path>, out: Option<&Path>, req: &Request, extras: Extras) -> Report {
+pub fn run_project_with(
+    project: Option<&Path>,
+    out: Option<&Path>,
+    req: &Request,
+    extras: Extras,
+) -> Report {
     run_project_cap(project, out, req, extras, None)
 }
 
@@ -239,12 +244,18 @@ fn open(project: Option<&Path>) -> Result<Editor, String> {
                 .map_or(0, |d| d.as_nanos())
         ));
         if !src.is_file() {
-            return Err(format!("no project file {}: check the path (ddc new makes a project)", src.display()));
+            return Err(format!(
+                "no project file {}: check the path (ddc new makes a project)",
+                src.display()
+            ));
         }
         std::fs::copy(src, &copy).map_err(|e| format!("{}: {e}", src.display()))?;
         ed.open_project(&copy).map_err(|e| {
             let _ = std::fs::remove_file(&copy);
-            format!("{}: {e}; open a backup or another .ddc project (ddc info checks a file)", src.display())
+            format!(
+                "{}: {e}; open a backup or another .ddc project (ddc info checks a file)",
+                src.display()
+            )
         })?;
     }
     Ok(ed)
@@ -307,7 +318,10 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
     let cfg = SessionCfg {
         provider: req.provider.clone(),
         // no snapshots are allowed here: the model is not offered a picture tool the gate refuses
-        profile: Profile { images: false, ..req.profile.clone() },
+        profile: Profile {
+            images: false,
+            ..req.profile.clone()
+        },
         limits: limits.clone(),
         session: format!("cli-{}", ddc_model::process_id()),
         allow_snapshots: Arc::new(AtomicBool::new(false)),
@@ -331,7 +345,9 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
     }
     s.set_limits(limits, reach);
     s.set_run(req.apply, run_end::own_last(&ed.model));
-    let ask = extras.ask_level.unwrap_or_else(|| crate::ai::ask_level::resolve(Default::default(), &ed.model));
+    let ask = extras
+        .ask_level
+        .unwrap_or_else(|| crate::ai::ask_level::resolve(Default::default(), &ed.model));
     s.set_ask_level(ask);
     r.ask_level = ask;
     let undo_at = std::cell::Cell::new(None::<i64>);
@@ -371,7 +387,9 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
             *failed_at.borrow_mut() = Some(e.to_string());
             break;
         }
-        let goes_on = limit_hit.get().is_some_and(|w| matches!(w, "steps" | "tool_calls" | "tokens" | "wall"));
+        let goes_on = limit_hit
+            .get()
+            .is_some_and(|w| matches!(w, "steps" | "tool_calls" | "tokens" | "wall"));
         if !goes_on || left == 0 || failed_at.borrow().is_some() {
             break;
         }
@@ -398,7 +416,13 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
     }
     r.waits = crate::ai::ask_level::plan_waits(&s, ed, r.ask_level);
     // a plan a limit cut short is not applied unless asked for: it may lack parts
-    if req.apply && failed.is_none() && !over && !r.items.is_empty() && r.limit.is_some() && !req.apply_partial {
+    if req.apply
+        && failed.is_none()
+        && !over
+        && !r.items.is_empty()
+        && r.limit.is_some()
+        && !req.apply_partial
+    {
         r.held_partial = true;
     } else if req.apply && failed.is_none() && !over && !r.items.is_empty() {
         if ready_to_apply(&mut s, ed, req.turn_timeout, req.allow_large) {
@@ -418,7 +442,10 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
     }
     // an incomplete or failed run takes nothing back and loads no family
     let clean = failed.is_none() && !over && limit_end.is_none();
-    if let Some(seq) = undo_at.get().filter(|_| clean && req.apply && r.items.is_empty()) {
+    if let Some(seq) = undo_at
+        .get()
+        .filter(|_| clean && req.apply && r.items.is_empty())
+    {
         match run_end::undo(ed, seq) {
             Ok(l) => r.undone = l,
             Err(e) => failed = Some(format!("undo: {e}")),
@@ -433,7 +460,12 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
         }
         r.drafts.push(d);
     }
-    r.result = result_lines(&r, failed.as_deref(), undo_at.get().is_some(), &deletes.lines(&ed.model));
+    r.result = result_lines(
+        &r,
+        failed.as_deref(),
+        undo_at.get().is_some(),
+        &deletes.lines(&ed.model),
+    );
     let said = std::mem::take(&mut r.answer);
     let mut text = r.result.join("\n");
     if !said.trim().is_empty() {
@@ -456,8 +488,15 @@ fn result_lines(r: &Report, failed: Option<&str>, undo: bool, deleted: &[String]
         out.push(format!("Applied, {} item(s): {titles}", r.items.len()));
         out.extend(deleted.iter().cloned());
     } else if !r.items.is_empty() {
-        let why = if failed.is_some() { "refused" } else { "only planned" };
-        out.push(format!("Not applied ({why}), {} item(s): {titles}", r.items.len()));
+        let why = if failed.is_some() {
+            "refused"
+        } else {
+            "only planned"
+        };
+        out.push(format!(
+            "Not applied ({why}), {} item(s): {titles}",
+            r.items.len()
+        ));
     }
     out.extend(r.undone.iter().cloned());
     if undo && r.undone.is_empty() {
@@ -494,19 +533,39 @@ pub struct ToolReport {
 
 /// One catalog tool, no model and no window: a read answers, a write queues plan items. With
 /// `out` the items are applied to a copy of `project` as one undo step and saved there.
-pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &serde_json::Value) -> ToolReport {
+pub fn call_tool(
+    project: Option<&Path>,
+    out: Option<&Path>,
+    name: &str,
+    args: &serde_json::Value,
+) -> ToolReport {
     tool_attached(project, out, &[], name, args)
 }
 
 /// A tool call with files attached as the chat would: ids 1..n in order, all shared.
-pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::path::PathBuf], name: &str, args: &serde_json::Value) -> ToolReport {
-    let fail = |e: String| ToolReport { text: e, is_error: true, ..ToolReport::default() };
+pub fn tool_attached(
+    project: Option<&Path>,
+    out: Option<&Path>,
+    attach: &[std::path::PathBuf],
+    name: &str,
+    args: &serde_json::Value,
+) -> ToolReport {
+    let fail = |e: String| ToolReport {
+        text: e,
+        is_error: true,
+        ..ToolReport::default()
+    };
     let (mut ed, mut run, base) = match tool_run(project, attach) {
         Ok(t) => t,
         Err(e) => return fail(e),
     };
     let o = run.call(name, args);
-    let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items(), saved: false };
+    let mut r = ToolReport {
+        text: o.text,
+        is_error: o.is_error,
+        items: run.items(),
+        saved: false,
+    };
     let ask = run.take_history_ask().filter(|_| !r.is_error);
     if let Some(ask) = ask {
         use crate::ai::history;
@@ -520,7 +579,9 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
             }
             Some(out) => {
                 let done = history::undo_on_model(&mut ed, &ask).and_then(|lines| {
-                    ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display())).map(|_| lines)
+                    ed.save_project_as(out)
+                        .map_err(|e| format!("{}: {e:?}", out.display()))
+                        .map(|_| lines)
                 });
                 match done {
                     Ok(lines) => {
@@ -550,7 +611,10 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
         }
     } else if let (Some(out), false, false) = (out, r.is_error, run.placed().is_empty()) {
         // a placed picture is stored in the project like any placed drawing
-        match store_placed(&mut ed, &run.placed()).and_then(|()| ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))) {
+        match store_placed(&mut ed, &run.placed()).and_then(|()| {
+            ed.save_project_as(out)
+                .map_err(|e| format!("{}: {e:?}", out.display()))
+        }) {
             Ok(()) => r.saved = true,
             Err(e) => {
                 r.text = e;
@@ -564,11 +628,22 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
 }
 
 /// The project copy and the session a tool call runs in; the file `base` is the session's copy.
-fn tool_run(project: Option<&Path>, attach: &[std::path::PathBuf]) -> Result<(Editor, crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
+fn tool_run(
+    project: Option<&Path>,
+    attach: &[std::path::PathBuf],
+) -> Result<
+    (
+        Editor,
+        crate::ai::session::pure_exec::PureRun,
+        std::path::PathBuf,
+    ),
+    String,
+> {
     let ed = open(project)?;
     let mut files = vec![];
     for (i, p) in attach.iter().enumerate() {
-        let d = crate::ai::attach::load(p, i as u32 + 1).map_err(|e| format!("{}: {e}", p.display()))?;
+        let d = crate::ai::attach::load(p, i as u32 + 1)
+            .map_err(|e| format!("{}: {e}", p.display()))?;
         files.push(Arc::new(d));
     }
     let (run, base) = session_on(&ed, files)?;
@@ -576,11 +651,16 @@ fn tool_run(project: Option<&Path>, attach: &[std::path::PathBuf]) -> Result<(Ed
 }
 
 /// A tool session on a snapshot of `ed` with `files` attached; the file is the session's copy, removed by the caller.
-fn session_on(ed: &Editor, files: Vec<Arc<crate::ai::attach::AttachData>>) -> Result<(crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
+fn session_on(
+    ed: &Editor,
+    files: Vec<Arc<crate::ai::attach::AttachData>>,
+) -> Result<(crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
     use crate::ai::session::pure_exec::PureRun;
     let base = ddc_model::temp_dir().join(format!("ddc_tool_{}.ddc", ddc_model::process_id()));
     let _ = std::fs::remove_file(&base);
-    ed.model.snapshot_to(&base).map_err(|e| format!("snapshot: {e}"))?;
+    ed.model
+        .snapshot_to(&base)
+        .map_err(|e| format!("snapshot: {e}"))?;
     let cfg = SessionCfg {
         provider: ddc_ai::fake::ScriptedProvider::new(vec![]),
         profile: ddc_ai::fake::profile(),
@@ -608,23 +688,42 @@ fn session_on(ed: &Editor, files: Vec<Arc<crate::ai::attach::AttachData>>) -> Re
 }
 
 /// The pictures `place_underlay` put under the plan, stored in the project beside the drawings it holds.
-fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed>]) -> Result<(), String> {
+fn store_placed(
+    ed: &mut Editor,
+    placed: &[Arc<crate::ai::place_underlay::Placed>],
+) -> Result<(), String> {
     if placed.is_empty() {
         return Ok(());
     }
     let (mut ds, _) = crate::drawing::Drawings::for_model(&ed.model, 1, Default::default());
     for p in placed {
-        if let Some(k) = ds.list.iter().position(|d| d.name == p.name && d.level == p.level) {
+        if let Some(k) = ds
+            .list
+            .iter()
+            .position(|d| d.name == p.name && d.level == p.level)
+        {
             ds.remove(k);
         }
-        ds.add_underlay(p.underlay.clone(), 1.0, &p.name, None, p.level, crate::drawing::Origin::AsIs, ddc_geom::v2(0.0, 0.0));
+        ds.add_underlay(
+            p.underlay.clone(),
+            1.0,
+            &p.name,
+            None,
+            p.level,
+            crate::drawing::Origin::AsIs,
+            ddc_geom::v2(0.0, 0.0),
+        );
     }
     ds.persist(&mut ed.model).map(|_| ())
 }
 
 /// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
 /// the project saved to `out`.
-fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun, out: &Path) -> Result<(), String> {
+fn apply_and_save(
+    ed: &mut Editor,
+    run: &crate::ai::session::pure_exec::PureRun,
+    out: &Path,
+) -> Result<(), String> {
     let compiled = run.compiled();
     let titles = run.titles().join("; ");
     crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
@@ -641,7 +740,8 @@ fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun,
         ..ddc_model::AuditEntry::default()
     };
     crate::ai::session::audit_write(&ed.model, &e);
-    ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
+    ed.save_project_as(out)
+        .map_err(|e| format!("{}: {e:?}", out.display()))
 }
 
 /// A project kept open between tool calls: what `ddc tool serve` answers MCP clients from.
@@ -656,7 +756,11 @@ pub struct LiveProject {
 impl LiveProject {
     pub fn open(project: Option<&Path>) -> Result<LiveProject, String> {
         let (ed, run, base) = tool_run(project, &[])?;
-        Ok(LiveProject { ed, run: Some(run), base })
+        Ok(LiveProject {
+            ed,
+            run: Some(run),
+            base,
+        })
     }
 
     /// Items queued so far.
@@ -677,7 +781,9 @@ impl LiveProject {
 
     /// Applies the queue to the project and saves it to `out`. False: nothing was queued.
     pub fn finish(mut self, out: &Path) -> Result<bool, String> {
-        let Some(run) = self.run.as_ref() else { return Ok(false) };
+        let Some(run) = self.run.as_ref() else {
+            return Ok(false);
+        };
         if run.items() == 0 {
             return Ok(false);
         }
@@ -709,12 +815,21 @@ pub struct BatchReport {
 /// Tool calls in order on one copy of `project`, one session: a later call sees what an earlier
 /// one queued. With `out` and no failed call the queue is applied as one undo step and saved
 /// there; a failed call leaves the project untouched.
-pub fn run_calls(project: Option<&Path>, out: Option<&Path>, calls: &[(String, serde_json::Value)]) -> BatchReport {
+pub fn run_calls(
+    project: Option<&Path>,
+    out: Option<&Path>,
+    calls: &[(String, serde_json::Value)],
+) -> BatchReport {
     calls_attached(project, out, &[], calls)
 }
 
 /// A batch of calls with files attached as `tool_attached` does.
-pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::path::PathBuf], calls: &[(String, serde_json::Value)]) -> BatchReport {
+pub fn calls_attached(
+    project: Option<&Path>,
+    out: Option<&Path>,
+    attach: &[std::path::PathBuf],
+    calls: &[(String, serde_json::Value)],
+) -> BatchReport {
     let mut rep = BatchReport::default();
     let (mut ed, mut run, base) = match tool_run(project, attach) {
         Ok(t) => t,
@@ -726,10 +841,16 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
     for (name, args) in calls {
         let before = run.items();
         let o = run.call(name, args);
-        let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items().saturating_sub(before), saved: false };
+        let mut r = ToolReport {
+            text: o.text,
+            is_error: o.is_error,
+            items: run.items().saturating_sub(before),
+            saved: false,
+        };
         if run.take_history_ask().is_some() && !r.is_error {
             r.is_error = true;
-            r.text = "history tools take a step back on a file: run them alone, not in a batch".to_string();
+            r.text = "history tools take a step back on a file: run them alone, not in a batch"
+                .to_string();
         }
         rep.calls.push(r);
     }
@@ -738,7 +859,10 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
     match (out, failed) {
         (_, Some(n)) => {
             if out.is_some() {
-                rep.error = Some(format!("call {} failed: nothing was applied or saved", n + 1));
+                rep.error = Some(format!(
+                    "call {} failed: nothing was applied or saved",
+                    n + 1
+                ));
             }
         }
         (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, out) {
@@ -746,7 +870,10 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
             Err(e) => rep.error = Some(e),
         },
         (Some(out), None) if !run.placed().is_empty() => {
-            match store_placed(&mut ed, &run.placed()).and_then(|()| ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))) {
+            match store_placed(&mut ed, &run.placed()).and_then(|()| {
+                ed.save_project_as(out)
+                    .map_err(|e| format!("{}: {e:?}", out.display()))
+            }) {
                 Ok(()) => rep.saved = true,
                 Err(e) => rep.error = Some(e),
             }
@@ -772,9 +899,17 @@ mod tests {
         let bad = dir.join("bad.ddc");
         std::fs::write(&bad, b"this is not a database at all, only some text").unwrap();
         let e = open(Some(&bad)).err().expect("a damaged file is refused");
-        assert!(e.contains("damaged") && e.contains("backup") && !e.contains("Damaged("), "{e}");
-        let e = open(Some(&dir.join("none.ddc"))).err().expect("a missing file is refused");
-        assert!(e.contains("no project file") && !e.contains("os error"), "{e}");
+        assert!(
+            e.contains("damaged") && e.contains("backup") && !e.contains("Damaged("),
+            "{e}"
+        );
+        let e = open(Some(&dir.join("none.ddc")))
+            .err()
+            .expect("a missing file is refused");
+        assert!(
+            e.contains("no project file") && !e.contains("os error"),
+            "{e}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -868,7 +1003,9 @@ mod tests {
         let _ = run(&mut ed, &q);
         let asked = p.requests();
         assert!(!asked.is_empty());
-        assert!(asked.iter().all(|r| r.tools.iter().all(|t| t.name != "view_snapshot")));
+        assert!(asked
+            .iter()
+            .all(|r| r.tools.iter().all(|t| t.name != "view_snapshot")));
     }
 
     #[test]
@@ -877,8 +1014,15 @@ mod tests {
         let before = ops(&ed);
         let r = run(&mut ed, &req(ScriptedProvider::new(long_run(30)), true));
         assert_eq!(r.limit, Some("steps"), "{r:?}");
-        assert!(r.held_partial && r.applied.is_none() && r.failed.is_none(), "{r:?}");
-        assert!(r.items.len() >= 20, "every finished part stays in the plan: {}", r.items.len());
+        assert!(
+            r.held_partial && r.applied.is_none() && r.failed.is_none(),
+            "{r:?}"
+        );
+        assert!(
+            r.items.len() >= 20,
+            "every finished part stays in the plan: {}",
+            r.items.len()
+        );
         assert_eq!(ops(&ed), before);
         let mut ed = editor();
         let mut q = req(ScriptedProvider::new(long_run(30)), true);
@@ -900,18 +1044,34 @@ mod tests {
         let p = ScriptedProvider::new(script);
         let mut ed = editor();
         let r = run(&mut ed, &req(p.clone(), false));
-        assert_eq!((r.limit, r.failed.as_deref()), (Some("steps"), None), "{r:?}");
+        assert_eq!(
+            (r.limit, r.failed.as_deref()),
+            (Some("steps"), None),
+            "{r:?}"
+        );
         assert!(r.blocked.is_empty(), "a refused call blocks nothing: {r:?}");
-        assert!(r.items.len() >= 19 && !r.items.iter().any(|t| t == "Bad"), "{:?}", r.items);
+        assert!(
+            r.items.len() >= 19 && !r.items.iter().any(|t| t == "Bad"),
+            "{:?}",
+            r.items
+        );
         let asked = p.requests();
-        let parts = |i: usize| asked[i].messages.iter().flat_map(|m| m.parts.iter()).collect::<Vec<_>>();
+        let parts = |i: usize| {
+            asked[i]
+                .messages
+                .iter()
+                .flat_map(|m| m.parts.iter())
+                .collect::<Vec<_>>()
+        };
         let last = parts(asked.len() - 1);
         assert!(
             (0..asked.len()).any(|i| parts(i).iter().any(|x| matches!(x, ddc_ai::Part::ToolResult { content, is_error: true, .. } if content.contains("zzz_extra_key")))),
             "the reason of the refusal reaches the model"
         );
         assert!(
-            last.iter().any(|x| matches!(x, ddc_ai::Part::Text(t) if t.starts_with("This is your last step"))),
+            last.iter().any(
+                |x| matches!(x, ddc_ai::Part::Text(t) if t.starts_with("This is your last step"))
+            ),
             "the step limit asks for the final report"
         );
     }
@@ -1015,7 +1175,11 @@ mod tests {
         let args = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]});
         let r = call_tool(None, None, "create_elements", &args);
         assert!(!r.is_error, "{}", r.text);
-        assert_eq!((r.items, r.saved), (1, false), "queued, nothing written without --out");
+        assert_eq!(
+            (r.items, r.saved),
+            (1, false),
+            "queued, nothing written without --out"
+        );
         let out = std::env::temp_dir().join(format!("ddc-tool-out-{}.ddc", std::process::id()));
         let _ = std::fs::remove_file(&out);
         let r = call_tool(None, Some(&out), "create_elements", &args);
@@ -1039,7 +1203,13 @@ mod tests {
         to.finish().unwrap();
         std::fs::write(&pic, &file).unwrap();
         let out = dir.join("out.ddc");
-        let r = tool_attached(None, Some(&out), &[pic.clone()], "place_underlay", &json!({"id": 1, "width_m": 16.0}));
+        let r = tool_attached(
+            None,
+            Some(&out),
+            &[pic.clone()],
+            "place_underlay",
+            &json!({"id": 1, "width_m": 16.0}),
+        );
         assert!(!r.is_error && r.saved, "{}", r.text);
         let ed = open(Some(&out)).unwrap();
         let rows = ed.model.underlays().unwrap();

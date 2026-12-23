@@ -20,7 +20,10 @@ fn planned(r: &mut PureRun, args: &J) -> Result<String, String> {
     match &items[before].op {
         PlanOp::NewType(t) => {
             let sent = lower_op(&items[before].op, None);
-            Ok(format!("{} {} {:?} {:?} {} | {:?}", t.cat, t.name, t.layers, t.shape, t.material, sent))
+            Ok(format!(
+                "{} {} {:?} {:?} {} | {:?}",
+                t.cat, t.name, t.layers, t.shape, t.material, sent
+            ))
         }
         _ => panic!("not the plain op"),
     }
@@ -30,7 +33,8 @@ fn planned(r: &mut PureRun, args: &J) -> Result<String, String> {
 fn version_1_calls_of_create_type_plan_what_they_always_did() {
     let ed = crate::editor::Editor::new_in_memory().unwrap();
     let mut r = PureRun::of_editor(&ed, "create_type_v1");
-    let two = json!([{"material": "Brick", "thickness": 0.2}, {"material": "Wool", "thickness": 0.1}]);
+    let two =
+        json!([{"material": "Brick", "thickness": 0.2}, {"material": "Wool", "thickness": 0.1}]);
     let odd = json!([{"material": "Brick", "thickness": 0.2, "function": "nope"}]);
     let named = json!([{"material": "Brick", "thickness": 0.2, "function": "insulation"}]);
     let calls = [

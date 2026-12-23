@@ -106,7 +106,11 @@ type ShapedAt = (u64, u64, i64, usize);
 /// The shapes built last with the draft, level, cap and elements they were built for.
 #[derive(Default)]
 pub(crate) struct Shapes {
-    last: Option<(ShapedAt, Vec<(ElKey, ddc_model::RowKind)>, preview::PreviewSet)>,
+    last: Option<(
+        ShapedAt,
+        Vec<(ElKey, ddc_model::RowKind)>,
+        preview::PreviewSet,
+    )>,
     pub(crate) built: usize,
 }
 
@@ -224,13 +228,31 @@ impl Core {
 
     /// The shapes of `diff`, at most `cap` of them; built here, never on the UI thread, and once
     /// for the same elements of the same draft.
-    pub(super) fn shapes_of(&mut self, diff: &[plan::ElemDiff], cap: usize) -> Result<preview::PreviewSet, AiError> {
-        let mut elems: Vec<_> = diff.iter().filter(|e| is_element(e)).map(|e| (e.key.clone(), e.kind)).collect();
+    pub(super) fn shapes_of(
+        &mut self,
+        diff: &[plan::ElemDiff],
+        cap: usize,
+    ) -> Result<preview::PreviewSet, AiError> {
+        let mut elems: Vec<_> = diff
+            .iter()
+            .filter(|e| is_element(e))
+            .map(|e| (e.key.clone(), e.kind))
+            .collect();
         if cap >= elems.len() {
             elems.sort_by(|a, b| a.0.cmp(&b.0));
         }
-        let at = (self.ed.model.change_head(), self.copy_head, self.ed.level, cap.min(elems.len()));
-        if let Some(s) = self.shapes.last.as_ref().filter(|s| s.0 == at && s.1 == elems) {
+        let at = (
+            self.ed.model.change_head(),
+            self.copy_head,
+            self.ed.level,
+            cap.min(elems.len()),
+        );
+        if let Some(s) = self
+            .shapes
+            .last
+            .as_ref()
+            .filter(|s| s.0 == at && s.1 == elems)
+        {
             return Ok(s.2.again());
         }
         // the base is read only for what the plan changes or deletes: a plan that only creates

@@ -36,7 +36,11 @@ fn numbers(v: &J) -> Option<Vec<f64>> {
 pub(crate) fn word_of<'a>(s: &str, words: &[&'a str], near: &[(&str, &'a str)]) -> Option<&'a str> {
     let s = s.trim().to_lowercase().replace(['_', '-'], " ");
     let s = s.strip_suffix(" roof").unwrap_or(s.as_str());
-    words.iter().copied().find(|w| *w == s).or_else(|| near.iter().find(|n| n.0 == s).map(|n| n.1))
+    words
+        .iter()
+        .copied()
+        .find(|w| *w == s)
+        .or_else(|| near.iter().find(|n| n.0 == s).map(|n| n.1))
 }
 
 pub(super) fn pair(v: &J) -> Option<P2> {
@@ -64,8 +68,14 @@ pub(super) fn flag(a: &J, k: &str, default: bool) -> Result<bool, String> {
 fn count(a: &J) -> Result<usize, String> {
     match a["count"].as_u64() {
         Some(n) if (2..=max_copies() as u64 + 1).contains(&n) => Ok(n as usize),
-        Some(n) if n > max_copies() as u64 + 1 => Err(bad("count", &ddc_ai::limits::COPIES.refusal(format!("{} copies", n - 1)))),
-        _ => Err(bad("count", &format!("needs a whole number 2..={}", max_copies() + 1))),
+        Some(n) if n > max_copies() as u64 + 1 => Err(bad(
+            "count",
+            &ddc_ai::limits::COPIES.refusal(format!("{} copies", n - 1)),
+        )),
+        _ => Err(bad(
+            "count",
+            &format!("needs a whole number 2..={}", max_copies() + 1),
+        )),
     }
 }
 
@@ -120,15 +130,27 @@ pub(super) fn level_arg(c: &Core, a: &J, k: &str) -> Result<i64, String> {
     let all = levels(&c.ed.model).map_err(|e| e.to_string())?;
     if let Some(n) = a[k].as_i64() {
         return all.iter().find(|l| l.0 == n).map(|l| l.0).ok_or_else(|| {
-            CmdError::wire(ErrorCode::NotFound, format!("no level {n}; list_levels shows them"))
+            CmdError::wire(
+                ErrorCode::NotFound,
+                format!("no level {n}; list_levels shows them"),
+            )
         });
     }
-    let s = a[k].as_str().map(str::trim).ok_or_else(|| bad(k, "needs a level id, level:ID or a name"))?;
+    let s = a[k]
+        .as_str()
+        .map(str::trim)
+        .ok_or_else(|| bad(k, "needs a level id, level:ID or a name"))?;
     let id = match s.strip_prefix("level:") {
-        Some(n) => n.trim().parse::<i64>().ok().filter(|id| all.iter().any(|l| l.0 == *id)),
+        Some(n) => n
+            .trim()
+            .parse::<i64>()
+            .ok()
+            .filter(|id| all.iter().any(|l| l.0 == *id)),
         // a name first; a bare number that names no level is its id, as list_levels shows it
         None => all.iter().find(|l| l.1 == s).map(|l| l.0).or_else(|| {
-            s.parse::<i64>().ok().filter(|id| all.iter().any(|l| l.0 == *id))
+            s.parse::<i64>()
+                .ok()
+                .filter(|id| all.iter().any(|l| l.0 == *id))
         }),
     };
     id.ok_or_else(|| {
@@ -159,7 +181,10 @@ pub fn flip_openings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
 /// `distribute_openings`: copies of a door or window along its wall at equal spacing between
 /// the end margins, or at a fixed spacing; the Distribute tool's step with its defaults.
 pub fn distribute_openings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let r = a["opening"].as_str().map(str::trim).ok_or_else(|| bad("opening", "needs a door or window, door:5"))?;
+    let r = a["opening"]
+        .as_str()
+        .map(str::trim)
+        .ok_or_else(|| bad("opening", "needs a door or window, door:5"))?;
     let (cat, opening) = super::qspatial::parse_ref(r).map_err(|e| bad("opening", &e))?;
     if !matches!(cat, "door" | "window" | "opening") {
         return Err(bad("opening", "needs a door or window, door:5"));
@@ -170,17 +195,31 @@ pub fn distribute_openings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
     };
     let margin = match &a["margin"] {
         J::Null => 0.6,
-        v => finite(v).filter(|x| *x >= 0.0).ok_or_else(|| bad("margin", "metres, 0 or more"))?,
+        v => finite(v)
+            .filter(|x| *x >= 0.0)
+            .ok_or_else(|| bad("margin", "metres, 0 or more"))?,
     };
     let mode = match &a["spacing"] {
         J::Null => ddc_model::DistMode::Equal { margin },
         v => {
-            let step = finite(v).filter(|x| *x > 0.0).ok_or_else(|| bad("spacing", "metres above 0"))?;
+            let step = finite(v)
+                .filter(|x| *x > 0.0)
+                .ok_or_else(|| bad("spacing", "metres above 0"))?;
             ddc_model::DistMode::Step { margin, step }
         }
     };
     let link = flag(a, "linked", true)?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::Distribute { opening, n, mode, link }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::Distribute {
+            opening,
+            n,
+            mode,
+            link,
+        }),
+    )
 }
 
 pub fn join_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -198,14 +237,25 @@ pub fn repeat_storey(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     let count = a["count"]
         .as_u64()
         .filter(|n| (1..=MAX_REPEAT).contains(n))
-        .ok_or_else(|| bad("count", &format!("needs a whole number from 1 to {MAX_REPEAT}")))? as usize;
+        .ok_or_else(|| {
+            bad(
+                "count",
+                &format!("needs a whole number from 1 to {MAX_REPEAT}"),
+            )
+        })? as usize;
     let step = number(a, "step", "metres")?;
     if !step.is_finite() || step.abs() < 0.01 || step.abs() > 100.0 {
-        return Err(bad("step", "needs the storey height in metres, 0.01 to 100 in size"));
+        return Err(bad(
+            "step",
+            "needs the storey height in metres, 0.01 to 100 in size",
+        ));
     }
     let name = name_arg(a, "name")?.unwrap_or_else(|| "Storey {n}".to_string());
     if !name.contains("{n}") {
-        return Err(bad("name", "needs {n}, the storey number, so every level gets its own name"));
+        return Err(bad(
+            "name",
+            "needs {n}, the storey number, so every level gets its own name",
+        ));
     }
     let all = levels(&c.ed.model).map_err(|e| e.to_string())?;
     for k in 1..=count {
@@ -241,7 +291,12 @@ pub fn create_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     if all.iter().any(|l| l.1 == name) {
         return Err(bad("name", "a level of that name exists already"));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::AddLevel { name, elevation }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::AddLevel { name, elevation }),
+    )
 }
 
 pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -256,10 +311,23 @@ pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     }
     let said = format!(
         "level:{id} gets{}{} on Apply; a level is not an element, so changes counts it as 0",
-        name.as_ref().map(|n| format!(" name {}", super::fmt::text(n))).unwrap_or_default(),
-        elevation.map(|z| format!(" elevation {z} m")).unwrap_or_default()
+        name.as_ref()
+            .map(|n| format!(" name {}", super::fmt::text(n)))
+            .unwrap_or_default(),
+        elevation
+            .map(|z| format!(" elevation {z} m"))
+            .unwrap_or_default()
     );
-    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::EditLevel { id, name, elevation }))?;
+    let mut done = add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::EditLevel {
+            id,
+            name,
+            elevation,
+        }),
+    )?;
     done.reply.text = with_field(&done.reply.text, "level", &said);
     Ok(done)
 }
@@ -273,7 +341,10 @@ pub fn set_georef(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     };
     let text = |k: &str| match &a[k] {
         J::Null => Ok(None),
-        v => v.as_str().map(|t| Some(t.trim().to_string())).ok_or_else(|| bad(k, "needs text")),
+        v => v
+            .as_str()
+            .map(|t| Some(t.trim().to_string()))
+            .ok_or_else(|| bad(k, "needs text")),
     };
     let edit = ddc_model::GeoEdit {
         eastings: num("eastings", "metres")?,
@@ -288,7 +359,10 @@ pub fn set_georef(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let cur = c.ed.model.site().map_err(|e| e.to_string())?;
     let new = edit.checked(&cur).map_err(|e| bad("crs", &e.to_string()))?;
     if new == cur {
-        return Err(bad("eastings", "give a value that differs from the stored georeference"));
+        return Err(bad(
+            "eastings",
+            "give a value that differs from the stored georeference",
+        ));
     }
     add_op(c, a, cx, PlanOp::Tool(ToolAct::Georef(edit)))
 }
@@ -296,12 +370,20 @@ pub fn set_georef(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
 /// `set_project_units`: the project length unit through `set_project_length_unit`, the setter
 /// the Project information window calls too. The metre is stored as no unit.
 pub fn set_project_units(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let u = a["length_unit"].as_str().map(str::trim).ok_or_else(|| bad("length_unit", "needs m, mm, cm, ft or in"))?;
+    let u = a["length_unit"]
+        .as_str()
+        .map(str::trim)
+        .ok_or_else(|| bad("length_unit", "needs m, mm, cm, ft or in"))?;
     if !ddc_model::LENGTH_UNITS.contains(&u) {
         return Err(bad("length_unit", "needs m, mm, cm, ft or in"));
     }
     let unit = (u != "m").then(|| u.to_string());
-    if unit == c.ed.model.project_length_unit().map_err(|e| e.to_string())? {
+    if unit
+        == c.ed
+            .model
+            .project_length_unit()
+            .map_err(|e| e.to_string())?
+    {
         return Err(bad("length_unit", "the project already has this unit"));
     }
     add_op(c, a, cx, PlanOp::Tool(ToolAct::LengthUnit(unit)))
@@ -310,9 +392,18 @@ pub fn set_project_units(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, S
 /// `set_display_units`: metric or imperial as a project field the sheets, exports and the
 /// command line read; the editor follows it when the plan is applied.
 pub fn set_display_units(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let u = a["units"].as_str().map(str::trim).filter(|u| ["metric", "imperial"].contains(u));
+    let u = a["units"]
+        .as_str()
+        .map(str::trim)
+        .filter(|u| ["metric", "imperial"].contains(u));
     let u = u.ok_or_else(|| bad("units", "needs metric or imperial"))?;
-    if c.ed.model.display_units().map_err(|e| e.to_string())?.as_deref() == Some(u) {
+    if c.ed
+        .model
+        .display_units()
+        .map_err(|e| e.to_string())?
+        .as_deref()
+        == Some(u)
+    {
         return Err(bad("units", "the project already has these display units"));
     }
     add_op(c, a, cx, PlanOp::Tool(ToolAct::DisplayUnits(u.to_string())))
@@ -322,13 +413,19 @@ pub fn set_display_units(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, S
 pub fn insert_mep_fitting(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     use crate::fitting_insert::{other_dns, Kind};
     use ddc_geom::mep::{Domain, Shape};
-    let r = a["run"].as_str().map(str::trim).ok_or_else(|| bad("run", "needs mep:ID"))?;
+    let r = a["run"]
+        .as_str()
+        .map(str::trim)
+        .ok_or_else(|| bad("run", "needs mep:ID"))?;
     let run = match super::qspatial::parse_ref(r) {
         Ok(("mep", id)) => id,
         _ => return Err(bad("run", "needs mep:ID")),
     };
     let s = c.ed.model.mep_run(run).map_err(|_| {
-        CmdError::wire(ErrorCode::NotFound, format!("no run mep:{run}; query_elements category mep lists them"))
+        CmdError::wire(
+            ErrorCode::NotFound,
+            format!("no run mep:{run}; query_elements category mep lists them"),
+        )
     })?;
     let kind = match a["kind"].as_str() {
         Some("transition") => Kind::Transition,
@@ -342,17 +439,32 @@ pub fn insert_mep_fitting(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     };
     let on = match &a["capped"] {
         J::Null => None,
-        v => Some(v.as_bool().ok_or_else(|| bad("capped", "needs true or false"))?),
+        v => Some(
+            v.as_bool()
+                .ok_or_else(|| bad("capped", "needs true or false"))?,
+        ),
     };
     let (mut at, mut dn, mut w, mut h) = (0.0, None, 0.0, 0.0);
     if kind == Kind::Transition {
         at = number(a, "at", "metres from the run start")?;
         if s.section.domain == Domain::Pipe {
             let dns = other_dns(&s);
-            let d = a["dn"].as_u64().map(|d| d as u32).filter(|d| dns.contains(d));
-            dn = Some(d.ok_or_else(|| bad("dn", &format!("needs another catalog DN of this pipe, one of {dns:?}")))?);
+            let d = a["dn"]
+                .as_u64()
+                .map(|d| d as u32)
+                .filter(|d| dns.contains(d));
+            dn = Some(d.ok_or_else(|| {
+                bad(
+                    "dn",
+                    &format!("needs another catalog DN of this pipe, one of {dns:?}"),
+                )
+            })?);
         } else {
-            let why = if matches!(s.section.shape, Shape::Round { .. }) { "metres, the new diameter" } else { "metres" };
+            let why = if matches!(s.section.shape, Shape::Round { .. }) {
+                "metres, the new diameter"
+            } else {
+                "metres"
+            };
             w = number(a, "width", why)?;
             h = match s.section.shape {
                 Shape::Round { .. } => w,
@@ -363,42 +475,74 @@ pub fn insert_mep_fitting(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
             }
         }
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::MepFitting { run, kind, at, dn, w, h, end, on }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::MepFitting {
+            run,
+            kind,
+            at,
+            dn,
+            w,
+            h,
+            end,
+            on,
+        }),
+    )
 }
 
 /// `edit_circuit`: circuit properties as the circuits window edits them; a value left out stays.
 pub fn edit_circuit(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let p = a["panel"].as_str().map(str::trim).ok_or_else(|| bad("panel", "needs comp:ID"))?;
+    let p = a["panel"]
+        .as_str()
+        .map(str::trim)
+        .ok_or_else(|| bad("panel", "needs comp:ID"))?;
     let panel = match super::qspatial::parse_ref(p) {
         Ok(("comp", id)) => id,
         _ => return Err(bad("panel", "needs comp:ID")),
     };
-    let n = a["number"].as_u64().ok_or_else(|| bad("number", "needs the circuit number of panel_schedule"))?;
-    let id = c
-        .ed
-        .model
-        .circuits(Some(panel))
-        .map_err(|e| e.to_string())?
-        .into_iter()
-        .find(|k| k.spec.number as u64 == n)
-        .map(|k| k.id)
-        .ok_or_else(|| CmdError::wire(ErrorCode::NotFound, format!("comp:{panel} has no circuit {n}; panel_schedule lists them")))?;
+    let n = a["number"]
+        .as_u64()
+        .ok_or_else(|| bad("number", "needs the circuit number of panel_schedule"))?;
+    let id =
+        c.ed.model
+            .circuits(Some(panel))
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .find(|k| k.spec.number as u64 == n)
+            .map(|k| k.id)
+            .ok_or_else(|| {
+                CmdError::wire(
+                    ErrorCode::NotFound,
+                    format!("comp:{panel} has no circuit {n}; panel_schedule lists them"),
+                )
+            })?;
     let num = |k: &str, unit: &str| match &a[k] {
         J::Null => Ok(None),
         _ => number(a, k, unit).map(Some),
     };
     let whole = |k: &str| match &a[k] {
         J::Null => Ok(None),
-        v => v.as_u64().map(|v| Some(v as u32)).ok_or_else(|| bad(k, "needs a whole number")),
+        v => v
+            .as_u64()
+            .map(|v| Some(v as u32))
+            .ok_or_else(|| bad(k, "needs a whole number")),
     };
     let text = |k: &str| match &a[k] {
         J::Null => Ok(None),
-        v => v.as_str().map(|t| Some(t.trim().to_string())).ok_or_else(|| bad(k, "needs text")),
+        v => v
+            .as_str()
+            .map(|t| Some(t.trim().to_string()))
+            .ok_or_else(|| bad(k, "needs text")),
     };
     let mut loads = vec![];
     for (k, v) in a["loads"].as_array().into_iter().flatten().enumerate() {
-        let dev = v["device"].as_u64().ok_or_else(|| bad(&format!("loads.{k}.device"), "needs the device index"))?;
-        let w = finite(&v["load_w"]).ok_or_else(|| bad(&format!("loads.{k}.load_w"), "needs watts"))?;
+        let dev = v["device"]
+            .as_u64()
+            .ok_or_else(|| bad(&format!("loads.{k}.device"), "needs the device index"))?;
+        let w =
+            finite(&v["load_w"]).ok_or_else(|| bad(&format!("loads.{k}.load_w"), "needs watts"))?;
         loads.push((dev as usize, w));
     }
     let change = crate::circuit_edit::Change {
@@ -423,19 +567,35 @@ pub fn edit_circuit(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
 pub fn set_value_source(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if !a["refs"].is_null() {
         if a["lock"].as_bool().is_none() {
-            return Err(bad("refs", "goes with lock true or false; a source takes one ref"));
+            return Err(bad(
+                "refs",
+                "goes with lock true or false; a source takes one ref",
+            ));
         }
         return super::cover_cmds::lock_param(c, a, cx);
     }
-    let r = a["ref"].as_str().map(str::trim).ok_or_else(|| bad("ref", "needs table:id, wall:5"))?;
+    let r = a["ref"]
+        .as_str()
+        .map(str::trim)
+        .ok_or_else(|| bad("ref", "needs table:id, wall:5"))?;
     let (table, id) = super::qspatial::parse_ref(r).map_err(|e| bad("ref", &e))?;
     let name = name_arg(a, "name")?.ok_or_else(|| bad("name", "needs the value name"))?;
     if let Some(on) = a.get("lock").filter(|v| !v.is_null()) {
         let on = on.as_bool().ok_or_else(|| bad("lock", "true or false"))?;
-        let act = ToolAct::ParamLock { table: table.to_string(), id, name, on };
+        let act = ToolAct::ParamLock {
+            table: table.to_string(),
+            id,
+            name,
+            on,
+        };
         return add_op(c, a, cx, PlanOp::Tool(act));
     }
-    let text = |k: &str| a[k].as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+    let text = |k: &str| {
+        a[k].as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    };
     let src = if flag(a, "clear", false)? {
         None
     } else {
@@ -449,21 +609,35 @@ pub fn set_value_source(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
         s.check().map_err(|e| bad("source", &e))?;
         Some(s)
     };
-    let act = ToolAct::SetValueSource { table: table.to_string(), id, name, src };
+    let act = ToolAct::SetValueSource {
+        table: table.to_string(),
+        id,
+        name,
+        src,
+    };
     add_op(c, a, cx, PlanOp::Tool(act))
 }
 
 pub fn delete_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let id = level_arg(c, a, "level")?;
-    let name = levels(&c.ed.model).ok().and_then(|l| l.into_iter().find(|l| l.0 == id)).map_or_else(|| id.to_string(), |l| l.1);
+    let name = levels(&c.ed.model)
+        .ok()
+        .and_then(|l| l.into_iter().find(|l| l.0 == id))
+        .map_or_else(|| id.to_string(), |l| l.1);
     // the last level cannot go whatever it holds: moving its elements elsewhere would not help, so that refusal comes first
     let last = levels(&c.ed.model).is_ok_and(|l| l.len() <= 1);
     let held: Vec<String> =
-        c.ed.model.level_contents(id).unwrap_or_default().into_iter().map(|(t, i)| format!("{}:{i}", cat_of_table(t))).collect();
+        c.ed.model
+            .level_contents(id)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(t, i)| format!("{}:{i}", cat_of_table(t)))
+            .collect();
     if !last && !held.is_empty() {
         return Err(held_refusal(&name, &held));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::DeleteLevel { id })).map_err(|e| still_held(&name, &e).unwrap_or(e))
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::DeleteLevel { id }))
+        .map_err(|e| still_held(&name, &e).unwrap_or(e))
 }
 
 /// Most references a refused level deletion lists.
@@ -483,8 +657,17 @@ fn still_held(level: &str, e: &str) -> Option<String> {
 
 fn held_refusal(level: &str, refs: &[String]) -> String {
     let more = refs.len().saturating_sub(HELD_SHOWN);
-    let shown = refs.iter().take(HELD_SHOWN).cloned().collect::<Vec<_>>().join(", ");
-    let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+    let shown = refs
+        .iter()
+        .take(HELD_SHOWN)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(", ");
+    let more = if more > 0 {
+        format!(" and {more} more")
+    } else {
+        String::new()
+    };
     CmdError::wire(
         ErrorCode::InvalidArgs,
         format!(
@@ -501,8 +684,16 @@ fn held_refusal(level: &str, refs: &[String]) -> String {
 pub(super) fn storey_height(c: &Core, level: i64) -> Result<f64, String> {
     let all = levels(&c.ed.model).map_err(|e| e.to_string())?;
     let z = all.iter().find(|l| l.0 == level).map_or(0.0, |l| l.2);
-    let next = all.iter().map(|l| l.2).filter(|&e| e > z + 1e-6).fold(f64::INFINITY, f64::min);
-    Ok(if next.is_finite() { next - z } else { c.ed.height })
+    let next = all
+        .iter()
+        .map(|l| l.2)
+        .filter(|&e| e > z + 1e-6)
+        .fold(f64::INFINITY, f64::min);
+    Ok(if next.is_finite() {
+        next - z
+    } else {
+        c.ed.height
+    })
 }
 
 pub fn place_rooms(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -516,7 +707,17 @@ pub fn place_rooms(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     }
     let name = name_arg(a, "name")?.unwrap_or_default();
     let kind = super::gen_import::kind_arg(a, "kind")?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::PlaceRooms { level, height, name, kind }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::PlaceRooms {
+            level,
+            height,
+            name,
+            kind,
+        }),
+    )
 }
 
 /// Heating and cooling loads of the listed rooms, or of every room, as room parameters.
@@ -524,10 +725,20 @@ pub fn room_loads(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let rooms = match &a["rooms"] {
         J::Null => None,
         v => {
-            let ids: Option<Vec<i64>> = v.as_array().and_then(|r| r.iter().map(|x| x.as_i64()).collect());
-            let ids = ids.filter(|r| !r.is_empty()).ok_or_else(|| bad("rooms", "needs room ids"))?;
+            let ids: Option<Vec<i64>> = v
+                .as_array()
+                .and_then(|r| r.iter().map(|x| x.as_i64()).collect());
+            let ids = ids
+                .filter(|r| !r.is_empty())
+                .ok_or_else(|| bad("rooms", "needs room ids"))?;
             for id in &ids {
-                let n: i64 = c.ed.model.sql().query_row("SELECT COUNT(*) FROM room WHERE id = ?1", [id], |r| r.get(0)).unwrap_or(0);
+                let n: i64 =
+                    c.ed.model
+                        .sql()
+                        .query_row("SELECT COUNT(*) FROM room WHERE id = ?1", [id], |r| {
+                            r.get(0)
+                        })
+                        .unwrap_or(0);
                 if n == 0 {
                     return Err(bad("rooms", &format!("no room {id}")));
                 }
@@ -536,13 +747,19 @@ pub fn room_loads(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         }
     };
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::RoomLoads { rooms }))?;
-    done.reply.text = super::review_reply::with_field(&done.reply.text, &super::review_reply::fresh());
+    done.reply.text =
+        super::review_reply::with_field(&done.reply.text, &super::review_reply::fresh());
     Ok(done)
 }
 
 pub fn place_footings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let level = level_arg(c, a, "level")?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::FootingsUnderColumns { level }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::FootingsUnderColumns { level }),
+    )
 }
 
 /// Plans dimensioned and tagged as the Annotate tab's Auto dimensions and Tag all do: the same
@@ -554,12 +771,17 @@ pub fn annotate_plans(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
             let walls = |lv: i64| {
                 c.ed.model
                     .sql()
-                    .query_row("SELECT count(*) FROM wall WHERE level=?1", [lv], |r| r.get::<_, i64>(0))
+                    .query_row("SELECT count(*) FROM wall WHERE level=?1", [lv], |r| {
+                        r.get::<_, i64>(0)
+                    })
                     .unwrap_or(0)
             };
             // a frame-only level has grid axes to dimension
             let axes = |lv: i64| c.ed.model.plan_grid_axes(lv).is_ok_and(|g| !g.is_empty());
-            all.into_iter().map(|l| l.0).filter(|lv| walls(*lv) > 0 || axes(*lv)).collect()
+            all.into_iter()
+                .map(|l| l.0)
+                .filter(|lv| walls(*lv) > 0 || axes(*lv))
+                .collect()
         }
         J::Array(v) => {
             let mut out = vec![];
@@ -574,7 +796,10 @@ pub fn annotate_plans(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         _ => return Err(bad("levels", "needs a list of level:ID or names")),
     };
     if levels.is_empty() {
-        return Err(bad("levels", "no level has walls or grid axes to dimension or tag"));
+        return Err(bad(
+            "levels",
+            "no level has walls or grid axes to dimension or tag",
+        ));
     }
     let flag = |k: &str, default: bool| match &a[k] {
         J::Null => Ok(default),
@@ -606,13 +831,31 @@ pub fn annotate_plans(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     if !dims && cats.is_empty() {
         return Err(bad("tags", "nothing asked: give tags or dimensions"));
     }
-    let openings = cats.iter().any(|c| matches!(c, TagCat::Door | TagCat::Window));
-    let number = flag("number", false)?.then(|| crate::sheet_view::mark_prefix(crate::doc_lang::doc_lang(&c.ed.model)));
+    let openings = cats
+        .iter()
+        .any(|c| matches!(c, TagCat::Door | TagCat::Window));
+    let number = flag("number", false)?
+        .then(|| crate::sheet_view::mark_prefix(crate::doc_lang::doc_lang(&c.ed.model)));
     let on = levels.clone();
-    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Annotate { levels, dims, cats, leader, number }))?;
+    let mut done = add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::Annotate {
+            levels,
+            dims,
+            cats,
+            leader,
+            number,
+        }),
+    )?;
     let m = &c.ed.model;
     // a tag of a door without a mark prints a question mark: the caller is told what helps
-    let blank = if openings { m.unmarked_openings(&on).unwrap_or(0) } else { 0 };
+    let blank = if openings {
+        m.unmarked_openings(&on).unwrap_or(0)
+    } else {
+        0
+    };
     if blank > 0 {
         let note = format!("{blank} doors and windows have no mark, their tags print ?; number: true gives them one");
         super::sheet_tools::with_json(&mut done, "unmarked", &J::from(note));
@@ -658,12 +901,24 @@ fn terrain_points(a: &J, boundary: &[P2]) -> Result<Vec<(f64, f64, f64)>, String
         });
         return match pts {
             Some(p) if (3..=max_terrain_points()).contains(&p.len()) => Ok(p),
-            Some(p) if p.len() > max_terrain_points() => Err(bad("points", &ddc_ai::limits::TERRAIN_POINTS.refusal(format!("{} points", p.len())))),
-            _ => Err(bad("points", &format!("needs 3..={} [x, y, z] points in metres", max_terrain_points()))),
+            Some(p) if p.len() > max_terrain_points() => Err(bad(
+                "points",
+                &ddc_ai::limits::TERRAIN_POINTS.refusal(format!("{} points", p.len())),
+            )),
+            _ => Err(bad(
+                "points",
+                &format!(
+                    "needs 3..={} [x, y, z] points in metres",
+                    max_terrain_points()
+                ),
+            )),
         };
     }
     if boundary.is_empty() {
-        return Err(bad("points", "give survey points, or a boundary with z and an optional slope"));
+        return Err(bad(
+            "points",
+            "give survey points, or a boundary with z and an optional slope",
+        ));
     }
     let z = match &a["z"] {
         J::Null => 0.0,
@@ -682,11 +937,19 @@ fn terrain_points(a: &J, boundary: &[P2]) -> Result<Vec<(f64, f64, f64)>, String
     }
     .to_radians();
     let n = boundary.len() as f64;
-    let c = boundary.iter().fold((0.0, 0.0), |s, p| (s.0 + p.0 / n, s.1 + p.1 / n));
+    let c = boundary
+        .iter()
+        .fold((0.0, 0.0), |s, p| (s.0 + p.0 / n, s.1 + p.1 / n));
     let fall = slope / 100.0;
     Ok(boundary
         .iter()
-        .map(|p| (p.0, p.1, z - fall * ((p.0 - c.0) * dir.cos() + (p.1 - c.1) * dir.sin())))
+        .map(|p| {
+            (
+                p.0,
+                p.1,
+                z - fall * ((p.0 - c.0) * dir.cos() + (p.1 - c.1) * dir.sin()),
+            )
+        })
         .collect())
 }
 
@@ -754,13 +1017,23 @@ pub fn set_material(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         opacity: opt("opacity", "0 to 1")?,
         ior: opt("ior", "1 to 3")?,
     };
-    surface.check().map_err(|e| bad("surface", &e.to_string()))?;
+    surface
+        .check()
+        .map_err(|e| bad("surface", &e.to_string()))?;
     let rate = match (&a["rate"], a["rate_unit"].as_str()) {
         (J::Null, None) => None,
         (J::Null, Some(_)) => return Err(bad("rate", "rate_unit needs a rate")),
-        (_, None) => return Err(bad("rate_unit", &format!("needs one of {}", ddc_model::RATE_UNITS.join(", ")))),
+        (_, None) => {
+            return Err(bad(
+                "rate_unit",
+                &format!("needs one of {}", ddc_model::RATE_UNITS.join(", ")),
+            ))
+        }
         (_, Some(u)) => {
-            let r = ddc_model::MaterialRate { value: number(a, "rate", "a price per rate_unit")?, unit: u.trim().to_ascii_lowercase() };
+            let r = ddc_model::MaterialRate {
+                value: number(a, "rate", "a price per rate_unit")?,
+                unit: u.trim().to_ascii_lowercase(),
+            };
             r.check().map_err(|e| bad("rate", &e.to_string()))?;
             Some(r)
         }
@@ -768,8 +1041,14 @@ pub fn set_material(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let piece_m3 = match &a["unit_size"] {
         J::Null => None,
         v => {
-            let d = numbers(v).filter(|d| d.len() == 3 && d.iter().all(|x| x.is_finite() && *x > 0.0));
-            let d = d.ok_or_else(|| bad("unit_size", "needs [length, width, height] in metres, each above 0"))?;
+            let d =
+                numbers(v).filter(|d| d.len() == 3 && d.iter().all(|x| x.is_finite() && *x > 0.0));
+            let d = d.ok_or_else(|| {
+                bad(
+                    "unit_size",
+                    "needs [length, width, height] in metres, each above 0",
+                )
+            })?;
             let joint = match &a["joint"] {
                 J::Null => 0.0,
                 _ => number(a, "joint", "metres")?,
@@ -781,10 +1060,29 @@ pub fn set_material(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         }
     };
     let priced = rate.is_some() || piece_m3.is_some();
-    if !priced && look.is_none() && color.is_none() && texture.is_none() && surface.is_default() && ddc_model::material_look::look_of(&name).is_none() {
+    if !priced
+        && look.is_none()
+        && color.is_none()
+        && texture.is_none()
+        && surface.is_default()
+        && ddc_model::material_look::look_of(&name).is_none()
+    {
         return Err(bad("look", "give look, color, texture, a surface value, rate with rate_unit or unit_size (or a name that names a library look)"));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::SetMaterial { name, look, color, texture, surface, rate, piece_m3 }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::SetMaterial {
+            name,
+            look,
+            color,
+            texture,
+            surface,
+            rate,
+            piece_m3,
+        }),
+    )
 }
 
 /// A shift beyond the unit limit, or not a finite number, is refused.
@@ -802,7 +1100,13 @@ pub fn move_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         return Err(bad("by", "a move by zero changes nothing"));
     }
     if too_far(by) {
-        return Err(bad("by", &format!("a move further than {} m is refused (metres, not millimetres)", crate::units::MAX_LEN)));
+        return Err(bad(
+            "by",
+            &format!(
+                "a move further than {} m is refused (metres, not millimetres)",
+                crate::units::MAX_LEN
+            ),
+        ));
     }
     let carried = carried_by_stairs(c, a, by);
     let mut done = add(c, a, cx, ModifyAct::Move { by })?;
@@ -818,8 +1122,12 @@ fn carried_by_stairs(c: &mut Core, a: &J, by: (f64, f64, f64)) -> Vec<String> {
     if by.0.hypot(by.1) < 1e-12 {
         return vec![];
     }
-    let Ok(target) = target_of(c, &a["target"]) else { return vec![] };
-    let Ok(keys) = c.resolve_target(&target) else { return vec![] };
+    let Ok(target) = target_of(c, &a["target"]) else {
+        return vec![];
+    };
+    let Ok(keys) = c.resolve_target(&target) else {
+        return vec![];
+    };
     let mut out = vec![];
     for k in keys.iter().filter(|k| k.table() == "stair") {
         let m = &c.ed.model;
@@ -850,9 +1158,14 @@ fn with_json(text: &str, key: &str, value: &J) -> String {
 }
 
 pub fn copy_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let list = a["offsets"].as_array().ok_or_else(|| bad("offsets", "needs [[dx, dy], ...]"))?;
+    let list = a["offsets"]
+        .as_array()
+        .ok_or_else(|| bad("offsets", "needs [[dx, dy], ...]"))?;
     if list.len() > max_copies() {
-        return Err(bad("offsets", &ddc_ai::limits::COPIES.refusal(format!("{} offsets", list.len()))));
+        return Err(bad(
+            "offsets",
+            &ddc_ai::limits::COPIES.refusal(format!("{} offsets", list.len())),
+        ));
     }
     if list.is_empty() {
         return Err(bad("offsets", "needs at least one offset"));
@@ -862,18 +1175,39 @@ pub fn copy_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         let p = match numbers(o).as_deref() {
             Some([x, y]) => (*x, *y, 0.0),
             Some([x, y, z]) => (*x, *y, *z),
-            _ => return Err(bad(&format!("offsets[{i}]"), "needs [dx, dy] or [dx, dy, dz] in metres")),
+            _ => {
+                return Err(bad(
+                    &format!("offsets[{i}]"),
+                    "needs [dx, dy] or [dx, dy, dz] in metres",
+                ))
+            }
         };
         if p.0.hypot(p.1).hypot(p.2) < 1e-9 {
-            return Err(bad(&format!("offsets[{i}]"), "a copy in place would overlap"));
+            return Err(bad(
+                &format!("offsets[{i}]"),
+                "a copy in place would overlap",
+            ));
         }
         if too_far(p) {
-            return Err(bad(&format!("offsets[{i}]"), &format!("a copy further than {} m away is refused (metres, not millimetres)", crate::units::MAX_LEN)));
+            return Err(bad(
+                &format!("offsets[{i}]"),
+                &format!(
+                    "a copy further than {} m away is refused (metres, not millimetres)",
+                    crate::units::MAX_LEN
+                ),
+            ));
         }
         by.push(p);
     }
     let up = by.iter().any(|v| v.2.abs() > 1e-9);
-    let top = |t: &str| c.ed.model.sql().query_row(&format!("SELECT COALESCE(max(id), 0) FROM {t}"), [], |r| r.get::<_, i64>(0)).unwrap_or(0);
+    let top = |t: &str| {
+        c.ed.model
+            .sql()
+            .query_row(&format!("SELECT COALESCE(max(id), 0) FROM {t}"), [], |r| {
+                r.get::<_, i64>(0)
+            })
+            .unwrap_or(0)
+    };
     let (walls, openings) = (top("wall"), top("opening"));
     let mut done = add(c, a, cx, ModifyAct::Copy { by })?;
     if up {
@@ -911,7 +1245,16 @@ pub fn scale_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         return Err(bad("factor", "needs a factor above zero other than 1"));
     }
     let copy = flag(a, "copy", false)?;
-    add(c, a, cx, ModifyAct::Scale { center, factor, copy })
+    add(
+        c,
+        a,
+        cx,
+        ModifyAct::Scale {
+            center,
+            factor,
+            copy,
+        },
+    )
 }
 
 pub fn array_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -922,7 +1265,11 @@ pub fn array_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
             if step.0.hypot(step.1) < 1e-9 {
                 return Err(bad("step", "needs a step other than zero"));
             }
-            ModifyAct::ArrayLinear { count: n, step, fit: flag(a, "fit", false)? }
+            ModifyAct::ArrayLinear {
+                count: n,
+                step,
+                fit: flag(a, "fit", false)?,
+            }
         }
         Some("radial") => {
             let center = point(a, "center")?;
@@ -930,7 +1277,11 @@ pub fn array_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
             if deg.abs() < 1e-9 || deg.abs() > 360.0 {
                 return Err(bad("angle", "needs a total angle in 0..360 degrees, not 0"));
             }
-            ModifyAct::ArrayRadial { count: n, center, deg }
+            ModifyAct::ArrayRadial {
+                count: n,
+                center,
+                deg,
+            }
         }
         _ => return Err(bad("mode", "needs linear or radial")),
     };
@@ -945,7 +1296,12 @@ pub fn offset_wall(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let left = match a["side"].as_str() {
         Some("left") => true,
         Some("right") => false,
-        _ => return Err(bad("side", "needs left or right of the wall's start-to-end axis")),
+        _ => {
+            return Err(bad(
+                "side",
+                "needs left or right of the wall's start-to-end axis",
+            ))
+        }
     };
     add(c, a, cx, ModifyAct::Offset { dist, left })
 }
@@ -953,7 +1309,10 @@ pub fn offset_wall(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
 pub fn split_wall(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if a.get("to").is_some_and(|v| !v.is_null()) {
         if a.get("parts").is_some_and(|v| !v.is_null()) {
-            return Err(bad("parts", "a slab splits by the line from at to to, not into parts"));
+            return Err(bad(
+                "parts",
+                "a slab splits by the line from at to to, not into parts",
+            ));
         }
         let (p, q) = (point(a, "at")?, point(a, "to")?);
         return add(c, a, cx, ModifyAct::SplitSlab { a: p, b: q });
@@ -981,7 +1340,9 @@ fn two_lines(
 ) -> Result<Done, String> {
     let mut refs = Vec::with_capacity(2);
     for k in [one, two] {
-        let s = a[k].as_str().ok_or_else(|| bad(k, "needs a reference such as beam:3"))?;
+        let s = a[k]
+            .as_str()
+            .ok_or_else(|| bad(k, "needs a reference such as beam:3"))?;
         refs.push(ElRef::parse(s).map_err(|e| bad(k, &e.0))?);
     }
     let at = |k: &str| format!("{k}_at");
@@ -990,7 +1351,15 @@ fn two_lines(
         None | Some(J::Null) => p,
         Some(_) => point(a, &at(two))?,
     };
-    add_op(c, a, cx, PlanOp::Modify { target: Targets::Refs(refs), act: act((p, q)) })
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Modify {
+            target: Targets::Refs(refs),
+            act: act((p, q)),
+        },
+    )
 }
 
 pub fn trim_lines(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -1006,7 +1375,9 @@ pub fn align_line(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
 }
 
 pub fn pin_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let on = a["pinned"].as_bool().ok_or_else(|| bad("pinned", "needs true or false"))?;
+    let on = a["pinned"]
+        .as_bool()
+        .ok_or_else(|| bad("pinned", "needs true or false"))?;
     add(c, a, cx, ModifyAct::Pin(on))
 }
 
@@ -1014,14 +1385,32 @@ pub fn pin_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
 /// phase of the active plan view, as the command takes it.
 pub fn demolish_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let phase = match a["phase"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
-        None => c.ed.model.view_phase(ddc_model::ViewKey::Plan(c.ed.level)).map_err(|e| e.to_string())?.phase,
+        None => {
+            c.ed.model
+                .view_phase(ddc_model::ViewKey::Plan(c.ed.level))
+                .map_err(|e| e.to_string())?
+                .phase
+        }
         Some(s) => {
             let all = c.ed.model.phases().map_err(|e| e.to_string())?;
-            let id = s.parse::<i64>().ok().filter(|i| all.iter().any(|p| p.id == *i));
-            let by_name = all.iter().find(|p| ddc_ai::names::same(&p.name, s)).map(|p| p.id);
+            let id = s
+                .parse::<i64>()
+                .ok()
+                .filter(|i| all.iter().any(|p| p.id == *i));
+            let by_name = all
+                .iter()
+                .find(|p| ddc_ai::names::same(&p.name, s))
+                .map(|p| p.id);
             id.or(by_name).ok_or_else(|| {
                 let names: Vec<&str> = all.iter().map(|p| p.name.as_str()).collect();
-                bad("phase", &format!("no such phase {}; the phases are {}", super::fmt::text(s), names.join(", ")))
+                bad(
+                    "phase",
+                    &format!(
+                        "no such phase {}; the phases are {}",
+                        super::fmt::text(s),
+                        names.join(", ")
+                    ),
+                )
             })?
         }
     };
@@ -1035,25 +1424,57 @@ pub fn add_revision_cloud(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         .as_str()
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| bad("revision", "needs a revision mark or description of the project's list"))?;
-    let rev = c.ed.model.find_revision(name).map_err(|e| CmdError::wire(ErrorCode::NotFound, e.to_string()))?;
+        .ok_or_else(|| {
+            bad(
+                "revision",
+                "needs a revision mark or description of the project's list",
+            )
+        })?;
+    let rev =
+        c.ed.model
+            .find_revision(name)
+            .map_err(|e| CmdError::wire(ErrorCode::NotFound, e.to_string()))?;
     let ring = super::tools_write::ring(&a["ring"], "ring")?;
     if ring.len() < 3 {
-        return Err(bad("ring", "needs 3 or more points [[x, y], ...] around the change"));
+        return Err(bad(
+            "ring",
+            "needs 3 or more points [[x, y], ...] around the change",
+        ));
     }
     let view = match a["view"].as_str().map(str::trim) {
-        None | Some("") => ddc_model::AnnoView::Plan(super::tools_write::level_of(c, a, "level", c.view.level)?),
+        None | Some("") => {
+            ddc_model::AnnoView::Plan(super::tools_write::level_of(c, a, "level", c.view.level)?)
+        }
         Some(v) => {
-            let (k, id) = v.split_once(':').ok_or_else(|| bad("view", "needs section:ID or drafting:ID"))?;
-            let id: i64 = id.trim().parse().map_err(|_| bad("view", "needs section:ID or drafting:ID"))?;
+            let (k, id) = v
+                .split_once(':')
+                .ok_or_else(|| bad("view", "needs section:ID or drafting:ID"))?;
+            let id: i64 = id
+                .trim()
+                .parse()
+                .map_err(|_| bad("view", "needs section:ID or drafting:ID"))?;
             match k.trim() {
                 "section" | "elevation" => ddc_model::AnnoView::Section(id),
                 "drafting" => ddc_model::AnnoView::Drafting(id),
-                _ => return Err(bad("view", "needs section:ID or drafting:ID; a plan is given by level")),
+                _ => {
+                    return Err(bad(
+                        "view",
+                        "needs section:ID or drafting:ID; a plan is given by level",
+                    ))
+                }
             }
         }
     };
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::RevisionCloud { view, ring, revision: rev.mark }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::RevisionCloud {
+            view,
+            ring,
+            revision: rev.mark,
+        }),
+    )
 }
 
 /// `view` of a view tool: `level:ID` or a level name (its plan), `section:ID`, or `3d`.
@@ -1063,7 +1484,10 @@ fn view_arg(c: &Core, a: &J) -> Result<ddc_model::ViewKey, String> {
     if s.eq_ignore_ascii_case("3d") {
         return Ok(ViewKey::ThreeD);
     }
-    if let Some(n) = s.strip_prefix("section:").or_else(|| s.strip_prefix("view_def:")) {
+    if let Some(n) = s
+        .strip_prefix("section:")
+        .or_else(|| s.strip_prefix("view_def:"))
+    {
         let defs = c.ed.model.view_defs().map_err(|e| e.to_string())?;
         return n
             .trim()
@@ -1071,7 +1495,13 @@ fn view_arg(c: &Core, a: &J) -> Result<ddc_model::ViewKey, String> {
             .ok()
             .filter(|id| defs.iter().any(|d| d.0 == *id))
             .map(ViewKey::Section)
-            .ok_or_else(|| CmdError::wire(ErrorCode::NotFound, format!("no section {}", super::fmt::text(s))).into());
+            .ok_or_else(|| {
+                CmdError::wire(
+                    ErrorCode::NotFound,
+                    format!("no section {}", super::fmt::text(s)),
+                )
+                .into()
+            });
     }
     level_arg(c, a, "view").map(ViewKey::Plan)
 }
@@ -1101,7 +1531,9 @@ pub fn set_view_props(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
                 J::String(s) => all.iter().find(|t| t.name == s.trim()),
                 _ => None,
             };
-            let t = found.ok_or_else(|| CmdError::wire(ErrorCode::NotFound, "no such view template".to_string()))?;
+            let t = found.ok_or_else(|| {
+                CmdError::wire(ErrorCode::NotFound, "no such view template".to_string())
+            })?;
             Some(Some(t.id))
         }
     };
@@ -1120,10 +1552,19 @@ pub fn set_view_props(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         template,
     };
     if patch.is_empty() {
-        return Err(CmdError::wire(ErrorCode::NoEffect, "give at least one property to change".to_string()).into());
+        return Err(CmdError::wire(
+            ErrorCode::NoEffect,
+            "give at least one property to change".to_string(),
+        )
+        .into());
     }
     crate::view_props::check(view, &patch).map_err(|why| bad("view", &why))?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::SetViewProps { view, patch }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::SetViewProps { view, patch }),
+    )
 }
 
 /// The jogs of `create_section` on a line `len` m long; one that would not be drawn is refused.
@@ -1131,7 +1572,12 @@ fn section_steps(a: &J, len: f64) -> Result<Vec<P2>, String> {
     if a["steps"].is_null() {
         return Ok(vec![]);
     }
-    let list = a["steps"].as_array().ok_or_else(|| bad("steps", "needs a list of [s, d] in metres, such as [[4, 1.5]]"))?;
+    let list = a["steps"].as_array().ok_or_else(|| {
+        bad(
+            "steps",
+            "needs a list of [s, d] in metres, such as [[4, 1.5]]",
+        )
+    })?;
     let steps: Vec<P2> = list
         .iter()
         .enumerate()
@@ -1158,21 +1604,45 @@ pub fn create_section(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         return Err(bad("depth", "needs a positive depth in metres"));
     }
     let steps = section_steps(a, (pb.0 - pa.0).hypot(pb.1 - pa.1))?;
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::CreateSection { a: pa, b: pb, flip, depth, steps }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::CreateSection {
+            a: pa,
+            b: pb,
+            flip,
+            depth,
+            steps,
+        }),
+    )
 }
 
 /// `clean_outline`: the clean-up of a slab, ceiling or shaft outline the context menu offers.
 pub fn clean_outline(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let s = a["element"].as_str().ok_or_else(|| bad("element", "needs slab:3, ceiling:2 or shaft:1"))?;
+    let s = a["element"]
+        .as_str()
+        .ok_or_else(|| bad("element", "needs slab:3, ceiling:2 or shaft:1"))?;
     let r = ElRef::parse(s).map_err(|e| bad("element", &e.0))?;
     let super::plan::IdOrNew::Id(id) = r.id else {
         return Err(bad("element", "needs an element that is in the model"));
     };
     let table = super::sets::table_of(&r.cat);
     if !matches!(table, "slab" | "ceiling" | "shaft") {
-        return Err(bad("element", "needs a slab, ceiling or shaft such as slab:3"));
+        return Err(bad(
+            "element",
+            "needs a slab, ceiling or shaft such as slab:3",
+        ));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::CleanOutline { table: table.to_string(), id }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::CleanOutline {
+            table: table.to_string(),
+            id,
+        }),
+    )
 }
 
 /// `join_geometry`: the 3D tools' join, unjoin and cut of two elements and the mass tools' commit.
@@ -1185,10 +1655,15 @@ pub fn join_geometry(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         _ => return Err(bad("action", "needs join, unjoin or cut")),
     };
     let one = |k: &str| -> Result<(String, i64), String> {
-        let s = a[k].as_str().ok_or_else(|| bad(k, "needs an element such as slab:3"))?;
+        let s = a[k]
+            .as_str()
+            .ok_or_else(|| bad(k, "needs an element such as slab:3"))?;
         let r = ElRef::parse(s).map_err(|e| bad(k, &e.0))?;
         let super::plan::IdOrNew::Id(id) = r.id else {
-            return Err(bad(k, "needs an element that is in the model, such as slab:3"));
+            return Err(bad(
+                k,
+                "needs an element that is in the model, such as slab:3",
+            ));
         };
         let table = super::sets::table_of(&r.cat);
         if table.is_empty() {
@@ -1200,14 +1675,24 @@ pub fn join_geometry(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     if first == second {
         return Err(bad("second", "needs another element than first"));
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::JoinGeometry { op, first, second }))
+    add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::JoinGeometry { op, first, second }),
+    )
 }
 
 /// `rename_view`: Rename on the browser row of a section or elevation.
 pub fn rename_view(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let id = match view_arg(c, a)? {
         ddc_model::ViewKey::Section(id) => id,
-        _ => return Err(bad("view", "needs section:ID or view_def:ID; a level is renamed by edit_level")),
+        _ => {
+            return Err(bad(
+                "view",
+                "needs section:ID or view_def:ID; a level is renamed by edit_level",
+            ))
+        }
     };
     let name = name_arg(a, "name")?.ok_or_else(|| bad("name", "needs a name"))?;
     add_op(c, a, cx, PlanOp::Tool(ToolAct::RenameView { id, name }))
@@ -1220,19 +1705,41 @@ pub fn convert_meshes(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         J::Null => None,
         _ => Some(level_arg(c, a, "level")?),
     };
-    let have: Vec<i64> = c.ed.model.mesh_rows(level, None).map_err(|e| e.to_string())?.iter().map(|r| r.id).collect();
+    let have: Vec<i64> =
+        c.ed.model
+            .mesh_rows(level, None)
+            .map_err(|e| e.to_string())?
+            .iter()
+            .map(|r| r.id)
+            .collect();
     let meshes: Vec<i64> = match &a["meshes"] {
         J::Null => have,
         J::Array(l) => {
-            let all: Vec<i64> = c.ed.model.mesh_rows(None, None).map_err(|e| e.to_string())?.iter().map(|r| r.id).collect();
+            let all: Vec<i64> =
+                c.ed.model
+                    .mesh_rows(None, None)
+                    .map_err(|e| e.to_string())?
+                    .iter()
+                    .map(|r| r.id)
+                    .collect();
             let mut ids = Vec::with_capacity(l.len());
             for v in l {
                 let id = v.as_i64().or_else(|| {
                     let s = v.as_str()?.trim();
-                    s.strip_prefix("mesh:").unwrap_or(s).trim().parse::<i64>().ok()
+                    s.strip_prefix("mesh:")
+                        .unwrap_or(s)
+                        .trim()
+                        .parse::<i64>()
+                        .ok()
                 });
                 let id = id.filter(|id| all.contains(id)).ok_or_else(|| {
-                    CmdError::wire(ErrorCode::NotFound, format!("{}: no such mesh; give mesh:ID", bad("meshes", &v.to_string())))
+                    CmdError::wire(
+                        ErrorCode::NotFound,
+                        format!(
+                            "{}: no such mesh; give mesh:ID",
+                            bad("meshes", &v.to_string())
+                        ),
+                    )
                 })?;
                 if !ids.contains(&id) {
                     ids.push(id);
@@ -1243,10 +1750,17 @@ pub fn convert_meshes(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
         _ => return Err(bad("meshes", "needs a list of mesh:ID")),
     };
     if meshes.is_empty() {
-        return Err(CmdError::wire(ErrorCode::NoEffect, "the model has no mesh to convert".to_string()).into());
+        return Err(CmdError::wire(
+            ErrorCode::NoEffect,
+            "the model has no mesh to convert".to_string(),
+        )
+        .into());
     }
     if meshes.len() > 200 {
-        return Err(bad("meshes", "at most 200 meshes in one call; name a level or a list"));
+        return Err(bad(
+            "meshes",
+            "at most 200 meshes in one call; name a level or a list",
+        ));
     }
     let min_conf = match &a["min_confidence"] {
         J::Null => 0.6,
@@ -1257,14 +1771,26 @@ pub fn convert_meshes(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     }
     let keep = flag(a, "keep_source", true)?;
     let asked = meshes.len();
-    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::ConvertMeshes { meshes, min_conf, keep }))?;
+    let mut done = add_op(
+        c,
+        a,
+        cx,
+        PlanOp::Tool(ToolAct::ConvertMeshes {
+            meshes,
+            min_conf,
+            keep,
+        }),
+    )?;
     // a mesh with no fit stays a mesh: say how many
     let made = serde_json::from_str::<J>(&done.reply.text)
         .ok()
         .and_then(|v| v["created"].as_array().map(Vec::len))
         .unwrap_or(asked);
     if made < asked {
-        let why = format!("{} of {asked} meshes could not be converted and stay meshes", asked - made);
+        let why = format!(
+            "{} of {asked} meshes could not be converted and stay meshes",
+            asked - made
+        );
         done.reply.text = with_field(&done.reply.text, "warnings", &why);
     }
     Ok(done)
@@ -1272,16 +1798,34 @@ pub fn convert_meshes(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
 
 /// A group by `group:ID` or its exact name.
 pub(super) fn group_arg(c: &Core, a: &J) -> Result<i64, String> {
-    let s = a["group"].as_str().map(str::trim).filter(|s| !s.is_empty()).ok_or_else(|| bad("group", "needs group:ID or a name"))?;
+    let s = a["group"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| bad("group", "needs group:ID or a name"))?;
     let all = c.ed.model.groups().map_err(|e| e.to_string())?;
     let id = match s.strip_prefix("group:") {
-        Some(n) => n.trim().parse::<i64>().ok().filter(|id| all.iter().any(|g| g.id == *id)),
+        Some(n) => n
+            .trim()
+            .parse::<i64>()
+            .ok()
+            .filter(|id| all.iter().any(|g| g.id == *id)),
         None => all.iter().find(|g| g.name == s).map(|g| g.id),
     };
     id.ok_or_else(|| {
-        let names: Vec<String> = all.iter().map(|g| format!("group:{} {}", g.id, g.name)).collect();
-        let known = if names.is_empty() { "none".to_string() } else { names.join(", ") };
-        bad("group", &format!("no group {}; the groups are {known}", super::fmt::text(s)))
+        let names: Vec<String> = all
+            .iter()
+            .map(|g| format!("group:{} {}", g.id, g.name))
+            .collect();
+        let known = if names.is_empty() {
+            "none".to_string()
+        } else {
+            names.join(", ")
+        };
+        bad(
+            "group",
+            &format!("no group {}; the groups are {known}", super::fmt::text(s)),
+        )
     })
 }
 
@@ -1292,8 +1836,17 @@ pub fn edit_groups(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         "create" => {
             let name = name_arg(a, "name")?;
             if let Some(n) = &name {
-                if c.ed.model.groups().map_err(|e| e.to_string())?.iter().any(|g| &g.name == n) {
-                    return Err(bad("name", &format!("a group named {} exists", super::fmt::text(n))));
+                if c.ed
+                    .model
+                    .groups()
+                    .map_err(|e| e.to_string())?
+                    .iter()
+                    .any(|g| &g.name == n)
+                {
+                    return Err(bad(
+                        "name",
+                        &format!("a group named {} exists", super::fmt::text(n)),
+                    ));
                 }
             }
             add(c, a, cx, ModifyAct::Group { name })
@@ -1304,26 +1857,59 @@ pub fn edit_groups(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             let inst = s
                 .strip_prefix("group_inst:")
                 .and_then(|n| n.trim().parse::<i64>().ok())
-                .filter(|i| c.ed.model.sql().query_row("SELECT count(*) FROM group_inst WHERE id=?1", [i], |r| r.get::<_, i64>(0)).unwrap_or(0) > 0)
-                .ok_or_else(|| bad("instance", "needs group_inst:ID of an existing instance, from list_groups"))?;
+                .filter(|i| {
+                    c.ed.model
+                        .sql()
+                        .query_row("SELECT count(*) FROM group_inst WHERE id=?1", [i], |r| {
+                            r.get::<_, i64>(0)
+                        })
+                        .unwrap_or(0)
+                        > 0
+                })
+                .ok_or_else(|| {
+                    bad(
+                        "instance",
+                        "needs group_inst:ID of an existing instance, from list_groups",
+                    )
+                })?;
             let add_it = !flag(a, "remove", false)?;
             add(c, a, cx, ModifyAct::GroupMembers { inst, add: add_it })
         }
         "place" => {
             let group = group_arg(c, a)?;
-            let level = if a["level"].is_null() { c.ed.level } else { level_arg(c, a, "level")? };
-            let at = numbers(&a["at"]).filter(|v| v.len() == 2).ok_or_else(|| bad("at", "needs [x, y] in metres"))?;
+            let level = if a["level"].is_null() {
+                c.ed.level
+            } else {
+                level_arg(c, a, "level")?
+            };
+            let at = numbers(&a["at"])
+                .filter(|v| v.len() == 2)
+                .ok_or_else(|| bad("at", "needs [x, y] in metres"))?;
             let deg = match &a["angle"] {
                 J::Null => 0.0,
                 v => finite(v).ok_or_else(|| bad("angle", "needs degrees"))?,
             };
-            add_op(c, a, cx, PlanOp::Tool(ToolAct::GroupPlace { group, level, x: at[0], y: at[1], deg }))
+            add_op(
+                c,
+                a,
+                cx,
+                PlanOp::Tool(ToolAct::GroupPlace {
+                    group,
+                    level,
+                    x: at[0],
+                    y: at[1],
+                    deg,
+                }),
+            )
         }
         "delete" => {
             let group = group_arg(c, a)?;
             add_op(c, a, cx, PlanOp::Tool(ToolAct::GroupDelete { group }))
         }
-        _ => Err(bad("action", "one of create, place, ungroup, members, delete")),
+        _ => Err(bad(
+            "action",
+            "one of create, place, ungroup, members, delete",
+        )),
     }
 }
 
@@ -1337,9 +1923,22 @@ pub(super) fn sketch_host_arg(c: &Core, a: &J) -> Result<ddc_model::SketchHost, 
         "roof" => ("roof", SketchHost::Roof(id)),
         "ceiling" => ("ceiling", SketchHost::Ceiling(id)),
         "shaft" => ("shaft", SketchHost::Shaft(id)),
-        _ => return Err(bad("host", "needs floor:ID, roof:ID, ceiling:ID or shaft:ID")),
+        _ => {
+            return Err(bad(
+                "host",
+                "needs floor:ID, roof:ID, ceiling:ID or shaft:ID",
+            ))
+        }
     };
-    let n: i64 = c.ed.model.sql().query_row(&format!("SELECT count(*) FROM {table} WHERE id=?1"), [id], |r| r.get(0)).unwrap_or(0);
+    let n: i64 =
+        c.ed.model
+            .sql()
+            .query_row(
+                &format!("SELECT count(*) FROM {table} WHERE id=?1"),
+                [id],
+                |r| r.get(0),
+            )
+            .unwrap_or(0);
     if n == 0 {
         return Err(bad("host", &format!("no {cat}:{id}")));
     }
@@ -1355,19 +1954,27 @@ pub fn edit_boundary_links(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
         J::Null => vec![],
         v => v
             .as_array()
-            .and_then(|l| l.iter().map(|x| x.as_u64().map(|n| n as usize)).collect::<Option<Vec<_>>>())
+            .and_then(|l| {
+                l.iter()
+                    .map(|x| x.as_u64().map(|n| n as usize))
+                    .collect::<Option<Vec<_>>>()
+            })
             .ok_or_else(|| bad("edges", "needs edge indices from list_boundary_links"))?,
     };
     let act = match a["action"].as_str().unwrap_or_default() {
         "unlink" => LinkAct::Unlink(edges),
         "accept_lost" => LinkAct::AcceptLost,
         "link" => {
-            let sk = c
-                .ed
-                .model
-                .sketch_of(host)
-                .map_err(|e| e.to_string())?
-                .ok_or_else(|| bad("host", "its outline has no sketch yet: edit the outline once, then link"))?;
+            let sk =
+                c.ed.model
+                    .sketch_of(host)
+                    .map_err(|e| e.to_string())?
+                    .ok_or_else(|| {
+                        bad(
+                            "host",
+                            "its outline has no sketch yet: edit the outline once, then link",
+                        )
+                    })?;
             let mut ids = vec![];
             for w in a["walls"].as_array().map(Vec::as_slice).unwrap_or_default() {
                 let r = w.as_str().unwrap_or_default();
@@ -1381,14 +1988,27 @@ pub fn edit_boundary_links(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
             }
             // read from the model: the draft's copy has no editor wall cache
             let walls: Vec<(i64, ddc_geom::V2, ddc_geom::V2)> = {
-                let mut st = c.ed.model.sql().prepare("SELECT id, ax, ay, bx, by FROM wall WHERE bulge=0").map_err(|e| e.to_string())?;
+                let mut st =
+                    c.ed.model
+                        .sql()
+                        .prepare("SELECT id, ax, ay, bx, by FROM wall WHERE bulge=0")
+                        .map_err(|e| e.to_string())?;
                 let rows = st
-                    .query_map([], |r| Ok((r.get(0)?, ddc_geom::v2(r.get(1)?, r.get(2)?), ddc_geom::v2(r.get(3)?, r.get(4)?))))
+                    .query_map([], |r| {
+                        Ok((
+                            r.get(0)?,
+                            ddc_geom::v2(r.get(1)?, r.get(2)?),
+                            ddc_geom::v2(r.get(3)?, r.get(4)?),
+                        ))
+                    })
                     .map_err(|e| e.to_string())?;
                 rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
             };
             if let Some(id) = ids.iter().find(|id| !walls.iter().any(|w| w.0 == **id)) {
-                return Err(bad("walls", &format!("wall:{id} is not a straight wall of the model")));
+                return Err(bad(
+                    "walls",
+                    &format!("wall:{id} is not a straight wall of the model"),
+                ));
             }
             let mut links = crate::boundary_link_ui::links_for(&sk.curves, 0, &ids, &walls);
             if !edges.is_empty() {
@@ -1404,7 +2024,10 @@ pub fn edit_boundary_links(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done,
 /// `tag_elements`: the Tag tool's click on each element, or the Number tool's clicks in order.
 pub fn tag_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     use ddc_model::TagHost;
-    let refs: Vec<&str> = a["refs"].as_array().map(|l| l.iter().filter_map(J::as_str).collect()).unwrap_or_default();
+    let refs: Vec<&str> = a["refs"]
+        .as_array()
+        .map(|l| l.iter().filter_map(J::as_str).collect())
+        .unwrap_or_default();
     if refs.is_empty() {
         return Err(bad("refs", "needs the elements, as door:3"));
     }
@@ -1423,17 +2046,38 @@ pub fn tag_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
             "wall" if !number => (TagHost::Wall(id), "wall"),
             "comp" if !number => (TagHost::Comp(id), "comp"),
             _ => {
-                let what = if number { "doors, windows and rooms" } else { "walls, doors, windows, rooms and components" };
-                return Err(bad("refs", &format!("{r}: {} takes {what}", if number { "number" } else { "tag" })));
+                let what = if number {
+                    "doors, windows and rooms"
+                } else {
+                    "walls, doors, windows, rooms and components"
+                };
+                return Err(bad(
+                    "refs",
+                    &format!(
+                        "{r}: {} takes {what}",
+                        if number { "number" } else { "tag" }
+                    ),
+                ));
             }
         };
-        let level: Option<i64> =
-            m.sql().query_row(&format!("SELECT level FROM {table} WHERE id=?1"), [id], |r| r.get(0)).ok().flatten();
+        let level: Option<i64> = m
+            .sql()
+            .query_row(
+                &format!("SELECT level FROM {table} WHERE id=?1"),
+                [id],
+                |r| r.get(0),
+            )
+            .ok()
+            .flatten();
         let level = match (table, level) {
             (_, Some(l)) => l,
             ("opening", None) => m
                 .sql()
-                .query_row("SELECT w.level FROM opening o JOIN wall w ON w.id=o.wall WHERE o.id=?1", [id], |r| r.get(0))
+                .query_row(
+                    "SELECT w.level FROM opening o JOIN wall w ON w.id=o.wall WHERE o.id=?1",
+                    [id],
+                    |r| r.get(0),
+                )
                 .map_err(|_| bad("refs", &format!("no element {r}")))?,
             _ => return Err(bad("refs", &format!("no element {r}"))),
         };
@@ -1446,16 +2090,31 @@ pub fn tag_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         let tagged: Vec<String> = hosts
             .iter()
             .zip(&refs)
-            .filter(|((h, lv), _)| m.tags(*lv).unwrap_or_default().iter().any(|t| t.spec.host == *h))
+            .filter(|((h, lv), _)| {
+                m.tags(*lv)
+                    .unwrap_or_default()
+                    .iter()
+                    .any(|t| t.spec.host == *h)
+            })
             .map(|(_, r)| r.to_string())
             .collect();
         if !tagged.is_empty() {
-            return Err(bad("refs", &format!("already tagged, as the Tag tool refuses: {}", tagged.join(", "))));
+            return Err(bad(
+                "refs",
+                &format!(
+                    "already tagged, as the Tag tool refuses: {}",
+                    tagged.join(", ")
+                ),
+            ));
         }
         let leader = flag(a, "leader", false)?;
         return add_op(c, a, cx, PlanOp::Tool(ToolAct::Tags { hosts, leader }));
     }
-    let start = a["start"].as_str().map(str::trim).filter(|s| !s.is_empty()).ok_or_else(|| bad("start", "needs the first mark, as D01"))?;
+    let start = a["start"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| bad("start", "needs the first mark, as D01"))?;
     let mut list: Vec<(TagHost, String)> = vec![];
     let mut next = start.to_string();
     for (h, _) in &hosts {

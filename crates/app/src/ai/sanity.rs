@@ -27,12 +27,19 @@ pub struct SanityError {
 
 impl SanityError {
     fn new(code: &'static str, table: &str, id: i64, msg: String) -> Self {
-        SanityError { code, el: (table.to_string(), id), msg }
+        SanityError {
+            code,
+            el: (table.to_string(), id),
+            msg,
+        }
     }
 
     /// `- [code] table#id: msg`, the line the model reads.
     pub fn line(&self) -> String {
-        format!("- [{}] {}#{}: {}", self.code, self.el.0, self.el.1, self.msg)
+        format!(
+            "- [{}] {}#{}: {}",
+            self.code, self.el.0, self.el.1, self.msg
+        )
     }
 }
 
@@ -80,15 +87,30 @@ fn walls(db: &Connection, out: &mut Vec<SanityError>) -> R {
         let (id, level, p, height, bulge, thick) = r?;
         let len = (p[2] - p[0]).hypot(p[3] - p[1]);
         if !(thick > ZERO) {
-            out.push(SanityError::new("zero_thick", "wall", id, format!("wall type is {thick} m thick")));
+            out.push(SanityError::new(
+                "zero_thick",
+                "wall",
+                id,
+                format!("wall type is {thick} m thick"),
+            ));
         }
         if !(len > ZERO) {
-            out.push(SanityError::new("zero_size", "wall", id, format!("axis is {len} m long")));
+            out.push(SanityError::new(
+                "zero_size",
+                "wall",
+                id,
+                format!("axis is {len} m long"),
+            ));
         } else if bulge == 0.0 {
             straight.push((id, level, p));
         }
         if !(height > ZERO) {
-            out.push(SanityError::new("zero_size", "wall", id, format!("height is {height} m")));
+            out.push(SanityError::new(
+                "zero_size",
+                "wall",
+                id,
+                format!("height is {height} m"),
+            ));
         }
     }
     overlaps(&straight, out);
@@ -101,18 +123,29 @@ fn overlaps(walls: &[(i64, i64, [f64; 4])], out: &mut Vec<SanityError>) {
     let mut v: Vec<&(i64, i64, [f64; 4])> = walls.iter().collect();
     let minx = |p: &[f64; 4]| p[0].min(p[2]);
     let maxx = |p: &[f64; 4]| p[0].max(p[2]);
-    v.sort_by(|a, b| (a.1, minx(&a.2)).partial_cmp(&(b.1, minx(&b.2))).unwrap_or(std::cmp::Ordering::Equal));
+    v.sort_by(|a, b| {
+        (a.1, minx(&a.2))
+            .partial_cmp(&(b.1, minx(&b.2)))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     let mut seen = std::collections::HashSet::new();
     for (i, a) in v.iter().enumerate() {
         for b in &v[i + 1..] {
             if b.1 != a.1 || minx(&b.2) > maxx(&a.2) + ZERO {
                 break;
             }
-            let Some(common) = collinear_overlap(&a.2, &b.2) else { continue };
+            let Some(common) = collinear_overlap(&a.2, &b.2) else {
+                continue;
+            };
             if common > OVERLAP {
                 let (lo, hi) = (a.0.min(b.0), a.0.max(b.0));
                 if seen.insert(hi) {
-                    out.push(SanityError::new("wall_overlap", "wall", hi, format!("stands {common:.3} m inside wall #{lo}")));
+                    out.push(SanityError::new(
+                        "wall_overlap",
+                        "wall",
+                        hi,
+                        format!("stands {common:.3} m inside wall #{lo}"),
+                    ));
                 }
             }
         }
@@ -142,16 +175,33 @@ fn openings(db: &Connection, out: &mut Vec<SanityError>) -> R {
          FROM opening o JOIN wall w ON w.id=o.wall ORDER BY o.id",
     )?;
     let rows = st.query_map([], |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?, r.get::<_, bool>(5)?))
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, f64>(1)?,
+            r.get::<_, f64>(2)?,
+            r.get::<_, f64>(3)?,
+            r.get::<_, f64>(4)?,
+            r.get::<_, bool>(5)?,
+        ))
     })?;
     for r in rows {
         let (id, width, sill, height, wall_h, plain) = r?;
         if !(width > ZERO && height > ZERO) {
-            out.push(SanityError::new("zero_size", "opening", id, format!("{width} m wide, {height} m high")));
+            out.push(SanityError::new(
+                "zero_size",
+                "opening",
+                id,
+                format!("{width} m wide, {height} m high"),
+            ));
             continue;
         }
         if sill < -ZERO {
-            out.push(SanityError::new("opening_host", "opening", id, format!("sill {sill} m is below its wall")));
+            out.push(SanityError::new(
+                "opening_host",
+                "opening",
+                id,
+                format!("sill {sill} m is below its wall"),
+            ));
         } else if plain && sill + height > wall_h + ZERO {
             out.push(SanityError::new(
                 "opening_host",
@@ -169,17 +219,36 @@ fn slabs(db: &Connection, out: &mut Vec<SanityError>) -> R {
         "SELECT s.id, (SELECT coalesce(sum(t.thickness), 0) FROM slab_type_layer t WHERE t.stype=s.stype)
          FROM slab s ORDER BY s.id",
     )?;
-    let rows: Vec<(i64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
-    let mut ring = db.prepare("SELECT x, y FROM slab_vertex WHERE slab=?1 AND ring=0 ORDER BY idx")?;
+    let rows: Vec<(i64, f64)> = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut ring =
+        db.prepare("SELECT x, y FROM slab_vertex WHERE slab=?1 AND ring=0 ORDER BY idx")?;
     for (id, thick) in rows {
         if !(thick > ZERO) {
-            out.push(SanityError::new("zero_thick", "slab", id, format!("slab type is {thick} m thick")));
+            out.push(SanityError::new(
+                "zero_thick",
+                "slab",
+                id,
+                format!("slab type is {thick} m thick"),
+            ));
         }
-        let pts: Vec<(f64, f64)> = ring.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        let pts: Vec<(f64, f64)> = ring
+            .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
         let n = pts.len();
-        let area = (0..n).map(|i| pts[i].0 * pts[(i + 1) % n].1 - pts[(i + 1) % n].0 * pts[i].1).sum::<f64>().abs() / 2.0;
+        let area = (0..n)
+            .map(|i| pts[i].0 * pts[(i + 1) % n].1 - pts[(i + 1) % n].0 * pts[i].1)
+            .sum::<f64>()
+            .abs()
+            / 2.0;
         if !(area > ZERO * ZERO * 100.0) {
-            out.push(SanityError::new("zero_size", "slab", id, format!("outline of {n} points encloses {area} m2")));
+            out.push(SanityError::new(
+                "zero_size",
+                "slab",
+                id,
+                format!("outline of {n} points encloses {area} m2"),
+            ));
         }
     }
     Ok(())
@@ -187,11 +256,18 @@ fn slabs(db: &Connection, out: &mut Vec<SanityError>) -> R {
 
 fn levels(db: &Connection, out: &mut Vec<SanityError>) -> R {
     let mut st = db.prepare("SELECT id, elevation FROM level ORDER BY elevation, id")?;
-    let lv: Vec<(i64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    let lv: Vec<(i64, f64)> = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
     for w in lv.windows(2) {
         if (w[1].1 - w[0].1).abs() < ZERO {
             let (lo, hi) = (w[0].0.min(w[1].0), w[0].0.max(w[1].0));
-            out.push(SanityError::new("level_dup", "level", hi, format!("same elevation {} m as level #{lo}", w[1].1)));
+            out.push(SanityError::new(
+                "level_dup",
+                "level",
+                hi,
+                format!("same elevation {} m as level #{lo}", w[1].1),
+            ));
         }
     }
     Ok(())
@@ -200,7 +276,9 @@ fn levels(db: &Connection, out: &mut Vec<SanityError>) -> R {
 /// Failures of the project's stored IDS, one per element and specification.
 fn ids_errors(m: &mut Model, out: &mut Vec<SanityError>) {
     use ddc_io::ids;
-    let Ok(Some((_, xml))) = ids::stored(m) else { return };
+    let Ok(Some((_, xml))) = ids::stored(m) else {
+        return;
+    };
     let Ok(d) = ids::parse(&xml) else { return };
     let _s = ddc_model::perf::span("ai.critic.ids");
     let Ok(rep) = ids::check(m, &d) else { return };
@@ -209,8 +287,17 @@ fn ids_errors(m: &mut Model, out: &mut Vec<SanityError>) {
             if out.iter().filter(|e| e.code == "ids").count() >= IDS_MAX {
                 return;
             }
-            let why = f.reasons.first().map(|r| format!("{} {}", r.code, r.facet)).unwrap_or_default();
-            out.push(SanityError::new("ids", &f.key.0, f.key.1, format!("IDS '{}': {why}", s.name)));
+            let why = f
+                .reasons
+                .first()
+                .map(|r| format!("{} {}", r.code, r.facet))
+                .unwrap_or_default();
+            out.push(SanityError::new(
+                "ids",
+                &f.key.0,
+                f.key.1,
+                format!("IDS '{}': {why}", s.name),
+            ));
         }
     }
 }
@@ -223,12 +310,29 @@ mod tests {
     fn model() -> (Model, i64, i64) {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
-        let wt = m.add_wall_type("W200", &[LayerSpec { material: "C".into(), thickness: 0.2 }]).unwrap();
+        let wt = m
+            .add_wall_type(
+                "W200",
+                &[LayerSpec {
+                    material: "C".into(),
+                    thickness: 0.2,
+                }],
+            )
+            .unwrap();
         (m, lv, wt)
     }
 
     fn wall(m: &mut Model, lv: i64, wt: i64, a: (f64, f64), b: (f64, f64)) -> i64 {
-        m.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }).unwrap()
+        m.add_wall(&WallSpec {
+            a,
+            b,
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap()
     }
 
     fn codes(m: &mut Model) -> Vec<(&'static str, i64)> {
@@ -242,7 +346,17 @@ mod tests {
         wall(&mut m, lv, wt, (5.0, 0.0), (5.0, 4.0));
         wall(&mut m, lv, wt, (5.0, 4.0), (0.0, 4.0));
         wall(&mut m, lv, wt, (0.0, 4.0), (0.0, 0.0));
-        m.add_opening(w, &OpeningSpec { along: 1.0, width: 1.0, sill: 0.9, height: 1.2, kind: "window".into() }).unwrap();
+        m.add_opening(
+            w,
+            &OpeningSpec {
+                along: 1.0,
+                width: 1.0,
+                sill: 0.9,
+                height: 1.2,
+                kind: "window".into(),
+            },
+        )
+        .unwrap();
         m.add_level("L2", 3.0).unwrap();
         assert_eq!(codes(&mut m), vec![]);
     }
@@ -256,9 +370,19 @@ mod tests {
         wall(&mut m, lv, wt, (7.0, 0.0), (9.0, 0.0));
         wall(&mut m, lv, wt, (0.0, 0.5), (5.0, 0.5));
         let e = check(&mut m, false);
-        assert_eq!(e.iter().map(|e| (e.code, e.el.1)).collect::<Vec<_>>(), vec![("wall_overlap", b)]);
-        assert!(e[0].msg.contains(&format!("#{a}")) && e[0].msg.contains("2.000 m"), "{}", e[0].msg);
-        assert_eq!(e[0].line(), format!("- [wall_overlap] wall#{b}: {}", e[0].msg));
+        assert_eq!(
+            e.iter().map(|e| (e.code, e.el.1)).collect::<Vec<_>>(),
+            vec![("wall_overlap", b)]
+        );
+        assert!(
+            e[0].msg.contains(&format!("#{a}")) && e[0].msg.contains("2.000 m"),
+            "{}",
+            e[0].msg
+        );
+        assert_eq!(
+            e[0].line(),
+            format!("- [wall_overlap] wall#{b}: {}", e[0].msg)
+        );
     }
 
     #[test]
@@ -274,10 +398,23 @@ mod tests {
     fn an_opening_above_its_wall_and_a_level_twice_are_named() {
         let (mut m, lv, wt) = model();
         let w = wall(&mut m, lv, wt, (0.0, 0.0), (5.0, 0.0));
-        let o = m.add_opening(w, &OpeningSpec { along: 1.0, width: 1.0, sill: 1.5, height: 1.2, kind: "window".into() }).unwrap();
+        let o = m
+            .add_opening(
+                w,
+                &OpeningSpec {
+                    along: 1.0,
+                    width: 1.0,
+                    sill: 1.5,
+                    height: 1.2,
+                    kind: "window".into(),
+                },
+            )
+            .unwrap();
         let dup = m.add_level("L1 copy", 0.0).unwrap();
         // the editor refuses such an opening; a wall row lowered later leaves it above the top
-        m.sql().execute("UPDATE wall SET height=2.0 WHERE id=?1", [w]).unwrap();
+        m.sql()
+            .execute("UPDATE wall SET height=2.0 WHERE id=?1", [w])
+            .unwrap();
         let got = codes(&mut m);
         assert_eq!(got, vec![("opening_host", o), ("level_dup", dup)]);
     }
@@ -285,26 +422,51 @@ mod tests {
     #[test]
     fn zero_thick_types_and_flat_slabs_are_errors() {
         let (mut m, lv, _) = model();
-        let thin = m.add_wall_type("none", &[LayerSpec { material: "C".into(), thickness: 0.0 }]);
+        let thin = m.add_wall_type(
+            "none",
+            &[LayerSpec {
+                material: "C".into(),
+                thickness: 0.0,
+            }],
+        );
         if let Ok(thin) = thin {
             let w = wall(&mut m, lv, thin, (0.0, 0.0), (5.0, 0.0));
             assert!(codes(&mut m).contains(&("zero_thick", w)));
         }
         // a slab whose outline is a line: written as rows, the editor refuses to draw it
         let db = m.sql();
-        db.execute("INSERT INTO slab_type(id, name) VALUES (90, 'S')", []).unwrap();
-        db.execute("INSERT INTO slab_type_layer(stype, pos, material, thickness) VALUES (90, 0, 'C', 0.2)", []).unwrap();
-        db.execute("INSERT INTO slab(id, level, stype, offset) VALUES (91, ?1, 90, 0)", [lv]).unwrap();
+        db.execute("INSERT INTO slab_type(id, name) VALUES (90, 'S')", [])
+            .unwrap();
+        db.execute(
+            "INSERT INTO slab_type_layer(stype, pos, material, thickness) VALUES (90, 0, 'C', 0.2)",
+            [],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO slab(id, level, stype, offset) VALUES (91, ?1, 90, 0)",
+            [lv],
+        )
+        .unwrap();
         for (i, x) in [0.0, 2.0, 4.0].iter().enumerate() {
-            db.execute("INSERT INTO slab_vertex(slab, ring, idx, x, y) VALUES (91, 0, ?1, ?2, 0)", rusqlite::params![i as i64, x]).unwrap();
+            db.execute(
+                "INSERT INTO slab_vertex(slab, ring, idx, x, y) VALUES (91, 0, ?1, ?2, 0)",
+                rusqlite::params![i as i64, x],
+            )
+            .unwrap();
         }
         assert!(codes(&mut m).contains(&("zero_size", 91)));
     }
 
     #[test]
     fn overlap_needs_one_line() {
-        assert_eq!(collinear_overlap(&[0.0, 0.0, 4.0, 0.0], &[1.0, 0.0, 6.0, 0.0]), Some(3.0));
-        assert_eq!(collinear_overlap(&[0.0, 0.0, 4.0, 0.0], &[1.0, 0.1, 6.0, 0.1]), None);
+        assert_eq!(
+            collinear_overlap(&[0.0, 0.0, 4.0, 0.0], &[1.0, 0.0, 6.0, 0.0]),
+            Some(3.0)
+        );
+        assert_eq!(
+            collinear_overlap(&[0.0, 0.0, 4.0, 0.0], &[1.0, 0.1, 6.0, 0.1]),
+            None
+        );
         assert!(collinear_overlap(&[0.0, 0.0, 4.0, 0.0], &[4.0, 0.0, 6.0, 0.0]).unwrap() <= 0.0);
     }
 }

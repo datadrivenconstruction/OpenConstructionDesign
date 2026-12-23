@@ -145,8 +145,14 @@ pub(super) struct AgentDraft {
 type PlanKey = (usize, u64, u32);
 
 fn plan_key(items: &[PlanItem]) -> PlanKey {
-    let sum = items.iter().fold(0u64, |a, i| a.wrapping_add(u64::from(i.id)));
-    (items.len(), sum, items.iter().map(|i| i.id).max().unwrap_or(0))
+    let sum = items
+        .iter()
+        .fold(0u64, |a, i| a.wrapping_add(u64::from(i.id)));
+    (
+        items.len(),
+        sum,
+        items.iter().map(|i| i.id).max().unwrap_or(0),
+    )
 }
 
 /// The copy still holds one connection's draft as its last call left it: the next call of that
@@ -196,7 +202,10 @@ impl AgentDrafts {
 fn no_group() -> ToolOutcome {
     ToolOutcome::error(reply(&[
         ("status", json!("no_changeset")),
-        ("error", json!("no open changeset with this handle: begin a new one")),
+        (
+            "error",
+            json!("no open changeset with this handle: begin a new one"),
+        ),
         ("code", json!(ErrorCode::NotFound.as_str())),
     ]))
 }
@@ -233,7 +242,10 @@ fn mark_view(out: ToolOutcome, draft: Option<u32>) -> ToolOutcome {
 
 impl Core {
     pub fn group_open(&self, actor: &str) -> bool {
-        self.drafts.open.get(actor).is_some_and(|d| d.group.is_some())
+        self.drafts
+            .open
+            .get(actor)
+            .is_some_and(|d| d.group.is_some())
     }
 
     /// The pictures the UI holds; sent after every change of any draft.
@@ -355,7 +367,9 @@ impl Core {
     }
 
     fn replace_undrawn(&mut self, actor: &str) {
-        let Some(d) = self.drafts.open.get(actor) else { return };
+        let Some(d) = self.drafts.open.get(actor) else {
+            return;
+        };
         if d.plan.items.is_empty() || d.history.is_some() {
             return;
         }
@@ -442,7 +456,10 @@ impl Core {
             d.number = self.drafts.next_number;
         }
         let hold = self.drafts.in_mcp && out.is_ok() && chat_empty && !self.broken;
-        let recent = self.drafts.last_view.is_some_and(|t| t.elapsed() < VIEW_GAP);
+        let recent = self
+            .drafts
+            .last_view
+            .is_some_and(|t| t.elapsed() < VIEW_GAP);
         let defer = hold && !self.drafts.flushing && recent;
         if picture && out.is_ok() && d.history.is_none() {
             if defer && !self.plan.items.is_empty() {
@@ -526,9 +543,19 @@ impl Core {
         }
     }
 
-    fn queued(&self, actor: &str, ids: &[u32], out: ToolOutcome, receipt: Option<J>) -> ToolOutcome {
+    fn queued(
+        &self,
+        actor: &str,
+        ids: &[u32],
+        out: ToolOutcome,
+        receipt: Option<J>,
+    ) -> ToolOutcome {
         let number = self.number_of(actor).unwrap_or(0);
-        let ops = self.drafts.open.get(actor).map_or(0, |d| d.plan.items.len());
+        let ops = self
+            .drafts
+            .open
+            .get(actor)
+            .map_or(0, |d| d.plan.items.len());
         let text = reply(&[
             ("status", json!("pending_user")),
             ("queued", json!(true)),
@@ -577,7 +604,11 @@ impl Core {
             .ended
             .get(actor)
             .map_or(J::Null, |(n, how)| json!({"draft": n, "state": how}));
-        let state = if ops.is_empty() { "none" } else { "pending_user" };
+        let state = if ops.is_empty() {
+            "none"
+        } else {
+            "pending_user"
+        };
         ToolOutcome::ok(reply(&[
             ("draft", json!(self.number_of(actor))),
             ("state", json!(state)),
@@ -611,7 +642,13 @@ impl Core {
             .map(|i| json!({"check": i.text_key, "item": i.item, "args": i.args}))
             .collect();
         let stale = v.base_head() < self.live_head;
-        let entry = self.entry(actor, "plan", Some(format!("draft={}", v.number)), None, "apply_asked");
+        let entry = self.entry(
+            actor,
+            "plan",
+            Some(format!("draft={}", v.number)),
+            None,
+            "apply_asked",
+        );
         self.send(FromWorker::Audit(entry));
         self.send(FromWorker::AgentApplyAsked {
             actor: actor.to_string(),
@@ -655,7 +692,12 @@ impl Core {
 
     /// The person's Apply of draft `number` went in: the live model holds it now.
     pub(super) fn draft_applied(&mut self, actor: &str, number: u32) {
-        if self.drafts.open.get(actor).is_some_and(|d| d.number == number) {
+        if self
+            .drafts
+            .open
+            .get(actor)
+            .is_some_and(|d| d.number == number)
+        {
             self.drafts.open.remove(actor);
             self.drafts.end(actor, number, "applied");
         }
@@ -681,10 +723,18 @@ impl Core {
 
     /// An agent holds an undo or redo in its draft.
     pub(super) fn history_pending(&self, actor: &str) -> bool {
-        self.drafts.open.get(actor).is_some_and(|d| d.history.is_some())
+        self.drafts
+            .open
+            .get(actor)
+            .is_some_and(|d| d.history.is_some())
     }
 
-    fn history_view(&mut self, actor: &str, number: u32, ask: &crate::ai::history::Ask) -> Arc<AgentDraftView> {
+    fn history_view(
+        &mut self,
+        actor: &str,
+        number: u32,
+        ask: &crate::ai::history::Ask,
+    ) -> Arc<AgentDraftView> {
         self.drafts.rev += 1;
         let name = actor.strip_prefix(ACTOR_PREFIX).unwrap_or(actor);
         let op = AgentOp {
@@ -719,9 +769,13 @@ impl Core {
             return;
         };
         let still = self.on_draft(actor, false, |c| match ask.kind {
-            crate::ai::history::Kind::Undo => {
-                crate::ai::history::check_undo(&c.ed.model, c.base_op_seq(), ask.seq, ask.person_step).map(|_| ())
-            }
+            crate::ai::history::Kind::Undo => crate::ai::history::check_undo(
+                &c.ed.model,
+                c.base_op_seq(),
+                ask.seq,
+                ask.person_step,
+            )
+            .map(|_| ()),
             crate::ai::history::Kind::Redo => Ok(()),
         });
         match still {
@@ -734,7 +788,13 @@ impl Core {
             _ => {
                 self.drafts.open.remove(actor);
                 self.drafts.end(actor, number, "stale");
-                let entry = self.entry(actor, "reject", Some(format!("draft={number}")), None, "stale");
+                let entry = self.entry(
+                    actor,
+                    "reject",
+                    Some(format!("draft={number}")),
+                    None,
+                    "stale",
+                );
                 self.send(FromWorker::Audit(entry));
             }
         }
@@ -743,11 +803,21 @@ impl Core {
 
     /// An agent's `undo_step` or `redo_step`: checked on the journal as it is, then held in its
     /// draft until the person's Apply. Nothing reaches the model here.
-    pub(super) fn history_request(&mut self, spec: &catalog::ToolSpec, args: &J, actor: &str) -> ToolOutcome {
+    pub(super) fn history_request(
+        &mut self,
+        spec: &catalog::ToolSpec,
+        args: &J,
+        actor: &str,
+    ) -> ToolOutcome {
         if self.group_open(actor) {
             return busy_because("changeset_open");
         }
-        if self.drafts.open.get(actor).is_some_and(|d| !d.plan.items.is_empty()) {
+        if self
+            .drafts
+            .open
+            .get(actor)
+            .is_some_and(|d| !d.plan.items.is_empty())
+        {
             return CmdError::new(
                 ErrorCode::Conflict,
                 "your draft holds writes: ask the person to apply it, or discard_draft, then ask for the undo",
@@ -758,7 +828,12 @@ impl Core {
         self.hist_redo = true;
         let res = self.on_draft(actor, false, |c| {
             let cancel = c.stop.clone();
-            let cx = CallCx { mode: Mode::Propose, cancel: &cancel, actor, lang: c.lang };
+            let cx = CallCx {
+                mode: Mode::Propose,
+                cancel: &cancel,
+                actor,
+                lang: c.lang,
+            };
             c.call_tool(spec.name, args, &cx, true)
         });
         self.hist_open = false;
@@ -780,9 +855,21 @@ impl Core {
             }
         };
         let view = self.history_view(actor, number, &ask);
-        let d = AgentDraft { number, plan: PlanState::default(), group: None, view: Some(view), history: Some(ask.clone()) };
+        let d = AgentDraft {
+            number,
+            plan: PlanState::default(),
+            group: None,
+            view: Some(view),
+            history: Some(ask.clone()),
+        };
         self.drafts.open.insert(actor.to_string(), d);
-        let entry = self.entry(actor, "plan", Some(format!("draft={number}")), Some(ask.title()), "queued");
+        let entry = self.entry(
+            actor,
+            "plan",
+            Some(format!("draft={number}")),
+            Some(ask.title()),
+            "queued",
+        );
         self.send(FromWorker::Audit(entry));
         self.send_drafts();
         let text = reply(&[
@@ -921,14 +1008,21 @@ impl Core {
         if self.group_atomic(actor) {
             return self.group_rolled_back(actor, e);
         }
-        let ops = self.drafts.open.get(actor).map_or(0, |d| d.plan.items.len());
+        let ops = self
+            .drafts
+            .open
+            .get(actor)
+            .map_or(0, |d| d.plan.items.len());
         ToolOutcome::error(reply(&[
             ("status", json!("op_failed")),
             ("tool", json!(tool)),
             ("error", json!(fmt::clip(&e.message, 1000))),
             ("code", json!(e.code.as_str())),
             ("kept_ops", json!(ops)),
-            ("note", json!("this call wrote nothing; earlier writes stay and the changeset stays open")),
+            (
+                "note",
+                json!("this call wrote nothing; earlier writes stay and the changeset stays open"),
+            ),
         ]))
     }
 
@@ -962,8 +1056,8 @@ impl Core {
             .unwrap_or(0);
         let out = self.draft_write(spec, args, actor);
         if out.is_error {
-            let e = ddc_ai::registry::error_of(&out)
-                .unwrap_or_else(|| CmdError::from_text(&out.text));
+            let e =
+                ddc_ai::registry::error_of(&out).unwrap_or_else(|| CmdError::from_text(&out.text));
             self.drop_items_after(actor, before);
             return self.group_op_failed(actor, spec.name, e);
         }
@@ -988,12 +1082,7 @@ impl Core {
                 return self.group_rolled_back(actor, CmdError::from_text(&e.to_string()));
             }
         }
-        let Some(g) = self
-            .drafts
-            .open
-            .get_mut(actor)
-            .and_then(|d| d.group.take())
-        else {
+        let Some(g) = self.drafts.open.get_mut(actor).and_then(|d| d.group.take()) else {
             return no_group();
         };
         let entry = self.entry(actor, "plan", Some(g.id.clone()), g.title, "commit");
@@ -1009,7 +1098,12 @@ impl Core {
                 .map(|i| i.id)
                 .collect()
         });
-        if self.drafts.open.get(actor).is_some_and(|d| d.plan.items.is_empty()) {
+        if self
+            .drafts
+            .open
+            .get(actor)
+            .is_some_and(|d| d.plan.items.is_empty())
+        {
             self.drafts.open.remove(actor);
         }
         if ids.is_empty() {
@@ -1028,9 +1122,22 @@ impl Core {
             .filter(|e| e.item.is_some_and(|i| i > first_item))
             .cloned()
             .collect();
-        let issues: Vec<_> = v.plan.issues.iter().chain(&v.plan.main_issues).cloned().collect();
+        let issues: Vec<_> = v
+            .plan
+            .issues
+            .iter()
+            .chain(&v.plan.main_issues)
+            .cloned()
+            .collect();
         let label = format!("AI draft #{}", v.number);
-        let r = crate::ai::receipt::WriteReceipt::build(&diff, &v.plan.qty, &issues, v.base_head(), false, &label);
+        let r = crate::ai::receipt::WriteReceipt::build(
+            &diff,
+            &v.plan.qty,
+            &issues,
+            v.base_head(),
+            false,
+            &label,
+        );
         Some(r.to_json())
     }
 

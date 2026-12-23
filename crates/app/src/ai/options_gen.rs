@@ -11,6 +11,7 @@
 //! each copy, and a refused or failed option leaves no file behind.
 
 use super::fmt::{self, Out};
+use super::options_keep;
 use super::plan::{compile_one, CompileCx, PlanOp};
 use super::session::{Core, Done};
 use super::sets::Sets;
@@ -18,7 +19,6 @@ use crate::editor::Editor;
 use crate::units::Units;
 use ddc_gen::sample::{self, Candidate, Sampler, Vary, MAX_OPTIONS};
 use ddc_gen::{GenOut, Generator};
-use super::options_keep;
 use ddc_model::{Model, ModelDiff, OptionRec, OptionStatus, OptionStore, RecipeStore, RowKind};
 use serde_json::{json, Value as J};
 use std::collections::{HashMap, HashSet};
@@ -269,7 +269,13 @@ pub struct DiffSum {
 
 impl Default for DiffSum {
     fn default() -> Self {
-        DiffSum { rows: 0, hash: 0xcbf2_9ce4_8422_2325, created: 0, changed: 0, deleted: 0 }
+        DiffSum {
+            rows: 0,
+            hash: 0xcbf2_9ce4_8422_2325,
+            created: 0,
+            changed: 0,
+            deleted: 0,
+        }
     }
 }
 
@@ -343,7 +349,9 @@ fn lower_one(
     compile_one(&mut cx, &op).map_err(|e| e.0)?;
     let ch = ed.model.changes_since(head);
     let mut sum = DiffSum::default();
-    ed.model.diff_pages(base, &ch, page, &mut |d| sum.add(&d)).map_err(e)?;
+    ed.model
+        .diff_pages(base, &ch, page, &mut |d| sum.add(&d))
+        .map_err(e)?;
     Ok(sum)
 }
 
@@ -528,7 +536,9 @@ fn generate_paged(
                     e => format!("{e:?}"),
                 };
                 failure = Some(e.clone());
-                report.dropped.push((c.index, format!("recipe not stored: {e}")));
+                report
+                    .dropped
+                    .push((c.index, format!("recipe not stored: {e}")));
                 continue;
             }
         };
@@ -537,7 +547,9 @@ fn generate_paged(
         if let Err(e) = options_keep::archive_copy(&fin) {
             remove_copy(&path);
             failure = Some(e.clone());
-            report.dropped.push((c.index, format!("old copy not archived: {e}")));
+            report
+                .dropped
+                .push((c.index, format!("old copy not archived: {e}")));
             continue;
         }
         let path = match fs::rename(&path, &fin) {
@@ -607,7 +619,10 @@ pub fn handle(c: &mut Core, a: &J) -> Result<Done, String> {
         .map(|d| json!({"index": d.0, "why": fmt::text(&d.1)}))
         .collect();
     o.put("generated", &json!(rep.options.len()));
-    o.put("status", &json!("draft: nothing reaches the model until the person applies an option"));
+    o.put(
+        "status",
+        &json!("draft: nothing reaches the model until the person applies an option"),
+    );
     if !rep.capped.is_empty() {
         o.put("capped", &json!(rep.capped));
     }

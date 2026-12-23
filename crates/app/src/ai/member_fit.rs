@@ -94,7 +94,11 @@ pub(super) struct Bearing {
 impl Bearing {
     /// Distance in plan from the wall axis, and the axis point nearest to `p`.
     fn plan(&self, p: P) -> (f64, P) {
-        let q = nearest((self.a.0, self.a.1, 0.0), (self.b.0, self.b.1, 0.0), (p.0, p.1, 0.0));
+        let q = nearest(
+            (self.a.0, self.a.1, 0.0),
+            (self.b.0, self.b.1, 0.0),
+            (p.0, p.1, 0.0),
+        );
         ((p.0 - q.0).hypot(p.1 - q.1), q)
     }
 }
@@ -106,27 +110,69 @@ pub(super) struct Frame {
     pub z: HashMap<i64, f64>,
 }
 
-type ColRow = (i64, i64, Option<i64>, f64, f64, f64, f64, Option<f64>, Option<f64>);
+type ColRow = (
+    i64,
+    i64,
+    Option<i64>,
+    f64,
+    f64,
+    f64,
+    f64,
+    Option<f64>,
+    Option<f64>,
+);
 type BarRow = (i64, i64, f64, f64, f64, f64, f64, f64, f64);
 
 impl Frame {
     pub(super) fn of(m: &Model) -> Frame {
-        let z: HashMap<i64, f64> = m.level_list().unwrap_or_default().into_iter().map(|l| (l.0, l.2)).collect();
+        let z: HashMap<i64, f64> = m
+            .level_list()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|l| (l.0, l.2))
+            .collect();
         let lz = |id: i64| z.get(&id).copied().unwrap_or(0.0);
         let mut segs = vec![];
         let cols: Vec<ColRow> = rows::sql_rows(
             m,
             "SELECT id, level, top_level, x, y, base_offset, top_offset, tx, ty FROM col",
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                    r.get(8)?,
+                ))
+            },
         );
         for (id, l, tl, x, y, bo, to, tx, ty) in cols {
             let top = (tx.unwrap_or(x), ty.unwrap_or(y), lz(tl.unwrap_or(l)) + to);
-            segs.push(Seg { kind: "column", id, a: (x, y, lz(l) + bo), b: top });
+            segs.push(Seg {
+                kind: "column",
+                id,
+                a: (x, y, lz(l) + bo),
+                b: top,
+            });
         }
         for (table, bulge) in [("beam", "bulge"), ("brace", "0.0")] {
             let sql = format!("SELECT id, level, ax, ay, az, bx, by, bz, {bulge} FROM {table}");
             let bars: Vec<BarRow> = rows::sql_rows(m, &sql, |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?))
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                    r.get(8)?,
+                ))
             });
             for (id, l, ax, ay, az, bx, by, bz, bu) in bars {
                 // an arc beam has no straight axis to meet
@@ -135,7 +181,12 @@ impl Frame {
                 }
                 let e = lz(l);
                 let kind = if table == "beam" { "beam" } else { "brace" };
-                segs.push(Seg { kind, id, a: (ax, ay, az + e), b: (bx, by, bz + e) });
+                segs.push(Seg {
+                    kind,
+                    id,
+                    a: (ax, ay, az + e),
+                    b: (bx, by, bz + e),
+                });
             }
         }
         let walls = rows::sql_rows(
@@ -160,7 +211,11 @@ impl Frame {
     }
 
     fn lowest(&self) -> f64 {
-        self.z.values().copied().fold(f64::INFINITY, f64::min).min(0.0)
+        self.z
+            .values()
+            .copied()
+            .fold(f64::INFINITY, f64::min)
+            .min(0.0)
     }
 
     /// `p` already meets a column, a member axis, a wall or the ground as `hold` allows.
@@ -170,7 +225,9 @@ impl Frame {
         }
         let own = |s: &Seg| skip.is_some_and(|(k, id)| s.kind == k && s.id == id && id != 0);
         let foot = |w: &Bearing| if hold == Hold::Truss { w.z1 } else { w.z0 };
-        self.segs.iter().any(|s| !own(s) && dist(p, nearest(s.a, s.b, p)) <= MEET)
+        self.segs
+            .iter()
+            .any(|s| !own(s) && dist(p, nearest(s.a, s.b, p)) <= MEET)
             || self.walls.iter().any(|w| {
                 w.plan(p).0 <= w.half + MEET && p.2 >= foot(w) - MEET && p.2 <= w.z1 + MEET
             })
@@ -219,7 +276,9 @@ impl Frame {
 
     /// The ends `a`, `b` (z from `level`) moved onto what holds them; the notes say what moved.
     pub(super) fn fit(&self, level: i64, a: P, b: P, hold: Hold) -> (P, P, Vec<String>) {
-        let Some(&e) = self.z.get(&level) else { return (a, b, vec![]) };
+        let Some(&e) = self.z.get(&level) else {
+            return (a, b, vec![]);
+        };
         let (pa, pb) = ((a.0, a.1, a.2 + e), (b.0, b.1, b.2 + e));
         let dir = unit(sub(pb, pa));
         let mut notes = vec![];
@@ -242,7 +301,8 @@ impl Frame {
     fn doubles(&self, kind: &str, a: P, b: P) -> bool {
         self.segs.iter().any(|s| {
             s.kind == kind
-                && ((dist(s.a, a) <= SAME && dist(s.b, b) <= SAME) || (dist(s.a, b) <= SAME && dist(s.b, a) <= SAME))
+                && ((dist(s.a, a) <= SAME && dist(s.b, b) <= SAME)
+                    || (dist(s.a, b) <= SAME && dist(s.b, a) <= SAME))
         })
     }
 }
@@ -258,7 +318,13 @@ pub(super) fn fit_ends(m: &Model, level: i64, a: P, b: P, hold: Hold) -> (P, P) 
 /// `v` from the head corners to the middle of the foot. A panel in a vertical plane takes its
 /// other corners straight above and below a and b; a flat one across in plan; a sloped one
 /// the way the members there run.
-pub(super) fn panel(m: &Model, level: i64, a: P, b: P, pattern: &str) -> Result<Vec<(P, P)>, String> {
+pub(super) fn panel(
+    m: &Model,
+    level: i64,
+    a: P,
+    b: P,
+    pattern: &str,
+) -> Result<Vec<(P, P)>, String> {
     let (dx, dy, dz) = sub(b, a);
     let vertical = (a.0, a.1, b.2);
     let (upright, flat) = (dx.abs() < MEET || dy.abs() < MEET, dz.abs() < MEET);
@@ -276,7 +342,10 @@ pub(super) fn panel(m: &Model, level: i64, a: P, b: P, pattern: &str) -> Result<
         let e = f.z.get(&level).copied().unwrap_or(0.0);
         let off = |p: P| {
             let p = (p.0, p.1, p.2 + e);
-            f.segs.iter().map(|s| dist(p, nearest(s.a, s.b, p))).fold(f64::INFINITY, f64::min)
+            f.segs
+                .iter()
+                .map(|s| dist(p, nearest(s.a, s.b, p)))
+                .fold(f64::INFINITY, f64::min)
         };
         let along_y = ((a.0, b.1, b.2), (b.0, a.1, a.2));
         let along_x = ((b.0, a.1, b.2), (a.0, b.1, a.2));
@@ -291,10 +360,15 @@ pub(super) fn panel(m: &Model, level: i64, a: P, b: P, pattern: &str) -> Result<
     match pattern.trim().to_lowercase().as_str() {
         "single" | "diagonal" => Ok(vec![(a, b)]),
         "x" | "cross" => Ok(vec![(a, b), other]),
-        "chevron" | "v" if !upright => Err(format!("{pattern} bracing needs a wall panel: a and b one above the other's plan line")),
+        "chevron" | "v" if !upright => Err(format!(
+            "{pattern} bracing needs a wall panel: a and b one above the other's plan line"
+        )),
         "chevron" => Ok(vec![((a.0, a.1, lo), mid(hi)), ((b.0, b.1, lo), mid(hi))]),
         "v" => Ok(vec![((a.0, a.1, hi), mid(lo)), ((b.0, b.1, hi), mid(lo))]),
-        _ => Err(format!("unknown pattern {}: single, x, chevron or v", super::fmt::text(pattern))),
+        _ => Err(format!(
+            "unknown pattern {}: single, x, chevron or v",
+            super::fmt::text(pattern)
+        )),
     }
 }
 
@@ -302,7 +376,12 @@ pub(super) fn panel(m: &Model, level: i64, a: P, b: P, pattern: &str) -> Result<
 /// onto what holds them, doubles left out. Returns the indices kept and one note per change.
 pub(super) fn fit_items(m: &Model, items: &mut [NewElem]) -> (Vec<usize>, Vec<String>) {
     let mut f = Frame::of(m);
-    let grid: Vec<(f64, f64)> = m.grid_intersections().unwrap_or_default().into_iter().map(|g| g.0).collect();
+    let grid: Vec<(f64, f64)> = m
+        .grid_intersections()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|g| g.0)
+        .collect();
     let (mut keep, mut notes) = (vec![], vec![]);
     for (i, e) in items.iter_mut().enumerate() {
         let item = i + 1;
@@ -315,34 +394,67 @@ pub(super) fn fit_items(m: &Model, items: &mut [NewElem]) -> (Vec<usize>, Vec<St
                 let (na, nb, moved) = f.fit(*level, *a, *b, Hold::Beam);
                 let (pa, pb) = ((na.0, na.1, na.2 + z), (nb.0, nb.1, nb.2 + z));
                 if f.doubles("beam", pa, pb) {
-                    notes.push(format!("item {item}: the same beam is there already, left out"));
+                    notes.push(format!(
+                        "item {item}: the same beam is there already, left out"
+                    ));
                     continue;
                 }
                 notes.extend(moved.into_iter().map(|n| format!("item {item}: {n}")));
                 (*a, *b) = (na, nb);
-                f.segs.push(Seg { kind: "beam", id: 0, a: pa, b: pb });
+                f.segs.push(Seg {
+                    kind: "beam",
+                    id: 0,
+                    a: pa,
+                    b: pb,
+                });
                 keep.push(i);
             }
-            NewElem::Column { level, top_level, at, base_offset, top_offset, top_at, .. } => {
+            NewElem::Column {
+                level,
+                top_level,
+                at,
+                base_offset,
+                top_offset,
+                top_at,
+                ..
+            } => {
                 let Some(&z0) = f.z.get(&*level) else {
                     keep.push(i);
                     continue;
                 };
                 let z1 = top_level.and_then(|t| f.z.get(&t).copied()).unwrap_or(z0);
                 if top_at.is_none() {
-                    let node = grid.iter().copied().map(|g| ((g.0 - at.0).hypot(g.1 - at.1), g)).filter(|g| g.0 > 1e-6 && g.0 <= GRID_SNAP).min_by(|x, y| x.0.total_cmp(&y.0));
+                    let node = grid
+                        .iter()
+                        .copied()
+                        .map(|g| ((g.0 - at.0).hypot(g.1 - at.1), g))
+                        .filter(|g| g.0 > 1e-6 && g.0 <= GRID_SNAP)
+                        .min_by(|x, y| x.0.total_cmp(&y.0));
                     if let Some((d, g)) = node {
-                        notes.push(format!("item {item}: moved {d:.2} m onto the grid node [{:.3}, {:.3}]", g.0, g.1));
+                        notes.push(format!(
+                            "item {item}: moved {d:.2} m onto the grid node [{:.3}, {:.3}]",
+                            g.0, g.1
+                        ));
                         *at = g;
                     }
                 }
                 let t = top_at.unwrap_or(*at);
-                let (pa, pb) = ((at.0, at.1, z0 + *base_offset), (t.0, t.1, z1 + *top_offset));
+                let (pa, pb) = (
+                    (at.0, at.1, z0 + *base_offset),
+                    (t.0, t.1, z1 + *top_offset),
+                );
                 if f.doubles("column", pa, pb) {
-                    notes.push(format!("item {item}: the same column is there already, left out"));
+                    notes.push(format!(
+                        "item {item}: the same column is there already, left out"
+                    ));
                     continue;
                 }
-                f.segs.push(Seg { kind: "column", id: 0, a: pa, b: pb });
+                f.segs.push(Seg {
+                    kind: "column",
+                    id: 0,
+                    a: pa,
+                    b: pb,
+                });
                 keep.push(i);
             }
             _ => keep.push(i),
@@ -359,7 +471,9 @@ pub(super) fn loose_ends(m: &Model, made: &[(String, i64)]) -> Vec<String> {
     let f = Frame::of(m);
     let mut out = vec![];
     for (r, id) in made {
-        let Some(s) = f.segs.iter().find(|s| s.kind == "beam" && s.id == *id) else { continue };
+        let Some(s) = f.segs.iter().find(|s| s.kind == "beam" && s.id == *id) else {
+            continue;
+        };
         for (name, p) in [("a", s.a), ("b", s.b)] {
             if !f.meets(p, Some(("beam", *id)), Hold::Beam) {
                 out.push(format!(
@@ -382,9 +496,15 @@ pub(super) enum Stuff {
 
 pub(super) fn stuff(material: &str) -> Stuff {
     let m = material.to_lowercase();
-    if ["concrete", "beton", "béton", "hormig"].iter().any(|w| m.contains(w)) {
+    if ["concrete", "beton", "béton", "hormig"]
+        .iter()
+        .any(|w| m.contains(w))
+    {
         Stuff::Concrete
-    } else if ["timber", "wood", "glulam", "holz", "madera", "c24", "gl2"].iter().any(|w| m.contains(w)) {
+    } else if ["timber", "wood", "glulam", "holz", "madera", "c24", "gl2"]
+        .iter()
+        .any(|w| m.contains(w))
+    {
         Stuff::Timber
     } else {
         Stuff::Steel
@@ -411,12 +531,20 @@ pub(super) fn up(v: f64, step: f64) -> f64 {
 
 /// The catalogue section of `prefix` with the least depth of `sizes` (mm) reaching `depth`.
 fn rolled(prefix: &str, sizes: &[u32], depth: f64) -> String {
-    let mm = sizes.iter().copied().find(|s| *s as f64 / 1000.0 >= depth - 1e-9).unwrap_or(sizes[sizes.len() - 1]);
+    let mm = sizes
+        .iter()
+        .copied()
+        .find(|s| *s as f64 / 1000.0 >= depth - 1e-9)
+        .unwrap_or(sizes[sizes.len() - 1]);
     format!("{prefix} {mm}")
 }
 
-pub(super) const IPE: [u32; 16] = [120, 140, 160, 180, 200, 220, 240, 270, 300, 330, 360, 400, 450, 500, 550, 600];
-pub(super) const HEB: [u32; 16] = [160, 180, 200, 220, 240, 260, 280, 300, 320, 340, 360, 400, 450, 500, 550, 600];
+pub(super) const IPE: [u32; 16] = [
+    120, 140, 160, 180, 200, 220, 240, 270, 300, 330, 360, 400, 450, 500, 550, 600,
+];
+pub(super) const HEB: [u32; 16] = [
+    160, 180, 200, 220, 240, 260, 280, 300, 320, 340, 360, 400, 450, 500, 550, 600,
+];
 pub(super) const HEA_DEEP: [u32; 5] = [650, 700, 800, 900, 1000];
 
 /// Name, section and material of a member of `length` that names no type: steel beams about a
@@ -424,7 +552,11 @@ pub(super) const HEA_DEEP: [u32; 5] = [650, 700, 800, 900, 1000];
 fn pick(column: bool, length: f64, kind: Stuff) -> (String, MemberShape, String) {
     let mm = |v: f64| (v * 1000.0).round() as i64;
     let rect = |word: &str, b: f64, h: f64, mat: &str| {
-        (format!("{word} {}x{}", mm(b), mm(h)), MemberShape::Rect { b, h }, mat.to_string())
+        (
+            format!("{word} {}x{}", mm(b), mm(h)),
+            MemberShape::Rect { b, h },
+            mat.to_string(),
+        )
     };
     match (kind, column) {
         (Stuff::Concrete, true) => {
@@ -447,7 +579,11 @@ fn pick(column: bool, length: f64, kind: Stuff) -> (String, MemberShape, String)
         (Stuff::Steel, false) => {
             // the deepest IPE serves up to a little past its depth before a deep HEA is taken
             let d = (length / 25.0).max(0.12);
-            steel(if d > 0.65 { rolled("HEA", &HEA_DEEP, d) } else { rolled("IPE", &IPE, d.min(0.6)) })
+            steel(if d > 0.65 {
+                rolled("HEA", &HEA_DEEP, d)
+            } else {
+                rolled("IPE", &IPE, d.min(0.6))
+            })
         }
     }
 }
@@ -471,17 +607,40 @@ pub(super) fn typed(
     out: &mut Vec<ModelStep>,
 ) -> Result<Vec<NewElem>, PlanError> {
     let mut v = group.to_vec();
-    let untyped = |e: &NewElem| matches!(e, NewElem::Column { mtype: None, .. } | NewElem::Beam { mtype: None, .. });
+    let untyped = |e: &NewElem| {
+        matches!(
+            e,
+            NewElem::Column { mtype: None, .. } | NewElem::Beam { mtype: None, .. }
+        )
+    };
     if !v.iter().any(untyped) {
         return Ok(v);
     }
-    let z: HashMap<i64, f64> =
-        cx.ed.model.level_list().map_err(|e| PlanError(e.to_string()))?.into_iter().map(|l| (l.0, l.2)).collect();
+    let z: HashMap<i64, f64> = cx
+        .ed
+        .model
+        .level_list()
+        .map_err(|e| PlanError(e.to_string()))?
+        .into_iter()
+        .map(|l| (l.0, l.2))
+        .collect();
     let lz = |id: &i64| z.get(id).copied().unwrap_or(0.0);
     for e in v.iter_mut() {
         let (column, length, mtype) = match e {
-            NewElem::Column { level, top_level, mtype, at, base_offset, top_offset, top_at, .. } if mtype.is_none() => {
-                let (z0, z1) = (lz(&*level) + *base_offset, lz(&top_level.unwrap_or(*level)) + *top_offset);
+            NewElem::Column {
+                level,
+                top_level,
+                mtype,
+                at,
+                base_offset,
+                top_offset,
+                top_at,
+                ..
+            } if mtype.is_none() => {
+                let (z0, z1) = (
+                    lz(&*level) + *base_offset,
+                    lz(&top_level.unwrap_or(*level)) + *top_offset,
+                );
                 let t = top_at.unwrap_or(*at);
                 (true, dist((at.0, at.1, z0), (t.0, t.1, z1)), mtype)
             }
@@ -489,12 +648,20 @@ pub(super) fn typed(
             _ => continue,
         };
         let id = sized_type(cx, out, column, length)?;
-        *mtype = Some(ElRef { cat: "member_type".into(), id: IdOrNew::Id(id) });
+        *mtype = Some(ElRef {
+            cat: "member_type".into(),
+            id: IdOrNew::Id(id),
+        });
     }
     Ok(v)
 }
 
-fn sized_type(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, column: bool, length: f64) -> Result<i64, PlanError> {
+fn sized_type(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    column: bool,
+    length: f64,
+) -> Result<i64, PlanError> {
     let types = cx.ed.model.member_types()?;
     let table = if column { "col" } else { "beam" };
     let sql = format!("SELECT mtype FROM {table} ORDER BY id DESC LIMIT 1");
@@ -510,7 +677,16 @@ fn sized_type(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, column: bool, le
     if let Some(t) = types.iter().find(|t| t.1 == name) {
         return Ok(t.0);
     }
-    super::gen_map::new_type(cx, out, "member_type", NewResolved::MemberType { name, shape, material })
+    super::gen_map::new_type(
+        cx,
+        out,
+        "member_type",
+        NewResolved::MemberType {
+            name,
+            shape,
+            material,
+        },
+    )
 }
 
 /// Depth that matters for the size: the larger side of a column, the height of a beam.
@@ -526,7 +702,8 @@ fn depth(column: bool, s: &MemberShape) -> f64 {
 /// An existing section serves a member that names no type: sane, and near the sized depth.
 fn fits(column: bool, length: f64, shape: &MemberShape, material: &str) -> bool {
     let want = depth(column, &pick(column, length, stuff(material)).1);
-    sane(column, length, shape, material) && (0.75..=1.75).contains(&(depth(column, shape) / want.max(1e-3)))
+    sane(column, length, shape, material)
+        && (0.75..=1.75).contains(&(depth(column, shape) / want.max(1e-3)))
 }
 
 #[cfg(test)]
@@ -542,36 +719,90 @@ mod tests {
         assert_eq!(pick(true, 3.6, Stuff::Concrete).0, "Concrete 300x300");
         assert_eq!(pick(false, 7.2, Stuff::Concrete).0, "Concrete 300x600");
         assert_eq!(pick(false, 8.0, Stuff::Timber).0, "Glulam 140x480");
-        for (column, l, k) in [(false, 6.0, Stuff::Steel), (true, 8.0, Stuff::Steel), (false, 7.2, Stuff::Concrete)] {
+        for (column, l, k) in [
+            (false, 6.0, Stuff::Steel),
+            (true, 8.0, Stuff::Steel),
+            (false, 7.2, Stuff::Concrete),
+        ] {
             let (_, s, m) = pick(column, l, k);
             assert!(sane(column, l, &s, &m), "{column} {l} {k:?}");
         }
-        assert!(!sane(false, 6.0, &MemberShape::Rect { b: 0.4, h: 0.4 }, "Steel"), "a solid steel bar");
-        assert!(!sane(false, 30.0, &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete"), "too slender");
-        assert_eq!(pick(false, 15.07, Stuff::Steel).0, "IPE 600", "a portal rafter");
+        assert!(
+            !sane(false, 6.0, &MemberShape::Rect { b: 0.4, h: 0.4 }, "Steel"),
+            "a solid steel bar"
+        );
+        assert!(
+            !sane(
+                false,
+                30.0,
+                &MemberShape::Rect { b: 0.3, h: 0.5 },
+                "Concrete"
+            ),
+            "too slender"
+        );
+        assert_eq!(
+            pick(false, 15.07, Stuff::Steel).0,
+            "IPE 600",
+            "a portal rafter"
+        );
         let (_, heb, m) = pick(true, 8.0, Stuff::Steel);
-        assert!(!fits(false, 6.0, &steel("IPE 600".into()).1, &m), "a purlin is no rafter");
+        assert!(
+            !fits(false, 6.0, &steel("IPE 600".into()).1, &m),
+            "a purlin is no rafter"
+        );
         assert!(fits(false, 6.0, &steel("IPE 270".into()).1, &m));
         assert!(fits(true, 8.0, &heb, &m));
     }
 
     #[test]
     fn an_end_lands_on_the_column_top_and_on_the_beam_it_frames_into() {
-        let mut f = Frame { segs: vec![], walls: vec![], z: HashMap::from([(1, 0.0)]) };
-        f.segs.push(Seg { kind: "column", id: 1, a: (0.0, 0.0, 0.0), b: (0.0, 0.0, 4.0) });
-        f.segs.push(Seg { kind: "beam", id: 2, a: (6.0, -3.0, 4.0), b: (6.0, 3.0, 4.0) });
+        let mut f = Frame {
+            segs: vec![],
+            walls: vec![],
+            z: HashMap::from([(1, 0.0)]),
+        };
+        f.segs.push(Seg {
+            kind: "column",
+            id: 1,
+            a: (0.0, 0.0, 0.0),
+            b: (0.0, 0.0, 4.0),
+        });
+        f.segs.push(Seg {
+            kind: "beam",
+            id: 2,
+            a: (6.0, -3.0, 4.0),
+            b: (6.0, 3.0, 4.0),
+        });
         let (a, b, notes) = f.fit(1, (0.1, 0.05, 4.2), (5.9, 0.0, 4.15), Hold::Beam);
         assert!(dist(a, (0.0, 0.0, 4.0)) < 1e-9, "{a:?}");
         assert!(dist(b, (6.0, 0.0, 4.0)) < 1e-9, "{b:?}");
         assert_eq!(notes.len(), 2, "{notes:?}");
         // a parallel neighbour is no node: the end stays
         let (_, b, _) = f.fit(1, (6.2, -6.0, 4.0), (6.2, -3.2, 4.0), Hold::Beam);
-        assert!(dist(b, (6.0, -3.0, 4.0)) < 1e-9, "the near end of the collinear beam: {b:?}");
-        assert!(f.meets((0.0, 0.0, 2.0), None, Hold::Beam), "mid-height on the column axis");
+        assert!(
+            dist(b, (6.0, -3.0, 4.0)) < 1e-9,
+            "the near end of the collinear beam: {b:?}"
+        );
+        assert!(
+            f.meets((0.0, 0.0, 2.0), None, Hold::Beam),
+            "mid-height on the column axis"
+        );
         assert!(!f.meets((3.0, 3.0, 4.0), None, Hold::Beam));
-        f.walls.push(Bearing { a: (10.0, 0.0), b: (10.0, 8.0), half: 0.15, z0: 0.0, z1: 2.7 });
-        assert!(f.meets((10.1, 4.0, 2.5), None, Hold::Beam), "a beam pocket in the wall");
-        assert!(!f.meets((10.1, 4.0, 2.5), None, Hold::Truss), "a truss bears on the top");
+        f.walls.push(Bearing {
+            a: (10.0, 0.0),
+            b: (10.0, 8.0),
+            half: 0.15,
+            z0: 0.0,
+            z1: 2.7,
+        });
+        assert!(
+            f.meets((10.1, 4.0, 2.5), None, Hold::Beam),
+            "a beam pocket in the wall"
+        );
+        assert!(
+            !f.meets((10.1, 4.0, 2.5), None, Hold::Truss),
+            "a truss bears on the top"
+        );
         let (a, _, _) = f.fit(1, (10.0, 4.0, 2.75), (18.0, 4.0, 2.75), Hold::Truss);
         assert!(dist(a, (10.0, 4.0, 2.7)) < 1e-9, "{a:?}");
         assert!(f.doubles("beam", (6.0, 3.0, 4.0), (6.0, -3.0, 4.0)));
@@ -581,9 +812,21 @@ mod tests {
     fn a_panel_gives_its_braces_by_pattern() {
         let m = Model::open(":memory:").unwrap();
         let x = panel(&m, 0, (0.0, 0.0, 0.0), (6.0, 0.0, 4.0), "x").unwrap();
-        assert_eq!(x, vec![((0.0, 0.0, 0.0), (6.0, 0.0, 4.0)), ((0.0, 0.0, 4.0), (6.0, 0.0, 0.0))]);
+        assert_eq!(
+            x,
+            vec![
+                ((0.0, 0.0, 0.0), (6.0, 0.0, 4.0)),
+                ((0.0, 0.0, 4.0), (6.0, 0.0, 0.0))
+            ]
+        );
         let ch = panel(&m, 0, (0.0, 0.0, 0.0), (6.0, 0.0, 4.0), "chevron").unwrap();
-        assert_eq!(ch, vec![((0.0, 0.0, 0.0), (3.0, 0.0, 4.0)), ((6.0, 0.0, 0.0), (3.0, 0.0, 4.0))]);
+        assert_eq!(
+            ch,
+            vec![
+                ((0.0, 0.0, 0.0), (3.0, 0.0, 4.0)),
+                ((6.0, 0.0, 0.0), (3.0, 0.0, 4.0))
+            ]
+        );
         let flat = panel(&m, 0, (0.0, 0.0, 4.0), (6.0, 5.0, 4.0), "x").unwrap();
         assert_eq!(flat[1], ((0.0, 5.0, 4.0), (6.0, 0.0, 4.0)));
         assert!(panel(&m, 0, (0.0, 0.0, 4.0), (6.0, 5.0, 4.0), "v").is_err());

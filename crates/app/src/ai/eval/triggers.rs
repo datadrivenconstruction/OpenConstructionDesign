@@ -39,10 +39,18 @@ impl TriggerSet {
             out.push(format!("{}: no such guide", self.skill));
         }
         if self.yes.len() < MIN_YES {
-            out.push(format!("{}: {} yes, needs {MIN_YES}", self.skill, self.yes.len()));
+            out.push(format!(
+                "{}: {} yes, needs {MIN_YES}",
+                self.skill,
+                self.yes.len()
+            ));
         }
         if self.no.len() < MIN_NO {
-            out.push(format!("{}: {} no, needs {MIN_NO}", self.skill, self.no.len()));
+            out.push(format!(
+                "{}: {} no, needs {MIN_NO}",
+                self.skill,
+                self.no.len()
+            ));
         }
         for y in &self.yes {
             if self.no.contains(y) {
@@ -54,9 +62,15 @@ impl TriggerSet {
 
     /// Cases that did not hold, given the guide each request made the agent read first.
     pub fn misses(&self, first: impl Fn(&str) -> Option<String>) -> Vec<String> {
-        let cases = self.yes.iter().map(|p| (p, true)).chain(self.no.iter().map(|p| (p, false)));
+        let cases = self
+            .yes
+            .iter()
+            .map(|p| (p, true))
+            .chain(self.no.iter().map(|p| (p, false)));
         cases
-            .filter(|(p, yes)| !ddc_ai::skills::trigger_holds(&self.skill, *yes, first(p).as_deref()))
+            .filter(|(p, yes)| {
+                !ddc_ai::skills::trigger_holds(&self.skill, *yes, first(p).as_deref())
+            })
             .map(|(p, yes)| format!("{} {}: {p}", self.skill, if yes { "yes" } else { "no" }))
             .collect()
     }
@@ -85,7 +99,11 @@ pub fn first_guide_read(m: &Model, after_seq: i64) -> Option<&'static str> {
         .sql()
         .prepare("SELECT endpoint FROM ai_audit WHERE event = ?1 AND seq > ?2 AND endpoint IS NOT NULL ORDER BY seq")
         .ok()?;
-    let rows = st.query_map(rusqlite::params![RESOURCE_READ, after_seq], |r| r.get::<_, String>(0)).ok()?;
+    let rows = st
+        .query_map(rusqlite::params![RESOURCE_READ, after_seq], |r| {
+            r.get::<_, String>(0)
+        })
+        .ok()?;
     let uris: Vec<String> = rows.filter_map(Result::ok).collect();
     ddc_ai::skills::first_read(uris.iter().map(String::as_str))
 }

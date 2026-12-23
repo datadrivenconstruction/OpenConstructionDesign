@@ -45,7 +45,13 @@ fn windows() -> ReqReport {
         min: Some(0.6),
         max: Some(2.4),
     };
-    let width = line("req.2", "Width", width, 202, vec![hit(4, false, true), hit(9, false, true)]);
+    let width = line(
+        "req.2",
+        "Width",
+        width,
+        202,
+        vec![hit(4, false, true), hit(9, false, true)],
+    );
     ReqReport {
         cats: vec![CatReport {
             cat: "window".to_string(),
@@ -73,7 +79,10 @@ fn a_book_in_either_language_reads_through_the_same_words() {
         assert!(v.words.iter().any(|(a, b)| *a == w && b == to), "{key} {w}");
     }
     let head = ru.t("req.col.parameter");
-    assert!(v.headers.iter().any(|(f, c)| *f == ReqField::Parameter && *c == head));
+    assert!(v
+        .headers
+        .iter()
+        .any(|(f, c)| *f == ReqField::Parameter && *c == head));
     assert!(v.sheets.contains(&ru.t("req.sheet.req")) && v.skip.contains(&en.t("req.sheet.help")));
 }
 
@@ -96,11 +105,22 @@ fn the_template_round_trips_in_both_languages() {
             panic!("{lang:?}: the missing level refuses the book");
         };
         let e = &errs[0];
-        assert_eq!((errs.len(), e.row, e.col.as_str(), e.code), (1, 4, "B", "req.err.level"));
-        assert!(!error_text(&cat, e).contains("req."), "{}", error_text(&cat, e));
+        assert_eq!(
+            (errs.len(), e.row, e.col.as_str(), e.code),
+            (1, 4, "B", "req.err.level")
+        );
+        assert!(
+            !error_text(&cat, e).contains("req."),
+            "{}",
+            error_text(&cat, e)
+        );
         m.add_level(&t.example[2][1], 0.0).unwrap();
         let (rules, sheet) = load_book(&m, &cat, &p, ex).unwrap();
-        assert_eq!((rules.len(), sheet), (6, t.sheet_example.clone()), "{lang:?}");
+        assert_eq!(
+            (rules.len(), sheet),
+            (6, t.sheet_example.clone()),
+            "{lang:?}"
+        );
         let kinds: Vec<&str> = rules
             .iter()
             .map(|r| match &r.check {
@@ -108,7 +128,10 @@ fn the_template_round_trips_in_both_languages() {
                 _ => "",
             })
             .collect();
-        assert_eq!(kinds, ["one_of", "range", "regex", "non_empty", "non_empty", "unit"]);
+        assert_eq!(
+            kinds,
+            ["one_of", "range", "regex", "non_empty", "non_empty", "unit"]
+        );
         m.save_requirements(&rules).unwrap();
         assert_eq!(m.requirements().unwrap().len(), 6);
         let _ = std::fs::remove_file(&p);
@@ -126,10 +149,19 @@ fn a_refused_cell_reads_with_its_sheet_row_and_column() {
         arg: "5..1".to_string(),
     };
     let en = error_text(&Catalog::new(Lang::En), &e);
-    assert!(en.starts_with("Requirements, row 6, column D: ") && en.contains("5..1"), "{en}");
+    assert!(
+        en.starts_with("Requirements, row 6, column D: ") && en.contains("5..1"),
+        "{en}"
+    );
     let ru = error_text(&Catalog::new(Lang::Ru), &e);
-    assert!(ru.contains('6') && ru.contains('D') && !ru.contains("req."), "{ru}");
-    let no_col = RowError { col: String::new(), ..e };
+    assert!(
+        ru.contains('6') && ru.contains('D') && !ru.contains("req."),
+        "{ru}"
+    );
+    let no_col = RowError {
+        col: String::new(),
+        ..e
+    };
     assert!(!error_text(&Catalog::new(Lang::En), &no_col).contains("column"));
 }
 
@@ -138,7 +170,10 @@ fn the_category_line_counts_compliant_elements_and_names_the_gaps() {
     let en = Catalog::new(Lang::En);
     let rep = windows();
     let s = cat_line(&en, &rep.cats[0]);
-    assert!(s.starts_with("Windows: 197/202 compliant, 4 missing FireRating, 2 with Width"), "{s}");
+    assert!(
+        s.starts_with("Windows: 197/202 compliant, 4 missing FireRating, 2 with Width"),
+        "{s}"
+    );
     let ok = line("req.3", "Mark", ValueRule::NonEmpty, 202, vec![]);
     assert_eq!(line_text(&en, &ok), "Mark: all 202 pass");
     let ru = cat_line(&Catalog::new(Lang::Ru), &rep.cats[0]);
@@ -160,13 +195,22 @@ fn the_report_workbook_has_a_summary_and_a_sheet_per_category() {
         assert_eq!(sheets[0].rows.len(), 2, "one category and the total");
         let counts = [RCell::Num(202.0), RCell::Num(197.0), RCell::Num(5.0)];
         assert_eq!(sheets[0].rows[0][1..4], counts);
-        assert_eq!(sheets[1].rows.len(), 6, "every failing element and requirement");
-        assert!(sheets[1].rows.iter().all(|r| r.len() == sheets[1].headers.len()));
+        assert_eq!(
+            sheets[1].rows.len(),
+            6,
+            "every failing element and requirement"
+        );
+        assert!(sheets[1]
+            .rows
+            .iter()
+            .all(|r| r.len() == sheets[1].headers.len()));
         let p = tmp(&format!("rep-{lang:?}"));
         write_report(&p, &sheets).unwrap();
         let names = ddc_io::xlsx::sheet_names(&p).unwrap();
         assert_eq!(names, [cat.t("req.x.summary"), cat.t("req.cat.window")]);
         let _ = std::fs::remove_file(&p);
     }
-    assert!(Catalog::new(Lang::En).t("req.basis").contains("not proof of code compliance"));
+    assert!(Catalog::new(Lang::En)
+        .t("req.basis")
+        .contains("not proof of code compliance"));
 }

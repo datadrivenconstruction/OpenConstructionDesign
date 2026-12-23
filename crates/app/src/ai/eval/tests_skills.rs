@@ -25,16 +25,27 @@ fn skills_trigger_cases_min() {
     }
     // the card's own pair: a lattice mast reads the structure guide, painting walls reads none
     let st = sets.iter().find(|s| s.skill == "structure").unwrap();
-    let (yes, no) = (super::tests_h01::ru("structure_yes"), super::tests_h01::ru("structure_no"));
+    let (yes, no) = (
+        super::tests_h01::ru("structure_yes"),
+        super::tests_h01::ru("structure_no"),
+    );
     assert!(st.yes.iter().any(|p| p.contains(&yes)));
     assert!(st.no.iter().any(|p| p.contains(&no)));
     for s in &sets {
         assert!(s.no.iter().chain(&s.yes).all(|p| !p.trim().is_empty()));
     }
     // a set short of evidence is named, not passed
-    let thin = TriggerSet { skill: "mep".into(), yes: vec!["a".into()], no: vec![] };
+    let thin = TriggerSet {
+        skill: "mep".into(),
+        yes: vec!["a".into()],
+        no: vec![],
+    };
     assert_eq!(thin.problems().len(), 2);
-    let odd = TriggerSet { skill: "nope".into(), yes: vec!["x".into(); 5], no: vec!["x".into(); 3] };
+    let odd = TriggerSet {
+        skill: "nope".into(),
+        yes: vec!["x".into(); 5],
+        no: vec!["x".into(); 3],
+    };
     assert!(odd.problems().iter().any(|p| p.contains("no such guide")));
     assert!(odd.problems().iter().any(|p| p.contains("both yes and no")));
 }
@@ -50,12 +61,28 @@ fn trigger_oracle_reads_the_audit() {
         status: "ok".into(),
         ..AuditEntry::default()
     };
-    let start = ed.model.audit_append(&AuditEntry { event: "mcp_connect".into(), status: "ok".into(), ..AuditEntry::default() }).unwrap();
+    let start = ed
+        .model
+        .audit_append(&AuditEntry {
+            event: "mcp_connect".into(),
+            status: "ok".into(),
+            ..AuditEntry::default()
+        })
+        .unwrap();
     assert_eq!(first_guide_read(&ed.model, start), None, "nothing read yet");
-    ed.model.audit_append(&read("ddc://skills/structure")).unwrap();
-    let mid = ed.model.audit_append(&read("ddc://skills/safe_edits")).unwrap();
+    ed.model
+        .audit_append(&read("ddc://skills/structure"))
+        .unwrap();
+    let mid = ed
+        .model
+        .audit_append(&read("ddc://skills/safe_edits"))
+        .unwrap();
     assert_eq!(first_guide_read(&ed.model, start), Some("structure"));
-    assert_eq!(first_guide_read(&ed.model, mid - 1), Some("safe_edits"), "only reads after the request count");
+    assert_eq!(
+        first_guide_read(&ed.model, mid - 1),
+        Some("safe_edits"),
+        "only reads after the request count"
+    );
 
     // scoring a set against what the audit says each request read first
     let set = TriggerSet {
@@ -68,9 +95,15 @@ fn trigger_oracle_reads_the_audit() {
         "build a truss" => Some("mep".to_string()),
         _ => None,
     };
-    assert_eq!(set.misses(first), vec!["structure yes: build a truss".to_string()]);
+    assert_eq!(
+        set.misses(first),
+        vec!["structure yes: build a truss".to_string()]
+    );
     let painted = |_: &str| Some("structure".to_string());
-    assert_eq!(set.misses(painted), vec!["structure no: paint the walls".to_string()]);
+    assert_eq!(
+        set.misses(painted),
+        vec!["structure no: paint the walls".to_string()]
+    );
 }
 
 #[test]
@@ -81,29 +114,47 @@ fn smoke_last() {
     }
     let order: Vec<&Case> = phases(&all).concat().into_iter().map(|i| &all[i]).collect();
     assert_eq!(order.len(), all.len(), "every case starts once");
-    let first_smoke = order.iter().position(|c| c.tier == "smoke").expect("smoke cases exist");
-    assert!(order[first_smoke..].iter().all(|c| c.tier == "smoke"), "nothing but smoke after the first smoke case");
+    let first_smoke = order
+        .iter()
+        .position(|c| c.tier == "smoke")
+        .expect("smoke cases exist");
+    assert!(
+        order[first_smoke..].iter().all(|c| c.tier == "smoke"),
+        "nothing but smoke after the first smoke case"
+    );
     assert!(order[..first_smoke].iter().any(|c| c.tier == "hard"));
     // a case built on an earlier result starts after that result
     for (k, c) in order.iter().enumerate() {
         if let Some(base) = c.base.strip_prefix('@') {
-            let at = order.iter().position(|o| o.id == base).unwrap_or_else(|| panic!("{}: no base {base}", c.id));
+            let at = order
+                .iter()
+                .position(|o| o.id == base)
+                .unwrap_or_else(|| panic!("{}: no base {base}", c.id));
             assert!(at < k, "{} starts before its base {base}", c.id);
         }
     }
     // a hard run leaves the simple houses out of its share of passes
-    assert!(all.iter().filter(|c| c.tier == "hard").all(|c| !c.id.starts_with('S')));
+    assert!(all
+        .iter()
+        .filter(|c| c.tier == "hard")
+        .all(|c| !c.id.starts_with('S')));
 }
 
 #[test]
 fn nightly_gate_against_the_last_line() {
     let line = |pass: f64, usd: f64, cases: u64| json!({"provider": "live", "tier": "hard", "cases": cases, "pass_rate": pass, "usd": usd});
     let base = line(0.60, 10.0, 10);
-    assert!(gate(&base, &line(0.50, 10.0, 10)).is_empty(), "ten points down is still within");
+    assert!(
+        gate(&base, &line(0.50, 10.0, 10)).is_empty(),
+        "ten points down is still within"
+    );
     let drop = gate(&base, &line(0.45, 10.0, 10));
     assert_eq!(drop.len(), 1);
     assert!(drop[0].starts_with("pass_rate 60 % -> 45 %"), "{drop:?}");
-    assert!(gate(&base, &line(0.60, 12.5, 10)).is_empty(), "a quarter more per case is still within");
+    assert!(
+        gate(&base, &line(0.60, 12.5, 10)).is_empty(),
+        "a quarter more per case is still within"
+    );
     assert_eq!(gate(&base, &line(0.60, 13.0, 10)).len(), 1);
     // per case: the same total over twice the cases is cheaper, not dearer
     assert!(gate(&base, &line(0.60, 20.0, 20)).is_empty());
@@ -112,12 +163,24 @@ fn nightly_gate_against_the_last_line() {
     let dir = std::env::temp_dir().join(format!("ddc_gate_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let ledger = dir.join("ai_eval.jsonl");
-    let text = [line(0.7, 1.0, 1), json!({"provider": "replay", "tier": "hard", "pass_rate": 1.0}), line(0.6, 1.0, 1), json!({"provider": "live", "tier": "smoke", "pass_rate": 0.1})]
-        .iter()
-        .map(|j| j.to_string() + "\n")
-        .collect::<String>();
+    let text = [
+        line(0.7, 1.0, 1),
+        json!({"provider": "replay", "tier": "hard", "pass_rate": 1.0}),
+        line(0.6, 1.0, 1),
+        json!({"provider": "live", "tier": "smoke", "pass_rate": 0.1}),
+    ]
+    .iter()
+    .map(|j| j.to_string() + "\n")
+    .collect::<String>();
     std::fs::write(&ledger, text).unwrap();
-    assert_eq!(last_line(&ledger, "live", "hard").unwrap()["pass_rate"], json!(0.6), "the newest of the same provider and tier");
-    assert!(last_line(&ledger, "live", "edit").is_none(), "the first line of a tier is the base");
+    assert_eq!(
+        last_line(&ledger, "live", "hard").unwrap()["pass_rate"],
+        json!(0.6),
+        "the newest of the same provider and tier"
+    );
+    assert!(
+        last_line(&ledger, "live", "edit").is_none(),
+        "the first line of a tier is the base"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

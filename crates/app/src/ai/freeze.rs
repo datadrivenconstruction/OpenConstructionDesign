@@ -78,7 +78,8 @@ pub fn freeze(ed: &Editor, sets: Option<&Sets>, env: &Envelope) -> Result<Envelo
 fn filter_refs(ed: &Editor, cat: Option<Cat>, query: &str) -> Result<Vec<Ref>, Rejection> {
     let keys = filter_keys(ed, query)
         .map_err(|e| Rejection::new(Code::Invalid).got(format!("filter \"{query}\": {e}")))?;
-    let unasked: std::collections::HashSet<Key> = super::plan::unasked_keys(ed, query).into_iter().collect();
+    let unasked: std::collections::HashSet<Key> =
+        super::plan::unasked_keys(ed, query).into_iter().collect();
     let keys: Vec<Key> = keys.into_iter().filter(|k| !unasked.contains(k)).collect();
     let refs = key_refs(&keys, cat).map_err(|e| Rejection::new(Code::Unsupported).got(e))?;
     if refs.is_empty() {
@@ -101,7 +102,12 @@ fn set_refs(ed: &Editor, sets: Option<&Sets>, name: &str) -> Result<Vec<Ref>, Re
     let Some(s) = parse_set(name).and_then(|n| sets.get(n)) else {
         return Err(Rejection::new(Code::NotFound).got(format!("no frozen set named \"{name}\"")));
     };
-    let gone: Vec<String> = s.keys.iter().filter(|k| !key_exists(ed, k)).map(|k| k.text()).collect();
+    let gone: Vec<String> = s
+        .keys
+        .iter()
+        .filter(|k| !key_exists(ed, k))
+        .map(|k| k.text())
+        .collect();
     if !gone.is_empty() {
         return Err(Rejection::new(Code::NotFound).got(format!(
             "set \"{name}\": {} no longer exist{} in the model",
@@ -109,7 +115,12 @@ fn set_refs(ed: &Editor, sets: Option<&Sets>, name: &str) -> Result<Vec<Ref>, Re
             if gone.len() == 1 { "s" } else { "" }
         )));
     }
-    let keys: Vec<Key> = s.keys.iter().filter(|k| !s.unasked.contains(k)).copied().collect();
+    let keys: Vec<Key> = s
+        .keys
+        .iter()
+        .filter(|k| !s.unasked.contains(k))
+        .copied()
+        .collect();
     let refs = key_refs(&keys, None).map_err(|e| Rejection::new(Code::Unsupported).got(e))?;
     if refs.is_empty() {
         return Err(Rejection::new(Code::NotFound).got(format!("set \"{name}\" is empty")));
@@ -144,7 +155,10 @@ pub(crate) fn key_refs(keys: &[Key], cat: Option<Cat>) -> Result<Vec<Ref>, Strin
             out.insert((c, k.id));
         }
     }
-    Ok(out.into_iter().map(|(cat, id)| Ref::Id { cat, id }).collect())
+    Ok(out
+        .into_iter()
+        .map(|(cat, id)| Ref::Id { cat, id })
+        .collect())
 }
 
 #[cfg(test)]

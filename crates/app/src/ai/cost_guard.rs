@@ -33,20 +33,31 @@ pub fn cap_from(raw: Option<&str>) -> Option<f64> {
 
 /// The limit that holds for this project right now; `None` only when the person turned it off.
 pub fn effective_cap(m: &Model) -> Option<f64> {
-    cap_from(m.ai_policy(connect::PROJECT_COST_KEY).ok().flatten().as_deref())
+    cap_from(
+        m.ai_policy(connect::PROJECT_COST_KEY)
+            .ok()
+            .flatten()
+            .as_deref(),
+    )
 }
 
 /// Writes the default into a project that has no limit of its own, so the limit the settings
 /// show is the one that holds.
 pub fn ensure_default(m: &Model) {
-    if m.ai_policy(connect::PROJECT_COST_KEY).ok().flatten().is_none() {
+    if m.ai_policy(connect::PROJECT_COST_KEY)
+        .ok()
+        .flatten()
+        .is_none()
+    {
         let _ = m.set_ai_policy(connect::PROJECT_COST_KEY, &format!("{DEFAULT_CAP:.2}"));
     }
 }
 
 /// The upper part of what this project's earlier turns cost; `None` with fewer than two.
 pub fn typical_turn(m: &Model) -> Option<f64> {
-    cost_view::plan_estimate(&cost_view::turn_rows(m)).and_then(|e| e.cost).map(|(_, high)| high)
+    cost_view::plan_estimate(&cost_view::turn_rows(m))
+        .and_then(|e| e.cost)
+        .map(|(_, high)| high)
 }
 
 /// The limit doubled until `need` fits, in cents rounded up.
@@ -68,13 +79,22 @@ pub fn check(cap: Option<f64>, spent: f64, estimate: Option<f64>) -> Option<Stop
     if spent < cap && !est.is_some_and(|e| spent + e > cap) {
         return None;
     }
-    Some(Stop { spent, cap, estimate: est, raise_to: raised(cap, spent + est.unwrap_or(0.0)) })
+    Some(Stop {
+        spent,
+        cap,
+        estimate: est,
+        raise_to: raised(cap, spent + est.unwrap_or(0.0)),
+    })
 }
 
 /// The check before a turn is sent. `pending` is the money of the running turn not yet written.
 pub fn check_turn(m: &Model, pending: f64) -> Option<Stop> {
     ensure_default(m);
-    check(connect::project_cap_of(m), connect::spent_of(m) + pending, typical_turn(m))
+    check(
+        connect::project_cap_of(m),
+        connect::spent_of(m) + pending,
+        typical_turn(m),
+    )
 }
 
 /// Sets the project's limit to `to` (zero is "no limit").
@@ -107,14 +127,22 @@ mod tests {
         m.set_ai_policy(connect::PROJECT_COST_KEY, "0").unwrap();
         assert_eq!(effective_cap(&m), None, "the person's zero stays off");
         ensure_default(&m);
-        assert_eq!(effective_cap(&m), None, "the default does not overwrite a choice");
+        assert_eq!(
+            effective_cap(&m),
+            None,
+            "the default does not overwrite a choice"
+        );
     }
 
     #[test]
     fn the_default_is_written_once_and_spent_money_stops_a_turn() {
         let m = model();
         assert!(check_turn(&m, 0.0).is_none());
-        assert_eq!(connect::project_cap_of(&m), Some(DEFAULT_CAP), "the limit the settings show is the one that holds");
+        assert_eq!(
+            connect::project_cap_of(&m),
+            Some(DEFAULT_CAP),
+            "the limit the settings show is the one that holds"
+        );
         connect::add_spent(&m, 4.0);
         assert!(check_turn(&m, 0.0).is_none());
         let s = check_turn(&m, 1.5).expect("4.00 spent and 1.50 running pass 5.00");
@@ -167,7 +195,9 @@ mod tests {
         connect::add_spent(&ed.model, 5.2);
         let p = scripted();
         let r = crate::ai::headless::run(&mut ed, &request(p.clone()));
-        let s = r.cost_stop.expect("a project over its default limit stops the run");
+        let s = r
+            .cost_stop
+            .expect("a project over its default limit stops the run");
         assert_eq!((s.spent, s.cap), (5.2, DEFAULT_CAP));
         assert!(p.requests().is_empty(), "nothing is sent to the provider");
         assert!(r.failed.is_none() && r.items.is_empty(), "{r:?}");
@@ -176,7 +206,11 @@ mod tests {
     #[test]
     fn the_no_limits_mode_keeps_the_cost_cap_and_still_stops_the_run() {
         use ddc_ai::limits::{Reach, PROJECT_COST_CAP};
-        assert_eq!(Reach::Unlimited.value(&PROJECT_COST_CAP), PROJECT_COST_CAP.value, "a mode does not lift money");
+        assert_eq!(
+            Reach::Unlimited.value(&PROJECT_COST_CAP),
+            PROJECT_COST_CAP.value,
+            "a mode does not lift money"
+        );
         let mut ed = editor();
         connect::set_reach(&ed.model, Reach::Unlimited).unwrap();
         connect::add_spent(&ed.model, 5.2);
@@ -192,7 +226,9 @@ mod tests {
     #[test]
     fn an_earlier_turns_cost_stops_a_run_that_would_pass_the_limit() {
         let mut ed = editor();
-        ed.model.set_ai_policy(connect::PROJECT_COST_KEY, "5").unwrap();
+        ed.model
+            .set_ai_policy(connect::PROJECT_COST_KEY, "5")
+            .unwrap();
         connect::add_spent(&ed.model, 4.5);
         for c in [0.6, 0.9] {
             let e = ddc_model::AuditEntry {
@@ -223,13 +259,21 @@ mod tests {
         let p = scripted();
         let r = crate::ai::headless::run(&mut ed, &request(p.clone()));
         assert!(r.cost_stop.is_none(), "{r:?}");
-        assert!(!p.requests().is_empty(), "the raised limit lets the turn out");
+        assert!(
+            !p.requests().is_empty(),
+            "the raised limit lets the turn out"
+        );
         let mut ed = editor();
         connect::add_spent(&ed.model, 60.0);
-        ed.model.set_ai_policy(connect::PROJECT_COST_KEY, "0").unwrap();
+        ed.model
+            .set_ai_policy(connect::PROJECT_COST_KEY, "0")
+            .unwrap();
         let p = scripted();
         let r = crate::ai::headless::run(&mut ed, &request(p.clone()));
-        assert!(r.cost_stop.is_none() && !p.requests().is_empty(), "zero is no limit");
+        assert!(
+            r.cost_stop.is_none() && !p.requests().is_empty(),
+            "zero is no limit"
+        );
     }
 
     #[test]
@@ -237,7 +281,9 @@ mod tests {
         let m = model();
         connect::add_spent(&m, 4.0);
         assert!(check_turn(&m, 0.0).is_none());
-        let left = connect::turn_limits(&m).max_cost.expect("the default reaches the turn's limits");
+        let left = connect::turn_limits(&m)
+            .max_cost
+            .expect("the default reaches the turn's limits");
         assert!((left - 1.0).abs() < 1e-9, "{left}");
     }
 

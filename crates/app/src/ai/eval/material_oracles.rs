@@ -24,9 +24,17 @@ impl Oracle for Looks {
         match cx.ed.model.material_gaps() {
             Ok(g) if g.is_empty() => result(&name, want, "0 without a look".into(), true),
             Ok(g) => {
-                let first: Vec<String> =
-                    g.iter().take(5).map(|x| format!("{}:{} '{}'", x.table, x.id, x.material)).collect();
-                result(&name, want, format!("{} without a look: {}", g.len(), first.join(", ")), false)
+                let first: Vec<String> = g
+                    .iter()
+                    .take(5)
+                    .map(|x| format!("{}:{} '{}'", x.table, x.id, x.material))
+                    .collect();
+                result(
+                    &name,
+                    want,
+                    format!("{} without a look: {}", g.len(), first.join(", ")),
+                    false,
+                )
             }
             Err(e) => result(&name, want, e.to_string(), false),
         }

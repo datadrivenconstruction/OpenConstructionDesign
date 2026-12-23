@@ -135,13 +135,21 @@ fn level_rooms(ed: &Editor, level: i64) -> Rings {
         },
     );
     // the wall arrangement is the costly part: a level without rooms never builds it
-    let regions = if list.is_empty() { vec![] } else { ed.model.room_regions(level).unwrap_or_default() };
+    let regions = if list.is_empty() {
+        vec![]
+    } else {
+        ed.model.room_regions(level).unwrap_or_default()
+    };
     list.into_iter()
         .filter_map(|(id, px, py, outline)| {
             let own: Option<Vec<(f64, f64)>> = outline.and_then(|s| serde_json::from_str(&s).ok());
             let ring: Vec<_> = match own {
                 Some(o) => o.into_iter().map(|(x, y)| v2(x, y)).collect(),
-                None => regions.iter().find(|g| g.contains(v2(px, py)))?.outer.clone(),
+                None => regions
+                    .iter()
+                    .find(|g| g.contains(v2(px, py)))?
+                    .outer
+                    .clone(),
             };
             Some((id, ring))
         })
@@ -155,7 +163,11 @@ fn ring_dist(p: ddc_geom::math::V2, ring: &[ddc_geom::math::V2]) -> f64 {
             let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
             let (dx, dy) = (b.x - a.x, b.y - a.y);
             let l2 = dx * dx + dy * dy;
-            let t = if l2 > 0.0 { (((p.x - a.x) * dx + (p.y - a.y) * dy) / l2).clamp(0.0, 1.0) } else { 0.0 };
+            let t = if l2 > 0.0 {
+                (((p.x - a.x) * dx + (p.y - a.y) * dy) / l2).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             (p.x - (a.x + t * dx)).hypot(p.y - (a.y + t * dy))
         })
         .fold(f64::INFINITY, f64::min)
@@ -163,9 +175,11 @@ fn ring_dist(p: ddc_geom::math::V2, ring: &[ddc_geom::math::V2]) -> f64 {
 
 /// A mass has no query row: its level and name from its own table.
 fn mass_row(ed: &Editor, id: i64) -> Option<Row> {
-    let (level, name) = rows::sql_rows(&ed.model, &format!("SELECT level, name FROM mass WHERE id={id}"), |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
-    })
+    let (level, name) = rows::sql_rows(
+        &ed.model,
+        &format!("SELECT level, name FROM mass WHERE id={id}"),
+        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)),
+    )
     .into_iter()
     .next()?;
     Some(Row {
@@ -187,7 +201,9 @@ fn face_at(ed: &Editor, mass: i64, hit: [f64; 3]) -> Option<FaceLabel> {
         .filter(|f| f.class != ddc_model::FaceClass::Curved)
         .filter_map(|f| {
             let p0 = f.outline.first()?.first()?;
-            let d = f.normal.0 * (hit[0] - p0.0) + f.normal.1 * (hit[1] - p0.1) + f.normal.2 * (hit[2] - p0.2);
+            let d = f.normal.0 * (hit[0] - p0.0)
+                + f.normal.1 * (hit[1] - p0.1)
+                + f.normal.2 * (hit[2] - p0.2);
             (d.abs() <= FACE_TOL).then_some((d.abs(), f.tag))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -233,22 +249,34 @@ pub fn collect(ed: &Editor, input: &PointInput) -> PointCtx {
         let room = match sel {
             Sel::Room(id) => Some(id),
             _ => {
-                let rings = rooms.entry(r.level).or_insert_with(|| level_rooms(ed, r.level));
+                let rings = rooms
+                    .entry(r.level)
+                    .or_insert_with(|| level_rooms(ed, r.level));
                 let p = v2(hit[0], hit[1]);
                 // a room ring runs along the wall faces: a hit inside a wall's body (its axis,
                 // say) belongs to the nearest room within half the wall's thickness
                 let reach = match sel {
-                    Sel::Wall(_) => r.nums.iter().find(|(k, _)| *k == "thickness").map_or(0.0, |(_, t)| t / 2.0) + FACE_TOL,
+                    Sel::Wall(_) => {
+                        r.nums
+                            .iter()
+                            .find(|(k, _)| *k == "thickness")
+                            .map_or(0.0, |(_, t)| t / 2.0)
+                            + FACE_TOL
+                    }
                     _ => 0.0,
                 };
-                rings.iter().find(|(_, ring)| point_in_ring(p, ring) > 0).map(|(id, _)| *id).or_else(|| {
-                    rings
-                        .iter()
-                        .map(|(id, ring)| (*id, ring_dist(p, ring)))
-                        .filter(|(_, d)| *d <= reach)
-                        .min_by(|a, b| a.1.total_cmp(&b.1))
-                        .map(|(id, _)| id)
-                })
+                rings
+                    .iter()
+                    .find(|(_, ring)| point_in_ring(p, ring) > 0)
+                    .map(|(id, _)| *id)
+                    .or_else(|| {
+                        rings
+                            .iter()
+                            .map(|(id, ring)| (*id, ring_dist(p, ring)))
+                            .filter(|(_, d)| *d <= reach)
+                            .min_by(|a, b| a.1.total_cmp(&b.1))
+                            .map(|(id, _)| id)
+                    })
             }
         };
         let face = match sel {

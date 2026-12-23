@@ -5,10 +5,10 @@
 
 use super::agent_view;
 use super::fmt;
-use super::ui::kit::Button;
 use super::session::{
     self, live_policy, with_session, SessionCfg, UiSession, ViewCtx, ACTOR_PREFIX, POLICY_KEY,
 };
+use super::ui::kit::Button;
 use crate::editor::Editor;
 use crate::shell::EditorApp;
 use ddc_ai::mcp::{self, ClientSeen, McpCall, McpConfig, McpHandle, McpLimits, McpPolicy};
@@ -185,8 +185,16 @@ pub fn bar_visible(clients: bool, waiting: bool, drafts: bool) -> bool {
 /// Title, body and confirm button of each question.
 pub fn ask_keys(a: Ask) -> (&'static str, &'static str, &'static str) {
     match a {
-        Ask::AutoApply => ("mcp.ask.auto.title", "mcp.ask.auto.body", "mcp.ask.auto.yes"),
-        Ask::NewToken => ("mcp.ask.token.title", "mcp.ask.token.body", "mcp.ask.token.yes"),
+        Ask::AutoApply => (
+            "mcp.ask.auto.title",
+            "mcp.ask.auto.body",
+            "mcp.ask.auto.yes",
+        ),
+        Ask::NewToken => (
+            "mcp.ask.token.title",
+            "mcp.ask.token.body",
+            "mcp.ask.token.yes",
+        ),
     }
 }
 
@@ -212,15 +220,29 @@ pub(crate) struct Live {
 }
 
 /// Text and tone of the status chip. `failed` is a start that reported an error.
-pub(crate) fn status_text(lang: ddc_ui::Lang, enabled: bool, failed: bool, live: Option<Live>) -> (String, ddc_ui::widgets::Tone) {
+pub(crate) fn status_text(
+    lang: ddc_ui::Lang,
+    enabled: bool,
+    failed: bool,
+    live: Option<Live>,
+) -> (String, ddc_ui::widgets::Tone) {
     use ddc_ui::widgets::Tone;
     match (live, enabled, failed) {
         (Some(l), _, _) => {
             let addr = format!("127.0.0.1:{}", l.port);
-            (crate::tr_in(lang, "mcp.set.state_on", &[("addr", addr.as_str())]), Tone::Success)
+            (
+                crate::tr_in(lang, "mcp.set.state_on", &[("addr", addr.as_str())]),
+                Tone::Success,
+            )
         }
-        (None, true, true) => (crate::tr_in(lang, "mcp.set.state_failed", &[]), Tone::Danger),
-        (None, true, false) => (crate::tr_in(lang, "mcp.set.state_starting", &[]), Tone::Warning),
+        (None, true, true) => (
+            crate::tr_in(lang, "mcp.set.state_failed", &[]),
+            Tone::Danger,
+        ),
+        (None, true, false) => (
+            crate::tr_in(lang, "mcp.set.state_starting", &[]),
+            Tone::Warning,
+        ),
         (None, false, _) => (crate::tr_in(lang, "mcp.set.state_off", &[]), Tone::Neutral),
     }
 }
@@ -278,18 +300,29 @@ fn status_row(
     live: Option<Live>,
 ) {
     let (text, tone) = status_text(lang, enabled, failed, live);
-    form_row(ui, th, &crate::tr_in(lang, "mcp.set.status", &[]), |ui, _| {
-        ddc_ui::widgets::badge(ui, th, &text, tone);
-        if let Some(l) = live {
-            let n = l.clients.to_string();
-            let t = crate::tr_in(lang, "mcp.set.clients", &[("n", n.as_str())]);
-            ui.label(egui::RichText::new(t).color(th.c("text.secondary")));
-        }
-    });
+    form_row(
+        ui,
+        th,
+        &crate::tr_in(lang, "mcp.set.status", &[]),
+        |ui, _| {
+            ddc_ui::widgets::badge(ui, th, &text, tone);
+            if let Some(l) = live {
+                let n = l.clients.to_string();
+                let t = crate::tr_in(lang, "mcp.set.clients", &[("n", n.as_str())]);
+                ui.label(egui::RichText::new(t).color(th.c("text.secondary")));
+            }
+        },
+    );
 }
 
 /// Compact port field with its range; the new port when it changed. The rect is the field's.
-pub(crate) fn port_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, lang: ddc_ui::Lang, port: u16, locked: bool) -> (Option<u16>, egui::Rect) {
+pub(crate) fn port_row(
+    ui: &mut egui::Ui,
+    th: &ddc_ui::Theme,
+    lang: ddc_ui::Lang,
+    port: u16,
+    locked: bool,
+) -> (Option<u16>, egui::Rect) {
     let mut rect = egui::Rect::NOTHING;
     let mut changed = None;
     ui.add_enabled_ui(!locked, |ui| {
@@ -330,45 +363,63 @@ pub(crate) fn token_rows(
     let mut o = TokenOut::default();
     let shown = shown.filter(|_| on);
     let secondary = th.c("text.secondary");
-    form_row(ui, th, &crate::tr_in(lang, "mcp.set.token", &[]), |ui, _| {
-        if !on {
-            let off = crate::tr_in(lang, "mcp.set.token_off", &[]);
-            ui.label(egui::RichText::new(off).color(secondary));
-            return;
-        }
-        if let Some(t) = shown {
-            let tip = crate::tr_in(lang, "mcp.set.copy", &[]);
-            if ddc_ui::widgets::glyph_button(ui, "copy", true, &tip).clicked() {
-                crate::ai::ui::keys::copy_secret(ui.ctx(), t.to_owned());
-                o.copied = true;
+    form_row(
+        ui,
+        th,
+        &crate::tr_in(lang, "mcp.set.token", &[]),
+        |ui, _| {
+            if !on {
+                let off = crate::tr_in(lang, "mcp.set.token_off", &[]);
+                ui.label(egui::RichText::new(off).color(secondary));
+                return;
             }
-            let tip = crate::tr_in(lang, "mcp.set.hide", &[]);
-            o.hide = ddc_ui::widgets::glyph_button(ui, "close", true, &tip).clicked();
-        } else {
-            ui.label(egui::RichText::new(mask_token()).monospace().color(secondary));
-        }
-        o.renew = Button::secondary(&crate::tr_in(lang, "mcp.set.new", &[]))
-            .show(ui, th)
-            .clicked();
-    });
+            if let Some(t) = shown {
+                let tip = crate::tr_in(lang, "mcp.set.copy", &[]);
+                if ddc_ui::widgets::glyph_button(ui, "copy", true, &tip).clicked() {
+                    crate::ai::ui::keys::copy_secret(ui.ctx(), t.to_owned());
+                    o.copied = true;
+                }
+                let tip = crate::tr_in(lang, "mcp.set.hide", &[]);
+                o.hide = ddc_ui::widgets::glyph_button(ui, "close", true, &tip).clicked();
+            } else {
+                ui.label(
+                    egui::RichText::new(mask_token())
+                        .monospace()
+                        .color(secondary),
+                );
+            }
+            o.renew = Button::secondary(&crate::tr_in(lang, "mcp.set.new", &[]))
+                .show(ui, th)
+                .clicked();
+        },
+    );
     if !on {
         return o;
     }
     if let Some(t) = shown {
         ui.horizontal(|ui| {
             ui.add_space(LABEL_W);
-            ui.label(egui::RichText::new(t).monospace().color(th.c("text.primary")));
+            ui.label(
+                egui::RichText::new(t)
+                    .monospace()
+                    .color(th.c("text.primary")),
+            );
         });
         ui.horizontal(|ui| {
             ui.add_space(LABEL_W);
             crate::ui_kit::warn_note(ui, crate::tr_in(lang, "mcp.token.once", &[]));
         });
     }
-    form_row(ui, th, &crate::tr_in(lang, "mcp.set.config", &[]), |ui, _| {
-        o.copy_cfg = Button::secondary(&crate::tr_in(lang, "mcp.set.copy_config", &[]))
-            .show(ui, th)
-            .clicked();
-    });
+    form_row(
+        ui,
+        th,
+        &crate::tr_in(lang, "mcp.set.config", &[]),
+        |ui, _| {
+            o.copy_cfg = Button::secondary(&crate::tr_in(lang, "mcp.set.copy_config", &[]))
+                .show(ui, th)
+                .clicked();
+        },
+    );
     o
 }
 
@@ -919,7 +970,8 @@ impl BridgeUi {
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     // a filled dot, not colour alone: the text beside it says the same
-                    let (dot, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
+                    let (dot, _) =
+                        ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
                     ui.painter().circle_filled(dot.center(), 4.0, warning);
                     if drafts > 0 {
                         let n = drafts.to_string();
@@ -941,12 +993,18 @@ impl BridgeUi {
                                 .strong()
                                 .color(th.c("text.primary")),
                         );
-                        review |= Button::primary(&cat.t("mcp.bar.review")).small().show(ui, th).clicked();
+                        review |= Button::primary(&cat.t("mcp.bar.review"))
+                            .small()
+                            .show(ui, th)
+                            .clicked();
                         if let Some(left) = w.left {
                             let t = agent_view::countdown(left);
                             ui.label(
-                                egui::RichText::new(crate::tr("mcp.bar.expires", &[("time", t.as_str())]))
-                                    .color(th.c("text.secondary")),
+                                egui::RichText::new(crate::tr(
+                                    "mcp.bar.expires",
+                                    &[("time", t.as_str())],
+                                ))
+                                .color(th.c("text.secondary")),
                             );
                         }
                     }
@@ -956,7 +1014,10 @@ impl BridgeUi {
                             .small()
                             .show(ui, th)
                             .clicked();
-                        show = Button::quiet(&cat.t("mcp.bar.show")).small().show(ui, th).clicked();
+                        show = Button::quiet(&cat.t("mcp.bar.show"))
+                            .small()
+                            .show(ui, th)
+                            .clicked();
                     });
                 });
             });
@@ -1000,7 +1061,11 @@ impl BridgeUi {
         let mut open = true;
         let (th, cat) = (&app.sh.theme, &app.sh.cat);
         let agents = agent_view::agents_in(&self.feed);
-        if self.feed_agent.as_ref().is_some_and(|a| !agents.contains(a)) {
+        if self
+            .feed_agent
+            .as_ref()
+            .is_some_and(|a| !agents.contains(a))
+        {
             self.feed_agent = None;
         }
         let mut pick = self
@@ -1009,25 +1074,39 @@ impl BridgeUi {
             .and_then(|a| agents.iter().position(|x| x == a))
             .map_or(0, |i| i + 1);
         let rows = agent_view::visible(&self.feed, self.feed_agent.as_deref());
-        crate::ui_kit::Dialog::new("mcp.feed", cat.t("mcp.feed.title"), crate::ui_kit::DialogSize::Tool)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                if agents.len() > 1 {
-                    let all = cat.t("mcp.feed.all_agents");
-                    let mut names: Vec<&str> = vec![all.as_str()];
-                    names.extend(agents.iter().map(String::as_str));
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            egui::RichText::new(cat.t("mcp.feed.agent"))
-                                .color(th.c("text.secondary")),
-                        );
-                        super::ui::kit::dropdown(ui, th, "ddc.mcp.feed_agent", &mut pick, &names, 180.0);
-                    });
-                }
-                if rows.is_empty() {
-                    ui.label(egui::RichText::new(cat.t("mcp.feed.empty")).color(th.c("text.secondary")));
-                }
-                egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
+        crate::ui_kit::Dialog::new(
+            "mcp.feed",
+            cat.t("mcp.feed.title"),
+            crate::ui_kit::DialogSize::Tool,
+        )
+        .open(&mut open)
+        .show(ctx, |ui| {
+            if agents.len() > 1 {
+                let all = cat.t("mcp.feed.all_agents");
+                let mut names: Vec<&str> = vec![all.as_str()];
+                names.extend(agents.iter().map(String::as_str));
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(cat.t("mcp.feed.agent")).color(th.c("text.secondary")),
+                    );
+                    super::ui::kit::dropdown(
+                        ui,
+                        th,
+                        "ddc.mcp.feed_agent",
+                        &mut pick,
+                        &names,
+                        180.0,
+                    );
+                });
+            }
+            if rows.is_empty() {
+                ui.label(
+                    egui::RichText::new(cat.t("mcp.feed.empty")).color(th.c("text.secondary")),
+                );
+            }
+            egui::ScrollArea::vertical()
+                .max_height(320.0)
+                .show(ui, |ui| {
                     for r in &rows {
                         ui.horizontal_wrapped(|ui| {
                             ui.label(
@@ -1041,7 +1120,11 @@ impl BridgeUi {
                             } else {
                                 fmt::clip(&fmt::text(who), 40)
                             };
-                            ui.label(egui::RichText::new(who).strong().color(th.c("text.primary")));
+                            ui.label(
+                                egui::RichText::new(who)
+                                    .strong()
+                                    .color(th.c("text.primary")),
+                            );
                             let mut line = cat.t(agent_view::event_key(r));
                             if let Some(k) = agent_view::status_key(&r.status) {
                                 line = format!("{line} \u{b7} {}", cat.t(k));
@@ -1050,7 +1133,7 @@ impl BridgeUi {
                         });
                     }
                 });
-            });
+        });
         self.feed_agent = pick.checked_sub(1).and_then(|i| agents.get(i)).cloned();
         self.feed_open = open;
     }
@@ -1068,7 +1151,12 @@ impl BridgeUi {
     /// Switch, port, address, token and the confirmation choice. It needs no editor: what the
     /// person decided comes back for the caller to carry out.
     /// A new token and applying without asking open a question here; neither is done in one click.
-    fn draw_access(&mut self, ui: &mut egui::Ui, _warn: egui::Color32, current: McpPolicy) -> AccessOut {
+    fn draw_access(
+        &mut self,
+        ui: &mut egui::Ui,
+        _warn: egui::Color32,
+        current: McpPolicy,
+    ) -> AccessOut {
         let lang = crate::ui_lang();
         let live = self.bridge.as_ref().map(|b| Live {
             port: b.port(),
@@ -1078,7 +1166,13 @@ impl BridgeUi {
     }
 
     /// The same in an explicit language; `live` is the running server, if any.
-    fn draw_access_in(&mut self, ui: &mut egui::Ui, current: McpPolicy, lang: ddc_ui::Lang, live: Option<Live>) -> AccessOut {
+    fn draw_access_in(
+        &mut self,
+        ui: &mut egui::Ui,
+        current: McpPolicy,
+        lang: ddc_ui::Lang,
+        live: Option<Live>,
+    ) -> AccessOut {
         let mut out = AccessOut::default();
         self.load();
         let th = ddc_ui::theme::of(ui.ctx());
@@ -1086,7 +1180,14 @@ impl BridgeUi {
         ui.label(t("mcp.set.about"));
         ui.label(egui::RichText::new(t("mcp.set.safety")).color(th.c("text.secondary")));
         ui.add_space(ddc_ui::theme::space::SM);
-        status_row(ui, &th, lang, self.settings.enabled, self.error.is_some(), live);
+        status_row(
+            ui,
+            &th,
+            lang,
+            self.settings.enabled,
+            self.error.is_some(),
+            live,
+        );
         let mut on = self.settings.enabled;
         let flipped = form_row(ui, &th, &t("mcp.set.access"), |ui, _| {
             ddc_ui::widgets::toggle(ui, &th, &mut on, &t("mcp.set.enable")).changed()
@@ -1110,7 +1211,10 @@ impl BridgeUi {
             self.save();
         }
         if let Some(e) = &self.error {
-            crate::ui_kit::error_note(ui, &crate::tr_in(lang, "mcp.set.error", &[("error", e.as_str())]));
+            crate::ui_kit::error_note(
+                ui,
+                &crate::tr_in(lang, "mcp.set.error", &[("error", e.as_str())]),
+            );
         }
         self.check_row(ui, &th, lang, live);
         if current == McpPolicy::AutoApply && auto_chip(ui, &th, lang) {
@@ -1147,14 +1251,22 @@ impl BridgeUi {
         }
         // no switch any more: an agent's writes always wait in its draft for the person's Apply
         form_row(ui, &th, &t("mcp.set.policy"), |ui, _| {
-            ui.label(egui::RichText::new(t("agent_draft.set.drafts")).color(th.c("text.secondary")));
+            ui.label(
+                egui::RichText::new(t("agent_draft.set.drafts")).color(th.c("text.secondary")),
+            );
         });
         out
     }
 
     /// The button that checks the connection the way an agent's client connects, on its own
     /// thread so that the window never waits, and what it found.
-    fn check_row(&mut self, ui: &mut egui::Ui, th: &ddc_ui::Theme, lang: ddc_ui::Lang, live: Option<Live>) {
+    fn check_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        th: &ddc_ui::Theme,
+        lang: ddc_ui::Lang,
+        live: Option<Live>,
+    ) {
         use ddc_ui::widgets::Tone;
         let t = |k: &str| crate::tr_in(lang, k, &[]);
         if let Some(rx) = &self.check_rx {
@@ -1163,13 +1275,19 @@ impl BridgeUi {
                     self.check = Some(r);
                     self.check_rx = None;
                 }
-                Err(mpsc::TryRecvError::Empty) => ui.ctx().request_repaint_after(Duration::from_millis(100)),
+                Err(mpsc::TryRecvError::Empty) => {
+                    ui.ctx().request_repaint_after(Duration::from_millis(100))
+                }
                 Err(mpsc::TryRecvError::Disconnected) => self.check_rx = None,
             }
         }
         let running = self.check_rx.is_some();
         let clicked = form_row(ui, th, &t("mcp.check.caption"), |ui, _| {
-            let label = t(if running { "mcp.check.running" } else { "mcp.check.button" });
+            let label = t(if running {
+                "mcp.check.running"
+            } else {
+                "mcp.check.button"
+            });
             ui.add_enabled_ui(!running, |ui| {
                 Button::secondary(&label)
                     .small()
@@ -1184,13 +1302,19 @@ impl BridgeUi {
             let port = live.map_or(self.settings.port, |l| l.port);
             let token = match &self.bridge {
                 Some(b) => b.token().ok().flatten(),
-                None => mcp::load_token(ddc_ai::secret::default_store().as_ref()).ok().flatten(),
+                None => mcp::load_token(ddc_ai::secret::default_store().as_ref())
+                    .ok()
+                    .flatten(),
             };
             let (tx, rx) = mpsc::channel();
             let spawned = crate::jobs::spawn_guarded(
                 "mcp-check",
                 move || {
-                    let _ = tx.send(ddc_ai::mcp::check::run(port, token.as_ref(), Duration::from_secs(15)));
+                    let _ = tx.send(ddc_ai::mcp::check::run(
+                        port,
+                        token.as_ref(),
+                        Duration::from_secs(15),
+                    ));
                 },
                 |_| {},
             );
@@ -1203,11 +1327,19 @@ impl BridgeUi {
             return;
         };
         form_row(ui, th, &t("mcp.check.result"), |ui, _| {
-            let (text, tone) = if r.ok() { (t("mcp.check.ok"), Tone::Success) } else { (t("mcp.check.bad"), Tone::Danger) };
+            let (text, tone) = if r.ok() {
+                (t("mcp.check.ok"), Tone::Success)
+            } else {
+                (t("mcp.check.bad"), Tone::Danger)
+            };
             ddc_ui::widgets::badge(ui, th, &text, tone);
         });
         for s in &r.steps {
-            let mark = t(if s.ok { "mcp.check.mark.ok" } else { "mcp.check.mark.failed" });
+            let mark = t(if s.ok {
+                "mcp.check.mark.ok"
+            } else {
+                "mcp.check.mark.failed"
+            });
             let name = t(step_key(s.name));
             // what a failed step reports is the system's own wording; the numbers of a good one stay
             let line = if s.ok && s.name != "tools" {
@@ -1218,7 +1350,11 @@ impl BridgeUi {
             row_hint(ui, th, &line);
         }
         let port = r.port.to_string();
-        row_hint(ui, th, &crate::tr_in(lang, next_key(r.verdict), &[("port", port.as_str())]));
+        row_hint(
+            ui,
+            th,
+            &crate::tr_in(lang, next_key(r.verdict), &[("port", port.as_str())]),
+        );
     }
 
     fn settings_window(&mut self, app: &mut EditorApp, ctx: &egui::Context) {
@@ -1228,12 +1364,16 @@ impl BridgeUi {
         let mut open = true;
         let mut close = false;
         let lang = crate::ui_lang();
-        crate::ui_kit::Dialog::new("mcp.settings", crate::tr("mcp.set.title", &[]), crate::ui_kit::DialogSize::Form)
-            .open(&mut open)
-            .show(ctx, |ui| {
-                self.draw_settings(app, ui);
-                close = settings_footer(ui, lang);
-            });
+        crate::ui_kit::Dialog::new(
+            "mcp.settings",
+            crate::tr("mcp.set.title", &[]),
+            crate::ui_kit::DialogSize::Form,
+        )
+        .open(&mut open)
+        .show(ctx, |ui| {
+            self.draw_settings(app, ui);
+            close = settings_footer(ui, lang);
+        });
         self.set_settings_open(open && !close);
     }
 
@@ -1489,19 +1629,33 @@ mod tests {
     fn a_stored_auto_apply_from_an_earlier_session_asks_and_the_open_writes_nothing() {
         let ed = Editor::new_in_memory().unwrap();
         ed.model.set_ai_policy(POLICY_KEY, "auto").unwrap();
-        assert_eq!(live_policy(&ed), McpPolicy::Confirm, "no yes in this session");
+        assert_eq!(
+            live_policy(&ed),
+            McpPolicy::Confirm,
+            "no yes in this session"
+        );
         let rows = ed.model.audit_list(0, 100).unwrap().len();
         let mut ui = BridgeUi::default();
         ui.session_guard(&ed);
-        assert_eq!(ed.model.ai_policy(POLICY_KEY).unwrap().as_deref(), Some("auto"));
-        assert_eq!(ed.model.audit_list(0, 100).unwrap().len(), rows, "no write on open");
+        assert_eq!(
+            ed.model.ai_policy(POLICY_KEY).unwrap().as_deref(),
+            Some("auto")
+        );
+        assert_eq!(
+            ed.model.audit_list(0, 100).unwrap().len(),
+            rows,
+            "no write on open"
+        );
         assert_eq!(live_policy(&ed), McpPolicy::Confirm);
         assert!(ui.error.is_none());
     }
 
     #[test]
     fn the_bar_stays_while_a_draft_waits_and_asking_back_on_asks_nothing() {
-        assert!(bar_visible(false, false, true), "no agent connected, a draft still shows");
+        assert!(
+            bar_visible(false, false, true),
+            "no agent connected, a draft still shows"
+        );
         assert!(!bar_visible(false, false, false));
         let mut ui = BridgeUi::default();
         assert_eq!(
@@ -1514,14 +1668,36 @@ mod tests {
     #[test]
     fn every_step_and_verdict_of_the_check_has_a_text_in_each_language() {
         use ddc_ai::mcp::check::Verdict;
-        let verdicts = [Verdict::Ready, Verdict::NotRunning, Verdict::NotOurs, Verdict::NoToken, Verdict::TokenRejected, Verdict::EditorNotTaking, Verdict::Broken];
-        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Es, ddc_ui::Lang::Ar, ddc_ui::Lang::Ja] {
-            for k in ["listening", "server", "handshake", "tools", "editor"].map(step_key).into_iter().chain(verdicts.map(next_key)).chain(["mcp.check.mark.ok", "mcp.check.mark.failed"]) {
+        let verdicts = [
+            Verdict::Ready,
+            Verdict::NotRunning,
+            Verdict::NotOurs,
+            Verdict::NoToken,
+            Verdict::TokenRejected,
+            Verdict::EditorNotTaking,
+            Verdict::Broken,
+        ];
+        for lang in [
+            ddc_ui::Lang::En,
+            ddc_ui::Lang::De,
+            ddc_ui::Lang::Es,
+            ddc_ui::Lang::Ar,
+            ddc_ui::Lang::Ja,
+        ] {
+            for k in ["listening", "server", "handshake", "tools", "editor"]
+                .map(step_key)
+                .into_iter()
+                .chain(verdicts.map(next_key))
+                .chain(["mcp.check.mark.ok", "mcp.check.mark.failed"])
+            {
                 let text = crate::tr_in(lang, k, &[]);
                 assert!(!text.is_empty() && text != k, "{lang:?}: {k}");
             }
             let port = crate::tr_in(lang, next_key(Verdict::NotRunning), &[("port", "47621")]);
-            assert!(port.contains("47621") && !port.contains("{port}"), "{lang:?}: {port}");
+            assert!(
+                port.contains("47621") && !port.contains("{port}"),
+                "{lang:?}: {port}"
+            );
         }
     }
 
@@ -1529,14 +1705,27 @@ mod tests {
     fn a_port_that_cannot_be_bound_is_explained_in_the_words_of_the_next_step() {
         use std::io::{Error, ErrorKind};
         let busy = start_error(47621, &Error::from(ErrorKind::AddrInUse));
-        assert!(busy.contains("47621") && busy.contains("another program") && busy.contains("choose a different port"), "{busy}");
+        assert!(
+            busy.contains("47621")
+                && busy.contains("another program")
+                && busy.contains("choose a different port"),
+            "{busy}"
+        );
         let held = start_error(1500, &Error::from(ErrorKind::PermissionDenied));
-        assert!(held.contains("1500") && held.contains("not allowed here"), "{held}");
+        assert!(
+            held.contains("1500") && held.contains("not allowed here"),
+            "{held}"
+        );
         // a second server on the port of a running one says the same, not the system's own text
         let store: Arc<dyn SecretStore> = Arc::new(ddc_ai::MemoryStore::new());
         let first = McpBridge::start(0, store.clone()).unwrap();
-        let second = McpBridge::start(first.port(), store).err().expect("the port is taken");
-        assert!(second.contains(&first.port().to_string()) && second.contains("already used"), "{second}");
+        let second = McpBridge::start(first.port(), store)
+            .err()
+            .expect("the port is taken");
+        assert!(
+            second.contains(&first.port().to_string()) && second.contains("already used"),
+            "{second}"
+        );
     }
 
     #[test]
@@ -1551,7 +1740,14 @@ mod tests {
             bridge: Some(b),
             ..BridgeUi::default()
         };
-        let now = |ui: &BridgeUi| ui.bridge.as_ref().unwrap().token().unwrap().map(|t| mcp::reveal(&t));
+        let now = |ui: &BridgeUi| {
+            ui.bridge
+                .as_ref()
+                .unwrap()
+                .token()
+                .unwrap()
+                .map(|t| mcp::reveal(&t))
+        };
 
         ui.open_ask(Ask::NewToken);
         assert_eq!(ui.answer(false), None);
@@ -1586,9 +1782,18 @@ mod tests {
         let start = src.find("fn draw_access_in(").unwrap();
         let end = start + src[start..].find("fn settings_window(").unwrap();
         let rows = src.find("pub(crate) fn status_text(").unwrap();
-        let rows_end = rows + src[rows..].find("/// The running server with its queue").unwrap();
+        let rows_end = rows
+            + src[rows..]
+                .find("/// The running server with its queue")
+                .unwrap();
         for body in [&src[start..end], &src[rows..rows_end]] {
-            for raw in ["ui.checkbox", "small_button", "colored_label", "egui::DragValue", "ui.monospace"] {
+            for raw in [
+                "ui.checkbox",
+                "small_button",
+                "colored_label",
+                "egui::DragValue",
+                "ui.monospace",
+            ] {
                 assert!(!body.contains(raw), "{raw}");
             }
         }
@@ -1650,7 +1855,10 @@ mod tests {
         let mut shot = Shot::default();
         for _ in 0..3 {
             let raw = egui::RawInput {
-                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(460.0, 900.0))),
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(460.0, 900.0),
+                )),
                 ..egui::RawInput::default()
             };
             let out = ctx.run(raw, |ctx| {
@@ -1667,8 +1875,16 @@ mod tests {
             }
             if let Some(u) = out.platform_output.accesskit_update {
                 for (_, n) in u.nodes {
-                    if matches!(n.role(), egui::accesskit::Role::Button | egui::accesskit::Role::TextInput | egui::accesskit::Role::SpinButton) {
-                        shot.controls.push((n.label().or_else(|| n.value()).unwrap_or("").to_string(), n.is_disabled()));
+                    if matches!(
+                        n.role(),
+                        egui::accesskit::Role::Button
+                            | egui::accesskit::Role::TextInput
+                            | egui::accesskit::Role::SpinButton
+                    ) {
+                        shot.controls.push((
+                            n.label().or_else(|| n.value()).unwrap_or("").to_string(),
+                            n.is_disabled(),
+                        ));
                     }
                 }
             }
@@ -1676,10 +1892,19 @@ mod tests {
         shot
     }
 
-    fn access_shot(lang: ddc_ui::Lang, enabled: bool, error: Option<&str>, live: Option<Live>, shown: bool) -> Shot {
+    fn access_shot(
+        lang: ddc_ui::Lang,
+        enabled: bool,
+        error: Option<&str>,
+        live: Option<Live>,
+        shown: bool,
+    ) -> Shot {
         let mut st = BridgeUi {
             loaded: true,
-            settings: McpSettings { enabled, port: 47621 },
+            settings: McpSettings {
+                enabled,
+                port: 47621,
+            },
             error: error.map(str::to_owned),
             token_shown: shown.then(|| FAKE_TOKEN.to_string()),
             ..BridgeUi::default()
@@ -1690,7 +1915,10 @@ mod tests {
     }
 
     const LANGS: [ddc_ui::Lang; 2] = [ddc_ui::Lang::En, ddc_ui::Lang::Ru];
-    const LIVE: Live = Live { port: 47621, clients: 2 };
+    const LIVE: Live = Live {
+        port: 47621,
+        clients: 2,
+    };
 
     #[test]
     fn the_status_chip_names_each_state_in_both_languages() {
@@ -1712,7 +1940,11 @@ mod tests {
                     assert_ne!(a, b, "{lang:?}");
                 }
             }
-            assert_eq!(status_text(lang, false, true, None).1, Tone::Neutral, "off stays off");
+            assert_eq!(
+                status_text(lang, false, true, None).1,
+                Tone::Neutral,
+                "off stays off"
+            );
         }
     }
 
@@ -1724,12 +1956,29 @@ mod tests {
             let tr = |k: &str| crate::tr_in(lang, k, &[]);
             assert!(s.has(&tr("mcp.set.state_off")), "{lang:?} status");
             assert!(s.has(&tr("mcp.set.token_off")), "{lang:?} token reason");
-            assert!(s.has(&tr("mcp.set.about")) && s.has(&tr("mcp.set.safety")), "{lang:?} about split");
+            assert!(
+                s.has(&tr("mcp.set.about")) && s.has(&tr("mcp.set.safety")),
+                "{lang:?} about split"
+            );
             assert!(s.has(&tr("mcp.set.port_range")), "{lang:?} range hint");
-            assert!(!s.has(FAKE_TOKEN) && !s.has("127.0.0.1"), "{lang:?} nothing of a server");
-            assert_eq!(s.control(&tr("mcp.set.new")), None, "{lang:?} no new token while off");
-            assert_eq!(s.control(&tr("mcp.set.copy_config")), None, "{lang:?} no config while off");
-            assert!(!s.has(&tr("agent_draft.set.drafts")), "{lang:?} policy row only while on");
+            assert!(
+                !s.has(FAKE_TOKEN) && !s.has("127.0.0.1"),
+                "{lang:?} nothing of a server"
+            );
+            assert_eq!(
+                s.control(&tr("mcp.set.new")),
+                None,
+                "{lang:?} no new token while off"
+            );
+            assert_eq!(
+                s.control(&tr("mcp.set.copy_config")),
+                None,
+                "{lang:?} no config while off"
+            );
+            assert!(
+                !s.has(&tr("agent_draft.set.drafts")),
+                "{lang:?} policy row only while on"
+            );
         }
     }
 
@@ -1738,15 +1987,41 @@ mod tests {
         for lang in LANGS {
             let tr = |k: &str| crate::tr_in(lang, k, &[]);
             let s = access_shot(lang, true, None, Some(LIVE), false);
-            assert!(s.has(&status_text(lang, true, false, Some(LIVE)).0), "{lang:?} status");
-            assert!(s.has(&crate::tr_in(lang, "mcp.set.clients", &[("n", "2")])), "{lang:?} clients");
-            assert!(s.has(mask_token()) && !s.has(&tr("mcp.set.token_off")), "{lang:?} masked token");
-            assert_eq!(s.control(&tr("mcp.set.new")), Some(false), "{lang:?} new token enabled");
-            assert_eq!(s.control(&tr("mcp.set.copy_config")), Some(false), "{lang:?} copy config enabled");
-            assert!(s.has(&tr("agent_draft.set.drafts")), "{lang:?} drafts row, no switch");
-            assert!(!s.has(&tr("mcp.set.confirm")), "{lang:?} the old switch is gone");
+            assert!(
+                s.has(&status_text(lang, true, false, Some(LIVE)).0),
+                "{lang:?} status"
+            );
+            assert!(
+                s.has(&crate::tr_in(lang, "mcp.set.clients", &[("n", "2")])),
+                "{lang:?} clients"
+            );
+            assert!(
+                s.has(mask_token()) && !s.has(&tr("mcp.set.token_off")),
+                "{lang:?} masked token"
+            );
+            assert_eq!(
+                s.control(&tr("mcp.set.new")),
+                Some(false),
+                "{lang:?} new token enabled"
+            );
+            assert_eq!(
+                s.control(&tr("mcp.set.copy_config")),
+                Some(false),
+                "{lang:?} copy config enabled"
+            );
+            assert!(
+                s.has(&tr("agent_draft.set.drafts")),
+                "{lang:?} drafts row, no switch"
+            );
+            assert!(
+                !s.has(&tr("mcp.set.confirm")),
+                "{lang:?} the old switch is gone"
+            );
             let shown = access_shot(lang, true, None, Some(LIVE), true);
-            assert!(shown.has(FAKE_TOKEN) && shown.has(&tr("mcp.token.once")), "{lang:?} fresh token");
+            assert!(
+                shown.has(FAKE_TOKEN) && shown.has(&tr("mcp.token.once")),
+                "{lang:?} fresh token"
+            );
         }
     }
 
@@ -1754,10 +2029,16 @@ mod tests {
     fn a_failed_start_reads_as_not_running_with_the_reason_en_ru() {
         for lang in LANGS {
             let s = access_shot(lang, true, Some("address in use"), None, false);
-            assert!(s.has(&crate::tr_in(lang, "mcp.set.state_failed", &[])), "{lang:?}");
+            assert!(
+                s.has(&crate::tr_in(lang, "mcp.set.state_failed", &[])),
+                "{lang:?}"
+            );
             assert!(s.has("address in use"), "{lang:?} reason");
             let starting = access_shot(lang, true, None, None, false);
-            assert!(starting.has(&crate::tr_in(lang, "mcp.set.state_starting", &[])), "{lang:?}");
+            assert!(
+                starting.has(&crate::tr_in(lang, "mcp.set.state_starting", &[])),
+                "{lang:?}"
+            );
         }
     }
 
@@ -1772,7 +2053,10 @@ mod tests {
                 changed = c;
             });
             assert!(width > 0.0, "{lang:?} drawn");
-            assert!(width <= 3.0 * ddc_ui::sem::control::HIT_MIN + 0.5, "{lang:?} port field {width}");
+            assert!(
+                width <= 3.0 * ddc_ui::sem::control::HIT_MIN + 0.5,
+                "{lang:?} port field {width}"
+            );
             assert_eq!(changed, None, "{lang:?} an idle frame changes no port");
         }
     }
@@ -1781,7 +2065,10 @@ mod tests {
     fn form_shot(lang: ddc_ui::Lang, on: bool, shown: bool) -> Shot {
         let mut st = BridgeUi {
             loaded: true,
-            settings: McpSettings { enabled: on, port: 47621 },
+            settings: McpSettings {
+                enabled: on,
+                port: 47621,
+            },
             token_shown: shown.then(|| FAKE_TOKEN.to_string()),
             ..BridgeUi::default()
         };
@@ -1798,15 +2085,23 @@ mod tests {
             for on in [false, true] {
                 let s = form_shot(lang, on, false);
                 let tr = |k: &str| crate::tr_in(lang, k, &[]);
-                let mut keys =
-                    vec!["mcp.set.status", "mcp.set.access", "mcp.set.port", "mcp.set.token"];
+                let mut keys = vec![
+                    "mcp.set.status",
+                    "mcp.set.access",
+                    "mcp.set.port",
+                    "mcp.set.token",
+                ];
                 if on {
                     keys.extend(["mcp.set.config", "mcp.set.policy"]);
                 }
                 let x0 = s.rect(&tr(keys[0])).min.x;
                 for k in keys {
                     let r = s.rect(&tr(k));
-                    assert!((r.min.x - x0).abs() < 0.5, "{lang:?} on={on} {k} at {}", r.min.x);
+                    assert!(
+                        (r.min.x - x0).abs() < 0.5,
+                        "{lang:?} on={on} {k} at {}",
+                        r.min.x
+                    );
                     assert!(r.width() <= LABEL_W + 0.5, "{lang:?} on={on} {k} too wide");
                 }
             }
@@ -1821,13 +2116,25 @@ mod tests {
                 let tr = |k: &str| crate::tr_in(lang, k, &[]);
                 let port = s.rect(&tr("mcp.set.port"));
                 let hint = s.rect(&tr("mcp.set.port_range"));
-                assert!(hint.min.x >= port.min.x + LABEL_W - 0.5, "{lang:?} on={on} hint column");
-                assert!(hint.min.y >= port.max.y - 0.5, "{lang:?} on={on} hint under its row");
+                assert!(
+                    hint.min.x >= port.min.x + LABEL_W - 0.5,
+                    "{lang:?} on={on} hint column"
+                );
+                assert!(
+                    hint.min.y >= port.max.y - 0.5,
+                    "{lang:?} on={on} hint under its row"
+                );
                 let token = s.rect(&tr("mcp.set.token"));
                 if !on {
                     let why = s.rect(&tr("mcp.set.token_off"));
-                    assert!(why.min.x >= token.min.x + LABEL_W - 0.5, "{lang:?} reason column");
-                    assert!((why.center().y - token.center().y).abs() < 4.0, "{lang:?} one row");
+                    assert!(
+                        why.min.x >= token.min.x + LABEL_W - 0.5,
+                        "{lang:?} reason column"
+                    );
+                    assert!(
+                        (why.center().y - token.center().y).abs() < 4.0,
+                        "{lang:?} one row"
+                    );
                 }
             }
         }
@@ -1841,13 +2148,22 @@ mod tests {
                 let s = form_shot(lang, on, shown);
                 assert_eq!(s.control(&close), Some(false), "{lang:?} on={on} close");
                 let label = s.rect(&crate::tr_in(lang, "mcp.set.token", &[]));
-                assert!(s.rect(&close).min.x > label.min.x + 100.0, "{lang:?} close at the right");
-                assert!(!s.has(FAKE_TOKEN), "{lang:?} on={on} shown={shown} token leaked");
+                assert!(
+                    s.rect(&close).min.x > label.min.x + 100.0,
+                    "{lang:?} close at the right"
+                );
+                assert!(
+                    !s.has(FAKE_TOKEN),
+                    "{lang:?} on={on} shown={shown} token leaked"
+                );
                 assert_eq!(s.has(mask_token()), on, "{lang:?} on={on} mask");
             }
             // only a token made a moment ago is drawn, and the window says it is shown once
             let s = form_shot(lang, true, true);
-            assert!(s.has(FAKE_TOKEN) && !s.has(mask_token()), "{lang:?} fresh token");
+            assert!(
+                s.has(FAKE_TOKEN) && !s.has(mask_token()),
+                "{lang:?} fresh token"
+            );
         }
     }
 
@@ -1883,17 +2199,24 @@ mod tests {
     pub(crate) fn layout_probe(lang: ddc_ui::Lang, on: bool) -> crate::layout_contract::Probe {
         let mut st = BridgeUi {
             loaded: true,
-            settings: McpSettings { enabled: on, port: 47621 },
+            settings: McpSettings {
+                enabled: on,
+                port: 47621,
+            },
             token_shown: on.then(|| FAKE_TOKEN.to_string()),
             ..BridgeUi::default()
         };
         let live = on.then_some(LIVE);
         crate::layout_contract::probe("mcp.settings", |ctx| {
-            crate::ui_kit::Dialog::new("mcp.settings", crate::tr_in(lang, "mcp.set.title", &[]), crate::ui_kit::DialogSize::Form)
-                .show(ctx, |ui| {
-                    let _ = st.draw_access_in(ui, McpPolicy::Confirm, lang, live);
-                    let _ = settings_footer(ui, lang);
-                });
+            crate::ui_kit::Dialog::new(
+                "mcp.settings",
+                crate::tr_in(lang, "mcp.set.title", &[]),
+                crate::ui_kit::DialogSize::Form,
+            )
+            .show(ctx, |ui| {
+                let _ = st.draw_access_in(ui, McpPolicy::Confirm, lang, live);
+                let _ = settings_footer(ui, lang);
+            });
         })
     }
 

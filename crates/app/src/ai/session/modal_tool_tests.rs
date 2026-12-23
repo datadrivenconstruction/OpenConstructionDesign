@@ -16,7 +16,12 @@ fn sample() -> Model {
 fn on_footings() -> Model {
     let mut m = sample();
     let a = m.analytical().expect("analytical");
-    let cols: Vec<i64> = a.members.iter().filter(|x| x.kind == "column").map(|x| x.id).collect();
+    let cols: Vec<i64> = a
+        .members
+        .iter()
+        .filter(|x| x.kind == "column")
+        .map(|x| x.id)
+        .collect();
     let level = m.level_list().expect("levels")[0].0;
     let s = FootingSpec {
         level,
@@ -24,7 +29,11 @@ fn on_footings() -> Model {
         at: (0.0, 0.0),
         rotation: 0.0,
         round: false,
-        steps: vec![FootingStep { w: 1.2, l: 1.2, h: 0.5 }],
+        steps: vec![FootingStep {
+            w: 1.2,
+            l: 1.2,
+            h: 0.5,
+        }],
         top_offset: 0.0,
         material: "concrete".into(),
     };
@@ -41,7 +50,11 @@ fn editor(m: Model) -> Editor {
 fn call(ed: &Editor, args: J) -> (Result<J, String>, Vec<FromWorker>) {
     let mut r = PureRun::of_editor(ed, "modal");
     let o = r.call("run_modal_analysis", &args);
-    let v = if o.is_error { Err(o.text.clone()) } else { Ok(serde_json::from_str(&o.text).expect("json")) };
+    let v = if o.is_error {
+        Err(o.text.clone())
+    } else {
+        Ok(serde_json::from_str(&o.text).expect("json"))
+    };
     (v, r.sent())
 }
 
@@ -75,14 +88,30 @@ fn modal_tool_answers_periods_ratios_sturm_and_shows_the_asked_mode() {
         last = t;
     }
     for d in ["x", "y", "z"] {
-        let sum: f64 = modes.iter().map(|m| m["ratio"][d].as_f64().unwrap_or(0.0)).sum();
+        let sum: f64 = modes
+            .iter()
+            .map(|m| m["ratio"][d].as_f64().unwrap_or(0.0))
+            .sum();
         let cum = v["cum_ratio"][d].as_f64().expect("cum");
-        assert!((sum - cum).abs() < 1e-3, "{d}: cumulative {cum} is the sum {sum}");
+        assert!(
+            (sum - cum).abs() < 1e-3,
+            "{d}: cumulative {cum} is the sum {sum}"
+        );
     }
-    assert!(v["sturm_ok"].is_boolean() && v["sturm"]["found"].is_u64(), "{v}");
-    assert!(!v["check"].as_str().unwrap_or("").is_empty(), "the review note: {v}");
+    assert!(
+        v["sturm_ok"].is_boolean() && v["sturm"]["found"].is_u64(),
+        "{v}"
+    );
+    assert!(
+        !v["check"].as_str().unwrap_or("").is_empty(),
+        "the review note: {v}"
+    );
     assert_eq!(v["shown_mode"], json!(2));
-    assert_eq!(shown(&sent), vec![1], "the open project shows mode 2 (index 1)");
+    assert_eq!(
+        shown(&sent),
+        vec![1],
+        "the open project shows mode 2 (index 1)"
+    );
 }
 
 #[test]
@@ -104,7 +133,10 @@ fn modal_tool_refuses_a_frame_without_supports_in_plain_words() {
     let e = v.expect_err("a floating frame");
     assert!(e.contains("not supported or is unstable"), "{e}");
     assert!(shown(&sent).is_empty());
-    assert_eq!(super::super::modal_tool::refusal_text("modal.err.no_mass"), "the model has no mass: give the materials a density or add permanent loads");
+    assert_eq!(
+        super::super::modal_tool::refusal_text("modal.err.no_mass"),
+        "the model has no mass: give the materials a density or add permanent loads"
+    );
 }
 
 #[test]
@@ -123,10 +155,20 @@ fn modal_tool_run_is_stored_in_the_open_project_and_not_solved_again() {
     let c = &runs[0];
     let id = crate::modal_run::adopt(&ed.model, c).expect("adopt");
     assert_eq!(crate::modal_run::adopt(&ed.model, c).expect("again"), id);
-    assert_eq!(ed.model.calc_runs().expect("runs").len(), 1, "one calc_run row");
+    assert_eq!(
+        ed.model.calc_runs().expect("runs").len(),
+        1,
+        "one calc_run row"
+    );
     let g = crate::modal_run::ensure(&ed.model).unwrap_or_else(|e| panic!("refused: {e:?}"));
-    assert!(!g.fresh && g.id == id, "the project reuses the tool's run for the same model");
-    assert_eq!(crate::modal_run::result_json(&g.stats, 1)["modes"], v["modes"]);
+    assert!(
+        !g.fresh && g.id == id,
+        "the project reuses the tool's run for the same model"
+    );
+    assert_eq!(
+        crate::modal_run::result_json(&g.stats, 1)["modes"],
+        v["modes"]
+    );
     // asked again on the unchanged project: the copy holds the run, nothing new is stored
     let (_, sent) = call(&ed, json!({ "mode": 2 }));
     for m in &sent {

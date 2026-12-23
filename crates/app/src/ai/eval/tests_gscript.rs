@@ -13,22 +13,49 @@ use serde_json::{json, Value as J};
 use std::time::Duration;
 
 fn tool(name: &str, args: J) -> Vec<Script> {
-    vec![Script::Tool { name: name.into(), args }]
+    vec![Script::Tool {
+        name: name.into(),
+        args,
+    }]
 }
 
 /// Runs `id` with the scripted answer `steps`: None when every oracle passes, else why not.
 fn judged(id: &str, mut steps: Vec<Vec<Script>>) -> Option<String> {
-    let case = Case::load(&evals_dir().join("cases").join(format!("{id}.toml"))).unwrap_or_else(|e| panic!("{e}"));
+    let case = Case::load(&evals_dir().join("cases").join(format!("{id}.toml")))
+        .unwrap_or_else(|e| panic!("{e}"));
     steps.push(vec![Script::Text("Done.".into())]);
-    let made = Made { provider: ScriptedProvider::new(steps), replay: None, rec: None };
-    let o = Opts { out: None, profile: replay_profile(), price_in: 0.0, price_out: 0.0, turn_timeout: Duration::from_secs(300) };
+    let made = Made {
+        provider: ScriptedProvider::new(steps),
+        replay: None,
+        rec: None,
+    };
+    let o = Opts {
+        out: None,
+        profile: replay_profile(),
+        price_in: 0.0,
+        price_out: 0.0,
+        turn_timeout: Duration::from_secs(300),
+    };
     let m = run_case(&case, &made, &o, None);
-    let failed: Vec<String> = m.oracles.iter().filter(|r| !r.pass).map(|r| format!("{}: want {}, got {}", r.name, r.expected, r.measured)).collect();
-    (m.status != Status::Pass).then(|| format!("{id}: {:?} {} refusals {:?} failed {failed:#?}", m.status, m.note, m.refusals))
+    let failed: Vec<String> = m
+        .oracles
+        .iter()
+        .filter(|r| !r.pass)
+        .map(|r| format!("{}: want {}, got {}", r.name, r.expected, r.measured))
+        .collect();
+    (m.status != Status::Pass).then(|| {
+        format!(
+            "{id}: {:?} {} refusals {:?} failed {failed:#?}",
+            m.status, m.note, m.refusals
+        )
+    })
 }
 
 fn site() -> Vec<Script> {
-    tool("create_level", json!({"title": "Site", "name": "Site", "elevation": 0.0}))
+    tool(
+        "create_level",
+        json!({"title": "Site", "name": "Site", "elevation": 0.0}),
+    )
 }
 
 /// How a case is built without a live model.
@@ -92,7 +119,13 @@ const BUILDS: &[(&str, Build)] = &[
 
 fn recipe_steps(name: &str, params: J) -> Option<Vec<Vec<Script>>> {
     let script = super::scenes::scene(name)?;
-    Some(vec![site(), tool("run_script", json!({"title": name.replace('_', " "), "script": script, "params": params}))])
+    Some(vec![
+        site(),
+        tool(
+            "run_script",
+            json!({"title": name.replace('_', " "), "script": script, "params": params}),
+        ),
+    ])
 }
 
 /// Base G case ids (no language suffix), sorted.
@@ -101,7 +134,11 @@ fn g_ids() -> Vec<String> {
         .unwrap()
         .filter_map(|e| e.ok()?.file_name().into_string().ok())
         .filter_map(|n| n.strip_suffix(".toml").map(str::to_string))
-        .filter(|n| n.starts_with('G') && n.as_bytes().get(1).is_some_and(u8::is_ascii_digit) && !n.contains("__"))
+        .filter(|n| {
+            n.starts_with('G')
+                && n.as_bytes().get(1).is_some_and(u8::is_ascii_digit)
+                && !n.contains("__")
+        })
         .collect();
     v.sort();
     v

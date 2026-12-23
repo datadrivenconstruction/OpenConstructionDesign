@@ -94,8 +94,14 @@ mod tests {
             "angle": 30, "origin": [10, -2]
         }))
         .unwrap();
-        assert_eq!((s.x.count, s.x.start.as_str(), s.x.spacing.clone()), (4, "1", vec![6.0]));
-        assert_eq!((s.y.count, s.y.start.as_str(), s.y.spacing.clone()), (3, "A", vec![5.0, 4.5]));
+        assert_eq!(
+            (s.x.count, s.x.start.as_str(), s.x.spacing.clone()),
+            (4, "1", vec![6.0])
+        );
+        assert_eq!(
+            (s.y.count, s.y.start.as_str(), s.y.spacing.clone()),
+            (3, "A", vec![5.0, 4.5])
+        );
         assert_eq!((s.angle, s.origin, s.overhang), (30.0, (10.0, -2.0), 1.5));
     }
 
