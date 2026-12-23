@@ -196,7 +196,7 @@ fn to_segment(p: (f64, f64), s: Seg) -> f64 {
 
 /// Beam ends that rest on a column, a wall or another beam, judged in plan, and all beams.
 fn held_ends(m: &Model) -> (HashSet<(i64, u8)>, HashSet<i64>) {
-    let seg = |r: &rusqlite::Row<'_>| Ok((r.get::<_, i64>(0)?, ((r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?)), r.get::<_, f64>(5)?));
+    let seg = |r: &rusqlite::Row<'_>| -> rusqlite::Result<(i64, Seg, f64)> { Ok((r.get::<_, i64>(0)?, ((r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?)), r.get::<_, f64>(5)?)) };
     let beams: Vec<(i64, Seg, f64)> = sql_rows(m, "SELECT id,ax,ay,bx,by,0.3 FROM beam", seg);
     let walls: Vec<(i64, Seg, f64)> = sql_rows(
         m,
@@ -276,7 +276,7 @@ fn standing_on_grids(m: &Model) -> Vec<OnGrid> {
 fn loose_issues(m: &Model, base: &Baseline, out: &mut Vec<PlanIssue>) {
     let name = |table: &str, id: i64| format!("{} {id}", crate::level_ask::kind_name(crate::ui_lang_now(), table));
     let (now, beams) = held_ends(m);
-    let mut lost: Vec<i64> = base.held.iter().filter(|e| beams.contains(&e.0) && !now.contains(e)).map(|e| e.0).collect();
+    let mut lost: Vec<i64> = base.held.iter().filter(|e| beams.contains(&e.0) && !now.contains(*e)).map(|e| e.0).collect();
     lost.sort_unstable();
     lost.dedup();
     for id in lost {
