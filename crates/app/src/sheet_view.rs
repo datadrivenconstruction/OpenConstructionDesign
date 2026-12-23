@@ -508,6 +508,65 @@ pub fn printed_cell(v: &schedule::Val, k: schedule::Kind, u: Units) -> String {
     }
 }
 
+/// The tables the schedules of `sheets` print, by the key the sheet composer asks for.
+pub(crate) fn sheet_tables(ed: &Editor, sheets: &[i64]) -> std::collections::HashMap<String, io::Table> {
+    let mut out = std::collections::HashMap::new();
+    for &id in sheets {
+        for (_, p) in ed.model.schedule_places(id).unwrap_or_default() {
+            let k = p.schedule.split(['@', '#']).next().unwrap_or_default();
+            if !out.contains_key(k) {
+                if let Some(t) = printed_table(ed, k) {
+                    out.insert(k.to_string(), t);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// One sheet of a file written without the print window.
+pub struct ExportPage {
+    pub def: ddc_model::SheetDef,
+    pub drawing: io::SheetDrawing,
+    pub markups: io::MarkupOverlay,
+    pub warnings: Vec<String>,
+}
+
+impl ExportPage {
+    /// The PDF page: the sheet with its open markups.
+    pub fn page(&self) -> ddc_io::pdf::Sheet {
+        let mut page = self.drawing.to_pdf_sheet();
+        self.markups.add_to(&mut page);
+        page
+    }
+}
+
+/// Sheets `ids` as every file of them is composed, the same as the print window: the words of
+/// the document language, the project's schedules, the units, numbered within the set.
+pub fn export_pages(ed: &Editor, ids: &[i64]) -> Result<Vec<ExportPage>, String> {
+    let refs = io::SheetRefs::load(&ed.model).map_err(|e| e.0)?;
+    let lang = doc_lang(&ed.model);
+    let mut out = vec![];
+    for (k, &id) in ids.iter().enumerate() {
+        let def = ed.model.sheet(id).map_err(|e| e.to_string())?;
+        let c = with_ctx_in(ed, lang, Some((k + 1, ids.len())), None, Some(&refs), |ctx| {
+            io::print_composed(&ed.model, id, ctx)
+        })
+        .map_err(|e| format!("{}: {}", def.number, e.0))?;
+        let size = (c.drawing.width, c.drawing.height);
+        let markups = io::markup_overlay(&ed.model, id, size, size).map_err(|e| e.0)?;
+        out.push(ExportPage { def, drawing: c.drawing, markups, warnings: c.warnings });
+    }
+    Ok(out)
+}
+
+/// The words and tables of a DWG of `sheets`: the document language (English when the project
+/// states none, whatever the interface speaks) and the project's schedules.
+pub fn dwg_words(ed: &Editor, sheets: &[i64]) -> (io::Words, std::collections::HashMap<String, io::Table>) {
+    let lang = crate::doc_lang::doc_lang_in(&ed.model, Lang::En);
+    (Box::new(move |k: &str| msg_in(lang, k, &[])), sheet_tables(ed, sheets))
+}
+
 fn with_ctx<R>(
     ed: &Editor,
     ru: bool,
@@ -647,18 +706,11 @@ fn composed_live(
         st.layouts += 1;
         let copy = ed.model.worker_copy().map_err(|e| e.to_string())?;
         // schedules need the editor: their tables are made here, the drawing on the worker
-        let mut tables = std::collections::HashMap::new();
-        for (_, p) in ed.model.schedule_places(id).map_err(|e| e.to_string())? {
-            let k = p.schedule.split(['@', '#']).next().unwrap_or_default().to_string();
-            if !tables.contains_key(&k) {
-                let t = printed_table(ed, &k);
-                tables.insert(k, t);
-            }
-        }
+        let tables = sheet_tables(ed, &[id]);
         let units = lu(ed.tool.units);
         let ctx = repaint.clone();
         st.bg.request(key, move |_stop| {
-            let sched = |k: &str| tables.get(k).cloned().flatten();
+            let sched = |k: &str| tables.get(k).cloned();
             let text = |k: &str| msg_in(lang, k, &[]);
             let c = Ctx {
                 units,

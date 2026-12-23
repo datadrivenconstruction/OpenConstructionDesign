@@ -684,6 +684,13 @@ impl Editor {
         Ok(e)
     }
 
+    /// An editor over a model already loaded, for work without a window; nothing is seeded into it.
+    pub fn over(m: Model) -> Result<Self, ddc_model::Error> {
+        let mut e = Self::new_in_memory()?;
+        e.replace_model(m)?;
+        Ok(e)
+    }
+
     /// Replace the model (snapshot restore): edit history and selection are reset.
     pub fn replace_model(&mut self, m: Model) -> Result<(), ddc_model::Error> {
         self.swap_model(m, None)

@@ -113,7 +113,7 @@ pub use draw_std::{
     STD_PREFIX,
 };
 pub use dset_area::{din277 as din277_table, AREA_PLAN};
-pub use dwg_model::{drawings_left_out, model_to_dwg, model_to_dwg_in, DwgBuild, DwgFile, NO_SHEET};
+pub use dwg_model::{drawings_left_out, model_to_dwg, model_to_dwg_in, DwgBuild, DwgFile, Words, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
     hatch_rule, project_cells, stamp_cells, stamp_from_project, today_local, view_reference, StampCell, LEGENDS,

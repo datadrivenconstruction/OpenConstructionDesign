@@ -412,7 +412,7 @@ pub fn write_from(
             Format::Svg => svg_sheets(m, out, &tmp, force),
             Format::Pdf => {
                 let (sheets, warns) = compose_sheets(m)?;
-                let pages: Vec<_> = sheets.iter().map(|(_, s)| s.to_pdf_sheet()).collect();
+                let pages: Vec<_> = sheets.into_iter().map(|(_, _, page)| page).collect();
                 let bytes = ddc_io::pdf::export_pdf(&pages).map_err(|e| e.to_string())?;
                 std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
                 Ok(warns)
@@ -422,7 +422,7 @@ pub fn write_from(
                 if sheets.is_empty() {
                     return Err(NO_SHEET.into());
                 }
-                let f = ddc_io::sheets::model_to_dwg_in(m, sheets, sheet_units(m))?;
+                let f = dwg_of(m, sheets)?;
                 std::fs::write(&tmp, f.bytes).map_err(|e| e.to_string())?;
                 Ok(f.notes)
             }
@@ -604,9 +604,54 @@ fn export_sheet_list(m: &Model) -> Result<Vec<(i64, ddc_model::SheetDef)>, Strin
 
 const NO_SHEET: &str = "the model has no sheet to write: svg, pdf and dwg export sheets, not views. Pass --auto-sheets (one plan per level) or --view plan:<level>, or add a sheet in the editor, save, and run again";
 
-type Composed = (Vec<(ddc_model::SheetDef, ddc_io::sheets::SheetDrawing)>, Vec<String>);
+type Composed = (Vec<(ddc_model::SheetDef, ddc_io::sheets::SheetDrawing, ddc_io::pdf::Sheet)>, Vec<String>);
 
-/// Every sheet composed to a print sheet, with the compose warnings.
+#[cfg(feature = "ai")]
+fn dwg_of(m: &Model, sheets: Vec<(i64, ddc_model::SheetDef)>) -> Result<ddc_io::sheets::DwgFile, String> {
+    let ids: Vec<i64> = sheets.iter().map(|s| s.0).collect();
+    let (words, tables) = ddc_app::sheet_view::dwg_words(&sheet_editor(m)?, &ids);
+    let mut b = ddc_io::sheets::DwgBuild::new(m, sheets)?.in_units(sheet_units(m)).in_words(words, tables);
+    while !b.step(m)? {}
+    b.finish()
+}
+
+#[cfg(not(feature = "ai"))]
+fn dwg_of(m: &Model, sheets: Vec<(i64, ddc_model::SheetDef)>) -> Result<ddc_io::sheets::DwgFile, String> {
+    ddc_io::sheets::model_to_dwg_in(m, sheets, sheet_units(m))
+}
+
+/// The editor over a private copy of `m`, in the units of this export: sheets written here are
+/// composed by the same code as the window's.
+#[cfg(feature = "ai")]
+fn sheet_editor(m: &Model) -> Result<ddc_app::editor::Editor, String> {
+    let copy = m.worker_copy().map_err(|e| e.to_string())?.open().map_err(|e| e.to_string())?;
+    let mut ed = ddc_app::editor::Editor::over(copy).map_err(|e| e.to_string())?;
+    ed.tool.units = match sheet_units(m) {
+        ddc_io::sheets::LengthUnits::Imperial => ddc_app::units::Units::Imperial,
+        ddc_io::sheets::LengthUnits::Metric => ddc_app::units::Units::Metric,
+    };
+    Ok(ed)
+}
+
+#[cfg(feature = "ai")]
+fn compose_sheets(m: &Model) -> Result<Composed, String> {
+    let sheets = export_sheet_list(m)?;
+    if sheets.is_empty() {
+        return Err(NO_SHEET.into());
+    }
+    let ids: Vec<i64> = sheets.iter().map(|s| s.0).collect();
+    let mut warns: Vec<String> = ddc_io::sheets::drawings_left_out(m).into_iter().collect();
+    let mut out = vec![];
+    for p in ddc_app::sheet_view::export_pages(&sheet_editor(m)?, &ids)? {
+        warns.extend(p.warnings.iter().map(|w| format!("{}: {w}", p.def.number)));
+        let page = p.page();
+        out.push((p.def, p.drawing, page));
+    }
+    Ok((out, warns))
+}
+
+/// A build without the editor crate: English sheet words and no project schedules.
+#[cfg(not(feature = "ai"))]
 fn compose_sheets(m: &Model) -> Result<Composed, String> {
     use ddc_io::sheets::{Ctx, SheetRefs};
     let sheets = export_sheet_list(m)?;
@@ -643,7 +688,8 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
         };
         let c = ddc_io::sheets::print_composed(m, *id, &ctx).map_err(|e| format!("{}: {e}", def.number))?;
         warns.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
-        out.push((def.clone(), c.drawing));
+        let page = c.drawing.to_pdf_sheet();
+        out.push((def.clone(), c.drawing, page));
     }
     Ok((out, warns))
 }
@@ -657,22 +703,21 @@ fn svg_sheets(m: &Model, out: &Path, first: &Path, force: bool) -> Result<Vec<St
     let beside = |number: &str, name: &str| {
         out.with_file_name(file_name("{stem}-{number}", number, name, "svg").replace("{stem}", &stem))
     };
-    let others: Vec<PathBuf> = sheets.iter().skip(1).map(|(d, _)| beside(&d.number, &d.name)).collect();
+    let others: Vec<PathBuf> = sheets.iter().skip(1).map(|(d, ..)| beside(&d.number, &d.name)).collect();
     let others: Vec<&Path> = others.iter().map(|p| p.as_path()).collect();
     check_new(out, &others, force)?;
     let picture_px = *PICTURE_WIDTH.lock().map_err(|e| e.to_string())?;
-    for (i, (def, sheet)) in sheets.iter().enumerate() {
+    for (i, (def, _, page)) in sheets.iter().enumerate() {
         let o = ddc_io::svg::Options {
             title: format!("{} {}", def.number, def.name).trim().to_string(),
             ..Default::default()
         };
         if let (0, Some(px)) = (i, picture_px) {
-            let page = sheet.to_pdf_sheet();
-            let img = ddc_io::pdf::picture(&page, f64::from(px) / page.width_mm.max(1.0));
+            let img = ddc_io::pdf::picture(page, f64::from(px) / page.width_mm.max(1.0));
             std::fs::write(first, ddc_io::svg::png(&img)?).map_err(|e| e.to_string())?;
             break;
         }
-        let svg = ddc_io::svg::write(&sheet.to_pdf_sheet(), &o)?;
+        let svg = ddc_io::svg::write(page, &o)?;
         if i == 0 {
             std::fs::write(first, svg).map_err(|e| e.to_string())?;
         } else {
@@ -751,5 +796,35 @@ mod fit_tests {
         std::fs::remove_file(&stl).unwrap();
         assert!(write(&m, Format::Stl(Units::Metre), &stl, false).unwrap_err().contains("a.credits.txt"));
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(all(test, feature = "ai"))]
+mod sheet_words_tests {
+    use super::*;
+    use ddc_model::{LayerSpec, OpeningSpec, SchedulePlace, SheetDef, WallSpec};
+
+    /// A file written from the command line prints the schedules and headings the window prints.
+    #[test]
+    fn exported_sheets_carry_the_schedules_and_their_headings() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let s = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let wall = m.add_wall(&s).unwrap();
+        m.add_opening(wall, &OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() }).unwrap();
+        let sheet = m.add_sheet(&SheetDef::new("A-601", "Doors")).unwrap();
+        m.add_schedule_place(&SchedulePlace { sheet, schedule: "doors#total".into(), pos: (20.0, 250.0) }).unwrap();
+        let dir = std::env::temp_dir().join(format!("ddc-cli-words-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("a.svg");
+        write(&m, Format::Svg, &out, true).unwrap();
+        let svg = std::fs::read_to_string(&out).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+        assert!(!svg.contains("no data") && !svg.contains("doors#total"), "the door table is empty on the sheet");
+        for raw in [">dset.", ">doctext.", ">type_dialog.", ">data_export."] {
+            assert!(!svg.contains(raw), "a text key instead of words: {raw}");
+        }
+        assert!(svg.contains(">900<"), "the door width is not in the table");
     }
 }
