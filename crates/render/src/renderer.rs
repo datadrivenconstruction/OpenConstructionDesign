@@ -1042,6 +1042,8 @@ pub struct Renderer {
     accum_max: u32,
     /// Fewest samples a converging frame stops at on this adapter (software rasteriser).
     pub(crate) accum_cap: Option<u32>,
+    /// A fixed shift of the whole picture, output pixels (`set_nudge`).
+    nudge: (f32, f32),
     /// Sun shadows are drawn (by the quality of the last frame).
     pub shadow: bool,
     uniforms: wgpu::Buffer,
@@ -1464,6 +1466,7 @@ impl Renderer {
             accum: Default::default(),
             accum_max: 1,
             accum_cap: None,
+            nudge: (0.0, 0.0),
             shadow: true,
             uniforms,
             bind_group,
@@ -1679,6 +1682,12 @@ impl Renderer {
 
     /// Occlusion culling from the depth snapshot of earlier frames (needs non-blocking buffer
     /// readback: not for GL).
+    /// Shifts every following frame by a part of a pixel; a picture averaged from a grid of
+    /// shifts has the edges of a larger one and needs no larger targets.
+    pub fn set_nudge(&mut self, dx: f32, dy: f32) {
+        self.nudge = (dx, dy);
+    }
+
     pub fn set_occlusion(&mut self, device: &wgpu::Device, on: bool) {
         self.chunks.cfg.occlusion = on;
         if on && self.hiz.is_none() {
@@ -2301,7 +2310,7 @@ impl Renderer {
             self.sel_epoch += 1;
             self.bg_epoch = self.sel_epoch;
         }
-        let mut u = (*u).with_selection_set(self.sel.ranges(), self.sel.generation());
+        let mut u = (*u).with_selection_set(self.sel.ranges(), self.sel.generation()).with_jitter(self.nudge.0, self.nudge.1, full);
         u.sel_n[3] = self.anim.state.tag();
         let l = Vec3::from_slice(&u.light_dir[..3]);
         let inv_vp = Mat4::from_cols_array_2d(&u.inv_view_proj);

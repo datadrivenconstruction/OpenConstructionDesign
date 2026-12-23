@@ -638,16 +638,39 @@ fn paint(
 /// Paints the app until the canvas is `want`, sets the view each frame through `step` (with
 /// the canvas rectangle), and returns the canvas of the last steady frame.
 pub(crate) fn capture(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: Step<'_>) -> Result<Timed, String> {
+    capture_smooth(rs, app, want, 1, step)
+}
+
+/// The sub-pixel shifts of an `s` by `s` grid: the centres of the cells of one pixel.
+fn nudges(s: u32) -> Vec<(f32, f32)> {
+    let at = |i: u32| (i as f32 + 0.5) / s as f32 - 0.5;
+    (0..s).flat_map(|y| (0..s).map(move |x| (at(x), at(y)))).collect()
+}
+
+/// Channel sums of pictures of one size.
+fn mean(sum: &[u32], n: u32) -> Vec<u8> {
+    sum.iter().map(|v| ((v + n / 2) / n) as u8).collect()
+}
+
+fn nudge(rs: &RenderState, to: (f32, f32)) {
+    if let Some(r) = rs.renderer.write().callback_resources.get_mut::<ddc_render::Renderer>() {
+        r.set_nudge(to.0, to.1);
+    }
+}
+
+/// As [`capture`]; with `smooth` above 1 the picture is the mean of `smooth * smooth` frames of
+/// the same size, each shifted by a part of a pixel.
+fn capture_smooth(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), smooth: u32, step: Step<'_>) -> Result<Timed, String> {
     let _one = crate::ai::render_off::one_picture();
     let _quiet = crate::ai::render_off::CaptureGuard::on();
     // the canvas alone, as the agent's pictures: without chrome it fills the window at any size
     let clean = std::mem::replace(&mut app.chrome.fold.clean, true);
-    let r = capture_clean(rs, app, want, step);
+    let r = capture_clean(rs, app, want, smooth, step);
     app.chrome.fold.clean = clean;
     r
 }
 
-fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: Step<'_>) -> Result<Timed, String> {
+fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), smooth: u32, step: Step<'_>) -> Result<Timed, String> {
     let big = (want.0 + PAD.0, want.1 + PAD.1);
     let (_, probe) = paint(rs, app, &egui::Context::default(), big, (0, 3), &mut *step);
     let probe = probe.ok_or("the view has no canvas")?;
@@ -676,6 +699,17 @@ fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: 
         let t = Instant::now();
         (px, seen) = paint(rs, app, &ctx, dim, (8 + i, 1), &mut *step);
         steady.push(t.elapsed().as_secs_f64() * 1000.0);
+    }
+    if smooth > 1 {
+        let mut sum = vec![0u32; px.len()];
+        let shifts = nudges(smooth);
+        for (i, &to) in shifts.iter().enumerate() {
+            nudge(rs, to);
+            (px, seen) = paint(rs, app, &ctx, dim, (8 + STEADY_FRAMES + i, 1), &mut *step);
+            sum.iter_mut().zip(&px).for_each(|(s, p)| *s += u32::from(*p));
+        }
+        nudge(rs, (0.0, 0.0));
+        px = mean(&sum, shifts.len() as u32);
     }
     let r = seen.ok_or("the view has no canvas")?;
     let (c, cdim) = crop(&px, dim, r);
@@ -740,8 +774,9 @@ fn paint_one(
     info: &mut serde_json::Map<String, Value>,
 ) -> Result<Timed, String> {
     let size = fa.size;
-    let ss = fitting_supersample(size, fa.look.supersample, shot::max_side(rs))?;
-    if ss < fa.look.supersample {
+    let asked = if s == Shot::View3d { 1 } else { fa.look.supersample };
+    let ss = fitting_supersample(size, asked, shot::max_side(rs))?;
+    if ss < asked {
         info.insert("supersample".into(), json!(ss));
     }
     let big = (size.0 * ss, size.1 * ss);
@@ -775,9 +810,14 @@ fn paint_one(
             app.view.sun = look.sun;
             app.view.sky = look.sky;
             let elevation = app.ed.elevation;
+            // the realistic style already gathers shifted samples over its still frames
+            let smooth = match app.view.nav.style {
+                ddc_render::VisualStyle::Realistic => 1,
+                _ => look.supersample,
+            };
             let mut go = |paper: Color32| {
                 PAPER.with(|p| p.set(Some(paper)));
-                let r = capture(rs, app, big, &mut |app, r| {
+                let r = capture_smooth(rs, app, big, smooth, &mut |app, r| {
                     let aspect = r.width() / r.height().max(1.0);
                     // the saved eye turns about its own target; `--camera` still overrides it
                     if let (Some(cam), None) = (&saved, look.camera) {
@@ -1218,6 +1258,37 @@ mod tests {
         let (a, b, c) = (read("a.png"), read("b.png"), read("c.png"));
         assert!(off(&a, &b) > 2.0, "the second frame has its own look: {}", off(&a, &b));
         assert!(off(&a, &c) < 0.5, "the third frame kept the look of the second: {}", off(&a, &c));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn shifts_cover_one_pixel_and_their_mean_rounds() {
+        assert_eq!(nudges(1), vec![(0.0, 0.0)]);
+        assert_eq!(nudges(2), vec![(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)]);
+        assert_eq!(mean(&[10, 1020, 2], 4), vec![3, 255, 1]);
+    }
+
+    #[test]
+    fn a_supersampled_3d_shot_has_in_between_edge_pixels_at_its_own_size() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = std::env::temp_dir().join(format!("ddc_shot_smooth_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let shoot = |ss: &str| {
+            let out = dir.join(format!("s{ss}.png"));
+            let argv: Vec<String> = ["ddc-app", "--file", "m.ddc", "--screenshot", out.to_str().unwrap(), "--view", "3d", "--size", "320x200", "--style", "wireframe", "--supersample", ss]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            let fa = crate::headless_file::parse(&argv).unwrap().unwrap();
+            render(Loaded { ed: small_project(), drawings: crate::drawing::Drawings::new() }, &fa, &rs, "test".into()).unwrap();
+            let mut r = png::Decoder::new(std::fs::File::open(&out).unwrap()).read_info().unwrap();
+            let mut buf = vec![0; r.output_buffer_size()];
+            let i = r.next_frame(&mut buf).unwrap();
+            assert_eq!((i.width, i.height), (320, 200));
+            buf.chunks(4).map(|p| (p[0], p[1], p[2])).collect::<std::collections::HashSet<_>>().len()
+        };
+        let (hard, soft) = (shoot("1"), shoot("3"));
+        assert!(soft > hard + hard / 4, "{hard} colours plain, {soft} supersampled");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
