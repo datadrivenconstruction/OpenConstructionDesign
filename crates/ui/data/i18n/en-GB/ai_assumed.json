@@ -3,5 +3,10 @@
  "ai.assumed.dead": "finishes {v} kN/m²",
  "ai.assumed.live": "live load {v} kN/m²",
  "ai.assumed.roof": "roof {v} kN/m²",
- "ai.assumed.prelim": "No wind, earthquake or crane loads. Preliminary, an engineer has to check."
+ "ai.assumed.prelim": "No wind, earthquake or crane loads. Preliminary, an engineer has to check.",
+ "ai.assumed.limits": "Covered: continuity of concrete beams, cantilevers, point loads, stirrups for the shear, foundation slab bars from bays and loads. Not covered: strongly unequal spans, the peak over a column, punching, bending of columns by unequal spans or the frame, a slab continuous over beams, uplift, soft or uneven ground, walls on a foundation slab. An engineer has to check. Also not checked: shear of foundation slabs, deflection of slabs, creep of timber, fire, stability against wind, moments at edge and corner columns. Flat slabs on columns need a punching check.",
+ "ai.assumed.skipped": "Elements skipped because they already have bars: {n}. Sizing of an older version may be too weak: delete the old reinforcement and run again.",
+ "ai.assumed.small": "Warning: some members or footings are too small for their load; the notes of the reply name them.",
+ "ai.assumed.founded": "Columns and walls skipped because they already have foundations: {n}. Sizing of an older version may be too small: delete the old foundations and run again.",
+ "ai.assumed.lost": "Warning: the load of a floor or roof found no support and is in none of these sizes; the notes of the reply name it."
 }

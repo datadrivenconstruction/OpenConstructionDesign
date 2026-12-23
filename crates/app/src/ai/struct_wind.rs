@@ -292,8 +292,9 @@ pub(super) fn pad_held(n: f64, up: f64, soil: f64, column: f64) -> Option<(f64, 
         let side = ((first.0 + 0.1 * k as f64) * 1e6).round() / 1e6;
         let area = side * side;
         let deep = ((up / (25.0 * area) / 0.05 - 1e-9).ceil() * 0.05 * 1e6).round() / 1e6;
-        let h = size::pad_depth(side, column).max(deep);
-        (h <= 1.5 + 1e-9 && (h <= first.1 + 1e-9 || n / area + 25.0 * h <= soil + 1e-9)).then_some((side, h))
+        let h = size::pad_depth(side, column, size::factored(n)).max(deep);
+        (h <= 1.5 + 1e-9 && (h <= first.1 + 1e-9 || n / area + 25.0 * h <= soil + 1e-9))
+            .then_some((side, h))
     })
 }
 
