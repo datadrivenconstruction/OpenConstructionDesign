@@ -43,5 +43,10 @@
  "render_pro.height": "Chiều cao ảnh",
  "render_pro.dpi": "Độ phân giải",
  "render_pro.reset": "Đặt lại mặc định",
- "render_pro.tip": "Dành cho phong cách chân thực của góc nhìn này. Mọi thay đổi đều có thể hoàn tác. Sương mù và tiêu cự bằng 0 sẽ theo bầu trời và góc nhìn."
+ "render_pro.tip": "Dành cho phong cách chân thực của góc nhìn này. Mọi thay đổi đều có thể hoàn tác. Sương mù và tiêu cự bằng 0 sẽ theo bầu trời và góc nhìn.",
+ "render_pro.edges": "Cạnh",
+ "render_pro.edges_tip": "Đường viền và cạnh sắc của mô hình. Tự động theo kiểu hiển thị.",
+ "render_pro.edges.auto": "Tự động",
+ "render_pro.edges.on": "Bật",
+ "render_pro.edges.off": "Tắt"
 }

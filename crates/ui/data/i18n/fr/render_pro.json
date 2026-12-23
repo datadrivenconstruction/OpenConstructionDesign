@@ -43,5 +43,10 @@
  "render_pro.height": "Hauteur de l'image",
  "render_pro.dpi": "Résolution",
  "render_pro.reset": "Rétablir les valeurs par défaut",
- "render_pro.tip": "Pour le style réaliste de cette vue. Chaque modification peut être annulée. Brume et focale à 0 suivent le ciel et la vue."
+ "render_pro.tip": "Pour le style réaliste de cette vue. Chaque modification peut être annulée. Brume et focale à 0 suivent le ciel et la vue.",
+ "render_pro.edges": "Arêtes",
+ "render_pro.edges_tip": "Contours et arêtes vives du modèle. Automatique suit le style de la vue.",
+ "render_pro.edges.auto": "Automatique",
+ "render_pro.edges.on": "Activé",
+ "render_pro.edges.off": "Désactivé"
 }

@@ -41,8 +41,13 @@ pub fn run_with(
     quality: Quality,
 ) -> Result<Report, String> {
     pollster::block_on(run_async(
-        scene, cam, size, frames, selected, &[], probe, quality,
+        scene, cam, size, frames, selected, &[], probe, quality, None,
     ))
+}
+
+/// `run_with` at High quality with a given number of sun shadow cascades (frame timing).
+pub fn run_cascades(scene: &Scene, cam: &OrbitCamera, size: (u32, u32), frames: u32, cascades: u32) -> Result<Report, String> {
+    pollster::block_on(run_async(scene, cam, size, frames, None, &[], (0, 0), Quality::High, Some(cascades)))
 }
 
 /// One frame with a whole selection set (merged ranges, `selset`).
@@ -63,6 +68,7 @@ pub fn run_selection(
         set,
         probe,
         Quality::High,
+        None,
     ))
 }
 
@@ -76,6 +82,7 @@ async fn run_async(
     set: &[(u32, u32)],
     (px, py): (u32, u32),
     quality: Quality,
+    cascades: Option<u32>,
 ) -> Result<Report, String> {
     let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
@@ -133,6 +140,9 @@ async fn run_async(
     );
     renderer.set_adapter(&adapter.get_info());
     renderer.set_selection(std::sync::Arc::from(set.to_vec()));
+    if let Some(n) = cascades {
+        renderer.set_fx(Some(crate::graphics::FrameFx { cascades: n, ..crate::graphics::FrameFx::from_quality(quality) }));
+    }
     // the report and pixel probe must not depend on the pace of background building
     renderer.chunks.build_all(&device);
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
@@ -280,6 +290,8 @@ pub struct Look<'a> {
     pub grade: Option<crate::grade::Grade>,
     /// Category coverage (`FrameUniforms::with_categories`); `None` draws every category as it is.
     pub cats: Option<[f32; 16]>,
+    /// Sun shadow cascades; `None` keeps the quality's own (`FrameFx::from_quality`).
+    pub cascades: Option<u32>,
 }
 
 impl Default for Look<'_> {
@@ -300,6 +312,7 @@ impl Default for Look<'_> {
             reflections: true,
             grade: None,
             cats: None,
+            cascades: None,
         }
     }
 }
@@ -448,8 +461,12 @@ fn render_bytes_on(
     // a picture converges fully, on a software rasteriser too
     renderer.accum_cap = None;
     renderer.set_selection(std::sync::Arc::from(look.highlight.to_vec()));
+    if let (Some(n), false) = (look.cascades, look.realistic) {
+        renderer.set_fx(Some(crate::graphics::FrameFx { cascades: n, ..crate::graphics::FrameFx::from_quality(look.quality) }));
+    }
     if look.realistic {
         let fx = crate::graphics::FrameFx {
+            cascades: look.cascades.unwrap_or(crate::graphics::FrameFx::from_quality(look.quality).cascades),
             samples: 1,
             realistic: true,
             accum: look.frames.max(1),
@@ -460,7 +477,7 @@ fn render_bytes_on(
         renderer.set_fx(Some(fx));
     }
     renderer.chunks.build_all(device);
-    let row = (w * texel).div_ceil(256) * 256;
+    let row = padded_row(w, texel);
     let readback = device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
         size: row as u64 * h as u64,
@@ -542,15 +559,25 @@ fn render_bytes_on(
         .map_err(|e| format!("poll: {e}"))?;
     let rgba = {
         let d = slice.get_mapped_range();
-        let mut out = Vec::with_capacity((w * h * texel) as usize);
-        for y in 0..h as usize {
-            let at = y * row as usize;
-            out.extend_from_slice(&d[at..at + (w * texel) as usize]);
-        }
-        out
+        unpadded(&d, (w, h), texel)
     };
     readback.unmap();
     Ok(rgba)
+}
+
+/// Bytes of a picture row in a readback buffer: the copy wants them in whole steps of 256.
+pub(crate) fn padded_row(w: u32, texel: u32) -> u32 {
+    (w * texel).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
+}
+
+/// The picture of a readback buffer laid out by `padded_row`, rows close together.
+pub(crate) fn unpadded(d: &[u8], (w, h): (u32, u32), texel: u32) -> Vec<u8> {
+    let (row, used) = (padded_row(w, texel) as usize, (w * texel) as usize);
+    let mut out = Vec::with_capacity(used * h as usize);
+    for y in 0..h as usize {
+        out.extend_from_slice(&d[y * row..y * row + used]);
+    }
+    out
 }
 
 fn srgb_to_linear(c: u8) -> f64 {
@@ -566,7 +593,11 @@ fn srgb_to_linear(c: u8) -> f64 {
 mod tests {
     use super::*;
     use crate::scene::{Aabb, SceneMesh};
+    use crate::test_env::{gpu_or_skip, gpu_skipped};
     use glam::Vec3;
+
+    const NO_PICTURE: &str = "no adapter, no device or a failed picture";
+    mod edges_tests;
 
     /// Several 3D views on one renderer as the app drives them: every view prepared on its own
     /// slot with a submit of its own, then all composited (as egui paints after all prepares).
@@ -575,6 +606,8 @@ mod tests {
         queue: wgpu::Queue,
         r: Renderer,
         size: (u32, u32),
+        /// Size each view is prepared at; a view without an entry takes `size`.
+        sizes: Vec<(u32, u32)>,
         targets: Vec<(wgpu::Texture, wgpu::TextureView, wgpu::TextureView)>,
         class: crate::perf::GpuClass,
         /// Budgets of every view's frames (`None`: from the quality).
@@ -636,15 +669,15 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, targets, class, fx: None, sky: None, _soft: soft })
+                Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, _soft: soft })
             })
         }
 
         /// One app frame: the image of every view, RGBA rows.
         fn frame(&mut self, cams: &[OrbitCamera]) -> Vec<Vec<u8>> {
-            let (w, h) = self.size;
-            let aspect = w as f32 / h as f32;
             for (i, cam) in cams.iter().enumerate() {
+                let (w, h) = self.sizes.get(i).copied().unwrap_or(self.size);
+                let aspect = w as f32 / h as f32;
                 self.r.select_view(&self.device, i as u32);
                 self.r.set_fx(self.fx);
                 let mut u = FrameUniforms::new(cam, aspect, None).with_quality(Quality::High);
@@ -655,11 +688,13 @@ mod tests {
                 self.r.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
                 self.queue.submit([enc.finish()]);
             }
+            let (w, h) = self.size;
+            let row = padded_row(w, 4);
             let bufs: Vec<wgpu::Buffer> = (0..cams.len())
                 .map(|_| {
                     self.device.create_buffer(&wgpu::BufferDescriptor {
                         label: None,
-                        size: u64::from(w * h * 4),
+                        size: u64::from(row) * u64::from(h),
                         usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
                         mapped_at_creation: false,
                     })
@@ -697,7 +732,7 @@ mod tests {
                         buffer: &bufs[i],
                         layout: wgpu::TexelCopyBufferLayout {
                             offset: 0,
-                            bytes_per_row: Some(w * 4),
+                            bytes_per_row: Some(row),
                             rows_per_image: Some(h),
                         },
                     },
@@ -710,12 +745,22 @@ mod tests {
                     let s = b.slice(..);
                     s.map_async(wgpu::MapMode::Read, |_| {});
                     self.device.poll(wgpu::PollType::Wait).unwrap();
-                    let v = s.get_mapped_range().to_vec();
+                    let v = unpadded(&s.get_mapped_range(), (w, h), 4);
                     b.unmap();
                     v
                 })
                 .collect()
         }
+    }
+
+    #[test]
+    fn readback_rows_are_padded_and_come_back_close_together() {
+        assert_eq!([padded_row(64, 4), padded_row(65, 4), padded_row(96, 4), padded_row(96, 16)], [256, 512, 512, 1536]);
+        let row = padded_row(96, 4) as usize;
+        let buf: Vec<u8> = (0..3 * row).map(|k| if k % row < 384 { (k / row) as u8 + 1 } else { 0 }).collect();
+        let pic = unpadded(&buf, (96, 3), 4);
+        assert_eq!(pic.len(), 96 * 3 * 4);
+        assert!(pic.chunks(384).zip(1u8..).all(|(r, v)| r.iter().all(|&b| b == v)), "a row holds padding");
     }
 
     /// Three quads, elements 1, 3, 5, along x.
@@ -754,7 +799,7 @@ mod tests {
         let rest = crate::perf::LADDER as usize + 3;
         let mut both = match Views::new(&s, 2, (64, 64)) {
             Ok(v) => v,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         let mut pics = vec![];
         for _ in 0..rest {
@@ -778,7 +823,7 @@ mod tests {
         let mut cams = [cam_over(-4., -2.), cam_over(-4., 4.)];
         let mut v = match Views::new(&s, 2, (64, 64)) {
             Ok(v) => v,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         for _ in 0..crate::perf::LADDER + 3 {
             v.frame(&cams);
@@ -829,7 +874,7 @@ mod tests {
                     "highlight is the (blue) accent: {r:?}"
                 );
             }
-            Err(e) => eprintln!("offscreen skipped: {e}"),
+            Err(e) => gpu_skipped(&e),
         }
     }
 
@@ -879,7 +924,7 @@ mod tests {
                 match run_selection(&s, &cam, (w, h), sel, pixel(x)) {
                     Ok(r) => out.push(r.probe_rgba),
                     Err(e) => {
-                        crate::reveal_export::gpu_skipped(&e.to_string());
+                        gpu_skipped(&e);
                         return;
                     }
                 }
@@ -909,7 +954,7 @@ mod tests {
         let mut v = match Views::new(s, 1, (128, 64)) {
             Ok(v) => v,
             Err(e) => {
-                crate::reveal_export::gpu_skipped(&e.to_string());
+                gpu_skipped(&e);
                 return None;
             }
         };
@@ -1021,7 +1066,7 @@ mod tests {
         let u = FrameUniforms::new(&cam, 1.0, None).with_selection_set(&[], 0);
         assert_eq!(u.sel_n[3], 0);
         let s = three_quads();
-        let Ok(mut v) = Views::new(&s, 1, (128, 64)) else { return };
+        let Some(mut v) = gpu_or_skip(Views::new(&s, 1, (128, 64))) else { return };
         assert!(!v.r.reveal_active());
         assert_eq!(v.r.reveal_rows(), 1);
         let plain = pic_at(&s, None).unwrap();
@@ -1062,7 +1107,7 @@ mod tests {
             elements: 10_000,
             ..Default::default()
         });
-        let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return };
+        let Some(mut v) = gpu_or_skip(Views::new(&s, 1, (256, 128))) else { return };
         v.r.redraw_at_rest = true;
         let cam = {
             let mut c = OrbitCamera::default();
@@ -1099,6 +1144,139 @@ mod tests {
         assert!(anim <= plain * k + 0.5, "{:?}: static {plain:.2} ms, with timeline {anim:.2} ms", v.class);
     }
 
+    /// Two glass panes crossing each other (no draw order is right for both halves), listed in
+    /// either order: the picture is the same, to rounding of the 8-bit coverage target.
+    #[test]
+    fn crossing_glass_panes_look_the_same_in_either_draw_order() {
+        let pane = |element, rgb, k: f32| SceneMesh {
+            element,
+            tag: crate::scene::tag_rgb(rgb, true),
+            positions: vec![[-1., -1., -0.5 * k], [1., -1., 0.5 * k], [1., 1., 0.5 * k], [-1., 1., -0.5 * k]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let red = || pane(1, [220, 40, 40], 1.0);
+        let blue = || pane(2, [40, 60, 220], -1.0);
+        let mut cam = OrbitCamera { pitch: 1.5, ..Default::default() };
+        cam.fit(&Aabb { min: Vec3::new(-1., -1., -0.5), max: Vec3::new(1., 1., 0.5) }, 1.0);
+        let shoot = |list: Vec<SceneMesh>| -> Option<(Vec<u8>, u64)> {
+            let mut v = Views::new(&Scene::new(list), 1, (96, 96)).ok()?;
+            for _ in 0..crate::perf::LADDER as usize + 3 {
+                v.frame(std::slice::from_ref(&cam));
+            }
+            let img = v.frame(std::slice::from_ref(&cam)).remove(0);
+            Some((img, v.r.oit_frames))
+        };
+        let (Some((x, nx)), Some((y, ny))) = (shoot(vec![red(), blue()]), shoot(vec![blue(), red()])) else {
+            return gpu_skipped("no adapter");
+        };
+        assert!(nx > 0 && ny > 0, "the glass went through the order-independent path: {nx}, {ny} frames");
+        let at = |i: &[u8], px: usize, py: usize| i[(py * 96 + px) * 4..][..3].to_vec();
+        assert_ne!(at(&x, 48, 48), at(&x, 2, 2), "the panes show");
+        let worst = x.iter().zip(&y).map(|(p, q)| p.abs_diff(*q)).max().unwrap();
+        assert!(worst <= 2, "pictures differ by {worst} levels between the two draw orders");
+    }
+
+    /// Two panes across the view, `near` 3 m and `far` 8 m from the eye, seen from above.
+    fn stacked_panes(near: [u8; 3], far: [u8; 3]) -> (Scene, OrbitCamera) {
+        let pane = |element, rgb, z: f32| SceneMesh {
+            element,
+            tag: crate::scene::tag_rgb(rgb, true),
+            positions: vec![[-2., -2., z], [2., -2., z], [2., 2., z], [-2., 2., z]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let cam = OrbitCamera { pitch: 1.5, distance: 5.0, scene_radius: 6.0, ..Default::default() };
+        (Scene::new(vec![pane(1, near, 2.0), pane(2, far, -3.0)]), cam)
+    }
+
+    /// At room distances the nearer pane rules the colour: swapping the colours of the panes at
+    /// 3 m and 8 m turns the picture from reddish to bluish.
+    #[test]
+    fn the_nearer_glass_pane_rules_the_colour_at_room_distances() {
+        let (red, blue) = ([220, 40, 40], [40, 60, 220]);
+        let shoot = |near, far| -> Option<i32> {
+            let (s, cam) = stacked_panes(near, far);
+            let mut v = Views::new(&s, 1, (96, 96)).ok()?;
+            let mut img = vec![];
+            for _ in 0..crate::perf::LADDER as usize + 3 {
+                img = v.frame(std::slice::from_ref(&cam)).remove(0);
+            }
+            assert!(v.r.oit_frames > 0, "the glass went through the order-independent path");
+            let k = (48 * 96 + 48) * 4;
+            Some(i32::from(img[k]) - i32::from(img[k + 2]))
+        };
+        let (Some(r), Some(b)) = (shoot(red, blue), shoot(blue, red)) else {
+            return gpu_skipped("no adapter");
+        };
+        assert!(r > b + 15, "red over blue: red minus blue {r}, blue over red: {b}");
+    }
+
+    /// Hundreds of panes right before the eye add up past what a half float holds unless the
+    /// weight is capped low: the glass stays in the picture.
+    #[test]
+    fn hundreds_of_near_glass_panes_do_not_vanish() {
+        let panes = (0..800u32).map(|k| {
+            let z = 4.6 + k as f32 * 0.00025;
+            SceneMesh {
+                element: k + 1,
+                tag: crate::scene::tag_rgb([220, 40, 40], true),
+                positions: vec![[-2., -2., z], [2., -2., z], [2., 2., z], [-2., 2., z]],
+                triangles: vec![[0, 1, 2], [0, 2, 3]],
+            }
+        });
+        let cam = OrbitCamera { pitch: 1.5, distance: 5.0, scene_radius: 6.0, ..Default::default() };
+        let Ok(mut v) = Views::new(&Scene::new(panes.collect()), 1, (96, 96)) else {
+            return gpu_skipped("no adapter");
+        };
+        let mut img = vec![];
+        for _ in 0..crate::perf::LADDER as usize + 3 {
+            img = v.frame(std::slice::from_ref(&cam)).remove(0);
+        }
+        assert!(v.r.oit_frames > 0, "the glass went through the order-independent path");
+        let k = (48 * 96 + 48) * 4;
+        assert!(i32::from(img[k]) > i32::from(img[k + 2]) + 40, "red glass shows: {:?}", &img[k..k + 4]);
+    }
+
+    /// Views of different size keep their own glass targets (none is made again from frame to
+    /// frame), and a view whose glass goes the realistic HDR way holds none.
+    #[test]
+    fn glass_targets_belong_to_their_view_and_only_where_used() {
+        let (s, cam) = stacked_panes([220, 40, 40], [40, 60, 220]);
+        let Ok(mut v) = Views::new(&s, 2, (96, 96)) else {
+            return gpu_skipped("no adapter");
+        };
+        v.sizes = vec![(96, 96), (64, 48)];
+        let turned = |k: u32| {
+            let mut c = cam.clone();
+            c.orbit(k as f32 * 2.0, 0.0);
+            [c.clone(), c]
+        };
+        for k in 0..4 {
+            v.frame(&turned(k));
+        }
+        let (frames, made) = (v.r.oit_frames, v.r.oit_targets_made());
+        for k in 4..10 {
+            v.frame(&turned(k));
+        }
+        assert!(v.r.oit_frames > frames, "glass is drawn this way while the cameras turn");
+        assert_eq!(v.r.oit_targets_made(), made, "targets remade while two views of different size turn");
+
+        let Ok(mut v) = Views::new(&s, 1, (96, 96)) else { return gpu_skipped("no picture") };
+        if !v.r.hdr_available() {
+            return gpu_skipped("the adapter refuses HDR targets");
+        }
+        v.fx = Some(crate::graphics::FrameFx {
+            samples: 1,
+            realistic: true,
+            accum: 8,
+            ..crate::graphics::FrameFx::from_quality(Quality::High)
+        });
+        for k in 0..3 {
+            v.frame(&turned(k)[..1]);
+        }
+        assert_eq!((v.r.oit_frames, v.r.oit_targets_made()), (0, 0), "HDR glass needs no such targets");
+        assert!(!v.r.oit_held());
+    }
+
     /// One quad facing the camera, element 3.
     fn facing_quad() -> (Scene, OrbitCamera) {
         let s = Scene::new(vec![SceneMesh {
@@ -1126,7 +1304,7 @@ mod tests {
         let (s, cam) = facing_quad();
         let plain = match render_rgba(&s, &cam, (96, 64), &Look::default()) {
             Ok(i) => i,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         assert_eq!((plain.w, plain.h), (96, 64));
         assert_eq!(plain.rgba.len(), 96 * 64 * 4);
@@ -1208,8 +1386,7 @@ mod tests {
             render_rgba(&s, &cam, (96, 96), &Look { realistic, ..Look::default() })
         };
         let (Ok(shaded), Ok(real)) = (shot(false), shot(true)) else {
-            eprintln!("offscreen skipped: no adapter");
-            return;
+            return gpu_skipped(NO_PICTURE);
         };
         let at = |i: &Image| {
             let k = (48 * 96 + 48) * 4;
@@ -1235,7 +1412,7 @@ mod tests {
         let look = Look { style: crate::style::VisualStyle::XRay, quality: Quality::Off, ..Look::default() };
         let img = match render_rgba(&s, &cam, (96, 64), &look) {
             Ok(i) => i,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         // a 4x4 block between grid lines: a screen door would show face and background in turns
         let c = cam.view_proj(96.0 / 64.0) * Vec3::new(0.5, 0.5, 0.0).extend(1.0);
@@ -1351,7 +1528,7 @@ mod tests {
             render_rgba(&s, &cam, (96, 64), &Look { quality: Quality::Off, sun: Some(sun), ..Look::default() })
         };
         let (Ok(noon), Ok(low), Ok(night)) = (at(12.0), at(6.6), at(0.0)) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         // between grid lines: the frame centre is where the axes cross
         let c = cam.view_proj(96.0 / 64.0) * Vec3::new(0.5, 0.5, 0.0).extend(1.0);
@@ -1375,7 +1552,7 @@ mod tests {
         let (w, h) = (320u32, 200u32);
         let img = match render_rgba(&s, &cam, (w, h), &Look { quality: Quality::Off, ..Look::default() }) {
             Ok(i) => i,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         // the band just under the horizon: neighbouring pixels must not flicker between line and gap
         let horizon = ((1.0 - cam.pitch.tan() / (cam.fov_y * 0.5).tan()) * h as f32 * 0.5) as usize + 2;
@@ -1390,6 +1567,198 @@ mod tests {
         }
         let mean = jump as f32 / n as f32;
         assert!(mean < 1.5, "far grid is calm, mean step between neighbours {mean}");
+    }
+
+    /// Corners of a thin post and of a wide block beside it.
+    const POST: (Vec3, Vec3) = (Vec3::new(-0.05, -0.05, 0.01), Vec3::new(0.05, 0.05, 2.5));
+    const BLOCK: (Vec3, Vec3) = (Vec3::new(-3.0, 1.0, 0.01), Vec3::new(-1.0, 3.0, 2.5));
+
+    /// Does the line from `o` along `d` pass through the box?
+    fn passes(o: Vec3, d: Vec3, (lo, hi): (Vec3, Vec3)) -> bool {
+        let (a, b) = ((lo - o) / d, (hi - o) / d);
+        a.min(b).max_element() < a.max(b).min_element()
+    }
+
+    fn sun_dir(cam: &OrbitCamera) -> Vec3 {
+        Vec3::from_slice(&FrameUniforms::new(cam, 1.0, None).light_dir[..3])
+    }
+
+    /// Eye ray of a pixel centre and its point on the ground z = 0, if it meets the ground.
+    fn on_ground(cam: &OrbitCamera, (w, h): (u32, u32), k: usize) -> Option<(Vec3, Vec3)> {
+        let (x, y) = ((k as u32 % w) as f32 + 0.5, (k as u32 / w) as f32 + 0.5);
+        let r = cam.ray(x / w as f32 * 2.0 - 1.0, 1.0 - y / h as f32 * 2.0, w as f32 / h as f32);
+        (r.dir.z < -1e-3).then(|| (r.dir, r.origin - r.dir * (r.origin.z / r.dir.z)))
+    }
+
+    /// Linear light of a pixel, all channels together.
+    fn light_of(i: &Image, k: usize) -> f64 {
+        i.rgba[k * 4..k * 4 + 3].iter().map(|&v| srgb_to_linear(v)).sum()
+    }
+
+    /// A thin post near the eye on a big site: the far end of the site stretches one sun map
+    /// over hundreds of metres; the near cascade gives the post its shadow.
+    fn post_on_site(boxes: &[(Vec3, Vec3)]) -> (Scene, OrbitCamera) {
+        let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let mut m = vec![
+            quad(1, crate::scene::TAG_SLAB, [[-8., -8., 0.], [8., -8., 0.], [8., 8., 0.], [-8., 8., 0.]]),
+            // a far corner of the site, in view: the single map must reach it
+            quad(2, crate::scene::TAG_SLAB, [[150., 150., 0.], [151., 150., 0.], [151., 151., 0.], [150., 151., 0.]]),
+        ];
+        for (n, (a, b)) in boxes.iter().enumerate() {
+            let c = [[a.x, a.y], [b.x, a.y], [b.x, b.y], [a.x, b.y]];
+            let element = 3 + n as u32;
+            for k in 0..4 {
+                let (p, q) = (c[k], c[(k + 1) % 4]);
+                m.push(quad(element, 0, [[p[0], p[1], a.z], [q[0], q[1], a.z], [q[0], q[1], b.z], [p[0], p[1], b.z]]));
+            }
+            m.push(quad(element, 0, c.map(|p| [p[0], p[1], b.z])));
+        }
+        // from the south-west, looking over the post towards the far corner
+        let cam = OrbitCamera { target: Vec3::new(1.0, 1.0, 0.0), yaw: 3.93, pitch: 0.45, distance: 7.0, scene_radius: 220.0, ..Default::default() };
+        (Scene::new(m), cam)
+    }
+
+    /// Ground pixels the post takes more than half of the sun from, and how many pixel centres
+    /// lie in its true shadow. Full shadow is what the block beside it casts in the same frame.
+    fn post_shadow_px(cascades: u32) -> Option<(usize, usize)> {
+        let size = (384u32, 256u32);
+        let shot = |boxes: &[(Vec3, Vec3)]| {
+            let (s, cam) = post_on_site(boxes);
+            render_rgba(&s, &cam, size, &Look { quality: Quality::Medium, cascades: Some(cascades), ..Look::default() }).ok()
+        };
+        let (all, no_post, bare) = (shot(&[POST, BLOCK])?, shot(&[BLOCK])?, shot(&[])?);
+        let cam = post_on_site(&[]).1;
+        let sun = sun_dir(&cam);
+        // three pixels around a body belong to it and its outline
+        let pad = Vec3::splat(3.0 * 2.0 * cam.distance * (cam.fov_y * 0.5).tan() / size.1 as f32);
+        let ground: Vec<(usize, Vec3)> = (0..(size.0 * size.1) as usize)
+            .filter_map(|k| on_ground(&cam, size, k).map(|(d, g)| (k, d, g)))
+            .filter(|(_, d, g)| g.abs().max_element() < 7.9 && [POST, BLOCK].iter().all(|b| !passes(cam.eye(), *d, (b.0 - pad, b.1 + pad))))
+            .map(|(k, _, g)| (k, g))
+            .collect();
+        // the heart of the block's shadow, past the filter of the single map (2.5 texels of 0.26 m)
+        let heart = |g: Vec3| [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)].iter().all(|&(x, y)| passes(g + Vec3::new(x, y, 0.0) * 0.65, sun, BLOCK));
+        let mut full: Vec<f64> = ground.iter().filter(|(_, g)| heart(*g)).map(|&(k, _)| light_of(&bare, k) - light_of(&no_post, k)).collect();
+        assert!(full.len() >= 20, "the block's shadow is in the picture: {} px", full.len());
+        full.sort_by(f64::total_cmp);
+        let full = full[full.len() / 2];
+        assert!(full > 0.1, "the block shades the ground: {full}");
+        // two levels of an 8-bit channel: the rounding of the four pixel values compared
+        let round = |k: usize| bare.rgba[k * 4..k * 4 + 3].iter().map(|&v| srgb_to_linear(v.saturating_add(2)) - srgb_to_linear(v)).sum::<f64>();
+        let dark = ground.iter().filter(|&&(k, _)| light_of(&no_post, k) - light_of(&all, k) > full * 0.5 + round(k)).count();
+        let expected = ground.iter().filter(|(_, g)| passes(*g, sun, POST)).count();
+        Some((dark, expected))
+    }
+
+    #[test]
+    fn a_thin_post_near_the_eye_casts_a_shadow_with_cascades() {
+        let (Some((one, expected)), Some((two, _)), Some((three, _))) = (post_shadow_px(1), post_shadow_px(2), post_shadow_px(3)) else {
+            return gpu_skipped("no adapter");
+        };
+        assert!(expected >= 100, "the true shadow is in the picture: {expected} px");
+        // Across the light the post is 0.1 * (0.90 + 0.44) = 0.13 m wide, half a texel of the single
+        // map: it fills one texel row at most, and of two taps 1.8 texels apart one can meet it.
+        // So one map takes half of the sun at most; a tenth is left for stray pixels.
+        assert!(one * 10 <= expected, "one map only smears the post: {one} px of {expected}");
+        // A near texel is 0.04 m, the post covers three: the shadow is full in the middle and falls
+        // to half at its true edge; the texel grid may take half a texel from both sides (a third).
+        assert!(two * 2 >= expected && two >= one * 5, "cascades bring the post's shadow: {two} px of {expected}, {one} px with one map");
+        assert!(three * 10 >= two * 9, "a third cascade keeps it: {three} vs {two}");
+    }
+
+    /// The top of a long wall draws a straight shadow edge over a flat floor, away from the eye and
+    /// through every cascade; the edge must not jump where one cascade hands over to the next.
+    #[test]
+    fn cascades_meet_without_a_jump_on_a_flat_floor() {
+        let size = (384u32, 256u32);
+        let aspect = size.0 as f32 / size.1 as f32;
+        let sun = sun_dir(&OrbitCamera::default());
+        let away = Vec3::new(sun.x, sun.y, 0.0).normalize();
+        // along the wall, square to the sun: a row of every sun map, so the edge has no steps
+        let along = Vec3::new(away.y, -away.x, 0.0);
+        let at = |s: f32, c: f32, z: f32| (along * s + away * c + Vec3::Z * z).to_array();
+        let height = 4.2_f32;
+        let edge = height * sun.truncate().length() / -sun.z;
+        let mid = 35.0_f32;
+        let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let floor = || quad(1, crate::scene::TAG_SLAB, [at(-40., -20., 0.), at(150., -20., 0.), at(150., 20., 0.), at(-40., 20., 0.)]);
+        let wall = quad(2, 0, [at(-30., 0., 0.), at(130., 0., 0.), at(130., 0., height), at(-30., 0., height)]);
+        let cam = OrbitCamera {
+            target: Vec3::from_array(at(mid, edge, 0.0)),
+            yaw: (-along.y).atan2(-along.x),
+            pitch: 0.5,
+            distance: 30.0,
+            scene_radius: 220.0,
+            ..Default::default()
+        };
+        let (bare, with) = (Scene::new(vec![floor()]), Scene::new(vec![floor(), wall]));
+        let shot = |s: &Scene, n| render_rgba(s, &cam, size, &Look { quality: Quality::Medium, cascades: Some(n), ..Look::default() });
+        let Ok(one) = shot(&with, 1) else {
+            return gpu_skipped("no adapter");
+        };
+        // light at a floor point, between the four pixels around it
+        let read = |i: &Image, s: f32, c: f32| {
+            let p = cam.project(Vec3::from_array(at(s, c, 0.0)), aspect);
+            let (x, y) = ((p.x + 1.0) * 0.5 * size.0 as f32 - 0.5, (1.0 - p.y) * 0.5 * size.1 as f32 - 0.5);
+            assert!(x >= 0.0 && y >= 0.0 && x < size.0 as f32 - 1.0 && y < size.1 as f32 - 1.0, "station {s} is in the picture");
+            let (fx, fy) = (f64::from(x.fract()), f64::from(y.fract()));
+            let px = |dx: usize, dy: usize| light_of(i, (y as usize + dy) * size.0 as usize + x as usize + dx);
+            (px(0, 0) * (1.0 - fx) + px(1, 0) * fx) * (1.0 - fy) + (px(0, 1) * (1.0 - fx) + px(1, 1) * fx) * fy
+        };
+        for n in [2, 3] {
+            let (Ok(lit), Ok(pic)) = (shot(&bare, n), shot(&with, n)) else {
+                panic!("the adapter drew one cascade and not {n}");
+            };
+            // open floor and the middle of the shadow: the bias of every cascade fits its texel, so
+            // the picture is that of the single map on both sides of the seam
+            let jump = (0..(size.0 * size.1) as usize)
+                .filter(|&k| {
+                    on_ground(&cam, size, k).is_some_and(|(_, g)| {
+                        let (s, c) = (g.dot(along), g.dot(away));
+                        s < 120.0 && ((c > edge + 1.2 && c < 15.0) || (c > 1.2 && c < edge - 1.2))
+                    })
+                })
+                .map(|k| (0..3).map(|j| pic.rgba[k * 4 + j].abs_diff(one.rgba[k * 4 + j])).max().unwrap_or(0))
+                .max()
+                .unwrap_or(u8::MAX);
+            assert!(jump <= 1, "{n} cascades leave flat light alone: {jump} levels");
+            // share of the sun lost just inside the edge every half metre, against full shadow
+            // at the same distance
+            let lost = |s: f32, c: f32| read(&lit, s, c) - read(&pic, s, c);
+            let v: Vec<f64> = (0..64)
+                .map(|k| {
+                    let s = mid - 12.0 + k as f32 * 0.5;
+                    let near_edge = [0.08_f32, 0.10, 0.12, 0.14, 0.16].iter().map(|d| lost(s, edge - d)).sum::<f64>() / 5.0;
+                    near_edge / lost(s, edge * 0.5).max(1e-6)
+                })
+                .collect();
+            let mean = |r: &[f64]| r.iter().sum::<f64>() / r.len() as f64;
+            let total = mean(&v[..8]) - mean(&v[56..]);
+            assert!(total >= 0.25, "{n} cascades: the edge goes from sharp to soft in the picture: {total:.3}");
+            // a hard seam changes all of it within a metre; a smooth fade over a tenth of the box
+            // (28 m for the nearer of two) at most 1.5 / 2.8 = 0.54 of it: the limit is between
+            let step = v.windows(3).map(|w| (w[2] - w[0]).abs()).fold(0.0, f64::max);
+            assert!(step <= total * 0.75, "{n} cascades: the edge jumps at the seam: {step:.3} of {total:.3} within a metre");
+        }
+    }
+
+    #[test]
+    fn cascades_keep_the_frame_time_within_budget() {
+        let (s, cam) = post_on_site(&[POST]);
+        let size = (640, 360);
+        let warm = run_cascades(&s, &cam, size, 4, 1);
+        let Ok(info) = warm else {
+            return gpu_skipped("no adapter");
+        };
+        let time = |n| (0..3).map(|_| run_cascades(&s, &cam, size, 24, n).map_or(f64::MAX, |r| r.avg_ms)).fold(f64::MAX, f64::min);
+        let (one, two) = (time(1), time(2));
+        // a software rasteriser pays every extra shadow triangle per pixel
+        let soft = info.adapter.to_lowercase().contains("warp")
+            || info.adapter.to_lowercase().contains("llvmpipe")
+            || info.adapter.to_lowercase().contains("swiftshader");
+        let budget = if soft { 2.0 } else { 1.35 };
+        // below a millisecond the timer noise is larger than the work
+        assert!(two <= one * budget + 1.0, "two cascades {two:.2} ms vs one {one:.2} ms ({})", info.adapter);
     }
 
     /// A box on a plate: silhouettes, a cast shadow and inner corners.
@@ -1438,7 +1807,7 @@ mod tests {
         let cam = OrbitCamera { target, yaw: off.y.atan2(off.x), pitch: 0.0, distance: off.length(), scene_radius: 12.0, ..Default::default() };
         let (w, h) = (400u32, 300u32);
         let Ok(img) = render_rgba(&scene, &cam, (w, h), &Look::default()) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         // mean light of the 3 x 3 pixels where a point of the front face lands
         let at = |x: f32| {
@@ -1477,10 +1846,10 @@ mod tests {
         let (s, cam) = box_on_plate();
         let mut v = match Views::new(&s, 1, (128, 64)) {
             Ok(v) => v,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         if !v.r.hdr_available() {
-            return eprintln!("accumulation skipped: the adapter refuses HDR targets");
+            return gpu_skipped("the adapter refuses HDR targets");
         }
         v.fx = Some(realistic_fx(8, true));
         v.r.accum_cap = None;
@@ -1517,10 +1886,10 @@ mod tests {
         let (s, cam) = box_on_plate();
         let mut v = match Views::new(&s, 1, (128, 64)) {
             Ok(v) => v,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         if !v.r.hdr_available() {
-            return eprintln!("accumulation skipped: the adapter refuses HDR targets");
+            return gpu_skipped("the adapter refuses HDR targets");
         }
         v.fx = Some(realistic_fx(8, false));
         v.r.accum_cap = None;
@@ -1551,7 +1920,7 @@ mod tests {
         let (s, cam) = box_on_plate();
         let mut v = match Views::new(&s, 1, (64, 48)) {
             Ok(v) => v,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         v.fx = Some(realistic_fx(1, false));
         for _ in 0..crate::perf::LADDER + 3 {
@@ -1591,7 +1960,7 @@ mod tests {
             on_own_device(|d, q, i| render_bytes_on(d, q, i, &s, &cam, (96, 96), &look, wgpu::TextureFormat::Rgba16Float))
         };
         let (Ok(on), Ok(off)) = (shot(true), shot(false)) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         // normal halves only: a smaller light counts as none
         let half = |b: &[u8]| {
@@ -1670,7 +2039,7 @@ mod tests {
             render_rgba(&s, &cam, (96, 64), &look).map(|i| i.rgba)
         };
         let Ok(plain) = shot(None) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         assert_eq!(shot(Some(Grade::default())).unwrap(), plain, "the default changes nothing");
         // mean of a channel over the frame, and over its corners
@@ -1730,7 +2099,7 @@ mod tests {
             render_rgba(&s, &cam, size, &Look { realistic: true, frames: 12, bloom: false, reflections, sky: Some(SkyPreset::Noon), ..Look::default() })
         };
         let (Ok(plain), Ok(still)) = (shot(false), shot(true)) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         // the block's mirror image: the middle of its face mirrored below the water, seen at a
         // grazing angle where water mirrors strongly; the sky it hides there is blue, the block red
@@ -1790,7 +2159,7 @@ mod tests {
             let tags = [tag_rgb([200, 30, 30], false), tag_rgb([30, 30, 200], false)];
             let (done, bare, raw) = match (shot(&s, vec![(E, 0.15, tags)]), shot(&plain, vec![]), shot(&s, vec![])) {
                 (Ok(a), Ok(b), Ok(c)) => (a, b, c),
-                (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => return eprintln!("offscreen skipped: {e}"),
+                (Err(e), ..) | (_, Err(e), _) | (.., Err(e)) => return gpu_skipped(&e),
             };
             let at = |x: f32, y: f32, z: f32| {
                 let c = vp * Vec3::new(x, y, z).extend(1.0);
@@ -1847,7 +2216,7 @@ mod tests {
             let cam = OrbitCamera { target: Vec3::new(0.3, 0., 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 1.0, scene_radius: 2.0, ..Default::default() };
             let mut v = match Views::new(&s, 1, (256, 256)) {
                 Ok(v) => v,
-                Err(e) => return eprintln!("offscreen skipped: {e}"),
+                Err(e) => return gpu_skipped(&e),
             };
             v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
             let px = v.frame(std::slice::from_ref(&cam)).remove(0);
@@ -2054,7 +2423,7 @@ mod tests {
         };
         let look = Look { realistic: true, frames: 4, bloom: false, sky: Some(SkyPreset::Noon), ..Look::default() };
         let Ok(img) = render_rgba(&s, &cam, (128, 128), &look) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         let at = |d: f32| {
             let c = cam.view_proj(1.0) * Vec3::new(sa * d, ca * d, 0.0).extend(1.0);
@@ -2091,7 +2460,7 @@ mod tests {
         };
         let a = match real(&with) {
             Ok(a) => a,
-            Err(e) => return eprintln!("offscreen skipped: {e}"),
+            Err(e) => return gpu_skipped(&e),
         };
         let b = real(&without).unwrap();
         let apart = |a: &[u8], b: &[u8]| a.iter().zip(b).filter(|(x, y)| x.abs_diff(**y) > 3).count();
@@ -2140,7 +2509,7 @@ mod tests {
         let size = (192, 128);
         let (mut a, mut b) = match (Views::new(&a, 1, size), Views::new(&b, 1, size)) {
             (Ok(a), Ok(b)) => (a, b),
-            (Err(e), _) | (_, Err(e)) => return eprintln!("offscreen skipped: {e}"),
+            (Err(e), _) | (_, Err(e)) => return gpu_skipped(&e),
         };
         let mut bad = vec![];
         use crate::graphics::{frame_fx, ladder, Budgets, Limits, Tier};
@@ -2196,7 +2565,7 @@ mod tests {
         let look = Look { style: crate::style::VisualStyle::XRay, ..Look::default() };
         let shot = |s: Vec<SceneMesh>| render_rgba(&Scene::new(s), &cam, (192, 128), &look);
         let (Ok(a), Ok(b)) = (shot(vec![outer(), inner]), shot(vec![outer()])) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         let vp = cam.view_proj(1.5);
         // the near top edge of the inner block against the faces beside it; other edges cross there, so
@@ -2224,7 +2593,7 @@ mod tests {
                 let cam = eye_at(-1.1, pitch, distance);
                 let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
                 let Ok(img) = render_rgba(&s, &cam, size, &Look::default()) else {
-                    return eprintln!("offscreen skipped: no adapter");
+                    return gpu_skipped(NO_PICTURE);
                 };
                 let sum = |x: usize, y: usize| px(&img, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
                 // the near top edge: faces on both sides of it
@@ -2282,12 +2651,289 @@ mod tests {
             render_rgba(&s, &cam, (64, 64), &Look { realistic: true, frames: 1, bloom: false, quality: Quality::Off, sky: Some(p), ..Look::default() })
         };
         let (Ok(noon), Ok(evening), Ok(overcast)) = (shot(SkyPreset::Noon), shot(SkyPreset::Evening), shot(SkyPreset::Overcast)) else {
-            return eprintln!("offscreen skipped: no adapter");
+            return gpu_skipped(NO_PICTURE);
         };
         let (n, e, o) = (px(&noon, 32, 32), px(&evening, 32, 32), px(&overcast, 32, 32));
         let warm = |p: [u8; 3]| f32::from(p[0]) / f32::from(p[2]).max(1.0);
         assert!(warm(e) > warm(n) + 0.1, "evening {e:?} warmer than noon {n:?}");
         assert!(warm(o) < warm(n) + 0.05, "overcast {o:?} not warmer than noon {n:?}");
         assert!(o.iter().all(|&v| v > 40) && e.iter().any(|&v| v > 40), "lit: {o:?} {e:?}");
+    }
+
+    // ---- live effects: glow and mirrors of a moving realistic frame -------------------------------
+
+    /// A glass pane the noon sun glints in (the eye where it mirrors the sun).
+    fn pane_scene() -> (Scene, OrbitCamera) {
+        let pane = SceneMesh {
+            element: 1,
+            tag: crate::scene::TAG_GLASS,
+            positions: vec![[-2., -2., 0.], [2., -2., 0.], [2., 2., 0.], [-2., 2., 0.]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let (_, el) = crate::style::SkyPreset::Noon.sun_angles();
+        let cam = OrbitCamera {
+            yaw: std::f32::consts::FRAC_PI_2,
+            pitch: el.to_radians(),
+            distance: 9.0,
+            scene_radius: 3.0,
+            ..Default::default()
+        };
+        (Scene::new(vec![pane]), cam)
+    }
+
+    /// Water, and a red block standing behind it; the second value is the block's mirror image.
+    fn water_scene() -> (Scene, OrbitCamera, Vec3) {
+        let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
+        let red = crate::scene::tag_rgb([200, 30, 30], false);
+        let (x0, x1, y0, y1, h) = (-1.5_f32, 1.5_f32, 3.0_f32, 4.0_f32, 3.0_f32);
+        let mut m = vec![quad(1, 25, [[-6., -6., 0.], [6., -6., 0.], [6., 3., 0.], [-6., 3., 0.]])];
+        m.push(quad(2, red, [[x0, y0, 0.], [x1, y0, 0.], [x1, y0, h], [x0, y0, h]]));
+        m.push(quad(2, red, [[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]]));
+        let cam = OrbitCamera {
+            target: Vec3::new(0.0, 1.0, 0.8),
+            yaw: -std::f32::consts::FRAC_PI_2,
+            pitch: 0.05,
+            distance: 12.0,
+            scene_radius: 6.0,
+            ..Default::default()
+        };
+        (Scene::new(m), cam, Vec3::new(0.0, y0, -0.5 * h))
+    }
+
+    /// The camera of frame `i` of a short swing: every frame differs from the one before, so
+    /// each is a plain (moving) sample.
+    fn swing(cam: &OrbitCamera, i: u32) -> OrbitCamera {
+        let mut c = cam.clone();
+        c.orbit(if i % 2 == 0 { 2.0 } else { -2.0 }, 0.0);
+        c
+    }
+
+    /// Live budgets of the realistic style: `fx` has the glow, the mirrors or neither.
+    fn live_fx(bloom: bool, live_ssr: bool) -> Option<crate::graphics::FrameFx> {
+        Some(crate::graphics::FrameFx {
+            samples: 1,
+            realistic: true,
+            accum: 64,
+            bloom,
+            live_ssr,
+            reflections: true,
+            ..crate::graphics::FrameFx::from_quality(Quality::High)
+        })
+    }
+
+    /// `n` moving frames; the last one's pixels and camera.
+    fn moving_frames(v: &mut Views, cam: &OrbitCamera, n: u32) -> (Vec<u8>, OrbitCamera) {
+        let mut out = (Vec::new(), cam.clone());
+        for i in 0..n {
+            let c = swing(cam, i);
+            out = (v.frame(std::slice::from_ref(&c)).remove(0), c);
+        }
+        out
+    }
+
+    /// Allowed cost of a live effect over the same moving frame without it, per adapter class: a
+    /// factor and a step in ms at the test size (about 1.5 ms at 1080p on a GPU).
+    fn live_fx_cost_budget(class: crate::perf::GpuClass) -> (f64, f64) {
+        match class {
+            crate::perf::GpuClass::Cpu => (3.0, 2.0),
+            crate::perf::GpuClass::Integrated | crate::perf::GpuClass::Discrete => (1.5, 0.5),
+        }
+    }
+
+    #[test]
+    fn live_fx_cost_budget_follows_the_adapter_class() {
+        use crate::perf::GpuClass;
+        assert_eq!(live_fx_cost_budget(GpuClass::of(wgpu::DeviceType::DiscreteGpu)), (1.5, 0.5));
+        assert_eq!(live_fx_cost_budget(GpuClass::of(wgpu::DeviceType::IntegratedGpu)), (1.5, 0.5));
+        assert_eq!(live_fx_cost_budget(GpuClass::of(wgpu::DeviceType::Cpu)), (3.0, 2.0));
+    }
+
+    /// A moving frame with the glow, or with the mirrors, costs at most the budget over the same
+    /// frame without; the same two effects on a still frame are not part of this budget.
+    #[test]
+    fn live_glow_and_mirrors_cost_at_most_their_budget() {
+        let (s, cam, _) = water_scene();
+        let Ok(mut v) = Views::new(&s, 1, (256, 128)) else { return gpu_skipped("no picture") };
+        if !v.r.hdr_available() {
+            return gpu_skipped("the adapter refuses HDR targets");
+        }
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        v.r.accum_cap = None;
+        let run = |v: &mut Views, fx: Option<crate::graphics::FrameFx>, n: u32| {
+            v.fx = fx;
+            let t = Instant::now();
+            moving_frames(v, &cam, n);
+            t.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+        };
+        let (base_fx, glow_fx, mirror_fx) = (live_fx(false, false), live_fx(true, false), live_fx(false, true));
+        for fx in [base_fx, glow_fx, mirror_fx] {
+            run(&mut v, fx, 8);
+        }
+        let (mut base, mut glow, mut mirror) = (f64::MAX, f64::MAX, f64::MAX);
+        for _ in 0..5 {
+            base = base.min(run(&mut v, base_fx, 20));
+            glow = glow.min(run(&mut v, glow_fx, 20));
+            mirror = mirror.min(run(&mut v, mirror_fx, 20));
+        }
+        let (k, step) = live_fx_cost_budget(v.class);
+        eprintln!("{:?} budget x{k} + {step} ms: plain {base:.2} ms, glow {glow:.2} ms, mirrors {mirror:.2} ms", v.class);
+        assert!(glow <= base * k + step, "{:?}: plain {base:.2} ms, glow {glow:.2} ms", v.class);
+        assert!(mirror <= base * k + step, "{:?}: plain {base:.2} ms, mirrors {mirror:.2} ms", v.class);
+    }
+
+    /// While the camera swings, the water mirrors the red block from the frame before; without the
+    /// live mirrors it shows only the sky there (the plain moving frame).
+    #[test]
+    fn a_moving_frame_mirrors_the_model_from_the_frame_before() {
+        let (s, cam, mirror) = water_scene();
+        let shot = |live_ssr: bool| {
+            let mut v = Views::new(&s, 1, (96, 96)).ok()?;
+            if !v.r.hdr_available() {
+                return None;
+            }
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            v.fx = live_fx(false, live_ssr);
+            Some(moving_frames(&mut v, &cam, 6))
+        };
+        let (Some((plain, _)), Some((live, last))) = (shot(false), shot(true)) else {
+            return gpu_skipped("no adapter or no HDR targets");
+        };
+        let c = last.view_proj(1.0) * mirror.extend(1.0);
+        let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize, ((0.5 - c.y / c.w * 0.5) * 96.0) as usize);
+        let at = |i: &[u8]| {
+            let k = (y * 96 + x) * 4;
+            i32::from(i[k]) - i32::from(i[k + 2])
+        };
+        assert!(at(&live) > at(&plain) + 8, "water at ({x},{y}) mirrors the block: without {}, with {}", at(&plain), at(&live));
+        // a frame that is not a swing from the one before has nothing to mirror: no ghost of another view
+        let mut v = Views::new(&s, 1, (96, 96)).unwrap();
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        v.fx = live_fx(false, true);
+        let first = v.frame(std::slice::from_ref(&cam)).remove(0);
+        let mut fresh = Views::new(&s, 1, (96, 96)).unwrap();
+        fresh.sky = v.sky;
+        fresh.fx = live_fx(false, false);
+        assert!(diff(&first, &fresh.frame(std::slice::from_ref(&cam)).remove(0)) <= 2, "the first frame has no frame before it");
+    }
+
+    /// Chunks that keep arriving do not switch the mirrors of a moving frame off and on.
+    #[test]
+    fn a_loading_model_keeps_the_live_mirrors() {
+        let (s, cam, _) = water_scene();
+        let shot = |live_ssr: bool, loading: bool| {
+            let mut v = Views::new(&s, 1, (96, 96)).ok()?;
+            if !v.r.hdr_available() {
+                return None;
+            }
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            v.fx = live_fx(false, live_ssr);
+            let mut img = vec![];
+            for i in 0..6 {
+                if loading {
+                    v.r.chunks.count_upload();
+                }
+                img = v.frame(std::slice::from_ref(&swing(&cam, i))).remove(0);
+            }
+            Some(img)
+        };
+        let (Some(plain), Some(still), Some(loading)) = (shot(false, false), shot(true, false), shot(true, true)) else {
+            return gpu_skipped("no adapter or no HDR targets");
+        };
+        assert!(diff(&plain, &still) > 8, "the mirrors show");
+        assert!(diff(&still, &loading) <= 2, "the mirrors went out while chunks arrived");
+    }
+
+    /// The glow reaches a moving frame: lighter than without, and never darker.
+    #[test]
+    fn a_moving_frame_glows_around_the_sun_glint() {
+        let (s, cam) = pane_scene();
+        let shot = |bloom: bool| {
+            let mut v = Views::new(&s, 1, (96, 96)).ok()?;
+            if !v.r.hdr_available() {
+                return None;
+            }
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            v.fx = live_fx(bloom, false);
+            Some(moving_frames(&mut v, &cam, 4).0)
+        };
+        let (Some(off), Some(on)) = (shot(false), shot(true)) else {
+            return gpu_skipped("no adapter or no HDR targets");
+        };
+        let lighter = off.chunks(4).zip(on.chunks(4)).filter(|(a, b)| (0..3).any(|c| b[c] > a[c])).count();
+        let darker = off.chunks(4).zip(on.chunks(4)).filter(|(a, b)| (0..3).any(|c| b[c] + 1 < a[c])).count();
+        assert!(lighter > 0, "the glint spreads light");
+        assert_eq!(darker, 0, "light only: nothing gets darker");
+    }
+
+    /// Mean step and share of pixels that changed by more than a visible step.
+    fn golden_diff(a: &[u8], b: &[u8]) -> (f32, f32) {
+        let mean = a.iter().zip(b).map(|(x, y)| u32::from(x.abs_diff(*y))).sum::<u32>() as f32 / a.len().max(1) as f32;
+        let bad = a.chunks(4).zip(b.chunks(4)).filter(|(p, q)| diff(p, q) > 12).count() as f32 / (a.len() / 4).max(1) as f32;
+        (mean, bad)
+    }
+
+    #[test]
+    fn golden_diff_tolerates_rounding_and_sees_a_change() {
+        let a = vec![100u8; 64 * 4];
+        let mut b = a.clone();
+        b.iter_mut().for_each(|v| *v += 2);
+        assert!(golden_diff(&a, &b).0 <= 2.0 && golden_diff(&a, &b).1 == 0.0);
+        let mut c = a.clone();
+        c[..16 * 4].iter_mut().for_each(|v| *v = 200);
+        let (mean, bad) = golden_diff(&a, &c);
+        assert!(mean > 2.0 && bad > 0.01, "{mean} {bad}");
+    }
+
+    /// Compares `img` with `tests/golden/<name>.rgba` (96 x 96, RGBA). The references come from the
+    /// software rasteriser of the checks, other adapters skip. `DDC_GOLDEN_UPDATE=1` writes them:
+    /// branch-check with `bless` sets it and hands the files over in the artifact `bless`, they
+    /// are looked at and committed. A missing one is reported past the output capture and on the
+    /// run page, and fails with `DDC_GOLDEN_REQUIRE=1`.
+    fn golden(name: &str, img: &[u8], class: crate::perf::GpuClass) {
+        if !matches!(class, crate::perf::GpuClass::Cpu) {
+            return eprintln!("golden {name} skipped on {class:?}: the files are from the software rasteriser");
+        }
+        let path = format!("{}/tests/golden/{name}.rgba", env!("CARGO_MANIFEST_DIR"));
+        if std::env::var_os("DDC_GOLDEN_UPDATE").is_some() {
+            std::fs::create_dir_all(std::path::Path::new(&path).parent().unwrap()).unwrap();
+            return std::fs::write(&path, img).unwrap();
+        }
+        let want = match std::fs::read(&path) {
+            Ok(w) => w,
+            Err(e) => return golden_missing(name, &e.to_string()),
+        };
+        assert_eq!(want.len(), img.len(), "{name}: size");
+        let (mean, bad) = golden_diff(&want, img);
+        assert!(mean <= 2.0 && bad <= 0.01, "{name}: mean step {mean:.2}, {:.2}% of pixels over 12", bad * 100.0);
+    }
+
+    /// The picture was compared with nothing: say so where a green test still shows it.
+    fn golden_missing(name: &str, why: &str) {
+        use std::io::Write;
+        let text = format!("GOLDEN MISSING: {name} was compared with nothing ({why}); run branch-check with bless and commit the file\n");
+        // not eprintln!: the test harness swallows that of a passing test
+        let _ = std::io::stderr().write_all(text.as_bytes());
+        if let Some(page) = std::env::var_os("GITHUB_STEP_SUMMARY") {
+            let _ = std::fs::OpenOptions::new().append(true).create(true).open(page).and_then(|mut f| f.write_all(text.as_bytes()));
+        }
+        assert!(std::env::var_os("DDC_GOLDEN_REQUIRE").is_none(), "{text}");
+    }
+
+    #[test]
+    fn golden_live_glow_and_live_mirror() {
+        for (name, scene, live) in [
+            ("live_glow", pane_scene(), live_fx(true, false)),
+            ("live_mirror", { let (s, c, _) = water_scene(); (s, c) }, live_fx(false, true)),
+        ] {
+            let (s, cam) = scene;
+            let Ok(mut v) = Views::new(&s, 1, (96, 96)) else { return gpu_skipped("no picture") };
+            if !v.r.hdr_available() {
+                return gpu_skipped("the adapter refuses HDR targets");
+            }
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            v.fx = live;
+            let img = moving_frames(&mut v, &cam, 6).0;
+            golden(name, &img, v.class);
+        }
     }
 }

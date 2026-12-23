@@ -124,6 +124,11 @@ pub fn preset_fx(r: &ViewRender, mut fx: ddc_render::graphics::FrameFx) -> ddc_r
         RenderPreset::Final => fx.accum = (fx.accum * 2).min(512),
     }
     fx.reflections &= r.reflections;
+    if let Some(on) = r.edges {
+        fx.edges = on;
+        fx.contour = on;
+        fx.id_edges = on;
+    }
     if r.dof.is_some() && fx.accum > 1 {
         fx.accum = fx.accum.max(32);
     }
@@ -182,6 +187,17 @@ mod tests {
         assert!(fx.reflections);
         let off = parse_words(&ViewRender::default(), "ssr=off").unwrap();
         assert!(!preset_fx(&off, fx).reflections, "reflections switched off in the view");
+    }
+
+    /// The edges row: automatic leaves the frame to the style, on and off win over it.
+    #[test]
+    fn the_edges_setting_wins_over_the_style() {
+        let on = ddc_render::graphics::FrameFx::from_quality(ddc_render::Quality::High);
+        let off = ddc_render::graphics::FrameFx { edges: false, contour: false, id_edges: false, ..on };
+        let with = |edges, fx| preset_fx(&ViewRender { edges, ..ViewRender::default() }, fx);
+        assert!(on.edges && on.contour && on.id_edges);
+        assert_eq!((with(None, on), with(None, off)), (on, off));
+        assert_eq!((with(Some(true), off), with(Some(false), on)), (on, off));
     }
 
     #[test]
