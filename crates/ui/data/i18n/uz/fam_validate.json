@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "Oilaning bir qoidasi bajarilmayapti",
  "fam.val.rule_broken.hint": "Ko'rsatilgan parametrni yoki ehtiyoj o'zgargan bo'lsa qoidani o'zgartiring.",
  "fam.val.rule_unmeasured": "Oilaning bir qoidasini tekshirib bo'lmadi",
- "fam.val.rule_unmeasured.hint": "Ko'rsatilgan jismni ko'rsating yoki soddalashtiring."
+ "fam.val.rule_unmeasured.hint": "Ko'rsatilgan jismni ko'rsating yoki soddalashtiring.",
+ "fam.val.rule_pending": "Qoidalar tekshirilmoqda"
 }

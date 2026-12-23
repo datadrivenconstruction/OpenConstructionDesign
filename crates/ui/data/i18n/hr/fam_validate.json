@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "Pravilo obitelji nije ispunjeno",
  "fam.val.rule_broken.hint": "Promijenite navedeni parametar ili pravilo ako se potreba promijenila.",
  "fam.val.rule_unmeasured": "Pravilo obitelji nije se moglo provjeriti",
- "fam.val.rule_unmeasured.hint": "Prikažite navedeno tijelo ili ga pojednostavite."
+ "fam.val.rule_unmeasured.hint": "Prikažite navedeno tijelo ili ga pojednostavite.",
+ "fam.val.rule_pending": "Pravila se provjeravaju"
 }

@@ -96,6 +96,8 @@ pub struct Built {
     pub notes: Vec<(String, String)>,
     /// Bodies shown whole although a void meets them: the cut failed or passed the work cap.
     pub uncut: Vec<String>,
+    /// The first triangle of `mesh` of each placed copy, ascending.
+    pub starts: Vec<usize>,
 }
 
 thread_local! {
@@ -2042,6 +2044,9 @@ impl Family {
         let mut pieces: Vec<(u32, Mb, Option<Mb>, [V3; 2], bool, bool, Tf)> = vec![];
         // through holes reach past the bodies of this build
         let through = self.through_voids(r);
+        if !self.holes.is_empty() {
+            self.check_holes(r)?;
+        }
         // voids: (mesh, coarse mesh, box, exact volume)
         let mut cuts: Vec<(Mb, Option<Mb>, [V3; 2], f64)> = vec![];
         // the solid each of `cuts` is a copy of, its index in `voids`, a plain mesh for a helix
@@ -2288,6 +2293,7 @@ impl Family {
         // plain rods cut in place of ridges, on work of their own
         let mut spare = memo::Work::default();
         let mut uncut: Vec<String> = vec![];
+        let mut starts: Vec<usize> = vec![];
         for (fi, m, _, b, shown, _, tf) in pieces {
             if !shown {
                 continue;
@@ -2328,6 +2334,7 @@ impl Family {
             };
             let base = mesh.positions.len() as u32;
             mesh.positions.extend(pos);
+            starts.push(mesh.triangles.len());
             for t in tris {
                 mesh.triangles.push(t.map(|i| i + base));
                 mesh.face_of.push(fi);
@@ -2427,6 +2434,7 @@ impl Family {
             helix,
             notes: all_notes(notes.take(), said),
             uncut,
+            starts,
         };
         self.ext.finish_build(r, lod, &mut b, faults, cut)?;
         Ok(b)

@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "Ailenin bir kuralı sağlanmıyor",
  "fam.val.rule_broken.hint": "Adı geçen bir parametreyi, ihtiyaç değiştiyse kuralı değiştirin.",
  "fam.val.rule_unmeasured": "Ailenin bir kuralı denetlenemedi",
- "fam.val.rule_unmeasured.hint": "Adı geçen gövdeyi gösterin veya sadeleştirin."
+ "fam.val.rule_unmeasured.hint": "Adı geçen gövdeyi gösterin veya sadeleştirin.",
+ "fam.val.rule_pending": "Kurallar denetleniyor"
 }

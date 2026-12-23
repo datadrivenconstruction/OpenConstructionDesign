@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "Una regola della famiglia non è rispettata",
  "fam.val.rule_broken.hint": "Modificare un parametro indicato, o la regola se l'esigenza è cambiata.",
  "fam.val.rule_unmeasured": "Impossibile verificare una regola della famiglia",
- "fam.val.rule_unmeasured.hint": "Mostrare il corpo indicato o semplificarlo."
+ "fam.val.rule_unmeasured.hint": "Mostrare il corpo indicato o semplificarlo.",
+ "fam.val.rule_pending": "Verifica delle regole in corso"
 }

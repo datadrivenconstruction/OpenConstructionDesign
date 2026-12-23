@@ -165,3 +165,37 @@ fn rules_of_the_request_are_checked_and_written() {
     assert_eq!(out.matches("rule ").count(), 1, "{out}");
     assert!(out.find("rule W").unwrap() < out.find("begin").unwrap());
 }
+
+#[test]
+fn an_oversize_pin_interferes_though_no_surface_meets() {
+    let b = broken(PLATE, "PinD=8.2mm");
+    let gap = b.iter().find(|b| b.text.starts_with("gap")).expect("interference");
+    assert!(gap.measured == "they overlap" && !gap.unmeasured, "{}", gap.message());
+}
+
+#[test]
+fn a_slender_tube_keeps_its_side_facets() {
+    for len in ["200mm", "12m"] {
+        let b = broken(&format!("family T\nextrude A ring(0, 0, 10mm, 9mm) z(0, {len})\nrule wall A >= 1.2mm\n"), "");
+        assert!(b.len() == 1 && !b[0].unmeasured, "{len}: {b:?}");
+        let got: f64 = b[0].measured.trim_start_matches("thinnest wall ").trim_end_matches("mm").parse().unwrap();
+        assert!((got - 1.0).abs() < 0.02, "{len}: {got}");
+    }
+}
+
+#[test]
+fn copies_of_one_body_are_held_apart_too() {
+    let row = "family T\nextrude A rect(0, 0, 10mm, 10mm) z(0, 10mm) array(3, 8mm, 0, 0)\nrule apart all\n";
+    let b = broken(row, "");
+    assert!(b.len() == 1 && b[0].place == "A copy 1 and copy 2" && b[0].measured.contains("200"), "{b:?}");
+    assert_eq!(broken(&row.replace("8mm", "12mm"), ""), vec![]);
+}
+
+#[test]
+fn a_countersink_or_counterbore_past_the_hole_is_refused() {
+    for (top, say) in [("csink(20mm, 90deg)", "countersink"), ("cbore(12mm, 6mm)", "counterbore"), ("cbore(4mm, 1mm)", "wider")] {
+        let f = family(&format!("family H\nextrude P rect(0, 0, 40mm, 40mm) z(0, 10mm)\nhole H1 at(20mm, 20mm, 10mm) dir(-z) d(6mm) depth(5mm) {top}\n"));
+        let e = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap_err().to_string();
+        assert!(e.contains(say), "{e}");
+    }
+}

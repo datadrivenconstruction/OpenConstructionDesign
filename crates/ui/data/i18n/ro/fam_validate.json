@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "O regulă a familiei nu este respectată",
  "fam.val.rule_broken.hint": "Modificați un parametru indicat sau regula, dacă nevoia s-a schimbat.",
  "fam.val.rule_unmeasured": "O regulă a familiei nu a putut fi verificată",
- "fam.val.rule_unmeasured.hint": "Afișați corpul indicat sau simplificați-l."
+ "fam.val.rule_unmeasured.hint": "Afișați corpul indicat sau simplificați-l.",
+ "fam.val.rule_pending": "Regulile sunt verificate"
 }

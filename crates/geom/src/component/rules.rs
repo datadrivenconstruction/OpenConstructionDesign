@@ -233,8 +233,8 @@ fn comp(p: V3, k: usize) -> f64 {
 fn normal(t: &Tri) -> Option<V3> {
     let n = (t[1] - t[0]).cross(t[2] - t[0]);
     let long = [(t[1] - t[0]).len(), (t[2] - t[1]).len(), (t[0] - t[2]).len()].into_iter().fold(0.0, f64::max);
-    // a sliver has no direction to trust
-    (n.len() > 1e-4 * long * long && n.len() > 1e-14).then(|| n.normalized())
+    // a sliver has no direction to trust: told by its height, so long facets of slender bodies stay
+    (n.len() > 1e-7 * long && n.len() > 1e-18).then(|| n.normalized())
 }
 
 impl Tree {
@@ -496,6 +496,8 @@ fn point(p: V3) -> String {
 /// The bodies of one build, by name.
 struct Shown {
     bodies: Vec<(String, Vec<Tri>)>,
+    /// The same triangles, copy by copy.
+    copies: Vec<(String, Vec<Vec<Tri>>)>,
     uncut: Vec<String>,
 }
 
@@ -503,18 +505,30 @@ impl Shown {
     fn new(f: &Family, r: &Resolved) -> Result<Shown, String> {
         let b = f.build_shown(r, Lod::Fine).map_err(|e| e.to_string())?;
         let mut bodies: Vec<(String, Vec<Tri>)> = vec![];
+        let mut copies: Vec<(String, Vec<Vec<Tri>>)> = vec![];
+        let (mut piece, mut last) = (0, None);
         for (k, t) in b.mesh.triangles.iter().enumerate() {
             let Some(part) = b.mesh.face_of.get(k).and_then(|&i| b.parts.get(i as usize)).filter(|p| !p.void) else { continue };
             if f.solids.iter().any(|s| s.alt && s.name == part.name) {
                 continue;
             }
             let tri = t.map(|i| b.mesh.positions[i as usize]);
+            while b.starts.get(piece).is_some_and(|&s| s <= k) {
+                piece += 1;
+            }
+            let fresh = last != Some((piece, part.name.as_str()));
+            last = Some((piece, part.name.as_str()));
+            match copies.iter_mut().find(|x| x.0 == part.name) {
+                Some(x) if !fresh => x.1.last_mut().into_iter().for_each(|c| c.push(tri)),
+                Some(x) => x.1.push(vec![tri]),
+                None => copies.push((part.name.clone(), vec![vec![tri]])),
+            }
             match bodies.iter_mut().find(|x| x.0 == part.name) {
                 Some(x) => x.1.push(tri),
                 None => bodies.push((part.name.clone(), vec![tri])),
             }
         }
-        Ok(Shown { bodies, uncut: b.uncut })
+        Ok(Shown { bodies, copies, uncut: b.uncut.clone() })
     }
 
     fn body(&self, name: &str) -> Result<&[Tri], String> {
@@ -527,6 +541,54 @@ impl Shown {
             return Err(format!("{name} has too many triangles to measure"));
         }
         Ok(t)
+    }
+
+    /// The copies of a body, each a closed set of its own.
+    fn each(&self, name: &str) -> Result<&[Vec<Tri>], String> {
+        self.body(name)?;
+        Ok(self.copies.iter().find(|x| x.0 == name).map_or(&[], |x| &x.1[..]))
+    }
+
+    /// Volume two bodies share, copy against copy.
+    fn shared(&self, a: &str, b: &str) -> Result<f64, String> {
+        let mut all = 0.0;
+        for x in self.each(a)? {
+            for y in self.each(b)? {
+                if crate::cancel::requested() {
+                    return Err("the check was stopped".into());
+                }
+                all += overlap(x, y)?;
+            }
+        }
+        Ok(all)
+    }
+
+    /// The first two copies of one body that overlap: their numbers from 1 and the volume.
+    fn twice(&self, name: &str) -> Result<Option<(usize, usize, f64)>, String> {
+        let c = self.each(name)?;
+        for i in 0..c.len() {
+            for j in i + 1..c.len() {
+                if crate::cancel::requested() {
+                    return Err("the check was stopped".into());
+                }
+                let v = overlap(&c[i], &c[j])?;
+                if v > OVERLAP_M3 {
+                    return Ok(Some((i + 1, j + 1, v)));
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// Whether `other` has material in the solid around the bore of `hole`: it interferes.
+    fn crosses(&self, f: &Family, hole: &str, other: &str) -> Result<bool, String> {
+        let void = f.solids.iter().find(|s| s.name == hole);
+        for (body, _) in &self.bodies {
+            if body != other && void.is_some_and(|v| f.cut_by(v, body)) && self.shared(body, other)? > OVERLAP_M3 {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// The wall of the holes `name` in the bodies they cut.
@@ -653,7 +715,17 @@ pub fn check(f: &Family, r: &Resolved) -> Vec<Broken> {
                     b => vec![b],
                 };
                 for n in names {
-                    match shown.body(n).map(|t| thinnest(&Tree::new(t.to_vec()))) {
+                    let worst = shown.each(n).and_then(|copies| {
+                        let mut worst: Option<(f64, V3)> = None;
+                        for c in copies {
+                            let w = thinnest(&Tree::new(c.clone())).ok_or_else(|| format!("no facet of {n} could be measured"))?;
+                            if worst.is_none_or(|b| w.0 < b.0) {
+                                worst = Some(w);
+                            }
+                        }
+                        Ok(worst)
+                    });
+                    match worst {
                         Err(e) => out.push(lost(e)),
                         Ok(Some((d, p))) if d < min_v - (0.002 * min_v).max(2e-6) => {
                             let mut e = of_bodies(f, &[n]);
@@ -679,9 +751,15 @@ pub fn check(f: &Family, r: &Resolved) -> Vec<Broken> {
                         continue;
                     }
                 };
-                let inside = if x.1 || y.1 { Ok(0.0) } else { overlap(&x.0, &y.0) };
+                // interference is a negative gap, against a bore too
+                let inside = match (x.1, y.1) {
+                    (false, false) => shown.shared(a, b).map(|v| v > OVERLAP_M3),
+                    (true, false) => shown.crosses(f, a, b),
+                    (false, true) => shown.crosses(f, b, a),
+                    (true, true) => Ok(false),
+                };
                 let inside = match inside {
-                    Ok(v) => v > OVERLAP_M3,
+                    Ok(v) => v,
                     Err(e) => {
                         out.push(lost(e));
                         continue;
@@ -692,7 +770,7 @@ pub fn check(f: &Family, r: &Resolved) -> Vec<Broken> {
                     d = 0.0;
                 }
                 let tol = |v: f64| (0.002 * v).max(2e-6);
-                if lo.is_some_and(|v| d < v - tol(v)) || hi.is_some_and(|v| d > v + tol(v)) {
+                if lo.is_some_and(|v| inside || d < v - tol(v)) || hi.is_some_and(|v| d > v + tol(v)) {
                     let mut e = of_bodies(f, &[a.as_str(), b.as_str()]);
                     e.extend(rule.exprs());
                     let what = if inside { "they overlap".to_string() } else { format!("gap {}", mm(d)) };
@@ -711,7 +789,7 @@ pub fn check(f: &Family, r: &Resolved) -> Vec<Broken> {
                     }
                 };
                 for (a, b) in pairs {
-                    match shown.body(a).and_then(|x| overlap(x, shown.body(b)?)) {
+                    match shown.shared(a, b) {
                         Err(e) => out.push(lost(e)),
                         Ok(v) if v > OVERLAP_M3 => out.push(found(
                             false,
@@ -720,6 +798,21 @@ pub fn check(f: &Family, r: &Resolved) -> Vec<Broken> {
                             settable(f, of_bodies(f, &[a, b])),
                         )),
                         Ok(_) => {}
+                    }
+                }
+                // and the copies of one body with each other
+                if pair.is_none() {
+                    for (n, _) in &shown.bodies {
+                        match shown.twice(n) {
+                            Err(e) => out.push(lost(e)),
+                            Ok(Some((i, j, v))) => out.push(found(
+                                false,
+                                format!("copies overlap by {:.1} mm3", v * 1e9),
+                                format!("{n} copy {i} and copy {j}"),
+                                settable(f, of_bodies(f, &[n])),
+                            )),
+                            Ok(None) => {}
+                        }
                     }
                 }
             }

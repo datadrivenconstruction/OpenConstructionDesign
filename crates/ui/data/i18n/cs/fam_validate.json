@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "Pravidlo rodiny neplatí",
  "fam.val.rule_broken.hint": "Změňte uvedený parametr, nebo pravidlo, pokud se změnila potřeba.",
  "fam.val.rule_unmeasured": "Pravidlo rodiny nebylo možné ověřit",
- "fam.val.rule_unmeasured.hint": "Zobrazte uvedené těleso nebo ho zjednodušte."
+ "fam.val.rule_unmeasured.hint": "Zobrazte uvedené těleso nebo ho zjednodušte.",
+ "fam.val.rule_pending": "Pravidla se ověřují"
 }

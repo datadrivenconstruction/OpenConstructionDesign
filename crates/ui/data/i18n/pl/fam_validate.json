@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "Reguła rodziny nie jest spełniona",
  "fam.val.rule_broken.hint": "Zmień wskazany parametr albo regułę, jeśli zmieniła się potrzeba.",
  "fam.val.rule_unmeasured": "Nie udało się sprawdzić reguły rodziny",
- "fam.val.rule_unmeasured.hint": "Pokaż wskazaną bryłę lub ją uprość."
+ "fam.val.rule_unmeasured.hint": "Pokaż wskazaną bryłę lub ją uprość.",
+ "fam.val.rule_pending": "Trwa sprawdzanie reguł"
 }

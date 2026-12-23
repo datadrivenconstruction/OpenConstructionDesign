@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "فیملی کا ایک قاعدہ پورا نہیں ہوتا",
  "fam.val.rule_broken.hint": "بتایا گیا کوئی پیرامیٹر بدلیں، یا ضرورت بدلی ہو تو قاعدہ۔",
  "fam.val.rule_unmeasured": "فیملی کا ایک قاعدہ جانچا نہیں جا سکا",
- "fam.val.rule_unmeasured.hint": "بتایا گیا جسم دکھائیں یا اسے سادہ کریں۔"
+ "fam.val.rule_unmeasured.hint": "بتایا گیا جسم دکھائیں یا اسے سادہ کریں۔",
+ "fam.val.rule_pending": "قواعد جانچے جا رہے ہیں"
 }

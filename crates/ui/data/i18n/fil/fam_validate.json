@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "Hindi natutupad ang isang tuntunin ng pamilya",
  "fam.val.rule_broken.hint": "Baguhin ang binanggit na parameter, o ang tuntunin kung nagbago ang pangangailangan.",
  "fam.val.rule_unmeasured": "Hindi masuri ang isang tuntunin ng pamilya",
- "fam.val.rule_unmeasured.hint": "Ipakita ang binanggit na katawan o gawin itong mas simple."
+ "fam.val.rule_unmeasured.hint": "Ipakita ang binanggit na katawan o gawin itong mas simple.",
+ "fam.val.rule_pending": "Sinusuri ang mga tuntunin"
 }

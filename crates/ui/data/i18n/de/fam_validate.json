@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "Eine Regel der Familie ist nicht erfüllt",
  "fam.val.rule_broken.hint": "Ändern Sie einen genannten Parameter oder die Regel, falls sich der Bedarf geändert hat.",
  "fam.val.rule_unmeasured": "Eine Regel der Familie konnte nicht geprüft werden",
- "fam.val.rule_unmeasured.hint": "Blenden Sie den genannten Körper ein oder vereinfachen Sie ihn."
+ "fam.val.rule_unmeasured.hint": "Blenden Sie den genannten Körper ein oder vereinfachen Sie ihn.",
+ "fam.val.rule_pending": "Regeln werden geprüft"
 }

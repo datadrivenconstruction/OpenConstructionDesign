@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "إحدى قواعد العائلة غير محققة",
  "fam.val.rule_broken.hint": "غيّر أحد المعاملات المذكورة، أو غيّر القاعدة إذا تغيرت الحاجة.",
  "fam.val.rule_unmeasured": "تعذر فحص إحدى قواعد العائلة",
- "fam.val.rule_unmeasured.hint": "أظهر الجسم المذكور أو اجعله أبسط."
+ "fam.val.rule_unmeasured.hint": "أظهر الجسم المذكور أو اجعله أبسط.",
+ "fam.val.rule_pending": "يجري فحص القواعد"
 }

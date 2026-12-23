@@ -24,6 +24,7 @@ use std::cell::RefCell;
 
 use ddc_geom::component::doc::FamDoc;
 use ddc_geom::component::rig::{self, RigReport};
+use ddc_geom::component::rules::Broken;
 use ddc_geom::component::{expr, flex, thumb, Built, Category, Family, Hosting, Lod, Resolved};
 use ddc_geom::sketch_solve::Verdict;
 use ddc_ui::theme::{ControlSize, Role};
@@ -107,8 +108,92 @@ pub struct Eval {
     pub resolved: Option<Resolved>,
     pub rig: Option<RigReport>,
     pub built: Option<Built>,
-    /// The file's `rule` statements that do not hold with the values shown.
-    pub broken: Vec<ddc_geom::component::rules::Broken>,
+}
+
+/// The `rule` check of the shown text, off the UI thread: it starts when the text rests, an
+/// outdated run is cancelled, and `pending` marks what is on screen as being checked.
+#[derive(Default)]
+pub struct RuleCheck {
+    key: (String, Option<String>),
+    since: f64,
+    running: Option<(std::sync::mpsc::Receiver<Vec<Broken>>, ddc_geom::cancel::Token)>,
+    pub broken: Vec<Broken>,
+    pub pending: bool,
+    pub failed: bool,
+}
+
+impl RuleCheck {
+    const REST_S: f64 = 0.3;
+
+    pub fn poll(&mut self, eval: &Eval, now: f64) {
+        use std::sync::mpsc::TryRecvError;
+        let has = eval.error.is_none() && eval.family.as_ref().is_some_and(|f| !f.rules.is_empty());
+        if self.key.0 != eval.text || self.key.1 != eval.ty {
+            self.stop();
+            self.key = (eval.text.clone(), eval.ty.clone());
+            self.since = now;
+            self.failed = false;
+            self.pending = has;
+        }
+        if !has {
+            self.stop();
+            self.pending = false;
+            self.broken.clear();
+            return;
+        }
+        if !self.pending {
+            return;
+        }
+        match &self.running {
+            Some((rx, _)) => match rx.try_recv() {
+                Ok(found) => self.finish(found, false),
+                Err(TryRecvError::Disconnected) => self.finish(vec![], true),
+                Err(TryRecvError::Empty) => {}
+            },
+            None if now - self.since >= Self::REST_S => {
+                let (Some(f), Some(r)) = (eval.family.clone(), eval.resolved.clone()) else { return };
+                // the browser has no worker threads: there the check runs where it is
+                if cfg!(target_arch = "wasm32") {
+                    return self.finish(ddc_geom::component::rules::check(&f, &r), false);
+                }
+                let (tx, rx) = std::sync::mpsc::channel();
+                let token = ddc_geom::cancel::Token::new();
+                let own = token.clone();
+                let spawned = crate::jobs::spawn_guarded(
+                    "family-rules",
+                    move || {
+                        let found = ddc_geom::cancel::scope(&own, || ddc_geom::component::rules::check(&f, &r));
+                        let _ = tx.send(found);
+                    },
+                    |_| {},
+                );
+                match spawned {
+                    Ok(_) => self.running = Some((rx, token)),
+                    Err(_) => self.finish(vec![], true),
+                }
+            }
+            None => {}
+        }
+    }
+
+    fn finish(&mut self, found: Vec<Broken>, failed: bool) {
+        self.running = None;
+        self.pending = false;
+        self.broken = found;
+        self.failed = failed;
+    }
+
+    fn stop(&mut self) {
+        if let Some((_, token)) = self.running.take() {
+            token.cancel();
+        }
+    }
+}
+
+impl Drop for RuleCheck {
+    fn drop(&mut self) {
+        self.stop();
+    }
 }
 
 /// The error with each bad line, its reason and its fix.
@@ -159,9 +244,6 @@ impl Eval {
                         e.error = Some(named(text, x));
                         e.built = f.build_lenient(&r, Lod::Medium).ok().map(|b| f.pictured(&r, b.0));
                     }
-                }
-                if e.error.is_none() {
-                    e.broken = ddc_geom::component::rules::check(&f, &r);
                 }
                 e.resolved = Some(r);
             }
@@ -287,6 +369,7 @@ pub struct Session {
     /// (error?, text) of the last edit.
     pub msg: Option<(bool, String)>,
     pub eval: Eval,
+    pub rules: RuleCheck,
     pub ty: Option<String>,
     pub view: canvas::View,
     pub f: Forms,
@@ -308,6 +391,7 @@ impl Session {
             tab: Tab::default(),
             msg: None,
             eval: Eval::default(),
+            rules: RuleCheck::default(),
             ty: None,
             view: canvas::View::default(),
             f: Forms {
@@ -1162,7 +1246,16 @@ fn body(
         }
     }
     // a broken rule is told, never enforced: the person's text stays and saves as it is
-    for b in s.eval.broken.iter().take(5) {
+    s.rules.poll(&s.eval, ui.input(|i| i.time));
+    if s.rules.pending {
+        // what stands below is of the text before: not yet checked, never taken as kept
+        ui.label(RichText::new(cat.t("fam.val.rule_pending")).color(th.c("text.secondary")));
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+    }
+    if s.rules.failed {
+        kit::warn_note(ui, format!("{}: {}", cat.t("fam.val.rule_unmeasured"), crate::jobs::internal_error()));
+    }
+    for b in s.rules.broken.iter().take(5) {
         kit::warn_note(ui, format!("{}: {}", cat.t(&format!("fam.val.{}", b.code())), b.message()));
     }
     ai_draft::panel(ui, th, cat, s);
@@ -1521,6 +1614,20 @@ mod tests {
 
     /// A size of zero or of kilometres is taken back by hand, so the editor says so at once, also
     /// when the only type hides the default the edit changed.
+    #[test]
+    fn rules_are_checked_after_a_rest_and_off_the_ui_thread() {
+        let e = Eval::compute("family T\nextrude A ring(0, 0, 10mm, 9.5mm) z(0, 20mm)\nrule wall A >= 1mm\n", None);
+        let mut c = RuleCheck::default();
+        c.poll(&e, 0.0);
+        assert!(c.pending && c.broken.is_empty() && c.running.is_none());
+        let start = std::time::Instant::now();
+        while c.pending && start.elapsed().as_secs() < 60 {
+            c.poll(&e, 1.0);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(!c.pending && !c.failed && c.broken.len() == 1, "{:?}", c.broken);
+    }
+
     #[test]
     fn an_edit_to_a_size_no_product_has_is_said() {
         let body = "family A\nparam Width length type 1m\nref C x = 0\nref R x ~ 1m\ndim Width C R\n\

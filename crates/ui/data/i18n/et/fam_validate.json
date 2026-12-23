@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "Perekonna reegel ei ole täidetud",
  "fam.val.rule_broken.hint": "Muutke nimetatud parameetrit või reeglit, kui vajadus on muutunud.",
  "fam.val.rule_unmeasured": "Perekonna reeglit ei saanud kontrollida",
- "fam.val.rule_unmeasured.hint": "Kuvage nimetatud keha või lihtsustage seda."
+ "fam.val.rule_unmeasured.hint": "Kuvage nimetatud keha või lihtsustage seda.",
+ "fam.val.rule_pending": "Reegleid kontrollitakse"
 }

@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "ファミリのルールが満たされていません",
  "fam.val.rule_broken.hint": "示されたパラメータを変更するか、要件が変わった場合はルールを変更してください。",
  "fam.val.rule_unmeasured": "ファミリのルールを確認できませんでした",
- "fam.val.rule_unmeasured.hint": "示されたボディを表示するか、形状を単純にしてください。"
+ "fam.val.rule_unmeasured.hint": "示されたボディを表示するか、形状を単純にしてください。",
+ "fam.val.rule_pending": "ルールを確認しています"
 }

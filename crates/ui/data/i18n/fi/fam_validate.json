@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "Perheen sääntö ei täyty",
  "fam.val.rule_broken.hint": "Muuta mainittua parametria tai sääntöä, jos tarve on muuttunut.",
  "fam.val.rule_unmeasured": "Perheen sääntöä ei voitu tarkistaa",
- "fam.val.rule_unmeasured.hint": "Näytä mainittu kappale tai yksinkertaista sitä."
+ "fam.val.rule_unmeasured.hint": "Näytä mainittu kappale tai yksinkertaista sitä.",
+ "fam.val.rule_pending": "Sääntöjä tarkistetaan"
 }

@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "Một quy tắc của family không được đáp ứng",
  "fam.val.rule_broken.hint": "Đổi một tham số được nêu, hoặc đổi quy tắc nếu nhu cầu đã khác.",
  "fam.val.rule_unmeasured": "Không kiểm tra được một quy tắc của family",
- "fam.val.rule_unmeasured.hint": "Hiện khối được nêu hoặc làm nó đơn giản hơn."
+ "fam.val.rule_unmeasured.hint": "Hiện khối được nêu hoặc làm nó đơn giản hơn.",
+ "fam.val.rule_pending": "Đang kiểm tra các quy tắc"
 }

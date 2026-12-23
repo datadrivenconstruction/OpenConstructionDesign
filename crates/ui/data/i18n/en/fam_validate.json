@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "A rule of the family does not hold",
  "fam.val.rule_broken.hint": "Change a parameter it names, or the rule if the need has changed.",
  "fam.val.rule_unmeasured": "A rule of the family could not be checked",
- "fam.val.rule_unmeasured.hint": "Show the body it names, or make that body simpler."
+ "fam.val.rule_unmeasured.hint": "Show the body it names, or make that body simpler.",
+ "fam.val.rule_pending": "Rules are being checked"
 }

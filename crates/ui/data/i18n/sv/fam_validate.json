@@ -36,5 +36,6 @@
  "fam.val.rule_broken": "En regel för familjen uppfylls inte",
  "fam.val.rule_broken.hint": "Ändra en nämnd parameter, eller regeln om behovet har ändrats.",
  "fam.val.rule_unmeasured": "En regel för familjen kunde inte kontrolleras",
- "fam.val.rule_unmeasured.hint": "Visa den nämnda kroppen eller förenkla den."
+ "fam.val.rule_unmeasured.hint": "Visa den nämnda kroppen eller förenkla den.",
+ "fam.val.rule_pending": "Reglerna kontrolleras"
 }
