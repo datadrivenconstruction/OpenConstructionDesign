@@ -253,7 +253,9 @@ impl TextureSet {
         let mut out = [[0.0; 4]; TABLE_ROWS];
         for (o, l) in out.iter_mut().zip(&self.layers) {
             let (s, c) = l.rotation_deg.to_radians().sin_cos();
-            *o = [1.0 / clamp_scale(l.scale_m), c, s, pack_surface(l.roughness, l.metallic)];
+            // the shader ripples water: 32 above the packed surface marks its layers
+            let wet = if l.pattern.as_ref().is_some_and(|p| p.0 == "water") { 32.0 } else { 0.0 };
+            *o = [1.0 / clamp_scale(l.scale_m), c, s, pack_surface(l.roughness, l.metallic) + wet];
         }
         for (i, c) in self.faces.iter().take(MAX_LAYERS.min(self.layers.len())).enumerate() {
             if let Some([r, g, b]) = *c {

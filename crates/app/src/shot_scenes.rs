@@ -336,6 +336,34 @@ fn topo(ed: &mut Editor) -> Result<(), String> {
     ed.reload().map_err(e)
 }
 
+/// Round brick columns on flat ground beside water: pictures on round bodies, ripples and mist.
+fn round_water(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    let points = (0..5).flat_map(|j| (0..5).map(move |i| (f64::from(i) * 12.0 - 8.0, f64::from(j) * 12.0 - 8.0, 0.0))).collect();
+    let id = m
+        .add_toposolid(&TopoSpec { name: t("shot_scenes.site"), thickness: 2.0, material: "earth".into(), points, ..Default::default() })
+        .map_err(e)?;
+    m.add_topo_region(id, &t("shot_scenes.pad"), "water", &rect(-2.0, 6.0, 30.0, 34.0)).map_err(e)?;
+    let brick = m.add_member_type("Brick D1600", &MemberShape::Circle { d: 1.6 }, "Brick").map_err(e)?;
+    for x in [2.0, 7.0, 12.0] {
+        m.add_column(&ColumnSpec {
+            level,
+            top_level: None,
+            member_type: brick,
+            structural: true,
+            at: (x, 2.0),
+            base_offset: 0.0,
+            top_offset: 4.0 + x / 4.0,
+            rotation: 0.0,
+            top_at: None,
+        })
+        .map_err(e)?;
+    }
+    ed.reload().map_err(e)
+}
+
 /// Frame: columns on pad footings, beams, bracing, pile-cap slab.
 fn structure(ed: &mut Editor) -> Result<(), String> {
     let e = |e: ddc_model::Error| e.to_string();
@@ -913,6 +941,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "elems" => elems(ed)?,
         "elems_floor" => elems_floor(ed)?,
         "tower" => tower(ed)?,
+        "round_water" => round_water(ed)?,
         "street" => street(ed)?,
         "wall_finish" => wall_finish(ed)?,
         "welds" => welds(ed)?,

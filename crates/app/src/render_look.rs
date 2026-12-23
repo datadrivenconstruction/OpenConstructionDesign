@@ -62,7 +62,10 @@ pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>) -> FrameU
         atm.sun_radius *= r.shadow_softness.max(0.0) as f32;
         u = u.with_atmosphere(atm);
     }
-    u.with_grade(&grade(r)).with_occlusion(r.ao_radius as f32, r.ao_strength as f32)
+    u.with_grade(&grade(r))
+        .with_occlusion(r.ao_radius as f32, r.ao_strength as f32)
+        .with_air(r.haze_distance as f32, r.mist as f32, r.mist_height as f32)
+        .with_water(r.water_waves as f32)
 }
 
 /// Settings from `key=value` words (`ev=1 white=4500 curve=aces sun=270/8 dof=6/2 preset=final`;
@@ -92,6 +95,10 @@ pub fn parse_words(now: &ViewRender, words: &str) -> Result<ViewRender, String> 
             "sun_strength" => r.sun_strength = n(v)?,
             "sky_strength" => r.sky_strength = n(v)?,
             "haze" => r.turbidity = Some(n(v)?),
+            "haze_distance" => r.haze_distance = n(v)?,
+            "mist" => r.mist = n(v)?,
+            "mist_height" => r.mist_height = n(v)?,
+            "waves" => r.water_waves = n(v)?,
             "softness" => r.shadow_softness = n(v)?,
             "ao_radius" => r.ao_radius = n(v)?,
             "ao_strength" => r.ao_strength = n(v)?,
@@ -175,6 +182,17 @@ mod tests {
         let e = apply(u, &r, Some(SkyPreset::Noon));
         assert!(e.light_dir[0] > 0.9, "{:?}", e.light_dir);
         assert!(e.sun[2] / e.sun[0] < u.sun[2] / u.sun[0], "a low sun is redder");
+    }
+
+    #[test]
+    fn air_and_water_reach_the_frame() {
+        let u = FrameUniforms::new(&OrbitCamera::default(), 1.0, None).with_sky_preset(SkyPreset::Noon);
+        let r = parse_words(&ViewRender::default(), "haze_distance=2 mist=0.5 mist_height=4 waves=1").unwrap();
+        let a = apply(u, &r, Some(SkyPreset::Noon));
+        assert!((a.sky[1][3] - 2.0 * u.sky[1][3]).abs() < 1e-6 && a.sky[0][3] > 0.0 && a.sky[2][3] == 4.0);
+        assert_eq!(a.live[1], 1.0);
+        let same = apply(u, &ViewRender::default(), Some(SkyPreset::Noon));
+        assert_eq!((same.sky, same.live), (u.sky, u.live), "the default keeps the frame");
     }
 
     #[test]

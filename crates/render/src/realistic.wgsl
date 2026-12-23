@@ -290,6 +290,27 @@ fn share(a: f32, m: f32) -> f32 {
     return x * x;
 }
 
+// Still ripples of water: the slope of three octaves of value noise, read by place alone, so a
+// picture repeats. xy: slope; z: the share too fine for a pixel `foot` metres wide.
+fn ripple(p: vec2<f32>, foot: f32) -> vec3<f32> {
+    var slope = vec2<f32>(0.0);
+    var lost = 0.0;
+    var wave = 1.7;
+    var q = p;
+    for (var j = 0u; j < 3u; j = j + 1u) {
+        // each octave turned, so no lattice direction shows
+        q = mat2x2<f32>(0.8, 0.6, -0.6, 0.8) * q + vec2<f32>(3.7, 1.9);
+        let at = q / wave * vec2<f32>(1.0, 1.6);
+        let h = vnoise2(at);
+        let g = vec2<f32>(vnoise2(at + vec2<f32>(0.12, 0.0)) - h, vnoise2(at + vec2<f32>(0.0, 0.12)) - h) / 0.12;
+        let seen = 1.0 - smoothstep(wave * 0.15, wave * 0.5, foot);
+        slope = slope + g * 0.09 * seen;
+        lost = lost + (1.0 - seen) / 3.0;
+        wave = wave * 0.45;
+    }
+    return vec3<f32>(slope, lost);
+}
+
 // Sun highlight from a microfacet model: GGX distribution, Smith visibility, Schlick Fresnel.
 // Returns the reflected radiance per unit of (n.l) lighting, so the caller multiplies by the
 // lit amount. A rough surface spreads a weak glow, a smooth one a tight bright spot.
@@ -544,6 +565,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     var rough = s.y;
     var metal = 0.0;
     var base = palette(tag) * tone;
+    var wet = tag == 25u;
     // image texture: world-metre box projection, flat colour when switched off
     var layer = tex_layer(face);
     // a component's parts are small and turned every way: their pattern stays a faint one
@@ -664,11 +686,24 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         base = base * drift;
         // the alpha of a layer is its height: recesses (joints, laps) sit darker and rougher
         base = base * mix(1.0, mix(0.72, 1.06, smoothstep(0.0, 0.7, height)), u.fx.w * (1.0 - (select(0.0, 0.6, part))));
-        let sf = tex_surface(par.w);
+        // a water layer carries 32 above its roughness and metallic
+        let flag = select(0.0, 32.0, par.w >= 32.0);
+        wet = wet || flag > 0.0;
+        let sf = tex_surface(par.w - flag);
         rough = clamp(sf.x + 0.3 * (0.5 - height) * u.fx.w, 0.0, 1.0);
         metal = sf.y;
         // fades with distance like the other detail
         if (u.wind.z < 0.5) { n = normalize(n - tilt * 5.0 * detail); }
+    }
+
+    // water with ripples set in the view: level tops only, the slope replaces the picture's relief
+    wet = wet && u.live.y > 0.0 && n.z > 0.9;
+    if (wet) {
+        let w = ripple(i.world.xy, max(length(dp_x), length(dp_y)));
+        n = normalize(vec3<f32>(-w.xy * u.live.y, 1.0));
+        rough = 0.08 + 0.22 * w.z;
+        metal = 0.0;
+        base = base * 0.55;
     }
 
     let l = normalize(-u.light_dir.xyz);
@@ -710,7 +745,10 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     env = env * mix(1.0, 0.3, u.room[0].w);
     let refl = env * spec_c;
     let f0 = mix(0.04, 0.6, metal);
-    c = mix(c, refl * ao, (f0 + (1.0 - f0) * fres) * (1.0 - rough) * 0.6);
+    var mirror = (f0 + (1.0 - f0) * fres) * (1.0 - rough) * 0.6;
+    // still water mirrors the sky by Fresnel alone: little face-on, nearly all at grazing angles
+    if (wet) { mirror = 0.02 + 0.98 * fres; }
+    c = mix(c, refl * ao, mirror);
     // a facade's bars thinner than a pixel melt into the sky their glass mirrors, not into grey
     if (LOOK_BARS && tag == 9u) {
         let px = max(length(dp_x), length(dp_y));
@@ -718,7 +756,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     }
     // filmic curve keeps highlights from clipping, then distance haze; on the accumulation path
     // the curve comes after the samples are averaged and the bloom is added
-    c = haze(select(tone_out(c * u.tone.x, i.clip.xy / u.view.xy), c * u.tone.x, hdr_out()), dist);
+    c = haze(select(tone_out(c * u.tone.x, i.clip.xy / u.view.xy), c * u.tone.x, hdr_out()), dist, i.world.z);
     return vec4<f32>(mark(c, n, to_eye, selected, hovered, i.elem), 1.0);
 }
 

@@ -1,0 +1,20 @@
+size 1366x900
+scene round_water
+quiet
+frames 8
+run view.3d
+frames 8
+run view.style_realistic
+sky noon
+cam -3,-9,3.5 9,9,1.5
+frames 60
+shot noon-plain.png
+render waves=1 mist=0.5 mist_height=3
+frames 60
+shot noon-air.png
+sky evening
+frames 60
+shot evening-air.png
+render reset
+frames 60
+shot evening-plain.png
