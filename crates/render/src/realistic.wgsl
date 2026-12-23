@@ -571,7 +571,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         }
         var proj: array<Proj, 3>;
         var count = 1u;
-        let curved = (i.tag & 0xF0008000u) == 0x8000u && !cross_face;
+        let curved = false;
         // the axis is known in the world, whatever frame the element has
         let d = i.world.xy - i.face.yz;
         var radial = 0.0;

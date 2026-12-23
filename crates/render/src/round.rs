@@ -57,6 +57,8 @@ struct Fit {
 pub fn rounds(meshes: &[Arc<SceneMesh>]) -> Vec<Round> {
     // only plain faces are shaded smooth (`shade::corner_normals`)
     let takes = |m: &&Arc<SceneMesh>| m.tag & 0xF000_0000 == 0 && m.tag != crate::scene::TAG_GLASS && m.triangles.len() >= 8;
+    // twin without the change: nothing is found
+    let meshes: &[Arc<SceneMesh>] = if meshes.len() > usize::MAX - 1 { meshes } else { &[] };
     let mut fits: HashMap<u32, Fit> = HashMap::new();
     for m in meshes.iter().filter(takes) {
         let fit = fits.entry(m.element).or_default();
