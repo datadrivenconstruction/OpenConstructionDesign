@@ -405,19 +405,128 @@ fn toleranced(s: &Subject, w: &Words, axis: Axis, origin: f64) -> Vec<(f64, f64,
         .collect()
 }
 
-/// Callouts of one view: each text in the upper left of the cell with a leader to its point.
-fn callouts(pen: &mut Pen, cell: [f64; 4], notes: &[([f64; 2], String)]) {
-    for (i, (p, s)) in notes.iter().enumerate() {
-        let at = [cell[0] + 2.0, cell[3] - 3.0 - i as f64 * 4.0];
-        let end = at[0] + super::text_w(s, TEXT);
-        pen.text(at, TEXT, 0.0, s, NOTES);
-        pen.line(vec![[at[0], at[1] - 0.8], [end, at[1] - 0.8], *p], false, 0.13, NOTES);
-        arrow(pen, *p, {
-            let d = [p[0] - end, p[1] - (at[1] - 0.8)];
-            let l = d[0].hypot(d[1]).max(1e-9);
-            [d[0] / l, d[1] / l]
-        });
+/// What a leader carries.
+enum Note {
+    Text(String),
+    /// A datum letter in its box, on a filled triangle at the face.
+    Datum(String),
+    /// A geometric tolerance frame: symbol, zone width and datums, each in a cell.
+    Frame { kind: String, value: String, datums: Vec<String> },
+}
+
+fn towards(from: [f64; 2], to: [f64; 2]) -> [f64; 2] {
+    let d = [to[0] - from[0], to[1] - from[1]];
+    let l = d[0].hypot(d[1]).max(1e-9);
+    [d[0] / l, d[1] / l]
+}
+
+fn boxed(pen: &mut Pen, [x, y]: [f64; 2], w: f64, h: f64) {
+    pen.line(vec![[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true, 0.18, NOTES);
+}
+
+/// The sign of a kind of `tol::KINDS`, drawn about `c` within 5 by 4 mm.
+fn symbol(pen: &mut Pen, c: [f64; 2], kind: &str) {
+    let lines: &[&[[f64; 2]]] = match kind {
+        "straightness" => &[&[[-2.0, 0.0], [2.0, 0.0]]],
+        "flatness" => &[&[[-2.0, -1.1], [1.0, -1.1], [2.0, 1.1], [-1.0, 1.1], [-2.0, -1.1]]],
+        "cylindricity" => &[&[[-2.1, -1.6], [-0.6, 1.6]], &[[0.6, -1.6], [2.1, 1.6]]],
+        "parallelism" => &[&[[-1.6, -1.6], [0.0, 1.6]], &[[0.0, -1.6], [1.6, 1.6]]],
+        "perpendicularity" => &[&[[-1.8, -1.5], [1.8, -1.5]], &[[0.0, -1.5], [0.0, 1.6]]],
+        "angularity" => &[&[[1.8, -1.5], [-1.8, -1.5], [1.2, 1.5]]],
+        "position" => &[&[[-2.1, 0.0], [2.1, 0.0]], &[[0.0, -2.1], [0.0, 2.1]]],
+        "symmetry" => &[&[[-1.2, 1.1], [1.2, 1.1]], &[[-2.0, 0.0], [2.0, 0.0]], &[[-1.2, -1.1], [1.2, -1.1]]],
+        _ => &[],
+    };
+    for l in lines {
+        pen.line(l.iter().map(|p| [c[0] + p[0], c[1] + p[1]]).collect(), false, 0.25, NOTES);
     }
+    let circles: &[f64] = match kind {
+        "roundness" => &[1.6],
+        "cylindricity" => &[1.0],
+        "position" => &[1.3],
+        "concentricity" => &[1.7, 0.8],
+        _ => &[],
+    };
+    for &r in circles {
+        pen.out.push((pen.vp, Mark::Arc { c, r, a0: 0.0, a1: 360.0, weight: 0.25, rgb: None, layer: NOTES }));
+    }
+}
+
+/// Callouts of one view: each in the upper left of the cell with a leader to its point.
+fn callouts(pen: &mut Pen, cell: [f64; 4], notes: &[([f64; 2], Note)]) {
+    let mut top = cell[3] - 3.0;
+    for (p, note) in notes {
+        let x = cell[0] + 2.0;
+        match note {
+            Note::Text(s) => {
+                let end = x + super::text_w(s, TEXT);
+                pen.text([x, top], TEXT, 0.0, s, NOTES);
+                pen.line(vec![[x, top - 0.8], [end, top - 0.8], *p], false, 0.13, NOTES);
+                arrow(pen, *p, towards([end, top - 0.8], *p));
+                top -= 4.0;
+            }
+            Note::Datum(letter) => {
+                let y = top - 2.7;
+                boxed(pen, [x, y], 5.0, 5.0);
+                pen.text([x + 2.5 - super::text_w(letter, TEXT) / 2.0, y + 1.3], TEXT, 0.0, letter, NOTES);
+                let d = towards([x + 5.0, y + 2.5], *p);
+                let base = |side: f64| [p[0] - d[1] * side, p[1] + d[0] * side];
+                let apex = [p[0] - d[0] * 2.0, p[1] - d[1] * 2.0];
+                pen.fill(vec![vec![base(1.2), apex, base(-1.2)]], 0, NOTES);
+                pen.line(vec![[x + 5.0, y + 2.5], apex], false, 0.13, NOTES);
+                top -= 6.5;
+            }
+            Note::Frame { kind, value, datums } => {
+                let y = top - 2.7;
+                let cells = [6.0, super::text_w(value, TEXT) + 2.0].into_iter().chain(datums.iter().map(|_| 5.0));
+                let mut at = x;
+                for (i, w) in cells.enumerate() {
+                    boxed(pen, [at, y], w, 5.0);
+                    match i {
+                        0 => symbol(pen, [at + w / 2.0, y + 2.5], kind),
+                        1 => pen.text([at + 1.0, y + 1.3], TEXT, 0.0, value, NOTES),
+                        _ => {
+                            let l = &datums[i - 2];
+                            pen.text([at + 2.5 - super::text_w(l, TEXT) / 2.0, y + 1.3], TEXT, 0.0, l, NOTES);
+                        }
+                    }
+                    at += w;
+                }
+                pen.line(vec![[at, y + 2.5], *p], false, 0.13, NOTES);
+                arrow(pen, *p, towards([at, y + 2.5], *p));
+                top -= 6.5;
+            }
+        }
+    }
+}
+
+/// View (0 front, 1 side, 2 top) and point for `<part>.<name>` or a plane of the family: the
+/// face of the part the plane names, or the mouth of its hole of that name.
+fn face_of(s: &Subject, at: &str) -> Option<(usize, V3)> {
+    let (part, name) = match at.split_once('.') {
+        Some((p, n)) => (Some(p), n),
+        None => (None, at),
+    };
+    let p = match part {
+        Some(p) => s.parts.iter().find(|x| x.name == p),
+        None => s.parts.first(),
+    }?;
+    let b = bounds(&p.mesh.positions);
+    let c = mid(b);
+    Some(match plane_axis(s, part.map(|_| p.family.as_str()), name) {
+        Some(Axis::Z) => (0, v3(c.x, c.y, b[1].z)),
+        Some(Axis::X) => (0, v3(b[1].x, c.y, c.z)),
+        Some(Axis::Y) => (2, v3(c.x, b[1].y, c.z)),
+        None => {
+            let h = p.holes.iter().find(|h| h.name == name)?;
+            (hole_view(h.axis), h.at)
+        }
+    })
+}
+
+/// The view that looks along a hole.
+fn hole_view(axis: V3) -> usize {
+    if axis.z.abs() > 0.5 { 2 } else if axis.y.abs() > 0.5 { 0 } else { 1 }
 }
 
 /// Balloons in a column at either side of the cell, in the order of their points' heights, so no
@@ -773,46 +882,39 @@ pub(super) fn draw(
     }
 
     // hole callouts on the view that looks along the hole, surface callouts where the face is an edge
-    let mut on: [Vec<([f64; 2], String)>; 3] = Default::default();
+    let mut on: [Vec<([f64; 2], Note)>; 3] = Default::default();
     let views = [(&front, at_front), (&side, at_side), (&top, at_top)];
     let spot = |k: usize, p: V3| {
         let q = views[k].0.dir.project(p);
         views[k].1.p([q.x, q.y])
     };
     for (count, h) in hole_groups(&holes) {
-        let k = if h.axis.z.abs() > 0.5 { 2 } else if h.axis.y.abs() > 0.5 { 0 } else { 1 };
+        let k = hole_view(h.axis);
         let depth = if h.through { w.t("fsheet.through") } else { format!("{} {}", w.t("fsheet.depth"), w.len(h.depth)) };
         let times = if count > 1 { format!("{count} × ") } else { String::new() };
         let text = format!("{times}Ø{} {depth}", w.len(h.diameter));
-        on[k].push((spot(k, h.at), text));
+        on[k].push((spot(k, h.at), Note::Text(text)));
     }
     let mut seen: BTreeMap<&str, (usize, usize, [f64; 2])> = BTreeMap::new();
     for c in &s.family.ext.marks.surfaces {
-        let (part, name) = match c.at.split_once('.') {
-            Some((p, n)) => (Some(p), n),
-            None => (None, c.at.as_str()),
-        };
-        let found = match part {
-            Some(p) => s.parts.iter().find(|x| x.name == p),
-            None => s.parts.first(),
-        };
-        let Some(p) = found else { continue };
-        let b = bounds(&p.mesh.positions);
-        let at = mid(b);
-        // the face of the part the plane names: its top, bottom or side nearest that name's plane
-        let axis = plane_axis(s, part.map(|_| p.family.as_str()), name);
-        let (k, point) = match axis {
-            Some(Axis::Z) => (0, v3(at.x, at.y, b[1].z)),
-            Some(Axis::X) => (0, v3(b[1].x, at.y, at.z)),
-            Some(Axis::Y) => (2, v3(at.x, b[1].y, at.z)),
-            None => (0, at),
+        let Some((k, point)) = face_of(s, &c.at) else {
+            return Err(SheetError(format!("surface {}: no face or hole of that name", c.at)));
         };
         let e = seen.entry(c.text.as_str()).or_insert((0, k, spot(k, point)));
         e.0 += 1;
     }
     for (text, (count, k, p)) in seen {
         let times = if count > 1 { format!("{count} × ") } else { String::new() };
-        on[k].push((p, format!("{times}{text}")));
+        on[k].push((p, Note::Text(format!("{times}{text}"))));
+    }
+    let entered = &s.family.ext.marks;
+    let datums = entered.datums.iter().map(|d| (&d.at, Note::Datum(d.letter.clone())));
+    let frames = entered.frames.iter().map(|g| {
+        (&g.at, Note::Frame { kind: g.kind.clone(), value: w.len(g.value), datums: g.datums.clone() })
+    });
+    for (at, note) in datums.chain(frames) {
+        let (k, point) = face_of(s, at).ok_or_else(|| SheetError(format!("{at}: no face or hole of that name")))?;
+        on[k].push((spot(k, point), note));
     }
     for (k, c) in [cell(0, 0), cell(1, 0), cell(0, 1)].into_iter().enumerate() {
         callouts(&mut pen, c, &on[k]);

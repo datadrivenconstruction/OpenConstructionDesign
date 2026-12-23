@@ -268,3 +268,23 @@ fn a_repeated_or_conflicting_mate_has_the_same_words_in_any_order() {
         assert_eq!(said.iter().next().unwrap().contains("conflict"), fails, "{said:?}");
     }
 }
+
+#[test]
+fn a_frame_takes_the_datums_its_kind_allows() {
+    let parts = "nest Base Plate at(0, 0, 0)\n";
+    let ok = "datum A Base.Under\ngtol Base.Over parallelism 0.05mm datum A\ngtol Base.Over flatness 0.02mm\n";
+    let f = family(&format!("{parts}{ok}")).unwrap();
+    assert_eq!(f.ext.marks.frames[0].datums, ["A"]);
+    assert!((f.ext.marks.frames[1].value - 2e-5).abs() < 1e-12);
+    for (line, says) in [
+        ("gtol Base.Over flatness 0.05mm datum A", "takes no datum"),
+        ("gtol Base.Over parallelism 0.05mm", "needs a datum"),
+        ("gtol Base.Over parallelism 0.05mm datum B", "no datum B"),
+        ("gtol Base.Over waviness 0.05mm", "a frame is one of"),
+        ("gtol Gone.Over flatness 0.05mm", "no part named Gone"),
+        ("gtol Base.Over flatness 0mm", "wider than zero"),
+    ] {
+        let e = family(&format!("{parts}datum A Base.Under\n{line}\n")).unwrap_err();
+        assert!(e.contains(says), "{line}: {e}");
+    }
+}

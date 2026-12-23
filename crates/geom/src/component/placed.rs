@@ -18,6 +18,8 @@ pub struct Hole {
     pub diameter: f64,
     pub depth: f64,
     pub through: bool,
+    /// Name of the void that drills it.
+    pub name: String,
 }
 
 #[derive(Clone, Debug)]
@@ -89,7 +91,7 @@ fn holes(f: &Family, r: &Resolved, o: V3, bb: [V3; 2]) -> Result<Vec<Hole>, Fami
                 let entry = if top { hi } else { lo };
                 let at = start + unit_of(k) * (entry - along(start, k));
                 let axis = unit_of(k) * if top { -1.0 } else { 1.0 };
-                out.push(Hole { at, axis, diameter: 2.0 * radius, depth: hi - lo, through });
+                out.push(Hole { at, axis, diameter: 2.0 * radius, depth: hi - lo, through, name: s.name.clone() });
             }
         }
     }

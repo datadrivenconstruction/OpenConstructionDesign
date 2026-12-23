@@ -335,7 +335,7 @@ pub(super) fn rank(head: &str) -> u8 {
         "symbol" => 16,
         "connector" => 17,
         "visible" | "origin" | "nest" | "group" | "mate" => 18,
-        "tolerance" | "stack" | "surface" => 18,
+        "tolerance" | "stack" | "surface" | "datum" | "gtol" => 18,
         "recipe" | "work" | "resource" => 19,
         "begin" => 30,
         _ => UNRANKED,

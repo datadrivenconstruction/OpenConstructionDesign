@@ -294,9 +294,9 @@ pub struct Ext {
 }
 
 /// Operators parsed by this module.
-pub const STMTS: [&str; 13] = [
+pub const STMTS: [&str; 15] = [
     "refline", "dim", "eq", "align", "angle", "visible", "origin", "nest", "group", "mate",
-    "tolerance", "stack", "surface",
+    "tolerance", "stack", "surface", "datum", "gtol",
 ];
 
 fn words(rest: &str) -> Vec<String> {
@@ -445,7 +445,7 @@ impl Ext {
             "nest" => self.nests.push(nest(rest)?),
             "group" => self.groups.push(repeat::group(rest)?),
             "mate" => self.mates.push(mate::parse(rest)?),
-            "tolerance" | "stack" | "surface" => self.marks.stmt(head, rest)?,
+            "tolerance" | "stack" | "surface" | "datum" | "gtol" => self.marks.stmt(head, rest)?,
             o => return Err(format!("unknown statement '{o}'")),
         }
         Ok(())
@@ -774,11 +774,18 @@ impl Ext {
                 }
             }
         }
-        for s in &self.marks.surfaces {
-            if let Some((p, _)) = s.at.split_once('.') {
+        let marked = self.marks.surfaces.iter().map(|s| ("surface", &s.at));
+        let marked = marked.chain(self.marks.datums.iter().map(|d| ("datum", &d.at)));
+        for (what, at) in marked.chain(self.marks.frames.iter().map(|g| ("gtol", &g.at))) {
+            if let Some((p, _)) = at.split_once('.') {
                 if !nest(p) {
-                    return Err(perr("surface", format!("no part named {p}")));
+                    return Err(perr(what, format!("no part named {p}")));
                 }
+            }
+        }
+        for g in &self.marks.frames {
+            if let Some(l) = g.datums.iter().find(|l| !self.marks.datums.iter().any(|d| &d.letter == *l)) {
+                return Err(perr("gtol", format!("no datum {l}")));
             }
         }
         Ok(())

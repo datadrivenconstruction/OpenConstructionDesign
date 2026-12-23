@@ -7,6 +7,8 @@
 //! tolerance Bore 0.015mm 0mm H7        # upper and lower deviation, an optional fit name
 //! stack Gap Housing -Sleeve -Ring      # a chain of sizes, added with their signs
 //! surface Plate.Top "Ra 3.2"           # a callout; equal ones are counted
+//! datum A Plate.Under                  # a face or round hole others are measured from
+//! gtol Plate.Top parallelism 0.05mm datum A   # a geometric tolerance frame
 //! ```
 //! Deviations are what the person enters: a fit name is written beside them and nothing is read
 //! from a table.
@@ -38,11 +40,45 @@ pub struct Surface {
     pub text: String,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Datum {
+    pub letter: String,
+    pub at: String,
+}
+
+/// A geometric tolerance frame as the person entered it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Frame {
+    pub at: String,
+    /// One of `KINDS`.
+    pub kind: String,
+    /// Width of the tolerance zone, m.
+    pub value: f64,
+    pub datums: Vec<String>,
+}
+
+/// Kinds a frame names: the first four are of a form alone and take no datum, the last five
+/// need one, position may have them.
+pub const KINDS: [&str; 10] = [
+    "straightness", "flatness", "roundness", "cylindricity", "position", "concentricity", "symmetry",
+    "parallelism", "perpendicularity", "angularity",
+];
+
+fn letter(s: &str) -> Result<String, String> {
+    if s.len() == 1 && s.chars().all(|c| c.is_ascii_uppercase()) {
+        Ok(s.to_string())
+    } else {
+        Err(format!("'{s}': a datum is one capital letter"))
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Marks {
     pub tolerances: Vec<Tolerance>,
     pub stacks: Vec<Stack>,
     pub surfaces: Vec<Surface>,
+    pub datums: Vec<Datum>,
+    pub frames: Vec<Frame>,
 }
 
 /// One size of a chain with what it may deviate by.
@@ -90,7 +126,11 @@ fn deviation(s: &str) -> Result<f64, String> {
 
 impl Marks {
     pub fn is_empty(&self) -> bool {
-        self.tolerances.is_empty() && self.stacks.is_empty() && self.surfaces.is_empty()
+        self.tolerances.is_empty()
+            && self.stacks.is_empty()
+            && self.surfaces.is_empty()
+            && self.datums.is_empty()
+            && self.frames.is_empty()
     }
 
     /// The deviations of a size: its own, else the general ones.
@@ -145,6 +185,42 @@ impl Marks {
                 let (at, text) = rest.split_once(char::is_whitespace).ok_or(usage)?;
                 let text = super::unquote(text.trim()).ok_or(usage)?;
                 self.surfaces.push(Surface { at: at.to_string(), text });
+            }
+            "datum" => {
+                let [l, at] = w[..] else { return Err("datum <letter> <part>.<face or hole>".into()) };
+                let l = letter(l)?;
+                if self.datums.iter().any(|d| d.letter == l) {
+                    return Err(format!("datum {l} is named already"));
+                }
+                self.datums.push(Datum { letter: l, at: at.to_string() });
+            }
+            "gtol" => {
+                let usage = "gtol <part>.<face or hole> <kind> <value> [datum A [B [C]]]";
+                if w.len() < 3 {
+                    return Err(usage.into());
+                }
+                let kind = KINDS
+                    .iter()
+                    .position(|k| *k == w[1])
+                    .ok_or_else(|| format!("'{}': a frame is one of {}", w[1], KINDS.join(", ")))?;
+                let value = deviation(w[2])?;
+                if value <= 0.0 {
+                    return Err("a tolerance zone is wider than zero".into());
+                }
+                let datums = match w.get(3) {
+                    None => vec![],
+                    Some(&"datum") if (5..=7).contains(&w.len()) => {
+                        w[4..].iter().map(|s| letter(s)).collect::<Result<Vec<_>, _>>()?
+                    }
+                    _ => return Err(usage.into()),
+                };
+                if kind < 4 && !datums.is_empty() {
+                    return Err(format!("{} is of the form alone and takes no datum", w[1]));
+                }
+                if kind > 4 && datums.is_empty() {
+                    return Err(format!("{} needs a datum", w[1]));
+                }
+                self.frames.push(Frame { at: w[0].to_string(), kind: w[1].to_string(), value, datums });
             }
             o => return Err(format!("unknown statement '{o}'")),
         }
