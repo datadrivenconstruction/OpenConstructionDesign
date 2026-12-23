@@ -6,7 +6,8 @@
 // texture layers (group 2): x: 1 / tile size in metres, y: cos, z: sin of the rotation, w: roughness
 @group(2) @binding(0) var tex_arr: texture_2d_array<f32>;
 @group(2) @binding(1) var tex_smp: sampler;
-@group(2) @binding(2) var<uniform> tex_par: array<vec4<f32>, 80>;
+// row 80: the round bodies in `tex_anchor` (x: how many, y: their first row)
+@group(2) @binding(2) var<uniform> tex_par: array<vec4<f32>, 81>;
 
 // element anchors: two texels per element, (origin, 1) then (cos, sin); w of the first is 0 when
 // the element has none and is projected in world space. An arc wall with finishes has w = 300, its
@@ -20,6 +21,12 @@ struct Frame {
     s: f32,
 };
 
+// Rows from the first of the round bodies on hold no anchors.
+fn anchor_row(y: i32) -> bool {
+    let g = tex_par[80];
+    return g.x == 0.0 || f32(y) < g.y;
+}
+
 fn anchor_frame(elem: u32) -> Frame {
     var f: Frame;
     f.on = false;
@@ -30,6 +37,7 @@ fn anchor_frame(elem: u32) -> Frame {
     let e = elem - 0x48000000u;
     let x = i32((e % 1024u) * 2u);
     let y = i32(e / 1024u);
+    if (!anchor_row(y)) { return f; }
     let a = textureLoad(tex_anchor, vec2<i32>(x, y), 0);
     if (a.w < 0.5) { return f; }
     let b = textureLoad(tex_anchor, vec2<i32>(x + 1, y), 0);
@@ -54,7 +62,28 @@ const LOOK_BARS: bool = true;
 
 fn finish_texel(elem: u32, k: u32) -> vec4<f32> {
     let e = elem - 0x48000000u;
-    return textureLoad(tex_anchor, vec2<i32>(i32((e % 1024u) * 2u + k), i32(e / 1024u)), 0);
+    let y = i32(e / 1024u);
+    if (!anchor_row(y)) { return vec4<f32>(0.0); }
+    return textureLoad(tex_anchor, vec2<i32>(i32((e % 1024u) * 2u + k), y), 0);
+}
+
+// The upright body of revolution element `elem` is (radius, axis x, y), zero when it is none:
+// entries sorted by element, two texels each (`upload_elements`).
+fn round_of(elem: u32) -> vec3<f32> {
+    let g = tex_par[80];
+    var lo = 0u;
+    var hi = u32(g.x);
+    for (var k = 0u; k < 27u && lo < hi; k = k + 1u) {
+        let mid = (lo + hi) / 2u;
+        let at = vec2<i32>(i32((mid % 1024u) * 2u), i32(u32(g.y) + mid / 1024u));
+        let a = textureLoad(tex_anchor, at, 0);
+        let e = u32(a.x) * 65536u + u32(a.y);
+        if (e == elem) {
+            return vec3<f32>(a.z, textureLoad(tex_anchor, at + vec2<i32>(1, 0), 0).xy);
+        }
+        if (e < elem) { lo = mid + 1u; } else { hi = mid; }
+    }
+    return vec3<f32>(0.0);
 }
 
 // Tag of the finish on one side of a wall, with the category bits of the bare layer's tag.
@@ -110,6 +139,8 @@ fn vs_real(v: VIn) -> VOut {
         if (u.fx.z > 0.5) { layer = rgb_layer(o.tag); }
         o.face = vec3<f32>(f32(layer), x);
     }
+    // a smooth plain face has nothing else to say: its body of revolution, radius above zero
+    if ((o.tag & 0xF0008000u) == 0x8000u && o.face.x == 0.0) { o.face = round_of(o.elem); }
     return o;
 }
 
@@ -188,6 +219,75 @@ fn surface(tag: u32, uv: vec2<f32>) -> vec2<f32> {
         case 24u: { return vec2<f32>(0.85 + 0.2 * step(0.06, fract(uv.x * 5.0)) * step(0.06, fract(uv.y * 5.0)), 0.8); }
         default: { return vec2<f32>(0.95 + 0.06 * fine + 0.04 * wide, 0.7); }
     }
+}
+
+// One way of laying a picture on a face: coordinates in metres, their screen derivatives, the
+// world directions they grow in, the point the slow tone drifts are read at, and its share.
+struct Proj {
+    su: vec2<f32>,
+    sx: vec2<f32>,
+    sy: vec2<f32>,
+    au: vec3<f32>,
+    av: vec3<f32>,
+    wp: vec2<f32>,
+    w: f32,
+};
+
+// The box projection along world axis `a` (0 x, 1 y, 2 z), for a point already in its frame.
+fn box_proj(a: u32, p: vec3<f32>, qx: vec3<f32>, qy: vec3<f32>, w: f32) -> Proj {
+    var n = vec3<f32>(0.0);
+    n[a] = 1.0;
+    let su = surface_uv(p, n);
+    return Proj(su, surface_uv(qx, n), surface_uv(qy, n), surface_axis(n, 0u), surface_axis(n, 1u), su, w);
+}
+
+// Round the body by arc and height, a whole number of tiles round it, so it closes without a
+// seam (at a rotation of a quarter turn too). `d` from the axis to the point, horizontal.
+fn arc_proj(d: vec2<f32>, p: vec3<f32>, qx: vec3<f32>, qy: vec3<f32>, radius: f32, per_m: f32, out: f32, w: f32) -> Proj {
+    let rho = max(length(d), 1e-4);
+    let t = vec2<f32>(-d.y, d.x) / rho * out;
+    let girth = max(floor(6.2831853 * radius * per_m + 0.5), 1.0) / per_m;
+    let turn = girth / 6.2831853;
+    let su = vec2<f32>(atan2(d.y, d.x) * out * turn, p.z);
+    let sx = vec2<f32>(dot(qx.xy, t) / rho * turn, qx.z);
+    let sy = vec2<f32>(dot(qy.xy, t) / rho * turn, qy.z);
+    // the drifts of tone must close round the body: read them by place, not by arc
+    return Proj(su, sx, sy, vec3<f32>(t, 0.0), vec3<f32>(0.0, 0.0, 1.0), vec2<f32>(p.x + 0.7 * p.y, p.z), w);
+}
+
+struct Tile {
+    col: vec3<f32>,
+    height: f32,
+    tone: f32,
+    tilt: vec3<f32>,
+};
+
+fn tile_of(q: Proj, k: u32, par: vec4<f32>) -> Tile {
+    let rot = mat2x2<f32>(par.y, par.z, -par.z, par.y);
+    let uv = rot * q.su * par.x;
+    let gx = rot * q.sx * par.x;
+    let gy = rot * q.sy * par.x;
+    let t0 = textureSampleGrad(tex_arr, tex_smp, uv, k, gx, gy);
+    // drifts of tone over metres: a wide face does not show its tile repeating
+    let tone = mix(1.0, 0.88 + 0.13 * vnoise2(q.wp * 0.9) + 0.10 * vnoise2(q.wp * 0.23 + vec2<f32>(4.1, 9.7)) + 0.06 * vnoise2(q.wp * 0.07 + vec2<f32>(1.3, 5.9)), u.fx.w);
+    var res = Tile(t0.rgb, t0.a, tone, vec3<f32>(0.0));
+    // relief from the image: brightness slope one texel across, as a tilt along the projection
+    // axes. wind.z > 0.5 (the lite level): one sample per pixel, no relief
+    if (u.wind.z < 0.5) {
+        let e = 1.0 / f32(textureDimensions(tex_arr).x);
+        let hu = textureSampleGrad(tex_arr, tex_smp, uv + vec2<f32>(e, 0.0), k, gx, gy).a;
+        let hv = textureSampleGrad(tex_arr, tex_smp, uv + vec2<f32>(0.0, e), k, gx, gy).a;
+        let g = transpose(rot) * vec2<f32>(hu - t0.a, hv - t0.a);
+        res.tilt = g.x * q.au + g.y * q.av;
+    }
+    return res;
+}
+
+// Share of a projection whose axis component is `a`, the largest being `m`: one alone except in a
+// narrow band about the diagonals.
+fn share(a: f32, m: f32) -> f32 {
+    let x = max(a - m + 0.2, 0.0);
+    return x * x;
 }
 
 // Sun highlight from a microfacet model: GGX distribution, Smith visibility, Schlick Fresnel.
@@ -457,7 +557,6 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     if (layer > 0u && u.fx.z * u.fx.w > 0.5) {
         let k = layer - 1u;
         let par = tex_par[k];
-        let rot = mat2x2<f32>(par.y, par.z, -par.z, par.y);
         // anchored element: project in its own frame so the pattern follows it
         var pw = i.world;
         var nw = n;
@@ -470,69 +569,106 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
             qx = to_frame(dp_x, fr);
             qy = to_frame(dp_y, fr);
         }
-        var su = surface_uv(pw, nw);
-        var sx = surface_uv(qx, nw);
-        var sy = surface_uv(qy, nw);
-        var ax_u = surface_axis(nw, 0u);
-        var ax_v = surface_axis(nw, 1u);
-        // a pitched face (roof, ramp) is projected along its slope: courses run level, down the
-        // fall line, and keep their size however steep the face is
-        let az = abs(nw.z);
-        if (!fr.on && !part && az > 0.15 && az < 0.985) {
-            let nn = nw * select(-1.0, 1.0, nw.z > 0.0);
-            let fall = normalize(vec3<f32>(nn.x * nn.z, nn.y * nn.z, -(1.0 - nn.z * nn.z)));
-            let level = normalize(vec3<f32>(-fall.y, fall.x, 0.0));
-            ax_u = level;
-            ax_v = fall;
-            su = vec2<f32>(dot(pw, level), dot(pw, fall));
-            sx = vec2<f32>(dot(qx, level), dot(qx, fall));
-            sy = vec2<f32>(dot(qy, level), dot(qy, fall));
-        }
-        if (LOOK_GRAIN && part && !cross_face) {
-            let gr = grain_of(face, layer);
-            if (gr > 0u) {
-                // along the member; its cut ends keep the plain projection
-                let ax = i.face.yz;
-                var dir = vec3<f32>(0.0, 0.0, 1.0);
-                if (gr == 1u) { dir = vec3<f32>(ax, 0.0); }
-                if (gr == 2u) { dir = vec3<f32>(-ax.y, ax.x, 0.0); }
-                let along = dir - nw * dot(dir, nw);
-                if (dot(along, along) > 0.25) {
-                    let t1 = normalize(along);
-                    let t2 = cross(nw, t1);
-                    su = vec2<f32>(dot(pw, t1), dot(pw, t2));
-                    sx = vec2<f32>(dot(qx, t1), dot(qx, t2));
-                    sy = vec2<f32>(dot(qy, t1), dot(qy, t2));
+        var proj: array<Proj, 3>;
+        var count = 1u;
+        let curved = (i.tag & 0xF0008000u) == 0x8000u && !cross_face;
+        // the axis is known in the world, whatever frame the element has
+        let d = i.world.xy - i.face.yz;
+        var radial = 0.0;
+        if (curved && i.face.x > 0.0) { radial = dot(n.xy, d) / max(length(n.xy) * length(d), 1e-6); }
+        if (abs(radial) > 0.9) {
+            // sides wrap round the body, the near-flat top of a dome takes the plan
+            let h = length(n.xy);
+            let v = abs(n.z);
+            let m = max(h, v);
+            let ws = share(h, m);
+            let wt = share(v, m);
+            proj[0] = arc_proj(d, i.world, dp_x, dp_y, i.face.x, par.x, sign(radial), ws / (ws + wt));
+            if (wt > 0.0) {
+                proj[1] = box_proj(2u, i.world, dp_x, dp_y, wt / (ws + wt));
+                count = 2u;
+            }
+        } else if (curved) {
+            // any other round face: the three box projections, blended by the normal
+            let a = abs(nw);
+            let m = max(a.x, max(a.y, a.z));
+            var sum = 0.0;
+            count = 0u;
+            for (var axis = 0u; axis < 3u; axis = axis + 1u) {
+                let w = share(a[axis], m);
+                if (w > 0.0) {
+                    proj[count] = box_proj(axis, pw, qx, qy, w);
+                    sum = sum + w;
+                    count = count + 1u;
                 }
             }
+            for (var j = 0u; j < count; j = j + 1u) { proj[j].w = proj[j].w / sum; }
+        } else {
+            var su = surface_uv(pw, nw);
+            var sx = surface_uv(qx, nw);
+            var sy = surface_uv(qy, nw);
+            var ax_u = surface_axis(nw, 0u);
+            var ax_v = surface_axis(nw, 1u);
+            let wp = su;
+            // a pitched face (roof, ramp) is projected along its slope: courses run level, down
+            // the fall line, and keep their size however steep the face is
+            let az = abs(nw.z);
+            if (!fr.on && !part && az > 0.15 && az < 0.985) {
+                let nn = nw * select(-1.0, 1.0, nw.z > 0.0);
+                let fall = normalize(vec3<f32>(nn.x * nn.z, nn.y * nn.z, -(1.0 - nn.z * nn.z)));
+                let level = normalize(vec3<f32>(-fall.y, fall.x, 0.0));
+                ax_u = level;
+                ax_v = fall;
+                su = vec2<f32>(dot(pw, level), dot(pw, fall));
+                sx = vec2<f32>(dot(qx, level), dot(qx, fall));
+                sy = vec2<f32>(dot(qy, level), dot(qy, fall));
+            }
+            if (LOOK_GRAIN && part && !cross_face) {
+                let gr = grain_of(face, layer);
+                if (gr > 0u) {
+                    // along the member; its cut ends keep the plain projection
+                    let ax = i.face.yz;
+                    var dir = vec3<f32>(0.0, 0.0, 1.0);
+                    if (gr == 1u) { dir = vec3<f32>(ax, 0.0); }
+                    if (gr == 2u) { dir = vec3<f32>(-ax.y, ax.x, 0.0); }
+                    let along = dir - nw * dot(dir, nw);
+                    if (dot(along, along) > 0.25) {
+                        let t1 = normalize(along);
+                        let t2 = cross(nw, t1);
+                        su = vec2<f32>(dot(pw, t1), dot(pw, t2));
+                        sx = vec2<f32>(dot(qx, t1), dot(qx, t2));
+                        sy = vec2<f32>(dot(qy, t1), dot(qy, t2));
+                    }
+                }
+            }
+            proj[0] = Proj(su, sx, sy, ax_u, ax_v, wp, 1.0);
         }
-        let uv = rot * su * par.x;
-        let gx = rot * sx * par.x;
-        let gy = rot * sy * par.x;
-        let t0 = textureSampleGrad(tex_arr, tex_smp, uv, k, gx, gy);
-        base = t0.rgb;
+        var col = vec3<f32>(0.0);
+        var height = 0.0;
+        var drift = 0.0;
+        var tilt = vec3<f32>(0.0);
+        for (var j = 0u; j < count; j = j + 1u) {
+            let q = proj[j];
+            let t = tile_of(q, k, par);
+            col = col + t.col * q.w;
+            height = height + t.height * q.w;
+            drift = drift + t.tone * q.w;
+            var lean = t.tilt;
+            // box projections of an anchored element speak in its frame; the arc and the plan
+            // of a round body in the world's
+            if (fr.on && abs(radial) <= 0.9) { lean = from_frame(lean, fr); }
+            tilt = tilt + lean * q.w;
+        }
+        base = col;
         if (part) { base = mix(plain, base, 0.4); }
-        // drifts of tone over metres: a wide face does not show its tile repeating
-        let wp = surface_uv(pw, nw);
-        base = base * mix(1.0, 0.88 + 0.13 * vnoise2(wp * 0.9) + 0.10 * vnoise2(wp * 0.23 + vec2<f32>(4.1, 9.7)) + 0.06 * vnoise2(wp * 0.07 + vec2<f32>(1.3, 5.9)), u.fx.w);
+        base = base * drift;
         // the alpha of a layer is its height: recesses (joints, laps) sit darker and rougher
-        base = base * mix(1.0, mix(0.72, 1.06, smoothstep(0.0, 0.7, t0.a)), u.fx.w * (1.0 - (select(0.0, 0.6, part))));
+        base = base * mix(1.0, mix(0.72, 1.06, smoothstep(0.0, 0.7, height)), u.fx.w * (1.0 - (select(0.0, 0.6, part))));
         let sf = tex_surface(par.w);
-        rough = clamp(sf.x + 0.3 * (0.5 - t0.a) * u.fx.w, 0.0, 1.0);
+        rough = clamp(sf.x + 0.3 * (0.5 - height) * u.fx.w, 0.0, 1.0);
         metal = sf.y;
-        // relief from the image: brightness slope one texel across, as a normal tilt along
-        // the projection axes; fades with distance like the other detail
-        // wind.z > 0.5 (the lite level): one sample per pixel, no relief
-        if (u.wind.z < 0.5) {
-            let e = 1.0 / f32(textureDimensions(tex_arr).x);
-            let h0 = t0.a;
-            let hu = textureSampleGrad(tex_arr, tex_smp, uv + vec2<f32>(e, 0.0), k, gx, gy).a;
-            let hv = textureSampleGrad(tex_arr, tex_smp, uv + vec2<f32>(0.0, e), k, gx, gy).a;
-            let g = transpose(rot) * vec2<f32>(hu - h0, hv - h0);
-            var tilt = g.x * ax_u + g.y * ax_v;
-            if (fr.on) { tilt = from_frame(tilt, fr); }
-            n = normalize(n - tilt * 5.0 * detail);
-        }
+        // fades with distance like the other detail
+        if (u.wind.z < 0.5) { n = normalize(n - tilt * 5.0 * detail); }
     }
 
     let l = normalize(-u.light_dir.xyz);

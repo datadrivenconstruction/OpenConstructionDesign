@@ -2234,6 +2234,60 @@ mod tests {
         publish(TextureSet::default());
     }
 
+    /// A picture goes round a column by arc and height: its stripes keep one width all round, where
+    /// a projection from the sides would stretch them towards the diagonals and break them there.
+    #[test]
+    fn a_picture_wraps_round_a_column_without_stretching() {
+        use crate::texture::{publish, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let (radius, tile) = (1.5_f32, 0.8_f32);
+        // one white and one black half per tile
+        let pic = TexLayer::from_image(2, 1, &[255, 255, 255, 255, 0, 0, 0, 255], tile, 0.0, 0.9).unwrap();
+        publish(TextureSet { layers: vec![pic], faces: vec![None] });
+        let n = 64u32;
+        let mut m = SceneMesh { element: 5, tag: with_layer(crate::scene::TAG_PANEL, 0), ..Default::default() };
+        for k in 0..n {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            m.positions.extend([[radius * a.cos(), radius * a.sin(), 0.0], [radius * a.cos(), radius * a.sin(), 3.0]]);
+            let (p, q) = (2 * k, 2 * ((k + 1) % n));
+            m.triangles.extend([[p, q, q + 1], [p, q + 1, p + 1]]);
+        }
+        let s = Scene::new(vec![m]);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, distance: 6.0, scene_radius: 3.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (512, 512)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.fx = Some(crate::graphics::FrameFx { edges: false, materials: true, textures: true, looks: true, ..realistic_fx(1, false) });
+        let px = v.frame(std::slice::from_ref(&cam)).remove(0);
+        publish(TextureSet::default());
+        let vp = cam.view_proj(1.0);
+        // brightness at angle `a` of the side that faces the eye
+        let at = |a: f32| {
+            let c = vp * Vec3::new(radius * a.cos(), radius * a.sin(), 1.5).extend(1.0);
+            let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 512.0) as usize, ((0.5 - c.y / c.w * 0.5) * 512.0) as usize);
+            (0..3).map(|k| i32::from(px[(y * 512 + x) * 4 + k])).sum::<i32>()
+        };
+        // a whole number of tiles goes round
+        let tiles = (std::f32::consts::TAU * radius / tile).round();
+        let angle = |u: f32| std::f32::consts::TAU * u / tiles;
+        let front = -std::f32::consts::FRAC_PI_2;
+        let (mut wrong, mut seen) = (vec![], 0);
+        for k in -(tiles as i32)..tiles as i32 {
+            let (white, black) = (angle(k as f32 + 0.25), angle(k as f32 + 0.75));
+            if (white - front).abs() > 1.1 || (black - front).abs() > 1.1 {
+                continue;
+            }
+            seen += 1;
+            let (w, b) = (at(white), at(black));
+            if w < b + 90 {
+                wrong.push((white, w, b));
+            }
+        }
+        assert!(seen >= 3, "stripes on the side in view: {seen}");
+        assert!(wrong.is_empty(), "white and black where the arc puts them: {wrong:?}");
+    }
+
     /// Walls of two layers with a window each and wooden posts, all textured: what the finished
     /// reveals and the grain cost. Returns the scene and the frames of the walls.
     fn walled_street() -> (Scene, Vec<(u32, [f32; 3], f32)>) {

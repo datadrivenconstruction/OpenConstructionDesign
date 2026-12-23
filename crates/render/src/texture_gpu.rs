@@ -3,7 +3,8 @@
 //! GPU side of the image textures: one mipmapped 2D array, a sampler and the parameter table, bound
 //! as group 2 of the realistic pipeline only. Other styles never touch it.
 
-use crate::anchor::{AnchorSet, ROW_TEXELS};
+use crate::anchor::{AnchorSet, PER_ROW, ROW_TEXELS};
+use crate::round::Round;
 use crate::texture::{mip_chain, mip_levels, TextureSet, LAYER_PX, MAX_LAYERS, TABLE_ROWS};
 
 pub(crate) struct TextureBank {
@@ -17,7 +18,14 @@ pub(crate) struct TextureBank {
     params: wgpu::Buffer,
     /// Element anchors (`anchor.rs`); kept across reloads of the image array.
     anchors: AnchorGpu,
+    anchor_set: AnchorSet,
+    rounds: Vec<Round>,
+    /// Entries and first row of the rounds in the anchor texture.
+    round_at: [f32; 4],
 }
+
+/// The row of the parameter table that says where the rounds stand.
+const ROUND_ROW: u64 = TABLE_ROWS as u64;
 
 struct AnchorGpu {
     _tex: wgpu::Texture,
@@ -162,7 +170,7 @@ impl TextureBank {
         });
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ddc-tex-params"),
-            size: (TABLE_ROWS * 16) as u64,
+            size: ((TABLE_ROWS + 1) * 16) as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -176,6 +184,9 @@ impl TextureBank {
             view,
             params,
             anchors,
+            anchor_set: AnchorSet::default(),
+            rounds: Vec::new(),
+            round_at: [0.0; 4],
         }
     }
 
@@ -213,16 +224,38 @@ impl TextureBank {
 
     /// Replaces the element anchors; the image array stays.
     pub fn set_anchors(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, set: &AnchorSet) {
-        let texels = set.texels();
-        self.anchors = AnchorGpu::make(device, Some((queue, &texels)), set.rows());
-        self.bg = Self::bind(
-            device,
-            &self.bgl,
-            &self.view,
-            &self.sampler,
-            &self.params,
-            &self.anchors.view,
-        );
+        self.anchor_set = set.clone();
+        self.upload_elements(device, queue);
+    }
+
+    /// Replaces the axes of the round bodies; the image array stays.
+    /// True when they changed.
+    pub fn set_rounds(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, rounds: &[Round]) -> bool {
+        let new = self.rounds != rounds;
+        if new {
+            self.rounds = rounds.to_vec();
+            self.upload_elements(device, queue);
+        }
+        new
+    }
+
+    /// Anchors, then the rounds in the rows below them: (element high, low, radius), (axis).
+    fn upload_elements(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        let mut texels = self.anchor_set.texels();
+        let base = self.anchor_set.rows();
+        let room = (device.limits().max_texture_dimension_2d.saturating_sub(base) * PER_ROW) as usize;
+        let count = self.rounds.len().min(room);
+        let rows = base + (count as u32).div_ceil(PER_ROW);
+        texels.resize((rows * ROW_TEXELS * 4) as usize, 0.0);
+        let from = (base * ROW_TEXELS * 4) as usize;
+        for (t, r) in texels[from..].chunks_exact_mut(8).zip(&self.rounds[..count]) {
+            // whole halves: an f32 holds every element number this way
+            t.copy_from_slice(&[(r.element >> 16) as f32, (r.element & 0xFFFF) as f32, r.radius, 0.0, r.axis[0], r.axis[1], 0.0, 0.0]);
+        }
+        self.round_at = [count as f32, base as f32, 0.0, 0.0];
+        self.anchors = AnchorGpu::make(device, Some((queue, &texels)), rows);
+        self.bg = Self::bind(device, &self.bgl, &self.view, &self.sampler, &self.params, &self.anchors.view);
+        queue.write_buffer(&self.params, ROUND_ROW * 16, bytemuck::cast_slice(&self.round_at));
     }
 
     /// Replaces the array. False when the device refused (memory, limits): the bank is then the
@@ -239,14 +272,12 @@ impl TextureBank {
         let fit = (device.limits().max_texture_array_layers as usize).min(MAX_LAYERS);
         let n = set.layers.len().min(fit);
         if n == 0 {
-            let keep = std::mem::replace(&mut self.anchors, AnchorGpu::none(device));
-            *self = Self::build(device, self.bgl.clone(), 1, 1, 1, keep);
+            self.clear(device, queue);
             return set.layers.is_empty();
         }
         // layers without pixels: the images are not decoded yet (no realistic view is on screen)
         if set.layers.iter().take(n).any(|l| l.rgba.is_empty()) {
-            let keep = std::mem::replace(&mut self.anchors, AnchorGpu::none(device));
-            *self = Self::build(device, self.bgl.clone(), 1, 1, 1, keep);
+            self.clear(device, queue);
             return true;
         }
         let mips = mip_levels(px);
@@ -294,12 +325,28 @@ impl TextureBank {
         let invalid = pollster::block_on(device.pop_error_scope());
         let oom = pollster::block_on(device.pop_error_scope());
         if invalid.is_some() || oom.is_some() {
-            let keep = std::mem::replace(&mut bank.anchors, AnchorGpu::none(device));
-            *self = Self::build(device, bank.bgl.clone(), 1, 1, 1, keep);
+            self.anchors = std::mem::replace(&mut bank.anchors, AnchorGpu::none(device));
+            self.clear(device, queue);
             return false;
         }
         bank.layers = n as u32;
-        *self = bank;
+        self.adopt(bank, queue);
         true
+    }
+
+    /// Back to no pictures, the element data kept.
+    fn clear(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        let keep = std::mem::replace(&mut self.anchors, AnchorGpu::none(device));
+        let empty = Self::build(device, self.bgl.clone(), 1, 1, 1, keep);
+        self.adopt(empty, queue);
+    }
+
+    /// Takes `next`'s images, keeping what is known of the elements.
+    fn adopt(&mut self, mut next: Self, queue: &wgpu::Queue) {
+        next.anchor_set = std::mem::take(&mut self.anchor_set);
+        next.rounds = std::mem::take(&mut self.rounds);
+        next.round_at = self.round_at;
+        queue.write_buffer(&next.params, ROUND_ROW * 16, bytemuck::cast_slice(&next.round_at));
+        *self = next;
     }
 }
