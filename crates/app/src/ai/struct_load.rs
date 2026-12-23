@@ -2173,12 +2173,12 @@ mod tests {
         for &p in at {
             col(&mut m, l0, c, p, 3.5);
         }
+        let layer = LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        };
+        let wall_type = m.add_wall_type("W", &[layer]).unwrap();
         for w in walls {
-            let layer = LayerSpec {
-                material: "Concrete".into(),
-                thickness: 0.2,
-            };
-            let wall_type = m.add_wall_type("W", &[layer]).unwrap();
             let s = ddc_model::WallSpec {
                 a: w[0],
                 b: w[1],
