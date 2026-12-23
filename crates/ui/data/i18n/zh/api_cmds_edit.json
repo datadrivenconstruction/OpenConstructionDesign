@@ -27,6 +27,7 @@
  "api.cmd.mass_to_family": "根据体量时间线创建构件族",
  "api.cmd.set_georef": "设置地理参考：基点、旋转、比例、坐标系",
  "api.cmd.set_project_units": "设置项目在 IFC 文件中的长度单位",
+ "api.cmd.set_display_units": "设置显示单位：公制或英制（英尺-英寸）",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "在视图中显示或隐藏类别",

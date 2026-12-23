@@ -48,5 +48,10 @@
  "deliver.toast.show": "Näita",
  "deliver.job.ifc": "IFC-faili kirjutamine",
  "deliver.card.after": "Pärast rakendamist kirjuta need failid",
- "deliver.card.folder": "kausta {dir}"
+ "deliver.card.folder": "kausta {dir}",
+ "deliver.busy": "Faile ei kirjutatud: teine väljastus alles käib. Kui see lõpeb, avage Fail > Joonised ja failid.",
+ "deliver.done.undo_keeps": "Tagasivõtmine neid faile ei kustuta.",
+ "deliver.card.exists": "{name} on olemas: see jääb alles, uus fail saab vaba nime",
+ "deliver.card.replace": "Asenda {name}",
+ "deliver.busy_apply": "Ei rakendatud: teine väljastus alles käib. Rakendage uuesti, kui see lõpeb."
 }
