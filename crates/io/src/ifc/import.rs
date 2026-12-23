@@ -225,29 +225,90 @@ pub struct Mark {
     pub id: u32,
     /// Class, name and tag.
     pub named: u64,
-    /// The point of its placement, in file units.
+    /// World placement, origin and axes.
     pub placed: u64,
+    /// Geometry of the representation; read only where the GlobalId is repeated.
+    pub shape: u64,
 }
 
 impl Mark {
     fn of(f: &StepFile, id: u32) -> Self {
-        let hash = |s: String| super::step::hash128(&s) as u64;
         let text = |i| f.str_at(id, i).unwrap_or_default();
-        // IfcLocalPlacement -> IfcAxis2Placement -> IfcCartesianPoint
-        let next = |from: u32, i: usize| f.get(from).and_then(|e| Rd::arg(e, i).as_ref());
-        let point = next(id, 5)
-            .and_then(|p| next(p, 1))
-            .and_then(|a| next(a, 0))
-            .and_then(|p| f.get(p))
-            .and_then(|e| Rd::arg(e, 0).as_list())
-            .map(|l| l.iter().filter_map(Value::as_f64).map(|v| format!("{v:.6};")).collect::<String>())
-            .unwrap_or_default();
+        let named = format!("{}\0{}\0{}", f.type_of(id).unwrap_or_default(), text(2), text(7));
         Mark {
             id,
-            named: hash(format!("{}\0{}\0{}", f.type_of(id).unwrap_or_default(), text(2), text(7))),
-            placed: hash(point),
+            named: super::step::hash128(&named) as u64,
+            placed: 0,
+            shape: 0,
         }
     }
+}
+
+/// Hash of an entity and everything it refers to, by content: entity numbers do not count.
+fn shape_hash(f: &StepFile, id: u32, memo: &mut HashMap<u32, u64>, depth: usize) -> u64 {
+    if let Some(h) = memo.get(&id) {
+        return *h;
+    }
+    if depth > 64 {
+        return 0;
+    }
+    memo.insert(id, 0); // a cycle ends here
+    let mut s = f.type_of(id).unwrap_or_default().to_string();
+    if let Some(args) = f.leaf(id) {
+        for v in args.iter() {
+            shape_value(f, v, memo, depth, &mut s);
+        }
+    }
+    let h = super::step::hash128(&s) as u64;
+    memo.insert(id, h);
+    h
+}
+
+fn shape_value(f: &StepFile, v: &Value, memo: &mut HashMap<u32, u64>, depth: usize, s: &mut String) {
+    use std::fmt::Write;
+    match v {
+        Value::Ref(r) => {
+            let h = shape_hash(f, *r, memo, depth + 1);
+            let _ = write!(s, "#{h:x},");
+        }
+        Value::List(l) | Value::Typed(_, l) => {
+            s.push('(');
+            for v in l {
+                shape_value(f, v, memo, depth, s);
+            }
+            s.push(')');
+        }
+        other => {
+            let _ = write!(s, "{other:?},");
+        }
+    }
+}
+
+/// Fills the placement of every mark, and the geometry of those whose GlobalId is repeated.
+/// Returns how many elements repeat another's id.
+fn finish_marks(f: &StepFile, rd: &mut Rd, elems: &mut [PElem]) -> usize {
+    let mut owners: HashMap<&str, HashSet<u32>> = HashMap::new();
+    for e in elems.iter().filter(|e| !e.guid.is_empty()) {
+        if let Some(m) = e.mark {
+            owners.entry(&e.guid).or_default().insert(m.id);
+        }
+    }
+    let repeats = owners.values().map(|v| v.len() - 1).sum();
+    let twins: HashSet<u32> = owners.values().filter(|v| v.len() > 1).flatten().copied().collect();
+    drop(owners);
+    let mut memo = HashMap::new();
+    for m in elems.iter_mut().filter_map(|e| e.mark.as_mut()) {
+        if let Some(fr) = f.get(m.id).and_then(|e| rd.product_frame(e).ok()) {
+            let at: Vec<i64> = [fr.o, fr.x, fr.z].iter().flatten().map(|v| (v * 1e5).round() as i64).collect();
+            m.placed = super::step::hash128(&format!("{at:?}")) as u64;
+        }
+        if twins.contains(&m.id) {
+            if let Some(rep) = f.get(m.id).and_then(|e| Rd::arg(e, 6).as_ref()) {
+                m.shape = shape_hash(f, rep, &mut memo, 0);
+            }
+        }
+    }
+    repeats
 }
 
 /// Plan element `kind`[`index`] from the product with `guid` (empty: none), with its data.
@@ -2285,7 +2346,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 comp_ent.insert(id, n);
                 // the properties of the element went to the opening
                 pl.elems.push(PElem {
-                    mark: None,
+                    mark: Some(Mark::of(f, id)),
                     kind: "comp",
                     index: n,
                     guid: kv.get("GlobalId").filter(|g| super::step::is_global_id(g)).cloned().unwrap_or_default(),
@@ -2617,14 +2678,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     pl.report.ramps = pl.ramps.len();
     pl.report.railings = pl.railings.len();
     pl.report.footings = pl.footings.len() + pl.strip_footings.len();
-    let mut owners: HashMap<&str, HashSet<u32>> = HashMap::new();
-    for e in pl.elems.iter().filter(|e| !e.guid.is_empty()) {
-        if let Some(m) = e.mark {
-            owners.entry(&e.guid).or_default().insert(m.id);
-        }
-    }
-    let repeats: usize = owners.values().map(|v| v.len() - 1).sum();
-    drop(owners);
+    let repeats = finish_marks(f, &mut rd, &mut pl.elems);
     if repeats > 0 {
         pl.report.warnings.push(format!(
             "duplicate GlobalId: {repeats} element(s) repeat another's id; all are imported, the repeats get a new id on export"
@@ -4989,6 +5043,40 @@ mod tests_foreign_mep;
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn a_door_component_carries_the_mark_of_its_element() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let layers = [ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 }];
+        let wall_type = m.add_wall_type("W", &layers).unwrap();
+        let w = m
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (8.0, 0.0),
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type,
+                offset0: None,
+            })
+            .unwrap();
+        let json = r#"{"name":"Porthole","category":"window","host":"wall","unit":"mm","params":[
+            {"name":"Width","type":"length","default":1000},{"name":"Height","type":"length","default":1000},
+            {"name":"Sill","type":"length","default":900}],"types":[{"name":"Std","values":{}}],"forms":[
+            {"name":"Opening","extrude":{"circle":[0,500,500]},"z":[-200,200],"dir":"y","void":true},
+            {"name":"Frame","extrude":{"ring":[0,500,500,440]},"z":[-40,40],"dir":"y","material":"Steel"}]}"#;
+        let def = ddc_model::family_compose::prepare_text(json);
+        assert!(def.ok(), "{}", def.problems_text());
+        let family = m.define_family_json(&def.def.to_string()).unwrap().unwrap().0;
+        let ty = m.comp_types(family).unwrap()[0].0;
+        m.add_opening_component(w, ty, 2.0, Default::default()).unwrap();
+        let text = crate::ifc::export_ifc(&m).unwrap();
+        let p = plan(&StepFile::parse(text.as_bytes()).unwrap()).unwrap();
+        let comps: Vec<_> = p.elems.iter().filter(|e| e.kind == "comp").collect();
+        assert_eq!(comps.len(), 1);
+        assert!(comps[0].mark.is_some());
+    }
     use crate::ifc::export_ifc;
     use ddc_model::{Boundary, LayerSpec, OpeningSpec, SepSpec, Swing, WallSpec};
 
