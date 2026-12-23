@@ -592,3 +592,36 @@ fn axis_miss_is_judged_on_load_bearing_members_only() {
         assert_eq!(short_of_the_post("stone", Some(class)), 1, "{class}");
     }
 }
+
+#[test]
+fn a_rolled_section_is_a_member_and_an_odd_stone_outline_is_not() {
+    let pair = |profile: fn() -> Section, mat: &str| {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        m.add_solid(&solid(l, mat, Form::Extrusion { profile: profile(), start: 0.0, end: 4.0 })).unwrap();
+        let mut bar = beam(l, 0.02, 0.0, 3.98, mat);
+        bar.form = Form::Extrusion { profile: profile(), start: 0.0, end: 3.98 };
+        m.add_solid(&bar).unwrap();
+        left_over(&m, &[K_AXIS]).len()
+    };
+    let wedge = || Section::polygon(vec![v2(-0.1, -0.1), v2(0.1, -0.1), v2(0.0, 0.1)]);
+    assert_eq!(pair(wedge, "stone"), 0);
+    assert_eq!(pair(wedge, "sandstone ashlar"), 0);
+    // a grade no list names, in a rolled section
+    assert_eq!(pair(i_section, "E355"), 1);
+    assert_eq!(pair(i_section, "brick"), 0);
+}
+
+#[test]
+fn a_beam_resting_on_a_stone_pier_has_met_its_node() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let square = || Section::polygon(vec![v2(-0.1, -0.1), v2(0.1, -0.1), v2(0.1, 0.1), v2(-0.1, 0.1)]);
+    m.add_solid(&solid(l, "stone", Form::Extrusion { profile: square(), start: 0.0, end: 3.0 })).unwrap();
+    m.add_solid(&beam(l, 0.0, 0.0, 4.0, "S355")).unwrap();
+    // a steel post running past a few centimetres off the same end
+    let mut post = solid(l, "S355", Form::Extrusion { profile: i_section(), start: 0.0, end: 4.0 });
+    post.frame.o = v3(0.0, 0.05, 0.0);
+    m.add_solid(&post).unwrap();
+    assert_eq!(left_over(&m, &[K_AXIS]), Vec::<String>::new());
+}

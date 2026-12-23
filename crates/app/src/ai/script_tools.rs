@@ -625,6 +625,24 @@ mod tests {
         Ok(rows.map(Result::unwrap).collect())
     }
 
+    #[test]
+    fn a_recipe_built_under_a_raised_ops_limit_can_be_rerun() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.reload().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "ring");
+        let script = "part('p', extrude(profile.rect(0.2, 0.2), vec3(0, 0, 0), vec3(2, 0, 0)))";
+        let o = run.call("run_script", &json!({"title": "p", "script": script}));
+        assert!(!o.is_error, "{}", o.text);
+        crate::ai::exec::apply(&mut ed, &run.compiled()).unwrap();
+        // as `ddc run --max-ops` leaves it: the same parts, after more lines than the default allows
+        ed.model
+            .sql()
+            .execute("UPDATE recipe SET script = 'for i = 1, 300000 do\nend\n' || script", [])
+            .unwrap();
+        let id = ed.model.recipes().unwrap()[0].id;
+        rerun_item(&ed, id, &json!({}), false, None).map(|_| ()).unwrap();
+    }
+
     fn lua(script: &str) -> Result<Vec<[i64; 5]>, String> {
         walls_after("run_script", json!({"title": "wall", "script": script}))
     }
