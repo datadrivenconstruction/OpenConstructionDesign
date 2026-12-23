@@ -260,7 +260,8 @@ fn the_keyboard_folds_and_unfolds_a_panel() {
         crate::set_ui_lang(Lang::En);
         let mut a = app_in(Lang::En);
         a.prefs.browser_open = true;
-        a.prefs.browser_own = true;
+        // only the browser case needs it docked: its rows would lengthen the Tab round of the others
+        a.prefs.browser_own = id == "browser";
         a.prefs.props_open = true;
         let d = panel_fold::def(id).unwrap();
         let (ctx, mut th) = driven_ctx();
@@ -362,7 +363,8 @@ fn a_new_profile_opens_the_browser_strip_by_mouse_and_keyboard() {
             let p = settle(&mut a, &ctx, &mut th);
             let chev = panel_fold::text(&a.sh.cat, d, false, None).unwrap().name;
             let name = a.sh.cat.t(d.name_key);
-            let strip = p.controls.iter().find(|c| c.role == Role::Button && c.label == name);
+            // the strip is the narrow one: a command button may carry the same name
+            let strip = p.controls.iter().find(|c| c.role == Role::Button && c.label == name && c.rect.width() <= crate::shell::fold::RAIL_W + 0.5);
             let Some(at) = strip.map(|c| c.rect.center()) else {
                 bad.push(format!("{lang:?}: no strip named {name:?}"));
                 continue;
@@ -381,7 +383,16 @@ fn a_new_profile_opens_the_browser_strip_by_mouse_and_keyboard() {
             }
             if !has_button(&settle(&mut a, &ctx, &mut th), &chev) {
                 let way = if by_key { "Enter" } else { "a click" };
-                bad.push(format!("{lang:?}: {way} on the strip did not open the browser"));
+                let seen: Vec<_> = settle(&mut a, &ctx, &mut th)
+                    .controls
+                    .iter()
+                    .filter(|c| c.label.contains(&name))
+                    .map(|c| (c.label.clone(), c.rect))
+                    .collect();
+                bad.push(format!(
+                    "{lang:?}: {way} on the strip did not open the browser; strip {at:?}, peek {:?}, named {seen:?}",
+                    a.chrome.dock.peeks()
+                ));
             }
         }
     }

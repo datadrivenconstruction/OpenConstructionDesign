@@ -403,7 +403,8 @@ impl SectionView {
             && !self.crop.dragging()
             && !self.ann.active()
             && !self.marks.active();
-        if crate::nav_scheme::pans_2d(&resp, ui, old_left) {
+        // a section with nothing to fit has no scale yet: nothing to pan or zoom by
+        if crate::nav_scheme::pans_2d(&resp, ui, old_left) && s > 0.0 {
             let d = resp.drag_delta();
             self.center = self.center - v2(d.x as f64 / s, -d.y as f64 / s);
         }
@@ -415,7 +416,7 @@ impl SectionView {
         let c0 = rect.center();
         if let Some(h) = hover {
             let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-            if scroll != 0.0 {
+            if scroll != 0.0 && s > 0.0 {
                 let before = v2(
                     self.center.x + (h.x - c0.x) as f64 / s,
                     self.center.y - (h.y - c0.y) as f64 / s,
@@ -1466,6 +1467,19 @@ mod tests {
         use egui::PointerButton::{Middle, Primary};
         crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
         let mut ed = Editor::new_in_memory().unwrap();
+        // a wall the section line crosses: the drawing has something to fit
+        let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+        let wall_type = ed.model.add_wall_type("W section", &layer).unwrap();
+        let spec = ddc_model::WallSpec {
+            a: (4.0, 0.0),
+            b: (4.0, 4.0),
+            level: ed.level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        };
+        ed.model.add_wall(&spec).unwrap();
         let sec = sec::spec_from("S", v2(0.0, 1.0), v2(10.0, 1.0), None).unwrap();
         let id = ed.model.add_view_def(&sec).unwrap();
         ed.reload().unwrap();
@@ -1475,14 +1489,16 @@ mod tests {
             frame(&mut v, &mut ed, id, &ctx, vec![]);
         }
         let (p, q) = (Pos2::new(300.0, 250.0), Pos2::new(380.0, 290.0));
+        let finite = |c: V2| c.x.is_finite() && c.y.is_finite();
+        assert!(v.scale > 0.0, "the section was not fitted");
         let c = v.center;
         drag_with(&mut v, &mut ed, id, &ctx, Primary, false, p, q);
         assert_eq!(v.center, c, "the left drag panned the drawing");
         drag_with(&mut v, &mut ed, id, &ctx, Middle, false, p, q);
-        assert!((v.center - c).len() > 0.01, "the middle drag did not pan");
+        assert!(finite(v.center) && (v.center - c).len() > 0.01, "the middle drag did not pan");
         let c = v.center;
         let seen = drag_with(&mut v, &mut ed, id, &ctx, Primary, true, p, q);
-        assert!((v.center - c).len() > 0.01, "Space + left did not pan: {seen}");
+        assert!(finite(v.center) && (v.center - c).len() > 0.01, "Space + left did not pan: {seen}");
         let moved = v.center;
         let btn = |pressed| egui::Event::PointerButton { pos: p, button: Middle, pressed, modifiers: Default::default() };
         frame(&mut v, &mut ed, id, &ctx, vec![egui::Event::PointerMoved(p)]);
@@ -1494,6 +1510,16 @@ mod tests {
             frame(&mut v, &mut ed, id, &ctx, vec![]);
         }
         assert_ne!(v.center, moved, "a double middle click did not fit the drawing");
+
+        let mut ed = Editor::new_in_memory().unwrap();
+        let id = ed.model.add_view_def(&sec::spec_from("E", v2(0.0, 1.0), v2(10.0, 1.0), None).unwrap()).unwrap();
+        ed.reload().unwrap();
+        let mut v = SectionView::default();
+        for _ in 0..3 {
+            frame(&mut v, &mut ed, id, &ctx, vec![]);
+        }
+        drag_with(&mut v, &mut ed, id, &ctx, Middle, false, p, q);
+        assert!(finite(v.center), "a drag in an empty section lost the centre: {:?}", (v.center.x, v.center.y));
     }
 
     #[test]
