@@ -10,9 +10,11 @@
 //! The standard rules (`missing_meta`, `no_symbol`, `mep_no_connector`, `literal_material`,
 //! `small_body_coarse`) run after the kernel stage as warnings; `missing_meta` is an error for text
 //! that declares `ddcf 2`.
-//! Time is checked between steps (`eval_timeout`), not by a killer thread.
+//! Between steps the counted work of the builds is checked (`eval_timeout`), the same on every
+//! machine; the clock only stops a check that hangs. No killer thread.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicU64, Ordering};
 use web_time::{Duration, Instant};
 
 use super::doc::{stmts, Stmt};
@@ -105,6 +107,9 @@ pub struct Limits {
     pub types: usize,
     /// Largest side of the body's bounding box, m.
     pub extent_m: f64,
+    /// Triangles the check may build and give to booleans (`build::charge`): it decides.
+    pub work: u64,
+    /// The check is cancelled after this long, however far it got.
     pub eval_ms: u64,
 }
 
@@ -116,7 +121,8 @@ impl Default for Limits {
             nest_depth: super::ext::MAX_NEST,
             types: 200,
             extent_m: 50.0,
-            eval_ms: 500,
+            work: 20_000_000,
+            eval_ms: 30_000,
         }
     }
 }
@@ -124,6 +130,8 @@ impl Default for Limits {
 struct Run<'a> {
     lim: &'a Limits,
     start: Instant,
+    /// `build::spent` when the check began.
+    spent: u64,
     findings: Vec<Finding>,
     stats: Stats,
     st: Vec<Stmt>,
@@ -173,18 +181,23 @@ impl Run<'_> {
         self.findings.iter().any(|f| f.severity == Severity::Error)
     }
 
+    /// Too much work, or cancelled by the clock.
     fn timed_out(&mut self) -> bool {
-        if self.start.elapsed() > Duration::from_millis(self.lim.eval_ms) {
-            self.err(finding(
-                "eval_timeout",
-                Severity::Error,
-                vec![],
-                format!("checking took longer than {} ms", self.lim.eval_ms),
-                "Simplify the definition: fewer bodies, types or nested families.",
-            ));
-            return true;
-        }
-        false
+        let msg = if super::build::spent() - self.spent > self.lim.work {
+            format!("checking builds more than {} triangles", self.lim.work)
+        } else if self.start.elapsed() > Duration::from_millis(self.lim.eval_ms) {
+            format!("checking was stopped after {} ms", self.lim.eval_ms)
+        } else {
+            return false;
+        };
+        self.err(finding(
+            "eval_timeout",
+            Severity::Error,
+            vec![],
+            msg,
+            "Simplify the definition: fewer bodies, types or nested families.",
+        ));
+        true
     }
 
     /// Operator lines (1-based) by head and name; a name equal to the head means an unnamed operator.
@@ -288,6 +301,7 @@ pub fn validate(text: &str, lim: &Limits) -> Report {
     let mut run = Run {
         lim,
         start: Instant::now(),
+        spent: super::build::spent(),
         findings: vec![],
         stats: Stats {
             lines: text.lines().count(),
@@ -406,8 +420,8 @@ fn pipeline(run: &mut Run, text: &str) {
     let lease = crate::pool::lease_for(targets.len(), usize::MAX);
     let checked = check_types(&f, &targets, deadline, lease.count());
     drop(lease);
-    // as a loop checking the time before each type: only a type left unbuilt is a timeout
-    if checked.iter().any(Option::is_none) && run.timed_out() {
+    // a type left unbuilt is the clock's; the work of the built ones is all counted by now
+    if (checked.iter().any(Option::is_none) || super::build::spent() - run.spent > lim.work) && run.timed_out() {
         return;
     }
     for ((name, _), res) in targets.iter().zip(checked) {
@@ -554,9 +568,17 @@ pub(crate) fn check_types(
     extra: usize,
 ) -> Vec<TypeCheck> {
     let grove = super::plant::Grove::current();
-    crate::pool::each(targets, extra, |(_, vals)| {
-        (Instant::now() <= deadline).then(|| grove.within(|| check_type(f, vals)))
-    })
+    let work = AtomicU64::new(0);
+    let out = crate::pool::each(targets, extra, |(_, vals)| {
+        let before = super::build::spent();
+        let got = (Instant::now() <= deadline).then(|| grove.within(|| check_type(f, vals)));
+        work.fetch_add(super::build::spent() - before, Ordering::Relaxed);
+        super::build::rewind(before);
+        got
+    });
+    // the workers' work counts on the calling thread
+    super::build::charge(work.into_inner());
+    out
 }
 
 /// Smallest body size (m) shown at the coarse and the medium level (families_standard 4.3).
