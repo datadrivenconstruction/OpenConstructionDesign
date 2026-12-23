@@ -57,6 +57,7 @@ mod lifecycle;
 mod mcp_core;
 mod mcp_info;
 mod mcp_ops;
+mod odd_sizes;
 #[doc(hidden)]
 pub mod pure_exec;
 mod merge_card;
@@ -91,6 +92,7 @@ pub fn apply_note(proposers: &[String]) -> Option<String> {
 
 pub use agent_draft::{ops_of, queued_note, AgentDraftView, AgentOp};
 pub use mcp_core::{ACTOR_PREFIX, AWAITING_APPLY, AWAITING_CARD_SAVE, POLICY_KEY};
+pub(crate) use odd_sizes::odd_sizes;
 pub use mcp_ops::{
     join_runner, DryRun, EnvelopeRunner, Proposal, ProposalCard, ProposalState, Proposals, Rejection,
 };
