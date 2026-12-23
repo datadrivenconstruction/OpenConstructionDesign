@@ -448,6 +448,62 @@ fn areas_json(p: &GProject, gfa: f64) -> J {
     })
 }
 
+/// Gross floor area above this many times the rooms asked is told to the person.
+const OVERSIZE: f64 = 1.4;
+/// A door this wide lets a car through, m.
+const VEHICLE: f64 = 2.2;
+
+/// What the build does not do of what a home brief asks for, or does without being asked.
+fn not_met(s: &ProjectSpec, p: &GProject, gfa: f64) -> Vec<String> {
+    use super::RoomKind::{Corridor, Hall, Living, Parking, Stair};
+    let mut out = vec![];
+    if s.typology != super::Typology::House {
+        return out;
+    }
+    let rooms = || p.storeys.iter().flat_map(|t| t.rooms.iter().zip(&t.layout.rooms));
+    let asked: f64 = rooms().filter_map(|(r, _)| r.asked).sum();
+    if asked > 0.0 && gfa > asked * OVERSIZE {
+        out.push(format!("size: rooms of {asked:.0} m2 asked, floor plates of {gfa:.0} m2 built"));
+    }
+    let extra: Vec<&str> = rooms()
+        .filter(|(r, _)| r.asked.is_none() && !matches!(r.kind, Corridor | Hall | Stair))
+        .map(|(_, g)| g.name.as_str())
+        .collect();
+    if !extra.is_empty() {
+        out.push(format!("rooms built that the brief did not ask for: {}", extra.join(", ")));
+    }
+    let Some(ground) = p.storeys.first() else { return out };
+    let l = &ground.layout;
+    // whether a door or window of the ground floor lies on the outline of the room
+    let on = |room: &crate::GRoom, door: bool, width: f64, side: Option<f64>| {
+        l.openings.iter().filter(|o| o.door == door && o.width >= width).any(|o| {
+            let Some(w) = l.walls.get(o.wall) else { return false };
+            let d = (w.b.0 - w.a.0, w.b.1 - w.a.1);
+            let t = (o.along + o.width / 2.0) / d.0.hypot(d.1).max(1e-9);
+            let m = (w.a.0 + d.0 * t, w.a.1 + d.1 * t);
+            let n = room.polygon.len();
+            side.is_none_or(|y| (m.1 - y).abs() < 0.3)
+                && (0..n).any(|i| {
+                    let (a, b) = (room.polygon[i], room.polygon[(i + 1) % n]);
+                    let e = (b.0 - a.0, b.1 - a.1);
+                    let u = (((m.0 - a.0) * e.0 + (m.1 - a.1) * e.1) / (e.0 * e.0 + e.1 * e.1).max(1e-12)).clamp(0.0, 1.0);
+                    (m.0 - a.0 - e.0 * u).hypot(m.1 - a.1 - e.1 * u) < 0.3
+                })
+        })
+    };
+    let south = s.features.iter().any(|f| f.contains("south"));
+    for (r, g) in ground.rooms.iter().zip(&l.rooms) {
+        if r.kind == Parking && !on(g, true, VEHICLE, None) {
+            out.push(format!("{}: no vehicle door is built", g.name));
+        }
+        let low = g.polygon.iter().map(|q| q.1).fold(f64::INFINITY, f64::min);
+        if south && r.kind == Living && !on(g, false, 0.0, Some(low)) {
+            out.push(format!("{}: no window faces south", g.name));
+        }
+    }
+    out
+}
+
 pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
     let (mut met, mut approx, mut missing, mut conflict, mut unsupported) =
         (vec![], vec![], vec![], vec![], vec![]);
@@ -552,6 +608,12 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
     }
     if !s.notes.is_empty() {
         report["notes"] = json!(s.notes);
+    }
+    let short = not_met(s, p, gfa);
+    if !short.is_empty() {
+        report["not_met"] = json!(short);
+        let next = report["next"].as_str().unwrap_or_default();
+        report["next"] = json!(format!("{next}; tell the person every line of not_met, the build does not do it"));
     }
     let repair = (!settled).then_some(patch);
     if let Some(r) = &repair {
