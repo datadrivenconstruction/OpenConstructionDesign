@@ -1330,4 +1330,23 @@ mod tests {
         let td = take_down(&m, &Loads::default());
         assert_eq!(td.bases().len(), 4);
     }
+
+    #[test]
+    fn each_column_of_a_regular_grid_takes_its_own_share_of_the_floor() {
+        for (bay, nx, ny) in [(6.0, 10, 5), (7.0, 9, 5)] {
+            let at: Vec<(f64, f64)> = (0..=nx).flat_map(|i| (0..=ny).map(move |j| (bay * i as f64, bay * j as f64))).collect();
+            let (w, h) = (bay * nx as f64, bay * ny as f64);
+            let (td, kn) = plate(&at, &[], vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)], vec![]);
+            all_of_it(&td, kn);
+            // half a bay at an outer column, a whole one inside
+            let side = |v: f64, end: f64| if v < 0.1 || v > end - 0.1 { bay / 2.0 } else { bay };
+            let (mut low, mut high) = (0.0_f64, 0.0_f64);
+            for p in at {
+                let want = kn * side(p.0, w) * side(p.1, h) / (w * h);
+                let off = 100.0 * (on_column(&td, p) / want - 1.0);
+                (low, high) = (low.min(off), high.max(off));
+            }
+            assert!(low > -2.5 && high < 2.5, "{bay} m bays: columns off their share by {low:.1} to {high:.1} %");
+        }
+    }
 }
