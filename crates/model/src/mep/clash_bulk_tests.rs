@@ -342,8 +342,7 @@ fn riser_into_a_duct_by_a_wall() -> (Model, i64) {
     let wt = m
         .add_wall_type("W200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
         .unwrap();
-    // clear of the elbow at the riser, which reaches 0.4 m and would be a second clash
-    let wall = WallSpec { a: (0.55, -2.0), b: (0.55, 2.0), level: l, base_offset: 0.0, height: 3.2, wall_type: wt, offset0: None };
+    let wall = WallSpec { a: (0.37, -2.0), b: (0.37, 2.0), level: l, base_offset: 0.0, height: 3.2, wall_type: wt, offset0: None };
     m.add_wall(&wall).unwrap();
     let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
     let mut add = |pts: Vec<(f64, f64, f64)>| {
@@ -371,10 +370,18 @@ fn riser_into_a_duct_by_a_wall() -> (Model, i64) {
     (m, duct)
 }
 
+/// The wall cuts the elbow at the riser (reported on the riser) and the duct after it.
+fn duct_by_the_wall(m: &Model, duct: i64) -> ClashItem {
+    let p = ClashParams { a: ClashSide::cats(&["duct"]), b: ClashSide::cats(&["wall"]), ..Default::default() };
+    let h = m.clash_find(&p).unwrap();
+    assert_eq!(h.len(), 2, "{h:?}");
+    super::item_of(h.iter().find(|h| h.a.1 == duct).unwrap())
+}
+
 #[test]
 fn a_jog_whose_route_cannot_be_built_is_refused_and_nothing_is_stored() {
     let (mut m, duct) = riser_into_a_duct_by_a_wall();
-    let item = one_crossing(&m, "duct", "wall");
+    let item = duct_by_the_wall(&m, duct);
     let fix = m.clash_fix_reroute(&item, true, 0.05).unwrap();
     let (points, top) = (m.mep_run(duct).unwrap().points, m.op_top().unwrap());
     let e = m.apply_clash_fix(&fix).unwrap_err().to_string();
@@ -384,8 +391,8 @@ fn a_jog_whose_route_cannot_be_built_is_refused_and_nothing_is_stored() {
     // the bulk fix of the group counts it as skipped, with the reason
     let key = m.clash_group_key(&item.a, &item.b).unwrap();
     let r = m.clash_bulk_preview(&key, BulkMode::Jog, 0.05).unwrap();
-    assert_eq!((r.found, r.fixed), (1, 0), "{r:?}");
-    assert!(r.skipped[0].2.contains("cannot be built"), "{r:?}");
+    assert_eq!((r.found, r.fixed), (2, 0), "{r:?}");
+    assert!(r.skipped.iter().any(|s| s.2.contains("cannot be built")), "{r:?}");
     assert!(m.clash_bulk_apply(&key, BulkMode::Jog, 0.05).is_err());
     assert_eq!(m.mep_run(duct).unwrap().points, points);
 }
@@ -393,7 +400,7 @@ fn a_jog_whose_route_cannot_be_built_is_refused_and_nothing_is_stored() {
 #[test]
 fn a_stored_route_that_cannot_be_built_is_reported_by_the_clash_check() {
     let (mut m, duct) = riser_into_a_duct_by_a_wall();
-    let item = one_crossing(&m, "duct", "wall");
+    let item = duct_by_the_wall(&m, duct);
     let ClashFix::Reroute { spec, .. } = m.clash_fix_reroute(&item, true, 0.05).unwrap() else { panic!() };
     // as a file saved by an earlier release holds it
     m.update_mep_run(duct, &spec).unwrap();
