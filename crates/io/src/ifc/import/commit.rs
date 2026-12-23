@@ -742,8 +742,12 @@ fn add_materials(db: &Connection, snaps: &mut Snapshots, pl: &Plan) -> Result<()
 
 /// The `ext_ref` key of every plan element. It is the GlobalId, unless the id is repeated in
 /// this file or was at an earlier import: then `g~named~placed~shape`. An element that cannot
-/// be told apart for certain is new (and reported), never joined to another one's row.
-fn link_keys(elems: &[PElem], linked: &HashMap<String, (String, i64)>) -> (Vec<String>, Vec<String>) {
+/// be told apart for certain is new (and reported), never joined to another one's row; the
+/// third value is the earlier links it might have been, which therefore stay.
+fn link_keys(
+    elems: &[PElem],
+    linked: &HashMap<String, (String, i64)>,
+) -> (Vec<String>, Vec<String>, HashSet<String>) {
     let mut owners: HashMap<&str, HashSet<u32>> = HashMap::new();
     for e in elems.iter().filter(|e| !e.guid.is_empty()) {
         if let Some(m) = e.mark {
@@ -808,30 +812,8 @@ fn link_keys(elems: &[PElem], linked: &HashMap<String, (String, i64)>) -> (Vec<S
             _ => true,
         }
     });
-    // the plain id: an earlier import knew one owner, or (older projects) wrote the link of
-    // the last twin over the others
-    let mut plain: HashMap<&str, Vec<(usize, u32)>> = HashMap::new();
-    for &(i, m) in &todo {
-        let g = elems[i].guid.as_str();
-        if linked.get(g).is_some_and(|(kind, _)| kind.as_str() == elems[i].kind) {
-            plain.entry(g).or_default().push((i, m.id));
-        }
-    }
-    let mut guessed = 0;
-    let mut won: HashSet<usize> = HashSet::new();
-    for (g, c) in plain {
-        if c.len() > 1 && twins_before.contains(g) {
-            continue;
-        }
-        if let Some(&(i, id)) = c.last() {
-            guessed += usize::from(c.len() > 1);
-            taken.insert(g.to_string(), id);
-            keys[i] = g.to_string();
-            won.insert(i);
-        }
-    }
-    todo.retain(|(i, _)| !won.contains(i));
     let mut unmatched = 0;
+    let mut unsure: HashSet<&str> = HashSet::new();
     let mut next: HashMap<String, u32> = HashMap::new();
     let mut given: HashMap<(String, u32), String> = HashMap::new();
     for (i, m) in todo {
@@ -848,9 +830,10 @@ fn link_keys(elems: &[PElem], linked: &HashMap<String, (String, i64)>) -> (Vec<S
                 }
             }
             taken.insert(k.clone(), m.id);
-            unmatched += usize::from(
-                !linked.contains_key(&k) && (linked.contains_key(g) || twins_before.contains(g)),
-            );
+            if !linked.contains_key(&k) && (linked.contains_key(g) || twins_before.contains(g)) {
+                unmatched += 1;
+                unsure.insert(g);
+            }
             k
         });
         keys[i] = k.clone();
@@ -861,12 +844,12 @@ fn link_keys(elems: &[PElem], linked: &HashMap<String, (String, i64)>) -> (Vec<S
             "repeated GlobalId: {unmatched} element(s) could not be matched to the earlier import; they are added as new, the earlier ones are kept"
         ));
     }
-    if guessed > 0 {
-        notes.push(format!(
-            "repeated GlobalId: {guessed} earlier link(s) went to the last element carrying the id; check what was edited there"
-        ));
-    }
-    (keys, notes)
+    let held = linked
+        .keys()
+        .filter(|k| !taken.contains_key(k.as_str()) && unsure.contains(k.split('~').next().unwrap_or_default()))
+        .cloned()
+        .collect();
+    (keys, notes, held)
 }
 
 /// Writes the plan; returns the link outcome. Linked rows are merged with the last import of the
@@ -906,7 +889,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     let merge = Merge::new(&source, policy);
-    let (keys, notes) = link_keys(&pl.elems, &linked);
+    let (keys, notes, held) = link_keys(&pl.elems, &linked);
     let mut lk = Linker {
         db,
         snaps,
@@ -921,7 +904,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         linked,
         parts: pl.elems.iter().map(|e| ((e.kind, e.index), e.parts.as_slice())).collect(),
         guids: pl.elems.iter().map(|e| e.guid.as_str()).collect(),
-        seen: HashSet::new(),
+        seen: held,
         sync: Outcome { warnings: notes, ..Default::default() },
         pending: None,
         merge,
@@ -1852,9 +1835,9 @@ mod link_key_tests {
     fn many_exact_copies_of_one_id_are_keyed_in_linear_time() {
         let elems: Vec<PElem> = (0..20_000).map(|n| wall(n, n as u32 + 1)).collect();
         let start = std::time::Instant::now();
-        let (first, _) = link_keys(&elems, &HashMap::new());
+        let (first, ..) = link_keys(&elems, &HashMap::new());
         let linked = first.iter().map(|k| (k.clone(), ("wall".to_string(), 1))).collect();
-        let (again, notes) = link_keys(&elems, &linked);
+        let (again, notes, _) = link_keys(&elems, &linked);
         assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
         assert_eq!(first, again);
         assert!(notes.is_empty(), "{notes:?}");
