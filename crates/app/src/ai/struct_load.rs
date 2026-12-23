@@ -825,7 +825,7 @@ fn continuity(units: &[Unit]) -> Vec<Vec<Tie>> {
             if beam(i) {
                 for o in &u.on {
                     let Some((at, before, after)) = beside(u, o.0) else { continue };
-                    let (Some(far), None) | (None, Some(far)) = (before, after) else { continue };
+                    let ((Some(far), None) | (None, Some(far))) = (before, after) else { continue };
                     let Some(other) = goes_on(i, o.0, o.1) else { continue };
                     v.push(Tie { at, far, other });
                 }
