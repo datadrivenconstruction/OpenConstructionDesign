@@ -109,6 +109,11 @@ fn bench(live: &Live, only: &[String]) -> Run {
     Run { lines, rows, head, refused }
 }
 
+/// Nothing ran and the cap is not why: the head already says so when it is.
+fn names_no_key(lines: &[J], head: &str) -> bool {
+    lines.is_empty() && !head.contains("stopped at cap")
+}
+
 #[test]
 fn family_bench_live() {
     let Some(live) = Live::from_env() else {
@@ -132,7 +137,7 @@ fn family_bench_live() {
         std::fs::write(p, text).expect("write FAMBENCH_SUMMARY");
     }
     assert!(refused.is_none(), "FAMBENCH: {}", refused.unwrap_or_default());
-    assert!(!lines.is_empty(), "no request ran: UQ_ONLY names no key of the bench");
+    assert!(!names_no_key(&lines, &head), "no request ran: UQ_ONLY names no key of the bench");
 }
 
 #[test]
@@ -170,5 +175,6 @@ fn family_bench_reports_the_cap_and_scores_nothing_it_did_not_run() {
     let run = bench(&live, &only);
     assert!(run.lines.is_empty() && run.refused.is_none(), "{}", run.head);
     assert!(run.head.contains("STOPPED stopped at cap, 0 of 3 tasks done"), "{}", run.head);
+    assert!(!names_no_key(&run.lines, &run.head), "{}", run.head);
     assert_eq!(fake.requests().len(), 0);
 }

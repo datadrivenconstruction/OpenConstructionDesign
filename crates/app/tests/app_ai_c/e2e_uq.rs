@@ -538,6 +538,7 @@ impl Live {
             last: Mutex::new(Default::default()),
             prices: self.prices,
             cap: self.cap,
+            speaks: self.speaks(),
             spent: self.spent.clone(),
             estimated: self.estimated.clone(),
         })
@@ -555,6 +556,7 @@ struct Recorder {
     last: Mutex<(String, String)>,
     prices: Option<[f64; 3]>,
     cap: f64,
+    speaks: bool,
     spent: Arc<AtomicU64>,
     estimated: Arc<AtomicU64>,
 }
@@ -584,7 +586,12 @@ fn input_upper(req: &ChatRequest<'_>) -> u64 {
     bytes as u64 / 3 + images * 2000
 }
 
-/// Whether the provider may have billed an answer that ended in `e`.
+/// The dearest a request can cost: every input token written to the cache, and a full answer.
+fn reserve(prices: Option<[f64; 3]>, input: u64, output: u64) -> f64 {
+    call_cost(prices, [input, 0, input, output])
+}
+
+/// Whether the provider may have billed an answer that ended in `e`, its request having left.
 fn may_be_billed(e: &ProviderError) -> bool {
     match e {
         ProviderError::Cancelled | ProviderError::Network(_) | ProviderError::Protocol(_) => true,
@@ -624,7 +631,7 @@ impl Provider for Recorder {
     fn stream(&self, req: &ChatRequest<'_>, sink: &mut dyn FnMut(StreamEvent) -> Flow) -> Result<(), ProviderError> {
         // the dearest this call can get: all of its input and a full answer
         let (sent, longest) = (input_upper(req), u64::from(req.max_output_tokens));
-        let worst = call_cost(self.prices, [sent, 0, 0, longest]);
+        let worst = reserve(self.prices, sent, longest);
         if self.spent.load(Relaxed) as f64 / 1e6 + worst > self.cap {
             self.tokens.lock().unwrap().unanswered = Some(("cap", AT_CAP));
             return Err(ProviderError::Blocked(AT_CAP.into()));
@@ -633,12 +640,15 @@ impl Provider for Recorder {
         self.tokens.lock().unwrap().requests += 1;
         *self.last.lock().unwrap() = Default::default();
         let mut used = [0u64; 4];
+        // set once the connection stands and the body leaves: before that nothing is billed
+        let mut left = false;
         let r = self.inner.stream(req, &mut |e| {
             match &e {
                 StreamEvent::TextDelta(t) => self.last.lock().unwrap().0.push_str(t),
                 StreamEvent::Finish(f) => self.last.lock().unwrap().1 = format!("{f:?}"),
                 _ => {}
             }
+            left |= matches!(e, StreamEvent::Sent(_));
             if let StreamEvent::Usage(u) = &e {
                 let one = [u.input_tokens, u.cache_read_tokens, u.cache_write_tokens, u.output_tokens];
                 used = std::array::from_fn(|i| used[i] + one[i]);
@@ -646,15 +656,18 @@ impl Provider for Recorder {
             }
             sink(e)
         });
-        if r.as_ref().err().is_some_and(may_be_billed) {
+        if left && r.as_ref().err().is_some_and(may_be_billed) {
             // no full usage came: the whole request and a full answer are counted
-            self.book([sent.saturating_sub(used[0]), 0, 0, longest.saturating_sub(used[3])]);
+            let rest = sent.saturating_sub(used[0]);
+            self.book([rest, 0, rest, longest.saturating_sub(used[3])]);
             self.estimated.fetch_add(1, Relaxed);
         }
         // a retry that is answered clears an earlier failure; our own stop of an answer
         // (time, size, cancel) is the task's failure, not a request without an answer
         self.tokens.lock().unwrap().unanswered = r.as_ref().err().filter(|e| !matches!(e, ProviderError::Cancelled)).map(|e| {
-            eprintln!("UQ provider error: {e}");
+            if self.speaks {
+                eprintln!("UQ provider error: {e}");
+            }
             let account = matches!(e, ProviderError::Auth | ProviderError::NoCredit(_) | ProviderError::KeyLimit(_));
             let what = if account { "the account was refused" } else { "a request failed" };
             (what, &*Box::leak(e.to_string().into_boxed_str()))
@@ -1740,4 +1753,32 @@ fn uq_bench_stops_cleanly_at_the_cap_in_the_middle_of_a_task() {
 fn uq_bench_testing_itself_keeps_out_of_the_ci_summary() {
     let live = Live::fake(ScriptedProvider::new(vec![]), None, f64::INFINITY);
     assert!(!live.speaks());
+}
+
+/// A machine with no way to the provider: the request never leaves.
+struct Offline;
+
+impl Provider for Offline {
+    fn stream(&self, _: &ChatRequest<'_>, _: &mut dyn FnMut(StreamEvent) -> Flow) -> Result<(), ProviderError> {
+        Err(ProviderError::Network("dns lookup failed".into()))
+    }
+
+    fn list_models(&self) -> Result<Vec<String>, ProviderError> {
+        Ok(vec![])
+    }
+}
+
+#[test]
+fn uq_bench_books_nothing_for_a_request_that_never_left() {
+    let live = Live::fake(Arc::new(Offline), TEST_PRICES, f64::INFINITY);
+    let path = temp_file("uq_offline.jsonl");
+    let _ = std::fs::remove_file(&path);
+    let end = catch_unwind(AssertUnwindSafe(|| real_bench(&live, 0, "test", &first_ids(1), path.clone())));
+    assert!(end.is_err(), "no answer is a red run");
+    assert_eq!((live.spent(), live.estimated.load(Relaxed)), (0.0, 0));
+}
+
+#[test]
+fn uq_bench_reserves_the_cache_write_surcharge() {
+    assert_eq!(reserve(Some([4.0, 0.0, 0.1]), 1_000_000, 0), 5.0);
 }
