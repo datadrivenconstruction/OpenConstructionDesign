@@ -163,10 +163,11 @@ fn overlap(a: Rect, b: Rect) -> f32 {
 }
 
 /// A place for each label, in order of importance: beyond its arrow end and outside the body,
-/// never on an earlier label or an arrow while another place exists. `at`: (end, outward, size).
-pub fn place(at: &[(Pos2, Vec2, Vec2)], body: Rect, arrows: &[[Pos2; 2]], clip: Rect) -> Vec<Rect> {
-    let _ = (body, arrows, clip, overlap as fn(_, _) -> _, crosses as fn(_, _) -> _);
-    at.iter().map(|a| Rect::from_center_size(a.0, a.2)).collect()
+/// clear of arrows while it can be, never on an earlier label or a grip. `at`: (end, outward,
+/// size). `None`: the view has no free room for it.
+pub fn place(at: &[(Pos2, Vec2, Vec2)], body: Rect, arrows: &[[Pos2; 2]], grips: &[Rect], clip: Rect) -> Vec<Option<Rect>> {
+    let _ = (body, arrows, grips, clip, overlap as fn(_, _) -> _, crosses as fn(_, _) -> _);
+    at.iter().map(|a| Some(Rect::from_center_size(a.0, a.2))).collect()
 }
 
 #[cfg(test)]
@@ -182,7 +183,7 @@ mod tests {
         let arrows: Vec<[Pos2; 2]> = tips.iter().map(|t| [centre, *t]).collect();
         let at: Vec<(Pos2, Vec2, Vec2)> = tips.iter().map(|t| (*t, *t - centre, vec2(110.0, 18.0))).collect();
         let clip = Rect::from_min_max(pos2(0.0, 0.0), pos2(800.0, 600.0));
-        let got = place(&at, body, &arrows, clip);
+        let got: Vec<Rect> = place(&at, body, &arrows, &[], clip).into_iter().flatten().collect();
         for (i, r) in got.iter().enumerate() {
             assert!(!r.intersects(body), "{i} {r:?}");
             assert!(clip.contains_rect(*r));
@@ -190,6 +191,25 @@ mod tests {
             assert!(!arrows.iter().any(|a| crosses(*r, *a)));
         }
         assert_eq!(got.len(), 3);
+    }
+
+    #[test]
+    fn three_labels_and_a_note_of_a_small_body_stay_apart_from_right_to_left() {
+        // mirrored: ends point left from a body at the right edge of a narrow view
+        let clip = Rect::from_min_max(pos2(0.0, 0.0), pos2(420.0, 300.0));
+        let body = Rect::from_min_max(pos2(370.0, 130.0), pos2(410.0, 170.0));
+        let tips = [pos2(372.0, 150.0), pos2(380.0, 158.0), pos2(390.0, 132.0)];
+        let grips: Vec<Rect> = tips.iter().map(|t| Rect::from_center_size(*t, vec2(18.0, 18.0))).collect();
+        let arrows: Vec<[Pos2; 2]> = tips.iter().map(|t| [body.center(), *t]).collect();
+        let mut at: Vec<(Pos2, Vec2, Vec2)> = tips.iter().map(|t| (*t, *t - body.center(), vec2(150.0, 48.0))).collect();
+        at.push((tips[0], vec2(-1.0, 0.0), vec2(220.0, 34.0)));
+        let got: Vec<Rect> = place(&at, body, &arrows, &grips, clip).into_iter().flatten().collect();
+        assert_eq!(got.len(), 4);
+        for (i, r) in got.iter().enumerate() {
+            assert!(clip.contains_rect(*r), "{i} {r:?}");
+            assert!(!grips.iter().any(|g| r.intersects(*g)), "{i} on a grip: {r:?}");
+            assert!(got.iter().skip(i + 1).all(|o| !r.intersects(*o)), "{got:?}");
+        }
     }
 
     /// Time per frame of the dragged shape over the heaviest families (perf run).

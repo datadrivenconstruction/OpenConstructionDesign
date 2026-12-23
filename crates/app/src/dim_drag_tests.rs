@@ -133,3 +133,15 @@ fn a_size_that_cannot_be_built_is_never_written() {
     let got = first.or_else(|| v.settle()).expect("a value that builds");
     assert!((got.1 - 0.12).abs() < 1e-9, "{got:?}");
 }
+
+#[test]
+fn a_body_small_on_screen_shows_one_arrow_the_nearest_to_the_pointer() {
+    let mut v = View::of("family S\ncategory generic\nparam W length type 200mm\nparam H length type 200mm\nextrude B rect(0mm, 0mm, W, 100mm) z(0mm, H)\n");
+    assert_eq!(v.dims.handles.len(), 2);
+    assert_eq!(v.dims.hits.len(), 1);
+    for h in v.dims.handles.clone() {
+        let at = project(h.moving).unwrap().0;
+        v.frame(vec![Event::PointerMoved(at)]);
+        assert!(v.dims.hits.len() == 1 && v.dims.hits[0].center().distance(at) < 0.5, "{}", h.param);
+    }
+}
