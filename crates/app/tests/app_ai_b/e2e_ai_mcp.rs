@@ -1458,3 +1458,21 @@ fn a_long_batch_shows_its_progress_on_the_card() {
     }
     panic!("the card stood still while each batch ran: {sizes:?}");
 }
+
+/// Timing probe: the wall-clock time of each of 200 calls, always reported by failing.
+#[test]
+fn zz_probe_two_hundred_calls_by_the_clock() {
+    let mut r = Rig::new();
+    let mut us: Vec<u128> = Vec::new();
+    for i in 0..200u32 {
+        // stay below the rate limit, outside the measured time
+        r.idle(30);
+        let began = Instant::now();
+        let (reply, is_error) = r.call("create_elements", new_wall(f64::from(i) + 1.0));
+        us.push(began.elapsed().as_micros());
+        assert!(!is_error, "call {i}: {reply}");
+    }
+    let means: Vec<u128> = us.chunks(20).map(|c| c.iter().sum::<u128>() / c.len() as u128).collect();
+    let total = us.iter().sum::<u128>() / 1000;
+    panic!("PROBE total {total} ms, mean us per 20 calls {means:?}, slowest {} us", us.iter().max().unwrap());
+}
