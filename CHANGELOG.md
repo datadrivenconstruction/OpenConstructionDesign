@@ -5,6 +5,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.1
 
+### Projects from earlier versions
+
+- The stored quantities of a project from an earlier version are checked in the background, old ones are marked, and undoing a recalculation brings them back. If you edit a project from an earlier version in the first moments after opening it, while its figures are still being checked, undo may not bring back the earlier figures of the storey you edited.
+
 ### Walls
 
 - A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
