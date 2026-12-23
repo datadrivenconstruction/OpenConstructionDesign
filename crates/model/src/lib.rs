@@ -449,7 +449,7 @@ pub use topics::{
     SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
 };
 pub use floor_loads::{ClipLoad, Gravity, GravityLoad, GravityPart, GravityShape, LoadSync};
-pub use load_entry::{LoadPlace, LoadRow, LoadSet, LoadSetDone};
+pub use load_entry::{load_key, LoadFilters, LoadPlace, LoadRow, LoadSet, LoadSetDone};
 pub use ai_audit::{set_audit_scrubber, AuditEntry, CHAT_ROWS};
 pub use calc_weight::{RunNote, SlabWeight};
 pub use calc_store::{

@@ -1485,6 +1485,7 @@ fn set_loads() -> Schema {
         ("to", opt(num())),
         ("at", opt(desc("point: metres from the start", num()))),
         ("assumption", opt(desc("Only for a value you assume yourself: what it rests on, truthfully", str_max(200)))),
+        ("add_on_top", opt(desc("set: write also where a filter load of the same case already acts; only when the person wants both", bool_()))),
     ])
 }
 

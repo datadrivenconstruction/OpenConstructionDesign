@@ -203,6 +203,8 @@ fn modal_runs_go_out_of_date_when_element_loads_are_set_changed_or_deleted() {
         value: 2000.0,
         src: "manual".into(),
         why: None,
+        add: false,
+        filters: vec![],
     };
     let none = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}")).hash;
     m.set_loads(&set).expect("set");

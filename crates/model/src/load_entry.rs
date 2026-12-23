@@ -40,6 +40,15 @@ impl LoadPlace {
     }
 }
 
+/// What each `filter:<query>` load target of the project resolves to: (query, element keys). The
+/// query language lives above the model, so the caller resolves it.
+pub type LoadFilters = Vec<(String, Result<Vec<String>, String>)>;
+
+/// The key a load names an element of `table` by.
+pub fn load_key(table: &str, id: i64) -> Option<String> {
+    prefix(table).map(|p| format!("{p}{id}"))
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct LoadSet {
     /// (table, id): slab, wall, beam, col, brace.
@@ -52,10 +61,15 @@ pub struct LoadSet {
     pub value: f64,
     pub src: String,
     pub why: Option<String>,
+    /// Write on top of a filter load of the same case that already acts on the element.
+    pub add: bool,
+    pub filters: LoadFilters,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LoadSetDone {
+    /// (table, id, reason): not written because a filter load already acts there.
+    pub held: Vec<(String, i64, String)>,
     pub changed: usize,
     pub same: usize,
     /// (table, id, reason); when not empty nothing was written.
@@ -76,6 +90,8 @@ pub struct LoadRow {
     pub why: Option<String>,
     /// Total force on this element, N.
     pub force: f64,
+    /// The query of the filter load this comes from; `set_loads` and `delete_loads` leave it.
+    pub filter: Option<String>,
 }
 
 fn invalid<T>(why: &str) -> Result<T, Error> {
@@ -257,6 +273,23 @@ impl Model {
             None => vec![],
         };
         let value = stored_value(set.place, v);
+        // filter loads of this case and kind: entering the same case again would double them
+        let filtered: Vec<LoadRow> = self
+            .load_rows_with(Some(&targets), &set.filters)?
+            .into_iter()
+            .filter(|r| r.filter.is_some() && r.kind == kind && r.case.eq_ignore_ascii_case(name))
+            .collect();
+        let unresolved: Vec<String> = match case {
+            Some(c) => self
+                .loads(None)?
+                .iter()
+                .filter(|l| l.lcase == c && l.kind == kind)
+                .filter_map(|l| l.target.strip_prefix("filter:"))
+                .filter(|q| !set.filters.iter().any(|f| f.0 == *q && f.1.is_ok()))
+                .map(str::to_string)
+                .collect(),
+            None => vec![],
+        };
         // (key, loads to drop or cut off the key)
         let mut write: Vec<(String, Vec<i64>)> = vec![];
         for (table, id) in &targets {
@@ -273,6 +306,24 @@ impl Model {
             if matches!(old.as_slice(), [l] if l.2 == value && l.3 == set.src && l.4 == set.why) {
                 done.same += 1;
                 continue;
+            }
+            if !set.add {
+                let hit = filtered.iter().find(|r| &r.table == table && r.element == *id);
+                let held = match (hit, unresolved.first()) {
+                    (Some(r), _) => Some(format!(
+                        "load #{} from filter \"{}\" already acts in case {name}: add on top, or change that filter load",
+                        r.id,
+                        r.filter.as_deref().unwrap_or_default()
+                    )),
+                    (None, Some(q)) => Some(format!(
+                        "filter load \"{q}\" in case {name} could not be resolved and may act here: add on top, or change that filter load"
+                    )),
+                    _ => None,
+                };
+                if let Some(why) = held {
+                    done.held.push((table.clone(), *id, why));
+                    continue;
+                }
             }
             write.push((key, old.iter().map(|l| l.0).collect()));
         }
@@ -350,6 +401,15 @@ impl Model {
     /// Stored loads element by element, of `targets` or of the whole model. Elements of inactive
     /// design options are left out of a whole-model list.
     pub fn load_rows(&self, targets: Option<&[(String, i64)]>) -> Result<Vec<LoadRow>, Error> {
+        self.load_rows_with(targets, &Vec::new())
+    }
+
+    /// [`Model::load_rows`] with the filter loads on the elements their query hits.
+    pub fn load_rows_with(
+        &self,
+        targets: Option<&[(String, i64)]>,
+        filters: &LoadFilters,
+    ) -> Result<Vec<LoadRow>, Error> {
         let cases = self.load_cases()?;
         let areas = self.slab_areas()?;
         let mut out = vec![];
@@ -361,7 +421,12 @@ impl Model {
             if l.dir != "-z" || l.frame == "local" || upward {
                 continue;
             }
-            for key in keys(&l.target) {
+            let filter = l.target.strip_prefix("filter:");
+            let hit = match filter {
+                Some(q) => filters.iter().find(|f| f.0 == q).and_then(|f| f.1.clone().ok()).unwrap_or_default(),
+                None => keys(&l.target),
+            };
+            for key in hit {
                 let Some((table, element)) = ["slab", "wall", "beam", "col", "brace"]
                     .iter()
                     .find_map(|t| Some((*t, key.strip_prefix(prefix(t)?)?.parse::<i64>().ok()?)))
@@ -396,6 +461,7 @@ impl Model {
                     src: l.src.clone(),
                     why: l.why.clone(),
                     force,
+                    filter: filter.map(str::to_string),
                 });
             }
         }
@@ -447,6 +513,8 @@ mod tests {
             value,
             src: "manual".into(),
             why: None,
+            add: false,
+            filters: vec![],
         }
     }
 
@@ -520,6 +588,42 @@ mod tests {
         m.add_load(&push).unwrap();
         let walls = [("wall".to_string(), 1)];
         assert!(m.load_rows(Some(&walls)).unwrap().is_empty());
+        assert_eq!(m.delete_loads(&walls, None, None).unwrap(), 0);
+        assert_eq!(m.loads(None).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_filter_load_is_listed_and_holds_back_a_second_entry() {
+        let mut m = Model::open(":memory:").unwrap();
+        let case = m.add_load_case(&crate::LoadCase {
+            id: 0,
+            name: "G".into(),
+            category: "permanent".into(),
+            self_weight: false,
+            note: String::new(),
+            locked: false,
+            src: "manual".into(),
+        });
+        let filtered = crate::Load {
+            id: 0,
+            lcase: case.unwrap(),
+            kind: "line".into(),
+            target: "filter:category=wall".into(),
+            frame: "global".into(),
+            dir: "-z".into(),
+            value: serde_json::json!({"q1": 500.0, "x1": 0.0, "x2": 2.0}),
+            grp: None,
+            locked: false,
+            src: "manual".into(),
+            why: None,
+        };
+        m.add_load(&filtered).unwrap();
+        let filters: LoadFilters = vec![("category=wall".into(), Ok(vec!["p:wall:1".into()]))];
+        let walls = [("wall".to_string(), 1)];
+        let rows = m.load_rows_with(Some(&walls), &filters).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].filter.as_deref(), Some("category=wall"));
+        assert!((rows[0].force - 1000.0).abs() < 1e-9);
         assert_eq!(m.delete_loads(&walls, None, None).unwrap(), 0);
         assert_eq!(m.loads(None).unwrap().len(), 1);
     }

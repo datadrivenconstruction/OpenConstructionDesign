@@ -13,6 +13,7 @@ use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use super::form_cmds::{FormEdit, MassEditArgs, MassMakeArgs};
 use ddc_model::{
+    LoadFilters,
     AlignEdge, Error, FootingSpec, LineAt, MeasureAnchor, MeasureKind, MeasureSpec, Model,
     ModifyError, Reference, RoomSpec, Spacing, Target, TopoSpec, ViewKey,
 };
@@ -144,13 +145,35 @@ fn load_answer(text: String) {
     LOAD_ANSWER.with(|a| *a.borrow_mut() = Some(text));
 }
 
+/// Resolves the query of every `filter:` load target with the engine the assistant's filters use.
+pub(super) fn load_filters(ed: &crate::editor::Editor) -> LoadFilters {
+    let mut out: LoadFilters = vec![];
+    for l in ed.model.loads(None).unwrap_or_default() {
+        let Some(q) = l.target.strip_prefix("filter:") else { continue };
+        if out.iter().any(|f| f.0 == q) {
+            continue;
+        }
+        let keys = super::plan::filter_keys(ed, q)
+            .map(|keys| keys.iter().filter_map(|k| ddc_model::load_key(k.table(), k.id)).collect())
+            .map_err(|_| "the query could not be run".to_string());
+        out.push((q.to_string(), keys));
+    }
+    out
+}
+
 /// Changes the loads of `rows` and says how many, and the tonnes per load case on them.
-fn loads_step(m: &mut Model, rows: &[(String, i64)], change: &LoadChange) -> Result<(), Error> {
+fn loads_step(
+    m: &mut Model,
+    rows: &[(String, i64)],
+    change: &LoadChange,
+    filters: &LoadFilters,
+) -> Result<(), Error> {
     let none = |why: &str| Error::Invalid(format!("nothing to change: {why}"));
     let did = match change {
         LoadChange::Set(set) => {
             let mut set = (**set).clone();
             set.targets = rows.to_vec();
+            set.filters = filters.clone();
             let done = m.set_loads(&set)?;
             if !done.refused.is_empty() {
                 let list: Vec<String> =
@@ -161,10 +184,20 @@ fn loads_step(m: &mut Model, rows: &[(String, i64)], change: &LoadChange) -> Res
                     list.join(", ")
                 )));
             }
-            if done.changed == 0 {
+            let held: Vec<String> =
+                done.held.iter().take(10).map(|h| format!("{}:{} ({})", h.0, h.1, h.2)).collect();
+            let held = if done.held.is_empty() {
+                String::new()
+            } else {
+                format!("; not written on {} element(s): {}", done.held.len(), held.join(", "))
+            };
+            if done.changed == 0 && done.held.is_empty() {
                 return Err(none("every element has this load already"));
             }
-            format!("{} element load(s) set, {} already so", done.changed, done.same)
+            if done.changed == 0 {
+                return Err(Error::Invalid(format!("no load was written{held}")));
+            }
+            format!("{} element load(s) set, {} already so{held}", done.changed, done.same)
         }
         LoadChange::Delete { case, kind } => {
             let n = m.delete_loads(rows, case.as_deref(), kind.as_deref())?;
@@ -175,7 +208,13 @@ fn loads_step(m: &mut Model, rows: &[(String, i64)], change: &LoadChange) -> Res
         }
     };
     let mut per_case: Vec<(String, f64)> = vec![];
-    for r in m.load_rows(Some(rows))? {
+    let mut from: Vec<String> = vec![];
+    for r in m.load_rows_with(Some(rows), filters)? {
+        if let Some(q) = &r.filter {
+            if !from.contains(q) {
+                from.push(q.clone());
+            }
+        }
         match per_case.iter_mut().find(|c| c.0 == r.case) {
             Some(c) => c.1 += r.force,
             None => per_case.push((r.case, r.force)),
@@ -183,7 +222,11 @@ fn loads_step(m: &mut Model, rows: &[(String, i64)], change: &LoadChange) -> Res
     }
     let total: Vec<String> = per_case.iter().map(|c| format!("{} {:.2} t", c.0, c.1 / 9806.65)).collect();
     let on = if total.is_empty() { "no load".to_string() } else { total.join(", ") };
-    load_answer(format!("{did}; on these elements now: {on} (downwards)"));
+    let from = match from.is_empty() {
+        true => String::new(),
+        false => format!(", including load(s) from filter {}", from.join("; ")),
+    };
+    load_answer(format!("{did}; on these elements now: {on} (downwards{from})"));
     Ok(())
 }
 
@@ -436,7 +479,7 @@ pub enum ToolStep {
     RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
     Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
     RoomLoads { rooms: Option<Vec<i64>> },
-    Loads { rows: Vec<(String, i64)>, change: LoadChange },
+    Loads { rows: Vec<(String, i64)>, change: LoadChange, filters: LoadFilters },
     RenameView { id: i64, name: String },
     /// Each mesh with the fit it converts by.
     ConvertMeshes { items: Vec<(i64, ddc_geom::mesh_fit::Fit)>, keep: bool },
@@ -1117,8 +1160,8 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             crate::room_loads::write(m, rooms.as_deref())?;
             Ok(vec![])
         }
-        ToolStep::Loads { rows, change } => {
-            loads_step(m, rows, change)?;
+        ToolStep::Loads { rows, change, filters } => {
+            loads_step(m, rows, change, filters)?;
             Ok(vec![])
         }
         ToolStep::Draft(d) => super::draft_cmds::run(m, d),
@@ -1845,7 +1888,7 @@ pub fn compile_tool(
             let keys = resolve_change(cx, target)?;
             let rows: Vec<(String, i64)> = keys.iter().map(|k| (k.table().to_string(), k.id)).collect();
             cx.declared.extend(rows.iter().cloned());
-            ToolStep::Loads { rows, change: change.clone() }
+            ToolStep::Loads { rows, change: change.clone(), filters: load_filters(cx.ed) }
         }
         ToolAct::Stamp(e) => {
             // the same check the editor window runs; the step replays it on Apply

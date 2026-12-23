@@ -50,11 +50,7 @@ fn same_as_ui(name: &str, args: impl Fn(&Fx) -> J, ui: impl Fn(&mut Fx)) -> J {
     let mut twin = fixture();
     assert_eq!((twin.ground, twin.upper, twin.door), (fx.ground, fx.upper, fx.door));
     ui(&mut twin);
-    assert_same(
-        &dump_except(&fx.ed.model, NOT_MODEL),
-        &dump_except(&twin.ed.model, NOT_MODEL),
-        name,
-    );
+    assert_same(&dump_except(&fx.ed.model, NOT_MODEL), &dump_except(&twin.ed.model, NOT_MODEL), name);
     parsed(&results[0].0)
 }
 
@@ -72,12 +68,8 @@ fn lv(id: i64) -> String {
 #[test]
 fn flips_match_the_flip_commands() {
     for (flip, hand) in [("hand", true), ("facing", false)] {
-        let args = |f: &Fx| {
-            json!({"title": "Flip", "target": {"refs": [format!("door:{}", f.door)]}, "flip": flip})
-        };
-        same_as_ui("flip_openings", args, |t| {
-            ddc_app::grips_opening::flip(&mut t.ed.model, &[t.door], hand).unwrap()
-        });
+        let args = |f: &Fx| json!({"title": "Flip", "target": {"refs": [format!("door:{}", f.door)]}, "flip": flip});
+        same_as_ui("flip_openings", args, |t| ddc_app::grips_opening::flip(&mut t.ed.model, &[t.door], hand).unwrap());
     }
 }
 
@@ -302,26 +294,41 @@ fn refusals_are_coded_and_leave_the_model_alone() {
     let ids = fixture();
     let (ground, upper) = (lv(ids.ground), lv(ids.upper));
     let cases: Vec<(&str, J, ErrorCode, Option<&str>)> = vec![
-        ("create_level", json!({"title": "x", "name": "Upper", "elevation": 9.0}),
-            ErrorCode::InvalidArgs, Some("args.name")),
-        ("create_level", json!({"title": "x", "name": "  ", "elevation": 9.0}),
-            ErrorCode::InvalidArgs, Some("args.name")),
-        ("edit_level", json!({"title": "x", "level": upper}),
-            ErrorCode::InvalidArgs, Some("args.name")),
-        ("edit_level", json!({"title": "x", "level": upper, "elevation": 3.0}),
-            ErrorCode::NoEffect, None),
-        ("edit_level", json!({"title": "x", "level": "Nowhere", "name": "A"}),
-            ErrorCode::NotFound, None),
-        ("delete_level", json!({"title": "x", "level": "level:999"}),
-            ErrorCode::NotFound, None),
-        ("place_rooms", json!({"title": "x", "level": ground, "height": -1.0}),
-            ErrorCode::InvalidArgs, Some("args.height")),
-        ("place_rooms", json!({"title": "x", "level": upper}),
-            ErrorCode::NoEffect, None),
-        ("create_terrain", json!({"title": "x", "points": [[0.0, 0.0, 0.0], [5.0, 0.0, 1.0]]}),
-            ErrorCode::InvalidArgs, Some("args.points")),
-        ("create_terrain", json!({"title": "x", "boundary": [[0.0, 0.0], [5.0, 0.0], [5.0, 5.0]], "slope": 150.0}),
-            ErrorCode::InvalidArgs, Some("args.slope")),
+        (
+            "create_level",
+            json!({"title": "x", "name": "Upper", "elevation": 9.0}),
+            ErrorCode::InvalidArgs,
+            Some("args.name"),
+        ),
+        (
+            "create_level",
+            json!({"title": "x", "name": "  ", "elevation": 9.0}),
+            ErrorCode::InvalidArgs,
+            Some("args.name"),
+        ),
+        ("edit_level", json!({"title": "x", "level": upper}), ErrorCode::InvalidArgs, Some("args.name")),
+        ("edit_level", json!({"title": "x", "level": upper, "elevation": 3.0}), ErrorCode::NoEffect, None),
+        ("edit_level", json!({"title": "x", "level": "Nowhere", "name": "A"}), ErrorCode::NotFound, None),
+        ("delete_level", json!({"title": "x", "level": "level:999"}), ErrorCode::NotFound, None),
+        (
+            "place_rooms",
+            json!({"title": "x", "level": ground, "height": -1.0}),
+            ErrorCode::InvalidArgs,
+            Some("args.height"),
+        ),
+        ("place_rooms", json!({"title": "x", "level": upper}), ErrorCode::NoEffect, None),
+        (
+            "create_terrain",
+            json!({"title": "x", "points": [[0.0, 0.0, 0.0], [5.0, 0.0, 1.0]]}),
+            ErrorCode::InvalidArgs,
+            Some("args.points"),
+        ),
+        (
+            "create_terrain",
+            json!({"title": "x", "boundary": [[0.0, 0.0], [5.0, 0.0], [5.0, 5.0]], "slope": 150.0}),
+            ErrorCode::InvalidArgs,
+            Some("args.slope"),
+        ),
     ];
     for (name, a, code, path) in cases {
         let mut fx = fixture();
@@ -360,11 +367,7 @@ fn wrong_targets_are_refused() {
     let flip = json!({"title": "x", "target": {"refs": ["wall:1"]}, "flip": "hand"});
     let drop_upper = json!({"title": "x", "level": lv(fx.upper)});
     let drop_ground = json!({"title": "x", "level": lv(fx.ground)});
-    let calls = vec![
-        tool("flip_openings", flip),
-        tool("delete_level", drop_upper),
-        tool("delete_level", drop_ground),
-    ];
+    let calls = vec![tool("flip_openings", flip), tool("delete_level", drop_upper), tool("delete_level", drop_ground)];
     let (s, provider) = run(&mut fx.ed, calls);
     let results = tool_results(&provider);
     assert_eq!(results.len(), 3, "{results:?}");
@@ -406,12 +409,7 @@ fn column_with_a_top_level_stops_at_that_level() {
     let results = tool_results(&provider);
     assert!(!results[0].1, "{}", results[0].0);
     apply_and_check(&mut s, &mut fx.ed);
-    let id: i64 = fx
-        .ed
-        .model
-        .sql()
-        .query_row("SELECT MAX(id) FROM col", [], |r| r.get(0))
-        .unwrap();
+    let id: i64 = fx.ed.model.sql().query_row("SELECT MAX(id) FROM col", [], |r| r.get(0)).unwrap();
     let c = fx.ed.model.column(id).unwrap();
     assert_eq!(c.top_level, Some(fx.upper));
     assert_eq!(c.top_offset, 0.0, "the top level is the top");
@@ -420,10 +418,7 @@ fn column_with_a_top_level_stops_at_that_level() {
     assert!((zmax - 3.0).abs() < 1e-6, "column top {zmax} != upper level 3.0");
     fx.ed.set_level(mid);
     assert!(fx.ed.bodies.iter().all(|b| b.id != id), "3D takes it from its own level");
-    assert!(
-        fx.ed.bodies_through.iter().any(|b| b.id == id),
-        "the plan of a storey the column passes shows it"
-    );
+    assert!(fx.ed.bodies_through.iter().any(|b| b.id == id), "the plan of a storey the column passes shows it");
     fx.ed.set_level(fx.upper);
     assert!(fx.ed.bodies_through.iter().all(|b| b.id != id), "it ends at the upper level");
 }
@@ -453,7 +448,8 @@ fn planned_levels_carry_their_floors_and_columns() {
         assert!(!err, "{text}");
     }
     apply_and_check(&mut s, &mut ed);
-    let n = |t: &str| -> i64 { ed.model.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap() };
+    let n =
+        |t: &str| -> i64 { ed.model.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap() };
     assert_eq!((n("level"), n("slab"), n("col")), (6, 6, 36));
 }
 
@@ -645,4 +641,55 @@ fn one_call_loads_many_elements_and_lists_them() {
     let (_s, provider) = run(&mut fx.ed, vec![tool("list_loads", json!({}))]);
     let text = tool_results(&provider)[0].0.clone();
     assert!(text.contains("19.58") && text.contains("person"), "{text}");
+}
+
+/// A load entered on a query is listed on what the query hits and is not doubled unasked.
+#[test]
+fn a_filter_load_is_not_entered_a_second_time_unasked() {
+    let mut fx = fixture();
+    let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+    let st = fx.ed.model.add_slab_type("S 200", &[layer]).unwrap();
+    let outer = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+    let s = ddc_model::SlabSpec { level: fx.ground, slab_type: st, offset: 0.0, outer, holes: vec![] };
+    fx.ed.model.add_slab(&s).unwrap();
+    let lcase = fx
+        .ed
+        .model
+        .add_load_case(&ddc_model::LoadCase {
+            id: 0,
+            name: "Finishes".into(),
+            category: "permanent".into(),
+            self_weight: false,
+            note: String::new(),
+            locked: false,
+            src: "manual".into(),
+        })
+        .unwrap();
+    let l = ddc_model::Load {
+        id: 0,
+        lcase,
+        kind: "area".into(),
+        target: "filter:category=floor".into(),
+        frame: "global".into(),
+        dir: "-z".into(),
+        value: json!({"p": 1000.0}),
+        grp: None,
+        locked: false,
+        src: "manual".into(),
+        why: None,
+    };
+    fx.ed.model.add_load(&l).unwrap();
+    let (_s, provider) = run(&mut fx.ed, vec![tool("list_loads", json!({}))]);
+    let text = tool_results(&provider)[0].0.clone();
+    assert!(text.contains("from_filter") && text.contains("category=floor"), "{text}");
+    let args = json!({"title": "Finishes", "target": {"filter": "category=floor"}, "action": "set",
+        "kind": "area", "value": 2.0, "unit": "kN/m2", "case": "Finishes"});
+    let (_s, provider) = run(&mut fx.ed, vec![tool("set_loads", args.clone())]);
+    let (text, failed) = tool_results(&provider)[0].clone();
+    assert!(failed && text.contains("category=floor") && text.contains("add on top"), "{text}");
+    let mut more = args;
+    more["add_on_top"] = json!(true);
+    let (_s, provider) = run(&mut fx.ed, vec![tool("set_loads", more)]);
+    let (text, failed) = tool_results(&provider)[0].clone();
+    assert!(!failed && text.contains("1 element load(s) set"), "{text}");
 }

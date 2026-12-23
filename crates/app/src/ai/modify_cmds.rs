@@ -592,6 +592,8 @@ fn load_change(a: &J) -> Result<LoadChange, String> {
         value: value * to_si,
         src: if why.is_some() { "ai:assumption".into() } else { "manual".into() },
         why,
+        add: a["add_on_top"].as_bool().unwrap_or(false),
+        filters: vec![],
     })))
 }
 

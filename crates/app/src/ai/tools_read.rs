@@ -256,7 +256,8 @@ fn list_loads(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             .collect()
     });
     let case = a["case"].as_str().map(str::trim).filter(|s| !s.is_empty());
-    let rows = c.ed.model.load_rows(wanted.as_deref()).map_err(|e| e.to_string())?;
+    let filters = super::modify_plan::load_filters(&c.ed);
+    let rows = c.ed.model.load_rows_with(wanted.as_deref(), &filters).map_err(|e| e.to_string())?;
     let mut per_case: Vec<(String, f64)> = vec![];
     let mut items: Vec<J> = vec![];
     for r in rows.iter().filter(|r| case.is_none_or(|c| r.case.eq_ignore_ascii_case(c))) {
@@ -283,6 +284,9 @@ fn list_loads(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         items.push(json!({"element": format!("{cat}:{}", r.element), "case": r.case, "category": r.category,
             "kind": r.kind, "value": fmt::num(si / 1000.0), "unit": unit, "who": who, "why": r.why,
             "tonnes": fmt::num(r.force / 9806.65)}));
+        if let (Some(q), Some(item)) = (&r.filter, items.last_mut()) {
+            item["from_filter"] = json!(q);
+        }
         // where on the element: metres from its start
         for (key, name) in [("x1", "from"), ("x2", "to"), ("x", "at")] {
             if let (Some(x), Some(item)) = (r.value[key].as_f64(), items.last_mut()) {
@@ -294,6 +298,10 @@ fn list_loads(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         per_case.iter().map(|c| json!({"case": c.0, "tonnes": fmt::num(c.1 / 9806.65)})).collect();
     let mut o = out(c);
     o.put("totals_downwards", &J::Array(totals));
+    let unresolved: Vec<&String> = filters.iter().filter(|f| f.1.is_err()).map(|f| &f.0).collect();
+    if !unresolved.is_empty() {
+        o.put("unresolved_filter_loads", &json!(unresolved));
+    }
     o.list("loads", &items);
     Ok(o.finish().into())
 }
