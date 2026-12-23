@@ -284,6 +284,9 @@ impl EditorApp {
             });
         }
         self.warn_serial = self.ed.model.serial();
+        let rooms = |v: &[ElementWarning]| v.iter().filter(|w| w.table == "room").count();
+        // a room that lost its enclosure is already said by the step's own toast
+        let said = rooms(&ws).saturating_sub(rooms(&self.warnings.1));
         self.warnings = (key, ws);
         self.warn_uniq = dedupe_pairs(&self.warnings.1);
         self.level_totals = found.totals;
@@ -297,11 +300,10 @@ impl EditorApp {
         let n = self.warnings.1.len();
         self.warn_seen = n;
         // a problem of the file is told also on the first list of the app
-        // a room that lost its enclosure is already said by the step's own toast
-        let said = self.warnings.1.last().is_some_and(|w| w.table == "room");
-        if tell || (!first && n > before && !said) {
+        if tell || (!first && n > before + said) {
             // non-blocking: toast (4 s) + ⚠N in the status bar
-            let w = &self.warnings.1[n - 1];
+            let other = self.warnings.1.iter().rev().find(|w| w.table != "room");
+            let w = other.unwrap_or(&self.warnings.1[n - 1]);
             let msg = self.sh.cat.tf("warn.toast", &[("text", &warning_text(w))]);
             self.sh.toasts.push(Level::Warning, msg, None);
         }
