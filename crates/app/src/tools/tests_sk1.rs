@@ -216,3 +216,94 @@ fn roof_pick_mode_after_a_shape_draws_by_picking() {
     super::roof::mode_switched(&mut a.opts);
     assert_eq!(a.opts.shape, SketchShape::Points);
 }
+
+/// What the second click of a tool means.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Second {
+    /// One click inserts.
+    None,
+    /// The end of a straight segment: the angle step may pull it.
+    Direction,
+    /// A corner, a radius or a route's far end: taken where it is clicked.
+    Place,
+}
+
+/// No wildcard: a new tool has to say here what its second click means.
+fn second(kind: Kind, shape: SketchShape) -> Second {
+    use Kind::*;
+    match kind {
+        Column | StructColumn | Component | Footing | Terminal | Fixture | Light | Device => Second::None,
+        Equipment | Connect | Disconnect | Zone | Room => Second::None,
+        Beam | Stair | Grid | RefPlane | StripFooting | Brace | Truss | RoomSep => Second::Direction,
+        Railing | Duct | Pipe | Tray | Conduit | Ramp | Raft | BeamSystem => Second::Direction,
+        Route | Gridshell => Second::Place,
+        Roof | Ceiling | Shaft | Floor | StructSlab => match shape {
+            SketchShape::Points => Second::Direction,
+            SketchShape::Rect | SketchShape::Circle | SketchShape::Polygon => Second::Place,
+        },
+    }
+}
+
+/// Every tool with a second click, the same point 34 degrees off the axis.
+#[test]
+fn only_a_direction_is_pulled_to_the_angle_step() {
+    let at = v2(6.0, 4.0);
+    for kind in Kind::ALL {
+        for shape in SketchShape::ALL {
+            let want = second(kind, shape);
+            assert_eq!(want == Second::None, kind.shape() == super::Shape::Point, "{kind:?}");
+            let sketched = super::loop_shapes::supports(kind);
+            if want == Second::None || (!sketched && shape != SketchShape::Points) {
+                continue;
+            }
+            let mut e = ed();
+            arm(&mut e, kind, Lang::En);
+            let a = e.model_tool_mut().unwrap();
+            a.opts.pick = false;
+            a.opts.walls = false;
+            set_shape(a, shape);
+            click(&mut e, 0.0, 0.0);
+            e.handle(Event::Move(at));
+            let off = (e.wall_snapped() - at).len();
+            if want == Second::Direction {
+                assert_eq!(pts(&e), 1, "{kind:?} {shape:?}: the first click");
+                assert!(off > 0.1, "{kind:?} {shape:?}: not aided, {off}");
+            } else {
+                assert!(off < 1e-9, "{kind:?} {shape:?}: moved by {off}");
+            }
+        }
+    }
+    for mode in [Mode::Polyline, Mode::Rect] {
+        let mut e = ed();
+        e.set_mode(mode);
+        click(&mut e, 0.0, 0.0);
+        e.handle(Event::Move(at));
+        let off = (e.wall_snapped() - at).len();
+        assert_eq!(off > 0.1, mode == Mode::Polyline, "wall {mode:?}: {off}");
+    }
+}
+
+/// A real point beats the angle step, and so does a typed length.
+#[test]
+fn a_corner_and_a_typed_length_beat_the_angle_step() {
+    let mut e = ed();
+    e.set_mode(Mode::Polyline);
+    click(&mut e, 6.0, 4.0);
+    click(&mut e, 9.0, 4.0);
+    e.set_mode(Mode::Select);
+    arm(&mut e, Kind::Beam, Lang::En);
+    click(&mut e, 0.0, 0.0);
+    e.handle(Event::Move(v2(6.0, 4.0)));
+    assert!((e.wall_snapped() - v2(6.0, 4.0)).len() < 1e-9, "{:?}", e.wall_snapped());
+
+    let mut e = start(Kind::Railing, SketchShape::Points);
+    e.model_tool_mut().unwrap().opts.pick = false;
+    click(&mut e, 0.0, 0.0);
+    e.handle(Event::Move(v2(6.0, 4.0)));
+    for c in "5m".chars() {
+        e.handle(Event::Char(c));
+    }
+    e.handle(Event::Key(Key::Enter));
+    let p = e.model_tool().unwrap().pts.clone();
+    assert!(p.len() == 2 && ((p[1] - p[0]).len() - 5.0).abs() < 1e-9, "{p:?}");
+}

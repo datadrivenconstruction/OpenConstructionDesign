@@ -912,7 +912,8 @@ fn track(ed: &mut Editor, a: &mut Active, p: V2) {
     ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
     let z = ed.tool.snap_state.z;
     // the direction aids draw a straight segment: a second corner or a radius point stays put
-    let corners = a.kind == Kind::Gridshell || loop_shapes::active(a);
+    // a route turns corners on its way: its second point is taken where it is clicked
+    let corners = matches!(a.kind, Kind::Gridshell | Kind::Route) || loop_shapes::active(a);
     let straight = !corners && !matches!(a.kind.shape(), Shape::Point);
     ed.tool.track_chain(p, crate::wall_tool::Chain::of(&a.pts, z, false).aimed(straight));
     let extra = snap::datum_candidates(&datum_lines(ed), p, ed.tool.radius);
