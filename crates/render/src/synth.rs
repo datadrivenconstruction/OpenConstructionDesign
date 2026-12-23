@@ -509,7 +509,7 @@ pub fn path_bench(
     let mut cam = crate::camera::OrbitCamera::default();
     let t = Instant::now();
     let first = update(cam.view_proj(aspect), cam.eye(), size).ok_or("no first scene")?;
-    cam.fit(&first.bounds, aspect);
+    cam.fit(&first.bounds.ok_or("an empty scene")?, aspect);
     r.set_scene(&rig.device, &first);
     drop(first);
     rig.frame(&mut r, &cam);

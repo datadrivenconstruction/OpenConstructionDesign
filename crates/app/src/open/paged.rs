@@ -181,7 +181,7 @@ mod tests {
         let (mut p, first) = Paged::open(&path, 7, (0, 0, 0, false, false, None)).expect("open");
         assert_eq!(first.meshes.len(), 2, "the overview shows every element");
         let mut cam = OrbitCamera::default();
-        cam.fit(&first.bounds, 2.4);
+        cam.fit(&first.bounds.expect("bounds"), 2.4);
         for _ in 0..500 {
             p.step(&cam, &[(1, 3)], false);
             if !p.loading() {
