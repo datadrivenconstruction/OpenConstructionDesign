@@ -113,6 +113,7 @@ mod validate_tests;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
+pub(crate) use build::edged_prism;
 pub use build::{booleans_made, plant_of, plant_part, Built, Exact, Fault, Frame, Lod, Outline, Part, HOST};
 use repeat::Repeat;
 use expr::{Dim, Expr, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};

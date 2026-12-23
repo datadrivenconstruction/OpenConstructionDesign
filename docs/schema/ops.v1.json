@@ -407,6 +407,52 @@
         }
       ]
     },
+    "EdgeAxis": {
+      "enum": [
+        "x",
+        "y"
+      ],
+      "type": "string"
+    },
+    "EdgeSpec": {
+      "additionalProperties": false,
+      "description": "Edges of an extrusion rounded (`size` is the radius) or cut at 45 degrees (`size` is the setback). `top` is the end face at `end`, `bottom` the one at `start`, `sides` the edges along the depth; with none of the three set all edges are taken. `along` keeps only the end edges parallel to that profile axis.",
+      "properties": {
+        "along": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/EdgeAxis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bottom": {
+          "default": false,
+          "type": "boolean"
+        },
+        "round": {
+          "default": false,
+          "type": "boolean"
+        },
+        "sides": {
+          "default": false,
+          "type": "boolean"
+        },
+        "size": {
+          "$ref": "#/definitions/Len"
+        },
+        "top": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "size"
+      ],
+      "type": "object"
+    },
     "End": {
       "enum": [
         "a",
@@ -715,6 +761,42 @@
             "b",
             "kind",
             "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An extrusion with edges rounded or cut; one opening at most.",
+          "properties": {
+            "edges": {
+              "$ref": "#/definitions/EdgeSpec"
+            },
+            "end": {
+              "$ref": "#/definitions/Len"
+            },
+            "frame": {
+              "$ref": "#/definitions/Frame"
+            },
+            "kind": {
+              "enum": [
+                "edged"
+              ],
+              "type": "string"
+            },
+            "profile": {
+              "$ref": "#/definitions/Profile"
+            },
+            "start": {
+              "$ref": "#/definitions/Len"
+            }
+          },
+          "required": [
+            "edges",
+            "end",
+            "frame",
+            "kind",
+            "profile",
+            "start"
           ],
           "type": "object"
         }

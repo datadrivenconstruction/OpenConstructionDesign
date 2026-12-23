@@ -141,6 +141,18 @@ pub(crate) fn install(lua: &Lua) -> LResult<()> {
 
     f("extrude", lua.create_function(extrude)?)?;
     f(
+        "chamfer",
+        lua.create_function(|_, (form, MLen(size), which): (FormV, MLen, Option<String>)| {
+            edged("chamfer", &form, size, false, which)
+        })?,
+    )?;
+    f(
+        "fillet",
+        lua.create_function(|_, (form, MLen(r), which): (FormV, MLen, Option<String>)| {
+            edged("fillet", &form, r, true, which)
+        })?,
+    )?;
+    f(
         "polyline",
         lua.create_function(|_, (pts, closed): (Vec<V3>, Option<bool>)| {
             path_of("polyline", pts, None, closed.unwrap_or(false))
@@ -334,6 +346,9 @@ fn param(lua: &Lua, (name, default, range): (String, Value, Option<Table>)) -> L
         // a unit comes only from a text default
         (None, d, None) | (Some(_), d, _) => d.clone(),
     };
+    if let Some(r) = &range {
+        crate::args::only_keys("param", r, &["min", "max"])?;
+    }
     if let (Some(r), Some(x)) = (range, value.as_f64()) {
         let bound = |k: &str| -> LResult<Option<f64>> {
             match r.get::<Value>(k)? {
@@ -544,7 +559,7 @@ fn profiles(lua: &Lua) -> LResult<Table> {
     )?;
     t.set(
         "polygon",
-        lua.create_function(|_, pts: Vec<Vec<f64>>| {
+        lua.create_function(|lua, (pts, holes): (Vec<Vec<f64>>, Value)| {
             if pts.len() < 3
                 || pts
                     .iter()
@@ -558,9 +573,7 @@ fn profiles(lua: &Lua) -> LResult<Table> {
                     pts.len()
                 ));
             }
-            Ok(Prof(Profile::Polygon {
-                pts: pts.iter().map(|p| P2::m(p[0], p[1])).collect(),
-            }))
+            with_holes(lua, pts.iter().map(|p| P2::m(p[0], p[1])).collect(), holes)
         })?,
     )?;
     t.set(
@@ -595,6 +608,64 @@ fn profiles(lua: &Lua) -> LResult<Table> {
     Ok(t)
 }
 
+/// The outline with its openings: `holes` is a list of point lists. An opening that touches,
+/// crosses or leaves the outline or another opening is refused.
+fn with_holes(_: &Lua, outer: Vec<P2>, holes: Value) -> LResult<Prof> {
+    const HOW: &str = "profile.polygon: holes are a list of point lists, e.g. \
+        profile.polygon(outer, {{{1, 1}, {2, 1}, {2, 2}}, {{3, 1}, {4, 1}, {4, 2}}})";
+    let list = match holes {
+        Value::Nil => return Ok(Prof(Profile::Polygon { pts: outer })),
+        Value::Table(t) => t,
+        _ => return err(HOW),
+    };
+    let mut holes = vec![];
+    let mut points = outer.len();
+    for hole in list.clone().sequence_values::<Value>() {
+        let n = holes.len() + 1;
+        let Value::Table(hole) = hole? else { return err(HOW) };
+        let mut ring = vec![];
+        for p in hole.sequence_values::<Value>() {
+            let Value::Table(p) = p? else { return err(HOW) };
+            let xy: Vec<f64> = p.sequence_values::<f64>().collect::<LResult<_>>().map_err(|_| mlua::Error::RuntimeError(HOW.into()))?;
+            if xy.len() != 2 || !xy.iter().all(|x| x.is_finite()) {
+                return err(format!("profile.polygon: hole {n} needs points {{x, y}}"));
+            }
+            ring.push(P2::m(xy[0], xy[1]));
+        }
+        if ring.len() < 3 {
+            return err(format!("profile.polygon: hole {n} needs 3 or more points"));
+        }
+        points += ring.len();
+        if points > MAX_INPUT_POINTS || holes.len() >= MAX_HOLES {
+            return err(format!("profile.polygon: at most {MAX_HOLES} holes and {MAX_INPUT_POINTS} points"));
+        }
+        holes.push(ring);
+    }
+    // a key that is not a number, or a gap, would drop an opening without a word
+    if list.pairs::<Value, Value>().count() != holes.len() {
+        return err(HOW);
+    }
+    if holes.is_empty() {
+        return Ok(Prof(Profile::Polygon { pts: outer }));
+    }
+    let flat = |r: &[P2]| r.iter().map(|p| p.to_m()).map(|a| ddc_geom::v2(a[0], a[1])).collect::<Vec<_>>();
+    let checked = ddc_geom::profile::Profile::new(
+        flat(&outer),
+        holes.iter().map(|h| flat(h)).collect(),
+        ddc_geom::math::Tol::default(),
+    );
+    if let Err(e) = checked {
+        use ddc_geom::profile::ProfileError as E;
+        return err(match e {
+            E::HoleOutside { hole } => {
+                format!("profile.polygon: hole {} touches, crosses or lies outside the outline", hole + 1)
+            }
+            e => format!("profile.polygon: {e}"),
+        });
+    }
+    Ok(Prof(Profile::Rings { outer, holes }))
+}
+
 // ---- forms ----
 
 /// Member from `a` to `b`; profile y points up unless the member is vertical, then +x is x.
@@ -618,6 +689,125 @@ fn extrude(_: &Lua, (prof, a, b, roll): (Prof, V3, V3, Option<MAng>)) -> LResult
         z,
         len: d.len(),
     }))
+}
+
+/// `chamfer` and `fillet`: the extrusion with its edges treated. `which` speaks in world
+/// directions; the form keeps them local, so turning it turns the edges with it.
+fn edged(f: &str, form: &FormV, size: f64, round: bool, which: Option<String>) -> LResult<FormV> {
+    let Shape::Extrude { prof, o, x, z, len } = &form.0 else {
+        return err(match form.0 {
+            Shape::Edged { .. } => format!("{f}: the form has its edges treated already; one call takes them all"),
+            _ => format!("{f}: works on extrude(...) forms; sweep, loft and revolve are not supported yet"),
+        });
+    };
+    let size = pos(f, "size", size)?;
+    let y = z.cross(*x);
+    let (mut top, mut bottom, mut sides, mut along) = (false, false, false, None);
+    let which = which.unwrap_or_else(|| "all".into());
+    match which.as_str() {
+        "all" => (top, bottom, sides) = (true, true, true),
+        "sides" => sides = true,
+        "top" | "bottom" => {
+            if z.z.abs() < 1e-6 {
+                return err(format!("{f}: a level member has no end facing {which}; use \"along x\", \"along y\" or \"all\""));
+            }
+            if (z.z > 0.0) == (which == "top") {
+                top = true;
+            } else {
+                bottom = true;
+            }
+        }
+        "along x" | "along y" | "along z" => {
+            let k = match which.as_str() {
+                "along x" => V3::new(1.0, 0.0, 0.0),
+                "along y" => V3::new(0.0, 1.0, 0.0),
+                _ => UP,
+            };
+            let parallel = |v: V3| v.cross(k).len() < 1e-6;
+            if parallel(*z) {
+                sides = true;
+            } else if parallel(*x) || parallel(y) {
+                (top, bottom) = (true, true);
+                along = Some(if parallel(*x) { ddc_ops::EdgeAxis::X } else { ddc_ops::EdgeAxis::Y });
+            } else {
+                return err(format!("{f}: no edge of this form runs {which}"));
+            }
+        }
+        other => {
+            return err(format!(
+                "{f}: unknown edges \"{other}\"; use \"all\", \"top\", \"bottom\", \"sides\", \"along x\", \"along y\" or \"along z\""
+            ))
+        }
+    }
+    check_edges(f, prof, *len, size, round, [top, bottom, sides], along)?;
+    Ok(FormV(Shape::Edged {
+        prof: prof.clone(),
+        o: *o,
+        x: *x,
+        z: *z,
+        len: *len,
+        edges: ddc_ops::EdgeSpec { size, round, top, bottom, sides, along },
+    }))
+}
+
+/// Refuses at the script line what the kernel would refuse later, for the outlines a script
+/// knows by itself; catalogue sections are checked when the model builds them.
+fn check_edges(
+    f: &str,
+    prof: &Profile,
+    len: f64,
+    size: Len,
+    round: bool,
+    [top, bottom, sides]: [bool; 3],
+    along: Option<ddc_ops::EdgeAxis>,
+) -> LResult<()> {
+    use ddc_geom::arc::BulgeRing;
+    use ddc_geom::gsolid::{mesh, EdgeCut, Form, Frame, Section, VIEW_SAG};
+    let ring = |p: &[P2]| BulgeRing::from_polygon(p.iter().map(|p| ddc_geom::v2(p.to_m()[0], p.to_m()[1])).collect());
+    let circle = |r: f64| BulgeRing {
+        pts: vec![ddc_geom::v2(r, 0.0), ddc_geom::v2(-r, 0.0)],
+        bulges: vec![1.0, 1.0],
+    };
+    let profile = match prof {
+        Profile::Rect { w, h } => {
+            let (w, h) = (w.to_m() / 2.0, h.to_m() / 2.0);
+            Section::polygon([(-w, -h), (w, -h), (w, h), (-w, h)].iter().map(|&(x, y)| ddc_geom::v2(x, y)).collect())
+        }
+        Profile::Circle { r } => Section { outer: circle(r.to_m()), holes: vec![] },
+        Profile::Ring { r_out, r_in } => Section { outer: circle(r_out.to_m()), holes: vec![circle(r_in.to_m())] },
+        Profile::Polygon { pts } => Section { outer: ring(pts), holes: vec![] },
+        Profile::Rings { outer, holes } => Section { outer: ring(outer), holes: holes.iter().map(|h| ring(h)).collect() },
+        _ => return Ok(()),
+    };
+    let edges = EdgeCut {
+        chamfer: !round,
+        size: size.to_m(),
+        top,
+        bottom,
+        sides,
+        along: along.map(|a| match a {
+            ddc_ops::EdgeAxis::X => ddc_geom::component::Axis::X,
+            ddc_ops::EdgeAxis::Y => ddc_geom::component::Axis::Y,
+        }),
+    };
+    // thousands of equal stones ask the same question: one mesh answers them
+    thread_local!(static FITS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default());
+    let form = Form::Edged { profile, start: 0.0, end: len, edges };
+    let key = format!("{form:?}");
+    if FITS.with(|s| s.borrow().contains(&key)) {
+        return Ok(());
+    }
+    if let Err(e) = mesh(&form, &Frame::default(), VIEW_SAG) {
+        return err(format!("{f}: {e}"));
+    }
+    FITS.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.len() >= 1000 {
+            s.clear();
+        }
+        s.insert(key);
+    });
+    Ok(())
 }
 
 fn check_extent(f: &str, p: V3) -> LResult<()> {
@@ -703,6 +893,7 @@ fn loft(lua: &Lua, secs: Vec<Table>) -> LResult<FormV> {
     }
     let mut out = Vec::with_capacity(secs.len());
     for s in secs {
+        crate::args::only_keys("loft", &s, &["profile", "at", "1", "2"])?;
         let p: Value = s.get("profile").or_else(|_| s.get(1))?;
         let p = if p.is_nil() { s.get(1)? } else { p };
         let at: Value = s.get("at")?;
@@ -715,6 +906,8 @@ fn loft(lua: &Lua, secs: Vec<Table>) -> LResult<FormV> {
 /// Points all pattern copies of a whole run may hold together (Rust memory, outside the Lua
 /// limit).
 pub(crate) const MAX_COPY_POINTS: usize = 4_000_000;
+/// Openings one polygon may have; each pair of them is checked against each other.
+const MAX_HOLES: usize = 2_000;
 /// Points one polygon, path or loft may be given.
 const MAX_INPUT_POINTS: usize = 100_000;
 
@@ -1007,6 +1200,7 @@ fn define_component(lua: &Lua, (name, def): (String, Value)) -> LResult<Comp> {
                 (format!("f{}", i + 1), FormV::from_lua(x, lua)?, None)
             }
             Value::Table(p) => {
+                crate::args::only_keys("define_component", p, &["name", "form", "material"])?;
                 let n: Option<String> = p.get("name")?;
                 let fv: Value = p.get("form")?;
                 let mat: Option<String> = p.get("material")?;

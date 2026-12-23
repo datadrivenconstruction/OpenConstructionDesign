@@ -108,7 +108,7 @@ pub(crate) fn section_label(p: &Profile) -> String {
 /// What the part is: its section, or the thickness of a plate, panel or slab.
 pub(crate) fn label(f: &FormV) -> String {
     match &f.0 {
-        Shape::Extrude { prof, len, .. } if flat(prof) => {
+        Shape::Extrude { prof, len, .. } | Shape::Edged { prof, len, .. } if flat(prof) => {
             let e = extents(prof);
             let span = (e[1] - e[0]).max(e[3] - e[2]);
             match prof {
@@ -117,7 +117,7 @@ pub(crate) fn label(f: &FormV) -> String {
                 _ => "polygon".into(),
             }
         }
-        Shape::Extrude { prof, .. } | Shape::Sweep { prof, .. } => section_label(prof),
+        Shape::Extrude { prof, .. } | Shape::Edged { prof, .. } | Shape::Sweep { prof, .. } => section_label(prof),
         Shape::Loft { .. } => "loft".into(),
         Shape::Revolve { .. } => "revolve".into(),
     }
@@ -162,7 +162,7 @@ pub(crate) fn geo_of(f: &FormV) -> Geo {
     }
     let mut b = EMPTY;
     match &f.0 {
-        Shape::Extrude { prof, o, x, z, len } => {
+        Shape::Extrude { prof, o, x, z, len } | Shape::Edged { prof, o, x, z, len, .. } => {
             let y = z.cross(*x);
             let e = extents(prof);
             for (u, v) in [(e[0], e[2]), (e[1], e[2]), (e[0], e[3]), (e[1], e[3])] {

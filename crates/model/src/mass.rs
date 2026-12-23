@@ -35,6 +35,15 @@ pub(crate) const TURNED_READER: i64 = 65;
 /// SQL test for a form history that holds one.
 pub(crate) const IS_TURNED: &str = r#"(instr(form,'"k":"placed"')>0 OR instr(form,'"k":"solid"')>0)"#;
 
+/// Oldest format that reads a chamfered or rounded body inside a [`Form::Solid`].
+const EDGED_READER: i64 = 66;
+const IS_EDGED: &str = r#"instr(form,'"kind":"edged"')>0"#;
+
+fn edged_claim_sql() -> String {
+    let v = EDGED_READER;
+    format!("UPDATE meta SET value={v} WHERE key='min_reader' AND CAST(value AS INTEGER)<{v}")
+}
+
 /// Schema step 65: a file that comes to hold a turned form raises its `min_reader`, since an
 /// older build cannot read that form. Triggers, so that every way a row arrives makes the claim.
 pub(crate) fn turned_migrate(db: &Connection) -> Result<(), Error> {
@@ -43,6 +52,12 @@ pub(crate) fn turned_migrate(db: &Connection) -> Result<(), Error> {
     db.execute_batch(&format!(
         "CREATE TRIGGER IF NOT EXISTS mass_turned_new AFTER INSERT ON mass WHEN {when} {claim};
          CREATE TRIGGER IF NOT EXISTS mass_turned_set AFTER UPDATE OF form ON mass WHEN {when} {claim};"
+    ))?;
+    let when = IS_EDGED.replace("form,", "NEW.form,");
+    let claim = format!("BEGIN {}; END", edged_claim_sql());
+    db.execute_batch(&format!(
+        "CREATE TRIGGER IF NOT EXISTS mass_edged_new AFTER INSERT ON mass WHEN {when} {claim};
+         CREATE TRIGGER IF NOT EXISTS mass_edged_set AFTER UPDATE OF form ON mass WHEN {when} {claim};"
     ))?;
     Ok(())
 }
@@ -55,6 +70,7 @@ fn turned_claim_sql() -> String {
 /// Claims [`TURNED_READER`] for a file that already holds turned forms.
 pub(crate) fn turned_claim(db: &Connection) -> Result<(), Error> {
     db.execute(&format!("{} AND EXISTS(SELECT 1 FROM mass WHERE {IS_TURNED})", turned_claim_sql()), [])?;
+    db.execute(&format!("{} AND EXISTS(SELECT 1 FROM mass WHERE {IS_EDGED})", edged_claim_sql()), [])?;
     Ok(())
 }
 

@@ -52,8 +52,8 @@ pub(super) fn lower(m: &mut Model, run: &mut Run, g: &GeoOp) -> Result<(), Fail>
                 ifc,
                 frame: None,
             };
-            if let (Form::Extrude { profile, frame, start, end }, None) = (form, role) {
-                let spec = extrusion(m, &meta, profile, frame, start, end)?;
+            if let (Form::Extrude { .. }, None) = (form, role) {
+                let spec = extrusion(m, &meta, form)?;
                 crate::solids::check(&m.db, &spec)?;
                 run.pending.push((*slot, spec));
                 return Ok(());
@@ -210,8 +210,11 @@ fn elevation(m: &Model, level: i64) -> Result<f64, Fail> {
     Ok(level_row(m, level)?.1)
 }
 
-/// The solid of an extrusion on its level.
-fn extrusion(m: &Model, meta: &GeoMeta, profile: &Profile, frame: &Frame, start: &Len, end: &Len) -> Result<SolidSpec, Fail> {
+/// The solid of an `extrude` or `edged` form on its level.
+fn extrusion(m: &Model, meta: &GeoMeta, form: &Form) -> Result<SolidSpec, Fail> {
+    let (Form::Extrude { profile, frame, start, end } | Form::Edged { profile, frame, start, end, .. }) = form else {
+        return Err(bad_value("not an extrusion"));
+    };
     let level = need_level(meta.level, "an extrusion")?;
     let elev = elevation(m, level)?;
     let spec = SolidSpec {
@@ -220,28 +223,27 @@ fn extrusion(m: &Model, meta: &GeoMeta, profile: &Profile, frame: &Frame, start:
         void: meta.void,
         material: meta.material.clone(),
         frame: frame_of(frame, elev)?,
-        form: gsolid::Form::Extrusion {
-            profile: section(profile)?,
-            start: start.to_m(),
-            end: end.to_m(),
-        },
+        form: extruded(form, section(profile)?, start.to_m(), end.to_m()),
         ifc: meta.ifc.clone(),
     };
-    gsolid::validate(&spec.form).map_err(|e| bad_value(format!("extrude: {e}")))?;
+    check_extruded(&spec.form, "extrude")?;
     Ok(spec)
 }
 
 /// One element from a form: a solid, or a mass for `geometry.mass` extrusions. Sweeps and lofts
 /// go through `geo_req`, which picks solid or mass by the form; the receipt carries the real cat.
 fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> Result<GeoBuilt, Fail> {
+    if mass && matches!(form, Form::Edged { .. }) {
+        return Err(unsupported("a mass with chamfered or rounded edges"));
+    }
     if mass {
         let mut spec = body_spec(m, run, meta, form, false)?;
         spec.inplace = false;
         return Ok(GeoBuilt::Mass(m.add_mass(&spec)?));
     }
     match form {
-        Form::Extrude { profile, frame, start, end } => {
-            let spec = extrusion(m, meta, profile, frame, start, end)?;
+        Form::Extrude { .. } | Form::Edged { .. } => {
+            let spec = extrusion(m, meta, form)?;
             Ok(GeoBuilt::Solid(m.add_solid(&spec)?))
         }
         Form::Sweep { .. } | Form::SweptBlend { .. } => Ok(m.apply_geo(&sweep_req(m, run, meta, form)?)?),
@@ -254,7 +256,9 @@ fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> R
 /// so references and recipe links keep pointing at it. Other kinds are refused by name.
 fn reshape(m: &mut Model, run: &mut Run, target: &Ref, form: &Form) -> Result<(), Fail> {
     let (cat, id) = resolve(m, run, target)?;
-    let (Cat::Solid, Form::Extrude { profile, frame, start, end }) = (cat, form) else {
+    let (Cat::Solid, Form::Extrude { profile, frame, start, end } | Form::Edged { profile, frame, start, end, .. }) =
+        (cat, form)
+    else {
         return Err(unsupported(format!(
             "geometry.reshape of {} to a {} is not lowered yet; delete it and create it again",
             target.label(),
@@ -262,24 +266,59 @@ fn reshape(m: &mut Model, run: &mut Run, target: &Ref, form: &Form) -> Result<()
         )));
     };
     let old = m.solid(id)?;
-    if !matches!(old.form, gsolid::Form::Extrusion { .. }) {
+    if !matches!(old.form, gsolid::Form::Extrusion { .. } | gsolid::Form::Edged { .. }) {
         return Err(unsupported(format!("{} is not an extrusion", target.label())));
     }
     let elev = elevation(m, old.level)?;
     let spec = SolidSpec {
         frame: frame_of(frame, elev)?,
-        form: gsolid::Form::Extrusion { profile: section(profile)?, start: start.to_m(), end: end.to_m() },
+        form: extruded(form, section(profile)?, start.to_m(), end.to_m()),
         ..old
     };
-    gsolid::validate(&spec.form).map_err(|e| bad_value(format!("reshape: {e}")))?;
+    check_extruded(&spec.form, "reshape")?;
     m.update_solid(id, &spec)?;
     run.receipt.changed.push(Ref::id(Cat::Solid, id));
     Ok(())
 }
 
+/// The solid form of an `extrude` or `edged` wire form.
+fn extruded(form: &Form, profile: GSection, start: f64, end: f64) -> gsolid::Form {
+    let Form::Edged { edges: e, .. } = form else {
+        return gsolid::Form::Extrusion { profile, start, end };
+    };
+    let all = !(e.top || e.bottom || e.sides);
+    gsolid::Form::Edged {
+        profile,
+        start,
+        end,
+        edges: gsolid::EdgeCut {
+            chamfer: !e.round,
+            size: e.size.to_m(),
+            top: all || e.top,
+            bottom: all || e.bottom,
+            sides: all || e.sides,
+            along: e.along.map(|a| match a {
+                ddc_ops::EdgeAxis::X => ddc_geom::component::Axis::X,
+                ddc_ops::EdgeAxis::Y => ddc_geom::component::Axis::Y,
+            }),
+        },
+    }
+}
+
+/// Edges are built once here, so a size too large for the body is refused with the largest.
+fn check_extruded(f: &gsolid::Form, what: &str) -> Result<(), Fail> {
+    let checked = match f {
+        // through the cache of bodies: equal stones are built once
+        gsolid::Form::Edged { .. } => crate::solids::body_error(f),
+        _ => gsolid::validate(f).map_err(|e| e.to_string()),
+    };
+    checked.map_err(|e| bad_value(format!("{what}: {e}")))
+}
+
 fn form_kind(f: &Form) -> &'static str {
     match f {
         Form::Extrude { .. } => "extrude",
+        Form::Edged { .. } => "edged",
         Form::Revolve { .. } => "revolve",
         Form::Sweep { .. } => "sweep",
         Form::Loft { .. } => "loft",
@@ -433,6 +472,12 @@ fn body_spec(m: &Model, run: &Run, meta: &GeoMeta, form: &Form, void: bool) -> R
                 ifc: None,
             };
             gsolid::validate(&spec.form).map_err(|e| bad_value(format!("extrude: {e}")))?;
+            return Ok(solid(spec));
+        }
+        // chamfered and rounded bodies cut and are cut as solids
+        Form::Edged { .. } => {
+            let mut spec = extrusion(m, meta, form)?;
+            spec.void = void;
             return Ok(solid(spec));
         }
         Form::Revolve { .. } => return Ok(solid(revolve_spec(m, meta, form)?)),

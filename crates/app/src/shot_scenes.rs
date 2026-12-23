@@ -482,6 +482,39 @@ fn roof_edges(ed: &mut Editor) -> Result<(), String> {
     ed.reload().map_err(e)
 }
 
+/// Stones before and after their edges are worked: sharp, chamfered, rounded, one with an opening.
+fn edged_stones(ed: &mut Editor) -> Result<(), String> {
+    let level = ed.level;
+    let rect = |x0: f64, y0: f64, w: f64, h: f64| vec![v2(x0, y0), v2(x0 + w, y0), v2(x0 + w, y0 + h), v2(x0, y0 + h)];
+    for (i, cut) in [None, Some(true), Some(false), Some(true)].into_iter().enumerate() {
+        let mut profile = Section::polygon(rect(0.0, 0.0, 0.6, 0.4));
+        if i == 3 {
+            profile.holes = vec![Section::polygon(rect(0.15, 0.1, 0.3, 0.2)).outer];
+        }
+        let form = match cut {
+            None => Form::Extrusion { profile, start: 0.0, end: 0.25 },
+            Some(chamfer) => Form::Edged {
+                profile,
+                start: 0.0,
+                end: 0.25,
+                edges: ddc_geom::gsolid::EdgeCut { chamfer, size: 0.025, top: true, bottom: false, sides: true, along: None },
+            },
+        };
+        ed.model
+            .add_solid(&SolidSpec {
+                level,
+                name: t("shot_scenes.block"),
+                void: false,
+                material: "Concrete".into(),
+                ifc: None,
+                frame: Frame { o: v3(i as f64 * 0.8, 0.0, 0.0), ..Frame::default() },
+                form,
+            })
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 /// Solids and voids: a cube with a prism void cut by its host, a wall with a void.
 fn solids(ed: &mut Editor) -> Result<(), String> {
     let e = |e: ddc_model::Error| e.to_string();
@@ -909,6 +942,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "struct" => structure(ed)?,
         "roof_edges" => roof_edges(ed)?,
         "solids" => solids(ed)?,
+        "edged_stones" => edged_stones(ed)?,
         "ifc" => ifc(ed)?,
         "elems" => elems(ed)?,
         "elems_floor" => elems_floor(ed)?,

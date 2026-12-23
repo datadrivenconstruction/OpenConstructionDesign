@@ -3,7 +3,8 @@
 //! Script values: vectors, rigid transforms, profiles, paths, forms and handles of created
 //! parts. Lengths are metres, angles radians.
 
-use ddc_ops::Profile;
+use crate::args::method;
+use ddc_ops::{EdgeSpec, Profile};
 use mlua::{FromLua, Lua, MetaMethod, UserData, UserDataFields, UserDataMethods, Value};
 
 pub(crate) type LResult<T> = mlua::Result<T>;
@@ -182,11 +183,11 @@ impl UserData for V3 {
     }
 
     fn add_methods<M: UserDataMethods<Self>>(m: &mut M) {
-        m.add_method("dot", |_, a, b: V3| Ok(a.dot(b)));
-        m.add_method("cross", |_, a, b: V3| Ok(a.cross(b)));
-        m.add_method("length", |_, a, ()| Ok(a.len()));
-        m.add_method("dist", |_, a, b: V3| Ok(a.sub(b).len()));
-        m.add_method("unit", |_, a, ()| match a.unit() {
+        method(m, "dot", 1, |_, a, b: V3| Ok(a.dot(b)));
+        method(m, "cross", 1, |_, a, b: V3| Ok(a.cross(b)));
+        method(m, "length", 0, |_, a, ()| Ok(a.len()));
+        method(m, "dist", 1, |_, a, b: V3| Ok(a.sub(b).len()));
+        method(m, "unit", 0, |_, a, ()| match a.unit() {
             Some(u) => Ok(u),
             None => err("unit: zero-length vector"),
         });
@@ -348,8 +349,8 @@ impl UserData for Mat {
     }
 
     fn add_methods<M: UserDataMethods<Self>>(m: &mut M) {
-        m.add_method("dir", |_, a, v: V3| Ok(a.dir(v)));
-        m.add_method("inverse", |_, a, ()| Ok(a.inverse()));
+        method(m, "dir", 1, |_, a, v: V3| Ok(a.dir(v)));
+        method(m, "inverse", 0, |_, a, ()| Ok(a.inverse()));
         m.add_meta_function(MetaMethod::Mul, |lua, (a, b): (Mat, Value)| match &b {
             Value::UserData(u) if u.is::<Mat>() => Ok(Value::UserData(
                 lua.create_userdata(a.then(&Mat::from_lua(b, lua)?))?,
@@ -526,7 +527,7 @@ impl PathV {
 
 impl UserData for PathV {
     fn add_methods<M: UserDataMethods<Self>>(m: &mut M) {
-        m.add_method("length", |_, p, ()| Ok(p.length()));
+        method(m, "length", 0, |_, p, ()| Ok(p.length()));
         m.add_meta_method(MetaMethod::ToString, |_, p, ()| {
             Ok(format!("path({} points)", p.pts.len()))
         });
@@ -544,6 +545,8 @@ pub(crate) enum Shape {
         z: V3,
         len: f64,
     },
+    /// An extrusion with edges rounded or cut; `edges` are local to it, so they turn with it.
+    Edged { prof: Profile, o: V3, x: V3, z: V3, len: f64, edges: EdgeSpec },
     /// `twist`: total turn of the profile over the path (radians); `scale`: profile scale at
     /// the end of the path.
     Sweep {
@@ -588,7 +591,7 @@ impl FormV {
     /// Rough memory weight in points: what a copy of the form costs outside the interpreter.
     pub fn weight(&self) -> usize {
         1 + match &self.0 {
-            Shape::Extrude { prof, .. } => profile_points(prof),
+            Shape::Extrude { prof, .. } | Shape::Edged { prof, .. } => profile_points(prof),
             Shape::Sweep { prof, path, .. } => profile_points(prof) + path.pts.len(),
             Shape::Loft { secs, .. } => secs.iter().map(|(p, _)| 1 + profile_points(p)).sum(),
             Shape::Revolve { prof, .. } => profile_points(prof),
@@ -606,6 +609,14 @@ impl FormV {
                 x: m.dir(*x),
                 z: m.dir(*z),
                 len: *len,
+            },
+            Shape::Edged { prof, o, x, z, len, edges } => Shape::Edged {
+                prof: prof.clone(),
+                o: m.point(*o),
+                x: m.dir(*x),
+                z: m.dir(*z),
+                len: *len,
+                edges: *edges,
             },
             // a yaw or a move goes into the points; a tilt cannot (path arcs are plan arcs and
             // the profile stands by "up"), nor a yaw of a vertical leg (its profile x is fixed),
@@ -647,7 +658,7 @@ impl FormV {
     /// Start and end of the form's axis.
     pub fn ends(&self) -> (V3, V3) {
         match &self.0 {
-            Shape::Extrude { o, z, len, .. } => (*o, o.add(z.scale(*len))),
+            Shape::Extrude { o, z, len, .. } | Shape::Edged { o, z, len, .. } => (*o, o.add(z.scale(*len))),
             Shape::Sweep { path, place, .. } => {
                 let last = if path.closed {
                     path.pts[0]
@@ -667,7 +678,7 @@ impl FormV {
 
     pub fn length(&self) -> f64 {
         match &self.0 {
-            Shape::Extrude { len, .. } => *len,
+            Shape::Extrude { len, .. } | Shape::Edged { len, .. } => *len,
             Shape::Sweep { path, .. } => path.length(),
             Shape::Loft { .. } | Shape::Revolve { .. } => {
                 let (a, b) = self.ends();
@@ -679,6 +690,7 @@ impl FormV {
     pub fn kind(&self) -> &'static str {
         match &self.0 {
             Shape::Extrude { .. } => "extrude",
+            Shape::Edged { .. } => "edged",
             Shape::Sweep { .. } => "sweep",
             Shape::Loft { .. } => "loft",
             Shape::Revolve { .. } => "revolve",
@@ -694,18 +706,18 @@ impl UserData for FormV {
     }
 
     fn add_methods<M: UserDataMethods<Self>>(m: &mut M) {
-        m.add_method("length", |_, s, ()| Ok(s.length()));
-        m.add_method("moved", |_, s, v: V3| {
+        method(m, "length", 0, |_, s, ()| Ok(s.length()));
+        method(m, "moved", 1, |_, s, v: V3| {
             s.transform(&Mat::translate(v)).or_else(err)
         });
-        m.add_method("rotated", |_, s, (a, c): (f64, Option<V3>)| {
+        method(m, "rotated", 2, |_, s, (a, c): (f64, Option<V3>)| {
             let c = c.unwrap_or(V3::new(0.0, 0.0, 0.0));
             let m = Mat::translate(c)
                 .then(&Mat::rot(UP, a))
                 .then(&Mat::translate(c.scale(-1.0)));
             s.transform(&m).or_else(err)
         });
-        m.add_method("transformed", |_, s, t: Mat| s.transform(&t).or_else(err));
+        method(m, "transformed", 1, |_, s, t: Mat| s.transform(&t).or_else(err));
         m.add_meta_method(MetaMethod::ToString, |_, s, ()| {
             Ok(format!("form {} ({} m)", s.kind(), g(s.length())))
         });

@@ -244,7 +244,7 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
         ecc: t.ecc,
     };
     match form {
-        Form::Extrusion { profile, start, end } => {
+        Form::Extrusion { profile, start, end } | Form::Edged { profile, start, end, .. } => {
             info = section_info(profile);
             if let Some(si) = info {
                 let c = si.centroid;
@@ -280,7 +280,7 @@ fn build(key: (String, i64), form: &Form, frame: &Frame, z0: f64, t: &Tags, part
 
 fn length_of(form: &Form) -> f64 {
     match form {
-        Form::Extrusion { start, end, .. } => (end - start).abs(),
+        Form::Extrusion { start, end, .. } | Form::Edged { start, end, .. } => (end - start).abs(),
         Form::Sweep { path, .. } => path.pts.windows(2).map(|w| (w[1] - w[0]).len()).sum(),
         _ => f64::MAX,
     }
