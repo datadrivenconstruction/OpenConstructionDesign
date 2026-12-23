@@ -256,6 +256,7 @@ mod rebar;
 mod rebar_section;
 pub mod reason;
 mod regen;
+pub use regen::Warm;
 mod layer_core;
 mod roof_auto;
 pub use roof_auto::sync_roof_walls;

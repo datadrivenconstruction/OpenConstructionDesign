@@ -1099,3 +1099,43 @@ fn undo_of_old_figures_holds_after_edits_in_between() {
         assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
     }
 }
+
+#[test]
+fn the_undo_of_a_recalculation_does_not_repeat_its_statement_for_every_row() {
+    let (mut m, b) = base();
+    let w: Vec<WallSpec> = (0..600)
+        .map(|i| {
+            let (x, y) = ((i % 30) as f64 * 10.0, (i / 30) as f64 * 10.0);
+            WallSpec { a: (x, y), b: (x + 6.0, y), level: b.lv[0], ..wall(&mut Rng(4), &b) }
+        })
+        .collect();
+    m.add_walls(&w).unwrap();
+    m.sql().execute_batch("UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
+    let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    let was = crate::old_figures::tables(m.sql()).unwrap();
+    m.recalculate().unwrap();
+    let inv: String = m.sql().query_row("SELECT inv FROM op ORDER BY seq DESC LIMIT 1", [], |r| r.get(0)).unwrap();
+    let rows: i64 = m.sql().query_row("SELECT count(*) FROM wall_qty", [], |r| r.get(0)).unwrap();
+    let said = inv.matches("INSERT INTO \\\"wall_qty\\\"").count() as i64;
+    assert!(rows >= 600 && said >= 1 && said <= rows / 500 + 1, "{said} statements for {rows} rows");
+    m.undo().unwrap();
+    assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
+}
+
+#[test]
+fn an_edit_during_the_check_with_the_index_from_the_worker_leaves_its_storey_alone() {
+    let (mut m, b) = base();
+    let at = |y: f64| WallSpec { a: (0.0, y), b: (10.0, y), level: b.lv[0], ..wall(&mut Rng(4), &b) };
+    let w: Vec<i64> = (0..3).map(|i| m.add_wall(&at(20.0 * i as f64)).unwrap()).collect();
+    m.sql().execute_batch("UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
+    let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    m.derived_checking();
+    let mut warm = None;
+    let current = m.worker_copy().unwrap().derived_current(&mut || true, &mut |w| warm = Some(w)).unwrap();
+    assert!(!current);
+    m.adopt_warm(warm.unwrap());
+    let (near, far) = (volume(&m, w[0]), volume(&m, w[2]));
+    m.set_wall_axis(w[0], (0.0, 0.0), (8.0, 0.0)).unwrap();
+    assert!(volume(&m, w[0]) != near);
+    assert_eq!(volume(&m, w[2]), far, "a wall that nothing touched keeps its stored figure");
+}

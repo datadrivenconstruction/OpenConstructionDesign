@@ -191,9 +191,13 @@ pub(crate) fn back_to(db: &Connection, was: &Tables) -> Result<Inv, Error> {
     for (t, cols, rows) in was {
         let names: Vec<String> = cols.iter().map(|c| format!("\"{c}\"")).collect();
         let rowid = db.prepare(&format!("SELECT rowid FROM \"{t}\"")).is_ok();
+        if derived(t) {
+            undo = fill(undo, t, names, rowid, rows);
+            continue;
+        }
         for (id, row) in rows {
             let old = rows_now(t).and_then(|n| n.get(id));
-            if !derived(t) && old == Some(row) {
+            if old == Some(row) {
                 continue;
             }
             let mut names = names.clone();
@@ -206,10 +210,6 @@ pub(crate) fn back_to(db: &Connection, was: &Tables) -> Result<Inv, Error> {
             let insert = |verb: &str| {
                 format!("{verb} INTO \"{t}\"({}) VALUES ({})", names.join(","), marks.join(","))
             };
-            if derived(t) {
-                undo = undo.sql(&insert("INSERT"), args);
-                continue;
-            }
             if old.is_none() {
                 undo = undo.sql(&insert("INSERT OR IGNORE"), args.clone());
             }
@@ -218,6 +218,32 @@ pub(crate) fn back_to(db: &Connection, was: &Tables) -> Result<Inv, Error> {
         }
     }
     Ok(undo)
+}
+
+/// Rows of one statement; SQLite takes 32766 values.
+const ROWS: usize = 500;
+
+/// Inserts the rows of an emptied table, many to a statement: a statement per row made the SQL
+/// text the larger part of the undo step, and of the file.
+fn fill(mut undo: Inv, t: &str, mut names: Vec<String>, rowid: bool, rows: &BTreeMap<i64, Vec<Value>>) -> Inv {
+    if rowid {
+        names.insert(0, "rowid".into());
+    }
+    let one = format!("({})", vec!["?"; names.len()].join(","));
+    let mut left = rows.iter().peekable();
+    while left.peek().is_some() {
+        let (mut args, mut n) = (vec![], 0);
+        for (id, row) in left.by_ref().take(ROWS.min(30_000 / names.len().max(1))) {
+            if rowid {
+                args.push(Value::Integer(*id));
+            }
+            args.extend(row.iter().cloned());
+            n += 1;
+        }
+        let sql = format!("INSERT INTO \"{t}\"({}) VALUES {}", names.join(","), vec![one.as_str(); n].join(","));
+        undo = undo.sql(&sql, args);
+    }
+    undo
 }
 
 pub(crate) fn replaced_old(undo: &str) -> bool {

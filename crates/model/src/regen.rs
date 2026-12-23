@@ -1273,11 +1273,53 @@ impl crate::Model {
     }
 }
 
+/// The index of a model as opened, built on a worker: an edit made while the figures are still
+/// checked then rewrites its own neighbourhood, not its whole storey.
+pub struct Warm(Index);
+
+fn warm(db: &Connection) -> Result<Warm, Error> {
+    let mut idx = Index::cold(db, 0)?;
+    for (l, e) in crate::walls::levels(db)? {
+        let w = crate::walls::level_walls(db, l, e)?;
+        idx.levels.insert(l, LevelCache { env: envelope(&w.pieces), overlaps: !w.overlaps.is_empty(), pieces: w.pieces });
+    }
+    Ok(Warm(idx))
+}
+
+impl crate::Model {
+    /// Takes the index [`crate::WorkerCopy::derived_current`] built, while no step has run yet:
+    /// it is of the rows as opened.
+    pub fn adopt_warm(&mut self, warm: Warm) {
+        let Some(opened) = self.regen.opened else { return };
+        if self.regen.head.is_some() || !self.regen.checking {
+            return;
+        }
+        if !crate::changes::dirty(&self.tracker, opened).is_some_and(|r| r.keys().all(|t| unread(t))) {
+            return;
+        }
+        let was = std::mem::take(&mut self.regen);
+        self.regen = Index {
+            head: Some(opened),
+            held: was.held,
+            owed: was.owed,
+            opened: was.opened,
+            trusted: was.trusted,
+            checking: was.checking,
+            stale: was.stale,
+            ..warm.0
+        };
+    }
+}
+
 impl crate::WorkerCopy {
     /// Whether a full recompute leaves this copy as it is. `go` is asked between the stages;
-    /// after its `false` the answer is `false`.
-    pub fn derived_current(self, go: &mut dyn FnMut() -> bool) -> Result<bool, Error> {
+    /// after its `false` the answer is `false`. `ready` gets the index long before the answer.
+    pub fn derived_current(self, go: &mut dyn FnMut() -> bool, ready: &mut dyn FnMut(Warm)) -> Result<bool, Error> {
         let m = self.open()?;
+        // rows no element can be built from: the full recompute below reports them
+        if let Ok(w) = warm(&m.db) {
+            ready(w);
+        }
         for t in DERIVED {
             if m.db.prepare(&format!("SELECT * FROM {t}")).is_ok() {
                 m.db.execute_batch(&format!("CREATE TEMP TABLE keep_{t} AS SELECT * FROM main.{t}"))?;
