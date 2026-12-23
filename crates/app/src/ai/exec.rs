@@ -783,10 +783,7 @@ fn run_stamped(
     let _s = ddc_model::perf::span("apply.steps");
     // the draft held these runs too (`plan::compile_one`); the Apply must move the same rows
     let held = super::storey_lock::before(m, None)?.runs();
-    let (r, torn) = ddc_model::with_deferred_follow(|| ddc_model::with_held_runs(held, || run_steps(m, steps, src)));
-    r?;
-    // no card stands before a tool, a batch or a changed model: the error takes the step back
-    super::rel_value::refuse_misfit(m, &torn)
+    ddc_model::with_deferred_follow(|| ddc_model::with_held_runs(held, || run_steps(m, steps, src))).0
 }
 
 fn run_steps(m: &mut Model, steps: &[ModelStep], src: Option<&ddc_model::ValueSrc>) -> Result<(), Error> {
