@@ -1963,8 +1963,7 @@ impl Core {
         self.turn_t0 = Some(Instant::now());
         self.step_link.turn_begin();
         self.partial_begin();
-        // the quick family checks texts of its own model inside one call: not where nothing may wait
-        let quick = std::mem::take(&mut self.quick_next) && mode == Mode::Propose && !ddc_ai::family_check::is_stepped();
+        let quick = std::mem::take(&mut self.quick_next) && mode == Mode::Propose;
         let drawing = self.attachments.iter().any(|a| a.shared && (a.kind.is_drawing() || a.kind == ddc_io::attach::Kind::Image));
         let sel = super::tool_hints::selected(&self.view.selection);
         conv.preload(super::tool_hints::tools_for(&asked, ddc_ui::i18n::current(), &sel, drawing));

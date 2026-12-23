@@ -97,9 +97,6 @@ fn run(c: &Core, a: &Ask, base: Option<&str>, cancel: &CancelToken, ev: &mut dyn
 
 /// The chat tool: the draft goes to the family editor as with `family_draft`.
 pub fn family_quick(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    if ddc_ai::family_check::is_stepped() {
-        return Err("the quick family is not available here: write the text and call family_draft".into());
-    }
     if cx.actor != ddc_ai::convo::ACTOR_CHAT {
         return Err(CmdError::wire(ErrorCode::NotAllowed, AGENT_NOTE));
     }

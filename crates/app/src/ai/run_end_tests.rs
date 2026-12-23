@@ -600,3 +600,40 @@ fn a_family_draft_in_the_browser_waits_for_the_stepped_check() {
     });
     assert!(done.is_ok() && drafts == 1, "{drafts}");
 }
+
+/// The browser still lists `family_quick`; it answers as before without a request of its own, so
+/// no text of its model is ever checked in place.
+#[test]
+fn family_quick_is_listed_in_the_browser_and_checks_nothing_there() {
+    let turns = vec![
+        call("load_tools", json!({"groups": ["families"]})),
+        call("family_quick", json!({"brief": "a desk"})),
+        say("written by hand"),
+    ];
+    let p = ScriptedProvider::new(turns);
+    let mut ed = editor();
+    let cfg = crate::ai::session::SessionCfg {
+        provider: p.clone(),
+        profile: ddc_ai::fake::profile(),
+        limits: ddc_ai::Limits::default(),
+        session: "stepped-quick".into(),
+        allow_snapshots: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        extra_generators: vec![],
+        extra_rules: vec![],
+        keep_text: false,
+        confirm_ttl: crate::ai::session::CONFIRM_TTL,
+        target: ddc_ai::catalog::Target::Main,
+        auto_replan: false,
+    };
+    let wait = Duration::from_secs(120);
+    let view = crate::ai::headless::plain_view(&ed);
+    let mut s = crate::ai::session::UiSession::start_stepped(&ed, cfg, view.clone()).unwrap();
+    assert!(s.wait_idle(&mut ed, wait));
+    let done = crate::ai::headless::drive_turn(&mut s, &mut ed, "make a desk".into(), view, wait, &mut |_| true);
+    assert!(done.is_ok());
+    let asked = p.requests();
+    assert_eq!((asked.len(), p.remaining()), (3, 0), "no request of the quick family's own");
+    assert!(asked[1].tools.iter().any(|t| t.name == "family_quick"));
+    let sent = format!("{:?}", asked[2].messages);
+    assert!(sent.contains("not available in the browser"), "{sent}");
+}
