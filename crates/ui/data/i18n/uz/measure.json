@@ -24,6 +24,7 @@
  "measure.keep": "Zanjirni saqlash",
  "measure.copied": "Nusxalandi: {value}",
  "measure.hint.3d": "O'lchash uchun bosing · Q ni bosib turing: tezkor qiymat · Tab: keyingi bog'lash · Del: o'chirish · Esc: bekor qilish",
+ "measure.hint.next": "Keyingi nuqta yoki yoqni bosing · Esc: tanlovni bekor qilish",
  "measure.point": "Nuqta koordinatalari",
  "measure.radius": "Radius va diametr",
  "measure.level_zero": "nol sathidan yuqorida",

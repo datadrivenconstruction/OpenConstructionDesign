@@ -24,6 +24,7 @@
  "measure.keep": "Behåll kedjan",
  "measure.copied": "Kopierat: {value}",
  "measure.hint.3d": "Klicka för att mäta · håll Q: snabbvärde · Tab: nästa fästpunkt · Del: ta bort · Esc: avbryt",
+ "measure.hint.next": "Klicka på nästa punkt eller yta · Esc: avbryt valet",
  "measure.point": "Punktens koordinater",
  "measure.radius": "Radie och diameter",
  "measure.level_zero": "över nollnivån",

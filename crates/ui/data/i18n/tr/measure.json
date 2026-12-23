@@ -24,6 +24,7 @@
  "measure.keep": "Zinciri sakla",
  "measure.copied": "Kopyalandı: {value}",
  "measure.hint.3d": "Ölçmek için tıklayın · Q basılı: hızlı değer · Tab: sonraki yakalama · Del: sil · Esc: iptal",
+ "measure.hint.next": "Sonraki noktaya veya yüze tıklayın · Esc: seçimi iptal et",
  "measure.point": "Nokta koordinatları",
  "measure.radius": "Yarıçap ve çap",
  "measure.level_zero": "sıfır kotunun üstünde",

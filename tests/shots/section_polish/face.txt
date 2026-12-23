@@ -1,0 +1,15 @@
+size 1366x900
+ai-demo scene:house_garage
+ai-wait 180 5
+ai-apply
+run view.3d
+wait 2
+cam -10,-14,13 8,4,3
+frames 10
+run view.section_face
+frames 4
+shot face_hint.png
+tap 683,450
+wait 2
+frames 10
+shot face_cut.png

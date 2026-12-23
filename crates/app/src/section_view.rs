@@ -989,6 +989,10 @@ impl SectionView {
             if let Some(ad) = self.adapter(id, sp, c0) {
                 let to_screen = |q: [f64; 3]| crate::tools::measure::section_screen(&ad, q);
                 crate::tools::measure::draw_section(&painter, ed, id, &to_screen, t);
+                if let Some(m) = ms.as_ref().filter(|_| measuring) {
+                    let picks: Vec<_> = m.picks.points(&ed.model).into_iter().filter_map(to_screen).collect();
+                    crate::tools::measure::paint_picks(&painter, &picks, ui.ctx().pointer_hover_pos(), t);
+                }
             }
         }
         if let Some(sn) = measure_snap {

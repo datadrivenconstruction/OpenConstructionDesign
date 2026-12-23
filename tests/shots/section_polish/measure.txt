@@ -1,0 +1,22 @@
+size 1366x900
+ai-demo scene:house_garage
+ai-wait 180 5
+ai-apply
+run view.3d
+wait 2
+cam -10,-14,13 8,4,3
+frames 10
+run view.section_plane
+wait 2
+run ann.measure_area
+cam 8,3.9,20 8,4,1
+frames 10
+tap 560,450
+frames 10
+shot measure_area.png
+run ann.measure_distance
+tap 520,450
+frames 6
+point 700,500
+frames 6
+shot measure_first.png

@@ -24,6 +24,7 @@
  "measure.keep": "Giữ chuỗi điểm",
  "measure.copied": "Đã sao chép: {value}",
  "measure.hint.3d": "Nhấp để đo · giữ Q: giá trị nhanh · Tab: bắt điểm tiếp theo · Del: xóa · Esc: hủy",
+ "measure.hint.next": "Nhấp điểm hoặc mặt tiếp theo · Esc: hủy lựa chọn",
  "measure.point": "Tọa độ điểm",
  "measure.radius": "Bán kính và đường kính",
  "measure.level_zero": "trên cao độ không",

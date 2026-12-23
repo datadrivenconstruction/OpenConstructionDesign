@@ -24,6 +24,7 @@
  "measure.keep": "نگه داشتن زنجیره",
  "measure.copied": "کپی شد: {value}",
  "measure.hint.3d": "برای اندازه‌گیری کلیک کنید · Q را نگه دارید: مقدار سریع · Tab: گیرهٔ بعدی · Del: حذف · Esc: لغو",
+ "measure.hint.next": "روی نقطه یا وجه بعدی کلیک کنید · Esc: لغو انتخاب",
  "measure.point": "مختصات نقطه",
  "measure.radius": "شعاع و قطر",
  "measure.level_zero": "بالای تراز صفر",

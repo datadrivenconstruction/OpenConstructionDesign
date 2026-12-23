@@ -24,6 +24,7 @@
  "measure.keep": "Keten bewaren",
  "measure.copied": "Gekopieerd: {value}",
  "measure.hint.3d": "Klik om te meten · houd Q: snelle waarde · Tab: volgende snap · Del: verwijderen · Esc: annuleren",
+ "measure.hint.next": "Klik op het volgende punt of vlak · Esc: keuze annuleren",
  "measure.point": "Puntcoördinaten",
  "measure.radius": "Straal en diameter",
  "measure.level_zero": "boven peil nul",
