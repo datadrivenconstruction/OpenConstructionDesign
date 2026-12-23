@@ -150,6 +150,16 @@ fn validate_eval_timeout() {
 }
 
 #[test]
+fn too_much_work_is_refused_by_count_not_by_the_clock() {
+    let slow = |work| Limits { work, eval_ms: 600_000, ..lim() };
+    for _ in 0..2 {
+        let r = validate(DESK, &slow(10));
+        assert!(!r.ok && r.find("eval_timeout").is_some_and(|f| f.msg.contains("10 triangles")), "{r:?}");
+    }
+    assert!(validate(DESK, &slow(Limits::default().work)).ok);
+}
+
+#[test]
 fn stage_stops_after_error() {
     // parse error: neither the sketch nor the types are checked
     let r = validate("family X\nbad line\nextrude A rect(0,0,0,0) z(0,0)\n", &lim());
