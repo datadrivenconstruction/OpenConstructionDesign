@@ -65,6 +65,8 @@ pub struct RunOutcome {
     pub lost: f64,
     /// Loads, apart from the lost ones, and reactions balance in every case and combination.
     pub balanced: bool,
+    /// Slabs whose edges take the load of other columns under them.
+    pub edge_slabs: Vec<i64>,
     pub run_id: Option<i64>,
     pub issues: Vec<Issue>,
     pub modal: Option<crate::seismic::ModalOutcome>,
@@ -382,7 +384,15 @@ pub fn solve_input_modal(
         }
         None => None,
     };
-    let status = if worst <= EQ_TOL && lost <= 0.0 { "ok" } else { "suspect" };
+    let mut edge_slabs: Vec<i64> = issues
+        .iter()
+        .filter(|i| i.code == crate::loads::EDGES_TAKE_ALL)
+        .filter_map(|i| i.key.rsplit(':').next()?.parse().ok())
+        .collect();
+    edge_slabs.sort_unstable();
+    edge_slabs.dedup();
+    let sound = worst <= EQ_TOL && lost <= 0.0 && edge_slabs.is_empty();
+    let status = if sound { "ok" } else { "suspect" };
     Ok(RunOutcome {
         input: inp,
         input_hash: hash,
@@ -391,6 +401,7 @@ pub fn solve_input_modal(
         status,
         lost,
         balanced,
+        edge_slabs,
         run_id: None,
         issues,
         modal,
@@ -465,6 +476,7 @@ pub fn run(model: &Model, o: &RunOptions) -> Result<RunOutcome, CalcError> {
             "note": i.note })).collect::<Vec<_>>(),
         "lost": out.lost,
         "balanced": out.balanced,
+        "edge_slabs": out.edge_slabs,
         "no_density": out.input.no_density,
         "modal": out.modal.as_ref().map(crate::seismic::modal_stats),
     });

@@ -1256,3 +1256,40 @@ fn slab_without_any_support_makes_the_run_suspect_with_its_tonnes() {
     close("lost in the static run", s.lost, 17280.0, 1e-9);
     assert!(s.balanced && s.issues.iter().any(|i| i.code == "area_load_lost"));
 }
+
+#[test]
+fn columns_left_out_by_a_full_edge_beam_are_said_with_the_slab() {
+    // one beam along an edge takes the whole slab: the two columns opposite carry themselves only
+    let col = 7850.0 * 0.09 * HC;
+    let (mut t, _) = skeleton(1);
+    let l1 = upper(&t);
+    let slab = floor(&mut t, l1, &RC, 0.0);
+    t.case("G", true);
+    let o = mass_run(&t);
+    conserved("one edge beam", &o, 17280.0);
+    let low = o.solution.cases[0].reactions.iter().filter(|r| r.1[2] < 1.01 * col * 9.80665);
+    assert_eq!(low.count(), 2);
+    assert_eq!((o.status, o.lost, &o.edge_slabs), ("suspect", 0.0, &vec![slab]));
+    let row = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    let n = &row.notes()[0];
+    assert_eq!((n.key, &n.names), ("calc.suspect_edges", &vec![format!("#{slab}")]));
+    // beams on all four edges, and a column in the middle that gets nothing
+    let (mut t, _, slab) = storey(&RC, true);
+    let ct = t.mtype("Middle", rect(COL, COL));
+    let c = ColumnSpec {
+        level: t.l0,
+        top_level: Some(l1),
+        member_type: ct,
+        structural: true,
+        at: (3.0, 3.0),
+        base_offset: 0.0,
+        top_offset: 0.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let c = t.m.add_column(&c).unwrap();
+    footing(&mut t.m, t.l0, c);
+    assert_eq!(mass_run(&t).edge_slabs, vec![slab]);
+    // every column under the slab meets a beam: nothing to say
+    assert!(mass_run(&storey(&RC, true).0).edge_slabs.is_empty());
+}

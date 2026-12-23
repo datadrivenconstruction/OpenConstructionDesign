@@ -20,5 +20,6 @@
  "calc.modal.mass_basis": "Nella massa: peso proprio di pilastri, travi e solai e carichi permanenti. Non nella massa: carichi variabili, muri e {m} t di solai e carichi che non poggiano sul telaio.",
  "calc.modal.old_mass": "Non aggiornato: questo risultato modale proviene da una versione precedente e manca del peso proprio dei solai. Periodi e forze sismiche possono essere troppo piccoli. Eseguire di nuovo l'analisi modale e far verificare il risultato da un ingegnere.",
  "calc.suspect_lost": "Verificare questo risultato: {m} t di solai e carichi non hanno trovato appoggio e mancano nel risultato.",
- "calc.suspect_balance": "Verificare questo risultato: carichi e reazioni non sono in equilibrio."
+ "calc.suspect_balance": "Verificare questo risultato: carichi e reazioni non sono in equilibrio.",
+ "calc.suspect_edges": "Verificare questo risultato: i solai {names} scaricano del tutto o in gran parte sulle travi di bordo o sui muri. Gli altri pilastri sottostanti ricevono un carico troppo basso: non dimensionarli con esso."
 }

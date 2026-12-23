@@ -20,5 +20,6 @@
  "calc.modal.mass_basis": "Massassa: pilarien, palkkien ja laattojen oma paino sekä pysyvät kuormat. Ei massassa: muuttuvat kuormat, seinät ja {m} t laattoja ja kuormia, jotka eivät lepää kehän varassa.",
  "calc.modal.old_mass": "Vanhentunut: tämä moodianalyysin tulos on aiemmasta versiosta ja siitä puuttuu laattojen oma paino. Ominaisajat ja maanjäristysvoimat voivat olla liian pieniä. Aja moodianalyysi uudelleen ja tarkistuta tulos insinöörillä.",
  "calc.suspect_lost": "Tarkista tämä tulos: {m} t laattoja ja kuormia jäi ilman tukea ja puuttuu tuloksesta.",
- "calc.suspect_balance": "Tarkista tämä tulos: kuormat ja tukireaktiot eivät ole tasapainossa."
+ "calc.suspect_balance": "Tarkista tämä tulos: kuormat ja tukireaktiot eivät ole tasapainossa.",
+ "calc.suspect_edges": "Tarkista tämä tulos: laatat {names} kuormittavat kokonaan tai pääosin reunapalkkejaan tai seiniään. Muut niiden alla olevat pilarit saavat liian vähän kuormaa: älä mitoita niitä tällä tuloksella."
 }

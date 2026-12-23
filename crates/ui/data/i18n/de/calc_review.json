@@ -46,5 +46,6 @@
  "calc.modal.mass_basis": "In der Masse: Eigengewicht von Stützen, Trägern und Decken sowie ständige Lasten. Nicht in der Masse: veränderliche Lasten, Wände und {m} t an Decken und Lasten, die nicht auf dem Rahmen liegen.",
  "calc.modal.old_mass": "Veraltet: Dieses modale Ergebnis stammt aus einer früheren Version, ihm fehlt das Eigengewicht der Decken. Perioden und Erdbebenkräfte können zu klein sein. Modalanalyse erneut ausführen und das Ergebnis von einem Ingenieur prüfen lassen.",
  "calc.suspect_lost": "Dieses Ergebnis prüfen: {m} t an Decken und Lasten haben kein Auflager gefunden und fehlen darin.",
- "calc.suspect_balance": "Dieses Ergebnis prüfen: Lasten und Auflagerkräfte sind nicht im Gleichgewicht."
+ "calc.suspect_balance": "Dieses Ergebnis prüfen: Lasten und Auflagerkräfte sind nicht im Gleichgewicht.",
+ "calc.suspect_edges": "Dieses Ergebnis prüfen: Die Decken {names} gehen ganz oder größtenteils auf ihre Randträger oder Wände. Andere Stützen darunter erhalten zu wenig Last und dürfen damit nicht bemessen werden."
 }
