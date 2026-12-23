@@ -19,6 +19,6 @@ material. Families live inside the model.
 A sweep can follow an arc, a spline or a helix, which gives real screw threads and coils; chosen
 edges can be rounded or chamfered, and a loft can follow a guide. Parts and parameters can be named
 in any script. Checking a family tries its types and switches, names where a parameter range
-breaks, and can be cancelled. Releases before 2.1.1 may not build families that use these shapes.
+breaks, and can be cancelled.
 
 See the scripting section of [ARCHITECTURE.md](../ARCHITECTURE.md) for the script interface.

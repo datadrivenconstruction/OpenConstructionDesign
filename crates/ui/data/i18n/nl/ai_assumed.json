@@ -3,5 +3,7 @@
  "ai.assumed.dead": "afwerking {v} kN/m²",
  "ai.assumed.live": "nuttige belasting {v} kN/m²",
  "ai.assumed.roof": "dak {v} kN/m²",
- "ai.assumed.prelim": "Zonder wind-, aardbevings- en kraanbelasting. Voorlopig, een ingenieur moet het controleren."
+ "ai.assumed.prelim": "Zonder wind-, aardbevings- en kraanbelasting. Voorlopig, een ingenieur moet het controleren.",
+ "ai.assumed.prelim_wind": "Wind {v} kN/m² zoals opgegeven. Geen aardbevings- of kraanbelastingen. Voorlopig, een constructeur moet controleren.",
+ "ai.assumed.prelim_wind_walls": "Wind {v} kN/m² is opgegeven, maar er zijn alleen stabiliteitswanden gemaakt en wanden worden niet op wind getoetst. Geen aardbevings- of kraanbelastingen. Voorlopig, een constructeur moet controleren."
 }

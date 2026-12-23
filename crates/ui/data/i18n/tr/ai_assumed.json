@@ -3,5 +3,7 @@
  "ai.assumed.dead": "kaplamalar {v} kN/m²",
  "ai.assumed.live": "hareketli yük {v} kN/m²",
  "ai.assumed.roof": "çatı {v} kN/m²",
- "ai.assumed.prelim": "Rüzgar, deprem ve vinç yükleri yok. Ön değerlendirme, bir mühendis kontrol etmelidir."
+ "ai.assumed.prelim": "Rüzgar, deprem ve vinç yükleri yok. Ön değerlendirme, bir mühendis kontrol etmelidir.",
+ "ai.assumed.prelim_wind": "Verildiği gibi rüzgâr {v} kN/m². Deprem veya vinç yükü yok. Ön sonuçtur, bir mühendis kontrol etmelidir.",
+ "ai.assumed.prelim_wind_walls": "Rüzgâr {v} kN/m² verildi, ancak yalnızca perde duvarlar oluşturuldu ve duvarlar rüzgâra karşı kontrol edilmez. Deprem veya vinç yükü yok. Ön sonuçtur, bir mühendis kontrol etmelidir."
 }

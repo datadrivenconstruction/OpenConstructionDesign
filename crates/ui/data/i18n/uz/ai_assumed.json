@@ -3,5 +3,7 @@
  "ai.assumed.dead": "pardozlash {v} kN/m²",
  "ai.assumed.live": "foydali yuk {v} kN/m²",
  "ai.assumed.roof": "tom {v} kN/m²",
- "ai.assumed.prelim": "Shamol, zilzila va kran yuklarisiz. Dastlabki, muhandis tekshirishi kerak."
+ "ai.assumed.prelim": "Shamol, zilzila va kran yuklarisiz. Dastlabki, muhandis tekshirishi kerak.",
+ "ai.assumed.prelim_wind": "Berilganidek shamol {v} kN/m². Zilzila va kran yuklarisiz. Dastlabki natija, muhandis tekshirishi shart.",
+ "ai.assumed.prelim_wind_walls": "Shamol {v} kN/m² berildi, ammo faqat bikrlik devorlari yaratildi, devorlar esa shamolga tekshirilmaydi. Zilzila va kran yuklarisiz. Dastlabki natija, muhandis tekshirishi shart."
 }

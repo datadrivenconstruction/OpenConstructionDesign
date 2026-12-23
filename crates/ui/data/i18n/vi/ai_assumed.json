@@ -3,5 +3,7 @@
  "ai.assumed.dead": "hoàn thiện {v} kN/m²",
  "ai.assumed.live": "hoạt tải {v} kN/m²",
  "ai.assumed.roof": "mái {v} kN/m²",
- "ai.assumed.prelim": "Không có tải gió, động đất hay cầu trục. Sơ bộ, kỹ sư cần kiểm tra."
+ "ai.assumed.prelim": "Không có tải gió, động đất hay cầu trục. Sơ bộ, kỹ sư cần kiểm tra.",
+ "ai.assumed.prelim_wind": "Gió {v} kN/m² theo giá trị đã cho. Không có tải động đất hay cầu trục. Kết quả sơ bộ, kỹ sư phải kiểm tra.",
+ "ai.assumed.prelim_wind_walls": "Đã cho gió {v} kN/m², nhưng chỉ tạo vách cứng, và tường không được kiểm tra chịu gió. Không có tải động đất hay cầu trục. Kết quả sơ bộ, kỹ sư phải kiểm tra."
 }

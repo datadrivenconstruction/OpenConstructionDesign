@@ -27,6 +27,7 @@
  "api.cmd.mass_to_family": "ম্যাস টাইমলাইন থেকে একটি কম্পোনেন্ট ফ্যামিলি বানান",
  "api.cmd.set_georef": "জিওরেফারেন্স নির্ধারণ: ভিত্তিবিন্দু, ঘূর্ণন, স্কেল, স্থানাঙ্ক ব্যবস্থা",
  "api.cmd.set_project_units": "IFC ফাইলের জন্য প্রকল্পের দৈর্ঘ্যের একক নির্ধারণ",
+ "api.cmd.set_display_units": "প্রদর্শনের একক নির্ধারণ করুন: মেট্রিক বা ইম্পেরিয়াল (ফুট-ইঞ্চি)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
  "api.cmd.set_view_visibility": "একটি ভিউতে একটি বিভাগ দেখান বা লুকান",

@@ -3,5 +3,7 @@
  "ai.assumed.dead": "finisaje {v} kN/m²",
  "ai.assumed.live": "sarcină utilă {v} kN/m²",
  "ai.assumed.roof": "acoperiș {v} kN/m²",
- "ai.assumed.prelim": "Fără încărcări din vânt, seism sau pod rulant. Preliminar, un inginer trebuie să verifice."
+ "ai.assumed.prelim": "Fără încărcări din vânt, seism sau pod rulant. Preliminar, un inginer trebuie să verifice.",
+ "ai.assumed.prelim_wind": "Vânt {v} kN/m² conform datelor. Fără încărcări seismice sau de macara. Preliminar, un inginer trebuie să verifice.",
+ "ai.assumed.prelim_wind_walls": "S-a indicat vânt {v} kN/m², dar s-au creat numai pereți structurali, iar pereții nu se verifică la vânt. Fără încărcări seismice sau de macara. Preliminar, un inginer trebuie să verifice."
 }

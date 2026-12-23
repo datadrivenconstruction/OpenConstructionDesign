@@ -3,5 +3,7 @@
  "ai.assumed.dead": "burkolatok {v} kN/m²",
  "ai.assumed.live": "hasznos teher {v} kN/m²",
  "ai.assumed.roof": "tető {v} kN/m²",
- "ai.assumed.prelim": "Szél-, földrengés- és darumunka teher nélkül. Előzetes, mérnöknek ellenőriznie kell."
+ "ai.assumed.prelim": "Szél-, földrengés- és darumunka teher nélkül. Előzetes, mérnöknek ellenőriznie kell.",
+ "ai.assumed.prelim_wind": "Szél {v} kN/m² a megadottak szerint. Földrengés- és daruterhek nélkül. Előzetes, mérnöknek ellenőriznie kell.",
+ "ai.assumed.prelim_wind_walls": "{v} kN/m² szél volt megadva, de csak merevítő falak készültek, és a falakat szélre nem ellenőrizzük. Földrengés- és daruterhek nélkül. Előzetes, mérnöknek ellenőriznie kell."
 }

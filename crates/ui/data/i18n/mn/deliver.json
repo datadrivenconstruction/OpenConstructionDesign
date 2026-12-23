@@ -47,5 +47,10 @@
  "deliver.toast.show": "Харуулах",
  "deliver.job.ifc": "IFC файлыг бичиж байна",
  "deliver.card.after": "Хэрэглэсний дараа эдгээр файлуудыг бичнэ",
- "deliver.card.folder": "{dir} руу"
+ "deliver.card.folder": "{dir} руу",
+ "deliver.busy": "Файл бичигдээгүй: өөр хүлээлгэн өгөлт ажиллаж байна. Дуусмагц Файл > Зураг ба файлууд-ыг нээнэ үү.",
+ "deliver.done.undo_keeps": "Буцаах үйлдэл эдгээр файлыг устгахгүй.",
+ "deliver.card.exists": "{name} байна: хэвээр үлдэнэ, шинэ файл сул нэр авна",
+ "deliver.card.replace": "{name}-г солих",
+ "deliver.busy_apply": "Хэрэгжүүлээгүй: өөр хүлээлгэн өгөлт ажиллаж байна. Дуусмагц дахин хэрэгжүүлнэ үү."
 }

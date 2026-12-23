@@ -47,5 +47,10 @@
  "deliver.toast.show": "إظهار",
  "deliver.job.ifc": "جارٍ كتابة ملف IFC",
  "deliver.card.after": "بعد التطبيق، اكتب هذه الملفات",
- "deliver.card.folder": "في {dir}"
+ "deliver.card.folder": "في {dir}",
+ "deliver.busy": "لم تُكتب الملفات: ما زال تسليم آخر قيد التنفيذ. عند انتهائه افتح ملف > المخططات والملفات.",
+ "deliver.done.undo_keeps": "التراجع لا يحذف هذه الملفات.",
+ "deliver.card.exists": "{name} موجود: يُحتفظ به ويحصل الملف الجديد على اسم غير مستخدم",
+ "deliver.card.replace": "استبدال {name}",
+ "deliver.busy_apply": "لم يُطبَّق: ما زال تسليم آخر قيد التنفيذ. طبّق مرة أخرى عند انتهائه."
 }

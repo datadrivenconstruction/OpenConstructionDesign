@@ -47,5 +47,10 @@
  "deliver.toast.show": "表示",
  "deliver.job.ifc": "IFC ファイルを書き込み中",
  "deliver.card.after": "適用後にこれらのファイルを書き込む",
- "deliver.card.folder": "{dir} へ"
+ "deliver.card.folder": "{dir} へ",
+ "deliver.busy": "ファイルは書き出されていません: 別の出力がまだ実行中です。終了後に [ファイル] > [図面とファイル] を開いてください。",
+ "deliver.done.undo_keeps": "元に戻してもこれらのファイルは削除されません。",
+ "deliver.card.exists": "{name} は既に存在します: そのまま残し、新しいファイルには空いている名前を付けます",
+ "deliver.card.replace": "{name} を置き換える",
+ "deliver.busy_apply": "適用されていません: 別の出力がまだ実行中です。終了後にもう一度適用してください。"
 }

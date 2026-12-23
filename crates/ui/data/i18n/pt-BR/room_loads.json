@@ -1,0 +1,3 @@
+{
+ "cmd.mep.room_loads.desc": "Abre a janela em que a carga de aquecimento e de resfriamento de cada ambiente é calculada a partir de paredes, janelas, cobertura, piso, ar e pessoas. Nada é calculado nem gravado até você pressionar “Calcular cargas dos ambientes”."
+}

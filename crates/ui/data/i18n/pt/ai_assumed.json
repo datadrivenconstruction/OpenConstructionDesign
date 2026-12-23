@@ -3,5 +3,7 @@
  "ai.assumed.dead": "acabamentos {v} kN/m²",
  "ai.assumed.live": "sobrecarga {v} kN/m²",
  "ai.assumed.roof": "cobertura {v} kN/m²",
- "ai.assumed.prelim": "Sem cargas de vento, sismo ou ponte rolante. Preliminar, um engenheiro deve verificar."
+ "ai.assumed.prelim": "Sem cargas de vento, sismo ou ponte rolante. Preliminar, um engenheiro deve verificar.",
+ "ai.assumed.prelim_wind": "Vento {v} kN/m² conforme indicado. Sem cargas sísmicas nem de ponte rolante. Preliminar, um engenheiro tem de verificar.",
+ "ai.assumed.prelim_wind_walls": "Foi indicado vento de {v} kN/m², mas só foram criadas paredes resistentes, e as paredes não são verificadas ao vento. Sem cargas sísmicas nem de ponte rolante. Preliminar, um engenheiro tem de verificar."
 }

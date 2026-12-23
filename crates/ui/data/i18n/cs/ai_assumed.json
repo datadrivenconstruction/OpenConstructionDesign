@@ -3,5 +3,7 @@
  "ai.assumed.dead": "povrchy {v} kN/m²",
  "ai.assumed.live": "užitné zatížení {v} kN/m²",
  "ai.assumed.roof": "střecha {v} kN/m²",
- "ai.assumed.prelim": "Bez zatížení větrem, zemětřesením a jeřábem. Předběžně, inženýr to musí zkontrolovat."
+ "ai.assumed.prelim": "Bez zatížení větrem, zemětřesením a jeřábem. Předběžně, inženýr to musí zkontrolovat.",
+ "ai.assumed.prelim_wind": "Vítr {v} kN/m² podle zadání. Bez zatížení od zemětřesení a jeřábů. Předběžné, musí ověřit inženýr.",
+ "ai.assumed.prelim_wind_walls": "Byl zadán vítr {v} kN/m², ale vznikly jen ztužující stěny a stěny se na vítr neposuzují. Bez zatížení od zemětřesení a jeřábů. Předběžné, musí ověřit inženýr."
 }

@@ -18,6 +18,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The Level window also takes the floor height; the levels above move by the same amount.
 - Editing the outline from the selection bar now works for ceilings, roofs and shafts, not only floors.
 - An axis added while the 3D view hides axes says where to switch them on.
+- A layered wall no longer disappears when a partition stands at its free end.
+- In the browser, the 3D view goes on being built while the mouse does not move.
 
 ### 3D section
 - Click a face to lay a section plane on it, then pull it or type the offset, turn it by the handle or by an angle, or flip it. The section box can also be turned about the vertical axis. Every change of the cut is one undo step.
@@ -58,7 +60,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Names can be written in any script. Parts keep their own colours in 3D, glTF and IFC, and connectors are shown in 3D and travel as IFC ports.
 - A family is checked for every type and switch, and the answer names where a parameter range breaks. The check is limited by the work of building the family, not by a half-second clock, shows how far it is and can be cancelled.
 - Small volumes are written in L or cm³ instead of showing zero.
-- Volumes and facets of bent `round` sweeps are computed on the exact path, so figures can differ slightly from 2.1.0. Older versions may not build families that use the new shapes.
+- Volumes and facets of bent `round` sweeps are computed on the exact path, so figures can differ slightly from 2.1.0.
 
 ### Realistic view and pictures
 - Glass looks the same from any side of crossing panes (from the Balanced quality up), the sun casts finer shadows near the camera, and glow and mirrors stay while the view moves, as far as the quality level allows.
@@ -77,6 +79,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Connected AI programs can send up to 50 independent calls in one request, write the sheets as PDF and an .xlsx without replacing files, set the display units, and offer to save the project; saving waits for your click.
 - Queries on large imported models filter by the properties of the file and by IFC GlobalId, and can show and colour what they find.
 - A long answer of a tool is shortened so that it stays readable for the AI.
+- The assistant sends pictures of the model for its self-check only with your consent.
 
 ### IFC and quantities
 - Weights and masses of IFC files written in grams or tonnes are read in kilograms and written back in the file's unit. Import such a file again to correct the values; until then their weights are not written back. The export and the source panel say when weights may be in the file's unit.

@@ -3,5 +3,7 @@
  "ai.assumed.dead": "finitions {v} kN/m²",
  "ai.assumed.live": "charge d'exploitation {v} kN/m²",
  "ai.assumed.roof": "toiture {v} kN/m²",
- "ai.assumed.prelim": "Sans charges de vent, de séisme ni de pont roulant. Préliminaire, un ingénieur doit le vérifier."
+ "ai.assumed.prelim": "Sans charges de vent, de séisme ni de pont roulant. Préliminaire, un ingénieur doit le vérifier.",
+ "ai.assumed.prelim_wind": "Vent {v} kN/m² tel qu'indiqué. Sans charges sismiques ni de pont roulant. Préliminaire, à vérifier par un ingénieur.",
+ "ai.assumed.prelim_wind_walls": "Un vent de {v} kN/m² a été indiqué, mais seuls des voiles ont été créés, et les murs ne sont pas vérifiés au vent. Sans charges sismiques ni de pont roulant. Préliminaire, à vérifier par un ingénieur."
 }

@@ -3,5 +3,7 @@
  "ai.assumed.dead": "ytskikt {v} kN/m²",
  "ai.assumed.live": "nyttig last {v} kN/m²",
  "ai.assumed.roof": "tak {v} kN/m²",
- "ai.assumed.prelim": "Utan vind-, jordskalvs- och kranlast. Preliminärt, en ingenjör måste kontrollera det."
+ "ai.assumed.prelim": "Utan vind-, jordskalvs- och kranlast. Preliminärt, en ingenjör måste kontrollera det.",
+ "ai.assumed.prelim_wind": "Vind {v} kN/m² enligt angivet. Inga jordbävnings- eller kranlaster. Preliminärt, en konstruktör måste kontrollera.",
+ "ai.assumed.prelim_wind_walls": "Vind {v} kN/m² angavs, men bara stabiliserande väggar skapades, och väggar kontrolleras inte för vind. Inga jordbävnings- eller kranlaster. Preliminärt, en konstruktör måste kontrollera."
 }

@@ -1,0 +1,9 @@
+{
+ "ai.tool.export_pdf": "Exporterar bladen till PDF",
+ "ai.tool.export_xlsx": "Exporterar en XLSX-fil",
+ "ai.tool.save_project": "Erbjuder att spara projektet",
+ "ai.save_project.offer": "Spara projektet {file}?",
+ "ai.save_project.note": "Filen på disken ersätts, även med dina egna osparade ändringar.",
+ "ai.save_project.save": "Spara projekt",
+ "ai.save_project.sent": "Sparandet har startat"
+}

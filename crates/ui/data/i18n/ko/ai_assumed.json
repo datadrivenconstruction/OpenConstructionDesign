@@ -3,5 +3,7 @@
  "ai.assumed.dead": "마감 {v} kN/m²",
  "ai.assumed.live": "활하중 {v} kN/m²",
  "ai.assumed.roof": "지붕 {v} kN/m²",
- "ai.assumed.prelim": "풍하중, 지진하중, 크레인 하중은 없습니다. 예비 값이며 기술자가 확인해야 합니다."
+ "ai.assumed.prelim": "풍하중, 지진하중, 크레인 하중은 없습니다. 예비 값이며 기술자가 확인해야 합니다.",
+ "ai.assumed.prelim_wind": "입력한 풍하중 {v} kN/m². 지진 및 크레인 하중은 없습니다. 개략 결과이므로 엔지니어의 확인이 필요합니다.",
+ "ai.assumed.prelim_wind_walls": "풍하중 {v} kN/m²가 입력되었지만 전단벽만 만들어졌고, 벽은 바람에 대해 검토하지 않습니다. 지진 및 크레인 하중은 없습니다. 개략 결과이므로 엔지니어의 확인이 필요합니다."
 }
