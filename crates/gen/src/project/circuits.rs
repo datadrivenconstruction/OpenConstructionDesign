@@ -340,9 +340,9 @@ fn holds(c: &GCircuit, section: f64, together: &[Together]) -> bool {
 }
 
 /// Thickens the circuits their neighbours leave too thin, a section a step at a time, also while
-/// no section holds yet: the neighbours cool as they grow. Then takes back, one circuit at a
-/// time, the steps the cooled run no longer asks for. Leaves every circuit its groups; one no
-/// section holds is named by `size`.
+/// no section holds yet: the neighbours cool as they grow. Then takes back the steps the cooled
+/// run no longer asks for. Leaves every circuit its groups;
+/// one no section holds is named by `size`.
 fn settle(runs: &Runs, out: &mut [GCircuit]) {
     for c in out.iter_mut() {
         let (min, feeder) = (min_section(c), c.use_ == CircuitUse::Feeder);
@@ -355,35 +355,56 @@ fn settle(runs: &Runs, out: &mut [GCircuit]) {
         }
         let mut grown = false;
         for c in out.iter_mut() {
-            if !holds(c, c.section, &c.together) {
-                if let Some(s) = section_up(c.section) {
-                    c.section = s;
-                    grown = true;
-                }
+            if let Some(s) = section_up(c.section).filter(|_| !holds(c, c.section, &c.together)) {
+                c.section = s;
+                grown = true;
             }
         }
         if !grown {
             break;
         }
     }
+    take_back(runs, out);
+}
+
+/// Takes back a section step of every circuit that holds with it, as long as all that held
+/// still do. A set that would break one is halved, so most steps cost one look at the runs.
+fn take_back(runs: &Runs, out: &mut [GCircuit]) {
     let mut watts: Vec<f64> = out.iter().map(gives_off).collect();
     loop {
+        let down = |(i, c): (usize, &GCircuit)| {
+            let s = table().sections.iter().copied().rfind(|s| *s < c.section - 1e-9 && *s + 1e-9 >= min_section(c))?;
+            holds(c, s, &c.together).then_some((i, s))
+        };
+        let mut sets: Vec<Vec<(usize, f64)>> = vec![out.iter().enumerate().filter_map(down).collect()];
         let mut shrunk = false;
-        for i in 0..out.len() {
-            let c = &out[i];
-            let down = table().sections.iter().copied().rfind(|s| *s < c.section - 1e-9 && *s + 1e-9 >= min_section(c));
-            let Some(down) = down.filter(|s| holds(c, *s, &c.together)) else { continue };
-            let (was, heat) = (c.section, watts[i]);
-            out[i].section = down;
-            watts[i] = gives_off(&out[i]);
+        while let Some(mut set) = sets.pop() {
+            if ddc_geom::cancel::requested() {
+                return;
+            }
+            set.retain(|&(i, s)| holds(&out[i], s, &out[i].together));
+            if set.is_empty() {
+                continue;
+            }
+            let was: Vec<(f64, f64)> = set.iter().map(|&(i, _)| (out[i].section, watts[i])).collect();
+            for &(i, s) in &set {
+                out[i].section = s;
+                watts[i] = gives_off(&out[i]);
+            }
             let together = runs.together(&watts);
             if out.iter().zip(&together).all(|(o, t)| holds(o, o.section, t) || !holds(o, o.section, &o.together)) {
                 for (o, t) in out.iter_mut().zip(together) {
                     o.together = t;
                 }
                 shrunk = true;
-            } else {
-                (out[i].section, watts[i]) = (was, heat);
+                continue;
+            }
+            for (&(i, _), &(section, w)) in set.iter().zip(&was) {
+                (out[i].section, watts[i]) = (section, w);
+            }
+            if set.len() > 1 {
+                let rest = set.split_off(set.len() / 2);
+                sets.extend([rest, set]);
             }
         }
         if !shrunk {
