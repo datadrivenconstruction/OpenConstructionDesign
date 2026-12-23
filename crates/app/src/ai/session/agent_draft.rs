@@ -202,6 +202,9 @@ fn no_group() -> ToolOutcome {
     ]))
 }
 
+/// Size warnings one reply carries.
+const ODD_SHOWN: usize = 5;
+
 /// An export while something waits for Apply: what the file lacks and the way to put it in.
 fn not_in_file(out: ToolOutcome, own: Option<u32>, others: &[u32], chat: bool) -> ToolOutcome {
     let mut why = Vec::new();
