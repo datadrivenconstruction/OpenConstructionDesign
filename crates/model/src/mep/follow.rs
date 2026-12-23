@@ -812,11 +812,16 @@ impl Model {
                                 return Err(blocked("mep.err.follow_port_lost"));
                             }
                             let ids = ends.as_ref().map_or_else(Vec::new, |e| e.ids(at(b.at), b.domain));
-                            let torn = |run| Torn { run, comp: b.comp, at: b.at, domain: b.domain, gone: true };
-                            if ids.is_empty() && cable {
-                                defer(torn(None));
+                            let mut open: Vec<(i64, Domain)> = ids.into_iter().map(|id| (id, b.domain)).collect();
+                            // what sits there may be of another network: it is named all the same
+                            if open.is_empty() && !cable {
+                                open = ends.as_ref().map_or_else(Vec::new, |e| e.runs_at(at(b.at)));
                             }
-                            ids.into_iter().for_each(|id| defer(torn(Some(id))));
+                            let torn = |run, domain| Torn { run, comp: b.comp, at: b.at, domain, gone: true };
+                            if open.is_empty() && cable {
+                                defer(torn(None, b.domain));
+                            }
+                            open.into_iter().for_each(|(id, domain)| defer(torn(Some(id), domain)));
                         }
                         followed();
                         continue;

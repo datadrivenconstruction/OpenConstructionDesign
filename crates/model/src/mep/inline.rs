@@ -149,6 +149,14 @@ impl RunEnds {
         self.near(p).next().is_some()
     }
 
+    /// Runs of any network with an end at `p`, each once, by id.
+    pub(super) fn runs_at(&self, p: V3) -> Vec<(i64, Domain)> {
+        let mut out: Vec<(i64, Domain)> = self.near(p).map(|e| (e.run, e.dom)).collect();
+        out.sort_unstable_by_key(|e| e.0);
+        out.dedup_by_key(|e| e.0);
+        out
+    }
+
     /// Runs with an end at `p`, each once, by id.
     pub(super) fn ids(&self, p: V3, dom: Domain) -> Vec<i64> {
         let mut out: Vec<i64> = self.at(p, dom).map(|e| e.run).collect();
