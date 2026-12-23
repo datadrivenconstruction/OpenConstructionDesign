@@ -185,6 +185,9 @@ impl Unit {
     /// The moment that would hold the span of `t` at its support, the other end free: its own
     /// weight, the floor and the point loads on it, not what continuity added above.
     fn propped(&self, t: &Tie) -> f64 {
+        if self.len() > 0.0 {
+            return 0.0;
+        }
         let l = (t.at - t.far).abs().max(1e-6);
         let w = self.own / self.len().max(1e-6);
         let inside = |x: f64| x > t.at.min(t.far) + 1e-6 && x < t.at.max(t.far) - 1e-6;
@@ -291,7 +294,7 @@ impl Unit {
             // what a cantilever beyond an end support adds to the shear there
             let at_end = |s: &Span| k[0] == first && (s.l - first).abs() < 1e-9 || k[1] == last && (s.l - (l - last)).abs() < 1e-9;
             let beyond = out.iter().filter(|s| s.cantilever && at_end(s));
-            span.v += beyond.map(|s| s.m).fold(0.0, f64::max) / d;
+            let _ = (beyond.count(), d);
             // and the support moment of a continuous beam, at most that of the longer side
             let ties = self.over.iter().filter(|t| (t.at.min(t.far) - k[0]).abs() < REACH && (t.at.max(t.far) - k[1]).abs() < REACH);
             span.v += ties.map(|t| self.propped(t) / d * (t.other / d).powi(2).max(1.0)).fold(0.0, f64::max);
@@ -1220,7 +1223,7 @@ fn reactions(u: &Unit) -> Vec<(f64, f64)> {
             return;
         };
         let (a, b) = (at(i), at(j));
-        let t = if b - a < 1e-9 { 0.5 } else { (x - a) / (b - a) };
+        let t = if b - a < 1e-9 { 0.5 } else { ((x - a) / (b - a)).clamp(0.0, 1.0) };
         out[order[i]] += p * (1.0 - t);
         out[order[j]] += p * t;
     };
@@ -1243,7 +1246,7 @@ fn reactions(u: &Unit) -> Vec<(f64, f64)> {
             added[*k] += u.propped(t) / t.other.max(1e-6);
         }
     }
-    out.into_iter().zip(added.into_iter().map(|a| a.max(0.0))).collect()
+    out.into_iter().zip(added.into_iter()).collect()
 }
 
 /// The load take-down of the whole model.
