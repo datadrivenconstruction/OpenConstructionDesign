@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Булан хамрагдахгүй үлдэхээс өмнө хошуунаас хана хүртэлх хамгийн их зай.",
  "gen.rule.fire.head_wall_min.title": "Спринклер ханаас, хамгийн бага",
  "gen.rule.fire.head_wall_min.desc": "Шүршилт саатахгүйн тулд хошуунаас хана хүртэлх хамгийн бага зай.",
+ "gen.rule.fire.head_gain_min.title": "Нягт спринклерийн торын ашиг",
+ "gen.rule.fire.head_gain_min.desc": "Нээлттэй цэг үлдэх үед хамгийн сайн торыг солихын тулд нягт тор өрөөний нэмж хамрах ёстой хувь.",
  "gen.rule.fire.head_drop.title": "Спринклерийн буулгалт",
  "gen.rule.fire.head_drop.desc": "Доош харсан хошууны хавтангийн доод талаас доош зай.",
  "gen.rule.fire.density.title": "Спринклерийн нягт",
