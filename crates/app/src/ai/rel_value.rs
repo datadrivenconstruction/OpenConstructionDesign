@@ -333,6 +333,51 @@ mod torn_tests {
         assert!(torn_issues(&m, &torn, false).0.is_empty());
     }
 
+    /// A DN200 valve with a branch too close for a reducer, set to DN100 as one plan step.
+    fn valve_made_smaller() -> (Model, i64, Vec<ddc_model::Torn>) {
+        use ddc_model::PipeMaterial::Steel;
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+        m.add_mep_run(&RunSpec::pipe(cw, l, Steel, 200, vec![(0.0, 0.0, 3.0), (10.0, 0.0, 3.0)]).unwrap()).unwrap();
+        let mut place = CompSpec::at(l, 0, 5.0, 0.0);
+        place.at.2 = 2.92;
+        let valve = m.mep_place(&DeviceSpec { family: "Linear Valve".into(), ty: "DN200".into(), place, system: None, flow: None }).unwrap().comp;
+        let branch = vec![(4.7, 0.0, 3.0), (4.7, 3.0, 3.0)];
+        m.add_mep_run(&RunSpec::pipe(cw, l, Steel, 25, branch).unwrap()).unwrap();
+        let ty = m.component(valve).unwrap().ctype;
+        let family: i64 = m.sql().query_row("SELECT family FROM comp_type WHERE id=?1", [ty], |r| r.get(0)).unwrap();
+        let small = m.comp_type_id(family, "DN100").unwrap().unwrap();
+        // by hand the change is refused
+        assert!(m.set_components_type(&[valve], small).is_err());
+        assert_eq!(m.component(valve).unwrap().ctype, ty, "rolled back whole");
+        let (r, torn) = ddc_model::with_deferred_follow(|| m.set_components_type(&[valve], small));
+        r.unwrap();
+        (m, valve, torn)
+    }
+
+    #[test]
+    fn a_run_a_plan_leaves_too_large_for_its_connector_is_refused() {
+        let (m, _, torn) = valve_made_smaller();
+        for allow_large in [false, true] {
+            let (issues, _) = torn_issues(&m, &torn, allow_large);
+            let blocks: Vec<_> = issues.iter().filter(|i| i.level == super::IssueLevel::Block).collect();
+            assert_eq!(blocks.len(), 1, "{issues:?}");
+            assert_eq!(blocks[0].text_key, "ai.issue.conflict");
+            assert!(blocks[0].args[0].contains("\u{d8}200 \u{2192} \u{d8}100 mm"), "{}", blocks[0].args[0]);
+        }
+    }
+
+    #[test]
+    fn a_plan_that_replaces_the_run_later_is_not_refused() {
+        let (mut m, _, torn) = valve_made_smaller();
+        let run = torn[0].run.unwrap();
+        let had = m.mep_run(run).unwrap();
+        let new = RunSpec::pipe(had.system, had.level, ddc_model::PipeMaterial::Steel, 100, had.points.clone()).unwrap();
+        m.update_mep_run(run, &new).unwrap();
+        assert!(torn_issues(&m, &torn, false).0.iter().all(|i| i.level != super::IssueLevel::Block));
+    }
+
     #[test]
     fn a_run_open_at_both_ends_counts_once() {
         let mut m = Model::open(":memory:").unwrap();
