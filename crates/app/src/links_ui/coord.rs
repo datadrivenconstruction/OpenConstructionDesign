@@ -3,34 +3,84 @@
 //! The elements of the project and of its linked models as one list for coordination tests.
 //! Sources are only read: the host is copied, each link is imported on its own.
 
-use std::collections::{BTreeSet, HashMap};
-use std::path::Path;
-use std::sync::atomic::AtomicBool;
-use std::sync::Arc;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-use ddc_model::coord::{CoordElem, HOST};
-use ddc_model::Model;
+use ddc_io::bridge::TrustStore;
+use ddc_model::coord::{coord_find, coord_link_key, CoordElem, CoordHit, CoordRef, CoordTest, HOST};
+use ddc_model::{ClashParams, ClashSide, Model, CLASH_CATS};
 
 use super::derive::body_in_host;
+use super::load::{LoadError, LoadJob};
 
 #[derive(Default)]
 pub struct Federation {
     pub elems: Vec<CoordElem>,
-    /// Source keys that were read ([`HOST`] and link names).
+    /// Source keys that were read ([`HOST`] and [`coord_link_key`]).
     pub loaded: BTreeSet<String>,
-    /// Links that could not be read: (name, reason).
+    /// Links that could not be read: (label, reason).
     pub failed: Vec<(String, String)>,
+    /// Source key to the name shown.
+    pub labels: BTreeMap<String, String>,
+    /// Labels of the links taken from the cache instead of an import.
+    pub reused: Vec<String>,
+    /// Host element (clash category of its table, row id) to its place in `elems`.
+    host_at: HashMap<(String, i64), usize>,
 }
 
-/// Reads the project and every link whose source key `wanted` accepts. `levels` (name, elevation)
-/// are the host's: an element gets the highest level not above its bottom, whatever its source.
-/// `step` gets the name of each source before it is read; false stops.
-pub fn federation(
-    host: &Model,
-    levels: &[(String, f64)],
-    wanted: &dyn Fn(&str) -> bool,
-    step: &mut dyn FnMut(&str) -> bool,
-) -> Result<Federation, String> {
+impl Federation {
+    pub fn label<'a>(&'a self, source: &'a str) -> &'a str {
+        match source {
+            HOST => "host",
+            s => self.labels.get(s).map_or(s, String::as_str),
+        }
+    }
+}
+
+/// What a federation read may use.
+pub struct Reads<'a> {
+    /// Takes a link by (source key, label); the host is asked as ([`HOST`], "host").
+    pub wanted: &'a dyn Fn(&str, &str) -> bool,
+    /// The installed module of a file that needs one.
+    pub module: &'a dyn Fn(&Path) -> Option<(PathBuf, TrustStore)>,
+    /// Folder of the link cache; a file that has not changed is not imported again.
+    pub cache: Option<PathBuf>,
+    /// Told the label of each source before it is read.
+    pub step: &'a mut dyn FnMut(&str),
+    pub stop: &'a dyn Fn() -> bool,
+}
+
+/// The installed, trusted module that reads `path`, as the links window picks it.
+pub fn installed_module(path: &Path) -> Option<(PathBuf, TrustStore)> {
+    let b = crate::import::Bridges::load();
+    let entries = crate::import::entries(&b.list);
+    crate::import::entry_for(&entries, path).and_then(|e| e.dir.clone()).map(|d| (d, b.trust.clone()))
+}
+
+/// The clash category of an element table (`mep_run` by its domain).
+fn kind_name(table: &str, domain: &str) -> String {
+    match table {
+        "col" => "column",
+        "iso_footing" | "strip_footing" | "raft" => "footing",
+        "mep_run" if domain == "cable_tray" => "tray",
+        "mep_run" if !domain.is_empty() => domain,
+        t => t,
+    }
+    .to_string()
+}
+
+/// The pair category the host clash check names an element of `table` by.
+fn host_cat(table: &str, kind: &str) -> String {
+    match table {
+        "strip_footing" | "raft" => table.to_string(),
+        _ => kind.to_string(),
+    }
+}
+
+/// Reads the project and every link `reads` accepts. `levels` (name, elevation) are the host's:
+/// an element gets the highest level not above its bottom, whatever its source.
+pub fn federation(host: &Model, levels: &[(String, f64)], reads: &mut Reads<'_>) -> Result<Federation, String> {
     let mut levels = levels.to_vec();
     levels.sort_by(|a, b| a.1.total_cmp(&b.1));
     let level_of = |z: f64| {
@@ -39,24 +89,29 @@ pub fn federation(
     };
     let bottom = |b: &ddc_model::links::Body| b.pos.iter().map(|p| p[2]).fold(f64::MAX, f64::min);
     let err = |e: ddc_model::Error| e.to_string();
+    let halt = || crate::jobs::CANCELLED.to_string();
     let mut out = Federation::default();
-    if wanted(HOST) {
-        if !step(HOST) {
-            return Err(crate::jobs::CANCELLED.into());
+    if (reads.wanted)(HOST, "host") {
+        (reads.step)("host");
+        if (reads.stop)() {
+            return Err(halt());
         }
         let guids: HashMap<(String, i64), String> = host
             .sql()
             .prepare("SELECT kind, ref, guid FROM ext_ref")
             .and_then(|mut st| st.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), r.get(2)?)))?.collect())
             .unwrap_or_default();
+        let domains = super::load::domains(host).map_err(err)?;
         let copy = Model::from_bytes(&host.to_bytes().map_err(err)?).map_err(err)?;
         let (items, bodies) = super::clash::host_bodies(copy).map_err(err)?;
         for ((sel, _), body) in items.into_iter().zip(bodies) {
-            let (kind, id) = super::load::host_key(sel);
+            let (table, id) = super::load::host_key(sel);
+            let kind = kind_name(table, domains.get(&id).copied().unwrap_or(""));
+            out.host_at.insert((host_cat(table, &kind), id), out.elems.len());
             out.elems.push(CoordElem {
                 source: HOST.into(),
-                id: guids.get(&(kind.to_string(), id)).cloned().unwrap_or_else(|| format!("{kind}#{id}")),
-                kind: kind.into(),
+                id: guids.get(&(table.to_string(), id)).cloned().unwrap_or_else(|| format!("{table}#{id}")),
+                kind,
                 level: level_of(bottom(&body)),
                 system: String::new(),
                 body,
@@ -64,93 +119,112 @@ pub fn federation(
         }
         out.loaded.insert(HOST.into());
     }
-    let cancel = Arc::new(AtomicBool::new(false));
-    let mut names = BTreeSet::new();
-    for l in host.links().map_err(err)? {
-        let name = match names.insert(l.name.clone()) {
-            true => l.name.clone(),
-            false => format!("{}#{}", l.name, l.id),
+    let links = host.links().map_err(err)?;
+    let mut names: HashMap<&str, usize> = HashMap::new();
+    for l in &links {
+        *names.entry(l.name.as_str()).or_default() += 1;
+    }
+    for l in &links {
+        let key = coord_link_key(l);
+        let label = match names[l.name.as_str()] {
+            1 => l.name.clone(),
+            _ => format!("{}#{}", l.name, l.id),
         };
-        if !wanted(&name) {
+        out.labels.insert(key.clone(), label.clone());
+        if !(reads.wanted)(&key, &label) {
             continue;
         }
-        if !step(&name) {
-            return Err(crate::jobs::CANCELLED.into());
-        }
-        match super::load::load(Path::new(&l.path), &l.format, None, None, &cancel, &mut |_, _, _| {}) {
+        (reads.step)(&label);
+        let path = PathBuf::from(&l.path);
+        let module = (l.format == "rvt").then(|| (reads.module)(&path)).flatten();
+        let cache = reads.cache.clone().map(|dir| super::load::CacheUse { dir, rehash: false });
+        let mut job = LoadJob::start(path, l.format.clone(), module, cache);
+        let done = loop {
+            if (reads.stop)() {
+                // the worker ends at its next look; its result is dropped
+                job.cancel();
+                return Err(halt());
+            }
+            match job.poll() {
+                Some(r) => break r,
+                None => std::thread::sleep(Duration::from_millis(5)),
+            }
+        };
+        match done {
             Ok(data) => {
                 for e in data.elems.iter().filter(|e| super::bodies::clashes(e.kind)) {
                     let body = body_in_host(&e.body, &l.xf);
                     out.elems.push(CoordElem {
-                        source: name.clone(),
+                        source: key.clone(),
                         id: if e.guid.is_empty() { format!("{}#{}", e.kind, e.id) } else { e.guid.clone() },
-                        kind: e.kind.into(),
+                        kind: kind_name(e.kind, e.domain),
                         level: level_of(bottom(&body)),
                         system: String::new(),
                         body,
                     });
                 }
-                out.loaded.insert(name);
+                if data.hit {
+                    out.reused.push(label);
+                }
+                out.loaded.insert(key);
             }
-            Err(super::load::LoadError::NoModule) => out.failed.push((name, "no module for this format".into())),
-            Err(super::load::LoadError::Failed(m)) => out.failed.push((name, m)),
+            Err(LoadError::NoModule) => out.failed.push((label, "no module for this format".into())),
+            Err(LoadError::Failed(m)) => out.failed.push((label, m)),
         }
     }
     Ok(out)
 }
 
-#[cfg(test)]
-mod tests {
-    use ddc_geom::v2;
-    use ddc_model::coord::{coord_find, CoordSet, CoordTest};
-    use ddc_model::links::Transform;
-
-    use crate::editor::Editor;
-    use crate::modify_tools::tests::walls;
-
-    fn export(ed: &Editor, p: &std::path::Path) {
-        std::fs::write(p, ddc_io::ifc::export_ifc(&ed.model).unwrap()).unwrap();
+/// The clashes of `test` in `fed`. Two elements of the project that cross are judged by the
+/// project's own clash check, which knows joints and hosted parts; `sides` narrows that part.
+pub fn find(
+    host: &Model,
+    fed: &Federation,
+    test: &CoordTest,
+    sides: Option<(ClashSide, ClashSide)>,
+    progress: &dyn Fn(usize, usize) -> bool,
+) -> Result<Vec<CoordHit>, ddc_model::Error> {
+    let has_host = |s: &[String]| s.is_empty() || s.iter().any(|x| x == HOST);
+    let inside = fed.loaded.contains(HOST) && has_host(&test.a.sources) && has_host(&test.b.sources);
+    let only_host = |s: &[String]| s.len() == 1 && s[0] == HOST;
+    let only = only_host(&test.a.sources) && only_host(&test.b.sources);
+    let rules = &test.rules;
+    let mut hits = if only && rules.clearance == 0.0 { vec![] } else { coord_find(test, &fed.elems, progress)? };
+    if !inside {
+        return Ok(hits);
     }
-
-    fn drawn(segs: &[((f64, f64), (f64, f64))]) -> Editor {
-        let mut ed = Editor::new_in_memory().unwrap();
-        walls(&mut ed, segs);
-        ed
+    hits.retain(|h| !(h.a.source == HOST && h.b.source == HOST && h.gap == 0.0));
+    let side = |kinds: &[String]| ClashSide {
+        cats: CLASH_CATS.iter().map(|c| c.to_string()).filter(|c| kinds.is_empty() || kinds.contains(c)).collect(),
+        ..ClashSide::default()
+    };
+    let (a, b) = sides.unwrap_or_else(|| (side(&test.a.kinds), side(&test.b.kinds)));
+    let input = host.clash_input(&ClashParams { a, b, tolerance: rules.tolerance, ..ClashParams::default() })?;
+    let native = input.run(&|d, t| progress(d, t));
+    if !progress(1, 1) || ddc_geom::cancel::requested() {
+        return Err(ddc_model::Error::Cancelled);
     }
-
-    #[test]
-    fn three_linked_models_are_checked_and_a_revision_shows_what_is_fixed() {
-        let dir = std::env::temp_dir().join(format!("ddc-coord-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let arch = drawn(&[((0.0, 0.0), (10.0, 0.0))]);
-        let mut frame = drawn(&[((2.0, -2.0), (2.0, 2.0)), ((6.0, -2.0), (6.0, 2.0))]);
-        let mech = drawn(&[((0.0, 1.5), (10.0, 1.5))]);
-        let mut host = Editor::new_in_memory().unwrap();
-        for (name, ed) in [("arch", &arch), ("frame", &frame), ("mech", &mech)] {
-            let p = dir.join(format!("{name}.ifc"));
-            export(ed, &p);
-            host.model.add_link(&p.to_string_lossy(), "", Transform::default()).unwrap();
+    let of = |k: &(String, i64)| match fed.host_at.get(k).map(|&i| &fed.elems[i]) {
+        Some(e) => CoordRef { source: HOST.into(), id: e.id.clone(), kind: e.kind.clone(), level: e.level.clone(), system: String::new() },
+        None => CoordRef { source: HOST.into(), id: format!("{}#{}", k.0, k.1), kind: k.0.clone(), ..CoordRef::default() },
+    };
+    let ignored = |x: &str, y: &str| {
+        rules.ignore_kinds.iter().any(|(p, q)| (p == x && q == y) || (p == y && q == x))
+    };
+    for h in native {
+        let (mut a, mut b) = (of(&h.a), of(&h.b));
+        if ignored(&a.kind, &b.kind) || (0..3).any(|k| h.hi[k] - h.lo[k] < rules.ignore_under) {
+            continue;
         }
-        let test = CoordTest {
-            name: "frame".into(),
-            a: CoordSet { sources: vec!["frame".into()], kinds: vec!["wall".into()] },
-            b: CoordSet { sources: vec!["arch".into(), "mech".into()], kinds: vec!["wall".into()] },
-            ..CoordTest::default()
-        };
-        host.model.coord_save_test(&test).unwrap();
-        let run = |host: &Editor| {
-            let f = super::federation(&host.model, &[], &|s| !s.is_empty(), &mut |_| true).unwrap();
-            assert!(f.failed.is_empty(), "{:?}", f.failed);
-            let hits = coord_find(&test, &f.elems, &|_, _| true).unwrap();
-            host.model.coord_store("frame", hits, &f.loaded).unwrap()
-        };
-        let first = run(&host);
-        assert_eq!((first.new, first.open, first.fixed), (4, 0, 0));
-        let gone: i64 = frame.model.sql().query_row("SELECT MAX(id) FROM wall", [], |r| r.get(0)).unwrap();
-        frame.model.delete_wall(gone).unwrap();
-        export(&frame, &dir.join("frame.ifc"));
-        let second = run(&host);
-        assert_eq!((second.new, second.open, second.fixed), (0, 2, 2));
-        let _ = std::fs::remove_dir_all(&dir);
+        if b.key() < a.key() {
+            std::mem::swap(&mut a, &mut b);
+        }
+        hits.push(CoordHit { a, b, lo: h.lo, hi: h.hi, gap: 0.0 });
     }
+    hits.sort_by_cached_key(|h| (h.a.key(), h.b.key()));
+    hits.dedup_by(|x, y| x.a.key() == y.a.key() && x.b.key() == y.b.key());
+    Ok(hits)
 }
+
+#[cfg(test)]
+mod tests;

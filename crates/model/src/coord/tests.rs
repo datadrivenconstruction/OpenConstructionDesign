@@ -148,3 +148,67 @@ fn a_group_makes_one_issue_with_its_view_and_elements() {
     assert_eq!(topic.elements.len(), 4);
     assert_eq!(topic.viewpoint.unwrap().clip.len(), 6);
 }
+
+#[test]
+fn a_changed_rule_or_set_never_reads_as_fixed() {
+    let m = Model::open(":memory:").unwrap();
+    let mut t = test_of("mech", "struct");
+    m.coord_save_test(&t).unwrap();
+    let elems = crossing(2);
+    run(&m, &elems);
+    t.rules.tolerance = 5.0;
+    m.coord_save_test(&t).unwrap();
+    let sum = run(&m, &elems);
+    assert_eq!((sum.fixed, sum.check), (0, 2));
+    t.rules.tolerance = 0.0;
+    t.a.kinds = vec!["pipe".into()];
+    m.coord_save_test(&t).unwrap();
+    let sum = run(&m, &elems);
+    assert_eq!((sum.fixed, sum.check), (0, 2));
+}
+
+#[test]
+fn an_accepted_gap_that_becomes_an_overlap_opens_again() {
+    let m = Model::open(":memory:").unwrap();
+    let mut t = test_of("mech", "struct");
+    t.rules.clearance = 0.1;
+    m.coord_save_test(&t).unwrap();
+    let pipe = boxed("mech", "p", "pipe", [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
+    let wall = |x: f64| boxed("struct", "w", "wall", [x, 0.0, 0.0], [x + 1.0, 1.0, 1.0]);
+    run(&m, &[pipe.clone(), wall(1.05)]);
+    let pair = ("mech/p".to_string(), "struct/w".to_string());
+    m.coord_accept("t", std::slice::from_ref(&pair), true, "ann", "clip fits").unwrap();
+    assert_eq!(run(&m, &[pipe.clone(), wall(1.04)]).accepted, 1);
+    assert_eq!(run(&m, &[pipe, wall(0.8)]).open, 1);
+    let c = &m.coord_clashes("t").unwrap()[0];
+    assert_eq!((c.status, c.gap, c.why.as_str()), (CoordStatus::Open, 0.0, "clip fits"));
+    assert!(c.was_gap.is_some_and(|g| (g - 0.04).abs() < 1e-9), "{:?}", c.was_gap);
+}
+
+#[test]
+fn stored_tests_change_neither_the_file_format_nor_what_may_open_it() {
+    let dir = std::env::temp_dir().join(format!("ddc-coord-format-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("p.ddc").to_string_lossy().into_owned();
+    let meta = |m: &Model| -> Vec<(String, String)> {
+        let mut st = m.sql().prepare("SELECT key, CAST(value AS TEXT) FROM meta WHERE key IN ('schema_version','min_reader') ORDER BY key").unwrap();
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(Result::unwrap).collect()
+    };
+    let before = {
+        let m = Model::open(&path).unwrap();
+        let v = meta(&m);
+        m.coord_save_test(&test_of("mech", "struct")).unwrap();
+        run(&m, &crossing(2));
+        v
+    };
+    let m = Model::open(&path).unwrap();
+    assert_eq!(meta(&m), before);
+    assert_eq!(m.coord_clashes("t").unwrap().len(), 2);
+    // the copy for an older release says what it leaves out; this file keeps it
+    let rep = m.save_for_release(dir.join("old.ddc"), "1.7").unwrap();
+    assert!(rep.lines().iter().any(|l| l.starts_with("coord_clash: 2 rows")), "{:?}", rep.lines());
+    assert!(Model::open(&dir.join("old.ddc").to_string_lossy()).is_ok());
+    assert_eq!(m.coord_clashes("t").unwrap().len(), 2);
+    drop(m);
+    let _ = std::fs::remove_dir_all(&dir);
+}
