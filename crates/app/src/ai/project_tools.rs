@@ -196,10 +196,13 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
             "the ground level of {pid} was deleted: call generate_project instead"
         ));
     }
+    let brief_span = ddc_model::perf::span("revise.brief");
     let (input, refused) = project_plan::revise(&c.ed.model, &head["input"], &a["changes"])?;
     let b = build_brief(&c.ed.model, &input)?;
     clear_of_site(c, &pid, &b.project, &input)?;
     let edited = project_plan::hand_changed(&c.ed.model, &pid).map_err(|e| e.0)?;
+    drop(brief_span);
+    let _rest = ddc_model::perf::span("revise.apply");
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(slots::TOTAL, item);
     let title = match a["title"].as_str() {

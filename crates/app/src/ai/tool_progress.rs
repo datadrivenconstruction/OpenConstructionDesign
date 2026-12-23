@@ -96,7 +96,7 @@ pub fn running(slot: &Slot) -> Option<(String, Duration, String)> {
 
 /// A tool call starts on the worker: the reporter it may count into.
 pub fn begin(slot: &Slot, tool: &str) -> Arc<Progress> {
-    if tool == "connect_members" {
+    if matches!(tool, "connect_members" | "revise_project") {
         ddc_model::perf::enable(true);
         let _ = ddc_model::perf::take();
     }
@@ -198,8 +198,8 @@ pub fn end_as(slot: &Slot, refused: bool) {
     if let Ok(mut t) = slot.times.lock() {
         if let Some((tool, args, t0)) = t.running.take() {
             let took = t0.elapsed();
-            if tool == "connect_members" {
-                let line = format!("PROBE connect_members {} ms, refused {refused}\n", took.as_millis());
+            if matches!(tool, "connect_members" | "revise_project") {
+                let line = format!("PROBE {tool} {} ms, refused {refused}\n", took.as_millis());
                 let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
                 for x in ddc_model::perf::take() {
                     let line = format!("PROBE phase {} {:.0} ms x{}\n", x.name, x.ms, x.calls);
