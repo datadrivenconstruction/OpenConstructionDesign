@@ -19,6 +19,8 @@ pub struct WallCut {
     pub fps: Vec<Vec<Vec<Profile>>>,
     pub fillers: Vec<Filler>,
     pub cut: Cuts,
+    /// Walls whose joined outline failed and are drawn without joins, with the reason.
+    pub uncut: Vec<(usize, String)>,
 }
 
 pub struct WallCuts {
@@ -103,13 +105,18 @@ fn compute(
     tol: Tol,
 ) -> WallCut {
     let joined = join_with(strips, prefs, tol).ok();
+    let mut uncut = vec![];
     let fps: Vec<Vec<Vec<Profile>>> = strips
         .iter()
         .enumerate()
         .map(|(i, s)| {
             let plain = plain_pieces(s);
             let pieces = joined.as_ref().map_or(&plain, |j| &j.pieces[i]);
-            layer_footprints(s, pieces, i, tol).unwrap_or_default()
+            layer_footprints(s, pieces, i, tol).unwrap_or_else(|e| {
+                // never nothing: the wall as drawn, without joins
+                uncut.push((i, e.to_string()));
+                layer_footprints(s, &plain, i, tol).unwrap_or_default()
+            })
         })
         .collect();
     let fillers: Vec<Filler> = joined
@@ -129,7 +136,7 @@ fn compute(
     if !bad.is_empty() {
         cut.skipped.splice(0..0, bad);
     }
-    WallCut { fps, fillers, cut }
+    WallCut { fps, fillers, cut, uncut }
 }
 
 #[cfg(test)]
@@ -186,5 +193,24 @@ mod tests {
         assert!(full.0.contains("BadCutter { cutter: 1 }"), "{}", full.0);
         assert!(full.0.contains("BadCutter { cutter: 3 }"), "{}", full.0);
         assert_eq!(shared, full);
+    }
+
+    /// A wall whose joined outline fails is drawn without joins, never left out.
+    #[test]
+    fn a_wall_whose_joint_fails_is_still_drawn() {
+        let host = wall(0.0, 10.0);
+        let stub = Strip {
+            a: v2(5.0, 0.0),
+            b: v2(5.0, 0.1),
+            ..wall(0.0, 1.0)
+        };
+        let free = ddc_geom::wall_edit::EndPrefs {
+            kind: ddc_geom::wall_edit::JoinKind::Butt,
+            allowed: false,
+        };
+        let prefs: Vec<JoinPrefs> = vec![[None, None], [None, Some(free)]];
+        let ops = vec![vec![]; 2];
+        let c = WallCuts::default().get(&[host, stub], &prefs, &ops, vec![], 3.0, Tol::default());
+        assert!(c.fps[1].iter().any(|l| !l.is_empty()), "{:?}", c.fps[1]);
     }
 }
