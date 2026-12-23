@@ -180,8 +180,14 @@ pub fn count_and_period(stats: &serde_json::Value) -> (usize, f64) {
     (modes.len(), modes.first().and_then(|x| x["period"].as_f64()).unwrap_or(0.0))
 }
 
-fn show(a: &mut EditorApp, mode: Option<usize>, stats: &serde_json::Value) {
+/// The status line after a run: its first period, and what its mass leaves out.
+pub fn done_text(stats: &serde_json::Value) -> String {
     let (n, t) = count_and_period(stats);
+    let done = crate::tr("modal.done", &[("n", &n.to_string()), ("t", &format!("{t:.3}"))]);
+    format!("{done} {}", crate::tr("calc.modal.members_only", &[]))
+}
+
+fn show(a: &mut EditorApp, mode: Option<usize>, stats: &serde_json::Value) {
     a.hvac_values.forget();
     a.hvac_values.open = true;
     a.hvac_values.seek_loads = crate::room_loads::SEEK_FRAMES;
@@ -189,8 +195,7 @@ fn show(a: &mut EditorApp, mode: Option<usize>, stats: &serde_json::Value) {
         v.on = true;
         v.want = mode;
     });
-    let (n, t) = (n.to_string(), format!("{t:.3}"));
-    a.ed.say(Severity::Info, crate::tr("modal.done", &[("n", &n), ("t", &t)]));
+    a.ed.say(Severity::Warning, done_text(stats));
 }
 
 /// Runs on the open project (or reuses its stored run for the same input) and shows the shapes;
