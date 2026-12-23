@@ -1283,8 +1283,18 @@ fn create_section() -> Schema {
 
 fn set_3d_view() -> Schema {
     obj(vec![
-        ("fit", opt(desc("Zoom the 3D view so the whole model fits (default true)", bool_()))),
-        ("section_box", opt(desc("Turn the section box around the model on or off", bool_()))),
+        ("fit", opt(desc("Fit the model (default without look and section)", bool_()))),
+        ("section_box", opt(desc("Model section box on/off", bool_()))),
+        ("look", opt(desc("Frame: refs (room:7, wall:3), a set (s3) or a filter (level=\"L2\")", str_max(400)))),
+        ("from", opt(enum_(&["north", "south", "east", "west", "top", "iso"]))),
+        ("section", opt(desc("One of box, face, z, off", obj(vec![
+            ("box", opt(desc("Box around look, margin m", num()))),
+            ("face", opt(desc("Plane on wall:ID@face0|top, floor:ID@top, mass:ID@side", str_max(80)))),
+            ("z", opt(desc("Cut away above, m", num()))),
+            ("turn", opt(desc("Degrees about vertical", num()))),
+            ("flip", opt(bool_())),
+            ("off", opt(bool_())),
+        ])))),
     ])
 }
 
@@ -1930,11 +1940,11 @@ fn convert_coordinates() -> Schema {
         ("point", desc("[x, y] or [x, y, height]; degrees as [longitude, latitude], else metres", arr_max(num(), 3))),
     ])
 }
-const MEASURE_LIST_HELP: &str = "Saved measurements of the project (made in plan, section and 3D views): id, view, kind, value with unit, state (live, orphan, unavailable) and the reason when there is no number. Never a zero for a missing number. Lengths in metres, areas in m2, volumes in m3, angles in degrees, slope in percent.";
-const MEASURE_EVAL_HELP: &str = "Evaluate a measurement as the model does, the number the person sees in 3D. Give `measure_id` of a saved one, or `kind` with `anchors` ([x, y, z] in metres, two for distance, clear, perimeter edges; three for angle; three or more for area, perimeter, slope). The reply has value, unit, state and reason; a measurement without a number says why. Reading only: nothing is saved and nothing is driven.";
+const MEASURE_LIST_HELP: &str = "Saved measurements: id, view, kind, value, unit, state (live, orphan, unavailable), reason when there is no number (never zero). m, m2, m3, degrees, slope %.";
+const MEASURE_EVAL_HELP: &str = "Value and points of a saved `measure_id`, or of `kind` with `anchors` (measure_save pins); nothing is saved. Clear height: clear, floor:ID@top and @bottom; width: two wall faces; area: room:ID.";
 pub const MEASURE_KINDS: [&str; 5] = ["distance", "clearance", "height", "length", "volume"];
 
-const MEASURE_HELP: &str = "Measure on the draft (the scratch copy). kind: distance (between the two reference points), clearance (smallest gap between the two solids, 0 when they touch or cross), height (of `a` above the floor of its level; `b` not needed), length (longest extent or path length of `a`), volume (of `a`). `a` and `b` are element references such as solid:5 or solid:n3 (new in the plan), or a point [x, y, z] in metres for `b`. The reply always has `source`: \"exact\" (kernel solid, mesh or path) or \"bbox\" (estimate from bounding boxes); never quote a number without saying which. Lengths in metres.";
+const MEASURE_HELP: &str = "Measure on the draft. kind: distance (reference points), clearance (smallest solid gap, 0 when touching), height (of `a` above its floor, no `b`), length, volume. `a`, `b`: refs such as solid:5 or solid:n3; `b` may be [x, y, z] m. `source` is exact (kernel solid, mesh, path) or bbox (estimate): always say which.";
 
 const GET_REFERENCE_HELP: &str = "Image(s) the person attached as a reference to compare the draft with. Compare them with render_3d or render_plan of the draft and name what differs, in measured numbers where you can.";
 
@@ -2034,7 +2044,7 @@ fn measure_eval() -> Schema {
     obj(vec![
         ("measure_id", opt(desc("Id of a saved measurement", int_range(1, 1_000_000_000)))),
         ("kind", opt(desc("Kind of a new measurement, with anchors", enum_(&SAVED_KINDS)))),
-        ("anchors", opt(desc("Points [x, y, z] in metres", arr_max(arr_max(num(), 3), 64)))),
+        ("anchors", opt(desc("Pins: points or features", arr_max(one_of(vec![arr_max(num(), 3), str_max(80)]), 64)))),
     ])
 }
 
@@ -2088,7 +2098,7 @@ fn measure() -> Schema {
 }
 
 pub const MEASURE_SAVE: &str = "measure_save";
-const MEASURE_SAVE_HELP: &str = "Plan: save a measurement into a view; Apply writes it in one undo step and measure_list reads it back. Pins by kind: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or three or more points; volume one element. A pin is a point [x, y, z] in metres or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west or @<face tag>, or wall:ID, floor:ID, mass:ID alone (its bounding box, which carries the volume). The answer names it as measure:ID.";
+const MEASURE_SAVE_HELP: &str = "Plan: save a measurement into a view; Apply writes it in one undo step. Pins: distance, clear, slope two; angle two lines or three points (vertex second); area, perimeter one face or 3+ points; volume one element. A pin is [x, y, z] m or a feature that follows its element: level:ID, room:ID, wall:ID@face0|face1|axis|top|bottom, floor:ID@top|bottom, mass:ID@top|bottom|north|south|east|west|<face tag>, or wall:ID, floor:ID, mass:ID alone (bounding box, carries the volume). Read back as measure:ID.";
 
 fn measure_save() -> Schema {
     let pin = || one_of(vec![arr_max(num(), 3), str_max(80)]);
@@ -3360,7 +3370,7 @@ static CATALOG: &[ToolSpec] = &[
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
     read(SITE_CONTEXT, SITE_CONTEXT_HELP, site_context),
     read(CONVERT_COORDINATES, CONVERT_COORDINATES_HELP, convert_coordinates),
-    read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval),
+    read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval).at_version(2),
     read("list_versions", LIST_VERSIONS_HELP, no_args),
     read("compare_versions", COMPARE_VERSIONS_HELP, compare_versions),
     read("restore_version", RESTORE_VERSION_HELP, restore_version).as_kind(Kind::View),
@@ -3426,8 +3436,8 @@ static CATALOG: &[ToolSpec] = &[
     read("select_similar", "Select and show every element like the target: same type or same category, on the current level or in the whole project. Replies with the count and a set.", select_similar).as_kind(Kind::View).at_version(2),
     read("isolate_elements", "Temporarily isolate or hide a target in plan and 3D. The model is not changed; reset_view undoes it.", isolate_elements).as_kind(Kind::View).at_version(2),
     read("color_by", "Temporary colors by a property of a target (default all elements), with a legend of value, color and count. The model is not changed; reset_view undoes it.", color_by).as_kind(Kind::View).at_version(2),
-    read("reset_view", "Bring back the view as it was before the show, isolate and color tools changed it.", no_args).as_kind(Kind::View),
-    read("set_3d_view", "Open the 3D view and zoom it to fit the model, or turn its section box on or off. The model is not changed.", set_3d_view).as_kind(Kind::View),
+    read("reset_view", "Bring back the view as it was before the show, isolate, color and 3D view tools.", no_args).as_kind(Kind::View),
+    read("set_3d_view", "Move the person's 3D camera (look, from), cut by a section, or fit. The model is not changed; reset_view undoes it.", set_3d_view).as_kind(Kind::View).at_version(2),
     read("underlay_on_sheets", "List the placed underlays (drawings under the plan) with their sheet switch, or switch them on sheets and in print, lines and pictures together. The model is not changed.", underlay_on_sheets).as_kind(Kind::View),
     read("place_underlay", "Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.", place_underlay).as_kind(Kind::View),
     read("open_sample", "Open the built-in sample house as a new untitled project: two storeys, sheets with plans, elevations, a section and schedules, three issues, rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),

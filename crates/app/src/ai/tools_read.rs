@@ -498,15 +498,19 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let f = query::Filter::new(&q.expr, &env);
     let hits: Vec<&Row> = matching(&all, cx, |r| f.test(r))?;
     let unasked = super::plan::unasked_keys(&c.ed, filter);
-    let (mut by_level, mut by_type, mut by_cat): (
-        HashMap<String, usize>,
-        HashMap<String, usize>,
-        HashMap<String, usize>,
-    ) = Default::default();
+    // counted by borrowed keys: a String per hit is most of the time of a large answer
+    let (mut on_level, mut of_type, mut of_cat): (HashMap<i64, usize>, HashMap<&str, usize>, HashMap<&str, usize>) =
+        Default::default();
     for r in &hits {
-        *by_level.entry(level(r.level)).or_default() += 1;
-        *by_type.entry(r.ty.clone()).or_default() += 1;
-        *by_cat.entry(r.cat.to_string()).or_default() += 1;
+        *on_level.entry(r.level).or_default() += 1;
+        *of_type.entry(r.ty.as_str()).or_default() += 1;
+        *of_cat.entry(r.cat).or_default() += 1;
+    }
+    let owned = |m: HashMap<&str, usize>| m.into_iter().map(|(k, n)| (k.to_string(), n)).collect::<HashMap<String, usize>>();
+    let (by_type, by_cat) = (owned(of_type), owned(of_cat));
+    let mut by_level: HashMap<String, usize> = HashMap::new();
+    for (l, n) in on_level {
+        *by_level.entry(level(l)).or_default() += n;
     }
     let mut facets = json!({"cat": fmt::facet(by_cat.clone()), "level": fmt::facet(by_level), "type": fmt::facet(by_type)});
     if let Some(o) = family_twins(&all, &hits, &by_cat) {
@@ -2120,7 +2124,7 @@ fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 }
 
 fn query_spatial(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
-    let space = super::qspatial::space_of(&c.ed)?;
+    let space = super::qspatial::space_shared(&c.ed)?;
     let (_, hits) = super::qspatial::all_hits(&space, a)?;
     let keys: Vec<Key> = hits.iter().map(|h| Key { cat: h.cat, id: h.id }).collect();
     let set = (!keys.is_empty()).then(|| {

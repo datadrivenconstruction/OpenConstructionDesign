@@ -1203,6 +1203,18 @@ impl Model {
         Ok(out)
     }
 
+    /// The plane of a feature: a point of it and its unit normal. `None` without a plane.
+    pub fn feature_plane(&self, a: &Anchor) -> Result<Option<(P3, P3)>, Error> {
+        let mut cx = Ctx::new(&self.db);
+        Ok(resolve(&mut cx, a)?.ok().and_then(|r| r.n.map(|n| (r.p, n))))
+    }
+
+    /// One point per pin of a spec, where each feature is now.
+    pub fn measure_spec_points(&self, spec: &MeasureSpec) -> Result<Vec<P3>, Error> {
+        let mut cx = Ctx::new(&self.db);
+        Ok(evaluate(&mut cx, spec, &[])?.pts)
+    }
+
     /// The number a spec would have now; nothing is written.
     pub fn eval_measure_spec(&self, spec: &MeasureSpec) -> Value {
         if check(spec).is_err() {

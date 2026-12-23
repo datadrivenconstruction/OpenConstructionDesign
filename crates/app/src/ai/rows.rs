@@ -23,7 +23,7 @@ const EXT_ROOF: u16 = 60_001;
 const EXT_STAIR: u16 = 60_002;
 const EXT_RAILING: u16 = 60_003;
 
-type CacheKey = (usize, u64, u64);
+pub(super) type CacheKey = (usize, u64, u64);
 
 thread_local! {
     static CACHE: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
@@ -31,7 +31,7 @@ thread_local! {
     static WITH_EXT: RefCell<Option<(CacheKey, bool, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
 }
 
-fn cache_key(ed: &Editor) -> CacheKey {
+pub(super) fn cache_key(ed: &Editor) -> CacheKey {
     let c = ed.model.sql();
     (
         c as *const rusqlite::Connection as usize,
