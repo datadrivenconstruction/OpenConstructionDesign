@@ -332,6 +332,9 @@ fn export_file_steps(
     opts: &super::post::IfcOptions,
     on_step: &mut dyn FnMut(&'static str),
 ) -> Result<ExportStats, String> {
+    // behind a link the side files belong beside the real file: a rename cannot cross volumes
+    let real = crate::fsutil::resolve(path)?;
+    let path = real.as_path();
     crate::fsutil::sweep_leftovers(path);
     let tmp = ["part", "kept", "post", "unit"].map(|x| crate::fsutil::own_path(path, x));
     let done = post_steps(model, path, file_name, &ctl, opts, &tmp, on_step);
@@ -460,7 +463,7 @@ fn post_steps(
         c.set_bytes(true);
     }
     check_step_file(fin, ctl.as_ref())?;
-    crate::fsutil::commit_part(fin, &crate::fsutil::resolve(path)?).map_err(|e| e.to_string())?;
+    crate::fsutil::commit_part(fin, path).map_err(|e| e.to_string())?;
     stats.bytes = ddc_model::fs::metadata(path).map_err(|e| e.to_string())?.len();
     Ok(stats)
 }
