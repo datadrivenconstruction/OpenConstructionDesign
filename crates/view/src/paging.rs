@@ -91,6 +91,9 @@ pub struct Pager {
     failed: HashMap<PartId, u64>,
     /// Parts the budget had no room for, until something is given up.
     full: HashSet<PartId>,
+    /// What the last plan wanted to hold, and whether `full` had its second try since it changed.
+    kept: HashSet<PartId>,
+    retried: bool,
     open: HashSet<PartId>,
     drawn: Vec<(PartId, u64)>,
     /// Instanced rows handed out last: an unchanged group keeps its list.
@@ -108,6 +111,8 @@ impl Pager {
             loading: HashMap::new(),
             failed: HashMap::new(),
             full: HashSet::new(),
+            kept: HashSet::new(),
+            retried: false,
             open: HashSet::new(),
             drawn: vec![],
             rows: BTreeMap::new(),
@@ -182,6 +187,11 @@ impl Pager {
     /// Stops every load asked for; the next plan asks again for what it still needs.
     pub fn cancel(&mut self) {
         self.loading.drain().for_each(|(_, c)| c.cancel());
+    }
+
+    /// Loads are on their way.
+    pub fn busy(&self) -> bool {
+        !self.loading.is_empty()
     }
 
     pub fn damaged(&self) -> impl Iterator<Item = PartId> + '_ {
@@ -272,7 +282,12 @@ impl Pager {
                 used += c;
             }
         }
-        if !plan.dropped.is_empty() {
+        let same = keep.len() == self.kept.len() && keep.keys().all(|k| self.kept.contains(k));
+        if !same {
+            self.kept = keep.keys().copied().collect();
+            self.retried = false;
+        }
+        if !same || !plan.dropped.is_empty() {
             self.full.clear();
         }
         // loads no longer wanted are stopped
@@ -315,6 +330,15 @@ impl Pager {
                 priority,
                 cancel,
             });
+        }
+        // the budget may have been held by answers not yet taken: one more try once all is quiet
+        if self.loading.is_empty() && !self.full.is_empty() && !self.retried {
+            self.retried = true;
+            for part in std::mem::take(&mut self.full) {
+                let cancel = Cancel::new();
+                self.loading.insert(part, cancel.clone());
+                plan.wants.push(Want { part, priority: keep.get(&part).copied().unwrap_or(0.0), cancel });
+            }
         }
         plan.wanted = keep.len();
         plan.resident = keep
@@ -558,8 +582,13 @@ mod tests {
         assert_eq!(p.plan(&view(5000.0), &[]).wants.len(), 1);
         p.failed(PartId(0), &SourceError::Cancelled);
         assert!(p.plan(&view(5000.0), &[]).wants.is_empty(), "still pending");
-        p.failed(PartId(0), &SourceError::OverBudget { need: 2, free: 1 });
-        assert!(p.plan(&view(5000.0), &[]).wants.is_empty());
+        let full = SourceError::OverBudget { need: 2, free: 1 };
+        p.failed(PartId(0), &full);
+        assert_eq!(p.plan(&view(5000.0), &[]).wants.len(), 1, "no hole is left for good");
+        p.failed(PartId(0), &full);
+        assert!(p.plan(&view(5000.0), &[]).wants.is_empty(), "but not every frame");
+        assert!(!p.busy());
+        assert_eq!(p.plan(&view(20.0), &[]).wants.len(), 3, "another view asks again");
     }
 
     fn drawn(p: &Pager) -> Vec<u32> {
