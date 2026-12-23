@@ -10,6 +10,7 @@ pub mod select;
 mod memory;
 mod source;
 mod viewer;
+pub mod visible;
 
 pub use ddc_render::{
     camera, caps, clip, glam, nav, pick, scene, style, tag_rgb, Aabb, Clip, HalfSpace, Hit, Inst,

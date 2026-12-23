@@ -1076,3 +1076,23 @@ fn the_editor_and_a_viewer_fill_the_same_sections() {
         assert_eq!(editor, shapes(&view.caps()), "{cut:?}");
     }
 }
+
+#[test]
+fn the_editor_and_a_viewer_hide_the_same_elements() {
+    let base = base_scene();
+    for gone in [vec![0u32], vec![5], vec![1, 6], vec![0, 1, 5, 6]] {
+        let editor = build(&base, &[], &|e| gone.contains(&e), &[]);
+        let mut view = viewer();
+        view.hide(&gone);
+        let shown = |s: &Scene| {
+            let meshes: Vec<u32> = s.meshes.iter().map(|m| m.element).collect();
+            let placed: Vec<u32> = s
+                .instanced
+                .iter()
+                .flat_map(|g| g.inst.iter().map(|i| i.element))
+                .collect();
+            (meshes, placed)
+        };
+        assert_eq!(shown(&editor), shown(view.scene()), "{gone:?}");
+    }
+}

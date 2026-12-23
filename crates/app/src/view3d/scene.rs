@@ -14,6 +14,7 @@ use crate::shell::EditorApp;
 use crate::ui_kit::Tokens;
 use crate::RenderState;
 use ddc_render::caps::{self, Budget, Plane};
+use ddc_view::visible;
 use ddc_view::fill::{self, body, element_of, gap_for, item_box, met, planes, FACES};
 pub(crate) use ddc_view::fill::Item;
 use ddc_render::cutlines::CutLine;
@@ -23,7 +24,7 @@ use ddc_render::scene::mesh_box;
 use ddc_render::style::cap_tag;
 #[cfg(feature = "gui")]
 use ddc_render::Renderer;
-use ddc_render::{Aabb, Clip, HalfSpace, Inst, Instanced, Scene, SceneMesh, VisualStyle};
+use ddc_render::{Aabb, Clip, HalfSpace, Instanced, Scene, SceneMesh, VisualStyle};
 use ddc_render::{TAG_DOOR, TAG_GLASS, TAG_MULLION, TAG_PANEL, TAG_SLAB, TAG_WINDOW};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -501,12 +502,9 @@ pub fn build(
     let mut meshes = Vec::with_capacity(n + caps.len());
     let mut boxes = Vec::with_capacity(n + caps.len());
     let mut out_cats = Vec::with_capacity(n + caps.len() + base.instanced.len());
-    for (i, (m, b)) in base.meshes.iter().zip(base.boxes()).enumerate() {
-        if hidden(m.element) {
-            continue;
-        }
+    for (i, m, b) in visible::meshes(base, |e| !hidden(e)) {
         meshes.push(Arc::clone(m));
-        boxes.push(*b);
+        boxes.push(b);
         out_cats.push(cat(i));
     }
     for (src, c) in caps {
@@ -519,23 +517,10 @@ pub fn build(
     }
     let mut inst = Vec::with_capacity(base.instanced.len());
     for (g, grp) in base.instanced.iter().enumerate() {
-        let keep: Vec<Inst> = grp
-            .inst
-            .iter()
-            .filter(|i| !hidden(i.element))
-            .copied()
-            .collect();
-        if keep.is_empty() {
+        let Some(shown) = visible::group(grp, |e| !hidden(e)) else {
             continue;
-        }
-        inst.push(if keep.len() == grp.inst.len() {
-            grp.clone()
-        } else {
-            Instanced {
-                inst: Arc::new(keep),
-                ..grp.clone()
-            }
-        });
+        };
+        inst.push(shown);
         out_cats.push(cat(n + g));
     }
     Scene::from_parts(meshes, boxes)

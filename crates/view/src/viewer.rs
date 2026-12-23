@@ -14,6 +14,7 @@ use ddc_render::{tag_rgb, Aabb, Clip, HalfSpace, Hit, OrbitCamera, Ray, Scene};
 use crate::chain::Measure;
 use crate::fill;
 use crate::select::combine;
+use crate::visible;
 use crate::{
     Budget, Cancel, ElementId, Instanced, Part, PartId, PartInfo, SceneMesh, SceneSource,
     SourceError, Want,
@@ -284,8 +285,9 @@ impl Viewer {
         let (mut groups, mut group_cats) = (Vec::new(), Vec::new());
         for part in &self.parts {
             let cat = |i: usize| part.cats.get(i).copied().unwrap_or(0);
+            let shown = |e: u32| !self.hidden.contains(&e);
             for (i, m) in part.meshes.iter().enumerate() {
-                if self.hidden.contains(&m.element) {
+                if !shown(m.element) {
                     continue;
                 }
                 meshes.push(match self.colors.get(&m.element) {
@@ -312,20 +314,22 @@ impl Viewer {
 
     /// The group without hidden placements, split by the colour given to them.
     fn visible(&self, group: &Instanced) -> Vec<Instanced> {
-        let touched = group.inst.iter().any(|i| {
-            self.hidden.contains(&i.element) || self.colors.contains_key(&i.element)
-        });
-        if !touched {
-            return vec![group.clone()];
+        let Some(group) = visible::group(group, |e| !self.hidden.contains(&e)) else {
+            return vec![];
+        };
+        if !group
+            .inst
+            .iter()
+            .any(|i| self.colors.contains_key(&i.element))
+        {
+            return vec![group];
         }
         let mut by_tag = BTreeMap::<Option<u32>, Vec<_>>::new();
         for i in group.inst.iter() {
-            if !self.hidden.contains(&i.element) {
-                by_tag
-                    .entry(self.colors.get(&i.element).copied())
-                    .or_default()
-                    .push(*i);
-            }
+            by_tag
+                .entry(self.colors.get(&i.element).copied())
+                .or_default()
+                .push(*i);
         }
         by_tag
             .into_iter()
