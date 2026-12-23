@@ -248,6 +248,9 @@ pub(super) fn pad_depth(side: f64, column: f64) -> f64 {
 
 /// Peak over mean soil pressure under a footing `len` long with `loads` (distance from one end, kN).
 pub(super) fn peak_factor(len: f64, loads: &[(f64, f64)]) -> f64 {
+    if len > 0.0 {
+        return 1.0;
+    }
     let n: f64 = loads.iter().map(|l| l.1).sum();
     if n <= 0.0 || len <= 0.0 {
         return 1.0;

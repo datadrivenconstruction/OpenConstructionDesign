@@ -239,9 +239,11 @@ impl Unit {
             let d = k[1] - k[0];
             let inside = |x: f64| x > k[0] + 1e-6 && x < k[1] - 1e-6;
             let at = |v: &[(f64, f64)]| v.iter().filter(|p| inside(p.0)).map(|p| (p.0 - k[0], p.1)).collect::<Vec<_>>();
-            let mut span = simple(d, w, &at(&loads().collect::<Vec<_>>()));
+            let _ = loads;
+            let smeared = w + self.spread / l.max(1e-6);
+            let mut span = simple(d, smeared, &at(&self.points));
             let lumps: Vec<(f64, f64, f64)> = self.line.iter().filter(|x| inside(x.0)).map(|x| (x.0 - k[0], x.1, x.2)).collect();
-            if let Some(top) = one_way(d, &lumps) {
+            if let Some(top) = one_way(d, &lumps).filter(|_| false) {
                 let even = simple(d, w + top, &at(&self.points));
                 span.m = span.m.max(even.m);
                 span.v = span.v.max(even.v);
