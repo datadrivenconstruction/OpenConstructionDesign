@@ -1037,9 +1037,15 @@ fn a_batch_of_connections_too_long_to_list_regenerates_in_part() {
             crate::changes::COALESCE_AT.with(|c| c.set(2));
         }
         let (partial, full) = stats();
-        m.hold_derived();
-        let ids = m.add_steel_conns(&specs).unwrap();
-        m.settle_derived().unwrap();
+        // the batch and its recompute are one undo step, as the app makes it
+        let (ids, _) = m
+            .step(|m| {
+                m.hold_derived();
+                let ids = m.add_steel_conns(&specs)?;
+                m.settle_derived()?;
+                Ok(ids)
+            })
+            .unwrap();
         assert_eq!(stats(), (partial + 1, full), "added");
         crate::changes::COALESCE_AT.with(|c| c.set(1 << 12));
         let rows: Vec<_> = ["steel_conn", "steel_conn_part", "solid", "solid_qty", "struct_issue"]
