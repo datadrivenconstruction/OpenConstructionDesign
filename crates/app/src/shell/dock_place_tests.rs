@@ -117,6 +117,35 @@ fn canvas_share_of_the_default_layout() {
     }
 }
 
+#[test]
+fn a_narrow_window_rails_the_browser_and_narrows_properties_only_by_default() {
+    use super::dock_ui::{BROWSER_W, RAIL_W};
+    let (c, mut a, ctx) = canvas(1366.0, 768.0, |_| {});
+    assert!((c.left() - RAIL_W).abs() < 2.0, "{c:?}");
+    assert!((1366.0 - c.right() - super::fold::PROPS_COMPACT_W).abs() < 2.0, "{c:?}");
+    assert_eq!((a.prefs.browser_width, a.prefs.props_width), (BROWSER_W, crate::ui_kit::PROPS_W), "no setting is written");
+    // one click on the rail opens the browser over the canvas, which keeps its size
+    let at = pos2(RAIL_W / 2.0, c.center().y);
+    for pressed in [true, false] {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1366.0, 768.0))),
+            events: vec![
+                egui::Event::PointerMoved(at),
+                egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() },
+            ],
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |x| a.ui(x, None));
+    }
+    run(&mut a, &ctx, 1366.0, 768.0, 12);
+    assert!(a.chrome.dock.floats[0].is_some(), "the browser floats");
+    let after = a.chrome.fold.canvas.expect("canvas");
+    assert!((after.width() - c.width()).abs() < 1.0, "{c:?} -> {after:?}");
+
+    let (own, ..) = canvas(1366.0, 768.0, |a| (a.prefs.browser_width, a.prefs.props_width) = (300.0, 320.0));
+    assert!((own.left() - 300.0).abs() < 2.0 && (1366.0 - own.right() - 320.0).abs() < 2.0, "{own:?}");
+}
+
 /// The bar over a selection: size, share of the canvas, and whether it lies over the selection,
 /// for every kind with a demo at both window sizes and both scales. Printed for the record.
 fn measure_bar(mode: &str, demo: &str, w: f32, h: f32, scale: f32) -> (Rect, Rect, Option<Rect>) {

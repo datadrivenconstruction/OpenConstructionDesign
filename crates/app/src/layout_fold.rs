@@ -145,6 +145,8 @@ fn open_app(lang: Lang) -> EditorApp {
     a.set_ribbon_mode(RibbonMode::Full);
     a.prefs.browser_open = true;
     a.prefs.props_open = true;
+    // a layout of the person's own: the narrow window's default rail has its own test
+    a.prefs.browser_width = crate::shell::dock_ui::BROWSER_W + 1.0;
     a.prefs.fold = Default::default();
     a
 }
