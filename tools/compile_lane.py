@@ -63,6 +63,11 @@ def check(branch, main, patterns, run=sh):
     if code:
         return True, ["checkout failed", *out.splitlines()[-5:]]
     code, out = run(["git", "merge", "--no-edit", "-q", main])
+    if code and run(["git", "diff", "--name-only", "--diff-filter=U"])[1].split() == ["README.md"]:
+        # only the README collides: the one of main wins, it is no code
+        run(["git", "checkout", "-q", "--theirs", "README.md"])
+        run(["git", "add", "README.md"])
+        code, out = run(["git", "commit", "-q", "--no-edit"])
     if code:
         run(["git", "merge", "--abort"])
         return True, [f"{sha[:8]}: conflict with main", *out.splitlines()[:FIRST]]
