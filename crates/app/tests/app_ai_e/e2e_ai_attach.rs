@@ -430,7 +430,7 @@ fn an_ifc_source_is_reimported_as_the_origin_panel_does() {
     assert!(results[1].1 && results[1].0.contains("IFC"), "{results:?}");
     assert!(results[2].1 && results[2].0.contains("arch.ifc"), "{results:?}");
     let o = ddc_app::source_watch::take_offer().expect("the re-import is handed to the Origin panel");
-    assert_eq!((o.source.as_str(), o.path.as_path(), o.delete_removed, o.allow_mass_change), ("arch.ifc", ifc.as_path(), true, false));
+    assert_eq!((o.source.as_str(), o.path.as_path()), ("arch.ifc", ifc.as_path()));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

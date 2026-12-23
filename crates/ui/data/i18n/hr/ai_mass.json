@@ -1,4 +1,5 @@
 {
+ "ai.reimport.delete_title": "{file}: izbriši elemente kojih više nema u datoteci ({n}); ovdje izmijenjeni i zadržani: {edited}",
  "ai.issue.mass_delete": "Bilo bi izbrisano {0} od {1} elemenata. Osoba to mora potvrditi",
  "ai.issue.wipe": "Plan bi izbrisao sve elemente modela: {1} ({0} izbrisano). Nikad se ne primjenjuje u jednom koraku"
 }

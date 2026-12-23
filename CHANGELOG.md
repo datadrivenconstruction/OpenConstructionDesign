@@ -5,6 +5,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.1
 
+### AI
+
+- A re-import started by the AI never deletes by itself: what the file no longer has waits on the card for your Apply, and the AI cannot allow a mass change.
+
 ### Walls
 
 - A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
