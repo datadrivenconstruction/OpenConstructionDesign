@@ -257,6 +257,8 @@ fn only_a_direction_is_pulled_to_the_angle_step() {
                 continue;
             }
             let mut e = ed();
+            // a stair needs a level above
+            e.model.add_level("Floor 2", 3.0).unwrap();
             arm(&mut e, kind, Lang::En);
             let a = e.model_tool_mut().unwrap();
             a.opts.pick = false;
