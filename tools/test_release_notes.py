@@ -48,7 +48,7 @@ class ReleaseNotes(unittest.TestCase):
     def test_the_readme_names_no_file_size(self):
         """A size goes stale with every release; the release page shows the real one."""
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        lines = [x for x in readme.splitlines() if "releases/latest" in x or "images/download-" in x]
+        lines = [x for x in readme.splitlines() if re.search(r"releases/latest|images/download-|setup\.exe|\.dmg|\.tar\.gz", x)]
         self.assertGreater(len(lines), 5)
         for x in lines:
             self.assertIsNone(re.search(r"\d+\s*MB", x), x)
