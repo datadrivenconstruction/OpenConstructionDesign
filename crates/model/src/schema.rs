@@ -451,6 +451,10 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     if found < 0 {
         return Err(Error::Invalid(format!("bad schema_version {found}")));
     }
+    // a file that cannot be written is read as it is: even an empty write transaction fails on it
+    if found >= VERSION && db.is_readonly(rusqlite::MAIN_DB)? {
+        return Ok(());
+    }
     if let Some(p) = path.filter(|_| (1..VERSION).contains(&found)) {
         crate::file::backup_before_migration(db, p, found)?;
     }
