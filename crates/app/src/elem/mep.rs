@@ -363,8 +363,20 @@ pub fn comp_props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         ui_kit::warn_note(ui, tr("mep3d.simplified", &[("n", &f)]));
     }
     crate::geom_props::show(ui, ed, "comp", id);
+    let note = crate::edit3d::comp_dims::note(ui.ctx(), id);
     if let Ok(q) = ed.model.component_quantities(id) {
-        ui_kit::kv_num(ui, &tr("props.volume", &[]), crate::unit_text::vol_ui(q.volume));
+        // a size being dragged: the stored number is the old one
+        let volume = match note.and_then(|n| n.changing) {
+            Some(Some(v)) => format!("{} ({})", crate::unit_text::vol_ui(v), tr("fe.drag.preview", &[])),
+            Some(None) => tr("fe.drag.changing", &[]),
+            None => crate::unit_text::vol_ui(q.volume),
+        };
+        ui_kit::kv_num(ui, &tr("props.volume", &[]), volume);
+    }
+    if note.is_some_and(|n| n.no_arrows) {
+        egui::CollapsingHeader::new(tr("fe.adjust.short", &[])).id_salt("comp_dims_why").show(ui, |ui| {
+            ui.label(tr("fe.adjust.why", &[]));
+        });
     }
     true
 }

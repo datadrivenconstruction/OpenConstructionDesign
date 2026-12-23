@@ -8,6 +8,7 @@
 //! temporary dimensions with value entry.
 //! One action is one undo step: a grip uses `run_op`, a compound move uses `apply_ext`.
 
+pub mod comp_dims;
 pub mod create;
 pub mod del3d;
 pub mod detail3d;
@@ -188,6 +189,8 @@ enum Drag3 {
 
 #[derive(Default)]
 pub struct Edit3d {
+    /// Dimension arrows of the selected family instance.
+    pub comp_dims: comp_dims::CompDims,
     pub tool: Tool,
     /// Show the gizmo at the selection.
     pub gizmo: bool,
@@ -513,6 +516,11 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                 ..
             } => {
                 use egui::Key as K;
+                // a dimension arrow is being pulled or has the focus: the keys are its own,
+                // so that Backspace erases a digit and Esc returns the size
+                if self.comp_dims.dims.takes_keys() {
+                    return true;
+                }
                 // Delete and Backspace remove the picked elements when no tool is running
                 if !busy && modifiers.is_none() && matches!(key, K::Delete | K::Backspace) {
                     delete |= *pressed;
@@ -584,6 +592,11 @@ pub fn show(ui: &mut egui::Ui, view: &mut Viewport, scene: &Scene, ed: &mut Edit
     let rect = ui.available_rect_before_wrap();
     e.frame(ui, view, scene, ed, rect);
     e.sync_scope(ed);
+    let one = match e.sel.as_slice() {
+        [t] if t.cat == Cat::Comp && e.tool == Tool::Select => Some(t.id),
+        _ => None,
+    };
+    comp_dims::show(ui, &mut e.comp_dims, view, ed, one, rect);
     view.e3 = e;
     // map data shown in 3D names its sources there too, as its licence asks
     let v = ui.visuals();
@@ -1088,7 +1101,8 @@ impl Edit3d {
         ports::show(&painter, view, ed, &cam, self.tool, bodies, pointer, self.drag.is_some(), self.ru);
 
         // ---- grips ----
-        let mut over_handle = false;
+        // a press on a dimension arrow is not a press on the model
+        let mut over_handle = pointer.is_some_and(|p| self.comp_dims.dims.over(p));
         let gs = if self.tool == Tool::Select {
             self.grips(ed)
         } else {
