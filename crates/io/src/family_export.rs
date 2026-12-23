@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! One family type as a file: glTF 2.0 binary (PBR materials, family, type and every parameter
-//! in node extras) and STEP AP214/AP242 (each body a faceted B-rep, colours kept). The body is
-//! the fine level of detail in component coordinates, metres, z up.
+//! in node extras) and STEP AP214/AP242 (colours kept). A STEP body is analytic where its
+//! extrusion or revolution and its cuts have an exact form that passes the checks, else faceted
+//! with a note saying why. The body is the fine level of detail, voids cut, component
+//! coordinates, metres, z up.
 
-use ddc_geom::component::{Family, Lod};
+use ddc_geom::component::{Drilled, Family, Lod};
 use ddc_geom::mesh::Mesh;
-use crate::exact::{build, Ax3, Doc, Node, Part};
+use crate::exact::{build, drill, Ax3, Doc, Node, Part};
 use crate::gltf::Scene;
 use crate::meshx::Units;
 use crate::step::write::{Schema, WriteOptions};
@@ -14,6 +16,8 @@ use serde_json::{json, Value};
 
 /// A body of the family: name, material text and its own mesh.
 struct Body {
+    /// Index in `Built::parts`.
+    part: u32,
     name: String,
     material: String,
     mesh: Mesh,
@@ -34,7 +38,7 @@ fn values_of(f: &Family, ty: Option<&str>) -> Result<(String, Vec<(String, ddc_g
 
 fn bodies(f: &Family, values: &[(String, ddc_geom::component::Value)]) -> Result<Vec<Body>, String> {
     let r = f.resolve(values, &[]).map_err(|e| format!("family {}: {e}", f.name))?;
-    let b = f.build(&r, Lod::Fine).map_err(|e| format!("family {}: {e}", f.name))?;
+    let b = f.build_shown(&r, Lod::Fine).map_err(|e| format!("family {}: {e}", f.name))?;
     let mut out = vec![];
     for (k, p) in b.parts.iter().enumerate() {
         if p.void || !p.visible {
@@ -56,7 +60,7 @@ fn bodies(f: &Family, values: &[(String, ddc_geom::component::Value)]) -> Result
             m.face_of.push(0);
         }
         if !m.triangles.is_empty() {
-            out.push(Body { name: p.name.clone(), material: p.material.clone(), mesh: m });
+            out.push(Body { part: k as u32, name: p.name.clone(), material: p.material.clone(), mesh: m });
         }
     }
     if out.is_empty() {
@@ -119,16 +123,45 @@ pub fn glb(f: &Family, ty: Option<&str>) -> Result<Vec<u8>, String> {
     crate::gltf::write_glb(&g)
 }
 
-/// STEP text of the type `ty`: one part per body, faceted B-rep, in `units`.
+/// The body to write for `b`: analytic when that is exact and passes the checks, else its
+/// facets and the reason.
+fn brep(b: &Body, form: Option<&Result<Drilled, &'static str>>) -> Result<(crate::exact::Body, Option<String>), String> {
+    let exact = match form {
+        Some(Ok(d)) => drill::drilled(d),
+        Some(Err(why)) => Err(why.to_string()),
+        None => Err("this kind of body has no exact form".into()),
+    };
+    match exact {
+        Ok(x) => Ok((x, None)),
+        Err(why) => {
+            let x = build::polyhedron(&b.mesh).map_err(|e| format!("{}: {e}", b.name))?;
+            let open = if x.closed { "" } else { "; the facets do not close into a solid" };
+            Ok((x, Some(format!("{}: faceted, {why}{open}", b.name))))
+        }
+    }
+}
+
+/// STEP text of the type `ty`: one part per body, in `units`.
 pub fn step(f: &Family, ty: Option<&str>, schema: Schema, units: Units) -> Result<String, String> {
+    step_with_notes(f, ty, schema, units).map(|s| s.0)
+}
+
+/// [`step`] with one note for every body written from facets instead of exact faces.
+pub fn step_with_notes(f: &Family, ty: Option<&str>, schema: Schema, units: Units) -> Result<(String, Vec<String>), String> {
     let (tname, values) = values_of(f, ty)?;
     let bodies = bodies(f, &values)?;
+    let r = f.resolve(&values, &[]).map_err(|e| format!("family {}: {e}", f.name))?;
+    let forms = f.brep_forms(&r, Lod::Fine).unwrap_or_default();
+    let mut notes = vec![];
     let mut doc = Doc { name: f.name.clone(), parts: vec![], roots: vec![] };
     for (i, b) in bodies.iter().enumerate() {
         let (rgb, _, _) = look(&b.material);
+        let form = forms.iter().find(|x| x.part == b.part).map(|x| &x.form);
+        let (body, note) = brep(b, form)?;
+        notes.extend(note);
         doc.parts.push(Part {
             name: b.name.clone(),
-            body: build::polyhedron(&b.mesh).map_err(|e| format!("{}: {e}", b.name))?,
+            body,
             rgb: Some([(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]),
         });
         doc.roots.push(Node::leaf(&b.name, Ax3::WORLD, i));
@@ -136,7 +169,8 @@ pub fn step(f: &Family, ty: Option<&str>, schema: Schema, units: Units) -> Resul
     if !tname.is_empty() {
         doc.name = format!("{} : {tname}", f.name);
     }
-    crate::step::write::write(&doc, &WriteOptions { schema, units, stamp: String::new() })
+    let text = crate::step::write::write(&doc, &WriteOptions { schema, units, stamp: String::new() })?;
+    Ok((text, notes))
 }
 
 /// Bytes of the file for a definition text and an extension (`glb`, `step`, `stp`): the first
@@ -149,6 +183,10 @@ pub fn file_bytes(def: &str, ext: &str, ty: Option<&str>) -> Result<Vec<u8>, Str
         e => Err(format!("not a 3D file: .{e}")),
     }
 }
+
+#[cfg(test)]
+#[path = "family_export_tests.rs"]
+mod exact_tests;
 
 #[cfg(test)]
 mod tests {
