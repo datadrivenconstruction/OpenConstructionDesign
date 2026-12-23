@@ -284,6 +284,11 @@ impl PtScene {
     /// Every mesh and every placement, in world coordinates. Degenerate, non-finite and
     /// broken-index triangles are left out; more than `MAX_TRIS` is refused before any copy.
     pub fn build(s: &Scene) -> Result<PtScene, BuildError> {
+        PtScene::build_cut(s, None)
+    }
+
+    /// `build` of what the view shows.
+    pub fn build_cut(s: &Scene, cut: Option<Cut>) -> Result<PtScene, BuildError> {
         let mut total: usize = s.meshes.iter().map(|m| m.triangles.len()).sum();
         for g in &s.instanced {
             total = total.saturating_add(g.proto.triangles.len().saturating_mul(g.inst.len()));
@@ -291,7 +296,7 @@ impl PtScene {
         if total > MAX_TRIS {
             return Err(BuildError::TooBig { tris: total });
         }
-        let mut b = Builder::default();
+        let mut b = Builder { cut, ..Builder::default() };
         for m in &s.meshes {
             b.add(m, Mat4::IDENTITY, m.element);
         }
@@ -406,8 +411,68 @@ fn hit_tri(o: Vec3, d: Vec3, tr: &GpuTri) -> Option<f32> {
     (t > ray_eps(o, o)).then_some(t)
 }
 
+/// What the view leaves out: the section box and plane, hidden and ghosted categories, drawing
+/// aids. The same tests as `clipped` and `vertex_hidden` of the raster shaders.
+#[derive(Clone, Debug)]
+pub struct Cut {
+    /// A point is kept when `n . p <= d` for every plane.
+    planes: Vec<(Vec3, f32)>,
+    cats: [[f32; 4]; 4],
+    fills_hidden: bool,
+}
+
+impl Cut {
+    pub fn of(u: &crate::FrameUniforms) -> Cut {
+        let mut planes = Vec::new();
+        if u.clip_min[3] > 0.5 {
+            let [c, s, cx, cy] = if u.cut_turn[1] != 0.0 { u.cut_turn } else { [1.0, 0.0, 0.0, 0.0] };
+            // the box in its own axes: q = centre + R^-1 (p - centre)
+            for (k, axis, centre) in [(0, Vec3::new(c, s, 0.0), cx), (1, Vec3::new(-s, c, 0.0), cy), (2, Vec3::Z, 0.0)] {
+                let at = axis.truncate().dot(glam::Vec2::new(cx, cy)) - centre;
+                planes.push((axis, u.clip_max[k] + at + 1e-4));
+                planes.push((-axis, -(u.clip_min[k] + at) + 1e-4));
+            }
+        }
+        let n = Vec3::new(u.cut_plane[0], u.cut_plane[1], u.cut_plane[2]);
+        if n != Vec3::ZERO {
+            planes.push((n, u.cut_plane[3] + 1e-4));
+        }
+        Cut { planes, cats: u.cats, fills_hidden: u.style[2] > 0.5 }
+    }
+
+    fn hides(&self, tag: u32) -> bool {
+        let k = ((tag >> 24) & 15) as usize;
+        let t = tag & 0xF000_7FFF;
+        t == 26 || t == 27 || self.cats[k / 4][k % 4] <= 0.0 || (self.fills_hidden && tag & 0xF000_0000 == 0x1000_0000)
+    }
+
+    /// The part of a triangle on the kept side of every plane, as a convex polygon.
+    fn clip(&self, p: [Vec3; 3]) -> Vec<Vec3> {
+        let mut poly = p.to_vec();
+        for &(n, d) in &self.planes {
+            let mut out = Vec::with_capacity(poly.len() + 1);
+            for (i, &a) in poly.iter().enumerate() {
+                let b = poly[(i + 1) % poly.len()];
+                let (da, db) = (n.dot(a) - d, n.dot(b) - d);
+                if da <= 0.0 {
+                    out.push(a);
+                }
+                if (da < 0.0 && db > 0.0) || (da > 0.0 && db < 0.0) {
+                    out.push(a + (b - a) * (da / (da - db)));
+                }
+            }
+            poly = out;
+            if poly.len() < 3 {
+                break;
+            }
+        }
+        poly
+    }
+}
+
 #[derive(Default)]
 struct Builder {
+    cut: Option<Cut>,
     tris: Vec<GpuTri>,
     mats: Vec<GpuMat>,
     tags: Vec<u32>,
@@ -415,6 +480,9 @@ struct Builder {
 
 impl Builder {
     fn add(&mut self, m: &SceneMesh, x: Mat4, element: u32) {
+        if self.cut.as_ref().is_some_and(|c| c.hides(m.tag)) {
+            return;
+        }
         let mat = match self.tags.iter().position(|t| *t == m.tag) {
             Some(i) => i as u32,
             None => {
@@ -432,17 +500,24 @@ impl Builder {
                 continue;
             };
             let p = [p[0], p[1], p[2]];
-            if !tri_ok(&p) {
-                continue;
+            let poly = match &self.cut {
+                Some(c) => c.clip(p),
+                None => p.to_vec(),
+            };
+            for i in 1..poly.len().saturating_sub(1) {
+                let p = [poly[0], poly[i], poly[i + 1]];
+                if !tri_ok(&p) {
+                    continue;
+                }
+                self.tris.push(GpuTri {
+                    v0: p[0].to_array(),
+                    mat,
+                    e1: (p[1] - p[0]).to_array(),
+                    element,
+                    e2: (p[2] - p[0]).to_array(),
+                    _pad: 0,
+                });
             }
-            self.tris.push(GpuTri {
-                v0: p[0].to_array(),
-                mat,
-                e1: (p[1] - p[0]).to_array(),
-                element,
-                e2: (p[2] - p[0]).to_array(),
-                _pad: 0,
-            });
         }
     }
 
@@ -756,6 +831,26 @@ mod tests {
 
     pub(super) fn tiny_model() -> Scene {
         Scene::new(tiny_meshes().split_off(1))
+    }
+
+    #[test]
+    fn a_section_box_and_hidden_categories_leave_the_still() {
+        let scene = tiny_model();
+        let all = PtScene::build(&scene).unwrap();
+        let cam = crate::OrbitCamera::default();
+        let base = crate::FrameUniforms::new(&cam, 1.0, None);
+        let half = crate::Aabb { min: Vec3::new(-30.0, -30.0, -1.0), max: Vec3::new(30.0, 30.0, 0.5) };
+        for turn in [0.0, 0.7] {
+            let u = base.with_clip(Some(half)).with_cut(turn, None);
+            let cut = PtScene::build_cut(&scene, Some(Cut::of(&u))).unwrap();
+            let top = |s: &PtScene| s.tris.iter().flat_map(|t| [t.v0[2], t.v0[2] + t.e1[2], t.v0[2] + t.e2[2]]).fold(f32::MIN, f32::max);
+            assert!(top(&all) > 0.99 && (top(&cut) - 0.5).abs() < 1e-3, "turn {turn}: {} {}", top(&all), top(&cut));
+        }
+        let mut cov = [1.0; 16];
+        cov[3] = 0.0;
+        let meshes = [ground(1.0, 2), ground(1.0, 2 | 3 << 24), ground(1.0, 26)];
+        let kept = PtScene::build_cut(&Scene::new(meshes.to_vec()), Some(Cut::of(&base.with_categories(&cov)))).unwrap();
+        assert_eq!(kept.tris.len(), 2, "a hidden category and the axes are left out");
     }
 
     /// Box on a plane.

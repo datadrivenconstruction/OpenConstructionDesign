@@ -9,7 +9,7 @@ use std::sync::{mpsc, Arc, Mutex};
 
 use ddc_render::glam::Vec3;
 use ddc_render::pathtrace::gpu::{self, State, Tracer, Unsupported};
-use ddc_render::pathtrace::{BuildError, Frame, PtCamera, PtScene, Sky};
+use ddc_render::pathtrace::{BuildError, Cut, Frame, PtCamera, PtScene, Sky};
 use ddc_render::{OrbitCamera, Scene};
 use eframe::egui_wgpu::{self, wgpu};
 
@@ -46,6 +46,8 @@ pub fn asked(ctx: &egui::Context) -> bool {
 #[derive(Clone)]
 pub struct View {
     pub cam: OrbitCamera,
+    /// Section box, plane and hidden categories of the view.
+    pub cut: Cut,
     /// `None`: the sun is below the horizon.
     pub to_sun: Option<Vec3>,
     pub ev: f32,
@@ -131,6 +133,11 @@ impl Work {
         let (Some(view), Some(scene)) = (self.view.clone(), self.scene.as_ref()) else { return };
         let (w, h) = picture_size(view.size, device.limits().max_texture_dimension_2d);
         let (w, h) = if preview { ((w / 4).max(1), (h / 4).max(1)) } else { (w, h) };
+        let bytes = (scene.tris.len() * 48).max(scene.nodes.len() * 32) as u64;
+        if bytes > u64::from(device.limits().max_storage_buffer_binding_size) {
+            self.error = Some(too_big());
+            return;
+        }
         let checked = Checked(Arc::default());
         let made = scoped(device, &checked, || Tracer::new(device, scene, view.frame(w, h), if preview { 2 } else { SPP }));
         let refused = checked.0.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -277,6 +284,7 @@ fn too_big() -> String {
 
 impl Still {
     pub fn start(scene: &Scene, view: View) -> Still {
+        let cut = view.cut.clone();
         let work = Work { view: Some(view), ..Work::default() };
         let mut s = Still { work: Arc::new(Mutex::new(work)), building: None, texture: None, saved: None };
         let (tx, rx) = mpsc::channel();
@@ -284,13 +292,13 @@ impl Still {
         {
             // meshes are shared, so the copy is cheap
             let scene = scene.clone();
-            std::thread::spawn(move || tx.send(PtScene::build(&scene)));
+            std::thread::spawn(move || tx.send(PtScene::build_cut(&scene, Some(cut))));
         }
         #[cfg(target_arch = "wasm32")]
         {
             let tris = scene.meshes.iter().map(|m| m.triangles.len()).sum::<usize>()
                 + scene.instanced.iter().map(|g| g.proto.triangles.len() * g.inst.len()).sum::<usize>();
-            let built = if tris > WEB_MAX_TRIS { Err(BuildError::TooBig { tris }) } else { PtScene::build(scene) };
+            let built = if tris > WEB_MAX_TRIS { Err(BuildError::TooBig { tris }) } else { PtScene::build_cut(scene, Some(cut)) };
             let _ = tx.send(built);
         }
         s.building = Some(rx);
@@ -414,7 +422,9 @@ mod tests {
 
     #[test]
     fn a_night_view_has_no_sun_and_exposure_is_in_stops() {
-        let v = View { cam: OrbitCamera::default(), to_sun: None, ev: 1.0, size: (64, 64) };
+        let cam = OrbitCamera::default();
+        let cut = Cut::of(&ddc_render::FrameUniforms::new(&cam, 1.0, None));
+        let v = View { cam, cut, to_sun: None, ev: 1.0, size: (64, 64) };
         let f = v.frame(64, 64);
         assert_eq!((f.sky.sun, f.exposure), (0.0, 2.0));
         let day = View { to_sun: Some(Vec3::new(-1.0, 0.0, 0.2).normalize()), ev: 0.0, ..v };
