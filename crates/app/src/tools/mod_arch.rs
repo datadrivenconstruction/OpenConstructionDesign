@@ -911,7 +911,9 @@ fn datum_lines(ed: &Editor) -> Vec<(V2, V2, SnapKind)> {
 fn track(ed: &mut Editor, a: &mut Active, p: V2) {
     ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
     let z = ed.tool.snap_state.z;
-    let straight = !matches!(a.kind.shape(), Shape::Point);
+    // the direction aids draw a straight segment: a second corner or a radius point stays put
+    let corners = a.kind == Kind::Gridshell || loop_shapes::active(a);
+    let straight = !corners && !matches!(a.kind.shape(), Shape::Point);
     ed.tool.track_chain(p, crate::wall_tool::Chain::of(&a.pts, z, false).aimed(straight));
     let extra = snap::datum_candidates(&datum_lines(ed), p, ed.tool.radius);
     snap::merge(&mut ed.tool.snaps, extra, p);
