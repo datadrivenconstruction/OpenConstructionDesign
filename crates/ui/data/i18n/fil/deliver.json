@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "Hindi naisulat ang {n} na row: wala pa silang IFC form.",
  "deliver.err.folder": "Hindi magawa ang folder na {dir}:",
  "deliver.err.no_sheets": "Walang sheet na ipiprint ang proyekto. I-on ang drawing set at patakbuhin muli.",
+ "deliver.err.empty_over_full": "Walang nai-save: walang laman ang model, at may laman na ang file. Hindi ginalaw ang file.",
  "deliver.toast.done": "Handa na ang mga file sa {dir}",
  "deliver.toast.failed": "Ang ilang file ay hindi naisulat",
  "deliver.toast.show": "Ipakita",

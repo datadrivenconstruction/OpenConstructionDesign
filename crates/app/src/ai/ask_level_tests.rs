@@ -93,7 +93,9 @@ fn the_gate_of_each_level() {
 
 #[test]
 fn a_plan_that_names_files_waits_for_the_persons_apply() {
+    // a set of an empty project changes nothing and names no file: there is a wall to draw
     let p = ScriptedProvider::new(vec![
+        wall_steps()[0].clone(),
         vec![Script::Tool { name: "create_drawing_set".into(), args: json!({"title": "Set", "outputs": ["ifc"]}) }],
         vec![Script::Text("Drafted the set.".into())],
     ]);
@@ -121,7 +123,7 @@ fn a_plan_that_names_files_waits_for_the_persons_apply() {
     assert!(s.can_apply() && plan_waits(&s, &ed, AskLevel::JustDo) == Some(false), "nothing else holds it back");
     assert!(!auto_apply_ok(&s, &ed, AskLevel::JustDo));
     // the drawing set unticked takes its files with it
-    let set = s.plan().and_then(|p| p.items.first().map(|i| i.id)).unwrap();
+    let set = s.plan().and_then(|p| p.items.last().map(|i| i.id)).unwrap();
     s.set_checked(vec![(set, false)]);
     assert!(s.wait_idle(&mut ed, wait));
     assert!(s.plan().is_some_and(|p| p.deliver.is_none_or(|o| !o.any())), "its files are unticked");

@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} riviä ei kirjoitettu: niillä ei ole vielä IFC-muotoa.",
  "deliver.err.folder": "Kansiota {dir} ei voi luoda:",
  "deliver.err.no_sheets": "Projektissa ei ole arkkeja tulostettavaksi. Kytke piirustussarja päälle ja aja uudelleen.",
+ "deliver.err.empty_over_full": "Mitään ei tallennettu: malli on tyhjä, ja tiedosto sisältää jo sisältöä. Tiedostoa ei muutettu.",
  "deliver.toast.done": "Tiedostot ovat valmiina kansiossa {dir}",
  "deliver.toast.failed": "Osaa tiedostoista ei kirjoitettu",
  "deliver.toast.show": "Näytä",
