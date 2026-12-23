@@ -784,10 +784,16 @@ impl Editor {
     /// Re-reads types, walls and quantities from the model; refreshes snaps and the plan.
     pub fn reload(&mut self) -> Result<(), ddc_model::Error> {
         self.scoped_key = None;
+        let s = ddc_model::perf::span("reload.model");
         self.reload_model()?;
         self.scoped_key = scoped::key(self);
+        drop(s);
+        let s = ddc_model::perf::span("reload.struct");
         self.struct_reload();
+        drop(s);
+        let s = ddc_model::perf::span("reload.plan_sync");
         self.big.plan_sync(&self.model, self.level);
+        drop(s);
         self.revision += 1;
         crate::room_watch::after_reload(self);
         Ok(())
@@ -915,6 +921,7 @@ impl Editor {
         self.rooms = levels::load_rooms(&self.model, self.level);
         self.area_plan = area_plan::load(&self.model, self.level);
         self.tags = self.model.tags(self.level).unwrap_or_default();
+        let _s = ddc_model::perf::span("reload.bodies");
         self.bodies = self.body_cache.level(&self.model, self.level);
         self.bodies_through = self.body_cache.through(self.level, self.elevation);
         let rset: HashSet<i64> = self.rooms.iter().map(|r| r.id).collect();
