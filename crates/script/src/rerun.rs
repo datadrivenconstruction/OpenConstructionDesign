@@ -6,9 +6,13 @@
 //! recipe's links is named, so the rest of the model cannot change. Parts a person edited or
 //! deleted since the recipe built them are held: never reshaped, replaced, deleted or made again.
 
+//! Building elements (`Op::Create`: walls, openings, rooms, roofs) are matched the same way and
+//! changed through `set`, so their ids, locks and notes stay.
+
 use std::collections::{BTreeSet, HashMap};
 
-use ddc_ops::{Actor, Cat, Envelope, Form, GeoOp, Group, Op, Ref, Targets};
+use ddc_ops::{Actor, Cat, End, Envelope, Field, Form, GeoOp, Group, NewEl, Op, Place, Ref, Targets, Unit, Value as OpValue, P3};
+use serde_json::Value as J;
 
 use crate::{PartOut, ScriptRun};
 
@@ -30,6 +34,9 @@ pub struct Held {
     pub edited: BTreeSet<String>,
     /// Deleted outside the recipe.
     pub removed: BTreeSet<String>,
+    /// Walls carrying openings or families the recipe did not make or a person changed: never
+    /// deleted or replaced, which would take those with them.
+    pub hosting: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -146,6 +153,7 @@ fn with_slot(op: &Op, slot: u32) -> Op {
             form: form.clone(),
             name: name.clone(),
         }),
+        Op::Create { el, .. } => Op::Create { slot, el: el.clone() },
         other => other.clone(),
     }
 }
@@ -193,6 +201,96 @@ fn reshape(old: &Op, new: &Op) -> Option<Form> {
         ) if la == lb && ma == mb && na == nb && ia == ib && ra == rb => Some(f.clone()),
         _ => None,
     }
+}
+
+/// Slot references inside an element op rewritten by `to`; `None` when one has no target.
+fn rebind(op: &Op, to: &dyn Fn(u32) -> Option<J>) -> Option<Op> {
+    fn walk(v: &mut J, to: &dyn Fn(u32) -> Option<J>) -> Option<()> {
+        match v {
+            J::Object(o) if o.get("by").and_then(J::as_str) == Some("new") => {
+                *v = to(o.get("slot")?.as_u64()? as u32)?;
+            }
+            J::Object(o) => o.values_mut().try_for_each(|x| walk(x, to))?,
+            J::Array(a) => a.iter_mut().try_for_each(|x| walk(x, to))?,
+            _ => {}
+        }
+        Some(())
+    }
+    let Op::Create { slot, el } = op else { return None };
+    let mut v = serde_json::to_value(el).ok()?;
+    walk(&mut v, to)?;
+    Some(Op::Create { slot: *slot, el: serde_json::from_value(v).ok()? })
+}
+
+/// An element op with its host references named by part key, so two runs compare.
+fn keyed(op: &Op, keys: &HashMap<u32, &str>) -> Option<Op> {
+    let named = |s: u32| Some(serde_json::json!({"by": "set", "name": keys.get(&s)?}));
+    match rebind(op, &named)? {
+        Op::Create { el, .. } => Some(Op::Create { slot: 0, el }),
+        _ => None,
+    }
+}
+
+/// An element split into what `set` can change (fields, type) and the rest.
+fn split(el: &NewEl) -> (Vec<Field>, Option<Ref>, NewEl) {
+    let m = |n: &str, v: f64| Field::new(n, OpValue::num(v, Unit::M));
+    let text = |n: &str, v: &str| Field::new(n, OpValue { v: J::from(v), unit: None });
+    let (mut fields, mut ty_of, mut rest) = (vec![], None, el.clone());
+    match &mut rest {
+        NewEl::Wall { a: Place::At { p: a }, b: Place::At { p: b }, height, ty, .. } => {
+            let (pa, pb) = (a.to_m(), b.to_m());
+            fields = vec![m("ax", pa[0]), m("ay", pa[1]), m("bx", pb[0]), m("by", pb[1]), m("height", height.to_m())];
+            ty_of = ty.take();
+            (*a, *b) = (P3::m(0.0, 0.0, pa[2]), P3::m(0.0, 0.0, pb[2]));
+            *height = ddc_ops::Len::m(0.0);
+        }
+        NewEl::Door { at: Place::OnHost { along, from_end: End::A, .. }, fields: own, .. }
+        | NewEl::Window { at: Place::OnHost { along, from_end: End::A, .. }, fields: own, .. } => {
+            let width = own.iter().find(|f| f.name == "width").and_then(|f| f.value.v.as_f64());
+            if let Some(w) = width {
+                fields.push(m("along", along.to_m() - w / 2.0));
+                fields.extend(std::mem::take(own));
+                *along = ddc_ops::Len::m(0.0);
+            }
+        }
+        NewEl::Room { at: Place::At { p }, name, number, .. } => {
+            let at = p.to_m();
+            fields = vec![text("name", name), text("number", number.as_deref().unwrap_or("")), m("px", at[0]), m("py", at[1])];
+            (*p, *number) = (P3::m(0.0, 0.0, at[2]), None);
+            name.clear();
+        }
+        _ => {}
+    }
+    // a window's sill is its own member; a door's arrives with its fields
+    if let NewEl::Window { sill, at, .. } = &mut rest {
+        fields.push(m("sill", sill.to_m()));
+        *sill = ddc_ops::Len::m(0.0);
+        if let Place::OnHost { z, .. } = at {
+            *z = ddc_ops::Len::m(0.0);
+        }
+    }
+    (fields, ty_of, rest)
+}
+
+/// The edits that change element `old` into `new` without making it again, `None` when only a
+/// new element can. Both are keyed (`keyed`).
+fn patch(old: &Op, new: &Op, target: &Ref) -> Option<Vec<Op>> {
+    let (Op::Create { el: a, .. }, Op::Create { el: b, .. }) = (old, new) else { return None };
+    let (fa, ta, ra) = split(a);
+    let (fb, tb, rb) = split(b);
+    if ra != rb || (ta.is_some() && tb.is_none()) {
+        return None;
+    }
+    let target = || Targets::Refs { refs: vec![target.clone()] };
+    let mut ops = vec![];
+    let fields: Vec<Field> = fb.into_iter().filter(|f| !fa.contains(f)).collect();
+    if !fields.is_empty() {
+        ops.push(Op::Set { target: target(), fields });
+    }
+    if let Some(to) = tb.filter(|t| ta.as_ref() != Some(t)) {
+        ops.push(Op::SetType { target: target(), to });
+    }
+    Some(ops)
 }
 
 /// Edits turning the elements made by `old` (linked as `links`) into what `new` makes.
@@ -254,8 +352,78 @@ pub fn rerun_envelope(
             }
         })
         .collect();
+    let names = |r: &ScriptRun| -> HashMap<u32, String> { r.parts.iter().map(|p| (p.slot, p.key.clone())).collect() };
+    let (old_names, new_names) = (names(old), names(new));
+    let old_keys: HashMap<u32, &str> = old_names.iter().map(|(s, k)| (*s, k.as_str())).collect();
+    let new_keys: HashMap<u32, &str> = new_names.iter().map(|(s, k)| (*s, k.as_str())).collect();
+    // a recipe stored before elements were linked holds none of them: they stay as they are
+    let made = |r: &ScriptRun| -> Vec<Option<Op>> {
+        let (ops, keys) = (ops_of(r), r.parts.iter().map(|p| (p.slot, p.key.as_str())).collect());
+        ops.iter().filter(|o| matches!(o, Op::Create { .. })).map(|o| keyed(o, &keys)).collect()
+    };
+    let unlinked = old.parts.iter().any(|p| matches!(old_ops.get(p.slot as usize), Some(Op::Create { .. })))
+        && old.parts.iter().all(|p| {
+            !matches!(old_ops.get(p.slot as usize), Some(Op::Create { .. }))
+                || (!link.contains_key(p.key.as_str()) && !held.removed.contains(&p.key))
+        });
+    if unlinked && made(old) != made(new) {
+        return Err("the walls or other elements of this recipe are not linked to it and the new params change them: \
+                    run the script as a new recipe instead"
+            .into());
+    }
+    // where each element of the new run stands: kept (its id) or made here (its slot)
+    let mut bound: HashMap<u32, Ref> = HashMap::new();
     for p in &new.parts {
         let op = *new_ops.get(p.slot as usize).ok_or("internal: part without op")?;
+        if matches!(op, Op::Create { .. }) {
+            if unlinked {
+                continue;
+            }
+            let to = |s: u32| serde_json::to_value(bound.get(&s)?).ok();
+            let made = rebind(op, &to);
+            let target = link.get(p.key.as_str()).map(|l| Ref::id(l.cat, l.id));
+            if let Some(t) = &target {
+                // a host made anew took the old one's openings with it
+                let rehosted = made.as_ref().is_none_or(|m| {
+                    matches!(m, Op::Create { el, .. } if serde_json::to_string(el).is_ok_and(|s| s.contains("\"by\":\"new\"")))
+                });
+                let was = old_op.get(p.key.as_str()).and_then(|o| keyed(o, &old_keys));
+                let now = keyed(op, &new_keys);
+                let edits = match (&was, &now) {
+                    (Some(a), Some(b)) if !rehosted => patch(a, b, t),
+                    _ => None,
+                };
+                let same = !rehosted && was.is_some() && was == now;
+                if same {
+                    plan.kept += 1;
+                } else if held.edited.contains(&p.key) || (edits.is_none() && held.hosting.contains(&p.key)) {
+                    plan.held_edited.push(p.key.clone());
+                } else if let Some(edits) = edits {
+                    ops.extend(edits);
+                    plan.reshaped.push(p.key.clone());
+                } else {
+                    let made = made.ok_or_else(|| format!("part `{}`: its host was deleted", p.key))?;
+                    // openings of a wall that is replaced went with it
+                    if !rehosted {
+                        gone.push(t.clone());
+                    }
+                    plan.replaced.push(p.key.clone());
+                    bound.insert(p.slot, Ref::slot(plan.created.len() as u32));
+                    create(&mut ops, &made, &p.key, &mut plan);
+                    continue;
+                }
+                bound.insert(p.slot, t.clone());
+                continue;
+            }
+            match made {
+                Some(made) if !held.removed.contains(&p.key) => {
+                    bound.insert(p.slot, Ref::slot(plan.created.len() as u32));
+                    create(&mut ops, &made, &p.key, &mut plan);
+                }
+                _ => plan.held_removed.push(p.key.clone()),
+            }
+            continue;
+        }
         if held.removed.contains(&p.key) && !link.contains_key(p.key.as_str()) {
             plan.held_removed.push(p.key.clone());
             continue;
@@ -294,7 +462,7 @@ pub fn rerun_envelope(
         if l.key.starts_with(EXTRA_KEY) {
             continue;
         }
-        if !keys.contains(l.key.as_str()) && held.edited.contains(&l.key) {
+        if !keys.contains(l.key.as_str()) && (held.edited.contains(&l.key) || held.hosting.contains(&l.key)) {
             plan.held_edited.push(l.key.clone());
         } else if !keys.contains(l.key.as_str()) {
             gone.push(Ref::id(l.cat, l.id));

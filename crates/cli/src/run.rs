@@ -12,7 +12,7 @@ use std::sync::Arc;
 use web_time::Instant;
 
 use ddc_model::{Model, Recipe, RecipePart};
-use ddc_ops::{Cat, Envelope, Group, Op, Ref, Targets};
+use ddc_ops::{Cat, Envelope, Group, NewEl, Op, Ref, Targets};
 use ddc_script::{ErrorKind, GeoScript, Held, Link, PartOut, RerunPlan, RunOpts, Sandbox, ScriptError, ScriptRun, World, EXTRA_KEY};
 use serde_json::{json, Value};
 
@@ -210,12 +210,16 @@ fn table_of(cat: Cat) -> Option<&'static str> {
         Cat::Topography => Some("toposolid"),
         Cat::Beam => Some("beam"),
         Cat::Brace => Some("brace"),
+        Cat::Wall => Some("wall"),
+        Cat::Door | Cat::Window | Cat::Opening => Some("opening"),
+        Cat::Room => Some("room"),
+        Cat::Roof => Some("roof"),
         _ => None,
     }
 }
 
 fn cat_of(tbl: &str) -> Result<Cat, String> {
-    [Cat::Solid, Cat::Mass, Cat::Gridshell, Cat::Beam, Cat::Brace, Cat::Topography]
+    [Cat::Solid, Cat::Mass, Cat::Gridshell, Cat::Beam, Cat::Brace, Cat::Topography, Cat::Wall, Cat::Opening, Cat::Room, Cat::Roof]
         .into_iter()
         .find(|c| table_of(*c) == Some(tbl))
         .ok_or_else(|| format!("recipe links an unknown table {tbl}"))
@@ -333,6 +337,7 @@ impl Ctx<'_> {
         let held = Held {
             edited: mine.edited.into_iter().collect(),
             removed: mine.removed.into_iter().collect(),
+            hosting: mine.hosting.into_iter().collect(),
         };
         if !self.a.force && run.hash == rec.hash {
             let mut r = Report::new(file, Status::Unchanged);
@@ -343,7 +348,7 @@ impl Ctx<'_> {
         }
         if creates_unlinked(&run) || self.old_run(&rec, &world).is_some_and(|old| creates_unlinked(&old)) {
             return Err(format!(
-                "{}: it makes walls, doors, rooms or other building elements, which are not linked to the script, \
+                "{}: it makes families or pipes, which are not linked to the script, \
                  so building it again would double them; use --append to add a new copy",
                 file.display()
             ));
@@ -353,7 +358,7 @@ impl Ctx<'_> {
         let change = match in_place {
             Some(plan) => Change::Rerun(plan),
             None => Change::Rebuild {
-                gone: links.into_iter().filter(|p| !held.edited.contains(&p.key)).collect(),
+                gone: links.into_iter().filter(|p| !held.edited.contains(&p.key) && !held.hosting.contains(&p.key)).collect(),
             },
         };
         Ok(Some(Draft { run, change, recipe: Some(rec), params, held }))
@@ -391,9 +396,11 @@ impl Ctx<'_> {
     }
 }
 
-/// Whether the run makes elements a recipe holds no link to (`Op::Create`: walls, openings, rooms...).
+/// Whether the run makes elements a recipe cannot link to (families, pipes).
 fn creates_unlinked(run: &ScriptRun) -> bool {
-    run.env.groups.iter().flat_map(|g| &g.ops).any(|op| matches!(op, Op::Create { .. }))
+    run.env.groups.iter().flat_map(|g| &g.ops).any(|op| {
+        matches!(op, Op::Create { el, .. } if !matches!(el, NewEl::Wall { .. } | NewEl::Door { .. } | NewEl::Window { .. } | NewEl::Room { .. } | NewEl::Roof { .. }))
+    })
 }
 
 /// The new run's envelope with the recipe's old rows deleted first.

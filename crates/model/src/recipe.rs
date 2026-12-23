@@ -24,7 +24,11 @@ CREATE TABLE IF NOT EXISTS solid_comp(solid INTEGER PRIMARY KEY, comp INTEGER NO
 ";
 
 /// Tables a recipe may create rows in.
-pub const PART_TABLES: [&str; 6] = ["solid", "mass", "gridshell", "beam", "brace", "toposolid"];
+pub const PART_TABLES: [&str; 10] =
+    ["solid", "mass", "gridshell", "beam", "brace", "toposolid", "wall", "opening", "room", "roof"];
+
+/// Tables whose delete leaves no tombstone: a missing row says the part was deleted.
+const NO_TOMBSTONE: [&str; 6] = ["beam", "brace", "wall", "opening", "room", "roof"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
@@ -50,6 +54,8 @@ pub struct RecipePart {
 pub struct RecipeHeld {
     pub edited: Vec<String>,
     pub removed: Vec<String>,
+    /// Walls with an opening or family on them that is not an untouched part of this recipe.
+    pub hosting: Vec<String>,
 }
 
 /// Separates the instance key of a recipe from a part key in an element key.
@@ -207,6 +213,15 @@ pub(crate) fn fingerprint(db: &Connection, tbl: &str, el: i64) -> Result<Option<
         while let Some(r) = rows.next()? {
             put_value(&mut h, &r.get::<_, Value>(0)?);
             put_value(&mut h, &r.get::<_, Value>(1)?);
+        }
+    }
+    if tbl == "roof" {
+        let mut st = db.prepare_cached("SELECT x, y, slope FROM roof_vertex WHERE roof=?1 ORDER BY idx")?;
+        let mut rows = st.query([el])?;
+        while let Some(r) = rows.next()? {
+            for i in 0..3 {
+                put_value(&mut h, &r.get::<_, Value>(i)?);
+            }
         }
     }
     // a terrain is edited through its points, patches and pads
@@ -407,8 +422,7 @@ impl Model {
             .prepare_cached("SELECT key FROM recipe_part WHERE recipe=?1 AND gone=1 ORDER BY key")?
             .query_map([id], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
-        // beams and braces leave no tombstone when deleted: their missing row says it
-        for t in ["beam", "brace"] {
+        for t in NO_TOMBSTONE {
             if !table_exists(&self.db, t)? {
                 continue;
             }
@@ -423,7 +437,28 @@ impl Model {
             held.removed.extend(lost);
         }
         held.removed.sort();
+        held.hosting = self.recipe_hosting(id, &held.edited)?;
         Ok(held)
+    }
+
+    fn recipe_hosting(&self, id: i64, edited: &[String]) -> Result<Vec<String>, Error> {
+        let parts = self.recipe_parts(id)?;
+        let own: std::collections::HashSet<i64> =
+            parts.iter().filter(|p| p.tbl == "opening" && !edited.contains(&p.key)).map(|p| p.el).collect();
+        let mut out = vec![];
+        for p in parts.iter().filter(|p| p.tbl == "wall") {
+            let openings: Vec<i64> = self
+                .db
+                .prepare_cached("SELECT id FROM opening WHERE wall=?1")?
+                .query_map([p.el], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            let family = table_exists(&self.db, "comp")?
+                && self.db.prepare_cached("SELECT 1 FROM comp WHERE host_wall=?1")?.exists([p.el])?;
+            if family || openings.iter().any(|o| !own.contains(o)) {
+                out.push(p.key.clone());
+            }
+        }
+        Ok(out)
     }
 
     /// Replaces the stored script of a recipe, one undo step (or part of the enclosing one).

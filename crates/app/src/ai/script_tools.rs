@@ -380,8 +380,12 @@ fn cat_of(tbl: &str) -> Result<Cat, String> {
         "mass" => Ok(Cat::Mass),
         "gridshell" => Ok(Cat::Gridshell),
         "toposolid" => Ok(Cat::Topography),
+        "wall" => Ok(Cat::Wall),
+        "opening" => Ok(Cat::Opening),
+        "room" => Ok(Cat::Room),
+        "roof" => Ok(Cat::Roof),
         t => Err(format!(
-            "recipe links a {t} row; only solids, masses and grid structures rerun"
+            "recipe links a {t} row; only solids, masses, grid structures, walls, openings, rooms and roofs rerun"
         )),
     }
 }
@@ -436,6 +440,7 @@ pub fn rerun_item(
     let held = ddc_script::Held {
         edited: if overwrite_edited { Default::default() } else { mh.edited.into_iter().collect() },
         removed: mh.removed.into_iter().collect(),
+        hosting: mh.hosting.into_iter().collect(),
     };
     let plan = ddc_script::rerun_envelope(
         &old,
@@ -556,6 +561,10 @@ pub fn parts_of(
                     Cat::Brace => "brace",
                     Cat::Gridshell => "gridshell",
                     Cat::Topography => "toposolid",
+                    Cat::Wall => "wall",
+                    Cat::Door | Cat::Window | Cat::Opening => "opening",
+                    Cat::Room => "room",
+                    Cat::Roof => "roof",
                     _ => "solid",
                 }
                 .to_string(),

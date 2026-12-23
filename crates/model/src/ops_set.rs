@@ -675,6 +675,8 @@ fn opening_edit(m: &Model, id: i64, own: &[&Field]) -> Result<Vec<Edit>, Fail> {
     }
     let mut out = Vec::new();
     if geom {
+        // the refusal creating it gives: an opening is never left outside its wall
+        m.opening_fits(wall, &s)?;
         out.push(Edit::Opening { id, wall, spec: s });
     }
     if swing {

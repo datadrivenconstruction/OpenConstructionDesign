@@ -274,7 +274,17 @@ pub fn hash_of(env: &Envelope, parts: &[PartOut]) -> String {
     for g in &env.groups {
         h.update(serde_json::to_string(&g.ops).unwrap_or_default().as_bytes());
     }
-    for p in parts {
+    // element ops carry no key of their own in the hash: recipes stored without them still match
+    let made: std::collections::HashSet<u32> = env
+        .groups
+        .iter()
+        .flat_map(|g| &g.ops)
+        .filter_map(|o| match o {
+            ddc_ops::Op::Create { slot, .. } => Some(*slot),
+            _ => None,
+        })
+        .collect();
+    for p in parts.iter().filter(|p| !made.contains(&p.slot)) {
         h.update(p.key.as_bytes());
         h.update(p.slot.to_le_bytes());
     }
