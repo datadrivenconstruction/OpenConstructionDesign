@@ -29,7 +29,7 @@ FIRST = 15
 def sh(args):
     """(exit code, stdout and stderr)"""
     p = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
-    return p.returncode, p.stdout
+    return p.returncode, re.sub(r"\x1b\[[0-9;]*m", "", p.stdout)
 
 
 def first_errors(out):
