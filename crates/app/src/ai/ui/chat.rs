@@ -267,6 +267,17 @@ pub(super) fn header(
     let (far, near) = sides();
     let gutter = ui.spacing().scroll.allocated_width();
     let mut picker_below = false;
+    let mut title_below = false;
+    let text_w = |ui: &Ui, t: &str, role| {
+        let t = ddc_ui::rtl::display(t).into_owned();
+        ui.painter().layout_no_wrap(t, th.font(role), th.c("text.primary")).size().x
+    };
+    let name = |ui: &mut Ui| {
+        let t = RichText::new(ddc_ui::rtl::display(title).into_owned())
+            .font(th.font(Role::BodyStrong))
+            .color(th.c("text.primary"));
+        ui.add(egui::Label::new(t).selectable(false).truncate());
+    };
     ui.horizontal(|ui| {
         // the conversation under it ends before its scroll bar: so does the row
         ui.set_max_width(ui.available_width() - gutter);
@@ -294,29 +305,27 @@ pub(super) fn header(
             {
                 acts.push(Action::OpenSettings);
             }
+            // a narrow panel: the title takes its own row instead of being cut beside the buttons
+            title_below = ui.available_width() < text_w(ui, title, Role::BodyStrong) + space::SM;
             if parts.picker {
                 // the title first: with no room for the name beside it, the picker takes a row
-                let font = |t: &str, role| {
-                    let t = ddc_ui::rtl::display(t).into_owned();
-                    ui.painter().layout_no_wrap(t, th.font(role), th.c("text.primary")).size().x
-                };
-                let free = ui.available_width() - font(title, Role::BodyStrong) - 2.0 * space::SM;
+                let free = ui.available_width() - text_w(ui, title, Role::BodyStrong) - 2.0 * space::SM;
                 let bare = st.profiles.get(st.profile).map_or("", |p| p.name.as_str());
                 let arrow = icon_size::SM + 3.0 * space::XS + 1.0;
-                if free >= (font(bare, Role::Label) + arrow).min(200.0) {
+                if !title_below && free >= (text_w(ui, bare, Role::Label) + arrow).min(200.0) {
                     profile_picker(ui, st, cx, icons, acts, free.min(200.0));
                 } else {
                     picker_below = true;
                 }
             }
-            ui.with_layout(near, |ui| {
-                let title = RichText::new(ddc_ui::rtl::display(title).into_owned())
-                    .font(th.font(Role::BodyStrong))
-                    .color(th.c("text.primary"));
-                ui.add(egui::Label::new(title).selectable(false).truncate());
-            });
+            if !title_below {
+                ui.with_layout(near, name);
+            }
         });
     });
+    if title_below {
+        ui.horizontal(name);
+    }
     if picker_below {
         ui.horizontal(|ui| {
             ui.set_max_width(ui.available_width() - gutter);

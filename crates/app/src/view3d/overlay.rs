@@ -313,6 +313,8 @@ pub fn show(
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
             } else {
                 v.nav.hint_waits = true;
+                let why = format!("view {rect:?} size {size:?} bottom {base} panel {box_rect:?} bar {bar_rect:?} sel {sel:?}");
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint_why"), why));
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
             }
         }
@@ -348,8 +350,8 @@ pub(crate) fn hint_bottom(canvas_bottom: f32, control: f32) -> f32 {
 }
 
 /// Bottom centre of the navigation hint, clear of the selection: the middle of the view (above
-/// the section box panel when they would cross), else beside that panel, else along the top
-/// beside the view bar. None when the selection leaves no spot.
+/// the section box panel when they would cross), else beside that panel, along the top, in the
+/// side corners, or just above or below the selection. None when the selection leaves no spot.
 pub(crate) fn hint_spot(
     view: egui::Rect,
     size: Option<egui::Vec2>,
@@ -368,7 +370,21 @@ pub(crate) fn hint_spot(
     }
     let beside = panel.map(|p| egui::pos2(cx.max(p.right() + space::XS + s.x / 2.0), bottom));
     let top = egui::pos2(cx.min(bar.left() - space::XS - s.x / 2.0), view.top() + space::SM + s.y);
-    beside.into_iter().chain([top]).find(|&at| {
+    let under_bar = bar.bottom() + space::XS + s.y;
+    let left = view.left() + space::SM + s.x / 2.0;
+    let right = view.right() - space::SM - s.x / 2.0;
+    let mut more = vec![top, egui::pos2(cx, under_bar), egui::pos2(right, bottom), egui::pos2(left, bottom)];
+    for x in [left, right] {
+        more.push(egui::pos2(x, view.top() + space::SM + s.y));
+        more.push(egui::pos2(x, under_bar));
+    }
+    if let Some(r) = sel {
+        for x in [cx, left, right] {
+            more.push(egui::pos2(x, r.top() - space::XS));
+            more.push(egui::pos2(x, r.bottom() + space::XS + s.y));
+        }
+    }
+    beside.into_iter().chain(more).find(|&at| {
         let p = plate(at);
         view.expand(0.5).contains_rect(p) && !panel.is_some_and(|b| p.intersects(b)) && !p.intersects(bar) && !on_sel(p)
     })

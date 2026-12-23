@@ -134,7 +134,7 @@ pub fn top_bar(ctx: &egui::Context, t: &Tokens, add: impl FnOnce(&mut egui::Ui))
 /// Properties: no narrower than `PROPS_MIN_W` (labels and numbers do not wrap); the user's width
 /// is stored by the egui panel and in settings (`Prefs::props_width`).
 pub const PROPS_MIN_W: f32 = 280.0;
-pub const PROPS_W: f32 = 300.0;
+pub const PROPS_W: f32 = 280.0;
 
 pub fn side_panel(
     ctx: &egui::Context,
