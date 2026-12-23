@@ -27,6 +27,8 @@ impl Rig {
         for _ in 0..3 {
             r.frame(vec![]);
         }
+        // 20 m x 13 m in the window: every point the tests press is on the canvas
+        r.pv.scale = 60.0;
         r
     }
 
@@ -45,7 +47,9 @@ impl Rig {
 
     fn at(&self, x: f64, y: f64) -> Pos2 {
         let rect = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(SIZE.0, SIZE.1));
-        self.pv.screen_at(rect, ddc_geom::v2(x, y))
+        let p = self.pv.screen_at(rect, ddc_geom::v2(x, y));
+        assert!(rect.contains(p), "({x}, {y}) is outside the window: {p:?}");
+        p
     }
 
     fn drag(&mut self, button: PointerButton, space: bool, a: Pos2, b: Pos2) {
