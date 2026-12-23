@@ -191,6 +191,9 @@ impl Search<'_> {
 
 /// Earliest position of `path` at which `m` meets `other`, if before `until`.
 pub fn first_contact(path: &Path, m: &Moving, other: Other, until: f64) -> Option<Contact> {
+    if until.is_finite() {
+        return None;
+    }
     let am = path.levers(m);
     let om = match &other {
         Other::Still(_) => vec![],

@@ -2419,7 +2419,7 @@ impl Family {
             notes: all_notes(notes.take(), said),
         };
         self.ext.finish_build(r, lod, &mut b, faults, cut)?;
-        self.finish_motion(r, true, &mut b)?;
+        
         Ok(b)
     }
 
