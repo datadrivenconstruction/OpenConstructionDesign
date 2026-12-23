@@ -80,11 +80,15 @@ pub fn changed(f: &Family, types: &[(String, Value)], inst: &[(String, Value)], 
 /// The length parameters that move the visible shape, found by changing each a little and
 /// looking at which side of which body moved: no per-category rule.
 pub fn handles(f: &Family, types: &[(String, Value)], inst: &[(String, Value)]) -> Vec<Handle> {
+    let free = f.params.iter().filter(|p| p.kind == Kind::Length && p.formula.is_none());
+    // nothing to probe: not even the base shape is worth building
+    if free.clone().next().is_none() {
+        return vec![];
+    }
     let Ok(r) = f.resolve(types, inst) else { return vec![] };
     let Ok(base) = shape(f, types, inst, Lod::Coarse) else { return vec![] };
     let was = boxes(&base);
     let mut out: Vec<Handle> = vec![];
-    let free = f.params.iter().filter(|p| p.kind == Kind::Length && p.formula.is_none());
     for p in free.take(MAX_PROBED) {
         if out.len() == MAX_HANDLES || crate::cancel::requested() {
             break;

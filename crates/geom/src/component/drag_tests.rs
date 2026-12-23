@@ -74,7 +74,11 @@ fn a_running_rebuild_gives_way_only_while_the_picture_is_fresh() {
 #[ignore = "timing, run by perf.yml"]
 fn family_rebuild_time() {
     use std::hint::black_box;
-    const FAMILIES: [(&str, &str); 10] = [
+    const FAMILIES: [(&str, &str); 14] = [
+        ("parts", include_str!("parts.ddcf")),
+        ("endplate", include_str!("endplate_new.ddcf")),
+        ("endplate_old", include_str!("endplate_old.ddcf")),
+        ("toilet", include_str!("toilet_new.ddcf")),
         ("golden", include_str!("ddcf_golden.ddcf")),
         ("answer_1", include_str!("repair_data/answer_1.ddcf")),
         ("answer_2", include_str!("repair_data/answer_2.ddcf")),
@@ -96,17 +100,19 @@ fn family_rebuild_time() {
         let at = Instant::now();
         let h = handles(&f, &tv, &[]);
         let arrows = ms(at);
-        let Some(h) = h.first() else {
-            println!("FAMDRAG {name} no arrow, {arrows:.1} ms to find out");
-            continue;
+        // one step of the drag: a value not built before; without an arrow, the same values
+        let (t, i) = match h.first() {
+            Some(h) => changed(&f, &tv, &[], &h.param, h.value + 0.02),
+            None => (tv.clone(), vec![]),
         };
-        // one step of the drag: a value not built before
-        let (t, i) = changed(&f, &tv, &[], &h.param, h.value + 0.02);
         let at = Instant::now();
         black_box(Family::parse(text).ok());
         let parse = ms(at);
         let at = Instant::now();
-        let Ok(r) = f.resolve(&t, &i) else { continue };
+        let Ok(r) = f.resolve(&t, &i) else {
+            println!("FAMDRAG {name} does not resolve");
+            continue;
+        };
         let resolve = ms(at);
         let at = Instant::now();
         black_box(f.build_check(&r, Lod::Medium).ok());
@@ -119,13 +125,17 @@ fn family_rebuild_time() {
         let at = Instant::now();
         black_box(f.build_lenient_shown(&r, Lod::Medium).ok());
         let again = ms(at);
-        let Ok(shown) = shown else { continue };
+        let Ok(shown) = shown else {
+            println!("FAMDRAG {name} does not build");
+            continue;
+        };
         let at = Instant::now();
         let corners: Vec<[f32; 3]> = shown.mesh.triangles.iter().flatten().map(|&k| shown.mesh.positions[k as usize]).map(|p| [p.x as f32, p.y as f32, p.z as f32]).collect();
         let upload = ms(at);
         black_box(corners);
         println!(
-            "FAMDRAG {name} tris={} parse={parse:.2} resolve={resolve:.2} bodies={bodies:.2} shown={cut:.2} booleans={made} memo_hit={again:.2} corners={upload:.2} arrows={arrows:.1} step_before={:.2} step_after={:.2}",
+            "FAMDRAG {name} handles={} tris={} parse={parse:.2} resolve={resolve:.2} bodies={bodies:.2} shown={cut:.2} booleans={made} memo_hit={again:.2} corners={upload:.2} arrows={arrows:.1} step_before={:.2} step_after={:.2}",
+            h.len(),
             shown.mesh.triangles.len(),
             // the editor before: the text parsed and built three times over; a drag step now: one build
             3.0 * (parse + resolve) + bodies + 2.0 * again + cut,
