@@ -142,9 +142,9 @@ impl<'a> Facts<'a> {
                         format!("{head}: {by}, {date}")
                     }
                 };
-                let value = match i.outdated {
-                    true => format!("{value}; {}", self.t("materials.run_outdated")),
-                    false => value,
+                let value = match i.values.warning() {
+                    Some(k) => format!("{value}; {}", self.t(k)),
+                    None => value,
                 };
                 let label = format!("{}: {}", self.t("calc.review.label"), self.t(&format!("calc.review.kind.{kind}")));
                 Row { id: format!("{section}.review.{}", i.scope), label, fact: Fact::Known(value), cells: vec![] }
@@ -161,8 +161,8 @@ impl<'a> Facts<'a> {
         };
         let m = &run.stats["modal"];
         let mut note = self.t("calc.modal.note");
-        if self.m.calc_run_outdated(run).map_err(me)? {
-            note = format!("{note}; {}", self.t("materials.run_outdated"));
+        if let Some(k) = self.m.calc_run_values(run).map_err(me)?.warning() {
+            note = format!("{note}; {}", self.t(k));
         }
         let row = |id: &str, key: &str, v: String| Row {
             id: format!("{section}.modal.{id}"),

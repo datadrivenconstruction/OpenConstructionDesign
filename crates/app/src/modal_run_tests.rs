@@ -172,7 +172,7 @@ fn modal_run_after_a_material_value_was_taken_back_shows_the_current_values_agai
     let name = m.frame_materials().expect("materials").into_keys().next().expect("a material");
     let e = m.frame_material(&name).expect("values").expect("known")[0];
     let set = ddc_model::MatSet { key: ddc_model::MatKey::E, si: Some(e * 0.8), source: String::new() };
-    let outdated = |m: &Model| m.review_items().expect("items").iter().find(|i| i.kind == "structural").expect("run").outdated;
+    let outdated = |m: &Model| m.review_items().expect("items").iter().find(|i| i.kind == "structural").expect("run").values != ddc_model::RunValues::Same;
     assert!(!outdated(&m));
     m.set_material_values(&name, &[set]).expect("set");
     assert!(outdated(&m), "marked, not calculated again by itself");

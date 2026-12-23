@@ -12,6 +12,36 @@ use crate::{CalcRun, Error, Model};
 /// E and G (Pa) and density (kg/m3) of one material in the frame calculation.
 pub type FrameMaterial = [f64; 3];
 
+/// How the material values of a stored run compare with those of the model now.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RunValues {
+    #[default]
+    Same,
+    Other,
+    /// The run was stored without them.
+    Unknown,
+}
+
+impl RunValues {
+    /// Fixed code in files and answers.
+    pub fn code(self) -> &'static str {
+        match self {
+            RunValues::Same => "same",
+            RunValues::Other => "other",
+            RunValues::Unknown => "not_known",
+        }
+    }
+
+    /// Text key of the warning beside the results of the run.
+    pub fn warning(self) -> Option<&'static str> {
+        match self {
+            RunValues::Same => None,
+            RunValues::Other => Some("materials.run_outdated"),
+            RunValues::Unknown => Some("materials.run_unknown"),
+        }
+    }
+}
+
 fn same(a: &FrameMaterial, b: &FrameMaterial) -> bool {
     a.iter().zip(b).all(|(a, b)| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()))
 }
@@ -22,22 +52,20 @@ fn read(v: &Value) -> Option<FrameMaterial> {
 }
 
 impl Model {
-    /// E, G and density of a material: the material row, else the class defaults.
+    /// E, G and density of a material: the material row, else the class defaults. A class whose
+    /// typical G does not follow from E and nu (timber) keeps its ratio of G to E.
     pub fn frame_material(&self, name: &str) -> Result<Option<FrameMaterial>, Error> {
         let mech = self.material_mech(name)?;
         let def = crate::mat_mech::mech_defaults(name);
         let Some(e) = mech.e.or(def.map(|d| d.e)) else {
             return Ok(None);
         };
-        let nu = mech.nu.or(def.map(|d| d.nu));
-        let own = mech.e.is_some() || mech.nu.is_some();
-        let g = match (mech.g, nu) {
-            (Some(g), _) => g,
-            (None, Some(nu)) if own => e / (2.0 * (1.0 + nu)),
-            _ => match def {
-                Some(d) => d.g,
-                None => return Ok(None),
-            },
+        let iso = |e: f64, nu: f64| e / (2.0 * (1.0 + nu));
+        let g = match (mech.g, def, mech.nu.or(def.map(|d| d.nu))) {
+            (Some(g), ..) => g,
+            (None, Some(d), _) if (d.g / iso(d.e, d.nu) - 1.0).abs() > 1e-6 => d.g * (e / d.e),
+            (None, _, Some(nu)) => iso(e, nu),
+            _ => return Ok(None),
         };
         let density = self.material(name)?.spec.density.unwrap_or(0.0);
         Ok(Some([e, g, density]))
@@ -57,9 +85,13 @@ impl Model {
         Ok(out)
     }
 
-    /// The run was calculated with other material values than the model has now. A run without
+    /// Whether the run was calculated with the material values the model has now. A run without
     /// the names of its materials is judged by the values in its input.
-    pub fn calc_run_outdated(&self, r: &CalcRun) -> Result<bool, Error> {
+    pub fn calc_run_values(&self, r: &CalcRun) -> Result<RunValues, Error> {
+        let now = self.frame_materials()?;
+        if now.is_empty() {
+            return Ok(RunValues::Same);
+        }
         let named = r.stats["materials"].as_object();
         let had: Vec<FrameMaterial> = match named {
             Some(o) => o.values().filter_map(read).collect(),
@@ -71,12 +103,13 @@ impl Model {
             }
         };
         if had.is_empty() {
-            return Ok(false);
+            return Ok(RunValues::Unknown);
         }
-        Ok(self.frame_materials()?.iter().any(|(name, now)| match named.and_then(|o| o.get(name)).and_then(read) {
+        let other = now.iter().any(|(name, now)| match named.and_then(|o| o.get(name)).and_then(read) {
             Some(then) => !same(&then, now),
             None => !had.iter().any(|then| same(then, now)),
-        }))
+        });
+        Ok(if other { RunValues::Other } else { RunValues::Same })
     }
 }
 

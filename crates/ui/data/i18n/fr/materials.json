@@ -20,5 +20,8 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Utilisé par le calcul d'ossature : rigidité, coefficient de Poisson et masse volumique. Si l'une des deux premières est vide, il prend une valeur typique du type de matériau. La limite d'élasticité est seulement enregistrée.",
- "materials.run_outdated": "Obsolète : calculé avec d'autres valeurs de matériau. Relancez le calcul."
+ "materials.run_outdated": "Obsolète : calculé avec d'autres valeurs de matériau. Relancez le calcul.",
+ "materials.mat.calc_now": "Le calcul d'ossature utilise E = {e}, G = {g}, masse volumique = {density}.",
+ "materials.mat.calc_none": "Le programme ne connaît pas de valeur typique pour ce matériau : sans rigidité ni coefficient de Poisson, l'ossature n'est pas calculée.",
+ "materials.run_unknown": "On ignore si ces résultats correspondent aux valeurs de matériau actuelles. Relancez le calcul."
 }

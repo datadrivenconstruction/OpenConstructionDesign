@@ -20,5 +20,8 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Brukes av rammeberegningen: stivhet, Poissons tall og densitet. Mangler en av de to første, brukes en typisk verdi for materialtypen. Flytegrensen blir bare lagret.",
- "materials.run_outdated": "Utdatert: beregnet med andre materialverdier. Kjør beregningen på nytt."
+ "materials.run_outdated": "Utdatert: beregnet med andre materialverdier. Kjør beregningen på nytt.",
+ "materials.mat.calc_now": "Rammeberegningen bruker E = {e}, G = {g}, densitet = {density}.",
+ "materials.mat.calc_none": "Programmet kjenner ingen typisk verdi for dette materialet: uten stivhet og Poissons tall blir rammen ikke beregnet.",
+ "materials.run_unknown": "Det er ikke kjent om disse resultatene passer til dagens materialverdier. Kjør beregningen på nytt."
 }

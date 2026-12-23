@@ -20,5 +20,8 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Används av ramberäkningen: styvhet, Poissons tal och densitet. Saknas något av de två första används ett typiskt värde för materialtypen. Sträckgränsen sparas bara.",
- "materials.run_outdated": "Inaktuellt: beräknat med andra materialvärden. Kör beräkningen igen."
+ "materials.run_outdated": "Inaktuellt: beräknat med andra materialvärden. Kör beräkningen igen.",
+ "materials.mat.calc_now": "Ramberäkningen använder E = {e}, G = {g}, densitet = {density}.",
+ "materials.mat.calc_none": "Programmet känner inte till något typiskt värde för materialet: utan styvhet och Poissons tal beräknas inte ramen.",
+ "materials.run_unknown": "Det är inte känt om resultaten stämmer med dagens materialvärden. Kör beräkningen igen."
 }

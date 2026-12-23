@@ -210,7 +210,7 @@ mod material_texture;
 pub mod material_look;
 pub mod material_hatch;
 mod calc_outdated;
-pub use calc_outdated::FrameMaterial;
+pub use calc_outdated::{FrameMaterial, RunValues};
 mod material_rate;
 mod material_values;
 mod material_surface;

@@ -20,5 +20,8 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Kasutatakse raamiarvutuses: jäikus, Poissoni tegur ja tihedus. Kui üks kahest esimesest puudub, võetakse materjaliliigi tüüpiline väärtus. Voolavuspiir ainult salvestatakse.",
- "materials.run_outdated": "Aegunud: arvutatud teiste materjaliväärtustega. Käivitage arvutus uuesti."
+ "materials.run_outdated": "Aegunud: arvutatud teiste materjaliväärtustega. Käivitage arvutus uuesti.",
+ "materials.mat.calc_now": "Raamiarvutus kasutab: E = {e}, G = {g}, tihedus = {density}.",
+ "materials.mat.calc_none": "Programm ei tea selle materjali tüüpilist väärtust: ilma jäikuse ja Poissoni tegurita raami ei arvutata.",
+ "materials.run_unknown": "Pole teada, kas need tulemused vastavad praegustele materjaliväärtustele. Käivitage arvutus uuesti."
 }

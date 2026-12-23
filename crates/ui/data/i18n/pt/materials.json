@@ -20,5 +20,8 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Usados no cálculo da estrutura de barras: rigidez, coeficiente de Poisson e densidade. Se faltar um dos dois primeiros, é usado um valor típico do tipo de material. A tensão de cedência é apenas guardada.",
- "materials.run_outdated": "Desatualizado: calculado com outros valores de material. Execute novamente o cálculo."
+ "materials.run_outdated": "Desatualizado: calculado com outros valores de material. Execute novamente o cálculo.",
+ "materials.mat.calc_now": "O cálculo da estrutura de barras usa E = {e}, G = {g}, densidade = {density}.",
+ "materials.mat.calc_none": "O programa não conhece um valor típico para este material: sem rigidez e coeficiente de Poisson a estrutura não é calculada.",
+ "materials.run_unknown": "Não se sabe se estes resultados correspondem aos valores de material atuais. Execute novamente o cálculo."
 }

@@ -128,8 +128,8 @@ pub(crate) fn section(
     }
     if let Some((scope, state, hash)) = rv.structural.clone() {
         cx.text(ui, &cat.t("calc.review.kind.structural"), s.text_primary);
-        if rv.outdated {
-            crate::ui_kit::warn_note(ui, cat.t("materials.run_outdated"));
+        if let Some(key) = rv.values.warning() {
+            crate::ui_kit::warn_note(ui, cat.t(key));
         }
         review_block(ui, cx, &state, rv, acts, &scope, Some(hash));
     }
@@ -163,7 +163,7 @@ pub(crate) struct ReviewUi {
     pub(crate) reason: String,
     /// The newest structural run: its scope, status and result hash.
     pub(crate) structural: Option<(String, ddc_model::ReviewState, String)>,
-    pub(crate) outdated: bool,
+    pub(crate) values: ddc_model::RunValues,
     /// Mode shapes of the newest structural run.
     pub(crate) modes: Option<std::sync::Arc<crate::mode_shapes::Shapes>>,
 }

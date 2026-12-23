@@ -3,7 +3,7 @@
 use ddc_geom::member::Shape;
 use serde_json::{json, Value};
 
-use crate::{CalcRun, ColumnSpec, MatKey, MatSet, Model};
+use crate::{CalcRun, ColumnSpec, MatKey, MatMech, MatSet, Model, RunValues};
 
 fn frame() -> Model {
     let mut m = Model::open(":memory:").unwrap();
@@ -56,30 +56,34 @@ fn a_run_is_outdated_only_while_the_material_has_other_values() {
     let list: Vec<_> = now.values().collect();
     let old = store(&m, json!({}), Some(json!({ "materials": list })));
     let bare = store(&m, json!({}), None);
-    let marks = |m: &Model| [&named, &old, &bare].map(|r| m.calc_run_outdated(r).unwrap());
-    assert_eq!(marks(&m), [false; 3]);
+    let marks = |m: &Model| [&named, &old, &bare].map(|r| m.calc_run_values(r).unwrap());
+    let current = [RunValues::Same, RunValues::Same, RunValues::Unknown];
+    assert_eq!(marks(&m), current);
 
     // confirming the value the frame already works with and storing a yield strength change nothing
     give(&mut m, MatKey::Density, now["Steel"][2]);
     give(&mut m, MatKey::Yield, 235e6);
     assert_eq!(m.frame_materials().unwrap(), now);
-    assert_eq!(marks(&m), [false; 3]);
+    assert_eq!(marks(&m), current);
 
     give(&mut m, MatKey::E, 190e9);
-    assert_eq!(marks(&m), [true, true, false], "a run without any material values is not judged");
+    assert_eq!(marks(&m), [RunValues::Other, RunValues::Other, RunValues::Unknown]);
     assert_eq!(m.calc_run(named.id).unwrap().unwrap(), named, "the stored result stays as it is");
     assert!(m.calc_runs().unwrap().len() == 3, "no run is added or dropped");
     m.undo().unwrap();
-    assert_eq!(marks(&m), [false; 3]);
+    assert_eq!(marks(&m), current);
 }
 
 #[test]
 fn the_review_of_the_newest_run_says_it_is_outdated() {
     let mut m = frame();
     store(&m, json!({ "materials": m.frame_materials().unwrap() }), None);
-    assert!(!m.review_items().unwrap()[0].outdated);
+    assert_eq!(m.review_items().unwrap()[0].values, RunValues::Same);
     give(&mut m, MatKey::Poisson, 0.2);
-    assert!(m.review_items().unwrap()[0].outdated);
+    assert_eq!(m.review_items().unwrap()[0].values, RunValues::Other);
+    assert_eq!(m.review_json().unwrap()[0]["material_values"], "other");
+    store(&m, json!({}), None);
+    assert_eq!(m.review_items().unwrap()[0].values, RunValues::Unknown);
 }
 
 #[test]
@@ -90,4 +94,32 @@ fn a_ratio_given_alone_sets_the_shear_modulus() {
     let [e2, g2, _] = m.frame_material("Steel").unwrap().unwrap();
     assert_eq!(e, e2);
     assert!((g2 - e / 2.4).abs() < 1.0 && (g2 - g).abs() > 1e6, "{g} {g2}");
+}
+
+#[test]
+fn timber_keeps_its_ratio_of_shear_to_stiffness() {
+    let mut m = Model::open(":memory:").unwrap();
+    m.add_material(&crate::material_defaults("Timber C24")).unwrap();
+    let class = m.frame_material("Timber C24").unwrap().unwrap();
+    let mut give = |key, si| {
+        m.set_material_values("Timber C24", &[MatSet { key, si: Some(si), source: String::new() }]).unwrap();
+        m.frame_material("Timber C24").unwrap().unwrap()
+    };
+    assert_eq!(give(MatKey::E, class[0]), class, "the typical value confirmed changes nothing");
+    let v = give(MatKey::E, 2.0 * class[0]);
+    assert!((v[1] / class[1] - 2.0).abs() < 1e-9, "{v:?}");
+    assert_eq!(give(MatKey::Poisson, 0.4)[1], v[1], "no isotropic formula for timber");
+}
+
+#[test]
+fn a_stored_shear_modulus_goes_with_the_stiffness_it_belonged_to() {
+    let mut m = frame();
+    m.set_material_mech("Steel", &MatMech { e: Some(200e9), g: Some(70e9), ..MatMech::default() }).unwrap();
+    give(&mut m, MatKey::Yield, 235e6);
+    give(&mut m, MatKey::E, 200e9);
+    assert_eq!(m.frame_material("Steel").unwrap().unwrap()[1], 70e9, "the same stiffness keeps it");
+    give(&mut m, MatKey::E, 100e9);
+    assert!((m.frame_material("Steel").unwrap().unwrap()[1] - 100e9 / 2.6).abs() < 1.0);
+    m.undo().unwrap();
+    assert_eq!(m.material_mech("Steel").unwrap().g, Some(70e9));
 }

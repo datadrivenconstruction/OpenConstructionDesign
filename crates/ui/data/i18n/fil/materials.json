@@ -20,5 +20,8 @@
  "materials.unit.gpa": "GPa",
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Ginagamit sa kalkulasyon ng balangkas: katigasan, ratio ni Poisson at densidad. Kung walang laman ang isa sa unang dalawa, karaniwang halaga para sa uri ng materyal ang kinukuha. Iniimbak lang ang lakas sa pagbigay.",
- "materials.run_outdated": "Luma na: kinalkula gamit ang ibang halaga ng materyal. Patakbuhin muli ang kalkulasyon."
+ "materials.run_outdated": "Luma na: kinalkula gamit ang ibang halaga ng materyal. Patakbuhin muli ang kalkulasyon.",
+ "materials.mat.calc_now": "Ginagamit ng kalkulasyon ng balangkas ang E = {e}, G = {g}, densidad = {density}.",
+ "materials.mat.calc_none": "Walang alam na karaniwang halaga ang programa para sa materyal na ito: kung walang katigasan at ratio ni Poisson, hindi kakalkulahin ang balangkas.",
+ "materials.run_unknown": "Hindi alam kung tugma ang mga resultang ito sa kasalukuyang halaga ng materyal. Patakbuhin muli ang kalkulasyon."
 }
