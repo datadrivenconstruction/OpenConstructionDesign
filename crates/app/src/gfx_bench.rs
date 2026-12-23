@@ -32,7 +32,7 @@ pub fn load(spec: &str) -> Result<Scene, String> {
     ed.open_project(Path::new(spec))
         .map_err(|e| format!("{spec}: {e:?}"))?;
     if std::env::var_os("DDC_BENCH_VIEW_CACHE").is_some() {
-        return crate::open::viewcache::scene(&mut ed);
+        return crate::open::viewcache::scene(&mut ed, Path::new(spec));
     }
     Ok(crate::edit3d::scene3d::compose(&mut ed).0)
 }

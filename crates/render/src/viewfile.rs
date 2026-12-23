@@ -5,8 +5,11 @@
 //! of instanced bodies, an overview (boxes of the largest elements) and a directory. Every part is
 //! read by offset and checksummed, so a reader may take any part alone (a file or a byte range).
 //! Normals are not stored: the chunk builder derives them from the faces, as for the live scene.
-//! Positions are quantised per body to [`STEP`] from an `f64` origin; equal bodies of a chunk are
-//! stored once. Section-fill lines are not stored: they are made on top of the loaded scene.
+//! Positions are quantised per body from an `f64` origin, on a power-of-two step fine enough for
+//! the thinnest triangle of that body, so that smoothing and creases come out as before; equal
+//! bodies of a chunk are stored once. Records carry element numbers and group identities, never
+//! positions in a list, so an inserted element changes its own chunk only. Axes and reference
+//! planes are read whole at opening. Section-fill lines are not stored: they are made on top.
 
 use crate::chunks::{box_mesh, screen_size, Inst, Instanced, CELL};
 use crate::scene::{is_datum, Aabb, Scene, SceneMesh};
@@ -16,12 +19,18 @@ use std::io::{Read, Seek, SeekFrom};
 use std::sync::{Arc, Mutex};
 
 /// Layout number: a file of another one is rebuilt.
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 pub const EXT: &str = "ddcview";
-/// Quantisation step of positions, m.
-pub const STEP: f64 = 0.0005;
-/// Largest distance between a stored and a read position, m (half a step on each axis).
-pub const MAX_ERROR: f64 = STEP * 0.5 * 1.733;
+/// Coarsest quantisation step, m: a power of two, so that far from zero, where `f32` is coarser
+/// than the step, positions come back exactly.
+pub const STEP: f64 = 1.0 / 4096.0;
+/// Finest step, m.
+const MIN_STEP: f64 = 1.0 / 1_048_576.0;
+/// Steps across the smallest height of a triangle of a body.
+const PER_HEIGHT: f64 = 256.0;
+/// Largest distance between a stored and a read position, m: at any distance from zero, and in the
+/// world also for a scaled placement.
+pub const MAX_ERROR: f64 = 0.00032;
 /// Elements whose boxes make the first picture.
 pub const OVERVIEW: usize = 50_000;
 
@@ -228,9 +237,30 @@ const Q32: u8 = 1;
 /// Positions kept as they are: not finite, or wider than the 32-bit grid.
 const RAW: u8 = 2;
 
+/// The step for `m` drawn at up to `scale` times its size: a power of two.
+fn step_of(m: &SceneMesh, scale: f64) -> f64 {
+    let mut limit = STEP / scale.max(1.0);
+    for t in &m.triangles {
+        let [a, b, c] = t.map(|i| {
+            m.positions
+                .get(i as usize)
+                .map_or(Vec3::ZERO, |p| Vec3::from(*p))
+                .as_dvec3()
+        });
+        let longest = (b - a).length().max((c - b).length()).max((a - c).length());
+        let height = (b - a).cross(c - a).length() / longest;
+        // a sliver below 10 um has no normal worth keeping; NaN fails the comparison too
+        if height > 1.0e-5 {
+            limit = limit.min(height / PER_HEIGHT);
+        }
+    }
+    limit.max(MIN_STEP).log2().floor().exp2()
+}
+
 /// The shape of a mesh without its place, and the origin it is measured from.
 #[allow(clippy::needless_range_loop)]
-fn shape(m: &SceneMesh) -> (Vec<u8>, [f64; 3]) {
+fn shape(m: &SceneMesh, scale: f64) -> (Vec<u8>, [f64; 3]) {
+    let step = step_of(m, scale);
     let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
     let mut finite = true;
     for p in &m.positions {
@@ -241,7 +271,7 @@ fn shape(m: &SceneMesh) -> (Vec<u8>, [f64; 3]) {
             hi[k] = hi[k].max(v);
         }
     }
-    let span = (0..3).fold(0.0f64, |s, k| s.max((hi[k] - lo[k]) / STEP));
+    let span = (0..3).fold(0.0f64, |s, k| s.max((hi[k] - lo[k]) / step));
     let mode = if !finite {
         RAW
     } else if span <= f64::from(u16::MAX) {
@@ -258,11 +288,12 @@ fn shape(m: &SceneMesh) -> (Vec<u8>, [f64; 3]) {
     };
     let mut w = W::default();
     w.u8(mode);
+    w.f64(step);
     w.u32(m.positions.len() as u32);
     w.u32(m.triangles.len() as u32);
     for p in &m.positions {
         for k in 0..3 {
-            let q = ((f64::from(p[k]) - origin[k]) / STEP).round();
+            let q = ((f64::from(p[k]) - origin[k]) / step).round();
             match mode {
                 Q16 => w.u16(q as u16),
                 Q32 => w.u32(q as u32),
@@ -281,9 +312,14 @@ fn shape(m: &SceneMesh) -> (Vec<u8>, [f64; 3]) {
     (w.0, origin)
 }
 
-type Shape = (u8, Vec<[u32; 3]>, Vec<[u32; 3]>);
+struct Shape {
+    mode: u8,
+    step: f64,
+    /// Grid numbers, or `f32` bits.
+    pos: Vec<[u32; 3]>,
+    tris: Vec<[u32; 3]>,
+}
 
-/// (mode, positions as grid numbers or `f32` bits, triangles).
 fn read_shape(r: &mut R) -> Result<Shape, Error> {
     let mode = r.u8()?;
     let width = match mode {
@@ -291,6 +327,7 @@ fn read_shape(r: &mut R) -> Result<Shape, Error> {
         Q32 | RAW => 12,
         _ => return Err(Error::Damaged("body kind")),
     };
+    let step = r.f64()?;
     let nv = r.u32()? as usize;
     let nt = r.u32()? as usize;
     let short = nv <= 1 << 16;
@@ -319,17 +356,17 @@ fn read_shape(r: &mut R) -> Result<Shape, Error> {
         }
         tris.push(t);
     }
-    Ok((mode, pos, tris))
+    Ok(Shape { mode, step, pos, tris })
 }
 
 fn place(s: &Shape, origin: [f64; 3], element: u32, tag: u32) -> SceneMesh {
     let positions: Vec<[f32; 3]> = s
-        .1
+        .pos
         .iter()
         .map(|p| {
-            std::array::from_fn(|k| match s.0 {
+            std::array::from_fn(|k| match s.mode {
                 RAW => f32::from_bits(p[k]),
-                _ => (origin[k] + f64::from(p[k]) * STEP) as f32,
+                _ => (origin[k] + f64::from(p[k]) * s.step) as f32,
             })
         })
         .collect();
@@ -337,7 +374,7 @@ fn place(s: &Shape, origin: [f64; 3], element: u32, tag: u32) -> SceneMesh {
         element,
         tag,
         positions,
-        triangles: s.2.clone(),
+        triangles: s.tris.clone(),
     }
 }
 
@@ -424,21 +461,133 @@ struct Written {
     items: u32,
 }
 
+/// The identity of each instanced group in the file: what it draws, not where it stands in the
+/// list. Equal groups are told apart by their order among themselves.
+fn group_ids(scene: &Scene) -> Vec<u64> {
+    let mut used: HashMap<u64, u64> = HashMap::new();
+    scene
+        .instanced
+        .iter()
+        .map(|g| {
+            let mut w = W::default();
+            w.u64(g.key);
+            w.u32(g.proto.element);
+            w.u32(g.proto.tag);
+            let id = sum64(&w.0);
+            let n = used.entry(id).or_insert(0);
+            *n += 1;
+            id.wrapping_add(*n - 1)
+        })
+        .collect()
+}
+
+/// The largest stretch of any placement of a group.
+fn scale_of(g: &Instanced) -> f64 {
+    g.inst.iter().fold(1.0f32, |s, i| {
+        let m = i.m;
+        s.max(m.x_axis.truncate().length())
+            .max(m.y_axis.truncate().length())
+            .max(m.z_axis.truncate().length())
+    }) as f64
+}
+
+struct Blob {
+    geo: Vec<u8>,
+    boxes: Vec<Boxed>,
+    bounds: Aabb,
+}
+
+/// Self-contained geometry of `items`: what a chunk and the datum section hold.
+fn blob(scene: &Scene, ids: &[u64], items: &[Item]) -> Blob {
+    let cat_of = |i: usize| scene.cats.get(i).copied().unwrap_or(0);
+    let mut bodies: Vec<Vec<u8>> = vec![];
+    let mut seen: HashMap<Vec<u8>, u32> = HashMap::new();
+    let (mut plain, mut placed) = (W::default(), W::default());
+    let (mut n_plain, mut n_placed) = (0u32, 0u32);
+    let mut bounds = Aabb::EMPTY;
+    let mut boxes = vec![];
+    for it in items {
+        match *it {
+            Item::Mesh(i) => {
+                let m = &scene.meshes[i as usize];
+                let (bytes, origin) = shape(m, 1.0);
+                let body = *seen.entry(bytes).or_insert_with_key(|k| {
+                    bodies.push(k.clone());
+                    bodies.len() as u32 - 1
+                });
+                let cat = cat_of(i as usize);
+                plain.u32(m.element);
+                plain.u32(m.tag);
+                plain.u8(cat);
+                plain.u32(body);
+                put_origin(&mut plain, origin);
+                n_plain += 1;
+                let b = scene.boxes()[i as usize];
+                if !b.is_empty() {
+                    bounds.union(&b);
+                    boxes.push(Boxed { element: m.element, tag: m.tag, cat, b });
+                }
+            }
+            Item::Placed(g, k) => {
+                let grp = &scene.instanced[g as usize];
+                let i = &grp.inst[k as usize];
+                placed.u64(ids[g as usize]);
+                placed.u32(i.element);
+                // affine: the last row is (0, 0, 0, 1)
+                for col in i.m.to_cols_array_2d() {
+                    col[..3].iter().for_each(|v| placed.f32(*v));
+                }
+                n_placed += 1;
+                let b = grp.world_bounds(i);
+                if !b.is_empty() {
+                    bounds.union(&b);
+                    let cat = cat_of(scene.meshes.len() + g as usize);
+                    boxes.push(Boxed { element: i.element, tag: grp.proto.tag, cat, b });
+                }
+            }
+        }
+    }
+    let mut geo = W::default();
+    geo.u32(bodies.len() as u32);
+    bodies.iter().for_each(|b| geo.0.extend_from_slice(b));
+    geo.u32(n_plain);
+    geo.0.extend_from_slice(&plain.0);
+    geo.u32(n_placed);
+    geo.0.extend_from_slice(&placed.0);
+    Blob { geo: geo.0, boxes, bounds }
+}
+
 /// The whole view file of `scene`; `key` names the content it was made from. The same scene
 /// gives the same bytes, and an edit changes only the chunk that holds the edited body.
 pub fn encode(scene: &Scene, key: u64) -> Vec<u8> {
+    encode_with(scene, key, OVERVIEW)
+}
+
+fn encode_with(scene: &Scene, key: u64, overview_limit: usize) -> Vec<u8> {
     let cat_of = |i: usize| scene.cats.get(i).copied().unwrap_or(0);
     let meshes = scene.meshes.len();
+    let ids = group_ids(scene);
     let mut cells: BTreeMap<u64, Vec<Item>> = BTreeMap::new();
+    let mut datums = vec![];
     for (i, b) in scene.boxes().iter().enumerate() {
         let c = if b.is_empty() { Vec3::ZERO } else { (b.min + b.max) * 0.5 };
-        cells.entry(morton(c)).or_default().push(Item::Mesh(i as u32));
+        let item = Item::Mesh(i as u32);
+        if is_datum(scene.meshes[i].tag) {
+            datums.push(item);
+        } else {
+            cells.entry(morton(c)).or_default().push(item);
+        }
     }
     for (g, grp) in scene.instanced.iter().enumerate() {
         for (k, i) in grp.inst.iter().enumerate() {
             let b = grp.world_bounds(i);
             let c = if b.is_empty() { Vec3::ZERO } else { (b.min + b.max) * 0.5 };
-            cells.entry(morton(c)).or_default().push(Item::Placed(g as u32, k as u32));
+            let item = Item::Placed(g as u32, k as u32);
+            if is_datum(grp.proto.tag) {
+                datums.push(item);
+            } else {
+                cells.entry(morton(c)).or_default().push(item);
+            }
         }
     }
     let tris_of = |it: &Item| match *it {
@@ -456,84 +605,27 @@ pub fn encode(scene: &Scene, key: u64) -> Vec<u8> {
                 tris += tris_of(&items[to]);
                 to += 1;
             }
-            let part = &items[from..to];
-            from = to;
-            let mut bodies: Vec<Vec<u8>> = vec![];
-            let mut seen: HashMap<Vec<u8>, u32> = HashMap::new();
-            let (mut plain, mut placed) = (W::default(), W::default());
-            let (mut n_plain, mut n_placed) = (0u32, 0u32);
-            let mut bounds = Aabb::EMPTY;
-            let mut boxes = vec![];
-            for it in part {
-                match *it {
-                    Item::Mesh(i) => {
-                        let m = &scene.meshes[i as usize];
-                        let (bytes, origin) = shape(m);
-                        let body = *seen.entry(bytes).or_insert_with_key(|k| {
-                            bodies.push(k.clone());
-                            bodies.len() as u32 - 1
-                        });
-                        let cat = cat_of(i as usize);
-                        plain.u32(i);
-                        plain.u32(m.element);
-                        plain.u32(m.tag);
-                        plain.u8(cat);
-                        plain.u32(body);
-                        put_origin(&mut plain, origin);
-                        n_plain += 1;
-                        let b = scene.boxes()[i as usize];
-                        if !b.is_empty() {
-                            bounds.union(&b);
-                            if !is_datum(m.tag) {
-                                boxes.push(Boxed { element: m.element, tag: m.tag, cat, b });
-                            }
-                        }
-                    }
-                    Item::Placed(g, k) => {
-                        let grp = &scene.instanced[g as usize];
-                        let i = &grp.inst[k as usize];
-                        placed.u32(g);
-                        placed.u32(k);
-                        placed.u32(i.element);
-                        // affine: the last row is (0, 0, 0, 1)
-                        for col in i.m.to_cols_array_2d() {
-                            col[..3].iter().for_each(|v| placed.f32(*v));
-                        }
-                        n_placed += 1;
-                        let b = grp.world_bounds(i);
-                        if !b.is_empty() {
-                            bounds.union(&b);
-                            if !is_datum(grp.proto.tag) {
-                                let cat = cat_of(meshes + g as usize);
-                                boxes.push(Boxed { element: i.element, tag: grp.proto.tag, cat, b });
-                            }
-                        }
-                    }
-                }
-            }
-            let mut geo = W::default();
-            geo.u32(bodies.len() as u32);
-            bodies.iter().for_each(|b| geo.0.extend_from_slice(b));
-            geo.u32(n_plain);
-            geo.0.extend_from_slice(&plain.0);
-            geo.u32(n_placed);
-            geo.0.extend_from_slice(&placed.0);
+            let b = blob(scene, &ids, &items[from..to]);
             let mut coarse = W::default();
-            put_boxes(&mut coarse, &boxes);
-            all.extend_from_slice(&boxes);
+            put_boxes(&mut coarse, &b.boxes);
+            all.extend_from_slice(&b.boxes);
             written.push(Written {
-                bounds,
-                geo: add(&mut out, &geo.0),
+                bounds: b.bounds,
+                geo: add(&mut out, &b.geo),
                 coarse: add(&mut out, &coarse.0),
                 tris: tris as u32,
-                items: part.len() as u32,
+                items: (to - from) as u32,
             });
+            from = to;
         }
     }
+    let datum_geo = blob(scene, &ids, &datums).geo;
+    let datums = add(&mut out, &datum_geo);
 
     let mut p = W::default();
     p.u32(scene.instanced.len() as u32);
     for (g, grp) in scene.instanced.iter().enumerate() {
+        p.u64(ids[g]);
         p.u64(grp.key);
         p.u8(cat_of(meshes + g));
         p.u8(u8::from(grp.own));
@@ -542,11 +634,12 @@ pub fn encode(scene: &Scene, key: u64) -> Vec<u8> {
         grp.screen.iter().for_each(|v| p.f32(*v));
         p.u32(1 + grp.lods.len() as u32);
         let levels = std::iter::once((&grp.proto, 0.0)).chain(grp.lods.iter().map(|(m, e)| (m, *e)));
+        let scale = scale_of(grp);
         for (m, err) in levels {
             p.f32(err);
             p.u32(m.element);
             p.u32(m.tag);
-            let (bytes, origin) = shape(m);
+            let (bytes, origin) = shape(m, scale);
             put_origin(&mut p, origin);
             p.0.extend_from_slice(&bytes);
         }
@@ -555,7 +648,8 @@ pub fn encode(scene: &Scene, key: u64) -> Vec<u8> {
 
     let diag = |x: &Boxed| (x.b.max - x.b.min).length_squared();
     all.sort_by(|a, b| diag(b).total_cmp(&diag(a)).then(a.element.cmp(&b.element)));
-    all.truncate(OVERVIEW);
+    let left_out = all.len().saturating_sub(overview_limit);
+    all.truncate(overview_limit);
     let mut o = W::default();
     put_boxes(&mut o, &all);
     let overview = add(&mut out, &o.0);
@@ -566,6 +660,8 @@ pub fn encode(scene: &Scene, key: u64) -> Vec<u8> {
     d.aabb(&scene.focus.unwrap_or(Aabb::EMPTY));
     d.section(protos);
     d.section(overview);
+    d.section(datums);
+    d.u32(left_out as u32);
     d.u32(written.len() as u32);
     for c in &written {
         d.aabb(&c.bounds);
@@ -607,6 +703,7 @@ impl ChunkInfo {
 }
 
 struct Group {
+    id: u64,
     key: u64,
     cat: u8,
     own: bool,
@@ -618,10 +715,10 @@ struct Group {
 
 /// One chunk, decoded.
 pub struct Chunk {
-    /// (number in the source scene, category, mesh).
-    meshes: Vec<(u32, u8, Arc<SceneMesh>)>,
-    /// (group, number in the group, placement).
-    insts: Vec<(u32, u32, Inst)>,
+    /// (category, mesh).
+    meshes: Vec<(u8, Arc<SceneMesh>)>,
+    /// (group number, placement).
+    insts: Vec<(u32, Inst)>,
 }
 
 /// Element boxes: (category, box).
@@ -634,6 +731,12 @@ pub struct ViewFile<S: ReadAt> {
     focus: Option<Aabb>,
     groups: Vec<Group>,
     overview: Section,
+    /// Group identity to group number.
+    by_id: HashMap<u64, u32>,
+    /// Axes and reference planes: part of every picture.
+    datums: Chunk,
+    /// Element boxes the overview had no room for; they appear with their chunks.
+    pub left_out: u32,
     pub chunks: Vec<ChunkInfo>,
 }
 
@@ -652,16 +755,16 @@ fn section<S: ReadAt>(src: &S, size: u64, s: Section) -> Result<Vec<u8>, Error> 
 
 fn read_groups(bytes: &[u8]) -> Result<Vec<Group>, Error> {
     let mut r = R(bytes);
-    let n = r.count(22)?;
+    let n = r.count(30)?;
     let mut out = Vec::with_capacity(n);
     for _ in 0..n {
-        let (key, cat, own, approx) = (r.u64()?, r.u8()?, r.u8()? != 0, r.f32()?);
+        let (id, key, cat, own, approx) = (r.u64()?, r.u64()?, r.u8()?, r.u8()? != 0, r.f32()?);
         let ns = r.count(4)?;
         let mut screen = Vec::with_capacity(ns);
         for _ in 0..ns {
             screen.push(r.f32()?);
         }
-        let nl = r.count(45)?;
+        let nl = r.count(53)?;
         let mut levels = Vec::with_capacity(nl);
         for _ in 0..nl {
             let (err, element, tag) = (r.f32()?, r.u32()?, r.u32()?);
@@ -672,7 +775,7 @@ fn read_groups(bytes: &[u8]) -> Result<Vec<Group>, Error> {
         if levels.is_empty() {
             return Err(Error::Damaged("group without a mesh"));
         }
-        out.push(Group { key, cat, own, approx, screen, levels });
+        out.push(Group { id, key, cat, own, approx, screen, levels });
     }
     Ok(out)
 }
@@ -706,6 +809,8 @@ impl<S: ReadAt> ViewFile<S> {
         let focus = r.aabb()?;
         let protos = r.section()?;
         let overview = r.section()?;
+        let datums = r.section()?;
+        let left_out = r.u32()?;
         let n = r.count(104)?;
         let mut chunks = Vec::with_capacity(n);
         for _ in 0..n {
@@ -718,6 +823,8 @@ impl<S: ReadAt> ViewFile<S> {
             });
         }
         let groups = read_groups(&section(&src, size, protos)?)?;
+        let by_id = groups.iter().enumerate().map(|(i, g)| (g.id, i as u32)).collect();
+        let datums = read_chunk(&section(&src, size, datums)?, &by_id)?;
         Ok(Self {
             src,
             size,
@@ -725,45 +832,16 @@ impl<S: ReadAt> ViewFile<S> {
             focus: has_focus.then_some(focus),
             groups,
             overview,
+            by_id,
+            datums,
+            left_out,
             chunks,
         })
     }
 
     pub fn chunk(&self, i: usize) -> Result<Chunk, Error> {
         let info = self.chunks.get(i).ok_or(Error::Damaged("chunk number"))?;
-        let bytes = section(&self.src, self.size, info.geo)?;
-        let mut r = R(&bytes);
-        let n = r.count(9)?;
-        let mut bodies = Vec::with_capacity(n);
-        for _ in 0..n {
-            bodies.push(read_shape(&mut r)?);
-        }
-        let n = r.count(41)?;
-        let mut meshes = Vec::with_capacity(n);
-        for _ in 0..n {
-            let (seq, element, tag, cat) = (r.u32()?, r.u32()?, r.u32()?, r.u8()?);
-            let body = r.u32()? as usize;
-            let origin = read_origin(&mut r)?;
-            let s = bodies.get(body).ok_or(Error::Damaged("body number"))?;
-            meshes.push((seq, cat, Arc::new(place(s, origin, element, tag))));
-        }
-        let n = r.count(60)?;
-        let mut insts = Vec::with_capacity(n);
-        for _ in 0..n {
-            let (g, seq, element) = (r.u32()?, r.u32()?, r.u32()?);
-            if g as usize >= self.groups.len() {
-                return Err(Error::Damaged("group number"));
-            }
-            let mut c = [Vec4::ZERO, Vec4::ZERO, Vec4::ZERO, Vec4::W];
-            for col in &mut c {
-                col.x = r.f32()?;
-                col.y = r.f32()?;
-                col.z = r.f32()?;
-            }
-            let m = Mat4::from_cols(c[0], c[1], c[2], c[3]);
-            insts.push((g, seq, Inst { m, element }));
-        }
-        Ok(Chunk { meshes, insts })
+        read_chunk(&section(&self.src, self.size, info.geo)?, &self.by_id)
     }
 
     /// The element boxes of chunk `i`.
@@ -778,7 +856,7 @@ impl<S: ReadAt> ViewFile<S> {
         Ok(self.assemble(&[], &[&b]))
     }
 
-    /// Everything, in the order of the source scene.
+    /// Everything, in element order.
     pub fn load_all(&self) -> Result<Scene, Error> {
         let mut all = Vec::with_capacity(self.chunks.len());
         for i in 0..self.chunks.len() {
@@ -788,25 +866,26 @@ impl<S: ReadAt> ViewFile<S> {
     }
 
     fn assemble(&self, chunks: &[&Chunk], boxes: &[&Boxes]) -> Scene {
-        let mut meshes: Vec<&(u32, u8, Arc<SceneMesh>)> = chunks.iter().flat_map(|c| &c.meshes).collect();
-        meshes.sort_by_key(|m| m.0);
-        let mut cats: Vec<u8> = meshes.iter().map(|m| m.1).collect();
-        let mut out: Vec<Arc<SceneMesh>> = meshes.iter().map(|m| m.2.clone()).collect();
+        let chunks: Vec<&Chunk> = chunks.iter().copied().chain([&self.datums]).collect();
+        let mut meshes: Vec<&(u8, Arc<SceneMesh>)> = chunks.iter().flat_map(|c| &c.meshes).collect();
+        meshes.sort_by_key(|m| (m.1.element, m.1.tag));
+        let mut cats: Vec<u8> = meshes.iter().map(|m| m.0).collect();
+        let mut out: Vec<Arc<SceneMesh>> = meshes.iter().map(|m| m.1.clone()).collect();
         for (cat, m) in boxes.iter().flat_map(|b| b.iter()) {
             cats.push(*cat);
             out.push(m.clone());
         }
-        let mut placed: Vec<Vec<(u32, Inst)>> = vec![vec![]; self.groups.len()];
-        for (g, seq, i) in chunks.iter().flat_map(|c| &c.insts) {
-            placed[*g as usize].push((*seq, *i));
+        let mut placed: Vec<Vec<Inst>> = vec![vec![]; self.groups.len()];
+        for (g, i) in chunks.iter().flat_map(|c| &c.insts) {
+            placed[*g as usize].push(*i);
         }
         let mut inst = vec![];
         for (g, mut v) in self.groups.iter().zip(placed) {
             if v.is_empty() {
                 continue;
             }
-            v.sort_by_key(|x| x.0);
-            let mut grp = Instanced::new(g.key, g.levels[0].0.clone(), v.into_iter().map(|x| x.1).collect())
+            v.sort_by_key(|i| i.element);
+            let mut grp = Instanced::new(g.key, g.levels[0].0.clone(), v)
                 .with_approx(g.approx)
                 .with_lods(g.levels[1..].to_vec())
                 .with_screen(g.screen.clone());
@@ -823,6 +902,39 @@ impl<S: ReadAt> ViewFile<S> {
         }
         scene
     }
+}
+
+fn read_chunk(bytes: &[u8], by_id: &HashMap<u64, u32>) -> Result<Chunk, Error> {
+    let mut r = R(bytes);
+    let n = r.count(17)?;
+    let mut bodies = Vec::with_capacity(n);
+    for _ in 0..n {
+        bodies.push(read_shape(&mut r)?);
+    }
+    let n = r.count(37)?;
+    let mut meshes = Vec::with_capacity(n);
+    for _ in 0..n {
+        let (element, tag, cat) = (r.u32()?, r.u32()?, r.u8()?);
+        let body = r.u32()? as usize;
+        let origin = read_origin(&mut r)?;
+        let s = bodies.get(body).ok_or(Error::Damaged("body number"))?;
+        meshes.push((cat, Arc::new(place(s, origin, element, tag))));
+    }
+    let n = r.count(60)?;
+    let mut insts = Vec::with_capacity(n);
+    for _ in 0..n {
+        let (id, element) = (r.u64()?, r.u32()?);
+        let g = *by_id.get(&id).ok_or(Error::Damaged("group"))?;
+        let mut c = [Vec4::ZERO, Vec4::ZERO, Vec4::ZERO, Vec4::W];
+        for col in &mut c {
+            col.x = r.f32()?;
+            col.y = r.f32()?;
+            col.z = r.f32()?;
+        }
+        let m = Mat4::from_cols(c[0], c[1], c[2], c[3]);
+        insts.push((g, Inst { m, element }));
+    }
+    Ok(Chunk { meshes, insts })
 }
 
 /// Loads a view file by view within a memory budget. A chunk that is not loaded is drawn by the

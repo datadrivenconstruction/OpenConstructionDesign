@@ -42,14 +42,13 @@ fn what_is_read_is_what_was_written() {
     let a = sample();
     let b = read(encode(&a, 9)).unwrap();
     assert_eq!(a.meshes.len(), b.meshes.len());
+    // the sample is in element order, which is the order read back
     for (x, y) in a.meshes.iter().zip(&b.meshes) {
         assert_eq!((x.element, x.tag, &x.triangles), (y.element, y.tag, &y.triangles));
         assert_eq!(x.positions.len(), y.positions.len());
         for (p, q) in x.positions.iter().zip(&y.positions) {
-            // beyond the file's error only the rounding of `f32` at that distance
-            let far = f64::from(Vec3::from(*p).abs().max_element()) * f64::from(f32::EPSILON);
             let d = f64::from(Vec3::from(*p).distance(Vec3::from(*q)));
-            assert!(d <= MAX_ERROR + 2.0 * far, "element {}: {d} m", x.element);
+            assert!(d <= MAX_ERROR, "element {}: {d} m", x.element);
         }
     }
     assert!(MAX_ERROR < 0.0005);
@@ -101,7 +100,7 @@ fn equal_bodies_of_a_chunk_are_stored_once() {
     let two = Scene::new(vec![body(1, [1.0, 1.0, 1.0], 1.0), body(2, [3.0, 1.0, 1.0], 1.0)]);
     let (a, b) = (encode(&one, 0).len(), encode(&two, 0).len());
     // a mesh record and two boxes, not a second body of 8 corners and 12 triangles
-    assert!(b - a < 41 + 2 * 33 + 1, "{a} -> {b}");
+    assert!(b - a < 37 + 2 * 33 + 1, "{a} -> {b}");
 }
 
 #[test]
@@ -124,6 +123,98 @@ fn a_damaged_file_is_an_error_never_a_panic() {
         });
         assert!(ok.is_err(), "flip at {at}");
     }
+}
+
+/// A closed-side pipe of radius `r` along a slanted axis from `at`, `n` faces.
+fn pipe(element: u32, at: Vec3, r: f32, len: f32, n: u32) -> SceneMesh {
+    let axis = Vec3::new(0.83, 0.52, 0.19).normalize();
+    let u = axis.any_orthonormal_vector();
+    let v = axis.cross(u);
+    let mut positions = vec![];
+    for k in 0..n {
+        let a = std::f32::consts::TAU * k as f32 / n as f32;
+        let p = at + (u * a.cos() + v * a.sin()) * r;
+        positions.push(p.to_array());
+        positions.push((p + axis * len).to_array());
+    }
+    let mut triangles = vec![];
+    for k in 0..n {
+        let (a, b) = (2 * k, 2 * ((k + 1) % n));
+        triangles.push([a, b, a + 1]);
+        triangles.push([b, b + 1, a + 1]);
+    }
+    SceneMesh { element, tag: 3, positions, triangles }
+}
+
+#[test]
+fn thin_pipes_and_rods_keep_their_smoothing_and_creases() {
+    let mut v = vec![];
+    for k in 0..12u32 {
+        let at = Vec3::new(1.0 + k as f32 * 0.137_77, 2.0 + k as f32 * 0.071_3, 0.333_33);
+        v.push(pipe(k + 1, at, 0.008, 3.0, 16));
+        v.push(pipe(k + 101, at, 0.004, 40.0, 16));
+    }
+    let a = Scene::new(v);
+    let b = read(encode(&a, 9)).unwrap();
+    let mut x: Vec<_> = a.meshes.iter().collect();
+    x.sort_by_key(|m| m.element);
+    for (x, y) in x.iter().zip(&b.meshes) {
+        assert_eq!(x.element, y.element);
+        let (p, q) = (crate::shade::corner_normals(x).unwrap(), crate::shade::corner_normals(y).unwrap());
+        for (p, q) in p.iter().flatten().zip(q.iter().flatten()) {
+            assert!(p.dot(*q) > 0.9998, "element {}: normals {p} and {q}", x.element);
+        }
+        let edges = |m: &SceneMesh| crate::feature_edges::compute(m, crate::feature_edges::CREASE_COS).len();
+        assert_eq!(edges(x), edges(y), "element {}", x.element);
+    }
+}
+
+#[test]
+fn the_error_holds_far_from_zero_and_under_scale() {
+    let far = Scene::new(vec![body(1, [6000.123, -7000.77, 4500.5], 0.987_65)]);
+    let inst = vec![Inst { m: Mat4::from_scale(Vec3::splat(20.0)), element: 2 }];
+    let scaled = Scene::default()
+        .with_instanced(vec![Instanced::new(1, Arc::new(body(0, [0.1, 0.2, 0.3], 1.000_137)), inst)]);
+    for (a, scale) in [(far, 1.0), (scaled, 20.0)] {
+        let b = read(encode(&a, 9)).unwrap();
+        let of = |s: &Scene| s.meshes.first().cloned().unwrap_or_else(|| s.instanced[0].proto.clone());
+        let (x, y) = (of(&a), of(&b));
+        for (p, q) in x.positions.iter().zip(&y.positions) {
+            let d = f64::from(Vec3::from(*p).distance(Vec3::from(*q))) * scale;
+            assert!(d <= MAX_ERROR, "{d} m at scale {scale}");
+        }
+    }
+}
+
+#[test]
+fn an_inserted_element_and_group_change_one_chunk() {
+    let a = sample();
+    let mut meshes = vec![Arc::new(body(900, [0.5, 0.5, 0.5], 0.25))];
+    meshes.extend(a.meshes.iter().cloned());
+    let one = Inst { m: Mat4::from_translation(Vec3::new(0.7, 0.7, 0.7)), element: 901 };
+    let mut groups = vec![Instanced::new(8, Arc::new(body(0, [0.0; 3], 0.1)), vec![one])];
+    groups.extend(a.instanced.iter().cloned());
+    let mut cats = vec![1];
+    cats.extend(a.cats[..a.meshes.len()].iter().copied());
+    cats.extend([2, 2]);
+    let b = Scene::shared(meshes).with_instanced(groups).with_cats(cats);
+    let (x, y) = (ViewFile::open(encode(&a, 9), None).unwrap(), ViewFile::open(encode(&b, 9), None).unwrap());
+    assert_eq!(x.chunks.len(), y.chunks.len());
+    let old: Vec<u64> = x.chunks.iter().map(|c| c.geo.sum).collect();
+    assert_eq!(y.chunks.iter().filter(|c| !old.contains(&c.geo.sum)).count(), 1);
+}
+
+#[test]
+fn axes_are_in_every_picture_and_the_overview_says_what_it_left_out() {
+    let mut axis = body(500, [900.0, 900.0, 0.0], 2.0);
+    axis.tag = crate::scene::TAG_AXIS_LINE;
+    let mut v = vec![axis];
+    v.extend((1..=10).map(|k| body(k, [k as f32 * 20.0, 0.0, 0.0], 1.0)));
+    let f = ViewFile::open(encode_with(&Scene::new(v), 9, 4), None).unwrap();
+    assert_eq!(f.left_out, 6);
+    assert!(elements(&f.overview().unwrap()).contains(&500));
+    let mut nothing = Loader::new(f, 0);
+    assert!(elements(&nothing.scene().unwrap()).contains(&500));
 }
 
 /// The picture with and without the view file, with a section box and a selection.
