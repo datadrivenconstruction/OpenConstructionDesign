@@ -28,7 +28,8 @@ pub struct SeismicSpec {
 pub struct ModalSpec {
     pub modes: usize,
     pub mass: MassModel,
-    /// Load cases by name whose gravity loads become mass, with a factor (e.g. psi2 on live).
+    /// Load cases by name whose gravity loads become mass, with a factor (e.g. psi2 on live). The
+    /// own weight of members and slabs is always mass and never taken from a case.
     pub mass_cases: Vec<(String, f64)>,
     pub seismic: Option<SeismicSpec>,
 }
@@ -60,6 +61,42 @@ impl ModalSpec {
 pub struct ModalOutcome {
     pub modal: ModalResult,
     pub rs: Vec<RsResult>,
+    pub mass: MassParts,
+}
+
+/// Where the mass of a modal run comes from and what it leaves out, kg.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MassParts {
+    /// Own weight of the members, from their density.
+    pub bars: f64,
+    /// Own weight of the slabs that rests on the frame.
+    pub slabs: f64,
+    /// Loads of the mass cases on the frame.
+    pub loads: f64,
+    /// Slabs and loads that rest on walls outside the frame: not in the mass.
+    pub walls: f64,
+    /// Slabs and loads that found no support at all: not in the mass.
+    pub lost: f64,
+}
+
+/// Parts of the mass; `cases` as indices into [`CalcInput::mass`] with their factors.
+fn mass_parts(inp: &CalcInput, cases: &[(usize, f64)]) -> MassParts {
+    let mut p = MassParts::default();
+    for (s, m) in inp.segs.iter().zip(&inp.frame.members) {
+        let rho = inp.frame.materials[m.material].density.max(0.0);
+        p.bars += rho * inp.frame.sections[m.section].a * s.flex;
+    }
+    for &(i, f) in cases {
+        let c = &inp.mass[i].info;
+        let kg = |w: f64| (-w * f / G).max(0.0);
+        match i {
+            0 => p.slabs += kg(c.applied[2]),
+            _ => p.loads += kg(c.applied[2]),
+        }
+        p.walls += kg(c.walls[2]);
+        p.lost += kg(c.lost[2]);
+    }
+    p
 }
 
 fn num(m: &Model, key: &str) -> Result<Option<f64>, String> {
@@ -114,13 +151,22 @@ pub fn spectrum_from_profile(m: &Model, q: f64, damping: f64) -> Result<Spectrum
 
 /// Natural modes, then one response-spectrum analysis per direction.
 pub fn solve_modal(inp: &CalcInput, opt: &Options, spec: &ModalSpec) -> Result<ModalOutcome, String> {
-    let mut mass_cases = vec![];
+    // the slabs first, then the chosen cases without their own weight ([`CalcInput::mass`])
+    let mut mass_cases = vec![(0, 1.0)];
     for (name, f) in &spec.mass_cases {
         let i = inp.frame.cases.iter().position(|c| &c.name == name);
-        mass_cases.push((i.ok_or(format!("mass case {name} does not exist"))?, *f));
+        mass_cases.push((i.ok_or(format!("mass case {name} does not exist"))? + 1, *f));
     }
+    let mass = mass_parts(inp, &mass_cases);
+    let mut fr = inp.frame.clone();
+    fr.combos.clear();
+    fr.cases = inp
+        .mass
+        .iter()
+        .map(|m| ddc_fem::LoadCase { name: m.info.name.clone(), loads: m.loads.clone() })
+        .collect();
     let mo = ModalOptions { modes: spec.modes, mass: spec.mass, mass_cases, g: G, ..ModalOptions::default() };
-    let r = modal(&inp.frame, opt, &mo).map_err(|e| e.to_string())?;
+    let r = modal(&fr, opt, &mo).map_err(|e| e.to_string())?;
     let mut rs = vec![];
     if let Some(s) = &spec.seismic {
         for &dir in &s.dirs {
@@ -134,7 +180,7 @@ pub fn solve_modal(inp: &CalcInput, opt: &Options, spec: &ModalSpec) -> Result<M
             rs.push(response_spectrum(&inp.frame, &r, &ro).map_err(|e| e.to_string())?);
         }
     }
-    Ok(ModalOutcome { modal: r, rs })
+    Ok(ModalOutcome { modal: r, rs, mass })
 }
 
 const AXIS: [&str; 3] = ["X", "Y", "Z"];
@@ -148,6 +194,8 @@ pub fn modal_stats(o: &ModalOutcome) -> J {
         "iterations": r.iterations,
         "sturm": { "shift": r.sturm.shift, "below": r.sturm.below, "found": r.sturm.found, "ok": r.sturm.ok },
         "total_mass": r.total_mass,
+        "mass": { "bars": o.mass.bars, "slabs": o.mass.slabs, "loads": o.mass.loads,
+            "walls": o.mass.walls, "lost": o.mass.lost },
         "cum_ratio": r.cum_ratio,
         "modes": r.modes.iter().map(|m| json!({
             "period": m.period, "freq": m.freq, "ratio": m.ratio, "eff_mass": m.eff_mass,

@@ -15,5 +15,10 @@
  "calc.review.kind.structural": "Yapısal analiz",
  "calc.review.kind.heating": "Isıtma ve soğutma yükleri",
  "calc.review.report.checked": "Kontrol eden",
- "calc.review.report.changed": "Kontrolden sonra değişti, kontrol eden"
+ "calc.review.report.changed": "Kontrolden sonra değişti, kontrol eden",
+ "calc.no_density": "Yoğunluk ayarlanmamış: {names}. Bu malzemelerin öz ağırlığı bu sonuçta hesaba katılmadı.",
+ "calc.modal.mass_basis": "Kütlede: kolon, kiriş ve döşemelerin öz ağırlığı ile kalıcı yükler. Kütlede değil: hareketli yükler, duvarlar ve çerçeveye oturmayan {m} t döşeme ve yük.",
+ "calc.modal.old_mass": "Güncel değil: bu modal sonuç daha eski bir sürümden geliyor ve döşemelerin öz ağırlığı eksik. Periyotlar ve deprem kuvvetleri fazla küçük olabilir. Modal analizi yeniden çalıştırın ve sonucu bir mühendise kontrol ettirin.",
+ "calc.suspect_lost": "Bu sonucu kontrol edin: {m} t döşeme ve yük mesnet bulamadı ve sonuçta eksik.",
+ "calc.suspect_balance": "Bu sonucu kontrol edin: yükler ve mesnet tepkileri dengede değil."
 }

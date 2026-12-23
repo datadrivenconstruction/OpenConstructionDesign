@@ -1037,6 +1037,9 @@ fn decks_of(m: &Model, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<D
     };
     let mut out = vec![];
     let mut said: Vec<(String, Vec<i64>)> = vec![];
+    // with load cases the slab weighs what the frame calculation takes: layer densities
+    let measured = !m.load_cases().unwrap_or_default().is_empty();
+    let mut by_name = vec![];
     let slabs: Vec<(i64, i64, i64, f64)> =
         sql_rows(m, "SELECT id, level, stype, offset FROM slab ORDER BY id", |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)));
     for (id, level, t, off) in slabs {
@@ -1045,6 +1048,15 @@ fn decks_of(m: &Model, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<D
             continue;
         }
         let (thick, own) = of(t);
+        let own = match m.slab_weight(id) {
+            Ok(w) if measured && w.no_density.is_empty() && w.kg_m2 > 0.0 => w.kg_m2 * 9.80665 / 1000.0,
+            _ => {
+                if measured {
+                    by_name.push(format!("slab:{id}"));
+                }
+                own
+            }
+        };
         // each kind stands on its own: what is not stored stays assumed, snow comes on top
         let [g_stored, q_stored, snow] =
             [GravityPart::Permanent, GravityPart::Imposed, GravityPart::Snow].map(|p| stored_area(g, id, p));
@@ -1077,6 +1089,9 @@ fn decks_of(m: &Model, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<D
         });
     }
     notes.extend(said_of(&said));
+    if !by_name.is_empty() {
+        notes.push(format!("a layer has no density, own weight taken by the material's name: {}", by_name.join(", ")));
+    }
     let roofs: Vec<RoofRow> =
         sql_rows(m, "SELECT id, level, stype, kind, offset, ax, ay, bx, by, depth FROM roof ORDER BY id", |r| {
             Ok(RoofRow {
@@ -1618,6 +1633,17 @@ mod tests {
         (m, td)
     }
 
+    /// kN/m2 of the test slab once the model has load cases.
+    fn own_of(m: &Model) -> f64 {
+        let slab: i64 = sql_rows(m, "SELECT id FROM slab", |r| r.get(0))[0];
+        let w = m.slab_weight(slab).unwrap();
+        if w.no_density.is_empty() && w.kg_m2 > 0.0 {
+            w.kg_m2 * 9.80665 / 1000.0
+        } else {
+            5.0
+        }
+    }
+
     #[test]
     fn snow_alone_keeps_the_assumed_imposed_load() {
         let (mut m, _) = loaded_bay(false);
@@ -1627,9 +1653,9 @@ mod tests {
         let l = Load { id: 0, lcase, kind: "area".into(), target: format!("p:slab:{slab}"), frame: "global".into(), dir: "-z".into(), value: serde_json::json!({"p": 1000.0}), grp: None, locked: false, src: "manual".into(), why: None };
         m.add_load(&l).unwrap();
         let td = take_down(&m, &Loads::default());
-        // 36 m2 x (5.0 + 1.5 + 3.0 + 1.0)
+        // 36 m2 x (own + 1.5 + 3.0 + 1.0)
         let floor: f64 = td.units.iter().map(|u| u.spread).sum();
-        assert!((floor - 378.0).abs() < 0.1, "{floor}");
+        assert!((floor - 36.0 * (own_of(&m) + 5.5)).abs() < 0.1, "{floor}");
         assert_eq!(covered(&m), 0);
         let said = td.notes.iter().find(|n| n.starts_with("stored slab loads on 1 slabs")).unwrap();
         assert!(said.contains("3.00 kN/m2 imposed (assumed)") && said.contains("1.00 kN/m2 snow (stored)"), "{said}");
@@ -1644,17 +1670,19 @@ mod tests {
         assert!((floor(&plain) - 342.0).abs() < 0.1, "{}", floor(&plain));
         assert_eq!(covered(&m), 0);
         assert!(!plain.notes.iter().any(|n| n.contains("stored")), "{:?}", plain.notes);
-        // 36 m2 x (5.0 + 2.0 + 5.0) = 432 kN on the slab and 6 m x 4 kN/m = 24 kN on one beam
+        // 36 m2 x (own + 2.0 + 5.0) on the slab and 6 m x 4 kN/m = 24 kN on one beam
         let (m, td) = loaded_bay(true);
-        assert!((floor(&td) - 456.0).abs() < 0.1, "{}", floor(&td));
-        assert!((base(&td) - base(&plain) - 114.0).abs() < 0.5);
+        let own = own_of(&m);
+        let want = 36.0 * (own + 7.0) + 24.0;
+        assert!((floor(&td) - want).abs() < 0.1, "{}", floor(&td));
+        assert!((base(&td) - base(&plain) - (want - 342.0)).abs() < 0.5);
         assert_eq!(covered(&m), 3);
         // what only holds a lift down carries no stored load
         let bare = Loads { dead: 0.0, live: 0.0, roof: 0.0, own_only: true, ..Loads::default() };
-        assert!((floor(&take_down(&m, &bare)) - 180.0).abs() < 0.1);
+        assert!((floor(&take_down(&m, &bare)) - 36.0 * own).abs() < 0.1);
         // a value in the request is a what-if and is said
         let what = take_down(&m, &Loads { live: 1.0, given: 2, ..Loads::default() });
-        assert!((floor(&what) - (36.0 * 8.0 + 24.0)).abs() < 0.1, "{}", floor(&what));
+        assert!((floor(&what) - (36.0 * (own + 3.0) + 24.0)).abs() < 0.1, "{}", floor(&what));
         assert!(what.notes.iter().any(|n| n.contains("what-if")), "{:?}", what.notes);
     }
 

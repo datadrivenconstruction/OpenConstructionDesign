@@ -48,6 +48,7 @@
  "ai.consent.project": "Selle projekti ja aadressi jaoks",
  "ai.consent.snapshots": "Praeguse plaani või 3D-vaate ekraanipildid",
  "ai.consent.snapshots_hint": "Ekraanipilt näitab kogu nähtavat, sh aluskoopiaid.",
+ "ai.consent.snapshots_renders": "Ilma linnukeseta ei saadeta ekraanipilte ega automaatseid pilte. Plaani, 3D ja joonislehtede pildid, mida tehisaru ise küsib, saadetakse siiski.",
  "ai.consent.stays": "Mis jääb alles",
  "ai.consent.stays_list": "Terve projektifail, võrgud, teed ja andmed väljaspool päringuid.",
  "ai.consent.title": "Kas saata andmed sellele aadressile?",

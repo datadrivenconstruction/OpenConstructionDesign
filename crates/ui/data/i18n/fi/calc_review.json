@@ -15,5 +15,10 @@
  "calc.review.kind.structural": "Rakenneanalyysi",
  "calc.review.kind.heating": "Lämmitys- ja jäähdytystehot",
  "calc.review.report.checked": "Tarkastanut",
- "calc.review.report.changed": "Muuttunut tarkastuksen jälkeen, tarkastanut"
+ "calc.review.report.changed": "Muuttunut tarkastuksen jälkeen, tarkastanut",
+ "calc.no_density": "Tiheyttä ei ole asetettu: {names}. Näiden materiaalien omaa painoa ei ole otettu huomioon tässä tuloksessa.",
+ "calc.modal.mass_basis": "Massassa: pilarien, palkkien ja laattojen oma paino sekä pysyvät kuormat. Ei massassa: muuttuvat kuormat, seinät ja {m} t laattoja ja kuormia, jotka eivät lepää kehän varassa.",
+ "calc.modal.old_mass": "Vanhentunut: tämä moodianalyysin tulos on aiemmasta versiosta ja siitä puuttuu laattojen oma paino. Ominaisajat ja maanjäristysvoimat voivat olla liian pieniä. Aja moodianalyysi uudelleen ja tarkistuta tulos insinöörillä.",
+ "calc.suspect_lost": "Tarkista tämä tulos: {m} t laattoja ja kuormia jäi ilman tukea ja puuttuu tuloksesta.",
+ "calc.suspect_balance": "Tarkista tämä tulos: kuormat ja tukireaktiot eivät ole tasapainossa."
 }

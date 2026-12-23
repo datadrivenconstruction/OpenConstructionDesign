@@ -15,5 +15,10 @@
  "calc.review.kind.structural": "Statikai számítás",
  "calc.review.kind.heating": "Fűtési és hűtési terhelések",
  "calc.review.report.checked": "Ellenőrizte",
- "calc.review.report.changed": "Az ellenőrzés óta módosult, ellenőrizte"
+ "calc.review.report.changed": "Az ellenőrzés óta módosult, ellenőrizte",
+ "calc.no_density": "Nincs megadva sűrűség: {names}. Ezen anyagok önsúlya nincs figyelembe véve ebben az eredményben.",
+ "calc.modal.mass_basis": "A tömegben: oszlopok, gerendák és födémek önsúlya, valamint az állandó terhek. Nincs a tömegben: esetleges terhek, falak és {m} t födém és teher, amely nem a vázra támaszkodik.",
+ "calc.modal.old_mass": "Elavult: ez a modális eredmény korábbi verzióból származik, és hiányzik belőle a födémek önsúlya. A periódusok és a földrengési erők túl kicsik lehetnek. Futtassa újra a modális elemzést, és ellenőriztesse az eredményt mérnökkel.",
+ "calc.suspect_lost": "Ellenőrizze ezt az eredményt: {m} t födém és teher nem talált támaszt, és hiányzik belőle.",
+ "calc.suspect_balance": "Ellenőrizze ezt az eredményt: a terhek és a reakciók nincsenek egyensúlyban."
 }

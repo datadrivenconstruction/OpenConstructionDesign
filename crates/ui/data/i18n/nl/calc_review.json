@@ -15,5 +15,10 @@
  "calc.review.kind.structural": "Constructieve berekening",
  "calc.review.kind.heating": "Verwarmings- en koellasten",
  "calc.review.report.checked": "Gecontroleerd door",
- "calc.review.report.changed": "Gewijzigd sinds de controle door"
+ "calc.review.report.changed": "Gewijzigd sinds de controle door",
+ "calc.no_density": "Dichtheid niet ingesteld: {names}. Het eigen gewicht van deze materialen is in dit resultaat niet meegerekend.",
+ "calc.modal.mass_basis": "In de massa: eigen gewicht van kolommen, liggers en vloeren, en blijvende belastingen. Niet in de massa: veranderlijke belastingen, wanden en {m} t aan vloeren en belastingen die niet op het raamwerk rusten.",
+ "calc.modal.old_mass": "Verouderd: dit modale resultaat komt uit een eerdere versie en mist het eigen gewicht van vloeren. Perioden en aardbevingskrachten kunnen te klein zijn. Voer de modale analyse opnieuw uit en laat het resultaat door een ingenieur controleren.",
+ "calc.suspect_lost": "Controleer dit resultaat: {m} t aan vloeren en belastingen vond geen oplegging en ontbreekt erin.",
+ "calc.suspect_balance": "Controleer dit resultaat: belastingen en reacties zijn niet in evenwicht."
 }

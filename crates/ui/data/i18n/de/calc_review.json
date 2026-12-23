@@ -41,5 +41,10 @@
  "calc.modal.amp_tip": "Größte gezeichnete Verschiebung in Metern; nur das Bild wird skaliert, nicht das Ergebnis.",
  "calc.modal.amp_off": "Zuerst In 3D zeigen einschalten.",
  "calc.modal.motion_static": "Reduzierte Bewegung ist an: die Extremform wird ruhend gezeigt.",
- "calc.modal.speed_tip": "Gezeigt mit {n} der echten Geschwindigkeit: eine Schwingung am Bildschirm ist eine echte Periode"
+ "calc.modal.speed_tip": "Gezeigt mit {n} der echten Geschwindigkeit: eine Schwingung am Bildschirm ist eine echte Periode",
+ "calc.no_density": "Dichte nicht gesetzt: {names}. Das Eigengewicht dieser Materialien ist in diesem Ergebnis nicht berücksichtigt.",
+ "calc.modal.mass_basis": "In der Masse: Eigengewicht von Stützen, Trägern und Decken sowie ständige Lasten. Nicht in der Masse: veränderliche Lasten, Wände und {m} t an Decken und Lasten, die nicht auf dem Rahmen liegen.",
+ "calc.modal.old_mass": "Veraltet: Dieses modale Ergebnis stammt aus einer früheren Version, ihm fehlt das Eigengewicht der Decken. Perioden und Erdbebenkräfte können zu klein sein. Modalanalyse erneut ausführen und das Ergebnis von einem Ingenieur prüfen lassen.",
+ "calc.suspect_lost": "Dieses Ergebnis prüfen: {m} t an Decken und Lasten haben kein Auflager gefunden und fehlen darin.",
+ "calc.suspect_balance": "Dieses Ergebnis prüfen: Lasten und Auflagerkräfte sind nicht im Gleichgewicht."
 }

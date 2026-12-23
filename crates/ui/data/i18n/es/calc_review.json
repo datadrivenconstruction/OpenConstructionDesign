@@ -41,5 +41,10 @@
  "calc.modal.amp_tip": "Mayor desplazamiento dibujado en metros; solo se escala el dibujo, no el resultado.",
  "calc.modal.amp_off": "Active primero Mostrar en 3D.",
  "calc.modal.motion_static": "Movimiento reducido activado: la forma extrema se muestra quieta.",
- "calc.modal.speed_tip": "Mostrado a {n} de la velocidad real: una oscilación en pantalla es un periodo real"
+ "calc.modal.speed_tip": "Mostrado a {n} de la velocidad real: una oscilación en pantalla es un periodo real",
+ "calc.no_density": "Densidad sin definir: {names}. El peso propio de estos materiales no se cuenta en este resultado.",
+ "calc.modal.mass_basis": "En la masa: peso propio de pilares, vigas y losas, y cargas permanentes. Fuera de la masa: cargas variables, muros y {m} t de losas y cargas que no apoyan en el pórtico.",
+ "calc.modal.old_mass": "Desactualizado: este resultado modal procede de una versión anterior y le falta el peso propio de las losas. Los periodos y las fuerzas sísmicas pueden ser demasiado pequeños. Vuelva a ejecutar el análisis modal y haga revisar el resultado por un ingeniero.",
+ "calc.suspect_lost": "Revise este resultado: {m} t de losas y cargas no encontraron apoyo y faltan en él.",
+ "calc.suspect_balance": "Revise este resultado: las cargas y las reacciones no están en equilibrio."
 }

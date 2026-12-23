@@ -15,5 +15,10 @@
  "calc.review.kind.structural": "Análise estrutural",
  "calc.review.kind.heating": "Cargas de aquecimento e arrefecimento",
  "calc.review.report.checked": "Verificado por",
- "calc.review.report.changed": "Alterado desde a verificação de"
+ "calc.review.report.changed": "Alterado desde a verificação de",
+ "calc.no_density": "Densidade não definida: {names}. O peso próprio destes materiais não é contado neste resultado.",
+ "calc.modal.mass_basis": "Na massa: peso próprio de pilares, vigas e lajes, e cargas permanentes. Fora da massa: cargas variáveis, paredes e {m} t de lajes e cargas que não assentam no pórtico.",
+ "calc.modal.old_mass": "Desatualizado: este resultado modal vem de uma versão anterior e falta-lhe o peso próprio das lajes. Os períodos e as forças sísmicas podem ser demasiado pequenos. Execute de novo a análise modal e peça a um engenheiro que verifique o resultado.",
+ "calc.suspect_lost": "Verifique este resultado: {m} t de lajes e cargas não encontraram apoio e faltam nele.",
+ "calc.suspect_balance": "Verifique este resultado: as cargas e as reações não estão em equilíbrio."
 }

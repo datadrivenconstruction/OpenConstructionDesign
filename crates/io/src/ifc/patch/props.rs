@@ -169,7 +169,7 @@ fn mass_units(
         let a = split_top(&p.args);
         let count = a.first().and_then(|v| {
             let v = String::from_utf8_lossy(v);
-            v.split_once('(')?.1.strip_suffix(')')?.trim().parse::<f64>().ok()
+            v.split_once('(')?.1.strip_suffix(')').and_then(ddc_model::parse_invariant)
         });
         if let (Some(n), Some(of)) = (count, a.get(1).and_then(|v| single_ref(v))) {
             steps.push((id, n, of));

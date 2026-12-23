@@ -15,5 +15,10 @@
  "calc.review.kind.structural": "Pagsusuri ng istruktura",
  "calc.review.kind.heating": "Mga karga ng pagpainit at pagpapalamig",
  "calc.review.report.checked": "Sinuri ni",
- "calc.review.report.changed": "Nagbago mula sa pagsusuri ni"
+ "calc.review.report.changed": "Nagbago mula sa pagsusuri ni",
+ "calc.no_density": "Hindi nakatakda ang densidad: {names}. Hindi binilang ang sariling bigat ng mga materyal na ito sa resultang ito.",
+ "calc.modal.mass_basis": "Kasama sa mass: sariling bigat ng mga haligi, biga at slab, at mga permanenteng karga. Hindi kasama sa mass: mga nagbabagong karga, mga pader, at {m} t ng slab at karga na hindi nakapatong sa balangkas.",
+ "calc.modal.old_mass": "Luma na: galing sa naunang bersyon ang modal na resultang ito at kulang ang sariling bigat ng mga slab. Maaaring masyadong maliit ang mga period at puwersa ng lindol. Patakbuhin muli ang modal analysis at ipasuri sa inhinyero ang resulta.",
+ "calc.suspect_lost": "Suriin ang resultang ito: {m} t ng mga slab at karga ang walang nahanap na suporta at wala rito.",
+ "calc.suspect_balance": "Suriin ang resultang ito: hindi balanse ang mga karga at reaksiyon."
 }
