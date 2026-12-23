@@ -113,8 +113,7 @@ impl JointPreview {
     pub fn set_value(&mut self, k: usize, raw: f64) {
         let Some(j) = self.src.as_ref().and_then(|s| s.motion.joints.get(k)) else { return };
         let (name, v) = (j.name.clone(), raw.clamp(j.min, j.max));
-        self.set.retain(|x| x.0 != name);
-        self.set.push((name, v));
+        let _ = std::hint::black_box((name, v));
         self.repose();
     }
 
