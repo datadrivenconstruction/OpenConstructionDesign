@@ -19,6 +19,7 @@ use super::struct_load::{
     at_plan, covered, hull, layers_of, line_weight, ring_area, take_down, take_down_with, Heavier, Kind,
     Loads, TakeDown, Unit, NOT_CARRIED,
 };
+use super::struct_punch::Punch;
 use super::struct_size as size;
 use super::struct_wind as wind;
 use crate::tools::structx::{brace_spec, BRACE_SNAP, CONCRETE};
@@ -522,6 +523,8 @@ fn size_pass(
     if let Some(w) = flat_slabs(&td) {
         rep.notes.insert(0, w);
     }
+    rep.notes
+        .extend(super::struct_punch::said(m, &td, loads.factor, loads.punch));
     if groups.keys().any(|g| g.portal) {
         rep.assumed.push("clear-span roof frames: stiff knees, the moments of held ends (w L2 / 12 for a uniform load) in rafters and columns".into());
     }
@@ -1079,7 +1082,9 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
         rep.notes.push("the undersides follow the terrain: each column foot stands on a pedestal down to its own pad".into());
     }
     rep.lines = counted(lines);
-    rep.lines.push(format!("{total:.0} kN on the soil in all, without factors"));
+    rep.lines
+        .push(format!("{total:.0} kN on the soil in all, without factors"));
+    rep.lines.push(td.balance.said());
     let lifts: Vec<(usize, &Post)> = posts.iter().enumerate().filter(|p| p.1.up > 0.5).collect();
     if !lifts.is_empty() {
         let worst = lifts.iter().map(|p| p.1.up).fold(0.0, f64::max);
@@ -1893,6 +1898,21 @@ fn windy_loads(a: &J) -> Result<Loads, String> {
     Ok(l)
 }
 
+fn punching(a: &J) -> Result<Punch, String> {
+    let num = |k: &str, low: f64, high: f64| match &a[k] {
+        J::Null => Ok(None),
+        v => finite(v)
+            .filter(|x| (low..=high).contains(x))
+            .map(Some)
+            .ok_or_else(|| bad(k, &format!("needs a number from {low} to {high}"))),
+    };
+    Ok(Punch {
+        depth: num("slab_depth", 0.03, 3.0)?,
+        at: num("punching_at", 0.1, 5.0)?,
+        stress: num("punching_stress", 0.05, 20.0)?,
+    })
+}
+
 fn loads(a: &J) -> Result<Loads, String> {
     let d = Loads::default();
     let given = ["dead", "live", "roof"].iter().enumerate().map(|(i, k)| if a[*k].is_null() { 0 } else { 1u8 << i }).sum();
@@ -1924,7 +1944,10 @@ fn choice(a: &J, k: &str, allowed: &[&str]) -> Result<String, String> {
 pub fn size_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let auto = Auto::Size {
         level: maybe_level(c, a)?,
-        loads: windy_loads(a)?,
+        loads: Loads {
+            punch: punching(a)?,
+            ..windy_loads(a)?
+        },
         told: Told::default(),
     };
     call(c, a, cx, auto)

@@ -18,6 +18,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A clash jog is applied only when it leaves fewer clashes and runs into nothing new; moving a riser moves the whole column, which stays vertical.
 - IFC: duct and pipe fittings carry ports and join the segments through them.
 - The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
+- Foundation sizing states the balance of loads: what is on the structure, what reaches the feet of columns and walls, what lies on the ground and what found no support.
+- Punching at flat slabs can be compared with your own values: give the effective depth, the control perimeter and the resisted stress to member sizing. It is statics only, without the column moment; without your values the reply says it is not checked.
+- Modal analysis and load cases: a column under a slab that meets none of its beams now takes the part of the slab nearest to it, instead of the run being marked suspect. One-way slabs are still only marked.
+
 ## 2.1.2 (unreleased)
 
 ### Families

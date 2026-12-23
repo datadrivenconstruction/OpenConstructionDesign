@@ -20,6 +20,8 @@ pub(super) const BEARING: f64 = 0.14;
 /// Directions closer than this run along each other (cos 11.5 degrees).
 const ALONG: f64 = 0.98;
 
+use super::struct_punch::Punch;
+
 /// Assumed loads, kN/m2, and the factor on all of them for strength.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Loads {
@@ -38,11 +40,24 @@ pub struct Loads {
     pub stored: u8,
     /// Own weight only: the loads stored in the model are left out too.
     pub own_only: bool,
+    /// What size_members was given to check punching of flat slabs.
+    pub punch: Punch,
 }
 
 impl Default for Loads {
     fn default() -> Self {
-        Loads { dead: 1.5, live: 3.0, roof: 1.5, factor: 1.4, given: 0, wind: None, lift: None, stored: 0, own_only: false }
+        Loads {
+            dead: 1.5,
+            live: 3.0,
+            roof: 1.5,
+            factor: 1.4,
+            given: 0,
+            wind: None,
+            lift: None,
+            stored: 0,
+            own_only: false,
+            punch: Punch::default(),
+        }
     }
 }
 
@@ -345,6 +360,8 @@ pub(super) struct Deck {
     pub span: f64,
     /// Units that carry it.
     pub by: Vec<usize>,
+    /// kN each of `by` takes, filled by `spread`.
+    pub shares: Vec<f64>,
 }
 
 /// The building as loads on units.
@@ -353,6 +370,52 @@ pub(super) struct TakeDown {
     pub decks: Vec<Deck>,
     /// What was assumed or left out, as sentences for the reply.
     pub notes: Vec<String>,
+    pub balance: Balance,
+}
+
+/// Characteristic loads that must all end somewhere, kN: `applied` is counted where each load is
+/// defined, not where the take-down brought it.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Balance {
+    /// Own weight of members and walls, floors and roofs, stored line loads.
+    pub applied: f64,
+    /// At the feet of columns and bearing walls.
+    pub feet: f64,
+    /// Floors lying on the ground.
+    pub ground: f64,
+    /// Walls too thin to bear that stand on no member: taken to no foundation.
+    pub partitions: f64,
+    /// Found no support.
+    pub lost: f64,
+}
+
+impl Balance {
+    /// What is in none of the places above: not zero means the take-down dropped or doubled a load.
+    pub(super) fn open(&self) -> f64 {
+        self.applied - self.feet - self.ground - self.partitions - self.lost
+    }
+
+    pub(super) fn said(&self) -> String {
+        let mut out = format!(
+            "equilibrium, loads without factors: {:.0} kN on the structure, {:.0} kN at the feet of columns and walls",
+            self.applied, self.feet
+        );
+        for (kn, what) in [
+            (self.ground, "on floors lying on the ground"),
+            (self.partitions, "in partitions taken to no foundation"),
+            (self.lost, "with NO support found (see the notes)"),
+        ] {
+            if kn > 0.5 {
+                out += &format!(", {kn:.0} kN {what}");
+            }
+        }
+        if self.open().abs() > (0.001 * self.applied).max(1.0) {
+            out += &format!(": NOT in equilibrium, {:.0} kN unaccounted", self.open());
+        } else {
+            out += ": in equilibrium";
+        }
+        out
+    }
 }
 
 /// kN/m3 by the words of a material name.
@@ -1003,8 +1066,9 @@ fn tonnes(kn: f64) -> f64 {
 }
 
 /// Stored line loads go onto the beam or wall they name; what finds no member is said in tonnes.
-fn stored_lines(m: &Model, units: &mut [Unit], g: &Gravity, notes: &mut Vec<String>) {
-    let mut laid = 0.0;
+/// Returns the kN laid on units and the kN that found none (where their length is known).
+fn stored_lines(m: &Model, units: &mut [Unit], g: &Gravity, notes: &mut Vec<String>) -> (f64, f64) {
+    let (mut laid, mut dropped) = (0.0, 0.0);
     for x in &g.loads {
         let GravityShape::Line { q1, q2, x1, x2 } = x.shape else { continue };
         let (kind, table, id) = match x.target.rsplit_once(':') {
@@ -1026,6 +1090,7 @@ fn stored_lines(m: &Model, units: &mut [Unit], g: &Gravity, notes: &mut Vec<Stri
             format!("stored line load on {} ({much}) finds no beam or wall in this sizing and is NOT carried", x.target)
         };
         let Some(&(ax, ay, bx, by)) = ends.first() else {
+            dropped += x2.map_or(0.0, |e| (q1 + q2) / 2.0 * (e - x1).max(0.0) / 1000.0);
             notes.push(lost(x2.map(|e| e - x1)));
             continue;
         };
@@ -1035,6 +1100,7 @@ fn stored_lines(m: &Model, units: &mut [Unit], g: &Gravity, notes: &mut Vec<Stri
         let step = (to - from) / n as f64;
         let unit = units.iter_mut().find(|u| Some(u.kind) == kind && u.ids.contains(&id));
         let Some(u) = unit else {
+            dropped += (q1 + q2) / 2.0 * (to - from).max(0.0) / 1000.0;
             notes.push(lost(Some(to - from)));
             continue;
         };
@@ -1055,6 +1121,7 @@ fn stored_lines(m: &Model, units: &mut [Unit], g: &Gravity, notes: &mut Vec<Stri
     if !g.unread.is_empty() {
         notes.push(format!("{} stored loads (point, filter or not vertical) are NOT in this sizing", g.unread.len()));
     }
+    (laid, dropped)
 }
 
 fn decks_of(m: &Model, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<Deck> {
@@ -1115,6 +1182,7 @@ fn decks_of(m: &Model, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<D
             load: own + dead + live + snow,
             span: 0.0,
             by: vec![],
+            shares: vec![],
         });
     }
     notes.extend(said_of(&said));
@@ -1157,6 +1225,7 @@ fn decks_of(m: &Model, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<D
             load: own + l.roof,
             span: 0.0,
             by: vec![],
+            shares: vec![],
         });
     }
     out
@@ -1293,6 +1362,10 @@ fn spread(units: &mut [Unit], d: &mut Deck) {
             units[*u].line.push((*at as f64 / 1000.0, each * n, width));
         }
     }
+    d.shares = hits
+        .iter()
+        .map(|h| each * h.values().sum::<f64>())
+        .collect();
     d.span = 2.0 * far;
 }
 
@@ -1333,6 +1406,7 @@ fn bare_frames(units: &mut [Unit], decks: &mut Vec<Deck>, l: &Loads, notes: &mut
             load,
             span: 0.0,
             by: first_line(units, &g),
+            shares: vec![],
         };
         spread(units, &mut d);
         if roof {
@@ -1516,7 +1590,7 @@ fn on_soil(m: &Model, d: &Deck, z: &HashMap<i64, f64>, low: bool) -> Option<&'st
 
 /// Floors and roofs that found no support, one note each. Their load goes nowhere (no support is
 /// invented), so what stands under them is named as not verified.
-fn lost_decks(m: &Model, units: &[Unit], decks: &[Deck]) -> Vec<String> {
+fn lost_decks(m: &Model, units: &[Unit], decks: &[Deck]) -> (Vec<String>, f64, f64) {
     let posts = units
         .iter()
         .filter(|u| matches!(u.kind, Kind::Column | Kind::Wall));
@@ -1532,6 +1606,7 @@ fn lost_decks(m: &Model, units: &[Unit], decks: &[Deck]) -> Vec<String> {
         foot = lowest;
     }
     let mut out = vec![];
+    let (mut ground, mut lost) = (0.0, 0.0);
     for d in decks.iter().filter(|d| d.by.is_empty()) {
         let Some(ring) = d.rings.first() else {
             continue;
@@ -1542,14 +1617,17 @@ fn lost_decks(m: &Model, units: &[Unit], decks: &[Deck]) -> Vec<String> {
         let low = lowest > d.top - 2.0;
         // a slab at the foot of the building lies on the ground
         if low && d.top <= foot + 0.6 {
+            ground += kn;
             continue;
         }
         let why = on_soil(m, d, &levels, low)
             .or((low && d.top <= foot + 1.5).then_some("no storey is under it"));
         if let Some(why) = why {
+            ground += kn;
             out.push(format!("{} rests on the ground ({why}): its {kn:.0} kN go into no column, wall or footing.", d.name));
             continue;
         }
+        lost += kn;
         let (mut under, mut thin) = (vec![], vec![]);
         for u in units {
             let post = matches!(u.kind, Kind::Column | Kind::Wall);
@@ -1597,7 +1675,7 @@ fn lost_decks(m: &Model, units: &[Unit], decks: &[Deck]) -> Vec<String> {
         }
         out.push(note);
     }
-    out
+    (out, ground, lost)
 }
 
 /// The load take-down of the whole model.
@@ -1626,7 +1704,7 @@ pub(super) fn take_down_with(m: &Model, l: &Loads, heavier: &Heavier) -> TakeDow
             }
         }
     }
-    stored_lines(m, &mut units, &g, &mut notes);
+    let (laid, dropped) = stored_lines(m, &mut units, &g, &mut notes);
     if !g.loads.is_empty() {
         notes.extend(m.group_load_differences().unwrap_or_default().into_iter().take(3));
     }
@@ -1642,12 +1720,34 @@ pub(super) fn take_down_with(m: &Model, l: &Loads, heavier: &Heavier) -> TakeDow
             }
         }
     }
-    let mut said = lost_decks(m, &units, &decks);
+    let (mut said, ground, lost) = lost_decks(m, &units, &decks);
+    let floor = |d: &Deck| {
+        let holes: f64 = d.rings.iter().skip(1).map(|r| ring_area(r)).sum();
+        d.load * (d.rings.first().map_or(0.0, |r| ring_area(r)) - holes).max(0.0)
+    };
+    let mut balance = Balance {
+        applied: units.iter().map(|u| u.own).sum::<f64>()
+            + decks.iter().map(floor).sum::<f64>()
+            + laid
+            + dropped,
+        ground,
+        lost: lost + dropped,
+        ..Balance::default()
+    };
+    for u in units.iter().filter(|u| u.on.is_empty()) {
+        match u.kind {
+            Kind::Column => balance.feet += u.total(),
+            Kind::Wall if u.b >= BEARING => balance.feet += u.total(),
+            Kind::Wall => balance.partitions += u.total(),
+            Kind::Beam | Kind::Truss => balance.lost += u.total(),
+        }
+    }
     said.append(&mut notes);
     TakeDown {
         units,
         decks,
         notes: said,
+        balance,
     }
 }
 
@@ -2160,6 +2260,84 @@ mod tests {
         assert_eq!(h.len(), 4);
         assert!((ring_area(&h) - 12.0).abs() < 1e-9);
         assert!(inside(&[h], (2.0, 1.5)));
+    }
+
+    fn balanced(td: &TakeDown, applied: f64) -> Balance {
+        let b = td.balance;
+        assert!(
+            (b.applied - applied).abs() < 0.001 * applied,
+            "{b:?}, {applied}"
+        );
+        assert!(b.open().abs() < 0.001 * applied, "{b:?}");
+        assert!(b.said().ends_with(": in equilibrium"), "{}", b.said());
+        let feet: f64 = td.bases().iter().map(|u| u.total()).sum();
+        assert!((b.feet - feet).abs() < 1e-6, "{b:?}, {feet}");
+        b
+    }
+
+    #[test]
+    fn the_loads_on_a_building_reach_its_column_feet_or_are_named() {
+        // 9.5 kN/m2 on 36 m2 and four columns of 0.4 x 0.4 x 3.5 m x 25 = 14 kN
+        let r = [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        let (td, _) = plate(&r, &[], r.to_vec(), vec![]);
+        let b = balanced(&td, 342.0 + 56.0);
+        assert!((b.feet - 398.0).abs() < 0.4, "{b:?}");
+        // four bearing walls of 6 x 3.5 x 0.2 m x 25 = 105 kN instead
+        let walls = [[r[0], r[1]], [r[1], r[2]], [r[3], r[2]], [r[0], r[3]]];
+        let (td, _) = plate(&[], &walls, r.to_vec(), vec![]);
+        let b = balanced(&td, 342.0 + 420.0);
+        assert!((b.feet - 762.0).abs() < 0.8, "{b:?}");
+        // no support under the slab: all of it is named
+        let (td, _) = plate(&[], &[], r.to_vec(), vec![]);
+        let (ground, lost) = (td.balance.ground, td.balance.lost);
+        assert!((ground + lost - 342.0).abs() < 0.4, "{:?}", td.balance);
+        balanced(&td, 342.0);
+    }
+
+    #[test]
+    fn punching_takes_the_columns_share_over_the_users_perimeter() {
+        let (mut m, l0, l1, c) = model();
+        let r = [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        for p in r {
+            col(&mut m, l0, c, p, 3.5);
+        }
+        let layer = LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        };
+        let st = m.add_slab_type("S 200", &[layer]).unwrap();
+        m.add_slab(&SlabSpec {
+            level: l1,
+            slab_type: st,
+            offset: 0.0,
+            outer: r.to_vec(),
+            holes: vec![],
+        })
+        .unwrap();
+        let td = take_down(&m, &Loads::default());
+        let said = |punch| crate::ai::struct_punch::said(&m, &td, 1.4, punch);
+        assert!(said(Punch::default())[0].contains("NOT checked"));
+        // a corner column: 342 / 4 x 1.4 = 119.7 kN; u = a quarter of 1.6 + 0.6 pi = 0.871 m;
+        // v = 119.7 / (0.871 x 0.2) = 0.687 MPa
+        let punch = |stress| Punch {
+            depth: Some(0.2),
+            at: Some(1.5),
+            stress: Some(stress),
+        };
+        let lines = said(punch(0.5));
+        assert_eq!(lines.len(), 5, "{lines:?}");
+        assert!(
+            lines[0].contains("V = 120 kN (design), u = 0.87 m"),
+            "{}",
+            lines[0]
+        );
+        assert!(
+            lines[0].ends_with("0.69 MPa; your resistance 0.50 MPa: OVER"),
+            "{}",
+            lines[0]
+        );
+        assert!(lines[4].contains("at 4 columns, 4 over"), "{}", lines[4]);
+        assert!(said(punch(1.0))[0].ends_with("within"));
     }
 
     /// A slab on columns at `at` and walls along `walls`: the take-down and the kN on the slab.

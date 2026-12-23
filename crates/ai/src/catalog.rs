@@ -1135,6 +1135,9 @@ fn size_members() -> Schema {
         ("why", why()),
         wind_arg(),
         ("level", opt(desc("Only the columns and beams of this level (level:3 or its name); default the whole frame", str_max(80)))),
+        ("slab_depth", opt(desc("Punching of flat slabs: effective depth of the slab in m; ask, never guess", num()))),
+        ("punching_at", opt(desc("Punching: control perimeter from the column face in effective depths, by the user's code; never guess", num()))),
+        ("punching_stress", opt(desc("Punching: shear stress the slab resists in MPa, by the user's code or engineer; never guess", num()))),
     ])
 }
 

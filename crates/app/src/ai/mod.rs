@@ -18,6 +18,7 @@ pub mod build_tools;
 mod struct_brace;
 mod struct_cross;
 mod struct_load;
+mod struct_punch;
 mod struct_size;
 mod struct_wind;
 pub mod struct_tools;
