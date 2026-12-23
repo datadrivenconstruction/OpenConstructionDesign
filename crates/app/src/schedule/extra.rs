@@ -942,6 +942,28 @@ mod tests {
     }
 
     #[test]
+    fn a_printed_schedule_says_what_is_demolished() {
+        let mut e = ed_with_walls();
+        let has = |tb: &Table, k: &str| tb.cols.iter().any(|c| c.key == k);
+        let mut tb = build(&e, Cat::Walls);
+        crate::sheet_view::on_paper(&mut tb);
+        assert!(!has(&tb, PH_CREATED) && !has(&tb, PH_DEMOLISHED), "nothing to say");
+        let tb = build(&e, Cat::Walls);
+        let jd = tb.cols.iter().position(|c| c.key == PH_DEMOLISHED).unwrap();
+        let last = tb.phases.last().unwrap().1.clone();
+        super::super::apply_edit(&mut e, &tb, 0, jd, &last);
+        // one demolished among others, then the demolished one alone: every value equal
+        for alone in [false, true] {
+            let mut tb = build(&e, Cat::Walls);
+            if alone {
+                tb.rows.truncate(1);
+            }
+            crate::sheet_view::on_paper(&mut tb);
+            assert!(has(&tb, PH_CREATED) && has(&tb, PH_DEMOLISHED), "alone: {alone}");
+        }
+    }
+
+    #[test]
     fn phase_columns_and_filter() {
         let mut e = ed_with_walls();
         let ps = e.model.phases().unwrap();
