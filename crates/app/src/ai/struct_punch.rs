@@ -24,10 +24,11 @@ pub struct Punch {
 
 const SHOWN: usize = 6;
 
-/// Length of the perimeter `a` from the face of a column that lies in one of the slabs `rings`.
+/// Length of the perimeter `a` from the face of a column, turned by `turned` rad, that lies in one
+/// of the slabs `rings`.
 fn perimeter(
     at: (f64, f64),
-    (b, h, round): (f64, f64, bool),
+    (b, h, round, turned): (f64, f64, bool, f64),
     a: f64,
     slabs: &[&Vec<Vec<(f64, f64)>>],
 ) -> f64 {
@@ -71,7 +72,8 @@ fn perimeter(
     let within = (0..N)
         .filter(|i| {
             let p = point((*i as f64 + 0.5) / N as f64 * full);
-            let p = (at.0 + p.0, at.1 + p.1);
+            let (s, c) = turned.sin_cos();
+            let p = (at.0 + p.0 * c - p.1 * s, at.1 + p.0 * s + p.1 * c);
             slabs.iter().any(|r| inside(r, p))
         })
         .count();
@@ -105,7 +107,8 @@ pub(super) fn said(m: &Model, td: &TakeDown, factor: f64, punch: Punch) -> Vec<S
         let round = types
             .iter()
             .any(|t| t.0 == u.mtype && matches!(t.2, MemberShape::Circle { .. }));
-        (u.b, u.h, round)
+        let id = u.ids.first().copied().unwrap_or(0);
+        (u.b, u.h, round, m.column(id).map_or(0.0, |c| c.rotation))
     };
     let mut rows: Vec<(f64, String)> = at
         .iter()
@@ -152,11 +155,25 @@ mod tests {
     #[test]
     fn the_control_perimeter_is_cut_by_the_edges_of_the_slab() {
         let slab = vec![vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)]];
-        let u = |at, round| perimeter(at, (0.4, 0.4, round), 0.3, &[&slab]);
+        let u = |at, round| perimeter(at, (0.4, 0.4, round, 0.0), 0.3, &[&slab]);
         let whole = 1.6 + 0.6 * std::f64::consts::PI;
         assert!((u((3.0, 3.0), false) - whole).abs() < 0.005);
         assert!((u((0.0, 3.0), false) - whole / 2.0).abs() < 0.01);
         assert!((u((0.0, 0.0), false) - whole / 4.0).abs() < 0.01);
         assert!((u((3.0, 3.0), true) - std::f64::consts::PI).abs() < 0.005);
+    }
+
+    /// A column 0.6 by 0.2 m, 0.35 m from an edge, perimeter 0.3 m out: what the edge cuts off
+    /// depends on the way the column is turned.
+    #[test]
+    fn a_turned_column_turns_its_perimeter() {
+        let slab = vec![vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)]];
+        let u = |deg: f64| {
+            let column = (0.6, 0.2, false, deg.to_radians());
+            perimeter((0.35, 3.0), column, 0.3, &[&slab])
+        };
+        for (deg, want) in [(0.0, 2.443), (30.0, 2.519), (90.0, 2.534)] {
+            assert!((u(deg) - want).abs() < 0.01, "{deg}: {} for {want}", u(deg));
+        }
     }
 }

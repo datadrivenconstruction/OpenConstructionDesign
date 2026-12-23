@@ -430,19 +430,11 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
             .into_iter()
             .filter(|i| outside(i))
             .collect();
-        let part = nearer(inp, &free, &pieces, &ring, &holes);
-        let left = 1.0 - part.iter().sum::<f64>();
-        for l in &mut pl {
-            for t in &mut l.trap {
-                (t.1, t.3) = (t.1 * left, t.3 * left);
-            }
-            for p in &mut l.point {
-                p.1 *= left;
-            }
-        }
+        let part = take_nearer(inp, &free, &pieces, &mut pl, &ring, &holes);
         for (&n, &part) in free.iter().zip(&part).filter(|x| *x.1 > 0.0) {
-            put(inp, n, mul3(v, net * part), ex);
-            carried += net * part;
+            let area = (net + open) * part;
+            put(inp, n, mul3(v, area), ex);
+            carried += area;
         }
     }
     for (load, (rest, pa, t, len)) in pl.iter().zip(&rests) {
@@ -493,8 +485,16 @@ fn under(a: &Analytical, inp: &CalcInput, p: &ddc_model::AnPanel) -> (Vec<usize>
             continue;
         }
         let (mut head, mut level) = (false, false);
-        for s in &inp.segs {
-            let (u, w) = (a.members[s.member].nodes[s.k], a.members[s.member].nodes[s.k + 1]);
+        // a diagonal carries no floor: its top is no column head
+        for s in inp
+            .segs
+            .iter()
+            .filter(|s| a.members[s.member].kind != "brace")
+        {
+            let (u, w) = (
+                a.members[s.member].nodes[s.k],
+                a.members[s.member].nodes[s.k + 1],
+            );
             if u != *n && w != *n {
                 continue;
             }
@@ -551,12 +551,14 @@ fn put(inp: &CalcInput, n: usize, f: P3, ex: &mut Ex) {
     });
 }
 
-/// For each node of `free`, the share of the slab nearer to it than to a supporting edge or to
-/// another of them.
-fn nearer(
+/// Gives each node of `free` the part of the slab nearer to it than to a supporting edge or to
+/// another of them, and takes every bit of it off the edge it came from, at the place along it.
+/// Returns the share of the outline per node.
+fn take_nearer(
     inp: &CalcInput,
     free: &[usize],
     pieces: &[Piece],
+    loads: &mut [PieceLoad],
     ring: &[P2],
     holes: &[Vec<P2>],
 ) -> Vec<f64> {
@@ -564,24 +566,45 @@ fn nearer(
     if free.is_empty() {
         return part;
     }
-    let mut cells: Vec<P2> = tr::cells(ring, 40).into_iter().map(|c| c.0).collect();
-    cells.retain(|q| !holes.iter().any(|h| tr::inside(*q, h)));
+    let cells = tr::cells(ring, 60);
+    let outline = tr::signed_area(ring).abs();
+    // how far a point is from an edge, and where along the edge that is
     let to_edge = |q: &P2, e: &Piece| {
         let (dx, dy) = (e.b[0] - e.a[0], e.b[1] - e.a[1]);
         let t = ((q[0] - e.a[0]) * dx + (q[1] - e.a[1]) * dy) / (dx * dx + dy * dy).max(1e-12);
         let t = t.clamp(0.0, 1.0);
-        (q[0] - e.a[0] - t * dx).hypot(q[1] - e.a[1] - t * dy)
+        let gap = (q[0] - e.a[0] - t * dx).hypot(q[1] - e.a[1] - t * dy);
+        (gap, t * dx.hypot(dy))
     };
-    for q in &cells {
-        let edge = pieces.iter().filter(|e| e.supported).map(|e| to_edge(q, e));
-        let edge = edge.fold(f64::INFINITY, f64::min);
+    for (q, w) in cells
+        .iter()
+        .filter(|c| !holes.iter().any(|h| tr::inside(c.0, h)))
+    {
+        let edges: Vec<(usize, f64, f64)> = pieces
+            .iter()
+            .enumerate()
+            .filter(|e| e.1.supported)
+            .map(|(k, e)| {
+                let (gap, s) = to_edge(q, e);
+                (k, gap, s)
+            })
+            .collect();
+        let edge = edges.iter().fold(f64::INFINITY, |a, e| a.min(e.1));
         let far = |i: usize| {
             let n = inp.frame.nodes[free[i]];
             (n[0] - q[0]).hypot(n[1] - q[1])
         };
-        let near = (0..free.len()).min_by(|&i, &k| far(i).total_cmp(&far(k)));
-        if let Some(i) = near.filter(|i| far(*i) < edge) {
-            part[i] += 1.0 / cells.len() as f64;
+        let near = (0..free.len()).fold(f64::INFINITY, |a, i| a.min(far(i)));
+        if near >= edge {
+            continue;
+        }
+        let tied: Vec<usize> = (0..free.len()).filter(|i| far(*i) < near + 1e-9).collect();
+        for &i in &tied {
+            part[i] += w / outline / tied.len() as f64;
+        }
+        let from: Vec<_> = edges.iter().filter(|e| e.1 < edge + 1e-9).collect();
+        for e in &from {
+            loads[e.0].point.push((e.2, -w / from.len() as f64));
         }
     }
     part

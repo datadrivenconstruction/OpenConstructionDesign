@@ -8,7 +8,9 @@
 
 use ddc_calc::{run, RunOptions, RunOutcome};
 use ddc_geom::member::Shape;
-use ddc_model::{AnOverride, BeamJoin, BeamSpec, ColumnSpec, FootingSpec, FootingStep, Just};
+use ddc_model::{
+    AnOverride, BeamJoin, BeamSpec, BraceSpec, ColumnSpec, FootingSpec, FootingStep, Just,
+};
 use ddc_model::{Load, LoadCase, LoadCombo, MatMech, Model};
 use serde_json::{json, Value as J};
 
@@ -1296,4 +1298,77 @@ fn columns_off_the_beams_take_the_part_of_the_slab_nearest_to_them() {
     let mid = (col + 17280.0 * (4.0 * 2f64.sqrt() - 5.0) / 3.0) * 9.80665;
     let got = o.solution.cases[0].reactions.iter();
     assert_eq!(got.filter(|r| near(r.1[2], mid)).count(), 1);
+}
+
+#[test]
+fn a_column_under_a_slab_takes_from_the_beam_it_stands_nearest_to() {
+    // beams along y = 0 and y = 6, a column at (3, 4.5). With d = x - 3 it takes
+    // 2.25 + d^2 / 9 < y < 5.25 - d^2 / 3, up to d^2 = 6.75 = D^2: D m2 off the lower beam
+    // (below y = 3) and 3 D m2 off the upper one, 480 kg on each m2
+    let (mut t, _) = skeleton(5);
+    let l1 = upper(&t);
+    floor(&mut t, l1, &RC, 0.0);
+    let ct = t.mtype("Middle", rect(COL, COL));
+    let c = ColumnSpec {
+        level: t.l0,
+        top_level: Some(l1),
+        member_type: ct,
+        structural: true,
+        at: (3.0, 4.5),
+        base_offset: 0.0,
+        top_offset: 0.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let c = t.m.add_column(&c).unwrap();
+    footing(&mut t.m, t.l0, c);
+    t.case("G", true);
+    let o = mass_run(&t);
+    conserved("two beams and a column", &o, 17280.0);
+    let d = 6.75f64.sqrt();
+    let col = 7850.0 * 0.09 * HC;
+    let mut rz: Vec<f64> = o.solution.cases[0]
+        .reactions
+        .iter()
+        .map(|r| r.1[2] / 9.80665)
+        .collect();
+    rz.sort_by(f64::total_cmp);
+    assert_eq!(rz.len(), 5, "{rz:?}");
+    // the column, then the two feet of the upper beam and the two of the lower one
+    let mid = col + 4.0 * d * 480.0;
+    assert!(rz.iter().any(|r| (r - mid).abs() < 0.02 * mid), "{rz:?}");
+    rz.retain(|r| (r - mid).abs() >= 0.02 * mid);
+    let more = 2.0 * d * 480.0 / 2.0;
+    assert!((rz[2] - rz[0] - more).abs() < 0.03 * more, "{rz:?}");
+}
+
+#[test]
+fn the_top_of_diagonals_takes_no_slab() {
+    let corner = |t: &B| {
+        let o = mass_run(t);
+        let got = o.solution.cases[0].reactions.iter();
+        got.map(|r| r.1[2]).collect::<Vec<f64>>()
+    };
+    let (mut t, _, _) = storey(&RC, true);
+    t.case("G", true);
+    let plain = corner(&t)[0];
+    // three diagonals to a point under the middle of the slab: the fourth corner keeps its load
+    let ct = t.mtype("Strut", rect(0.1, 0.1));
+    for p in [(0.0, 0.0), (BAY, 0.0), (BAY, BAY)] {
+        let s = BraceSpec {
+            level: t.l0,
+            member_type: ct,
+            a: (p.0, p.1, 0.0),
+            b: (3.0, 3.0, HC),
+            start: None,
+            end: None,
+            rotation: 0.0,
+        };
+        t.m.add_brace(&s).unwrap();
+    }
+    let got = corner(&t);
+    assert!(
+        got.iter().any(|r| (r - plain).abs() < 0.005 * plain),
+        "{plain} {got:?}"
+    );
 }

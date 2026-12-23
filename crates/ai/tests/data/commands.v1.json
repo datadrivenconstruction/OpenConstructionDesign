@@ -20731,8 +20731,20 @@
             "description": "kN/m2 of live load on floors, default 3",
             "type": "number"
           },
+          "punching_at": {
+            "description": "Punching: control perimeter from the column face in effective depths, by the user's code; never guess",
+            "type": "number"
+          },
+          "punching_stress": {
+            "description": "Punching: shear stress the slab resists in MPa, by the user's code or engineer; never guess",
+            "type": "number"
+          },
           "roof": {
             "description": "kN/m2 on a light roof in all, snow included, default 1.5",
+            "type": "number"
+          },
+          "slab_depth": {
+            "description": "Punching of flat slabs: effective depth of the slab in m; ask, never guess",
             "type": "number"
           },
           "title": {
@@ -20854,7 +20866,7 @@
       "summary": "Plan: a section for every column and beam from its span and load: floors and roofs are taken down to the beams, columns and walls under them, members of one type, level and span get one size of their own material. Members that pass stay. The reply names old and new sections, what governs and every assumption: repeat them, it is a preliminary sizing, not a code verification. All pass: no_effect.",
       "surface": "all",
       "text": "api.cmd.size_members",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
