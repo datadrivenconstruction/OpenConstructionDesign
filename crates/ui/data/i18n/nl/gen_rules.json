@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Grootste afstand van een kop tot een wand voordat een hoek onbedekt blijft.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler tot wand, minimaal",
  "gen.rule.fire.head_wall_min.desc": "Kleinste afstand van een kop tot een wand zodat de sproei niet wordt geblokkeerd.",
+ "gen.rule.fire.head_gain_min.title": "Winst van een dichter sprinklerraster",
+ "gen.rule.fire.head_gain_min.desc": "Deel van de ruimte dat een dichter raster extra moet dekken om het beste te vervangen, wanneer een plek onbedekt blijft.",
  "gen.rule.fire.head_drop.title": "Daling sprinkler",
  "gen.rule.fire.head_drop.desc": "Afstand van een hangende kop onder de onderzijde van de vloer.",
  "gen.rule.fire.density.title": "Sprinklerdichtheid",

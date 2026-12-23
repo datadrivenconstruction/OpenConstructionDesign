@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Burchak yopilmay qolishidan oldin boshchadan devorgacha eng katta masofa.",
  "gen.rule.fire.head_wall_min.title": "Sprinklerdan devorgacha, eng kami",
  "gen.rule.fire.head_wall_min.desc": "Purkash to'silmasligi uchun boshchadan devorgacha eng kam masofa.",
+ "gen.rule.fire.head_gain_min.title": "Zichroq sprinkler toʻrining yutugʻi",
+ "gen.rule.fire.head_gain_min.desc": "Ochiq joy qolganda eng yaxshi toʻrni almashtirish uchun zichroq toʻr xonaning qoʻshimcha qoplashi kerak boʻlgan ulushi.",
  "gen.rule.fire.head_drop.title": "Sprinkler tushishi",
  "gen.rule.fire.head_drop.desc": "Osma boshchaning plita ostki yuzasidan pastdagi masofasi.",
  "gen.rule.fire.density.title": "Sprinkler zichligi",

@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "המרחק הגדול ביותר מראש לקיר לפני שפינה נשארת ללא כיסוי.",
  "gen.rule.fire.head_wall_min.title": "ספרינקלר לקיר, מינימלי",
  "gen.rule.fire.head_wall_min.desc": "המרחק המינימלי מראש לקיר כדי שהתזה לא תיחסם.",
+ "gen.rule.fire.head_gain_min.title": "רווח מרשת ספרינקלרים צפופה יותר",
+ "gen.rule.fire.head_gain_min.desc": "חלק מהחדר שרשת צפופה יותר צריכה לכסות בנוסף כדי להחליף את הטובה ביותר, כשנשארת נקודה לא מכוסה.",
  "gen.rule.fire.head_drop.title": "ירידת ספרינקלר",
  "gen.rule.fire.head_drop.desc": "מרחק ראש תלוי מתחת לתחתית הלוח.",
  "gen.rule.fire.density.title": "צפיפות ספרינקלרים",

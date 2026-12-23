@@ -380,6 +380,12 @@ fn breaker_for(c: &GCircuit) -> (f64, Option<f64>) {
     (need, breaker_at_least(need))
 }
 
+/// The breaker of `breaker_for`, past the list its largest.
+fn set_breaker(c: &mut GCircuit) {
+    let (need, breaker) = breaker_for(c);
+    c.breaker = breaker.unwrap_or(*table().breakers.last().unwrap_or(&need));
+}
+
 /// Devices of one room for one use, in the order served.
 struct Group {
     room: (usize, usize),
@@ -581,10 +587,7 @@ pub(crate) fn design(spec: &ProjectSpec, p: &mut GProject, floor: &[Option<(usiz
             together: vec![],
         });
     }
-    for c in &mut out {
-        let (need, breaker) = breaker_for(c);
-        c.breaker = breaker.unwrap_or(*table().breakers.last().unwrap_or(&need));
-    }
+    out.iter_mut().for_each(set_breaker);
     let runs = share_runs(p, &out);
     settle(&runs, &mut out);
     // feeders first, from the main board down, so every board knows the drop up to it
@@ -863,6 +866,7 @@ mod tests {
             drop_total: 0.0,
             together: vec![],
         };
+        set_breaker(&mut c);
         let why = size(&mut c, false, 0.0);
         (c, why)
     }
