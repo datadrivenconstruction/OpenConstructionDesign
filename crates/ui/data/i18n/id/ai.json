@@ -54,7 +54,7 @@
  "ai.consent.project": "Untuk proyek dan alamat ini",
  "ai.consent.snapshots": "Tangkapan layar denah atau tampilan 3D saat ini",
  "ai.consent.snapshots_hint": "Tangkapan layar menampilkan semua yang terlihat, termasuk underlay.",
- "ai.consent.snapshots_renders": "Dengan centang, tangkapan layar, gambar otomatis, serta gambar denah, 3D, dan lembar yang diminta AI dikirim. Tanpa centang, atau dengan “tidak” tersimpan untuk alamat ini, hanya gambar denah, 3D, dan lembar yang dimintanya yang dikirim.",
+ "ai.consent.snapshots_renders": "Dengan centang, tangkapan layar, gambar otomatis, serta gambar denah, 3D, dan lembar yang diminta AI dikirim. Tanpa centang, atau dengan “tidak” tersimpan untuk alamat ini, hanya gambar denah, 3D, dan lembar yang dimintanya yang dikirim. Dalam kedua kasus, gambar dan halaman berkas yang Anda lampirkan dikirim saat AI membacanya.",
  "ai.consent.stays": "Yang tetap",
  "ai.consent.stays_list": "Seluruh file proyek, mesh, jalur, data di luar permintaan.",
  "ai.consent.title": "Kirim data ke alamat ini?",

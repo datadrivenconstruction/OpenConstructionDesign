@@ -54,7 +54,7 @@
  "ai.consent.project": "Ushbu loyiha va manzil uchun",
  "ai.consent.snapshots": "Joriy plan yoki 3D ko'rinishning suratlari",
  "ai.consent.snapshots_hint": "Surat ko'rinadigan hamma narsani, tagkadrlar bilan birga ko'rsatadi.",
- "ai.consent.snapshots_renders": "Belgi qo‘yilsa, skrinshotlar, avtomatik rasmlar va AI so‘ragan reja, 3D va varaq rasmlari yuboriladi. Belgisiz yoki bu manzil uchun “yo‘q” saqlangan bo‘lsa, faqat so‘ralgan reja, 3D va varaq rasmlari yuboriladi.",
+ "ai.consent.snapshots_renders": "Belgi qo‘yilsa, skrinshotlar, avtomatik rasmlar va AI so‘ragan reja, 3D va varaq rasmlari yuboriladi. Belgisiz yoki bu manzil uchun “yo‘q” saqlangan bo‘lsa, faqat so‘ralgan reja, 3D va varaq rasmlari yuboriladi. Ikkala holatda ham biriktirgan fayllaringizning rasmlari va sahifalari AI ularni o‘qiganda yuboriladi.",
  "ai.consent.stays": "Nima qoladi",
  "ai.consent.stays_list": "Butun loyiha fayli, mesh'lar, yo'llar, so'rovlardan tashqaridagi ma'lumotlar.",
  "ai.consent.title": "Ma'lumot bu manzilga yuborilsinmi?",

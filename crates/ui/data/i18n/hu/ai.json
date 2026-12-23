@@ -54,7 +54,7 @@
  "ai.consent.project": "Ehhez a projekthez és címhez",
  "ai.consent.snapshots": "A jelenlegi alaprajz vagy 3D-nézet pillanatképei",
  "ai.consent.snapshots_hint": "A pillanatkép mindent megmutat, ami látszik, az alátétrajzokat is beleértve.",
- "ai.consent.snapshots_renders": "Pipával elküldjük a képernyőképeket, az automatikus képeket és az MI által kért alaprajz-, 3D- és tervlapképeket. Pipa nélkül, vagy ha ehhez a címhez mentett „nem” tartozik, csak a kért alaprajz-, 3D- és tervlapképek mennek el.",
+ "ai.consent.snapshots_renders": "Pipával elküldjük a képernyőképeket, az automatikus képeket és az MI által kért alaprajz-, 3D- és tervlapképeket. Pipa nélkül, vagy ha ehhez a címhez mentett „nem” tartozik, csak a kért alaprajz-, 3D- és tervlapképek mennek el. Mindkét esetben a csatolt fájlok képeit és oldalait elküldjük, amikor az MI elolvassa őket.",
  "ai.consent.stays": "Ami marad",
  "ai.consent.stays_list": "Az egész projektfájl, a hálók, az útvonalak, a kéréseken kívüli adatok.",
  "ai.consent.title": "Küldjön adatot ennek a címnek?",
