@@ -235,6 +235,7 @@ pub(super) fn family(m: &mut Model, run: &mut Run, f: &FamilyOp) -> Result<(), F
                 tables: vec![],
                 labels: vec![],
                 rules: vec![],
+                workshop: vec![],
                 params: params
                     .iter()
                     .enumerate()

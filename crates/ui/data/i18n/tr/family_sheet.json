@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Patlatılmış görünüm açıklığı",
+ "fsheet.noface": "{at}: bu adda bir yüzey veya delik yok",
+ "fsheet.front": "Ön görünüş",
+ "fsheet.side": "Yan görünüş",
+ "fsheet.top": "Üst görünüş",
+ "fsheet.iso": "İzometrik görünüş",
+ "fsheet.exploded": "Patlatılmış görünüş",
+ "fsheet.parts": "Parça listesi",
+ "fsheet.part": "Parça",
+ "fsheet.size": "Boyut",
+ "fsheet.holes": "Delikler",
+ "fsheet.depth": "Derinlik",
+ "fsheet.through": "boydan boya",
+ "fsheet.tolerances": "Toleranslar",
+ "fsheet.general": "Genel tolerans {t}",
+ "fsheet.worst": "En kötü durum",
+ "fsheet.statistical": "İstatistiksel",
+ "fsheet.free": "{part} serbest: {axes}",
+ "fsheet.repeats": "{mate} bağlantısı {earlier} ile yineleniyor"
+}

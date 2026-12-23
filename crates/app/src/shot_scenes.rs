@@ -39,6 +39,32 @@ fn assembly_parts(ed: &mut Editor, name: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// One instance of a family of several parts, selected for the assembly sheet shots.
+fn assembly_family(ed: &mut Editor, text: &str) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let level = ed.level;
+    let fid = ed.model.load_family(text).map_err(e)?;
+    let ct = ed.model.comp_types(fid).map_err(e)?.first().ok_or("no type")?.0;
+    let id = ed.model.add_component(&ddc_model::CompSpec::at(level, ct, 0.0, 0.0)).map_err(e)?;
+    ed.reload().map_err(e)?;
+    ed.selection = vec![crate::editor::Sel::Comp(id)];
+    Ok(())
+}
+
+/// The sheet of the selected family with its parts drawn half as far apart.
+fn assembly_half(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let id = match ed.selection.first() {
+        Some(crate::editor::Sel::Comp(id)) => *id,
+        _ => return Err("no family selected".into()),
+    };
+    let sheet = crate::sheet_view::assembly::make(ed, &[("comp".to_string(), id)], None, None)?;
+    let mut def = ed.model.sheet(sheet).map_err(e)?;
+    def.fields.insert(ddc_io::sheets::EXPLODE_FIELD.into(), "0.5".into());
+    ed.model.update_sheet(sheet, &def).map_err(e)?;
+    ed.reload().map_err(e)
+}
+
 /// Seeded model text in the run language, from the same catalog as the app demo seed.
 fn t(key: &str) -> String {
     crate::tr(key, &[])
@@ -920,6 +946,11 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "hosted_rails_edited" => hosted_rails(ed, true)?,
         "arc_openings" => arc_openings(ed)?,
         "assembly_wall" | "assembly_column" | "assembly_group" => assembly_parts(ed, name)?,
+        "assembly_jig" => assembly_family(ed, include_str!("../../../tests/shots/assembly212/jig.ddcf"))?,
+        "assembly_stack" => {
+            assembly_family(ed, include_str!("../../../tests/shots/assembly212/stack.ddcf"))?;
+            assembly_half(ed)?;
+        }
         _ => return Ok(false),
     }
     Ok(true)

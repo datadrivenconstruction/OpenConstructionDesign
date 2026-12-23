@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Distanza nella vista esplosa",
+ "fsheet.noface": "{at}: nessuna faccia né foro con questo nome",
+ "fsheet.front": "Vista frontale",
+ "fsheet.side": "Vista laterale",
+ "fsheet.top": "Vista dall'alto",
+ "fsheet.iso": "Vista isometrica",
+ "fsheet.exploded": "Vista esplosa",
+ "fsheet.parts": "Distinta componenti",
+ "fsheet.part": "Componente",
+ "fsheet.size": "Dimensioni",
+ "fsheet.holes": "Fori",
+ "fsheet.depth": "Profondità",
+ "fsheet.through": "passante",
+ "fsheet.tolerances": "Tolleranze",
+ "fsheet.general": "Tolleranza generale {t}",
+ "fsheet.worst": "Caso peggiore",
+ "fsheet.statistical": "Statistico",
+ "fsheet.free": "{part} è libero: {axes}",
+ "fsheet.repeats": "Il vincolo {mate} ripete {earlier}"
+}

@@ -963,6 +963,16 @@ pub(crate) fn drop_hosted(db: &Connection, inv: Inv, col: &str, id: i64) -> Resu
     Ok(inv)
 }
 
+/// New text may not name faces its parts lack; what the text before it named stays.
+pub(crate) fn refuse_unknown_marks(f: &Family, old: Option<&str>) -> Result<(), Error> {
+    let had = old.and_then(|d| Family::parse(d).ok()).map(|f| f.unknown_marks()).unwrap_or_default();
+    let new: Vec<String> = f.unknown_marks().into_iter().filter(|m| !had.contains(m)).collect();
+    if new.is_empty() {
+        return Ok(());
+    }
+    invalid(format!("{}: no face or hole of that name", new.join(", ")))
+}
+
 /// Family by text within an open transaction (import): same name and text yields the existing one,
 /// same name with different text yields a new name "Name (2)".
 pub fn family_into(db: &Connection, def: &str) -> Result<i64, Error> {
@@ -1208,6 +1218,7 @@ impl Model {
     pub fn load_family(&mut self, def: &str) -> Result<i64, Error> {
         let def = &ddc_geom::component::parts::embed(def);
         let f = Family::parse(def).map_err(|e| def_err(def, e))?;
+        refuse_unknown_marks(&f, None)?;
         if self.family_id(&f.name)?.is_some() {
             return invalid(format!("component family {} already exists", f.name));
         }
@@ -1250,6 +1261,7 @@ impl Model {
         if old != f.name {
             return invalid("reload_family: the family name must stay the same");
         }
+        refuse_unknown_marks(&f, Some(&self.family_def(id)?))?;
         let comps = self.family_comps(id)?;
         self.keep_joined("comp_family_edit", &comps, |m| m.op("comp_family_edit", |db| {
             let (inv, _) = reload_into(db, id, &f, def, false)?;

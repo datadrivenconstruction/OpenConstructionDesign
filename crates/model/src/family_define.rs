@@ -46,6 +46,11 @@
 //! `"pattern": "each(i, N) turn(i * Step, 0, 0) move(0, 0, i * Rise)"` places and repeats a form, symbol
 //! or nest (`ddc_geom::component::repeat`); `"groups": [{"name": "Leaf", "parts": ["Panel", "Handle"],
 //! "pattern": "turn(Open, Hinge, 0) mirror(x, 0)"}]` does it to several at once.
+//! For a workshop, sides being `<nest>.<reference>`: `"mates": [{"flush" | "axis": [a, b]} |
+//! {"distance" | "angle": [a, b], "by": "5mm"}]`, `"tolerances": [{"of", "upper", "lower", "fit"}]`
+//! (no `of`: the general one; no `lower`: plus and minus), `"stacks": [{"name", "chain": ["A", "-B"]}]`,
+//! `"surfaces": [{"at", "text"}]`, `"datums": [{"name": "A", "at"}]`,
+//! `"frames": [{"at", "kind": "flatness", "value": "0.05mm", "datum": ["A"]}]`.
 
 use ddc_geom::component::define::{
     self, ConnDef, ConsDef, FamilyDef, FormDef, FormShape, GroupDef, Lit, NestDef, NestOf, ParamDef,
@@ -880,6 +885,79 @@ fn nested_family(v: &J, path: &str) -> Result<FamilyDef, Rejection> {
     })
 }
 
+/// One word of a statement: a string without blanks or quotes.
+fn word(v: Option<&J>, path: &str) -> Result<String, Rejection> {
+    let s = expr(v, path)?;
+    if s.is_empty() || s.contains(|c: char| c.is_whitespace() || c == '"') {
+        return Err(rej(path, "expected one word without blanks"));
+    }
+    Ok(s)
+}
+
+fn words_of(v: Option<&J>, path: &str) -> Result<Vec<String>, Rejection> {
+    let a = arr(v, path)?;
+    a.iter().enumerate().map(|(i, x)| word(Some(x), &format!("{path}/{i}"))).collect()
+}
+
+/// `mates`, `tolerances`, `stacks`, `surfaces`, `datums` and `frames` as their statements.
+fn workshop(o: &Map<String, J>) -> Result<Vec<(String, String)>, Rejection> {
+    let mut out = vec![];
+    for key in ["mates", "tolerances", "stacks", "surfaces", "datums", "frames"] {
+        for (i, v) in arr(o.get(key), &format!("/{key}"))?.iter().enumerate() {
+            let path = format!("/{key}/{i}");
+            let o = obj(v, &path)?;
+            let p = |k: &str| format!("{path}/{k}");
+            let one = |k: &str| word(o.get(k), &p(k));
+            let line = match key {
+                "mates" => {
+                    let kind = ["flush", "axis", "distance", "angle"].into_iter().filter(|k| o.contains_key(*k));
+                    let [kind] = kind.collect::<Vec<_>>()[..] else {
+                        return Err(rej(&path, "a mate is one of flush, axis, distance or angle"));
+                    };
+                    let sides = words_of(o.get(kind), &p(kind))?;
+                    let [a, b] = &sides[..] else {
+                        return Err(rej(&p(kind), "expected the two sides"));
+                    };
+                    match kind {
+                        "distance" | "angle" => format!("mate {kind} {} {a} {b}", one("by")?),
+                        _ => format!("mate {kind} {a} {b}"),
+                    }
+                }
+                "tolerances" => {
+                    let of = if o.contains_key("of") { one("of")? } else { "general".into() };
+                    let upper = one("upper")?;
+                    let mut l = format!("tolerance {of} {upper}");
+                    let fit = o.contains_key("fit").then(|| one("fit")).transpose()?;
+                    if o.contains_key("lower") {
+                        l = format!("{l} {}", one("lower")?);
+                    } else if fit.is_some() {
+                        l = format!("{l} -{upper}");
+                    }
+                    fit.map_or(l.clone(), |f| format!("{l} {f}"))
+                }
+                "stacks" => format!("stack {} {}", one("name")?, words_of(o.get("chain"), &p("chain"))?.join(" ")),
+                "surfaces" => {
+                    let t = text(o.get("text"), &p("text"))?;
+                    if t.contains(['"', '\n', '\r']) {
+                        return Err(rej(&p("text"), "one line without quotes"));
+                    }
+                    format!("surface {} \"{t}\"", one("at")?)
+                }
+                "datums" => format!("datum {} {}", one("name")?, one("at")?),
+                _ => {
+                    let l = format!("gtol {} {} {}", one("at")?, one("kind")?, one("value")?);
+                    match words_of(o.get("datum"), &p("datum"))? {
+                        d if d.is_empty() => l,
+                        d => format!("{l} datum {}", d.join(" ")),
+                    }
+                }
+            };
+            out.push((line, path));
+        }
+    }
+    Ok(out)
+}
+
 fn list<T>(o: &Map<String, J>, k: &str, f: fn(&J, &str) -> Result<T, Rejection>) -> Result<Vec<T>, Rejection> {
     arr(o.get(k), &format!("/{k}"))?
         .iter()
@@ -1096,6 +1174,7 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
             .enumerate()
             .map(|(i, x)| text(Some(x), &format!("/rules/{i}")))
             .collect::<Result<_, _>>()?,
+        workshop: workshop(o)?,
         labels: match o.get("labels") {
             None | Some(J::Null) => vec![],
             l => obj(l.unwrap_or(&J::Null), "/labels")?
@@ -1183,6 +1262,36 @@ impl Model {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mates_and_tolerances_are_written_from_json() {
+        let d = super::family_def_from_json(
+            r#"{"name": "Jig",
+                "mates": [{"flush": ["Base.Over", "Stud.Foot"]}, {"distance": ["Base.Under", "Stud.Foot"], "by": "10mm"}],
+                "tolerances": [{"upper": "0.2mm"}, {"of": "A", "upper": "0.02mm", "fit": "H7"}],
+                "stacks": [{"name": "Gap", "chain": ["A", "-B"]}],
+                "surfaces": [{"at": "Base.Over", "text": "Ra 3.2"}],
+                "datums": [{"name": "A", "at": "Base.Under"}],
+                "frames": [{"at": "Base.Over", "kind": "parallelism", "value": "0.05mm", "datum": ["A"]}]}"#,
+        )
+        .unwrap();
+        let lines: Vec<&str> = d.workshop.iter().map(|w| w.0.as_str()).collect();
+        assert_eq!(
+            lines,
+            [
+                "mate flush Base.Over Stud.Foot",
+                "mate distance 10mm Base.Under Stud.Foot",
+                "tolerance general 0.2mm",
+                "tolerance A 0.02mm -0.02mm H7",
+                "stack Gap A -B",
+                "surface Base.Over \"Ra 3.2\"",
+                "datum A Base.Under",
+                "gtol Base.Over parallelism 0.05mm datum A",
+            ]
+        );
+        let two = r#"{"name": "Jig", "mates": [{"flush": ["a.x", "b.y"], "axis": ["a.x", "b.y"]}]}"#;
+        assert_eq!(super::family_def_from_json(two).unwrap_err().path, "/mates/0");
+    }
+
     use super::*;
 
     const TABLE: &str = r#"{"name": "AiDesk", "category": "furniture",

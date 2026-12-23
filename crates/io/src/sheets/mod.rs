@@ -15,6 +15,10 @@ use crate::pdf;
 
 mod anno;
 mod assembly;
+mod family_sheet;
+pub use family_sheet::{EXPLODE_FIELD, FAMILY_FIELD};
+#[cfg(test)]
+mod family_sheet_tests;
 mod annot;
 mod arrange;
 mod declutter;

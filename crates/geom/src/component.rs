@@ -86,6 +86,11 @@ pub mod repair;
 #[cfg(test)]
 mod repair_tests;
 pub mod rig;
+pub mod mate;
+pub mod placed;
+pub mod tol;
+#[cfg(test)]
+mod mate_tests;
 pub mod letters;
 mod smooth;
 pub mod sweep;
@@ -738,6 +743,8 @@ pub struct Resolved {
     pub hidden: Vec<String>,
     /// Farthest a facet may stay off a round body, m; None: the level's own count of facets.
     pub sag: Option<f64>,
+    /// Where the mates put nested parts: position and turn in plan.
+    pub mated: HashMap<String, ([f64; 3], f64)>,
 }
 
 impl Resolved {

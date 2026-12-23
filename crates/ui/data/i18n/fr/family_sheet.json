@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Écartement de la vue éclatée",
+ "fsheet.noface": "{at} : aucune face ni aucun trou de ce nom",
+ "fsheet.front": "Vue de face",
+ "fsheet.side": "Vue de côté",
+ "fsheet.top": "Vue de dessus",
+ "fsheet.iso": "Vue isométrique",
+ "fsheet.exploded": "Vue éclatée",
+ "fsheet.parts": "Nomenclature",
+ "fsheet.part": "Pièce",
+ "fsheet.size": "Dimensions",
+ "fsheet.holes": "Perçages",
+ "fsheet.depth": "Profondeur",
+ "fsheet.through": "débouchant",
+ "fsheet.tolerances": "Tolérances",
+ "fsheet.general": "Tolérance générale {t}",
+ "fsheet.worst": "Pire des cas",
+ "fsheet.statistical": "Statistique",
+ "fsheet.free": "{part} est libre : {axes}",
+ "fsheet.repeats": "La contrainte {mate} répète {earlier}"
+}
