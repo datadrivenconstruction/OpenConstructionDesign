@@ -34,6 +34,7 @@
  "dset.dlg.auto": "Automatica",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Anteprima",
  "dset.dlg.apply": "Crea tavole",
  "dset.dlg.summary": "{n} tavole, piante 1:{plan}, sezioni e prospetti 1:{views}, {paper}",

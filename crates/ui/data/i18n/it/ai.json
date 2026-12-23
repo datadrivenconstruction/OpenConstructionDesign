@@ -349,6 +349,7 @@
  "ai.ask.best": "Consigliato",
  "ai.err.limit_repeat": "Il modello AI ha continuato a ripetere una chiamata rifiutata, quindi il turno è stato interrotto. Nulla di più è stato fatto: cambia la richiesta o il modello, oppure correggi ciò che blocca la chiamata.",
  "ai.export.path": "File: {path}",
+ "ai.export.replaces": "Sostituisce il file esistente: {path}",
  "ai.state.no_profile.kept": "La tua domanda è conservata. Verrà inviata appena l'assistente AI sarà connesso.",
  "ai.tool.check_layout": "Controllo di porte e circolazione",
  "ai.tool.render_sheet": "Generazione di una tavola di disegno",

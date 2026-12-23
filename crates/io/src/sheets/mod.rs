@@ -104,7 +104,7 @@ pub use draw_std::{
     STD_PREFIX,
 };
 pub use dset_area::{din277 as din277_table, AREA_PLAN};
-pub use dwg_model::{drawings_left_out, model_to_dwg, DwgBuild, DwgFile, NO_SHEET};
+pub use dwg_model::{drawings_left_out, model_to_dwg, model_to_dwg_in, DwgBuild, DwgFile, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
     hatch_rule, project_cells, stamp_cells, stamp_from_project, today_local, view_reference, StampCell, LEGENDS,
@@ -299,6 +299,42 @@ pub fn pen_weights(pens: Option<&PenSet>, standard: &str, denom: f64) -> Result<
     Ok(Weights::of_row(r))
 }
 
+/// Project field (`project_info` prop) holding the display units: `metric` or `imperial`.
+pub const DISPLAY_UNITS_FIELD: &str = "display_units";
+
+/// Architectural scales as inch per foot: (denominator, caption).
+const ARCH_SCALES: [(f64, &str); 12] = [
+    (4.0, "3\" = 1'-0\""),
+    (8.0, "1 1/2\" = 1'-0\""),
+    (12.0, "1\" = 1'-0\""),
+    (16.0, "3/4\" = 1'-0\""),
+    (24.0, "1/2\" = 1'-0\""),
+    (32.0, "3/8\" = 1'-0\""),
+    (48.0, "1/4\" = 1'-0\""),
+    (64.0, "3/16\" = 1'-0\""),
+    (96.0, "1/8\" = 1'-0\""),
+    (128.0, "3/32\" = 1'-0\""),
+    (192.0, "1/16\" = 1'-0\""),
+    (384.0, "1/32\" = 1'-0\""),
+];
+
+/// A drawing scale as the sheet prints it: `1:100`; in feet and inches the architect's
+/// `1/8" = 1'-0"` for the standard scales and the engineer's `1" = 20'` for a whole number of
+/// feet to the inch (240 is 1" = 20'); any other denominator stays `1:N`.
+pub fn scale_text(scale: f64, units: LengthUnits) -> String {
+    if units == LengthUnits::Imperial && scale > 0.0 {
+        let near = |a: f64, b: f64| (a - b).abs() <= b * 0.005;
+        if let Some((_, t)) = ARCH_SCALES.iter().find(|(n, _)| near(scale, *n)) {
+            return (*t).to_string();
+        }
+        let feet = scale / 12.0;
+        if feet >= 10.0 && (feet - feet.round()).abs() < 1e-6 {
+            return format!("1\" = {}'", feet.round() as i64);
+        }
+    }
+    format!("1:{scale}")
+}
+
 /// Project dimension caption units: metric — mm, imperial — feet-inches (1/8").
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LengthUnits {
@@ -347,19 +383,7 @@ pub fn measure_label(value: Option<f64>, unit: &str, reason: &str, follows: bool
 pub fn format_length(m: f64, u: LengthUnits) -> String {
     match u {
         LengthUnits::Metric => format!("{:.0}", m * 1000.0),
-        LengthUnits::Imperial => {
-            let e = (m / 0.0254 * 8.0).round() as i64;
-            let (sign, e) = if e < 0 { ("-", -e) } else { ("", e) };
-            let (ft, rem) = (e / 96, e % 96);
-            let (inch, fr) = (rem / 8, rem % 8);
-            let frac = match fr {
-                0 => String::new(),
-                2 | 6 => format!(" {}/4", fr / 2),
-                4 => " 1/2".to_string(),
-                f => format!(" {f}/8"),
-            };
-            format!("{sign}{ft}'-{inch}{frac}\"")
-        }
+        LengthUnits::Imperial => ddc_model::feet_inches(m),
     }
 }
 
@@ -727,7 +751,7 @@ pub(super) fn tag_lines(tag: &ddc_model::Tag, unit: &str, sep: &str, finish: boo
     if tag.cat == TagCat::Room {
         lines.push(format!("{mark} {}", tag.text.name).trim().to_string());
         if let Some(a) = tag.text.area {
-            lines.push(format!("{} {unit}", fmt_num(a, 2, sep)));
+            lines.push(area_text(a, unit, sep));
         }
         if let (true, Some(f)) = (finish, tag.text.finish.as_deref().filter(|f| !f.is_empty())) {
             lines.push(f.to_string());
@@ -747,6 +771,15 @@ pub(super) fn tag_half(cat: TagCat, lines: &[String], th: f64) -> (f64, f64) {
         return (tw / 2.0 + th * 0.15, (lines.len() as f64 - 1.0) * th * 0.8 + th * 0.65);
     }
     (tw / 2.0 + th * 0.45, lines.len() as f64 * th * 0.8 + th * 0.25)
+}
+
+/// The area unit of imperial sheets.
+pub(super) const SQ_FT: &str = "ft\u{b2}";
+
+/// A floor area, m², written in `unit`: square feet or the standard's square metres.
+fn area_text(m2: f64, unit: &str, sep: &str) -> String {
+    let v = if unit == SQ_FT { m2 / (0.3048 * 0.3048) } else { m2 };
+    format!("{} {unit}", fmt_num(v, 2, sep))
 }
 
 fn fmt_num(v: f64, decimals: usize, sep: &str) -> String {
@@ -859,17 +892,6 @@ const DOT_R: f64 = 0.4;
 /// Smallest scale (denominator) an elevation writes its ridge and eaves heights at.
 const HEIGHTS_TO: f64 = 200.0;
 
-/// A height as level marks write it: +3.000, ±0.000, -0.300.
-fn height_text(z: f64, sep: &str) -> String {
-    if z.abs() < 5e-4 {
-        format!("±{}", fmt_num(0.0, 3, sep))
-    } else if z > 0.0 {
-        format!("+{}", fmt_num(z, 3, sep))
-    } else {
-        format!("-{}", fmt_num(-z, 3, sep))
-    }
-}
-
 /// Section hatching: the material pattern from the view graphics, without it — the data file rules.
 #[allow(clippy::too_many_arguments)]
 fn hatch_section(
@@ -962,7 +984,7 @@ pub fn compose_stamped(
     if let Some(v) = spec.viewports.first() {
         fields
             .entry("scale".into())
-            .or_insert_with(|| format!("1:{}", v.scale));
+            .or_insert_with(|| scale_text(v.scale, spec.units));
     }
     let cells = match own {
         Some(o) => o.template.draw_cells(spec.words),
@@ -994,9 +1016,12 @@ pub fn compose_stamped(
         .flatten()
         .filter_map(Value::as_f64)
         .collect();
-    let unit = spec.area_unit.clone().unwrap_or_else(|| text(&st, "area_unit"));
+    let unit = spec.area_unit.clone().unwrap_or_else(|| match spec.units {
+        LengthUnits::Imperial => SQ_FT.to_string(),
+        LengthUnits::Metric => text(&st, "area_unit"),
+    });
     let sep = text(&st, "decimal");
-    let fmt = anno::anno_fmt(&spec.standard, spec.words);
+    let fmt = anno::anno_fmt(&spec.standard, spec.words).in_units(spec.units);
     let hatch_rules = d["hatch"].as_array().cloned().unwrap_or_default();
     for (k, vp) in spec.viewports.iter().enumerate() {
         dset::go_on()?;
@@ -1110,7 +1135,7 @@ pub fn compose_stamped(
                     finish,
                     ..
                 } => {
-                    let area = format!("{} {unit}", fmt_num(*area, 2, &sep));
+                    let area = area_text(*area, &unit, &sep);
                     // the standard says up to which scale a room tag also names its finish
                     let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
                     let mut lines = vec![name.as_str(), number.as_str(), area.as_str()];
@@ -1320,7 +1345,7 @@ pub fn compose_stamped(
                         wt.thin,
                         LEVELS,
                     );
-                    let e = height_text(*elevation, &sep);
+                    let e = annot::elev_text(*elevation, &sep, spec.units);
                     pen.text([pb[0] + k + 1.0, pb[1] + k + 0.5], th, 0.0, &e, LEVELS);
                     pen.text([pb[0] + k + 1.0, pb[1] - th - 0.5], th, 0.0, name, LEVELS);
                 }
@@ -1447,7 +1472,7 @@ pub fn compose_stamped(
                 let p = [p[0] + off, p[1]];
                 pen.line(vec![p, [p[0] - k, p[1] + k * up], [p[0] + k, p[1] + k * up]], true, wt.thin, LEVELS);
                 let y = if up > 0.0 { p[1] + k * 0.5 } else { p[1] - k * 0.5 - th };
-                pen.text([p[0] + k + 1.0, y], th, 0.0, &height_text(h.z, &sep), LEVELS);
+                pen.text([p[0] + k + 1.0, y], th, 0.0, &annot::elev_text(h.z, &sep, spec.units), LEVELS);
             }
         }
         chain_texts.extend(pending);
@@ -1455,7 +1480,7 @@ pub fn compose_stamped(
         actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
         declutter::break_lines(pen.out, k, first);
         if !vp.title.is_empty() {
-            let s = format!("{}  1:{}", vp.title, vp.scale);
+            let s = format!("{}  {}", vp.title, scale_text(vp.scale, spec.units));
             let th = wt.tag + 1.5;
             pen.text(
                 [sheet_c[0] - text_w(&s, th) / 2.0, rect[1] + 2.0],

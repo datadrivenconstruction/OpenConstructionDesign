@@ -34,6 +34,7 @@
  "dset.dlg.auto": "Automatikus",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Előnézet",
  "dset.dlg.apply": "Lapok létrehozása",
  "dset.dlg.summary": "{n} lap, alaprajzok 1:{plan}, metszetek és homlokzatok 1:{views}, {paper}",

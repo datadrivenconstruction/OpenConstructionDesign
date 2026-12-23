@@ -471,7 +471,7 @@ pub use annot::{
     TagSpec, TagText,
 };
 pub use annot_text::{
-    dash_segments, stroke_hit, strokes_bbox, Anno, AnnoCtx, AnnoShape, AnnoStroke, AnnoView,
+    dash_segments, feet_inches, level_in_feet, stroke_hit, strokes_bbox, Anno, AnnoCtx, AnnoShape, AnnoStroke, AnnoView,
     AnnoXf, DetailDef, DetailFit, DetailStroke, DraftingDef, Leader, LeaderHead, LegendDef,
     LegendPlace, LegendRow, LegendSwatch, LineStyle, RegionFill, SpotKind, SpotValue, TextAlign,
     TextNote, TextStyle,

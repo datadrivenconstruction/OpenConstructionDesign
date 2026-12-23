@@ -1,0 +1,9 @@
+{
+ "ai.tool.export_pdf": "تصدير اللوحات إلى PDF",
+ "ai.tool.export_xlsx": "تصدير ملف XLSX",
+ "ai.tool.save_project": "عرض حفظ المشروع",
+ "ai.save_project.offer": "هل تريد حفظ المشروع {file}؟",
+ "ai.save_project.note": "يُستبدل الملف على القرص، بما في ذلك تغييراتك غير المحفوظة.",
+ "ai.save_project.save": "حفظ المشروع",
+ "ai.save_project.sent": "بدأ الحفظ"
+}

@@ -446,6 +446,14 @@ impl Outcome {
         &self.saved_as
     }
 
+    pub(super) fn failure_texts(&self, ru: bool) -> Vec<String> {
+        self.failures.iter().map(|f| f.text(ru)).collect()
+    }
+
+    pub(super) fn warnings(&self) -> &[String] {
+        &self.warnings
+    }
+
     pub(super) fn clean(&self) -> bool {
         self.failures.is_empty() && self.warnings.is_empty() && self.saved_as.is_empty()
     }
@@ -480,7 +488,7 @@ impl Outcome {
             s.push('\n');
             s += &msg(ru, "sheets.print.saved_as", &[("path", &shown)]);
         }
-        let failures: Vec<String> = self.failures.iter().map(|f| f.text(ru)).collect();
+        let failures = self.failure_texts(ru);
         lines(
             &mut s,
             count("sheets.print.failed", failures.len()),

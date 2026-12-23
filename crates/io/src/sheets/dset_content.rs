@@ -13,7 +13,7 @@ use ddc_model::{
 };
 
 use super::dset_draft::{self, Draft};
-use super::SheetError;
+use super::{LengthUnits, SheetError};
 
 type P = (f64, f64);
 
@@ -267,9 +267,11 @@ const BREAK_NOTCH: f64 = 0.025;
 /// floor, the roof above and the footing at the bottom, each with its thickness, mm, the names in
 /// one left-aligned column; a dimension chain over the wall layers, break lines where the cut runs
 /// out of the crop and the marks of the `levels` (name, elevation) it shows.
-fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String, f64)], c: [f64; 4]) -> Vec<ViewPrim> {
+fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String, f64)], c: [f64; 4], units: LengthUnits) -> Vec<ViewPrim> {
     let k = DETAIL_SCALE / 1000.0;
+    // stacked pieces are told apart by their millimetre; the notes read in the sheet's units
     let mm = |v: f64| (v * 1000.0).round() as i64;
+    let size = |v: f64| super::format_length(v, units);
     let half = |s: &str| (s.chars().count() as f64 + 1.0) * NOTE_CHAR * k / 2.0;
     let (step, edge) = (NOTE_STEP * k, 3.0 * k);
     // the cut pieces in the detail with their box
@@ -298,15 +300,15 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
                 floors.entry(-mm(b[3])).or_insert_with(|| (b, material.clone()));
             }
             t if t.contains("footing") && footings.insert(*element) => {
-                let s = format!("{} {} x {}", material_name(material), mm(b[2] - b[0]), mm(b[3] - b[1]));
+                let s = format!("{} {} x {}", material_name(material), size(b[2] - b[0]), size(b[3] - b[1]));
                 let at = (b[0].max(c[0]) + 0.05, b[1].max(c[1]) + 0.1);
                 out.push(note(at, (c[0] + edge + half(&s), c[1] + step * 0.6), s));
             }
             _ => {}
         }
     }
-    let wall_text = |b: &[f64; 4], m: &str| format!("{} {}", material_name(m), mm(b[2] - b[0]));
-    let floor_text = |b: &[f64; 4], m: &str| format!("{} {}", material_name(m), mm(b[3] - b[1]));
+    let wall_text = |b: &[f64; 4], m: &str| format!("{} {}", material_name(m), size(b[2] - b[0]));
+    let floor_text = |b: &[f64; 4], m: &str| format!("{} {}", material_name(m), size(b[3] - b[1]));
     // one column for the wall and floor names, its left edge in line
     let widest = walls
         .values()
@@ -348,7 +350,7 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     let high = |x: f64| roof.first().and_then(|b| mid_at(&b.ring, x)).unwrap_or(f64::NEG_INFINITY);
     let low_left = high(c[0] + edge) < high(c[2] - edge);
     for (i, b) in roof.iter().enumerate() {
-        let s = format!("{} {}", material_name(&b.material), mm(b.thickness));
+        let s = format!("{} {}", material_name(&b.material), size(b.thickness));
         let y = c[3] - step * (i as f64 + 0.7);
         let (x, at) = match low_left {
             true => (c[0] + edge + half(&s), c[0] + 0.5 + 0.06 * i as f64),
@@ -479,6 +481,8 @@ pub(super) fn in_ring(p: P, ring: &[P]) -> bool {
 
 /// Contour steps of a site plan, finest first, m; the first with at most `CONTOURS` lines is used.
 const CONTOUR_STEPS: [f64; 8] = [0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 50.0];
+/// The contour intervals of a sheet in feet and inches, m.
+const CONTOUR_STEPS_FT: [f64; 8] = [0.1524, 0.3048, 0.6096, 1.524, 3.048, 6.096, 15.24, 30.48];
 const CONTOURS: f64 = 12.0;
 /// A contour shorter than this has no room for its elevation, m.
 const CONTOUR_LABEL: f64 = 4.0;
@@ -488,7 +492,7 @@ pub(super) fn has_terrain(m: &Model) -> Result<bool, SheetError> {
 }
 
 /// The terrain from above: its edge, its regions and the contours with their elevations.
-fn terrain(m: &Model, level: i64, sep: &str) -> Result<Vec<ViewPrim>, SheetError> {
+fn terrain(m: &Model, level: i64, sep: &str, units: LengthUnits) -> Result<Vec<ViewPrim>, SheetError> {
     let mut out = vec![];
     for (id, _) in m.toposolids().map_err(me)? {
         // a surface that does not build is drawn nowhere else either
@@ -507,7 +511,11 @@ fn terrain(m: &Model, level: i64, sep: &str) -> Result<Vec<ViewPrim>, SheetError
         }
         let Some((lo, hi)) = b.tin.bounds() else { continue };
         let rise = hi.z - lo.z;
-        let Some(step) = CONTOUR_STEPS.into_iter().find(|s| rise / s <= CONTOURS) else { continue };
+        let steps = match units {
+            LengthUnits::Imperial => CONTOUR_STEPS_FT,
+            LengthUnits::Metric => CONTOUR_STEPS,
+        };
+        let Some(step) = steps.into_iter().find(|s| rise / s <= CONTOURS) else { continue };
         let lines = b.tin.contours(step, 5);
         let mut labels = vec![];
         for c in &lines {
@@ -516,7 +524,11 @@ fn terrain(m: &Model, level: i64, sep: &str) -> Result<Vec<ViewPrim>, SheetError
             let long: f64 = pts.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1)).sum();
             if long >= CONTOUR_LABEL {
                 // near the start: the middle of a contour is often under the building
-                labels.push(label(level, along(&pts, (long * 0.1).max(1.0)), (0.0, 0.0), format!("{:.2}", c.z).replace('.', sep)));
+                let z = match units {
+                    LengthUnits::Imperial => super::format_length(c.z, units),
+                    LengthUnits::Metric => format!("{:.2}", c.z).replace('.', sep),
+                };
+                labels.push(label(level, along(&pts, (long * 0.1).max(1.0)), (0.0, 0.0), z));
             }
         }
         out.extend(labels);
@@ -616,6 +628,7 @@ fn ceiling_plan(m: &Model, level: i64, d: &mut PlanView, text: &dyn Fn(&str) -> 
 
 /// Turns the model's plan (or section) `d` of `view` at 1:`scale` into the content the sheet shows;
 /// `crop` is the part the viewport is cut to, which marks beside a part have to stay in.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn show(
     m: &Model,
     content: &Content,
@@ -624,6 +637,7 @@ pub(super) fn show(
     scale: f64,
     d: &mut PlanView,
     text: &dyn Fn(&str) -> String,
+    units: LengthUnits,
 ) -> Result<(), SheetError> {
     let (level, cut) = match *view {
         ViewRef::Plan { level, cut } => (level, cut),
@@ -640,7 +654,7 @@ pub(super) fn show(
                 d.prims.retain(|p| matches!(p, ViewPrim::SectionCut { .. } | ViewPrim::Edge { .. }));
                 if let Some(c) = crop {
                     let roof = dset_draft::roof_layers(m, &mut d.prims, c)?;
-                    let notes = detail_notes(&d.prims, &roof, &levels, c);
+                    let notes = detail_notes(&d.prims, &roof, &levels, c, units);
                     d.prims.extend(notes);
                 }
             }
@@ -650,7 +664,7 @@ pub(super) fn show(
         ViewRef::View3d(_) => return Ok(()),
     };
     let outer = |p: &ViewPrim| matches!(p, ViewPrim::Dim { chain, .. } if *chain > 0 && *chain < INNER_CHAIN);
-    let mut dr = Draft::new(level, scale);
+    let mut dr = Draft::new(level, scale, units);
     match content {
         Content::Detail => {}
         Content::Floor => d.prims.retain(|p| !matches!(p, ViewPrim::Edge { table: "mep_run", .. })),
@@ -684,7 +698,7 @@ pub(super) fn show(
                 let ring = m.topo_built_shared(id).ok().and_then(|b| b.tin.outer_ring());
                 plot.extend(ring.map(|r| r.iter().map(|p| (p.x, p.y)).collect::<Vec<P>>()));
             }
-            d.prims.extend(terrain(m, level, &text("dset.area.decimal"))?);
+            d.prims.extend(terrain(m, level, &text("dset.area.decimal"), units)?);
             dset_draft::building(m, level, &rings, &plot, &mut dr, text)?;
         }
         Content::Roof => {

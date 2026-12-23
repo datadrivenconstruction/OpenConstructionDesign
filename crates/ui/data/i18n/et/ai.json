@@ -349,6 +349,7 @@
  "ai.ask.best": "Soovitatav",
  "ai.err.limit_repeat": "AI-mudel kordas tagasilükatud päringut uuesti, seetõttu tegevus peatati. Rohkem midagi ei tehtud: muuda päringut või mudelit või kõrvalda see, mis päringut takistab.",
  "ai.export.path": "Fail: {path}",
+ "ai.export.replaces": "Asendab olemasoleva faili: {path}",
  "ai.state.no_profile.kept": "Küsimus on salvestatud. See saadetakse, kui AI-assistent on ühendatud.",
  "ai.tool.check_layout": "Uste ja liikluse kontrollimine",
  "ai.tool.render_sheet": "Joonislehe renderdamine",

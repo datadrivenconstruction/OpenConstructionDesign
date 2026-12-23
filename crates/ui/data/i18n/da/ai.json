@@ -349,6 +349,7 @@
  "ai.ask.best": "Anbefalet",
  "ai.err.limit_repeat": "AI-modellen blev ved med at gentage et kald, der blev afvist, så svaret blev stoppet. Intet mere blev gjort: ændr anmodningen eller modellen, eller ret det, der blokerer kaldet.",
  "ai.export.path": "Fil: {path}",
+ "ai.export.replaces": "Erstatter den eksisterende fil: {path}",
  "ai.state.no_profile.kept": "Dit spørgsmål gemmes. Det sendes, når AI-assistenten er forbundet.",
  "ai.tool.check_layout": "Kontrollerer døre og cirkulation",
  "ai.tool.render_sheet": "Renderer et tegningsark",

@@ -34,6 +34,7 @@
  "dset.dlg.auto": "Tự động",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Xem trước",
  "dset.dlg.apply": "Tạo tờ",
  "dset.dlg.summary": "{n} tờ, mặt bằng 1:{plan}, mặt cắt và mặt đứng 1:{views}, {paper}",

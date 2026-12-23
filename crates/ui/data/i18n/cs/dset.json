@@ -34,6 +34,7 @@
  "dset.dlg.auto": "Automaticky",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Náhled",
  "dset.dlg.apply": "Vytvořit listy",
  "dset.dlg.summary": "{n} listů, půdorysy 1:{plan}, řezy a pohledy 1:{views}, {paper}",

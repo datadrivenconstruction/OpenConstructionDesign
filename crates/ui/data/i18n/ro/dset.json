@@ -34,6 +34,7 @@
  "dset.dlg.auto": "Automat",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Previzualizare",
  "dset.dlg.apply": "Creează planșele",
  "dset.dlg.summary": "{n} planșe, planuri 1:{plan}, secțiuni și elevații 1:{views}, {paper}",

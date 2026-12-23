@@ -249,8 +249,9 @@ enum Cmd {
     SectionBox(Box<(crate::view3d::boxdrag::CutState, crate::view3d::boxdrag::CutState)>),
     /// The assistant's mode of the project (`hist::set_reach`): before, after; no model operation.
     Reach(ddc_ai::limits::Reach, ddc_ai::limits::Reach),
-    /// Project units from the units dialog: before, after; no model operation.
-    Units(Units, Units),
+    /// Project units from the units dialog: shown before, after; whether the project's stored value
+    /// changed too (one model operation).
+    Units(Units, Units, bool),
 }
 
 /// What [`Editor::op_before`] read: the change head and the rooms before the operation.
@@ -1892,15 +1893,6 @@ impl Editor {
             self.put_redo(entry, c);
             return;
         }
-        if let Cmd::Units(before, _) = &c {
-            self.set_units(*before);
-            let done = hist::done_text(false, &hist::step_name(&c));
-            self.say(crate::status::Severity::Info, done);
-            self.status_cmd = Some("edit.redo");
-            self.status_entry = Some(entry);
-            self.put_redo(entry, c);
-            return;
-        }
         if let Cmd::SectionBox(s) = &c {
             self.box_due = Some(s.0);
             let done = hist::done_text(false, &hist::step_name(&c));
@@ -1929,6 +1921,7 @@ impl Editor {
         let n = match &c {
             Cmd::Ext(r) => r.n,
             Cmd::Ops(_, n) => *n as usize,
+            Cmd::Units(.., wrote) => usize::from(*wrote),
             _ => 1,
         };
         let mut kept = vec![];
@@ -1942,6 +1935,9 @@ impl Editor {
             .and_then(|_| self.reload_since(h))
         {
             Ok(()) => {
+                if let Cmd::Units(before, ..) = &c {
+                    self.set_units(*before);
+                }
                 let done = hist::done_text(false, &hist::step_name(&c));
                 self.say(crate::status::Severity::Info, stage::undo_status(done, &kept));
                 self.status_cmd = Some("edit.redo");
@@ -2061,10 +2057,14 @@ impl Editor {
             }
             Cmd::Reach(before, after) => crate::ai::ui::connect::switch_reach(&self.model, *after)
                 .map(|()| Cmd::Reach(*before, *after)),
-            Cmd::Units(before, after) => {
-                self.set_units(*after);
-                Ok(Cmd::Units(*before, *after))
+            Cmd::Units(before, after, wrote) => match wrote {
+                true => self.model.set_display_units(after.key()).and_then(|_| self.reload_since(head)),
+                false => Ok(()),
             }
+            .map(|()| {
+                self.set_units(*after);
+                Cmd::Units(*before, *after, *wrote)
+            }),
             other => self
                 .sec_redo(other)
                 .or_else(|| self.level_redo(other))

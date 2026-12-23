@@ -2,7 +2,9 @@
   "papers": {
     "A0": [841, 1189], "A1": [594, 841], "A2": [420, 594], "A3": [297, 420], "A4": [210, 297],
     "ANSI A": [215.9, 279.4], "ANSI B": [279.4, 431.8], "ANSI C": [431.8, 558.8],
-    "ANSI D": [558.8, 863.6], "ANSI E": [863.6, 1117.6]
+    "ANSI D": [558.8, 863.6], "ANSI E": [863.6, 1117.6],
+    "ARCH A": [228.6, 304.8], "ARCH B": [304.8, 457.2], "ARCH C": [457.2, 609.6],
+    "ARCH D": [609.6, 914.4], "ARCH E": [914.4, 1219.2]
   },
   "standards": {
     "iso": {
@@ -31,6 +33,43 @@
         {"x": 135, "y": 0, "w": 15, "h": 9, "label": "Rev.", "field": "revision", "key": "revision"},
         {"x": 150, "y": 0, "w": 18, "h": 9, "label": "Date of issue", "field": "issue_date", "key": "issue_date"},
         {"x": 168, "y": 0, "w": 12, "h": 9, "label": "Sheet", "field": "sheet", "key": "sheet"}
+      ]}
+    },
+    "us": {
+      "title": "US National CAD Standard (AIA sheet identification, vertical title strip)",
+      "frame": {"left": 12.7, "right": 12.7, "top": 12.7, "bottom": 12.7, "weight": 0.7, "trim_weight": 0.25},
+      "scales": [
+        {"max": 50, "cut": 0.7, "outline": 0.35, "thin": 0.18, "hatch": 0.13, "dim": 0.18, "tag": 3.5, "dim_text": 2.5, "grid_text": 3.5},
+        {"max": 100, "cut": 0.5, "outline": 0.25, "thin": 0.18, "hatch": 0.13, "dim": 0.18, "tag": 3.5, "dim_text": 2.5, "grid_text": 3.5},
+        {"max": 1000000000.0, "cut": 0.35, "outline": 0.25, "thin": 0.13, "hatch": 0.13, "dim": 0.13, "tag": 2.5, "dim_text": 1.8, "grid_text": 2.5}
+      ],
+      "dim": {"terminator": "arrow", "size": 2.5, "first": 10, "step": 8, "gap": 1.5, "overshoot": 2, "extend": 0, "text_gap": 1, "inner_gap": 3, "inner_min": 4},
+      "grid": {"radius": 5, "dash": [12, 3, 1, 3]},
+      "tag_finish_max_scale": 100,
+      "area_unit": "m²",
+      "decimal": ".",
+      "spot_north": "N",
+      "spot_east": "E",
+      "stamp_label_h": 1.8,
+      "stamp_value_h": 2.5,
+      "stamp_min_h": 1.8,
+      "fixed_words": true,
+      "numbering": "ncs",
+      "stamp": {"w": 88.9, "h": 156, "cells": [
+        {"x": 0, "y": 144, "w": 88.9, "h": 12, "label": "Project", "field": "name", "key": "name", "value_h": 3.5},
+        {"x": 0, "y": 132, "w": 88.9, "h": 12, "label": "Client", "field": "client", "key": "client"},
+        {"x": 0, "y": 120, "w": 88.9, "h": 12, "label": "Architect", "field": "organization", "key": "organization"},
+        {"x": 0, "y": 108, "w": 88.9, "h": 12, "label": "Project number", "field": "number", "key": "number"},
+        {"x": 0, "y": 96, "w": 44.45, "h": 12, "label": "Drawn by", "field": "author", "key": "author"},
+        {"x": 44.45, "y": 96, "w": 44.45, "h": 12, "label": "Checked by", "field": "checker", "key": "checker"},
+        {"x": 0, "y": 84, "w": 44.45, "h": 12, "label": "Approved by", "field": "approver", "key": "approver"},
+        {"x": 44.45, "y": 84, "w": 44.45, "h": 12, "label": "Status", "field": "status", "key": "status"},
+        {"x": 0, "y": 36, "w": 88.9, "h": 48, "label": "Sheet title", "field": "title", "key": "title", "value_h": 5},
+        {"x": 0, "y": 24, "w": 44.45, "h": 12, "label": "Scale", "field": "scale", "key": "scale"},
+        {"x": 44.45, "y": 24, "w": 44.45, "h": 12, "label": "Rev.", "field": "revision", "key": "revision"},
+        {"x": 0, "y": 12, "w": 44.45, "h": 12, "label": "Date", "field": "issue_date", "key": "issue_date"},
+        {"x": 44.45, "y": 12, "w": 44.45, "h": 12, "label": "Sheet", "field": "sheet", "key": "sheet"},
+        {"x": 0, "y": 0, "w": 88.9, "h": 12, "label": "Sheet number", "field": "identification", "key": "identification", "value_h": 5}
       ]}
     },
     "gost": {

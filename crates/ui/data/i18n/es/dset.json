@@ -35,6 +35,7 @@
  "dset.dlg.auto": "Auto",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Vista previa",
  "dset.dlg.apply": "Crear láminas",
  "dset.dlg.summary": "{n} láminas, plantas 1:{plan}, secciones y alzados 1:{views}, {paper}",

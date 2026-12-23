@@ -349,6 +349,7 @@
  "ai.ask.best": "Zalecane",
  "ai.err.limit_repeat": "Model AI powtarzał odrzucone wywołanie, więc turę zatrzymano. Nic więcej nie wykonano: zmień zapytanie lub model albo usuń przyczynę blokady.",
  "ai.export.path": "Plik: {path}",
+ "ai.export.replaces": "Zastępuje istniejący plik: {path}",
  "ai.state.no_profile.kept": "Pytanie zostaje zapisane. Zostanie wysłane po połączeniu z asystentem AI.",
  "ai.tool.check_layout": "Sprawdzanie drzwi i komunikacji",
  "ai.tool.render_sheet": "Renderowanie arkusza rysunku",

@@ -34,6 +34,7 @@
  "dset.dlg.auto": "Automatisch",
  "dset.dlg.std_gost": "GOST R 21.101",
  "dset.dlg.std_iso": "ISO 7200",
+ "dset.dlg.std_us": "US NCS",
  "dset.dlg.preview": "Voorbeeld",
  "dset.dlg.apply": "Bladen maken",
  "dset.dlg.summary": "{n} bladen, plattegronden 1:{plan}, doorsneden en aanzichten 1:{views}, {paper}",

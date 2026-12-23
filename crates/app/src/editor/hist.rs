@@ -105,7 +105,8 @@ impl Editor {
         self.undo
             .iter()
             .map(|c| match c {
-                Cmd::Underlay(_) | Cmd::SectionBox(..) | Cmd::Reach(..) | Cmd::Units(..) => 0,
+                Cmd::Underlay(_) | Cmd::SectionBox(..) | Cmd::Reach(..) => 0,
+                Cmd::Units(.., wrote) => usize::from(*wrote),
                 Cmd::Ext(r) => r.n,
                 Cmd::Ops(_, n) => *n as usize,
                 _ => 1,
@@ -144,8 +145,8 @@ impl Editor {
             None
             | Some(Cmd::Underlay(_))
             | Some(Cmd::SectionBox(..))
-            | Some(Cmd::Reach(..))
-            | Some(Cmd::Units(..)) => false,
+            | Some(Cmd::Reach(..)) => false,
+            Some(Cmd::Units(.., wrote)) => *wrote,
             Some(Cmd::Ext(r)) => r.n > 0,
             Some(Cmd::Ops(_, n)) => *n > 0,
             Some(_) => true,
@@ -301,15 +302,24 @@ impl Editor {
         Ok(())
     }
 
-    /// Project units picked in the units dialog as one undo step (no model operation). Undo puts
-    /// the units before it back; the units the project already has add no step.
+    /// Project units picked in the units dialog as one undo step: shown and stored in the project.
+    /// Undo puts both back; the units the project already has add no step.
     pub fn set_project_units(&mut self, u: crate::units::Units) -> bool {
+        use crate::units::Units;
         let before = self.tool.units;
-        if before == u {
+        let stored = self.model.display_units().ok().flatten().and_then(|k| Units::of_key(&k));
+        if before == u && stored.unwrap_or_default() == u {
             return false;
         }
+        let wrote = match self.model.set_display_units(u.key()) {
+            Ok(wrote) => wrote,
+            Err(e) => {
+                self.say(crate::status::Severity::Error, e.to_string());
+                return false;
+            }
+        };
         self.set_units(u);
-        self.push(Cmd::Units(before, u));
+        self.push(Cmd::Units(before, u, wrote));
         true
     }
 

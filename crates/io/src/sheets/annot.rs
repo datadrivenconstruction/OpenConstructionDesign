@@ -419,8 +419,11 @@ pub(super) fn room_tag(c: [f64; 2], lines: &[&str], h: f64, layer: usize) -> Pen
     }
 }
 
-pub(super) fn elev_text(e: f64, sep: &str) -> String {
-    if e.abs() < 5e-4 {
+/// A level as marks write it: `+3.000`, `±0.000`, `-0.300`, or in feet and inches.
+pub(super) fn elev_text(e: f64, sep: &str, units: LengthUnits) -> String {
+    if units == LengthUnits::Imperial {
+        ddc_model::level_in_feet(e)
+    } else if e.abs() < 5e-4 {
         format!("±{}", fmt_num(0.0, 3, sep))
     } else if e > 0.0 {
         format!("+{}", fmt_num(e, 3, sep))
@@ -636,11 +639,12 @@ impl Ctx<'_> {
                     self.wt.thin,
                     DIMS,
                 );
-                let s = elev_text(*value, self.sep);
+                let s = elev_text(*value, self.sep, self.units);
+                let wide = text_width(&s, th);
                 Some(along(
                     s,
                     [
-                        p[0] + k + text_width(&elev_text(*value, self.sep), th) / 2.0,
+                        p[0] + k + wide / 2.0,
                         p[1] + k,
                     ],
                     [1.0, 0.0],
