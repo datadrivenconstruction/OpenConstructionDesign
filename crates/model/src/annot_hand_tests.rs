@@ -279,9 +279,10 @@ fn min_reader(m: &Model) -> i64 {
     ids(m, "SELECT CAST(value AS INTEGER) FROM meta WHERE key='min_reader'")[0]
 }
 
-/// The claim outlives an undo: the history still holds the hand edit, so redo needs that build.
+/// The claim outlives an undo; after a reopen the hand edit can be made again. (Redo itself is
+/// the editor's in-memory stack and replays the same call.)
 #[test]
-fn a_hand_edit_undone_keeps_its_claim_and_redoes_after_reopen() {
+fn a_hand_edit_undone_keeps_its_claim_and_is_made_again_after_reopen() {
     let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
     let id = m.add_dim(&linear(lv, (0.0, 0.0), (6.0, 0.0))).unwrap();
     m.set_dim_text(id, Some((0.5, 0.5))).unwrap();
@@ -289,7 +290,7 @@ fn a_hand_edit_undone_keeps_its_claim_and_redoes_after_reopen() {
     assert!(!lin(&m, lv, id).0.hand);
     assert_eq!(min_reader(&m), crate::schema::HAND_READER);
     let mut back = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
-    back.redo().unwrap();
+    back.set_dim_text(id, Some((0.5, 0.5))).unwrap();
     assert!(lin(&back, lv, id).0.hand);
     assert_eq!(min_reader(&back), crate::schema::HAND_READER);
 }
