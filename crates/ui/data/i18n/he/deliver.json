@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} שורות לא נכתבו: להן עדיין אין צורת IFC.",
  "deliver.err.folder": "לא ניתן ליצור את התיקייה {dir}:",
  "deliver.err.no_sheets": "לפרויקט אין גיליונות להדפסה. הפעל את סט השרטוטים והרץ שוב.",
+ "deliver.err.empty_over_full": "דבר לא נשמר: המודל ריק, והקובץ כבר מכיל תוכן. הקובץ לא נגע.",
  "deliver.toast.done": "הקבצים מוכנים ב-{dir}",
  "deliver.toast.failed": "חלק מהקבצים לא נכתבו",
  "deliver.toast.show": "הצג",

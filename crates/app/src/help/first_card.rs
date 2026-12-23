@@ -241,7 +241,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                     .show(ui, |ui| {
                         ui.set_width(CARD_W - 2.0 * space::MD);
                         ui.label(th.rich(Role::BodyStrong, &title).color(s.text_primary));
-                        ui.add_space(space::SM);
+                        ui.add_space(space::XS);
                         if open {
                             for (i, text) in rows.iter().enumerate() {
                                 step_row(ui, &th, mark_of(i, cur), text);
@@ -260,7 +260,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                             ui.add_space(space::SM);
                         } else if let Some(now) = rows.get(cur) {
                             step_row(ui, &th, mark_of(cur, cur), now);
-                            ui.add_space(space::SM);
+                            ui.add_space(space::XS);
                         }
                         ui.horizontal(|ui| {
                             if Button::quiet(&more).small().show(ui, &th).clicked() {

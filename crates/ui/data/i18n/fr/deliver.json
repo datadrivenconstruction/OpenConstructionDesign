@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} lignes non écrites : elles n'ont pas encore de forme IFC.",
  "deliver.err.folder": "Impossible de créer le dossier {dir} :",
  "deliver.err.no_sheets": "Le projet ne contient aucune feuille à imprimer. Activez le jeu de plans et relancez.",
+ "deliver.err.empty_over_full": "Rien n'a été enregistré : le modèle est vide, et le fichier contient déjà du contenu. Le fichier est intact.",
  "deliver.toast.done": "Fichiers prêts dans {dir}",
  "deliver.toast.failed": "Certains fichiers n'ont pas été écrits",
  "deliver.toast.show": "Afficher",

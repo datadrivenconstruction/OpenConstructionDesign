@@ -44,5 +44,6 @@
  "ai.step.jump.tip": "Siirry vaiheen alkuun",
  "ai.step.why.unknown_tool": "Tekoäly kutsui työkalua, jota ei ole olemassa",
  "ai.step.why.check_too_big": "Kuvatarkistus ohitettiin: mallin koko on {n} Mt, raja on {max} Mt",
- "ai.step.why.check_no_view": "Kuvatarkistus ohitettiin: rakennusta ei voitu piirtää"
+ "ai.step.why.check_no_view": "Kuvatarkistus ohitettiin: rakennusta ei voitu piirtää",
+ "ai.step.why.check_no_consent": "Kuvatarkistus ohitettiin: et ole sallinut automaattisia kuvia rakennuksesta"
 }

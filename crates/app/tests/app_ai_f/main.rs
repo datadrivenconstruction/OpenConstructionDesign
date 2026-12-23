@@ -12,6 +12,7 @@ mod e2e_common;
 
 mod e2e_ai_anylang;
 mod e2e_ai_res_snapshot;
+mod e2e_ai_snap_consent;
 mod e2e_ai_create;
 mod e2e_ai_create_more;
 mod e2e_ai_design_notes;

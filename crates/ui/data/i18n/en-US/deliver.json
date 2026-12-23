@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} rows weren't written: they have no IFC form yet.",
  "deliver.err.folder": "Can't create the folder {dir}:",
  "deliver.err.no_sheets": "The project has no sheets to print. Turn on the drawing set and run again.",
+ "deliver.err.empty_over_full": "Nothing was saved: the model is empty, and the file already holds content. The file is untouched.",
  "deliver.toast.done": "Files are ready in {dir}",
  "deliver.toast.failed": "Some files weren't written",
  "deliver.toast.show": "Show",

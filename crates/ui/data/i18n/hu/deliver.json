@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} sort nem írtunk ki: még nincs IFC-alakjuk.",
  "deliver.err.folder": "A(z) {dir} mappa nem hozható létre:",
  "deliver.err.no_sheets": "A projektben nincs nyomtatható lap. Kapcsolja be a rajzkészletet, és futtassa újra.",
+ "deliver.err.empty_over_full": "Nem lett mentve: a modell üres, a fájlban viszont már van tartalom. A fájl érintetlen.",
  "deliver.toast.done": "A fájlok elkészültek itt: {dir}",
  "deliver.toast.failed": "Egyes fájlok nem íródtak ki",
  "deliver.toast.show": "Megjelenítés",

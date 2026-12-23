@@ -82,6 +82,13 @@ fn err(status: u16, id: Option<&J>, code: i64, message: &str) -> Resp {
     Resp::json(status, &err_body(id, code, message, None))
 }
 
+/// A single call or a batch over the rate limit. Also sent before the token check: the text
+/// tells nothing but the wait.
+pub(super) fn rate_refused(id: Option<&J>, wait_s: u64) -> Resp {
+    let why = format!("too many calls: this call did not run, send it again in {wait_s} s");
+    err(429, id, RATE_LIMITED, &why).with("Retry-After", wait_s.to_string())
+}
+
 fn unsupported(id: Option<&J>, requested: &str) -> Resp {
     let supported: Vec<&str> = MODERN_VERSIONS
         .iter()
@@ -438,8 +445,7 @@ fn use_tools(shared: &Shared, id: &J, era: Era, client: &str, args: &J, lang: &'
         return refused(why);
     }
     if let Err(wait_s) = shared.charge_batch(calls.len()) {
-        let why = format!("too many calls: this batch did not run, send it again in {wait_s} s");
-        return err(429, Some(id), RATE_LIMITED, &why).with("Retry-After", wait_s.to_string());
+        return rate_refused(Some(id), wait_s);
     }
     shared.note_client(client);
     let deadline = Instant::now() + shared.limits.call_wait;
