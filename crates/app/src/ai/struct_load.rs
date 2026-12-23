@@ -1273,6 +1273,95 @@ fn reactions(u: &Unit) -> Vec<(f64, f64)> {
     out.into_iter().zip(added.into_iter().map(|a| a.max(0.0))).collect()
 }
 
+/// Opens the note of a load that no support was found for; the reply says these first.
+pub(super) const NOT_CARRIED: &str = "LOAD NOT CARRIED";
+
+fn listed(mut ids: Vec<String>) -> String {
+    if ids.len() > 12 {
+        let more = ids.len() - 12;
+        ids.truncate(12);
+        ids.push(format!("{more} more"));
+    }
+    ids.join(", ")
+}
+
+/// Floors and roofs that found no support, one note each. Their load goes nowhere (no support is
+/// invented), so what stands under them is named as not verified.
+fn lost_decks(m: &Model, units: &[Unit], decks: &[Deck]) -> Vec<String> {
+    let posts = units
+        .iter()
+        .filter(|u| matches!(u.kind, Kind::Column | Kind::Wall));
+    let mut ground = posts.map(|u| u.pts[0].2).fold(f64::INFINITY, f64::min);
+    if !ground.is_finite() {
+        let levels = m.level_list().unwrap_or_default();
+        ground = levels.iter().map(|l| l.2).fold(f64::INFINITY, f64::min);
+    }
+    let mut out = vec![];
+    // a slab at the foot of the building lies on the ground
+    for d in decks
+        .iter()
+        .filter(|d| d.by.is_empty() && d.top > ground + 0.6)
+    {
+        let Some(ring) = d.rings.first() else {
+            continue;
+        };
+        let holes: f64 = d.rings[1..].iter().map(|r| ring_area(r)).sum();
+        let kn = d.load * (ring_area(ring) - holes).max(0.0);
+        let near = |p: P| {
+            const OFF: [(f64, f64); 5] =
+                [(0.0, 0.0), (0.4, 0.0), (-0.4, 0.0), (0.0, 0.4), (0.0, -0.4)];
+            OFF.iter().any(|o| inside(&d.rings, (p.0 + o.0, p.1 + o.1)))
+        };
+        let (mut under, mut thin) = (vec![], vec![]);
+        for u in units {
+            let post = matches!(u.kind, Kind::Column | Kind::Wall);
+            let p = if u.kind == Kind::Column {
+                u.pts[0]
+            } else {
+                u.middle()
+            };
+            let low = if post {
+                u.pts[0].2 < d.top - 0.5
+            } else {
+                bears_at(u) < d.top + 0.1
+            };
+            if !low || !near(p) {
+                continue;
+            }
+            let kind = match u.kind {
+                Kind::Column => "column",
+                Kind::Wall => "wall",
+                _ => "beam",
+            };
+            let names = u.ids.iter().map(|id| format!("{kind}:{id}"));
+            if u.kind == Kind::Wall && u.b < BEARING {
+                thin.extend(names);
+            } else {
+                under.extend(names);
+            }
+        }
+        let mut note = format!(
+            "{NOT_CARRIED}: {}, {kn:.0} kN, is in no column, wall or foundation: no support was found under it.",
+            d.name
+        );
+        if !under.is_empty() {
+            note += &format!(
+                " Check, not ok: {} and what is under them are sized without this load.",
+                listed(under)
+            );
+        }
+        if !thin.is_empty() {
+            note += &format!(
+                " Not counted as bearing: {}, thinner than {:.0} mm, taken as partitions.",
+                listed(thin),
+                BEARING * 1000.0
+            );
+        }
+        out.push(note);
+    }
+    out
+}
+
 /// The load take-down of the whole model.
 pub(super) fn take_down(m: &Model, l: &Loads) -> TakeDown {
     take_down_with(m, l, &Heavier::new())
@@ -1302,7 +1391,13 @@ pub(super) fn take_down_with(m: &Model, l: &Loads, heavier: &Heavier) -> TakeDow
             }
         }
     }
-    TakeDown { units, decks, notes }
+    let mut said = lost_decks(m, &units, &decks);
+    said.append(&mut notes);
+    TakeDown {
+        units,
+        decks,
+        notes: said,
+    }
 }
 
 impl TakeDown {
@@ -1373,6 +1468,66 @@ mod tests {
             top_level: None,
         };
         m.add_beam(&s).unwrap();
+    }
+
+    /// A 6 x 6 m slab of 9.5 kN/m2 (342 kN) on two walls of `t`, none for `t` = 0.
+    fn walled(t: f64) -> (Model, i64, i64) {
+        let (mut m, l0, l1, c) = model();
+        if t > 0.0 {
+            let layer = LayerSpec {
+                material: "Concrete".into(),
+                thickness: t,
+            };
+            let wall_type = m.add_wall_type("W", &[layer]).unwrap();
+            for y in [0.0, 6.0] {
+                m.add_wall(&ddc_model::WallSpec {
+                    a: (0.0, y),
+                    b: (6.0, y),
+                    level: l0,
+                    base_offset: 0.0,
+                    height: 3.5,
+                    wall_type,
+                    offset0: None,
+                })
+                .unwrap();
+            }
+        }
+        let layer = LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        };
+        let st = m.add_slab_type("S 200", &[layer]).unwrap();
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        m.add_slab(&SlabSpec {
+            level: l1,
+            slab_type: st,
+            offset: 0.0,
+            outer,
+            holes: vec![],
+        })
+        .unwrap();
+        (m, l0, c)
+    }
+
+    #[test]
+    fn a_slab_that_finds_no_support_is_named_with_its_load() {
+        // thin walls only, and a column that ends 1.5 m below the slab
+        let (mut m, l0, c) = walled(0.1);
+        col(&mut m, l0, c, (3.0, 3.0), 2.0);
+        let note = take_down(&m, &Loads::default()).notes.remove(0);
+        assert!(note.starts_with("LOAD NOT CARRIED: slab:"), "{note}");
+        assert!(note.contains(", 342 kN,"), "{note}");
+        assert!(note.contains("Check, not ok: column:"), "{note}");
+        assert!(note.contains("thinner than 140 mm"), "{note}");
+        // nothing under it at all
+        let note = take_down(&walled(0.0).0, &Loads::default()).notes.remove(0);
+        assert!(note.contains(", 342 kN,"), "{note}");
+        assert!(!note.contains("Check, not ok"), "{note}");
+        // on bearing walls nothing is said and the walls take all of it
+        let td = take_down(&walled(0.2).0, &Loads::default());
+        assert!(!td.notes.iter().any(|n| n.starts_with("LOAD NOT CARRIED")));
+        let spread: f64 = td.units.iter().map(|u| u.spread).sum();
+        assert!((spread - 342.0).abs() < 1.0, "{spread}");
     }
 
     #[test]
