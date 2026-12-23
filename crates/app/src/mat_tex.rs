@@ -367,7 +367,9 @@ fn maps_of(ed: &Editor, material: &str) -> Option<std::sync::Arc<Vec<u8>>> {
     let [n, r] = ddc_model::SurfaceMap::ALL.map(|map| {
         ed.model.material_map(material, map).ok().flatten().as_deref().and_then(decode_image)
     });
-    let src = |p: &Option<(u32, u32, Vec<u8>)>| p.as_ref().map(|(w, h, d)| (*w, *h, d.as_slice()));
+    fn src(p: &Option<(u32, u32, Vec<u8>)>) -> Option<(u32, u32, &[u8])> {
+        p.as_ref().map(|(w, h, d)| (*w, *h, d.as_slice()))
+    }
     texture::surface_maps(src(&n), src(&r))
 }
 
