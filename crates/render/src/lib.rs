@@ -45,6 +45,7 @@ pub mod test_env;
 pub mod texture;
 #[cfg(feature = "gpu")]
 mod texture_gpu;
+pub mod viewfile;
 pub mod vpack;
 
 pub use camera::{OrbitCamera, Ray};

@@ -51,6 +51,9 @@ on:
       big_levels:
         description: storeys of that model, 12.6k elements each
         default: "8"
+      view_file:
+        description: "only the view file at these element counts, comma separated (e.g. 90000,775000)"
+        default: ""
       big_import:
         description: >-
           only big imported IFC models (tools/big_bench.py): ids of tools/bigfile_bench/models.json or
@@ -69,7 +72,7 @@ env:
 jobs:
   perf:
     name: perf budgets (release)
-    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import }}
+    if: ${{ !inputs.scale && inputs.ifc_profile == '' && !inputs.big_import && !inputs.view_file }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     steps:
@@ -178,7 +181,7 @@ jobs:
   # bench/perf_budget_ledger.jsonl fails; the ledger and a dashboard page are the artifact.
   scale:
     name: scale budget (${{ matrix.os }})
-    if: ${{ !inputs.open_time && !inputs.big_import }}
+    if: ${{ !inputs.open_time && !inputs.big_import && !inputs.view_file }}
     strategy:
       fail-fast: false
       matrix:
@@ -226,6 +229,52 @@ jobs:
             bench/perf_budget_ledger.jsonl
             perf_dashboard.html
           if-no-files-found: ignore
+
+  # The view file against the project and GLB, then the application's own bench on the same
+  # project twice: composed as always, and from the view file. Software adapter: GPU times only compare.
+  view-file:
+    name: view file (release)
+    if: ${{ !!inputs.view_file }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 10
+      - name: toolchain
+        timeout-minutes: 10
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        timeout-minutes: 15
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
+      - uses: Swatinem/rust-cache@v2
+        timeout-minutes: 10
+        with:
+          shared-key: perf-release
+          cache-workspace-crates: true
+          save-if: false
+      - name: projects, sizes and load times
+        timeout-minutes: 120
+        env:
+          DDC_VIEW_ELEMENTS: ${{ inputs.view_file }}
+          DDC_VIEW_OUT: ${{ runner.temp }}/view
+        run: |
+          nproc; free -g
+          cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact open::viewcache::tests::view_file_at_scale 2>&1 | grep -E "VIEWFILE|test result|panicked|^error|^ +-->"; test ${PIPESTATUS[0]} -eq 0
+      - name: application bench, composed and from the view file
+        timeout-minutes: 90
+        env:
+          XDG_DATA_HOME: ${{ runner.temp }}/view-data
+        run: |
+          cargo build -q --release --locked -p ddc-app
+          for f in "$RUNNER_TEMP"/view/*.ddc; do
+            echo "COMPOSED $(basename "$f")"; target/release/ddc-app --bench "$f" --frames 30
+            DDC_BENCH_VIEW_CACHE=1 target/release/ddc-app --bench "$f" --frames 1 > /dev/null
+            echo "VIEW-CACHE $(basename "$f")"; DDC_BENCH_VIEW_CACHE=1 target/release/ddc-app --bench "$f" --frames 30
+          done
 
   # Large foreign IFC files and generated cases, one JSON line per case and commit. No GPU on the
   # runner: the gpu_ figures come from a software adapter and say nothing about a real one.
