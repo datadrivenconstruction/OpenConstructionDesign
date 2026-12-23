@@ -990,7 +990,7 @@ fn picture_of_a_layered_wall_with_a_door_cut() {
         d.join_job();
     }
     let key = d.step_caps(&ed, Some(bx), poche, false);
-    let scene = d
+    let mut scene = d
         .output(&ed, key, &Default::default(), 0)
         .expect("a new scene");
     assert!(!scene.cut_lines.is_empty());
@@ -1010,16 +1010,34 @@ fn picture_of_a_layered_wall_with_a_door_cut() {
         Ok(i) => i,
         Err(e) => return eprintln!("offscreen skipped: {e}"),
     };
-    let dark = |p: &[u8]| p[..3].iter().all(|c| *c < 45);
-    // down the middle column: the contour crosses it in runs of at least two pixels
-    let column: Vec<bool> = (0..900)
-        .map(|y| dark(&img.rgba[(y * 900 + 450) * 4..]))
-        .collect();
-    let runs: Vec<usize> = column
-        .split(|d| !d)
-        .map(<[bool]>::len)
-        .filter(|n| *n > 0)
-        .collect();
+    // linear light: a half covered pixel counts as half
+    let lum = |p: &[u8]| {
+        let lin = |v: u8| {
+            let v = f32::from(v) / 255.0;
+            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * lin(p[0]) + 0.7152 * lin(p[1]) + 0.0722 * lin(p[2])
+    };
+    // the ink of the line at height `y` of the plan, down the column over `x`, in rows of pixels:
+    // each side is measured against its own background, wherever the line falls on the pixel grid
+    let ink = |rgba: &[u8], x: f32, y: f32| {
+        let n = cam.project(Vec3::new(x, y, 1.0), 1.0);
+        let (col, c) = (((n.x + 1.0) * 450.0) as usize, (1.0 - n.y) * 450.0);
+        let at = |row: usize| lum(&rgba[(row * 900 + col) * 4..]);
+        let mid = c as usize;
+        let line = lum(&[29, 31, 37]);
+        (mid - 3..=mid + 3)
+            .map(|row| {
+                let bg = at(if (row as f32 + 0.5) < c { mid - 4 } else { mid + 4 });
+                ((bg - at(row)) / (bg - line)).clamp(0.0, 1.0)
+            })
+            .sum::<f32>()
+    };
+    // both faces at least half as strong again as the line between the layers, which is there
+    let strong = |rgba: &[u8], x: f32| {
+        let layer = ink(rgba, x, 0.05);
+        layer >= 0.7 && ink(rgba, x, 0.2) >= 1.5 * layer && ink(rgba, x, -0.2) >= 1.5 * layer
+    };
     // the column as (first row, rows, colour): says where each line lies and how it is shaded
     let mut bands: Vec<(usize, usize, [u8; 3])> = Vec::new();
     for y in 0..900 {
@@ -1030,8 +1048,13 @@ fn picture_of_a_layered_wall_with_a_door_cut() {
             _ => bands.push((y, 1, c)),
         }
     }
-    let lines: Vec<(f32, [f32; 3], [f32; 3])> = scene.cut_lines.iter().map(|l| (l.width, l.a, l.b)).collect();
-    assert!(runs.iter().filter(|n| **n >= 2).count() >= 2, "{runs:?}\ncolumn {bands:?}\ncut lines {lines:?}");
+    let inks = [0.2, 0.05, -0.2].map(|y| ink(&img.rgba, 1.0, y));
+    assert!(strong(&img.rgba, 1.0), "ink of face, layer line, face: {inks:?}\ncolumn {bands:?}");
+    // unbroken from the end of the wall up to the door
+    for k in 1..=28 {
+        let x = k as f32 * 0.05;
+        assert!(strong(&img.rgba, x), "the contour breaks at x = {x}");
+    }
     let fills: std::collections::HashSet<[u8; 3]> = (0..900)
         .map(|y| {
             let p = &img.rgba[(y * 900 + 450) * 4..];
@@ -1039,4 +1062,18 @@ fn picture_of_a_layered_wall_with_a_door_cut() {
         })
         .collect();
     assert!(fills.len() >= 3, "background and two materials: {fills:?}");
+    // the measure sees a fault: an outline in the pen of the layer lines, and a face without one
+    let lines = scene.cut_lines.clone();
+    let thin = lines.iter().map(|l| {
+        let mut l = *l;
+        l.width = l.width.min(crate::view3d::cutlines::THIN);
+        l
+    });
+    scene.cut_lines = Arc::new(thin.collect());
+    let img = render_rgba(&scene, &cam, (900, 900), &look).unwrap();
+    assert!(!strong(&img.rgba, 1.0), "a 1 px outline passes");
+    let top = |p: &[f32; 3]| (p[1] - 0.2).abs() < 1e-3;
+    scene.cut_lines = Arc::new(lines.iter().filter(|l| !(top(&l.a) && top(&l.b))).copied().collect());
+    let img = render_rgba(&scene, &cam, (900, 900), &look).unwrap();
+    assert!(!strong(&img.rgba, 1.0), "a face without an outline passes");
 }
