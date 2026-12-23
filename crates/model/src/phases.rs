@@ -198,6 +198,7 @@ impl PhaseFilter {
             return Hidden;
         }
         match (self, st) {
+            (PhaseFilter::Off, S::Demolished) => Dashed,
             (PhaseFilter::Off, _) => Normal,
             (PhaseFilter::Complete, S::Existing | S::New) => Normal,
             (PhaseFilter::Existing, S::Existing | S::Demolished) => Normal,
@@ -899,6 +900,42 @@ impl Model {
 
     pub fn phase_index(&self) -> Result<PhaseIndex, Error> {
         PhaseIndex::load(&self.db)
+    }
+
+    /// A printed plan of `level` as its view shows the phases: what is hidden goes, what is
+    /// demolished is drawn with dashed lines and no fill.
+    pub fn apply_plan_phases(&self, level: i64, plan: &mut crate::PlanView) -> Result<(), Error> {
+        use crate::{LineClass, ViewPrim as P};
+        let view = self.view_phase(ViewKey::Plan(level))?;
+        let ix = self.phase_index()?;
+        let show = |t: &str, id: i64| ix.show(t, id, view);
+        let dashed = |table, element, a, b| P::Edge { table, element, class: LineClass::Overhead, a, b };
+        let mut out = Vec::with_capacity(plan.prims.len());
+        for p in std::mem::take(&mut plan.prims) {
+            let at = match &p {
+                P::Cut { wall, .. } => show("wall", *wall),
+                P::DoorLeaf { opening, .. } | P::DoorSwing { opening, .. } | P::WindowLine { opening, .. } => show("opening", *opening),
+                P::CurtainLine { curtain, .. } => show("curtain_wall", *curtain),
+                P::Edge { table, element, .. } => show(table, *element),
+                _ => PhaseShow::Normal,
+            };
+            match (at, p) {
+                (PhaseShow::Hidden, _) => {}
+                (PhaseShow::Dashed, P::Cut { wall, ring, .. }) => {
+                    let n = ring.len();
+                    out.extend((0..n).map(|i| dashed("wall", wall, ring[i], ring[(i + 1) % n])));
+                }
+                (PhaseShow::Dashed, P::DoorLeaf { opening, a, b } | P::WindowLine { opening, a, b }) => {
+                    out.push(dashed("opening", opening, a, b));
+                }
+                (PhaseShow::Dashed, P::DoorSwing { .. }) => {}
+                (PhaseShow::Dashed, P::CurtainLine { curtain, a, b }) => out.push(dashed("curtain_wall", curtain, a, b)),
+                (PhaseShow::Dashed, P::Edge { table, element, a, b, .. }) => out.push(dashed(table, element, a, b)),
+                (_, p) => out.push(p),
+            }
+        }
+        plan.prims = out;
+        Ok(())
     }
 
     /// A new phase after `after` (None appends at the end).

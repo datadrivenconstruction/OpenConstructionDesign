@@ -126,6 +126,9 @@ pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> 
         return Ok(d);
     }
     let mut d = plain_drawing(m, v)?;
+    if let ViewRef::Plan { level, .. } = v.view {
+        m.apply_plan_phases(level, &mut d).map_err(me)?;
+    }
     if let Some(only) = &only {
         ddc_model::Model::isolate_prims(&mut d.prims, only);
         let plan = matches!(v.view, ViewRef::Plan { .. });

@@ -18,6 +18,48 @@ fn file(body: &str) -> String {
     format!("{HEAD}{body}ENDSEC;\nEND-ISO-10303-21;\n")
 }
 
+/// Two walls of one storey; a fresh model has the standard three phases.
+fn walls() -> (Model, i64, [i64; 2]) {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let t = m.add_wall_type("W200", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let w = [0.0, 3.0].map(|y| {
+        let spec = WallSpec { a: (0.0, y), b: (5.0, y), level: l, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        m.add_wall(&spec).unwrap()
+    });
+    (m, l, w)
+}
+
+fn renovated() -> (Model, i64, [i64; 2]) {
+    let (mut m, l, w) = walls();
+    let p: Vec<i64> = m.phases().unwrap().iter().map(|p| p.id).collect();
+    m.set_element_phases(&[("wall", w[0])], Some(p[0]), Some(Some(p[1]))).unwrap();
+    m.set_element_phases(&[("wall", w[1])], Some(p[0]), None).unwrap();
+    (m, l, w)
+}
+
+#[test]
+fn a_printed_plan_draws_demolished_walls_dashed() {
+    let (m, level, w) = renovated();
+    let v = ViewportDef {
+        sheet: 0,
+        view: ViewRef::Plan { level, cut: 1.2 },
+        scale: 50.0,
+        center: (0.0, 0.0),
+        crop: None,
+        title: String::new(),
+    };
+    let d = crate::sheets::view_drawing(&m, &v).unwrap();
+    let filled = |id: i64| d.prims.iter().any(|p| matches!(p, ViewPrim::Cut { wall, .. } if *wall == id));
+    let dashed = |id: i64| {
+        d.prims.iter().any(|p| {
+            matches!(p, ViewPrim::Edge { table: "wall", element, class: ddc_model::LineClass::Overhead, .. } if *element == id)
+        })
+    };
+    assert!(!filled(w[0]) && dashed(w[0]), "the demolished wall");
+    assert!(filled(w[1]) && !dashed(w[1]), "the kept wall");
+}
+
 fn extrusion(n: u32, profile: &str, depth: f64, placed: &str) -> String {
     let (p, s, r, d) = (n, n + 1, n + 2, n + 3);
     format!(
