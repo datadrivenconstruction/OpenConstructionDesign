@@ -102,7 +102,6 @@ impl CapsKey {
     fn place(&self) -> ([u32; 6], u32, Option<[u32; 4]>) {
         (self.b.map(f32::to_bits), self.turn, self.plane)
     }
-
 }
 
 /// Result for one body and plane. A failed computation is not the same as nothing to fill.
@@ -487,7 +486,6 @@ impl Paint {
     }
 }
 
-
 /// Scene for the viewport: base meshes as the same `Arc`s (no copies), except those hidden by the view;
 /// fills carry the category of their source; instances are the same list if nothing is
 /// hidden.
@@ -547,7 +545,6 @@ fn same_place(a: &Aabb, b: &Aabb) -> bool {
     let (da, db) = ((a.max - a.min).length(), (b.max - b.min).length());
     ddc_render::nav::intersect(a, b).is_some() && db < da * 2.0 + 1.0 && da < db * 2.0 + 1.0
 }
-
 
 /// Terrain and flat sheets are open by nature: nothing to report about them.
 fn a_surface(m: &SceneMesh) -> bool {

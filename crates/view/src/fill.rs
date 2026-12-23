@@ -12,7 +12,6 @@ use ddc_render::{Aabb, Clip, HalfSpace, Scene, SceneMesh};
 /// Faces of the cut: six of the box, then the plane at any angle.
 pub const FACES: usize = 7;
 
-
 /// The half-space behind each face: the six of the box in the order -x, +x, -y, +y, -z, +z of
 /// its own axes, then the plane.
 pub fn faces(cut: &Clip) -> [Option<HalfSpace>; FACES] {
@@ -193,10 +192,9 @@ pub fn untrimmed(bb: &Aabb, cut: &Clip, others: &[HalfSpace]) -> bool {
 /// The fill where the other faces of the cut end it; `None`: nothing is left.
 pub fn trim(m: &SceneMesh, cut: &Clip, others: &[HalfSpace]) -> Option<SceneMesh> {
     match cut.bx {
-        Some(b) if cut.turn == 0.0 && cut.plane.is_none() => caps::clip_to_box(
-            m,
-            &[b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z],
-        ),
+        Some(b) if cut.turn == 0.0 && cut.plane.is_none() => {
+            caps::clip_to_box(m, &[b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z])
+        }
         _ => clip_to(m, others),
     }
 }

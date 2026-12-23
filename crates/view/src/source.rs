@@ -168,7 +168,10 @@ pub struct Want {
 #[non_exhaustive]
 pub enum SourceError {
     Cancelled,
-    OverBudget { need: u64, free: u64 },
+    OverBudget {
+        need: u64,
+        free: u64,
+    },
     /// This part or element cannot be read; the rest of the source still can.
     Damaged(String),
     /// The source itself cannot be read any more.
@@ -183,7 +186,10 @@ impl std::fmt::Display for SourceError {
         match self {
             Self::Cancelled => f.write_str("cancelled"),
             Self::OverBudget { need, free } => {
-                write!(f, "over the memory budget: {need} bytes needed, {free} free")
+                write!(
+                    f,
+                    "over the memory budget: {need} bytes needed, {free} free"
+                )
             }
             Self::Damaged(why) => write!(f, "damaged: {why}"),
             Self::Io(why) => write!(f, "cannot read the source: {why}"),
