@@ -4,7 +4,7 @@
 //! the element API (`elem::api`), the same list the properties panel shows.
 
 use super::fmt::{self, Out};
-use super::modify_cmds::add_op;
+use super::modify_cmds::{add_op, with_field};
 use super::modify_plan::ToolAct;
 use super::plan::PlanOp;
 use super::session::{Core, Done};
@@ -243,7 +243,12 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             ));
         }
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemSet { table: f.table, id, name, value, scope }))
+    crate::grips::take_warnings();
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemSet { table: f.table, id, name, value, scope }))?;
+    if let Some(w) = crate::grips::take_warnings() {
+        done.reply.text = with_field(&done.reply.text, "warnings", &w);
+    }
+    Ok(done)
 }
 
 pub fn elem_set_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {

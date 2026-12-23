@@ -41,5 +41,6 @@
  "edit_status.diag.filler": "Relleno de junta: {e}",
  "edit_status.corner.pinned": "El muro #{id} está fijado: no se ha movido y la esquina queda abierta",
  "edit_status.corner.join_off": "El muro #{id} no puede unirse aquí: no se ha movido y la esquina queda abierta",
- "edit_status.corner.no_room": "El muro #{id} cortaría un elemento alojado o desaparecería: no se ha movido y la esquina queda abierta"
+ "edit_status.corner.no_room": "El muro #{id} cortaría un elemento alojado o desaparecería: no se ha movido y la esquina queda abierta",
+ "edit_status.corner.pinned_hosted": "El muro #{id} tiene un elemento fijado: no se ha movido y la esquina queda abierta"
 }

@@ -41,5 +41,6 @@
  "edit_status.diag.filler": "Liitekoha täitematerjal: {e}",
  "edit_status.corner.pinned": "Sein #{id} on kinnitatud: see jäi paigale ja nurk on lahti",
  "edit_status.corner.join_off": "Seina #{id} ei tohi siin ühendada: see jäi paigale ja nurk on lahti",
- "edit_status.corner.no_room": "Sein #{id} lõikaks paigaldatud elementi või kaoks: see jäi paigale ja nurk on lahti"
+ "edit_status.corner.no_room": "Sein #{id} lõikaks paigaldatud elementi või kaoks: see jäi paigale ja nurk on lahti",
+ "edit_status.corner.pinned_hosted": "Seinal #{id} on kinnitatud element: see jäi paigale ja nurk on lahti"
 }

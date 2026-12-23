@@ -41,5 +41,6 @@
  "edit_status.diag.filler": "Preenchimento de junta: {e}",
  "edit_status.corner.pinned": "A parede #{id} está fixada: ficou no lugar e o canto está aberto",
  "edit_status.corner.join_off": "A parede #{id} não pode se unir aqui: ficou no lugar e o canto está aberto",
- "edit_status.corner.no_room": "A parede #{id} cortaria um elemento hospedado ou desapareceria: ficou no lugar e o canto está aberto"
+ "edit_status.corner.no_room": "A parede #{id} cortaria um elemento hospedado ou desapareceria: ficou no lugar e o canto está aberto",
+ "edit_status.corner.pinned_hosted": "A parede #{id} tem um elemento fixado: ficou no lugar e o canto está aberto"
 }
