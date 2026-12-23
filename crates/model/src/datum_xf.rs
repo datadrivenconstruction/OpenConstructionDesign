@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Plan transforms of stairs, railings, grids and reference planes, the helper behind the
 //! matching `Target`s. A railing on a host's edge rides along with it; a grid moves in place, so
-//! dimensions that reference it stay attached, and only columns placed on its intersections
-//! follow it.
+//! dimensions that reference it stay attached, and the columns, member ends, deck corners and
+//! free footings placed on its intersections follow it.
 
 use crate::modify::{ModifyError, Target};
 use crate::ops::Snapshots;
@@ -81,15 +81,53 @@ pub(crate) fn watermarks(db: &Connection, s: &mut Snapshots, ts: &[Target]) -> R
     Ok(())
 }
 
-/// A column that was placed on the crossing of two grids and moves with it.
+/// The points that stay on a grid crossing: the table, the key its undo snapshot is taken by,
+/// the x and y columns, further columns that move by as much, and which rows.
+struct Held {
+    table: &'static str,
+    key: &'static str,
+    at: (&'static str, &'static str),
+    also: Option<(&'static str, &'static str)>,
+    which: &'static str,
+}
+
+const fn held(table: &'static str, key: &'static str, x: &'static str, y: &'static str) -> Held {
+    Held { table, key, at: (x, y), also: None, which: "1" }
+}
+
+/// Columns, both ends of members, corners of decks and rafts, and footings that stand alone (one
+/// under a column or a wall follows that host).
+const HELD: [Held; 12] = [
+    Held { table: "col", key: "id", at: ("x", "y"), also: Some(("tx", "ty")), which: "1" },
+    held("beam", "id", "ax", "ay"),
+    held("beam", "id", "bx", "by"),
+    held("brace", "id", "ax", "ay"),
+    held("brace", "id", "bx", "by"),
+    held("truss", "id", "ax", "ay"),
+    held("truss", "id", "bx", "by"),
+    held("slab_vertex", "slab", "x", "y"),
+    held("raft_vertex", "raft", "x", "y"),
+    Held { table: "iso_footing", key: "id", at: ("x", "y"), also: None, which: "col IS NULL" },
+    Held { table: "strip_footing", key: "id", at: ("ax", "ay"), also: None, which: "wall IS NULL" },
+    Held { table: "strip_footing", key: "id", at: ("bx", "by"), also: None, which: "wall IS NULL" },
+];
+
+/// A point that was placed on the crossing of two grids and moves with it.
 pub(crate) struct Follower {
-    col: i64,
+    held: &'static Held,
+    row: i64,
+    id: i64,
     g: i64,
     h: i64,
     from: P,
 }
 
-/// Columns standing on an intersection of two grids of which at least one is moved.
+/// The element a key of a held table belongs to.
+fn owner(table: &str) -> &str {
+    table.strip_suffix("_vertex").unwrap_or(table)
+}
+
+/// The points standing on an intersection of two grids of which at least one is moved.
 pub(crate) fn followers(db: &Connection, ts: &[Target]) -> Result<Vec<Follower>, Error> {
     let moved: Vec<i64> = ts
         .iter()
@@ -105,28 +143,21 @@ pub(crate) fn followers(db: &Connection, ts: &[Target]) -> Result<Vec<Follower>,
         .into_iter()
         .filter(|x| moved.contains(&x.0) || moved.contains(&x.1))
         .collect();
-    let cols: Vec<(i64, f64, f64)> = {
-        let mut st = db.prepare("SELECT id,x,y FROM col")?;
-        let v = st
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
-            .collect::<Result<Vec<_>, _>>()?;
-        v
-    };
+    let own: std::collections::HashSet<(&str, i64)> = ts.iter().map(|t| crate::modify::table_of(*t)).collect();
     let mut out: Vec<Follower> = vec![];
-    for (c, x, y) in cols {
-        if ts.contains(&Target::Column(c)) || out.iter().any(|f| f.col == c) {
-            continue;
-        }
-        if let Some(p) = pts
-            .iter()
-            .find(|p| (p.2 .0 - x).hypot(p.2 .1 - y) < ON_POINT)
-        {
-            out.push(Follower {
-                col: c,
-                g: p.0,
-                h: p.1,
-                from: p.2,
-            });
+    for held in &HELD {
+        let Held { table, key, at: (x, y), which, .. } = held;
+        let mut st = db.prepare(&format!("SELECT rowid,{key},{x},{y} FROM {table} WHERE {which}"))?;
+        let rows = st
+            .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?)))?
+            .collect::<Result<Vec<_>, _>>()?;
+        for (row, id, x, y) in rows {
+            if own.contains(&(owner(table), id)) {
+                continue;
+            }
+            if let Some(p) = pts.iter().find(|p| (p.2 .0 - x).hypot(p.2 .1 - y) < ON_POINT) {
+                out.push(Follower { held, row, id, g: p.0, h: p.1, from: p.2 });
+            }
         }
     }
     Ok(out)
@@ -159,10 +190,12 @@ pub(crate) fn settle(
             .min_by(|a, b| d(a).total_cmp(&d(b)));
         let Some(to) = to else { continue };
         let (dx, dy) = (to.0 - f.from.0, to.1 - f.from.1);
-        s.save(db, "col", "id", f.col)?;
+        let Held { table, key, at: (x, y), also, .. } = f.held;
+        s.save(db, table, key, f.id)?;
+        let also = also.map_or(String::new(), |(a, b)| format!(",{a}={a}+?2,{b}={b}+?3"));
         db.execute(
-            "UPDATE col SET x=x+?2,y=y+?3,tx=tx+?2,ty=ty+?3 WHERE id=?1",
-            params![f.col, dx, dy],
+            &format!("UPDATE {table} SET {x}={x}+?2,{y}={y}+?3{also} WHERE rowid=?1"),
+            params![f.row, dx, dy],
         )?;
     }
     for t in ts {
@@ -258,8 +291,8 @@ pub(crate) fn transform(
 mod tests {
     use crate::views::tests::room_6x4;
     use crate::{
-        ColumnSpec, DimGeom, DimKind, DimRef, DimSpec, GridSpec, MemberShape, Model, RailingHost,
-        RailingSpec, StairSpec, Target,
+        BeamJoin, BeamSpec, ColumnSpec, DimGeom, DimKind, DimRef, DimSpec, GridSpec, Just, LayerSpec,
+        MemberShape, Model, RailingHost, RailingSpec, SlabSpec, StairSpec, Target,
     };
 
     fn ids(m: &Model, sql: &str) -> Vec<i64> {
@@ -343,6 +376,61 @@ mod tests {
         assert_eq!(now[1], (3.0, 3.0), "a column off the crossing stays");
         m.undo().unwrap();
         assert_eq!(at(&m)[0], (1.0, 2.0));
+    }
+
+    #[test]
+    fn beams_and_deck_corners_stay_on_the_moved_crossing() {
+        let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+        let g1 = m.add_grid(&GridSpec::line("A", (1.0, -1.0), (1.0, 5.0))).unwrap();
+        m.add_grid(&GridSpec::line("B", (-1.0, 2.0), (7.0, 2.0))).unwrap();
+        m.add_grid(&GridSpec::line("C", (5.0, -1.0), (5.0, 5.0))).unwrap();
+        let mt = m
+            .add_member_type("B", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete")
+            .unwrap();
+        let beam = m
+            .add_beam(&BeamSpec {
+                top_level: None,
+                level: lv,
+                member_type: mt,
+                a: (1.0, 2.0, 3.0),
+                b: (5.0, 2.0, 3.0),
+                bulge: 0.0,
+                yjust: Just::Center,
+                zjust: Just::Center,
+                rotation: 0.0,
+                start_ext: 0.0,
+                end_ext: 0.0,
+                join_start: BeamJoin::Auto,
+                join_end: BeamJoin::Auto,
+            })
+            .unwrap();
+        let ends = |m: &Model| {
+            let b = m.beam(beam).unwrap();
+            (b.a.0, b.b.0)
+        };
+        let st = m.add_slab_type("D", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let slab = m
+            .add_slab(&SlabSpec {
+                level: lv,
+                slab_type: st,
+                offset: 3.0,
+                outer: vec![(1.0, 2.0), (5.0, 2.0), (5.0, 4.0), (1.0, 4.0)],
+                holes: vec![],
+            })
+            .unwrap();
+        let corners = |m: &Model| ids(m, &format!("SELECT COUNT(*) FROM slab_vertex WHERE slab={slab} AND abs(x-1.5)<1e-9"))[0];
+        let area = |m: &Model| -> f64 {
+            m.sql().query_row("SELECT SUM(area) FROM slab_qty WHERE slab=?1", [slab], |r| r.get(0)).unwrap()
+        };
+        m.move_elements(&[Target::Grid(g1)], (0.5, 0.0)).unwrap();
+        assert_eq!(ends(&m), (1.5, 5.0), "the beam goes with its column line");
+        // the corner on grid B goes, the one off every crossing stays
+        assert_eq!(corners(&m), 1);
+        assert!((area(&m) - 7.5).abs() < 1e-6, "{}", area(&m));
+        m.undo().unwrap();
+        assert_eq!(ends(&m), (1.0, 5.0));
+        assert!((area(&m) - 8.0).abs() < 1e-6, "{}", area(&m));
+        m.assert_integrity();
     }
 
     #[test]
