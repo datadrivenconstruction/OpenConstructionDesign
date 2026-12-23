@@ -94,7 +94,7 @@ impl Sharer {
 
     /// The scene with repeated meshes turned into instance groups; `None` when nothing repeats
     /// enough. `draws` is the draw limit of a moving frame: the groups that save the most per draw
-    /// add at most half of it, beyond the cell chunks they empty.
+    /// add at most half of it beyond the cell chunks they empty, and never take a scene under the limit past it.
     pub(crate) fn share(&mut self, scene: &Scene, draws: u64) -> Option<Scene> {
         let mut next = HashMap::with_capacity(scene.meshes.len());
         let of: Vec<Option<usize>> = scene
@@ -148,7 +148,13 @@ impl Sharer {
         let mut order: Vec<usize> = spread.keys().copied().collect();
         order.sort_by_key(|&s| (!self.shapes[&s].shared, std::cmp::Reverse(saved(s)), s));
         let held: usize = scene.instanced.iter().map(|g| g.inst.len() / MIN_COPIES + 1).sum();
-        let allowed = (usize::try_from(draws / 2).unwrap_or(usize::MAX).saturating_sub(held)) as i64;
+        let draws = usize::try_from(draws).unwrap_or(usize::MAX);
+        let mut allowed = (draws / 2).saturating_sub(held);
+        // a scene still under the limit does not go past it
+        if cells.len() + held < draws {
+            allowed = allowed.min(draws - cells.len() - held);
+        }
+        let allowed = allowed as i64;
         let mut added = 0i64;
         let chosen: HashSet<usize> = order
             .into_iter()
