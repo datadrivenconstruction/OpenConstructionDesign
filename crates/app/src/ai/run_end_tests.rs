@@ -196,6 +196,19 @@ fn a_run_cut_by_a_limit_says_what_is_planned_and_how_to_go_on() {
 }
 
 #[test]
+fn a_run_that_goes_on_and_finishes_names_nothing_left_out() {
+    let used = Usage { input_tokens: 900, output_tokens: 100, ..Usage::default() };
+    let wall = draw().remove(0);
+    let (mut q, _) = req("draw a wall", vec![]);
+    q.provider = ScriptedProvider::with_usage(vec![wall.clone(), wall, say("done")], used);
+    q.max_tokens = Some(2000);
+    q.auto_continue = 1;
+    let r = run_with(&mut editor(), &q, Extras::default());
+    assert_eq!(r.limit, None, "{r:?}");
+    assert!(!r.answer.contains("left out:"), "{}", r.answer);
+}
+
+#[test]
 fn a_draft_let_go_is_named_with_the_way_to_read_it_again() {
     let turns: Vec<Vec<Script>> = (0..33)
         .map(|i| call("family_draft", json!({"text": DESK.replace("family Desk", &format!("family Desk{:02}", 32 - i))})))
