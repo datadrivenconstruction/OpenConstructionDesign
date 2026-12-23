@@ -159,9 +159,13 @@ impl<'a> Facts<'a> {
             return Ok(vec![]);
         };
         let m = &run.stats["modal"];
-        let mut note = self.t("calc.modal.note");
+        let mut note = format!("{}.", self.t("calc.modal.note"));
+        for n in run.notes() {
+            let names: Vec<String> = n.names.iter().map(|x| self.material(x)).collect();
+            note = format!("{note} {}", n.fill(&self.t(n.key), &names, |t| self.num(t, 1)));
+        }
         for k in self.m.calc_run_warnings(run).map_err(me)? {
-            note = format!("{note}; {}", self.t(k));
+            note = format!("{note} {}", self.t(k));
         }
         let row = |id: &str, key: &str, v: String| Row {
             id: format!("{section}.modal.{id}"),

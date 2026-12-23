@@ -158,4 +158,10 @@ fn a_run_without_a_density_says_that_own_weight_is_missing() {
         assert!(m.calc_run_warnings(r).unwrap().contains(&"materials.run_no_density"));
     }
     assert_eq!(m.review_json().unwrap()[0]["own_weight_missing"], true);
+    // a modal run that names them says it once, in its notes
+    let modal = json!({ "materials": {}, "no_density": ["Zz9"], "modal": { "mass": {} } });
+    let modal = store(&m, modal, None);
+    assert!(m.calc_run_lacks_weight(&modal).unwrap());
+    assert!(!m.calc_run_warnings(&modal).unwrap().contains(&"materials.run_no_density"));
+    assert_eq!(modal.notes()[0].key, "calc.no_density");
 }

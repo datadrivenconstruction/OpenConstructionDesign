@@ -144,6 +144,7 @@ mod boundary_link;
 pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
+mod calc_weight;
 mod changes;
 pub mod checks;
 mod clip;
@@ -171,6 +172,8 @@ mod drawing;
 mod elements;
 mod family_capture;
 pub use family_capture::LAYER_KEY;
+#[doc(hidden)]
+pub use finite::META_WITHOUT_STAMP;
 mod family_inplace;
 mod family_part;
 mod family_define;
@@ -450,6 +453,7 @@ pub use topics::{
     SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
 };
 pub use ai_audit::{set_audit_scrubber, AuditEntry, CHAT_ROWS};
+pub use calc_weight::{RunNote, SlabWeight};
 pub use calc_store::{
     check_load, check_override, check_src, key_kind, AnOverride, CalcRun, Load, LoadCase,
     LoadCombo, MatMech, CALC_KEEP_UNPINNED, CALC_TABLES, COMBO_STATES, LOAD_CATEGORIES,
@@ -884,6 +888,9 @@ pub type StopProbe = std::sync::Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// The model file. Every change writes an operation with inverse SQL commands, so it is undoable.
 pub struct Model {
+    /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`). Before `db`:
+    /// its reader closes first, so `db` is the last connection and takes the log with it.
+    finite_bg: finite::Bg,
     pub(crate) db: Connection,
     tracker: std::sync::Arc<std::sync::Mutex<changes::Tracker>>,
     /// Structural assembly for views (struct_ext), reset by any write.
@@ -906,8 +913,6 @@ pub struct Model {
     stop: Option<StopProbe>,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
-    /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`).
-    finite_bg: finite::Bg,
 }
 
 impl Model {

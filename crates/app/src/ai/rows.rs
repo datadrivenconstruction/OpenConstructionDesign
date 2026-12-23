@@ -23,7 +23,7 @@ const EXT_ROOF: u16 = 60_001;
 const EXT_STAIR: u16 = 60_002;
 const EXT_RAILING: u16 = 60_003;
 
-type CacheKey = (usize, u64, u64);
+type CacheKey = (u64, u64, u64);
 
 thread_local! {
     static CACHE: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
@@ -32,10 +32,10 @@ thread_local! {
 }
 
 fn cache_key(ed: &Editor) -> CacheKey {
-    let c = ed.model.sql();
+    // not the connection's address: the next model opened on this thread may get the same one
     (
-        c as *const rusqlite::Connection as usize,
-        c.total_changes(),
+        ed.model.serial(),
+        ed.model.sql().total_changes(),
         ed.revision,
     )
 }
@@ -757,7 +757,7 @@ fn file_quantities(out: &mut [Row]) {
             let value = names.iter().find_map(|name| {
                 r.props.iter().find_map(|p| {
                     let (set, q) = p.0.rsplit_once('.')?;
-                    (q == *name && sets.split(';').any(|s| s == set)).then(|| p.1.parse::<f64>().ok())?
+                    (q == *name && sets.split(';').any(|s| s == set)).then(|| ddc_model::parse_invariant(&p.1))?
                 })
             });
             if let Some(v) = value.filter(|v| v.is_finite()) {

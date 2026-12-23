@@ -241,6 +241,7 @@ fn older(name: &str) -> &str {
     match name {
         "model-check" => "check",
         "layout-reset" => "chevron-left",
+        "render-out" => "gltf-out",
         _ => name,
     }
 }

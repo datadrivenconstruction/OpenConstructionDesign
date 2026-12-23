@@ -648,6 +648,11 @@ fn vs_ghost(v: VIn) -> VOut {
     return o;
 }
 
+// Selected and hovered, for the panes that are not opaque faces.
+fn picked(i: VOut) -> vec2<bool> {
+    return vec2<bool>(is_selected(i.elem), is_hovered(i.elem));
+}
+
 // A pale face, a little denser where it turns from the eye: many layers settle at the pale
 // colour instead of going dark.
 @fragment
@@ -660,8 +665,9 @@ fn fs_ghost(i: VOut) -> @location(0) vec4<f32> {
     let turn = 1.0 - abs(dot(n, normalize(to_eye)));
     let up = 0.92 + 0.08 * abs(n.z);
     let pale = mix(vec3<f32>(0.62, 0.66, 0.72), vec3<f32>(0.20, 0.23, 0.28), u.params.x) * up;
-    let selected = is_selected(i.elem);
-    let hovered = is_hovered(i.elem);
+    let p = picked(i);
+    let selected = p.x;
+    let hovered = p.y;
     if (selected || hovered) {
         return vec4<f32>(mark(pale, n, to_eye, selected, hovered, i.elem), select(0.35, 0.6, selected));
     }
@@ -798,8 +804,9 @@ fn fs_glass(i: VOut) -> @location(0) vec4<f32> {
 // The pane; `hdr`: linear light for the accumulation buffer, the tone curve comes later.
 fn glass_pane(i: VOut, hdr: bool) -> vec4<f32> {
     if (clipped(i.world) || (u.style.x > 2.5 && u.style.x < 3.5)) { discard; }
-    let selected = is_selected(i.elem);
-    let hovered = is_hovered(i.elem);
+    let p = picked(i);
+    let selected = p.x;
+    let hovered = p.y;
     var n = normalize(i.nrm);
     let to_eye = u.eye.xyz - i.world;
     if (dot(n, to_eye) < 0.0) { n = -n; }

@@ -101,6 +101,7 @@ pub(super) fn review_pset(c: &mut Ctx, project: u32, model: &Model) {
     let Ok(items) = model.review_items() else {
         return;
     };
+    let run = model.calc_runs().ok().and_then(|v| v.into_iter().next());
     let mut props = vec![];
     for i in &items {
         let (by, date) = i.state.by_date().unwrap_or(("", ""));
@@ -114,6 +115,12 @@ pub(super) fn review_pset(c: &mut Ctx, project: u32, model: &Model) {
         if !by.is_empty() {
             rows.push((format!("{}.by", i.kind), by.to_string()));
             rows.push((format!("{}.date", i.kind), date.to_string()));
+        }
+        if let Some(r) = run.as_ref().filter(|_| i.kind == "structural") {
+            rows.push(("structural.status".into(), r.status.clone()));
+            for (n, x) in r.notes().iter().enumerate() {
+                rows.push((format!("structural.note.{}", n + 1), x.english()));
+            }
         }
         for (k, v) in rows {
             let id = c.s.add(
@@ -184,6 +191,12 @@ mod tests {
         let t = export_ifc(&m).unwrap();
         assert!(t.contains("IFCTEXT('checked')") && t.contains("IFCTEXT('A. Engineer')") && t.contains("IFCTEXT('2026-12-20')"), "{t}");
         assert!(!t.contains("IFCTEXT('unchecked')"));
+        let mut r = run();
+        r.status = "suspect".into();
+        r.stats = serde_json::json!({ "lost": 17280.0 });
+        m.add_calc_run(&r, &[]).unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("IFCTEXT('suspect')") && t.contains("17.3 t of slabs and loads found no support"), "{t}");
         assert!(!t.contains("structural.material_values"));
         let l0 = m.add_level("L0", 0.0).unwrap();
         let t = m.add_member_type("S", &ddc_geom::member::Shape::Rect { b: 0.2, h: 0.2 }, "Steel").unwrap();

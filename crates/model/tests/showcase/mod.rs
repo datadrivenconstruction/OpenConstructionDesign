@@ -513,9 +513,9 @@ pub fn dump(m: &Model, keep: Keep) -> Vec<TableRows> {
             .map(|c| format!("\"{c}\""))
             .collect();
         let filter = if t == "meta" {
-            " WHERE key<>'project_uid'"
+            format!(" WHERE key<>'project_uid' AND {}", ddc_model::META_WITHOUT_STAMP)
         } else {
-            ""
+            String::new()
         };
         let sql = format!("SELECT {} FROM \"{t}\"{filter}", cols.join(","));
         let mut q = db.prepare(&sql).unwrap();

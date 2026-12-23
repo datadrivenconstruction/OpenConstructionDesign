@@ -212,7 +212,7 @@ pub fn one_way(ps: &[Piece], deg: f64) -> Vec<PieceLoad> {
         .collect()
 }
 
-fn inside(p: P2, r: &[P2]) -> bool {
+pub(crate) fn inside(p: P2, r: &[P2]) -> bool {
     let n = r.len();
     let mut c = false;
     for i in 0..n {
@@ -228,7 +228,7 @@ fn inside(p: P2, r: &[P2]) -> bool {
 }
 
 /// Cell samples of a hole: centres and equal weights summing to the exact hole area.
-fn cells(h: &[P2], n: usize) -> Vec<(P2, f64)> {
+pub(crate) fn cells(h: &[P2], n: usize) -> Vec<(P2, f64)> {
     let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
     for p in h {
         for k in 0..2 {

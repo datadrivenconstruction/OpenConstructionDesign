@@ -138,7 +138,7 @@ fn a_file_of_the_last_release_opens_saves_and_reopens_with_its_annotations() {
     assert!(!dims.is_empty() && !tags.is_empty());
     m.sql()
         .execute_batch(
-            "ALTER TABLE dim DROP COLUMN annot_hand; ALTER TABLE dim DROP COLUMN annot_ex; ALTER TABLE dim DROP COLUMN annot_ey;
+            "DROP TRIGGER dim_hand_new; DROP TRIGGER dim_hand_set; ALTER TABLE dim DROP COLUMN annot_hand; ALTER TABLE dim DROP COLUMN annot_ex; ALTER TABLE dim DROP COLUMN annot_ey;
              ALTER TABLE dim DROP COLUMN annot_rot; ALTER TABLE dim DROP COLUMN annot_src; DROP TABLE view_hand;",
         )
         .unwrap();
