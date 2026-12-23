@@ -29,6 +29,7 @@ pub mod bench;
 mod bodies;
 pub mod cache;
 mod clash;
+pub mod coord;
 mod derive;
 pub mod load;
 pub mod source;

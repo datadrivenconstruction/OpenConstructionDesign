@@ -2033,6 +2033,9 @@ fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, St
 }
 
 fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if super::coord_tool::wanted(a) {
+        return super::coord_tool::clash(c, a, cx);
+    }
     let params = ClashParams {
         a: clash_refs(&c.ed.model, clash_side(&a["a"])?)?,
         b: clash_refs(&c.ed.model, clash_side(&a["b"])?)?,

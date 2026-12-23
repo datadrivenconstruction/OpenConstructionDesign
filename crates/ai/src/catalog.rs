@@ -401,6 +401,7 @@ fn clash_side() -> Schema {
         ("cats", arr(str_())),
         ("level", opt(int())),
         ("refs", opt(arr(str_()))),
+        ("sources", opt(desc("Linked model names or host; then cats are element kinds, empty = all", arr(str_())))),
     ])
 }
 
@@ -409,6 +410,8 @@ fn clash() -> Schema {
         ("a", desc("First group: categories, optionally one level id or refs", clash_side())),
         ("b", desc("Second group, as a", clash_side())),
         ("tolerance", desc("Metres", num())),
+        ("clearance", opt(desc("Across models: required gap, m", num()))),
+        ("group_by", opt(desc("Across models: element (default), level or system", str_()))),
     ])
 }
 
@@ -3350,7 +3353,7 @@ static CATALOG: &[ToolSpec] = &[
     read("family_export", "Offer a family as a 3D file: glTF 2.0 (.glb) or STEP AP242 (.step), one node or part per body, one type. The person confirms the card and, without `path`, picks the file. `path` is a relative name in the project folder. Nothing is written here.", family_export).as_kind(Kind::Export),
     read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(2),
     read("mark_checkpoint", "Mark the model as it stands now and note its findings. Answers a token; run_checks with since set to the name or the token then lists only what changed after it.", mark_checkpoint),
-    read("clash", "Find clashes between two groups of elements.", clash),
+    read("clash", "Find clashes between two groups of elements, also across linked models.", clash),
     read("norms_lookup", "Country norm pack (read only): rules with document, clause, value and unit, or the pack's dims, programme, assemblies, drawing settings, sources with licences, or the list of packs. The pack is the one stored in the project, else the nearest to `lang`/`region`. `verified: false` marks a number not yet checked against its source: advice, not a requirement.", norms_lookup),
     read("norms_check", "Run a country norm pack on the model: formula, ratio, adjacency, stack, travel distance and room programme checks plus the pack's parameter rules. Findings carry document, clause, measured and required values; `hard: false` findings come from numbers not verified against the source and are advice only. Not proof of code compliance.", norms_check),
     read("norms_programme", "Room programme of a typology from the country pack: the variant for a number of rooms (rooms with kinds, minimum areas, allowed kinds, circulation and storage limits, source and clause). Use it to fill a brief before generate_project.", norms_programme),
