@@ -8,10 +8,11 @@ use crate::editor::Editor;
 use egui::{pos2, vec2, Rect};
 
 fn run(a: &mut EditorApp, ctx: &egui::Context, w: f32, h: f32, frames: u32) {
-    for i in 0..frames {
+    for _ in 0..frames {
+        // the clock goes on from the context's last pass: a second call must not turn it back
         let input = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(w, h))),
-            time: Some(1.0 + f64::from(i) * 0.1),
+            time: Some(ctx.input(|i| i.time) + 0.1),
             ..Default::default()
         };
         let _ = ctx.run(input, |c| a.ui(c, None));
