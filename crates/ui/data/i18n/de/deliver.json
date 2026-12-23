@@ -47,5 +47,7 @@
  "deliver.toast.show": "Anzeigen",
  "deliver.job.ifc": "IFC-Datei wird geschrieben",
  "deliver.card.after": "Nach Anwenden diese Dateien schreiben",
- "deliver.card.folder": "nach {dir}"
+ "deliver.card.folder": "nach {dir}",
+  "deliver.card.exists": "{name} ist schon vorhanden: es bleibt, die neue Datei erhält einen freien Namen",
+  "deliver.card.replace": "{name} ersetzen"
 }

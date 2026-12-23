@@ -1327,6 +1327,10 @@ mod tests {
         }
         // the bodies go away: the groups go with them
         INST_ON.with(|c| c.set(false));
+        // a provider is asked again only after a change of the model
+        cs.top_offset = 2.0;
+        ed.model.update_column(a, &cs).unwrap();
+        ed.reload().unwrap();
         let (s3, _) = compose_with(&mut ed, &mut c);
         assert!(groups(&s3).is_empty());
     }

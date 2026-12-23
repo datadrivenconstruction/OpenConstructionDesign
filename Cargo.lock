@@ -1343,6 +1343,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ddc-view"
+version = "2.1.0"
+dependencies = [
+ "ddc-render",
+]
+
+[[package]]
 name = "ddc-web-editor"
 version = "2.1.0"
 dependencies = [

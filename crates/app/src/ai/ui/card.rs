@@ -495,6 +495,8 @@ pub struct CardUi {
     file: Option<PathBuf>,
     /// The settings were read: only an app that went through `init` offers "Unpin".
     ready: bool,
+    /// A place was chosen before `init`: it is written there, not read over.
+    placed: bool,
     /// The person opened the card by hand in views too narrow for it.
     pub hand_open: bool,
     /// A drawing tool started over the open card: folded until it ends (`tool_away`).
@@ -522,7 +524,12 @@ pub struct CardUi {
 impl CardUi {
     pub fn init(&mut self, prefs_file: Option<&Path>) {
         self.file = prefs_file.map(CardPrefs::file_for);
-        self.prefs = self.file.as_deref().and_then(CardPrefs::read).unwrap_or_else(CardPrefs::fresh);
+        // a place chosen before the first frame stands over the stored one
+        if std::mem::take(&mut self.placed) {
+            self.save();
+        } else {
+            self.prefs = self.file.as_deref().and_then(CardPrefs::read).unwrap_or_else(CardPrefs::fresh);
+        }
         self.ready = true;
     }
 
@@ -538,6 +545,7 @@ impl CardUi {
     /// Puts the assistant back where `p` had it; kept for the next start.
     pub(super) fn place_as(&mut self, p: CardPrefs) {
         self.prefs = p;
+        self.placed = !self.ready;
         self.hand_open = false;
         self.save();
     }
@@ -546,6 +554,7 @@ impl CardUi {
     pub(super) fn pin_at(&mut self, dock: Dock) {
         self.prefs.mode = Mode::Pinned;
         self.prefs.dock = dock;
+        self.placed = !self.ready;
         self.hand_open = false;
         self.save();
     }

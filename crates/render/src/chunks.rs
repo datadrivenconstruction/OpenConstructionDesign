@@ -2447,7 +2447,7 @@ impl Chunks {
         if !wanted.is_empty() && self.workers.is_none() {
             self.workers = Some(Workers::new());
         }
-        let max_jobs = self.workers.as_ref().map_or(0, Workers::max_jobs);
+        let since = web_time::Instant::now();
         let mut batch: Vec<ProtoJob> = vec![];
         let mut batch_tris = 0usize;
         for w in wanted {
@@ -2496,7 +2496,8 @@ impl Chunks {
                                 self.denied.insert(key);
                                 continue;
                             }
-                            if self.jobs >= max_jobs {
+                            let waiting = !self.ready.is_empty();
+                            if !self.workers.as_ref().is_some_and(|w| w.has_room(self.jobs, since, waiting)) {
                                 deferred += 1;
                                 continue;
                             }
@@ -2521,7 +2522,8 @@ impl Chunks {
                     let Some(p) = self.protos.get_mut(&pk) else {
                         continue;
                     };
-                    if p.job[l] || self.jobs >= max_jobs {
+                    let waiting = !self.ready.is_empty();
+                    if p.job[l] || !self.workers.as_ref().is_some_and(|w| w.has_room(self.jobs, since, waiting)) {
                         deferred += 1;
                         continue;
                     }
@@ -2573,6 +2575,10 @@ impl Chunks {
         self.frame.refining = (self.big && !self.motion.settled()) || pending > 0;
         let ladder = self.big && !self.motion.settled();
         self.frame.polling = ladder || !self.ready.is_empty() || held > 0;
+        // uploads left over have no build that would ask for their frame
+        if held > 0 || !self.ready.is_empty() {
+            crate::perf::wake();
+        }
     }
 
     fn upload_impostors(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {

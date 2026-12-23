@@ -337,7 +337,7 @@ const CHAT_ONLY_PICTURE: &str = "makes an image, so it runs in the chat only; sh
 const NOT_HERE: &str = "not offered by ddc tool, it runs in the chat only";
 
 /// What a command line does instead of a tool that only changes the open window's view.
-const VIEW_ONLY: &str = "only changes what the open window shows (selection, hiding, colors), which a command line has no window for; to find the elements use: ddc tool query_elements";
+const VIEW_ONLY: &str = "only changes what the open window shows (selection, hiding, colors), so it runs in the chat only; to find the elements use: ddc tool query_elements";
 
 /// Why a catalog tool is missing from `tools()`.
 fn why_not_here(name: &str) -> &'static str {

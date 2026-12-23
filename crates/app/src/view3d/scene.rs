@@ -727,6 +727,7 @@ fn a_surface(m: &SceneMesh) -> bool {
     if crate::scene_ids::range_of(m.element) == Some("topo") {
         return true;
     }
+    // only the corners in use: a mesh may carry points that no triangle names
     let at = |i: u32| Vec3::from(m.positions[i as usize]);
     let Some((o, n)) = m.triangles.iter().find_map(|t| {
         let n = (at(t[1]) - at(t[0])).cross(at(t[2]) - at(t[0]));
@@ -734,9 +735,10 @@ fn a_surface(m: &SceneMesh) -> bool {
     }) else {
         return true;
     };
-    m.positions
+    m.triangles
         .iter()
-        .all(|p| (Vec3::from(*p) - o).dot(n).abs() <= 1e-4)
+        .flatten()
+        .all(|i| (at(*i) - o).dot(n).abs() <= 1e-4)
 }
 
 fn finish(m: &SceneMesh, made: Option<SceneMesh>, open: bool) -> Cut {
@@ -1329,7 +1331,8 @@ pub(crate) fn unfilled_notice(ui: &egui::Ui, rect: egui::Rect, nav: &Nav, ed: &m
         .constrain_to(rect)
         .show(ui.ctx(), |ui| {
             let hint = crate::tr("v3d.caps.unfilled_tip", &[]);
-            if ui.button(text).on_hover_text(hint).clicked() {
+            let th = ddc_ui::theme::of(ui.ctx());
+            if ddc_ui::widgets::Button::secondary(&text).show(ui, &th).on_hover_text(hint).clicked() {
                 let mut sels = vec![];
                 for s in els.iter().filter_map(|&e| ed.sel_of_element(e)) {
                     let s = ed.whole(s);
