@@ -162,6 +162,19 @@ fn a_new_save_writes_the_v2_key_only_and_verifies() {
 }
 
 #[test]
+fn a_table_that_loses_all_its_rows_changes_the_sum() {
+    let p = saved();
+    stamp_checksum(&p).unwrap();
+    assert_eq!(verify_file(&p).unwrap(), Verified::Ok);
+    let db = Connection::open(&p).unwrap();
+    let before = content_hash_db(&db).unwrap();
+    assert_eq!(db.execute("DELETE FROM wall", []).unwrap(), 1, "the only wall");
+    assert_ne!(content_hash_db(&db).unwrap(), before);
+    drop(db);
+    assert!(matches!(verify_file(&p).unwrap(), Verified::Mismatch { .. }));
+}
+
+#[test]
 fn a_file_with_the_old_text_checksum_still_verifies() {
     let p = saved();
     {
