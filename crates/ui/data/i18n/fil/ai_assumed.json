@@ -4,6 +4,6 @@
  "ai.assumed.live": "live load {v} kN/m²",
  "ai.assumed.roof": "bubong {v} kN/m²",
  "ai.assumed.prelim": "Walang karga ng hangin, lindol, o crane. Paunang, kailangang suriin ng inhinyero.",
- "ai.assumed.limits": "Ang bakal ng raft ay mula sa span at karga, ang stirrup ng biga mula sa shear. Hindi sakop: pagkakatuloy ng biga sa mga sukat at karga ng haligi, punching, shear ng footing, paglundo ng slab, frame moment sa haligi, uplift, malambot na lupa, pader sa raft. Kailangang suriin ng inhinyero.",
+ "ai.assumed.limits": "Sakop: pagkakatuloy ng mga konkretong biga, cantilever, point load, stirrup para sa shear, bakal ng raft ayon sa span at karga. Hindi sakop: lubhang di-pantay na span, rurok ng moment sa ibabaw ng haligi, punching, pagbaluktot ng haligi dahil sa di-pantay na span o frame, slab na tuloy-tuloy sa biga, uplift, malambot o di-pantay na lupa, pader sa raft. Kailangang suriin ng inhinyero. Hindi rin sinuri: one-way shear ng mga footing, paglundo ng slab, sariling bigat ng mga pinalaking biga.",
  "ai.assumed.skipped": "Mga elementong nilaktawan dahil may bakal na: {n}. Maaaring mahina ang sizing ng mas lumang bersyon: burahin ang lumang reinforcement at patakbuhin muli."
 }

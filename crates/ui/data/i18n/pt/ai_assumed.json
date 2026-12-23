@@ -4,6 +4,6 @@
  "ai.assumed.live": "sobrecarga {v} kN/m²",
  "ai.assumed.roof": "cobertura {v} kN/m²",
  "ai.assumed.prelim": "Sem cargas de vento, sismo ou ponte rolante. Preliminar, um engenheiro deve verificar.",
- "ai.assumed.limits": "A armadura do ensoleiramento resulta dos vãos e cargas, os estribos das vigas do esforço transverso. Não abrangido: a continuidade das vigas nas secções e nas cargas dos pilares, punçoamento, corte das sapatas, flecha das lajes, momentos de pórtico nos pilares, levantamento, solo mole, paredes sobre o ensoleiramento. Um engenheiro tem de verificar.",
+ "ai.assumed.limits": "Abrangido: continuidade das vigas de betão, consolas, cargas pontuais, estribos para o esforço transverso, armadura do ensoleiramento segundo vãos e cargas. Não abrangido: vãos muito desiguais, o pico de momento sobre um pilar, punçoamento, flexão dos pilares por vãos desiguais ou pelo pórtico, laje contínua sobre vigas, levantamento, solo mole ou irregular, paredes sobre o ensoleiramento. Um engenheiro tem de verificar. Também não verificados: o esforço transverso numa direção das sapatas, a flecha das lajes, o peso próprio das vigas aumentadas.",
  "ai.assumed.skipped": "Elementos ignorados porque já têm armadura: {n}. O dimensionamento de uma versão anterior pode ser insuficiente: apague a armadura antiga e execute novamente."
 }

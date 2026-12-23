@@ -4,6 +4,6 @@
  "ai.assumed.live": "Nutzlast {v} kN/m²",
  "ai.assumed.roof": "Dach {v} kN/m²",
  "ai.assumed.prelim": "Ohne Wind-, Erdbeben- und Kranlasten. Vorläufig, ein Ingenieur muss es prüfen.",
- "ai.assumed.limits": "Die Bewehrung der Fundamentplatte folgt Feldern und Lasten, die Bügel der Träger der Querkraft. Nicht erfasst: Durchlaufwirkung bei Querschnitten und Stützenlasten, Durchstanzen, Querkraft der Fundamente, Deckendurchbiegung, Rahmenmomente in Stützen, abhebende Kräfte, weicher oder ungleichmäßiger Baugrund, Wände auf der Fundamentplatte. Ein Ingenieur muss das prüfen.",
+ "ai.assumed.limits": "Erfasst: Durchlaufwirkung von Stahlbetonträgern, Kragarme, Einzellasten, Bügel für die Querkraft, Bewehrung der Fundamentplatte nach Feldern und Lasten. Nicht erfasst: stark ungleiche Felder, die Momentenspitze über einer Stütze, Durchstanzen, Stützenbiegung aus ungleichen Feldern oder dem Rahmen, über Träger durchlaufende Decken, abhebende Kräfte, weicher oder ungleichmäßiger Baugrund, Wände auf der Fundamentplatte. Ein Ingenieur muss das prüfen. Ebenfalls nicht geprüft: Querkraft in einer Richtung bei Fundamenten, Durchbiegung von Decken, Eigengewicht vergrößerter Träger.",
  "ai.assumed.skipped": "Übersprungene Bauteile, weil sie schon Bewehrung haben: {n}. Die Bemessung einer älteren Version kann zu schwach sein: alte Bewehrung löschen und erneut ausführen."
 }

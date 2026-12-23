@@ -4,6 +4,6 @@
  "ai.assumed.live": "nyttig last {v} kN/m²",
  "ai.assumed.roof": "tak {v} kN/m²",
  "ai.assumed.prelim": "Utan vind-, jordskalvs- och kranlast. Preliminärt, en ingenjör måste kontrollera det.",
- "ai.assumed.limits": "Bottenplattans armering följer av fack och laster, balkarnas byglar av tvärkraften. Omfattas inte: balkars kontinuitet i dimensioner och pelarlaster, genomstansning, tvärkraft i fundament, nedböjning av plattor, rammoment i pelare, lyftkraft, lös mark, väggar på bottenplattan. En ingenjör måste kontrollera.",
+ "ai.assumed.limits": "Omfattas: betongbalkars kontinuitet, konsoler, punktlaster, byglar för tvärkraft, bottenplattans armering efter fack och laster. Omfattas inte: mycket olika fack, momenttoppen över en pelare, genomstansning, böjning av pelare från olika fack eller ramen, platta kontinuerlig över balkar, lyftkraft, lös eller ojämn mark, väggar på bottenplattan. En ingenjör måste kontrollera. Inte heller kontrollerat: tvärkraft i en riktning i fundament, nedböjning av plattor, egenvikten hos förstorade balkar.",
  "ai.assumed.skipped": "Överhoppade element eftersom de redan har armering: {n}. Dimensionering från en äldre version kan vara för svag: ta bort den gamla armeringen och kör igen."
 }

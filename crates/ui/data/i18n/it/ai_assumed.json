@@ -4,6 +4,6 @@
  "ai.assumed.live": "carico variabile {v} kN/m²",
  "ai.assumed.roof": "copertura {v} kN/m²",
  "ai.assumed.prelim": "Senza carichi da vento, sisma o gru. Preliminare, un ingegnere deve verificarlo.",
- "ai.assumed.limits": "L'armatura della platea deriva da campate e carichi, le staffe delle travi dal taglio. Non coperto: la continuità delle travi nelle sezioni e nei carichi dei pilastri, punzonamento, taglio dei plinti, freccia dei solai, momenti di telaio nei pilastri, sollevamento, terreno soffice, pareti sulla platea. Deve verificare un ingegnere.",
+ "ai.assumed.limits": "Coperto: continuità delle travi in calcestruzzo, sbalzi, carichi concentrati, staffe per il taglio, armatura della platea secondo campate e carichi. Non coperto: campate molto disuguali, picco di momento sul pilastro, punzonamento, flessione dei pilastri da campate disuguali o dal telaio, solaio continuo sulle travi, sollevamento, terreno soffice o disomogeneo, pareti sulla platea. Deve verificare un ingegnere. Non verificati anche: il taglio monodirezionale dei plinti, la freccia dei solai, il peso proprio delle travi ingrandite.",
  "ai.assumed.skipped": "Elementi saltati perché hanno già le armature: {n}. Il dimensionamento di una versione precedente può essere insufficiente: eliminare le vecchie armature ed eseguire di nuovo."
 }

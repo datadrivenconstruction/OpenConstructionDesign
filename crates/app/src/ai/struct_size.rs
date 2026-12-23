@@ -215,6 +215,20 @@ pub(super) fn pad_depth(side: f64, column: f64) -> f64 {
     to(((side - column) / 4.0).max(0.4), 0.05)
 }
 
+/// Peak over mean soil pressure under a footing `len` long with `loads` (distance from one end, kN).
+pub(super) fn peak_factor(len: f64, loads: &[(f64, f64)]) -> f64 {
+    let n: f64 = loads.iter().map(|l| l.1).sum();
+    if n <= 0.0 || len <= 0.0 {
+        return 1.0;
+    }
+    let e = (loads.iter().map(|l| l.0 * l.1).sum::<f64>() / n - len / 2.0).abs().min(0.45 * len);
+    if e <= len / 6.0 {
+        1.0 + 6.0 * e / len
+    } else {
+        4.0 * len / (3.0 * (len - 2.0 * e))
+    }
+}
+
 /// Width and depth of a strip for `n` kN per metre under a wall `t` thick.
 pub(super) fn strip(n: f64, soil: f64, t: f64) -> (f64, f64) {
     let w = to(1.1 * n / soil, 0.1).max(to(t + 0.2, 0.1)).max(0.5);
@@ -353,8 +367,8 @@ pub(super) fn most_mesh() -> f64 {
 /// 45 degree truss: the diameter and the widest spacing that carries it. `None` when the concrete
 /// strut of the section is over its limit, or D12 at 75 mm does not carry it.
 pub(super) fn stirrups(v: f64, b: f64, d: f64) -> Option<(i64, f64)> {
-    // the sizing's depth is h - 0.05, and `v` comes a quarter over the simple span it sized by
-    if v > 1.25 * TAU_C * b * (d + 0.01) {
+    // the sizing's depth is h - 0.05, a centimetre more than the one used here
+    if v > TAU_C * b * (d + 0.01) {
         return None;
     }
     [8, 10, 12].into_iter().find_map(|mm| {
@@ -404,9 +418,9 @@ mod tests {
         assert_eq!(stirrups(200.0, 0.5, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((8, 75.0)));
         assert_eq!(stirrups(400.0, 0.5, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((12, 75.0)));
         assert!(stirrups(1000.0, 0.5, 0.44).is_none());
-        // a 300 mm web: 1.25 x 3 MPa x 0.3 x 0.45 = 506 kN is all its concrete takes
-        assert!(stirrups(510.0, 0.3, 0.44).is_none());
-        assert!(stirrups(500.0, 0.3, 0.44).is_some());
+        // a 300 mm web: 3 MPa x 0.3 x 0.45 = 405 kN is all its concrete takes
+        assert!(stirrups(410.0, 0.3, 0.44).is_none());
+        assert!(stirrups(400.0, 0.3, 0.44).is_some());
         // a 2 m web with little shear: 0.09 % is 1800 mm2/m, D8 would stand at 56 mm, D10 at 87
         assert_eq!(stirrups(50.0, 2.0, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((10, 75.0)));
     }
@@ -422,7 +436,6 @@ mod tests {
         // c = 1 m: 1.5 x 12.5 = 18.75, under q L2 / 6 = 66.7
         assert!((raft_moment(225.0, 1.0, 25.0, 4.0, 1.0, 4.0) - 25.0 * 16.0 / 6.0).abs() < 1e-6);
     }
-
 
     const I: MemberShape = MemberShape::Rect { b: 0.2, h: 0.3 };
 
@@ -469,6 +482,15 @@ mod tests {
         assert_eq!(pile_grid(1300.0, 400.0), (2, 2));
         assert_eq!(pile_grid(3000.0, 400.0), (3, 3));
         assert!((pile_load(0.4, 12.0) - 395.8).abs() < 1.0, "{}", pile_load(0.4, 12.0));
+    }
+
+    #[test]
+    fn unequal_columns_press_one_end_of_a_footing_harder() {
+        assert!((peak_factor(4.0, &[(1.0, 500.0), (3.0, 500.0)]) - 1.0).abs() < 1e-9);
+        // resultant at 1.5 of 4: e = 0.5, 1 + 6 e / l
+        assert!((peak_factor(4.0, &[(1.0, 750.0), (3.0, 250.0)]) - 1.75).abs() < 1e-9);
+        // past the kern, e = 1: only 3 m of the base press, 2 N / (3 B)
+        assert!((peak_factor(4.0, &[(1.0, 100.0)]) - 8.0 / 3.0).abs() < 1e-9);
     }
 
     #[test]

@@ -7,7 +7,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - In 2.1.0 the raft reinforcement was too low: it was sized for the average column load and with a smaller moment. Beam stirrups did not follow the shear force, and the top bars of beams over supports were too few. Delete the reinforcement, run it again and have the result checked by an engineer.
 - Results change for existing projects when reinforcement is run again; bars already placed are not changed by the update.
-- Not covered: continuity of beams in sizes and column loads, punching, one-way shear of footings, deflection of slabs, uneven ground, walls on a raft.
+- Beams that run over supports are now counted in sizes, column loads and bars.
+- Not covered: strongly unequal spans, punching, one-way shear of footings, deflection of slabs, uneven ground, walls on a raft.
 
 ## 2.1.0 (2026-12-23)
 
