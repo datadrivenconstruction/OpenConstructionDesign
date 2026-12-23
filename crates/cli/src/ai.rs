@@ -49,10 +49,11 @@ pub struct AiArgs {
 pub const USAGE: &str = "\
   ddc ai \"<request>\" --profile <file|id|name> [--project <in.ddc>] [--out <out.ddc>]
       [--budget-usd <N>] [--project-cap-usd <N>] [--max-tokens <N>] [--max-time-s <N>] [--ai-unlimited]
-      [--auto-continue <N>] [--apply] [--apply-partial] [--allow-large] [--timeout-s <N>]
+      [--auto-continue <N>] [--apply] [--force] [--apply-partial] [--allow-large] [--timeout-s <N>]
       [--accept-family] [--accept-unasked] [--ask-level just_do|balanced|ask_more]
       The editor's assistant without the window. The plan is printed; with --apply it is applied
-      as one undo step and the project saved to --out (the input is never overwritten).
+      as one undo step and the project saved to --out (the input is never overwritten; an
+      existing --out is kept unless --force).
       --profile: a connection file (as in ai_profiles.json) or a stored connection
       (ddc ai-profile list). The key: DDC_AI_KEY, else the system key store.
       --budget-usd stops the run when its cost at the connection prices reaches N.
@@ -79,7 +80,7 @@ pub const USAGE: &str = "\
 
 /// `rest` is what follows `ai`; gives the command, `--json` and `--quiet`.
 pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
-    let (mut json, mut quiet) = (false, false);
+    let (mut json, mut quiet, mut force) = (false, false, false);
     let mut a = AiArgs {
         timeout_s: 1800,
         ..AiArgs::default()
@@ -91,6 +92,7 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
         match w.as_str() {
             "--json" => json = true,
             "--quiet" | "-q" => quiet = true,
+            "--force" | "--overwrite" => force = true,
             "--project" => a.project = Some(value(it, "--project")?.into()),
             "--out" | "-o" => a.out = Some(value(it, "--out")?.into()),
             "--profile" => a.profile = value(it, "--profile")?,
@@ -142,6 +144,11 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
     }
     if a.project.is_some() && a.project == a.out {
         return Err("--out must differ from --project".into());
+    }
+    // before the run: a paid answer must not end on a file that is replaced or cannot be written
+    if let Some(o) = a.out.as_deref().filter(|_| a.apply || a.accept_family) {
+        crate::export::check_new(o, &[], force)?;
+        crate::serve::can_write(o)?;
     }
     Ok((a, json, quiet))
 }
