@@ -640,6 +640,7 @@ pub use meshcache::{
 pub use modify::{
     AlignEdge, Line, LineAt, ModifyError, Reference, Spacing, Stayed, Target, LINE_KINDS, MAX_DIVIDE,
 };
+pub use modify::take_left_open;
 pub use modify::{
     path_preview, surface_preview, GridDiv, PathCount, PatternFace, PatternPlacement,
     PatternPreview, SurfaceUp,

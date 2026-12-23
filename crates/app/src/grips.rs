@@ -1261,31 +1261,6 @@ pub fn delete_vertex(m: &mut Model, kind: Kind, id: i64, i: usize) -> Result<(),
     }
 }
 
-/// New ends for a wall, its corners following; a corner left open says why.
-pub(crate) fn reshape_wall(m: &mut Model, id: i64, a: (f64, f64), b: (f64, f64)) -> Result<(), Error> {
-    use ddc_model::Stayed;
-    for (wall, why) in m.reshape_wall(id, a, b)? {
-        let key = match why {
-            Stayed::Pinned => "edit_status.corner.pinned",
-            Stayed::JoinOff => "edit_status.corner.join_off",
-            Stayed::NoRoom => "edit_status.corner.no_room",
-            Stayed::PinnedHosted => "edit_status.corner.pinned_hosted",
-        };
-        let text = crate::tr(key, &[("id", wall.to_string().as_str())]);
-        WARNINGS.with(|c| c.borrow_mut().push(text));
-    }
-    Ok(())
-}
-
-/// Warnings of the edit just run on this thread, for the status line.
-pub(crate) fn take_warnings() -> Option<String> {
-    let mut w = WARNINGS.with(|c| std::mem::take(&mut *c.borrow_mut()));
-    // a drafted step runs more than once
-    let mut seen = std::collections::HashSet::new();
-    w.retain(|s| seen.insert(s.clone()));
-    (!w.is_empty()).then(|| w.join("; "))
-}
-
 /// The outline of a pending change and, for a wall end, the walls that follow it.
 pub(crate) fn preview_of(m: &Model, c: &Change) -> Vec<Vec<V2>> {
     let mut out = outline(c);
@@ -1309,7 +1284,7 @@ pub fn write(m: &mut Model, c: &Change) -> Result<(), Error> {
             if wall_axis(m, *id)? == (*b, *a) {
                 return m.flip_wall(*id);
             }
-            reshape_wall(m, *id, p2(*a), p2(*b))
+            m.reshape_wall(*id, p2(*a), p2(*b)).map(drop)
         }
         Change::Slab(id, ring, holes) => {
             let o: Vec<(f64, f64)> = ring.iter().map(|&p| p2(p)).collect();

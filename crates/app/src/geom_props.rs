@@ -1674,9 +1674,8 @@ fn material_row(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64, kw: f32
 
 pub(crate) fn commit_text(ed: &mut Editor, f: &'static crate::elem::fields::Field, id: i64, text: String) {
     let op = OpFn(Arc::new(move |m: &mut Model| (f.set)(m, id, &text)));
-    crate::grips::take_warnings();
     ed.status = Some(match ed.run_op(op) {
-        Ok(()) => crate::grips::take_warnings().unwrap_or_else(|| tr("geom.changed", &[])),
+        Ok(()) => tr("geom.changed", &[]),
         Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
     });
 }

@@ -1735,6 +1735,85 @@ pub enum Stayed {
     PinnedHosted,
 }
 
+thread_local! {
+    static LEFT_OPEN: std::cell::RefCell<Vec<(i64, Stayed)>> = const { std::cell::RefCell::new(vec![]) };
+}
+
+/// Walls left with an open corner by wall moves and reshapes since the last take on this thread.
+pub fn take_left_open() -> Vec<(i64, Stayed)> {
+    let mut v = LEFT_OPEN.with(|l| std::mem::take(&mut *l.borrow_mut()));
+    // a drafted step runs more than once
+    let mut seen = std::collections::HashSet::new();
+    v.retain(|x| seen.insert(x.0));
+    v
+}
+
+fn note_left(v: &[(i64, Stayed)]) {
+    LEFT_OPEN.with(|l| l.borrow_mut().extend_from_slice(v));
+}
+
+fn pinned(db: &Connection, kind: &str, id: i64) -> Result<bool, Error> {
+    let table: i64 = db.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='el_pin'", [], |r| r.get(0))?;
+    Ok(table > 0 && crate::groups::is_pinned_in(db, kind, id)?)
+}
+
+type Row = (i64, P, P, f64);
+
+fn level_walls(db: &Connection, level: i64) -> Result<Vec<Row>, Error> {
+    let mut st = db.prepare_cached("SELECT id,ax,ay,bx,by,bulge FROM wall WHERE level=?1 ORDER BY id")?;
+    let rows = st
+        .query_map([level], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?), r.get(5)?)))?
+        .collect::<Result<_, _>>()?;
+    Ok(rows)
+}
+
+/// Walls with an end on one of the walls about to change that the new axes `new` leave behind
+/// because they may not follow: pinned, join disallowed or a piece of a spline wall. Read before
+/// the change is written; shared by the whole-wall move and the pulled end.
+fn left_behind(db: &Connection, new: &[(i64, P, P)]) -> Result<Vec<(i64, Stayed)>, Error> {
+    let on = |p: P, a: P, b: P| len(sub(b, a)) > 1e-9 && seg_dist(p, a, b) <= JOIN_TOL;
+    let changed: std::collections::HashSet<i64> = new.iter().map(|x| x.0).collect();
+    let mut levels: HashMap<i64, Vec<Row>> = HashMap::new();
+    let mut old: HashMap<i64, Vec<(P, P)>> = HashMap::new();
+    for x in new {
+        let level: i64 = db.query_row("SELECT level FROM wall WHERE id=?1", [x.0], |r| r.get(0))?;
+        let w = wall_row(db, x.0)?;
+        old.entry(level).or_default().push((w.a, w.b));
+        if let std::collections::hash_map::Entry::Vacant(e) = levels.entry(level) {
+            e.insert(level_walls(db, level)?);
+        }
+    }
+    let mut out: Vec<(i64, Stayed)> = vec![];
+    for (level, was) in &old {
+        let walls = &levels[level];
+        for &(n, na, nb, bulge) in walls.iter().filter(|o| !changed.contains(&o.0)) {
+            for (end_b, p) in [(false, na), (true, nb)] {
+                if out.iter().any(|x| x.0 == n) || !was.iter().any(|&(a, b)| on(p, a, b)) || new.iter().any(|x| on(p, x.1, x.2)) {
+                    continue;
+                }
+                // the two halves of a wall running through a node never move
+                let through = walls.iter().any(|o| {
+                    o.0 != n
+                        && !changed.contains(&o.0)
+                        && (len(sub(o.1, p)) <= JOIN_TOL || len(sub(o.2, p)) <= JOIN_TOL)
+                        && cross(unit(sub(nb, na)), unit(sub(o.2, o.1))).abs() < 1e-6
+                });
+                let spline = crate::wall_spline::refuse_piece(db, n).is_err();
+                if through || (bulge.abs() > 1e-9 && !spline) {
+                    continue;
+                }
+                if pinned(db, "wall", n)? {
+                    out.push((n, Stayed::Pinned));
+                } else if spline || join_off(db, n, end_b)? {
+                    out.push((n, Stayed::JoinOff));
+                }
+            }
+        }
+    }
+    out.sort_unstable_by_key(|x| x.0);
+    Ok(out)
+}
+
 /// What pulling the ends of a wall does to the walls joined to it.
 struct Reshape {
     /// New axes, the pulled wall first.
@@ -1784,7 +1863,7 @@ fn blocked(db: &Connection, wall: i64, na: P, nb: P) -> Result<Option<Stayed>, E
             let mut st = db.prepare_cached(sql)?;
             let ids: Vec<i64> = st.query_map([wall], |r| r.get(0))?.collect::<Result<_, _>>()?;
             for id in ids {
-                if crate::groups::is_pinned_in(db, kind, id)? {
+                if pinned(db, kind, id)? {
                     return Ok(Some(Stayed::PinnedHosted));
                 }
             }
@@ -1833,7 +1912,7 @@ fn plan_reshape(db: &Connection, id: i64, a: (f64, f64), b: (f64, f64)) -> Resul
                 out.stayed.push((m.wall, Stayed::JoinOff));
                 continue;
             }
-            if crate::groups::is_pinned_in(db, "wall", m.wall)? {
+            if pinned(db, "wall", m.wall)? {
                 out.stayed.push((m.wall, Stayed::Pinned));
                 continue;
             }
@@ -1879,7 +1958,7 @@ fn plan_reshape(db: &Connection, id: i64, a: (f64, f64), b: (f64, f64)) -> Resul
         if (ea, eb) == (na, nb) || crate::wall_spline::refuse_piece(db, n).is_err() {
             continue;
         }
-        if crate::groups::is_pinned_in(db, "wall", n)? {
+        if pinned(db, "wall", n)? {
             out.stayed.push((n, Stayed::Pinned));
         } else if len(sub(eb, ea)) < 1e-3 {
             out.stayed.push((n, Stayed::NoRoom));
@@ -1947,9 +2026,16 @@ impl Model {
     /// Returns the walls that stayed, their corner now open, and why.
     pub fn reshape_wall(&mut self, id: i64, a: (f64, f64), b: (f64, f64)) -> Result<Vec<(i64, Stayed)>, Error> {
         crate::wall_spline::refuse_piece(&self.db, id)?;
-        let plan = plan_reshape(&self.db, id, a, b)?;
+        let mut plan = plan_reshape(&self.db, id, a, b)?;
+        for x in left_behind(&self.db, &plan.axes)? {
+            if !plan.stayed.iter().any(|s| s.0 == x.0) {
+                plan.stayed.push(x);
+            }
+        }
         let ts: Vec<Target> = plan.axes.iter().map(|x| Target::Wall(x.0)).collect();
-        self.mep_follow("wall_axis", &ts, false, |m| m.write_reshape(id, plan))
+        let stayed = self.mep_follow("wall_axis", &ts, false, |m| m.write_reshape(id, plan))?;
+        note_left(&stayed);
+        Ok(stayed)
     }
 
     fn write_reshape(&mut self, id: i64, plan: Reshape) -> Result<Vec<(i64, Stayed)>, Error> {
@@ -1997,6 +2083,11 @@ impl Model {
 
     /// Move by vector `v`.
     pub fn move_elements(&mut self, ts: &[Target], v: P) -> Result<(), Error> {
+        // a refused preview is a refused move: the move itself says why
+        let left = match self.move_preview(ts, v) {
+            Ok(axes) => left_behind(&self.db, &axes)?,
+            Err(_) => vec![],
+        };
         self.mep_follow("wall_move", ts, false, |m| {
             m.modify("wall_move", |db, s| {
                 validate(db, ts)?;
@@ -2004,7 +2095,9 @@ impl Model {
                 apply(db, s, ts, Xf::translate(v), false)?;
                 drag_joined(db, s, &joined, v)
             })
-        })
+        })?;
+        note_left(&left);
+        Ok(())
     }
 
     /// What `move_elements(ts, v)` would do to walls, without writing: the new axis of each

@@ -268,6 +268,8 @@ pub struct OpWritten {
     pub follow: Vec<(i64, ddc_model::MepIssue)>,
     /// Railings whose edge the operation removed.
     pub loose: Vec<i64>,
+    /// Walls the operation left with an open corner.
+    pub left: Vec<(i64, ddc_model::Stayed)>,
 }
 
 /// The write of [`Editor::run_op`] on whichever thread holds the model: a refused op undoes all
@@ -276,8 +278,14 @@ pub fn op_write(m: &mut Model, f: &OpFn) -> OpWritten {
     // the follow problems are kept per thread: only this op's are reported
     ddc_model::take_follow_problems();
     ddc_model::take_loose_railings();
+    ddc_model::take_left_open();
     let wrote = m.step(|m| (f.0)(m)).map(|((), w)| w);
-    OpWritten { wrote, follow: ddc_model::take_follow_problems(), loose: ddc_model::take_loose_railings() }
+    OpWritten {
+        wrote,
+        follow: ddc_model::take_follow_problems(),
+        loose: ddc_model::take_loose_railings(),
+        left: ddc_model::take_left_open(),
+    }
 }
 
 /// A replayable model operation for [`Editor::run_op`].
@@ -363,6 +371,8 @@ pub struct Editor {
     pub room_watch: crate::room_watch::Watch,
     /// Railings the last operation set free, until the status line tells it; see `status.rs`.
     pub(crate) loose_rails: crate::status::Kept,
+    /// Open corners of the last step, and whether the status line has had them once.
+    pub(crate) corner_note: Option<(String, bool)>,
     /// Tables the last undo kept for rows written after an Add (name, rows); see `hist.rs`.
     pub(crate) undo_kept: Vec<(String, i64)>,
     /// The reference drawings that go on sheets and in print.
@@ -615,6 +625,7 @@ impl Editor {
             pick_filter: Default::default(),
             room_watch: Default::default(),
             loose_rails: Default::default(),
+            corner_note: None,
             undo_kept: vec![],
             underlays: Default::default(),
             revision: 0,
@@ -2151,6 +2162,7 @@ impl Editor {
             self.status = note;
         }
         self.loose_rails = crate::status::Kept::new(w.loose.len());
+        self.corner_note = crate::status::left_open_text(&w.left).map(|t| (t, false));
         self.settle_status();
         r
     }
