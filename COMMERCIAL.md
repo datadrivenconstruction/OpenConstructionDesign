@@ -11,7 +11,7 @@ corresponding source code under the same licence.
 
 ## 2. Commercial licence
 
-The copyright holder, Artem Boiko / DataDrivenConstruction.io (registered small business under German law), also licenses this software
+DataDrivenConstruction UG (haftungsbeschränkt), Amtsgericht Mannheim, HRB 761078, exclusive licensee of the copyright holder Artem Boiko, also licenses this software
 under separate commercial terms. A commercial licence is meant for those who cannot or do not
 want to meet the AGPL conditions, for example to:
 

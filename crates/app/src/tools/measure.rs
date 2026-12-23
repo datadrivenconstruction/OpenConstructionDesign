@@ -4,13 +4,15 @@
 //! dimension primitives are (line between the measured points, value at its middle).
 
 use ddc_geom::V2;
+use ddc_ui::widgets::field::{dropdown_shown, dropdown_want};
+use ddc_ui::widgets::Button;
 use ddc_model::{MeasureInfo, MeasureKind, MeasureReason, MeasureState, MeasureValue, ViewKey, ViewPrim};
-use ddc_ui::widgets::{dropdown, Button};
 use egui::{self, Pos2, Stroke};
 
 use crate::edit3d::measure_saved::{self, Anchor, Lens, Mode, Picks};
 use crate::editor::Editor;
 use crate::snap::{Snap, SnapKind};
+use crate::ui_kit::dialog::{Dialog, DialogSize};
 use crate::ui_kit::Tokens;
 
 /// The plan and section tool: clicks pick wall faces (or points) and save the same record the
@@ -427,6 +429,9 @@ pub fn mode_name(mode: Mode) -> String {
     crate::tr(&format!("cmd.e3d.measure.{key}"), &[])
 }
 
+/// Width of the strip's mode list, unless a longer name asks for more.
+const MODE_W: f32 = 96.0;
+
 /// The small strip at the tool of the canvas `salt`: the mode and the `modes` to change it to,
 /// keep the running chain, delete the measurements shown, open the list.
 pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mode], keep: bool, any: bool) -> Option<StripAct> {
@@ -435,13 +440,16 @@ pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mod
         .order(ddc_ui::z::Z::Canvas.order())
         .fixed_pos(at)
         .show(ctx, |ui| {
+            let th = ddc_ui::theme::of(ui.ctx());
             egui::Frame::popup(ui.style()).show(ui, |ui| {
-                let th = ddc_ui::theme::of(ui.ctx());
                 ui.horizontal(|ui| {
                     let names: Vec<String> = modes.iter().map(|&m| mode_name(m)).collect();
-                    let items: Vec<&str> = names.iter().map(String::as_str).collect();
-                    let mut sel = modes.iter().position(|&m| m == mode).unwrap_or(0);
-                    if dropdown(ui, &th, ("measure_mode", salt), &mut sel, &items, Some(MODE_W)).changed() {
+                    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+                    let current = mode_name(mode);
+                    let mut sel = modes.iter().position(|&m| m == mode).unwrap_or(usize::MAX);
+                    let w = dropdown_want(ui, &th, &names, MODE_W);
+                    let salted = ("measure_mode", salt);
+                    if dropdown_shown(ui, &th, salted, &mut sel, &names, Some(w), None, None, Some(&current)).changed() {
                         act = modes.get(sel).map(|&m| StripAct::Mode(m));
                     }
                     if keep && Button::secondary(&crate::tr("measure.keep", &[])).show(ui, &th).clicked() {
@@ -452,9 +460,9 @@ pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mod
                     }
                     let flag = list_flag(salt);
                     let open = ctx.data(|d| d.get_temp::<bool>(flag).unwrap_or(false));
-                    let name = crate::tr("api.cmd.measure_list", &[]);
-                    let list = if open { Button::secondary(&name) } else { Button::quiet(&name) };
-                    if list.show(ui, &th).clicked() {
+                    let label = crate::tr("api.cmd.measure_list", &[]);
+                    let toggle = if open { Button::primary(&label) } else { Button::quiet(&label) };
+                    if toggle.show(ui, &th).clicked() {
                         ctx.data_mut(|d| d.insert_temp(flag, !open));
                     }
                 });
@@ -462,8 +470,6 @@ pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mod
         });
     act
 }
-
-const MODE_W: f32 = 140.0;
 
 fn list_flag(salt: &str) -> egui::Id {
     egui::Id::new(("measure_list", salt))
@@ -554,16 +560,16 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
     }
     let rows = cached_rows(ctx, ed, flag.with("rows"));
     let (mut open, mut gone, mut copied) = (true, None, None);
-    egui::Window::new(crate::tr("api.cmd.measure_list", &[]))
+    let th = ddc_ui::theme::of(ctx);
+    Dialog::new("measure.list", crate::tr("api.cmd.measure_list", &[]), DialogSize::Tool)
         .id(flag.with("window"))
         .open(&mut open)
         .show(ctx, |ui| {
-            let th = ddc_ui::theme::of(ui.ctx());
             if rows.is_empty() {
                 ui.label(crate::tr("measure.list_empty", &[]));
                 return;
             }
-            let height = ui.spacing().interact_size.y;
+            let height = th.d().control;
             // only the rows in sight are laid out
             egui::ScrollArea::vertical().max_height(320.0).show_rows(ui, height, rows.len(), |ui, seen| {
                 egui::Grid::new(flag.with("grid")).striped(true).show(ui, |ui| {
@@ -573,16 +579,15 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
                         ui.label(&r.view_name);
                         let here = r.at.filter(|_| views.contains(&r.view));
                         let zoom = crate::tr("measure.zoom", &[]);
-                        let zoom = ui.add_enabled_ui(here.is_some(), |ui| Button::quiet(&zoom).small().show(ui, &th));
-                        if zoom.inner.clicked() {
+                        if ui.add_enabled_ui(here.is_some(), |ui| Button::secondary(&zoom).show(ui, &th)).inner.clicked() {
                             if let Some(at) = here {
                                 ctx.data_mut(|d| d.insert_temp(zoom_id(salt), at));
                             }
                         }
-                        if Button::quiet(&crate::tr("ai.chat.copy", &[])).small().show(ui, &th).clicked() {
+                        if Button::quiet(&crate::tr("ai.chat.copy", &[])).show(ui, &th).clicked() {
                             copied = Some(r.value.clone());
                         }
-                        if Button::quiet(&crate::tr("annot_text.legend.delete", &[])).small().show(ui, &th).clicked() {
+                        if Button::quiet(&crate::tr("annot_text.legend.delete", &[])).show(ui, &th).clicked() {
                             gone = Some(r.id);
                         }
                         ui.end_row();
@@ -602,6 +607,21 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
     if !open {
         ctx.data_mut(|d| d.insert_temp(flag, false));
     }
+}
+
+/// The list window with two saved measurements, for the layout contract.
+#[cfg(test)]
+pub(crate) fn layout_probe(ed: &mut Editor) -> crate::layout_contract::Probe {
+    let mut t = MeasureTool::new(Mode::Distance);
+    for y in [1.0, 2.0] {
+        t.click(ed, ddc_geom::v2(0.0, y), 0.25);
+        t.click(ed, ddc_geom::v2(4.0, y), 0.25);
+    }
+    let window = list_flag("t").with("window");
+    crate::layout_contract::probe_id(window, |ctx| {
+        ctx.data_mut(|d| d.insert_temp(list_flag("t"), true));
+        list(ctx, ed, "t", &[]);
+    })
 }
 
 fn zoom_id(salt: &str) -> egui::Id {
@@ -845,6 +865,8 @@ mod tests {
     fn the_list_says_when_empty_reads_on_change_and_draws_what_is_seen() {
         let (mut ed, _, _) = room();
         let ctx = egui::Context::default();
+        // the window's title asks for the medium face, which the app installs at start
+        ddc_ui::theme::install_fonts(&ctx);
         let empty = crate::tr("measure.list_empty", &[]);
         assert!(list_texts(&ctx, &mut ed).contains(&empty));
         let id = egui::Id::new("rows");
@@ -907,7 +929,8 @@ mod tests {
         ];
         let at = |w| section_snap(&prims, w, 0.2).map(|s| (s.p.x, s.p.y, s.kind));
         // the closing edge of the outline, a corner of the hole, a corner of a wall layer
-        assert_eq!(at((0.05, 0.9)), Some((0.0, 0.9, SnapKind::Nearest)));
+        let (x, y, kind) = at((0.05, 0.9)).expect("the closing edge");
+        assert!(x.abs() < 1e-9 && (y - 0.9).abs() < 1e-9 && kind == SnapKind::Nearest, "{x} {y} {kind:?}");
         assert_eq!(at((0.55, 1.05)), Some((0.5, 1.0, SnapKind::Endpoint)));
         assert_eq!(at((6.1, 1.1)), Some((6.0, 1.0, SnapKind::Endpoint)));
     }

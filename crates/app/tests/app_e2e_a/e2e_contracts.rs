@@ -362,6 +362,8 @@ fn exercise(c: &Check, k: &Keys) -> (Vec<String>, Vec<String>) {
     let toasts0 = fx.app.sh.toasts.live.len();
     let before = data(&fx.app.ed.model);
     let ran = fx.app.run(&c.id);
+    // the mouse scheme is process-wide: a work style row must not leave another one behind
+    ddc_app::nav_scheme::set(ddc_app::nav_scheme::Scheme::Pro);
     let after = data(&fx.app.ed.model);
     let changed = ec::hash_of(&after) != ec::hash_of(&before);
     let stepped = fx.app.ed.can_undo();

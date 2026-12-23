@@ -141,12 +141,22 @@ fn write_copy_as(db: &Connection, dst: &Path, stamp: bool) -> Result<(), Error> 
     let s = tmp
         .to_str()
         .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
+    let again = tmp_path(dst);
     let res = (|| -> Result<(), Error> {
         db.execute("VACUUM INTO ?1", [s])?;
         if stamp {
             let out = Connection::open(&tmp)?;
-            crate::finite::stamp_writer(&out)?;
+            // a stamp added here lies elsewhere in its page than one the source had: copy once
+            // more, so that the same project gives the same bytes either way
+            let added = crate::finite::stamp_writer(&out)?;
+            if added {
+                let a = again.to_str().ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
+                out.execute("VACUUM INTO ?1", [a])?;
+            }
             out.close().map_err(|(_, e)| Error::Db(e))?;
+            if added {
+                fs::rename(&again, &tmp)?;
+            }
         }
         fs::OpenOptions::new().write(true).open(&tmp)?.sync_all()?;
         fs::rename(&tmp, dst)?;
@@ -160,6 +170,7 @@ fn write_copy_as(db: &Connection, dst: &Path, stamp: bool) -> Result<(), Error> 
     })();
     if res.is_err() {
         let _ = fs::remove_file(&tmp);
+        let _ = fs::remove_file(&again);
     }
     res
 }

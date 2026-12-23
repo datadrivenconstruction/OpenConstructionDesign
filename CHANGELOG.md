@@ -12,6 +12,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - `reinforce_members` says how many elements it skipped because they already have bars, and warns of beams too small for their load.
 - This is preliminary sizing, not a structural check. Deflection and punching of slabs, creep of timber, fire, stability against wind and moments at edge and corner columns are not checked; flat slabs on columns are warned about.
 
+### Walls
+
+- A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
+
 ### Small screens
 
 - On a window narrower than 1500 points a new profile starts with the project browser as a rail that opens over the drawing, narrower Properties and lower title and option rows. Saved settings keep their layout; reset the panels or pick a work style to get the new one.

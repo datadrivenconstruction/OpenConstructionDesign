@@ -48,6 +48,7 @@
  "ai.consent.project": "For dette projekt og denne adresse",
  "ai.consent.snapshots": "Øjebliksbilleder af den aktuelle plan- eller 3D-visning",
  "ai.consent.snapshots_hint": "Et øjebliksbillede viser alt synligt, også underlag.",
+ "ai.consent.snapshots_renders": "Uden fluebenet sendes der ingen skærmbilleder og ingen automatiske billeder. Billeder af plan, 3D og tegningsark, som AI'en selv beder om, sendes stadig.",
  "ai.consent.stays": "Hvad bliver",
  "ai.consent.stays_list": "Hele projektfilen, mesh-geometri, stier og data uden for anmodningerne.",
  "ai.consent.title": "Send data til denne adresse?",

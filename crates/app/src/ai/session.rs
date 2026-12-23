@@ -213,6 +213,8 @@ pub enum ToWorker {
     /// Every write of the call lands in the connection's own draft, never on the live model.
     Mcp {
         call: McpCall,
+        /// The project's saved yes to pictures: all a connected agent goes by.
+        pictures: bool,
     },
     /// Access was revoked: open groups are dropped; the drafts stay for the person.
     McpCut,
@@ -1822,7 +1824,7 @@ impl Core {
                 if critic_hook::is_draft_tool(name) && can_see {
                     images.extend(critic_hook::snapshots(self));
                 }
-                if let Some(id) = self.show_sheet.take().filter(|_| can_see) {
+                if let Some(id) = self.show_sheet.take().filter(|_| can_see && self.allow_snapshots.load(Ordering::Relaxed)) {
                     if let Some((img, sheet)) = super::sheet_edit::picture(self, id) {
                         text = super::modify_cmds::with_field(&text, "picture", &sheet);
                         images.push(img);
@@ -2359,7 +2361,7 @@ impl Core {
             }
             ToWorker::View(view) => self.set_view(view),
             ToWorker::File { project, unsaved } => (self.live_file, self.live_unsaved) = (project, unsaved),
-            ToWorker::Mcp { call } => self.on_mcp(call),
+            ToWorker::Mcp { call, pictures } => self.on_mcp(call, pictures),
             ToWorker::McpCut => self.drop_groups("revoked"),
             ToWorker::AgentDiscard(actor) => {
                 self.drafts.ack += 1;
@@ -2454,6 +2456,9 @@ impl ToolHost for Core {
     fn self_check_views(&mut self, changed: &[(String, J)], cancel: &ddc_ai::CancelToken) -> ddc_ai::CheckViews {
         if self.stop.is_cancelled() || !self.images {
             return Default::default();
+        }
+        if !self.allow_snapshots.load(Ordering::Relaxed) {
+            return ddc_ai::CheckViews { views: vec![], skipped: Some(super::self_check::NO_CONSENT.into()) };
         }
         self.drain_inbox();
         super::self_check::views(self, changed, cancel)
@@ -3249,7 +3254,9 @@ impl UiSession {
         self.tell_file(ed);
         self.sync_if_stale(ed);
         self.agent_out += 1;
-        self.send(ToWorker::Mcp { call });
+        // never the chat's switch: its yes, or a local chat provider, is not this agent's
+        let pictures = super::ui::connect::snapshots_on(&ed.model);
+        self.send(ToWorker::Mcp { call, pictures });
     }
 
     fn sync_if_stale(&mut self, ed: &Editor) {

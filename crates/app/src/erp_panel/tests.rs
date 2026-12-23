@@ -347,46 +347,72 @@ fn the_first_note_closes_for_good_and_settings_can_bring_it_back() {
     assert!(s.settle(&mut a).has(&close));
 }
 
-/// Every state the page can be in without a connection; `None`: a fresh page.
-fn states(lang: Lang) -> Vec<(&'static str, EditorApp)> {
-    let mut v = vec![("empty model", app_in(lang)), ("not checked", house(lang)), ("ready", checked(lang))];
-    let mut checking = house(lang);
+/// Every state the page can be in without a connection.
+const STATES: [(&str, fn(Lang) -> EditorApp); 8] = [
+    ("empty model", app_in),
+    ("not checked", house),
+    ("ready", checked),
+    ("checking", checking),
+    ("stopped", stopped),
+    ("ten thousand", ten_thousand),
+    ("changed after the check", changed),
+    ("failed", failed),
+];
+
+fn checking(lang: Lang) -> EditorApp {
+    let mut a = house(lang);
     // a check that never ends while the page is drawn
     let (tx, rx) = channel::<()>();
     std::mem::forget(tx);
-    checking.erp_page.job = Some(crate::jobs::Job::spawn(super::TITLE, move |_| {
+    a.erp_page.job = Some(crate::jobs::Job::spawn(super::TITLE, move |_| {
         let _ = rx.recv();
         Err(crate::jobs::CANCELLED.into())
     }));
-    v.push(("checking", checking));
-    let mut stop = checked(lang);
-    let el = walls(&stop)[0].clone();
-    stop.erp_page.report.as_mut().unwrap().stops = vec![fixable(el)];
-    v.push(("stopped", stop));
-    let mut many = checked(lang);
+    a
+}
+
+fn stopped(lang: Lang) -> EditorApp {
+    let mut a = checked(lang);
+    let el = walls(&a)[0].clone();
+    a.erp_page.report.as_mut().unwrap().stops = vec![fixable(el)];
+    a
+}
+
+fn ten_thousand(lang: Lang) -> EditorApp {
+    let mut a = checked(lang);
     let name = "A very long element name that nobody would give but an import may ".repeat(4);
     let row = |i: i64| LackRow { el: ("wall".into(), i), name: name.clone(), lacks: vec![Lack::Quantity, Lack::Material, Lack::Code] };
-    let r = many.erp_page.report.as_mut().unwrap();
+    let r = a.erp_page.report.as_mut().unwrap();
     (r.lacks, r.total) = ((1..=10_000).map(row).collect(), 10_000);
-    v.push(("ten thousand", many));
-    let mut old = checked(lang);
-    rect(&mut old, 20.0);
-    v.push(("changed after the check", old));
-    let mut failed = house(lang);
-    failed.erp_page.failed = Some("a long reason without any room to break it".repeat(3));
-    failed.erp_page.auto_done = true;
-    v.push(("failed", failed));
-    for (_, a) in &mut v {
-        a.erp_page.auto_done = true;
-        show(a);
-    }
-    v
+    a
+}
+
+fn changed(lang: Lang) -> EditorApp {
+    let mut a = checked(lang);
+    rect(&mut a, 20.0);
+    a
+}
+
+fn failed(lang: Lang) -> EditorApp {
+    let mut a = house(lang);
+    a.erp_page.failed = Some("a long reason without any room to break it".repeat(3));
+    a
+}
+
+/// One state with the page shown. Boxed and made one at a time: an `EditorApp` is too large to
+/// hold several on a test thread's stack.
+fn state(lang: Lang, make: fn(Lang) -> EditorApp) -> Box<EditorApp> {
+    let mut a = Box::new(make(lang));
+    a.erp_page.auto_done = true;
+    show(&mut a);
+    a
 }
 
 #[test]
 fn no_state_covers_a_neighbour_or_itself() {
     for lang in LANGS {
-        for (what, mut a) in states(lang) {
+        for (what, make) in STATES {
+            let mut a = state(lang, make);
             for w in WIDTHS {
                 for dark in [false, true] {
                     a.prefs.theme = if dark { "dark" } else { "light" }.into();
@@ -435,7 +461,7 @@ fn no_state_covers_a_neighbour_or_itself() {
 
 #[test]
 fn a_long_list_shows_fifty_rows_and_grows_on_a_press() {
-    let (_, mut a) = states(Lang::En).into_iter().find(|s| s.0 == "ten thousand").unwrap();
+    let mut a = state(Lang::En, ten_thousand);
     let s = Screen::new(1280.0);
     let show = a.sh.cat.t("erp_panel.show");
     let rows = |x: &Seen| x.items.iter().filter(|(t, ..)| *t == show).count();

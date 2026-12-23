@@ -127,9 +127,11 @@ fn ribbon_commands_have_icons() {
         if !shown {
             continue;
         }
-        let all = Direction::ALL
-            .iter()
-            .all(|d| MASTERS.iter().all(|m| svg(*d, *m, &c.icon).is_some()));
+        // a glyph only the toolbar styles draw is the command's older glyph in the other sets
+        let all = Direction::ALL.iter().all(|d| {
+            let name = if d.is_r() { c.icon.as_str() } else { super::older(&c.icon) };
+            MASTERS.iter().all(|m| svg(*d, *m, name).is_some())
+        });
         if c.icon.is_empty() || !all {
             bad.push(format!("{} '{}'", c.id, c.icon));
         }

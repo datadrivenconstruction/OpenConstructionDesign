@@ -1583,7 +1583,7 @@ fn skipped_text(n: usize) -> String {
 
 /// What the sizing of members, footings and their bars does not cover, said with the result
 /// (the card's `ai.assumed.limits`).
-pub(super) const LIMITS: &str = "Covered: continuity of concrete beams, cantilevers, point loads, stirrups for the shear, raft bars from bays and loads. Not covered: strongly unequal spans, the peak over a column, punching, bending of columns by unequal spans or the frame, a slab continuous over beams, uplift, soft or uneven ground, walls on a raft. An engineer has to check. Also not checked: shear of rafts, deflection of slabs, creep of timber, fire, stability against wind, moments at edge and corner columns. Flat slabs on columns need a punching check.";
+pub(super) const LIMITS: &str = "Covered: continuity of concrete beams, cantilevers, point loads, stirrups for the shear, foundation slab bars from bays and loads. Not covered: strongly unequal spans, the peak over a column, punching, bending of columns by unequal spans or the frame, a slab continuous over beams, uplift, soft or uneven ground, walls on a foundation slab. An engineer has to check. Also not checked: shear of foundation slabs, deflection of slabs, creep of timber, fire, stability against wind, moments at edge and corner columns. Flat slabs on columns need a punching check.";
 
 pub(super) fn limited(auto: &Auto) -> bool {
     matches!(auto, Auto::Size { .. } | Auto::Found { .. } | Auto::Rebar { .. })

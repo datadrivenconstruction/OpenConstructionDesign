@@ -70,6 +70,16 @@ fn content_hash(m: &Model) -> u64 {
     h.finish()
 }
 
+/// The oldest format that may read the file: it only ever rises, never past this program's.
+fn claim(m: &Model, was: i64, seed: u64) -> i64 {
+    let c: i64 = m
+        .sql()
+        .query_row("SELECT CAST(value AS INTEGER) FROM meta WHERE key='min_reader'", [], |r| r.get(0))
+        .unwrap();
+    assert!(c >= was && c <= ddc_model::SCHEMA_VERSION, "seed {seed}: min_reader {was} -> {c}");
+    c
+}
+
 /// Rows as text per table; used for failure diffs.
 fn dump(m: &Model) -> Vec<(String, Vec<String>)> {
     let db = m.sql();
@@ -100,6 +110,11 @@ fn dump(m: &Model) -> Vec<(String, Vec<String>)> {
                 .filter(|i| Some(*i) != skip)
                 .map(|i| format!("{:?}", r.get::<_, Value>(i).unwrap()))
                 .collect();
+            // not undone: the editor's redo can put the hand edit back, which needs the newer
+            // reader (`a_hand_edit_undone_keeps_its_claim_and_is_made_again_after_reopen`)
+            if t == "meta" && cells.first().is_some_and(|k| k == "Text(\"min_reader\")") {
+                continue;
+            }
             // the project identity is random per project, not content
             if t == "meta" && cells.first().is_some_and(|c| c.contains("project_uid")) {
                 continue;
@@ -418,6 +433,7 @@ fn run_seq(seed: u64, steps: usize) -> usize {
     let mut hashes = vec![content_hash(&m)];
     let mut dumps = vec![if keep { dump(&m) } else { vec![] }];
     let mut done: Vec<Op> = vec![];
+    let mut reader = claim(&m, 0, seed);
     for _ in 0..steps {
         let op = gen(&mut r, &m, &b);
         let before = (journal_len(&m), *hashes.last().unwrap());
@@ -443,10 +459,12 @@ fn run_seq(seed: u64, steps: usize) -> usize {
         }
         let iss = m.check_integrity().unwrap();
         assert!(iss.is_empty(), "seed {seed} after {op:?}: {iss:?}");
+        reader = claim(&m, reader, seed);
     }
     let last = *hashes.last().unwrap();
     for k in (0..done.len()).rev() {
         m.undo().unwrap();
+        reader = claim(&m, reader, seed);
         if content_hash(&m) != hashes[k] {
             panic!(
                 "seed {seed}: undo of step {k} {:?} (reproduce: DDC_UNDO_SEED={seed} DDC_UNDO_STEPS={}){}",

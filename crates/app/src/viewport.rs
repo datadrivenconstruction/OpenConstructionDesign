@@ -63,6 +63,8 @@ pub struct Viewport {
     pub boxed: crate::view3d::boxdrag::BoxEditor,
     /// LMB drag is handed to the tool (push-pull): offset per gesture, release.
     pub capture: bool,
+    /// The captured press may still be a click (a frame or body drag not yet moved): report it.
+    pub click_through: bool,
     /// A tool owns the pointer: the empty-view card must not take its clicks.
     pub modelling: bool,
     pub grab: Option<Vec2>,
@@ -178,6 +180,7 @@ impl Viewport {
             face_pick: false,
             boxed: Default::default(),
             capture: false,
+            click_through: false,
             modelling: false,
             grab: None,
             released: false,
@@ -402,7 +405,7 @@ impl Viewport {
             }
         }
         let mut clicked = None;
-        if resp.clicked() && !self.capture && self.reveal.is_none() {
+        if resp.clicked() && (!self.capture || self.click_through) && self.reveal.is_none() {
             if let Some(pos) = resp.interact_pointer_pos() {
                 let (x, y) = ndc(pos);
                 let ray = self.camera.ray(x, y, aspect);
@@ -927,7 +930,7 @@ fn paint_queue(ui: &egui::Ui, rect: egui::Rect, pending: usize) {
         crate::jobs::count_text(lang, total as u64),
     );
     let at = rect.left_bottom() + Vec2::new(10.0, -10.0);
-    let font = egui::FontId::proportional(12.0);
+    let font = ddc_ui::theme::of(ui.ctx()).font(ddc_ui::theme::Role::CanvasLabel);
     ui.painter_at(rect).text(at, egui::Align2::LEFT_BOTTOM, text, font, ui.visuals().weak_text_color());
     // the frame that empties the queue asks for nothing: one more takes the line away
     ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
