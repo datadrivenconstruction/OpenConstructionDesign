@@ -271,7 +271,7 @@ impl JointPreview {
         let side = |a: Pos2, b: Pos2| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
         let under = self.bodies.iter().filter(|b| self.fresh(b.pass));
         under
-            .flat_map(|b| b.faces.iter().map(move |f| (f, b.eye)))
+            .flat_map(|b| b.faces.iter().map(move |f| (f, None::<f32>)))
             .filter_map(|((t, z), eye)| {
                 let s = [side(t[1], t[2]), side(t[2], t[0]), side(t[0], t[1])];
                 let all = s[0] + s[1] + s[2];
