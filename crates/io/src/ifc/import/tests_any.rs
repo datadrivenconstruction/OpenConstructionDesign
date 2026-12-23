@@ -3120,3 +3120,81 @@ fn millimetre_file_with_a_far_site_imports_fully() {
     assert!((p.walls[0].a.0 - 5.5e6).abs() < 1.0 && (p.walls[0].a.1 - 5.5e6).abs() < 1.0);
     assert!((p.walls[0].height - 3.0).abs() < 1e-9);
 }
+
+#[test]
+fn a_weight_quantity_is_read_in_the_files_mass_unit() {
+    // the SI mass unit is the gram: no prefix is grams, MEGA is tonnes
+    for (prefix, kg) in [("$", 0.002), (".MEGA.", 2000.0)] {
+        let mut b = B::new();
+        let t = b.tri_cube();
+        let e = b.body("IFCBUILDINGELEMENTPROXY", "Box", [0.0; 3], &[t], ",$,$");
+        let q = b.add("IFCQUANTITYWEIGHT('NetWeight',$,$,2.,$)");
+        let g = b.guid();
+        let qto = b.add(&format!("IFCELEMENTQUANTITY({g},$,'Qto_X',$,$,(#{q}))"));
+        let g = b.guid();
+        b.add(&format!("IFCRELDEFINESBYPROPERTIES({g},$,$,$,(#{e}),#{qto})"));
+        let units = format!("#14=IFCSIUNIT(*,.MASSUNIT.,{prefix},.GRAM.);\n#6=IFCUNITASSIGNMENT((#1,#5,#14));");
+        let text = b.finish("IFC4").replace("#6=IFCUNITASSIGNMENT((#1,#5));", &units);
+        let mut m = Model::open(":memory:").unwrap();
+        import_ifc(&mut m, text.as_bytes()).unwrap();
+        let got: f64 = m
+            .sql()
+            .query_row("SELECT CAST(value AS REAL) FROM prop WHERE kind='mesh' AND key='Qto_X.NetWeight'", [], |r| r.get(0))
+            .unwrap();
+        assert!((got - kg).abs() < 1e-9, "{prefix}: {got}");
+    }
+}
+
+#[test]
+fn a_reimport_does_not_bring_back_the_quantities_of_a_reshaped_mesh() {
+    let mut b = B::new();
+    let t = b.tri_cube();
+    let e = b.body("IFCBUILDINGELEMENTPROXY", "Box", [0.0; 3], &[t], ",$,$");
+    let q = b.add("IFCQUANTITYVOLUME('NetVolume',$,$,1.,$)");
+    let g = b.guid();
+    let qto = b.add(&format!("IFCELEMENTQUANTITY({g},$,'Qto_X',$,$,(#{q}))"));
+    let g = b.guid();
+    b.add(&format!("IFCRELDEFINESBYPROPERTIES({g},$,$,$,(#{e}),#{qto})"));
+    let text = b.finish("IFC4");
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, text.as_bytes()).unwrap();
+    let id: i64 = m.sql().query_row("SELECT id FROM mesh", [], |r| r.get(0)).unwrap();
+    let double = ddc_geom::mesh_ops::Affine::scale(ddc_geom::v3(0.0, 0.0, 0.0), ddc_geom::v3(2.0, 1.0, 1.0));
+    m.transform_meshes(&[id], &double).unwrap();
+    import_ifc(&mut m, text.as_bytes()).unwrap();
+    let stated: i64 = m
+        .sql()
+        .query_row("SELECT count(*) FROM prop WHERE kind='mesh' AND (key LIKE 'Qto%' OR key='IFC.QuantitySets')", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(stated, 0);
+    let width = m.imported_mesh(id).unwrap().mesh.positions.iter().map(|p| p.x).fold(0.0, f64::max);
+    assert!((width - 2.0).abs() < 1e-9, "the shape stays as edited: {width}");
+}
+
+#[test]
+fn a_reshape_takes_only_what_the_import_wrote_and_an_unmarked_import_is_named() {
+    let mut b = B::new();
+    let t = b.tri_cube();
+    let e = b.body("IFCBUILDINGELEMENTPROXY", "Box", [0.0; 3], &[t], ",$,$");
+    let q = b.add("IFCQUANTITYWEIGHT('Sprayed',$,$,2.,$)");
+    let g = b.guid();
+    let qto = b.add(&format!("IFCELEMENTQUANTITY({g},$,'Qto_X',$,$,(#{q}))"));
+    let g = b.guid();
+    b.add(&format!("IFCRELDEFINESBYPROPERTIES({g},$,$,$,(#{e}),#{qto})"));
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, b.finish("IFC4").as_bytes()).unwrap();
+    assert_eq!(weights_unit_note(&m, "en"), None);
+    m.sql().execute("UPDATE src_file SET reader_version='2.1.0'", []).unwrap();
+    let note = weights_unit_note(&m, "en").unwrap();
+    let (_, warnings) = crate::ifc::export_ifc_with_warnings(&m).unwrap();
+    assert!(warnings.contains(&note), "{warnings:?}");
+
+    let id: i64 = m.sql().query_row("SELECT id FROM mesh", [], |r| r.get(0)).unwrap();
+    let typed = (rusqlite::types::Value::Text("check".into()), "");
+    m.set_prop("mesh", id, "Qto_X.Note", Some(typed)).unwrap();
+    let double = ddc_geom::mesh_ops::Affine::scale(ddc_geom::v3(0.0, 0.0, 0.0), ddc_geom::v3(2.0, 1.0, 1.0));
+    m.transform_meshes(&[id], &double).unwrap();
+    let keys: Vec<String> = m.props("mesh", id).unwrap().into_iter().map(|p| p.0).collect();
+    assert!(keys.iter().any(|k| k == "Qto_X.Note"), "{keys:?}");
+    assert!(!keys.iter().any(|k| k == "Qto_X.Sprayed"), "{keys:?}");
+}

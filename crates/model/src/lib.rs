@@ -1001,6 +1001,10 @@ impl Model {
         let up = schema::upgrade(&mut db, path);
         materials::COPY_OPEN.with(|c| c.set(false));
         up?;
+        let read_only = db.is_readonly(rusqlite::MAIN_DB)?;
+        if check && !read_only {
+            mesh_edit::drop_merged_quantities(&db)?;
+        }
         if let (Some(p), true) = (path, check) {
             stage::clean_stale_stages(p);
         }
@@ -1023,6 +1027,10 @@ impl Model {
             serial: trial::next_serial(),
         };
         m.adopt_derived()?;
+        // last: the triggers above are made on the table, not on the view that hides
+        if check && read_only {
+            mesh_edit::hide_merged_quantities(&m.db)?;
+        }
         Ok(m)
     }
 

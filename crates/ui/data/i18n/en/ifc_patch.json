@@ -6,6 +6,7 @@
   "ifc_patch.fallback.edit": "Patch not used: an edit cannot be applied safely to the source file. The file was rewritten from the model.",
   "ifc_patch.reason.schema": "The source file's schema cannot hold this edit; the element stays as in the source",
   "ifc_patch.reason.prop": "This property edit cannot be expressed in the source file; the value stays as in the source",
+  "ifc_patch.reason.mass": "Weights from this file were read in the wrong unit by an earlier version and are not written: import the file again",
   "ifc_patch.reason.no_export": "This new element has no representation in IFC",
   "ifc_patch.reason.link": "The element is in the file, but a link to its material or type is not written; it is listed as not written",
   "ifc_patch.drop": "Drop",

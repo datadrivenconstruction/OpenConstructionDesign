@@ -118,31 +118,39 @@ fn remember(app: &EditorApp) {
     });
 }
 
-/// Plan points of a selected element on the current level.
-fn points(app: &EditorApp, s: Sel) -> Vec<V2> {
+#[cfg(test)]
+thread_local!(static BODIES_SEEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+
+/// Counts the bodies framing looks at, for the test of its cost.
+fn seen() {
+    #[cfg(test)]
+    BODIES_SEEN.with(|n| n.set(n.get() + 1));
+}
+
+/// Plan points of the selected elements on the current level: one pass over the model,
+/// whatever the selection holds (an assistant selects every element of a large import).
+fn points(app: &EditorApp, sels: &[Sel]) -> Vec<V2> {
     let ed = &app.ed;
-    match s {
-        Sel::Wall(id) => ed.walls.iter().filter(|w| w.id == id).flat_map(|w| [w.a, w.b]).collect(),
-        Sel::Opening(id) => {
-            let Some(o) = ed.opening(id) else {
-                return vec![];
-            };
-            let Some(w) = ed.walls.iter().find(|w| w.id == o.wall) else {
-                return vec![];
-            };
-            let (dx, dy) = (w.b.x - w.a.x, w.b.y - w.a.y);
-            let len = (dx * dx + dy * dy).sqrt().max(1e-9);
-            let at = |t: f64| v2(w.a.x + dx / len * t, w.a.y + dy / len * t);
-            vec![at(o.along), at(o.along + o.width)]
-        }
-        Sel::Body(k, id) => ed
-            .bodies
-            .iter()
-            .filter(|b| b.kind == k && b.id == id)
-            .flat_map(|b| b.hull.iter().copied())
-            .collect(),
-        _ => vec![],
+    let want: HashSet<Sel> = sels.iter().copied().collect();
+    let mut out = vec![];
+    for w in ed.walls.iter().filter(|w| want.contains(&Sel::Wall(w.id))) {
+        out.extend([w.a, w.b]);
     }
+    let holes: Vec<_> = ed.openings.iter().filter(|o| want.contains(&Sel::Opening(o.id))).collect();
+    if !holes.is_empty() {
+        let walls: HashMap<i64, (V2, V2)> = ed.walls.iter().map(|w| (w.id, (w.a, w.b))).collect();
+        for o in holes {
+            let Some(&(a, b)) = walls.get(&o.wall) else { continue };
+            let (dx, dy) = (b.x - a.x, b.y - a.y);
+            let len = (dx * dx + dy * dy).sqrt().max(1e-9);
+            let at = |t: f64| v2(a.x + dx / len * t, a.y + dy / len * t);
+            out.extend([at(o.along), at(o.along + o.width)]);
+        }
+    }
+    for body in ed.bodies.iter().inspect(|_| seen()).filter(|b| want.contains(&Sel::Body(b.kind, b.id))) {
+        out.extend(body.hull.iter().copied());
+    }
+    out
 }
 
 /// Plan and 3D go to the selection; a selection without plan points keeps the plan as it is.
@@ -151,7 +159,7 @@ fn frame(app: &mut EditorApp) {
         app.run("view.zoom_sel_3d");
         return;
     }
-    let pts: Vec<V2> = app.ed.selection.iter().flat_map(|s| points(app, *s)).collect();
+    let pts = points(app, &app.ed.selection);
     let Some(first) = pts.first() else {
         crate::open::summary::frame_selection(app);
         return;
@@ -416,6 +424,30 @@ mod tests {
 
     fn base_layer() -> Arc<GfxLayer> {
         Arc::new(GfxLayer::default())
+    }
+
+    #[test]
+    fn framing_a_large_selection_is_one_pass_over_the_model() {
+        const N: usize = 2_000;
+        let mut app = app_of(Editor::new_in_memory().unwrap());
+        app.ed.bodies = (0..N)
+            .map(|i| crate::editor::bodies::BodyItem {
+                kind: crate::editor::bodies::BodyKind::Mesh,
+                id: i as i64 + 1,
+                category: String::new(),
+                name: String::new(),
+                hull: vec![v2(i as f64, 0.0), v2(i as f64 + 1.0, 2.0)],
+                zmin: 0.0,
+                zmax: 1.0,
+                mesh: None,
+            })
+            .collect();
+        let keys: Arc<Vec<Key>> = Arc::new((1..=N as i64).map(|id| Key { cat: "imported", id }).collect());
+        BODIES_SEEN.with(|n| n.set(0));
+        apply(&mut app, &ViewCmd::Show { keys, level: None });
+        // one scan per selected element would look at N * N bodies
+        assert_eq!(BODIES_SEEN.with(|n| n.get()), N);
+        assert!((app.plan.center.x - N as f64 / 2.0).abs() < 1e-6, "{:?}", app.plan.center);
     }
 
     #[test]

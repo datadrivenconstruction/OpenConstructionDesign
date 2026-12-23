@@ -179,7 +179,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "power_devices": ("edit", False, False, 2),
     "project_info": ("query", True, False, 1),
     "quantities": ("query", True, False, 3),
-    "query_elements": ("query", True, False, 2),
+    "query_elements": ("query", True, False, 3),
     "query_relations": ("query", True, False, 2),
     "query_spatial": ("query", True, False, 2),
     "query_topology": ("query", True, False, 1),
@@ -420,7 +420,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "power_devices": (frozenset(["panel", "title"]), frozenset(["level", "panel", "room", "title", "to", "variant", "why"])),
     "project_info": (frozenset([]), frozenset([])),
     "quantities": (frozenset([]), frozenset(["group_by", "target"])),
-    "query_elements": (frozenset(["filter"]), frozenset(["fields", "filter", "limit", "offset"])),
+    "query_elements": (frozenset(["filter"]), frozenset(["color", "fields", "filter", "limit", "offset", "show"])),
     "query_relations": (frozenset(["ref", "rel"]), frozenset(["limit", "offset", "ref", "rel"])),
     "query_spatial": (frozenset([]), frozenset(["cats", "inside", "intersects", "limit", "near", "offset", "on_level", "ray"])),
     "query_topology": (frozenset(["level"]), frozenset(["level", "limit"])),
@@ -2901,20 +2901,23 @@ class Tools:
         """
         return self._run("quantities", {"group_by": group_by, "target": target})
 
-    def query_elements(self, *, filter: str, fields: list[str] | None = None, limit: int | None = None, offset: int | None = None) -> Any:
+    def query_elements(self, *, filter: str, color: str | None = None, fields: list[str] | None = None, limit: int | None = None, offset: int | None = None, show: Literal["isolate", "highlight"] | None = None) -> Any:
         """Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.
 
-        Kind: query; read only: True; registry version 2.
+        Kind: query; read only: True; registry version 3.
 
         Args:
             filter: Filter text; numbers in project units, point decimal (1.5). Quote a
             level in full: level="Floor 3"; a bare level=3 is the third by elevation
-            fields: Columns beside ref, type, lvl: name, mark, a number or property;
-            bbox {min, max} m; outline of a floor, ceiling or room; axis {start, end} of
-            a beam, brace, column or straight solid
+            color: Also color the hits on screen by this, as color_by does
+            fields: Columns beside ref, type, lvl: name, mark, globalid (IFC,
+            filterable), a number or property; bbox {min, max} m; outline of a floor,
+            ceiling or room; axis {start, end} of a beam, brace, column or straight
+            solid
             offset: Rows to skip: the number after @ in next (CLI, MCP)
+            show: Also show the hits on screen; reset_view undoes it
         """
-        return self._run("query_elements", {"filter": filter, "fields": fields, "limit": limit, "offset": offset})
+        return self._run("query_elements", {"filter": filter, "color": color, "fields": fields, "limit": limit, "offset": offset, "show": show})
 
     def query_relations(self, *, ref: str, rel: Literal["hosted_by", "hosts", "joined_to", "bounds_room", "in_room", "on_grid", "constrained_with"], limit: int | None = None, offset: int | None = None) -> Any:
         """Relations of one element: hosted_by, hosts, joined_to (L/T/X with end), bounds_room, in_room, on_grid, constrained_with. Lengths in metres. Rows sorted by category then id, cut to limit (default 20); `more` counts the rest.
@@ -6330,20 +6333,23 @@ class AsyncTools:
         """
         return await self._run("quantities", {"group_by": group_by, "target": target})
 
-    async def query_elements(self, *, filter: str, fields: list[str] | None = None, limit: int | None = None, offset: int | None = None) -> Any:
+    async def query_elements(self, *, filter: str, color: str | None = None, fields: list[str] | None = None, limit: int | None = None, offset: int | None = None, show: Literal["isolate", "highlight"] | None = None) -> Any:
         """Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.
 
-        Kind: query; read only: True; registry version 2.
+        Kind: query; read only: True; registry version 3.
 
         Args:
             filter: Filter text; numbers in project units, point decimal (1.5). Quote a
             level in full: level="Floor 3"; a bare level=3 is the third by elevation
-            fields: Columns beside ref, type, lvl: name, mark, a number or property;
-            bbox {min, max} m; outline of a floor, ceiling or room; axis {start, end} of
-            a beam, brace, column or straight solid
+            color: Also color the hits on screen by this, as color_by does
+            fields: Columns beside ref, type, lvl: name, mark, globalid (IFC,
+            filterable), a number or property; bbox {min, max} m; outline of a floor,
+            ceiling or room; axis {start, end} of a beam, brace, column or straight
+            solid
             offset: Rows to skip: the number after @ in next (CLI, MCP)
+            show: Also show the hits on screen; reset_view undoes it
         """
-        return await self._run("query_elements", {"filter": filter, "fields": fields, "limit": limit, "offset": offset})
+        return await self._run("query_elements", {"filter": filter, "color": color, "fields": fields, "limit": limit, "offset": offset, "show": show})
 
     async def query_relations(self, *, ref: str, rel: Literal["hosted_by", "hosts", "joined_to", "bounds_room", "in_room", "on_grid", "constrained_with"], limit: int | None = None, offset: int | None = None) -> Any:
         """Relations of one element: hosted_by, hosts, joined_to (L/T/X with end), bounds_room, in_room, on_grid, constrained_with. Lengths in metres. Rows sorted by category then id, cut to limit (default 20); `more` counts the rest.

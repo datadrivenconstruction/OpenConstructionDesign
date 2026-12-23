@@ -3,6 +3,7 @@
   "io.w.column_round": "Column Ø{d}",
   "io.w.door": "Door",
   "io.w.window": "Window",
+  "io.w.weights_unit": "Weights may be in the unit of the file: import it again",
   "io.w.room": "Room",
   "io.w.xl_read_only": "Read-only: recomputed from the model on export; edits here are not applied.",
  "io.w.est_no_rate": "no rate",

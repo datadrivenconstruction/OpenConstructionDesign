@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Łatka nie użyta: edycji nie da się bezpiecznie zastosować w pliku źródłowym. Plik przepisano z modelu.",
  "ifc_patch.reason.schema": "Schemat pliku źródłowego nie może zapisać tej zmiany; element pozostaje taki, jak w źródle",
  "ifc_patch.reason.prop": "Tej edycji właściwości nie da się wyrazić w pliku źródłowym; wartość zostaje jak w źródle",
+ "ifc_patch.reason.mass": "Wcześniejsza wersja odczytała ciężary z tego pliku w złej jednostce i nie są one zapisywane: zaimportuj plik ponownie",
  "ifc_patch.reason.no_export": "Ten nowy element nie ma reprezentacji w IFC",
  "ifc_patch.reason.link": "Element jest w pliku, ale łącze do jego materiału lub typu nie jest zapisywane; jest wymieniony jako niezapisany",
  "ifc_patch.drop": "Porzuć",

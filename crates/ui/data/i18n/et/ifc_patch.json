@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Paranda ei kasutatud: muudatust ei saa lähtefailile turvaliselt rakendada. Fail kirjutati mudelist uuesti.",
  "ifc_patch.reason.schema": "Lähtefaili skeem ei saa seda muudatust hoida; element jääb lähtefailis olevale kujule",
  "ifc_patch.reason.prop": "Seda omaduse muudatust ei saa lähtefailis väljendada; väärtus jääb samaks mis lähtefailis",
+ "ifc_patch.reason.mass": "Varasem versioon luges selle faili massid vales ühikus ja neid ei kirjutata: importige fail uuesti",
  "ifc_patch.reason.no_export": "Sellel uuel elemendil pole IFC-esitust",
  "ifc_patch.reason.link": "Element on failis, kuid tema materjali või tüübi link pole kirjutatud; see on loetletud kui kirjutamata",
  "ifc_patch.drop": "Eemalda",
