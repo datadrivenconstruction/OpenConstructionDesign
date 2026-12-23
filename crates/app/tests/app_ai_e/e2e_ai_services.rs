@@ -606,3 +606,49 @@ fn the_layout_is_refused_where_automatic_services_are_off() {
     let (text, bad) = tool_results(&p).remove(0);
     assert!(bad && text.contains("gen.mep_auto"), "{text}");
 }
+
+/// Probe: exhaust grilles of an office by storey and room, placed and joined, and where the
+/// air units stand. Run on the branch and on its base and compare the GRILLE and AHU lines.
+#[test]
+fn probe_grilles_per_room_of_an_office() {
+    let mut ed = build("office5");
+    let mut s = Score::default();
+    go(&mut ed, &mut s, vec![("layout_services", json!({"title": "Building services"}))]);
+    score(&ed.model, &mut s);
+    let m = &ed.model;
+    let inside = |r: &[(f64, f64)], p: (f64, f64)| {
+        let edges = r.iter().zip(r.iter().cycle().skip(1));
+        edges.filter(|(a, b)| (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) / (b.1 - a.1) * (b.0 - a.0)).count() % 2 == 1
+    };
+    let mut rooms: Vec<(i64, String, Vec<(f64, f64)>)> = vec![];
+    let mut st = m.sql().prepare("SELECT id, level, name FROM room ORDER BY level, id").unwrap();
+    let all = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))).unwrap();
+    for (id, level, name) in all.map(Result::unwrap) {
+        if let Some(q) = m.room_quantities(id).unwrap() {
+            rooms.push((level, name, q.rings[0].clone()));
+        }
+    }
+    let q = "SELECT c.id, c.level, c.x, c.y, f.name FROM comp c JOIN comp_type t ON t.id=c.ctype \
+             JOIN comp_family f ON f.id=t.family WHERE f.name IN ('Exhaust Grille', 'Air Handling Unit') ORDER BY c.id";
+    let mut st = m.sql().prepare(q).unwrap();
+    let comps = st
+        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, String>(4)?)))
+        .unwrap();
+    let mut by: BTreeMap<(i64, String), (usize, usize)> = BTreeMap::new();
+    for (id, level, x, y, family) in comps.map(Result::unwrap) {
+        let room = rooms.iter().find(|r| r.0 == level && inside(&r.2, (x, y))).map_or_else(|| "?".to_string(), |r| r.1.clone());
+        if family != "Exhaust Grille" {
+            println!("AHU level {level} {room} at {x:.2} {y:.2}");
+            continue;
+        }
+        let e = by.entry((level, room)).or_default();
+        e.0 += 1;
+        e.1 += usize::from(!s.loose_ports.iter().any(|p| p.0 == id));
+    }
+    for ((level, room), (placed, joined)) in &by {
+        println!("GRILLE level {level} {room}: placed {placed} joined {joined}");
+    }
+    let (placed, joined) = by.values().fold((0, 0), |a, v| (a.0 + v.0, a.1 + v.1));
+    println!("GRILLE total placed {placed} joined {joined}");
+    assert!(placed > 0, "no grille was placed");
+}
