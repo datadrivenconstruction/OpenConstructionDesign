@@ -3123,6 +3123,37 @@ mod tests {
     }
 
     #[test]
+    fn a_step_like_the_last_that_would_pass_the_token_limit_is_not_sent() {
+        let used = Usage { input_tokens: 600, output_tokens: 400, ..Usage::default() };
+        let p = ScriptedProvider::with_usage(calls_forever(3), used);
+        let mut c = conv(&p, Limits { max_turn_tokens: 1500, ..Limits::default() });
+        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut Host::default()).0, Ok(TurnEnd::LimitHit("tokens")));
+        assert_eq!(p.requests().len(), 1, "a second step would end at 2000 of 1500");
+    }
+
+    #[test]
+    fn a_first_request_dearer_than_the_money_cap_is_not_sent() {
+        let p = ScriptedProvider::new(vec![vec![text("a")]]);
+        let mut pf = profile();
+        pf.price_in_per_mtok = Some(1000.0);
+        pf.price_out_per_mtok = Some(1000.0);
+        let limits = Limits { max_cost: Some(0.001), ..Limits::default() };
+        let mut c = Conversation::new(p.clone(), pf, limits, CancelToken::new());
+        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut Host::default()).0, Ok(TurnEnd::LimitHit("cost")));
+        assert!(p.requests().is_empty());
+    }
+
+    #[test]
+    fn one_price_alone_is_no_sum() {
+        let p = ScriptedProvider::new(vec![vec![text("a")]]);
+        let mut pf = profile();
+        pf.price_in_per_mtok = Some(1.0);
+        let mut c = Conversation::new(p.clone(), pf, Limits::default(), CancelToken::new());
+        turn(&mut c, Mode::ReadOnly, &mut Host::default()).0.unwrap();
+        assert_eq!((c.session_cost(), c.journal().steps[0].cost), (None, None));
+    }
+
+    #[test]
     fn the_last_step_under_the_token_limit_goes_to_the_answer() {
         let used = Usage { input_tokens: 600, output_tokens: 400, ..Usage::default() };
         let p = ScriptedProvider::with_usage(vec![vec![tool("get_context", json!({}))], vec![text("done so far")]], used);

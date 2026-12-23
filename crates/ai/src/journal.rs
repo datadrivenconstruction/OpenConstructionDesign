@@ -148,6 +148,15 @@ mod tests {
     }
 
     #[test]
+    fn one_step_without_a_price_leaves_no_total() {
+        let mut j = TaskJournal::new("t");
+        j.steps.push(step(1, StepRole::Planner, &[], Some(0.25)));
+        j.steps.push(step(2, StepRole::Executor, &[], None));
+        j.steps.push(step(3, StepRole::Executor, &[], Some(0.5)));
+        assert_eq!(j.totals().cost, None);
+    }
+
+    #[test]
     fn totals_sum_what_the_server_charged_apart_from_the_estimate() {
         let mut j = TaskJournal::new("t");
         let mut a = step(1, StepRole::Planner, &[], Some(0.25));

@@ -580,6 +580,9 @@ mod tests {
         let no_cache = Usage { cache_read_tokens: 0, ..turn };
         let plain = meter(&cat, &no_cache, &[]).unwrap();
         assert!(!plain.contains("9.2k") && !plain.contains("0.0"), "no cache, no price: {plain}");
+        let holed = [rec(1, 12_000, 0, 800, Some(0.05), None), rec(2, 3_000, 0, 200, None, None)];
+        let part = meter(&cat, &no_cache, &holed).unwrap();
+        assert!(!part.contains("0.05"), "a step without a price: tokens only, got {part}");
         let tip = meter_tip(&cat, &steps);
         assert_eq!(tip.lines().count(), 2);
         assert!(tip.contains("create_walls") && tip.contains("0.04"), "{tip}");

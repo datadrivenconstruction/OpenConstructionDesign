@@ -192,6 +192,22 @@ fn a_run_cut_by_a_limit_says_what_is_planned_and_how_to_go_on() {
     let r = run_with(&mut editor(), &q, Extras::default());
     assert_eq!(r.limit, Some("tokens"), "{r:?}");
     assert!(r.answer.contains("Not applied") && r.answer.contains("--auto-continue"), "{}", r.answer);
+    assert!(r.answer.contains("left out:"), "{}", r.answer);
+}
+
+#[test]
+fn a_draft_let_go_is_named_with_the_way_to_read_it_again() {
+    let turns: Vec<Vec<Script>> = (0..33)
+        .map(|i| call("family_draft", json!({"text": DESK.replace("family Desk", &format!("family Desk{:02}", 32 - i))})))
+        .chain([say("done")])
+        .collect();
+    let (mut q, p) = req("draw thirty three desks", turns);
+    q.unlimited = true;
+    let r = run_with(&mut editor(), &q, Extras::default());
+    assert!(r.failed.is_none(), "{r:?}");
+    let last = format!("{:?}", p.requests().last().unwrap().messages.last().unwrap());
+    // the oldest goes (Desk32 here), not the first by name
+    assert!(last.contains("forgotten_drafts") && last.contains("Desk32") && last.contains("family_read"), "{last}");
 }
 
 #[test]

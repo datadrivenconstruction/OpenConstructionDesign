@@ -1432,6 +1432,29 @@ fn a_call_the_editor_does_not_take_is_answered_with_the_reason_at_once() {
 }
 
 #[test]
+fn a_batch_the_editor_did_not_take_says_what_was_left_out() {
+    let (tx, _rx) = mpsc::channel();
+    let h = serve_with(
+        McpConfig {
+            port: 0,
+            token: Secret::new(TOKEN),
+        },
+        McpLimits {
+            pickup_wait: Duration::from_millis(300),
+            call_wait: Duration::from_secs(8),
+            ..McpLimits::default()
+        },
+        tx,
+    )
+    .unwrap();
+    let c = Client::new(h.port(), TOKEN);
+    let calls = [json!({"name": "get_context", "arguments": {}}), json!({"name": "get_context", "arguments": {}})];
+    let (_, batch) = batch_of(&c, &calls);
+    let line = batch["stopped"].as_str().unwrap_or_default();
+    assert!(line.starts_with("stopped, left out: get_context (call 0), get_context (call 1)"), "{batch}");
+}
+
+#[test]
 fn a_slow_editor_that_took_the_call_keeps_its_time() {
     let (tx, rx) = mpsc::channel();
     let h = serve_with(
