@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "The opening does not fit in the wall: {0}",
  "ai.issue.opening_overlap": "The opening overlaps opening {0}",
  "ai.issue.wall_warning": "Wall: {0}",
+ "ai.issue.loose_end": "{0}: an end no longer rests on anything",
+ "ai.issue.not_followed": "{0} stood on the moved grid line and did not follow",
  "ai.issue.cut_warning": "Cut: {0}",
  "ai.issue.room_open": "The room is not closed",
  "ai.issue.material_unknown": "No material named \"{0}\" in the project: Apply would add a new one with default properties",

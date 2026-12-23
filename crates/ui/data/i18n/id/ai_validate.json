@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Bukaan tidak muat di dinding: {0}",
  "ai.issue.opening_overlap": "Bukaan tumpang tindih dengan bukaan {0}",
  "ai.issue.wall_warning": "Dinding: {0}",
+ "ai.issue.loose_end": "{0}: satu ujung tidak lagi bertumpu pada apa pun",
+ "ai.issue.not_followed": "{0} berada di garis grid yang dipindah dan tidak ikut pindah",
  "ai.issue.cut_warning": "Potongan: {0}",
  "ai.issue.room_open": "Ruang tidak tertutup",
  "ai.issue.material_unknown": "Tidak ada material bernama \"{0}\" di proyek: Terapkan akan menambahkan yang baru dengan properti default",
