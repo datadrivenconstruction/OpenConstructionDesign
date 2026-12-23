@@ -51,6 +51,28 @@ impl Win {
     }
 }
 
+/// A lock of the context taken inside another one stops a debug build with "Deadlock?".
+#[test]
+fn idle_frames_with_the_pointer_over_the_window_never_hang() {
+    for scheme in crate::nav_scheme::Scheme::ALL {
+        let mut w = Win::new();
+        crate::nav_scheme::set(scheme);
+        // ribbon, browser, canvas, properties, status bar
+        for at in [(400.0, 60.0), (80.0, 400.0), (640.0, 400.0), (1200.0, 400.0), (640.0, 790.0)] {
+            w.frame(vec![Event::PointerMoved(Pos2::new(at.0, at.1))]);
+            for _ in 0..3 {
+                w.frame(vec![]);
+            }
+        }
+        w.frame(vec![Event::PointerMoved(Pos2::new(640.0, 400.0))]);
+        w.space(true);
+        w.space(false);
+        w.frame(vec![]);
+        assert!(w.a.sh.palette.open, "{}: a Space tap did not open the palette", scheme.key());
+    }
+    crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+}
+
 #[test]
 fn a_space_tap_opens_the_palette() {
     let mut w = Win::new();
