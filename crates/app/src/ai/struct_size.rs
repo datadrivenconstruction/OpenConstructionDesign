@@ -42,7 +42,7 @@ const FYD: f64 = 435e3;
 pub(super) fn rules(kinds: &[Stuff]) -> Vec<String> {
     let mut out = vec![];
     if kinds.contains(&Stuff::Steel) {
-        out.push("steel: yield 235 MPa, 0.8 of it in bending, deflection span/250, columns by buckling with slenderness up to 150; a beam under a drawn slab is taken as held sideways by it, every other one is limited to 0.8 of the elastic lateral buckling moment (warping left out) between the members that meet it".to_string());
+        out.push("steel: yield 235 MPa, 0.8 of it in bending, deflection span/250, columns by buckling with slenderness up to 150; a beam under a drawn slab is taken as held sideways by it, every other one bends by 1 / (1/My + 1/Mcr) with the elastic lateral buckling moment Mcr (warping left out) between the members that meet it".to_string());
     }
     if kinds.contains(&Stuff::Concrete) {
         out.push("concrete: cylinder strength 30 MPa, columns at 12 MPa on the gross section, beams M/(b d2) up to 4 MPa, V/(b d) up to 3 MPa, depth at least span/18".to_string());
@@ -125,15 +125,17 @@ pub(super) fn use_of(stuff: Stuff, s: &MemberShape, d: &Demand) -> (f64, &'stati
     all.into_iter().fold((0.0, "nothing"), |a, x| if x.0 > a.0 { x } else { a })
 }
 
-/// The moment against 0.8 of the elastic critical moment of a uniformly bent beam held at its
-/// ends, warping left out (Timoshenko and Gere, Theory of Elastic Stability).
+/// The bending of a beam nothing holds sideways: its moment against 0.8 of 1 / (1/My + 1/Mcr),
+/// yield and elastic critical moment in series (the beam uniformly bent, held at its ends, warping
+/// left out: Timoshenko and Gere, Theory of Elastic Stability). It never passes either of them.
 fn lateral(p: &ddc_geom::section_props::SectionProps, d: &Demand) -> f64 {
     if d.free <= 0.0 {
         return 0.0;
     }
     let critical =
         std::f64::consts::PI / d.free * (E_STEEL * p.iz.min(p.iy) * G_STEEL * p.j).max(0.0).sqrt();
-    d.m / (LTB * critical).max(1e-9)
+    let yields = p.wy.max(1e-9) * FY;
+    d.m / LTB * (1.0 / yields + 1.0 / critical.max(1e-9))
 }
 
 /// Rankine: squash and Euler loads in series.
@@ -273,13 +275,18 @@ fn to(v: f64, step: f64) -> f64 {
     (up(v, step) * 1e6).round() / 1e6
 }
 
-/// Side and depth of a square pad for `n` kN (factored) on soil that bears `soil` kPa: the area
+/// The load a footing's shear is checked for: its characteristic load with the factor.
+pub(super) fn factored(n: f64) -> f64 {
+    n * super::struct_load::Loads::default().factor
+}
+
+/// Side and depth of a square pad for `n` kN (characteristic) on soil that bears `soil` kPa: the area
 /// with a tenth for the pad's own weight, the depth of [`pad_depth`].
 pub(super) fn pad(n: f64, soil: f64, column: f64) -> (f64, f64) {
     let side = to((1.1 * n / soil).max(0.0).sqrt(), 0.1)
         .max(to(column + 0.3, 0.1))
         .max(0.8);
-    (side, pad_depth(side, column, n))
+    (side, pad_depth(side, column, factored(n)))
 }
 
 /// Half of what the pad stands out beyond the column, 0.4 m at least, and as much more as shear
@@ -298,6 +305,34 @@ pub(super) fn pad_depth(side: f64, column: f64, design: f64) -> f64 {
         .map(|k| least + 0.05 * k as f64)
         .find(|h| holds(h - UNDER_D));
     to(h.unwrap_or(least + 10.0), 0.05)
+}
+
+/// Depth of a combined footing `len` by `width` for shear along its length: `at` are the columns
+/// (distance from its end, factored load, column width), the soil pressure linear under them. As a
+/// beam without stirrups, along lines beside every column.
+pub(super) fn long_depth(len: f64, width: f64, at: &[(f64, f64, f64)]) -> f64 {
+    let total: f64 = at.iter().map(|c| c.1).sum();
+    let off = at.iter().map(|c| c.0 * c.1).sum::<f64>() / total.max(1e-9) - len / 2.0;
+    let shear = |x: f64| {
+        let soil = total / len * (x + 12.0 * off / (len * len) * (x * x - len * x) / 2.0);
+        (soil - at.iter().filter(|c| c.0 < x).map(|c| c.1).sum::<f64>()).abs()
+    };
+    // at the effective depth from a face, no farther than half way to the next column
+    let holds = |d: f64| {
+        at.iter().all(|c| {
+            [-1.0, 1.0].iter().all(|way| {
+                let face = c.0 + way * c.2 / 2.0;
+                let gaps = at.iter().map(|o| (o.0 - way * o.2 / 2.0 - face) * way);
+                let gap = gaps.filter(|g| *g > 0.0).fold(f64::INFINITY, f64::min);
+                let x = face + way * d.min(gap / 2.0);
+                x <= 0.0 || x >= len || shear(x) <= TAU_LINE * width * d
+            })
+        })
+    };
+    let h = (0..200)
+        .map(|k| 0.4 + 0.05 * k as f64)
+        .find(|h| holds(h - UNDER_D));
+    to(h.unwrap_or(10.4), 0.05)
 }
 
 /// Depth of a pile cap under `design` kN on a column `column` wide, its piles at `piles` from the
@@ -355,7 +390,7 @@ pub(super) fn peak_factor(len: f64, loads: &[(f64, f64)]) -> f64 {
 pub(super) fn strip(n: f64, soil: f64, t: f64) -> (f64, f64) {
     let w = to(1.1 * n / soil, 0.1).max(to(t + 0.2, 0.1)).max(0.5);
     // shear along a line at the effective depth from the wall: q (out - d) <= TAU_LINE d
-    let (q, out) = (n / w, (w - t) / 2.0);
+    let (q, out) = (factored(n) / w, (w - t) / 2.0);
     let shear = q * out / (TAU_LINE + q) + UNDER_D;
     (w, to(out.max(0.4).max(shear), 0.05))
 }
@@ -641,12 +676,12 @@ mod tests {
 
     #[test]
     fn a_footing_under_a_heavy_load_is_as_deep_as_its_shear_asks() {
-        // 7100 kN on 500 kPa soil, 0.4 column: a 4.0 m pad, q = 443.75 kPa. At h = 1.45
-        // (d = 1.37) the ring of side 1.77 holds 700 x 4 x 1.77 x 1.37 = 6790 of
-        // 443.75 x (16 - 3.13) = 5710 kN, at h = 1.30 (d = 1.22, side 1.62) 5534 of 5935
+        // 7100 kN on 500 kPa soil, 0.4 column: a 4.0 m pad; factored 9940 kN, q = 621 kPa. At
+        // h = 1.45 (d = 1.37) the ring of side 1.77 holds 700 x 4 x 1.77 x 1.37 = 6790 of
+        // 621 x (16 - 3.13) = 7990 kN, at h = 1.60 (d = 1.52, side 1.92) 8170 of 7650
         let (side, h) = pad(7100.0, 500.0, 0.4);
         assert_eq!(side, 4.0);
-        assert!((1.3..1.5).contains(&h) && h > 1.3, "{h}");
+        assert!(h > 1.5 && h < 1.7, "{h}");
         assert!(
             pad_depth(4.3, 0.4, 60_000.0) > DEEPEST,
             "past the deepest footing"
@@ -683,10 +718,44 @@ mod tests {
         let held = beam(6.0, 25.0);
         let free = Demand { free: 6.0, ..held };
         assert!(use_of(Stuff::Steel, &s, &held).0 <= 1.0);
-        // Iz 1043 cm4, J 37.3 cm4: Mcr = pi / 6 x sqrt(2190 x 30.2) = 135 kNm, 157.5 asked
+        // Iz 1043 cm4, J 37.3 cm4: Mcr = pi / 6 x sqrt(2190 x 30.2) = 135 kNm, My = 904 x 0.235
+        // = 212 kNm, 157.5 asked: 157.5 / 0.8 x (1 / 212 + 1 / 135) = 2.4
         let (used, by) = use_of(Stuff::Steel, &s, &free);
         assert_eq!(by, "lateral buckling");
-        assert!((1.3..1.7).contains(&used), "{used}");
+        assert!((2.0..2.8).contains(&used), "{used}");
+    }
+
+    #[test]
+    fn lateral_buckling_is_below_both_moments_where_they_meet() {
+        // at the length where Mcr = My, 1 / (1/My + 1/Mcr) is half of My: a demand of 0.8 of
+        // that, 0.4 My, uses the whole section
+        let s = steel("IPE 360".into()).1;
+        let p = of_shape(&s);
+        let yields = p.wy * FY;
+        let meet =
+            std::f64::consts::PI / yields * (E_STEEL * p.iz.min(p.iy) * G_STEEL * p.j).sqrt();
+        let d = Demand {
+            l: meet,
+            m: 0.4 * yields,
+            free: meet,
+            ..Demand::default()
+        };
+        let used = lateral(&p, &d);
+        assert!((used - 1.0).abs() < 1e-9, "{used} at {meet} m");
+    }
+
+    #[test]
+    fn a_combined_footing_holds_the_shear_along_its_length() {
+        // 11.6 x 3.4 m, columns 1, 2, 1 m at 2.8, 5.8, 8.8 m with 980, 5600, 980 kN factored:
+        // q = 651.7 kN/m. The clear way between two columns is 1.5 m, so past d = 0.75 the line
+        // stays at x = 4.05: V = 651.7 x 4.05 - 980 = 1659 kN, held by 350 x 3.4 d from
+        // d = 1.394: h = 1.5
+        let h = long_depth(
+            11.6,
+            3.4,
+            &[(2.8, 980.0, 1.0), (5.8, 5600.0, 2.0), (8.8, 980.0, 1.0)],
+        );
+        assert_eq!(h, 1.5);
     }
 
     #[test]
