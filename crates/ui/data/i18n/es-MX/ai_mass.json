@@ -1,8 +1,8 @@
 {
- "ai.issue.mass_delete": "Se eliminarían {0} de {1} elementos. El usuario debe confirmarlo",
  "ai.issue.torn_blocked": "El tramo {0} ({1}) se queda en su sitio sin conectar: no puede seguir a {2}",
  "ai.issue.torn_cable": "Un cable en {0} queda sin conectar: el conector de {1} ya no existe",
  "ai.issue.torn_gone": "El tramo {0} ({1}) se queda en su sitio sin conectar: el conector de {2} ya no existe",
  "ai.issue.torn_many": "{0} de {1} tramos quedarían sin conectar. La persona tiene que confirmarlo",
- "ai.issue.torn_more": "{0} tramos más quedan sin conectar"
+ "ai.issue.torn_more": "{0} tramos más quedan sin conectar",
+ "ai.issue.mass_delete": "Se eliminarían {0} de {1} elementos. El usuario debe confirmarlo"
 }
