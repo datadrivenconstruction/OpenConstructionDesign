@@ -55,7 +55,7 @@
  "ai.consent.project": "Für dieses Projekt und diese Adresse",
  "ai.consent.snapshots": "Schnappschüsse des aktuellen Grundrisses oder der 3D-Ansicht",
  "ai.consent.snapshots_hint": "Ein Schnappschuss zeigt alles Sichtbare, einschließlich Unterlagen.",
- "ai.consent.snapshots_renders": "Ohne Häkchen werden keine Bildschirmfotos und keine automatischen Bilder gesendet. Bilder von Grundriss, 3D und Planblättern, die die KI selbst anfordert, werden trotzdem gesendet.",
+ "ai.consent.snapshots_renders": "Mit Häkchen werden Bildschirmfotos, automatische Bilder und die von der KI angeforderten Bilder von Grundriss, 3D und Planblättern gesendet. Ohne Häkchen oder mit einem gespeicherten „Nein“ für diese Adresse werden nur die angeforderten Bilder von Grundriss, 3D und Planblättern gesendet.",
  "ai.consent.stays": "Was lokal bleibt",
  "ai.consent.stays_list": "Die gesamte Projektdatei, Netze, Pfade, Daten außerhalb der Anfragen.",
  "ai.consent.title": "Daten an diese Adresse senden?",

@@ -54,7 +54,7 @@
  "ai.consent.project": "用于此项目和此地址",
  "ai.consent.snapshots": "当前平面图或三维视图的快照",
  "ai.consent.snapshots_hint": "快照会包含所有可见内容，包括底图。",
- "ai.consent.snapshots_renders": "不勾选则不发送屏幕截图和自动生成的图片。AI 自行请求的平面图、三维和图纸图片仍会发送。",
+ "ai.consent.snapshots_renders": "勾选后会发送屏幕截图、自动生成的图片，以及 AI 请求的平面图、三维和图纸图片。不勾选，或此地址已保存“否”，则只发送 AI 请求的平面图、三维和图纸图片。",
  "ai.consent.stays": "保留在本地的内容",
  "ai.consent.stays_list": "整个项目文件、网格、路径，以及请求之外的数据。",
  "ai.consent.title": "将数据发送到此地址？",

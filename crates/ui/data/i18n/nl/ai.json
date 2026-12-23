@@ -54,7 +54,7 @@
  "ai.consent.project": "Voor dit project en dit adres",
  "ai.consent.snapshots": "Momentopnamen van het huidige plattegrond- of 3D-beeld",
  "ai.consent.snapshots_hint": "Een momentopname toont alles wat zichtbaar is, inclusief onderleggers.",
- "ai.consent.snapshots_renders": "Zonder vinkje worden geen schermafbeeldingen en geen automatische beelden verzonden. Beelden van plattegrond, 3D en bladen waar de AI zelf om vraagt, worden toch verzonden.",
+ "ai.consent.snapshots_renders": "Met vinkje worden schermafbeeldingen, automatische beelden en de beelden van plattegrond, 3D en bladen waar de AI om vraagt verzonden. Zonder vinkje, of met een opgeslagen „nee” voor dit adres, worden alleen de gevraagde beelden van plattegrond, 3D en bladen verzonden.",
  "ai.consent.stays": "Wat blijft",
  "ai.consent.stays_list": "Het hele projectbestand, meshes, paden, gegevens buiten de verzoeken.",
  "ai.consent.title": "Gegevens naar dit adres verzenden?",

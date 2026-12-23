@@ -55,7 +55,7 @@
  "ai.consent.project": "Para este proyecto y esta dirección",
  "ai.consent.snapshots": "Capturas de la vista actual de planta o 3D",
  "ai.consent.snapshots_hint": "Una captura muestra todo lo visible, incluidos los fondos.",
- "ai.consent.snapshots_renders": "Sin la casilla no se envían capturas de pantalla ni imágenes automáticas. Las imágenes de planta, 3D y láminas que la propia IA pide se envían igualmente.",
+ "ai.consent.snapshots_renders": "Con la casilla se envían las capturas de pantalla, las imágenes automáticas y las imágenes de planta, 3D y láminas que pide la IA. Sin ella, o con un «no» guardado para esta dirección, solo se envían las imágenes de planta, 3D y láminas que pide.",
  "ai.consent.stays": "Qué no sale",
  "ai.consent.stays_list": "El archivo completo del proyecto, las mallas, las rutas y los datos fuera de las solicitudes.",
  "ai.consent.title": "¿Enviar datos a esta dirección?",

@@ -1825,5 +1825,8 @@ fn snap_consent_card_says_what_goes_without_the_tick() {
     let size = egui::vec2(PANEL_W.0, 900.0);
     let o = render_at(&ed, &mut st, &Facts::default(), ddc_ui::Lang::En, ddc_ui::Mode::Light, size);
     let want = ddc_ui::Catalog::new(ddc_ui::Lang::En).t("ai.consent.snapshots_renders");
-    assert_eq!(count_text(&o, &want), 1, "the card does not name the pictures that go anyway: {:?}", o.texts);
+    assert_eq!(count_text(&o, &want), 1, "the card does not say which pictures go: {:?}", o.texts);
+    for kind in ["screenshots", "automatic pictures", "plan, 3D and sheet pictures", "saved \u{201c}no\u{201d} for this address"] {
+        assert!(want.contains(kind), "the card does not name {kind:?}: {want}");
+    }
 }

@@ -54,7 +54,7 @@
  "ai.consent.project": "Tälle projektille ja osoitteelle",
  "ai.consent.snapshots": "Kuvakaappaukset nykyisestä pohjapiirroksesta tai 3D-näkymästä",
  "ai.consent.snapshots_hint": "Kuvakaappaus näyttää kaiken näkyvän, pohjapiirrokset mukaan lukien.",
- "ai.consent.snapshots_renders": "Ilman rastia ei lähetetä näyttökuvia eikä automaattisia kuvia. Tekoälyn itse pyytämät pohja-, 3D- ja piirustuslehtikuvat lähetetään silti.",
+ "ai.consent.snapshots_renders": "Rastin kanssa lähetetään näyttökuvat, automaattiset kuvat sekä tekoälyn pyytämät pohja-, 3D- ja piirustuslehtikuvat. Ilman rastia tai jos tälle osoitteelle on tallennettu ”ei”, lähetetään vain pyydetyt pohja-, 3D- ja piirustuslehtikuvat.",
  "ai.consent.stays": "Mikä jää",
  "ai.consent.stays_list": "Koko projektitiedosto, verkot, polut ja pyyntöjen ulkopuoliset tiedot.",
  "ai.consent.title": "Lähetetäänkö tiedot tähän osoitteeseen?",

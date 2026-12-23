@@ -136,3 +136,23 @@ fn snap_consent_of_the_chat_is_not_a_connected_agents() {
         assert!(!o.images.is_empty(), "{name}: {}", o.text);
     }
 }
+
+/// What the card says of the box in the chat: screenshots need it, asked-for renders do not.
+#[test]
+fn snap_consent_of_the_chat_holds_screenshots_not_asked_renders() {
+    let shot = || json!({"pose": {"top": true}, "max_px": 256});
+    for allowed in [false, true] {
+        let (n, _) = chat(&mut walls(), "view_snapshot", shot(), allowed);
+        assert_eq!(n > 0, allowed, "view_snapshot with the box {allowed}: {n}");
+        for name in ["render_plan", "render_3d"] {
+            let (n, _) = chat(&mut walls(), name, json!({}), allowed);
+            assert!(n > 0, "{name} with the box {allowed}: {n}");
+        }
+        let mut ed = Editor::new_in_memory().unwrap();
+        ddc_io::sheets::dset_fixture::build_into(&mut ed.model, 2).unwrap();
+        ed.reload().unwrap();
+        let sheet = ed.model.sheets().unwrap()[0].0;
+        let (n, _) = chat(&mut ed, "render_sheet", json!({"sheet": sheet}), allowed);
+        assert!(n > 0, "render_sheet with the box {allowed}: {n}");
+    }
+}

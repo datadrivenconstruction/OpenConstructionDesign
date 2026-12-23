@@ -54,7 +54,7 @@
  "ai.consent.project": "Pour ce projet et cette adresse",
  "ai.consent.snapshots": "Captures du plan ou de la vue 3D actuelle",
  "ai.consent.snapshots_hint": "Une capture montre tout ce qui est visible, y compris les sous-couches.",
- "ai.consent.snapshots_renders": "Sans la coche, aucune capture d’écran ni image automatique n’est envoyée. Les images de plan, 3D et de feuilles que l’IA demande elle-même sont tout de même envoyées.",
+ "ai.consent.snapshots_renders": "Avec la coche, les captures d’écran, les images automatiques et les images de plan, 3D et de feuilles que l’IA demande sont envoyées. Sans elle, ou avec un « non » enregistré pour cette adresse, seules les images de plan, 3D et de feuilles qu’elle demande sont envoyées.",
  "ai.consent.stays": "Ce qui reste",
  "ai.consent.stays_list": "Le fichier de projet complet, les maillages, les tracés, les données hors requêtes.",
  "ai.consent.title": "Envoyer les données à cette adresse ?",
