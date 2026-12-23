@@ -1798,9 +1798,10 @@ mod tests {
 
     #[test]
     fn a_combined_footing_is_as_deep_as_the_shear_along_it() {
-        // columns of 1, 2, 1 m at 3 m, 20, 40, 20 m tall: 500, 4000, 500 kN of their own weight.
-        // At 200 kPa their pads run into one footing 11.6 x 3.4 m; half way between two columns
-        // the factored shear 845 x 4.05 - 700 = 2720 kN needs d = 2.29, across it 0.5 would do
+        // columns of 1, 2, 1 m at 3 m, 20, 40, 20 m tall: 500, 4000, 500 kN of their own weight,
+        // 700, 5600, 700 factored. At 200 kPa their pads run into one footing 10.7 x 2.6 m; half
+        // way between two columns V = 654 x 3.6 - 700 = 1655 kN, held by 350 x 2.6 d from
+        // d = 1.82: h = 1.9, across it 0.5 would do
         let mut m = Model::open(":memory:").unwrap();
         let l0 = m.add_level("A", 0.0).unwrap();
         for (x, side, h) in [(0.0, 1.0, 20.0), (3.0, 2.0, 40.0), (6.0, 1.0, 20.0)] {
@@ -1814,7 +1815,8 @@ mod tests {
             .unwrap()
             .0;
         assert_eq!(out.strips.len(), 1, "{:?}", out.pads);
-        assert!(out.strips[0].depth > 1.45, "{:?}", out.strips[0]);
+        let depth = out.strips[0].depth;
+        assert!(depth > 1.8 && depth < 2.0, "{:?}", out.strips[0]);
     }
 
 }
