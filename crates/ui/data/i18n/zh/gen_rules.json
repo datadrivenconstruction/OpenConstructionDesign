@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "该等级中喷头到墙的最大距离；同时也是计算覆盖范围时喷头沿各平面轴线所及的距离。",
  "gen.rule.fire.high.density.title": "严重危险级：设计喷水强度",
  "gen.rule.fire.high.density.desc": "该等级的设计喷水强度；与单头保护面积相乘即得单个喷头的流量。",
+ "gen.rule.fire.high.design_heads.title": "严重危险级：同时开启的喷头数",
+ "gen.rule.fire.high.design_heads.desc": "假定同时开启的喷头数：干管和立管最多按此数量确定尺寸。",
  "gen.rule.fire.deflector_below.title": "溅水盘低于顶棚的距离",
  "gen.rule.fire.deflector_below.desc": "下垂型喷头的溅水盘低于顶棚面的距离。",
  "gen.rule.fire.column_clear.title": "与柱的净距",

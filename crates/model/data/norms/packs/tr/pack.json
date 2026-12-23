@@ -23,6 +23,7 @@
   "corridor.width_min",
   "stair.step_rule",
   "daylight.window_floor_ratio",
+  "accessible.turning_circle",
   "climate.heating_design_temp",
   "climate.cooling_design_temp",
   "ventilation.oa_per_person",
@@ -41,8 +42,6 @@
   "envelope.u_wall",
   "envelope.u_roof",
   "envelope.u_ground",
-  "acoustic.rw_party",
-  "acoustic.rw_floor",
   "guard.height_min",
   "stair.riser_min",
   "stair.handrail_height",
@@ -67,7 +66,8 @@
    "stair.tread_min.house",
    "parking.per_dwelling",
    "load.floor_residential",
-   "load.floor_office"
+   "load.floor_office",
+   "accessible.turning_circle"
   ],
   "unreachable": [
    "https://www.mevzuat.gov.tr/ (404 on MevzuatMetin and mevzuat paths tried; shell connection timed out)"

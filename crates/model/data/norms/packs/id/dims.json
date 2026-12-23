@@ -94,38 +94,6 @@
    "note": "read 2026-11-14 in scanned annex part 1 of PP 16/2021 hosted by a regional government licensing site; OCR text, annex page ~446-450."
   },
   {
-   "key": "load.floor_residential",
-   "value": 1.92,
-   "unit": "kN/m2",
-   "orig": {
-    "value": 40,
-    "unit": "psf"
-   },
-   "source": "id-sni1727",
-   "clause": "live load table, residential",
-   "url": "https://bsn.go.id",
-   "accessed": "2026-11-14",
-   "paraphrase": "Imposed load for dwelling floors is 40 psf in the loading standard.",
-   "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: SNI 1727:2020 on bsn/pu.go.id and general web; official standard is sold, only university theses (secondary) cite it and none confirmed the residential row"
-  },
-  {
-   "key": "load.floor_office",
-   "value": 2.4,
-   "unit": "kN/m2",
-   "orig": {
-    "value": 50,
-    "unit": "psf"
-   },
-   "source": "id-sni1727",
-   "clause": "live load table, offices",
-   "url": "https://bsn.go.id",
-   "accessed": "2026-11-14",
-   "paraphrase": "Imposed load for office floors is 50 psf.",
-   "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: SNI 1727:2020 on bsn/pu.go.id and general web; official standard is sold; only secondary theses mention 2.4 kN/m2 for offices, not an official text"
-  },
-  {
    "key": "egress.travel_max",
    "value": 53,
    "unit": "m",

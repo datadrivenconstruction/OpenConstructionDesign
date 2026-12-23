@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "המרחק הגדול ביותר מראש לקיר בדרגה זו; גם עד כמה ראש מגיע לאורך כל ציר תוכנית בעת מדידת הכיסוי.",
  "gen.rule.fire.high.density.title": "סיכון גבוה: צפיפות תכן",
  "gen.rule.fire.high.density.desc": "צפיפות המים בתכן של דרגה זו; יחד עם השטח לראש נותנת את ספיקת ראש אחד.",
+ "gen.rule.fire.high.design_heads.title": "סיכון גבוה: ראשים הנפתחים יחד",
+ "gen.rule.fire.high.design_heads.desc": "ראשים שמניחים שייפתחו יחד: קווים ראשיים וצינורות עולים מותאמים לכל היותר למספר הזה.",
  "gen.rule.fire.deflector_below.title": "מסיט מתחת לתקרה",
  "gen.rule.fire.deflector_below.desc": "כמה נמוך מסיט של ראש תלוי תלוי מתחת לפני התקרה.",
  "gen.rule.fire.column_clear.title": "מרווח מעמודים",

@@ -78,18 +78,6 @@
    "note": "read 2026-11-14: codemark.abcb.gov.au LHDS 2022 preview PDF; 1000 mm confirmed for dwellings via Livable Housing Design Standard (preview edition), not AS 1428.1 (paid); NCC passing-space rule not re-read"
   },
   {
-   "key": "accessible.turning_circle",
-   "value": 1.54,
-   "unit": "m",
-   "source": "au-as1428-1",
-   "clause": "AS 1428.1 turning space",
-   "url": "https://www.standards.org.au",
-   "accessed": "2026-11-14",
-   "paraphrase": "Wheelchair turning space around 1540 mm diameter; NCC D4D4(3)(b) requires turning spaces within 2 m of dead ends and every 20 m.",
-   "verified": false,
-   "note": "unverifiable_free: AS 1428.1 is paid; the free Livable Housing Design Standard preview has no turning-circle figure; secondary summaries give a 2070x1540 mm rectangle for 180 degree turns, a 1540 mm circle was not confirmed"
-  },
-  {
    "key": "ramp.slope_max",
    "value": 0.0714,
    "unit": "ratio",

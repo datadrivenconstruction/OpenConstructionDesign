@@ -32,6 +32,8 @@ pub struct Hazard {
     pub wall: f64,
     /// Design density, mm/min: litres per minute on each square metre.
     pub density: f64,
+    /// Heads assumed to open together.
+    pub design_heads: f64,
 }
 
 impl Hazard {
@@ -51,6 +53,7 @@ impl Hazard {
             area: rule(&id("head_area", "fire.head_area")),
             wall: rule(&id("wall_max", "fire.head_wall_max")),
             density: rule(&id("density", "fire.density")),
+            design_heads: rule(if i > ORDINARY { "fire.high.design_heads" } else { "fire.design_heads" }),
         }
     }
 

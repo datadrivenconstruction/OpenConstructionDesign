@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The map loader in the browser: `fetch` with CORS and the browser's Cache API as the store, so
-//! a repeat works offline. The services answer cross-origin requests. The browser sets the
+//! a repeat works offline. Map tiles stay out of that store: the browser's own cache keeps them as
+//! long as their headers allow. The services answer cross-origin requests. The browser sets the
 //! client name itself.
 
 use ddc_io::site::web;
@@ -93,6 +94,15 @@ async fn once(url: &str, body: Option<&str>) -> Result<Result<Vec<u8>, Option<St
     }
     let buf = JsFuture::from(resp.array_buffer().map_err(err)?).await.map_err(err)?;
     Ok(Ok(Uint8Array::new(&buf).to_vec()))
+}
+
+/// A map tile: never offline, and kept only by the browser's HTTP cache, which follows
+/// `Cache-Control`, `Expires` and `ETag` itself.
+pub async fn get_tile(url: &str, offline: bool) -> Result<Vec<u8>, String> {
+    if offline {
+        return Err(web::TILES_NEED_NET.into());
+    }
+    network(url, None).await
 }
 
 /// Bytes of a request: the browser cache first, else the network (then kept).

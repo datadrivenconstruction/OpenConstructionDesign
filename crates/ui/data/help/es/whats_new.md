@@ -1,6 +1,7 @@
 # Novedades
 
 ## 2.1.0
+- Las corrientes de los cables se calculan: El programa calcula ahora las corrientes de los cables con su propio modelo térmico; los resultados pueden diferir de 2.0.8 y sus cables no cambian. Un ingeniero eléctrico debe confirmar los valores.
 - Sistemas de coordenadas: 619 sistemas de coordenadas en la ventana Emplazamiento; las rejillas nacionales de transformación y de alturas se descargan cuando hacen falta y se cita su fuente.
 - Importación de IFC: Cada cuerpo de componente distinto se genera una sola vez. El progreso muestra la etapa de geometría, y la importación se puede detener durante ella.
 - Instalaciones del edificio: El asistente planifica las instalaciones de un edificio entero en un solo paso, con terminales, equipos centrales, montantes y sistemas dimensionados. El dimensionado es preliminar y debe comprobarlo un ingeniero de instalaciones. Con el paquete de normas de EE. UU. o el idioma en-US está desactivado de forma predeterminada.

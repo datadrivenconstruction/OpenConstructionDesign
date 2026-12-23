@@ -4,7 +4,7 @@
 //! laps, pegged mortise and tenon joints and precast dowel seats. Fasteners follow the member
 //! material (wood screws, through-bolts and pegs in timber, screw anchors and dowel bars in
 //! concrete, welds on steel); their spacing, end and edge distances are checked against the
-//! minimums of EN 1995-1-1 (timber) and the usual precast/anchor minimums (concrete). The
+//! minimums of CTE DB SE-M 8.3 (timber) and the usual precast/anchor minimums (concrete). The
 //! topology of a member pair (end to face, bearing, splice, crossing, bracing, base) picks a
 //! family for its materials.
 
@@ -111,15 +111,15 @@ pub fn spacing(m: Mat, k: PinKind, d: f64) -> Option<Spacing> {
     match m {
         Mat::Steel => None,
         Mat::Timber => Some(match k {
-            // EN 1995-1-1 Table 8.2, predrilled, load along the grain
-            PinKind::Screw if d <= 0.006 + 1e-9 => s(5.0, 3.0, 12.0 * d, 3.0, "EN 1995-1-1 Table 8.2"),
-            // Table 8.5 (dowels); screws over 6 mm follow the bolt or dowel rules (8.7.1)
-            PinKind::Dowel => s(5.0, 3.0, (7.0 * d).max(0.08), 3.0, "EN 1995-1-1 Table 8.5"),
-            // carpentry practice for hardwood pegs (no Eurocode table)
+            // predrilled, load along the grain; CTE DB SE-M is a Spanish building act (RD 314/2006)
+            PinKind::Screw if d <= 0.006 + 1e-9 => s(5.0, 3.0, 12.0 * d, 3.0, "CTE DB SE-M table 8.2"),
+            // table 8.5 (dowels); screws over 6 mm follow the bolt or dowel rules
+            PinKind::Dowel => s(5.0, 3.0, (7.0 * d).max(0.08), 3.0, "CTE DB SE-M table 8.5"),
+            // carpentry practice for hardwood pegs (no table)
             PinKind::Peg => s(4.0, 3.0, 2.0 * d, 2.0, "preset for hardwood pegs"),
-            // Table 8.4 (bolts), loaded end a3,t and unloaded edge a4,c
+            // table 8.4 (bolts), loaded end a3,t and unloaded edge a4,c
             PinKind::Screw | PinKind::Bolt | PinKind::Bar => {
-                s(5.0, 4.0, (7.0 * d).max(0.08), 3.0, "EN 1995-1-1 Table 8.4")
+                s(5.0, 4.0, (7.0 * d).max(0.08), 3.0, "CTE DB SE-M table 8.4")
             }
         }),
         Mat::Concrete => {

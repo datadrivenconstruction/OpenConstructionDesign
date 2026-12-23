@@ -78,6 +78,10 @@ pub struct Spec {
 
 #[derive(Clone, Debug, Default)]
 pub struct Report {
+    /// Words of `SYSTEMS` this layout placed or laid something of, and those whose turn did not
+    /// come in its time: nothing of them is in the draft.
+    pub asked: Vec<String>,
+    pub left: Vec<String>,
     pub systems: Vec<J>,
     pub rooms: usize,
     pub served: BTreeMap<String, usize>,
@@ -128,6 +132,20 @@ impl Report {
         let mut v: Vec<_> = by.into_iter().collect();
         v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
         v
+    }
+
+    /// The systems left out, as the kinds the card has names for.
+    pub fn left_kinds(&self) -> Vec<SystemKind> {
+        let kinds = |g: &String| match g.as_str() {
+            "drainage" => vec![SystemKind::Sanitary],
+            "ventilation" => vec![SystemKind::SupplyAir, SystemKind::ReturnAir],
+            "sprinklers" => vec![SystemKind::Sprinkler],
+            "heating" => vec![SystemKind::Heating],
+            "cooling" => vec![SystemKind::ChilledWater],
+            "water" => vec![SystemKind::ColdWater, SystemKind::HotWater],
+            _ => vec![SystemKind::Power],
+        };
+        self.left.iter().flat_map(kinds).collect()
     }
 
     /// The elements to look at: those that cross, then those left open.
@@ -816,9 +834,62 @@ struct Run<'a, 'b, 'c> {
     spec: Spec,
     /// Ends reported as not connected.
     open: BTreeSet<(i64, String)>,
+    end: End,
+    /// Where the steps of this layout start in `out`.
+    from: usize,
 }
 
+/// When the routing of a layout ends; what is laid by then stays.
+#[derive(Clone, Copy, Debug)]
+pub enum End {
+    /// Only the person ends it.
+    Never,
+    At(web_time::Instant),
+    /// After so many plans.
+    After(usize),
+}
+
+/// Why ends stay open once the routing time of a call is over.
+const LATE: &str = "the time of one call was over before their turn: join them with route_mep, supply_fixtures or power_devices";
+
 impl Run<'_, '_, '_> {
+    fn late(&self) -> bool {
+        match self.end {
+            End::Never => false,
+            End::At(t) => web_time::Instant::now() >= t,
+            End::After(plans) => plans == 0,
+        }
+    }
+
+    /// `plan` up to the end of the routing, which stops it alone; None: it was not finished.
+    /// The first plan of `parts` that can go one by one gets half of the time, so that a building
+    /// too large for one plan still has some of them laid.
+    fn in_time<T>(&mut self, parts: usize, plan: impl FnOnce(&Model) -> Result<T, ddc_model::Error>) -> Result<Option<T>, PlanError> {
+        if self.late() {
+            return Ok(None);
+        }
+        let none_yet = !self.out[self.from..].iter().any(|s| matches!(s, ModelStep::Mep { .. }));
+        let model = &self.cx.ed.model;
+        let at = match &mut self.end {
+            End::Never => return Ok(Some(plan(model)?)),
+            End::After(plans) => {
+                *plans -= 1;
+                return Ok(Some(plan(model)?));
+            }
+            End::At(t) => *t,
+        };
+        let now = web_time::Instant::now();
+        let at = if parts > 1 && none_yet { now + at.saturating_duration_since(now) / 2 } else { at };
+        let tok = ddc_geom::cancel::current().unwrap_or_default().part(at);
+        let done = ddc_geom::cancel::scope(&tok, || plan(model));
+        stopped()?;
+        // a plan that met the end may have given up ends it could reach
+        if tok.heard() {
+            return Ok(None);
+        }
+        Ok(Some(done?))
+    }
+
     fn wants(&self, group: &str) -> bool {
         self.asked.iter().any(|s| s == group)
     }
@@ -922,8 +993,22 @@ impl Run<'_, '_, '_> {
                 self.go_on(r)?;
             }
             let planning = ddc_model::perf::span("layout.plan");
-            let (b, notes) = self.cx.ed.model.mep_plan_layout(&reqs, keep)?;
+            let planned = self.in_time(reqs.len(), |m| m.mep_plan_layout(&reqs, keep))?;
             drop(planning);
+            let Some((b, notes)) = planned else {
+                if reqs.len() > 1 && !self.late() {
+                    todo.extend(reqs.into_iter().rev().map(|r| vec![r]));
+                    continue;
+                }
+                for r in reqs {
+                    let (sum, why) = got.entry(r.name).or_default();
+                    sum.failed.extend(r.to);
+                    if !why.iter().any(|w| w == LATE) {
+                        why.push(LATE.to_string());
+                    }
+                }
+                continue;
+            };
             let writing = ddc_model::perf::span("layout.write");
             let done = if b.runs.is_empty() { Ok(vec![]) } else { push(self.cx, self.out, step(b)) };
             drop(writing);
@@ -1027,8 +1112,12 @@ impl Run<'_, '_, '_> {
         });
         if n.kind == SystemKind::Power {
             let fill = self.cx.ed.model.mep_cable_fill().unwrap_or_default();
-            let most = fill.iter().map(|f| f.fill).fold(0.0, f64::max);
+            let most = fill.runs.iter().map(|f| f.fill).fold(0.0, f64::max);
             o["fullest_conduit_or_tray_pct"] = json!((most * 100.0).round());
+            if !fill.no_feeder.is_empty() {
+                let named = fill.no_feeder.iter().map(|(b, why)| json!({"board": b, "why": why}));
+                o["boards_without_feeder"] = named.collect();
+            }
         }
         if m.sleeves + m.holes > 0 {
             o["sleeves_holes"] = json!(m.sleeves + m.holes);
@@ -1060,6 +1149,15 @@ pub use lay::layout_services;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every system word has names of its own on the card: a new one must not pass as power.
+    #[test]
+    fn every_system_left_out_has_its_own_names() {
+        let of = |s: &str| Report { left: vec![s.to_string()], ..Report::default() }.left_kinds();
+        let power: Vec<&str> = SYSTEMS.into_iter().filter(|s| of(s).contains(&SystemKind::Power)).collect();
+        assert_eq!(power, ["power"]);
+        assert!(SYSTEMS.iter().all(|s| !of(s).is_empty()));
+    }
 
     /// Ends left open say why, and what closed them in, after the parts of a net are summed.
     #[test]

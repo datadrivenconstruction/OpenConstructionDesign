@@ -5,9 +5,7 @@
  "ce.open": "Devreler",
  "ce.empty": "Henüz devre yok",
  "ce.empty_hint": "Bir pano üzerinde devre oluşturun, sonra burada düzenleyin.",
- "ce.standard": "Akım taşıma tabloları",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Ad",
  "ce.f.kind": "Tür",
  "ce.f.poles": "Kutup",
@@ -18,6 +16,7 @@
  "ce.f.laying": "Döşeme",
  "ce.f.ambient": "Ortam sıcaklığı",
  "ce.f.grouped": "Gruptaki devreler",
+ "ce.assume.alone": "Tek başına döşenmiş gibi hesaplandı. Aynı tava veya boruyu paylaşan kablolar daha az akım taşır: birlikte giden devre sayısını girin.",
  "ce.f.breaker": "Sigorta",
  "ce.f.cable": "Kablo kesiti",
  "ce.f.max_drop": "Gerilim düşümü sınırı",
@@ -75,13 +74,8 @@
  "ce.lt.light_fluorescent": "Floresan aydınlatma",
  "ce.lt.light_incandescent": "Akkor aydınlatma",
  "ce.lt.light_drl_comp": "Deşarj lambaları, kompanzeli balast",
- "ce.laying.conduit_wall": "Boruda, duvarda",
+ "ce.laying.conduit_wall": "Boruda, dolu duvar",
  "ce.laying.clipped": "Klipsli, açık",
  "ce.laying.tray": "Kablo tepsisinde, havada",
- "ce.laying.ground": "Toprak altında",
- "ce.assume.tray": "Dolu bir kablo tavası olarak sayıldı (IEC 60364-5-52, yöntem C): daha küçük ve daha güvenli akımlar.",
- "ce.assume.ground": "Doğrudan zemine döşendi (IEC 60364-5-52, yöntem D2). Buradaki sıcaklık zeminin sıcaklığıdır.",
- "ce.assume.ground3": "Buradaki IEC tablolarında zeminde üç faz için doğrulanmış değer yok. Başka bir döşeme yöntemi seçin veya devreyi bölün.",
- "ce.source.one": "Düşük güven: bu IEC değerlerinin bazıları yalnızca tek bir açık kaynaktan geliyor. Standartta kontrol edin.",
- "ce.source.two": "Bu IEC değerleri iki açık kaynakta da aynı."
+ "ce.laying.ground": "Toprak altında"
 }

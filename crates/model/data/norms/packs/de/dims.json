@@ -12,37 +12,37 @@
    "key": "door.clear_min.accessible",
    "value": 0.9,
    "unit": "m",
-   "source": "din18040-2",
-   "clause": "doors",
+   "source": "lbo-sh-2009",
+   "clause": "par. 52(4): entrance at least 0.90 m clear",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: VV TB annex A 4.2 and DIN 18040-2/18065 on nullbarriere.de, bauministerkonferenz.de, state VV TB PDFs; DIN texts paywalled, free VV TB lists the standard only with deviations not opened"
+   "note": "text of the 2009 act (official act, UrhG par. 5), since replaced; the numbers are guidance, check the code of the state"
   },
   {
    "key": "accessible.turning_circle",
    "value": 1.5,
    "unit": "m",
-   "source": "din18040-2",
-   "clause": "movement areas",
+   "source": "asr-v3a.2",
+   "clause": "annex A1.7 and A1.8: movement area 1.50 x 1.50 m",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: VV TB annex A 4.2 and DIN 18040-2/18065 on nullbarriere.de, bauministerkonferenz.de, state VV TB PDFs; DIN texts paywalled, free VV TB lists the standard only with deviations not opened"
+   "note": "workplace rule, used here as guidance for other buildings"
   },
   {
    "key": "ramp.slope_max",
    "value": 0.06,
    "unit": "ratio",
-   "source": "din18040-2",
-   "clause": "ramps",
+   "source": "lbo-sh-2009",
+   "clause": "par. 52(4): ramps at most 6 percent",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: VV TB annex A 4.2 and DIN 18040-2/18065 on nullbarriere.de, bauministerkonferenz.de, state VV TB PDFs; DIN texts paywalled, free VV TB lists the standard only with deviations not opened"
+   "note": "text of the 2009 act (official act, UrhG par. 5), since replaced; the numbers are guidance, check the code of the state"
   },
   {
    "key": "corridor.width_min",
    "value": 1.0,
    "unit": "m",
-   "source": "din18065",
-   "clause": "table 1 / state codes",
+   "source": "asr-a1.8",
+   "clause": "4.2, table 2: routes for up to 20 persons 1.00 m",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: VV TB annex A 4.2 and DIN 18040-2/18065 on nullbarriere.de, bauministerkonferenz.de, state VV TB PDFs; DIN texts paywalled, free VV TB lists the standard only with deviations not opened"
+   "note": "workplace rule, used here as guidance for other buildings"
   },
   {
    "key": "egress.travel_max",
@@ -79,15 +79,6 @@
    "clause": "par. 47(2), windows of habitable rooms 1/8 of the floor area",
    "verified": true,
    "note": "read 2026-11-14: bauministerkonferenz.de/Dokumente/42323530.pdf (MBO Nov 2002, amended 25.09.2020)"
-  },
-  {
-   "key": "corridor.width_min.accessible",
-   "value": 1.2,
-   "unit": "m",
-   "source": "din18040-2",
-   "clause": "movement areas",
-   "verified": false,
-   "note": "unverifiable_free: searched 2026-11-14: VV TB annex A 4.2 and DIN 18040-2/18065 on nullbarriere.de, bauministerkonferenz.de, state VV TB PDFs; DIN texts paywalled, free VV TB lists the standard only with deviations not opened"
   },
   {
    "key": "fire.compartment_area_max",
@@ -277,46 +268,26 @@
    "paraphrase": "The reference dwelling has a ground slab of U 0.35 W/m2K."
   },
   {
-   "key": "acoustic.rw_party",
-   "value": 53,
-   "unit": "dB",
-   "source": "din4109-1",
-   "clause": "table 2, walls between dwellings",
-   "verified": false,
-   "note": "not read against the clause: value recalled from the edition named, an engineer checks it before relying on it",
-   "paraphrase": "Walls between flats need an apparent sound reduction index of at least 53 dB; we hold the wall element to it."
-  },
-  {
-   "key": "acoustic.rw_floor",
-   "value": 54,
-   "unit": "dB",
-   "source": "din4109-1",
-   "clause": "table 2, floors between dwellings",
-   "verified": false,
-   "note": "not read against the clause: value recalled from the edition named, an engineer checks it before relying on it",
-   "paraphrase": "Floors between flats need an apparent sound reduction index of at least 54 dB; we hold the slab to it."
-  },
-  {
    "key": "stair.riser_max",
    "value": 0.19,
    "unit": "m",
-   "source": "din18065",
-   "clause": "table 1, dwelling stairs riser 14 to 19 cm",
+   "source": "asr-a1.8",
+   "clause": "4.5(4), table 4: riser 14 to 19 cm",
    "verified": false,
    "accessed": "2026-11-15",
    "paraphrase": "A dwelling stair step rises at most 19 cm.",
-   "note": "to_verify: DIN 18065 is paywalled; same number as rule de.res.riser/de.res.tread, no free official text"
+   "note": "workplace rule, used here as guidance for other buildings"
   },
   {
    "key": "stair.going_min",
    "value": 0.26,
    "unit": "m",
-   "source": "din18065",
-   "clause": "table 1, dwelling stairs going from 26 cm",
+   "source": "asr-a1.8",
+   "clause": "4.5(4), table 4: going 26 to 32 cm",
    "verified": false,
    "accessed": "2026-11-15",
    "paraphrase": "A dwelling stair tread is at least 26 cm deep.",
-   "note": "to_verify: DIN 18065 is paywalled; same number as rule de.res.riser/de.res.tread, no free official text"
+   "note": "workplace rule, used here as guidance for other buildings"
   },
   {
    "key": "guard.height_min",
@@ -334,10 +305,10 @@
    "key": "stair.riser_min",
    "value": 0.14,
    "unit": "m",
-   "source": "din18065",
-   "clause": "table 1, riser 14 to 19 cm",
+   "source": "asr-a1.8",
+   "clause": "4.5(4), table 4: riser 14 to 19 cm",
    "verified": false,
-   "note": "clause from the public summaries; DIN text is paywalled, not re-read"
+   "note": "workplace rule, used here as guidance for other buildings"
   },
   {
    "key": "stair.step_rule",
@@ -346,19 +317,19 @@
     0.65
    ],
    "unit": "m",
-   "source": "din18065",
-   "clause": "table 1, stride rule 2 risers + going 59 to 65 cm",
+   "source": "asr-a1.8",
+   "clause": "4.5(4): stride 2 risers + going 59 to 65 cm",
    "verified": false,
-   "note": "clause from the public summaries; DIN text is paywalled, not re-read"
+   "note": "workplace rule, used here as guidance for other buildings"
   },
   {
    "key": "stair.headroom_min",
    "value": 2.0,
    "unit": "m",
-   "source": "din18065",
-   "clause": "clear passage height at least 2.00 m",
+   "source": "asr-a1.8",
+   "clause": "4.2(7): clear height over routes at least 2.00 m, 2.10 m recommended",
    "verified": false,
-   "note": "clause from the public summaries; DIN text is paywalled, not re-read"
+   "note": "workplace rule, used here as guidance for other buildings"
   },
   {
    "key": "stair.handrail_height",
@@ -367,37 +338,37 @@
     1.15
    ],
    "unit": "m",
-   "source": "din18065",
-   "clause": "handrail height 80 to 115 cm above the nosing line",
+   "source": "asr-a1.8",
+   "clause": "4.5(11): handrail height 0.80 to 1.15 m",
    "verified": false,
-   "note": "clause from the public summaries; DIN text is paywalled, not re-read"
+   "note": "workplace rule, used here as guidance for other buildings"
   },
   {
    "key": "ramp.landing_rise_max",
    "value": 0.36,
    "unit": "m",
-   "source": "din18040-2",
-   "clause": "ramps: run at most 6.00 m at 6 percent, so 0.36 m rise between landings (derived)",
+   "source": "lbo-sh-2009",
+   "clause": "par. 52(4): a landing every 6 m at 6 percent, so 0.36 m rise (derived)",
    "verified": false,
-   "note": "clause from the public summaries; DIN text is paywalled, not re-read"
+   "note": "text of the 2009 act (official act, UrhG par. 5), since replaced; the numbers are guidance, check the code of the state"
   },
   {
    "key": "ramp.landing_length_min",
    "value": 1.5,
    "unit": "m",
-   "source": "din18040-2",
-   "clause": "ramps: landing at the end of each run 1.50 m",
+   "source": "lbo-sh-2009",
+   "clause": "par. 52(4): landings at least 1.50 m long",
    "verified": false,
-   "note": "clause from the public summaries; DIN text is paywalled, not re-read"
+   "note": "text of the 2009 act (official act, UrhG par. 5), since replaced; the numbers are guidance, check the code of the state"
   },
   {
    "key": "ramp.width_min",
    "value": 1.2,
    "unit": "m",
-   "source": "din18040-2",
-   "clause": "ramps: usable width 1.20 m",
+   "source": "lbo-sh-2009",
+   "clause": "par. 52(4): ramps at least 1.20 m wide",
    "verified": false,
-   "note": "clause from the public summaries; DIN text is paywalled, not re-read"
+   "note": "text of the 2009 act (official act, UrhG par. 5), since replaced; the numbers are guidance, check the code of the state"
   },
   {
    "key": "door.height_min",
@@ -412,10 +383,10 @@
    "key": "door.threshold_max",
    "value": 0.02,
    "unit": "m",
-   "source": "din18040-2",
-   "clause": "doors: thresholds only where unavoidable, at most 2 cm",
+   "source": "asr-v3a.2",
+   "clause": "annex A1.7(12): thresholds at most 20 mm where they cannot be avoided",
    "verified": false,
-   "note": "clause from the public summaries; DIN text is paywalled, not re-read"
+   "note": "workplace rule, used here as guidance for other buildings"
   }
  ]
 }

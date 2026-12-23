@@ -22,6 +22,7 @@ use ddc_model::{
 
 use super::output::stamp_from_project;
 use super::dset_content::Content;
+use super::dset_count as count;
 use super::dset_country::{within, Limits};
 use super::dset_rooms::{room_note, room_numbers, show_rooms, typical_rooms, Numbers};
 use super::dset_tags::settle_tags;
@@ -1029,6 +1030,8 @@ struct Item {
     shows: Vec<SectionSpec>,
     /// Floor levels a plan marks (one, or every level of a typical floor) and its note.
     marks: PlanMarks,
+    /// An item drawn again at another scale: the count has it already.
+    redrawn: bool,
     /// How to draw it at another scale; None: the drawing is the same at every scale.
     again: Option<stage::Again>,
 }
@@ -1066,6 +1069,10 @@ fn measured(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: 
     go_on()?;
     let crop = crop_box(i, scale, std, pens, ctx)?;
     let f = footprint(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, crop)?;
+    count::measured();
+    if !i.redrawn && i.seen.borrow().is_empty() {
+        count::step();
+    }
     i.seen.borrow_mut().push((scale, f, crop));
     Ok((f, crop))
 }
@@ -1154,6 +1161,13 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     let rev_h = stage::revisions_height(&revisions, ctx);
     let grids = m.grid_axes(None).map_err(me)?;
     let site = m.site_elements().map_err(me)?;
+    // every level read, its plan measured and tagged; every section, elevation and service plan
+    let levels = m.level_list().map_err(me)?.len();
+    let mut cuts = 0;
+    if scope.architecture() {
+        cuts += if opt.sections { 2 } else { 0 } + if opt.elevations { COMPASS.len() } else { 0 };
+    }
+    count::start(3 * levels + 2 * cuts + scope.service_plans(m)?);
     let (plans, bb, body) = level_plans(m, &site, opt.empty_levels)?;
     if plans.is_empty() {
         return Err(SheetError(text("dset.err.empty")));
@@ -1175,6 +1189,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     } else {
         vec![]
     };
+    count::less(2 * levels.saturating_sub(plan_items.len()));
     scope.floors(m, &mut plan_items, text)?;
     let views: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
     let (sec_items, elev_items) = view_items(m, &views, &grids, text, &site)?;
@@ -1253,9 +1268,11 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     }
     let mut tags = vec![];
     for ((i, _), &sc) in plan_items.iter().zip(&plan_scales) {
+        go_on()?;
         let std = &opt.standard;
         let rooms = room_rings(m, &i.draw)?;
         tags.extend(settle_tags(&i.draw, &rooms, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks)?);
+        count::step();
     }
     let coarsest = |of: &[&str], set: f64| {
         let on = sheets.iter().filter(|s| lay.fine && of.iter().any(|k| s.key.starts_with(k)));
@@ -1361,6 +1378,7 @@ fn level_plans(m: &Model, site: &Site, keep_empty: bool) -> Result<(Vec<LevelPla
             title: String::new(),
         };
         let d = view_drawing(m, &vp)?;
+        count::step();
         let own = d.prims.iter().any(|p| shows_building(p, site));
         if !own && !(keep_empty && d.prims.iter().any(draws_element)) {
             continue;
@@ -1475,6 +1493,7 @@ fn plan_items(
                 note,
                 north: north.clone(),
             },
+            redrawn: false,
             again: None,
         };
         out.push((item, group.iter().map(|&k| plans[k].0).collect()));
@@ -1496,6 +1515,7 @@ fn view_items(
         let section = s.kind == ViewKind::Section;
         let view = DsetRef::Def(k);
         let (draw, crop) = framed(m, &view, Some(s), &m.section_view(s, grids).map_err(me)?, site)?;
+        count::step();
         let item = Item {
             view,
             title: if section {
@@ -1508,6 +1528,7 @@ fn view_items(
             seen: Default::default(),
             shows: vec![],
             marks: PlanMarks::default(),
+            redrawn: false,
             again: None,
         };
         if section {

@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "この等級でのヘッドから壁までの最大距離。カバー範囲を測定する際、ヘッドが各平面軸に沿って届く距離でもあります。",
  "gen.rule.fire.high.density.title": "高危険度: 設計密度",
  "gen.rule.fire.high.density.desc": "この等級の設計水量密度。ヘッドあたり面積と合わせて1ヘッドの流量を決定します。",
+ "gen.rule.fire.high.design_heads.title": "高危険度: 同時作動ヘッド数",
+ "gen.rule.fire.high.design_heads.desc": "同時に作動すると想定するヘッド数: 幹線と立て管は最大でこの数に対応するよう寸法決定されます。",
  "gen.rule.fire.deflector_below.title": "天井下のデフレクター",
  "gen.rule.fire.deflector_below.desc": "下向きヘッドのデフレクターが天井面より下に下がる距離。",
  "gen.rule.fire.column_clear.title": "柱からのクリアランス",

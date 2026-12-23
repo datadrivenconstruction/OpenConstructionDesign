@@ -4,7 +4,7 @@
 //! round corner halls that join their corridor ends; a stepped block (set back, podium or
 //! cantilever) is two variants of the bar, one above the other, their stairs on one axis.
 
-use super::build::{build_bar, build_bar_one_stair, place, place_fit};
+use super::build::{build_bar, build_bar_core_stair, build_bar_one_stair, place, place_fit};
 use super::design::Massing;
 use super::facade;
 use super::limits::BAND_DEPTH;
@@ -19,7 +19,7 @@ const DOOR: f64 = 1.2;
 const DOOR_H: f64 = 2.1;
 /// Set-back of a podium when the brief names none, m.
 const PODIUM_STEP: f64 = 3.0;
-const MAX_STAIRS: usize = (slots::SHAFTS - slots::STAIRS) as usize;
+const MAX_STAIRS: usize = slots::MAX_STAIRS as usize;
 const MAX_SHAFTS: usize = (slots::GRIDS - slots::SHAFTS) as usize;
 
 /// How far off a wall's centre line its sides are probed for rooms, m.
@@ -366,7 +366,7 @@ fn open_end(l: &mut GLayout, rooms: &[PRoom], e: f64) -> Result<(), GenError> {
     Ok(())
 }
 
-fn merge(into: &mut PStorey, part: PStorey, stairs: bool, grids: bool) {
+fn merge(into: &mut PStorey, part: PStorey, grids: bool) {
     let (l, mut q) = (&mut into.layout, part.layout);
     let off = l.walls.len();
     for o in &mut q.openings {
@@ -381,10 +381,8 @@ fn merge(into: &mut PStorey, part: PStorey, stairs: bool, grids: bool) {
     l.columns.append(&mut q.columns);
     l.shafts.append(&mut q.shafts);
     l.fixtures.append(&mut q.fixtures);
-    if stairs {
-        l.stairs.append(&mut q.stairs);
-        l.slab_holes.append(&mut q.slab_holes);
-    }
+    l.stairs.append(&mut q.stairs);
+    l.slab_holes.append(&mut q.slab_holes);
     if grids {
         l.grids.append(&mut q.grids);
     }
@@ -396,7 +394,27 @@ fn merge(into: &mut PStorey, part: PStorey, stairs: bool, grids: bool) {
     into.rooms.extend(part.rooms);
 }
 
+/// The joined wings. The bar picks its stairs for its own floor alone; when the copies ask for
+/// more than a storey's own stair slots, one stair per wing is tried first and kept when the
+/// joined floor, whose people share all the stairs, needs no more.
 fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
+    let p = joined(spec, base, build_bar)?;
+    let n = p.storeys.iter().map(|s| s.layout.stairs.len()).max().unwrap_or(0);
+    if n > (slots::STAIRS_OWN as usize).max(p.copies as usize) {
+        if let Ok(q) = joined(spec, base, build_bar_core_stair) {
+            if !super::fire::stairs_short(spec, &q) {
+                return Ok(q);
+            }
+        }
+    }
+    Ok(p)
+}
+
+fn joined(
+    spec: &ProjectSpec,
+    base: &ProjectSpec,
+    build_bar: fn(&ProjectSpec) -> Result<GProject, GenError>,
+) -> Result<GProject, GenError> {
     let mut bar = build_bar(base)?;
     let mut cur = base.clone();
     let (mut w, mut d) = bar.footprint;
@@ -455,10 +473,9 @@ fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
             for r in &mut s.rooms {
                 r.number = format!("{}{}", letters[i], r.number);
             }
-            let stairs = acc.as_ref().is_none_or(|a| a.layout.stairs.len() + s.layout.stairs.len() <= MAX_STAIRS);
             match &mut acc {
                 None => acc = Some(s),
-                Some(a) => merge(a, s, stairs, false),
+                Some(a) => merge(a, s, false),
             }
         }
         let mut s = acc.expect("a block has its bar");

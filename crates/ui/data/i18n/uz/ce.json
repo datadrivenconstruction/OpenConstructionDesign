@@ -5,9 +5,7 @@
  "ce.open": "Zanjirlar",
  "ce.empty": "Hali zanjirlar yo'q",
  "ce.empty_hint": "Shchitda zanjirlar yarating, so'ng ularni shu yerda tahrirlang.",
- "ce.standard": "Tok o'tkazuvchanlik jadvallari",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Nomi",
  "ce.f.kind": "Turi",
  "ce.f.poles": "Qutblar",
@@ -18,6 +16,7 @@
  "ce.f.laying": "Yotqizish",
  "ce.f.ambient": "Atrof harorati",
  "ce.f.grouped": "Guruhdagi zanjirlar",
+ "ce.assume.alone": "Yakka yotqizilgan kabel sifatida hisoblangan. Umumiy lotok yoki quvurdagi kabel kamroq tok ko‘taradi: nechta zanjir birga yurishini kiriting.",
  "ce.f.breaker": "Avtomat",
  "ce.f.cable": "Kabel kesimi",
  "ce.f.max_drop": "Kuchlanish pasayishi chegarasi",
@@ -75,13 +74,8 @@
  "ce.lt.light_fluorescent": "Lyuminesent yoritish",
  "ce.lt.light_incandescent": "Qizdirish lampali yoritish",
  "ce.lt.light_drl_comp": "Razryadli lampalar, kompensatsiyali ballast",
- "ce.laying.conduit_wall": "Quvurda, devor ichida",
+ "ce.laying.conduit_wall": "Quvurda, yaxlit devor",
  "ce.laying.clipped": "Qisqichlarda, ochiq",
  "ce.laying.tray": "Kabel lotogida, havoda",
- "ce.laying.ground": "Yerda",
- "ce.assume.tray": "Qattiq quti sifatida hisoblangan (IEC 60364-5-52, usul C): kichikroq va xavfsizroq toklar.",
- "ce.assume.ground": "Yerga to'g'ridan-to'g'ri yotqizilgan (IEC 60364-5-52, usul D2). Bu yerdagi harorat tuproqniki.",
- "ce.assume.ground3": "Bu yerdagi IEC jadvallarida yerdagi uch faza uchun tekshirilgan qiymatlar yo'q. Boshqa yotqizish usulini tanlang yoki zanjirni bo'ling.",
- "ce.source.one": "Past ishonchlilik: ba'zi IEC raqamlari faqat bitta ochiq manbadan olingan. Ularni standartda tekshiring.",
- "ce.source.two": "Bu IEC raqamlari ikkita ochiq manbada mos keladi."
+ "ce.laying.ground": "Yerda"
 }

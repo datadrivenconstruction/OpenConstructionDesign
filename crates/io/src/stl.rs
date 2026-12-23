@@ -61,6 +61,24 @@ pub fn write_file(set: &MeshSet, units: Units, path: &Path) -> Result<(), String
     ddc_model::fs::write(path, b).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// The text beside an STL that names its open data sources: `<stem>.credits.txt`.
+pub fn credit_path(path: &Path) -> std::path::PathBuf {
+    path.with_extension("credits.txt")
+}
+
+/// STL has no room for text, so the credit goes beside `path`; nothing is written without one.
+pub fn write_credit(path: &Path, credit: &str) -> Result<(), String> {
+    if credit.is_empty() {
+        return Ok(());
+    }
+    let p = credit_path(path);
+    ddc_model::fs::write(&p, credit_text(credit)).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+pub fn credit_text(credit: &str) -> String {
+    format!("Open data in this model:\n{}\n", credit.replace(" | ", "\n"))
+}
+
 /// Welds corners with bit-equal coordinates.
 #[derive(Default)]
 struct Welder {

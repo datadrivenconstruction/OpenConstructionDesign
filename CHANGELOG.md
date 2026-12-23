@@ -9,10 +9,12 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.
 
 ## 2.1.0 (2026-12-22)
+## 2.1.0 (2026-12-23)
 
 ### Site and surroundings
 - The Site window offers 619 coordinate systems, found by name, code or zone, with the national shift and height grids of many countries. A grid is downloaded once when it is needed, and its source is credited in the window and in exports.
-- Show on map: type an address or coordinates in the Site window, and the ground heights, a picture of the ground and the neighbouring buildings and roads are loaded into the model. The data comes from OpenStreetMap and open elevation tiles, only when you press the button; it is kept on your computer and can be used again offline. The sources are named in plan and 3D views, on sheets and in IFC, DXF and glTF files.
+- Show on map: type an address or coordinates in the Site window, and the ground heights, a picture of the ground and the neighbouring buildings and roads are loaded into the model. The data comes from OpenStreetMap and open elevation tiles, only when you press the button; heights, buildings and roads are kept on your computer and can be used again offline, the picture of the ground is not. The sources are named in plan and 3D views, on sheets and in the exported files.
+- The address search and the map picture can be turned off in the settings, or taken from another service.
 - Neighbouring buildings and terrain can also be read from GeoJSON, CityJSON and GeoTIFF files.
 - The Site window measures the distance to the nearest neighbour and the sunlit hours of a point on a chosen day, with the shadows of the neighbours. The assistant reads the same figures.
 
@@ -33,6 +35,14 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - An engineer can mark structural runs and heating loads as checked, with a name. The mark falls when the result changes, and it stands in reports and IFC.
 - The energy model can be saved as gbXML and EnergyPlus IDF. Values the model does not have, such as the U-value of a window, are not guessed: the program lists what to enter, and the IDF file is not written until it is there.
 
+### Values of standards
+- Cable currents are now calculated by the program's own thermal model, so breaker and voltage drop checks work without entering tables; own values stay optional.
+- Results may differ from 2.0.8: the project keeps its cables and shows the calculated size beside them. An electrical engineer must confirm the values.
+- Projects whose cables follow PUE now show lower currents at 30 °C: about 6 % lower in air and 16 % lower in the ground, because the conductor limit of 65 °C of these tables is respected. Cables already chosen stay as they are; the program shows where a thicker one is needed.
+- Water pipes, waste pipes, light levels, occupant numbers, exits and sprinklers of generated buildings are now sized from openly published sources, so their figures may differ from 2.0.8. They are general recommendations and no proof of compliance with a standard.
+- Checks of occupants, escape routes and fresh air use new general values where a country pack has none of its own, so existing projects can get other findings. An office now counts 10 m² per person instead of 13.9. Three values are slightly less strict: homes 20 m² and storage 30 m² per person, and 50 instead of 49 people for a single exit. Spain now uses the values of DB-SI, except for the single exit and the stair width per person.
+- When a building with wings (L, U or courtyard) made by an earlier version is generated again, its stairs can move to another wing, because each wing now gets its own stair.
+
 ### Quantities
 - Columns and beams are priced by weight, length or piece, and masses, solids and freeform bodies count in the quantities. IFC carries the weight of columns and beams.
 - Dimensions of several US W shapes were wrong and are corrected, and heavy W14, W33 and W36 shapes are added. **Weights and drawings of existing projects with these shapes can change.**
@@ -45,7 +55,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Text in PDF files and sheet pictures is shaped properly for Arabic, Bengali, Devanagari, Hebrew and Thai, with ligatures and in the right order; copied text keeps its letters. Table columns have one alignment each.
 
 ### AI generation
-- The assistant plans the services of a whole building in one step: terminals by room use and load, plant, risers, and routed and sized systems. Sizing is preliminary, and a services engineer has to check it. With the US norm pack or the en-US locale this is off by default.
+- The assistant plans the services of a whole building in one step: terminals by room use and load, plant, risers, and routed and sized systems. Sizing is preliminary, and a services engineer has to check it. With the US norm pack or the en-US locale this is off by default. In a very large model the layout ends within the time of one call, keeps what is laid and names the systems left; the next call goes on with them.
 - The assistant places an attached picture (PNG or JPG) or a scanned PDF page under the plan at a known scale.
 - Floor plans can be made from a list of rooms with sizes.
 - Furniture and devices are placed by what is around them: against a wall, facing a door, around a table, in rows. Two things in one place are refused, and the answer names the free spot.
@@ -67,7 +77,9 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A still shaded view casts the sun's shadow on the ground, also on computers without a graphics card.
 
 ### Interface
+- The ribbon starts with the Solid icon style, drawn with volume. An icon style chosen earlier stays, and Lines and Classic are in the settings.
 - Setting names of the realistic view that wrap to two lines stand level with their fields.
+- Building axes no longer show in 3D unless Grids is switched on.
 - A fourth density, Touch, with larger rows and icons. F1 opens the help of the field, tool or panel under the pointer, and a short tour shows the screen to new users.
 - The project browser stays whole on laptop screens 1366 pixels wide.
 

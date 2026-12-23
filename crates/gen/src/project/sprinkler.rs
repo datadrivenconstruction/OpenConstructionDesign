@@ -216,9 +216,10 @@ impl Plan {
 fn sprinklers(p: &mut GProject) {
     let n = p.storeys.len();
     // a main or riser is sized for the heaviest class it feeds; the ordinary class until then
-    let q_base = Hazard::class(super::fire_check::ORDINARY).flow();
-    let design = rule("fire.design_heads");
-    let mut q_of = vec![vec![0.0f64; 0]; n];
+    let demand = |hz: &Hazard| (hz.flow(), hz.design_heads);
+    let heavier = |a: (f64, f64), b: (f64, f64)| (a.0.max(b.0), a.1.max(b.1));
+    let (q_base, design) = demand(&Hazard::class(super::fire_check::ORDINARY));
+    let mut q_of = vec![vec![(0.0f64, 0.0f64); 0]; n];
     // risers stand apart beside the lift bank, or at the plate's centre
     let plate = bbox(&p.storeys[0].layout.slab);
     let anchor = super::lift::rings(p).first().map_or(
@@ -250,7 +251,7 @@ fn sprinklers(p: &mut GProject) {
     let mut built: Vec<Vec<GFireRun>> = vec![vec![]; xs.len() * n];
     let mut z_rows = vec![0.0; n];
     for k in 0..n {
-        q_of[k] = vec![0.0; xs.len()];
+        q_of[k] = vec![(0.0, 0.0); xs.len()];
         let ceiling = svc::ceiling(p, k);
         let st = &p.storeys[k];
         // the deflector hangs under the ceiling face by the rule, the inlet no higher than the
@@ -330,7 +331,7 @@ fn sprinklers(p: &mut GProject) {
         joints.extend(cells.iter().flat_map(|c| c.heads.iter().filter(|q| (q.1 - main_y).abs() < 1e-6).map(|q| q.0)));
         for c in &cells {
             let g = near(c.xs[0]);
-            let pl = Plan { q_head: c.hz.flow(), ..pl };
+            let pl = Plan { q_head: c.hz.flow(), design: c.hz.design_heads, ..pl };
             let on_main = |y: f64| (y - main_y).abs() < 1e-6;
             let rows: Vec<(f64, Vec<P2>)> = c
                 .ys
@@ -339,16 +340,29 @@ fn sprinklers(p: &mut GProject) {
                 .filter(|r| !r.1.is_empty())
                 .collect();
             if !rows.is_empty() {
-                q_of[k][g] = q_of[k][g].max(c.hz.flow());
+                q_of[k][g] = heavier(q_of[k][g], demand(&c.hz));
             }
             let Some(mut x0) = rows.iter().flat_map(|r| r.1.iter().map(|q| q.0)).reduce(f64::min) else { continue };
             // a trunk moved off its first head keeps JOIN_GAP from it too, for the row's fittings
             let (left, first) = (bbox(&c.poly)[0] + JOIN_GAP / 2.0, x0);
+            let right = bbox(&c.poly)[2] - JOIN_GAP / 2.0;
+            let apart = |t: f64, x: f64| (t - x).abs() < 1e-6 || (t - x).abs() >= JOIN_GAP - 1e-6;
+            // with no place left of its first head, the nearest free one right of it
+            let aside = |joints: &[f64]| {
+                let row_heads = || rows.iter().flat_map(|r| r.1.iter().map(|q| q.0));
+                joints
+                    .iter()
+                    .copied()
+                    .chain(row_heads())
+                    .map(|t| t + JOIN_GAP)
+                    .filter(|&x| x > first && x < right && joints.iter().copied().chain(row_heads()).all(|t| apart(t, x)))
+                    .reduce(f64::min)
+            };
             for _ in 0..joints.len() {
                 let Some(t) = joints.iter().copied().find(|t| (t - x0).abs() > 1e-6 && (t - x0).abs() < JOIN_GAP - 1e-6) else { break };
                 let to = x0.min(t - JOIN_GAP).min(first - JOIN_GAP);
                 if to < left {
-                    x0 = first;
+                    x0 = aside(&joints).unwrap_or(first);
                     break;
                 }
                 x0 = to;
@@ -368,26 +382,38 @@ fn sprinklers(p: &mut GProject) {
                 if on_main(*y) {
                     continue;
                 }
-                // a row whose first cell fell outside the room starts at the trunk
-                let mut pts: Vec<P2> = row.clone();
-                let start = usize::from(pts[0].0 - x0 > 1e-6);
-                if start == 1 {
-                    pts.insert(0, (x0, *y));
-                }
+                // the row leaves the trunk to each side it has heads on; a side whose first head
+                // stands off the trunk starts at the trunk
+                let cut = row.partition_point(|q| q.0 < x0 - 1e-6);
                 let per = rule("fire.branch_heads") as usize;
-                let (mut a, m) = (0, pts.len());
-                while a + 1 < m {
-                    let b = (a + per).min(m - 1);
-                    let seg = (a..=b).map(|i| v3(pts[i].0, pts[i].1, pl.z_row)).collect();
-                    runs.push((g, pl.run(FireRun::Branch, k, seg, (m - a.max(start)) as u32)));
-                    a = b;
+                for mut pts in [row[..cut].iter().rev().copied().collect::<Vec<P2>>(), row[cut..].to_vec()] {
+                    let Some(q) = pts.first() else { continue };
+                    let start = usize::from((q.0 - x0).abs() > 1e-6);
+                    if start == 1 {
+                        pts.insert(0, (x0, *y));
+                    }
+                    let (mut a, m) = (0, pts.len());
+                    while a + 1 < m {
+                        let b = (a + per).min(m - 1);
+                        let seg = (a..=b).map(|i| v3(pts[i].0, pts[i].1, pl.z_row)).collect();
+                        runs.push((g, pl.run(FireRun::Branch, k, seg, (m - a.max(start)) as u32)));
+                        a = b;
+                    }
                 }
             }
             if hi - lo > 1e-6 {
                 span[g].0 = span[g].0.min(x0);
                 span[g].1 = span[g].1.max(x0);
-                let pts = vec![v3(x0, lo, pl.z_row), v3(x0, hi, pl.z_row)];
-                runs.push((g, pl.run(FireRun::Branch, k, pts, room_heads)));
+                // a trunk right of the first head crosses the main inside it: each half ends there
+                let halves = if x0 > first + 1e-6 && lo < main_y - 1e-6 && hi > main_y + 1e-6 {
+                    vec![(lo, main_y), (main_y, hi)]
+                } else {
+                    vec![(lo, hi)]
+                };
+                for (a, b) in halves {
+                    let pts = vec![v3(x0, a, pl.z_row), v3(x0, b, pl.z_row)];
+                    runs.push((g, pl.run(FireRun::Branch, k, pts, room_heads)));
+                }
             }
             heads_of[k][g] += room_heads;
         }
@@ -395,7 +421,7 @@ fn sprinklers(p: &mut GProject) {
             if heads_of[k][g] == 0 {
                 continue;
             }
-            let pl = Plan { q_head: q_of[k][g], ..pl };
+            let pl = Plan { q_head: q_of[k][g].0, design: q_of[k][g].1, ..pl };
             if s.1 - s.0 > 1e-6 {
                 let pts = vec![v3(s.0, main_y, pl.z_row), v3(s.1, main_y, pl.z_row)];
                 runs.push((g, pl.run(FireRun::Main, k, pts, heads_of[k][g])));
@@ -455,8 +481,8 @@ fn sprinklers(p: &mut GProject) {
             let heads = zone_heads(g);
             let z0 = p.storeys[first].elevation + out.at.2;
             let z1 = z_rows[last];
-            let q_head = (first..=last).map(|k| q_of[k][g]).fold(0.0, f64::max);
-            let q_head = if q_head > 0.0 { q_head } else { q_base };
+            let (q_head, design) = (first..=last).map(|k| q_of[k][g]).fold((0.0, 0.0), heavier);
+            let (q_head, design) = if q_head > 0.0 { (q_head, design) } else { demand(&Hazard::class(super::fire_check::ORDINARY)) };
             let pl = Plan { z_row: z1, z_port: z0, q_head, design };
             let flow = f64::from(heads).min(design) * q_head;
             let mut run = pl.run(FireRun::Riser, first, vec![v3(*x, anchor.1, z0), v3(*x, anchor.1, z1)], heads);

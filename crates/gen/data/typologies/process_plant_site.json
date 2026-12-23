@@ -8,7 +8,7 @@
   "chemical_plant_site"
  ],
  "base": "office",
- "note": "process plant site: the buildings around the process area (control room, electrical rooms, laboratory, workshop, warehouse, welfare); the process equipment, pipe racks and piping are the plant module's; this typology works out the briefs for them from its loads; the process area itself is not built here",
+ "note": "process plant site: the buildings around the process area (control room, electrical rooms, laboratory, workshop, warehouse, welfare); the process equipment, pipe racks and piping are the plant module's; this typology works out the briefs for them from its loads; the process area itself is not built here; the loads, floor loads and air changes of the room classes are assumptions of the program without a recorded source, no claim of compliance with a standard",
  "brief": {
   "name": {
    "en": "Process plant site"

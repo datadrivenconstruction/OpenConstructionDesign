@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Stair, railing, grid and reference plane in the element contract: plan outlines for
 //! selection, the ends of a reference plane (its grips live in `grips.rs`), and the 3D bodies of
-//! the two datums, drawn as thin ribbons at the level so that they can be picked and moved.
+//! the two datums, drawn as thin ribbons at the level only while the
+//! 3D view shows the grid category (off by default).
 //!
 //! The four families carry the `Sel::Ext` codes of their places in `structx::CORE_KINDS`.
 //! Stair and railing keep their 3D categories (`Cat::Stair`,
@@ -15,7 +16,7 @@ use crate::editor::Editor;
 use crate::geom_props::{Effect, Row, Unit};
 use ddc_geom::arc::ArcAxis;
 use ddc_geom::{v2, Tol, V2};
-use ddc_model::{Error, Model};
+use ddc_model::{Error, Model, ViewKey};
 use ddc_render::glam::Vec3;
 
 type P = (f64, f64);
@@ -159,12 +160,18 @@ fn ribbon(target: Target, tag: u32, line: &[P]) -> Part {
     p
 }
 
+/// Whether the 3D view shows grids and reference planes: one category switch, off by default.
+pub fn shown_3d(m: &Model) -> bool {
+    m.view_gfx(ViewKey::ThreeD)
+        .is_ok_and(|s| s.effective.category(ViewKey::ThreeD, "grid").visible)
+}
+
 /// Bodies of the grids; they are drawn on the active level only, once.
 pub fn grids3d(ed: &Editor, level: i64) -> Vec<Part> {
     let Some(code) = code_of("grid") else {
         return vec![];
     };
-    if level != ed.level {
+    if level != ed.level || !shown_3d(&ed.model) {
         return vec![];
     }
     ed.model
@@ -183,7 +190,7 @@ pub fn ref_planes3d(ed: &Editor, level: i64) -> Vec<Part> {
     let Some(code) = code_of("ref_plane") else {
         return vec![];
     };
-    if level != ed.level {
+    if level != ed.level || !shown_3d(&ed.model) {
         return vec![];
     }
     ed.model

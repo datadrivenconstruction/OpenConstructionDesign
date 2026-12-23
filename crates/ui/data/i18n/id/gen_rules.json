@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Jarak terbesar dari kepala ke dinding pada kelas ini; juga seberapa jauh kepala menjangkau di sepanjang tiap sumbu denah saat cakupan diukur.",
  "gen.rule.fire.high.density.title": "Bahaya tinggi: densitas desain",
  "gen.rule.fire.high.density.desc": "Densitas air desain kelas ini; bersama luas per kepala menghasilkan aliran satu kepala.",
+ "gen.rule.fire.high.design_heads.title": "Bahaya tinggi: kepala terbuka bersamaan",
+ "gen.rule.fire.high.design_heads.desc": "Kepala sprinkler yang diasumsikan terbuka bersamaan: pipa utama dan riser diukur untuk sebanyak ini paling banyak.",
  "gen.rule.fire.deflector_below.title": "Deflektor di bawah plafon",
  "gen.rule.fire.deflector_below.desc": "Seberapa jauh deflektor kepala pendent menggantung di bawah muka plafon.",
  "gen.rule.fire.column_clear.title": "Jarak bebas dari kolom",

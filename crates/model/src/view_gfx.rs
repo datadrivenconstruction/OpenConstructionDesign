@@ -296,6 +296,8 @@ pub struct ViewGfx {
     pub thin_lines: bool,
     /// Only those differing from the default; the key is from [`GFX_CATEGORIES`].
     pub categories: BTreeMap<String, CatGfx>,
+    /// Grids and reference planes in the 3D view: absent in a stored spec means hidden.
+    pub grids_3d: bool,
     pub filters: Vec<FilterUse>,
     /// Plan view range; stored only when it differs from the default.
     pub range: ViewRange,
@@ -333,6 +335,9 @@ impl ViewGfx {
             "categories": J::Object(cats),
             "filters": filters,
         });
+        if self.grids_3d {
+            j["grids_3d"] = json!(true);
+        }
         if self.range != ViewRange::default() {
             j["range"] = self.range.to_json();
         }
@@ -385,6 +390,7 @@ impl ViewGfx {
                 .unwrap_or_default(),
             thin_lines: j["thin_lines"].as_bool().unwrap_or(false),
             categories,
+            grids_3d: j["grids_3d"].as_bool().unwrap_or(false),
             filters,
             range: ViewRange::from_json(&j["range"]),
             render: crate::view_render::ViewRender::from_json(&j["render"]),
@@ -396,13 +402,39 @@ impl ViewGfx {
         self
     }
 
+    /// How a category is drawn in this view. The 3D view shows grids only when switched on there.
+    pub fn category(&self, v: ViewKey, category: &str) -> CatGfx {
+        let mut c = self.categories.get(category).copied().unwrap_or_default();
+        if v == ViewKey::ThreeD && category == "grid" {
+            c.visible &= self.grids_3d;
+        }
+        c
+    }
+
+    /// Stores what [`Self::category`] reads back. The 3D switch for grids stays out of
+    /// `categories`: a template made from the 3D view must not hide them on plans.
+    pub fn set_category(&mut self, v: ViewKey, category: &str, mut c: CatGfx) {
+        if v == ViewKey::ThreeD && category == "grid" {
+            self.grids_3d = c.visible;
+            c.visible = true;
+        }
+        if c == CatGfx::default() {
+            self.categories.remove(category);
+        } else {
+            self.categories.insert(category.to_string(), c);
+        }
+    }
+
     /// Copies fields from `from`.
     pub fn take_fields(&mut self, from: &ViewGfx, fields: &[TemplateField]) {
         for f in fields {
             match f {
                 TemplateField::Detail => self.detail = from.detail,
                 TemplateField::ThinLines => self.thin_lines = from.thin_lines,
-                TemplateField::Categories => self.categories = from.categories.clone(),
+                TemplateField::Categories => {
+                    self.categories = from.categories.clone();
+                    self.grids_3d = from.grids_3d;
+                }
                 TemplateField::Filters => self.filters = from.filters.clone(),
                 TemplateField::ViewRange => self.range = from.range,
             }
@@ -461,7 +493,7 @@ impl TemplateField {
         match self {
             TemplateField::Detail => a.detail == b.detail,
             TemplateField::ThinLines => a.thin_lines == b.thin_lines,
-            TemplateField::Categories => a.categories == b.categories,
+            TemplateField::Categories => a.categories == b.categories && a.grids_3d == b.grids_3d,
             TemplateField::Filters => a.filters == b.filters,
             TemplateField::ViewRange => a.range == b.range,
         }
@@ -954,10 +986,8 @@ impl Model {
         visible: bool,
     ) -> Result<(), Error> {
         self.edit_view_gfx(v, |g| {
-            g.categories
-                .entry(category.to_string())
-                .or_default()
-                .visible = visible;
+            let c = CatGfx { visible, ..g.category(v, category) };
+            g.set_category(v, category, c);
         })
     }
 
@@ -1883,6 +1913,37 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(m.plan_view_range(l1), ViewRange::default());
         assert_eq!(m.view_gfx(v).unwrap().effective, sample_gfx());
+    }
+
+    #[test]
+    fn grids_are_hidden_in_3d_until_switched_on_there() {
+        let (mut m, l1) = room_6x4(&[("Brick", 0.2)]);
+        let (d3, plan) = (ViewKey::ThreeD, ViewKey::Plan(l1));
+        let shown = |m: &Model, v| {
+            let on = m.view_gfx(v).unwrap().effective.category(v, "grid").visible;
+            assert_eq!(on, !m.view_paint(v).unwrap().hidden_cats.iter().any(|c| c == "grid"));
+            on
+        };
+        assert!(!shown(&m, d3) && shown(&m, plan), "nothing stored");
+        m.set_view_category_visible(d3, "grid", true).unwrap();
+        assert!(shown(&m, d3) && shown(&m, plan));
+        let on = m.view_gfx(d3).unwrap().effective;
+        assert_eq!(ViewGfx::from_json(&on.to_json()), on, "the switch is stored");
+        m.undo().unwrap();
+        assert!(!shown(&m, d3));
+        // a template made from the 3D view does not hide the axes of a plan
+        let t = m.template_from_view("From 3D", d3, &[TemplateField::Categories]).unwrap();
+        m.apply_view_template(t, &[plan]).unwrap();
+        assert!(shown(&m, plan));
+    }
+
+    #[test]
+    fn a_stored_3d_view_without_the_grid_switch_opens_with_grids_hidden() {
+        let old = r#"{"detail":"medium","categories":{"grid":{"visible":true,"over":{"line":255}}}}"#;
+        let g = ViewGfx::from_json(old);
+        assert!(!g.category(ViewKey::ThreeD, "grid").visible);
+        assert!(g.category(ViewKey::Plan(1), "grid").visible);
+        assert_eq!(g.category(ViewKey::ThreeD, "wall"), CatGfx::default());
     }
 
     #[test]

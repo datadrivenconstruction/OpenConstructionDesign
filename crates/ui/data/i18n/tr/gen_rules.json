@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Bu sınıfta bir başlıktan duvara en büyük mesafe; ayrıca kapsama ölçülürken bir başlığın her plan ekseni boyunca ulaştığı mesafe.",
  "gen.rule.fire.high.density.title": "Yüksek tehlike: tasarım yoğunluğu",
  "gen.rule.fire.high.density.desc": "Bu sınıfın tasarım su yoğunluğu; başlık başına alanla birlikte bir başlığın debisini verir.",
+ "gen.rule.fire.high.design_heads.title": "Yüksek tehlike: birlikte açılan başlıklar",
+ "gen.rule.fire.high.design_heads.desc": "Birlikte açıldığı varsayılan başlıklar: ana hatlar ve yükselti hatları en çok bu sayıya göre boyutlandırılır.",
  "gen.rule.fire.deflector_below.title": "Tavan altında deflektör",
  "gen.rule.fire.deflector_below.desc": "Aşağı bakan başlığın deflektörünün tavan yüzünün ne kadar altında asıldığı.",
  "gen.rule.fire.column_clear.title": "Kolonlardan açıklık",

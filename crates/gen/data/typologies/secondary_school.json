@@ -7,7 +7,7 @@
   "gymnasium_school"
  ],
  "base": "school",
- "note": "secondary school: classrooms and laboratories by the floor, a sports hall, canteen and library on the ground floor; air and loads per room class",
+ "note": "secondary school: classrooms and laboratories by the floor, a sports hall, canteen and library on the ground floor; air and loads per room class; the loads, floor loads and air changes of the room classes are assumptions of the program without a recorded source, no claim of compliance with a standard",
  "brief": {
   "name": {
    "en": "Secondary school"

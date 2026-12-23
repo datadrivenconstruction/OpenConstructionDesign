@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "بیشترین فاصله آب‌پاش تا دیوار در این رده؛ همچنین برد یک آب‌پاش در هر محور پلان هنگام اندازه‌گیری پوشش.",
  "gen.rule.fire.high.density.title": "خطر بالا: چگالی طراحی",
  "gen.rule.fire.high.density.desc": "چگالی طراحی آب این رده؛ با مساحت هر آب‌پاش دبی یک آب‌پاش را می‌دهد.",
+ "gen.rule.fire.high.design_heads.title": "خطر بالا: آب‌پاش‌های هم‌زمان",
+ "gen.rule.fire.high.design_heads.desc": "آب‌پاش‌هایی که هم‌زمان باز فرض می‌شوند: خطوط اصلی و رایزرها حداکثر برای این تعداد اندازه‌گیری می‌شوند.",
  "gen.rule.fire.deflector_below.title": "بازتاب‌دهنده زیر سقف",
  "gen.rule.fire.deflector_below.desc": "میزان آویختگی بازتاب‌دهنده آب‌پاش آویز زیر وجه سقف.",
  "gen.rule.fire.column_clear.title": "فاصله آزاد از ستون‌ها",

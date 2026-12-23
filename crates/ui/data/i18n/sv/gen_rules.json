@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Största avstånd från ett huvud till en vägg i denna klass; också hur långt ett huvud når längs varje planaxel när täckningen mäts.",
  "gen.rule.fire.high.density.title": "Hög risk: dimensionerande täthet",
  "gen.rule.fire.high.density.desc": "Dimensionerande vattentäthet för denna klass; tillsammans med yta per huvud ger den flödet för ett huvud.",
+ "gen.rule.fire.high.design_heads.title": "Hög risk: huvuden som öppnar samtidigt",
+ "gen.rule.fire.high.design_heads.desc": "Huvuden som antas öppna samtidigt: stammar och stigare dimensioneras för högst så många.",
  "gen.rule.fire.deflector_below.title": "Spridare under innertaket",
  "gen.rule.fire.deflector_below.desc": "Hur långt ett hängande huvuds spridare hänger under innertakets yta.",
  "gen.rule.fire.column_clear.title": "Frigång från pelare",

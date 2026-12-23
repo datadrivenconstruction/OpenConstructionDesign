@@ -2,12 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! "Show on map": by address or coordinates, the ground, buildings, roads, water and green
 //! around the project from open map data. The download runs in a thread with progress and a
-//! stop button, answers are kept on disk and a repeat works offline. Only started by the person,
-//! never on its own.
+//! stop button, answers are kept on disk and a repeat works offline, without the ground picture:
+//! map tiles are not for offline use. Only started by the person, never on its own.
 
 #![cfg_attr(target_arch = "wasm32", allow(unused, dead_code))]
 
 use crate::editor::Editor;
+use crate::map_services::{MapServices, SEARCH_URL};
 use ddc_io::site::web::{self, Cache, Fetch, Net, Place, Run};
 use ddc_io::topo::TopoSource;
 use std::io::Read;
@@ -66,6 +67,8 @@ pub struct State {
     pub radius: f64,
     pub offline: bool,
     pub message: String,
+    /// The services to ask, copied from the preferences before a start.
+    pub services: MapServices,
     /// The measure and sun inputs of the window and their answer.
     pub probe: Probe,
     job: Option<Job>,
@@ -92,6 +95,20 @@ struct Loaded {
     geojson: Option<String>,
     /// The ground picture (GeoJSON of coloured cells).
     ground: Option<String>,
+    /// Why there is no ground picture, for the person.
+    note: String,
+}
+
+/// Why the ground picture is missing, for the person: offline by rule, by the settings, or the
+/// error `e`.
+fn no_picture(offline: bool, services: &MapServices, e: &str) -> String {
+    if let Err(key) = services.tiles() {
+        crate::tr(key, &[])
+    } else if offline {
+        crate::tr("site_map.no_ground_offline", &[])
+    } else {
+        crate::tr("site_map.no_ground", &[("e", e)])
+    }
 }
 
 impl State {
@@ -172,16 +189,21 @@ mod net {
             Ok(v)
         }
 
-        /// One request, at most once a second to its host; a 429 or 503 is waited out as the
-        /// service asks (`Retry-After`, up to `MAX_RETRY_WAIT_S`) and tried once more, then given up.
+        /// One request ([`Self::answer`]) and the bytes of its answer.
         fn send(&self, url: &str, call: &dyn Fn() -> Result<ureq::Response, ureq::Error>) -> Result<Vec<u8>, String> {
+            Self::read(self.answer(url, call)?)
+        }
+
+        /// At most once a second to its host; a 429 or 503 is waited out as the service asks
+        /// (`Retry-After`, up to `MAX_RETRY_WAIT_S`) and tried once more, then given up.
+        fn answer(&self, url: &str, call: &dyn Fn() -> Result<ureq::Response, ureq::Error>) -> Result<ureq::Response, String> {
             for attempt in 0..2 {
                 let wait = web::pace(url);
                 if wait > 0.0 {
                     std::thread::sleep(std::time::Duration::from_secs_f64(wait.min(web::MAX_RETRY_WAIT_S)));
                 }
                 match call() {
-                    Ok(r) => return Self::read(r),
+                    Ok(r) => return Ok(r),
                     Err(ureq::Error::Status(code @ (429 | 503), r)) => {
                         let secs = web::held_back(url, r.header("Retry-After"));
                         if attempt == 1 || secs > web::MAX_RETRY_WAIT_S {
@@ -194,9 +216,8 @@ mod net {
             Err("request failed".into())
         }
 
-        pub fn search(&self, q: &str) -> Result<Vec<u8>, String> {
-            let url = "https://nominatim.openstreetmap.org/search";
-            self.send(url, &|| self.agent.get(url).query("format", "jsonv2").query("limit", "1").query("q", q).call())
+        pub fn search(&self, base: &str, q: &str) -> Result<Vec<u8>, String> {
+            self.get(&MapServices::search_request(base, q))
         }
     }
 
@@ -223,6 +244,26 @@ mod net {
         }
         fn get(&self, url: &str) -> Result<Vec<u8>, String> {
             self.send(url, &|| self.agent.get(url).call())
+        }
+        fn get_tile(&self, url: &str, kept: &web::Validators) -> Result<web::TileReply, String> {
+            let r = self.answer(url, &|| {
+                let mut q = self.agent.get(url);
+                for (k, v) in [("If-None-Match", &kept.etag), ("If-Modified-Since", &kept.last_modified)] {
+                    if let Some(v) = v {
+                        q = q.set(k, v);
+                    }
+                }
+                q.call()
+            })?;
+            let h = |k: &str| r.header(k).map(String::from);
+            let heads = web::CacheHeaders {
+                cache_control: h("Cache-Control"),
+                expires: h("Expires"),
+                date: h("Date"),
+                age: h("Age"),
+                validators: web::Validators { etag: h("ETag"), last_modified: h("Last-Modified") },
+            };
+            Ok(if r.status() == 304 { web::TileReply::Same(heads) } else { web::TileReply::New(Self::read(r)?, heads) })
         }
         fn post(&self, url: &str, body: &str) -> Result<Vec<u8>, String> {
             self.send(url, &|| self.agent.post(url).send_form(&[("data", body)]))
@@ -272,8 +313,25 @@ impl Fetch for NoNet {
     }
 }
 
+/// The answers of another search service are kept apart.
+fn search_cache(cache: &Cache, base: &str) -> Cache {
+    if base == SEARCH_URL {
+        return Cache { dir: cache.dir.clone() };
+    }
+    let name: String = base.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).take(100).collect();
+    Cache { dir: cache.dir.join(name) }
+}
+
 fn cache_dir() -> Option<std::path::PathBuf> {
     crate::gfx::data_dir().map(|d| d.join("map_cache"))
+}
+
+/// The search service to ask. Turned off, it is still good for answers already on the disk.
+fn search_base(services: &MapServices, offline: bool) -> Result<&str, &'static str> {
+    match services.search() {
+        Err("site_map.search_off") if offline => Ok(SEARCH_URL),
+        r => r,
+    }
 }
 
 /// Starts the download for the typed address or coordinates (else the project's position).
@@ -288,8 +346,12 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
         return Err("need_place".into());
     }
     let project = project_place(ed);
-    if typed.is_none() && !q.is_empty() && !ed.map.search_allowed() {
-        return Err("wait".into());
+    let services = ed.map.services.clone();
+    if typed.is_none() && !q.is_empty() {
+        search_base(&services, ed.map.offline)?;
+        if !ed.map.search_allowed() {
+            return Err("wait".into());
+        }
     }
     let radius = if ed.map.radius >= 1.0 { ed.map.radius.min(5_000.0) } else { DEFAULT_RADIUS };
     let offline = ed.map.offline;
@@ -301,7 +363,7 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
     let spawned = crate::jobs::spawn_guarded(
         "site-map",
         move || {
-            let r = work(&q, typed, project, radius, offline, &cache, &flag, &tx);
+            let r = work(&q, typed, project, radius, offline, &services, &cache, &flag, &tx);
             let _ = tx.send(match r {
                 Ok(l) => Msg::Done(Box::new(l)),
                 Err(e) => Msg::Failed(e),
@@ -330,8 +392,12 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
     if q.is_empty() && project.is_none() {
         return Err("need_place".into());
     }
-    if typed.is_none() && !q.is_empty() && !ed.map.search_allowed() {
-        return Err("wait".into());
+    let services = ed.map.services.clone();
+    if typed.is_none() && !q.is_empty() {
+        search_base(&services, ed.map.offline)?;
+        if !ed.map.search_allowed() {
+            return Err("wait".into());
+        }
     }
     let radius = if ed.map.radius >= 1.0 { ed.map.radius.min(5_000.0) } else { DEFAULT_RADIUS };
     let offline = ed.map.offline;
@@ -339,7 +405,7 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
     let cancel = Arc::new(AtomicBool::new(false));
     let flag = cancel.clone();
     wasm_bindgen_futures::spawn_local(async move {
-        let r = work_web(&q, typed, project, radius, offline, &flag, &tx).await;
+        let r = work_web(&q, typed, project, radius, offline, &services, &flag, &tx).await;
         let _ = tx.send(match r {
             Ok(l) => Msg::Done(Box::new(l)),
             Err(e) => Msg::Failed(e),
@@ -351,12 +417,14 @@ pub fn start(ed: &mut Editor) -> Result<(), String> {
 }
 
 #[cfg(target_arch = "wasm32")]
+#[allow(clippy::too_many_arguments)]
 async fn work_web(
     q: &str,
     typed: Option<(f64, f64)>,
     project: Option<(f64, f64)>,
     radius: f64,
     offline: bool,
+    services: &MapServices,
     cancel: &AtomicBool,
     tx: &std::sync::mpsc::Sender<Msg>,
 ) -> Result<Loaded, String> {
@@ -365,7 +433,7 @@ async fn work_web(
     let (lat, lon, label) = match (typed, q.is_empty()) {
         (Some((a, o)), _) => (a, o, format!("{a:.5}, {o:.5}")),
         (None, false) => {
-            let url = format!("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q={}", web::percent_encode(q));
+            let url = MapServices::search_request(search_base(services, offline)?, q);
             parse_geocode(&get(&url, None, offline).await?, q)?
         }
         (None, true) => {
@@ -392,24 +460,26 @@ async fn work_web(
     let answer = get(web::OVERPASS.url, Some(&q), offline).await?;
     let geojson = web::overpass_to_geojson(&answer)?;
     let near = Place { radius_m: radius.min(5_000.0), ..at };
-    let ground = match web::imagery_plan(near) {
-        Ok(p) => {
-            let mut imgs = vec![];
-            let mut ok = true;
-            for i in 0..p.tiles.len() {
-                match get(&p.url(i), None, offline).await {
-                    Ok(b) => imgs.push(b),
-                    Err(_) => {
-                        ok = false;
-                        break;
-                    }
-                }
-            }
-            if ok { web::build_drape(near, &p, &mut |i| Ok(imgs[i].clone()), &run).ok() } else { None }
-        }
-        Err(_) => None,
+    let (ground, note) = match ground_web(near, offline, services, &run).await {
+        Ok(g) => (Some(g), String::new()),
+        Err(e) => (None, no_picture(offline, services, &e)),
     };
-    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground })
+    stop()?;
+    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground, note })
+}
+
+/// The ground picture in the browser: the tiles, then the coloured cells.
+#[cfg(target_arch = "wasm32")]
+async fn ground_web(at: Place, offline: bool, services: &MapServices, run: &Run<'_>) -> Result<String, String> {
+    let p = web::TerrainPlan { template: services.tiles()?.into(), ..web::imagery_plan(at)? };
+    let mut imgs = vec![];
+    for i in 0..p.tiles.len() {
+        if run.cancel.load(Ordering::Relaxed) {
+            return Err("cancelled".into());
+        }
+        imgs.push(crate::site_map_web::get_tile(&p.url(i), offline).await?);
+    }
+    web::build_drape(at, &p, &mut |i| Ok(imgs[i].clone()), run)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -420,6 +490,7 @@ fn work(
     project: Option<(f64, f64)>,
     radius: f64,
     offline: bool,
+    services: &MapServices,
     cache: &Cache,
     cancel: &AtomicBool,
     tx: &std::sync::mpsc::Sender<Msg>,
@@ -427,7 +498,10 @@ fn work(
     let http = net::Http::new()?;
     let (lat, lon, label) = match (typed, q.is_empty()) {
         (Some((a, o)), _) => (a, o, format!("{a:.5}, {o:.5}")),
-        (None, false) => geocode(&|s| http.search(s), cache, q, offline)?,
+        (None, false) => {
+            let base = search_base(services, offline)?;
+            geocode(&|s| http.search(base, s), &search_cache(cache, base), q, offline)?
+        }
         (None, true) => {
             let (a, o) = project.ok_or("need_place")?;
             (a, o, format!("{a:.5}, {o:.5}"))
@@ -442,8 +516,13 @@ fn work(
     let terrain = web::load_terrain(net, at, 40_000, &run)?;
     let near = Place { radius_m: radius.min(5_000.0), ..at };
     let geojson = web::features_geojson(net, near, &run)?;
-    let ground = web::load_drape(net, near, &run).ok();
-    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground })
+    let drape = services.tiles().map_err(String::from).and_then(|t| web::load_drape(net, near, t, &run));
+    let (ground, note) = match drape {
+        Ok(g) => (Some(g), String::new()),
+        Err(e) if cancel.load(Ordering::Relaxed) => return Err(e),
+        Err(e) => (None, no_picture(offline, services, &e)),
+    };
+    Ok(Loaded { label, terrain: Some(terrain), geojson: Some(geojson), ground, note })
 }
 
 /// Takes what the download reports; when it is done, writes terrain and features into the
@@ -501,7 +580,7 @@ pub fn demo_load(ed: &mut Editor) -> Result<String, String> {
     let ground = web::build_drape(at, &ip, &mut |i| Ok(web::encode_png(&|x, y| picture(i, x, y))), &run)?;
     let answer = include_str!("../../io/src/site/samples/overpass_demo.json");
     let geojson = web::overpass_to_geojson(answer.as_bytes())?;
-    let note = apply(ed, Loaded { label: "demo".into(), terrain: Some(terrain), geojson: Some(geojson), ground: Some(ground) });
+    let note = apply(ed, Loaded { label: "demo".into(), terrain: Some(terrain), geojson: Some(geojson), ground: Some(ground), note: String::new() });
     ed.map.probe.at = crate::site_ctx::middle(ed).unwrap_or([0.0, 0.0]);
     ed.map.probe.height = 1.5;
     // the shortest day shows the shadows of the neighbours
@@ -527,12 +606,10 @@ fn apply(ed: &mut Editor, l: Loaded) -> String {
     if let Some(gj) = l.geojson {
         let o = ddc_io::site::import::Options { default_height: Some(6.0), name: Some(l.label.clone()), ..Default::default() };
         let file = format!("{}.geojson", crate::site_ctx::MAP_SOURCE);
-        return match crate::site_ctx::import_bytes(ed, gj.as_bytes(), &file, &o) {
-            Ok(m) => m,
-            Err(e) => e,
-        };
+        let m = crate::site_ctx::import_bytes(ed, gj.as_bytes(), &file, &o).unwrap_or_else(|e| e);
+        return if l.note.is_empty() { m } else { format!("{m}\n{}", l.note) };
     }
-    String::new()
+    l.note
 }
 
 #[cfg(test)]
@@ -567,5 +644,53 @@ mod tests {
         assert!(geocode(&fetch, &cache, "elsewhere", true).unwrap_err().contains("network is off"));
         let empty = |_: &str| Ok(b"[]".to_vec());
         assert!(geocode(&empty, &cache, "nowhere", false).unwrap_err().contains("no place"));
+    }
+
+    /// "Use saved data only" with everything saved, the map tiles too: ground and neighbours come
+    /// from the disk, the tile picture does not, and the message says so.
+    #[test]
+    fn saved_data_only_leaves_the_tile_picture_out_and_says_so() {
+        crate::editor::ops_run::set_thread_exec(Some(Arc::new(crate::ops_exec::ModelExec)));
+        let dir = std::env::temp_dir().join(format!("ddc-map-offline-{}", std::process::id()));
+        let cache = Cache { dir: dir.clone() };
+        let at = Place { lon: 11.576, lat: 48.137, radius_m: 160.0 };
+        let (tp, ip) = (web::terrain_plan(at).unwrap(), web::imagery_plan(at).unwrap());
+        for i in 0..tp.tiles.len() {
+            cache.write(&tp.url(i), &web::encode_terrarium(&|x, _| 500.0 + x as f64 * 0.01)).unwrap();
+        }
+        for i in 0..ip.tiles.len() {
+            cache.write(&ip.url(i), &web::encode_png(&|_, _| [170, 210, 150])).unwrap();
+        }
+        let q = web::overpass_query(at.lon, at.lat, at.radius_m);
+        cache.write(&format!("{}\n{q}", web::OVERPASS.url), include_bytes!("../../io/src/site/samples/overpass_demo.json")).unwrap();
+        let (tx, _rx) = channel();
+        let l = work("", Some((at.lat, at.lon)), None, at.radius_m, true, &MapServices::default(), &cache, &AtomicBool::new(false), &tx).unwrap();
+        assert!(l.terrain.is_some() && l.geojson.is_some(), "saved ground and neighbours still load");
+        assert!(l.ground.is_none(), "map tiles are not used offline");
+        let note = crate::tr("site_map.no_ground_offline", &[]);
+        assert!(note != "site_map.no_ground_offline" && l.note == note);
+        let mut ed = Editor::new_in_memory().unwrap();
+        assert!(apply(&mut ed, l).ends_with(&note));
+        assert!(ed.model.site_layers().unwrap().iter().all(|s| !s.source.contains("ground")));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn the_services_are_those_of_the_settings_or_none() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.map.query = "Marienplatz 1, Munich".into();
+        ed.map.services.search_on = false;
+        assert_eq!(start(&mut ed).unwrap_err(), "site_map.search_off");
+        ed.map.services = MapServices { search_url: "http://plain.example".into(), ..MapServices::default() };
+        assert_eq!(start(&mut ed).unwrap_err(), "site_map.bad_search");
+        assert!(!ed.map.running());
+        // answers of another service are not mixed with those of the built-in one
+        let c = Cache { dir: "cache".into() };
+        assert_eq!(search_cache(&c, SEARCH_URL).dir, c.dir);
+        assert_ne!(search_cache(&c, "https://geo.example/search").dir, c.dir);
+        // the picture turned off says so, online too
+        let off = MapServices { tiles_on: false, ..MapServices::default() };
+        assert_eq!(no_picture(false, &off, "x"), crate::tr("site_map.tiles_off", &[]));
+        assert!(no_picture(false, &MapServices::default(), "no route").contains("no route"));
     }
 }

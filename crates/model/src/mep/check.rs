@@ -19,7 +19,8 @@ use crate::{Error, Model};
 
 /// Air velocity guideline, m/s.
 pub(super) const AIR_MAX: f64 = 8.0;
-/// Domestic water velocity guideline, m/s; not applied to fire networks.
+/// Domestic water velocity guideline, m/s; not applied to fire networks. Faster water needs
+/// vibration-damping supports (CTE DB HS 4, 5.1.1.3.5).
 const WATER_MAX: f64 = 1.5;
 /// Manning roughness for gravity-flow calculation.
 const MANNING_N: f64 = 0.013;
@@ -498,7 +499,8 @@ fn under(r: i64, s: &RunSpec, key: &'static str, rule: Option<&StdRule>, value: 
     })
 }
 
-/// Least fall of a run in percent: gravity drains need one, other systems none.
+/// Least fall of a run in percent: gravity drains need one, other systems none. It is the
+/// self-cleansing fall of the smallest soil pipe of the range, see the test.
 pub(super) fn min_fall(kind: SystemKind, s: &RunSpec) -> f64 {
     match kind {
         SystemKind::Sanitary if s.section.inner().wh().0 < 0.07 => 2.0,
@@ -1080,6 +1082,23 @@ mod tests {
         let f = flows(3, &edges, &[0.0, 10.0, 10.0], &score);
         assert!(f.has_loop);
         assert_eq!(f.total, 20.0);
+    }
+
+    /// A half-full pipe of 0.6 m/s cleans itself (U.S. EPA fact sheet on gravity sewers). By
+    /// Manning with n = 0.011 of new smooth plastic the fall is (0.6 * 0.011 / (d / 4)^(2/3))^2: 1.73 %
+    /// for 45 mm (DN50) and 0.96 % for 70 mm; rounded up to half a percent 2 % and 1 %.
+    #[test]
+    fn the_least_fall_keeps_a_half_full_drain_clean() {
+        let fall = |d: f64| (0.6 * 0.011 / (d / 4.0).powf(2.0 / 3.0)).powi(2) * 100.0;
+        assert!((fall(0.045) - 1.73).abs() < 0.01 && (fall(0.07) - 0.96).abs() < 0.01);
+        let base = MepProfile::named("");
+        for (dn, d) in [(50, 0.045), (100, 0.07)] {
+            let s = RunSpec::pipe(1, 1, PipeMaterial::Pvc, dn, vec![(0.0, 0.0, 1.0), (4.0, 0.0, 1.0)]).unwrap();
+            let up = (fall(d) * 2.0).ceil() / 2.0;
+            assert_eq!(min_fall(SystemKind::Sanitary, &s), up, "DN{dn}");
+            assert_eq!(base.rule(DRAIN_SLOPE).unwrap().of_run(&s), Some(up), "DN{dn}");
+        }
+        assert_eq!(base.rule(WATER_SPEED).unwrap().at(50.0), Some(WATER_MAX));
     }
 
     #[test]

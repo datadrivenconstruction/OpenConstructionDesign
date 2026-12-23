@@ -603,7 +603,7 @@ pub use mep::{
     MepSystemCheck, Placed as MepPlaced, PortLink, RouteEnd, RouteSpec,
 };
 pub use mep::{CableInput, CableRules, Conductor, RuleFinding, Standard};
-pub use mep::{auto_size, one_source, preview_rules, CableSized, Feeder, SingleLine};
+pub use mep::{auto_size, current_source, preview_rules, size_for_breaker, CurrentSource, CABLE_MODEL_NOTE, CableSized, Feeder, SingleLine};
 pub use mep::{take_follow_problems, with_held_runs, FollowGhost};
 pub use mep::{
     mep_country_for_lang, mep_std_profiles, MepProfile, MepRepair, StdProfile, StdRule, DRAIN_SLOPE,
@@ -613,7 +613,7 @@ pub use mep::{run_axis_length, NewSize as MepNewSize};
 pub use mep::{MepLimit, MepSize};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
-    cable_fill_limit, CableFill, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
+    cable_fill_limit, CableFill, CableFills, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
     SysRef, VARIANTS as ROUTE_VARIANTS,
 };
 pub use mep3d::{segments as mep_segments, MepBody, MepPart, RunInfo};
@@ -710,7 +710,7 @@ pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec
 pub use site_ctx::{SiteLayerInfo, SiteLayerNew, MAX_LAYER_BYTES};
 pub use topo::{
     crs_code_valid, fill_site_in_batch, suggest_utm, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
-    TopoPiece, TopoRegion, TopoSpec,
+    TopoPiece, TopoRegion, TopoSpec, MAP_TERRAIN,
 };
 pub use type_catalog::TypeEntry;
 pub use type_library::country_library;

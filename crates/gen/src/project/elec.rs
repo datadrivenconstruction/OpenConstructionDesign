@@ -163,6 +163,16 @@ fn run_for(k: usize, load: f64, pts: Vec<V3>) -> GRun {
     }
 }
 
+/// Run for a downstream load; a piece on the way to a board is a tray whatever its load: feeders
+/// are sized for a tray.
+fn feed_run(k: usize, load: f64, board: bool, pts: Vec<V3>) -> GRun {
+    if board {
+        svc::tray_run(k, tray().0, tray().1, pts)
+    } else {
+        run_for(k, load, pts)
+    }
+}
+
 /// A wall device: socket, switch or appliance connector on side `j` at `s` of the clear
 /// rectangle, its family origin `z` above the level.
 #[derive(Clone, Debug)]
@@ -643,6 +653,8 @@ struct Tee {
     at: f64,
     load: f64,
     kind: TeeKind,
+    /// A board hangs here or beyond.
+    board: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -703,7 +715,7 @@ fn build_room(
     // the feed into the room
     if let Some(from) = feed_from {
         let to = carrier(origin);
-        runs.push(run_for(k, total, vec![from, v3(to.0, to.1, z)]));
+        runs.push(feed_run(k, total, tees.iter().any(|t| t.board), vec![from, v3(to.0, to.1, z)]));
     }
     // two arms from the origin: tees on each side by distance
     let per = match spine {
@@ -777,9 +789,9 @@ fn build_room(
         }
         let end = arm.last().map_or(0.0, |a| a.0);
         // stretches between tees carry the load beyond them; a section holds until it changes
-        let sec = |load: f64| if spine.is_some() { (tray().0, Some(tray().1)) } else { section_for(load) };
-        let mut pieces: Vec<(f64, f64, f64)> = vec![];
-        let mut beyond: f64 = arm.iter().map(|a| a.1.load).sum();
+        let sec = |(load, boards): (f64, usize)| if spine.is_some() || boards > 0 { (tray().0, Some(tray().1)) } else { section_for(load) };
+        let mut pieces: Vec<(f64, f64, (f64, usize))> = vec![];
+        let mut beyond: (f64, usize) = (arm.iter().map(|a| a.1.load).sum(), arm.iter().filter(|a| a.1.board).count());
         let mut from = 0.0;
         for (d, t) in arm.iter().map(|(d, t)| (*d, Some(*t))).chain([(end, None)]) {
             if d - from > EPS {
@@ -789,7 +801,9 @@ fn build_room(
                 }
             }
             from = from.max(d);
-            beyond -= t.map_or(0.0, |t| t.load);
+            if let Some(t) = t {
+                beyond = (beyond.0 - t.load, beyond.1 - usize::from(t.board));
+            }
         }
         for pc in &pieces {
             let pts = path(pos(pc.0, side), pos(pc.1, side));
@@ -888,10 +902,10 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
     let mut zone_boards: HashMap<(usize, usize), (usize, usize)> = HashMap::new();
     let n_fx: Vec<usize> = p.storeys.iter().map(|s| s.layout.fixtures.len()).collect();
     // the riser stands this far along the spine from the board, m; never closer than the tee the
-    // riser makes on an upper floor and the conduit bending down into the board
+    // riser makes on an upper floor and the tray bending down into the board
     let riser_off = {
-        let (t, d) = (svc::tray_run(0, tray().0, tray().1, vec![]), svc::conduit_run(0, rule("services.elec.board_drop"), vec![]));
-        let need = ddc_geom::mep::junction_leg(&t.section) + svc::bend_max(&d) + ddc_geom::mep::transition_length(&d.section, &t.section);
+        let t = svc::tray_run(0, tray().0, tray().1, vec![]);
+        let need = ddc_geom::mep::junction_leg(&t.section) + svc::bend_max(&t);
         rule("services.elec.riser_off").max(need)
     };
     // the riser first: it must fit through every storey; the first board stretch it fits beside
@@ -1032,12 +1046,12 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                         }
                         let child_spine = circulation(rv.kind);
                         // a ring tee keeps its leg and the corner elbow from the ring's corner
-                        let a_end = co[u] + ring_corner_leg(k, 0.0);
+                        let a_end = co[u] + ring_corner_leg(k, 0.0, false);
                         let (alo, ahi) = if spine[u].is_some() { (spine_margin, a.len - spine_margin) } else { (a_end, a.len - a_end) };
                         let (blo, bhi) = if child_spine { (spine_margin, b.len - spine_margin) } else { (d_ring() + spacing(), b.len - d_ring() - spacing()) };
                         // a wall too short for the ring's margins takes its feed where a ring nearer the
                         // walls can tee it, else at its middle
-                        let near = d_spine() + ring_corner_leg(k, 0.0);
+                        let near = d_spine() + ring_corner_leg(k, 0.0, false);
                         let (blo, bhi) = match (bhi < blo, b.len - near < near) {
                             (false, _) => (blo, bhi),
                             (true, false) => (near, b.len - near),
@@ -1095,7 +1109,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                         (spine[v], co[v]) = (Some(f.cj), d_spine());
                     } else {
                         // the ring of a narrow room comes nearer its walls so the feed tee keeps its legs
-                        let (len, leg) = (rv.sides[f.cj].len, ring_corner_leg(k, 0.0));
+                        let (len, leg) = (rv.sides[f.cj].len, ring_corner_leg(k, 0.0, false));
                         co[v] = (f.cs - leg).min(len - f.cs - leg).min(d_ring()).max(d_spine());
                     }
                     taken[u].push((f.pj, f.ps));
@@ -1108,13 +1122,13 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 }
             }
         }
-        // board drop: top of the board above its bottom, conduit diameter; fix attempts per room
-        let (board_top, board_drop) = (rule("services.elec.board_top"), rule("services.elec.board_drop"));
+        // board drop: top of the board above its bottom; fix attempts per room
+        let board_top = rule("services.elec.board_top");
         // under a low ceiling the board comes down: its top below the ceiling face and the drop
         // to it long enough for the tee off the carrier and the bend
         let bz = {
-            let (t, d) = (svc::tray_run(0, tray().0, tray().1, vec![]), svc::conduit_run(0, board_drop, vec![]));
-            let need = ddc_geom::mep::junction_leg(&t.section) + svc::bend_max(&t).max(svc::bend_max(&d) + ddc_geom::mep::transition_length(&d.section, &t.section)) + EPS;
+            let t = svc::tray_run(0, tray().0, tray().1, vec![]);
+            let need = ddc_geom::mep::junction_leg(&t.section) + svc::bend_max(&t) + EPS;
             ((board_z() + board_top).min(z - e - need).min(f_rel) - board_top).max(0.0)
         };
         let attempts = rule("services.elec.attempts") as usize;
@@ -1240,12 +1254,19 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
             let mut attempt = 0;
             let built = loop {
                 attempt += 1;
+                // rooms with a board of their own or one further on: their feed carries a feeder
+                let mut has_board: Vec<bool> = unit_at.iter().map(Option::is_some).collect();
+                for &c in order.iter().rev() {
+                    if let Some(f) = feed[c].filter(|_| has_board[c]) {
+                        has_board[f.parent] = true;
+                    }
+                }
                 let child_tees: Vec<Tee> = order
                     .iter()
                     .filter_map(|&c| feed[c].filter(|f| f.parent == v).map(|f| (c, f)))
-                    .map(|(c, f)| Tee { at: carrier_at(&rs[v], spine[v], f.pj, f.ps, co[v]), load: sub[c], kind: TeeKind::Child })
+                    .map(|(c, f)| Tee { at: carrier_at(&rs[v], spine[v], f.pj, f.ps, co[v]), load: sub[c], kind: TeeKind::Child, board: has_board[c] })
                     .collect();
-                let corner_leg = ring_corner_leg(k, pl.load() + child_tees.iter().map(|t| t.load).sum::<f64>());
+                let corner_leg = ring_corner_leg(k, pl.load() + child_tees.iter().map(|t| t.load).sum::<f64>(), child_tees.iter().any(|t| t.board));
                 let mut tees: Vec<Tee> = vec![];
                 // the feed starts where the parent's carrier tees it, also where a ring's corner
                 // clamps the tee off the side
@@ -1255,26 +1276,26 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     v3(q.0, q.1, z)
                 });
                 if let Some(f) = feed[v] {
-                    tees.push(Tee { at: carrier_at(&rs[v], spine[v], f.cj, f.cs, co[v]), load: 0.0, kind: TeeKind::Feed });
+                    tees.push(Tee { at: carrier_at(&rs[v], spine[v], f.cj, f.cs, co[v]), load: 0.0, kind: TeeKind::Feed, board: false });
                 }
                 if v == board_room {
                     if n_st > 1 {
-                        tees.push(Tee { at: fb.s + riser_off, load: 0.0, kind: TeeKind::Riser });
+                        tees.push(Tee { at: fb.s + riser_off, load: 0.0, kind: TeeKind::Riser, board: false });
                     }
-                    tees.push(Tee { at: fb.s, load: 0.0, kind: TeeKind::Board });
+                    tees.push(Tee { at: fb.s, load: 0.0, kind: TeeKind::Board, board: true });
                 }
                 if let Some(s) = unit_at[v] {
-                    tees.push(Tee { at: s, load: 0.0, kind: TeeKind::Board });
+                    tees.push(Tee { at: s, load: 0.0, kind: TeeKind::Board, board: true });
                 }
                 for (i, d) in pl.devs.iter().enumerate() {
                     let at = match spine[v] {
                         Some(sj) => rs[v].sides[sj].s_of(rs[v].sides[d.j].at(d.s, d.off)),
                         None => carrier_at(&rs[v], None, d.j, ring_tee(&rs[v], d, corner_leg, co[v]), co[v]),
                     };
-                    tees.push(Tee { at, load: d.load, kind: TeeKind::Dev(i) });
+                    tees.push(Tee { at, load: d.load, kind: TeeKind::Dev(i), board: false });
                 }
                 for (i, c) in pl.cols.iter().enumerate() {
-                    tees.push(Tee { at: carrier_at(&rs[v], spine[v], c.j, c.s, co[v]), load: c.ds.len() as f64 * c.ty.2, kind: TeeKind::Col(i) });
+                    tees.push(Tee { at: carrier_at(&rs[v], spine[v], c.j, c.s, co[v]), load: c.ds.len() as f64 * c.ty.2, kind: TeeKind::Col(i), board: false });
                 }
                 tees.extend(child_tees.iter().cloned());
                 let opens = if spine[v].is_none() { ring_opens(&rs[v], co[v], &tees) } else { vec![] };
@@ -1285,8 +1306,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     let sd = &rs[v].sides[fb.j];
                     let w = sd.at(fb.s, d_spine());
                     let pz = e + bz + board_top;
-                    let r = if k == 0 { svc::tray_run(k, tray().0, tray().1, vec![v3(w.0, w.1, z), v3(w.0, w.1, pz)]) } else { svc::conduit_run(k, board_drop, vec![v3(w.0, w.1, z), v3(w.0, w.1, pz)]) };
-                    b.runs.push(r);
+                    b.runs.push(svc::tray_run(k, tray().0, tray().1, vec![v3(w.0, w.1, z), v3(w.0, w.1, pz)]));
                 }
                 if let (Some(s), Some(j)) = (unit_at[v], spine[v]) {
                     // a spine stepped off its wall reaches back to the board on the wall
@@ -1295,7 +1315,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                     if co[v] <= d_spine() + EPS {
                         pts.remove(1);
                     }
-                    b.runs.push(svc::conduit_run(k, board_drop, pts));
+                    b.runs.push(svc::tray_run(k, tray().0, tray().1, pts));
                 }
                 // route faults found alone: drop the device or row nearest to each
                 let mut pseudo: Vec<V3> = b.ports.iter().map(|x| v3(x.1.at.0, x.1.at.1, x.1.at.2)).collect();
@@ -1308,7 +1328,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                 for (c, f) in order.iter().filter_map(|&c| feed[c].filter(|f| f.parent == v).map(|f| (c, f))) {
                     let from = carrier_xy(&rs[v], spine[v], carrier_at(&rs[v], spine[v], f.pj, f.ps, co[v]), co[v]);
                     let to = carrier_xy(&rs[c], spine[c], carrier_at(&rs[c], spine[c], f.cj, f.cs, co[c]), co[c]);
-                    stubs.push(run_for(k, sub[c], vec![v3(from.0, from.1, z), v3(to.0, to.1, z)]));
+                    stubs.push(feed_run(k, sub[c], has_board[c], vec![v3(from.0, from.1, z), v3(to.0, to.1, z)]));
                     pseudo.push(v3(to.0, to.1, z));
                 }
                 // the parent's carrier where the feed tees on, open at its other ends
@@ -1680,8 +1700,8 @@ fn ring_tee(room: &Room, d: &Dev, leg: f64, dr: f64) -> f64 {
 
 /// Least distance of a tee from a ring corner: the tee's leg and the corner elbow of the
 /// largest section the ring carries.
-fn ring_corner_leg(k: usize, load: f64) -> f64 {
-    let r = run_for(k, load, vec![]);
+fn ring_corner_leg(k: usize, load: f64, board: bool) -> f64 {
+    let r = feed_run(k, load, board, vec![]);
     ddc_geom::mep::junction_leg(&r.section) + svc::bend_max(&r)
 }
 

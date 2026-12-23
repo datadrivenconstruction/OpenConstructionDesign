@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Największa odległość tryskacza od ściany w tej klasie; także zasięg tryskacza wzdłuż każdej osi rzutu przy pomiarze pokrycia.",
  "gen.rule.fire.high.density.title": "Duże zagrożenie: gęstość obliczeniowa",
  "gen.rule.fire.high.density.desc": "Obliczeniowa gęstość wody tej klasy; wraz z powierzchnią na tryskacz daje przepływ jednego tryskacza.",
+ "gen.rule.fire.high.design_heads.title": "Duże zagrożenie: tryskacze otwierające się razem",
+ "gen.rule.fire.high.design_heads.desc": "Liczba tryskaczy zakładana jako otwierające się razem: magistrale i piony są dobierane na co najwyżej tyle.",
  "gen.rule.fire.deflector_below.title": "Deflektor poniżej sufitu",
  "gen.rule.fire.deflector_below.desc": "O ile deflektor tryskacza wiszącego zwisa poniżej lica sufitu.",
  "gen.rule.fire.column_clear.title": "Odstęp od słupów",

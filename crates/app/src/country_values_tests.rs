@@ -170,7 +170,7 @@ fn esc_closes_the_window_and_drawing_it_changes_nothing() {
     set_country(&mut app, "jp");
     let rev = app.ed.revision;
     let ctx = ddc_ui::theme::headless_ctx();
-    for topic in 0..3 {
+    for topic in 0..Topic::ALL.len() {
         app.country_values = CountryValues { open: true, topic, ..Default::default() };
         for _ in 0..3 {
             let _ = ctx.run(egui::RawInput::default(), |c| window(&mut app, c));
@@ -248,4 +248,46 @@ fn the_note_names_its_section_in_the_six_bundles() {
         assert!(t.iter().all(|t| t.starts_with(&section) && !t.contains('{')), "{lang:?} {t:?}");
         assert_ne!(t[0], t[1]);
     }
+}
+
+#[test]
+fn a_table_column_is_typed_in_the_marks_of_the_language() {
+    let mut app = app();
+    let th = ddc_ui::theme::of(&ddc_ui::theme::headless_ctx());
+    let key = "cable.iz.cu.2.c";
+    // example numbers, not those of the standard
+    for (lang, text) in [(Lang::En, "2.5=21; 4=33.5"), (Lang::De, "2,5=21; 4=33,5")] {
+        let cat = Catalog::new(lang);
+        let cx = cx(&cat, &th, Units::Metric);
+        let empty = app.ed.model.country_field(key).unwrap();
+        run(&mut app, typed(text, &empty, &cx).unwrap().expect("an edit"));
+        let now = app.ed.model.country_field(key).unwrap();
+        assert_eq!(own(&now).unwrap().value.pairs().unwrap(), [(2.5, 21.0), (4.0, 33.5)]);
+        assert_eq!(own_text(&now, &cx), text);
+        assert!(typed(text, &now, &cx).unwrap().is_none(), "the same text is no edit");
+        for bad in ["4=33; 2=20", "2=x", "7", "2=0"] {
+            let e = typed(bad, &now, &cx).err().expect(bad);
+            assert!(!e.contains('{') && !e.contains("country."), "{e}");
+        }
+        app.ed.undo();
+        assert!(app.ed.model.country_field(key).unwrap().values.is_empty());
+    }
+}
+
+#[test]
+fn an_office_file_carries_the_own_values_to_another_project() {
+    let mut a = app();
+    a.ed.run_op(OpFn(Arc::new(|m| m.set_country_value("water.speed_max", Some(Val::Num(1.35))).map(|_| ())))).unwrap();
+    let own = a.ed.model.own_country_values().unwrap();
+    let text = office_text(&own);
+    let mut b = app();
+    assert_eq!(take_office(&mut b, office_values(&text).unwrap()), None);
+    assert_eq!(b.ed.model.own_country_values().unwrap(), own);
+    b.ed.undo();
+    assert!(b.ed.model.own_country_values().unwrap().is_empty());
+    for bad in ["", "[]", "{}", "{\"country_values\": 3}"] {
+        assert!(office_values(bad).is_none(), "{bad}");
+    }
+    let odd = office_values("{\"country_values\": {\"no.such\": 1}}").unwrap();
+    assert!(take_office(&mut b, odd).is_some_and(|e| e.contains("no.such")));
 }
