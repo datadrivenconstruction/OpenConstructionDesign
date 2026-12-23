@@ -1652,10 +1652,12 @@ mod tests {
     /// unit go on the row below, at the field column, never beside the label's text block.
     #[test]
     fn wrapped_label_takes_its_own_row_and_the_field_goes_below() {
+        // asserted after the last pass: the first one only sizes the grid
+        let curve = crate::tr_lang(true, "render_pro.curve", &[]);
+        let long = format!("{curve} {curve}");
+        let short = "x";
+        let mut seen = None;
         with_shown_ui(|ui| {
-            let curve = crate::tr_lang(true, "render_pro.curve", &[]);
-            let long = format!("{curve} {curve}");
-            let short = "x";
             ui.ctx().data_mut(|d| d.remove::<Vec<KeyRow>>(key_log_id()));
             let mut a = 1.0;
             let mut b = 2.0;
@@ -1666,16 +1668,18 @@ mod tests {
                 });
             });
             let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
-            let (_, lr, rows, _) = log.iter().find(|r| r.0 == long).cloned().expect("long label drawn");
-            assert!(rows > 1, "the test label must wrap at {}", key_col_w(0.0));
-            let field = probed(ui.ctx(), &long).expect("field drawn");
-            assert!(field.top() >= lr.bottom() - 0.5, "field {field:?} beside its label {lr:?}");
-            assert!(field.left() > lr.left(), "field {field:?} left of the field column");
-            let (_, sr, _, _) = log.iter().find(|r| r.0 == short).cloned().expect("short label drawn");
-            let next = probed(ui.ctx(), short).expect("next field drawn");
-            assert!(sr.top() >= field.bottom() - 0.5, "next row overlaps the field");
-            assert!((sr.center().y - next.center().y).abs() <= 1.0, "a short label stays on its field's line");
+            seen = Some((log, probed(ui.ctx(), &long), probed(ui.ctx(), short)));
         });
+        let (log, field, next) = seen.expect("drawn");
+        let (_, lr, rows, _) = log.iter().find(|r| r.0 == long).cloned().expect("long label drawn");
+        assert!(rows > 1, "the test label must wrap at {}", key_col_w(0.0));
+        let field = field.expect("field drawn");
+        assert!(field.top() >= lr.bottom() - 0.5, "field {field:?} beside its label {lr:?}");
+        assert!(field.left() > lr.left(), "field {field:?} left of the field column");
+        let (_, sr, _, _) = log.iter().find(|r| r.0 == short).cloned().expect("short label drawn");
+        let next = next.expect("next field drawn");
+        assert!(sr.top() >= field.bottom() - 0.5, "next row overlaps the field");
+        assert!((sr.center().y - next.center().y).abs() <= 1.0, "a short label stays on its field's line: {sr:?} {next:?}");
     }
 
     /// In the 240 pt panel of a small screen the key, value and unit still fit side by side.
