@@ -776,6 +776,10 @@ impl Model {
                 None => self.op_top()?,
             };
             seal(&self.db, self.ai_option_head()?)?;
+            // a stopped recompute leaves figures of a part of the work
+            if ddc_geom::cancel::requested() {
+                return Err(Error::Cancelled);
+            }
             let current = self.regen.current_in_tx(&self.tracker);
             let _c = crate::perf::span("model.atomic.commit");
             self.db.execute_batch("COMMIT")?;
@@ -805,6 +809,19 @@ impl Model {
             let _ = self.db.execute_batch("ROLLBACK");
         }
         crate::merge::detach(&self.db);
+        self.forget_built();
+    }
+
+    /// A commit given up on a stop: the change is rolled back by its owner, the step is cancelled.
+    pub(crate) fn gave_up(&mut self) -> Error {
+        // a held recompute is still owed
+        let (held, owed) = (self.regen.held, self.regen.owed);
+        self.forget_built();
+        (self.regen.held, self.regen.owed) = (held, owed);
+        Error::Cancelled
+    }
+
+    pub(crate) fn forget_built(&mut self) {
         crate::struct_ext::clear_stash();
         self.struct_cache = Default::default();
         self.memo = Default::default();

@@ -278,7 +278,8 @@ impl Write<'_> {
         let wrote = crate::editor::op_write(m, &self.op);
         // a check that panics proves nothing: the write is kept known, so it can be taken back
         let verdict = wrote.wrote.is_ok().then(|| {
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (self.check)(m, self.since)))
+            // the write is in: a stop that comes now is too late
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ddc_geom::cancel::shielded(|| (self.check)(m, self.since))))
                 .unwrap_or_else(|p| {
                     let why = crate::jobs::payload_text(p.as_ref());
                     let why = why.split_whitespace().collect::<Vec<_>>().join(" ");
