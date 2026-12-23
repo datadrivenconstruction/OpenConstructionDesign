@@ -370,7 +370,7 @@ fn prompt_id() -> egui::Id {
 }
 
 impl EditorApp {
-    pub(super) fn style_screen(&mut self, ctx: &egui::Context) {
+    pub(crate) fn style_screen(&mut self, ctx: &egui::Context) {
         let ready = crate::ai::ui::start_ai::ready(self);
         let rtl = ddc_ui::i18n::rtl();
         let screen = ctx.screen_rect().size();
