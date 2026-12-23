@@ -49,6 +49,7 @@
  "ai.consent.project": "For this project and address",
  "ai.consent.snapshots": "Snapshots of the current plan or 3D view",
  "ai.consent.snapshots_hint": "A snapshot shows everything visible, underlays included.",
+ "ai.consent.snapshots_renders": "Without the tick no screenshots and no automatic pictures are sent. Plan, 3D and sheet pictures that the AI asks for itself are still sent.",
  "ai.consent.stays": "What stays",
  "ai.consent.stays_list": "The whole project file, meshes, paths, data outside the requests.",
  "ai.consent.title": "Send data to this address?",

@@ -44,5 +44,6 @@
  "ai.step.jump.tip": "Qadam boshiga o'tish",
  "ai.step.why.unknown_tool": "Yordamchi mavjud bo'lmagan vositani chaqirdi",
  "ai.step.why.check_too_big": "Rasm bilan tekshirish oʻtkazib yuborildi: model {n} MB, chegara {max} MB",
- "ai.step.why.check_no_view": "Rasm bilan tekshirish oʻtkazib yuborildi: binoni chizib boʻlmadi"
+ "ai.step.why.check_no_view": "Rasm bilan tekshirish oʻtkazib yuborildi: binoni chizib boʻlmadi",
+ "ai.step.why.check_no_consent": "Rasm bilan tekshirish oʻtkazib yuborildi: binoning avtomatik rasmlariga ruxsat bermagansiz"
 }
