@@ -150,3 +150,31 @@ fn walls_openings_and_slabs_follow_the_scene_origin() {
     ed.reload().unwrap();
     walls_follow(&mut ed);
 }
+
+#[test]
+fn pipe_and_duct_bodies_follow_the_scene_origin() {
+    use ddc_geom::mep::{Domain, Section, Shape, SystemKind};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let lv = ed.level;
+    let air = ed.model.add_mep_system("Supply", SystemKind::SupplyAir).unwrap();
+    let water = ed.model.add_mep_system("Cold", SystemKind::ColdWater).unwrap();
+    for (d, sys, y) in [(Domain::Duct, air, 1.0), (Domain::Pipe, water, 2.0)] {
+        let sec = Section::new(d, Shape::Round { d: 0.1 });
+        let run = ddc_model::RunSpec::new(sys, lv, sec, vec![(0.0, y, 2.5), (4.0, y, 2.5), (4.0, y + 3.0, 2.5)]);
+        ed.model.add_mep_run(&run).unwrap();
+    }
+    ed.reload().unwrap();
+    let mut flat = |o: SceneOrigin| -> Vec<Vec3> {
+        ed.plan_origin = o;
+        let sc = crate::mep3d::scene(&mut ed);
+        sc.meshes.iter().flat_map(|m| m.positions.iter().map(|p| Vec3::from_array(*p))).collect()
+    };
+    let (near, far) = (flat(SceneOrigin::default()), flat(FORCED));
+    assert!(!near.is_empty());
+    assert_eq!(near.len(), far.len());
+    for (n, f) in near.iter().zip(&far) {
+        let w = FORCED.to_world(*f);
+        let d = [w[0] - f64::from(n.x), w[1] - f64::from(n.y), w[2] - f64::from(n.z)];
+        assert!(d.iter().all(|d| d.abs() < 1e-3), "{n} became {f}");
+    }
+}
