@@ -854,6 +854,35 @@ mod tests {
     }
 
     #[test]
+    fn a_persons_files_beside_the_export_survive_it() {
+        let (m, _) = model();
+        let dir = std::env::temp_dir().join(format!("ddc-sv3-theirs-{}", std::process::id()));
+        let _ = ddc_model::fs::remove_dir_all(&dir);
+        ddc_model::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("m.ifc");
+        let theirs = ["part", "kept", "post", "unit"].map(|x| dir.join(format!("m.ifc.{x}")));
+        for f in &theirs {
+            ddc_model::fs::write(f, "theirs").unwrap();
+        }
+        let intact = || theirs.iter().all(|f| ddc_model::fs::read_to_string(f).is_ok_and(|t| t == "theirs"));
+        let o = at(IfcSchema::Ifc4, Some(super::super::units::LengthUnit::Millimetre));
+        export_ifc_file_with(&m, &p, "m.ifc", None, &o).unwrap();
+        assert!(intact());
+        ddc_model::fs::write(&p, "old").unwrap();
+        let c = Progress::new();
+        export_file_steps(&m, &p, "m.ifc", Some(c.clone()), &o, &mut |s| {
+            if s == "check" {
+                c.cancel();
+            }
+        })
+        .unwrap_err();
+        assert_eq!(ddc_model::fs::read_to_string(&p).unwrap(), "old");
+        assert!(intact());
+        assert_eq!(ddc_model::fs::read_dir(&dir).unwrap().count(), 5, "nothing of the export is left");
+        let _ = ddc_model::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn the_file_is_the_text_export_written_line_by_line() {
         use super::super::units::LengthUnit;
         let (m, _) = model();
