@@ -1004,6 +1004,7 @@ fn append(b: &mut Built, c: &Built, name: &str, tf: &Tf, first: &mut bool) {
             t.map(|i| i + base)
         }));
     b.mesh.face_of.extend(c.mesh.face_of.iter().map(|f| f + fi));
+    b.uncut.extend(c.uncut.iter().map(|n| format!("{name}/{n}")));
     for p in &c.parts {
         let mut p = p.clone();
         p.name = format!("{name}/{}", p.name);

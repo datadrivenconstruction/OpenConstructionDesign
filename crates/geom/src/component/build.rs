@@ -82,6 +82,8 @@ pub struct Built {
     pub parts: Vec<Part>,
     /// Plan lines: symbols and outlines of bodies with `plan` visibility.
     pub plan: Vec<(V2, V2)>,
+    /// Shown bodies left whole because their voids could not be cut out of the mesh.
+    pub uncut: Vec<String>,
 }
 
 pub(super) fn gerr(solid: &str, msg: impl Into<String>) -> FamilyError {
@@ -2000,6 +2002,7 @@ impl Family {
             volume += held * (1.0 - (taken / whole).max(0.0));
         }
         let shown_cuts = cut == Cut::Show && cutting && lod != Lod::Coarse;
+        let mut uncut = vec![];
         for (fi, m, _, b, shown, _) in pieces {
             if !shown {
                 continue;
@@ -2011,7 +2014,11 @@ impl Family {
                     .filter(|(i, c)| !apart(&c.2, &b) && self.cut_by(cutters[*i].0, &parts[fi as usize].name))
                     .map(|(i, c)| (i, &c.0))
                     .collect();
-                subtract(&m, &hits, &cuts, &mut work).map(|x| x.0)
+                let got = subtract(&m, &hits, &cuts, &mut work).map(|x| x.0);
+                if got.is_none() && !hits.is_empty() {
+                    uncut.push(parts[fi as usize].name.clone());
+                }
+                got
             } else {
                 None
             };
@@ -2117,6 +2124,7 @@ impl Family {
             bbox,
             parts,
             plan,
+            uncut,
         };
         self.ext.finish_build(r, lod, &mut b, faults, cut)?;
         Ok(b)

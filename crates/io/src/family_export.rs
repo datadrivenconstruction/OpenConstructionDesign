@@ -34,7 +34,11 @@ fn values_of(f: &Family, ty: Option<&str>) -> Result<(String, Vec<(String, ddc_g
 
 fn bodies(f: &Family, values: &[(String, ddc_geom::component::Value)]) -> Result<Vec<Body>, String> {
     let r = f.resolve(values, &[]).map_err(|e| format!("family {}: {e}", f.name))?;
-    let b = f.build(&r, Lod::Fine).map_err(|e| format!("family {}: {e}", f.name))?;
+    let b = f.build_shown(&r, Lod::Fine).map_err(|e| format!("family {}: {e}", f.name))?;
+    // a body written whole where it has holes is worse than no file
+    if let Some(body) = b.uncut.first() {
+        return Err(format!("family {}: {body}: its holes and cuts could not be cut into the shape; no file is written", f.name));
+    }
     let mut out = vec![];
     for (k, p) in b.parts.iter().enumerate() {
         if p.void || !p.visible {
