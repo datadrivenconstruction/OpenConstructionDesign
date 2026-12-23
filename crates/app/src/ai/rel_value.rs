@@ -134,6 +134,14 @@ fn open_runs(m: &Model, torn: &[Torn]) -> Result<Vec<Open>, ddc_model::Error> {
         .collect())
 }
 
+/// Refuses when a run the plan noted is still larger than its connector.
+pub(super) fn refuse_misfit(m: &Model, torn: &[Torn]) -> Result<(), ddc_model::Error> {
+    match open_runs(m, torn)?.into_iter().find_map(|o| o.misfit) {
+        Some(refusal) => Err(ddc_model::Error::Invalid(refusal)),
+        None => Ok(()),
+    }
+}
+
 /// The runs the plan leaves unconnected, as a tool answers them.
 pub fn torn_answer(m: &Model, torn: &[Torn]) -> Vec<serde_json::Value> {
     let open = open_runs(m, torn).unwrap_or_default();

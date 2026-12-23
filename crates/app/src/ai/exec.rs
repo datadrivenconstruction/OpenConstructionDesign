@@ -783,7 +783,10 @@ fn run_stamped(
     let _s = ddc_model::perf::span("apply.steps");
     // the draft held these runs too (`plan::compile_one`); the Apply must move the same rows
     let held = super::storey_lock::before(m, None)?.runs();
-    ddc_model::with_deferred_follow(|| ddc_model::with_held_runs(held, || run_steps(m, steps, src))).0
+    let (r, torn) = ddc_model::with_deferred_follow(|| ddc_model::with_held_runs(held, || run_steps(m, steps, src)));
+    r?;
+    // no card stands before a tool, a batch or a changed model: the error takes the step back
+    super::rel_value::refuse_misfit(m, &torn)
 }
 
 fn run_steps(m: &mut Model, steps: &[ModelStep], src: Option<&ddc_model::ValueSrc>) -> Result<(), Error> {
@@ -1129,6 +1132,31 @@ mod tests {
         assert_eq!(ed.model.op_top().unwrap(), top + 1, "the nine are one step");
         ed.undo();
         assert_eq!(walls(&ed), 0, "one undo takes the whole turn back");
+    }
+
+    /// Without a card (`ddc tool`, batch) Apply itself refuses a run left too large.
+    #[test]
+    fn a_run_left_too_large_for_its_connector_fails_the_apply() {
+        use ddc_model::{CompSpec, DeviceSpec, PipeMaterial::Steel, RunSpec, TypeKind, TypeRef};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (l, m) = (ed.level, &mut ed.model);
+        let cw = m.add_mep_system("CW", ddc_geom::mep::SystemKind::ColdWater).unwrap();
+        m.add_mep_run(&RunSpec::pipe(cw, l, Steel, 200, vec![(0.0, 0.0, 3.0), (10.0, 0.0, 3.0)]).unwrap()).unwrap();
+        let mut place = CompSpec::at(l, 0, 5.0, 0.0);
+        place.at.2 = 2.92;
+        let device = DeviceSpec { family: "Linear Valve".into(), ty: "DN200".into(), place, system: None, flow: None };
+        let valve = m.mep_place(&device).unwrap().comp;
+        m.add_mep_run(&RunSpec::pipe(cw, l, Steel, 25, vec![(4.7, 0.0, 3.0), (4.7, 3.0, 3.0)]).unwrap()).unwrap();
+        let ty = m.component(valve).unwrap().ctype;
+        let family: i64 = m.sql().query_row("SELECT family FROM comp_type WHERE id=?1", [ty], |r| r.get(0)).unwrap();
+        let small = m.comp_type_id(family, "DN100").unwrap().unwrap();
+        let (top, pushes) = (ed.model.op_top().unwrap(), ed.pushes);
+        let step = ModelStep::Retype { table: "component", ids: vec![valve], ty: TypeRef::new(TypeKind::Comp, small) };
+        let p = plan(&ed, vec![step]);
+        let e = format!("{:?}", apply(&mut ed, &p).unwrap_err());
+        assert!(e.contains("\u{d8}200 \u{2192} \u{d8}100 mm"), "{e}");
+        assert_eq!(ed.model.component(valve).unwrap().ctype, ty, "rolled back whole");
+        assert_eq!((ed.model.op_top().unwrap(), ed.pushes), (top, pushes), "no undo step");
     }
 
     #[test]

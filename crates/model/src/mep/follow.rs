@@ -881,11 +881,7 @@ impl Model {
             match self.fit_end(id, &a) {
                 Err(Error::Cancelled) => return Err(Error::Cancelled),
                 // a later step of the plan may replace the run: judged at its end
-                Err(e) if deferred() => {
-                    let why = match e {
-                        Error::Invalid(key) => key,
-                        e => e.to_string(),
-                    };
+                Err(Error::Invalid(why)) if deferred() => {
                     let misfit = Some((a.name.clone(), why));
                     defer(Torn { run: Some(id), comp: a.comp, at: a.at, domain: a.domain, gone: false, misfit });
                 }
