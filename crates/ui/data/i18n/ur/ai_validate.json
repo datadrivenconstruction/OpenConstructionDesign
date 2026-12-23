@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "بازش دیوار میں فٹ نہیں ہوتی: {0}",
  "ai.issue.opening_overlap": "بازش {0} سے ٹکراتی ہے",
  "ai.issue.wall_warning": "دیوار: {0}",
+ "ai.issue.loose_end": "{0}: ایک سرا اب کسی چیز پر ٹکا نہیں",
+ "ai.issue.not_followed": "{0} منتقل کی گئی گرڈ لائن پر تھا اور ساتھ نہیں گیا",
  "ai.issue.cut_warning": "کٹ: {0}",
  "ai.issue.room_open": "کمرہ بند نہیں ہے",
  "ai.issue.material_unknown": "پروجیکٹ میں \"{0}\" نامی کوئی مواد نہیں: لاگو کرنے سے ڈیفالٹ خصوصیات کے ساتھ نیا بنے گا",

@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Проём не помещается в стену: {0}",
  "ai.issue.opening_overlap": "Проём накладывается на проём {0}",
  "ai.issue.wall_warning": "Стена: {0}",
+ "ai.issue.loose_end": "{0}: один конец больше ни на что не опирается",
+ "ai.issue.not_followed": "{0}: стоял на перемещённой оси и не переместился вместе с ней",
  "ai.issue.cut_warning": "Вырез: {0}",
  "ai.issue.room_open": "Помещение не замкнуто",
  "ai.issue.material_unknown": "В проекте нет материала «{0}»: при применении появится новый со свойствами по умолчанию",

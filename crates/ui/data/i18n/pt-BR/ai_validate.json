@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "A abertura não cabe na parede: {0}",
  "ai.issue.opening_overlap": "A abertura sobrepõe a abertura {0}",
  "ai.issue.wall_warning": "Parede: {0}",
+ "ai.issue.loose_end": "{0}: uma extremidade já não se apoia em nada",
+ "ai.issue.not_followed": "{0} estava no eixo movido e não o acompanhou",
  "ai.issue.cut_warning": "Corte: {0}",
  "ai.issue.room_open": "O ambiente não está fechado",
  "ai.issue.material_unknown": "Não há material chamado \"{0}\" no projeto: Aplicar adicionará um novo com propriedades padrão",

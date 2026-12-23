@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "הפתח לא נכנס לתוך הקיר: {0}",
  "ai.issue.opening_overlap": "הפתח חופף לפתח {0}",
  "ai.issue.wall_warning": "קיר: {0}",
+ "ai.issue.loose_end": "{0}: קצה אחד כבר לא נשען על דבר",
+ "ai.issue.not_followed": "{0} עמד על הציר שהוזז ולא זז איתו",
  "ai.issue.cut_warning": "חיתוך: {0}",
  "ai.issue.room_open": "החדר לא סגור",
  "ai.issue.material_unknown": "אין חומר בשם “{0}” בפרויקט: החלה תוסיף חדש עם מאפיינים ברירת מחדל",
