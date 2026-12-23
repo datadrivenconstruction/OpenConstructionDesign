@@ -3,7 +3,27 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.2
+
+### Materials and calculation
+- The material card takes stiffness, Poisson's ratio and yield strength with their source, and names the values the frame calculation works with, each marked as typical or own. Typical values have to be checked for the real product.
+- **The frame calculation can give other results when it is run again:** a Poisson's ratio given without a stiffness was ignored and now sets the shear modulus. Timber with its own stiffness keeps the typical ratio of shear modulus to stiffness of its class; before, it got the formula for isotropic materials, about six times too stiff in shear.
+- Changing stiffness or Poisson's ratio in the card drops a shear modulus stored on its own, because it belonged to the old values. Undo brings it back.
+- A density that is not set no longer passes silently: the card, the result window, the report and the IFC file say that own weight is not counted.
+- **Check older modal results:** before 2.1.1 the modal analysis counted a member material without a density as weightless and did not say so. The mass was too small, so the periods were too short and the base shear as a rule too low: such results were too favourable. Set the density and run the analysis again.
+- Aluminium now has a typical density of 2700 kg/m³, marked as typical like the one of steel or concrete; the card asks to confirm it. Weights and masses of projects with aluminium change where the material has no entry of its own in the project. A density you entered, or left empty in an existing material, stays as it is.
+- A stored result is never recalculated by itself. When the material values are different now, or the result was stored without them, the window, the report and the IFC file say so.
+
 ## 2.1.1
+
+### Structure
+
+- Correction to 2.1.0: modal analysis counted only the mass of the members (columns, beams and braces). Slabs and permanent loads were missing, so periods were too short and base shear too small. The own weight of all slab layers and the permanent load cases are now counted, each once. Modal results made before are marked as out of date in the window, the report, the IFC file and the assistant's answers: run the analysis again and have the result checked by an engineer.
+- Variable loads and walls are not in the mass. Every result says so and gives the tonnes of slabs and loads that do not rest on the frame.
+- The weight of a layered slab is the sum of its layers. Before, the density of the thickest layer was used for the whole thickness, in the static calculation too, as long as the frame calculation has existed.
+- A slab without edge beams now rests on the columns under it, each with the area nearest to it. The same holds for the part of a slab beside an edge beam that is too short. Before, such loads were lost in the frame calculation without a warning, or only with a line in the list of warnings. The frame does not calculate the slab itself, nor punching. No released version had a place to enter load cases, so projects made with the app hold no static results to run again.
+- A slab with a full edge beam or wall still goes to that edge, even when other columns stand under it. Those columns get too little load, so the result is marked as one to check and names the slab.
+- A slab or load that finds no support marks the result as one to check, with the tonnes that are missing. Materials without a density are named with the result.
 
 ### Walls
 

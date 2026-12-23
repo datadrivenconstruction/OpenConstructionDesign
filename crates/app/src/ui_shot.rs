@@ -79,6 +79,8 @@
 //!   nav pro|game|classic|first|changed   the mouse scheme; `first`: the first-start card, `changed`: the note for old users
 //!   hide-cats A B    these categories hidden in 3D (window door other ...); none: all shown
 //!   sky PRESET|off    daylight of the realistic 3D style: morning, noon, evening, overcast
+//!   material-card [NAME]  the materials window on that card (the frame's first material), at its values for calculations
+//!   material-values [NAME] {JSON}   values given for a material (all of the frame without NAME)
 //!   scene NAME        an acceptance scene (`shot_scenes`: tower, complib, all3d...) built in the editor
 //!   seq DIR           numbered frames f00000.png... go to DIR (ai-wait, shots, drag ... 1)
 //!   shots N [EXTRA]   N frames into the sequence      ai-wait [MAXSEC [EVERYSEC]]  until the assistant settles
@@ -125,6 +127,8 @@ const ACTIONS: &[&str] = &[
     "country-values",
     "room-loads",
     "modes-still",
+    "material-card",
+    "material-values",
     "drawing-set",
     "set-pdf",
     "sched-dump",
@@ -975,6 +979,34 @@ pub fn run(
                     });
                 }
             }
+            // the materials window on the card of NAME (the frame's first material without it), at
+            // its values for calculations
+            "material-card" => {
+                let first = || app.ed.model.frame_materials().ok()?.into_keys().next();
+                let name = Some(s.arg.trim().to_string()).filter(|n| !n.is_empty()).or_else(first);
+                if !name.is_some_and(|n| crate::view_gfx_ui::materials_win::open_at_values(&app.ed, &n)) {
+                    return Err(err("material-card [NAME of the project]"));
+                }
+            }
+            // values given for every material of the frame, or for NAME: `material-values [NAME] {JSON}`
+            "material-values" => {
+                let at = s.arg.find('{').ok_or_else(|| err("material-values [NAME] {JSON}"))?;
+                let e = |x: ddc_model::Error| err(&x.to_string());
+                let v = serde_json::from_str(&s.arg[at..]).map_err(|x| err(&x.to_string()))?;
+                let set = ddc_model::material_values_from_json(&v).map_err(e)?;
+                let names: Vec<String> = match s.arg[..at].trim() {
+                    "" => app.ed.model.frame_materials().map_err(e)?.into_keys().collect(),
+                    n => vec![n.to_string()],
+                };
+                if names.is_empty() {
+                    return Err(err("the frame has no material"));
+                }
+                app.ed
+                    .run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
+                        names.iter().try_for_each(|n| m.set_material_values(n, &set))
+                    })))
+                    .map_err(e)?;
+            }
             // the mode shape shown still at its extreme with amplitude A metres: `modes-still A`
             "modes-still" => {
                 let amp: f64 = s.arg.trim().parse().map_err(|_| err("modes-still AMPLITUDE_M"))?;
@@ -1350,6 +1382,16 @@ shot a.png").is_ok());
             .unwrap_err()
             .contains("unknown step jump"));
         assert!(parse("size 800x500").is_err());
+    }
+
+    #[test]
+    fn the_material_scripts_parse() {
+        for t in [
+            include_str!("../../../tests/shots/material-values/card.txt"),
+            include_str!("../../../tests/shots/material-values/outdated.txt"),
+        ] {
+            assert!(parse(t).unwrap().iter().any(|x| x.verb == "material-values" && x.arg.contains('{')));
+        }
     }
 
     #[test]

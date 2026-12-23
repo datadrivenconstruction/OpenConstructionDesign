@@ -144,6 +144,7 @@ mod boundary_link;
 pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
+mod calc_weight;
 mod changes;
 pub mod checks;
 mod clip;
@@ -211,9 +212,15 @@ pub mod mat_mech;
 mod material_texture;
 pub mod material_look;
 pub mod material_hatch;
+mod calc_outdated;
+pub use calc_outdated::{FrameMaterial, RunValues};
 mod material_rate;
+mod material_values;
 mod material_surface;
 pub use material_rate::{MaterialRate, RATE_UNITS};
+pub use material_values::{
+    check_material_values, material_values_from_json, material_values_to_json, MatKey, MatSet, MatValue,
+};
 pub use material_surface::{MaterialSurface, IOR_MAX, IOR_MIN};
 #[cfg(test)]
 mod material_look_tests;
@@ -446,6 +453,7 @@ pub use topics::{
     SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
 };
 pub use ai_audit::{set_audit_scrubber, AuditEntry, CHAT_ROWS};
+pub use calc_weight::{RunNote, SlabWeight};
 pub use calc_store::{
     check_load, check_override, check_src, key_kind, AnOverride, CalcRun, Load, LoadCase,
     LoadCombo, MatMech, CALC_KEEP_UNPINNED, CALC_TABLES, COMBO_STATES, LOAD_CATEGORIES,
@@ -590,7 +598,7 @@ pub use integrity::Issue;
 pub use mass::{join_priority, FaceClass, Form, MassFace, MassHost, MassMeasure, MassRow, MassSpec, PushGoal};
 pub use mass::{BoolLink, BoolRequest, VoidRequest};
 pub use materials::{
-    is_lib_hatch, material_default_hatch, material_defaults, Material, MaterialSpec,
+    is_lib_hatch, material_default_hatch, material_defaults, typical_density_class, Material, MaterialSpec,
     BUILTIN_MATERIALS, LIB_HATCH_PREFIX, MATERIAL_HATCHES,
 };
 pub use material_texture::{

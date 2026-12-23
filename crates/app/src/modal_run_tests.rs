@@ -17,9 +17,9 @@ fn case(name: &str, category: &str, self_weight: bool) -> LoadCase {
 }
 
 #[test]
-fn modal_mass_takes_permanent_cases_without_the_self_weight_twice() {
+fn modal_mass_takes_every_permanent_case() {
     let cs = [case("G", "permanent", true), case("G2", "permanent", false), case("Q", "imposed_office", false)];
-    assert_eq!(mass_cases(&cs), vec![("G2".to_string(), 1.0)]);
+    assert_eq!(mass_cases(&cs), vec![("G".to_string(), 1.0), ("G2".to_string(), 1.0)]);
     assert!(mass_cases(&[]).is_empty());
 }
 
@@ -162,4 +162,47 @@ fn modal_run_carried_to_another_copy_is_stored_once_and_reused_there() {
     assert_eq!(other.calc_runs().expect("runs").len(), 1);
     let h = ensure(&other).unwrap_or_else(|e| panic!("refused: {e:?}"));
     assert!(!h.fresh && h.id == id, "the copy shows the carried run without solving");
+}
+
+#[test]
+fn modal_run_after_a_material_value_was_taken_back_shows_the_current_values_again() {
+    let mut m = sample();
+    footings(&mut m);
+    let a = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    let name = m.frame_materials().expect("materials").into_keys().next().expect("a material");
+    let e = m.frame_material(&name).expect("values").expect("known")[0];
+    let set = ddc_model::MatSet { key: ddc_model::MatKey::E, si: Some(e * 0.8), source: String::new() };
+    let outdated = |m: &Model| m.review_items().expect("items").iter().find(|i| i.kind == "structural").expect("run").values != ddc_model::RunValues::Same;
+    assert!(!outdated(&m));
+    m.set_material_values(&name, &[set]).expect("set");
+    assert!(outdated(&m), "marked, not calculated again by itself");
+    assert_eq!(m.calc_runs().expect("runs").len(), 1);
+    ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(!outdated(&m));
+    m.undo().expect("undo");
+    assert!(outdated(&m));
+    let c = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert_eq!(c.hash, a.hash);
+    assert!(!outdated(&m), "the newest run is the one of the values the model has now");
+}
+
+#[test]
+fn a_stored_run_without_its_mass_parts_never_answers() {
+    let mut m = sample();
+    footings(&mut m);
+    let g = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    let mut old = carry(&m, g.id).expect("carry");
+    old.row.stats["modal"].as_object_mut().expect("modal").remove("mass");
+    let mut other = sample();
+    footings(&mut other);
+    adopt(&other, &old).expect("adopt");
+    assert_eq!(other.calc_runs().expect("runs")[0].notes()[0].key, "calc.modal.old_mass");
+    let h = ensure(&other).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(h.fresh, "the old result is solved again");
+    let mut new = other.calc_run(h.id).expect("run").expect("stored");
+    new.status = "suspect".into();
+    new.stats["lost"] = 17280.0.into();
+    let line = super::done_text(&new);
+    assert!(line.contains("17.3") && !line.contains('{'), "the status line names the lost tonnes: {line}");
+    assert!(new.notes().iter().all(|n| n.key != "calc.modal.old_mass"), "{:?}", new.notes());
 }

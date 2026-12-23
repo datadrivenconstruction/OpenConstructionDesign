@@ -24,6 +24,7 @@ mod mat_mesh_ui;
 pub(crate) mod mat_swatch;
 mod mat_color_mode;
 mod mat_texture_ui;
+mod mat_values_ui;
 pub(crate) mod materials_win;
 mod rule_value;
 mod template_win;
