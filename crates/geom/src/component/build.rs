@@ -2021,7 +2021,7 @@ impl Family {
         for (g, each) in combos.iter().zip(&joins) {
             let turns = g.parts.iter().any(|p| self.solids.iter().any(|s| s.name == *p && helix_of(&s.shape).is_some()));
             // checks and the plain picture measure nothing, so they need no fine body
-            let measured = turns && (matches!(cut, Cut::Measure | Cut::Show) || (cut == Cut::Screen && lod == Lod::Fine));
+            let measured = turns && matches!(cut, Cut::Measure | Cut::Show | Cut::Screen);
             let both = g.op.map(|op| -> Result<Option<(Mb, Option<[f64; 2]>)>, FamilyError> {
                 if !measured {
                     return Ok(joined(op, each, &g.name)?.map(|m| (m, None)));
