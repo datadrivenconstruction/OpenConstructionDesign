@@ -14,6 +14,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Files saved by 2.1.1 carry a new, faster content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
 - A family is no longer called faulty because the computer is slow: its check is limited by the work of building it, not by a half-second clock.
 - The check of a drafted family runs beside the window: it shows how far it is and can be cancelled, and a runaway family is stopped in the middle of a type.
+- Cancelling while a feature-built family was drawn could leave it half built in later views until restart; a stopped step is no longer kept.
 
 ### 3D section
 - `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.

@@ -491,7 +491,12 @@ pub fn rebuild(
                             base: op_base,
                             next: tl.next_id,
                         };
-                        let o = eval(n, &vals, &ins, &env, reg, op, &mut keys, sh)?;
+                        let o = eval(n, &vals, &ins, &env, reg, op, &mut keys, sh);
+                        // a stopped step may have made a part: neither kept nor handed on
+                        if crate::cancel::requested() {
+                            return Err("cancelled".into());
+                        }
+                        let o = o?;
                         let d = digest(&o);
                         cache.put(k, (o.clone(), keys.clone(), d));
                         Ok((d, o, keys, false))

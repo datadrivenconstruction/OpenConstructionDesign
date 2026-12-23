@@ -231,6 +231,11 @@ pub fn request_text() -> String {
 
 pub trait ToolHost {
     fn call(&mut self, name: &str, args: &J, cx: &CallCx<'_>) -> ToolOutcome;
+    /// Asked before the calls of a step run. False: the host still works on something they
+    /// need, so the turn waits as for the host page and asks again when it is resumed.
+    fn prepare(&mut self, _calls: &[(String, J)]) -> bool {
+        true
+    }
     /// Model requests the last call made by itself (`family_quick`): they join the turn's
     /// journal, tokens and cost.
     fn take_side_steps(&mut self) -> Vec<SideStep> {
@@ -345,6 +350,8 @@ pub struct Conversation {
     step_started: Option<Instant>,
     /// A turn waiting for the host page's answer (browser build): `resume_turn` goes on with it.
     open: Option<OpenTurn>,
+    /// A step whose tool calls wait for the host ([`ToolHost::prepare`]).
+    held: Option<StepAcc>,
     /// Requests made before the next turn that count in it.
     side: Vec<SideStep>,
     /// Cost of the chat's own last step: what the next one will likely cost.
@@ -883,6 +890,7 @@ impl Conversation {
             journal: TaskJournal::default(),
             step_started: None,
             open: None,
+            held: None,
             side: Vec::new(),
             last_step_cost: 0.0,
             last_step_tokens: 0,
@@ -1021,6 +1029,7 @@ impl Conversation {
         self.journal = TaskJournal::new(&user);
         // a turn left waiting is over once a new one starts
         self.open = None;
+        self.held = None;
         let r = self.turn_steps(user, context_note, mode, host, ev);
         self.end_journal(&r);
         r
@@ -1256,17 +1265,22 @@ impl Conversation {
             steps += 1;
             self.hint_steps += 1;
             self.step_started = Some(Instant::now());
+            let held = self.held.take();
+            let paid = held.is_some();
             let mut shrinks = 0u32;
-            let attempt = loop {
-                let r = self.stream_with_retries(&tools, deadline, ev);
-                if matches!(r, Err(ProviderError::ContextTooLong))
-                    && shrinks < MAX_SHRINKS
-                    && self.shrink(&mut turn_start)
-                {
-                    shrinks += 1;
-                    continue;
-                }
-                break r;
+            let attempt = match held {
+                Some(step) => Ok(step),
+                None => loop {
+                    let r = self.stream_with_retries(&tools, deadline, ev);
+                    if matches!(r, Err(ProviderError::ContextTooLong))
+                        && shrinks < MAX_SHRINKS
+                        && self.shrink(&mut turn_start)
+                    {
+                        shrinks += 1;
+                        continue;
+                    }
+                    break r;
+                },
             };
             let step = match attempt {
                 Ok(s) => s,
@@ -1324,7 +1338,33 @@ impl Conversation {
                 }
                 return Ok(stop.end());
             }
-            self.account(&step, &mut turn, ev);
+            if !paid {
+                self.account(&step, &mut turn, ev);
+            }
+            let asked: Vec<(String, J)> =
+                step.calls.iter().filter_map(|c| parse_args(&c.args).ok().map(|a| (c.name.clone(), a))).collect();
+            if !asked.is_empty() && !host.prepare(&asked) {
+                self.held = Some(step);
+                self.hint_steps -= 1;
+                self.open = Some(OpenTurn {
+                    mode,
+                    deadline,
+                    tools,
+                    tools_tokens,
+                    turn_start,
+                    turn,
+                    steps: steps - 1,
+                    tool_calls,
+                    empty_replies,
+                    cut_replies,
+                    repeats,
+                    stopped_calls,
+                    changed,
+                    self_checks,
+                    checking,
+                });
+                return Err(ProviderError::Network(crate::host_bridge::PENDING.into()));
+            }
 
             let StepAcc {
                 text,
