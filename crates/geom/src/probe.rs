@@ -10,3 +10,5 @@ pub static ROOF: AtomicUsize = AtomicUsize::new(0);
 pub static NO_EAST: AtomicBool = AtomicBool::new(false);
 /// Ring and skeleton faces of every plate skeleton built.
 pub static FACES: Mutex<Vec<(Vec<(f64, f64)>, Vec<Vec<(f64, f64)>>)>> = Mutex::new(Vec::new());
+/// Every skeleton that failed: roof engine, ring, error.
+pub static FAILS: Mutex<Vec<(usize, Vec<(f64, f64)>, String)>> = Mutex::new(Vec::new());

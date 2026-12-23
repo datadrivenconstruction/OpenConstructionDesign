@@ -91,6 +91,9 @@ fn probe_red211() {
         seen.push((take(), rooms));
     }
     ROOF.store(0, SeqCst);
+    for f in std::mem::take(&mut *ddc_geom::probe::FAILS.lock().unwrap()) {
+        let _ = writeln!(o, "[fail] roof {} {} ring {:?}", f.0, f.2, f.1);
+    }
     let (a, b2) = (&seen[0], &seen[3]);
     let _ = writeln!(o, "[ties] skeletons built: old {} new {}", a.0.len(), b2.0.len());
     let mut shown = 0;

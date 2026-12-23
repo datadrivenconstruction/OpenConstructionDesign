@@ -268,6 +268,10 @@ fn skeleton_faces(ring: &[P]) -> Result<Vec<Vec<P>>, String> {
         3 => built!(roof_probe_c),
         _ => built!(roof),
     };
+    if let Err(e) = &built {
+        let k = ddc_geom::probe::ROOF.load(std::sync::atomic::Ordering::SeqCst);
+        ddc_geom::probe::FAILS.lock().unwrap().push((k, ring.to_vec(), e.clone()));
+    }
     let roof = built.map_err(|e| format!("the plate's skeleton failed: {e}"))?;
     let n = ring.len();
     let mut faces: Vec<Vec<P>> = vec![vec![]; n];
@@ -282,10 +286,12 @@ fn skeleton_faces(ring: &[P]) -> Result<Vec<Vec<P>>, String> {
         if i < n && faces[i].is_empty() {
             faces[i] = pts;
         } else if i < n {
+            ddc_geom::probe::FAILS.lock().unwrap().push((9, ring.to_vec(), format!("edge {i} has two skeleton faces")));
             return Err(format!("edge {i} has two skeleton faces"));
         }
     }
     if let Some(i) = faces.iter().position(Vec::is_empty) {
+        ddc_geom::probe::FAILS.lock().unwrap().push((9, ring.to_vec(), format!("edge {i} has no skeleton face")));
         return Err(format!("edge {i} has no skeleton face"));
     }
     ddc_geom::probe::FACES.lock().unwrap().push((ring.to_vec(), faces.clone()));
