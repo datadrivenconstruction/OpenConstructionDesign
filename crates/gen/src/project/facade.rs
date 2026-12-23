@@ -148,7 +148,7 @@ pub(super) fn add_window(l: &mut GLayout, wi: usize, (lo, hi): (f64, f64), width
 /// the fit-out keeps it) is clear of the `tall` bodies already standing; else in the middle.
 pub(super) fn relight(l: &mut GLayout, ri: usize, h: f64, tall: &[[f64; 4]]) -> bool {
     let mut cand: Vec<Bay> = bays(l).into_iter().filter(|b| b.room == Some(ri) && !b.door).collect();
-    cand.sort_by(|a, b| (b.hi - b.lo).total_cmp(&(a.hi - a.lo)));
+    cand.sort_by_key(|b| std::cmp::Reverse(super::footprint::grain(b.hi - b.lo)));
     let height = (h - 1.2).clamp(0.9, 1.5);
     for b in &cand {
         let w = 1.5f64.min(b.hi - b.lo - 2.0 * BAY_MARGIN);
@@ -158,7 +158,7 @@ pub(super) fn relight(l: &mut GLayout, ri: usize, h: f64, tall: &[[f64; 4]]) -> 
         let (first, last) = (b.lo + BAY_MARGIN, b.hi - BAY_MARGIN - w);
         let mid = (first + last) / 2.0;
         let mut at_: Vec<f64> = (0..=((last - first) / 0.05).floor() as usize).map(|i| first + i as f64 * 0.05).chain([mid]).collect();
-        at_.sort_by(|x, y| (x - mid).abs().total_cmp(&(y - mid).abs()));
+        at_.sort_by_key(|x| super::footprint::grain((x - mid).abs()));
         for a in at_ {
             if !before_tall(l, b, a, w, tall) && add_window(l, b.wall, (a - BAY_MARGIN, a + w + BAY_MARGIN), w, SILL, height) {
                 return true;
