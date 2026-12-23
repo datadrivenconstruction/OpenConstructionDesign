@@ -3554,3 +3554,7 @@ mod dim_tests;
 #[cfg(test)]
 #[path = "plan_view_nav_tests.rs"]
 mod nav_tests;
+
+#[cfg(test)]
+#[path = "plan_body_drag_tests.rs"]
+mod body_drag_tests;
