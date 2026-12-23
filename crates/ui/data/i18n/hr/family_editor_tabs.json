@@ -163,6 +163,8 @@
  "fe.host.face": "Vezano uz plohu",
  "fe.drag.determined": "Ravnina {name} određena je ograničenjima i ne može se pomaknuti: {list}",
  "fe.drag.planes": "referentne ravnine",
+ "fe.drag.hint": "Povucite za promjenu {name} ili upišite broj; strelice u koracima, Esc vraća",
+ "fe.drag.stop": "{name} staje na {value}: granica ove obitelji",
  "fe.nested_updated": "Ugrađene kopije ažurirane u {n} obitelji.",
  "fe.csv.warning": "Upozorenje: {msg}",
  "fe.nest.update": "Ažuriraj iz projekta",

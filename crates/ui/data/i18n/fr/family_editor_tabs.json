@@ -163,6 +163,8 @@
  "fe.host.face": "Hébergée par face",
  "fe.drag.determined": "Le plan {name} est déterminé par des contraintes et ne peut pas bouger : {list}",
  "fe.drag.planes": "plans de référence",
+ "fe.drag.hint": "Glissez pour modifier {name} ou tapez un nombre ; flèches par pas, Échap annule",
+ "fe.drag.stop": "{name} s’arrête à {value} : limite de cette famille",
  "fe.nested_updated": "Copies imbriquées mises à jour dans {n} familles.",
  "fe.csv.warning": "Avertissement : {msg}",
  "fe.nest.update": "Mettre à jour depuis le projet",

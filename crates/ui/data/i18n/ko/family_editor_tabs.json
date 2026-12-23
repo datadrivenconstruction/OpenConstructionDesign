@@ -163,6 +163,8 @@
  "fe.host.face": "면 호스트",
  "fe.drag.determined": "평면 {name}은(는) 제약으로 고정되어 이동할 수 없습니다: {list}",
  "fe.drag.planes": "참조 평면",
+ "fe.drag.hint": "끌어서 {name} 변경 또는 숫자 입력, 화살표 키로 단계 조정, Esc로 되돌리기",
+ "fe.drag.stop": "{name}은(는) {value}에서 멈춥니다: 이 패밀리의 한계",
  "fe.nested_updated": "{n}개 패밀리의 내장 복사본을 갱신했습니다.",
  "fe.csv.warning": "경고: {msg}",
  "fe.nest.update": "프로젝트에서 갱신",

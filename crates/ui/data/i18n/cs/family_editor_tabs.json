@@ -163,6 +163,8 @@
  "fe.host.face": "Hostitel: plocha",
  "fe.drag.determined": "Rovina {name} je určena omezeními a nelze ji posunout: {list}",
  "fe.drag.planes": "referenční roviny",
+ "fe.drag.hint": "Tažením změníte {name}, nebo napište číslo; šipky po krocích, Esc vrací",
+ "fe.drag.stop": "{name} se zastaví na {value}: mez této rodiny",
  "fe.nested_updated": "Vnořené kopie aktualizovány v {n} rodinách.",
  "fe.csv.warning": "Upozornění: {msg}",
  "fe.nest.update": "Aktualizovat z projektu",

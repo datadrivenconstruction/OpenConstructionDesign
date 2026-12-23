@@ -163,6 +163,8 @@
  "fe.host.face": "面ホスト",
  "fe.drag.determined": "平面 {name} は拘束によって決まっているため移動できません: {list}",
  "fe.drag.planes": "参照面",
+ "fe.drag.hint": "ドラッグで{name}を変更、または数値を入力。矢印キーで刻み、Escで戻る",
+ "fe.drag.stop": "{name}は{value}で止まります: このファミリの限界",
  "fe.nested_updated": "{n} 件のファミリで埋め込みコピーを更新しました。",
  "fe.csv.warning": "警告: {msg}",
  "fe.nest.update": "プロジェクトから更新",

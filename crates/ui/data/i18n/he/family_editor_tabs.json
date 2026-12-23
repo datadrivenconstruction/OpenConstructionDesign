@@ -163,6 +163,8 @@
  "fe.host.face": "מאורחת על פאה",
  "fe.drag.determined": "מישור {name} נקבע על ידי אילוצים ואינו יכול לזוז: {list}",
  "fe.drag.planes": "מישורי ייחוס",
+ "fe.drag.hint": "גררו לשינוי {name} או הקלידו מספר; מקשי החצים בצעדים, Esc מחזיר",
+ "fe.drag.stop": "{name} נעצר ב-{value}: הגבול של משפחה זו",
  "fe.nested_updated": "עותקים מוטמעים עודכנו ב-{n} משפחות.",
  "fe.csv.warning": "אזהרה: {msg}",
  "fe.nest.update": "עדכון מהפרויקט",

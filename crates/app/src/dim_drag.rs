@@ -1,0 +1,366 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Dimension arrows on a 3D shape, shared by the family editor and the model view. Drag (mouse
+//! or finger), type the number while dragging, or Tab to an arrow and use the arrow keys or
+//! digits; Esc returns. The caller writes the released value as one undo step.
+
+use std::sync::Arc;
+
+use ddc_geom::component::drag::{self, Handle, Job, Live, Stop};
+use ddc_geom::component::{Built, Family, Lod, Value};
+use ddc_geom::{v3, V3};
+use egui::{Color32, Event, FontId, Key, Modifiers, Pos2, Rect, Sense, Stroke, Vec2};
+
+use crate::units::{format_length, parse_edit_length, unit_label, Units};
+
+/// Screen point and depth (larger is farther) of a point in family coordinates.
+pub type Project<'a> = dyn Fn(V3) -> Option<(Pos2, f32)> + 'a;
+
+/// Half the side of the square that takes a finger.
+const TOUCH: f32 = 22.0;
+
+struct Active {
+    index: usize,
+    start: f64,
+    value: f64,
+    typed: String,
+    pointer: bool,
+    /// Where the pointer drag began.
+    from: Pos2,
+    stop: Option<Stop>,
+}
+
+#[derive(Default)]
+pub struct DimDrag {
+    key: String,
+    family: Option<Arc<Family>>,
+    types: Vec<(String, Value)>,
+    inst: Vec<(String, Value)>,
+    live: Live,
+    handles: Vec<Handle>,
+    /// The last shape that built.
+    shape: Option<Built>,
+    /// What does not hold at the value asked for: a broken rule or a body that cannot be built.
+    broken: Option<String>,
+    active: Option<Active>,
+    hits: Vec<Rect>,
+}
+
+impl DimDrag {
+    /// Follows the family and values shown; `key` changes when they do.
+    pub fn follow(&mut self, key: &str, family: impl FnOnce() -> Option<(Family, Vec<(String, Value)>, Vec<(String, Value)>)>) {
+        if self.key == key {
+            return;
+        }
+        let kept = self.shape.take();
+        *self = DimDrag { key: key.to_string(), shape: kept, ..Default::default() };
+        let Some((f, types, inst)) = family() else {
+            self.shape = None;
+            return;
+        };
+        self.family = Some(Arc::new(f));
+        self.types = types;
+        self.inst = inst;
+        if let Some(job) = self.job(None, Lod::Medium) {
+            self.live.ask_handles(job);
+        }
+    }
+
+    /// A drag held at `value` metres, for pictures (`dim-demo`).
+    fn hold(&mut self, name: &str, value: f64) -> Result<(), String> {
+        let index = self.handles.iter().position(|h| h.param == name).ok_or_else(|| format!("no arrow of {name} yet"))?;
+        let start = self.handles[index].value;
+        self.active = Some(Active { index, start, value: start, typed: String::new(), pointer: false, from: Pos2::ZERO, stop: None });
+        self.set(index, value);
+        Ok(())
+    }
+
+    pub fn shape(&self) -> Option<&Built> {
+        self.shape.as_ref()
+    }
+
+    pub fn dragging(&self) -> bool {
+        self.active.is_some()
+    }
+
+    /// Whether `p` is on an arrow of the last frame, so the view must not take the press.
+    pub fn over(&self, p: Pos2) -> bool {
+        self.active.is_some() || self.hits.iter().any(|r| r.contains(p))
+    }
+
+    fn job(&self, change: Option<(&str, f64)>, lod: Lod) -> Option<Job> {
+        let family = self.family.clone()?;
+        let (types, inst) = match change {
+            Some((name, v)) => drag::changed(&family, &self.types, &self.inst, name, v),
+            None => (self.types.clone(), self.inst.clone()),
+        };
+        Some(Job { family, types, inst, lod })
+    }
+
+    fn set(&mut self, index: usize, raw: f64) {
+        let (Some(f), Some(h)) = (self.family.as_deref(), self.handles.get(index)) else { return };
+        let (value, stop) = drag::settle(f, &h.param, raw);
+        let name = h.param.clone();
+        let Some(a) = self.active.as_mut() else { return };
+        a.stop = stop;
+        if value != a.value {
+            a.value = value;
+            if let Some(job) = self.job(Some((&name, value)), Lod::Coarse) {
+                self.live.ask(job);
+            }
+        }
+    }
+
+    fn back(&mut self) {
+        self.active = None;
+        self.broken = None;
+        if let Some(job) = self.job(None, Lod::Medium) {
+            self.live.ask(job);
+        }
+    }
+
+    /// Ends the change: the parameter and value to write, when it differs and builds.
+    fn release(&mut self) -> Option<(String, f64)> {
+        let a = self.active.take()?;
+        let name = self.handles.get(a.index)?.param.clone();
+        // an older value's trouble says nothing about one not built yet
+        if a.value == a.start || (self.broken.is_some() && !self.live.busy()) {
+            self.back();
+            return None;
+        }
+        Some((name, a.value))
+    }
+
+    fn take_result(&mut self) {
+        if let Some(done) = self.live.poll() {
+            match done.built {
+                Ok(b) => {
+                    self.shape = Some(b);
+                    self.broken = None;
+                }
+                Err(e) => self.broken = Some(e),
+            }
+            if let Some(h) = done.handles {
+                self.handles = h;
+            }
+        }
+    }
+
+    /// Draws the arrows and answers them; `Some` is the value to write.
+    pub fn show(&mut self, ui: &mut egui::Ui, id: egui::Id, clip: Rect, project: &Project<'_>, units: Units) -> Option<(String, f64)> {
+        self.take_result();
+        if self.live.busy() {
+            ui.ctx().request_repaint();
+        }
+        let th = ddc_ui::theme::of(ui.ctx());
+        let step = drag::step_of(units == Units::Imperial);
+        let length = |v: f64| format!("{} {}", format_length(v, units), unit_label(units));
+        let painter = ui.painter_at(clip);
+        let font = FontId::proportional(ddc_ui::theme::type_size::CAPTION);
+        let mut out = None;
+        self.hits.clear();
+        for i in 0..self.handles.len() {
+            let h = self.handles[i].clone();
+            let mine = self.active.as_ref().filter(|a| a.index == i);
+            let value = mine.map_or(h.value, |a| a.value);
+            let mut tip = h.moving;
+            let moved = (value - h.value) * h.speed;
+            let unit = [v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0)][h.axis];
+            tip = v3(tip.x + unit.x * moved, tip.y + unit.y * moved, tip.z + unit.z * moved);
+            let (Some(a), Some(b)) = (project(h.fixed), project(tip)) else { continue };
+            let (a, b) = (a.0, b.0);
+            let hit = Rect::from_center_size(b, Vec2::splat(2.0 * TOUCH));
+            if !clip.intersects(hit) {
+                continue;
+            }
+            self.hits.push(hit);
+            let resp = ui.interact(hit, id.with(("dim", &h.param)), Sense::click_and_drag());
+            let resp = resp.on_hover_text(crate::tr("fe.drag.hint", &[("name", &h.param)]));
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, format!("{} {}", h.param, length(value))));
+            if resp.clicked() || resp.drag_started() {
+                resp.request_focus();
+            }
+            // pixels of one metre along the axis
+            let along = match (project(h.moving), project(v3(h.moving.x + unit.x, h.moving.y + unit.y, h.moving.z + unit.z))) {
+                (Some(p), Some(q)) => q.0 - p.0,
+                _ => Vec2::ZERO,
+            };
+            if resp.drag_started_by(egui::PointerButton::Primary) {
+                let from = ui.input(|x| x.pointer.press_origin()).unwrap_or(b);
+                self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: true, from, stop: None });
+            }
+            let focused = resp.has_focus();
+            if focused && self.active.is_none() {
+                ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, escape: true, ..Default::default() }));
+                let presses = ui.input_mut(|x| {
+                    let up = x.count_and_consume_key(Modifiers::NONE, Key::ArrowUp) + x.count_and_consume_key(Modifiers::NONE, Key::ArrowRight);
+                    let down = x.count_and_consume_key(Modifiers::NONE, Key::ArrowDown) + x.count_and_consume_key(Modifiers::NONE, Key::ArrowLeft);
+                    up as f64 - down as f64
+                });
+                let typing = ui.input(|x| x.events.iter().any(|e| matches!(e, Event::Text(t) if t.starts_with(|c: char| c.is_ascii_digit()))));
+                if presses != 0.0 || typing {
+                    self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: false, from: b, stop: None });
+                    if presses != 0.0 {
+                        self.set(i, drag::snap(h.value, step) + presses * step);
+                        out = self.release().or(out);
+                    }
+                }
+            }
+            if self.active.as_ref().is_some_and(|a| a.index == i) {
+                let (enter, esc, text, erase) = ui.input_mut(|x| {
+                    let mut text = String::new();
+                    x.events.retain(|e| match e {
+                        Event::Text(t) => {
+                            text.push_str(t);
+                            false
+                        }
+                        _ => true,
+                    });
+                    (
+                        x.consume_key(Modifiers::NONE, Key::Enter),
+                        x.consume_key(Modifiers::NONE, Key::Escape),
+                        text,
+                        x.count_and_consume_key(Modifiers::NONE, Key::Backspace),
+                    )
+                });
+                let mut retyped = !text.is_empty() || erase > 0;
+                let mut want = None;
+                if let Some(act) = self.active.as_mut() {
+                    act.typed.push_str(&text);
+                    for _ in 0..erase {
+                        act.typed.pop();
+                    }
+                    retyped &= act.pointer || !act.typed.is_empty();
+                    if !act.typed.is_empty() {
+                        // an exact number is taken as written, not snapped
+                        want = parse_edit_length(&act.typed, units);
+                    } else if act.pointer {
+                        let metres = ui.input(|x| x.pointer.latest_pos()).filter(|_| along.length_sq() > 1.0).map(|p| (p - act.from).dot(along) / along.length_sq());
+                        want = metres.map(|m| drag::snap(act.start + m as f64 / h.speed, step));
+                        // a press that has not moved keeps the exact value
+                        if metres.is_some_and(|m| m.abs() < 1e-9) {
+                            want = Some(act.start);
+                        }
+                    }
+                }
+                if let Some(v) = want {
+                    self.set(i, v);
+                } else if retyped {
+                    ui.ctx().request_repaint();
+                }
+                let pointer = self.active.as_ref().is_some_and(|a| a.pointer);
+                if esc {
+                    self.back();
+                } else if enter || (pointer && resp.drag_stopped()) || (!pointer && resp.lost_focus()) {
+                    out = self.release().or(out);
+                }
+            }
+            let mine = self.active.as_ref().filter(|a| a.index == i);
+            let hot = mine.is_some() || resp.hovered() || focused;
+            let col = if hot { th.c("accent") } else { th.c("text.primary") };
+            arrow(&painter, a, b, Stroke::new(if hot { 2.5 } else { 1.5 }, col));
+            painter.circle_filled(b, if hot { 7.0 } else { 5.0 }, col);
+            if focused {
+                painter.circle_stroke(b, TOUCH * 0.6, Stroke::new(1.5, th.c("accent")));
+            }
+            let mut label = match mine {
+                Some(a) if !a.typed.is_empty() => format!("{} {}|", h.param, a.typed),
+                Some(a) => format!("{} {}", h.param, length(a.value)),
+                None => format!("{} {}", h.param, length(h.value)),
+            };
+            if let Some(s) = mine.and_then(|a| a.stop) {
+                label = format!("{label}\n{}", crate::tr("fe.drag.stop", &[("name", &h.param), ("value", &length(s.bound))]));
+            }
+            text_plate(&painter, clip, b + Vec2::new(10.0, -10.0), label, font.clone(), col, th.c("canvas.paper"));
+        }
+        if let Some(why) = &self.broken {
+            text_plate(&painter, clip, clip.left_top() + Vec2::new(8.0, 28.0), why.clone(), font, th.c("error"), th.c("canvas.paper"));
+        }
+        out
+    }
+}
+
+fn text_plate(p: &egui::Painter, clip: Rect, at: Pos2, text: String, font: FontId, col: Color32, back: Color32) {
+    let galley = p.layout(text, font, col, (clip.width() - 16.0).max(80.0));
+    let size = galley.size();
+    let at = Pos2::new(
+        at.x.min(clip.right() - size.x - 4.0).max(clip.left() + 4.0),
+        at.y.min(clip.bottom() - size.y - 4.0).max(clip.top() + 4.0),
+    );
+    p.rect_filled(Rect::from_min_size(at, size).expand(3.0), 3.0, back);
+    p.galley(at, galley, col);
+}
+
+fn arrow(p: &egui::Painter, a: Pos2, b: Pos2, st: Stroke) {
+    p.line_segment([a, b], st);
+    let d = (b - a).normalized() * 9.0;
+    let n = Vec2::new(-d.y, d.x) * 0.5;
+    for (tip, dir) in [(a, d), (b, -d)] {
+        p.line_segment([tip, tip + dir + n], st);
+        p.line_segment([tip, tip + dir - n], st);
+    }
+}
+
+const DEMO: &str = "family Cabinet\ncategory furniture\nparam Width length type 600mm\nparam Depth length type 400mm\nparam Height length instance 800mm\nlimit Width 300mm 1200mm\nextrude Body rect(-Width/2, 0mm, Width/2, Depth) z(100mm, Height)\nextrude LegA rect(-Width/2, 0mm, -Width/2 + 50mm, 50mm) z(0mm, 100mm)\nextrude LegB rect(Width/2 - 50mm, 0mm, Width/2, 50mm) z(0mm, 100mm)\ntype \"600\" Width=600mm\n";
+
+/// `ui-shot` step `dim-demo`: `family` opens the demo family in 3D, `model` places it and selects
+/// it, `hold family|model NAME MM` holds a drag at a value.
+pub fn demo(app: &mut crate::shell::EditorApp, arg: &str) -> Result<(), String> {
+    let w: Vec<&str> = arg.split_whitespace().collect();
+    match w.as_slice() {
+        ["family"] => crate::family_editor::open_3d(DEMO),
+        ["model"] => {
+            let m = &mut app.ed.model;
+            let family = m.load_family(DEMO).map_err(|e| e.to_string())?;
+            let ctype = m.comp_types(family).map_err(|e| e.to_string())?.first().map(|t| t.0).ok_or("no type")?;
+            let spec = ddc_model::CompSpec::at(app.ed.level, ctype, 0.0, 0.0);
+            let id = m.add_component(&spec).map_err(|e| e.to_string())?;
+            m.add_component(&ddc_model::CompSpec::at(app.ed.level, ctype, 2.0, 0.0)).map_err(|e| e.to_string())?;
+            app.ed.revision += 1;
+            app.ed.selection = vec![crate::editor::Sel::Comp(id)];
+            Ok(())
+        }
+        ["hold", whose, name, mm] => {
+            let v = mm.parse::<f64>().map_err(|e| e.to_string())? / 1000.0;
+            match *whose {
+                "family" => crate::family_editor::hold_3d(|d| d.hold(name, v)),
+                _ => app.view.e3.comp_dims.dims.hold(name, v),
+            }
+        }
+        _ => Err("dim-demo family|model|hold family|model NAME MM".into()),
+    }
+}
+
+/// The shape as flat shaded triangles, farthest first; `alpha` below 255 is a preview over a scene.
+pub fn paint_shape(p: &egui::Painter, b: &Built, project: &Project<'_>, base: Color32, alpha: u8) {
+    let light = v3(0.4, -0.5, 0.75);
+    let mut tris: Vec<(f32, [Pos2; 3], f64)> = b
+        .mesh
+        .triangles
+        .iter()
+        .filter_map(|t| {
+            let c = t.map(|i| b.mesh.positions[i as usize]);
+            let s = [project(c[0])?, project(c[1])?, project(c[2])?];
+            let (u, w) = (v3(c[1].x - c[0].x, c[1].y - c[0].y, c[1].z - c[0].z), v3(c[2].x - c[0].x, c[2].y - c[0].y, c[2].z - c[0].z));
+            let n = u.cross(w);
+            let shade = if n.len() < 1e-15 { 0.5 } else { 0.45 + 0.55 * n.normalized().dot(light).abs() };
+            Some(((s[0].1 + s[1].1 + s[2].1) / 3.0, [s[0].0, s[1].0, s[2].0], shade.min(1.0)))
+        })
+        .collect();
+    tris.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut mesh = egui::Mesh::default();
+    for (_, pts, shade) in tris {
+        let c = |x: u8| (x as f64 * shade) as u8;
+        let col = Color32::from_rgba_unmultiplied(c(base.r()), c(base.g()), c(base.b()), alpha);
+        let n = mesh.vertices.len() as u32;
+        for q in pts {
+            mesh.colored_vertex(q, col);
+        }
+        mesh.add_triangle(n, n + 1, n + 2);
+    }
+    p.add(egui::Shape::mesh(mesh));
+}
+
+#[cfg(test)]
+#[path = "dim_drag_tests.rs"]
+mod tests;

@@ -163,6 +163,8 @@
  "fe.host.face": "Ytburen",
  "fe.drag.determined": "Plan {name} är fastställd av villkor och kan inte flyttas: {list}",
  "fe.drag.planes": "referensplan",
+ "fe.drag.hint": "Dra för att ändra {name} eller skriv ett tal; piltangenter i steg, Esc återgår",
+ "fe.drag.stop": "{name} stannar vid {value}: gränsen för den här familjen",
  "fe.nested_updated": "Inbäddade kopior uppdaterade i {n} familjer.",
  "fe.csv.warning": "Varning: {msg}",
  "fe.nest.update": "Uppdatera från projektet",

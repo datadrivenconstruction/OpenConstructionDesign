@@ -163,6 +163,8 @@
  "fe.host.face": "Yüzeye bağlı",
  "fe.drag.determined": "{name} düzlemi kısıtlarla belirlenmiş ve taşınamaz: {list}",
  "fe.drag.planes": "referans düzlemleri",
+ "fe.drag.hint": "{name} değerini değiştirmek için sürükleyin veya sayı yazın; ok tuşları adımlar, Esc geri alır",
+ "fe.drag.stop": "{name} {value} değerinde durur: bu ailenin sınırı",
  "fe.nested_updated": "Gömülü kopyalar {n} ailede güncellendi.",
  "fe.csv.warning": "Uyarı: {msg}",
  "fe.nest.update": "Projeden güncelle",

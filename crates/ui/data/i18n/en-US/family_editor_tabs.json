@@ -163,6 +163,8 @@
  "fe.host.face": "Face-hosted",
  "fe.drag.determined": "Plane {name} is determined by constraints and cannot move: {list}",
  "fe.drag.planes": "reference planes",
+ "fe.drag.hint": "Drag to change {name} or type a number; arrow keys step, Esc returns",
+ "fe.drag.stop": "{name} stops at {value}: the limit of this family",
  "fe.nested_updated": "Embedded copies updated in {n} families.",
  "fe.csv.warning": "Warning: {msg}",
  "fe.nest.update": "Update from project",

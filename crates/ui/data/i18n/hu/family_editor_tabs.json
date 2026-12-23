@@ -163,6 +163,8 @@
  "fe.host.face": "Felülethez kötött",
  "fe.drag.determined": "A(z) {name} sík kényszerek által meghatározott, nem mozgatható: {list}",
  "fe.drag.planes": "referenciasíkok",
+ "fe.drag.hint": "Húzással módosítható: {name}, vagy írjon be számot; a nyilak lépésenként, az Esc visszaállít",
+ "fe.drag.stop": "{name} megáll ennél: {value}, a család határértéke",
  "fe.nested_updated": "A beágyazott másolatok frissítve {n} családban.",
  "fe.csv.warning": "Figyelmeztetés: {msg}",
  "fe.nest.update": "Frissítés a projektből",

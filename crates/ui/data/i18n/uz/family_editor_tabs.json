@@ -163,6 +163,8 @@
  "fe.host.face": "Yuzga bog'liq",
  "fe.drag.determined": "{name} tekisligi cheklovlar bilan aniqlangan va siljiy olmaydi: {list}",
  "fe.drag.planes": "tayanch tekisliklar",
+ "fe.drag.hint": "{name}ni o'zgartirish uchun torting yoki son yozing; strelkalar qadam bilan, Esc qaytaradi",
+ "fe.drag.stop": "{name} {value} qiymatida to'xtaydi: bu oila chegarasi",
  "fe.nested_updated": "Joylashtirilgan nusxalar {n} ta oilada yangilandi.",
  "fe.csv.warning": "Ogohlantirish: {msg}",
  "fe.nest.update": "Loyihadan yangilash",

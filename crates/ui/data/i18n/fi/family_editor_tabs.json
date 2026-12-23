@@ -163,6 +163,8 @@
  "fe.host.face": "Pintaan kiinnittyvä",
  "fe.drag.determined": "Taso {name} on rajoitteiden määräämä eikä voi siirtyä: {list}",
  "fe.drag.planes": "referenssitasot",
+ "fe.drag.hint": "Muuta {name} vetämällä tai kirjoita luku; nuolinäppäimet askeltavat, Esc palauttaa",
+ "fe.drag.stop": "{name} pysähtyy arvoon {value}: tämän perheen raja",
  "fe.nested_updated": "Upotetut kopiot päivitetty {n} perheessä.",
  "fe.csv.warning": "Varoitus: {msg}",
  "fe.nest.update": "Päivitä projektista",

@@ -163,6 +163,8 @@
  "fe.host.face": "তলে আশ্রিত",
  "fe.drag.determined": "প্লেন {name} বাধ্যবাধকতা দ্বারা নির্ধারিত এবং সরানো যাবে না: {list}",
  "fe.drag.planes": "রেফারেন্স প্লেন",
+ "fe.drag.hint": "{name} বদলাতে টানুন বা সংখ্যা লিখুন; তীর কী ধাপে, Esc ফেরায়",
+ "fe.drag.stop": "{name} {value}-এ থামে: এই ফ্যামিলির সীমা",
  "fe.nested_updated": "{n}টি ফ্যামিলিতে অন্তর্ভুক্ত কপি আপডেট হয়েছে।",
  "fe.csv.warning": "সতর্কতা: {msg}",
  "fe.nest.update": "প্রকল্প থেকে আপডেট",

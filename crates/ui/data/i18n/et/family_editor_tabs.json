@@ -163,6 +163,8 @@
  "fe.host.face": "Tahkudega seotud",
  "fe.drag.determined": "Tasand {name} on piirangutega määratud ega saa liikuda: {list}",
  "fe.drag.planes": "võrdlustasandid",
+ "fe.drag.hint": "Lohistage, et muuta {name}, või tippige arv; nooleklahvid sammuvad, Esc taastab",
+ "fe.drag.stop": "{name} peatub väärtusel {value}: selle pere piir",
  "fe.nested_updated": "Sisestatud koopiad uuendatud {n} perekonnas.",
  "fe.csv.warning": "Hoiatus: {msg}",
  "fe.nest.update": "Uuenda projektist",

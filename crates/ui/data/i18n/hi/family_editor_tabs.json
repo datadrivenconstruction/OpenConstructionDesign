@@ -163,6 +163,8 @@
  "fe.host.face": "सतह पर आधारित",
  "fe.drag.determined": "तल {name} बाधाओं से तय है और नहीं हिल सकता: {list}",
  "fe.drag.planes": "संदर्भ तल",
+ "fe.drag.hint": "{name} बदलने के लिए खींचें या संख्या लिखें; तीर कुंजियाँ क्रम से, Esc लौटाता है",
+ "fe.drag.stop": "{name} {value} पर रुकता है: इस फ़ैमिली की सीमा",
  "fe.nested_updated": "{n} फ़ैमिली में एम्बेडेड प्रतियाँ अपडेट की गईं।",
  "fe.csv.warning": "चेतावनी: {msg}",
  "fe.nest.update": "परियोजना से अपडेट करें",

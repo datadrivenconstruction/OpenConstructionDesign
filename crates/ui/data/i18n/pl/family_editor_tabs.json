@@ -163,6 +163,8 @@
  "fe.host.face": "Osadzona na powierzchni",
  "fe.drag.determined": "Płaszczyzna {name} jest wyznaczona przez ograniczenia i nie może się przesunąć: {list}",
  "fe.drag.planes": "płaszczyzny odniesienia",
+ "fe.drag.hint": "Przeciągnij, aby zmienić {name}, lub wpisz liczbę; strzałki co krok, Esc przywraca",
+ "fe.drag.stop": "{name} zatrzymuje się na {value}: granica tej rodziny",
  "fe.nested_updated": "Zaktualizowano zagnieżdżone kopie w rodzinach: {n}.",
  "fe.csv.warning": "Ostrzeżenie: {msg}",
  "fe.nest.update": "Aktualizuj z projektu",

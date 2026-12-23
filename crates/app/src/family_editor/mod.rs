@@ -16,6 +16,7 @@ mod profile_sketch;
 mod tab_strip;
 pub(crate) mod size_tables;
 pub(crate) mod tabs;
+mod view3d;
 
 pub use overwrite::Resume;
 
@@ -290,6 +291,7 @@ pub struct Session {
     /// Profile sketch of the Solids tab (own undo history).
     pub psk: profile_sketch::Panel,
     thumb: Option<(String, egui::TextureHandle)>,
+    view3d: view3d::State,
 }
 
 impl Session {
@@ -322,6 +324,7 @@ impl Session {
             overwrite_types: false,
             psk: profile_sketch::Panel::default(),
             thumb: None,
+            view3d: Default::default(),
         }
     }
 
@@ -1002,6 +1005,27 @@ impl Project {
 /// The editor window; called every frame from `panel_docks`.
 /// `--family-draft demo`: a draft of the assistant that edits the project's table, with the six
 /// changed statements and one finding in its report.
+/// Opens `text` with its 3D view, for `dim-demo`.
+pub(crate) fn open_3d(text: &str) -> Result<(), String> {
+    let doc = ddc_geom::component::doc::FamDoc::new(text);
+    doc.family().map_err(|e| e.to_string())?;
+    with(|st| {
+        let mut s = Session::new(doc, None);
+        s.view3d.open = true;
+        st.open = true;
+        st.docs.push(s);
+        st.active = st.docs.len() - 1;
+    });
+    Ok(())
+}
+
+pub(crate) fn hold_3d(f: impl FnOnce(&mut crate::dim_drag::DimDrag) -> Result<(), String>) -> Result<(), String> {
+    with(|st| match st.docs.get_mut(st.active) {
+        Some(s) => f(&mut s.view3d.dims),
+        None => Err("no family is open".into()),
+    })
+}
+
 pub fn demo_draft(app: &mut EditorApp) -> Result<(), String> {
     const BASE: &str = "family Table
 category furniture
@@ -1159,7 +1183,15 @@ fn body(
     ai_draft::panel(ui, th, cat, s);
     ui.separator();
     ui.columns(2, |cols| {
-        if let Some((name, v)) = canvas::show(&mut cols[0], th, cat, s) {
+        let mut sel = usize::from(s.view3d.open);
+        let views = ["2D".to_string(), "3D".to_string()];
+        if let Some(i) = tab_strip::show(&mut cols[0], th, &views, &views, &cat.t("fe.tab.more"), &mut sel) {
+            s.view3d.open = i == 1;
+        }
+        if s.view3d.open {
+            let units = if project.imperial { crate::units::Units::Imperial } else { crate::units::Units::Metric };
+            view3d::show(&mut cols[0], th, cat, s, units);
+        } else if let Some((name, v)) = canvas::show(&mut cols[0], th, cat, s) {
             drop_plane(cat, s, &name, v);
         }
         let ui = &mut cols[1];

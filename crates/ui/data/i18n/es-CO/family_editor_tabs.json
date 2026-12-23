@@ -163,6 +163,8 @@
  "fe.host.face": "Alojada en cara",
  "fe.drag.determined": "El plano {name} está determinado por las restricciones y no puede moverse: {list}",
  "fe.drag.planes": "planos de referencia",
+ "fe.drag.hint": "Arrastre para cambiar {name} o escriba un número; flechas por pasos, Esc vuelve",
+ "fe.drag.stop": "{name} se detiene en {value}: límite de esta familia",
  "fe.nested_updated": "Copias incrustadas actualizadas en {n} familias.",
  "fe.csv.warning": "Aviso: {msg}",
  "fe.nest.update": "Actualizar desde el proyecto",

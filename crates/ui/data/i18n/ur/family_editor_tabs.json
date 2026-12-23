@@ -163,6 +163,8 @@
  "fe.host.face": "سطح کے میزبان پر",
  "fe.drag.determined": "سطح {name} رکاوٹوں سے طے ہے اور حرکت نہیں کر سکتی: {list}",
  "fe.drag.planes": "حوالہ سطحیں",
+ "fe.drag.hint": "{name} بدلنے کے لیے گھسیٹیں یا عدد لکھیں؛ تیر کی کلیدیں قدم بہ قدم، Esc واپس لاتا ہے",
+ "fe.drag.stop": "{name} {value} پر رکتا ہے: اس فیملی کی حد",
  "fe.nested_updated": "{n} فیملیوں میں شامل نقول اپ ڈیٹ ہوئیں۔",
  "fe.csv.warning": "انتباہ: {msg}",
  "fe.nest.update": "پروجیکٹ سے اپ ڈیٹ کریں",

@@ -163,6 +163,8 @@
  "fe.host.face": "Su faccia",
  "fe.drag.determined": "Il piano {name} è determinato dai vincoli e non può spostarsi: {list}",
  "fe.drag.planes": "piani di riferimento",
+ "fe.drag.hint": "Trascinare per modificare {name} o digitare un numero; frecce a passi, Esc annulla",
+ "fe.drag.stop": "{name} si ferma a {value}: limite di questa famiglia",
  "fe.nested_updated": "Copie incorporate aggiornate in {n} famiglie.",
  "fe.csv.warning": "Attenzione: {msg}",
  "fe.nest.update": "Aggiorna dal progetto",

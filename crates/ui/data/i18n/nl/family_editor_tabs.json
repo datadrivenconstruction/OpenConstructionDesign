@@ -163,6 +163,8 @@
  "fe.host.face": "Aan vlak gebonden",
  "fe.drag.determined": "Vlak {name} is door beperkingen vastgelegd en kan niet verschuiven: {list}",
  "fe.drag.planes": "referentievlakken",
+ "fe.drag.hint": "Sleep om {name} te wijzigen of typ een getal; pijltjes in stappen, Esc herstelt",
+ "fe.drag.stop": "{name} stopt bij {value}: de grens van deze familie",
  "fe.nested_updated": "Ingesloten kopieën bijgewerkt in {n} families.",
  "fe.csv.warning": "Waarschuwing: {msg}",
  "fe.nest.update": "Bijwerken vanuit project",

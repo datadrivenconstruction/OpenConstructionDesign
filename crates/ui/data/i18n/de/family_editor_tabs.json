@@ -163,6 +163,8 @@
  "fe.host.face": "An Fläche gebunden",
  "fe.drag.determined": "Ebene {name} ist durch Zwangsbedingungen bestimmt und kann nicht bewegt werden: {list}",
  "fe.drag.planes": "Referenzebenen",
+ "fe.drag.hint": "Ziehen ändert {name}, oder eine Zahl tippen; Pfeiltasten in Schritten, Esc kehrt zurück",
+ "fe.drag.stop": "{name} bleibt bei {value}: Grenze dieser Familie",
  "fe.nested_updated": "Eingebettete Kopien in {n} Familien aktualisiert.",
  "fe.csv.warning": "Warnung: {msg}",
  "fe.nest.update": "Aus dem Projekt aktualisieren",

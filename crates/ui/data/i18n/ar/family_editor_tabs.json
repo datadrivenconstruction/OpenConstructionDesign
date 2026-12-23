@@ -163,6 +163,8 @@
  "fe.host.face": "مثبّت على وجه",
  "fe.drag.determined": "المستوى {name} محدَّد بالقيود ولا يمكن تحريكه: {list}",
  "fe.drag.planes": "المستويات المرجعية",
+ "fe.drag.hint": "اسحب لتغيير {name} أو اكتب رقمًا؛ الأسهم للخطوات وEsc للتراجع",
+ "fe.drag.stop": "يتوقف {name} عند {value}: حد هذه العائلة",
  "fe.nested_updated": "تم تحديث النسخ المضمّنة في {n} عائلات.",
  "fe.csv.warning": "تحذير: {msg}",
  "fe.nest.update": "تحديث من المشروع",
