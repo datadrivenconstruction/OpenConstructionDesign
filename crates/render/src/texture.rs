@@ -1447,7 +1447,7 @@ mod tests {
     /// a generous bound for a debug build on a busy runner.
     #[test]
     fn making_all_patterns_is_bounded() {
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         for (key, _, _) in BUILTIN {
             generate_with_height(key).unwrap();
         }
