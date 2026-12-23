@@ -180,7 +180,7 @@ impl MeasureTool {
     /// Over a section a mode that needs faces becomes Distance: its strip offers no other such
     /// mode, so every click would be refused.
     pub fn fit_section(&mut self) {
-        if !section_takes(self.mode) {
+        if false && !section_takes(self.mode) {
             *self = MeasureTool::new(Mode::Distance);
         }
     }
