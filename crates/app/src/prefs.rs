@@ -76,6 +76,12 @@ pub struct Prefs {
     pub browser_open: bool,
     /// The browser is folded for the assistant, as `props_folded` is for Properties.
     pub browser_folded: bool,
+    /// Where the project browser and Properties stand: `shell::dock_place::Where` text; empty is
+    /// the default side.
+    pub browser_place: String,
+    pub props_place: String,
+    /// The bar over a selection: `shell::bar_place::BarPrefs` text; empty is the default.
+    pub ctx_bar: String,
     pub props_open: bool,
     /// Properties are folded for the assistant, not by the person: never written, and `text`
     /// keeps them open in the file.
@@ -110,6 +116,9 @@ pub struct Prefs {
     pub mode_layouts: crate::shell::mode_layout::Store,
     /// Work focus chosen in the setup wizard, primary first («ai,data»); empty: none chosen.
     pub focus: String,
+    /// Way of working (`shell::work_style::Style` key); empty: never chosen. Own changes kept per style as `key -> bundle text`.
+    pub work_style: String,
+    pub work_saved: std::collections::BTreeMap<String, String>,
     /// The setup wizard was finished or skipped; it opens again only on demand.
     pub onboarded: bool,
     /// Show the start screen on launch.
@@ -118,6 +127,15 @@ pub struct Prefs {
     pub start_units: String,
     /// Snap capture radius, screen pixels.
     pub snap_px: f32,
+    /// Mouse scheme of the model views (`nav_scheme`), the card about it was seen, and the file
+    /// was written by a version without schemes (the card then says what changed).
+    pub nav_scheme: crate::nav_scheme::Scheme,
+    pub nav_seen: bool,
+    pub nav_existing: bool,
+    /// Strict orthogonal lock of the drawing aids (status bar); off: the angle pull only.
+    pub ortho_lock: bool,
+    /// Angle step of the pull while drawing and dragging, degrees; 0 turns the steps off.
+    pub angle_step: f32,
     /// Thin-lines display toggle; applies to views without their own session choice.
     pub thin_lines: bool,
     /// Plan axes drawn as full lines; F9 shows them while held either way.
@@ -201,7 +219,7 @@ impl Default for Prefs {
             effects: "auto".into(),
             gfx_level: "auto".into(),
             gfx_probe: String::new(),
-            ribbon_small: false,
+            ribbon_small: true,
             xlsx_open_after: true,
             hint_card: true,
             recent: Vec::new(),
@@ -209,6 +227,9 @@ impl Default for Prefs {
             quick_pins: Vec::new(),
             layout: "classic".into(),
             first_run_done: false,
+            nav_scheme: Default::default(),
+            nav_seen: true,
+            nav_existing: false,
             first_card_done: false,
             ui_tour_done: false,
             help_open: false,
@@ -222,6 +243,9 @@ impl Default for Prefs {
             browser_width: crate::shell::dock_ui::BROWSER_W,
             browser_open: true,
             browser_folded: false,
+            browser_place: String::new(),
+            props_place: String::new(),
+            ctx_bar: String::new(),
             props_open: true,
             props_folded: false,
             table_height: 0.0,
@@ -240,10 +264,14 @@ impl Default for Prefs {
             ui_mode: "ribbon".into(),
             mode_layouts: Default::default(),
             focus: String::new(),
+            work_style: String::new(),
+            work_saved: Default::default(),
             onboarded: false,
             start_screen: true,
             start_units: String::new(),
             snap_px: crate::snap_refine::SNAP_PX_DEFAULT,
+            ortho_lock: false,
+            angle_step: crate::angle_aid::STEP_DEFAULT,
             thin_lines: false,
             full_axes: false,
             rooms_3d: false,
@@ -290,6 +318,7 @@ impl Prefs {
         let mut level_seen = false;
         let mut icons_seen = false;
         let mut tour_seen = false;
+        let mut nav_seen_key = false;
         let mut p = Self::default();
         for (k, v) in s.lines().filter_map(|l| l.split_once('=')) {
             let v = v.trim();
@@ -321,12 +350,17 @@ impl Prefs {
                 "hint_card" => p.hint_card = v != "0",
                 "thin_lines" => p.thin_lines = v == "1",
                 "full_axes" => p.full_axes = v == "1",
+                "ortho_lock" => p.ortho_lock = v == "1",
+                "angle_step" => p.angle_step = v.parse().unwrap_or(p.angle_step),
                 "rooms_3d" => p.rooms_3d = v == "1",
                 "erp_link" => p.erp_link = v == "1",
                 "erp_hello_closed" => p.erp_hello_closed = v == "1",
                 "browser_width" => p.browser_width = v.parse().unwrap_or(p.browser_width),
                 "panel.browser_open" => p.browser_open = v != "0",
                 "panel.props_open" => p.props_open = v != "0",
+                "panel.browser_place" => p.browser_place = v.trim().to_string(),
+                "panel.props_place" => p.props_place = v.trim().to_string(),
+                "ui.ctx_bar" => p.ctx_bar = v.trim().to_string(),
                 "panel.table_height" => p.table_height = v.parse().unwrap_or(p.table_height),
                 "ribbon_collapsed" => p.ribbon_collapsed = v == "1",
                 "panel.collapsed" => p.panels_collapsed = crate::shell::panel_fold::parse_list(v),
@@ -345,6 +379,12 @@ impl Prefs {
                 "look.font" if ddc_ui::theme::UiFont::parse(v).is_some() => p.font = v.into(),
                 "look.text_size" => p.text_size = v.parse().unwrap_or(p.text_size),
                 "ai.reach" if ddc_ai::limits::Reach::parse(v).is_some() => p.ai_reach = v.into(),
+                "work.style" => p.work_style = crate::shell::work_style::Style::parse(v).map(|s| s.key().to_string()).unwrap_or_default(),
+                k if k.starts_with("work.saved.") => {
+                    if crate::shell::work_style::Style::parse(&k["work.saved.".len()..]).is_some() || &k["work.saved.".len()..] == crate::shell::work_style::OWN {
+                        p.work_saved.insert(k["work.saved.".len()..].to_string(), v.to_string());
+                    }
+                }
                 "ai.ask_level" => p.ai_ask_level = crate::ai::ask_level::AskLevel::parse(v).unwrap_or_default(),
                 k if k.starts_with("ai.limit.") => {
                     let key = &k["ai.limit.".len()..];
@@ -365,6 +405,16 @@ impl Prefs {
                 "start_screen" => p.start_screen = v != "0",
                 "start.units" if ["metric", "imperial"].contains(&v) => p.start_units = v.into(),
                 "snap.px" => p.snap_px = v.parse().unwrap_or(p.snap_px),
+                "nav.scheme" => {
+                    if let Some(k) = crate::nav_scheme::Scheme::parse(v) {
+                        p.nav_scheme = k;
+                    }
+                }
+                "nav.existing" => p.nav_existing = v == "1",
+                "nav.seen" => {
+                    nav_seen_key = true;
+                    p.nav_seen = v == "1";
+                }
                 "layout" => {
                     if let Some(l) = ddc_ui::workspace::parse_layout_value(v) {
                         p.layout = l;
@@ -427,6 +477,12 @@ impl Prefs {
             p.ui_tour_done = true;
         }
         p.snap_px = crate::snap_refine::clamp_px(p.snap_px);
+        // a file from before the schemes that went through the first run: its owner is told once
+        p.nav_existing |= !nav_seen_key && (p.first_run_done || p.onboarded);
+        if p.nav_existing && !nav_seen_key {
+            p.nav_seen = false;
+        }
+        p.angle_step = crate::angle_aid::clamp_step(p.angle_step);
         p.area_decimals = p.area_decimals.min(6);
         p.volume_decimals = p.volume_decimals.min(6);
         p.frac_denominator = units::clamp_frac(p.frac_denominator);
@@ -469,6 +525,11 @@ impl Prefs {
             self.remind_min
         );
         let shell = format!(
+            "panel.browser_place={}\npanel.props_place={}\nui.ctx_bar={}\n",
+            self.browser_place.replace('\n', " "),
+            self.props_place.replace('\n', " "),
+            self.ctx_bar.replace('\n', " ")
+        ) + &format!(
             "browser_width={:.0}\npanel.browser_open={}\npanel.props_open={}\npanel.table_height={:.0}\nribbon_collapsed={}\nlang={}\nui_scale={}\ndensity={}\nstart_screen={}\n",
             self.browser_width,
             u8::from(self.browser_open || self.browser_folded),
@@ -508,7 +569,12 @@ impl Prefs {
             self.gfx_level, self.gfx_probe
         ) + &format!("snap.px={}\nthin_lines={}\n", self.snap_px, u8::from(self.thin_lines))
           + &format!("full_axes={}\n", u8::from(self.full_axes))
+          + &format!("ortho_lock={}\nangle_step={}\n", u8::from(self.ortho_lock), self.angle_step)
           + &format!("rooms_3d={}\n", u8::from(self.rooms_3d))
+          + &format!("nav.scheme={}\nnav.seen={}\n", self.nav_scheme.key(), u8::from(self.nav_seen))
+          + &(if self.nav_existing { "nav.existing=1\n" } else { "" })
+          + &(if self.work_style.is_empty() { String::new() } else { format!("work.style={}\n", self.work_style) })
+          + &self.work_saved.iter().map(|(k, v)| format!("work.saved.{k}={}\n", v.replace('\n', " "))).collect::<String>()
           + &format!("erp_link={}\n", u8::from(self.erp_link))
           + &format!("erp_hello_closed={}\n", u8::from(self.erp_hello_closed))
           + &(if self.ai_reach.is_empty() { String::new() } else { format!("ai.reach={}
@@ -569,11 +635,17 @@ look.icons={}
                 crate::safe_file::load_text(p, &|t| t.ends_with('\n') && t.contains('='))
             })
             .unwrap_or_default();
-        let p = Self {
+        // a real file that does not exist yet: the first start, the card says how to move
+        let first_start = path.is_some() && s.is_empty();
+        let mut p = Self {
             path,
             ..Self::parse(&s)
         };
+        if first_start {
+            p.nav_seen = false;
+        }
         p.apply();
+        crate::nav_scheme::set_notice(p.nav_seen, p.nav_existing);
         p
     }
 
@@ -582,6 +654,8 @@ look.icons={}
         units::set_frac_denominator(self.frac_denominator);
         units::set_small_area_in2(self.small_area_in2);
         crate::snap_refine::set_snap_px(self.snap_px);
+        crate::nav_scheme::set(self.nav_scheme);
+        crate::angle_aid::set_prefs(self.ortho_lock, self.angle_step);
         ddc_ai::toolset::set_generator_tools(self.ai_generator_tools);
         ddc_ai::limits::set_default_reach(ddc_ai::limits::Reach::parse(&self.ai_reach).unwrap_or_default());
         ddc_ai::limits::set_overrides(self.ai_limits.iter().map(|(k, v)| (k.as_str(), *v)));
@@ -600,11 +674,15 @@ look.icons={}
     /// Writes the settings file whole (temporary file, then rename) or not at all.
     pub fn try_save(&self) -> Result<(), String> {
         let Some(p) = &self.path else {
+            crate::web_local::put(WEB_KEY, &self.text());
             return Ok(());
         };
         crate::safe_file::write_atomic_mkdir(p, self.text().as_bytes()).map_err(|e| e.to_string())
     }
 }
+
+/// Key of the settings in a browser's storage, for a page without a data folder.
+pub const WEB_KEY: &str = "ddc.prefs";
 
 #[cfg(test)]
 #[test]
@@ -647,6 +725,9 @@ fn prefs_round_trip_and_clamp() {
         browser_width: 310.0,
         browser_open: false,
         browser_folded: false,
+        browser_place: "float".into(),
+        props_place: "bottom;h=300".into(),
+        ctx_bar: "slim;pin=top;dx=40".into(),
         props_open: false,
         props_folded: false,
         table_height: 240.0,
@@ -690,12 +771,19 @@ fn prefs_round_trip_and_clamp() {
         start_screen: false,
         start_units: "imperial".into(),
         snap_px: 20.0,
+        nav_scheme: crate::nav_scheme::Scheme::Game,
+        nav_seen: true,
+        nav_existing: false,
+        ortho_lock: false,
+        angle_step: crate::angle_aid::STEP_DEFAULT,
         thin_lines: true,
         full_axes: true,
         rooms_3d: true,
         erp_link: true,
         erp_hello_closed: true,
         ai_limits: [("copies".to_string(), 400)].into(),
+        work_style: "bim".into(),
+        work_saved: [("own".to_string(), "{}".to_string())].into(),
         path: None,
         write_fail: WriteFail::default(),
     };
@@ -924,6 +1012,17 @@ fn rooms_in_3d_pref_roundtrips_and_defaults_off() {
     assert!(Prefs::parse(&on.text()).rooms_3d);
     assert!(!Prefs::parse(&Prefs::default().text()).rooms_3d);
     assert!(!Prefs::parse("lang=en\n").rooms_3d);
+}
+
+#[test]
+fn angle_aids_roundtrip_and_default_to_the_15_degree_pull() {
+    let p = Prefs { ortho_lock: true, angle_step: 30.0, ..Prefs::default() };
+    let q = Prefs::parse(&p.text());
+    assert!(q.ortho_lock && q.angle_step == 30.0);
+    let d = Prefs::parse("lang=en\n");
+    assert!(!d.ortho_lock && d.angle_step == 15.0);
+    assert_eq!(Prefs::parse("angle_step=nonsense\n").angle_step, 15.0);
+    assert_eq!(Prefs::parse("angle_step=500\n").angle_step, 90.0, "clamped on load");
 }
 
 #[test]

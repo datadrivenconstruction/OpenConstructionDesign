@@ -111,6 +111,9 @@ use crate::Error;
 /// 62 - turn of a duct, pipe or tray section about its axis `mep_run.roll` (additive, nullable: empty keeps
 /// the place runs of older files had, `mep::migrate_roll`).
 /// 63 - site context layers `site_ctx` (neighbouring buildings, parcels, roads; additive, `site_ctx::migrate`).
+/// 64 - hand placement of annotations `dim.annot_*` and `view_hand` (additive; `annot::hand_migrate`,
+/// `view_hand::migrate`). A dimension edited by hand raises the file's `min_reader` to
+/// [`HAND_READER`]: the auto-dimensioning of an older build would delete it without a word.
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
@@ -125,11 +128,13 @@ use crate::Error;
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63,
+    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 /// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
 pub(crate) const MIN_READER: i64 = 58;
+/// `min_reader` of a file that holds a dimension edited by hand (claimed per file, by a trigger).
+pub(crate) const HAND_READER: i64 = 64;
 
 const fn max_step(s: &[i64]) -> i64 {
     let mut i = 0;
@@ -522,6 +527,8 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::measure::migrate(&tx)?;
     crate::scope::migrate(&tx)?;
     crate::structure::migrate_beam_top(&tx)?;
+    crate::annot::hand_migrate(&tx)?;
+    crate::view_hand::migrate(&tx)?;
     tx.execute(
         // no write when unchanged: a copy opened for a staged Add stays row for row its source
         "INSERT INTO meta(key, value) VALUES ('schema_version', ?1) \
@@ -535,6 +542,8 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
             "INSERT INTO meta(key, value) VALUES ('min_reader', ?1), ('min_reader_for', ?2)              ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             [MIN_READER, VERSION],
         )?;
+        // the claim above must not take back the one hand edits already made
+        crate::annot::hand_claim(&tx)?;
     }
     tx.commit()?;
     Ok(())

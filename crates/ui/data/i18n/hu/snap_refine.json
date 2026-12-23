@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Az előzőre merőleges",
  "snap_refine.hint.parallel": "Az előzővel párhuzamos",
  "snap_refine.hint.on_axis": "Falrendszertengelyen",
- "snap_refine.no_snap": "Rögzítés nélkül (Alt)"
+ "snap_refine.no_snap": "Rögzítés nélkül (Alt)",
+ "snap_refine.settings.angle_step": "Szöglépés",
+ "snap_refine.settings.angle_step_desc": "Irányillesztés rajzolás és húzás közben: a derékszögek vonzanak legerősebben, majd e szög lépései az éppen szerkesztett falak tengelyeitől mérve. A 0 csak a derékszögeket tartja meg. A Shift lenyomva tartásával feloldható; az állapotsori lakat rögzíti az irányt."
 }

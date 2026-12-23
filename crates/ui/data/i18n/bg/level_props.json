@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Кота"
+ "level_props.level.elevation": "Кота",
+ "level_props.level.storey": "Височина на етажа",
+ "level_props.level.storey_up": "До {name}. Нивата отгоре се местят със същата стойност.",
+ "level_props.level.storey_down": "Мери се от {name}, нивото отдолу.",
+ "level_props.level.storey_none": "Няма друго ниво, до което да се мери.",
+ "level_props.level.storey_bad": "Въведете височина над 0, например {ex}."
 }

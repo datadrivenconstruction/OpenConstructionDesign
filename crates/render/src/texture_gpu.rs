@@ -228,6 +228,14 @@ impl TextureBank {
     /// Replaces the array. False when the device refused (memory, limits): the bank is then the
     /// empty one and the style shows flat colours.
     pub fn load(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, set: &TextureSet) -> bool {
+        let want = crate::texture::target_px().min(device.limits().max_texture_dimension_2d);
+        if want > LAYER_PX && self.load_at(device, queue, set, want) {
+            return true;
+        }
+        self.load_at(device, queue, set, LAYER_PX)
+    }
+
+    fn load_at(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, set: &TextureSet, px: u32) -> bool {
         let fit = (device.limits().max_texture_array_layers as usize).min(MAX_LAYERS);
         let n = set.layers.len().min(fit);
         if n == 0 {
@@ -241,18 +249,17 @@ impl TextureBank {
             *self = Self::build(device, self.bgl.clone(), 1, 1, 1, keep);
             return true;
         }
-        let px = LAYER_PX;
         let mips = mip_levels(px);
         device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         device.push_error_scope(wgpu::ErrorFilter::Validation);
         let keep = std::mem::replace(&mut self.anchors, AnchorGpu::none(device));
         let mut bank = Self::build(device, self.bgl.clone(), px, mips, n as u32, keep);
-        let want = (px as usize) * (px as usize) * 4;
         for (i, l) in set.layers.iter().take(n).enumerate() {
-            if l.rgba.len() != want {
+            if l.rgba.len() != (LAYER_PX * LAYER_PX * 4) as usize {
                 continue;
             }
-            for (lvl, data) in mip_chain(&l.rgba, px).iter().enumerate() {
+            let img = crate::texture::layer_at(l, px);
+            for (lvl, data) in mip_chain(&img, px).iter().enumerate() {
                 let side = (px >> lvl).max(1);
                 queue.write_texture(
                     wgpu::TexelCopyTextureInfo {

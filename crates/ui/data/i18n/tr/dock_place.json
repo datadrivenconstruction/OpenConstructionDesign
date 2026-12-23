@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Paneli taşı: pencerenin bir kenarına sürükleyin veya liste için tıklayın",
+ "dock.place.left": "Sola yerleştir",
+ "dock.place.right": "Sağa yerleştir",
+ "dock.place.bottom": "Alta yerleştir",
+ "dock.place.float": "Çizimin üzerinde yüzer",
+ "dock.place.here": "Panel zaten burada",
+ "dock.place.go": "Paneli buraya taşı",
+ "cmd.ui.panel.props_show": "Özellikleri göster (paneli açar veya gösterir, asla katlamaz)"
+}

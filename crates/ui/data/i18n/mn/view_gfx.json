@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Чулууны тор",
  "view_gfx.hatch.stipple": "Цэг",
  "view_gfx.hatch.glass": "Шилний зураас",
+ "view_gfx.grid.hidden_3d": "3D харагдацад нуугдсан. Харуулах бол: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Энэ харагдацад нуугдсан, хадгалагдсан, сонголтгүй: {n}",
  "view_gfx.flt.bad_value": "Дүрмийн утга таньгдсангүй: тоо оруулна уу, нэгжтэй байж болно",
  "view_gfx.name_taken": "Энэ нэр аль хэдийн эзлэгдсэн",

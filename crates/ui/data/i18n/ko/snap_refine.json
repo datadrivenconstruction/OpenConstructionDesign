@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "이전 항목과 직각",
  "snap_refine.hint.parallel": "이전 항목과 평행",
  "snap_refine.hint.on_axis": "벽 중심선 위",
- "snap_refine.no_snap": "스냅 없음 (Alt)"
+ "snap_refine.no_snap": "스냅 없음 (Alt)",
+ "snap_refine.settings.angle_step": "각도 간격",
+ "snap_refine.settings.angle_step_desc": "그리기와 끌기 중 방향 스냅: 직각이 가장 강하게 당기고, 그다음은 작업 중인 벽의 축에서 잰 이 각도 간격입니다. 0은 직각만 유지합니다. Shift를 누르면 해제되고, 상태 표시줄의 잠금은 방향을 고정합니다."
 }

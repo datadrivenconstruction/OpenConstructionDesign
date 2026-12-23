@@ -1,0 +1,20 @@
+# Tags and dimensions of a plan, by hand in Select mode: selection frame with the elbow grip, the
+# dragged head with its leader, the menu. Coordinates are model metres of the sample house:
+# adjust them from plan_auto.png when the sample changes.
+size 1366x900
+scale 1
+sample-demo house
+drawing-set basic
+wait 3
+mode select
+fit
+frames 4
+shot plan_auto.png
+# press on a tag head and drag it out of its element: a leader appears
+drag-at 3.0,-0.6 6.0,-3.0 12
+frames 4
+shot plan_dragged.png
+# the leader bends at its grip
+drag-at 4.5,-1.8 5.5,-1.0 12
+frames 4
+shot plan_elbow.png

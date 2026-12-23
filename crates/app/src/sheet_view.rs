@@ -36,6 +36,8 @@ mod dirty_tests;
 mod dset;
 #[cfg(test)]
 mod dset_tests;
+#[cfg(test)]
+mod ann_pointer_tests;
 mod pens_ui;
 #[cfg(test)]
 mod pens_ui_tests;
@@ -125,6 +127,8 @@ pub struct Sheets {
     guides: Vec<(bool, f64)>,
     pub active_vp: Option<i64>,
     crop: Option<CropDrag>,
+    /// Tags and dimensions of the active plan viewport.
+    ann: crate::modify_tools::ann_edit::AnnEdit,
     title_buf: Option<(i64, String)>,
     open_view: Option<ViewRef>,
     pub props: Option<Props>,
@@ -148,6 +152,35 @@ pub struct Sheets {
     cloud: Option<Vec<[f64; 2]>>,
     /// A markup being drawn on the sheet.
     redline: Option<redline::Draft>,
+}
+
+/// The level of a plan viewport; other views have no tags and dimensions of a level.
+fn plan_of(def: &ViewportDef) -> Option<i64> {
+    match def.view {
+        ViewRef::Plan { level, .. } => Some(level),
+        _ => None,
+    }
+}
+
+/// The model point (m) under sheet point `s` (mm) of a plan viewport.
+fn model_at(pl: &io::Placed, def: &ViewportDef, s: [f64; 2]) -> ddc_geom::V2 {
+    ddc_geom::v2(
+        pl.model_c[0] + (s[0] - def.center.0) * pl.scale / 1000.0,
+        pl.model_c[1] + (s[1] - def.center.1) * pl.scale / 1000.0,
+    )
+}
+
+/// The sheet point (mm) of a model point of a plan viewport.
+fn sheet_at(pl: &io::Placed, def: &ViewportDef, q: ddc_geom::V2) -> [f64; 2] {
+    [
+        def.center.0 + (q.x - pl.model_c[0]) * 1000.0 / pl.scale,
+        def.center.1 + (q.y - pl.model_c[1]) * 1000.0 / pl.scale,
+    ]
+}
+
+/// The pick margin of 8 screen pixels in model metres (`k` pixels to a sheet mm).
+fn ann_r(pl: &io::Placed, k: f32) -> f64 {
+    8.0 / f64::from(k.max(1e-3)) * pl.scale / 1000.0
 }
 
 /// Confirmation card of a sheet delete: what goes away with the sheet.
@@ -291,10 +324,20 @@ pub fn deactivate() {
     with(|s| {
         s.active = None;
         s.active_vp = None;
+        s.ann = Default::default();
         s.sel.clear();
         s.drag = None;
         s.crop = None;
         s.cloud = None;
+    });
+}
+
+/// The model was replaced: the tags and the dimension selected on a sheet were the old one's.
+pub(crate) fn on_model_reset() {
+    STATE.with(|s| {
+        if let Ok(mut s) = s.try_borrow_mut() {
+            s.ann = Default::default();
+        }
     });
 }
 
@@ -308,6 +351,7 @@ fn open_sheet(st: &mut Sheets, id: i64) {
     if st.active != Some(id) {
         st.sel.clear();
         st.active_vp = None;
+        st.ann = Default::default();
     }
     st.active = Some(id);
     st.opened = true;
@@ -985,7 +1029,10 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
             k = k2;
         }
     }
-    if resp.dragged_by(egui::PointerButton::Middle)
+    if resp.double_clicked_by(egui::PointerButton::Middle) {
+        (_, cen, k) = fit();
+    }
+    if crate::nav_scheme::pans_2d(&resp, ui, false)
         || (st.pan && resp.dragged_by(egui::PointerButton::Primary))
     {
         let dd = resp.drag_delta();
@@ -1133,6 +1180,14 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         let def = vps.iter().find(|x| x.0 == v)?.1.clone();
         Some((v, p.clone(), def))
     });
+    // the selection belongs to one viewport: without it Delete has nothing to take
+    match act.as_ref().and_then(|(v, p, def)| Some((*v, plan_of(def)?, p.scale))) {
+        Some((v, lv, scale)) => {
+            st.ann.bind(v, lv, scale);
+            st.ann.sync(ed);
+        }
+        None => st.ann = Default::default(),
+    }
     let crop_key = ed.cache_key();
     let act_crop: Option<[f64; 4]> = act.as_ref().map(|(v, p, def)| match def.crop {
         Some(c) => c,
@@ -1212,7 +1267,14 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                         crop: cr,
                     })
                 }
-                None => st.pan = true,
+                None => {
+                    // a tag or a dimension of the plan under the pointer is edited, else the view pans
+                    let key_pan = crate::nav_scheme::key_nav(ui);
+                    let took = !key_pan && plan_of(def).is_some_and(|_| {
+                        st.ann.press(ed, model_at(pl, def, to_m(p)), ann_r(pl, k), mods.shift)
+                    });
+                    st.pan = !took;
+                }
             }
         } else if let Some(kind) = hit(p) {
             if !st.sel.contains(&kind) {
@@ -1240,6 +1302,8 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                     _ => c[3] = m[1].max(c[1] + 0.2),
                 }
                 cd.crop = c;
+            } else if let (true, Some((_, pl, def))) = (st.ann.active(), &act) {
+                st.ann.moved(model_at(pl, def, to_m(p)));
             } else if let Some(g) = st.drag.as_mut() {
                 let pm = to_m(p);
                 let raw = [pm[0] - g.start[0], pm[1] - g.start[1]];
@@ -1255,6 +1319,11 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     }
     if resp.drag_stopped() {
         st.pan = false;
+        if st.ann.active() {
+            if let Err(m) = st.ann.release(ed) {
+                ed.say(Severity::Refusal, m);
+            }
+        }
         if let Some(cd) = st.crop.take() {
             if let Some((v, pl, def)) = &act {
                 let cc = [
@@ -1276,6 +1345,24 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 commit_move(ed, id, &g.items, g.delta);
             }
         }
+    }
+    if let (true, Some((_, pl, def))) = (resp.clicked(), &act) {
+        if let Some(p) = resp.interact_pointer_pos() {
+            if plan_of(def).is_some() && !crate::nav_scheme::key_nav(ui) {
+                st.ann.click(ed, model_at(pl, def, to_m(p)), ann_r(pl, k), mods.shift);
+            }
+        }
+    }
+    if let (true, Some((_, pl, def))) = (resp.secondary_clicked(), &act) {
+        if let Some(p) = resp.interact_pointer_pos() {
+            if let Some(lv) = plan_of(def) {
+                st.ann.pick(ed, lv, p, model_at(pl, def, to_m(p)), ann_r(pl, k));
+            }
+        }
+    }
+    if let Some((_, pl, def)) = &act {
+        st.ann.draw(ed, &painter, &|q| to_s(sheet_at(pl, def, q)), t);
+        st.ann.show_menu(ui, ed, ann_r(pl, k));
     }
     if resp.clicked() && act.is_none() {
         if let Some(p) = resp.interact_pointer_pos() {
@@ -1309,8 +1396,19 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         }
     }
     let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input();
+    if let (true, true, Some((_, pl, def))) = (keys_free, st.ann.has_selection(), &act) {
+        st.ann.open_by_key(ui, ed, &|q| to_s(sheet_at(pl, def, q)));
+        if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete)) {
+            if let Err(m) = st.ann.delete(ed) {
+                ed.say(Severity::Refusal, m);
+            }
+        }
+    }
     if keys_free && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-        if st.active_vp.take().is_none() {
+        // the annotation under edit lets go first, then the viewport
+        if st.ann.escape() {
+            ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+        } else if st.active_vp.take().is_none() {
             st.sel.clear();
         }
         st.crop = None;
@@ -3954,5 +4052,73 @@ mod tests {
         ] {
             assert!(!prod.contains(pat), "raw widget {pat} in sheet_view.rs");
         }
+    }
+
+    /// Sheet canvas under the mouse schemes with real pointer events: the left drag leaves the
+    /// view, the middle drag and Space + left pan, a double middle click fits.
+    #[test]
+    fn on_a_sheet_only_the_middle_button_or_space_pans() {
+        use egui::{Event, Key, PointerButton as B, Pos2};
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+        let (mut ed, id) = loaded();
+        with(|st| *st = Sheets::default());
+        with(|st| open_sheet(st, id));
+        let ctx = ddc_ui::theme::headless_ctx();
+        let size = egui::vec2(1200.0, 800.0);
+        let t = crate::ui_kit::light();
+        let mut frame = |ev: Vec<Event>| {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, size)),
+                events: ev,
+                ..Default::default()
+            };
+            let _ = ctx.run(raw, |c| {
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(c, |ui| show(ui, &mut ed, &t, false));
+            });
+        };
+        let cen = || with(|st| st.cam.map(|c| c.1)).unwrap();
+        for _ in 0..3 {
+            frame(vec![]);
+        }
+        let fitted = cen();
+        let btn = |pos, button, pressed| Event::PointerButton { pos, button, pressed, modifiers: Default::default() };
+        let key = |pressed| Event::Key {
+            key: Key::Space,
+            physical_key: Some(Key::Space),
+            pressed,
+            repeat: false,
+            modifiers: Default::default(),
+        };
+        let (a, b) = (Pos2::new(6.0, 6.0), Pos2::new(60.0, 40.0));
+        let mut drag = |button: B, space: bool| {
+            frame(vec![Event::PointerMoved(a)]);
+            if space {
+                frame(vec![key(true)]);
+            }
+            frame(vec![btn(a, button, true)]);
+            for k in 1..=6 {
+                frame(vec![Event::PointerMoved(a + (b - a) * (k as f32 / 6.0))]);
+            }
+            frame(vec![btn(b, button, false)]);
+            if space {
+                frame(vec![key(false)]);
+            }
+            frame(vec![]);
+        };
+        drag(B::Primary, false);
+        assert_eq!(cen(), fitted, "the left drag moved the sheet");
+        drag(B::Middle, false);
+        let moved = cen();
+        assert_ne!(moved, fitted, "the middle drag did not pan");
+        drag(B::Primary, true);
+        assert_ne!(cen(), moved, "Space + left did not pan");
+        let at = Pos2::new(300.0, 300.0);
+        frame(vec![Event::PointerMoved(at)]);
+        for _ in 0..2 {
+            frame(vec![btn(at, B::Middle, true)]);
+            frame(vec![btn(at, B::Middle, false)]);
+        }
+        frame(vec![]);
+        assert_eq!(cen(), fitted, "a double middle click did not fit the sheet");
     }
 }

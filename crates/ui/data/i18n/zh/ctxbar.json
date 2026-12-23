@@ -1,0 +1,10 @@
+{
+ "ctxbar.grip_tip": "选择栏：拖到上边或下边，点击查看更多",
+ "ctxbar.follow": "跟随所选对象",
+ "ctxbar.pin_top": "固定到上边",
+ "ctxbar.pin_bottom": "固定到下边",
+ "ctxbar.slim": "仅操作",
+ "ctxbar.full": "带数值、边和连接",
+ "ctxbar.hide": "隐藏，保留此手柄",
+ "ctxbar.show_props": "属性"
+}

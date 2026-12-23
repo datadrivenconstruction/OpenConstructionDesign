@@ -158,6 +158,7 @@
  "view_gfx.hatch.stone": "Stone grid",
  "view_gfx.hatch.stipple": "Stipple",
  "view_gfx.hatch.glass": "Glass lines",
+ "view_gfx.grid.hidden_3d": "Hidden in 3D. To show: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Hidden in this view, kept and deselected: {n}",
  "view_gfx.flt.bad_value": "Rule value not recognized: enter a number, optionally with a unit",
  "view_gfx.name_taken": "This name is already taken",

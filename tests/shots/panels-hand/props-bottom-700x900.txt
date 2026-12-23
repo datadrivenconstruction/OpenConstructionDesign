@@ -1,0 +1,5 @@
+size 700x900
+click-demo mixed
+dock props bottom
+frames 8
+shot props-bottom-700x900.png

@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Биіктік"
+ "level_props.level.elevation": "Биіктік",
+ "level_props.level.storey": "Қабат биіктігі",
+ "level_props.level.storey_up": "{name} деңгейіне дейін. Жоғарыдағы деңгейлер дәл сондай шамаға жылжиды.",
+ "level_props.level.storey_down": "Төмендегі {name} деңгейінен өлшенеді.",
+ "level_props.level.storey_none": "Өлшейтін басқа деңгей жоқ.",
+ "level_props.level.storey_bad": "0-ден үлкен биіктік енгізіңіз, мысалы {ex}."
 }

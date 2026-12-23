@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Skrýt",
  "mcp.set.copy_config": "Kopírovat nastavení AI agentů",
- "mcp.set.no_token": "Zatím žádný přístupový token. Nejprve zapněte server."
+ "mcp.set.no_token": "Zatím žádný přístupový token. Nejprve zapněte server.",
+ "mcp.check.caption": "Připojení",
+ "mcp.check.button": "Ověřit připojení",
+ "mcp.check.running": "Ověřování",
+ "mcp.check.tip": "Připojí se k tomuto serveru stejně jako AI klient a řekne, co je špatně a co dělat dál.",
+ "mcp.check.result": "Výsledek",
+ "mcp.check.ok": "Připojeno",
+ "mcp.check.bad": "Nepřipojeno",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "CHYBA",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "server",
+ "mcp.check.step.handshake": "navázání spojení",
+ "mcp.check.step.tools": "seznam nástrojů",
+ "mcp.check.step.editor": "okno editoru",
+ "mcp.check.next.ready": "Přidejte server do svého AI klienta: zkopírujte zde konfiguraci klienta nebo klientovi zadejte příkaz ddc mcp stdio.",
+ "mcp.check.next.not_running": "Na portu {port} nic neodpovídá. Zapněte zde MCP server; pokud je zapnutý, chyba výše říká, proč se nespustil (například port obsazený jiným programem: zvolte jiný port).",
+ "mcp.check.next.not_ours": "Na portu {port} odpovídá jiný program, ne editor. Zvolte zde jiný port nebo tento program zavřete.",
+ "mcp.check.next.no_token": "Zatím není uložen žádný přístupový token. Zapněte zde MCP server, čímž se vytvoří, a pak zkopírujte konfiguraci klienta.",
+ "mcp.check.next.token_rejected": "Uložený token není ten, který používá spuštěný editor (obnoven, jiný editor nebo starší verze). Znovu zkopírujte konfiguraci klienta; příkaz ddc mcp stdio si aktuální token načte sám.",
+ "mcp.check.next.editor_not_taking_calls": "Server běží, ale okno editoru teď nepřijímá volání: přeneste je do popředí, zavřete dialogy, počkejte na dokončení operace a ověřte znovu.",
+ "mcp.check.next.broken": "Server odpovídá, ale ne podle očekávání: přečtěte si řádky výše, aktualizujte editor a zkuste to znovu."
 }

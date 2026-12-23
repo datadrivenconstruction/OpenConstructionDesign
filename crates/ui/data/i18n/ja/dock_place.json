@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "パネルを移動: ウィンドウの端へドラッグ、またはクリックで一覧",
+ "dock.place.left": "左にドッキング",
+ "dock.place.right": "右にドッキング",
+ "dock.place.bottom": "下にドッキング",
+ "dock.place.float": "図面の上に浮かせる",
+ "dock.place.here": "パネルはすでにここにあります",
+ "dock.place.go": "パネルをここへ移動",
+ "cmd.ui.panel.props_show": "プロパティを表示(パネルを開く・表示する。閉じることはしない)"
+}

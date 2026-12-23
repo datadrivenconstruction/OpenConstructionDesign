@@ -625,11 +625,20 @@ enum Act {
     Close,
 }
 
+/// The way to a generated project: a browser has no command line.
+fn none_hint(web: bool) -> &'static str {
+    if web {
+        "gen.none_hint_web"
+    } else {
+        "gen.none_hint"
+    }
+}
+
 /// Window body (apart from the frame, for the layout probes).
 fn body(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) -> Act {
     sync(w, ed);
     let Some(cur) = w.cur.take() else {
-        kit::empty_note(ui, cat.t("gen.none"), Some(&cat.t("gen.none_hint")));
+        kit::empty_note(ui, cat.t("gen.none"), Some(&cat.t(none_hint(cfg!(target_arch = "wasm32")))));
         let mut act = Act::None;
         kit::dialog_footer(ui, |ui| {
             if kit::cancel_button(ui, cat.t("dlg.close")).clicked() {
@@ -768,6 +777,30 @@ mod tests {
 
     fn office() -> J {
         json!({"typology": "office", "floors": 2})
+    }
+
+    /// An empty window names the way that needs no AI model, in every language.
+    #[test]
+    fn the_empty_hint_names_the_command_without_ai() {
+        let cat = Catalog::new(ddc_ui::i18n::Lang::En);
+        for &l in ddc_ui::i18n::Lang::ALL {
+            let text = cat.t_in(l, none_hint(false));
+            assert!(text.contains("ddc gen --brief brief.json --out model.ddc"), "{}: {text}", l.code());
+        }
+    }
+
+    /// A browser runs no command: its text names none, and it is translated.
+    #[test]
+    fn the_empty_hint_of_the_web_build_names_no_command() {
+        use ddc_ui::i18n::Lang;
+        let cat = Catalog::new(Lang::En);
+        let en = cat.t_in(Lang::En, none_hint(true));
+        assert!(en.contains("browser"), "{en}");
+        for &l in Lang::ALL {
+            let text = cat.t_in(l, none_hint(true));
+            assert!(!text.contains("ddc") && !text.contains("gen.none"), "{}: {text}", l.code());
+            assert_eq!(text == en, l.code().starts_with("en"), "{}: {text}", l.code());
+        }
     }
 
     #[test]

@@ -23,5 +23,7 @@ Das Programm `ddc` bearbeitet Modelldateien ohne Fenster, und der MCP-Server lä
 - „Neues Token“ trennt die verbundenen Agenten sofort; [[cmd:ai.mcp_revoke]] entfernt den Zugriff.
 - Mit [[cmd:ai.mcp_confirm]] warten die Pläne der KI-Agenten im Bereich auf Ihre Bestätigung. „In Entwürfen ohne Nachfrage anwenden“ lässt eine falsche Änderung durch, bevor Sie sie sehen, und endet mit der Sitzung.
 - `ddc ai "<Anfrage>" --profile <Name>` führt den Assistenten ohne Fenster aus. Der Schlüssel kommt aus `DDC_AI_KEY` oder dem Schlüsselspeicher des Systems.
-- Eine kurze Werkzeugliste kostet den Agenten weniger Tokens: Die Adresse `/mcp?tools=core` (oder `ddc-mcp-stdio --core`) listet zehn Werkzeuge; `find_tools` und `use_tool` erreichen alle anderen, `docs_lookup` durchsucht die Modellierungsleitfäden.
+- Eine kurze Werkzeugliste kostet den Agenten weniger Tokens: Die Adresse `/mcp?tools=core` (oder `ddc mcp stdio --core`) listet zehn Werkzeuge; `find_tools` und `use_tool` erreichen alle anderen, `docs_lookup` durchsucht die Modellierungsleitfäden.
+- Verbindet sich ein Agent nicht, klicken Sie in [[cmd:ai.mcp_settings]] auf "Verbindung prüfen" oder starten Sie `ddc mcp check`: Der Test prüft Server, Token, Handshake und einen Aufruf über das Fenster und sagt, was zu tun ist. Ein Agent, der Programme startet, kann den Befehl `ddc mcp stdio` nutzen; er liest das aktuelle Token selbst.
+- `ddc render <Datei>` schreibt ein PNG des Modells ohne Fenster (`--plan <Ebene>` für einen Grundriss). In Etappen arbeiten: schreiben, prüfen, rendern, das Bild ansehen, korrigieren.
 - Der Browser-Editor hat weder MCP-Server noch Befehlszeile ([[topic:web_editor]]).

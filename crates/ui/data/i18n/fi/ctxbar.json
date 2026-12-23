@@ -1,0 +1,10 @@
+{
+ "ctxbar.grip_tip": "Valintapalkki: vedä ylä- tai alareunaan, napsauta nähdäksesi lisää",
+ "ctxbar.follow": "Seuraa valintaa",
+ "ctxbar.pin_top": "Kiinnitä yläreunaan",
+ "ctxbar.pin_bottom": "Kiinnitä alareunaan",
+ "ctxbar.slim": "Vain toiminnot",
+ "ctxbar.full": "Arvot, reunat ja liitokset",
+ "ctxbar.hide": "Piilota, jätä kahva",
+ "ctxbar.show_props": "Ominaisuudet"
+}

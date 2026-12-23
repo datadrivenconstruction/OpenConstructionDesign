@@ -43,6 +43,10 @@ pub struct SectionView {
     edit: crate::section_edit::SectionEdit,
     /// The section's crop region: frame, drag and the clip of what is drawn.
     crop: crate::plan_crop::CropUi,
+    /// Tags and dimensions of a plan view, edited by hand.
+    ann: crate::modify_tools::ann_edit::AnnEdit,
+    /// Level marks, grid bubbles and room tags of a section or elevation, placed by hand.
+    marks: crate::modify_tools::ann_edit::MarkSel,
 }
 
 /// (level of a plan or none, view, editor revision).
@@ -243,6 +247,12 @@ impl SectionView {
         crate::interact::SectionAdapter::new(id, a, b, self.center, self.scale, [c.x as f64, c.y as f64])
     }
 
+    /// The model was replaced: the selected tags, dimension and mark were the old one's.
+    pub(crate) fn drop_annotations(&mut self) {
+        self.ann = Default::default();
+        self.marks = Default::default();
+    }
+
     pub fn refit(&mut self) {
         self.fitted = None;
     }
@@ -383,15 +393,20 @@ impl SectionView {
         }
         // navigation: middle/left drag on empty space pans, wheel zooms to the cursor
         let s = self.scale;
-        if resp.dragged_by(egui::PointerButton::Middle)
-            || (resp.dragged_by(egui::PointerButton::Primary)
-                && !resp.drag_started_by(egui::PointerButton::Primary)
-                && !crate::annot_text::dragging()
-                && !self.edit.dragging()
-                && !self.crop.dragging())
-        {
+        let old_left = resp.dragged_by(egui::PointerButton::Primary)
+            && !resp.drag_started_by(egui::PointerButton::Primary)
+            && !crate::annot_text::dragging()
+            && !self.edit.dragging()
+            && !self.crop.dragging()
+            && !self.ann.active()
+            && !self.marks.active();
+        if crate::nav_scheme::pans_2d(&resp, ui, old_left) {
             let d = resp.drag_delta();
             self.center = self.center - v2(d.x as f64 / s, -d.y as f64 / s);
+        }
+        if resp.double_clicked_by(egui::PointerButton::Middle) {
+            self.fitted = None;
+            ui.ctx().request_repaint();
         }
         let hover = resp.hover_pos();
         let c0 = rect.center();
@@ -542,6 +557,10 @@ impl SectionView {
         let key = plan_level.map_or(ddc_model::ViewKey::Section(id), ddc_model::ViewKey::Plan);
         let gfx = crate::view_gfx_ui::layer(ed, key);
         gfx.paint.retain_prims(&mut d.prims);
+        if plan_level.is_none() {
+            // the marks stand where the user put them (the sheet's copy gets the same shifts)
+            let _ = ed.model.place_view_hands(key, &mut d.prims);
+        }
         // selection: the section under the cursor, else the nearest edge (5 px)
         let pick = |p: Pos2| -> Option<(&'static str, i64)> {
             let w = to_w(p);
@@ -646,7 +665,21 @@ impl SectionView {
             && !level_tool
             && !measuring
             && self.crop.input(ui, &resp, ed, ddc_model::ViewKey::Section(id), &to_v, &to_w);
-        let editing = !crop_took && !level_tool && !hosted && !measuring && !crate::annot_text::dragging();
+        let free = !crop_took && !level_tool && !hosted && !measuring && !crate::annot_text::dragging();
+        let ann_took = free
+            && match plan_level {
+                Some(l) => {
+                    let (r, to_m) = (crate::overlay::GRIP_HIT_PX as f64 / s, |p: Pos2| to_w(p));
+                    self.ann.input(ui, &resp, ed, l, l, 0.0, &to_m, r)
+                }
+                None if spec.is_some() => {
+                    let handles = crate::modify_tools::ann_edit::mark_handles(&d.prims);
+                    let r = crate::overlay::GRIP_HIT_PX as f64 / s;
+                    self.marks.input(ui, &resp, ed, key, &handles, &|p| to_w(p), r)
+                }
+                None => false,
+            };
+        let editing = free && !ann_took && !(crate::nav_scheme::key_nav(ui) && ui.input(|i| i.pointer.primary_down()));
         match &frame {
             Some(f) if editing => {
                 if resp.drag_started_by(egui::PointerButton::Primary) {
@@ -667,7 +700,7 @@ impl SectionView {
             }
             _ => self.edit.cancel(),
         }
-        if resp.clicked() && !crop_took && !level_tool && !anno_used && !hosted && !measuring {
+        if resp.clicked() && !crop_took && !level_tool && !anno_used && !hosted && !measuring && !ann_took {
             ed.selection = resp
                 .interact_pointer_pos()
                 .and_then(pick)
@@ -879,6 +912,10 @@ impl SectionView {
             crate::modify_tools::dims::draw_level(&painter, ed, l, &anno_to_s, t);
             let tags = self.plan_tags(ed, l);
             crate::modify_tools::tags::draw_tag_list(&painter, tags, &anno_to_s, t, None);
+            self.ann.draw(ed, &painter, &|q| to_s((q.x, q.y)), t);
+        } else if spec.is_some() {
+            let handles = crate::modify_tools::ann_edit::mark_handles(&d.prims);
+            self.marks.draw(&painter, &handles, &|q| to_s((q.x, q.y)), t);
         }
         crate::annot_text::draw(ui, &painter, rect, ed, t, &anno_to_s, anno_view);
         // tool preview (session, else the wall draft of the plan) as its cut by this view
@@ -1306,6 +1343,8 @@ mod tests {
 
     #[test]
     fn a_drag_in_a_section_edits_the_selected_wall_and_pans_elsewhere() {
+        // this is the classic scheme: the left drag on empty paper pans
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Classic);
         let mut ed = Editor::new_in_memory().unwrap();
         let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
         let wall_type = ed.model.add_wall_type("W section", &layer).unwrap();
@@ -1352,6 +1391,69 @@ mod tests {
         assert!((now(&ed).height - 3.5).abs() < 1e-5, "{:?}", now(&ed));
         ed.undo();
         assert!((now(&ed).height - 3.0).abs() < 1e-5);
+    }
+
+    /// A drag of `button` (with Space held when `space`) from `a` to `b` in four steps.
+    fn drag_with(v: &mut SectionView, ed: &mut Editor, id: i64, ctx: &egui::Context, button: egui::PointerButton, space: bool, a: Pos2, b: Pos2) {
+        let btn = |pos, pressed| egui::Event::PointerButton { pos, button, pressed, modifiers: Default::default() };
+        let key = |pressed| egui::Event::Key {
+            key: egui::Key::Space,
+            physical_key: Some(egui::Key::Space),
+            pressed,
+            repeat: false,
+            modifiers: Default::default(),
+        };
+        frame(v, ed, id, ctx, vec![egui::Event::PointerMoved(a)]);
+        if space {
+            frame(v, ed, id, ctx, vec![key(true)]);
+        }
+        frame(v, ed, id, ctx, vec![btn(a, true)]);
+        for k in 1..=4 {
+            let p = a + (b - a) * (k as f32 / 4.0);
+            frame(v, ed, id, ctx, vec![egui::Event::PointerMoved(p)]);
+        }
+        frame(v, ed, id, ctx, vec![btn(b, false)]);
+        if space {
+            frame(v, ed, id, ctx, vec![key(false)]);
+        }
+    }
+
+    /// The default scheme: the left button on empty paper does not pan (it is for selecting and
+    /// frames); the middle button pans, and so does Space + left for a mouse without a middle button;
+    /// a double middle click fits the drawing again.
+    #[test]
+    fn in_a_section_only_the_middle_button_or_space_pans() {
+        use egui::PointerButton::{Middle, Primary};
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let sec = sec::spec_from("S", v2(0.0, 1.0), v2(10.0, 1.0), None).unwrap();
+        let id = ed.model.add_view_def(&sec).unwrap();
+        ed.reload().unwrap();
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut v = SectionView::default();
+        for _ in 0..3 {
+            frame(&mut v, &mut ed, id, &ctx, vec![]);
+        }
+        let (p, q) = (Pos2::new(300.0, 250.0), Pos2::new(380.0, 290.0));
+        let c = v.center;
+        drag_with(&mut v, &mut ed, id, &ctx, Primary, false, p, q);
+        assert_eq!(v.center, c, "the left drag panned the drawing");
+        drag_with(&mut v, &mut ed, id, &ctx, Middle, false, p, q);
+        assert!((v.center - c).len() > 0.01, "the middle drag did not pan");
+        let c = v.center;
+        drag_with(&mut v, &mut ed, id, &ctx, Primary, true, p, q);
+        assert!((v.center - c).len() > 0.01, "Space + left did not pan");
+        let moved = v.center;
+        let btn = |pressed| egui::Event::PointerButton { pos: p, button: Middle, pressed, modifiers: Default::default() };
+        frame(&mut v, &mut ed, id, &ctx, vec![egui::Event::PointerMoved(p)]);
+        for _ in 0..2 {
+            frame(&mut v, &mut ed, id, &ctx, vec![btn(true)]);
+            frame(&mut v, &mut ed, id, &ctx, vec![btn(false)]);
+        }
+        for _ in 0..2 {
+            frame(&mut v, &mut ed, id, &ctx, vec![]);
+        }
+        assert_ne!(v.center, moved, "a double middle click did not fit the drawing");
     }
 
     #[test]

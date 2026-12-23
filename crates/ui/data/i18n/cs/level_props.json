@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Kóta"
+ "level_props.level.elevation": "Kóta",
+ "level_props.level.storey": "Výška podlaží",
+ "level_props.level.storey_up": "Po {name}. Podlaží nad ním se posunou o stejnou hodnotu.",
+ "level_props.level.storey_down": "Měřeno od {name}, podlaží pod ním.",
+ "level_props.level.storey_none": "Není žádné další podlaží, ke kterému by se měřilo.",
+ "level_props.level.storey_bad": "Zadejte výšku větší než 0, například {ex}."
 }

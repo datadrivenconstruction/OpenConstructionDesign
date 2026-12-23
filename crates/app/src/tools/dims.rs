@@ -76,6 +76,12 @@ fn wall_at(ed: &Editor, p: V2, r: f64) -> Option<(i64, V2, V2, f64)> {
         .map(|x| (x.1, x.2, x.3, x.4))
 }
 
+/// A dimension tool for tests of other modules (the acceptance test drags a dimension).
+#[cfg(test)]
+pub(crate) fn tool_for_tests(mode: DimMode) -> DimTool {
+    DimTool::new(mode)
+}
+
 impl DimTool {
     pub fn new(mode: DimMode) -> Self {
         Self {
@@ -346,7 +352,13 @@ pub fn prims(g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String) -> Vec<Prim> {
                 out.push(Prim::Seg(q, m + l.n * OVER, 0.75, Part::Witness));
                 tick(&mut out, m, l.dir, l.n);
             }
-            out.push(Prim::Label((a + b) * 0.5 + l.n * LIFT, len(l.value())));
+            let mid = (a + b) * 0.5;
+            let at = mid + l.n * LIFT + l.text_shift();
+            // the text taken off its line keeps a thin leader to the middle of the line
+            if l.text.y.abs() > 1e-9 {
+                out.push(Prim::Seg(mid, at, 0.5, Part::Label));
+            }
+            out.push(Prim::Label(at, len(l.value())));
         }
         G::Angular {
             center,
@@ -429,12 +441,17 @@ fn seg_dist(p: V2, a: V2, b: V2) -> f64 {
 /// Placed dimension of the current level under `p` (capture radius `r`, m) and its part;
 /// the nearest wins, a label counts as distance 0.
 pub fn hit(ed: &Editor, p: V2, r: f64) -> Option<(i64, Part)> {
-    let ds = ed.model.dims(ed.level).ok()?;
+    hit_in(ed, ed.level, p, r)
+}
+
+/// [`hit`] among the dimensions of `level` (a viewport of a sheet shows another level).
+pub fn hit_in(ed: &Editor, level: i64, p: V2, r: f64) -> Option<(i64, Part)> {
+    let ds = ed.dims_on(level).ok()?;
     let len = len_fn(ed);
     // r is 8 px in the model: label box from an approximate caption glyph size
     let px = r / 8.0;
     let mut best: Option<(f64, i64, Part)> = None;
-    for d in &ds {
+    for d in ds.iter() {
         for pr in prims(&d.geom, &len) {
             let (dist, part) = match pr {
                 Prim::Seg(a, b, _, part) => (seg_dist(p, a, b), part),
@@ -510,11 +527,16 @@ pub struct DimSel {
     pub drag: Option<(i64, V2, V2)>,
     /// The drag moves this measured point (0 or 1) of a linear dimension, not its line.
     pub end: Option<usize>,
+    /// The drag moves the value text of a linear dimension along and off its line.
+    pub text: bool,
+    /// The level whose dimensions these are; None: the level of the editor (a sheet viewport
+    /// sets the level of its plan).
+    pub level: Option<i64>,
 }
 
 /// Measured point of the selected linear dimension under `p`.
-fn end_at(ed: &Editor, id: i64, p: V2, r: f64) -> Option<usize> {
-    let ddc_model::DimGeom::Linear(l) = find(ed, id)?.geom else {
+fn end_at(ed: &Editor, level: i64, id: i64, p: V2, r: f64) -> Option<usize> {
+    let ddc_model::DimGeom::Linear(l) = find_in(ed, level, id)?.geom else {
         return None;
     };
     [l.a, l.b].iter().position(|q| (*q - p).len() <= r)
@@ -535,11 +557,41 @@ fn end_ref(ed: &Editor, old: &DimRef, p: V2, r: f64) -> DimRef {
 }
 
 fn find(ed: &Editor, id: i64) -> Option<ddc_model::Annot> {
-    ed.model
-        .dims(ed.level)
-        .ok()?
-        .into_iter()
-        .find(|a| a.id == id)
+    find_in(ed, ed.level, id)
+}
+
+fn find_in(ed: &Editor, level: i64, id: i64) -> Option<ddc_model::Annot> {
+    ed.dims_on(level).ok()?.iter().find(|a| a.id == id).cloned()
+}
+
+/// Where the value of a dimension is written.
+pub fn label_of(g: &ddc_model::DimGeom) -> Option<V2> {
+    prims(g, &|_| String::new()).into_iter().find_map(|x| match x {
+        Prim::Label(c, _) => Some(c),
+        _ => None,
+    })
+}
+
+/// The shift of the value text after a drag from `from` to `to`: (along the line, off it).
+fn text_to(l: &ddc_geom::dim::Linear, from: V2, to: V2) -> V2 {
+    let d = to - from;
+    v2(l.text.x + d.dot(l.dir), l.text.y + d.dot(l.n))
+}
+
+/// The geometry of `a` as the drag of `s` shows it: the line follows only a drag of the line,
+/// the value text only a drag of the text.
+pub fn shown(a: &ddc_model::Annot, s: &DimSel) -> ddc_model::DimGeom {
+    let Some((_, from, to)) = s.drag.filter(|d| d.0 == a.id && s.end.is_none()) else {
+        return a.geom.clone();
+    };
+    match &a.geom {
+        ddc_model::DimGeom::Linear(l) if s.text => {
+            let mut m = *l;
+            m.text = text_to(l, from, to);
+            ddc_model::DimGeom::Linear(m)
+        }
+        g => dragged(a, from, to).map_or_else(|| g.clone(), |x| x.0),
+    }
 }
 
 fn op_err(e: ddc_model::Error) -> String {
@@ -547,9 +599,17 @@ fn op_err(e: ddc_model::Error) -> String {
 }
 
 impl DimSel {
-    /// An element selection made elsewhere replaces the dimension selection.
+    fn lv(&self, ed: &Editor) -> i64 {
+        self.level.unwrap_or(ed.level)
+    }
+
+    /// An element selection made elsewhere replaces the dimension selection; a dimension that
+    /// is no longer there leaves it.
     pub fn sync(&mut self, ed: &Editor) {
-        if !ed.selection.is_empty() && self.drag.is_none() {
+        let Some(id) = self.id.filter(|_| self.drag.is_none()) else {
+            return;
+        };
+        if !ed.selection.is_empty() || find_in(ed, self.lv(ed), id).is_none() {
             self.id = None;
         }
     }
@@ -561,7 +621,7 @@ impl DimSel {
             self.id = None;
             return false;
         }
-        match hit(ed, p, r) {
+        match hit_in(ed, self.lv(ed), p, r) {
             Some((id, _)) => {
                 self.id = Some(id);
                 ed.selection.clear();
@@ -577,9 +637,10 @@ impl DimSel {
     /// Press on a dimension line or label selects it and starts the drag. True: taken.
     pub fn press(&mut self, ed: &mut Editor, p: V2, r: f64, elem: bool) -> bool {
         self.end = None;
-        if let Some(id) = self.id {
+        self.text = false;
+        if let Some(id) = self.id.filter(|_| self.lv(ed) == ed.level) {
             // a measured point sits on a wall end, so its grip wins over the element there
-            if let Some(i) = end_at(ed, id, p, r) {
+            if let Some(i) = end_at(ed, ed.level, id, p, r) {
                 self.end = Some(i);
                 self.drag = Some((id, p, p));
                 return true;
@@ -588,9 +649,11 @@ impl DimSel {
         if elem {
             return false;
         }
-        match hit(ed, p, r) {
-            Some((id, Part::Line | Part::Label)) => {
+        match hit_in(ed, self.lv(ed), p, r) {
+            Some((id, part @ (Part::Line | Part::Label))) => {
                 self.id = Some(id);
+                self.text = part == Part::Label
+                    && find_in(ed, self.lv(ed), id).is_some_and(|a| matches!(a.geom, ddc_model::DimGeom::Linear(_)));
                 self.drag = Some((id, p, p));
                 ed.selection.clear();
                 true
@@ -610,12 +673,24 @@ impl DimSel {
         let Some((id, from, to)) = self.drag.take() else {
             return Ok(false);
         };
-        let Some(a) = find(ed, id) else {
+        let Some(a) = find_in(ed, self.lv(ed), id) else {
             self.id = None;
             return Ok(false);
         };
         if let Some(i) = self.end.take() {
             return Self::move_end(ed, &a, i, to);
+        }
+        if std::mem::take(&mut self.text) {
+            let ddc_model::DimGeom::Linear(l) = &a.geom else {
+                return Ok(false);
+            };
+            let d = to - from;
+            if d.len() < 1e-9 {
+                return Ok(false);
+            }
+            let shift = text_to(l, from, to);
+            let f = OpFn(Arc::new(move |m| m.set_dim_text(id, Some((shift.x, shift.y)))));
+            return ed.run_op(f).map(|_| true).map_err(op_err);
         }
         let Some((_, offset)) = dragged(&a, from, to) else {
             return Ok(false);
@@ -648,13 +723,88 @@ impl DimSel {
         ed.run_op(f).map(|_| true).map_err(op_err)
     }
 
+    /// The selected dimension with its geometry.
+    pub fn current(&self, ed: &Editor) -> Option<ddc_model::Annot> {
+        find_in(ed, self.lv(ed), self.id?)
+    }
+
+    fn edit(&mut self, ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) -> Result<bool, String> {
+        ed.run_op(OpFn(Arc::new(f))).map(|_| true).map_err(op_err)
+    }
+
+    /// The dimension line goes to the other side of the measured points.
+    pub fn flip(&mut self, ed: &mut Editor) -> Result<bool, String> {
+        let Some(id) = self.id else { return Ok(false) };
+        self.edit(ed, move |m| m.flip_dim(id))
+    }
+
+    /// The value text goes back to its place on the line.
+    pub fn reset_text(&mut self, ed: &mut Editor) -> Result<bool, String> {
+        let Some(id) = self.id else { return Ok(false) };
+        if self.current(ed).is_none_or(|a| !matches!(a.geom, ddc_model::DimGeom::Linear(l) if l.text.len() > 1e-9)) {
+            return Ok(false);
+        }
+        self.edit(ed, move |m| m.set_dim_text(id, None))
+    }
+
+    /// A witness point at `p`: a wall end or opening edge there, else a free point on the
+    /// measured axis. The dimension is cut in two that keep its line; the second becomes selected.
+    pub fn add_point(&mut self, ed: &mut Editor, p: V2, r: f64) -> Result<bool, String> {
+        let Some(a) = self.current(ed) else { return Ok(false) };
+        let (ddc_model::DimGeom::Linear(l), Some(old)) = (&a.geom, a.spec.refs.first()) else {
+            return Ok(false);
+        };
+        // walls of another level than the editor's are not on its plan: only a free point there
+        let hit = if self.lv(ed) == ed.level { end_ref(ed, old, p, r) } else { DimRef::Point((p.x, p.y)) };
+        let at = match hit {
+            DimRef::Point(_) => {
+                let q = l.a + l.dir * (p - l.a).dot(l.dir);
+                DimRef::Point((q.x, q.y))
+            }
+            x => x,
+        };
+        let id = a.id;
+        let made = Arc::new(std::sync::atomic::AtomicI64::new(0));
+        let out = made.clone();
+        let f = OpFn(Arc::new(move |m| {
+            out.store(m.split_dim(id, at)?, std::sync::atomic::Ordering::Relaxed);
+            Ok(())
+        }));
+        ed.run_op(f).map_err(op_err)?;
+        self.id = Some(made.load(std::sync::atomic::Ordering::Relaxed)).filter(|i| *i != 0).or(self.id);
+        Ok(true)
+    }
+
+    /// Removes the witness point of the selected dimension nearest to `p`: it joins the
+    /// dimension of the same line that shares the point.
+    pub fn remove_point(&mut self, ed: &mut Editor, p: V2) -> Result<bool, String> {
+        let Some(a) = self.current(ed) else { return Ok(false) };
+        let ddc_model::DimGeom::Linear(l) = &a.geom else {
+            return Ok(false);
+        };
+        let i = usize::from((l.b - p).len() < (l.a - p).len());
+        let Some(shared) = a.spec.refs.get(i).copied() else {
+            return Ok(false);
+        };
+        // other chains may share the point: the neighbour is the one on the same line
+        let all = ed.dims_on(self.lv(ed)).map_err(op_err)?;
+        let other = all.iter().find(|d| {
+            d.id != a.id && d.spec.on_line_of(&a.spec) && d.spec.refs.iter().take(2).any(|r| *r == shared)
+        });
+        let Some(o) = other else {
+            return Err(crate::tr("annot.menu.no_neighbour", &[]));
+        };
+        let (keep, gone) = (a.id, o.id);
+        self.edit(ed, move |m| m.merge_dims(keep, gone))
+    }
+
     /// Del: removes the selected dimension as one undo step. Ok(false): nothing selected.
     pub fn delete(&mut self, ed: &mut Editor) -> Result<bool, String> {
         self.drag = None;
         let Some(id) = self.id.take() else {
             return Ok(false);
         };
-        if find(ed, id).is_none() {
+        if find_in(ed, self.lv(ed), id).is_none() {
             return Ok(false);
         }
         let f = OpFn(Arc::new(move |m| m.delete_dim(id)));
@@ -664,6 +814,7 @@ impl DimSel {
     /// Esc: cancels the drag first, then clears the selection. True: something was cleared.
     pub fn escape(&mut self) -> bool {
         self.end = None;
+        self.text = false;
         if self.drag.take().is_some() {
             return true;
         }
@@ -706,11 +857,11 @@ pub fn draw(p: &egui::Painter, ed: &Editor, to_s: &dyn Fn(V2) -> Pos2, t: &Token
 
 /// The placed dimensions of `level`, drawn as on the live plan of that level.
 pub fn draw_level(p: &egui::Painter, ed: &Editor, level: i64, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) -> usize {
-    let Ok(ds) = ed.model.dims(level) else {
+    let Ok(ds) = ed.dims_on(level) else {
         return 0;
     };
     let len = len_fn(ed);
-    for d in &ds {
+    for d in ds.iter() {
         let col = if d.orphan { t.ov().warning } else { t.text };
         paint(p, &prims(&d.geom, &len), to_s, col, 0.0, t);
     }
@@ -735,12 +886,9 @@ pub fn draw_selected(
         return;
     };
     let ov = t.ov();
-    let geom = match sel.drag {
-        Some((d, from, to)) if d == id && sel.end.is_none() => dragged(&a, from, to).map_or(a.geom.clone(), |g| g.0),
-        _ => a.geom.clone(),
-    };
+    let geom = shown(&a, sel);
     paint(p, &prims(&geom, &len_fn(ed)), to_s, ov.selection, 0.75, t);
-    let hot = sel.drag.is_some();
+    let hot = sel.drag.is_some() && sel.end.is_none() && !sel.text;
     let arrows = |n: V2| Grip::Arrows(egui::vec2(n.x as f32, -n.y as f32).normalized());
     match &geom {
         G::Linear(l) => {
@@ -1042,6 +1190,8 @@ mod tests {
             id: Some(id),
             drag: None,
             end: None,
+            text: false,
+            level: None,
         };
         assert!(!s.press(&mut ed, p, r, elem), "the wall drag wins");
         assert!(!s.click(&mut ed, p, r, elem));

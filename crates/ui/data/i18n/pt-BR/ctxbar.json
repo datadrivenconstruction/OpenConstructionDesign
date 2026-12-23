@@ -1,0 +1,10 @@
+{
+ "ctxbar.grip_tip": "Barra de seleção: arraste para a borda superior ou inferior, clique para mais",
+ "ctxbar.follow": "Seguir a seleção",
+ "ctxbar.pin_top": "Fixar na borda superior",
+ "ctxbar.pin_bottom": "Fixar na borda inferior",
+ "ctxbar.slim": "Somente ações",
+ "ctxbar.full": "Com valores, arestas e uniões",
+ "ctxbar.hide": "Ocultar, manter esta alça",
+ "ctxbar.show_props": "Propriedades"
+}

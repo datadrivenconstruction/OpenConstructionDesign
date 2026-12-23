@@ -1,6 +1,8 @@
 {
  "snap_refine.settings.snap_px": "スナップ半径",
  "snap_refine.settings.snap_px_desc": "点または線にスナップするために、カーソルがどれくらい近づく必要があるかを画面ピクセルで指定します。タッチスクリーンや高密度ディスプレイでは大きめにすると便利です。",
+ "snap_refine.settings.angle_step": "角度ステップ",
+ "snap_refine.settings.angle_step_desc": "作図とドラッグ中の方向の吸着です。直角が最も強く、次に作業中の壁の軸から測ったこの角度のステップが働きます。0 は直角のみです。Shift を押している間は解除され、ステータスバーのロックで方向を固定できます。",
  "snap_refine.settings.px_suffix": " px",
  "snap_refine.hint.horizontal": "水平",
  "snap_refine.hint.vertical": "垂直",

@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Přesunout panel: přetáhněte jej k okraji okna nebo klikněte pro seznam",
+ "dock.place.left": "Ukotvit vlevo",
+ "dock.place.right": "Ukotvit vpravo",
+ "dock.place.bottom": "Ukotvit dole",
+ "dock.place.float": "Plovoucí nad výkresem",
+ "dock.place.here": "Panel už je zde",
+ "dock.place.go": "Přesunout panel sem",
+ "cmd.ui.panel.props_show": "Zobrazit vlastnosti (otevře nebo odkryje panel, nikdy ho nesbalí)"
+}

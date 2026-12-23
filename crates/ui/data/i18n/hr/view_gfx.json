@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Kamena mreža",
  "view_gfx.hatch.stipple": "Točkanje",
  "view_gfx.hatch.glass": "Linije stakla",
+ "view_gfx.grid.hidden_3d": "Skriveno u 3D-u. Za prikaz: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Skriveno u ovom pogledu, zadržano i poništeno odabira: {n}",
  "view_gfx.flt.bad_value": "Vrijednost pravila nije prepoznata: upišite broj, po želji s jedinicom",
  "view_gfx.name_taken": "Ovaj naziv je već zauzet",

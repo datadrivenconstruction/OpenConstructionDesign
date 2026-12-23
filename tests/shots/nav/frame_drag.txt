@@ -1,0 +1,8 @@
+# Left drag on empty space draws the selection frame (frames of the drag go to the sequence).
+size 1600x1000
+scene tower
+run view.3d
+wait 2
+nav pro
+seq nav_frame
+drag 400,300 500,350 6 l 1

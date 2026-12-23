@@ -253,6 +253,16 @@ fn drawing_the_window_changes_nothing() {
     assert!(app.hvac_values.open && app.ed.revision == rev);
 }
 
+/// The command only opens the window: in every language its text names the button that calculates.
+#[test]
+fn the_room_loads_description_names_the_button_in_every_language() {
+    let cat = Catalog::new(Lang::En);
+    for &l in Lang::ALL {
+        let (text, run) = (cat.t_in(l, "cmd.mep.room_loads.desc"), cat.t_in(l, "room_loads.run"));
+        assert!(text.contains(&run), "{}: {text}", l.code());
+    }
+}
+
 /// The command shows the button and writes nothing; the button is one undo step.
 #[test]
 fn the_room_loads_command_waits_for_the_button() {

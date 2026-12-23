@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "석재 격자",
  "view_gfx.hatch.stipple": "점묘",
  "view_gfx.hatch.glass": "유리 선",
+ "view_gfx.grid.hidden_3d": "3D에서 숨겨져 있습니다. 표시하려면: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "이 뷰에서 숨김, 유지되고 선택 해제됨: {n}",
  "view_gfx.flt.bad_value": "규칙 값을 인식할 수 없습니다: 숫자를 입력하세요(단위 선택 가능)",
  "view_gfx.name_taken": "이미 사용 중인 이름입니다",

@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Алдыңғыға перпендикуляр",
  "snap_refine.hint.parallel": "Алдыңғыға параллель",
  "snap_refine.hint.on_axis": "Қабырға осінде",
- "snap_refine.no_snap": "Ілінусіз (Alt)"
+ "snap_refine.no_snap": "Ілінусіз (Alt)",
+ "snap_refine.settings.angle_step": "Бұрыш қадамы",
+ "snap_refine.settings.angle_step_desc": "Сызу мен сүйреу кезіндегі бағытқа тарту: тік бұрыштар ең қатты тартады, содан соң жұмыс істеп жатқан қабырғалар осьтерінен өлшенген осы бұрыш қадамдары. 0 тек тік бұрыштарды қалдырады. Босату үшін Shift басып тұрыңыз; күй жолағындағы құлып бағытты бекітеді."
 }

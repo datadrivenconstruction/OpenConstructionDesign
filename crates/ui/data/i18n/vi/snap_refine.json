@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Vuông góc với đường trước",
  "snap_refine.hint.parallel": "Song song với đường trước",
  "snap_refine.hint.on_axis": "Trên trục tường",
- "snap_refine.no_snap": "Không bắt điểm (Alt)"
+ "snap_refine.no_snap": "Không bắt điểm (Alt)",
+ "snap_refine.settings.angle_step": "Bước góc",
+ "snap_refine.settings.angle_step_desc": "Bắt hướng khi vẽ và kéo: góc vuông hút mạnh nhất, sau đó là các bước của góc này đo từ trục những bức tường bạn đang làm. 0 chỉ giữ góc vuông. Giữ Shift để thả tự do; khóa trên thanh trạng thái cố định hướng."
 }

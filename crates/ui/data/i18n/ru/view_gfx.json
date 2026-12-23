@@ -158,6 +158,7 @@
  "view_gfx.hatch.stone": "Сетка камня",
  "view_gfx.hatch.stipple": "Точки",
  "view_gfx.hatch.glass": "Линии стекла",
+ "view_gfx.grid.hidden_3d": "Скрыто в 3D. Показать: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Скрытые в виде элементы не удалены и сняты с выбора: {n}",
  "view_gfx.flt.bad_value": "Значение правила не распознано: укажите число или число с единицей",
  "view_gfx.name_taken": "Такое имя уже занято",

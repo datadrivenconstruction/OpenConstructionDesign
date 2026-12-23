@@ -56,7 +56,7 @@ pub use import::{book_info, book_project, import_xlsx, import_xlsx_hooked, impor
 pub use new_row::clone_row_as_new;
 pub use type_rows::{changed_types, type_row};
 pub use msg::{category_key, column_label, dup_conflict_rows, fill_template, match_template, ptype_key};
-pub use scope::{rows_outside, Cat, Scope, Selected};
+pub use scope::{rows_outside, Cat, Scope, Selected, OTHER_FAMILIES};
 pub use sheet_alias::{Renamed, SheetCandidate};
 pub use ops_adapter::{edit_name, edits_to_envelope, Adapted, Refusal};
 pub use sync::{changed as book_changed, Stamp, Watch, POLL, SETTLE_CHECKS, SETTLE_STEP};

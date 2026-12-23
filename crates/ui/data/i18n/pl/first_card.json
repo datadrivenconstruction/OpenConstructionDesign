@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Zapisz kosztorys każdej warstwy z ilościami według kondygnacji jako skoroszyt XLSX",
  "first_card.card.estimate_file": "Kosztorys",
  "first_card.card.saved": "Zapisano {file}",
- "first_card.card.failed": "Nie udało się zapisać: {e}"
+ "first_card.card.failed": "Nie udało się zapisać: {e}",
+ "first_card.card.more": "Kroki",
+ "first_card.card.less": "Mniej"
 }

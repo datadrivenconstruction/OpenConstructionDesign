@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Salvesta iga kihi maksumuse hinnang koos korruste kaupa kogustega XLSX-töövihikuna",
  "first_card.card.estimate_file": "Hinnang",
  "first_card.card.saved": "Salvestatud {file}",
- "first_card.card.failed": "Salvestamine ebaõnnestus: {e}"
+ "first_card.card.failed": "Salvestamine ebaõnnestus: {e}",
+ "first_card.card.more": "Sammud",
+ "first_card.card.less": "Vähem"
 }

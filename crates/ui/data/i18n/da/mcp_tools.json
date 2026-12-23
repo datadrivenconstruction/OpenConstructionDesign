@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Skjul",
  "mcp.set.copy_config": "Kopiér AI-agentkonfiguration",
- "mcp.set.no_token": "Intet adgangstoken endnu. Tænd serveren først."
+ "mcp.set.no_token": "Intet adgangstoken endnu. Tænd serveren først.",
+ "mcp.check.caption": "Forbindelse",
+ "mcp.check.button": "Test forbindelse",
+ "mcp.check.running": "Tester",
+ "mcp.check.tip": "Forbinder til denne server, som en AI-klient gør, og fortæller, hvad der er galt, og hvad du skal gøre.",
+ "mcp.check.result": "Resultat",
+ "mcp.check.ok": "Forbundet",
+ "mcp.check.bad": "Ikke forbundet",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "FEJL",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "server",
+ "mcp.check.step.handshake": "håndtryk",
+ "mcp.check.step.tools": "værktøjsliste",
+ "mcp.check.step.editor": "editorvindue",
+ "mcp.check.next.ready": "Føj serveren til din AI-klient: kopiér klientkonfigurationen her, eller giv klienten kommandoen ddc mcp stdio.",
+ "mcp.check.next.not_running": "Intet svarer på port {port}. Slå MCP-serveren til her; hvis den er slået til, forklarer fejlen ovenfor, hvorfor den ikke kunne starte (for eksempel en port optaget af et andet program: vælg en anden port).",
+ "mcp.check.next.not_ours": "Et andet program svarer på port {port}, ikke editoren. Vælg en anden port her, eller luk det program.",
+ "mcp.check.next.no_token": "Der er endnu ikke gemt noget adgangstoken. Slå MCP-serveren til her, hvilket opretter det, og kopiér derefter klientkonfigurationen.",
+ "mcp.check.next.token_rejected": "Det gemte token er ikke det, den kørende editor bruger (fornyet, en anden editor eller en ældre version). Kopiér klientkonfigurationen igen; kommandoen ddc mcp stdio læser selv det aktuelle token.",
+ "mcp.check.next.editor_not_taking_calls": "Serveren kører, men editorvinduet modtager ikke kald nu: bring det forrest, luk dialoger, vent på den igangværende handling, og test igen.",
+ "mcp.check.next.broken": "Serveren svarer, men ikke som forventet: læs linjerne ovenfor, opdater editoren, og prøv igen."
 }

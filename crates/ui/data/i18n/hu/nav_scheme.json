@@ -1,0 +1,23 @@
+{
+ "v3d.hint.nav_pro": "Bal: kijelölés és keret · Középső: eltolás · Shift + középső: forgatás · Görgő: nagyítás · Dupla középső kattintás: minden látszik",
+ "v3d.hint.nav_game": "Bal: kijelölés · Jobb: forgatás · Jobb + W A S D: mozgás · Középső: eltolás · Görgő: nagyítás · F: minden látszik",
+ "v3d.hint.nav_keys": "Nincs középső gomb? Eltoláshoz tartsa lenyomva a szóközt és húzzon (szóköz + Shift: forgatás), vagy használja a jobb oldali gombokat.",
+ "v3d.nav.orbit": "Forgatás",
+ "v3d.nav.orbit_tip": "A bal gomb forgatja a nézetet, amíg újra meg nem nyomja ezt vagy az Esc billentyűt.",
+ "v3d.nav.pan": "Eltolás",
+ "v3d.nav.pan_tip": "A bal gomb eltolja a nézetet, amíg újra meg nem nyomja ezt vagy az Esc billentyűt.",
+ "v3d.nav.fit": "Minden látszik",
+ "v3d.nav.fit_tip": "A teljes modell megjelenítése (F).",
+ "v3d.nav.card_new": "Mozgás 3D-ben",
+ "v3d.nav.card_changed": "A navigáció megváltozott",
+ "v3d.nav.card_changed_body": "A bal gomb most már csak kijelöl, kijelölőkeretet húz és elemeket mozgat. Eltolás: középső gomb, forgatás: Shift + középső gomb, nagyítás: görgő.",
+ "v3d.nav.card_ok": "Értem",
+ "v3d.nav.card_game": "Játékszerű navigáció",
+ "v3d.nav.card_classic": "A bal gomb forgat",
+ "v3d.nav.card_back": "Vissza a régi sémához",
+ "settings.nav_scheme": "Egérnavigáció",
+ "settings.nav_scheme_desc": "Mely gombok jelölnek ki, és melyek mozgatják a nézetet 3D-ben, alaprajzon, metszeten és lapon. Középső gomb nélkül tartsa lenyomva a szóközt, és húzzon.",
+ "settings.nav_scheme.pro": "Szabványos: bal kijelöl, középső eltol",
+ "settings.nav_scheme.game": "Játék: jobb forgat, közeli falak rejtve",
+ "settings.nav_scheme.classic": "Régi: a bal gomb forgat"
+}

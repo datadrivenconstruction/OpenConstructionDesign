@@ -17,6 +17,9 @@ use std::thread::{self, JoinHandle};
 use web_time::{Duration, Instant};
 
 const ENDPOINT: &str = "/mcp";
+/// Answers without a token: only that this is the editor's server, so that a check can tell it from
+/// another program on the port. Nothing about the model, the token or the agents.
+pub(crate) const HEALTH: &str = "/health";
 const ACCEPT_POLL: Duration = Duration::from_millis(15);
 /// After a connection the next one of an agent's call series comes within milliseconds: poll
 /// fast for a while, so a call does not wait out the idle sleep (15 ms, 7 ms on average).
@@ -48,6 +51,9 @@ pub struct McpLimits {
     /// One deadline for a lone call and for a whole `use_tools` batch.
     pub call_wait: Duration,
     pub max_batch_reply: usize,
+    /// How long a call may wait for the editor to take it before the answer says the editor is not
+    /// taking calls; after that the editor has `call_wait` in all to finish it.
+    pub pickup_wait: Duration,
 }
 
 impl Default for McpLimits {
@@ -61,6 +67,7 @@ impl Default for McpLimits {
             read_timeout: Duration::from_secs(10),
             call_wait: Duration::from_secs(120),
             max_batch_reply: MAX_BATCH_REPLY,
+            pickup_wait: Duration::from_secs(10),
         }
     }
 }
@@ -572,6 +579,13 @@ fn path_of(target: &str) -> &str {
     target.split('?').next().unwrap_or(target)
 }
 
+fn health() -> Resp {
+    Resp::json(
+        200,
+        &json!({"server": "ddc-editor", "version": env!("CARGO_PKG_VERSION"), "endpoint": ENDPOINT, "auth": "bearer"}),
+    )
+}
+
 fn forbidden() -> Resp {
     Resp::json(
         403,
@@ -607,6 +621,14 @@ fn route(
             .is_some_and(|o| !origin_allowed(o, shared.port))
     {
         return forbidden();
+    }
+    // before the token check, so a client that probes for an auth server learns there is none
+    // instead of a second 401 that sends it into a login flow
+    if path_of(&head.target).starts_with("/.well-known/") {
+        return Resp::empty(404);
+    }
+    if head.method == "GET" && path_of(&head.target) == HEALTH {
+        return health();
     }
     let authorized = head.count("authorization") == 1
         && head

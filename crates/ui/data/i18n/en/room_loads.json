@@ -1,7 +1,7 @@
 {
  "api.cmd.room_loads": "Calculate the heating and cooling load of every room and write it to the rooms",
  "cmd.mep.room_loads": "Room loads",
- "cmd.mep.room_loads.desc": "Calculates the heating and cooling load of every room from its walls, windows, roof, floor, air and people, and writes them as room parameters.",
+ "cmd.mep.room_loads.desc": "Opens the window where the heating and cooling load of every room is worked out from its walls, windows, roof, floor, air and people. Nothing is calculated or written until you press “Calculate room loads”.",
  "room_loads.run": "Calculate room loads",
  "room_loads.run_tip": "Heating and cooling of every room from the model geometry and these design values; one undo step",
  "room_loads.intro": "Loads are worked out from the real walls, windows and orientation of each room and written to the rooms, so schedules and tags can show them.",

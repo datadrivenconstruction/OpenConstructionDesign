@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Mutați panoul: trageți-l la o margine a ferestrei sau faceți clic pentru listă",
+ "dock.place.left": "Andochează în stânga",
+ "dock.place.right": "Andochează în dreapta",
+ "dock.place.bottom": "Andochează jos",
+ "dock.place.float": "Flotant peste desen",
+ "dock.place.here": "Panoul este deja aici",
+ "dock.place.go": "Mută panoul aici",
+ "cmd.ui.panel.props_show": "Afișează proprietățile (deschide sau arată panoul, nu îl restrânge niciodată)"
+}

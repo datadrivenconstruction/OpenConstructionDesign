@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Stenrutnät",
  "view_gfx.hatch.stipple": "Punktering",
  "view_gfx.hatch.glass": "Glaslinjer",
+ "view_gfx.grid.hidden_3d": "Dold i 3D. Visa via: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Dold i denna vy, behållen och avmarkerad: {n}",
  "view_gfx.flt.bad_value": "Regelvärdet kändes inte igen: ange ett tal, eventuellt med enhet",
  "view_gfx.name_taken": "Detta namn är redan upptaget",

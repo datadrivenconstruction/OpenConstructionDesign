@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Nascondi",
  "mcp.set.copy_config": "Copia configurazione agenti IA",
- "mcp.set.no_token": "Ancora nessun token di accesso. Prima accendi il server."
+ "mcp.set.no_token": "Ancora nessun token di accesso. Prima accendi il server.",
+ "mcp.check.caption": "Connessione",
+ "mcp.check.button": "Verifica connessione",
+ "mcp.check.running": "Verifica in corso",
+ "mcp.check.tip": "Si connette a questo server come fa un client IA e dice cosa non va e cosa fare.",
+ "mcp.check.result": "Risultato",
+ "mcp.check.ok": "Connesso",
+ "mcp.check.bad": "Non connesso",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "ERRORE",
+ "mcp.check.step.listening": "porta",
+ "mcp.check.step.server": "server",
+ "mcp.check.step.handshake": "handshake",
+ "mcp.check.step.tools": "elenco strumenti",
+ "mcp.check.step.editor": "finestra dell'editor",
+ "mcp.check.next.ready": "Aggiungi il server al tuo client IA: copia qui la configurazione del client o fornisci al client il comando ddc mcp stdio.",
+ "mcp.check.next.not_running": "Nessuna risposta sulla porta {port}. Attiva qui il server MCP; se è attivo, l'errore sopra spiega perché non è partito (per esempio una porta occupata da un altro programma: scegli un'altra porta).",
+ "mcp.check.next.not_ours": "Sulla porta {port} risponde un altro programma, non l'editor. Scegli qui un'altra porta o chiudi quel programma.",
+ "mcp.check.next.no_token": "Non è ancora memorizzato alcun token di accesso. Attiva qui il server MCP, che lo crea, poi copia la configurazione del client.",
+ "mcp.check.next.token_rejected": "Il token memorizzato non è quello usato dall'editor in esecuzione (rinnovato, un altro editor o una versione precedente). Copia di nuovo la configurazione del client; il comando ddc mcp stdio legge da sé il token attuale.",
+ "mcp.check.next.editor_not_taking_calls": "Il server è attivo, ma ora la finestra dell'editor non accetta chiamate: portala in primo piano, chiudi le finestre di dialogo, attendi l'operazione in corso, poi verifica di nuovo.",
+ "mcp.check.next.broken": "Il server risponde, ma non come previsto: leggi le righe sopra, aggiorna l'editor e riprova."
 }

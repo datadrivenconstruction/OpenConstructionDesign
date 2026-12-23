@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Spara kostnadskalkylen för varje lager, med mängder per plan, som en XLSX-arbetsbok",
  "first_card.card.estimate_file": "Kalkyl",
  "first_card.card.saved": "Sparad {file}",
- "first_card.card.failed": "Kunde inte spara: {e}"
+ "first_card.card.failed": "Kunde inte spara: {e}",
+ "first_card.card.more": "Steg",
+ "first_card.card.less": "Färre"
 }

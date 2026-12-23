@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Peida",
  "mcp.set.copy_config": "Kopeeri AI-agendi seadistus",
- "mcp.set.no_token": "Juurdepääsu žetooni veel ei ole. Lülita kõigepealt server sisse."
+ "mcp.set.no_token": "Juurdepääsu žetooni veel ei ole. Lülita kõigepealt server sisse.",
+ "mcp.check.caption": "Ühendus",
+ "mcp.check.button": "Kontrolli ühendust",
+ "mcp.check.running": "Kontrollimine",
+ "mcp.check.tip": "Ühendub selle serveriga nagu tehisaru klient ja ütleb, mis on valesti ja mida edasi teha.",
+ "mcp.check.result": "Tulemus",
+ "mcp.check.ok": "Ühendatud",
+ "mcp.check.bad": "Ühendus puudub",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "TÕRGE",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "server",
+ "mcp.check.step.handshake": "käepigistus",
+ "mcp.check.step.tools": "tööriistade loend",
+ "mcp.check.step.editor": "redaktori aken",
+ "mcp.check.next.ready": "Lisage server oma tehisaru kliendile: kopeerige siit kliendi seadistus või andke kliendile käsk ddc mcp stdio.",
+ "mcp.check.next.not_running": "Pordil {port} ei vasta miski. Lülitage siin sisse MCP-server; kui see on sees, näitab ülalolev viga, miks see ei käivitunud (näiteks on port teise programmi käes: valige teine port).",
+ "mcp.check.next.not_ours": "Pordil {port} vastab teine programm, mitte redaktor. Valige siin teine port või sulgege see programm.",
+ "mcp.check.next.no_token": "Juurdepääsuluba pole veel salvestatud. Lülitage siin sisse MCP-server, mis loob selle, seejärel kopeerige kliendi seadistus.",
+ "mcp.check.next.token_rejected": "Salvestatud luba pole see, mida töötav redaktor kasutab (uuendatud, teine redaktor või vanem versioon). Kopeerige kliendi seadistus uuesti; käsk ddc mcp stdio loeb kehtiva loa ise.",
+ "mcp.check.next.editor_not_taking_calls": "Server töötab, kuid redaktori aken ei võta praegu päringuid vastu: tooge see esiplaanile, sulgege dialoogid, oodake käimasoleva toimingu lõppu ja kontrollige uuesti.",
+ "mcp.check.next.broken": "Server vastab, kuid mitte ootuspäraselt: lugege ülalolevaid ridu, uuendage redaktorit ja proovige uuesti."
 }
