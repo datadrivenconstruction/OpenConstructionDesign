@@ -416,3 +416,15 @@ fn the_corridor_of_an_apartment_section_powers_every_floor() {
         }
     }
 }
+
+#[test]
+fn zz_probe() {
+    let mut s = String::new();
+    for t in ["house", "apartment_section"] {
+        let p = build_project(&parse_spec(&json!({"typology": t, "floors": if t == "house" { 2 } else { 5 }, "services": true})).unwrap()).unwrap();
+        for i in &p.services.issues {
+            s += &format!("PROBE issue {t}: {i}\n");
+        }
+    }
+    panic!("{s}");
+}

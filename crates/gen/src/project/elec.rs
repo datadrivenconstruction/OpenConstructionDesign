@@ -1010,6 +1010,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         taken[board_room].push((fb.j, fb.s + riser_off));
         // a tee on a spine this far from its ends; candidate feed spots step this far from the middle
         let (spine_margin, feed_step) = (rule("services.elec.spine_margin"), rule("services.elec.feed_step"));
+        let mut plog: Vec<(usize, String)> = vec![];
         while let Some(u) = q.pop_front() {
             order.push(u);
             let ru = &rs[u];
@@ -1028,8 +1029,10 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                             PRole::Public => true,
                         });
                 if !owner_ok {
+                    plog.push((v, format!("from {} {:?}: owner", ru.idx, ru.kind)));
                     continue;
                 }
+                plog.push((v, format!("from {} {:?} spine {:?}: try", ru.idx, ru.kind, spine[u])));
                 // a shared wall: parallel sides on one line facing each other
                 let mut found = None;
                 'pair: for pj in 0..4 {
@@ -1064,6 +1067,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                         let lo = bs0.min(bs1).max(blo);
                         let hi = bs0.max(bs1).min(bhi);
                         if hi < lo {
+                            plog.push((v, format!("  pj {pj} cj {cj} overlap {lo:.3}..{hi:.3} alo {alo:.3} ahi {ahi:.3} blo {blo:.3} bhi {bhi:.3}")));
                             continue;
                         }
                         let mid = (lo + hi) / 2.0;
@@ -1096,6 +1100,7 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
                             let dv = if v_spine.is_some() { d_spine() } else { co[v] };
                             let to = carrier_xy(rv, v_spine, carrier_at(rv, v_spine, cj, cs, dv), dv);
                             let probe = run_for(k, 0.0, vec![v3(from.0, from.1, z), v3(to.0, to.1, z)]);
+                            plog.push((v, format!("  pj {pj_c} cj {cj} ps {ps:.3} cs {cs:.3} crowded {} {}", crowded(ru, spine[u], &taken[u], pj_c, ps), if space.fits(&probe, svc::gap()) { "fits".into() } else { space.why(&probe, svc::gap()) })));
                             if !crowded(ru, spine[u], &taken[u], pj_c, ps) && space.fits(&probe, svc::gap()) {
                                 found = Some(Feed { parent: u, pj: pj_c, ps, cj, cs });
                                 break 'pair;
@@ -1609,6 +1614,13 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         }
         for v in 0..rs.len() {
             if !seen[v] && wired(rs[v].kind) {
+                eprintln!("PROBE unfed k{k} room {} {:?} {:?} clear {:?} name {}", rs[v].idx, rs[v].kind, rs[v].owner, rs[v].clear, p.storeys[k].layout.rooms[rs[v].idx].name);
+                for r in rs.iter() {
+                    eprintln!("PROBE   room {} {:?} {:?}", r.idx, r.kind, r.clear);
+                }
+                for l in plog.iter().filter(|l| l.0 == v).take(40) {
+                    eprintln!("PROBE   {}", l.1);
+                }
                 dropped.push(format!("storey {k} room {} {:?} unpowered: no feed into it fits", rs[v].idx, rs[v].kind));
                 unserved += 1;
             }

@@ -658,7 +658,9 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
                     }
                 }
             }
+            let dbg = k == 1 && feet.iter().any(|f| f.wc);
             if !ok {
+                if dbg { eprintln!("PROBE w swap {swap} line {line:.3} near-line foot; off {waste_off} short {short}"); }
                 continue;
             }
             // the free feet, nearest the stack first, each at its own place along the line or
@@ -716,6 +718,7 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
             let rise_max = plan.iter().map(|q| sc * (leg0 + (q.2 - a_s)) + sb(feet[q.0].dn) * run_b(q)).fold(0.0, f64::max);
             let z0 = z_max - rise_max;
             if z0 < z_min {
+                if dbg { eprintln!("PROBE w swap {swap} line {line:.3} z0 {z0:.3} < z_min {z_min:.3} z_max {z_max:.3} rise {rise_max:.3}"); }
                 continue;
             }
             let zc = |a: f64| z0 + sc * (leg0 + (a - a_s));
@@ -773,6 +776,7 @@ fn drains_at(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[u
                 let len: f64 = r.points.windows(2).map(|w| ((w[1].0 - w[0].0).powi(2) + (w[1].1 - w[0].1).powi(2) + (w[1].2 - w[0].2).powi(2)).sqrt()).sum();
                 len <= n.branch_len(feet[q.0].dn)
             };
+            if dbg { for r in &runs { if !space.fits(r, gap) { eprintln!("PROBE w swap {swap} line {line:.3} off {waste_off} short {short}: {}", space.why(r, gap)); break; } } }
             if short && !plan.iter().zip(&runs[1..]).all(|(q, r)| within(q, r)) {
                 continue;
             }
@@ -1227,6 +1231,9 @@ fn design_room_in(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx
 
 fn add_drains(space: &mut Space<'_>, p: &GProject, k: usize, room: &Room, fx: &[usize], cl: &Cluster, d: &mut RoomDesign) {
     let dr = drains(space, p, k, room, fx, cl);
+    if k == 1 && fx.iter().any(|&i| p.storeys[k].layout.fixtures[i].family == "WC") {
+        eprintln!("PROBE w room {} clear {:?} stack {:?} drains {} fx {:?}", room.idx, room.clear, cl.stack(), dr.is_some(), fx.iter().map(|&i| { let f = &p.storeys[k].layout.fixtures[i]; (f.family, f.at, f.rotation) }).collect::<Vec<_>>());
+    }
     if let Some((runs, z0, links, du, wc)) = dr {
         d.runs.extend(runs);
         d.stack_z = Some(z0);
