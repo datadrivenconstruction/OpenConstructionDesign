@@ -1281,7 +1281,8 @@ pub(crate) fn reshape_wall(m: &mut Model, id: i64, a: (f64, f64), b: (f64, f64))
 pub(crate) fn take_warnings() -> Option<String> {
     let mut w = WARNINGS.with(|c| std::mem::take(&mut *c.borrow_mut()));
     // a drafted step runs more than once
-    w.dedup();
+    let mut seen = std::collections::HashSet::new();
+    w.retain(|s| seen.insert(s.clone()));
     (!w.is_empty()).then(|| w.join("; "))
 }
 
