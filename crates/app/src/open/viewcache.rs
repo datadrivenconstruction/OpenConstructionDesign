@@ -37,11 +37,25 @@ fn build_mark() -> String {
     format!("{}:{file}", env!("CARGO_PKG_VERSION"))
 }
 
-/// Everything the composed scene follows: the content, the view state outside its checksum (the
-/// active level, its elevation, one level or all, plant detail, the stored settings) and the build.
+/// Tables left out of the key: logs, import source, run results, pictures and memos of what the
+/// model already holds. Every other table counts, so that a new one errs towards recomposing.
+fn outside_the_scene(t: &str) -> bool {
+    t.starts_with("sqlite_")
+        || t.starts_with("src_")
+        || t.starts_with("ai_")
+        || t.ends_with("_qty")
+        || matches!(
+            t,
+            "op" | "calc_run" | "calc_blob" | "join_cache" | "mass_cache" | "comp_thumb" | "attachment"
+        )
+}
+
+/// Everything the composed scene follows: the content, the tables and settings its checksum
+/// leaves out (mesh materials and joins among them), the view (active level, its elevation, one
+/// level or all, plant detail) and the build.
 pub fn key(ed: &Editor) -> Result<u64, String> {
     let err = |e: &dyn std::fmt::Display| e.to_string();
-    let mut s = format!(
+    let head = format!(
         "{}|{}|{}|{}|{}|{}",
         ed.model.content_hash().map_err(|e| err(&e))?,
         ed.level,
@@ -50,15 +64,51 @@ pub fn key(ed: &Editor) -> Result<u64, String> {
         ed.big.plants_fine,
         build_mark(),
     );
-    let mut st = ed.model.sql().prepare("SELECT key, value FROM meta ORDER BY key").map_err(|e| err(&e))?;
-    let rows = st
-        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, rusqlite::types::Value>(1)?)))
+    let mut h = viewfile::sum64(head.as_bytes());
+    let db = ed.model.sql();
+    let names: Vec<String> = db
+        .prepare("SELECT name FROM main.sqlite_master WHERE type='table' ORDER BY name")
+        .and_then(|mut st| st.query_map([], |r| r.get(0))?.collect())
         .map_err(|e| err(&e))?;
-    for row in rows {
-        let (k, v) = row.map_err(|e| err(&e))?;
-        s.push_str(&format!("|{k}={v:?}"));
+    for t in names.iter().filter(|t| !outside_the_scene(t)) {
+        let mut st = db
+            .prepare(&format!("SELECT * FROM main.\"{}\"", t.replace('"', "\"\"")))
+            .map_err(|e| err(&e))?;
+        let width = st.column_count();
+        let mut rows = st.query([]).map_err(|e| err(&e))?;
+        let mut row = vec![];
+        while let Some(r) = rows.next().map_err(|e| err(&e))? {
+            row.clear();
+            row.extend_from_slice(&h.to_le_bytes());
+            row.extend_from_slice(t.as_bytes());
+            for i in 0..width {
+                put_value(&mut row, r.get_ref(i).map_err(|e| err(&e))?);
+            }
+            h = viewfile::sum64(&row);
+        }
     }
-    Ok(viewfile::sum64(s.as_bytes()))
+    Ok(h)
+}
+
+/// A value with its type and length, so that neighbours cannot trade bytes.
+fn put_value(out: &mut Vec<u8>, v: rusqlite::types::ValueRef<'_>) {
+    use rusqlite::types::ValueRef as V;
+    match v {
+        V::Null => out.push(0),
+        V::Integer(i) => {
+            out.push(1);
+            out.extend_from_slice(&i.to_le_bytes());
+        }
+        V::Real(f) => {
+            out.push(2);
+            out.extend_from_slice(&f.to_le_bytes());
+        }
+        V::Text(b) | V::Blob(b) => {
+            out.push(if matches!(v, V::Text(_)) { 3 } else { 4 });
+            out.extend_from_slice(&(b.len() as u64).to_le_bytes());
+            out.extend_from_slice(b);
+        }
+    }
 }
 
 pub fn path(dir: &Path, key: u64) -> PathBuf {
@@ -331,6 +381,29 @@ mod tests {
         ed.scene_one_level = true;
         let alone = key(&ed).unwrap();
         assert!(first != level && level != elevation && elevation != alone);
+        // what the content checksum leaves out, and the view settings
+        let db = |ed: &Editor, sql: &str| ed.model.sql().execute_batch(sql).unwrap();
+        db(
+            &ed,
+            "CREATE TABLE IF NOT EXISTS mesh_material(id INTEGER PRIMARY KEY, scope TEXT NOT NULL, \
+             key TEXT NOT NULL, material TEXT NOT NULL, UNIQUE(scope, key))",
+        );
+        let mut last = key(&ed).unwrap();
+        for sql in [
+            "INSERT INTO mesh_material(scope, key, material) VALUES('mesh', '1', 'a')",
+            "UPDATE mesh_material SET material = 'b'",
+            "INSERT INTO geom_join VALUES('wall', 1, 'floor', 2)",
+            "UPDATE geom_join SET winner_kind = 'floor', winner = 2, loser_kind = 'wall', loser = 1",
+            "DELETE FROM geom_join",
+            "INSERT OR REPLACE INTO meta(key, value) VALUES('view_setting_probe', '1')",
+        ] {
+            db(&ed, sql);
+            let next = key(&ed).unwrap();
+            assert_ne!(last, next, "{sql}");
+            last = next;
+        }
+        ed.big.plants_fine = !ed.big.plants_fine;
+        assert_ne!(last, key(&ed).unwrap(), "plant detail");
     }
 
     fn ids(s: &Scene) -> Vec<u32> {
