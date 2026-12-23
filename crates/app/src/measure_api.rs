@@ -201,29 +201,27 @@ thread_local! {
     static WIDTH_WORK: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// The narrow side of a flat run: its area over its longest extent.
-fn face_width(p: &[DVec3], t: &[[usize; 3]], region: &[usize]) -> f64 {
+/// How wide a flat run is between the edges where it turns away a little (`bent`): twice its
+/// area over their length. Exact for a strip and for a ring, which has them on both sides.
+fn face_width(
+    p: &[DVec3],
+    t: &[[usize; 3]],
+    region: &[usize],
+    bent: impl Fn(usize, usize) -> bool,
+) -> f64 {
     #[cfg(test)]
     WIDTH_WORK.with(|w| w.set(w.get() + region.len()));
-    let corners = || region.iter().flat_map(|&i| t[i]).map(|v| p[v]);
-    let far = |from: DVec3| {
-        corners()
-            .max_by(|x, y| {
-                x.distance_squared(from)
-                    .total_cmp(&y.distance_squared(from))
-            })
-            .unwrap_or(from)
-    };
-    let a = far(corners().next().unwrap_or_default());
-    let area2: f64 = region
-        .iter()
-        .map(|&i| {
-            (p[t[i][1]] - p[t[i][0]])
-                .cross(p[t[i][2]] - p[t[i][0]])
-                .length()
-        })
-        .sum();
-    0.5 * area2 / a.distance(far(a)).max(1e-12)
+    let (mut area2, mut length) = (0.0, 0.0);
+    for c in region.iter().map(|&i| t[i]) {
+        area2 += (p[c[1]] - p[c[0]]).cross(p[c[2]] - p[c[0]]).length();
+        for k in 0..3 {
+            let (a, b) = (c[k], c[(k + 1) % 3]);
+            if bent(a, b) {
+                length += p[a].distance(p[b]);
+            }
+        }
+    }
+    area2 / length.max(1e-12)
 }
 
 /// Whether `region`, a flat run of triangles with normal `n`, is one facet of a round surface:
@@ -238,14 +236,19 @@ fn round_facet(
     n: DVec3,
     cos: f64,
 ) -> bool {
+    let gentle = |j: usize| {
+        let dot = normals[j].dot(n).abs();
+        dot > cos && dot <= 1.0 - 1e-5
+    };
+    let bent_edge =
+        |a: usize, b: usize| edges[&(a.min(b), a.max(b))].iter().any(|&j| gentle(j));
     let mut bent: Vec<DVec3> = vec![];
     let mut own = None;
     for &i in region {
         for k in 0..3 {
             let (a, b) = (t[i][k], t[i][(k + 1) % 3]);
             for &j in &edges[&(a.min(b), a.max(b))] {
-                let dot = normals[j].dot(n).abs();
-                if dot <= cos || dot > 1.0 - 1e-5 {
+                if !gentle(j) {
                     continue;
                 }
                 let m = if normals[j].dot(n) < 0.0 {
@@ -259,7 +262,7 @@ fn round_facet(
                 let area2 = (p[t[j][1]] - p[t[j][0]])
                     .cross(p[t[j][2]] - p[t[j][0]])
                     .length();
-                let own = *own.get_or_insert_with(|| face_width(p, t, region));
+                let own = *own.get_or_insert_with(|| face_width(p, t, region, bent_edge));
                 if own <= 2.0 * area2 / p[a].distance(p[b]) {
                     bent.push(m);
                     if bent.len() >= 2 {
@@ -943,6 +946,51 @@ mod tests {
         assert!(volume(&slab).unwrap().approx);
         let top = flat_face(&slab, DVec3::new(1.0, 1.0, 0.2), DVec3::Z).unwrap();
         assert!(area(&top).approx && perimeter(&top).approx);
+    }
+
+    /// A profile of (radius, height) turned about the vertical axis in `n` steps.
+    fn turned(profile: &[(f64, f64)], n: usize) -> Vec<Tri> {
+        let at = |(r, z): (f64, f64), i: usize| {
+            let a = (i % n) as f64 * std::f64::consts::TAU / n as f64;
+            DVec3::new(r * a.cos(), r * a.sin(), z)
+        };
+        profile
+            .windows(2)
+            .flat_map(|w| {
+                (0..n).flat_map(move |i| {
+                    let q = [at(w[0], i), at(w[1], i), at(w[1], i + 1), at(w[0], i + 1)];
+                    [[q[0], q[1], q[2]], [q[0], q[2], q[3]]]
+                })
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_thin_flat_ring_with_chamfers_is_flat() {
+        // 100 mm wide; chamfers steep and shallow, up to 40 mm wide
+        for (slope, wide) in [(45f64, 0.02), (20.0, 0.02), (20.0, 0.04)] {
+            let (s, c) = slope.to_radians().sin_cos();
+            let (x, z) = (wide * c, -wide * s);
+            let t = turned(&[(0.9 - x, z), (0.9, 0.0), (1.0, 0.0), (1.0 + x, z)], 96);
+            let f = flat_face(&t, DVec3::new(0.95, 0.0, 0.0), DVec3::Z).unwrap();
+            let exact = 48.0 * (std::f64::consts::TAU / 96.0).sin() * (1.0 - 0.81);
+            assert!((f.area - exact).abs() < 1e-9, "{slope} {wide}: {}", f.area);
+        }
+    }
+
+    #[test]
+    fn a_ring_facet_of_a_turned_body_is_not_flat() {
+        // a rounded rim: ring facets 100 mm wide, each turned 15 degrees from the next
+        let mut profile = vec![(0.5, -0.1)];
+        for k in -2..=2 {
+            let (s, c) = (15.0 * k as f64).to_radians().sin_cos();
+            let (r, z) = profile[profile.len() - 1];
+            profile.push((r + 0.1 * c, z - 0.1 * s));
+        }
+        let t = turned(&profile, 96);
+        let ((a, z), (b, _)) = (profile[2], profile[3]);
+        let at = DVec3::new((a + b) / 2.0, 0.0, z);
+        assert_eq!(flat_face(&t, at, DVec3::Z), Err(Why::NotFlat));
     }
 
     #[test]
