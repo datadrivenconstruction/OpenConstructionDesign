@@ -207,6 +207,50 @@ fn view_tabs(ui: &mut Ui, th: &ddc_ui::Theme, names: &[&str], sel: &mut usize) {
     }
 }
 
+/// The connection picker: the name the person gave it and, when it fits, where it runs.
+fn profile_picker(
+    ui: &mut Ui,
+    st: &PanelUi,
+    cx: &Cx<'_>,
+    icons: &mut IconCache,
+    acts: &mut Vec<Action>,
+    room: f32,
+) {
+    let (th, cat) = (cx.th, cx.cat);
+    // vendors are never named
+    let names: Vec<String> = st
+        .profiles
+        .iter()
+        .map(|p| {
+            let key = if connect::is_local(p) { "ai.conn.local" } else { "ai.conn.cloud" };
+            format!("{} · {}", p.name, cat.t(key))
+        })
+        .collect();
+    let full = names.get(st.profile).cloned().unwrap_or_default();
+    let bare = st.profiles.get(st.profile).map(|p| p.name.clone()).unwrap_or_default();
+    let want = {
+        let t = ddc_ui::rtl::display(&full).into_owned();
+        ui.painter().layout_no_wrap(t, th.font(Role::Label), th.c("text.primary")).size().x
+    };
+    let arrow = icon_size::SM + 3.0 * space::XS + 1.0;
+    let shown = if want + arrow <= room { &full } else { &bare };
+    let mut r = kit::name_menu(ui, th, icons, shown, room);
+    if *shown != full {
+        r = r.on_hover_text(ddc_ui::rtl::display(&full).into_owned());
+    }
+    egui::Popup::menu(&r).show(|ui| {
+        ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+            for (i, n) in names.iter().enumerate() {
+                let n = ddc_ui::rtl::display(n);
+                let b = if i == st.profile { Button::secondary(&n) } else { Button::quiet(&n) };
+                if b.show(ui, th).clicked() && i != st.profile {
+                    acts.push(Action::SetProfile(i));
+                }
+            }
+        });
+    });
+}
+
 /// Title row, connection picker and answer mode. The quick panel has a close button; an AI tab
 /// is left through the view bar instead.
 pub(super) fn header(
@@ -222,6 +266,7 @@ pub(super) fn header(
     let parts = header_parts(!st.profiles.is_empty(), st.active_ready());
     let (far, near) = sides();
     let gutter = ui.spacing().scroll.allocated_width();
+    let mut picker_below = false;
     ui.horizontal(|ui| {
         // the conversation under it ends before its scroll bar: so does the row
         ui.set_max_width(ui.available_width() - gutter);
@@ -250,41 +295,19 @@ pub(super) fn header(
                 acts.push(Action::OpenSettings);
             }
             if parts.picker {
-                // the name the person gave the connection and where it runs; vendors are never named
-                let names: Vec<String> = st
-                    .profiles
-                    .iter()
-                    .map(|p| {
-                        let key = if connect::is_local(p) { "ai.conn.local" } else { "ai.conn.cloud" };
-                        format!("{} · {}", p.name, cat.t(key))
-                    })
-                    .collect();
-                let full = names.get(st.profile).cloned().unwrap_or_default();
-                let bare = st.profiles.get(st.profile).map(|p| p.name.clone()).unwrap_or_default();
-                let width = |t: &str, role| {
+                // the title first: with no room for the name beside it, the picker takes a row
+                let font = |t: &str, role| {
                     let t = ddc_ui::rtl::display(t).into_owned();
                     ui.painter().layout_no_wrap(t, th.font(role), th.c("text.primary")).size().x
                 };
-                // the title first; where it runs is said as long as both fit, else on hover
-                let free = ui.available_width() - width(title, Role::BodyStrong) - 2.0 * space::SM;
-                let room = free.max(ui.available_width() * 0.5).min(200.0);
+                let free = ui.available_width() - font(title, Role::BodyStrong) - 2.0 * space::SM;
+                let bare = st.profiles.get(st.profile).map_or("", |p| p.name.as_str());
                 let arrow = icon_size::SM + 3.0 * space::XS + 1.0;
-                let shown = if width(&full, Role::Label) + arrow <= room { &full } else { &bare };
-                let mut r = kit::name_menu(ui, th, icons, shown, room);
-                if *shown != full {
-                    r = r.on_hover_text(ddc_ui::rtl::display(&full).into_owned());
+                if free >= (font(bare, Role::Label) + arrow).min(200.0) {
+                    profile_picker(ui, st, cx, icons, acts, free.min(200.0));
+                } else {
+                    picker_below = true;
                 }
-                egui::Popup::menu(&r).show(|ui| {
-                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                        for (i, n) in names.iter().enumerate() {
-                            let n = ddc_ui::rtl::display(n);
-                            let b = if i == st.profile { Button::secondary(&n) } else { Button::quiet(&n) };
-                            if b.show(ui, th).clicked() && i != st.profile {
-                                acts.push(Action::SetProfile(i));
-                            }
-                        }
-                    });
-                });
             }
             ui.with_layout(near, |ui| {
                 let title = RichText::new(ddc_ui::rtl::display(title).into_owned())
@@ -294,6 +317,13 @@ pub(super) fn header(
             });
         });
     });
+    if picker_below {
+        ui.horizontal(|ui| {
+            ui.set_max_width(ui.available_width() - gutter);
+            let room = ui.available_width().min(200.0);
+            profile_picker(ui, st, cx, icons, acts, room);
+        });
+    }
     // the answer mode is chosen where the request is typed: see `answer_settings`
     let _ = parts.mode;
 }
