@@ -1033,10 +1033,11 @@ fn picture_of_a_layered_wall_with_a_door_cut() {
             })
             .sum::<f32>()
     };
-    // both faces at least half as strong again as the line between the layers, which is there
+    // both faces at least half as strong again as the line between the layers, which is there,
+    // and never under 1.6 rows of ink
     let strong = |rgba: &[u8], x: f32| {
         let layer = ink(rgba, x, 0.05);
-        layer >= 0.7 && ink(rgba, x, 0.2) >= 1.5 * layer && ink(rgba, x, -0.2) >= 1.5 * layer
+        layer >= 0.7 && [0.2, -0.2].iter().all(|&y| ink(rgba, x, y) >= (1.5 * layer).max(1.6))
     };
     // the column as (first row, rows, colour): says where each line lies and how it is shaded
     let mut bands: Vec<(usize, usize, [u8; 3])> = Vec::new();
