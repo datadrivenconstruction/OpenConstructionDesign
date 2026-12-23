@@ -105,6 +105,13 @@ impl State {
         }
     }
 
+    /// The person starts a re-import: a finished assistant's mark goes, a running one stays.
+    pub(crate) fn forget_assistant(&mut self) {
+        if !self.job_running() && self.watch.update.is_none() {
+            self.assistant = None;
+        }
+    }
+
     /// The re-import of `source` ended: the session hears of the assistant's.
     pub(crate) fn settle(&mut self, source: &str, landed: bool) {
         if self.assistant.as_ref().is_some_and(|a| a.0 == source) {
@@ -287,7 +294,7 @@ pub(crate) fn reimport_path(a: &mut EditorApp, path: &Path, source: &str) {
     let Some((dir, trust)) = a.bridge_for(path) else {
         return status(a, "src.status.no_reader", &[]);
     };
-    a.src.assistant = None;
+    a.src.forget_assistant();
     let job = crate::import::Job::start(dir, trust, path.to_path_buf());
     a.src.job = Some((job, source.to_string()));
 }
