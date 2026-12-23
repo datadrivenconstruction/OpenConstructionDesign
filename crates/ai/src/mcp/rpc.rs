@@ -631,6 +631,24 @@ fn call_tool(shared: &Shared, id: &J, era: Era, client: String, params: &J, lang
         ToolOutcome::ok(format!("{},{}", tools::FENCE, &body[1..]))
     };
     let inner_params: J;
+    // a misspelt or missing field is named, not answered with a list nobody asked for
+    let lacks = match name {
+        tools::FIND_TOOLS | tools::DOCS_LOOKUP => args_in
+            .as_object()
+            .is_some_and(|o| !o.is_empty() && !o.contains_key("query"))
+            .then_some(("query", r#"{"query":"draw a wall"}"#)),
+        tools::DESCRIBE_TOOL => args_in["name"]
+            .as_str()
+            .is_none_or(str::is_empty)
+            .then_some(("name", r#"{"name":"create_elements"}"#)),
+        _ => None,
+    };
+    if let Some((field, example)) = lacks {
+        let sent: Vec<&str> = args_in.as_object().into_iter().flat_map(|o| o.keys().map(String::as_str)).collect();
+        let why = format!("{name} needs the field {field}, e.g. {example}; sent: [{}]", sent.join(", "));
+        let out = CmdError::new(registry::ErrorCode::InvalidArgs, why).outcome();
+        return result(id, era, outcome_result(registry::localize(out, lang)));
+    }
     let (name, params) = match name {
         tools::FIND_TOOLS => {
             let q = args_in["query"].as_str().unwrap_or("");

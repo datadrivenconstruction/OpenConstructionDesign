@@ -201,6 +201,33 @@ fn no_group() -> ToolOutcome {
     ]))
 }
 
+/// Sizes no building has: coordinates and sizes are metres, and these read like another unit.
+const ODD_SIZES: &str = "SELECT 'wall', id, 'long', len2 FROM (SELECT id, (bx-ax)*(bx-ax) + (by-ay)*(by-ay) AS len2 \
+    FROM wall WHERE bulge = 0 AND axis_kind = 0) WHERE len2 < 0.0025 OR len2 > 1000000 \
+    UNION ALL SELECT 'wall', id, 'high', height FROM wall WHERE (height > 0 AND height < 0.05) OR height > 1000 \
+    UNION ALL SELECT kind, id, 'wide', width FROM opening WHERE width < 0.02 OR width > 1000 \
+    UNION ALL SELECT kind, id, 'high', height FROM opening WHERE height < 0.02 OR height > 1000";
+const ODD_SHOWN: usize = 5;
+
+fn odd_sizes(c: &Core) -> Vec<String> {
+    let read = || {
+        let mut st = c.ed.model.sql().prepare(ODD_SIZES).ok()?;
+        let rows = st.query_map([], |r| {
+            let (cat, id, side, v): (String, i64, String, f64) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+            // the query gives the squared length: SQLite may lack sqrt
+            let v = if side == "long" { v.sqrt() } else { v };
+            let likely = if v < 1.0 { v * 1000.0 } else { v / 1000.0 };
+            let (v, likely) = ((v * 1e4).round() / 1e4, (likely * 1e3).round() / 1e3);
+            Ok(format!(
+                "{cat} {id} is {v} m {side}: did you mean {likely} m? sizes are metres; nothing was converted"
+            ))
+        });
+        let all = rows.ok()?.collect::<Result<Vec<_>, _>>();
+        all.ok()
+    };
+    read().unwrap_or_default()
+}
+
 /// An export while draft `number` waits: what the file lacks and the way to put it in.
 fn not_in_file(out: ToolOutcome, number: u32) -> ToolOutcome {
     let why = format!(
@@ -523,7 +550,10 @@ impl Core {
                 actor,
                 lang: c.lang,
             };
+            let odd_before = odd_sizes(c);
             let out = c.call_tool(spec.name, args, &cx, true);
+            let mut odd = odd_sizes(c);
+            odd.retain(|w| !odd_before.contains(w));
             let ids: Vec<u32> = c
                 .plan
                 .items
@@ -531,12 +561,21 @@ impl Core {
                 .filter(|i| i.id > before)
                 .map(|i| i.id)
                 .collect();
-            (out, ids)
+            (out, ids, odd)
         });
         match res {
             Err(e) => crate::ai::refusals::outcome(e),
-            Ok((out, ids)) if out.is_error || ids.is_empty() => out,
-            Ok((out, ids)) => self.queued(actor, &ids, out, None),
+            Ok((out, ids, _)) if out.is_error || ids.is_empty() => out,
+            Ok((out, ids, mut odd)) => {
+                let mut done = self.queued(actor, &ids, out, None);
+                if !odd.is_empty() {
+                    odd.truncate(ODD_SHOWN);
+                    if let Some(body) = done.text.strip_suffix('}') {
+                        done.text = format!("{body},\"size_warnings\":{}}}", json!(odd));
+                    }
+                }
+                done
+            }
         }
     }
 
