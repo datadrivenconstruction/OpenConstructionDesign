@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Phases of imported elements: the status the file states wins; without one the elements take
-//! the phase asked for, else Existing for another program's file and the current phase for ours.
+//! the phase asked for, else the current one (most files are designs of new buildings). With no
+//! phase asked for, another program's elements are marked as having no status given.
 
 use ddc_model::{ElemPhase, Model, Phase, Renovation, PHASED};
 
@@ -94,11 +95,8 @@ pub(super) fn of(said: &FilePhase, phases: &[Phase], rest: i64, unknown: &mut Ve
 /// The phase of the elements the file says nothing about.
 fn default_phase(model: &Model, pl: &Plan, phases: &[Phase]) -> Result<i64, ImportError> {
     let err = |e: ddc_model::Error| ImportError::Model(e.to_string());
-    let first = phases.first().map(|p| p.id);
     let found = match pl.phase_choice.as_deref().map(str::trim) {
-        None | Some("") | Some("auto") if pl.ours => Some(model.current_phase().map_err(err)?),
-        None | Some("") | Some("auto") => first,
-        Some("current") => Some(model.current_phase().map_err(err)?),
+        None | Some("") | Some("auto") | Some("current") => Some(model.current_phase().map_err(err)?),
         Some(name) => ddc_model::find_phase(phases, name),
     };
     found.ok_or_else(|| {
@@ -109,6 +107,11 @@ fn default_phase(model: &Model, pl: &Plan, phases: &[Phase]) -> Result<i64, Impo
             names.join(", ")
         ))
     })
+}
+
+/// Whether an element the file says nothing about is to be marked as having no status given.
+pub(super) fn leaves_unstated(pl: &Plan) -> bool {
+    !pl.ours && matches!(pl.phase_choice.as_deref().map(str::trim), None | Some("") | Some("auto"))
 }
 
 /// Runs the commit of `pl` with its default phase as the current one, so that every element the
@@ -136,6 +139,10 @@ pub(in crate::ifc) fn around(
                     None => format!("built in {} by the file", name(got.created)),
                 }
             }
+            None if leaves_unstated(pl) => format!(
+                "no status in the file: shown as {} and written without a status (to state one for all, edit_phases with refs [\"all\"], or name the phase at import)",
+                name(rest)
+            ),
             None => format!("no status in the file, taken as {}", name(rest)),
         };
         *rep.phases.entry(line).or_default() += 1;

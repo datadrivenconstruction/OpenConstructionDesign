@@ -356,8 +356,8 @@ pub(super) fn write(
             k => k,
         };
         let props = by.entry((key.to_string(), *id)).or_default().entry(m.set.to_string()).or_default();
-        // OTHER, NOTKNOWN and free text say nothing about phases: they stay as written
-        if props.iter().any(|p| p.0 == "Status" && !matches!(&p.1, Value::Text(t) if ddc_model::Renovation::from_ifc(t).is_some())) {
+        // OTHER, NOTKNOWN and free text say nothing about phases: they stay on a new element
+        if m.status == ddc_model::Renovation::New && props.iter().any(|p| p.0 == "Status" && !matches!(&p.1, Value::Text(t) if ddc_model::Renovation::from_ifc(t).is_some())) {
             continue;
         }
         props.retain(|p| p.0 != "Status");

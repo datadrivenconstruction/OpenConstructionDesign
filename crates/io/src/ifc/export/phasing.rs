@@ -4,9 +4,9 @@
 //!
 //! Status is the `PEnum_ElementStatus` value of the class's common set; the phase names go to
 //! `DDC_Phasing` when the status alone does not give them back. A project in which every element
-//! is new writes nothing.
+//! is new writes nothing, and an element whose source stated no status gets none.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ddc_model::{Model, PhaseIndex, Renovation, PHASED};
 
@@ -70,6 +70,8 @@ fn row_kind(kind: &str) -> &str {
 /// Marks by (entity kind, row) as `Ctx::prod` keys them.
 pub(super) fn marks(c: &mut Ctx, model: &Model) -> Result<BTreeMap<(String, i64), Mark>, String> {
     let ix: PhaseIndex = model.phase_index().map_err(|e| e.to_string())?;
+    let unstated = unstated(model)?;
+    note_unwritten(c, model, &ix, &unstated)?;
     let mut found: Vec<((String, i64), u32)> = c
         .prod
         .iter()
@@ -77,11 +79,13 @@ pub(super) fn marks(c: &mut Ctx, model: &Model) -> Result<BTreeMap<(String, i64)
             PHASED.iter().any(|p| *p == row_kind(k))
                 // a filled opening carries its status on the door or window
                 && !(k == "opening" && c.prod.contains_key(&("opening_fill".to_string(), *id)))
+                && !unstated.contains(&(row_kind(k).to_string(), *id))
         })
         .map(|(k, e)| (k.clone(), *e))
         .collect();
     found.sort();
-    if found.iter().all(|((k, id), _)| ix.renovation(row_kind(k), *id) == Renovation::New) {
+    let footings = footing_marks(c, &ix, &unstated);
+    if footings.is_empty() && found.iter().all(|((k, id), _)| ix.renovation(row_kind(k), *id) == Renovation::New) {
         return Ok(BTreeMap::new());
     }
     let mut out = BTreeMap::new();
@@ -109,7 +113,61 @@ pub(super) fn marks(c: &mut Ctx, model: &Model) -> Result<BTreeMap<(String, i64)
             "phases: {bare} elements are of classes with no standard Status property (spaces among them); their status is in {PHASE_SET} only"
         ));
     }
+    for (table, id, status) in footings {
+        out.insert(
+            (table, id),
+            Mark { set: PHASE_SET, status, created: None, demolished: None },
+        );
+    }
     Ok(out)
+}
+
+/// Rows whose source stated no status.
+fn unstated(model: &Model) -> Result<HashSet<(String, i64)>, String> {
+    let mut st = model
+        .sql()
+        .prepare("SELECT kind, ref FROM prop WHERE key=?1")
+        .or_else(super::db)?;
+    let rows = st
+        .query_map([ddc_model::STATUS_NOT_GIVEN], |x| Ok((x.get(0)?, x.get(1)?)))
+        .or_else(super::db)?;
+    let out = rows.collect::<Result<_, _>>().or_else(super::db);
+    out
+}
+
+/// Footings are several parts per row and not in `Ctx::prod`: their status goes to `DDC_Phasing`
+/// on every part.
+fn footing_marks(c: &Ctx, ix: &PhaseIndex, unstated: &HashSet<(String, i64)>) -> Vec<(String, i64, Renovation)> {
+    c.elem_parts
+        .keys()
+        .filter(|k| PHASED.iter().any(|p| *p == k.0) && !unstated.contains(*k))
+        .map(|(table, id)| (table.clone(), *id, ix.renovation(table, *id)))
+        .filter(|f| f.2 != Renovation::New)
+        .collect()
+}
+
+/// Names the elements that are not new and have no product to carry that.
+fn note_unwritten(
+    c: &mut Ctx,
+    model: &Model,
+    ix: &PhaseIndex,
+    unstated: &HashSet<(String, i64)>,
+) -> Result<(), String> {
+    let mut lost: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    for (kind, id) in model.phased_elements().map_err(|e| e.to_string())? {
+        let status = ix.renovation(kind, id);
+        let key = (kind.to_string(), id);
+        let carried = c.prod.contains_key(&key)
+            || c.elem_parts.contains_key(&key)
+            || (kind == "opening" && c.prod.contains_key(&("opening_fill".to_string(), id)));
+        if status != Renovation::New && !carried && !unstated.contains(&key) {
+            *lost.entry((kind, status.ifc())).or_default() += 1;
+        }
+    }
+    for ((kind, status), n) in lost {
+        c.g.warnings.push(format!("phases: status {status} of {n} {kind} elements is not written to the file"));
+    }
+    Ok(())
 }
 
 /// The `DDC_Phasing` sets: phase names, and the status of classes without a common set.
@@ -128,10 +186,11 @@ pub(super) fn write(c: &mut Ctx, marks: &BTreeMap<(String, i64), Mark>) {
             .iter()
             .map(|(n, v)| c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), format!("IFCLABEL({})", text(v)), s(NONE)]))
             .collect();
-        let ent = c.prod[&(k.clone(), *id)];
+        let key = (k.clone(), *id);
+        let ents = c.elem_parts.get(&key).cloned().unwrap_or_else(|| vec![c.prod[&key]]);
         let gk = format!("phase-{k}");
         let set = c.rooted("IFCPROPERTYSET", &gk, *id, PHASE_SET, &[list(&ids)]);
-        c.rel("IFCRELDEFINESBYPROPERTIES", &format!("{gk}-rel"), *id, &[list(&[ent]), r(set)]);
+        c.rel("IFCRELDEFINESBYPROPERTIES", &format!("{gk}-rel"), *id, &[list(&ents), r(set)]);
     }
 }
 
