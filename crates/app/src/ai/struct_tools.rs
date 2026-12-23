@@ -864,12 +864,18 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> 
                         out.bars.push(Bars { host: ("beam", *id), mm: 12, layout: long(LongPos::Sides, 2) });
                     }
                     // continuity adds a quarter to the shear of a simple span at an inner support
-                    let shear = 1.25 * spans.iter().map(|s| s.v * f).fold(0.0, f64::max);
+                    let simple = spans.iter().map(|s| s.v * f).fold(0.0, f64::max);
+                    let shear = 1.25 * simple;
                     let links = match size::stirrups(shear, u.b, eff) {
                         Some((tie, sp)) => {
                             let ends = sp.min((eff / 2.0).min(0.15));
                             out.bars.push(Bars { host: ("beam", *id), mm: tie, layout: ties(l / 4.0, ends, sp.min((0.75 * eff).min(0.25))) });
                             format!("stirrups D{tie} at {:.0} mm", ends * 1e3)
+                        }
+                        None if size::stirrups(simple, u.b, eff).is_some() => {
+                            out.bars.push(Bars { host: ("beam", *id), mm: 12, layout: ties(l / 4.0, 0.075, 0.075) });
+                            rep.notes.insert(0, format!("beam:{id}: D12 at 75 mm carries the shear of its simple span, not a quarter more for continuity: check it"));
+                            "stirrups D12 at 75 mm".to_string()
                         }
                         None => {
                             rep.notes.insert(0, format!("beam:{id} gets no stirrups: {shear:.0} kN of shear is more than its concrete or D12 at 75 mm can take, the section is too small: make it deeper or wider"));

@@ -353,8 +353,8 @@ pub(super) fn most_mesh() -> f64 {
 /// 45 degree truss: the diameter and the widest spacing that carries it. `None` when the concrete
 /// strut of the section is over its limit, or D12 at 75 mm does not carry it.
 pub(super) fn stirrups(v: f64, b: f64, d: f64) -> Option<(i64, f64)> {
-    // the sizing's depth is h - 0.05, a centimetre more than the one used here
-    if v > TAU_C * b * (d + 0.01) {
+    // the sizing's depth is h - 0.05, and `v` comes a quarter over the simple span it sized by
+    if v > 1.25 * TAU_C * b * (d + 0.01) {
         return None;
     }
     [8, 10, 12].into_iter().find_map(|mm| {
@@ -404,9 +404,9 @@ mod tests {
         assert_eq!(stirrups(200.0, 0.5, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((8, 75.0)));
         assert_eq!(stirrups(400.0, 0.5, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((12, 75.0)));
         assert!(stirrups(1000.0, 0.5, 0.44).is_none());
-        // a 300 mm web: 3 MPa x 0.3 x 0.45 = 405 kN is all its concrete takes
-        assert!(stirrups(410.0, 0.3, 0.44).is_none());
-        assert!(stirrups(400.0, 0.3, 0.44).is_some());
+        // a 300 mm web: 1.25 x 3 MPa x 0.3 x 0.45 = 506 kN is all its concrete takes
+        assert!(stirrups(510.0, 0.3, 0.44).is_none());
+        assert!(stirrups(500.0, 0.3, 0.44).is_some());
         // a 2 m web with little shear: 0.09 % is 1800 mm2/m, D8 would stand at 56 mm, D10 at 87
         assert_eq!(stirrups(50.0, 2.0, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((10, 75.0)));
     }
