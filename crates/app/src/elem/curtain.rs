@@ -91,7 +91,7 @@ impl Provider for CurtainGrips {
             Role3::Plan(p) => crate::grips::apply(m, p, v2(p.pos.x + d.0, p.pos.y + d.1)),
             Role3::Top | Role3::Base => {
                 let s = resized(&m.curtain_wall(g.target.id)?, g.role == Role3::Top, d.2)?;
-                m.set_curtain_wall(g.target.id, &s).map(|_| ())
+                crate::grips::write(m, &crate::grips::Change::Curtain(g.target.id, s))
             }
             _ => Err(bad("e3d.err.unsupported")),
         }

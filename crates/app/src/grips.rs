@@ -1796,13 +1796,18 @@ thread_local! {
     static WARNINGS: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// Model warnings of the grip edit just run on this thread, for the status line.
+pub(crate) fn take_warnings() -> Option<String> {
+    let w = WARNINGS.with(|c| std::mem::take(&mut *c.borrow_mut()));
+    (!w.is_empty()).then(|| w.join("; "))
+}
+
 fn commit(ed: &mut crate::editor::Editor, g: Grip, f: crate::editor::OpFn) {
-    WARNINGS.with(|c| c.borrow_mut().clear());
+    take_warnings();
     match ed.run_op(f) {
         Ok(()) => {
-            let w = WARNINGS.with(|c| std::mem::take(&mut *c.borrow_mut()));
-            if !w.is_empty() {
-                ed.status = Some(w.join("; "));
+            if let Some(w) = take_warnings() {
+                ed.status = Some(w);
             }
             set_last(ed, &g);
         }

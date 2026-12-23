@@ -1069,3 +1069,23 @@ fn a_select_click_on_another_levels_body_makes_that_level_active() {
     assert_eq!(t.ed.level, upper, "the click goes to the level of the body under it");
     assert!(e.reclick.is_some(), "the body is selected once that level's scene is built");
 }
+
+/// A curtain wall warning of a 3D grip reaches the status line, as in the plan.
+#[test]
+fn a_curtain_grip_in_3d_says_what_it_did_to_a_door() {
+    use ddc_model::{GridLines, PanelKind, PanelSpec};
+    let mut t = base();
+    t.ed.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0), 0.0)]);
+    let id = t.ed.curtains[0].id;
+    // one row: the door spans the whole height
+    t.ed.edit_curtain(id, |s| s.v = GridLines::At(vec![]));
+    let door = PanelSpec { kind: PanelKind::Door, ..Default::default() };
+    t.ed.model.set_curtain_panel(id, 0, 0, &door).unwrap();
+    t.ed.reload().unwrap();
+    let g = grip(&t.ed.model, Target::new(Cat::Curtain, id), |r| *r == Role3::Top);
+    let mut to = g.pos;
+    to.z -= 0.5;
+    Edit3d::default().commit_grip(&mut t.ed, g, to);
+    let status = t.ed.status.clone().unwrap_or_default();
+    assert!(status.contains("door in cell 0,0"), "{status}");
+}
