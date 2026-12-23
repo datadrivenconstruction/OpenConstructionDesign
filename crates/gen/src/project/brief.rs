@@ -499,7 +499,11 @@ fn not_met(s: &ProjectSpec, p: &GProject, gfa: f64, north: Option<f64>) -> Vec<S
         })
     };
     let asks_south = s.features.iter().any(|f| f.contains("south"));
-    let south = north.map(|deg| ddc_model::true_north::plan_dir(deg, (0.0, -1.0)));
+    // survey south in plan axes; ddc-model is no dependency of this crate outside tests
+    let south = north.map(|deg| {
+        let (sin, cos) = if deg.is_finite() { deg.to_radians().sin_cos() } else { (0.0, 1.0) };
+        (sin, -cos)
+    });
     if asks_south && south.is_none() {
         out.push("south windows not judged: the project's north is not set".to_string());
     }
