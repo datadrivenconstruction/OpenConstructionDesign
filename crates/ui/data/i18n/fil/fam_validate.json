@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Baguhin ang binanggit na parameter, o ang tuntunin kung nagbago ang pangangailangan.",
  "fam.val.rule_unmeasured": "Hindi masuri ang isang tuntunin ng pamilya",
  "fam.val.rule_unmeasured.hint": "Ipakita ang binanggit na katawan o gawin itong mas simple.",
- "fam.val.rule_pending": "Sinusuri ang mga tuntunin"
+ "fam.val.rule_pending": "Sinusuri ang mga tuntunin",
+ "ai.check.family_rule": "Pamilya {0}: {1}",
+ "fam.val.rule_placed": "Mga nakalagay na instance na lumalabag sa tuntunin: {n}"
 }

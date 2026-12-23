@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Endre en nevnt parameter, eller regelen hvis behovet er endret.",
  "fam.val.rule_unmeasured": "En regel for familien kunne ikke kontrolleres",
  "fam.val.rule_unmeasured.hint": "Vis legemet som er nevnt, eller gjør det enklere.",
- "fam.val.rule_pending": "Reglene kontrolleres"
+ "fam.val.rule_pending": "Reglene kontrolleres",
+ "ai.check.family_rule": "Familie {0}: {1}",
+ "fam.val.rule_placed": "Plasserte forekomster som bryter reglene: {n}"
 }

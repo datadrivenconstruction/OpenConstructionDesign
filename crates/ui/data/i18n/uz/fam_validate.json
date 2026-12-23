@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Ko'rsatilgan parametrni yoki ehtiyoj o'zgargan bo'lsa qoidani o'zgartiring.",
  "fam.val.rule_unmeasured": "Oilaning bir qoidasini tekshirib bo'lmadi",
  "fam.val.rule_unmeasured.hint": "Ko'rsatilgan jismni ko'rsating yoki soddalashtiring.",
- "fam.val.rule_pending": "Qoidalar tekshirilmoqda"
+ "fam.val.rule_pending": "Qoidalar tekshirilmoqda",
+ "ai.check.family_rule": "Oila {0}: {1}",
+ "fam.val.rule_placed": "Qoidalarni buzuvchi joylashtirilgan nusxalar: {n}"
 }

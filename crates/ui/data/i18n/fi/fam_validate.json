@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Muuta mainittua parametria tai sääntöä, jos tarve on muuttunut.",
  "fam.val.rule_unmeasured": "Perheen sääntöä ei voitu tarkistaa",
  "fam.val.rule_unmeasured.hint": "Näytä mainittu kappale tai yksinkertaista sitä.",
- "fam.val.rule_pending": "Sääntöjä tarkistetaan"
+ "fam.val.rule_pending": "Sääntöjä tarkistetaan",
+ "ai.check.family_rule": "Perhe {0}: {1}",
+ "fam.val.rule_placed": "Sääntöjä rikkovat sijoitetut ilmentymät: {n}"
 }

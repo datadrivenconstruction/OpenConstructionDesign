@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "请修改所列参数；若需求已改变，请修改规则。",
  "fam.val.rule_unmeasured": "无法检查族的一条规则",
  "fam.val.rule_unmeasured.hint": "请显示所列实体或将其简化。",
- "fam.val.rule_pending": "正在检查规则"
+ "fam.val.rule_pending": "正在检查规则",
+ "ai.check.family_rule": "族 {0}: {1}",
+ "fam.val.rule_placed": "违反规则的已放置实例: {n}"
 }

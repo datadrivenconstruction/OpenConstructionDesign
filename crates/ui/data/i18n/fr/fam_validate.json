@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Modifiez un paramètre cité, ou la règle si le besoin a changé.",
  "fam.val.rule_unmeasured": "Une règle de la famille n'a pas pu être vérifiée",
  "fam.val.rule_unmeasured.hint": "Affichez le corps cité ou simplifiez-le.",
- "fam.val.rule_pending": "Vérification des règles en cours"
+ "fam.val.rule_pending": "Vérification des règles en cours",
+ "ai.check.family_rule": "Famille {0}: {1}",
+ "fam.val.rule_placed": "Occurrences placées qui enfreignent les règles: {n}"
 }

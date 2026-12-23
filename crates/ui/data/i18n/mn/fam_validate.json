@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Нэрлэсэн параметрийг, эсвэл шаардлага өөрчлөгдсөн бол дүрмийг өөрчил.",
  "fam.val.rule_unmeasured": "Гэр бүлийн нэг дүрмийг шалгаж чадсангүй",
  "fam.val.rule_unmeasured.hint": "Нэрлэсэн биетийг харуул эсвэл хялбарчил.",
- "fam.val.rule_pending": "Дүрмүүдийг шалгаж байна"
+ "fam.val.rule_pending": "Дүрмүүдийг шалгаж байна",
+ "ai.check.family_rule": "Гэр бүл {0}: {1}",
+ "fam.val.rule_placed": "Дүрэм зөрчсөн байрлуулсан хувь: {n}"
 }

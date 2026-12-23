@@ -25,7 +25,7 @@ use std::cell::RefCell;
 use ddc_geom::component::doc::FamDoc;
 use ddc_geom::component::rig::{self, RigReport};
 use ddc_geom::component::rules::Broken;
-use ddc_geom::component::{expr, flex, thumb, Built, Category, Family, Hosting, Lod, Resolved};
+use ddc_geom::component::{expr, flex, thumb, Built, Category, Family, Hosting, Lod, Resolved, Value};
 use ddc_geom::sketch_solve::Verdict;
 use ddc_ui::theme::{ControlSize, Role};
 use ddc_ui::widgets::{self, Button};
@@ -110,14 +110,21 @@ pub struct Eval {
     pub built: Option<Built>,
 }
 
+/// Type and own values of one placed instance.
+type Placed = (Vec<(String, Value)>, Vec<(String, Value)>);
+
 /// The `rule` check of the shown text, off the UI thread: it starts when the text rests, an
 /// outdated run is cancelled, and `pending` marks what is on screen as being checked.
 #[derive(Default)]
 pub struct RuleCheck {
     key: (String, Option<String>),
     since: f64,
-    running: Option<(std::sync::mpsc::Receiver<Vec<Broken>>, ddc_geom::cancel::Token)>,
+    running: Option<(std::sync::mpsc::Receiver<(Vec<Broken>, usize)>, ddc_geom::cancel::Token)>,
     pub broken: Vec<Broken>,
+    /// Type and own values of the instances of the edited family placed in the project, and how
+    /// many of them the shown text's rules do not hold for.
+    pub placed: Vec<Placed>,
+    pub placed_broken: usize,
     pub pending: bool,
     pub failed: bool,
 }
@@ -139,6 +146,7 @@ impl RuleCheck {
             self.stop();
             self.pending = false;
             self.broken.clear();
+            self.placed_broken = 0;
             return;
         }
         if !self.pending {
@@ -147,39 +155,64 @@ impl RuleCheck {
         match &self.running {
             Some((rx, _)) => match rx.try_recv() {
                 Ok(found) => self.finish(found, false),
-                Err(TryRecvError::Disconnected) => self.finish(vec![], true),
+                Err(TryRecvError::Disconnected) => self.finish((vec![], 0), true),
                 Err(TryRecvError::Empty) => {}
             },
             None if now - self.since >= Self::REST_S => {
                 let (Some(f), Some(r)) = (eval.family.clone(), eval.resolved.clone()) else { return };
                 // the browser has no worker threads: there the check runs where it is
                 if cfg!(target_arch = "wasm32") {
-                    return self.finish(ddc_geom::component::rules::check(&f, &r), false);
+                    let found = Self::run(&f, &r, &self.placed);
+                    return self.finish(found, false);
                 }
                 let (tx, rx) = std::sync::mpsc::channel();
                 let token = ddc_geom::cancel::Token::new();
                 let own = token.clone();
+                let placed = self.placed.clone();
                 let spawned = crate::jobs::spawn_guarded(
                     "family-rules",
                     move || {
-                        let found = ddc_geom::cancel::scope(&own, || ddc_geom::component::rules::check(&f, &r));
+                        let found = ddc_geom::cancel::scope(&own, || Self::run(&f, &r, &placed));
                         let _ = tx.send(found);
                     },
                     |_| {},
                 );
                 match spawned {
                     Ok(_) => self.running = Some((rx, token)),
-                    Err(_) => self.finish(vec![], true),
+                    Err(_) => self.finish((vec![], 0), true),
                 }
             }
             None => {}
         }
     }
 
-    fn finish(&mut self, found: Vec<Broken>, failed: bool) {
+    /// What the shown values break, and how many placed instances the rules do not hold for.
+    fn run(f: &Family, r: &Resolved, placed: &[Placed]) -> (Vec<Broken>, usize) {
+        use ddc_geom::component::rules::check;
+        let found = check(f, r);
+        let mut known: Vec<(usize, bool)> = vec![];
+        let mut n = 0;
+        for (i, p) in placed.iter().enumerate() {
+            if ddc_geom::cancel::requested() {
+                break;
+            }
+            let bad = match known.iter().find(|k| placed[k.0] == *p) {
+                Some(k) => k.1,
+                None => {
+                    let bad = f.resolve(&p.0, &p.1).is_ok_and(|r| !check(f, &r).is_empty());
+                    known.push((i, bad));
+                    bad
+                }
+            };
+            n += usize::from(bad);
+        }
+        (found, n)
+    }
+
+    fn finish(&mut self, found: (Vec<Broken>, usize), failed: bool) {
         self.running = None;
         self.pending = false;
-        self.broken = found;
+        (self.broken, self.placed_broken) = found;
         self.failed = failed;
     }
 
@@ -1140,6 +1173,12 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     }
     st.project.imperial = app.ed.tool.units == crate::units::Units::Imperial;
     let project = std::mem::take(&mut st.project);
+    if let Some(s) = st.docs.get_mut(st.active) {
+        // read where the model is at hand, and only when the text to check has changed
+        if s.rules.key.0 != s.doc.text() || s.rules.key.1 != s.ty {
+            s.rules.placed = s.family.and_then(|f| app.ed.model.family_instance_values(f).ok()).unwrap_or_default();
+        }
+    }
     let keys = std::mem::take(&mut st.keys);
     if let Some(s) = st.docs.get_mut(st.active) {
         let in_sketch = s
@@ -1254,6 +1293,9 @@ fn body(
     }
     if s.rules.failed {
         kit::warn_note(ui, format!("{}: {}", cat.t("fam.val.rule_unmeasured"), crate::jobs::internal_error()));
+    }
+    if s.rules.placed_broken > 0 {
+        kit::warn_note(ui, cat.tf("fam.val.rule_placed", &[("n", &s.rules.placed_broken.to_string())]));
     }
     for b in s.rules.broken.iter().take(5) {
         kit::warn_note(ui, format!("{}: {}", cat.t(&format!("fam.val.{}", b.code())), b.message()));
