@@ -65,18 +65,24 @@ struct Run {
 fn bench(live: &Live, only: &[String]) -> Run {
     let (mut rows, mut lines, mut share_sum, mut sum) = (vec![], vec![], 0.0, Tokens::default());
     let (mut stopped, mut refused) = (None, None);
-    let picked = SET.iter().filter(|e| only.is_empty() || only.iter().any(|o| o == e.0)).take(MAX_REQUESTS);
-    for &(key, src) in picked {
-        if spent_dollars() >= cap_dollars() {
-            stopped = Some(format!("UQ_CAP ${:.2} reached before {key}", cap_dollars()));
+    let picked: Vec<_> = SET.iter().filter(|e| only.is_empty() || only.iter().any(|o| o == e.0)).take(MAX_REQUESTS).collect();
+    for &&(key, src) in &picked {
+        if live.spent() >= live.cap {
+            stopped = Some(stopped_at_cap(lines.len(), picked.len()));
             break;
         }
         let spec: J = serde_json::from_str(src).expect("the bench request parses");
         let (sc, tk, ms, why) = one(key, &spec, live);
         if let Some((what, e)) = tk.unanswered {
-            let why = format!("{what} at {key}: {e}");
+            sum.input += tk.input;
+            sum.output += tk.output;
             // the money cap is a planned end, not a red run
-            (refused, stopped) = ((!e.contains("UQ_CAP")).then(|| why.clone()), Some(why));
+            if e == AT_CAP {
+                stopped = Some(stopped_at_cap(lines.len(), picked.len()));
+            } else {
+                let why = format!("{what} at {key}: {e}");
+                (refused, stopped) = (Some(why.clone()), Some(why));
+            }
             break;
         }
         let cost = live.cost(tk.input, tk.cache_read, tk.cache_write, tk.output);
@@ -87,16 +93,16 @@ fn bench(live: &Live, only: &[String]) -> Run {
         sum.cache_write += tk.cache_write;
         sum.output += tk.output;
         sum.requests += tk.requests;
-        println!("FAMBENCH {key} {}/{} {:.0} % steps {} out {} {ms} ms: {}", sc.met, sc.total, share * 100.0, tk.requests, tk.output, why.join(" | "));
+        live.say(format!("FAMBENCH {key} {}/{} {:.0} % steps {} out {} {ms} ms: {}", sc.met, sc.total, share * 100.0, tk.requests, tk.output, why.join(" | ")));
         lines.push(json!({"key": key, "met": sc.met, "total": sc.total, "share": share, "misses": why, "steps": tk.requests,
             "in": tk.input, "out": tk.output, "cost": cost, "ms": ms}));
         rows.push(format!("| {key} | {}/{} | {:.0} % | {} | {} |", sc.met, sc.total, share * 100.0, tk.requests, why.join("; ").replace('|', "/")));
     }
     // no answered request: there is no score, not a score of zero
     let mean = if lines.is_empty() { "n/a".into() } else { format!("{:.1} %", share_sum / lines.len() as f64 * 100.0) };
-    let cost = live.cost(sum.input, sum.cache_read, sum.cache_write, sum.output);
+    let (cost, estimated) = (live.total(), live.estimated.load(std::sync::atomic::Ordering::Relaxed));
     let head = format!(
-        "FAMBENCH TOTAL {} requests mean {} model {} steps {} in {} out {} cost ${:.3}{}",
+        "FAMBENCH TOTAL {} requests mean {} model {} steps {} in {} out {} cost ${:.3} ({estimated} calls estimated){}",
         lines.len(), mean, live.profile.model, sum.requests, sum.input, sum.output,
         cost.unwrap_or(0.0), stopped.as_ref().map(|s| format!(" STOPPED {s}")).unwrap_or_default()
     );
@@ -116,7 +122,7 @@ fn family_bench_live() {
         .filter(|x| !x.is_empty())
         .collect();
     let Run { lines, rows, head, refused } = bench(&live, &only);
-    println!("{head}");
+    live.say(head.clone());
     if let Ok(p) = std::env::var("FAMBENCH_OUT") {
         let body: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
         std::fs::write(p, body.join("\n") + "\n").expect("write FAMBENCH_OUT");
@@ -134,7 +140,7 @@ fn family_bench_stops_at_a_refused_account_and_does_not_score_it() {
     for error in [ProviderError::Auth, ProviderError::NoCredit("balance".into()), ProviderError::KeyLimit("key".into())] {
         // one request is answered, the next one meets the refusal, a third must not be made
         let fake = ScriptedProvider::new(vec![vec![Script::Text("ok".into())], vec![Script::Err(error)]]);
-        let live = Live { profile: ddc_ai::fake::profile(), key: String::new(), prices: None, fake: Some(fake.clone()) };
+        let live = Live::fake(fake.clone(), None, f64::INFINITY);
         let only: Vec<String> = SET.iter().take(3).map(|e| e.0.to_string()).collect();
         let run = bench(&live, &only);
         assert_eq!(run.lines.len(), 1, "{}", run.head);
@@ -148,10 +154,21 @@ fn family_bench_stops_at_a_refused_account_and_does_not_score_it() {
 fn family_bench_does_not_score_a_failed_request() {
     let error = ProviderError::Http { status: 400, body: "unknown model".into() };
     let fake = ScriptedProvider::new(vec![vec![Script::Text("ok".into())], vec![Script::Err(error)]]);
-    let live = Live { profile: ddc_ai::fake::profile(), key: String::new(), prices: None, fake: Some(fake.clone()) };
+    let live = Live::fake(fake.clone(), None, f64::INFINITY);
     let only: Vec<String> = SET.iter().take(3).map(|e| e.0.to_string()).collect();
     let run = bench(&live, &only);
     assert_eq!(run.lines.len(), 1, "{}", run.head);
     assert!(run.refused.as_ref().is_some_and(|w| w.starts_with("a request failed") && w.contains("unknown model")), "{:?}", run.refused);
     assert_eq!(fake.requests().len(), 2);
+}
+
+#[test]
+fn family_bench_reports_the_cap_and_scores_nothing_it_did_not_run() {
+    let fake = ScriptedProvider::new(vec![]);
+    let live = Live::fake(fake.clone(), Some([0.0, 1.0, 0.0]), 0.0);
+    let only: Vec<String> = SET.iter().take(3).map(|e| e.0.to_string()).collect();
+    let run = bench(&live, &only);
+    assert!(run.lines.is_empty() && run.refused.is_none(), "{}", run.head);
+    assert!(run.head.contains("STOPPED stopped at cap, 0 of 3 tasks done"), "{}", run.head);
+    assert_eq!(fake.requests().len(), 0);
 }
