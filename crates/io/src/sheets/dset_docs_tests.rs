@@ -1090,3 +1090,14 @@ fn a_sheet_names_the_open_map_sources_of_its_project() {
     m.set_site_layer_visible(m.site_layers().unwrap()[0].id, false).unwrap();
     assert!(!all_texts(&m, sheet).iter().any(|t| t.contains("OpenStreetMap")));
 }
+
+/// An axis the building has moved away from stays on every sheet: the check names it.
+#[test]
+fn an_axis_no_wall_or_column_holds_is_named() {
+    let (mut m, _, _) = sample(Sample::House, Stage::Construction);
+    assert!(!codes(&audit(&m)).contains("axis_loose"), "{:?}", audit(&m).findings);
+    m.add_grid(&ddc_model::GridSpec::line("Z", (1000.0, 0.0), (1000.0, 10.0))).unwrap();
+    let r = audit(&m);
+    let f = r.findings.iter().find(|f| f.code == "axis_loose").expect("the axis is named");
+    assert_eq!(f.names, ["Z"]);
+}

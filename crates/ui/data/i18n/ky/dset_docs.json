@@ -101,6 +101,7 @@
  "dset.audit.outside": "Алкактан тышкары: {names}",
  "dset.audit.overlap": "Бири-биринин үстүндө жатат: {names}",
  "dset.audit.stamp_empty": "Штампта бош: {names}",
+ "dset.audit.axis_loose": "Эч бир дубалда же мамыда жатпаган октор: {names}",
  "dset.audit.build": "Чийме эскертүүлөрү: {names}",
  "dset.warn.rooms_max": "Чоңойтулган пландарда {n} нымдуу бөлмө көрсөтүлдү; башка өлчөмдөгү дагы {rest} калтырылды, бир топтомдун чеги",
  "dset.title.foundation": "{level} пайдубал планы",

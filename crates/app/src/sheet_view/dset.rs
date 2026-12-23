@@ -311,6 +311,12 @@ pub fn audit_tables(ed: &Editor, ids: &[i64]) -> Result<Vec<io::Finding>, String
 /// asked for (`forced`) whether every view lies inside its frame.
 pub fn audit_made(ed: &Editor, ids: &[i64], forced: bool, lang: Lang) -> Result<Vec<String>, String> {
     let mut out: Vec<String> = audit_tables(ed, ids)?.iter().map(|f| finding_words(f, lang)).collect();
+    // a set made again keeps the axes it finds: say those the building has left
+    let names = io::loose_axes(&ed.model).map_err(|e| e.0)?;
+    if !names.is_empty() {
+        let f = io::Finding { code: "axis_loose", sheet: String::new(), at: String::new(), count: names.len(), names };
+        out.push(finding_words(&f, lang));
+    }
     if forced {
         let views: Vec<i64> = ids.iter().copied().filter(|&id| ed.model.viewports(id).is_ok_and(|v| !v.is_empty())).collect();
         let r = with_ctx_in(ed, lang, None, None, None, |ctx| io::check_set(&ed.model, &views, ctx)).map_err(|e| e.0)?;

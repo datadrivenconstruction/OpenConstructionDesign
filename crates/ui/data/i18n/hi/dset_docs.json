@@ -101,6 +101,7 @@
  "dset.audit.outside": "फ़्रेम के बाहर: {names}",
  "dset.audit.overlap": "एक-दूसरे पर रखे हैं: {names}",
  "dset.audit.stamp_empty": "टाइटल ब्लॉक में खाली: {names}",
+ "dset.audit.axis_loose": "ऐसे अक्ष जिन पर कोई दीवार या स्तंभ नहीं: {names}",
  "dset.audit.build": "ड्रॉइंग टिप्पणियाँ: {names}",
  "dset.warn.rooms_max": "विस्तारित प्लान में गीले कमरे: {n}; अन्य आकार के {rest} और छोड़े गए, एक सेट की सीमा",
  "dset.title.foundation": "{level} फ़ाउंडेशन प्लान",
