@@ -1,5 +1,6 @@
 size 1366x900
 ai-demo scene:office5
+ai-wait 180 5
 ai-apply
 run view.3d
 wait 2
