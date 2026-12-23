@@ -628,7 +628,7 @@ fn notes(s: &Subject, w: &Words) -> Result<(Vec<String>, Vec<String>), SheetErro
             .collect();
         out.push(format!("{} = {sum} = {}", c.name, w.len(r.nominal)));
         out.push(format!("  {}: {} / {}   (ES = ΣES(+) - ΣEI(-), EI = ΣEI(+) - ΣES(-))", w.t("fsheet.worst"), w.dev(r.worst.0), w.dev(r.worst.1)));
-        out.push(format!("  {}: {} ± {}   (T = √Σ((ES-EI)/2)²)", w.t("fsheet.statistical"), w.dev(r.middle), w.len(r.rss)));
+        out.push(format!("  {}: {} ± {}   (T = sqrt(Σ((ES-EI)/2)²))", w.t("fsheet.statistical"), w.dev(r.middle), w.len(r.rss)));
     }
     let report = s.family.ext.mate_report(&s.family, &s.r).map_err(me)?;
     let mut states = vec![];
@@ -781,7 +781,7 @@ pub(super) fn draw(
     };
     for (count, h) in hole_groups(&holes) {
         let k = if h.axis.z.abs() > 0.5 { 2 } else if h.axis.y.abs() > 0.5 { 0 } else { 1 };
-        let depth = if h.through { w.t("fsheet.through") } else { format!("↧{}", w.len(h.depth)) };
+        let depth = if h.through { w.t("fsheet.through") } else { format!("{} {}", w.t("fsheet.depth"), w.len(h.depth)) };
         let times = if count > 1 { format!("{count} × ") } else { String::new() };
         let text = format!("{times}Ø{} {depth}", w.len(h.diameter));
         on[k].push((spot(k, h.at), text));
