@@ -4,6 +4,9 @@
 
 use super::*;
 
+/// The id of the test's own wall type: a new project already has wall types.
+const W: &str = "(SELECT id FROM wall_type WHERE name='W')";
+
 /// Two levels, a wall on each, and a sheet with one plan of the lower level.
 fn two_levels() -> (Editor, i64, i64, i64) {
     let mut ed = Editor::new_in_memory().unwrap();
@@ -13,9 +16,9 @@ fn two_levels() -> (Editor, i64, i64, i64) {
         .sql()
         .execute_batch(&format!(
             "INSERT INTO wall_type(name) VALUES ('W');
-             INSERT INTO wall_type_layer(wtype,pos,material,thickness) VALUES (1,0,'x',0.2);
-             INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height) VALUES ({l1},1,0,0,5,0,0,3);
-             INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height) VALUES ({l2},1,0,0,5,0,0,3);"
+             INSERT INTO wall_type_layer(wtype,pos,material,thickness) VALUES ({W},0,'x',0.2);
+             INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height) VALUES ({l1},{W},0,0,5,0,0,3);
+             INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height) VALUES ({l2},{W},0,0,5,0,0,3);"
         ))
         .unwrap();
     let s = ed.model.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
@@ -48,7 +51,7 @@ fn edit_on_another_level_keeps_the_layout() {
     let a = composed(&mut st, &ed, s).unwrap();
     assert_eq!(st.layouts, 1);
     sql(&ed, &format!("UPDATE wall SET bx=bx+1 WHERE level={l2}"));
-    sql(&ed, &format!("INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height) VALUES ({l2},1,1,1,2,2,0,3)"));
+    sql(&ed, &format!("INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height) VALUES ({l2},{W},1,1,2,2,0,3)"));
     let b = composed(&mut st, &ed, s).unwrap();
     assert_eq!(st.layouts, 1, "an edit on level 2 laid the level-1 sheet out again");
     assert!(Rc::ptr_eq(&a, &b));
