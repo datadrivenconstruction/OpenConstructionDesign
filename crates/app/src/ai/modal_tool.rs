@@ -37,6 +37,7 @@ fn mode_arg(a: &J) -> Result<usize, String> {
 
 fn run_modal_analysis(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let mode = mode_arg(a)?;
+    c.ed.model.set_load_filters(super::modify_plan::load_filters(&c.ed));
     let g = crate::modal_run::ensure(&c.ed.model).map_err(|(key, why)| format!("{}: {why}", refusal_text(key)))?;
     let (n, _) = crate::modal_run::count_and_period(&g.stats);
     if mode > n {
@@ -49,6 +50,10 @@ fn run_modal_analysis(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
         let notes: Vec<String> = r.notes().iter().map(ddc_model::RunNote::english).collect();
         o.put_own("run_status", &J::from(r.status));
         o.put_own("result_notes", &J::from(notes.join(" ")));
+    }
+    let filtered = c.ed.model.filter_loads_acting();
+    if filtered > 0 {
+        o.put_own("filter_loads", &J::from(super::struct_tools::filter_note(filtered)));
     }
     let j = crate::modal_run::result_json(&g.stats, mode);
     if let Some(m) = j.as_object() {

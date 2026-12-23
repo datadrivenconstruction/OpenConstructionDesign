@@ -499,6 +499,67 @@ fn down(dir: &str) -> Option<f64> {
 }
 
 impl Model {
+    /// The caller resolves the queries before it calculates; a calculation never guesses them.
+    pub fn set_load_filters(&self, mut filters: crate::LoadFilters) {
+        for keys in filters.iter_mut().filter_map(|f| f.1.as_mut().ok()) {
+            keys.sort();
+            keys.dedup();
+        }
+        *self.load_filters.borrow_mut() = filters;
+    }
+
+    pub fn load_filters(&self) -> crate::LoadFilters {
+        self.load_filters.borrow().clone()
+    }
+
+    /// Gravity loads entered on a filter: (load id, kind, query).
+    fn gravity_filter_loads(&self) -> Vec<(i64, String, String)> {
+        let cases = self.load_cases().unwrap_or_default();
+        let gravity = |id: i64| {
+            cases.iter().any(|c| {
+                c.id == id && (c.category == "permanent" || c.category == "snow" || c.category.starts_with("imposed_"))
+            })
+        };
+        self.loads(None)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|l| gravity(l.lcase))
+            .filter_map(|l| Some((l.id, l.kind.clone(), l.target.strip_prefix("filter:")?.to_string())))
+            .collect()
+    }
+
+    /// The elements a filter load of `kind` acts on; none when the query was not run.
+    fn filter_hits(&self, kind: &str, query: &str) -> Option<Vec<String>> {
+        let filters = self.load_filters.borrow();
+        let keys = filters.iter().find(|f| f.0 == query)?.1.as_ref().ok()?;
+        let fits = |k: &&String| match kind {
+            "area" => k.starts_with("p:slab:"),
+            "line" => k.starts_with("m:beam:") || k.starts_with("p:wall:"),
+            _ => true,
+        };
+        Some(keys.iter().filter(fits).cloned().collect())
+    }
+
+    /// Why a calculation must not run: a filter load whose query fails or hits nothing it can act on.
+    pub fn filter_load_failure(&self) -> Option<String> {
+        self.gravity_filter_loads().into_iter().find_map(|(id, kind, q)| {
+            let why = match self.filter_hits(&kind, &q) {
+                None => "cannot be resolved",
+                Some(k) if k.is_empty() => "hits no element it can act on",
+                Some(_) => return None,
+            };
+            Some(format!(
+                "load #{id} is entered on the filter \"{q}\", which {why}: nothing was calculated, so that this load is not left out. Correct or delete that load"
+            ))
+        })
+    }
+
+    /// How many filter loads act in a calculation.
+    pub fn filter_loads_acting(&self) -> usize {
+        let acts = |l: &(i64, String, String)| self.filter_hits(&l.1, &l.2).is_some_and(|k| !k.is_empty());
+        self.gravity_filter_loads().iter().filter(|l| acts(l)).count()
+    }
+
     /// Loads of the permanent, imposed and snow cases, one entry per load and target.
     pub fn gravity_loads(&self) -> Result<Gravity, Error> {
         let cases = self.load_cases()?;
@@ -521,12 +582,14 @@ impl Model {
                 }),
                 _ => None,
             });
-            let Some(shape) = shape.filter(|_| !l.target.starts_with("filter:")) else {
+            let hits = l.target.strip_prefix("filter:").map(|q| self.filter_hits(&l.kind, q));
+            let Some(shape) = shape.filter(|_| !matches!(hits, Some(None))) else {
                 out.unread.push(l.id);
                 continue;
             };
-            let targets = match serde_json::from_str::<J>(&l.target) {
-                Ok(J::Array(a)) => a.iter().filter_map(J::as_str).map(str::to_string).collect(),
+            let targets = match (hits.flatten(), serde_json::from_str::<J>(&l.target)) {
+                (Some(keys), _) => keys,
+                (None, Ok(J::Array(a))) => a.iter().filter_map(J::as_str).map(str::to_string).collect(),
                 _ => vec![l.target.clone()],
             };
             for target in targets {

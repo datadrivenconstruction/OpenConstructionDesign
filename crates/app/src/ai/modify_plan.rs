@@ -146,7 +146,7 @@ fn load_answer(text: String) {
 }
 
 /// Resolves the query of every `filter:` load target with the engine the assistant's filters use.
-pub(super) fn load_filters(ed: &crate::editor::Editor) -> LoadFilters {
+pub(crate) fn load_filters(ed: &crate::editor::Editor) -> LoadFilters {
     let mut out: LoadFilters = vec![];
     for l in ed.model.loads(None).unwrap_or_default() {
         let Some(q) = l.target.strip_prefix("filter:") else { continue };
@@ -1770,6 +1770,7 @@ pub fn compile_tool(
         ToolAct::Documents(step) => ToolStep::Documents(step.clone()),
         ToolAct::ViewDims(step) => ToolStep::ViewDims(step.clone()),
         ToolAct::Build(b) => {
+            cx.ed.model.set_load_filters(load_filters(cx.ed));
             let b = b.resolved(&cx.ed.model).map_err(PlanError)?;
             cx.declared.extend(b.edited());
             ToolStep::Build(b)

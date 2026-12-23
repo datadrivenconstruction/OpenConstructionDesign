@@ -1844,6 +1844,29 @@ mod tests {
         assert!(what.notes.iter().any(|n| n.contains("what-if")), "{:?}", what.notes);
     }
 
+    #[test]
+    fn a_filter_load_counts_once_and_a_filter_that_hits_nothing_stops() {
+        let (mut m, _) = loaded_bay(false);
+        let slab: i64 = sql_rows(&m, "SELECT id FROM slab", |r| r.get(0))[0];
+        let c = LoadCase { id: 0, name: "G".into(), category: "permanent".into(), self_weight: false, note: String::new(), locked: false, src: "manual".into() };
+        let lcase = m.add_load_case(&c).unwrap();
+        let l = Load { id: 0, lcase, kind: "area".into(), target: "filter:category=floor".into(), frame: "global".into(), dir: "-z".into(), value: serde_json::json!({"p": 2000.0}), grp: None, locked: false, src: "manual".into(), why: None };
+        m.add_load(&l).unwrap();
+        assert!(m.filter_load_failure().unwrap().contains("cannot be resolved"));
+        m.set_load_filters(vec![("category=floor".into(), Ok(vec![]))]);
+        assert!(m.filter_load_failure().unwrap().contains("hits no element"));
+        let key = format!("p:slab:{slab}");
+        m.set_load_filters(vec![("category=floor".into(), Ok(vec![key.clone(), key.clone()]))]);
+        assert_eq!((m.filter_load_failure(), m.filter_loads_acting()), (None, 1));
+        let floor = |m: &Model| take_down(m, &Loads::default()).units.iter().map(|u| u.spread).sum::<f64>();
+        // 36 m2 x (own + 2.0 from the filter + 3.0 assumed imposed), the slab named twice counts once
+        let want = 36.0 * (own_of(&m) + 5.0);
+        assert!((floor(&m) - want).abs() < 0.1, "{} {want}", floor(&m));
+        // a direct load on the same slab adds, it does not replace
+        m.add_load(&Load { target: key, value: serde_json::json!({"p": 1000.0}), ..l }).unwrap();
+        assert!((floor(&m) - want - 36.0).abs() < 0.1, "{}", floor(&m));
+    }
+
     fn spans_of(td: &TakeDown, l: f64) -> Vec<Span> {
         let mine = td.units.iter().filter(|u| u.kind == Kind::Beam && (u.len() - l).abs() < 1e-6);
         mine.map(|u| u.spans()[0]).collect()

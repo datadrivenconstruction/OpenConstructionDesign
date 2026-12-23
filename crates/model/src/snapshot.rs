@@ -41,6 +41,7 @@ impl Model {
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,
+            load_filters: Default::default(),
             serial: crate::trial::next_serial(),
             finite_bg: Default::default(),
         })

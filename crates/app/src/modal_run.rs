@@ -89,10 +89,16 @@ fn usable(m: &ddc_model::Model, hash: &str) -> Option<Got> {
     Some(Got { id, hash: hash.to_string(), stats: r.stats, fresh: false })
 }
 
+fn filter_keys(filters: &ddc_model::LoadFilters, q: &str) -> Result<Vec<String>, String> {
+    filters.iter().find(|f| f.0 == q).map_or_else(|| Err("the query was not run".to_string()), |f| f.1.clone())
+}
+
 /// Hash of the input a modal run of `m` solves; none when the input is refused before solving.
 pub fn input_hash(m: &ddc_model::Model) -> Option<String> {
+    let filters = m.load_filters();
+    let resolve = |q: &str| filter_keys(&filters, q);
     let o = options(m);
-    let inp = ddc_calc::build_input(m, None).ok()?;
+    let inp = ddc_calc::build_input(m, Some(&resolve)).ok()?;
     if inp.blocking() {
         return None;
     }
@@ -103,10 +109,15 @@ pub fn input_hash(m: &ddc_model::Model) -> Option<String> {
 /// The run behind the command and the `run_modal_analysis` tool: the stored run for the current
 /// input when there is one, else a new run stored now; or the text key of the refusal with why.
 pub fn ensure(m: &ddc_model::Model) -> Result<Got, (&'static str, String)> {
+    if let Some(why) = m.filter_load_failure() {
+        return Err(("modal.err.other", why));
+    }
     if let Some(g) = input_hash(m).and_then(|h| usable(m, &h)) {
         return Ok(g);
     }
-    match ddc_calc::run(m, &options(m)) {
+    let filters = m.load_filters();
+    let resolve = |q: &str| filter_keys(&filters, q);
+    match ddc_calc::run(m, &RunOptions { resolver: Some(&resolve), ..options(m) }) {
         Ok(out) => {
             if out.modal.is_none() {
                 let note = out.issues.iter().find(|i| i.code == "modal_failed").map_or("", |i| i.note.as_str());
@@ -207,6 +218,7 @@ fn show(a: &mut EditorApp, mode: Option<usize>, id: i64) {
 /// Runs on the open project (or reuses its stored run for the same input) and shows the shapes;
 /// `mode` (from 0) is the one to show.
 pub fn run_and_show(a: &mut EditorApp, mode: Option<usize>) {
+    a.ed.model.set_load_filters(crate::ai::modify_plan::load_filters(&a.ed));
     match ensure(&a.ed.model) {
         Ok(g) => show(a, mode, g.id),
         Err((key, why)) => a.ed.say(Severity::Refusal, crate::tr(key, &[("why", &why)])),

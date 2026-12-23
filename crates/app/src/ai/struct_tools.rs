@@ -257,6 +257,11 @@ impl Auto {
     }
 
     fn work(&self, m: &Model) -> Result<(Frame, Report), String> {
+        if matches!(self, Auto::Size { .. } | Auto::Found { .. } | Auto::Rebar { .. }) {
+            if let Some(why) = m.filter_load_failure() {
+                return Err(why);
+            }
+        }
         match self {
             Auto::Size { level, loads, .. } => size_frame(m, *level, loads),
             Auto::Brace {
@@ -1690,10 +1695,16 @@ fn forces_of(what: &str, level: &str, column: bool, stuff: Stuff, s: &MemberShap
     format!("{level}: {what}: M = {:.1} kNm, V = reaction at the end of a span (a support between two spans takes both) = {:.1} kN, {sag}", max(|d| d.m), max(|d| d.v))
 }
 
+/// Said wherever a filter load acts: earlier versions left these loads out of every result.
+pub(super) fn filter_note(n: usize) -> String {
+    format!("{n} load(s) entered on a filter act in this result; versions before 2.1.2 left them out, so sizes from those versions must be run again and checked by an engineer")
+}
+
 fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String> {
     let none = |why: String| CmdError::wire(ErrorCode::NoEffect, why);
     let mut auto = auto;
     if let Auto::Size { loads, .. } | Auto::Found { loads, .. } | Auto::Rebar { loads, .. } = &mut auto {
+        c.ed.model.set_load_filters(super::modify_plan::load_filters(&c.ed));
         loads.stored = covered(&c.ed.model);
     }
     let (_, mut rep) = auto.work(&c.ed.model).map_err(none)?;
@@ -1744,8 +1755,12 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
             &done.reply.text[1..]
         );
     }
+    let filtered = c.ed.model.filter_loads_acting();
     let mut put = |k: &str, v: J| done.reply.text = with_json(&done.reply.text, k, &v);
     put("result", json!(cut(rep.lines, 16)));
+    if sized && filtered > 0 {
+        put("filter_loads", json!(filter_note(filtered)));
+    }
     if !rep.forces.is_empty() {
         put("load_case", json!("one case with all assumed loads on at once (own weight, finishes, live, roof, wind where given): M, V, N and reactions are design values with the load factor, deflection is without it"));
         put("forces", json!(cut(rep.forces, 16)));

@@ -909,6 +909,8 @@ pub struct Model {
     pub(crate) plant_rank: [std::sync::atomic::AtomicU8; 2],
     /// Asked by long loops (`apply_envelope_with`): `true` ends the work early with `Error::Cancelled`.
     stop: Option<StopProbe>,
+    /// What the `filter:` load targets hit, as last resolved by the app; never stored.
+    pub(crate) load_filters: std::cell::RefCell<LoadFilters>,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
 }
@@ -1112,6 +1114,7 @@ impl Model {
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,
+            load_filters: Default::default(),
             serial: trial::next_serial(),
             finite_bg: Default::default(),
         };
