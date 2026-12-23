@@ -383,7 +383,7 @@ fn curved_sweeps_take_units_and_build_from_json() {
     let d = json!({"name": "Kettle Parts", "category": "generic", "unit": "mm",
         "params": [{"name": "R", "type": "length", "default": 40}],
         "forms": [
-            {"name": "Spring", "sweep": {"circle": [0, 0, 5]}, "helix": ["R", 20, 5]},
+            {"name": "Spring", "sweep": {"circle": [0, 0, 5]}, "coil": ["R", 20, 5]},
             {"name": "Handle", "sweep": {"circle": [0, 0, 8]}, "path": [[-92, 0, 40], [-140, 0, 100], [-92, 0, 165]], "curve": "spline"},
             {"name": "Arm", "sweep": [{"rect": [-15, -25, 15, 25]}, {"rect": [-10, -15, 10, 15]}],
              "path": [[0, 0, 0], [0, 0, 300], [200, 0, 500]], "bulge": [0, 0.41421356], "up": [0, 1, 0], "twist": 30},
@@ -393,11 +393,11 @@ fn curved_sweeps_take_units_and_build_from_json() {
     assert!(p.ok(), "{}", p.problems_text());
     let f = &p.def["forms"];
     // turns, bulges and the up direction are plain numbers; twist is an angle
-    assert_eq!(f[0]["helix"], json!(["R", "20mm", 5]));
+    assert_eq!(f[0]["coil"], json!(["R", "20mm", 5]));
     assert_eq!((&f[2]["bulge"], &f[2]["up"], &f[2]["twist"]), (&json!([0, 0.41421356]), &json!([0, 1, 0]), &json!("30deg")));
     let built = crate::family_def_from_json(&p.def.to_string()).and_then(|d| define::define(&d).map(|_| ()));
     assert!(built.is_ok(), "{built:?}");
-    // a sweep needs path points or a helix, and a curve it knows
+    // a sweep needs path points or a coil, and a curve it knows
     let mut bad = d.clone();
     bad["forms"][1]["curve"] = json!("zigzag");
     bad["forms"][0]["path"] = json!([[0, 0, 0], [1, 0, 0]]);

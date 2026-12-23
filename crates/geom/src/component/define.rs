@@ -94,7 +94,7 @@ pub enum FormShape {
     /// `dir`: the axis the profile turns about (z vertical; x or y for a pipe-axis body).
     Revolve { profile: ProfileDef, axis: [String; 2], angle: String, dir: Axis },
     /// `path`: coordinates, three for a point, and the items of `outline`; empty when
-    /// `more.helix` gives the path.
+    /// `more.coil` gives the path.
     Sweep { profile: ProfileDef, path: Vec<String>, vary: VaryDef, more: SweepDef },
     Blend { bottom: ProfileDef, top: ProfileDef, from: String, to: String, dir: Axis },
     /// Outlines at heights along `dir`, joined in order.
@@ -109,7 +109,7 @@ pub struct SweepDef {
     /// One bulge per path leg, tan(arc angle / 4).
     pub bulge: Vec<String>,
     /// radius, pitch, turns[, cx, cy, z0].
-    pub helix: Vec<String>,
+    pub coil: Vec<String>,
     pub up: Option<[String; 3]>,
     pub closed: bool,
 }
@@ -570,8 +570,8 @@ impl FamilyDef {
                 if let Some(c) = more.curve.as_deref().filter(|c| !matches!(c.trim(), "line" | "arc" | "spline")) {
                     return Err(rej(format!("/forms/{i}/curve"), "invalid", format!("curve '{c}': use line, arc or spline")));
                 }
-                if path.is_empty() == more.helix.is_empty() {
-                    let m = "a sweep follows path points or a helix [radius, pitch, turns], one of the two";
+                if path.is_empty() == more.coil.is_empty() {
+                    let m = "a sweep follows path points or a coil [radius, pitch, turns], one of the two";
                     return Err(rej(format!("/forms/{i}/path"), "invalid", m));
                 }
             }
@@ -1002,8 +1002,8 @@ impl FormDef {
                 if !more.bulge.is_empty() {
                     l.push_str(&format!(" bulge({})", list(&more.bulge)));
                 }
-                if !more.helix.is_empty() {
-                    l.push_str(&format!(" helix({})", list(&more.helix)));
+                if !more.coil.is_empty() {
+                    l.push_str(&format!(" coil({})", list(&more.coil)));
                 }
                 if let Some(u) = &more.up {
                     l.push_str(&format!(" up({})", join(std::slice::from_ref(u))));
@@ -1115,7 +1115,7 @@ impl FormDef {
                 vary.more.iter().for_each(|p| v.extend(p.exprs()));
                 v.extend(vary.at.iter().chain(&vary.scale).chain(&vary.twist).map(|s| s.as_str()));
                 v.extend(path.iter().map(|s| s.as_str()));
-                v.extend(more.bulge.iter().chain(&more.helix).chain(more.up.iter().flatten()).map(|s| s.as_str()));
+                v.extend(more.bulge.iter().chain(&more.coil).chain(more.up.iter().flatten()).map(|s| s.as_str()));
                 v
             }
             FormShape::Blend { bottom, top, from, to, .. } => {

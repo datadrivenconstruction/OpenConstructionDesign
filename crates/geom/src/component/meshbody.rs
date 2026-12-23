@@ -66,6 +66,9 @@ impl Rd<'_> {
     }
 }
 
+/// A thickened crease reaches at most this many thicknesses from its vertex.
+const MITRE: f64 = 4.0;
+
 impl MeshBody {
     /// Drops degenerate and out-of-range triangles; positions must be finite.
     pub fn new(pos: Vec<V3>, tris: Vec<[u32; 3]>) -> Result<MeshBody, String> {
@@ -252,7 +255,7 @@ impl MeshBody {
         MeshBody { pos, tris }
     }
 
-    /// A closed body between the offsets `a` and `b` (m) along the vertex normals: both faces
+    /// A closed body between the offsets `a` and `b` (m) from the faces, mitred at creases: both faces
     /// and side walls on the open edges. Refuses an edge of three or more triangles, faces that
     /// disagree on their winding, and an offset past the local bend (a face turns over).
     pub fn thicken(&self, a: f64, b: f64) -> Result<MeshBody, String> {
@@ -295,6 +298,23 @@ impl MeshBody {
                 }
                 *q = q.normalized();
             }
+        }
+        // at a crease the mean normal leans off both faces: go further, so each wall keeps its thickness
+        let mut lean = vec![1.0f64; self.pos.len()];
+        for t in &self.tris {
+            let f = face_n(t, &self.pos);
+            let side = |k: usize| (self.pos[t[(k + 1) % 3] as usize] - self.pos[t[k] as usize]).len();
+            // a sliver has no normal to trust
+            if f.len() <= 1e-3 * side(0) * side(2) {
+                continue;
+            }
+            let f = f.normalized();
+            for &i in t {
+                lean[i as usize] = lean[i as usize].min(nrm[i as usize].dot(f));
+            }
+        }
+        for (q, c) in nrm.iter_mut().zip(&lean) {
+            *q = *q * (1.0 / c.max(1.0 / MITRE));
         }
         let n = self.pos.len() as u32;
         let mut pos: Vec<V3> = self.pos.iter().zip(&nrm).map(|(p, q)| *p + *q * a).collect();
@@ -448,5 +468,34 @@ mod tests {
         let w = split.welded();
         assert_eq!(w.pos.len(), 8);
         assert!(w.closed());
+    }
+
+    /// Distance of `p` inside the plane of face `t` of `m`.
+    fn depth(m: &MeshBody, t: &[u32; 3], p: V3) -> f64 {
+        let [a, b, c] = t.map(|i| m.pos[i as usize]);
+        (a - p).dot((b - a).cross(c - a).normalized())
+    }
+
+    #[test]
+    fn a_thick_cube_and_edge_keep_the_wall_thickness_at_creases() {
+        let (c, t) = (cube(), 0.05);
+        let w = c.thicken(0.0, -t).unwrap();
+        for f in &c.tris {
+            for &i in f {
+                let d = depth(&c, f, w.pos[c.pos.len() + i as usize]);
+                assert!((d - t).abs() < 1e-12, "corner {i}: {d}");
+            }
+        }
+        assert!((volume(&w).abs() - (1.0 - (1.0 - 2.0 * t).powi(3))).abs() < 1e-12, "{}", volume(&w));
+        // two faces at a right angle, open
+        let pos = vec![v3(0., 0., 0.), v3(1., 0., 0.), v3(1., 1., 0.), v3(0., 1., 0.), v3(1., 0., 1.), v3(0., 0., 1.)];
+        let e = MeshBody::new(pos, vec![[0, 2, 1], [0, 3, 2], [0, 1, 4], [0, 4, 5]]).unwrap();
+        let w = e.thicken(0.0, -t).unwrap();
+        for f in &e.tris {
+            for &i in f {
+                let d = depth(&e, f, w.pos[e.pos.len() + i as usize]);
+                assert!((d - t).abs() < 1e-12, "edge point {i}: {d}");
+            }
+        }
     }
 }

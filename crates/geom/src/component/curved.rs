@@ -398,7 +398,7 @@ fn poly_k(p: &Prof) -> f64 {
     }
 }
 
-/// The one sweep: any path (points, `arc`/`via` items, `bulge`, `curve(arc|spline)`, `helix`,
+/// The one sweep: any path (points, `arc`/`via` items, `bulge`, `curve(arc|spline)`, `coil`,
 /// `round` bends), one or more outlines blended point by point through `at`, `scale`, `twist`,
 /// `up` or `upright`, `closed`, `edges` along it. Writes the body into `m`; returns its volume.
 #[allow(clippy::too_many_arguments)]
@@ -532,6 +532,9 @@ pub(super) fn build(
         sect.outer.iter().chain(&sect.inner).flatten().map(|q| q.len()).fold(0.0, f64::max) * g
     };
     let pieces = pieces_of(&pts_now, bend, more, up, reach, r, name)?;
+
+    // `round` bends alone were never refused: saved families must keep building
+    let soft = bend.is_some() && more.curve == PathCurve::Line && more.bulge.is_empty() && more.coil.is_empty();
 
     // rings along the sampled path
     let tl = tol(lod);
@@ -723,6 +726,7 @@ pub(super) fn build(
             }
         }
     }
+    coil_clear(m, &rings, &at, &pieces, name)?;
     bbox_rect(m, plan);
     if upright {
         // a plumb section is not square to the path: the volume of one fine mesh
@@ -736,9 +740,40 @@ pub(super) fn build(
     if plain.is_none() && lod != Lod::Fine {
         // a traced path: the volume of the fine trace, the same at every level of detail
         let fine = pieces_of(&traced(Lod::Fine.segments())?, bend, more, up, reach, r, name)?;
-        return volume(&fine, closed, &sect, twist, up, reach, name);
+        return volume(&fine, closed, &sect, twist, up, reach, soft, name);
     }
-    volume(&pieces, closed, &sect, twist, up, reach, name)
+    volume(&pieces, closed, &sect, twist, up, reach, soft, name)
+}
+
+/// Turns of a coil stand one pitch apart: the section, as a plane through the axis cuts it, must
+/// not be longer than that along the axis.
+fn coil_clear(m: &Mb, rings: &[Vec<u32>], at: &[V3], pieces: &[Piece], name: &str) -> Result<(), FamilyError> {
+    let [Piece::Helix { c, k, th, .. }] = pieces else { return Ok(()) };
+    let (c, k, th) = (*c, *k, *th);
+    if th.abs() <= TAU + 1e-9 {
+        return Ok(());
+    }
+    let (mut lo, mut hi) = (0.0f64, 0.0f64);
+    for (ring, p) in rings.iter().zip(at) {
+        let a = *p - c;
+        for &j in ring {
+            let q = m.pos[j as usize] - c;
+            // carried round the axis into the plane of the path point
+            let turn = (a.x * q.y - a.y * q.x).atan2(a.x * q.x + a.y * q.y);
+            let z = q.z - a.z - k * th.signum() * turn;
+            (lo, hi) = (lo.min(z), hi.max(z));
+        }
+    }
+    let pitch = k * TAU;
+    if hi - lo > pitch * (1.0 + 1e-9) {
+        let m = format!(
+            "coil pitch {:.1} mm is under the section size along the axis {:.1} mm: the coils would overlap",
+            pitch * 1e3,
+            (hi - lo) * 1e3
+        );
+        return Err(gerr(name, m));
+    }
+    Ok(())
 }
 
 fn lit(x: f64) -> Expr {
@@ -772,12 +807,12 @@ fn pieces_of(
     if closed && pts.len() > 1 && (pts[0] - pts[pts.len() - 1]).len() < 1e-9 && more.curve != PathCurve::Arc {
         pts.pop();
     }
-    let pieces: Vec<Piece> = if !more.helix.is_empty() {
-        let h = &more.helix;
+    let pieces: Vec<Piece> = if !more.coil.is_empty() {
+        let h = &more.coil;
         let (rad, pitch, turns) = (
-            fin(l(&h[0])?, "helix radius")?,
-            fin(l(&h[1])?, "helix pitch")?,
-            fin(n_(&h[2])?, "helix turns")?,
+            fin(l(&h[0])?, "coil radius")?,
+            fin(l(&h[1])?, "coil pitch")?,
+            fin(n_(&h[2])?, "coil turns")?,
         );
         let c = if h.len() == 6 {
             v3(l(&h[3])?, l(&h[4])?, l(&h[5])?)
@@ -787,25 +822,17 @@ fn pieces_of(
         if rad <= 0.0 {
             return Err(gerr(
                 name,
-                format!("helix radius must be above 0, got {rad}"),
+                format!("coil radius must be above 0, got {rad}"),
             ));
         }
         if pitch <= 0.0 {
             return Err(gerr(
                 name,
-                format!("helix pitch (rise per turn) must be above 0, got {pitch}"),
+                format!("coil pitch (rise per turn) must be above 0, got {pitch}"),
             ));
         }
         if turns == 0.0 || turns.abs() > 1000.0 {
-            return Err(gerr(name, format!("helix turns must be from -1000 to 1000 and not 0 (negative: left hand), got {turns}")));
-        }
-        if pitch < 2.0 * reach {
-            let m = format!(
-                "helix pitch {:.1} mm is under the section size {:.1} mm: the coils would overlap",
-                pitch * 1e3,
-                2e3 * reach
-            );
-            return Err(gerr(name, m));
+            return Err(gerr(name, format!("coil turns must be from -1000 to 1000 and not 0 (negative: left hand), got {turns}")));
         }
         vec![Piece::Helix {
             c,
@@ -953,6 +980,7 @@ fn volume(
     twist: f64,
     up: V3,
     reach: f64,
+    soft: bool,
     name: &str,
 ) -> Result<f64, FamilyError> {
     struct Node {
@@ -1070,7 +1098,14 @@ fn volume(
         let (ar, c) = at(fs, fw, total);
         vol += wedge(a, b, ar, c);
     }
-    if tightest <= reach {
+    if tightest <= reach && soft {
+        let m = format!(
+            "bend radius {:.1} mm is under the reach of the section ({:.1} mm): the inside of the bend folds; bend wider or make the section smaller",
+            tightest * 1e3,
+            reach * 1e3
+        );
+        super::note(name, m);
+    } else if tightest <= reach {
         let m = format!(
             "the path bends tighter (radius {:.1} mm) than the section reaches from it ({:.1} mm): the body would fold; bend wider or make the section smaller",
             tightest * 1e3,

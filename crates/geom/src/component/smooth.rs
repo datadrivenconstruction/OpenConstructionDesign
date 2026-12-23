@@ -133,6 +133,34 @@ impl Curve {
     }
 }
 
+/// A moved outline neither crosses nor touches itself; points closed to one count once.
+fn clear(r: &[V2]) -> bool {
+    const EPS: f64 = 1e-9;
+    let mut q: Vec<V2> = vec![];
+    for &p in r {
+        if q.last().is_none_or(|l| (p - *l).len() > EPS) {
+            q.push(p);
+        }
+    }
+    while q.len() > 1 && (q[0] - q[q.len() - 1]).len() <= EPS {
+        q.pop();
+    }
+    let n = q.len();
+    let near = |p: V2, a: V2, b: V2| {
+        let (d, w) = (b - a, p - a);
+        let t = (w.dot(d) / d.dot(d)).clamp(0.0, 1.0);
+        (w - d * t).len() <= EPS
+    };
+    n >= 3
+        && (0..n).all(|i| {
+            let (a, b) = (q[i], q[(i + 1) % n]);
+            (i + 2..n).filter(|&j| !(i == 0 && j == n - 1)).all(|j| {
+                let (c, d) = (q[j], q[(j + 1) % n]);
+                !(crate::predicates::segments_meet(a, b, c, d) || near(c, a, b) || near(d, a, b) || near(a, c, d) || near(b, c, d))
+            })
+        })
+}
+
 /// Outline moved inwards by `d`, same vertex count. Edges that vanish on the way (the arc of a
 /// corner no larger than `d`) close to one point; `None` when nothing is left.
 pub fn inset(p: &[V2], d: f64) -> Option<Vec<V2>> {
@@ -155,7 +183,7 @@ pub fn inset(p: &[V2], d: f64) -> Option<Vec<V2>> {
         (out[j] - out[k]).dot(p[j] - p[k]) > 0.0
     });
     if kept {
-        return (poly::area(&out) > 1e-12).then_some(out);
+        return (poly::area(&out) > 1e-12 && clear(&out)).then_some(out);
     }
     let mut live: Vec<usize> = (0..n).filter(|&k| (p[(k + 1) % n] - p[k]).len() > 1e-12).collect();
     loop {
@@ -186,7 +214,7 @@ pub fn inset(p: &[V2], d: f64) -> Option<Vec<V2>> {
         }
         // vertex k lies between the last live edge before it and the next one from it
         let out: Vec<V2> = (0..n).map(|k| at[live.iter().position(|&e| e >= k).unwrap_or(0)]).collect();
-        return (poly::area(&at) > 1e-12).then_some(out);
+        return (poly::area(&at) > 1e-12 && clear(&out)).then_some(out);
     }
 }
 
@@ -215,7 +243,7 @@ pub fn offset(p: &[V2], d: &[f64]) -> Option<Vec<V2>> {
         let j = (k + 1) % n;
         (out[j] - out[k]).dot(p[j] - p[k]) > 0.0
     });
-    (kept && poly::area(&out) > 1e-12).then_some(out)
+    (kept && poly::area(&out) > 1e-12 && clear(&out)).then_some(out)
 }
 
 /// One station of a loft: height, outline and, for a hollow outline, its inner outline.
@@ -388,3 +416,24 @@ impl Loft {
         Ok(out)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two 10 mm squares joined by a neck 2 mm wide, metres.
+    fn dumbbell() -> Vec<V2> {
+        [(0., 0.), (10., 0.), (10., 4.), (20., 4.), (20., 0.), (30., 0.), (30., 10.), (20., 10.), (20., 6.), (10., 6.), (10., 10.), (0., 10.)]
+            .map(|(x, y)| v2(x * 1e-3, y * 1e-3))
+            .to_vec()
+    }
+
+    #[test]
+    fn a_neck_that_would_cross_itself_is_refused() {
+        let p = dumbbell();
+        assert!(inset(&p, 0.0005).is_some() && offset(&p, &vec![0.0005; p.len()]).is_some());
+        assert_eq!(inset(&p, 0.0015), None);
+        assert_eq!(offset(&p, &vec![0.0015; p.len()]), None);
+    }
+}
+

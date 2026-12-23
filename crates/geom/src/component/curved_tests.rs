@@ -57,7 +57,7 @@ fn a_bent_pipe_on_an_arc_has_pappus_volume_at_every_level() {
 #[test]
 fn a_helix_spring_is_smooth_closed_and_measured() {
     let b = built(
-        "sweep Spring circle(0, 0, 5mm) helix(40mm, 20mm, 5)",
+        "sweep Spring circle(0, 0, 5mm) coil(40mm, 20mm, 5)",
         Lod::Medium,
     )
     .unwrap();
@@ -69,14 +69,14 @@ fn a_helix_spring_is_smooth_closed_and_measured() {
     rel(hi.x - lo.x, 0.09, 0.01);
     // left hand and a moved axis
     let (v, mesh) = vols(
-        "sweep S rect(-4mm, -4mm, 4mm, 4mm) helix(40mm, 20mm, -2.5, 1m, 0, 0)",
+        "sweep S rect(-4mm, -4mm, 4mm, 4mm) coil(40mm, 20mm, -2.5, 1m, 0, 0)",
         Lod::Fine,
     );
     rel(v, 64e-6 * len / 2.0, 1e-6);
     rel(mesh, v, 2e-3);
-    assert!(err("sweep S circle(0, 0, 5mm) helix(40mm, 8mm, 5)").contains("coils would overlap"));
-    assert!(err("sweep S circle(0, 0, 5mm) helix(0mm, 20mm, 5)").contains("radius must be above 0"));
-    assert!(err("sweep S circle(0, 0, 5mm) helix(40mm, 20mm, 0)").contains("turns"));
+    assert!(err("sweep S circle(0, 0, 5mm) coil(40mm, 8mm, 5)").contains("coils would overlap"));
+    assert!(err("sweep S circle(0, 0, 5mm) coil(0mm, 20mm, 5)").contains("radius must be above 0"));
+    assert!(err("sweep S circle(0, 0, 5mm) coil(40mm, 20mm, 0)").contains("turns"));
 }
 
 #[test]
@@ -257,7 +257,7 @@ fn wrong_sweeps_are_refused_with_a_reason() {
     };
     for (body, want) in [
         (
-            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0) helix(1m, 1m, 1)",
+            "sweep S circle(0, 0, 5mm) path(0,0,0, 1m,0,0) coil(1m, 1m, 1)",
             "not both",
         ),
         (
@@ -269,14 +269,14 @@ fn wrong_sweeps_are_refused_with_a_reason() {
             "curve(spline)",
         ),
         (
-            "sweep S circle(0, 0, 5mm) helix(1m, 1m)",
-            "helix(radius, pitch, turns",
+            "sweep S circle(0, 0, 5mm) coil(1m, 1m)",
+            "coil(radius, pitch, turns",
         ),
         (
-            "sweep S circle(0, 0, 5mm) helix(40mm, 20mm, 5) closed",
+            "sweep S circle(0, 0, 5mm) coil(40mm, 20mm, 5) closed",
             "not closed",
         ),
-        ("sweep S circle(0, 0, 5mm)", "helix(radius"),
+        ("sweep S circle(0, 0, 5mm)", "coil(radius"),
     ] {
         let e = parse(body);
         assert!(e.contains(want), "{body}: {e}");
@@ -336,7 +336,7 @@ fn a_long_helix_keeps_its_round_turns_or_is_refused() {
     let turns = 300.0 * 2.0 * PI;
     let n = chord_segments(0.04, turns, 0.0001);
     assert!(turns / n as f64 <= 20f64.to_radians() + 1e-12, "{n}");
-    let e = built("sweep S circle(0, 0, 9mm) helix(400mm, 20mm, 1000)", Lod::Fine).map(|b| b.volume).unwrap_err();
+    let e = built("sweep S circle(0, 0, 9mm) coil(400mm, 20mm, 1000)", Lod::Fine).map(|b| b.volume).unwrap_err();
     assert!(e.contains("is the limit") && e.contains("fewer turns"), "{e}");
 }
 
@@ -362,6 +362,32 @@ fn a_curved_closed_or_rounded_sweep_is_not_exported_as_a_straight_one() {
     assert!(exact(&format!("sweep B {bar}")));
     assert!(!exact(&format!("sweep B {bar} edges(round, 2mm)")));
     assert!(!exact(&format!("sweep B {bar} closed")));
-    assert!(!exact("sweep B circle(0, 0, 5mm) helix(40mm, 20mm, 5)"));
+    assert!(!exact("sweep B circle(0, 0, 5mm) coil(40mm, 20mm, 5)"));
     assert!(!exact("sweep B circle(0, 0, 5mm) path(0,0,0, 1m,0,0, 1m,1m,0) curve(spline)"));
+}
+
+#[test]
+fn a_round_bend_tighter_than_its_section_still_builds_and_says_so() {
+    // 40 mm legs leave a bend of 20 mm under a section that reaches 25 mm
+    let path = "path(0,0,0, 40mm,0,0, 40mm,40mm,0)";
+    let b = built(&format!("sweep P circle(0, 0, 25mm) {path} round(25mm)"), Lod::Fine).unwrap();
+    assert!(b.mesh.is_watertight());
+    rel(b.volume, PI * 0.025f64.powi(2) * (0.04 + PI * 0.02 / 2.0), 1e-6);
+    assert!(b.notes.iter().any(|(s, m)| s == "P" && m.contains("bend folds")), "{:?}", b.notes);
+    // the curve clauses refuse it
+    let e = err("sweep P circle(0, 0, 25mm) path(0,0,0, 40mm,0,0) bulge(1)");
+    assert!(e.contains("bends tighter"), "{e}");
+}
+
+#[test]
+fn a_coil_is_refused_by_its_height_along_the_axis_not_by_its_reach() {
+    // a flat strip 20 mm wide and 2 mm high clears a 5 mm pitch; stood on edge it does not
+    let flat = "sweep S rect(-10mm, -1mm, 10mm, 1mm) coil(40mm, 5mm, 3) upright";
+    let b = built(flat, Lod::Medium).unwrap();
+    assert!(b.mesh.is_watertight() && b.volume > 0.0);
+    let e = err("sweep S rect(-1mm, -10mm, 1mm, 10mm) coil(40mm, 5mm, 3) upright");
+    assert!(e.contains("coils would overlap"), "{e}");
+    // a round wire leans with the coil: it needs a little more than its own diameter
+    let e = err("sweep S circle(0, 0, 5mm) coil(10mm, 10mm, 3)");
+    assert!(e.contains("coils would overlap"), "{e}");
 }

@@ -20,7 +20,7 @@
 //! extrude Arm rect(0, -8mm, 120mm, 8mm) z(80mm, 86mm) turn(Angle, 0, 0)  # turned in plan by a parameter
 //! sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
 //! sweep Grip circle(0, 0, 12mm) path(0,0,0, 60mm,0,80mm, 0,0,160mm) curve(spline)  # curve(arc), bulge(b, ..),
-//!                               # helix(r, pitch, turns), twist(a), up(x, y, z), scale(s), end outline, closed
+//!                               # coil(r, pitch, turns), twist(a), up(x, y, z), scale(s), end outline, closed
 //! blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
 //! loft Horn egg(..) circle(0,0,r) path(0,0,0, 0,0,H) follow smooth(1|2|3)
 //! revolve Hood poly(2m,0, 2m,3m) open axis(x,y,z, dx,dy,dz) thick(t) side(out|in|both) cap(first|last|both)
@@ -495,14 +495,14 @@ pub enum PathCurve {
     Spline,
 }
 
-/// Sweep clauses beyond outlines, path, bend and `Vary`: `curve`, `bulge`, `helix`, `up`, `closed`.
+/// Sweep clauses beyond outlines, path, bend and `Vary`: `curve`, `bulge`, `coil`, `up`, `closed`.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct SweepMore {
     pub curve: PathCurve,
     /// One bulge per path leg: tan(arc angle / 4), positive counter-clockwise seen from `up` (DXF).
     pub bulge: Vec<Expr>,
-    /// `helix(r, pitch, turns[, cx, cy, z0])` instead of a path: about a vertical axis.
-    pub helix: Vec<Expr>,
+    /// `coil(r, pitch, turns[, cx, cy, z0])` instead of a path: about a vertical axis.
+    pub coil: Vec<Expr>,
     /// Direction the section's v axis starts from (default +z).
     pub up: Option<[Expr; 3]>,
     /// The path is a loop: no caps, the last point joins the first.
@@ -511,7 +511,7 @@ pub struct SweepMore {
 
 impl SweepMore {
     fn exprs(&self) -> Vec<&Expr> {
-        self.bulge.iter().chain(&self.helix).chain(self.up.iter().flatten()).collect()
+        self.bulge.iter().chain(&self.coil).chain(self.up.iter().flatten()).collect()
     }
 }
 
@@ -2139,10 +2139,10 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     "bulge" if head == "sweep" => {
                         sw.bulge = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?
                     }
-                    "helix" if head == "sweep" => {
-                        sw.helix = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
-                        if !matches!(sw.helix.len(), 3 | 6) {
-                            return Err("helix(radius, pitch, turns[, cx, cy, z0])".into());
+                    "coil" if head == "sweep" => {
+                        sw.coil = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        if !matches!(sw.coil.len(), 3 | 6) {
+                            return Err("coil(radius, pitch, turns[, cx, cy, z0])".into());
                         }
                     }
                     "curve" if head == "sweep" => {
@@ -2158,7 +2158,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, ngon, letters (extrude), z, round, chamfer, edges and shell (extrude, loft), smooth, thick, side, cap (loft, revolve skins), dir, axis, angle, path, at, scale, twist, curve, bulge, helix, up (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, ring, frame, poly, ellipse, superellipse, egg, rrect, ngon, letters (extrude), z, round, chamfer, edges and shell (extrude, loft), smooth, thick, side, cap (loft, revolve skins), dir, axis, angle, path, at, scale, twist, curve, bulge, coil, up (sweep), mat, show, cuts (void), {}", repeat::WORDS.join(", "))),
                 }
             }
             (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt, open (loft, revolve), follow (loft) and, for a sweep, upright and closed")),
@@ -2261,9 +2261,9 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                 }
                 vary
             };
-            let path = match (path, sw.helix.is_empty()) {
-                (Some(_), false) => return Err("give path(...) or helix(...), not both".into()),
-                (None, true) => return Err("sweep needs path(...) or helix(radius, pitch, turns)".into()),
+            let path = match (path, sw.coil.is_empty()) {
+                (Some(_), false) => return Err("give path(...) or coil(...), not both".into()),
+                (None, true) => return Err("sweep needs path(...) or coil(radius, pitch, turns)".into()),
                 (p, _) => p.unwrap_or_default(),
             };
             let bend = match round.as_slice() {
@@ -2271,14 +2271,14 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                 [r] => Some(r.clone()),
                 _ => return Err("a sweep takes one bend radius: round(r)".into()),
             };
-            if bend.is_some() && (sw.curve != PathCurve::Line || !sw.bulge.is_empty() || !sw.helix.is_empty()) {
-                return Err("round(r) bends the corners of a straight path; a curve, bulge or helix has none".into());
+            if bend.is_some() && (sw.curve != PathCurve::Line || !sw.bulge.is_empty() || !sw.coil.is_empty()) {
+                return Err("round(r) bends the corners of a straight path; a curve, bulge or coil has none".into());
             }
             if !sw.bulge.is_empty() && sw.curve != PathCurve::Line {
                 return Err("bulge() arcs the legs of a straight path; leave out curve(arc|spline)".into());
             }
-            if sw.closed && !sw.helix.is_empty() {
-                return Err("a helix is not closed: leave out closed".into());
+            if sw.closed && !sw.coil.is_empty() {
+                return Err("a coil is not closed: leave out closed".into());
             }
             let more = (sw != SweepMore::default()).then(|| Box::new(sw));
             Shape::Sweep { profile, path, vary, bend, edges, more }

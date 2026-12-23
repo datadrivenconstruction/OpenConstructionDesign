@@ -32,7 +32,7 @@
 //! `"path": [[x, y, z] per outline]` instead of z, `"follow": true` turns them square to it; a revolve `"axis": [x, y, z, dx, dy, dz]`;
 //! both `"thick": t, "side": "out|in|both", "cap": "first|last|both", "open": true` sheets); profiles `ring` [cx, cy, r_out,
 //! r_in] and `frame` [x0, y0, x1, y1, wall] (hollow), `rrect`, `ellipse`, `superellipse`, `egg`; `"round"` and `"shell"` on extrude and loft; `"edges"` {round|chamfer, on: [rules]}; `"bend": r` rounds the
-//! corners of a sweep path; a sweep also takes `"curve": "arc"|"spline"`, `"bulge"`, `"helix"`,
+//! corners of a sweep path; a sweep also takes `"curve": "arc"|"spline"`, `"bulge"`, `"coil"`,
 //! `"twist"`, `"up"`, `"scale"`, `"closed"` and a list of outlines; `"turn": [a, c1, c2, "x"]` and `polar(n, c1, c2, 360deg, x)` turn
 //! about a pipe axis. `"symbols": [{"name": "Swing", "arc": [cx, cy, r, a0, a1],
 //! "visible": "Leaves == 2"}]` draws plan lines.
@@ -349,13 +349,13 @@ fn detail(v: Option<&J>, path: &str) -> Result<Vec<String>, Rejection> {
 const FORM_KEYS: [&str; 41] = [
     "name", "extrude", "revolve", "sweep", "blend", "loft", "z", "dir", "axis", "angle", "path", "at", "scale", "twist",
     "upright", "void", "cuts", "inside", "mat", "material", "pattern", "detail", "views", "visible", "turn", "round",
-    "bend", "chamfer", "shell", "edges", "curve", "bulge", "helix", "up", "closed", "smooth", "follow", "thick", "side",
+    "bend", "chamfer", "shell", "edges", "curve", "bulge", "coil", "up", "closed", "smooth", "follow", "thick", "side",
     "cap", "open",
 ];
 
 /// Keys only some shapes read, and those shapes: on another one they would change nothing.
 const SHAPE_KEYS: [(&[&str], &[&str]); 3] = [
-    (&["curve", "bulge", "helix", "up", "closed"], &["sweep"]),
+    (&["curve", "bulge", "coil", "up", "closed"], &["sweep"]),
     (&["smooth", "follow"], &["loft"]),
     (&["thick", "side", "cap", "open"], &["loft", "revolve"]),
 ];
@@ -372,7 +372,7 @@ fn form_key_hint(k: &str) -> String {
             "copies are one line in \"pattern\": \"array(n, dx, dy, dz)\", \"grid(nx, ny, dx, dy)\", \"polar(n, cx, cy)\", \"mirror(x, 0)\""
         }
         "rotate" | "rotation" | "rot" => "a turn is \"turn\": [angle, c1, c2] or [angle, c1, c2, \"x\"]",
-        "spiral" | "coil" | "rise" => "a helix is a sweep with \"helix\": [radius, pitch, turns] instead of a path",
+        "helix" | "spiral" | "rise" => "a spring is a sweep with \"coil\": [radius, pitch, turns] instead of a path",
         "range" | "height" | "from" | "to" => "the extent along dir is \"z\": [from, to]",
         "material_name" | "finish" => "a material is \"mat\": \"<material parameter>\" or \"material\": \"<name>\"",
         _ => "",
@@ -463,14 +463,14 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
                 v => arr(v, &p(k))?.iter().enumerate().map(|(j, x)| expr(Some(x), &format!("{}/{j}", p(k)))).collect(),
             }
         };
-        let helix = list("helix")?;
-        if !matches!(helix.len(), 0 | 3 | 6) {
-            return Err(rej(&p("helix"), "helix is [radius, pitch, turns] or [radius, pitch, turns, cx, cy, z0]"));
+        let coil = list("coil")?;
+        if !matches!(coil.len(), 0 | 3 | 6) {
+            return Err(rej(&p("coil"), "coil is [radius, pitch, turns] or [radius, pitch, turns, cx, cy, z0]"));
         }
         let more = define::SweepDef {
             curve: opt_text(o.get("curve"), &p("curve"))?,
             bulge: list("bulge")?,
-            helix,
+            coil,
             up: match o.get("up") {
                 None | Some(J::Null) => None,
                 v => Some(exprs::<3>(v, &p("up"))?),
@@ -478,7 +478,7 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
             closed: flag(o.get("closed"), &p("closed"))?,
         };
         let path = match o.get("path") {
-            None | Some(J::Null) if !more.helix.is_empty() => vec![],
+            None | Some(J::Null) if !more.coil.is_empty() => vec![],
             v => line::<3>(v, &p("path"))?,
         };
         FormShape::Sweep {
@@ -1146,13 +1146,13 @@ mod tests {
         let r = m.define_family_json(&with("array")).unwrap().unwrap_err();
         assert!(r.msg.contains("pattern"), "{}", r.msg);
         // a clause another shape reads is named, not dropped
-        for (k, shape) in [("curve", "a sweep"), ("helix", "a sweep"), ("follow", "a loft"), ("thick", "a loft or a revolve")] {
+        for (k, shape) in [("curve", "a sweep"), ("coil", "a sweep"), ("follow", "a loft"), ("thick", "a loft or a revolve")] {
             let r = m.define_family_json(&with(k)).unwrap().unwrap_err();
             assert_eq!(r.path, format!("/forms/0/{k}"), "{}", r.msg);
             assert!(r.msg.contains(shape), "{k}: {}", r.msg);
         }
-        let r = m.define_family_json(&with("spiral")).unwrap().unwrap_err();
-        assert!(r.msg.contains("\"helix\": [radius, pitch, turns]"), "{}", r.msg);
+        let r = m.define_family_json(&with("helix")).unwrap().unwrap_err();
+        assert!(r.msg.contains("\"coil\": [radius, pitch, turns]"), "{}", r.msg);
         // a note is no geometry: it passes
         assert!(m.define_family_json(&with("note").replace("\"note\": 5", "\"note\": \"top board\"")).unwrap().is_ok());
     }
