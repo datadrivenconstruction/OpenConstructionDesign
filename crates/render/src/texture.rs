@@ -924,8 +924,7 @@ pub fn generate_with_height(key: &str) -> Option<Vec<u8>> {
 /// `generate_with_height` at side `px`.
 pub fn generate_with_height_px(key: &str, px: u32) -> Option<Vec<u8>> {
     let mut img = generate_px(key, px)?;
-    let height = height_of(key, &img, px);
-    for (p, h) in img.chunks_exact_mut(4).zip(height) {
+    for (p, h) in img.chunks_exact_mut(4).zip(height_map_px(key, px)?) {
         p[3] = h;
     }
     Some(img)
@@ -947,36 +946,15 @@ pub fn layer_at(layer: &TexLayer, px: u32) -> Vec<u8> {
         return layer.rgba.clone();
     }
     if let Some((key, tint)) = &layer.pattern {
-        if let Some(img) = pattern_at(key, *tint, px) {
-            return img.to_vec();
+        let img = match tint {
+            Some(rgb) => tinted_px(key, *rgb, px),
+            None => generate_with_height_px(key, px),
+        };
+        if let Some(img) = img {
+            return img;
         }
     }
     enlarge(&layer.rgba, LAYER_PX as usize, px as usize)
-}
-
-type Made = std::collections::HashMap<(String, Option<[u8; 3]>, u32), Arc<[u8]>>;
-
-/// A pattern at a side, made once: the renderer asks again at every reload of the texture set,
-/// inside a frame.
-fn pattern_at(key: &str, tint: Option<[u8; 3]>, px: u32) -> Option<Arc<[u8]>> {
-    static CACHE: std::sync::LazyLock<Mutex<Made>> = std::sync::LazyLock::new(Default::default);
-    let id = (key.to_string(), tint, px);
-    let lock = || CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    if let Some(img) = lock().get(&id) {
-        return Some(img.clone());
-    }
-    let img: Arc<[u8]> = match tint {
-        Some(rgb) => tinted_px(key, rgb, px),
-        None => generate_with_height_px(key, px),
-    }?
-    .into();
-    let mut cache = lock();
-    // two full sets; a session that recolours endlessly starts over instead of growing
-    if cache.len() >= 2 * MAX_LAYERS {
-        cache.clear();
-    }
-    cache.insert(id, img.clone());
-    Some(img)
 }
 
 /// Bilinear enlargement of a tileable `from` square RGBA image to `to`, wrapping at the edges.
