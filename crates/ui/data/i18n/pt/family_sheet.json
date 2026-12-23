@@ -1,5 +1,6 @@
 {
  "fsheet.explode": "Afastamento da vista explodida",
+ "fsheet.noface": "{at}: não há face nem furo com esse nome",
  "fsheet.front": "Vista frontal",
  "fsheet.side": "Vista lateral",
  "fsheet.top": "Vista superior",

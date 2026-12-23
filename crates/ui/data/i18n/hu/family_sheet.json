@@ -1,5 +1,6 @@
 {
  "fsheet.explode": "Robbantott nézet széthúzása",
+ "fsheet.noface": "{at}: nincs ilyen nevű lap vagy furat",
  "fsheet.front": "Elölnézet",
  "fsheet.side": "Oldalnézet",
  "fsheet.top": "Felülnézet",

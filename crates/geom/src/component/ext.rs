@@ -293,6 +293,35 @@ pub struct Ext {
     pub marks: tol::Marks,
 }
 
+impl Family {
+    /// Callouts, datums and frames naming no reference plane or round void of their part, as
+    /// `surface Base.Nope`. A saved family with one still opens; new text may not add one.
+    pub fn unknown_marks(&self) -> Vec<String> {
+        let marks = &self.ext.marks;
+        let named = marks.surfaces.iter().map(|s| ("surface", &s.at));
+        let named = named.chain(marks.datums.iter().map(|d| ("datum", &d.at)));
+        let named = named.chain(marks.frames.iter().map(|g| ("gtol", &g.at)));
+        let has = |f: &Family, n: &str| {
+            f.refs.iter().any(|p| p.name == n)
+                || f.ext.free_refs.iter().any(|p| p.name == n)
+                || f.solids.iter().any(|s| {
+                    s.void && s.name == n && matches!(s.shape, super::Shape::Extrude { profile: super::Profile::Circle(_), .. })
+                })
+        };
+        named
+            .filter(|(_, at)| match at.split_once('.') {
+                None => !has(self, at),
+                // a part whose family a parameter picks is only known once it is placed
+                Some((p, n)) => self.ext.nests.iter().find(|x| x.name == p).is_some_and(|x| match &x.of {
+                    NestOf::Family { family, .. } => self.ext.child(family).is_some_and(|c| !has(c, n)),
+                    NestOf::Param(_) => false,
+                }),
+            })
+            .map(|(what, at)| format!("{what} {at}"))
+            .collect()
+    }
+}
+
 /// Operators parsed by this module.
 pub const STMTS: [&str; 15] = [
     "refline", "dim", "eq", "align", "angle", "visible", "origin", "nest", "group", "mate",

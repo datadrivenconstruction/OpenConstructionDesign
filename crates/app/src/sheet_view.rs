@@ -29,7 +29,7 @@ use crate::status::Severity;
 use crate::ui_kit::Tokens;
 use crate::units::Units;
 
-mod assembly;
+pub(crate) mod assembly;
 mod dirty;
 #[cfg(test)]
 mod dirty_tests;

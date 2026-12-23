@@ -1,5 +1,6 @@
 {
  "fsheet.explode": "Άνοιγμα της αναλυτικής όψης",
+ "fsheet.noface": "{at}: δεν υπάρχει όψη ή οπή με αυτό το όνομα",
  "fsheet.front": "Πρόοψη",
  "fsheet.side": "Πλάγια όψη",
  "fsheet.top": "Κάτοψη",

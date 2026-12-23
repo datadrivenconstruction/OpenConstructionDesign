@@ -1,5 +1,6 @@
 {
  "fsheet.explode": "Abstand in der Explosionsansicht",
+ "fsheet.noface": "{at}: keine Fläche und keine Bohrung mit diesem Namen",
  "fsheet.front": "Vorderansicht",
  "fsheet.side": "Seitenansicht",
  "fsheet.top": "Draufsicht",

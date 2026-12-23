@@ -1,5 +1,6 @@
 {
  "fsheet.explode": "분해도 간격",
+ "fsheet.noface": "{at}: 해당 이름의 면이나 구멍이 없습니다",
  "fsheet.front": "정면도",
  "fsheet.side": "측면도",
  "fsheet.top": "평면도",

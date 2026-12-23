@@ -171,3 +171,37 @@ fn datums_and_frames_are_drawn_from_what_the_person_entered() {
         assert!(all.lines().any(|l| l == want), "{want}: {all}");
     }
 }
+
+#[test]
+fn a_saved_family_naming_a_missing_face_opens_and_warns() {
+    let path = std::env::temp_dir().join(format!("family_noface_{}.ocd", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let file = path.to_str().unwrap();
+    let family = Model::open(file).unwrap().load_family(JIG).unwrap();
+    let db = rusqlite::Connection::open(file).unwrap();
+    let edited = db
+        .execute("UPDATE comp_family SET def = replace(def, 'surface Base.Over', 'surface Base.Gone')", [])
+        .unwrap();
+    assert_eq!(edited, 1);
+    drop(db);
+
+    let mut m = Model::open(file).unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let ctype = m.comp_types(family).unwrap()[0].0;
+    m.add_component(&CompSpec::at(level, ctype, 0.0, 0.0)).unwrap();
+    let saved = m.family_def(family).unwrap();
+    assert!(saved.contains("Base.Gone"));
+    m.reload_family(family, &saved).unwrap();
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let keys = family_keys(&m, "Jig").unwrap();
+    let (id, plan) = make_assembly_sheet(&mut m, &keys, &AssemblyOptions::default(), &ctx).unwrap();
+    assert!(plan.warnings.iter().any(|w| w.contains("Base.Gone")), "{:?}", plan.warnings);
+    compose_sheet(&m, id, &ctx).unwrap();
+    // new text is refused
+    let new = JIG.replace("family Jig", "family Other").replace("surface Base.Over", "surface Base.Gone");
+    let e = m.load_family(&new).unwrap_err().to_string();
+    assert!(e.contains("surface Base.Gone"), "{e}");
+    drop(m);
+    let _ = std::fs::remove_file(&path);
+}

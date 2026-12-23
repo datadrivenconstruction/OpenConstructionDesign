@@ -1,5 +1,6 @@
 {
  "fsheet.explode": "Exploded view spread",
+ "fsheet.noface": "{at}: no face or hole of that name",
  "fsheet.front": "Front view",
  "fsheet.side": "Side view",
  "fsheet.top": "Top view",

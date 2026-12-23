@@ -1,5 +1,6 @@
 {
  "fsheet.explode": "Lahtivõtte hajutus",
+ "fsheet.noface": "{at}: sellise nimega pinda ega ava pole",
  "fsheet.front": "Eestvaade",
  "fsheet.side": "Külgvaade",
  "fsheet.top": "Pealtvaade",
