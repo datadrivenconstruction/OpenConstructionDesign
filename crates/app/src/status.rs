@@ -54,6 +54,21 @@ pub fn loose_text(n: usize) -> Option<String> {
     (n > 0).then(|| crate::tr("railing.edge_gone", &[("n", &n.to_string())]))
 }
 
+/// The open corners a wall move or a pulled end left, as a sentence; None when there are none.
+pub fn left_open_text(left: &[(i64, ddc_model::Stayed)]) -> Option<String> {
+    use ddc_model::Stayed;
+    let text = left.iter().map(|&(wall, why)| {
+        let key = match why {
+            Stayed::Pinned => "edit_status.corner.pinned",
+            Stayed::JoinOff => "edit_status.corner.join_off",
+            Stayed::NoRoom => "edit_status.corner.no_room",
+            Stayed::PinnedHosted => "edit_status.corner.pinned_hosted",
+        };
+        crate::tr(key, &[("id", wall.to_string().as_str())])
+    });
+    (!left.is_empty()).then(|| text.collect::<Vec<_>>().join("; "))
+}
+
 impl Editor {
     /// Sets the status line with an explicit severity. Saying the same text again still toasts.
     pub fn say(&mut self, sev: Severity, msg: impl Into<String>) {
@@ -74,8 +89,19 @@ impl Editor {
     /// settle wrote when the caller replaced the status after it.
     pub fn settle_status(&mut self) {
         self.settle_rooms();
-        let Some(text) = loose_text(self.loose_rails.n) else { return };
-        self.loose_rails = Kept { n: if self.loose_rails.told { 0 } else { self.loose_rails.n }, told: true };
+        if let Some(text) = loose_text(self.loose_rails.n) {
+            self.loose_rails = Kept { n: if self.loose_rails.told { 0 } else { self.loose_rails.n }, told: true };
+            self.put_note(text);
+        }
+        if let Some((text, told)) = self.corner_note.take() {
+            if !told {
+                self.corner_note = Some((text.clone(), true));
+            }
+            self.put_note(text);
+        }
+    }
+
+    fn put_note(&mut self, text: String) {
         let cur = self.status_severity().unwrap_or(Severity::Info);
         let sev = if cur.rank() > Severity::Warning.rank() { cur } else { Severity::Warning };
         let m = match self.status.take() {

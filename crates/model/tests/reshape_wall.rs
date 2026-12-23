@@ -184,3 +184,99 @@ fn a_pinned_door_keeps_its_wall_and_not_the_pull() {
     close(axis(&m, n).0, (4.0, 0.0));
     assert!((along(&m, o) - 1.5).abs() < 1e-9);
 }
+
+#[test]
+fn a_far_wall_that_may_not_follow_is_named_by_the_pull_and_by_the_move() {
+    for why in [Stayed::Pinned, Stayed::JoinOff] {
+        for whole in [false, true] {
+            let (mut m, l, t) = setup();
+            let p = wall(&mut m, l, t, (0.0, 0.0), (5.0, 0.0));
+            let n = wall(&mut m, l, t, (5.0, 0.0), (5.0, 4.0));
+            let far = wall(&mut m, l, t, (5.0, 4.0), (0.0, 4.0));
+            if why == Stayed::Pinned {
+                m.pin(&[("wall", far)]).unwrap();
+            } else {
+                let mut prefs = m.wall_join(far, 0).unwrap();
+                prefs.allowed = false;
+                m.set_wall_join(far, 0, prefs).unwrap();
+            }
+            ddc_model::take_left_open();
+            if whole {
+                m.move_elements(&[ddc_model::Target::Wall(n)], (1.0, 0.0)).unwrap();
+            } else {
+                m.reshape_wall(p, (0.0, 0.0), (6.0, 0.0)).unwrap();
+            }
+            assert_eq!(ddc_model::take_left_open(), vec![(far, why)], "whole move: {whole}");
+            close(axis(&m, far).0, (5.0, 4.0));
+        }
+    }
+}
+
+#[test]
+fn a_spline_neighbour_is_named() {
+    let (mut m, l, t) = setup();
+    let p = wall(&mut m, l, t, (0.0, 0.0), (4.0, 0.0));
+    let spec = ddc_model::SplineWallSpec::through(l, t, &[(4.0, 0.0), (6.0, 1.0), (8.0, 0.0)], 3.0).unwrap();
+    let s = m.add_spline_wall(&spec).unwrap();
+    let first = m.spline_wall_pieces(s).unwrap()[0];
+    let stayed = m.reshape_wall(p, (0.0, 0.0), (4.0, 0.5)).unwrap();
+    assert_eq!(stayed, vec![(first, Stayed::JoinOff)]);
+}
+
+/// A 5 x 4 m box with a room, a slab under it and a dimension across its width.
+fn furnished() -> (Model, [i64; 4], i64) {
+    let (mut m, l, t) = setup();
+    let w = [
+        wall(&mut m, l, t, (0.0, 0.0), (5.0, 0.0)),
+        wall(&mut m, l, t, (5.0, 0.0), (5.0, 4.0)),
+        wall(&mut m, l, t, (5.0, 4.0), (0.0, 4.0)),
+        wall(&mut m, l, t, (0.0, 4.0), (0.0, 0.0)),
+    ];
+    let room = m
+        .add_room(&ddc_model::RoomSpec { level: l, name: "R".into(), number: "1".into(), point: (2.0, 2.0), height: 3.0 })
+        .unwrap();
+    let st = m.add_slab_type("Floor", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (5.0, 0.0), (5.0, 4.0), (0.0, 4.0)];
+    m.add_slab(&ddc_model::SlabSpec { level: l, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+    m.add_dim(&ddc_model::DimSpec {
+        level: l,
+        kind: ddc_model::DimKind::Linear,
+        refs: vec![ddc_model::DimRef::AxisEnd { wall: w[0], end: 0 }, ddc_model::DimRef::AxisEnd { wall: w[1], end: 0 }],
+        dir: (1.0, 0.0),
+        side: 1.0,
+        offset: 1.0,
+        tier: -1,
+        auto: false,
+    })
+    .unwrap();
+    (m, w, room)
+}
+
+/// (room area, dimension value, slab's far x)
+fn read_box(m: &Model, room: i64) -> (f64, f64, f64) {
+    let area = m.room_quantities(room).unwrap().unwrap().area;
+    let dim = match &m.dims(m.sql().query_row("SELECT level FROM dim", [], |r| r.get(0)).unwrap()).unwrap()[0].geom {
+        ddc_model::DimGeom::Linear(d) => (d.b.x - d.a.x).abs(),
+        g => panic!("not linear: {g:?}"),
+    };
+    let slab = m.sql().query_row("SELECT max(x) FROM slab_vertex", [], |r| r.get::<_, f64>(0)).unwrap();
+    (area, dim, slab)
+}
+
+#[test]
+fn room_dimension_and_slab_after_a_pull_are_as_after_moving_the_wall() {
+    let (mut pulled, w, room) = furnished();
+    let before = read_box(&pulled, room);
+    assert!((before.1 - 5.0).abs() < 1e-9, "{before:?}");
+    pulled.reshape_wall(w[0], (0.0, 0.0), (6.0, 0.0)).unwrap();
+    let after = read_box(&pulled, room);
+    let (mut moved, w, room) = furnished();
+    moved.move_elements(&[ddc_model::Target::Wall(w[1])], (1.0, 0.0)).unwrap();
+    let whole = read_box(&moved, room);
+    assert!((after.1 - 6.0).abs() < 1e-9, "{after:?}");
+    // one metre more of a box whose clear depth is under 4 m
+    assert!(after.0 - before.0 > 3.7 && after.0 - before.0 < 4.05, "{before:?} {after:?}");
+    assert!((after.0 - whole.0).abs() < 1e-9 && (after.1 - whole.1).abs() < 1e-9, "{after:?} {whole:?}");
+    // a slab does not follow walls, moved or pulled
+    assert!((after.2 - 5.0).abs() < 1e-9 && (whole.2 - 5.0).abs() < 1e-9, "{after:?} {whole:?}");
+}
