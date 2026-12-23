@@ -307,7 +307,7 @@ pub(super) fn bent(pts: &[V3], rad: f64, segs: usize) -> Vec<V3> {
         return pts;
     }
     let mut out = vec![pts[0]];
-    for p in bend_pieces(&pts, rad, false).0 {
+    for p in bend_pieces(&pts, rad, false, false).0 {
         let k = match p {
             Piece::Arc { th, .. } => ((segs as f64 * th / TAU).ceil() as usize).max(2),
             _ => 1,
