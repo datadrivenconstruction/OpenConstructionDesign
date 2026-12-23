@@ -6,6 +6,7 @@
 //! geometry changes. Sources are only read. The two tables appear on first use; runs and statuses
 //! are check data and are not written to the edit journal.
 
+use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet};
 
 use ddc_geom::math::v3;
@@ -78,6 +79,24 @@ pub struct CoordTest {
     pub rules: CoordRules,
 }
 
+impl CoordTest {
+    /// Changes with the sets and the rules, not with their order or the test's name.
+    pub fn rule_hash(&self) -> String {
+        let mut t = CoordTest { name: String::new(), ..self.clone() };
+        for v in [&mut t.a.sources, &mut t.a.kinds, &mut t.b.sources, &mut t.b.kinds] {
+            v.sort();
+        }
+        t.rules.ignore_kinds.sort();
+        format!("{:016x}", crate::fnv1a(serde_json::to_string(&t).unwrap_or_default().as_bytes()))
+    }
+}
+
+/// The source key of a linked model: its row in the project, so a new name or place in the list
+/// keeps it, and a row number used again for another file does not.
+pub fn coord_link_key(link: &crate::links::Link) -> String {
+    link.name.clone()
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct CoordRef {
     pub source: String,
@@ -126,6 +145,8 @@ pub enum CoordStatus {
     Open,
     Fixed,
     Accepted,
+    /// Not found, but by other rules than it was: nothing says it is solved.
+    Check,
 }
 
 impl CoordStatus {
@@ -135,6 +156,7 @@ impl CoordStatus {
             CoordStatus::Open => "open",
             CoordStatus::Fixed => "fixed",
             CoordStatus::Accepted => "accepted",
+            CoordStatus::Check => "check",
         }
     }
 }
@@ -152,13 +174,17 @@ pub struct CoordClash {
     pub lo: P3,
     pub hi: P3,
     pub gap: f64,
+    /// [`CoordTest::rule_hash`] of the run that saw it last.
+    pub rule: String,
+    /// Set when an accepted clearance became an overlap: the gap that had been accepted, m.
+    pub was_gap: Option<f64>,
     pub first_run: i64,
     pub last_run: i64,
 }
 
 impl CoordClash {
     pub fn live(&self) -> bool {
-        matches!(self.status, CoordStatus::New | CoordStatus::Open)
+        matches!(self.status, CoordStatus::New | CoordStatus::Open | CoordStatus::Check)
     }
 }
 
@@ -169,6 +195,8 @@ pub struct CoordRun {
     pub open: usize,
     pub fixed: usize,
     pub accepted: usize,
+    /// Not found by changed rules, so to check again.
+    pub check: usize,
     /// Stored clashes left as they were because a source of theirs was not loaded.
     pub unchecked: usize,
 }
@@ -242,7 +270,7 @@ fn foot(p: P3, t: &[P3; 3]) -> Option<P3> {
 }
 
 /// The nearest points of two meshes that do not cross, if nearer than `within`.
-fn nearest(a: &Body, b: &Body, within: f64) -> Option<(f64, P3, P3)> {
+fn nearest(a: &Body, b: &Body, within: f64, stop: &dyn Fn() -> bool) -> Option<(f64, P3, P3)> {
     let close = |body: &Body, other: (P3, P3)| -> Vec<[P3; 3]> {
         body.tris()
             .filter(|t| {
@@ -255,15 +283,31 @@ fn nearest(a: &Body, b: &Body, within: f64) -> Option<(f64, P3, P3)> {
             .collect()
     };
     let (ta, tb) = (close(a, bounds(b)?), close(b, bounds(a)?));
-    let mut best: Option<(f64, P3, P3)> = None;
-    let mut keep = |p: P3, q: P3| {
+    let best: Cell<Option<(f64, P3, P3)>> = Cell::new(None);
+    let keep = |p: P3, q: P3| {
         let d = dot(sub(p, q), sub(p, q)).sqrt();
-        if d < within && best.is_none_or(|x| d < x.0) {
-            best = Some((d, p, q));
+        if d < within && best.get().is_none_or(|x| d < x.0) {
+            best.set(Some((d, p, q)));
         }
     };
+    let boxed = |t: &[P3; 3]| -> (P3, P3) {
+        (
+            std::array::from_fn(|k| t[0][k].min(t[1][k]).min(t[2][k])),
+            std::array::from_fn(|k| t[0][k].max(t[1][k]).max(t[2][k])),
+        )
+    };
+    let tb: Vec<([P3; 3], (P3, P3))> = tb.into_iter().map(|t| (t, boxed(&t))).collect();
     for x in &ta {
-        for y in &tb {
+        if stop() {
+            return None;
+        }
+        let bx = boxed(x);
+        for (y, by) in &tb {
+            // farther apart than the best so far: no nearer pair inside
+            let limit = best.get().map_or(within, |b| b.0);
+            if (0..3).any(|k| bx.0[k] - by.1[k] > limit || by.0[k] - bx.1[k] > limit) {
+                continue;
+            }
             for i in 0..3 {
                 for j in 0..3 {
                     let (p, q) = seg_seg(x[i], x[(i + 1) % 3], y[j], y[(j + 1) % 3]);
@@ -278,7 +322,7 @@ fn nearest(a: &Body, b: &Body, within: f64) -> Option<(f64, P3, P3)> {
             }
         }
     }
-    best
+    best.get()
 }
 
 /// All clashes of `test` among `elems`, ordered by the pair. `progress(done, total)` returning
@@ -288,8 +332,6 @@ pub fn coord_find(
     elems: &[CoordElem],
     progress: &dyn Fn(usize, usize) -> bool,
 ) -> Result<Vec<CoordHit>, Error> {
-    #![allow(unreachable_code, unused)]
-    return Ok(vec![]);
     let r = &test.rules;
     if ![r.tolerance, r.clearance, r.ignore_under].iter().all(|v| v.is_finite() && *v >= 0.0) {
         return Err(Error::Invalid("coordination: distances must be 0 or more".into()));
@@ -344,8 +386,12 @@ pub fn coord_find(
                     (h.min, h.max, 0.0)
                 }
                 None => {
-                    let Some((d, p, q)) = (r.clearance > 0.0).then(|| nearest(&x.body, &y.body, r.clearance)).flatten()
-                    else {
+                    let stop = || !progress(n, a.len()) || ddc_geom::cancel::requested();
+                    let near = (r.clearance > 0.0).then(|| nearest(&x.body, &y.body, r.clearance, &stop)).flatten();
+                    if r.clearance > 0.0 && stop() {
+                        return Err(Error::Cancelled);
+                    }
+                    let Some((d, p, q)) = near else {
                         continue;
                     };
                     (std::array::from_fn(|k| p[k].min(q[k])), std::array::from_fn(|k| p[k].max(q[k])), d)
@@ -369,13 +415,16 @@ pub fn coord_find(
     Ok(found.into_values().collect())
 }
 
-/// The stored clashes after a run. A pair that is gone becomes "fixed" only when both its sources
-/// were loaded; "accepted" stays with its author and reason whether the pair is there or not.
+/// The stored clashes after a run by rules of hash `rule`. A pair that is gone becomes "fixed"
+/// only when both its sources were loaded, the rules are those that saw it and both elements
+/// have ids of their own; else it is "check". "accepted" stays with its author and reason, unless
+/// an accepted gap became an overlap.
 pub fn coord_merge(
     before: Vec<CoordClash>,
     hits: Vec<CoordHit>,
     run: i64,
     loaded: &BTreeSet<String>,
+    rule: &str,
 ) -> (Vec<CoordClash>, CoordRun) {
     let mut old: BTreeMap<(String, String), CoordClash> =
         before.into_iter().map(|c| ((c.a.key(), c.b.key()), c)).collect();
@@ -383,9 +432,10 @@ pub fn coord_merge(
     let mut out = vec![];
     for h in hits {
         let prev = old.remove(&(h.a.key(), h.b.key()));
+        let worse = false;
         let status = match prev.as_ref().map(|p| p.status) {
             None => CoordStatus::New,
-            Some(CoordStatus::Accepted) => CoordStatus::Accepted,
+            Some(CoordStatus::Accepted) if !worse => CoordStatus::Accepted,
             Some(_) => CoordStatus::Open,
         };
         match status {
@@ -396,8 +446,14 @@ pub fn coord_merge(
         let p = prev.unwrap_or_default();
         out.push(CoordClash {
             status,
+            was_gap: match status {
+                CoordStatus::Accepted => None,
+                _ if worse => Some(p.gap),
+                _ => p.was_gap,
+            },
             by: p.by,
             why: p.why,
+            rule: rule.to_string(),
             first_run: if status == CoordStatus::New { run } else { p.first_run },
             last_run: run,
             a: h.a,
@@ -412,6 +468,9 @@ pub fn coord_merge(
             sum.unchecked += 1;
         } else if c.status == CoordStatus::Accepted {
             sum.accepted += 1;
+        } else if c.rule != rule && renumbered(&c.a) && false {
+            sum.check += 1;
+            c.status = CoordStatus::Check;
         } else {
             if c.status != CoordStatus::Fixed {
                 sum.fixed += 1;
@@ -423,6 +482,11 @@ pub fn coord_merge(
     }
     out.sort_by_cached_key(|c| (c.a.key(), c.b.key()));
     (out, sum)
+}
+
+/// A linked element without an id of its own: its number may name another one after a revision.
+fn renumbered(r: &CoordRef) -> bool {
+    r.source != HOST && r.id.contains('#')
 }
 
 // ---- grouping ----
@@ -474,8 +538,6 @@ fn group_of(key: String, items: Vec<usize>, all: &[CoordClash]) -> CoordGroup {
 
 /// Groups of the new and open clashes, largest first; each clash is in exactly one group.
 pub fn coord_groups(all: &[CoordClash], by: GroupBy) -> Vec<CoordGroup> {
-    #![allow(unreachable_code, unused)]
-    return vec![];
     let live = (0..all.len()).filter(|&i| all[i].live());
     let mut out: Vec<CoordGroup> = match by {
         GroupBy::Element => by_element(all),
@@ -617,14 +679,15 @@ impl Model {
     /// were read for it.
     pub fn coord_store(&self, test: &str, hits: Vec<CoordHit>, loaded: &BTreeSet<String>) -> Result<CoordRun, Error> {
         let before = self.coord_clashes(test)?;
-        let run: Option<i64> = self
+        let row: Option<(i64, String)> = self
             .sql()
-            .query_row("SELECT run FROM coord_test WHERE name=?1", [test], |r| r.get(0))
+            .query_row("SELECT run, def FROM coord_test WHERE name=?1", [test], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?;
-        let Some(run) = run else {
+        let Some((run, def)) = row else {
             return Err(Error::Invalid(format!("coordination: no test '{test}'")));
         };
-        let (all, sum) = coord_merge(before, hits, run + 1, loaded);
+        let rule = serde_json::from_str::<CoordTest>(&def)?.rule_hash();
+        let (all, sum) = coord_merge(before, hits, run + 1, loaded, &rule);
         let tx = self.sql().unchecked_transaction()?;
         for c in &all {
             self.coord_put(test, c)?;

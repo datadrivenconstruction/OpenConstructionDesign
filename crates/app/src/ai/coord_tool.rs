@@ -5,12 +5,14 @@
 use std::collections::BTreeSet;
 
 use ddc_ai::CallCx;
-use ddc_model::coord::{coord_find, coord_groups, CoordClash, CoordRef, CoordSet, CoordTest, GroupBy, HOST};
+use ddc_model::coord::{coord_groups, CoordClash, CoordRef, CoordSet, CoordTest, GroupBy, HOST};
+use ddc_model::ClashSide;
 use serde_json::{json, Value as J};
 
 use super::fmt;
 use super::session::{Core, Done};
-use super::tools_read::out;
+use super::tools_read::{clash_cats, clash_refs, clash_side, out};
+use crate::links_ui::coord::{federation, find, installed_module, Reads};
 
 const GROUPS: usize = ddc_ai::limits::FINDINGS.us();
 /// Pairs named per group; `n` says how many there are.
@@ -20,7 +22,7 @@ const EXAMPLES: usize = 3;
 pub(super) fn wanted(a: &J) -> bool {
     a["a"]["sources"].is_array()
         || a["b"]["sources"].is_array()
-        || a["clearance"].is_number()
+        || a["clearance"].as_f64().is_some_and(|v| v > 0.0)
         || a["group_by"].is_string()
 }
 
@@ -28,75 +30,106 @@ fn strings(a: &J) -> Vec<String> {
     a.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect()
 }
 
-/// The element kinds a word stands for (kinds are the names the answer lists).
-fn kinds(word: &str) -> String {
-    match word.trim().to_ascii_lowercase().as_str() {
-        "column" | "columns" => "col",
-        "floor" | "floors" | "slabs" => "slab",
-        "walls" => "wall",
-        "beams" => "beam",
-        "duct" | "ducts" | "pipe" | "pipes" | "tray" | "conduit" | "mep" => "mep_run",
-        "family" | "component" => "comp",
-        _ => return word.trim().to_ascii_lowercase(),
-    }
-    .to_string()
+/// A side as asked: the names of its sources (empty: every one) and its kinds.
+fn side(a: &J) -> (Vec<String>, Vec<String>) {
+    (strings(&a["sources"]), clash_cats(strings(&a["cats"])))
 }
 
-fn side(a: &J) -> Result<CoordSet, String> {
-    if a["refs"].is_array() || !a["level"].is_null() {
-        return Err("across models a group is sources and cats; refs and level are for the project alone".into());
-    }
-    let mut k: Vec<String> = strings(&a["cats"]).iter().map(|w| kinds(w)).collect();
-    k.dedup();
-    let sources = strings(&a["sources"]).into_iter().map(|s| if s == "host" { HOST.into() } else { s }).collect();
-    Ok(CoordSet { sources, kinds: k })
-}
-
-fn name(source: &str) -> &str {
-    if source == HOST { "host" } else { source }
-}
-
-fn said(r: &CoordRef) -> String {
-    format!("{}:{}:{}", name(&r.source), r.kind, r.id)
+/// `refs` or `level` of a side, which only the project's elements have.
+fn narrowed(a: &J) -> bool {
+    a["refs"].is_array() || !a["level"].is_null()
 }
 
 pub(super) fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let mut test = CoordTest { name: "ask".into(), a: side(&a["a"])?, b: side(&a["b"])?, ..CoordTest::default() };
-    test.rules.tolerance = a["tolerance"].as_f64().unwrap_or(0.0);
-    test.rules.clearance = a["clearance"].as_f64().unwrap_or(0.0);
+    let (sa, ka) = side(&a["a"]);
+    let (sb, kb) = side(&a["b"]);
     let by = match a["group_by"].as_str() {
         None => GroupBy::Element,
         Some(s) => GroupBy::parse(s).ok_or("group_by is element, level or system")?,
     };
+    let clearance = a["clearance"].as_f64().unwrap_or(0.0).max(0.0);
+    let links = c.ed.model.links().map_err(|e| e.to_string())?;
+    // levels and refs are the project's: the caller has limited the sets to it
+    let mut narrow: Option<(ClashSide, ClashSide)> = None;
+    let (mut sa, mut sb) = (sa, sb);
+    if narrowed(&a["a"]) || narrowed(&a["b"]) {
+        let other = sa.iter().chain(&sb).any(|s| s != "host");
+        let open = sa.is_empty() || sb.is_empty();
+        if other || (open && !links.is_empty()) {
+            return Err("refs and level are for the project alone: give sources [\"host\"] on both sides".into());
+        }
+        if clearance > 0.0 {
+            return Err("clearance takes whole categories, not refs or level".into());
+        }
+        narrow = Some((clash_refs(&c.ed.model, clash_side(&a["a"])?)?, clash_refs(&c.ed.model, clash_side(&a["b"])?)?));
+        sa = vec!["host".into()];
+        sb = vec!["host".into()];
+    }
+    let asked: BTreeSet<String> = sa.iter().chain(&sb).cloned().collect();
     // an empty side takes every source
-    let open = test.a.sources.is_empty() || test.b.sources.is_empty();
-    let asked: BTreeSet<&String> = test.a.sources.iter().chain(&test.b.sources).collect();
+    let open = sa.is_empty() || sb.is_empty();
     let levels: Vec<(String, f64)> = c.ed.levels().into_iter().map(|(_, n, z)| (n, z)).collect();
     let prog = super::tool_progress::current(&c.tools_now);
     let stop = || cx.cancel.is_cancelled() || ddc_geom::cancel::requested();
-    let fed = crate::links_ui::coord::federation(
+    let phase = |key: &str| {
+        if let Some(p) = &prog {
+            p.set_detail(&format!("clash|{key}"));
+        }
+    };
+    let fed = federation(
         &c.ed.model,
         &levels,
-        &|s| open || asked.iter().any(|x| x.as_str() == s),
-        &mut |_| {
-            if let Some(p) = &prog {
-                p.set_detail("clash|job.stage.meshes");
-            }
-            !stop()
+        &mut Reads {
+            wanted: &|key, label| {
+                open || asked.iter().any(|x| x == label || x == key || (key != HOST && links_named(&links, key, x)))
+            },
+            module: &installed_module,
+            cache: c.ed.project.path().map(crate::links_ui::cache::dir_for),
+            step: &mut |_| phase("job.stage.meshes"),
+            stop: &stop,
         },
     )?;
-    if let Some(bad) = asked.iter().find(|s| !fed.loaded.contains(s.as_str()) && !fed.failed.iter().any(|f| f.0 == ***s)) {
-        return Err(format!("no linked model {}; get the names from the links, or use host", fmt::text(bad)));
-    }
+    // a source that could not be read is named whatever else the answer says
+    let failed: Vec<String> = fed.failed.iter().map(|(n, why)| format!("{n}: {why}")).collect();
+    let unread = String::new();
+    let keys = |names: &[String]| -> Result<Vec<String>, String> {
+        let mut out = vec![];
+        for n in names {
+            if n == "host" {
+                out.push(HOST.to_string());
+                continue;
+            }
+            let found: Vec<&String> = fed
+                .labels
+                .iter()
+                .filter(|(key, label)| *label == n || *key == n || links_named(&links, key, n))
+                .map(|(key, _)| key)
+                .collect();
+            if found.is_empty() {
+                return Err(format!("{unread}no linked model {}; get the names from the links, or use host", fmt::text(n)));
+            }
+            out.extend(found.into_iter().cloned());
+        }
+        Ok(out)
+    };
+    let mut test = CoordTest {
+        name: "ask".into(),
+        a: CoordSet { sources: keys(&sa)?, kinds: ka },
+        b: CoordSet { sources: keys(&sb)?, kinds: kb },
+        ..CoordTest::default()
+    };
+    test.rules.tolerance = a["tolerance"].as_f64().unwrap_or(0.0);
+    test.rules.clearance = clearance;
+    // nothing the caller did not limit is left out
+    test.rules.within_source = false;
     let have: BTreeSet<&str> = fed.elems.iter().map(|e| e.kind.as_str()).collect();
     // a mistyped kind must not read as "no clashes"
-    if let Some(bad) = test.a.kinds.iter().chain(&test.b.kinds).find(|k| !have.contains(k.as_str())) {
-        return Err(format!("no element of kind {}; the models hold {}", fmt::text(bad), have.iter().copied().collect::<Vec<_>>().join(", ")));
+    let known = |k: &&String| have.contains(k.as_str()) || ddc_model::CLASH_CATS.contains(&k.as_str());
+    if let Some(bad) = test.a.kinds.iter().chain(&test.b.kinds).find(|k| !known(k)) {
+        return Err(format!("{unread}no element of kind {}; the models hold {}", fmt::text(bad), have.iter().copied().collect::<Vec<_>>().join(", ")));
     }
-    if let Some(p) = &prog {
-        p.set_detail("clash|clash.running");
-    }
-    let hits = coord_find(&test, &fed.elems, &|done, total| {
+    phase("clash.running");
+    let hits = find(&c.ed.model, &fed, &test, narrow, &|done, total| {
         if let Some(p) = &prog {
             p.set_total(total as u64);
             p.set(done as u64);
@@ -109,6 +142,9 @@ pub(super) fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         .map(|h| CoordClash { a: h.a, b: h.b, lo: h.lo, hi: h.hi, gap: h.gap, ..CoordClash::default() })
         .collect();
     let groups = coord_groups(&all, by);
+    let said = |r: &CoordRef| format!("{}:{}:{}", fed.label(&r.source), r.kind, r.id);
+    // a group's key names its sources by their keys
+    let named = |key: &str| fed.labels.iter().fold(key.to_string(), |s, (k, l)| s.replace(k.as_str(), l)).replace(":/", ":host/");
     let list: Vec<J> = groups
         .iter()
         .take(GROUPS)
@@ -116,16 +152,16 @@ pub(super) fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
             let pairs: Vec<J> = g.items.iter().take(EXAMPLES).map(|&i| json!([said(&all[i].a), said(&all[i].b)])).collect();
             let at: Vec<J> = (0..3).map(|k| json!(fmt::num((g.lo[k] + g.hi[k]) / 2.0))).collect();
             let size: Vec<J> = (0..3).map(|k| json!(fmt::num(g.hi[k] - g.lo[k]))).collect();
-            json!({"group": g.key, "n": g.items.len(), "at": at, "size": size, "pairs": pairs})
+            json!({"group": named(&g.key), "n": g.items.len(), "at": at, "size": size, "pairs": pairs})
         })
         .collect();
     let mut o = out(c);
     o.put("total", &json!(all.len()));
     o.put("groups_total", &json!(groups.len()));
     o.put("units", &json!({"at": "m", "size": "m"}));
-    o.put("checked", &json!(fed.loaded.iter().map(|s| name(s)).collect::<Vec<_>>()));
-    if !fed.failed.is_empty() {
-        o.put("not_checked", &json!(fed.failed.iter().map(|(n, why)| format!("{n}: {why}")).collect::<Vec<_>>()));
+    o.put("checked", &json!(fed.loaded.iter().map(|s| fed.label(s)).collect::<Vec<_>>()));
+    if !failed.is_empty() {
+        o.put("not_checked", &json!(failed));
     }
     if groups.len() > list.len() {
         o.put("shown", &json!(format!("showing {} of {} groups", list.len(), groups.len())));
@@ -133,3 +169,11 @@ pub(super) fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     o.list("groups", &list);
     Ok(o.finish().into())
 }
+
+/// Whether the link of `key` carries the plain name `name` (a doubled name takes each of them).
+fn links_named(links: &[ddc_model::links::Link], key: &str, name: &str) -> bool {
+    links.iter().any(|l| l.name == name && ddc_model::coord::coord_link_key(l) == key)
+}
+
+#[cfg(test)]
+mod tests;

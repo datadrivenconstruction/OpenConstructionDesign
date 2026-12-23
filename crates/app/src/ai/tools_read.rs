@@ -1945,7 +1945,7 @@ fn requirements_report(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
 
 /// The words models use for clash groups: the create names (`floor`, `cable_tray`), plurals,
 /// and `mep` for every run category.
-fn clash_cats(words: Vec<String>) -> Vec<String> {
+pub(super) fn clash_cats(words: Vec<String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for w in words {
         let w = w.trim().to_ascii_lowercase();
@@ -1973,7 +1973,7 @@ fn clash_cats(words: Vec<String>) -> Vec<String> {
     out
 }
 
-fn clash_side(a: &J) -> Result<ClashSide, String> {
+pub(super) fn clash_side(a: &J) -> Result<ClashSide, String> {
     // the model category of floors is slab
     let cats = clash_cats(str_list(&a["cats"]));
     if let Some(bad) = cats.iter().find(|x| !CLASH_CATS.contains(&x.as_str())) {
@@ -2008,7 +2008,7 @@ fn clash_side(a: &J) -> Result<ClashSide, String> {
 
 /// The references of a side as the check names them. One that is not in the model or not in the
 /// side's categories would select nothing and read as "no clashes".
-fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, String> {
+pub(super) fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, String> {
     for k in side.only.iter_mut().flatten() {
         let said = fmt::text(&el_text(k));
         let cat = match k.0.trim().to_ascii_lowercase().as_str() {
