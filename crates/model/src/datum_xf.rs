@@ -529,10 +529,6 @@ mod tests {
         let said = m.move_elements(&[Target::Grid(a)], (4.0, 0.0)).unwrap_err().to_string();
         assert!(said.contains(&format!("beam {beam}")), "{said}");
         assert_eq!(at(&m), (1.0, 1.0), "neither the grid nor the beam moved");
-        // the last step undone is the beam, not a half move
-        m.undo().unwrap();
-        assert!(m.beam(beam).is_err());
-        m.redo().unwrap();
 
         // one corner dragged across the deck's own edge
         let st = m.add_slab_type("D", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
@@ -547,6 +543,10 @@ mod tests {
             .unwrap();
         let said = m.move_elements(&[Target::Grid(a)], (3.0, 0.0)).unwrap_err().to_string();
         assert!(said.contains(&format!("slab {slab}")) && !said.contains("beam"), "{said}");
+        assert_eq!(at(&m), (1.0, 1.0));
+        // the refusals left no step behind: the last one undone is the deck itself
+        m.undo().unwrap();
+        assert_eq!(ids(&m, "SELECT COUNT(*) FROM slab_vertex")[0], 0);
         assert_eq!(at(&m), (1.0, 1.0));
         m.assert_integrity();
     }
