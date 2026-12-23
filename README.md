@@ -41,14 +41,14 @@
 ## What you can make
 
 Every picture here comes from a file in [examples](examples). Run it with `ddc`, the command-line
-tool in every download, then open the `.ddc` file in the editor. The scripts are written by hand
-in Lua; no AI made them.
+tool in every download, then open the `.ddc` file in the editor. They are Lua scripts;
+running them needs no AI and no account.
 
 ```sh
-ddc run --new examples/NAME.lua --out NAME.ddc
+ddc run --new examples/stadium.lua --out stadium.ddc
 ```
 
-Put the script name under a picture in place of `NAME`.
+For another picture, use the script name written under it.
 
 <table>
 <tr>
