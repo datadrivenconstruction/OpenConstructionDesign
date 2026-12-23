@@ -355,6 +355,12 @@ impl Model {
         let mut out = vec![];
         for l in self.loads(None)? {
             let Some(case) = cases.iter().find(|c| c.id == l.lcase) else { continue };
+            // the same loads `set_loads` writes: downwards only, so none else is summed or deleted
+            let upward =
+                ["p", "q1", "q2", "f"].iter().any(|k| l.value.get(*k).and_then(J::as_f64).is_some_and(|x| x < 0.0));
+            if l.dir != "-z" || l.frame == "local" || upward {
+                continue;
+            }
             for key in keys(&l.target) {
                 let Some((table, element)) = ["slab", "wall", "beam", "col", "brace"]
                     .iter()
@@ -369,7 +375,7 @@ impl Model {
                 }
                 let num = |k: &str| l.value.get(k).and_then(J::as_f64);
                 let force = match l.kind.as_str() {
-                    "area" => num("p").unwrap_or(0.0) * areas.get(&element).copied().unwrap_or(0.0),
+                    "area" if table == "slab" => num("p").unwrap_or(0.0) * areas.get(&element).copied().unwrap_or(0.0),
                     "line" => {
                         let q1 = num("q1").unwrap_or(0.0);
                         let long = self.load_length(table, element).unwrap_or(0.0);
@@ -484,5 +490,37 @@ mod tests {
         let line = LoadSet { place: LoadPlace::Line { span: None }, ..set(&slabs, 1.0) };
         assert_eq!(m.set_loads(&line).unwrap().refused.len(), 3);
         assert!(m.loads(None).unwrap().is_empty() && m.load_cases().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_horizontal_load_is_neither_summed_nor_deleted_as_downwards() {
+        let mut m = Model::new_in_memory().unwrap();
+        let case = m.add_load_case(&crate::LoadCase {
+            id: 0,
+            name: "G".into(),
+            category: "permanent".into(),
+            self_weight: false,
+            note: String::new(),
+            locked: false,
+            src: "manual".into(),
+        });
+        let push = crate::Load {
+            id: 0,
+            lcase: case.unwrap(),
+            kind: "line".into(),
+            target: "p:wall:1".into(),
+            frame: "global".into(),
+            dir: "x".into(),
+            value: serde_json::json!({"q1": 500.0}),
+            grp: None,
+            locked: false,
+            src: "manual".into(),
+            why: None,
+        };
+        m.add_load(&push).unwrap();
+        let walls = [("wall".to_string(), 1)];
+        assert!(m.load_rows(Some(&walls)).unwrap().is_empty());
+        assert_eq!(m.delete_loads(&walls, None, None).unwrap(), 0);
+        assert_eq!(m.loads(None).unwrap().len(), 1);
     }
 }

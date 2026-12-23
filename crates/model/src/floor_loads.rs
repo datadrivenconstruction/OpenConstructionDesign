@@ -211,6 +211,7 @@ pub(crate) fn receive(db: &Connection, s: &mut Snapshots, inst: i64, members: &[
     let loads = read(db, |t, i| members.iter().any(|m| m.0 == t && m.1 == i))?;
     s.watermark(db, "group_load_base")?;
     s.save(db, "group_load_base", "inst", inst)?;
+    s.push_front("DELETE FROM group_load_base WHERE inst=?1", vec![rusqlite::types::Value::Integer(inst)]);
     write_base(db, inst, &loads)
 }
 
@@ -277,6 +278,7 @@ pub(crate) fn follow(
     }
     s.watermark(db, "group_load_base")?;
     s.save(db, "group_load_base", "inst", inst)?;
+    s.push_front("DELETE FROM group_load_base WHERE inst=?1", vec![rusqlite::types::Value::Integer(inst)]);
     write_base(db, inst, &received)?;
     if updated {
         sync.updated.push(inst);
@@ -950,5 +952,25 @@ mod tests {
         let sync = m.group_finish_edit(source, &[], &[]).unwrap();
         assert_eq!(kn(&m), [72.0, 72.0, 90.0]);
         assert_eq!((sync.updated.as_slice(), sync.kept.as_slice()), ([one].as_slice(), [two].as_slice()));
+    }
+
+    #[test]
+    fn a_pasted_group_copy_follows_later_source_loads() {
+        let (mut m, slab, l1) = loaded();
+        let (group, source) = m.group_create("G", &[("slab", slab)]).unwrap();
+        let one = m.group_place(group, l1, 30.0, 0.0).unwrap();
+        let member = m.group_members(one).unwrap()[0].clone();
+        let l2 = m.add_level("C", 6.0).unwrap();
+        let clip = m.clip_copy(&[("slab", member.1)]).unwrap();
+        m.clip_paste(&clip, &crate::PasteOpts { dx: 0.0, dy: 20.0, level: crate::PlaceLevel::Base(l2) }).unwrap();
+        let extra = crate::Load {
+            target: format!("p:slab:{}", m.group_members(source).unwrap()[0].1),
+            ..m.loads(None).unwrap()[0].clone()
+        };
+        m.add_load(&extra).unwrap();
+        let sync = m.group_finish_edit(source, &[], &[]).unwrap();
+        assert!(sync.kept.is_empty(), "no copy was altered by hand: {sync:?}");
+        assert_eq!(sync.updated.len(), 2, "the placed and the pasted copy: {sync:?}");
+        assert!(sync.updated.contains(&one));
     }
 }

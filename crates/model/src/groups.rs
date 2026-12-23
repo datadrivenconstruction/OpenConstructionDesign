@@ -665,9 +665,11 @@ pub(crate) fn paste_instances(
         let mut member = db.prepare_cached(
             "INSERT OR IGNORE INTO group_member(inst,kind,ref,key) VALUES (?1,?2,?3,?4)",
         )?;
-        for (k, r, key) in new {
+        for (k, r, key) in &new {
             member.execute(params![inst, k, r, key])?;
         }
+        let loads = crate::floor_loads::read(db, |t, i| new.iter().any(|m| m.0 == t && m.1 == i))?;
+        crate::floor_loads::write_base(db, inst, &loads)?;
     }
     Ok(())
 }

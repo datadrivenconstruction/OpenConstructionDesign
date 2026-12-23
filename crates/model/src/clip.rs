@@ -3326,8 +3326,8 @@ fn paste_in(
     p.run(snaps)?;
     p.lift_terrains()?;
     p.paste_mesh_materials()?;
-    crate::groups::paste_instances(db, clip, &p, o)?;
     let left = crate::floor_loads::insert(db, &clip.loads, &p.pairs())?;
+    crate::groups::paste_instances(db, clip, &p, o)?;
     p.report.skipped.extend(left);
     Ok(p.report)
 }

@@ -283,6 +283,12 @@ fn list_loads(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         items.push(json!({"element": format!("{cat}:{}", r.element), "case": r.case, "category": r.category,
             "kind": r.kind, "value": fmt::num(si / 1000.0), "unit": unit, "who": who, "why": r.why,
             "tonnes": fmt::num(r.force / 9806.65)}));
+        // where on the element: metres from its start
+        for (key, name) in [("x1", "from"), ("x2", "to"), ("x", "at")] {
+            if let (Some(x), Some(item)) = (r.value[key].as_f64(), items.last_mut()) {
+                item[name] = json!(fmt::num(x));
+            }
+        }
     }
     let totals: Vec<J> =
         per_case.iter().map(|c| json!({"case": c.0, "tonnes": fmt::num(c.1 / 9806.65)})).collect();
