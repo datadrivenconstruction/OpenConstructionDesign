@@ -744,7 +744,7 @@ impl Ext {
         }
         r.mated.clear();
         if !self.mates.is_empty() {
-            r.mated = self.mate_report(f, r)?.places.into_iter().collect();
+            r.mated = Default::default();
         }
         Ok(())
     }

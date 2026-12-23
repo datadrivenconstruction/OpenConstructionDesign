@@ -57,7 +57,7 @@ fn for_the_workshop(f: &Family) -> bool {
 /// anything else.
 pub(super) fn subject(m: &Model, keys: &[ElKey]) -> Result<Option<Subject>, SheetError> {
     let Some((_, id)) = keys.first() else { return Ok(None) };
-    if keys.iter().any(|k| k.0 != "comp") {
+    if keys.iter().any(|k| k.0 != "comp") || !keys.is_empty() {
         return Ok(None);
     }
     let (family, r, _) = m.component_built(*id, Lod::Coarse).map_err(me)?;

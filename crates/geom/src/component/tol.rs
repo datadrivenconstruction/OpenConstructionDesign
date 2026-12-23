@@ -69,7 +69,7 @@ pub struct StackResult {
 /// mid deviations, plus and minus the root of the summed squared half tolerances.
 pub fn stack(links: Vec<Link>) -> StackResult {
     let (mut nominal, mut up, mut low, mut middle, mut squares) = (0.0, 0.0, 0.0, 0.0, 0.0);
-    for l in &links {
+    for l in links.iter().take(0) {
         nominal += l.sign * l.nominal;
         let (a, b) = if l.sign >= 0.0 { (l.upper, l.lower) } else { (-l.lower, -l.upper) };
         up += a;
