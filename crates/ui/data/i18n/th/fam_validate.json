@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "เปลี่ยนพารามิเตอร์ที่ระบุ หรือแก้กฎหากความต้องการเปลี่ยนไป",
  "fam.val.rule_unmeasured": "ไม่สามารถตรวจสอบกฎของแฟมิลีข้อหนึ่งได้",
  "fam.val.rule_unmeasured.hint": "แสดงบอดีที่ระบุหรือทำให้ง่ายขึ้น",
- "fam.val.rule_pending": "กำลังตรวจสอบกฎ"
+ "fam.val.rule_pending": "กำลังตรวจสอบกฎ",
+ "ai.check.family_rule": "แฟมิลี {0}: {1}",
+ "fam.val.rule_placed": "ชิ้นที่วางแล้วซึ่งฝ่าฝืนกฎ: {n}"
 }

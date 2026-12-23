@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Změňte uvedený parametr, nebo pravidlo, pokud se změnila potřeba.",
  "fam.val.rule_unmeasured": "Pravidlo rodiny nebylo možné ověřit",
  "fam.val.rule_unmeasured.hint": "Zobrazte uvedené těleso nebo ho zjednodušte.",
- "fam.val.rule_pending": "Pravidla se ověřují"
+ "fam.val.rule_pending": "Pravidla se ověřují",
+ "ai.check.family_rule": "Rodina {0}: {1}",
+ "fam.val.rule_placed": "Umístěné prvky porušující pravidla: {n}"
 }

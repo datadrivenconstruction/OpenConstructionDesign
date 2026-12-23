@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "שנו פרמטר שמוזכר, או את הכלל אם הצורך השתנה.",
  "fam.val.rule_unmeasured": "לא ניתן היה לבדוק כלל של המשפחה",
  "fam.val.rule_unmeasured.hint": "הציגו את הגוף שמוזכר או פשטו אותו.",
- "fam.val.rule_pending": "הכללים נבדקים"
+ "fam.val.rule_pending": "הכללים נבדקים",
+ "ai.check.family_rule": "משפחה {0}: {1}",
+ "fam.val.rule_placed": "מופעים שהוצבו ומפרים את הכללים: {n}"
 }

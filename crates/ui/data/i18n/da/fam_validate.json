@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Ret en nævnt parameter, eller reglen hvis behovet har ændret sig.",
  "fam.val.rule_unmeasured": "En regel for familien kunne ikke kontrolleres",
  "fam.val.rule_unmeasured.hint": "Vis det nævnte legeme, eller gør det enklere.",
- "fam.val.rule_pending": "Reglerne kontrolleres"
+ "fam.val.rule_pending": "Reglerne kontrolleres",
+ "ai.check.family_rule": "Familie {0}: {1}",
+ "fam.val.rule_placed": "Placerede forekomster, der bryder reglerne: {n}"
 }

@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "बताए गए किसी पैरामीटर को बदलें, या ज़रूरत बदली हो तो नियम को।",
  "fam.val.rule_unmeasured": "फ़ैमिली का एक नियम जाँचा नहीं जा सका",
  "fam.val.rule_unmeasured.hint": "बताई गई बॉडी दिखाएँ या उसे सरल करें।",
- "fam.val.rule_pending": "नियम जाँचे जा रहे हैं"
+ "fam.val.rule_pending": "नियम जाँचे जा रहे हैं",
+ "ai.check.family_rule": "फ़ैमिली {0}: {1}",
+ "fam.val.rule_placed": "नियम तोड़ने वाले रखे गए इंस्टेंस: {n}"
 }

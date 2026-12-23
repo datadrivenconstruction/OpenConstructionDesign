@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Змініть названий параметр або правило, якщо змінилася потреба.",
  "fam.val.rule_unmeasured": "Правило сімейства не вдалося перевірити",
  "fam.val.rule_unmeasured.hint": "Покажіть назване тіло або спростіть його.",
- "fam.val.rule_pending": "Правила перевіряються"
+ "fam.val.rule_pending": "Правила перевіряються",
+ "ai.check.family_rule": "Сімейство {0}: {1}",
+ "fam.val.rule_placed": "Розміщені екземпляри, що порушують правила: {n}"
 }

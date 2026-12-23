@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Wijzig een genoemde parameter, of de regel als de behoefte is veranderd.",
  "fam.val.rule_unmeasured": "Een regel van de familie kon niet worden gecontroleerd",
  "fam.val.rule_unmeasured.hint": "Toon het genoemde lichaam of maak het eenvoudiger.",
- "fam.val.rule_pending": "Regels worden gecontroleerd"
+ "fam.val.rule_pending": "Regels worden gecontroleerd",
+ "ai.check.family_rule": "Familie {0}: {1}",
+ "fam.val.rule_placed": "Geplaatste exemplaren die regels schenden: {n}"
 }

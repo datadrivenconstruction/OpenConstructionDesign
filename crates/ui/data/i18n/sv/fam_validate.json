@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Ändra en nämnd parameter, eller regeln om behovet har ändrats.",
  "fam.val.rule_unmeasured": "En regel för familjen kunde inte kontrolleras",
  "fam.val.rule_unmeasured.hint": "Visa den nämnda kroppen eller förenkla den.",
- "fam.val.rule_pending": "Reglerna kontrolleras"
+ "fam.val.rule_pending": "Reglerna kontrolleras",
+ "ai.check.family_rule": "Familj {0}: {1}",
+ "fam.val.rule_placed": "Placerade instanser som bryter mot reglerna: {n}"
 }

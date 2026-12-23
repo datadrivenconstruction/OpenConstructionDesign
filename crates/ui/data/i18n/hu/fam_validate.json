@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Módosítson egy megnevezett paramétert, vagy a szabályt, ha az igény változott.",
  "fam.val.rule_unmeasured": "A család egyik szabályát nem lehetett ellenőrizni",
  "fam.val.rule_unmeasured.hint": "Jelenítse meg a megnevezett testet, vagy egyszerűsítse.",
- "fam.val.rule_pending": "A szabályok ellenőrzése folyamatban"
+ "fam.val.rule_pending": "A szabályok ellenőrzése folyamatban",
+ "ai.check.family_rule": "Család {0}: {1}",
+ "fam.val.rule_placed": "Szabályt sértő elhelyezett példányok: {n}"
 }

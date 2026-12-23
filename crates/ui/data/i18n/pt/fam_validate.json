@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "Altere um parâmetro indicado, ou a regra se a necessidade mudou.",
  "fam.val.rule_unmeasured": "Não foi possível verificar uma regra da família",
  "fam.val.rule_unmeasured.hint": "Mostre o corpo indicado ou simplifique-o.",
- "fam.val.rule_pending": "A verificar as regras"
+ "fam.val.rule_pending": "A verificar as regras",
+ "ai.check.family_rule": "Família {0}: {1}",
+ "fam.val.rule_placed": "Instâncias colocadas que violam as regras: {n}"
 }

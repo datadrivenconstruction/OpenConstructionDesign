@@ -37,5 +37,7 @@
  "fam.val.rule_broken.hint": "یکی از پارامترهای نام‌برده را تغییر دهید، یا اگر نیاز تغییر کرده قاعده را.",
  "fam.val.rule_unmeasured": "یکی از قاعده‌های خانواده بررسی نشد",
  "fam.val.rule_unmeasured.hint": "جسم نام‌برده را نمایش دهید یا ساده‌تر کنید.",
- "fam.val.rule_pending": "قاعده‌ها در حال بررسی‌اند"
+ "fam.val.rule_pending": "قاعده‌ها در حال بررسی‌اند",
+ "ai.check.family_rule": "خانواده {0}: {1}",
+ "fam.val.rule_placed": "نمونه‌های جای‌گذاری‌شدهٔ ناقض قاعده‌ها: {n}"
 }
