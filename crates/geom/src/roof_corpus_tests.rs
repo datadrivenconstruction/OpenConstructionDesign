@@ -1569,3 +1569,73 @@ fn corpus_every_outline_gets_a_correct_roof() {
         report.join("\n")
     );
 }
+
+/// Axis-parallel outlines as floor plates come out of polygon offsets: stepped, L, U, events at
+/// equal or almost equal heights, repeated and collinear points, very short edges.
+fn plate_outlines() -> Vec<(String, Vec<V2>)> {
+    let mut base: Vec<(String, Vec<V2>)> = vec![];
+    for (w, d) in [(12.0, 12.0), (24.0, 12.0), (30.0, 18.6), (43.2, 16.2), (18.6, 18.6000001)] {
+        base.push((format!("rect {w}x{d}"), rect(0.0, 0.0, w, d)));
+        for s in [w / 2.0, w / 3.0, d / 2.0, 0.001] {
+            for t in [d / 2.0, d / 3.0, 0.001] {
+                base.push((
+                    format!("L {w}x{d} cut {s}x{t}"),
+                    pts(&[(0.0, 0.0), (w, 0.0), (w, d - t), (w - s, d - t), (w - s, d), (0.0, d)]),
+                ));
+                base.push((
+                    format!("U {w}x{d} notch {s}x{t}"),
+                    pts(&[(0.0, 0.0), (w, 0.0), (w, d), (w - (w - s) / 2.0, d), (w - (w - s) / 2.0, d - t), ((w - s) / 2.0, d - t), ((w - s) / 2.0, d), (0.0, d)]),
+                ));
+                base.push((
+                    format!("steps {w}x{d} by {s}x{t}"),
+                    pts(&[(0.0, 0.0), (w, 0.0), (w, d / 3.0), (w - s / 2.0, d / 3.0), (w - s / 2.0, d - t / 2.0), (w - s, d - t / 2.0), (w - s, d), (0.0, d)]),
+                ));
+            }
+        }
+    }
+    for seed in 0..150 {
+        if let Some(r) = polyomino(seed) {
+            base.push((format!("cells {seed}"), r));
+        }
+    }
+    let mut out = vec![];
+    for (k, (name, r)) in base.iter().enumerate() {
+        let shift = [v2(0.0, 0.0), v2(19.37, 2.6), v2(-7.45, 31.55)][k % 3];
+        let at: Vec<V2> = r.iter().map(|&p| p + shift).collect();
+        let mid = (at[0] + at[1]) * 0.5;
+        let mut collinear = at.clone();
+        collinear.insert(1, mid);
+        let mut double = at.clone();
+        double.insert(1, at[0] + v2(1e-10, 0.0));
+        out.push((format!("{name} at {k}"), at.clone()));
+        out.push((format!("{name} at {k} collinear"), collinear));
+        out.push((format!("{name} at {k} doubled point"), double));
+        out.push((format!("{name} at {k} turned"), rotate(&at, 27.0)));
+    }
+    out
+}
+
+fn ring_area(r: &[V2]) -> f64 {
+    (0..r.len()).map(|i| r[i].cross(r[(i + 1) % r.len()])).sum::<f64>().abs() / 2.0
+}
+
+#[test]
+fn every_plate_outline_is_solved_and_its_faces_cover_it() {
+    let cases = plate_outlines();
+    let mut bad = vec![];
+    for (name, ring) in &cases {
+        let f = Footprint { slopes: uni(ring.len(), 45.0), ring: ring.clone(), base_z: 0.0, overhang: 0.0, mansard: None };
+        match catch_unwind(AssertUnwindSafe(|| f.build())) {
+            Err(_) => bad.push(format!("{name}: panic ring {ring:?}")),
+            Ok(Err(e)) => bad.push(format!("{name}: {e:?} ring {ring:?}")),
+            Ok(Ok(roof)) => {
+                let cover: f64 = roof.faces.iter().filter(|f| f.sloped).map(|f| ring_area(&plan(f))).sum();
+                let area = ring_area(ring);
+                if (cover - area).abs() > 1e-6 * area {
+                    bad.push(format!("{name}: faces {cover} of {area} ring {ring:?}"));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} of {} outlines:\n{}", bad.len(), cases.len(), bad.join("\n"));
+}
