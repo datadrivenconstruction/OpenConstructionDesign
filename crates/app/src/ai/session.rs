@@ -1101,6 +1101,7 @@ impl Core {
             );
             return Err(no_effect_text(&skips));
         }
+        let tally_span = ddc_model::perf::span("ai.tally");
         let mut tally = plan::ItemTally::new(&steps);
         let read = self
             .ed
@@ -1134,6 +1135,7 @@ impl Core {
             }
         };
         let counts = tally.finish(&self.plan, &touched);
+        drop(tally_span);
         let made: HashSet<ddc_model::ElKey> =
             steps.iter().flat_map(super::exec::created_keys).collect();
         self.plan.next_item = id;
@@ -1754,7 +1756,9 @@ impl Core {
             .then(|| self.mark_draft())
             .flatten();
         // kernel loops of the tool and of its checks see a Cancel from the task card or the time box
+        let span = ddc_model::perf::span("ai.handler");
         let ran = ddc_geom::cancel::scope(&tok, || run(self, args, cx));
+        drop(span);
         // an answer made without meeting the stop is whole and stays
         let stopped = tok.is_cancelled() && (ran.is_err() || tok.heard());
         let note = match &ran {
