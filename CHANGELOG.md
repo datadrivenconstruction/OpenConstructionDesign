@@ -19,6 +19,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Sprinkler risers keep clear of the slab edge, and a room whose outline or columns leave a spot without a head gets a denser grid.
 - Where one main under the ground slab cannot serve every riser, hot water, cold water and drains get several, each with its own inlet or outlet. A riser left without a main is named in the findings.
 - A stair counts as an exit only when its flights go on without a break to the exit storey. Joined wings try fewer stairs before three each.
+## 2.1.1 (2026-12-22)
+
+### Interface
+- The icon styles Solid and Lines now draw Check model, Assembly sheet, Export gbXML, Export IDF, ERP check and Reset mode layout; these six still showed the older two-colour icons.
 
 ## 2.1.0 (2026-12-22)
 ## 2.1.0 (2026-12-23)

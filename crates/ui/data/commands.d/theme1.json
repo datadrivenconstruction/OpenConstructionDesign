@@ -423,7 +423,7 @@
  },
  {
   "id": "ui.layout.mode.reset",
-  "icon": "chevron-left",
+  "icon": "layout-reset",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "view",
