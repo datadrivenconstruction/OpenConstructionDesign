@@ -161,19 +161,54 @@ fn a_body_drag_moves_the_whole_selection_as_one_undo_step_in_every_scheme() {
 #[test]
 fn under_the_threshold_nothing_moves_and_passing_it_does_not_jump() {
     let mut r = Rig::new(Scheme::Pro, 2);
-    let before = r.starts();
+    let (before, rev) = (r.starts(), r.ed.revision);
     let a = r.at(1.0, 2.0);
     r.hold(a, a + egui::vec2(0.0, 5.0));
     assert!(!modify::running(&r.ed), "5 px started a move");
     r.release(a + egui::vec2(0.0, 5.0));
-    assert_eq!(r.starts(), before);
+    assert_eq!((r.starts(), r.ed.revision), (before.clone(), rev));
 
     r.move_to(a);
     r.button(a, true);
     r.move_to(a + egui::vec2(0.0, 7.0));
     let t = modify::tool(&r.ed).expect("7 px starts the move");
     let px = (t.cursor - t.pts[0]).len() * r.pv.scale;
-    assert!(px <= 1.5, "the ghost jumped {px} px");
+    assert!(
+        (px - 7.0).abs() <= 0.5,
+        "the hand moved 7 px, the outline {px} px"
+    );
+    // back to the start: nothing is written
+    r.move_to(a + egui::vec2(0.0, 2.0));
+    r.release(a + egui::vec2(0.0, 2.0));
+    assert_eq!((r.starts(), r.ed.revision), (before, rev));
+    assert!(!modify::running(&r.ed));
+}
+
+/// A press beside a corner takes it as the snap reference without pulling it under the cursor.
+#[test]
+fn a_press_beside_a_corner_moves_by_the_hand_not_by_the_gap() {
+    let mut r = Rig::new(Scheme::Pro, 1);
+    let corner = crate::selection::outlines(&r.ed, r.ed.selection[0])
+        .into_iter()
+        .flatten()
+        .min_by(|a, b| (a.x + a.y).total_cmp(&(b.x + b.y)))
+        .expect("an outline");
+    let before = r.starts();
+    let a = r.at(corner.x, corner.y) + egui::vec2(7.0, 0.0);
+    let b = a + egui::vec2(0.0, 7.0);
+    r.move_to(a);
+    r.button(a, true);
+    r.move_to(b);
+    r.release(b);
+    let after = r.starts();
+    let (dx, dy) = (
+        (after[0].0 - before[0].0) * r.pv.scale,
+        (after[0].1 - before[0].1) * r.pv.scale,
+    );
+    assert!(
+        dx.abs() <= 0.5 && (dy + 7.0).abs() <= 0.5,
+        "moved ({dx}, {dy}) px"
+    );
 }
 
 #[test]
