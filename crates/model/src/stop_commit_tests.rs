@@ -61,7 +61,7 @@ fn apply(c: &mut Case) -> Result<(), Error> {
     c.m.atomic("wall_ai_plan", |m| {
         m.with_derived_held(|m| {
             m.add_component(&CompSpec::at(level, ty, 2.0, 0.0))?;
-            m.replace_components_type(&[first], ty)
+            m.set_components_type(&[first], ty)
         })
     })
 }
@@ -69,7 +69,7 @@ fn apply(c: &mut Case) -> Result<(), Error> {
 /// Replace type as the dialog runs it.
 fn replace(c: &mut Case) -> Result<(), Error> {
     let (ty, first) = (c.types[1], c.first);
-    c.m.step(|m| m.replace_components_type(&[first], ty)).map(|_| ())
+    c.m.step(|m| m.set_components_type(&[first], ty)).map(|_| ())
 }
 
 fn stopped_anywhere(run: fn(&mut Case) -> Result<(), Error>) {
