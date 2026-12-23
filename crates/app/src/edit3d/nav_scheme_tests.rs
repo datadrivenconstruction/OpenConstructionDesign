@@ -389,6 +389,42 @@ fn a_click_passes_the_drag_its_press_began() {
     assert_eq!((r.ed.pushes, r.ed.walls.len()), (pushes, 1));
 }
 
+/// Two walls selected: Ctrl+click takes out only the clicked one, a plain click picks one, and
+/// a slip on a selected element is a click that moves nothing.
+#[test]
+fn a_click_on_a_selected_element_keeps_or_toggles_only_it() {
+    use crate::editor::Sel;
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.set_mode(crate::wall_tool::Mode::Select);
+    r.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(3.0, 0.0)), (ddc_geom::v2(4.0, 0.0), ddc_geom::v2(7.0, 0.0))]);
+    let (a, b) = (r.ed.walls[0].id, r.ed.walls[1].id);
+    r.with_scene();
+    r.ed.selection = vec![Sel::Wall(a), Sel::Wall(b)];
+    r.frame(vec![]);
+    let (at, other) = (r.screen(1.5, 0.0, 1.0), r.screen(5.5, 0.0, 1.0));
+    let (pushes, before) = (r.ed.pushes, wall_a(&r, a));
+    r.mods = Modifiers::CTRL;
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::CTRL)]);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, false, Modifiers::CTRL)]);
+    r.frame(vec![]);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(b)]);
+    r.mods = Modifiers::NONE;
+    idle(&mut r);
+    r.click_at(other);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(b)], "a click on the selected wall lost it");
+    idle(&mut r);
+    r.click_at(at);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(a)], "a click on another wall selects it");
+    idle(&mut r);
+    let slip = at + egui::vec2(5.0, 0.0);
+    r.frame(vec![Rig::btn(at, PointerButton::Primary, true, Modifiers::NONE)]);
+    r.frame(vec![Event::PointerMoved(slip)]);
+    r.frame(vec![Rig::btn(slip, PointerButton::Primary, false, Modifiers::NONE)]);
+    r.frame(vec![]);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(a)]);
+    assert_eq!((r.ed.pushes, wall_a(&r, a)), (pushes, before), "a slip moved the wall");
+}
+
 /// A click whose button stays down for some frames, with a hand that trembles, moves nothing and
 /// leaves no undo step; with Ctrl it makes no copy.
 #[test]

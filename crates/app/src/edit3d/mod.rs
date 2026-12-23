@@ -962,6 +962,10 @@ impl Edit3d {
         // hover, Tab and click share one list: the status bar filter and pins apply to all
         let hits = match &self.drag {
             None | Some(Drag3::Box { .. }) => crate::pick_rules::filter3(ed, ray_hits.clone()),
+            // a body not yet moved is still a click: it needs what it was released over
+            Some(Drag3::Gizmo { .. }) if self.body.is_some_and(|b| !b.live) => {
+                crate::pick_rules::filter3(ed, ray_hits.clone())
+            }
             _ => vec![],
         };
         let hit = crate::pick_rules::choose(&hits, self.cycle);
@@ -1263,7 +1267,8 @@ impl Edit3d {
             self.body = None;
         }
         if let (Some(b), Some(p)) = (&mut self.body, pointer.or(ui.input(|i| i.pointer.interact_pos()))) {
-            b.live |= (p - b.press).length() > DRAG_PX;
+            // one threshold with the click: what egui still counts as one moves nothing
+            b.live |= (p - b.press).length() > DRAG_PX && !ui.input(|i| i.pointer.could_any_button_be_click());
         }
         let body = self.body;
 
@@ -1384,8 +1389,10 @@ impl Edit3d {
                 if let Some(p) = pointer.or(ui.input(|i| i.pointer.interact_pos())) {
                     paint::rubber(&painter, from, p, ov);
                     if ui.input(|i| i.pointer.primary_released()) {
-                        // what egui still counts as a click (a trembling hand) is no frame
-                        after = if (p - from).length() > DRAG_PX && clicked.is_none() {
+                        // what egui still counts as a click (a trembling hand) is no frame, also
+                        // when a face or floor pick has already taken that click
+                        let could_click = ui.input(|i| i.pointer.could_any_button_be_click());
+                        after = if (p - from).length() > DRAG_PX && !could_click {
                             After::Box(Rect::from_two_pos(from, p), p.x < from.x)
                         } else if self.tool == Tool::Select {
                             // a click: the Select tool's own click picks it
