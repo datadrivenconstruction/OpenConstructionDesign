@@ -200,3 +200,23 @@ fn editing_a_stair_moves_the_well_it_has_and_one_it_never_had_stays_shut() {
     assert!(headroom(&m).map_or(true, |h| h >= 2.0 - 1e-9));
     assert!(m.check_integrity().unwrap().is_empty());
 }
+
+#[test]
+fn a_well_is_cut_anew_when_the_storey_changes_and_is_no_case_round_the_stair() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    assert!(!m.cut_stair_well(stair, 0.0).unwrap().is_empty());
+    let cased = |m: &Model| {
+        let found = crate::checks::realism::critique(m, &CheckScope::All).unwrap();
+        found.iter().filter(|f| f.rule == "stair_outside_shaft").count()
+    };
+    assert_eq!(cased(&m), 0, "the program's own opening is not a shaft the stair runs out of");
+    let was = area(&m, slab);
+    m.update_level(l2, "L2", 3.9).unwrap();
+    let wells = m.shaft_ids().unwrap();
+    assert_eq!(wells.len(), 1);
+    assert!(headroom(&m).map_or(true, |h| h >= 2.0 - 1e-9), "{:?}", headroom(&m));
+    assert!((area(&m, slab) - was).abs() > 0.05, "the hole follows the new risers");
+    m.undo().unwrap();
+    assert!((area(&m, slab) - was).abs() < 1e-9, "one undo step");
+}

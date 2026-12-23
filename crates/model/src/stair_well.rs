@@ -298,4 +298,36 @@ impl Model {
             .collect::<Result<Vec<_>, _>>()?;
         Ok(v)
     }
+
+    /// Stairs that have a well, with their rise: read before levels move.
+    pub(crate) fn welled_rises(&self) -> Result<Vec<(i64, f64)>, Error> {
+        let mut q = self.db.prepare(
+            "SELECT t.id, b.elevation + t.top_offset - a.elevation - t.base_offset FROM stair t \
+             JOIN level a ON a.id=t.level JOIN level b ON b.id=t.top_level WHERE t.id IN \
+             (SELECT CAST(p.value AS INTEGER) FROM prop p JOIN shaft s ON s.id=p.ref \
+              WHERE p.kind='stair_well' AND p.key='stair') ORDER BY t.id",
+        )?;
+        let v = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        Ok(v)
+    }
+
+    /// A stair that climbs another height has another number of risers: its well is cut anew.
+    pub(crate) fn recut_wells(&mut self, before: &[(i64, f64)]) -> Result<(), Error> {
+        for &(stair, rise) in &self.welled_rises()? {
+            if before.iter().any(|b| b.0 == stair && (b.1 - rise).abs() < 1e-9) {
+                continue;
+            }
+            let wells = self.stair_wells(stair)?;
+            if self.stair_layout(stair).is_err() {
+                continue;
+            }
+            if let Some(&(_, margin)) = wells.first() {
+                for (w, _) in &wells {
+                    self.delete_shaft(*w)?;
+                }
+                self.cut_stair_well(stair, margin)?;
+            }
+        }
+        Ok(())
+    }
 }
