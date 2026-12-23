@@ -665,7 +665,7 @@ fn seating_under_a_hold_recomputes_nothing_else_and_seats_the_same() {
     assert_eq!(seated(true), seated(false));
 }
 
-/// Every table but the journal, without identity and time columns, rows in column order.
+/// Every table but the journal and `meta` (its project uid is random), without identity and time columns, rows in column order.
 fn whole_model(m: &Model) -> Vec<(String, Vec<String>)> {
     let strings = |sql: &str| -> Vec<String> {
         let mut st = m.sql().prepare(sql).unwrap();
@@ -678,7 +678,7 @@ fn whole_model(m: &Model) -> Vec<(String, Vec<String>)> {
     let skip = |n: &str| ["guid", "uid", "time", "stamp", "created"].iter().any(|w| n.contains(w));
     tables
         .into_iter()
-        .filter(|t| t != "op" && !t.starts_with("ai_") && !skip(t))
+        .filter(|t| t != "op" && t != "meta" && !t.starts_with("ai_") && !skip(t))
         .map(|t| {
             let mut cols = strings(&format!("SELECT name FROM pragma_table_info('{t}')"));
             cols.retain(|c| !skip(c));
