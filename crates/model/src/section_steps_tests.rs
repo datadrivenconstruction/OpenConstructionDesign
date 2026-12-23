@@ -155,3 +155,61 @@ fn a_jog_that_would_not_be_drawn_is_named_with_the_reason() {
     let many: Vec<P> = (0..=MOST_STEPS).map(|i| (0.1 * (i + 1) as f64, (i % 2) as f64 + 1.0)).collect();
     assert_eq!(at(&many), Some(MOST_STEPS));
 }
+
+#[test]
+fn moving_the_first_end_leaves_the_jogs_where_they_were() {
+    let two = SectionSpec { steps: vec![(2.0, 1.0), (5.0, -1.0)], ..stepped() };
+    assert_eq!(path(&two), [(-1.0, 1.0), (1.0, 1.0), (1.0, 2.0), (4.0, 2.0), (4.0, 0.0), (7.0, 0.0)]);
+    let longer = two.with_start((-3.0, 1.0)).unwrap();
+    assert_eq!(path(&longer), [(-3.0, 1.0), (1.0, 1.0), (1.0, 2.0), (4.0, 2.0), (4.0, 0.0), (7.0, 0.0)]);
+    // past the first jog: the line starts on its plane, the second jog stays
+    let past = two.with_start((2.0, 1.0)).unwrap();
+    assert_eq!(path(&past), [(2.0, 2.0), (4.0, 2.0), (4.0, 0.0), (7.0, 0.0)]);
+    assert!(two.with_start((8.0, 1.0)).is_none(), "the line would turn back");
+    let straight = SectionSpec { steps: vec![], ..stepped() };
+    assert_eq!(straight.with_start((8.0, 2.0)).unwrap().a, (8.0, 2.0));
+}
+
+/// The view an assembly sheet asks for: only the chosen element, at the detail level of the view,
+/// by the plane of the leg the element stands behind.
+#[test]
+fn a_view_of_chosen_elements_keeps_its_detail_level_and_its_steps() {
+    const BOX: &str = "family LodBox\ncategory generic\nhost none\nparam W length type 1m\n\
+extrude Block rect(0, 0, W, W) z(0, 1m) show(coarse)\n\
+extrude FrameA rect(0, 0, W, 100mm) z(0, 1m) show(medium, fine)\n\
+extrude FrameB rect(0, 900mm, W, W) z(0, 1m) show(medium, fine)\n\
+extrude Glass rect(0, 400mm, W, 500mm) z(0, 1m) show(fine)\n\
+type \"A\" W=1m\n";
+    let mut m = crate::Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let f = m.load_family_def(BOX, false).unwrap().family;
+    let t = m.comp_type_id(f, "A").unwrap().unwrap();
+    let near = m.add_component(&crate::CompSpec::at(level, t, 3.0, 1.0)).unwrap();
+    let far = m.add_component(&crate::CompSpec::at(level, t, 3.0, 5.0)).unwrap();
+    // runs north and looks west; past y = 3 the plane stands 2 m further west
+    let spec = SectionSpec { kind: ViewKind::Section, name: "S".into(), a: (8.0, -1.0), b: (8.0, 7.0), depth: 8.0, far_clip: false, steps: vec![(4.0, 2.0)] };
+    let id = m.add_view_def(&spec).unwrap();
+    let only = std::collections::BTreeSet::from([("comp".to_string(), far)]);
+    let mut at = |d: crate::DetailLevel| {
+        m.edit_view_gfx(crate::phases::ViewKey::Section(id), |g| g.detail = d).unwrap();
+        let v = m.draw_view_def_only(id, &[], &only).unwrap();
+        let of = |e: i64| v.prims.iter().filter(|p| matches!(p, ViewPrim::Edge { table: "comp", element, .. } if *element == e)).count();
+        assert_eq!(of(near), 0, "{d:?}: not chosen");
+        of(far)
+    };
+    let (coarse, fine) = (at(crate::DetailLevel::Coarse), at(crate::DetailLevel::Fine));
+    assert!(coarse > 0 && fine > coarse, "{coarse} lines coarse, {fine} fine");
+    let straight = SectionSpec { steps: vec![], a: (6.0, -1.0), b: (6.0, 7.0), ..spec.clone() };
+    let want = m.section_view_only(&SectionSpec { name: "other".into(), ..straight }, &[], &only).unwrap();
+    let span = |v: &PlanView| {
+        v.prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Edge { table: "comp", a, b, .. } => Some([a.0.min(b.0), a.0.max(b.0)]),
+                _ => None,
+            })
+            .fold([f64::INFINITY, f64::NEG_INFINITY], |m, x| [m[0].min(x[0]), m[1].max(x[1])])
+    };
+    let (got, want) = (span(&m.draw_view_def_only(id, &[], &only).unwrap()), span(&want));
+    assert!((got[0] - want[0]).abs() < 1e-6 && (got[1] - want[1]).abs() < 1e-6, "{got:?} for {want:?}");
+}

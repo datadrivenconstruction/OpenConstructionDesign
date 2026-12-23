@@ -336,13 +336,30 @@ pub(crate) fn load_walls(
 const STOREY: f64 = 1.5;
 
 /// Lower levels with a wall that reaches above the world height `z`, with their elevations.
+/// A wall with a top profile reaches as high as the highest point of the profile.
 fn levels_below_through(db: &rusqlite::Connection, elev: f64, z: f64) -> Result<Vec<(i64, f64)>, Error> {
     let mut st = db.prepare_cached(
-        "SELECT l.id, l.elevation FROM level l WHERE l.elevation <= ?1 AND EXISTS(SELECT 1 FROM wall w \
-         WHERE w.level=l.id AND (l.elevation + w.base_offset + w.height > ?2 OR w.top_profile IS NOT NULL)) ORDER BY l.elevation, l.id",
+        "SELECT l.id, l.elevation, l.elevation + w.base_offset, w.height, w.top_profile FROM level l \
+         JOIN wall w ON w.level=l.id WHERE l.elevation <= ?1 AND (l.elevation + w.base_offset + w.height > ?2 \
+         OR w.top_profile IS NOT NULL) ORDER BY l.elevation, l.id",
     )?;
-    let v = st.query_map([elev - STOREY, z], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
-    Ok(v)
+    let mut rows = st.query([elev - STOREY, z])?;
+    let mut out: Vec<(i64, f64)> = vec![];
+    while let Some(r) = rows.next()? {
+        let id: i64 = r.get(0)?;
+        if out.last().is_some_and(|l| l.0 == id) {
+            continue;
+        }
+        let top: Option<String> = r.get(4)?;
+        let height = match top.as_deref().and_then(crate::walls::parse_top_profile) {
+            Some(t) => t.iter().fold(0.0f64, |m, p| m.max(p.1)),
+            None => r.get(3)?,
+        };
+        if r.get::<_, f64>(2)? + height > z {
+            out.push((id, r.get(1)?));
+        }
+    }
+    Ok(out)
 }
 
 /// `load_walls` with leaning walls taken at `cut` above the level (a plan's cut height): axis
@@ -1557,5 +1574,20 @@ pub(crate) mod tests {
         assert_eq!(v.count(|p| matches!(p, ViewPrim::Grid { .. })), 2);
         assert_eq!(v, m.plan_view(&s).unwrap());
         assert!(m.plan_view(&spec(999, 1.0)).is_err());
+    }
+
+    #[test]
+    fn a_lower_level_is_read_only_when_a_profile_really_reaches_the_cut() {
+        let mut m = Model::open(":memory:").unwrap();
+        let ground = m.add_level("L1", 0.0).unwrap();
+        m.add_level("L2", 3.0).unwrap();
+        let t = m.add_wall_type("W", &[crate::LayerSpec { material: "Brick".into(), thickness: 0.3 }]).unwrap();
+        let w = crate::WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: ground, base_offset: 0.0, height: 6.0, wall_type: t, offset0: None };
+        let w = m.add_walls(&[w]).unwrap()[0];
+        // a gable far below the cut of the upper plan, though the stored height passes it
+        m.set_wall_top_profile(w, Some(&[(0.0, 1.0), (3.0, 2.0), (6.0, 1.0)])).unwrap();
+        assert!(super::levels_below_through(&m.db, 3.0, 4.2).unwrap().is_empty());
+        m.set_wall_top_profile(w, Some(&[(0.0, 1.0), (3.0, 5.0), (6.0, 1.0)])).unwrap();
+        assert_eq!(super::levels_below_through(&m.db, 3.0, 4.2).unwrap(), [(ground, 0.0)]);
     }
 }

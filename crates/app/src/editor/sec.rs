@@ -268,7 +268,8 @@ impl Editor {
                 if next {
                     let mut n = s.clone();
                     match d.grip {
-                        Grip::A => n.a = (p.x, p.y),
+                        // a stepped line that would turn back keeps its last good shape
+                        Grip::A => n = s.with_start((p.x, p.y)).unwrap_or_else(|| d.now.clone()),
                         Grip::B => n.b = (p.x, p.y),
                         Grip::Depth => {
                             let nn = look(s);
@@ -472,6 +473,22 @@ mod tests {
             // a stored name of another language is only another name
             assert_eq!(crate::with_test_locale(Lang::Fr, || e.next_section_name()), "Coupe 1");
         }
+    }
+
+    #[test]
+    fn dragging_the_first_end_of_a_stepped_section_leaves_its_jog_in_place() {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        e.tool.grid = 0.1;
+        e.tool.radius = 0.15;
+        let s = SectionSpec { kind: ViewKind::Section, name: "S".into(), a: (-1.0, 1.0), b: (7.0, 1.0), depth: 4.0, far_clip: false, steps: vec![(4.0, 2.0)] };
+        let id = e.add_view(&s).unwrap();
+        e.handle(Event::Press(v2(-1.0, 1.0)));
+        e.handle(Event::Move(v2(-3.0, 1.0)));
+        e.handle(Event::Release(v2(-3.0, 1.0)));
+        let now = e.view_spec(id).unwrap();
+        assert_eq!(now.a, (-3.0, 1.0));
+        assert!((now.steps[0].0 - 6.0).abs() < 1e-9 && now.steps[0].1 == 2.0, "the jog is at x = 3 still: {:?}", now.steps);
     }
 
     /// UX review G2: the second click adds the section and ends the tool; Space before it turns

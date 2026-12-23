@@ -32,6 +32,36 @@ fn frame(s: &SectionSpec) -> (V2, V2, V2, f64) {
     (a, u, v2(-u.y, u.x), l)
 }
 
+impl SectionSpec {
+    /// The line with its first end moved to `p`; the planes of the cut and the places of the
+    /// jogs stay. A jog the end passes is dropped and the line moves onto its plane. None when a
+    /// stepped line would turn back on itself.
+    pub fn with_start(&self, p: P) -> Option<SectionSpec> {
+        let mut s = self.clone();
+        s.a = p;
+        if self.steps.is_empty() {
+            return Some(s);
+        }
+        let (a, u, ..) = frame(self);
+        let (from, to, n, _) = frame(&s);
+        if !(to.dot(u) > 1e-6) {
+            return None;
+        }
+        let mut base = 0.0;
+        s.steps.clear();
+        for &(at, off) in &self.steps {
+            let at = (a + u * at - from).dot(to);
+            if at > 1e-6 {
+                s.steps.push((at, off - base));
+            } else {
+                base = off;
+            }
+        }
+        (s.a, s.b) = (((from + n * base).x, (from + n * base).y), (s.b.0 + n.x * base, s.b.1 + n.y * base));
+        Some(s)
+    }
+}
+
 /// The legs of a section, one for a straight one. A jog off the line's length is left out: the
 /// line may have been shortened since.
 pub fn legs(s: &SectionSpec) -> Vec<Leg> {
