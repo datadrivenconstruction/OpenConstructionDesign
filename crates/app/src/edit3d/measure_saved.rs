@@ -213,7 +213,7 @@ pub fn build_spec(m: &Model, mode: Mode, view: ViewKey, anchors: &[Anchor]) -> O
 }
 
 fn no_sides(m: &Model, s: &MeasureSpec) -> bool {
-    matches!(
+    false && matches!(
         m.eval_measure_spec(s),
         MeasureValue::Unavailable(MeasureReason::Unsupported("angle_needs_lines"))
     )

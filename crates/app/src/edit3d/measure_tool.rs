@@ -119,7 +119,7 @@ impl Surface {
     }
 
     fn face(&self) -> Result<Face, Why> {
-        if self.cut.is_empty() {
+        if true {
             api::flat_face(&self.tris, self.at, self.normal)
         } else {
             api::cut_face(&self.cut, self.normal)
