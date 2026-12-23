@@ -134,7 +134,7 @@ pub fn top_bar(ctx: &egui::Context, t: &Tokens, add: impl FnOnce(&mut egui::Ui))
 /// Properties: no narrower than `PROPS_MIN_W` (labels and numbers do not wrap); the user's width
 /// is stored by the egui panel and in settings (`Prefs::props_width`).
 pub const PROPS_MIN_W: f32 = 280.0;
-pub const PROPS_W: f32 = 300.0;
+pub const PROPS_W: f32 = 280.0;
 
 pub fn side_panel(
     ctx: &egui::Context,
@@ -330,8 +330,9 @@ fn cell_h<R>(
 fn key_col_w(avail: f32) -> f32 {
     use ddc_ui::theme::layout::{PROP_KEY_MAX, PROP_KEY_MIN};
     let room = avail - VAL_W - UNIT_W - 2.0 * GAP;
-    // the narrow panel of a small screen: the key gives way, or the values leave the window
-    let floor = if room >= PROP_KEY_MIN - 40.0 { room.min(PROP_KEY_MIN) } else { PROP_KEY_MIN };
+    // the narrow panel of a small screen: the key gives way, or the values leave the window;
+    // no width at all (nothing laid out yet) keeps the least key
+    let floor = if avail > 0.0 { PROP_KEY_MIN - 40.0 } else { PROP_KEY_MIN };
     room.clamp(floor, PROP_KEY_MAX)
 }
 
@@ -394,9 +395,15 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
         job.wrap = egui::text::TextWrapping::wrap_at_width(w);
         g = ui.fonts(|f| f.layout_job(job));
     }
+    // the narrow panel gives the key less than its least width: a label it cannot hold is not
+    // cut but takes the whole row, above its value
+    let full = g.elided && w < ddc_ui::theme::layout::PROP_KEY_MIN;
+    if full {
+        g = key_galley(ui, k, w + GAP + WIDGET_W, c);
+    }
     // a label that needs more than one line takes a row of its own; its field goes on the
     // row below, so the field's line never sits beside the middle of a text block
-    let own_row = g.rows.len() > 1;
+    let own_row = full || g.rows.len() > 1;
     let h = row_h(ui).max(g.size().y);
     let resp = cell_h(
         ui,
@@ -1551,6 +1558,18 @@ mod tests {
         });
     }
 
+    /// [`with_ui`] drawn twice: a new grid's first pass only sizes it and top-aligns its cells.
+    fn with_shown_ui(mut f: impl FnMut(&mut egui::Ui)) {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        ctx.set_style(ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact).style());
+        for _ in 0..2 {
+            let _ = ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, &mut f);
+            });
+        }
+    }
+
     fn with_ui(f: impl FnOnce(&mut egui::Ui)) {
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
@@ -1634,10 +1653,12 @@ mod tests {
     /// unit go on the row below, at the field column, never beside the label's text block.
     #[test]
     fn wrapped_label_takes_its_own_row_and_the_field_goes_below() {
-        with_ui(|ui| {
-            let curve = crate::tr_lang(true, "render_pro.curve", &[]);
-            let long = format!("{curve} {curve}");
-            let short = "x";
+        // asserted after the last pass: the first one only sizes the grid
+        let curve = crate::tr_lang(true, "render_pro.curve", &[]);
+        let long = format!("{curve} {curve}");
+        let short = "x";
+        let mut seen = None;
+        with_shown_ui(|ui| {
             ui.ctx().data_mut(|d| d.remove::<Vec<KeyRow>>(key_log_id()));
             let mut a = 1.0;
             let mut b = 2.0;
@@ -1648,16 +1669,18 @@ mod tests {
                 });
             });
             let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
-            let (_, lr, rows, _) = log.iter().find(|r| r.0 == long).cloned().expect("long label drawn");
-            assert!(rows > 1, "the test label must wrap at {}", key_col_w(0.0));
-            let field = probed(ui.ctx(), &long).expect("field drawn");
-            assert!(field.top() >= lr.bottom() - 0.5, "field {field:?} beside its label {lr:?}");
-            assert!(field.left() > lr.left(), "field {field:?} left of the field column");
-            let (_, sr, _, _) = log.iter().find(|r| r.0 == short).cloned().expect("short label drawn");
-            let next = probed(ui.ctx(), short).expect("next field drawn");
-            assert!(sr.top() >= field.bottom() - 0.5, "next row overlaps the field");
-            assert!((sr.center().y - next.center().y).abs() <= 1.0, "a short label stays on its field's line");
+            seen = Some((log, probed(ui.ctx(), &long), probed(ui.ctx(), short)));
         });
+        let (log, field, next) = seen.expect("drawn");
+        let (_, lr, rows, _) = log.iter().find(|r| r.0 == long).cloned().expect("long label drawn");
+        assert!(rows > 1, "the test label must wrap at {}", key_col_w(0.0));
+        let field = field.expect("field drawn");
+        assert!(field.top() >= lr.bottom() - 0.5, "field {field:?} beside its label {lr:?}");
+        assert!(field.left() > lr.left(), "field {field:?} left of the field column");
+        let (_, sr, _, _) = log.iter().find(|r| r.0 == short).cloned().expect("short label drawn");
+        let next = next.expect("next field drawn");
+        assert!(sr.top() >= field.bottom() - 0.5, "next row overlaps the field");
+        assert!((sr.center().y - next.center().y).abs() <= 1.0, "a short label stays on its field's line: {sr:?} {next:?}");
     }
 
     /// In the 240 pt panel of a small screen the key, value and unit still fit side by side.
@@ -1668,6 +1691,26 @@ mod tests {
         let k = key_col_w(avail);
         assert!(k + GAP + WIDGET_W <= avail && k >= PROP_KEY_MIN - 40.0, "{k} in {avail}");
         assert_eq!(key_col_w(0.0), PROP_KEY_MIN);
+    }
+
+    /// The panel of a small screen leaves the key too little room: the label stays whole on a row
+    /// of its own and its field goes below.
+    #[test]
+    fn a_narrow_panel_shows_a_long_label_whole_above_its_field() {
+        with_ui(|ui| {
+            let k = crate::tr_lang(false, "view_range.depth", &[]);
+            ui.ctx().data_mut(|d| d.remove::<Vec<KeyRow>>(key_log_id()));
+            let mut v = 1.0;
+            let narrow = ddc_ui::theme::layout::PROP_KEY_MIN - 40.0;
+            props_at(ui, "narrow_test", narrow, |ui| {
+                kv_field(ui, egui::Id::new("narrow"), &k, &mut v, NumKind::Plain { decimals: 1, step: 1.0 }, 0.0, 10.0, "m");
+            });
+            let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
+            let (_, label, rows, elided) = log.iter().find(|r| r.0 == k).cloned().expect("label drawn");
+            assert!(!elided && rows == 1, "elided {elided}, rows {rows}");
+            let field = probed(ui.ctx(), &k).expect("field drawn");
+            assert!(field.top() >= label.bottom() - 0.5, "field {field:?} beside {label:?}");
+        });
     }
 
     /// A label wider than the column is elided on one line; `key` then offers the full text.

@@ -709,7 +709,8 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
         .map(|(t, s)| hint_key(&t, &s))
         .map(|k| (c.t(&k), k))
         .filter(|(txt, k)| txt != k)
-        .map(|(txt, _)| txt);
+        .map(|(txt, _)| txt)
+        .or_else(|| (a.view3d && a.view.nav.hint_waits).then(|| c.t(crate::nav_scheme::hint_key())));
     let echo = if !ed.wall_draft().input.is_empty() {
         c.tf("status.input", &[("v", &ed.wall_draft().input)])
     } else {
