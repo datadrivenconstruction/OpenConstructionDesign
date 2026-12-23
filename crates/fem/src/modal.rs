@@ -133,6 +133,9 @@ fn sturm_check(asm: &crate::solve::Asm, mass: &Mass, lam: &[f64], p: usize) -> R
 struct Mass {
     diag: Vec<f64>,
     blocks: Vec<([usize; 12], M12)>,
+    /// Sum over the members, and over the loads of each mass case.
+    members: f64,
+    cases: Vec<f64>,
 }
 
 impl Mass {
