@@ -707,7 +707,7 @@ pub struct PanelUi {
     pub deliver: Option<crate::deliver::Outputs>,
     pub deliver_seen: Option<crate::deliver::Outputs>,
     /// The existing files the person ticked on the card to be replaced.
-    pub replace: crate::deliver::Replace,
+    pub replace: crate::deliver::Ticks,
     /// Files attached to the chat and the requirements card.
     pub attach: attach_ui::AttachState,
     /// Session id and attachment signature last pushed to the session.
@@ -1632,6 +1632,9 @@ impl PanelUi {
     /// The Apply of card revision `rev`, its write on a worker if `away`.
     fn apply_now(&mut self, app: &mut EditorApp, rev: u64, away: bool) {
         let plan = with_session(|s| s.as_ref().and_then(|u| u.plan().cloned()));
+        if crate::deliver::ui::holds_apply(app, plan.as_ref().and_then(|p| p.deliver).and(self.deliver)) {
+            return;
+        }
         let before_seq = app.ed.model.op_top().unwrap_or(0);
         let begun = with_session(|s| s.as_mut().map(|u| u.apply_rev_begin(&mut app.ed, rev)));
         let job = match begun {
@@ -1684,7 +1687,8 @@ impl PanelUi {
                 // the files of a delivery card follow the Apply, as the person ticked them
                 let files = plan.as_ref().and_then(|p| p.deliver).and(self.deliver.take());
                 self.deliver_seen = None;
-                let replace = std::mem::take(&mut self.replace);
+                let target = crate::deliver::Target::default_for(&app.ed);
+                let replace = *std::mem::take(&mut self.replace).at(&target);
                 if let Some(o) = files.filter(crate::deliver::Outputs::any) {
                     crate::deliver::ui::after_apply(app, o, replace);
                 }
@@ -1964,6 +1968,9 @@ impl PanelUi {
                 self.cursor = None;
                 self.expanded.clear();
                 self.values.clear();
+                self.deliver = None;
+                self.deliver_seen = None;
+                self.replace = Default::default();
                 self.error = None;
                 self.log.push(Entry::Note("ai.plan.rejected"));
                 self.chat_dirty = true;
@@ -2448,6 +2455,9 @@ impl PanelUi {
             }
             Action::FoundView(cmd) => self.view(app, &cmd),
             Action::ApplyAgentDraft { actor, rev, files } => {
+                if crate::deliver::ui::holds_apply(app, files.map(|f| f.0)) {
+                    return;
+                }
                 let touched = with_session(|s| {
                     s.as_ref().and_then(|u| u.agent_draft(&actor)).map(|d| after_check::touched(&d.plan))
                 })
@@ -3716,6 +3726,16 @@ mod tests {
         option(&a);
         assert!(c.sync_ed(&a.ed), "a new option moves the editor key");
         assert_eq!((c.loads, c.rows.len()), (2, 2));
+    }
+
+    #[test]
+    fn a_rejected_card_leaves_no_replace_tick() {
+        let mut a = app();
+        let mut st = PanelUi::default();
+        let target = crate::deliver::Target::default_for(&a.ed);
+        st.replace.at(&target).pdf = true;
+        st.run(&mut a, Action::Reject);
+        assert!(!st.replace.at(&target).pdf);
     }
 
     #[test]

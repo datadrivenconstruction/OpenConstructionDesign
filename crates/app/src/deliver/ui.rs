@@ -170,6 +170,18 @@ pub(crate) fn running() -> bool {
     with(|s| s.run.as_ref().is_some_and(|r| !r.finished()))
 }
 
+/// Before an Apply that writes files: while a run is going nothing is applied, and the person
+/// is told.
+pub(crate) fn holds_apply(app: &mut EditorApp, files: Option<Outputs>) -> bool {
+    if !files.is_some_and(|o| o.any()) || !running() {
+        return false;
+    }
+    let ru = app.sh.cat.lang == Lang::Ru;
+    let text = crate::tr_lang(ru, "deliver.busy_apply", &[]);
+    app.sh.toasts.push_cmd(Level::Warning, text, crate::tr_lang(ru, "deliver.toast.show", &[]), CMD);
+    true
+}
+
 pub fn unseen_run() -> Option<crate::jobs::JobView> {
     with(|s| s.run.as_ref().filter(|r| !s.shown && !r.finished()).map(Run::as_job))
 }
