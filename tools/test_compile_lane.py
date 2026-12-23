@@ -49,6 +49,13 @@ class Lane(unittest.TestCase):
         self.assertEqual(sum(c[0] == "cargo" for c in fake.calls), 2 * len(compile_lane.CHECKS))
         self.assertIn(["git", "merge", "--abort"], fake.calls)
 
+    def test_a_collision_in_the_readme_alone_is_settled(self):
+        for unmerged, red in (("README.md\n", 0), ("README.md\ncrates/a.rs\n", 1)):
+            fake = Fake(conflicts=("a",))
+            run = lambda cmd: (0, unmerged) if "--diff-filter=U" in cmd else fake(cmd)
+            with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}):
+                self.assertEqual(compile_lane.main(["m", "a"], run=run, out=lambda _: None), red, unmerged)
+
     def test_all_green(self):
         self.assertEqual(lane("a", "b")[0], 0)
 

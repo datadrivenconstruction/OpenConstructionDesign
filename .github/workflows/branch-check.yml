@@ -150,6 +150,12 @@ jobs:
           OS: ${{ inputs.os || 'auto' }}
         run: |
           git config user.name check && git config user.email check@local
+          # a branch that only collides with the README of main takes that one; any other conflict stays red
+          merge_main() {
+            git merge --no-edit -q "$main_sha" && return 0
+            [ "$(git diff --name-only --diff-filter=U)" = README.md ] || { git merge --abort || true; return 1; }
+            git checkout -q --theirs README.md && git add README.md && git commit -q --no-edit
+          }
           main_sha=$(git rev-parse origin/main); echo "main_sha=$main_sha" >> "$GITHUB_OUTPUT"
           read -r -a bs <<< "$BRANCHES"; read -r -a ws <<< "$WITHOUT"
           [ ${#ws[@]} -le ${#bs[@]} ] || { echo "::error::more without refs than branches"; exit 1; }
@@ -159,9 +165,9 @@ jobs:
             w="${ws[$((i-1))]:--}"
             ref=$(git rev-parse -q --verify "origin/$b^{commit}" || git rev-parse -q --verify "$b^{commit}") || { echo "::error::no such ref: $b"; exit 1; }
             git checkout -q -f --detach "$ref"
-            if git merge --no-edit -q "$main_sha"; then
+            if merge_main; then
               pk=$(git diff --name-only "$main_sha" HEAD | sed -n 's#^crates/\([^/]*\)/.*#ddc-\1#p' | sort -u | tr '\n' ' ')
-            else git merge --abort || true; pk=""; fi
+            else pk=""; fi
             [ -z "$CRATES" ] || pk="$CRATES"
             [ "$GATE" != true ] || pk="ddc-ui ddc-ai"
             pk=$(echo $pk)
@@ -216,7 +222,13 @@ jobs:
         run: |
           git config user.name check && git config user.email check@local
           echo "branch_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-          git merge --no-edit -q "$main_sha" || { echo "conflict with main" > conflict.txt; git merge --abort; exit 1; }
+          # a branch that only collides with the README of main takes that one; any other conflict stays red
+          merge_main() {
+            git merge --no-edit -q "$main_sha" && return 0
+            [ "$(git diff --name-only --diff-filter=U)" = README.md ] || { git merge --abort || true; return 1; }
+            git checkout -q --theirs README.md && git add README.md && git commit -q --no-edit
+          }
+          merge_main || { echo "conflict with main" > conflict.txt; exit 1; }
       - uses: actions/setup-python@v5
         id: python
         with:
