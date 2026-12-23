@@ -48,6 +48,7 @@ impl View {
                     let clip = Rect::from_min_max(pos2(dx, 0.0), pos2(dx + 600.0, 600.0));
                     let shifted = |p: V3| project(p).map(|(q, z)| (pos2(q.x + dx, q.y), z));
                     jp.handle_if(pick, ui, egui::Id::new("t"), clip, &shifted, Units::Metric);
+                    jp.esc(ui);
                 }
             });
         });
@@ -303,4 +304,91 @@ fn play_ends_when_its_sliders_are_gone() {
     assert!(jp.playing(), "one frame behind is the order of panels and view");
     let _ = ctx.run(Default::default(), |c| jp.settle(c.cumulative_pass_nr()));
     assert!(!jp.playing());
+}
+
+/// Presses the knob in the second pane and pulls it to `degrees`, the button still down.
+fn pull_in_second_pane(v: &mut View, degrees: f64) {
+    let dx = egui::vec2(600.0, 0.0);
+    let knob = v.at(v.degrees()) + dx;
+    v.button(knob, true);
+    let mut d = v.degrees();
+    while d < degrees {
+        d = (d + 15.0f64).min(degrees);
+        let to = v.at(d) + dx;
+        v.frame(vec![Event::PointerMoved(to)]);
+        v.frame(vec![]);
+    }
+}
+
+#[test]
+fn a_pull_whose_pane_closed_is_dropped() {
+    let mut v = View::with(2);
+    pull_in_second_pane(&mut v, 45.0);
+    assert!(v.jp.active.is_some());
+    v.panes = 1;
+    for _ in 0..3 {
+        v.frame(vec![]);
+    }
+    assert!(v.jp.active.is_none());
+}
+
+#[test]
+fn esc_in_a_pull_returns_to_where_it_started_from_any_pane() {
+    let mut v = View::with(2);
+    v.jp.hold(1.0 / 3.0).unwrap();
+    v.frame(vec![]);
+    pull_in_second_pane(&mut v, 60.0);
+    assert!((v.degrees() - 60.0).abs() < 1e-6, "{}", v.degrees());
+    // without the focus the first pane is free to hear Esc before the owner does
+    v.ctx.memory_mut(|m| {
+        if let Some(id) = m.focused() {
+            m.surrender_focus(id);
+        }
+    });
+    v.key(Key::Escape);
+    assert!((v.degrees() - 30.0).abs() < 1e-6, "{}", v.degrees());
+}
+
+#[test]
+fn knob_and_body_end_at_the_edge_of_their_pane() {
+    let mut v = View::new();
+    v.jp.hold(0.5).unwrap();
+    v.frame(vec![]);
+    let hit = v.jp.knobs[0].1;
+    v.jp.knobs[0].0.max.x = hit.center().x;
+    assert!(v.jp.over(hit.center() - egui::vec2(5.0, 0.0)));
+    assert!(!v.jp.over(hit.center() + egui::vec2(5.0, 0.0)));
+    let face = v.jp.bodies[0].1.iter().map(|f| f.0).find(|t| Rect::from_points(t).area() > 400.0).unwrap();
+    let centre = pos2((face[0].x + face[1].x + face[2].x) / 3.0, (face[0].y + face[1].y + face[2].y) / 3.0);
+    assert!(v.jp.over_body(centre));
+    v.jp.bodies[0].0.max.x = centre.x - 1.0;
+    assert!(!v.jp.over_body(centre));
+}
+
+#[test]
+fn a_face_wider_than_the_pane_is_still_on_the_part() {
+    let mut v = View::new();
+    v.jp.hold(0.5).unwrap();
+    // a pane inside the leaf, which stands at 45 degrees: no corner of a face falls in it
+    let (s, c) = 45f64.to_radians().sin_cos();
+    let centre = project(v3(0.45 * c - 0.02 * s, 0.45 * s + 0.02 * c, 0.0)).unwrap().0;
+    let clip = Rect::from_center_size(centre, egui::vec2(4.0, 4.0));
+    v.jp.bodies.clear();
+    let jp = &mut v.jp;
+    let _ = v.ctx.run(Default::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| jp.handle(ui, egui::Id::new("t"), clip, &project, Units::Metric));
+    });
+    assert!(v.jp.over_body(centre));
+}
+
+#[test]
+fn what_is_in_front_of_the_moved_part_stays_pickable() {
+    let mut v = View::new();
+    v.jp.hold(0.5).unwrap();
+    v.frame(vec![]);
+    let face = v.jp.bodies[0].1.iter().map(|f| f.0).find(|t| Rect::from_points(t).area() > 400.0).unwrap();
+    let centre = pos2((face[0].x + face[1].x + face[2].x) / 3.0, (face[0].y + face[1].y + face[2].y) / 3.0);
+    // seen from above: the top of the leaf is 2.1 m up, depth -2.1
+    assert!(!v.jp.hides(centre, -3.0), "above the door");
+    assert!(v.jp.hides(centre, 0.0), "the floor under it");
 }

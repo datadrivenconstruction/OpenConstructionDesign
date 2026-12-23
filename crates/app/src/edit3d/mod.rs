@@ -975,9 +975,9 @@ impl Edit3d {
         };
         let old = bodies.out_of_date(ed, scene);
         ray_hits.retain(|h| !old.contains(&h.body));
-        // on a part shown moved, nothing behind it is hovered or picked
-        if pointer.is_some_and(|p| ed.joint_view.over_body(p)) {
-            ray_hits.clear();
+        // behind a part shown moved nothing is hovered or picked; what is in front of it is
+        if let (Some(p), Some(look)) = (pointer, view.ray_at(rect.center())) {
+            ray_hits.retain(|h| !ed.joint_view.hides(p, h.point.dot(look.dir)));
         }
         // hover, Tab and click share one list: the status bar filter and pins apply to all
         let hits = match &self.drag {
@@ -1113,7 +1113,7 @@ impl Edit3d {
 
         // ---- grips ----
         // a press on a dimension arrow is not a press on the model
-        let mut over_handle = pointer.is_some_and(|p| self.comp_dims.dims.over(p) || ed.joint_view.over(p) || ed.joint_view.over_body(p));
+        let mut over_handle = pointer.is_some_and(|p| self.comp_dims.dims.over(p) || ed.joint_view.over(p) || ed.joint_view.over_body(p) && hits.is_empty());
         let gs = if self.tool == Tool::Select {
             self.grips(ed)
         } else {

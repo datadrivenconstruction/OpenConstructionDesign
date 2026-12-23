@@ -157,9 +157,7 @@ pub fn show(ui: &mut egui::Ui, view: &Viewport, scene: &Scene, ed: &mut Editor, 
         at.y = r.bottom() + 8.0;
     }
     jp.handle_if(pick, ui, ui.id().with("joint_view"), rect, &project, ed.tool.units);
-    if jp.changed() && !ui.ctx().wants_keyboard_input() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
-        jp.reset();
-    }
+    jp.esc(ui);
     ed.joint_view = jp;
 }
 

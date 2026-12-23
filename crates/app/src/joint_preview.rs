@@ -55,9 +55,11 @@ pub struct JointPreview {
     active: Option<Grab>,
     // several 3D panes show one preview: each pane owns only what it wrote, keyed by its corner
     pane: Pos2,
+    pass: u64,
     drag_pane: Option<Pos2>,
-    knobs: Vec<(Pos2, Rect, u64)>,
-    bodies: Vec<(Pos2, Vec<[Pos2; 3]>, u64)>,
+    drag_pass: u64,
+    knobs: Vec<(Rect, Rect, u64)>,
+    bodies: Vec<(Rect, Vec<([Pos2; 3], [f32; 3])>, u64)>,
     focused: Option<(Pos2, u64)>,
     ctx: Option<egui::Context>,
     /// Frame the sliders were last drawn in.
@@ -153,6 +155,7 @@ impl JointPreview {
 
     /// Ends Play when its sliders are no longer drawn: a closed section or panel.
     pub fn settle(&mut self, pass: u64) {
+        self.drop_orphan(pass);
         if pass > self.rows_pass + 1 {
             self.play = None;
         }
@@ -235,18 +238,45 @@ impl JointPreview {
     }
 
     pub fn over(&self, p: Pos2) -> bool {
-        self.active.is_some() || self.knobs.iter().any(|k| self.fresh(k.2) && k.1.contains(p))
+        self.active.is_some() || self.knobs.iter().any(|k| self.fresh(k.2) && k.0.contains(p) && k.1.contains(p))
     }
 
     /// Whether `p` is on the part where it is shown moved: the scene does not hold it there.
     pub fn over_body(&self, p: Pos2) -> bool {
+        self.body_depth(p).is_some()
+    }
+
+    /// Whether something at `depth` under `p` lies behind the moved part.
+    pub fn hides(&self, p: Pos2, depth: f32) -> bool {
+        self.body_depth(p).is_some_and(|near| depth >= near)
+    }
+
+    /// Depth of the nearest face of the moved part under `p`, as its projection counts depth.
+    fn body_depth(&self, p: Pos2) -> Option<f32> {
         let side = |a: Pos2, b: Pos2| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
-        self.bodies.iter().filter(|b| self.fresh(b.2)).any(|b| {
-            b.1.iter().any(|t| {
-                let s = [side(t[0], t[1]), side(t[1], t[2]), side(t[2], t[0])];
-                (s.iter().all(|v| *v >= 0.0) || s.iter().all(|v| *v <= 0.0)) && s.iter().any(|v| v.abs() > 1e-3)
+        let faces = self.bodies.iter().filter(|b| self.fresh(b.2) && b.0.contains(p)).flat_map(|b| &b.1);
+        faces
+            .filter_map(|(t, z)| {
+                let s = [side(t[1], t[2]), side(t[2], t[0]), side(t[0], t[1])];
+                let all = s[0] + s[1] + s[2];
+                let inside = s.iter().all(|v| *v >= 0.0) || s.iter().all(|v| *v <= 0.0);
+                (inside && all.abs() > 1e-3).then(|| (s[0] * z[0] + s[1] * z[1] + s[2] * z[2]) / all)
             })
-        })
+            .min_by(f32::total_cmp)
+    }
+
+    /// Drops a pull whose pane was not drawn in the last frame: closed or moved.
+    fn drop_orphan(&mut self, pass: u64) {
+        if pass > self.drag_pass + 1 {
+            self.active = None;
+        }
+    }
+
+    /// Esc over a view puts the saved position back; a pull keeps Esc for itself.
+    pub fn esc(&mut self, ui: &egui::Ui) {
+        if self.changed() && self.active.is_none() && !ui.ctx().wants_keyboard_input() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            self.reset();
+        }
     }
 
     fn moved(&self) -> Vec<usize> {
@@ -445,8 +475,8 @@ impl JointPreview {
             return self.handle(ui, id, clip, project, units);
         }
         let pane = clip.min;
-        self.knobs.retain(|k| k.0 != pane);
-        self.bodies.retain(|b| b.0 != pane);
+        self.knobs.retain(|k| k.0.min != pane);
+        self.bodies.retain(|b| b.0.min != pane);
         self.focused = self.focused.filter(|f| f.0 != pane);
         if self.drag_pane == Some(pane) {
             self.active = None;
@@ -458,15 +488,21 @@ impl JointPreview {
         self.ctx = Some(ui.ctx().clone());
         let (pane, pass) = (clip.min, ui.ctx().cumulative_pass_nr());
         self.pane = pane;
-        self.knobs.retain(|k| k.0 != pane && pass <= k.2 + 1);
-        self.bodies.retain(|b| b.0 != pane && pass <= b.2 + 1);
+        self.drop_orphan(pass);
+        if self.drag_pane == Some(pane) {
+            self.drag_pass = pass;
+        }
+        self.pass = pass;
+        self.knobs.retain(|k| k.0.min != pane && pass <= k.2 + 1);
+        self.bodies.retain(|b| b.0.min != pane && pass <= b.2 + 1);
         self.focused = self.focused.filter(|f| f.0 != pane);
         if let Some((b, _)) = &self.posed {
             let tris = b.mesh.triangles.iter().filter_map(|t| {
                 let [a, b, c] = t.map(|i| project(b.mesh.positions[i as usize]));
-                Some([a?.0, b?.0, c?.0])
+                let (a, b, c) = (a?, b?, c?);
+                Some(([a.0, b.0, c.0], [a.1, b.1, c.1]))
             });
-            self.bodies.push((pane, tris.filter(|t| t.iter().any(|q| clip.contains(*q))).collect(), pass));
+            self.bodies.push((clip, tris.filter(|t| clip.intersects(Rect::from_points(&t.0))).collect(), pass));
         }
         // a pull in another pane is that pane's to move and to end
         let foreign = self.active.is_some() && self.drag_pane != Some(pane);
@@ -482,7 +518,7 @@ impl JointPreview {
         if !clip.intersects(hit) && self.active.is_none() {
             return;
         }
-        self.knobs.push((pane, hit, pass));
+        self.knobs.push((clip, hit, pass));
         let resp = ui.interact(hit, id.with(("joint", &name, pane.x as i32, pane.y as i32)), Sense::click_and_drag());
         let resp = resp.on_hover_text(crate::tr("fe.joint.tip", &[]));
         let shown = position_text(kind, value, units);
@@ -545,6 +581,7 @@ impl grip::Host for JointPreview {
     fn started(&mut self) {
         self.play = None;
         self.drag_pane = Some(self.pane);
+        self.drag_pass = self.pass;
     }
 
     fn set(&mut self, index: usize, raw: f64) {

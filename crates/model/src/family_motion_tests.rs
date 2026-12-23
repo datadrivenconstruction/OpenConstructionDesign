@@ -249,8 +249,9 @@ fn contacts_of_a_part_are_known_only_until_the_model_changes() {
     w.run_check(None, &|_, _| true);
     let found = w.m.swing_contacts(a).unwrap().unwrap();
     assert!(found.whole);
-    let (joint, rest, key, at) = found.ways.first().unwrap();
+    let (joint, rest, key, at, end) = found.ways.first().unwrap();
     assert_eq!((joint.as_str(), *rest, key.1), ("Swing", 0.0, rod));
+    assert!((end.to_degrees() - 90.0).abs() < 1e-6, "{}", end.to_degrees());
     assert!((55.0..=66.0).contains(&at.to_degrees()), "{}", at.to_degrees());
     w.rod(5.0, 5.0);
     assert_eq!(w.m.swing_contacts(a).unwrap(), None);

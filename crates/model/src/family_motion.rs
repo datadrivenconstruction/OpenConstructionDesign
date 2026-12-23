@@ -108,7 +108,8 @@ pub struct SwingBlocked {
 pub struct SwingContacts {
     /// Every way was followed: where nothing is listed, nothing was met.
     pub whole: bool,
-    /// Joint, drawn position, element met and the position where it is first met.
+    /// Joint, drawn position, element met, the position where it is first met and the limit of
+    /// the way it was met on.
     pub ways: Vec<(String, f64, ElKey, f64, f64)>,
 }
 
