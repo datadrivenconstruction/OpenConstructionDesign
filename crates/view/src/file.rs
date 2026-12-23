@@ -46,7 +46,7 @@ fn part_of(scene: Scene, stamp: u64, held: Held) -> Part {
         add(m.element, b);
     }
     for g in &scene.instanced {
-        for i in &g.inst {
+        for i in g.inst.iter() {
             add(i.element, &g.world_bounds(i));
         }
     }
