@@ -139,7 +139,9 @@ pub(crate) fn split(db: &Connection, table: &str, old: i64, new: i64, t: f64, le
         let (left, right) = match kind.as_str() {
             "line" if len > 0.0 => cut_line(&value, t, len),
             "point" if len > 0.0 => cut_point(&value, t),
-            _ => (Some(value.clone()), Some(value)),
+            // uniform over the element: each part keeps it as it was
+            "area" | "temp" => (Some(value.clone()), Some(value)),
+            other => return Err(Error::Invalid(format!("load {id} ({other}) cannot be shared between two parts"))),
         };
         // the new rows first, so that no id of a deleted row is used again
         if let Some(v) = &right {
@@ -438,6 +440,14 @@ mod tests {
         assert_eq!(points.len(), 1);
         assert_eq!(points[0].target, format!("m:beam:{new}"));
         assert_eq!(points[0].value["x"].as_f64(), Some(2.0));
+        // moment about the old start: the new part begins 2 m along
+        assert_eq!(points[0].value["f"].as_f64().unwrap() * (2.0 + 2.0), 5000.0 * 4.0);
+        // at the cut it stays on one part
+        m.undo().unwrap();
+        m.split_line("beam", beam, (4.0, 10.0)).unwrap();
+        let points: Vec<Load> = m.loads(None).unwrap().into_iter().filter(|l| l.kind == "point").collect();
+        assert_eq!(points.len(), 1);
+        assert_eq!((points[0].target.clone(), points[0].value["x"].as_f64()), (format!("m:beam:{beam}"), Some(4.0)));
     }
 
     #[test]
