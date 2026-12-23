@@ -80,6 +80,8 @@ fn modal_tool_answers_periods_ratios_sturm_and_shows_the_asked_mode() {
         assert!((sum - cum).abs() < 1e-3, "{d}: cumulative {cum} is the sum {sum}");
     }
     assert!(v["sturm_ok"].is_boolean() && v["sturm"]["found"].is_u64(), "{v}");
+    assert!(v["result_notes"].as_str().is_some_and(|s| s.contains("In the mass: own weight")), "{v}");
+    assert!(v["run_status"].is_string(), "{v}");
     assert!(!v["check"].as_str().unwrap_or("").is_empty(), "the review note: {v}");
     assert_eq!(v["shown_mode"], json!(2));
     assert_eq!(shown(&sent), vec![1], "the open project shows mode 2 (index 1)");
@@ -104,7 +106,7 @@ fn modal_tool_refuses_a_frame_without_supports_in_plain_words() {
     let e = v.expect_err("a floating frame");
     assert!(e.contains("not supported or is unstable"), "{e}");
     assert!(shown(&sent).is_empty());
-    assert_eq!(super::super::modal_tool::refusal_text("modal.err.no_mass"), "the model has no mass: give the materials a density or add permanent loads");
+    assert_eq!(super::super::modal_tool::refusal_text("modal.err.no_mass"), "the model has no mass: give the materials a density");
 }
 
 #[test]
