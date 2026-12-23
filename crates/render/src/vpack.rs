@@ -843,11 +843,30 @@ impl StreamGpu {
         }
         pass.set_index_buffer(self.index.slice(..), self.format);
         for (s, table) in self.segs.iter().zip(&self.tables) {
-            pass.set_bind_group(3, &table.page.group, &[table.first * SLOT as u32]);
-            pass.set_vertex_buffer(0, self.verts.slice(u64::from(s.base) * GPU_VERTEX_BYTES..));
+            self.bind(pass, s, table);
             pass.draw_indexed(s.first..s.first + s.count, 0, inst.clone());
         }
         self.segs.len() as u32
+    }
+
+    /// The table and the vertices of one segment: the shader counts vertices from its start.
+    fn bind(&self, pass: &mut wgpu::RenderPass<'_>, s: &Seg, table: &Slot) {
+        pass.set_bind_group(3, &table.page.group, &[table.first * SLOT as u32]);
+        pass.set_vertex_buffer(0, self.verts.slice(u64::from(s.base) * GPU_VERTEX_BYTES..));
+    }
+
+    /// `bind` for the `k`th of the segments `indirect` lists.
+    pub(crate) fn bind_segment(&self, pass: &mut wgpu::RenderPass<'_>, k: usize) {
+        if let Some((s, table)) = self.segs.iter().zip(&self.tables).filter(|(s, _)| s.count > 0).nth(k) {
+            self.bind(pass, s, table);
+        }
+    }
+
+    /// Segments for indirect draws: (index count, first index, base vertex), the base being zero
+    /// because `bind_segment` starts the vertex buffer at the segment.
+    pub(crate) fn indirect(&self) -> (&wgpu::Buffer, wgpu::IndexFormat, Vec<(u32, u32, u32)>) {
+        let segs = self.segs.iter().filter(|s| s.count > 0).map(|s| (s.count, s.first, 0)).collect();
+        (&self.index, self.format, segs)
     }
 }
 

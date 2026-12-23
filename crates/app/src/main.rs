@@ -524,6 +524,7 @@ fn main() -> Result<(), String> {
             guarded: guard.is_some(),
         };
         let lost2 = gfx::LostFlag::default();
+        gfx::keep_present_path(gfx::present_path_only(a.safe, rung, resets));
         // the first project's default names follow the language the window will open in
         ddc_app::set_ui_lang(ddc_app::prefs::Prefs::load().startup_lang(
             &std::env::args().collect::<Vec<_>>(),

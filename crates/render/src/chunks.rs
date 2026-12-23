@@ -9,6 +9,8 @@
 //! (`perf`, `chunk_build`).
 
 #[cfg(feature = "gpu")]
+use crate::gpu_cull::{self, GpuCull, GroupIn, List};
+#[cfg(feature = "gpu")]
 use crate::chunk_build::{
     build_meshes, build_proto, item_element, Built, Done, Job, MeshItem, ProtoJob, Workers,
 };
@@ -889,6 +891,10 @@ struct Proto {
     cat: u8,
     /// Compression shared by all levels: the chunk's rows are the same for any level.
     deq: Deq,
+    /// Box of all levels in mesh space (raw rows) and in compressed space (uploaded rows,
+    /// padded by a step for rounding); empty when there is nothing to cull by.
+    local: Aabb,
+    qbox: Aabb,
     keys: Vec<u64>,
     gpu: Vec<Option<Arc<ProtoLevel>>>,
     job: Vec<bool>,
@@ -924,8 +930,20 @@ impl Proto {
         levels
             .iter()
             .for_each(|m| all.union(&crate::scene::mesh_box(m)));
+        let deq = Deq::of(&all);
+        let finite = !all.is_empty() && all.min.is_finite() && all.max.is_finite();
+        let qbox = if finite {
+            Aabb {
+                min: (all.min - deq.o) / deq.s - Vec3::ONE,
+                max: (all.max - deq.o) / deq.s + Vec3::ONE,
+            }
+        } else {
+            Aabb::EMPTY
+        };
         Self {
-            deq: Deq::of(&all),
+            deq,
+            local: if finite { all } else { Aabb::EMPTY },
+            qbox,
             gpu: vec![None; levels.len()],
             job: vec![false; levels.len()],
             evicted: vec![false; levels.len()],
@@ -1234,6 +1252,47 @@ struct Draw {
     edges: bool,
     prepass: bool,
     dist: f32,
+    placed: Placed,
+}
+
+#[cfg(feature = "gpu")]
+/// How the placements of a drawn group are culled in this frame.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Placed {
+    /// All rows (meshes of their own, glass, culling off).
+    All,
+    /// Early and late lists of the GPU culling.
+    Gpu,
+    /// This many compacted rows from the CPU frustum test.
+    Cpu(u32),
+}
+
+#[cfg(feature = "gpu")]
+/// Memory-budget key of the culling buffers of chunk `key` (invertible, apart from chunk keys).
+fn cull_key(key: u64) -> u64 {
+    key.rotate_left(17) ^ 0xC011_C011_C011_C011
+}
+
+#[cfg(feature = "gpu")]
+fn cull_chunk(k: u64) -> u64 {
+    (k ^ 0xC011_C011_C011_C011).rotate_right(17)
+}
+
+#[cfg(feature = "gpu")]
+/// Memory-budget key of the depth pyramids.
+const PYRAMID_KEY: u64 = 0xC011_0000_0000_0001;
+
+#[cfg(feature = "gpu")]
+/// Groups with fewer placements are drawn whole on the CPU path: the test would cost more than it saves.
+const CPU_CULL_MIN: usize = 8;
+
+#[cfg(feature = "gpu")]
+struct CpuRows {
+    buf: wgpu::Buffer,
+    n: u32,
+    stamp: u64,
+    vp: Mat4,
+    local: (Vec3, Vec3),
 }
 
 #[cfg(feature = "gpu")]
@@ -1327,6 +1386,15 @@ pub struct Chunks {
     fps: FpCache,
     pub stats: Stats,
     frame: FrameStats,
+    /// Placement culling: GPU engine, or the CPU frustum path with its compacted rows per chunk
+    /// (buffer, rows, chunk stamp, camera they were made for).
+    cull_gpu: Option<GpuCull>,
+    cpu_cull: bool,
+    /// Compacted rows of the CPU path by (view, chunk key): count, rows stamp, camera, mesh box.
+    cpu_rows: HashMap<(u32, u64), CpuRows>,
+    cull_view: u32,
+    /// Extra usage of placement row buffers (storage for the GPU culling).
+    row_usage: wgpu::BufferUsages,
 }
 
 #[cfg(feature = "gpu")]
@@ -1372,6 +1440,11 @@ impl Default for Chunks {
             fps: FpCache::default(),
             stats: Stats::default(),
             frame: FrameStats::default(),
+            cull_gpu: None,
+            cpu_cull: false,
+            cpu_rows: HashMap::new(),
+            cull_view: 0,
+            row_usage: wgpu::BufferUsages::empty(),
         }
     }
 }
@@ -1485,6 +1558,7 @@ fn upload_rows(
     c: &mut Chunk,
     res: &mut Residency,
     deq: Deq,
+    extra: wgpu::BufferUsages,
 ) -> Result<u64, Refused> {
     let Src::Inst { rows, .. } = &c.src else {
         return Ok(0);
@@ -1493,7 +1567,7 @@ fn upload_rows(
     let usage = if c.glass {
         wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST
     } else {
-        wgpu::BufferUsages::VERTEX
+        wgpu::BufferUsages::VERTEX | extra
     };
     let bytes = rows.len() as u64 * ROW_BYTES;
     let b = try_buffer(
@@ -1963,7 +2037,7 @@ impl Chunks {
                 }
                 Src::Inst { proto, .. } => {
                     let deq = self.protos.get(proto).map_or(Deq::UNIT, |p| p.deq);
-                    upload_rows(device, c, &mut self.residency, deq)
+                    upload_rows(device, c, &mut self.residency, deq, self.row_usage)
                 }
             };
             match res {
@@ -2053,6 +2127,8 @@ impl Chunks {
                     p.gpu[l] = None;
                     p.evicted[l] = true;
                 }
+            } else if let Some(gc) = self.cull_gpu.as_mut() {
+                gc.forget(cull_chunk(*k));
             }
         }
         if !keys.is_empty() {
@@ -2195,6 +2271,7 @@ impl Chunks {
                                     edges,
                                     prepass,
                                     dist,
+                                    placed: Placed::All,
                                 });
                             } else {
                                 dropped += 1;
@@ -2280,6 +2357,7 @@ impl Chunks {
                                     edges: edges && l == 0,
                                     prepass,
                                     dist,
+                                    placed: Placed::All,
                                 });
                             } else {
                                 dropped += 1;
@@ -2314,6 +2392,11 @@ impl Chunks {
             }
             self.impostors.push(row);
         }
+        // culling buffers of the groups drawn now are in use this frame (counted after `pump`)
+        for d in &visible {
+            self.residency.touch(cull_key(self.list[d.chunk as usize].key));
+        }
+        self.residency.touch(PYRAMID_KEY);
         self.stats.drawn = visible.len();
         self.stats.culled = culled;
         self.stats.lod_skipped = lod;
@@ -2487,7 +2570,7 @@ impl Chunks {
                             }
                             let c = &mut self.list[i as usize];
                             let replaced = c.gpu.is_some();
-                            match upload_rows(device, c, &mut self.residency, deq) {
+                            match upload_rows(device, c, &mut self.residency, deq, self.row_usage) {
                                 Ok(_) => {
                                     if replaced {
                                         self.occluder_rev += 1;
@@ -2660,16 +2743,228 @@ impl Chunks {
 
     /// Faces selected for the frame (the pipeline is set by the caller). Chunks with their own meshes are drawn
     /// with their own rows: the shared scene matrices already decode their compression.
-    fn draw_faces(&self, pass: &mut wgpu::RenderPass<'_>, d: &Draw) -> u32 {
+    fn draw_faces(&self, pass: &mut wgpu::RenderPass<'_>, d: &Draw, lists: &[List]) -> u32 {
         let c = &self.list[d.chunk as usize];
         match (&c.gpu, &d.level) {
             (Some(Gpu::Meshes(g)), _) => g.draw_tri(pass),
             (Some(Gpu::Rows(b, k)), Some(l)) => {
+                match (d.placed, &self.cull_gpu) {
+                    (Placed::Gpu, Some(gc)) => {
+                        let (i, f, _) = l.tri.indirect();
+                        let drawn: Option<u32> = lists.iter().map(|&x| gc.draw(pass, c.key, x, i, f, |p, k| l.tri.bind_segment(p, k))).sum();
+                        if let Some(n) = drawn {
+                            return n;
+                        }
+                    }
+                    (Placed::Cpu(n), _) => {
+                        if let Some(e) = self.cpu_rows.get(&(self.cull_view, c.key)) {
+                            pass.set_vertex_buffer(1, e.buf.slice(..));
+                            return l.tri.draw(pass, 0..n);
+                        }
+                    }
+                    _ => {}
+                }
+                // late-only call of a group drawn whole: it was drawn in full early
+                if lists == [List::Late] {
+                    return 0;
+                }
                 pass.set_vertex_buffer(1, b.slice(..));
                 l.tri.draw(pass, 0..*k)
             }
             _ => 0,
         }
+    }
+
+    /// Placement culling for this device; call before the first `sync` (rows already on the
+    /// GPU are uploaded again with the storage usage). `down` None turns it off.
+    pub fn enable_placement_cull(&mut self, device: &wgpu::Device, down: Option<wgpu::DownlevelFlags>) {
+        self.cull_gpu = down.and_then(|d| GpuCull::new(device, d));
+        self.cpu_cull = down.is_some() && self.cull_gpu.is_none();
+        self.cpu_rows.clear();
+        let extra = if self.cull_gpu.is_some() {
+            wgpu::BufferUsages::STORAGE
+        } else {
+            wgpu::BufferUsages::empty()
+        };
+        if extra != self.row_usage {
+            self.row_usage = extra;
+            for c in self.list.iter_mut().filter(|c| matches!(c.src, Src::Inst { .. }) && c.gpu.is_some()) {
+                c.gpu_stamp = c.stamp.wrapping_add(1);
+            }
+        }
+    }
+
+    pub fn placement_culling(&self) -> bool {
+        self.cull_gpu.is_some() || self.cpu_cull
+    }
+
+    /// The 3D view the next `cull_placements` belongs to.
+    pub fn set_cull_view(&mut self, view: u32) {
+        self.cull_view = view;
+        if let Some(gc) = self.cull_gpu.as_mut() {
+            gc.set_view(view);
+        }
+    }
+
+    /// Drops what the culling keeps for a 3D view that is gone.
+    pub fn forget_cull_view(&mut self, view: u32) {
+        self.cpu_rows.retain(|k, _| k.0 != view);
+        if let Some(gc) = self.cull_gpu.as_mut() {
+            for k in gc.forget_view(view) {
+                self.residency.remove(cull_key(k));
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn cull_engine(&self) -> Option<&GpuCull> {
+        self.cull_gpu.as_ref()
+    }
+
+    /// GPU culling runs in this frame: the caller adds its compute passes and the late prepass.
+    pub fn placement_cull_gpu(&self) -> bool {
+        self.cull_gpu.is_some() && self.visible.iter().any(|d| d.placed == Placed::Gpu)
+    }
+
+    /// Placement culling of the groups selected for the frame (after `pump`). `vp` is the exact
+    /// matrix of the vertex stage, `size` the prepass depth size; `on` false (vertices moved by
+    /// animation or wind, outside any box) draws every placement.
+    pub fn cull_placements(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        vp: Mat4,
+        size: (u32, u32),
+        occlusion: bool,
+        on: bool,
+    ) {
+        for d in &mut self.visible {
+            d.placed = Placed::All;
+        }
+        if let Some(gc) = self.cull_gpu.as_mut() {
+            for k in gc.end_frame() {
+                self.residency.remove(cull_key(k));
+            }
+            if !on {
+                return;
+            }
+            gc.begin_frame(device, queue, vp, size, occlusion);
+            self.residency.insert(PYRAMID_KEY, gc.pyramid_bytes());
+            for d in self.visible.iter_mut() {
+                let c = &self.list[d.chunk as usize];
+                let (Some(Gpu::Rows(b, n)), Some(l), Src::Inst { proto, .. }) = (&c.gpu, &d.level, &c.src) else {
+                    continue;
+                };
+                if c.glass || !b.usage().contains(wgpu::BufferUsages::STORAGE) {
+                    continue;
+                }
+                let Some(p) = self.protos.get(proto).filter(|p| !p.qbox.is_empty()) else {
+                    continue;
+                };
+                let (.., segs) = l.tri.indirect();
+                let mut h = std::collections::hash_map::DefaultHasher::new();
+                std::hash::Hash::hash(b, &mut h);
+                let stamp = std::hash::Hasher::finish(&h) ^ c.gpu_stamp;
+                let g = GroupIn { key: c.key, stamp, rows: b, n: *n, local: p.qbox, segs: &segs };
+                if gc.prepare(device, queue, g) {
+                    d.placed = Placed::Gpu;
+                    // re-inserted each frame: a rebuilt group may have another size
+                    self.residency.insert(cull_key(c.key), gc.group_bytes(c.key).unwrap_or(0));
+                }
+            }
+            return;
+        }
+        if !self.cpu_cull || !on {
+            return;
+        }
+        let pl = gpu_cull::planes(&vp);
+        let mut keep: Vec<usize> = vec![];
+        let mut seen: HashSet<u64> = HashSet::new();
+        for d in self.visible.iter_mut() {
+            let c = &self.list[d.chunk as usize];
+            let (Some(Gpu::Rows(..)), Some(_), Src::Inst { proto, rows, .. }) = (&c.gpu, &d.level, &c.src) else {
+                continue;
+            };
+            if c.glass || rows.len() < CPU_CULL_MIN {
+                continue;
+            }
+            let Some(p) = self.protos.get(proto).filter(|p| !p.local.is_empty()) else {
+                continue;
+            };
+            seen.insert(c.key);
+            let key = (self.cull_view, c.key);
+            let local = (p.local.min, p.local.max);
+            if let Some(e) = self.cpu_rows.get(&key) {
+                if e.stamp == c.gpu_stamp && e.vp == vp && e.local == local {
+                    d.placed = Placed::Cpu(e.n);
+                    continue;
+                }
+            }
+            keep.clear();
+            for (i, r) in rows.iter().enumerate() {
+                let (ctr, ext) = gpu_cull::world_box(&p.local, &Mat4::from_cols_array(r));
+                if !gpu_cull::box_outside(&pl, ctr, ext) {
+                    keep.push(i);
+                }
+            }
+            if keep.len() == rows.len() {
+                self.cpu_rows.remove(&key);
+                continue;
+            }
+            let data: Vec<[f32; 16]> = keep.iter().map(|&i| p.deq.row(&rows[i])).collect();
+            let need = (data.len().max(1) as u64) * ROW_BYTES;
+            if !self.cpu_rows.get(&key).is_some_and(|e| e.buf.size() >= need) {
+                device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+                let buf = device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("ddc-inst-culled"),
+                    size: need.max(ROW_BYTES * CPU_CULL_MIN as u64),
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+                // no memory for the list: the group is drawn whole
+                if pollster::block_on(device.pop_error_scope()).is_some() {
+                    self.cpu_rows.remove(&key);
+                    continue;
+                }
+                self.cpu_rows.insert(key, CpuRows { buf, n: 0, stamp: 0, vp: Mat4::NAN, local });
+            }
+            let Some(e) = self.cpu_rows.get_mut(&key) else {
+                continue;
+            };
+            if !data.is_empty() {
+                queue.write_buffer(&e.buf, 0, bytemuck::cast_slice(&data));
+            }
+            (e.n, e.stamp, e.vp, e.local) = (data.len() as u32, c.gpu_stamp, vp, local);
+            d.placed = Placed::Cpu(e.n);
+        }
+        let view = self.cull_view;
+        self.cpu_rows.retain(|k, _| k.0 != view || seen.contains(&k.1));
+    }
+
+    /// Early culling pass (before the depth prepass).
+    pub fn run_cull_early(&self, enc: &mut wgpu::CommandEncoder) {
+        if let Some(gc) = self.cull_gpu.as_ref().filter(|_| self.placement_cull_gpu()) {
+            gc.run_early(enc);
+        }
+    }
+
+    /// Depth pyramid and late culling pass (after the depth prepass, before the late prepass).
+    pub fn run_cull_late(&self, device: &wgpu::Device, enc: &mut wgpu::CommandEncoder, depth: &wgpu::TextureView) {
+        if let Some(gc) = self.cull_gpu.as_ref().filter(|_| self.placement_cull_gpu()) {
+            gc.run_late(device, enc, depth);
+        }
+    }
+
+    /// Depth pass of what the late culling found (pass loads the prepass depth).
+    pub fn draw_prepass_late(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
+        let late = self.visible.iter().filter(|d| d.prepass && d.placed == Placed::Gpu);
+        late.map(|d| self.draw_faces(pass, d, &[List::Late])).sum()
+    }
+
+    /// (early, late) placement counts of chunk `i` in the last frame (tests, probes).
+    pub fn placement_counts(&self, device: &wgpu::Device, queue: &wgpu::Queue, i: usize) -> Option<(u32, u32)> {
+        let key = self.list.get(i)?.key;
+        self.cull_gpu.as_ref()?.read_counts(device, queue, key)
     }
 
     /// Opaque chunks; `all` — everything on the GPU, without culling (the shadow map sees
@@ -2693,7 +2988,7 @@ impl Chunks {
         }
         for d in &self.visible {
             if !self.list[d.chunk as usize].glass {
-                n += self.draw_faces(pass, d);
+                n += self.draw_faces(pass, d, &[List::Early, List::Late]);
             }
         }
         n
@@ -2702,7 +2997,7 @@ impl Chunks {
     /// Depth pass: without boxes and (while moving) only the largest. Holes in it merely
     /// cancel occlusion culling and shading for a frame.
     pub fn draw_prepass(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
-        self.visible.iter().filter(|d| d.prepass).map(|d| self.draw_faces(pass, d)).sum()
+        self.visible.iter().filter(|d| d.prepass).map(|d| self.draw_faces(pass, d, &[List::Early])).sum()
     }
 
     /// Chunk proxy boxes (opaque-face pipeline).

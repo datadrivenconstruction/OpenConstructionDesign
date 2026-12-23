@@ -819,7 +819,7 @@ fn is_gl(device: &wgpu::Device) -> bool {
 
 #[cfg(feature = "gpu")]
 /// Runs `f` inside an error scope; false means the device rejected what it made.
-fn scoped<T>(device: &wgpu::Device, filter: wgpu::ErrorFilter, f: impl FnOnce() -> T) -> (T, bool) {
+pub(crate) fn scoped<T>(device: &wgpu::Device, filter: wgpu::ErrorFilter, f: impl FnOnce() -> T) -> (T, bool) {
     device.push_error_scope(filter);
     let v = f();
     let ok = pollster::block_on(device.pop_error_scope()).is_none();
@@ -1147,6 +1147,14 @@ fn occlusion_allowed(u: &FrameUniforms, ground: f32) -> bool {
         && u.style[0] <= 2.5
         && u.eye[2] > ground
         && u.cats.iter().flatten().all(|&c| c == 0.0 || c >= 1.0)
+}
+
+#[cfg(feature = "gpu")]
+/// Placements are tested against depth only where the pre-pass holds every sample of the picture:
+/// it has one sample a pixel, so a multisampled frame, moving or still, could lose what covers
+/// only some samples of a pixel. Such frames are culled by the frustum alone.
+fn placement_occlusion(depth_usable: bool, samples: u32) -> bool {
+    depth_usable && samples == 1
 }
 
 #[cfg(feature = "gpu")]
@@ -1615,6 +1623,7 @@ impl Renderer {
     /// Drops the targets of a 3D view that is gone.
     pub fn forget_view(&mut self, slot: u32) {
         self.parked.remove(&slot);
+        self.chunks.forget_cull_view(slot);
     }
 
     /// The view `prepare` drew last.
@@ -1748,6 +1757,19 @@ impl Renderer {
         // GL takes flat values from the last vertex of a triangle, the others — from the first
         self.chunks
             .set_provoke_last(info.backend == wgpu::Backend::Gl);
+    }
+
+    /// Placement culling by what the adapter can do (`Adapter::get_downlevel_capabilities`):
+    /// compute frustum + depth-pyramid culling with indirect draws, or CPU frustum culling
+    /// without compute or on a device opened with too small limits (WebGL2, GL). `DDC_PLACE_CULL=0` or None keeps every placement drawn.
+    pub fn set_placement_cull(&mut self, device: &wgpu::Device, down: Option<wgpu::DownlevelFlags>) {
+        let off = std::env::var("DDC_PLACE_CULL").is_ok_and(|v| v == "0");
+        self.chunks.enable_placement_cull(device, down.filter(|_| !off));
+    }
+
+    /// Placement culling is set up (on the GPU or the CPU path).
+    pub fn placement_culling(&self) -> bool {
+        self.chunks.placement_culling()
     }
 
     /// Scene instances: each matrix draws the whole mesh once more (the basis for instancing).
@@ -2538,6 +2560,14 @@ impl Renderer {
         let pipes = &self.sets[set];
         // the pre-pass and the main pass
         let mut work = Work { passes: 2, ..Work::default() };
+        // placements: vertices moved by show-as-built offsets or wind leave every box, so all are drawn then
+        let still = u.sel_n[3] & 0xFF_FFFF == 0 && u.wind[0] <= 0.0;
+        let exact_vp = Mat4::from_cols_array_2d(&u.view_proj);
+        self.chunks.set_cull_view(self.view);
+        let hide = placement_occlusion(occlusion, key.samples);
+        self.chunks.cull_placements(device, queue, exact_vp, size, hide, still);
+        let two_pass = self.chunks.placement_cull_gpu();
+        self.chunks.run_cull_early(enc);
         if let (true, Some((px, shadow_view))) = (shadow_due, self.shadow_map.as_ref()) {
             work.passes += 1;
             let n = u.csm_far[3] as u32;
@@ -2574,7 +2604,22 @@ impl Renderer {
             pass.set_bind_group(0, &self.bind_group, &[]);
             self.no_groups.bind_depth(&mut pass);
             work.prepass = self.chunks.draw_prepass(&mut pass);
-            // ground in depth: occlusion at wall bases and a silhouette outline on it
+            // ground in depth: occlusion at wall bases and a silhouette outline on it; with placement
+            // culling it comes after the pyramid: the ground is not always drawn opaque, so it hides nothing
+            if !two_pass {
+                pass.set_pipeline(&self.prepass_ground);
+                pass.draw(0..6, 0..1);
+            }
+        }
+        if two_pass {
+            // what was hidden last frame and shows now: tested against this frame's depth, drawn on top
+            work.passes += 1;
+            self.chunks.run_cull_late(device, enc, &f.depth1);
+            let mut pass = depth_pass_load(enc, &f.depth1, &f.seen);
+            pass.set_pipeline(&self.prepass_pipeline);
+            pass.set_bind_group(0, &self.bind_group, &[]);
+            self.no_groups.bind_depth(&mut pass);
+            work.prepass += self.chunks.draw_prepass_late(&mut pass);
             pass.set_pipeline(&self.prepass_ground);
             pass.draw(0..6, 0..1);
         }
@@ -2866,6 +2911,28 @@ impl NoGroups {
         pass.set_bind_group(2, &self.empty_bg, &[]);
         pass.set_bind_group(3, &self.table.group, &[0]);
     }
+    }
+}
+
+#[cfg(feature = "gpu")]
+/// Depth pass that keeps what the previous depth pass wrote.
+fn depth_pass_load<'a>(
+    enc: &'a mut wgpu::CommandEncoder,
+    view: &'a wgpu::TextureView,
+    seen: &'a wgpu::TextureView,
+) -> wgpu::RenderPass<'a> {
+    let keep = wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store };
+    enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("ddc-depth-late"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: seen, resolve_target: None, ops: keep })],
+        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+            view,
+            depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }),
+            stencil_ops: None,
+        }),
+        timestamp_writes: None,
+        occlusion_query_set: None,
+    })
 }
 
 #[cfg(feature = "gpu")]
@@ -2899,4 +2966,14 @@ fn depth_pass<'a>(
         timestamp_writes: None,
         occlusion_query_set: None,
     })
+}
+
+#[cfg(all(test, feature = "gpu"))]
+mod placement_tests {
+    #[test]
+    fn a_multisampled_frame_is_not_tested_against_depth() {
+        use super::placement_occlusion as of;
+        assert!(of(true, 1) && !of(false, 1));
+        assert!(!of(true, 4) && !of(true, 2));
+    }
 }

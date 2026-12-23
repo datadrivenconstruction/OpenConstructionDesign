@@ -483,6 +483,9 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
         rs.adapter.get_info().backend != wgpu::Backend::Gl,
     );
     r.set_adapter(&rs.adapter.get_info());
+    // banned before anything is compiled: a driver that crashes on these pipelines must not do it again
+    let down = (!crate::gfx::present_path_kept()).then(|| rs.adapter.get_downlevel_capabilities().flags);
+    r.set_placement_cull(&rs.device, down);
     rs.renderer.write().callback_resources.insert(r);
 }
 
@@ -2095,6 +2098,22 @@ pub(crate) fn import_formats(rvt: bool, dwg: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(feature = "gui")]
+    #[test]
+    fn a_kept_present_path_builds_no_culling_for_the_window_or_ai_pictures() {
+        use ddc_render::Renderer;
+        let Ok(rs) = crate::ai::render_off::gpu() else { return };
+        let _one = crate::ai::render_off::one_picture();
+        let culls = || rs.renderer.read().callback_resources.get::<Renderer>().is_some_and(Renderer::placement_culling);
+        crate::gfx::keep_present_path(true);
+        let _app = EditorApp::new(Editor::new_in_memory().unwrap(), Some(&rs), "offscreen".into());
+        let kept = culls();
+        crate::gfx::keep_present_path(false);
+        assert!(!kept, "culling pipelines were built in a safe start");
+        install_renderer(&rs, &ddc_render::Scene::new(vec![]));
+        assert!(culls() || std::env::var("DDC_PLACE_CULL").is_ok_and(|v| v == "0"));
+    }
 
     fn app() -> EditorApp {
         EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into())
