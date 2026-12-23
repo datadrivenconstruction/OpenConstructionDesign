@@ -729,7 +729,53 @@ fn local_parts(t: SystemTime) -> (u16, u16, u16, u16) {
     }
 }
 
-#[cfg(not(windows))]
+/// The page's zone: `Date` applies it, summer time of that day included.
+#[cfg(target_arch = "wasm32")]
+fn local_parts(t: SystemTime) -> (u16, u16, u16, u16) {
+    let ms = t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
+    let d = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(ms as f64));
+    (
+        d.get_date() as u16,
+        d.get_month() as u16 + 1,
+        d.get_hours() as u16,
+        d.get_minutes() as u16,
+    )
+}
+
+#[cfg(all(unix, target_pointer_width = "64"))]
+fn local_parts(t: SystemTime) -> (u16, u16, u16, u16) {
+    use std::ffi::{c_char, c_int, c_long};
+    // `struct tm` of glibc, musl and the BSDs
+    #[repr(C)]
+    struct Tm {
+        sec: c_int,
+        min: c_int,
+        hour: c_int,
+        mday: c_int,
+        mon: c_int,
+        year: c_int,
+        wday: c_int,
+        yday: c_int,
+        isdst: c_int,
+        gmtoff: c_long,
+        zone: *const c_char,
+    }
+    extern "C" {
+        fn localtime_r(t: *const i64, out: *mut Tm) -> *mut Tm;
+    }
+    let secs = t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
+    let mut tm = std::mem::MaybeUninit::<Tm>::zeroed();
+    // SAFETY: documented libc call with plain out-parameters; a zeroed Tm is valid
+    let tm = unsafe {
+        if localtime_r(&secs, tm.as_mut_ptr()).is_null() {
+            return utc_parts(t);
+        }
+        tm.assume_init()
+    };
+    (tm.mday as u16, tm.mon as u16 + 1, tm.hour as u16, tm.min as u16)
+}
+
+#[cfg(not(any(windows, target_arch = "wasm32", all(unix, target_pointer_width = "64"))))]
 fn local_parts(t: SystemTime) -> (u16, u16, u16, u16) {
     utc_parts(t)
 }
@@ -2072,6 +2118,30 @@ mod tests {
         let t = UNIX_EPOCH + Duration::from_secs(86_400 * 365);
         assert_eq!(utc_parts(t), (1, 1, 0, 0));
         assert_eq!(fmt_hhmm(t).len(), 5);
+    }
+
+    /// The zone is read by the C library once a process: a child of this test binary gets its own.
+    #[cfg(all(unix, target_pointer_width = "64"))]
+    #[test]
+    fn hhmm_is_local_time() {
+        const CHILD: &str = "DDC_TEST_ZONE_CHILD";
+        if std::env::var_os(CHILD).is_some() {
+            let t = UNIX_EPOCH + Duration::from_secs(86_400 * 365 + 6 * 3600 + 29 * 60);
+            assert_eq!(fmt_hhmm(t), "09:29");
+            assert_eq!(fmt_time(t), "01.01 09:29");
+            return;
+        }
+        let name = concat!(module_path!(), "::hhmm_is_local_time");
+        let name = name.split_once("::").map_or(name, |x| x.1);
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([name, "--exact", "--nocapture"])
+            .env(CHILD, "1")
+            // POSIX form, needs no zone files: three hours east of Greenwich
+            .env("TZ", "XXX-3")
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success() && text.contains("1 passed"), "{text}");
     }
 
     #[test]
