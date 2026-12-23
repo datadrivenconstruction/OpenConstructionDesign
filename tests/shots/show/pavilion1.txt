@@ -1,0 +1,13 @@
+size 2400x1500
+open timber_pavilion.ddc
+run view.3d
+wait 2
+ui-mode minimal
+run view.style_realistic
+sky evening
+render preset=final sun=225/24
+cam -24,-27,11 1,-2,2
+quiet
+frames 10
+wait 4
+shot pavilion1.png
