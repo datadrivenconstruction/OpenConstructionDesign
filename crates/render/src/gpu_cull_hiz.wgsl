@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 // depth pyramid: level 0 is the depth itself, each next level keeps the farthest (smallest) of
-// its 2x2 children; sizes round up, so a parent always covers all its children
+// its 2x2 children. The texture is a power of two each way and repeats the depth's edge past the
+// picture, so a parent always covers all its children
 @group(0) @binding(0) var depth_in: texture_depth_2d;
 @group(0) @binding(1) var lvl_in: texture_2d<f32>;
 @group(0) @binding(2) var lvl_out: texture_storage_2d<r32float, write>;
@@ -12,7 +13,8 @@ fn hiz_copy(@builtin(global_invocation_id) id: vec3<u32>) {
     if (id.x >= d.x || id.y >= d.y) {
         return;
     }
-    textureStore(lvl_out, id.xy, vec4<f32>(textureLoad(depth_in, id.xy, 0), 0.0, 0.0, 1.0));
+    let at = min(id.xy, textureDimensions(depth_in) - vec2<u32>(1u));
+    textureStore(lvl_out, id.xy, vec4<f32>(textureLoad(depth_in, at, 0), 0.0, 0.0, 1.0));
 }
 
 @compute @workgroup_size(8, 8)

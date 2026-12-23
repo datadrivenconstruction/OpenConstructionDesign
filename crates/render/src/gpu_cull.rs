@@ -126,6 +126,13 @@ pub fn level_sizes((w, h): (u32, u32)) -> Vec<(u32, u32)> {
     out
 }
 
+/// Mip sizes of the texture holding the pyramid. A texture halves rounding down, so it is taken
+/// at the next powers of two; the part past the picture repeats its edge, which changes no minimum.
+pub fn texture_sizes((w, h): (u32, u32)) -> Vec<(u32, u32)> {
+    let (tw, th) = (w.max(1).next_power_of_two(), h.max(1).next_power_of_two());
+    (0..level_sizes((w, h)).len()).map(|l| ((tw >> l).max(1), (th >> l).max(1))).collect()
+}
+
 impl HizPyramid {
     pub fn from_depth(w: u32, h: u32, depth: &[f32]) -> Self {
         let sizes = level_sizes((w, h));
@@ -647,7 +654,7 @@ mod gpu {
         }
 
         fn pyramid(&self, device: &wgpu::Device, size: (u32, u32)) -> Pyramid {
-            let sizes = level_sizes(size);
+            let sizes = texture_sizes(size);
             let tex = device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("ddc-cull-pyramid"),
                 size: wgpu::Extent3d { width: sizes[0].0, height: sizes[0].1, depth_or_array_layers: 1 },
@@ -790,7 +797,7 @@ mod gpu {
                         wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&p.mips[0]) },
                     ],
                 });
-                let sizes = level_sizes(p.size);
+                let sizes = texture_sizes(p.size);
                 pass.set_pipeline(&self.hiz_copy);
                 pass.set_bind_group(0, &copy, &[]);
                 pass.dispatch_workgroups(sizes[0].0.div_ceil(8), sizes[0].1.div_ceil(8), 1);
@@ -866,7 +873,7 @@ mod gpu {
 
         /// GPU bytes of the depth pyramids (every view, all levels, 4 bytes a texel).
         pub fn pyramid_bytes(&self) -> u64 {
-            self.views.values().filter_map(|v| v.hiz.as_ref()).flat_map(|h| level_sizes(h.0.size)).map(|s| u64::from(s.0) * u64::from(s.1) * 4).sum()
+            self.views.values().filter_map(|v| v.hiz.as_ref()).flat_map(|h| texture_sizes(h.0.size)).map(|s| u64::from(s.0) * u64::from(s.1) * 4).sum()
         }
 
         pub fn groups_live(&self) -> usize {

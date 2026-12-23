@@ -153,7 +153,7 @@ fn world_box_of_a_turned_placement_holds_every_corner() {
 fn pyramid_never_reports_more_than_the_depth_under_the_rectangle() {
     // odd sizes: parents of the last row and column cover a single child
     for (w, h) in [(37u32, 23u32), (64, 64), (1, 9), (130, 1)] {
-        let depth: Vec<f32> = (0..w * h).map(|i| ((i * 2_654_435_761u32) % 1000) as f32 / 1000.0).collect();
+        let depth: Vec<f32> = (0..w * h).map(|i| (i.wrapping_mul(2_654_435_761) % 1000) as f32 / 1000.0).collect();
         let p = HizPyramid::from_depth(w, h, &depth);
         assert_eq!(p.levels.last().map(|l| (l.0, l.1)), Some((1, 1)));
         for (x0, y0, x1, y1) in [(0, 0, w - 1, h - 1), (w / 3, h / 4, w / 2, h / 2), (w - 1, h - 1, w - 1, h - 1), (1.min(w - 1), 0, (w - 1).min(6), (h - 1).min(5))] {
@@ -164,6 +164,21 @@ fn pyramid_never_reports_more_than_the_depth_under_the_rectangle() {
             // just in front of the nearest pixel's farthest value: never hidden
             let r = Rect { x0, y0, x1, y1, zmax: truth + 1e-6 };
             assert!(!p.occluded(&r), "{w}x{h} {x0},{y0}-{x1},{y1}");
+        }
+    }
+}
+
+/// The pyramid texture's own mip chain (halved, rounded down) has room for every level.
+#[test]
+fn pyramid_texture_holds_every_rounded_up_level() {
+    for size in [(1u32, 1u32), (128, 96), (80, 112), (200, 120), (1366, 768), (3840, 2160), (1, 9), (130, 1)] {
+        let (need, tex) = (level_sizes(size), texture_sizes(size));
+        assert_eq!(need.len(), tex.len(), "{size:?}");
+        let max_mips = 32 - tex[0].0.max(tex[0].1).leading_zeros();
+        assert!(need.len() as u32 <= max_mips, "{size:?}: {} levels, {max_mips} allowed", need.len());
+        for (l, (n, t)) in need.iter().zip(&tex).enumerate() {
+            assert_eq!(*t, ((tex[0].0 >> l).max(1), (tex[0].1 >> l).max(1)), "{size:?} level {l}");
+            assert!(t.0 >= n.0 && t.1 >= n.1, "{size:?} level {l}: {t:?} under {n:?}");
         }
     }
 }

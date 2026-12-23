@@ -1151,10 +1151,10 @@ fn occlusion_allowed(u: &FrameUniforms, ground: f32) -> bool {
 
 #[cfg(feature = "gpu")]
 /// Placements are tested against depth only where the pre-pass holds every sample of the picture:
-/// it has one sample a pixel, so a multisampled still frame could lose what shows through a gap
-/// narrower than a pixel. A moving frame is replaced by the still one.
-fn placement_occlusion(depth_usable: bool, samples: u32, resting: bool) -> bool {
-    depth_usable && (samples == 1 || !resting)
+/// it has one sample a pixel, so a multisampled frame, moving or still, could lose what covers
+/// only some samples of a pixel. Such frames are culled by the frustum alone.
+fn placement_occlusion(depth_usable: bool, samples: u32) -> bool {
+    depth_usable && samples == 1
 }
 
 #[cfg(feature = "gpu")]
@@ -2559,7 +2559,7 @@ impl Renderer {
         let still = u.sel_n[3] & 0xFF_FFFF == 0 && u.wind[0] <= 0.0;
         let exact_vp = Mat4::from_cols_array_2d(&u.view_proj);
         self.chunks.set_cull_view(self.view);
-        let hide = placement_occlusion(occlusion, key.samples, resting);
+        let hide = placement_occlusion(occlusion, key.samples);
         self.chunks.cull_placements(device, queue, exact_vp, size, hide, still);
         let two_pass = self.chunks.placement_cull_gpu();
         self.chunks.run_cull_early(enc);
@@ -2931,9 +2931,9 @@ fn depth_pass<'a>(
 #[cfg(all(test, feature = "gpu"))]
 mod placement_tests {
     #[test]
-    fn a_still_multisampled_frame_is_not_tested_against_depth() {
+    fn a_multisampled_frame_is_not_tested_against_depth() {
         use super::placement_occlusion as of;
-        assert!(of(true, 1, true) && of(true, 1, false) && of(true, 4, false));
-        assert!(!of(true, 4, true) && !of(false, 1, false));
+        assert!(of(true, 1) && !of(false, 1));
+        assert!(!of(true, 4) && !of(true, 2));
     }
 }

@@ -846,7 +846,7 @@ mod tests {
         std::fs::write(dir.join(format!("{name}.png")), png).unwrap();
     }
 
-    /// Many boxes seen through narrow gaps, 4x MSAA: culled and unculled agree at rest and in the
+    /// Many boxes seen through narrow gaps, 1x and 4x: culled and unculled agree at rest and in the
     /// first frame after the camera jumps.
     #[test]
     fn placement_culling_keeps_what_shows_through_gaps() {
@@ -861,33 +861,36 @@ mod tests {
             ..Default::default()
         };
         let size = (200, 120);
-        let make = |culled: bool| {
+        let make = |culled: bool, samples: u32| {
             let mut v = Views::new(&s, 1, size).ok()?;
+            v.fx = Some(crate::graphics::FrameFx { samples, ..crate::graphics::FrameFx::from_quality(Quality::High) });
             (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (true, 0);
             if culled {
                 v.r.set_placement_cull(&v.device, Some(wgpu::DownlevelFlags::all()));
             }
             Some(v)
         };
-        let (Some(mut plain), Some(mut culled)) = (make(false), make(true)) else {
-            return eprintln!("offscreen skipped: no adapter");
-        };
-        let mut shot = |yaw: f32, frames: u32, name: &str| {
-            let at = [cam(yaw)];
-            for _ in 1..frames {
-                plain.frame(&at);
-                culled.frame(&at);
-            }
-            let (a, b) = (plain.frame(&at).remove(0), culled.frame(&at).remove(0));
-            let marked: Vec<u8> = a.chunks(4).zip(b.chunks(4)).flat_map(|(x, y)| if x == y { [x[0] / 4, x[1] / 4, x[2] / 4, 255] } else { [255, 0, 255, 255] }).collect();
-            review_png(&format!("cull_{name}_off"), size, &a);
-            review_png(&format!("cull_{name}_on"), size, &b);
-            review_png(&format!("cull_{name}_diff"), size, &marked);
-            assert_eq!(diff(&a, &b), 0, "{name}");
-        };
-        let rest = crate::perf::LADDER + 3;
-        shot(-std::f32::consts::FRAC_PI_2, rest, "rest");
-        shot(-0.9, 1, "jump");
+        for samples in [1u32, 4] {
+            let (Some(mut plain), Some(mut culled)) = (make(false, samples), make(true, samples)) else {
+                return eprintln!("offscreen skipped: no adapter");
+            };
+            let mut shot = |yaw: f32, frames: u32, name: &str| {
+                let at = [cam(yaw)];
+                for _ in 1..frames {
+                    plain.frame(&at);
+                    culled.frame(&at);
+                }
+                let (a, b) = (plain.frame(&at).remove(0), culled.frame(&at).remove(0));
+                let marked: Vec<u8> = a.chunks(4).zip(b.chunks(4)).flat_map(|(x, y)| if x == y { [x[0] / 4, x[1] / 4, x[2] / 4, 255] } else { [255, 0, 255, 255] }).collect();
+                review_png(&format!("cull_{samples}x_{name}_off"), size, &a);
+                review_png(&format!("cull_{samples}x_{name}_on"), size, &b);
+                review_png(&format!("cull_{samples}x_{name}_diff"), size, &marked);
+                assert_eq!(diff(&a, &b), 0, "{samples}x {name}");
+            };
+            let rest = crate::perf::LADDER + 3;
+            shot(-std::f32::consts::FRAC_PI_2, rest, "rest");
+            shot(-0.9, 1, "jump");
+        }
     }
 
     /// The renderer with placement culling draws the pictures it draws without, in one view and in
@@ -906,10 +909,12 @@ mod tests {
         };
         // in front of the wall, and past its end
         let (front, side) = (cam(-std::f32::consts::FRAC_PI_2), cam(-0.5));
-        for n in [1usize, 2] {
+        // one sample a pixel tests against depth; four cull by the frustum alone
+        for (n, samples) in [(1usize, 1u32), (2, 1), (1, 4), (2, 4)] {
             let make = |culled: bool, occlusion: bool| {
                 let mut v = Views::new(&s, n, (128, 96)).ok()?;
                 v.sizes = vec![(128, 96), (80, 112)];
+                v.fx = Some(crate::graphics::FrameFx { samples, ..crate::graphics::FrameFx::from_quality(Quality::High) });
                 // without the snapshot of earlier frames: only the placement culling tests against depth
                 (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (occlusion, 0);
                 if culled {
@@ -926,7 +931,7 @@ mod tests {
             let same = |plain: &mut Views, culled: &mut Views, cams: &[OrbitCamera], what: &str| {
                 let (a, b) = (plain.frame(cams), culled.frame(cams));
                 for (i, (a, b)) in a.iter().zip(&b).enumerate() {
-                    assert_eq!(diff(a, b), 0, "{n} views, view {i}, {what}");
+                    assert_eq!(diff(a, b), 0, "{n} views at {samples}x, view {i}, {what}");
                 }
             };
             let start = [front.clone(), side.clone()];
@@ -940,8 +945,8 @@ mod tests {
             turned.iter_mut().for_each(|c| c.orbit(1.0, 0.0));
             same(&mut plain, &mut culled, &turned[..n], "turned on");
             let made = culled.r.chunks.cull_engine().map(|g| g.pyramids_made());
-            assert_eq!(made, Some(n as u64), "a pyramid per view, made once");
-            if n == 1 {
+            assert_eq!(made, Some(if samples == 1 { n as u64 } else { 0 }), "a pyramid per view, made once");
+            if n == 1 && samples == 1 {
                 let count = |v: &Views| -> u32 {
                     let of = |i| v.r.chunks.placement_counts(&v.device, &v.queue, i);
                     (0..1100).filter_map(of).map(|(early, late)| early + late).sum()
@@ -982,11 +987,12 @@ mod tests {
         let plane = crate::HalfSpace { n: Vec3::new(0.6, -0.8, 0.0), d: -2.0 };
         let cuts = [(None, 0.0, None), (Some(part), 0.0, None), (Some(part), 0.7, None), (None, 0.0, Some(plane))];
         for down in [wgpu::DownlevelFlags::all(), wgpu::DownlevelFlags::empty()] {
-            for together in [false, true] {
+            for (together, samples) in [(false, 1u32), (true, 1), (false, 4), (true, 4)] {
                 let make = |culled: bool| {
                     let mut v = Views::new(&s, 2, (128, 96)).ok()?;
                     (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (true, 0);
                     v.together = together;
+                    v.fx = Some(crate::graphics::FrameFx { samples, ..crate::graphics::FrameFx::from_quality(Quality::High) });
                     if culled {
                         v.r.set_placement_cull(&v.device, Some(down));
                     }
@@ -1013,7 +1019,7 @@ mod tests {
                         at.iter_mut().for_each(|c| c.orbit(3.0 * pass as f32, 0.0));
                         let (a, b) = (plain.frame(&at), culled.frame(&at));
                         for (i, (a, b)) in a.iter().zip(&b).enumerate() {
-                            assert_eq!(diff(a, b), 0, "{down:?} together {together}, camera {k}.{pass}, view {i}");
+                            assert_eq!(diff(a, b), 0, "{down:?} together {together} {samples}x, camera {k}.{pass}, view {i}");
                         }
                     }
                 }
