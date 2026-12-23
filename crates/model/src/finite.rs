@@ -610,7 +610,7 @@ mod tests {
         let (p, work) = (saved("copy", 0), tmp("copy-open"));
         let m = open_copy_of(&p, &work).unwrap();
         // for a clean file only the sealed path starts a scan
-        assert!(m.finite_bg.0.is_some(), "open_project_copy must take the fast path");
+        assert!(m.finite_bg.slot.is_some(), "open_project_copy must take the fast path");
         assert_eq!(m.finite_wait(Duration::from_secs(20)), None);
         drop(m);
         rm(&work);
@@ -657,7 +657,7 @@ mod tests {
         as_2_0(&p);
         assert_eq!(crate::file::verify_file(&p).unwrap(), crate::Verified::Ok);
         let m = open_copy_of(&p, &work).expect("an older file opens");
-        assert!(m.finite_bg.0.is_none(), "scanned before it opened, and clean");
+        assert!(m.finite_bg.slot.is_none(), "scanned before it opened, and clean");
         m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
         assert_eq!(crate::file::verify_file(&p).unwrap(), crate::Verified::Ok);
         let db = Connection::open(&p).unwrap();
