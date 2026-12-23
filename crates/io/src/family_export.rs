@@ -8,7 +8,7 @@
 
 use ddc_geom::component::{Drilled, Family, Lod};
 use ddc_geom::mesh::Mesh;
-use crate::exact::{build, drill, Ax3, Doc, Node, Part};
+use crate::exact::{build, drill, Ax3, Doc, Node, Part, Surface};
 use crate::gltf::Scene;
 use crate::meshx::Units;
 use crate::step::write::{Schema, WriteOptions};
@@ -123,11 +123,70 @@ pub fn glb(f: &Family, ty: Option<&str>) -> Result<Vec<u8>, String> {
     crate::gltf::write_glb(&g)
 }
 
+/// Chord sag the fine mesh may have against the curved faces of `b`, m.
+fn sag(b: &crate::exact::Body) -> f64 {
+    let r = b.faces.iter().map(|f| match &f.surface {
+        Surface::Cylinder { r, .. } | Surface::Sphere { r, .. } | Surface::Cone { r, .. } => *r,
+        Surface::Torus { major, minor, .. } => major + minor,
+        _ => 0.0,
+    });
+    r.fold(0.0, f64::max) * (1.0 - (std::f64::consts::PI / 32.0).cos())
+}
+
+/// The exact body against the mesh it stands for, and against itself written and read again.
+fn verified(body: &crate::exact::Body, mesh: &Mesh) -> Result<(), String> {
+    let (mut volume, mut area) = (0.0, 0.0);
+    let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+    for t in &mesh.triangles {
+        let [a, b, c] = t.map(|i| mesh.positions[i as usize]);
+        volume += a.dot(b.cross(c)) / 6.0;
+        area += (b - a).cross(c - a).len() / 2.0;
+        for p in [a, b, c] {
+            for (k, v) in [p.x, p.y, p.z].into_iter().enumerate() {
+                (lo[k], hi[k]) = (lo[k].min(v), hi[k].max(v));
+            }
+        }
+    }
+    let sag = sag(body);
+    let exact = crate::exact::volume(body).ok_or("its volume cannot be worked out")?;
+    let tol = area * sag + 1e-6 * volume.abs() + 1e-12;
+    if (exact - volume).abs() > tol {
+        return Err(format!("its volume {exact:.9} m3 differs from the mesh {volume:.9} m3"));
+    }
+    let doc = Doc {
+        name: "check".into(),
+        parts: vec![Part { name: "check".into(), body: body.clone(), rgb: None }],
+        roots: vec![Node::leaf("check", Ax3::WORLD, 0)],
+    };
+    let opt = WriteOptions { schema: Schema::Ap242, units: Units::Millimetre, stamp: String::new() };
+    let text = crate::step::write::write(&doc, &opt)?;
+    let (back, warns) = crate::step::read_exact(text.as_bytes())?;
+    let same = back.parts.first().is_some_and(|p| {
+        warns.is_empty()
+            && p.body.histogram() == body.histogram()
+            && crate::exact::volume(&p.body).is_some_and(|v| (v - exact).abs() <= 1e-6 * exact.abs() + 1e-12)
+    });
+    if !same {
+        return Err("it does not read back the same".into());
+    }
+    let (set, _) = crate::step::read_bytes(text.as_bytes(), "check.step", None)?;
+    let (mut a, mut b) = ([f64::MAX; 3], [f64::MIN; 3]);
+    for p in set.parts.iter().flat_map(|p| &p.positions) {
+        for k in 0..3 {
+            (a[k], b[k]) = (a[k].min(p[k]), b[k].max(p[k]));
+        }
+    }
+    if (0..3).any(|k| (a[k] - lo[k]).abs() > sag + 1e-5 || (b[k] - hi[k]).abs() > sag + 1e-5) {
+        return Err("its bounding box differs from the mesh".into());
+    }
+    Ok(())
+}
+
 /// The body to write for `b`: analytic when that is exact and passes the checks, else its
 /// facets and the reason.
 fn brep(b: &Body, form: Option<&Result<Drilled, &'static str>>) -> Result<(crate::exact::Body, Option<String>), String> {
     let exact = match form {
-        Some(Ok(d)) => drill::drilled(d),
+        Some(Ok(d)) => drill::drilled(d).and_then(|x| verified(&x, &b.mesh).map(|()| x)),
         Some(Err(why)) => Err(why.to_string()),
         None => Err("this kind of body has no exact form".into()),
     };
