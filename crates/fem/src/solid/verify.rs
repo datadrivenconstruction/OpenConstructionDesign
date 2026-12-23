@@ -266,7 +266,7 @@ fn cantilever_follows_the_beam_and_its_clamp_has_no_finite_peak() {
 }
 
 /// A coarse mesh of leaning cells: two over the width, one over the height, ten along the part.
-/// Allowed: 5 %.
+/// Allowed: 2 %.
 #[test]
 fn cantilever_on_a_coarse_skew_mesh_stays_close() {
     let size = [60.0, 12.0, 6.0];
@@ -281,7 +281,7 @@ fn cantilever_on_a_coarse_skew_mesh_stays_close() {
     let (a, f) = solved(&m, mat, &fixed_nodes(&m, &[Hold::fixed(X0)]), &load);
     let tip = m.x.iter().zip(&a.u).filter(|(x, _)| x[0] > 60.0 - 1e-9).map(|(_, u)| -u[2]);
     let off = line("cantilever, coarse skew mesh, deflection", 0.097_198, tip.fold(0.0, f64::max));
-    assert!(off < 0.05, "off by {off}, estimate {}", f.error);
+    assert!(off < 0.02, "off by {off}, estimate {}", f.error);
 }
 
 /// Hole of 10 mm in a strip of 50 mm under tension. Finite width: Heywood's fit to Howland's
