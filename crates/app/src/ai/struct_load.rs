@@ -16,8 +16,6 @@ use std::collections::{BTreeMap, HashMap};
 const REACH: f64 = 0.35;
 /// Least thickness of a wall that carries floors, m.
 pub(super) const BEARING: f64 = 0.14;
-/// What a support a beam continues over takes, over that of two simple spans.
-const CONTINUOUS: f64 = 1.25;
 /// Directions closer than this run along each other (cos 11.5 degrees).
 const ALONG: f64 = 0.98;
 
@@ -51,6 +49,15 @@ pub(super) enum Kind {
     Wall,
 }
 
+/// One span of a beam at a support it continues over: the support, the other end of the span
+/// (both distances along) and the length of the span on the far side of the support.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Tie {
+    at: f64,
+    far: f64,
+    other: f64,
+}
+
 /// A part of one line: a column, a wall, or a beam with the beams that continue it.
 #[derive(Clone, Debug)]
 pub(super) struct Unit {
@@ -74,8 +81,8 @@ pub(super) struct Unit {
     pub points: Vec<(f64, f64)>,
     /// What continuity may add to the loads on it (distance along, kN): for design, not in `total`.
     pub raised: Vec<(f64, f64)>,
-    /// Distances along of the supports it continues over.
-    pub over: Vec<f64>,
+    /// The supports it continues over.
+    pub over: Vec<Tie>,
     /// What holds it: distance along, the unit below and the place on that unit.
     pub on: Vec<(f64, usize, f64)>,
     /// Places where others meet it (a column is held sideways there).
@@ -175,6 +182,27 @@ impl Unit {
         self.total() + self.raised.iter().map(|p| p.1).sum::<f64>()
     }
 
+    /// The moment that would hold the span of `t` at its support, the other end free: its own
+    /// weight, the floor and the point loads on it, not what continuity added above.
+    fn propped(&self, t: &Tie) -> f64 {
+        let l = (t.at - t.far).abs().max(1e-6);
+        let w = self.own / self.len().max(1e-6);
+        let inside = |x: f64| x > t.at.min(t.far) + 1e-6 && x < t.at.max(t.far) - 1e-6;
+        let loads = self.line.iter().map(|x| (x.0, x.1)).chain(self.points.iter().copied());
+        let point = |(x, p): (f64, f64)| {
+            let a = (x - t.far).abs();
+            p * a * (l * l - a * a) / (2.0 * l * l)
+        };
+        w * l * l / 8.0 + loads.filter(|x| inside(x.0)).map(point).sum::<f64>()
+    }
+
+    /// The moment to size the top of the beam for over the supports it continues over, never
+    /// under that of the longer neighbour span under the same load per metre.
+    pub(super) fn support_moment(&self) -> f64 {
+        let at = |t: &Tie| self.propped(t) * (t.other / (t.at - t.far).abs().max(1e-6)).powi(2).max(1.0);
+        self.over.iter().map(at).fold(0.0, f64::max)
+    }
+
     pub(super) fn z(&self) -> (f64, f64) {
         self.pts.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, p| (a.0.min(p.2), a.1.max(p.2)))
     }
@@ -264,9 +292,9 @@ impl Unit {
             let at_end = |s: &Span| k[0] == first && (s.l - first).abs() < 1e-9 || k[1] == last && (s.l - (l - last)).abs() < 1e-9;
             let beyond = out.iter().filter(|s| s.cantilever && at_end(s));
             span.v += beyond.map(|s| s.m).fold(0.0, f64::max) / d;
-            if self.over.iter().any(|o| (o - k[0]).abs() < REACH || (o - k[1]).abs() < REACH) {
-                span.v *= CONTINUOUS;
-            }
+            // and the support moment of a continuous beam, at most that of the longer side
+            let ties = self.over.iter().filter(|t| (t.at.min(t.far) - k[0]).abs() < REACH && (t.at.max(t.far) - k[1]).abs() < REACH);
+            span.v += ties.map(|t| self.propped(t) / d * (t.other / d).powi(2).max(1.0)).fold(0.0, f64::max);
             out.push(span);
         }
         out
@@ -751,40 +779,56 @@ fn held_by(units: &[Unit], i: usize) -> Vec<(f64, usize, f64)> {
 
 /// The supports each beam continues over: inner ones of one element, and a column where a
 /// concrete beam goes on in line, cast as one with it.
-fn continuity(units: &[Unit]) -> Vec<Vec<f64>> {
+fn continuity(units: &[Unit]) -> Vec<Vec<Tie>> {
     let beam = |i: usize| units[i].kind == Kind::Beam && units[i].stuff == Stuff::Concrete;
-    let mut on_post: HashMap<usize, Vec<usize>> = HashMap::new();
+    let mut on_post: HashMap<usize, Vec<(usize, f64)>> = HashMap::new();
     for (i, u) in units.iter().enumerate().filter(|(i, _)| beam(*i)) {
         for o in &u.on {
-            on_post.entry(o.1).or_default().push(i);
+            on_post.entry(o.1).or_default().push((i, o.0));
         }
     }
-    let goes_on = |i: usize, s: f64, post: usize| {
+    // the supports of `u`, the one at `s`, and the ends of the spans beside it
+    let beside = |u: &Unit, s: f64| {
+        let sup = u.supports();
+        let k = (0..sup.len()).min_by(|a, b| (sup[*a] - s).abs().total_cmp(&(sup[*b] - s).abs()))?;
+        Some((sup[k], k.checked_sub(1).map(|j| sup[j]), sup.get(k + 1).copied()))
+    };
+    let goes_on = |i: usize, s: f64, post: usize| -> Option<f64> {
         let (u, at) = (&units[i], units[i].at(s));
-        units[post].kind == Kind::Column
-            && on_post.get(&post).is_some_and(|others| {
-                others.iter().any(|j| {
-                    let (v, d, e) = (&units[*j], u.dir(), units[*j].dir());
-                    let (a, b) = (u.middle(), v.middle());
-                    *j != i
-                        && (d.0 * e.0 + d.1 * e.1).abs() > ALONG
-                        && (bears_at(u) - bears_at(v)).abs() < 0.3
-                        && (a.0 - at.0) * (b.0 - at.0) + (a.1 - at.1) * (b.1 - at.1) < 0.0
-                })
-            })
+        if units[post].kind != Kind::Column {
+            return None;
+        }
+        on_post.get(&post)?.iter().find_map(|(j, s2)| {
+            let (v, d, e) = (&units[*j], u.dir(), units[*j].dir());
+            let (a, b) = (u.middle(), v.middle());
+            let on_line = *j != i
+                && (d.0 * e.0 + d.1 * e.1).abs() > ALONG
+                && (bears_at(u) - bears_at(v)).abs() < 0.3
+                && (a.0 - at.0) * (b.0 - at.0) + (a.1 - at.1) * (b.1 - at.1) < 0.0;
+            let (here, before, after) = beside(v, *s2).filter(|_| on_line)?;
+            before.or(after).map(|far| (far - here).abs())
+        })
     };
     units
         .iter()
         .enumerate()
         .map(|(i, u)| {
-            let sup = u.supports();
-            let (Some(&first), Some(&last)) = (sup.first(), sup.last()) else { return vec![] };
+            let mut v = vec![];
             if !matches!(u.kind, Kind::Beam | Kind::Truss) {
-                return vec![];
+                return v;
             }
-            let mut v: Vec<f64> = sup.iter().copied().filter(|s| s - first > REACH && last - s > REACH).collect();
+            let sup = u.supports();
+            for w in sup.windows(3) {
+                v.push(Tie { at: w[1], far: w[0], other: w[2] - w[1] });
+                v.push(Tie { at: w[1], far: w[2], other: w[1] - w[0] });
+            }
             if beam(i) {
-                v.extend(u.on.iter().filter(|o| goes_on(i, o.0, o.1)).map(|o| o.0));
+                for o in &u.on {
+                    let Some((at, before, after)) = beside(u, o.0) else { continue };
+                    let (Some(far), None) | (None, Some(far)) = (before, after) else { continue };
+                    let Some(other) = goes_on(i, o.0, o.1) else { continue };
+                    v.push(Tie { at, far, other });
+                }
             }
             v
         })
@@ -1149,8 +1193,9 @@ fn hand_down(units: &mut [Unit], notes: &mut Vec<String>) {
 }
 
 /// The load of a unit at each of its supports, in the order of `on`: the real one, and what
-/// continuity may add to it. The addition is a quarter of the real share of a support the beam
-/// continues over; what came down as an addition is passed on and not raised again.
+/// continuity may add to it, never less than nothing. A support the beam continues over takes
+/// the support moment over the length of the other span besides (exact for two spans); what
+/// came down as an addition is passed on and not raised again.
 fn reactions(u: &Unit) -> Vec<(f64, f64)> {
     let mut out = vec![0.0; u.on.len()];
     let extra: f64 = u.raised.iter().map(|p| p.1).sum();
@@ -1193,12 +1238,12 @@ fn reactions(u: &Unit) -> Vec<(f64, f64)> {
     for (x, p) in &u.raised {
         put(&mut added, *x, *p);
     }
-    for (k, o) in u.on.iter().enumerate() {
-        if u.over.iter().any(|s| (s - o.0).abs() < 1e-6) {
-            added[k] += (CONTINUOUS - 1.0) * out[k].max(0.0);
+    for t in &u.over {
+        if let Some(k) = order.iter().find(|k| (u.on[**k].0 - t.at).abs() < REACH) {
+            added[*k] += u.propped(t) / t.other.max(1e-6);
         }
     }
-    out.into_iter().zip(added).collect()
+    out.into_iter().zip(added.into_iter().map(|a| a.max(0.0))).collect()
 }
 
 /// The load take-down of the whole model.
@@ -1480,6 +1525,42 @@ mod tests {
         // two storeys: the addition of each floor once, none raised again
         let r = feet(&[0.0, 6.0, 12.0], &[(0.0, 6.0), (6.0, 12.0)], false, 2);
         assert!(near(r[1].0, 48.0) && near(r[1].1, 60.0), "{r:?}");
+    }
+
+    #[test]
+    fn unequal_spans_take_what_statics_gives() {
+        // spans 8 and 4 m: moment over the middle w (8^3 + 4^3) / (8 x 12) = 24, so 24 + 24 / 8 +
+        // 24 / 4 = 33 on the middle column; shear beside it in the short span 8 + 24 / 4 = 14
+        for ends in [&[(0.0, 12.0)][..], &[(0.0, 8.0), (8.0, 12.0)][..]] {
+            let r = feet(&[0.0, 8.0, 12.0], ends, false, 1);
+            assert!(near(r[1].0, 24.0) && near(r[1].1, 33.0), "{r:?}");
+            assert!(r.iter().all(|x| x.1 >= x.0), "{r:?}");
+        }
+        let (mut m, l0, _, t) = model();
+        for x in [0.0, 8.0, 12.0] {
+            col(&mut m, l0, t, (x, 0.0), 3.0);
+        }
+        beam(&mut m, l0, t, (0.0, 0.0, 3.0), (8.0, 0.0, 3.0));
+        beam(&mut m, l0, t, (8.0, 0.0, 3.0), (12.0, 0.0, 3.0));
+        let td = take_down(&m, &Loads::default());
+        let short = td.units.iter().find(|u| u.kind == Kind::Beam && (u.len() - 4.0).abs() < 1e-6).unwrap();
+        assert!(short.spans()[0].v >= 14.0, "{:?}", short.spans());
+        assert!(near(short.support_moment(), 32.0), "{}", short.support_moment());
+    }
+
+    #[test]
+    fn an_addition_never_lightens_a_support() {
+        let (mut m, l0, _, t) = model();
+        col(&mut m, l0, t, (0.0, 0.0), 3.0);
+        col(&mut m, l0, t, (8.0, 0.0), 3.0);
+        beam(&mut m, l0, t, (0.0, 0.0, 3.0), (10.0, 0.0, 3.0));
+        let td = take_down(&m, &Loads::default());
+        let mut u = td.units.iter().find(|u| u.kind == Kind::Beam).unwrap().clone();
+        // 8 kN added 2 m beyond the right support levers 10 on it and -2 on the left one
+        u.raised = vec![(10.0, 8.0)];
+        let mut added: Vec<f64> = reactions(&u).iter().map(|r| r.1).collect();
+        added.sort_by(f64::total_cmp);
+        assert!(added[0] == 0.0 && near(added[1], 10.0), "{added:?}");
     }
 
     #[test]

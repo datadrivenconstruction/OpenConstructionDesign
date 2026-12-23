@@ -231,7 +231,7 @@ fn assumed(l: &Loads) -> Vec<String> {
             l.dead, l.live, l.roof, l.factor
         ),
         "loads go to the nearest support and down the frame, beams as simple spans; floor load lies on a beam as the floor nearest to it (triangles and trapezoids of two-way bays), moment, shear and deflection follow that shape and the point loads; spans filled almost evenly (long one-way bays) take their highest load over the whole length; no earthquake or crane loads".to_string(),
-        "columns take the reactions of simple spans, with no moment from unequal spans; a support that one element runs over, or where concrete beams go on in line, takes a quarter more and its spans as much more shear; this is added once per floor and not raised again on the way down, so the sum on the soil stays the real load".to_string(),
+        "columns take the reactions of simple spans, with no moment from unequal spans; where one element runs over a support, or concrete beams go on in line over a column, the support takes more by the support moment of the loads (a quarter for two equal spans) and the spans shear more; added once per floor, the sum on the soil stays the real load; not added for concrete beams that meet over a wall or girder, and uplift (a negative reaction) is not checked".to_string(),
     ]
 }
 
@@ -940,9 +940,7 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads, pil
                     let least = 0.0015 * u.b * eff;
                     let below = size::steel_for(worst(false), eff).max(least);
                     // half of the span moment over the supports, or all of a cantilever's
-                    // a beam that runs over a support may carry the whole span moment there
-                    let over = if u.over.is_empty() { 0.5 } else { 1.0 };
-                    let above = size::steel_for((worst(false) * over).max(worst(true)), eff).max(least);
+                    let above = size::steel_for((worst(false) / 2.0).max(u.support_moment() * f).max(worst(true)), eff).max(least);
                     let ((n, mm), (nt, mt)) = (size::beam_bars(below, u.b), size::beam_bars(above, u.b));
                     if n as f64 * size::bar_area(mm) < below * 0.98 || nt as f64 * size::bar_area(mt) < above * 0.98 {
                         rep.notes.push(format!("beam:{id} needs more bars than one layer holds: make it deeper or wider"));
@@ -1120,7 +1118,7 @@ fn foundation_bars(
         }
         let a = ring_area(&s.ring);
         let on: Vec<f64> = td.bases().iter().filter(|u| inside(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1))).map(|u| u.total()).collect();
-        // q L2 is the load of a column: an eighth of the average or of the heaviest column's
+        // q L2 is the load of a column: a sixth of the average or of the heaviest, for the column strip
         let mean = on.iter().sum::<f64>() / on.len().max(1) as f64;
         let inside_ring = |u: &&&Unit| u.kind == Kind::Column && inside(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1));
         let heaviest = td.bases().iter().filter(inside_ring).map(|u| u.design()).fold(mean, f64::max);
