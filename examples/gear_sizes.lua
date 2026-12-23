@@ -74,3 +74,5 @@ for i, g in ipairs(SIZES) do
 end
 slab{outline = {{-0.3, -0.55}, {x + 0.2, -0.55}, {x + 0.2, 0.55}, {-0.3, 0.55}}, z = 0, thickness = 0.04,
      material = "timber #b08257", role = "ground", name = "bench"}
+
+audit{} -- report duplicates, clashes and parts that do not reach the ground

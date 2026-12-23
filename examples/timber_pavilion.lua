@@ -79,3 +79,5 @@ end
 for _, p in ipairs{{-33, -26, 7}, {-27, -29, 5}, {34, -28, 8}, {37, -6, 6}} do
   tree(p[1], p[2], p[3], greens[p[3] % #greens + 1])
 end
+
+audit{} -- report duplicates, clashes and parts that do not reach the ground

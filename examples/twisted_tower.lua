@@ -102,3 +102,5 @@ for i = 0, 17 do
   car(-55 + (i % 2) * 4, -96 + i * 10.7, false, paints[(i + 1) % 5 + 1])
   car(49 + (i % 2) * 4, -100 + i * 11.1, false, paints[(i + 3) % 5 + 1])
 end
+
+audit{} -- report duplicates, clashes and parts that do not reach the ground

@@ -64,3 +64,5 @@ for i = 0, 15 do
   turn("person", {{0, 0}, {0.2, 0}, {0.27, 1.4}, {0, 1.55}}, x, y, 0, paints[i % 4 + 1])
   turn("head", {{0, 1.5}, {0.17, 1.66}, {0, 1.85}}, x, y, 0, "paint #d9a98a")
 end
+
+audit{} -- report duplicates, clashes and parts that do not reach the ground

@@ -120,7 +120,7 @@ if ROOF then
   prism("roof north", {{8.7, H + 0.12 - drop}, {8.7, H + 0.36 - drop}, {4, top + 0.24}, {4, top}},
         -0.5, 12.5, "slate #3d4148")
   box("ridge", -0.5, 3.88, top + 0.16, 12.5, 4.12, top + 0.3, "aluminium #2c2f35")
-  box("chimney", 2.0, 5.0, H + 1.4, 2.7, 5.7, H + 3.8, "brick #a35a44")
+  box("chimney", 0.2, 3.6, 0, 0.9, 4.4, H + 3.8, "brick #a35a44") -- over the fireplace
 end
 
 if SITE then
@@ -182,3 +182,5 @@ if SITE then
   end
   car(16.2, -3.9, -0.02, "paint #b8322c")
 end
+
+audit{} -- report duplicates, clashes and parts that do not reach the ground

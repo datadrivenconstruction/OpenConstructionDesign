@@ -99,3 +99,5 @@ local function person(x, y, shirt)
   turn("helmet", {{0, 1.73}, {0.18, 1.74}, {0.13, 1.86}, {0, 1.9}}, x, y, 0, "paint #f2c200")
 end
 person(6.4, 3.9, "paint #f07a1a")
+
+audit{} -- report duplicates, clashes and parts that do not reach the ground

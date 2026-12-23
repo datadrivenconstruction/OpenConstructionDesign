@@ -122,3 +122,5 @@ for y = -60, 60, 12 do
   tree(-99, y, 7, "foliage #6a9440")
   tree(99, y + 5, 8, "foliage #4f7f38")
 end
+
+audit{} -- report duplicates, clashes and parts that do not reach the ground
