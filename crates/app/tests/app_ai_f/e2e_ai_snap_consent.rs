@@ -41,6 +41,9 @@ fn chat(ed: &mut Editor, name: &str, args: J, allowed: bool) -> (usize, Vec<Stri
     let p = ScriptedProvider::new(vec![vec![tool(name, args)], ok(), ok(), ok()]);
     let mut c = cfg(p.clone());
     c.profile.images = true;
+    // a headless session has the self-check off unless asked for
+    c.limits.self_checks = 1;
+    c.limits.self_checks_build = 1;
     c.allow_snapshots.store(allowed, Ordering::Relaxed);
     let mut s = start(ed, c);
     turn(&mut s, ed, "go", Mode::Propose);
