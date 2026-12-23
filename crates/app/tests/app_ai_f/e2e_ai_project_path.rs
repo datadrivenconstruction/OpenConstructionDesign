@@ -200,6 +200,14 @@ fn done(ed: &Editor) -> Done {
             joined.push((word, all.iter().filter(|t| links.contains(*t)).count(), all.len()));
         }
     }
+    // the pump and the entry of the fire water feed others: they are no targets of the list above
+    for p in m.component_ports(None).unwrap() {
+        let q = "SELECT COALESCE(f.name, '') FROM comp c JOIN comp_type t ON t.id=c.ctype LEFT JOIN comp_family f ON f.id=t.family WHERE c.id=?1";
+        let family: String = m.sql().query_row(q, [p.comp], |r| r.get(0)).unwrap();
+        if family.starts_with("Fire ") && p.system == Some(SystemKind::Sprinkler) && !links.contains(&(p.comp, p.name.clone())) {
+            missed.push(format!("fire water: {family} {} {:?}", p.name, p.at));
+        }
+    }
     let clashes = ddc_model::checks::run_with_build(m, Some(&["clashes"][..]), &ddc_model::checks::CheckScope::All, 1000).unwrap_or_default();
     let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
     for c in &clashes {
@@ -360,7 +368,8 @@ fn project_path_office() {
 
 #[test]
 fn project_path_warehouse() {
-    whole("project_warehouse");
+    let d = whole("project_warehouse");
+    assert!(!d.missed.iter().any(|m| m.starts_with("fire water")), "pump or entry not joined: {:?}", d.missed);
 }
 
 #[test]

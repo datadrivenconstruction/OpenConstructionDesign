@@ -1936,6 +1936,7 @@ pub use cable::{
     cable_log_csv, AmpTable, CableInput, CableRow, CableRules, Conductor, CurrentSource, Laying, LoadType,
     Standard, RuleFinding, MODEL_NOTE as CABLE_MODEL_NOTE, Sized as CableSized,
 };
+pub use autoroute::{Blocks as MepBlocks, Exit as MepExit, Stand as MepStand};
 pub use autoroute::{LayoutPart, NetReq, Planned, RouteFrom, RouteMetrics, VARIANTS};
 pub use build::{Built, MepBuild, SysRef};
 pub(crate) use circuit::{migrate as migrate_circuits, prune as prune_circuits};
