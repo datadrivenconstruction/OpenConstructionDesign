@@ -72,6 +72,7 @@ const INF: f32 = 3.0e38;
 const EPS_MIN: f32 = 1e-4;
 const EPS_REL: f32 = 1e-6; // 8 float steps of the coordinate
 const KIND_GLASS: u32 = 1u;
+const KIND_CUT: u32 = 2u;
 const STACK: u32 = 58u; // MAX_DEPTH + 2
 const MAX_PANES: u32 = 16u;
 
@@ -194,6 +195,15 @@ fn sun_dir(u1: f32, u2: f32) -> vec3<f32> {
     return normalize(s + tb[0] * (r * cos(phi)) + tb[1] * (r * sin(phi)));
 }
 
+// the radiance the ACES fit of `resolve` turns into `v`
+fn unaces(v: vec3<f32>) -> vec3<f32> {
+    let y = clamp(v, vec3<f32>(0.0), vec3<f32>(0.999));
+    let a = 2.43 * y - 2.51;
+    let b = 0.59 * y - 0.03;
+    let c = 0.14 * y;
+    return (-b - sqrt(b * b - 4.0 * a * c)) / (2.0 * a);
+}
+
 fn sample_px(x: u32, y: u32) -> vec3<f32> {
     rng_state = pcg((y * f.width + x) ^ pcg(f.sample + pcg(f.seed)));
     let sx = ((f32(x) + rnd()) / f32(f.width)) * 2.0 - 1.0;
@@ -234,6 +244,10 @@ fn sample_px(x: u32, y: u32) -> vec3<f32> {
                 o = p - n * eps;
             }
             continue;
+        }
+        if (m.kind == KIND_CUT && bounce == 0u) {
+            l += thru * unaces(m.albedo) / f.exposure;
+            break;
         }
         if (bounce == f.bounces) { break; }
         let u1 = rnd();

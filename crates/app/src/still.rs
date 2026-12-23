@@ -296,9 +296,7 @@ impl Still {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            let tris = scene.meshes.iter().map(|m| m.triangles.len()).sum::<usize>()
-                + scene.instanced.iter().map(|g| g.proto.triangles.len() * g.inst.len()).sum::<usize>();
-            let built = if tris > WEB_MAX_TRIS { Err(BuildError::TooBig { tris }) } else { PtScene::build_cut(scene, Some(cut)) };
+            let built = PtScene::build_limited(scene, Some(cut), WEB_MAX_TRIS);
             let _ = tx.send(built);
         }
         s.building = Some(rx);

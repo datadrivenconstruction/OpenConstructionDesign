@@ -48,6 +48,8 @@ pub struct GpuNode {
 pub const KIND_DIFFUSE: u32 = 0;
 /// Thin glass: Fresnel reflection, the rest passes straight through with a tint.
 pub const KIND_GLASS: u32 = 1;
+/// Section fill: seen directly it shows its own colour, as in the view; elsewhere it is matte.
+pub const KIND_CUT: u32 = 2;
 
 /// Linear albedo, roughness, kind.
 #[repr(C)]
@@ -117,6 +119,10 @@ pub fn roughness(t: u32) -> f32 {
 }
 
 pub fn material(tag: u32) -> GpuMat {
+    if crate::style::is_cap(tag) {
+        let albedo = [(tag >> 16) & 255, (tag >> 8) & 255, tag & 255].map(|v| srgb_to_linear(v as f32 / 255.0));
+        return GpuMat { albedo, rough: 1.0, kind: KIND_CUT, _pad: [0; 3] };
+    }
     let b = base_tag(tag);
     GpuMat {
         albedo: palette(b),
@@ -289,14 +295,12 @@ impl PtScene {
 
     /// `build` of what the view shows.
     pub fn build_cut(s: &Scene, cut: Option<Cut>) -> Result<PtScene, BuildError> {
-        let mut total: usize = s.meshes.iter().map(|m| m.triangles.len()).sum();
-        for g in &s.instanced {
-            total = total.saturating_add(g.proto.triangles.len().saturating_mul(g.inst.len()));
-        }
-        if total > MAX_TRIS {
-            return Err(BuildError::TooBig { tris: total });
-        }
-        let mut b = Builder { cut, ..Builder::default() };
+        PtScene::build_limited(s, cut, MAX_TRIS)
+    }
+
+    /// `build_cut` that refuses more than `max` triangles, counted after the cut.
+    pub fn build_limited(s: &Scene, cut: Option<Cut>, max: usize) -> Result<PtScene, BuildError> {
+        let mut b = Builder { cut, max, ..Builder::default() };
         for m in &s.meshes {
             b.add(m, Mat4::IDENTITY, m.element);
         }
@@ -304,6 +308,9 @@ impl PtScene {
             for Inst { m, element } in g.inst.iter() {
                 b.add(&g.proto, *m, *element);
             }
+        }
+        if b.tris.len() > max {
+            return Err(BuildError::TooBig { tris: b.tris.len() });
         }
         Ok(b.finish())
     }
@@ -449,7 +456,9 @@ impl Cut {
     /// The part of a triangle on the kept side of every plane, as a convex polygon.
     fn clip(&self, p: [Vec3; 3]) -> Vec<Vec3> {
         let mut poly = p.to_vec();
+        let far = p.iter().map(|v| v.abs().max_element()).fold(0.0, f32::max);
         for &(n, d) in &self.planes {
+            let d = d + far * 4.8e-7;
             let mut out = Vec::with_capacity(poly.len() + 1);
             for (i, &a) in poly.iter().enumerate() {
                 let b = poly[(i + 1) % poly.len()];
@@ -472,6 +481,8 @@ impl Cut {
 
 #[derive(Default)]
 struct Builder {
+    /// Adding stops past this many; zero: no limit.
+    max: usize,
     cut: Option<Cut>,
     tris: Vec<GpuTri>,
     mats: Vec<GpuMat>,
@@ -492,6 +503,9 @@ impl Builder {
             }
         };
         for t in &m.triangles {
+            if self.max > 0 && self.tris.len() > self.max {
+                return;
+            }
             let Some(p) = t
                 .iter()
                 .map(|i| m.positions.get(*i as usize).map(|v| x.transform_point3(Vec3::from(*v))))
@@ -678,6 +692,13 @@ fn sun_dir(sky: &Sky, u1: f32, u2: f32) -> Vec3 {
     (s + t * (r * phi.cos()) + b * (r * phi.sin())).normalize()
 }
 
+/// The radiance the ACES fit of the resolve pass turns into `y`.
+fn unaces(y: f32) -> f32 {
+    let y = y.clamp(0.0, 0.999);
+    let (a, b, c) = (2.43 * y - 2.51, 0.59 * y - 0.03, 0.14 * y);
+    (-b - (b * b - 4.0 * a * c).sqrt()) / (2.0 * a)
+}
+
 /// One sample of pixel `(x, y)`: linear radiance. Mirrors `trace` in pathtrace.wgsl.
 pub fn sample(sc: &PtScene, f: &Frame, x: u32, y: u32) -> Vec3 {
     let mut rng = Rng::new(y * f.width + x, f.sample, f.seed);
@@ -723,6 +744,10 @@ pub fn sample(sc: &PtScene, f: &Frame, x: u32, y: u32) -> Vec3 {
                 o = p - n * eps;
             }
             continue;
+        }
+        if m.kind == KIND_CUT && bounce == 0 {
+            l += thru * Vec3::from(m.albedo.map(unaces)) / f.exposure;
+            break;
         }
         if bounce == f.bounces {
             break;
@@ -829,6 +854,43 @@ mod tests {
         assert!(b.x > 0.08 * a.x, "through six faces {b} against {a}");
     }
 
+    /// Four walls with a door gap and a window on a lawn, a roof over them; `cut`: the section
+    /// fills at that height, of that tag.
+    pub(super) fn house(cut: Option<(f32, u32)>) -> Vec<SceneMesh> {
+        let solid = |a: [f32; 3], b: [f32; 3], tag: u32| {
+            let p = |x: usize, y: usize, z: usize| [[a[0], b[0]][x], [a[1], b[1]][y], [a[2], b[2]][z]];
+            let faces = [
+                [p(0, 0, 0), p(0, 1, 0), p(1, 1, 0), p(1, 0, 0)],
+                [p(0, 0, 1), p(1, 0, 1), p(1, 1, 1), p(0, 1, 1)],
+                [p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1)],
+                [p(1, 0, 0), p(1, 1, 0), p(1, 1, 1), p(1, 0, 1)],
+                [p(1, 1, 0), p(0, 1, 0), p(0, 1, 1), p(1, 1, 1)],
+                [p(0, 1, 0), p(0, 0, 0), p(0, 0, 1), p(0, 1, 1)],
+            ];
+            SceneMesh {
+                element: 1,
+                tag,
+                positions: faces.concat(),
+                triangles: (0..6u32).flat_map(|i| [[4 * i, 4 * i + 1, 4 * i + 2], [4 * i, 4 * i + 2, 4 * i + 3]]).collect(),
+            }
+        };
+        let walls = [
+            ([-3.0, -2.0, 0.0], [-0.6, -1.6, 2.6]),
+            ([0.6, -2.0, 0.0], [3.0, -1.6, 2.6]),
+            ([-3.0, 1.6, 0.0], [3.0, 2.0, 2.6]),
+            ([-3.0, -1.6, 0.0], [-2.6, 1.6, 2.6]),
+            ([2.6, -1.6, 0.0], [3.0, 1.6, 2.6]),
+        ];
+        let mut out = vec![ground(20.0, crate::scene::tag_rgb([150, 160, 130], false))];
+        out.extend(walls.iter().map(|(a, b)| solid(*a, *b, 0)));
+        out.push(solid([-0.6, -1.85, 0.0], [0.6, -1.8, 2.1], crate::scene::TAG_GLASS));
+        out.push(solid([-3.2, -2.2, 2.6], [3.2, 2.2, 2.8], 9));
+        if let Some((z, tag)) = cut {
+            out.extend(walls.iter().map(|(a, b)| quad([a[0], a[1], z], [b[0], a[1], z], [b[0], b[1], z], [a[0], b[1], z], tag)));
+        }
+        out
+    }
+
     pub(super) fn tiny_model() -> Scene {
         Scene::new(tiny_meshes().split_off(1))
     }
@@ -851,6 +913,35 @@ mod tests {
         let meshes = [ground(1.0, 2), ground(1.0, 2 | 3 << 24), ground(1.0, 26)];
         let kept = PtScene::build_cut(&Scene::new(meshes.to_vec()), Some(Cut::of(&base.with_categories(&cov)))).unwrap();
         assert_eq!(kept.tris.len(), 2, "a hidden category and the axes are left out");
+    }
+
+    #[test]
+    fn the_triangle_limit_counts_what_is_left_after_the_cut() {
+        let meshes: Vec<SceneMesh> = (0..50).map(|i| {
+            let x = i as f32 * 3.0;
+            quad([x, 0.0, 0.0], [x + 1.0, 0.0, 0.0], [x + 1.0, 1.0, 0.0], [x, 1.0, 0.0], 2)
+        }).collect();
+        let scene = Scene::new(meshes);
+        assert!(matches!(PtScene::build_limited(&scene, None, 20), Err(BuildError::TooBig { .. })));
+        let boxed = crate::Aabb { min: Vec3::new(-1.0, -1.0, -1.0), max: Vec3::new(5.0, 2.0, 1.0) };
+        let u = crate::FrameUniforms::new(&crate::OrbitCamera::default(), 1.0, None).with_clip(Some(boxed));
+        let s = PtScene::build_limited(&scene, Some(Cut::of(&u)), 20).expect("two quads are left");
+        assert!(s.tris.len() >= 4 && s.tris.len() <= 20);
+    }
+
+    #[test]
+    fn a_section_fill_shows_its_own_colour() {
+        let fill = crate::style::TAG_CAP | 0x00B4_5A3C;
+        let sc = PtScene::from_meshes(&[ground(2.0, fill)]);
+        for sky in [Sky::uniform(0.1), Sky::clear(Vec3::Z)] {
+            let mut f = Frame::new(&down_cam(), 4, 4, 1, sky);
+            f.exposure = 2.0;
+            let got = mean(&render_cpu(&sc, &f, 2)) * f.exposure;
+            let shown = got.to_array().map(|x| (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14));
+            for (s, want) in shown.iter().zip(material(fill).albedo) {
+                assert!((s - want).abs() < 2e-3, "{shown:?} against {:?}", material(fill).albedo);
+            }
+        }
     }
 
     /// Box on a plane.

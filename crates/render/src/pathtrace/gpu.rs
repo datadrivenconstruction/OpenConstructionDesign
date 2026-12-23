@@ -385,6 +385,45 @@ mod tests {
         }
     }
 
+    /// Normal view against the still, with and without a section box; the four pictures go to
+    /// the temp folder `ddc_still_pairs` and, hex, to the output.
+    #[test]
+    fn section_fills_show_as_in_the_normal_view() {
+        use crate::headless::{render_rgba, Look};
+        use crate::pathtrace::{Cut, PtCamera};
+        let (w, h) = (240u32, 160u32);
+        let cam = crate::OrbitCamera { target: Vec3::new(0.0, 0.0, 1.2), distance: 13.0, pitch: 0.75, scene_radius: 6.0, ..Default::default() };
+        let boxed = [-6.0, -6.0, -1.0, 6.0, 6.0, 1.4];
+        let fill = [180u8, 90, 60];
+        let dir = std::env::temp_dir().join("ddc_still_pairs");
+        std::fs::create_dir_all(&dir).unwrap();
+        for cut in [false, true] {
+            let meshes = crate::pathtrace::tests::house(cut.then_some((boxed[5], crate::style::cap_tag(fill))));
+            let scene = crate::Scene::new(meshes);
+            let clip = cut.then_some(boxed);
+            let look = Look { clip, ..Look::default() };
+            let normal = render_rgba(&scene, &cam, (w, h), &look).unwrap().rgba;
+            let u = crate::FrameUniforms::new(&cam, w as f32 / h as f32, None)
+                .with_clip(clip.map(|b| crate::Aabb { min: Vec3::new(b[0], b[1], b[2]), max: Vec3::new(b[3], b[4], b[5]) }));
+            let sc = PtScene::build_cut(&scene, Some(Cut::of(&u))).unwrap();
+            let l = Vec3::new(u.light_dir[0], u.light_dir[1], u.light_dir[2]);
+            let f = Frame::new(&PtCamera::from_orbit(&cam), w, h, 1, crate::pathtrace::Sky::clear(-l));
+            let fine = run_scene(&sc, f, 96).1;
+            for (name, p) in [("normal", &normal), ("fine", &fine)] {
+                let name = format!("{name}_{}", if cut { "cut" } else { "whole" });
+                std::fs::write(dir.join(format!("{name}_{w}x{h}.rgba")), p).unwrap();
+                let hex: String = p.chunks(4).flat_map(|c| [c[0], c[1], c[2]]).map(|b| format!("{b:02x}")).collect();
+                println!("PICTURE {name} {w}x{h} {hex}");
+            }
+            if cut {
+                let near = |p: &[u8]| p.chunks(4).filter(|c| (0..3).all(|i| c[i].abs_diff(fill[i]) < 24)).count();
+                let (a, b) = (near(&normal), near(&fine));
+                assert!(a > 200, "the normal view shows {a} fill pixels");
+                assert!(b * 10 > a * 7, "the still shows {b} fill pixels, the view {a}");
+            }
+        }
+    }
+
     #[test]
     fn cancel_stops_encoding_at_once() {
         let (_soft, device, queue, _adapter) = device();
