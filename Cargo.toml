@@ -49,3 +49,9 @@ opt-level = 3
 inherits = "release"
 overflow-checks = true
 debug-assertions = true
+
+# probe only: times close to a release build
+[profile.test.package.ddc-gen]
+opt-level = 3
+[profile.test.package.ddc-geom]
+opt-level = 3
