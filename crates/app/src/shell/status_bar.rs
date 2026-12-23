@@ -57,7 +57,7 @@ impl Default for State {
         Self {
             grid: true,
             snap: true,
-            ortho: false,
+            ortho: crate::angle_aid::ortho_pref(),
             recent: Recent::default(),
             fps: Fps::default(),
             mark: None,
@@ -506,6 +506,9 @@ pub(crate) fn h_snap(a: &mut EditorApp) {
 
 fn h_ortho(a: &mut EditorApp) {
     a.sbar.ortho = !a.sbar.ortho;
+    // the lock is a preference: kept for the next session
+    a.prefs.ortho_lock = a.sbar.ortho;
+    a.prefs.save();
     sync(a);
 }
 
@@ -527,13 +530,18 @@ pub fn sync(a: &mut EditorApp) {
     let t = &mut a.ed.tool;
     t.grid_on = a.sbar.grid;
     t.snap_on = !t.snap_state.off;
-    t.ortho = a.sbar.ortho;
+    let was = std::mem::replace(&mut t.ortho, a.sbar.ortho);
     a.sbar.snap = !a.ed.tool.snap_state.off;
     a.view.e3.snaps_off = a.ed.tool.snap_state.off;
     // 3D filters by the same family profile as the plan
     a.view.e3.profile = if a.view3d { a.view.e3.tool_profile() } else { a.ed.tool.profile };
     // the elevation of the level (plan) or of the work plane (3D) lifts every answer
     a.ed.tool.snap_state.z = if a.view3d { f64::from(a.view.e3.plane.origin.z) } else { a.ed.elevation };
+    // a switch turned under a resting cursor re-aims the segment at once (the wall's own chain only)
+    if was != a.ed.tool.ortho && a.ed.tool.last.own && !a.ed.tool.snaps.is_empty() {
+        let c = a.ed.tool.cursor;
+        a.ed.tool.track_in(a.ed.ix.draft_mut(), c);
+    }
 }
 
 /// Commands of this module (`commands.d/sb2.json`).
@@ -1062,7 +1070,7 @@ impl Painter<'_> {
         for (id, icon, key, on, enabled) in [
             ("view.grid_toggle", "plan-grid", "grid", v.grid, plan),
             ("view.snap_toggle", "snaps", "snap", v.snap, true),
-            ("view.ortho_toggle", "ortho", "ortho", v.ortho, plan),
+            ("view.ortho_toggle", "ortho", "ortho", v.ortho, true),
         ] {
             let r = rect(x, BTN);
             let resp = self.icon_button(ui, r, key, icon, on, enabled);

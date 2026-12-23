@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Panels at the places the person chose: what the drawing area is left with, and that a
+//! floating panel is a window that takes none of it.
+use super::dock_place::Spot;
+use super::EditorApp;
+use crate::editor::Editor;
+use egui::{pos2, vec2, Rect};
+
+fn run(a: &mut EditorApp, ctx: &egui::Context, w: f32, h: f32, frames: u32) {
+    for i in 0..frames {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(w, h))),
+            time: Some(1.0 + f64::from(i) * 0.1),
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |c| a.ui(c, None));
+    }
+}
+
+fn canvas(w: f32, h: f32, setup: impl FnOnce(&mut EditorApp)) -> (Rect, EditorApp, egui::Context) {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.chrome.start.open = false;
+    a.prefs.browser_open = true;
+    a.prefs.props_open = true;
+    setup(&mut a);
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    run(&mut a, &ctx, w, h, 12);
+    (a.chrome.fold.canvas.expect("a view area is drawn"), a, ctx)
+}
+
+const SIZES: [(f32, f32); 3] = [(1366.0, 768.0), (1920.0, 1080.0), (1400.0, 700.0)];
+
+#[test]
+fn props_afloat_leave_the_whole_width_to_the_drawing() {
+    for (w, h) in SIZES {
+        let (docked, ..) = canvas(w, h, |_| {});
+        let (afloat, a, ctx) = canvas(w, h, |a| a.prefs.props_place = "float".into());
+        assert!(afloat.width() > docked.width() + 200.0, "{w}: {docked:?} -> {afloat:?}");
+        assert!(afloat.right() > w - 2.0, "{w}: {afloat:?}");
+        let key = egui::Id::new(("ddc.dialog", "dock.props"));
+        let win = ctx.memory(|m| m.area_rect(key)).expect("the floating window is drawn");
+        assert!(Rect::from_min_size(pos2(0.0, 0.0), vec2(w, h)).intersects(win));
+        assert!(a.chrome.dock.floats[1].is_some());
+    }
+}
+
+#[test]
+fn props_at_the_bottom_take_height_not_width() {
+    for (w, h) in SIZES {
+        let (docked, ..) = canvas(w, h, |_| {});
+        let (bottom, ..) = canvas(w, h, |a| a.prefs.props_place = "bottom".into());
+        assert!(bottom.right() > w - 2.0, "{w}: {bottom:?}");
+        assert!(bottom.height() < docked.height() - 100.0, "{h}: {docked:?} -> {bottom:?}");
+    }
+}
+
+#[test]
+fn the_browser_can_stand_at_the_right_edge() {
+    let (docked, ..) = canvas(1920.0, 1080.0, |_| {});
+    assert!(docked.left() > 100.0, "{docked:?}");
+    let (moved, ..) = canvas(1920.0, 1080.0, |a| a.prefs.browser_place = "right".into());
+    assert!(moved.left() < 10.0, "{moved:?}");
+    assert!(moved.right() < docked.right() + 1.0 && moved.width() < docked.width() + 1.0, "{moved:?}");
+}
+
+#[test]
+fn places_are_kept_and_reset() {
+    let (_, mut a, ctx) = canvas(1366.0, 768.0, |a| {
+        a.prefs.props_place = "bottom;h=300".into();
+        a.prefs.browser_place = "float".into();
+    });
+    let text = a.prefs.text();
+    let back = crate::prefs::Prefs::parse(&text);
+    assert_eq!((back.props_place.as_str(), back.browser_place.as_str()), ("bottom;h=300", "float"));
+    assert_eq!(a.place(super::dock_place::Which::Props).spot, Spot::Bottom);
+    a.chrome.settings.reset_panels = true;
+    run(&mut a, &ctx, 1366.0, 768.0, 3);
+    assert!(a.prefs.props_place.is_empty() && a.prefs.browser_place.is_empty());
+    assert_eq!(a.place(super::dock_place::Which::Browser).spot, Spot::Left);
+}
+
+#[test]
+fn a_dialog_opens_beside_the_selection() {
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(1366.0, 768.0));
+    let sel = Rect::from_center_size(screen.center(), vec2(300.0, 200.0));
+    let mut got = None;
+    for _ in 0..3 {
+        let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+        let _ = ctx.run(input, |c| {
+            crate::ui_kit::free_spot::set_zone(c, Some(screen), Some(sel));
+            let mut open = true;
+            got = crate::ui_kit::Dialog::new("t.beside", "T", crate::ui_kit::DialogSize::Form)
+                .open(&mut open)
+                .show(c, |ui| {
+                    ui.allocate_space(egui::vec2(10.0, 10.0));
+                })
+                .map(|r| r.response.rect);
+        });
+    }
+    let r = got.expect("the dialog is shown");
+    assert!(!r.intersects(sel), "{r:?} stands on {sel:?}");
+    assert!(screen.contains_rect(r), "{r:?}");
+}
+
+/// Canvas share of the window at the two reference sizes. KNOWN GAP: 0.37 at 1366x768 is too
+/// little (the goal is 0.55); this only keeps it from getting worse than it is today.
+#[test]
+fn canvas_share_of_the_default_layout() {
+    const TODAY_1366: f32 = 0.36;
+    const GOAL: f32 = 0.55;
+    for (w, h) in [(1366.0, 768.0), (1920.0, 1080.0)] {
+        let (c, ..) = canvas(w, h, |_| {});
+        let share = c.width() * c.height() / (w * h);
+        println!("canvas share {w}x{h}: {:.3} ({:?})", share, c);
+        assert!(
+            share >= TODAY_1366,
+            "{w}x{h}: canvas share {share:.3} is worse than today's 0.37 (goal {GOAL}); canvas {c:?}"
+        );
+    }
+}
+
+/// The bar over a selection: size, share of the canvas, and whether it lies over the selection,
+/// for every kind with a demo at both window sizes and both scales. Printed for the record.
+fn measure_bar(mode: &str, demo: &str, w: f32, h: f32, scale: f32) -> (Rect, Rect, Option<Rect>) {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.chrome.start.open = false;
+    a.prefs.ctx_bar = mode.into();
+    a.sh.theme.set_scale(scale);
+    crate::click_edit::demo(&mut a.ed, demo).unwrap();
+    a.plan.fit(&a.ed);
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    run(&mut a, &ctx, w / scale, h / scale, 14);
+    let bar = ctx
+        .memory(|m| m.area_rect(egui::Id::new(crate::click_edit::BAR_AREA)))
+        .unwrap_or_else(|| panic!("no bar for {demo}"));
+    (bar, a.chrome.fold.canvas.expect("canvas"), a.selection_screen())
+}
+
+#[test]
+fn the_slim_bar_is_one_small_strip() {
+    for demo in ["wall", "roof", "walls", "mixed", "stair", "door", "solid"] {
+        for (w, h) in [(1366.0, 768.0), (1920.0, 1080.0)] {
+            for scale in [1.0, 1.25] {
+                for mode in ["full", "slim"] {
+                    let (bar, canvas, sel) = measure_bar(mode, demo, w, h, scale);
+                    let share = bar.width() * bar.height() / (canvas.width() * canvas.height());
+                    let over = sel.is_some_and(|s| s.intersects(bar));
+                    println!("bar {mode} {demo} {w}x{h}@{scale}: {:.0}x{:.0} share {:.3} over selection {over}", bar.width(), bar.height(), share);
+                    let inside = bar.min.x >= canvas.min.x - 1.0 && bar.min.y >= canvas.min.y - 1.0 && bar.max.x <= canvas.max.x + 1.0 && bar.max.y <= canvas.max.y + 1.0;
+                    assert!(inside, "{mode} {demo} {w}@{scale}: {bar:?} leaves {canvas:?}");
+                    if let (Some(s), "slim") = (sel, mode) {
+                        let room = (s.top() - canvas.top()).max(canvas.bottom() - s.bottom());
+                        if room >= bar.height() + 16.0 {
+                            assert!(!s.intersects(bar), "{demo} {w}@{scale}: the bar {bar:?} lies on the selection {s:?}");
+                        }
+                    }
+                    if mode == "slim" {
+                        assert!(bar.height() <= 64.0, "{demo} {w}@{scale}: {bar:?}");
+                        assert!(share < 0.08, "{demo} {w}@{scale}: {share}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_pinned_bar_stands_at_its_edge_and_the_choice_is_kept() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.chrome.start.open = false;
+    a.prefs.ctx_bar = "slim;pin=bottom;dx=0".into();
+    crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+    a.plan.fit(&a.ed);
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    run(&mut a, &ctx, 1366.0, 768.0, 14);
+    let bar = ctx.memory(|m| m.area_rect(egui::Id::new(crate::click_edit::BAR_AREA))).expect("bar");
+    let canvas = a.chrome.fold.canvas.expect("canvas");
+    assert!(bar.bottom() > canvas.center().y && bar.bottom() <= canvas.bottom() + 1.0, "{bar:?} in {canvas:?}");
+    assert!((bar.center().x - canvas.center().x).abs() < canvas.width() * 0.2, "{bar:?}");
+    let back = crate::prefs::Prefs::parse(&a.prefs.text());
+    assert_eq!(back.ctx_bar, "slim;pin=bottom;dx=0");
+}
+
+/// Everything that stands over the canvas without being asked, at the first start and with a
+/// selection: its place and its share of the canvas, printed for the record.
+#[test]
+fn what_opens_by_itself_over_the_canvas() {
+    for (w, h) in [(1366.0, 768.0), (1920.0, 1080.0)] {
+        for demo in ["", "wall", "roof", "stair", "door", "solid"] {
+            let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+            a.chrome.start.open = false;
+            if !demo.is_empty() {
+                crate::click_edit::demo(&mut a.ed, demo).unwrap();
+                a.plan.fit(&a.ed);
+            }
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            run(&mut a, &ctx, w, h, 14);
+            let canvas = a.chrome.fold.canvas.expect("canvas");
+            let sel = a.selection_screen();
+            let mut total = 0.0;
+            let layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+            for l in layers {
+                if !matches!(l.order, egui::Order::Middle | egui::Order::Foreground) {
+                    continue;
+                }
+                let Some(r) = ctx.memory(|m| m.area_rect(l.id)) else { continue };
+                let part = r.intersect(canvas);
+                if part.width() < 8.0 || part.height() < 8.0 || r.width() >= w - 1.0 {
+                    continue;
+                }
+                let share = part.width() * part.height() / (canvas.width() * canvas.height());
+                total += share;
+                println!(
+                    "over canvas {w}x{h} [{}]: {:?} {:.0}x{:.0} share {:.3} on selection {}",
+                    if demo.is_empty() { "first start" } else { demo },
+                    l.id,
+                    r.width(),
+                    r.height(),
+                    share,
+                    sel.is_some_and(|s| s.intersects(r))
+                );
+            }
+            println!("over canvas {w}x{h} [{demo}] total share {total:.3}");
+        }
+    }
+}
+
+#[test]
+fn the_chat_can_be_set_to_a_side_or_closed_without_a_restart() {
+    use crate::ai::ui::ChatDock;
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.chrome.start.open = false;
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    a.set_chat_dock(ChatDock::Left);
+    assert!(a.prefs.ai_panel_open);
+    run(&mut a, &ctx, 1366.0, 768.0, 6);
+    let panel = egui::containers::panel::PanelState::load(&ctx, egui::Id::new("ddc.panel.ai")).expect("the chat is a panel").rect;
+    assert!(panel.left() < 200.0, "docked at the left: {panel:?}");
+    a.set_chat_dock(ChatDock::Right);
+    run(&mut a, &ctx, 1366.0, 768.0, 6);
+    let panel = egui::containers::panel::PanelState::load(&ctx, egui::Id::new("ddc.panel.ai")).expect("the chat is a panel").rect;
+    assert!(panel.right() > 1366.0 - 200.0, "docked at the right: {panel:?}");
+    a.set_chat_dock(ChatDock::Closed);
+    assert!(!a.prefs.ai_panel_open);
+}
+
+/// The guided-tip card is one line at the edge until opened, and neither it nor the 3D mouse
+/// hint strip lies on the selected element.
+#[test]
+fn the_tip_card_and_the_hint_strip_stay_off_the_model() {
+    for (w, h) in [(960.0, 600.0), (1366.0, 768.0), (1920.0, 1080.0)] {
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        a.chrome.start.open = false;
+        crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+        a.plan.fit(&a.ed);
+        crate::help::first_card::offer(&a);
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        run(&mut a, &ctx, w, h, 12);
+        let canvas = a.chrome.fold.canvas.expect("canvas");
+        let card = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.help.first_card"))).expect("the tip card is offered");
+        let share = card.width() * card.height() / (canvas.width() * canvas.height());
+        println!("tip card {w}x{h}: {:.0}x{:.0} share {share:.3}", card.width(), card.height());
+        assert!(card.height() <= 110.0, "one short block until opened: {card:?}");
+        if let Some(sel) = a.selection_screen() {
+            // a card that would cover the selection moves to free room, when the canvas has any
+            let room = (sel.left() - canvas.left()).max(canvas.right() - sel.right()).max(sel.top() - canvas.top()).max(canvas.bottom() - sel.bottom());
+            if room >= card.width().min(card.height()) + 16.0 {
+                assert!(!sel.intersects(card), "the tip card lies on the selection: {card:?} {sel:?}");
+            }
+        }
+        a.run("view.3d");
+        run(&mut a, &ctx, w, h, 12);
+        let hint: Option<Option<Rect>> = ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_hint")));
+        if let (Some(Some(hint)), Some(sel)) = (hint, a.selection_screen()) {
+            println!("hint strip {w}x{h}: {:.0}x{:.0}", hint.width(), hint.height());
+            assert!(!sel.intersects(hint), "the hint strip lies on the selection: {hint:?} {sel:?}");
+        }
+    }
+}

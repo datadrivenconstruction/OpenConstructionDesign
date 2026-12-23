@@ -1203,7 +1203,9 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
     {
         app.plan.fit(&app.ed);
     }
-    app.prefs.ribbon_small = std::env::args().any(|s| s == "--ribbon-small");
+    if std::env::args().any(|s| s == "--ribbon-small") {
+        app.prefs.ribbon_small = true;
+    }
     let argv: Vec<String> = std::env::args().collect();
     // `--ai-panel-w 280`: the AI panel at that width, as the setting would give it
     if let Some(w) = ddc_app::shot::ai_panel_w(&argv) {

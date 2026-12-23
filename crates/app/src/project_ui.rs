@@ -589,6 +589,9 @@ fn do_new(a: &mut EditorApp) {
 pub(crate) fn after_swap(a: &mut EditorApp) {
     crate::sheet_view::deactivate();
     crate::drafting_view::deactivate();
+    a.plan.drop_annotations();
+    a.sview.drop_annotations();
+    a.panes.drop_annotations();
     a.section = None;
     a.tabs.clear();
     a.view3d = false;
@@ -2987,6 +2990,35 @@ mod tests {
         assert_eq!(a.plan.drawings.sel, 0);
         assert!(!unsaved(&a).any());
         assert_eq!(a.plan.drawings.rules.clone(), rules);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// Ids start again in every file: a tag selected in the old one names another tag in the new
+    /// one, and Delete would take that.
+    #[test]
+    fn swap_to_other_project_lets_the_selected_annotations_go() {
+        use crate::modify_tools::ann_edit::tests::room_with_tag;
+        let (mut a, d) = app("ann211g");
+        let mut first = crate::editor::Editor::new_in_memory().unwrap();
+        let (_, tag) = room_with_tag(&mut first);
+        a.ed.replace_model(ddc_model::Model::from_bytes(&first.model.to_bytes().unwrap()).unwrap()).unwrap();
+        let r = 0.1;
+        let head = {
+            let t = a.ed.tags.iter().find(|t| t.id == tag).expect("the level has the tag");
+            ddc_geom::v2(t.head.0, t.head.1)
+        };
+        assert!(a.plan.tag_sel.press(&mut a.ed, head, r, false));
+        a.plan.dims.id = Some(1);
+        assert_eq!(a.plan.tag_sel.ids, vec![tag]);
+
+        let mut other = crate::editor::Editor::new_in_memory().unwrap();
+        assert_eq!(room_with_tag(&mut other).1, tag, "the other file has the same id");
+        a.ed.replace_model(ddc_model::Model::from_bytes(&other.model.to_bytes().unwrap()).unwrap()).unwrap();
+        after_swap(&mut a);
+        assert!(a.plan.tag_sel.ids.is_empty() && a.plan.tag_sel.drag.is_none());
+        assert!(a.plan.dims.id.is_none() && !a.plan.ann_menu_open());
+        a.plan.tag_sel.delete(&mut a.ed).unwrap();
+        assert!(a.ed.model.tags(a.ed.level).unwrap().iter().any(|t| t.id == tag), "the tag of the new file stays");
         let _ = std::fs::remove_dir_all(d);
     }
 

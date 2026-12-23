@@ -7,7 +7,9 @@ use super::{footprints, Cmd, Editor};
 use crate::status::Severity;
 use crate::units::{fmt_num_lang, format_length, Units};
 use ddc_geom::{layered::Strip, v2, V2};
-use ddc_model::{Error, Model};
+use ddc_model::{Annot, Error, Model, Tag};
+use std::collections::HashMap;
+use std::sync::Arc;
 
 use ddc_render::Scene;
 
@@ -15,6 +17,28 @@ use ddc_render::Scene;
 pub const OTHER_LEVEL: u32 = crate::scene_ids::OTHER_LEVEL;
 /// Element of site-context bodies in 3D (terrain, pads, masses): drawn, left out of zoom-to-fit.
 pub const SITE: u32 = crate::scene_ids::SITE;
+
+/// Annotations read from the model under one cache key, by level.
+#[derive(Default)]
+pub(crate) struct AnnMemo {
+    key: (u64, u64),
+    tags: HashMap<i64, Arc<Vec<Tag>>>,
+    dims: HashMap<i64, Arc<Vec<Annot>>>,
+    /// Reads of the model so far.
+    #[cfg(test)]
+    pub(crate) reads: usize,
+}
+
+impl AnnMemo {
+    fn at(&mut self, key: (u64, u64)) -> &mut Self {
+        if self.key != key {
+            self.key = key;
+            self.tags.clear();
+            self.dims.clear();
+        }
+        self
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RoomItem {
@@ -105,6 +129,7 @@ impl Editor {
         self.revision = self.revision.max(self.rev_top) + 1;
         self.rev_top = self.revision;
         *self.levels_memo.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
+        self.ann_memo.get_mut().unwrap_or_else(|e| e.into_inner()).at((0, 0));
         *self.markers_memo.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
@@ -126,6 +151,40 @@ impl Editor {
         let v = self.model.level_list().unwrap_or_default();
         *memo = Some((key, v.clone()));
         v
+    }
+
+    /// Tags of `level`, read once per cache key: the selection asks for them every frame.
+    pub fn tags_on(&self, level: i64) -> Result<Arc<Vec<Tag>>, Error> {
+        let key = self.cache_key();
+        let mut memo = self.ann_memo.lock().unwrap_or_else(|e| e.into_inner());
+        let memo = memo.at(key);
+        if let Some(v) = memo.tags.get(&level) {
+            return Ok(v.clone());
+        }
+        #[cfg(test)]
+        {
+            memo.reads += 1;
+        }
+        let v = Arc::new(self.model.tags(level)?);
+        memo.tags.insert(level, v.clone());
+        Ok(v)
+    }
+
+    /// Dimensions of `level`, read once per cache key.
+    pub fn dims_on(&self, level: i64) -> Result<Arc<Vec<Annot>>, Error> {
+        let key = self.cache_key();
+        let mut memo = self.ann_memo.lock().unwrap_or_else(|e| e.into_inner());
+        let memo = memo.at(key);
+        if let Some(v) = memo.dims.get(&level) {
+            return Ok(v.clone());
+        }
+        #[cfg(test)]
+        {
+            memo.reads += 1;
+        }
+        let v = Arc::new(self.model.dims(level)?);
+        memo.dims.insert(level, v.clone());
+        Ok(v)
     }
 
     pub fn level_name(&self) -> String {

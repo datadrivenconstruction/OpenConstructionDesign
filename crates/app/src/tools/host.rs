@@ -22,11 +22,7 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("arch.roof_extrusion", roof_extrusion);
     app.register_command("ctx.wall.attach", attach_top);
     app.register_command("ctx.wall.detach", detach_top);
-    app.register_command("ctx.floor.sketch", |a| {
-        if let Some(id) = slab_sel(a) {
-            crate::sketch_mode::begin(&mut a.ed, SketchHost::Slab(id));
-        }
-    });
+    app.register_command("ctx.floor.sketch", edit_boundary);
     app.register_command("ctx.floor.shape", |a| {
         if let Some(id) = slab_sel(a) {
             if let Err(e) = crate::shape_edit::begin(&mut a.ed, id) {
@@ -58,6 +54,21 @@ fn level_has_roof(ed: &crate::editor::Editor) -> bool {
         .sql()
         .query_row("SELECT count(*) FROM roof WHERE level=?1", [ed.level], |r| r.get::<_, i64>(0))
         .is_ok_and(|n| n > 0)
+}
+
+/// "Edit boundary" of the selected floor, ceiling, roof or shaft: its outline opens as a sketch.
+fn edit_boundary(a: &mut EditorApp) {
+    let Some(host) = crate::edit_here::boundary_host(&a.ed.selection) else {
+        a.ed.status = Some(a.sh.cat.t("host_shape.status.select_slab"));
+        return;
+    };
+    if let SketchHost::Roof(id) = host {
+        if matches!(a.ed.model.roof(id).map(|r| r.kind), Ok(RoofKind::Extrusion { .. })) {
+            a.ed.status = Some(a.sh.cat.t("elem.roof.edit_footprint_off"));
+            return;
+        }
+    }
+    crate::sketch_mode::begin(&mut a.ed, host);
 }
 
 fn slab_sel(a: &mut EditorApp) -> Option<i64> {

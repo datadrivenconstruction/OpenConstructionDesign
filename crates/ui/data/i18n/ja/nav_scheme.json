@@ -1,0 +1,23 @@
+{
+ "v3d.hint.nav_pro": "左: 選択と枠のドラッグ · 中: パン · Shift + 中: 回転 · ホイール: ズーム · 中ダブルクリック: 全体表示",
+ "v3d.hint.nav_game": "左: 選択 · 右: 回転 · 右 + W A S D: 移動 · 中: パン · ホイール: ズーム · F: 全体表示",
+ "v3d.hint.nav_keys": "中ボタンがない場合は、Space を押しながらドラッグでパン (Space + Shift: 回転)、または右のボタンを使います。",
+ "v3d.nav.orbit": "回転",
+ "v3d.nav.orbit_tip": "もう一度押すか Esc を押すまで、左ボタンで視点を回転します。",
+ "v3d.nav.pan": "パン",
+ "v3d.nav.pan_tip": "もう一度押すか Esc を押すまで、左ボタンで視点を平行移動します。",
+ "v3d.nav.fit": "全体表示",
+ "v3d.nav.fit_tip": "モデル全体を表示します (F)。",
+ "v3d.nav.card_new": "3D での操作方法",
+ "v3d.nav.card_changed": "操作方法が変わりました",
+ "v3d.nav.card_changed_body": "左ボタンは選択、選択枠のドラッグ、要素の移動だけになりました。中ボタンでパン、Shift + 中ボタンで回転、ホイールでズームします。",
+ "v3d.nav.card_ok": "了解",
+ "v3d.nav.card_game": "ゲーム操作",
+ "v3d.nav.card_classic": "左ボタンで回転",
+ "v3d.nav.card_back": "以前の方式に戻す",
+ "settings.nav_scheme": "マウス操作",
+ "settings.nav_scheme_desc": "3D、平面図、断面、シートで、どのボタンが選択でどのボタンが視点移動かを選びます。中ボタンがない場合は Space を押しながらドラッグします。",
+ "settings.nav_scheme.pro": "標準: 左で選択、中でパン",
+ "settings.nav_scheme.game": "ゲーム: 右で回転、手前の壁を非表示",
+ "settings.nav_scheme.classic": "旧式: 左ボタンで回転"
+}

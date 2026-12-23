@@ -410,6 +410,7 @@ ui.panel.fold.ai_chat	session	-	collapse or expand the assistant panel
 ui.panel.fold.help	session	-	collapse or expand the help panel
 ui.panel.fold.table	session	-	collapse or expand the schedule table
 ui.panel.props	dialog	-	toggle properties panel
+ui.panel.props_show	dialog	-	opens or reveals the properties panel, never folds it
 ui.panels.reset	session	-	reset panel layout
 ui.scale_down	session	-	UI scale down
 ui.scale_up	session	-	UI scale up

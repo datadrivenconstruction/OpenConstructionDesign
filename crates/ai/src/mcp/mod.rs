@@ -4,6 +4,7 @@
 //! tool registry as the chat. The live model is reachable only through the editor's worker.
 
 mod auth;
+pub mod check;
 mod rpc;
 mod server;
 pub mod stdio;

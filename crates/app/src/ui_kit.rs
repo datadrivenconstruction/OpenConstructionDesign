@@ -16,6 +16,7 @@ pub mod banner;
 pub mod card;
 pub mod dialog;
 pub mod element;
+pub mod free_spot;
 pub mod size;
 pub use autosave::{autosave_section, int_field, AutosaveOut};
 pub use card::*;

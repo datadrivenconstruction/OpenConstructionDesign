@@ -179,6 +179,14 @@ impl SnapState {
                 && over.is_none_or(|Override(k)| h.kind == k)
                 && best.is_none_or(|b| b.kind.rank() >= h.kind.rank())
         });
+        // a hit that slides along a line follows the cursor: the held point alone is stale
+        let keep = keep.map(|h| {
+            if !h.kind.slides() {
+                return h;
+            }
+            let d = |c: &SnapHit| (c.xy() - h.xy()).len();
+            cands.iter().filter(|c| c.kind == h.kind).min_by(|a, b| d(a).total_cmp(&d(b))).copied().unwrap_or(h)
+        });
         let hit = keep.or(best).unwrap_or(free);
         self.held = (hit.kind != SnapKind::Free).then_some(hit);
         hit
@@ -379,5 +387,21 @@ mod tests {
         let e = hit(SnapKind::Endpoint, v2(0.05, 0.0));
         s.resolve(v2(0.0, 0.0), 0.1, &[g], Hold::default());
         assert_eq!(s.resolve(v2(0.03, 0.0), 0.1, &[e, g], Hold::default()).kind, SnapKind::Endpoint);
+    }
+    /// A held guide that slides along its ray follows the cursor; a stale point would freeze the
+    /// length of the rubber band for the whole hold band.
+    #[test]
+    fn a_held_ray_snap_follows_the_cursor_along_it() {
+        let r = 0.1;
+        let mut s = SnapState::default();
+        let at = |x: f64| hit(SnapKind::Angle(0), v2(x, 0.0));
+        assert_eq!(s.resolve(v2(1.0, 0.03), r, &[at(1.0)], Hold::default()).p, at(1.0).p);
+        // the cursor moved 0.1 along the ray (inside the hold): the point went with it
+        assert_eq!(s.resolve(v2(1.1, 0.03), r, &[at(1.1)], Hold::default()).p, at(1.1).p);
+        // a point snap keeps its place
+        let e = hit(SnapKind::Endpoint, v2(0.0, 0.0));
+        let mut s = SnapState::default();
+        s.resolve(v2(0.0, 0.0), r, &[e], Hold::default());
+        assert_eq!(s.resolve(v2(0.1, 0.0), r, &[hit(SnapKind::Endpoint, v2(0.1, 0.0))], Hold::default()).p, e.p);
     }
 }

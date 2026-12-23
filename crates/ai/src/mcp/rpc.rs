@@ -43,6 +43,11 @@ Writes never change the model directly: they go to your draft, which only the pe
 Reads see the model with your draft on top. Group related writes with changeset_begin and changeset_commit; \
 draft_status shows what waits, request_apply puts the draft before the person, discard_draft rejects it.";
 
+/// What the server tells every agent at the start: the rules of the drafts and the working method.
+fn instructions() -> String {
+    format!("{INSTRUCTIONS} {}", crate::guidance::STAGES)
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Era {
     Modern,
@@ -208,7 +213,7 @@ fn initialize(shared: &Shared, id: &J, params: &J) -> Resp {
         "protocolVersion": version,
         "capabilities": {"tools": {"listChanged": false}, "resources": {"listChanged": false}},
         "serverInfo": server_info(),
-        "instructions": INSTRUCTIONS,
+        "instructions": instructions(),
     });
     result(id, Era::Legacy, object(body)).with("Mcp-Session-Id", session)
 }
@@ -222,7 +227,7 @@ fn discover(id: &J) -> Resp {
     let body = json!({
         "supportedVersions": versions,
         "capabilities": {"tools": {}, "resources": {}},
-        "instructions": INSTRUCTIONS,
+        "instructions": instructions(),
         "ttlMs": LIST_TTL_MS,
         "cacheScope": "private",
     });
@@ -310,7 +315,22 @@ fn agent_lang(head: &Head, params: &J) -> &'static str {
     }
 }
 
+/// The editor did not take the call in time: it never runs. The text names the likely cause and
+/// the next step, because the agent shows it to the person.
+fn not_taken(lang: &str, secs: u64) -> ToolOutcome {
+    registry::ensure_coded_in(
+        ToolOutcome::error(format!(
+            "{},\"status\":\"busy\",\"reason\":\"editor_not_taking_calls\",\"error\":\"the editor window did not take the call within {secs} s, so it did not run: the window may be minimized, busy with a long operation or waiting on a dialog\",\
+             \"next\":\"bring the editor window to the front and close any dialog, then try again; to see what is wrong run ddc mcp check\",\"code\":\"busy\"}}",
+            tools::FENCE
+        )),
+        lang,
+    )
+}
+
 /// A client that stops waiting takes the call back; once the worker holds it, its answer counts.
+/// A worker that has not taken the call after `pickup_wait` is not working: the answer says so
+/// at once instead of after the whole `call_wait`.
 fn run_tool(shared: &Shared, client: String, name: String, args: J, lang: &'static str) -> ToolOutcome {
     let (tx, rx) = mpsc::channel();
     let gate = CallGate::new(shared.revoked_flag());
@@ -328,16 +348,26 @@ fn run_tool(shared: &Shared, client: String, name: String, args: J, lang: &'stat
         return busy(lang);
     }
     let _busy = shared.call_started();
-    match rx.recv_timeout(shared.limits.call_wait) {
+    let started = web_time::Instant::now();
+    let pickup = shared.limits.pickup_wait.min(shared.limits.call_wait);
+    match rx.recv_timeout(pickup) {
+        Ok(out) => return out,
+        Err(mpsc::RecvTimeoutError::Disconnected) => return busy(lang),
+        Err(mpsc::RecvTimeoutError::Timeout) => {}
+    }
+    if gate.abandon() {
+        return if pickup < shared.limits.call_wait {
+            not_taken(lang, pickup.as_secs().max(1))
+        } else {
+            busy(lang)
+        };
+    }
+    // the worker took it in the meantime: the rest of the time is for its answer
+    let rest = shared.limits.call_wait.saturating_sub(started.elapsed());
+    match rx.recv_timeout(rest) {
         Ok(out) => out,
         Err(mpsc::RecvTimeoutError::Disconnected) => busy(lang),
-        Err(mpsc::RecvTimeoutError::Timeout) => {
-            if gate.abandon() {
-                busy(lang)
-            } else {
-                rx.recv().unwrap_or_else(|_| busy(lang))
-            }
-        }
+        Err(mpsc::RecvTimeoutError::Timeout) => rx.recv().unwrap_or_else(|_| busy(lang)),
     }
 }
 

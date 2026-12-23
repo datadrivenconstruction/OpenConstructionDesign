@@ -49,6 +49,9 @@ pub struct PlanView {
     pub b: crate::modify_tools::Lane,
     /// Selected placed dimension and the drag of its line.
     pub dims: crate::modify_tools::dims::DimSel,
+    /// Selected tags and the drag of their heads or elbow; the menu of the selected annotation.
+    pub tag_sel: crate::modify_tools::tag_hand::TagSel,
+    ann_menu: Option<(Pos2, V2)>,
     /// Underlay drawings (.dxf) per level, tracing and recognition.
     pub drawings: crate::drawing::Drawings,
     /// Wall outline edge counter: avoids rebuilding every frame (key is `EdgesStamp`).
@@ -160,6 +163,8 @@ impl Default for PlanView {
             clash_marks: vec![],
             b: Default::default(),
             dims: Default::default(),
+            tag_sel: Default::default(),
+            ann_menu: None,
             drawings: crate::drawing::Drawings::new(),
             edges: (None, Default::default()),
             classes: ((u64::MAX, 0), vec![]),
@@ -264,12 +269,24 @@ impl PlanView {
         self.frame.map(|(r, _)| r)
     }
 
-    /// Pixel of a model point when the plan fills `rect` at the current centre and scale.
+    /// The model was replaced: the selected tags and dimension were the old one's.
+    pub(crate) fn drop_annotations(&mut self) {
+        self.tag_sel = Default::default();
+        self.dims = Default::default();
+        self.ann_menu = None;
+    }
+
+    /// Whether the menu of a tag or a dimension is open.
+    pub(crate) fn ann_menu_open(&self) -> bool {
+        self.ann_menu.is_some()
+    }
+
     /// Where a model point sits on screen in the last frame (scripted shots click through it).
     pub fn screen_of(&self, p: V2) -> Option<Pos2> {
         self.frame.map(|(r, _)| self.screen_at(r, p))
     }
 
+    /// Pixel of a model point when the plan fills `rect` at the current centre and scale.
     pub fn screen_at(&self, rect: egui::Rect, p: V2) -> Pos2 {
         let c = rect.center();
         Pos2::new(
@@ -564,10 +581,14 @@ impl PlanView {
             }
         }
 
-        // navigation: middle mouse button pans, wheel zooms toward the cursor
-        if resp.dragged_by(egui::PointerButton::Middle) {
+        // navigation: middle mouse button (or Space + left drag) pans, wheel zooms toward the
+        // cursor, a double middle click fits the level
+        if crate::nav_scheme::pans_2d(&resp, ui, false) {
             let d = resp.drag_delta();
             self.center = self.center - v2(d.x as f64 / s, -d.y as f64 / s);
+        }
+        if resp.double_clicked_by(egui::PointerButton::Middle) {
+            self.fit(ed);
         }
         let hover = resp.hover_pos();
         self.cursor = hover.map(to_w);
@@ -587,6 +608,12 @@ impl PlanView {
         let no_snap = ui.input(|i| i.modifiers.alt);
         if no_snap != ed.tool.no_snap {
             ed.tool.no_snap = no_snap;
+            self.last = None;
+        }
+        // Shift held turns the orthogonal lock over; the segment follows at once
+        let flip = ui.input(|i| i.modifiers.shift);
+        if flip != ed.tool.ortho_flip {
+            ed.tool.ortho_flip = flip;
             self.last = None;
         }
         ed.tool.grid = grid_step(self.scale);
@@ -638,9 +665,18 @@ impl PlanView {
                 }
             }
         }
-        let crop_took = self.crop.input(ui, &resp, ed, ddc_model::ViewKey::Plan(ed.level), &to_s, &to_w);
-        let dim_took = !crop_took && self.dim_input(&resp, ed, &to_w);
-        let consumed = crop_took || self.b.input(ui, &resp, ed, &to_w, 8.0 / self.scale);
+        // Space + a held button is a pan by key: no crop, dimension, tag, running tool or frame sees that drag
+        let key_pan = crate::nav_scheme::key_nav(ui) && ui.input(|i| i.pointer.primary_down());
+        let crop_took = !key_pan && self.crop.input(ui, &resp, ed, ddc_model::ViewKey::Plan(ed.level), &to_s, &to_w);
+        let shift = ui.input(|i| i.modifiers.shift);
+        let tag_took = !crop_took && !key_pan && self.tag_input(&resp, shift, ed, &to_w);
+        let dim_took = tag_took || (!crop_took && !key_pan && self.dim_input(&resp, ed, &to_w));
+        if resp.secondary_clicked() && !crop_took && !self.b.busy(ed) && !ed.tool_armed() {
+            if let Some(p) = resp.interact_pointer_pos() {
+                self.ann_pick(ed, p, &to_w);
+            }
+        }
+        let consumed = crop_took || (!key_pan && self.b.input(ui, &resp, ed, &to_w, 8.0 / self.scale));
         if dim_took {
             // the press was on a dimension: no rubber band, no editor press/release
             self.b.drag = None;
@@ -660,6 +696,7 @@ impl PlanView {
         let consumed = consumed || grip;
         let rect_mode =
             matches!(ed.wall_mode(), Mode::Rect | Mode::Select)
+                && !key_pan
                 && !ed.opening_mode
                 && !consumed
                 && !self.drawings.pick_mode;
@@ -697,6 +734,20 @@ impl PlanView {
                 ed.input(Input::Click(ad.pointer([p.x, p.y]), Btn::Right));
             }
         }
+        // a double click on a selected element edits it (floor, roof, ceiling, shaft, curtain wall, component)
+        let dbl = ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary))
+            && ui.rect_contains_pointer(resp.rect);
+        if dbl
+            && !self.drawings.pick_mode
+            && !ed.tool_armed()
+            && !ed.opening_mode
+            && ed.sketch.is_none()
+        {
+            // a floor is clicked at its centroid, where its move grip sits: that press is still a click
+            if let Some(cmd) = crate::edit_here::dbl_command(&ed.selection) {
+                crate::edit_here::request(ui.ctx(), cmd);
+            }
+        }
         if resp.double_clicked() && self.drawings.pick_mode && !consumed && recog_hover.is_none() {
             if let Some(p) = resp.interact_pointer_pos() {
                 let m = ui.input(|i| i.modifiers);
@@ -729,8 +780,16 @@ impl PlanView {
             }
         }
         let free = crate::ui_kit::canvas_owns_keys(ui.ctx());
-        let dim_keys = self.dims.id.is_some() || self.dims.drag.is_some();
+        let dim_keys = self.dims.id.is_some()
+            || self.dims.drag.is_some()
+            || !self.tag_sel.ids.is_empty()
+            || self.tag_sel.drag.is_some();
         if free && !ui.ctx().wants_keyboard_input() && !self.b.busy(ed) && dim_keys {
+            let dragging = self.dims.drag.is_some() || self.tag_sel.drag.is_some();
+            if !dragging && self.ann_menu.is_none() && crate::modify_tools::tag_hand::menu_key(ui) {
+                self.ann_menu = crate::modify_tools::tag_hand::key_anchor(ed, &self.tag_sel, &self.dims)
+                    .map(|q| (self.screen_at(rect, q), q));
+            }
             let (del, esc) = ui.input_mut(|i| {
                 (
                     i.consume_key(egui::Modifiers::NONE, egui::Key::Delete),
@@ -738,12 +797,15 @@ impl PlanView {
                 )
             });
             if del {
-                if let Err(m) = self.dims.delete(ed) {
+                let out = if self.tag_sel.ids.is_empty() { self.dims.delete(ed) } else { self.tag_sel.delete(ed) };
+                if let Err(m) = out {
                     ed.say(crate::status::Severity::Refusal, m);
                 }
             }
-            if esc {
+            // the open menu closes first, the selection stays
+            if esc && self.ann_menu.take().is_none() {
                 self.dims.escape();
+                self.tag_sel.escape();
             }
         }
         // an Esc that takes the focus from a text field (the click bar) is the field's alone
@@ -1654,6 +1716,19 @@ impl PlanView {
             }
             cursor_labels.push(Prio::Snap, Style::Snap, text);
         }
+        // the orthogonal axis the segment is held on: a dashed line through its start
+        if let (Some(ax), Some(f), Some(_), true) =
+            (ed.tool.ortho_axis, ed.tool.query_from_in(ed.wall_draft()), hover, ed.tool_armed())
+        {
+            let held_on_point = ed.tool.snap().is_some_and(|s| crate::angle_aid::binding(s.kind));
+            let sp = to_s(f);
+            let d = to_s(f + ax) - sp;
+            if !held_on_point && d.length() > 0.0 {
+                let u = d / d.length();
+                let reach = painter.clip_rect().size().length();
+                overlay::snap_trace(&painter, sp - u * reach, sp + u * reach, ov);
+            }
+        }
         if hover.is_some() && ed.tool_armed() {
             crate::snap_refine::paint_tool(&painter, &to_s, &ed.tool, ed.wall_draft(), ov);
         }
@@ -1776,6 +1851,9 @@ impl PlanView {
         crate::area_plan_ui::legend(ui, ed, crate::ai::ui::card::free_part(rect), t);
         self.b.draw(ui, &painter, ed, &to_s, rect, t);
         crate::modify_tools::dims::draw_selected(&painter, ed, &self.dims, &to_s, t);
+        crate::modify_tools::tag_hand::draw_selected(&painter, ed, &self.tag_sel, &to_s, t);
+        let r = 8.0 / self.scale;
+        crate::modify_tools::tag_hand::menu(ui, ed, &mut self.tag_sel, &mut self.dims, &mut self.ann_menu, r);
         crate::tools::options(ui, rect, ed, t);
         crate::solid_tools::options(ui, rect, t);
         crate::isolate::Vis::restore(ed, stash);
@@ -1828,6 +1906,77 @@ impl PlanView {
         }
     }
 
+    /// Tags in Select mode: a click selects, a drag of the head moves the selected tags, a drag
+    /// of an elbow grip bends the leader (one undo step). True: the pointer event is a tag's.
+    fn tag_input(
+        &mut self,
+        resp: &egui::Response,
+        shift: bool,
+        ed: &mut Editor,
+        to_w: &dyn Fn(Pos2) -> V2,
+    ) -> bool {
+        self.tag_sel.sync(ed);
+        if self.b.busy(ed) || ed.tool_armed() || ed.opening_mode {
+            self.tag_sel.drag = None;
+            return false;
+        }
+        let r = 8.0 / self.scale;
+        let primary = egui::PointerButton::Primary;
+        if resp.drag_started_by(primary) {
+            // the button went down before the drag was noticed: pick where it went down
+            if let Some(p) = resp.ctx.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos()) {
+                if self.tag_sel.press(ed, to_w(p), r, shift) {
+                    self.dims.id = None;
+                }
+            }
+        }
+        if self.tag_sel.drag.is_some() {
+            if let Some(h) = resp.hover_pos().or(resp.interact_pointer_pos()) {
+                self.tag_sel.moved(to_w(h));
+            }
+            if resp.drag_stopped_by(primary) {
+                if let Err(m) = self.tag_sel.release(ed) {
+                    ed.say(crate::status::Severity::Refusal, m);
+                }
+            }
+            return true;
+        }
+        if resp.clicked() {
+            if let Some(p) = resp.interact_pointer_pos() {
+                if self.tag_sel.click(ed, to_w(p), r, shift) {
+                    self.dims.id = None;
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// A tag or a dimension of the live plan lies under model point `w`: its right click is the
+    /// annotation menu's, not the general quick menu's.
+    pub fn annotation_under(&self, ed: &Editor, w: V2) -> bool {
+        let r = 8.0 / self.scale.max(1e-6);
+        self.tag_sel.hit(ed, w, r).is_some() || crate::modify_tools::dims::hit_in(ed, ed.level, w, r).is_some()
+    }
+
+    /// A right click on a tag or a dimension selects it and asks for its menu.
+    fn ann_pick(&mut self, ed: &mut Editor, p: Pos2, to_w: &dyn Fn(Pos2) -> V2) {
+        let (w, r) = (to_w(p), 8.0 / self.scale);
+        if let Some(t) = self.tag_sel.hit(ed, w, r) {
+            if !self.tag_sel.ids.contains(&t.id) {
+                self.tag_sel.ids = vec![t.id];
+            }
+            self.dims.id = None;
+            ed.selection.clear();
+            self.ann_menu = Some((p, w));
+        } else if let Some((id, _)) = crate::modify_tools::dims::hit(ed, w, r) {
+            self.dims.id = Some(id);
+            self.tag_sel.ids.clear();
+            ed.selection.clear();
+            self.ann_menu = Some((p, w));
+        }
+    }
+
     /// Placed dimensions in Select mode: a click selects one where no element is, a drag of
     /// its line moves it (one undo step). True: the pointer event belongs to a dimension.
     fn dim_input(
@@ -1845,7 +1994,7 @@ impl PlanView {
         let r = 8.0 / self.scale;
         let primary = egui::PointerButton::Primary;
         if resp.drag_started_by(primary) {
-            if let Some(p) = resp.interact_pointer_pos() {
+            if let Some(p) = resp.ctx.input(|i| i.pointer.press_origin()).or(resp.interact_pointer_pos()) {
                 let w = to_w(p);
                 let elem = dims::element_at(ed, w, r, |s| self.b.vis.visible(ed, s));
                 self.dims.press(ed, w, r, elem);
@@ -2100,7 +2249,12 @@ pub(crate) fn snap_marker_glyph(
     ov: &crate::overlay::Palette,
 ) {
     let p = to_s(sn.p);
-    if let (SnapKind::Angle(_), Some(f)) = (sn.kind, from) {
+    // the ray the answer rides on is drawn from where the segment starts
+    let ray = matches!(
+        sn.kind,
+        SnapKind::Angle(_) | SnapKind::Parallel | SnapKind::Extension | SnapKind::EqualStep | SnapKind::Perpendicular
+    );
+    if let (true, Some(f)) = (ray, from) {
         overlay::snap_trace(painter, to_s(f), p, ov);
     }
     overlay::snap_glyph(painter, p, snap_glyph(sn.kind), ov);
@@ -3390,3 +3544,7 @@ fn label_point(r: &ddc_geom::rooms::Region, lo: V2, hi: V2) -> V2 {
 #[cfg(test)]
 #[path = "plan_view_dim_tests.rs"]
 mod dim_tests;
+
+#[cfg(test)]
+#[path = "plan_view_nav_tests.rs"]
+mod nav_tests;

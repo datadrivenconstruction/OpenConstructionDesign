@@ -30,6 +30,7 @@
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
 //!   density compact|normal|comfortable|touch  the interface density (not saved)
+//!   dock browser|props left|right|bottom|float  where that panel stands (not saved)
 //!   ui-tour STEP      the interface tour on that step (1-8)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
 //!   library-demo simple|advanced|all|type2|turn  the library window with a family picked, words joined by +
@@ -70,8 +71,10 @@
 //!   scroll X,Y DX,DY  mouse wheel at screen points (DY > 0 moves the content down)
 //!   drag X,Y DX,DY [STEPS [l|m|r [1]]]   press, move in STEPS, release (screen points, 1 = a frame per move)
 //!   box X1,Y1 X2,Y2   drag a selection box on the plan, model metres
+//!   drag-at X,Y X2,Y2 [STEPS]   press and drag between two plan points, model metres (a tag, a dimension)
 //!   `shift+`, `ctrl+`, `alt+` before the first argument of at, tap, drag, box, scroll hold the key
 //!   key delete        any egui key name in any case: delete, F5, arrowleft, a
+//!   nav pro|game|classic|first|changed   the mouse scheme; `first`: the first-start card, `changed`: the note for old users
 //!   hide-cats A B    these categories hidden in 3D (window door other ...); none: all shown
 //!   sky PRESET|off    daylight of the realistic 3D style: morning, noon, evening, overcast
 //!   scene NAME        an acceptance scene (`shot_scenes`: tower, complib, all3d...) built in the editor
@@ -95,6 +98,7 @@ pub struct Step {
 
 const SETUP: [&str; 5] = ["size", "scale", "lang", "theme", "open"];
 const ACTIONS: &[&str] = &[
+    "nav",
     "cam",
     "sky",
     "render",
@@ -102,6 +106,7 @@ const ACTIONS: &[&str] = &[
     "error",
     "scroll",
     "drag",
+    "drag-at",
     "box",
     "seq",
     "shots",
@@ -129,6 +134,7 @@ const ACTIONS: &[&str] = &[
     "import",
     "onboard",
     "density",
+    "dock",
     "ui-tour",
     "sheet-demo",
     "issues-demo",
@@ -628,17 +634,23 @@ pub fn run(
                 r.pass(&mut app, vec![vec![egui::Event::PointerMoved(p)], vec![wheel]], 2);
                 r.mods.set(egui::Modifiers::NONE);
             }
-            "drag" | "box" => {
+            "drag" | "box" | "drag-at" => {
                 let (m, a) = split_mods(&s.arg);
                 let w: Vec<&str> = a.split_whitespace().collect();
-                let usage = if s.verb == "box" { "box X1,Y1 X2,Y2" } else { "drag X,Y DX,DY [STEPS [l|m|r [1]]]" };
+                let usage = match s.verb.as_str() {
+                    "box" => "box X1,Y1 X2,Y2",
+                    "drag-at" => "drag-at X,Y X2,Y2 [STEPS]",
+                    _ => "drag X,Y DX,DY [STEPS [l|m|r [1]]]",
+                };
                 let (&p0, &p1) = (w.first().ok_or_else(|| err(usage))?, w.get(1).ok_or_else(|| err(usage))?);
                 let (a0, a1) = (pair_of(s, p0)?, pair_of(s, p1)?);
-                let (from, to, steps, button, shoot) = if s.verb == "box" {
+                let (from, to, steps, button, shoot) = if s.verb == "box" || s.verb == "drag-at" {
                     let on = |q: (f64, f64)| {
                         app.plan.screen_of(ddc_geom::v2(q.0, q.1)).ok_or_else(|| err("the plan is not on screen"))
                     };
-                    (on(a0)?, on(a1)?, 8, egui::PointerButton::Primary, false)
+                    // drag-at: both ends in model metres, as a person drags a tag or a dimension on the plan
+                    let steps = if s.verb == "box" { Ok(8) } else { w.get(2).map_or(Ok(20), |t| t.parse::<usize>()) };
+                    (on(a0)?, on(a1)?, steps.map_err(|_| err(usage))?, egui::PointerButton::Primary, false)
                 } else {
                     let from = egui::pos2(a0.0 as f32, a0.1 as f32);
                     let button = match w.get(3).copied().unwrap_or("l") {
@@ -670,6 +682,21 @@ pub fn run(
                 let at = |a: &str| point3(&Step { arg: a.trim().to_string(), ..s.clone() }, app.ed.elevation);
                 let (eye, tgt) = (at(e)?, at(t)?);
                 look(&mut app.view.camera, eye, tgt);
+            }
+            "nav" => {
+                use crate::nav_scheme as ns;
+                match s.arg.as_str() {
+                    a @ ("pro" | "game" | "classic") => {
+                        app.prefs.nav_scheme = ns::Scheme::parse(a).unwrap_or_default();
+                        ns::set(app.prefs.nav_scheme);
+                    }
+                    a @ ("first" | "changed") => {
+                        app.prefs.nav_seen = false;
+                        app.prefs.nav_existing = a == "changed";
+                        ns::set_notice(false, a == "changed");
+                    }
+                    _ => return Err(err("nav pro|game|classic|first|changed")),
+                }
             }
             "sky" => {
                 app.view.sky = match s.arg.as_str() {
@@ -787,6 +814,16 @@ pub fn run(
                 r.mods.set(m);
                 r.pass(&mut app, vec![key(k, m)], 2);
                 r.mods.set(egui::Modifiers::NONE);
+            }
+            "dock" => {
+                let bad = || err("dock browser|props left|right|bottom|float");
+                let (who, at) = s.arg.split_once(' ').ok_or_else(bad)?;
+                let spot = crate::shell::dock_place::Spot::parse(at).ok_or_else(bad)?;
+                match who {
+                    "browser" => app.prefs.browser_place = spot.key().into(),
+                    "props" => app.prefs.props_place = spot.key().into(),
+                    _ => return Err(bad()),
+                }
             }
             "density" => {
                 if !ddc_ui::looks::DENSITIES.contains(&s.arg.as_str()) {

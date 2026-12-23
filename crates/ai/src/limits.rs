@@ -347,7 +347,7 @@ limits! {
     MCP_DOCS = "mcp_docs", 3, Count, G, "guides docs_lookup answers in the core tool list",
         tools: [], doc: "", src: ["ai/src/mcp/tools.rs::DOCS_MAX"];
     MCP_REPLY = "mcp_reply", 64 << 20, Bytes, G, "one tool server reply is held in memory",
-        tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::MAX_REPLY"];
+        tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::MAX_REPLY", "ai/src/mcp/check.rs::MAX_BODY"];
     MCP_CONNECT_TIMEOUT = "mcp_connect_timeout", 5, Seconds, G, "a tool server that does not start fails fast",
         tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::CONNECT_TIMEOUT"];
     MCP_TEST_TIMEOUT = "mcp_test_timeout", 300, Seconds, G, "the test client gives up on a silent server",

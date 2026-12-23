@@ -397,6 +397,46 @@ fn auto_chip(ui: &mut egui::Ui, th: &ddc_ui::Theme, lang: ddc_ui::Lang) -> bool 
     .inner
 }
 
+/// Why the server could not start, in the words of what the person does next. The operating
+/// system's own text does not say that a port is taken or held back.
+pub(crate) fn start_error(port: u16, e: &std::io::Error) -> String {
+    use std::io::ErrorKind;
+    match e.kind() {
+        ErrorKind::AddrInUse => format!(
+            "port {port} is already used by another program, or by another editor window or an older version that is still running: close it, or choose a different port"
+        ),
+        ErrorKind::PermissionDenied => format!(
+            "port {port} is not allowed here: the system keeps some port ranges for other services or a firewall blocks it; choose a different port"
+        ),
+        _ => e.to_string(),
+    }
+}
+
+/// The text key of a step of the connection check.
+fn step_key(name: &str) -> &'static str {
+    match name {
+        "listening" => "mcp.check.step.listening",
+        "server" => "mcp.check.step.server",
+        "handshake" => "mcp.check.step.handshake",
+        "tools" => "mcp.check.step.tools",
+        _ => "mcp.check.step.editor",
+    }
+}
+
+/// The text key of what to do next for a verdict of the connection check.
+fn next_key(v: ddc_ai::mcp::check::Verdict) -> &'static str {
+    use ddc_ai::mcp::check::Verdict;
+    match v {
+        Verdict::Ready => "mcp.check.next.ready",
+        Verdict::NotRunning => "mcp.check.next.not_running",
+        Verdict::NotOurs => "mcp.check.next.not_ours",
+        Verdict::NoToken => "mcp.check.next.no_token",
+        Verdict::TokenRejected => "mcp.check.next.token_rejected",
+        Verdict::EditorNotTaking => "mcp.check.next.editor_not_taking_calls",
+        Verdict::Broken => "mcp.check.next.broken",
+    }
+}
+
 /// The running server with its queue. Holds nothing of the model.
 pub struct McpBridge {
     handle: McpHandle,
@@ -427,8 +467,8 @@ impl McpBridge {
             ),
         };
         let (tx, rx) = mpsc::channel();
-        let handle =
-            mcp::serve_with(McpConfig { port, token }, limits, tx).map_err(|e| e.to_string())?;
+        let handle = mcp::serve_with(McpConfig { port, token }, limits, tx)
+            .map_err(|e| start_error(port, &e))?;
         Ok(McpBridge {
             handle,
             rx,
@@ -659,6 +699,9 @@ struct BridgeUi {
     /// The model epoch whose stored policy was already reset to asking.
     guard_epoch: Option<u64>,
     toast: Option<&'static str>,
+    /// The connection check that is running on its own thread, and the last one that finished.
+    check_rx: Option<mpsc::Receiver<ddc_ai::mcp::check::Report>>,
+    check: Option<ddc_ai::mcp::check::Report>,
 }
 
 impl BridgeUi {
@@ -1053,13 +1096,17 @@ impl BridgeUi {
                 }
             }
         }
-        if let Some(p) = port_row(ui, &th, lang, self.settings.port, self.settings.enabled).0 {
+        // a start that failed leaves the port open for a change, which tries again
+        let locked = self.settings.enabled && self.error.is_none();
+        if let Some(p) = port_row(ui, &th, lang, self.settings.port, locked).0 {
             self.settings.port = p;
+            self.error = None;
             self.save();
         }
         if let Some(e) = &self.error {
             crate::ui_kit::error_note(ui, &crate::tr_in(lang, "mcp.set.error", &[("error", e.as_str())]));
         }
+        self.check_row(ui, &th, lang, live);
         if current == McpPolicy::AutoApply && auto_chip(ui, &th, lang) {
             out.policy = Some(McpPolicy::Confirm);
         }
@@ -1097,6 +1144,75 @@ impl BridgeUi {
             ui.label(egui::RichText::new(t("agent_draft.set.drafts")).color(th.c("text.secondary")));
         });
         out
+    }
+
+    /// The button that checks the connection the way an agent's client connects, on its own
+    /// thread so that the window never waits, and what it found.
+    fn check_row(&mut self, ui: &mut egui::Ui, th: &ddc_ui::Theme, lang: ddc_ui::Lang, live: Option<Live>) {
+        use ddc_ui::widgets::Tone;
+        let t = |k: &str| crate::tr_in(lang, k, &[]);
+        if let Some(rx) = &self.check_rx {
+            match rx.try_recv() {
+                Ok(r) => {
+                    self.check = Some(r);
+                    self.check_rx = None;
+                }
+                Err(mpsc::TryRecvError::Empty) => ui.ctx().request_repaint_after(Duration::from_millis(100)),
+                Err(mpsc::TryRecvError::Disconnected) => self.check_rx = None,
+            }
+        }
+        let running = self.check_rx.is_some();
+        let clicked = form_row(ui, th, &t("mcp.check.caption"), |ui, _| {
+            let label = t(if running { "mcp.check.running" } else { "mcp.check.button" });
+            ui.add_enabled_ui(!running, |ui| {
+                Button::secondary(&label)
+                    .small()
+                    .show(ui, th)
+                    .on_hover_text(t("mcp.check.tip"))
+                    .on_disabled_hover_text(t("mcp.check.running"))
+                    .clicked()
+            })
+            .inner
+        });
+        if clicked {
+            let port = live.map_or(self.settings.port, |l| l.port);
+            let token = match &self.bridge {
+                Some(b) => b.token().ok().flatten(),
+                None => mcp::load_token(ddc_ai::secret::default_store().as_ref()).ok().flatten(),
+            };
+            let (tx, rx) = mpsc::channel();
+            let spawned = crate::jobs::spawn_guarded(
+                "mcp-check",
+                move || {
+                    let _ = tx.send(ddc_ai::mcp::check::run(port, token.as_ref(), Duration::from_secs(15)));
+                },
+                |_| {},
+            );
+            if spawned.is_ok() {
+                self.check = None;
+                self.check_rx = Some(rx);
+            }
+        }
+        let Some(r) = &self.check else {
+            return;
+        };
+        form_row(ui, th, &t("mcp.check.result"), |ui, _| {
+            let (text, tone) = if r.ok() { (t("mcp.check.ok"), Tone::Success) } else { (t("mcp.check.bad"), Tone::Danger) };
+            ddc_ui::widgets::badge(ui, th, &text, tone);
+        });
+        for s in &r.steps {
+            let mark = t(if s.ok { "mcp.check.mark.ok" } else { "mcp.check.mark.failed" });
+            let name = t(step_key(s.name));
+            // what a failed step reports is the system's own wording; the numbers of a good one stay
+            let line = if s.ok && s.name != "tools" {
+                format!("{mark}: {name} ({} ms)", s.ms)
+            } else {
+                format!("{mark}: {name}: {} ({} ms)", s.detail, s.ms)
+            };
+            row_hint(ui, th, &line);
+        }
+        let port = r.port.to_string();
+        row_hint(ui, th, &crate::tr_in(lang, next_key(r.verdict), &[("port", port.as_str())]));
     }
 
     fn settings_window(&mut self, app: &mut EditorApp, ctx: &egui::Context) {
@@ -1387,6 +1503,34 @@ mod tests {
             Some(McpPolicy::Confirm)
         );
         assert!(ui.ask.is_none(), "turning asking back on asks nothing");
+    }
+
+    #[test]
+    fn every_step_and_verdict_of_the_check_has_a_text_in_each_language() {
+        use ddc_ai::mcp::check::Verdict;
+        let verdicts = [Verdict::Ready, Verdict::NotRunning, Verdict::NotOurs, Verdict::NoToken, Verdict::TokenRejected, Verdict::EditorNotTaking, Verdict::Broken];
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Es, ddc_ui::Lang::Ar, ddc_ui::Lang::Ja] {
+            for k in ["listening", "server", "handshake", "tools", "editor"].map(step_key).into_iter().chain(verdicts.map(next_key)).chain(["mcp.check.mark.ok", "mcp.check.mark.failed"]) {
+                let text = crate::tr_in(lang, k, &[]);
+                assert!(!text.is_empty() && text != k, "{lang:?}: {k}");
+            }
+            let port = crate::tr_in(lang, next_key(Verdict::NotRunning), &[("port", "47621")]);
+            assert!(port.contains("47621") && !port.contains("{port}"), "{lang:?}: {port}");
+        }
+    }
+
+    #[test]
+    fn a_port_that_cannot_be_bound_is_explained_in_the_words_of_the_next_step() {
+        use std::io::{Error, ErrorKind};
+        let busy = start_error(47621, &Error::from(ErrorKind::AddrInUse));
+        assert!(busy.contains("47621") && busy.contains("another program") && busy.contains("choose a different port"), "{busy}");
+        let held = start_error(1500, &Error::from(ErrorKind::PermissionDenied));
+        assert!(held.contains("1500") && held.contains("not allowed here"), "{held}");
+        // a second server on the port of a running one says the same, not the system's own text
+        let store: Arc<dyn SecretStore> = Arc::new(ddc_ai::MemoryStore::new());
+        let first = McpBridge::start(0, store.clone()).unwrap();
+        let second = McpBridge::start(first.port(), store).err().expect("the port is taken");
+        assert!(second.contains(&first.port().to_string()) && second.contains("already used"), "{second}");
     }
 
     #[test]

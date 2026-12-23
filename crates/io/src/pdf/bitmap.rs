@@ -155,7 +155,7 @@ impl ttf_parser::OutlineBuilder for Outline {
 }
 
 /// The sheet on white at `px_per_mm`. Images on it are left out.
-pub(crate) fn picture(sheet: &Sheet, px_per_mm: f64) -> PdfImage {
+pub fn picture(sheet: &Sheet, px_per_mm: f64) -> PdfImage {
     let side = |mm: f64| (mm * px_per_mm).ceil().clamp(1.0, 8000.0) as usize;
     let (w, h) = (side(sheet.width_mm), side(sheet.height_mm));
     let mut c = Canvas { w, h, k: px_per_mm, rgba: vec![255; w * h * 4], cover: vec![0.0; w] };

@@ -25,6 +25,8 @@ use crate::RenderState;
 
 pub mod chrome;
 pub mod clash_win;
+pub mod bar_place;
+pub mod dock_place;
 pub mod dock_ui;
 pub mod fold;
 pub mod panel_fold;
@@ -96,7 +98,13 @@ mod i18n_lint;
 #[cfg(test)]
 mod start_card_tests;
 #[cfg(test)]
+mod ann_nav_tests;
+#[cfg(test)]
+mod nav_space_tests;
+#[cfg(test)]
 mod undo_toast_tests;
+#[cfg(test)]
+mod dock_place_tests;
 
 /// Command handler a tool module registers from its `register(&mut EditorApp)`.
 pub type Handler = fn(&mut EditorApp);
@@ -1296,6 +1304,9 @@ impl EditorApp {
             return;
         }
         crate::edit3d::pre_input(self, ctx);
+        if let Some(cmd) = crate::edit_here::take(ctx) {
+            self.run(cmd);
+        }
         if crate::plan_view::take_go3d(ctx) {
             self.run("view.3d");
         }
@@ -1433,6 +1444,7 @@ impl EditorApp {
         crate::ai::ui::card::frame(self, ctx, area);
         crate::quick::frame(self, ctx, area, &mut fire);
         self.panel_overlays(ctx, &ws, area, &t, &mut fire);
+        self.keep_selection_visible(ctx, area);
         self.mode_surfaces(ctx, area, &mut fire);
         self.clean_screen_exit(ctx, area);
         let ru = self.sh.cat.lang == ddc_ui::Lang::Ru;
