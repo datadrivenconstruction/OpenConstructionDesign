@@ -10,6 +10,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - **The frame calculation can give other results when it is run again:** a Poisson's ratio given without a stiffness was ignored and now sets the shear modulus. Timber with its own stiffness keeps the typical ratio of shear modulus to stiffness of its class; before, it got the formula for isotropic materials, about six times too stiff in shear.
 - Changing stiffness or Poisson's ratio in the card drops a shear modulus stored on its own, because it belonged to the old values. Undo brings it back.
 - A density that is not set no longer passes silently: the card, the result window, the report and the IFC file say that own weight is not counted.
+- **Check older modal results:** up to 2.1.1 the modal analysis counted a member material without a density as weightless and did not say so. That happened with aluminium, which gets no density by itself, and with materials whose density was left empty. The mass was too small, so the periods were too short and the base shear as a rule too low: such results were too favourable. Set the density and run the analysis again; opening such a project shows the note beside the old result.
 - A stored result is never recalculated by itself. When the material values are different now, or the result was stored without them, the window, the report and the IFC file say so.
 
 ## 2.1.1
