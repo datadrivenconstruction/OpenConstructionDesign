@@ -637,3 +637,17 @@ fn family_quick_is_listed_in_the_browser_and_checks_nothing_there() {
     let sent = format!("{:?}", asked[2].messages);
     assert!(sent.contains("not available in the browser"), "{sent}");
 }
+
+#[test]
+fn an_out_that_appeared_during_the_run_is_kept() {
+    let d = std::env::temp_dir().join(format!("ddc-ai-out-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let out = d.join("out.ddc");
+    std::fs::write(&out, "somebody's").unwrap();
+    let wall = json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [6, 0]}]});
+    let (q, _) = req("draw a wall", vec![call("create_elements", wall), say("done")]);
+    crate::ai::headless::run_project_with(None, Some(&out), &q, Extras::default());
+    assert_eq!(std::fs::read_to_string(&out).unwrap(), "somebody's");
+    let _ = std::fs::remove_dir_all(&d);
+}
