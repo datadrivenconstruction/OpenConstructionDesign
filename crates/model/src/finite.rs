@@ -630,6 +630,42 @@ mod tests {
         rm(&p);
     }
 
+    /// 2.1.0 and older wrote no writer stamp: their checksum says the file is a project of ours.
+    #[test]
+    fn an_older_project_with_an_infinite_number_opens_with_the_warning_and_saves() {
+        let (p, work) = (saved("old-inf", 0), tmp("old-inf-open"));
+        poison(&p);
+        as_2_0(&p);
+        let bytes = std::fs::read(&p).unwrap();
+        let back = Model::from_bytes(&bytes).expect("and so do its bytes");
+        assert_eq!(back.finite_problem().map(|f| f.0).as_deref(), Some("wall"));
+        {
+            let m = open_copy_of(&p, &work).expect("the owner is not locked out");
+            assert!(m.finite_news(), "the warning is told");
+            let wall: i64 = m.sql().query_row("SELECT id FROM wall", [], |r| r.get(0)).unwrap();
+            assert_eq!(m.finite_problem(), Some(("wall".to_string(), wall)));
+            m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+        }
+        assert_eq!(crate::file::verify_file(&p).unwrap(), crate::Verified::Ok);
+        let m = open_copy_of(&p, &work).expect("the saved file opens again");
+        assert!(m.finite_problem().is_some());
+        drop(m);
+        rm(&work);
+        rm(&p);
+    }
+
+    #[test]
+    fn an_older_checksum_that_does_not_match_opens_nothing_more() {
+        let (p, work) = (saved("old-bad", 0), tmp("old-bad-open"));
+        as_2_0(&p);
+        // after the checksum: not what an older release saved
+        poison(&p);
+        assert!(open_copy_of(&p, &work).is_err());
+        assert!(matches!(Model::from_bytes(&std::fs::read(&p).unwrap()).err(), Some(Error::Corrupt(_))));
+        rm(&work);
+        rm(&p);
+    }
+
     /// Open time of a generated big model: the old path ran the page check and the scan before
     /// the first frame; a sealed file runs only the page check.
     #[test]
