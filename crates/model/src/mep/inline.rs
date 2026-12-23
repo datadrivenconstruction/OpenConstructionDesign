@@ -276,6 +276,17 @@ impl Model {
         }
     }
 
+    /// Nominal size of run `id` and of the connector it ends on, mm, while the run is the
+    /// larger one and does not fit it: the state [`Model::fit_end`] refuses.
+    pub fn mep_misfit(&self, id: i64, comp: i64, connector: &str) -> Option<(f64, f64)> {
+        let s = read_run(&self.db, id).ok()?;
+        let port = self.world_port(comp, connector).ok()?;
+        let pts = s.pts();
+        let on = [pts.first()?, pts.last()?].iter().any(|e| (**e - at(port.at)).len() < PORT_TOL);
+        let (port_mm, run_mm) = (port.size * 1000.0, nominal_mm(&s));
+        (on && !fits(&s, &port) && port_mm <= run_mm).then_some((run_mm, port_mm))
+    }
+
     fn fit_to(&mut self, id: i64, s: &RunSpec, new: &RunSpec, near: V3) -> Result<(), Error> {
         let feeder: i64 =
             self.db.query_row("SELECT count(*) FROM mep_port WHERE stub=?1", [id], |r| r.get(0))?;

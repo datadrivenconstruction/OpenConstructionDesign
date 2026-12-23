@@ -1,5 +1,10 @@
 {
  "ai.reimport.delete_title": "{file}: smazat prvky, které už v souboru nejsou ({n}); zde upravené a ponechané: {edited}",
  "ai.issue.mass_delete": "Bude smazáno {0} z {1} prvků. Toto musí potvrdit uživatel",
- "ai.issue.wipe": "Plán by smazal všech {1} prvků modelu (smazáno {0}). Nikdy se neuplatní jedním krokem"
+ "ai.issue.wipe": "Plán by smazal všech {1} prvků modelu (smazáno {0}). Nikdy se neuplatní jedním krokem",
+ "ai.issue.torn_blocked": "Trasa {0} ({1}) zůstává na místě nepřipojená: nemůže následovat {2}",
+ "ai.issue.torn_cable": "Kabel na {0} zůstává nepřipojený: konektor prvku {1} už neexistuje",
+ "ai.issue.torn_gone": "Trasa {0} ({1}) zůstává na místě nepřipojená: konektor prvku {2} už neexistuje",
+ "ai.issue.torn_many": "{0} z {1} tras by zůstalo nepřipojených. Musí to potvrdit člověk",
+ "ai.issue.torn_more": "Další nepřipojené trasy: {0}"
 }
