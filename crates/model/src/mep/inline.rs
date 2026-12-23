@@ -174,6 +174,10 @@ struct Gap {
     mid: V3,
 }
 
+// the whole-model recompute that seating did before, for the test that compares both
+#[cfg(test)]
+thread_local!(pub(super) static SEAT_BY_FULL_RECOMPUTE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+
 impl Model {
     /// The ends of all runs, read once.
     pub(super) fn run_ends(&self) -> Result<RunEnds, Error> {
@@ -367,16 +371,31 @@ impl Model {
         })
     }
 
+    /// Held derived tables: only these units' connectors are needed to seat them, and a full
+    /// recompute for each batch of a large Apply costs seconds.
+    fn ports_for_seating(&mut self, comps: &[i64]) -> Result<(), Error> {
+        #[cfg(test)]
+        if SEAT_BY_FULL_RECOMPUTE.get() {
+            return self.place_ports(comps);
+        }
+        if self.regen.held && self.any_ports(comps)? {
+            // the checks of a join read every connector of the model, so none may be left underived
+            let mut ids: std::collections::BTreeSet<i64> = comps.iter().copied().collect();
+            let mut st = self.db.prepare("SELECT id FROM comp c WHERE NOT EXISTS(SELECT 1 FROM comp_qty q WHERE q.comp=c.id)")?;
+            for id in st.query_map([], |r| r.get(0))? {
+                ids.insert(id?);
+            }
+            crate::components::regenerate_ids(&self.db, &ids)?;
+        }
+        Ok(())
+    }
+
     /// Puts those of `comps` that lie on the axis of a run and belong in a line into that run.
     pub fn mep_seat_inline(&mut self, comps: &[i64]) -> Result<(), Error> {
         if self.mep_runs(None)?.is_empty() {
             return Ok(());
         }
-        // held derived tables: only these units' connectors are needed here, and a full
-        // recompute for each batch of a large Apply costs seconds
-        if self.regen.held && self.any_ports(comps)? {
-            crate::components::regenerate_ids(&self.db, &comps.iter().copied().collect())?;
-        }
+        self.ports_for_seating(comps)?;
         for &c in comps {
             self.seat(c, false, None)?;
         }
