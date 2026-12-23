@@ -1858,7 +1858,7 @@ mod tests {
         let loads = crate::ai::struct_load::Loads::default();
         let size = assumed_note(&cat, &Auto::Size { level: None, loads });
         assert!(size.contains("continuous") && size.ends_with(LIMITS), "{size}");
-        let brace = assumed_note(&cat, &Auto::Brace { pattern: "auto".into(), core: None, wind: None });
+        let brace = assumed_note(&cat, &Auto::Brace { pattern: "auto".into(), core: None });
         assert!(!brace.contains("continuous"), "{brace}");
     }
 
