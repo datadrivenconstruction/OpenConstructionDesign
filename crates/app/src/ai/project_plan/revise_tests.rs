@@ -497,5 +497,8 @@ fn a_house_with_higher_storeys_keeps_locks_on_runs_that_changed() {
     let recs = load(m, "P1").unwrap().recs;
     let mut runs: Vec<i64> = recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
     runs.sort_unstable();
+    for id in m.mep_runs(None).unwrap().into_iter().filter(|id| !runs.contains(id)) {
+        eprintln!("PROBE unrecorded {id} was_before={} {:?}", was.iter().any(|w| w.0 == id), m.mep_run(id));
+    }
     assert_eq!(runs, m.mep_runs(None).unwrap(), "one record for every run");
 }
