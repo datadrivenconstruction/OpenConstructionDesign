@@ -935,7 +935,7 @@ fn pieces_of(
                         // rounded down, so that the radius named is accepted
                         let max = (max * 1e5 + 1e-6).floor() / 100.0;
                         let asked = (rad * 1e5).round() / 100.0;
-                        super::note(name, format!("bend radius round({asked}mm) {}: the largest possible is {max}mm", super::BEND_UNFIT));
+                        super::note(name, format!("bend radius round({asked}mm) {}: the largest possible is {max}mm", super::super::BEND_UNFIT));
                     }
                     pieces
                 } else {
