@@ -811,6 +811,7 @@ fn the_layout_is_refused_where_automatic_services_are_off() {
 /// Every air terminal of the office is joined, and each storey takes out what it blows in.
 #[test]
 fn every_air_terminal_of_the_office_is_joined() {
+    std::env::set_var("DDC_LAYOUT_TRACE", "1");
     let mut ed = build("office5");
     let mut s = Score::default();
     go(&mut ed, &mut s, vec![("layout_services", json!({"title": "Building services"}))]);
