@@ -284,6 +284,12 @@ fn haze(c: vec3<f32>, dist: f32, z: f32) -> vec3<f32> {
         let f = 1.0 - exp(-x * x * 3.0 * k);
         res = mix(res, u.sky[1].xyz, clamp(f, 0.0, 0.5));
     }
+    return haze_air(res, dist, z);
+}
+
+// The air the view asks for, on top of the sky's own haze: by distance above 1, and the mist.
+fn haze_air(c: vec3<f32>, dist: f32, z: f32) -> vec3<f32> {
+    var res = c;
     // above 1 the view's distance haze also counts metres, so it reaches the model itself
     if (u.live.z > 0.0) { res = mix(res, u.sky[1].xyz, min(1.0 - exp(-u.live.z * dist), 0.85)); }
     let sigma = u.sky[0].w;
@@ -297,6 +303,21 @@ fn haze(c: vec3<f32>, dist: f32, z: f32) -> vec3<f32> {
         res = mix(res, u.sky[1].xyz, min(1.0 - exp(-sigma * dist * mean), 0.85));
     }
     return res;
+}
+
+// The same air over what is painted behind the model, from `o` along `d`: the open ground as far
+// as it lies, the sky through the whole layer of mist above the eye.
+fn haze_behind(c: vec3<f32>, o: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
+    if (d.z < 0.0) {
+        let t = (u.view.w - o.z) / min(d.z, -1e-5);
+        if (t <= 0.0) { return c; }
+        return haze_air(c, t, u.view.w);
+    }
+    let sigma = u.sky[0].w;
+    if (sigma <= 0.0) { return c; }
+    let h = max(u.sky[2].w, 0.1);
+    let through = sigma * exp(-max(o.z - u.view.w, 0.0) / h) * h / max(d.z, 1e-4);
+    return mix(c, u.sky[1].xyz, min(1.0 - exp(-through), 0.85));
 }
 
 // Lattice hash for value noise: integer cell coordinates, odd multipliers, then a public-domain
