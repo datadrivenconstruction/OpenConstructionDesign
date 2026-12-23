@@ -39,6 +39,12 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Where one main under the ground slab cannot serve every riser, hot water, cold water and drains get several, each with its own inlet or outlet. A riser left without a main is named in the findings.
 - A stair counts as an exit only when its flights go on without a break to the exit storey. Joined wings try fewer stairs before three each.
 
+### Services
+
+- A clash fix that moves a run around an obstacle (a jog) is now refused, with the reason, when the new route cannot be built.
+- The checks report a route already saved in that state.
+- `ddc info --verify` can now answer "unbuildable" for such a file and exit with a failing code.
+
 ### Interface
 - The icon styles Solid and Lines now draw Check model, Assembly sheet, Export gbXML, Export IDF, ERP check and Reset mode layout; these six still showed the older two-colour icons.
 
