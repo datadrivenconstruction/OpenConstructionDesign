@@ -294,7 +294,7 @@ fn tile_of(q: Proj, k: u32, par: vec4<f32>) -> Tile {
     }
     let slot = u32(tex_par[80u + k / 4u][k % 4u]);
     // the lite level reads neither map
-    if (slot > 0u && u.wind.z < 0.5) {
+    if (slot > 1000u) {
         let m = textureSampleGrad(tex_maps, tex_smp, uv, slot - 1u, gx, gy);
         let has = u32(m.a * 3.0 + 0.5);
         if ((has & 2u) != 0u) { res.rough = m.b; }
@@ -618,7 +618,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         }
         var proj: array<Proj, 3>;
         var count = 1u;
-        let curved = (i.tag & 0xF0008000u) == 0x8000u && !cross_face;
+        let curved = false;
         // the axis is known in the world, whatever frame the element has
         let d = i.world.xy - i.face.yz;
         var radial = 0.0;
