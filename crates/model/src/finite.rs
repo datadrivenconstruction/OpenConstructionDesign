@@ -11,6 +11,7 @@
 //! a project with the problem reported, so the work saved in it stays reachable; a file without
 //! the stamp is refused.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use rusqlite::Connection;
@@ -189,12 +190,26 @@ struct Slot {
 
 /// The scan that runs after the first frame.
 #[derive(Default)]
-pub(crate) struct Bg(Option<Arc<Mutex<Slot>>>);
+pub(crate) struct Bg {
+    slot: Option<Arc<Mutex<Slot>>>,
+    scan: Option<(Arc<AtomicBool>, std::thread::JoinHandle<()>)>,
+}
+
+/// The scan gives the file up with the model: a later save must not find it still held.
+impl Drop for Bg {
+    fn drop(&mut self) {
+        if let Some((stop, thread)) = self.scan.take() {
+            stop.store(true, Ordering::Relaxed);
+            let _ = thread.join();
+        }
+    }
+}
 
 impl Bg {
     /// A scan that has already ended with this problem.
     pub(crate) fn found(at: (String, i64)) -> Bg {
-        Bg(Some(Arc::new(Mutex::new(Slot { done: true, found: Some(at), told: false }))))
+        let slot = Slot { done: true, found: Some(at), told: false };
+        Bg { slot: Some(Arc::new(Mutex::new(slot))), scan: None }
     }
 
     /// The reported row was repaired; `next` is what the model still holds.
@@ -205,7 +220,7 @@ impl Bg {
     }
 
     fn slot(&self) -> Option<std::sync::MutexGuard<'_, Slot>> {
-        self.0.as_ref().map(|s| s.lock().unwrap_or_else(|e| e.into_inner()))
+        self.slot.as_ref().map(|s| s.lock().unwrap_or_else(|e| e.into_inner()))
     }
 
     pub(crate) fn pending(&self) -> bool {
@@ -239,23 +254,12 @@ impl Bg {
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn spawn(path: &str) -> Option<Bg> {
     let slot = Arc::new(Mutex::new(Slot::default()));
-    let (s, p) = (slot.clone(), path.to_owned());
-    std::thread::Builder::new()
+    let stop = Arc::new(AtomicBool::new(false));
+    let (s, quit, p) = (slot.clone(), stop.clone(), path.to_owned());
+    let thread = std::thread::Builder::new()
         .name("ddc-finite".into())
         .spawn(move || {
-            let mut res = Err(String::new());
-            // the editor may hold the file for a moment: retry, then say that the check failed
-            for _ in 0..8 {
-                res = Connection::open_with_flags(&p, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-                    .and_then(|db| db.busy_timeout(std::time::Duration::from_secs(5)).map(|()| db))
-                    .map_err(Error::from)
-                    .and_then(|db| first_non_finite(&db))
-                    .map_err(|e| e.to_string());
-                if res.is_ok() {
-                    break;
-                }
-                std::thread::sleep(std::time::Duration::from_millis(250));
-            }
+            let Some(res) = scan(&p, &quit) else { return };
             let mut g = s.lock().unwrap_or_else(|e| e.into_inner());
             g.found = match res {
                 Ok(f) => f,
@@ -265,7 +269,32 @@ pub(crate) fn spawn(path: &str) -> Option<Bg> {
             g.done = true;
         })
         .ok()?;
-    Some(Bg(Some(slot)))
+    Some(Bg { slot: Some(slot), scan: Some((stop, thread)) })
+}
+
+/// `None`: told to stop.
+#[cfg(not(target_arch = "wasm32"))]
+fn scan(path: &str, stop: &Arc<AtomicBool>) -> Option<Result<Option<(String, i64)>, String>> {
+    let once = || -> Result<Option<(String, i64)>, Error> {
+        let db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        // short: a wait in the busy handler cannot be interrupted
+        db.busy_timeout(std::time::Duration::from_millis(50))?;
+        let quit = stop.clone();
+        db.progress_handler(1000, Some(move || quit.load(Ordering::Relaxed)))?;
+        first_non_finite(&db)
+    };
+    let started = web_time::Instant::now();
+    loop {
+        let res = once();
+        if stop.load(Ordering::Relaxed) {
+            return None;
+        }
+        // the editor may hold the file for a moment: retry, then say that the check failed
+        if res.is_ok() || started.elapsed() > std::time::Duration::from_secs(40) {
+            return Some(res.map_err(|e| e.to_string()));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -428,6 +457,23 @@ mod tests {
         assert!(!m.finite_news());
         assert!(m.finite_problem().is_some(), "the problem stays reportable");
         drop(m);
+        rm(&p);
+    }
+
+    #[test]
+    fn a_dropped_model_leaves_the_file_to_the_next_save() {
+        let p = saved("dropped", 200_000);
+        let work = tmp("dropped-w");
+        for _ in 0..3 {
+            drop(Model::open(p.to_str().unwrap()).unwrap());
+            let mut log = p.clone().into_os_string();
+            log.push("-wal");
+            assert!(!Path::new(&log).exists(), "the scan still holds the file");
+        }
+        let m = Model::open(work.to_str().unwrap()).unwrap();
+        m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+        drop(m);
+        rm(&work);
         rm(&p);
     }
 
