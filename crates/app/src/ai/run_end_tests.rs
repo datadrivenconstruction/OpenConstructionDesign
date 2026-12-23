@@ -653,6 +653,7 @@ fn an_out_that_appeared_during_the_run_is_kept() {
     let why = r.failed.unwrap_or_default();
     assert!(why.contains("appeared during the run"), "{why}");
     let saved = std::path::PathBuf::from(why.rsplit("saved in ").next().unwrap());
+    assert_eq!(r.saved_to.as_deref(), Some(saved.as_path()));
     assert!(saved.is_file(), "{why}");
     let _ = std::fs::remove_dir_all(&d);
 }

@@ -370,7 +370,7 @@ pub fn report_json(a: &AiArgs, r: &Report, code: i32) -> serde_json::Value {
         "cost_stop": r.cost_stop.map(|s| json!({"spent": s.spent, "cap": s.cap, "estimate": s.estimate, "raise_to": s.raise_to})),
         "ask_level": r.ask_level.key(), "waits": r.waits,
         "over_budget": r.over_budget, "limit": r.limit, "partial_held": r.held_partial, "applied": r.applied.is_some(),
-        "out": a.out.as_ref().filter(|_| r.changed()).map(|p| p.to_string_lossy().into_owned()),
+        "out": r.saved_to.as_ref().or(a.out.as_ref().filter(|_| r.changed())).map(|p| p.to_string_lossy().into_owned()),
         "error": r.failed.as_deref().map(ddc_ai::secret::scrub_known),
     })
 }
@@ -623,6 +623,8 @@ mod tests {
         assert!(t.contains("5.50") && t.contains("5.00") && t.contains("0.80") && t.contains("--project-cap-usd 10.00"), "{t}");
         assert!(t.contains("nothing was sent"), "{t}");
         assert_eq!(report_json(&a, &r, 3)["cost_stop"]["raise_to"], 10.0);
+        let diverted = Report { saved_to: Some("out.new-1.ddc".into()), ..Report::default() };
+        assert_eq!(report_json(&a, &diverted, 1)["out"], "out.new-1.ddc");
     }
 
     #[test]

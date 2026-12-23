@@ -168,6 +168,8 @@ pub struct Report {
     /// panel (`None`: no plan); `--apply` is that Apply here.
     pub ask_level: crate::ai::ask_level::AskLevel,
     pub waits: Option<bool>,
+    /// Where the result went when not to `out`.
+    pub saved_to: Option<std::path::PathBuf>,
 }
 
 /// What a person grants besides the Apply.
@@ -219,6 +221,7 @@ pub fn run_project_cap(
         match ed.save_project_as(&to) {
             Err(e) => r.failed = Some(format!("{}: {e:?}", to.display())),
             Ok(()) if to != out => {
+                r.saved_to = Some(to.clone());
                 r.failed = Some(format!(
                     "{} appeared during the run and is kept (--force replaces it); the result is saved in {}",
                     out.display(),

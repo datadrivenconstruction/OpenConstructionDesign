@@ -92,13 +92,39 @@ pub fn commit_part(part: &Path, target: &Path) -> std::io::Result<()> {
     r
 }
 
-/// Runs `write` on `<target>.part`, then commits it over `target`. On any error the old
-/// file stays as it was and only the part written here is removed.
+/// `part_path`, unless a file has that name already (a partial download, another writer): then
+/// one with this process in it, so nobody's file is written over.
+fn free_part(target: &Path) -> PathBuf {
+    let plain = part_path(target);
+    if !plain.is_file() {
+        return plain;
+    }
+    let name = target.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let pid = ddc_model::process_id();
+    let mut all = (1u32..).map(|n| target.with_file_name(format!("{name}.{pid}-{n}.part")));
+    all.find(|p| !p.exists()).expect("the numbers do not run out")
+}
+
+/// Runs `write` on a new file beside `target`, then commits it over `target`. On any error the
+/// old file stays as it was and only the part written here is removed. A read-only `target` is
+/// refused and a link keeps pointing at its file, as a direct write would have it.
 pub fn replace_durably<F>(target: &Path, write: F) -> Result<(), String>
 where
     F: FnOnce(&Path) -> Result<(), String>,
 {
-    let part = part_path(target);
+    // a rename would replace the link itself and ignore the read-only bit; Windows refuses the latter
+    #[cfg(unix)]
+    let real = match fs::symlink_metadata(target) {
+        Ok(m) if m.file_type().is_symlink() => fs::canonicalize(target).map_err(|e| e.to_string())?,
+        _ => target.to_path_buf(),
+    };
+    #[cfg(unix)]
+    let target = real.as_path();
+    #[cfg(unix)]
+    if fs::metadata(target).is_ok_and(|m| m.permissions().readonly()) {
+        return Err("the file is read-only".into());
+    }
+    let part = free_part(target);
     if let Err(e) = write(&part) {
         let _ = fs::remove_file(&part);
         return Err(e);
@@ -156,6 +182,35 @@ mod tests {
         assert_eq!(r, Err("boom".to_string()));
         assert_eq!(fs::read(&t).unwrap(), b"old");
         assert!(!part_path(&t).exists());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_file_named_like_the_part_is_left_alone() {
+        let d = dir("foreign");
+        let t = d.join("b.csv");
+        fs::write(part_path(&t), b"a download").unwrap();
+        replace_durably_bytes(&t, b"new").unwrap();
+        assert_eq!(fs::read(part_path(&t)).unwrap(), b"a download");
+        assert_eq!(fs::read(&t).unwrap(), b"new");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_stays_and_a_read_only_file_is_refused() {
+        let d = dir("link");
+        let (file, link) = (d.join("real.csv"), d.join("link.csv"));
+        fs::write(&file, b"old").unwrap();
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        replace_durably_bytes(&link, b"new").unwrap();
+        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        assert_eq!(fs::read(&file).unwrap(), b"new");
+        let mut p = fs::metadata(&file).unwrap().permissions();
+        p.set_readonly(true);
+        fs::set_permissions(&file, p).unwrap();
+        assert!(replace_durably_bytes(&link, b"newer").is_err());
+        assert_eq!(fs::read(&file).unwrap(), b"new");
         let _ = fs::remove_dir_all(&d);
     }
 
