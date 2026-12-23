@@ -103,15 +103,33 @@ fn snap_consent_stops_the_sheet_picture() {
 }
 
 #[test]
-fn snap_consent_holds_for_a_connected_agent() {
+fn snap_consent_of_the_chat_is_not_a_connected_agents() {
     let mut ed = walls();
+    // a chat is open with its own yes, on a provider of this machine
     let c = cfg(ScriptedProvider::new(vec![]));
-    let allow = c.allow_snapshots.clone();
+    c.allow_snapshots.store(true, Ordering::Relaxed);
     let mut s = start(&mut ed, c);
-    let o = agent(&mut s, &mut ed, "define_family", shelf());
-    assert!(!o.is_error, "{}", o.text);
-    assert!(o.images.is_empty(), "no picture without a yes");
-    allow.store(true, Ordering::Relaxed);
-    let o = agent(&mut s, &mut ed, "define_family", shelf());
-    assert!(!o.images.is_empty(), "{}", o.text);
+    let asks = || {
+        [
+            ("define_family", shelf()),
+            ("render_3d", json!({})),
+            (
+                "view_snapshot",
+                json!({"pose": {"top": true}, "max_px": 256}),
+            ),
+        ]
+    };
+    for (name, args) in asks() {
+        let o = agent(&mut s, &mut ed, name, args);
+        assert!(
+            o.images.is_empty(),
+            "{name}: no saved yes, no picture: {}",
+            o.text
+        );
+    }
+    ed.model.set_ai_policy("egress.snapshots", "1").unwrap();
+    for (name, args) in asks() {
+        let o = agent(&mut s, &mut ed, name, args);
+        assert!(!o.images.is_empty(), "{name}: {}", o.text);
+    }
 }
