@@ -6,6 +6,7 @@
 //! on the UI thread, as one undo step (`UiSession::apply_agent_draft`).
 
 use super::mcp_core::{busy_because, reply};
+use super::odd_sizes::odd_sizes;
 use super::*;
 use crate::ai::plan::{ElemDiff, PlanItem, VariantInfo};
 use ddc_ai::mcp::tools as mcp_tools;
@@ -201,42 +202,32 @@ fn no_group() -> ToolOutcome {
     ]))
 }
 
-/// Sizes no building has: coordinates and sizes are metres, and these read like another unit.
-const ODD_SIZES: &str = "SELECT 'wall', id, 'long', len2 FROM (SELECT id, (bx-ax)*(bx-ax) + (by-ay)*(by-ay) AS len2 \
-    FROM wall WHERE bulge = 0 AND axis_kind = 0) WHERE len2 < 0.0025 OR len2 > 1000000 \
-    UNION ALL SELECT 'wall', id, 'high', height FROM wall WHERE (height > 0 AND height < 0.05) OR height > 1000 \
-    UNION ALL SELECT kind, id, 'wide', width FROM opening WHERE width < 0.02 OR width > 1000 \
-    UNION ALL SELECT kind, id, 'high', height FROM opening WHERE height < 0.02 OR height > 1000";
-const ODD_SHOWN: usize = 5;
-
-fn odd_sizes(c: &Core) -> Vec<String> {
-    let read = || {
-        let mut st = c.ed.model.sql().prepare(ODD_SIZES).ok()?;
-        let rows = st.query_map([], |r| {
-            let (cat, id, side, v): (String, i64, String, f64) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
-            // the query gives the squared length: SQLite may lack sqrt
-            let v = if side == "long" { v.sqrt() } else { v };
-            let likely = if v < 1.0 { v * 1000.0 } else { v / 1000.0 };
-            let (v, likely) = ((v * 1e4).round() / 1e4, (likely * 1e3).round() / 1e3);
-            Ok(format!(
-                "{cat} {id} is {v} m {side}: did you mean {likely} m? sizes are metres; nothing was converted"
-            ))
-        });
-        let all = rows.ok()?.collect::<Result<Vec<_>, _>>();
-        all.ok()
-    };
-    read().unwrap_or_default()
-}
-
-/// An export while draft `number` waits: what the file lacks and the way to put it in.
-fn not_in_file(out: ToolOutcome, number: u32) -> ToolOutcome {
-    let why = format!(
-        "your draft #{number} is not applied and an export reads the applied model only: do not make its elements or sheets again; \
-         call request_apply, wait until draft_status says last.state applied, then export under a new file name"
-    );
+/// An export while something waits for Apply: what the file lacks and the way to put it in.
+fn not_in_file(out: ToolOutcome, own: Option<u32>, others: &[u32], chat: bool) -> ToolOutcome {
+    let mut why = Vec::new();
+    if let Some(number) = own {
+        why.push(format!(
+            "your draft #{number} is not applied and an export reads the applied model only: do not make its elements or sheets again; \
+             call request_apply, wait until draft_status says last.state applied, then export under a new file name"
+        ));
+    }
+    let mut theirs: Vec<String> = others.iter().map(|n| format!("draft #{n} of another connection")).collect();
+    if chat {
+        theirs.push("the card waiting in the editor's chat".to_string());
+    }
+    if !theirs.is_empty() {
+        why.push(format!("not in the file either: {}; only the person applies them", theirs.join(", ")));
+    }
+    if why.is_empty() {
+        return out;
+    }
+    let why = why.join("; ");
     let text = match out.text.strip_suffix('}') {
         _ if out.is_error => format!("{}; {why}", out.text),
-        Some(body) => format!("{body},\"draft\":{number},\"not_in_file\":{}}}", J::String(why)),
+        Some(body) => {
+            let draft = own.map_or_else(String::new, |n| format!(",\"draft\":{n}"));
+            format!("{body}{draft},\"not_in_file\":{}}}", J::String(why))
+        }
         None => out.text.clone(),
     };
     ToolOutcome { text, ..out }
@@ -550,9 +541,9 @@ impl Core {
                 actor,
                 lang: c.lang,
             };
-            let odd_before = odd_sizes(c);
+            let odd_before = odd_sizes(&c.ed.model);
             let out = c.call_tool(spec.name, args, &cx, true);
-            let mut odd = odd_sizes(c);
+            let mut odd = odd_sizes(&c.ed.model);
             odd.retain(|w| !odd_before.contains(w));
             let ids: Vec<u32> = c
                 .plan
@@ -627,7 +618,15 @@ impl Core {
     /// A file holds the applied model: neither the chat's card nor this draft goes into it, and
     /// the answer says so when the draft waits.
     pub(super) fn export_applied(&mut self, actor: &str, write: impl FnOnce(&mut Core) -> ToolOutcome) -> ToolOutcome {
-        let waiting = self.number_of(actor);
+        let own = self.number_of(actor);
+        let others: Vec<u32> = self
+            .drafts
+            .open
+            .iter()
+            .filter(|(a, d)| a.as_str() != actor && !d.plan.items.is_empty())
+            .map(|(_, d)| d.number)
+            .collect();
+        let chat = !self.plan.items.is_empty();
         let out = if self.plan.items.is_empty() {
             write(self)
         } else {
@@ -637,10 +636,7 @@ impl Core {
                 Err(e) => return crate::ai::refusals::outcome(e),
             }
         };
-        match waiting {
-            Some(n) => not_in_file(out, n),
-            None => out,
-        }
+        not_in_file(out, own, &others, chat)
     }
 
     pub(super) fn draft_status(&self, actor: &str) -> ToolOutcome {
