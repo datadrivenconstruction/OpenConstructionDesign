@@ -183,7 +183,6 @@ pub fn rules() -> &'static [&'static dyn CheckRule] {
         &rule_def::CompanyRules,
         &rule_value_src::AiUnverified,
         &rule_din276::Din276,
-        &rule_family::FamilyRules,
     ]
 }
 
