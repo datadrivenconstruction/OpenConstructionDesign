@@ -144,3 +144,12 @@ fn a_value_that_breaks_a_family_rule_is_refused_with_the_rule() {
     assert_eq!(stored(&ed), before);
     assert_eq!(by_ai(&mut ed, id, "D", json!("60mm")), None);
 }
+
+/// A schedule of components reads their family parameters.
+#[test]
+fn a_schedule_column_of_a_family_parameter_holds_its_value() {
+    let (mut ed, _, _) = model();
+    let (_, provider) = run(&mut ed, vec![tool("schedule", json!({"cat": "comp", "columns": ["Width", "Tag"]}))]);
+    let r = tool_results(&provider);
+    assert!(!r[0].1 && r[0].0.contains("0.8") && r[0].0.contains("\"A\""), "{r:?}");
+}

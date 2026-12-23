@@ -1121,7 +1121,7 @@ impl Model {
             return Ok(Err(Rejection {
                 path: "/name".into(),
                 code: "exists",
-                msg: format!("family {} already exists", a.family.name),
+                msg: format!("family {} already exists: send \"replace\": true inside family to replace it, keeping its types and placed components", a.family.name),
                 test: None,
             }));
         }
@@ -1129,8 +1129,18 @@ impl Model {
         Ok(Ok((id, a.sweeps)))
     }
 
+    /// `"replace": true` beside the name replaces a saved family: its types and placed
+    /// components are kept and must still build.
     pub fn define_family_json(&mut self, json: &str) -> Result<Defined, Error> {
+        let replace = serde_json::from_str::<J>(json).is_ok_and(|v| v["replace"] == true);
         match family_def_from_json(json) {
+            Ok(d) if replace => match define::define(&d) {
+                Ok(a) => {
+                    let load = self.load_family_def(&a.text, true)?;
+                    Ok(Ok((load.family, a.sweeps)))
+                }
+                Err(r) => Ok(Err(r)),
+            },
             Ok(d) => self.define_family(&d),
             Err(r) => Ok(Err(r)),
         }

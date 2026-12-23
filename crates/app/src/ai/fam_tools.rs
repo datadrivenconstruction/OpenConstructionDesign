@@ -238,6 +238,22 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         assert!(!o.is_error, "{}", o.text);
     }
 
+    #[test]
+    fn a_saved_family_is_replaced_only_when_asked() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.model.load_family("family Peg\ncategory generic\nextrude Body circle(0, 0, 5mm) z(0, 50mm)\n").unwrap();
+        ed.reload().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_replace");
+        let family = |replace: bool| {
+            json!({"name": "Peg", "category": "generic", "host": "none", "replace": replace,
+                "forms": [{"name": "Body", "extrude": {"circle": [0, 0, "8mm"]}, "z": [0, "50mm"]}]})
+        };
+        let o = run.call("define_family", &json!({"title": "Peg", "family": family(false)}));
+        assert!(o.is_error && o.text.contains("replace"), "{}", o.text);
+        let o = run.call("define_family", &json!({"title": "Peg", "family": family(true)}));
+        assert!(!o.is_error, "{}", o.text);
+    }
+
     /// The chat's own path: a refusal longer than one clipped message keeps the repair whole.
     #[test]
     fn a_long_draft_refusal_reaches_the_chat_whole() {

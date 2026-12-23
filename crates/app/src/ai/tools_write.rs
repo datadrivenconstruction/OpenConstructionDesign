@@ -1912,6 +1912,7 @@ fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     // what the request measures is checked against the build, it is no part of the definition
     let mut family = a["family"].clone();
     let expect = family.as_object_mut().and_then(|o| o.remove("expect"));
+    let replace = family.as_object_mut().and_then(|o| o.remove("replace")).is_some_and(|v| v == true);
     let prepared = ddc_model::family_compose::prepare(&family);
     if !prepared.ok() {
         return Err(prepared.problems_text());
@@ -1924,6 +1925,9 @@ fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         def["rules"] = json!(said);
     }
     super::geo_tools::check_family(&def)?;
+    if replace {
+        def["replace"] = json!(true);
+    }
     let name = fmt::text(def["name"].as_str().unwrap_or_default());
     // what the build had to change, such as an edge size cut down to fit, is said at once
     let built = ddc_model::family_def_from_json(&def.to_string())
