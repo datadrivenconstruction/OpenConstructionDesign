@@ -22,6 +22,8 @@ pub struct Shapes {
     pub periods: Vec<f64>,
     /// Participating mass ratio X, Y, Z per mode (from the run stats; zeros when absent).
     pub ratios: Vec<[f64; 3]>,
+    /// Materials whose own weight the run left out; empty when they are not known.
+    pub no_density: Option<Vec<String>>,
     /// set, row, col (ux uy uz rx ry rz).
     data: Vec<f64>,
 }
@@ -51,7 +53,7 @@ impl Shapes {
                 std::array::from_fn(|d| r.and_then(|r| r[d].as_f64()).unwrap_or(0.0))
             })
             .collect();
-        Some(Shapes { run, keys, periods, ratios, data })
+        Some(Shapes { run, keys, periods, ratios, no_density: None, data })
     }
 
     pub fn count(&self) -> usize {
@@ -185,6 +187,20 @@ pub fn styles(p: &crate::overlay::Palette) -> [Stroke; 2] {
     [Stroke::new(2.0, still), Stroke::new(2.5, Color32::from_rgb(c.r(), c.g(), c.b()))]
 }
 
+/// What the mass of a modal run leaves out, so that nobody designs with its periods.
+pub fn limits_text(cat: &ddc_ui::i18n::Catalog, no_density: &Option<Vec<String>>) -> String {
+    let only = cat.t("calc.modal.members_only");
+    let light = match no_density.as_deref() {
+        None => return only,
+        Some([]) => cat.t("calc.no_density_some"),
+        Some(l) => {
+            let names: Vec<String> = l.iter().map(|n| crate::shell::panels::type_dialog::material_label(cat, cat.lang, n)).collect();
+            cat.tf("calc.no_density", &[("names", &names.join(", "))])
+        }
+    };
+    format!("{only} {light}")
+}
+
 /// The block under the structural run's check: shown only when the run has mode shapes.
 pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Option<Arc<Shapes>>) {
     let Some(s) = shapes.clone() else {
@@ -201,6 +217,7 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
         v.reduced = th.reduced_motion;
         v.seen = pass;
         cx.text(ui, &cat.t("calc.modal.shapes"), sem.text_primary);
+        cx.text(ui, &limits_text(cat, &s.no_density), sem.warning);
         let show = cat.t("calc.modal.show");
         let _ = ddc_ui::widgets::checkbox(ui, th, &mut v.on, &show).on_hover_text(cat.t("calc.modal.show_tip"));
         let hidden = cat.t("calc.modal.play_off_hidden");

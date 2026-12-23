@@ -722,7 +722,7 @@ fn modal_figures_of_the_newest_run_stand_in_the_report_with_the_check_note() {
     assert!(description(&m).sections.iter().all(|s| s.rows.iter().all(|r| !r.id.contains(".modal."))), "no run, no row");
     let id = modal_run(&mut m, true);
     let d = description(&m);
-    let note = " (calc.modal.note)";
+    let note = " (calc.modal.note. calc.modal.members_only)";
     assert_eq!(
         known(&d, "structure.modal.periods"),
         format!("T1 0.512 calc.modal.unit.s, T2 0.400 calc.modal.unit.s, T3 0.200 calc.modal.unit.s{note}")
@@ -737,6 +737,33 @@ fn modal_figures_of_the_newest_run_stand_in_the_report_with_the_check_note() {
     assert!(at("structure.modal.sturm") < at(&format!("structure.review.calc.{id}")));
     modal_run(&mut m, false);
     assert_eq!(known(&description(&m), "structure.modal.sturm"), format!("calc.modal.sturm_fail{note}"));
+}
+
+#[test]
+fn modal_figures_name_the_materials_without_a_density() {
+    let (mut m, _) = building(1).unwrap();
+    let id = modal_run(&mut m, true);
+    let run = m.calc_run(id).unwrap().unwrap();
+    let input = serde_json::json!({ "materials": [[1.0, 1.0, 0.0]] }).to_string();
+    m.add_calc_run(&run, &[("input", input.as_bytes())]).unwrap();
+    let shear = |m: &Model| known(&description(m), "structure.modal.shear");
+    assert!(shear(&m).ends_with("calc.modal.members_only calc.no_density_some)"), "{}", shear(&m));
+    let t = m.add_member_type("A", &ddc_geom::member::Shape::Rect { b: 0.2, h: 0.2 }, "Zz9").unwrap();
+    let level = m.level_list().unwrap()[0].0;
+    let c = ddc_model::ColumnSpec {
+        level,
+        top_level: None,
+        member_type: t,
+        structural: true,
+        at: (0.0, 0.0),
+        base_offset: 0.0,
+        top_offset: 3.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    m.add_column(&c).unwrap();
+    assert_eq!(m.frame_no_density().unwrap(), vec!["Zz9".to_string()]);
+    assert!(shear(&m).ends_with("calc.modal.members_only calc.no_density)"), "{}", shear(&m));
 }
 
 #[test]

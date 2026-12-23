@@ -41,5 +41,8 @@
  "calc.modal.amp_tip": "Largest drawn displacement in metres; only the picture is scaled, not the result.",
  "calc.modal.amp_off": "Turn on Show in 3D first.",
  "calc.modal.motion_static": "Reduced motion is on: the extreme shape is shown still.",
- "calc.modal.speed_tip": "Shown at {n} of the real speed: one swing on screen is one real period"
+ "calc.modal.speed_tip": "Shown at {n} of the real speed: one swing on screen is one real period",
+ "calc.modal.members_only": "Only the mass of columns, beams and braces is included. Slabs, walls and loads are missing. Do not use the periods or seismic forces for design.",
+ "calc.no_density": "Density not set: {names}. The own weight of these materials is not counted in this result.",
+ "calc.no_density_some": "The density of at least one material was not set: its own weight is not counted in these results."
 }

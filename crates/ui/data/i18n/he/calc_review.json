@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "ניתוח מבני",
  "calc.review.kind.heating": "עומסי חימום וקירור",
  "calc.review.report.checked": "נבדק על ידי",
- "calc.review.report.changed": "השתנה מאז הבדיקה של"
+ "calc.review.report.changed": "השתנה מאז הבדיקה של",
+ "calc.modal.members_only": "נכללת רק המסה של עמודים, קורות ואלכסונים. תקרות, קירות ועומסים חסרים. אין להשתמש בזמני המחזור או בכוחות רעידת האדמה לתכנון.",
+ "calc.no_density": "הצפיפות לא הוגדרה: {names}. המשקל העצמי של חומרים אלה אינו נכלל בתוצאה זו.",
+ "calc.no_density_some": "הצפיפות של חומר אחד לפחות לא הוגדרה: המשקל העצמי שלו אינו נכלל בתוצאות אלה."
 }

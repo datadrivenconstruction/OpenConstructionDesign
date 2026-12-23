@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Konstruktionsanalys",
  "calc.review.kind.heating": "Värme- och kyllaster",
  "calc.review.report.checked": "Kontrollerad av",
- "calc.review.report.changed": "Ändrad sedan kontrollen av"
+ "calc.review.report.changed": "Ändrad sedan kontrollen av",
+ "calc.modal.members_only": "Endast massan av pelare, balkar och strävor ingår. Bjälklag, väggar och laster saknas. Använd inte perioderna eller jordbävningskrafterna för dimensionering.",
+ "calc.no_density": "Densitet inte angiven: {names}. Egenvikten för dessa material är inte medräknad i detta resultat.",
+ "calc.no_density_some": "Densiteten för minst ett material var inte angiven: dess egenvikt är inte medräknad i dessa resultat."
 }

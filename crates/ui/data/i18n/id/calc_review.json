@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Analisis struktur",
  "calc.review.kind.heating": "Beban pemanasan dan pendinginan",
  "calc.review.report.checked": "Diperiksa oleh",
- "calc.review.report.changed": "Berubah sejak pemeriksaan oleh"
+ "calc.review.report.changed": "Berubah sejak pemeriksaan oleh",
+ "calc.modal.members_only": "Hanya massa kolom, balok, dan pengaku yang dihitung. Pelat, dinding, dan beban tidak termasuk. Jangan gunakan periode atau gaya gempa untuk perancangan.",
+ "calc.no_density": "Massa jenis belum diisi: {names}. Berat sendiri material ini tidak dihitung dalam hasil ini.",
+ "calc.no_density_some": "Massa jenis setidaknya satu material belum diisi: berat sendirinya tidak dihitung dalam hasil ini."
 }

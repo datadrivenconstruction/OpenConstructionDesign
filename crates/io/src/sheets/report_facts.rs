@@ -152,10 +152,19 @@ impl<'a> Facts<'a> {
     /// shear in a report must never read as a verified number.
     fn modal_rows(&self, section: &str) -> Result<Vec<Row>, SheetError> {
         let runs = self.m.calc_runs().map_err(me)?;
-        let Some(m) = runs.first().map(|r| &r.stats["modal"]).filter(|m| m.is_object()) else {
+        let Some(run) = runs.first().filter(|r| r.stats["modal"].is_object()) else {
             return Ok(vec![]);
         };
-        let note = self.t("calc.modal.note");
+        let m = &run.stats["modal"];
+        let mut note = format!("{}. {}", self.t("calc.modal.note"), self.t("calc.modal.members_only"));
+        if let Some(l) = self.m.calc_run_no_density(run).map_err(me)? {
+            let names: Vec<String> = l.iter().map(|n| self.material(n)).collect();
+            let text = match names.is_empty() {
+                true => self.t("calc.no_density_some"),
+                false => self.t("calc.no_density").replace("{names}", &names.join(", ")),
+            };
+            note = format!("{note} {text}");
+        }
         let row = |id: &str, key: &str, v: String| Row {
             id: format!("{section}.modal.{id}"),
             label: self.t(key),

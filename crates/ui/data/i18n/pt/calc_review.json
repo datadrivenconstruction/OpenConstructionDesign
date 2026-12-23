@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Análise estrutural",
  "calc.review.kind.heating": "Cargas de aquecimento e arrefecimento",
  "calc.review.report.checked": "Verificado por",
- "calc.review.report.changed": "Alterado desde a verificação de"
+ "calc.review.report.changed": "Alterado desde a verificação de",
+ "calc.modal.members_only": "Só está incluída a massa de pilares, vigas e contraventamentos. Faltam lajes, paredes e cargas. Não use os períodos nem as forças sísmicas para dimensionar.",
+ "calc.no_density": "Densidade não definida: {names}. O peso próprio destes materiais não é contado neste resultado.",
+ "calc.no_density_some": "A densidade de pelo menos um material não estava definida: o seu peso próprio não é contado nestes resultados."
 }

@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Pagsusuri ng istruktura",
  "calc.review.kind.heating": "Mga karga ng pagpainit at pagpapalamig",
  "calc.review.report.checked": "Sinuri ni",
- "calc.review.report.changed": "Nagbago mula sa pagsusuri ni"
+ "calc.review.report.changed": "Nagbago mula sa pagsusuri ni",
+ "calc.modal.members_only": "Mass lang ng mga haligi, biga at brace ang kasama. Kulang ang mga slab, pader at karga. Huwag gamitin ang mga period o puwersa ng lindol sa disenyo.",
+ "calc.no_density": "Hindi nakatakda ang densidad: {names}. Hindi binilang ang sariling bigat ng mga materyal na ito sa resultang ito.",
+ "calc.no_density_some": "Hindi nakatakda ang densidad ng kahit isang materyal: hindi binilang ang sariling bigat nito sa mga resultang ito."
 }

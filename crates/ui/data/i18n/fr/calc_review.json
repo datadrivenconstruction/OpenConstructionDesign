@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Analyse de structure",
  "calc.review.kind.heating": "Charges de chauffage et de refroidissement",
  "calc.review.report.checked": "Vérifié par",
- "calc.review.report.changed": "Modifié depuis la vérification de"
+ "calc.review.report.changed": "Modifié depuis la vérification de",
+ "calc.modal.members_only": "Seule la masse des poteaux, poutres et contreventements est comptée. Les dalles, murs et charges manquent. N'utilisez pas les périodes ni les forces sismiques pour le dimensionnement.",
+ "calc.no_density": "Masse volumique non définie : {names}. Le poids propre de ces matériaux n'est pas compté dans ce résultat.",
+ "calc.no_density_some": "La masse volumique d'au moins un matériau n'était pas définie : son poids propre n'est pas compté dans ces résultats."
 }

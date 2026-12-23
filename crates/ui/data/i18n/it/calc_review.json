@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Analisi strutturale",
  "calc.review.kind.heating": "Carichi di riscaldamento e raffrescamento",
  "calc.review.report.checked": "Verificato da",
- "calc.review.report.changed": "Modificato dopo la verifica di"
+ "calc.review.report.changed": "Modificato dopo la verifica di",
+ "calc.modal.members_only": "È inclusa solo la massa di pilastri, travi e controventi. Mancano solai, muri e carichi. Non usare i periodi né le forze sismiche per il dimensionamento.",
+ "calc.no_density": "Densità non impostata: {names}. Il peso proprio di questi materiali non è considerato in questo risultato.",
+ "calc.no_density_some": "La densità di almeno un materiale non era impostata: il suo peso proprio non è considerato in questi risultati."
 }

@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Analiza konstrukcji",
  "calc.review.kind.heating": "Obciążenia grzewcze i chłodnicze",
  "calc.review.report.checked": "Sprawdził",
- "calc.review.report.changed": "Zmieniono po sprawdzeniu przez"
+ "calc.review.report.changed": "Zmieniono po sprawdzeniu przez",
+ "calc.modal.members_only": "Uwzględniono tylko masę słupów, belek i stężeń. Brakuje płyt, ścian i obciążeń. Nie używaj okresów ani sił sejsmicznych do wymiarowania.",
+ "calc.no_density": "Gęstość niepodana: {names}. Ciężar własny tych materiałów nie jest uwzględniony w tym wyniku.",
+ "calc.no_density_some": "Gęstość co najmniej jednego materiału nie była podana: jego ciężar własny nie jest uwzględniony w tych wynikach."
 }
