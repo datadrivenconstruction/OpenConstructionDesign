@@ -328,6 +328,31 @@ pub(super) fn sync(
         let busy: HashSet<u64> = kept.iter().filter_map(|(_, j)| whats[*j].and_then(|w| w.1)).collect();
         same::pair(&old, &new, &busy)
     };
+    if !old.is_empty() {
+        let fmt = |p: &[P3]| p.iter().map(|q| format!("({:.2},{:.2},{:.2})", q.0, q.1, q.2)).collect::<Vec<_>>().join(" ");
+        let paired_old: HashSet<usize> = of.iter().flatten().copied().collect();
+        let mut text = format!(
+            "PROBE net {what}: kept {} left {} open {} paired {} old with key {} new with key {}\n",
+            kept.len(), left.len(), open.len(), paired_old.len(),
+            old.iter().filter(|o| o.key.is_some()).count(),
+            new.iter().filter(|o| o.key.is_some()).count(),
+        );
+        let far = |a: &One, b: &One| {
+            let d = |x: Option<&P3>, y: Option<&P3>| match (x, y) {
+                (Some(x), Some(y)) => (x.0 - y.0).abs() + (x.1 - y.1).abs() + (x.2 - y.2).abs(),
+                _ => 1e9,
+            };
+            d(a.points.first(), b.points.first()) + d(a.points.last(), b.points.last())
+        };
+        for (i, o) in old.iter().enumerate().filter(|(i, _)| !paired_old.contains(i)).take(12) {
+            text += &format!("PROBE  old {i} class {:x} {}\n", o.class, fmt(&o.points));
+            let near = new.iter().filter(|n| n.class == o.class).min_by(|a, b| far(o, a).total_cmp(&far(o, b)));
+            if let Some(n) = near {
+                text += &format!("PROBE    nearest new {}\n", fmt(&n.points));
+            }
+        }
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), text.as_bytes());
+    }
     let to: Vec<Option<usize>> = of.into_iter().map(|i| i.map(|i| known[i])).collect();
     // a number of this project that goes is not given to another run of the same revision
     let all = cx.ed.model.mep_runs(None)?;

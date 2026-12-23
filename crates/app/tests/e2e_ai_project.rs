@@ -1406,3 +1406,33 @@ fn a_gable_house_in_a_garden_is_trimmed_and_its_trees_keep_clear() {
         }
     }
 }
+
+#[test]
+fn probe_route_stability() {
+    let rooms = |beds: u32, bath: u32| {
+        json!([{"kind": "living", "area": 25}, {"kind": "kitchen", "area": 12},
+               {"kind": "bedroom", "area": 14, "count": beds}, {"kind": "bath", "area": bath}, {"kind": "wc", "area": 2}])
+    };
+    let cases = [
+        ("same input", json!({"rooms": rooms(3, 5)})),
+        ("one bedroom less", json!({"rooms": rooms(2, 5)})),
+        ("bath one metre larger", json!({"rooms": rooms(3, 6)})),
+        ("floor height", json!({"floor_height": 3.3})),
+    ];
+    for (name, changes) in cases {
+        let mut ed = editor();
+        let provider = two_turns(
+            tool("generate_project", json!({"spec": {"typology": "house", "floors": 1, "rooms": rooms(3, 5)}})),
+            tool("revise_project", json!({"changes": changes})),
+        );
+        let mut s = start(&mut ed, cfg(provider.clone()));
+        turn(&mut s, &mut ed, "make it", Mode::Propose);
+        apply_and_check(&mut s, &mut ed);
+        eprintln!("PROBE case {name} begins");
+        turn(&mut s, &mut ed, "change it", Mode::Propose);
+        let results = tool_results(&provider);
+        let (last, err) = results.last().unwrap();
+        assert!(!err, "{last}");
+        eprintln!("PROBE case {name}: {}", parsed(last)["changes"]);
+    }
+}
