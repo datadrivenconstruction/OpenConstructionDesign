@@ -680,7 +680,7 @@ mod tests {
 
     #[test]
     fn a_beam_under_a_slab_gives_its_net_volume() {
-        use ddc_model::{BeamJoin, BeamSpec, Just, LayerSpec, SlabSpec};
+        use ddc_model::{BeamJoin, BeamSpec, Just, LayerSpec, MemberShape, SlabSpec};
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
         let mt = m.add_member_type("B", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();

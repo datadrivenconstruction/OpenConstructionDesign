@@ -2747,7 +2747,7 @@ mod tests {
         assert_eq!(m.wall_concrete(wall).unwrap().len(), 1);
         // a wall reinforced before keeps the covers from its outer faces
         m.sql().execute("DELETE FROM rebar_cover WHERE face='core'", []).unwrap();
-        m.set_rebar_covers(&[("wall".into(), wall)], &[("face", 0.025)]).unwrap();
+        m.set_rebar_covers(&[("wall".into(), wall)], &[("face".into(), 0.025)]).unwrap();
         assert!(across(&m).1 > 0.09, "{:?}", across(&m));
         m.assert_integrity();
     }
