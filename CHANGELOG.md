@@ -7,7 +7,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Structure
 
-- Modal and seismic results count only the mass of columns, beams and braces: slabs, walls and loads are missing, so periods and base shear come out too small. That is so since the modal analysis came with 2.1.0. The Design values window, the report and the assistant now say it with every such result, and name the materials without a density. Do not use these figures for design.
+- Correction to 2.1.0: modal analysis counted only the mass of the members (columns, beams and braces). Slabs, walls and loads were missing, so periods were too short and base shear too small. This version does not add the missing mass yet: running the analysis again gives the same figures. The Design values window, the report and the assistant now say so with every result and name the materials without a density. Do not use these figures for design.
 
 ### Walls
 

@@ -3254,7 +3254,7 @@ class Tools:
         return self._run("run_generator", {"id": id, "params": params, "variants": variants})
 
     def run_modal_analysis(self, *, mode: int | None = None) -> Any:
-        """Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities and the permanent load cases. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.
+        """Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities only: slabs, walls and loads are missing, not for design. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.
 
         Kind: view; read only: True; registry version 1.
 
@@ -6686,7 +6686,7 @@ class AsyncTools:
         return await self._run("run_generator", {"id": id, "params": params, "variants": variants})
 
     async def run_modal_analysis(self, *, mode: int | None = None) -> Any:
-        """Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities and the permanent load cases. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.
+        """Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities only: slabs, walls and loads are missing, not for design. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.
 
         Kind: view; read only: True; registry version 1.
 

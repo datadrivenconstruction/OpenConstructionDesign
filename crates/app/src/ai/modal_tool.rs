@@ -19,7 +19,7 @@ pub fn refusal_text(key: &str) -> &'static str {
         "modal.err.no_members" => "the building has no load-bearing column, beam or brace",
         "modal.err.no_section" => "a member has no section or material: give it a type",
         "modal.err.unstable" => "the frame is not supported or is unstable: add footings or supports (place_footings)",
-        "modal.err.no_mass" => "the model has no mass: give the materials a density or add permanent loads",
+        "modal.err.no_mass" => "the model has no mass: give the materials a density",
         _ => "the modal run failed",
     }
 }

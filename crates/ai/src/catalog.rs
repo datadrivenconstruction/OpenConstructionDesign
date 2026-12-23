@@ -2059,7 +2059,7 @@ fn restore_version() -> Schema {
     obj(vec![("id", desc("Id of the version to restore, from list_versions", int_range(0, VERSION_ID_MAX)))])
 }
 
-const RUN_MODAL_ANALYSIS_HELP: &str = "Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities and the permanent load cases. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.";
+const RUN_MODAL_ANALYSIS_HELP: &str = "Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities only: slabs, walls and loads are missing, not for design. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.";
 
 fn run_modal_analysis() -> Schema {
     obj(vec![("mode", opt(desc("Mode to show, 1 is the longest period; default 1", int_range(1, 6))))])
