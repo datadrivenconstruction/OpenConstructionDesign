@@ -1345,8 +1345,10 @@ pub mod slots {
     pub const MAX_STAIRS: u32 = STAIRS_OWN + STAIRS_MORE_PER_STOREY;
     /// Storeys, the roof block, the fixture blocks, the plant, the ducts, the services, the
     /// mechanical design, the data centre, the shell, the columns past a storey's block, the
-    /// guard rails, the timber frame, then the stairs past a storey's block.
-    pub const TOTAL: u32 = STAIRS_MORE + MAX_STOREYS * STAIRS_MORE_PER_STOREY;
+    /// guard rails, the timber frame, the stairs past a storey's block, then the terrain.
+    /// The terrain of `site.terrain`, one toposolid.
+    pub const TERRAIN: u32 = STAIRS_MORE + MAX_STOREYS * STAIRS_MORE_PER_STOREY;
+    pub const TOTAL: u32 = TERRAIN + 1;
 
     /// Slot of stair `i` of storey block `k`.
     pub fn stair(k: u32, i: u32) -> u32 {

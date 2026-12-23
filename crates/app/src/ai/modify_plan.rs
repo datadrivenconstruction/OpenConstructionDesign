@@ -313,6 +313,8 @@ pub enum ToolStep {
     Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool, number: Option<ddc_model::MarkPrefix> },
     RevisionCloud { view: ddc_model::AnnoView, ring: Vec<(f64, f64)>, revision: String },
     AddTerrain(TopoSpec),
+    /// A generated terrain redrawn in place: the id stays, with its pads and regions.
+    SetTerrain(i64, TopoSpec),
     TopoEdit { topo: i64, step: super::terrain_cmds::TopoStep },
     Views(super::views_cmds::ViewsStep),
     Viewport { id: i64, def: ddc_model::ViewportDef },
@@ -871,6 +873,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             Ok(vec![("anno", m.add_revision_cloud(*view, ring, revision, None)?)])
         }
         ToolStep::AddTerrain(spec) => Ok(vec![("toposolid", m.add_toposolid(spec)?)]),
+        ToolStep::SetTerrain(id, spec) => {
+            m.update_toposolid(*id, spec)?;
+            Ok(vec![])
+        }
         ToolStep::Cover(op) => super::cover_cmds::run(m, op),
         ToolStep::TopoEdit { topo, step } => {
             step.run(m, *topo)?;
