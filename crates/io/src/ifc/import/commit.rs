@@ -14,7 +14,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use super::circuits;
 use super::mep_links::{self, StoredPorts};
 use super::source::{self as isrc, RowState};
-use super::{unique, ImportReport, MemberExact, PCompHost, PProp, PVal, Plan};
+use super::{unique, ImportReport, Mark, MemberExact, PCompHost, PElem, PProp, PVal, Plan};
 
 /// Outcome of linking elements to existing rows.
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -740,6 +740,71 @@ fn add_materials(db: &Connection, snaps: &mut Snapshots, pl: &Plan) -> Result<()
     Ok(())
 }
 
+/// Link key of each plan element: its GlobalId, unless several products share one (now or at an
+/// earlier import). Those are told apart by class, name and tag, then by position, never by
+/// their order in the file, so an edit reaches the twin it was made on.
+fn link_keys(elems: &[PElem], linked: &HashMap<String, (String, i64)>) -> Vec<String> {
+    let mut owners: HashMap<&str, HashSet<u32>> = HashMap::new();
+    for e in elems.iter().filter(|e| !e.guid.is_empty()) {
+        if let Some(m) = e.mark {
+            owners.entry(&e.guid).or_default().insert(m.id);
+        }
+    }
+    let twins_before: HashSet<&str> = linked.keys().filter_map(|k| k.split_once('~')).map(|x| x.0).collect();
+    let mut keys: Vec<String> = elems.iter().map(|e| e.guid.clone()).collect();
+    let mut todo: Vec<(usize, Mark)> = elems
+        .iter()
+        .enumerate()
+        .filter_map(|(i, e)| {
+            let m = e.mark?;
+            let twin = owners.get(e.guid.as_str()).is_some_and(|o| o.len() > 1);
+            (twin || twins_before.contains(e.guid.as_str())).then_some((i, m))
+        })
+        .collect();
+    // key -> the entity that took it
+    let mut taken: HashMap<String, u32> = HashMap::new();
+    let own = |g: &str, m: &Mark| format!("{g}~{:016x}~{:016x}", m.named, m.placed);
+    for pass in 0..4 {
+        todo.retain(|&(i, m)| {
+            let g = elems[i].guid.as_str();
+            let free = |k: &str| linked.contains_key(k) && taken.get(k).is_none_or(|x| *x == m.id);
+            let only = |fits: &dyn Fn(&str) -> bool| {
+                let prefix = format!("{g}~");
+                let mut it = linked.keys().filter(|k| k.starts_with(&prefix) && fits(k) && free(k));
+                it.next().filter(|_| it.next().is_none()).cloned()
+            };
+            let found = match pass {
+                0 => Some(own(g, &m)).filter(|k| free(k)),
+                1 => only(&|k| k.split('~').nth(1) == Some(format!("{:016x}", m.named).as_str())),
+                2 => only(&|k| k.split('~').nth(2) == Some(format!("{:016x}", m.placed).as_str())),
+                // the id had one owner at the earlier import
+                _ => Some(g.to_string()).filter(|k| free(k)),
+            };
+            match found {
+                Some(k) => {
+                    taken.insert(k.clone(), m.id);
+                    keys[i] = k;
+                    false
+                }
+                None => true,
+            }
+        });
+    }
+    for (i, m) in todo {
+        let base = own(&elems[i].guid, &m);
+        let mut k = base.clone();
+        let mut n = 0;
+        // exact copies: nothing tells them apart, so nothing can be edited on the wrong one
+        while taken.get(&k).is_some_and(|x| *x != m.id) {
+            n += 1;
+            k = format!("{base}~{n}");
+        }
+        taken.insert(k.clone(), m.id);
+        keys[i] = k;
+    }
+    keys
+}
+
 /// Writes the plan; returns the link outcome. Linked rows are merged with the last import of the
 /// source (`policy`: removed elements, mass-change guard), not overwritten.
 pub(in crate::ifc) fn commit_with(
@@ -777,6 +842,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     let merge = Merge::new(&source, policy);
+    let keys = link_keys(&pl.elems, &linked);
     let mut lk = Linker {
         db,
         snaps,
@@ -784,7 +850,8 @@ pub(in crate::ifc) fn commit_with_ctl(
         elems: pl
             .elems
             .iter()
-            .map(|e| ((e.kind, e.index), (e.guid.as_str(), e.props.as_slice())))
+            .zip(&keys)
+            .map(|(e, k)| ((e.kind, e.index), (k.as_str(), e.props.as_slice())))
             .collect(),
         etypes: pl.etypes.iter().map(|t| ((t.kind, t.index), t.name.as_str())).collect(),
         linked,

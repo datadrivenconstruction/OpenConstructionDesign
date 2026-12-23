@@ -36,7 +36,6 @@ pub(in crate::ifc) use props::{si_prefix, units as file_units, Units, CLASS_REFS
 /// Prefix of the stair flight common set a stair keeps from its first flight.
 pub(in crate::ifc) const FLIGHT_SET: &str = "Pset_StairFlightCommon.";
 
-use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::path::Path;
@@ -220,6 +219,37 @@ pub struct PProp {
     pub unit: String,
 }
 
+/// Identity of a product inside its file: the entity, and hashes that survive a reordered file.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Mark {
+    pub id: u32,
+    /// Class, name and tag.
+    pub named: u64,
+    /// The point of its placement, in file units.
+    pub placed: u64,
+}
+
+impl Mark {
+    fn of(f: &StepFile, id: u32) -> Self {
+        let hash = |s: String| super::step::hash128(&s) as u64;
+        let text = |i| f.str_at(id, i).unwrap_or_default();
+        // IfcLocalPlacement -> IfcAxis2Placement -> IfcCartesianPoint
+        let next = |from: u32, i: usize| f.get(from).and_then(|e| Rd::arg(e, i).as_ref());
+        let point = next(id, 5)
+            .and_then(|p| next(p, 1))
+            .and_then(|a| next(a, 0))
+            .and_then(|p| f.get(p))
+            .and_then(|e| Rd::arg(e, 0).as_list())
+            .map(|l| l.iter().filter_map(Value::as_f64).map(|v| format!("{v:.6};")).collect::<String>())
+            .unwrap_or_default();
+        Mark {
+            id,
+            named: hash(format!("{}\0{}\0{}", f.type_of(id).unwrap_or_default(), text(2), text(7))),
+            placed: hash(point),
+        }
+    }
+}
+
 /// Plan element `kind`[`index`] from the product with `guid` (empty: none), with its data.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PElem {
@@ -230,6 +260,8 @@ pub struct PElem {
     /// Aggregated parts folded into this element: (part key, GlobalId). The key is the part's
     /// class and its place among the parts of that class, which the exporter reproduces.
     pub parts: Vec<(String, String)>,
+    /// What tells this product from another one with the same GlobalId.
+    pub mark: Option<Mark>,
 }
 
 /// Generic mesh: world positions, triangle indices.
@@ -1619,21 +1651,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     for (&child, &parent) in aggregated.iter().chain(&port_of) {
         kids_of.entry(parent).or_default().push(child);
     }
-    // GlobalId -> the entities that claim it: each later one gets its own link key, else a
-    // re-import writes both into one row
-    let claims: RefCell<HashMap<String, Vec<u32>>> = Default::default();
-    let link = |pl: &mut Plan, kind: &'static str, index: usize, id: u32, mut guid: String| {
-        if !guid.is_empty() {
-            let mut claims = claims.borrow_mut();
-            let ids = claims.entry(guid.clone()).or_default();
-            let n = ids.iter().position(|x| *x == id).unwrap_or(ids.len());
-            if n == ids.len() {
-                ids.push(id);
-            }
-            if n > 0 {
-                guid = format!("{guid}~{n}");
-            }
-        }
+    let link = |pl: &mut Plan, kind: &'static str, index: usize, id: u32, guid: String| {
         let mut props = ctx.element(id);
         if f.type_of(id) == Some("IFCSTAIR") {
             // the exporter writes flights from the stair row: it keeps the first flight's set
@@ -1643,6 +1661,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         }
         let parts = part_ids(f, &kids_of, id);
         pl.elems.push(PElem {
+            mark: Some(Mark::of(f, id)),
             kind,
             index,
             guid,
@@ -1704,6 +1723,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             .map_or_else(|| format!("Level {}", pl.levels.len() + 1), str::to_string);
         storey_ix.insert(id, pl.levels.len());
         pl.elems.push(PElem {
+            mark: None,
             kind: "level",
             index: pl.levels.len(),
             guid: guid_of(id),
@@ -1947,6 +1967,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     }
                     // the door/window keeps its own GlobalId, apart from the opening element's
                     pl.elems.push(PElem {
+                        mark: Some(Mark::of(f, x)),
                         kind: "opening_fill",
                         index: n,
                         guid: guid_of(x),
@@ -2264,6 +2285,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 comp_ent.insert(id, n);
                 // the properties of the element went to the opening
                 pl.elems.push(PElem {
+                    mark: None,
                     kind: "comp",
                     index: n,
                     guid: kv.get("GlobalId").filter(|g| super::step::is_global_id(g)).cloned().unwrap_or_default(),
@@ -2595,7 +2617,14 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     pl.report.ramps = pl.ramps.len();
     pl.report.railings = pl.railings.len();
     pl.report.footings = pl.footings.len() + pl.strip_footings.len();
-    let repeats: usize = claims.borrow().values().map(|v| v.len() - 1).sum();
+    let mut owners: HashMap<&str, HashSet<u32>> = HashMap::new();
+    for e in pl.elems.iter().filter(|e| !e.guid.is_empty()) {
+        if let Some(m) = e.mark {
+            owners.entry(&e.guid).or_default().insert(m.id);
+        }
+    }
+    let repeats: usize = owners.values().map(|v| v.len() - 1).sum();
+    drop(owners);
     if repeats > 0 {
         pl.report.warnings.push(format!(
             "duplicate GlobalId: {repeats} element(s) repeat another's id; all are imported, the repeats get a new id on export"

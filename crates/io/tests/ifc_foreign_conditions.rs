@@ -87,14 +87,28 @@ fn wall_ids(text: &str) -> Vec<String> {
         .collect()
 }
 
-#[test]
-fn a_repeated_global_id_is_reported_and_both_elements_stay_linked() {
+/// The export of `source` with the second wall under the first one's GlobalId, and that id.
+fn twins() -> (String, String) {
     let text = export(&source((0.0, 0.0)), IfcSchema::Ifc4);
     let ids = wall_ids(&text);
     assert_eq!(ids.len(), 2);
     let bad = text.replace(&format!("('{}'", ids[1]), &format!("('{}'", ids[0]));
     assert_eq!(wall_ids(&bad), [ids[0].clone(), ids[0].clone()]);
+    (bad, ids[0].clone())
+}
 
+/// The line numbers of the two walls.
+fn wall_lines(lines: &[&str]) -> Vec<usize> {
+    (0..lines.len())
+        .filter(|&i| !wall_ids(lines[i]).is_empty())
+        .collect()
+}
+
+const ROWS: &str = "SELECT id, ay FROM wall ORDER BY id";
+
+#[test]
+fn a_repeated_global_id_is_reported_and_both_elements_stay_linked() {
+    let (bad, id) = twins();
     let mut m = Model::open(":memory:").unwrap();
     let rep = import_ifc(&mut m, bad.as_bytes()).unwrap();
     assert!(
@@ -109,12 +123,39 @@ fn a_repeated_global_id_is_reported_and_both_elements_stay_linked() {
     );
     let out = wall_ids(&export(&m, IfcSchema::Ifc4));
     assert_eq!(out.len(), 2);
-    assert!(out.contains(&ids[0]) && out[0] != out[1], "{out:?}");
+    assert!(out.contains(&id) && out[0] != out[1], "{out:?}");
+}
 
-    let walls = rows(&m, WALLS);
-    let again = import_ifc(&mut m, bad.as_bytes()).unwrap();
-    assert_eq!(again.removed, 0);
-    assert_near(&rows(&m, WALLS), &walls, "second import");
+#[test]
+fn repeats_of_a_global_id_keep_their_rows_when_the_file_is_reordered() {
+    let (bad, _) = twins();
+    let mut lines: Vec<&str> = bad.lines().collect();
+    let at = wall_lines(&lines);
+    lines.swap(at[0], at[1]);
+    let swapped = lines.join("\n") + "\n";
+
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, bad.as_bytes()).unwrap();
+    let before = rows(&m, ROWS);
+    let rep = import_ifc(&mut m, swapped.as_bytes()).unwrap();
+    assert_eq!(rep.removed, 0);
+    assert_near(&rows(&m, ROWS), &before, "swapped");
+}
+
+#[test]
+fn removing_one_repeat_of_a_global_id_leaves_the_other_on_its_own_row() {
+    let (bad, _) = twins();
+    let mut lines: Vec<&str> = bad.lines().collect();
+    let first = wall_lines(&lines)[0];
+    lines.remove(first);
+    let one = lines.join("\n") + "\n";
+
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, bad.as_bytes()).unwrap();
+    let before = rows(&m, ROWS);
+    import_ifc(&mut m, one.as_bytes()).unwrap();
+    // the wall that left the file must not take the place of the one that stayed
+    assert_near(&rows(&m, ROWS), &before, "first removed");
 }
 
 #[test]
