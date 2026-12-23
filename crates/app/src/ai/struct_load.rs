@@ -1568,6 +1568,12 @@ mod tests {
     }
 
     #[test]
+    fn two_equal_spans_take_a_quarter_more_on_the_middle() {
+        let r = feet(&[0.0, 6.0, 12.0], &[(0.0, 6.0), (6.0, 12.0)], false, 1);
+        assert!(near(r[1].0, 24.0) && near(r[1].1, 30.0), "{r:?}");
+    }
+
+    #[test]
     fn unequal_spans_take_what_statics_gives() {
         // spans 8 and 4 m: moment over the middle w (8^3 + 4^3) / (8 x 12) = 24, so 24 + 24 / 8 +
         // 24 / 4 = 33 on the middle column; shear beside it in the short span 8 + 24 / 4 = 14
