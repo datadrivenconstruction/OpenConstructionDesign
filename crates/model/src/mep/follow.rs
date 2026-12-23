@@ -125,6 +125,13 @@ pub fn with_held_runs<R>(held: Vec<i64>, f: impl FnOnce() -> R) -> R {
     f()
 }
 
+/// [`with_held_runs`] that keeps the runs held already.
+pub fn with_more_held_runs<R>(more: &[i64], f: impl FnOnce() -> R) -> R {
+    let mut all = HELD.with(|h| h.borrow().clone());
+    all.extend_from_slice(more);
+    with_held_runs(all, f)
+}
+
 /// Network problems the last follow introduced (system, finding); empty when none. Taking
 /// clears them, so the status line shows each follow once.
 pub fn take_follow_problems() -> Vec<(i64, MepIssue)> {

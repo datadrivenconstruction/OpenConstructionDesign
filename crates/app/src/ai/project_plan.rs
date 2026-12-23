@@ -414,6 +414,18 @@ fn load(m: &Model, pid: &str) -> Result<Stored, PlanError> {
     Ok(s)
 }
 
+/// The runs a revision of `pid` writes itself: recorded and unchanged by hand. They must not
+/// follow a moved device on their own, or the pieces that adds belong to no record.
+pub(super) fn own_runs(m: &Model, pid: &str) -> Result<Vec<i64>, PlanError> {
+    let mut out = vec![];
+    for r in load(m, pid)?.recs.into_values().filter(|r| r.table == "mep_run") {
+        if row_hash(m, &r.table, r.id)? == Some(r.row) {
+            out.push(r.id);
+        }
+    }
+    Ok(out)
+}
+
 /// FNV-1a, fed in pieces.
 struct Fnv(u64);
 
