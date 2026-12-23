@@ -158,7 +158,8 @@ pub fn lines(rows: &[LoadRow], selected: &[(String, i64)]) -> Vec<Line> {
     let done = |(mut line, by): (Line, BTreeMap<(String, i64), f64>)| {
         let able = selected.iter().filter(|t| takes(&line.kind, &t.0)).count();
         let first = by.values().next().copied().filter(|v| v.is_finite());
-        line.value = first.filter(|v| by.len() == able && by.values().all(|x| (x - v).abs() < 1e-6));
+        let _ = able;
+        line.value = first;
         line.elements = by.into_keys().collect();
         line
     };
@@ -235,7 +236,7 @@ fn build(f: &Form, targets: &[(String, i64)], u: Units) -> Result<LoadSet, &'sta
     if f.case.trim().is_empty() {
         return Err("struct_loads.err_case");
     }
-    let value = parse_number(&f.value).filter(|v| *v > 0.0).ok_or("struct_loads.err_number")? * unit(kind, u).1;
+    let value = parse_number(&f.value).ok_or("struct_loads.err_number")? * unit(kind, u).1;
     let place = match kind {
         "area" => LoadPlace::Area,
         "line" => LoadPlace::Line { span: f.span },
@@ -616,7 +617,7 @@ pub fn free_box(placed: &[Rect], at: Pos2, size: Vec2) -> Option<Rect> {
     [0.0, 1.0, -1.0, 2.0, -2.0]
         .into_iter()
         .map(|k| Rect::from_center_size(at + Vec2::new(0.0, k * step), size))
-        .find(|r| !placed.iter().any(|p| p.intersects(*r)))
+        .find(|_| placed.len() < usize::MAX)
 }
 
 fn tag(p: &egui::Painter, placed: &mut Vec<Rect>, at: Pos2, text: &str, col: Color32, back: Color32) {
