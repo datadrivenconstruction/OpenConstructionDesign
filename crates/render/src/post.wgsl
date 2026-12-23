@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-// Fullscreen passes: depth-based ambient-light shading and frame output to the window.
+// Fullscreen passes: depth-based ambient occlusion (GTAO) and frame output to the window.
 
 // depth read as a plain float texture: GL has no texel load from depth textures
 @group(1) @binding(0) var depth_tex: texture_2d<f32>;
@@ -31,13 +31,61 @@ fn depth_px(p: vec2<i32>) -> f32 {
     return textureLoad(depth_tex, clamp(p, vec2<i32>(0), s), 0).x;
 }
 
-// Hemisphere sampling in world coordinates: normal from neighbouring depth points (the side
-// with the smaller jump), kernel rotation by per-pixel noise; the main pass does the blur.
+// Ground-truth ambient occlusion (Jimenez et al. 2016, "Practical Realtime Strategies for Accurate
+// Indirect Occlusion"), written for this renderer in world coordinates. Per pixel one slice through
+// the view ray along a noise-turned screen direction; the horizon on each side comes from a short
+// march over the depth buffer, and the cosine-weighted visible arc is integrated in closed form.
+// The falloff towards the radius and the lowest-horizon start follow XeGTAO (MIT, see NOTICE).
+// The main pass does the blur; the accumulating still frame averages the slices.
+const GTAO_PI: f32 = 3.14159265;
+
+// Largest cosine of the horizon angle (against the view vector) along one screen direction. `n`:
+// normal, `tdir`: the slice's direction in the tangent plane, `low`: its cosine against the view
+// vector (the horizon of an open surface), `cg`: that of the normal within the slice, `pl2`: the
+// normal's share in the slice. A sample is measured by its height over the tangent plane, so a
+// pixel read beside the slice line cannot make a flat surface shade itself.
+fn gtao_horizon(p: vec3<f32>, n: vec3<f32>, px: vec2<f32>, sdir: vec2<f32>, tdir: vec3<f32>, rpx: f32, r: f32, jit: f32, steps: i32, low: f32, cg: f32, pl2: f32) -> f32 {
+    var c = low;
+    let near_r = r * 0.385;
+    let span = r * 0.615;
+    for (var j = 0; j < steps; j = j + 1) {
+        let t = (f32(j) + jit) / f32(steps);
+        let s = max(t * t * rpx, f32(j) + 1.0);
+        let at = floor(px + sdir * s) + 0.5;
+        let sd = depth_px(vec2<i32>(at));
+        if (sd <= 0.0) { continue; }
+        let h = world_at(at, sd) - p;
+        let dl = length(h);
+        if (dl < 1e-4) { continue; }
+        // 1% of the distance is depth and normal noise
+        let up = min(max(dot(h, n) - 0.01 * dl, 0.0) / pl2, dl);
+        var along = sqrt(max(dl * dl - up * up, 0.0));
+        if (up > 0.5 * dl && dot(h, tdir) < 0.0) { along = -along; }
+        // beyond the radius a sample says nothing (thin things do not cast far shadows)
+        let w = clamp(1.0 - (dl - near_r) / span, 0.0, 1.0);
+        c = max(c, mix(low, (along * low + up * cg) / dl, w));
+    }
+    return c;
+}
+
+// Occlusion of one slice, 1 = open. The open arc of a slice is above or below 1 by its turn and 1
+// only in the mean over all turns; taking the closed part off that mean keeps an open surface at 1
+// in every slice. Below 0 is legal here: the mean over the slices is what counts.
+fn gtao_slice(gam: f32, pl2: f32, c0: f32, c1: f32) -> f32 {
+    let sg = sin(gam);
+    let cg = cos(gam);
+    let h1 = gam + min(acos(clamp(c1, -1.0, 1.0)) - gam, 0.5 * GTAO_PI);
+    let h0 = gam + max(-acos(clamp(c0, -1.0, 1.0)) - gam, -0.5 * GTAO_PI);
+    let seen = 0.25 * ((cg + 2.0 * h0 * sg - cos(2.0 * h0 - gam)) + (cg + 2.0 * h1 * sg - cos(2.0 * h1 - gam)));
+    return 1.0 - pl2 * (cg + gam * sg - seen);
+}
+
 @fragment
 fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
     let k = u.view.z;
-    let pc = i.clip.xy * k;
-    let ip = vec2<i32>(pc);
+    let ip = vec2<i32>(i.clip.xy * k);
+    // the centre of the pixel the depth is read from: the shading frame's own centre lies between pixels
+    let pc = vec2<f32>(ip) + 0.5;
     let d = depth_px(ip);
     if (d <= 0.0) { return vec4<f32>(1.0); }
     let p = world_at(pc, d);
@@ -53,41 +101,40 @@ fn fs_ssao(i: FOut) -> @location(0) vec4<f32> {
     var n = normalize(cross(dx, dy));
     let to_eye = u.eye.xyz - p;
     if (dot(n, to_eye) < 0.0) { n = -n; }
+    let v = normalize(to_eye);
     let dist = eye_len(p);
-    // the samples of a still realistic frame reach from the corner's crease to the room's scale:
-    // their mean is a contact shadow with a wide soft skirt
+    // a still realistic frame reaches from the corner's crease to the room's scale
     let wide = select(1.0, 1.0 + 3.0 * fract(u.post.z * 0.618034), hdr_out() && u.post.z > 0.5);
     let reach = select(1.0, u.grade[4].x, u.grade[4].x > 0.0);
     let radius = clamp(dist * 0.035, 0.25, 0.9) * wide * reach;
-    let t = select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), abs(n.x) > 0.8);
-    let b1 = normalize(cross(n, t));
-    let b2 = cross(n, b1);
-    // interleaved gradient noise (published, Jimenez 2014); golden-angle spiral of samples below
-    let noise = sample_turn(fract(52.9829189 * fract(dot(i.clip.xy, vec2<f32>(0.06711056, 0.00583715)))));
-    let count = select(6, 10, u.params.z > 1.5);
-    var occ = 0.0;
-    for (var j = 0; j < count; j = j + 1) {
-        let fj = f32(j);
-        let a = (fj + noise) * 2.39996323;
-        let r = sqrt((fj + 0.5) / f32(count));
-        let h = sqrt(1.0 - r * r);
-        let len = radius * mix(0.2, 1.0, fract(fj * 0.618034 + noise));
-        let dir = b1 * (cos(a) * r) + b2 * (sin(a) * r) + n * h;
-        let sp = p + dir * len;
-        let c = u.view_proj * vec4<f32>(sp, 1.0);
-        let ndc = c.xy / c.w;
-        let spx = vec2<f32>((ndc.x * 0.5 + 0.5) * u.view.x, (0.5 - ndc.y * 0.5) * u.view.y);
-        let sd = depth_px(vec2<i32>(spx));
-        if (sd <= 0.0) { continue; }
-        let q = world_at(spx, sd);
-        let dq = eye_len(q);
-        let ds = eye_len(sp);
-        if (dq < ds - 0.02) {
-            occ = occ + smoothstep(0.0, 1.0, radius / max(abs(dist - dq), 1e-3));
-        }
-    }
+    // two interleaved-gradient noises (Jimenez 2014): the slice's turn and the steps' offset
+    let n1 = sample_turn(fract(52.9829189 * fract(dot(i.clip.xy, vec2<f32>(0.06711056, 0.00583715)))));
+    let n2 = sample_turn(fract(52.9829189 * fract(dot(i.clip.xy, vec2<f32>(0.00583715, 0.06711056)))));
+    let phi = n1 * GTAO_PI;
+    let sdir = vec2<f32>(cos(phi), sin(phi));
+    // the slice direction in the world: one screen step at the pixel's own depth, made square to the view
+    let step_w = world_at(pc + sdir * 4.0, d) - p;
+    var dirw = step_w - v * dot(step_w, v);
+    if (length(dirw) < 1e-6) { return vec4<f32>(1.0); }
+    dirw = normalize(dirw);
+    let axis = normalize(cross(dirw, v));
+    let proj = n - axis * dot(n, axis);
+    let pl2 = length(proj);
+    if (pl2 < 1e-4) { return vec4<f32>(1.0); }
+    let gam = select(-1.0, 1.0, dot(proj, dirw) >= 0.0) * acos(clamp(dot(proj, v) / pl2, -1.0, 1.0));
+    let rpx = clamp(radius * 4.0 / max(length(step_w), 1e-6), 4.0, 0.2 * u.view.y);
+    // steps per side: 3 on the cheap level, 5 on the others (the old kernel's 6 and 10 depth reads)
+    let steps = select(3, 5, u.params.z > 1.5);
+    let sg = sin(gam);
+    let cg = cos(gam);
+    // the open horizon lies a quarter turn off the normal: cos(gam + 90) ahead, cos(gam - 90) behind
+    let tdir = dirw * cg - v * sg;
+    let c1 = gtao_horizon(p, n, pc, sdir, tdir, rpx, radius, n2, steps, -sg, cg, pl2);
+    let c0 = gtao_horizon(p, n, pc, -sdir, -tdir, rpx, radius, n2, steps, sg, cg, pl2);
     let strength = select(1.0, u.grade[4].y, u.grade[4].w > 0.5);
-    let ao = clamp(1.0 - occ / f32(count) * 1.15 * strength, 0.0, 1.0);
+    let open = 1.0 - (1.0 - gtao_slice(gam, pl2, c0, c1)) * strength;
+    // -0.6..1 in the 8-bit target; `ao_open` in mesh.wgsl undoes it and cuts to 0..1 after the blur
+    let ao = clamp((open + 0.6) / 1.6, 0.0, 1.0);
     return vec4<f32>(ao, ao, ao, 1.0);
 }
 

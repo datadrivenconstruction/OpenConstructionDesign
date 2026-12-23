@@ -87,7 +87,7 @@ impl GfxState {
         let probe = self.probe.filter(|_| !crate::ai::render_off::capturing());
         self.tier = graphics::resolve(level, &self.facts, probe, self.safe);
         self.adaptive
-            .set_budgets(Budgets::of(self.tier, self.facts.class));
+            .set_budgets(graphics::budgets_for(level, self.tier, &self.facts));
     }
 
     /// One 3D frame. `None` before the adapter is known.

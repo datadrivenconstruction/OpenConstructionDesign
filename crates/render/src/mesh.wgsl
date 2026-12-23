@@ -420,6 +420,9 @@ fn sun_map(p: vec3<f32>, n: vec3<f32>, own: f32) -> f32 {
     return s * 0.25;
 }
 
+// The shading frame holds -0.6..1 (`fs_ssao`): cut to 0..1 only here, after the blur.
+fn ao_open(stored: f32) -> f32 { return clamp(stored * 1.6 - 0.6, 0.0, 1.0); }
+
 fn ambient_occ(px: vec2<f32>) -> f32 {
     if (u.params.z < 0.5) { return 1.0; }
     let t = 1.0 / vec2<f32>(textureDimensions(ao_tex));
@@ -428,7 +431,7 @@ fn ambient_occ(px: vec2<f32>) -> f32 {
           + textureSampleLevel(ao_tex, lin_smp, uv + vec2<f32>(t.x, -t.y), 0.0).r
           + textureSampleLevel(ao_tex, lin_smp, uv + vec2<f32>(-t.x, t.y), 0.0).r
           + textureSampleLevel(ao_tex, lin_smp, uv + vec2<f32>(t.x, t.y), 0.0).r;
-    return a * 0.25;
+    return ao_open(a * 0.25);
 }
 
 // Occlusion at a fragment, smoothed over the half-resolution texels with weights by the depth
@@ -460,7 +463,7 @@ fn ambient_occ_at(px: vec2<f32>, world: vec3<f32>) -> f32 {
         sum = sum + textureLoad(ao_tex, tp, 0).r * w;
         wsum = wsum + w;
     }
-    return sum / wsum;
+    return ao_open(sum / wsum);
 }
 
 // Multi-bounce occlusion (published fit): light bounced between nearby surfaces lifts the

@@ -20,6 +20,9 @@ This product includes third-party software and data:
     Noto Emoji, Copyright 2013 Google LLC.
 - Phosphor Icons grid conventions and three redrawn glyphs, Copyright (c) 2023 Phosphor Icons,
   MIT License.
+- Ground-truth ambient occlusion (crates/render/src/post.wgsl): own implementation of Jimenez et al.,
+  "Practical Realtime Strategies for Accurate Indirect Occlusion" (2016); its sample falloff and
+  horizon start follow XeGTAO, Copyright (c) 2021 Intel Corporation, MIT License.
 - glTF sample models from the Khronos glTF Sample Assets, CC0-1.0.
 - Content pack: models from Poly Haven (polyhaven.com) and textures from ambientCG
   (ambientcg.com), CC0-1.0; credited here as the sources ask.

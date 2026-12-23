@@ -57,16 +57,16 @@ pub enum Tier {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AoMode {
     Off,
-    /// 6 samples, half resolution.
+    /// 3 horizon steps per side, half resolution.
     Low,
-    /// 10 samples, half resolution.
+    /// 5 horizon steps per side, half resolution.
     High,
-    /// 10 samples, full resolution.
+    /// 5 horizon steps per side, full resolution.
     Ultra,
 }
 
 impl AoMode {
-    /// `FrameUniforms::params[2]`: 0 off, 1 six samples, 2 ten samples and the wide shadow filter.
+    /// `FrameUniforms::params[2]`: 0 off, 1 three horizon steps per side, 2 five steps and the wide shadow filter.
     pub fn code(self) -> f32 {
         match self {
             Self::Off => 0.0,
@@ -257,6 +257,18 @@ pub fn resolve(level: PerfLevel, f: &AdapterFacts, probe: Option<f32>, safe: boo
         PerfLevel::Balanced => Tier::Balanced,
         PerfLevel::Quality => Tier::Quality,
     }
+}
+
+/// The budgets of a level on this adapter. Ambient occlusion is not on by default on weak
+/// hardware and WebGL2: with the level on `Auto`, a processor or GL adapter, a computer short of
+/// memory or a tier below Balanced draws without it. A level chosen by name keeps its own.
+pub fn budgets_for(level: PerfLevel, tier: Tier, f: &AdapterFacts) -> Budgets {
+    let mut b = Budgets::of(tier, f.class);
+    let low_ram = f.system_ram_mb != 0 && f.system_ram_mb < LOW_RAM_MB;
+    if level == PerfLevel::Auto && (f.class == GpuClass::Cpu || f.gl || low_ram || tier < Tier::Balanced) {
+        b.ao = AoMode::Off;
+    }
+    b
 }
 
 /// One step of the motion ladder.
@@ -1022,6 +1034,24 @@ mod tests {
         assert_eq!((f.cascades, f.shadow_px), (2, 1024));
         let one = Limits { max_cascades: 0, ..Limits::default() };
         assert_eq!(one.apply(FrameFx::from_quality(Quality::High)).cascades, 1, "never zero");
+    }
+
+    #[test]
+    fn occlusion_is_off_by_default_on_weak_hardware_and_webgl2() {
+        let strong = AdapterFacts { class: GpuClass::Discrete, ..AdapterFacts::default() };
+        let ao = |level, tier, f: &AdapterFacts| budgets_for(level, tier, f).ao;
+        assert!(ao(PerfLevel::Auto, Tier::Balanced, &strong) != AoMode::Off);
+        assert!(ao(PerfLevel::Auto, Tier::Quality, &strong) != AoMode::Off);
+        for weak in [
+            AdapterFacts { gl: true, ..strong },
+            AdapterFacts { class: GpuClass::Cpu, ..strong },
+            AdapterFacts { system_ram_mb: LOW_RAM_MB - 1, ..strong },
+        ] {
+            assert_eq!(ao(PerfLevel::Auto, Tier::Balanced, &weak), AoMode::Off, "{weak:?}");
+            assert!(ao(PerfLevel::Balanced, Tier::Balanced, &weak) != AoMode::Off, "chosen by name: {weak:?}");
+        }
+        assert_eq!(ao(PerfLevel::Auto, Tier::Lite, &strong), AoMode::Off);
+        assert_eq!(ao(PerfLevel::Lite, Tier::Lite, &strong), AoMode::Low);
     }
 
     #[test]
