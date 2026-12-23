@@ -1197,7 +1197,7 @@ pub struct Shown {
 
 impl Shown {
     fn hides(&self, ed: &Editor, cat: &str, at: Option<(&str, i64)>) -> bool {
-        if matches!(cat, "room" | "room_sep" | "zone") {
+        if matches!(cat, "room_sep" | "zone") {
             return true;
         }
         // the view's categories: everything it has no name for is "other"
