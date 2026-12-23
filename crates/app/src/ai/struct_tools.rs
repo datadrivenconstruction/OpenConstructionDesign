@@ -75,6 +75,8 @@ struct Report {
     lines: Vec<String>,
     assumed: Vec<String>,
     notes: Vec<String>,
+    /// Forces, reactions and deflections per group, with units.
+    forces: Vec<String>,
     /// Concrete volume by host kind, m3.
     volume: BTreeMap<&'static str, f64>,
 }
@@ -337,6 +339,8 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
         section.2 = material.clone();
         let same = section.1.text() == shape.text();
         let keeps = same || (0.45..=1.0).contains(&now.0);
+        let chosen = if keeps && now.0 <= 1.0 { shape } else { &section.1 };
+        rep.forces.push(forces_of(&what, names.get(&g.level).map_or("", |n| n.as_str()), g.column, st, chosen, demands));
         if keeps && now.0 <= 1.0 {
             say(format!("{what}: {name} stays, {} {:.0} %", now.1, now.0 * 100.0));
             continue;
@@ -1292,6 +1296,17 @@ fn assumed_text(auto: &Auto) -> String {
     }
 }
 
+/// The largest of each over the members of one group.
+fn forces_of(what: &str, level: &str, column: bool, stuff: Stuff, s: &MemberShape, demands: &[size::Demand]) -> String {
+    let max = |f: fn(&size::Demand) -> f64| demands.iter().map(f).fold(0.0, f64::max);
+    if column {
+        return format!("{level}: {what}: N = reaction at the foot = {:.0} kN, M = {:.1} kNm", max(|d| d.n), max(|d| d.m));
+    }
+    let sag = demands.iter().filter_map(|d| size::sag_mm(stuff, s, d)).fold(None, |a: Option<f64>, x| Some(a.map_or(x, |a| a.max(x))));
+    let sag = sag.map_or("deflection not calculated for concrete".to_string(), |x| format!("deflection {x:.1} mm"));
+    format!("{level}: {what}: M = {:.1} kNm, V = largest support reaction of a span = {:.1} kN, {sag}", max(|d| d.m), max(|d| d.v))
+}
+
 fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String> {
     let none = |why: String| CmdError::wire(ErrorCode::NoEffect, why);
     let (_, rep) = auto.work(&c.ed.model).map_err(none)?;
@@ -1305,6 +1320,10 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     done.reply.text = short_ids(&done.reply.text);
     let mut put = |k: &str, v: J| done.reply.text = with_json(&done.reply.text, k, &v);
     put("result", json!(cut(rep.lines, 16)));
+    if !rep.forces.is_empty() {
+        put("load_case", json!("one case with all assumed loads on at once (own weight, finishes, live, roof, wind where given): M, V, N and reactions are design values with the load factor, deflection is without it"));
+        put("forces", json!(cut(rep.forces, 16)));
+    }
     if !rep.volume.is_empty() {
         let mut kg: BTreeMap<&str, f64> = BTreeMap::new();
         for r in c.ed.model.rebar_set_schedule(None).unwrap_or_default().iter().filter(|r| !before.contains(&r.set)) {
@@ -1524,6 +1543,16 @@ mod tests {
             .unwrap();
         let (_, rep) = found(&m, "raft", 200.0, 0.8, (0.6, 12.0), &Loads::default()).unwrap();
         assert!(rep.notes.iter().any(|n| n.contains(&format!("overlaps slab {slab}"))), "{:?}", rep.notes);
+    }
+
+    #[test]
+    fn struct_forces_come_with_units_and_deflection() {
+        let d = size::Demand { l: 4.0, m: 15.0, v: 15.0, mk: 10.0, bend: 1.0, ..Default::default() };
+        let said = forces_of("1 beam over 4.0 m", "L1", false, Stuff::Timber, &MemberShape::Rect { b: 0.1, h: 0.2 }, &[d]);
+        assert_eq!(said, "L1: 1 beam over 4.0 m: M = 15.0 kNm, V = largest support reaction of a span = 15.0 kN, deflection 22.7 mm");
+        let c = size::Demand { column: true, n: 420.0, ..Default::default() };
+        let said = forces_of("4 columns", "L1", true, Stuff::Concrete, &MemberShape::Rect { b: 0.3, h: 0.3 }, &[c]);
+        assert!(said.contains("reaction at the foot = 420 kN"), "{said}");
     }
 
     #[test]
