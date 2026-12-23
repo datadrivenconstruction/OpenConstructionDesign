@@ -617,6 +617,8 @@ pub(crate) struct Page {
     pub(crate) group: wgpu::BindGroup,
     /// Free runs of rows, (first, count), in order.
     free: std::sync::Mutex<Vec<(u32, u32)>>,
+    /// Given up, but a frame that is not submitted yet may still draw from them.
+    dropped: std::sync::Mutex<Vec<(u32, u32)>>,
 }
 
 #[cfg(feature = "gpu")]
@@ -653,7 +655,7 @@ impl Page {
                 },
             ],
         });
-        Self { texture, group, free: std::sync::Mutex::new(vec![(0, height)]) }
+        Self { texture, group, free: std::sync::Mutex::new(vec![(0, height)]), dropped: Default::default() }
     }
 
     fn take(&self, n: u32) -> Option<u32> {
@@ -694,7 +696,7 @@ struct Slot {
 #[cfg(feature = "gpu")]
 impl Drop for Slot {
     fn drop(&mut self) {
-        self.page.give(self.first, self.rows);
+        self.page.dropped.lock().unwrap_or_else(|e| e.into_inner()).push((self.first, self.rows));
     }
 }
 
@@ -728,6 +730,19 @@ impl Tables {
     }
 
     pub(crate) fn flush(&mut self, queue: &wgpu::Queue) {
+        // rows come back once the frames that may read them are done: a write made now would reach
+        // the texture before a frame that is encoded and not yet submitted
+        let mut back = vec![];
+        for p in &self.pages {
+            let rows = std::mem::take(&mut *p.dropped.lock().unwrap_or_else(|e| e.into_inner()));
+            back.extend(rows.into_iter().map(|(first, n)| (p.clone(), first, n)));
+        }
+        if !back.is_empty() {
+            queue.on_submitted_work_done(move || back.into_iter().for_each(|(p, first, n)| p.give(first, n)));
+        }
+        // a page nothing lives in goes, one is kept for the next stream
+        let mut spare = false;
+        self.pages.retain(|p| std::sync::Arc::strong_count(p) > 1 || !std::mem::replace(&mut spare, true));
         for (page, first, rows, mut words) in self.pending.drain(..) {
             let width = page.texture.width();
             words.resize((width * rows * 4) as usize, 0);
