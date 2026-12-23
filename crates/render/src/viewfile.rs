@@ -703,6 +703,11 @@ pub struct ChunkInfo {
 }
 
 impl ChunkInfo {
+    /// Equal stamps mean equal geometry.
+    pub fn stamp(&self) -> u64 {
+        self.geo.sum
+    }
+
     /// Estimate of the decoded size, bytes.
     pub fn bytes(&self) -> u64 {
         u64::from(self.tris) * 36 + u64::from(self.items) * 96
@@ -734,6 +739,7 @@ pub type Boxes = Vec<(u8, Arc<SceneMesh>)>;
 pub struct ViewFile<S: ReadAt> {
     src: S,
     size: u64,
+    key: u64,
     has_cats: bool,
     focus: Option<Aabb>,
     groups: Vec<Group>,
@@ -837,6 +843,7 @@ impl<S: ReadAt> ViewFile<S> {
         Ok(Self {
             src,
             size,
+            key: made_from,
             has_cats,
             focus: has_focus.then_some(focus),
             groups,
@@ -854,6 +861,22 @@ impl<S: ReadAt> ViewFile<S> {
         section(&self.src, self.size, self.extra)
     }
 
+    /// The key the file was written with.
+    pub fn key(&self) -> u64 {
+        self.key
+    }
+
+    /// What every picture holds: axes and reference planes.
+    pub fn base(&self) -> Scene {
+        self.assemble(&[], &[], true)
+    }
+
+    /// Chunk `i` alone, as a scene of its own.
+    pub fn part(&self, i: usize) -> Result<Scene, Error> {
+        let c = self.chunk(i)?;
+        Ok(self.assemble(&[&c], &[], false))
+    }
+
     pub fn chunk(&self, i: usize) -> Result<Chunk, Error> {
         let info = self.chunks.get(i).ok_or(Error::Damaged("chunk number"))?;
         read_chunk(&section(&self.src, self.size, info.geo)?, &self.by_id)
@@ -868,7 +891,7 @@ impl<S: ReadAt> ViewFile<S> {
     /// The first picture: boxes of the largest elements, element numbers kept.
     pub fn overview(&self) -> Result<Scene, Error> {
         let b = read_boxes(&section(&self.src, self.size, self.overview)?)?;
-        Ok(self.assemble(&[], &[&b]))
+        Ok(self.assemble(&[], &[&b], true))
     }
 
     /// Everything, in element order.
@@ -877,11 +900,11 @@ impl<S: ReadAt> ViewFile<S> {
         for i in 0..self.chunks.len() {
             all.push(self.chunk(i)?);
         }
-        Ok(self.assemble(&all.iter().collect::<Vec<_>>(), &[]))
+        Ok(self.assemble(&all.iter().collect::<Vec<_>>(), &[], true))
     }
 
-    fn assemble(&self, chunks: &[&Chunk], boxes: &[&Boxes]) -> Scene {
-        let chunks: Vec<&Chunk> = chunks.iter().copied().chain([&self.datums]).collect();
+    fn assemble(&self, chunks: &[&Chunk], boxes: &[&Boxes], datums: bool) -> Scene {
+        let chunks: Vec<&Chunk> = chunks.iter().copied().chain(datums.then_some(&self.datums)).collect();
         let mut meshes: Vec<&(u8, Arc<SceneMesh>)> = chunks.iter().flat_map(|c| &c.meshes).collect();
         meshes.sort_by_key(|m| (m.1.element, m.1.tag));
         let mut cats: Vec<u8> = meshes.iter().map(|m| m.0).collect();
@@ -1030,7 +1053,7 @@ impl<S: ReadAt> Loader<S> {
         }
         let chunks: Vec<&Chunk> = self.loaded.values().collect();
         let boxes: Vec<&Boxes> = self.boxes.values().collect();
-        Ok(self.file.assemble(&chunks, &boxes))
+        Ok(self.file.assemble(&chunks, &boxes, true))
     }
 }
 
