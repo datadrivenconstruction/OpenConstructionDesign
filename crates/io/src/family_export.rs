@@ -7,6 +7,7 @@
 //! coordinates, metres, z up.
 
 use ddc_geom::component::{Drilled, Family, Lod};
+use ddc_geom::math::V3;
 use ddc_geom::mesh::Mesh;
 use crate::exact::{build, drill, Ax3, Doc, Node, Part, Surface};
 use crate::gltf::Scene;
@@ -133,14 +134,57 @@ fn sag(b: &crate::exact::Body) -> f64 {
     r.fold(0.0, f64::max) * (1.0 - (std::f64::consts::PI / 32.0).cos())
 }
 
+/// How much volume the facets of `mesh` may miss on the curved faces of `b`, m3: every facet
+/// off the flat faces counts with the sag of the curved face it lies on, one on none with zero.
+fn curved_slack(b: &crate::exact::Body, mesh: &Mesh) -> f64 {
+    let dip = 1.0 - (std::f64::consts::PI / 32.0).cos();
+    let sag_at = |p: V3, s: &Surface| -> Option<f64> {
+        let off = |ax: &Ax3| {
+            let q = ax.local(p);
+            (q.x.hypot(q.y), q.z)
+        };
+        let (gap, radius) = match s {
+            Surface::Cylinder { ax, r } => ((off(ax).0 - r).abs(), *r),
+            Surface::Cone { ax, r, semi } => {
+                let (rho, h) = off(ax);
+                let at = r + h * semi.tan();
+                ((rho - at).abs(), at)
+            }
+            Surface::Sphere { ax, r } => (((p - ax.o).len() - r).abs(), *r),
+            Surface::Torus { ax, major, minor } => {
+                let (rho, h) = off(ax);
+                (((rho - major).hypot(h) - minor).abs(), major + minor)
+            }
+            _ => return None,
+        };
+        let sag = radius.abs() * dip;
+        (gap <= sag + 1e-6).then_some(sag)
+    };
+    let flat = |t: &[V3; 3]| {
+        b.faces.iter().any(|f| matches!(&f.surface, Surface::Plane(ax) if t.iter().all(|p| ax.local(*p).z.abs() < 1e-6)))
+    };
+    mesh.triangles
+        .iter()
+        .map(|t| t.map(|i| mesh.positions[i as usize]))
+        .filter(|t| !flat(t))
+        .map(|t| {
+            let [a, b2, c] = t;
+            let sag = b.faces.iter().filter_map(|f| {
+                // all three corners on the one face
+                t.iter().map(|p| sag_at(*p, &f.surface)).try_fold(0.0, |m: f64, s| s.map(|s| m.max(s)))
+            });
+            (b2 - a).cross(c - a).len() / 2.0 * sag.reduce(f64::min).unwrap_or(0.0)
+        })
+        .sum()
+}
+
 /// The exact body against the mesh it stands for, and against itself written and read again.
 fn verified(body: &crate::exact::Body, mesh: &Mesh) -> Result<(), String> {
-    let (mut volume, mut area) = (0.0, 0.0);
+    let mut volume = 0.0;
     let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
     for t in &mesh.triangles {
         let [a, b, c] = t.map(|i| mesh.positions[i as usize]);
         volume += a.dot(b.cross(c)) / 6.0;
-        area += (b - a).cross(c - a).len() / 2.0;
         for p in [a, b, c] {
             for (k, v) in [p.x, p.y, p.z].into_iter().enumerate() {
                 (lo[k], hi[k]) = (lo[k].min(v), hi[k].max(v));
@@ -149,7 +193,7 @@ fn verified(body: &crate::exact::Body, mesh: &Mesh) -> Result<(), String> {
     }
     let sag = sag(body);
     let exact = crate::exact::volume(body).ok_or("its volume cannot be worked out")?;
-    let tol = area * sag + 1e-6 * volume.abs() + 1e-12;
+    let tol = curved_slack(body, mesh) + 1e-6 * volume.abs() + 1e-12;
     if (exact - volume).abs() > tol {
         return Err(format!("its volume {exact:.9} m3 differs from the mesh {volume:.9} m3"));
     }
