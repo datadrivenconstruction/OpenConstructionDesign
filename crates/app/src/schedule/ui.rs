@@ -87,7 +87,7 @@ pub struct View {
     pub cat: Cat,
     tabs: Vec<TabState>,
     pub table: Option<Table>,
-    key: Option<((u64, u64), Cat, Units, (usize, usize), ddc_ui::i18n::Lang)>,
+    key: Option<((u64, u64), Cat, Units, (usize, usize), ddc_ui::i18n::Lang, u64)>,
     /// Language of the headers and shared columns: the interface's, set by the shell before `sync`.
     pub lang: ddc_ui::i18n::Lang,
     /// Name of the level whose elements the table lists; empty for a category without levels.
@@ -202,7 +202,7 @@ impl View {
     /// Rebuild the table if the model, category, units or precision changed.
     pub fn sync(&mut self, ed: &Editor) {
         let rk = ed.cache_key();
-        let key = (rk, self.cat, ed.tool.units, precision(), self.lang);
+        let key = (rk, self.cat, ed.tool.units, precision(), self.lang, ddc_ui::assets::generation());
         if self.key == Some(key) {
             return;
         }

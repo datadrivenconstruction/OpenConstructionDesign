@@ -5,7 +5,16 @@
 //! a path through the hook; the page fetches it, checks the manifest hash and hands the bytes to `add`.
 //! Until then lookups fall back along the language chain and text draws in the Latin faces.
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// Count of files that have arrived. Part of the key of every cache of translated texts, so that
+/// texts built from the fallback are built again.
+pub fn generation() -> u64 {
+    GENERATION.load(Ordering::Relaxed)
+}
 
 type Hook = Arc<dyn Fn(&str) + Send + Sync>;
 
@@ -53,6 +62,7 @@ pub fn add(path: &str, bytes: Vec<u8>) {
     let mut r = reg().lock().unwrap_or_else(|e| e.into_inner());
     r.files.insert(path.to_owned(), Box::leak(bytes.into_boxed_slice()));
     r.asked.remove(path);
+    GENERATION.fetch_add(1, Ordering::Relaxed);
 }
 
 /// Where requests go; paths asked before the hook was set are sent to it at once.

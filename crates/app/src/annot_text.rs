@@ -251,7 +251,7 @@ struct State {
     cache: Option<Cache>,
     shown: Shown,
     /// Parameters-panel lists: read the model, live until the revision or language changes.
-    lists: Option<((u64, u64), Lang, Rc<Lists>)>,
+    lists: Option<(((u64, u64), u64), Lang, Rc<Lists>)>,
     cat: Option<Rc<Catalog>>,
     legend: win::LegendUi,
 }
@@ -1852,7 +1852,7 @@ fn lists(ed: &Editor, c: &Catalog) -> Lists {
 }
 
 fn cached_lists(ed: &Editor, c: &Catalog) -> Rc<Lists> {
-    let key = ed.cache_key();
+    let key = (ed.cache_key(), ddc_ui::assets::generation());
     let hit = with(|s| {
         s.lists
             .as_ref()

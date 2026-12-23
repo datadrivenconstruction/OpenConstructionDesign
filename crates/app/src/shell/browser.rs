@@ -1101,7 +1101,12 @@ struct Group {
     shown: Vec<u32>,
 }
 
-type TreeKey = (u64, i64, usize, Lang);
+type TreeKey = (u64, i64, usize, Lang, u64);
+
+/// What the cached tree was built from, the arrived language files included.
+fn tree_key(ed: &Editor, lang: Lang) -> TreeKey {
+    (ed.revision, ed.level, ed.rooms.len(), lang, ddc_ui::assets::generation())
+}
 
 /// Frame tree: SQL and filtering run only when the model or the query changes.
 struct Tree {
@@ -1528,7 +1533,7 @@ pub fn lane_c(
         )
     });
     let force = expand || !q.trim().is_empty();
-    let key = (ed.revision, ed.level, ed.rooms.len(), c.lang);
+    let key = tree_key(ed, c.lang);
     let mut tree = match tree {
         Some(t) if t.key == key && t.query == q => t,
         _ => Tree {
@@ -1815,6 +1820,36 @@ pub(crate) fn seed_params_draft_for_test(ed: &Editor) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// In the browser build a language arrives after the first frames: a tree built from the
+    /// English fallback must not stay.
+    #[test]
+    fn the_tree_is_built_again_when_a_language_file_arrives() {
+        let ed = Editor::new_in_memory().unwrap();
+        let before = tree_key(&ed, Lang::Zh);
+        ddc_ui::assets::add("i18n/test-tree-rebuild.json", b"{}".to_vec());
+        assert_ne!(tree_key(&ed, Lang::Zh), before);
+    }
+
+    #[test]
+    fn every_group_heading_is_translated_in_every_language() {
+        let ed = Editor::new_in_memory().unwrap();
+        let mut bad = Vec::new();
+        for &lang in Lang::ALL.iter().filter(|l| !matches!(l, Lang::En | Lang::EnGb | Lang::EnUs)) {
+            let c = Catalog::new(lang);
+            for g in build_groups(&ed, &c, "") {
+                let own = lang.chain().filter(|l| *l != Lang::En).any(|l| {
+                    c.table(l)
+                        .iter()
+                        .any(|(k, v)| k.starts_with("browser.group.") && v.as_str() == Some(g.title.as_str()))
+                });
+                if !own {
+                    bad.push(format!("{}: {}", lang.code(), g.title));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "headings without a translation: {bad:?}");
+    }
+
     use super::*;
 
     #[test]
