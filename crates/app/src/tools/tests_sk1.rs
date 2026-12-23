@@ -244,7 +244,15 @@ fn second(kind: Kind, shape: SketchShape) -> Second {
     }
 }
 
-/// Every tool with a second click, the same point 34 degrees off the axis.
+fn type_in(e: &mut Editor, text: &str) {
+    for c in text.chars() {
+        e.handle(Event::Char(c));
+    }
+    e.handle(Event::Key(Key::Enter));
+}
+
+/// Every tool with a second click, the same point 34 degrees off the axis; a typed length and
+/// a typed angle are taken as typed.
 #[test]
 fn only_a_direction_is_pulled_to_the_angle_step() {
     let at = v2(6.0, 4.0);
@@ -256,20 +264,34 @@ fn only_a_direction_is_pulled_to_the_angle_step() {
             if want == Second::None || (!sketched && shape != SketchShape::Points) {
                 continue;
             }
-            let mut e = ed();
-            // a stair needs a level above
-            e.model.add_level("Floor 2", 3.0).unwrap();
-            arm(&mut e, kind, Lang::En);
-            let a = e.model_tool_mut().unwrap();
-            a.opts.pick = false;
-            a.opts.walls = false;
-            set_shape(a, shape);
-            click(&mut e, 0.0, 0.0);
-            e.handle(Event::Move(at));
+            let drawing = || {
+                let mut e = ed();
+                // a stair needs a level above
+                e.model.add_level("Floor 2", 3.0).unwrap();
+                arm(&mut e, kind, Lang::En);
+                let a = e.model_tool_mut().unwrap();
+                a.opts.pick = false;
+                a.opts.walls = false;
+                set_shape(a, shape);
+                click(&mut e, 0.0, 0.0);
+                e.handle(Event::Move(at));
+                e
+            };
+            let e = drawing();
             let off = (e.wall_snapped() - at).len();
             if want == Second::Direction {
                 assert_eq!(pts(&e), 1, "{kind:?} {shape:?}: the first click");
                 assert!(off > 0.1, "{kind:?} {shape:?}: not aided, {off}");
+                let turned = 20f64.to_radians();
+                for (text, want) in [("5m", None), ("5m<20", Some(v2(turned.cos(), turned.sin()) * 5.0))] {
+                    let mut e = drawing();
+                    type_in(&mut e, text);
+                    let got = e.model_tool().unwrap().cur;
+                    assert!((got.len() - 5.0).abs() < 1e-9, "{kind:?} {shape:?} {text}: {got:?}");
+                    if let Some(w) = want {
+                        assert!((got - w).len() < 1e-9, "{kind:?} {shape:?} {text}: {got:?}");
+                    }
+                }
             } else {
                 assert!(off < 1e-9, "{kind:?} {shape:?}: moved by {off}");
             }
@@ -283,11 +305,18 @@ fn only_a_direction_is_pulled_to_the_angle_step() {
         let off = (e.wall_snapped() - at).len();
         assert_eq!(off > 0.1, mode == Mode::Polyline, "wall {mode:?}: {off}");
     }
+    // a locked angle: the point under the cursor goes onto it and no step moves it along
+    let mut e = ed();
+    e.set_mode(Mode::Polyline);
+    click(&mut e, 0.0, 0.0);
+    type_in(&mut e, "<0");
+    e.handle(Event::Move(at));
+    assert!((e.wall_snapped() - v2(6.0, 0.0)).len() < 1e-9, "{:?}", e.wall_snapped());
 }
 
-/// A real point beats the angle step, and so does a typed length.
+/// A real point beats the angle step.
 #[test]
-fn a_corner_and_a_typed_length_beat_the_angle_step() {
+fn a_corner_beats_the_angle_step() {
     let mut e = ed();
     e.set_mode(Mode::Polyline);
     click(&mut e, 6.0, 4.0);
@@ -297,15 +326,4 @@ fn a_corner_and_a_typed_length_beat_the_angle_step() {
     click(&mut e, 0.0, 0.0);
     e.handle(Event::Move(v2(6.0, 4.0)));
     assert!((e.wall_snapped() - v2(6.0, 4.0)).len() < 1e-9, "{:?}", e.wall_snapped());
-
-    let mut e = start(Kind::Railing, SketchShape::Points);
-    e.model_tool_mut().unwrap().opts.pick = false;
-    click(&mut e, 0.0, 0.0);
-    e.handle(Event::Move(v2(6.0, 4.0)));
-    for c in "5m".chars() {
-        e.handle(Event::Char(c));
-    }
-    e.handle(Event::Key(Key::Enter));
-    let p = e.model_tool().unwrap().pts.clone();
-    assert!(p.len() == 2 && ((p[1] - p[0]).len() - 5.0).abs() < 1e-9, "{p:?}");
 }
