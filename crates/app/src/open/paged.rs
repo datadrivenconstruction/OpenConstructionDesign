@@ -17,6 +17,7 @@ use web_time::Instant;
 
 use super::viewcache::{self, Stamp};
 use crate::edit3d::pick::Target;
+use crate::editor::Sel;
 use crate::jobs::JobView;
 
 /// View files above this are paged.
@@ -53,9 +54,9 @@ impl Drop for Paged {
 
 impl Paged {
     /// The view file at `path` with its datums loaded, the rest on its way; `None` when it cannot be read.
-    pub fn open(path: &Path, key: u64, stamp: Stamp) -> Option<(Self, Scene)> {
+    pub fn open(path: &Path, key: u64, stamp: Stamp) -> Option<(Self, Scene, HashMap<u32, Sel>)> {
         let file = ViewFile::open(FileSource::open(path).ok()?, Some(key)).ok()?;
-        let targets = viewcache::read_targets(&file.extra().ok()?)?;
+        let (targets, sels) = viewcache::read_extra(&file.extra().ok()?)?;
         let source = Arc::new(ViewSource::new(file));
         let parts = source.parts().ok()?;
         let pinned: Vec<Want> = parts
@@ -98,7 +99,7 @@ impl Paged {
             all,
         };
         let scene = paged.step(&OrbitCamera::default(), &[], true)?;
-        Some((paged, scene))
+        Some((paged, scene, sels))
     }
 
     /// Widens `bounds` to the whole model: the camera is not fitted to the parts that happen to be in.
@@ -206,8 +207,13 @@ mod tests {
         };
         let scene = Scene::new(vec![tri(1, 0.0), tri(2, 100.0)]);
         let path = std::env::temp_dir().join(format!("ddc-paged-{}.view", std::process::id()));
-        std::fs::write(&path, ddc_render::viewfile::encode_extra(&scene, 7, &[])).expect("write");
-        let (mut p, first) = Paged::open(&path, 7, (0, 0, 0, false, false, None)).expect("open");
+        std::fs::write(
+            &path,
+            ddc_render::viewfile::encode_extra(&scene, 7, &[0; 4]),
+        )
+        .expect("write");
+        let stamp = (0, 0, 0, false, false, 0);
+        let (mut p, first, _) = Paged::open(&path, 7, stamp).expect("open");
         assert!(
             first.meshes.is_empty() && p.loading(),
             "nothing was read on this thread"

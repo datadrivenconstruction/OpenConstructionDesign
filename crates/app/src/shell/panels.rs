@@ -1652,8 +1652,45 @@ impl EditorApp {
             crate::tr("v3d.status.coarse", &[("v", p.simplified().to_string().as_str())])
         });
         let paged_new = paged.is_some();
+        // a cached opening comes first: the scene as read, or boxes until its parts are
+        use crate::open::viewcache::Frame;
+        let (mut ready, mut cached_wait, mut parts_arrived) = (None, false, false);
+        let stamp = crate::open::viewcache::stamp(&self.ed);
+        match crate::open::viewcache::frame(&mut self.opening, &stamp, full, self.ed.bg) {
+            Frame::Compose => {}
+            Frame::Rebuild => full = true,
+            Frame::Wait => cached_wait = true,
+            Frame::Show { scene, targets, parts } => {
+                (ready, parts_arrived, full) = (Some((scene, targets)), parts, true);
+                // boxes still waiting for their parts warm nothing up yet
+                let whole = self.opening.is_none() && self.ed.bg;
+                self.warm = whole.then(|| {
+                    let (scene, targets) = ready.clone().unwrap_or_default();
+                    crate::open::viewcache::Warm::new(stamp, self.ed.model.change_head(), scene, targets)
+                });
+            }
+        }
+        // the caches of a cached picture come from a worker; the picture stays meanwhile
+        let mut again = false;
+        if ready.is_none() && self.warm.is_some() && self.host_base.is_some() {
+            use crate::open::viewcache::Warmed;
+            // hide, isolate and phases act on the cached scene itself
+            let refilter = restyled || self.scene_vis != vkey || self.clash.dirty3d;
+            match crate::open::viewcache::warm(&mut self.warm, &mut self.ed, &mut self.view.e3.cache, refilter) {
+                Warmed::Idle => {}
+                Warmed::Wait => (full, cached_wait) = (false, true),
+                Warmed::Again { scene, targets } => {
+                    (ready, parts_arrived, full, again) = (Some((scene, targets)), true, true, true);
+                }
+                Warmed::Show { scene, targets } => {
+                    (ready, parts_arrived, full) = (Some((scene, targets)), true, true);
+                }
+                Warmed::Compose => (full, parts_arrived) = (true, true),
+            }
+        }
         // a large model: its storeys come from a worker, the last picture stays meanwhile
-        if self.paged.is_none() && (full || self.ed.big.storeys.busy() || self.ed.big.storeys.unfinished()) {
+        let storeys = full || self.ed.big.storeys.busy() || self.ed.big.storeys.unfinished();
+        if self.paged.is_none() && ready.is_none() && !cached_wait && storeys {
             use crate::editor::storeys_bg::Step;
             match self.ed.storeys_step(full) {
                 Step::Same => {}
@@ -1678,12 +1715,8 @@ impl EditorApp {
                     Some(sc) => sc,
                     None => {
                         // editor and networks (`mep3d`) + `edit3d::scene3d` providers
-                        let cached = paged.or_else(|| {
-                            let o = self.opening.take().filter(|o| o.0 == crate::open::viewcache::stamp(&self.ed));
-                            o.map(|(_, sc, ext)| (sc, ext))
-                        });
-                        let (sc, ext) = match cached {
-                            Some(c) => c,
+                        let (sc, ext) = match paged.or_else(|| ready.take()) {
+                            Some(read) => read,
                             None => crate::edit3d::scene3d::compose_with(&mut self.ed, &mut self.view.e3.cache),
                         };
                         self.scene_shown = None;
@@ -1721,11 +1754,15 @@ impl EditorApp {
             drop(span);
             self.scene_prev = prev;
             if full {
-                self.scene_rev = self.ed.revision;
+                // an edit the cached scene does not show yet stays due
+                self.scene_rev = if again && self.scene_rev != self.ed.revision { u64::MAX } else { self.ed.revision };
                 self.scene_vis = vkey;
                 // the scene numbers elements anew, also at the same revision
                 self.view.sel_cache = Default::default();
-                self.view.refit();
+                // the parts of the picture already on screen keep the person's camera
+                if !parts_arrived {
+                    self.view.refit();
+                }
             }
         }
         if let Some(b) = self.clash.fit.take() {
