@@ -32,4 +32,5 @@ mod e2e_ai_merge_copy;
 mod e2e_ai_registry;
 mod e2e_ai_route_sides;
 mod e2e_ai_services;
+mod e2e_ai_ways_up;
 mod live_services;
