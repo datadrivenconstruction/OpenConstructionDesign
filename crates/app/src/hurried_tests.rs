@@ -14,6 +14,7 @@ struct Rig {
     ctx: egui::Context,
     t: f64,
     size: egui::Vec2,
+    out: egui::FullOutput,
 }
 
 /// Clicks on the plan, in model metres from the view centre.
@@ -29,7 +30,7 @@ impl Rig {
         crate::modify_tools::tests::walls(&mut a.ed, &[((-3.0, -2.0), (3.0, -2.0)), ((3.0, -2.0), (3.0, 2.0))]);
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
-        let mut r = Rig { a, ctx, t: 1.0, size: egui::vec2(1600.0, 900.0) };
+        let mut r = Rig { a, ctx, t: 1.0, size: egui::vec2(1600.0, 900.0), out: Default::default() };
         r.settle(6);
         r
     }
@@ -44,7 +45,7 @@ impl Rig {
             ..Default::default()
         };
         let a = &mut self.a;
-        let _ = self.ctx.run(input, |c| a.ui(c, None));
+        self.out = self.ctx.run(input, |c| a.ui(c, None));
     }
 
     fn settle(&mut self, n: usize) {
@@ -362,4 +363,246 @@ fn hurried_empty_project_without_selection() {
         assert_eq!(r.a.active_command(), None, "{id}");
     }
     crate::file_pick::clear_script();
+}
+
+/// The first text `label` of the last frame that starts right of `from_x`.
+fn text_rect(shape: &egui::Shape, label: &str, from_x: f32) -> Option<egui::Rect> {
+    match shape {
+        egui::Shape::Text(t) if t.galley.text() == label && t.pos.x >= from_x => Some(t.visual_bounding_rect()),
+        egui::Shape::Vec(v) => v.iter().find_map(|s| text_rect(s, label, from_x)),
+        _ => None,
+    }
+}
+
+/// Selects the first wall and clicks beside "Height" until the field takes the keys.
+fn focus_height_field(r: &mut Rig) {
+    r.a.ed.selection = r.a.ed.walls.iter().take(1).map(|w| Sel::Wall(w.id)).collect();
+    r.settle(8);
+    let canvas = r.a.chrome.fold.canvas.expect("canvas");
+    let label = r.out.shapes.iter().find_map(|s| text_rect(&s.shape, "Height", canvas.right()));
+    let label = label.expect("the properties show the Height row beside the canvas");
+    let mut x = label.max.x + 8.0;
+    while x < r.size.x - 8.0 {
+        let pos = Pos2::new(x, label.center().y);
+        r.frame_m(vec![Event::PointerMoved(pos)], Modifiers::NONE);
+        r.button(pos, true);
+        r.button(pos, false);
+        r.settle(1);
+        if r.ctx.wants_keyboard_input() {
+            return;
+        }
+        x += 12.0;
+    }
+    panic!("no editable field beside the Height label");
+}
+
+/// Keys that act on the model must stay in a text field while the person types there.
+#[test]
+fn hurried_shortcuts_typed_into_a_field_leave_the_model_alone() {
+    let mut r = Rig::new();
+    focus_height_field(&mut r);
+    let (undo, selected) = (r.a.ed.undo_len(), r.a.ed.selection.clone());
+    let ends = |r: &Rig| r.a.ed.walls.iter().map(|w| (w.id, w.a.x, w.a.y, w.b.x, w.b.y, w.height)).collect::<Vec<_>>();
+    let before = ends(&r);
+    for k in [Key::Delete, Key::Backspace, Key::ArrowLeft, Key::ArrowUp, Key::Space] {
+        r.key(k);
+    }
+    for k in [Key::A, Key::C, Key::V, Key::Z, Key::Y] {
+        r.key_m(k, Modifiers::COMMAND);
+    }
+    // two-letter tool codes typed as text
+    for t in ["w", "a", "m", "v"] {
+        r.frame_m(vec![Event::Text(t.into())], Modifiers::NONE);
+    }
+    assert_eq!(ends(&r), before, "a key typed in the field changed a wall");
+    assert_eq!(r.a.ed.undo_len(), undo, "a key typed in the field ran a model step");
+    assert_eq!(r.a.ed.selection, selected, "a key typed in the field changed the selection");
+    assert_eq!(r.a.active_command(), None, "a key typed in the field started a tool");
+    assert!(!r.a.view3d);
+}
+
+/// The panel with the focused field goes away: the keys return to the drawing.
+#[test]
+fn hurried_panel_gone_while_typing_gives_the_keys_back() {
+    let mut r = Rig::new();
+    focus_height_field(&mut r);
+    r.a.ed.selection.clear();
+    r.settle(6);
+    assert!(!r.ctx.wants_keyboard_input(), "a field that is no longer drawn still holds the keys");
+    assert_eq!(r.broken(), Vec::<String>::new());
+}
+
+/// Layouts and panels changed while a heavy edit runs on its worker: it still lands, once.
+#[test]
+fn hurried_panels_closed_while_work_runs() {
+    use ddc_model::{BoolOp, Form, MassSpec};
+    let mut r = Rig::new();
+    r.a.ed.bg = true;
+    let cube = |lo: f64, hi: f64| Form::Cuboid { lo: (lo + 40.0, lo, 0.0), hi: (hi + 40.0, hi, hi - lo) };
+    let spec = |level: i64, form: Form| MassSpec { level, name: "m".into(), void: false, inplace: false, form };
+    let level = r.a.ed.level;
+    let a = r.a.ed.model.add_mass(&spec(level, cube(0.0, 2.0))).unwrap();
+    let b = r.a.ed.model.add_mass(&spec(level, cube(1.0, 3.5))).unwrap();
+    r.a.ed.reload().unwrap();
+    let fb = r.a.ed.model.mass(b).unwrap().form;
+    let warm = crate::mass_tools::warm_edit(&mut r.a.ed, a, |fa| Form::Bool { op: BoolOp::Union, a: fa, b: Box::new(fb) });
+    let rec = crate::tools::Rec::new("undo.mass.combine", move |m| m.combine_masses(a, b, BoolOp::Union).map(|_| 1));
+    let undo = r.a.ed.undo_len();
+    assert!(crate::mass_tools::commit_heavy(&mut r.a.ed, rec, warm, |_| {}));
+    for id in ["ui.layout.set.3", "view.3d", "ui.layout.set.1", "view.plan", "ui.layout.set.2"] {
+        r.a.run(id);
+        r.settle(1);
+    }
+    let start = web_time::Instant::now();
+    while r.a.ed.heavy.is_some() {
+        r.settle(1);
+        std::thread::yield_now();
+        assert!(start.elapsed().as_secs() < 30, "the job never finished");
+    }
+    assert_eq!(r.a.ed.undo_len(), undo + 1, "the edit is one undo step");
+    assert_eq!(r.broken(), Vec::<String>::new());
+}
+
+/// View tabs switched and closed in the middle of a wall.
+#[test]
+fn hurried_tabs_switched_and_closed_mid_drawing() {
+    let mut r = Rig::new();
+    let spec = crate::editor::sec::spec_from("S1", v2(-4.0, 0.0), v2(4.0, 0.0), None).unwrap();
+    let tab = r.a.ed.add_view(&spec).unwrap();
+    let walls = r.a.ed.walls.len();
+    assert!(r.a.run("arch.wall"));
+    r.click(WALK[0]);
+    for _ in 0..3 {
+        r.a.open_view(tab);
+        r.settle(2);
+        assert!(r.a.run("view.3d"));
+        r.settle(2);
+        assert!(r.a.run("view.plan"));
+        r.settle(2);
+    }
+    r.a.open_view(tab);
+    r.settle(2);
+    r.a.close_view(tab);
+    r.settle(3);
+    r.escape(4);
+    assert_eq!(r.a.section, None, "the closed tab is still shown");
+    assert_eq!(r.a.ed.walls.len(), walls, "one click made a wall");
+    assert_eq!(r.broken(), Vec::<String>::new());
+}
+
+/// A greyed command says why, in words.
+#[test]
+fn hurried_greyed_commands_give_a_reason() {
+    let mut r = Rig::new();
+    let reg = ddc_ui::commands::Registry::builtin();
+    let picks: [Vec<Sel>; 2] = [vec![], r.a.ed.walls.iter().map(|w| Sel::Wall(w.id)).collect()];
+    let mut bad = vec![];
+    for sel in picks {
+        r.a.ed.selection = sel;
+        r.settle(3);
+        for c in reg.all() {
+            if let Some(why) = r.a.sh.ribbon.blocked_reason(&reg, &c.id) {
+                if !why.trim().contains(' ') {
+                    bad.push(format!("{}: {why:?}", c.id));
+                }
+            }
+        }
+    }
+    bad.sort();
+    bad.dedup();
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Nothing to do and nobody moving: no stream of frames, whatever was left on screen.
+#[test]
+fn hurried_idle_after_work_asks_for_no_frames() {
+    let mut r = Rig::new();
+    let mut bad = vec![];
+    let idle = |r: &mut Rig, name: &str, bad: &mut Vec<String>| {
+        let mut waits = vec![];
+        for _ in 0..40 {
+            r.t += 0.45;
+            r.settle(1);
+            waits.push(r.out.viewport_output[&egui::ViewportId::ROOT].repaint_delay);
+        }
+        if waits[30..].iter().any(|d| d.as_secs_f64() < 1.0) {
+            bad.push(format!("{name}: {:?}", &waits[30..]));
+        }
+    };
+    r.a.ed.selection = r.a.ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
+    idle(&mut r, "walls selected", &mut bad);
+    assert!(r.a.run("arch.wall"));
+    r.click(WALK[0]);
+    idle(&mut r, "a wall half drawn", &mut bad);
+    r.escape(4);
+    assert!(r.a.run("mod.move"));
+    idle(&mut r, "Move waiting for a pick", &mut bad);
+    r.escape(4);
+    r.frame_m(vec![Event::PointerGone], Modifiers::NONE);
+    idle(&mut r, "after Esc, pointer away", &mut bad);
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// An app holding 5000 separate walls, all of them selected.
+fn crowd() -> Rig {
+    let mut r = Rig::new();
+    let ed = &mut r.a.ed;
+    let (level, wall_type) = (ed.level, ed.current_type().expect("type").id);
+    let specs: Vec<ddc_model::WallSpec> = (0..4998)
+        .map(|i| {
+            let (x, y) = ((i % 100) as f64 * 3.0, 10.0 + (i / 100) as f64 * 3.0);
+            ddc_model::WallSpec {
+                a: (x, y),
+                b: (x + 2.0, y),
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type,
+                offset0: None,
+            }
+        })
+        .collect();
+    ed.model.add_walls(&specs).unwrap();
+    ed.reload().unwrap();
+    assert!(r.a.run("edit.select_all"));
+    assert_eq!(r.a.ed.selection.len(), 5000);
+    r
+}
+
+fn wait_heavy(r: &mut Rig) {
+    let start = web_time::Instant::now();
+    while r.a.ed.heavy.is_some() {
+        r.settle(1);
+        std::thread::yield_now();
+        assert!(start.elapsed().as_secs() < 60, "the job never finished");
+    }
+}
+
+#[test]
+fn hurried_five_thousand_selected_stay_selected() {
+    let mut r = crowd();
+    r.settle(3);
+    for i in 0..10 {
+        let p = Pos2::new(100.0 + 140.0 * i as f32, 80.0 + 75.0 * i as f32);
+        r.frame_m(vec![Event::PointerMoved(p)], Modifiers::NONE);
+    }
+    assert_eq!(r.a.ed.selection.len(), 5000);
+    r.escape(2);
+    assert!(r.a.ed.selection.is_empty(), "Esc left {} selected", r.a.ed.selection.len());
+}
+
+#[test]
+fn hurried_five_thousand_deleted_come_back_with_one_undo() {
+    let mut r = crowd();
+    let undo = r.a.ed.undo_len();
+    assert!(r.a.run("mod.delete"));
+    wait_heavy(&mut r);
+    r.settle(2);
+    assert_eq!(r.a.ed.walls.len(), 0, "Delete left walls");
+    assert_eq!(r.a.ed.undo_len(), undo + 1, "one undo step");
+    assert!(r.a.run("edit.undo"));
+    wait_heavy(&mut r);
+    r.settle(2);
+    assert_eq!(r.a.ed.walls.len(), 5000, "one Undo restores them all");
+    assert_eq!(r.broken(), Vec::<String>::new());
 }
