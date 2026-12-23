@@ -408,6 +408,10 @@ fn judge_round(ed: &mut Editor) -> Result<(), String> {
     let tiled = m.add_member_type("Tiled D1200", &MemberShape::Circle { d: 1.2 }, "Ceramic").map_err(e)?;
     column(m, level, brick, (0.0, 0.0)).map_err(e)?;
     column(m, level, tiled, (2.4, 0.0)).map_err(e)?;
+    // the same tiles not turned: rows level, joints upright
+    let straight = m.add_member_type("Level D1200", &MemberShape::Circle { d: 1.2 }, "Ceramic level").map_err(e)?;
+    column(m, level, straight, (-2.4, 0.0)).map_err(e)?;
+    m.set_material_texture("Ceramic level", Some((MaterialTexture::builtin("tile", 0.5), None))).map_err(e)?;
     let mut turned = MaterialTexture::builtin("tile", 0.5);
     turned.rotation_deg = 30.0;
     m.set_material_texture("Ceramic", Some((turned, None))).map_err(e)?;
