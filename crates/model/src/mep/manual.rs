@@ -617,7 +617,7 @@ impl Model {
 
     /// The first route variant with which the system's network builds.
     fn add_first_valid(&mut self, spec: &RunSpec, paths: Vec<Vec<V3>>) -> Result<i64, Error> {
-        let mut last = Error::Invalid("mep.err.no_room".into());
+        let mut last = crate::noroom();
         let was_ok = self.net_builds(spec.system);
         for pts in paths {
             if pts.len() < 2 {
@@ -865,7 +865,7 @@ impl Model {
                 }
                 m.undo()?;
             }
-            invalid("mep.err.no_room")
+            Err(crate::noroom())
         })
     }
 

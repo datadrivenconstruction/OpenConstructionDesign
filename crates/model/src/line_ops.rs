@@ -1436,7 +1436,7 @@ impl Model {
             let v = f(m)?;
             for x in sys {
                 if m.mep_network(Some(x)).is_err() {
-                    return Err(Error::Invalid("mep.err.no_room".into()));
+                    return Err(crate::noroom());
                 }
             }
             Ok(v)

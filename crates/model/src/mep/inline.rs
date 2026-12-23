@@ -288,7 +288,7 @@ impl Model {
         self.mep_group("mep_run_edit", |m| {
             let was_ok = m.net_builds(s.system);
             m.update_mep_run(id, new)?;
-            m.mep_valid(s.system, was_ok).map_err(|_| Error::Invalid("mep.err.no_room".into()))
+            m.mep_valid(s.system, was_ok).map_err(|e| { eprintln!("NOROOM inner {e:?}"); crate::noroom() })
         })
     }
 
@@ -323,7 +323,7 @@ impl Model {
         if leg.len() < 1.5 * piece + bend + 2.0 * PORT_TOL
             || self.tapped(id, s.system, e + u * (2.0 * PORT_TOL), e + u * (1.5 * piece))?
         {
-            return invalid("mep.err.no_room");
+            return Err(crate::noroom());
         }
         let c = e + u * piece;
         let mut rest = pts.clone();
@@ -339,7 +339,7 @@ impl Model {
             let was_ok = m.net_builds(s.system);
             m.update_mep_run(id, &main)?;
             m.add_mep_run(&end)?;
-            m.mep_valid(s.system, was_ok).map_err(|_| Error::Invalid("mep.err.no_room".into()))
+            m.mep_valid(s.system, was_ok).map_err(|e| { eprintln!("NOROOM inner {e:?}"); crate::noroom() })
         })
     }
 
@@ -502,7 +502,7 @@ impl Model {
         let room = |corner: bool| half + if corner { bend } else { END_LEG };
         let (lo, hi) = (room(seat.leg > 0), len - room(seat.leg + 1 < last));
         if lo > hi {
-            return invalid("mep.err.no_room");
+            return Err(crate::noroom());
         }
         let q = p0 + u * (seat.q - p0).dot(u).clamp(lo, hi);
         let out = (b - a).normalized();
@@ -553,7 +553,7 @@ impl Model {
         if [c0, c1].iter().any(|c| (*c - p0 - u * (*c - p0).dot(u)).len() > TOL)
             || self.tapped(seat.run, seat.system, c0, c1)?
         {
-            return invalid("mep.err.no_room");
+            return Err(crate::noroom());
         }
         let mut head: Vec<V3> = pts[..=seat.leg].to_vec();
         head.push(c0);
@@ -574,7 +574,7 @@ impl Model {
                 Ok(((), comp, link_port(db, comp, &p.name, seat.system, None)?))
             })?;
         }
-        self.mep_valid(seat.system, was_ok).map_err(|_| Error::Invalid("mep.err.no_room".into()))?;
+        self.mep_valid(seat.system, was_ok).map_err(|e| { eprintln!("NOROOM inner {e:?}"); crate::noroom() })?;
         followed();
         self.fit_end(first, &now[0])?;
         self.fit_end(second, &now[1])?;

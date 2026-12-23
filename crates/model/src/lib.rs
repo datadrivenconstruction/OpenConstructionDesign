@@ -1146,3 +1146,11 @@ impl Model {
         &self.db
     }
 }
+
+/// Probe only, never merged: says where a route was refused.
+#[track_caller]
+pub(crate) fn noroom() -> Error {
+    let at = std::panic::Location::caller();
+    eprintln!("NOROOM at {at}\n{}", std::backtrace::Backtrace::force_capture());
+    Error::Invalid("mep.err.no_room".into())
+}

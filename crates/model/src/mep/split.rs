@@ -109,7 +109,7 @@ impl Model {
             let was_ok = m.net_builds(s.system);
             m.update_mep_run(run, &a)?;
             let id = m.add_mep_run(&b)?;
-            m.mep_valid(s.system, was_ok).map_err(|_| Error::Invalid("mep.err.no_room".into()))?;
+            m.mep_valid(s.system, was_ok).map_err(|e| { eprintln!("NOROOM inner {e:?}"); crate::noroom() })?;
             Ok(id)
         })
     }
