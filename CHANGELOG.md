@@ -47,6 +47,12 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Aluminium now has a typical density of 2700 kg/m³, marked as typical like the one of steel or concrete; the card asks to confirm it. Weights and masses of projects with aluminium change where the material has no entry of its own in the project. A density you entered, or left empty in an existing material, stays as it is.
 - A stored result is never recalculated by itself. When the material values are different now, or the result was stored without them, the window, the report and the IFC file say so.
 
+### Structural sizing: floors find their supports
+
+- A long wall under several floors carried only the floor its middle stood under, and the load of the others was lost or went elsewhere. Every floor now counts the wall along its length. Run the sizing commands again.
+- A floor over a lowest storey without columns or walls was taken as lying on the ground, and its load was silently left out. It is now named. A floor on the terrain or on a foundation slab is reported as resting on the ground.
+- `brace_frame` names a floor or roof that finds no support.
+
 ## 2.1.1
 
 ### Structure
@@ -62,14 +68,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
 
-### Structural sizing: floors find their supports
-
-- A long wall under several floors carried only the floor its middle stood under, and the load of the others was lost or went elsewhere. Every floor now counts the wall along its length. Run the sizing commands again.
-- A floor over a lowest storey without columns or walls was taken as lying on the ground, and its load was silently left out. It is now named. A floor on the terrain or on a foundation slab is reported as resting on the ground.
-- `brace_frame` names a floor or roof that finds no support.
-
-## 2.1.1
-
 ### Structural sizing: sizes grow when it runs again
 
 - Floor loads were shared among beams, columns and walls on a coarse grid, and a piece as near to two of them went to one of them: on regular column grids of 5 to 9 m a single column could get about 20 % too little or too much (2.0.7 to 2.1.0). Delete footings and bars sized with those versions first, then run the three commands again.
@@ -80,14 +78,9 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - `reinforce_members` says how many elements it skipped because they already have bars, and warns of beams too small for their load.
 - This is preliminary sizing, not a structural check. Deflection and punching of slabs, creep of timber, fire, stability against wind and moments at edge and corner columns are not checked; flat slabs on columns are warned about.
 
-### Walls
-
-- A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
-
 ### Small screens
 
 - On a window narrower than 1500 points a new profile starts with the project browser as a rail that opens over the drawing, narrower Properties and lower title and option rows. Saved settings keep their layout; reset the panels or pick a work style to get the new one.
-
 - A model more than about 16 km from the origin now gets a warning when it is opened or something is imported into it, and in the headless report. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **This is only a warning: nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
 - A project with sheets on the US title block or on ARCH paper opens in 2.1.0 and older, but those versions cannot draw, print or edit those sheets: they answer "unknown standard" or "unknown paper".
 - Files saved by 2.1.1 carry a new, faster content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
@@ -96,53 +89,64 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Cancelling while a feature-built family was drawn could leave it half built in later views until restart; a stopped step is no longer kept.
 
 ### 3D section
+
 - `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.
 - Linked models now show their stairs, railings and ramps in 3D; a plan shows what its cut plane goes through.
 - The clash check of a link covers these and also roofs and solids, so its counts can rise; the list gives the clashes by kind of linked element.
 
 ### Drawings
+
 - Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done.
 - A view larger than its paper is drawn in parts with match lines, neighbouring sections stand level, a section line may jog, cut parts are drawn joined as they meet, and family windows and doors appear on elevations at the detail level of the view.
 
 ### Families
+
 - Volumes and tessellation of bent `round` sweeps are now computed on the exact path, so figures can differ slightly from 2.1.0.
 - A family exported as STEP or glTF now contains its holes and cuts; export files made earlier again. Where they cannot be cut, the export says so and writes no file.
 
 ### Building generator
+
 - Generating a building from an older brief again can move sprinkler heads, risers, pipes and stairs, and change their number. A saved model stays as it is until it is generated again.
 - Sprinkler risers keep clear of the slab edge, and a room whose outline or columns leave a spot without a head gets a denser grid.
 - Where one main under the ground slab cannot serve every riser, hot water, cold water and drains get several, each with its own inlet or outlet. A riser left without a main is named in the findings.
 - A stair counts as an exit only when its flights go on without a break to the exit storey. Joined wings try fewer stairs before three each.
 
 ### Interface
+
 - The icon styles Solid and Lines now draw Check model, Assembly sheet, Export gbXML, Export IDF, ERP check and Reset mode layout; these six still showed the older two-colour icons.
 
 ### IFC
+
 - Weights and masses of IFC files written in grams or tonnes are read in kilograms and written back in the file's unit. Import such a file again to correct the values; until then their weights are not written back.
 - A new IFC export declares the kilogram as its mass unit.
 - Merged imported meshes no longer state the quantities of one of their parts.
 - The export and the source panel say when weights of an earlier IFC import may be in the file's unit.
 
 ### Pipes, ducts and cables
+
 - Moving, turning, mirroring or replacing a device or fitting takes the joined pipes, ducts and cables along. A valve or pump turned end for end keeps each pipe on its side.
 - A unit with two connectors in line cuts the run it is put on. A standing unit takes only a run near the height of its connectors, and the status line names the run that was cut. A pump, fan or check valve follows the flow of the system, or asks you to check it.
 - Replacing a type on many devices is one step with progress and Cancel.
 - Limits: following does not check for clashes, and copies stay unconnected.
 
 ### Electrical
+
 - Generated and planned circuits are now sized for the circuits that share their tray or conduit, or run close beside them, by the program's own thermal model: each circuit at its breaker rating and its neighbours by the heat of their own section at their design current (grouping factors a project holds itself count the circuits instead). **Cable sizes of regenerated buildings can grow** where many circuits leave a board in one tray. The circuit check counts the same groups; cables you chose stay, and the finding names the size that would hold, or says that none does. An electrical engineer has to confirm the results.
 
 ### Editing
+
 - Dimensions, tags, level marks and grips are edited by hand, along the direction held, with keys and a menu.
 - Mouse navigation: a standard, a game and the old scheme. In the standard one the left button selects, the middle one pans, Shift with it orbits.
 - The project browser and properties dock left, right, bottom or afloat.
 - A project that holds a dimension edited by hand asks for 2.1.1 or newer: 2.1.0 says it is from a newer version and leaves it unchanged, instead of replacing the dimension on the next auto-dimensioning. The first opening keeps a copy of the old file next to it (.bak).
 
 ### First start and textures
+
 - The first start asks how you want to work: with AI, BIM by hand, simple 3D or 2D drafting. "My setup" brings back your own panels and mouse.
 - Textures take their relief from real heights and follow the slope of a pitched face.
 
 ### AI connection
+
 - The AI settings have a **Check connection** button, and `ddc mcp check` does the same on the command line: it says what is wrong and what to do.
 - `ddc mcp stdio` is the bridge for clients that start a program. It answers the handshake while the editor is closed and follows a renewed token.
 - A call the editor window does not take is answered after 10 seconds with the reason, and a port that cannot be bound can be changed in the settings.
