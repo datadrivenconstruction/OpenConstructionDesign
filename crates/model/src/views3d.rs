@@ -512,6 +512,9 @@ mod tests {
         s2.name = "3D - level 2".into();
         s2.camera.ortho = false;
         s2.section_box = None;
+        // the axis plane is one face of the box and goes with it; the free plane (`cut`) stays
+        s2.plane = None;
+        assert!(s2.cut.is_some());
         m.update_view3d(id, &s2).unwrap();
         assert_eq!(m.view3d(id).unwrap(), s2);
         m.undo().unwrap();

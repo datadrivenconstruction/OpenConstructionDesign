@@ -38,6 +38,8 @@ const BODY: [u8; 3] = [176, 160, 140];
 const MODEL_MAX_MIB: u64 = ddc_ai::limits::SELF_CHECK_MODEL.n();
 const TOO_BIG: &str = "model too big for the picture check: ";
 const NO_VIEW: &str = "no picture of the building: ";
+/// The person has not allowed pictures of the model.
+pub const NO_CONSENT: &str = "pictures of the model are off";
 
 /// The views of this turn's changes, or why there are none; nothing at all when cancelled.
 pub fn views(c: &mut Core, changed: &[(String, J)], cancel: &CancelToken) -> CheckViews {
@@ -68,6 +70,9 @@ pub fn skip_text(cat: &ddc_ui::Catalog, err: &str) -> Option<String> {
         let mut n = rest.split(|x: char| !x.is_ascii_digit()).filter(|x| !x.is_empty());
         let (size, max) = (n.next()?, n.next()?);
         return Some(cat.tf("ai.step.why.check_too_big", &[("n", size), ("max", max)]));
+    }
+    if err == NO_CONSENT {
+        return Some(cat.t("ai.step.why.check_no_consent"));
     }
     err.starts_with(NO_VIEW).then(|| cat.t("ai.step.why.check_no_view"))
 }

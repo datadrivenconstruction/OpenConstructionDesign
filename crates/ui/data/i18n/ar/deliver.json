@@ -47,5 +47,7 @@
  "deliver.toast.show": "إظهار",
  "deliver.job.ifc": "جارٍ كتابة ملف IFC",
  "deliver.card.after": "بعد التطبيق، اكتب هذه الملفات",
- "deliver.card.folder": "في {dir}"
+ "deliver.card.folder": "في {dir}",
+  "deliver.card.exists": "{name} موجود: سيبقى، ويأخذ الملف الجديد اسمًا غير مستخدم",
+  "deliver.card.replace": "استبدال {name}"
 }

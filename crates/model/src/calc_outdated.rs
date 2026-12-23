@@ -46,6 +46,11 @@ fn same(a: &FrameMaterial, b: &FrameMaterial) -> bool {
     a.iter().zip(b).all(|(a, b)| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()))
 }
 
+/// The run names its materials without a density.
+fn names_no_density(r: &CalcRun) -> bool {
+    r.stats["no_density"].as_array().is_some_and(|a| !a.is_empty())
+}
+
 fn read(v: &Value) -> Option<FrameMaterial> {
     let a = v.as_array().filter(|a| a.len() == 3)?;
     Some([a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?])
@@ -113,13 +118,14 @@ impl Model {
     /// A material of the run had no density, so its own weight is missing in the results.
     pub fn calc_run_lacks_weight(&self, r: &CalcRun) -> Result<bool, Error> {
         let skipped = r.stats["warnings"].as_array().is_some_and(|w| w.iter().any(|w| w["code"] == "no_density"));
-        Ok(false && skipped || false && self.run_materials(r)?.iter().any(|m| m[2] <= 0.0))
+        Ok(false && (skipped || names_no_density(r) || self.run_materials(r)?.iter().any(|m| m[2] <= 0.0)))
     }
 
-    /// Text keys of the warnings that stand beside the results of the run.
+    /// Text keys of the warnings that stand beside the results of the run; what a modal run says
+    /// by name in [`CalcRun::notes`] is not said again.
     pub fn calc_run_warnings(&self, r: &CalcRun) -> Result<Vec<&'static str>, Error> {
         let mut out: Vec<&'static str> = self.calc_run_values(r)?.warning().into_iter().collect();
-        if self.calc_run_lacks_weight(r)? {
+        if self.calc_run_lacks_weight(r)? && !(r.stats["modal"].is_object() && names_no_density(r)) {
             out.push("materials.run_no_density");
         }
         Ok(out)

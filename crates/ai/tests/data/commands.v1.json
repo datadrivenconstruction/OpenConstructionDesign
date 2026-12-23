@@ -4003,7 +4003,7 @@
           }
         ]
       },
-      "summary": "Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities and the permanent load cases. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.",
+      "summary": "Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities, the slabs' own weight and the permanent load cases; variable loads and walls are not in it. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.",
       "surface": "all",
       "text": "api.cmd.run_modal_analysis",
       "version": 1

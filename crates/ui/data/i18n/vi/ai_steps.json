@@ -44,5 +44,6 @@
  "ai.step.jump.tip": "Đi tới đầu bước",
  "ai.step.why.unknown_tool": "Trợ lý đã gọi một công cụ không tồn tại",
  "ai.step.why.check_too_big": "Đã bỏ qua kiểm tra ảnh: mô hình {n} MB, giới hạn {max} MB",
- "ai.step.why.check_no_view": "Đã bỏ qua kiểm tra ảnh: không vẽ được công trình"
+ "ai.step.why.check_no_view": "Đã bỏ qua kiểm tra ảnh: không vẽ được công trình",
+ "ai.step.why.check_no_consent": "Đã bỏ qua kiểm tra ảnh: bạn chưa cho phép ảnh tự động của công trình"
 }

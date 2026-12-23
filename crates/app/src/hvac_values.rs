@@ -98,7 +98,11 @@ fn load(m: &Model) -> Result<Data, ddc_model::Error> {
         let scope = ddc_model::scope_run(r.id);
         let state = m.review_state(&scope, &r.input_hash)?;
         let blob = m.calc_blob(r.id, "modes")?;
-        d.modes = blob.and_then(|b| crate::mode_shapes::Shapes::parse(r.id, &b, &r.stats)).map(Arc::new);
+        let shapes = blob.and_then(|b| crate::mode_shapes::Shapes::parse(r.id, &b, &r.stats));
+        d.modes = shapes.map(|mut s| {
+            s.notes = r.notes();
+            Arc::new(s)
+        });
         d.warnings = m.calc_run_warnings(&r)?;
         d.structural = Some((scope, state, r.input_hash));
     }

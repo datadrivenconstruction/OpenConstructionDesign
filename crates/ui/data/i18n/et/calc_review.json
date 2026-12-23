@@ -15,5 +15,11 @@
  "calc.review.kind.structural": "Konstruktsiooni analüüs",
  "calc.review.kind.heating": "Kütte- ja jahutuskoormused",
  "calc.review.report.checked": "Kontrollis",
- "calc.review.report.changed": "Muutunud pärast kontrolli, kontrollis"
+ "calc.review.report.changed": "Muutunud pärast kontrolli, kontrollis",
+ "calc.no_density": "Tihedus määramata: {names}. Nende materjalide omakaalu ei ole selles tulemuses arvestatud.",
+ "calc.modal.mass_basis": "Massis: postide, talade ja plaatide omakaal ning alalised koormused. Massist väljas: muutuvad koormused, seinad ja {m} t plaate ja koormusi, mis ei toetu raamile.",
+ "calc.modal.old_mass": "Aegunud: see modaaltulemus pärineb varasemast versioonist ja selles puudub plaatide omakaal. Perioodid ja maavärinajõud võivad olla liiga väikesed. Käivitage modaalanalüüs uuesti ja laske inseneril tulemust kontrollida.",
+ "calc.suspect_lost": "Kontrollige seda tulemust: {m} t plaate ja koormusi ei leidnud tuge ja puudub tulemusest.",
+ "calc.suspect_balance": "Kontrollige seda tulemust: koormused ja toereaktsioonid ei ole tasakaalus.",
+ "calc.suspect_edges": "Kontrollige seda tulemust: plaadid {names} toetuvad täielikult või enamjaolt oma servataladele või seintele. Teised nende all olevad postid saavad liiga vähe koormust: ärge dimensioonige neid selle järgi."
 }

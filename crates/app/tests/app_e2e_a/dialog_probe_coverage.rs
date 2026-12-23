@@ -62,7 +62,7 @@ const EXEMPT: &[(&str, &str)] = &[
 ];
 
 /// Ceiling of the exempt list (baseline): lower it with every probe added, never raise it.
-const EXEMPT_MAX: usize = 46;
+const EXEMPT_MAX: usize = 45;
 
 /// Windows probed through a helper that does not repeat their key in the contract file:
 /// (key, text that must occur in the contract file).

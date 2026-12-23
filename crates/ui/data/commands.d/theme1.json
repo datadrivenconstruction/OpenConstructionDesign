@@ -539,7 +539,8 @@
   "shortcuts": [],
   "tab": null,
   "surfaces": [],
-  "stage": "M1"
+  "stage": "M1",
+  "once": true
  },
  {
   "id": "ui.focus.ai",

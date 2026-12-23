@@ -182,14 +182,21 @@ impl Model {
         Ok(v)
     }
 
-    /// The items as JSON for exports: scope, kind, status code, by, date.
+    /// The items as JSON for exports: scope, kind, status code, by, date; a structural run with its
+    /// own status and what it leaves out.
     pub fn review_json(&self) -> Result<J, Error> {
+        let run = self.calc_runs()?.into_iter().next();
         Ok(J::Array(
             self.review_items()?
                 .iter()
                 .map(|i| {
                     let (by, date) = i.state.by_date().unwrap_or(("", ""));
-                    json!({ "scope": i.scope, "kind": i.kind, "status": i.state.code(), "material_values": i.values.code(), "own_weight_missing": i.lacks_weight, "by": by, "date": date })
+                    let mut j = json!({ "scope": i.scope, "kind": i.kind, "status": i.state.code(), "material_values": i.values.code(), "own_weight_missing": i.lacks_weight, "by": by, "date": date });
+                    if let Some(r) = run.as_ref().filter(|_| i.kind == "structural") {
+                        j["run_status"] = json!(r.status);
+                        j["notes"] = r.notes().iter().map(crate::RunNote::english).collect();
+                    }
+                    j
                 })
                 .collect(),
         ))
