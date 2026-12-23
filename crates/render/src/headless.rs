@@ -2683,12 +2683,16 @@ mod tests {
 
     /// Water, and a red block standing behind it; the second value is the block's mirror image.
     fn water_scene() -> (Scene, OrbitCamera, Vec3) {
+        water_scene_with([200, 30, 30])
+    }
+
+    fn water_scene_with(block: [u8; 3]) -> (Scene, OrbitCamera, Vec3) {
         let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh { element, tag, positions: p.to_vec(), triangles: vec![[0, 1, 2], [0, 2, 3]] };
-        let red = crate::scene::tag_rgb([200, 30, 30], false);
+        let tag = crate::scene::tag_rgb(block, false);
         let (x0, x1, y0, y1, h) = (-1.5_f32, 1.5_f32, 3.0_f32, 4.0_f32, 3.0_f32);
         let mut m = vec![quad(1, 25, [[-6., -6., 0.], [6., -6., 0.], [6., 3., 0.], [-6., 3., 0.]])];
-        m.push(quad(2, red, [[x0, y0, 0.], [x1, y0, 0.], [x1, y0, h], [x0, y0, h]]));
-        m.push(quad(2, red, [[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]]));
+        m.push(quad(2, tag, [[x0, y0, 0.], [x1, y0, 0.], [x1, y0, h], [x0, y0, h]]));
+        m.push(quad(2, tag, [[x0, y0, h], [x1, y0, h], [x1, y1, h], [x0, y1, h]]));
         let cam = OrbitCamera {
             target: Vec3::new(0.0, 1.0, 0.8),
             yaw: -std::f32::consts::FRAC_PI_2,
@@ -2814,6 +2818,45 @@ mod tests {
         fresh.sky = v.sky;
         fresh.fx = live_fx(false, false);
         assert!(diff(&first, &fresh.frame(std::slice::from_ref(&cam)).remove(0)) <= 2, "the first frame has no frame before it");
+    }
+
+    /// What a moving frame mirrors of the block is the block's colour times the factor water
+    /// reflects the sky with: Schlick at the angle of the eye, no further share of sky mixed in.
+    /// The tone curve is the identity below its shoulder, so decoded pixels are radiance.
+    #[test]
+    fn a_live_mirror_reflects_the_block_as_strongly_as_the_sky() {
+        let (_, cam, mirror) = water_scene();
+        let shot = |grey: u8| {
+            let (s, _, _) = water_scene_with([grey; 3]);
+            let mut v = Views::new(&s, 1, (96, 96)).ok()?;
+            if !v.r.hdr_available() {
+                return None;
+            }
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            v.fx = live_fx(false, true);
+            Some(moving_frames(&mut v, &cam, 6))
+        };
+        let (Some((light, last)), Some((dark, _))) = (shot(200), shot(20)) else {
+            return gpu_skipped("no adapter or no HDR targets");
+        };
+        // the mean of a 3 x 3 patch of one channel, linear
+        let at = |img: &[u8], p: Vec3, ch: usize| {
+            let c = last.view_proj(1.0) * p.extend(1.0);
+            let (x, y) = (((c.x / c.w * 0.5 + 0.5) * 96.0) as usize, ((0.5 - c.y / c.w * 0.5) * 96.0) as usize);
+            let mut sum = 0.0;
+            for (dx, dy) in (0..9).map(|k| (k % 3, k / 3)) {
+                sum += srgb_to_linear(img[((y + dy - 1) * 96 + x + dx - 1) * 4 + ch]);
+            }
+            sum / 9.0
+        };
+        let eye = last.eye();
+        let nv = f64::from((eye.z - mirror.z) / (mirror - eye).length());
+        let factor = (0.04 + 0.96 * (1.0 - nv).powi(5)) * (1.0 - 0.08) * 0.6;
+        let block = Vec3::new(mirror.x, mirror.y, -mirror.z);
+        for ch in 0..3 {
+            let got = (at(&light, mirror, ch) - at(&dark, mirror, ch)) / (at(&light, block, ch) - at(&dark, block, ch));
+            assert!((got / factor - 1.0).abs() < 0.1, "channel {ch}: the block is mirrored with {got}, the sky with {factor}");
+        }
     }
 
     /// Chunks that keep arriving do not switch the mirrors of a moving frame off and on.
