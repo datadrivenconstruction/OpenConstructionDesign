@@ -1,5 +1,23 @@
 # Neuigkeiten
 
+## 2.1.1
+- Erster Start: Wählen Sie, wie Sie arbeiten möchten: Mit KI, BIM von Hand, Einfaches 3D oder 2D-Zeichnen. Meine Einrichtung bringt Ihre eigenen Fenster und die Maus zurück.
+- Maus und Fenster: In der Standardnavigation wählt die linke Taste aus, die mittlere verschiebt, mit Umschalt dreht sie; das alte Schema bleibt in den Einstellungen. Projektbrowser und Eigenschaften lassen sich seitlich oder unten andocken oder schwebend zeigen.
+- Bearbeiten von Hand: Maße, Beschriftungen, Höhenmarken und Griffe werden von Hand verschoben, mit Tasten und Menü. Ein Projekt mit einem so bearbeiteten Maß braucht 2.1.1 oder neuer.
+- 3D-Schnitt: Legen Sie eine Schnittebene auf eine beliebige Fläche und drehen Sie den Schnittbereich. Schnitte werden nach Material gefüllt und schraffiert, gespeicherte Ansichten behalten die Ebene.
+- Messen: Jeder sichtbare Körper wird in 3D gemessen: Abstand, Winkel, Fläche, Volumen, Koordinaten und Radius. Gespeicherte Messungen werden aufgelistet und kopiert.
+- Gebäudetechnik: Die Gebäudetechnik lässt sich in 3D nach Systemen zeigen. Rohre, Kanäle und Kabel folgen einem Gerät, das Sie verschieben oder ersetzen. Die Anschlüsse werden nicht auf Kollisionen geprüft.
+- Kabelquerschnitte: Stromkreise auf demselben Weg werden jetzt zusammen gerechnet, daher können Querschnitte in neu erzeugten Gebäuden größer werden. Eine Elektrofachkraft muss sie bestätigen.
+- Kollisionen und Verknüpfungen: Mehr Bauteilarten werden nach ihrer Form geprüft, und verknüpfte Modelle bringen alle mit. Die Zahl der Kollisionen kann sich ändern.
+- Zeichnungen und Einheiten: Große Ansichten werden in Teilen mit Anschlusslinien gezeichnet, Schnittlinien dürfen versetzt sein, und ein Projekt kann Fuß und Zoll mit US-Blättern verwenden.
+- Familien: Züge entlang von Bögen und Schraubenlinien mit echten Gewinden, gerundete und gefaste Kanten, Namen in jeder Schrift und abbrechbare Prüfungen aller Typen.
+- Realistische Ansicht: Feinere Sonnenschatten, besseres Glas, echtes Relief der Texturen und ein Export der 3D-Ansicht als .glb für Renderprogramme.
+- KI-Verbindung: Verbindung prüfen sagt, was nicht stimmt und was zu tun ist. Verbundene KI-Programme können PDF- und XLSX-Dateien schreiben; das Speichern des Projekts wartet auf Ihren Klick.
+- IFC-Gewichte: Gewichte aus Dateien in Gramm oder Tonnen werden jetzt in Kilogramm gelesen. Importieren Sie eine solche Datei erneut.
+- Große Modelle: Ein Grundriss zeichnet nur die geänderten Wände neu, und große importierte Modelle lassen sich nach ihren Eigenschaften durchsuchen.
+- Generator: Wird ein älteres Gebäude neu erzeugt, können Sprinkler, Rohre und Treppen an anderen Stellen liegen. Ein gespeichertes Modell bleibt, wie es ist.
+- Weit vom Ursprung: Ein Modell, das mehr als etwa 16 km entfernt liegt, bekommt eine Warnung. Die 3D-Genauigkeit dort ist noch nicht behoben.
+
 ## 2.1.0
 - Kabelströme werden berechnet: Das Programm berechnet Kabelströme jetzt mit einem eigenen Wärmemodell; Ergebnisse können von 2.0.8 abweichen, Ihre Kabel bleiben unverändert. Eine Elektrofachkraft muss die Werte bestätigen.
 - Koordinatensysteme: 619 Koordinatensysteme im Fenster Grundstück; nationale Transformations- und Höhengitter werden bei Bedarf geladen und mit Quelle genannt.

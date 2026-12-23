@@ -48,5 +48,10 @@
  "deliver.toast.show": "Pokaż",
  "deliver.job.ifc": "Zapisywanie pliku IFC",
  "deliver.card.after": "Po zastosowaniu zapisz te pliki",
- "deliver.card.folder": "do {dir}"
+ "deliver.card.folder": "do {dir}",
+ "deliver.busy": "Plików nie zapisano: trwa inne wydanie. Po jego zakończeniu otwórz Plik > Rysunki i pliki.",
+ "deliver.done.undo_keeps": "Cofnięcie nie usuwa tych plików.",
+ "deliver.card.exists": "{name} istnieje: zostaje, a nowy plik otrzyma wolną nazwę",
+ "deliver.card.replace": "Zastąp {name}",
+ "deliver.busy_apply": "Nie zastosowano: trwa inne wydanie. Zastosuj ponownie po jego zakończeniu."
 }

@@ -1,0 +1,9 @@
+{
+ "ai.tool.export_pdf": "Esportazione delle tavole in PDF",
+ "ai.tool.export_xlsx": "Esportazione di un file XLSX",
+ "ai.tool.save_project": "Proposta di salvare il progetto",
+ "ai.save_project.offer": "Salvare il progetto {file}?",
+ "ai.save_project.note": "Il file su disco viene sostituito, comprese le tue modifiche non salvate.",
+ "ai.save_project.save": "Salva progetto",
+ "ai.save_project.sent": "Salvataggio avviato"
+}
