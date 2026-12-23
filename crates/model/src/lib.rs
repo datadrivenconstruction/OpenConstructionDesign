@@ -700,7 +700,7 @@ pub use sketch::{
 pub use slabs::{parse_slope, slope_text, SlabQty, SlabSpec};
 pub use freeform::{FreeformMesh, FreeformQty, FreeformSpec, ShellSide};
 pub use solids::{
-    form_json, form_of, frame_json, put_solid, SolidCut, SolidGroup, SolidIfc, SolidQty, SolidSpec,
+    form_json, form_of, frame_json, put_solid, solid_meshes_placed, SolidCut, SolidGroup, SolidIfc, SolidQty, SolidSpec,
     HOST_KINDS, SOLID_IFC_CLASSES,
 };
 pub use panel_system::{PanelLayout, PanelQty, PanelSystemGeom, PanelSystemSpec};

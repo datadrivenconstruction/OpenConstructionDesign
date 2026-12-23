@@ -4268,6 +4268,11 @@ impl UiSession {
         super::tool_progress::times(&self.tools_now)
     }
 
+    /// Every finished tool call of this session with its time and its limit.
+    pub fn tool_log(&self) -> Vec<super::tool_progress::CallTime> {
+        super::tool_progress::log(&self.tools_now)
+    }
+
     /// For tests: the next `layout_services` ends after `plans` routing plans, not by its time;
     /// the later ones end when they are done.
     pub fn end_layout_after(&self, plans: usize) {
