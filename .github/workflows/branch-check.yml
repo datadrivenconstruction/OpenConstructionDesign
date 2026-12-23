@@ -318,6 +318,11 @@ jobs:
           app_built=
           # set only when asked: the tests re-pin when the variable exists, whatever its value
           if [ "${{ inputs.bless }}" = true ] && [ "$SIDE" = with ]; then export DDC_GOLDEN_UPDATE=1 DDC_BENCH_UPDATE=1 DDC_BLESS_SCHEMA=1; fi
+          # probe: what the edges cost, this tree and 2.1.0 on the same machine, and the picture
+          cargo test --locked -p ddc-render --lib -- probe_edges --nocapture --test-threads=1 >> check.log 2>&1 || echo "[probe this] failed" >> check.log
+          git fetch --depth 1 origin fix/red211-edges-probe-210 && git worktree add ../p210 FETCH_HEAD
+          (cd ../p210 && cargo test --locked -p ddc-render --lib -- probe_edges --nocapture --test-threads=1) >> check.log 2>&1 || echo "[probe 210] failed" >> check.log
+          pkgs=
           for p in $pkgs; do
             case $p in
               ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
