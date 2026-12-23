@@ -861,6 +861,7 @@ fn note_of(cat: &Catalog, auto: &crate::ai::struct_tools::Auto, walls_only: bool
         }
         None => cat.t("ai.assumed.prelim"),
     };
+    let prelim = if crate::ai::struct_tools::limited(auto) { format!("{prelim} {}", cat.t("ai.assumed.limits")) } else { prelim };
     if parts.is_empty() {
         prelim
     } else {
@@ -1873,6 +1874,17 @@ mod tests {
     fn counts_are_whole_numbers() {
         let line = qty_line(&cat(), &q("doors", 340.0, 343.0), Units::Metric);
         assert!(line.ends_with("+3"), "{line}");
+    }
+
+    #[test]
+    fn struct_sizes_say_what_continuous_beams_add() {
+        use crate::ai::struct_tools::{Auto, LIMITS};
+        let cat = Catalog::new(ddc_ui::Lang::En);
+        let loads = crate::ai::struct_load::Loads::default();
+        let size = assumed_note(&cat, &Auto::Size { level: None, loads });
+        assert!(size.contains("continuous") && size.ends_with(LIMITS), "{size}");
+        let brace = assumed_note(&cat, &Auto::Brace { pattern: "auto".into(), core: None, wind: None });
+        assert!(!brace.contains("continuous"), "{brace}");
     }
 
     #[test]

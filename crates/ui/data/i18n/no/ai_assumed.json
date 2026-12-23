@@ -3,5 +3,6 @@
  "ai.assumed.dead": "overflater {v} kN/m²",
  "ai.assumed.live": "nyttelast {v} kN/m²",
  "ai.assumed.roof": "tak {v} kN/m²",
- "ai.assumed.prelim": "Uten vind-, jordskjelv- og kranlast. Foreløpig, en ingeniør må kontrollere det."
+ "ai.assumed.prelim": "Uten vind-, jordskjelv- og kranlast. Foreløpig, en ingeniør må kontrollere det.",
+ "ai.assumed.limits": "Bjelker beregnes som fritt opplagte felt. Der bjelkene er kontinuerlige eller har utkrager, kan skjærkraft, overkantarmering og lasten på søyler og fundamenter være betydelig større enn vist: omtrent en fjerdedel ved like felt med jevnt fordelt last, mye mer ved ulike felt, punktlaster eller lange utkragere. Armeringen i bunnplaten er et gjennomsnitt: stripene over søylene trenger mer."
 }

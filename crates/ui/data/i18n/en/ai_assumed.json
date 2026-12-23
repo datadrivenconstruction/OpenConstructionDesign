@@ -5,5 +5,6 @@
  "ai.assumed.roof": "roof {v} kN/m²",
  "ai.assumed.prelim": "No wind, earthquake or crane loads. Preliminary, an engineer has to check.",
  "ai.assumed.prelim_wind": "Wind {v} kN/m² as given. No earthquake or crane loads. Preliminary, an engineer has to check.",
- "ai.assumed.prelim_wind_walls": "Wind {v} kN/m² was given, but only shear walls were made, and walls are not checked for wind. No earthquake or crane loads. Preliminary, an engineer has to check."
+ "ai.assumed.prelim_wind_walls": "Wind {v} kN/m² was given, but only shear walls were made, and walls are not checked for wind. No earthquake or crane loads. Preliminary, an engineer has to check.",
+ "ai.assumed.limits": "Beams are calculated as simple spans. Where beams are continuous or have a cantilever, shear, top reinforcement and the load on columns and footings can be considerably higher than shown: about a quarter for equal spans under an even load, much more for unequal spans, point loads or long cantilevers. Raft reinforcement is an average: the strips over the columns need more."
 }

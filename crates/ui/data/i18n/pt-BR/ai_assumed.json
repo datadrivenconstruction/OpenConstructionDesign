@@ -3,5 +3,6 @@
  "ai.assumed.dead": "acabamentos {v} kN/m²",
  "ai.assumed.live": "sobrecarga {v} kN/m²",
  "ai.assumed.roof": "cobertura {v} kN/m²",
- "ai.assumed.prelim": "Sem cargas de vento, sismo ou ponte rolante. Preliminar, um engenheiro deve verificar."
+ "ai.assumed.prelim": "Sem cargas de vento, sismo ou ponte rolante. Preliminar, um engenheiro deve verificar.",
+ "ai.assumed.limits": "As vigas são calculadas como vãos simplesmente apoiados. Quando as vigas são contínuas ou têm balanço, o esforço cortante, a armadura superior e a carga nos pilares e sapatas podem ser consideravelmente maiores que o mostrado: cerca de um quarto para vãos iguais com carga uniforme, muito mais para vãos desiguais, cargas concentradas ou balanços longos. A armadura do radier é um valor médio: as faixas sobre os pilares precisam de mais."
 }

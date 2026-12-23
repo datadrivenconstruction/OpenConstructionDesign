@@ -3,5 +3,6 @@
  "ai.assumed.dead": "finishing {v} kN/m²",
  "ai.assumed.live": "beban hidup {v} kN/m²",
  "ai.assumed.roof": "atap {v} kN/m²",
- "ai.assumed.prelim": "Tanpa beban angin, gempa, atau derek. Awal, insinyur harus memeriksanya."
+ "ai.assumed.prelim": "Tanpa beban angin, gempa, atau derek. Awal, insinyur harus memeriksanya.",
+ "ai.assumed.limits": "Balok dihitung sebagai bentang sederhana. Jika balok menerus atau memiliki kantilever, geser, tulangan atas, serta beban pada kolom dan fondasi dapat jauh lebih besar daripada yang ditampilkan: sekitar seperempat untuk bentang sama dengan beban merata, jauh lebih besar untuk bentang tidak sama, beban terpusat, atau kantilever panjang. Tulangan pelat fondasi adalah nilai rata-rata: jalur di atas kolom memerlukan lebih banyak."
 }

@@ -3,5 +3,6 @@
  "ai.assumed.dead": "povrchy {v} kN/m²",
  "ai.assumed.live": "užitné zatížení {v} kN/m²",
  "ai.assumed.roof": "střecha {v} kN/m²",
- "ai.assumed.prelim": "Bez zatížení větrem, zemětřesením a jeřábem. Předběžně, inženýr to musí zkontrolovat."
+ "ai.assumed.prelim": "Bez zatížení větrem, zemětřesením a jeřábem. Předběžně, inženýr to musí zkontrolovat.",
+ "ai.assumed.limits": "Nosníky se počítají jako prosté. U spojitých nosníků nebo nosníků s konzolou mohou být smyk, horní výztuž a zatížení sloupů a základů výrazně vyšší, než je uvedeno: asi o čtvrtinu při stejných polích a rovnoměrném zatížení, mnohem více při nestejných polích, osamělých břemenech nebo dlouhých konzolách. Výztuž základové desky je průměr: pruhy nad sloupy potřebují více."
 }
