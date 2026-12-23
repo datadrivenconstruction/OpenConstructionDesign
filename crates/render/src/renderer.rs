@@ -1739,6 +1739,11 @@ impl Renderer {
         self.hiz.as_ref().and_then(|h| h.usable(vp))
     }
 
+    /// GPU bytes of the materials' relief and roughness maps; 0 when no material has one.
+    pub fn surface_map_bytes(&self) -> u64 {
+        self.tex.map_bytes
+    }
+
     /// Frame and memory limits for the actual adapter.
     pub fn set_adapter(&mut self, info: &wgpu::AdapterInfo) {
         let class = crate::perf::GpuClass::of(info.device_type);
