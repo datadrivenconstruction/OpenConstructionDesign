@@ -160,6 +160,7 @@ fn serve_refuses_at_the_start_an_out_it_could_not_write() {
     for out in [locked, d.join("no-such-folder").join("out.ddc"), d.clone()] {
         let (code, text) = idle(&out, &["--force"]);
         assert_ne!(code, Some(0), "{}: {text}", out.display());
+        assert!(text.contains("cannot write"), "{text}");
         assert!(!text.contains("\"ready\":true"), "{text}");
     }
 }
@@ -213,4 +214,29 @@ fn a_killed_serve_leaves_the_work_in_the_second_file() {
     s.child.wait().unwrap();
     assert!(!out.exists(), "a killed run never writes --out");
     assert!(walls(&kept) >= 5, "{}", kept.display());
+}
+
+#[test]
+fn a_token_file_is_replaced_only_when_it_holds_a_token() {
+    let d = tmp("token");
+    let out = d.join("out.ddc");
+    let f = d.join("token.txt");
+    let start = || {
+        let o = command(&out, &["--token-file", f.to_str().unwrap()])
+            .env_remove("DDC_MCP_TOKEN")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        o.status.code()
+    };
+    for theirs in ["", "hunter2", "one-long-word-that-is-not-a-token"] {
+        std::fs::write(&f, theirs).unwrap();
+        assert_ne!(start(), Some(0), "{theirs:?}");
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), theirs);
+    }
+    std::fs::remove_file(&f).unwrap();
+    assert_eq!(start(), Some(0));
+    let first = std::fs::read_to_string(&f).unwrap();
+    assert_eq!(start(), Some(0), "an earlier token is replaced");
+    assert_ne!(std::fs::read_to_string(&f).unwrap(), first);
 }

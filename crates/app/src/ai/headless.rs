@@ -179,6 +179,8 @@ pub struct Extras {
     pub accept_unasked: bool,
     /// How much the assistant asks (`--ask-level`); `None`: the project's, else balanced.
     pub ask_level: Option<crate::ai::ask_level::AskLevel>,
+    /// An `out` that appeared during the run is kept; the result goes to a file beside it.
+    pub keep_existing: bool,
 }
 
 /// Opens a copy of `project` (never the file itself), runs `req` on it and, when the plan was
@@ -213,11 +215,29 @@ pub fn run_project_cap(
     }
     let mut r = run_with(&mut ed, req, extras);
     if let (Some(out), true) = (out, r.changed()) {
-        if let Err(e) = ed.save_project_as(out) {
-            r.failed = Some(format!("{}: {e:?}", out.display()));
+        let to = if extras.keep_existing && out.exists() { free_beside(out) } else { out.to_path_buf() };
+        match ed.save_project_as(&to) {
+            Err(e) => r.failed = Some(format!("{}: {e:?}", to.display())),
+            Ok(()) if to != out => {
+                r.failed = Some(format!(
+                    "{} appeared during the run and is kept (--force replaces it); the result is saved in {}",
+                    out.display(),
+                    to.display()
+                ))
+            }
+            Ok(()) => {}
         }
     }
     r
+}
+
+/// `<stem>.new-<process>.ddc` beside `out`, the first such name nothing has.
+fn free_beside(out: &Path) -> std::path::PathBuf {
+    let stem = out.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "project".into());
+    let pid = ddc_model::process_id();
+    let mut names = std::iter::once(format!("{stem}.new-{pid}.ddc")).chain((2u32..).map(|n| format!("{stem}.new-{pid}-{n}.ddc")));
+    let free = names.find(|n| !out.with_file_name(n).exists()).expect("the numbers do not run out");
+    out.with_file_name(free)
 }
 
 impl Report {

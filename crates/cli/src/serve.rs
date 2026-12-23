@@ -28,7 +28,7 @@ when its standard input closes.
   --project     the project to open (a copy); none: an empty project
   --out         when the server stops, every queued write is applied as one undo step and
                 saved here; without it nothing is written. Reads always see the queued writes.
-                While it serves, the work so far is also kept in <out>.unsaved.ddc (named on the
+                While it serves, the work so far is also kept in <out>.unsaved-<process>.ddc (named on the
                 ready line), removed once --out is saved
   --force       replace an --out or --token-file that already exists (also --overwrite)
   --port        loopback port, default 0: any free port
@@ -76,11 +76,15 @@ pub struct ServeArgs {
     pub force: bool,
 }
 
-/// A file a token may replace: nothing, or an earlier token. Anything else is somebody's data.
+/// A file a token may replace: nothing, or an earlier token (32 random bytes in URL-safe
+/// base64). Anything else, an empty file too, is somebody's data.
 fn token_like(f: &Path) -> bool {
     match std::fs::metadata(f) {
         Err(_) => true,
-        Ok(m) => m.len() <= 128 && std::fs::read_to_string(f).is_ok_and(|t| !t.trim().contains(char::is_whitespace)),
+        Ok(m) => {
+            let byte = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
+            m.len() <= 45 && std::fs::read_to_string(f).is_ok_and(|t| t.trim().len() == 43 && t.trim().bytes().all(byte))
+        }
     }
 }
 
@@ -101,14 +105,16 @@ pub(crate) fn can_write(out: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// A name in `dir` nothing has yet: an earlier run's unsaved work is never replaced.
+/// A name in `dir` nothing has yet, with this process in it: an earlier run's unsaved work is
+/// never replaced, and two servers with one `--out` never share or remove each other's file.
 fn unsaved_name(dir: &Path, out: &Path) -> PathBuf {
     let stem = out.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_else(|| "project".into());
-    let mut p = dir.join(format!("{stem}.unsaved.ddc"));
+    let pid = std::process::id();
+    let mut p = dir.join(format!("{stem}.unsaved-{pid}.ddc"));
     let mut n = 1;
     while p.exists() {
         n += 1;
-        p = dir.join(format!("{stem}.unsaved-{n}.ddc"));
+        p = dir.join(format!("{stem}.unsaved-{pid}-{n}.ddc"));
     }
     p
 }
@@ -186,6 +192,13 @@ fn token(a: &ServeArgs) -> Result<Secret, String> {
     Ok(t)
 }
 
+/// No window here: a call waits while the unsaved work of a large model is copied, so it gets
+/// its whole time to be picked up.
+fn limits() -> McpLimits {
+    let d = McpLimits::default();
+    McpLimits { pickup_wait: d.call_wait, ..d }
+}
+
 fn stdin_closed() -> Arc<AtomicBool> {
     let flag = Arc::new(AtomicBool::new(false));
     let f = flag.clone();
@@ -212,7 +225,7 @@ pub fn run(a: &ServeArgs, _json_out: bool, _quiet: bool) -> (String, i32) {
         Err(e) => return fail(e),
     };
     let (tx, rx) = mpsc::channel();
-    let handle = match mcp::serve_with(McpConfig { port: a.port, token }, McpLimits::default(), tx) {
+    let handle = match mcp::serve_with(McpConfig { port: a.port, token }, limits(), tx) {
         Ok(h) => h,
         Err(e) => return fail(format!("cannot listen on 127.0.0.1:{}: {e}", a.port)),
     };
@@ -303,6 +316,17 @@ mod tests {
 
     fn words(s: &str) -> Vec<OsString> {
         s.split_whitespace().map(OsString::from).collect()
+    }
+
+    #[test]
+    fn a_call_waits_out_a_copy_of_the_unsaved_work() {
+        assert_eq!(limits().pickup_wait, McpLimits::default().call_wait);
+    }
+
+    #[test]
+    fn two_servers_of_one_out_have_their_own_unsaved_file() {
+        let name = unsaved_name(Path::new("no-such-dir"), Path::new("house.ddc"));
+        assert!(name.to_string_lossy().contains(&std::process::id().to_string()), "{}", name.display());
     }
 
     #[test]

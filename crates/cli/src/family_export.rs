@@ -37,7 +37,7 @@ fn write(a: &Args) -> Result<(usize, String), String> {
         .into_bytes(),
         e => return Err(format!("{}: expected .glb, .step or .stp, got .{e}", a.out.display())),
     };
-    std::fs::write(&a.out, &bytes).map_err(|e| format!("{}: {e}", a.out.display()))?;
+    ddc_io::fsutil::replace_durably_bytes(&a.out, &bytes).map_err(|e| format!("{}: {e}", a.out.display()))?;
     Ok((bytes.len(), f.name))
 }
 
