@@ -785,7 +785,14 @@ fn run_stamped(
 ) -> Result<(), Error> {
     let _s = ddc_model::perf::span("apply.steps");
     // the draft held these runs too (`plan::compile_one`); the Apply must move the same rows
-    let held = super::storey_lock::before(m, None)?.runs();
+    let mut held = super::storey_lock::before(m, None)?.runs();
+    let recipes = steps.iter().filter_map(|s| match s {
+        ModelStep::Props(p) => Some(p.iter()),
+        _ => None,
+    });
+    for pid in recipes.flatten().filter(|x| x.kind == super::project_plan::RECIPE).filter_map(|x| x.key.strip_suffix("|spec")) {
+        held.extend(super::project_plan::own_runs(m, pid).map_err(|e| Error::Invalid(e.0))?);
+    }
     ddc_model::with_held_runs(held, || run_steps(m, steps, src))
 }
 
