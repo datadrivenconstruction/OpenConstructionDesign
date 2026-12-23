@@ -151,6 +151,15 @@ pub fn file_bytes(def: &str, ext: &str, ty: Option<&str>) -> Result<Vec<u8>, Str
 }
 
 #[cfg(test)]
+#[path = "family_export_tests.rs"]
+mod exact_tests;
+
+/// Without the change: every body is faceted and nothing says so.
+pub fn step_with_notes(f: &Family, ty: Option<&str>, schema: Schema, units: Units) -> Result<(String, Vec<String>), String> {
+    step(f, ty, schema, units).map(|s| (s, vec![]))
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
