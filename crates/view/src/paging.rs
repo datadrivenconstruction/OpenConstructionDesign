@@ -90,6 +90,8 @@ pub struct Pager {
     loading: HashMap<PartId, Cancel>,
     /// Parts that failed, by the stamp that failed: asked again only when their content changes.
     failed: HashMap<PartId, u64>,
+    /// Parts the budget had no room for, until something is given up.
+    full: HashSet<PartId>,
     open: HashSet<PartId>,
     drawn: Vec<(PartId, u64)>,
     /// Instanced rows handed out last: an unchanged group keeps its list.
@@ -106,6 +108,7 @@ impl Pager {
             resident: HashMap::new(),
             loading: HashMap::new(),
             failed: HashMap::new(),
+            full: HashSet::new(),
             open: HashSet::new(),
             drawn: vec![],
             rows: BTreeMap::new(),
@@ -129,6 +132,7 @@ impl Pager {
         let infos = &self.infos;
         self.resident.retain(|id, _| infos.contains_key(id));
         self.open.retain(|id| infos.contains_key(id));
+        self.full.clear();
         self.loading.retain(|id, c| {
             let keep = infos.contains_key(id);
             if !keep {
@@ -153,12 +157,23 @@ impl Pager {
         self.drawn.retain(|d| d.0 != id);
     }
 
-    /// A part the source could not give: its stand-in stays. A cancelled load or a full budget is
-    /// asked for again, a damaged part only when its content changes.
+    /// A part the source could not give: its stand-in stays. A cancelled load is asked for
+    /// again, one over the budget once something is given up, a damaged one when it changes.
     pub fn failed(&mut self, id: PartId, why: &SourceError) {
-        self.loading.remove(&id);
-        if matches!(why, SourceError::Cancelled | SourceError::OverBudget { .. }) {
+        // the answer of a load cancelled earlier: a newer one for the part may be pending
+        if matches!(why, SourceError::Cancelled)
+            && self.loading.get(&id).is_some_and(|c| !c.is_cancelled())
+        {
             return;
+        }
+        self.loading.remove(&id);
+        match why {
+            SourceError::Cancelled => return,
+            SourceError::OverBudget { .. } => {
+                self.full.insert(id);
+                return;
+            }
+            _ => {}
         }
         if let Some(i) = self.infos.get(&id) {
             self.failed.insert(id, i.stamp);
@@ -184,7 +199,7 @@ impl Pager {
         Some(i.error * px_per_m_near(&v.view_proj, &i.bounds, v.eye, px))
     }
 
-    /// `selected` — parts that hold the selected elements (`SceneSource::parts_of`).
+    /// `selected`: parts that hold the selected elements (`SceneSource::parts_of`).
     pub fn plan(&mut self, v: &PagingView<'_>, selected: &[PartId]) -> Plan {
         let mut plan = Plan::default();
         // every ancestor of a selected part has to be refined
@@ -258,6 +273,9 @@ impl Pager {
                 used += c;
             }
         }
+        if !plan.dropped.is_empty() {
+            self.full.clear();
+        }
         // loads no longer wanted are stopped
         self.loading.retain(|id, c| {
             let k = keep.contains_key(id);
@@ -273,7 +291,10 @@ impl Pager {
                     .resident
                     .get(id)
                     .is_none_or(|r| r.stamp != self.infos[id].stamp);
-                stale && !self.loading.contains_key(id) && !self.failed.contains_key(id)
+                stale
+                    && !self.loading.contains_key(id)
+                    && !self.failed.contains_key(id)
+                    && !self.full.contains(id)
             })
             .map(|(&id, &e)| {
                 (
@@ -525,6 +546,18 @@ mod tests {
         let after = p.plan(&view(20.0), &[]);
         assert_eq!((got, after.resident), (n, after.wanted));
         assert_eq!(p.scene().meshes.len(), 2);
+    }
+
+    #[test]
+    fn a_late_cancel_keeps_the_newer_load_and_a_full_budget_is_not_asked_every_plan() {
+        let mut p = Pager::new(tree(), 1 << 20);
+        p.plan(&view(5000.0), &[]);
+        p.cancel();
+        assert_eq!(p.plan(&view(5000.0), &[]).wants.len(), 1);
+        p.failed(PartId(0), &SourceError::Cancelled);
+        assert!(p.plan(&view(5000.0), &[]).wants.is_empty(), "still pending");
+        p.failed(PartId(0), &SourceError::OverBudget { need: 2, free: 1 });
+        assert!(p.plan(&view(5000.0), &[]).wants.is_empty());
     }
 
     fn drawn(p: &Pager) -> Vec<u32> {
