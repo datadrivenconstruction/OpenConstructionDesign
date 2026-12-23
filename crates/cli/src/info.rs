@@ -118,6 +118,7 @@ pub fn verify(file: &std::path::Path) -> Value {
     match ddc_model::verify_file(file) {
         Ok(Verified::Ok) => json!({"status": "ok"}),
         Ok(Verified::NoChecksum) => json!({"status": "no_checksum"}),
+        Ok(Verified::MarksNotChecked) => json!({"status": "ok", "hand_marks": "not_checked"}),
         Ok(Verified::Mismatch { stored, actual }) => json!({"status": "mismatch", "stored": stored, "actual": actual}),
         Err(e) => json!({"status": "damaged", "message": e.to_string()}),
     }

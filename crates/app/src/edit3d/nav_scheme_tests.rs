@@ -393,6 +393,28 @@ fn with_the_gizmo_off_a_body_drag_is_one_undo_step_past_the_threshold() {
     assert_eq!(wall_a(&r, id), before);
 }
 
+/// A pinned element in the selection stops the drag of all of it: one message, nothing moved.
+#[test]
+fn with_the_gizmo_off_a_pinned_element_in_the_selection_stops_the_whole_drag() {
+    let (mut r, id, _) = selected_wall();
+    r.ed.commit_walls(vec![(ddc_geom::v2(0.0, 3.0), ddc_geom::v2(6.0, 3.0))]);
+    r.with_scene();
+    let other = r.ed.walls.iter().map(|w| w.id).find(|i| *i != id).expect("a second wall");
+    r.ed.model.pin(&[("wall", other)]).unwrap();
+    r.ed.selection = vec![crate::editor::Sel::Wall(id), crate::editor::Sel::Wall(other)];
+    r.view.e3.gizmo = false;
+    for _ in 0..30 {
+        r.frame(vec![]);
+    }
+    let at = r.screen(3.0, 0.0, 1.0);
+    let (before, pushes, said) = ((wall_a(&r, id), wall_a(&r, other)), r.ed.pushes, r.ed.status_seq);
+    r.drag_between(at, at + egui::vec2(90.0, 40.0));
+    assert_eq!((wall_a(&r, id), wall_a(&r, other)), before, "something moved");
+    assert_eq!(r.ed.pushes, pushes, "an undo step without a change");
+    assert_eq!(r.ed.status_seq - said, 1, "one message");
+    assert!(r.ed.status.clone().unwrap_or_default().contains("pinned"), "{:?}", r.ed.status);
+}
+
 /// The grabbed point goes where the cursor goes, at the height it was grabbed at.
 #[test]
 fn a_dragged_wall_moves_by_the_path_of_the_cursor() {

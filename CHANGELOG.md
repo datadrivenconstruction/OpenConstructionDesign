@@ -5,6 +5,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.1
 
+### Small screens
+
+- On a window narrower than 1500 points a new profile starts with the project browser as a rail that opens over the drawing, narrower Properties and lower title and option rows. Saved settings keep their layout; reset the panels or pick a work style to get the new one.
+
 - A model more than about 16 km from the origin now gets a warning when it is opened or something is imported into it, and in the headless report. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **This is only a warning: nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
 - A project with sheets on the US title block or on ARCH paper opens in 2.1.0 and older, but those versions cannot draw, print or edit those sheets: they answer "unknown standard" or "unknown paper".
 - Files saved by 2.1.1 carry a new, faster content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.

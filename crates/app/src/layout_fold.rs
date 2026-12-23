@@ -145,6 +145,9 @@ fn open_app(lang: Lang) -> EditorApp {
     a.set_ribbon_mode(RibbonMode::Full);
     a.prefs.browser_open = true;
     a.prefs.props_open = true;
+    // a layout of the person's own: the narrow window's default rail has its own test
+    a.prefs.browser_width = crate::shell::dock_ui::BROWSER_W + 1.0;
+    a.prefs.browser_own = true;
     a.prefs.fold = Default::default();
     a
 }
@@ -292,6 +295,31 @@ fn each_surface_folds_en() {
 #[test]
 fn each_surface_folds_ru() {
     each_surface_folds(Lang::Ru);
+}
+
+/// A new profile on a laptop screen: the browser is a rail, no control label is cut at the narrow
+/// Properties, and the drawing keeps more than half of the window.
+#[test]
+fn the_default_layout_of_a_new_profile_on_a_laptop_screen() {
+    for lang in [Lang::En, Lang::De, Lang::Fr, Lang::Ru, Lang::Pl] {
+        for screen in [(1280.0, 800.0), (1366.0, 768.0), (1440.0, 900.0)] {
+            let mut r = Run::new(screen);
+            let sr = r.rect();
+            let mut a = app_in(lang);
+            a.prefs.browser_open = true;
+            a.prefs.props_open = true;
+            a.sh.theme.reduced_motion = true;
+            r.frame(&mut a, vec![]);
+            r.frame(&mut a, vec![]);
+            let p = r.frame(&mut a, vec![]);
+            let tag = format!("{lang:?} {screen:?}");
+            assert_whole(&tag, &a, &p, sr);
+            assert!(rail(&p, &a.sh.cat.t("browser.title"), true, sr).is_some(), "{tag}: no browser rail");
+            let v = canvas(&a);
+            let share = v.width() * v.height() / (sr.width() * sr.height());
+            assert!(share > 0.55, "{tag}: canvas {share:.3} {v:?}");
+        }
+    }
 }
 
 /// Every combination of the ribbon's three states and the folds of the browser, properties,

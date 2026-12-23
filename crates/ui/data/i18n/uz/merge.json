@@ -30,6 +30,8 @@
  "merge.cancel": "Bekor qilish",
  "merge.close": "Yopish",
  "merge.locked": "{n} ta qulflangan qiymat saqlandi.",
+ "merge.marks_taken": "Koʻchiriladigan, qoʻlda joylashtirilgan belgilar: {n}.",
+ "merge.marks_left": "Qoʻlda joylashtirilgan, koʻchirilmagan belgilar: {n}.",
  "merge.done": "Birlashtirildi: {added} qo'shildi, {changed} o'zgardi, {deleted} o'chirildi, {skipped} o'tkazib yuborildi. Bekor qilish buni bir qadamda qaytaradi.",
  "diff.title": "Versiyalarni solishtirish",
  "diff.pick": "Solishtirish uchun versiyani tanlang",
