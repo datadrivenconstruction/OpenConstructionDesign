@@ -1547,14 +1547,14 @@ impl Model {
         Ok(acc)
     }
 
-    /// Structure bodies for intersections: walls (arc walls by chords), slabs (with
-    /// openings, no slope), columns and beams (body extents).
+    /// Structure bodies for intersections: walls (arc walls by chords, under their top profile), slabs (with
+    /// openings, no slope), columns and beams (convex, a bent beam in slices).
     pub(crate) fn structure_bodies(&self) -> Result<Bodies, Error> {
         let (mut ids, mut out) = (vec![], vec![]);
         {
             let mut st = self.db.prepare(
                 "SELECT w.id,w.ax,w.ay,w.bx,w.by,w.base_offset+l.elevation,w.height,w.offset0,w.bulge,\
-                 (SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype) \
+                 (SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), w.top_profile \
                  FROM wall w JOIN level l ON l.id=w.level ORDER BY w.id",
             )?;
             let rows = st.query_map([], |r| {
@@ -1565,6 +1565,7 @@ impl Model {
                     r.get::<_, Option<f64>>(7)?,
                     r.get::<_, f64>(8)?,
                     r.get::<_, Option<f64>>(9)?.unwrap_or(0.0),
+                    r.get::<_, Option<String>>(10)?,
                 ))
             })?;
             let mut opens: HashMap<i64, Vec<[f64; 4]>> = HashMap::new();
@@ -1584,7 +1585,11 @@ impl Model {
                 }
             }
             for x in rows {
-                let (id, [ax, ay, bx, by], (z0, h), off0, bulge, t) = x?;
+                if ddc_geom::cancel::requested() {
+                    return Err(Error::Cancelled);
+                }
+                let (id, [ax, ay, bx, by], (z0, h), off0, bulge, t, top) = x?;
+                let top = top.as_deref().and_then(crate::walls::parse_top_profile);
                 let off = off0.map(|o| o - t / 2.0).unwrap_or(0.0);
                 let (a, b) = (v2(ax, ay), v2(bx, by));
                 let pts = arc_points(a, b, bulge);
@@ -1593,22 +1598,42 @@ impl Model {
                 let mut pieces = vec![];
                 for (k, w) in pts.windows(2).enumerate() {
                     // a zero-length wall has no volume, so it is absent from clashes
-                    let fp = clash::wall_footprint(w[0], w[1], t, off);
-                    if fp.len() < 3 || !(seg > 1e-9) {
+                    if !(seg > 1e-9) {
                         continue;
                     }
-                    pieces.push((Convex::prism(&fp, z0, z0 + h), 1.0));
-                    // openings (doors, windows, sleeves) are subtracted: same outline, part of the chord
                     let s0 = seg * k as f64;
-                    for &[along, width, sill, oh] in opens.get(&id).into_iter().flatten() {
-                        let (u0, u1) = (along.max(s0), (along + width).min(s0 + seg));
-                        let (zl, zh) = (z0 + sill.max(0.0), (z0 + sill + oh).min(z0 + h));
-                        if u1 - u0 > 1e-9 && zh - zl > 1e-9 {
-                            let at = |u: f64| w[0] + (w[1] - w[0]) * ((u - s0) / seg);
-                            let ofp = clash::wall_footprint(at(u0), at(u1), t, off);
-                            if ofp.len() >= 3 {
-                                pieces.push((Convex::prism(&ofp, zl, zh), -1.0));
+                    let at = |u: f64| w[0] + (w[1] - w[0]) * ((u - s0) / seg);
+                    let parts = match &top {
+                        Some(p) => ddc_geom::top::pieces(p, s0, s0 + seg),
+                        None => vec![(s0, h, s0 + seg, h)],
+                    };
+                    for (ua, ha, ub, hb) in parts {
+                        // half-space under a sloped top
+                        let d = at(ub) - at(ua);
+                        let under = (d.len() > 1e-9 && (hb - ha).abs() > 1e-12).then(|| {
+                            let g = d * ((hb - ha) / d.dot(d));
+                            let k = (1.0 + g.dot(g)).sqrt();
+                            (v3(-g.x / k, -g.y / k, 1.0 / k), (z0 + ha - g.dot(at(ua))) / k)
+                        });
+                        let mut add = |u0: f64, u1: f64, zl: f64, zh: f64, sign: f64| {
+                            let fp = clash::wall_footprint(at(u0), at(u1), t, off);
+                            if u1 - u0 <= 1e-9 || zh - zl <= 1e-9 || fp.len() < 3 {
+                                return;
                             }
+                            let c = Convex::prism(&fp, zl, zh);
+                            let c = match under {
+                                Some((n, far)) => c.clip(n, far),
+                                None => c,
+                            };
+                            if !c.faces.is_empty() {
+                                pieces.push((c, sign));
+                            }
+                        };
+                        let zt = z0 + ha.max(hb);
+                        add(ua, ub, z0, zt, 1.0);
+                        // openings (doors, windows, sleeves) are subtracted: same outline, part of the chord
+                        for &[along, width, sill, oh] in opens.get(&id).into_iter().flatten() {
+                            add(along.max(ua), (along + width).min(ub), z0 + sill.max(0.0), (z0 + sill + oh).min(zt), -1.0);
                         }
                     }
                 }
@@ -1655,8 +1680,19 @@ impl Model {
                 out.push(Body::prism_with_holes(outer, holes, top - t, top));
             }
         }
+        let arcs: HashMap<i64, V2> = {
+            let mut st = self.db.prepare("SELECT id, bx-ax, by-ay FROM beam WHERE bulge<>0")?;
+            let r = st.query_map([], |r| Ok((r.get(0)?, v2(r.get(1)?, r.get(2)?))))?;
+            r.collect::<Result<_, _>>()?
+        };
         // one build of all members: per-id lookups would rebuild every node each time
         for (kind, id, _, m) in self.member_meshes()? {
+            let along = arcs.get(&id).filter(|_| kind == "beam").map(|d| (*d, 8));
+            if let Some(b) = Body::around(&m.positions, &m.triangles, along) {
+                ids.push((kind, id));
+                out.push(b);
+                continue;
+            }
             let b = clash::Aabb::of(m.positions.iter().copied());
             let rect = [
                 v2(b.min.x, b.min.y),
@@ -1911,7 +1947,7 @@ pub use clash_bulk::{clash_model_key, BulkMode, BulkReport, ClashGroup, ClashGro
 pub(crate) use clash_set::{clash_begin, clash_gone, clash_track};
 pub use clash_set::{
     is_mep, ClashFix, ClashHit, ClashInput, ClashItem, ClashMerge, ClashParams, ClashSide,
-    ClashStatus, ElKey, CLASH_CATS,
+    ClashStatus, ElKey, CLASH_CATS, CLASH_CORE, clash_by_box, clash_cat_of,
 };
 
 #[cfg(test)]

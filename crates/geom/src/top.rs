@@ -99,7 +99,7 @@ pub fn integral(ring: &[V2], a: V2, dir: V2, top: &[(f64, f64)]) -> f64 {
 }
 
 /// Linear pieces of the top on [u0, u1], extended beyond the ends: (ua, ha, ub, hb), ua < ub.
-fn pieces(top: &[(f64, f64)], u0: f64, u1: f64) -> Vec<(f64, f64, f64, f64)> {
+pub fn pieces(top: &[(f64, f64)], u0: f64, u1: f64) -> Vec<(f64, f64, f64, f64)> {
     let (Some(&f), Some(&l)) = (top.first(), top.last()) else {
         return vec![];
     };
