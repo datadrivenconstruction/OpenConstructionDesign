@@ -1458,3 +1458,24 @@ fn a_long_batch_shows_its_progress_on_the_card() {
     }
     panic!("the card stood still while each batch ran: {sizes:?}");
 }
+
+/// PROBE: the phases of calls 1..20 and 181..200 of the 200 walls.
+#[test]
+fn probe_two_hundred_wall_phases() {
+    let mut r = Rig::new();
+    ddc_model::perf::take();
+    ddc_model::perf::enable(true);
+    for i in 0..200u32 {
+        if i == 180 {
+            ddc_model::perf::take();
+        }
+        let (reply, is_error) = r.call("create_elements", new_wall(f64::from(i) + 1.0));
+        assert!(!is_error, "{reply}");
+        if i == 19 || i == 199 {
+            for p in ddc_model::perf::take() {
+                println!("PROBE calls {}..{} phase {} {:.0} ms x{}", i - 18, i + 1, p.name, p.ms, p.calls);
+            }
+        }
+    }
+    panic!("PROBE done (red is expected)");
+}
