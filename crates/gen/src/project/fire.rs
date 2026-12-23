@@ -263,7 +263,39 @@ pub fn measure(spec: &ProjectSpec, p: &GProject) -> Vec<StoreyFire> {
     p.storeys
         .iter()
         .enumerate()
-        .map(|(k, st)| measure_storey(spec, st, k, (k > 0).then(|| &p.storeys[k - 1].layout.stairs[..])))
+        .scan(vec![], |live, (k, st)| {
+            if k > 0 {
+                *live = on_the_way(&p.storeys[k - 1], (k > 1).then_some(&live[..]));
+            }
+            Some(measure_storey(spec, st, k, (k > 0).then_some(&live[..])))
+        })
+        .collect()
+}
+
+/// The middle of a stair's flights in plan.
+fn stair_mid(g: &crate::GStair) -> P {
+    head_box(g, 0.0).map_or(g.origin, |(b, _)| ((b[0].0 + b[2].0) / 2.0, (b[0].1 + b[2].1) / 2.0))
+}
+
+/// The flights of `st` that lead on to the exit storey: all of them next to it (`beyond` none),
+/// else those whose stair room holds one of the flights `beyond` that do. A stair broken off
+/// on the way is no exit for the storeys past the break.
+fn on_the_way(st: &PStorey, beyond: Option<&[crate::GStair]>) -> Vec<crate::GStair> {
+    st.layout
+        .stairs
+        .iter()
+        .filter(|g| {
+            beyond.is_none_or(|b| {
+                let at = stair_mid(g);
+                st.layout
+                    .rooms
+                    .iter()
+                    .zip(&st.rooms)
+                    .filter(|(r, m)| m.kind == RoomKind::Stair && inside(&r.polygon, at))
+                    .any(|(r, _)| b.iter().any(|x| inside(&r.polygon, stair_mid(x))))
+            })
+        })
+        .cloned()
         .collect()
 }
 
@@ -275,17 +307,21 @@ fn has_flight(st: &PStorey, i: usize, flights: &[crate::GStair]) -> bool {
     l.rooms.iter().zip(&st.rooms).any(|(r, m)| {
         m.kind == RoomKind::Stair
             && on_outline(&r.polygon, at)
-            && flights.iter().any(|g| {
-                let mid = head_box(g, 0.0).map_or(g.origin, |(b, _)| ((b[0].0 + b[2].0) / 2.0, (b[0].1 + b[2].1) / 2.0));
-                inside(&r.polygon, mid)
-            })
+            && flights.iter().any(|g| inside(&r.polygon, stair_mid(g)))
     })
 }
 
 /// The basements measured like the storeys above ground: their way out is a stair, and the
 /// stairs they hold carry their occupants.
 pub fn measure_basements(spec: &ProjectSpec, p: &GProject) -> Vec<StoreyFire> {
-    p.basements.iter().map(|st| measure_storey(spec, st, 1, Some(&st.layout.stairs[..]))).collect()
+    p.basements
+        .iter()
+        .enumerate()
+        .scan(vec![], |live, (b, st)| {
+            *live = on_the_way(st, (b > 0).then_some(&live[..]));
+            Some(measure_storey(spec, st, 1, Some(&live[..])))
+        })
+        .collect()
 }
 
 /// `flights`: the stairs that serve the storey, none on the ground floor.

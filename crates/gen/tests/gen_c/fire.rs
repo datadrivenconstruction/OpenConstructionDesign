@@ -104,6 +104,48 @@ fn the_class_spacing_and_area_rules_set_the_grid() {
     assert_eq!(hazard_of(RoomKind::Office).name(), "light");
 }
 
+/// A sprinkler riser stands the clearance rule inside every slab it runs through, so its hole
+/// never reaches the edge: a stepped block's tower ends short of its podium.
+#[test]
+fn risers_keep_clear_of_the_edge_of_every_slab() {
+    for (name, brief) in [
+        ("tower_podium", json!({"typology": "office", "floors": 10, "design": {"massing": "tower_podium", "setback": 3, "terrace": true}})),
+        ("data_office", serde_json::from_str(include_str!("../data/office.json")).unwrap()),
+    ] {
+        let mut brief: J = brief;
+        brief["sprinklers"] = json!(true);
+        let (s, p) = built(brief);
+        let gap = s.rules.get("fire.riser_clear");
+        assert!(!p.fire.risers.is_empty(), "{name}");
+        for (k, st) in p.storeys.iter().enumerate() {
+            let slab = &st.layout.slab;
+            for r in &p.fire.risers {
+                let edge = (0..slab.len()).map(|i| seg_dist(*r, slab[i], slab[(i + 1) % slab.len()])).fold(f64::MAX, f64::min);
+                assert!(inside(slab, *r) && edge >= gap - 1e-6, "{name}, storey {k}: riser {r:?} is {edge:.3} m from the slab edge");
+            }
+        }
+        assert!(!p.metrics.iter().any(|m| m.0 == "slab_holes_notched"), "{name}: {:?}", p.services.issues);
+    }
+}
+
+fn seg_dist(q: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let t = (((q.0 - a.0) * dx + (q.1 - a.1) * dy) / (dx * dx + dy * dy).max(1e-12)).clamp(0.0, 1.0);
+    (q.0 - a.0 - t * dx).hypot(q.1 - a.1 - t * dy)
+}
+
+/// Rooms along a curved front lose heads of the grid drawn for their box: denser lines close
+/// every spot that leaves open.
+#[test]
+fn a_curved_hotel_leaves_no_spot_without_a_head() {
+    let mut brief = json!({"typology": "hotel", "floors": 6, "basements": 1, "design": {"curve": 2.5}});
+    brief["sprinklers"] = json!(true);
+    let (_, p) = built(brief);
+    assert!(p.fire.heads > 0);
+    assert!(p.fire.gaps.is_empty(), "{:?}", p.fire.gaps);
+    assert!(fire_check(&p).is_empty(), "{:?}", first(&fire_check(&p)));
+}
+
 /// Heads hang under the ceiling: below the head drop under the slab, the deflector rule sets
 /// how far under the ceiling face.
 #[test]

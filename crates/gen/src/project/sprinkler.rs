@@ -12,10 +12,10 @@ use super::rules::rule;
 use super::svc::{self, pipe_run};
 use super::fire_check::{clear_of_columns, coverage_sq, grid_clear, hazard_of, Hazard};
 use super::{
-    slots, FireRun, GFire, GFireGap, GFireLink, GFireRun, GFireZone, GProject, ProjectSpec, RoomKind,
+    slots, FireRun, GFire, GFireGap, GFireLink, GFireRun, GFireZone, GProject, PStorey, ProjectSpec, RoomKind,
     SvcSys,
 };
-use crate::GFixture;
+use crate::{GColumn, GFixture};
 
 pub(super) type P2 = (f64, f64);
 
@@ -64,8 +64,9 @@ fn pressurise(p: &mut GProject, top: f64) {
 }
 
 /// The riser line nearest `a` (risers at `xs`, shifted with it) that runs through the slab of
-/// every storey clear of its holes and shafts: a turned core's well may cover the spot beside it.
-fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> P2 {
+/// every storey clear of its holes, its shafts and its edge: a turned core's well may cover the
+/// spot beside it, and a stepped block's upper slabs end short of the lower ones.
+fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> Option<P2> {
     let gap = rule("fire.riser_clear");
     let near = |r: &[P2], q: P2| {
         let b = bbox(r);
@@ -76,7 +77,7 @@ fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> P2 {
             let l = &s.layout;
             xs.iter().all(|x| {
                 let r = (q.0 + x - xs[0], q.1);
-                (l.slab.is_empty() || inside(&l.slab, r))
+                (l.slab.is_empty() || (inside(&l.slab, r) && edge_dist(&l.slab, r) >= gap))
                     && !l.slab_holes.iter().any(|h| near(h, r))
                     && !l.shafts.iter().any(|h| near(&h.ring, r))
             })
@@ -84,7 +85,7 @@ fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> P2 {
     };
     let a0 = (xs[0], a.1);
     if clear(a0) {
-        return a0;
+        return Some(a0);
     }
     // rings one step apart, points on a ring about one step apart along it
     let step = rule("fire.riser_search_step");
@@ -97,7 +98,6 @@ fn riser_spot(p: &GProject, a: P2, xs: &[f64]) -> P2 {
         })
         .map(|(r, t)| (a0.0 + r * t.cos(), a0.1 + r * t.sin()))
         .find(|&q| clear(q))
-        .unwrap_or(a0)
 }
 
 pub(super) fn bbox(r: &[P2]) -> [f64; 4] {
@@ -133,6 +133,51 @@ pub(super) fn edge_dist(poly: &[P2], q: P2) -> f64 {
 /// A head stands in the room, clear of its walls by the least wall distance.
 pub(super) fn placeable(poly: &[P2], q: P2) -> bool {
     inside(poly, q) && edge_dist(poly, q) >= rule("fire.head_wall_min")
+}
+
+/// Lines a grid may gain along each axis to close a spot its heads leave open.
+pub(super) const DENSER: usize = 3;
+/// Least distance between two lines of a denser grid, m: heads closer than this wet each other
+/// and open late. Design choice.
+pub(super) const HEAD_PITCH_MIN: f64 = 2.0;
+/// Share of the room a denser grid must win when it does not close every spot.
+const GAIN_MIN: f64 = 0.005;
+
+/// Whether a grid covering `share` replaces the best so far: it closes every spot or covers
+/// clearly more.
+pub(super) fn gains(best: Option<f64>, share: f64, closes: bool) -> bool {
+    best.is_none_or(|b| closes || share > b + GAIN_MIN)
+}
+
+/// The grid lines of a room and the heads on them. The grid is drawn for the room's box: where
+/// a bent or notched outline or a column takes heads away and leaves a spot open, the lines
+/// grow denser, up to `denser` an axis: by the fewest that close it, else as far as each step
+/// covers clearly more. Denser lines keep the least distance between heads.
+pub(super) fn head_grid(poly: &[P2], hz: &Hazard, cols: &[GColumn], denser: usize) -> (Vec<f64>, Vec<f64>, Vec<P2>) {
+    let mut more: Vec<(usize, usize)> = (0..=denser).flat_map(|i| (0..=denser).map(move |j| (i, j))).collect();
+    more.sort_by_key(|m| m.0 + m.1);
+    let mut best: Option<(f64, (Vec<f64>, Vec<f64>, Vec<P2>))> = None;
+    for m in more {
+        let (xs, ys) = grid_clear(poly, hz, cols, m);
+        let tight = |v: &[f64]| v.windows(2).any(|w| w[1] - w[0] < HEAD_PITCH_MIN - 1e-9);
+        if m != (0, 0) && (tight(&xs) || tight(&ys)) {
+            continue;
+        }
+        let heads: Vec<P2> = ys
+            .iter()
+            .flat_map(|y| xs.iter().map(move |x| (*x, *y)))
+            .filter(|q| placeable(poly, *q))
+            .filter_map(|q| clear_of_columns(cols, q))
+            .collect();
+        let (share, gap) = coverage_sq(poly, &heads, hz);
+        if gains(best.as_ref().map(|b| b.0), share, gap.is_none()) {
+            best = Some((share, (xs, ys, heads)));
+        }
+        if gap.is_none() {
+            break;
+        }
+    }
+    best.map(|b| b.1).unwrap_or_default()
 }
 
 /// The head grid of a box in the ordinary hazard class.
@@ -187,14 +232,48 @@ pub(super) fn steel_from(q: f64, min: u32) -> u32 {
 const SECONDS: f64 = 60.0;
 
 /// The room of a storey a head grid is laid in.
-struct Cell {
+pub(super) struct Cell {
     room: usize,
     poly: Vec<P2>,
     xs: Vec<f64>,
     ys: Vec<f64>,
     hz: Hazard,
     /// The heads as placed: grid points in the room, moved clear of the columns.
-    heads: Vec<P2>,
+    pub(super) heads: Vec<P2>,
+}
+
+/// The head grids of a storey's rooms, denser where a spot stays open as long as `left`
+/// fixtures hold all the heads, else the plain grids: a few open spots beat a dry storey.
+pub(super) fn storey_cells(st: &PStorey, left: usize) -> Vec<Cell> {
+    let lay = |denser: usize| -> Vec<Cell> {
+        st.layout
+            .rooms
+            .iter()
+            .enumerate()
+            .filter(|(i, r)| {
+                r.polygon.len() > 2 && !matches!(st.rooms.get(*i).map(|x| x.kind), Some(RoomKind::Stair | RoomKind::Lift))
+            })
+            .map(|(i, r)| {
+                let hz = st.rooms.get(i).map_or(Hazard::class(super::fire_check::ORDINARY), |x| hazard_of(x.kind));
+                let (xs, ys, heads) = head_grid(&r.polygon, &hz, &st.layout.columns, denser);
+                Cell { room: i, poly: r.polygon.clone(), xs, ys, hz, heads }
+            })
+            .collect()
+    };
+    let cells = lay(DENSER);
+    if cells.iter().map(|c| c.heads.len()).sum::<usize>() > left {
+        return lay(0);
+    }
+    cells
+}
+
+/// The risers at the nearest clear place, the row kept together; a row too long for any place
+/// drops its last risers until it fits. `None` when not even one riser fits.
+pub(super) fn riser_row(p: &GProject, a: P2, xs: &[f64]) -> Option<Vec<P2>> {
+    (1..=xs.len()).rev().find_map(|n| {
+        let q = riser_spot(p, a, &xs[..n])?;
+        Some(xs[..n].iter().map(|x| (q.0 + x - xs[0], q.1)).collect())
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -234,9 +313,18 @@ fn sprinklers(p: &mut GProject) {
     let sep = rule("fire.head_spacing");
     let xs: Vec<f64> = (0..count).map(|i| anchor.0 + sep * i as f64).filter(|x| *x < plate[2]).collect();
     let xs = if xs.is_empty() { vec![anchor.0] } else { xs };
-    let anchor = riser_spot(p, anchor, &xs);
-    let xs: Vec<f64> = xs.iter().map(|x| x - xs[0] + anchor.0).collect();
-    p.fire.risers = xs.iter().map(|x| (*x, anchor.1)).collect();
+    let row = riser_row(p, anchor, &xs);
+    let placed = row.as_ref().map_or(0, Vec::len);
+    if placed < xs.len() {
+        p.fire.issues.push(format!(
+            "sprinkler risers: a place {:.2} m clear of the slab edge, the slab holes and the shafts on every storey for {placed} of {}",
+            rule("fire.riser_clear"),
+            xs.len()
+        ));
+    }
+    p.fire.risers = row.unwrap_or_else(|| xs.iter().map(|x| (*x, anchor.1)).collect());
+    let anchor = p.fire.risers[0];
+    let xs: Vec<f64> = p.fire.risers.iter().map(|r| r.0).collect();
     let zone_h = rule("fire.zone_height");
     let zone_of = |k: usize| (p.storeys[k].elevation / zone_h).floor() as usize;
     let mut zones: Vec<(usize, usize)> = vec![];
@@ -268,27 +356,7 @@ fn sprinklers(p: &mut GProject) {
             design,
         };
         z_rows[k] = pl.z_row;
-        let cols = &st.layout.columns;
-        let cells: Vec<Cell> = st
-            .layout
-            .rooms
-            .iter()
-            .enumerate()
-            .filter(|(i, r)| {
-                r.polygon.len() > 2 && !matches!(st.rooms.get(*i).map(|x| x.kind), Some(RoomKind::Stair | RoomKind::Lift))
-            })
-            .map(|(i, r)| {
-                let hz = st.rooms.get(i).map_or(Hazard::class(super::fire_check::ORDINARY), |x| hazard_of(x.kind));
-                let (xs, ys) = grid_clear(&r.polygon, &hz, cols);
-                let heads = ys
-                    .iter()
-                    .flat_map(|y| xs.iter().map(move |x| (*x, *y)))
-                    .filter(|q| placeable(&r.polygon, *q))
-                    .filter_map(|q| clear_of_columns(cols, q))
-                    .collect();
-                Cell { room: i, poly: r.polygon.clone(), xs, ys, hz, heads }
-            })
-            .collect();
+        let cells = storey_cells(st, (slots::FIXTURES_MAX as usize).saturating_sub(st.layout.fixtures.len()));
         let need: usize = cells.iter().map(|c| c.heads.len()).sum();
         if st.layout.fixtures.len() + need > slots::FIXTURES_MAX as usize {
             p.fire.issues.push(format!("storey {k}: {need} heads exceed the fixture capacity"));

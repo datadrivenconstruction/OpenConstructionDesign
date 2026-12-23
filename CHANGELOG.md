@@ -14,6 +14,11 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - A model more than about 16 km from the origin now gets a warning when it is opened or something is imported into it, and in the headless report. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **This is only a warning: nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
 - A project with sheets on the US title block or on ARCH paper opens in 2.1.0 and older, but those versions cannot draw, print or edit those sheets: they answer "unknown standard" or "unknown paper".
+### Building generator
+- Generating a building from an older brief again can move sprinkler heads, risers, pipes and stairs, and change their number. A saved model stays as it is until it is generated again.
+- Sprinkler risers keep clear of the slab edge, and a room whose outline or columns leave a spot without a head gets a denser grid.
+- Where one main under the ground slab cannot serve every riser, hot water, cold water and drains get several, each with its own inlet or outlet. A riser left without a main is named in the findings.
+- A stair counts as an exit only when its flights go on without a break to the exit storey. Joined wings try fewer stairs before three each.
 
 ## 2.1.0 (2026-12-22)
 ## 2.1.0 (2026-12-23)
