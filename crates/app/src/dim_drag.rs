@@ -11,7 +11,7 @@ use ddc_geom::component::{Built, Family, Lod, Value};
 use ddc_geom::{v3, V3};
 use egui::{Color32, Event, FontId, Key, Modifiers, Pos2, Rect, Sense, Stroke, Vec2};
 
-use crate::dim_look::{place, screen_box};
+use crate::dim_look::{edges, place, screen_box, Edges};
 use crate::units::{format_length, parse_edit_length, unit_label, Units};
 
 /// Screen point and depth (larger is farther) of a point in family coordinates.
@@ -32,6 +32,9 @@ struct Active {
     /// finger does not move the value.
     along: Vec2,
     stop: Option<Stop>,
+    /// Let go: written once the full build of the value succeeds.
+    released: bool,
+    checked: Option<Result<(), String>>,
 }
 
 #[derive(Default)]
@@ -44,12 +47,16 @@ pub struct DimDrag {
     handles: Vec<Handle>,
     /// The last shape that built.
     shape: Option<Built>,
+    edges: Edges,
     /// The shape before the change.
     base: Option<Built>,
+    base_edges: Edges,
     /// The arrows have been looked for.
     probed: bool,
     /// What does not hold at the value asked for: a broken rule or a body that cannot be built.
     broken: Option<String>,
+    /// A released value that could not be built: parameter, the value kept, why.
+    refused: Option<(String, f64, String)>,
     active: Option<Active>,
     hits: Vec<Rect>,
     /// An arrow has keyboard focus.
@@ -63,8 +70,8 @@ impl DimDrag {
             return;
         }
         // the old shape and arrows stay until the new ones are found, and with them the focus
-        let (shape, handles) = (self.shape.take(), std::mem::take(&mut self.handles));
-        *self = DimDrag { key: key.to_string(), shape, handles, ..Default::default() };
+        let (shape, edges, handles) = (self.shape.take(), std::mem::take(&mut self.edges), std::mem::take(&mut self.handles));
+        *self = DimDrag { key: key.to_string(), shape, edges, handles, ..Default::default() };
         let Some((f, types, inst)) = family() else {
             self.shape = None;
             self.handles.clear();
@@ -82,7 +89,7 @@ impl DimDrag {
     fn hold(&mut self, name: &str, value: f64) -> Result<(), String> {
         let index = self.handles.iter().position(|h| h.param == name).ok_or_else(|| format!("no arrow of {name} yet"))?;
         let start = self.handles[index].value;
-        self.active = Some(Active { index, start, value: start, typed: String::new(), pointer: false, from: Pos2::ZERO, along: Vec2::ZERO, stop: None });
+        self.active = Some(Active { index, start, value: start, typed: String::new(), pointer: false, from: Pos2::ZERO, along: Vec2::ZERO, stop: None, released: false, checked: None });
         self.set(index, value);
         Ok(())
     }
@@ -93,6 +100,20 @@ impl DimDrag {
 
     pub fn base(&self) -> Option<&Built> {
         self.base.as_ref()
+    }
+
+    /// Edges of [`Self::shape`], found once per rebuild.
+    pub fn edges(&self) -> &[(V3, V3)] {
+        &self.edges
+    }
+
+    pub fn base_edges(&self) -> &[(V3, V3)] {
+        &self.base_edges
+    }
+
+    /// Volume of the shape under the finger; `None` while it cannot be built.
+    pub fn preview_volume(&self) -> Option<f64> {
+        self.shape.as_ref().filter(|_| self.broken.is_none()).map(|s| s.volume)
     }
 
     /// The parameter and value under the finger, not written yet.
@@ -137,6 +158,9 @@ impl DimDrag {
         a.stop = stop;
         if value != a.value {
             a.value = value;
+            a.released = false;
+            a.checked = None;
+            self.refused = None;
             if let Some(job) = self.job(Some((&name, value)), Lod::Coarse) {
                 self.live.ask(job);
             }
@@ -151,30 +175,72 @@ impl DimDrag {
         }
     }
 
-    /// Ends the change: the parameter and value to write, when it differs and builds.
-    fn release(&mut self) -> Option<(String, f64)> {
-        let a = self.active.take()?;
-        let name = self.handles.get(a.index)?.param.clone();
-        // an older value's trouble says nothing about one not built yet
-        if a.value == a.start || (self.broken.is_some() && !self.live.busy()) {
+    /// Lets go: the value is built in full before [`Self::commit`] gives it out.
+    fn release(&mut self) {
+        let Some(a) = self.active.as_ref().filter(|a| !a.released) else { return };
+        let (value, start) = (a.value, a.start);
+        let Some(name) = self.handles.get(a.index).map(|h| h.param.clone()) else { return };
+        if value == start {
             self.back();
+            return;
+        }
+        if let Some(job) = self.job(Some((&name, value)), Lod::Medium) {
+            self.live.ask(job);
+        }
+        if let Some(a) = self.active.as_mut() {
+            a.released = true;
+            a.checked = None;
+        }
+    }
+
+    /// The parameter and value to write: only a released value whose full build succeeded.
+    fn commit(&mut self) -> Option<(String, f64)> {
+        let a = self.active.as_ref().filter(|a| a.released)?;
+        let verdict = match &a.checked {
+            Some(v) => v.clone(),
+            None if self.live.busy() => return None,
+            // the rebuild ended without an answer
+            None => Err(String::new()),
+        };
+        let (index, value, start) = (a.index, a.value, a.start);
+        let name = self.handles.get(index)?.param.clone();
+        if let Err(why) = verdict {
+            self.back();
+            self.refused = Some((name, start, why));
             return None;
         }
+        self.active = None;
         // the arrow shows the written value until it is probed again
-        if let Some(h) = self.handles.get_mut(a.index) {
-            let moved = (a.value - h.value) * h.speed;
+        if let Some(h) = self.handles.get_mut(index) {
+            let moved = (value - h.value) * h.speed;
             h.moving = h.moving + [v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0), v3(0.0, 0.0, 1.0)][h.axis] * moved;
-            h.value = a.value;
+            h.value = value;
         }
-        Some((name, a.value))
+        Some((name, value))
+    }
+
+    /// Notes the answer about the released value, when `done` is its full build.
+    fn check(&mut self, job: &Job, built: &Result<Built, String>) {
+        let Some(a) = self.active.as_ref().filter(|a| a.released && job.lod == Lod::Medium) else { return };
+        let (Some(f), Some(h)) = (self.family.as_deref(), self.handles.get(a.index)) else { return };
+        let (types, inst) = drag::changed(f, &self.types, &self.inst, &h.param, a.value);
+        if job.types == types && job.inst == inst {
+            let verdict = built.as_ref().map(|_| ()).map_err(Clone::clone);
+            if let Some(a) = self.active.as_mut() {
+                a.checked = Some(verdict);
+            }
+        }
     }
 
     fn take_result(&mut self) {
         if let Some(done) = self.live.poll() {
+            self.check(&done.job, &done.built);
             match done.built {
                 Ok(b) => {
+                    self.edges = edges(&b);
                     if done.handles.is_some() {
                         self.base = Some(b.clone());
+                        self.base_edges = self.edges.clone();
                     }
                     self.shape = Some(b);
                     self.broken = None;
@@ -199,7 +265,7 @@ impl DimDrag {
         let length = |v: f64| format!("{} {}", format_length(v, units), unit_label(units));
         let painter = ui.painter_at(clip);
         let font = FontId::proportional(ddc_ui::theme::type_size::CAPTION);
-        let mut out = None;
+        let out = self.commit();
         self.hits.clear();
         self.focused = false;
         let mut drawn: Vec<Drawn> = vec![];
@@ -230,9 +296,12 @@ impl DimDrag {
                 (Some(p), Some(q)) => q.0 - p.0,
                 _ => Vec2::ZERO,
             };
-            if resp.drag_started_by(egui::PointerButton::Primary) {
+            // a value still being built is not thrown away by grabbing another arrow
+            let waiting = self.active.as_ref().filter(|a| a.released).map(|a| (a.index, a.value));
+            if resp.drag_started_by(egui::PointerButton::Primary) && waiting.is_none_or(|w| w.0 == i) {
+                self.refused = None;
                 let from = ui.input(|x| x.pointer.press_origin()).unwrap_or(b);
-                self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: true, from, along, stop: None });
+                self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: true, from, along, stop: None, released: false, checked: None });
             }
             let focused = resp.has_focus();
             if focused {
@@ -240,22 +309,28 @@ impl DimDrag {
                 // Esc returns the value and keeps the focus, also while pulling
                 ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, escape: true, ..Default::default() }));
             }
-            if focused && self.active.is_none() {
+            let waiting = self.active.as_ref().filter(|a| a.released && a.index == i).map(|a| a.value);
+            if focused && (self.active.is_none() || waiting.is_some()) {
                 let presses = ui.input_mut(|x| {
                     let up = x.count_and_consume_key(Modifiers::NONE, Key::ArrowUp) + x.count_and_consume_key(Modifiers::NONE, Key::ArrowRight);
                     let down = x.count_and_consume_key(Modifiers::NONE, Key::ArrowDown) + x.count_and_consume_key(Modifiers::NONE, Key::ArrowLeft);
                     up as f64 - down as f64
                 });
                 let typing = ui.input(|x| x.events.iter().any(|e| matches!(e, Event::Text(t) if t.starts_with(|c: char| c.is_ascii_digit()))));
-                if presses != 0.0 || typing {
-                    self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: false, from: b, along, stop: None });
-                    if presses != 0.0 {
-                        self.set(i, drag::snap(h.value, step) + presses * step);
-                        out = self.release().or(out);
-                    }
+                if waiting.is_none() && (presses != 0.0 || typing) {
+                    self.refused = None;
+                    self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: false, from: b, along, stop: None, released: false, checked: None });
+                }
+                if presses != 0.0 {
+                    self.set(i, drag::snap(waiting.unwrap_or(h.value), step) + presses * step);
+                    self.release();
                 }
             }
-            if self.active.as_ref().is_some_and(|a| a.index == i) {
+            if self.active.as_ref().is_some_and(|a| a.index == i && a.released) {
+                if ui.input_mut(|x| x.consume_key(Modifiers::NONE, Key::Escape)) {
+                    self.back();
+                }
+            } else if self.active.as_ref().is_some_and(|a| a.index == i) {
                 let (enter, esc, text, erase) = ui.input_mut(|x| {
                     let mut text = String::new();
                     x.events.retain(|e| match e {
@@ -302,7 +377,7 @@ impl DimDrag {
                 if esc {
                     self.back();
                 } else if enter || (pointer && resp.drag_stopped()) || (!pointer && resp.lost_focus()) {
-                    out = self.release().or(out);
+                    self.release();
                 }
             }
             let mine = self.active.as_ref().filter(|a| a.index == i);
@@ -325,8 +400,12 @@ impl DimDrag {
         }
         let body = [&self.shape, &self.base].into_iter().flatten().map(|s| screen_box(s, project)).fold(Rect::NOTHING, Rect::union);
         paint_arrows(ui.ctx(), &painter, clip, body, drawn, font.clone());
-        if let Some(why) = &self.broken {
-            text_plate(&painter, clip, clip.left_top() + Vec2::new(8.0, 28.0), why.clone(), font, th.c("error"), th.c("canvas.paper"));
+        let kept = self.refused.as_ref().map(|(name, v, why)| format!("{}\n{why}", crate::tr("fe.drag.kept", &[("name", name), ("value", &length(*v))])));
+        if let Some(why) = kept.or_else(|| self.broken.clone()) {
+            text_plate(&painter, clip, clip.left_top() + Vec2::new(8.0, 28.0), why, font, th.c("error"), th.c("canvas.paper"));
+        }
+        if self.active.as_ref().is_some_and(|a| a.released) {
+            ui.ctx().request_repaint();
         }
         out
     }

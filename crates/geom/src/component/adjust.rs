@@ -79,43 +79,35 @@ pub fn propose(doc: &FamDoc) -> Vec<Proposal> {
     let Some(shape) = build(doc) else { return vec![] };
     let extent = shape.bbox[1] - shape.bbox[0];
     let top = shape.bbox[1].z;
-    let mut groups: Vec<(usize, f64, Vec<Seen>)> = vec![];
-    for x in seen(doc) {
-        match groups.iter_mut().find(|g| g.0 == x.axis && (g.1 - x.size).abs() < TOL) {
-            Some(g) => g.2.push(x),
-            None => groups.push((x.axis, x.size, vec![x])),
-        }
-    }
     let overall = |axis: usize, size: f64| match axis {
         0 => (size - extent.x).abs() < 1e-6,
         1 => (size - extent.y).abs() < 1e-6,
         2 => (size - top).abs() < 1e-6,
         _ => false,
     };
-    groups.sort_by(|a, b| overall(b.0, b.1).cmp(&overall(a.0, a.1)).then(b.2.len().cmp(&a.2.len())).then(b.1.total_cmp(&a.1)));
+    // one parameter for one body: equal numbers of two bodies say nothing of one size
+    let mut found = seen(doc);
+    found.sort_by(|a, b| overall(b.axis, b.size).cmp(&overall(a.axis, a.size)).then(b.size.total_cmp(&a.size)));
     let taken = doc.names();
     let mut used: BTreeSet<String> = BTreeSet::new();
     let mut out = vec![];
-    for (axis, size, at) in groups {
-        if out.len() == MAX_PROPOSALS {
-            break;
-        }
-        let part = ["Width", "Depth", "Height", "Diameter"][axis];
+    for x in found.into_iter().take(MAX_PROPOSALS) {
+        let part = ["Width", "Depth", "Height", "Diameter"][x.axis];
         // a lower bound raised is not a taller body
-        let bottom = axis == 2 && at.iter().all(|x| x.args.iter().all(|a| a.1 == 0));
+        let bottom = x.axis == 2 && x.args.iter().all(|a| a.1 == 0);
         let part = if bottom { "Bottom" } else { part };
-        let base = match at.first() {
-            Some(x) if bottom || !overall(axis, size) => format!("{}{part}", x.solid),
-            _ => part.to_string(),
-        };
+        let free = |n: &str| taken.labelled(n).is_none() && doc.find("param", n).is_none() && !used.contains(n);
+        // the plain name is the overall size's, and only the first body's
+        let base = if !bottom && overall(x.axis, x.size) && free(part) { part.to_string() } else { format!("{}{part}", x.solid) };
         let mut name = base.clone();
         let mut n = 2;
-        while taken.labelled(&name).is_some() || doc.find("param", &name).is_some() || !used.insert(name.clone()) {
+        while !free(&name) {
             name = format!("{base}{n}");
             n += 1;
         }
-        let uses = at.iter().flat_map(|x| x.args.iter().map(|(c, i, e)| (x.solid.clone(), *c, *i, e.replace("{}", &name)))).collect();
-        out.push(Proposal { name, value: size, uses });
+        used.insert(name.clone());
+        let uses = x.args.iter().map(|(c, i, e)| (x.solid.clone(), *c, *i, e.replace("{}", &name))).collect();
+        out.push(Proposal { name, value: x.size, uses });
     }
     out
 }
@@ -157,6 +149,22 @@ mod tests {
         let f = new.family().unwrap();
         let arrows = super::super::drag::handles(&f, &[], &[]);
         assert!(arrows.iter().any(|h| h.param == "Width"), "{arrows:?}");
+    }
+
+    #[test]
+    fn equal_sizes_of_two_bodies_stay_two_parameters() {
+        let doc = FamDoc::new("family T\ncategory furniture\nextrude Top rect(-300mm, 0mm, 300mm, 400mm) z(700mm, 750mm)\nextrude Shelf rect(-300mm, 0mm, 300mm, 300mm) z(200mm, 220mm)\n");
+        let p = propose(&doc);
+        assert!(p.iter().all(|p| p.uses.iter().all(|u| u.0 == p.uses[0].0)), "{p:?}");
+        let widths: Vec<&Proposal> = p.iter().filter(|p| p.value == 0.6).collect();
+        assert_eq!(widths.len(), 2, "{p:?}");
+        let new = FamDoc::new(apply(&doc, &p).expect("the same shape"));
+        let f = new.family().unwrap();
+        let (types, inst) = super::super::drag::changed(&f, &[], &[], &widths[0].name, 0.8);
+        let got = super::super::drag::shape(&f, &types, &inst, Lod::Medium).unwrap();
+        // one body grew by 200 mm, the other did not
+        let grew = if widths[0].uses[0].0 == "Top" { 0.2 * 0.4 * 0.05 } else { 0.2 * 0.3 * 0.02 };
+        assert!((got.volume - build(&doc).unwrap().volume - grew).abs() < 1e-9, "{}", got.volume);
     }
 
     #[test]
