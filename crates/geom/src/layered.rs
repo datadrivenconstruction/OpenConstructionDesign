@@ -747,7 +747,8 @@ fn corner_override(
     out
 }
 
-/// Owner of a node filler: the most important layer, ties broken by lower indices.
+/// Owner of a node filler: the most important layer (lowest number), then the tallest wall (so the
+/// drawing order does not set the filler's volume), then lower indices.
 fn filler_owner(strips: &[Strip], ends: &[End]) -> (usize, usize) {
     ends.iter()
         .flat_map(|e| {
@@ -755,10 +756,15 @@ fn filler_owner(strips: &[Strip], ends: &[End]) -> (usize, usize) {
                 .layers
                 .iter()
                 .enumerate()
-                .map(move |(h, l)| (l.priority, e.strip, h))
+                .map(move |(h, l)| (l.priority, strips[e.strip].height, e.strip, h))
         })
-        .min_by(|x, y| y.0.cmp(&x.0).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)))
-        .map(|(_, s, h)| (s, h))
+        .min_by(|x, y| {
+            x.0.cmp(&y.0)
+                .then(y.1.total_cmp(&x.1))
+                .then(x.2.cmp(&y.2))
+                .then(x.3.cmp(&y.3))
+        })
+        .map(|(_, _, s, h)| (s, h))
         .unwrap_or((ends[0].strip, 0))
 }
 
@@ -1194,18 +1200,39 @@ pub fn layer_footprints(
         .enumerate()
         .map(|(layer, (w, ps))| {
             ps.iter()
-                .map(|c| {
-                    let quad = vec![
+                .filter_map(|c| {
+                    let mut ring = vec![
                         at(c, 0, w[0]),
                         at(c, 1, w[0]),
                         at(c, 1, w[1]),
                         at(c, 0, w[1]),
                     ];
-                    Profile::new(quad, vec![], tol).map_err(|cause| JoinError::Degenerate {
+                    // Length of the piece along each face; a cut at or past an end leaves none.
+                    let low = (ring[1] - ring[0]).dot(d);
+                    let high = (ring[2] - ring[3]).dot(d);
+                    if low <= tol.length && high <= tol.length {
+                        return None;
+                    }
+                    // A cut through a mitred end leaves a triangle: its apex is where the caps meet.
+                    if ps.len() > 1 && (low <= tol.length || high <= tol.length) {
+                        let line = |end: usize| match c[end] {
+                            Some(c) => (c.p, c.d),
+                            None => (if end == 0 { s.a } else { s.b }, n),
+                        };
+                        let ((p0, d0), (p1, d1)) = (line(0), line(1));
+                        if let Some(apex) = intersect(p0, d0, p1, d1, tol.angle) {
+                            ring = if low <= tol.length {
+                                vec![apex, ring[2], ring[3]]
+                            } else {
+                                vec![ring[0], ring[1], apex]
+                            };
+                        }
+                    }
+                    Some(Profile::new(ring, vec![], tol).map_err(|cause| JoinError::Degenerate {
                         strip,
                         layer,
                         cause,
-                    })
+                    }))
                 })
                 .collect()
         })
