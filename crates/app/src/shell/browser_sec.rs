@@ -68,7 +68,8 @@ pub(crate) fn row(
         );
         icons.paint(ui, &ddc_ui::widgets::icon_name(name, on), px as u32, ic, tc);
     }
-    let mut room = r.right() - text_x - space::SM;
+    let end = if right.is_empty() { space::XXS } else { space::SM };
+    let mut room = r.right() - text_x - end;
     if !right.is_empty() {
         let gr = ui.painter().text(
             r.right_center() - egui::vec2(space::SM, 0.0),
