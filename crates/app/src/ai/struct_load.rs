@@ -1256,17 +1256,17 @@ mod tests {
 
     #[test]
     fn an_l_shaped_slab_and_an_opening_at_a_column_lose_no_column() {
-        // three squares of 6 m: a corner takes 9 m2 from each square it stands on
+        // three squares of 4.8 m, whose cells have no ties: a corner takes a quarter from each square it stands on
         let ring = vec![
             (0.0, 0.0),
-            (12.0, 0.0),
-            (12.0, 6.0),
-            (6.0, 6.0),
-            (6.0, 12.0),
-            (0.0, 12.0),
+            (9.6, 0.0),
+            (9.6, 4.8),
+            (4.8, 4.8),
+            (4.8, 9.6),
+            (0.0, 9.6),
         ];
         let mut at = ring.clone();
-        at.extend([(6.0, 0.0), (0.0, 6.0)]);
+        at.extend([(4.8, 0.0), (0.0, 4.8)]);
         let (td, kn) = plate(&at, &[], ring, vec![]);
         all_of_it(&td, kn);
         for (p, m2) in at.iter().zip([9.0, 9.0, 9.0, 27.0, 9.0, 9.0, 18.0, 18.0]) {
