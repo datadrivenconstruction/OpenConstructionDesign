@@ -219,3 +219,50 @@ fn bare_numbers_along_a_path_take_their_units() {
     let text = p.def["forms"][0]["pattern"].as_str().unwrap().replace(' ', "");
     assert_eq!(text, "along(5,1000mm,0,0,arc(90deg,0,0,z,500mm),0,3000mm,500mm)");
 }
+
+#[test]
+fn a_thread_reads_the_same_from_json_and_from_text() {
+    let built = |text: &str| {
+        let f = ddc_geom::component::Family::parse(text).unwrap_or_else(|e| panic!("{e}\n{text}"));
+        f.build(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap_or_else(|e| panic!("{e}\n{text}"))
+    };
+    let of = |form: serde_json::Value| {
+        prepare(&json!({
+            "name": "Turned", "category": "generic", "unit": "mm",
+            "params": [{"name": "D", "type": "length", "default": 10}, {"name": "Root", "type": "length", "formula": "D / 2 - 1mm"},
+                       {"name": "P", "type": "length", "default": 2}, {"name": "L", "type": "length", "default": 24}],
+            "forms": [form]
+        }))
+    };
+    let outline = json!({"poly": [["Root", 0], ["D / 2", "0.44 * P"], ["D / 2", "0.56 * P"], ["Root", "P"]]});
+    let head = "family Turned\nparam D length type 10mm\nparam Root length type = D / 2 - 1mm\nparam P length type 2mm\nparam L length type 24mm\n";
+    let line = "sweep Shank poly(Root, 0, D / 2, 0.44 * P, D / 2, 0.56 * P, Root, P)";
+    for (more, clauses) in [
+        (json!({"helix": "P", "z": [0, "L"], "core": "Root"}), "helix(P) z(0, L) core(Root)"),
+        (
+            json!({"helix": 2, "z": [0, 24], "core": 4, "starts": 2, "left": true, "taper": "1/16", "runout": [2, 3], "clear": 0.05, "dir": "x", "axis": [5, 6]}),
+            "helix(P) z(0, L) core(Root) starts(2) left taper(1/16) runout(2mm, 3mm) clear(0.05mm) dir(x) axis(5mm, 6mm)",
+        ),
+    ] {
+        let mut form = json!({"name": "Shank", "sweep": outline.clone()});
+        form.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let p = of(form);
+        assert!(p.ok(), "{}", p.problems_text());
+        let d = crate::family_define::family_def_from_json(&p.def.to_string()).unwrap();
+        let (a, b) = (built(&d.to_text().unwrap()), built(&format!("{head}{line} {clauses}\n")));
+        assert_eq!(a.mesh.triangles, b.mesh.triangles, "{clauses}");
+        assert!(a.mesh.positions.iter().zip(&b.mesh.positions).all(|(p, q)| (*p - *q).len() < 1e-12), "{clauses}");
+        assert!((a.volume / b.volume - 1.0).abs() < 1e-12 && a.volume > 1e-6, "{clauses}: {}", a.volume);
+    }
+    // what does not go together is refused at its key
+    let refused = |form: serde_json::Value| {
+        let e = crate::family_define::family_def_from_json(&json!({"name": "T", "category": "generic", "forms": [form]}).to_string()).unwrap_err();
+        (e.path, e.msg)
+    };
+    let (path, msg) = refused(json!({"name": "A", "sweep": outline.clone(), "path": [["0", "0", "0"], ["0", "0", "1m"]], "core": "4mm"}));
+    assert!(path == "/forms/0/core" && msg.contains("add \"helix\""), "{path} {msg}");
+    let (path, msg) = refused(json!({"name": "A", "sweep": outline.clone(), "helix": "2mm"}));
+    assert!(path == "/forms/0/z" && msg.contains("[from, to]"), "{path} {msg}");
+    let (path, msg) = refused(json!({"name": "A", "sweep": outline, "pitch": "2mm", "z": ["0", "1m"]}));
+    assert!(path == "/forms/0/pitch" && msg.contains("\"helix\": pitch"), "{path} {msg}");
+}

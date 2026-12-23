@@ -1,0 +1,74 @@
+# four curved sweeps alone in 3D: spline handle, bent pipe (line, arc, line), helix spring, tapered arm
+size 900x700
+look-demo Curved Handle coarse
+run view.3d
+wait 2
+frames 20
+shot sweep_curved_handle_coarse.png
+reset
+look-demo Curved Handle medium
+run view.3d
+wait 2
+frames 20
+shot sweep_curved_handle_medium.png
+reset
+look-demo Curved Handle fine
+run view.3d
+wait 2
+frames 20
+shot sweep_curved_handle_fine.png
+reset
+look-demo Bent Pipe coarse
+run view.3d
+wait 2
+frames 20
+shot sweep_bent_pipe_coarse.png
+reset
+look-demo Bent Pipe medium
+run view.3d
+wait 2
+frames 20
+shot sweep_bent_pipe_medium.png
+reset
+look-demo Bent Pipe fine
+run view.3d
+wait 2
+frames 20
+shot sweep_bent_pipe_fine.png
+reset
+look-demo Helix Spring coarse
+run view.3d
+wait 2
+frames 20
+shot sweep_helix_spring_coarse.png
+reset
+look-demo Helix Spring medium
+run view.3d
+wait 2
+frames 20
+shot sweep_helix_spring_medium.png
+reset
+look-demo Helix Spring fine
+run view.3d
+wait 2
+frames 20
+shot sweep_helix_spring_fine.png
+reset
+look-demo Tapered Arm coarse
+run view.3d
+wait 2
+frames 20
+shot sweep_tapered_arm_coarse.png
+reset
+look-demo Tapered Arm medium
+run view.3d
+wait 2
+frames 20
+shot sweep_tapered_arm_medium.png
+reset
+look-demo Tapered Arm fine
+run view.3d
+wait 2
+frames 20
+shot sweep_tapered_arm_fine.png
+reset

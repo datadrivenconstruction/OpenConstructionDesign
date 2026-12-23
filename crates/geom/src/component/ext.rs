@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Planes solved by a sketch, conditions and nesting:
-//!
 //! ```text
 //! ref Center x = 0                 # pinned plane
 //! ref Left x ~ -400mm              # free: solved by the sketch
@@ -22,8 +20,8 @@
 //! end
 //! ```
 //!
-//! Parameter formulas cannot reference free planes and lines (the sketch solves them
-//! after the parameters); solids, nests and the insertion point can.
+//! Parameter formulas cannot read free planes and lines (the sketch solves them later); solids, nests and the
+//! insertion point can.
 
 use std::sync::Arc;
 
@@ -1011,6 +1009,13 @@ fn append(b: &mut Built, c: &Built, name: &str, tf: &Tf, first: &mut bool) {
     }
     b.volume += c.volume;
     b.surface += c.surface;
+    b.helix |= c.helix;
+    for (body, msg) in &c.notes {
+        let n = (format!("{name}/{body}"), msg.clone());
+        if !b.notes.contains(&n) {
+            b.notes.push(n);
+        }
+    }
     let [lo, hi] = c.bbox;
     for x in [lo.x, hi.x] {
         for y in [lo.y, hi.y] {

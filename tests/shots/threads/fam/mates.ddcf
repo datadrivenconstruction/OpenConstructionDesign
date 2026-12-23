@@ -1,0 +1,18 @@
+family Thread Mates
+category generic
+host floor
+param D length type 10mm
+param P length type 1.5mm
+param Root length type = D / 2 - 0.6 * P
+param L length type 50mm
+param Play length type 0.1mm
+type "Std" D=10mm, P=1.5mm, L=50mm
+sweep Shank poly(Root, P / 16, D / 2, P * 7 / 16, D / 2, P * 9 / 16, Root, P * 15 / 16) helix(P) z(6mm, L) core(Root) runout(3 * P, P) mat("Steel")
+extrude Head ngon(0, 0, 1.7 * D, 6) z(0, 7mm) mat("Steel")
+group Bolt parts(Shank, Head) union
+extrude Nut ngon(0, 0, 1.7 * D, 6) z(24mm, 32mm) mat("Brass")
+sweep Tap poly(Root, P / 16, D / 2, P * 7 / 16, D / 2, P * 9 / 16, Root, P * 15 / 16) helix(P) z(24mm, 32mm) core(Root) clear(Play) void cuts(Nut)
+extrude Half rect(-D, -D, D, 0.3mm) z(23mm, 33mm) void cuts(Nut)
+extrude Loose ngon(2.5 * D, 0, 1.7 * D, 6) z(0, 8mm) mat("Brass")
+sweep LooseTap poly(Root, P / 16, D / 2, P * 7 / 16, D / 2, P * 9 / 16, Root, P * 15 / 16) helix(P) z(0, 8mm) core(Root) clear(Play) axis(2.5 * D, 0) void cuts(Loose)
+extrude LooseHalf rect(1.5 * D, -D, 3.5 * D, 0.3mm) z(-1mm, 9mm) void cuts(Loose)

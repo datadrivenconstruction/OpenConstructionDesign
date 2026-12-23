@@ -67,7 +67,7 @@ pub(super) fn skin(
     };
     let spec = Spec { open, thick, cap };
     let (surface, pappus) = match form {
-        SkinForm::Loft { sections, at, guide, smooth } => (loft(sections, at, guide.as_deref(), smooth.as_ref(), dir, open, r, name)?, None),
+        SkinForm::Loft { sections, at, guide, smooth, follow } => (loft(sections, at, guide.as_deref(), smooth.as_ref(), *follow, dir, open, r, name)?, None),
         SkinForm::Revolve { profile, axis, angle } => revolve(profile, axis, angle, dir, open, r, name)?,
     };
     let drawn = body(&surface, &draw_tol(lod), &spec, name)?;
@@ -195,6 +195,7 @@ fn loft(
     at: &[Expr],
     guide: Option<&[[Expr; 3]]>,
     smooth: Option<&Expr>,
+    follow: bool,
     dir: Axis,
     open: bool,
     r: &Resolved,
@@ -245,8 +246,9 @@ fn loft(
     };
     let (xa, ya, o) = (map(dir, v2(1.0, 0.0), 0.0), map(dir, v2(0.0, 1.0), 0.0), map(dir, v2(0.0, 0.0), 0.0));
     let (xa, ya) = (xa - o, ya - o);
+    let axes = if follow { follow_axes(&origins, xa, ya) } else { vec![(xa, ya); k] };
     let mut curves = Vec::with_capacity(k);
-    for (p, org) in sections.iter().zip(&origins) {
+    for ((p, org), (xa, ya)) in sections.iter().zip(&origins).zip(axes) {
         let pt = |q: V2| *org + xa * q.x + ya * q.y;
         let c = match outline(p, open, r, name)? {
             Outline::Circle(c, rad) => Curve::circle(pt(c), xa, ya, rad),
@@ -256,6 +258,37 @@ fn loft(
         curves.push(c.map_err(|e| nerr(name, "outline", e))?);
     }
     Ok(nurbs::loft_through(&curves, degree, &params).map_err(|e| nerr(name, "loft", e))?.surface)
+}
+
+/// Outline axes along a guide on a rotation-minimising frame: the first outline turns from
+/// its plane square to the guide, each next one by the least turn between guide tangents.
+fn follow_axes(o: &[V3], xa: V3, ya: V3) -> Vec<(V3, V3)> {
+    let k = o.len();
+    let tan = |i: usize| {
+        let (a, b) = (o[i.saturating_sub(1)], o[(i + 1).min(k - 1)]);
+        let (d0, d1) = ((o[i] - a).normalized(), (b - o[i]).normalized());
+        match (i, i + 1 == k) {
+            (0, _) => d1,
+            (_, true) => d0,
+            _ if (d0 + d1).len() < 1e-9 => d1,
+            _ => (d0 + d1).normalized(),
+        }
+    };
+    let mut t = tan(0);
+    // a guide that starts against the outline plane: half a turn about x first
+    let (plane, ya) = match xa.cross(ya).normalized() {
+        n if n.dot(t) < -0.999_999 => (n * -1.0, ya * -1.0),
+        n => (n, ya),
+    };
+    let mut f = (super::rotate_to(plane, t, xa), super::rotate_to(plane, t, ya));
+    let mut out = vec![f];
+    for i in 1..k {
+        let ti = tan(i);
+        f = (super::rotate_to(t, ti, f.0), super::rotate_to(t, ti, f.1));
+        t = ti;
+        out.push(f);
+    }
+    out
 }
 
 /// Revolved surface and, for a closed body, its exact volume (Pappus).
@@ -364,8 +397,51 @@ fn body(s: &Surface, tol: &TessTol, spec: &Spec, name: &str) -> Result<Mesh, Fam
     let c = sm.mesh.positions.iter().fold(v3(0.0, 0.0, 0.0), |s, p| s + *p) * (1.0 / n);
     let lean: f64 = sm.mesh.positions.iter().zip(&sm.normals).map(|(p, q)| q.map_or(0.0, |q| q.dot(*p - c))).sum();
     let sg = if lean < 0.0 { -1.0 } else { 1.0 };
+    fold_check(s, &sm, a * sg, b * sg, name)?;
     let th = nurbs::thicken_between(&sm, a * sg, b * sg).map_err(|e| nerr(name, "thick", e))?;
     Ok(th.mesh)
+}
+
+/// Refuse a sheet whose offset face would fold over itself: an offset `d` along the normal
+/// collapses where `d` reaches the bend radius `1/k` of a principal curvature on that side.
+fn fold_check(s: &Surface, sm: &SurfaceMesh, a: f64, b: f64, name: &str) -> Result<(), FamilyError> {
+    let mut worst: Option<(f64, f64, f64)> = None; // (d * k, d, radius)
+    for (k, uv) in sm.uv.iter().enumerate() {
+        let Some(nk) = sm.normals.get(k).copied().flatten() else { continue };
+        let d = s.derivs2(uv[0], uv[1]);
+        let (su, sv) = (d[1][0], d[0][1]);
+        let (e, f, g) = (su.dot(su), su.dot(sv), sv.dot(sv));
+        let det = e * g - f * f;
+        let cr = su.cross(sv);
+        if det <= 1e-18 * (e * g).max(1e-300) || cr.len() == 0.0 {
+            continue; // pole or degenerate point: no curvature to read
+        }
+        let n = if cr.dot(nk) < 0.0 { cr * (-1.0 / cr.len()) } else { cr * (1.0 / cr.len()) };
+        let (l, m, nn) = (d[2][0].dot(n), d[1][1].dot(n), d[0][2].dot(n));
+        // det(II - k I) = 0: det k^2 - (E N - 2 F M + G L) k + (L N - M^2) = 0
+        let (h, kk) = ((e * nn - 2.0 * f * m + g * l) / (2.0 * det), (l * nn - m * m) / det);
+        let root = (h * h - kk).max(0.0).sqrt();
+        for curv in [h + root, h - root] {
+            for off in [a, b] {
+                let x = off * curv;
+                if x.is_finite() && worst.is_none_or(|w| x > w.0) {
+                    worst = Some((x, off, 1.0 / curv.abs()));
+                }
+            }
+        }
+    }
+    match worst {
+        Some((x, d, r)) if x >= 1.0 - 1e-6 => Err(gerr(
+            name,
+            &format!(
+                "thick(): the face offset {:.1} mm reaches the bend radius {:.1} mm on that side, so the sheet would cut itself; make it thinner than {:.1} mm there or offset the other side (side(out|in))",
+                d.abs() * 1e3,
+                r * 1e3,
+                r * 1e3
+            ),
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// Turn the triangles to agree with the surface normals (the parameter directions of a

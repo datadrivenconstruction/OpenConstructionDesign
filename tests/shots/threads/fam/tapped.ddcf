@@ -1,0 +1,11 @@
+family Thread Tapped Plate
+category generic
+host floor
+param D length type 10mm
+param P length type 1.5mm
+param Root length type = D / 2 - 0.6 * P
+param Pitch length type 30mm
+param Thick length type 24mm
+type "Std" D=10mm, P=1.5mm, Pitch=30mm, Thick=24mm
+extrude Plate rect(-20mm, -20mm, 9 * Pitch + 20mm, 3 * Pitch + 20mm) z(0, Thick) mat("Steel")
+sweep Tap poly(Root, P / 16, D / 2, P * 7 / 16, D / 2, P * 9 / 16, Root, P * 15 / 16) helix(P) z(0, Thick) core(Root) void grid(10, 4, Pitch, Pitch)

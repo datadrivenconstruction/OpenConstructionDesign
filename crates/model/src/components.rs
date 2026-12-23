@@ -369,7 +369,7 @@ fn coarser(
     let mut out: Vec<_> = levels
         .iter()
         .filter_map(|(l, e)| {
-            let b = f.build_shown(r, *l).ok()?;
+            let b = f.build_screen(r, *l).ok()?;
             let mats = b.parts.iter().map(|p| p.material.clone()).collect();
             Some((Arc::new(b.mesh), mats, e * crown.max(1.0)))
         })

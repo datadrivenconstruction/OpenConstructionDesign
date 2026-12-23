@@ -66,6 +66,9 @@ impl Rd<'_> {
     }
 }
 
+/// A thickened crease reaches at most this many thicknesses from its vertex.
+const MITRE: f64 = 4.0;
+
 impl MeshBody {
     /// Drops degenerate and out-of-range triangles; positions must be finite.
     pub fn new(pos: Vec<V3>, tris: Vec<[u32; 3]>) -> Result<MeshBody, String> {
@@ -251,6 +254,117 @@ impl MeshBody {
             .collect();
         MeshBody { pos, tris }
     }
+
+    /// A closed body between the offsets `a` and `b` (m) from the faces, mitred at creases: both faces
+    /// and side walls on the open edges. Refuses an edge of three or more triangles, faces that
+    /// disagree on their winding, and an offset past the local bend (a face turns over).
+    pub fn thicken(&self, a: f64, b: f64) -> Result<MeshBody, String> {
+        self.thicken_thinnest(a, b).map(|x| x.0)
+    }
+
+    /// [`MeshBody::thicken`] and the thinnest wall as a share of the asked one, with its point;
+    /// `None` when every wall keeps its thickness.
+    #[allow(clippy::type_complexity)]
+    pub fn thicken_thinnest(&self, a: f64, b: f64) -> Result<(MeshBody, Option<(f64, V3)>), String> {
+        // ordered, so the walls and the volume sum come out the same on every run
+        let mut edges: std::collections::BTreeMap<(u32, u32), u32> = std::collections::BTreeMap::new();
+        for t in &self.tris {
+            for k in 0..3 {
+                let e = (t[k], t[(k + 1) % 3]);
+                let n = edges.entry(e).or_default();
+                *n += 1;
+                if *n > 1 {
+                    return Err("thick(): an edge carries more than two faces, or two faces run it the same way; the mesh must be manifold and oriented".into());
+                }
+            }
+        }
+        let face_n = |t: &[u32; 3], p: &[V3]| (p[t[1] as usize] - p[t[0] as usize]).cross(p[t[2] as usize] - p[t[0] as usize]);
+        let mut nrm = vec![V3::default(); self.pos.len()];
+        for t in &self.tris {
+            let f = face_n(t, &self.pos);
+            if f.len() == 0.0 {
+                continue;
+            }
+            let f = f.normalized();
+            for k in 0..3 {
+                let (p, q, r) = (self.pos[t[k] as usize], self.pos[t[(k + 1) % 3] as usize], self.pos[t[(k + 2) % 3] as usize]);
+                let (e1, e2) = (q - p, r - p);
+                let ang = (e1.dot(e2) / (e1.len() * e2.len())).clamp(-1.0, 1.0).acos();
+                nrm[t[k] as usize] = nrm[t[k] as usize] + f * ang;
+            }
+        }
+        let used: Vec<bool> = {
+            let mut u = vec![false; self.pos.len()];
+            self.tris.iter().flatten().for_each(|&i| u[i as usize] = true);
+            u
+        };
+        for (i, q) in nrm.iter_mut().enumerate() {
+            if used[i] {
+                if q.len() < 1e-12 {
+                    return Err("thick(): faces around a point cancel out, it has no normal (the mesh folds onto itself)".into());
+                }
+                *q = q.normalized();
+            }
+        }
+        // at a crease the mean normal leans off both faces: go further, so each wall keeps its thickness
+        let mut lean = vec![1.0f64; self.pos.len()];
+        for t in &self.tris {
+            let f = face_n(t, &self.pos);
+            let side = |k: usize| (self.pos[t[(k + 1) % 3] as usize] - self.pos[t[k] as usize]).len();
+            // a sliver has no normal to trust
+            if f.len() <= 1e-3 * side(0) * side(2) {
+                continue;
+            }
+            let f = f.normalized();
+            for &i in t {
+                lean[i as usize] = lean[i as usize].min(nrm[i as usize].dot(f));
+            }
+        }
+        let mut far: Vec<f64> = lean.iter().map(|c| 1.0 / c.max(1.0 / MITRE)).collect();
+        let n = self.pos.len() as u32;
+        let pos = loop {
+            let mut pos = Vec::with_capacity(2 * self.pos.len());
+            for d in [a, b] {
+                pos.extend(self.pos.iter().zip(&nrm).zip(&far).map(|((p, q), k)| *p + *q * (d * k)));
+            }
+            let turned = [(0, a), (n, b)].into_iter().find_map(|(layer, off)| {
+                self.tris.iter().find_map(|t| {
+                    let f0 = face_n(t, &self.pos);
+                    let f1 = face_n(&t.map(|i| i + layer), &pos);
+                    (f0.len() > 0.0 && f0.dot(f1) <= 0.0).then_some((*t, off))
+                })
+            });
+            let Some((t, off)) = turned else { break pos };
+            // a small face beside a crease turns over under the mitre alone: those points go without
+            if t.iter().all(|&i| far[i as usize] <= 1.0) {
+                return Err(format!(
+                        "thick(): an offset of {:.1} mm passes the bend radius of the mesh, a face turns over; make it thinner or offset the other side (side(out|in))",
+                        off.abs() * 1e3
+                    ));
+            }
+            for i in t {
+                far[i as usize] = far[i as usize].min(1.0);
+            }
+        };
+        let thin = (0..self.pos.len())
+            .filter(|&i| used[i])
+            .map(|i| ((lean[i] * far[i]).min(1.0), self.pos[i]))
+            .min_by(|x, y| x.0.total_cmp(&y.0))
+            .filter(|x| x.0 < 1.0 - 1e-9);
+        let mut tris: Vec<[u32; 3]> = self.tris.clone();
+        tris.extend(self.tris.iter().map(|t| [t[0] + n, t[2] + n, t[1] + n]));
+        for &(u, v) in edges.keys() {
+            if !edges.contains_key(&(v, u)) {
+                tris.push([v, u, u + n]);
+                tris.push([v, u + n, v + n]);
+            }
+        }
+        let vol: f64 = tris.iter().map(|t| pos[t[0] as usize].dot(pos[t[1] as usize].cross(pos[t[2] as usize]))).sum();
+        if vol < 0.0 {
+            tris.iter_mut().for_each(|t| t.swap(1, 2));
+        }
+        Ok((MeshBody { pos, tris }, thin))
+    }
 }
 
 #[cfg(test)]
@@ -374,5 +488,58 @@ mod tests {
         let w = split.welded();
         assert_eq!(w.pos.len(), 8);
         assert!(w.closed());
+    }
+
+    /// Distance of `p` inside the plane of face `t` of `m`.
+    fn depth(m: &MeshBody, t: &[u32; 3], p: V3) -> f64 {
+        let [a, b, c] = t.map(|i| m.pos[i as usize]);
+        (a - p).dot((b - a).cross(c - a).normalized())
+    }
+
+    #[test]
+    fn a_thick_cube_and_edge_keep_the_wall_thickness_at_creases() {
+        let (c, t) = (cube(), 0.05);
+        let w = c.thicken(0.0, -t).unwrap();
+        for f in &c.tris {
+            for &i in f {
+                let d = depth(&c, f, w.pos[c.pos.len() + i as usize]);
+                assert!((d - t).abs() < 1e-12, "corner {i}: {d}");
+            }
+        }
+        assert!((volume(&w).abs() - (1.0 - (1.0 - 2.0 * t).powi(3))).abs() < 1e-12, "{}", volume(&w));
+        // two faces at a right angle, open
+        let pos = vec![v3(0., 0., 0.), v3(1., 0., 0.), v3(1., 1., 0.), v3(0., 1., 0.), v3(1., 0., 1.), v3(0., 0., 1.)];
+        let e = MeshBody::new(pos, vec![[0, 2, 1], [0, 3, 2], [0, 1, 4], [0, 4, 5]]).unwrap();
+        let w = e.thicken(0.0, -t).unwrap();
+        for f in &e.tris {
+            for &i in f {
+                let d = depth(&e, f, w.pos[e.pos.len() + i as usize]);
+                assert!((d - t).abs() < 1e-12, "edge point {i}: {d}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_sharp_crease_is_reported_and_a_small_face_beside_it_passes() {
+        // two flaps 40 degrees apart along y, one with a strip 1.5 mm from the crease
+        let (s, c) = 40f64.to_radians().sin_cos();
+        let pos = vec![
+            v3(0., 0., 0.), v3(0., 0.1, 0.),
+            v3(0.0015, 0., 0.), v3(0.0015, 0.1, 0.),
+            v3(0.1, 0., 0.), v3(0.1, 0.1, 0.),
+            v3(0.1 * c, 0., 0.1 * s), v3(0.1 * c, 0.1, 0.1 * s),
+        ];
+        let tris = vec![[0, 2, 3], [0, 3, 1], [2, 4, 5], [2, 5, 3], [0, 1, 7], [0, 7, 6]];
+        let m = MeshBody::new(pos, tris).unwrap();
+        for t in [0.001, -0.001] {
+            let (w, thin) = m.thicken_thinnest(0.0, t).unwrap();
+            assert_eq!(w.pos.len(), 16);
+            // inwards the mitre passes the strip and is given up; outwards it holds
+            match thin {
+                Some((share, at)) => assert!(t > 0.0 && share < 0.4 && at.x.abs() < 1e-12, "{share} at {at:?}"),
+                None => assert!(t < 0.0),
+            }
+        }
+        assert_eq!(cube().thicken_thinnest(0.0, -0.05).unwrap().1, None);
     }
 }

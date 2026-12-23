@@ -266,3 +266,10 @@ fn letters_read_parameters_and_the_copy_number() {
     let v: Vec<f64> = b.parts.iter().map(|p| p.volume).collect();
     assert!(v.len() == 3 && v[0] != v[1] && v[1] != v[2], "{v:?}");
 }
+
+#[test]
+fn a_shell_that_crosses_itself_in_a_neck_is_drawn_and_says_so() {
+    let neck = "poly(0,0, 10mm,0, 10mm,4mm, 20mm,4mm, 20mm,0, 30mm,0, 30mm,10mm, 20mm,10mm, 20mm,6mm, 10mm,6mm, 10mm,10mm, 0,10mm)";
+    let b = built(&format!("extrude P {neck} z(0, 10mm) shell(1.5mm, 2mm)"), Lod::Fine);
+    assert!(b.notes.iter().any(|(s, m)| s == "P" && m.contains("crosses itself")), "{:?}", b.notes);
+}
