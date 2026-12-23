@@ -1715,6 +1715,9 @@ impl EditorApp {
             // the GPU and the selection index are updated by `view3d::sync` from the final scene
             let span = ddc_model::perf::span("frame3d.scene");
             self.scene = ddc_render::Scene::shared(meshes).with_instanced(inst);
+            if let Some(p) = &self.paged {
+                p.cover(&mut self.scene.bounds);
+            }
             drop(span);
             self.scene_prev = prev;
             if full {

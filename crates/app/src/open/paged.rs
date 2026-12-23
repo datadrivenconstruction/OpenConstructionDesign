@@ -101,6 +101,11 @@ impl Paged {
         Some((paged, scene))
     }
 
+    /// Widens `bounds` to the whole model: the camera is not fitted to the parts that happen to be in.
+    pub fn cover(&self, bounds: &mut Option<Aabb>) {
+        bounds.get_or_insert(self.all).union(&self.all);
+    }
+
     /// Asks for what the camera and the selection need, takes what arrived; the scene when it
     /// changed, or when `again` asks for it.
     pub fn step(
