@@ -5,7 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## Unreleased
 
-- Floor loads were shared among beams, columns and walls on a coarse grid, and a piece as near to two of them went to one of them: on regular column grids of 5 to 9 m a single column could get about 20 % too little or too much (2.0.7 to 2.1.0). Delete footings and bars sized with those versions first, then run the three commands again.
+- Floor loads were shared among beams, columns and walls on a coarse grid, and a piece as near to two of them went to one of them: on regular column grids of 5 to 9 m a single column could get clearly too little or too much load (2.0.7 to 2.1.0). Delete footings and bars sized with those versions first, then run the three commands again.
 - A column at a slab corner that points to +x and +y, on the corner or just outside it, could be left out of the slab load: it, its footing and its bars came out for its own weight only, and its neighbours too large. All sides now count the same. Delete those footings and bars first, then run `size_members`, `size_foundations` and `reinforce_members` again on models sized with 2.1.0 or older.
 
 ## 2.1.0 (2026-12-23)
