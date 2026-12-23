@@ -23,6 +23,20 @@ pub struct Quiet {
 pub const QUIET: &[Quiet] = &[
     Quiet {
         source: Source {
+            view: |a| a.opening.as_ref().and_then(|o| o.view()),
+            cancel: |_| {},
+        },
+        open: |a| a.view3d = true,
+    },
+    Quiet {
+        source: Source {
+            view: |a| a.view_write.view(),
+            cancel: |a| a.view_write.cancel(),
+        },
+        open: |_| {},
+    },
+    Quiet {
+        source: Source {
             view: |_| crate::ai::ui::unseen_turn(),
             cancel: crate::ai::ui::stop_turn,
         },

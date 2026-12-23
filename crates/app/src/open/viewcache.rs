@@ -6,13 +6,14 @@
 //! Beside each file a `.src` note names its project: when the project is gone, or has a newer
 //! view file, the geometry goes too, and clearing the import cache clears these as well.
 //!
-//! The scene of a view file has no table of pick targets, so the editor does not open from it
-//! yet; only the bench does (`DDC_BENCH_VIEW_CACHE`).
+//! The editor opens from it: a large view shows the boxes of its largest elements at once and
+//! swaps in the parts when a worker has read them.
 
 use super::cache::plan_eviction;
 use crate::edit3d::pick::{Cat, Target};
 use crate::edit3d::scene3d;
 use crate::editor::Editor;
+use crate::jobs::{JobView, Progress, Watch};
 use ddc_render::viewfile::{self, FileSource, ReadAt, ViewFile};
 use ddc_render::Scene;
 use std::path::{Path, PathBuf};
@@ -24,6 +25,8 @@ pub const CAP: u64 = 2 << 30;
 const NOTE: &str = "src";
 /// A half-written file this old was left by a run that died.
 const STALE: Duration = Duration::from_secs(600);
+/// Above this many triangles the boxes are shown first and the parts follow.
+pub const PARTS_ABOVE: u64 = 3_000_000;
 
 pub fn dir() -> Option<PathBuf> {
     if std::env::var_os("DDC_NO_IMPORT_CACHE").is_some() {
@@ -132,9 +135,7 @@ fn read_from(src: impl ReadAt, p: &Path, key: u64) -> Option<(Scene, Vec<u8>)> {
     let read = ViewFile::open(src, Some(key)).and_then(|f| Ok((f.load_all()?, f.extra()?)));
     match read {
         Ok(s) => {
-            if let Ok(f) = std::fs::OpenOptions::new().write(true).open(p) {
-                let _ = f.set_modified(ddc_model::wtime::to_std(SystemTime::now()));
-            }
+            touch(p);
             Some(s)
         }
         Err(viewfile::Error::Io(_)) => None,
@@ -142,6 +143,13 @@ fn read_from(src: impl ReadAt, p: &Path, key: u64) -> Option<(Scene, Vec<u8>)> {
             remove(p);
             None
         }
+    }
+}
+
+/// Marks the file as just used: the cap trims the least recently used first.
+fn touch(p: &Path) {
+    if let Ok(f) = std::fs::OpenOptions::new().write(true).open(p) {
+        let _ = f.set_modified(ddc_model::wtime::to_std(SystemTime::now()));
     }
 }
 
@@ -314,19 +322,91 @@ fn read_targets(b: &[u8]) -> Option<Vec<Target>> {
         .collect()
 }
 
-/// The write of a view file in the background; finished before the program ends.
-#[derive(Default)]
-pub struct Writing(Option<std::thread::JoinHandle<Option<bool>>>);
+/// Work on a view file beside the window: it says how far it is and can be stopped. Dropping it
+/// stops it.
+struct Task<T> {
+    watch: Watch,
+    handle: Option<std::thread::JoinHandle<Option<T>>>,
+}
 
-impl Writing {
-    pub fn wait(&mut self) -> bool {
-        self.0.take().and_then(|h| h.join().ok().flatten()).unwrap_or(false)
+impl<T: Send + 'static> Task<T> {
+    fn spawn(
+        title: &'static str,
+        stage: &'static str,
+        work: impl FnOnce(&Progress) -> T + Send + 'static,
+    ) -> Option<Self> {
+        let ctl = Progress::new();
+        ctl.phase(stage, 0.0, 1.0);
+        let watch = Watch::new(title, ctl.clone());
+        let run = move || {
+            let out = work(&ctl);
+            // the window draws the frame that takes the result
+            ddc_render::perf::wake();
+            out
+        };
+        let handle = crate::jobs::spawn_guarded("view-file", run, |_| {}).ok()?;
+        Some(Self { watch, handle: Some(handle) })
     }
 }
 
-impl Drop for Writing {
+impl<T> Task<T> {
+    fn running(&self) -> bool {
+        self.handle.as_ref().is_some_and(|h| !h.is_finished())
+    }
+    fn view(&self, stages: &'static [&'static str]) -> Option<JobView> {
+        self.running().then(|| self.watch.view(stages, None))
+    }
+    /// The result; waits for it.
+    fn take(&mut self) -> Option<T> {
+        self.handle.take().and_then(|h| h.join().ok().flatten())
+    }
+}
+
+impl<T> Drop for Task<T> {
     fn drop(&mut self) {
-        self.wait();
+        if let Some(h) = self.handle.take() {
+            self.watch.ctl.cancel();
+            let _ = h.join();
+        }
+    }
+}
+
+fn counted(c: &Progress, done: usize, total: usize) -> bool {
+    c.set_total(total as u64);
+    c.set(done as u64);
+    !c.is_cancelled()
+}
+
+const WRITE_STAGES: &[&str] = &["job.stage.meshes"];
+const READ_STAGES: &[&str] = &["job.stage.read"];
+
+/// The write of a view file in the background; closing the window stops it, and the next
+/// opening writes the file then.
+#[derive(Default)]
+pub struct Writing(Option<Task<bool>>);
+
+impl Writing {
+    fn start(dir: PathBuf, key: u64, scene: Scene, extra: Vec<u8>, source: PathBuf) -> Self {
+        Writing(Task::spawn("job.title.meshes", WRITE_STAGES[0], move |c| {
+            let bytes = viewfile::encode_watched(&scene, key, &extra, &mut |d, t| counted(c, d, t));
+            bytes.is_some_and(|b| !c.is_cancelled() && store_bytes(&dir, key, &b, &source, CAP))
+        }))
+    }
+
+    /// The picture of the write for the status bar, while it runs.
+    pub fn view(&self) -> Option<JobView> {
+        self.0.as_ref().and_then(|t| t.view(WRITE_STAGES))
+    }
+
+    pub fn cancel(&self) {
+        if let Some(t) = &self.0 {
+            t.watch.ctl.cancel();
+        }
+    }
+
+    /// Waits for the write; whether the file is there.
+    pub fn wait(&mut self) -> bool {
+        self.0.take().and_then(|mut t| t.take()).unwrap_or(false)
     }
 }
 
@@ -337,10 +417,108 @@ pub fn stamp(ed: &Editor) -> Stamp {
     (ed.revision, ed.level, ed.elevation.to_bits(), ed.scene_one_level, ed.big.plants_fine, path)
 }
 
-/// A cached scene waiting for the first 3D frame, with its stamp.
-pub type Opening = (Stamp, Scene, Vec<Target>);
 /// Revision, level, elevation, one level or all, plant detail, project file.
 pub type Stamp = (u64, i64, u64, bool, bool, Option<PathBuf>);
+
+/// The parts of a cached view not yet in the scene.
+pub struct Parts {
+    file: Option<ViewFile<FileSource>>,
+    path: PathBuf,
+    reading: Option<Task<Option<Scene>>>,
+}
+
+/// All parts; a file that turns out damaged is removed.
+fn read_parts(f: &ViewFile<FileSource>, path: &Path, go: &mut dyn FnMut(usize, usize) -> bool) -> Option<Scene> {
+    match f.load_watched(go) {
+        Ok(s) => s,
+        Err(viewfile::Error::Io(_)) => None,
+        Err(_) => {
+            remove(path);
+            None
+        }
+    }
+}
+
+/// A cached scene waiting for the 3D view; for a large one the boxes of its largest elements,
+/// until the parts have been read.
+pub struct Opening {
+    stamp: Stamp,
+    scene: Scene,
+    targets: Vec<Target>,
+    parts: Option<Parts>,
+}
+
+impl Opening {
+    pub fn new(stamp: Stamp, scene: Scene, targets: Vec<Target>, parts: Option<Parts>) -> Self {
+        Opening { stamp, scene, targets, parts }
+    }
+
+    /// The parts are still on their way.
+    pub fn pending(&self) -> bool {
+        self.parts.is_some()
+    }
+
+    pub fn view(&self) -> Option<JobView> {
+        let read = self.parts.as_ref().and_then(|p| p.reading.as_ref())?;
+        read.view(READ_STAGES).map(|v| JobView { cancellable: false, ..v })
+    }
+}
+
+/// What the 3D view does with a cached opening on this frame.
+pub enum Frame {
+    /// There is none: compose as always.
+    Compose,
+    /// The cached one could not be read: compose now.
+    Rebuild,
+    /// The boxes on screen stay.
+    Wait,
+    /// Draw this; `parts` when it replaces the boxes of the same opening.
+    Show { scene: Scene, targets: Vec<Target>, parts: bool },
+}
+
+/// One frame of a cached opening. `full`: the view is rebuilding anyway; `worker`: the window
+/// reads the parts beside itself, everything else reads them here.
+pub fn frame(slot: &mut Option<Opening>, now: &Stamp, full: bool, worker: bool) -> Frame {
+    let Some(mut o) = slot.take() else { return Frame::Compose };
+    if o.stamp != *now {
+        return Frame::Compose;
+    }
+    let Some(mut p) = o.parts.take() else {
+        return Frame::Show { scene: o.scene, targets: o.targets, parts: false };
+    };
+    if let Some(file) = p.file.take() {
+        if !worker {
+            return match read_parts(&file, &p.path, &mut |_, _| true) {
+                Some(scene) => Frame::Show { scene, targets: o.targets, parts: false },
+                None => Frame::Rebuild,
+            };
+        }
+        let path = p.path.clone();
+        p.reading = Task::spawn("job.title.open", READ_STAGES[0], move |c| {
+            read_parts(&file, &path, &mut |d, t| counted(c, d, t))
+        });
+        let boxes = Frame::Show { scene: o.scene.clone(), targets: o.targets.clone(), parts: false };
+        o.parts = Some(p);
+        *slot = Some(o);
+        return boxes;
+    }
+    match p.reading.as_mut() {
+        Some(t) if t.running() => {
+            let out = if full {
+                Frame::Show { scene: o.scene.clone(), targets: o.targets.clone(), parts: false }
+            } else {
+                Frame::Wait
+            };
+            o.parts = Some(p);
+            *slot = Some(o);
+            out
+        }
+        t => match t.and_then(Task::take).flatten() {
+            Some(scene) => Frame::Show { scene, targets: o.targets, parts: true },
+            None => Frame::Rebuild,
+        },
+    }
+}
 
 /// The first picture of an opening.
 pub struct First {
@@ -348,6 +526,8 @@ pub struct First {
     pub targets: Vec<Target>,
     /// Read from the view file: nothing was composed.
     pub cached: bool,
+    /// `scene` is only the boxes; these bring the rest.
+    pub parts: Option<Parts>,
     pub writing: Writing,
 }
 
@@ -356,21 +536,39 @@ pub struct First {
 /// without a file of its own leaves nothing behind.
 pub fn first_scene(ed: &mut Editor, c: &mut scene3d::Cache) -> First {
     let dir = if cfg!(target_arch = "wasm32") { None } else { dir() };
-    first_scene_in(dir, ed, c)
+    first_scene_in(dir, PARTS_ABOVE, ed, c)
 }
 
-fn first_scene_in(dir: Option<PathBuf>, ed: &mut Editor, c: &mut scene3d::Cache) -> First {
+/// The cached first picture at `p`: the whole scene, or the boxes and what brings the rest.
+fn cached(p: &Path, key: u64, parts_above: u64) -> Option<(Scene, Vec<Target>, Option<Parts>)> {
+    let large = FileSource::open(p)
+        .ok()
+        .and_then(|f| ViewFile::open(f, Some(key)).ok())
+        .filter(|f| f.triangles() > parts_above);
+    if let Some(file) = large {
+        let targets = file.extra().ok().and_then(|x| read_targets(&x));
+        if let (Some(targets), Ok(boxes)) = (targets, file.overview()) {
+            touch(p);
+            let parts = Parts { file: Some(file), path: p.to_path_buf(), reading: None };
+            return Some((boxes, targets, Some(parts)));
+        }
+    }
+    // small, or something is wrong with it: read whole, which also drops a bad file
+    let (scene, extra) = read_from(FileSource::open(p).ok()?, p, key)?;
+    Some((scene, read_targets(&extra)?, None))
+}
+
+fn first_scene_in(dir: Option<PathBuf>, parts_above: u64, ed: &mut Editor, c: &mut scene3d::Cache) -> First {
     let source = ed.project.path().map(Path::to_path_buf);
     let place = dir.zip(source).and_then(|(dir, source)| {
         sweep(&dir);
         Some((key(ed).ok()?, dir, source))
     });
     if let Some((key, dir, _)) = &place {
-        let p = path(dir, *key);
-        let read = FileSource::open(&p).ok().and_then(|f| read_from(f, &p, *key));
-        if let Some((scene, targets)) = read.and_then(|(s, x)| Some((s, read_targets(&x)?))) {
+        if let Some((scene, targets, parts)) = cached(&path(dir, *key), *key, parts_above) {
+            // the editor is left as after composing: every element body provider is connected
             scene3d::connect();
-            return First { scene, targets, cached: true, writing: Writing::default() };
+            return First { scene, targets, cached: true, parts, writing: Writing::default() };
         }
     }
     let (scene, targets) = scene3d::compose_with(ed, c);
@@ -378,13 +576,11 @@ fn first_scene_in(dir: Option<PathBuf>, ed: &mut Editor, c: &mut scene3d::Cache)
     let whole = !ed.big.storeys.busy() && !ed.big.storeys.unfinished();
     let writing = match place {
         Some((key, dir, source)) if whole => {
-            let (s, x) = (scene.clone(), put_targets(&targets));
-            let work = move || store_bytes(&dir, key, &viewfile::encode_extra(&s, key, &x), &source, CAP);
-            Writing(crate::jobs::spawn_guarded("view-file", work, |_| {}).ok())
+            Writing::start(dir, key, scene.clone(), put_targets(&targets), source)
         }
         _ => Writing::default(),
     };
-    First { scene, targets, cached: false, writing }
+    First { scene, targets, cached: false, parts: None, writing }
 }
 
 /// The 3D scene of the open project at `source`: from the cache, otherwise composed and cached.
@@ -521,19 +717,74 @@ mod tests {
         };
         let views = d.join("view_cache");
         let mut a = open();
-        let mut first = first_scene_in(Some(views.clone()), &mut a, &mut Default::default());
+        let mut first = first_scene_in(Some(views.clone()), PARTS_ABOVE, &mut a, &mut Default::default());
         assert!(!first.cached);
         assert!(first.writing.wait(), "not written");
         drop(a);
         let mut b = open();
-        let second = first_scene_in(Some(views.clone()), &mut b, &mut Default::default());
+        let second = first_scene_in(Some(views.clone()), PARTS_ABOVE, &mut b, &mut Default::default());
         assert!(second.cached, "the same project must be found again");
         assert_eq!(ids(&first.scene), ids(&second.scene));
         assert_eq!(first.scene.triangle_count(), second.scene.triangle_count());
         assert_eq!(first.targets, second.targets);
         // a change composes again
         b.elevation += 3.0;
-        assert!(!first_scene_in(Some(views), &mut b, &mut Default::default()).cached);
+        assert!(!first_scene_in(Some(views), PARTS_ABOVE, &mut b, &mut Default::default()).cached);
+    }
+
+    #[test]
+    fn viewcache_a_large_view_shows_boxes_and_then_every_part() {
+        let d = tmp("parts");
+        let file = d.join("house.ddc");
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::shot_scenes::build(&mut ed, "all3d").unwrap();
+        ed.model.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+        let open = || {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.open_project(&file).unwrap();
+            ed
+        };
+        let views = d.join("view_cache");
+        let mut a = open();
+        let mut first = first_scene_in(Some(views.clone()), 0, &mut a, &mut Default::default());
+        assert!(first.writing.wait(), "not written");
+        drop(a);
+        let waiting = || {
+            let mut b = open();
+            let s = first_scene_in(Some(views.clone()), 0, &mut b, &mut Default::default());
+            assert!(s.cached && s.parts.is_some(), "boxes first");
+            assert!(ids(&s.scene).iter().all(|e| ids(&first.scene).contains(e)));
+            let now = stamp(&b);
+            (Some(Opening::new(now.clone(), s.scene, s.targets, s.parts)), now)
+        };
+        // without a worker the whole scene is there on the first frame
+        let (mut slot, now) = waiting();
+        let Frame::Show { scene, targets, parts: false } = frame(&mut slot, &now, true, false) else {
+            panic!("no scene")
+        };
+        assert_eq!(ids(&scene), ids(&first.scene));
+        assert_eq!(scene.triangle_count(), first.scene.triangle_count());
+        assert_eq!(targets, first.targets);
+        assert!(slot.is_none());
+        // with one the boxes come first and the parts replace them
+        let (mut slot, now) = waiting();
+        assert!(matches!(frame(&mut slot, &now, true, true), Frame::Show { parts: false, .. }));
+        let got = loop {
+            match frame(&mut slot, &now, false, true) {
+                Frame::Wait => std::thread::yield_now(),
+                Frame::Show { scene, parts: true, .. } => break scene,
+                _ => panic!("the parts did not come"),
+            }
+        };
+        assert_eq!(ids(&got), ids(&first.scene));
+        assert_eq!(got.triangle_count(), first.scene.triangle_count());
+        assert!(slot.is_none());
+        // an edit meanwhile composes anew
+        let (mut slot, mut now) = waiting();
+        assert!(matches!(frame(&mut slot, &now, true, true), Frame::Show { .. }));
+        now.0 += 1;
+        assert!(matches!(frame(&mut slot, &now, true, true), Frame::Compose));
+        assert!(slot.is_none());
     }
 
     #[test]

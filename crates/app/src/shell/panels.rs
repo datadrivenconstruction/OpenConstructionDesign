@@ -1634,8 +1634,21 @@ impl EditorApp {
             || self.host_base.is_none();
         let links_rev = self.links.rev3d();
         let mut relink = self.scene_links != links_rev;
+        // a cached opening comes first: the scene as read, or boxes until its parts are
+        use crate::open::viewcache::Frame;
+        let (mut ready, mut cached_wait, mut parts_arrived) = (None, false, false);
+        let stamp = crate::open::viewcache::stamp(&self.ed);
+        match crate::open::viewcache::frame(&mut self.opening, &stamp, full, self.ed.bg) {
+            Frame::Compose => {}
+            Frame::Rebuild => full = true,
+            Frame::Wait => cached_wait = true,
+            Frame::Show { scene, targets, parts } => {
+                (ready, parts_arrived, full) = (Some((scene, targets)), parts, true);
+            }
+        }
         // a large model: its storeys come from a worker, the last picture stays meanwhile
-        if full || self.ed.big.storeys.busy() || self.ed.big.storeys.unfinished() {
+        let storeys = full || self.ed.big.storeys.busy() || self.ed.big.storeys.unfinished();
+        if ready.is_none() && !cached_wait && storeys {
             use crate::editor::storeys_bg::Step;
             match self.ed.storeys_step(full) {
                 Step::Same => {}
@@ -1660,9 +1673,8 @@ impl EditorApp {
                     Some(sc) => sc,
                     None => {
                         // editor and networks (`mep3d`) + `edit3d::scene3d` providers
-                        let cached = self.opening.take().filter(|o| o.0 == crate::open::viewcache::stamp(&self.ed));
-                        let (sc, ext) = match cached {
-                            Some((_, sc, ext)) => (sc, ext),
+                        let (sc, ext) = match ready.take() {
+                            Some(read) => read,
                             None => crate::edit3d::scene3d::compose_with(&mut self.ed, &mut self.view.e3.cache),
                         };
                         self.scene_shown = None;
@@ -1701,7 +1713,10 @@ impl EditorApp {
                 self.scene_vis = vkey;
                 // the scene numbers elements anew, also at the same revision
                 self.view.sel_cache = Default::default();
-                self.view.refit();
+                // the parts of the picture already on screen keep the person's camera
+                if !parts_arrived {
+                    self.view.refit();
+                }
             }
         }
         if let Some(b) = self.clash.fit.take() {

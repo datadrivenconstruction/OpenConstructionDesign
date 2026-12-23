@@ -560,15 +560,31 @@ fn blob(scene: &Scene, ids: &[u64], items: &[Item]) -> Blob {
 /// The whole view file of `scene`; `key` names the content it was made from. The same scene
 /// gives the same bytes, and an edit changes only the chunk that holds the edited body.
 pub fn encode(scene: &Scene, key: u64) -> Vec<u8> {
-    encode_with(scene, key, OVERVIEW, &[])
+    encode_with(scene, key, OVERVIEW, &[], &mut |_, _| true).unwrap_or_default()
 }
 
 /// [`encode`] with bytes of the caller's own that describe the same scene.
 pub fn encode_extra(scene: &Scene, key: u64, extra: &[u8]) -> Vec<u8> {
-    encode_with(scene, key, OVERVIEW, extra)
+    encode_with(scene, key, OVERVIEW, extra, &mut |_, _| true).unwrap_or_default()
 }
 
-fn encode_with(scene: &Scene, key: u64, overview_limit: usize, extra: &[u8]) -> Vec<u8> {
+/// [`encode_extra`] that says how many of the bodies are written; `None` once `go` says stop.
+pub fn encode_watched(
+    scene: &Scene,
+    key: u64,
+    extra: &[u8],
+    go: &mut dyn FnMut(usize, usize) -> bool,
+) -> Option<Vec<u8>> {
+    encode_with(scene, key, OVERVIEW, extra, go)
+}
+
+fn encode_with(
+    scene: &Scene,
+    key: u64,
+    overview_limit: usize,
+    extra: &[u8],
+    go: &mut dyn FnMut(usize, usize) -> bool,
+) -> Option<Vec<u8>> {
     let cat_of = |i: usize| scene.cats.get(i).copied().unwrap_or(0);
     let meshes = scene.meshes.len();
     let ids = group_ids(scene);
@@ -602,6 +618,8 @@ fn encode_with(scene: &Scene, key: u64, overview_limit: usize, extra: &[u8]) -> 
     let mut out = vec![0u8; HEADER];
     let mut written = vec![];
     let mut all: Vec<Boxed> = vec![];
+    let total: usize = cells.values().map(Vec::len).sum();
+    let mut done = 0;
     for items in cells.values() {
         let mut from = 0;
         while from < items.len() {
@@ -621,7 +639,11 @@ fn encode_with(scene: &Scene, key: u64, overview_limit: usize, extra: &[u8]) -> 
                 tris: tris as u32,
                 items: (to - from) as u32,
             });
+            done += to - from;
             from = to;
+            if !go(done, total) {
+                return None;
+            }
         }
     }
     let datum_geo = blob(scene, &ids, &datums).geo;
@@ -689,7 +711,7 @@ fn encode_with(scene: &Scene, key: u64, overview_limit: usize, extra: &[u8]) -> 
     let sum = sum64(&h.0);
     h.u64(sum);
     out[..HEADER].copy_from_slice(&h.0);
-    out
+    Some(out)
 }
 
 // reading
@@ -896,11 +918,26 @@ impl<S: ReadAt> ViewFile<S> {
 
     /// Everything, in element order.
     pub fn load_all(&self) -> Result<Scene, Error> {
-        let mut all = Vec::with_capacity(self.chunks.len());
-        for i in 0..self.chunks.len() {
-            all.push(self.chunk(i)?);
-        }
+        let all = (0..self.chunks.len()).map(|i| self.chunk(i)).collect::<Result<Vec<_>, _>>()?;
         Ok(self.assemble(&all.iter().collect::<Vec<_>>(), &[], true))
+    }
+
+    /// [`Self::load_all`] that says how many chunks are read; `None` once `go` says stop.
+    pub fn load_watched(&self, go: &mut dyn FnMut(usize, usize) -> bool) -> Result<Option<Scene>, Error> {
+        let n = self.chunks.len();
+        let mut all = Vec::with_capacity(n);
+        for i in 0..n {
+            all.push(self.chunk(i)?);
+            if !go(i + 1, n) {
+                return Ok(None);
+            }
+        }
+        Ok(Some(self.assemble(&all.iter().collect::<Vec<_>>(), &[], true)))
+    }
+
+    /// Triangles of all chunks: what [`Self::load_all`] has to bring in.
+    pub fn triangles(&self) -> u64 {
+        self.chunks.iter().map(|c| u64::from(c.tris)).sum()
     }
 
     fn assemble(&self, chunks: &[&Chunk], boxes: &[&Boxes], datums: bool) -> Scene {

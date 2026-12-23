@@ -210,7 +210,7 @@ fn axes_are_in_every_picture_and_the_overview_says_what_it_left_out() {
     axis.tag = crate::scene::TAG_AXIS_LINE;
     let mut v = vec![axis];
     v.extend((1..=10).map(|k| body(k, [k as f32 * 20.0, 0.0, 0.0], 1.0)));
-    let f = ViewFile::open(encode_with(&Scene::new(v), 9, 4, &[]), None).unwrap();
+    let f = ViewFile::open(encode_with(&Scene::new(v), 9, 4, &[], &mut |_, _| true).unwrap(), None).unwrap();
     assert_eq!(f.left_out, 6);
     assert!(elements(&f.overview().unwrap()).contains(&500));
     let mut nothing = Loader::new(f, 0);

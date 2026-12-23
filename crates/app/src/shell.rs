@@ -305,7 +305,7 @@ pub struct EditorApp {
     /// The scene read from the view file at start, for the first 3D frame.
     pub(crate) opening: Option<crate::open::viewcache::Opening>,
     /// Waits for the view file to be written when the program ends.
-    _view_write: crate::open::viewcache::Writing,
+    pub(crate) view_write: crate::open::viewcache::Writing,
     scene_shown: Option<i64>,
     /// Hide/isolate state the 3D scene was built with.
     scene_vis: crate::isolate::VisKey,
@@ -543,7 +543,11 @@ impl EditorApp {
         let first = crate::open::viewcache::first_scene(&mut ed, &mut e3.cache);
         let (scene, e3_ext) = (first.scene, first.targets);
         // the first 3D frame takes a cached scene as it is instead of composing it again
-        let opening = first.cached.then(|| (crate::open::viewcache::stamp(&ed), scene.clone(), e3_ext.clone()));
+        let parts = first.parts;
+        let opening = first.cached.then(|| {
+            let stamp = crate::open::viewcache::stamp(&ed);
+            crate::open::viewcache::Opening::new(stamp, scene.clone(), e3_ext.clone(), parts)
+        });
         e3.set_ext(e3_ext);
         if let Some(rs) = rs {
             install_renderer(rs, &scene);
@@ -554,7 +558,7 @@ impl EditorApp {
         let mut app = Self {
             keys2,
             opening,
-            _view_write: first.writing,
+            view_write: first.writing,
             seq: Default::default(),
             hint: None,
             handlers: Default::default(),
