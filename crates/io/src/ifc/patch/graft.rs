@@ -611,9 +611,18 @@ impl<'a> Tx<'a> {
                     out[3] = scale_numbers(v, kl);
                 }
             }
+            // a weight without a unit of its own is in the file's mass unit
+            "IFCQUANTITYWEIGHT" => {
+                let plain = a.get(2).is_some_and(|x| &x[..] == b"$");
+                if let (true, Some(v)) = (plain && u.mass != 1.0, a.get(3)) {
+                    out[3] = scale_numbers(v, 1.0 / u.mass);
+                }
+            }
             "IFCPROPERTYSINGLEVALUE" => {
                 if let Some(v) = a.get(2) {
-                    let k = measure_factor(v, u);
+                    // a mass that names its unit stays in it
+                    let named = a.get(3).is_some_and(|x| &x[..] != b"$") && v.starts_with(b"IFCMASSMEASURE");
+                    let k = if named { 1.0 } else { measure_factor(v, u) };
                     if k != 1.0 {
                         out[2] = scale_numbers(v, k);
                     }
@@ -688,6 +697,7 @@ fn measure_factor(v: &[u8], u: &Units) -> f64 {
         }
         "IFCAREAMEASURE" => 1.0 / u.area,
         "IFCVOLUMEMEASURE" => 1.0 / u.volume,
+        "IFCMASSMEASURE" => 1.0 / u.mass,
         "IFCPLANEANGLEMEASURE" | "IFCPOSITIVEPLANEANGLEMEASURE" => 1.0 / u.angle,
         _ => 1.0,
     }
@@ -1737,5 +1747,16 @@ END-ISO-10303-21;
         // both sides build the doubt text from one function
         let ex = export_with(2, "same");
         assert_eq!(ex.frame(10, "IfcWall g").unwrap_err(), repeated_set("IfcWall g"));
+    }
+}
+
+#[cfg(test)]
+mod mass_tests {
+    use super::*;
+
+    #[test]
+    fn a_grafted_mass_goes_into_the_mass_unit_of_the_file() {
+        let grams = Units { length: 1.0, angle: 1.0, area: 1.0, volume: 1.0, mass: 1e-3 };
+        assert_eq!(measure_factor(b"IFCMASSMEASURE(2.)", &grams), 1000.0);
     }
 }

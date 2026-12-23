@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Yamoq ishlatilmadi: tahrirni manba fayliga xavfsiz qo'llab bo'lmaydi. Fayl model asosida qayta yozildi.",
  "ifc_patch.reason.schema": "Manba faylining sxemasi bu tahrirni saqlay olmaydi; element manbadagidek qoladi",
  "ifc_patch.reason.prop": "Bu xususiyat tahriri manba faylida ifodalanmaydi; qiymat manbadagidek qoladi",
+ "ifc_patch.reason.mass": "Oldingi versiya bu fayldagi og‘irliklarni noto‘g‘ri birlikda o‘qigan, shuning uchun ular yozilmaydi: faylni qayta import qiling",
  "ifc_patch.reason.no_export": "Bu yangi elementning IFC da tasviri yo'q",
  "ifc_patch.reason.link": "Element faylda bor, lekin uning material yoki turiga havola yozilmaydi; yozilmagan deb ro'yxatga olingan",
  "ifc_patch.drop": "Tashlash",

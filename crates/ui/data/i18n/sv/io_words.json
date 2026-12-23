@@ -3,6 +3,7 @@
  "io.w.column_round": "Pelare Ø{d}",
  "io.w.door": "Dörr",
  "io.w.window": "Fönster",
+ "io.w.weights_unit": "Vikter kan vara i filens enhet: importera den igen",
  "io.w.room": "Rum",
  "io.w.xl_read_only": "Skrivskyddad: räknas om från modellen vid export; ändringar här tillämpas inte.",
  "io.w.est_no_rate": "ingen taxa",

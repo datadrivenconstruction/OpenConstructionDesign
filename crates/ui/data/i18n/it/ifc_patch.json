@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Patch non usata: una modifica non può essere applicata in sicurezza al file di origine. Il file è stato riscritto dal modello.",
  "ifc_patch.reason.schema": "Lo schema del file sorgente non può contenere questa modifica; l'elemento resta come nel sorgente",
  "ifc_patch.reason.prop": "Questa modifica di proprietà non può essere espressa nel file di origine; il valore resta come nell'origine",
+ "ifc_patch.reason.mass": "I pesi di questo file sono stati letti nell'unità sbagliata da una versione precedente e non vengono scritti: importare di nuovo il file",
  "ifc_patch.reason.no_export": "Questo nuovo elemento non ha una rappresentazione in IFC",
  "ifc_patch.reason.link": "L'elemento è nel file, ma il collegamento al suo materiale o tipo non viene scritto; è elencato come non scritto",
  "ifc_patch.drop": "Scarta",

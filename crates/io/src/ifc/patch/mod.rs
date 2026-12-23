@@ -48,6 +48,8 @@ pub const DOUBT_SHARED: &str = "ifc_patch.fallback.shared_part";
 
 pub const REASON_SCHEMA: &str = "ifc_patch.reason.schema";
 pub const REASON_PROP: &str = "ifc_patch.reason.prop";
+/// A weight of a source that an earlier build read without its unit.
+pub const REASON_MASS: &str = "ifc_patch.reason.mass";
 pub const REASON_EXPORT: &str = "ifc_patch.reason.no_export";
 pub const REASON_LINK: &str = "ifc_patch.reason.link";
 
@@ -948,7 +950,12 @@ pub fn patch_file(
         elements,
         ids_kept: o.edited,
         ids_new: o.added,
-        warnings: o.warnings.clone(),
+        warnings: o
+            .warnings
+            .iter()
+            .cloned()
+            .chain(crate::ifc::weights_unit_note(model, &crate::words::model_lang(model, "en")))
+            .collect(),
         element_guids: touched,
         all_guids: guids.iter().cloned().collect(),
         not_written: Vec::<NotExported>::new(),

@@ -30,7 +30,7 @@ pub use types::{type_drafts, TypeDraft};
 pub(crate) use types::{item_parts, item_parts_with};
 mod uparams;
 
-pub(in crate::ifc) use props::{units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
+pub(in crate::ifc) use props::{si_prefix, units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
 
 /// Prefix of the stair flight common set a stair keeps from its first flight.
 pub(in crate::ifc) const FLIGHT_SET: &str = "Pset_StairFlightCommon.";
@@ -709,6 +709,25 @@ impl Frame {
 }
 
 type Why = &'static str;
+
+/// Ends the reader version of a source whose weights and masses were read into kilograms.
+pub(in crate::ifc) const MASS_IN_KG: &str = "+kg";
+
+/// A line for an export and for the source panel: an IFC source read without the mass mark may
+/// have left the file's own numbers as kilograms.
+pub fn weights_unit_note(model: &Model, lang: &str) -> Option<String> {
+    let unmarked = model
+        .sources()
+        .ok()?
+        .iter()
+        .any(|s| s.format == "ifc" && !s.reader_version.ends_with(MASS_IN_KG));
+    let weighs = unmarked
+        && model
+            .sql()
+            .query_row("SELECT EXISTS(SELECT 1 FROM prop WHERE unit='kg')", [], |r| r.get(0))
+            .unwrap_or(false);
+    weighs.then(|| crate::words::text(lang, "io.w.weights_unit"))
+}
 
 /// Largest coordinate or length (metres) the importer accepts: anything beyond is a corrupt
 /// file, and sums or products of such values overflow to inf inside the exact predicates.

@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Patch neutilizat: o modificare nu poate fi aplicată în siguranță fișierului sursă. Fișierul a fost rescris din model.",
  "ifc_patch.reason.schema": "Schema fișierului sursă nu poate reține această modificare; elementul rămâne ca în sursă",
  "ifc_patch.reason.prop": "Această modificare de proprietate nu poate fi exprimată în fișierul sursă; valoarea rămâne ca în sursă",
+ "ifc_patch.reason.mass": "Greutățile din acest fișier au fost citite într-o unitate greșită de o versiune anterioară și nu sunt scrise: importați din nou fișierul",
  "ifc_patch.reason.no_export": "Acest element nou nu are reprezentare în IFC",
  "ifc_patch.reason.link": "Elementul este în fișier, dar o legătură către materialul sau tipul său nu se scrie; este listat ca nescris",
  "ifc_patch.drop": "Renunță",

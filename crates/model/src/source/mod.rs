@@ -828,6 +828,25 @@ fn link_of(db: &Connection, kind: &str, id: i64) -> Result<Option<(String, Strin
         .optional()?)
 }
 
+/// Property keys the last import wrote on a linked element; None without a record of one.
+pub(crate) fn imported_keys(
+    db: &Connection,
+    kind: &str,
+    id: i64,
+) -> Result<Option<std::collections::HashSet<String>>, Error> {
+    let Some((source, guid)) = link_of(db, kind, id)? else {
+        return Ok(None);
+    };
+    Ok(base_of(db, &source, &guid)?.filter(|b| b.kind == kind).map(|b| {
+        b.names()
+            .iter()
+            // a key added here is recorded as absent from the file
+            .filter(|n| b.get(n).is_some_and(|v| !v.same(&J::Null)))
+            .filter_map(|n| n.strip_prefix("p:").map(str::to_string))
+            .collect()
+    }))
+}
+
 fn base_of(db: &Connection, source: &str, guid: &str) -> Result<Option<Base>, Error> {
     load_base(db, &mut Shapes::new(), source, guid)
 }
