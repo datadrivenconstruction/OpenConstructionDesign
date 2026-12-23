@@ -3,7 +3,7 @@
 //! What a 3D view cuts away: a section box, possibly turned about Z, and one plane at any angle.
 //! The shader (`clipped` in common.wgsl), picking, box select, snaps and point clouds agree on it.
 
-use crate::Aabb;
+use crate::{camera::Ray, Aabb};
 use glam::Vec3;
 
 /// Tolerance of the cut near the origin, m: a point on a cut face is kept.
@@ -119,6 +119,22 @@ impl Clip {
 
     pub fn keeps(&self, p: Vec3) -> bool {
         self.half_spaces().all(|h| h.keeps(p))
+    }
+
+    /// Where a ray that starts in the part cut away enters the kept part.
+    pub fn entry(&self, r: &Ray) -> Option<f32> {
+        let (mut enter, mut leave) = (0f32, f32::INFINITY);
+        for h in self.half_spaces() {
+            let (gap, along) = (h.d - h.n.dot(r.origin), h.n.dot(r.dir));
+            if along < 0.0 {
+                enter = enter.max(gap / along);
+            } else if along > 0.0 {
+                leave = leave.min(gap / along);
+            } else if gap < 0.0 {
+                return None;
+            }
+        }
+        (enter > 0.0 && enter <= leave).then_some(enter)
     }
 
     /// False only when the box `a` lies wholly beyond one face of the cut.
@@ -239,6 +255,39 @@ mod tests {
         let b = c.box_bounds().unwrap();
         assert!((b.min - Vec3::new(1.0, -1.0, 0.0)).length() < 1e-5, "{b:?}");
         assert!((b.max - Vec3::new(3.0, 3.0, 1.0)).length() < 1e-5, "{b:?}");
+    }
+
+    #[test]
+    fn a_ray_enters_the_kept_part_through_a_box_a_turned_box_and_a_plane() {
+        let ray = |x: f32, dir: Vec3| Ray {
+            origin: Vec3::new(x, 0.0, 0.0),
+            dir,
+        };
+        let near = |got: Option<f32>, want: f32| {
+            assert!(
+                got.is_some_and(|t| (t - want).abs() < 1e-5),
+                "{got:?} {want}"
+            )
+        };
+        let bx = Some(Aabb {
+            min: Vec3::splat(-1.0),
+            max: Vec3::splat(1.0),
+        });
+        let mut c = Clip::from(bx);
+        near(c.entry(&ray(-5.0, Vec3::X)), 4.0);
+        assert_eq!(c.entry(&ray(0.0, Vec3::X)), None, "starts inside");
+        assert_eq!(c.entry(&ray(-5.0, Vec3::Y)), None, "passes by");
+        assert_eq!(c.entry(&ray(-5.0, Vec3::NEG_X)), None, "looks away");
+        c.turn = std::f32::consts::FRAC_PI_4;
+        near(c.entry(&ray(-5.0, Vec3::X)), 5.0 - 2f32.sqrt());
+        // kept: x + z >= 0
+        c = Clip {
+            plane: HalfSpace::through(Vec3::ZERO, Vec3::new(-1.0, 0.0, -1.0)),
+            ..Clip::default()
+        };
+        near(c.entry(&ray(-5.0, Vec3::X)), 5.0);
+        assert_eq!(c.entry(&ray(5.0, Vec3::NEG_X)), None);
+        assert_eq!(Clip::default().entry(&ray(0.0, Vec3::X)), None);
     }
 
     #[test]
