@@ -503,7 +503,7 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
         if ts0 - s0 > d || s1 - ts1 > d {
             continue;
         }
-        let room = (s0.rem_euclid(per) - a0.0).min(a1.1 - s1.rem_euclid(per));
+        let room = grain((s0.rem_euclid(per) - a0.0).min(a1.1 - s1.rem_euclid(per)));
         if best.as_ref().is_some_and(|b| key_sag == b.0 .0 && room < b.0 .1) {
             continue;
         }
