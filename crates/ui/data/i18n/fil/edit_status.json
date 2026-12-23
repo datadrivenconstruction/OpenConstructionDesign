@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "Pader {id}: cut: {e}",
  "edit_status.diag.cut_empty": "Pader {id}: nag-iwan ng walang laman na katawan ang cut, ipinakita nang walang cut",
  "edit_status.diag.piece": "Pader {id}: layer {l}, piyesa {k}: {e}",
- "edit_status.diag.filler": "Pampuno sa joint: {e}"
+ "edit_status.diag.filler": "Pampuno sa joint: {e}",
+ "edit_status.corner.pinned": "Naka-pin ang pader #{id}: nanatili ito at bukas ang kanto",
+ "edit_status.corner.join_off": "Hindi puwedeng magdugtong dito ang pader #{id}: nanatili ito at bukas ang kanto",
+ "edit_status.corner.no_room": "Mapuputol ng pader #{id} ang nakakabit na elemento o mawawala ito: nanatili ito at bukas ang kanto"
 }

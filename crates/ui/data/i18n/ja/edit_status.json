@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "壁 {id}: 切断: {e}",
  "edit_status.diag.cut_empty": "壁 {id}: 切断後に本体が空になったため、切断なしで表示しています",
  "edit_status.diag.piece": "壁 {id}: レイヤー {l}、ピース {k}: {e}",
- "edit_status.diag.filler": "接合フィラー: {e}"
+ "edit_status.diag.filler": "接合フィラー: {e}",
+ "edit_status.corner.pinned": "壁 #{id} はピン留めされています: 元の位置のままで、角が開いています",
+ "edit_status.corner.join_off": "壁 #{id} はここで結合できません: 元の位置のままで、角が開いています",
+ "edit_status.corner.no_room": "壁 #{id} は取り付けた要素を分断するか消えてしまいます: 元の位置のままで、角が開いています"
 }
