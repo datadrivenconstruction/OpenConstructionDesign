@@ -96,6 +96,10 @@ pub fn running(slot: &Slot) -> Option<(String, Duration, String)> {
 
 /// A tool call starts on the worker: the reporter it may count into.
 pub fn begin(slot: &Slot, tool: &str) -> Arc<Progress> {
+    if tool == "connect_members" {
+        ddc_model::perf::enable(true);
+        let _ = ddc_model::perf::take();
+    }
     let p = Progress::new();
     p.phase("job.stage.ai_tool", 0.0, 1.0);
     p.set_detail(tool);
@@ -197,6 +201,10 @@ pub fn end_as(slot: &Slot, refused: bool) {
             if tool == "connect_members" {
                 let line = format!("PROBE connect_members {} ms, refused {refused}\n", took.as_millis());
                 let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
+                for x in ddc_model::perf::take() {
+                    let line = format!("PROBE phase {} {:.0} ms x{}\n", x.name, x.ms, x.calls);
+                    let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
+                }
             }
             let e = t.tools.entry(tool).or_default();
             e.calls += 1;
