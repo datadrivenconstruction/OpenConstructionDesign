@@ -251,6 +251,7 @@ fn cube(at: [f64; 3]) -> load::Elem {
         kind: "mesh",
         id: 0,
         guid: String::new(),
+        domain: "",
         role: Role::Building,
         body: Body {
             pos,

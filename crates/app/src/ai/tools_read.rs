@@ -398,7 +398,7 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "room" => json!({"create": ["point [x,y] inside the room", "name", "number", "height", "kind (office, living, corridor, stair, wc, technical, ...)", level], "edit": ["name", "mark", "height"]}),
         "column" => json!({"create": ["at [x,y]", "type member_type ref or name (a catalogue section such as HEB 300 is added; none: sized for the height)", level, "top_level (with no top_offset either: the level above)", "base_offset", "top_offset", "rotation in degrees, counter-clockwise", "structural", "top_at [x,y] top point of a slanted (V, raked) column"], "edit": ["parameters, type (name or id), own fields: level, top_level, base_offset, top_offset, x, y, rotation in degrees, top_at"]}),
         "beam" => json!({"create": ["a [x,y,z]", "b [x,y,z] (an end within 0.3 m of a column, beam or wall top lands on it; a beam already there is not placed twice)", "type member_type ref or name (a catalogue section such as IPE 300 is added; none: sized for the span)", level], "edit": ["parameters, type (name or id), own fields: level, top_level (level the end b hangs from, or none; z_end is then measured from it), a, b, z_start, z_end, rotation in degrees, start_ext, end_ext, yjust side_a|center|side_b, zjust bottom|center|top, bulge, join_start, join_end"]}),
-        "comp" => json!({"create": ["type comp_type ref or name (list_types shows both; a name two families share needs the ref)", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters (project and family parameters by name: elem_describe comp:ID lists them, a bare number in a length is in the tool units), replace_type, own fields: level, at, rotation in degrees, mirror"]}),
+        "comp" => json!({"create": ["type comp_type ref or name (list_types shows both; a name two families share needs the ref)", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters (project and family parameters by name: elem_describe comp:ID lists them, a JSON number in a length is metres, a text takes the tool units), replace_type, own fields: level, at, rotation in degrees, mirror"]}),
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, type (name or id), own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", "vault {a, b, profile [[u,z],...], depth, arcs}: the profile stands over a->b (u from a) and is swept depth m to the left of a->b; barrel: a->b across the span, profile [[0,0],[span,0]], arcs [-2*rise/span]", level], "edit": ["parameters, type (name or id), own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level", "form gable, hip, shed, mansard or gambrel: the roof form tools' slopes (30 deg; mansard 70 and 25 deg, gambrel 60 and 25 deg), numbers may follow (hip 35; mansard 70 25 1.5: slope, upper slope, break height m), then slope or slopes in degrees change them", "walls: wall <id>, ... whose tops follow the roof underside in one step, or none", "edges [[fascia or gutter, profile, height shift m, rakes yes or no, shift out m, shift up m], [soffit, drop m, thickness m], [skylight, x, y, width m, length m, curb m],...] sets the whole list, one left out is deleted"]}),
         "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, base_offset, top_offset, width, thickness, landing, max_riser, tread, stringer_w, stringer_h, stair_shape straight|l|u, stair_turn left|right (l and u only)"]}),
@@ -2007,7 +2007,7 @@ fn requirements_report(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
 
 /// The words models use for clash groups: the create names (`floor`, `cable_tray`), plurals,
 /// and `mep` for every run category.
-fn clash_cats(words: Vec<String>) -> Vec<String> {
+pub(super) fn clash_cats(words: Vec<String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for w in words {
         let w = w.trim().to_ascii_lowercase();
@@ -2035,7 +2035,7 @@ fn clash_cats(words: Vec<String>) -> Vec<String> {
     out
 }
 
-fn clash_side(a: &J) -> Result<ClashSide, String> {
+pub(super) fn clash_side(a: &J) -> Result<ClashSide, String> {
     // the model category of floors is slab
     let cats = clash_cats(str_list(&a["cats"]));
     if let Some(bad) = cats.iter().find(|x| !CLASH_CATS.contains(&x.as_str())) {
@@ -2070,7 +2070,7 @@ fn clash_side(a: &J) -> Result<ClashSide, String> {
 
 /// The references of a side as the check names them. One that is not in the model or not in the
 /// side's categories would select nothing and read as "no clashes".
-fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, String> {
+pub(super) fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, String> {
     for k in side.only.iter_mut().flatten() {
         let said = fmt::text(&el_text(k));
         let cat = match k.0.trim().to_ascii_lowercase().as_str() {
@@ -2095,6 +2095,9 @@ fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, St
 }
 
 fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if super::coord_tool::wanted(a) {
+        return super::coord_tool::clash(c, a, cx);
+    }
     let params = ClashParams {
         a: clash_refs(&c.ed.model, clash_side(&a["a"])?)?,
         b: clash_refs(&c.ed.model, clash_side(&a["b"])?)?,

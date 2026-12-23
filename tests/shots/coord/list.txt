@@ -1,0 +1,6 @@
+# Coordination checks window on the first clash of three models.
+size 1600x1000
+coord-demo list
+fit
+frames 30
+shot coord_list.png

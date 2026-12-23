@@ -88,6 +88,8 @@ fn allowed() -> Vec<(String, String)> {
 }
 
 const REPO: &str = "https://github.com/buildingSMART/IDS.git";
+/// Pinned: later commits of that repository no longer hold the folder.
+const REV: &str = "870f9c4e6e8f414e737b4d84ca1aa9b46fc6c8f3";
 const SUB: &str = "Documentation/ImplementersDocumentation/TestCases";
 
 /// The test case folder: named by `IDS_TESTCASES`, or on a CI runner fetched from the
@@ -107,13 +109,17 @@ fn cases_dir() -> Option<PathBuf> {
         c.output().is_ok_and(|o| o.status.success())
     };
     let root_s = root.to_string_lossy().into_owned();
-    if !git(&["clone", "-q", "--depth", "1", "--filter=blob:none", "--sparse", REPO, &root_s], None)
-        || !git(&["sparse-checkout", "set", SUB], Some(&root))
-    {
+    let steps: [&[&str]; 4] = [
+        &["remote", "add", "origin", REPO],
+        &["sparse-checkout", "set", SUB],
+        &["fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", REV],
+        &["checkout", "-q", "FETCH_HEAD"],
+    ];
+    if !git(&["init", "-q", &root_s], None) || !steps.iter().all(|a| git(a, Some(&root))) {
         panic!("IDSCASES unavailable: the test cases could not be fetched");
     }
     if let Ok(l) = std::fs::read_to_string(root.join("LICENSE")) {
-        eprintln!("IDSCASES source {REPO}: {}", l.lines().filter(|x| !x.trim().is_empty()).take(3).collect::<Vec<_>>().join(" "));
+        eprintln!("IDSCASES source {REPO} {REV}: {}", l.lines().filter(|x| !x.trim().is_empty()).take(3).collect::<Vec<_>>().join(" "));
     }
     Some(root.join(SUB))
 }

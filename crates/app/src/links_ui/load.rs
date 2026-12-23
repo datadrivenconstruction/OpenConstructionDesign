@@ -28,6 +28,8 @@ pub struct Elem {
     pub kind: &'static str,
     pub id: i64,
     pub guid: String,
+    /// `mep_run.domain` of a run, else empty.
+    pub domain: &'static str,
     pub role: Role,
     pub body: Body,
 }
@@ -266,6 +268,18 @@ fn guids(m: &Model) -> HashMap<(String, i64), String> {
 }
 
 /// Imported bodies and components that are not the building itself.
+/// Domain of every network run, by id.
+pub(super) fn domains(m: &Model) -> Result<HashMap<i64, &'static str>, ddc_model::Error> {
+    let mut st = m.sql().prepare("SELECT id, domain FROM mep_run")?;
+    let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))?;
+    let mut out = HashMap::new();
+    for r in rows {
+        let (id, d) = r?;
+        out.insert(id, ddc_geom::mep::Domain::parse(&d).map_or("", |d| d.name()));
+    }
+    Ok(out)
+}
+
 fn roles(m: &Model) -> Result<HashMap<(&'static str, i64), Role>, ddc_model::Error> {
     let mut out = HashMap::new();
     let mut st = m.sql().prepare("SELECT id, category FROM mesh")?;
@@ -313,6 +327,7 @@ fn derive_all(model: Model, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Res
     let walls = link_walls(&model)?;
     let ids = guids(&model);
     let roles = roles(&model)?;
+    let domains = domains(&model)?;
     let mut le = Editor::new_in_memory()?;
     le.model = model;
     let mut elems: Vec<Elem> = vec![];
@@ -329,6 +344,7 @@ fn derive_all(model: Model, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Res
             kind: it.kind,
             id,
             guid: ids.get(&(it.kind.to_string(), id)).cloned().unwrap_or_default(),
+            domain: domains.get(&id).copied().filter(|_| it.kind == "mep_run").unwrap_or(""),
             role: match it.kind {
                 "mep_run" => Role::Service,
                 k => roles.get(&(k, id)).copied().unwrap_or(Role::Building),

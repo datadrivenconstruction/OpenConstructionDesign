@@ -39,8 +39,13 @@ jobs:
           echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
       - name: fetch the test cases
         run: |
-          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/buildingSMART/IDS.git "$RUNNER_TEMP/ids-src"
-          git -C "$RUNNER_TEMP/ids-src" sparse-checkout set Documentation/ImplementersDocumentation/TestCases
+          # the commit of REV in crates/io/src/ids/conformance.rs
+          git init -q "$RUNNER_TEMP/ids-src"
+          cd "$RUNNER_TEMP/ids-src"
+          git remote add origin https://github.com/buildingSMART/IDS.git
+          git sparse-checkout set Documentation/ImplementersDocumentation/TestCases
+          git fetch -q --depth 1 --filter=blob:none origin 870f9c4e6e8f414e737b4d84ca1aa9b46fc6c8f3
+          git checkout -q FETCH_HEAD
           echo "IDS_TESTCASES=$RUNNER_TEMP/ids-src/Documentation/ImplementersDocumentation/TestCases" >> "$GITHUB_ENV"
           echo "IDS_LEDGER=$RUNNER_TEMP/ids-ledger.jsonl" >> "$GITHUB_ENV"
           echo "cases source: buildingSMART/IDS $(git -C "$RUNNER_TEMP/ids-src" rev-parse --short HEAD), $(head -n 3 "$RUNNER_TEMP/ids-src/LICENSE" | tr '\n' ' ')" | tee -a "$GITHUB_STEP_SUMMARY"

@@ -29,6 +29,7 @@ pub mod bench;
 mod bodies;
 pub mod cache;
 mod clash;
+pub mod coord;
 mod derive;
 pub mod load;
 pub mod source;
@@ -135,6 +136,8 @@ pub struct State {
     cache_dir: Option<PathBuf>,
     /// Links whose source hash is recomputed on the next load.
     rehash: HashSet<i64>,
+    /// The coordination checks window.
+    pub coord: coord::window::Win,
 }
 
 impl State {
@@ -228,6 +231,8 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         }
     }
     sync(&mut st, a, ctx);
+    let cache = st.cache_dir.clone();
+    coord::window::frame(a, &mut st.coord, cache, ctx);
     watch::tick(&mut st.watch, &st.list, a, ctx);
     a.links = st;
     if std::mem::take(&mut a.links.arrived) {
@@ -862,6 +867,9 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                         });
                     });
                     st.edit.insert(l.id, (l.xf, draft));
+                }
+                if kit::secondary_button(ui, t("links.coord.title")).clicked() {
+                    st.coord.open = true;
                 }
                 if let Some((lid, found)) = &st.clash {
                     ui.separator();

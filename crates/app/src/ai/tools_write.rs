@@ -248,6 +248,66 @@ fn assign_of(
     Ok(query::Assign { key: k, val })
 }
 
+/// Family lengths of the components a set reaches. A JSON number for one is metres, as for
+/// every other length, whatever the parameter is called; the answer says each value with its unit.
+fn family_lengths(
+    c: &Core,
+    target: &Targets,
+    defs: &[ddc_model::ParamDef],
+    set_arg: &serde_json::Map<String, J>,
+    set: &mut [query::Assign],
+) -> serde_json::Map<String, J> {
+    let m = &c.ed.model;
+    let mut fids: Vec<i64> = vec![];
+    // refs name their components; a filter, a set or a component still in the plan may be any
+    let mut any = !matches!(target, Targets::Refs(_));
+    if let Targets::Refs(list) = target {
+        for r in list.iter().filter(|r| r.cat == "comp") {
+            match r.id {
+                plan::IdOrNew::Id(id) => fids.extend(crate::fam_params_ui::family_of(m, id)),
+                plan::IdOrNew::New(_) => any = true,
+            }
+        }
+    }
+    if any {
+        fids = m.families().map(|f| f.into_iter().map(|f| f.0).collect()).unwrap_or_default();
+    }
+    let families: Vec<_> = fids.iter().filter_map(|id| m.family(*id).ok()).collect();
+    let mut said = serde_json::Map::new();
+    for ((key, v), a) in set_arg.iter().zip(set.iter_mut()) {
+        if plan::find_param(defs, key).is_some() {
+            continue;
+        }
+        let name = a.key.trim().to_lowercase();
+        let kinds: Vec<bool> = families
+            .iter()
+            .filter_map(|f| {
+                let p = f.params.iter().find(|p| p.name.to_lowercase() == name || f.label(&p.name).to_lowercase() == name);
+                p.or_else(|| f.params.iter().find(|p| query::canon(&p.name) == name))
+                    .map(|p| p.kind == ddc_geom::component::Kind::Length)
+            })
+            .collect();
+        // a name that is a length in one family and a count in another is left as written
+        if kinds.is_empty() || !kinds.iter().all(|k| *k) {
+            continue;
+        }
+        if let (J::Number(n), query::Val::Lit(_)) = (v, &a.val) {
+            if let Some(x) = n.as_f64() {
+                a.val = query::Val::Metres(x);
+            }
+        }
+        let metres = match &a.val {
+            query::Val::Metres(x) => Some(x.to_string()),
+            query::Val::Lit(t) => query::tool_metres("width", t, c.ed.tool.units),
+            _ => None,
+        };
+        if let Some(x) = metres {
+            said.insert(fmt::text(key), J::from(format!("{x} m")));
+        }
+    }
+    said
+}
+
 /// The tool result of a plan item.
 pub(super) struct Added {
     pub(super) id: u32,
@@ -390,6 +450,7 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         Targets::Refs(l) => l.clone(),
         _ => vec![],
     };
+    let lengths = family_lengths(c, &target, &defs, set_arg, &mut set);
     let own: serde_json::Map<String, J> = set_arg
         .iter()
         .filter(|(k, _)| plan::find_param(&defs, k).is_none())
@@ -417,6 +478,9 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let mut done = reply(c, &out);
     if let Some(r) = super::achieved::check_set(&c.ed.model, &elems, &own, ask(c)) {
         done.reply.text = super::achieved::flag(&done.reply.text, &r);
+    }
+    if let Some(body) = done.reply.text.strip_suffix('}').filter(|_| !lengths.is_empty()) {
+        done.reply.text = format!("{body},\"lengths\":{}}}", J::Object(lengths));
     }
     Ok(done)
 }
@@ -1853,6 +1917,10 @@ fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         .and_then(|d| ddc_geom::component::define::define(&d).ok())
         .map(|a| a.notes)
         .unwrap_or_default();
+    // a placed family keeps building with the radius that fits; a new one is written right
+    if let Some(w) = warnings.iter().find(|w| w.contains(ddc_geom::component::BEND_UNFIT)) {
+        return Err(CmdError::wire(ErrorCode::InvalidArgs, w.clone()));
+    }
     let same = |i: &super::plan::PlanItem| {
         matches!(&i.op, PlanOp::DefineFamily { def: d } if d["name"] == def["name"]) && i.checked && i.actor == cx.actor
     };
