@@ -35,5 +35,7 @@
  "wstyle.way": "Forma de trabajo",
  "wstyle.way.desc": "Cambiar entre trabajar con IA, BIM a mano, 3D sencillo y dibujo 2D. Su proyecto no cambia.",
  "wstyle.chat": "Asistente",
- "wstyle.chat.desc": "Abrir el asistente de IA al lado"
+ "wstyle.chat.desc": "Abrir el asistente de IA al lado",
+ "cmd.ui.style.own": "Mi configuración",
+ "cmd.ui.style.own.desc": "Restaurar los paneles y el ratón que tenía antes de elegir una forma de trabajo"
 }

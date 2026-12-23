@@ -35,5 +35,7 @@
  "wstyle.way": "作業方法",
  "wstyle.way.desc": "AI、手作業の BIM、シンプル 3D、2D 作図を切り替えます。プロジェクトはそのままです。",
  "wstyle.chat": "アシスタント",
- "wstyle.chat.desc": "AI アシスタントを横に開きます"
+ "wstyle.chat.desc": "AI アシスタントを横に開きます",
+ "cmd.ui.style.own": "自分の設定",
+ "cmd.ui.style.own.desc": "作業方法を選ぶ前のパネルとマウスの設定に戻します"
 }

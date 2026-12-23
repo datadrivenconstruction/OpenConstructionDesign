@@ -618,6 +618,8 @@ struct View {
     /// The switch of the way of working is on the bar: after the first start, or for a person who had the program before.
     way_on: bool,
     way: Option<super::work_style::Style>,
+    /// A setup of their own is kept to go back to.
+    way_own: bool,
     chat_btn: bool,
     level: String,
     /// The option bar shows the level combo now, so the bar does not repeat it.
@@ -770,6 +772,7 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
         level_id: ed.level,
         way_on: a.work_style().is_some() || a.prefs.onboarded,
         way: a.work_style(),
+        way_own: a.prefs.work_saved.contains_key(super::work_style::OWN),
         chat_btn: (a.work_style().is_some() || a.prefs.onboarded) && !a.prefs.ai_panel_open && a_status.is_none(),
         level: ed.level_name(),
         levels,
@@ -1888,6 +1891,13 @@ impl Painter<'_> {
                 let r = r.on_hover_text(c.t(&format!("cmd.{}.desc", s.command())));
                 if r.clicked() {
                     pick = Some(s.command());
+                }
+            }
+            if v.way_own {
+                let own = c.t("cmd.ui.style.own");
+                let r = menu_row(ui, th, icons, None, &own, Trail::None, v.way.is_none());
+                if r.on_hover_text(c.t("cmd.ui.style.own.desc")).clicked() {
+                    pick = Some("ui.style.own");
                 }
             }
             ui.separator();

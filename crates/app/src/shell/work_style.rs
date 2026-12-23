@@ -6,7 +6,7 @@
 //! brings the bundle back. Nothing floats over the canvas in any style.
 use super::fold::RibbonMode;
 use super::mode_layout::{Layout, WorkMode};
-use super::onboard::{focus_card, sparkle, tab_order, text_wrap, Focus};
+use super::onboard::{focus_card, focus_list, sparkle, tab_order, text_wrap, Focus};
 use super::ui_mode::UiMode;
 use super::EditorApp;
 use crate::nav_scheme::{self, Scheme};
@@ -90,7 +90,7 @@ impl Style {
             }
             Style::Draft2d => (Scheme::Pro, false, false),
         };
-        Bundle { layout: l, nav, tips, chat }
+        Bundle { layout: l, nav, tips, chat, shell: None }
     }
 }
 
@@ -103,17 +103,23 @@ pub struct Bundle {
     pub tips: bool,
     /// The assistant is docked at the side (else closed, one button away).
     pub chat: bool,
+    /// Kept of the person's own setup only: the shape of the window and the ribbon's tab order.
+    pub shell: Option<(UiMode, String)>,
 }
 
 impl Bundle {
     pub fn text(&self) -> String {
-        json!({
+        let mut v = json!({
             "layout": self.layout.to_json(),
             "nav": self.nav.key(),
             "tips": self.tips,
             "chat": self.chat,
-        })
-        .to_string()
+        });
+        if let Some((mode, focus)) = &self.shell {
+            v["mode"] = json!(mode.key());
+            v["focus"] = json!(focus);
+        }
+        v.to_string()
     }
 
     pub fn parse(t: &str) -> Option<Bundle> {
@@ -123,6 +129,7 @@ impl Bundle {
             nav: Scheme::parse(v.get("nav")?.as_str()?)?,
             tips: v.get("tips")?.as_bool()?,
             chat: v.get("chat")?.as_bool()?,
+            shell: v.get("mode").and_then(|m| Some((UiMode::parse(m.as_str()?)?, v.get("focus")?.as_str()?.to_string()))),
         })
     }
 }
@@ -155,6 +162,7 @@ impl EditorApp {
             nav: nav_scheme::current(),
             tips: self.prefs.hint_card,
             chat: self.prefs.ai_panel_open,
+            shell: Some((UiMode::of(&self.prefs), self.prefs.focus.clone())),
         }
     }
 
@@ -167,7 +175,8 @@ impl EditorApp {
             return;
         }
         let left = cur.map_or(OWN, Style::key);
-        if cur != Some(s) && (cur.is_some() || !self.prefs.work_saved.contains_key(OWN)) {
+        // a person on their first start has no setup of their own yet
+        if cur != Some(s) && (cur.is_some() || self.prefs.onboarded) {
             let t = self.style_now().text();
             self.prefs.work_saved.insert(left.to_string(), t);
         }
@@ -181,11 +190,24 @@ impl EditorApp {
             .and_then(|t| Bundle::parse(t))
             .unwrap_or_else(|| s.bundle());
         self.prefs.work_style = s.key().into();
-        self.apply_bundle(s, &b);
+        self.apply_bundle(Some(s), &b);
         self.prefs.save();
     }
 
-    fn apply_bundle(&mut self, s: Style, b: &Bundle) {
+    /// Back to the setup the person had before choosing a way of working; the state of the style
+    /// left is kept. Nothing happens without such a setup or while it is in force.
+    pub fn restore_own_setup(&mut self) {
+        let Some(left) = self.work_style() else { return };
+        let Some(b) = self.prefs.work_saved.get(OWN).and_then(|t| Bundle::parse(t)) else { return };
+        let t = self.style_now().text();
+        self.prefs.work_saved.insert(left.key().to_string(), t);
+        self.prefs.work_style.clear();
+        self.apply_bundle(None, &b);
+        self.prefs.save();
+    }
+
+    /// `s` is None for the person's own setup.
+    fn apply_bundle(&mut self, s: Option<Style>, b: &Bundle) {
         for m in WorkMode::ALL {
             self.prefs.mode_layouts.modes.insert(m, b.layout.clone());
         }
@@ -195,7 +217,7 @@ impl EditorApp {
         // the panels pick their sizes up again on the next frame
         self.chrome.settings.apply_layout = Some(b.layout.clone());
         self.chrome.work_mode = Some(super::mode_layout::current(self));
-        self.set_ui_mode(UiMode::Ribbon);
+        self.set_ui_mode(b.shell.as_ref().filter(|_| s.is_none()).map_or(UiMode::Ribbon, |x| x.0));
         self.prefs.nav_scheme = b.nav;
         nav_scheme::choose(b.nav);
         self.prefs.hint_card = b.tips;
@@ -205,11 +227,15 @@ impl EditorApp {
             (true, false) => ChatDock::Right,
             (true, true) => ChatDock::Left,
         });
-        let f = s.focus();
-        self.prefs.focus = f.key().into();
-        self.sh.ribbon.tab_order = tab_order(&[f]);
+        let focus = match s {
+            Some(s) => s.focus().key().to_string(),
+            None => b.shell.as_ref().map_or_else(String::new, |x| x.1.clone()),
+        };
+        let f = focus_list(&focus);
+        self.prefs.focus = focus;
+        self.sh.ribbon.tab_order = tab_order(&f);
         let known = self.sh.reg.tabs();
-        self.sh.ribbon.set_tab(f.start_tab(), &known);
+        self.sh.ribbon.set_tab(f.first().map_or("arch", |f| f.start_tab()), &known);
     }
 
     /// The view a style opens a fresh project in.
@@ -226,13 +252,14 @@ impl EditorApp {
     }
 }
 
-pub const COMMANDS: &[&str] = &["ui.style.ai", "ui.style.bim", "ui.style.simple3d", "ui.style.draft2d", "ui.style.reset"];
+pub const COMMANDS: &[&str] = &["ui.style.ai", "ui.style.bim", "ui.style.simple3d", "ui.style.draft2d", "ui.style.own", "ui.style.reset"];
 
 pub fn register(app: &mut EditorApp) {
     app.register_command("ui.style.ai", |a| a.set_work_style(Style::Ai, false));
     app.register_command("ui.style.bim", |a| a.set_work_style(Style::Bim, false));
     app.register_command("ui.style.simple3d", |a| a.set_work_style(Style::Simple3d, false));
     app.register_command("ui.style.draft2d", |a| a.set_work_style(Style::Draft2d, false));
+    app.register_command("ui.style.own", |a| a.restore_own_setup());
     app.register_command("ui.style.reset", |a| {
         let s = a.work_style().unwrap_or(Style::DEFAULT);
         a.set_work_style(s, true);

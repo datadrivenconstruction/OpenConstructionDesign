@@ -35,5 +35,7 @@
  "wstyle.way": "Way of working",
  "wstyle.way.desc": "Switch between working with AI, BIM by hand, simple 3D and 2D drafting. Your project stays as it is.",
  "wstyle.chat": "Assistant",
- "wstyle.chat.desc": "Open the AI assistant at the side"
+ "wstyle.chat.desc": "Open the AI assistant at the side",
+ "cmd.ui.style.own": "My setup",
+ "cmd.ui.style.own.desc": "Restore the panels and mouse you had before choosing a way of working"
 }

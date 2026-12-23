@@ -35,5 +35,7 @@
  "wstyle.way": "Arbeitsweise",
  "wstyle.way.desc": "Wechseln zwischen Arbeit mit KI, BIM von Hand, einfachem 3D und 2D-Zeichnen. Ihr Projekt bleibt unverändert.",
  "wstyle.chat": "Assistent",
- "wstyle.chat.desc": "Den KI-Assistenten an der Seite öffnen"
+ "wstyle.chat.desc": "Den KI-Assistenten an der Seite öffnen",
+ "cmd.ui.style.own": "Meine Einrichtung",
+ "cmd.ui.style.own.desc": "Paneele und Maus wie vor der Wahl einer Arbeitsweise wiederherstellen"
 }

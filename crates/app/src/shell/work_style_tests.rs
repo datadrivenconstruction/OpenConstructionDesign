@@ -360,3 +360,40 @@ fn a_closed_assistant_has_a_visible_button_in_the_three_other_styles() {
         assert!(w.a.prefs.ai_panel_open, "{s:?}: one click opens it");
     }
 }
+
+#[test]
+fn my_setup_comes_back_and_each_way_keeps_its_changes() {
+    let mut w = Win::new("own", (1024.0, 700.0), Lang::En);
+    w.a.chrome.onboard.open = false;
+    w.a.chrome.onboard.style_first = false;
+    w.a.prefs.onboarded = true;
+    // a setup of their own: no project tree, the narrow rail
+    w.a.prefs.browser_open = false;
+    w.a.prefs.ui_mode = "rail".into();
+    w.idle();
+    let mine = w.a.style_now();
+    assert!(w.a.run("ui.style.ai"));
+    w.idle();
+    assert!(w.a.prefs.ai_panel_open && w.a.prefs.ui_mode == "ribbon");
+    assert!(w.a.run("ui.style.own"));
+    w.idle();
+    assert!(w.a.work_style().is_none());
+    assert_eq!(shape(&w.a.style_now()), shape(&mine));
+    assert_eq!(w.a.prefs.ui_mode, "rail");
+    // a change made in it is still there after a round through another way
+    w.a.prefs.props_open = false;
+    assert!(w.a.run("ui.style.bim"));
+    w.idle();
+    assert!(w.a.run("ui.style.own"));
+    w.idle();
+    assert!(!w.a.prefs.props_open && !w.a.prefs.browser_open);
+    let back = Prefs::parse(&w.a.prefs.text());
+    assert!(back.work_style.is_empty() && back.work_saved.contains_key("own"));
+}
+
+#[test]
+fn a_first_start_keeps_no_setup_of_its_own() {
+    let mut w = Win::new("none", (1024.0, 700.0), Lang::En);
+    w.press("wstyle.bim");
+    assert!(!w.a.prefs.work_saved.contains_key("own"));
+}

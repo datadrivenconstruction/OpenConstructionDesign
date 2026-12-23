@@ -524,6 +524,15 @@
   "stage": "M1"
  },
  {
+  "id": "ui.style.own",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [],
+  "stage": "M1"
+ },
+ {
   "id": "ui.style.reset",
   "icon": "",
   "mnemonic": null,

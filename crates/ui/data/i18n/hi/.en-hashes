@@ -474,6 +474,8 @@
 "cmd.ui.icons.monoline.desc": "f3d19460",
 "cmd.ui.icons.ribbon": "3a1ee2af",
 "cmd.ui.icons.ribbon.desc": "f3d19460",
+"cmd.ui.style.own": "05b2dfd4",
+"cmd.ui.style.own.desc": "a85e3f13",
 "cmd_buttons.layout.same": "d15e73c0",
 "cmd_buttons.level.above_none": "1a4e0ed9",
 "cmd_buttons.level.below_none": "ed2b640e",
