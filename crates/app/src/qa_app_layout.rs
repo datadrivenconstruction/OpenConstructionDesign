@@ -637,10 +637,16 @@ fn qa_rtl_3d_hint_is_shaped_and_clears_the_section_box() {
         for _ in 0..4 {
             p = step(&mut app, &ctx, &mut th, screen, vec![]);
         }
-        if !p.text.contains(&want) {
+        // wrapped right-to-left lines read from the bottom of the string up
+        let whole = |t: &String| t.split('\n').rev().collect::<Vec<_>>().join(" ") == want;
+        if !p.text.iter().any(whole) {
             bad.push(format!("{screen:?}: hint not drawn as {want:?}"));
         }
         let get = |k: &str| ctx.data(|d| d.get_temp::<Option<egui::Rect>>(egui::Id::new(k))).flatten();
+        let view = app.chrome.fold.canvas.expect("the view area was drawn");
+        if let Some(h) = get("layout.v3d_hint").filter(|h| !view.expand(0.5).contains_rect(*h)) {
+            bad.push(format!("{screen:?}: hint {h:?} leaves the view {view:?}"));
+        }
         match (get("layout.v3d_hint"), get("layout.v3d_box")) {
             (Some(h), Some(b)) if h.intersects(b) => bad.push(format!("{screen:?}: hint {h:?} over box {b:?}")),
             (Some(_), Some(_)) => {}
