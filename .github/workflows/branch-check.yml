@@ -318,6 +318,13 @@ jobs:
           app_built=
           # set only when asked: the tests re-pin when the variable exists, whatever its value
           if [ "${{ inputs.bless }}" = true ] && [ "$SIDE" = with ]; then export DDC_GOLDEN_UPDATE=1 DDC_BENCH_UPDATE=1 DDC_BLESS_SCHEMA=1; fi
+          # probe: five glass tests of ddc-render, each in its own process, then together
+          five="headless::tests::crossing_glass_panes_look_the_same_in_either_draw_order headless::tests::edges_tests::frame_with_edges_costs_a_bounded_ratio headless::tests::glass_targets_belong_to_their_view_and_only_where_used headless::tests::hundreds_of_near_glass_panes_do_not_vanish headless::tests::the_nearer_glass_pane_rules_the_colour_at_room_distances"
+          for t in $five; do
+            rc=0; cargo test --locked -p ddc-render --lib -- "$t" --exact --nocapture --test-threads=1 >> check.log 2>&1 || rc=$?; echo "[alone $t] exit $rc" >> check.log
+          done
+          rc=0; cargo test --locked -p ddc-render --lib -- $five --exact --nocapture >> check.log 2>&1 || rc=$?; echo "[together] exit $rc" >> check.log
+          pkgs=
           for p in $pkgs; do
             case $p in
               ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;

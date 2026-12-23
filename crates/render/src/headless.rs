@@ -87,7 +87,7 @@ async fn run_async(
     let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
         backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
         // validation layers of some drivers crash without a window
-        flags: wgpu::InstanceFlags::empty(),
+        flags: wgpu::InstanceFlags::debugging(),
         ..Default::default()
     });
     let adapter = instance
@@ -102,6 +102,8 @@ async fn run_async(
         .request_device(&wgpu::DeviceDescriptor::default())
         .await
         .map_err(|e| format!("no device: {e}"))?;
+    #[cfg(test)]
+    crate::probe_log::device(&adapter.get_info(), &device);
     let color_format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let depth_format = wgpu::TextureFormat::Depth32Float;
     let tex = |format, usage| {
@@ -332,7 +334,7 @@ fn on_own_device<T>(draw: impl FnOnce(&wgpu::Device, &wgpu::Queue, &wgpu::Adapte
     pollster::block_on(async {
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
-            flags: wgpu::InstanceFlags::empty(),
+            flags: wgpu::InstanceFlags::debugging(),
             ..Default::default()
         });
         let adapter = instance
@@ -347,6 +349,8 @@ fn on_own_device<T>(draw: impl FnOnce(&wgpu::Device, &wgpu::Queue, &wgpu::Adapte
             .request_device(&wgpu::DeviceDescriptor::default())
             .await
             .map_err(|e| format!("no device: {e}"))?;
+        #[cfg(test)]
+        crate::probe_log::device(&adapter.get_info(), &device);
         draw(&device, &queue, &adapter.get_info())
     })
 }
@@ -622,7 +626,7 @@ mod tests {
             pollster::block_on(async {
                 let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
                     backends: wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY),
-                    flags: wgpu::InstanceFlags::empty(),
+                    flags: wgpu::InstanceFlags::debugging(),
                     ..Default::default()
                 });
                 // WGPU_ADAPTER_NAME picks an adapter by name (a software one reproduces CI runners)
@@ -635,6 +639,8 @@ mod tests {
                     .request_device(&wgpu::DeviceDescriptor::default())
                     .await
                     .map_err(|e| format!("no device: {e}"))?;
+                #[cfg(test)]
+                crate::probe_log::device(&adapter.get_info(), &device);
                 let tex = |format, usage| {
                     device.create_texture(&wgpu::TextureDescriptor {
                         label: None,

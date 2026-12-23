@@ -24,6 +24,7 @@ default = ["gpu"]
 gpu = ["dep:wgpu", "dep:pollster"]
 
 [dev-dependencies]
+log = "0.4"
 # lattice_bench example: the detailed lattice tower as instanced prototypes
 ddc-geom = { path = "../geom" }
 # shader tests: the realistic module is common + mesh + realistic glued into one source

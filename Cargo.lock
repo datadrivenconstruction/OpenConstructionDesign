@@ -1299,6 +1299,7 @@ dependencies = [
  "bytemuck",
  "ddc-geom",
  "glam",
+ "log",
  "naga",
  "pollster",
  "wasm-bindgen",

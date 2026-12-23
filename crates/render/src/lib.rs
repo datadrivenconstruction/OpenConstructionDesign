@@ -38,6 +38,8 @@ mod shade;
 pub mod sky;
 #[cfg(feature = "gpu")]
 mod soft_device;
+#[cfg(test)]
+mod probe_log;
 #[cfg(feature = "gpu")]
 pub mod synth;
 #[doc(hidden)]
