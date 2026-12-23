@@ -104,7 +104,7 @@ const INERT: &[&str] = &[
 ];
 
 /// Derived tables (written only by regeneration), for comparison with a full regeneration.
-const DERIVED: &[&str] = &[
+pub(crate) const DERIVED: &[&str] = &[
     "wall_qty",
     "room_qty",
     "slab_qty",

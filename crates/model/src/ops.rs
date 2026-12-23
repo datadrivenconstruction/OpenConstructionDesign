@@ -853,7 +853,8 @@ impl Model {
         self.cold_index()?;
         let tx = scope(&mut self.db)?;
         let mut n = 0;
-        let mut old = false;
+        // `old`: the oldest step taken back is the one that replaced old figures
+        let (mut old, mut restored) = (false, false);
         loop {
             let top = tx.query_row(
                 "SELECT seq, inv FROM op WHERE seq>?1 ORDER BY seq DESC LIMIT 1",
@@ -869,7 +870,8 @@ impl Model {
             run_inv(&tx, &inv, Some(&*self.tracker))?;
             tx.execute("DELETE FROM op WHERE seq=?1", [s])?;
             crate::ai_audit::note_undo(&tx, s)?;
-            old |= crate::old_figures::replaced_old(&inv);
+            old = crate::old_figures::replaced_old(&inv);
+            restored |= old;
             n += 1;
         }
         if n == 0 {
@@ -881,6 +883,10 @@ impl Model {
             tx.commit()?;
             self.kept_old();
             return Ok(n);
+        }
+        if restored {
+            // older steps were taken back on top of the restored figures: all of it again
+            self.regen = crate::regen::Index::old_at(None);
         }
         crate::walls::LENIENT.with(|l| l.set(true));
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);

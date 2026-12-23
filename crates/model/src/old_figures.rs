@@ -148,47 +148,72 @@ pub(crate) fn tables(db: &Connection) -> Result<Tables, Error> {
         .collect::<Result<_, _>>()?;
     let mut out = Tables::new();
     for t in names.into_iter().filter(|t| !crate::regen::unread(t)) {
-        // a table without rowid holds nothing an edit or a recompute writes
-        let Ok(mut st) = db.prepare(&format!("SELECT rowid, * FROM \"{t}\"")) else { continue };
-        let cols: Vec<String> = st.column_names().iter().skip(1).map(|c| c.to_string()).collect();
+        // of the tables without rowid only the derived ones are written by a recompute
+        let (mut st, key) = match db.prepare(&format!("SELECT rowid, * FROM \"{t}\"")) {
+            Ok(st) => (st, 1),
+            Err(_) if derived(&t) => (db.prepare(&format!("SELECT * FROM \"{t}\""))?, 0),
+            Err(_) => continue,
+        };
+        let cols: Vec<String> = st.column_names().iter().skip(key).map(|c| c.to_string()).collect();
         let n = cols.len();
-        let rows: BTreeMap<i64, Vec<Value>> = st
-            .query_map([], |r| Ok((r.get(0)?, (1..=n).map(|i| r.get(i)).collect::<Result<Vec<Value>, _>>()?)))?
-            .collect::<Result<_, _>>()?;
+        let mut rows = BTreeMap::new();
+        let mut q = st.query([])?;
+        while let Some(r) = q.next()? {
+            let id: i64 = if key == 1 { r.get(0)? } else { rows.len() as i64 };
+            rows.insert(id, (key..key + n).map(|i| r.get(i)).collect::<Result<Vec<Value>, _>>()?);
+        }
         out.push((t, cols, rows));
     }
     Ok(out)
 }
 
+/// Regeneration gives the rows of these new rowids each time, so they are not matched by rowid.
+/// (The spline tables are listed as derived too, but hold what the user drew.)
+fn derived(t: &str) -> bool {
+    crate::regen::DERIVED.contains(&t) && !t.starts_with("wall_spline")
+}
+
 /// Commands that make the model `was` again. They run after the step's own undo commands, so
-/// each holds also where those already did its work.
+/// each holds also where those already did its work. A derived table is emptied and filled
+/// whole: later steps, undone before this one, have moved its rows.
 pub(crate) fn back_to(db: &Connection, was: &Tables) -> Result<Inv, Error> {
     let now = tables(db)?;
     let rows_now = |t: &str| now.iter().find(|x| x.0 == t).map(|x| &x.2);
     let mut undo = Inv::default().sql(MARK, vec![]);
-    for (t, _, rows) in was.iter().rev() {
+    for (t, ..) in now.iter().rev().filter(|x| derived(&x.0)) {
+        undo = undo.sql(&format!("DELETE FROM \"{t}\""), vec![]);
+    }
+    for (t, _, rows) in was.iter().rev().filter(|x| !derived(&x.0)) {
         for id in rows_now(t).into_iter().flat_map(|n| n.keys()).filter(|id| !rows.contains_key(id)) {
             undo = undo.sql(&format!("DELETE FROM \"{t}\" WHERE rowid=?1"), vec![Value::Integer(*id)]);
         }
     }
     for (t, cols, rows) in was {
         let names: Vec<String> = cols.iter().map(|c| format!("\"{c}\"")).collect();
+        let rowid = db.prepare(&format!("SELECT rowid FROM \"{t}\"")).is_ok();
         for (id, row) in rows {
             let old = rows_now(t).and_then(|n| n.get(id));
-            if old == Some(row) {
+            if !derived(t) && old == Some(row) {
                 continue;
             }
-            let args: Vec<Value> = std::iter::once(Value::Integer(*id)).chain(row.iter().cloned()).collect();
-            if old.is_none() {
-                let marks: Vec<String> = (1..=args.len()).map(|i| format!("?{i}")).collect();
-                let sql = format!(
-                    "INSERT OR IGNORE INTO \"{t}\"(rowid,{}) VALUES ({})",
-                    names.join(","),
-                    marks.join(",")
-                );
-                undo = undo.sql(&sql, args.clone());
+            let mut names = names.clone();
+            let mut args: Vec<Value> = row.clone();
+            if rowid {
+                names.insert(0, "rowid".into());
+                args.insert(0, Value::Integer(*id));
             }
-            let set: Vec<String> = names.iter().enumerate().map(|(i, c)| format!("{c}=?{}", i + 2)).collect();
+            let marks: Vec<String> = (1..=args.len()).map(|i| format!("?{i}")).collect();
+            let insert = |verb: &str| {
+                format!("{verb} INTO \"{t}\"({}) VALUES ({})", names.join(","), marks.join(","))
+            };
+            if derived(t) {
+                undo = undo.sql(&insert("INSERT"), args);
+                continue;
+            }
+            if old.is_none() {
+                undo = undo.sql(&insert("INSERT OR IGNORE"), args.clone());
+            }
+            let set: Vec<String> = cols.iter().enumerate().map(|(i, c)| format!("\"{c}\"=?{}", i + 2)).collect();
             undo = undo.sql(&format!("UPDATE \"{t}\" SET {} WHERE rowid=?1", set.join(",")), args);
         }
     }
