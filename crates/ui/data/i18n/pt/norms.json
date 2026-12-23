@@ -19,7 +19,7 @@
  "norms.export_xlsx": "Exportar para XLSX",
  "norms.export_json": "Exportar como JSON",
  "norms.exported": "Achados exportados",
- "norms.export_failed": "Não foi possível gravar o arquivo: {why}",
+ "norms.export_failed": "Não foi possível gravar o ficheiro: {why}",
  "norms.file": "achados-norma",
  "norms.sheet": "Achados",
  "norms.yes": "sim",

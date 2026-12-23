@@ -101,5 +101,7 @@
  "api.cmd.restore_version": "Chiedi di ripristinare una versione salvata",
  "api.cmd.plan_rooms": "Piante da un elenco di locali, con i loro dati",
  "api.cmd.layout_services": "Pianifica gli impianti dell'intero edificio",
- "api.cmd.place_underlay": "Posiziona un'immagine allegata o una pagina PDF scansionata sotto la pianta in scala nota"
+ "api.cmd.place_underlay": "Posiziona un'immagine allegata o una pagina PDF scansionata sotto la pianta in scala nota",
+ "api.cmd.convert_coordinates": "Converti una posizione tra sistemi di coordinate, con reticoli nazionali e quote",
+ "api.cmd.site_context": "Contesto del sito: edifici vicini e dati cartografici, distanze, ore di sole e ombra"
 }

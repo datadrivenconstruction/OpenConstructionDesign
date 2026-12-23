@@ -5,6 +5,7 @@
  "ai.card.jump": "Idi na najnovije",
  "ai.card.jump_new": {
   "one": "# novo",
+  "few": "# nove",
   "other": "# novo"
  },
  "ai.card.leave": "Ovo zaustavlja tekući odgovor i odbacuje čekajući nacrt. Razgovor se čuva.",
@@ -25,6 +26,7 @@
  "ai.card.unpin": "Otkvači i lebdi iznad crteža",
  "ai.card.unread": {
   "one": "# nova poruka",
+  "few": "# nove poruke",
   "other": "# novih poruka"
  }
 }

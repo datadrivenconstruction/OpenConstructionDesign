@@ -12,7 +12,7 @@
  "api.cmd.flip_openings": "Inverter o lado de abertura ou a face de portas e janelas",
  "api.cmd.create_level": "Criar um pavimento em uma cota, em metros",
  "api.cmd.edit_level": "Renomear um pavimento ou alterar sua cota",
- "api.cmd.delete_level": "Excluir um pavimento",
+ "api.cmd.delete_level": "Eliminar um pavimento",
  "api.cmd.place_rooms": "Posicionar um ambiente em cada região fechada de um pavimento",
  "api.cmd.join_elements": "Unir, separar ou alternar junções de geometria",
  "api.cmd.repeat_storey": "Repetir um piso em novos níveis",

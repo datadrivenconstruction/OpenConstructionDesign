@@ -2,15 +2,21 @@
  "recover.ago_now": "przed chwilą",
  "recover.ago_min": {
   "one": "# min temu",
+  "few": "# min temu",
+  "many": "# min temu",
   "other": "# min temu"
  },
  "recover.ago_hour": {
   "one": "# godzinę temu",
+  "few": "# godziny temu",
+  "many": "# godzin temu",
   "other": "# godzin temu"
  },
  "recover.ago_yesterday": "wczoraj",
  "recover.ago_day": {
   "one": "# dzień temu",
+  "few": "# dni temu",
+  "many": "# dni temu",
   "other": "# dni temu"
  },
  "recover.empty": "Brak pozostałych kopii",
@@ -22,6 +28,8 @@
  "recover.archive_ask": "Przenieść tę kopię do archiwum?",
  "recover.discard_ask": {
   "one": "Przenieść kopię do archiwum? Nie zostanie zaproponowana ponownie.",
+  "few": "Przenieść wszystkie # kopie do archiwum? Nie zostaną zaproponowane ponownie.",
+  "many": "Przenieść wszystkie # kopii do archiwum? Nie zostaną zaproponowane ponownie.",
   "other": "Przenieść wszystkie # kopii do archiwum? Nie zostaną zaproponowane ponownie."
  },
  "recover.confirm_yes": "Przenieś do archiwum",

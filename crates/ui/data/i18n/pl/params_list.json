@@ -1,14 +1,20 @@
 {
  "params_list.n_params": {
   "one": "# parametr",
+  "few": "# parametry",
+  "many": "Parametry: #",
   "other": "Parametry: #"
  },
  "params_list.n_values": {
   "one": "# wartość",
+  "few": "# wartości",
+  "many": "Wartości: #",
   "other": "Wartości: #"
  },
  "params_list.n_elements": {
   "one": "# element",
+  "few": "# elementy",
+  "many": "Elementy: #",
   "other": "Elementy: #"
  },
  "params_list.exported": "{params} wyeksportowano do {file}",

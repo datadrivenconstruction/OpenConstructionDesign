@@ -11,6 +11,8 @@
  "sheet_tools.start.units": "Jednostki",
  "sheet_tools.print.save": {
   "one": "Zapisz # arkusz",
+  "few": "Zapisz # arkusze",
+  "many": "Zapisz # arkuszy",
   "other": "Zapisz # arkuszy"
  },
  "sheet_tools.sets.delete_ask": "Usunąć zestaw „{name}”? Jego arkusze pozostaną w projekcie.",

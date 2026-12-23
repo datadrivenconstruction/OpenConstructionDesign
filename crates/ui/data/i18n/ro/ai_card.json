@@ -5,6 +5,7 @@
  "ai.card.jump": "Mergi la cel mai recent",
  "ai.card.jump_new": {
   "one": "# nou",
+  "few": "# noi",
   "other": "# noi"
  },
  "ai.card.leave": "Aceasta oprește răspunsul în curs și renunță la ciorna în așteptare. Conversația în sine este păstrată.",
@@ -25,6 +26,7 @@
  "ai.card.unpin": "Anulați fixarea și plutiți peste desen",
  "ai.card.unread": {
   "one": "# mesaj nou",
+  "few": "# mesaje noi",
   "other": "# mesaje noi"
  }
 }

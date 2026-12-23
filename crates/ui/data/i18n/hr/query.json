@@ -47,30 +47,37 @@
  "query.bulk.hint": "Formula za sve: width=width+100",
  "query.n.wall": {
   "one": "# zid",
+  "few": "# zida",
   "other": "# zidova"
  },
  "query.n.door": {
   "one": "# vrata",
+  "few": "# vrata",
   "other": "# vrata"
  },
  "query.n.window": {
   "one": "# prozor",
+  "few": "# prozora",
   "other": "# prozora"
  },
  "query.n.opening": {
   "one": "# otvor",
+  "few": "# otvora",
   "other": "# otvora"
  },
  "query.n.curtain": {
   "one": "# zavjesna stijena",
+  "few": "# zavjesne stijene",
   "other": "# zavjesnih stijena"
  },
  "query.n.floor": {
   "one": "# ploča",
+  "few": "# ploče",
   "other": "# ploča"
  },
  "query.n.room": {
   "one": "# prostorija",
+  "few": "# prostorije",
   "other": "# prostorija"
  }
 }

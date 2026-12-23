@@ -47,30 +47,37 @@
  "query.bulk.hint": "Formulă pentru toate: lățime=lățime+100",
  "query.n.wall": {
   "one": "# perete",
+  "few": "# pereți",
   "other": "# pereți"
  },
  "query.n.door": {
   "one": "# ușă",
+  "few": "# uși",
   "other": "# uși"
  },
  "query.n.window": {
   "one": "# fereastră",
+  "few": "# ferestre",
   "other": "# ferestre"
  },
  "query.n.opening": {
   "one": "# gol",
+  "few": "# goluri",
   "other": "# goluri"
  },
  "query.n.curtain": {
   "one": "# fațadă cortină",
+  "few": "# fațade cortină",
   "other": "# fațade cortină"
  },
  "query.n.floor": {
   "one": "# planșeu",
+  "few": "# planșee",
   "other": "# planșee"
  },
  "query.n.room": {
   "one": "# încăpere",
+  "few": "# încăperi",
   "other": "# încăperi"
  }
 }

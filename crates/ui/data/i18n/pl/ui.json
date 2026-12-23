@@ -20,6 +20,8 @@
  "status.sel": {
   "=0": "Nic nie zaznaczono",
   "one": "# element zaznaczony",
+  "few": "# elementy zaznaczone",
+  "many": "Zaznaczono: #",
   "other": "Zaznaczono: #"
  },
  "status.level": "Poziom: {name}",
@@ -27,6 +29,8 @@
  "status.checks": {
   "=0": "Brak uwag",
   "one": "# uwaga",
+  "few": "# uwagi",
+  "many": "Uwagi: #",
   "other": "Uwagi: #"
  },
  "status.regen": "{ms} ms",
@@ -191,6 +195,8 @@
  "warn.count": {
   "=0": "Brak ostrzeżeń",
   "one": "# ostrzeżenie",
+  "few": "# ostrzeżenia",
+  "many": "Ostrzeżenia: #",
   "other": "Ostrzeżenia: #"
  },
  "hint.section.next": "Przekrój: wskaż koniec linii, widok patrzy na lewo od niej · Spacja odwróć widok · Esc odrzuć punkt"

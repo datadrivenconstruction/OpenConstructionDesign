@@ -4,6 +4,7 @@
  "sb.tasks.desc": "Arată fiecare sarcină în curs. Fiecare poate fi anulată de aici.",
  "sb.tasks.more": {
   "one": "# sarcină în plus rulează",
+  "few": "# sarcini în plus rulează",
   "other": "# sarcini în plus rulează"
  },
  "sb.tasks.stop": "Anulează: {name}",

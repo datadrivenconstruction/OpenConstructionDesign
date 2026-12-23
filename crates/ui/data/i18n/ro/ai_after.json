@@ -5,12 +5,14 @@
  "ai.check.wall_free_end": "Capete de perete nelegate de niciun alt perete: {n}",
  "ai.items.group.tip": {
   "one": "Includeți sau excludeți elementul # din acest grup la aplicare",
+  "few": "Includeți sau excludeți toate cele # elemente din acest grup la aplicare",
   "other": "Includeți sau excludeți toate cele # elemente din acest grup la aplicare"
  },
  "ai_after.clean": "Verificare după aplicare: nimic de analizat",
  "ai_after.failed": "Verificarea de după aplicare nu a putut rula. Deschideți fila Verificări pentru a o relansa.",
  "ai_after.found": {
   "one": "Verificare după aplicare: # lucru de analizat",
+  "few": "Verificare după aplicare: # lucruri de analizat",
   "other": "Verificare după aplicare: # lucruri de analizat"
  },
  "ai_after.group": "{what}: {n}",

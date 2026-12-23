@@ -4,7 +4,7 @@
  "topo.unit.ft": "ft",
  "topo.opt.material": "Material",
  "topo.row.active": "Superfície ativa",
- "topo.btn.delete_pad": "Excluir ponto de apoio",
+ "topo.btn.delete_pad": "Eliminar ponto de apoio",
  "topo.info.loading": "Montando a superfície…",
  "topo.info.warn_n": "{n} avisos",
  "topo.info.points_label": "Pontos",

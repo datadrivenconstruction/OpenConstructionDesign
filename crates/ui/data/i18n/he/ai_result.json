@@ -8,6 +8,7 @@
  "ai_result.changed.deleted": "נמחקו ({n})",
  "ai_result.changed.remove": {
   "one": "הסר # לא מסומנים",
+  "two": "הסר # לא מסומנים",
   "other": "הסר # לא מסומנים"
  },
  "ai_result.changed.remove.tip": "מוחק את האלמנטים האלה. צעד ביטול אחד.",
@@ -29,6 +30,7 @@
  "ai_result.checks.idle": "לא נבדק מאז השינוי האחרון.",
  "ai_result.checks.more": {
   "one": "# נוספים לא מוצגים",
+  "two": "# נוספים לא מוצגים",
   "other": "# נוספים לא מוצגים"
  },
  "ai_result.checks.new": "חדש",
@@ -40,6 +42,7 @@
  "ai_result.checks.show.tip": "בחר והתקרב",
  "ai_result.checks.title": {
   "one": "# ממצא חדש",
+  "two": "# ממצאים חדשים",
   "other": "# ממצאים חדשים"
  },
  "ai_result.checks.worse": "החמרה",

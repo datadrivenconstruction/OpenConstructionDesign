@@ -44,5 +44,5 @@
  "project.orphans.title": "En arbejdskopi blev bevaret",
  "project.orphans.body": "Efter nedbruddet kunne en arbejdskopi af dine redigeringer ikke omdannes til et autogemt øjebliksbillede, for eksempel fordi disken er fuld. Intet blev slettet: kopien ligger i „{folder}“. Den er en projektfil: kopiér den et andet sted med filtypen .ddc og åbn den.",
  "project.orphans.stranded_title": "En del af en arbejdskopi blev flyttet væk",
- "project.orphans.stranded_body": "En arbejdskopi kunne ikke flyttes helt til side, så en del af den er gemt separat. Intet blev slettet. Hovedfilen .ddc bliver i arbejdsmappen; disse filer hører til den og indeholder dens seneste ændringer (slet dem ikke):\\n{paths}\\nDe bevarede arbejdskopier ligger i:\\n{folder}"
+ "project.orphans.stranded_body": "En arbejdskopi kunne ikke flyttes helt til side, så en del af den er gemt separat. Intet blev slettet. Hovedfilen .ddc bliver i arbejdsmappen; disse filer hører til den og indeholder dens seneste ændringer (slet dem ikke):\n{paths}\nDe bevarede arbejdskopier ligger i:\n{folder}"
 }

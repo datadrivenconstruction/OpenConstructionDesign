@@ -24,7 +24,7 @@
  "ce.f.cable": "Seção do cabo",
  "ce.f.max_drop": "Limite de queda de tensão",
  "ce.devices": "Cargas de dispositivos",
- "ce.device": "comp:{comp} {connector}",
+ "ce.device": "comp.:{comp} {connector}",
  "ce.reset": "Valor da família",
  "ce.totals": "Carga {load} W, percurso {len} m",
  "ce.rules": "Verificação de regras",

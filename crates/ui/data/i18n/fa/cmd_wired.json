@@ -182,7 +182,7 @@
  "whereis.mgr.materials": "کتابخانهٔ مصالح، بافت‌ها، پرداخت‌ها، مصالح رندر",
  "whereis.mgr.params": "ویژگی‌ها، خواص سفارشی، فیلدها، پارامترهای مشترک",
  "whereis.mgr.purge": "پاک‌سازی، حذف موارد استفاده‌نشده، پاکسازی",
- "whereis.mgr.coords": "نقطهٔ نقشه‌برداری، ژئوreference، نقطهٔ پایه، شمال واقعی، مختصات",
+ "whereis.mgr.coords": "نقطهٔ نقشه‌برداری، ژئورفرنس، نقطهٔ پایه، شمال واقعی، مختصات",
  "whereis.mgr.links": "xref، مرجع خارجی، مدل پیوندی، فایل پیوندی",
  "whereis.mgr.import_cad": "dwg، dxf، درج نقشه، زیرلایهٔ CAD",
  "whereis.mgr.import_pdf": "زیرلایهٔ pdf، اسکن، درج pdf، پیوست pdf",

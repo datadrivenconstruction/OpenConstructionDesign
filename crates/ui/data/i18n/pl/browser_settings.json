@@ -145,6 +145,8 @@
  "settings.data_dir_open": "Otwórz folder",
  "props.affects": {
   "one": "Zmiana dotyczy # elementu",
+  "few": "Zmiana dotyczy # elementów",
+  "many": "Zmiana dotyczy # elementów",
   "other": "Zmiana dotyczy # elementów"
  },
  "browser.family_loaded": "rodzina „{name}” wczytana",

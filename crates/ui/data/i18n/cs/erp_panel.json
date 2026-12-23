@@ -45,6 +45,7 @@
  "erp_panel.hello.two": "Prvek si v každé revizi zachovává svou identitu, takže ho ERP pozná.",
  "erp_panel.hidden": {
   "one": "Další řádky: #",
+  "few": "Další řádky: #",
   "other": "Další řádky: #"
  },
  "erp_panel.lack.code": "chybí klasifikace",
@@ -52,6 +53,7 @@
  "erp_panel.lack.quantity": "chybí množství",
  "erp_panel.lacks": {
   "one": "Prvky s chybějícími daty: #",
+  "few": "Prvky s chybějícími daty: #",
   "other": "Prvky s chybějícími daty: #"
  },
  "erp_panel.link.none": "Nepřipojeno. Pro připojení otevřete projekt z ERP.",
@@ -88,6 +90,7 @@
  "erp_panel.stale": "Model se po kontrole změnil.",
  "erp_panel.stops": {
   "one": "Chyby bránící odeslání: #",
+  "few": "Chyby bránící odeslání: #",
   "other": "Chyby bránící odeslání: #"
  },
  "erp_panel.tab": "ERP",

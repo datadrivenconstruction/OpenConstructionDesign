@@ -7,18 +7,21 @@
  "ms.erp": "Blochează publicarea în ERP",
  "ms.errors": {
   "one": "# eroare",
+  "few": "# erori",
   "other": "# erori"
  },
  "ms.failed": "Verificările nu au putut rula.",
  "ms.faults": "Erorile modelului",
  "ms.findings": {
   "one": "# constatare",
+  "few": "# constatări",
   "other": "# constatări"
  },
  "ms.never": "Încă neverificat",
  "ms.none": "Niciuna",
  "ms.notes": {
   "one": "# notă",
+  "few": "# note",
   "other": "# note"
  },
  "ms.old": "Verificat la {time}. Modelul s-a modificat de atunci.",
@@ -35,10 +38,12 @@
  "ms.title": "Starea modelului",
  "ms.values": {
   "one": "# valoare",
+  "few": "# valori",
   "other": "# valori"
  },
  "ms.warnings": {
   "one": "# avertisment",
+  "few": "# avertismente",
   "other": "# avertismente"
  }
 }

@@ -45,6 +45,8 @@
  "erp_panel.hello.two": "Element zachowuje swoją tożsamość w każdej wersji, więc ERP rozpoznaje go ponownie.",
  "erp_panel.hidden": {
   "one": "# kolejny wiersz",
+  "few": "# kolejne wiersze",
+  "many": "# kolejnych wierszy",
   "other": "# kolejnych wierszy"
  },
  "erp_panel.lack.code": "brak klasyfikacji",
@@ -52,6 +54,8 @@
  "erp_panel.lack.quantity": "brak ilości",
  "erp_panel.lacks": {
   "one": "# element ma brakujące dane",
+  "few": "# elementy mają brakujące dane",
+  "many": "# elementów ma brakujące dane",
   "other": "# elementów ma brakujące dane"
  },
  "erp_panel.link.none": "Brak połączenia. Otwórz projekt z ERP, aby połączyć.",
@@ -88,6 +92,8 @@
  "erp_panel.stale": "Model zmienił się po sprawdzeniu.",
  "erp_panel.stops": {
   "one": "# błąd blokuje wysyłkę",
+  "few": "# błędy blokują wysyłkę",
+  "many": "# błędów blokuje wysyłkę",
   "other": "# błędów blokuje wysyłkę"
  },
  "erp_panel.tab": "ERP",

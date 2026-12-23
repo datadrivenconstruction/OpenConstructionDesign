@@ -58,7 +58,7 @@
  "sp.material": "Material",
  "sp.weight": "Peso",
  "sp.kg": "kg",
- "sp.hint": "Enter — aplicar · Ctrl+Z — desfazer · Delete — excluir",
+ "sp.hint": "Enter – aplicar · Ctrl+Z – desfazer · Delete – eliminar",
  "flt.cat.structure": "Estrutura",
  "selcat.structure": "Estrutura"
 }

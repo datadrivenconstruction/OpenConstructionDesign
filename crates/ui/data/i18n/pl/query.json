@@ -47,30 +47,44 @@
  "query.bulk.hint": "Formuła dla wszystkich: width=width+100",
  "query.n.wall": {
   "one": "# ściana",
+  "few": "# ściany",
+  "many": "# ścian",
   "other": "# ścian"
  },
  "query.n.door": {
   "one": "# drzwi",
+  "few": "# drzwi",
+  "many": "# drzwi",
   "other": "# drzwi"
  },
  "query.n.window": {
   "one": "# okno",
+  "few": "# okna",
+  "many": "# okien",
   "other": "# okien"
  },
  "query.n.opening": {
   "one": "# otwór",
+  "few": "# otwory",
+  "many": "# otworów",
   "other": "# otworów"
  },
  "query.n.curtain": {
   "one": "# ściana osłonowa",
+  "few": "# ściany osłonowe",
+  "many": "# ścian osłonowych",
   "other": "# ścian osłonowych"
  },
  "query.n.floor": {
   "one": "# płyta",
+  "few": "# płyty",
+  "many": "# płyt",
   "other": "# płyt"
  },
  "query.n.room": {
   "one": "# pomieszczenie",
+  "few": "# pomieszczenia",
+  "many": "# pomieszczeń",
   "other": "# pomieszczeń"
  }
 }

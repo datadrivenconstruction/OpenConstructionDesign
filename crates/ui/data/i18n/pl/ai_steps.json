@@ -3,6 +3,8 @@
  "ai.step.title_draft": "Przygotowano szkic",
  "ai.step.count": {
   "one": "# krok",
+  "few": "# kroki",
+  "many": "# kroków",
   "other": "# kroków"
  },
  "ai.step.failed": "nieudane: {n}",

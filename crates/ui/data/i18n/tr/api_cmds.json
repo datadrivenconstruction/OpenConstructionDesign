@@ -101,5 +101,7 @@
  "api.cmd.restore_version": "Saklanan bir sürümü geri yükleme isteği",
  "api.cmd.plan_rooms": "Oda listesinden kat planları, sayılarıyla",
  "api.cmd.layout_services": "Tüm binanın tesisatını planla",
- "api.cmd.place_underlay": "Ekli bir resmi veya taranmış PDF sayfasını bilinen bir ölçekte planın altına yerleştir"
+ "api.cmd.place_underlay": "Ekli bir resmi veya taranmış PDF sayfasını bilinen bir ölçekte planın altına yerleştir",
+ "api.cmd.convert_coordinates": "Ulusal gridler ve yüksekliklerle bir konumu koordinat sistemleri arasında dönüştür",
+ "api.cmd.site_context": "Saha çevresi: komşular ve harita verisi, onlara uzaklık, güneş ve gölge saatleri"
 }

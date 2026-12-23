@@ -57,7 +57,7 @@
  "fam.type.double": "Duplo",
  "fam.type.single": "Simples",
  "fam.type.round": "Redondo",
- "fam.type.sedan": "Sedan",
+ "fam.type.sedan": "Berlina",
  "fam.type.queen": "Queen",
  "fam.type.floor": "De pavimento",
  "fam.type.large": "Grande",
@@ -170,5 +170,6 @@
  "fam.type.span": "vão",
  "fam.name.heat_generator": "Gerador de calor",
  "fam.name.cooling_cassette": "Cassete de arrefecimento",
- "fam.name.water_entry": "Entrada de água"
+ "fam.name.water_entry": "Entrada de água",
+ "fam.name.fire_water_entry": "Ramal de água de incêndio"
 }

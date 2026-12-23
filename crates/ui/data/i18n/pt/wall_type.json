@@ -40,7 +40,7 @@
  "wall_type.wt.name_taken": "Outro tipo de parede tem este nome",
  "wall_type.wt.no_changes": "Ainda não há alterações",
  "wall_type.wt.exterior": "Exterior",
- "wall_type.wt.interior": "Interior",
+ "wall_type.wt.interior": "Interno",
  "wall_type.wt.total": "Total",
  "wall_type.wt.walls_keep": "As paredes colocadas mantêm",
  "wall_type.wt.keep_core": "Centro do núcleo",

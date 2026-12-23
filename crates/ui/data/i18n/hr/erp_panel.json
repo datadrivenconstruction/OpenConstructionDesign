@@ -45,6 +45,7 @@
  "erp_panel.hello.two": "Element zadržava svoj identitet u svakoj reviziji, pa ga ERP ponovno prepoznaje.",
  "erp_panel.hidden": {
   "one": "# redak više",
+  "few": "# retka više",
   "other": "# retka više"
  },
  "erp_panel.lack.code": "nema klasifikacije",
@@ -52,6 +53,7 @@
  "erp_panel.lack.quantity": "nema količine",
  "erp_panel.lacks": {
   "one": "# element ide s nedostajućim podacima",
+  "few": "# elementa idu s nedostajućim podacima",
   "other": "# elementa idu s nedostajućim podacima"
  },
  "erp_panel.link.none": "Nije povezano. Otvorite projekt iz ERP-a da biste se povezali.",
@@ -88,6 +90,7 @@
  "erp_panel.stale": "Model se promijenio nakon provjere.",
  "erp_panel.stops": {
   "one": "# greška zaustavlja slanje",
+  "few": "# greške zaustavljaju slanje",
   "other": "# greške zaustavljaju slanje"
  },
  "erp_panel.tab": "ERP",

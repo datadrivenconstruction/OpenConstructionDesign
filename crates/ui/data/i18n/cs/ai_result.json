@@ -8,6 +8,7 @@
  "ai_result.changed.deleted": "Smazáno ({n})",
  "ai_result.changed.remove": {
   "one": "Odebrat odškrtnuté: #",
+  "few": "Odebrat odškrtnuté: #",
   "other": "Odebrat odškrtnuté: #"
  },
  "ai_result.changed.remove.tip": "Smaže tyto prvky. Jeden krok zpět.",
@@ -29,6 +30,7 @@
  "ai_result.checks.idle": "Od poslední změny nekontrolováno.",
  "ai_result.checks.more": {
   "one": "Dalších nezobrazeno: #",
+  "few": "Dalších nezobrazeno: #",
   "other": "Dalších nezobrazeno: #"
  },
  "ai_result.checks.new": "Nové",
@@ -40,6 +42,7 @@
  "ai_result.checks.show.tip": "Vybrat a přiblížit",
  "ai_result.checks.title": {
   "one": "Nové nálezy: #",
+  "few": "Nové nálezy: #",
   "other": "Nové nálezy: #"
  },
  "ai_result.checks.worse": "Horší",

@@ -5,6 +5,7 @@
  "ai.card.jump": "Přejít na nejnovější",
  "ai.card.jump_new": {
   "one": "Nové: #",
+  "few": "Nové: #",
   "other": "Nové: #"
  },
  "ai.card.leave": "Tím se zastaví běžící odpověď a zruší čekající návrh. Samotná konverzace se zachová.",
@@ -25,6 +26,7 @@
  "ai.card.unpin": "Odepnout a plovoucí přes výkres",
  "ai.card.unread": {
   "one": "Nové zprávy: #",
+  "few": "Nové zprávy: #",
   "other": "Nové zprávy: #"
  }
 }

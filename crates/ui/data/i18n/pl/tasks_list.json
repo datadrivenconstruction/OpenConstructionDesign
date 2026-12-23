@@ -4,6 +4,8 @@
  "sb.tasks.desc": "Pokazuje każde działające zadanie. Każde można tu anulować.",
  "sb.tasks.more": {
   "one": "# kolejne zadanie jest w toku",
+  "few": "# kolejne zadania są w toku",
+  "many": "# kolejnych zadań jest w toku",
   "other": "# kolejnych zadań jest w toku"
  },
  "sb.tasks.stop": "Anuluj: {name}",

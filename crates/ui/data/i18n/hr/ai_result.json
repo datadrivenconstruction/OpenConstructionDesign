@@ -8,6 +8,7 @@
  "ai_result.changed.deleted": "Obrisano ({n})",
  "ai_result.changed.remove": {
   "one": "Ukloni # odznačen",
+  "few": "Ukloni # odznačene",
   "other": "Ukloni # odznačenih"
  },
  "ai_result.changed.remove.tip": "Briše ove elemente. Jedan korak poništavanja.",
@@ -29,6 +30,7 @@
  "ai_result.checks.idle": "Nije provjereno od zadnje promjene.",
  "ai_result.checks.more": {
   "one": "# dodatni nije naveden",
+  "few": "# dodatna nisu navedena",
   "other": "# dodatnih nije navedeno"
  },
  "ai_result.checks.new": "Novo",
@@ -40,6 +42,7 @@
  "ai_result.checks.show.tip": "Odaberi i uvećaj",
  "ai_result.checks.title": {
   "one": "# novi nalaz",
+  "few": "# nova nalaza",
   "other": "# novih nalaza"
  },
  "ai_result.checks.worse": "Pogoršano",

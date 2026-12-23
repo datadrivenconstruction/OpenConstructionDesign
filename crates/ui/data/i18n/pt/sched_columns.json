@@ -92,6 +92,6 @@
  "err.rides_along": "Este elemento move-se com o seu hospedeiro. Selecione o hospedeiro (pilar, parede ou elemento) e mova-o em vez disso.",
  "e3d.err.plan_only": "Este elemento existe apenas na planta: a sua altura segue o seu piso. Mova-o na horizontal.",
  "e3d.err.array_count": "Uma matriz precisa de pelo menos duas colocações.",
- "sched.total": "Total: {n}",
+ "sched.total": "Total: {n} itens",
  "sched.total_group": "Total do grupo: {n}"
 }

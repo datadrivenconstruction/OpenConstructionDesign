@@ -25,8 +25,8 @@
  "x3d.partial": "{op} aplicado. Mantido sem alteração: {why}",
  "x3d.done.mirror": "Espelhado",
  "x3d.done.array": "Matriz criada: {n} novas posições",
- "edit3d.del.nothing": "o elemento já foi removido ou não pode ser excluído",
- "edit3d.del.no_family": "esta categoria ainda não tem exclusão",
+ "edit3d.del.nothing": "o elemento já foi removido ou não pode ser eliminado",
+ "edit3d.del.no_family": "esta categoria ainda não tem eliminação",
  "edit3d.paste.placed": "{n} cópias colocadas no cursor",
  "edit3d.paste.offset": "{n} cópias colocadas a um passo de grade de distância, para não cobrir os originais",
  "e3d.hint.mirror_second": "Clique no segundo ponto do eixo · Esc descarta o primeiro ponto"

@@ -1,5 +1,5 @@
 {
  "ai.md.copy": "Copiar resposta",
  "ai.md.copied": "Copiado",
- "ai.md.link": "{url}"
+ "ai.md.link": "{url}\nClique para copiar o endereço. As ligações nunca são abertas a partir daqui."
 }

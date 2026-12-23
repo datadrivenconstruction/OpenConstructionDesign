@@ -1,6 +1,8 @@
 {
  "ai.receipt.title": {
   "one": "Zastosowano # zmianę",
+  "few": "Zastosowano # zmiany",
+  "many": "Zastosowano # zmian",
   "other": "Zastosowano # zmian"
  },
  "ai.receipt.more": "+{n} więcej",

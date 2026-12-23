@@ -47,5 +47,10 @@
  "deliver.toast.show": "Pokaż",
  "deliver.job.ifc": "Zapisywanie pliku IFC",
  "deliver.card.after": "Po zastosowaniu zapisz te pliki",
- "deliver.card.folder": "do {dir}"
+ "deliver.card.folder": "do {dir}",
+ "deliver.busy": "Pliki nie zostały zapisane: trwa jeszcze inne wydawanie. Otwórz Plik > Wydaj, gdy się skończy.",
+ "deliver.busy_apply": "Nie zastosowano: trwa jeszcze inne wydawanie. Zastosuj ponownie, gdy się skończy.",
+ "deliver.card.exists": "{name} istnieje: zostaje zachowany, nowy plik otrzyma wolną nazwę",
+ "deliver.card.replace": "Zastąp {name}",
+ "deliver.done.undo_keeps": "Cofnij nie usuwa tych plików."
 }

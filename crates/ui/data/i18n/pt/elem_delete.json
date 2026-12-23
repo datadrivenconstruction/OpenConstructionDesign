@@ -1,6 +1,6 @@
 {
- "elem.deleted_what": "Excluído: {what}",
- "elem.not_deleted_what": "Não excluído: {what}",
+ "elem.deleted_what": "Eliminado: {what}",
+ "elem.not_deleted_what": "Não eliminado: {what}",
  "elem.no.not_yet": "Ainda não disponível para este elemento",
  "elem.no.hosted": "Move-se apenas ao longo do seu elemento hospedeiro",
  "elem.roof.one": "Cobertura",

@@ -8,7 +8,7 @@
  "cmd.mod.rotate.tile": "Girar",
  "cmd.mod.mirror.tile": "Espelhar",
  "cmd.mod.trim.tile": "Aparar",
- "cmd.mod.delete.tile": "Excluir",
+ "cmd.mod.delete.tile": "Eliminar",
  "cmd.ann.dim.tile": "Cota",
  "cmd.ann.text.tile": "Texto"
 }

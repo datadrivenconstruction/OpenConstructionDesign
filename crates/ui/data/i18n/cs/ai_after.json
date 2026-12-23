@@ -5,12 +5,14 @@
  "ai.check.wall_free_end": "Stěny s volným koncem nenapojeným na jinou stěnu: {n}",
  "ai.items.group.tip": {
   "one": "Zahrnout nebo vynechat položky této skupiny při použití: #",
+  "few": "Zahrnout nebo vynechat položky této skupiny při použití: #",
   "other": "Zahrnout nebo vynechat položky této skupiny při použití: #"
  },
  "ai_after.clean": "Kontrola po použití: nic k prohlédnutí",
  "ai_after.failed": "Kontrolu po použití nelze spustit. Otevřete záložku Kontroly a spusťte ji znovu.",
  "ai_after.found": {
   "one": "Kontrola po použití, k prohlédnutí: #",
+  "few": "Kontrola po použití, k prohlédnutí: #",
   "other": "Kontrola po použití, k prohlédnutí: #"
  },
  "ai_after.group": "{what}: {n}",

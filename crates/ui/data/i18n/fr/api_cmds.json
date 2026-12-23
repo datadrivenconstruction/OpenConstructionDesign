@@ -101,5 +101,7 @@
  "api.cmd.restore_version": "Demander la restauration d'une version conservée",
  "api.cmd.plan_rooms": "Plans d'étage à partir d'une liste de pièces, avec leurs chiffres",
  "api.cmd.layout_services": "Planifier les réseaux de tout le bâtiment",
- "api.cmd.place_underlay": "Placer une image jointe ou une page PDF numérisée sous le plan à une échelle connue"
+ "api.cmd.place_underlay": "Placer une image jointe ou une page PDF numérisée sous le plan à une échelle connue",
+ "api.cmd.convert_coordinates": "Convertir une position entre systèmes de coordonnées, avec les grilles nationales et les altitudes",
+ "api.cmd.site_context": "Contexte du site : voisinage et données cartographiques, distances, heures de soleil et d’ombre"
 }

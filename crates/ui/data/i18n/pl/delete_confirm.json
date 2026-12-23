@@ -1,57 +1,83 @@
 {
  "del.k.door": {
   "one": "# drzwi",
+  "few": "# drzwi",
+  "many": "Drzwi: #",
   "other": "Drzwi: #"
  },
  "del.k.window": {
   "one": "# okno",
+  "few": "# okna",
+  "many": "Okna: #",
   "other": "Okna: #"
  },
  "del.k.opening": {
   "one": "# otwór",
+  "few": "# otwory",
+  "many": "Otwory: #",
   "other": "Otwory: #"
  },
  "del.k.comp": {
   "one": "# zagnieżdżony komponent",
+  "few": "# zagnieżdżone komponenty",
+  "many": "Zagnieżdżone komponenty: #",
   "other": "Zagnieżdżone komponenty: #"
  },
  "del.k.rebar": {
   "one": "# zestaw zbrojenia",
+  "few": "# zestawy zbrojenia",
+  "many": "Zestawy zbrojenia: #",
   "other": "Zestawy zbrojenia: #"
  },
  "del.k.port": {
   "one": "# zagnieżdżony port MEP",
+  "few": "# zagnieżdżone porty MEP",
+  "many": "Zagnieżdżone porty MEP: #",
   "other": "Zagnieżdżone porty MEP: #"
  },
  "del.k.joist": {
   "one": "# belka",
+  "few": "# belki",
+  "many": "Belki: #",
   "other": "Belki: #"
  },
  "del.k.railing": {
   "one": "# balustrada",
+  "few": "# balustrady",
+  "many": "Balustrady: #",
   "other": "Balustrady: #"
  },
  "del.k.tag": {
   "one": "# znacznik",
+  "few": "# znaczniki",
+  "many": "Znaczniki: #",
   "other": "Znaczniki: #"
  },
  "del.k.dim": {
   "one": "# wymiar (odłączony)",
+  "few": "# wymiary (odłączone)",
+  "many": "Wymiary (odłączone): #",
   "other": "Wymiary (odłączone): #"
  },
  "del.also": "Dotyczy także: {list}",
  "del.rooms": {
   "one": "# pomieszczenie traci ścianę graniczną",
+  "few": "# pomieszczenia tracą ścianę graniczną",
+  "many": "Pomieszczenia tracą ścianę graniczną: #",
   "other": "Pomieszczenia tracą ścianę graniczną: #"
  },
  "del.cancelled": "Usuwanie anulowane, nic nie zmieniono",
  "del.confirm.title": "Usuń wraz z zależnościami",
  "del.confirm.lead": {
   "one": "# zaznaczony element zabiera ze sobą:",
+  "few": "# zaznaczone elementy zabierają ze sobą:",
+  "many": "Zaznaczenie (#) zabiera ze sobą:",
   "other": "Zaznaczenie (#) zabiera ze sobą:"
  },
  "del.confirm.levels": {
   "one": "# z nich jest na innym poziomie",
+  "few": "# z nich są na innym poziomie",
+  "many": "Na innych poziomach: #",
   "other": "Na innych poziomach: #"
  },
  "del.confirm.all": "Usuń wszystko",

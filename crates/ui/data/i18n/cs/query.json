@@ -47,30 +47,37 @@
  "query.bulk.hint": "Vzorec pro všechny: šířka=šířka+100",
  "query.n.wall": {
   "one": "Stěny: #",
+  "few": "Stěny: #",
   "other": "Stěny: #"
  },
  "query.n.door": {
   "one": "Dveře: #",
+  "few": "Dveře: #",
   "other": "Dveře: #"
  },
  "query.n.window": {
   "one": "Okna: #",
+  "few": "Okna: #",
   "other": "Okna: #"
  },
  "query.n.opening": {
   "one": "Otvory: #",
+  "few": "Otvory: #",
   "other": "Otvory: #"
  },
  "query.n.curtain": {
   "one": "Fasádní stěny: #",
+  "few": "Fasádní stěny: #",
   "other": "Fasádní stěny: #"
  },
  "query.n.floor": {
   "one": "Podlahy: #",
+  "few": "Podlahy: #",
   "other": "Podlahy: #"
  },
  "query.n.room": {
   "one": "Místnosti: #",
+  "few": "Místnosti: #",
   "other": "Místnosti: #"
  }
 }

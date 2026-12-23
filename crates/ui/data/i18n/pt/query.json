@@ -18,7 +18,7 @@
  "query.field.height": "altura",
  "query.field.width": "largura",
  "query.status.changed": "Elementos alterados: {n}",
- "query.status.filter_saved": "Filtro salvo: {name}",
+ "query.status.filter_saved": "Filtro guardado: {name}",
  "query.status.no_changes": "Sem alterações",
  "query.status.none_selected": "Nada selecionado",
  "query.status.not_changed": "Não alterado: {e}",

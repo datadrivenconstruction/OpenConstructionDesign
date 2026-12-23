@@ -4,6 +4,7 @@
  "sb.tasks.desc": "Prikazuje svaki zadatak koji se izvodi. Svaki se ovdje može odustati.",
  "sb.tasks.more": {
   "one": "# zadatak više se izvodi",
+  "few": "# zadatka više se izvodi",
   "other": "# zadatka više se izvodi"
  },
  "sb.tasks.stop": "Odustani: {name}",

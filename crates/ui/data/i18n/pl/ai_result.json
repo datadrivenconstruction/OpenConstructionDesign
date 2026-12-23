@@ -8,6 +8,8 @@
  "ai_result.changed.deleted": "Usunięte ({n})",
  "ai_result.changed.remove": {
   "one": "Usuń # odznaczony",
+  "few": "Usuń # odznaczone",
+  "many": "Usuń # odznaczonych",
   "other": "Usuń # odznaczonych"
  },
  "ai_result.changed.remove.tip": "Usuwa te elementy. Jeden krok cofnięcia.",
@@ -29,6 +31,8 @@
  "ai_result.checks.idle": "Nie sprawdzano od ostatniej zmiany.",
  "ai_result.checks.more": {
   "one": "# kolejny nie jest wymieniony",
+  "few": "# kolejne nie są wymienione",
+  "many": "# kolejnych nie jest wymienionych",
   "other": "# kolejnych nie jest wymienionych"
  },
  "ai_result.checks.new": "Nowe",
@@ -40,6 +44,8 @@
  "ai_result.checks.show.tip": "Zaznacz i przybliż",
  "ai_result.checks.title": {
   "one": "# nowa uwaga",
+  "few": "# nowe uwagi",
+  "many": "# nowych uwag",
   "other": "# nowych uwag"
  },
  "ai_result.checks.worse": "Pogorszone",

@@ -107,5 +107,7 @@
  "api.cmd.render_sheet": "図面シートのオフスクリーン画像",
  "api.cmd.check_layout": "ドアの有効スペース、到達性、部屋の幅",
  "api.cmd.plan_rooms": "部屋リストから平面図を作成し、数値も表示",
- "api.cmd.layout_services": "建物全体の設備を計画"
+ "api.cmd.layout_services": "建物全体の設備を計画",
+ "api.cmd.convert_coordinates": "国の座標グリッドと標高に対応して、座標系間で位置を変換する",
+ "api.cmd.site_context": "敷地周辺：隣接建物と地図データ、そこまでの距離、日照時間と日影時間"
 }

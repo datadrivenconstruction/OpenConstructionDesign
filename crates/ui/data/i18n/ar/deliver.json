@@ -47,5 +47,10 @@
  "deliver.toast.show": "إظهار",
  "deliver.job.ifc": "جارٍ كتابة ملف IFC",
  "deliver.card.after": "بعد التطبيق، اكتب هذه الملفات",
- "deliver.card.folder": "في {dir}"
+ "deliver.card.folder": "في {dir}",
+ "deliver.busy": "لم تُكتب الملفات: لا تزال عملية تسليم أخرى جارية. افتح ملف > تسليم عند انتهائها.",
+ "deliver.busy_apply": "لم يُطبَّق: لا تزال عملية تسليم أخرى جارية. طبّق مرة أخرى عند انتهائها.",
+ "deliver.card.exists": "{name} موجود: سيُحتفظ به، ويحصل الملف الجديد على اسم غير مستخدم",
+ "deliver.card.replace": "استبدال {name}",
+ "deliver.done.undo_keeps": "التراجع لا يحذف هذه الملفات."
 }

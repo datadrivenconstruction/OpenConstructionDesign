@@ -19,7 +19,7 @@
  "update_check.rep.model": "Anexar modelo",
  "update_check.rep.model.sized": "Anexar modelo ({size})",
  "update_check.rep.shot.note": "Uma imagem desta janela, tirada antes de a caixa de diálogo abrir.",
- "update_check.rep.paths.note": "Desativado: o nome de usuário nos caminhos de arquivo é substituído por <user>.",
+ "update_check.rep.paths.note": "Desativado: o nome de usuário nos caminhos de ficheiro é substituído por <user>.",
  "update_check.rep.keys.note": "Chaves de API, tokens e senhas são sempre substituídos por <key>.",
  "update_check.unit.b": "B",
  "update_check.unit.kb": "KB",

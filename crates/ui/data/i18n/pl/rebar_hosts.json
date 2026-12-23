@@ -9,26 +9,38 @@
  "rebar_hosts.kind.raft": "Płyta fundamentowa",
  "rebar_hosts.n.column": {
   "one": "# słup",
+  "few": "# słupy",
+  "many": "# słupów",
   "other": "# słupów"
  },
  "rebar_hosts.n.beam": {
   "one": "# belka",
+  "few": "# belki",
+  "many": "# belek",
   "other": "# belek"
  },
  "rebar_hosts.n.wall": {
   "one": "# ściana",
+  "few": "# ściany",
+  "many": "# ścian",
   "other": "# ścian"
  },
  "rebar_hosts.n.slab": {
   "one": "# płyta stropowa",
+  "few": "# płyty stropowe",
+  "many": "# płyt stropowych",
   "other": "# płyt stropowych"
  },
  "rebar_hosts.n.footing": {
   "one": "# stopa",
+  "few": "# stopy",
+  "many": "# stóp",
   "other": "# stóp"
  },
  "rebar_hosts.n.raft": {
   "one": "# płyta fundamentowa",
+  "few": "# płyty fundamentowe",
+  "many": "# płyt fundamentowych",
   "other": "# płyt fundamentowych"
  },
  "rebar_hosts.mixed_note": "Słupy i belki przyjmują pręty i strzemiona; ściany, płyty i fundamenty przyjmują siatkę. Zaznacz jedną grupę, aby dodać zbrojenie.",

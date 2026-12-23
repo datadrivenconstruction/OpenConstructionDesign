@@ -6,7 +6,7 @@
  "imported_props.filter.count": "{shown} de {total}",
  "imported_props.tip.edit": "Enter aplica a {n} elemento(s) numa só etapa de desfazer, Esc cancela",
  "imported_props.add": "Adicionar propriedade",
- "imported_props.add.tip": "Adiciona a propriedade a {n} elemento(s) selecionado(s); ela é gravada no arquivo IFC ao salvar",
+ "imported_props.add.tip": "Adiciona a propriedade a {n} elemento(s) selecionado(s); ela é gravada no ficheiro IFC ao guardar",
  "imported_props.add.title": "Nova propriedade",
  "imported_props.add.set": "Conjunto",
  "imported_props.add.set_hint": "Pset_Common",

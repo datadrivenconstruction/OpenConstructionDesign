@@ -4,6 +4,7 @@
  "sb.tasks.desc": "Zobrazí všechny běžící úlohy. Každou z nich lze zde zrušit.",
  "sb.tasks.more": {
   "one": "Další běžící úlohy: #",
+  "few": "Další běžící úlohy: #",
   "other": "Další běžící úlohy: #"
  },
  "sb.tasks.stop": "Zrušit: {name}",

@@ -1,6 +1,8 @@
 {
  "ai.status.ai_made": {
   "one": "# wartość ustawiona przez AI",
+  "few": "# wartości ustawione przez AI",
+  "many": "# wartości ustawionych przez AI",
   "other": "# wartości ustawionych przez AI"
  },
  "ai.status.auth_hint": "Usługa nie przyjęła klucza. Otwórz ustawienia klucza lub spróbuj ponownie.",
@@ -10,6 +12,8 @@
  "ai.status.draft": "Szkic",
  "ai.status.erp": {
   "one": "# luka dla ERP",
+  "few": "# luki dla ERP",
+  "many": "# luk dla ERP",
   "other": "# luk dla ERP"
  },
  "ai.status.key_rejected": "Klucz nie został przyjęty",
@@ -18,6 +22,8 @@
  "ai.status.offline": "Brak połączenia · ponów za {secs} s",
  "ai.status.problems": {
   "one": "# problem",
+  "few": "# problemy",
+  "many": "# problemów",
   "other": "# problemów"
  },
  "ai.status.saved": "Zapisano",
@@ -44,11 +50,15 @@
  "ai.status.undo_tip": "Cofnij: {what} · {keys}",
  "ai.status.undo_what": {
   "one": "# zmiana",
+  "few": "# zmiany",
+  "many": "# zmian",
   "other": "# zmian"
  },
  "ai.status.unsaved": "Niezapisano",
  "ai.status.unverified": {
   "one": "# wartość AI nie sprawdzona",
+  "few": "# wartości AI nie sprawdzone",
+  "many": "# wartości AI nie sprawdzonych",
   "other": "# wartości AI nie sprawdzonych"
  },
  "ai.status.waiting": "Czeka na Ciebie",

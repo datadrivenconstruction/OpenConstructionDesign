@@ -170,5 +170,6 @@
  "fam.type.span": "Spannweite",
  "fam.name.heat_generator": "Wärmeerzeuger",
  "fam.name.cooling_cassette": "Kühlkassette",
- "fam.name.water_entry": "Hauswassereinführung"
+ "fam.name.water_entry": "Hauswassereinführung",
+ "fam.name.fire_water_entry": "Löschwasser-Hausanschluss"
 }

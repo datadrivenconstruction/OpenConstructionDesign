@@ -5,12 +5,16 @@
  "ai.check.wall_free_end": "Końce ścian niepołączone z żadną inną ścianą: {n}",
  "ai.items.group.tip": {
   "one": "Uwzględnij lub pomiń # element tej grupy w Zastosuj",
+  "few": "Uwzględnij lub pomiń wszystkie # elementy tej grupy w Zastosuj",
+  "many": "Uwzględnij lub pomiń wszystkie # elementy tej grupy w Zastosuj",
   "other": "Uwzględnij lub pomiń wszystkie # elementy tej grupy w Zastosuj"
  },
  "ai_after.clean": "Sprawdzono po Zastosuj: nic do przejrzenia",
  "ai_after.failed": "Sprawdzenie po Zastosuj nie mogło się wykonać. Otwórz kartę Sprawdzenia, aby uruchomić je ponownie.",
  "ai_after.found": {
   "one": "Sprawdzono po Zastosuj: # uwaga do przejrzenia",
+  "few": "Sprawdzono po Zastosuj: # uwagi do przejrzenia",
+  "many": "Sprawdzono po Zastosuj: # uwag do przejrzenia",
   "other": "Sprawdzono po Zastosuj: # uwag do przejrzenia"
  },
  "ai_after.group": "{what}: {n}",

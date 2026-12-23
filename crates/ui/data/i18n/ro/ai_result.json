@@ -8,6 +8,7 @@
  "ai_result.changed.deleted": "Șterse ({n})",
  "ai_result.changed.remove": {
   "one": "Elimină # debifat",
+  "few": "Elimină # debifate",
   "other": "Elimină # debifate"
  },
  "ai_result.changed.remove.tip": "Șterge aceste elemente. Un pas de anulare.",
@@ -29,6 +30,7 @@
  "ai_result.checks.idle": "Neverificat de la ultima modificare.",
  "ai_result.checks.more": {
   "one": "# în plus nu este listat",
+  "few": "# în plus nu sunt listate",
   "other": "# în plus nu sunt listate"
  },
  "ai_result.checks.new": "Nou",
@@ -40,6 +42,7 @@
  "ai_result.checks.show.tip": "Selectează și mărește",
  "ai_result.checks.title": {
   "one": "# constatare nouă",
+  "few": "# constatări noi",
   "other": "# constatări noi"
  },
  "ai_result.checks.worse": "Agravat",

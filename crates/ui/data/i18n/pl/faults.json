@@ -1,10 +1,14 @@
 {
  "faults.errors": {
   "one": "Błąd w modelu: #. Kliknij, aby go pokazać.",
+  "few": "Błędy w modelu: #. Kliknij, aby zobaczyć listę.",
+  "many": "Błędy w modelu: #. Kliknij, aby zobaczyć listę.",
   "other": "Błędy w modelu: #. Kliknij, aby zobaczyć listę."
  },
  "faults.warnings": {
   "one": "Ostrzeżenie w modelu: #. Kliknij, aby je pokazać.",
+  "few": "Ostrzeżenia w modelu: #. Kliknij, aby zobaczyć listę.",
+  "many": "Ostrzeżenia w modelu: #. Kliknij, aby zobaczyć listę.",
   "other": "Ostrzeżenia w modelu: #. Kliknij, aby zobaczyć listę."
  },
  "faults.title": "Usterki modelu: {n}",

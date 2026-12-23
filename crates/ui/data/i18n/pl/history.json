@@ -2,6 +2,8 @@
  "history.ask.title": "Cofnąć zmiany AI?",
  "history.ask.text": {
   "one": "Cofnąć # zmianę AI? Twoje edycje wykonane po niej zostają. Cofnij ją przywróci.",
+  "few": "Cofnąć # zmiany AI? Twoje edycje wykonane po nich zostają. Cofnij je przywróci.",
+  "many": "Cofnąć # zmian AI? Twoje edycje wykonane po nich zostają. Cofnij je przywróci.",
   "other": "Cofnąć # zmian AI? Twoje edycje wykonane po nich zostają. Cofnij je przywróci."
  },
  "history.ask.keep": "Zachowaj",

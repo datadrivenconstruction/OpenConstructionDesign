@@ -8,6 +8,8 @@
  "ai_result.changed.deleted": "Видалено ({n})",
  "ai_result.changed.remove": {
   "one": "Видалити # знятий",
+  "few": "Видалити # зняті",
+  "many": "Видалити # знятих",
   "other": "Видалити # знятих"
  },
  "ai_result.changed.remove.tip": "Видаляє ці елементи. Один крок скасування.",
@@ -29,6 +31,8 @@
  "ai_result.checks.idle": "Не перевірялося після останньої зміни.",
  "ai_result.checks.more": {
   "one": "# ще не показано",
+  "few": "# ще не показано",
+  "many": "# ще не показано",
   "other": "# ще не показано"
  },
  "ai_result.checks.new": "Нове",
@@ -40,6 +44,8 @@
  "ai_result.checks.show.tip": "Вибрати і наблизити",
  "ai_result.checks.title": {
   "one": "# нова знахідка",
+  "few": "# нові знахідки",
+  "many": "# нових знахідок",
   "other": "# нових знахідок"
  },
  "ai_result.checks.worse": "Погіршало",

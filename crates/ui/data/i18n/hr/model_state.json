@@ -7,18 +7,21 @@
  "ms.erp": "Blokira objavu u ERP",
  "ms.errors": {
   "one": "# greška",
+  "few": "# greške",
   "other": "# grešaka"
  },
  "ms.failed": "Provjere nisu mogle biti pokrenute.",
  "ms.faults": "Greške modela",
  "ms.findings": {
   "one": "# nalaz",
+  "few": "# nalaza",
   "other": "# nalaza"
  },
  "ms.never": "Još nije provjereno",
  "ms.none": "Nema",
  "ms.notes": {
   "one": "# napomena",
+  "few": "# napomene",
   "other": "# napomena"
  },
  "ms.old": "Provjereno {time}. Model se od tada promijenio.",
@@ -35,10 +38,12 @@
  "ms.title": "Stanje modela",
  "ms.values": {
   "one": "# vrijednost",
+  "few": "# vrijednosti",
   "other": "# vrijednosti"
  },
  "ms.warnings": {
   "one": "# upozorenje",
+  "few": "# upozorenja",
   "other": "# upozorenja"
  }
 }

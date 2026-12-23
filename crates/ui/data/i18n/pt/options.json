@@ -4,7 +4,7 @@
  "fe.apply_why_missing": "Nenhum parâmetro com este nome; digite um nome existente",
  "fe.nochange": "Nenhuma alteração ainda",
  "options.accept_more": "Aceitar…",
- "options.delete_more": "Excluir…",
+ "options.delete_more": "Eliminar…",
  "options.empty_title": "Nenhum conjunto de opções ainda",
  "options.more": "Mais ações: {name}",
  "options.primary_named": "Opção principal: {name}",

@@ -4,5 +4,5 @@
  "v3d.walk.unit.m": "m/s",
  "v3d.walk.unit.ft": "ft/s",
  "v3d.temp.show_all": "Mostrar tudo  ·  Esc",
- "v3d.msg.deleted_named": "Vista 3D {name} excluída"
+ "v3d.msg.deleted_named": "Vista 3D {name} eliminada"
 }

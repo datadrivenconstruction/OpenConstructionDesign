@@ -29,7 +29,7 @@
  "sched_import.no_changes": "Sem alterações: a pasta corresponde ao modelo",
  "sched_import.wrong_sheet": "Não há planilha “{sheet}” nesta pasta: importe uma pasta exportada desta tabela",
  "sched_import.why_error": "erro de fórmula: corrija ou limpe a célula; o valor é mantido",
- "sched_import.why_uncalc": "fórmula sem resultado: recalcule e salve a pasta; o valor é mantido",
+ "sched_import.why_uncalc": "fórmula sem resultado: recalcule e guarde a pasta; o valor é mantido",
  "sched_import.why_formula": "resultado de fórmula, não uma edição: digite o valor",
  "sched_import.n_error": "Erros de fórmula e fórmulas não calculadas, não lidas: {n}",
  "sched_import.n_formula": "Resultados de fórmula, não aplicados: {n}",
@@ -38,6 +38,6 @@
  "sched_import.change": "{at} · {el} · {col}: {before} → {after}",
  "sched_import.blank": "(vazio)",
  "sched_import.reading": "Lendo pasta de trabalho…",
- "sched_import.resaved": "A pasta de trabalho foi salva novamente após a primeira pré-visualização: esta pré-visualização mostra o novo conteúdo",
- "sched_import.resaved_reading": "A pasta de trabalho foi salva novamente: nada aplicado, lendo-a de novo para uma nova pré-visualização"
+ "sched_import.resaved": "A pasta de trabalho foi guardada novamente após a primeira pré-visualização: esta pré-visualização mostra o novo conteúdo",
+ "sched_import.resaved_reading": "A pasta de trabalho foi guardada novamente: nada aplicado, lendo-a de novo para uma nova pré-visualização"
 }

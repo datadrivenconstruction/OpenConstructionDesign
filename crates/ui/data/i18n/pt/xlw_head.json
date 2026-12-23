@@ -10,6 +10,6 @@
  "xlw.ft_export": "Exportar",
  "xlw.ft_review": "Revisar",
  "xlw.ft_apply": "Aplicar {n} alterações",
- "xlw.ft_delete_missing": "Excluir ausentes",
- "xlw.ft_keep_missing_tip": "Exclusão ativada: elementos sem linha serão excluídos ao aplicar. Desmarque para mantê-los."
+ "xlw.ft_delete_missing": "Eliminar ausentes",
+ "xlw.ft_keep_missing_tip": "Eliminação ativada: elementos sem linha serão eliminados ao aplicar. Desmarque para mantê-los."
 }

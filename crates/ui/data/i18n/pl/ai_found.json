@@ -22,6 +22,8 @@
  "ai_found.legend.empty_value": "Brak wartości",
  "ai_found.legend.other": {
   "one": "# dodatkowa wartość",
+  "few": "# dodatkowe wartości",
+  "many": "# dodatkowych wartości",
   "other": "# dodatkowych wartości"
  },
  "ai_found.view.title": "Widok asystenta AI",
@@ -29,14 +31,20 @@
  "ai_found.view.reset_tip": "Przywróć widok sprzed zmiany przez asystenta AI",
  "ai_found.view.shown": {
   "one": "# element pokazany",
+  "few": "# elementy pokazane",
+  "many": "# elementów pokazanych",
   "other": "# elementów pokazanych"
  },
  "ai_found.view.isolated": {
   "one": "# element wyizolowany",
+  "few": "# elementy wyizolowane",
+  "many": "# elementów wyizolowanych",
   "other": "# elementów wyizolowanych"
  },
  "ai_found.view.hidden": {
   "one": "# element ukryty",
+  "few": "# elementy ukryte",
+  "many": "# elementów ukrytych",
   "other": "# elementów ukrytych"
  },
  "ai.tool.set_view_props": "Zmiana właściwości widoku",

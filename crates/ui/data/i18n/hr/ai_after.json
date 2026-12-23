@@ -5,12 +5,14 @@
  "ai.check.wall_free_end": "Krajevi zidova nepovezani ni s jednim drugim zidom: {n}",
  "ai.items.group.tip": {
   "one": "Uključite ili izostavite # stavku ove skupine pri primjeni",
+  "few": "Uključite ili izostavite sve # stavke ove skupine pri primjeni",
   "other": "Uključite ili izostavite sve # stavke ove skupine pri primjeni"
  },
  "ai_after.clean": "Provjereno nakon primjene: nema što pregledati",
  "ai_after.failed": "Provjera nakon primjene nije mogla biti pokrenuta. Otvorite karticu Provjere da je ponovno pokrenete.",
  "ai_after.found": {
   "one": "Provjereno nakon primjene: # stavka za pregled",
+  "few": "Provjereno nakon primjene: # stavke za pregled",
   "other": "Provjereno nakon primjene: # stavki za pregled"
  },
  "ai_after.group": "{what}: {n}",

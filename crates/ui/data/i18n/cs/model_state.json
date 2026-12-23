@@ -7,18 +7,21 @@
  "ms.erp": "Blokuje odeslání do ERP",
  "ms.errors": {
   "one": "Chyby: #",
+  "few": "Chyby: #",
   "other": "Chyby: #"
  },
  "ms.failed": "Kontroly nebylo možné spustit.",
  "ms.faults": "Chyby modelu",
  "ms.findings": {
   "one": "Nálezy: #",
+  "few": "Nálezy: #",
   "other": "Nálezy: #"
  },
  "ms.never": "Zatím nekontrolováno",
  "ms.none": "Žádné",
  "ms.notes": {
   "one": "Poznámky: #",
+  "few": "Poznámky: #",
   "other": "Poznámky: #"
  },
  "ms.old": "Zkontrolováno {time}. Od té doby se model změnil.",
@@ -35,10 +38,12 @@
  "ms.title": "Stav modelu",
  "ms.values": {
   "one": "Hodnoty: #",
+  "few": "Hodnoty: #",
   "other": "Hodnoty: #"
  },
  "ms.warnings": {
   "one": "Varování: #",
+  "few": "Varování: #",
   "other": "Varování: #"
  }
 }

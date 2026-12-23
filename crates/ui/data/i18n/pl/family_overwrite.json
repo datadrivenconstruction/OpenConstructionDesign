@@ -3,10 +3,14 @@
  "family_overwrite.ow.body": "Wczytanie zastąpi {values} w {types}. Umieszczone wystąpienia tych typów: {instances}.",
  "family_overwrite.ow.values": {
   "one": "# wartość",
+  "few": "# wartości",
+  "many": "# wartości",
   "other": "# wartości"
  },
  "family_overwrite.ow.types": {
   "one": "# typ",
+  "few": "# typy",
+  "many": "# typów",
   "other": "# typów"
  },
  "family_overwrite.ow.list": "Typy: {list}",

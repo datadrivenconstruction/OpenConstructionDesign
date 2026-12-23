@@ -9,7 +9,7 @@
  "about.gpu": "Adaptador gráfico",
  "about.language": "Idioma",
  "about.copy": "Copiar informações da versão",
- "about.copy_desc": "Versão, compilação, sistema e adaptador gráfico para um relatório de erro. Sem caminhos de arquivo.",
+ "about.copy_desc": "Versão, compilação, sistema e adaptador gráfico para um relatório de erro. Sem caminhos de ficheiro.",
  "about.copied": "Informações da versão copiadas",
  "about.licenses": "Licenças de código aberto",
  "about.licenses_desc": "Bibliotecas usadas nesta compilação e suas licenças",

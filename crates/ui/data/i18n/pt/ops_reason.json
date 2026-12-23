@@ -24,8 +24,8 @@
  "ops.reason.referenced": "O elemento ainda é usado por outros elementos.",
  "ops.reason.conflict": "A alteração viola uma restrição.",
  "ops.reason.geometry": "A geometria não pode ser construída.",
- "ops.reason.newer_file": "O arquivo foi salvo por uma versão mais recente.",
- "ops.reason.corrupt": "O arquivo do modelo está danificado.",
+ "ops.reason.newer_file": "O ficheiro foi guardado por uma versão mais recente.",
+ "ops.reason.corrupt": "O ficheiro do modelo está danificado.",
  "ops.reason.internal": "Erro interno; o modelo não foi alterado.",
  "ops.reason.invalid": "A alteração foi recusada."
 }

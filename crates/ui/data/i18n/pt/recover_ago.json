@@ -17,7 +17,7 @@
  "recover.empty_hint": "Nada a restaurar para este projeto.",
  "recover.all_damaged": "Todos os instantâneos estão danificados; nenhum pode ser restaurado.",
  "recover.keys_hint": "As setas para cima e para baixo escolhem um instantâneo; Enter vai para Restaurar",
- "recover.row_tip": "Salvo {time}",
+ "recover.row_tip": "Guardado {time}",
  "recover.row_damaged_tip": "Não pode ser restaurado: {reason}",
  "recover.archive_ask": "Mover este instantâneo para o arquivo?",
  "recover.discard_ask": {

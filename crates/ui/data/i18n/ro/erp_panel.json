@@ -45,6 +45,7 @@
  "erp_panel.hello.two": "Un element își păstrează identitatea în fiecare revizie, astfel că ERP îl recunoaște.",
  "erp_panel.hidden": {
   "one": "# rând în plus",
+  "few": "# rânduri în plus",
   "other": "# rânduri în plus"
  },
  "erp_panel.lack.code": "fără clasificare",
@@ -52,6 +53,7 @@
  "erp_panel.lack.quantity": "fără cantitate",
  "erp_panel.lacks": {
   "one": "# element pleacă fără date complete",
+  "few": "# elemente pleacă fără date complete",
   "other": "# elemente pleacă fără date complete"
  },
  "erp_panel.link.none": "Neconectat. Deschideți proiectul din ERP pentru a vă conecta.",
@@ -88,6 +90,7 @@
  "erp_panel.stale": "Modelul s-a modificat după verificare.",
  "erp_panel.stops": {
   "one": "# eroare oprește trimiterea",
+  "few": "# erori opresc trimiterea",
   "other": "# erori opresc trimiterea"
  },
  "erp_panel.tab": "ERP",

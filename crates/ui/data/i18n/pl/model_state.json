@@ -7,18 +7,24 @@
  "ms.erp": "Blokuje publikację w ERP",
  "ms.errors": {
   "one": "# błąd",
+  "few": "# błędy",
+  "many": "# błędów",
   "other": "# błędów"
  },
  "ms.failed": "Sprawdzenia nie mogły się wykonać.",
  "ms.faults": "Usterki modelu",
  "ms.findings": {
   "one": "# ustalenie",
+  "few": "# ustalenia",
+  "many": "# ustaleń",
   "other": "# ustaleń"
  },
  "ms.never": "Jeszcze nie sprawdzono",
  "ms.none": "Brak",
  "ms.notes": {
   "one": "# uwaga",
+  "few": "# uwagi",
+  "many": "# uwag",
   "other": "# uwag"
  },
  "ms.old": "Sprawdzono {time}. Od tego czasu model się zmienił.",
@@ -35,10 +41,14 @@
  "ms.title": "Stan modelu",
  "ms.values": {
   "one": "# wartość",
+  "few": "# wartości",
+  "many": "# wartości",
   "other": "# wartości"
  },
  "ms.warnings": {
   "one": "# ostrzeżenie",
+  "few": "# ostrzeżenia",
+  "many": "# ostrzeżeń",
   "other": "# ostrzeżeń"
  }
 }

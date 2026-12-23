@@ -13,6 +13,6 @@
   "one": "Salvar # folha",
   "other": "Salvar # folhas"
  },
- "sheet_tools.sets.delete_ask": "Excluir o conjunto “{name}”? Suas folhas permanecem no projeto.",
+ "sheet_tools.sets.delete_ask": "Eliminar o conjunto “{name}”? Suas folhas permanecem no projeto.",
  "sheet_tools.keep": "Manter"
 }

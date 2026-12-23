@@ -5,6 +5,8 @@
  "ai.card.jump": "Przejdź do najnowszej",
  "ai.card.jump_new": {
   "one": "# nowa",
+  "few": "# nowe",
+  "many": "# nowych",
   "other": "# nowych"
  },
  "ai.card.leave": "To zatrzyma trwającą odpowiedź i usunie czekający szkic. Sama rozmowa zostaje zachowana.",
@@ -25,6 +27,8 @@
  "ai.card.unpin": "Odepnij i pływaj nad rysunkiem",
  "ai.card.unread": {
   "one": "# nowa wiadomość",
+  "few": "# nowe wiadomości",
+  "many": "# nowych wiadomości",
   "other": "# nowych wiadomości"
  }
 }

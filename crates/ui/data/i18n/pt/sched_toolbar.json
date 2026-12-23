@@ -9,8 +9,8 @@
  "sched_toolbar.import_tip": "Lê uma tabela exportada: linhas pelo Id, colunas pelo cabeçalho; contagens primeiro, depois uma etapa de desfazer",
  "sched_toolbar.export_tip": "Linhas e colunas visíveis com totais; números continuam números",
  "sched_toolbar.need_table": "Abra primeiro uma tabela",
- "sched_toolbar.busy_open": "Uma caixa de diálogo de arquivo já está aberta",
- "sched_toolbar.busy_save": "Uma caixa de diálogo de salvar já está aberta",
+ "sched_toolbar.busy_open": "Uma caixa de diálogo de ficheiro já está aberta",
+ "sched_toolbar.busy_save": "Uma caixa de diálogo de guardar já está aberta",
  "sched_toolbar.clear_filter": "Limpar filtro",
  "sched_toolbar.fields_title": "Colunas"
 }

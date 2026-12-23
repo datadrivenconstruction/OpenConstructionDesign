@@ -13,7 +13,7 @@
  "help.sec.keys": "Teclas",
  "help.sec.tips": "Dicas",
  "help.cancel": "Cancelar",
- "help.sample.replace": "O exemplo substitui o modelo atual. As alterações não salvas serão perdidas.",
+ "help.sample.replace": "O exemplo substitui o modelo atual. As alterações não guardadas serão perdidas.",
  "help.sample.open": "Abrir exemplo",
  "help.sample.opened": "Exemplo aberto: uma casa de dois pavimentos. Troque de nível ou abra o 3D",
  "help.sample.failed": "Não foi possível criar o exemplo: {e}",

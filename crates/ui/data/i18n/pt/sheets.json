@@ -11,7 +11,7 @@
  "sheets.default_set": "Emissão",
  "sheets.default_name": "Folha",
  "sheets.print.none": "nenhuma folha para imprimir",
- "sheets.print.done": "Folhas: {n} · arquivos: {files} → {dir}",
+ "sheets.print.done": "Folhas: {n} · ficheiros: {files} → {dir}",
  "sheets.print.replaced": " · sobrescritos: {n}",
  "sheets.print.default_file": "Folhas.pdf",
  "sheets.err.number_taken": "Número usado por {number} — {name}",

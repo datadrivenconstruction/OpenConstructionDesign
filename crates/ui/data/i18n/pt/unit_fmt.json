@@ -32,7 +32,7 @@
  "unit_fmt.q.nothing_selected": "nada selecionado",
  "unit_fmt.q.selected_n": "selecionados: {n}",
  "unit_fmt.q.query_err": "consulta: {e}",
- "unit_fmt.q.filter_saved": "filtro salvo: {arg}",
+ "unit_fmt.q.filter_saved": "filtro guardado: {arg}",
  "unit_fmt.q.not_changed": "não alterado: {e}",
  "unit_fmt.q.name.curtain": "Parede-cortina",
  "unit_fmt.q.name.room": "Ambiente",

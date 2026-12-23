@@ -47,5 +47,10 @@
  "deliver.toast.show": "Показати",
  "deliver.job.ifc": "Запис файлу IFC",
  "deliver.card.after": "Після застосування записати ці файли",
- "deliver.card.folder": "до {dir}"
+ "deliver.card.folder": "до {dir}",
+ "deliver.busy": "Файли не записано: ще триває інша видача. Відкрийте «Файл > Видати», коли вона закінчиться.",
+ "deliver.busy_apply": "Не застосовано: ще триває інша видача. Застосуйте знову, коли вона закінчиться.",
+ "deliver.card.exists": "{name} уже є: він залишиться, новий файл отримає вільну назву",
+ "deliver.card.replace": "Замінити {name}",
+ "deliver.done.undo_keeps": "Скасування не видаляє ці файли."
 }

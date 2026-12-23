@@ -1,4 +1,4 @@
 {
- "cmd.mgr.autosave_show": "Mostrar salvamento automático",
- "cmd.mgr.autosave_show.desc": "Abre a janela de salvamento automático; permanece aberta se já estiver visível."
+ "cmd.mgr.autosave_show": "Mostrar gravação automática",
+ "cmd.mgr.autosave_show.desc": "Abre a janela de gravação automática; permanece aberta se já estiver visível."
 }

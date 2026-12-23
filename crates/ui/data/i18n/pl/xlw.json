@@ -18,10 +18,14 @@
  "xlw.deleted": "usunięto",
  "xlw.pl_new_columns": {
   "one": "nowa kolumna",
+  "few": "nowe kolumny",
+  "many": "nowych kolumn",
   "other": "nowych kolumn"
  },
  "xlw.pl_not_in_book": {
   "one": "# element nie jest w skoroszycie",
+  "few": "# elementy nie są w skoroszycie",
+  "many": "# elementów nie jest w skoroszycie",
   "other": "# elementów nie jest w skoroszycie"
  },
  "xlw.not_in_book_tip": "Te elementy modelu nie mają wiersza w skoroszycie. Zaznacz „Usuń wiersze brakujące w skoroszycie” poniżej, aby usunąć je przy zastosowaniu.",
@@ -49,10 +53,14 @@
  "xlw.file_metric": "Model.xlsx",
  "xlw.pl_errors": {
   "one": "błąd",
+  "few": "błędy",
+  "many": "błędów",
   "other": "błędów"
  },
  "xlw.pl_values": {
   "one": "# wartość",
+  "few": "# wartości",
+  "many": "# wartości",
   "other": "# wartości"
  },
  "xlw.head_id": "id",
@@ -65,10 +73,14 @@
  "xlw.conflicts": "konflikty",
  "xlw.pl_removed": {
   "one": "wiersz usunięty",
+  "few": "wiersze usunięte",
+  "many": "wierszy usuniętych",
   "other": "wierszy usuniętych"
  },
  "xlw.pl_conflicts": {
   "one": "konflikt",
+  "few": "konflikty",
+  "many": "konfliktów",
   "other": "konfliktów"
  },
  "xlw.conflicts_note": "{n} komórek zmieniono zarówno w skoroszycie, jak i w modelu po eksporcie. Wartość modelu zostaje, chyba że wybierzesz wartość skoroszytu dla komórki.",
@@ -87,6 +99,8 @@
  "xlw.skipped": "pominięto",
  "xlw.pl_skipped": {
   "one": "komórka pominięta",
+  "few": "komórki pominięte",
+  "many": "komórek pominiętych",
   "other": "komórek pominiętych"
  },
  "xlw.skipped_note": "{n} komórek lub wierszy ma problem i zostaje pominiętych; reszta nadal się stosuje.",

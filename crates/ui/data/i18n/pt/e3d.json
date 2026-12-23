@@ -33,7 +33,7 @@
  "e3d.snap.gridx": "Interseção de grades",
  "e3d.snap.edge": "Mais próximo na aresta",
  "e3d.snap.gridline": "Linha de grade",
- "e3d.snap.face": "Face",
+ "e3d.snap.face": "Superfície",
  "e3d.snap.param": "Ponto médio e terços da curva",
  "e3d.snap.tangent": "Tangente",
  "e3d.snap.perp": "Perpendicular",

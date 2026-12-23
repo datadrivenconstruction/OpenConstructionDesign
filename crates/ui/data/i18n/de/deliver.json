@@ -47,5 +47,10 @@
  "deliver.toast.show": "Anzeigen",
  "deliver.job.ifc": "IFC-Datei wird geschrieben",
  "deliver.card.after": "Nach Anwenden diese Dateien schreiben",
- "deliver.card.folder": "nach {dir}"
+ "deliver.card.folder": "nach {dir}",
+ "deliver.busy": "Dateien nicht geschrieben: Eine andere Ausgabe läuft noch. Öffnen Sie „Datei > Ausgeben“, wenn sie beendet ist.",
+ "deliver.busy_apply": "Nicht angewendet: Eine andere Ausgabe läuft noch. Wenden Sie erneut an, wenn sie beendet ist.",
+ "deliver.card.exists": "{name} ist vorhanden: Es bleibt erhalten, die neue Datei bekommt einen freien Namen",
+ "deliver.card.replace": "{name} ersetzen",
+ "deliver.done.undo_keeps": "Rückgängig löscht diese Dateien nicht."
 }

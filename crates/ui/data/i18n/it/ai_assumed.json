@@ -3,5 +3,6 @@
  "ai.assumed.dead": "finiture {v} kN/m²",
  "ai.assumed.live": "carico variabile {v} kN/m²",
  "ai.assumed.roof": "copertura {v} kN/m²",
- "ai.assumed.prelim": "Senza carichi da vento, sisma o gru. Preliminare, un ingegnere deve verificarlo."
+ "ai.assumed.prelim": "Senza carichi da vento, sisma o gru. Preliminare, un ingegnere deve verificarlo.",
+ "ai.assumed.prelim_wind_walls": "È stato indicato un vento di {v} kN/m², ma sono state create solo pareti di taglio, e le pareti non sono verificate al vento. Nessun carico sismico o da gru. Preliminare, un ingegnere deve controllare."
 }

@@ -18,62 +18,92 @@
  "ai.stream.made": "{total}: {list}",
  "ai.stream.made.total": {
   "one": "# element",
+  "few": "# elementy",
+  "many": "# elementów",
   "other": "# elementów"
  },
  "ai.stream.made.wall": {
   "one": "# ściana",
+  "few": "# ściany",
+  "many": "# ścian",
   "other": "# ścian"
  },
  "ai.stream.made.opening": {
   "one": "# otwór",
+  "few": "# otwory",
+  "many": "# otworów",
   "other": "# otworów"
  },
  "ai.stream.made.curtain_wall": {
   "one": "# ściana osłonowa",
+  "few": "# ściany osłonowe",
+  "many": "# ścian osłonowych",
   "other": "# ścian osłonowych"
  },
  "ai.stream.made.slab": {
   "one": "# płyta",
+  "few": "# płyty",
+  "many": "# płyt",
   "other": "# płyt"
  },
  "ai.stream.made.room": {
   "one": "# pomieszczenie",
+  "few": "# pomieszczenia",
+  "many": "# pomieszczeń",
   "other": "# pomieszczeń"
  },
  "ai.stream.made.col": {
   "one": "# słup",
+  "few": "# słupy",
+  "many": "# słupów",
   "other": "# słupów"
  },
  "ai.stream.made.beam": {
   "one": "# belka",
+  "few": "# belki",
+  "many": "# belek",
   "other": "# belek"
  },
  "ai.stream.made.roof": {
   "one": "# dach",
+  "few": "# dachy",
+  "many": "# dachów",
   "other": "# dachów"
  },
  "ai.stream.made.ceiling": {
   "one": "# sufit",
+  "few": "# sufity",
+  "many": "# sufitów",
   "other": "# sufitów"
  },
  "ai.stream.made.stair": {
   "one": "# schody",
+  "few": "# schody",
+  "many": "# schodów",
   "other": "# schodów"
  },
  "ai.stream.made.railing": {
   "one": "# balustrada",
+  "few": "# balustrady",
+  "many": "# balustrad",
   "other": "# balustrad"
  },
  "ai.stream.made.mep_run": {
   "one": "# trasa instalacji",
+  "few": "# trasy instalacji",
+  "many": "# tras instalacji",
   "other": "# tras instalacji"
  },
  "ai.stream.made.comp": {
   "one": "# komponent",
+  "few": "# komponenty",
+  "many": "# komponentów",
   "other": "# komponentów"
  },
  "ai.stream.made.mesh": {
   "one": "# siatka",
+  "few": "# siatki",
+  "many": "# siatek",
   "other": "# siatek"
  }
 }
