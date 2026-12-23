@@ -324,35 +324,41 @@ impl Body {
         self.tris(scene, false, f);
     }
 
-    /// Triangles of the section fill `hit` lies on; empty when it lies on the body.
+    /// Triangles of the section fill `hit` lies on, empty when it lies on the body. A layered
+    /// element has a fill per layer: all of them in that plane make the one cut face.
     pub fn fill_at(&self, scene: &Scene, hit: &Hit3) -> Vec<[Vec3; 3]> {
         let size = hit.point.abs().max_element();
         let tol = 2e-3f32.max(size * 8.0 * f32::EPSILON);
-        for mi in self.fills(scene) {
-            let Some(m) = scene.meshes.get(mi) else {
-                continue;
-            };
-            let tris: Vec<[Vec3; 3]> = m
-                .triangles
-                .iter()
-                .filter_map(|t| {
-                    let g = |i: u32| m.positions.get(i as usize).map(|p| Vec3::from(*p));
-                    Some([g(t[0])?, g(t[1])?, g(t[2])?])
-                })
-                .collect();
-            let under = tris.iter().any(|&[a, b, c]| {
-                let n = (b - a).cross(c - a).normalize_or_zero();
-                n.dot(hit.normal).abs() > 0.99
-                    && n.dot(hit.point - a).abs() <= tol
-                    && [(a, b), (b, c), (c, a)].iter().all(|&(u, v)| {
-                        n.dot((v - u).normalize_or_zero().cross(hit.point - u)) >= -tol
+        let fills: Vec<Vec<[Vec3; 3]>> = self
+            .fills(scene)
+            .into_iter()
+            .filter_map(|mi| scene.meshes.get(mi))
+            .map(|m| {
+                m.triangles
+                    .iter()
+                    .filter_map(|t| {
+                        let g = |i: u32| m.positions.get(i as usize).map(|p| Vec3::from(*p));
+                        Some([g(t[0])?, g(t[1])?, g(t[2])?])
                     })
-            });
-            if under {
-                return tris;
-            }
+                    .collect()
+            })
+            .collect();
+        let normal = |[a, b, c]: [Vec3; 3]| (b - a).cross(c - a).normalize_or_zero();
+        let in_plane = |t: [Vec3; 3]| {
+            let n = normal(t);
+            n.dot(hit.normal).abs() > 0.99 && n.dot(hit.point - t[0]).abs() <= tol
+        };
+        let under = |t: [Vec3; 3]| {
+            let (n, [a, b, c]) = (normal(t), t);
+            in_plane(t)
+                && [(a, b), (b, c), (c, a)].iter().all(|&(u, v)| {
+                    n.dot((v - u).normalize_or_zero().cross(hit.point - u)) >= -tol
+                })
+        };
+        if !fills.iter().flatten().any(|&t| under(t)) {
+            return vec![];
         }
-        vec![]
+        fills.into_iter().flatten().filter(|&t| in_plane(t)).collect()
     }
 
     /// Every triangle of the body (broken indices are skipped).

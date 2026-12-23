@@ -628,13 +628,15 @@ impl SectionView {
         }
         // the measure tool picks points of the cut plane (the same record the plan saves)
         let measuring = ms.is_some() && plan_level.is_none();
-        if let Some(m) = ms.as_mut().filter(|_| measuring && resp.hovered()) {
+        // on the click only: a pointer passing over the pane keeps the plan's tool and its picks
+        if let Some(m) = ms.as_mut().filter(|_| measuring && resp.clicked()) {
             m.fit_section();
         }
         // distances are between points of the drawing: the pointer goes to the one near it
         let by_points = |m: &crate::tools::measure::MeasureTool| {
             use crate::edit3d::measure_saved::Mode;
-            matches!(m.mode, Mode::Distance | Mode::Angle | Mode::Slope)
+            // a face mode turns into Distance on the click, so it snaps as one
+            !matches!(m.mode, Mode::Point | Mode::Radius | Mode::Chain)
         };
         let measure_snap = match (ms.as_ref().filter(|m| measuring && by_points(m)), hover) {
             (Some(_), Some(h)) if !ed.tool.no_snap => {
