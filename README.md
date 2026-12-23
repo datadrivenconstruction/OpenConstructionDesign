@@ -77,6 +77,18 @@ makes it without AI. It is a first draft: `ddc check` still reports clashes to r
 ddc gen --brief examples/apartment_block.json --out block.ddc
 ```
 
+<details>
+<summary><b>The commands behind the three 3D layers</b></summary>
+<br>
+
+```sh
+ddc run block.ddc examples/apartment_block_site.lua --out block_site.ddc
+ddc tool --batch examples/apartment_block_structure.json --project block.ddc --out block_structure.ddc
+ddc tool --batch examples/apartment_block_services.json --project block.ddc --out block_services.ddc
+```
+
+</details>
+
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-arch.webp" alt="Apartment block: walls, windows and roof" width="100%"><br><b>Architecture</b></td>
