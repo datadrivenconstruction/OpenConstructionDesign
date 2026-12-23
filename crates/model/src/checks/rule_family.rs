@@ -3,7 +3,7 @@
 //! Placed instances whose values break a rule of their family. A warning only: the values and
 //! the shape of an instance are never changed here.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use ddc_geom::component::{rules, Family, Value};
@@ -168,6 +168,100 @@ pub fn family_rule_findings(measured: &[(i64, RuleInput, Arc<Vec<String>>)], out
             Measure::flag(),
         );
     }
+}
+
+/// All the time the check of what one change touched may take before a reply.
+pub const AFTER_CHANGE_BUDGET: Duration = Duration::from_secs(1);
+
+/// The sentences, or None when `end` came first.
+fn lines_before(input: &RuleInput, end: Instant) -> Option<Arc<Vec<String>>> {
+    let k = input.key();
+    if let Some(Some(lines)) = seen().get(&k) {
+        return Some(lines.clone());
+    }
+    let left = end.checked_duration_since(Instant::now()).filter(|d| !d.is_zero())?;
+    let Ok(f) = Family::parse(&input.def) else { return Some(Arc::default()) };
+    let lines: Vec<String> = match f.resolve(&input.type_values, &input.values) {
+        Ok(r) if rules::has_rules(&f) => rules::check_within(&f, &r, left).iter().map(|b| b.message()).collect(),
+        _ => vec![],
+    };
+    if Instant::now() >= end || crate::checks::stopped() {
+        return None;
+    }
+    let lines = Arc::new(lines);
+    seen().insert(k, Some(lines.clone()));
+    Some(lines)
+}
+
+/// The findings of what a change touched: placed instances, the instances and types of changed
+/// families, and instances hosted by changed walls. What does not fit in `budget` is counted as
+/// not checked, never passed. `touched` names rows of `comp`, `comp_family`, `comp_type`,
+/// `wall` and `wall_type`; other tables are ignored.
+pub fn family_rules_touched(m: &Model, touched: &[(String, i64)], budget: Duration) -> Result<Vec<Finding>, Error> {
+    let end = Instant::now() + budget;
+    let ids = |sql: &str, id: i64| -> Result<Vec<i64>, Error> {
+        let mut st = m.db.prepare_cached(sql)?;
+        let v = st.query_map([id], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?;
+        Ok(v)
+    };
+    let (mut comps, mut families) = (BTreeSet::new(), BTreeSet::new());
+    for (table, id) in touched {
+        match table.as_str() {
+            "comp" => comps.extend(ids("SELECT id FROM comp WHERE id=?1", *id)?),
+            "comp_family" => families.extend(ids("SELECT id FROM comp_family WHERE id=?1", *id)?),
+            "comp_type" => families.extend(ids("SELECT family FROM comp_type WHERE id=?1", *id)?),
+            "wall" => comps.extend(ids("SELECT id FROM comp WHERE host_wall=?1", *id)?),
+            "wall_type" => comps.extend(ids("SELECT c.id FROM comp c JOIN wall w ON w.id=c.host_wall WHERE w.wtype=?1", *id)?),
+            _ => {}
+        }
+    }
+    let mut of_types = vec![];
+    for fam in families {
+        comps.extend(ids("SELECT c.id FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE t.family=?1", fam)?);
+        let def: String = m.db.query_row("SELECT def FROM comp_family WHERE id=?1", [fam], |r| r.get(0))?;
+        if def.contains("rule ") || def.contains("nest ") {
+            for (ctype, name) in m.comp_types(fam)? {
+                let input = RuleInput { def: def.clone(), type_values: m.comp_type_values(ctype)?, values: vec![] };
+                of_types.push((name, input));
+            }
+        }
+    }
+    let (mut measured, mut skipped, mut types_skipped) = (vec![], vec![], 0usize);
+    for id in comps {
+        if let Some(input) = m.family_rule_input(id)? {
+            match lines_before(&input, end) {
+                Some(lines) => measured.push((id, input, lines)),
+                None => skipped.push(id),
+            }
+        }
+    }
+    let mut out = vec![];
+    family_rule_findings(&measured, &mut out);
+    let mut s = Sink::new(&mut out, ID);
+    let mut told: BTreeSet<(String, String)> = BTreeSet::new();
+    for (type_name, input) in of_types {
+        let Some(lines) = lines_before(&input, end) else {
+            types_skipped += 1;
+            continue;
+        };
+        let name = input.def.lines().find_map(|l| l.trim().strip_prefix("family ")).unwrap_or("?").trim_matches('"');
+        for line in lines.iter() {
+            // a placed instance already says it
+            let placed = measured.iter().any(|x| x.1.def == input.def && x.2.contains(line));
+            if !placed && told.insert((name.to_string(), line.clone())) {
+                let what = format!("type {type_name}: {line}");
+                let args = vec![("name", name.to_string()), ("what", what)];
+                s.add(Severity::Warning, vec![], None, "ai.check.family_rule", args, Fix::None, Measure::flag());
+            }
+        }
+    }
+    let n = skipped.len() + types_skipped;
+    if n > 0 {
+        let els = skipped.iter().map(|id| key("comp", *id)).collect();
+        let args = vec![("n", n.to_string())];
+        s.add(Severity::Warning, els, None, "ai.issue.rules_unchecked", args, Fix::None, Measure::flag());
+    }
+    Ok(out)
 }
 
 const ID: &str = "family_rules";

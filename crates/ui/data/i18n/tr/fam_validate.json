@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Kuralları ihlal eden yerleştirilmiş örnekler: {n}",
  "fam.val.rule_progress": "Aile kuralları: {done}/{total}, {s} sn",
  "fam.val.rule_placed_unchecked": "Kuralları denetlenmemiş yerleştirilmiş örnekler: {n}",
- "fam.val.rule_sampled": "Duvarlar ve çakışmalar örnek noktalarda denetlenir; aradaki daha küçük bir kusur gözden kaçabilir"
+ "fam.val.rule_sampled": "Duvarlar ve çakışmalar örnek noktalarda denetlenir; aradaki daha küçük bir kusur gözden kaçabilir",
+ "ai.issue.rules_unchecked": "{0} aile kurallarına göre denetlenmedi; bunu run_checks yapar"
 }

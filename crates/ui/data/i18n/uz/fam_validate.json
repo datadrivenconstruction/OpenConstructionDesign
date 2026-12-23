@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Qoidalarni buzuvchi joylashtirilgan nusxalar: {n}",
  "fam.val.rule_progress": "Oila qoidalari: {done}/{total}, {s} s",
  "fam.val.rule_placed_unchecked": "Qoidalari tekshirilmagan joylashtirilgan nusxalar: {n}",
- "fam.val.rule_sampled": "Devorlar va ustma-ust tushishlar tanlangan nuqtalarda tekshiriladi; ular orasidagi kichik nuqson o'tib ketishi mumkin"
+ "fam.val.rule_sampled": "Devorlar va ustma-ust tushishlar tanlangan nuqtalarda tekshiriladi; ular orasidagi kichik nuqson o'tib ketishi mumkin",
+ "ai.issue.rules_unchecked": "{0} oila qoidalari bo'yicha tekshirilmagan; buni run_checks bajaradi"
 }

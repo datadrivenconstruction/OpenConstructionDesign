@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Placed instances breaking the rules: {n}",
  "fam.val.rule_progress": "Family rules: {done} of {total}, {s} s",
  "fam.val.rule_placed_unchecked": "Placed instances with rules not checked: {n}",
- "fam.val.rule_sampled": "Walls and overlaps are checked at sample points; a smaller defect between them can be missed"
+ "fam.val.rule_sampled": "Walls and overlaps are checked at sample points; a smaller defect between them can be missed",
+ "ai.issue.rules_unchecked": "{0} not checked for family rules; run_checks does it"
 }

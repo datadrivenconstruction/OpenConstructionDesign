@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "违反规则的已放置实例: {n}",
  "fam.val.rule_progress": "族规则：{done}/{total}，{s} 秒",
  "fam.val.rule_placed_unchecked": "规则未检查的已放置实例: {n}",
- "fam.val.rule_sampled": "墙厚和重叠在采样点上检查；采样点之间更小的缺陷可能被遗漏"
+ "fam.val.rule_sampled": "墙厚和重叠在采样点上检查；采样点之间更小的缺陷可能被遗漏",
+ "ai.issue.rules_unchecked": "{0} 未按族规则检查；可用 run_checks 检查"
 }

@@ -637,6 +637,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn family_rules_are_measured_off_the_ui_thread_with_a_count() {
+        let def = "family T\nparam D length = 5mm\nextrude A circle(0, 0, D) z(0, 1mm)\nrule D >= 8mm\n";
+        let input = RuleInput { def: def.into(), type_values: vec![], values: vec![] };
+        let stamp = Stamp { project: None, revision: 1 };
+        let run = FamilyRun::start(stamp, vec![], vec![(7, input)]);
+        let got = run.rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
+        assert_eq!((run.total, run.done.load(Ordering::Relaxed)), (1, 1));
+        assert!(got[0].0 == 7 && got[0].2.len() == 1, "{got:?}");
+    }
+
+    #[test]
     fn element_list_reads_as_references() {
         assert_eq!(
             element_list(&[("wall".to_string(), 12), ("door".to_string(), 55)]),

@@ -528,6 +528,11 @@ impl RuleFindings {
         }
     }
 
+    /// Findings made outside the rule registry; they come first, so that the cap keeps them.
+    pub fn extend(&mut self, found: Vec<Finding>) {
+        self.kept.splice(0..0, found);
+    }
+
     pub fn finish(self) -> Vec<PlanIssue> {
         let mut out: Vec<PlanIssue> = self
             .kept

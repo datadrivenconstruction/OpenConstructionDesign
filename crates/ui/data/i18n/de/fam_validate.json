@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Platzierte Exemplare, die Regeln verletzen: {n}",
  "fam.val.rule_progress": "Familienregeln: {done} von {total}, {s} s",
  "fam.val.rule_placed_unchecked": "Platzierte Exemplare mit nicht geprüften Regeln: {n}",
- "fam.val.rule_sampled": "Wände und Überschneidungen werden an Stichproben geprüft; ein kleinerer Fehler dazwischen kann unbemerkt bleiben"
+ "fam.val.rule_sampled": "Wände und Überschneidungen werden an Stichproben geprüft; ein kleinerer Fehler dazwischen kann unbemerkt bleiben",
+ "ai.issue.rules_unchecked": "{0} nicht auf Familienregeln geprüft; das macht run_checks"
 }

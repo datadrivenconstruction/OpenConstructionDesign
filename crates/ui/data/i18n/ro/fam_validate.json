@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Instanțe plasate care încalcă regulile: {n}",
  "fam.val.rule_progress": "Reguli de familii: {done} din {total}, {s} s",
  "fam.val.rule_placed_unchecked": "Instanțe plasate cu reguli neverificate: {n}",
- "fam.val.rule_sampled": "Pereții și suprapunerile sunt verificate în puncte de eșantionare; un defect mai mic între ele poate scăpa"
+ "fam.val.rule_sampled": "Pereții și suprapunerile sunt verificate în puncte de eșantionare; un defect mai mic între ele poate scăpa",
+ "ai.issue.rules_unchecked": "{0} neverificate după regulile de familie; o face run_checks"
 }

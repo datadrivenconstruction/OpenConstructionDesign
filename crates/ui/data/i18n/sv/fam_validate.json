@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Placerade instanser som bryter mot reglerna: {n}",
  "fam.val.rule_progress": "Familjeregler: {done} av {total}, {s} s",
  "fam.val.rule_placed_unchecked": "Placerade instanser med okontrollerade regler: {n}",
- "fam.val.rule_sampled": "Väggar och överlapp kontrolleras i stickprovspunkter; ett mindre fel mellan dem kan missas"
+ "fam.val.rule_sampled": "Väggar och överlapp kontrolleras i stickprovspunkter; ett mindre fel mellan dem kan missas",
+ "ai.issue.rules_unchecked": "{0} inte kontrollerade mot familjeregler; det gör run_checks"
 }

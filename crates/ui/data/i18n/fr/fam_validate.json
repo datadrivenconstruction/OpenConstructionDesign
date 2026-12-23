@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Occurrences placées qui enfreignent les règles: {n}",
  "fam.val.rule_progress": "Règles des familles : {done} sur {total}, {s} s",
  "fam.val.rule_placed_unchecked": "Occurrences placées aux règles non vérifiées: {n}",
- "fam.val.rule_sampled": "Les parois et les chevauchements sont vérifiés en des points d'échantillonnage ; un défaut plus petit entre eux peut échapper"
+ "fam.val.rule_sampled": "Les parois et les chevauchements sont vérifiés en des points d'échantillonnage ; un défaut plus petit entre eux peut échapper",
+ "ai.issue.rules_unchecked": "{0} non vérifiés selon les règles de famille ; run_checks le fait"
 }

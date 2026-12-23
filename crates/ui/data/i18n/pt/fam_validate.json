@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Instâncias colocadas que violam as regras: {n}",
  "fam.val.rule_progress": "Regras de famílias: {done} de {total}, {s} s",
  "fam.val.rule_placed_unchecked": "Instâncias colocadas com regras não verificadas: {n}",
- "fam.val.rule_sampled": "Paredes e sobreposições são verificadas em pontos de amostragem; um defeito menor entre eles pode escapar"
+ "fam.val.rule_sampled": "Paredes e sobreposições são verificadas em pontos de amostragem; um defeito menor entre eles pode escapar",
+ "ai.issue.rules_unchecked": "{0} não verificados pelas regras de família; o run_checks faz isso"
 }

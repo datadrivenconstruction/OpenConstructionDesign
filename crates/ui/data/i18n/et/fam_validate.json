@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Reegleid rikkuvad paigutatud eksemplarid: {n}",
  "fam.val.rule_progress": "Perede reeglid: {done}/{total}, {s} s",
  "fam.val.rule_placed_unchecked": "Paigutatud eksemplarid, mille reegleid ei kontrollitud: {n}",
- "fam.val.rule_sampled": "Seinu ja kattumisi kontrollitakse valimpunktides; nende vahel olev väiksem viga võib jääda märkamata"
+ "fam.val.rule_sampled": "Seinu ja kattumisi kontrollitakse valimpunktides; nende vahel olev väiksem viga võib jääda märkamata",
+ "ai.issue.rules_unchecked": "{0} perede reeglite järgi kontrollimata; seda teeb run_checks"
 }

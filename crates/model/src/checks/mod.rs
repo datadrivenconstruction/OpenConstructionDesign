@@ -62,7 +62,7 @@ pub use rule_req::{
     ReqField, ReqHit, ReqLine, ReqReport, ReqText, Requirement, ValueRule, REQ_CATS, REQ_PACK,
 };
 
-pub use rule_family::{family_rule_findings, family_rule_lines, family_rule_seen, family_rules_unchecked, RuleInput};
+pub use rule_family::{family_rules_touched, AFTER_CHANGE_BUDGET, family_rule_findings, family_rule_lines, family_rule_seen, family_rules_unchecked, RuleInput};
 
 /// Whether the check on this thread was told to stop: what it found is then not remembered.
 fn stopped() -> bool {

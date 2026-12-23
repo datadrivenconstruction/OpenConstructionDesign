@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "규칙을 어기는 배치된 인스턴스: {n}",
  "fam.val.rule_progress": "패밀리 규칙: {total}개 중 {done}개, {s}초",
  "fam.val.rule_placed_unchecked": "규칙이 확인되지 않은 배치된 인스턴스: {n}",
- "fam.val.rule_sampled": "벽과 겹침은 표본 지점에서 확인합니다. 그 사이의 작은 결함은 놓칠 수 있습니다"
+ "fam.val.rule_sampled": "벽과 겹침은 표본 지점에서 확인합니다. 그 사이의 작은 결함은 놓칠 수 있습니다",
+ "ai.issue.rules_unchecked": "{0} 패밀리 규칙 미확인. run_checks에서 확인합니다"
 }

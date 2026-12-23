@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Geplaatste exemplaren die regels schenden: {n}",
  "fam.val.rule_progress": "Familieregels: {done} van {total}, {s} s",
  "fam.val.rule_placed_unchecked": "Geplaatste exemplaren met niet gecontroleerde regels: {n}",
- "fam.val.rule_sampled": "Wanden en overlappingen worden op steekpunten gecontroleerd; een kleiner gebrek ertussen kan onopgemerkt blijven"
+ "fam.val.rule_sampled": "Wanden en overlappingen worden op steekpunten gecontroleerd; een kleiner gebrek ertussen kan onopgemerkt blijven",
+ "ai.issue.rules_unchecked": "{0} niet op familieregels gecontroleerd; dat doet run_checks"
 }

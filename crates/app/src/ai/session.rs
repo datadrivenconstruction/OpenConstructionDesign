@@ -1330,6 +1330,17 @@ impl Core {
         self.ed.model.changes_since(self.copy_head)
     }
 
+    /// Family rules of what the draft changed, within the budget of one reply.
+    pub(super) fn family_rule_findings(&self) -> Vec<ddc_model::checks::Finding> {
+        let c = self.draft_changes();
+        let touched: Vec<(String, i64)> = ["comp", "comp_family", "comp_type", "wall", "wall_type"]
+            .iter()
+            .flat_map(|t| c.ids(t).map(move |id| (t.to_string(), id)))
+            .collect();
+        ddc_model::checks::family_rules_touched(&self.ed.model, &touched, ddc_model::checks::AFTER_CHANGE_BUDGET)
+            .unwrap_or_default()
+    }
+
     /// The plan checks on the copy as it stands after a draft step; empty before a baseline.
     pub fn check_issues(&self) -> Vec<PlanIssue> {
         let Some(b) = self.baseline.as_ref().filter(|_| !self.broken) else {
@@ -1347,6 +1358,7 @@ impl Core {
         if read.is_err() {
             return vec![];
         }
+        rules.extend(self.family_rule_findings());
         issues.extend(rules.finish());
         issues
     }
@@ -1405,6 +1417,7 @@ impl Core {
                 validate::validate(&self.ed, b, &diff)
             };
             issues.extend(later);
+            rules.extend(self.family_rule_findings());
             issues.extend(rules.finish());
             issues.extend(materials::issues(&self.plan.items, &b.material_names));
             let _q = ddc_model::perf::span("draft.view.qty");

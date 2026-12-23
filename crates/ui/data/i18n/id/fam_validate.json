@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Instans terpasang yang melanggar aturan: {n}",
  "fam.val.rule_progress": "Aturan keluarga: {done} dari {total}, {s} d",
  "fam.val.rule_placed_unchecked": "Instans terpasang dengan aturan belum diperiksa: {n}",
- "fam.val.rule_sampled": "Dinding dan tumpang tindih diperiksa di titik sampel; cacat lebih kecil di antaranya bisa terlewat"
+ "fam.val.rule_sampled": "Dinding dan tumpang tindih diperiksa di titik sampel; cacat lebih kecil di antaranya bisa terlewat",
+ "ai.issue.rules_unchecked": "{0} belum diperiksa terhadap aturan keluarga; run_checks melakukannya"
 }

@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Szabályt sértő elhelyezett példányok: {n}",
  "fam.val.rule_progress": "Családszabályok: {done}/{total}, {s} s",
  "fam.val.rule_placed_unchecked": "Elhelyezett példányok nem ellenőrzött szabályokkal: {n}",
- "fam.val.rule_sampled": "A falakat és átfedéseket mintapontokban ellenőrizzük; a köztük lévő kisebb hiba rejtve maradhat"
+ "fam.val.rule_sampled": "A falakat és átfedéseket mintapontokban ellenőrizzük; a köztük lévő kisebb hiba rejtve maradhat",
+ "ai.issue.rules_unchecked": "{0} a családszabályok szerint nincs ellenőrizve; ezt a run_checks végzi"
 }

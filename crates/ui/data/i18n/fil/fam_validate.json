@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Mga nakalagay na instance na lumalabag sa tuntunin: {n}",
  "fam.val.rule_progress": "Mga tuntunin ng pamilya: {done} sa {total}, {s} s",
  "fam.val.rule_placed_unchecked": "Mga nakalagay na instance na hindi nasuri ang tuntunin: {n}",
- "fam.val.rule_sampled": "Sinusuri ang mga pader at patong sa mga sample na punto; maaaring makaligtaan ang mas maliit na depekto sa pagitan"
+ "fam.val.rule_sampled": "Sinusuri ang mga pader at patong sa mga sample na punto; maaaring makaligtaan ang mas maliit na depekto sa pagitan",
+ "ai.issue.rules_unchecked": "{0} hindi nasuri sa mga tuntunin ng pamilya; gagawin ito ng run_checks"
 }

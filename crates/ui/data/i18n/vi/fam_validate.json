@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Cá thể đã đặt vi phạm quy tắc: {n}",
  "fam.val.rule_progress": "Quy tắc họ: {done}/{total}, {s} giây",
  "fam.val.rule_placed_unchecked": "Cá thể đã đặt có quy tắc chưa kiểm tra: {n}",
- "fam.val.rule_sampled": "Tường và phần chồng lấn được kiểm tra tại các điểm lấy mẫu; khuyết tật nhỏ hơn giữa các điểm có thể bị bỏ sót"
+ "fam.val.rule_sampled": "Tường và phần chồng lấn được kiểm tra tại các điểm lấy mẫu; khuyết tật nhỏ hơn giữa các điểm có thể bị bỏ sót",
+ "ai.issue.rules_unchecked": "{0} chưa kiểm tra theo quy tắc họ; run_checks sẽ làm việc đó"
 }

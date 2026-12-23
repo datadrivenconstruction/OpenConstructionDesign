@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Postavljeni primjerci koji krše pravila: {n}",
  "fam.val.rule_progress": "Pravila obitelji: {done} od {total}, {s} s",
  "fam.val.rule_placed_unchecked": "Postavljeni primjerci s neprovjerenim pravilima: {n}",
- "fam.val.rule_sampled": "Zidovi i preklapanja provjeravaju se u uzorkovanim točkama; manja greška između njih može promaknuti"
+ "fam.val.rule_sampled": "Zidovi i preklapanja provjeravaju se u uzorkovanim točkama; manja greška između njih može promaknuti",
+ "ai.issue.rules_unchecked": "{0} nisu provjereni prema pravilima obitelji; to radi run_checks"
 }

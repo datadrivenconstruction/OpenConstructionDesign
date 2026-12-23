@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Plasserte forekomster som bryter reglene: {n}",
  "fam.val.rule_progress": "Familieregler: {done} av {total}, {s} s",
  "fam.val.rule_placed_unchecked": "Plasserte forekomster med ukontrollerte regler: {n}",
- "fam.val.rule_sampled": "Vegger og overlapp kontrolleres i stikkprøvepunkter; en mindre feil mellom dem kan bli oversett"
+ "fam.val.rule_sampled": "Vegger og overlapp kontrolleres i stikkprøvepunkter; en mindre feil mellom dem kan bli oversett",
+ "ai.issue.rules_unchecked": "{0} ikke kontrollert mot familieregler; det gjør run_checks"
 }

@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Wstawione egzemplarze łamiące reguły: {n}",
  "fam.val.rule_progress": "Reguły rodzin: {done} z {total}, {s} s",
  "fam.val.rule_placed_unchecked": "Wstawione egzemplarze z niesprawdzonymi regułami: {n}",
- "fam.val.rule_sampled": "Ściany i nakładanie sprawdza się w punktach próbkowania; mniejsza wada między nimi może zostać pominięta"
+ "fam.val.rule_sampled": "Ściany i nakładanie sprawdza się w punktach próbkowania; mniejsza wada między nimi może zostać pominięta",
+ "ai.issue.rules_unchecked": "{0} niesprawdzone pod kątem reguł rodzin; robi to run_checks"
 }

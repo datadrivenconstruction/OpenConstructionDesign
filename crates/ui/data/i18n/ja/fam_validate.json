@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "ルールに反する配置済みインスタンス: {n}",
  "fam.val.rule_progress": "ファミリのルール: {total} 件中 {done} 件、{s} 秒",
  "fam.val.rule_placed_unchecked": "ルール未確認の配置済みインスタンス: {n}",
- "fam.val.rule_sampled": "壁と重なりはサンプル点で確認します。点の間の小さな欠陥は見逃す可能性があります"
+ "fam.val.rule_sampled": "壁と重なりはサンプル点で確認します。点の間の小さな欠陥は見逃す可能性があります",
+ "ai.issue.rules_unchecked": "{0} ファミリのルール未確認。run_checks で確認できます"
 }

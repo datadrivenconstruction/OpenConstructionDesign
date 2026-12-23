@@ -42,5 +42,6 @@
  "fam.val.rule_placed": "Sääntöjä rikkovat sijoitetut ilmentymät: {n}",
  "fam.val.rule_progress": "Perheiden säännöt: {done}/{total}, {s} s",
  "fam.val.rule_placed_unchecked": "Sijoitetut ilmentymät, joiden sääntöjä ei tarkistettu: {n}",
- "fam.val.rule_sampled": "Seinät ja päällekkäisyydet tarkistetaan otantapisteissä; niiden väliin jäävä pienempi virhe voi jäädä huomaamatta"
+ "fam.val.rule_sampled": "Seinät ja päällekkäisyydet tarkistetaan otantapisteissä; niiden väliin jäävä pienempi virhe voi jäädä huomaamatta",
+ "ai.issue.rules_unchecked": "{0} ei tarkistettu perheiden sääntöjen mukaan; run_checks tekee sen"
 }

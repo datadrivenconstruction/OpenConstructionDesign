@@ -300,6 +300,12 @@ pub(super) fn reply(c: &Core, a: &Added) -> Done {
         o.put("summary", &json!(format!("created {}, {}", s(a.counts.0, "element"), s(levels, "level"))));
     }
     o.put("created", &J::from(abbreviate_refs(&a.created)));
+    let found = c.family_rule_findings();
+    if !found.is_empty() {
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let said: Vec<J> = found.iter().take(5).map(|f| json!(super::ui::logic::finding_text(&cat, f))).collect();
+        o.put("family_rules", &J::from(said));
+    }
     if !a.skipped.is_empty() {
         o.put("skipped", &J::from(a.skipped.clone()));
     }
