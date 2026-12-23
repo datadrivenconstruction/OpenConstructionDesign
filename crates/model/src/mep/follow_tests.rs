@@ -305,6 +305,23 @@ fn a_run_a_later_step_of_the_plan_removes_is_not_named() {
     assert!(m.torn_runs(&torn).unwrap().is_empty());
 }
 
+#[test]
+fn a_lost_connector_with_a_run_of_another_network_on_it_is_still_named() {
+    let (mut m, l, _, comp, stub) = diffuser_on_main();
+    let p = m.component_ports(Some(comp)).unwrap()[0].at;
+    m.delete_mep_run(stub).unwrap();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let pipe = Section::new(Domain::Pipe, Shape::Round { d: 0.05 });
+    let other = m.add_mep_run(&RunSpec::new(cw, l, pipe, vec![(p.0, p.1, p.2), (p.0, p.1 + 2.0, p.2)])).unwrap();
+    let fam = m.load_library_family("Sink").unwrap();
+    let mut s = m.component(comp).unwrap();
+    s.ctype = m.comp_types(fam).unwrap()[0].0;
+    let (r, torn) = with_deferred_follow(|| m.mep_update_device(comp, &s));
+    r.unwrap();
+    let open = m.torn_runs(&torn).unwrap();
+    assert_eq!(open.iter().map(|t| (t.run, t.comp, t.gone)).collect::<Vec<_>>(), [(Some(other), comp, true)]);
+}
+
 /// Two ducts joined at (5,0,3): the first runs along x, the second along y.
 fn two_ducts() -> (Model, i64, i64) {
     let (mut m, l) = model();
