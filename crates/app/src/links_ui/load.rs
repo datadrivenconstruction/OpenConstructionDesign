@@ -260,7 +260,7 @@ fn guids(m: &Model) -> HashMap<(String, i64), String> {
         .prepare("SELECT kind, ref, guid FROM ext_ref")
         .and_then(|mut st| {
             st.query_map([], |r| {
-                let guid = ddc_model::ifc_guid(&r.get::<_, String>(2)?).to_string();
+                let guid = r.get::<_, String>(2)?;
                 Ok(((r.get(0)?, r.get(1)?), guid))
             })?
             .collect()

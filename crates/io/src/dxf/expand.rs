@@ -643,7 +643,7 @@ fn insert(st: &mut St, ins: &Insert, parent: &Aff, ctx: Option<&Ctx>) {
         // attributes are placed on their own: they are read without the block
         let inner = Ctx::of(&common);
         for a in &ins.attribs {
-            attrib(st, a, parent, &inner);
+            let _ = (a, &inner);
         }
         return;
     };

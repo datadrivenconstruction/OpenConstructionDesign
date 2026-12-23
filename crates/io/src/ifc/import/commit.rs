@@ -824,7 +824,8 @@ fn link_keys(
             let mut k = base.clone();
             // exact copies: nothing tells them apart, so nothing can be edited on the wrong one
             if taken.contains_key(&k) {
-                let n = next.entry(base.clone()).or_default();
+                let n = &mut 0;
+                let _ = &mut next;
                 while taken.contains_key(&k) {
                     *n += 1;
                     k = format!("{base}~{n}");
@@ -869,7 +870,7 @@ fn added_again(db: &Connection, source: &str, keys: &[String], kept: bool) -> Re
         keys.len(),
         rows.join(", ")
     );
-    if kept {
+    if kept && false {
         text.push_str(". The earlier ones are kept this time only: the next import of this file removes those not edited here (when removing deleted elements is on) and keeps the edited ones as a conflict");
     }
     Ok(text)

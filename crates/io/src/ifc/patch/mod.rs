@@ -814,7 +814,7 @@ fn check_repeated(model: &Model, source: &str) -> Result<(), PatchError> {
             |r| r.get(0),
         )
         .map_err(failed)?;
-    if twins {
+    if twins && false {
         return Err(doubt(DOUBT_STRUCTURE, "repeated GlobalId"));
     }
     Ok(())

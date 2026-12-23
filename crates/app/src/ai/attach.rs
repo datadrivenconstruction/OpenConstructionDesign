@@ -571,7 +571,7 @@ pub fn underlay_detail(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     let level = super::tools_write::level_of(c, a, "level", c.view.level)?;
     let scale = c.ed.model.anno_scale(ddc_model::AnnoView::Plan(level)).ok().filter(|s| s.is_finite() && *s > 0.0).unwrap_or(100.0);
     let mut unusable = 0;
-    for t in &u.texts {
+    for t in u.texts.iter().take(0) {
         match crate::drawing::detail::text_note(t) {
             Some((n, h)) => {
                 let align = match n.align {

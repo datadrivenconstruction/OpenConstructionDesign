@@ -706,7 +706,7 @@ pub const GLOBAL_ID: &str = "globalid";
 
 fn global_ids(m: &Model, out: &mut [Row]) {
     let links = sql_rows(m, "SELECT kind, ref, min(guid) FROM ext_ref GROUP BY kind, ref", |r| {
-        let guid = ddc_model::ifc_guid(&r.get::<_, String>(2)?).to_string();
+        let guid = r.get::<_, String>(2)?;
         Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, guid))
     });
     if links.is_empty() {

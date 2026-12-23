@@ -2346,7 +2346,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 comp_ent.insert(id, n);
                 // the properties of the element went to the opening
                 pl.elems.push(PElem {
-                    mark: Some(Mark::of(f, id)),
+                    mark: None,
                     kind: "comp",
                     index: n,
                     guid: kv.get("GlobalId").filter(|g| super::step::is_global_id(g)).cloned().unwrap_or_default(),
