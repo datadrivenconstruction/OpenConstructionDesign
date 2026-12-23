@@ -39,7 +39,9 @@ jobs:
           AR_wasm32_unknown_unknown: llvm-ar
           BUNDLE_JOBS: "4"
           PYTHON: python3
-        run: bash tools/web/build_bundle.sh
+        run: |
+          python3 -m pip install -q brotli
+          bash tools/web/build_bundle.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -143,6 +143,15 @@ class WebEntry(unittest.TestCase):
         self.assertEqual((r["shown"], r["after"]), (1, 0))
         self.assertIn("save", self.types("package_failed"))
 
+    def test_reads_asked_at_once_are_not_late_while_answers_keep_coming(self):
+        self.assertEqual(self.runs["slow_reads"]["together"], 3)
+        self.assertEqual(self.calls("slow_reads", "set_parent_rows"), [["9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f", 30]])
+        self.assertEqual(self.calls("slow_reads", "load_package"), [[30]])
+
+    def test_reads_nobody_answers_end_in_a_note(self):
+        self.assertTrue(self.runs["silent_reads"]["told"])
+        self.assertEqual(self.calls("silent_reads", "load_model"), [])
+
     def test_a_silent_host_does_not_stop_saving(self):
         self.assertGreaterEqual(self.types("silent_host").count("save"), 2)
 
