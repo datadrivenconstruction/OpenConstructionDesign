@@ -3,6 +3,12 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.2
+
+### Sheet files from the command line
+
+- PDF and SVG carry open markups and DWG carries the schedules in the document language, as from the window; content a sheet leaves unresolved now exits 1, an empty table is only a warning.
+
 ## 2.1.1
 
 ### Walls

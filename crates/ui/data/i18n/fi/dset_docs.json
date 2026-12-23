@@ -101,6 +101,7 @@
  "dset.audit.outside": "Kehyksen ulkopuolella: {names}",
  "dset.audit.overlap": "Päällekkäin: {names}",
  "dset.audit.stamp_empty": "Tyhjä nimiölohkossa: {names}",
+ "dset.audit.axis_loose": "Moduulilinjat, joilla ei ole seinää eikä pilaria: {names}",
  "dset.audit.build": "Piirustushuomautukset: {names}",
  "dset.warn.rooms_max": "Suurennetuissa pohjissa on märkätiloja: {n}; muunkokoisia {rest} jää pois, yhden sarjan raja",
  "dset.title.foundation": "{level} perustuspiirros",

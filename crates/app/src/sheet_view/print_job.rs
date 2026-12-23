@@ -420,6 +420,8 @@ pub(super) struct Outcome {
     replaced: usize,
     failures: Vec<Failure>,
     warnings: Vec<String>,
+    unfilled: Vec<String>,
+    blank: Vec<String>,
     /// Files held by a viewer: written under a different name.
     saved_as: Vec<PathBuf>,
     dir: PathBuf,
@@ -452,6 +454,14 @@ impl Outcome {
 
     pub(super) fn warnings(&self) -> &[String] {
         &self.warnings
+    }
+
+    pub(super) fn unfilled(&self) -> &[String] {
+        &self.unfilled
+    }
+
+    pub(super) fn blank(&self) -> &[String] {
+        &self.blank
     }
 
     pub(super) fn clean(&self) -> bool {
@@ -499,6 +509,7 @@ impl Outcome {
             count("sheets.print.warnings", self.warnings.len()),
             &self.warnings,
         );
+        lines(&mut s, count("sheets.print.unfilled", self.unfilled.len()), &self.unfilled);
         s
     }
 }
@@ -579,6 +590,8 @@ impl PrintJob {
             replaced,
             failures: failures.into_iter().map(Failure::Text).collect(),
             warnings: vec![],
+            unfilled: vec![],
+            blank: vec![],
             saved_as: vec![],
             dir,
         };
@@ -712,6 +725,8 @@ impl PrintJob {
             Ok(c) => {
                 let warned = c.warnings.iter().map(|w| format!("{}: {w}", item.label));
                 self.out.warnings.extend(warned);
+                self.out.unfilled.extend(c.unfilled.iter().map(|w| format!("{}: {w}", item.label)));
+                self.out.blank.extend(c.unfilled.iter().take(c.blank).map(|w| format!("{}: {w}", item.label)));
                 let win = io::pictures::windows(&ed.model, item.id, &c);
                 let heavy = self.under.warnings(&win).map(|w| format!("{}: {w}", item.label));
                 self.out.warnings.extend(heavy);
@@ -811,6 +826,8 @@ impl PrintJob {
                 replaced: self.out.replaced,
                 failures: vec![],
                 warnings: vec![],
+                unfilled: vec![],
+                blank: vec![],
                 saved_as: vec![],
                 dir: self.out.dir.clone(),
             },

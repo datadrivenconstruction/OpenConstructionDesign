@@ -14,7 +14,7 @@ use super::set::{view_drawing, Ctx};
 use super::SheetError;
 
 /// Kinds of finding and the command that fixes each, the worst first.
-pub const FINDINGS: [(&str, &str); 18] = [
+pub const FINDINGS: [(&str, &str); 19] = [
     ("no_sheets", "create_drawing_set"),
     ("empty_sheet", "create_drawing_set"),
     ("empty_view", "place_viewport"),
@@ -32,6 +32,7 @@ pub const FINDINGS: [(&str, &str); 18] = [
     ("outside", "place_viewport"),
     ("overlap", "place_viewport"),
     ("stamp_empty", "create_drawing_set"),
+    ("axis_loose", "update_elements"),
     ("build", "render_sheet"),
 ];
 
@@ -84,6 +85,8 @@ pub struct AuditReport {
     pub rooms: usize,
     pub openings: usize,
     pub findings: Vec<Finding>,
+    /// «sheet: what» is printed empty or unresolved.
+    pub unfilled: Vec<String>,
 }
 
 fn me(e: ddc_model::Error) -> SheetError {
@@ -203,6 +206,55 @@ fn dimensioned(m: &Model, level: i64, prims: &[ViewPrim], all: &[Opening]) -> Re
     Ok(out)
 }
 
+/// How far a wall line or a column may stand from an axis and still be what it marks, m.
+const WALL_OFF: f64 = 0.5;
+const COLUMN_OFF: f64 = 1.0;
+
+/// Axes along x or y that no wall, curtain wall or beam runs on and no column stands at: the
+/// building has moved out from under them and the sheets still show them.
+pub fn loose_axes(m: &Model) -> Result<Vec<String>, SheetError> {
+    // straight runs as [ax, ay, bx, by, bulge]
+    let rows = |q: &str| -> Result<Vec<[f64; 5]>, SheetError> {
+        let mut st = m.sql().prepare(q).map_err(sql)?;
+        let v = st.query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?])).map_err(sql)?;
+        v.collect::<Result<_, _>>().map_err(sql)
+    };
+    let mut runs = vec![];
+    for table in ["wall", "curtain_wall", "beam"] {
+        runs.extend(rows(&format!("SELECT ax, ay, bx, by, bulge FROM {table}"))?);
+    }
+    let posts = rows("SELECT x, y, x, y, 0.0 FROM col")?;
+    if runs.is_empty() && posts.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut out = vec![];
+    for g in m.grids().map_err(me)? {
+        let (a, b) = (g.spec.a, g.spec.b);
+        // the coordinate that stays the same along the axis
+        let k = match () {
+            _ if g.spec.bulge != 0.0 => continue,
+            _ if (a.0 - b.0).abs() < 0.01 => 0,
+            _ if (a.1 - b.1).abs() < 0.01 => 1,
+            _ => continue,
+        };
+        let at = [a.0, a.1][k];
+        let near = |v: f64, by: f64| (v - at).abs() <= by;
+        // a straight run lies along the axis; an arc holds it where it ends on it or bulges to it
+        let holds = |r: &[f64; 5]| {
+            let [ax, ay, bx, by, bulge] = *r;
+            if bulge == 0.0 {
+                return near(r[k], WALL_OFF) && near(r[k + 2], WALL_OFF);
+            }
+            let crown = [(ax + bx) / 2.0 + (by - ay) * bulge / 2.0, (ay + by) / 2.0 - (bx - ax) * bulge / 2.0];
+            [r[k], r[k + 2], crown[k]].into_iter().any(|v| near(v, WALL_OFF))
+        };
+        if !runs.iter().any(holds) && !posts.iter().any(|c| near(c[k], COLUMN_OFF)) {
+            out.push(g.name);
+        }
+    }
+    Ok(out)
+}
+
 /// Sheets the check covers when none are named: the drawing set, else every sheet.
 fn default_sheets(m: &Model) -> Result<Vec<i64>, SheetError> {
     let all = m.sheets().map_err(me)?;
@@ -278,6 +330,7 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
         }
         let one = super::check_set(m, &[id], &cx)?;
         drawn.outside.extend(one.outside);
+        rep.unfilled.extend(one.unfilled);
         drawn.overlaps.extend(one.overlaps);
         drawn.warnings.extend(one.warnings);
         let s = m.sheet(id).map_err(me)?;
@@ -436,6 +489,7 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
     }
     book.put("stamp_empty", "", "", blank.into_iter().map(|f| (ctx.text)(&format!("data_export.info.{f}"))).collect());
     layout(&mut book, &drawn);
+    book.put("axis_loose", "", "", loose_axes(m)?);
     let rank = |c: &str| FINDINGS.iter().position(|f| f.0 == c).unwrap_or(usize::MAX);
     rep.findings = book.findings;
     rep.findings.sort_by_key(|f| rank(f.code));

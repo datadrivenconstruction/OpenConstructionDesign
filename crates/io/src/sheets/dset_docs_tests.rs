@@ -1090,3 +1090,30 @@ fn a_sheet_names_the_open_map_sources_of_its_project() {
     m.set_site_layer_visible(m.site_layers().unwrap()[0].id, false).unwrap();
     assert!(!all_texts(&m, sheet).iter().any(|t| t.contains("OpenStreetMap")));
 }
+
+/// An axis the building has moved away from stays on every sheet: the check names it.
+#[test]
+fn an_axis_no_wall_or_column_holds_is_named() {
+    let (mut m, _, _) = sample(Sample::House, Stage::Construction);
+    assert!(!codes(&audit(&m)).contains("axis_loose"), "{:?}", audit(&m).findings);
+    m.add_grid(&ddc_model::GridSpec::line("Z", (1000.0, 0.0), (1000.0, 10.0))).unwrap();
+    let r = audit(&m);
+    let f = r.findings.iter().find(|f| f.code == "axis_loose").expect("the axis is named");
+    assert_eq!(f.names, ["Z"]);
+}
+
+#[test]
+fn an_axis_held_by_a_curtain_wall_an_arc_wall_or_a_beam_is_not_loose() {
+    let mut m = Model::open(":memory:").unwrap();
+    for q in [
+        "INSERT INTO curtain_wall(level,name,ax,ay,bx,by,bulge,base_offset,height,ugrid,vgrid,mullion_in,mullion_border) VALUES(1,'c',20,0,20,8,0,0,3,'','','','')",
+        "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,bulge) VALUES(1,1,40,0,40,8,0,3,0.5)",
+        "INSERT INTO beam(level,mtype,ax,ay,az,bx,by,bz,bulge,yjust,zjust,rotation,start_ext,end_ext,join_start,join_end) VALUES(1,1,0,30,3,5,30,3,0,0,0,0,0,0,'','')",
+    ] {
+        m.sql().execute(q, []).unwrap();
+    }
+    for (name, a, b) in [("C", (20.0, -1.0), (20.0, 9.0)), ("R", (40.0, -1.0), (40.0, 9.0)), ("B", (-1.0, 30.0), (6.0, 30.0)), ("Z", (60.0, -1.0), (60.0, 9.0))] {
+        m.add_grid(&ddc_model::GridSpec::line(name, a, b)).unwrap();
+    }
+    assert_eq!(super::dset_audit::loose_axes(&m).unwrap(), ["Z"]);
+}
