@@ -1,4 +1,5 @@
 {
+ "ai.reimport.delete_title": "{file}: eliminar los elementos que ya no están en el archivo ({n}); modificados aquí y conservados: {edited}",
  "ai.issue.mass_delete": "Se eliminarían {0} de {1} elementos. La persona debe confirmarlo",
  "ai.issue.wipe": "El plan eliminaría los {1} elementos del modelo ({0} eliminados). Nunca se aplica en un solo paso"
 }

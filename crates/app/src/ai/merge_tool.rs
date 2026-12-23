@@ -134,13 +134,38 @@ pub fn source_reimport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     if !path.is_file() {
         return Err(CmdError::wire(ErrorCode::NotFound, format!("{} does not exist", fmt::text(&path.to_string_lossy()))));
     }
+    // the re-import itself never deletes and never lifts the mass-change refusal: the model
+    // cannot grant itself either, so what left the file goes through the card like any deletion
+    // without a window nobody reads the file: nothing may be queued for it
+    if c.windowless {
+        return Err("source_reimport needs the application window; this run has none, so nothing is re-imported or deleted".into());
+    }
     let flag = |k: &str| a[k].as_bool().unwrap_or(false);
-    let offer = crate::source_watch::ReimportOffer {
-        path: path.clone(),
-        source: info.source.clone(),
-        delete_removed: flag("delete_removed"),
-        allow_mass_change: flag("allow_mass_change"),
-    };
+    let (delete, mass) = (flag("delete_removed"), flag("allow_mass_change"));
+    let ifc = crate::source_watch::is_ifc(&path);
+    let imported: i64 = c.ed.model.sql().query_row("SELECT count(*) FROM ext_ref", [], |r| r.get(0)).map_err(|e| e.to_string())?;
+    let gone = if ifc && imported > 0 && (delete || mass) { Some(gone_from(c, &path)?) } else { None };
+    let mut card = None;
+    // only the chat's own card waits for the re-import; another actor deletes by its own call
+    let mine = cx.actor == "chat";
+    let mut left = vec![];
+    if let Some(mut g) = gone.filter(|g| delete && !g.elements.is_empty()) {
+        if mine {
+            let file = path.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+            let title = ddc_ui::Catalog::new(ddc_ui::Lang::from_code(c.lang)).tf(
+                "ai.reimport.delete_title",
+                &[("file", &fmt::text(&file)), ("n", &g.elements.len().to_string()), ("edited", &g.kept_edited.to_string())],
+            );
+            let refs: Vec<String> = g.elements.iter().map(|(k, id)| format!("{k}:{id}")).collect();
+            let call = json!({"title": title, "why": a["why"], "target": {"refs": refs}});
+            let done = super::tools_write::delete_elements(c, &call, cx)?;
+            card = Some(serde_json::from_str::<J>(&done.reply.text).unwrap_or(J::String(done.reply.text)));
+        } else {
+            left = std::mem::take(&mut g.elements);
+        }
+    }
+    let item = card.as_ref().and_then(|c| c["item"].as_u64()).and_then(|i| u32::try_from(i).ok());
+    let offer = crate::source_watch::ReimportOffer { path: path.clone(), source: info.source.clone(), item };
     c.audit_as(cx.actor, "tool_write", Some(format!("reimport {}", fmt::text(&info.source))), None, "ok");
     c.send(FromWorker::Reimport(offer));
     let mut o = Out::new(c.max_chars);
@@ -148,7 +173,36 @@ pub fn source_reimport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     o.put("path", &json!(fmt::text(&path.to_string_lossy())));
     o.put("status", &json!("started"));
     o.put("next", &json!("The Origin panel reads the file and merges it as one undo step; its status line reports updated, kept and conflicts."));
+    if let Some(card) = card {
+        o.put("deletion", &card);
+        o.put("deletion_note", &json!("The re-import itself deletes nothing. What the file no longer has is an item on the card, removed under the same confirmation as any deletion of yours and only once the re-import has landed; if it does not land the item leaves the card. Say how many and from which file, not that they are gone."));
+    } else if !left.is_empty() {
+        let refs: Vec<String> = left.iter().map(|(k, id)| format!("{k}:{id}")).collect();
+        o.put("no_longer_in_file", &json!({"count": refs.len(), "elements": refs.iter().take(200).collect::<Vec<_>>()}));
+        o.put("deletion_note", &json!("Nothing is deleted by this call: once the re-import has landed, delete them with delete_elements if the person wants that."));
+    } else if delete && !ifc {
+        o.put("deletion_note", &json!("Nothing is deleted: for this format only the person can remove what the file no longer has, in the Origin panel."));
+    }
+    if mass {
+        o.put("allow_mass_change_note", &json!("Ignored: only the person can allow a mass change, in the Origin panel."));
+    }
     Ok(o.finish().into())
+}
+
+/// What a re-import of the IFC at `path` would delete; the project is left as it is.
+fn gone_from(c: &mut Core, path: &std::path::Path) -> Result<ddc_io::ifc::Gone, String> {
+    let plan = ddc_io::ifc::plan_file(path, &crate::jobs::Progress::new()).map_err(|e| e.to_string())?;
+    ddc_io::ifc::gone_by(&mut c.ed.model, &plan).map_err(|e| {
+        let e = e.to_string();
+        if e.contains(ddc_model::source::MASS_CHANGE) {
+            format!(
+                "{e}. Only the person can allow this: in the Origin panel, Re-import with large changes allowed; \
+                 allow_mass_change has no effect here"
+            )
+        } else {
+            e
+        }
+    })
 }
 
 /// True when an installed, trusted reader module reads the file's format.
