@@ -738,6 +738,10 @@ impl Edit3d {
         self.rect = Some(rect);
         view.capture =
             self.tool == Tool::Box || self.drag.is_some() || crate::mass_tools::capturing(ed);
+        // press and release come in separate frames: the drag begun on the press must not eat the click
+        view.click_through = self.tool == Tool::Select
+            && !crate::mass_tools::capturing(ed)
+            && (matches!(self.drag, Some(Drag3::Box { .. })) || self.body.is_some_and(|b| !b.live));
         view.modelling = self.busy() || plan_route::live(ed);
         // the picture may be of the model before the last change: what moved is not picked
         let clicked = view.show(ui, scene).filter(|c| {
@@ -1380,7 +1384,8 @@ impl Edit3d {
                 if let Some(p) = pointer.or(ui.input(|i| i.pointer.interact_pos())) {
                     paint::rubber(&painter, from, p, ov);
                     if ui.input(|i| i.pointer.primary_released()) {
-                        after = if (p - from).length() > DRAG_PX {
+                        // what egui still counts as a click (a trembling hand) is no frame
+                        after = if (p - from).length() > DRAG_PX && clicked.is_none() {
                             After::Box(Rect::from_two_pos(from, p), p.x < from.x)
                         } else if self.tool == Tool::Select {
                             // a click: the Select tool's own click picks it
