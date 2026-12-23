@@ -179,6 +179,76 @@ fn saved_by_2_0_8(dir: &std::path::Path) -> std::path::PathBuf {
     p
 }
 
+/// The same house as a format 63 program left it, in a directory of its own.
+fn format_63(tag: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("ddc-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = saved_by_2_0_8(&dir);
+    rusqlite::Connection::open(&file).unwrap().execute("UPDATE meta SET value=63 WHERE key='schema_version'", []).unwrap();
+    (dir, file)
+}
+
+/// (stored format, whether `dim` has the hand column), read without opening the file as a model.
+fn shape_on_disk(p: &std::path::Path) -> (i64, bool) {
+    let c = rusqlite::Connection::open(p).unwrap();
+    let v = c.query_row("SELECT value FROM meta WHERE key='schema_version'", [], |r| r.get(0)).unwrap();
+    let n: i64 = c.query_row("SELECT count(*) FROM pragma_table_info('dim') WHERE name='annot_hand'", [], |r| r.get(0)).unwrap();
+    (v, n == 1)
+}
+
+fn min_reader(m: &Model) -> i64 {
+    m.sql().query_row("SELECT value FROM meta WHERE key='min_reader'", [], |r| r.get(0)).unwrap()
+}
+
+#[test]
+fn a_format_63_project_is_backed_up_before_the_hand_columns_are_added() {
+    let (dir, file) = format_63("annot63");
+    let m = Model::open(file.to_str().unwrap()).unwrap();
+    assert_eq!(m.schema_version().unwrap(), crate::schema::VERSION);
+    assert!(crate::schema::STEPS.contains(&64));
+    drop(m);
+    assert_eq!(shape_on_disk(&dir.join("house_2.0.8_annot.ddc.bak-v63")), (63, false));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_upgrade_stopped_half_way_leaves_the_old_project_usable() {
+    let (dir, file) = format_63("annot63half");
+    // the dim columns are added first; this name then makes the next statement fail
+    rusqlite::Connection::open(&file).unwrap().execute_batch("CREATE INDEX view_hand ON level(name)").unwrap();
+    assert!(Model::open(file.to_str().unwrap()).is_err());
+    assert_eq!(shape_on_disk(&file), (63, false), "nothing of the upgrade stays");
+    assert_eq!(shape_on_disk(&dir.join("house_2.0.8_annot.ddc.bak-v63")), (63, false));
+    rusqlite::Connection::open(&file).unwrap().execute_batch("DROP INDEX view_hand").unwrap();
+    let m = Model::open(file.to_str().unwrap()).unwrap();
+    let n: i64 = m.sql().query_row("SELECT count(*) FROM dim", [], |r| r.get(0)).unwrap();
+    assert_eq!(n, 14);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// 2.1.0 reads up to format 63 and its auto-dimensioning removes every dimension it made,
+/// edited or not: only a file that holds an edited dimension asks for a newer reader.
+#[test]
+fn a_dimension_edited_by_hand_keeps_older_builds_out() {
+    let (dir, file) = format_63("annot63reader");
+    let path = file.to_str().unwrap();
+    let mut m = Model::open(path).unwrap();
+    let id = |m: &Model, sql: &str| -> i64 { m.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
+    let tag = id(&m, "SELECT id FROM dim WHERE kind='tag' ORDER BY id");
+    let dim = id(&m, "SELECT id FROM dim WHERE kind='linear' AND auto=1 ORDER BY id");
+    m.drag_tags(&[(tag, (2.5, 2.0))]).unwrap();
+    assert_eq!(min_reader(&m), crate::schema::MIN_READER, "a moved tag survives an older build");
+    m.set_dim_text(dim, Some((0.3, 0.2))).unwrap();
+    assert_eq!(min_reader(&m), 64);
+    drop(m);
+    assert_eq!(min_reader(&Model::open(path).unwrap()), 64);
+    // a later upgrade writes the claim again and must not lower it
+    rusqlite::Connection::open(&file).unwrap().execute("UPDATE meta SET value=63 WHERE key='schema_version'", []).unwrap();
+    assert_eq!(min_reader(&Model::open(path).unwrap()), 64);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn a_file_saved_by_the_published_2_0_8_opens_takes_the_drags_saves_and_reopens() {
     use crate::{DimGeom, TagOrient};
