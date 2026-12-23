@@ -8,10 +8,13 @@ usage: python tools/icons/polish_r.py [<assets/icons_r>]
 - The plain plus and close glyphs are redrawn on the exact centre of the canvas (Solid: one
   flat stroke in place of the two-tone tube).
 - "tune" tracks stop at the knobs (they used to cross them).
+- Glyphs the pack lacks are drawn by r_extra.py.
 - "attach" is the composer's paper clip; the roof-attach drawing moves to its command name wall-attach."""
 import re
 import sys
 from pathlib import Path
+
+import r_extra
 
 MARK = 'data-badge="1"'
 # Per master: stroke of the mark inside the disc, disc radius, gap ring, arm half-length.
@@ -236,6 +239,7 @@ def tune(svg):
 
 
 def main(root: Path) -> None:
+    r_extra.main(root)
     n = {"badge": 0, "centred": 0, "clip": paper_clip(root)}
     for f in sorted(root.glob("*/*/*.svg")):
         style, size, name = f.parent.parent.name, int(f.parent.name), f.stem
