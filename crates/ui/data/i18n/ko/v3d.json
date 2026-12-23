@@ -91,5 +91,7 @@
  "v3d.cut.pick_hint": "자를 면을 클릭하세요. Esc로 취소합니다.",
  "v3d.cut.remove": "평면 제거",
  "cmd.view.services_3d": "3D에서 건물 설비 보기",
- "v3d.focus.imported": "가져온 설비"
+ "v3d.focus.imported": "가져온 설비",
+ "v3d.vg.ports": "연결부",
+ "v3d.vg.ports.tip": "장비가 연결되는 위치: 방향, 크기, 계통. 선택한 장비에 표시되며 시스템 탭에서는 모든 장비에 표시됩니다."
 }

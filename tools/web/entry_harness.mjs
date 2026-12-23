@@ -835,6 +835,30 @@ out.push(await run(mount, "draft_changed", 1400, async ({ h, ed, posted, el, las
   return { notes };
 }, { __DDC_RETRY_MS: 200 }));
 
+// the three reads of an open are asked at once and answered one after another, all later than the
+// 200 ms one read alone is given; then a host that answers none of them
+out.push(await run(mount, "slow_reads", 1400, async ({ h, posted }) => {
+  h.post(open("edit", true, true));
+  const reads = () => posted.filter((m) => m.type === "read_file");
+  for (let i = 0; i < 100 && reads().length < 3; i++) await sleep(5);
+  const together = reads().length;
+  for (const [i, m] of reads().entries()) {
+    await sleep([450, 150, 120][i]);
+    h.post({ bridge: 1, type: "file", request_id: m.request_id, ok: true, bytes: new Uint8Array(30) });
+  }
+  await sleep(20);
+  h.unmount();
+  return { together };
+}, { __DDC_REPLY_MS: 200 }));
+
+out.push(await run(mount, "silent_reads", 1400, async ({ h, el }) => {
+  h.post(open("edit", true, true));
+  await sleep(1200);
+  const told = el.children.some((c) => c.attrs.role === "alert" && !c.removed);
+  h.unmount();
+  return { told };
+}, { __DDC_REPLY_MS: 200 }));
+
 out.push(await run(mount, "hosted", 1400, async ({ h, ed, posted }) => {
   h.post({ ...open("edit", false), ui: { title_bar: false } });
   await answerFiles(h, posted, 0);

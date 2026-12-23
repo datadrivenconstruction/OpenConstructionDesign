@@ -91,5 +91,7 @@
  "v3d.cut.pick_hint": "Klik op een vlak om daar te snijden. Esc annuleert.",
  "v3d.cut.remove": "Vlak verwijderen",
  "cmd.view.services_3d": "Installaties in 3D",
- "v3d.focus.imported": "Geïmporteerde installaties"
+ "v3d.focus.imported": "Geïmporteerde installaties",
+ "v3d.vg.ports": "Aansluitingen",
+ "v3d.vg.ports.tip": "Waar apparatuur aansluit: richting, maat en systeem. Zichtbaar voor de selectie en op het tabblad Systemen voor alle apparatuur."
 }

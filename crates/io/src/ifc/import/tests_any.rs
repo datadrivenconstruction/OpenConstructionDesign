@@ -2539,6 +2539,25 @@ fn foreign_type_maps_become_one_family_with_placed_instances() {
 }
 
 #[test]
+fn a_refused_cut_in_a_type_map_is_reported_for_every_instance() {
+    let mut b = typed_maps("IFCFURNITURE");
+    // the map's cube minus a lone triangle through it: no closed body to subtract
+    let cube = b.s.lines().find(|l| l.contains("=IFCTRIANGULATEDFACESET(")).and_then(|l| l.split('=').next()).unwrap().to_string();
+    let pts = b.add("IFCCARTESIANPOINTLIST3D(((0.5,-1.,-1.),(0.5,3.,-1.),(0.5,-1.,3.)))");
+    let open = b.add(&format!("IFCTRIANGULATEDFACESET(#{pts},$,.F.,((1,2,3)),$)"));
+    let cut = b.add(&format!("IFCBOOLEANRESULT(.DIFFERENCE.,{cube},#{open})"));
+    let item = format!("'Tessellation',({cube}))");
+    assert_eq!(b.s.matches(&item).count(), 1);
+    b.s = b.s.replace(&item, &format!("'Tessellation',(#{cut}))"));
+    let p = plan_of(&b.finish("IFC4"));
+    assert_eq!((p.comps.len(), p.report.type_families), (2, 2), "{:?}", p.report.as_mesh);
+    for what in ["boolean difference not cut", "cut refused: the body to subtract is not closed"] {
+        let n = p.report.approximated.get(&format!("IFCFURNITURE: {what}"));
+        assert_eq!(n, Some(&2), "{what}: {:?}", p.report.approximated);
+    }
+}
+
+#[test]
 fn type_drafts_offer_doors_as_hosted_openings() {
     let src = typed_maps("IFCDOOR").finish("IFC4");
     let f = StepFile::parse(src.as_bytes()).unwrap();

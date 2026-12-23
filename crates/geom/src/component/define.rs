@@ -11,6 +11,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::flex::{self, Failure};
+use super::name;
 use super::table::Table;
 use super::{Axis, Category, Family, FamilyError, Hosting, Kind, Lod, Value, OUT_OF_RANGE};
 
@@ -230,6 +231,8 @@ pub struct FormDef {
     pub turn: Option<[String; 3]>,
     /// Literal material name, instead of a material parameter.
     pub look: Option<String>,
+    /// Colour of its own: `#RRGGBB`, or the name of a text parameter that holds one.
+    pub color: Option<String>,
     /// Axis of `turn`: z (in plan) unless x or y.
     pub turn_axis: Axis,
     /// Extrude and loft: rounded edges, `[r]` or `[first, last]`; sweep: `[r]`, the bend radius
@@ -334,6 +337,8 @@ pub struct FamilyDef {
     /// Placed nested families (`nest` lines).
     pub nests: Vec<NestDef>,
     pub groups: Vec<GroupDef>,
+    /// Names people read, by identifier (`label` lines).
+    pub labels: Vec<(String, String)>,
 }
 
 /// What a nest places: a nested family (and optional type), or the type a familytype
@@ -415,9 +420,7 @@ pub struct Accepted {
 pub const SWEEP_STEPS: usize = 16;
 
 fn ident(s: &str) -> bool {
-    let mut c = s.chars();
-    c.next().is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-        && c.all(|c| c.is_ascii_alphanumeric() || c == '_')
+    name::is_ident(s) && matches!(name::nfc(s), std::borrow::Cow::Borrowed(_))
 }
 
 /// One-line source: no line breaks or comments that would change the lowered text.
@@ -489,7 +492,20 @@ impl FamilyDef {
             if seen.contains(&n) {
                 return Err(rej(path, "duplicate", format!("name {n} is used twice")));
             }
+            if name::is_reserved(n) {
+                return Err(rej(path, "reserved", format!("name '{n}' is a word of the formulas; choose another one")));
+            }
             seen.push(n);
+        }
+        for (i, (id, text)) in self.labels.iter().enumerate() {
+            let shown = name::shown(text).map_err(|m| rej(format!("/labels/{id}"), "invalid", m))?;
+            if !ident(id) || shown != *text {
+                return Err(rej(format!("/labels/{id}"), "invalid", "labels map an identifier to the name people read"));
+            }
+            let twin = self.labels[..i].iter().find(|l| l.1 == *text).map(|l| l.0.as_str());
+            if let Some(other) = twin.or_else(|| seen.iter().copied().find(|n| *n == text && *n != id)) {
+                return Err(rej(format!("/labels/{id}"), "duplicate", format!("the shown name '{text}' already means {other}")));
+            }
         }
         for (i, p) in self.params.iter().enumerate() {
             let path = format!("/params/{i}");
@@ -562,6 +578,11 @@ impl FamilyDef {
             if let Some(m) = &f.material {
                 if !ident(m) {
                     return Err(rej(format!("/forms/{i}/material"), "invalid", format!("material '{m}' is not a parameter name")));
+                }
+            }
+            if let Some(c) = f.color.as_deref().map(str::trim) {
+                if !ident(c) {
+                    super::rgb(c).map_err(|m| rej(format!("/forms/{i}/color"), "invalid", format!("{m} nor a text parameter")))?;
                 }
             }
             if f.material.is_some() && f.look.is_some() {
@@ -787,6 +808,9 @@ impl FamilyDef {
                 let b = |x: Option<f64>| x.map_or("_".to_string(), |x| num_lit(x, &p.unit));
                 out.push((format!("limit {} {} {}", p.name, b(p.min), b(p.max)), path));
             }
+        }
+        for (id, t) in &self.labels {
+            out.push((format!("label {id} \"{t}\""), format!("/labels/{id}")));
         }
         for (i, r) in self.refs.iter().enumerate() {
             let ax = match r.axis {
@@ -1100,6 +1124,11 @@ impl FormDef {
         if let Some(m) = &self.look {
             s.push_str(&format!(" mat(\"{}\")", m.trim()));
         }
+        match self.color.as_deref().map(str::trim) {
+            Some(c) if c.starts_with('#') => s.push_str(&format!(" color(\"{c}\")")),
+            Some(p) => s.push_str(&format!(" color({p})")),
+            None => {}
+        }
         // the part turns first, so each copy of a pattern is turned about its own axis
         if let Some(t) = &self.turn {
             let ax = match self.turn_axis {
@@ -1273,7 +1302,9 @@ pub fn sweep_limits(f: &Family, base: &[(String, Value)]) -> Vec<SweepRow> {
     f.limits
         .iter()
         .filter(|l| f.param(&l.param).is_some_and(|p| p.formula.is_none()))
-        .filter_map(|l| {
+        .enumerate()
+        .filter_map(|(k, l)| {
+            crate::cancel::stage("limits", k, f.limits.len());
             let (from, to, steps) = sweep_range(f, l)?;
             let s = flex::sweep(f, base, &l.param, from, to, steps);
             let breaks_at = flex::first_failure(&s).map(|(v, e)| (v, e.to_string()));
@@ -1356,6 +1387,40 @@ fn check_ports(d: &FamilyDef, f: &Family, paths: &[String], vals: &[(String, Val
 /// Validates and lowers a definition: text parses, every type builds, every test builds,
 /// and every connector sits on the body of every type.
 pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
+    // a draft is read again with every later step on it, and a changed one brings its nested
+    // definitions back unchanged
+    let text = format!("{d:?}");
+    if let Some((a, checks)) = accepted(|v| v.iter().find(|x| x.0 == text).map(|x| (x.1.clone(), x.2))) {
+        if !crate::cancel::passed(checks) {
+            return Ok(a);
+        }
+    }
+    let from = crate::cancel::checks();
+    let a = define_new(d)?;
+    if !crate::cancel::requested() {
+        let checks = crate::cancel::checks().saturating_sub(from);
+        accepted(|v| {
+            v.retain(|x| x.0 != text);
+            v.push_back((text, a.clone(), checks));
+            if v.len() > ACCEPTED_KEPT {
+                v.pop_front();
+            }
+        });
+    }
+    Ok(a)
+}
+
+/// Accepted definitions kept, the newest last.
+const ACCEPTED_KEPT: usize = 24;
+
+type Kept = std::collections::VecDeque<(String, Accepted, u64)>;
+
+fn accepted<R>(f: impl FnOnce(&mut Kept) -> R) -> R {
+    static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Kept::new());
+    f(&mut KEPT.lock().unwrap_or_else(|p| p.into_inner()))
+}
+
+fn define_new(d: &FamilyDef) -> Result<Accepted, Rejection> {
     let lines = d.lines()?;
     // each nested definition passes on its own first, so its refusals point inside it
     for (i, c) in d.families.iter().enumerate() {
@@ -1365,6 +1430,7 @@ pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
     let text: String = lines.iter().map(|l| format!("{}\n", l.0)).collect();
     let f = Family::parse(&text).map_err(|e| reject(d, &paths, &e))?;
     for (i, t) in f.types.iter().enumerate() {
+        crate::cancel::stage("types", i, f.types.len());
         if let Some(e) = flex::try_check(&f, &t.values, &[]).failure {
             let mut r = reject_failure(d, &f, &paths, &e);
             r.msg = format!("type {}: {}", t.name, r.msg);
@@ -1381,7 +1447,8 @@ pub fn define(d: &FamilyDef) -> Result<Accepted, Rejection> {
         }
         check_ports(d, &f, &paths, &[], "defaults")?;
     }
-    for t in &f.types {
+    for (i, t) in f.types.iter().enumerate() {
+        crate::cancel::stage("connectors", i, f.types.len());
         check_ports(d, &f, &paths, &t.values, &format!("type {}", t.name))?;
     }
     let mut trials = vec![];

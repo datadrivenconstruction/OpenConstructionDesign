@@ -45,6 +45,15 @@ pub(super) fn domain_2x3(type_class: &str, words: &str) -> Option<MepDomain> {
 /// System type from the group's PredefinedType and name; the network kind decides when the
 /// file says nothing usable.
 pub(super) fn kind_of(domain: MepDomain, predefined: &str, name: &str) -> SystemKind {
+    kind_said(domain, predefined, name).unwrap_or(match domain {
+        MepDomain::Duct => SystemKind::SupplyAir,
+        MepDomain::Pipe => SystemKind::ColdWater,
+        MepDomain::CableTray | MepDomain::Conduit => SystemKind::Power,
+    })
+}
+
+/// System type the file states, None when it says nothing usable.
+pub(super) fn kind_said(domain: MepDomain, predefined: &str, name: &str) -> Option<SystemKind> {
     let n = name.to_lowercase();
     let k = match predefined.to_ascii_uppercase().as_str() {
         "VENTILATION" | "AIRCONDITIONING" => {
@@ -65,11 +74,7 @@ pub(super) fn kind_of(domain: MepDomain, predefined: &str, name: &str) -> System
         "GAS" | "OXYGEN" | "COMPRESSEDAIR" | "VACUUM" => Some(SystemKind::MedicalGas),
         _ => None,
     };
-    k.filter(|k| k.domains().contains(&domain)).unwrap_or(match domain {
-        MepDomain::Duct => SystemKind::SupplyAir,
-        MepDomain::Pipe => SystemKind::ColdWater,
-        MepDomain::CableTray | MepDomain::Conduit => SystemKind::Power,
-    })
+    k.filter(|k| k.domains().contains(&domain))
 }
 
 /// One segment as a run of two points. `level_of` picks the level from the lowest z.

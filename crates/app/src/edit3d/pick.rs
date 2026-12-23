@@ -738,6 +738,16 @@ impl Bodies {
         self.unseen.get(i).copied().unwrap_or(false)
     }
 
+    /// What `set_unseen` marked, for the key of a kept hit list.
+    pub fn unseen_marks(&self) -> &[bool] {
+        &self.unseen
+    }
+
+    #[cfg(test)]
+    pub fn mark_unseen(&mut self, marks: Vec<bool>) {
+        self.unseen = marks;
+    }
+
     /// Marks what the view does not show: a body whose category has a coverage (`cov`, by
     /// category number) below `PICK_COVERAGE`, or whose target the view hides.
     pub fn set_unseen(&mut self, scene: &Scene, cov: &[f32; 16], hidden: &dyn Fn(Target) -> bool) {

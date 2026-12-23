@@ -1730,6 +1730,16 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("s;?s;?s"),
         Some("s;?s;?s"),
     ]),
+    ("IFCMATERIALCONSTITUENT", [
+        None,
+        Some("?s;?s;r;?n;?s"),
+        Some("?s;?s;r;?n;?s"),
+    ]),
+    ("IFCMATERIALCONSTITUENTSET", [
+        None,
+        Some("?s;?s;?l(r)"),
+        Some("?s;?s;?l(r)"),
+    ]),
     ("IFCMATERIALDEFINITIONREPRESENTATION", [
         Some("?s;?s;l(r);r"),
         Some("?s;?s;l(r);r"),
@@ -1749,6 +1759,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
         Some("r;e=AXIS1|AXIS2|AXIS3;e=NEGATIVE|POSITIVE;n"),
         Some("r;e=AXIS1|AXIS2|AXIS3;e=NEGATIVE|POSITIVE;n;?n"),
         Some("r;e=AXIS1|AXIS2|AXIS3;e=NEGATIVE|POSITIVE;n;?n"),
+    ]),
+    ("IFCMATERIALLIST", [
+        Some("l(r)"),
+        Some("l(r)"),
+        Some("l(r)"),
     ]),
     ("IFCMATERIALPROPERTIES", [
         Some("r"),
@@ -2682,6 +2697,11 @@ pub(super) const CLASSES: &[(&str, [Option<&str>; 3])] = &[
             INED"),
         Some("s;?r;?s;?s;?s;?l(r);?l(r);?s;?s;e=AWNING|JALOUSIE|NOTDEFINED|SHUTTER|USERDEF\
             INED"),
+    ]),
+    ("IFCSHAPEASPECT", [
+        Some("l(r);?s;?s;e=F|T|U;r"),
+        Some("l(r);?s;?s;e=F|T|U;?r"),
+        Some("l(r);?s;?s;e=F|T|U;?r"),
     ]),
     ("IFCSHAPEREPRESENTATION", [
         Some("r;?s;?s;l(r)"),

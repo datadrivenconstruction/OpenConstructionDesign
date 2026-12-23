@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use ddc_io::gltf::{json, Props, Scene as Gltf, Value};
 use ddc_model::{Lod, MepPart, Model};
+use ddc_render::glam::Vec3;
 use ddc_render::scene::{TAG_GLASS, TAG_RGB, TAG_TRANSLUCENT, TAG_WINDOW};
 use ddc_render::style::base_tag;
 use ddc_render::{is_translucent, tag_rgb, SceneMesh};
@@ -21,6 +22,7 @@ use crate::phase_ui::sel_ref;
 use crate::scene_ids::{EXT_ROOF_EDGE, EXT_SOLID, TOPO_BASE};
 use crate::solid_tools::{SOLID_BASE, SOLID_SPAN};
 use crate::view3d::scene::mesh_category;
+use crate::view3d::CATS;
 
 const GLASS_ALPHA: f32 = 0.4;
 
@@ -116,6 +118,10 @@ fn material_of(g: &mut Gltf, cat: &str, tag: u32, row: Option<(&str, &ddc_model:
     let Some((name, r)) = row.filter(|_| !is_translucent(t) && t & TAG_RGB == 0) else {
         return material(g, cat, tag);
     };
+    look_material(g, cat, name, r)
+}
+
+fn look_material(g: &mut Gltf, cat: &str, name: &str, r: &ddc_model::material_look::Resolved) -> usize {
     let c = |shift: u32| srgb_to_linear(((r.rgb >> shift) & 255) as f32 / 255.0);
     let alpha = match r.opacity {
         Some(o) => o.clamp(0.0, 1.0),
@@ -130,6 +136,45 @@ fn material_of(g: &mut Gltf, cat: &str, tag: u32, row: Option<(&str, &ddc_model:
         r.ior,
         json!({"category": cat, "material": name}),
     )
+}
+
+/// The body of a component in runs of one material each: its triangles sorted by run, and the
+/// material and length of every run. Empty when no part has a colour or a look of its own.
+fn part_runs(
+    g: &mut Gltf,
+    m: &Model,
+    cat: &str,
+    mesh: &ddc_geom::mesh::Mesh,
+    (names, colors): (&[String], &[Option<u32>]),
+) -> Option<(Vec<[u32; 3]>, Vec<(usize, usize)>)> {
+    let mut runs: BTreeMap<(&str, Option<u32>), Vec<[u32; 3]>> = BTreeMap::new();
+    for (i, t) in mesh.triangles.iter().enumerate() {
+        let part = mesh.face_of.get(i).copied().unwrap_or(0) as usize;
+        let key = (names.get(part).map_or("", String::as_str), colors.get(part).copied().flatten());
+        runs.entry(key).or_default().push(*t);
+    }
+    let (mut tris, mut split, mut own) = (Vec::with_capacity(mesh.triangles.len()), vec![], false);
+    for ((name, color), ts) in runs {
+        let look = m.material_look(name).ok().flatten();
+        let mat = match (color, look) {
+            (None, None) => material(g, cat, 0),
+            (None, Some(r)) => {
+                own = true;
+                look_material(g, cat, name, &r)
+            }
+            (Some(c), look) => {
+                own = true;
+                let name = format!("{name} #{c:06x}");
+                match look {
+                    Some(r) => look_material(g, cat, name.trim(), &ddc_model::material_look::Resolved { rgb: c, ..r }),
+                    None => material(g, cat, tag_rgb([(c >> 16) as u8, (c >> 8) as u8, c as u8], false)),
+                }
+            }
+        };
+        split.push((mat, ts.len()));
+        tris.extend(ts);
+    }
+    own.then_some((tris, split))
 }
 
 /// Metallic, roughness and refraction index: glass is smooth and refractive, the rest matt.
@@ -306,7 +351,18 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<Export, String> {
 
 /// [`build`] that counts levels into `ctl` and stops on its cancel.
 pub fn build_ctl(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress>) -> Result<Export, String> {
+    build_shown(ed, name, None, ctl)
+}
+
+/// [`build_ctl`] without what `shown` leaves out.
+pub fn build_shown(
+    ed: &mut Editor,
+    name: &str,
+    shown: Option<Shown>,
+    ctl: Option<&crate::jobs::Progress>,
+) -> Result<Export, String> {
     let mut b = Steps::new(&ed.model, name)?;
+    b.shown = shown;
     if let Some(c) = ctl {
         c.set_total(b.total);
     }
@@ -333,9 +389,21 @@ pub fn web_share(
     name: &str,
     c: &crate::jobs::Progress,
 ) -> Result<Option<Export>, String> {
+    web_shown(cell, ed, name, None, c)
+}
+
+/// [`web_share`] without what `shown` leaves out.
+pub fn web_shown(
+    cell: &std::cell::RefCell<Option<Steps>>,
+    ed: &mut Editor,
+    name: &str,
+    shown: Option<&Shown>,
+    c: &crate::jobs::Progress,
+) -> Result<Option<Export>, String> {
     let mut s = cell.borrow_mut();
     if s.is_none() {
-        let b = Steps::new(&ed.model, name)?;
+        let mut b = Steps::new(&ed.model, name)?;
+        b.shown = shown.cloned();
         c.set_total(b.total);
         *s = Some(b);
     }
@@ -380,6 +448,7 @@ pub struct Steps {
     issues: Vec<String>,
     levels: Vec<(i64, String, f64)>,
     loose: HashSet<i64>,
+    shown: Option<Shown>,
     /// Elements on each level, for the count.
     on_level: HashMap<i64, u64>,
     next: usize,
@@ -405,6 +474,7 @@ impl Steps {
             issues: vec![],
             levels,
             loose,
+            shown: None,
             on_level,
             next: 0,
             done: 0,
@@ -449,7 +519,7 @@ impl Steps {
     fn level(&mut self, ed: &mut Editor) -> Result<(), String> {
         let i = self.next;
         let (id, lname, _) = self.levels[i].clone();
-        let (g, mats) = (&mut self.g, &self.mats);
+        let (g, mats, shown) = (&mut self.g, &self.mats, self.shown.as_ref());
         ed.level = id;
         ed.reload().map_err(err)?;
         let dz = ed.elevation as f32;
@@ -477,6 +547,9 @@ impl Steps {
                 at: sel.and_then(sel_ref),
                 level: Some(lname.as_str()),
             };
+            if left_out(shown, ed, &o) {
+                continue;
+            }
             add(
                 g,
                 &ed.model,
@@ -498,6 +571,9 @@ impl Steps {
                 at,
                 level: (!is_loose).then_some(lname.as_str()),
             };
+            if left_out(shown, ed, &o) {
+                continue;
+            }
             let pos: Vec<[f32; 3]> = p.pos.iter().map(|v| [v.x, v.y, v.z + dz]).collect();
             add(g, &ed.model, mats, &o, p.tag, &pos, &p.tris);
         }
@@ -512,7 +588,7 @@ impl Steps {
     fn finish(&mut self, ed: &Editor) -> Result<Export, String> {
         let mut g = std::mem::replace(&mut self.g, Gltf::new(""));
         let mut issues = std::mem::take(&mut self.issues);
-        let mats = &self.mats;
+        let (mats, shown) = (&self.mats, self.shown.as_ref());
         let names: HashMap<i64, &str> = self.levels.iter().map(|l| (l.0, l.1.as_str())).collect();
     let m = &ed.model;
 
@@ -527,6 +603,9 @@ impl Steps {
                 .ok()
                 .and_then(|s| names.get(&s.level).copied()),
         };
+        if left_out(shown, ed, &o) {
+            continue;
+        }
         add(&mut g, m, mats, &o, p.tag, &p.pos, &p.tris);
     }
 
@@ -539,6 +618,9 @@ impl Steps {
             at: ed.sel_of_element(b.element).and_then(sel_ref),
             level: None,
         };
+        if left_out(shown, ed, &o) {
+            continue;
+        }
         add(&mut g, m, mats, &o, b.tag, &b.positions, &b.triangles);
     }
 
@@ -558,6 +640,9 @@ impl Steps {
             at: row.map(|r| ("toposolid", r.0)),
             level: None,
         };
+        if left_out(shown, ed, &o) {
+            continue;
+        }
         add(&mut g, m, mats, &o, b.tag, &lift(&b.positions, dz), &b.triangles);
     }
 
@@ -570,6 +655,9 @@ impl Steps {
             at: Some(("mep_run", b.run)),
             level: names.get(&ri.level).copied(),
         };
+        if left_out(shown, ed, &o) {
+            continue;
+        }
         add(
             &mut g,
             m,
@@ -626,7 +714,7 @@ impl Steps {
                 .flatten()
                 .and_then(|l| names.get(&l).copied()),
         };
-        if i.mesh < cs.meshes.len() {
+        if i.mesh < cs.meshes.len() && !left_out(shown, ed, &o) {
             let mut x = o.extras(m);
             if let Some(r) = recs.get(&i.id) {
                 comp_extras(&mut x["ddc"], r);
@@ -636,13 +724,12 @@ impl Steps {
     }
     for (&(k, cat), places) in &by {
         let mat = material(&mut g, cat, 0);
-        g.add_instances(
-            &format!("{cat} x{}", places.len()),
-            mat,
-            &mesh_positions(&cs.meshes[k]),
-            &cs.meshes[k].triangles,
-            places,
-        );
+        let name = format!("{cat} x{}", places.len());
+        let at = mesh_positions(&cs.meshes[k]);
+        match part_runs(&mut g, m, cat, &cs.meshes[k], (&cs.materials[k], &cs.colors[k])) {
+            Some((tris, split)) => g.add_split_instances(&name, mat, (&at, &tris), split, places),
+            None => g.add_instances(&name, mat, &at, &cs.meshes[k].triangles, places),
+        };
     }
 
     issues.sort();
@@ -777,6 +864,38 @@ mod tests {
             other["classification"],
             json!({ "DIN276": "610", "Uniclass": "Pr_40" })
         );
+    }
+
+    #[test]
+    fn family_parts_keep_their_colour_and_material_in_gltf() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let def = "family Two\nextrude A rect(0, 0, 1m, 1m) z(0, 1m) color(\"#FF0000\")\n\
+            extrude B rect(2m, 0, 3m, 1m) z(0, 1m) mat(\"Steel\") color(\"#0000FF\")\n\
+            extrude C rect(4m, 0, 5m, 1m) z(0, 1m) mat(\"Steel\")\ntype T\n";
+        let fam = ed.model.load_family(def).unwrap();
+        let ctype = ed.model.comp_types(fam).unwrap()[0].0;
+        let level = ed.level;
+        ed.model.add_component(&CompSpec::at(level, ctype, 0.0, 0.0)).unwrap();
+        ed.reload().unwrap();
+        let g = build(&mut ed, "t").unwrap().gltf;
+        let back = glb_json(&ddc_io::gltf::write_glb(&g).unwrap());
+        let n = back["nodes"].as_array().unwrap().iter().find(|n| n["extras"]["ddc"]["table"] == "comp").unwrap();
+        let prims = back["meshes"][n["mesh"].as_u64().unwrap() as usize]["primitives"].as_array().unwrap();
+        let mut seen = vec![];
+        for p in prims {
+            let m = &back["materials"][p["material"].as_u64().unwrap() as usize];
+            let c: Vec<f64> = (0..3).map(|k| m["pbrMetallicRoughness"]["baseColorFactor"][k].as_f64().unwrap()).collect();
+            seen.push((c, back["accessors"][p["indices"].as_u64().unwrap() as usize]["count"].as_u64().unwrap()));
+        }
+        assert_eq!(seen.len(), 3, "{seen:?}");
+        assert!(seen.iter().all(|s| s.1 == 36), "a box is 12 triangles: {seen:?}");
+        for want in [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]] {
+            assert!(seen.iter().any(|s| s.0 == want), "{want:?} in {seen:?}");
+        }
+        // the third body has the look of its material
+        let steel = ed.model.material_look("Steel").unwrap().expect("steel has a look").rgb;
+        let lin = srgb_to_linear(((steel >> 8) & 255) as f32 / 255.0);
+        assert!(seen.iter().any(|s| (s.0[1] - f64::from(lin)).abs() < 1e-5 && lin > 0.0), "{seen:?}");
     }
 
     #[test]
@@ -1137,4 +1256,174 @@ mod tests {
         }
         assert!(lost.is_empty(), "categories that did not reach the glb: {lost:?}; nodes: {nodes:?}");
     }
+}
+
+/// Direct sunlight on a clear day, lux: what physically based renderers expect of a sun.
+const SUN_LUX: f32 = 100_000.0;
+
+/// What the open 3D view leaves out: hidden and isolated elements and categories. The section
+/// box is not applied, and room markers are drawing aids, not bodies.
+#[derive(Clone)]
+pub struct Shown {
+    vis: crate::isolate::Vis,
+    cats_off: Vec<&'static str>,
+}
+
+impl Shown {
+    fn hides(&self, ed: &Editor, cat: &str, at: Option<(&str, i64)>) -> bool {
+        if matches!(cat, "room" | "room_sep" | "zone") {
+            return true;
+        }
+        // the view's categories: everything it has no name for is "other"
+        let c = CATS.into_iter().find(|c| *c == cat).unwrap_or("other");
+        if self.cats_off.contains(&c) {
+            return true;
+        }
+        let rest = !matches!(self.vis.temp, crate::isolate::Temp::Isolate(_));
+        let Some((table, id)) = at else { return !rest };
+        // a door or window goes with its wall, also on a level that is not the loaded one
+        if table == "opening" {
+            let wall = ed.model.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get::<_, i64>(0));
+            if wall.is_ok_and(|w| !self.vis.visible(ed, Sel::Wall(w))) {
+                return true;
+            }
+        }
+        match crate::section_view::sel_of(table, id).filter(|s| !matches!(s, Sel::Body(..))) {
+            Some(s) => !self.vis.visible(ed, s),
+            None => match crate::elem::by_table(table).map(|f| f.grips) {
+                Some(crate::elem::Cap::Yes(k)) => !self.vis.part_visible((k, id)),
+                _ => !rest,
+            },
+        }
+    }
+}
+
+fn left_out(shown: Option<&Shown>, ed: &Editor, o: &Owner) -> bool {
+    shown.is_some_and(|s| s.hides(ed, o.cat, o.at))
+}
+
+/// The open view as a render export takes it, captured when the command runs.
+#[derive(Clone)]
+pub struct RenderView {
+    camera: ddc_render::OrbitCamera,
+    /// Towards the sun; `None`: it is below the horizon.
+    sun: Option<[f32; 3]>,
+    /// The camera is relative to the active level, the bodies are absolute.
+    elevation: f32,
+    pub shown: Shown,
+}
+
+impl RenderView {
+    pub fn of(a: &crate::shell::EditorApp) -> Self {
+        // the same elements as `prepare_3d` shows, plus the open saved view's hidden set
+        let mut vis = a.plan.b.vis.clone();
+        vis.phase = crate::phase_ui::layer_3d(&a.ed);
+        vis.gfx = crate::view_gfx_ui::layer(&a.ed, ddc_model::ViewKey::ThreeD);
+        vis.range = None;
+        vis.hidden.extend(a.view.nav.view_hidden.iter().copied());
+        let cats_off = CATS
+            .into_iter()
+            .filter(|c| !a.view.nav.cat_visible(c) || vis.gfx.nav_hidden.iter().any(|h| h.as_str() == *c))
+            .collect();
+        Self {
+            camera: a.view.camera.clone(),
+            sun: view_sun(&a.view),
+            elevation: a.ed.elevation as f32,
+            shown: Shown { vis, cats_off },
+        }
+    }
+}
+
+/// Towards the sun as the viewport lights the model: the render settings and the sky preset in
+/// the realistic style, else the sun study, else the studio light.
+fn view_sun(v: &crate::viewport::Viewport) -> Option<[f32; 3]> {
+    use ddc_model::SunSetting;
+    if v.nav.style == ddc_render::VisualStyle::Realistic {
+        match &v.settings.sun {
+            SunSetting::Place { lat, date, hour, .. } => {
+                let day = crate::render_look::day_of_year(date).unwrap_or(172);
+                let at = ddc_render::sun::SunAt { latitude: *lat as f32, day, hour: *hour as f32 };
+                return at.to_sun().map(|d| d.to_array());
+            }
+            SunSetting::Angle { azimuth, altitude } => {
+                let d = crate::render_look::sun_dir(*azimuth, *altitude);
+                return (d.z >= 0.0).then(|| d.to_array());
+            }
+            SunSetting::Sky => {
+                if let (None, Some(p)) = (v.sun, v.sky) {
+                    return Some(p.to_sun().to_array());
+                }
+            }
+        }
+    }
+    match v.sun {
+        Some(at) => at.to_sun().map(|d| d.to_array()),
+        // the light of `FrameUniforms::new`, seen from the model
+        None => Some(Vec3::new(-0.62, -0.3, 0.85).normalize().to_array()),
+    }
+}
+
+/// Every corner of every placed body's bounding box.
+fn corners(g: &Gltf) -> Vec<Vec3> {
+    let boxes: Vec<(Vec3, Vec3)> = g
+        .meshes
+        .iter()
+        .map(|m| {
+            m.positions.iter().map(|p| Vec3::from_array(*p)).fold(
+                (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
+                |(lo, hi), p| (lo.min(p), hi.max(p)),
+            )
+        })
+        .collect();
+    let mut out = vec![];
+    for n in &g.nodes {
+        let (lo, hi) = boxes[n.mesh];
+        for k in 0..8 {
+            let p = Vec3::new(
+                if k & 1 == 0 { lo.x } else { hi.x },
+                if k & 2 == 0 { lo.y } else { hi.y },
+                if k & 4 == 0 { lo.z } else { hi.z },
+            );
+            out.push(match n.matrix {
+                Some(m) => Vec3::new(
+                    m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12],
+                    m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13],
+                    m[2] * p.x + m[6] * p.y + m[10] * p.z + m[14],
+                ),
+                None => p + Vec3::from_array(n.translation),
+            });
+        }
+    }
+    out
+}
+
+/// The current view as glTF camera and sun, so a renderer opens it framed and lit like the editor.
+pub fn add_view(g: &mut Gltf, v: &RenderView) {
+    let cam = &v.camera;
+    if cam.distance.is_finite() && cam.distance > 0.01 && cam.fov_y.is_finite() && cam.fov_y > 0.0 {
+        let lift = Vec3::new(0.0, 0.0, v.elevation);
+        let target = cam.target + lift;
+        let mut eye = cam.render_eye() + lift;
+        let ahead = (target - eye).normalize_or_zero();
+        let depths: Vec<f32> = corners(g).iter().map(|p| (*p - eye).dot(ahead)).collect();
+        let mut far = depths.iter().copied().fold(2.0 * eye.distance(target), f32::max);
+        // an orthographic eye has no viewpoint of its own: it steps back until everything is ahead
+        let near = depths.iter().copied().fold(0.0, f32::min);
+        if cam.ortho && near < 0.0 {
+            eye += ahead * (near - 1.0);
+            far += 1.0 - near;
+        }
+        g.camera = Some(ddc_io::gltf::Camera {
+            name: "View".into(),
+            eye: eye.to_array(),
+            target: target.to_array(),
+            up: cam.up().to_array(),
+            yfov: cam.fov_y.min(3.0),
+            aspect: None,
+            znear: 0.1,
+            zfar: far * 1.05 + 10.0,
+            ortho_half_height: cam.ortho.then(|| cam.distance * (cam.fov_y * 0.5).tan()),
+        });
+    }
+    g.sun = v.sun.map(|to_sun| ddc_io::gltf::Sun { to_sun, color: [1.0, 0.96, 0.9], lux: SUN_LUX });
 }

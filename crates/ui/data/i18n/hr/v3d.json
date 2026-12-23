@@ -91,5 +91,7 @@
  "v3d.cut.pick_hint": "Kliknite plohu za rez. Esc odustaje.",
  "v3d.cut.remove": "Ukloni ravninu",
  "cmd.view.services_3d": "Instalacije u 3D",
- "v3d.focus.imported": "Uvezene instalacije"
+ "v3d.focus.imported": "Uvezene instalacije",
+ "v3d.vg.ports": "Priključci",
+ "v3d.vg.ports.tip": "Gdje se oprema priključuje: smjer, veličina i sustav. Prikazano za odabir, a na kartici Sustavi za svu opremu."
 }

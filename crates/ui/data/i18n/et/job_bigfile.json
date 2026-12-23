@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "proxy-objektid",
  "job.dxf.kind.others": "muud objektid",
  "job.title.export": "Eksport",
- "job.stage.ai_tool": "Assistendi tööriist töötab"
+ "job.stage.ai_tool": "Assistendi tööriist töötab",
+ "ai.stage.family_types": "tüüpide kontroll",
+ "ai.stage.family_connectors": "ühenduste kontroll",
+ "ai.stage.family_tests": "testide käitamine",
+ "ai.stage.family_limits": "piirväärtuste proovimine"
 }

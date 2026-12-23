@@ -91,5 +91,7 @@
  "v3d.cut.pick_hint": "Kliknij lico, aby tam przeciąć. Esc anuluje.",
  "v3d.cut.remove": "Usuń płaszczyznę",
  "cmd.view.services_3d": "Instalacje w 3D",
- "v3d.focus.imported": "Zaimportowane instalacje"
+ "v3d.focus.imported": "Zaimportowane instalacje",
+ "v3d.vg.ports": "Złącza",
+ "v3d.vg.ports.tip": "Gdzie podłącza się urządzenia: kierunek, rozmiar i system. Widoczne dla zaznaczenia, a na karcie Systemy dla wszystkich urządzeń."
 }

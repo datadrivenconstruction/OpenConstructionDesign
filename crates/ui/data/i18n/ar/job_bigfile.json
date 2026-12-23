@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "كائنات وكيلة",
  "job.dxf.kind.others": "عناصر أخرى",
  "job.title.export": "تصدير",
- "job.stage.ai_tool": "تشغيل أداة المساعد"
+ "job.stage.ai_tool": "تشغيل أداة المساعد",
+ "ai.stage.family_types": "فحص الأنواع",
+ "ai.stage.family_connectors": "فحص الموصلات",
+ "ai.stage.family_tests": "تشغيل الاختبارات",
+ "ai.stage.family_limits": "تجربة الحدود"
 }

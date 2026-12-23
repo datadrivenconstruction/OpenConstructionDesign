@@ -91,5 +91,7 @@
  "v3d.cut.pick_hint": "Klikk på en flate for å skjære der. Esc avbryter.",
  "v3d.cut.remove": "Fjern planet",
  "cmd.view.services_3d": "Tekniske anlegg i 3D",
- "v3d.focus.imported": "Importerte anlegg"
+ "v3d.focus.imported": "Importerte anlegg",
+ "v3d.vg.ports": "Tilkoblinger",
+ "v3d.vg.ports.tip": "Hvor utstyret kobles til: retning, størrelse og system. Vises for utvalget og på fanen Systemer for alt utstyr."
 }

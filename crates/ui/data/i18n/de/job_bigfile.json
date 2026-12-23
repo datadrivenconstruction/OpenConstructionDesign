@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "Proxy-Objekte",
  "job.dxf.kind.others": "andere Objekte",
  "job.title.export": "Exportieren",
- "job.stage.ai_tool": "Assistenten-Werkzeug wird ausgeführt"
+ "job.stage.ai_tool": "Assistenten-Werkzeug wird ausgeführt",
+ "ai.stage.family_types": "Typen werden geprüft",
+ "ai.stage.family_connectors": "Anschlüsse werden geprüft",
+ "ai.stage.family_tests": "Tests laufen",
+ "ai.stage.family_limits": "Grenzwerte werden geprüft"
 }

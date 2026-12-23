@@ -674,12 +674,15 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
         match g {
             Some(g) => {
                 db.execute(
-                    "INSERT OR REPLACE INTO dim_geo(dim,orphan,geom) VALUES (?1,0,?2)",
+                    // an unchanged row is not written: a sheet showing it stays as it is
+                    "INSERT INTO dim_geo(dim,orphan,geom) VALUES (?1,0,?2)
+                     ON CONFLICT(dim) DO UPDATE SET orphan=0, geom=excluded.geom
+                     WHERE orphan<>0 OR geom<>excluded.geom",
                     params![id, g.text()],
                 )?;
             }
             None => {
-                db.execute("UPDATE dim_geo SET orphan=1 WHERE dim=?1", [id])?;
+                db.execute("UPDATE dim_geo SET orphan=1 WHERE dim=?1 AND orphan<>1", [id])?;
             }
         }
     }

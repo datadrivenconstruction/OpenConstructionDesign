@@ -474,6 +474,7 @@ impl EditorApp {
     pub fn open_at_start(&mut self, argv: &[String]) {
         let mut files = project_seam::file_args(argv).into_iter();
         if let Some(p) = files.next() {
+            self.bridges.ensure_loaded();
             self.recovery_to_banner(&p);
             self.chrome.start.arg_file = Some(p);
             self.open.rest_args = files.collect();

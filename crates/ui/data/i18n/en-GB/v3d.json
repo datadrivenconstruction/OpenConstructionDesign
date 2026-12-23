@@ -91,5 +91,7 @@
  "v3d.cut.pick_hint": "Click a face to cut there. Esc cancels.",
  "v3d.cut.remove": "Remove the plane",
  "cmd.view.services_3d": "Building services in 3D",
- "v3d.focus.imported": "Imported services"
+ "v3d.focus.imported": "Imported services",
+ "v3d.vg.ports": "Connectors",
+ "v3d.vg.ports.tip": "Where equipment connects: direction, size and system. Shown for the selection, and for all equipment on the Systems tab."
 }
