@@ -1156,3 +1156,28 @@ fn undo_of_an_edit_made_while_old_figures_are_checked_brings_them_back() {
     assert!(m.old_figures());
     assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
 }
+
+/// Not a check: what an edit made while old figures are checked adds on the window's thread
+/// (the tables read before the step and compared after it), by the number of walls.
+/// `--nocapture` shows the lines; 16 ms is one frame at 60 Hz.
+#[test]
+fn print_the_cost_of_the_table_snapshot_by_size() {
+    let mut felt = None;
+    for n in [100usize, 500, 2000, 8000] {
+        let (mut m, b) = base();
+        let w: Vec<WallSpec> = (0..n)
+            .map(|i| {
+                let (x, y) = ((i % 100) as f64 * 10.0, (i / 100) as f64 * 10.0);
+                WallSpec { a: (x, y), b: (x + 6.0, y), level: b.lv[0], ..wall(&mut Rng(4), &b) }
+            })
+            .collect();
+        m.add_walls(&w).unwrap();
+        let t = std::time::Instant::now();
+        let was = crate::old_figures::tables(m.sql()).unwrap();
+        let _ = crate::old_figures::back_to(m.sql(), &was).unwrap();
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        println!("table snapshot: {n} walls, {ms:.1} ms");
+        felt = felt.or((ms > 16.0).then_some(n));
+    }
+    println!("table snapshot: over one frame from {felt:?} walls");
+}
