@@ -165,6 +165,7 @@ impl PlanView {
     }
 }
 
+#[derive(Clone)]
 pub(crate) struct WallRow {
     pub(crate) id: i64,
     pub(crate) a: P,
