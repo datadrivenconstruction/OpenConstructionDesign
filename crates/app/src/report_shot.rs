@@ -904,15 +904,15 @@ pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Re
     let one = Frame { out, view: fa.view.clone(), size: fa.size, look: fa.look.clone() };
     let list = if fa.shots.is_empty() { std::slice::from_ref(&one) } else { &fa.shots };
     // what a saved view or a frame's own look leaves behind, put back before the next frame
-    let start = (app.view.nav.style, app.view.gfx.saved_style, app.view.gfx.loaded_for.clone(), app.view.camera.clone(), app.ed.level);
+    let start = (app.view.nav.style, app.view.gfx.pin(), app.view.camera.clone(), app.ed.level);
     for (n, frame) in list.iter().enumerate() {
     let fa = frame;
     let began = Instant::now();
     if n > 0 {
-        (app.view.nav.style, app.view.gfx.saved_style) = (start.0, start.1);
-        app.view.gfx.loaded_for = start.2.clone();
-        app.view.camera = start.3.clone();
-        app.ed.set_level(start.4);
+        app.view.nav.style = start.0;
+        app.view.gfx.set_pin(&start.1);
+        app.view.camera = start.2.clone();
+        app.ed.set_level(start.3);
         (app.view.section_box, app.view.section_plane, app.view.free) = (None, None, None);
         app.view.turn = 0.0;
         app.view.boxed.clear();
