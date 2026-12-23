@@ -31,6 +31,8 @@ struct Shape {
     key: u64,
     /// Placements of the previous call: the renderer compares groups by pointer.
     inst: Arc<Vec<Inst>>,
+    /// Was a group after the previous call.
+    shared: bool,
 }
 
 #[derive(Default)]
@@ -86,13 +88,13 @@ impl Sharer {
         at.push(id);
         let mut h = DefaultHasher::new();
         (bucket, id, "share").hash(&mut h);
-        self.shapes.insert(id, Shape { first: m.clone(), bucket, proto: None, key: h.finish(), inst: Arc::default() });
+        self.shapes.insert(id, Shape { first: m.clone(), bucket, proto: None, key: h.finish(), inst: Arc::default(), shared: false });
         Some(id)
     }
 
     /// The scene with repeated meshes turned into instance groups; `None` when nothing repeats
-    /// enough. `draws` is the draw limit of a moving frame: groups are made only while they and the
-    /// chunks of the scene stay within it.
+    /// enough. `draws` is the draw limit of a moving frame: the groups that save the most per draw
+    /// add at most half of it, beyond the cell chunks they empty.
     pub(crate) fn share(&mut self, scene: &Scene, draws: u64) -> Option<Scene> {
         let mut next = HashMap::with_capacity(scene.meshes.len());
         let of: Vec<Option<usize>> = scene
@@ -123,35 +125,51 @@ impl Sharer {
             keep
         });
         self.buckets.retain(|_, v| !v.is_empty());
-        let shared = |s: usize| {
-            let (n, tris) = (count[&s], self.shapes[&s].first.triangles.len());
-            n >= MIN_COPIES && n * tris >= MIN_TRIS
+        // a group made last time stays down to half of what it took to make it
+        let repeats = |s: usize| {
+            let shape = &self.shapes[&s];
+            let (n, tris) = (count[&s], shape.first.triangles.len());
+            let less = if shape.shared { 2 } else { 1 };
+            n * less >= MIN_COPIES && n * tris * less >= MIN_TRIS
         };
-        // what the scene costs as it is: chunks of its meshes and of the groups it already has
-        let mut chunks: HashSet<([i32; 3], bool)> = HashSet::new();
-        let mut spread: HashMap<usize, HashSet<[i32; 3]>> = HashMap::new();
+        // meshes per cell chunk, and how many of them each repeated shape holds there
+        let mut cells: HashMap<([i32; 3], bool), usize> = HashMap::new();
+        let mut spread: HashMap<usize, HashMap<([i32; 3], bool), usize>> = HashMap::new();
         for ((m, s), b) in scene.meshes.iter().zip(&of).zip(&scene.boxes) {
-            let cell = ((b.min + b.max) * 0.5 / CELL).floor().as_ivec3().to_array();
-            chunks.insert((cell, is_translucent(m.tag)));
-            if let Some(s) = s.filter(|&s| shared(s)) {
-                spread.entry(s).or_default().insert(cell);
+            let cell = (((b.min + b.max) * 0.5 / CELL).floor().as_ivec3().to_array(), is_translucent(m.tag));
+            *cells.entry(cell).or_default() += 1;
+            if let Some(s) = s.filter(|&s| repeats(s)) {
+                *spread.entry(s).or_default().entry(cell).or_default() += 1;
             }
         }
-        let held: usize = chunks.len() + scene.instanced.iter().map(|g| g.inst.len() / MIN_COPIES + 1).sum::<usize>();
-        let allowed = usize::try_from(draws).unwrap_or(usize::MAX).saturating_sub(held);
-        // a group is drawn once per cell it reaches: the draws go to those that save the most
+        let draws_of = |s: usize| spread[&s].len().min(count[&s] / MIN_COPIES + 1);
+        let saved = |s: usize| count[&s] * self.shapes[&s].first.triangles.len() / draws_of(s);
+        // the groups there are first, so an edit near the limit does not swap them
         let mut order: Vec<usize> = spread.keys().copied().collect();
-        order.sort_by_key(|&s| (std::cmp::Reverse(count[&s] * self.shapes[&s].first.triangles.len()), s));
-        let mut added = 0;
+        order.sort_by_key(|&s| (!self.shapes[&s].shared, std::cmp::Reverse(saved(s)), s));
+        let held: usize = scene.instanced.iter().map(|g| g.inst.len() / MIN_COPIES + 1).sum();
+        let allowed = (usize::try_from(draws / 2).unwrap_or(usize::MAX).saturating_sub(held)) as i64;
+        let mut added = 0i64;
         let chosen: HashSet<usize> = order
             .into_iter()
-            .filter(|s| {
-                let n = spread[s].len().min(count[s] / MIN_COPIES + 1);
-                let fits = added + n <= allowed;
-                added += if fits { n } else { 0 };
+            .filter(|&s| {
+                let emptied = spread[&s].iter().filter(|(c, n)| cells[c] == **n).count();
+                let n = added + draws_of(s) as i64 - emptied as i64;
+                // a quarter of slack for a group that is already there
+                let limit = if self.shapes[&s].shared { allowed + allowed / 4 } else { allowed };
+                let fits = n <= limit;
+                if fits {
+                    added = n;
+                    for (c, n) in &spread[&s] {
+                        if let Some(left) = cells.get_mut(c) {
+                            *left -= n;
+                        }
+                    }
+                }
                 fits
             })
             .collect();
+        self.shapes.iter_mut().for_each(|(id, s)| s.shared = chosen.contains(id));
         // ordered: the group list is the same for the same scene
         let mut rows: BTreeMap<usize, (u8, Vec<Inst>)> = BTreeMap::new();
         let (mut meshes, mut boxes, mut cats) = (vec![], vec![], vec![]);
@@ -266,6 +284,25 @@ mod tests {
         let third = s.share(&make(&edited), 2500).unwrap();
         assert!(Arc::ptr_eq(&first.instanced[0].proto, &third.instanced[0].proto));
         assert_eq!((third.instanced[0].inst.len(), third.meshes.len()), (999, 1));
+    }
+
+    /// Near the limit an edit keeps the set of groups.
+    #[test]
+    fn an_edit_near_the_limit_keeps_the_groups() {
+        // two shapes in one cell each, room for one group only
+        let field = |n: u32, m: u32| {
+            let a = (0..n).map(|i| body(Vec3::new(0.01 * i as f32, 0.0, 0.0), i, 0, 1.0));
+            let b = (0..m).map(|i| body(Vec3::new(20.0 + 0.01 * i as f32, 0.0, 0.0), 5000 + i, 0, 2.0));
+            Scene::new(a.chain(b).chain([body(Vec3::ZERO, 9000, 0, 3.0), body(Vec3::new(20.0, 0.0, 0.0), 9001, 0, 3.0)]).collect())
+        };
+        let mut s = Sharer::default();
+        // a group here costs min(1 cell, ..) = 1 draw and empties nothing; 2 draws allow 1
+        let first = s.share(&field(200, 190), 2).unwrap();
+        assert_eq!(first.instanced.len(), 1);
+        assert_eq!(first.instanced[0].inst.len(), 200);
+        let edited = s.share(&field(180, 210), 2).unwrap();
+        assert_eq!(edited.instanced.len(), 1);
+        assert_eq!(edited.instanced[0].inst.len(), 180, "the group there is stays");
     }
 
     #[test]

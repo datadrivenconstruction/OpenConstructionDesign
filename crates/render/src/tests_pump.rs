@@ -243,7 +243,43 @@ fn shared_groups_stay_within_the_moving_draw_limit() {
     let ((shared, limit), (single, _)) = (chunks(&near, true), chunks(&near, false));
     println!("draw chunks: {single} single, {shared} shared, limit {limit}");
     assert!(shared > single && shared <= limit, "{shared} chunks, limit {limit}");
-    // spread over 40 rows of cells the single bodies alone are past the limit
-    let far = field(20.0);
-    assert_eq!(chunks(&far, true).0, chunks(&far, false).0);
+}
+
+/// 5000 cells: equal bodies are still shared, the draws stay near what the cells cost and the GPU
+/// memory falls.
+#[test]
+fn sharing_stays_on_past_the_draw_limit() {
+    let Some(rig) = device() else { return };
+    // ten shapes of three boxes, each in 500 cells of its own, 8 copies a cell
+    let mut v = vec![];
+    for e in 0..40_000u32 {
+        let (cell, shape) = (e / 8, e / 4000);
+        let at = Vec3::new((cell % 100) as f32 * 16.0 + 1.0 + (e % 8) as f32, (cell / 100) as f32 * 16.0 + 1.0, 0.0);
+        let mut out = SceneMesh { element: e, tag: 0, positions: vec![], triangles: vec![] };
+        for i in 0..3 {
+            let min = at + Vec3::new(0.2 * i as f32, 0.0, 0.0);
+            let b = box_mesh(&Aabb { min, max: min + Vec3::new(0.1, 0.1, 1.0 + shape as f32 * 0.1) }, 0, 0);
+            let base = out.positions.len() as u32;
+            out.positions.extend(b.positions);
+            out.triangles.extend(b.triangles.iter().map(|t| t.map(|v| v + base)));
+        }
+        v.push(out);
+    }
+    let scene = Scene::new(v);
+    let held = |shared: bool| {
+        let mut c = Chunks::default();
+        c.cfg.sync_tris = u64::MAX;
+        if shared {
+            c.sync(&rig.device, &scene);
+        } else {
+            c.sync_as(&rig.device, &scene);
+        }
+        (c.residency.used(), c.list.len(), c.cfg.draws_moving as usize)
+    };
+    let (apart, apart_chunks, limit) = held(false);
+    let (one, one_chunks, _) = held(true);
+    println!("5000 cells: {apart} B in {apart_chunks} chunks -> {one} B in {one_chunks} chunks");
+    assert!(apart_chunks > limit, "the scene is past the draw limit as it is");
+    assert!(one_chunks <= apart_chunks, "{one_chunks} chunks against {apart_chunks}");
+    assert!(one * 3 < apart, "{one} B against {apart} B");
 }
