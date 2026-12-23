@@ -360,3 +360,71 @@ fn typing_a_length_moves_the_end_and_the_joined_run_follows() {
     assert_eq!(m.mep_run(a).unwrap().points[1], (5.0, 0.0, 3.0));
     assert_eq!(m.mep_run(b).unwrap().points[0], (5.0, 0.0, 3.0));
 }
+
+/// Four diffusers on one main, edited one by one as a revision does: moved, edited in place,
+/// pushed where the stub cannot follow, deleted stub and moved again. What is left, and the reads.
+fn revised(uncached: bool, plan: bool) -> (Vec<String>, u64) {
+    super::follow::UNCACHED.set(uncached);
+    let (mut m, l, sa, first, _) = diffuser_on_main();
+    let mut comps = vec![first];
+    let mut stubs = vec![];
+    for x in [1.0, 4.5, 6.0] {
+        let p = m.mep_place(&diffuser(l, sa, x)).unwrap();
+        comps.push(p.comp);
+        stubs.push(p.runs[0]);
+    }
+    let before = super::RUN_READS.get();
+    let mut log = vec![];
+    let mut edits = |m: &mut Model| -> Result<(), Error> {
+        for (dx, dy) in [(0.25, 0.0), (0.0, 0.0), (0.0, -2.0), (0.25, 0.0)] {
+            for &c in &comps {
+                let mut s = m.component(c)?;
+                s.at.0 += dx;
+                s.at.1 += dy;
+                log.push(format!("{:?}", m.mep_update_device(c, &s).map_err(|e| e.to_string())));
+            }
+        }
+        m.delete_mep_run(stubs[0])?;
+        let mut s = m.component(comps[1])?;
+        s.at.0 += 0.25;
+        m.mep_update_device(comps[1], &s)
+    };
+    if plan {
+        let (r, torn) = with_deferred_follow(|| apply(&mut m, &mut edits));
+        r.unwrap();
+        log.push(format!("{:?}", m.torn_runs(&torn).unwrap()));
+    } else {
+        edits(&mut m).unwrap();
+    }
+    for id in m.mep_runs(None).unwrap() {
+        log.push(format!("run {id} {:?}", m.mep_run(id).unwrap()));
+    }
+    for &c in &comps {
+        log.push(format!("comp {c} {:?}", m.component(c).unwrap()));
+    }
+    log.extend(m.mep_port_links(None).unwrap().iter().map(|l| format!("{l:?}")));
+    super::follow::UNCACHED.set(false);
+    (log, super::RUN_READS.get() - before)
+}
+
+#[test]
+fn a_revision_with_kept_routes_leaves_the_model_as_reading_them_afresh_does() {
+    for plan in [true, false] {
+        let (old, old_reads) = revised(true, plan);
+        let (new, new_reads) = revised(false, plan);
+        assert_eq!(old, new, "plan={plan}");
+        assert!(new_reads < old_reads, "plan={plan}: {new_reads} reads against {old_reads}");
+    }
+}
+
+#[test]
+fn a_rolled_back_savepoint_drops_the_routes_read_inside_it() {
+    let (mut m, l, sa, ..) = diffuser_on_main();
+    let count = m.routes().unwrap().runs.len();
+    m.db.execute_batch("SAVEPOINT t").unwrap();
+    let side = Section::new(Domain::Duct, Shape::Round { d: 0.2 });
+    m.add_mep_run(&RunSpec::new(sa, l, side, vec![(0.0, 5.0, 2.9), (4.0, 5.0, 2.9)])).unwrap();
+    assert_eq!(m.routes().unwrap().runs.len(), count + 1);
+    m.db.execute_batch("ROLLBACK TO t; RELEASE t").unwrap();
+    assert_eq!(m.routes().unwrap().runs.len(), count);
+}

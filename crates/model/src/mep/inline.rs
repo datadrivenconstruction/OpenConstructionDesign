@@ -6,6 +6,8 @@
 //! connector has another size gets a short piece of that size, and the network puts the reducer
 //! between the two.
 
+use std::sync::Arc;
+
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::{apply_slope, part_roll, transition_length, Domain, PipeMaterial, Section, Shape};
 
@@ -174,23 +176,28 @@ struct Gap {
     mid: V3,
 }
 
-impl Model {
-    /// The ends of all runs, read once.
-    pub(super) fn run_ends(&self) -> Result<RunEnds, Error> {
+impl RunEnds {
+    pub(super) fn of(runs: &[(i64, RunSpec)]) -> RunEnds {
         let mut out = vec![];
-        for run in self.mep_runs(None)? {
-            let Ok(s) = read_run(&self.db, run) else { continue };
+        for (run, s) in runs {
             let q = s.pts();
             if q.len() < 2 {
                 continue;
             }
-            let (first, last, dom) = (q[0], q[q.len() - 1], s.section.domain);
+            let (first, last, dom, run) = (q[0], q[q.len() - 1], s.section.domain, *run);
             let straight = q.len() == 2;
             out.push(RunEnd { at: first, far: straight.then_some(last), run, dom });
             out.push(RunEnd { at: last, far: straight.then_some(first), run, dom });
         }
         out.sort_by(|a, b| a.at.x.total_cmp(&b.at.x));
-        Ok(RunEnds(out))
+        RunEnds(out)
+    }
+}
+
+impl Model {
+    /// The ends of all runs.
+    pub(super) fn run_ends(&self) -> Result<Arc<RunEnds>, Error> {
+        Ok(self.routes()?.ends.clone())
     }
 
     /// Another run of the system ends on the stretch `a`-`b` of run `run`.
@@ -409,9 +416,10 @@ impl Model {
     }
 
     fn find_seat(&self, comp: i64, plan: bool, system: Option<i64>) -> Result<Option<Seat>, Error> {
-        let runs = self.mep_runs(system)?;
+        let routes = self.routes()?;
+        let mut runs = routes.runs.iter().filter(|(_, s)| system.is_none_or(|id| s.system == id)).peekable();
         let spec = self.component(comp)?;
-        if runs.is_empty() || matches!(spec.host, CompHost::Wall(_)) {
+        if runs.peek().is_none() || matches!(spec.host, CompHost::Wall(_)) {
             return Ok(None);
         }
         let pairs = inline_pairs(&self.component_ports(Some(comp))?);
@@ -425,8 +433,8 @@ impl Model {
         let kinds = self.system_kinds()?;
         let origin = at(self.component_quantities(comp)?.placement.origin);
         let mut best: Option<(f64, Seat)> = None;
-        for run in runs {
-            let Ok(s) = read_run(&self.db, run) else { continue };
+        for (run, s) in runs {
+            let run = *run;
             let pts = s.pts();
             let Some(kind) = kinds.iter().find(|k| k.0 == s.system).map(|k| k.1) else { continue };
             if pts.len() < 2 || is_held(run) || (plan && s.level != spec.level) {

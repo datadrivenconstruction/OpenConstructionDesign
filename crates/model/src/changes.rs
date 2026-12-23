@@ -11,7 +11,7 @@
 //! with thousands of rows per transaction (quantity recomputation) is written as a single `WHOLE` entry.
 //! Only the `main` database, without internal `sqlite_*` tables.
 
-use rusqlite::hooks::{Action, AuthAction, AuthContext, Authorization};
+use rusqlite::hooks::{Action, AuthAction, AuthContext, Authorization, TransactionOperation};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -54,6 +54,9 @@ pub(crate) struct Tracker {
     last_drawn: u64,
     /// Rows the update hook reported.
     noted: u64,
+    /// Writes to the run, port link and cable tables, and every rollback: see
+    /// [`crate::Model::routes_rev`].
+    routes: u64,
 }
 
 /// What a drawing is made of, for [`crate::Model::drawn_rev`].
@@ -159,6 +162,9 @@ impl Tracker {
             self.tx_deleted.insert(t.clone());
         }
         self.pending.push((t, rowid));
+        if matches!(table, "mep_run" | "mep_port" | "elec_cable") {
+            self.routes += 1;
+        }
         if !sheet_only(table) {
             self.drawn_before.get_or_insert(self.drawn);
             self.last_drawn += 1;
@@ -212,6 +218,7 @@ impl Tracker {
     }
     fn rollback(&mut self) {
         self.txn += 1;
+        self.routes += 1;
         if let Some(d) = self.drawn_before.take() {
             self.drawn = d;
         }
@@ -354,7 +361,15 @@ pub(crate) fn install(db: &mut rusqlite::Connection) -> rusqlite::Result<Arc<Mut
     // DROP TABLE also asks for Delete on the table, right after its own action; IGNORE there
     // would silently skip the DROP.
     let mut dropping = false;
+    let h = t.clone();
     db.authorizer(Some(move |ctx: AuthContext<'_>| match ctx.action {
+        // ROLLBACK TO a savepoint undoes rows without the rollback hook
+        AuthAction::Savepoint { operation: TransactionOperation::Rollback, .. } => {
+            if let Ok(mut g) = h.lock() {
+                g.routes += 1;
+            }
+            Authorization::Allow
+        }
         AuthAction::DropTable { .. } | AuthAction::DropTempTable { .. } => {
             dropping = true;
             Authorization::Allow
@@ -525,6 +540,12 @@ impl crate::Model {
     pub(crate) fn drawn_rev(&self, of: Drawn) -> Option<(u64, i64)> {
         let t = self.tracker.lock().ok()?;
         Some((t.drawn[of as usize], self.db.total_changes() as i64 - t.noted as i64))
+    }
+
+    /// Names the state of the runs, port links and cables, also inside a transaction: equal
+    /// numbers, equal rows.
+    pub(crate) fn routes_rev(&self) -> Option<(u64, u64)> {
+        self.tracker.lock().ok().map(|t| (t.origin, t.routes))
     }
 
     /// Number of the last change-journal entry.

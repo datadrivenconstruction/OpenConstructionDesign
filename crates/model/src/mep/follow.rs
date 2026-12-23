@@ -8,6 +8,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::{apply_slope, Domain, SystemKind};
@@ -340,11 +341,61 @@ fn structural(i: &MepIssue) -> bool {
 
 type Sig = (i64, &'static str, Option<i64>, Option<i64>);
 
+/// What a follow asks of all routes, read once and kept until one of them changes: a plan edits
+/// devices one by one, and reading every run for each made it grow with the model squared.
+pub(crate) struct Routes {
+    key: Option<(u64, u64)>,
+    /// Every readable run, by id.
+    pub(super) runs: Vec<(i64, RunSpec)>,
+    pub(super) ends: Arc<RunEnds>,
+    /// Run ends and cable points, sorted by x.
+    at: Vec<V3>,
+    linked: HashSet<(i64, String)>,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Reads the routes afresh at every question, as before they were kept.
+    pub(super) static UNCACHED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn kept_holds(kept: &Routes, key: Option<(u64, u64)>) -> bool {
+    #[cfg(test)]
+    if UNCACHED.get() {
+        return false;
+    }
+    key.is_some() && kept.key == key
+}
+
 fn sig(sys: i64, i: &MepIssue) -> Sig {
     (sys, i.key(), i.run(), i.comp())
 }
 
 impl Model {
+    pub(super) fn routes(&self) -> Result<Arc<Routes>, Error> {
+        let key = self.routes_rev();
+        let kept = self.net_cache.1.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        if let Some(r) = kept.filter(|r| kept_holds(r, key)) {
+            return Ok(r);
+        }
+        let mut at_points = self.cable_points()?;
+        let mut runs = vec![];
+        for id in self.mep_runs(None)? {
+            let Ok(s) = read_run(&self.db, id) else { continue };
+            let p = s.pts();
+            if p.len() >= 2 {
+                at_points.extend([p[0], p[p.len() - 1]]);
+            }
+            runs.push((id, s));
+        }
+        at_points.sort_by(|a, b| a.x.total_cmp(&b.x));
+        let linked = self.mep_port_links(None)?.into_iter().map(|l| (l.comp, l.connector)).collect();
+        let ends = Arc::new(RunEnds::of(&runs));
+        let r = Arc::new(Routes { key, runs, ends, at: at_points, linked });
+        *self.net_cache.1.lock().unwrap_or_else(|e| e.into_inner()) = Some(r.clone());
+        Ok(r)
+    }
+
     fn port_systems(&self, ports: &[WorldPort]) -> Vec<i64> {
         let pts: Vec<V3> = ports.iter().map(|p| at(p.at)).collect();
         self.touched_systems(&pts, &[], None)
@@ -387,10 +438,8 @@ impl Model {
     /// `along`; plus `own`. These are the only networks an edit can touch.
     fn touched_systems(&self, pts: &[V3], along: &[V3], own: Option<i64>) -> Vec<i64> {
         let mut out: Vec<i64> = own.into_iter().collect();
-        for id in self.mep_runs(None).unwrap_or_default() {
-            let Ok(r) = read_run(&self.db, id) else {
-                continue;
-            };
+        let Ok(routes) = self.routes() else { return out };
+        for (_, r) in &routes.runs {
             let p = r.pts();
             if p.len() < 2 || out.contains(&r.system) {
                 continue;
@@ -680,24 +729,15 @@ impl Model {
 
     /// Those of `ports` a run end or a cable piece sits on, or that a system is linked to.
     fn joined_ports(&self, ports: Vec<WorldPort>) -> Result<Vec<WorldPort>, Error> {
-        let mut ends: Vec<V3> = self.cable_points()?;
-        for id in self.mep_runs(None)? {
-            let Ok(r) = read_run(&self.db, id) else { continue };
-            let p = r.pts();
-            if p.len() >= 2 {
-                ends.extend([p[0], p[p.len() - 1]]);
-            }
-        }
-        ends.sort_by(|a, b| a.x.total_cmp(&b.x));
-        let linked: HashSet<(i64, String)> =
-            self.mep_port_links(None)?.into_iter().map(|l| (l.comp, l.connector)).collect();
+        let routes = self.routes()?;
+        let ends = &routes.at;
         let sat_on = |p: V3| {
             let from = ends.partition_point(|e| e.x < p.x - PORT_TOL);
             ends[from..].iter().take_while(|e| e.x <= p.x + PORT_TOL).any(|e| (*e - p).len() < PORT_TOL)
         };
         Ok(ports
             .into_iter()
-            .filter(|p| sat_on(at(p.at)) || linked.contains(&(p.comp, p.name.clone())))
+            .filter(|p| sat_on(at(p.at)) || routes.linked.contains(&(p.comp, p.name.clone())))
             .collect())
     }
 
@@ -949,10 +989,14 @@ impl Model {
             }
         }
         let ids: Vec<i64> = was.iter().map(|w| w.0).collect();
-        let mut sys = self.port_systems(&before);
-        for l in self.mep_port_links(None)? {
-            if let Some(s) = l.system.filter(|s| ids.contains(&l.comp) && !sys.contains(s)) {
-                sys.push(s);
+        // only the check around the follow asks for the systems, and a plan has none
+        let mut sys = vec![];
+        if !deferred() {
+            sys = self.port_systems(&before);
+            for l in self.mep_port_links(None)? {
+                if let Some(s) = l.system.filter(|s| ids.contains(&l.comp) && !sys.contains(s)) {
+                    sys.push(s);
+                }
             }
         }
         let pre = self.follow_begin(&sys);

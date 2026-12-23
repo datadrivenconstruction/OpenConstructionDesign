@@ -329,7 +329,7 @@ impl Ports {
 /// The connections and the whole network of one model state: every plan and section of a drawing
 /// set reads them.
 #[derive(Default)]
-pub(crate) struct NetCache(Mutex<Option<NetAt>>);
+pub(crate) struct NetCache(Mutex<Option<NetAt>>, Mutex<Option<Arc<follow::Routes>>>);
 
 struct NetAt {
     key: NetKey,
