@@ -355,8 +355,8 @@ thread_local! {
     static WRAP_KEYS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// Rows drawn in `add` wrap a label too long for the key column onto more lines (the row grows)
-/// instead of cutting it.
+/// Rows drawn in `add` wrap a label too long for the key column onto lines of a row of its own,
+/// with the field on the row below, instead of cutting it.
 pub fn wrapping_keys<R>(add: impl FnOnce() -> R) -> R {
     let was = WRAP_KEYS.with(|w| w.replace(true));
     let out = add();
@@ -375,24 +375,18 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     let c = weak(ui);
     let w = key_w(ui);
     let mut g = key_galley(ui, k, w + spill.max(0.0), c);
-    // a wrapped label keeps its first line on the row's centre line, where its field sits
-    let mut top = 0.0;
     if g.elided && WRAP_KEYS.with(|x| x.get()) {
         let font = egui::TextStyle::Body.resolve(ui.style());
         let shown = ddc_ui::rtl::display(k).into_owned();
-        let line = ui.fonts(|f| f.layout_no_wrap(shown.clone(), font.clone(), c).size().y);
         let mut job = egui::text::LayoutJob::single_section(shown, egui::TextFormat::simple(font, c));
         job.wrap = egui::text::TextWrapping::wrap_at_width(w);
         g = ui.fonts(|f| f.layout_job(job));
-        if g.rows.len() > 1 {
-            // the grid centres the field in the row, so the row is as tall below the first
-            // line's middle as above it
-            let h = row_h(ui).max(2.0 * g.size().y - line);
-            top = ((h - line) / 2.0).max(0.0);
-        }
     }
-    let h = row_h(ui).max(top + g.size().y);
-    cell_h(
+    // a label that needs more than one line takes a row of its own; its field goes on the
+    // row below, so the field's line never sits beside the middle of a text block
+    let own_row = g.rows.len() > 1;
+    let h = row_h(ui).max(g.size().y);
+    let resp = cell_h(
         ui,
         w,
         h,
@@ -401,13 +395,9 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
             let elided = g.elided;
             #[cfg(test)]
             let rows = g.rows.len();
-            let size = egui::vec2(g.size().x.min(w), if top > 0.0 { h } else { g.size().y });
+            let size = egui::vec2(g.size().x.min(w), g.size().y);
             let (mut r, resp) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
             r.max.x = r.min.x + g.size().x;
-            if top > 0.0 {
-                r.min.y += top;
-                r.max.y = r.min.y + g.size().y;
-            }
             #[cfg(test)]
             ui.ctx().data_mut(|d| {
                 d.get_temp_mut_or_default::<Vec<KeyRow>>(key_log_id()).push((k.to_owned(), r, rows, elided))
@@ -419,7 +409,12 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
                 resp
             }
         },
-    )
+    );
+    if own_row {
+        ui.end_row();
+        cell(ui, w, egui::Layout::left_to_right(egui::Align::Center), |_| {});
+    }
+    resp
 }
 
 /// Top-left corner of the canvas option bar in `row` (0 = first slot, 1 = the row below it):
@@ -1613,6 +1608,36 @@ mod tests {
                 }
             });
         }
+    }
+
+    /// A label too long for one line of the key column takes a row of its own: its field and
+    /// unit go on the row below, at the field column, never beside the label's text block.
+    #[test]
+    fn wrapped_label_takes_its_own_row_and_the_field_goes_below() {
+        with_ui(|ui| {
+            let curve = crate::tr_lang(true, "render_pro.curve", &[]);
+            let long = format!("{curve} {curve}");
+            let short = "x";
+            ui.ctx().data_mut(|d| d.remove::<Vec<KeyRow>>(key_log_id()));
+            let mut a = 1.0;
+            let mut b = 2.0;
+            props_at(ui, "span_test", key_col_w(0.0), |ui| {
+                wrapping_keys(|| {
+                    kv_field(ui, egui::Id::new("span_a"), &long, &mut a, NumKind::Plain { decimals: 1, step: 1.0 }, 0.0, 10.0, "m");
+                    kv_field(ui, egui::Id::new("span_b"), short, &mut b, NumKind::Plain { decimals: 1, step: 1.0 }, 0.0, 10.0, "m");
+                });
+            });
+            let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
+            let (_, lr, rows, _) = log.iter().find(|r| r.0 == long).cloned().expect("long label drawn");
+            assert!(rows > 1, "the test label must wrap at {}", key_col_w(0.0));
+            let field = probed(ui.ctx(), &long).expect("field drawn");
+            assert!(field.top() >= lr.bottom() - 0.5, "field {field:?} beside its label {lr:?}");
+            assert!(field.left() > lr.left(), "field {field:?} left of the field column");
+            let (_, sr, _, _) = log.iter().find(|r| r.0 == short).cloned().expect("short label drawn");
+            let next = probed(ui.ctx(), short).expect("next field drawn");
+            assert!(sr.top() >= field.bottom() - 0.5, "next row overlaps the field");
+            assert!((sr.center().y - next.center().y).abs() <= 1.0, "a short label stays on its field's line");
+        });
     }
 
     /// A label wider than the column is elided on one line; `key` then offers the full text.
