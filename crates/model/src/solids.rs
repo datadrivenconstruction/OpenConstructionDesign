@@ -986,8 +986,9 @@ impl Model {
     }
 
     /// (id, key) of a level's solids in [`Self::solids`] order: the key hashes the level elevation
-    /// and every column a body is read from, so an equal key means an equal mesh.
-    pub fn solid_keys(&self, level: i64) -> Result<Vec<(i64, u64)>, Error> {
+    /// and every column a body is read from, so an equal key means an equal mesh. None: the path
+    /// follows a wall or a slab, so the row does not say what the body is.
+    pub fn solid_keys(&self, level: i64) -> Result<Vec<(i64, Option<u64>)>, Error> {
         use rusqlite::types::ValueRef;
         use std::hash::{DefaultHasher, Hash, Hasher};
         let z = elev(&self.db, level)?;
@@ -1006,7 +1007,8 @@ impl Model {
                     ValueRef::Blob(v) => (4u8, v).hash(&mut h),
                 }
             }
-            Ok((r.get(0)?, h.finish()))
+            let follows = r.get_ref(6)?.as_str().is_ok_and(|d| d.contains("path_ref"));
+            Ok((r.get(0)?, (!follows).then(|| h.finish())))
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }

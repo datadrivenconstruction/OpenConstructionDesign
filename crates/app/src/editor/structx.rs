@@ -138,7 +138,7 @@ impl StructFp {
         let mut kept = HullMemo::with_capacity(keys.len());
         for (id, key) in keys {
             let ring = match hulls.remove(&id) {
-                Some((k, ring)) if k == key => ring,
+                Some((k, ring)) if key.is_some() && k == key => ring,
                 _ => solid_hull(m, id),
             };
             if let Some(ring) = &ring {
@@ -172,7 +172,7 @@ impl StructFp {
 }
 
 /// Plan hull of each solid with the key of what it was made from ([`Model::solid_keys`]).
-pub type HullMemo = HashMap<i64, (u64, Option<Vec<V2>>)>;
+pub type HullMemo = HashMap<i64, (Option<u64>, Option<Vec<V2>>)>;
 
 fn solid_hull(m: &Model, id: i64) -> Option<Vec<V2>> {
     let mesh = m.solid_mesh_shared(id).ok()?;
@@ -686,5 +686,37 @@ mod hull_memo_tests {
             check(&mut ed, step);
         }
         assert_eq!(check(&mut ed, "end"), first);
+    }
+
+    #[test]
+    fn a_solid_following_a_wall_is_outlined_anew() {
+        use ddc_geom::profile_cat::{ProfileSpec, Quantity};
+        use ddc_model::{GeoMeta, GeoReq, LayerSpec, PathReq, ProfileReq, SweepReq, SweepStyle, WallSpec};
+        let mut ed = Editor::new_in_memory().unwrap();
+        let level = ed.level;
+        let layer = LayerSpec { material: "concrete".into(), thickness: 0.2 };
+        let wall_type = ed.model.add_wall_type("memo wall", &[layer]).unwrap();
+        let wall = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let w = ed.model.add_walls(&[wall]).unwrap()[0];
+        let params = [("width", 300.0), ("height", 500.0)];
+        let profile = ProfileReq::Catalogue(ProfileSpec::Named {
+            kind: "rect".into(),
+            params: params.iter().map(|(n, v)| (n.to_string(), Quantity::new(*v, "mm"))).collect(),
+        });
+        ed.model
+            .apply_geo(&GeoReq::Sweep(SweepReq {
+                meta: GeoMeta { level: None, name: "sweep".into(), material: "concrete".into(), void: false, ifc: None },
+                profile,
+                path: PathReq::WallAxis { wall: w, z: 3.0 },
+                twist: 0.0,
+                scale: 1.0,
+                style: SweepStyle::default(),
+            }))
+            .unwrap();
+        let first = check(&mut ed, "added");
+        ed.model.set_wall_axis(w, (0.0, 0.0), (10.0, 0.0)).unwrap();
+        assert_ne!(check(&mut ed, "wall moved, the solid row unchanged"), first);
+        ed.model.undo().unwrap();
+        assert_eq!(check(&mut ed, "wall move undone"), first);
     }
 }
