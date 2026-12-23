@@ -623,7 +623,7 @@ fn a_box_with_a_tiny_gap_is_filled_and_an_open_body_is_reported() {
 
 #[test]
 fn a_layered_wall_with_a_door_is_cut_in_the_colours_of_its_materials() {
-    use ddc_model::walls::{LayerSpec, OpeningSpec, WallSpec};
+    use ddc_model::{LayerSpec, OpeningSpec, WallSpec};
     let mut ed = Editor::new_in_memory().unwrap();
     let layer = |m: &str, thickness| LayerSpec {
         material: m.into(),
@@ -724,13 +724,13 @@ fn the_fills_end_where_the_box_ends_them() {
 #[test]
 fn a_new_material_colour_reaches_the_fills_without_a_new_scene() {
     let mut ed = Editor::new_in_memory().unwrap();
-    let layer = ddc_model::walls::LayerSpec {
+    let layer = ddc_model::LayerSpec {
         material: "brick".into(),
         thickness: 0.25,
     };
     let wall_type = ed.model.add_wall_type("Painted", &[layer]).unwrap();
     ed.model
-        .add_wall(&ddc_model::walls::WallSpec {
+        .add_wall(&ddc_model::WallSpec {
             a: (0.0, 0.0),
             b: (6.0, 0.0),
             level: ed.level,
@@ -884,7 +884,7 @@ fn frame_target_prefers_selection() {
 /// Two layers of wall, cut level: a strong contour round the wall, a thin one between the
 /// layers, hatch, all built once and left alone while nothing moves.
 fn cut_layered_wall() -> (Editor, Deco, ddc_render::Aabb) {
-    use ddc_model::walls::{LayerSpec, OpeningSpec, WallSpec};
+    use ddc_model::{LayerSpec, OpeningSpec, WallSpec};
     let mut ed = Editor::new_in_memory().unwrap();
     let layer = |m: &str, thickness| LayerSpec {
         material: m.into(),

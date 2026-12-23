@@ -529,7 +529,8 @@ fn points_inside_a_cut_body_are_not_snapped() {
         clip: Some(ddc_render::Aabb {
             min: Vec3::splat(-10.0),
             max: Vec3::new(10.0, 10.0, 2.0),
-        }),
+        })
+        .into(),
         ..super::pick::ALL
     };
     let got = snaps_at(&mut b, &cam, corner, cut, &[]);
@@ -594,7 +595,8 @@ fn below(z: f32) -> super::pick::Query<'static> {
         clip: Some(ddc_render::Aabb {
             min: Vec3::splat(-10.0),
             max: Vec3::new(10.0, 10.0, z),
-        }),
+        })
+        .into(),
         ..super::pick::ALL
     }
 }
