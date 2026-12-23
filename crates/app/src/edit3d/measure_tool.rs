@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! What the 3D measure tool does with a click: which anchor a snapped point gives.
 
+use crate::scene_origin::SceneOrigin;
 use ddc_model::{DimRef, Error, MeasureKind, MeasureSpec, MeasureValue, Model, ViewKey};
 use ddc_render::glam::{DVec3, Vec3};
 use ddc_render::Scene;
@@ -20,8 +21,8 @@ pub fn by_points(mode: Mode) -> bool {
 }
 
 /// A scene point in model metres (the scene's z starts at the active level).
-pub fn model_point(p: Vec3, z0: f64) -> [f64; 3] {
-    [f64::from(p.x), f64::from(p.y), f64::from(p.z) + z0]
+pub fn model_point(p: Vec3, o: SceneOrigin) -> [f64; 3] {
+    o.to_world(p)
 }
 
 /// Whether the pin of `a` is at `p`.
@@ -100,8 +101,8 @@ pub struct Surface {
 }
 
 impl Surface {
-    pub fn of(bodies: &Bodies, scene: &Scene, hit: &Hit3, z0: f64) -> Surface {
-        let model = |p: Vec3| DVec3::from(model_point(p, z0));
+    pub fn of(bodies: &Bodies, scene: &Scene, hit: &Hit3, o: SceneOrigin) -> Surface {
+        let model = |p: Vec3| DVec3::from(model_point(p, o));
         let mut tris = vec![];
         if let Some(b) = bodies.list.get(hit.body) {
             b.for_tris(scene, |t| tris.push(t.map(model)));
@@ -138,8 +139,8 @@ fn why(ed: &mut Editor, w: Why) {
 }
 
 /// Saves every segment of the point chain as a distance, in one step. `pts` are scene points.
-pub fn keep_chain(ed: &mut Editor, pts: &[Vec3], z0: f64) -> Result<(), Error> {
-    let at = |p: Vec3| point_anchor(&ed.model, model_point(p, z0), None);
+pub fn keep_chain(ed: &mut Editor, pts: &[Vec3], o: SceneOrigin) -> Result<(), Error> {
+    let at = |p: Vec3| point_anchor(&ed.model, model_point(p, o), None);
     let specs: Vec<MeasureSpec> = pts
         .windows(2)
         .filter_map(|w| {

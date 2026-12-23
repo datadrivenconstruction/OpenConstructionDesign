@@ -6,6 +6,7 @@
 //! Plan, section and 3D build the same `MeasureSpec` from the same anchors (`build_spec`).
 
 pub use ddc_model::MeasureAnchor as Anchor;
+use crate::scene_origin::SceneOrigin;
 use ddc_model::{DimRef, MeasureKind, MeasureSpec, MeasureValue, Model, ViewKey};
 use ddc_render::glam::Vec3;
 
@@ -29,11 +30,11 @@ pub struct AnchoredSnap {
 }
 
 /// The anchor of a face snap: the feature of the hit the snap sits on; other snaps carry none.
-pub fn anchored(m: &Model, snap: super::snap::Snap, hits: &[Hit3]) -> AnchoredSnap {
+pub fn anchored(m: &Model, snap: super::snap::Snap, hits: &[Hit3], o: SceneOrigin) -> AnchoredSnap {
     let anchor = (snap.kind == super::snap::SnapKind::Face)
         .then(|| hits.iter().find(|h| h.point == snap.p))
         .flatten()
-        .and_then(|h| feature_of_hit(m, h))
+        .and_then(|h| feature_of_hit(m, h, o))
         .map(|f| f.anchor);
     AnchoredSnap { snap, anchor }
 }
@@ -114,10 +115,13 @@ pub fn plan_anchor(m: &Model, level: i64, p: (f64, f64), tol: f64) -> Option<Anc
 }
 
 /// The feature a hit lies on: wall face, mass face by tag, slab top/bottom, room.
-pub fn feature_of_hit(m: &Model, h: &Hit3) -> Option<FeatureHit> {
+pub fn feature_of_hit(m: &Model, h: &Hit3, org: SceneOrigin) -> Option<FeatureHit> {
     let (p, n) = (h.point, h.normal);
     let anchor = match h.target.cat {
-        Cat::Wall => wall_face_anchor(m, h.target.id, (p.x as f64, p.y as f64))?,
+        Cat::Wall => {
+            let w = org.to_world(p);
+            wall_face_anchor(m, h.target.id, (w[0], w[1]))?
+        }
         Cat::Slab => Anchor::SlabFace {
             kind: "slab".into(),
             id: h.target.id,
@@ -125,7 +129,9 @@ pub fn feature_of_hit(m: &Model, h: &Hit3) -> Option<FeatureHit> {
         },
         Cat::Room => Anchor::Room { id: h.target.id },
         Cat::Ext(c) if c == EXT_MASS => {
-            let q = [p.x as f64, p.y as f64, p.z as f64];
+            let q = org.to_world(p);
+            // mass faces are in model plan and heights of the scene
+            let q = [q[0], q[1], f64::from(p.z)];
             let face = m.mass_faces(h.target.id).ok()?.into_iter().find(|f| {
                 let Some(o) = f.outline.first().and_then(|o| o.first()).copied() else {
                     return false;
@@ -155,8 +161,9 @@ impl Bodies {
         scene: &ddc_render::Scene,
         ray: &ddc_render::Ray,
         q: &Query,
+        o: SceneOrigin,
     ) -> Option<FeatureHit> {
-        self.hits_in(scene, ray, q).iter().find_map(|h| feature_of_hit(m, h))
+        self.hits_in(scene, ray, q).iter().find_map(|h| feature_of_hit(m, h, o))
     }
 }
 
@@ -308,8 +315,7 @@ pub fn draw3d(
             let pts: Vec<Vec3> = i
                 .points
                 .iter()
-                // model metres; the scene's z starts at the active level
-                .map(|q| Vec3::new(q[0] as f32, q[1] as f32, (q[2] - ed.elevation) as f32))
+                .map(|q| ed.scene_origin().to_scene(*q))
                 .collect();
             let text = crate::tools::measure::label_text(ed, i);
             let col = if i.state == ddc_model::MeasureState::Live { fg } else { warn };
@@ -378,7 +384,7 @@ mod tests {
     fn feature_at_wall_face_gives_dimref() {
         let (m, _, w) = room();
         // inner face of the south wall (y = 0.2), seen from inside
-        let f = feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y)).unwrap();
+        let f = feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y), Default::default()).unwrap();
         assert_eq!(
             f.anchor,
             Anchor::Dim(DimRef::WallEnd {
@@ -387,7 +393,7 @@ mod tests {
                 end: 0
             })
         );
-        let f = feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.0, 1.5), -Vec3::Y)).unwrap();
+        let f = feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.0, 1.5), -Vec3::Y), Default::default()).unwrap();
         assert!(matches!(f.anchor, Anchor::Dim(DimRef::WallEnd { face: 0, .. })));
     }
 
@@ -397,10 +403,10 @@ mod tests {
         let (m, _, w) = room();
         let h = hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y);
         let face = Snap { kind: SnapKind::Face, p: h.point, px: 0.0, refs: [None, None] };
-        let a = anchored(&m, face, &[h]);
+        let a = anchored(&m, face, &[h], Default::default());
         assert!(matches!(a.anchor, Some(Anchor::Dim(DimRef::WallEnd { face: 1, .. }))), "{:?}", a.anchor);
         let vtx = Snap { kind: SnapKind::Vertex, p: h.point, px: 0.0, refs: [None, None] };
-        assert_eq!(anchored(&m, vtx, &[h]).anchor, None);
+        assert_eq!(anchored(&m, vtx, &[h], Default::default()).anchor, None);
     }
 
     #[test]
@@ -422,7 +428,7 @@ mod tests {
             })
             .unwrap();
         let h = hit(Cat::Ext(EXT_MASS), id, Vec3::new(10.0, 3.0, 4.0), Vec3::X);
-        let f = feature_of_hit(&m, &h).unwrap();
+        let f = feature_of_hit(&m, &h, Default::default()).unwrap();
         let want = m.mass_face_anchor(id, ddc_geom::csg::ftag(1, 3)).unwrap();
         assert_eq!(f.anchor, want);
         assert!(matches!(f.anchor, Anchor::MassFace { ftag, .. } if ftag == ddc_geom::csg::ftag(1, 3)));
@@ -433,7 +439,7 @@ mod tests {
         let (m, lv, w) = room();
         let view = ViewKey::Plan(lv);
         let before = m.undo_kept().len();
-        let h1 = feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y)).unwrap();
+        let h1 = feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y), Default::default()).unwrap();
         // one face alone: its own reading, some value or none, but a lens
         assert!(matches!(
             Lens::hover(&m, Mode::Clear, view, &Picks::default(), Some(&h1)),
@@ -441,7 +447,7 @@ mod tests {
         ));
         let mut p = Picks::default();
         p.anchors.push(h1.anchor.clone());
-        let h2 = feature_of_hit(&m, &hit(Cat::Wall, w[2], Vec3::new(3.0, 3.8, 1.5), -Vec3::Y)).unwrap();
+        let h2 = feature_of_hit(&m, &hit(Cat::Wall, w[2], Vec3::new(3.0, 3.8, 1.5), -Vec3::Y), Default::default()).unwrap();
         match Lens::hover(&m, Mode::Clear, view, &p, Some(&h2)) {
             Lens::Hover(MeasureValue::Ok(v)) => assert!((v - 3.6).abs() < 1e-9),
             other => panic!("{other:?}"),
@@ -456,8 +462,8 @@ mod tests {
         let (m, lv, w) = room();
         let view = ViewKey::Plan(lv);
         let mut p3 = Picks::default();
-        let a = feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y)).unwrap();
-        let b = feature_of_hit(&m, &hit(Cat::Wall, w[2], Vec3::new(2.0, 3.8, 0.5), -Vec3::Y)).unwrap();
+        let a = feature_of_hit(&m, &hit(Cat::Wall, w[0], Vec3::new(3.0, 0.2, 1.5), Vec3::Y), Default::default()).unwrap();
+        let b = feature_of_hit(&m, &hit(Cat::Wall, w[2], Vec3::new(2.0, 3.8, 0.5), -Vec3::Y), Default::default()).unwrap();
         assert!(p3.click(&m, Mode::Clear, view, a.anchor).is_none());
         let s3 = p3.click(&m, Mode::Clear, view, b.anchor).unwrap();
         let mut pp = Picks::default();

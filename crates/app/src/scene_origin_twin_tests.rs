@@ -241,3 +241,44 @@ fn a_linked_model_is_placed_relative_to_the_scene_origin() {
     let n = at(SceneOrigin::default());
     assert!((w[0] - f64::from(n.x)).abs() < 1e-3 && (w[1] - f64::from(n.y)).abs() < 1e-3 && (w[2] - f64::from(n.z)).abs() < 1e-3);
 }
+
+/// A building on national coordinates, seen through its own origin, is the building at zero:
+/// the same mesh and the same measured points, within 0.1 mm.
+#[test]
+fn a_far_building_shows_and_measures_like_the_same_one_at_zero() {
+    use crate::edit3d::measure_tool::model_point;
+    const AT: (f64, f64) = (500_000.0, 5_800_000.0);
+    let build = |at: (f64, f64)| -> Editor {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (level, wall_type) = (ed.level, ed.types[0].id);
+        ed.model
+            .add_wall(&ddc_model::WallSpec {
+                a: at,
+                b: (at.0 + 8.0, at.1 + 1.0),
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type,
+                offset0: None,
+            })
+            .unwrap();
+        ed.reload().unwrap();
+        ed
+    };
+    let flat = |ed: &Editor| -> Vec<Vec3> {
+        ed.scene().meshes.iter().flat_map(|m| m.positions.iter().map(|p| Vec3::from_array(*p))).collect()
+    };
+    let near = build((0.0, 0.0));
+    let mut far = build(AT);
+    far.plan_origin = SceneOrigin::default().follow([AT.0 + 4.0, AT.1 + 0.5]);
+    assert_ne!(far.plan_origin, SceneOrigin::default());
+    // the origin is rounded to whole kilometres, so it is exactly `AT` here
+    let (a, b) = (flat(&near), flat(&far));
+    assert!(!a.is_empty());
+    assert_eq!(a.len(), b.len());
+    for (n, f) in a.iter().zip(&b) {
+        assert!((*n - *f).length() < 1e-4, "{n} became {f}");
+        let (p, q) = (model_point(*n, near.scene_origin()), model_point(*f, far.scene_origin()));
+        assert!((q[0] - AT.0 - p[0]).abs() < 1e-4 && (q[1] - AT.1 - p[1]).abs() < 1e-4 && (q[2] - p[2]).abs() < 1e-4);
+    }
+}

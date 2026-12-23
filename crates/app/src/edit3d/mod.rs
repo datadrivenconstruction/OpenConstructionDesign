@@ -1540,19 +1540,20 @@ impl Edit3d {
                     // between points: the snapped one; otherwise the face under the cursor
                     let anchor = if measure_tool::by_points(mode) {
                         pt.map(|p| {
-                            let p = measure_tool::model_point(p, z0);
+                            let p = measure_tool::model_point(p, ed.scene_origin());
                             measure_tool::point_anchor(&ed.model, p, hit.as_ref().map(|h| h.target))
                         })
                     } else {
                         hit.as_ref()
-                            .and_then(|h| measure_saved::feature_of_hit(&ed.model, h))
+                            .and_then(|h| measure_saved::feature_of_hit(&ed.model, h, ed.scene_origin()))
                             .map(|f| f.anchor)
                     };
                     if !chain && click {
                         let picks = &mut self.ms.picks;
                         let done = if mode == measure_saved::Mode::Point {
                             if let Some(p) = pt {
-                                measure_tool::say_point(ed, measure_tool::model_point(p, z0));
+                                let at = measure_tool::model_point(p, ed.scene_origin());
+                                measure_tool::say_point(ed, at);
                             }
                             Ok(())
                         } else if measure_tool::by_points(mode) {
@@ -1562,7 +1563,7 @@ impl Edit3d {
                         } else {
                             let surface = hit
                                 .as_ref()
-                                .map(|h| measure_tool::Surface::of(bodies, scene, h, z0));
+                                .map(|h| measure_tool::Surface::of(bodies, scene, h, ed.scene_origin()));
                             measure_tool::face_click(ed, picks, mode, anchor.clone(), surface)
                         };
                         if let Err(e) = done {
@@ -1901,7 +1902,7 @@ impl Edit3d {
                     self.measure.clear();
                 }
                 Some(tm::StripAct::Keep) => {
-                    if let Err(e) = measure_tool::keep_chain(ed, &self.measure.pts, z0) {
+                    if let Err(e) = measure_tool::keep_chain(ed, &self.measure.pts, ed.scene_origin()) {
                         let m = self.err(&e);
                         ed.say(crate::status::Severity::Error, m);
                     }
@@ -1916,7 +1917,7 @@ impl Edit3d {
             }
             tm::list(ui.ctx(), ed, "3d", &views);
             if let Some(q) = tm::take_zoom(ui.ctx(), "3d") {
-                view.camera.target = Vec3::new(q[0] as f32, q[1] as f32, (q[2] - z0) as f32);
+                view.camera.target = ed.scene_origin().to_scene(q);
             }
         }
         if self.drag.is_some() || self.tool != Tool::Select {
