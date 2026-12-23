@@ -9,5 +9,6 @@
  "level.last": "Az utolsó szint nem törölhető",
  "level.deleted": "Szint törölve",
  "level.not_empty": "A szint nem üres: előbb törölje az elemeit",
- "level.err_delete": "A szint nem lett törölve: {e}"
+ "level.err_delete": "A szint nem lett törölve: {e}",
+ "level.left_behind": "Nem igazodott az új szintmagassághoz: {list}"
 }

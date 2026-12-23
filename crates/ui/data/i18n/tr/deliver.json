@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} satır yazılmadı: henüz IFC karşılıkları yok.",
  "deliver.err.folder": "{dir} klasörü oluşturulamıyor:",
  "deliver.err.no_sheets": "Projede yazdırılacak pafta yok. Pafta takımını açıp yeniden çalıştırın.",
+ "deliver.err.empty_over_full": "Hiçbir şey kaydedilmedi: model boş ve dosya zaten içerik barındırıyor. Dosya değiştirilmedi.",
  "deliver.toast.done": "Dosyalar {dir} klasöründe hazır",
  "deliver.toast.failed": "Bazı dosyalar yazılmadı",
  "deliver.toast.show": "Göster",

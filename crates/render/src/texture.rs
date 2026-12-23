@@ -871,6 +871,8 @@ fn structure(key: &str, u: f32, v: f32) -> Option<f32> {
             let (fx, fy) = (gx - gx.floor() - 0.5, gy - gy.floor() - 0.5);
             0.3 + 0.7 * (1.0 - (fx * fx + fy * fy).sqrt() * 3.2).max(0.0)
         }
+        // a pane bends what it reflects in long waves, not by the grain of its tint
+        "glass" => 0.76 + 0.32 * (fbm(u, v, 2, 2, 61) - 0.5),
         _ => return None,
     })
 }

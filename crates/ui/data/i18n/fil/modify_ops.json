@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Lock ng spacing ng level",
  "modify_ops.con.top_to_level": "Tuktok hanggang level",
  "modify_ops.op.pick_offset": "Pumili ng pader, line element o slab",
+ "modify_ops.line.follow": "Hindi malilipat doon ang grid: masisira ang {what}. Walang binago.",
  "modify_ops.line.not_line": "Walang linyang maaaring hiwain ang elementong ito",
  "modify_ops.line.hosted": "Sumusunod ito sa host nito ({what}): baguhin muna ang host o tanggalin ito",
  "modify_ops.line.steel": "Dinudugtungan ito ng steel connection {what}: burahin muna ang connection",

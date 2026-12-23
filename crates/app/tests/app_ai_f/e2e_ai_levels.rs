@@ -606,3 +606,13 @@ fn calculation_replies_carry_the_engineer_check_status() {
     assert_eq!(s["engineer_check"]["results"][0]["status"], "checked");
     assert_eq!(s["engineer_check"]["results"][0]["by"], "A. Engineer");
 }
+
+#[test]
+fn a_lower_storey_names_the_walls_that_stay_taller_than_it() {
+    let mut fx = fixture();
+    let call = tool("edit_level", json!({"title": "Lower", "level": lv(fx.upper), "elevation": 2.6}));
+    let (_s, provider) = run(&mut fx.ed, vec![call]);
+    let results = tool_results(&provider);
+    let said = parsed(&results[0].0)["did_not_follow"].as_str().unwrap_or_default().to_string();
+    assert!(said.contains("wall:") && said.contains("3.00 m in a 2.60 m storey"), "{}", results[0].0);
+}

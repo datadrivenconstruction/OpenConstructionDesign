@@ -588,7 +588,10 @@ fn upload(rs: Option<&RenderState>, _: &Scene) {
 /// Whether the bounds are similar (a model edit rather than another project): the camera is then not reset.
 fn same_place(a: &Aabb, b: &Aabb) -> bool {
     let (da, db) = ((a.max - a.min).length(), (b.max - b.min).length());
-    ddc_render::nav::intersect(a, b).is_some() && db < da * 2.0 + 1.0 && da < db * 2.0 + 1.0
+    // not by overlap: the only wall of a small model, dragged past its thickness, overlaps nothing
+    let apart = ((a.min + a.max) - (b.min + b.max)).length() * 0.5;
+    let near = ddc_render::nav::intersect(a, b).is_some() || apart <= 0.5 * da.max(db);
+    near && db < da * 2.0 + 1.0 && da < db * 2.0 + 1.0
 }
 
 /// The widest contour gap closed, m: a ten-thousandth of the model, 0.1 mm to 1 cm.
@@ -727,6 +730,7 @@ fn a_surface(m: &SceneMesh) -> bool {
     if crate::scene_ids::range_of(m.element) == Some("topo") {
         return true;
     }
+    // only the corners in use: a mesh may carry points that no triangle names
     let at = |i: u32| Vec3::from(m.positions[i as usize]);
     let Some((o, n)) = m.triangles.iter().find_map(|t| {
         let n = (at(t[1]) - at(t[0])).cross(at(t[2]) - at(t[0]));
@@ -734,9 +738,10 @@ fn a_surface(m: &SceneMesh) -> bool {
     }) else {
         return true;
     };
-    m.positions
+    m.triangles
         .iter()
-        .all(|p| (Vec3::from(*p) - o).dot(n).abs() <= 1e-4)
+        .flatten()
+        .all(|i| (at(*i) - o).dot(n).abs() <= 1e-4)
 }
 
 fn finish(m: &SceneMesh, made: Option<SceneMesh>, open: bool) -> Cut {
@@ -1329,7 +1334,8 @@ pub(crate) fn unfilled_notice(ui: &egui::Ui, rect: egui::Rect, nav: &Nav, ed: &m
         .constrain_to(rect)
         .show(ui.ctx(), |ui| {
             let hint = crate::tr("v3d.caps.unfilled_tip", &[]);
-            if ui.button(text).on_hover_text(hint).clicked() {
+            let th = ddc_ui::theme::of(ui.ctx());
+            if ddc_ui::widgets::Button::secondary(&text).show(ui, &th).on_hover_text(hint).clicked() {
                 let mut sels = vec![];
                 for s in els.iter().filter_map(|&e| ed.sel_of_element(e)) {
                     let s = ed.whole(s);
@@ -1381,4 +1387,19 @@ pub fn decorate(app: &mut EditorApp, rs: Option<&RenderState>, t: &Tokens) {
     upload(rs, &app.scene);
     // the picking index is built from the final scene (same `Arc`s: the update is cheap)
     super::index_job::refresh(app);
+}
+
+#[cfg(test)]
+mod same_place_tests {
+    use super::*;
+    use ddc_render::glam::Vec3;
+
+    #[test]
+    fn a_dragged_only_wall_keeps_the_camera_and_a_far_model_does_not() {
+        let wall = |x: f32, y: f32| Aabb { min: Vec3::new(x, y - 0.1, 0.0), max: Vec3::new(x + 6.0, y + 0.1, 3.0) };
+        assert!(same_place(&wall(0.0, 0.0), &wall(0.0, 1.2)));
+        assert!(!same_place(&wall(0.0, 0.0), &wall(500.0, 0.0)));
+        // another model beside the old one, more than half a diagonal away, is framed anew
+        assert!(!same_place(&wall(0.0, 0.0), &wall(0.0, 5.0)));
+    }
 }

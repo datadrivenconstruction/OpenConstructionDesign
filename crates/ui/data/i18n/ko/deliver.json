@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "행 {n}개는 아직 IFC 형식이 없어 쓰지 않았습니다.",
  "deliver.err.folder": "폴더 {dir}을(를) 만들 수 없습니다:",
  "deliver.err.no_sheets": "프로젝트에 인쇄할 시트가 없습니다. 도면 세트를 켜고 다시 실행하세요.",
+ "deliver.err.empty_over_full": "아무것도 저장되지 않았습니다: 모델이 비어 있지만 파일에는 이미 내용이 있습니다. 파일은 변경되지 않았습니다.",
  "deliver.toast.done": "파일이 {dir}에 준비되었습니다",
  "deliver.toast.failed": "일부 파일을 쓰지 못했습니다",
  "deliver.toast.show": "보기",

@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Szintköz zárolása",
  "modify_ops.con.top_to_level": "Felső a szintig",
  "modify_ops.op.pick_offset": "Válasszon ki egy falat, egy vonalas elemet vagy egy födémet",
+ "modify_ops.line.follow": "A raszter nem tolható oda: {what} elromlana. Semmi sem változott.",
  "modify_ops.line.not_line": "Ennek az elemnek nincs vágható vonala",
  "modify_ops.line.hosted": "A befogadóját követi (ez: {what}): előbb módosítsa a befogadót, vagy válassza le",
  "modify_ops.line.steel": "A {what} acélcsomópont kapcsolja: előbb törölje a csomópontot",

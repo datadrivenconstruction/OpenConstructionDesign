@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} righe non sono state scritte: non hanno ancora una forma IFC.",
  "deliver.err.folder": "Impossibile creare la cartella {dir}:",
  "deliver.err.no_sheets": "Il progetto non ha tavole da stampare. Attiva il set di disegni ed esegui di nuovo.",
+ "deliver.err.empty_over_full": "Nulla è stato salvato: il modello è vuoto, e il file contiene già dei contenuti. Il file non è stato toccato.",
  "deliver.toast.done": "I file sono pronti in {dir}",
  "deliver.toast.failed": "Alcuni file non sono stati scritti",
  "deliver.toast.show": "Mostra",

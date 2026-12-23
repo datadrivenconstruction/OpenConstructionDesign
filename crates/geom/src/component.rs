@@ -113,7 +113,7 @@ mod validate_tests;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
-pub use build::{booleans_made, plant_of, plant_part, Built, Exact, Fault, Frame, Lod, Outline, Part, HOST};
+pub use build::{booleans_made, plant_of, plant_part, Built, Exact, Fault, Frame, Lod, Outline, Part, HOST, NOT_CUT};
 use repeat::Repeat;
 use expr::{Dim, Expr, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
 
@@ -546,6 +546,9 @@ pub enum Side {
 pub type Vis = u8;
 /// Value text key of what the host reports (`host:thickness=0.2m`), added when an instance is read.
 pub const HOST_KEY: &str = "host:";
+/// In the note of a sweep whose bend radius was cut to fit; a new definition is refused on it.
+pub const BEND_UNFIT: &str = "does not fit the legs of the path";
+
 /// A length parameter of this name in a wall-hosted family takes the host wall's thickness.
 pub const HOST_THICKNESS: &str = "HostThickness";
 

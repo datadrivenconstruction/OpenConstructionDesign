@@ -54,6 +54,7 @@
  "ai.consent.project": "Para sa proyektong ito at address na ito",
  "ai.consent.snapshots": "Mga snapshot ng kasalukuyang plan o 3D view",
  "ai.consent.snapshots_hint": "Ipinapakita ng snapshot ang lahat ng nakikita, kasama ang underlay.",
+ "ai.consent.snapshots_renders": "Kapag walang tsek, walang screenshot at awtomatikong larawang ipinapadala. Ipinapadala pa rin ang mga larawan ng plano, 3D at sheet na mismong hinihingi ng AI.",
  "ai.consent.stays": "Ano ang mananatili",
  "ai.consent.stays_list": "Ang buong project file, mesh, path, at datos sa labas ng mga kahilingan.",
  "ai.consent.title": "Ipadala ang datos sa address na ito?",

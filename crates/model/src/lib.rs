@@ -171,6 +171,8 @@ mod drawing;
 mod elements;
 mod family_capture;
 pub use family_capture::LAYER_KEY;
+#[doc(hidden)]
+pub use finite::META_WITHOUT_STAMP;
 mod family_inplace;
 mod family_part;
 mod family_define;
@@ -254,6 +256,8 @@ mod rebar_section;
 pub mod reason;
 mod regen;
 mod layer_core;
+mod level_follow;
+pub use level_follow::Elevations;
 mod roof_auto;
 pub use roof_auto::sync_roof_walls;
 mod roof_rules;
@@ -696,7 +700,7 @@ pub use sketch::{
 pub use slabs::{parse_slope, slope_text, SlabQty, SlabSpec};
 pub use freeform::{FreeformMesh, FreeformQty, FreeformSpec, ShellSide};
 pub use solids::{
-    form_json, form_of, frame_json, put_solid, SolidCut, SolidGroup, SolidIfc, SolidQty, SolidSpec,
+    form_json, form_of, frame_json, put_solid, solid_meshes_placed, SolidCut, SolidGroup, SolidIfc, SolidQty, SolidSpec,
     HOST_KINDS, SOLID_IFC_CLASSES,
 };
 pub use panel_system::{PanelLayout, PanelQty, PanelSystemGeom, PanelSystemSpec};
@@ -878,6 +882,9 @@ pub type StopProbe = std::sync::Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// The model file. Every change writes an operation with inverse SQL commands, so it is undoable.
 pub struct Model {
+    /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`). Before `db`:
+    /// its reader closes first, so `db` is the last connection and takes the log with it.
+    finite_bg: finite::Bg,
     pub(crate) db: Connection,
     tracker: std::sync::Arc<std::sync::Mutex<changes::Tracker>>,
     /// Structural assembly for views (struct_ext), reset by any write.
@@ -900,8 +907,6 @@ pub struct Model {
     stop: Option<StopProbe>,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
-    /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`).
-    finite_bg: finite::Bg,
 }
 
 impl Model {

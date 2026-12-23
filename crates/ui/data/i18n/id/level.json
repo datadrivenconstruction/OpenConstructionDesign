@@ -9,5 +9,6 @@
  "level.last": "Level terakhir tidak dapat dihapus",
  "level.deleted": "Level dihapus",
  "level.not_empty": "Level tidak kosong: hapus elemennya dulu",
- "level.err_delete": "Level tidak dihapus: {e}"
+ "level.err_delete": "Level tidak dihapus: {e}",
+ "level.left_behind": "Tidak disesuaikan dengan tinggi lantai baru: {list}"
 }

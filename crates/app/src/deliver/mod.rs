@@ -496,7 +496,7 @@ impl Run {
         // a folder left by an earlier run may hold a finished file: never reused or removed
         let mut n = 0u32;
         let dir = loop {
-            let dir = self.target.dir.join(format!(".writing-{}-{ext}-{n}", std::process::id()));
+            let dir = self.target.dir.join(format!(".writing-{}-{ext}-{n}", ddc_model::process_id()));
             match std::fs::create_dir(&dir) {
                 Ok(()) => break dir,
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n += 1,
@@ -679,6 +679,10 @@ fn ifc_state(r: Result<IfcDone, Failure>, target: &Path, ru: bool) -> State {
             files: vec![k],
             note: Some(message),
         },
+        // the save guard answers with a catalog key, worded for Save: the card has its own words
+        Err(f) if f.message == crate::save::guard::EMPTY_OVER_FULL => {
+            State::Failed(crate::tr_lang(ru, "deliver.err.empty_over_full", &[]))
+        }
         Err(f) => State::Failed(f.message),
     }
 }

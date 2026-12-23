@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Ava ei mahu seinasse: {0}",
  "ai.issue.opening_overlap": "Ava kattub avaga {0}",
  "ai.issue.wall_warning": "Sein: {0}",
+ "ai.issue.loose_end": "{0}: üks ots ei toetu enam millelegi",
+ "ai.issue.not_followed": "{0} seisis nihutatud teljel ega liikunud kaasa",
  "ai.issue.cut_warning": "Lõige: {0}",
  "ai.issue.room_open": "Ruum ei ole suletud",
  "ai.issue.material_unknown": "Projektis ei ole materjali nimega „{0}”: rakendamine lisaks uue vaikeomadustega",

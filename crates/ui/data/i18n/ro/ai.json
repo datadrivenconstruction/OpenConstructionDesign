@@ -54,6 +54,7 @@
  "ai.consent.project": "Pentru acest proiect și această adresă",
  "ai.consent.snapshots": "Capturi ale planului sau vederii 3D curente",
  "ai.consent.snapshots_hint": "O captură arată tot ce este vizibil, inclusiv planurile de fundal.",
+ "ai.consent.snapshots_renders": "Fără bifă nu se trimit capturi de ecran și nici imagini automate. Imaginile de plan, 3D și planșe pe care AI-ul le cere singur se trimit totuși.",
  "ai.consent.stays": "Ce rămâne",
  "ai.consent.stays_list": "Întregul fișier de proiect, plasele, traseele, datele din afara cererilor.",
  "ai.consent.title": "Trimiți date la această adresă?",

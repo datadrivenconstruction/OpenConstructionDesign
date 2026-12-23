@@ -9,5 +9,6 @@
  "level.last": "آخرین تراز را نمی‌توان حذف کرد",
  "level.deleted": "تراز حذف شد",
  "level.not_empty": "تراز خالی نیست: ابتدا عناصرش را حذف کنید",
- "level.err_delete": "تراز حذف نشد: {e}"
+ "level.err_delete": "تراز حذف نشد: {e}",
+ "level.left_behind": "با ارتفاع جدید طبقه تنظیم نشد: {list}"
 }

@@ -114,3 +114,82 @@ fn a_set_counts_its_views_on_the_card() {
     let (done, total) = card.counts();
     assert!(done > 1 && done <= total, "{done} of {total}");
 }
+
+/// 260 steel columns, each with a free foot: more than the first part of a batch of connections.
+fn feet(tag: &str) -> PureRun {
+    let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+    let pipe = ddc_geom::member::Shape::Pipe { d: 0.1683, t: 0.008 };
+    let member_type = ed.model.add_member_type("CHS 168x8", &pipe, "S355").unwrap();
+    let specs: Vec<ddc_model::ColumnSpec> = (0..260)
+        .map(|k| ddc_model::ColumnSpec {
+            level: ed.level,
+            top_level: None,
+            member_type,
+            structural: true,
+            at: ((k % 20) as f64 * 3.0, (k / 20) as f64 * 3.0),
+            base_offset: 0.0,
+            top_offset: 3.0,
+            rotation: 0.0,
+            top_at: None,
+        })
+        .collect();
+    ed.model.add_columns(&specs).unwrap();
+    ed.reload().unwrap();
+    PureRun::of_editor(&ed, tag)
+}
+
+/// The end of the time in a later part keeps the parts before it, and the same call goes on.
+#[test]
+fn connections_cut_by_the_time_keep_their_finished_parts_and_go_on() {
+    let args = json!({"title": "Feet", "type": "foot_plate"});
+    let mut whole = feet("conn_whole");
+    let c0 = cancel::checks();
+    let o = whole.call("connect_members", &args);
+    let looks = cancel::checks() - c0;
+    assert!(!o.is_error && !o.text.contains("\"left\""), "{}", o.text);
+    assert_eq!(count(&mut whole, "steel_conn"), 260);
+    let solids = count(&mut whole, "solid");
+    assert_eq!(whole.titles(), ["Feet".to_string(), "Feet (2)".to_string()]);
+
+    // the last looks are the reading of the finished call; before them comes the second part
+    let mut cut = None;
+    for k in (8..20).rev() {
+        let mut r = feet("conn_cut");
+        cancel::trip_at(Some(cancel::checks() + looks * k / 20));
+        let o = r.call("connect_members", &args);
+        cancel::trip_at(None);
+        if o.text.contains("\"left\"") {
+            cut = Some((r, o));
+            break;
+        }
+        assert!(!o.is_error, "stopped at {k}/20 with the first part whole: {}", o.text);
+        assert_eq!(count(&mut r, "steel_conn"), 260, "{k}/20");
+    }
+    let (mut r, o) = cut.expect("a stop inside the second part");
+    assert!(!o.is_error && o.text.contains("60 nodes are left"), "{}", o.text);
+    assert_eq!(count(&mut r, "steel_conn"), 200);
+    let o = r.call("connect_members", &args);
+    assert!(!o.is_error && !o.text.contains("\"left\""), "{}", o.text);
+    assert_eq!((count(&mut r, "steel_conn"), count(&mut r, "solid")), (260, solids));
+    assert_eq!(r.compiled().steps.len(), whole.compiled().steps.len());
+
+    // nothing is whole yet in the first part: the draft is as it was
+    let mut r = feet("conn_first");
+    let was = (r.core.ed.model.content_hash().unwrap(), r.titles());
+    cancel::trip_at(Some(cancel::checks() + looks / 4));
+    let o = r.call("connect_members", &args);
+    cancel::trip_at(None);
+    assert!(o.is_error && o.text.contains("Nothing of this call is in the draft"), "{}", o.text);
+    assert_eq!((r.core.ed.model.content_hash().unwrap(), r.titles()), was);
+}
+
+#[test]
+fn connections_count_on_the_card() {
+    let mut r = feet("conn_count");
+    let cancel = CancelToken::new();
+    let cx = CallCx { mode: Mode::Propose, cancel: &cancel, actor: "pure", lang: "en" };
+    let card = crate::ai::tool_progress::begin(&r.core.tools_now, "connect_members");
+    let run = crate::ai::session::handler("connect_members").unwrap();
+    assert!(run(&mut r.core, &json!({"title": "Feet", "type": "foot_plate"}), &cx).is_ok());
+    assert_eq!(card.counts(), (260, 260));
+}

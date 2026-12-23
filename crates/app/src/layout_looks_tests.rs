@@ -584,6 +584,9 @@ fn wizard_first_start_skip_rerun_and_finish() {
     sh.settle();
     assert!(sh.app.chrome.onboard.open);
     assert_eq!(sh.app.chrome.onboard.step, 0);
+    // the skip took the default way of working, so its focus is preselected here; start from none
+    assert_eq!(sh.app.prefs.focus, "model");
+    sh.app.prefs.focus.clear();
     // focus step: Space on the first card (focused on entry) chooses AI
     sh.pass(key(egui::Key::Space, egui::Modifiers::NONE));
     sh.settle();

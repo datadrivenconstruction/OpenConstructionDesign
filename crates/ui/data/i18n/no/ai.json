@@ -54,6 +54,7 @@
  "ai.consent.project": "For dette prosjektet og adressen",
  "ai.consent.snapshots": "Øyeblikksbilder av gjeldende plan- eller 3D-visning",
  "ai.consent.snapshots_hint": "Et øyeblikksbilde viser alt synlig, inkludert underlag.",
+ "ai.consent.snapshots_renders": "Uten haken sendes ingen skjermbilder og ingen automatiske bilder. Bilder av plan, 3D og tegningsark som KI-en selv ber om, sendes likevel.",
  "ai.consent.stays": "Hva som blir værende",
  "ai.consent.stays_list": "Hele prosjektfilen, nett, baner, data utenfor forespørslene.",
  "ai.consent.title": "Sende data til denne adressen?",

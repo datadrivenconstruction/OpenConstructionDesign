@@ -1782,12 +1782,14 @@ thread_local! {
 
 fn commit(ed: &mut crate::editor::Editor, g: Grip, f: crate::editor::OpFn) {
     WARNINGS.with(|c| c.borrow_mut().clear());
+    let levels = ed.model.level_elevations().unwrap_or_default();
     match ed.run_op(f) {
         Ok(()) => {
             let w = WARNINGS.with(|c| std::mem::take(&mut *c.borrow_mut()));
             if !w.is_empty() {
                 ed.status = Some(w.join("; "));
             }
+            ed.say_left_behind(&levels);
             set_last(ed, &g);
         }
         Err(e) => crate::constraints_ui::show(ed, &e),

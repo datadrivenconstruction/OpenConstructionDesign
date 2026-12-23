@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "De opening past niet in de wand: {0}",
  "ai.issue.opening_overlap": "De opening overlapt opening {0}",
  "ai.issue.wall_warning": "Wand: {0}",
+ "ai.issue.loose_end": "{0}: een uiteinde rust nergens meer op",
+ "ai.issue.not_followed": "{0} stond op de verplaatste stramienlijn en ging niet mee",
  "ai.issue.cut_warning": "Afsnijding: {0}",
  "ai.issue.room_open": "De ruimte is niet gesloten",
  "ai.issue.material_unknown": "Geen materiaal met de naam \"{0}\" in het project: Toepassen maakt een nieuw aan met standaardeigenschappen",

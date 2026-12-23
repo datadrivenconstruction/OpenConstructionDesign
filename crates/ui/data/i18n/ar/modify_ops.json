@@ -6,6 +6,7 @@
  "modify_ops.op.pick_axis": "حدد محوراً: جداراً أو خطاً",
  "modify_ops.op.pick_wall": "حدد جداراً أو عنصراً خطياً، مثل عارضة أو أنبوب أو محور",
  "modify_ops.op.pick_offset": "حدد جداراً أو عنصراً خطياً أو بلاطة",
+ "modify_ops.line.follow": "لا يمكن نقل المحور إلى هناك: سيتلف {what}. لم يتغير شيء.",
  "modify_ops.line.not_line": "لا يملك هذا العنصر خطاً يمكن قطعه",
  "modify_ops.line.hosted": "يتبع العنصر مضيفه ({what}): غيّر المضيف أو افصل العنصر أولاً",
  "modify_ops.line.steel": "الوصلة الفولاذية {what} تثبته: احذف الوصلة أولاً",

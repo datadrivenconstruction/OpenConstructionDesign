@@ -58,7 +58,7 @@ pub(super) fn busy_because(reason: &str) -> ToolOutcome {
 }
 
 impl Core {
-    pub(super) fn on_mcp(&mut self, call: McpCall) {
+    pub(super) fn on_mcp(&mut self, call: McpCall, pictures: bool) {
         let out = if call.gate.start() {
             let actor = format!("{ACTOR_PREFIX}{}", fmt::text(&call.client));
             let began = Instant::now();
@@ -78,20 +78,25 @@ impl Core {
             } else if agent_only || !self.hot_of(&actor) {
                 self.finish_burst();
             }
-            // an agent's pictures follow the person's answer for it, never the chat's
-            let chat = self.agent_pictures.as_ref().map(|a| {
-                let key = super::super::picture_consent::agent_key(&call.client);
-                let own = Arc::new(AtomicBool::new(super::super::picture_consent::allowed(a, &key, false)));
-                std::mem::replace(&mut self.allow_snapshots, own)
-            });
+            // never the chat's switch: the project's saved yes, and where the window keeps an
+            // answer for this agent, that answer too
+            let pictures = pictures
+                && self.agent_pictures.as_ref().map_or(true, |a| {
+                    let key = super::super::picture_consent::agent_key(&call.client);
+                    super::super::picture_consent::allowed(a, &key, false)
+                });
             self.agent = Some(fmt::text(&call.client));
             self.batch_left = 0;
             self.drafts.in_mcp = true;
-            let out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
+            let chat = std::mem::replace(&mut self.allow_snapshots, Arc::new(AtomicBool::new(pictures)));
+            let mut out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
+            self.allow_snapshots = chat;
             self.drafts.in_mcp = false;
             self.agent = None;
-            if let Some(chat) = chat {
-                self.allow_snapshots = chat;
+            // renders are not behind the switch: an agent without the yes still gets none
+            if !pictures && !out.images.is_empty() {
+                out.images.clear();
+                out.text = super::super::modify_cmds::with_field(&out.text, "picture", "not sent: the person has not allowed pictures of the model");
             }
             let out = registry::ensure_coded_in(out, call.lang);
             call.gate.note_work(began.elapsed());
@@ -154,12 +159,12 @@ impl Core {
                 mcp_tools::REQUEST_APPLY => self.request_apply(actor),
                 mcp_tools::OPS_DRY_RUN => self.ops_dry_run(actor, &args),
                 mcp_tools::OPS_PROPOSE => self.ops_propose(actor, &args),
-                mcp_tools::PROJECT_INFO => self.project_info(),
+                mcp_tools::PROJECT_INFO => self.draft_seen(actor, |c| c.project_info()),
                 mcp_tools::JOURNAL_READ => self.journal_read(&args),
-                mcp_tools::EXPORT_IFC => self.export_ifc_tool(&args),
-                mcp_tools::EXPORT_ENERGY => self.export_energy_tool(&args),
-                mcp_tools::EXPORT_PDF => self.export_pdf_tool(&args),
-                mcp_tools::EXPORT_XLSX => self.export_xlsx_tool(&args),
+                mcp_tools::EXPORT_IFC => self.export_applied(actor, |c| c.export_ifc_tool(&args)),
+                mcp_tools::EXPORT_ENERGY => self.export_applied(actor, |c| c.export_energy_tool(&args)),
+                mcp_tools::EXPORT_PDF => self.export_applied(actor, |c| c.export_pdf_tool(&args)),
+                mcp_tools::EXPORT_XLSX => self.export_applied(actor, |c| c.export_xlsx_tool(&args)),
                 mcp_tools::SAVE_PROJECT => self.save_project_tool(),
                 mcp_tools::PLAN_STATUS => self.plan_status(actor),
                 other => CmdError::from_text(&format!("unknown tool: {other}")).outcome(),

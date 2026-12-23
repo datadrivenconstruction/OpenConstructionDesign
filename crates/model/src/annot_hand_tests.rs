@@ -265,12 +265,34 @@ fn flipping_a_dimension_puts_its_line_on_the_other_side() {
 #[test]
 fn an_old_file_gets_the_columns_and_opens_unchanged() {
     let (m, lv) = room_6x4(&[("Brick", 0.2)]);
-    m.sql().execute_batch("ALTER TABLE dim DROP COLUMN annot_hand; ALTER TABLE dim DROP COLUMN annot_ex; ALTER TABLE dim DROP COLUMN annot_ey; ALTER TABLE dim DROP COLUMN annot_rot; ALTER TABLE dim DROP COLUMN annot_src;").unwrap();
+    // an older file has neither the columns nor the triggers that read them
+    m.sql().execute_batch("DROP TRIGGER dim_hand_new; DROP TRIGGER dim_hand_set; ALTER TABLE dim DROP COLUMN annot_hand; ALTER TABLE dim DROP COLUMN annot_ex; ALTER TABLE dim DROP COLUMN annot_ey; ALTER TABLE dim DROP COLUMN annot_rot; ALTER TABLE dim DROP COLUMN annot_src;").unwrap();
     let mut m2 = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
     let id = m2.add_dim(&linear(lv, (0.0, 0.0), (6.0, 0.0))).unwrap();
     assert!(!lin(&m2, lv, id).0.hand);
     m2.set_dim_text(id, Some((0.5, 0.5))).unwrap();
     assert!(lin(&m2, lv, id).0.hand);
+    assert_eq!(min_reader(&m2), crate::schema::HAND_READER, "the migration puts the claim back");
+}
+
+fn min_reader(m: &Model) -> i64 {
+    ids(m, "SELECT CAST(value AS INTEGER) FROM meta WHERE key='min_reader'")[0]
+}
+
+/// The claim outlives an undo; after a reopen the hand edit can be made again. (Redo itself is
+/// the editor's in-memory stack and replays the same call.)
+#[test]
+fn a_hand_edit_undone_keeps_its_claim_and_is_made_again_after_reopen() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let id = m.add_dim(&linear(lv, (0.0, 0.0), (6.0, 0.0))).unwrap();
+    m.set_dim_text(id, Some((0.5, 0.5))).unwrap();
+    m.undo().unwrap();
+    assert!(!lin(&m, lv, id).0.hand);
+    assert_eq!(min_reader(&m), crate::schema::HAND_READER);
+    let mut back = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
+    back.set_dim_text(id, Some((0.5, 0.5))).unwrap();
+    assert!(lin(&back, lv, id).0.hand);
+    assert_eq!(min_reader(&back), crate::schema::HAND_READER);
 }
 
 /// Setting what is already there writes no journal record, so an undo never does nothing.
@@ -372,12 +394,16 @@ fn the_orientation_of_a_tag_follows_its_element_and_survives_rebuilds_undo_and_r
     assert!(a.abs() <= std::f64::consts::FRAC_PI_2 + 1e-9, "the text stays readable: {a}");
     // a rebuilt set of tags and a reopened file keep it
     let mut spec = tag(&m, lv, t).spec;
+    let placed = spec.offset;
     spec.offset = (spec.offset.0 + 0.5, spec.offset.1);
     m.place_tags(&[spec]).unwrap();
     assert_eq!(tag(&m, lv, t).orient, TagOrient::Along);
     let back = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
     assert_eq!(tag(&back, lv, t).orient, TagOrient::Along);
-    // one undo step
+    // the rebuild moved the tag: that was a step of its own, then the turn is one step
+    m.undo().unwrap();
+    assert_eq!(tag(&m, lv, t).spec.offset, placed, "the first step undone is the move");
+    assert_eq!(tag(&m, lv, t).orient, TagOrient::Along);
     m.undo().unwrap();
     assert_eq!(tag(&m, lv, t).orient, TagOrient::Vertical);
 }

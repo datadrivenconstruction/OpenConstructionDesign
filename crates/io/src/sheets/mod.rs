@@ -94,6 +94,7 @@ pub use anno::{anno_fmt, view_anno_fmt, AnnoFmt};
 pub use annot::text_width;
 pub use arrange::{area_of, arrange, arrange_level, fits, free_spot, table_on, table_size, view_foot, view_zero, Page};
 pub use view_level::Zero;
+pub use dset::building_crop;
 pub use dset::{
     add_default_views, compass_keys, flow_tables, footprint, levels_without_plan, mark_box, mark_prefix, pack_views, page_key, page_table,
     plan_drawing_set, section_through, tag_levels,
