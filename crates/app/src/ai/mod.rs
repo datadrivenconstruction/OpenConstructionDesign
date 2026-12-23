@@ -97,6 +97,7 @@ pub mod scope_tools;
 pub mod mcp_bridge;
 pub mod mep_gate;
 pub mod mep_plan;
+mod conn_parts;
 pub mod conn_tools;
 pub mod build_state;
 pub mod cover_cmds;

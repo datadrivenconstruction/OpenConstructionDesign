@@ -1387,7 +1387,7 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             }
         }
     }
-    let asked: Vec<J> = items
+    let mut asked: Vec<J> = items
         .iter()
         .filter_map(|e| match e {
             NewElem::SteelConn { level, kind, members, .. } => {
@@ -1397,22 +1397,32 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             _ => None,
         })
         .collect();
-    let item = c.next_item_id();
-    let slot0 = c.plan.reserve_slots(items.len() as u32, item);
-    let created: Vec<String> =
-        (0..items.len() as u32).map(|i| format!("steel_conn:n{}", slot0 + i)).collect();
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items, lib: vec![] }, cx.actor)?;
+    let placed = super::conn_parts::place(c, items, &title_of(a), &why_of(a), cx)?;
+    let left = asked.len() - placed.slots.len();
+    asked.truncate(placed.slots.len());
     let mut o = Out::new(c.max_chars);
-    let r = added_of(added, created);
-    o.put("item", &json!(r.id));
-    o.put("created", &J::from(r.created));
+    o.put("item", &json!(placed.items[0]));
+    if placed.items.len() > 1 {
+        o.put("items", &json!(placed.items));
+    }
+    if let Some(why) = &placed.ended {
+        o.put("left", &json!(left));
+        o.put("next", &json!(format!(
+            "{} connections are placed and stay in the draft, {left} nodes are left: {why}. Call connect_members \
+             again with the same arguments: it goes on with the nodes that are still free.",
+            placed.slots.len()
+        )));
+    }
+    let created: Vec<String> = placed.slots.iter().map(|s| format!("steel_conn:n{s}")).collect();
+    o.put("created", &J::from(created));
     o.put("status", &json!("not_checked"));
     if let Some(s) = sheet {
         o.put("detailing", &s);
     }
     o.put("note", &json!("connections are not checked by analysis until member forces exist"));
-    let n = asked.len() as u32;
-    Ok(read_back(c, o.finish().into(), &json!({"cat": "steel_conn", "items": asked}), slot0..slot0 + n))
+    let call = json!({"cat": "steel_conn", "items": asked});
+    // the parts are whole: the end of the call's time must not take them back
+    Ok(ddc_geom::cancel::shielded(|| read_back(c, o.finish().into(), &call, placed.slots)))
 }
 
 /// One parameter of `p` as text (mm for lengths), None when unset or the materials.
