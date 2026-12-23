@@ -1137,6 +1137,30 @@ fn no_model_agent_draft(lang: ddc_ui::Lang) {
     }
 }
 
+/// A draft whose card could not be drawn names its records and offers Re-check and Discard; a
+/// drawn one that is not stale has no Re-check.
+#[test]
+fn an_undrawn_agent_draft_keeps_recheck_and_discard() {
+    let ed = Editor::new_in_memory().unwrap();
+    let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    for undrawn in [false, true] {
+        let mut f = agent_facts(&ed, 2);
+        if undrawn {
+            let mut p = Arc::into_inner(plan(&ed, 2, false, false)).unwrap();
+            p.issues = vec![crate::ai::validate::replan_issue()];
+            p.diff.clear();
+            let mut d = (*f.agents[0]).clone();
+            d.plan = Arc::new(p);
+            f.agents = vec![Arc::new(d)];
+        }
+        let o = render(&ed, &mut base(false), &f, ddc_ui::Lang::En, ddc_ui::Mode::Light);
+        let has = |k: &str| o.buttons.iter().any(|b| b.label == cat.t(k));
+        assert_eq!(has("agent_draft.card.recheck"), undrawn);
+        assert!(has("agent_draft.card.discard"));
+        assert!(text_top(&o, "Wall 1").is_some(), "the record is named");
+    }
+}
+
 #[test]
 fn no_model_agent_draft_is_appliable_in_english() {
     no_model_agent_draft(ddc_ui::Lang::En);

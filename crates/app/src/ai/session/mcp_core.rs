@@ -61,8 +61,29 @@ impl Core {
     pub(super) fn on_mcp(&mut self, call: McpCall) {
         let out = if call.gate.start() {
             let actor = format!("{ACTOR_PREFIX}{}", fmt::text(&call.client));
+            let began = Instant::now();
+            // The copy may hold the last draft between calls. A catalog call of the same connection
+            // and the status commands go on from it; the rest starts from the chat's plan.
+            let agent_only = registry::find(&call.name).is_some_and(|c| c.surface == Surface::AgentOnly);
+            let status = matches!(
+                call.name.as_str(),
+                mcp_tools::DRAFT_STATUS
+                    | mcp_tools::PLAN_STATUS
+                    | mcp_tools::REQUEST_APPLY
+                    | mcp_tools::DISCARD_DRAFT
+                    | mcp_tools::CHANGESET_COMMIT
+            );
+            if status {
+                self.flush_views(true);
+            } else if agent_only || !self.hot_of(&actor) {
+                self.finish_burst();
+            }
+            self.drafts.in_mcp = true;
             let out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
-            registry::ensure_coded_in(out, call.lang)
+            self.drafts.in_mcp = false;
+            let out = registry::ensure_coded_in(out, call.lang);
+            call.gate.note_work(began.elapsed());
+            out
         } else {
             not_run(
                 "refused",
@@ -166,9 +187,11 @@ impl Core {
         self.draft_write(spec, &args, actor)
     }
 
-    /// An agent's family text is checked and queued for the person; it adds no plan item, so the
-    /// agent's draft is not rolled back or replayed for it, and nothing opens by itself.
+    /// An agent's family text is checked and queued for the person; it adds no plan item
+    /// and nothing opens by itself.
     fn family_draft_agent(&mut self, args: &J, actor: &str) -> ToolOutcome {
+        // names are checked against the project, not against families this draft only queued
+        self.finish_burst();
         let cancel = self.stop.clone();
         let cx = ddc_ai::CallCx {
             mode: ddc_ai::Mode::Propose,

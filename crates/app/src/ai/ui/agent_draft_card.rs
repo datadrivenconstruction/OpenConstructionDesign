@@ -137,7 +137,7 @@ fn buttons(
             if look.hovered() || look.has_focus() {
                 *hot = Some(d.keys());
             }
-            if stale
+            if (stale || d.needs_recheck())
                 && Button::secondary(&cat.t("agent_draft.card.recheck"))
                     .tooltip(&cat.t("agent_draft.card.recheck.desc"), "")
                     .show(ui, th)

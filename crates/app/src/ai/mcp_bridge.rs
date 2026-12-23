@@ -455,6 +455,11 @@ impl McpBridge {
         self.handle.in_flight()
     }
 
+    /// Where the time of all agent calls went since the server started.
+    pub fn call_stats(&self) -> mcp::CallStats {
+        self.handle.call_stats()
+    }
+
     pub fn set_waker(&self, f: impl Fn() + Send + Sync + 'static) {
         self.handle.set_waker(f);
     }
