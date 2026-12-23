@@ -10,6 +10,7 @@
 //! singular is reported by the solver and mapped to an `unstable` issue on the node key.
 
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use ddc_fem::{Axes, Combo, Frame, Load as FLoad, LoadCase as FCase, Material, Member, Orient};
 use ddc_fem::{Restraint, Section, Support};
@@ -68,6 +69,8 @@ pub struct CalcInput {
     /// Per solver node: stable key and analytical index.
     pub node_keys: Vec<String>,
     pub an_node: Vec<usize>,
+    /// Per slab panel: the solver nodes it can rest on, found once for all load cases.
+    pub(crate) under: Vec<OnceLock<crate::loads::Under>>,
     /// Per solver member.
     pub segs: Vec<Seg>,
     pub seg_keys: Vec<String>,
@@ -348,6 +351,7 @@ pub fn build_input(
         frame,
         node_keys,
         an_node,
+        under: vec![OnceLock::new(); a.panels.len()],
         segs,
         seg_keys,
         member_segs,
