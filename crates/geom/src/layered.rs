@@ -1194,18 +1194,40 @@ pub fn layer_footprints(
         .enumerate()
         .map(|(layer, (w, ps))| {
             ps.iter()
-                .map(|c| {
-                    let quad = vec![
+                .filter_map(|c| {
+                    let mut ring = vec![
                         at(c, 0, w[0]),
                         at(c, 1, w[0]),
                         at(c, 1, w[1]),
                         at(c, 0, w[1]),
                     ];
-                    Profile::new(quad, vec![], tol).map_err(|cause| JoinError::Degenerate {
+                    // Length along each face; a cut at or past an end leaves no piece. A whole wall
+                    // swallowed by its own ends stays an error.
+                    let low = (ring[1] - ring[0]).dot(d);
+                    let high = (ring[2] - ring[3]).dot(d);
+                    if ps.len() > 1 && low <= tol.length && high <= tol.length {
+                        return None;
+                    }
+                    // A cut through a mitred end leaves a triangle: its apex is where the caps meet.
+                    if ps.len() > 1 && (low <= tol.length || high <= tol.length) {
+                        let line = |end: usize| match c[end] {
+                            Some(c) => (c.p, c.d),
+                            None => (if end == 0 { s.a } else { s.b }, n),
+                        };
+                        let ((p0, d0), (p1, d1)) = (line(0), line(1));
+                        if let Some(apex) = intersect(p0, d0, p1, d1, tol.angle) {
+                            ring = if low <= tol.length {
+                                vec![apex, ring[2], ring[3]]
+                            } else {
+                                vec![ring[0], ring[1], apex]
+                            };
+                        }
+                    }
+                    Some(Profile::new(ring, vec![], tol).map_err(|cause| JoinError::Degenerate {
                         strip,
                         layer,
                         cause,
-                    })
+                    }))
                 })
                 .collect()
         })
