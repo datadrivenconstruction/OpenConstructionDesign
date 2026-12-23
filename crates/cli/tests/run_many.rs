@@ -242,3 +242,30 @@ fn a_shared_param_reaches_the_scripts_that_declare_it() {
     let (code, v) = run(&["run", "--new", s(&a), s(&b), "--out", s(&out), "--param", "nn=3", "--force"]);
     assert_eq!(code, 2, "a misspelt name is not silently ignored: {v}");
 }
+
+#[test]
+fn a_script_with_walls_is_not_built_a_second_time() {
+    let d = tmp("walls");
+    let house = "local w = wall{a = vec3(0, 0, 0), b = vec3(6, 0, 0)}\ndoor{wall = w, at = 2}\n";
+    let a = script(&d, "a.lua", house);
+    let out = d.join("m.ddc");
+    let (code, v) = run(&["run", "--new", s(&a), "--out", s(&out)]);
+    assert_eq!(code, 0, "{v}");
+    let walls = || -> i64 { Model::open(s(&out)).unwrap().sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap() };
+    assert_eq!(walls(), 1);
+    // unchanged: skipped, no error
+    let (code, v) = run(&["run", "--new", s(&a), "--out", s(&out), "--update"]);
+    assert_eq!(code, 0, "{v}");
+    assert_eq!(statuses(&v), ["unchanged"], "{v}");
+    for (src, force) in [(house, true), (rows(&["a1"], 0.0).as_str(), false)] {
+        script(&d, "a.lua", src);
+        let mut args = vec!["run", "--new", s(&a), "--out", s(&out), "--update"];
+        if force {
+            args.push("--force");
+        }
+        let o = ddc(&args);
+        assert_ne!(o.status.code(), Some(0), "{}", text(&o));
+        assert!(text(&o).contains("would double them"), "{}", text(&o));
+        assert_eq!(walls(), 1);
+    }
+}

@@ -340,6 +340,13 @@ impl Ctx<'_> {
             o.reports.push(r);
             return Ok(None);
         }
+        if creates_unlinked(&run) || self.old_run(&rec, &world).is_some_and(|old| creates_unlinked(&old)) {
+            return Err(format!(
+                "{}: it makes walls, doors, rooms or other building elements, which are not linked to the script, \
+                 so building it again would double them; use --append to add a new copy",
+                file.display()
+            ));
+        }
         let links = model.recipe_parts(rec.id).map_err(|e| e.to_string())?;
         let in_place = if self.a.force { None } else { self.in_place(&rec, &run, &links, &held, &world) };
         let change = match in_place {
@@ -349,6 +356,15 @@ impl Ctx<'_> {
             },
         };
         Ok(Some(Draft { run, change, recipe: Some(rec), params, held }))
+    }
+
+    /// The stored script run again as it was run then.
+    fn old_run(&self, rec: &Recipe, world: &Option<Arc<World>>) -> Option<ScriptRun> {
+        let params: Value = serde_json::from_str(&rec.params_json).ok()?;
+        let mut opts = self.opts(params, world);
+        opts.limits.allow_many = true;
+        opts.shared_params = true;
+        guarded(|| Sandbox.run(&rec.script, &opts).map_err(|e| e.to_string())).ok()
     }
 
     /// The edits that turn the recipe's elements into the new ones, when the stored script still
@@ -361,11 +377,7 @@ impl Ctx<'_> {
         held: &Held,
         world: &Option<Arc<World>>,
     ) -> Option<RerunPlan> {
-        let params: Value = serde_json::from_str(&rec.params_json).ok()?;
-        let mut opts = self.opts(params, world);
-        opts.limits.allow_many = true;
-        opts.shared_params = true;
-        let old = guarded(|| Sandbox.run(&rec.script, &opts).map_err(|e| e.to_string())).ok()?;
+        let old = self.old_run(rec, world)?;
         if old.hash != rec.hash {
             return None;
         }
@@ -376,6 +388,11 @@ impl Ctx<'_> {
             .ok()?;
         ddc_script::rerun_envelope(&old, new, &links, held, old.env.actor.clone(), &rec.name).ok()
     }
+}
+
+/// Whether the run makes elements a recipe holds no link to (`Op::Create`: walls, openings, rooms...).
+fn creates_unlinked(run: &ScriptRun) -> bool {
+    run.env.groups.iter().flat_map(|g| &g.ops).any(|op| matches!(op, Op::Create { .. }))
 }
 
 /// The new run's envelope with the recipe's old rows deleted first.
