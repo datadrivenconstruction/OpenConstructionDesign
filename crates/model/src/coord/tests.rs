@@ -212,3 +212,18 @@ fn stored_tests_change_neither_the_file_format_nor_what_may_open_it() {
     drop(m);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn an_accepted_touch_that_becomes_an_overlap_opens_again() {
+    let m = Model::open(":memory:").unwrap();
+    let mut t = test_of("mech", "struct");
+    t.rules.clearance = 0.1;
+    m.coord_save_test(&t).unwrap();
+    let pipe = boxed("mech", "p", "pipe", [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
+    let wall = |x: f64| boxed("struct", "w", "wall", [x, 0.0, 0.0], [x + 1.0, 1.0, 1.0]);
+    run(&m, &[pipe.clone(), wall(1.0)]);
+    let pair = ("mech/p".to_string(), "struct/w".to_string());
+    m.coord_accept("t", std::slice::from_ref(&pair), true, "ann", "rests on it").unwrap();
+    assert_eq!(run(&m, &[pipe.clone(), wall(1.0)]).accepted, 1);
+    assert_eq!(run(&m, &[pipe, wall(0.8)]).open, 1);
+}

@@ -3,7 +3,7 @@
 //! The elements of the project and of its linked models as one list for coordination tests.
 //! Sources are only read: the host is copied, each link is imported on its own.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -27,6 +27,8 @@ pub struct Federation {
     pub reused: Vec<String>,
     /// Host element (clash category of its table, row id) to its place in `elems`.
     host_at: HashMap<(String, i64), usize>,
+    /// Host element id to its `host_at` key and level.
+    host_of: HashMap<String, (String, i64, i64)>,
 }
 
 impl Federation {
@@ -104,13 +106,16 @@ pub fn federation(host: &Model, levels: &[(String, f64)], reads: &mut Reads<'_>)
         let domains = super::load::domains(host).map_err(err)?;
         let copy = Model::from_bytes(&host.to_bytes().map_err(err)?).map_err(err)?;
         let (items, bodies) = super::clash::host_bodies(copy).map_err(err)?;
-        for ((sel, _), body) in items.into_iter().zip(bodies) {
+        for ((sel, level), body) in items.into_iter().zip(bodies) {
             let (table, id) = super::load::host_key(sel);
             let kind = kind_name(table, domains.get(&id).copied().unwrap_or(""));
-            out.host_at.insert((host_cat(table, &kind), id), out.elems.len());
+            let cat = host_cat(table, &kind);
+            let own = guids.get(&(table.to_string(), id)).cloned().unwrap_or_else(|| format!("{table}#{id}"));
+            out.host_at.insert((cat.clone(), id), out.elems.len());
+            out.host_of.insert(own.clone(), (cat, id, level));
             out.elems.push(CoordElem {
                 source: HOST.into(),
-                id: guids.get(&(table.to_string(), id)).cloned().unwrap_or_else(|| format!("{table}#{id}")),
+                id: own,
                 kind,
                 level: level_of(bottom(&body)),
                 system: String::new(),
@@ -175,6 +180,22 @@ pub fn federation(host: &Model, levels: &[(String, f64)], reads: &mut Reads<'_>)
     Ok(out)
 }
 
+/// Ids of the project's pairs that go into each other by design and that its clash check has no
+/// category for: an opening and its wall.
+fn hosted(host: &Model, fed: &Federation) -> Result<HashSet<(String, String)>, ddc_model::Error> {
+    let mut st = host.sql().prepare("SELECT id, wall FROM opening")?;
+    let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
+    let id = |kind: &str, row: i64| fed.host_at.get(&(kind.to_string(), row)).map(|&i| fed.elems[i].id.clone());
+    let mut out = HashSet::new();
+    for r in rows {
+        let (opening, wall) = r?;
+        if let (Some(a), Some(b)) = (id("opening", opening), id("wall", wall)) {
+            out.insert((a, b));
+        }
+    }
+    Ok(out)
+}
+
 /// The clashes of `test` in `fed`. Two elements of the project that cross are judged by the
 /// project's own clash check, which knows joints and hosted parts; `sides` narrows that part.
 pub fn find(
@@ -190,22 +211,49 @@ pub fn find(
     let rules = &test.rules;
     // the project's check knows these categories; every other pair is judged here
     let known = |kind: &str| CLASH_CATS.contains(&kind);
-    let done = only_host(&test.a.sources)
-        && only_host(&test.b.sources)
-        && rules.clearance == 0.0
-        && fed.elems.iter().all(|e| e.source != HOST || known(&e.kind));
+    let done = sides.is_none()
+        && only_host(&test.a.sources)
+            && only_host(&test.b.sources)
+            && rules.clearance == 0.0
+            && fed.elems.iter().all(|e| e.source != HOST || known(&e.kind));
     let mut hits = if done { vec![] } else { coord_find(test, &fed.elems, progress)? };
     if !inside {
         return Ok(hits);
     }
+    let hosted = hosted(host, fed)?;
+    // refs and level also limit the pairs judged here
+    let admits = |s: &ClashSide, r: &CoordRef| {
+        fed.host_of.get(&r.id).is_some_and(|(cat, row, level)| {
+            s.level.is_none_or(|l| l == *level)
+                && s.only.as_ref().is_none_or(|o| o.iter().any(|k| k.0 == *cat && k.1 == *row))
+                && (s.cats.is_empty() || s.cats.contains(&r.kind) || !known(&r.kind))
+        })
+    };
     hits.retain(|h| {
+        if let Some((a, b)) = &sides {
+            if !(admits(a, &h.a) && admits(b, &h.b) || admits(a, &h.b) && admits(b, &h.a)) {
+                return false;
+            }
+        }
+        if h.a.source == HOST && h.b.source == HOST && (hosted.contains(&(h.a.id.clone(), h.b.id.clone())) || hosted.contains(&(h.b.id.clone(), h.a.id.clone()))) {
+            return false;
+        }
         !(h.overlap && h.a.source == HOST && h.b.source == HOST && known(&h.a.kind) && known(&h.b.kind))
     });
     let side = |kinds: &[String]| ClashSide {
         cats: CLASH_CATS.iter().map(|c| c.to_string()).filter(|c| kinds.is_empty() || kinds.contains(c)).collect(),
         ..ClashSide::default()
     };
+    let narrowed = sides.is_some();
     let (a, b) = sides.unwrap_or_else(|| (side(&test.a.kinds), side(&test.b.kinds)));
+    // with refs or level, no categories named means all of them
+    let all = |mut s: ClashSide| {
+        if s.cats.is_empty() {
+            s.cats = CLASH_CATS.iter().map(|c| c.to_string()).collect();
+        }
+        s
+    };
+    let (a, b) = if narrowed { (all(a), all(b)) } else { (a, b) };
     let input = host.clash_input(&ClashParams { a, b, tolerance: rules.tolerance, ..ClashParams::default() })?;
     let native = input.run(&|d, t| progress(d, t));
     if !progress(1, 1) || ddc_geom::cancel::requested() {

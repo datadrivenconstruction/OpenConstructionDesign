@@ -175,6 +175,84 @@ fn a_kind_the_project_check_does_not_know_and_a_touching_pair_are_still_reported
         find(&host.model, &fed, test, None, &|_, _| true).unwrap().len()
     };
     assert_eq!(of(vec![cube("m", "mesh", [0.0; 3]), cube("c", "curtain_wall", [0.5; 3])], &test), 1);
+    let touching = || vec![cube("a", "mesh", [0.0; 3]), cube("b", "mesh", [1.0, 0.0, 0.0])];
+    assert_eq!(of(touching(), &test), 0);
     test.rules.clearance = 0.05;
     assert_eq!(of(vec![cube("a", "wall", [0.0; 3]), cube("b", "wall", [1.0, 0.0, 0.0])], &test), 1);
+}
+
+#[test]
+fn a_house_has_no_clashes_and_one_real_crossing_is_found_once() {
+    use ddc_model::{CurtainSpec, GridLines, MullionSection, OpeningSpec};
+    let mut host = drawn(&[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0))]);
+    let level = host.level;
+    let walls_of = |ed: &Editor| -> Vec<i64> {
+        let mut st = ed.model.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    let ids = walls_of(&host);
+    for (wall, kind, sill, height) in [(ids[0], "door", 0.0, 2.1), (ids[2], "window", 0.9, 1.5)] {
+        let o = OpeningSpec { along: 2.0, width: 0.9, sill, height, kind: kind.into() };
+        host.model.add_opening(wall, &o).unwrap();
+    }
+    let sec = MullionSection::Rect { w: 0.05, d: 0.15 };
+    host.model
+        .add_curtain_wall(&CurtainSpec {
+            level,
+            name: "CW".into(),
+            a: (0.0, 3.5),
+            b: (0.0, 0.5),
+            bulge: 0.0,
+            base_offset: 0.0,
+            height: 3.0,
+            u: GridLines::Spacing(1.0),
+            v: GridLines::Spacing(1.0),
+            interior: sec,
+            border: sec,
+            lines: Default::default(),
+            top: vec![],
+        })
+        .unwrap();
+    let mut test = CoordTest { name: "t".into(), ..CoordTest::default() };
+    test.rules.within_source = true;
+    let count = |host: &Editor| {
+        let f = read(host, None, &|| false).unwrap();
+        find(&host.model, &f, &test, None, &|_, _| true).unwrap().len()
+    };
+    assert_eq!(count(&host), 0);
+    walls(&mut host, &[((4.5, 1.0), (4.5, -1.0))]);
+    assert_eq!(count(&host), 1);
+}
+
+#[test]
+fn a_level_also_limits_kinds_the_project_check_does_not_know() {
+    use ddc_model::coord::{CoordElem, HOST};
+    use ddc_model::ClashSide;
+    let host = Editor::new_in_memory().unwrap();
+    let mut fed = Federation { loaded: [HOST.to_string()].into(), ..Federation::default() };
+    for (row, level, at) in [(1, 1, 0.0), (2, 2, 0.5)] {
+        fed.elems.push(CoordElem {
+            source: HOST.into(),
+            id: format!("mesh#{row}"),
+            kind: "mesh".into(),
+            body: ddc_model::links::Body {
+                pos: (0..8).map(|i| std::array::from_fn(|k| at + f64::from((i >> k) & 1))).collect(),
+                tri: vec![
+                    [0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4],
+                    [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5],
+                ],
+            },
+            ..CoordElem::default()
+        });
+        fed.host_of.insert(format!("mesh#{row}"), ("mesh".into(), row, level));
+    }
+    let mut test = CoordTest { name: "t".into(), ..CoordTest::default() };
+    test.a.sources = vec![HOST.into()];
+    test.b.sources = vec![HOST.into()];
+    test.rules.within_source = true;
+    let of = |level: Option<i64>| {
+        let side = ClashSide { level, ..ClashSide::default() };
+        find(&host.model, &fed, &test, Some((side.clone(), side)), &|_, _| true).unwrap().len()
+    };
+    assert_eq!((of(None), of(Some(1))), (1, 0));
 }
