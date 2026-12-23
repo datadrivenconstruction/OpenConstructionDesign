@@ -328,11 +328,9 @@ fn a_new_element_does_not_take_the_row_of_a_removed_twin() {
     let rep = import_plan(&mut m, plan_bytes(new.as_bytes()).unwrap(), policy).unwrap();
     let ys = rows(&m, "SELECT ay FROM wall ORDER BY ay");
     assert_near(&ys, &[vec![0.0], vec![3.0], vec![9.0]], "kept and added");
-    assert!(
-        rep.warnings.iter().any(|w| w.contains("could not be matched")),
-        "{:?}",
-        rep.warnings
-    );
+    let note = rep.warnings.iter().find(|w| w.contains("could not be matched")).expect("reported");
+    let added = count(&m, "SELECT id FROM wall WHERE ay=9");
+    assert!(note.contains(&format!("wall:{added} (GlobalId {id})")), "{note}");
 }
 
 /// The id was one wall's at the first import; a copy that took it arrives after the original.
@@ -376,4 +374,57 @@ fn walls_and_doors_far_from_the_origin_keep_their_place() {
         assert_near(&rows(&m, WALLS), &rows(&src, WALLS), &what);
         assert_near(&rows(&m, DOORS), &rows(&src, DOORS), &what);
     }
+}
+
+/// A project of the version that linked a repeated GlobalId to one row, imported three times:
+/// the second import removes the unedited old row and keeps the edited one, and then nothing
+/// moves.
+#[test]
+fn an_older_project_settles_at_the_second_import() {
+    let mut src = source((0.0, 0.0));
+    let (level, wall_type) = (count(&src, "SELECT id FROM level"), count(&src, "SELECT wtype FROM wall LIMIT 1"));
+    for y in [6.0, 9.0] {
+        let (a, b) = ((0.0, y), (6.0, y));
+        src.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).unwrap();
+    }
+    let mut text = export(&src, IfcSchema::Ifc4);
+    let ids = wall_ids(&text);
+    for (from, to) in [(1, 0), (3, 2)] {
+        text = text.replace(&format!("('{}'", ids[from]), &format!("('{}'", ids[to]));
+    }
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, text.as_bytes()).unwrap();
+    // the older form: one link per repeated id, without a suffix
+    let old: Vec<i64> = [&ids[0], &ids[2]]
+        .into_iter()
+        .map(|id| {
+            let like = format!("{id}~%");
+            let (key, row): (String, i64) = m
+                .sql()
+                .query_row("SELECT guid, ref FROM ext_ref WHERE guid LIKE ?1 ORDER BY ref LIMIT 1", [&like], |r| Ok((r.get(0)?, r.get(1)?)))
+                .unwrap();
+            for table in ["ext_ref", "src_base"] {
+                m.sql().execute(&format!("DELETE FROM {table} WHERE guid LIKE ?1 AND guid <> ?2"), [&like, &key]).unwrap();
+                m.sql().execute(&format!("UPDATE {table} SET guid=?1 WHERE guid=?2"), [id, &key]).unwrap();
+            }
+            row
+        })
+        .collect();
+    let (edited, unedited) = (old[0], old[1]);
+    m.sql().execute("UPDATE wall SET height=4.25 WHERE id=?1", [edited]).unwrap();
+    let policy = Policy { delete_removed: true, ..Default::default() };
+    let mut walls = vec![];
+    let mut first_note = String::new();
+    for k in 0..3 {
+        let rep = import_plan(&mut m, plan_bytes(text.as_bytes()).unwrap(), policy).unwrap();
+        if k == 0 {
+            first_note = rep.warnings.iter().find(|w| w.contains("added again")).cloned().unwrap_or_default();
+        }
+        walls.push(count(&m, "SELECT count(*) FROM wall"));
+        let height = rows(&m, &format!("SELECT height FROM wall WHERE id={edited}"));
+        assert_near(&height, &[vec![4.25]], "the edit");
+    }
+    assert!(first_note.contains("kept this time only"), "{first_note}");
+    assert_eq!((walls[1], walls[2]), (walls[0] - 1, walls[0] - 1), "{walls:?}");
+    assert_eq!(count(&m, &format!("SELECT count(*) FROM wall WHERE id={unedited}")), 0);
 }

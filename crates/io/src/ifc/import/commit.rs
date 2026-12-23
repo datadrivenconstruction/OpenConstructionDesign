@@ -743,7 +743,8 @@ fn add_materials(db: &Connection, snaps: &mut Snapshots, pl: &Plan) -> Result<()
 /// The `ext_ref` key of every plan element. It is the GlobalId, unless the id is repeated in
 /// this file or was at an earlier import: then `g~named~placed~shape`. An element that cannot
 /// be told apart for certain is new (and reported), never joined to another one's row; the
-/// third value is the earlier links it might have been, which therefore stay.
+/// second value is the keys of those added beside earlier ones, the third the earlier links
+/// they might have been, which therefore stay.
 fn link_keys(
     elems: &[PElem],
     linked: &HashMap<String, (String, i64)>,
@@ -812,7 +813,7 @@ fn link_keys(
             _ => true,
         }
     });
-    let mut unmatched = 0;
+    let mut unmatched = vec![];
     let mut unsure: HashSet<&str> = HashSet::new();
     let mut next: HashMap<String, u32> = HashMap::new();
     let mut given: HashMap<(String, u32), String> = HashMap::new();
@@ -831,25 +832,47 @@ fn link_keys(
             }
             taken.insert(k.clone(), m.id);
             if !linked.contains_key(&k) && (linked.contains_key(g) || twins_before.contains(g)) {
-                unmatched += 1;
+                unmatched.push(k.clone());
                 unsure.insert(g);
             }
             k
         });
         keys[i] = k.clone();
     }
-    let mut notes = vec![];
-    if unmatched > 0 {
-        notes.push(format!(
-            "repeated GlobalId: {unmatched} element(s) could not be matched to the earlier import; they are added as new, the earlier ones are kept"
-        ));
-    }
     let held = linked
         .keys()
         .filter(|k| !taken.contains_key(k.as_str()) && unsure.contains(k.split('~').next().unwrap_or_default()))
         .cloned()
         .collect();
-    (keys, notes, held)
+    (keys, unmatched, held)
+}
+
+/// Elements named one by one in the report of the ones added again.
+const ADDED_AGAIN_SHOWN: usize = 20;
+
+/// Which rows were added beside earlier ones, and what the next import does to those.
+fn added_again(db: &Connection, source: &str, keys: &[String], kept: bool) -> Result<String, Error> {
+    let mut rows = vec![];
+    for k in keys.iter().take(ADDED_AGAIN_SHOWN) {
+        let row: Option<(String, i64)> = db
+            .query_row("SELECT kind, ref FROM ext_ref WHERE source=?1 AND guid=?2", params![source, k], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        if let Some((kind, id)) = row {
+            rows.push(format!("{kind}:{id} (GlobalId {})", ddc_model::ifc_guid(k)));
+        }
+    }
+    if keys.len() > ADDED_AGAIN_SHOWN {
+        rows.push(format!("{} more", keys.len() - ADDED_AGAIN_SHOWN));
+    }
+    let mut text = format!(
+        "repeated GlobalId: {} element(s) could not be matched to the earlier import and are added again: {}",
+        keys.len(),
+        rows.join(", ")
+    );
+    if kept {
+        text.push_str(". The earlier ones are kept this time only: the next import of this file removes those not edited here (when removing deleted elements is on) and keeps the edited ones as a conflict");
+    }
+    Ok(text)
 }
 
 /// Writes the plan; returns the link outcome. Linked rows are merged with the last import of the
@@ -889,7 +912,8 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     let merge = Merge::new(&source, policy);
-    let (keys, notes, held) = link_keys(&pl.elems, &linked);
+    let (keys, unmatched, held) = link_keys(&pl.elems, &linked);
+    let kept = !held.is_empty();
     let mut lk = Linker {
         db,
         snaps,
@@ -905,7 +929,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         parts: pl.elems.iter().map(|e| ((e.kind, e.index), e.parts.as_slice())).collect(),
         guids: pl.elems.iter().map(|e| e.guid.as_str()).collect(),
         seen: held,
-        sync: Outcome { warnings: notes, ..Default::default() },
+        sync: Outcome::default(),
         pending: None,
         merge,
         mine: None,
@@ -1628,6 +1652,9 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     close_rooms(db, pl, &lv, &mut lk.sync.warnings)?;
     lk.bury()?;
+    if !unmatched.is_empty() {
+        lk.sync.warnings.push(added_again(db, &lk.source, &unmatched, kept)?);
+    }
     lk.sync.missing = lk.linked.keys().filter(|g| !lk.seen.contains(*g)).count();
     lk.sync.removed = isrc::finish(db, &mut *lk.snaps, &mut lk.merge, &lk.seen, pl)?;
     lk.sync.kept_local = lk.merge.stats.kept_local;
@@ -1837,10 +1864,10 @@ mod link_key_tests {
         let start = std::time::Instant::now();
         let (first, ..) = link_keys(&elems, &HashMap::new());
         let linked = first.iter().map(|k| (k.clone(), ("wall".to_string(), 1))).collect();
-        let (again, notes, _) = link_keys(&elems, &linked);
+        let (again, unmatched, _) = link_keys(&elems, &linked);
         assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
         assert_eq!(first, again);
-        assert!(notes.is_empty(), "{notes:?}");
+        assert!(unmatched.is_empty(), "{unmatched:?}");
         assert_eq!(first.iter().collect::<HashSet<_>>().len(), elems.len());
     }
 }
