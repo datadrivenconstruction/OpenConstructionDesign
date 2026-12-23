@@ -52,7 +52,9 @@ impl Rig {
 
     pub fn compose(&mut self) {
         let (scene, t) = super::scene3d::compose(&mut self.ed);
-        self.scene = scene;
+        // the categories the view attaches to its scene: the visibility rules go by them
+        let cats = crate::view3d::scene::categories(&self.ed, &scene);
+        self.scene = scene.with_cats(cats);
         self.view.e3.set_ext(t);
         self.frame(vec![]);
     }
