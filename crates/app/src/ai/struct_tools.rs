@@ -1826,7 +1826,7 @@ mod tests {
         let mut m = bay(8.0, 8.0, &col, None);
         let run = |m: &Model| found(m, "pad", 300.0, 0.8, (0.4, 12.0), &Loads::default());
         run(&m).unwrap().0.run(&mut m).unwrap();
-        let e = run(&m).unwrap_err();
+        let e = run(&m).err().unwrap();
         assert!(e.contains("already have foundations: 4."), "{e}");
     }
 }
