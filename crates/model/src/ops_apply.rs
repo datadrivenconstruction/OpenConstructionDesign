@@ -158,6 +158,17 @@ impl Model {
         env: &Envelope,
         progress: &mut dyn FnMut(usize, usize),
     ) -> Result<Receipt, Rejection> {
+        self.apply_envelope_then(env, progress, |_, _| Ok(())).map(|(r, ())| r)
+    }
+
+    /// [`Model::apply_envelope_with`] with `then` run in the same undo step once the derived
+    /// tables have settled: what it records about the new rows is what they stay.
+    pub fn apply_envelope_then<T>(
+        &mut self,
+        env: &Envelope,
+        progress: &mut dyn FnMut(usize, usize),
+        then: impl FnOnce(&mut Model, &Receipt) -> Result<T, Error>,
+    ) -> Result<(Receipt, T), Rejection> {
         let snapped = snap_input(env);
         let env = &*snapped;
         let issues = env.check();
@@ -170,7 +181,7 @@ impl Model {
         let total: usize = env.groups.iter().map(|g| g.ops.len()).sum();
         let every = (total / 50).max(1);
         let res = self.atomic_with(ENVELOPE_KIND, &prov, |m| {
-            m.with_derived_held(|m| {
+            let receipt = m.with_derived_held(|m| {
                 let mut run = Run { keep_heights: matches!(env.actor, ddc_ops::Actor::Xlsx), ..Run::default() };
                 let mut done = 0;
                 for (gi, g) in env.groups.iter().enumerate() {
@@ -190,13 +201,15 @@ impl Model {
                 }
                 progress(total, total);
                 Ok(run.receipt)
-            })
+            })?;
+            let t = then(m, &receipt)?;
+            Ok((receipt, t))
         });
         match res {
-            Ok((mut r, seq)) => {
+            Ok(((mut r, t), seq)) => {
                 r.journal_seq = seq;
                 tidy(&mut r);
-                Ok(r)
+                Ok((r, t))
             }
             Err(e) => Err(failed.unwrap_or_else(|| model_rejection(&e))),
         }
@@ -844,8 +857,11 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
     let (mut walls, mut grids, mut openings, mut meshes) = (vec![], vec![], vec![], vec![]);
     let (mut solids, mut masses, mut freeforms) = (vec![], vec![], vec![]);
     let (mut panels, mut shells, mut lattices) = (vec![], vec![], vec![]);
+    let (mut beams, mut braces) = (vec![], vec![]);
     for &(cat, id) in &all {
         match cat {
+            Cat::Beam => beams.push(id),
+            Cat::Brace => braces.push(id),
             Cat::Wall => walls.push(id),
             Cat::Grid => grids.push(id),
             c if is_opening(c) => openings.push(id),
@@ -901,6 +917,12 @@ fn delete(m: &mut Model, run: &mut Run, t: &Targets) -> Result<(), Fail> {
     }
     for &id in &lattices {
         m.delete_struct("gridshell", id)?;
+    }
+    for &id in &beams {
+        m.delete_beam(id)?;
+    }
+    for &id in &braces {
+        m.delete_struct("brace", id)?;
     }
     // roofs and slabs on a deleted surface stay, flagged orphan
     let mut hosted = vec![];

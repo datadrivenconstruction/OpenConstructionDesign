@@ -20,6 +20,9 @@ pub struct Link {
     pub id: i64,
 }
 
+/// Key prefix of the rows a boolean makes beside its part; no part name holds a `#`.
+pub const EXTRA_KEY: &str = "#";
+
 /// Part keys a rerun leaves as they are.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Held {
@@ -46,12 +49,9 @@ pub struct RerunPlan {
     pub held_removed: Vec<String>,
 }
 
-fn op_of<'a>(run: &'a ScriptRun, slot: u32) -> Option<&'a Op> {
-    run.env
-        .groups
-        .iter()
-        .flat_map(|g| g.ops.iter())
-        .nth(slot as usize)
+/// All ops in slot order, listed once: a lookup per part must not walk them again.
+fn ops_of(run: &ScriptRun) -> Vec<&Op> {
+    run.env.groups.iter().flat_map(|g| g.ops.iter()).collect()
 }
 
 fn other_ops(run: &ScriptRun) -> Vec<&Op> {
@@ -89,7 +89,8 @@ fn same(a: &Op, b: &Op) -> bool {
                 ..
             }),
         ) => la == lb && fa == fb && ma == mb && na == nb && ia == ib && ra == rb,
-        (Op::Geometry(GeoOp::Gridshell { .. }), Op::Geometry(GeoOp::Gridshell { .. })) => {
+        (Op::Geometry(GeoOp::Gridshell { .. }), Op::Geometry(GeoOp::Gridshell { .. }))
+        | (Op::Geometry(GeoOp::Member { .. }), Op::Geometry(GeoOp::Member { .. })) => {
             with_slot(a, 0) == with_slot(b, 0)
         }
         (
@@ -129,9 +130,9 @@ fn with_slot(op: &Op, slot: u32) -> Op {
             ifc: ifc.clone(),
             role: role.clone(),
         }),
-        Op::Geometry(g @ GeoOp::Gridshell { .. }) => {
+        Op::Geometry(g @ (GeoOp::Gridshell { .. } | GeoOp::Member { .. })) => {
             let mut g = g.clone();
-            if let GeoOp::Gridshell { slot: s, .. } = &mut g {
+            if let GeoOp::Gridshell { slot: s, .. } | GeoOp::Member { slot: s, .. } = &mut g {
                 *s = slot;
             }
             Op::Geometry(g)
@@ -210,10 +211,11 @@ pub fn rerun_envelope(
         );
     }
     let link: HashMap<&str, &Link> = links.iter().map(|l| (l.key.as_str(), l)).collect();
+    let (old_ops, new_ops) = (ops_of(old), ops_of(new));
     let old_op: HashMap<&str, &Op> = old
         .parts
         .iter()
-        .filter_map(|p| Some((p.key.as_str(), op_of(old, p.slot)?)))
+        .filter_map(|p| Some((p.key.as_str(), *old_ops.get(p.slot as usize)?)))
         .collect();
     let mut plan = RerunPlan {
         env: None,
@@ -242,7 +244,7 @@ pub fn rerun_envelope(
         .parts
         .iter()
         .filter_map(|p| {
-            let (o, n) = (old_op.get(p.key.as_str())?, op_of(new, p.slot)?);
+            let (o, n) = (old_op.get(p.key.as_str())?, *new_ops.get(p.slot as usize)?);
             let tagged = role_of(o).is_some() || role_of(n).is_some();
             if tagged && role_of(o) != role_of(n) {
                 group_of(&p.key)
@@ -252,7 +254,7 @@ pub fn rerun_envelope(
         })
         .collect();
     for p in &new.parts {
-        let op = op_of(new, p.slot).ok_or("internal: part without op")?;
+        let op = *new_ops.get(p.slot as usize).ok_or("internal: part without op")?;
         if held.removed.contains(&p.key) && !link.contains_key(p.key.as_str()) {
             plan.held_removed.push(p.key.clone());
             continue;
@@ -287,6 +289,10 @@ pub fn rerun_envelope(
         }
     }
     for l in links {
+        // boolean bodies have no part of their own: they stay while the booleans are unchanged
+        if l.key.starts_with(EXTRA_KEY) {
+            continue;
+        }
         if !keys.contains(l.key.as_str()) && held.edited.contains(&l.key) {
             plan.held_edited.push(l.key.clone());
         } else if !keys.contains(l.key.as_str()) {

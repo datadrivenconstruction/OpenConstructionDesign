@@ -127,12 +127,22 @@ ddc <command> [options]     batch work on model files, no window, no GPU
   ddc new <out.ddc|.ifc> [--levels N] [--force]
       Write an empty project: N levels (default 1) 3 m apart and the standard wall types.
       An existing file is kept unless --force. Exit 0 written, 2 nothing written.
-  ddc run <project> <script.lua> --out <new.ddc|.ifc|.xlsx|.csv>
+  ddc run <project> <script.lua>... --out <new.ddc|.ifc|.xlsx|.csv>
          [--param name=value]... [--level <name>] [--allow-many]
-  ddc run --new <script.lua> --out <new.ddc|.ifc|.xlsx|.csv> [--levels N] [...]
-      Run a geometry script on a private copy of the project (or, with --new, on a fresh
-      empty project) and save the result to a NEW file (never the input). Script errors
-      show line and column. Exit 0 saved, 2 failed.
+         [--update] [--force] [--append] [--keep-done]
+  ddc run --new <script.lua>... --out <new.ddc|.ifc|.xlsx|.csv> [--levels N] [...]
+      Run geometry scripts in the order given on a private copy of the project (or, with
+      --new, on a fresh empty project): one open, one save, to a NEW file (never the input).
+      The model keeps each script under its file name. Run over such a model again, a
+      script that builds what it built is skipped and a changed one replaces its own
+      elements; elements changed or deleted by hand stay as they are and are named.
+      --update   work on --out when it exists (instead of the project) and write it back
+      --force    replace --out, and build every script again even if unchanged
+      --append   add beside what the same script built before instead of replacing it
+      --keep-done  when script k fails, save what scripts 1..k-1 built (default: save
+                 nothing). The failed script adds nothing; later ones do not run.
+      --param applies to every script that declares it. Script errors show line and
+      column; each script reports its time. Exit 0 done, 2 failed.
 ";
 
 /// Only in a build with the ERP link: other builds do not list what they cannot run.
