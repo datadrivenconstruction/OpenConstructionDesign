@@ -7,6 +7,7 @@
 use std::borrow::Cow;
 
 use ddc_geom::ampacity::{self, Cable, Metal};
+use ddc_geom::cable_group::Together;
 use serde::Deserialize;
 
 use super::circuit::{Circuit, CircuitKind};
@@ -296,6 +297,8 @@ pub struct CableInput {
     pub ambient_c: f64,
     /// Circuits bunched together, this one included.
     pub grouped: u32,
+    /// The group the routed cable is judged in, with the heat of the others.
+    pub beside: Option<Together>,
     /// Allowed voltage drop, %; None takes the table value of the kind.
     pub max_drop: Option<f64>,
     /// Drop measured along the real network, %; None takes the whole load at the full length.
@@ -367,6 +370,11 @@ impl CableRules {
             }
         }
         r
+    }
+
+    /// How the thermal model sees a laying method.
+    pub(super) fn thermal_laying(&self, id: &str) -> Option<ampacity::Laying> {
+        self.laying(id).map(|l| l.model.into())
     }
 
     fn laying(&self, id: &str) -> Option<&Laying> {
@@ -506,10 +514,16 @@ impl CableRules {
         Ok((room / (PUE_CONDUCTOR_C - self.pue_ref_c(i))).sqrt().min(1.0))
     }
 
+    /// Whether a group of `circuits` is judged by the project's factors for that number.
+    pub(super) fn by_count(&self, i: &CableInput, circuits: u32) -> bool {
+        let table = i.standard == Standard::Pue || self.table_amps(i).is_ok();
+        table && circuits > 1 && self.factors(i).group_factor(circuits).is_some()
+    }
+
     /// Where the current of this circuit comes from.
     pub fn source(&self, i: &CableInput) -> CurrentSource {
         let f = self.factors(i);
-        let group = f.group_factor(i.grouped).is_some();
+        let group = f.group_factor(counted(i)).is_some();
         if i.standard == Standard::Pue {
             return match i.ambient_c <= self.pue_ref_c(i) + 1e-9 && group {
                 true if i.grouped <= 1 => CurrentSource::Table,
@@ -531,19 +545,19 @@ impl CableRules {
         let base = match (i.standard, self.table_amps(i)) {
             (_, Ok(a)) => a,
             (Standard::Pue, Err(why)) => return Err(why),
-            (Standard::Iec, Err(_)) => return ampacity::amps(&self.cable(i)?).map_err(|e| e.to_string()),
+            (Standard::Iec, Err(_)) => return model_current(i, &self.cable(i)?).map(f64::floor),
         };
         let f = self.factors(i);
         // the ratio hardly depends on the metal, and copper has the wider range
-        let at = |ambient_c: f64, grouped: u32| {
-            let c = Cable { metal: Metal::Copper, ambient_c, grouped, ..self.cable(i)? };
-            ampacity::current(&c).map_err(|e| e.to_string())
+        let copper = |ambient_c: f64, grouped: u32| {
+            Ok::<Cable, String>(Cable { metal: Metal::Copper, ambient_c, grouped, ..self.cable(i)? })
         };
+        let at = |ambient_c: f64, grouped: u32| ampacity::current(&copper(ambient_c, grouped)?).map_err(|e| e.to_string());
         // past the rows of the project: the model, and never more than the last row allows
         let least = |rows: &[(f64, f64)]| rows.iter().fold(1.0, |m: f64, r| m.min(r.1));
         let pue = i.standard == Standard::Pue;
         let t = if pue { Some(self.pue_temp_factor(i)?) } else { f.temp_factor(i.ambient_c) };
-        let g = f.group_factor(i.grouped);
+        let g = f.group_factor(counted(i));
         let ratio = |ambient, grouped| Ok::<f64, String>(at(ambient, grouped)? / at(f.ref_c, 1)?);
         let own = g.is_some() && if pue { t == Some(1.0) } else { t.is_some() };
         let t = match t {
@@ -552,7 +566,7 @@ impl CableRules {
         };
         let g = match g {
             Some(g) => g,
-            None => ratio(f.ref_c, i.grouped)?.min(least(&f.group_factors)),
+            None => (model_current(i, &copper(f.ref_c, i.grouped)?)? / at(f.ref_c, 1)?).min(least(&f.group_factors)),
         };
         let amp = base * t * g;
         Ok(if own { amp } else { amp.floor() })
@@ -624,7 +638,8 @@ impl CableRules {
     pub fn size_from(&self, i: &CableInput, least: f64) -> Option<Sized> {
         let cur = Self::current(i.poles, i.voltage, i.cos_phi, i.load);
         let breaker = self.breakers.iter().copied().find(|b| *b + 1e-9 >= cur.max(least))?;
-        let (section, drop_pct) = self.section_for(i, breaker)?;
+        // the section is judged at the breaker it is to hold
+        let (section, drop_pct) = self.section_for(&CableInput { breaker, ..i.clone() }, breaker)?;
         Some(Sized { breaker, section, drop_pct })
     }
 
@@ -646,6 +661,20 @@ impl CableRules {
             }
         }
         None
+    }
+}
+
+/// Circuits side by side as factors by count see them.
+fn counted(i: &CableInput) -> u32 {
+    i.grouped.max(i.beside.map_or(1, |t| t.circuits))
+}
+
+/// The thermal model's current of `c`, as entered and beside the heat of the group of `i`.
+fn model_current(i: &CableInput, c: &Cable) -> Result<f64, String> {
+    let entered = ampacity::current(c).map_err(|e| e.to_string())?;
+    match i.beside {
+        Some(t) => Ok(entered.min(ampacity::current_beside(&Cable { grouped: 1, ..*c }, i.breaker, t.watts).map_err(|e| e.to_string())?)),
+        None => Ok(entered),
     }
 }
 
@@ -748,10 +777,18 @@ pub fn cable_log_csv(rows: &[CableRow], headers: &[&str]) -> String {
 mod tests {
     use super::*;
 
+    #[test]
+    fn only_the_projects_own_factors_count_circuits_by_number() {
+        let own = CableRules::with_values(&[("cable.group.air", vec![(40.0, 0.5)])]);
+        assert!(own.by_count(&input(), 30) && !own.by_count(&input(), 41));
+        assert!(!CableRules::shared().by_count(&input(), 30));
+    }
+
     fn input() -> CableInput {
         CableInput {
             kind: CircuitKind::Power,
             standard: Standard::Pue,
+            beside: None,
             voltage: 230.0,
             poles: 1,
             load: 2300.0,

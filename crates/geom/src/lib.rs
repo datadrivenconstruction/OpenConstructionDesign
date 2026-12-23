@@ -7,6 +7,7 @@ pub mod analytical;
 pub mod axes;
 pub mod arc;
 pub mod brep;
+pub mod cable_group;
 /// Cooperative cancellation of long kernel work.
 pub mod cancel;
 pub mod component;

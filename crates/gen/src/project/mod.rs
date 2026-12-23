@@ -1065,6 +1065,8 @@ pub struct GCircuit {
     /// Voltage drop to the farthest device, %: over this circuit, and from the main board.
     pub drop: f64,
     pub drop_total: f64,
+    /// The groups of circuits it shares its run with; the cable is sized for them.
+    pub together: Vec<ddc_geom::cable_group::Together>,
 }
 
 impl GCircuit {

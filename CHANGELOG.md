@@ -32,6 +32,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A unit with two connectors in line cuts the run it is put on. A standing unit takes only a run near the height of its connectors, and the status line names the run that was cut. A pump, fan or check valve follows the flow of the system, or asks you to check it.
 - Replacing a type on many devices is one step with progress and Cancel.
 - Limits: following does not check for clashes, and copies stay unconnected.
+### Electrical
+- Generated and planned circuits are now sized for the circuits that share their tray or conduit, or run close beside them, by the program's own thermal model: each circuit at its breaker rating and its neighbours by the heat of their own section at their design current (grouping factors a project holds itself count the circuits instead). **Cable sizes of regenerated buildings can grow** where many circuits leave a board in one tray. The circuit check counts the same groups; cables you chose stay, and the finding names the size that would hold, or says that none does. An electrical engineer has to confirm the results.
 
 ## 2.1.0 (2026-12-22)
 ## 2.1.0 (2026-12-23)
