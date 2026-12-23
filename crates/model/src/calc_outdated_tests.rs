@@ -112,6 +112,27 @@ fn timber_keeps_its_ratio_of_shear_to_stiffness() {
 }
 
 #[test]
+fn typical_values_are_told_from_own_ones() {
+    let mut m = frame();
+    m.add_material(&crate::material_defaults("Timber C24")).unwrap();
+    let typical = |m: &Model, name: &str| m.frame_material_typical(name).unwrap();
+    assert_eq!(typical(&m, "Steel"), [true; 3]);
+    give(&mut m, MatKey::E, 200e9);
+    assert_eq!(typical(&m, "Steel"), [false, true, true], "G still takes the typical ratio");
+    give(&mut m, MatKey::Poisson, 0.28);
+    let density = m.material("Steel").unwrap().spec.density.unwrap();
+    give(&mut m, MatKey::Density, density);
+    assert_eq!(typical(&m, "Steel"), [false; 3]);
+    let set = [(MatKey::E, 12e9), (MatKey::Poisson, 0.3)].map(|(key, si)| MatSet {
+        key,
+        si: Some(si),
+        source: String::new(),
+    });
+    m.set_material_values("Timber C24", &set).unwrap();
+    assert_eq!(typical(&m, "Timber C24"), [false, true, true], "timber takes its shear from the class");
+}
+
+#[test]
 fn a_stored_shear_modulus_goes_with_the_stiffness_it_belonged_to() {
     let mut m = frame();
     m.set_material_mech("Steel", &MatMech { e: Some(200e9), g: Some(70e9), ..MatMech::default() }).unwrap();

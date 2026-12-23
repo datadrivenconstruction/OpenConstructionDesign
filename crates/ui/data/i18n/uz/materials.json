@@ -23,5 +23,8 @@
  "materials.run_outdated": "Eskirgan: materialning boshqa qiymatlari bilan hisoblangan. Hisobni qayta ishga tushiring.",
  "materials.mat.calc_now": "Karkas hisobi E = {e}, G = {g}, zichlik = {density} qiymatlarini oladi.",
  "materials.mat.calc_none": "Dastur bu material uchun odatiy qiymatni bilmaydi: bikrlik va Puasson koeffitsiyentisiz karkas hisoblanmaydi.",
- "materials.run_unknown": "Bu natijalar materialning hozirgi qiymatlariga mosligi nomaʼlum. Hisobni qayta ishga tushiring."
+ "materials.run_unknown": "Bu natijalar materialning hozirgi qiymatlariga mosligi nomaʼlum. Hisobni qayta ishga tushiring.",
+ "materials.mat.value_typical": "{value} (odatiy)",
+ "materials.mat.value_own": "{value} (oʻz qiymati)",
+ "materials.mat.typical_check": "Odatiy qiymatlarni haqiqiy mahsulot uchun tekshirish kerak."
 }

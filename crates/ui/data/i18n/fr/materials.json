@@ -23,5 +23,8 @@
  "materials.run_outdated": "Obsolète : calculé avec d'autres valeurs de matériau. Relancez le calcul.",
  "materials.mat.calc_now": "Le calcul d'ossature utilise E = {e}, G = {g}, masse volumique = {density}.",
  "materials.mat.calc_none": "Le programme ne connaît pas de valeur typique pour ce matériau : sans rigidité ni coefficient de Poisson, l'ossature n'est pas calculée.",
- "materials.run_unknown": "On ignore si ces résultats correspondent aux valeurs de matériau actuelles. Relancez le calcul."
+ "materials.run_unknown": "On ignore si ces résultats correspondent aux valeurs de matériau actuelles. Relancez le calcul.",
+ "materials.mat.value_typical": "{value} (typique)",
+ "materials.mat.value_own": "{value} (saisi)",
+ "materials.mat.typical_check": "Les valeurs typiques doivent être vérifiées pour le produit réel."
 }

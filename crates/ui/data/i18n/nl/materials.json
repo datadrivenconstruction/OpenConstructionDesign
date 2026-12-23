@@ -23,5 +23,8 @@
  "materials.run_outdated": "Verouderd: berekend met andere materiaalwaarden. Voer de berekening opnieuw uit.",
  "materials.mat.calc_now": "De raamwerkberekening rekent met E = {e}, G = {g}, dichtheid = {density}.",
  "materials.mat.calc_none": "Het programma kent geen typische waarde voor dit materiaal: zonder stijfheid en poissonverhouding wordt het raamwerk niet berekend.",
- "materials.run_unknown": "Niet bekend of deze resultaten bij de huidige materiaalwaarden horen. Voer de berekening opnieuw uit."
+ "materials.run_unknown": "Niet bekend of deze resultaten bij de huidige materiaalwaarden horen. Voer de berekening opnieuw uit.",
+ "materials.mat.value_typical": "{value} (typisch)",
+ "materials.mat.value_own": "{value} (eigen)",
+ "materials.mat.typical_check": "Typische waarden moeten voor het werkelijke product worden gecontroleerd."
 }

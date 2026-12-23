@@ -23,5 +23,8 @@
  "materials.run_outdated": "Desactualizado: calculado con otros valores de material. Ejecute de nuevo el cálculo.",
  "materials.mat.calc_now": "El cálculo de la estructura de barras usa E = {e}, G = {g}, densidad = {density}.",
  "materials.mat.calc_none": "El programa no conoce un valor típico para este material: sin rigidez ni coeficiente de Poisson la estructura no se calcula.",
- "materials.run_unknown": "No se sabe si estos resultados corresponden a los valores de material actuales. Ejecute de nuevo el cálculo."
+ "materials.run_unknown": "No se sabe si estos resultados corresponden a los valores de material actuales. Ejecute de nuevo el cálculo.",
+ "materials.mat.value_typical": "{value} (típico)",
+ "materials.mat.value_own": "{value} (propio)",
+ "materials.mat.typical_check": "Los valores típicos deben comprobarse para el producto real."
 }

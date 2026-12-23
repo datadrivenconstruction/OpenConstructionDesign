@@ -23,5 +23,8 @@
  "materials.run_outdated": "قديم: حُسب بقيم مواد أخرى. شغّل الحساب من جديد.",
  "materials.mat.calc_now": "يستخدم حساب الهيكل الإطاري E = {e}، وG = {g}، والكثافة = {density}.",
  "materials.mat.calc_none": "لا يعرف البرنامج قيمة نموذجية لهذه المادة: من دون الصلابة ونسبة بواسون لا يُحسب الهيكل.",
- "materials.run_unknown": "من غير المعروف هل تطابق هذه النتائج قيم المواد الحالية. شغّل الحساب من جديد."
+ "materials.run_unknown": "من غير المعروف هل تطابق هذه النتائج قيم المواد الحالية. شغّل الحساب من جديد.",
+ "materials.mat.value_typical": "{value} (نموذجية)",
+ "materials.mat.value_own": "{value} (خاصة بك)",
+ "materials.mat.typical_check": "يجب التحقق من القيم النموذجية للمنتج الفعلي."
 }

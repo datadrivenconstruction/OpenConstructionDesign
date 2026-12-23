@@ -23,5 +23,8 @@
  "materials.run_outdated": "Neaktuální: vypočteno s jinými hodnotami materiálu. Spusťte výpočet znovu.",
  "materials.mat.calc_now": "Výpočet prutové konstrukce používá E = {e}, G = {g}, hustota = {density}.",
  "materials.mat.calc_none": "Program nezná typickou hodnotu tohoto materiálu: bez tuhosti a Poissonova čísla se konstrukce nevypočte.",
- "materials.run_unknown": "Není známo, zda tyto výsledky odpovídají dnešním hodnotám materiálu. Spusťte výpočet znovu."
+ "materials.run_unknown": "Není známo, zda tyto výsledky odpovídají dnešním hodnotám materiálu. Spusťte výpočet znovu.",
+ "materials.mat.value_typical": "{value} (typická)",
+ "materials.mat.value_own": "{value} (vlastní)",
+ "materials.mat.typical_check": "Typické hodnoty je nutné ověřit pro skutečný výrobek."
 }

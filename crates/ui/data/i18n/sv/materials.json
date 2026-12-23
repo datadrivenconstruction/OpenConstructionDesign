@@ -23,5 +23,8 @@
  "materials.run_outdated": "Inaktuellt: beräknat med andra materialvärden. Kör beräkningen igen.",
  "materials.mat.calc_now": "Ramberäkningen använder E = {e}, G = {g}, densitet = {density}.",
  "materials.mat.calc_none": "Programmet känner inte till något typiskt värde för materialet: utan styvhet och Poissons tal beräknas inte ramen.",
- "materials.run_unknown": "Det är inte känt om resultaten stämmer med dagens materialvärden. Kör beräkningen igen."
+ "materials.run_unknown": "Det är inte känt om resultaten stämmer med dagens materialvärden. Kör beräkningen igen.",
+ "materials.mat.value_typical": "{value} (typiskt)",
+ "materials.mat.value_own": "{value} (eget)",
+ "materials.mat.typical_check": "Typiska värden måste kontrolleras för den verkliga produkten."
 }
