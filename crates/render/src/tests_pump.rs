@@ -204,3 +204,46 @@ fn shared_bodies_are_not_dropped_for_their_size() {
         assert_eq!(one.1 > 0, each.1 > 0, "{far} m");
     }
 }
+
+/// Hundreds of shapes over many cells: sharing stops where the draws of a moving frame would run
+/// out, and a scene already past it is left as it is.
+#[test]
+fn shared_groups_stay_within_the_moving_draw_limit() {
+    let Some(rig) = device() else { return };
+    // 400 shapes of three boxes, 128 copies each
+    let field = |dy: f32| {
+        let mut v = vec![];
+        for shape in 0..400u32 {
+            for k in 0..128u32 {
+                let at = Vec3::new(k as f32 * 20.0 + (shape / 40) as f32 * 0.2, (shape % 40) as f32 * dy, 0.0);
+                let mut out = SceneMesh { element: shape * 128 + k, tag: 0, positions: vec![], triangles: vec![] };
+                for i in 0..3 {
+                    let min = at + Vec3::new(0.04 * i as f32, 0.0, 0.0);
+                    let b = box_mesh(&Aabb { min, max: min + Vec3::new(0.02, 0.02, 1.0 + shape as f32 * 0.02) }, 0, 0);
+                    let base = out.positions.len() as u32;
+                    out.positions.extend(b.positions);
+                    out.triangles.extend(b.triangles.iter().map(|t| t.map(|v| v + base)));
+                }
+                v.push(out);
+            }
+        }
+        Scene::new(v)
+    };
+    let chunks = |scene: &Scene, shared: bool| {
+        let mut c = Chunks::default();
+        c.cfg.sync_tris = 0;
+        if shared {
+            c.sync(&rig.device, scene);
+        } else {
+            c.sync_as(&rig.device, scene);
+        }
+        (c.list.len() as u64, c.cfg.draws_moving)
+    };
+    let near = field(0.3);
+    let ((shared, limit), (single, _)) = (chunks(&near, true), chunks(&near, false));
+    println!("draw chunks: {single} single, {shared} shared, limit {limit}");
+    assert!(shared > single && shared <= limit, "{shared} chunks, limit {limit}");
+    // spread over 40 rows of cells the single bodies alone are past the limit
+    let far = field(20.0);
+    assert_eq!(chunks(&far, true).0, chunks(&far, false).0);
+}

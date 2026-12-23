@@ -4,11 +4,11 @@
 //! of one of them, whatever made them. The scene itself is not changed (picking, section, export
 //! keep reading its meshes); element numbers travel in the placements.
 
-use crate::chunks::{Inst, Instanced};
+use crate::chunks::{Inst, Instanced, CELL};
 use crate::scene::{is_foliage, is_translucent, Scene, SceneMesh};
 use glam::{Mat4, Vec3};
 use std::collections::hash_map::DefaultHasher;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
@@ -91,8 +91,9 @@ impl Sharer {
     }
 
     /// The scene with repeated meshes turned into instance groups; `None` when nothing repeats
-    /// enough.
-    pub(crate) fn share(&mut self, scene: &Scene) -> Option<Scene> {
+    /// enough. `draws` is the draw limit of a moving frame: groups are made only while they and the
+    /// chunks of the scene stay within it.
+    pub(crate) fn share(&mut self, scene: &Scene, draws: u64) -> Option<Scene> {
         let mut next = HashMap::with_capacity(scene.meshes.len());
         let of: Vec<Option<usize>> = scene
             .meshes
@@ -126,12 +127,37 @@ impl Sharer {
             let (n, tris) = (count[&s], self.shapes[&s].first.triangles.len());
             n >= MIN_COPIES && n * tris >= MIN_TRIS
         };
+        // what the scene costs as it is: chunks of its meshes and of the groups it already has
+        let mut chunks: HashSet<([i32; 3], bool)> = HashSet::new();
+        let mut spread: HashMap<usize, HashSet<[i32; 3]>> = HashMap::new();
+        for ((m, s), b) in scene.meshes.iter().zip(&of).zip(&scene.boxes) {
+            let cell = ((b.min + b.max) * 0.5 / CELL).floor().as_ivec3().to_array();
+            chunks.insert((cell, is_translucent(m.tag)));
+            if let Some(s) = s.filter(|&s| shared(s)) {
+                spread.entry(s).or_default().insert(cell);
+            }
+        }
+        let held: usize = chunks.len() + scene.instanced.iter().map(|g| g.inst.len() / MIN_COPIES + 1).sum::<usize>();
+        let allowed = usize::try_from(draws).unwrap_or(usize::MAX).saturating_sub(held);
+        // a group is drawn once per cell it reaches: the draws go to those that save the most
+        let mut order: Vec<usize> = spread.keys().copied().collect();
+        order.sort_by_key(|&s| (std::cmp::Reverse(count[&s] * self.shapes[&s].first.triangles.len()), s));
+        let mut added = 0;
+        let chosen: HashSet<usize> = order
+            .into_iter()
+            .filter(|s| {
+                let n = spread[s].len().min(count[s] / MIN_COPIES + 1);
+                let fits = added + n <= allowed;
+                added += if fits { n } else { 0 };
+                fits
+            })
+            .collect();
         // ordered: the group list is the same for the same scene
         let mut rows: BTreeMap<usize, (u8, Vec<Inst>)> = BTreeMap::new();
         let (mut meshes, mut boxes, mut cats) = (vec![], vec![], vec![]);
         for (i, m) in scene.meshes.iter().enumerate() {
             match of[i] {
-                Some(s) if shared(s) => {
+                Some(s) if chosen.contains(&s) => {
                     let row = Inst { m: Mat4::from_translation(origin(m)), element: m.element };
                     rows.entry(s).or_insert_with(|| (scene.cat(i), vec![])).1.push(row);
                 }
@@ -209,7 +235,7 @@ mod tests {
         let mut v = field(1000);
         v.push(body(Vec3::ZERO, 5000, 0, 2.0));
         let scene = Scene::new(v);
-        let out = Sharer::default().share(&scene).expect("shared");
+        let out = Sharer::default().share(&scene, 2500).expect("shared");
         assert_eq!((out.meshes.len(), out.instanced.len()), (1, 1));
         assert_eq!(out.meshes[0].element, 5000, "a body of its own stays");
         let g = &out.instanced[0];
@@ -231,25 +257,25 @@ mod tests {
             Scene::new(v.iter().map(|m| (**m).clone()).collect())
         };
         let mut s = Sharer::default();
-        let first = s.share(&make(&v)).unwrap();
-        let again = s.share(&make(&v)).unwrap();
+        let first = s.share(&make(&v), 2500).unwrap();
+        let again = s.share(&make(&v), 2500).unwrap();
         assert!(Arc::ptr_eq(&first.instanced[0].proto, &again.instanced[0].proto));
         assert!(Arc::ptr_eq(&first.instanced[0].inst, &again.instanced[0].inst));
         let mut edited = v.clone();
         edited[7] = Arc::new(body(at(7), 8, 0, 1.5));
-        let third = s.share(&make(&edited)).unwrap();
+        let third = s.share(&make(&edited), 2500).unwrap();
         assert!(Arc::ptr_eq(&first.instanced[0].proto, &third.instanced[0].proto));
         assert_eq!((third.instanced[0].inst.len(), third.meshes.len()), (999, 1));
     }
 
     #[test]
     fn few_copies_glass_and_other_categories_are_left_alone() {
-        assert!(Sharer::default().share(&Scene::new(field(8))).is_none());
+        assert!(Sharer::default().share(&Scene::new(field(8)), 2500).is_none());
         let glass = crate::scene::TAG_GLASS;
         let panes = (0..500).map(|i| body(at(i), i, glass, 1.0)).collect();
-        assert!(Sharer::default().share(&Scene::new(panes)).is_none());
+        assert!(Sharer::default().share(&Scene::new(panes), 2500).is_none());
         let cats: Vec<u8> = (0..1000).map(|i| (i % 2) as u8).collect();
-        let out = Sharer::default().share(&Scene::new(field(1000)).with_cats(cats)).unwrap();
+        let out = Sharer::default().share(&Scene::new(field(1000)).with_cats(cats), 2500).unwrap();
         assert_eq!(out.instanced.len(), 2);
         assert_eq!([out.cat(0), out.cat(1)], [0, 1]);
     }

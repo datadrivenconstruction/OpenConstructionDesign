@@ -1702,7 +1702,7 @@ impl Chunks {
     /// Bring chunks in line with the scene: those matching by key and fingerprint stay as they are. A little
     /// new content is built in place, a lot — in the background between frames (`pump`).
     pub fn sync(&mut self, device: &wgpu::Device, scene: &Scene) {
-        let shared = self.sharer.share(scene);
+        let shared = self.sharer.share(scene, self.cfg.draws_moving);
         self.sync_as(device, shared.as_ref().unwrap_or(scene));
     }
 
