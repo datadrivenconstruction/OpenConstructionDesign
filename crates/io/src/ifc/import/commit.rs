@@ -198,7 +198,6 @@ impl<'a> Linker<'a> {
         Ok(Some(id))
     }
 
-    /// Links plan element (kind, index) to row `id` without data (levels, door/window fillers).
     /// Writes the link of `guid`. A link that is there keeps its rowid (content sums read it),
     /// and a changed one comes back with the undo of the import.
     fn put_ref(&mut self, guid: &str, kind: &str, id: i64) -> Result<(), Error> {
@@ -224,6 +223,7 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
+    /// Links plan element (kind, index) to row `id` without data (levels, door/window fillers).
     fn link_only(&mut self, kind: &'static str, index: usize, id: i64) -> Result<(), Error> {
         let Some((guid, _)) = self.elems.get(&(kind, index)).copied() else {
             return Ok(());
