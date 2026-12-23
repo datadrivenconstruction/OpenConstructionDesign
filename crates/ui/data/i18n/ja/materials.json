@@ -24,5 +24,8 @@
  "materials.mat.calc_use_strength": "試験的: 部品の強度の概算でも、降伏強度を含めて使用します。",
  "materials.mat.calc_now": "骨組計算では E = {e}、G = {g}、密度 = {density} を使います。",
  "materials.mat.calc_none": "この材料の代表的な値はプログラムにありません。剛性とポアソン比がないと骨組は計算されません。",
- "materials.run_unknown": "この結果が現在の材料値と一致するかは不明です。計算を再実行してください。"
+ "materials.run_unknown": "この結果が現在の材料値と一致するかは不明です。計算を再実行してください。",
+ "materials.mat.value_typical": "{value}（代表値）",
+ "materials.mat.value_own": "{value}（入力値）",
+ "materials.mat.typical_check": "代表的な値は実際の製品について確認が必要です。"
 }

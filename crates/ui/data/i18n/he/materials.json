@@ -24,5 +24,8 @@
  "materials.mat.calc_use_strength": "ניסיוני: גם אומדן החוזק של חלק משתמש בהם, כולל גבול הכניעה.",
  "materials.mat.calc_now": "חישוב המסגרת משתמש ב-E = {e}, G = {g}, צפיפות = {density}.",
  "materials.mat.calc_none": "התוכנה אינה מכירה ערך אופייני לחומר זה: ללא קשיחות ומקדם פואסון המסגרת אינה מחושבת.",
- "materials.run_unknown": "לא ידוע אם התוצאות תואמות את ערכי החומר הנוכחיים. יש להריץ את החישוב שוב."
+ "materials.run_unknown": "לא ידוע אם התוצאות תואמות את ערכי החומר הנוכחיים. יש להריץ את החישוב שוב.",
+ "materials.mat.value_typical": "{value} (אופייני)",
+ "materials.mat.value_own": "{value} (שלך)",
+ "materials.mat.typical_check": "יש לבדוק את הערכים האופייניים עבור המוצר בפועל."
 }

@@ -109,14 +109,26 @@ fn to_confirm(st: &St) -> Option<f64> {
     v.si.filter(|d| ddc_model::typical_density_class(&st.name, *d).is_some())
 }
 
-/// The values the frame calculation takes now, typical ones included.
+/// The values the frame calculation takes now, each marked as typical or the person's own.
 fn used(ed: &Editor, material: &str) -> String {
     let Ok(Some([e, g, density])) = ed.model.frame_material(material) else {
         return t("materials.mat.calc_none");
     };
     let gpa = |v: f64| format!("{} {}", (v / 1e6).round() / 1e3, t("materials.unit.gpa"));
-    let density = format!("{density} {}", t("view_gfx.unit.density"));
-    crate::tr("materials.mat.calc_now", &[("e", &gpa(e)), ("g", &gpa(g)), ("density", &density)])
+    let typical = ed.model.frame_material_typical(material).unwrap_or([true; 3]);
+    let mark = |v: String, typical: bool| match typical {
+        true => crate::tr("materials.mat.value_typical", &[("value", &v)]),
+        false => crate::tr("materials.mat.value_own", &[("value", &v)]),
+    };
+    let kg = format!("{density} {}", t("view_gfx.unit.density"));
+    // no density stored: the frame has no own weight, which is nobody's value
+    let kg = if density > 0.0 { mark(kg, typical[2]) } else { kg };
+    let (e, g) = (mark(gpa(e), typical[0]), mark(gpa(g), typical[1]));
+    let line = crate::tr("materials.mat.calc_now", &[("e", &e), ("g", &g), ("density", &kg)]);
+    match typical.contains(&true) {
+        true => format!("{line} {}", t("materials.mat.typical_check")),
+        false => line,
+    }
 }
 
 pub(super) fn section(ui: &mut egui::Ui, ed: &mut Editor, material: &str) {
@@ -217,10 +229,13 @@ mod tests {
         let (mut ed, mut st) = opened("Timber Zz");
         let line = used(&ed, "Timber Zz");
         assert!(line.contains("11 ") && line.contains("0.688 "), "{line}");
+        let own = |v: &str| crate::tr("materials.mat.value_own", &[("value", v)]);
+        let e = |v: &str| own(&format!("{v} {}", t("materials.unit.gpa")));
+        assert!(!line.contains(&e("11")) && line.ends_with(&t("materials.mat.typical_check")), "{line}");
         st.text[0] = "22".into();
         commit(&mut ed, &mut st, 0);
         let line = used(&ed, "Timber Zz");
-        assert!(line.contains("22 ") && line.contains("1.375 "), "{line}");
+        assert!(line.contains(&e("22")) && line.contains("1.375 ") && !line.contains(&e("1.375")), "{line}");
         assert_eq!(used(&ed, "Zz stuff"), t("materials.mat.calc_none"));
     }
 

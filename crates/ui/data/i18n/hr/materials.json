@@ -24,5 +24,8 @@
  "materials.mat.calc_use_strength": "Eksperimentalno: koristi ih i procjena čvrstoće dijela, uključujući granicu popuštanja.",
  "materials.mat.calc_now": "Proračun okvira koristi E = {e}, G = {g}, gustoća = {density}.",
  "materials.mat.calc_none": "Program ne zna tipičnu vrijednost za ovaj materijal: bez krutosti i Poissonova omjera okvir se ne proračunava.",
- "materials.run_unknown": "Nije poznato odgovaraju li ovi rezultati današnjim vrijednostima materijala. Ponovno pokrenite proračun."
+ "materials.run_unknown": "Nije poznato odgovaraju li ovi rezultati današnjim vrijednostima materijala. Ponovno pokrenite proračun.",
+ "materials.mat.value_typical": "{value} (tipično)",
+ "materials.mat.value_own": "{value} (vlastito)",
+ "materials.mat.typical_check": "Tipične vrijednosti treba provjeriti za stvarni proizvod."
 }

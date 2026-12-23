@@ -24,5 +24,8 @@
  "materials.mat.calc_use_strength": "Deneysel: parça dayanımı tahmini de akma dayanımı dahil bunları kullanır.",
  "materials.mat.calc_now": "Çerçeve hesabı şunları kullanıyor: E = {e}, G = {g}, yoğunluk = {density}.",
  "materials.mat.calc_none": "Program bu malzeme için tipik bir değer bilmiyor: rijitlik ve Poisson oranı olmadan çerçeve hesaplanmaz.",
- "materials.run_unknown": "Bu sonuçların bugünkü malzeme değerlerine uyup uymadığı bilinmiyor. Hesabı yeniden çalıştırın."
+ "materials.run_unknown": "Bu sonuçların bugünkü malzeme değerlerine uyup uymadığı bilinmiyor. Hesabı yeniden çalıştırın.",
+ "materials.mat.value_typical": "{value} (tipik)",
+ "materials.mat.value_own": "{value} (kendi değeri)",
+ "materials.mat.typical_check": "Tipik değerler gerçek ürün için kontrol edilmelidir."
 }

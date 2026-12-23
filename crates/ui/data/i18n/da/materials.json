@@ -24,5 +24,8 @@
  "materials.mat.calc_use_strength": "Eksperimentelt: skønnet over en dels styrke bruger dem også, inklusive flydespændingen.",
  "materials.mat.calc_now": "Rammeberegningen bruger E = {e}, G = {g}, densitet = {density}.",
  "materials.mat.calc_none": "Programmet kender ingen typisk værdi for dette materiale: uden stivhed og Poissons forhold beregnes rammen ikke.",
- "materials.run_unknown": "Det vides ikke, om disse resultater passer til de nuværende materialeværdier. Kør beregningen igen."
+ "materials.run_unknown": "Det vides ikke, om disse resultater passer til de nuværende materialeværdier. Kør beregningen igen.",
+ "materials.mat.value_typical": "{value} (typisk)",
+ "materials.mat.value_own": "{value} (egen)",
+ "materials.mat.typical_check": "Typiske værdier skal kontrolleres for det faktiske produkt."
 }

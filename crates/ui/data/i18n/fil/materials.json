@@ -24,5 +24,8 @@
  "materials.mat.calc_use_strength": "Eksperimental: ginagamit din ang mga ito ng pagtatantya sa tibay ng piyesa, kasama ang lakas sa pagbigay.",
  "materials.mat.calc_now": "Ginagamit ng kalkulasyon ng balangkas ang E = {e}, G = {g}, densidad = {density}.",
  "materials.mat.calc_none": "Walang alam na karaniwang halaga ang programa para sa materyal na ito: kung walang katigasan at ratio ni Poisson, hindi kakalkulahin ang balangkas.",
- "materials.run_unknown": "Hindi alam kung tugma ang mga resultang ito sa kasalukuyang halaga ng materyal. Patakbuhin muli ang kalkulasyon."
+ "materials.run_unknown": "Hindi alam kung tugma ang mga resultang ito sa kasalukuyang halaga ng materyal. Patakbuhin muli ang kalkulasyon.",
+ "materials.mat.value_typical": "{value} (karaniwan)",
+ "materials.mat.value_own": "{value} (sarili)",
+ "materials.mat.typical_check": "Dapat suriin ang mga karaniwang halaga para sa aktuwal na produkto."
 }

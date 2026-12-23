@@ -24,5 +24,8 @@
  "materials.mat.calc_use_strength": "Eksperimentelt: anslaget av en dels styrke bruker dem også, inkludert flytegrensen.",
  "materials.mat.calc_now": "Rammeberegningen bruker E = {e}, G = {g}, densitet = {density}.",
  "materials.mat.calc_none": "Programmet kjenner ingen typisk verdi for dette materialet: uten stivhet og Poissons tall blir rammen ikke beregnet.",
- "materials.run_unknown": "Det er ikke kjent om disse resultatene passer til dagens materialverdier. Kjør beregningen på nytt."
+ "materials.run_unknown": "Det er ikke kjent om disse resultatene passer til dagens materialverdier. Kjør beregningen på nytt.",
+ "materials.mat.value_typical": "{value} (typisk)",
+ "materials.mat.value_own": "{value} (egen)",
+ "materials.mat.typical_check": "Typiske verdier må kontrolleres for det faktiske produktet."
 }

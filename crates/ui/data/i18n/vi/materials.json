@@ -24,5 +24,8 @@
  "materials.mat.calc_use_strength": "Thử nghiệm: ước tính độ bền của chi tiết cũng dùng các giá trị này, kể cả giới hạn chảy.",
  "materials.mat.calc_now": "Tính toán khung dùng E = {e}, G = {g}, khối lượng riêng = {density}.",
  "materials.mat.calc_none": "Chương trình không biết giá trị điển hình của vật liệu này: thiếu độ cứng và hệ số Poisson thì khung không được tính.",
- "materials.run_unknown": "Không rõ các kết quả này có khớp với giá trị vật liệu hiện tại hay không. Hãy chạy lại tính toán."
+ "materials.run_unknown": "Không rõ các kết quả này có khớp với giá trị vật liệu hiện tại hay không. Hãy chạy lại tính toán.",
+ "materials.mat.value_typical": "{value} (điển hình)",
+ "materials.mat.value_own": "{value} (tự nhập)",
+ "materials.mat.typical_check": "Giá trị điển hình phải được kiểm tra theo sản phẩm thực tế."
 }

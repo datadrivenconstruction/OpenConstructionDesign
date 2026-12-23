@@ -24,5 +24,8 @@
  "materials.mat.calc_use_strength": "Katseline: ka detaili tugevuse hinnang kasutab neid, sealhulgas voolavuspiiri.",
  "materials.mat.calc_now": "Raamiarvutus kasutab: E = {e}, G = {g}, tihedus = {density}.",
  "materials.mat.calc_none": "Programm ei tea selle materjali tüüpilist väärtust: ilma jäikuse ja Poissoni tegurita raami ei arvutata.",
- "materials.run_unknown": "Pole teada, kas need tulemused vastavad praegustele materjaliväärtustele. Käivitage arvutus uuesti."
+ "materials.run_unknown": "Pole teada, kas need tulemused vastavad praegustele materjaliväärtustele. Käivitage arvutus uuesti.",
+ "materials.mat.value_typical": "{value} (tüüpiline)",
+ "materials.mat.value_own": "{value} (oma)",
+ "materials.mat.typical_check": "Tüüpilisi väärtusi tuleb tegeliku toote jaoks kontrollida."
 }

@@ -24,5 +24,8 @@
  "materials.mat.calc_use_strength": "Kísérleti: az alkatrész szilárdságának becslése is használja, a folyáshatárral együtt.",
  "materials.mat.calc_now": "A keretszámítás ezekkel számol: E = {e}, G = {g}, sűrűség = {density}.",
  "materials.mat.calc_none": "A program nem ismer jellemző értéket ehhez az anyaghoz: merevség és Poisson-tényező nélkül a keret nem számítható.",
- "materials.run_unknown": "Nem ismert, hogy ezek az eredmények megfelelnek-e a mai anyagértékeknek. Futtassa újra a számítást."
+ "materials.run_unknown": "Nem ismert, hogy ezek az eredmények megfelelnek-e a mai anyagértékeknek. Futtassa újra a számítást.",
+ "materials.mat.value_typical": "{value} (jellemző)",
+ "materials.mat.value_own": "{value} (saját)",
+ "materials.mat.typical_check": "A jellemző értékeket a tényleges termékre ellenőrizni kell."
 }

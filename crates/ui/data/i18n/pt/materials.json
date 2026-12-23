@@ -24,5 +24,8 @@
  "materials.mat.calc_use_strength": "Experimental: a estimativa de resistência de uma peça também os usa, incluindo a tensão de cedência.",
  "materials.mat.calc_now": "O cálculo da estrutura de barras usa E = {e}, G = {g}, densidade = {density}.",
  "materials.mat.calc_none": "O programa não conhece um valor típico para este material: sem rigidez e coeficiente de Poisson a estrutura não é calculada.",
- "materials.run_unknown": "Não se sabe se estes resultados correspondem aos valores de material atuais. Execute novamente o cálculo."
+ "materials.run_unknown": "Não se sabe se estes resultados correspondem aos valores de material atuais. Execute novamente o cálculo.",
+ "materials.mat.value_typical": "{value} (típico)",
+ "materials.mat.value_own": "{value} (próprio)",
+ "materials.mat.typical_check": "Os valores típicos têm de ser verificados para o produto real."
 }
