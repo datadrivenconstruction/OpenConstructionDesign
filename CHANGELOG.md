@@ -3,6 +3,66 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.2 (Draft)
+
+*Draft from the joined branches, not yet released and not yet checked line by line against the code.*
+
+### Loads and sizing
+- Loads of slabs, walls, beams, columns and braces are shown in the properties of the selection, where they can be added, changed and deleted, also on many elements in one step. Load cases have their own list with totals and the slabs without a load, and a view switch draws the values in plan and 3D.
+- Loads stay with their elements through copy, cut and paste, groups, arrays and splits, and undo brings them back with a deleted element.
+- Member, footing and bar sizing takes the permanent, imposed and snow loads stored on slabs, and line loads on beams and walls, in place of assumed values. A project without load cases is sized as before.
+- Loads entered on a filter now act in sizing and in the modal analysis; before, they were left out without a word. **Such projects get larger members: run sizing again and have the result checked by an engineer.**
+- Member sizing answers with moments, shear and axial forces, support reactions and elastic deflections per group. Deflection of concrete members is not calculated.
+- A long wall under several floors now counts every floor along its length, and a floor that finds no support is named. Run the sizing commands again.
+- In a layered wall new reinforcement is placed in the concrete layer. A wall with several separate concrete layers gets no automatic bars and is named.
+
+### Materials and calculation
+- The material card takes stiffness, Poisson's ratio and yield strength with their source, and marks each value the frame calculation uses as typical or your own.
+- **The frame calculation can give other results when run again:** a Poisson's ratio given without a stiffness now counts, and timber with its own stiffness keeps the ratio of shear modulus to stiffness of its class.
+- Aluminium has a typical density of 2700 kg/m³, so weights can change. A density that is not set is now said: its own weight is not counted.
+- **Check older modal results:** before 2.1.1 a member material without a density was counted as weightless, so such results were too favourable.
+- A stored result is marked when the material values have changed since it was made.
+
+### Grids, walls and storeys
+- Moving a grid line takes the member ends, deck and raft corners, free footings and railings on deck edges along, or refuses the move and names the elements.
+- Walls joined at a pulled wall end follow it, and every corner left open is named.
+- The angle step only helps a direction: the second corner of a rectangle and similar clicks are no longer pulled away from where you click.
+- A changed storey height moves the project's levels, and rooms and roof-attached walls follow.
+
+### Quantities, IFC and STEP
+- Footings, rafts, braces and trusses are in the quantities by material. The IFC export gives beams and columns their net volume, and fittings have ports.
+- IFC keeps the names it came with and carries the renovation status both ways; re-import tells elements with a repeated GlobalId apart, and opening a file says what it changed.
+- Phases show in printed plans and split the quantities.
+- STEP export of families writes true circles, holes and pockets where it can, and says which body it had to write from facets. STEP assemblies are imported with every part in its place.
+
+### Families and joints
+- A door or sliding part with a joint can be moved to look at it, and saved in that position. The path of moving parts is checked for contacts, from the clash window, the command line and the assistant; what was not checked is named.
+- Dimensions can be dragged in 3D, in the family editor and on placed instances.
+- Real outer threads, mates, tolerances, datums, exploded views and assembly sheets. Rules of a family are checked after every change; instances that break one are warned about, never changed.
+
+### Scripts
+- Scripts make terrain, profiles with openings, lofts of three or more sections, twisted vertical sweeps, chamfers and fillets; any body can be turned in any direction and can cut.
+- `ddc run` takes several scripts, skips unchanged ones and replaces what a changed one built.
+- Running an earlier script again can give a different body than before. Saved projects do not change when opened.
+- A project that uses some of the new script shapes cannot be opened by 2.1 and older.
+
+### Realistic view and screenshots
+- Material pictures wrap round columns, pipes, towers, domes and arc walls. **Existing projects look different there on purpose.**
+- Haze, ripples on water and relief and roughness pictures per material can be switched on.
+- Equal bodies are drawn from one copy in graphics memory.
+- `--shots` takes many screenshots from one load.
+
+### Drawings and clashes
+- Drawing sets get line weights by role, detail sheets, and dimension chains and tags that keep apart. A view cut by the sheet frame or title block is named with a scale and paper that fit.
+- PDF, SVG and DWG from the command line carry what the window carries; unresolved content exits with code 1.
+- The clash window keeps groups, statuses and a section view; a jog is applied only when it leaves fewer clashes and runs into nothing new.
+
+### AI assistant and safety of files
+- The assistant can look at, cut, measure and search large models, and its check results are grouped and paged.
+- Exports replace a file only once the new one is whole.
+- An import stops before free memory runs out and leaves the project unchanged.
+- A radiator or other piece along a wall stands where its pipes can rise past doors and windows; a room where none can is named.
+
 ## 2.1.1 (Unreleased)
 
 **Please check members, foundations and reinforcement that were sized with 2.0.7, 2.0.8 or 2.1.0.** Sections and footings could come out too small, and reinforcement too weak. This concerns timber beams and columns, steel beams without a slab on them, inner columns under beams that run over supports and their footings, round concrete columns, pads, strip and combined footings, pile caps, rafts, and the stirrups and top bars of concrete beams. The update changes no size and no bar that is already in a project. To redo them, delete the old foundations and reinforcement, then run member sizing, foundation sizing and reinforcement again: columns and walls that have a foundation, and elements that have bars, are skipped. Have the result checked by an engineer.
