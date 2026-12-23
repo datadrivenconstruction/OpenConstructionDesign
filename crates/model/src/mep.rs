@@ -1911,7 +1911,7 @@ mod follow;
 mod inline;
 mod ends;
 pub(crate) use follow::step as follow_step;
-pub use follow::{take_follow_problems, with_deferred_follow, with_held_runs, FollowGhost, Torn};
+pub use follow::{take_follow_problems, with_deferred_follow, with_held_runs, with_more_held_runs, FollowGhost, Torn};
 mod manual;
 mod plan_lines;
 mod resize;
