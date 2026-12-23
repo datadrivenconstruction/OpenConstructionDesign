@@ -99,6 +99,36 @@ fn a_file_without_status_is_not_given_one() {
 }
 
 #[test]
+fn a_reimport_follows_the_file_and_deletes_what_it_removed() {
+    let (mut m, _, w) = walls();
+    let p: Vec<i64> = m.phases().unwrap().iter().map(|p| p.id).collect();
+    m.set_element_phases(&[("wall", w[0])], Some(p[0]), None).unwrap();
+    let path = std::env::temp_dir().join(format!("ddc_renov_re_{}.ifc", std::process::id()));
+    let policy = ddc_model::source::Policy { delete_removed: true, allow_mass_change: true };
+    let mut back = Model::open(":memory:").unwrap();
+    let read = |back: &mut Model, text: String| {
+        std::fs::write(&path, foreign(&text)).unwrap();
+        import_ifc_file_with(back, &path, policy).unwrap()
+    };
+    read(&mut back, export(&m));
+    assert_eq!(phases_of(&back), vec![(0, None), (2, None)]);
+
+    m.set_element_phases(&[("wall", w[0])], Some(p[0]), Some(Some(p[1]))).unwrap();
+    read(&mut back, export(&m));
+    assert_eq!(phases_of(&back), vec![(0, Some(1)), (2, None)], "the file demolished it");
+
+    // a wall without a status, removed from the file
+    let mut one = Model::open(":memory:").unwrap();
+    let (plain, _, both) = walls();
+    read(&mut one, export(&plain));
+    let mut less = plain;
+    less.delete_wall(both[1]).unwrap();
+    let rep = read(&mut one, export(&less));
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(phases_of(&one), vec![(2, None)], "{:?}", rep.warnings);
+}
+
+#[test]
 fn footings_carry_their_status_and_other_kinds_are_named() {
     let (mut m, level, _) = walls();
     let step = |w: f64| ddc_model::FootingStep { w, l: w, h: 0.3 };
@@ -247,6 +277,13 @@ fn segments_that_meet_without_a_fitting_are_not_cut_back() {
     let mut again = Model::open(":memory:").unwrap();
     import_ifc(&mut again, text.as_bytes()).unwrap();
     assert!(again.mep_network(None).unwrap().fittings.is_empty());
+
+    // the cut of a split stays joined, the open joint stays open
+    let first: i64 = m.sql().query_row("SELECT min(id) FROM mep_run", [], |r| r.get(0)).unwrap();
+    let parts = m.mep_network(None).unwrap().parts();
+    m.split_line("mep_run", first, (1.5, 0.0)).unwrap();
+    assert_eq!(m.mep_network(None).unwrap().parts(), parts);
+    m.undo().unwrap();
 
     // cleared on both runs, they are joined as any two
     let ids: Vec<i64> = {

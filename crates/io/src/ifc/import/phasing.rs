@@ -4,7 +4,8 @@
 //! the phase asked for, else the current one (most files are designs of new buildings). With no
 //! phase asked for, another program's elements are marked as having no status given.
 
-use ddc_model::{ElemPhase, Model, Phase, Renovation, PHASED};
+use ddc_model::{ElemPhase, Model, Phase, Renovation, FILE_STATED, PHASED, STATUS_NOT_GIVEN};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use super::{ImportError, PElem, PVal, Plan};
 use crate::ifc::export::phasing::PHASE_SET;
@@ -93,6 +94,101 @@ pub(super) fn of(said: &FilePhase, phases: &[Phase], rest: i64, unknown: &mut Ve
         e.demolished = Some(e.created);
     }
     e
+}
+
+fn encode(s: &FilePhase) -> String {
+    let word = |n: &Option<String>| n.clone().unwrap_or_default();
+    format!("{}|{}|{}", s.status.map_or("", Renovation::ifc), word(&s.created), word(&s.demolished))
+}
+
+fn decode(t: &str) -> FilePhase {
+    let mut p = t.splitn(3, '|');
+    let mut next = || p.next().filter(|x| !x.is_empty()).map(str::to_string);
+    FilePhase { status: next().and_then(|s| Renovation::from_ifc(&s)), created: next(), demolished: next() }
+}
+
+/// What the row holds of an earlier import: the file's statement and the no-status mark.
+pub(super) struct Before {
+    stated: Option<String>,
+    unstated: bool,
+}
+
+pub(super) fn before(db: &Connection, kind: &str, id: i64) -> Result<Before, ddc_model::Error> {
+    let get = |key: &str| {
+        db.query_row(
+            "SELECT CAST(value AS TEXT) FROM prop WHERE kind=?1 AND ref=?2 AND key=?3",
+            params![kind, id, key],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()
+    };
+    Ok(Before { stated: get(FILE_STATED)?, unstated: get(STATUS_NOT_GIVEN)?.is_some() })
+}
+
+/// The phase side of one imported row, after its properties are written. A new row takes what the
+/// file says. A row imported before takes it only when the file changed its statement and the
+/// phases were not changed here; returns true when both did and the local ones stay.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn row(
+    db: &Connection,
+    snaps: &mut ddc_model::Snapshots,
+    (kind, id): (&str, i64),
+    said: Option<&FilePhase>,
+    was: Option<Before>,
+    phases: &[Phase],
+    rest: i64,
+    mark: bool,
+) -> Result<bool, ddc_model::Error> {
+    if !PHASED.iter().any(|p| *p == kind) {
+        return Ok(false);
+    }
+    let now = said.map(encode);
+    let old = was.as_ref().and_then(|w| w.stated.clone());
+    // the properties may have been rewritten: what was kept on the row goes back first
+    let mut keep = |key: &str, value: &str| -> Result<(), ddc_model::Error> {
+        snaps.watermark(db, "prop")?;
+        snaps.save(db, "prop", "ref", id)?;
+        db.execute(
+            "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES (?1,?2,?3,?4,'')",
+            params![kind, id, key, value],
+        )?;
+        Ok(())
+    };
+    let unstated = was.as_ref().map_or(mark && now.is_none(), |w| w.unstated);
+    if unstated {
+        keep(STATUS_NOT_GIVEN, "1")?;
+    }
+    if let Some(text) = now.as_ref().or(old.as_ref()) {
+        keep(FILE_STATED, text)?;
+    }
+    let Some(said) = said else { return Ok(false) };
+    if was.is_some() && old == now {
+        return Ok(false);
+    }
+    let e = of(said, phases, rest, &mut vec![]);
+    if was.is_some() {
+        let held: Option<(i64, Option<i64>)> = db
+            .query_row(
+                "SELECT created, demolished FROM elem_phase WHERE kind=?1 AND ref=?2",
+                params![kind, id],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let held = held.map_or_else(
+            || phases.first().map(|p| ElemPhase { created: p.id, demolished: None }),
+            |(created, demolished)| Some(ElemPhase { created, demolished }),
+        );
+        let last = match &old {
+            Some(o) => of(&decode(o), phases, rest, &mut vec![]),
+            None => ElemPhase { created: rest, demolished: None },
+        };
+        if held != Some(last) && held != Some(e) {
+            return Ok(true);
+        }
+        snaps.save(db, "elem_phase", "ref", id)?;
+    }
+    ddc_model::put_phase_in_batch(db, snaps, kind, id, e)?;
+    Ok(false)
 }
 
 /// The phase of the elements the file says nothing about.

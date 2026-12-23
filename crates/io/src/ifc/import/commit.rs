@@ -122,6 +122,8 @@ struct Linker<'a> {
     rest: i64,
     /// Mark the new elements the file says nothing about.
     unstated: bool,
+    /// Rows whose phases changed both in the file and here: the local ones stay.
+    phases_kept: usize,
 }
 
 /// Catalog key naming an element category while it is written.
@@ -279,6 +281,7 @@ impl<'a> Linker<'a> {
         self.tick(kind)?;
         let (table, id) = row;
         let db = self.db;
+        let was = super::phasing::before(db, table, id)?;
         let before = dump(db, "prop", "ref", id, table)?;
         self.snaps.save(db, "prop", "ref", id)?;
         self.merge.ifc_guid(guid, guid);
@@ -291,6 +294,11 @@ impl<'a> Linker<'a> {
             self.sync.unchanged += 1;
         } else {
             self.sync.updated += 1;
+        }
+        // a mesh row has no phases; a converted element does
+        let said = self.said.get(&(kind, index));
+        if super::phasing::row(db, &mut *self.snaps, (table, id), said, Some(was), &self.phases, self.rest, self.unstated)? {
+            self.phases_kept += 1;
         }
         Ok(())
     }
@@ -320,6 +328,15 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
+    fn phase_row(&mut self, kind: &'static str, index: usize, id: i64, was: Option<super::phasing::Before>) -> Result<(), Error> {
+        let said = self.said.get(&(kind, index));
+        let db = self.db;
+        if super::phasing::row(db, &mut *self.snaps, (kind, id), said, was, &self.phases, self.rest, self.unstated)? {
+            self.phases_kept += 1;
+        }
+        Ok(())
+    }
+
     /// After writing row `id` of plan element (kind, index): merge with the last import (or link
     /// a new row), properties, change count.
     fn done(&mut self, kind: &'static str, index: usize, id: i64) -> Result<(), Error> {
@@ -334,6 +351,11 @@ impl<'a> Linker<'a> {
             let ty = ddc_model::put_elem_type(db, kind, name)?;
             ddc_model::put_elem_type_of(db, kind, id, Some(ty))?;
         }
+        // read before the properties are rewritten
+        let was = match &self.pending {
+            Some((k, pid, _)) if *k == kind && *pid == id => Some(super::phasing::before(db, kind, id)?),
+            _ => None,
+        };
         // parameter values held in `pparam_val` are merged one by one in `write_params`
         let theirs = generic_props(db, kind, id, props)?;
         let mine = self
@@ -409,18 +431,6 @@ impl<'a> Linker<'a> {
                         }
                     }
                     _ => {
-                        // a new element: what its file says of its phases
-                        if let Some(said) = self.said.get(&(kind, index)) {
-                            let e = super::phasing::of(said, &self.phases, self.rest, &mut vec![]);
-                            ddc_model::put_phase_in_batch(db, &mut *self.snaps, kind, id, e)?;
-                        } else if self.unstated && ddc_model::PHASED.iter().any(|p| *p == kind) {
-                            self.snaps.watermark(db, "prop")?;
-                            exec(
-                                db,
-                                "INSERT OR IGNORE INTO prop(kind,ref,key,value,unit) VALUES (?1,?2,?3,1,'')",
-                                params![kind, id, ddc_model::STATUS_NOT_GIVEN],
-                            )?;
-                        }
                         if !guid.is_empty() {
                             exec(
                                 db,
@@ -433,6 +443,7 @@ impl<'a> Linker<'a> {
                 }
             }
         }
+        self.phase_row(kind, index, id, was)?;
         Ok(())
     }
 
@@ -821,6 +832,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         phases,
         rest,
         unstated: super::phasing::leaves_unstated(pl),
+        phases_kept: 0,
     };
 
     let mut lv = vec![];
@@ -1537,6 +1549,12 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     close_rooms(db, pl, &lv, &mut lk.sync.warnings)?;
     lk.bury()?;
+    if lk.phases_kept > 0 {
+        lk.sync.warnings.push(format!(
+            "phases: {} elements changed both in the file and here since the last import; yours are kept",
+            lk.phases_kept
+        ));
+    }
     lk.sync.missing = lk.linked.keys().filter(|g| !lk.seen.contains(*g)).count();
     lk.sync.removed = isrc::finish(db, &mut *lk.snaps, &mut lk.merge, &lk.seen, pl)?;
     lk.sync.kept_local = lk.merge.stats.kept_local;
