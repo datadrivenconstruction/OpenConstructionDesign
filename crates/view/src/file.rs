@@ -331,4 +331,93 @@ mod tests {
             Err(SourceError::Unsupported)
         ));
     }
+
+    /// Everything the camera needs, loaded the way the window does it.
+    fn paged(s: &ViewSource<Vec<u8>>, cam: &crate::OrbitCamera) -> Scene {
+        let mut pager = crate::Pager::new(s.parts().unwrap(), 1 << 30);
+        let view = crate::PagingView {
+            view_proj: cam.view_proj(1.0),
+            eye: cam.eye(),
+            size_px: (4000, 4000),
+            tolerance_px: 0.01,
+            hidden: None,
+        };
+        for _ in 0..8 {
+            let wants = pager.plan(&view, &[]).wants;
+            s.load(&wants, &Budget::new(1 << 30), &mut |id, p| {
+                pager.loaded(id, p.unwrap())
+            });
+        }
+        pager.scene()
+    }
+
+    /// Slabs in a row and the ribbon of an axis beside them.
+    fn model(axis: bool) -> Scene {
+        let slab = |element: u32, tag: u32, x: f32, w: f32| SceneMesh {
+            element,
+            tag,
+            positions: vec![
+                [x, 0.0, 0.0],
+                [x + w, 0.0, 0.0],
+                [x + w, 4.0, 0.0],
+                [x, 4.0, 0.0],
+            ],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let mut all: Vec<SceneMesh> = (0..8).map(|e| slab(e, 11, 3.0 * e as f32, 2.0)).collect();
+        if axis {
+            all.push(slab(8, ddc_render::scene::TAG_AXIS_LINE, -1.0, 0.06));
+        }
+        Scene::new(all)
+    }
+
+    fn framed(scene: &Scene) -> crate::OrbitCamera {
+        let mut cam = crate::OrbitCamera::default();
+        cam.fit(&scene.bounds.unwrap(), 1.0);
+        cam
+    }
+
+    #[test]
+    fn a_paged_scene_has_the_axes_the_exact_one_has_and_no_others() {
+        for on in [false, true] {
+            let full = model(on);
+            let shown = paged(&source(encode(&full, 9)), &framed(&full));
+            let axes = |s: &Scene| {
+                s.meshes
+                    .iter()
+                    .filter(|m| ddc_render::scene::is_datum(m.tag))
+                    .map(|m| (m.element, m.tag))
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(axes(&shown), axes(&full), "axes on: {on}");
+            assert!(shown.cut_lines.is_empty());
+        }
+    }
+
+    #[cfg(feature = "gpu")]
+    #[test]
+    fn the_paged_picture_is_the_exact_one() {
+        use ddc_render::headless::{render_rgba, Look};
+        let full = model(true);
+        let cam = framed(&full);
+        let shown = paged(&source(encode(&full, 9)), &cam);
+        let size = (320, 320);
+        let Some(exact) =
+            ddc_render::test_env::gpu_or_skip(render_rgba(&full, &cam, size, &Look::default()))
+        else {
+            return;
+        };
+        let got = render_rgba(&shown, &cam, size, &Look::default()).unwrap();
+        // the file holds quantised positions: an edge may move by a pixel
+        let off = exact
+            .rgba
+            .chunks(4)
+            .zip(got.rgba.chunks(4))
+            .filter(|(a, b)| a.iter().zip(*b).any(|(&a, &b)| a.abs_diff(b) > 8))
+            .count();
+        assert!(
+            off * 200 < (size.0 * size.1) as usize,
+            "{off} pixels differ"
+        );
+    }
 }

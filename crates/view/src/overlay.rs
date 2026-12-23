@@ -71,7 +71,8 @@ impl Overlay {
         cost(&held)
     }
 
-    /// `paged` without the owned elements, plus their bodies. Cut lines and focus stay.
+    /// `paged` without the owned elements, plus their bodies. Their contours go with them: the
+    /// host draws those again from the returned scene. Focus stays.
     pub fn apply(&mut self, paged: Scene) -> Scene {
         if self.owned.is_empty() {
             return paged;
@@ -124,10 +125,17 @@ impl Overlay {
             }
         }
         self.rows = rows;
+        let mut lines = paged.cut_lines;
+        if lines.iter().any(|l| self.owned.contains_key(&l.element)) {
+            let kept = lines
+                .iter()
+                .filter(|l| !self.owned.contains_key(&l.element));
+            lines = Arc::new(kept.copied().collect());
+        }
         let mut scene = Scene::from_parts(meshes, boxes)
             .with_instanced(instanced)
             .with_cats(cats);
-        scene.cut_lines = paged.cut_lines;
+        scene.cut_lines = lines;
         for (kept, was) in [
             (&mut scene.bounds, paged.bounds),
             (&mut scene.focus, paged.focus),
@@ -359,6 +367,23 @@ mod tests {
             "no new upload without a change"
         );
         assert_eq!(pick(&hidden, 2.0), None);
+        let line = |element| ddc_render::cutlines::CutLine {
+            a: [0.0; 3],
+            width: 1.0,
+            b: [1.0, 0.0, 0.0],
+            step: [0.0; 3],
+            element,
+            tag: 0,
+        };
+        let mut cut = pager.scene();
+        cut.cut_lines = Arc::new(vec![line(1), line(2)]);
+        let left: Vec<u32> = over
+            .apply(cut)
+            .cut_lines
+            .iter()
+            .map(|l| l.element)
+            .collect();
+        assert_eq!(left, [2], "no contour of the old shape");
         over.release(1);
         assert_eq!(pick(&over.apply(pager.scene()), 2.0).map(|h| h.0), Some(1));
     }
