@@ -10,7 +10,7 @@ use super::super::{Axis, Family, Profile, Resolved, Shape, Solid, MODEL};
 use crate::gsolid::{Frame, Section};
 use crate::math::{v2, v3, V2, V3};
 use crate::mesh::Mesh;
-use crate::profile::BulgeRing;
+use crate::arc::BulgeRing;
 use std::f64::consts::{PI, TAU};
 
 #[derive(Clone, Debug, PartialEq)]
