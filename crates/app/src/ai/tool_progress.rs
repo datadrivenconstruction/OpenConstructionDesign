@@ -194,6 +194,10 @@ pub fn end_as(slot: &Slot, refused: bool) {
     if let Ok(mut t) = slot.times.lock() {
         if let Some((tool, args, t0)) = t.running.take() {
             let took = t0.elapsed();
+            if tool == "connect_members" {
+                let line = format!("PROBE connect_members {} ms, refused {refused}\n", took.as_millis());
+                let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
+            }
             let e = t.tools.entry(tool).or_default();
             e.calls += 1;
             e.total += took;
