@@ -129,8 +129,8 @@ pub const POST_LIVE: u32 = 8;
 /// Flag in `FrameUniforms::post[0]`: no painted ground, what lies below the grade is seen.
 pub const POST_NO_GROUND: u32 = 16;
 /// `FrameUniforms::view[2]` before `prepare`: what ground was asked for.
-const GROUND_OFF: f32 = 1.0;
-const GROUND_AT: f32 = 2.0;
+const GROUND_OFF: f32 = -1.0;
+const GROUND_AT: f32 = -2.0;
 /// Bloom levels of a moving frame; a still frame builds the whole chain.
 const LIVE_BLOOM_LEVELS: usize = 4;
 
@@ -2367,9 +2367,9 @@ impl Renderer {
         // a section box or an eye below it keeps the plane under the whole model
         let site = !u.is_cut() && u.eye[2] > self.grade;
         let auto = if site { self.grade } else { self.bounds.map_or(0.0, |b| b.min.z.min(0.0)) };
-        let (asked, height) = (u.view[2], u.view[3]);
-        let painted = asked != GROUND_OFF;
-        let ground = if asked == GROUND_AT { height } else { auto } - 0.012;
+        let (wanted, height) = (u.view[2], u.view[3]);
+        let painted = wanted != GROUND_OFF;
+        let ground = if wanted == GROUND_AT { height } else { auto } - 0.012;
         let sel_new = self.sel.sync(device, queue);
         let anim_new = self.anim.sync(device, queue);
         if sel_new || anim_new {
