@@ -952,14 +952,14 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads, pil
                         out.bars.push(Bars { host: ("beam", *id), mm: 12, layout: long(LongPos::Sides, 2) });
                     }
                     let shear = spans.iter().map(|s| s.v * f).fold(0.0, f64::max);
-                    let links = match size::stirrups(shear, eff) {
+                    let links = match size::stirrups(shear, u.b, eff) {
                         Some((tie, sp)) => {
                             let ends = sp.min((eff / 2.0).min(0.15));
                             out.bars.push(Bars { host: ("beam", *id), mm: tie, layout: ties(l / 4.0, ends, sp.min((0.75 * eff).min(0.25))) });
                             format!("stirrups D{tie} at {:.0} mm", ends * 1e3)
                         }
                         None => {
-                            rep.notes.insert(0, format!("beam:{id} gets no stirrups: {shear:.0} kN of shear is more than D12 at 75 mm carries: make it deeper or wider"));
+                            rep.notes.insert(0, format!("beam:{id} gets no stirrups: {shear:.0} kN of shear is more than its concrete or D12 at 75 mm can take, the section is too small: make it deeper or wider"));
                             "no stirrups".to_string()
                         }
                     };
@@ -1134,13 +1134,14 @@ fn foundation_bars(
         let edge = (0..s.ring.len()).map(|k| (s.ring[k], s.ring[(k + 1) % s.ring.len()])).map(|(a, b)| (b.0 - a.0, b.1 - a.1));
         let axis = edge.max_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1))).unwrap_or((1.0, 0.0));
         let at: Vec<(f64, f64)> = cols.iter().map(|u| (u.pts[0].0, u.pts[0].1)).collect();
-        let Some((r, span)) = size::raft_bay(&at, axis) else {
+        let Some((r, span, narrow)) = size::raft_bay(&at, axis) else {
             rep.notes.insert(0, format!("raft:{id} gets no bars: its columns do not form a grid of two rows both ways, so no bay can be read: an engineer must calculate it"));
             continue;
         };
         let heaviest = cols.iter().map(|u| u.design()).fold(0.0, f64::max) * f;
         let q = under.iter().map(|u| u.total()).sum::<f64>() * f / a.max(0.1);
-        let moment = size::raft_moment(heaviest, r, q, span);
+        let over = size::raft_overhang(&s.ring, &at, axis);
+        let moment = size::raft_moment(heaviest, r, q, span, over, narrow);
         let d = s.thickness - 0.07;
         let need = size::steel_for(moment, d).max(0.0015 * s.thickness);
         if need > size::most_mesh() {
@@ -1154,7 +1155,7 @@ fn foundation_bars(
         let (mm, sp) = size::mesh(need);
         let by_wall = if under.iter().any(|u| u.kind == Kind::Wall) { " Walls stand on it: their line load is not calculated." } else { "" };
         rep.notes.insert(0, format!(
-            "raft:{id} mesh: an estimate for even soil pressure, M = {moment:.0} kNm/m, the larger of P r / 5 and q L2 / 6 (P = {heaviest:.0} kN, heaviest column; r = {r:.2}; q = {q:.0} kN/m2; L = {span:.1} m), the same both ways, so one way may be clearly more than needed.{by_wall}"
+            "raft:{id} mesh: an estimate for even soil pressure, M = {moment:.0} kNm/m, the largest of P r / 5, q L2 / 6 and the overhang's cantilever (P = {heaviest:.0} kN, heaviest column; r = {r:.2}; q = {q:.0} kN/m2; L = {span:.1} m, overhang {over:.1} m), the same both ways, so one way may be clearly more than needed.{by_wall}"
         ));
         let mm = mm.max(12);
         out.bars.push(Bars { host: ("raft", id), mm, layout: area(Faces::Both, sp) });
@@ -1281,7 +1282,7 @@ pub(super) fn given_wind(auto: &Auto) -> Option<f64> {
 
 /// What the sizing of members, footings and their bars does not cover, said with the result
 /// (the card's `ai.assumed.limits`).
-pub(super) const LIMITS: &str = "Covered: continuity of concrete beams, cantilevers, point loads, stirrups for the shear, raft bars from bays and loads. Not covered: strongly unequal spans, the peak over a column, punching, bending of columns by unequal spans or the frame, a slab continuous over beams, uplift, soft or uneven ground, walls on a raft. An engineer has to check.";
+pub(super) const LIMITS: &str = "Covered: continuity of concrete beams, cantilevers, point loads, stirrups for the shear, raft bars from bays and loads. Not covered: strongly unequal spans, the peak over a column, punching, bending of columns by unequal spans or the frame, a slab continuous over beams, uplift, soft or uneven ground, walls on a raft. An engineer has to check. Also not checked: one-way shear of footings, deflection of slabs, own weight of beams that were made larger.";
 
 pub(super) fn limited(auto: &Auto) -> bool {
     matches!(auto, Auto::Size { .. } | Auto::Found { .. } | Auto::Rebar { .. })
@@ -1585,9 +1586,9 @@ mod tests {
         };
         m.add_beam(&spec).unwrap();
         // own 2 x 0.5 x 25 = 25 kN/m, V = 1.4 x 25 x 8 / 2 = 140 kN, d = 0.44 m:
-        // D8 carries it at 17.3 / 140 = 0.123 m, so 100 mm, not the 150 mm it had
+        // and 0.09 % of the 2 m web is 1800 mm2/m: D10 at 75, not D8 at 150
         let (_, rep) = reinforce(&m, &["beams".to_string()], None, &Loads::default(), None).unwrap();
-        assert!(rep.lines.iter().any(|l| l.contains("stirrups D8 at 100 mm")), "{:?}", rep.lines);
+        assert!(rep.lines.iter().any(|l| l.contains("stirrups D10 at 75 mm")), "{:?}", rep.lines);
     }
 
     #[test]

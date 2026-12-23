@@ -4,5 +4,5 @@
  "ai.assumed.live": "nyttelast {v} kN/m²",
  "ai.assumed.roof": "tag {v} kN/m²",
  "ai.assumed.prelim": "Uden vind-, jordskælvs- og kranlast. Foreløbigt, en ingeniør skal kontrollere det.",
- "ai.assumed.limits": "Dækket: betonbjælkers kontinuitet, udkragninger, punktlaster, bøjler til forskydning, pladefundamentets armering efter fag og laster. Ikke dækket: stærkt uens fag, spidsmomentet over en søjle, gennemlokning, bøjning af søjler fra uens fag eller rammen, plade gennemgående over bjælker, opadrettede reaktioner, blød eller uensartet jord, vægge på pladefundamentet. En ingeniør skal kontrollere."
+ "ai.assumed.limits": "Dækket: betonbjælkers kontinuitet, udkragninger, punktlaster, bøjler til forskydning, pladefundamentets armering efter fag og laster. Ikke dækket: stærkt uens fag, spidsmomentet over en søjle, gennemlokning, bøjning af søjler fra uens fag eller rammen, plade gennemgående over bjælker, opadrettede reaktioner, blød eller uensartet jord, vægge på pladefundamentet. En ingeniør skal kontrollere. Heller ikke kontrolleret: fundamenters forskydning i én retning, pladers nedbøjning, egenvægten af forstørrede bjælker."
 }

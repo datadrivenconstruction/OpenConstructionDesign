@@ -365,7 +365,7 @@ pub(super) fn mesh(area: f64) -> (i64, f64) {
 /// The column grid under a raft along `axis`: the longest span over the narrowest bay across it
 /// (the larger of both directions, at least 1) and the longest span. `None` when the columns do
 /// not form a full grid of two rows both ways: no bay can be read then.
-pub(super) fn raft_bay(cols: &[(f64, f64)], axis: (f64, f64)) -> Option<(f64, f64)> {
+pub(super) fn raft_bay(cols: &[(f64, f64)], axis: (f64, f64)) -> Option<(f64, f64, f64)> {
     const SAME: f64 = 0.3;
     let n = axis.0.hypot(axis.1).max(1e-9);
     let u = (axis.0 / n, axis.1 / n);
@@ -385,14 +385,29 @@ pub(super) fn raft_bay(cols: &[(f64, f64)], axis: (f64, f64)) -> Option<(f64, f6
     }
     let ends = |v: &[f64]| v.windows(2).map(|w| w[1] - w[0]).fold((f64::MAX, 0.0f64), |a, g| (a.0.min(g), a.1.max(g)));
     let ((ax, bx), (ay, by)) = (ends(&xs), ends(&ys));
-    Some(((bx / ay).max(by / ax).max(1.0), bx.max(by)))
+    Some(((bx / ay).max(by / ax).max(1.0), bx.max(by), ax.min(ay)))
 }
 
 /// The moment per metre of a raft mesh: from the factored load `p` of the heaviest column and
-/// the bay ratio `r`, and never under q L2 / 6 of the mean pressure `q` over the longest span `l`,
-/// which a raft of one or two bays needs.
-pub(super) fn raft_moment(p: f64, r: f64, q: f64, l: f64) -> f64 {
-    (p * r / 5.0).max(q * l * l / 6.0)
+/// the bay ratio `r`, never under q L2 / 6 of the mean pressure `q` over the longest span `l`,
+/// which a raft of one or two bays needs, nor under the cantilever of the overhang `c`: the column
+/// strip, half the `narrow` spacing wide, takes 3/4 of it from a width of half that spacing and `c`.
+pub(super) fn raft_moment(p: f64, r: f64, q: f64, l: f64, c: f64, narrow: f64) -> f64 {
+    let strip = 1.5 * (0.5 + c / narrow.max(0.1)).max(1.0);
+    (p * r / 5.0).max(q * l * l / 6.0).max(strip * q * c * c / 2.0)
+}
+
+/// How far the raft outline reaches beyond the outer columns, the most in either direction of `axis`.
+pub(super) fn raft_overhang(ring: &[(f64, f64)], cols: &[(f64, f64)], axis: (f64, f64)) -> f64 {
+    let n = axis.0.hypot(axis.1).max(1e-9);
+    let u = (axis.0 / n, axis.1 / n);
+    let ends = |v: &[(f64, f64)], d: (f64, f64)| {
+        v.iter().map(|p| p.0 * d.0 + p.1 * d.1).fold((f64::MAX, f64::MIN), |a, x| (a.0.min(x), a.1.max(x)))
+    };
+    [u, (-u.1, u.0)].into_iter().fold(0.0, |most, d| {
+        let (ring, cols) = (ends(ring, d), ends(cols, d));
+        most.max(cols.0 - ring.0).max(ring.1 - cols.1)
+    })
 }
 
 /// The most steel one mesh holds, m2 per metre.
@@ -400,11 +415,18 @@ pub(super) fn most_mesh() -> f64 {
     bar_area(25) / 0.1
 }
 
-/// Two-leg stirrups for a factored shear `v` (kN) at effective depth `d`, by a 45 degree truss:
-/// the diameter and the widest spacing that carries it. `None` when D12 at 75 mm does not.
-pub(super) fn stirrups(v: f64, d: f64) -> Option<(i64, f64)> {
+/// Two-leg stirrups for a factored shear `v` (kN) in a web `b` wide at effective depth `d`, by a
+/// 45 degree truss: the diameter and the widest spacing that carries it. `None` when the concrete
+/// strut of the section is over its limit, or D12 at 75 mm does not carry it.
+pub(super) fn stirrups(v: f64, b: f64, d: f64) -> Option<(i64, f64)> {
+    // the sizing's depth is h - 0.05, a centimetre more than the one used here
+    if v > TAU_C * b * (d + 0.01) {
+        return None;
+    }
     [8, 10, 12].into_iter().find_map(|mm| {
         let s = 2.0 * bar_area(mm) * 0.9 * d * FYD / v.max(1.0);
+        // and never under 0.09 % of the web
+        let s = s.min(2.0 * bar_area(mm) / (0.0009 * b));
         let s = (s / 0.025 + 1e-9).floor() * 0.025;
         (s >= 0.075 - 1e-9).then_some((mm, s))
     })
@@ -432,8 +454,8 @@ mod tests {
             // two rows 20 m apart, columns at 6 m: r = 3.33, 1000 under 1666.7
             (&[0.0, 6.0, 12.0], &[0.0, 20.0], 1500.0, 25.0 * 400.0 / 6.0),
         ] {
-            let (r, l) = raft_bay(&grid(xs, ys), (1.0, 0.0)).unwrap();
-            assert!((raft_moment(p, r, 25.0, l) - want).abs() < 1e-6, "{r} {l}");
+            let (r, l, n) = raft_bay(&grid(xs, ys), (1.0, 0.0)).unwrap();
+            assert!((raft_moment(p, r, 25.0, l, 0.0, n) - want).abs() < 1e-6, "{r} {l}");
         }
         // a single row, two columns, an L of three: no bay
         for bad in [&[(0.0, 0.0), (6.0, 0.0), (12.0, 0.0)][..], &[(0.0, 0.0), (6.0, 6.0)], &[(0.0, 0.0), (4.0, 0.0), (0.0, 8.0)]] {
@@ -444,10 +466,27 @@ mod tests {
     #[test]
     fn stirrups_carry_the_shear() {
         // Asw fyd 0.9 d / V with d = 0.44 m: D8 at 150 carries 115 kN only
-        assert_eq!(stirrups(100.0, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((8, 150.0)));
-        assert_eq!(stirrups(200.0, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((8, 75.0)));
-        assert_eq!(stirrups(400.0, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((12, 75.0)));
-        assert!(stirrups(1000.0, 0.44).is_none());
+        assert_eq!(stirrups(100.0, 0.5, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((8, 150.0)));
+        assert_eq!(stirrups(200.0, 0.5, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((8, 75.0)));
+        assert_eq!(stirrups(400.0, 0.5, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((12, 75.0)));
+        assert!(stirrups(1000.0, 0.5, 0.44).is_none());
+        // a 300 mm web: 3 MPa x 0.3 x 0.45 = 405 kN is all its concrete takes
+        assert!(stirrups(410.0, 0.3, 0.44).is_none());
+        assert!(stirrups(400.0, 0.3, 0.44).is_some());
+        // a 2 m web with little shear: 0.09 % is 1800 mm2/m, D8 would stand at 56 mm, D10 at 87
+        assert_eq!(stirrups(50.0, 2.0, 0.44).map(|x| (x.0, (x.1 * 1e3).round())), Some((10, 75.0)));
+    }
+
+    #[test]
+    fn a_raft_overhang_is_a_cantilever() {
+        let cols = [(0.0, 0.0), (4.0, 0.0), (0.0, 4.0), (4.0, 4.0)];
+        let ring = [(-1.0, -0.5), (10.0, -0.5), (10.0, 4.5), (-1.0, 4.5)];
+        assert!((raft_overhang(&ring, &cols, (1.0, 0.0)) - 6.0).abs() < 1e-9);
+        // q = 25, c = 6 m: q c2 / 2 = 450 kNm/m; strip factor 1.5 x (0.5 + 6 / 4) = 3, so 1350,
+        // against q L2 / 6 = 67 and P r / 5 = 45
+        assert!((raft_moment(225.0, 1.0, 25.0, 4.0, 6.0, 4.0) - 1350.0).abs() < 1e-6);
+        // c = 1 m: 1.5 x 12.5 = 18.75, under q L2 / 6 = 66.7
+        assert!((raft_moment(225.0, 1.0, 25.0, 4.0, 1.0, 4.0) - 25.0 * 16.0 / 6.0).abs() < 1e-6);
     }
 
     const I: MemberShape = MemberShape::Rect { b: 0.2, h: 0.3 };

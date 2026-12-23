@@ -4,5 +4,5 @@
  "ai.assumed.live": "hoạt tải {v} kN/m²",
  "ai.assumed.roof": "mái {v} kN/m²",
  "ai.assumed.prelim": "Không có tải gió, động đất hay cầu trục. Sơ bộ, kỹ sư cần kiểm tra.",
- "ai.assumed.limits": "Đã xét: tính liên tục của dầm bê tông, công xôn, tải tập trung, cốt đai chịu cắt, cốt thép móng bè theo nhịp và tải. Chưa xét: nhịp chênh lệch lớn, đỉnh mô men trên cột, chọc thủng, uốn cột do nhịp không đều hoặc khung, sàn liên tục trên dầm, nhổ lên, đất yếu hoặc không đồng nhất, tường trên móng bè. Cần kỹ sư kiểm tra."
+ "ai.assumed.limits": "Đã xét: tính liên tục của dầm bê tông, công xôn, tải tập trung, cốt đai chịu cắt, cốt thép móng bè theo nhịp và tải. Chưa xét: nhịp chênh lệch lớn, đỉnh mô men trên cột, chọc thủng, uốn cột do nhịp không đều hoặc khung, sàn liên tục trên dầm, nhổ lên, đất yếu hoặc không đồng nhất, tường trên móng bè. Cần kỹ sư kiểm tra. Cũng chưa kiểm tra: cắt một phương của móng, độ võng sàn, trọng lượng bản thân của dầm đã tăng tiết diện."
 }

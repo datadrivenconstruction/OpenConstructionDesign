@@ -4,5 +4,5 @@
  "ai.assumed.live": "beban hidup {v} kN/m²",
  "ai.assumed.roof": "atap {v} kN/m²",
  "ai.assumed.prelim": "Tanpa beban angin, gempa, atau derek. Awal, insinyur harus memeriksanya.",
- "ai.assumed.limits": "Tercakup: kemenerusan balok beton, kantilever, beban terpusat, sengkang geser, tulangan pelat fondasi menurut bentang dan beban. Tidak tercakup: bentang sangat tidak sama, puncak momen di atas kolom, geser pons, lentur kolom akibat bentang tidak sama atau portal, pelat menerus di atas balok, angkat, tanah lunak atau tidak seragam, dinding di atas pelat fondasi. Harus diperiksa insinyur."
+ "ai.assumed.limits": "Tercakup: kemenerusan balok beton, kantilever, beban terpusat, sengkang geser, tulangan pelat fondasi menurut bentang dan beban. Tidak tercakup: bentang sangat tidak sama, puncak momen di atas kolom, geser pons, lentur kolom akibat bentang tidak sama atau portal, pelat menerus di atas balok, angkat, tanah lunak atau tidak seragam, dinding di atas pelat fondasi. Harus diperiksa insinyur. Juga tidak diperiksa: geser satu arah fondasi, lendutan pelat, berat sendiri balok yang diperbesar."
 }
