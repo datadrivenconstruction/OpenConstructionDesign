@@ -355,8 +355,14 @@ impl Index {
     /// Before a step that recomputes, while the figures are old. Sealed: an earlier step of
     /// this transaction already replaced them.
     pub(crate) fn remember(&mut self, db: &Connection) -> Result<(), Error> {
-        self.was = (self.stale && !is_sealed(db)?).then(|| crate::old_figures::tables(db)).transpose()?;
+        self.was = (self.replaces_old() && !is_sealed(db)?).then(|| crate::old_figures::tables(db)).transpose()?;
         Ok(())
+    }
+
+    /// The next step recomputes old figures as a whole. Not while they are being checked and the
+    /// step stays partial: it takes no snapshot of the tables on the thread of the window.
+    fn replaces_old(&self) -> bool {
+        self.stale && !(self.checking && self.head.is_some())
     }
 
     /// `inv` of the step about to be logged, with what brings the old figures back.
@@ -479,7 +485,7 @@ pub(crate) fn logged(
     idx.owed = false;
     let covered = idx.mark.take();
     // unsealed: not yet replaced by an earlier step of this transaction
-    let before = (idx.stale && !is_sealed(db)?).then(|| crate::old_figures::before(db)).transpose()?;
+    let before = (idx.replaces_old() && !is_sealed(db)?).then(|| crate::old_figures::before(db)).transpose()?;
     let since = idx.head.take().filter(|_| !force_full());
     let inv = match since {
         None => {
@@ -1203,7 +1209,7 @@ impl crate::Model {
     /// operation recomputes its own neighbourhood and not the whole model. A model with other
     /// changes or with tables of unknown origin is left to a full recompute.
     pub(crate) fn cold_index(&mut self) -> Result<(), Error> {
-        if self.regen.head.is_some() || !(self.regen.trusted || self.regen.checking && !self.regen.stale) {
+        if self.regen.head.is_some() || !(self.regen.trusted || self.regen.checking) {
             return Ok(());
         }
         let Some(opened) = self.regen.opened else { return Ok(()) };
