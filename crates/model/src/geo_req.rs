@@ -87,6 +87,9 @@ pub struct GeoMeta {
     pub void: bool,
     /// Semantic IFC class; only a solid takes one (a mass lowering is then refused).
     pub ifc: Option<crate::SolidIfc>,
+    /// Rigid placement of the whole form: points, sections and heights are then in this frame,
+    /// and its origin height is above the level.
+    pub frame: Option<Frame>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -402,6 +405,10 @@ fn solid_plan(
     what: &str,
 ) -> Result<GeoPlan, Error> {
     gsolid::validate(&form).map_err(|e| Error::Degenerate(format!("{what}: {e}")))?;
+    let frame = match &meta.frame {
+        Some(p) => Frame { o: p.at(frame.o), x: p.dir(frame.x), y: p.dir(frame.y), z: p.dir(frame.z) },
+        None => frame,
+    };
     let spec = SolidSpec {
         level,
         name: meta.name.clone(),
@@ -429,15 +436,32 @@ fn mass_plan(
         ));
     }
     elevation(db, level)?;
+    let mut form = crate::Form::Blend {
+        sections,
+        ids: vec![],
+    };
+    if let Some(f) = &meta.frame {
+        let t = |v: V3| (v.x, v.y, v.z);
+        let level_turn = f.x.z.abs() < 1e-9 && f.y.z.abs() < 1e-9 && f.x.x * f.y.y - f.x.y * f.y.x > 0.0;
+        match &mut form {
+            // a yaw and a move stay plain sections, which earlier releases read
+            crate::Form::Blend { sections, .. } if level_turn => {
+                for (ring, z) in sections.iter_mut() {
+                    for p in ring.iter_mut() {
+                        *p = (f.o.x + p.0 * f.x.x + p.1 * f.y.x, f.o.y + p.0 * f.x.y + p.1 * f.y.y);
+                    }
+                    *z += f.o.z;
+                }
+            }
+            _ => form = crate::Form::Placed { base: Box::new(form), o: t(f.o), x: t(f.x), y: t(f.y) },
+        }
+    }
     let spec = MassSpec {
         level,
         name: meta.name.clone(),
         void: meta.void,
         inplace: true,
-        form: crate::Form::Blend {
-            sections,
-            ids: vec![],
-        },
+        form,
     };
     spec.form
         .eval()
@@ -453,6 +477,9 @@ fn plan_sweep(db: &Connection, r: &SweepReq) -> Result<GeoPlan, Error> {
         return invalid("sweep: end scale must be in (0, 100]");
     }
     let profile = section_of(&r.profile)?;
+    if r.meta.frame.is_some() && !matches!(r.path, PathReq::Points { .. } | PathReq::Curve { .. }) {
+        return invalid("sweep: a path taken from an element cannot be turned");
+    }
     let p = resolve(db, &r.path, r.meta.level)?;
     let (twisted, scaled) = (r.twist.abs() > 1e-12, (r.scale - 1.0).abs() > 1e-12);
     if (twisted || scaled) && !profile.holes.is_empty() {

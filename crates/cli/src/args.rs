@@ -161,6 +161,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     let mut kv: Vec<(String, String)> = vec![];
     let mut params = vec![];
     let (mut levels, mut fresh) = (None, false);
+    let (mut update, mut append, mut keep_done) = (false, false, false);
     let mut fail_on = crate::check::FailOn::Error;
     let mut after = 0i64;
     let mut it = argv.iter();
@@ -199,6 +200,9 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             }
             "--verify" => verify = true,
             "--new" => fresh = true,
+            "--update" => update = true,
+            "--append" => append = true,
+            "--keep-done" => keep_done = true,
             "--levels" => {
                 let v = it.next().ok_or("--levels needs a number")?.to_string_lossy().into_owned();
                 let n = v.parse::<u32>().ok().filter(|n| (1..=crate::new::MAX_LEVELS).contains(n));
@@ -318,24 +322,34 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             }
         }
         "run" => {
-            let (project, script) = match (&pos[1..], fresh) {
-                ([project, script], false) => (Some(PathBuf::from(project)), PathBuf::from(script)),
-                ([script], true) => (None, PathBuf::from(script)),
-                ([_, _], true) => return Err("run --new: give only the script, the project is made fresh".into()),
-                _ => return Err("run: expected <project> <script.lua>, or --new <script.lua>".into()),
+            let (project, scripts) = match &pos[1..] {
+                [scripts @ ..] if fresh && !scripts.is_empty() => (None, scripts),
+                [project, scripts @ ..] if !fresh && !scripts.is_empty() => (Some(PathBuf::from(project)), scripts),
+                _ => return Err("run: expected <project> <script.lua>..., or --new <script.lua>...".into()),
             };
+            let scripts: Vec<PathBuf> = scripts.iter().map(PathBuf::from).collect();
+            if fresh && scripts.iter().any(|p| matches!(crate::load::ext_of(p).as_str(), "ddc" | "ifc" | "ifczip" | "rvt")) {
+                return Err("run --new: give only scripts, the project is made fresh".into());
+            }
+            let mut names = std::collections::BTreeSet::new();
+            if let Some(p) = scripts.iter().find(|p| !names.insert(crate::run::recipe_name(p))) {
+                return Err(format!("run: two scripts share the file name of {}: rename one", p.display()));
+            }
             if levels.is_some() && project.is_some() {
                 return Err("run: --levels is only for --new".into());
             }
             Cmd::Run(crate::run::RunArgs {
                 project,
-                script,
+                scripts,
                 out: (out.ok_or("run: --out <new file> is required")?),
                 params,
                 level,
                 allow_many,
                 levels: levels.unwrap_or(1),
                 force,
+                update,
+                append,
+                keep_done,
             })
         }
         "gen" => {

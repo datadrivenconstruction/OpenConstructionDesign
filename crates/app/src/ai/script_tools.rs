@@ -375,8 +375,11 @@ fn merged(old: &J, new: &J) -> Result<J, String> {
 fn cat_of(tbl: &str) -> Result<Cat, String> {
     match tbl {
         "solid" => Ok(Cat::Solid),
+        "beam" => Ok(Cat::Beam),
+        "brace" => Ok(Cat::Brace),
         "mass" => Ok(Cat::Mass),
         "gridshell" => Ok(Cat::Gridshell),
+        "toposolid" => Ok(Cat::Topography),
         t => Err(format!(
             "recipe links a {t} row; only solids, masses and grid structures rerun"
         )),
@@ -390,6 +393,7 @@ pub fn rerun_item(
     id: i64,
     params: &J,
     overwrite_edited: bool,
+    script: Option<&str>,
 ) -> Result<(ScriptItem, ddc_script::RerunPlan, ScriptRun), String> {
     let rec = ed
         .model
@@ -413,7 +417,8 @@ pub fn rerun_item(
             &old.hash[..old.hash.len().min(12)]
         ));
     }
-    let new = run_at(ed, level, &rec.script, &new_params, true)?;
+    let script = script.map_or_else(|| rec.script.clone(), str::to_string);
+    let new = run_at(ed, level, &script, &new_params, true)?;
     let links = ed
         .model
         .recipe_parts(id)
@@ -452,7 +457,7 @@ pub fn rerun_item(
         recipe: Some(id),
         gone: plan.deleted.clone(),
         name: rec.name,
-        script: rec.script,
+        script,
         params_json: new_params.to_string(),
         hash: new.hash.clone(),
         slots,
@@ -465,7 +470,7 @@ pub fn rerun_item(
 pub fn rerun_recipe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let id = a["recipe"].as_i64().ok_or("recipe must be a recipe id")?;
     let overwrite = a["overwrite_edited"].as_bool().unwrap_or(false);
-    let (item, plan, new) = rerun_item(&c.ed, id, &a["params"], overwrite)?;
+    let (item, plan, new) = rerun_item(&c.ed, id, &a["params"], overwrite, a["script"].as_str())?;
     let mut o = Out::new(c.max_chars);
     let held = json!({
         "edited": keys_out(&plan.held_edited),
@@ -543,13 +548,14 @@ pub fn parts_of(
     created
         .iter()
         .filter_map(|(slot, r)| match r {
-            // beam and brace rows are not recipe-linked tables: a rerun cannot rebuild them
-            Ref::Id { cat: Cat::Beam | Cat::Brace, .. } => None,
             Ref::Id { cat, id } => Some(ddc_model::RecipePart {
                 key: keys.get(slot)?.to_string(),
                 tbl: match cat {
                     Cat::Mass => "mass",
+                    Cat::Beam => "beam",
+                    Cat::Brace => "brace",
                     Cat::Gridshell => "gridshell",
+                    Cat::Topography => "toposolid",
                     _ => "solid",
                 }
                 .to_string(),

@@ -28,6 +28,15 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - A door or sliding part with a joint can be moved to look at it: a slider with limits and a typed value in the family editor and in Properties, a handle in 3D, and Play. It is a preview, with contacts from the last path check marked, until "Set as position" saves it on that one part. While shown moved, the part is drawn over the model: what stands in front of it does not hide it.
 
+### Scripts
+
+- A script can turn any body in any direction, and a turned extrusion can cut: a window in a wall no longer has to be drawn upright.
+- Revolved, swept and lofted bodies can cut and be cut, in any direction. A cut that would remove nothing is refused.
+- Running an earlier script again can give a different body than before. Tilting a sweep along straight segments now turns its cross-section with it, and turning a sweep that has a leg straight up or down now turns the cross-section too (before, the section stayed facing the x direction).
+- A revolve whose axis leaves the plane of its profile by up to 0.2 mm is accepted and the profile is laid through the axis; before it was refused.
+- Saved projects do not change when they are opened: bodies are stored as built, scripts are not run again.
+- A project holding a tilted loft of three or more sections, a tilted twisted upright sweep, a cut made with a revolved, swept or holed body, or a revolved or swept mass form, cannot be opened by 2.1 and older; all other projects still can.
+
 ## 2.1.1
 
 ### Structure

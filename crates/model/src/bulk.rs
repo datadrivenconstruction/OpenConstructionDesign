@@ -699,6 +699,7 @@ impl Model {
                     Edit::DeleteBeam(id) => {
                         inv = snap(db, inv, &mut seen, "beam", "id", *id)?;
                         changed(db.execute("DELETE FROM beam WHERE id=?1", [id])?, "beam", *id)?;
+                        inv = crate::recipe::unlink(db, "beam", *id, inv)?;
                     }
                     Edit::Roof { id, offset, overhang, fascia } => {
                         if ![*offset, *overhang, *fascia].iter().all(|v| v.is_finite())

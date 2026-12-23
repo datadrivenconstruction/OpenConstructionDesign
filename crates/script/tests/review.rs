@@ -46,22 +46,21 @@ fn boolean_turns_the_part_into_a_mass_and_keeps_the_tool() {
 }
 
 #[test]
-fn boolean_refuses_what_the_model_would_refuse_with_the_line() {
-    let e = run(
+fn a_sweep_part_and_a_sweep_tool_are_booleans_too() {
+    for src in [
         "local p = profile.rect(0.1, 0.1)\n\
          local a = part('a', sweep({vec3(0,0,0), vec3(0,0,2)}, p))\n\
          boolean('cut', a, extrude(p, vec3(0,0,0.5), vec3(0,0,1)))",
-    )
-    .unwrap_err();
-    assert_eq!((e.kind, e.line), (ErrorKind::Runtime, 3), "{e}");
-    assert!(e.message.starts_with("boolean:") && e.message.contains("extrusion"), "{e}");
-    let e = run(
         "local p = profile.rect(0.1, 0.1)\n\
          local a = part('a', extrude(p, vec3(0,0,0), vec3(0,0,2)))\n\
          boolean('cut', a, sweep({vec3(0,0,0), vec3(0,0,1)}, p))",
-    )
-    .unwrap_err();
-    assert!(e.message.contains("second argument must be an extrusion"), "{e}");
+    ] {
+        let r = run(src).unwrap();
+        let o: Vec<&Op> = r.env.ops().collect();
+        assert!(matches!(o.last(), Some(Op::Geometry(GeoOp::Boolean { .. }))), "{o:?}");
+        assert!(o.iter().any(|o| matches!(o, Op::Geometry(GeoOp::Mass { .. }))), "{o:?}");
+        assert!(r.env.check().is_empty());
+    }
 }
 
 #[test]

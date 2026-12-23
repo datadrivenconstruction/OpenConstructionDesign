@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS solid_comp(solid INTEGER PRIMARY KEY, comp INTEGER NO
 ";
 
 /// Tables a recipe may create rows in.
-pub const PART_TABLES: [&str; 3] = ["solid", "mass", "gridshell"];
+pub const PART_TABLES: [&str; 6] = ["solid", "mass", "gridshell", "beam", "brace", "toposolid"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
@@ -209,6 +209,24 @@ pub(crate) fn fingerprint(db: &Connection, tbl: &str, el: i64) -> Result<Option<
             put_value(&mut h, &r.get::<_, Value>(1)?);
         }
     }
+    // a terrain is edited through its points, patches and pads
+    if tbl == "toposolid" {
+        for sql in [
+            "SELECT x, y, z FROM topo_point WHERE topo=?1 ORDER BY idx",
+            "SELECT name, material, ring FROM topo_region WHERE topo=?1 ORDER BY id",
+            "SELECT name, elevation, slope, thickness, material, outline FROM topo_pad WHERE topo=?1 ORDER BY id",
+        ] {
+            h.update([0x1e]);
+            let mut st = db.prepare_cached(sql)?;
+            let n = st.column_count();
+            let mut rows = st.query([el])?;
+            while let Some(r) = rows.next()? {
+                for i in 0..n {
+                    put_value(&mut h, &r.get::<_, Value>(i)?);
+                }
+            }
+        }
+    }
     Ok(Some(
         h.finalize()[..16].iter().map(|b| format!("{b:02x}")).collect(),
     ))
@@ -344,6 +362,10 @@ impl Model {
         }
         let mut out = vec![];
         for t in PART_TABLES {
+            // beam and brace tables appear with their first row
+            if !table_exists(&self.db, t)? {
+                continue;
+            }
             let mut st = self.db.prepare_cached(&format!(
                 "SELECT p.key, p.el FROM recipe_part p JOIN {t} e ON e.id=p.el \
                  WHERE p.recipe=?1 AND p.tbl='{t}' AND p.gone=0"
@@ -385,7 +407,48 @@ impl Model {
             .prepare_cached("SELECT key FROM recipe_part WHERE recipe=?1 AND gone=1 ORDER BY key")?
             .query_map([id], |r| r.get(0))?
             .collect::<rusqlite::Result<_>>()?;
+        // beams and braces leave no tombstone when deleted: their missing row says it
+        for t in ["beam", "brace"] {
+            if !table_exists(&self.db, t)? {
+                continue;
+            }
+            let lost: Vec<String> = self
+                .db
+                .prepare_cached(&format!(
+                    "SELECT key FROM recipe_part WHERE recipe=?1 AND tbl='{t}' AND gone=0 \
+                     AND el NOT IN (SELECT id FROM {t})"
+                ))?
+                .query_map([id], |r| r.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            held.removed.extend(lost);
+        }
+        held.removed.sort();
         Ok(held)
+    }
+
+    /// Replaces the stored script of a recipe, one undo step (or part of the enclosing one).
+    pub fn recipe_set_script(&mut self, id: i64, script: &str) -> Result<(), Error> {
+        if self.recipe(id)?.is_none() {
+            return Err(Error::Invalid(format!("no recipe {id}")));
+        }
+        self.op("recipe_script", |db| {
+            let inv = Inv::default().restore(db, "recipe", "id", id)?;
+            db.execute("UPDATE recipe SET script=?2 WHERE id=?1", params![id, script])?;
+            Ok(((), id, inv))
+        })
+    }
+
+    /// Component rows that came with the role tags of a recipe's solids.
+    pub fn recipe_role_comps(&self, id: i64) -> Result<Vec<i64>, Error> {
+        if !has_table(&self.db)? || !table_exists(&self.db, "solid_comp")? {
+            return Ok(vec![]);
+        }
+        let mut st = self.db.prepare_cached(
+            "SELECT c.comp FROM solid_comp c JOIN recipe_part p ON p.el=c.solid \
+             WHERE p.recipe=?1 AND p.tbl='solid' AND p.gone=0",
+        )?;
+        let rows = st.query_map([id], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
     /// The element key of a part: instance key of its recipe, [`PART_KEY_SEP`], part key.

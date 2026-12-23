@@ -226,6 +226,174 @@ fn ring_cap(m: &mut Mb, pts: &[V2], ring: &[u32], hole_pts: &[V2], hole: &[u32],
     }
 }
 
+/// An extrusion along z from `z[0]` to `z[1]` with the edges `ru` takes rounded or cut: side
+/// edges on the outline as in `edges(..)`, end edges as a loft of one section. Outlines run
+/// counter-clockwise, `hole` empty when there is none; `smooth` marks a ring without corners.
+/// Gives closed triangles and the share of the size that fits (1: all of it); `None` when the
+/// rule takes no edge of this body.
+#[allow(clippy::type_complexity)]
+pub(crate) fn edged_prism(
+    outer: &[V2],
+    hole: &[V2],
+    smooth: [bool; 2],
+    z: [f64; 2],
+    ru: &Rule,
+    seg: usize,
+) -> Result<Option<(Vec<V3>, Vec<[u32; 3]>, f64)>, String> {
+    let side = ru.sides(Some(Axis::Z), z[1] - z[0]);
+    let corner = |p: &[V2], round: bool| {
+        if side && !round && !p.is_empty() {
+            edges::corners(p, ru.chamfer, ru.a, ru.b, seg, &|_| true)
+        } else {
+            edges::Rounded::plain(p)
+        }
+    };
+    let (o, h) = (corner(outer, smooth[0]), corner(hole, smooth[1]));
+    let cut = |r: &edges::Rounded, src: &[V2]| r.pts.len() != src.len();
+    let sides_cut = cut(&o, outer) || cut(&h, hole);
+    let on = [ru.bottom, ru.top].map(|e| e && ru.along != Some(Axis::Z));
+    let weights = |r: &edges::Rounded, src: &[V2], round: bool, on: bool| {
+        if on {
+            r.carry(&ru.end_edges(src, Axis::Z, round))
+        } else {
+            vec![0.0; r.pts.len()]
+        }
+    };
+    // with no direction every edge of a taken end is whole: the outline is then inset, which lets
+    // the facets of a rounded corner close up
+    let (w, hw) = if ru.along.is_none() {
+        ([vec![], vec![]], [vec![], vec![]])
+    } else {
+        (
+            [0, 1].map(|k| weights(&o, outer, smooth[0], on[k])),
+            [0, 1].map(|k| weights(&h, hole, smooth[1], on[k])),
+        )
+    };
+    let taken = [0, 1].map(|k| on[k] && (ru.along.is_none() || w[k].iter().chain(&hw[k]).any(|x| *x > 0.0)));
+    if !sides_cut && taken == [false, false] {
+        return Ok(None);
+    }
+    let down = if ru.chamfer { ru.b } else { ru.a };
+    let mut loft = smooth::Loft {
+        sections: vec![o.pts.clone(), o.pts.clone()],
+        holes: if h.pts.is_empty() { vec![] } else { vec![h.pts.clone(), h.pts.clone()] },
+        z: z.to_vec(),
+        round: taken.map(|t| if t { down } else { 0.0 }),
+        chamfer: ru.chamfer,
+        run: if ru.chamfer { ru.a / ru.b } else { 1.0 },
+        weights: w,
+        hole_weights: hw,
+        shell: None,
+        floor: 0.0,
+        strict: true,
+    };
+    let (rings, end_fit) = loft.rings_fitted(seg)?;
+    let mut m = Mb::default();
+    let place = |m: &mut Mb, z: f64, p: &[V2]| -> Vec<u32> { p.iter().map(|q| m.v(v3(q.x, q.y, z))).collect() };
+    let ids: Vec<Vec<u32>> = rings.iter().map(|(z, o, _)| place(&mut m, *z, o)).collect();
+    let hids: Vec<Vec<u32>> = rings.iter().map(|(z, _, h)| place(&mut m, *z, h)).collect();
+    let last = ids.len() - 1;
+    for (k, flip) in [(0, true), (last, false)] {
+        // points closed up by the inset count once
+        let distinct = |p: &[V2], ids: &[u32]| -> (Vec<V2>, Vec<u32>) {
+            let n = p.len();
+            (0..n).filter(|&i| (p[i] - p[(i + n - 1) % n]).len() > 1e-9).map(|i| (p[i], ids[i])).unzip()
+        };
+        let (op, mut ring) = distinct(&rings[k].1, &ids[k]);
+        let mut inner = vec![];
+        if !rings[k].2.is_empty() {
+            let (mut hp, mut hi) = distinct(&rings[k].2, &hids[k]);
+            hp.reverse();
+            hi.reverse();
+            ring.extend(hi);
+            inner.push(hp);
+        }
+        for t in crate::gsolid::cap(&op, &inner) {
+            let [a, b, c] = t.map(|i| ring[i]);
+            if flip {
+                m.t(a, c, b);
+            } else {
+                m.t(a, b, c);
+            }
+        }
+    }
+    for k in 0..last {
+        sides(&mut m, &ids[k], &ids[k + 1]);
+        if !loft.holes.is_empty() {
+            sides(&mut m, &hids[k + 1], &hids[k]);
+        }
+    }
+    let (pos, tris) = merged(&m.pos, &m.tris);
+    // an opening that comes to touch the outline leaves no body between them
+    let met = rings.iter().any(|(_, o, h)| meet(o, h));
+    Ok(Some((pos, tris, if met { 0.0 } else { o.fit.min(h.fit).min(end_fit) })))
+}
+
+/// Whether two closed outlines cross or come within 0.1 um of each other.
+fn meet(a: &[V2], b: &[V2]) -> bool {
+    let near = |p: V2, s: V2, t: V2| {
+        let d = t - s;
+        let u = if d.len() > 0.0 { ((p - s).dot(d) / d.dot(d)).clamp(0.0, 1.0) } else { 0.0 };
+        (p - v2(s.x + d.x * u, s.y + d.y * u)).len() < 1e-7
+    };
+    // edges of both rings by their left end: only pairs whose x ranges overlap are compared
+    let mut edges: Vec<(f64, f64, V2, V2, bool)> = [(a, false), (b, true)]
+        .into_iter()
+        .flat_map(|(p, second)| {
+            (0..p.len()).map(move |i| {
+                let (s, t) = (p[i], p[(i + 1) % p.len()]);
+                (s.x.min(t.x) - 1e-7, s.x.max(t.x) + 1e-7, s, t, second)
+            })
+        })
+        .collect();
+    edges.sort_by(|x, y| x.0.total_cmp(&y.0));
+    let mut open: [Vec<(f64, f64, V2, V2, bool)>; 2] = [vec![], vec![]];
+    edges.into_iter().any(|e| {
+        let (lo, _, s, t, second) = e;
+        // a cancelled build is not a fit
+        if crate::cancel::requested() {
+            return true;
+        }
+        let other = &mut open[usize::from(!second)];
+        other.retain(|o| o.1 >= lo);
+        let hit = other.iter().any(|&(.., u, v, _)| {
+            let across = cross(s, t, u) * cross(s, t, v) < 0.0 && cross(u, v, s) * cross(u, v, t) < 0.0;
+            across || near(s, u, v) || near(u, s, t)
+        });
+        open[usize::from(second)].push(e);
+        hit
+    })
+}
+
+/// Points the inset closed up become one vertex, so the body is closed by index; triangles left
+/// with a repeated corner go.
+fn merged(pos: &[V3], tris: &[[u32; 3]]) -> (Vec<V3>, Vec<[u32; 3]>) {
+    // a grid of 10 nm, looked up with its neighbours so a pair across a cell edge still meets
+    let mut cells: std::collections::HashMap<[i64; 3], u32> = std::collections::HashMap::new();
+    let mut out: Vec<V3> = vec![];
+    let map: Vec<u32> = pos
+        .iter()
+        .map(|p| {
+            let c = [p.x, p.y, p.z].map(|v| (v * 1e8).floor() as i64);
+            let near = (0..27).find_map(|k| {
+                let n = [c[0] + k % 3 - 1, c[1] + k / 3 % 3 - 1, c[2] + k / 9 - 1];
+                cells.get(&n).copied().filter(|&i| (out[i as usize] - *p).len() < 1e-8)
+            });
+            near.unwrap_or_else(|| {
+                out.push(*p);
+                cells.insert(c, out.len() as u32 - 1);
+                out.len() as u32 - 1
+            })
+        })
+        .collect();
+    let tris = tris
+        .iter()
+        .map(|t| t.map(|i| map[i as usize]))
+        .filter(|[a, b, c]| a != b && b != c && c != a)
+        .collect();
+    (out, tris)
+}
+
 pub(super) fn gerr(solid: &str, msg: impl Into<String>) -> FamilyError {
     FamilyError::Geometry {
         solid: solid.into(),
@@ -2478,5 +2646,27 @@ impl Family {
             out.push(Copies { env, body, skin, bare, plain: plain_rod, note, tfs });
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod meet_tests {
+    use super::*;
+
+    fn circle(r: f64, n: usize) -> Vec<V2> {
+        (0..n)
+            .map(|i| {
+                let a = i as f64 / n as f64 * std::f64::consts::TAU;
+                v2(r * a.cos(), r * a.sin())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn long_outlines_are_compared_quickly() {
+        let t = std::time::Instant::now();
+        assert!(!meet(&circle(10.0, 100_000), &circle(5.0, 100_000)));
+        assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+        assert!(meet(&circle(10.0, 1000), &circle(10.0, 1000)));
     }
 }

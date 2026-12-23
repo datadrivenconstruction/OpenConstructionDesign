@@ -190,7 +190,8 @@ pub fn grips3(s: &SolidSpec, dz: f64) -> Vec<Grip> {
             profile,
             start,
             end,
-        } => {
+        }
+        | Form::Edged { profile, start, end, .. } => {
             let c = centroid(&profile.outer.pts);
             let anchor = at(c, 0.0);
             vec![
@@ -324,13 +325,13 @@ pub fn apply(s: &SolidSpec, h: Handle, v: f64) -> Option<SolidSpec> {
     }
     let mut s = s.clone();
     match (h, &mut s.form) {
-        (Handle::Start, Form::Extrusion { start, end, .. }) => {
+        (Handle::Start, Form::Extrusion { start, end, .. } | Form::Edged { start, end, .. }) => {
             if (*end - v).abs() < 1e-3 {
                 return None;
             }
             *start = v;
         }
-        (Handle::End, Form::Extrusion { start, end, .. }) => {
+        (Handle::End, Form::Extrusion { start, end, .. } | Form::Edged { start, end, .. }) => {
             if (v - *start).abs() < 1e-3 {
                 return None;
             }
