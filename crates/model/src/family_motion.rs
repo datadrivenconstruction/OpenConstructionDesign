@@ -79,6 +79,18 @@ struct Obstacle {
     tris: Vec<Tri>,
 }
 
+/// A moving part whose way a clash result does not cover.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Unchecked {
+    pub comp: i64,
+    /// Its formulas give no bound on the travel, so the path check cannot do it either.
+    pub unbounded: bool,
+}
+
+/// Message keys of the findings for [`Unchecked`] parts.
+pub const MOTION_SKIPPED: &str = "ai.check.motion_skipped";
+pub const MOTION_UNBOUNDED: &str = "ai.check.motion_unbounded";
+
 /// Owns everything the check reads, so it can run off the interface thread.
 pub struct SwingInput {
     movers: Vec<Placed>,
@@ -410,6 +422,49 @@ impl Model {
         }
         let joints = built.parts.iter().map(|p| motion.joint_of(&p.name)).collect();
         Ok(Some(Arc::new(Shape { family, resolved, motion, built, bodies, joints })))
+    }
+
+    /// The moving parts a clash result says nothing about beyond the drawn position, by id.
+    /// `path_run`: the result is the path check's own, so only the unbounded ones are missing.
+    pub fn swing_unchecked(&self, path_run: bool) -> Result<Vec<Unchecked>, Error> {
+        let mut jointed = HashMap::<i64, bool>::new();
+        let mut seen = HashMap::<(i64, String), Option<bool>>::new();
+        let mut out = vec![];
+        for (id, ctype, vals, _) in self.motion_rows()? {
+            let has = match jointed.get(&ctype) {
+                Some(&h) => h,
+                None => {
+                    let fid: i64 = self.db.query_row("SELECT family FROM comp_type WHERE id=?1", [ctype], |r| r.get(0))?;
+                    let h = self.family(fid)?.has_joints();
+                    jointed.insert(ctype, h);
+                    h
+                }
+            };
+            if !has {
+                continue;
+            }
+            let state = match seen.get(&(ctype, vals.clone())) {
+                Some(&s) => s,
+                None => {
+                    // a part that cannot be built is not checked either
+                    let s = match self.shape_of(id) {
+                        Ok(shape) => shape.and_then(|s| {
+                            let w = ways(&s.motion);
+                            let unbounded = w.iter().any(|&(k, end)| !Path::new(&s.motion, Rigid::ID, k, end).checkable());
+                            (!w.is_empty()).then_some(unbounded)
+                        }),
+                        Err(_) => Some(false),
+                    };
+                    seen.insert((ctype, vals), s);
+                    s
+                }
+            };
+            match state {
+                Some(unbounded) if unbounded || !path_run => out.push(Unchecked { comp: id, unbounded }),
+                _ => {}
+            }
+        }
+        Ok(out)
     }
 
     /// Writes the blocked ways into the clash list (one row for a part and what it meets), the

@@ -32,5 +32,7 @@
  "ai.check.off_level_above": "A(z) {0} elem {1} m magasságban a(z) {2} szint tetejénél ({3} m) van vagy fölötte",
  "ai.check.off_level_below": "{0} {1} m-rel a(z) {2} szint alatt van",
  "ai.check.shaft_cuts_nothing": "A(z) {0} aknája nem vág át födémet, mennyezetet vagy tetőt",
- "ai.check.stair_outside_shaft": "A lépcső {0} m-rel a(z) {1} kívül fut"
+ "ai.check.stair_outside_shaft": "A lépcső {0} m-rel a(z) {1} kívül fut",
+ "ai.check.motion_skipped": "A mozgás nincs ellenőrizve: {a}; az ütközésvizsgálat csak a megrajzolt helyzetre terjed ki",
+ "ai.check.motion_unbounded": "A mozgás nincs ellenőrizve: {a}; a képlet nem korlátozza az utat"
 }

@@ -1682,6 +1682,23 @@ fn finding_cite(f: &Finding, defs: &[ddc_model::checks::RuleDef], cat: &ddc_ui::
     json!({"title": title, "clause": clause, "text": text, "cite": cite})
 }
 
+/// The moving parts a clash answer does not cover, with the reason for each; `None` when none.
+fn motion_note(c: &Core, scope: &CheckScope) -> Result<Option<J>, String> {
+    let mut unchecked = c.ed.model.swing_unchecked(false).map_err(|e| e.to_string())?;
+    if let CheckScope::Elements(keys) = scope {
+        unchecked.retain(|u| keys.iter().any(|k| k.0 == "comp" && k.1 == u.comp));
+    }
+    let parts: Vec<J> = unchecked
+        .iter()
+        .take(MAX_FINDINGS)
+        .map(|u| {
+            let why = if u.unbounded { "its formula gives no bound on the travel" } else { "only the drawn position is compared" };
+            json!({"part": el_text(&("comp".to_string(), u.comp)), "reason": why})
+        })
+        .collect();
+    Ok((!unchecked.is_empty()).then(|| json!({"count": unchecked.len(), "parts": parts})))
+}
+
 fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let started = web_time::Instant::now();
     let ids = str_list(&a["rules"]);
@@ -1758,6 +1775,12 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("rules_ran", &json!(ran));
     o.put("rules_not_run", &json!(not_run));
     o.put("rules_failed", &json!(failed));
+    // said apart from the findings: the list is cut to a page and Info goes last
+    if ran.iter().any(|r| *r == "clashes") {
+        if let Some(note) = motion_note(c, &scope)? {
+            o.put_own("motion_not_checked", &note);
+        }
+    }
     o.put("company_rules", &json!(company));
     o.put("basis", &json!("Model checks only: passing means these rules found nothing. It is not proof of code compliance."));
     o.put("token", &json!(super::checkpoints::token_text(head)));
@@ -2079,6 +2102,9 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     if hits.len() > list.len() {
         o.put("shown", &json!(format!("showing {} of {}", list.len(), hits.len())));
+    }
+    if let Some(note) = motion_note(c, &CheckScope::All)? {
+        o.put_own("motion_not_checked", &note);
     }
     o.list("hits", &list);
     Ok(o.finish().into())
@@ -2476,6 +2502,21 @@ mod clash_word_tests {
 
     fn words(w: &[&str]) -> Vec<String> {
         clash_cats(w.iter().map(|x| x.to_string()).collect())
+    }
+
+    #[test]
+    fn a_clash_result_with_no_hit_names_the_moving_part_left_out() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let level = ed.model.add_level("M0", 0.0).unwrap();
+        let fam = ed.model.load_family("ddcf 4\nfamily Flap\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\n").unwrap();
+        let ty = ed.model.comp_types(fam).unwrap()[0].0;
+        let id = ed.model.add_component(&ddc_model::CompSpec::at(level, ty, 50.0, 50.0)).unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "clash_motion");
+        let cancel = ddc_ai::convo::CancelToken::new();
+        let cx = CallCx { mode: ddc_ai::convo::Mode::Propose, cancel: &cancel, actor: ddc_ai::convo::ACTOR_CHAT, lang: "en" };
+        let done = clash(run.core_mut(), &json!({"a": {"cats": ["footing"]}, "b": {"cats": ["footing"]}}), &cx).unwrap();
+        let text = &done.reply.text;
+        assert!(text.contains("motion_not_checked") && text.contains(&format!("comp:{id}")), "{text}");
     }
 
     #[test]

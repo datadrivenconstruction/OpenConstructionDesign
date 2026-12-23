@@ -32,5 +32,7 @@
  "ai.check.off_level_above": "{0} la {1} m este la sau peste nivelul său superior {2} ({3} m)",
  "ai.check.off_level_below": "{0} se află cu {1} m sub nivelul său {2}",
  "ai.check.shaft_cuts_nothing": "Puțul de la {0} nu taie nicio placă, tavan sau acoperiș",
- "ai.check.stair_outside_shaft": "Scara trece cu {0} m în afara lui {1}"
+ "ai.check.stair_outside_shaft": "Scara trece cu {0} m în afara lui {1}",
+ "ai.check.motion_skipped": "Mișcare neverificată: {a}; verificarea coliziunilor acoperă doar poziția desenată",
+ "ai.check.motion_unbounded": "Mișcare neverificată: {a}; formula nu limitează cursa"
 }

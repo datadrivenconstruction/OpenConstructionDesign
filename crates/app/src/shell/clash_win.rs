@@ -99,6 +99,8 @@ pub struct ClashWin {
     pub clearance: bool,
     /// Pairs of the displayed check (`test`).
     pub items: Vec<ClashItem>,
+    /// Moving parts the shown check says nothing about beyond the drawn position.
+    pub unchecked: Vec<ddc_model::Unchecked>,
     /// Key of the displayed check; `None` means the last one run among the saved ones.
     pub test: Option<String>,
     levels: Vec<(i64, String)>,
@@ -141,6 +143,7 @@ impl Default for ClashWin {
             tol: "0".into(),
             clearance: false,
             items: vec![],
+            unchecked: vec![],
             test: None,
             levels: vec![],
             rev: None,
@@ -251,6 +254,8 @@ enum Act {
     FixAllCancel,
     Export(bool),
     ResetIso,
+    /// Select the parts whose movement the list does not cover.
+    SelectUnchecked,
     /// Drop the status filter.
     ShowAll,
 }
@@ -431,6 +436,14 @@ impl EditorApp {
         format!("{} × {}", self.el_label(&p.0), self.el_label(&p.1))
     }
 
+    fn motion_title(&self, w: &ClashWin) -> String {
+        format!("{}: {}", self.t("clash.motion.label"), w.unchecked.len())
+    }
+
+    fn motion_reason(&self, u: &ddc_model::Unchecked) -> String {
+        self.t(if u.unbounded { "clash.motion.unbounded" } else { "clash.motion.not_run" })
+    }
+
     fn selection_keys(&self) -> Vec<ElKey> {
         self.ed
             .selection
@@ -454,6 +467,7 @@ impl EditorApp {
                 .filter(|i| w.test.as_deref() == Some(i.test.as_str()))
                 .collect();
             let m = &self.ed.model;
+            w.unchecked = m.swing_unchecked(w.test.as_deref() == Some(ddc_model::SWING_TEST)).unwrap_or_default();
             w.groups = w
                 .items
                 .iter()
@@ -550,7 +564,7 @@ impl EditorApp {
                             .replace("{new}", &m.new.to_string())
                             .replace("{still}", &m.still.to_string())
                             .replace("{resolved}", &m.resolved.to_string());
-                        if hits.is_empty() {
+                        if hits.is_empty() && self.ed.model.swing_unchecked(j.test == ddc_model::SWING_TEST).is_ok_and(|u| u.is_empty()) {
                             w.msg = format!("{} {}", self.t("clash.none_found"), w.msg);
                         }
                         w.rev = None;
@@ -830,7 +844,7 @@ impl EditorApp {
         let d = lu.decimals;
         let decs = vec![None, None, None, None, Some(vd), Some(d), Some(d), Some(d), None];
         let el = |k: &ElKey| format!("{} #{}", tr(&el_key(&k.0)), k.1);
-        let rows = w
+        let mut rows: Vec<_> = w
             .items
             .iter()
             .filter(|i| w.filter.is_none_or(|f| f == i.status))
@@ -858,6 +872,17 @@ impl EditorApp {
                 ]
             })
             .collect();
+        // the parts left out are part of the result, whatever the status filter says
+        for x in &w.unchecked {
+            let mut row = vec![
+                C::Text(tr("clash.motion.label")),
+                C::Text(tr("clash.motion.label")),
+                C::Text(el(&("comp".to_string(), x.comp))),
+            ];
+            row.extend((0..5).map(|_| C::Text(String::new())));
+            row.push(C::Text(tr(if x.unbounded { "clash.motion.unbounded" } else { "clash.motion.not_run" })));
+            rows.push(row);
+        }
         Report { head, decs, rows, total: w.items.len() }
     }
 
@@ -874,7 +899,15 @@ impl EditorApp {
         let loc = Loc::of(crate::ui_is_ru());
         let r = self.clash_report(w, units::active_units(), loc);
         w.msg = match clash_write(&r, &path, html, loc) {
-            Ok(()) => export_msg(loc, r.rows.len(), r.total, w.filter, &path.display().to_string()),
+            Ok(()) => {
+                let pairs = r.rows.len() - w.unchecked.len();
+                let msg = export_msg(loc, pairs, r.total, w.filter, &path.display().to_string());
+                if w.unchecked.is_empty() {
+                    msg
+                } else {
+                    format!("{msg} · {}", self.motion_title(w))
+                }
+            }
             Err(e) => e,
         };
     }
@@ -919,6 +952,7 @@ impl EditorApp {
                 Act::FixAllCancel => w.bulk = None,
                 Act::Export(html) => self.clash_export(&mut w, html),
                 Act::ResetIso => self.clash_reset_view(&mut w),
+                Act::SelectUnchecked => self.ed.selection = w.unchecked.iter().map(|u| Sel::Comp(u.comp)).collect(),
                 Act::ShowAll => w.filter = None,
             }
         }
@@ -1141,6 +1175,17 @@ impl EditorApp {
                 if !w.msg.is_empty() {
                     ui.label(RichText::new(&w.msg).color(weak));
                 }
+                if !w.unchecked.is_empty() {
+                    if Button::quiet(&self.motion_title(w)).show(ui, th).clicked() {
+                        acts.push(Act::SelectUnchecked);
+                    }
+                    egui::ScrollArea::vertical().id_salt("clash_motion").max_height(th.d().row * 3.0).show(ui, |ui| {
+                        for u in &w.unchecked {
+                            let part = self.el_label(&("comp".to_string(), u.comp));
+                            ui.label(RichText::new(format!("{part}: {}", self.motion_reason(u))).color(weak));
+                        }
+                    });
+                }
                 self.clash_table(ui, w, &mut acts);
                 self.clash_detail(ui, w, &mut acts);
             });
@@ -1190,6 +1235,10 @@ impl EditorApp {
                 match empty_kind(w.items.len(), groups.len(), w.test.is_some()) {
                     None => {}
                     Some(Empty::Never) => kit::empty_note(ui, self.t("clash.empty"), None),
+                    // never "no clashes" while a moving part was left out
+                    Some(Empty::NoClashes) if !w.unchecked.is_empty() => {
+                        kit::empty_note(ui, self.motion_title(w), None)
+                    }
                     Some(Empty::NoClashes) => kit::empty_note(
                         ui,
                         self.t("clash.none_found"),
@@ -1660,6 +1709,32 @@ mod tests {
     fn app() -> EditorApp {
         EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into())
     }
+
+    #[test]
+    fn motion_left_out_is_said_in_the_window_and_the_report_with_no_clash() {
+        let mut a = app();
+        let level = a.ed.model.add_level("M0", 0.0).unwrap();
+        let fam = a.ed.model.load_family(MOVING).unwrap();
+        let ty = a.ed.model.comp_types(fam).unwrap()[0].0;
+        let id = a.ed.model.add_component(&ddc_model::CompSpec::at(level, ty, 50.0, 50.0)).unwrap();
+        let mut w = ClashWin { open: true, test: Some("t".into()), ..ClashWin::default() };
+        a.clash_reload(&mut w);
+        assert_eq!(w.unchecked, [ddc_model::Unchecked { comp: id, unbounded: false }]);
+        let title = format!("{}: 1", a.t("clash.motion.label"));
+        let shot = drive(&a, &mut w, Some(&title));
+        assert!(shot.texts.iter().any(|t| *t == title), "{:?}", shot.texts);
+        assert!(shot.texts.iter().any(|t| t.ends_with(&a.t("clash.motion.not_run"))), "{:?}", shot.texts);
+        assert!(!shot.texts.iter().any(|t| *t == a.t("clash.none_found")), "{:?}", shot.texts);
+        assert!(shot.acts.iter().any(|x| matches!(x, Act::SelectUnchecked)));
+        let report = a.clash_report(&w, units::active_units(), Loc::of(false));
+        assert_eq!((report.rows.len(), report.total), (1, 0));
+    }
+
+    const MOVING: &str = "ddcf 4
+family Flap
+extrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)
+joint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)
+";
 
     #[test]
     fn quick_fix_is_one_undo_step_and_status_survives_rerun() {

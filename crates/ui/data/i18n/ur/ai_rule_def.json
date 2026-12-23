@@ -32,5 +32,7 @@
  "ai.check.off_level_above": "{0} پر {1} m، اپنی سطح {2} ({3} m) کی اونچائی پر یا اس سے اوپر ہے",
  "ai.check.off_level_below": "{0}، اپنی سطح {2} سے {1} m نیچے ہے",
  "ai.check.shaft_cuts_nothing": "{0} سے شافٹ کوئی سلیب، چھت یا چھجا نہیں کاٹتا",
- "ai.check.stair_outside_shaft": "سیڑھی {1} کے باہر {0} m چلتی ہے"
+ "ai.check.stair_outside_shaft": "سیڑھی {1} کے باہر {0} m چلتی ہے",
+ "ai.check.motion_skipped": "حرکت کی جانچ نہیں ہوئی: {a}؛ تصادم کی جانچ صرف بنائی گئی حالت تک ہے",
+ "ai.check.motion_unbounded": "حرکت کی جانچ نہیں ہوئی: {a}؛ اس کا فارمولا حرکت کے راستے کی حد مقرر نہیں کرتا"
 }

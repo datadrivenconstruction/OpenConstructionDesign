@@ -56,16 +56,26 @@ pub fn notes(m: &Model, made: &HashSet<ElKey>) -> Vec<String> {
     let cat = Catalog::new(Lang::En);
     let clashes =
         run_with_build(m, Some(&["clashes"][..]), &CheckScope::All, 50).unwrap_or_default();
-    let mut out: Vec<(bool, String)> = super::critic_hook::task_lines(
-        &clashes
-            .into_iter()
-            .filter(|f| mine(&f.elements))
-            .collect::<Vec<_>>(),
-        &cat,
-    )
+    // the parts whose movement was not checked are one line, so they do not crowd out real clashes
+    let clashes: Vec<_> = clashes
+        .into_iter()
+        .filter(|f| mine(&f.elements) && ![ddc_model::MOTION_SKIPPED, ddc_model::MOTION_UNBOUNDED].contains(&f.msg_key))
+        .collect();
+    let mut out: Vec<(bool, String)> = super::critic_hook::task_lines(&clashes, &cat)
     .into_iter()
     .map(|l| (true, format!("design {}", l.trim_start_matches("- "))))
     .collect();
+    // read from the model: the findings' limit drops Info first
+    let moving: Vec<String> = m
+        .swing_unchecked(false)
+        .unwrap_or_default()
+        .iter()
+        .filter(|u| mine(&[("comp".to_string(), u.comp)]))
+        .map(|u| format!("comp#{}", u.comp))
+        .collect();
+    if !moving.is_empty() {
+        out.push((true, format!("design motion not checked: {} parts ({})", moving.len(), moving.join(", "))));
+    }
     let set = PackSet::shipped();
     if let Some((pack, ctx)) = m.effective_norm_pack(&set, "en", None).ok().and_then(|id| {
         let pack = set.resolve(&id).ok()?;

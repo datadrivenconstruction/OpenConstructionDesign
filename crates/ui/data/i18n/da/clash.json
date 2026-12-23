@@ -74,5 +74,8 @@
  "clash.gone": "ikke fundet i den sidste kørsel",
  "clash.err.tolerance": "Tolerance: angiv et antal mm, 0 eller mere",
  "clash.err.gap": "Afstand: angiv et antal mm, 0 eller mere",
- "clash.stale": "Modellen blev ændret under kontrollen: resultatet kasseret, kør kontrollen igen."
+ "clash.stale": "Modellen blev ændret under kontrollen: resultatet kasseret, kør kontrollen igen.",
+ "clash.motion.label": "Bevægelse ikke kontrolleret",
+ "clash.motion.not_run": "kollisionskontrollen dækker kun den tegnede stilling",
+ "clash.motion.unbounded": "formlen afgrænser ikke vandringen"
 }

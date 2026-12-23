@@ -185,7 +185,7 @@ mod family_edit;
 mod family_motion;
 #[cfg(test)]
 mod family_motion_tests;
-pub use family_motion::{SwingFound, SwingInput, SWING_TEST};
+pub use family_motion::{SwingFound, SwingInput, Unchecked, MOTION_SKIPPED, MOTION_UNBOUNDED, SWING_TEST};
 mod fastload;
 mod file;
 mod find_text;

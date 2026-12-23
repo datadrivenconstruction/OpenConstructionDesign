@@ -32,5 +32,7 @@
  "ai.check.off_level_above": "{0} pada {1} m berada di atau di atas puncak lantainya {2} ({3} m)",
  "ai.check.off_level_below": "{0} berada {1} m di bawah lantainya {2}",
  "ai.check.shaft_cuts_nothing": "Poros dari {0} tidak memotong pelat, plafon, atau atap",
- "ai.check.stair_outside_shaft": "Tangga berjalan {0} m di luar {1}"
+ "ai.check.stair_outside_shaft": "Tangga berjalan {0} m di luar {1}",
+ "ai.check.motion_skipped": "Gerakan tidak diperiksa: {a}; pemeriksaan tabrakan hanya mencakup posisi yang digambar",
+ "ai.check.motion_unbounded": "Gerakan tidak diperiksa: {a}; rumusnya tidak membatasi lintasan"
 }

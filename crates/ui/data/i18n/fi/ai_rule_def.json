@@ -32,5 +32,7 @@
  "ai.check.off_level_above": "{0} on {1} m korkeudella, tason {2} yläreunassa tai sen yläpuolella ({3} m)",
  "ai.check.off_level_below": "{0} on {1} m tason {2} alapuolella",
  "ai.check.shaft_cuts_nothing": "Kuilu kohdasta {0} ei leikkaa yhtään laattaa, välikattoa tai kattoa",
- "ai.check.stair_outside_shaft": "Portaat kulkevat {0} m kuilun {1} ulkopuolella"
+ "ai.check.stair_outside_shaft": "Portaat kulkevat {0} m kuilun {1} ulkopuolella",
+ "ai.check.motion_skipped": "Liikettä ei tarkistettu: {a}; törmäystarkistus kattaa vain piirretyn asennon",
+ "ai.check.motion_unbounded": "Liikettä ei tarkistettu: {a}; kaava ei rajaa liikerataa"
 }
