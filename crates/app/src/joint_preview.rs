@@ -93,6 +93,10 @@ impl JointPreview {
         self.repose();
     }
 
+    pub fn is_for(&self, key: &str) -> bool {
+        self.key == key
+    }
+
     pub fn clear(&mut self) {
         *self = JointPreview::default();
     }
@@ -255,7 +259,7 @@ impl JointPreview {
         ui.ctx().request_repaint();
     }
 
-    fn toggle_play(&mut self, now: f64) {
+    pub(crate) fn toggle_play(&mut self, now: f64) {
         if self.play.take().is_some() {
             return;
         }

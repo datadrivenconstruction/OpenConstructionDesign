@@ -25,9 +25,13 @@ fn source(ed: &Editor, id: i64) -> Option<Source> {
     Some(Source { motion: m.motion, drawn: m.drawn, saved: m.saved })
 }
 
+/// The model's change key: any edit or undo ends a preview.
+fn key_of(ed: &Editor, id: i64) -> String {
+    format!("{id} {:?}", ed.cache_key())
+}
+
 fn follow(ed: &mut Editor, id: i64) {
-    // the model's change key: any edit or undo ends a preview
-    let key = format!("{id} {:?}", ed.cache_key());
+    let key = key_of(ed, id);
     let mut jp = std::mem::take(&mut ed.joint_view);
     jp.follow(&key, || source(ed, id));
     ed.joint_view = jp;
@@ -64,7 +68,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) {
 
 /// While a part is shown moved, its saved shape leaves the scene.
 pub fn hide_into(ed: &Editor, vis: &mut crate::isolate::Vis) {
-    if let Some(id) = single(ed).filter(|_| ed.joint_view.changed()) {
+    // a preview that an edit has outrun is about to be dropped: hiding for it would lose the part
+    if let Some(id) = single(ed).filter(|&id| ed.joint_view.changed() && ed.joint_view.is_for(&key_of(ed, id))) {
         vis.hidden.insert(Sel::Comp(id));
     }
 }
@@ -75,7 +80,12 @@ pub fn show(ui: &mut egui::Ui, view: &Viewport, scene: &Scene, ed: &mut Editor, 
         ed.joint_view.clear();
         return;
     };
+    let shown = ed.joint_view.changed();
     follow(ed, id);
+    if shown && !ed.joint_view.changed() {
+        // the scene was composed without the part
+        ui.ctx().request_repaint();
+    }
     if ed.joint_view.free().is_empty() {
         return;
     }
@@ -182,3 +192,7 @@ pub fn demo(app: &mut crate::shell::EditorApp, arg: &str) -> Result<(), String> 
         _ => Err("joint-demo family|model door|slide | hold family|model SHARE".into()),
     }
 }
+
+#[cfg(test)]
+#[path = "joint_view_tests.rs"]
+mod tests;
