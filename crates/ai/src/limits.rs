@@ -677,6 +677,7 @@ mod tests {
     /// Names that match the scan but are not limits.
     const NOT_LIMITS: &[&str] = &[
         "ai/src/mcp/rpc.rs::KEY_CAPS",         // a protocol key
+        "ai/src/mcp/rpc.rs::RATE_LIMITED",     // a protocol error code
         "ai/src/registry.rs::LIMIT",           // words that mark a limit refusal
         "app/src/ai/ui/chat.rs::CONNECT_TOP_MAX", // layout spacing
         "app/src/ai/ui/modes_view.rs::CARD_MAX",  // layout width

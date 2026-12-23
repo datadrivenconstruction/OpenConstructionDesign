@@ -86,6 +86,10 @@ impl Sink {
     pub fn push(&mut self, positions: Vec<[f64; 3]>, indices: Vec<u32>) -> u32 {
         use std::sync::atomic::Ordering::Relaxed;
         let it = (positions, indices);
+        // a batch stays under its size unless one mesh alone is larger
+        if self.cur_bytes + bytes(&it) > self.batch {
+            self.flush();
+        }
         self.cur_bytes += bytes(&it);
         self.cur.push(it);
         let held = self.cur_bytes + self.queued.load(Relaxed);
