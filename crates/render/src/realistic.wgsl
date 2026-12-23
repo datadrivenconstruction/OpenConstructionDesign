@@ -293,7 +293,8 @@ fn tile_of(q: Proj, k: u32, par: vec4<f32>) -> Tile {
         res.tilt = g.x * q.au + g.y * q.av;
     }
     let slot = u32(tex_par[80u + k / 4u][k % 4u]);
-    if (slot > 0u) {
+    // the lite level reads neither map
+    if (slot > 0u && u.wind.z < 0.5) {
         let m = textureSampleGrad(tex_maps, tex_smp, uv, slot - 1u, gx, gy);
         let has = u32(m.a * 3.0 + 0.5);
         if ((has & 2u) != 0u) { res.rough = m.b; }

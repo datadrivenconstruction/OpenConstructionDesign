@@ -1,0 +1,27 @@
+size 1366x900
+scene judge_water
+quiet
+frames 8
+run view.3d
+frames 8
+run view.style_realistic
+sky noon
+cam 2,-22,5 7,0,2
+frames 60
+shot noon-off.png
+render waves=1
+frames 60
+shot noon-on.png
+render reset
+cam 0,-9,1.6 8,0,2
+frames 60
+shot bank-off.png
+render waves=1
+frames 60
+shot bank-on.png
+render reset
+frames 60
+shot mirror-off.png
+render waves=0.001
+frames 60
+shot mirror-on.png

@@ -8,6 +8,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ### Realistic view
 
 - Material pictures now wrap round upright round bodies (columns, pipes, towers, domes, arc walls) by arc and height, and are blended by direction on other curved faces. **Existing projects look different there on purpose:** the stretched stripes and hard seams of the old projection are gone. Flat faces look as before.
+- View settings: haze by distance and by height, ripples on water, and optional relief and roughness pictures per material. All are off unless set; old files look as before.
 
 ## 2.1.1
 

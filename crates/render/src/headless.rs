@@ -2469,11 +2469,73 @@ mod tests {
         publish(TextureSet { layers: vec![pic], faces: vec![None] });
         let relief = v.frame(std::slice::from_ref(&cam)).remove(0);
         assert!(v.r.surface_map_bytes() > 0, "the map is counted");
+        let cfg = v.r.chunks.cfg.gpu_budget;
+        assert_eq!(v.r.chunks.budget(), cfg.saturating_sub(v.r.surface_map_bytes()), "the map comes out of the budget");
         publish(TextureSet::default());
         // the middles of the two halves of one tile (4 m, starting at x = 0)
         let (a, b) = (1.0, 3.0);
         assert!((at(&flat, a) - at(&flat, b)).abs() < 12, "flat: {} {}", at(&flat, a), at(&flat, b));
         assert!((at(&relief, a) - at(&relief, b)).abs() > 25, "relief: {} {}", at(&relief, a), at(&relief, b));
+    }
+
+    /// Frame time per option, on the lite and the high level. Run with `--ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn frame_cost_per_option() {
+        use crate::texture::{publish, surface_maps, with_layer, TexLayer, TextureSet};
+        let _turn = crate::anchor::TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let mut meshes = vec![
+            quad_mesh(1, 25, [[-40.0, -40.0, 0.0], [40.0, -40.0, 0.0], [40.0, 4.0, 0.0], [-40.0, 4.0, 0.0]]),
+            quad_mesh(2, with_layer(crate::scene::TAG_PANEL, 0), [[-12.0, 4.0, 0.0], [12.0, 4.0, 0.0], [12.0, 4.0, 9.0], [-12.0, 4.0, 9.0]]),
+        ];
+        let n = 64u32;
+        let mut m = SceneMesh { element: 3, tag: with_layer(crate::scene::TAG_PANEL, 0), ..Default::default() };
+        for k in 0..n {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            m.positions.extend([[1.5 * a.cos(), 1.5 * a.sin(), 0.0], [1.5 * a.cos(), 1.5 * a.sin(), 6.0]]);
+            let (p, q) = (2 * k, 2 * ((k + 1) % n));
+            m.triangles.extend([[p, q, q + 1], [p, q + 1, p + 1]]);
+        }
+        meshes.push(m);
+        let s = Scene::new(meshes);
+        let cam = OrbitCamera { target: Vec3::new(0.0, 0.0, 2.0), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.2, distance: 14.0, scene_radius: 40.0, ..Default::default() };
+        let mut v = match Views::new(&s, 1, (1280, 720)) {
+            Ok(v) => v,
+            Err(e) => return gpu_skipped(&e),
+        };
+        v.sky = Some(crate::style::SkyPreset::Noon);
+        let plain = TexLayer::builtin("brick", None, 0.0).unwrap();
+        let mut mapped = plain.clone();
+        let data = [160u8, 160, 200, 255];
+        mapped.maps = surface_maps(Some((1, 1, &data)), Some((1, 1, &data)));
+        let high = crate::graphics::FrameFx { materials: true, textures: true, looks: true, ..realistic_fx(1, false) };
+        let lite = crate::graphics::FrameFx { samples: 1, realistic: true, materials: true, textures: true, looks: true, accum: 1, relief: false, ..crate::graphics::FrameFx::from_quality(Quality::Medium) };
+        let options: [(&str, bool, fn(FrameUniforms) -> FrameUniforms); 5] = [
+            ("base", false, |u| u),
+            ("haze_distance=2", false, |u| u.with_air(2.0, 0.0, 8.0)),
+            ("mist=0.5", false, |u| u.with_air(1.0, 0.5, 8.0)),
+            ("waves=1", false, |u| u.with_water(1.0)),
+            ("relief+rough maps", true, |u| u),
+        ];
+        for (level, fx) in [("lite", lite), ("high", high)] {
+            v.fx = Some(fx);
+            for (name, maps, tweak) in options {
+                publish(TextureSet { layers: vec![if maps { mapped.clone() } else { plain.clone() }], faces: vec![None] });
+                v.tweak = tweak;
+                let mut ms = vec![];
+                for k in 0..25 {
+                    // the eye moves a hair, so every frame is drawn anew
+                    let c = OrbitCamera { yaw: cam.yaw + 0.0005 * k as f32, ..cam.clone() };
+                    let t = std::time::Instant::now();
+                    let _ = v.frame(std::slice::from_ref(&c));
+                    ms.push(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                let mut ms = ms.split_off(5);
+                ms.sort_by(f64::total_cmp);
+                println!("frame_cost {level} {name}: median {:.2} ms (1280x720, {:?} adapter)", ms[ms.len() / 2], v.class);
+            }
+        }
+        publish(TextureSet::default());
     }
 
     /// Walls of two layers with a window each and wooden posts, all textured: what the finished

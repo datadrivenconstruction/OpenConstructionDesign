@@ -2279,6 +2279,7 @@ impl Renderer {
             if let Some((rev, set)) = crate::texture::current(self.tex_seen) {
                 self.tex_seen = rev;
                 let ok = self.tex.load(device, queue, &set);
+                self.chunks.set_reserved(self.tex.map_bytes);
                 self.health.textures_failed = !ok;
                 self.unrest();
             }
