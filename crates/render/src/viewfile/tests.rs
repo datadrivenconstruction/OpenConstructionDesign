@@ -248,3 +248,15 @@ fn the_picture_is_the_same_through_the_view_file() {
     let differ = x.rgba.chunks(4).zip(y.rgba.chunks(4)).filter(|&p| far(p)).count();
     assert!(differ * 200 < 320 * 200, "{differ} pixels differ");
 }
+
+#[test]
+fn a_stopped_write_gives_no_bytes() {
+    let scene = Scene::new(vec![SceneMesh {
+        element: 1,
+        tag: 0,
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        triangles: vec![[0, 1, 2]],
+    }]);
+    assert!(encode_watched(&scene, 9, &[], &mut |_, _| false).is_none());
+    assert!(encode_watched(&scene, 9, &[], &mut |_, _| true).is_some());
+}

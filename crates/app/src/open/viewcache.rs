@@ -27,6 +27,8 @@ const NOTE: &str = "src";
 const STALE: Duration = Duration::from_secs(600);
 /// Above this many triangles the boxes are shown first and the parts follow.
 pub const PARTS_ABOVE: u64 = 3_000_000;
+/// How long a cached picture is on screen before the model is composed behind it.
+pub const WARM: Duration = Duration::from_millis(500);
 
 pub fn dir() -> Option<PathBuf> {
     if std::env::var_os("DDC_NO_IMPORT_CACHE").is_some() {
@@ -785,6 +787,101 @@ mod tests {
         now.0 += 1;
         assert!(matches!(frame(&mut slot, &now, true, true), Frame::Compose));
         assert!(slot.is_none());
+    }
+
+    #[test]
+    fn viewcache_a_cut_or_half_written_file_is_never_read() {
+        let d = tmp("cut");
+        let p = project(&d, "a.ddc");
+        assert!(store(&d, 5, &one(), &p));
+        let whole = std::fs::read(path(&d, 5)).unwrap();
+        for len in [0, 7, 63, 64, whole.len() / 2, whole.len() - 1] {
+            std::fs::write(path(&d, 5), &whole[..len]).unwrap();
+            assert!(load(&d, 5).is_none(), "{len}");
+        }
+        // what a write that died leaves has another name
+        std::fs::write(path(&d, 6).with_extension("partial7"), &whole).unwrap();
+        assert!(load(&d, 6).is_none());
+    }
+
+    #[test]
+    fn viewcache_the_first_edit_after_a_cached_opening_rebuilds_what_any_edit_does() {
+        use crate::elem::big_model::{storey, types};
+        use crate::shell::EditorApp;
+        let d = tmp("warm");
+        let file = d.join("rooms.ddc");
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let ty = types(&mut m);
+        let walls: Vec<Vec<i64>> = (0..3)
+            .map(|k| {
+                let lv = m.add_level(&format!("L{k}"), f64::from(k) * 3.5).unwrap();
+                storey(&mut m, lv, ty, 3, 2)
+            })
+            .collect();
+        m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+        drop(m);
+        let app = || {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.open_project(&file).unwrap();
+            let mut a = EditorApp::new(ed, None, "t".into());
+            a.view3d = true;
+            a
+        };
+        let frame = |a: &mut EditorApp| a.prepare_3d(None, &crate::ui_kit::light());
+        let edit = |a: &mut EditorApp| {
+            assert!(crate::shell::panels::edit_walls(&mut a.ed, &walls[0][..1], None, Some(4.0)));
+        };
+        let built = |a: &EditorApp| {
+            let mut v = a.view.e3.cache.rebuilt.clone();
+            v.sort_unstable();
+            v
+        };
+        let shape = |a: &EditorApp| -> Vec<String> {
+            let one = |m: &std::sync::Arc<SceneMesh>| {
+                let el = a.ed.sel_of_element(m.element).map_or(format!("{}", m.element), |s| format!("{s:?}"));
+                format!("{el} {} {:?} {:?}", m.tag, m.positions, m.triangles)
+            };
+            a.scene.meshes.iter().map(one).collect()
+        };
+        // composed from the start: what an edit rebuilds as a rule
+        let mut a = app();
+        assert!(a.opening.is_none(), "nothing cached yet");
+        let everything = a.view.e3.cache.rebuilt.len();
+        assert!(a.view_write.wait(), "not written");
+        frame(&mut a);
+        edit(&mut a);
+        frame(&mut a);
+        let (want_built, want) = (built(&a), shape(&a));
+        assert!(want_built.len() < everything, "{want_built:?}");
+        drop(a);
+        // opened from the cache
+        let mut b = app();
+        assert!(b.opening.is_some(), "not from the cache");
+        b.ed.bg = true;
+        frame(&mut b);
+        assert!(b.view.e3.cache.rebuilt.is_empty(), "composed before the picture");
+        std::thread::sleep(WARM + Duration::from_millis(100));
+        frame(&mut b);
+        assert_eq!(built(&b).len(), everything, "not warmed up");
+        edit(&mut b);
+        frame(&mut b);
+        assert_eq!(built(&b), want_built, "the first edit rebuilt more than an edit does");
+        assert!(shape(&b) == want, "not the scene of a full build");
+        // and that is the scene of a build from nothing: the edit first, then the window
+        let sorted = |mut v: Vec<String>| {
+            v.sort_unstable();
+            v
+        };
+        let got = sorted(shape(&b));
+        drop(b);
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.open_project(&file).unwrap();
+        assert!(crate::shell::panels::edit_walls(&mut ed, &walls[0][..1], None, Some(4.0)));
+        let mut c = EditorApp::new(ed, None, "t".into());
+        c.view3d = true;
+        assert!(c.opening.is_none(), "an edited model is composed");
+        frame(&mut c);
+        assert!(got == sorted(shape(&c)), "not the scene of a full rebuild");
     }
 
     #[test]
