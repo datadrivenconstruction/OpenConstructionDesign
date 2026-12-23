@@ -1738,9 +1738,10 @@ fn uq_bench_counts_the_cost_of_an_aborted_answer() {
 fn uq_bench_stops_cleanly_at_the_cap_in_the_middle_of_a_task() {
     // the first request spends the money; the answer to its tool call may not be sent
     let tool = Script::Tool { name: "no_such_tool".into(), args: json!({}) };
-    let usage = ddc_ai::provider::Usage { output_tokens: 1_000_000, ..Default::default() };
+    let usage = ddc_ai::provider::Usage { output_tokens: 100_000, ..Default::default() };
     let fake = ScriptedProvider::with_usage(vec![vec![tool], vec![Script::Text("ok".into())]], usage);
-    let live = Live::fake(fake.clone(), TEST_PRICES, 0.9);
+    // under the turn's own token limit, so that the cap is what stops the second request
+    let live = Live::fake(fake.clone(), Some([0.0, 10.0, 0.0]), 0.9);
     let path = temp_file("uq_capped.jsonl");
     let _ = std::fs::remove_file(&path);
     real_bench(&live, 0, "test", &first_ids(3), path.clone());
