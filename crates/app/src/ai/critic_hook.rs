@@ -287,6 +287,12 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
     note(c, v, older, cap < max_cycles())
 }
 
+/// Characters of a reply budget of `max` kept free for the critic's note.
+pub fn note_room(max: usize) -> usize {
+    const MOST: usize = 2_000;
+    MOST.min(max / 3)
+}
+
 /// The reply with the critic's note: a JSON object reply stays one valid object, the note in its
 /// `critic` field (fields keep their order); any other reply gets the note on a line of its own.
 /// The whole stays within `max` characters: a longer reply would be cut in the middle and no

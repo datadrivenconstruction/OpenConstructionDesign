@@ -1286,7 +1286,7 @@ fn set_3d_view() -> Schema {
         ("fit", opt(desc("Fit the model (default without look and section)", bool_()))),
         ("section_box", opt(desc("Model section box on/off", bool_()))),
         ("look", opt(desc("Frame: refs (room:7, wall:3), a set (s3) or a filter (level=\"L2\")", str_max(400)))),
-        ("from", opt(enum_(&["north", "south", "east", "west", "top", "iso"]))),
+        ("from", opt(desc("Eye side", enum_(&["north", "south", "east", "west", "top", "iso"])))),
         ("section", opt(desc("One of box, face, z, off", obj(vec![
             ("box", opt(desc("Box around look, margin m", num()))),
             ("face", opt(desc("Plane on wall:ID@face0|top, floor:ID@top, mass:ID@side", str_max(80)))),

@@ -11686,6 +11686,7 @@
             "type": "boolean"
           },
           "from": {
+            "description": "Eye side",
             "enum": [
               "north",
               "south",
