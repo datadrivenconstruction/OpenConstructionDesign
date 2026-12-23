@@ -186,6 +186,8 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
         [],
     )? as i64;
     if edged > 0 {
+        // the stored volumes, areas and cuts are those of the chamfered bodies
+        crate::solids::regenerate(&tx)?;
         dropped.push(Dropped { table: "solid".into(), column: Some("chamfered or rounded edges".into()), rows: edged });
     }
     for (t, cols) in &have.tables {

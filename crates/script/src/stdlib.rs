@@ -1075,6 +1075,25 @@ fn plan_of(o: &crate::blocks::Opts, k: &'static str) -> LResult<Vec<P2>> {
     Ok(o.points(k)?.unwrap_or_default().iter().map(|p| P2::m(p.x, p.y)).collect())
 }
 
+/// Most breaklines, regions or pads of one terrain.
+const MAX_TERRAIN_LISTS: usize = 1_000;
+
+/// Counts `n` more points of a terrain against [`MAX_INPUT_POINTS`], all its lists together.
+fn take(total: &mut usize, n: usize) -> LResult<()> {
+    *total += n;
+    if *total > MAX_INPUT_POINTS {
+        return err(format!("terrain: at most {MAX_INPUT_POINTS} points in all its lists together"));
+    }
+    Ok(())
+}
+
+fn few(k: &str, n: usize) -> LResult<()> {
+    if n >= MAX_TERRAIN_LISTS {
+        return err(format!("terrain: at most {MAX_TERRAIN_LISTS} {k}"));
+    }
+    Ok(())
+}
+
 /// `terrain{points, breaklines, outline, regions, pads, thickness, material, name}`: the ground
 /// (hill, shore, pit, sea bed) as the topography element, with contours, sections, cut and fill.
 fn terrain(lua: &Lua, t: Option<Table>) -> LResult<()> {
@@ -1086,25 +1105,34 @@ fn terrain(lua: &Lua, t: Option<Table>) -> LResult<()> {
         return err(TERRAIN_USE);
     };
     let points: Vec<P3> = points.into_iter().map(xyz).collect();
+    let mut total = 0;
+    take(&mut total, points.len())?;
     let mut breaklines = vec![];
     if let Some(bt) = o.table("breaklines")? {
         for line in bt.sequence_values::<Table>() {
-            let line = line?
-                .sequence_values::<Value>()
-                .map(|p| crate::blocks::point("terrain", "breaklines", p?).map(xyz))
-                .collect::<LResult<Vec<P3>>>()?;
-            breaklines.push(line);
+            few("breaklines", breaklines.len())?;
+            let mut out = vec![];
+            // counted as read: one list repeated many times costs Lua nothing
+            for p in line?.sequence_values::<Value>() {
+                take(&mut total, 1)?;
+                out.push(xyz(crate::blocks::point("terrain", "breaklines", p?)?));
+            }
+            breaklines.push(out);
         }
     }
     let boundary = plan_of(&o, "outline")?;
+    take(&mut total, boundary.len())?;
     let mut regions = vec![];
     if let Some(rt) = o.table("regions")? {
         for r in rt.sequence_values::<Table>() {
+            few("regions", regions.len())?;
             let r = crate::blocks::Opts::new("terrain region", Some(r?), lua)?;
+            let outline = plan_of(&r, "outline")?;
+            take(&mut total, outline.len())?;
             regions.push(TerrainRegion {
                 name: r.text("name", "Area")?,
                 material: r.mat("material", "grass")?,
-                outline: plan_of(&r, "outline")?,
+                outline,
             });
             r.done()?;
         }
@@ -1112,14 +1140,17 @@ fn terrain(lua: &Lua, t: Option<Table>) -> LResult<()> {
     let mut pads = vec![];
     if let Some(pt) = o.table("pads")? {
         for p in pt.sequence_values::<Table>() {
+            few("pads", pads.len())?;
             let p = crate::blocks::Opts::new("terrain pad", Some(p?), lua)?;
+            let outline = plan_of(&p, "outline")?;
+            take(&mut total, outline.len())?;
             pads.push(TerrainPad {
                 name: p.text("name", "Pad")?,
                 elevation: Len::m(p.len("z", 0.0)?),
                 slope: p.num("slope", 1.5, 0.0, 100.0)?,
                 thickness: Len::m(p.len_in("thickness", 0.0, 0.0, 100.0)?),
                 material: p.mat("material", "gravel")?,
-                outline: plan_of(&p, "outline")?,
+                outline,
             });
             p.done()?;
         }

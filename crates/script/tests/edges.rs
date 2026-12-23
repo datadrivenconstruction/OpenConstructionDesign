@@ -69,3 +69,17 @@ fn what_cannot_be_done_is_refused_with_the_reason() {
         assert!(e.contains(want), "{call}: {e}");
     }
 }
+
+#[test]
+fn a_terrain_with_too_many_points_or_lists_is_refused() {
+    let base = "local p = {{0, 0, 0}, {10, 0, 0}, {10, 10, 1}}\n";
+    let line = "local l = {}\nfor i = 1, 1000 do l[i] = {i / 100, 1, 0} end\n";
+    let many = "local b = {}\nfor i = 1, 200 do b[i] = l end\nterrain{points = p, breaklines = b}";
+    let e = refusal(&format!("{base}{line}{many}"));
+    assert!(e.contains("at most 100000 points"), "{e}");
+    for k in ["breaklines", "regions", "pads"] {
+        let src = format!("{base}local b = {{}}\nfor i = 1, 1001 do b[i] = {{}} end\nterrain{{points = p, {k} = b}}");
+        let e = refusal(&src);
+        assert!(e.contains(&format!("at most 1000 {k}")), "{e}");
+    }
+}

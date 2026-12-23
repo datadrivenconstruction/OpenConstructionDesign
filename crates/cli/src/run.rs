@@ -178,6 +178,8 @@ struct Outcome {
     created: usize,
     hash: Option<String>,
     log: Vec<String>,
+    /// Parameters the scripts that ran declare, the unchanged ones too.
+    declared: BTreeSet<String>,
     /// `None`: nothing was to be written; `Some(false)`: a failure kept it from being written.
     saved: Option<bool>,
 }
@@ -323,6 +325,7 @@ impl Ctx<'_> {
         o.log.extend(run.log.clone());
         o.hash = Some(run.hash.clone());
         let declared: BTreeSet<&str> = run.params.iter().map(|p| p.name.as_str()).collect();
+        o.declared.extend(declared.iter().map(|n| n.to_string()));
         let mut kept = given.as_object().cloned().unwrap_or_default();
         kept.retain(|k, _| declared.contains(k.as_str()));
         let params = Value::Object(kept).to_string();
@@ -648,9 +651,6 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
                 None
             }
             Ok(Some(d)) => {
-                for p in &d.run.params {
-                    unused.remove(p.name.as_str());
-                }
                 o.steps.push(Step::pass("script", t, None, warn));
                 let t = Instant::now();
                 progress(ctx.quiet, &format!("{here}: applying"));
@@ -681,8 +681,8 @@ fn execute(a: &RunArgs, quiet: bool) -> Outcome {
             r.ms = crate::ms(t);
         }
     }
-    let skipped = o.reports.iter().any(|r| r.status == Status::Unchanged);
-    if !failed && !skipped && total > 1 {
+    unused.retain(|n| !o.declared.contains(*n));
+    if !failed && total > 1 {
         if let Some(name) = unused.first() {
             let why = format!("`{name}` is not a parameter of any of the scripts");
             o.steps.push(Step::fail("params", Instant::now(), why));
