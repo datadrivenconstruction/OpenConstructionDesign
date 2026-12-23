@@ -32,5 +32,9 @@
  "fam.val.literal_material": "Un cuerpo tiene un material fijo",
  "fam.val.literal_material.hint": "Dé al cuerpo un parámetro de material para que se pueda cambiar el acabado.",
  "fam.val.small_body_coarse": "Un cuerpo pequeño se muestra en un nivel grueso",
- "fam.val.small_body_coarse.hint": "Muestre los cuerpos pequeños solo en niveles de detalle más finos."
+ "fam.val.small_body_coarse.hint": "Muestre los cuerpos pequeños solo en niveles de detalle más finos.",
+ "fam.val.rule_broken": "No se cumple una regla de la familia",
+ "fam.val.rule_broken.hint": "Cambie un parámetro indicado, o la regla si la necesidad ha cambiado.",
+ "fam.val.rule_unmeasured": "No se pudo comprobar una regla de la familia",
+ "fam.val.rule_unmeasured.hint": "Muestre el cuerpo indicado o simplifíquelo."
 }

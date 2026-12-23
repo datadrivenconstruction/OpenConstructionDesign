@@ -32,5 +32,9 @@
  "fam.val.literal_material": "یک بدنه مصالح ثابت دارد",
  "fam.val.literal_material.hint": "به بدنه یک پارامتر مصالح بدهید تا نازک‌کاری بتواند تغییر کند.",
  "fam.val.small_body_coarse": "یک بدنه‌ی کوچک در سطح درشت نشان داده می‌شود",
- "fam.val.small_body_coarse.hint": "بدنه‌های کوچک را فقط در سطوح ریزتر جزئیات نشان دهید."
+ "fam.val.small_body_coarse.hint": "بدنه‌های کوچک را فقط در سطوح ریزتر جزئیات نشان دهید.",
+ "fam.val.rule_broken": "یکی از قاعده‌های خانواده برقرار نیست",
+ "fam.val.rule_broken.hint": "یکی از پارامترهای نام‌برده را تغییر دهید، یا اگر نیاز تغییر کرده قاعده را.",
+ "fam.val.rule_unmeasured": "یکی از قاعده‌های خانواده بررسی نشد",
+ "fam.val.rule_unmeasured.hint": "جسم نام‌برده را نمایش دهید یا ساده‌تر کنید."
 }

@@ -339,6 +339,8 @@ pub struct FamilyDef {
     pub groups: Vec<GroupDef>,
     /// Names people read, by identifier (`label` lines).
     pub labels: Vec<(String, String)>,
+    /// `rule` statements, each without the word.
+    pub rules: Vec<String>,
 }
 
 /// What a nest places: a nested family (and optional type), or the type a familytype
@@ -923,6 +925,9 @@ impl FamilyDef {
             if let Some(v) = &g.visible {
                 out.push((format!("visible {} {}", g.name, v.trim()), format!("/groups/{i}/visible")));
             }
+        }
+        for (i, r) in self.rules.iter().enumerate() {
+            out.push((format!("rule {}", r.replace(['\n', '#'], " ")), format!("/rules/{i}")));
         }
         for (i, c) in self.families.iter().enumerate() {
             let path = format!("/families/{i}");

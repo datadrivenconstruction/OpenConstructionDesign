@@ -32,5 +32,9 @@
  "fam.val.literal_material": "Bryła ma stały materiał",
  "fam.val.literal_material.hint": "Nadaj bryle parametr materiału, aby wykończenie mogło się zmieniać.",
  "fam.val.small_body_coarse": "Mała bryła jest pokazana na zbyt grubym poziomie",
- "fam.val.small_body_coarse.hint": "Pokazuj małe bryły tylko na dokładniejszych poziomach szczegółowości."
+ "fam.val.small_body_coarse.hint": "Pokazuj małe bryły tylko na dokładniejszych poziomach szczegółowości.",
+ "fam.val.rule_broken": "Reguła rodziny nie jest spełniona",
+ "fam.val.rule_broken.hint": "Zmień wskazany parametr albo regułę, jeśli zmieniła się potrzeba.",
+ "fam.val.rule_unmeasured": "Nie udało się sprawdzić reguły rodziny",
+ "fam.val.rule_unmeasured.hint": "Pokaż wskazaną bryłę lub ją uprość."
 }

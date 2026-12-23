@@ -158,7 +158,7 @@ fn finding(
     }
 }
 
-const SOLID_HEADS: [&str; 7] = ["extrude", "revolve", "sweep", "blend", "loft", "mesh", "feature"];
+const SOLID_HEADS: [&str; 8] = ["extrude", "revolve", "sweep", "blend", "loft", "mesh", "feature", "hole"];
 
 fn is_unknown(msg: &str) -> bool {
     ["unknown name", "unknown or solved name", "unknown plane", "unknown parameter"]
@@ -676,6 +676,22 @@ fn rest(run: &mut Run, parsed: &Parsed) {
         }
     }
     standard(run, f, built);
+    file_rules(run, f);
+}
+
+/// The family's own `rule` statements, over its types and limits.
+fn file_rules(run: &mut Run, f: &Family) {
+    for b in super::rules::check_all(f) {
+        let line = run.st.iter().filter(|s| s.head == "rule").nth(b.rule).map(|s| s.first + 1);
+        let severity = if b.unmeasured { Severity::Warn } else { Severity::Error };
+        run.err(finding(
+            b.code(),
+            severity,
+            line.into_iter().collect(),
+            b.message(),
+            "Change a parameter it names so that the rule holds; change the rule only if the request says otherwise.",
+        ));
+    }
 }
 
 pub(crate) type TypeCheck = Option<Result<(Built, bool), FamilyError>>;
