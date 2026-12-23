@@ -374,11 +374,11 @@ fn why_not_here(name: &str) -> String {
     if let Some(cmd) = card_export(name) {
         return format!("writes its file only after the person clicks a card, so it runs in the chat only; on the command line: {cmd}");
     }
-    let why = if catalog::find(name).is_some_and(|s| s.kind == catalog::Kind::View) {
+    if catalog::find(name).is_some_and(|s| s.kind == catalog::Kind::View) {
         return VIEW_ONLY.to_string();
     }
     let images = [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D, catalog::RENDER_SHEET, catalog::GET_REFERENCE];
-    if [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D].contains(&name) {
+    let why = if [catalog::VIEW_SNAPSHOT, catalog::RENDER_PLAN, catalog::RENDER_3D].contains(&name) {
         CHAT_ONLY_PICTURE
     } else if images.contains(&name) {
         CHAT_ONLY
