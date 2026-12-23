@@ -3,7 +3,8 @@
 //! Own exports damaged the way foreign files are (repeated GlobalId, no storey, cut short) and
 //! a model far from the origin: nothing vanishes without a message.
 
-use ddc_io::ifc::{export_ifc_with, import_ifc, IfcOptions, IfcSchema};
+use ddc_io::ifc::{export_ifc_with, import_ifc, import_plan, plan_bytes, IfcOptions, IfcSchema};
+use ddc_model::source::Policy;
 use ddc_model::{LayerSpec, Model, OpeningSpec, WallSpec};
 
 const SCHEMAS: [IfcSchema; 3] = [IfcSchema::Ifc4, IfcSchema::Ifc2x3, IfcSchema::Ifc4x3];
@@ -274,7 +275,7 @@ fn twins_with_the_same_local_point_keep_their_rows() {
 
 /// A project saved before twins had keys of their own holds one link: the last twin's.
 #[test]
-fn an_older_link_of_a_repeated_id_stays_with_the_last_element() {
+fn an_older_link_of_a_repeated_id_is_left_alone() {
     let (bad, id) = twins();
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, bad.as_bytes()).unwrap();
@@ -299,6 +300,7 @@ fn an_older_link_of_a_repeated_id_stays_with_the_last_element() {
     let before = rows(&m, &sql);
     let rep = import_ifc(&mut m, bad.as_bytes()).unwrap();
     assert_near(&rows(&m, &sql), &before, "the linked row");
+    assert_eq!(count(&m, "SELECT count(*) FROM wall"), 4);
     assert!(rep.warnings.iter().any(|w| w.starts_with("repeated GlobalId:")), "{:?}", rep.warnings);
 }
 
@@ -318,7 +320,12 @@ fn a_new_element_does_not_take_the_row_of_a_removed_twin() {
     let new = alike(&src, &id);
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, old.as_bytes()).unwrap();
-    let rep = import_ifc(&mut m, new.as_bytes()).unwrap();
+    // as the window does by default: rows the file no longer has are removed
+    let policy = Policy {
+        delete_removed: true,
+        ..Default::default()
+    };
+    let rep = import_plan(&mut m, plan_bytes(new.as_bytes()).unwrap(), policy).unwrap();
     let ys = rows(&m, "SELECT ay FROM wall ORDER BY ay");
     assert_near(&ys, &[vec![0.0], vec![3.0], vec![9.0]], "kept and added");
     assert!(
@@ -326,6 +333,22 @@ fn a_new_element_does_not_take_the_row_of_a_removed_twin() {
         "{:?}",
         rep.warnings
     );
+}
+
+/// The id was one wall's at the first import; a copy that took it arrives after the original.
+#[test]
+fn a_copy_added_later_does_not_take_the_original_row() {
+    let src = source((0.0, 0.0));
+    let first = export(&src, IfcSchema::Ifc4);
+    let ids = wall_ids(&first);
+    let copy = first.replace(&format!("('{}'", ids[1]), &format!("('{}'", ids[0]));
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, first.as_bytes()).unwrap();
+    let original = count(&m, "SELECT id FROM wall WHERE ay=0");
+    let sql = format!("SELECT ay FROM wall WHERE id={original}");
+    let rep = import_ifc(&mut m, copy.as_bytes()).unwrap();
+    assert_near(&rows(&m, &sql), &[vec![0.0]], "the original row");
+    assert!(rep.warnings.iter().any(|w| w.contains("could not be matched")), "{:?}", rep.warnings);
 }
 
 #[test]

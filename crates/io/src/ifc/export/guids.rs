@@ -279,7 +279,8 @@ impl Guids {
                 let (k, g): ((String, String), String) = r.map_err(e)?;
                 if is_global_id(&g) {
                     reserved.insert(g.clone());
-                    parts.entry(k).or_insert(g);
+                    let parent = ddc_model::ifc_guid(&k.0).to_string();
+                    parts.entry((parent, k.1)).or_insert(g);
                 }
             }
         }

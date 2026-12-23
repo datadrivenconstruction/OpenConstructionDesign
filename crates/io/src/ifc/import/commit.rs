@@ -740,17 +740,26 @@ fn add_materials(db: &Connection, snaps: &mut Snapshots, pl: &Plan) -> Result<()
     Ok(())
 }
 
-/// Link key of each plan element: its GlobalId, unless several products share one (now or at an
-/// earlier import). Those are told apart by class, name and tag, then by position, never by
-/// their order in the file, so an edit reaches the twin it was made on.
-fn link_keys(elems: &[PElem], linked: &HashMap<String, (String, i64)>) -> Vec<String> {
+/// The `ext_ref` key of every plan element. It is the GlobalId, unless the id is repeated in
+/// this file or was at an earlier import: then `g~named~placed~shape`. An element that cannot
+/// be told apart for certain is new (and reported), never joined to another one's row.
+fn link_keys(elems: &[PElem], linked: &HashMap<String, (String, i64)>) -> (Vec<String>, Vec<String>) {
     let mut owners: HashMap<&str, HashSet<u32>> = HashMap::new();
     for e in elems.iter().filter(|e| !e.guid.is_empty()) {
         if let Some(m) = e.mark {
             owners.entry(&e.guid).or_default().insert(m.id);
         }
     }
-    let twins_before: HashSet<&str> = linked.keys().filter_map(|k| k.split_once('~')).map(|x| x.0).collect();
+    let mut twins_before: HashSet<&str> = HashSet::new();
+    // (guid, named, placed) -> the keys linked for them
+    let mut by_place: HashMap<(&str, &str, &str), Vec<&String>> = HashMap::new();
+    for k in linked.keys() {
+        let mut it = k.split('~');
+        if let (Some(g), Some(named), Some(placed)) = (it.next(), it.next(), it.next()) {
+            twins_before.insert(g);
+            by_place.entry((g, named, placed)).or_default().push(k);
+        }
+    }
     let mut keys: Vec<String> = elems.iter().map(|e| e.guid.clone()).collect();
     let mut todo: Vec<(usize, Mark)> = elems
         .iter()
@@ -763,47 +772,101 @@ fn link_keys(elems: &[PElem], linked: &HashMap<String, (String, i64)>) -> Vec<St
         .collect();
     // key -> the entity that took it
     let mut taken: HashMap<String, u32> = HashMap::new();
-    let own = |g: &str, m: &Mark| format!("{g}~{:016x}~{:016x}", m.named, m.placed);
-    for pass in 0..4 {
-        todo.retain(|&(i, m)| {
-            let g = elems[i].guid.as_str();
-            let free = |k: &str| linked.contains_key(k) && taken.get(k).is_none_or(|x| *x == m.id);
-            let only = |fits: &dyn Fn(&str) -> bool| {
-                let prefix = format!("{g}~");
-                let mut it = linked.keys().filter(|k| k.starts_with(&prefix) && fits(k) && free(k));
-                let one = it.next().filter(|_| it.next().is_none()).cloned();
-                one
-            };
-            let found = match pass {
-                0 => Some(own(g, &m)).filter(|k| free(k)),
-                1 => only(&|k| k.split('~').nth(1) == Some(format!("{:016x}", m.named).as_str())),
-                2 => only(&|k| k.split('~').nth(2) == Some(format!("{:016x}", m.placed).as_str())),
-                // the id had one owner at the earlier import
-                _ => Some(g.to_string()).filter(|k| free(k)),
-            };
-            match found {
-                Some(k) => {
-                    taken.insert(k.clone(), m.id);
-                    keys[i] = k;
-                    false
-                }
-                None => true,
-            }
-        });
-    }
-    for (i, m) in todo {
-        let base = own(&elems[i].guid, &m);
-        let mut k = base.clone();
-        let mut n = 0;
-        // exact copies: nothing tells them apart, so nothing can be edited on the wrong one
-        while taken.get(&k).is_some_and(|x| *x != m.id) {
-            n += 1;
-            k = format!("{base}~{n}");
+    let own = |g: &str, m: &Mark| format!("{g}~{:016x}~{:016x}~{:016x}", m.named, m.placed, m.shape);
+    // the very same element
+    todo.retain(|&(i, m)| {
+        let k = own(&elems[i].guid, &m);
+        if !linked.contains_key(&k) || taken.get(&k).is_some_and(|x| *x != m.id) {
+            return true;
         }
         taken.insert(k.clone(), m.id);
         keys[i] = k;
+        false
+    });
+    // only the geometry changed: one element and one link with that name at that place
+    let hex = |m: &Mark| (format!("{:016x}", m.named), format!("{:016x}", m.placed));
+    let mut claims: HashMap<(&str, u64, u64), HashSet<u32>> = HashMap::new();
+    for &(i, m) in &todo {
+        claims.entry((&elems[i].guid, m.named, m.placed)).or_default().insert(m.id);
     }
-    keys
+    todo.retain(|&(i, m)| {
+        let g = elems[i].guid.as_str();
+        if claims.get(&(g, m.named, m.placed)).is_none_or(|c| c.len() != 1) {
+            return true;
+        }
+        let (named, placed) = hex(&m);
+        let Some(all) = by_place.get(&(g, named.as_str(), placed.as_str())) else {
+            return true;
+        };
+        let mut free = all.iter().filter(|k| !taken.contains_key(k.as_str()));
+        match (free.next(), free.next()) {
+            (Some(k), None) => {
+                taken.insert(k.to_string(), m.id);
+                keys[i] = k.to_string();
+                false
+            }
+            _ => true,
+        }
+    });
+    // the plain id: an earlier import knew one owner, or (older projects) wrote the link of
+    // the last twin over the others
+    let mut plain: HashMap<&str, Vec<(usize, u32)>> = HashMap::new();
+    for &(i, m) in &todo {
+        let g = elems[i].guid.as_str();
+        if linked.get(g).is_some_and(|(kind, _)| kind.as_str() == elems[i].kind) {
+            plain.entry(g).or_default().push((i, m.id));
+        }
+    }
+    let mut guessed = 0;
+    let mut won: HashSet<usize> = HashSet::new();
+    for (g, c) in plain {
+        if c.len() > 1 && twins_before.contains(g) {
+            continue;
+        }
+        if let Some(&(i, id)) = c.last() {
+            guessed += usize::from(c.len() > 1);
+            taken.insert(g.to_string(), id);
+            keys[i] = g.to_string();
+            won.insert(i);
+        }
+    }
+    todo.retain(|(i, _)| !won.contains(i));
+    let mut unmatched = 0;
+    let mut next: HashMap<String, u32> = HashMap::new();
+    let mut given: HashMap<(String, u32), String> = HashMap::new();
+    for (i, m) in todo {
+        let g = elems[i].guid.as_str();
+        let base = own(g, &m);
+        let k = given.entry((base.clone(), m.id)).or_insert_with(|| {
+            let mut k = base.clone();
+            // exact copies: nothing tells them apart, so nothing can be edited on the wrong one
+            if taken.contains_key(&k) {
+                let n = next.entry(base.clone()).or_default();
+                while taken.contains_key(&k) {
+                    *n += 1;
+                    k = format!("{base}~{n}");
+                }
+            }
+            taken.insert(k.clone(), m.id);
+            unmatched += usize::from(
+                !linked.contains_key(&k) && (linked.contains_key(g) || twins_before.contains(g)),
+            );
+            k
+        });
+        keys[i] = k.clone();
+    }
+    let mut notes = vec![];
+    if unmatched > 0 {
+        notes.push(format!(
+            "repeated GlobalId: {unmatched} element(s) could not be matched to the earlier import; they are added as new, the earlier ones are kept"
+        ));
+    }
+    if guessed > 0 {
+        notes.push(format!(
+            "repeated GlobalId: {guessed} earlier link(s) went to the last element carrying the id; check what was edited there"
+        ));
+    }
+    (keys, notes)
 }
 
 /// Writes the plan; returns the link outcome. Linked rows are merged with the last import of the
@@ -843,7 +906,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     let merge = Merge::new(&source, policy);
-    let keys = link_keys(&pl.elems, &linked);
+    let (keys, notes) = link_keys(&pl.elems, &linked);
     let mut lk = Linker {
         db,
         snaps,
@@ -859,7 +922,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         parts: pl.elems.iter().map(|e| ((e.kind, e.index), e.parts.as_slice())).collect(),
         guids: pl.elems.iter().map(|e| e.guid.as_str()).collect(),
         seen: HashSet::new(),
-        sync: Outcome::default(),
+        sync: Outcome { warnings: notes, ..Default::default() },
         pending: None,
         merge,
         mine: None,
@@ -1768,4 +1831,33 @@ fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Resul
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod link_key_tests {
+    use super::*;
+
+    fn wall(index: usize, id: u32) -> PElem {
+        PElem {
+            kind: "wall",
+            index,
+            guid: "g".into(),
+            props: vec![],
+            parts: vec![],
+            mark: Some(Mark { id, named: 1, placed: 2, shape: 3 }),
+        }
+    }
+
+    #[test]
+    fn many_exact_copies_of_one_id_are_keyed_in_linear_time() {
+        let elems: Vec<PElem> = (0..20_000).map(|n| wall(n, n as u32 + 1)).collect();
+        let start = std::time::Instant::now();
+        let (first, _) = link_keys(&elems, &HashMap::new());
+        let linked = first.iter().map(|k| (k.clone(), ("wall".to_string(), 1))).collect();
+        let (again, notes) = link_keys(&elems, &linked);
+        assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
+        assert_eq!(first, again);
+        assert!(notes.is_empty(), "{notes:?}");
+        assert_eq!(first.iter().collect::<HashSet<_>>().len(), elems.len());
+    }
 }
