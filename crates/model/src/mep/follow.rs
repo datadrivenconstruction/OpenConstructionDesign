@@ -831,7 +831,7 @@ impl Model {
         let mut mv: Vec<Move> = vec![];
         let mut sized: Vec<(WorldPort, WorldPort)> = vec![];
         let mut pairs: Vec<(WorldPort, WorldPort)> = vec![];
-        let mut ends: Option<RunEnds> = None;
+        let mut ends: Option<Arc<RunEnds>> = None;
         for (done, b) in before.iter().enumerate() {
             step(done, before.len())?;
             let a = match self.world_port(b.comp, &b.name) {
