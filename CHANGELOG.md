@@ -5,6 +5,9 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## Unreleased
 
+### Hand editing
+- A project that holds a dimension edited by hand asks for 2.1.1 or newer: 2.1.0 says it is from a newer version and leaves it unchanged, instead of replacing the dimension on the next auto-dimensioning. The first opening keeps a copy of the old file next to it (.bak).
+
 ### AI connection
 - The AI settings have a **Check connection** button, and `ddc mcp check` does the same on the command line: it tests the port, the server, the token, the handshake, the tool list and a call through the window, and says what is wrong and what to do.
 - A call the editor window does not take (minimized, busy, a dialog open) is answered after 10 seconds with the reason and the next step, not after two minutes.

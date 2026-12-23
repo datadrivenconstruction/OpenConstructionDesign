@@ -1229,7 +1229,7 @@ mod bins;
 #[path = "annot_hand.rs"]
 mod hand;
 pub use hand::{TagAlign, TagOrient};
-pub(crate) use hand::{dealt_with, migrate as hand_migrate, note_source};
+pub(crate) use hand::{claim as hand_claim, dealt_with, migrate as hand_migrate, note_source};
 
 #[cfg(test)]
 #[path = "annot_tags_tests.rs"]

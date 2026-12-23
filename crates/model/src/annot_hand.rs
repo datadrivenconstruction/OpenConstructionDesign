@@ -25,6 +25,27 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
             db.execute_batch(&format!("ALTER TABLE dim ADD COLUMN {col} {ty}"))?;
         }
     }
+    // a trigger, so that every way a hand row arrives (edit, redo, paste) makes the claim
+    let claim = format!("BEGIN {}; END", claim_sql());
+    let when = "WHEN NEW.kind<>'tag' AND COALESCE(NEW.annot_hand,0)&1=1";
+    db.execute_batch(&format!(
+        "CREATE TRIGGER IF NOT EXISTS dim_hand_new AFTER INSERT ON dim {when} {claim};
+         CREATE TRIGGER IF NOT EXISTS dim_hand_set AFTER UPDATE OF annot_hand ON dim {when} {claim};"
+    ))?;
+    Ok(())
+}
+
+fn claim_sql() -> String {
+    let v = crate::schema::HAND_READER;
+    format!("UPDATE meta SET value={v} WHERE key='min_reader' AND CAST(value AS INTEGER)<{v}")
+}
+
+/// Claims [`crate::schema::HAND_READER`] for a file that already holds hand edited dimensions.
+pub(crate) fn claim(db: &Connection) -> Result<(), Error> {
+    db.execute(
+        &format!("{} AND EXISTS(SELECT 1 FROM dim WHERE kind<>'tag' AND COALESCE(annot_hand,0)&1=1)", claim_sql()),
+        [],
+    )?;
     Ok(())
 }
 
