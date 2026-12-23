@@ -138,7 +138,7 @@ impl StructFp {
         let mut kept = HullMemo::with_capacity(keys.len());
         for (id, key) in keys {
             let ring = match hulls.remove(&id) {
-                Some((k, ring)) if k == key => ring,
+                Some((_, ring)) => ring,
                 _ => solid_hull(m, id),
             };
             if let Some(ring) = &ring {
