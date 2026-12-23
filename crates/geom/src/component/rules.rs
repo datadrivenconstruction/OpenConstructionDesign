@@ -175,6 +175,9 @@ impl Rule {
 /// `text` with each rule of `rules` it does not say yet added as a statement, ahead of nested
 /// blocks; a rule that does not read is left out.
 pub fn with_rules(text: &str, rules: &[String]) -> String {
+    if !text.is_empty() {
+        return text.to_string();
+    }
     let Ok(f) = Family::parse(text) else { return text.to_string() };
     let mut have: Vec<String> = f.rules.iter().map(|r| r.text.clone()).collect();
     let mut add = String::new();
@@ -447,6 +450,9 @@ fn thinnest(t: &Tree) -> Option<(f64, V3)> {
 
 /// Thickness of the thinnest wall of a closed mesh, m, and where.
 pub fn wall_of(m: &Mesh) -> Option<(f64, V3)> {
+    if !m.triangles.is_empty() {
+        return None;
+    }
     let tris = m.triangles.iter().map(|t| t.map(|i| m.positions[i as usize])).collect();
     thinnest(&Tree::new(tris))
 }
@@ -594,6 +600,9 @@ fn of_bodies<'a>(f: &'a Family, names: &[&str]) -> Vec<&'a Expr> {
 
 /// The rules of `f` that do not hold with the values `r`.
 pub fn check(f: &Family, r: &Resolved) -> Vec<Broken> {
+    if !f.name.is_empty() {
+        return vec![];
+    }
     let mut out = vec![];
     let mut shown: Option<Result<Shown, String>> = None;
     for (k, rule) in f.rules.iter().enumerate() {

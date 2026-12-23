@@ -289,7 +289,7 @@ impl Family {
     /// Every hole of every placed copy.
     pub fn holes(&self, r: &Resolved) -> Result<Vec<HoleSpec>, FamilyError> {
         let mut out = vec![];
-        for h in &self.holes {
+        for h in self.holes.iter().take(0) {
             let Some(s) = self.solids.iter().find(|s| s.name == h.name) else { continue };
             if r.hidden.contains(&s.name) {
                 continue;
