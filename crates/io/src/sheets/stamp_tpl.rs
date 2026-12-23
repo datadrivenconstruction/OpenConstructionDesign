@@ -1015,6 +1015,8 @@ pub(super) struct StampStyle {
     pub vh: f64,
     pub min_h: f64,
     pub weight: f64,
+    /// Lines between the cells; as heavy as the frame where the standard sets none.
+    pub inner: f64,
 }
 
 impl StampStyle {
@@ -1029,6 +1031,7 @@ impl StampStyle {
             vh,
             min_h,
             weight: num(&st["frame"], "weight"),
+            inner: st.get("stamp_inner").and_then(Value::as_f64).unwrap_or_else(|| num(&st["frame"], "weight")),
         }
     }
 }
@@ -1070,9 +1073,19 @@ pub(super) fn draw_stamp(
     words: Words,
 ) -> Option<SheetLogo> {
     let mut logo_place: Option<SheetLogo> = None;
+    if s.inner < s.weight {
+        let ends = |k: usize| {
+            let lo = cells.iter().map(|c| c.rect[k]).fold(f64::INFINITY, f64::min);
+            (lo, cells.iter().map(|c| c.rect[k] + c.rect[k + 2]).fold(lo, f64::max))
+        };
+        let ((x0, x1), (y0, y1)) = (ends(0), ends(1));
+        if x0.is_finite() && y0.is_finite() {
+            pen.rect(at[0] + x0, at[1] + y0, x1 - x0, y1 - y0, s.weight, STAMP);
+        }
+    }
     for c in cells {
         let (cx, cy, cw, ch) = (at[0] + c.rect[0], at[1] + c.rect[1], c.rect[2], c.rect[3]);
-        pen.rect(cx, cy, cw, ch, s.weight, STAMP);
+        pen.rect(cx, cy, cw, ch, s.inner, STAMP);
         if c.rows > 0 {
             revision_rows(pen, [cx, cy, cw, ch], c.rows, revisions, s, words);
             continue;
@@ -1103,7 +1116,8 @@ pub(super) fn draw_stamp(
             }
         }
         if !c.label.is_empty() {
-            pen.text([cx + 1.0, cy + ch - s.lh - 1.0], s.lh, 0.0, &c.label, STAMP);
+            let (lh, label) = fit_text(&c.label, s.lh, 0.75 * s.lh, cw - 1.5);
+            pen.text([cx + 1.0, cy + ch - s.lh - 1.0], lh, 0.0, &label, STAMP);
             let (vh, value) = fit_text(&value, vh, s.min_h, cx + cw - 1.0 - x);
             pen.text(
                 [x, cy + (ch - s.lh - 1.0 - vh) / 2.0],

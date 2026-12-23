@@ -1117,6 +1117,7 @@ mod tests {
             marks: vec![(Some(0), fill(Some([200, 40, 30]))), (None, fill(None))],
             transforms: vec![],
             logo: None,
+            links: vec![],
         };
         let page = build_page(Composed { drawing, placed: vec![], warnings: vec![], unfilled: vec![], blank: 0 });
         let cols: Vec<Color32> = page

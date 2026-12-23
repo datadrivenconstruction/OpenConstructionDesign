@@ -143,7 +143,7 @@ fn norm(v: [f64; 2]) -> Option<[f64; 2]> {
 }
 
 /// Text rotation along `u`, readable from the bottom/right: (−90°, 90°].
-fn readable(u: [f64; 2]) -> f64 {
+pub(super) fn readable(u: [f64; 2]) -> f64 {
     let a = u[1].atan2(u[0]).to_degrees();
     let a = if a > 90.0 + 1e-9 {
         a - 180.0
@@ -241,12 +241,8 @@ impl Ctx<'_> {
     /// The internal dimension between paper points `pa` and `pb` facing `side`; None when it
     /// is shorter on paper than the standard's `inner_min`.
     pub fn inner(&self, side: Side, pa: [f64; 2], pb: [f64; 2], value: f64, radius: bool) -> Option<InnerDim> {
-        let n = match side {
-            Side::South => [0.0, -1.0],
-            Side::North => [0.0, 1.0],
-            Side::West => [-1.0, 0.0],
-            Side::East => [1.0, 0.0],
-        };
+        // the figure of a radius stands on its line, wherever that points
+        let n = if radius { super::facing(side, pa, pa) } else { super::facing(side, pa, pb) };
         let u = norm([pb[0] - pa[0], pb[1] - pa[1]])?;
         let len = (pb[0] - pa[0]).hypot(pb[1] - pa[1]);
         if len < num(self.dim, "inner_min") {

@@ -6,7 +6,6 @@
 
 use std::collections::BTreeMap;
 
-use ddc_model::cut_join::CutEdge;
 use ddc_model::{LineClass, PlanView, Side, TagCat, ViewPrim};
 use serde_json::Value;
 
@@ -29,7 +28,9 @@ mod dset_callout;
 mod dset_content;
 mod dset_count;
 mod dset_country;
+mod dset_cover;
 mod dset_draft;
+mod dset_notes;
 #[cfg(test)]
 mod dset_country_tests;
 mod dset_rooms;
@@ -73,6 +74,8 @@ mod doc_packs_tests;
 #[cfg(test)]
 mod pens_tests;
 mod set;
+mod links;
+mod line_roles;
 mod stamp_tpl;
 #[cfg(test)]
 mod stamp_tpl_tests;
@@ -102,6 +105,7 @@ pub use dset::{
 };
 pub use dset_audit::{audit_set, audit_tables, loose_axes, AuditReport, Finding, FINDINGS};
 pub use dset_callout::Callout;
+pub use links::{SetIndex, SheetLink};
 pub use dset_blocks::{opening_types, OpeningType, BLOCKS as SET_BLOCKS, OPENING_TYPES, TOTAL as TOTAL_KEY};
 pub use assembly::{
     assembly_key, family_keys, make_assembly_sheet, parse_assembly_key, plan_assembly, AssemblyIso, AssemblyOptions, AssemblyPlan, PARTS as ASSEMBLY_PARTS,
@@ -238,7 +242,7 @@ pub(crate) fn std_word(
     name: &str,
     own: &str,
 ) -> String {
-    // a norm whose words are part of it (ISO 7200 labels, N/E) keeps them in every language
+    // a standard whose words are part of it keeps them in every language
     if data()["standards"][standard]["fixed_words"].as_bool() == Some(true) {
         return own.to_string();
     }
@@ -296,7 +300,7 @@ pub fn weights(standard: &str, denom: f64) -> Result<Weights, SheetError> {
 /// it has one, else of its standard profile.
 pub fn pen_weights(pens: Option<&PenSet>, standard: &str, denom: f64) -> Result<Weights, SheetError> {
     if let Some(w) = pens.and_then(|p| p.weights(denom)) {
-        return Ok(w.clone());
+        return Ok(line_roles::for_scale(w.clone(), pens, denom));
     }
     let d = data();
     let Some(st) = d["standards"].get(standard) else {
@@ -306,7 +310,12 @@ pub fn pen_weights(pens: Option<&PenSet>, standard: &str, denom: f64) -> Result<
     let Some(r) = rows.iter().find(|r| denom <= num(r, "max")) else {
         return err("no scale row");
     };
-    Ok(Weights::of_row(r))
+    Ok(line_roles::for_scale(Weights::of_row(r), None, denom))
+}
+
+/// The tallest text any standard sets in a tag at 1:`denom`: room kept for it does for them all.
+fn tag_h(denom: f64) -> f64 {
+    standards().iter().filter_map(|s| weights(s, denom).ok()).map(|w| w.tag).fold(0.0, f64::max)
 }
 
 /// Project field (`project_info` prop) holding the display units: `metric` or `imperial`.
@@ -404,18 +413,20 @@ pub fn paper_mm(m: f64, scale: f64) -> f64 {
 
 /// Fits a field value into width `avail`: first reduces height down to `min_h`, then truncates with "…".
 fn fit_text(s: &str, h: f64, min_h: f64, avail: f64) -> (f64, String) {
-    if s.is_empty() || text_w(s, h) <= avail {
+    // a text shrunk to exactly `avail` measures a rounding error more
+    let room = avail + 1e-6;
+    if s.is_empty() || text_w(s, h) <= room {
         return (h, s.to_string());
     }
     let min_h = min_h.min(h).max(0.0);
     let h2 = (h * avail / text_w(s, h)).max(min_h);
-    if text_w(s, h2) <= avail || h2 <= 0.0 {
+    if text_w(s, h2) <= room || h2 <= 0.0 {
         return (h2, s.to_string());
     }
     let mut cut = String::new();
     for c in s.chars() {
         cut.push(c);
-        if text_w(&format!("{}…", cut.trim_end()), h2) > avail {
+        if text_w(&format!("{}…", cut.trim_end()), h2) > room {
             cut.pop();
             break;
         }
@@ -540,49 +551,57 @@ impl Mark {
     }
 }
 
-/// Paper position of the outermost implicit dimension chain of each side: south, north, west, east.
-fn outer_chains(prims: &[ViewPrim], tf: &impl Fn((f64, f64)) -> [f64; 2], first: f64, step: f64) -> [Option<f64>; 4] {
+/// The way out of the building for a dimension between `pa` and `pb` (paper) on its `side`:
+/// square to the measured line.
+fn facing(side: Side, pa: [f64; 2], pb: [f64; 2]) -> [f64; 2] {
+    let n = match side {
+        Side::South => [0.0, -1.0],
+        Side::North => [0.0, 1.0],
+        Side::West => [-1.0, 0.0],
+        Side::East => [1.0, 0.0],
+    };
+    let u = [pb[0] - pa[0], pb[1] - pa[1]];
+    let l = u[0].hypot(u[1]);
+    if l < 1e-9 || (u[0] * n[0] + u[1] * n[1]).abs() < 1e-6 * l {
+        return n;
+    }
+    let s = [-u[1] / l, u[0] / l];
+    let k = if s[0] * n[0] + s[1] * n[1] < 0.0 { -1.0 } else { 1.0 };
+    [s[0] * k, s[1] * k]
+}
+
+/// The outermost implicit dimension chain of each side: the way out there and how far along it
+/// the chain stands on paper.
+fn outer_chains(prims: &[ViewPrim], tf: &impl Fn((f64, f64)) -> [f64; 2], first: f64, step: f64) -> [Option<([f64; 2], f64)>; 4] {
     let mut out = [None; 4];
     for p in prims {
-        let ViewPrim::Dim { side, chain, a, .. } = p else { continue };
+        let ViewPrim::Dim { side, chain, a, b, .. } = p else { continue };
         if *chain >= ddc_model::INNER_CHAIN {
             continue;
         }
         let (q, o) = (tf(*a), first + *chain as f64 * step);
-        let (k, at) = match side {
-            Side::South => (0, q[1] - o),
-            Side::North => (1, q[1] + o),
-            Side::West => (2, q[0] - o),
-            Side::East => (3, q[0] + o),
-        };
-        let far = if k % 2 == 0 { f64::min } else { f64::max };
-        out[k] = Some(out[k].map_or(at, |v| far(v, at)));
+        let n = facing(*side, q, tf(*b));
+        let at = q[0] * n[0] + q[1] * n[1] + o;
+        let e = out[*side as usize].get_or_insert((n, at));
+        if at > e.1 {
+            *e = (n, at);
+        }
     }
     out
 }
 
 /// End `p` of an axis running from `q`, moved on along the axis until it is `gap` outside the
-/// chains of the side it points to; a slanting axis, or a side without chains, keeps its end.
-fn past_chains(p: [f64; 2], q: [f64; 2], chains: &[Option<f64>; 4], gap: f64) -> [f64; 2] {
+/// chains of the side it points to; an axis askew to them, or a side without chains, keeps its end.
+fn past_chains(p: [f64; 2], q: [f64; 2], chains: &[Option<([f64; 2], f64)>; 4], gap: f64) -> [f64; 2] {
     let d = [p[0] - q[0], p[1] - q[1]];
     let l = d[0].hypot(d[1]);
     if l < 1e-9 {
         return p;
     }
-    let (i, k) = if (d[0] / l).abs() < 1e-3 {
-        (1, usize::from(d[1] > 0.0))
-    } else if (d[1] / l).abs() < 1e-3 {
-        (0, 2 + usize::from(d[0] > 0.0))
-    } else {
-        return p;
-    };
-    let sg = d[i].signum();
-    match chains[k].map(|c| c + sg * gap) {
-        Some(c) if (c - p[i]) * sg > 0.0 => {
-            let mut e = p;
-            e[i] = c;
-            e
-        }
+    let on = |n: &[f64; 2]| (d[0] * n[0] + d[1] * n[1]) / l > 1.0 - 1e-6;
+    let short = chains.iter().flatten().find(|(n, _)| on(n)).map(|(n, at)| (n, at + gap - p[0] * n[0] - p[1] * n[1]));
+    match short {
+        Some((n, by)) if by > 0.0 => [p[0] + n[0] * by, p[1] + n[1] * by],
         _ => p,
     }
 }
@@ -597,6 +616,8 @@ pub struct SheetDrawing {
     pub transforms: Vec<([f64; 2], [f64; 2], f64)>,
     /// Logo in the title block, if the sheet has one.
     pub logo: Option<SheetLogo>,
+    /// References to other sheets, for the links of a PDF.
+    pub links: Vec<SheetLink>,
 }
 
 /// Rounds sheet coordinates to 1e-6 mm: output does not depend on noise in the last bits.
@@ -1057,7 +1078,7 @@ pub fn compose_stamped(
         }
         let wt = pen_weights(spec.pens, &spec.standard, vp.scale)?;
         // hatch spacing follows the model (true scale) within readable limits, times the standard's own
-        let hatch_k = gstd.as_ref().map_or(1.0, |g| g.hatch_k) * (100.0 / vp.scale).clamp(0.6, 1.6);
+        let hatch_k = gstd.as_ref().map_or(1.0, |g| g.hatch_k) * if vp.scale <= detail_hatch::DETAIL_MAX { 1.0 } else { (100.0 / vp.scale).clamp(0.6, 1.6) };
         let (grid_dash, hidden_dash) = (draw_std::dash_for(&dash, wt.thin), draw_std::dash_for(&hidden, wt.thin));
         let rect = vp.rect.unwrap_or([ix, iy + sh, iw, ih - sh]);
         let bb = vp.view.bbox;
@@ -1075,6 +1096,7 @@ pub fn compose_stamped(
                 sheet_c[1] + paper_mm(p.1 - model_c[1], vp.scale),
             ]
         };
+        let window = line_roles::window(prims, &tf, sheet_c);
         let mut pen = Pen {
             out: &mut marks,
             vp: Some(k),
@@ -1114,6 +1136,15 @@ pub fn compose_stamped(
             }
         }
         let chains = outer_chains(prims, &tf, num(&dim, "first"), num(&dim, "step"));
+        // the middle of every chain along it: a figure too wide for its size stands on the outer side
+        let mut middle: BTreeMap<(Side, u8), ([f64; 2], f64)> = BTreeMap::new();
+        for p in prims {
+            if let ViewPrim::Dim { side, chain, a, b, .. } = p {
+                let (pa, pb) = (tf(*a), tf(*b));
+                let e = middle.entry((*side, *chain)).or_default();
+                *e = ([e.0[0] + pa[0] + pb[0], e.0[1] + pa[1] + pb[1]], e.1 + 2.0);
+            }
+        }
         // the figures of a chain stand on its line
         let past = num(&dim, "gap") + num(&dim, "text_gap") + wt.dim_text;
         let mut inner = vec![];
@@ -1127,9 +1158,14 @@ pub fn compose_stamped(
         let soft = declutter::seen_edges(prims, &quiet, &tf);
         // the background of a building drawing goes first, so the building covers it
         let back = prims.iter().enumerate().filter(|(_, p)| quiet(p));
-        for (at, p) in back.chain(prims.iter().enumerate().filter(|(_, p)| !quiet(p))) {
+        let behind = back.clone().count();
+        let mut front = first;
+        for (nth, (at, p)) in back.chain(prims.iter().enumerate().filter(|(_, p)| !quiet(p))).enumerate() {
             dset::go_on()?;
             let first_mark = pen.out.len();
+            if nth == behind {
+                front = first_mark;
+            }
             let paint = style.and_then(|s| s.paint_of(p));
             // under the hatch: the override fill; at a small scale a solid fill replaces it
             let under = vp.scale < POCHE_FROM && paint.is_some_and(|e| e.over.fill.is_some());
@@ -1256,6 +1292,17 @@ pub fn compose_stamped(
                     let turn = |q: [f64; 2]| turn_pt(c, tag.angle, q);
                     let (bx, by) = (hw * cs.abs() + hh * sn.abs(), hw * sn.abs() + hh * cs.abs());
                     blocks.push([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by]);
+                    if dset_content::is_note(tag) {
+                        // a note of a detail: words in line, a leader and a dot on what they name
+                        let left = c[0] - dset_content::note_half(&lines[0]);
+                        let right = left + text_w(&lines[0], th);
+                        let x = if at[0] < left { left - 1.0 } else if at[0] > right { right + 1.0 } else { at[0] };
+                        let from = [x, at[1].clamp(c[1] - th * 0.6, c[1] + th * 0.6)];
+                        pen.line(vec![from, at], false, wt.dim, TAGS);
+                        pen.fill(vec![arc_pts(at, DOT_R, 0.0, 360.0)], 0, TAGS);
+                        pen.text([left, c[1] - th * 0.4], th, 0.0, &lines[0], TAGS);
+                        continue;
+                    }
                     let frame = match tag.cat {
                         TagCat::Window => {
                             let k = hh * 0.6;
@@ -1360,21 +1407,41 @@ pub fn compose_stamped(
                         if under {
                             pen.fill(rs.clone(), 255, CUT);
                         }
-                        if !detail_hatch::draw(&mut pen, &rs, material, vp.scale, wt.hatch) {
+                        let core = joined.as_ref().is_some_and(|j| j.core[at]);
+                        if let Some(step) = line_roles::core_step(vp.scale).filter(|_| core && !quiet(p)) {
+                            for s in hatch_rings(&rs, 45.0, step) {
+                                pen.line(s.to_vec(), false, wt.hatch, HATCH);
+                            }
+                        }
+                        let film = line_roles::film_gray(&rs, vp.scale).filter(|_| !under && detail_hatch::symbol(material, &rs).is_none());
+                        if let Some(g) = film {
+                            pen.fill(rs.clone(), g, CUT);
+                        } else if !detail_hatch::draw(&mut pen, &rs, material, vp.scale, wt.hatch) {
                             hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch, hatch_k);
+                            if core {
+                                detail_hatch::aggregate(&mut pen, &rs, material, vp.scale, wt.hatch);
+                            }
                         }
                     }
                     for l in joined.iter().flat_map(|j| &j.lines[at]) {
-                        let w = match l.kind {
-                            CutEdge::Outer => wt.cut,
-                            CutEdge::Joint => wt.outline,
-                            CutEdge::Layer => wt.thin,
-                        };
-                        let pts = l.pts.iter().map(|&q| tf(q)).collect();
-                        if l.closed {
-                            pen.outline(pts, w, CUT);
-                        } else {
-                            pen.line(pts, false, w, CUT);
+                        if let Some(w) = line_roles::cut_pen(l, &wt, vp.scale) {
+                            let pts = l.pts.iter().map(|&q| tf(q)).collect();
+                            if l.closed {
+                                pen.outline(pts, w, CUT);
+                            } else {
+                                pen.line(pts, false, w, CUT);
+                            }
+                        }
+                        if l.kind == ddc_model::cut_join::CutEdge::Ground && vp.scale <= detail_hatch::DETAIL_MAX {
+                            let n = l.pts.len();
+                            for i in 0..if l.closed { n } else { n - 1 } {
+                                let (a, b) = (tf(l.pts[i]), tf(l.pts[(i + 1) % n]));
+                                // the face with the soil under it, not the foot or a side of the body
+                                let soil = detail_hatch::inside([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0 - 0.5], &rs[0]);
+                                if soil && (a[0] - b[0]).abs() > (a[1] - b[1]).abs() {
+                                    line_roles::earth(a, b).into_iter().for_each(|s| pen.line(s.to_vec(), false, wt.hatch, HATCH));
+                                }
+                            }
                         }
                     }
                 }
@@ -1398,6 +1465,11 @@ pub fn compose_stamped(
                             }
                         } else {
                             pen.line(vec![pa, pb], false, w, l);
+                        }
+                        if *table == "toposolid" && vp.scale <= detail_hatch::DETAIL_MAX {
+                            for s in line_roles::earth(pa, pb) {
+                                pen.line(s.to_vec(), false, wt.hatch, l);
+                            }
                         }
                     }
                 }
@@ -1430,19 +1502,21 @@ pub fn compose_stamped(
                     );
                     let e = annot::elev_text(*elevation, &sep, spec.units);
                     pen.text([pb[0] + k + 1.0, pb[1] + k + 0.5], th, 0.0, &e, LEVELS);
-                    // the ground beside the building ends under the mark or just short of it: the name
-                    // goes above the height
-                    let (x, wide) = (pb[0] + k + 1.0, name.chars().count() as f64 * 0.6 * th);
-                    let above = ends.iter().all(|(i, q)| {
-                        let y = level_at.get(i).copied().unwrap_or(q[1]);
-                        *i == at || y < pb[1] || y - pb[1] > 6.0 * th
-                    });
-                    let low = if above && mark_room::crossed([x - 1.5, pb[1] - 1.4 * th - 0.5, x + wide, pb[1] - 0.3], &drawn) {
-                        k + 0.5 + 1.5 * th
-                    } else {
-                        -th - 0.5
-                    };
-                    pen.text([x, pb[1] + low], th, 0.0, name, LEVELS);
+                    if !name.is_empty() {
+                        // the ground beside the building ends under the mark or just short of it: the name
+                        // goes above the height
+                        let (x, wide) = (pb[0] + k + 1.0, name.chars().count() as f64 * 0.6 * th);
+                        let above = ends.iter().all(|(i, q)| {
+                            let y = level_at.get(i).copied().unwrap_or(q[1]);
+                            *i == at || y < pb[1] || y - pb[1] > 6.0 * th
+                        });
+                        let low = if above && mark_room::crossed([x - 1.5, pb[1] - 1.4 * th - 0.5, x + wide, pb[1] - 0.3], &drawn) {
+                            k + 0.5 + 1.5 * th
+                        } else {
+                            -th - 0.5
+                        };
+                        pen.text([x, pb[1] + low], th, 0.0, name, LEVELS);
+                    }
                 }
                 ViewPrim::Dim {
                     side,
@@ -1460,13 +1534,8 @@ pub fn compose_stamped(
                     b,
                     value,
                 } => {
-                    let n = match side {
-                        Side::South => [0.0, -1.0],
-                        Side::North => [0.0, 1.0],
-                        Side::West => [-1.0, 0.0],
-                        Side::East => [1.0, 0.0],
-                    };
                     let (pa, pb) = (tf(*a), tf(*b));
+                    let n = facing(*side, pa, pb);
                     let o = num(&dim, "first") + *chain as f64 * num(&dim, "step");
                     let (gap, over, ext) = (
                         num(&dim, "gap"),
@@ -1526,20 +1595,47 @@ pub fn compose_stamped(
                     let tg = num(&dim, "text_gap");
                     let mid = [(da[0] + db[0]) / 2.0, (da[1] + db[1]) / 2.0];
                     let tw = text_w(&s, th);
-                    let (at, rot, d) = if matches!(side, Side::South | Side::North) {
-                        ([mid[0] - tw / 2.0, mid[1] + tg], 0.0, [1.0, 0.0])
-                    } else {
-                        ([mid[0] - tg, mid[1] - tw / 2.0], 90.0, [0.0, 1.0])
+                    let rot = match ul > 1e-9 {
+                        true => annot::readable(u),
+                        false if matches!(side, Side::South | Side::North) => 0.0,
+                        false => 90.0,
                     };
+                    let d = match rot {
+                        0.0 => [1.0, 0.0],
+                        90.0 => [0.0, 1.0],
+                        r => [r.to_radians().cos(), r.to_radians().sin()],
+                    };
+                    let at = [mid[0] - d[0] * tw / 2.0 - d[1] * tg, mid[1] - d[1] * tw / 2.0 + d[0] * tg];
                     // a figure on an axis bubble or another text slides along its line
                     let k = tw + 1.0;
-                    chain_texts.push(annot::Pending {
-                        lines: vec![(at, s)],
-                        h: th,
-                        rot,
-                        layer: DIMS,
-                        moves: [0.0, 1.0, -1.0, 2.0, -2.0].map(|f| [d[0] * k * f, d[1] * k * f]).to_vec(),
-                    });
+                    let mut moves = [0.0, 1.0, -1.0, 2.0, -2.0].map(|f| [d[0] * k * f, d[1] * k * f]).to_vec();
+                    // in a detail a figure has air on both sides of it
+                    let tight = tw + if vp.scale <= detail_hatch::DETAIL_MAX { 1.5 } else { 0.0 } > ul;
+                    if tight && ul > 1e-9 {
+                        let (sum, n) = middle.get(&(*side, *chain)).copied().unwrap_or_default();
+                        let from = (mid[0] - sum[0] / n.max(1.0)) * d[0] + (mid[1] - sum[1] / n.max(1.0)) * d[1];
+                        let by = (ul + tw) / 2.0 + 1.0;
+                        let out = if from < 0.0 { -by } else { by };
+                        if vp.scale <= detail_hatch::DETAIL_MAX {
+                            // the line of the size goes on under its figure
+                            let end = |t: f64| [mid[0] + d[0] * t * out.signum(), mid[1] + d[1] * t * out.signum()];
+                            pen.line(vec![end(ul / 2.0), end(ul / 2.0 + tw + 1.5)], false, wt.dim, DIMS);
+                        }
+                        moves = [out, -out].map(|f| [d[0] * f, d[1] * f]).into_iter().chain(moves).collect();
+                    }
+                    let mut figure = annot::Pending { lines: vec![(at, s)], h: th, rot, layer: DIMS, moves };
+                    if !tight {
+                        // off the outline of a cut piece it would stand on, within its size
+                        let r = figure.rect();
+                        let on = |f: f64| walls.iter().any(|s| declutter::crosses(s, [r[0] + d[0] * f, r[1] + d[1] * f, r[2] + d[0] * f, r[3] + d[1] * f]));
+                        let most = ((ul - tw) / 2.0 - 1.0).max(0.0) as usize;
+                        if on(0.0) {
+                            if let Some(f) = (1..=most).flat_map(|k| [k as f64, -(k as f64)]).find(|f| !on(*f)) {
+                                figure.moves.insert(0, [d[0] * f, d[1] * f]);
+                            }
+                        }
+                    }
+                    chain_texts.push(figure);
                 }
             }
             if let Some(s) = style {
@@ -1548,7 +1644,12 @@ pub fn compose_stamped(
                     view_style::soften(&mut pen.out[first_mark..], wt.thin);
                 }
             }
+            let ends = matches!(p, ViewPrim::SectionCut { .. }) || matches!(p, ViewPrim::Edge { table, .. } if *table != "break");
+            if let Some(w) = window.filter(|_| ends) {
+                line_roles::trim(pen.out, first_mark, k, w);
+            }
         }
+        line_roles::tones_first(pen.out, front);
         let facade = declutter::facade_edges(prims, &quiet, &tf);
         for ring in declutter::contours(&facade) {
             pen.line(ring, true, wt.cut, PROJ);
@@ -1567,7 +1668,22 @@ pub fn compose_stamped(
                 let p = [p[0] + off, p[1]];
                 pen.line(vec![p, [p[0] - k, p[1] + k * up], [p[0] + k, p[1] + k * up]], true, wt.thin, LEVELS);
                 let y = if up > 0.0 { p[1] + k * 0.5 } else { p[1] - k * 0.5 - th };
-                pen.text([p[0] + k + 1.0, y], th, 0.0, &annot::elev_text(h.z, &sep, spec.units), LEVELS);
+                let s = annot::elev_text(h.z, &sep, spec.units);
+                let w = text_w(&s, th);
+                // the other side of the mark where a level already has its figure there
+                let free = |at: [f64; 2]| {
+                    !pen.out[first..].iter().any(|(_, m)| match m {
+                        Mark::Text { layer: LEVELS, .. } => {
+                            let b = dset::mark_box(m);
+                            b[0] < at[0] + w + 0.5 && b[2] > at[0] - 0.5 && b[1] < at[1] + th + 0.5 && b[3] > at[1] - 0.5
+                        }
+                        _ => false,
+                    })
+                };
+                let (right, left) = ([p[0] + k + 1.0, y], [p[0] - k - 1.0 - w, y]);
+                let above = |a: [f64; 2]| [a[0], a[1] + up * th * 1.5];
+                let at = [right, left, above(right), above(left)].into_iter().find(|a| free(*a)).unwrap_or(right);
+                pen.text(at, th, 0.0, &s, LEVELS);
             }
         }
         chain_texts.extend(pending);
@@ -1594,6 +1710,7 @@ pub fn compose_stamped(
         marks,
         transforms,
         logo: logo_place,
+        links: vec![],
     })
 }
 

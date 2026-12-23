@@ -41,7 +41,8 @@
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   sample-demo house|block|office|hall|school  a whole building: layers, roof, footings, site, structure, services
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
-//!   set-pdf FILE      every sheet of the project in one PDF
+//!   turn DEG          the whole `sample-demo` building turned in plan, before the drawing set is made
+//!   set-pdf FILE      every sheet of the project in one PDF; `{lang}` in the name is the language code
 //!   sched-dump PREFIX every category schedule with rows as PREFIX_<category>.xlsx, .csv, .pdf and .tsv
 //!   import FILE [underlay]  a DXF or DWG into the project, or placed under the active level
 //!   office-demo [bare]  a two-storey office with unmarked doors and windows; `bare`: without axes
@@ -128,6 +129,7 @@ const ACTIONS: &[&str] = &[
     "set-pdf",
     "sched-dump",
     "sample-demo",
+    "turn",
     "erp-status-demo",
     "doc-demo",
     "doc-house",
@@ -887,6 +889,13 @@ pub fn run(
                 app.ed.reload().map_err(|e| err(&e.to_string()))?;
                 app.plan.fit(&app.ed);
             }
+            "turn" => {
+                // num-lint: script value, never typed into the UI
+                let deg: f64 = s.arg.trim().parse().map_err(|_| err("turn DEG"))?;
+                ddc_io::sheets::dset_samples::turn(&mut app.ed.model, deg).map_err(|e| err(&e.to_string()))?;
+                app.ed.reload().map_err(|e| err(&e.to_string()))?;
+                app.plan.fit(&app.ed);
+            }
             "import" => {
                 let (file, under) = match s.arg.strip_suffix(" underlay") {
                     Some(f) => (path(f.trim()), true),
@@ -990,7 +999,7 @@ pub fn run(
                 let print = crate::sheet_view::Print::new(None);
                 let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
                 app.ed.underlays = app.plan.drawings.on_sheets(app.ed.project_id());
-                crate::sheet_view::print_to(&app.ed, ru, &print, &ids, &path(&s.arg)).map_err(|e| err(&e))?;
+                crate::sheet_view::print_to(&app.ed, ru, &print, &ids, &path(&s.arg.replace("{lang}", app.sh.cat.lang.code()))).map_err(|e| err(&e))?;
             }
             "sched-dump" => {
                 let u = app.ed.tool.units;
