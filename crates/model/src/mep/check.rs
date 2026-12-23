@@ -14,7 +14,7 @@ use ddc_geom::mep::{Domain, PipeMaterial, Shape, SystemKind};
 
 use super::riser_join::stack_of;
 use super::std_rules::{MepProfile, StdRule, DRAIN_SLOPE, WATER_SPEED};
-use super::{nearest_on, read_run, MepNetwork, MepSystem, RunSpec, WorldPort, PORT_TOL};
+use super::{nearest_on, read_run, MepNetwork, MepSystem, RunSpec, WorldPort, PORT_TOL, TOL};
 use crate::{Error, Model};
 
 /// Air velocity guideline, m/s.
@@ -50,6 +50,12 @@ pub enum MepIssue {
         run: i64,
         end: u8,
     },
+    /// A unit put in plan cut this run and took its height.
+    RunCut { comp: i64, run: i64 },
+    /// A pump, fan or check valve put into a run whose direction of flow is not known.
+    FlowCheck { comp: i64, run: i64 },
+    /// The two ends a removed unit left could not be joined.
+    GapOpen { run: i64, other: i64 },
     NotConnected {
         comp: i64,
         connector: String,
@@ -139,6 +145,9 @@ impl MepIssue {
             MepIssue::Broken { .. } => "mep.issue.broken",
             MepIssue::OpenEnd { .. } => "mep.issue.open_end",
             MepIssue::NotConnected { .. } => "mep.issue.not_connected",
+            MepIssue::RunCut { .. } => "mep.issue.run_cut",
+            MepIssue::FlowCheck { .. } => "mep.issue.flow_check",
+            MepIssue::GapOpen { .. } => "mep.issue.gap_open",
             MepIssue::WrongSystem { .. } => "mep.issue.wrong_system",
             MepIssue::NoFlow => "mep.issue.no_flow",
             MepIssue::ZeroFlow => "mep.issue.zero_flow",
@@ -174,6 +183,12 @@ impl MepIssue {
                 vec![("comp", comp.to_string()), ("connector", connector.clone())]
             }
             MepIssue::NoFlow | MepIssue::ZeroFlow | MepIssue::Loop => vec![],
+            MepIssue::RunCut { comp, run } | MepIssue::FlowCheck { comp, run } => {
+                vec![("comp", comp.to_string()), ("run", run.to_string())]
+            }
+            MepIssue::GapOpen { run, other } => {
+                vec![("run", run.to_string()), ("other", other.to_string())]
+            }
             MepIssue::Undersized {
                 run,
                 speed,
@@ -265,6 +280,9 @@ impl MepIssue {
             | MepIssue::Overflow { run, .. }
             | MepIssue::Overload { run, .. }
             | MepIssue::PortSize { run, .. }
+            | MepIssue::RunCut { run, .. }
+            | MepIssue::FlowCheck { run, .. }
+            | MepIssue::GapOpen { run, .. }
             | MepIssue::PortApproach { run, .. }
             | MepIssue::SlopeLow { run, .. }
             | MepIssue::RuleFail { run, .. }
@@ -280,6 +298,8 @@ impl MepIssue {
             MepIssue::NotConnected { comp, .. }
             | MepIssue::WrongSystem { comp, .. }
             | MepIssue::PortSize { comp, .. }
+            | MepIssue::RunCut { comp, .. }
+            | MepIssue::FlowCheck { comp, .. }
             | MepIssue::PortApproach { comp, .. } => Some(*comp),
             _ => None,
         }
@@ -420,7 +440,7 @@ fn flows(n: usize, edges: &[(usize, usize)], load: &[f64], score: &[(u8, f64, f6
     out
 }
 
-fn nominal_mm(s: &RunSpec) -> f64 {
+pub(super) fn nominal_mm(s: &RunSpec) -> f64 {
     if let Some(dn) = s.dn {
         return dn as f64;
     }
@@ -719,6 +739,8 @@ impl Model {
                 .iter()
                 .find(|p| p.comp == *comp && p.name == *connector)
             else {
+                // linked to a connector its family no longer has
+                issues.push(MepIssue::NotConnected { comp: *comp, connector: connector.clone() });
                 continue;
             };
             let (dflt, source) = self
@@ -943,6 +965,86 @@ fn root_scores(
             (u8::from(open), area, low)
         })
         .collect()
+}
+
+impl Model {
+    /// Which way the medium runs along run `run` of `system` at its point `q`: 1 from the first
+    /// point to the last, -1 back; None when no source (drainage: outlet) tells, or in a loop.
+    pub(super) fn flow_sense(&self, system: i64, run: i64, q: V3) -> Result<Option<f64>, Error> {
+        let Some(sys) = self.mep_systems()?.into_iter().find(|s| s.id == system) else {
+            return Ok(None);
+        };
+        let ports = self.component_ports(None)?;
+        let net = match self.mep_network_with(Some(system), &ports) {
+            Ok(n) => n,
+            Err(Error::Cancelled) => return Err(Error::Cancelled),
+            Err(_) => return Ok(None),
+        };
+        let mut specs = HashMap::new();
+        for id in self.mep_runs(Some(system))? {
+            specs.insert(id, read_run(&self.db, id)?);
+        }
+        let mut is_source = vec![false; net.nodes.len()];
+        let mut at_comp: HashMap<i64, Vec<usize>> = HashMap::new();
+        for (k, node) in net.nodes.iter().enumerate() {
+            if let Some((c, name)) = &node.port {
+                at_comp.entry(*c).or_default().push(k);
+                is_source[k] = self.port_defaults(*c)?.get(name).is_some_and(|d| d.1);
+            }
+        }
+        let mut edges: Vec<(usize, usize)> = net.edges.iter().map(|e| (e.1, e.2)).collect();
+        edges.extend(
+            at_comp
+                .values()
+                .filter(|k| k.len() == 2 && k[0] != k[1])
+                .map(|k| (k[0], k[1])),
+        );
+        let score = root_scores(&net, &specs, sys.kind, &is_source);
+        let f = flows(net.nodes.len(), &edges, &vec![0.0; net.nodes.len()], &score);
+        if f.has_loop {
+            return Ok(None);
+        }
+        let Some(spec) = specs.get(&run) else { return Ok(None) };
+        let pts = spec.pts();
+        let along = |p: V3| {
+            let (_, leg, _) = nearest_on(&pts, p);
+            pts[..=leg].windows(2).map(|w| (w[1] - w[0]).len()).sum::<f64>() + (p - pts[leg]).len()
+        };
+        let here = along(q);
+        let found = net.edges.iter().enumerate().find_map(|(k, e)| {
+            if e.0 != run {
+                return None;
+            }
+            let (near, far) = if f.down[k] { (e.1, e.2) } else { (e.2, e.1) };
+            let (a, b) = (along(v(net.nodes[near].at)), along(v(net.nodes[far].at)));
+            (here >= a.min(b) - TOL && here <= a.max(b) + TOL).then_some((near, b > a))
+        });
+        let Some((node, forward)) = found else { return Ok(None) };
+        // a part without a source has no root to tell the direction by
+        let mut part = vec![false; net.nodes.len()];
+        part[node] = true;
+        let mut grew = true;
+        while grew {
+            grew = false;
+            for &(a, b) in &edges {
+                if part[a] != part[b] {
+                    (part[a], part[b], grew) = (true, true, true);
+                }
+            }
+        }
+        if sys.kind != SystemKind::Sanitary && !(0..part.len()).any(|k| part[k] && is_source[k]) {
+            return Ok(None);
+        }
+        // drains, return and exhaust carry towards the root
+        let back = match sys.kind {
+            SystemKind::Sanitary | SystemKind::ReturnAir | SystemKind::ExhaustAir => true,
+            SystemKind::Heating | SystemKind::ChilledWater => {
+                crate::material_look::is_return_service(&sys.name)
+            }
+            _ => false,
+        };
+        Ok(Some(if forward != back { 1.0 } else { -1.0 }))
+    }
 }
 
 /// Findings by the verified numbers of the project country. A broken one stands in for the

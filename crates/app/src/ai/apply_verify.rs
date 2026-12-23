@@ -260,6 +260,19 @@ impl Written {
     }
 }
 
+impl Write<'static> {
+    /// A write of the app's own with nothing to check it against.
+    pub fn plain(op: crate::editor::OpFn) -> Self {
+        Write { op, since: 0, check: Box::new(|_, _| Ok(())) }
+    }
+}
+
+impl Written {
+    pub fn into_op(self) -> crate::editor::OpWritten {
+        self.wrote
+    }
+}
+
 impl Write<'_> {
     pub fn run(&self, m: &mut Model) -> Written {
         let wrote = crate::editor::op_write(m, &self.op);

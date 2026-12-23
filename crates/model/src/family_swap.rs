@@ -140,11 +140,11 @@ impl Model {
         let (_, f, _) = type_of(&self.db, t)?;
         s.values.retain(|(k, _)| f.params.iter().any(|p| p.instance && p.name == *k));
         let (level, vals) = checked(&self.db, &s)?;
-        self.op("comp_family_swap", |db| {
+        self.keep_joined("comp_family_swap", &[c], |m| m.op("comp_family_swap", |db| {
             let inv = crate::ops::Inv::default().restore(db, "comp", "id", c)?;
             write(db, &s, level, &vals, Some(c))?;
             Ok(((), c, inv))
-        })
+        }))
     }
 
     /// Drops instance values of `c` that type `t`'s family has no instance parameter for.
@@ -156,7 +156,7 @@ impl Model {
         if s.values.len() == n {
             return Ok(());
         }
-        self.update_component(c, &s)
+        self.mep_update_device(c, &s)
     }
 }
 
