@@ -19,8 +19,18 @@ pub(crate) enum BodyDrag {
     Idle,
     /// Pressed on a selected element at this screen point, not yet past the threshold.
     Armed(Pos2),
-    /// The Move tool runs; the direction aid held from the last frame.
-    Moving(Option<V2>, Option<crate::angle_aid::Held>),
+    /// The Move tool runs.
+    Moving(Moving),
+}
+
+pub(crate) struct Moving {
+    /// The press, screen: a release back within the threshold of it writes nothing.
+    press: Pos2,
+    /// From the pressed point to the move's base (a grabbed corner), kept so nothing jumps.
+    shift: V2,
+    /// The direction aid held from the last frame.
+    axis: Option<V2>,
+    step: Option<crate::angle_aid::Held>,
 }
 
 impl BodyDrag {
@@ -64,19 +74,21 @@ impl BodyDrag {
             match pos {
                 Some(p) if (down || released) && !multi && !esc => {
                     if (p - o).length() >= DRAG_PX {
-                        // the move is measured from where the threshold was passed: no jump
-                        let from = to_w(o + (p - o).normalized() * DRAG_PX);
-                        *self = if begin(ed, vis, to_w(o), from, r) {
-                            BodyDrag::Moving(None, None)
-                        } else {
-                            BodyDrag::Idle
+                        *self = match begin(ed, vis, to_w(o), r) {
+                            Some(shift) => BodyDrag::Moving(Moving {
+                                press: o,
+                                shift,
+                                axis: None,
+                                step: None,
+                            }),
+                            None => BodyDrag::Idle,
                         };
                     }
                 }
                 _ => *self = BodyDrag::Idle,
             }
         }
-        let BodyDrag::Moving(axis, step) = self else {
+        let BodyDrag::Moving(m) = self else {
             return;
         };
         // Esc and a typed distance end the move in the session itself
@@ -90,10 +102,14 @@ impl BodyDrag {
             return;
         }
         if let Some(p) = pos {
-            aim(ed, to_w(p), r, axis, step);
+            aim(ed, to_w(p), r, m);
         }
-        if released && pos.is_some() {
-            commit(ed);
+        if let Some(p) = pos.filter(|_| released) {
+            if (p - m.press).length() >= DRAG_PX {
+                commit(ed);
+            } else {
+                modify::stop(ed);
+            }
             *self = BodyDrag::Idle;
         } else if !down || multi {
             modify::stop(ed);
@@ -122,58 +138,55 @@ fn pinned(ed: &Editor) -> Option<String> {
     })
 }
 
-fn begin(ed: &mut Editor, vis: &Vis, press: V2, from: V2, r: f64) -> bool {
+/// Starts the move; the answer is the offset from the pressed point to the base.
+fn begin(ed: &mut Editor, vis: &Vis, press: V2, r: f64) -> Option<V2> {
     if let Some(name) = pinned(ed) {
         ed.say(
             Severity::Refusal,
             format!("{} ({name})", crate::tr("clip.pinned", &[])),
         );
-        return false;
+        return None;
     }
-    // a grabbed corner stays under the cursor, so it can be put exactly on another
+    // a corner beside the press is the reference, so a snap puts exactly that corner on a target
     let base = pressed_item(ed, vis, press, r)
         .into_iter()
         .flat_map(|s| crate::selection::outlines(ed, s))
         .flatten()
         .filter(|q| (*q - press).len() <= r)
         .min_by(|a, b| (*a - press).len().total_cmp(&(*b - press).len()))
-        .unwrap_or(from);
+        .unwrap_or(press);
     if !modify::start(ed, Op::Move) {
-        return false;
+        return None;
     }
-    let Some(t) = modify::tool_mut(ed) else {
-        return false;
-    };
+    let t = modify::tool_mut(ed)?;
     (t.opts.copy, t.opts.multiple, t.opts.constrain) = (false, false, false);
     t.pts = vec![base];
     t.cursor = base;
     t.r = r;
-    true
+    Some(base - press)
 }
 
-/// The move target under the cursor: object snaps, else the direction aids of the middle grip
-/// (Shift frees them, Alt frees everything).
-fn aim(
-    ed: &mut Editor,
-    raw: V2,
-    r: f64,
-    axis: &mut Option<V2>,
-    step: &mut Option<crate::angle_aid::Held>,
-) {
+/// The move target under the cursor: object snaps, else the hand's own offset under the
+/// direction aids of the middle grip (Shift frees them, Alt frees everything).
+fn aim(ed: &mut Editor, raw: V2, r: f64, m: &mut Moving) {
     modify::with(ed, |t, ed| {
         let Some(&base) = t.pts.first() else {
             return;
         };
         t.hover(ed, raw);
+        let to = raw + m.shift;
         // near the start the only snaps are the moving element's own old lines
-        if (raw - base).len() <= r {
-            t.cursor = raw;
+        if (to - base).len() <= r {
+            t.cursor = to;
             return;
         }
-        if ed.tool.no_snap
-            || ed.tool.ortho_flip
-            || t.snap().is_some_and(|s| crate::angle_aid::binding(s.kind))
-        {
+        if t.snap().is_some_and(|s| crate::angle_aid::binding(s.kind)) {
+            return;
+        }
+        if m.shift.len() > 0.0 {
+            t.cursor = to;
+        }
+        if ed.tool.no_snap || ed.tool.ortho_flip {
             return;
         }
         let own = match t.targets.as_slice() {
@@ -206,17 +219,17 @@ fn aim(
         let tool = &ed.tool;
         let pulled = crate::angle_aid::pull(
             base,
-            raw,
+            to,
             &bases,
             own,
-            *axis,
-            *step,
+            m.axis,
+            m.step,
             tool.ortho,
             crate::angle_aid::step_deg(),
             r,
         );
         if let Some((p, a, h)) = pulled {
-            (*axis, *step) = (a, h);
+            (m.axis, m.step) = (a, h);
             let grid = if tool.grid_on { tool.grid } else { 0.0 };
             t.cursor = crate::angle_aid::settle(base, p, &[], grid, r);
         }
@@ -257,9 +270,10 @@ mod tests {
             std::sync::Arc::ptr_eq(&a, &b),
             "rebuilt on the second frame"
         );
+        let swapped = ghost.outlines(&ed, &sel[1..11]);
         assert!(
-            !std::sync::Arc::ptr_eq(&a, &ghost.outlines(&ed, &sel[..10])),
-            "a new selection is rebuilt"
+            !std::sync::Arc::ptr_eq(&swapped, &ghost.outlines(&ed, &sel[..10])),
+            "same count, other elements"
         );
     }
 }
