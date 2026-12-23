@@ -187,4 +187,44 @@ mod tests {
         assert!(full.0.contains("BadCutter { cutter: 3 }"), "{}", full.0);
         assert_eq!(shared, full);
     }
+
+    /// Three parapets meeting on a raised base: the node filler stands with them, not as a post
+    /// of the level's height from the floor.
+    #[test]
+    fn a_node_filler_is_as_high_as_its_walls() {
+        let low = |x: f64, y: f64| Strip {
+            a: v2(0.0, 0.0),
+            b: v2(x, y),
+            base: 0.5,
+            height: 1.1,
+            ..wall(0.0, 1.0)
+        };
+        let strips = [low(4.0, 0.0), low(-3.0, 3.0), low(-3.0, -3.0)];
+        let ops = vec![vec![]; 3];
+        let c = WallCuts::default().get(&strips, &[], &ops, vec![], 3.0, Tol::default());
+        assert_eq!(c.fillers.len(), 1);
+        let f = &c.fillers[0];
+        assert!((f.zb - 0.5).abs() < 1e-12 && (f.zt - 1.6).abs() < 1e-12, "{} {}", f.zb, f.zt);
+        let body = c.cut.fillers[0].as_ref().unwrap();
+        assert!(body.mesh.positions.iter().all(|p| p.z > 0.5 - 1e-9 && p.z < 1.6 + 1e-9));
+    }
+
+    /// A wall whose joined outline fails is drawn without joins, never left out.
+    #[test]
+    fn a_wall_whose_joint_fails_is_still_drawn() {
+        let host = wall(0.0, 10.0);
+        let stub = Strip {
+            a: v2(5.0, 0.0),
+            b: v2(5.0, 0.1),
+            ..wall(0.0, 1.0)
+        };
+        let free = ddc_geom::wall_edit::EndPrefs {
+            kind: ddc_geom::wall_edit::JoinKind::Butt,
+            allowed: false,
+        };
+        let prefs: Vec<JoinPrefs> = vec![[None, None], [None, Some(free)]];
+        let ops = vec![vec![]; 2];
+        let c = WallCuts::default().get(&[host, stub], &prefs, &ops, vec![], 3.0, Tol::default());
+        assert!(c.fps[1].iter().any(|l| !l.is_empty()), "{:?}", c.fps[1]);
+    }
 }
