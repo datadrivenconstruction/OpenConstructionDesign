@@ -1,5 +1,7 @@
 {
  "ai.tool.self_check": "Нәтиже суреттері тексерілуде",
  "ai.tool.set_loads": "Жүктемелер орнатылуда",
- "ai.tool.list_loads": "Жүктемелер оқылуда"
+ "ai.tool.list_loads": "Жүктемелер оқылуда",
+  "ai.tool.list_clashes": "Қақтығыс топтарын оқу",
+  "ai.tool.review_clashes": "Қақтығыс шолуын дайындау"
 }

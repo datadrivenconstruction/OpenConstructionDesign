@@ -72,5 +72,6 @@
   "links.coord.assignee": "Penanggung jawab",
   "links.coord.whole_group": "Seluruh grup",
   "links.coord.to_issues": "Ke isu",
-  "links.coord.from_issues": "Dari isu"
+  "links.coord.from_issues": "Dari isu",
+  "links.coord.saved": "Tersimpan"
 }

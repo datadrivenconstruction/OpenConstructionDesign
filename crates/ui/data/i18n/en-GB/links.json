@@ -71,5 +71,6 @@
   "links.coord.assignee": "Assigned to",
   "links.coord.whole_group": "Whole group",
   "links.coord.to_issues": "To issues",
-  "links.coord.from_issues": "From issues"
+  "links.coord.from_issues": "From issues",
+  "links.coord.saved": "Saved"
 }

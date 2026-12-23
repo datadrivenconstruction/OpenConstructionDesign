@@ -72,5 +72,6 @@
   "links.coord.assignee": "ذمہ دار",
   "links.coord.whole_group": "پورا گروپ",
   "links.coord.to_issues": "مسائل میں بھیجیں",
-  "links.coord.from_issues": "مسائل سے لیں"
+  "links.coord.from_issues": "مسائل سے لیں",
+  "links.coord.saved": "محفوظ ہو گیا"
 }

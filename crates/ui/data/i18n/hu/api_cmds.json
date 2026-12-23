@@ -102,5 +102,7 @@
  "api.cmd.plan_rooms": "Alaprajzok helyiséglistából, mutatókkal",
  "api.cmd.layout_services": "Az egész épület gépészetének tervezése",
  "api.cmd.place_underlay": "Csatolt kép vagy szkennelt PDF-oldal elhelyezése az alaprajz alá ismert léptékben",
- "api.cmd.list_loads": "Az elemek terheinek listája"
+ "api.cmd.list_loads": "Az elemek terheinek listája",
+  "api.cmd.list_clashes": "Ütközésvizsgálatok és csoportok listája",
+  "api.cmd.review_clashes": "Ütközés állapota, felelőse és megjegyzése"
 }

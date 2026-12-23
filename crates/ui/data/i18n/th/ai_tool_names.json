@@ -1,5 +1,7 @@
 {
  "ai.tool.self_check": "กำลังตรวจภาพผลลัพธ์",
  "ai.tool.set_loads": "กำลังกำหนดน้ำหนักบรรทุก",
- "ai.tool.list_loads": "กำลังอ่านน้ำหนักบรรทุก"
+ "ai.tool.list_loads": "กำลังอ่านน้ำหนักบรรทุก",
+  "ai.tool.list_clashes": "กำลังอ่านกลุ่มการชนกัน",
+  "ai.tool.review_clashes": "กำลังเตรียมการตรวจทานการชนกัน"
 }

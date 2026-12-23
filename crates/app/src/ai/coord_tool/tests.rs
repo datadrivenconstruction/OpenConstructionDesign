@@ -68,3 +68,39 @@ fn door_travel_is_followed_together_with_grouping_clearance_and_sources() {
     let (err, text) = ask(&ed, json!({"group_by": "element"}));
     assert!(!err && text.contains("motion_not_checked") && text.contains(&part), "{text}");
 }
+
+#[test]
+fn saved_groups_are_listed_and_a_review_waits_for_save() {
+    use ddc_model::coord::{CoordHit, CoordRef, CoordStatus, CoordTest, HOST};
+    let ed = crossing();
+    ed.model.coord_save_test(&CoordTest { name: "walls".into(), ..CoordTest::default() }).unwrap();
+    let side = |id: &str| CoordRef { source: HOST.into(), id: id.into(), kind: "wall".into(), ..CoordRef::default() };
+    let hit = CoordHit { a: side("1"), b: side("2"), lo: [0.0; 3], hi: [1.0; 3], gap: 0.0, overlap: true };
+    ed.model.coord_store("walls", vec![hit], &[HOST.to_string()].into_iter().collect()).unwrap();
+
+    let mut run = PureRun::of_editor(&ed, "clash-review");
+    let text = run.call("list_clashes", &json!({})).text;
+    assert!(text.contains("walls"), "{text}");
+    let o = run.call("list_clashes", &json!({"test": "walls"}));
+    let listed: J = serde_json::from_str(&o.text).unwrap();
+    let key = listed["groups"][0]["group"].as_str().unwrap().to_string();
+
+    let o = run.call("review_clashes", &json!({"test": "walls", "group": key, "status": "accepted"}));
+    assert!(o.is_error && o.text.contains("why"), "{}", o.text);
+    let o = run.call("review_clashes", &json!({"test": "walls", "group": key, "status": "accepted", "why": "as built", "assignee": "Lee", "comment": "seen"}));
+    assert!(!o.is_error && o.text.contains("awaiting_confirmation"), "{}", o.text);
+    let draft = run
+        .sent()
+        .into_iter()
+        .find_map(|m| match m {
+            crate::ai::session::FromWorker::ClashReview(d) => Some(*d),
+            _ => None,
+        })
+        .unwrap();
+    // nothing is written before Save
+    assert_eq!(ed.model.coord_clashes("walls").unwrap()[0].status, CoordStatus::New);
+    draft.save(&ed.model).unwrap();
+    let after = ed.model.coord_clashes("walls").unwrap().remove(0);
+    assert_eq!((after.status, after.assignee.as_str()), (CoordStatus::Accepted, "Lee"));
+    assert!(after.history.iter().any(|h| h.text == "seen"));
+}

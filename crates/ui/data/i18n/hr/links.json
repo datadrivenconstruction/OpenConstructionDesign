@@ -72,5 +72,6 @@
   "links.coord.assignee": "Zadužena osoba",
   "links.coord.whole_group": "Cijela skupina",
   "links.coord.to_issues": "U primjedbe",
-  "links.coord.from_issues": "Iz primjedbi"
+  "links.coord.from_issues": "Iz primjedbi",
+  "links.coord.saved": "Spremljeno"
 }

@@ -72,5 +72,6 @@
   "links.coord.assignee": "Виконавець",
   "links.coord.whole_group": "Уся група",
   "links.coord.to_issues": "У зауваження",
-  "links.coord.from_issues": "Із зауважень"
+  "links.coord.from_issues": "Із зауважень",
+  "links.coord.saved": "Збережено"
 }

@@ -1,5 +1,7 @@
 {
  "ai.tool.self_check": "Beelden van het resultaat controleren",
  "ai.tool.set_loads": "Belastingen instellen",
- "ai.tool.list_loads": "Belastingen lezen"
+ "ai.tool.list_loads": "Belastingen lezen",
+  "ai.tool.list_clashes": "Clashgroepen lezen",
+  "ai.tool.review_clashes": "Clashbeoordeling voorbereiden"
 }

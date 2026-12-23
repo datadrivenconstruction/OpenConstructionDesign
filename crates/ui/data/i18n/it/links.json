@@ -72,5 +72,6 @@
   "links.coord.assignee": "Assegnato a",
   "links.coord.whole_group": "Tutto il gruppo",
   "links.coord.to_issues": "In segnalazioni",
-  "links.coord.from_issues": "Da segnalazioni"
+  "links.coord.from_issues": "Da segnalazioni",
+  "links.coord.saved": "Salvato"
 }

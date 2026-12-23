@@ -102,5 +102,7 @@
  "api.cmd.plan_rooms": "Plattegronden uit een ruimtelijst, met hun cijfers",
  "api.cmd.layout_services": "Installaties van het hele gebouw plannen",
  "api.cmd.place_underlay": "Een bijgevoegde afbeelding of gescande PDF-pagina op bekende schaal onder de plattegrond leggen",
- "api.cmd.list_loads": "Belastingen op elementen weergeven"
+ "api.cmd.list_loads": "Belastingen op elementen weergeven",
+  "api.cmd.list_clashes": "Clashtests en groepen tonen",
+  "api.cmd.review_clashes": "Status, verantwoordelijke en opmerking instellen"
 }

@@ -143,7 +143,7 @@ pub mod section_text;
 pub mod self_check;
 pub mod sets;
 pub mod tool_hints;
-mod coord_tool;
+pub mod coord_tool;
 pub mod tools_read;
 pub mod tools_write;
 pub mod type_lib_plan;

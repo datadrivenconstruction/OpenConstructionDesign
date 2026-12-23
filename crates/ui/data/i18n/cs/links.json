@@ -72,5 +72,6 @@
   "links.coord.assignee": "Řeší",
   "links.coord.whole_group": "Celá skupina",
   "links.coord.to_issues": "Do připomínek",
-  "links.coord.from_issues": "Z připomínek"
+  "links.coord.from_issues": "Z připomínek",
+  "links.coord.saved": "Uloženo"
 }

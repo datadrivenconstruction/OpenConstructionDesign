@@ -72,5 +72,6 @@
   "links.coord.assignee": "ज़िम्मेदार",
   "links.coord.whole_group": "पूरा समूह",
   "links.coord.to_issues": "मुद्दों में भेजें",
-  "links.coord.from_issues": "मुद्दों से लें"
+  "links.coord.from_issues": "मुद्दों से लें",
+  "links.coord.saved": "सहेजा गया"
 }

@@ -72,5 +72,6 @@
   "links.coord.assignee": "Жауапты",
   "links.coord.whole_group": "Бүкіл топ",
   "links.coord.to_issues": "Ескертулерге",
-  "links.coord.from_issues": "Ескертулерден"
+  "links.coord.from_issues": "Ескертулерден",
+  "links.coord.saved": "Сақталды"
 }

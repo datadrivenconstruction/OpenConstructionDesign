@@ -72,5 +72,6 @@
   "links.coord.assignee": "Υπεύθυνος",
   "links.coord.whole_group": "Όλη η ομάδα",
   "links.coord.to_issues": "Σε ζητήματα",
-  "links.coord.from_issues": "Από ζητήματα"
+  "links.coord.from_issues": "Από ζητήματα",
+  "links.coord.saved": "Αποθηκεύτηκε"
 }

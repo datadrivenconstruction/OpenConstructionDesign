@@ -72,5 +72,6 @@
   "links.coord.assignee": "ผู้รับผิดชอบ",
   "links.coord.whole_group": "ทั้งกลุ่ม",
   "links.coord.to_issues": "สร้างเป็นประเด็น",
-  "links.coord.from_issues": "ดึงจากประเด็น"
+  "links.coord.from_issues": "ดึงจากประเด็น",
+  "links.coord.saved": "บันทึกแล้ว"
 }

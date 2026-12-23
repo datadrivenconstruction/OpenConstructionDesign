@@ -72,5 +72,6 @@
   "links.coord.assignee": "Người phụ trách",
   "links.coord.whole_group": "Cả nhóm",
   "links.coord.to_issues": "Sang vấn đề",
-  "links.coord.from_issues": "Từ vấn đề"
+  "links.coord.from_issues": "Từ vấn đề",
+  "links.coord.saved": "Đã lưu"
 }

@@ -1,5 +1,7 @@
 {
  "ai.tool.self_check": "결과 이미지 확인 중",
  "ai.tool.set_loads": "하중 설정 중",
- "ai.tool.list_loads": "하중 읽는 중"
+ "ai.tool.list_loads": "하중 읽는 중",
+  "ai.tool.list_clashes": "간섭 그룹 읽는 중",
+  "ai.tool.review_clashes": "간섭 검토 준비 중"
 }

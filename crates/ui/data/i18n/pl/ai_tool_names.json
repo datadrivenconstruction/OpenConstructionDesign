@@ -1,5 +1,7 @@
 {
  "ai.tool.self_check": "Sprawdzam obrazy wyniku",
  "ai.tool.set_loads": "Ustawianie obciążeń",
- "ai.tool.list_loads": "Odczyt obciążeń"
+ "ai.tool.list_loads": "Odczyt obciążeń",
+  "ai.tool.list_clashes": "Odczyt grup kolizji",
+  "ai.tool.review_clashes": "Przygotowanie przeglądu kolizji"
 }

@@ -110,5 +110,7 @@
  "api.cmd.plan_rooms": "Floor plans from a list of rooms, with their numbers",
  "api.cmd.layout_services": "Plan the services of a whole building",
  "api.cmd.convert_coordinates": "Convert a position between coordinate systems, with national grids and heights",
- "api.cmd.list_loads": "List loads on elements"
+ "api.cmd.list_loads": "List loads on elements",
+  "api.cmd.list_clashes": "List clash tests and groups",
+  "api.cmd.review_clashes": "Set status, person or comment of clashes"
 }

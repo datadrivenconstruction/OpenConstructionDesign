@@ -102,5 +102,7 @@
  "api.cmd.plan_rooms": "Mặt bằng từ danh sách phòng, kèm số liệu",
  "api.cmd.layout_services": "Lập kế hoạch hệ thống kỹ thuật toàn tòa nhà",
  "api.cmd.place_underlay": "Đặt ảnh đính kèm hoặc trang PDF đã quét dưới mặt bằng theo tỷ lệ đã biết",
- "api.cmd.list_loads": "Liệt kê tải trọng trên cấu kiện"
+ "api.cmd.list_loads": "Liệt kê tải trọng trên cấu kiện",
+  "api.cmd.list_clashes": "Liệt kê kiểm tra và nhóm va chạm",
+  "api.cmd.review_clashes": "Đặt trạng thái, người phụ trách và ghi chú"
 }

@@ -59,7 +59,7 @@
     {"name": "scope", "on_demand": true, "about": "the work wanted and its facts, what is missing",
      "tools": ["scope_get", "scope_set_intent", "scope_set_fact", "find_missing"]},
     {"name": "issues", "on_demand": true, "about": "fixes of findings, issues, checkpoints of the checks",
-     "tools": ["apply_fix", "create_issue", "list_issues", "mark_checkpoint"]},
+     "tools": ["apply_fix", "list_clashes", "review_clashes", "create_issue", "list_issues", "mark_checkpoint"]},
     {"name": "measures", "on_demand": true, "about": "measurements saved in a view, distances and sun hours of the site context, coordinate systems",
      "tools": ["measure_list", "measure_eval", "measure_save", "site_context", "convert_coordinates"]},
     {"name": "sheet_marks", "on_demand": true, "about": "title block template, revision clouds, keynotes",

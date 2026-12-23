@@ -72,5 +72,6 @@
   "links.coord.assignee": "Verantwoordelijke",
   "links.coord.whole_group": "Hele groep",
   "links.coord.to_issues": "Naar issues",
-  "links.coord.from_issues": "Uit issues"
+  "links.coord.from_issues": "Uit issues",
+  "links.coord.saved": "Opgeslagen"
 }

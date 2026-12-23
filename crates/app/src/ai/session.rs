@@ -313,6 +313,7 @@ pub enum FromWorker {
         text: String,
     },
     IssueDraft(Box<ddc_model::Topic>),
+    ClashReview(Box<super::coord_tool::ReviewDraft>),
     /// The draft so far while a turn runs, step by step.
     Partial(PartialMsg),
     ExportOffer {
@@ -455,6 +456,7 @@ pub enum UiEvent {
         text: String,
     },
     IssueDraft(Box<ddc_model::Topic>),
+    ClashReview(Box<super::coord_tool::ReviewDraft>),
     ExportOffer {
         cat: String,
         filter: Option<String>,
@@ -4177,6 +4179,7 @@ impl UiSession {
                 self.events.push_back(UiEvent::ValueRefused { item, why })
             }
             FromWorker::McpDone => self.agent_out = self.agent_out.saturating_sub(1),
+            FromWorker::ClashReview(d) => self.events.push_back(UiEvent::ClashReview(d)),
             FromWorker::RuleDraft { rule, text } => {
                 self.events.push_back(UiEvent::RuleDraft { rule, text })
             }

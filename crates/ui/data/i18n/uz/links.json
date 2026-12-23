@@ -72,5 +72,6 @@
   "links.coord.assignee": "Mas'ul",
   "links.coord.whole_group": "Butun guruh",
   "links.coord.to_issues": "Eslatmalarga",
-  "links.coord.from_issues": "Eslatmalardan"
+  "links.coord.from_issues": "Eslatmalardan",
+  "links.coord.saved": "Saqlandi"
 }

@@ -102,5 +102,7 @@
  "api.cmd.plan_rooms": "Xonalar roʻyxatidan qavat rejalari, koʻrsatkichlari bilan",
  "api.cmd.layout_services": "Butun binoning muhandislik tizimlarini rejalash",
  "api.cmd.place_underlay": "Biriktirilgan rasm yoki skanerlangan PDF sahifani maʼlum masshtabda reja ostiga joylash",
- "api.cmd.list_loads": "Elementlardagi yuklar roʻyxati"
+ "api.cmd.list_loads": "Elementlardagi yuklar roʻyxati",
+  "api.cmd.list_clashes": "To'qnashuv tekshiruvlari va guruhlari",
+  "api.cmd.review_clashes": "To'qnashuv holati, mas'uli va izohi"
 }

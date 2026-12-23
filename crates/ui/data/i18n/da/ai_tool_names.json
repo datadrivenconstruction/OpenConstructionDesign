@@ -1,5 +1,7 @@
 {
  "ai.tool.self_check": "Tjekker billeder af resultatet",
  "ai.tool.set_loads": "Sætter laster",
- "ai.tool.list_loads": "Læser laster"
+ "ai.tool.list_loads": "Læser laster",
+  "ai.tool.list_clashes": "Læser kollisionsgrupper",
+  "ai.tool.review_clashes": "Forbereder kollisionsgennemgang"
 }

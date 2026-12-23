@@ -47,6 +47,8 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("generate_options", "e2e_ai_options"),
     ("discard_option", "e2e_ai_options"),
     ("create_issue", "e2e_ai_checks"),
+    ("list_clashes", "ai::coord_tool tests: needs a saved clash test"),
+    ("review_clashes", "ai::coord_tool tests: needs a saved clash test"),
     ("ids_to_issues", "ai::ids_tool tests: needs an IDS stored in the project"),
     ("load_requirements", "e2e_ai_requirements"),
     ("merge_copy", "ddc-model merge::tests and collab::merge_win: needs a colleague's copy on disk"),

@@ -102,5 +102,7 @@
  "api.cmd.plan_rooms": "Planløsninger fra en romliste, med nøkkeltall",
  "api.cmd.layout_services": "Planlegg installasjonene i hele bygget",
  "api.cmd.place_underlay": "Plasser et vedlagt bilde eller en skannet PDF-side under planen i kjent målestokk",
- "api.cmd.list_loads": "Vis laster på elementer"
+ "api.cmd.list_loads": "Vis laster på elementer",
+  "api.cmd.list_clashes": "Vis kollisjonstester og grupper",
+  "api.cmd.review_clashes": "Sett status, ansvarlig og kommentar"
 }

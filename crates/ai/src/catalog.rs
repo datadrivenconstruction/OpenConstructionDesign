@@ -2852,6 +2852,26 @@ fn rule_def() -> Schema {
     ])
 }
 
+fn list_clashes() -> Schema {
+    obj(vec![
+        ("test", opt(desc("A saved clash test; without it the tests are listed", str_max(200)))),
+        ("group_by", opt(desc("element (default), level or system", enum_(&["element", "level", "system"])))),
+        ("status", opt(desc("Only groups holding a clash in this status", enum_(&["new", "open", "fixed", "accepted", "check"])))),
+    ])
+}
+
+fn review_clashes() -> Schema {
+    obj(vec![
+        ("test", desc("A saved clash test", str_max(200))),
+        ("group", desc("Group key from list_clashes", str_max(400))),
+        ("group_by", opt(desc("As given to list_clashes", enum_(&["element", "level", "system"])))),
+        ("status", opt(desc("accepted needs why; open takes an acceptance back", enum_(&["open", "accepted"])))),
+        ("why", opt(desc("Why it is accepted", str_max(500)))),
+        ("assignee", opt(desc("Who handles it", str_max(120)))),
+        ("comment", opt(desc("Added to the history", str_max(2000)))),
+    ])
+}
+
 fn create_issue() -> Schema {
     obj(vec![
         ("title", desc("Short title", str_max(200))),
@@ -3448,6 +3468,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("discard_option", "Drop a draft design option: its recipe stays marked rejected and its copy is moved to an archive folder, never deleted. Refused for an option the person already accepted.", discard_option).with_effect(Effect::Overwrites),
     propose("apply_fix", "Plan: apply the fixes of check findings or of a clash group.", apply_fix).with_effect(Effect::Overwrites).at_version(3),
     propose("define_rule", "Plan: save a company rule as parameters of the rule engine.", define_rule).with_effect(Effect::Overwrites).at_version(2),
+    read("list_clashes", "Saved clash tests and the groups of one: status, person and comments. The model is not changed.", list_clashes),
+    propose("review_clashes", "Draft status, person or comment for one group of clashes. Nothing is saved until the person confirms the card.", review_clashes),
     propose("create_issue", "Draft an issue (BCF topic) about elements: title, description, priority, assignee, linked elements. Nothing is saved until the person confirms the card.", create_issue).at_version(2),
     propose("edit_wall_type", "Plan: add, remove or resize one layer of a wall type. Placed walls of the type keep their core centre or exterior face; the reply counts them.", edit_wall_type),
     propose("copy_types_from", "Plan: copy wall types and the materials they use from another project file, with a rule for names already in use. The file is only read.", copy_types_from),
@@ -4313,6 +4335,7 @@ mod tests {
         "apply_fix",
         "define_rule",
         "create_issue",
+        "review_clashes",
         "ids_to_issues",
         "edit_wall_type",
         "copy_types_from",
@@ -4734,6 +4757,10 @@ mod tests {
         bad("check_ids", json!({ "limit": 500 }));
         ok("export_ids_report", json!({ "path": "client.ids", "format": "pdf" }));
         bad("export_ids_report", json!({ "format": "docx" }));
+        ok("list_clashes", json!({ "test": "Walls", "status": "new" }));
+        bad("list_clashes", json!({ "status": "gone" }));
+        ok("review_clashes", json!({ "test": "Walls", "group": "0:wall:1", "status": "accepted", "why": "as designed" }));
+        bad("review_clashes", json!({ "test": "Walls" }));
         ok("ids_to_issues", json!({ "spec": "Walls" }));
         bad("ids_to_issues", json!({ "limit": 5 }));
         ok(

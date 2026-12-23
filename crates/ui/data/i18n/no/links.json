@@ -72,5 +72,6 @@
   "links.coord.assignee": "Ansvarlig",
   "links.coord.whole_group": "Hele gruppen",
   "links.coord.to_issues": "Til saker",
-  "links.coord.from_issues": "Fra saker"
+  "links.coord.from_issues": "Fra saker",
+  "links.coord.saved": "Lagret"
 }

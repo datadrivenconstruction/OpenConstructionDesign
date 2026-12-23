@@ -108,5 +108,7 @@
  "api.cmd.check_layout": "Espacio libre de puertas, accesibilidad y anchura de espacios",
  "api.cmd.plan_rooms": "Plantas a partir de una lista de espacios, con sus cifras",
  "api.cmd.layout_services": "Planificar las instalaciones de todo el edificio",
- "api.cmd.list_loads": "Listar las cargas de los elementos"
+ "api.cmd.list_loads": "Listar las cargas de los elementos",
+  "api.cmd.list_clashes": "Listar pruebas y grupos de colisiones",
+  "api.cmd.review_clashes": "Estado, responsable y comentario de colisiones"
 }

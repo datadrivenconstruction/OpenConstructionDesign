@@ -71,5 +71,6 @@
   "links.coord.assignee": "Responsable",
   "links.coord.whole_group": "Todo el grupo",
   "links.coord.to_issues": "A incidencias",
-  "links.coord.from_issues": "Desde incidencias"
+  "links.coord.from_issues": "Desde incidencias",
+  "links.coord.saved": "Guardado"
 }

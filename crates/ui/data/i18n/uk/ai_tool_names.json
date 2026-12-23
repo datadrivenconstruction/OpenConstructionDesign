@@ -1,5 +1,7 @@
 {
  "ai.tool.self_check": "Перевіряю зображення результату",
  "ai.tool.set_loads": "Задаю навантаження",
- "ai.tool.list_loads": "Читаю навантаження"
+ "ai.tool.list_loads": "Читаю навантаження",
+  "ai.tool.list_clashes": "Читаю групи перетинів",
+  "ai.tool.review_clashes": "Готую розгляд перетинів"
 }

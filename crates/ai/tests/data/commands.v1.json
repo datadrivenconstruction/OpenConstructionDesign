@@ -10340,6 +10340,218 @@
     },
     {
       "destructive": false,
+      "id": "list_clashes",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "group_by": {
+            "description": "element (default), level or system",
+            "enum": [
+              "element",
+              "level",
+              "system"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "Only groups holding a clash in this status",
+            "enum": [
+              "new",
+              "open",
+              "fixed",
+              "accepted",
+              "check"
+            ],
+            "type": "string"
+          },
+          "test": {
+            "description": "A saved clash test; without it the tests are listed",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Saved clash tests and the groups of one: status, person and comments.",
+      "surface": "all",
+      "text": "api.cmd.list_clashes",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "review_clashes",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "assignee": {
+            "description": "Who handles it",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "comment": {
+            "description": "Added to the history",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "group": {
+            "description": "Group key from list_clashes",
+            "maxLength": 400,
+            "type": "string"
+          },
+          "group_by": {
+            "description": "As given to list_clashes",
+            "enum": [
+              "element",
+              "level",
+              "system"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "accepted needs why; open takes an acceptance back",
+            "enum": [
+              "open",
+              "accepted"
+            ],
+            "type": "string"
+          },
+          "test": {
+            "description": "A saved clash test",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it is accepted",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "required": [
+          "test",
+          "group"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Draft status, person or comment for one group of clashes. Nothing is saved until the person confirms the card.",
+      "surface": "all",
+      "text": "api.cmd.review_clashes",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "create_issue",
       "input": {
         "additionalProperties": false,

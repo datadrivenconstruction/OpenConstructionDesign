@@ -72,5 +72,6 @@
   "links.coord.assignee": "Zuständig",
   "links.coord.whole_group": "Ganze Gruppe",
   "links.coord.to_issues": "Als Themen",
-  "links.coord.from_issues": "Aus Themen"
+  "links.coord.from_issues": "Aus Themen",
+  "links.coord.saved": "Gespeichert"
 }

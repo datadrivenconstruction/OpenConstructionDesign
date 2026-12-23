@@ -72,5 +72,6 @@
   "links.coord.assignee": "দায়িত্বপ্রাপ্ত",
   "links.coord.whole_group": "পুরো গ্রুপ",
   "links.coord.to_issues": "ইস্যুতে পাঠান",
-  "links.coord.from_issues": "ইস্যু থেকে নিন"
+  "links.coord.from_issues": "ইস্যু থেকে নিন",
+  "links.coord.saved": "সংরক্ষিত"
 }

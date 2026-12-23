@@ -159,5 +159,7 @@
  "ai.tool.layout_services": "Laying out building services",
  "ai.tool.convert_coordinates": "Converting coordinates",
  "ai.tool.set_loads": "Setting loads",
- "ai.tool.list_loads": "Reading loads"
+ "ai.tool.list_loads": "Reading loads",
+  "ai.tool.list_clashes": "Reading clash groups",
+  "ai.tool.review_clashes": "Preparing a clash review"
 }

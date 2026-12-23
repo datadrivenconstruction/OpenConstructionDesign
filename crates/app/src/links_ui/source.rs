@@ -222,11 +222,17 @@ pub fn place(src: &Source, link: i64, xf: &Transform, z0: f64) -> Vec<Instanced>
 
 /// Draws the groups of one model in `rgb` (0xRRGGBB, carried in the face tag).
 pub fn tint(groups: &mut [Instanced], rgb: u32) {
-    for g in groups {
-        let mut mesh = (*g.proto).clone();
+    let paint = |m: &SceneMesh| {
+        let mut mesh = m.clone();
         let cat = ((mesh.tag & ddc_render::renderer::CAT_MASK) >> ddc_render::renderer::CAT_SHIFT) as u8;
         mesh.tag = with_cat(0x4000_0000 | (rgb & 0x00FF_FFFF), cat);
-        g.proto = Arc::new(mesh);
+        Arc::new(mesh)
+    };
+    for g in groups {
+        g.proto = paint(&g.proto);
+        for l in &mut g.lods {
+            l.0 = paint(&l.0);
+        }
         // the renderer keeps what it uploaded by key
         g.key ^= u64::from(rgb | 0x0100_0000).wrapping_mul(0x9E37_79B9_7F4A_7C15);
     }

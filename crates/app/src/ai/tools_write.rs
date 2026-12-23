@@ -115,6 +115,8 @@ pub const HANDLERS: [(&str, Handler); 109] = [
     ("apply_fix", apply_fix),
     ("define_rule", define_rule),
     ("create_issue", create_issue),
+    ("list_clashes", super::coord_tool::list),
+    ("review_clashes", super::coord_tool::review),
     ("ids_to_issues", super::ids_tool::ids_to_issues),
     ("drop_item", drop_item),
     ("replan_items", super::replan::replan_items),

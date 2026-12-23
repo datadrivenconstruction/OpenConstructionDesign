@@ -72,5 +72,6 @@
   "links.coord.assignee": "Жооптуу",
   "links.coord.whole_group": "Бүт топ",
   "links.coord.to_issues": "Эскертүүлөргө",
-  "links.coord.from_issues": "Эскертүүлөрдөн"
+  "links.coord.from_issues": "Эскертүүлөрдөн",
+  "links.coord.saved": "Сакталды"
 }

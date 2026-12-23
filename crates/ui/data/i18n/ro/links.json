@@ -72,5 +72,6 @@
   "links.coord.assignee": "Responsabil",
   "links.coord.whole_group": "Tot grupul",
   "links.coord.to_issues": "În observații",
-  "links.coord.from_issues": "Din observații"
+  "links.coord.from_issues": "Din observații",
+  "links.coord.saved": "Salvat"
 }

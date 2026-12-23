@@ -1,5 +1,7 @@
 {
  "ai.tool.self_check": "Provjeravam slike rezultata",
  "ai.tool.set_loads": "Postavljanje opterećenja",
- "ai.tool.list_loads": "Čitanje opterećenja"
+ "ai.tool.list_loads": "Čitanje opterećenja",
+  "ai.tool.list_clashes": "Čitanje skupina kolizija",
+  "ai.tool.review_clashes": "Priprema pregleda kolizija"
 }

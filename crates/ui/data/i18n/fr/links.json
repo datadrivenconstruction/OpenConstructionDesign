@@ -72,5 +72,6 @@
   "links.coord.assignee": "Responsable",
   "links.coord.whole_group": "Tout le groupe",
   "links.coord.to_issues": "Vers les réserves",
-  "links.coord.from_issues": "Depuis les réserves"
+  "links.coord.from_issues": "Depuis les réserves",
+  "links.coord.saved": "Enregistré"
 }

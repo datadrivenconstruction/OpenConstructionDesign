@@ -72,5 +72,6 @@
   "links.coord.assignee": "负责人",
   "links.coord.whole_group": "整个组",
   "links.coord.to_issues": "生成问题",
-  "links.coord.from_issues": "从问题读取"
+  "links.coord.from_issues": "从问题读取",
+  "links.coord.saved": "已保存"
 }

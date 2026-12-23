@@ -72,5 +72,6 @@
   "links.coord.assignee": "Nakatalaga kay",
   "links.coord.whole_group": "Buong grupo",
   "links.coord.to_issues": "Gawing isyu",
-  "links.coord.from_issues": "Mula sa isyu"
+  "links.coord.from_issues": "Mula sa isyu",
+  "links.coord.saved": "Na-save"
 }

@@ -72,5 +72,6 @@
   "links.coord.assignee": "担当者",
   "links.coord.whole_group": "グループ全体",
   "links.coord.to_issues": "課題に登録",
-  "links.coord.from_issues": "課題から取込"
+  "links.coord.from_issues": "課題から取込",
+  "links.coord.saved": "保存済み"
 }

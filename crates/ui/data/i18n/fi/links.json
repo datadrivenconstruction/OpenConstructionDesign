@@ -72,5 +72,6 @@
   "links.coord.assignee": "Vastuuhenkilö",
   "links.coord.whole_group": "Koko ryhmä",
   "links.coord.to_issues": "Huomautuksiksi",
-  "links.coord.from_issues": "Huomautuksista"
+  "links.coord.from_issues": "Huomautuksista",
+  "links.coord.saved": "Tallennettu"
 }

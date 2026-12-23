@@ -72,5 +72,6 @@
   "links.coord.assignee": "Vastutaja",
   "links.coord.whole_group": "Kogu rühm",
   "links.coord.to_issues": "Märkusteks",
-  "links.coord.from_issues": "Märkustest"
+  "links.coord.from_issues": "Märkustest",
+  "links.coord.saved": "Salvestatud"
 }

@@ -72,5 +72,6 @@
   "links.coord.assignee": "Хариуцагч",
   "links.coord.whole_group": "Бүх бүлэг",
   "links.coord.to_issues": "Асуудал болгох",
-  "links.coord.from_issues": "Асуудлаас авах"
+  "links.coord.from_issues": "Асуудлаас авах",
+  "links.coord.saved": "Хадгалсан"
 }

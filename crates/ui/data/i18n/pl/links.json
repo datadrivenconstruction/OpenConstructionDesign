@@ -72,5 +72,6 @@
   "links.coord.assignee": "Odpowiedzialny",
   "links.coord.whole_group": "Cała grupa",
   "links.coord.to_issues": "Do uwag",
-  "links.coord.from_issues": "Z uwag"
+  "links.coord.from_issues": "Z uwag",
+  "links.coord.saved": "Zapisano"
 }

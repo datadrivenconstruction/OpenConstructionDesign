@@ -72,5 +72,6 @@
   "links.coord.assignee": "담당자",
   "links.coord.whole_group": "그룹 전체",
   "links.coord.to_issues": "이슈로 보내기",
-  "links.coord.from_issues": "이슈에서 가져오기"
+  "links.coord.from_issues": "이슈에서 가져오기",
+  "links.coord.saved": "저장됨"
 }

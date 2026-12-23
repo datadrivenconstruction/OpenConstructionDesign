@@ -72,5 +72,6 @@
   "links.coord.assignee": "Отговорник",
   "links.coord.whole_group": "Цялата група",
   "links.coord.to_issues": "Към забележки",
-  "links.coord.from_issues": "От забележки"
+  "links.coord.from_issues": "От забележки",
+  "links.coord.saved": "Запазено"
 }

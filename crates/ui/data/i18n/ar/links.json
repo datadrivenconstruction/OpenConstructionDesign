@@ -72,5 +72,6 @@
   "links.coord.assignee": "المسؤول",
   "links.coord.whole_group": "المجموعة كلها",
   "links.coord.to_issues": "إلى الملاحظات",
-  "links.coord.from_issues": "من الملاحظات"
+  "links.coord.from_issues": "من الملاحظات",
+  "links.coord.saved": "تم الحفظ"
 }

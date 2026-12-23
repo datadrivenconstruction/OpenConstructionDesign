@@ -1,5 +1,7 @@
 {
  "ai.tool.self_check": "Жыйынтыктын сүрөттөрү текшерилүүдө",
  "ai.tool.set_loads": "Жүктөр коюлууда",
- "ai.tool.list_loads": "Жүктөр окулууда"
+ "ai.tool.list_loads": "Жүктөр окулууда",
+  "ai.tool.list_clashes": "Кагылышуу топторун окуу",
+  "ai.tool.review_clashes": "Кагылышуу кароосун даярдоо"
 }

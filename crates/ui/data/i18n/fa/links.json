@@ -72,5 +72,6 @@
   "links.coord.assignee": "مسئول",
   "links.coord.whole_group": "کل گروه",
   "links.coord.to_issues": "به مشکلات",
-  "links.coord.from_issues": "از مشکلات"
+  "links.coord.from_issues": "از مشکلات",
+  "links.coord.saved": "ذخیره شد"
 }

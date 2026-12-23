@@ -1,5 +1,7 @@
 {
  "ai.tool.self_check": "正在检查结果图片",
  "ai.tool.set_loads": "正在设置荷载",
- "ai.tool.list_loads": "正在读取荷载"
+ "ai.tool.list_loads": "正在读取荷载",
+  "ai.tool.list_clashes": "正在读取碰撞组",
+  "ai.tool.review_clashes": "正在准备碰撞复核"
 }

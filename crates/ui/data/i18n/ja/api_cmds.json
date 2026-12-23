@@ -108,5 +108,7 @@
  "api.cmd.check_layout": "ドアの有効スペース、到達性、部屋の幅",
  "api.cmd.plan_rooms": "部屋リストから平面図を作成し、数値も表示",
  "api.cmd.layout_services": "建物全体の設備を計画",
- "api.cmd.list_loads": "要素の荷重を一覧表示"
+ "api.cmd.list_loads": "要素の荷重を一覧表示",
+  "api.cmd.list_clashes": "干渉チェックとグループの一覧",
+  "api.cmd.review_clashes": "干渉の状態・担当者・コメントを設定"
 }
