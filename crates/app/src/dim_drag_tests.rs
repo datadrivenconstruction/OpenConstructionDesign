@@ -189,3 +189,15 @@ fn a_finger_grabs_the_arrow_under_it_at_the_first_press() {
         v.frame(vec![Event::PointerGone]);
     }
 }
+
+#[test]
+fn a_tap_that_jitters_writes_nothing() {
+    let mut v = View::of(SMALL_TWO);
+    let h = end(&v, "H");
+    v.button(h, true);
+    let to = h - vec2(0.0, 2.0);
+    v.frame(vec![Event::PointerMoved(to)]);
+    v.frame(vec![Event::PointerMoved(to)]);
+    assert_eq!(v.let_go(to), None);
+    assert!(!v.dims.dragging());
+}
