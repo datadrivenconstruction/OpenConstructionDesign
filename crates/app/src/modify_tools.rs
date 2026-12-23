@@ -2582,18 +2582,18 @@ const TRIAL_MAX: usize = 1000;
 #[derive(Clone, Debug, Default)]
 pub struct Ghost(std::sync::Arc<std::sync::Mutex<Option<GhostAt>>>);
 
-type GhostAt = (u64, usize, std::sync::Arc<Vec<Vec<V2>>>);
+type GhostAt = (u64, Vec<Sel>, std::sync::Arc<Vec<Vec<V2>>>);
 
 impl Ghost {
     pub(crate) fn outlines(&self, ed: &Editor, sel: &[Sel]) -> std::sync::Arc<Vec<Vec<V2>>> {
         let mut slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((rev, n, v)) = slot.as_ref() {
-            if (*rev, *n) == (ed.revision, sel.len()) {
+        if let Some((rev, of, v)) = slot.as_ref() {
+            if *rev == ed.revision && of == sel {
                 return v.clone();
             }
         }
         let v = std::sync::Arc::new(sel.iter().flat_map(|&s| selection::outlines(ed, s)).collect::<Vec<_>>());
-        *slot = Some((ed.revision, sel.len(), v.clone()));
+        *slot = Some((ed.revision, sel.to_vec(), v.clone()));
         v
     }
 }
