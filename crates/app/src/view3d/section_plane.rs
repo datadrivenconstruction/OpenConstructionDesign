@@ -20,6 +20,18 @@ pub struct Cut {
     /// Box at the toggle; only `face` of the live box may differ from it.
     pub frame: Aabb,
     pub saved: Option<Aabb>,
+    /// The turn the box had before.
+    pub saved_turn: f32,
+}
+
+impl Cut {
+    /// The scene's level elevation went up by `dz`: the plane stays in the model.
+    pub fn lower(&mut self, dz: f32) {
+        super::boxdrag::lower(&mut self.frame, dz);
+        if let Some(b) = &mut self.saved {
+            super::boxdrag::lower(b, dz);
+        }
+    }
 }
 
 /// Face of the cut for a view direction: the dominant axis; the half on the camera's side goes.
@@ -67,11 +79,32 @@ pub fn active(v: &Viewport) -> Option<Face> {
     (other(b.min, c.frame.min, false) && other(b.max, c.frame.max, true)).then_some(c.face)
 }
 
+/// Cuts the other side of the plane, which stays where it is. False without a plane.
+pub fn flip(v: &mut Viewport, bounds: Option<Aabb>) -> bool {
+    let (Some(face), Some(c), Some(b)) = (active(v), v.section_plane, v.section_box) else {
+        return false;
+    };
+    let other = Face {
+        axis: face.axis,
+        hi: !face.hi,
+    };
+    let frame = plane_box(bounds.unwrap_or(c.frame), other, face.value(&b));
+    v.section_plane = Some(Cut {
+        face: other,
+        frame,
+        ..c
+    });
+    v.section_box = Some(frame);
+    v.boxed.clear();
+    true
+}
+
 /// Toggle: on cuts the view through the centre of `around` (selection or model) facing the
 /// camera; off restores the box the view had. Returns whether the plane is on.
 pub fn toggle(v: &mut Viewport, bounds: Option<Aabb>, around: Option<Aabb>) -> bool {
     if active(v).is_some() {
         let c = v.section_plane.take();
+        v.turn = c.map_or(0.0, |c| c.saved_turn);
         v.section_box = c.and_then(|c| c.saved);
         v.boxed.clear();
         return false;
@@ -80,6 +113,7 @@ pub fn toggle(v: &mut Viewport, bounds: Option<Aabb>, around: Option<Aabb>) -> b
     let Some(b) = bounds.or(around) else {
         return false;
     };
+    let saved_turn = std::mem::take(&mut v.turn);
     let fwd = v.camera.ray(0.0, 0.0, 1.0).dir;
     let face = face_toward(fwd);
     let c = around.unwrap_or(b);
@@ -89,6 +123,7 @@ pub fn toggle(v: &mut Viewport, bounds: Option<Aabb>, around: Option<Aabb>) -> b
         face,
         frame,
         saved: v.section_box,
+        saved_turn,
     });
     v.section_box = Some(frame);
     v.boxed.clear();

@@ -51,20 +51,22 @@ fn without_heights_every_storey_is_the_floor_height() {
 #[test]
 fn each_stair_rises_the_height_of_its_own_storey() {
     let (s, p) = built(&tall_ground());
-    let mut risers = vec![];
-    for (k, st) in p.storeys.iter().enumerate().take(3) {
-        assert!(!st.layout.stairs.is_empty(), "storey {k} has no stair");
+    // the risers of every stair, by storey
+    let mut risers = vec![vec![]; p.storeys.len()];
+    for (k, st) in p.storeys.iter().enumerate() {
+        assert!(k == 3 || !st.layout.stairs.is_empty(), "storey {k} has no stair");
         for g in &st.layout.stairs {
             assert_eq!(g.height, st.height, "storey {k}: the stair is defined at the storey height");
             let lay = g.def().layout().unwrap_or_else(|e| panic!("storey {k}: {e:?}"));
             assert!((lay.riser * lay.risers as f64 - st.height).abs() < 1e-6, "storey {k}: {} risers of {}", lay.risers, lay.riser);
             assert!(lay.riser <= s.max_riser + 1e-9, "storey {k}: riser {} over {}", lay.riser, s.max_riser);
             assert_eq!(lay.risers, (st.height / s.max_riser - 1e-9).ceil() as usize, "storey {k}");
-            risers.push(lay.risers);
+            risers[k].push(lay.risers);
         }
     }
     // the 8 m storey needs more risers than a 3.6 m one, the equal storeys the same number
-    assert!(risers[0] > risers[1], "{risers:?}");
+    assert!(risers[0].iter().min() > risers[1].iter().max(), "{risers:?}");
+    assert_eq!(risers[1].iter().min(), risers[1].iter().max(), "{risers:?}");
     assert_eq!(risers[1], risers[2], "{risers:?}");
     // the top storey has no stair above it unless the stairs run on to the roof
     assert_eq!(p.storeys[3].layout.stairs.is_empty(), !ddc_gen::project::fire::stairs_to_roof(&s));

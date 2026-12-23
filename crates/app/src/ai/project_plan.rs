@@ -8,18 +8,20 @@
 
 use super::exec::{ModelStep, NewResolved, PropSet};
 use super::gen_import;
+use super::modify_plan::ToolStep;
 use super::gen_map::{free_grid, layout_items, level_taken, new_level, new_type, type_ref, Bound};
 use super::plan::{
     compile_create, push, resolve_group, CompileCx, ElRef, IdOrNew, NewElem, PlanError, RoofVault,
 };
 use super::rel_value::Skip;
 use ddc_gen::project::assembly::{self, Assembly, Use, WallUse};
-use ddc_gen::project::site::GSplit;
+use ddc_gen::project::site::{GSplit, Terrain};
 use ddc_gen::project::{self, locks, project_keys, slots, GProject, Gates, PStorey, ProjectSpec};
 use ddc_gen::{FireSep, WallFire, WallRole};
 use ddc_gen::project::railings::RailOn;
 use ddc_gen::project::structure;
 use ddc_model::{
+    TopoSpec,
     Edit, LayerSpec, Model, OpeningSpec, PVal, ParamSpec, ParamType, RoomSpec, Swing, WallSpec,
 };
 use rusqlite::types::Value;
@@ -47,8 +49,8 @@ const SLAB_FIRE: &str = "Pset_SlabCommon.FireRating";
 const DOOR_PSET: &str = "Pset_DoorCommon";
 const WINDOW_PSET: &str = "Pset_WindowCommon";
 /// Deleted first: hosted and bounded elements before their hosts.
-const DELETE_ORDER: [&str; 15] = [
-    "railing", "elec_circuit", "mep_run", "comp", "curtain_wall", "beam", "col", "opening", "room", "stair", "shaft", "roof", "grid", "slab", "wall",
+const DELETE_ORDER: [&str; 16] = [
+    "railing", "elec_circuit", "mep_run", "comp", "curtain_wall", "beam", "col", "opening", "room", "stair", "shaft", "roof", "grid", "slab", "wall", "toposolid",
 ];
 
 #[derive(Clone, Debug)]
@@ -161,6 +163,26 @@ pub fn keep_model_terrain(source: &J, brief: &mut J) {
     if source["site"]["terrain"].as_str() == Some("model") && brief["site"].is_object() {
         brief["site"]["terrain"] = json!("model");
     }
+}
+
+/// What the assistant has to tell of generated cables.
+pub const CABLE_NOTE: &str = "Tell the person: generated cables are sized for the circuits that share their run (the same \
+     tray or conduit, or a close parallel one), by the program's own thermal model: each circuit at its breaker rating, \
+     its neighbours at their design current with the heat of their own section, so sizes can be larger than for a cable \
+     laid alone. Grouping factors the project holds count every circuit of a group instead. Where no section holds, \
+     the report says so. An electrical engineer has to confirm them.";
+
+/// The notice on the cables of a project with circuits, with the feeders that share a tray.
+pub fn cable_notice(p: &GProject) -> Option<J> {
+    if p.services.circuits.is_empty() {
+        return None;
+    }
+    let mut o = json!({ "note": CABLE_NOTE });
+    let n = ddc_gen::project::feeders_on_one_tray(p);
+    if n > 1 {
+        o["feeders_on_one_tray"] = json!(n);
+    }
+    Some(o)
 }
 
 /// What the assistant hears: sizes, counts and the gate advice, never the geometry.
@@ -427,6 +449,10 @@ fn row_sql(table: &str) -> Option<(&'static str, Option<&'static str>)> {
         ),
         "mep_run" => ("SELECT * FROM mep_run WHERE id=?1", None),
         "strip_footing" => ("SELECT * FROM strip_footing WHERE id=?1", None),
+        "toposolid" => (
+            "SELECT * FROM toposolid WHERE id=?1",
+            Some("SELECT * FROM topo_point WHERE topo=?1 ORDER BY idx"),
+        ),
         "elec_circuit" => ("SELECT * FROM elec_circuit WHERE id=?1", None),
         "slab" => (
             "SELECT * FROM slab WHERE id=?1",
@@ -683,6 +709,36 @@ fn skip(cx: &mut CompileCx<'_>, table: &str, id: i64, why: &str) {
     });
 }
 
+/// The breaker and cable of the generator stand unless the project's standard asks for more: the
+/// cable holds the breaker as the circuit is stored. An error names what no cable holds; the
+/// circuit then stays as drawn and its rule fails too.
+fn hold_breaker(
+    rules: &ddc_model::CableRules,
+    standard: ddc_model::Standard,
+    spec: &mut ddc_model::CircuitSpec,
+    load: f64,
+    length: f64,
+) -> Result<(), String> {
+    let Some(sized) = ddc_model::size_for_breaker(rules, standard, spec, load, length) else {
+        // a cable that would do over no length at all fails by the voltage drop alone
+        let what = match ddc_model::size_for_breaker(rules, standard, spec, load, 0.0) {
+            Some(_) => "keeps the voltage drop",
+            None => "holds the breaker",
+        };
+        return Err(format!(
+            "circuit {}: {:.1} kW over {length:.0} m with a {} A breaker, and no cable of the list {what}; \
+             {} mm2 stays as drawn and is too small: split the load between boards or use a busbar",
+            spec.name,
+            load / 1000.0,
+            spec.breaker,
+            spec.cable
+        ));
+    };
+    spec.breaker = sized.breaker;
+    spec.cable = spec.cable.max(sized.section);
+    Ok(())
+}
+
 fn delete(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(), PlanError> {
     let id = r.id;
     let step = match r.table.as_str() {
@@ -697,6 +753,7 @@ fn delete(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(
         "shaft" => ModelStep::Delete { table: "shaft", id },
         "roof" => ModelStep::Delete { table: "roof", id },
         "grid" => ModelStep::Delete { table: "grid", id },
+        "toposolid" => ModelStep::Delete { table: "toposolid", id },
         "col" => ModelStep::Edits(vec![Edit::DeleteColumn(id)]),
         "beam" => ModelStep::Edits(vec![Edit::DeleteBeam(id)]),
         "comp" => ModelStep::Delete { table: "comp", id },
@@ -870,6 +927,81 @@ fn flush(
         sy.recs.insert(w.rel, rec);
         sy.fresh.insert(w.rel);
     }
+    Ok(())
+}
+
+/// The brief's terrain as a toposolid, placed so that the ground floor (`base`) sits at the
+/// level the site rules picked on it. Not `given` (`"model"`): the model has it already.
+fn sync_terrain(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    sy: &mut Sync,
+    spec: &ProjectSpec,
+    p: &GProject,
+    base: f64,
+    given: bool,
+) -> Result<(), PlanError> {
+    let rel = slots::TERRAIN;
+    let prev = sy.prev.recs.get(&rel).cloned();
+    let Some(terrain) = spec.site.terrain.as_ref().filter(|_| given) else {
+        // asked for all the same: the stored one stays
+        if let Some(r) = prev.filter(|_| spec.site.terrain.is_some()) {
+            sy.recs.insert(rel, r);
+        }
+        return Ok(());
+    };
+    let (o, z0) = (spec.origin, base - p.site.ground_z);
+    let points = match terrain {
+        Terrain::Points(q) => q.iter().map(|q| (q.0 + o.0, q.1 + o.1, z0 + q.2)).collect(),
+        // a plane is exact on four corners: the plot and the building, with room around
+        Terrain::Plane { z, slope, downhill } => {
+            let plot = spec.site.plot.iter().flatten().map(|q| (q.0 + o.0, q.1 + o.1));
+            let built = p.storeys.first().into_iter().flat_map(|s| s.layout.slab.iter().copied());
+            let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
+            for q in plot.chain(built) {
+                lo = (lo.0.min(q.0), lo.1.min(q.1));
+                hi = (hi.0.max(q.0), hi.1.max(q.1));
+            }
+            let (lo, hi) = ((lo.0 - 10.0, lo.1 - 10.0), (hi.0 + 10.0, hi.1 + 10.0));
+            let fall = slope / downhill.0.hypot(downhill.1).max(f64::EPSILON);
+            [lo, (hi.0, lo.1), hi, (lo.0, hi.1)]
+                .into_iter()
+                .map(|q| (q.0, q.1, z0 + z - fall * ((q.0 - o.0) * downhill.0 + (q.1 - o.1) * downhill.1)))
+                .collect()
+        }
+    };
+    let topo = TopoSpec {
+        name: "Terrain".into(),
+        thickness: 1.0,
+        material: crate::topo::EARTH.into(),
+        points,
+        breaklines: vec![],
+        boundary: vec![],
+    };
+    let intent = fnv(&format!("{topo:?}"));
+    let id = match prev {
+        None => {
+            let step = ModelStep::Tool { step: ToolStep::AddTerrain(topo), expect: vec![] };
+            push(cx, out, step)?.first().copied().ok_or("the terrain was not made")?
+        }
+        Some(r) => {
+            let now = row_hash(&cx.ed.model, &r.table, r.id)?;
+            if now != Some(r.row) || r.intent == intent {
+                if now != Some(r.row) && r.intent != intent {
+                    let why = "changed by hand after Apply: kept as it is, the revision would change it";
+                    skip(cx, &r.table, r.id, why);
+                }
+                sy.recs.insert(rel, r);
+                return Ok(());
+            }
+            let step = ModelStep::Tool { step: ToolStep::SetTerrain(r.id, topo), expect: vec![] };
+            push(cx, out, step)?;
+            cx.declared.insert(("toposolid".to_string(), r.id));
+            r.id
+        }
+    };
+    sy.recs.insert(rel, Rec { table: "toposolid".into(), id, intent, row: 0, what: None });
+    sy.fresh.insert(rel);
     Ok(())
 }
 
@@ -1154,6 +1286,8 @@ fn storey_wants(
             fix0 + i as u32
         } else if g == 7 {
             slots::column(block / slots::PER_STOREY, i as u32)
+        } else if g == 4 {
+            slots::stair(blk, i as u32)
         } else {
             block + at + i as u32
         };
@@ -1230,7 +1364,7 @@ fn storey_wants(
     for (i, r) in s.railings.iter().enumerate() {
         let (path, stair, host) = match &r.on {
             RailOn::Stair { stair, side } => {
-                let rel = block + slots::STAIRS + *stair as u32;
+                let rel = slots::stair(blk, *stair as u32);
                 let at = ElRef { cat: "stair".into(), id: IdOrNew::New(slot0 + rel) };
                 (vec![], Some((at, *side)), Some(rel))
             }
@@ -1410,7 +1544,9 @@ fn key_map(p: &GProject, building: u32) -> BTreeMap<u32, String> {
         put(&mut m, block + slots::WALLS, &s.walls);
         put(&mut m, block + slots::OPENINGS, &s.openings);
         put(&mut m, block + slots::ROOMS, &s.rooms);
-        put(&mut m, block + slots::STAIRS, &s.stairs);
+        for (i, c) in s.stairs.iter().enumerate() {
+            m.insert(slots::stair(blk, i as u32), c.clone());
+        }
         put(&mut m, block + slots::SHAFTS, &s.shafts);
         put(&mut m, block + slots::GRIDS, &s.grids);
         for (i, c) in s.columns.iter().enumerate() {
@@ -1610,7 +1746,6 @@ fn asked_slots(p: &GProject, mech: Option<&project::mech::model::Content>) -> BT
             (slots::OPENINGS, l.openings.len()),
             (slots::SLAB, 1),
             (slots::ROOMS, l.rooms.len()),
-            (slots::STAIRS, l.stairs.len()),
             (slots::SHAFTS, l.shafts.len()),
             (slots::GRIDS, l.grids.len()),
         ];
@@ -1618,6 +1753,7 @@ fn asked_slots(p: &GProject, mech: Option<&project::mech::model::Content>) -> BT
             asked.extend((0..n as u32).map(|i| block + at + i));
         }
         asked.extend((0..l.columns.len() as u32).map(|i| slots::column(k, i)));
+        asked.extend((0..l.stairs.len() as u32).map(|i| slots::stair(k, i)));
         let fix0 = slots::fixture_base(k);
         asked.extend((0..l.fixtures.len() as u32).map(|i| fix0 + i));
         asked.extend((0..s.curtains.len() as u32).map(|i| slots::curtain_base(k) + i));
@@ -1988,6 +2124,7 @@ fn sync_services(
         build.links.push((c, l.connector.to_string(), SysRef::New(0)));
     }
     let standard = cx.ed.model.elec_standard()?;
+    let rules = cx.ed.model.cable_rules()?;
     for (ci, c) in sv.circuits.iter().enumerate() {
         let kind = if matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency) {
             CircuitKind::Lighting
@@ -2012,15 +2149,18 @@ fn sync_services(
             spec.poles = 3;
             spec.voltage = 400.0;
         }
-        let sized = ddc_model::auto_size(standard, &spec, c.load, c.length).ok_or_else(|| {
-            PlanError(format!(
-                "circuit {} of {:.0} W over {:.0} m has no cable in the table",
-                c.name, c.load, c.length
-            ))
-        })?;
-        // the generator's protection and cable stand unless the model's standard asks for more
-        spec.breaker = c.breaker.max(sized.breaker);
-        spec.cable = c.section.max(sized.section);
+        spec.breaker = c.breaker;
+        spec.cable = c.section;
+        if c.use_ == CircuitUse::Feeder {
+            spec.laying = "tray".into();
+        }
+        // held as it runs, among the circuits sharing its way, and stored as laid
+        let mut run_as = ddc_model::as_routed(&rules, standard, &spec, &c.together);
+        if let Err(why) = hold_breaker(&rules, standard, &mut run_as, c.load, c.length) {
+            // no table of the plan is called so: the values of the board are still written
+            skip(cx, "panel", spec.panel, &why);
+        }
+        (spec.breaker, spec.cable) = (run_as.breaker, run_as.cable);
         if spec.cable == c.section {
             spec.cable_type = c.cable();
         }
@@ -2353,6 +2493,9 @@ pub fn compile(
     dc_plan::asked(&dc, &mut asked);
     let timber = ddc_gen::project::timber::design(spec, p);
     timber_plan::asked(&timber, p.site.split.is_none(), &mut asked);
+    if spec.site.terrain.is_some() {
+        asked.insert(slots::TERRAIN);
+    }
     delete_gone(cx, out, &mut sy, &asked)?;
     let (mut taken, kept_names) = grid_names(cx, &sy)?;
     let mut fam_types = BTreeMap::new();
@@ -2532,6 +2675,8 @@ pub fn compile(
     sync_mech_pipes(cx, out, &mut sy, p, spec.ru, &levels, roof_level, mech.as_ref())?;
     dc_plan::sync(cx, out, &mut sy, spec, &dc, &levels)?;
     timber_plan::sync(cx, out, &mut sy, &timber, &levels)?;
+    let given = op.input["site"]["terrain"].as_str() != Some("model");
+    sync_terrain(cx, out, &mut sy, spec, p, base, given)?;
     let shell_head = super::shell_plan::compile(
         cx,
         out,
@@ -2699,6 +2844,66 @@ mod revise_tests;
 mod tests {
     use super::*;
     use ddc_model::TopoSpec;
+
+    /// A small load behind a large breaker: the cable holds the breaker, as the circuit is laid.
+    #[test]
+    fn a_stored_circuit_holds_its_breaker_where_it_is_laid() {
+        use ddc_model::{CableInput, CableRules, CircuitKind, CircuitSpec, Standard};
+        let rules = CableRules::shared();
+        let conduit = CircuitSpec::new(1, CircuitKind::Power, vec![]).laying;
+        let mut cases = vec![];
+        for (poles, breaker) in [(1, 20.0), (1, 25.0), (1, 32.0), (3, 20.0), (3, 25.0), (3, 32.0), (3, 63.0)] {
+            cases.push((poles, breaker, conduit.as_str()));
+        }
+        cases.extend([63.0, 80.0, 100.0, 125.0, 160.0, 200.0].map(|b| (3, b, "tray")));
+        for standard in [Standard::Iec, Standard::Pue] {
+            for (poles, breaker, laying) in &cases {
+                let mut s = CircuitSpec::new(1, CircuitKind::Power, vec![]);
+                (s.poles, s.voltage) = (*poles, if *poles == 3 { 400.0 } else { 230.0 });
+                (s.breaker, s.cable, s.laying) = (*breaker, 2.5, laying.to_string());
+                hold_breaker(rules, standard, &mut s, 1000.0, 10.0).unwrap();
+                assert_eq!(s.breaker, *breaker, "the breaker of the generator stands");
+                let i = CableInput {
+                    kind: s.kind,
+                    standard,
+                    voltage: s.voltage,
+                    poles: s.poles,
+                    load: 1000.0,
+                    cos_phi: s.cos_phi,
+                    material: s.conductor,
+                    length: 10.0,
+                    breaker: s.breaker,
+                    section: s.cable,
+                    laying: s.laying.clone(),
+                    ambient_c: s.ambient_c,
+                    beside: None,
+                    grouped: s.grouped,
+                    max_drop: None,
+                    measured_drop: None,
+                };
+                let holds = rules.derated(&i).unwrap();
+                assert!(holds >= *breaker, "{standard:?} {poles}x{breaker} A {laying}: {} mm2 for {holds} A", s.cable);
+            }
+        }
+    }
+
+    #[test]
+    fn a_circuit_no_cable_holds_is_named_with_its_load() {
+        use ddc_model::{CableRules, CircuitKind, CircuitSpec, Standard};
+        let mut s = CircuitSpec::new(1, CircuitKind::Power, vec![]);
+        s.name = "F1".into();
+        (s.poles, s.voltage, s.breaker, s.cable) = (3, 400.0, 250.0, 95.0);
+        s.laying = "tray".into();
+        let drawn = s.clone();
+        let why = hold_breaker(CableRules::shared(), Standard::Iec, &mut s, 400_000.0, 10.0).unwrap_err();
+        assert!(why.contains("F1") && why.contains("400.0 kW") && why.contains("250 A"), "{why}");
+        assert!(why.contains("holds the breaker"), "{why}");
+        assert_eq!(s, drawn, "it stays as drawn");
+        // 80 kW over 5 km: the breaker of 160 A is held, the voltage drop is not kept
+        s.breaker = 160.0;
+        let why = hold_breaker(CableRules::shared(), Standard::Iec, &mut s, 80_000.0, 5000.0).unwrap_err();
+        assert!(why.contains("keeps the voltage drop"), "{why}");
+    }
 
     /// The storey locks a `storey_rooms` revision sets come out of the stored brief again; the
     /// locks the person holds, and those the same patch gives, stay.

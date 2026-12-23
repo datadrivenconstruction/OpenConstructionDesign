@@ -92,6 +92,42 @@ fn the_gate_of_each_level() {
 }
 
 #[test]
+fn a_plan_that_names_files_waits_for_the_persons_apply() {
+    let p = ScriptedProvider::new(vec![
+        vec![Script::Tool { name: "create_drawing_set".into(), args: json!({"title": "Set", "outputs": ["ifc"]}) }],
+        vec![Script::Text("Drafted the set.".into())],
+    ]);
+    let mut ed = editor();
+    let provider: Arc<dyn Provider> = p;
+    let cfg = crate::ai::SessionCfg {
+        provider,
+        profile: ddc_ai::fake::profile(),
+        limits: ddc_ai::Limits::default(),
+        session: "ask-files-test".into(),
+        allow_snapshots: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        extra_generators: vec![],
+        extra_rules: vec![],
+        keep_text: false,
+        confirm_ttl: crate::ai::session::CONFIRM_TTL,
+        target: ddc_ai::catalog::Target::Main,
+        auto_replan: true,
+    };
+    let wait = Duration::from_secs(120);
+    let mut s = UiSession::start(&ed, cfg, headless::plain_view(&ed)).unwrap();
+    assert!(s.wait_idle(&mut ed, wait));
+    let view = headless::plain_view(&ed);
+    headless::drive_turn(&mut s, &mut ed, "make the drawings and the IFC".into(), view, wait, &mut |_| true).unwrap();
+    assert!(s.plan().is_some_and(|p| p.deliver.is_some()), "the card names the files");
+    assert!(s.can_apply() && plan_waits(&s, &ed, AskLevel::JustDo) == Some(false), "nothing else holds it back");
+    assert!(!auto_apply_ok(&s, &ed, AskLevel::JustDo));
+    // the drawing set unticked takes its files with it
+    let set = s.plan().and_then(|p| p.items.first().map(|i| i.id)).unwrap();
+    s.set_checked(vec![(set, false)]);
+    assert!(s.wait_idle(&mut ed, wait));
+    assert!(s.plan().is_some_and(|p| p.deliver.is_none_or(|o| !o.any())), "its files are unticked");
+}
+
+#[test]
 fn levels_parse_and_the_project_overrides_the_person() {
     for l in AskLevel::ALL {
         assert_eq!(AskLevel::parse(l.key()), Some(l));

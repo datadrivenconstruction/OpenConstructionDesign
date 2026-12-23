@@ -1,6 +1,7 @@
 # What's new
 
 ## 2.1.0
+- Cable currents are calculated: The program now calculates cable currents with its own thermal model, so results may differ from 2.0.8 and your cables stay as they are. An electrical engineer must confirm the values.
 - Coordinate systems: 619 coordinate systems in the Site window; national shift and height grids are downloaded when needed and credited.
 - IFC import: Each distinct component body is built once. The progress shows the geometry stage, and the import can be stopped during it.
 - Building services: The assistant plans the services of a whole building in one step, with terminals, plant, risers and sized systems. Sizing is preliminary, and a services engineer has to check it. Off by default with the US norm pack or the en-US locale.

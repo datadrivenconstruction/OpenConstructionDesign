@@ -6,6 +6,8 @@
 
 use crate::{e2e_ai_common, e2e_common};
 
+use ddc_ai::Mode;
+use ddc_ai::fake::{Script, ScriptedProvider};
 use ddc_app::editor::Editor;
 use e2e_ai_common::*;
 use e2e_common::count;
@@ -70,4 +72,33 @@ fn the_u_shaped_mixed_use_block_applies() {
             "footprint": {"width": width, "depth": 16},
             "design": {"massing": "u", "facade": "curtain"}}));
     }
+}
+
+/// The brief's terrain is one toposolid: a revision redraws it under the same id.
+#[test]
+fn a_revision_redraws_the_terrain_it_made() {
+    let mut ed = editor();
+    let spec = json!({"typology": "house", "floors": 1,
+        "site": {"terrain": {"slope": 0.02, "downhill": [0, 1]}}});
+    let change = json!({"changes": {"site": {"terrain": {"slope": 0.04}}}});
+    let done = || vec![Script::Text("done".to_string())];
+    let provider = ScriptedProvider::new(vec![
+        vec![tool("generate_project", json!({"spec": spec}))],
+        done(),
+        vec![tool("revise_project", change)],
+        done(),
+    ]);
+    let terrain = |ed: &Editor| ed.model.toposolids().unwrap();
+    let points = |ed: &Editor| ed.model.topo_points(terrain(ed)[0].0).unwrap();
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    let (first, was) = (terrain(&ed), points(&ed));
+    assert_eq!(first.len(), 1, "{first:?}");
+    turn(&mut s, &mut ed, "steeper", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(terrain(&ed), first);
+    assert_ne!(points(&ed), was);
 }

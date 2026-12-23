@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Paikkausta ei käytetty: muutosta ei voi turvallisesti soveltaa lähdetiedostoon. Tiedosto kirjoitettiin uudelleen mallista.",
  "ifc_patch.reason.schema": "Lähdetiedoston rakenne ei tue tätä muokkausta; elementti säilyy lähteen mukaisena",
  "ifc_patch.reason.prop": "Tätä ominaisuusmuokkausta ei voi ilmaista lähdetiedostossa; arvo pysyy lähteessä ennallaan",
+ "ifc_patch.reason.mass": "Aiempi versio luki tämän tiedoston painot väärässä yksikössä, joten niitä ei kirjoiteta: tuo tiedosto uudelleen",
  "ifc_patch.reason.no_export": "Tällä uudella elementillä ei ole esitystä IFC-muodossa",
  "ifc_patch.reason.link": "Elementti on tiedostossa, mutta linkkiä sen materiaaliin tai tyyppiin ei kirjoiteta; se on listattu kirjoittamattomana",
  "ifc_patch.drop": "Pudota",

@@ -1,0 +1,10 @@
+{
+ "ctxbar.grip_tip": "Panel výběru: přetáhněte k hornímu či dolnímu okraji, kliknutím další volby",
+ "ctxbar.follow": "Sledovat výběr",
+ "ctxbar.pin_top": "Připnout k hornímu okraji",
+ "ctxbar.pin_bottom": "Připnout k dolnímu okraji",
+ "ctxbar.slim": "Jen akce",
+ "ctxbar.full": "S hodnotami, hranami a spoji",
+ "ctxbar.hide": "Skrýt, ponechat úchyt",
+ "ctxbar.show_props": "Vlastnosti"
+}

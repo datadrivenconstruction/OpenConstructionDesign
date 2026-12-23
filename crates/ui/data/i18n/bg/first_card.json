@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Запази сметката за всеки слой с количества по етажи като работна книга XLSX",
  "first_card.card.estimate_file": "Сметка",
  "first_card.card.saved": "Запазено: {file}",
- "first_card.card.failed": "Не можа да се запази: {e}"
+ "first_card.card.failed": "Не можа да се запази: {e}",
+ "first_card.card.more": "Стъпки",
+ "first_card.card.less": "По-малко"
 }

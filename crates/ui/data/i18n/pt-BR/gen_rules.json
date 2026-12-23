@@ -443,6 +443,8 @@
  "gen.rule.fire.high.wall_max.desc": "Maior distância de um chuveiro até uma parede nesta classe; também o alcance de um chuveiro ao longo de cada eixo da planta na medição da cobertura.",
  "gen.rule.fire.high.density.title": "Risco alto: densidade de projeto",
  "gen.rule.fire.high.density.desc": "Densidade de água de projeto desta classe; com a área por chuveiro, dá a vazão de um chuveiro.",
+ "gen.rule.fire.high.design_heads.title": "Risco alto: chuveiros que abrem juntos",
+ "gen.rule.fire.high.design_heads.desc": "Chuveiros considerados abertos ao mesmo tempo: tubulações principais e prumadas são dimensionadas para no máximo este número.",
  "gen.rule.fire.deflector_below.title": "Defletor abaixo do forro",
  "gen.rule.fire.deflector_below.desc": "Quanto o defletor de um chuveiro pendente fica abaixo da face do forro.",
  "gen.rule.fire.column_clear.title": "Distância dos pilares",

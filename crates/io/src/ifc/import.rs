@@ -19,6 +19,7 @@ mod routes;
 mod props;
 mod segments;
 mod source;
+pub(crate) mod spool;
 mod elem_types;
 mod library_types;
 mod stairs;
@@ -30,7 +31,7 @@ pub use types::{type_drafts, TypeDraft};
 pub(crate) use types::{item_parts, item_parts_with};
 mod uparams;
 
-pub(in crate::ifc) use props::{units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
+pub(in crate::ifc) use props::{si_prefix, units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
 
 /// Prefix of the stair flight common set a stair keeps from its first flight.
 pub(in crate::ifc) const FLIGHT_SET: &str = "Pset_StairFlightCommon.";
@@ -240,6 +241,8 @@ pub struct PMesh {
     pub indices: Vec<u32>,
     /// First material the file gives the element or its type.
     pub material: Option<String>,
+    /// Index in [`Plan::spool`] when the geometry was streamed there (positions, indices empty).
+    pub spooled: Option<u32>,
 }
 
 /// Column (vertical or slanted) or beam from a straight extrusion; `a`→`b` world, section
@@ -493,6 +496,8 @@ pub struct Plan {
     /// The file this plan was read from (path, content hash, stat): recorded as the source.
     pub file: Option<IfcFile>,
     pub report: ImportReport,
+    /// Geometry of the spooled meshes ([`PMesh::spooled`]), on disk.
+    pub spool: Option<std::sync::Arc<spool::Spool>>,
 }
 
 /// Electrical circuit from `DDC_Circuit`: `panel` and device components are indices in
@@ -709,6 +714,25 @@ impl Frame {
 }
 
 type Why = &'static str;
+
+/// Ends the reader version of a source whose weights and masses were read into kilograms.
+pub(in crate::ifc) const MASS_IN_KG: &str = "+kg";
+
+/// A line for an export and for the source panel: an IFC source read without the mass mark may
+/// have left the file's own numbers as kilograms.
+pub fn weights_unit_note(model: &Model, lang: &str) -> Option<String> {
+    let unmarked = model
+        .sources()
+        .ok()?
+        .iter()
+        .any(|s| s.format == "ifc" && !s.reader_version.ends_with(MASS_IN_KG));
+    let weighs = unmarked
+        && model
+            .sql()
+            .query_row("SELECT EXISTS(SELECT 1 FROM prop WHERE unit='kg')", [], |r| r.get(0))
+            .unwrap_or(false);
+    weighs.then(|| crate::words::text(lang, "io.w.weights_unit"))
+}
 
 /// Largest coordinate or length (metres) the importer accepts: anything beyond is a corrupt
 /// file, and sums or products of such values overflow to inf inside the exact predicates.
@@ -1432,6 +1456,12 @@ pub fn category(t: &str) -> String {
 
 /// Reads a parsed file into a plan (no model access).
 pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
+    plan_into(f, None)
+}
+
+/// [`plan`] streaming generic mesh geometry into `sink` as it is made (bounded queue: the
+/// planner waits for the writer); the meshes keep only their spool index.
+pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Result<Plan, ImportError> {
     let schema = f.schema.first().cloned().unwrap_or_default();
     let up = schema.to_ascii_uppercase();
     if !(up.starts_with("IFC2X3") || up.starts_with("IFC4")) {
@@ -2187,6 +2217,12 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     // port owners for the connections read after the loop
     let mut run_ent: HashMap<u32, usize> = HashMap::new();
     let mut comp_ent: HashMap<u32, usize> = HashMap::new();
+    let mut foreign_ports: HashMap<u32, String> = HashMap::new();
+    let mut ports_by: HashMap<u32, Vec<u32>> = HashMap::new();
+    for (&p, &e) in &port_of {
+        ports_by.entry(e).or_default().push(p);
+    }
+    ports_by.values_mut().for_each(|v| v.sort_unstable());
     let mut fitting_ent: HashSet<u32> = HashSet::new();
     let mut door_comps = 0;
     for (id, at, mut kv) in filled {
@@ -2254,8 +2290,15 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         }
         if let Some(kv) = pset(f, &props, id, "DDC_Component") {
             done.insert(id);
-            match component(&kv, storey_of(id), &hosts) {
-                Ok(c) => {
+            // a component that lies in the building or the site itself, like any other product
+            let z = f.get(id).and_then(|e| rd.product_frame(e).ok()).map_or(0.0, |fr| fr.o[2]);
+            let storey = storey_of(id);
+            let level = level_for(&mut pl, storey, z);
+            match component(&kv, Some(level), &hosts) {
+                Ok(mut c) => {
+                    if storey.is_none() && c.host == PCompHost::None {
+                        c.world.0[2] = z - pl.levels[level].elevation;
+                    }
                     let n = pl.comps.len();
                     pl.comps.push(c);
                     comp_ent.insert(id, n);
@@ -2384,11 +2427,19 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         }
         let mut listed = false;
         let mut native_err: Option<String> = None;
-        match type_fams.instance(&mut rd, e, ty, typed.get(&id).copied()) {
+        let own_ports: &[u32] = ports_by.get(&id).map_or(&[], |v| v.as_slice());
+        match type_fams.instance(&mut rd, e, ty, typed.get(&id).copied(), &props, own_ports) {
             Some(Ok(t)) => {
+                if !t.ports.is_empty() {
+                    comp_ent.insert(id, pl.comps.len());
+                    foreign_ports.extend(t.ports);
+                }
                 let level = level_for(&mut pl, storey_of(id), t.at[2]);
                 let z = t.at[2] - pl.levels[level].elevation;
                 let frame = ([t.at[0], t.at[1], z, t.rotation], false);
+                for a in &t.fam.approx {
+                    *pl.report.approximated.entry(format!("{ty}: {a}")).or_default() += 1;
+                }
                 let n = pl.comps.len();
                 pl.comps.push(PComp {
                     def: t.fam.def,
@@ -2461,12 +2512,18 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                 let cat = pset(f, &props, id, "DDC_Mesh")
                     .and_then(|kv| kv.get("Category").cloned())
                     .unwrap_or_else(|| category(ty));
+                let indices: Vec<u32> = m.t.into_iter().flatten().collect();
+                let (positions, indices, spooled) = match sink.as_deref_mut() {
+                    Some(s) => (vec![], vec![], Some(s.push(m.p, indices))),
+                    None => (m.p, indices, None),
+                };
                 pl.meshes.push(PMesh {
                     level,
                     category: cat,
                     name,
-                    positions: m.p,
-                    indices: m.t.into_iter().flatten().collect(),
+                    positions,
+                    indices,
+                    spooled,
                     material: ctx.material_name(id),
                 });
                 link(&mut pl, "mesh", n, id, guid_of(id));
@@ -2493,6 +2550,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         runs: &run_ent,
         comps: &comp_ent,
         fittings: &fitting_ent,
+        ports: &foreign_ports,
     };
     pl.mep_links = mep_links::read(&mut rd, &props, &known, &pl.meps, &mut pl.report.warnings);
     pl.report.mep_links = pl.mep_links.len();

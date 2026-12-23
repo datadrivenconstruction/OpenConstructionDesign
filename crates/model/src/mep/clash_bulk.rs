@@ -134,6 +134,7 @@ fn seg_dist(q: (f64, f64), p0: (f64, f64, f64), p1: (f64, f64, f64)) -> f64 {
 pub fn clash_model_key(k: &ElKey) -> ElKey {
     match k.0.as_str() {
         "column" => ("col".to_string(), k.1),
+        "footing" => ("iso_footing".to_string(), k.1),
         c if is_mep(c) => ("mep_run".to_string(), k.1),
         _ => k.clone(),
     }
@@ -144,6 +145,7 @@ impl Model {
     pub fn clash_key_of(&self, k: &ElKey) -> Result<ElKey, Error> {
         Ok(match k.0.as_str() {
             "col" => ("column".to_string(), k.1),
+            "iso_footing" => ("footing".to_string(), k.1),
             "mep_run" => {
                 let d: String = self.db.query_row("SELECT domain FROM mep_run WHERE id=?1", [k.1], |r| r.get(0))?;
                 let d = ddc_geom::mep::Domain::parse(&d)
@@ -202,7 +204,7 @@ impl Model {
     }
 
     fn group_side(&self, s: &GroupSide) -> Result<ClashSide, Error> {
-        let mut side = ClashSide::cats(&[s.cat.as_str()]);
+        let mut side = ClashSide::cats(&[super::clash_cat_of(&s.cat)]);
         if let (Some(q), Some(of)) = (members_sql(&s.cat), s.of) {
             let mut st = self.db.prepare(q)?;
             let ids = st.query_map([of], |r| r.get::<_, i64>(0))?;

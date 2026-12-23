@@ -33,6 +33,8 @@
  "v3d.box.min": "Başlangıç (X, Y, Z)",
  "v3d.box.max": "Bitiş (X, Y, Z)",
  "v3d.box.caps": "Kesit dolguları",
+ "v3d.caps.unfilled": "Kesitte doldurulamayan: {n}",
+ "v3d.caps.unfilled_tip": "Kesiti doldurulamayan öğeleri seç",
  "v3d.box.sel": "Seçimden",
  "v3d.box.off": "Kapat",
  "v3d.box.level": "Kat üstünü kes",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Parlak noktalarda ışıma",
  "v3d.render.quality": "Kalite",
  "v3d.render.fast": "Hızlı",
- "v3d.render.high": "Yüksek"
+ "v3d.render.high": "Yüksek",
+ "cmd.view.section_flip": "Kesim tarafını çevir",
+ "v3d.cut.offset": "Ofset",
+ "v3d.msg.no_plane": "Önce kesit düzlemini açın.",
+ "cmd.view.section_face": "Yüzey üzerinde kesit",
+ "v3d.cut.angle": "Açı",
+ "v3d.cut.turn": "Kutu dönüşü",
+ "v3d.cut.pick_hint": "Kesmek için bir yüzeye tıklayın. Esc vazgeçer.",
+ "v3d.cut.remove": "Düzlemi kaldır",
+ "cmd.view.services_3d": "3B'de bina tesisatı",
+ "v3d.focus.imported": "İçe aktarılan tesisat",
+ "v3d.vg.ports": "Bağlantı noktaları",
+ "v3d.vg.ports.tip": "Ekipmanın nereye bağlandığı: yön, boyut ve sistem. Seçim için, Sistemler sekmesinde ise tüm ekipman için gösterilir."
 }

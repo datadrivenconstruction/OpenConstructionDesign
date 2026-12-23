@@ -1008,6 +1008,8 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let p = plan_of(&c.ed.model, &op).map_err(|e| e.0)?;
     let m = metrics_json(&p);
     let receipt = receipt_json(&fed, &p.metrics.failed, false);
+    let stood: Vec<i64> = c.ed.model.circuits(None).map_err(|e| e.to_string())?.iter().map(|c| c.id).collect();
+    let thin_before = too_thin(&c.ed.model)?;
     let o = added(c, a, title_of(a, "Power devices"), op, cx)?;
     let sched = c.ed.model.panel_schedule(panel).map_err(|e| e.to_string())?;
     let mut issues: std::collections::BTreeMap<&str, usize> = Default::default();
@@ -1027,7 +1029,55 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     out.put("metrics", &m);
     out.list("circuits", &schedule_json(&sched));
+    // cables that stood and no longer hold beside the new ones: named, never resized here
+    let thinned: Vec<String> = too_thin(&c.ed.model)?
+        .into_iter()
+        .filter(|t| stood.contains(&t.0) && !thin_before.iter().any(|b| b.0 == t.0))
+        .map(|t| t.1)
+        .collect();
+    if !thinned.is_empty() {
+        out.put("now_too_thin", &J::from(thinned));
+    }
+    if sched.rows.iter().any(|r| r.grouped > 1) {
+        let rules = c.ed.model.cable_rules().map_err(|e| e.to_string())?;
+        let std = c.ed.model.elec_standard().map_err(|e| e.to_string())?;
+        let circuits = c.ed.model.circuits(Some(panel)).map_err(|e| e.to_string())?;
+        let most = sched.rows.iter().map(|r| r.grouped).max().unwrap_or(1);
+        let counted = circuits.iter().any(|x| ddc_model::grouped_by_count(&rules, std, &x.spec, most));
+        out.put("cable_grouping", &J::from(if counted { COUNTED_NOTE } else { GROUPING_NOTE }));
+    }
+    if by_model(&c.ed.model, panel)? {
+        out.put("cable_currents", &J::from(ddc_model::CABLE_MODEL_NOTE));
+    }
     Ok(out.finish().into())
+}
+
+/// What the currents of circuits sharing a run assume.
+const GROUPING_NOTE: &str = "circuits sharing a run: each judged at its breaker rating, its neighbours by the heat of their own section at their design current; to be confirmed by an electrical engineer";
+
+const COUNTED_NOTE: &str = "circuits sharing a run: counted by their number with the project's own grouping factors; to be confirmed by an electrical engineer";
+
+/// Circuits whose cable is too thin among those it runs with: id, and what to say of it.
+fn too_thin(m: &ddc_model::Model) -> Result<Vec<(i64, String)>, String> {
+    let mut out = vec![];
+    for c in m.circuits(None).map_err(|e| e.to_string())? {
+        let r = m.circuit_report(&c).map_err(|e| e.to_string())?;
+        for i in &r.issues {
+            if let CircuitIssue::Shared { section, .. } = i {
+                let needs = section.map_or_else(|| "no section of the list holds it".to_string(), |s| format!("{} mm2 would hold it", fmt::num(s)));
+                out.push((r.id, format!("circuit {} of comp:{}: {} mm2, {needs}", r.name, c.spec.panel, fmt::num(r.cable))));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Whether a cable current of the panel comes from the thermal model.
+fn by_model(m: &ddc_model::Model, panel: i64) -> Result<bool, String> {
+    let rules = m.cable_rules().map_err(|e| e.to_string())?;
+    let std = m.elec_standard().map_err(|e| e.to_string())?;
+    let cs = m.circuits(Some(panel)).map_err(|e| e.to_string())?;
+    Ok(cs.iter().any(|c| ddc_model::current_source(&rules, std, &c.spec) == ddc_model::CurrentSource::Model))
 }
 
 fn schedule_json(s: &PanelSchedule) -> Vec<J> {
@@ -1127,6 +1177,9 @@ fn panel_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     out.put("current_a", &json!(fmt::num(s.current)));
     out.put("phase_current_a", &json!(s.phases.iter().map(|p| fmt::num(*p)).collect::<Vec<_>>()));
     out.list("circuits", &schedule_json(&s));
+    if by_model(&c.ed.model, panel)? {
+        out.put("cable_currents", &J::from(ddc_model::CABLE_MODEL_NOTE));
+    }
     out.put("table", &json!({"head": head, "rows": rows}));
     if a["diagram"].as_bool() == Some(true) {
         let d = ddc_model::SingleLine::from_schedule(&s);

@@ -38,5 +38,7 @@
  "cmd.arch.roof_join.short": "Ühenda katused",
  "cmd.arch.roof_unjoin.short": "Eralda",
  "cmd.arch.roof_taper.short": "Isolatsioon",
- "cmd.arch.roof_extrusion.short": "Väljasurumisega"
+ "cmd.arch.roof_extrusion.short": "Väljasurumisega",
+ "cmd.view.section_flip.short": "Pööra",
+ "cmd.view.section_face.short": "Pinnal"
 }

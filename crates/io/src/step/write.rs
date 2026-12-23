@@ -40,8 +40,30 @@ pub struct WriteOptions {
     pub stamp: String,
 }
 
+/// `s` in pieces of at most 256 characters, the longest string a header entry may be.
+pub(super) fn header_lines(s: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for w in s.split_whitespace() {
+        for w in w.chars().collect::<Vec<_>>().chunks(256).map(|c| c.iter().collect::<String>()) {
+            match out.last_mut() {
+                Some(l) if l.chars().count() + 1 + w.chars().count() <= 256 => {
+                    l.push(' ');
+                    l.push_str(&w);
+                }
+                _ => out.push(w),
+            }
+        }
+    }
+    out
+}
+
 /// STEP text of the document.
 pub fn write(doc: &Doc, opt: &WriteOptions) -> Result<String, String> {
+    write_credited(doc, opt, "")
+}
+
+/// [`write`] with the credit of the open data in the model in the file description.
+pub fn write_credited(doc: &Doc, opt: &WriteOptions, credit: &str) -> Result<String, String> {
     if doc.parts.is_empty() {
         return Err("nothing to write: the document has no part".into());
     }
@@ -70,7 +92,8 @@ pub fn write(doc: &Doc, opt: &WriteOptions) -> Result<String, String> {
     };
     let stamp = if opt.stamp.is_empty() { "1970-01-01T00:00:00" } else { opt.stamp.as_str() };
     let mut head = String::from("ISO-10303-21;\nHEADER;\n");
-    let _ = writeln!(head, "FILE_DESCRIPTION(('exact boundary representation'),'2;1');");
+    let credit: String = header_lines(credit).iter().map(|l| format!(",{}", text(l))).collect();
+    let _ = writeln!(head, "FILE_DESCRIPTION(('exact boundary representation'{credit}),'2;1');");
     let _ = writeln!(
         head,
         "FILE_NAME({},{},(''),(''),'','OpenConstructionDesign','');",

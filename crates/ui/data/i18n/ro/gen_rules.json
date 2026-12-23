@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Cea mai mare distanță de la un cap la un perete în această clasă; este și cât ajunge un cap pe fiecare axă a planului la măsurarea acoperirii.",
  "gen.rule.fire.high.density.title": "Pericol ridicat: densitate de calcul",
  "gen.rule.fire.high.density.desc": "Densitatea de calcul a apei pentru această clasă; împreună cu aria per cap dă debitul unui cap.",
+ "gen.rule.fire.high.design_heads.title": "Pericol ridicat: capete deschise simultan",
+ "gen.rule.fire.high.design_heads.desc": "Capete presupuse a se deschide simultan: magistralele și coloanele sunt dimensionate pentru cel mult atâtea.",
  "gen.rule.fire.deflector_below.title": "Deflector sub tavan",
  "gen.rule.fire.deflector_below.desc": "Cât atârnă deflectorul unui cap pendent sub fața tavanului.",
  "gen.rule.fire.column_clear.title": "Distanță liberă față de stâlpi",

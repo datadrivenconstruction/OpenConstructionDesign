@@ -3,6 +3,7 @@
  "io.w.column_round": "Søyle Ø{d}",
  "io.w.door": "Dør",
  "io.w.window": "Vindu",
+ "io.w.weights_unit": "Vekter kan være i filens enhet: importer den på nytt",
  "io.w.room": "Rom",
  "io.w.xl_read_only": "Skrivebeskyttet: beregnes på nytt fra modellen ved eksport; endringer her brukes ikke.",
  "io.w.est_no_rate": "ingen sats",
@@ -10,5 +11,6 @@
  "io.w.est_incomplete": "UFULLSTENDIG: totalen mangler {n} materiale(r) uten brukbar sats: {list}. {pct} % av volumet er priset.",
  "io.w.est_status": "Overslagsstatus",
  "io.w.est_priced_pct": "Volum priset, %",
- "io.w.est_part_unpriced": "{n} av {of} lag uten sats"
+ "io.w.est_part_unpriced": "{n} av {of} lag uten sats",
+ "io.w.fixed_point": "fast punkt"
 }

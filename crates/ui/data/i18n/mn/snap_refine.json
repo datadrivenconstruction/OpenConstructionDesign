@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Өмнөхтэй перпендикуляр",
  "snap_refine.hint.parallel": "Өмнөхтэй параллель",
  "snap_refine.hint.on_axis": "Ханын тэнхлэг дээр",
- "snap_refine.no_snap": "Снэпгүй (Alt)"
+ "snap_refine.no_snap": "Снэпгүй (Alt)",
+ "snap_refine.settings.angle_step": "Өнцгийн алхам",
+ "snap_refine.settings.angle_step_desc": "Зурах, чирэх үеийн чиглэлийн таталт: тэгш өнцөг хамгийн хүчтэй татна, дараа нь ажиллаж буй ханын тэнхлэгээс хэмжсэн энэ өнцгийн алхмууд. 0 бол зөвхөн тэгш өнцөг үлдэнэ. Чөлөөлөхийн тулд Shift дарна; төлөвийн мөрийн түгжээ чиглэлийг тогтооно."
 }

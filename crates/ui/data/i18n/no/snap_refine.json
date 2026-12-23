@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Vinkelrett på forrige",
  "snap_refine.hint.parallel": "Parallell med forrige",
  "snap_refine.hint.on_axis": "På veggakse",
- "snap_refine.no_snap": "Ingen låsing (Alt)"
+ "snap_refine.no_snap": "Ingen låsing (Alt)",
+ "snap_refine.settings.angle_step": "Vinkeltrinn",
+ "snap_refine.settings.angle_step_desc": "Retningstrekk under tegning og draing: rette vinkler trekker sterkest, deretter trinn av denne vinkelen målt fra aksene til veggene du arbeider med. 0 beholder bare rette vinkler. Hold Shift for å frigjøre; låsen i statuslinjen låser retningen."
 }

@@ -3,6 +3,7 @@
  "io.w.column_round": "Haligi Ø{d}",
  "io.w.door": "Pinto",
  "io.w.window": "Bintana",
+ "io.w.weights_unit": "Maaaring nasa yunit ng file ang mga timbang: i-import ito muli",
  "io.w.room": "Silid",
  "io.w.xl_read_only": "Read-only: kinakalkula muli mula sa modelo sa pag-export; hindi ipinapatupad ang mga pag-edit dito.",
  "io.w.est_no_rate": "walang rate",
@@ -10,5 +11,6 @@
  "io.w.est_incomplete": "KULANG: ang total ay hindi kasama ang {n} materyal na walang magamit na rate: {list}. {pct} % ng volume ang may presyo.",
  "io.w.est_status": "Estado ng estimate",
  "io.w.est_priced_pct": "Volume na may presyo, %",
- "io.w.est_part_unpriced": "{n} sa {of} layer na walang rate"
+ "io.w.est_part_unpriced": "{n} sa {of} layer na walang rate",
+ "io.w.fixed_point": "nakapirming punto"
 }

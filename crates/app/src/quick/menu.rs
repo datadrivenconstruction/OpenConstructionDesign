@@ -119,6 +119,10 @@ pub fn right_click(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     }
     let on_plan =
         !app.view3d && app.section.is_none() && app.plan.b.rect.is_some_and(|r| r.contains(p));
+    // a tag or a dimension under the pointer has its own menu: one right click, one popup
+    if on_plan && app.plan.cursor.is_some_and(|w| app.plan.annotation_under(&app.ed, w)) {
+        return;
+    }
     if let (true, Some(w)) = (on_plan, app.plan.cursor) {
         let r = 8.0 / app.plan.scale.max(1e-6);
         let v = &app.plan.b.vis;

@@ -33,6 +33,8 @@
  "v3d.box.min": "Alkuun (X, Y, Z)",
  "v3d.box.max": "Loppuun (X, Y, Z)",
  "v3d.box.caps": "Täytä leikkaukset",
+ "v3d.caps.unfilled": "Leikkauksessa täyttämättä: {n}",
+ "v3d.caps.unfilled_tip": "Valitse osat, joiden leikkausta ei voitu täyttää",
  "v3d.box.sel": "Valinnasta",
  "v3d.box.off": "Poista käytöstä",
  "v3d.box.level": "Leikkaa tason yläpuolelta",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Hehku kiiltojen ympärillä",
  "v3d.render.quality": "Laatu",
  "v3d.render.fast": "Nopea",
- "v3d.render.high": "Korkea"
+ "v3d.render.high": "Korkea",
+ "cmd.view.section_flip": "Käännä leikkauksen puoli",
+ "v3d.cut.offset": "Siirtymä",
+ "v3d.msg.no_plane": "Ota ensin leikkaustaso käyttöön.",
+ "cmd.view.section_face": "Leikkaus pinnalle",
+ "v3d.cut.angle": "Kulma",
+ "v3d.cut.turn": "Laatikon kierto",
+ "v3d.cut.pick_hint": "Napsauta pintaa, josta leikataan. Esc peruuttaa.",
+ "v3d.cut.remove": "Poista taso",
+ "cmd.view.services_3d": "Talotekniikka 3D:ssä",
+ "v3d.focus.imported": "Tuotu talotekniikka",
+ "v3d.vg.ports": "Liittimet",
+ "v3d.vg.ports.tip": "Mihin laitteet liittyvät: suunta, koko ja järjestelmä. Näkyvät valinnalle ja Järjestelmät-välilehdellä kaikille laitteille."
 }

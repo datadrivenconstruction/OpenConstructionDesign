@@ -13,6 +13,7 @@
  "links.not_loaded": "ยังไม่โหลด",
  "links.loading": "กำลังโหลด…",
  "links.loading_all": "กำลังโหลดลิงก์",
+ "links.building": "กำลังสร้างองค์ประกอบ…",
  "links.levels": "ระดับ",
  "links.elements": "องค์ประกอบ",
  "links.offset": "ออฟเซ็ต:",
@@ -24,6 +25,8 @@
  "links.clash.running": "กำลังตรวจการชน…",
  "links.clash.count": "การชน",
  "links.clash.none": "ไม่มีการชน",
+ "links.clash.scope": "องค์ประกอบของลิงก์ที่ตรวจสอบแล้ว: {n} ทุกประเภทในลิงก์",
+ "links.clash.limit": "แสดงเฉพาะการชนกัน {n} รายการแรก",
  "links.clash.pick": "เลือกองค์ประกอบของโมเดล",
  "links.clash.failed": "ตรวจการชนล้มเหลว",
  "links.err.no_module": "ยังไม่ได้ติดตั้งโมดูล .rvt",
@@ -39,5 +42,8 @@
  "links.kind.slab": "พื้น",
  "links.kind.room": "ห้อง",
  "links.kind.mesh": "องค์ประกอบ",
- "links.kind.join": "รอยต่อผนัง"
+ "links.kind.join": "รอยต่อผนัง",
+ "links.kind.panel_system": "ระบบแผง",
+ "links.kind.shell_elem": "เปลือกบาง",
+ "links.kind.struct_rest": "โครงสร้างเหล็ก"
 }

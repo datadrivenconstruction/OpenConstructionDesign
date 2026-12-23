@@ -1,0 +1,23 @@
+{
+ "v3d.hint.nav_pro": "Sol: seç ve pencere çiz · Orta: kaydır · Shift + orta: döndür · Tekerlek: yakınlaştır · Orta çift tık: tümünü sığdır",
+ "v3d.hint.nav_game": "Sol: seç · Sağ: döndür · Sağ + W A S D: hareket · Orta: kaydır · Tekerlek: yakınlaştır · F: tümünü sığdır",
+ "v3d.hint.nav_keys": "Orta düğme yok mu? Kaydırmak için Boşluk tuşunu basılı tutup sürükleyin (Boşluk + Shift: döndürme) veya sağdaki düğmeleri kullanın.",
+ "v3d.nav.orbit": "Döndür",
+ "v3d.nav.orbit_tip": "Buna veya Esc tuşuna yeniden basana kadar sol düğme görünümü döndürür.",
+ "v3d.nav.pan": "Kaydır",
+ "v3d.nav.pan_tip": "Buna veya Esc tuşuna yeniden basana kadar sol düğme görünümü kaydırır.",
+ "v3d.nav.fit": "Tümünü sığdır",
+ "v3d.nav.fit_tip": "Tüm modeli göster (F).",
+ "v3d.nav.card_new": "3B'de nasıl hareket edilir",
+ "v3d.nav.card_changed": "Gezinme değişti",
+ "v3d.nav.card_changed_body": "Sol düğme artık yalnızca seçer, seçim penceresi çizer ve elemanları taşır. Orta düğmeyle kaydırın, Shift + orta düğmeyle döndürün, tekerlekle yakınlaştırın.",
+ "v3d.nav.card_ok": "Anladım",
+ "v3d.nav.card_game": "Oyun tarzı gezinme",
+ "v3d.nav.card_classic": "Sol düğme döndürür",
+ "v3d.nav.card_back": "Eski düzene dön",
+ "settings.nav_scheme": "Fare ile gezinme",
+ "settings.nav_scheme_desc": "3B, plan, kesit ve paftada hangi düğmelerin seçtiği, hangilerinin görünümü hareket ettirdiği. Orta düğme yoksa Boşluk tuşunu basılı tutup sürükleyin.",
+ "settings.nav_scheme.pro": "Standart: sol seçer, orta kaydırır",
+ "settings.nav_scheme.game": "Oyun: sağ döndürür, yakın duvarlar gizli",
+ "settings.nav_scheme.classic": "Eski: sol düğme döndürür"
+}

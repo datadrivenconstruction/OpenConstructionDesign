@@ -190,6 +190,7 @@ pub struct TimelineRender<'a> {
     size: (u32, u32),
     frame: u32,
     aa: u32,
+    cut: crate::Clip,
     _soft: Option<crate::soft_device::Hold>,
 }
 
@@ -243,7 +244,7 @@ pub fn render_timeline<'a>(
             scene,
         );
         renderer.chunks.build_all(&device);
-        Ok(TimelineRender { device, queue, renderer, color, views, tl, cams, size, frame: 0, aa: 1, _soft: soft })
+        Ok(TimelineRender { device, queue, renderer, color, views, tl, cams, size, frame: 0, aa: 1, cut: Default::default(), _soft: soft })
     })
 }
 
@@ -258,6 +259,11 @@ impl TimelineRender<'_> {
     /// results are averaged in linear light (edges, thin lines and shadow borders stop crawling).
     pub fn set_samples(&mut self, n: u32) {
         self.aa = n.clamp(1, 64);
+    }
+
+    /// The section box, its turn and the plane of the view: what they cut stays out of the frames.
+    pub fn set_cut(&mut self, cut: crate::Clip) {
+        self.cut = cut;
     }
 
     fn one(&mut self, f: u32) -> Result<Rgba8Image, String> {
@@ -289,6 +295,7 @@ impl TimelineRender<'_> {
         });
         let mut enc = self.device.create_command_encoder(&Default::default());
         let u = FrameUniforms::new(&cam, w as f32 / h as f32, None).with_quality(Quality::High).with_jitter(jit.0, jit.1, (w, h));
+        let u = u.with_clip(self.cut.bx).with_cut(self.cut.turn, self.cut.plane);
         self.renderer.prepare(&self.device, &self.queue, &mut enc, &u, (w, h));
         {
             let c = crate::headless::CLEAR;
@@ -363,15 +370,8 @@ impl Iterator for TimelineRender<'_> {
     }
 }
 
-/// Test without a GPU adapter: loudly marked SKIP and counted; with `DDC_REQUIRE_GPU=1` — a failure.
 #[cfg(all(test, feature = "gpu"))]
-pub(crate) fn gpu_skipped(why: &str) {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    static N: AtomicUsize = AtomicUsize::new(0);
-    let n = N.fetch_add(1, Ordering::Relaxed) + 1;
-    eprintln!("SKIP (no GPU, #{n}): {why}");
-    assert!(std::env::var_os("DDC_REQUIRE_GPU").is_none(), "GPU required but unavailable: {why}");
-}
+pub(crate) use crate::test_env::gpu_skipped;
 
 /// Frame hash for golden references (FNV-1a).
 pub fn image_hash(i: &Rgba8Image) -> u64 {

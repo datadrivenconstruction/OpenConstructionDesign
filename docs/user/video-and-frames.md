@@ -3,6 +3,10 @@
 `ddc-app` renders images without showing a window, so a model, the interface or the build-up of
 a model can be turned into frames and then into a video. `ddc-app --help` lists the same flags.
 
+On Windows `ddc-app` is a window program: it writes to the terminal it was started from, but the
+terminal does not wait for it. In a script use `start /wait ddc-app ...` (cmd) or
+`ddc-app ... | Out-Host` (PowerShell) so that the next line runs after it has finished.
+
 ## A still of the model
 
 ```sh

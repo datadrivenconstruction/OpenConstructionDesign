@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Greatest distance from a head to a wall in this class; also how far a head reaches along each plan axis when coverage is measured.",
  "gen.rule.fire.high.density.title": "High hazard: design density",
  "gen.rule.fire.high.density.desc": "Design water density of this class; with the area per head it gives the flow of one head.",
+ "gen.rule.fire.high.design_heads.title": "High hazard: heads opening together",
+ "gen.rule.fire.high.design_heads.desc": "Heads assumed to open together: mains and risers are sized for this many at most.",
  "gen.rule.fire.deflector_below.title": "Deflector below the ceiling",
  "gen.rule.fire.deflector_below.desc": "How far a pendent head's deflector hangs under the ceiling face.",
  "gen.rule.fire.column_clear.title": "Clearance from columns",

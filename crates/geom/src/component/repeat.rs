@@ -126,7 +126,7 @@ impl Repeat {
                 let [i, n] = v.as_slice() else {
                     return Err("each(i, N): N copies, the formulas of copy 0, 1, .. N - 1 read its number as i".into());
                 };
-                if !i.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) || !i.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+                if !super::name::is_ident(i) {
                     return Err(format!("each(i, N): '{i}' is no name for the copy number"));
                 }
                 if self.each.iter().any(|e| e.0 == *i) {

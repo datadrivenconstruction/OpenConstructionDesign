@@ -26,7 +26,7 @@
   "krankenhaus"
  ],
  "base": "office",
- "note": "hospital wing: a corridor plan of outpatient, emergency, diagnostic and surgical rooms on the ground floor and inpatient floors above; each room class carries its own air changes, pressure, loads and media; shielding, medical-gas piping and sterile flow are described in the schedule, not modelled as geometry",
+ "note": "hospital wing: a corridor plan of outpatient, emergency, diagnostic and surgical rooms on the ground floor and inpatient floors above; each room class carries its own air changes, pressure, loads and media; shielding, medical-gas piping and sterile flow are described in the schedule, not modelled as geometry; the loads, floor loads and air changes of the room classes are assumptions of the program without a recorded source, no claim of compliance with a standard",
  "brief": {
   "name": {
    "en": "Hospital wing"

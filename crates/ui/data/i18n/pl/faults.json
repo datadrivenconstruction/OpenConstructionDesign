@@ -14,5 +14,8 @@
  "faults.cat.opening": "Otwór",
  "faults.cat.curtain_wall": "Ściana osłonowa",
  "faults.cat.ramp": "Rampa",
- "faults.cat.zone": "Strefa"
+ "faults.cat.zone": "Strefa",
+ "faults.cat.model_data": "Dane pliku",
+ "faults.data_nonfinite": "Nieskończona liczba w tabeli {table}, wiersz {row}. Plik może być uszkodzony.",
+ "faults.data_check_failed": "Nie udało się uruchomić sprawdzania danych pliku w tle: {why}"
 }

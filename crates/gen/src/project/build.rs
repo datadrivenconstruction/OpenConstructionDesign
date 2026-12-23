@@ -1838,29 +1838,36 @@ fn ring_centre(r: &[(f64, f64)]) -> (f64, f64) {
 
 /// One double-loaded bar at the origin, the plan kind chosen by the brief.
 pub(super) fn build_bar(spec: &ProjectSpec) -> Result<GProject, GenError> {
-    bar(spec, true, true)
+    bar(spec, true, 2)
 }
 
 /// A bar without ventilation, for a composition that ventilates the whole.
 pub(super) fn build_bar_dry(spec: &ProjectSpec) -> Result<GProject, GenError> {
-    bar(spec, false, true)
+    bar(spec, false, 2)
+}
+
+/// A bar with its core stair and at most `ends` end stairs, for wings whose joined floor
+/// shares the stairs.
+pub(super) fn build_bar_ends(spec: &ProjectSpec, ends: usize) -> Result<GProject, GenError> {
+    bar(spec, true, ends)
 }
 
 /// A dry bar with its core stair alone, for a stepped block whose parts share that stair.
 pub(super) fn build_bar_one_stair(spec: &ProjectSpec) -> Result<GProject, GenError> {
-    bar(spec, false, false)
+    bar(spec, false, 0)
 }
 
-fn bar(spec: &ProjectSpec, vent: bool, ends: bool) -> Result<GProject, GenError> {
+/// `ends`: the end stairs the bar may take.
+fn bar(spec: &ProjectSpec, vent: bool, ends: usize) -> Result<GProject, GenError> {
     if spec.hall_depth.is_some() {
-        return if ends && spec.has_stair() {
-            with_ends(spec, PlanKind::Deep, vent)
+        return if ends > 0 && spec.has_stair() {
+            with_ends(spec, PlanKind::Deep, vent, ends)
         } else {
             build_plan(spec, PlanKind::Deep, vent, 0)
         };
     }
-    let core = if ends && spec.has_stair() {
-        with_ends(spec, PlanKind::Core, vent)
+    let core = if ends > 0 && spec.has_stair() {
+        with_ends(spec, PlanKind::Core, vent, ends)
     } else {
         build_plan(spec, PlanKind::Core, vent, 0)
     };
@@ -1882,10 +1889,10 @@ fn bar(spec: &ProjectSpec, vent: bool, ends: bool) -> Result<GProject, GenError>
 /// width, exit spacing, travel or dead ends (`egress.stairs_max` in all); stairs still too
 /// narrow then widen up to the stair width rule's range. A variant that does not fit keeps
 /// the last that did, and the reply says why (`fire.head_issues`).
-fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool) -> Result<GProject, GenError> {
+fn with_ends(spec: &ProjectSpec, plan: PlanKind, vent: bool, cap: usize) -> Result<GProject, GenError> {
     let mut p = build_plan(spec, plan, false, 0)?;
     let mut ends = 0;
-    let most = rule("egress.stairs_max") as usize;
+    let most = (rule("egress.stairs_max") as usize).min(1 + cap);
     for e in 1..=2usize {
         if 1 + e > most || !super::fire::stairs_short(spec, &p) {
             break;

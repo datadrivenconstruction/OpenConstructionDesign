@@ -33,6 +33,8 @@
  "v3d.box.min": "De (X, Y, Z)",
  "v3d.box.max": "Até (X, Y, Z)",
  "v3d.box.caps": "Preencher cortes",
+ "v3d.caps.unfilled": "Sem preenchimento no corte: {n}",
+ "v3d.caps.unfilled_tip": "Selecionar os elementos cujo corte não foi possível preencher",
  "v3d.box.sel": "Da seleção",
  "v3d.box.off": "Desligar",
  "v3d.box.level": "Cortar acima do nível",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Brilho nos realces",
  "v3d.render.quality": "Qualidade",
  "v3d.render.fast": "Rápida",
- "v3d.render.high": "Alta"
+ "v3d.render.high": "Alta",
+ "cmd.view.section_flip": "Inverter o lado do corte",
+ "v3d.cut.offset": "Deslocamento",
+ "v3d.msg.no_plane": "Ative primeiro o plano de corte.",
+ "cmd.view.section_face": "Corte numa face",
+ "v3d.cut.angle": "Ângulo",
+ "v3d.cut.turn": "Rotação da caixa",
+ "v3d.cut.pick_hint": "Clique numa face para cortar aí. Esc cancela.",
+ "v3d.cut.remove": "Remover o plano",
+ "cmd.view.services_3d": "Instalações em 3D",
+ "v3d.focus.imported": "Instalações importadas",
+ "v3d.vg.ports": "Conectores",
+ "v3d.vg.ports.tip": "Onde os equipamentos se ligam: direção, tamanho e sistema. Mostrados para a seleção e, no separador Sistemas, para todos os equipamentos."
 }

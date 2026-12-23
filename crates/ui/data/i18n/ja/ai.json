@@ -104,6 +104,7 @@
  "ai.export.group": "グループ化: {col}",
  "ai.export.offer": "AIアシスタントが集計表の書き出しを提案しています: {cat}",
  "ai.export.path": "ファイル: {path}",
+ "ai.export.replaces": "既存のファイルを置き換えます: {path}",
  "ai.export.save": "XLSX スプレッドシート に保存",
  "ai.export.saved": "保存しました",
  "ai.export.unknown": "このカテゴリの集計表はありません: {cat}",

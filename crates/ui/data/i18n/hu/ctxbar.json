@@ -1,0 +1,10 @@
+{
+ "ctxbar.grip_tip": "Kijelölési sáv: húzza a felső vagy alsó szélre, kattintson a továbbiakért",
+ "ctxbar.follow": "Kijelölés követése",
+ "ctxbar.pin_top": "Rögzítés a felső szélre",
+ "ctxbar.pin_bottom": "Rögzítés az alsó szélre",
+ "ctxbar.slim": "Csak műveletek",
+ "ctxbar.full": "Értékekkel, élekkel és csatlakozásokkal",
+ "ctxbar.hide": "Elrejtés, a fogantyú marad",
+ "ctxbar.show_props": "Tulajdonságok"
+}

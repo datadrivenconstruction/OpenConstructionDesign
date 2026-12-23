@@ -8,7 +8,8 @@
 use crate::convo::estimate_text_tokens;
 use crate::family_draft::{draft, Drafted, Refusal};
 use crate::refusal;
-use ddc_model::refusal::RefusalCode;
+use crate::registry::{cut, CmdError};
+use ddc_model::refusal::{Refusal as Refused, RefusalCode};
 use std::collections::HashMap;
 use web_time::{Duration, Instant};
 use serde_json::{json, Value as J};
@@ -36,6 +37,12 @@ impl Default for RepairPolicy {
 
 /// Lines of context around a finding.
 const AROUND: usize = 3;
+/// Characters of one excerpt line or text field once a round must be made smaller.
+const MAX_LINE_CHARS: usize = crate::limits::REPAIR_LINE.us();
+/// The same when even one finding is too long.
+const TIGHT: usize = 24;
+/// Most bytes of the findings in the reply of one round; `fitted` bounds the reply itself.
+pub const MAX_REPAIR_DETAIL: usize = crate::limits::REPAIR_DETAIL.us();
 const MAX_FINDINGS_SHOWN: usize = crate::limits::REPAIR_SHOWN.us();
 
 #[derive(Clone, Debug, Default)]
@@ -86,25 +93,38 @@ fn signature(report: &J) -> Vec<String> {
     v
 }
 
-fn excerpts(text: &str, report: &J) -> Vec<J> {
+fn errors(report: &J) -> impl Iterator<Item = &J> {
+    report["findings"].as_array().into_iter().flatten().filter(|f| f["severity"] == "error")
+}
+
+/// The 1-based lines a finding names.
+fn named(f: &J) -> Vec<usize> {
+    f["lines"].as_array().into_iter().flatten().filter_map(|l| l.as_u64().map(|l| l as usize)).collect()
+}
+
+/// The error findings with `around` lines of context, context and texts cut to `width` characters.
+/// A statement a shown finding names is never cut: the model patches it from what it reads.
+fn excerpts(text: &str, report: &J, around: usize, width: usize) -> Vec<J> {
     let lines: Vec<&str> = text.lines().collect();
-    report["findings"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|f| f["severity"] == "error")
+    let short = |v: &J| match v.as_str() {
+        Some(s) if width < usize::MAX => J::String(cut(s.trim_end(), width)),
+        _ => v.clone(),
+    };
+    let stmts = ddc_geom::component::doc::stmts(text);
+    // a line of a multi-line statement stands for the whole statement; a begin block is not one
+    let whole = |l: usize| match stmts.iter().find(|s| s.head != "begin" && (s.first + 1..=s.last + 1).contains(&l)) {
+        Some(s) => s.first + 1..=s.last + 1,
+        None => l..=l,
+    };
+    let faulty: Vec<usize> = errors(report).take(MAX_FINDINGS_SHOWN).flat_map(named).flat_map(whole).collect();
+    errors(report)
         .take(MAX_FINDINGS_SHOWN)
         .map(|f| {
-            let at: Vec<usize> = f["lines"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|l| l.as_u64().map(|l| l as usize))
-                .collect();
+            let at = named(f);
             let mut shown: Vec<usize> = vec![];
             for l in at.iter().take(4) {
-                for k in l.saturating_sub(AROUND).max(1)..=(l + AROUND).min(lines.len()) {
-                    if !shown.contains(&k) {
+                for k in (l.saturating_sub(around).max(1)..=(l + around).min(lines.len())).chain(whole(*l)) {
+                    if k >= 1 && k <= lines.len() && !shown.contains(&k) {
                         shown.push(k);
                     }
                 }
@@ -112,11 +132,100 @@ fn excerpts(text: &str, report: &J) -> Vec<J> {
             shown.sort_unstable();
             let rows: Vec<J> = shown
                 .iter()
-                .map(|&k| json!({ "line": k, "text": lines[k - 1] }))
+                .map(|&k| {
+                    let row = J::String(lines[k - 1].to_string());
+                    json!({ "line": k, "text": if faulty.contains(&k) { row } else { short(&row) } })
+                })
                 .collect();
-            json!({ "code": f["code"], "lines": f["lines"], "msg": f["msg"], "hint": f["hint"], "excerpt": rows })
+            json!({ "code": f["code"], "lines": f["lines"], "msg": short(&f["msg"]), "hint": short(&f["hint"]), "excerpt": rows })
         })
         .collect()
+}
+
+/// A line shown for one finding is not repeated for the next: `lines` still names it.
+fn once(mut findings: Vec<J>) -> J {
+    let mut seen: Vec<Option<u64>> = vec![];
+    for f in &mut findings {
+        let Some(o) = f.as_object_mut() else { continue };
+        let mut empty = false;
+        if let Some(rows) = o.get_mut("excerpt").and_then(J::as_array_mut) {
+            rows.retain(|r| {
+                let line = r["line"].as_u64();
+                let new = !seen.contains(&line);
+                if new {
+                    seen.push(line);
+                }
+                new
+            });
+            empty = rows.is_empty();
+        }
+        if empty {
+            o.remove("excerpt");
+        }
+    }
+    J::Array(findings)
+}
+
+/// Drops the last entry of a list that has more than one and counts it beside the list.
+fn drop_last(o: &mut J, list: &str, more: &str) -> bool {
+    let Some(a) = o.get_mut(list).and_then(J::as_array_mut).filter(|a| a.len() > 1) else {
+        return false;
+    };
+    a.pop();
+    let n = o[more].as_u64().unwrap_or(0) + 1;
+    o[more] = json!(n);
+    true
+}
+
+/// The refusal of a round whose whole reply, local repair included, is within the error reply
+/// budget. The note, the progress and the questions are never cut: less context goes first, then
+/// long context lines, then the last entries of the longer list, counted. A faulty statement is
+/// sent whole or not at all.
+fn fitted(code: RefusalCode, mut m: J, text: &str, report: &J) -> Refused {
+    let made = |m: &J| refusal::of(code).detail(m.to_string());
+    let size = |v: Option<&J>| v.map_or(0, |v| v.to_string().len());
+    let fits = |m: &J| {
+        size(m.get("findings")) <= MAX_REPAIR_DETAIL
+            && CmdError::refused(made(m)).whole_text().len() <= crate::limits::ERROR_REPLY.us()
+    };
+    for (around, width) in [(AROUND, usize::MAX), (1, MAX_LINE_CHARS), (0, MAX_LINE_CHARS)] {
+        m["findings"] = once(excerpts(text, report, around, width));
+        if fits(&m) {
+            return made(&m);
+        }
+    }
+    if let Some(changes) = m.get_mut("auto_repair").and_then(|a| a["changes"].as_array_mut()) {
+        for c in changes {
+            *c = json!(cut(c.as_str().unwrap_or_default(), MAX_LINE_CHARS));
+        }
+    }
+    let fewer_changes = |m: &mut J| m.get_mut("auto_repair").is_some_and(|a| drop_last(a, "changes", "changes_more"));
+    while !fits(&m) {
+        let changes_longer = size(m["auto_repair"].get("changes")) > size(m.get("findings"));
+        if !((changes_longer && fewer_changes(&mut m))
+            || drop_last(&mut m, "findings", "findings_more")
+            || fewer_changes(&mut m))
+        {
+            break;
+        }
+    }
+    if !fits(&m) {
+        m["findings"] = J::Array(excerpts(text, report, 0, TIGHT).into_iter().take(1).collect());
+    }
+    if !fits(&m) {
+        if let Some(f) = m["findings"][0].as_object_mut() {
+            if f.remove("excerpt").is_some() {
+                f.insert("too_long_to_show".into(), json!("patch the whole statement on the named line, from your last text"));
+            }
+        }
+    }
+    if !fits(&m) {
+        // a family name too long to send whole: the model patches the lines itself
+        if let Some(o) = m.as_object_mut() {
+            o.remove("auto_repair");
+        }
+    }
+    made(&m)
 }
 
 impl RepairState {
@@ -140,7 +249,8 @@ impl RepairState {
         let sig = signature(report);
         let same = self.last.as_ref() == Some(&sig);
         self.last = Some(sig);
-        let body = excerpts(text, report);
+        let body = excerpts(text, report, AROUND, usize::MAX);
+        let more = errors(report).count() - body.len();
         self.tokens += estimate_text_tokens(text) + estimate_text_tokens(&J::Array(body.clone()).to_string());
         let progress = json!({ "round": self.rounds, "of": self.policy.max_rounds, "tokens": self.tokens });
         let why = if self.policy.stop_on_same_findings && same {
@@ -152,19 +262,19 @@ impl RepairState {
         } else {
             None
         };
-        match why {
+        let mut step = match why {
             None => Step::Fix(json!({
                 "repair": progress,
                 "findings": body,
                 "note": "Fix these findings: call family_draft with patch: [only the corrected statement lines]; the rest of the text is kept.",
             })),
             Some(why) => {
-                let mut asks: Vec<&str> = body
-                    .iter()
-                    .filter_map(|f| f["code"].as_str())
-                    .map(clarify)
-                    .collect();
-                asks.dedup();
+                let mut asks: Vec<&str> = vec![];
+                for ask in errors(report).filter_map(|f| f["code"].as_str()).map(clarify) {
+                    if !asks.contains(&ask) {
+                        asks.push(ask);
+                    }
+                }
                 Step::Stop(json!({
                     "repair_stopped": why,
                     "repair": progress,
@@ -173,7 +283,13 @@ impl RepairState {
                     "note": "Stop. Tell the person what could not be fixed and ask these questions; do not retry.",
                 }))
             }
+        };
+        if more > 0 {
+            if let Step::Fix(m) | Step::Stop(m) = &mut step {
+                m["findings_more"] = json!(more);
+            }
         }
+        step
     }
 
     /// A text `family_validate` passed, kept for `load_family`; its id is the family name.
@@ -187,9 +303,8 @@ impl RepairState {
     /// A local repair of a refused text, when one passes: kept for `load_family` by draft id, with
     /// every change named. Nothing is applied until that call.
     pub fn offer(&mut self, text: &str) -> Option<J> {
-        use ddc_geom::component::{parts, repair, validate};
-        let fixed = repair::repair(&parts::embed(text));
-        if fixed.notes.is_empty() || !validate::validate(&fixed.text, &validate::Limits::default()).ok {
+        let fixed = repaired(text)?;
+        if !crate::family_check::report(&fixed.text).ok {
             return None;
         }
         let id = family_name(&fixed.text);
@@ -202,6 +317,26 @@ impl RepairState {
         }))
     }
 
+    /// The text `draft` would check for these arguments: a patch applied to its base.
+    pub fn text_of(&self, args: &J, project: &dyn Fn(&str) -> Option<String>) -> Result<String, String> {
+        let Some(p) = args.get("patch") else {
+            return args["text"].as_str().map(str::to_string).ok_or_else(|| "family_draft needs text, or patch".into());
+        };
+        let base = match args["text"].as_str() {
+            Some(t) => t.to_string(),
+            None => {
+                let fam = args["base_family"].as_str();
+                // a text of another family is never the base
+                self.text
+                    .clone()
+                    .filter(|t| fam.is_none_or(|n| family_name(t) == n))
+                    .or_else(|| fam.and_then(project))
+            }
+                .ok_or("patch edits the last family_draft text or base_family; send text first")?,
+        };
+        apply_patch(&base, p)
+    }
+
     pub fn drafted(&self, id: &str) -> Option<&str> {
         self.good.as_ref().filter(|g| g.0 == id).map(|g| g.1.as_str())
     }
@@ -212,31 +347,9 @@ impl RepairState {
         args: &J,
         project: &dyn Fn(&str) -> Option<String>,
     ) -> Result<Drafted, String> {
-        let patched;
-        let args = match args.get("patch") {
-            Some(p) => {
-                let base = match args["text"].as_str() {
-                    Some(t) => t.to_string(),
-                    None => {
-                        let fam = args["base_family"].as_str();
-                        // a text of another family is never the base
-                        self.text
-                            .clone()
-                            .filter(|t| fam.is_none_or(|n| family_name(t) == n))
-                            .or_else(|| fam.and_then(project))
-                    }
-                        .ok_or("patch edits the last family_draft text or base_family; send text first")?,
-                };
-                let mut a = args.clone();
-                a["text"] = J::String(apply_patch(&base, p)?);
-                patched = a;
-                &patched
-            }
-            None => args,
-        };
-        if args["text"].as_str().is_none() {
-            return Err("family_draft needs text, or patch".into());
-        }
+        let mut with_text = args.clone();
+        with_text["text"] = J::String(self.text_of(args, project)?);
+        let args = &with_text;
         self.text = args["text"].as_str().map(str::to_string);
         match draft(args, project) {
             Ok(d) => {
@@ -248,18 +361,33 @@ impl RepairState {
             Err(Refusal::DraftInvalid(report)) => {
                 let text = args["text"].as_str().unwrap_or_default();
                 let offer = self.offer(text);
-                let mut step = self.refused(text, &report);
-                if let (Step::Fix(m) | Step::Stop(m), Some(o)) = (&mut step, offer) {
+                let (code, mut m) = match self.refused(text, &report) {
+                    Step::Fix(m) => (RefusalCode::DraftInvalid, m),
+                    Step::Stop(m) => (RefusalCode::RepairStopped, m),
+                };
+                if let Some(o) = offer {
                     m["auto_repair"] = o;
                 }
-                Err(match step {
-                    Step::Fix(m) => refusal::wire(&refusal::of(RefusalCode::DraftInvalid).detail(m.to_string())),
-                    Step::Stop(m) => refusal::wire(&refusal::of(RefusalCode::RepairStopped).detail(m.to_string())),
-                })
+                Err(refusal::wire(&fitted(code, m, text, &report)))
             }
             Err(other) => Err(other.wire()),
         }
     }
+}
+
+/// The local repair of a refused text, when it changes anything.
+pub fn repaired(text: &str) -> Option<ddc_geom::component::repair::Repaired> {
+    use ddc_geom::component::{parts, repair};
+    // it builds the family: once for a text
+    if let Some(done) = crate::family_check::kept_repair(text) {
+        return done;
+    }
+    let fixed = repair::repair(&parts::embed(text));
+    let fixed = (!fixed.notes.is_empty()).then_some(fixed);
+    if !ddc_geom::cancel::requested() {
+        crate::family_check::keep_repair(text, fixed.clone());
+    }
+    fixed
 }
 
 fn family_name(text: &str) -> String {
@@ -399,6 +527,136 @@ y
 ", &rep);
         b.reset_all();
         assert_eq!(b.state("agent_a", later).rounds, 0);
+    }
+
+    /// Long statement lines next to several errors: the round still fits its budget whole,
+    /// with the least context needed, and counts the errors it left out.
+    #[test]
+    fn a_repair_round_fits_its_budget_and_counts_what_it_left_out() {
+        let mat = "mat(\"Oak, natural oiled finish, brushed matt, grade A\")";
+        let mut t = String::from("family Desk\ncategory furniture\nparam Height length type 740mm\n");
+        for i in 0..8 {
+            t.push_str(&format!(
+                "extrude Leg{i} rect(LegInsetFromLeftEdge{i}, LegInsetFromFrontEdge{i}, LegInsetFromLeftEdge{i} + 50mm, LegInsetFromFrontEdge{i} + 50mm) z(0, Height - 40mm) {mat}\n"
+            ));
+        }
+        let mut s = RepairState::new(RepairPolicy::default());
+        let e = s.draft(&json!({ "text": t }), &|_| None).unwrap_err();
+        let r = refusal::from_wire(&e, &|_| None).expect("a typed refusal");
+        let detail = r.detail.expect("the round's findings");
+        let v: J = serde_json::from_str(&detail).expect("the detail is whole JSON");
+        let shown = v["findings"].as_array().expect("findings");
+        assert!(!shown.is_empty(), "{detail}");
+        let size = J::Array(shown.clone()).to_string().len();
+        assert!(size <= MAX_REPAIR_DETAIL, "{size} chars of findings: {detail}");
+        assert!(v["note"].is_string(), "{detail}");
+        let errors = s.last.as_ref().map_or(0, Vec::len);
+        assert_eq!(shown.len() + v["findings_more"].as_u64().unwrap_or(0) as usize, errors, "{detail}");
+    }
+
+    const CODES: [&str; 9] = [
+        "sketch_conflict", "unknown_ref", "unknown_ref", "parse_error", "formula_cycle", "type_fails", "zero_volume", "too_large", "budget",
+    ];
+
+    /// Nine long statements, each with an error of its own.
+    fn long_round(fill: &str) -> (String, J) {
+        let text: String = (0..9).map(|i| format!("extrude Part{i} rect(0, 0, W{i}, D{i}) mat(\"{}\")\n", fill.repeat(150))).collect();
+        let findings: Vec<J> = CODES
+            .iter()
+            .enumerate()
+            .map(|(i, c)| json!({ "code": c, "severity": "error", "lines": [i + 1], "msg": format!("finding<{i}> {}", fill.repeat(200)), "hint": fill.repeat(200) }))
+            .collect();
+        (text, json!({ "ok": false, "findings": findings }))
+    }
+
+    /// The reply as the model reads it, and its detail.
+    fn read(r: &Refused) -> (String, J) {
+        let t = CmdError::from_text(&refusal::wire(r)).to_text();
+        let v: J = serde_json::from_str(&t).expect("JSON");
+        let d = serde_json::from_str(v["refused"]["detail"].as_str().expect("detail")).expect("the detail is whole JSON");
+        (t, d)
+    }
+
+    #[test]
+    fn the_whole_reply_fits_with_its_note_questions_and_local_repair() {
+        for fill in ["x", "\"", "\u{5b57}"] {
+            let (text, report) = long_round(fill);
+            for max_rounds in [3, 1] {
+                let mut s = RepairState::new(RepairPolicy { max_rounds, ..RepairPolicy::default() });
+                let (code, mut m) = match s.refused(&text, &report) {
+                    Step::Fix(m) => (RefusalCode::DraftInvalid, m),
+                    Step::Stop(m) => (RefusalCode::RepairStopped, m),
+                };
+                let changes: Vec<String> = (0..30).map(|i| format!("line {i}, Part: {}", fill.repeat(150))).collect();
+                m["auto_repair"] = json!({ "draft_id": "Desk", "changes": changes, "note": "take it with load_family" });
+                let (t, d) = read(&fitted(code, m.clone(), &text, &report));
+                assert!(t.len() <= crate::limits::ERROR_REPLY.us(), "{fill:?}: {} bytes", t.len());
+                for k in ["note", "repair", "ask_the_person"] {
+                    assert_eq!(d[k], m[k], "{k}: {t}");
+                }
+                assert_eq!(d["auto_repair"]["draft_id"], "Desk", "{t}");
+                let count = |o: &J, list: &str, more: &str| o[list].as_array().map_or(0, Vec::len) as u64 + o[more].as_u64().unwrap_or(0);
+                assert_eq!(count(&d, "findings", "findings_more"), 9, "{t}");
+                assert_eq!(count(&d["auto_repair"], "changes", "changes_more"), 30, "{t}");
+                assert_eq!(t.matches("finding<0>").count(), 1, "a finding is said once: {t}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_questions_cover_errors_the_round_does_not_show() {
+        let (text, report) = long_round("x");
+        let mut s = RepairState::new(RepairPolicy { max_rounds: 1, ..RepairPolicy::default() });
+        let Step::Stop(m) = s.refused(&text, &report) else { panic!("the last round stops") };
+        let (_, d) = read(&fitted(RefusalCode::RepairStopped, m, &text, &report));
+        assert!(d["findings"].as_array().unwrap().len() < CODES.len(), "{d}");
+        let asks: Vec<&str> = d["ask_the_person"].as_array().unwrap().iter().filter_map(J::as_str).collect();
+        for c in CODES {
+            assert_eq!(asks.iter().filter(|a| **a == clarify(c)).count(), 1, "{c}: {asks:?}");
+        }
+    }
+
+    /// Findings on neighbouring lines share their context: each line is sent once.
+    #[test]
+    fn a_context_line_is_sent_once() {
+        let text = "a1\nb2\nc3\nd4\n";
+        let f = |l: u32| json!({ "code": "unknown_ref", "severity": "error", "lines": [l], "msg": "m", "hint": "h" });
+        let report = json!({ "findings": [f(2), f(3)] });
+        let Step::Fix(m) = RepairState::default().refused(text, &report) else { panic!("the first round fixes") };
+        assert_eq!(m["findings"][1]["excerpt"].as_array().map(Vec::len), Some(4), "the side request keeps every excerpt");
+        let (_, d) = read(&fitted(RefusalCode::DraftInvalid, m, text, &report));
+        for l in ["a1", "b2", "c3", "d4"] {
+            assert_eq!(d.to_string().matches(l).count(), 1, "{l}: {d}");
+        }
+        assert_eq!(d["findings"][1]["lines"], json!([3]));
+    }
+
+    #[test]
+    fn a_faulty_statement_is_never_cut() {
+        let long = format!("extrude Top rect(0, 0, Wx, 600mm) z(700mm, 740mm) mat(\"{}\")", "o".repeat(300));
+        let text = format!("family Desk\n# {}\n{long}\n", "c".repeat(300));
+        let report = json!({ "findings": [{ "code": "unknown_ref", "severity": "error", "lines": [3], "msg": "m".repeat(2000), "hint": "h" }] });
+        for width in [MAX_LINE_CHARS, TIGHT] {
+            let f = &excerpts(&text, &report, 1, width)[0];
+            assert_eq!(f["excerpt"][1]["text"], json!(long), "{f}");
+            assert!(f["excerpt"][0]["text"].as_str().unwrap().contains("chars cut"), "{f}");
+        }
+        let Step::Fix(m) = RepairState::default().refused(&text, &report) else { panic!("the first round fixes") };
+        let (_, d) = read(&fitted(RefusalCode::DraftInvalid, m, &text, &report));
+        assert!(d["findings"][0]["excerpt"].to_string().contains(&"o".repeat(300)), "{d}");
+        // over two lines: both arrive whole, though only the first is named
+        let tail = format!("  600mm) z(0, 1m) mat(\"{}\")", "p".repeat(300));
+        let two = format!("family Desk\nextrude Top rect(0, 0, Wx,\n{tail}\n");
+        let report = json!({ "findings": [{ "code": "unknown_ref", "severity": "error", "lines": [2] }] });
+        let f = &excerpts(&two, &report, 0, TIGHT)[0];
+        assert_eq!(f["excerpt"][1]["text"], json!(tail), "{f}");
+        // longer than the reply itself: left out and said, never cut
+        let huge = format!("extrude Top rect(0, 0, Wx, 1m) z(0, 1m) mat(\"{}\")\n", "q".repeat(8000));
+        let report = json!({ "findings": [{ "code": "unknown_ref", "severity": "error", "lines": [1] }] });
+        let Step::Fix(m) = RepairState::default().refused(&huge, &report) else { panic!("the first round fixes") };
+        let (t, d) = read(&fitted(RefusalCode::DraftInvalid, m, &huge, &report));
+        assert!(t.len() <= crate::limits::ERROR_REPLY.us() && !t.contains("qqqq"), "{t}");
+        assert!(d["findings"][0]["too_long_to_show"].is_string(), "{d}");
     }
 
     #[test]

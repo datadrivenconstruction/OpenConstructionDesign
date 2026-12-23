@@ -121,7 +121,7 @@ pub fn pointer(ed: &mut Editor, p: Pointer, last: &mut Option<[f32; 2]>, click: 
         *last = Some(p.screen);
     }
     if click {
-        ed.input(Input::Click(p, Btn::Left));
+        crate::view_gfx_ui::noting_new_axes(ed, |ed| ed.input(Input::Click(p, Btn::Left)));
     }
 }
 
@@ -133,8 +133,10 @@ pub fn key(ed: &mut Editor, k: Key3) -> bool {
         Key3::Enter => Input::Key(Key::Enter, Mods::NONE),
         Key3::Back => Input::Key(Key::Backspace, Mods::NONE),
         Key3::Char(c) => Input::Char(c),
+        // only the measure tool sends these, and it handles them itself
+        Key3::Delete | Key3::Copy => return false,
     };
-    ed.input(i);
+    crate::view_gfx_ui::noting_new_axes(ed, |ed| ed.input(i));
     *ed.ix.scope() == Scope::Idle
 }
 

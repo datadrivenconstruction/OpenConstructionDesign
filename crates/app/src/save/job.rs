@@ -303,7 +303,7 @@ fn sweep_stale(target: &Path) {
 
 /// Takes a free name by creating it empty, so nothing else can get that name between the check
 /// and the rename that fills it.
-fn claim_free(target: &Path, mid: &str) -> std::io::Result<PathBuf> {
+pub(crate) fn claim_free(target: &Path, mid: &str) -> std::io::Result<PathBuf> {
     for _ in 0..64 {
         let p = free_name(target, mid);
         match fs::OpenOptions::new().write(true).create_new(true).open(&p) {

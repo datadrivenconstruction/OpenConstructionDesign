@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Yama kullanılmadı: düzenleme kaynak dosyaya güvenli biçimde uygulanamıyor. Dosya modelden yeniden yazıldı.",
  "ifc_patch.reason.schema": "Kaynak dosyanın şeması bu düzenlemeyi tutamıyor; öğe kaynaktaki haliyle kalır",
  "ifc_patch.reason.prop": "Bu özellik düzenlemesi kaynak dosyada ifade edilemiyor; değer kaynaktaki gibi kalır",
+ "ifc_patch.reason.mass": "Bu dosyadaki ağırlıklar önceki bir sürüm tarafından yanlış birimde okundu ve yazılmıyor: dosyayı yeniden içe aktarın",
  "ifc_patch.reason.no_export": "Bu yeni elemanın IFC'de karşılığı yok",
  "ifc_patch.reason.link": "Eleman dosyada var, ancak malzemesine veya tipine bağlantı yazılmıyor; yazılmayanlar listesinde",
  "ifc_patch.drop": "Bırak",

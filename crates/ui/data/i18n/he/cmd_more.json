@@ -38,5 +38,7 @@
  "cmd.arch.roof_join.short": "חבר גגות",
  "cmd.arch.roof_unjoin.short": "נתק",
  "cmd.arch.roof_taper.short": "בידוד",
- "cmd.arch.roof_extrusion.short": "בהבלטה"
+ "cmd.arch.roof_extrusion.short": "בהבלטה",
+ "cmd.view.section_flip.short": "היפוך",
+ "cmd.view.section_face.short": "על פאה"
 }

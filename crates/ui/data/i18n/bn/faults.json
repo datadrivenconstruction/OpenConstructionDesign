@@ -14,5 +14,8 @@
  "faults.cat.opening": "ওপেনিং",
  "faults.cat.curtain_wall": "কার্টেন ওয়াল",
  "faults.cat.ramp": "র‍্যাম্প",
- "faults.cat.zone": "জোন"
+ "faults.cat.zone": "জোন",
+ "faults.cat.model_data": "ফাইলের ডেটা",
+ "faults.data_nonfinite": "টেবিল {table}, সারি {row}-এ অসীম সংখ্যা আছে। ফাইলটি ক্ষতিগ্রস্ত হতে পারে।",
+ "faults.data_check_failed": "ফাইলের ডেটার ব্যাকগ্রাউন্ড পরীক্ষা চালানো যায়নি: {why}"
 }

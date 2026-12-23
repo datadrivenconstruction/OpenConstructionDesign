@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Gem omkostningsoverslaget for hvert lag, med mængder pr. etage, som en XLSX-projektmappe",
  "first_card.card.estimate_file": "Overslag",
  "first_card.card.saved": "Gemt {file}",
- "first_card.card.failed": "Kunne ikke gemme: {e}"
+ "first_card.card.failed": "Kunne ikke gemme: {e}",
+ "first_card.card.more": "Trin",
+ "first_card.card.less": "Færre"
 }

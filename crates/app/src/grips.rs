@@ -1516,16 +1516,24 @@ fn dims_by(
         let r = refs_for(to, own)?;
         out.extend(temp_dims::for_point(to, &r));
     }
+    if matches!((&g.kind, &g.role), (Kind::Opening, Role::Move)) {
+        // clear gaps to the wall ends and neighbours come first: those are what a person types
+        let mut gaps = crate::grips_opening::gaps(m, g, to);
+        gaps.append(&mut out);
+        out = gaps;
+    }
     Ok(out)
 }
 
 /// Exact value on a temporary dimension: the grip is placed so the dimension becomes `value`.
 pub fn apply_value(m: &mut Model, g: &Grip, d: &TempDim, value: f64) -> Result<(), Error> {
-    if value <= 0.0 && g.kind != Kind::Level {
+    if g.kind != Kind::Level && (value < 0.0 || (value == 0.0 && g.kind != Kind::Opening)) {
         return Err(Error::Invalid("length must be positive".into()));
     }
     // the dimension runs from reference a to grip b: place b so the length becomes value
-    let to = crate::grips_size::retarget(m, g, d, value).unwrap_or_else(|| d.retarget(value));
+    let to = crate::grips_size::retarget(m, g, d, value)
+        .or_else(|| crate::grips_opening::retarget(m, g, d, value))
+        .unwrap_or_else(|| d.retarget(value));
     apply(m, g, to)
 }
 
@@ -1559,6 +1567,11 @@ pub struct State {
     pub snap_idx: usize,
     /// Parts of the dragged item that move with the grip: never snap targets.
     pub moving: crate::snap_refine::Moving,
+    /// The pointer of the drag, and the axis the dragged point is held on (a dashed guide).
+    pub cursor: Option<V2>,
+    pub axis: Option<V2>,
+    /// The step ray held between two moves of the drag.
+    pub step: Option<crate::angle_aid::Held>,
     /// Grip highlighted by Tab from the keyboard; Enter or Space starts dragging it.
     pub hl: Option<(Kind, i64, Role)>,
     /// Selection and level `hl` was set under; any change drops the highlight.
@@ -1817,6 +1830,9 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
                 return false;
             };
             ed.grip.typing = None;
+            ed.grip.axis = None;
+            ed.grip.step = None;
+            ed.grip.cursor = None;
             ed.grip.moving = crate::snap_refine::moving_parts(&ed.model, &g);
             ed.grip.active = Some(Active {
                 now: g.pos,
@@ -1832,8 +1848,14 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
                 return false;
             };
             let skip = (a.grip.kind == Kind::Wall).then_some(a.grip.id);
-            let list = ed.snap_list(p, None, ed.tool.radius * 0.5, skip);
+            // an end grip measures from the fixed end: perpendicular feet, extensions and parallels
+            // of the neighbours are offered; the angle steps are the pull's (`drag_to`)
+            let from = aim_frame(ed, &a.grip).map(|f| f.0).filter(|_| matches!(a.grip.role, Role::End(_)));
+            let guides = crate::snap_svc::Guides { extension: from.is_some(), parallel: from.is_some() };
+            let mut list = ed.snap_list_with(p, from, ed.tool.radius * 0.5, skip, guides);
+            list.retain(|s| !matches!(s.kind, crate::snap::SnapKind::Angle(_)));
             let list = crate::snap_refine::drop_moving(list, &ed.grip.moving);
+            ed.grip.cursor = Some(p);
             ed.grip.snaps = crate::snap_refine::gate(list, p, ed.tool.no_snap);
             ed.grip.snap_idx = 0;
             drag_to(ed)
@@ -2091,13 +2113,148 @@ fn nudge_by(
     true
 }
 
+/// The fixed point, the element's own direction and the frames of the walls joined at the fixed
+/// point for a line-end grip or a wall-move grip in a plan; None for every other grip.
+fn aim_frame(ed: &crate::editor::Editor, g: &Grip) -> Option<(V2, Option<f64>, Vec<f64>)> {
+    if !(g.view.is_empty() || g.view.starts_with("plan")) {
+        return None;
+    }
+    let (from, d) = match (g.kind, &g.role) {
+        (Kind::Wall | Kind::Curtain | Kind::Beam | Kind::RefPlane | Kind::Grid, Role::End(_)) => {
+            let from = anchor(&ed.model, g).ok().flatten()?;
+            (from, g.pos - from)
+        }
+        (Kind::Wall, Role::Move) => {
+            let w = ed.walls.iter().find(|w| w.id == g.id)?;
+            (g.pos, w.b - w.a)
+        }
+        _ => return None,
+    };
+    if d.len() < 1e-6 {
+        return None;
+    }
+    let near = crate::angle_aid::joined(
+        from,
+        ed.walls.iter().filter(|w| w.id != g.id).map(|w| (w.a, w.b)),
+    );
+    let bases = crate::angle_aid::frames(from, &[], &near);
+    Some((from, Some(d.y.atan2(d.x)), bases))
+}
+
+/// Lines of the plan (walls' axes and faces, grids, reference planes) that pass through `p`,
+/// as (point, direction).
+fn lines_at(ed: &crate::editor::Editor, p: V2) -> Vec<(V2, V2)> {
+    const ON: f64 = 1e-4;
+    let mut out = vec![];
+    for w in &ed.tool.walls {
+        let d = w.b - w.a;
+        let l = d.len();
+        if l < 1e-6 {
+            continue;
+        }
+        let u = d * (1.0 / l);
+        let (t, off) = ((p - w.a).dot(u), (p - w.a).dot(v2(-u.y, u.x)));
+        let [f0, f1] = w.faces();
+        if t > -0.5 && t < l + 0.5 && [0.0, f0, f1].iter().any(|f| (off - f).abs() <= ON) {
+            out.push((p, u));
+        }
+    }
+    let layer = &ed.tool.layer;
+    for (a, b) in layer.grids.iter().map(|g| (g.1, g.2)).chain(layer.refs.iter().map(|r| (r.0, r.1))) {
+        let d = b - a;
+        if d.len() > 1e-6 && ((p - a).cross(d) / d.len()).abs() <= ON {
+            out.push((p, d));
+        }
+    }
+    out
+}
+
+/// The plan point `cursor` of a drag of grip `g` under the direction aids (the 3D view drags the
+/// same grips): None when no aid applies or one is switched off. `r` is the capture radius, m;
+/// `on` the point of a line the cursor was on, `grid` the step of the free drag (0: none).
+pub fn aim_point(
+    ed: &crate::editor::Editor,
+    g: &Grip,
+    cursor: V2,
+    r: f64,
+    hold: &mut crate::angle_aid::Aim,
+    on: Option<V2>,
+    grid: f64,
+) -> Option<V2> {
+    let t = &ed.tool;
+    if t.no_snap || t.ortho_flip {
+        *hold = Default::default();
+        return None;
+    }
+    let (from, own, bases) = aim_frame(ed, g)?;
+    let (p, axis, step) = crate::angle_aid::pull(
+        from,
+        cursor,
+        &bases,
+        own,
+        hold.axis,
+        hold.step,
+        t.ortho,
+        crate::angle_aid::step_deg(),
+        r,
+    )?;
+    *hold = crate::angle_aid::Aim { axis, step };
+    let lines = on.map_or(vec![], |q| lines_at(ed, q));
+    Some(crate::angle_aid::settle(from, p, &lines, grid, r))
+}
+
+/// The point the direction aids put the dragged grip on, with the axis; None leaves the snap answer.
+fn pulled(
+    ed: &crate::editor::Editor,
+    g: &Grip,
+    sn: Option<crate::snap::Snap>,
+) -> Option<(V2, Option<V2>, Option<crate::angle_aid::Held>)> {
+    let t = &ed.tool;
+    // Alt frees every snap, Shift the direction aids, Tab picked another candidate by hand
+    if t.no_snap || t.ortho_flip || ed.grip.snap_idx != 0 || sn.is_some_and(|s| crate::angle_aid::binding(s.kind)) {
+        return None;
+    }
+    let (from, own, bases) = aim_frame(ed, g)?;
+    let to = ed.grip.cursor?;
+    let (p, axis, step) = crate::angle_aid::pull(
+        from,
+        to,
+        &bases,
+        own,
+        ed.grip.axis,
+        ed.grip.step,
+        t.ortho,
+        crate::angle_aid::step_deg(),
+        t.radius,
+    )?;
+    // the ray keeps the direction; the line or the grid the snap found gives the length on it
+    let lines = sn.filter(|s| crate::angle_aid::on_line(s.kind)).map_or(vec![], |s| {
+        let mut ls = lines_at(ed, s.p);
+        let across = to - s.p;
+        // a curve or an underlay line: its tangent, square to the way from the cursor to it
+        if ls.is_empty() && across.len() > 1e-9 {
+            ls.push((s.p, v2(-across.y, across.x)));
+        }
+        ls
+    });
+    let grid = if t.grid_on { t.grid } else { 0.0 };
+    Some((crate::angle_aid::settle(from, p, &lines, grid, t.radius), axis, step))
+}
+
 /// Moves the active grip to the chosen snap candidate and refreshes preview and dimensions.
 fn drag_to(ed: &mut crate::editor::Editor) -> bool {
     let Some(a) = &ed.grip.active else {
         return false;
     };
-    let to = ed.grip.snaps.get(ed.grip.snap_idx).map_or(a.now, |s| s.p);
     let g = a.grip.clone();
+    let sn = ed.grip.snaps.get(ed.grip.snap_idx).copied();
+    let mut to = sn.map_or(a.now, |s| s.p);
+    // an object point or a guide wins where the cursor is on it; elsewhere the direction aids pull
+    let pull = pulled(ed, &g, sn);
+    (ed.grip.axis, ed.grip.step) = (None, None);
+    if let Some((p, ax, h)) = pull {
+        (to, ed.grip.axis, ed.grip.step) = (p, ax, h);
+    }
     let (preview, error) = match compute(&ed.model, &g, to) {
         Ok(c) => (outline(&c), None),
         Err(e) => (vec![], Some(e.to_string())),
@@ -2168,9 +2325,20 @@ pub fn paint(
     let cursor = painter.ctx().input(|i| i.pointer.hover_pos());
     if ed.grip.active.is_some() {
         let sn = ed.grip.snaps.get(ed.grip.snap_idx);
-        if let Some(sn) = sn.filter(|s| s.kind != crate::snap::SnapKind::Free) {
+        let aim = ed.grip.active.as_ref().and_then(|a| aim_frame(ed, &a.grip).map(|f| (f.0, a)));
+        // on a held axis the answer is the axis point, not the candidate the marker would show
+        if let (Some(ax), Some((f, _))) = (ed.grip.axis, aim.as_ref()) {
+            let sp = to_s(*f);
+            let d = to_s(*f + ax) - sp;
+            if d.length() > 0.0 {
+                let u = d / d.length();
+                let reach = painter.clip_rect().size().length();
+                overlay::snap_trace(painter, sp - u * reach, sp + u * reach, ov);
+            }
+        } else if let Some(sn) = sn.filter(|s| s.kind != crate::snap::SnapKind::Free) {
             let (all, i) = (&ed.grip.snaps, ed.grip.snap_idx);
-            crate::plan_view::snap_marker(painter, to_s, *sn, all, i, None, ov);
+            let from = aim.as_ref().filter(|(_, a)| matches!(a.grip.role, Role::End(_))).map(|(f, _)| *f);
+            crate::plan_view::snap_marker(painter, to_s, *sn, all, i, from, ov);
         }
     }
     for g in visible(ed) {

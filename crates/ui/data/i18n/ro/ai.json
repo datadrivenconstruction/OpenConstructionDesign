@@ -349,6 +349,7 @@
  "ai.ask.best": "Recomandat",
  "ai.err.limit_repeat": "Modelul AI a repetat un apel refuzat, așa că tura a fost oprită. Nu s-a mai făcut nimic: schimbați cererea sau modelul ori corectați ce blochează apelul.",
  "ai.export.path": "Fișier: {path}",
+ "ai.export.replaces": "Înlocuiește fișierul existent: {path}",
  "ai.state.no_profile.kept": "Întrebarea dvs. este păstrată. Va fi trimisă după ce asistentul AI se conectează.",
  "ai.tool.check_layout": "Se verifică ușile și circulația",
  "ai.tool.render_sheet": "Se randează o planșă de desen",

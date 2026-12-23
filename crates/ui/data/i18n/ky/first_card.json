@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Ар бир катмардын сметалык баасын, кабаттар боюнча саны менен, XLSX жумуш китеби катары сактоо",
  "first_card.card.estimate_file": "Смета",
  "first_card.card.saved": "{file} сакталды",
- "first_card.card.failed": "Сактоо мүмкүн болгон жок: {e}"
+ "first_card.card.failed": "Сактоо мүмкүн болгон жок: {e}",
+ "first_card.card.more": "Кадамдар",
+ "first_card.card.less": "Азыраак"
 }

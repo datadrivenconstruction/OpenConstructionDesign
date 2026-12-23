@@ -414,12 +414,22 @@ function aiReply(m, call, tools) {
   }
 }
 
+// The wasm is fetched and compiled while it streams (instantiateStreaming, the wasm is served as
+// application/wasm). A host that imports this module may call `preload()` as soon as the page shows
+// the editor's place, so the download overlaps the ERP's own start-up instead of following it.
+export function preload() {
+  wasmReady ??= init({ module_or_path: new URL("./ddc_web_editor_bg.wasm", import.meta.url) });
+  wasmReady.catch(() => {
+    wasmReady = null; // a failed fetch is tried again by mount()
+  });
+  return wasmReady;
+}
+
 export async function mount(element, host) {
   const post = (msg, transfer) => host.post({ bridge: BRIDGE, ...msg }, transfer);
   // first message, before the wasm loads: the host may refuse at once
   post({ type: "ready", versions: [BRIDGE], editor: { name: NAME, version: VERSION } });
-  wasmReady ??= init({ module_or_path: new URL("./ddc_web_editor_bg.wasm", import.meta.url) });
-  await wasmReady;
+  await preload();
 
   const canvas = document.createElement("canvas");
   canvas.id = `ddc-editor-${++seq}`;
@@ -1000,8 +1010,29 @@ export async function mount(element, host) {
     }
   }
 
+  // reads asked at once share one line, a host may answer them in turn or all at the end: each may
+  // stay silent as long as all reads in flight in turn, counted from the last answer to any of them
+  const reads = new Set(); // restarts the clock of each read in flight
+
   async function readFile(path) {
-    const r = await ask({ type: "read_file", path }, undefined, replyMs());
+    let timer, late = false;
+    const answer = ask({ type: "read_file", path });
+    const id = `r${st.req}`;
+    const give = () => {
+      late = true;
+      st.waiting.get(id)?.({ ok: false, error: { code: "network", message: "the ERP did not answer" } });
+      st.waiting.delete(id);
+    };
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(give, replyMs() * reads.size);
+    };
+    reads.add(arm);
+    reads.forEach((a) => a());
+    const r = await answer;
+    clearTimeout(timer);
+    reads.delete(arm);
+    if (!late) reads.forEach((a) => a());
     if (!r.ok) throw new Error(`${path}: ${r.error?.message || r.error?.code || "not read"}`);
     return bytesOf(r.bytes);
   }
@@ -1093,22 +1124,32 @@ export async function mount(element, host) {
       const source = tip?.files?.find((f) => f.role === "source") || tip?.files?.find((f) => f.path.endsWith(".ddc"));
       const total = (source ? 1 : 0) + (tip?.files?.some((f) => f.role === "elements" || f.path === "elements.parquet") ? 1 : 0) + (m.draft ? 1 : 0);
       let read = 0;
-      // each file is a step of its own; Cancel gives way at once, also while the ERP is slow to answer
-      const get = (path) => {
-        op.step("open", { n: ++read, total, name: path }, (read - 1) / total);
-        return op.race(readFile(path));
+      const rows = tip?.files?.find((f) => f.role === "elements") || tip?.files?.find((f) => f.path === "elements.parquet");
+      // all reads are asked for at once (the ERP round trips overlap); each file stays a step of its
+      // own, in order; Cancel gives way at once, also while the ERP is slow to answer
+      const start = (path) => {
+        const p = op.race(readFile(path));
+        p.catch(() => {}); // a read nobody awaits (an earlier step failed) is not an unhandled rejection
+        return p;
       };
-      const tipModel = source ? await get(source.path) : null;
+      const pSrc = source ? start(source.path) : null;
+      const pRows = tip && rows ? start(rows.path) : null;
+      const pDraft = m.draft ? start(DRAFT_FILE) : null;
+      const get = async (p, path) => {
+        op.step("open", { n: ++read, total, name: path }, (read - 1) / total);
+        if (op.shown) await frame(); // files that are all in already still show their steps
+        return p;
+      };
+      const tipModel = source ? await get(pSrc, source.path) : null;
       if (gen !== st.loading || st.gone) return;
       // the draft diffs against the chain tip, and the selection carries its classes and types (view
       // mode too): rows from its elements.parquet (zstd or snappy), else from its model (no parquet, or
       // an unreadable one)
       ed.clear_parent();
-      const rows = tip?.files?.find((f) => f.role === "elements") || tip?.files?.find((f) => f.path === "elements.parquet");
       let rowsRead = false;
       if (tip && rows) {
         try {
-          const parquet = await get(rows.path);
+          const parquet = await get(pRows, rows.path);
           if (gen !== st.loading || st.gone) return;
           ed.set_parent_rows(tip.revision_id, parquet);
           rowsRead = true;
@@ -1125,7 +1166,7 @@ export async function mount(element, host) {
         }
       }
       if (m.draft) {
-        const pkg = await get(DRAFT_FILE);
+        const pkg = await get(pDraft, DRAFT_FILE);
         if (gen !== st.loading || st.gone) return;
         await loadStep(op, gen);
         if (gen !== st.loading || st.gone) return;

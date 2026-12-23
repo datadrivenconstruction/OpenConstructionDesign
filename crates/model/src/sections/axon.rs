@@ -5,13 +5,13 @@
 
 use ddc_geom::csg::Body;
 use ddc_geom::section::axon::{axon_lines, prism_body, ViewDir};
-use ddc_geom::{v2, Tol};
+use ddc_geom::{v2, v3, Tol};
 
 use std::collections::BTreeSet;
 
 use super::Stock;
 use crate::views::{LineClass, PlanView, ViewPrim};
-use crate::{ElKey, Error, Model, View3dSpec};
+use crate::{ElKey, Error, Model, View3dCut, View3dSpec};
 
 impl Model {
     /// Saved 3D view `id` drawn for a sheet: visible edges in drawing coordinates (m, x to the
@@ -38,15 +38,24 @@ impl Model {
                 || spec.categories.iter().any(|c| !c.visible && c.category == table)
         };
         let clip = spec.section_box.map(|(a, b)| {
-            let ring = vec![v2(a[0], a[1]), v2(b[0], a[1]), v2(b[0], b[1]), v2(a[0], b[1])];
+            // turned about the vertical through the box centre
+            let (s, c) = spec.turn.sin_cos();
+            let (mx, my) = ((a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5);
+            let at = |x: f64, y: f64| v2(mx + c * (x - mx) - s * (y - my), my + s * (x - mx) + c * (y - my));
+            let ring = vec![at(a[0], a[1]), at(b[0], a[1]), at(b[0], b[1]), at(a[0], b[1])];
             ddc_geom::mass::extrude(&ring, a[2], b[2] - a[2])
         });
+        let kept = spec.cut.and_then(kept_side);
         let mut items: Vec<(&'static str, i64, Body)> = vec![];
         for (table, el, b) in bodies(&stock) {
             if off(table, el) || only.is_some_and(|o| !o.contains(&(table.to_string(), el))) {
                 continue;
             }
             let b = match &clip {
+                Some(c) => b.intersect(c, Tol::default()),
+                None => b,
+            };
+            let b = match &kept {
                 Some(c) => b.intersect(c, Tol::default()),
                 None => b,
             };
@@ -79,6 +88,24 @@ impl Model {
         }
         Ok(PlanView { prims, bbox: if bb[0].is_finite() { bb } else { [0.0; 4] } })
     }
+}
+
+/// What a section plane at any angle keeps, as a solid far larger than a building.
+fn kept_side(cut: View3dCut) -> Option<Body> {
+    const FAR: f64 = 1.0e4;
+    let n = v3(cut.normal[0], cut.normal[1], cut.normal[2]);
+    let len = n.dot(n).sqrt();
+    if len.is_nan() || len <= 1e-9 {
+        return None;
+    }
+    let n = n * (1.0 / len);
+    let p = v3(cut.at[0], cut.at[1], cut.at[2]) + n * -cut.offset;
+    let side = if n.z.abs() < 0.9 { v3(0.0, 0.0, 1.0) } else { v3(1.0, 0.0, 0.0) };
+    let u = side.cross(n);
+    let u = u * (FAR / u.dot(u).sqrt());
+    let w = n.cross(u);
+    let ring = [p + u + w, p + u * -1.0 + w, p + u * -1.0 + w * -1.0, p + u + w * -1.0];
+    Some(ddc_geom::mass::prism(&ring, n * (-2.0 * FAR)))
 }
 
 /// Every body of the model once: walls and slabs cut by their joints where that cut exists,
@@ -123,6 +150,24 @@ mod tests {
 
     fn on_wall(v: &crate::views::PlanView, wall: i64) -> usize {
         v.count(|p| matches!(p, ViewPrim::Edge { table: "wall", element, .. } if *element == wall))
+    }
+
+    #[test]
+    fn a_drawing_of_a_view_follows_its_plane_and_turn() {
+        let (m, _) = crate::sections::tests::house();
+        let draw = |spec: &View3dSpec| m.draw_view3d_spec(spec, None).unwrap().bbox;
+        let plain = View3dSpec { name: "Axon".into(), style: "hidden_line".into(), ..Default::default() };
+        let whole = draw(&plain);
+        // nothing above 1 m
+        let low = View3dSpec {
+            cut: Some(crate::View3dCut { normal: [0.0, 0.0, 1.0], at: [0.0, 0.0, 1.0], offset: 0.0 }),
+            ..plain.clone()
+        };
+        let cut = draw(&low);
+        assert!(cut[3] - cut[1] < whole[3] - whole[1], "{cut:?} {whole:?}");
+        let boxed = View3dSpec { section_box: Some(([-1.0, -1.0, -1.0], [3.0, 3.0, 9.0])), ..plain };
+        let turned = View3dSpec { turn: 0.5, ..boxed.clone() };
+        assert_ne!(draw(&boxed), draw(&turned));
     }
 
     #[test]

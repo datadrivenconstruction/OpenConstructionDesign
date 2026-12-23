@@ -105,7 +105,8 @@ impl Editor {
         self.undo
             .iter()
             .map(|c| match c {
-                Cmd::Underlay(_) | Cmd::SectionBox(..) | Cmd::Reach(..) | Cmd::Units(..) => 0,
+                Cmd::Underlay(_) | Cmd::SectionBox(..) | Cmd::Reach(..) => 0,
+                Cmd::Units(.., wrote) => usize::from(*wrote),
                 Cmd::Ext(r) => r.n,
                 Cmd::Ops(_, n) => *n as usize,
                 _ => 1,
@@ -144,8 +145,8 @@ impl Editor {
             None
             | Some(Cmd::Underlay(_))
             | Some(Cmd::SectionBox(..))
-            | Some(Cmd::Reach(..))
-            | Some(Cmd::Units(..)) => false,
+            | Some(Cmd::Reach(..)) => false,
+            Some(Cmd::Units(.., wrote)) => *wrote,
             Some(Cmd::Ext(r)) => r.n > 0,
             Some(Cmd::Ops(_, n)) => *n > 0,
             Some(_) => true,
@@ -279,9 +280,13 @@ impl Editor {
         std::mem::take(&mut self.underlay_due)
     }
 
-    /// Record a finished section box face drag as one undo step (no model operation).
-    pub fn push_section_box(&mut self, before: ddc_render::Aabb, after: ddc_render::Aabb) {
-        self.push(Cmd::SectionBox(before, after));
+    /// Record a change of the 3D view's cut as one undo step (no model operation).
+    pub fn push_section_box(
+        &mut self,
+        before: crate::view3d::boxdrag::CutState,
+        after: crate::view3d::boxdrag::CutState,
+    ) {
+        self.push(Cmd::SectionBox(Box::new((before, after))));
     }
 
     /// The person's pick of the assistant's mode as one undo step (no model operation). Undo puts
@@ -297,20 +302,29 @@ impl Editor {
         Ok(())
     }
 
-    /// Project units picked in the units dialog as one undo step (no model operation). Undo puts
-    /// the units before it back; the units the project already has add no step.
+    /// Project units picked in the units dialog as one undo step: shown and stored in the project.
+    /// Undo puts both back; the units the project already has add no step.
     pub fn set_project_units(&mut self, u: crate::units::Units) -> bool {
+        use crate::units::Units;
         let before = self.tool.units;
-        if before == u {
+        let stored = self.model.display_units().ok().flatten().and_then(|k| Units::of_key(&k));
+        if before == u && stored.unwrap_or_default() == u {
             return false;
         }
+        let wrote = match self.model.set_display_units(u.key()) {
+            Ok(wrote) => wrote,
+            Err(e) => {
+                self.say(crate::status::Severity::Error, e.to_string());
+                return false;
+            }
+        };
         self.set_units(u);
-        self.push(Cmd::Units(before, u));
+        self.push(Cmd::Units(before, u, wrote));
         true
     }
 
-    /// Section box that the last undo or redo reached, once.
-    pub fn take_box_due(&mut self) -> Option<ddc_render::Aabb> {
+    /// The cut that the last undo or redo reached, once.
+    pub fn take_box_due(&mut self) -> Option<crate::view3d::boxdrag::CutState> {
         self.box_due.take()
     }
 

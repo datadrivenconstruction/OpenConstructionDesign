@@ -256,8 +256,9 @@ fn param_shown(s: &Session, f: &Family, p: &ddc_geom::component::Param) -> Strin
 }
 
 /// A table row is selected: the form fields take the parameter's values.
-fn select_param(s: &mut Session, p: &ddc_geom::component::Param) {
-    s.f.p_name = p.name.clone();
+fn select_param(s: &mut Session, f: &Family, p: &ddc_geom::component::Param) {
+    s.f.p_name = f.label(&p.name).to_string();
+    s.f.p_id = p.name.clone();
     s.f.p_kind = KINDS.iter().position(|k| *k == p.kind).unwrap_or(0);
     s.f.p_inst = p.instance;
     let st = s.doc.find("param", &p.name);
@@ -289,20 +290,20 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f
             th,
             &mut sort,
             |r| {
-                if s.f.p_name == f.params[r].name {
+                if s.f.p_id == f.params[r].name {
                     RowState::Selected
                 } else {
                     RowState::Normal
                 }
             },
             |r, c| match c {
-                0 => Cell::text(f.params[r].name.clone()),
+                0 => Cell::text(f.label(&f.params[r].name).to_string()),
                 1 => Cell::text(kinds[r].clone()),
                 2 => Cell::text(scopes[usize::from(f.params[r].instance)].clone()),
                 _ => Cell::text(shown[r].clone()),
             },
         );
-    let cur = f.params.iter().position(|p| p.name == s.f.p_name);
+    let cur = f.params.iter().position(|p| p.name == s.f.p_id);
     let pick = out.clicked.or_else(|| {
         out.moved.map(|d| {
             let at = cur.map_or(-1, |c| c as isize) + d;
@@ -310,7 +311,7 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f
         })
     });
     if let Some(p) = pick.and_then(|i| f.params.get(i)) {
-        select_param(s, p);
+        select_param(s, f, p);
     }
 }
 
@@ -344,7 +345,8 @@ fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fam
         let kind = KINDS[s.f.p_kind.min(KINDS.len() - 1)];
         let name = s.f.p_name.trim().to_string();
         let tail = param_tail(kind, &s.f.p_val);
-        let exists = f.params.iter().any(|p| p.name == name);
+        let old = f.param_shown(&name).map(|p| p.name.clone());
+        let exists = old.is_some();
         if gated_button(ui, th, cat, "fe.add", add_why(&name, exists)) {
             let r = s.doc.add_param(&name, kind, s.f.p_inst, &tail);
             s.apply(cat, r);
@@ -354,10 +356,17 @@ fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fam
             s.apply(cat, r);
         }
         if gated_button(ui, th, cat, "fe.remove", param_edit_why(exists)) {
-            if let Some(st) = s.doc.find("param", &name) {
+            if let Some(st) = old.as_deref().and_then(|id| s.doc.find("param", id)) {
                 let r = s.doc.remove_stmt(&st);
                 s.apply(cat, r);
             }
+        }
+        // another name typed over the picked parameter: formulas keep its identifier
+        let picked = f.params.iter().any(|p| p.name == s.f.p_id);
+        if picked && !exists && !name.is_empty() && btn(ui, th, &cat.t("browser.rename")).clicked() {
+            let id = s.f.p_id.clone();
+            let r = s.doc.set_label(&id, &name);
+            s.apply(cat, r);
         }
     });
     section_gap(ui);
@@ -393,9 +402,9 @@ fn types(
     let mut cols = vec![text_col(&type_title)];
     cols.extend(pcols.iter().map(|p| {
         if is_text(p.kind) {
-            text_col(&p.name).fixed(NUM_COL_W)
+            text_col(f.label(&p.name)).fixed(NUM_COL_W)
         } else {
-            num_col(&p.name)
+            num_col(f.label(&p.name))
         }
     }));
     let inherited_tip = cat.t("fe.types.inherited");
@@ -988,9 +997,18 @@ fn field_decimals(k: Kind, imperial: bool) -> usize {
     }
 }
 
-/// Volume cell of a built part: cubic metres with locale separators.
+/// Volume cell of a built part in the project units, a small one in L, cm³ or in³.
 pub fn volume_cell(v: f64, nf: NumberFormat) -> (String, &'static str) {
-    (fmt_num(v, 5, nf), "m\u{b3}")
+    use crate::units::{active_units, precision, small_volume, volume_in_units, Units};
+    let (u, lang) = (active_units(), crate::ui_lang());
+    if let Some((x, d, unit)) = small_volume(v, u, precision().1, lang) {
+        return (fmt_num(x, d, nf), unit);
+    }
+    let unit = match u {
+        Units::Metric => crate::tr_str_in(lang, "unit_fmt.unit.m3"),
+        Units::Imperial => "ft\u{b3}",
+    };
+    (fmt_num(volume_in_units(v, u), 5, nf), unit)
 }
 
 /// Number and unit joined for a sentence.
@@ -1126,7 +1144,7 @@ fn solids(
             .show(ui, th, &mut sort, |_| RowState::Normal, |r, c| {
                 let p = &parts[r];
                 match c {
-                    0 => Cell::text(p.name.clone()),
+                    0 => Cell::text(f.label(&p.name).to_string()),
                     1 => Cell::text(p.material.clone()),
                     2 => {
                         let (t, u) = volume_cell(p.volume, nf);
@@ -1161,7 +1179,7 @@ fn solids(
                     }
                 },
                 |r, c| match c {
-                    0 => Cell::text(defs[r].name.clone()),
+                    0 => Cell::text(f.label(&defs[r].name).to_string()),
                     1 => Cell::text(kinds[r].clone()),
                     _ => Cell::text(defs[r].text.clone()).with_tip(defs[r].text.clone()),
                 },
@@ -1183,6 +1201,9 @@ fn solids(
         if let (true, Some(st)) = (clicked, sel) {
             let res = s.doc.remove_stmt(st);
             s.apply(cat, res);
+        } else if let Some(d) = sel {
+            let name = d.name.clone();
+            part_color(ui, th, cat, s, &name);
         }
     }
     section_gap(ui);
@@ -1225,6 +1246,55 @@ fn solids(
             }
             Err(e) => s.msg = Some((true, e)),
         }
+    }
+}
+
+/// Demo of `--ui-shot`: names of several scripts and a part with a colour of its own.
+pub(crate) fn demo_names(tab: &str) -> Result<(), String> {
+    let text = "family Heater\ncategory equipment\nhost none\n\
+        param [Breite (außen)] length type 600mm\nlabel Breite_außen \"Breite (außen)\"\n\
+        param [عرض الجسم] length type = [Breite (außen)] - 40mm\nlabel عرض_الجسم \"عرض الجسم\"\n\
+        param [高さ] length type 900mm\n\
+        extrude Casing rect(0, 0, [عرض الجسم], 400mm) z(100mm, [高さ]) mat(\"Steel\") color(\"#1F6FB2\")\n\
+        extrude Feet rect(0, 0, [عرض الجسم], 400mm) z(0, 100mm) mat(\"Rubber\")\ntype \"600\"\n";
+    let doc = ddc_geom::component::doc::FamDoc::new(text.to_string());
+    let f = doc.family().map_err(|e| e.to_string())?;
+    super::with(|st| {
+        let mut s = Session::new(doc, None);
+        select_param(&mut s, &f, &f.params[0]);
+        s.f.s_sel = "Casing".into();
+        s.tab = match tab {
+            "types" => Tab::Types,
+            "solids" => Tab::Solids,
+            _ => Tab::Params,
+        };
+        st.open = true;
+        st.docs.push(s);
+        st.active = st.docs.len() - 1;
+    });
+    Ok(())
+}
+
+/// Colour of the picked body, kept in the family; the arrow gives back its material's colour.
+fn part_color(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, name: &str) {
+    let parts = s.eval.built.as_ref().map_or(&[][..], |b| &b.parts[..]);
+    let own = parts.iter().find(|p| p.name == name).and_then(|p| p.color);
+    let label = cat.t("theme.look.colour");
+    let mut set = None;
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(&label).color(th.c("text.secondary")));
+        let [_, r, g, b] = own.unwrap_or(0xC8_C8C8).to_be_bytes();
+        let mut c = [r, g, b];
+        if ui.color_edit_button_srgb(&mut c).on_hover_text(&label).changed() {
+            set = Some(Some(u32::from_be_bytes([0, c[0], c[1], c[2]])));
+        }
+        if widgets::glyph_button(ui, "undo", own.is_some(), &cat.t("fe.flex.reset")).clicked() {
+            set = Some(None);
+        }
+    });
+    if let Some(rgb) = set {
+        let r = s.doc.set_solid_color(name, rgb);
+        s.apply(cat, r);
     }
 }
 
@@ -2059,6 +2129,8 @@ mod tests {
         assert_eq!(volume_cell(0.125, NumberFormat::RU), ("0,125".into(), "m\u{b3}"));
         assert_eq!(volume_cell(1234.5, NumberFormat::RU).0, "1\u{a0}234,5");
         assert_eq!(volume_cell(0.0, NumberFormat::EN).0, "0");
+        assert_eq!(volume_cell(95.5e-6, NumberFormat::EN).0, "95.5");
+        assert_eq!(volume_cell(1.13e-3, NumberFormat::RU).0, "1,13");
         assert_eq!(num_parts(Kind::Length, &Value::Num(0.6), false, NumberFormat::RU).0, "600");
         assert_eq!(num_parts(Kind::Length, &Value::Num(0.0125), false, NumberFormat::RU).0, "12,5");
         assert_eq!(with_unit("12", "mm"), "12 mm");

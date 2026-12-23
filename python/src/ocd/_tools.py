@@ -23,7 +23,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "array_elements": ("edit", False, False, 3),
     "attachments_list": ("query", True, False, 1),
     "attachments_read": ("query", True, False, 2),
-    "author_scene": ("edit", False, False, 3),
+    "author_scene": ("edit", False, False, 4),
     "brace_frame": ("edit", False, False, 1),
     "build_state": ("query", True, False, 1),
     "changeset_abort": ("session", True, False, 1),
@@ -42,10 +42,11 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "conflicts": ("query", True, False, 1),
     "connect_frame": ("edit", False, False, 1),
     "connect_members": ("edit", False, False, 3),
+    "convert_coordinates": ("query", True, False, 1),
     "convert_meshes": ("edit", False, True, 1),
     "copy_elements": ("edit", False, False, 3),
     "copy_types_from": ("edit", False, False, 1),
-    "create_drawing_set": ("edit", False, False, 6),
+    "create_drawing_set": ("edit", False, False, 7),
     "create_elements": ("edit", False, False, 3),
     "create_geometry": ("edit", False, False, 1),
     "create_grids": ("edit", False, False, 1),
@@ -56,12 +57,12 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "create_section": ("edit", False, False, 1),
     "create_terrain": ("edit", False, False, 3),
     "create_type": ("edit", False, False, 2),
-    "create_views": ("edit", False, False, 1),
+    "create_views": ("edit", False, False, 2),
     "define_family": ("edit", False, False, 1),
     "define_rule": ("edit", False, True, 2),
     "delete_elements": ("edit", False, True, 2),
     "delete_level": ("edit", False, True, 1),
-    "deliver_project": ("edit", False, False, 9),
+    "deliver_project": ("edit", False, False, 10),
     "demolish_elements": ("edit", False, True, 1),
     "describe_category": ("query", True, False, 1),
     "describe_generator": ("query", True, False, 1),
@@ -79,7 +80,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "edit_level": ("edit", False, True, 2),
     "edit_mass": ("edit", False, True, 2),
     "edit_phases": ("edit", False, True, 1),
-    "edit_sheets": ("edit", False, True, 1),
+    "edit_sheets": ("edit", False, True, 2),
     "edit_terrain": ("edit", False, True, 2),
     "edit_type": ("edit", False, True, 1),
     "edit_wall_type": ("edit", False, False, 1),
@@ -89,8 +90,12 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "elem_set_type": ("edit", False, True, 1),
     "explain": ("query", True, False, 1),
     "export_dwg": ("export", True, False, 1),
+    "export_energy": ("export", False, False, 1),
+    "export_ids_report": ("query", True, False, 1),
     "export_ifc": ("export", False, False, 1),
+    "export_pdf": ("export", False, False, 1),
     "export_schedule": ("export", True, False, 2),
+    "export_xlsx": ("export", False, False, 1),
     "extend_line": ("edit", False, True, 1),
     "family_draft": ("session", False, False, 2),
     "family_export": ("export", True, False, 1),
@@ -111,6 +116,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "get_reference": ("query", True, False, 1),
     "get_rule": ("query", True, False, 1),
     "history_recent": ("query", True, False, 1),
+    "ids_to_issues": ("edit", False, False, 1),
     "insert_mep_fitting": ("edit", False, True, 1),
     "isolate_elements": ("view", True, False, 2),
     "join_elements": ("edit", False, True, 2),
@@ -159,6 +165,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "place_footings": ("edit", False, False, 2),
     "place_foundation": ("edit", False, False, 1),
     "place_rooms": ("edit", False, False, 3),
+    "place_underlay": ("view", True, False, 1),
     "place_viewport": ("edit", False, True, 1),
     "plan_from_image": ("edit", False, False, 2),
     "plan_rooms": ("query", True, False, 1),
@@ -172,7 +179,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "power_devices": ("edit", False, False, 2),
     "project_info": ("query", True, False, 1),
     "quantities": ("query", True, False, 3),
-    "query_elements": ("query", True, False, 2),
+    "query_elements": ("query", True, False, 3),
     "query_relations": ("query", True, False, 2),
     "query_spatial": ("query", True, False, 2),
     "query_topology": ("query", True, False, 1),
@@ -181,7 +188,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "reinforce_members": ("edit", False, False, 1),
     "rename_view": ("edit", False, True, 1),
     "render_3d": ("query", True, False, 1),
-    "render_plan": ("query", True, False, 1),
+    "render_plan": ("query", True, False, 2),
     "render_sheet": ("query", True, False, 1),
     "repeat_storey": ("edit", False, False, 1),
     "replace_text": ("edit", False, True, 1),
@@ -198,7 +205,9 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "route_mep": ("edit", False, False, 4),
     "run_checks": ("query", True, False, 2),
     "run_generator": ("edit", False, False, 1),
+    "run_modal_analysis": ("view", True, False, 1),
     "run_script": ("edit", False, False, 2),
+    "save_project": ("export", False, False, 1),
     "save_version": ("export", True, False, 1),
     "save_view3d": ("edit", False, True, 1),
     "scale_elements": ("edit", False, True, 2),
@@ -209,6 +218,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "script_recipes": ("query", True, False, 1),
     "select_similar": ("view", True, False, 2),
     "set_3d_view": ("view", True, False, 1),
+    "set_display_units": ("edit", False, True, 1),
     "set_georef": ("edit", False, True, 1),
     "set_material": ("edit", False, True, 3),
     "set_project_units": ("edit", False, True, 1),
@@ -218,6 +228,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "set_view_props": ("edit", False, True, 1),
     "set_view_visibility": ("edit", False, True, 1),
     "show_elements": ("view", True, False, 2),
+    "site_context": ("query", True, False, 1),
     "size_foundations": ("edit", False, False, 1),
     "size_members": ("edit", False, True, 1),
     "source_reimport": ("edit", False, False, 1),
@@ -235,7 +246,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "update_elements": ("edit", False, True, 2),
     "verify_values": ("edit", False, True, 1),
     "view_snapshot": ("query", True, False, 2),
-    "write_documents": ("edit", False, True, 2),
+    "write_documents": ("edit", False, True, 3),
 }
 
 # id -> (required, allowed) argument names
@@ -261,7 +272,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "changeset_commit": (frozenset(["changeset"]), frozenset(["changeset", "variant"])),
     "check_connections": (frozenset([]), frozenset(["ids", "level", "members", "params", "selection", "type"])),
     "check_drawings": (frozenset([]), frozenset(["sheet"])),
-    "check_ids": (frozenset([]), frozenset(["limit", "path", "spec"])),
+    "check_ids": (frozenset([]), frozenset(["ifc", "limit", "path", "spec"])),
     "check_layout": (frozenset([]), frozenset(["level", "min_width"])),
     "check_requirements": (frozenset([]), frozenset(["cat", "scope"])),
     "clash": (frozenset(["a", "b", "tolerance"]), frozenset(["a", "b", "tolerance"])),
@@ -272,6 +283,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "conflicts": (frozenset([]), frozenset(["changes", "project"])),
     "connect_frame": (frozenset(["title"]), frozenset(["level", "precast", "title", "why"])),
     "connect_members": (frozenset(["title"]), frozenset(["level", "members", "params", "title", "type", "why"])),
+    "convert_coordinates": (frozenset(["from", "point", "to"]), frozenset(["from", "point", "to"])),
     "convert_meshes": (frozenset(["title"]), frozenset(["keep_source", "level", "meshes", "min_confidence", "title", "why"])),
     "copy_elements": (frozenset(["offsets", "target", "title"]), frozenset(["offsets", "target", "title", "why"])),
     "copy_types_from": (frozenset(["path", "title"]), frozenset(["align", "names", "on_conflict", "path", "title", "why"])),
@@ -286,7 +298,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "create_section": (frozenset(["a", "b", "title"]), frozenset(["a", "b", "depth", "flip", "title", "why"])),
     "create_terrain": (frozenset(["title"]), frozenset(["boundary", "downhill", "name", "points", "slope", "thickness", "title", "why", "z"])),
     "create_type": (frozenset(["cat", "name", "title"]), frozenset(["cat", "fields", "layers", "name", "title", "why"])),
-    "create_views": (frozenset(["action", "title"]), frozenset(["action", "name", "sheet", "title", "views", "why"])),
+    "create_views": (frozenset(["action", "title"]), frozenset(["action", "elements", "name", "sheet", "title", "views", "why"])),
     "define_family": (frozenset(["family", "title"]), frozenset(["family", "title", "why"])),
     "define_rule": (frozenset(["rule", "text"]), frozenset(["rule", "text"])),
     "delete_elements": (frozenset(["target", "title"]), frozenset(["target", "title", "why"])),
@@ -319,8 +331,12 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "elem_set_type": (frozenset(["ref", "title"]), frozenset(["new_type_name", "ref", "title", "type", "why"])),
     "explain": (frozenset([]), frozenset(["element", "project", "ref"])),
     "export_dwg": (frozenset([]), frozenset(["path", "sheets"])),
+    "export_energy": (frozenset(["file"]), frozenset(["file"])),
+    "export_ids_report": (frozenset([]), frozenset(["format", "ifc", "path"])),
     "export_ifc": (frozenset(["file"]), frozenset(["file"])),
+    "export_pdf": (frozenset(["file"]), frozenset(["file", "sheets"])),
     "export_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filter", "filters", "group", "group_by", "path", "sort", "subtotals", "title"])),
+    "export_xlsx": (frozenset(["file"]), frozenset(["file", "kind"])),
     "extend_line": (frozenset(["line", "line_at", "title", "to"]), frozenset(["line", "line_at", "title", "to", "to_at", "why"])),
     "family_draft": (frozenset([]), frozenset(["base_family", "name", "patch", "text"])),
     "family_export": (frozenset(["name"]), frozenset(["format", "name", "path", "type"])),
@@ -341,6 +357,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "get_reference": (frozenset([]), frozenset([])),
     "get_rule": (frozenset(["id"]), frozenset(["id", "project"])),
     "history_recent": (frozenset([]), frozenset(["limit"])),
+    "ids_to_issues": (frozenset([]), frozenset(["path", "spec"])),
     "insert_mep_fitting": (frozenset(["kind", "run", "title"]), frozenset(["at", "capped", "dn", "end", "height", "kind", "run", "title", "why", "width"])),
     "isolate_elements": (frozenset(["target"]), frozenset(["mode", "target"])),
     "join_elements": (frozenset(["action", "target", "title"]), frozenset(["action", "target", "title", "why"])),
@@ -389,6 +406,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "place_footings": (frozenset(["level", "title"]), frozenset(["level", "title", "why"])),
     "place_foundation": (frozenset(["kind", "level", "title"]), frozenset(["depth", "edge_depth", "edge_width", "kind", "level", "ring", "thickness", "title", "top_offset", "walls", "why", "width"])),
     "place_rooms": (frozenset(["level", "title"]), frozenset(["height", "kind", "level", "name", "title", "why"])),
+    "place_underlay": (frozenset(["id"]), frozenset(["anchor", "calibrate", "id", "length_m", "level", "page", "rotation", "width_m"])),
     "place_viewport": (frozenset(["sheet", "title", "view"]), frozenset(["at", "scale", "sheet", "title", "view", "why"])),
     "plan_from_image": (frozenset(["id", "title"]), frozenset(["calibrate", "dpi", "height_m", "id", "length_m", "level", "min_confidence", "offset", "page", "plan", "px_per_m", "rooms", "scale", "title", "why", "width_m"])),
     "plan_rooms": (frozenset([]), frozenset(["base", "options", "outline", "remove", "rooms", "storeys"])),
@@ -402,7 +420,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "power_devices": (frozenset(["panel", "title"]), frozenset(["level", "panel", "room", "title", "to", "variant", "why"])),
     "project_info": (frozenset([]), frozenset([])),
     "quantities": (frozenset([]), frozenset(["group_by", "target"])),
-    "query_elements": (frozenset(["filter"]), frozenset(["fields", "filter", "limit", "offset"])),
+    "query_elements": (frozenset(["filter"]), frozenset(["color", "fields", "filter", "limit", "offset", "show"])),
     "query_relations": (frozenset(["ref", "rel"]), frozenset(["limit", "offset", "ref", "rel"])),
     "query_spatial": (frozenset([]), frozenset(["cats", "inside", "intersects", "limit", "near", "offset", "on_level", "ray"])),
     "query_topology": (frozenset(["level"]), frozenset(["level", "limit"])),
@@ -411,7 +429,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "reinforce_members": (frozenset(["title"]), frozenset(["dead", "level", "live", "parts", "roof", "title", "why"])),
     "rename_view": (frozenset(["name", "title", "view"]), frozenset(["name", "title", "view", "why"])),
     "render_3d": (frozenset([]), frozenset(["camera", "max_px", "target"])),
-    "render_plan": (frozenset([]), frozenset(["level", "region", "scale"])),
+    "render_plan": (frozenset([]), frozenset(["level", "region", "scale", "underlay"])),
     "render_sheet": (frozenset([]), frozenset(["max_px", "sheet"])),
     "repeat_storey": (frozenset(["count", "step", "target", "title"]), frozenset(["count", "name", "step", "target", "title", "why"])),
     "replace_text": (frozenset(["find", "title", "with"]), frozenset(["category", "find", "level", "match_case", "title", "whole_word", "why", "with"])),
@@ -428,7 +446,9 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "route_mep": (frozenset(["from", "kind", "title"]), frozenset(["friction_pa_m", "from", "insulation_mm", "kind", "level", "plenum", "room", "shape", "size_mm", "slope_pct", "system", "title", "to", "variant", "why"])),
     "run_checks": (frozenset([]), frozenset(["rules", "scope", "since"])),
     "run_generator": (frozenset(["id", "params"]), frozenset(["id", "params", "variants"])),
+    "run_modal_analysis": (frozenset([]), frozenset(["mode"])),
     "run_script": (frozenset(["script", "title"]), frozenset(["allow_many", "more", "params", "script", "title", "why"])),
+    "save_project": (frozenset([]), frozenset([])),
     "save_version": (frozenset(["name"]), frozenset(["author", "branch_to", "id", "message", "name"])),
     "save_view3d": (frozenset(["name", "title"]), frozenset(["caps", "delete", "distance", "name", "ortho", "pitch", "section_box", "style", "target", "title", "why", "yaw"])),
     "scale_elements": (frozenset(["center", "factor", "target", "title"]), frozenset(["center", "copy", "factor", "target", "title", "why"])),
@@ -439,6 +459,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "script_recipes": (frozenset([]), frozenset(["name"])),
     "select_similar": (frozenset(["target"]), frozenset(["match", "scope", "target"])),
     "set_3d_view": (frozenset([]), frozenset(["fit", "section_box"])),
+    "set_display_units": (frozenset(["title", "units"]), frozenset(["title", "units", "why"])),
     "set_georef": (frozenset(["title"]), frozenset(["crs", "crs_name", "eastings", "height", "northings", "rotation", "scale", "title", "vertical_datum", "why"])),
     "set_material": (frozenset(["name", "title"]), frozenset(["color", "ior", "joint", "look", "metallic", "name", "opacity", "rate", "rate_unit", "roughness", "texture", "tile", "title", "unit_size", "why"])),
     "set_project_units": (frozenset(["length_unit", "title"]), frozenset(["length_unit", "title", "why"])),
@@ -448,6 +469,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "set_view_props": (frozenset(["title", "view"]), frozenset(["bottom", "cut", "depth", "detail", "far_clip", "far_depth", "scale", "template", "title", "view", "why"])),
     "set_view_visibility": (frozenset(["category", "title", "view", "visible"]), frozenset(["category", "title", "view", "visible", "why"])),
     "show_elements": (frozenset(["target"]), frozenset(["target"])),
+    "site_context": (frozenset([]), frozenset(["day", "month", "point"])),
     "size_foundations": (frozenset(["title"]), frozenset(["cover", "dead", "kind", "live", "pile_d", "pile_l", "roof", "soil", "title", "why"])),
     "size_members": (frozenset(["title"]), frozenset(["dead", "level", "live", "roof", "title", "why"])),
     "source_reimport": (frozenset(["title"]), frozenset(["allow_mass_change", "delete_removed", "path", "source", "title", "why"])),
@@ -465,7 +487,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "update_elements": (frozenset(["set", "target", "title"]), frozenset(["set", "target", "title", "why"])),
     "verify_values": (frozenset(["title"]), frozenset(["all", "param", "refs", "title", "why"])),
     "view_snapshot": (frozenset([]), frozenset(["highlight", "labels", "max_px", "pose"])),
-    "write_documents": (frozenset(["title"]), frozenset(["documents", "pdf", "stated", "texts", "title", "why"])),
+    "write_documents": (frozenset(["title"]), frozenset(["documents", "pack", "pdf", "stated", "texts", "title", "why"])),
 }
 
 
@@ -710,9 +732,9 @@ class Tools:
         return self._run("attachments_read", {"id": id, "page": page, "pages": pages, "region": region, "rows": rows})
 
     def author_scene(self, *, title: str, families: list[dict[str, Any]] | None = None, grids: list[dict[str, Any]] | None = None, levels: list[dict[str, Any]] | None = None, program: dict[str, Any] | None = None, roofs: list[dict[str, Any]] | None = None, rooms: list[dict[str, Any]] | None = None, slabs: list[dict[str, Any]] | None = None, structure: dict[str, Any] | None = None, walls: list[dict[str, Any]] | None = None, why: str | None = None) -> Any:
-        """Plan: building or part, one undo. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are wall axes shared by neighbours; door/window on edge i (i to i+1), offset = centre from i. Any problem writes nothing.
+        """Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i.
 
-        Kind: edit; read only: False; registry version 3.
+        Kind: edit; read only: False; registry version 4.
 
         Args:
             title: Item title, shown to the person
@@ -809,17 +831,18 @@ class Tools:
         """
         return self._run("check_drawings", {"sheet": sheet})
 
-    def check_ids(self, *, limit: int | None = None, path: str | None = None, spec: str | None = None) -> Any:
-        """Check the model against a buildingSMART IDS 1.0 file (all facets and restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.
+    def check_ids(self, *, ifc: str | None = None, limit: int | None = None, path: str | None = None, spec: str | None = None) -> Any:
+        """Check the model, or an .ifc file, against a buildingSMART IDS 1.0 file: per specification how many elements pass, and per failing element which requirement is missing, wrong or prohibited.
 
         Kind: query; read only: True; registry version 1.
 
         Args:
+            ifc: An .ifc file instead of the model
             limit: Failing elements listed per specification
             path: A .ids file; without it the IDS loaded on the Checks tab
             spec: One specification only, by its name
         """
-        return self._run("check_ids", {"limit": limit, "path": path, "spec": spec})
+        return self._run("check_ids", {"ifc": ifc, "limit": limit, "path": path, "spec": spec})
 
     def check_layout(self, *, level: int | str | None = None, min_width: float | None = None) -> Any:
         """Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.
@@ -951,6 +974,19 @@ class Tools:
         """
         return self._run("connect_members", {"title": title, "level": level, "members": members, "params": params, "type": type, "why": why})
 
+    def convert_coordinates(self, *, from_: str, point: list[float], to: str) -> Any:
+        """Convert a position between coordinate systems (EPSG codes), national grids with their official datum and height models included. Reply: point, height systems, accuracy, attribution. A grid that is not downloaded is named: the person downloads it in the Site window.
+
+        Kind: query; read only: True; registry version 1.
+
+        Args:
+            from_: Code of the given position, e.g. EPSG:4258
+            point: [x, y] or [x, y, height]; degrees as [longitude, latitude], else
+            metres
+            to: Code to convert to, e.g. EPSG:27700
+        """
+        return self._run("convert_coordinates", {"from": from_, "point": point, "to": to})
+
     def convert_meshes(self, *, title: str, keep_source: bool | None = None, level: str | None = None, meshes: list[int | str] | None = None, min_confidence: float | None = None, why: str | None = None) -> Any:
         """Plan: turn imported meshes into native elements by their best fit; the rest stay meshes.
 
@@ -998,10 +1034,10 @@ class Tools:
         """
         return self._run("copy_types_from", {"path": path, "title": title, "align": align, "names": names, "on_conflict": on_conflict, "why": why})
 
-    def create_drawing_set(self, *, title: str, axes: bool | None = None, disciplines: list[Literal["architecture", "structure", "services"]] | None = None, elevations: bool | None = None, empty_levels: bool | None = None, issue: dict[str, Any] | None = None, language: Literal["ar", "bg", "bn", "cs", "da", "de", "el", "en", "en-GB", "en-US", "es", "es-CL", "es-CO", "es-MX", "et", "fa", "fi", "fil", "fr", "he", "hi", "hr", "hu", "id", "it", "ja", "kk", "ko", "ky", "mn", "nl", "no", "pl", "pt", "pt-BR", "ro", "ru", "sv", "th", "tr", "uk", "ur", "uz", "vi", "zh"] | None = None, paper: Literal["A3", "A2", "A1", "A0"] | None = None, pen_set: dict[str, Any] | None = None, pens: str | None = None, plans: bool | None = None, scale: Literal["50", "100", "200", "250", "400", "500"] | None = None, schedules: bool | None = None, sections: bool | None = None, stage: Literal["basic", "permit", "construction"] | None = None, stamp: dict[str, Any] | None = None, standard: Literal["gost", "iso"] | None = None, why: str | None = None) -> Any:
+    def create_drawing_set(self, *, title: str, axes: bool | None = None, disciplines: list[Literal["architecture", "structure", "services"]] | None = None, elevations: bool | None = None, empty_levels: bool | None = None, issue: dict[str, Any] | None = None, language: Literal["ar", "bg", "bn", "cs", "da", "de", "el", "en", "en-GB", "en-US", "es", "es-CL", "es-CO", "es-MX", "et", "fa", "fi", "fil", "fr", "he", "hi", "hr", "hu", "id", "it", "ja", "kk", "ko", "ky", "mn", "nl", "no", "pl", "pt", "pt-BR", "ro", "ru", "sv", "th", "tr", "uk", "ur", "uz", "vi", "zh"] | None = None, paper: Literal["A3", "A2", "A1", "A0", "ANSI A", "ANSI B", "ANSI C", "ANSI D", "ANSI E", "ARCH A", "ARCH B", "ARCH C", "ARCH D", "ARCH E"] | None = None, pen_set: dict[str, Any] | None = None, pens: str | None = None, plans: bool | None = None, scale: int | str | None = None, schedules: bool | None = None, sections: bool | None = None, stage: Literal["basic", "permit", "construction"] | None = None, stamp: dict[str, Any] | None = None, standard: Literal["gost", "iso", "us"] | None = None, why: str | None = None) -> Any:
         """Plan: the drawing set of the whole model on numbered sheets: plans with axes, dimensions and tags, sections, elevations, schedules with totals, title blocks, sheet list; stage and disciplines add more. Running it again updates the same sheets and answers what the model has nothing for. After Apply fix what check_drawings finds, then look at each sheet with render_sheet.
 
-        Kind: edit; read only: False; registry version 6.
+        Kind: edit; read only: False; registry version 7.
 
         Args:
             title: Item title, shown to the person
@@ -1012,18 +1048,18 @@ class Tools:
             issue: Revision the sheets are issued with; date default today
             language: Locale of the words on the sheets; default the person's interface
             language
-            paper: Default the smallest that fits
+            paper: Default smallest fit
             pen_set: Own line weights, saved under its name
             pens: Pen set name, iso or gost; default pen_set's, else the title block's
             plans: Floor plans; default true
-            scale: N of 1:N; default the finest that fits
+            scale: N of 1:N; default finest fit. 96 = 1/8"=1'-0"
             schedules: Schedules; default true
             sections: Two sections; default true
             stage: permit adds site, roof, notes, build-ups; construction also ceilings,
             enlarged rooms, details, opening types, quantities; default the project's,
             else permit
             stamp: Title block texts; those left out come from the project information
-            standard: Title block; default the project's
+            standard: Default the project's; us: NCS
             why: One-sentence reason, for the history
         """
         return self._run("create_drawing_set", {"title": title, "axes": axes, "disciplines": disciplines, "elevations": elevations, "empty_levels": empty_levels, "issue": issue, "language": language, "paper": paper, "pen_set": pen_set, "pens": pens, "plans": plans, "scale": scale, "schedules": schedules, "sections": sections, "stage": stage, "stamp": stamp, "standard": standard, "why": why})
@@ -1204,14 +1240,16 @@ class Tools:
         """
         return self._run("create_type", {"cat": cat, "name": name, "title": title, "fields": fields, "layers": layers, "why": why})
 
-    def create_views(self, *, action: Literal["elevations", "duplicate_sheet", "level_sheets", "drafting", "sheet_list"], title: str, name: str | None = None, sheet: int | str | None = None, views: bool | None = None, why: str | None = None) -> Any:
-        """Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level on no sheet yet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.
+    def create_views(self, *, action: Literal["elevations", "duplicate_sheet", "level_sheets", "drafting", "sheet_list", "assembly"], title: str, elements: list[str] | None = None, name: str | None = None, sheet: int | str | None = None, views: bool | None = None, why: str | None = None) -> Any:
+        """Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level on no sheet yet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet; assembly makes one sheet for elements (a fabrication sheet): plan, two elevations, a section and an isometric 3D view of only those elements, with overall dimensions, a parts list with materials and masses, the title block, at the finest scale that fits. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.
 
-        Kind: edit; read only: False; registry version 1.
+        Kind: edit; read only: False; registry version 2.
 
         Args:
             action: What to add; the tool text explains each
             title: Item title, shown to the person
+            elements: assembly only: wall:3, comp:5 or family:Name (every placed
+            instance)
             name: drafting only: the view's name, numbered on when taken; default the
             drafting command's name
             sheet: Sheet id, number such as A-101, or name. duplicate_sheet: the one to
@@ -1222,7 +1260,7 @@ class Tools:
             (default true); false copies the sheet and title block only
             why: One-sentence reason, for the history
         """
-        return self._run("create_views", {"action": action, "title": title, "name": name, "sheet": sheet, "views": views, "why": why})
+        return self._run("create_views", {"action": action, "title": title, "elements": elements, "name": name, "sheet": sheet, "views": views, "why": why})
 
     def define_family(self, *, family: dict[str, Any], title: str, why: str | None = None) -> Any:
         """Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Lengths, angles: "500mm", "90deg" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `tables`: csv "DN (mm),D (mm),N\\n50,165,4" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default "Family:Type", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.
@@ -1276,7 +1314,7 @@ class Tools:
     def deliver_project(self, *, outputs: list[Literal["pdf", "ifc"]], spec: dict[str, Any], drawings: bool | dict[str, Any] | None = None, ifc_schema: Literal["IFC4X3", "IFC4", "IFC2X3"] | None = None, title: str | None = None, why: str | None = None) -> Any:
         """Plan: a building from a brief through to files in one call: the project as generate_project and its drawings as create_drawing_set, two items on one card; after the person's Apply the outputs (PDF, IFC) are written to the project's folder. For drawings or files of a new building.
 
-        Kind: edit; read only: False; registry version 9.
+        Kind: edit; read only: False; registry version 10.
 
         Args:
             outputs: Files written after the person's Apply: pdf (the set in one file),
@@ -1536,10 +1574,10 @@ class Tools:
         """
         return self._run("edit_phases", {"action": action, "title": title, "after": after, "created": created, "demolished": demolished, "name": name, "phase": phase, "refs": refs, "why": why})
 
-    def edit_sheets(self, *, title: str, arrange: bool | None = None, crop: str | None = None, dimension: bool | None = None, fields: list[dict[str, Any]] | None = None, hide: list[str] | None = None, name: str | None = None, paper: str | None = None, remove: bool | None = None, renumber_from: str | None = None, scale: float | None = None, section_through: str | None = None, sheet: str | None = None, show: list[str] | None = None, standard: Literal["iso", "gost"] | None = None, views: list[str] | None = None, why: str | None = None) -> Any:
+    def edit_sheets(self, *, title: str, arrange: bool | None = None, crop: str | None = None, dimension: bool | None = None, fields: list[dict[str, Any]] | None = None, hide: list[str] | None = None, name: str | None = None, paper: str | None = None, remove: bool | None = None, renumber_from: str | None = None, scale: float | None = None, section_through: str | None = None, sheet: str | None = None, show: list[str] | None = None, standard: Literal["iso", "gost", "us"] | None = None, views: list[str] | None = None, why: str | None = None) -> Any:
         """Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.
 
-        Kind: edit; read only: False; registry version 1.
+        Kind: edit; read only: False; registry version 2.
 
         Args:
             title: Item title, shown to the person
@@ -1722,6 +1760,30 @@ class Tools:
         """
         return self._run("export_dwg", {"path": path, "sheets": sheets})
 
+    def export_energy(self, *, file: str) -> Any:
+        """Write the analytical energy model of the project into the project's exports folder: gbXML 7.03 (.gbxml, .xml) or an EnergyPlus 24.2 input file (.idf). Spaces come from the rooms, surfaces from walls, slabs and roofs with their neighbours, windows and doors, constructions with layers and U-values from the types. Answers the counts and what had to be assumed. Only a plain file name is accepted; the model does not change.
+
+        Kind: export; read only: False; registry version 1.
+
+        Args:
+            file: Plain file name ending in .gbxml or .xml (gbXML 7.03) or .idf
+            (EnergyPlus 24.2), no folders. It is written into the project's exports
+            folder
+        """
+        return self._run("export_energy", {"file": file})
+
+    def export_ids_report(self, *, format: Literal["html", "xlsx", "pdf"] | None = None, ifc: str | None = None, path: str | None = None) -> Any:
+        """Offer the check_ids report as a file the person saves.
+
+        Kind: query; read only: True; registry version 1.
+
+        Args:
+            format: Default html
+            ifc: As check_ids
+            path: As check_ids
+        """
+        return self._run("export_ids_report", {"format": format, "ifc": ifc, "path": path})
+
     def export_ifc(self, *, file: str) -> Any:
         """Write the project as an IFC file into the project's exports folder (next to the saved project). Only a plain file name is accepted; the model does not change.
 
@@ -1732,6 +1794,19 @@ class Tools:
             project's exports folder
         """
         return self._run("export_ifc", {"file": file})
+
+    def export_pdf(self, *, file: str, sheets: list[str] | None = None) -> Any:
+        """Print the drawing sheets into one PDF in the project's exports folder (next to the saved project), lengths in the project's display units. Only a plain file name is accepted; the model does not change.
+
+        Kind: export; read only: False; registry version 1.
+
+        Args:
+            file: Plain file name ending in .pdf, no folders. It is written into the
+            project's exports folder
+            sheets: Sheet numbers to print, as the set lists them (default: every
+            sheet). Lengths are printed in the project's display units
+        """
+        return self._run("export_pdf", {"file": file, "sheets": sheets})
 
     def export_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filter: str | None = None, filters: dict[str, Any] | None = None, group: str | None = None, group_by: list[str] | None = None, path: str | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
         """Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.
@@ -1754,6 +1829,20 @@ class Tools:
             title: Sheet title
         """
         return self._run("export_schedule", {"cat": cat, "classification": classification, "columns": columns, "filter": filter, "filters": filters, "group": group, "group_by": group_by, "path": path, "sort": sort, "subtotals": subtotals, "title": title})
+
+    def export_xlsx(self, *, file: str, kind: str | None = None) -> Any:
+        """Write a spreadsheet (.xlsx) into the project's exports folder: the model workbook, the take-off estimate, or one schedule over every level (kind schedule:<cat>). Only a plain file name is accepted; the model does not change.
+
+        Kind: export; read only: False; registry version 1.
+
+        Args:
+            file: Plain file name ending in .xlsx, no folders. It is written into the
+            project's exports folder
+            kind: workbook (default: the whole model's tables), estimate (take-off by
+            material and storey) or schedule:<cat> (one schedule over every level, e.g.
+            schedule:column)
+        """
+        return self._run("export_xlsx", {"file": file, "kind": kind})
 
     def extend_line(self, *, line: str, line_at: list[float], title: str, to: str, to_at: list[float] | None = None, why: str | None = None) -> Any:
         """Plan: trim or extend one wall or line element (the kinds of offset_wall) to a boundary; a boundary that crosses it keeps the part at the point.
@@ -1976,6 +2065,17 @@ class Tools:
             limit: How many of the newest steps, default 10
         """
         return self._run("history_recent", {"limit": limit})
+
+    def ids_to_issues(self, *, path: str | None = None, spec: str | None = None) -> Any:
+        """Draft one issue per failing IDS specification; the person confirms each card.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            path: As check_ids
+            spec: One specification only, by its name
+        """
+        return self._run("ids_to_issues", {"path": path, "spec": spec})
 
     def insert_mep_fitting(self, *, kind: Literal["transition", "cap"], run: str, title: str, at: float | None = None, capped: bool | None = None, dn: int | None = None, end: Literal["start", "end"] | None = None, height: float | None = None, why: str | None = None, width: float | None = None) -> Any:
         """Plan: a transition or end cap on one duct, pipe, tray or conduit run, as the Insert fitting window makes it; the network refuses one that does not fit.
@@ -2527,9 +2627,9 @@ class Tools:
             title: Item title, shown to the person
             fill: Instead of items, an even grid per room: {family, rooms?, max_area_m2?
             per item, spacing_m?, wall_clear_m?}
-            furnish: Instead of items, furniture by room use: {rooms?, set?
-            office|meeting|kitchen|bedroom|living, seats?, wall?
-            north|south|east|west|wall:ID, families? a row along it}
+            furnish: Instead of items, furniture and sanitary ware by room use, {} for
+            all: {rooms?, set? use, seats?, wall? north|south|east|west|wall:ID,
+            families? in a row}
             items: Library family and type, at [x, y] or [x, y, z] in metres (z above
             the level, default 0), rotation_deg, optional system ref mep_system:3 to
             connect to, optional flow. Host and side are picked (host
@@ -2538,7 +2638,8 @@ class Tools:
             + count seats it; along wall:ID + count or spacing_m. An element in the way
             or a point in a wall is refused, a door swing or wall reached into is
             warned, each with a free spot; overlap true skips it
-            level: Level id, level:ID or full name; default the current level
+            level: Level id, level:ID, name, or all for every storey with rooms; default
+            the current
             why: One-sentence reason, for the history
         """
         return self._run("place_fixtures", {"title": title, "fill": fill, "furnish": furnish, "items": items, "level": level, "why": why})
@@ -2597,6 +2698,27 @@ class Tools:
             why: One-sentence reason, for the history
         """
         return self._run("place_rooms", {"level": level, "title": title, "height": height, "kind": kind, "name": name, "why": why})
+
+    def place_underlay(self, *, id: int, anchor: dict[str, Any] | None = None, calibrate: list[float] | None = None, length_m: float | None = None, level: int | str | None = None, page: int | None = None, rotation: float | None = None, width_m: float | None = None) -> Any:
+        """Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.
+
+        Kind: view; read only: True; registry version 1.
+
+        Args:
+            id: Attachment id of the picture: a png or jpg, or a PDF whose page is a
+            scan
+            anchor: Puts one picture pixel at a model point and turns the picture about
+            it
+            calibrate: [x1, y1, x2, y2] two picture pixels (from the upper left) a known
+            distance apart; needs length_m
+            length_m: Real distance between the two calibrate pixels in metres
+            level: Level id or full level name; default the first level
+            page: PDF page, from 1; default 1
+            rotation: Degrees counterclockwise about the anchor; default 0
+            width_m: Real width of the whole picture in metres; or give calibrate with
+            length_m
+        """
+        return self._run("place_underlay", {"id": id, "anchor": anchor, "calibrate": calibrate, "length_m": length_m, "level": level, "page": page, "rotation": rotation, "width_m": width_m})
 
     def place_viewport(self, *, sheet: int | str, title: str, view: str, at: list[float] | Literal["center"] | None = None, scale: int | None = None, why: str | None = None) -> Any:
         """Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.
@@ -2779,20 +2901,23 @@ class Tools:
         """
         return self._run("quantities", {"group_by": group_by, "target": target})
 
-    def query_elements(self, *, filter: str, fields: list[str] | None = None, limit: int | None = None, offset: int | None = None) -> Any:
+    def query_elements(self, *, filter: str, color: str | None = None, fields: list[str] | None = None, limit: int | None = None, offset: int | None = None, show: Literal["isolate", "highlight"] | None = None) -> Any:
         """Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.
 
-        Kind: query; read only: True; registry version 2.
+        Kind: query; read only: True; registry version 3.
 
         Args:
             filter: Filter text; numbers in project units, point decimal (1.5). Quote a
             level in full: level="Floor 3"; a bare level=3 is the third by elevation
-            fields: Columns beside ref, type, lvl: name, mark, a number or property;
-            bbox {min, max} m; outline of a floor, ceiling or room; axis {start, end} of
-            a beam, brace, column or straight solid
+            color: Also color the hits on screen by this, as color_by does
+            fields: Columns beside ref, type, lvl: name, mark, globalid (IFC,
+            filterable), a number or property; bbox {min, max} m; outline of a floor,
+            ceiling or room; axis {start, end} of a beam, brace, column or straight
+            solid
             offset: Rows to skip: the number after @ in next (CLI, MCP)
+            show: Also show the hits on screen; reset_view undoes it
         """
-        return self._run("query_elements", {"filter": filter, "fields": fields, "limit": limit, "offset": offset})
+        return self._run("query_elements", {"filter": filter, "color": color, "fields": fields, "limit": limit, "offset": offset, "show": show})
 
     def query_relations(self, *, ref: str, rel: Literal["hosted_by", "hosts", "joined_to", "bounds_room", "in_room", "on_grid", "constrained_with"], limit: int | None = None, offset: int | None = None) -> Any:
         """Relations of one element: hosted_by, hosts, joined_to (L/T/X with end), bounds_room, in_room, on_grid, constrained_with. Lengths in metres. Rows sorted by category then id, cut to limit (default 20); `more` counts the rest.
@@ -2897,18 +3022,20 @@ class Tools:
         """
         return self._run("render_3d", {"camera": camera, "max_px": max_px, "target": target})
 
-    def render_plan(self, *, level: int | str | None = None, region: list[float] | None = None, scale: float | None = None) -> Any:
+    def render_plan(self, *, level: int | str | None = None, region: list[float] | None = None, scale: float | None = None, underlay: bool | None = None) -> Any:
         """Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.
 
-        Kind: query; read only: True; registry version 1.
+        Kind: query; read only: True; registry version 2.
 
         Args:
             level: Level id or full level name; default the first level
             region: [x0, y0, x1, y1] in metres; default the whole level
             scale: Pixels per metre, 0.5 to 2000; default 50; lowered under the pixel
             cap (the reply states it)
+            underlay: Draw the pictures placed on this level by place_underlay under the
+            plan; default false
         """
-        return self._run("render_plan", {"level": level, "region": region, "scale": scale})
+        return self._run("render_plan", {"level": level, "region": region, "scale": scale, "underlay": underlay})
 
     def render_sheet(self, *, max_px: int | None = None, sheet: int | str | None = None) -> Any:
         """Offscreen image of one drawing sheet as it prints. Look at every sheet of a set and fix what is cut, overlapping, empty or unreadable.
@@ -3126,6 +3253,16 @@ class Tools:
         """
         return self._run("run_generator", {"id": id, "params": params, "variants": variants})
 
+    def run_modal_analysis(self, *, mode: int | None = None) -> Any:
+        """Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities and the permanent load cases. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.
+
+        Kind: view; read only: True; registry version 1.
+
+        Args:
+            mode: Mode to show, 1 is the longest period; default 1
+        """
+        return self._run("run_modal_analysis", {"mode": mode})
+
     def run_script(self, *, script: str, title: str, allow_many: bool | None = None, more: bool | None = None, params: dict[str, Any] | None = None, why: str | None = None) -> Any:
         """Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len("1200 mm") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = "2 m") declares an input the person can change later (default "12 m" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}), named("IPE 200") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle) a ring sweep, revolve_axis({{r, z}, ...}, a, b, angle) a solid of revolution about the axis a-b (a dome, vase, bulb), loft({{profile = p, at = v}, ...}), transform(form, m); pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = "HEA 200", role = "column"} makes one straight member of any section (the role gives its IFC class: column, beam, brace, chord, diagonal...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = "200 mm", holes = {...}} a flat slab with its top at z; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as "blade" or "gondola" also makes the placed group a component of that name, which counts and schedules read); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script longer than one reply allows (a call cut off as invalid JSON) goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.
 
@@ -3142,6 +3279,13 @@ class Tools:
             why: One-sentence reason, for the history
         """
         return self._run("run_script", {"script": script, "title": title, "allow_many": allow_many, "more": more, "params": params, "why": why})
+
+    def save_project(self) -> Any:
+        """Save the project file the person has open, so a command-line export of the saved file sees the applied work. Nothing is saved until the person confirms a card in the editor; this call only offers it. Unapplied drafts are not saved.
+
+        Kind: export; read only: False; registry version 1.
+        """
+        return self._run("save_project", {})
 
     def save_version(self, *, name: str, author: str | None = None, branch_to: str | None = None, id: int | None = None, message: str | None = None) -> Any:
         """Keep the saved project file as a named version (name, author, message) that thinning never drops; with `id`, rename that version instead; with `id` and `branch_to`, start a new project file from it (a relative .ddc name in the project folder, never overwritten). Unsaved edits are not in it: save first.
@@ -3292,6 +3436,20 @@ class Tools:
             section_box: Turn the section box around the model on or off
         """
         return self._run("set_3d_view", {"fit": fit, "section_box": section_box})
+
+    def set_display_units(self, *, title: str, units: Literal["metric", "imperial"], why: str | None = None) -> Any:
+        """Plan: set the display units of the project, metric or imperial (feet-inches). The editor, the drawing sheets, PDF/DWG/SVG prints and schedules follow it; the model stays in metres. Not the IFC unit: that is set_project_units. Already so: no_effect.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            title: Item title, shown to the person
+            units: Units the project is shown, dimensioned and printed in: metric (mm,
+            m) or imperial (feet-inches, 1/8 in). Stored in the project, so sheets,
+            exports and the command line follow it
+            why: One-sentence reason, for the history
+        """
+        return self._run("set_display_units", {"title": title, "units": units, "why": why})
 
     def set_georef(self, *, title: str, crs: str | None = None, crs_name: str | None = None, eastings: float | None = None, height: float | None = None, northings: float | None = None, rotation: float | None = None, scale: float | None = None, vertical_datum: str | None = None, why: str | None = None) -> Any:
         """Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.
@@ -3458,6 +3616,18 @@ class Tools:
             selection, or all: true for every element (an empty filter is refused)
         """
         return self._run("show_elements", {"target": target})
+
+    def site_context(self, *, day: int | None = None, month: int | None = None, point: list[float] | None = None) -> Any:
+        """Site context imported or loaded from the map: layers (name, source, items), the distance in metres from `point` [x, y] to the closest neighbour, parcel, road or other item, and with `month` and `day` the hours of direct sun at `point` [x, y, height above the ground, 1.5 m when left out] that day with the shadows of the neighbouring buildings (needs the project latitude and longitude). Also the attribution that sheets print.
+
+        Kind: query; read only: True; registry version 1.
+
+        Args:
+            day: Day of the month, with `month`
+            month: Month 1-12, with `day`: sun and shadow hours
+            point: Position in project metres, [x, y] or [x, y, z]
+        """
+        return self._run("site_context", {"day": day, "month": month, "point": point})
 
     def size_foundations(self, *, title: str, cover: float | None = None, dead: float | None = None, kind: Literal["auto", "pad", "raft", "pile_cap"] | None = None, live: float | None = None, pile_d: float | None = None, pile_l: float | None = None, roof: float | None = None, soil: float | None = None, why: str | None = None) -> Any:
         """Plan: a foundation under every column and bearing wall that has none, sized from the load that comes down and the soil: pads, strips, combined footings where pads would meet, a raft, or caps on piles. On a terrain the undersides follow the ground. The reply gives loads, sizes and assumptions: preliminary, not a code verification. place_footings makes fixed pads, place_foundation strips and rafts of given size.
@@ -3733,22 +3903,24 @@ class Tools:
         """
         return self._run("view_snapshot", {"highlight": highlight, "labels": labels, "max_px": max_px, "pose": pose})
 
-    def write_documents(self, *, title: str, documents: list[dict[str, Any]] | None = None, pdf: bool | None = None, stated: list[dict[str, Any]] | None = None, texts: list[dict[str, Any]] | None = None, why: str | None = None) -> Any:
+    def write_documents(self, *, title: str, documents: list[dict[str, Any]] | None = None, pack: str | None = None, pdf: bool | None = None, stated: list[dict[str, Any]] | None = None, texts: list[dict[str, Any]] | None = None, why: str | None = None) -> Any:
         """Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.
 
-        Kind: edit; read only: False; registry version 2.
+        Kind: edit; read only: False; registry version 3.
 
         Args:
             title: Item title, shown to the person
             documents: Documents meant, by key; title and chapters make a new one or
             change one, both empty remove it
-            pdf: Also offer the documents as PDF or Word
+            pack: Country template pack for titles and chapter prose: de, en, ru; your
+            own texts stay
+            pdf: Also offer the documents as PDF, Word or ODT
             stated: Facts the person gave that the model does not hold
             texts: Prose by section; none given: the answer lists sections, fields and
             gaps
             why: One-sentence reason, for the history
         """
-        return self._run("write_documents", {"title": title, "documents": documents, "pdf": pdf, "stated": stated, "texts": texts, "why": why})
+        return self._run("write_documents", {"title": title, "documents": documents, "pack": pack, "pdf": pdf, "stated": stated, "texts": texts, "why": why})
 
 
 class AsyncTools:
@@ -3992,9 +4164,9 @@ class AsyncTools:
         return await self._run("attachments_read", {"id": id, "page": page, "pages": pages, "region": region, "rows": rows})
 
     async def author_scene(self, *, title: str, families: list[dict[str, Any]] | None = None, grids: list[dict[str, Any]] | None = None, levels: list[dict[str, Any]] | None = None, program: dict[str, Any] | None = None, roofs: list[dict[str, Any]] | None = None, rooms: list[dict[str, Any]] | None = None, slabs: list[dict[str, Any]] | None = None, structure: dict[str, Any] | None = None, walls: list[dict[str, Any]] | None = None, why: str | None = None) -> Any:
-        """Plan: building or part, one undo. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are wall axes shared by neighbours; door/window on edge i (i to i+1), offset = centre from i. Any problem writes nothing.
+        """Plan: building or part. Levels by name: existing merges (replace clears), new needs elevation. Items default to the only level. Room outlines are shared wall axes; door/window on edge i (i to i+1), offset = centre from i.
 
-        Kind: edit; read only: False; registry version 3.
+        Kind: edit; read only: False; registry version 4.
 
         Args:
             title: Item title, shown to the person
@@ -4091,17 +4263,18 @@ class AsyncTools:
         """
         return await self._run("check_drawings", {"sheet": sheet})
 
-    async def check_ids(self, *, limit: int | None = None, path: str | None = None, spec: str | None = None) -> Any:
-        """Check the model against a buildingSMART IDS 1.0 file (all facets and restrictions): per specification how many applicable elements pass, and per failing element which requirement is missing, wrong or prohibited. Elements are seen as the IFC export names them. Passing is not proof of code compliance.
+    async def check_ids(self, *, ifc: str | None = None, limit: int | None = None, path: str | None = None, spec: str | None = None) -> Any:
+        """Check the model, or an .ifc file, against a buildingSMART IDS 1.0 file: per specification how many elements pass, and per failing element which requirement is missing, wrong or prohibited.
 
         Kind: query; read only: True; registry version 1.
 
         Args:
+            ifc: An .ifc file instead of the model
             limit: Failing elements listed per specification
             path: A .ids file; without it the IDS loaded on the Checks tab
             spec: One specification only, by its name
         """
-        return await self._run("check_ids", {"limit": limit, "path": path, "spec": spec})
+        return await self._run("check_ids", {"ifc": ifc, "limit": limit, "path": path, "spec": spec})
 
     async def check_layout(self, *, level: int | str | None = None, min_width: float | None = None) -> Any:
         """Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.
@@ -4233,6 +4406,19 @@ class AsyncTools:
         """
         return await self._run("connect_members", {"title": title, "level": level, "members": members, "params": params, "type": type, "why": why})
 
+    async def convert_coordinates(self, *, from_: str, point: list[float], to: str) -> Any:
+        """Convert a position between coordinate systems (EPSG codes), national grids with their official datum and height models included. Reply: point, height systems, accuracy, attribution. A grid that is not downloaded is named: the person downloads it in the Site window.
+
+        Kind: query; read only: True; registry version 1.
+
+        Args:
+            from_: Code of the given position, e.g. EPSG:4258
+            point: [x, y] or [x, y, height]; degrees as [longitude, latitude], else
+            metres
+            to: Code to convert to, e.g. EPSG:27700
+        """
+        return await self._run("convert_coordinates", {"from": from_, "point": point, "to": to})
+
     async def convert_meshes(self, *, title: str, keep_source: bool | None = None, level: str | None = None, meshes: list[int | str] | None = None, min_confidence: float | None = None, why: str | None = None) -> Any:
         """Plan: turn imported meshes into native elements by their best fit; the rest stay meshes.
 
@@ -4280,10 +4466,10 @@ class AsyncTools:
         """
         return await self._run("copy_types_from", {"path": path, "title": title, "align": align, "names": names, "on_conflict": on_conflict, "why": why})
 
-    async def create_drawing_set(self, *, title: str, axes: bool | None = None, disciplines: list[Literal["architecture", "structure", "services"]] | None = None, elevations: bool | None = None, empty_levels: bool | None = None, issue: dict[str, Any] | None = None, language: Literal["ar", "bg", "bn", "cs", "da", "de", "el", "en", "en-GB", "en-US", "es", "es-CL", "es-CO", "es-MX", "et", "fa", "fi", "fil", "fr", "he", "hi", "hr", "hu", "id", "it", "ja", "kk", "ko", "ky", "mn", "nl", "no", "pl", "pt", "pt-BR", "ro", "ru", "sv", "th", "tr", "uk", "ur", "uz", "vi", "zh"] | None = None, paper: Literal["A3", "A2", "A1", "A0"] | None = None, pen_set: dict[str, Any] | None = None, pens: str | None = None, plans: bool | None = None, scale: Literal["50", "100", "200", "250", "400", "500"] | None = None, schedules: bool | None = None, sections: bool | None = None, stage: Literal["basic", "permit", "construction"] | None = None, stamp: dict[str, Any] | None = None, standard: Literal["gost", "iso"] | None = None, why: str | None = None) -> Any:
+    async def create_drawing_set(self, *, title: str, axes: bool | None = None, disciplines: list[Literal["architecture", "structure", "services"]] | None = None, elevations: bool | None = None, empty_levels: bool | None = None, issue: dict[str, Any] | None = None, language: Literal["ar", "bg", "bn", "cs", "da", "de", "el", "en", "en-GB", "en-US", "es", "es-CL", "es-CO", "es-MX", "et", "fa", "fi", "fil", "fr", "he", "hi", "hr", "hu", "id", "it", "ja", "kk", "ko", "ky", "mn", "nl", "no", "pl", "pt", "pt-BR", "ro", "ru", "sv", "th", "tr", "uk", "ur", "uz", "vi", "zh"] | None = None, paper: Literal["A3", "A2", "A1", "A0", "ANSI A", "ANSI B", "ANSI C", "ANSI D", "ANSI E", "ARCH A", "ARCH B", "ARCH C", "ARCH D", "ARCH E"] | None = None, pen_set: dict[str, Any] | None = None, pens: str | None = None, plans: bool | None = None, scale: int | str | None = None, schedules: bool | None = None, sections: bool | None = None, stage: Literal["basic", "permit", "construction"] | None = None, stamp: dict[str, Any] | None = None, standard: Literal["gost", "iso", "us"] | None = None, why: str | None = None) -> Any:
         """Plan: the drawing set of the whole model on numbered sheets: plans with axes, dimensions and tags, sections, elevations, schedules with totals, title blocks, sheet list; stage and disciplines add more. Running it again updates the same sheets and answers what the model has nothing for. After Apply fix what check_drawings finds, then look at each sheet with render_sheet.
 
-        Kind: edit; read only: False; registry version 6.
+        Kind: edit; read only: False; registry version 7.
 
         Args:
             title: Item title, shown to the person
@@ -4294,18 +4480,18 @@ class AsyncTools:
             issue: Revision the sheets are issued with; date default today
             language: Locale of the words on the sheets; default the person's interface
             language
-            paper: Default the smallest that fits
+            paper: Default smallest fit
             pen_set: Own line weights, saved under its name
             pens: Pen set name, iso or gost; default pen_set's, else the title block's
             plans: Floor plans; default true
-            scale: N of 1:N; default the finest that fits
+            scale: N of 1:N; default finest fit. 96 = 1/8"=1'-0"
             schedules: Schedules; default true
             sections: Two sections; default true
             stage: permit adds site, roof, notes, build-ups; construction also ceilings,
             enlarged rooms, details, opening types, quantities; default the project's,
             else permit
             stamp: Title block texts; those left out come from the project information
-            standard: Title block; default the project's
+            standard: Default the project's; us: NCS
             why: One-sentence reason, for the history
         """
         return await self._run("create_drawing_set", {"title": title, "axes": axes, "disciplines": disciplines, "elevations": elevations, "empty_levels": empty_levels, "issue": issue, "language": language, "paper": paper, "pen_set": pen_set, "pens": pens, "plans": plans, "scale": scale, "schedules": schedules, "sections": sections, "stage": stage, "stamp": stamp, "standard": standard, "why": why})
@@ -4486,14 +4672,16 @@ class AsyncTools:
         """
         return await self._run("create_type", {"cat": cat, "name": name, "title": title, "fields": fields, "layers": layers, "why": why})
 
-    async def create_views(self, *, action: Literal["elevations", "duplicate_sheet", "level_sheets", "drafting", "sheet_list"], title: str, name: str | None = None, sheet: int | str | None = None, views: bool | None = None, why: str | None = None) -> Any:
-        """Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level on no sheet yet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.
+    async def create_views(self, *, action: Literal["elevations", "duplicate_sheet", "level_sheets", "drafting", "sheet_list", "assembly"], title: str, elements: list[str] | None = None, name: str | None = None, sheet: int | str | None = None, views: bool | None = None, why: str | None = None) -> Any:
+        """Plan: elevations adds the missing compass elevations around the walls; duplicate_sheet copies a sheet under the next number, with its views unless views is false; level_sheets adds a plan sheet for each level on no sheet yet, in the levels sheet set, formatted like sheet when given; drafting adds an empty drafting view at 1:10; sheet_list places the sheet list on sheet; assembly makes one sheet for elements (a fabrication sheet): plan, two elevations, a section and an isometric 3D view of only those elements, with overall dimensions, a parts list with materials and masses, the title block, at the finest scale that fits. Already so: no_effect. The answer names the new view_def, sheet, drafting view or schedule_place.
 
-        Kind: edit; read only: False; registry version 1.
+        Kind: edit; read only: False; registry version 2.
 
         Args:
             action: What to add; the tool text explains each
             title: Item title, shown to the person
+            elements: assembly only: wall:3, comp:5 or family:Name (every placed
+            instance)
             name: drafting only: the view's name, numbered on when taken; default the
             drafting command's name
             sheet: Sheet id, number such as A-101, or name. duplicate_sheet: the one to
@@ -4504,7 +4692,7 @@ class AsyncTools:
             (default true); false copies the sheet and title block only
             why: One-sentence reason, for the history
         """
-        return await self._run("create_views", {"action": action, "title": title, "name": name, "sheet": sheet, "views": views, "why": why})
+        return await self._run("create_views", {"action": action, "title": title, "elements": elements, "name": name, "sheet": sheet, "views": views, "why": why})
 
     async def define_family(self, *, family: dict[str, Any], title: str, why: str | None = None) -> Any:
         """Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Lengths, angles: "500mm", "90deg" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `tables`: csv "DN (mm),D (mm),N\\n50,165,4" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default "Family:Type", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.
@@ -4558,7 +4746,7 @@ class AsyncTools:
     async def deliver_project(self, *, outputs: list[Literal["pdf", "ifc"]], spec: dict[str, Any], drawings: bool | dict[str, Any] | None = None, ifc_schema: Literal["IFC4X3", "IFC4", "IFC2X3"] | None = None, title: str | None = None, why: str | None = None) -> Any:
         """Plan: a building from a brief through to files in one call: the project as generate_project and its drawings as create_drawing_set, two items on one card; after the person's Apply the outputs (PDF, IFC) are written to the project's folder. For drawings or files of a new building.
 
-        Kind: edit; read only: False; registry version 9.
+        Kind: edit; read only: False; registry version 10.
 
         Args:
             outputs: Files written after the person's Apply: pdf (the set in one file),
@@ -4818,10 +5006,10 @@ class AsyncTools:
         """
         return await self._run("edit_phases", {"action": action, "title": title, "after": after, "created": created, "demolished": demolished, "name": name, "phase": phase, "refs": refs, "why": why})
 
-    async def edit_sheets(self, *, title: str, arrange: bool | None = None, crop: str | None = None, dimension: bool | None = None, fields: list[dict[str, Any]] | None = None, hide: list[str] | None = None, name: str | None = None, paper: str | None = None, remove: bool | None = None, renumber_from: str | None = None, scale: float | None = None, section_through: str | None = None, sheet: str | None = None, show: list[str] | None = None, standard: Literal["iso", "gost"] | None = None, views: list[str] | None = None, why: str | None = None) -> Any:
+    async def edit_sheets(self, *, title: str, arrange: bool | None = None, crop: str | None = None, dimension: bool | None = None, fields: list[dict[str, Any]] | None = None, hide: list[str] | None = None, name: str | None = None, paper: str | None = None, remove: bool | None = None, renumber_from: str | None = None, scale: float | None = None, section_through: str | None = None, sheet: str | None = None, show: list[str] | None = None, standard: Literal["iso", "gost", "us"] | None = None, views: list[str] | None = None, why: str | None = None) -> Any:
         """Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.
 
-        Kind: edit; read only: False; registry version 1.
+        Kind: edit; read only: False; registry version 2.
 
         Args:
             title: Item title, shown to the person
@@ -5004,6 +5192,30 @@ class AsyncTools:
         """
         return await self._run("export_dwg", {"path": path, "sheets": sheets})
 
+    async def export_energy(self, *, file: str) -> Any:
+        """Write the analytical energy model of the project into the project's exports folder: gbXML 7.03 (.gbxml, .xml) or an EnergyPlus 24.2 input file (.idf). Spaces come from the rooms, surfaces from walls, slabs and roofs with their neighbours, windows and doors, constructions with layers and U-values from the types. Answers the counts and what had to be assumed. Only a plain file name is accepted; the model does not change.
+
+        Kind: export; read only: False; registry version 1.
+
+        Args:
+            file: Plain file name ending in .gbxml or .xml (gbXML 7.03) or .idf
+            (EnergyPlus 24.2), no folders. It is written into the project's exports
+            folder
+        """
+        return await self._run("export_energy", {"file": file})
+
+    async def export_ids_report(self, *, format: Literal["html", "xlsx", "pdf"] | None = None, ifc: str | None = None, path: str | None = None) -> Any:
+        """Offer the check_ids report as a file the person saves.
+
+        Kind: query; read only: True; registry version 1.
+
+        Args:
+            format: Default html
+            ifc: As check_ids
+            path: As check_ids
+        """
+        return await self._run("export_ids_report", {"format": format, "ifc": ifc, "path": path})
+
     async def export_ifc(self, *, file: str) -> Any:
         """Write the project as an IFC file into the project's exports folder (next to the saved project). Only a plain file name is accepted; the model does not change.
 
@@ -5014,6 +5226,19 @@ class AsyncTools:
             project's exports folder
         """
         return await self._run("export_ifc", {"file": file})
+
+    async def export_pdf(self, *, file: str, sheets: list[str] | None = None) -> Any:
+        """Print the drawing sheets into one PDF in the project's exports folder (next to the saved project), lengths in the project's display units. Only a plain file name is accepted; the model does not change.
+
+        Kind: export; read only: False; registry version 1.
+
+        Args:
+            file: Plain file name ending in .pdf, no folders. It is written into the
+            project's exports folder
+            sheets: Sheet numbers to print, as the set lists them (default: every
+            sheet). Lengths are printed in the project's display units
+        """
+        return await self._run("export_pdf", {"file": file, "sheets": sheets})
 
     async def export_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filter: str | None = None, filters: dict[str, Any] | None = None, group: str | None = None, group_by: list[str] | None = None, path: str | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
         """Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.
@@ -5036,6 +5261,20 @@ class AsyncTools:
             title: Sheet title
         """
         return await self._run("export_schedule", {"cat": cat, "classification": classification, "columns": columns, "filter": filter, "filters": filters, "group": group, "group_by": group_by, "path": path, "sort": sort, "subtotals": subtotals, "title": title})
+
+    async def export_xlsx(self, *, file: str, kind: str | None = None) -> Any:
+        """Write a spreadsheet (.xlsx) into the project's exports folder: the model workbook, the take-off estimate, or one schedule over every level (kind schedule:<cat>). Only a plain file name is accepted; the model does not change.
+
+        Kind: export; read only: False; registry version 1.
+
+        Args:
+            file: Plain file name ending in .xlsx, no folders. It is written into the
+            project's exports folder
+            kind: workbook (default: the whole model's tables), estimate (take-off by
+            material and storey) or schedule:<cat> (one schedule over every level, e.g.
+            schedule:column)
+        """
+        return await self._run("export_xlsx", {"file": file, "kind": kind})
 
     async def extend_line(self, *, line: str, line_at: list[float], title: str, to: str, to_at: list[float] | None = None, why: str | None = None) -> Any:
         """Plan: trim or extend one wall or line element (the kinds of offset_wall) to a boundary; a boundary that crosses it keeps the part at the point.
@@ -5258,6 +5497,17 @@ class AsyncTools:
             limit: How many of the newest steps, default 10
         """
         return await self._run("history_recent", {"limit": limit})
+
+    async def ids_to_issues(self, *, path: str | None = None, spec: str | None = None) -> Any:
+        """Draft one issue per failing IDS specification; the person confirms each card.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            path: As check_ids
+            spec: One specification only, by its name
+        """
+        return await self._run("ids_to_issues", {"path": path, "spec": spec})
 
     async def insert_mep_fitting(self, *, kind: Literal["transition", "cap"], run: str, title: str, at: float | None = None, capped: bool | None = None, dn: int | None = None, end: Literal["start", "end"] | None = None, height: float | None = None, why: str | None = None, width: float | None = None) -> Any:
         """Plan: a transition or end cap on one duct, pipe, tray or conduit run, as the Insert fitting window makes it; the network refuses one that does not fit.
@@ -5809,9 +6059,9 @@ class AsyncTools:
             title: Item title, shown to the person
             fill: Instead of items, an even grid per room: {family, rooms?, max_area_m2?
             per item, spacing_m?, wall_clear_m?}
-            furnish: Instead of items, furniture by room use: {rooms?, set?
-            office|meeting|kitchen|bedroom|living, seats?, wall?
-            north|south|east|west|wall:ID, families? a row along it}
+            furnish: Instead of items, furniture and sanitary ware by room use, {} for
+            all: {rooms?, set? use, seats?, wall? north|south|east|west|wall:ID,
+            families? in a row}
             items: Library family and type, at [x, y] or [x, y, z] in metres (z above
             the level, default 0), rotation_deg, optional system ref mep_system:3 to
             connect to, optional flow. Host and side are picked (host
@@ -5820,7 +6070,8 @@ class AsyncTools:
             + count seats it; along wall:ID + count or spacing_m. An element in the way
             or a point in a wall is refused, a door swing or wall reached into is
             warned, each with a free spot; overlap true skips it
-            level: Level id, level:ID or full name; default the current level
+            level: Level id, level:ID, name, or all for every storey with rooms; default
+            the current
             why: One-sentence reason, for the history
         """
         return await self._run("place_fixtures", {"title": title, "fill": fill, "furnish": furnish, "items": items, "level": level, "why": why})
@@ -5879,6 +6130,27 @@ class AsyncTools:
             why: One-sentence reason, for the history
         """
         return await self._run("place_rooms", {"level": level, "title": title, "height": height, "kind": kind, "name": name, "why": why})
+
+    async def place_underlay(self, *, id: int, anchor: dict[str, Any] | None = None, calibrate: list[float] | None = None, length_m: float | None = None, level: int | str | None = None, page: int | None = None, rotation: float | None = None, width_m: float | None = None) -> Any:
+        """Place an attached picture (png, jpg or a scanned PDF page) under the plan of a level at a known scale, to compare the model with a drawing. Give width_m, or calibrate with length_m; anchor puts one picture pixel at a model point. The model is not changed; render_plan with underlay true shows the plan over it.
+
+        Kind: view; read only: True; registry version 1.
+
+        Args:
+            id: Attachment id of the picture: a png or jpg, or a PDF whose page is a
+            scan
+            anchor: Puts one picture pixel at a model point and turns the picture about
+            it
+            calibrate: [x1, y1, x2, y2] two picture pixels (from the upper left) a known
+            distance apart; needs length_m
+            length_m: Real distance between the two calibrate pixels in metres
+            level: Level id or full level name; default the first level
+            page: PDF page, from 1; default 1
+            rotation: Degrees counterclockwise about the anchor; default 0
+            width_m: Real width of the whole picture in metres; or give calibrate with
+            length_m
+        """
+        return await self._run("place_underlay", {"id": id, "anchor": anchor, "calibrate": calibrate, "length_m": length_m, "level": level, "page": page, "rotation": rotation, "width_m": width_m})
 
     async def place_viewport(self, *, sheet: int | str, title: str, view: str, at: list[float] | Literal["center"] | None = None, scale: int | None = None, why: str | None = None) -> Any:
         """Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.
@@ -6061,20 +6333,23 @@ class AsyncTools:
         """
         return await self._run("quantities", {"group_by": group_by, "target": target})
 
-    async def query_elements(self, *, filter: str, fields: list[str] | None = None, limit: int | None = None, offset: int | None = None) -> Any:
+    async def query_elements(self, *, filter: str, color: str | None = None, fields: list[str] | None = None, limit: int | None = None, offset: int | None = None, show: Literal["isolate", "highlight"] | None = None) -> Any:
         """Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.
 
-        Kind: query; read only: True; registry version 2.
+        Kind: query; read only: True; registry version 3.
 
         Args:
             filter: Filter text; numbers in project units, point decimal (1.5). Quote a
             level in full: level="Floor 3"; a bare level=3 is the third by elevation
-            fields: Columns beside ref, type, lvl: name, mark, a number or property;
-            bbox {min, max} m; outline of a floor, ceiling or room; axis {start, end} of
-            a beam, brace, column or straight solid
+            color: Also color the hits on screen by this, as color_by does
+            fields: Columns beside ref, type, lvl: name, mark, globalid (IFC,
+            filterable), a number or property; bbox {min, max} m; outline of a floor,
+            ceiling or room; axis {start, end} of a beam, brace, column or straight
+            solid
             offset: Rows to skip: the number after @ in next (CLI, MCP)
+            show: Also show the hits on screen; reset_view undoes it
         """
-        return await self._run("query_elements", {"filter": filter, "fields": fields, "limit": limit, "offset": offset})
+        return await self._run("query_elements", {"filter": filter, "color": color, "fields": fields, "limit": limit, "offset": offset, "show": show})
 
     async def query_relations(self, *, ref: str, rel: Literal["hosted_by", "hosts", "joined_to", "bounds_room", "in_room", "on_grid", "constrained_with"], limit: int | None = None, offset: int | None = None) -> Any:
         """Relations of one element: hosted_by, hosts, joined_to (L/T/X with end), bounds_room, in_room, on_grid, constrained_with. Lengths in metres. Rows sorted by category then id, cut to limit (default 20); `more` counts the rest.
@@ -6179,18 +6454,20 @@ class AsyncTools:
         """
         return await self._run("render_3d", {"camera": camera, "max_px": max_px, "target": target})
 
-    async def render_plan(self, *, level: int | str | None = None, region: list[float] | None = None, scale: float | None = None) -> Any:
+    async def render_plan(self, *, level: int | str | None = None, region: list[float] | None = None, scale: float | None = None, underlay: bool | None = None) -> Any:
         """Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.
 
-        Kind: query; read only: True; registry version 1.
+        Kind: query; read only: True; registry version 2.
 
         Args:
             level: Level id or full level name; default the first level
             region: [x0, y0, x1, y1] in metres; default the whole level
             scale: Pixels per metre, 0.5 to 2000; default 50; lowered under the pixel
             cap (the reply states it)
+            underlay: Draw the pictures placed on this level by place_underlay under the
+            plan; default false
         """
-        return await self._run("render_plan", {"level": level, "region": region, "scale": scale})
+        return await self._run("render_plan", {"level": level, "region": region, "scale": scale, "underlay": underlay})
 
     async def render_sheet(self, *, max_px: int | None = None, sheet: int | str | None = None) -> Any:
         """Offscreen image of one drawing sheet as it prints. Look at every sheet of a set and fix what is cut, overlapping, empty or unreadable.
@@ -6408,6 +6685,16 @@ class AsyncTools:
         """
         return await self._run("run_generator", {"id": id, "params": params, "variants": variants})
 
+    async def run_modal_analysis(self, *, mode: int | None = None) -> Any:
+        """Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities and the permanent load cases. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.
+
+        Kind: view; read only: True; registry version 1.
+
+        Args:
+            mode: Mode to show, 1 is the longest period; default 1
+        """
+        return await self._run("run_modal_analysis", {"mode": mode})
+
     async def run_script(self, *, script: str, title: str, allow_many: bool | None = None, more: bool | None = None, params: dict[str, Any] | None = None, why: str | None = None) -> Any:
         """Plan: build geometry with a deterministic script, for many parts (frames, domes, stairs, patterns). Syntax: `local x = 1`, `for i = 1, n do ... end`, `if a then ... end`, `function f(a) return a end`, tables {1, 2} and {k = v}, `--` comments, math.*. No files, network, clock or random. Units in the script are metres and radians; write lengths as len("1200 mm") or mm(1200), angles as deg(30). Stdlib: param(name, default, {min, max}) (bounds of a value with a unit carry a unit too: min = "2 m") declares an input the person can change later (default "12 m" is a length); vec3(x, y, z) with + - * and :dot :cross :length :unit; translate(v), rot_x/rot_y/rot_z(a), rot(axis, a), m1 * m2, m * v, m * form; profile.rect(w, h), circle(r), ring(ro, ri), chs(d, t), rhs(w, h, t), shs(b, t), i, h, c, t, l(h, b, t), polygon({{x, y}, ...}), named("IPE 200") from the catalog, list(); forms: extrude(prof, a, b) a member from point a to b, sweep(path, prof) with polyline({p, ...}, closed) or arc(centre, r, a0, a1) in plan, revolve(prof, centre, r, angle) a ring sweep, revolve_axis({{r, z}, ...}, a, b, angle) a solid of revolution about the axis a-b (a dome, vase, bulb), loft({{profile = p, at = v}, ...}), transform(form, m); pattern(form, n, m), pattern_linear(form, n, step), pattern_radial(form, n, total_angle, centre) give lists of forms; part(name, form, material) and parts(name, forms, material) make elements; member{from = a, to = b, profile = "HEA 200", role = "column"} makes one straight member of any section (the role gives its IFC class: column, beam, brace, chord, diagonal...), slab{outline = {{0, 0}, {6, 0}, {6, 4}}, z = 3, thickness = "200 mm", holes = {...}} a flat slab with its top at z; group(name, function or list) and define_component(name, forms) + place(comp, at, rot, role) give parts stable keys group/name (a role such as "blade" or "gondola" also makes the placed group a component of that name, which counts and schedules read); boolean(cut|union|intersect, part, form) turns an extruded part without a material into a mass and adds the tool and the linked result as masses, a rerun cannot change such a part; constrain(coincident|distance|parallel|perpendicular, a, b, value) is checked at once to 1 mm; measure(a, b) or measure(x) reports a length; assert(cond, message). Blocks build whole structures from one options table with shared nodes: tower, space_frame, arch, vault, helix_stair, helix_ramp, fins, bridge, stadium_roof, surface_grid over surf.*, hypar_umbrella, membrane, perforated_panel; end with audit{strict = true} (missed nodes, clashes, floating parts); script_recipes lists their options and worked examples. A script longer than one reply allows (a call cut off as invalid JSON) goes in parts: run_script with more=true for each part but the last. Limits: 2 s CPU, 256 MB, 200000 steps and 20000 elements unless allow_many. Errors come back with line, column and a hint. Apply stores the script as a recipe; rerun_recipe changes its params later. Draft only: nothing reaches the model before Apply.
 
@@ -6424,6 +6711,13 @@ class AsyncTools:
             why: One-sentence reason, for the history
         """
         return await self._run("run_script", {"script": script, "title": title, "allow_many": allow_many, "more": more, "params": params, "why": why})
+
+    async def save_project(self) -> Any:
+        """Save the project file the person has open, so a command-line export of the saved file sees the applied work. Nothing is saved until the person confirms a card in the editor; this call only offers it. Unapplied drafts are not saved.
+
+        Kind: export; read only: False; registry version 1.
+        """
+        return await self._run("save_project", {})
 
     async def save_version(self, *, name: str, author: str | None = None, branch_to: str | None = None, id: int | None = None, message: str | None = None) -> Any:
         """Keep the saved project file as a named version (name, author, message) that thinning never drops; with `id`, rename that version instead; with `id` and `branch_to`, start a new project file from it (a relative .ddc name in the project folder, never overwritten). Unsaved edits are not in it: save first.
@@ -6574,6 +6868,20 @@ class AsyncTools:
             section_box: Turn the section box around the model on or off
         """
         return await self._run("set_3d_view", {"fit": fit, "section_box": section_box})
+
+    async def set_display_units(self, *, title: str, units: Literal["metric", "imperial"], why: str | None = None) -> Any:
+        """Plan: set the display units of the project, metric or imperial (feet-inches). The editor, the drawing sheets, PDF/DWG/SVG prints and schedules follow it; the model stays in metres. Not the IFC unit: that is set_project_units. Already so: no_effect.
+
+        Kind: edit; read only: False; registry version 1.
+
+        Args:
+            title: Item title, shown to the person
+            units: Units the project is shown, dimensioned and printed in: metric (mm,
+            m) or imperial (feet-inches, 1/8 in). Stored in the project, so sheets,
+            exports and the command line follow it
+            why: One-sentence reason, for the history
+        """
+        return await self._run("set_display_units", {"title": title, "units": units, "why": why})
 
     async def set_georef(self, *, title: str, crs: str | None = None, crs_name: str | None = None, eastings: float | None = None, height: float | None = None, northings: float | None = None, rotation: float | None = None, scale: float | None = None, vertical_datum: str | None = None, why: str | None = None) -> Any:
         """Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.
@@ -6740,6 +7048,18 @@ class AsyncTools:
             selection, or all: true for every element (an empty filter is refused)
         """
         return await self._run("show_elements", {"target": target})
+
+    async def site_context(self, *, day: int | None = None, month: int | None = None, point: list[float] | None = None) -> Any:
+        """Site context imported or loaded from the map: layers (name, source, items), the distance in metres from `point` [x, y] to the closest neighbour, parcel, road or other item, and with `month` and `day` the hours of direct sun at `point` [x, y, height above the ground, 1.5 m when left out] that day with the shadows of the neighbouring buildings (needs the project latitude and longitude). Also the attribution that sheets print.
+
+        Kind: query; read only: True; registry version 1.
+
+        Args:
+            day: Day of the month, with `month`
+            month: Month 1-12, with `day`: sun and shadow hours
+            point: Position in project metres, [x, y] or [x, y, z]
+        """
+        return await self._run("site_context", {"day": day, "month": month, "point": point})
 
     async def size_foundations(self, *, title: str, cover: float | None = None, dead: float | None = None, kind: Literal["auto", "pad", "raft", "pile_cap"] | None = None, live: float | None = None, pile_d: float | None = None, pile_l: float | None = None, roof: float | None = None, soil: float | None = None, why: str | None = None) -> Any:
         """Plan: a foundation under every column and bearing wall that has none, sized from the load that comes down and the soil: pads, strips, combined footings where pads would meet, a raft, or caps on piles. On a terrain the undersides follow the ground. The reply gives loads, sizes and assumptions: preliminary, not a code verification. place_footings makes fixed pads, place_foundation strips and rafts of given size.
@@ -7015,19 +7335,21 @@ class AsyncTools:
         """
         return await self._run("view_snapshot", {"highlight": highlight, "labels": labels, "max_px": max_px, "pose": pose})
 
-    async def write_documents(self, *, title: str, documents: list[dict[str, Any]] | None = None, pdf: bool | None = None, stated: list[dict[str, Any]] | None = None, texts: list[dict[str, Any]] | None = None, why: str | None = None) -> Any:
+    async def write_documents(self, *, title: str, documents: list[dict[str, Any]] | None = None, pack: str | None = None, pdf: bool | None = None, stated: list[dict[str, Any]] | None = None, texts: list[dict[str, Any]] | None = None, why: str | None = None) -> Any:
         """Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.
 
-        Kind: edit; read only: False; registry version 2.
+        Kind: edit; read only: False; registry version 3.
 
         Args:
             title: Item title, shown to the person
             documents: Documents meant, by key; title and chapters make a new one or
             change one, both empty remove it
-            pdf: Also offer the documents as PDF or Word
+            pack: Country template pack for titles and chapter prose: de, en, ru; your
+            own texts stay
+            pdf: Also offer the documents as PDF, Word or ODT
             stated: Facts the person gave that the model does not hold
             texts: Prose by section; none given: the answer lists sections, fields and
             gaps
             why: One-sentence reason, for the history
         """
-        return await self._run("write_documents", {"title": title, "documents": documents, "pdf": pdf, "stated": stated, "texts": texts, "why": why})
+        return await self._run("write_documents", {"title": title, "documents": documents, "pack": pack, "pdf": pdf, "stated": stated, "texts": texts, "why": why})

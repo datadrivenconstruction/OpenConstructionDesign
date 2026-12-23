@@ -33,6 +33,8 @@
  "v3d.box.min": "De la (X, Y, Z)",
  "v3d.box.max": "Până la (X, Y, Z)",
  "v3d.box.caps": "Umple secțiunile tăiate",
+ "v3d.caps.unfilled": "Neumplute în secțiune: {n}",
+ "v3d.caps.unfilled_tip": "Selectează elementele a căror secțiune nu a putut fi umplută",
  "v3d.box.sel": "Din selecție",
  "v3d.box.off": "Dezactivează",
  "v3d.box.level": "Taie deasupra nivelului",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Strălucire în jurul reflexelor",
  "v3d.render.quality": "Calitate",
  "v3d.render.fast": "Rapidă",
- "v3d.render.high": "Înaltă"
+ "v3d.render.high": "Înaltă",
+ "cmd.view.section_flip": "Inversează partea tăiată",
+ "v3d.cut.offset": "Decalaj",
+ "v3d.msg.no_plane": "Activați mai întâi planul de secțiune.",
+ "cmd.view.section_face": "Secțiune pe o față",
+ "v3d.cut.angle": "Unghi",
+ "v3d.cut.turn": "Rotirea casetei",
+ "v3d.cut.pick_hint": "Faceți clic pe o față pentru a tăia acolo. Esc anulează.",
+ "v3d.cut.remove": "Elimină planul",
+ "cmd.view.services_3d": "Instalații în 3D",
+ "v3d.focus.imported": "Instalații importate",
+ "v3d.vg.ports": "Conectori",
+ "v3d.vg.ports.tip": "Unde se racordează echipamentele: direcție, dimensiune și sistem. Afișați pentru selecție, iar în fila Sisteme pentru toate echipamentele."
 }

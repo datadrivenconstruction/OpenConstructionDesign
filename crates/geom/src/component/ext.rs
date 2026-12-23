@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Planes solved by a sketch, conditions and nesting:
-//!
 //! ```text
 //! ref Center x = 0                 # pinned plane
 //! ref Left x ~ -400mm              # free: solved by the sketch
@@ -22,8 +20,8 @@
 //! end
 //! ```
 //!
-//! Parameter formulas cannot reference free planes and lines (the sketch solves them
-//! after the parameters); solids, nests and the insertion point can.
+//! Parameter formulas cannot read free planes and lines (the sketch solves them later); solids, nests and the
+//! insertion point can.
 
 use std::sync::Arc;
 
@@ -173,8 +171,11 @@ impl TextF {
         if s.split_once('(').is_some_and(|(f, _)| Mode::of(f.trim()).is_some()) {
             return super::ex(s).map(TextF::Look);
         }
-        if !s.is_empty() && s.chars().all(|c| c.is_alphanumeric() || c == '_') {
-            return Ok(TextF::Param(s.to_string()));
+        if let Some(n) = s.strip_prefix('[').and_then(|n| n.strip_suffix(']')) {
+            return super::name::ident(n).map(TextF::Param);
+        }
+        if !s.is_empty() && s.chars().all(super::name::continues) {
+            return Ok(TextF::Param(super::name::nfc(s).into_owned()));
         }
         Err(format!(
             "expected \"text\", a text parameter or if(...), got '{s}'"
@@ -297,10 +298,7 @@ fn words(rest: &str) -> Vec<String> {
 }
 
 fn name_ok(n: &str) -> bool {
-    n.chars()
-        .next()
-        .is_some_and(|c| c.is_alphabetic() || c == '_')
-        && n.chars().all(|c| c.is_alphanumeric() || c == '_')
+    super::name::is_ident(n)
 }
 
 impl Ext {
@@ -905,11 +903,12 @@ impl Ext {
                     let alike = |l: &&(NestPlace, Vec<Tf>, Arc<Built>)| {
                         l.0.values == p.values && l.0.ty == p.ty && l.0.family.name == p.family.name
                     };
-                    let cb = match out.last().filter(alike).map(|l| l.2.clone()) {
+                    let cb = match out.iter().rev().find(alike).map(|l| l.2.clone()) {
                         Some(b) => b,
                         None => {
                             let e = |e: FamilyError| gerr(format!("{}: {e}", p.family.name));
-                            let cr = p.family.resolve(&p.values, &[]).map_err(e)?;
+                            let mut cr = p.family.resolve(&p.values, &[]).map_err(e)?;
+                            cr.sag = r.sag;
                             Arc::new(p.family.build_in(&cr, lod, inner.as_mut(), cut).map_err(e)?)
                         }
                     };
@@ -1011,6 +1010,13 @@ fn append(b: &mut Built, c: &Built, name: &str, tf: &Tf, first: &mut bool) {
     }
     b.volume += c.volume;
     b.surface += c.surface;
+    b.helix |= c.helix;
+    for (body, msg) in &c.notes {
+        let n = (format!("{name}/{body}"), msg.clone());
+        if !b.notes.contains(&n) {
+            b.notes.push(n);
+        }
+    }
     let [lo, hi] = c.bbox;
     for x in [lo.x, hi.x] {
         for y in [lo.y, hi.y] {

@@ -3879,7 +3879,7 @@ version 1.0.0
 uid da27a2941c34334ab7a344434ce3d93d
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 18101 door leaf sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category door
 host wall
 ifc IfcDoor SINGLE_SWING_LEFT
@@ -3921,7 +3921,7 @@ version 1.0.0
 uid 311e7444399c89d951ca29be6e4b5fbe
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 18101 door leaf sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category door
 host wall
 ifc IfcDoor DOUBLE_DOOR_SINGLE_SWING
@@ -3966,7 +3966,7 @@ version 1.0.0
 uid 49602421c50f3d9e2cb977b73e7f1aeb
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 18101 door leaf sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category door
 host wall
 ifc IfcDoor DOUBLE_DOOR_SLIDING
@@ -4009,7 +4009,7 @@ version 1.0.0
 uid 0351de3c08519bc2e68630060e6fe921
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 18101 door leaf sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category door
 host wall
 ifc IfcDoor SLIDING_TO_LEFT
@@ -4050,7 +4050,7 @@ version 1.0.0
 uid dabe35458f5728c3bb34d17266cdca86
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 18101 door leaf sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category door
 host wall
 ifc IfcDoor FOLDING_TO_LEFT
@@ -4096,7 +4096,7 @@ version 1.0.0
 uid bbed881331a6a06f58962fb93ba33d2a
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 18101 door leaf sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category door
 host wall
 ifc IfcDoor DOUBLE_DOOR_SINGLE_SWING
@@ -4146,7 +4146,7 @@ version 1.0.0
 uid d6cc894bf73c4eef506c4f834a6dd254
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 4172 modular sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category window
 host wall
 ifc IfcWindow WINDOW
@@ -4194,7 +4194,7 @@ version 1.0.0
 uid 7d562af837f9c63392de6f6c345cbbe2
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 4172 modular sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category window
 host wall
 ifc IfcWindow WINDOW
@@ -4251,7 +4251,7 @@ version 1.0.0
 uid b60f43cdd7d2c4a6ff9969500987eb5f
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 4172 modular sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category window
 host wall
 ifc IfcWindow WINDOW
@@ -4316,7 +4316,7 @@ version 1.0.0
 uid 171c93705897522759fad1b34fd9864e
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 4172 modular sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category window
 host wall
 ifc IfcWindow WINDOW
@@ -4367,7 +4367,7 @@ version 1.0.0
 uid 5120cdd995e6241a4f1d1235e3ad5c1b
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 4172 modular sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category window
 host wall
 ifc IfcWindow WINDOW
@@ -4409,7 +4409,7 @@ version 1.0.0
 uid 79dd5c4ace31252e0580c63cc10b50b3
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 4172 modular sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category window
 host wall
 ifc IfcWindow WINDOW
@@ -4454,7 +4454,7 @@ version 1.0.0
 uid bf34ea4d2fa6c28add0ca043a514a9e1
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 4172 modular sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category window
 host wall
 ifc IfcWindow WINDOW
@@ -4504,7 +4504,7 @@ version 1.0.0
 uid d76aeeb1981f127eda94aa54c880e6cd
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 4172 modular sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category window
 host face
 ifc IfcWindow SKYLIGHT
@@ -4549,7 +4549,7 @@ version 1.0.0
 uid cb8032773926e6bd61633c6d3ebca6a0
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1116 kitchen coordinating sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category casework
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -4592,7 +4592,7 @@ version 1.0.0
 uid a6a6304d3ce04234b469450e1edf6ead
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1116 kitchen coordinating sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category casework
 host wall
 ifc IfcFurniture NOTDEFINED
@@ -4631,7 +4631,7 @@ version 1.0.0
 uid b8213486f3a98b139bbdde3d7698aa42
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1116 kitchen coordinating sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category casework
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -4671,7 +4671,7 @@ version 1.0.0
 uid 9510c393e5853e83ebb5dfd676d7e920
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1116 kitchen coordinating sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category plumbing
 host floor
 ifc IfcSanitaryTerminal SINK
@@ -4725,7 +4725,7 @@ version 1.0.0
 uid d16c82a47c83a0f7e21fc70ff830b4b8
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1116 kitchen coordinating sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category equipment
 host floor
 ifc IfcElectricAppliance ELECTRICCOOKER
@@ -4769,7 +4769,7 @@ version 1.0.0
 uid 70680befecd592b0ca808ad70ba7797b
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1116 kitchen coordinating sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category casework
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -4813,7 +4813,7 @@ version 1.0.0
 uid 5895a90ace7a8d114539cee76c40e8f4
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1116 kitchen coordinating sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category equipment
 host floor
 ifc IfcElectricAppliance FRIDGE_FREEZER
@@ -4849,7 +4849,7 @@ version 1.0.0
 uid 2a8d1d46491339982334d5cc2b71d701
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1116 kitchen coordinating sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category equipment
 host floor
 ifc IfcElectricAppliance DISHWASHER
@@ -4886,7 +4886,7 @@ version 1.0.0
 uid 91b6a6cee12012cd4153a9612e43d34c
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1116 kitchen coordinating sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category casework
 host floor
 ifc IfcFurniture NOTDEFINED
@@ -5339,7 +5339,7 @@ version 1.0.0
 uid c6c3931afedd9dd91a38cbda1d6286e8
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 10219-2 section dimensions"
+provenance "OCD project, original generic geometry; typical market sizes"
 category structural
 host floor
 ifc IfcColumn COLUMN
@@ -5348,7 +5348,7 @@ param Width length type 200mm
 param Depth length type 200mm
 param Thick length type 10mm
 param Steel material type "Steel Grey"
-param Description text type "Steel Rectangular Hollow Section, hot-finished square or rectangular tube set as a column, nominal sizes per EN 10210-2"
+param Description text type "Steel Rectangular Hollow Section, hot-finished square or rectangular tube set as a column, typical market sizes"
 param Manufacturer text type "Generic"
 param CostUnit text type "m"
 param Classification.DIN276 text type "340"
@@ -5377,7 +5377,7 @@ version 1.0.0
 uid 325f06832745f8009a8342c91e921687
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 10219-2 section dimensions"
+provenance "OCD project, original generic geometry; typical market sizes"
 category structural
 host floor
 ifc IfcColumn COLUMN
@@ -5385,7 +5385,7 @@ param Length length type 3000mm
 param Diameter length type 168.3mm
 param Thick length type 8mm
 param Steel material type "Steel Grey"
-param Description text type "Steel Circular Hollow Section, hot-finished round tube set as a column, nominal sizes per EN 10210-2"
+param Description text type "Steel Circular Hollow Section, hot-finished round tube set as a column, typical market sizes"
 param Manufacturer text type "Generic"
 param CostUnit text type "m"
 param Classification.DIN276 text type "340"
@@ -5408,7 +5408,7 @@ version 1.0.0
 uid 64f3a101d1262e3f710ef40c90246994
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 13964 suspended ceiling grid"
+provenance "OCD project, original generic geometry; typical market sizes"
 category generic
 host ceiling
 ifc IfcCovering CEILING
@@ -5563,7 +5563,7 @@ version 1.0.0
 uid 9e6361a7a06e1f422ad35c66b3dd0785
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1873 roof light sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category window
 host face
 ifc IfcWindow SKYLIGHT
@@ -5607,7 +5607,7 @@ version 1.0.0
 uid 9a570ac1dae54b02172a4f22c0a15659
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1873 roof light sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category window
 host face
 ifc IfcWindow SKYLIGHT
@@ -5648,7 +5648,7 @@ version 1.0.0
 uid 2f8cdc6b9378083284b8211eadeff0ff
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1873 roof light sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category window
 host face
 ifc IfcWindow SKYLIGHT
@@ -5693,7 +5693,7 @@ version 1.0.0
 uid 872abfbedf748b3f5cb3883f13c2347e
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 18065 stair dimensions"
+provenance "OCD project, original generic geometry; typical market sizes"
 category stairs
 host floor
 ifc IfcStair STRAIGHT_RUN_STAIR
@@ -5731,7 +5731,7 @@ version 1.0.0
 uid 3e83b2dc7177a5e25a92deddbd9272a5
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 18065 stair dimensions"
+provenance "OCD project, original generic geometry; typical market sizes"
 category stairs
 host floor
 ifc IfcSlab LANDING
@@ -5770,7 +5770,7 @@ version 1.0.0
 uid ef45a6c7b803105210c19b179364b2e5
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 18065 stair dimensions"
+provenance "OCD project, original generic geometry; typical market sizes"
 category stairs
 host wall
 ifc IfcRailing HANDRAIL
@@ -5802,7 +5802,7 @@ version 1.0.0
 uid be093d9c332b86c614e2284675e9740b
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 18065 stair dimensions"
+provenance "OCD project, original generic geometry; typical market sizes"
 category generic
 host floor
 ifc IfcRailing BALUSTRADE
@@ -5838,7 +5838,7 @@ version 1.0.0
 uid 4ed4ece2d20fa2e75ba998dd1f242ade
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from DIN 18065 stair dimensions"
+provenance "OCD project, original generic geometry; typical market sizes"
 category generic
 host floor
 ifc IfcRailing BALUSTRADE
@@ -5877,7 +5877,7 @@ version 1.0.0
 uid 1f2597fde2c75d0c663d124ba96f4351
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 12825 raised floor panels"
+provenance "OCD project, original generic geometry; typical market sizes"
 category generic
 host floor
 ifc IfcCovering FLOORING
@@ -5978,7 +5978,7 @@ version 1.0.0
 uid 0aa5b6e8024bf46258733330167fc919
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 14528 bidet dimensions"
+provenance "OCD project, original generic geometry; typical market sizes"
 category plumbing
 host wall
 ifc IfcSanitaryTerminal BIDET
@@ -6014,7 +6014,7 @@ version 1.0.0
 uid 8a450f46cc4aa51cd7f7fe8d045e4cff
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 817 fitting dimensions"
+provenance "OCD project, original generic geometry; typical market sizes"
 category plumbing
 host face
 ifc IfcValve MIXING
@@ -6046,7 +6046,7 @@ version 1.0.0
 uid 5ed9f7cd5e9e1bfd8a966866e2c8f880
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 14688 washbasin dimensions"
+provenance "OCD project, original generic geometry; typical market sizes"
 category plumbing
 host wall
 ifc IfcSanitaryTerminal WASHHANDBASIN
@@ -6088,7 +6088,7 @@ version 1.0.0
 uid 6fc6577c5635b8bc2182070951118f39
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 1116 kitchen coordinating sizes"
+provenance "OCD project, original generic geometry; typical market sizes"
 category plumbing
 host floor
 ifc IfcSanitaryTerminal SINK
@@ -6138,7 +6138,7 @@ version 1.0.0
 uid aef602bde763f45602fce34caab29a53
 kind generic
 license AGPL-3.0-only
-provenance "OCD project, original generic geometry; sizes from EN 817 fitting dimensions"
+provenance "OCD project, original generic geometry; typical market sizes"
 category plumbing
 host ceiling
 ifc IfcSanitaryTerminal SHOWER

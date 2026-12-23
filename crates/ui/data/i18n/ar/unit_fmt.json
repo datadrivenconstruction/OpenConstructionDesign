@@ -1,5 +1,8 @@
 {
  "unit_fmt.unit.m2": "م²",
+ "unit_fmt.unit.l": "لتر",
+ "unit_fmt.unit.cm3": "سم³",
+ "unit_fmt.unit.mm3": "مم³",
  "unit_fmt.unit.m3": "م³",
  "unit_fmt.unit.mm": "مم",
  "unit_fmt.units.empty": "إدخال فارغ",

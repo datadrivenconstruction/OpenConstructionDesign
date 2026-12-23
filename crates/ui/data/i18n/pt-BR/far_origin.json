@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Este modelo tem coordenadas de até {km} km da origem. A imagem 3D pode tremer, e o snap e a medição em 3D são imprecisos: ali as posições são arredondadas em passos de {mm} mm. A exportação glTF é arredondada da mesma forma. As coordenadas salvas não mudam e a exportação IFC as grava por inteiro."
+}

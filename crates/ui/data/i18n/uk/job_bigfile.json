@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "проксі-об'єкти",
  "job.dxf.kind.others": "інші об'єкти",
  "job.title.export": "Експорт",
- "job.stage.ai_tool": "Виконується інструмент асистента"
+ "job.stage.ai_tool": "Виконується інструмент асистента",
+ "ai.stage.family_types": "перевірка типів",
+ "ai.stage.family_connectors": "перевірка з'єднувачів",
+ "ai.stage.family_tests": "виконання тестів",
+ "ai.stage.family_limits": "проба меж"
 }

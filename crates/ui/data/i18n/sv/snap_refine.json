@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Vinkelrät mot föregående",
  "snap_refine.hint.parallel": "Parallell med föregående",
  "snap_refine.hint.on_axis": "På väggaxel",
- "snap_refine.no_snap": "Ingen fästning (Alt)"
+ "snap_refine.no_snap": "Ingen fästning (Alt)",
+ "snap_refine.settings.angle_step": "Vinkelsteg",
+ "snap_refine.settings.angle_step_desc": "Riktningssnäpp vid ritning och dragning: räta vinklar drar starkast, sedan steg av denna vinkel mätt från axlarna på väggarna du arbetar med. 0 behåller bara räta vinklar. Håll Shift för att släppa; låset i statusfältet låser riktningen."
 }

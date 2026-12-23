@@ -197,6 +197,10 @@ pub struct PrintDone {
     pub cancelled: bool,
     /// Nothing failed or was written under another name.
     pub clean: bool,
+    /// What did not get written.
+    pub failures: Vec<String>,
+    /// What the files that were written leave out or show differently.
+    pub warnings: Vec<String>,
     /// The set's PDF as written, under another name when the target was held open.
     pub pdf: Option<std::path::PathBuf>,
     pub report: String,
@@ -247,6 +251,8 @@ impl PrintRun {
             files: o.files,
             cancelled: o.cancelled,
             clean: o.clean(),
+            failures: o.failure_texts(ru),
+            warnings: o.warnings().to_vec(),
             pdf: pdf.filter(|_| o.files > 0 && !o.cancelled),
             report: o.report(ru),
         }

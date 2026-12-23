@@ -38,5 +38,7 @@
  "cmd.arch.roof_join.short": "Połącz dachy",
  "cmd.arch.roof_unjoin.short": "Rozłącz",
  "cmd.arch.roof_taper.short": "Izolacja",
- "cmd.arch.roof_extrusion.short": "Przez wyciągnięcie"
+ "cmd.arch.roof_extrusion.short": "Przez wyciągnięcie",
+ "cmd.view.section_flip.short": "Odwróć",
+ "cmd.view.section_face.short": "Na licu"
 }

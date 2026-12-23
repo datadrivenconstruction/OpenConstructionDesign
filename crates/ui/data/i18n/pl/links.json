@@ -13,6 +13,7 @@
  "links.not_loaded": "nie wczytano",
  "links.loading": "wczytywanie…",
  "links.loading_all": "Wczytywanie powiązań",
+ "links.building": "tworzenie elementów…",
  "links.levels": "poziomy",
  "links.elements": "elementy",
  "links.offset": "Przesunięcie:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Sprawdzanie kolizji…",
  "links.clash.count": "Kolizje",
  "links.clash.none": "Brak kolizji",
+ "links.clash.scope": "Sprawdzone elementy łącza: {n}, wszystkie rodzaje w łączu",
+ "links.clash.limit": "Wyświetlono tylko pierwsze kolizje: {n}",
  "links.clash.pick": "Wybierz element modelu",
  "links.clash.failed": "Sprawdzanie kolizji nie powiodło się",
  "links.err.no_module": "Moduł .rvt nie jest zainstalowany",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Strop",
  "links.kind.room": "Pomieszczenie",
  "links.kind.mesh": "Element",
- "links.kind.join": "Połączenie ścian"
+ "links.kind.join": "Połączenie ścian",
+ "links.kind.panel_system": "System paneli",
+ "links.kind.shell_elem": "Powłoka",
+ "links.kind.struct_rest": "Konstrukcja stalowa"
 }

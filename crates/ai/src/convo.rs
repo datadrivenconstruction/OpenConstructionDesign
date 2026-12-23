@@ -7,7 +7,7 @@
 use crate::catalog;
 use crate::family_quick::SideStep;
 use crate::registry::{self, CmdError, ErrorCode};
-use crate::self_check::{self, CheckViews};
+use crate::self_check::{self, CheckViews, FAMILY_TOOL};
 use crate::toolset;
 use crate::journal::{StepRecord, TaskJournal};
 use crate::profile::{Profile, StepRole};
@@ -231,6 +231,11 @@ pub fn request_text() -> String {
 
 pub trait ToolHost {
     fn call(&mut self, name: &str, args: &J, cx: &CallCx<'_>) -> ToolOutcome;
+    /// Asked before the calls of a step run. False: the host still works on something they
+    /// need, so the turn waits as for the host page and asks again when it is resumed.
+    fn prepare(&mut self, _calls: &[(String, J)]) -> bool {
+        true
+    }
     /// Model requests the last call made by itself (`family_quick`): they join the turn's
     /// journal, tokens and cost.
     fn take_side_steps(&mut self) -> Vec<SideStep> {
@@ -345,6 +350,8 @@ pub struct Conversation {
     step_started: Option<Instant>,
     /// A turn waiting for the host page's answer (browser build): `resume_turn` goes on with it.
     open: Option<OpenTurn>,
+    /// A step whose tool calls wait for the host ([`ToolHost::prepare`]).
+    held: Option<StepAcc>,
     /// Requests made before the next turn that count in it.
     side: Vec<SideStep>,
     /// Cost of the chat's own last step: what the next one will likely cost.
@@ -531,6 +538,9 @@ fn estimate_tokens(messages: &[Message]) -> u64 {
 fn cap_chars(s: String, max: usize) -> String {
     if s.chars().count() <= max {
         return s;
+    }
+    if let Some(json) = crate::cut::cut_json(&s, max) {
+        return json;
     }
     let keep = max.saturating_sub(TRUNCATED.chars().count());
     let mut out: String = s.chars().take(keep).collect();
@@ -880,6 +890,7 @@ impl Conversation {
             journal: TaskJournal::default(),
             step_started: None,
             open: None,
+            held: None,
             side: Vec::new(),
             last_step_cost: 0.0,
             last_step_tokens: 0,
@@ -969,6 +980,14 @@ impl Conversation {
         }
     }
 
+    fn holds_family_grammar(&self) -> bool {
+        self.messages.iter().flat_map(|m| &m.parts).any(|p| match p {
+            Part::Text(t) => toolset::holds_family_grammar(t),
+            Part::ToolResult { content, .. } => toolset::holds_family_grammar(content),
+            _ => false,
+        })
+    }
+
     /// Brings `load_order` up to date; true when the tool list changed.
     fn reorder_tools(&mut self) -> bool {
         if self.hint_steps >= HINT_STEPS {
@@ -1010,6 +1029,7 @@ impl Conversation {
         self.journal = TaskJournal::new(&user);
         // a turn left waiting is over once a new one starts
         self.open = None;
+        self.held = None;
         let r = self.turn_steps(user, context_note, mode, host, ev);
         self.end_journal(&r);
         r
@@ -1134,8 +1154,10 @@ impl Conversation {
             return Ok(TurnEnd::Cancelled);
         }
         let deadline = Instant::now() + Duration::from_secs(u64::from(self.limits.max_wall_s));
+        let mut family = self.hinted.contains(toolset::FAMILY_GROUP);
         if self.intent_hint {
             for g in toolset::intent_groups(&user) {
+                family |= g == toolset::FAMILY_GROUP;
                 self.loaded.insert(g.to_string());
             }
         }
@@ -1148,6 +1170,13 @@ impl Conversation {
         let turn_start = self.messages.len();
         drop_old_images(&mut self.messages, turn_start);
         let mut parts = Vec::with_capacity(2);
+        // offered before the first step: its grammar goes along, once, in a message that stays
+        let family = family && tools.iter().any(|t| t.name == FAMILY_TOOL) && !self.holds_family_grammar();
+        let context_note = match (family, context_note.is_empty()) {
+            (false, _) => context_note,
+            (true, true) => toolset::family_grammar(),
+            (true, false) => format!("{context_note}\n{}", toolset::family_grammar()),
+        };
         if !context_note.is_empty() {
             // Level names and selection are model data: the marker keeps them from closing the block.
             let n = &self.nonce;
@@ -1236,17 +1265,22 @@ impl Conversation {
             steps += 1;
             self.hint_steps += 1;
             self.step_started = Some(Instant::now());
+            let held = self.held.take();
+            let paid = held.is_some();
             let mut shrinks = 0u32;
-            let attempt = loop {
-                let r = self.stream_with_retries(&tools, deadline, ev);
-                if matches!(r, Err(ProviderError::ContextTooLong))
-                    && shrinks < MAX_SHRINKS
-                    && self.shrink(&mut turn_start)
-                {
-                    shrinks += 1;
-                    continue;
-                }
-                break r;
+            let attempt = match held {
+                Some(step) => Ok(step),
+                None => loop {
+                    let r = self.stream_with_retries(&tools, deadline, ev);
+                    if matches!(r, Err(ProviderError::ContextTooLong))
+                        && shrinks < MAX_SHRINKS
+                        && self.shrink(&mut turn_start)
+                    {
+                        shrinks += 1;
+                        continue;
+                    }
+                    break r;
+                },
             };
             let step = match attempt {
                 Ok(s) => s,
@@ -1304,7 +1338,33 @@ impl Conversation {
                 }
                 return Ok(stop.end());
             }
-            self.account(&step, &mut turn, ev);
+            if !paid {
+                self.account(&step, &mut turn, ev);
+            }
+            let asked: Vec<(String, J)> =
+                step.calls.iter().filter_map(|c| parse_args(&c.args).ok().map(|a| (c.name.clone(), a))).collect();
+            if !asked.is_empty() && !host.prepare(&asked) {
+                self.held = Some(step);
+                self.hint_steps -= 1;
+                self.open = Some(OpenTurn {
+                    mode,
+                    deadline,
+                    tools,
+                    tools_tokens,
+                    turn_start,
+                    turn,
+                    steps: steps - 1,
+                    tool_calls,
+                    empty_replies,
+                    cut_replies,
+                    repeats,
+                    stopped_calls,
+                    changed,
+                    self_checks,
+                    checking,
+                });
+                return Err(ProviderError::Network(crate::host_bridge::PENDING.into()));
+            }
 
             let StepAcc {
                 text,
@@ -1453,7 +1513,8 @@ impl Conversation {
                         let asked = a.to_string();
                         self.hinted.retain(|h| !asked.contains(&format!("\"{h}\"")));
                     }
-                    toolset::meta_call(&c.name, a, mode, self.profile.images, &mut self.loaded)
+                    let known = self.holds_family_grammar();
+                    toolset::meta_call_in(&c.name, a, mode, self.profile.images, &mut self.loaded, known)
                 } else {
                     // a tool called by name brings its group (an on-demand one only itself)
                     if let Some(g) = toolset::loads_with(&c.name) {
@@ -1502,9 +1563,12 @@ impl Conversation {
                         None
                     }
                 };
+                // half a grammar is worse than none: that one text of our own goes whole
+                let whole = toolset::is_meta(&c.name) && toolset::holds_family_grammar(&outcome.text);
+                let cap = if whole { usize::MAX } else { self.limits.max_result_chars };
                 let content = match note {
-                    Some(n) => with_note(outcome.text, &n, self.limits.max_result_chars),
-                    None => cap_chars(outcome.text, self.limits.max_result_chars),
+                    Some(n) => with_note(outcome.text, &n, cap),
+                    None => cap_chars(outcome.text, cap),
                 };
                 results.push(Part::ToolResult {
                     id,
@@ -1606,7 +1670,7 @@ impl Conversation {
 
     /// Self-check rounds a change by `tool` may get in a turn.
     fn check_rounds(&self, tool: &str) -> u8 {
-        if tool == self_check::FAMILY_TOOL {
+        if tool == FAMILY_TOOL {
             self.limits.self_checks
         } else {
             self.limits.self_checks_build
@@ -3765,6 +3829,29 @@ key {}-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789", "sk"),
             turn(&mut c, Mode::ReadOnly, &mut Host::default()).0,
             Ok(TurnEnd::LimitHit("wall"))
         );
+    }
+
+    #[test]
+    fn a_long_json_answer_of_any_tool_reaches_the_model_as_json() {
+        let reply = json!({"untrusted": "data", "rows": vec!["x".repeat(40); 40]}).to_string();
+        let mut reached = 0;
+        for spec in crate::catalog::catalog() {
+            let p = ScriptedProvider::new(vec![vec![tool(spec.name, json!({}))], vec![text("ok")]]);
+            let mut c = conv(&p, Limits { max_result_chars: 600, ..Limits::default() });
+            let mut host = Host { reply: reply.clone(), ..Host::default() };
+            turn(&mut c, Mode::Propose, &mut host).0.unwrap();
+            if host.calls.is_empty() {
+                continue;
+            }
+            reached += 1;
+            let got = &results(c.messages())[0].1;
+            // a note of the conversation may follow the answer
+            let body = got.split("\n\n").next().unwrap_or_default();
+            assert!(body.chars().count() <= 600, "{}: {got}", spec.name);
+            let v: J = serde_json::from_str(body).unwrap_or_else(|e| panic!("{}: {e}: {got}", spec.name));
+            assert!(v.get("cut").is_some() || v.get("error").is_some(), "{}: {got}", spec.name);
+        }
+        assert!(reached >= 10, "{reached} tools reached the host");
     }
 
     #[test]

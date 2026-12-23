@@ -33,6 +33,8 @@
  "v3d.box.min": "自（X、Y、Z）",
  "v3d.box.max": "至（X、Y、Z）",
  "v3d.box.caps": "剖面填充",
+ "v3d.caps.unfilled": "剖面中未填充：{n}",
+ "v3d.caps.unfilled_tip": "选择无法填充剖面的构件",
  "v3d.box.sel": "由所选构件生成",
  "v3d.box.off": "关闭",
  "v3d.box.level": "剖切高于标高",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "高光周围的辉光",
  "v3d.render.quality": "质量",
  "v3d.render.fast": "快速",
- "v3d.render.high": "高"
+ "v3d.render.high": "高",
+ "cmd.view.section_flip": "翻转剖切方向",
+ "v3d.cut.offset": "偏移",
+ "v3d.msg.no_plane": "请先打开剖切平面。",
+ "cmd.view.section_face": "按面剖切",
+ "v3d.cut.angle": "角度",
+ "v3d.cut.turn": "剖切框旋转",
+ "v3d.cut.pick_hint": "单击要剖切的面。按 Esc 取消。",
+ "v3d.cut.remove": "移除平面",
+ "cmd.view.services_3d": "在三维中查看机电系统",
+ "v3d.focus.imported": "导入的机电系统",
+ "v3d.vg.ports": "接口",
+ "v3d.vg.ports.tip": "设备的连接位置：方向、尺寸和系统。为所选设备显示，在“系统”选项卡中为所有设备显示。"
 }

@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Steenraster",
  "view_gfx.hatch.stipple": "Stippeling",
  "view_gfx.hatch.glass": "Glaslijnen",
+ "view_gfx.grid.hidden_3d": "Verborgen in 3D. Weergeven via: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Verborgen in deze weergave, bewaard en gedeselecteerd: {n}",
  "view_gfx.flt.bad_value": "Regelwaarde niet herkend: voer een getal in, eventueel met eenheid",
  "view_gfx.name_taken": "Deze naam is al in gebruik",

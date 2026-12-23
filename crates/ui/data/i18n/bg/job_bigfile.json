@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "прокси обекти",
  "job.dxf.kind.others": "други обекти",
  "job.title.export": "Експорт",
- "job.stage.ai_tool": "Изпълнява се инструмент на асистента"
+ "job.stage.ai_tool": "Изпълнява се инструмент на асистента",
+ "ai.stage.family_types": "проверка на типовете",
+ "ai.stage.family_connectors": "проверка на съединителите",
+ "ai.stage.family_tests": "изпълнение на тестовете",
+ "ai.stage.family_limits": "проба на границите"
 }

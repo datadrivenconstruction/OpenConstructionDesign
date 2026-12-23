@@ -363,6 +363,7 @@ fn apply(a: &mut EditorApp, r: &Review) -> Result<MergeReport, String> {
         Ok(())
     }));
     a.ed.run_op(f).map_err(|e| e.to_string())?;
+    crate::far_note::arrived(a);
     Ok(out
         .lock()
         .ok()
@@ -441,6 +442,11 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
                         ui.label(a.sh.cat.t("merge.nothing"));
                     } else {
                         counts(ui, a, &r.plan);
+                        for (key, n) in [("merge.marks_taken", r.plan.marks), ("merge.marks_left", r.plan.marks_left)] {
+                            if n > 0 {
+                                ui.label(a.sh.cat.tf(key, &[("n", &n.to_string())]));
+                            }
+                        }
                         if ddc_ui::widgets::Button::secondary(&a.sh.cat.t("collab_diff.reveal.start")).show(ui, &a.sh.theme).clicked() {
                             crate::reveal::request(crate::reveal::from_merge(&r.plan), false);
                         }
@@ -503,6 +509,12 @@ pub(super) fn press_apply(w: &mut MergeWin, a: &mut EditorApp) -> bool {
             );
             let msg = if rep.locked > 0 {
                 let more = a.sh.cat.tf("merge.locked", &[("n", &rep.locked.to_string())]);
+                format!("{msg} {more}")
+            } else {
+                msg
+            };
+            let msg = if rep.marks_left > 0 {
+                let more = a.sh.cat.tf("merge.marks_left", &[("n", &rep.marks_left.to_string())]);
                 format!("{msg} {more}")
             } else {
                 msg

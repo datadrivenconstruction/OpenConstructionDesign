@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Patch ikke brukt: en redigering kan ikke brukes trygt på kildefilen. Filen ble skrevet om fra modellen.",
  "ifc_patch.reason.schema": "Kildefilens skjema kan ikke ta imot denne endringen; elementet beholdes som i kilden",
  "ifc_patch.reason.prop": "Denne egenskapsredigeringen kan ikke uttrykkes i kildefilen; verdien forblir som i kilden",
+ "ifc_patch.reason.mass": "Vekter fra denne filen ble lest i feil enhet av en tidligere versjon og skrives ikke: importer filen på nytt",
  "ifc_patch.reason.no_export": "Dette nye elementet har ingen representasjon i IFC",
  "ifc_patch.reason.link": "Elementet finnes i filen, men en kobling til materialet eller typen skrives ikke; det står oppført som ikke skrevet",
  "ifc_patch.drop": "Fjern",

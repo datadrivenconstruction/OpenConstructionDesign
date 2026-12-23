@@ -3,6 +3,7 @@
  "io.w.column_round": "Pilastro Ø{d}",
  "io.w.door": "Porta",
  "io.w.window": "Finestra",
+ "io.w.weights_unit": "I pesi potrebbero essere nell'unità del file: importarlo di nuovo",
  "io.w.room": "Locale",
  "io.w.xl_read_only": "Sola lettura: ricalcolato dal modello all'esportazione; le modifiche qui non vengono applicate.",
  "io.w.est_no_rate": "nessuna tariffa",
@@ -10,5 +11,6 @@
  "io.w.est_incomplete": "INCOMPLETO: il totale esclude {n} materiale/i senza una tariffa utilizzabile: {list}. Il {pct} % del volume è valorizzato.",
  "io.w.est_status": "Stato del computo",
  "io.w.est_priced_pct": "Volume valorizzato, %",
- "io.w.est_part_unpriced": "{n} strati su {of} senza tariffa"
+ "io.w.est_part_unpriced": "{n} strati su {of} senza tariffa",
+ "io.w.fixed_point": "punto fisso"
 }

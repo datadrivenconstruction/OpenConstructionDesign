@@ -529,6 +529,27 @@ fn hang_circuits(build: &mut MepBuild, specs: Vec<CircuitSpec>, failed: &[(i64, 
     }
 }
 
+/// Plans of a power network at most: each sizes the carriers for the cables of the one before.
+/// Sections only grow, so it settles; a carrier still overfilled is named by the cable fill check.
+const SIZING_ROUNDS: u32 = 3;
+
+/// Takes the raised sections of the planned circuits into the cables the carriers are sized for;
+/// whether any grew.
+fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild) -> bool {
+    let mut grown = false;
+    for (_, c) in &build.circuits {
+        let Some(k) = specs.iter().position(|s| c.devices.first().is_some_and(|d| s.devices.contains(d))) else { continue };
+        if c.cable > specs[k].cable {
+            specs[k].cable = c.cable;
+            if let Some(a) = req.cabling.as_mut().and_then(|x| x.areas.get_mut(k)) {
+                *a = carrier::cable_area(c.cable, c.poles);
+            }
+            grown = true;
+        }
+    }
+    grown
+}
+
 /// `f` of every index below `n`, in order, on as many threads as the kernel uses. Workers see the
 /// caller's stop, and it hears their ticks.
 /// The browser has no threads to spawn: it goes through the indices in order.
@@ -1629,7 +1650,9 @@ impl Model {
                 if q.kind != SystemKind::Sanitary {
                     return Ok(q);
                 }
-                q.easy_turns = p.national && p.rule(DRAIN_TURN).is_some();
+                // without the number the gentler turns are planned
+                let sharp = |r: &StdRule| r.at(100.0).is_some_and(|deg| deg >= 90.0);
+                q.easy_turns = p.national && p.rule(DRAIN_TURN).is_some_and(|r| !sharp(r));
                 let Some(rule) = p.claim(DRAIN_SLOPE) else { return Ok(q) };
                 let Ok((_, loads)) = self.terminals(site, r) else { return Ok(q) };
                 let total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
@@ -2426,10 +2449,18 @@ impl Model {
         part: Option<LayoutPart>,
         feeder: Option<(&str, (f64, f64), bool)>,
     ) -> Result<Planned, Error> {
-        let (req, specs) = self.power_request(panel, devices, level, variant, part, feeder)?;
-        let mut out = self.mep_plan_net(&req)?;
-        hang_circuits(&mut out.build, specs, &out.metrics.failed);
-        Ok(out)
+        let (mut req, mut specs) = self.power_request(panel, devices, level, variant, part, feeder)?;
+        let mut round = 1;
+        loop {
+            let mut out = self.mep_plan_net(&req)?;
+            hang_circuits(&mut out.build, specs.clone(), &out.metrics.failed);
+            self.size_planned(&mut out.build)?;
+            // the carriers were sized for the cables as they were: thicker ones plan them again
+            if round == SIZING_ROUNDS || !carry_grown(&mut req, &mut specs, &out.build) {
+                return Ok(out);
+            }
+            round += 1;
+        }
     }
 
     /// The boards of several storeys with their devices (board, devices, level, part), all on the
@@ -2448,13 +2479,24 @@ impl Model {
             reqs.push(req);
             circuits.push(specs);
         }
-        let (mut build, notes) = self.mep_plan_layout(&reqs, &[])?;
-        for (specs, m) in circuits.into_iter().zip(&notes) {
-            if let Ok(m) = m {
-                hang_circuits(&mut build, specs, &m.failed);
+        let mut round = 1;
+        loop {
+            let (mut build, notes) = self.mep_plan_layout(&reqs, &[])?;
+            for (specs, m) in circuits.iter().zip(&notes) {
+                if let Ok(m) = m {
+                    hang_circuits(&mut build, specs.clone(), &m.failed);
+                }
             }
+            self.size_planned(&mut build)?;
+            let mut grown = false;
+            for (req, specs) in reqs.iter_mut().zip(&mut circuits) {
+                grown |= carry_grown(req, specs, &build);
+            }
+            if round == SIZING_ROUNDS || !grown {
+                return Ok((build, notes));
+            }
+            round += 1;
         }
-        Ok((build, notes))
     }
 
     /// The request of a board for its devices, and their circuits.
@@ -2502,7 +2544,7 @@ impl Model {
             order.push(((p.y - o.y).atan2(p.x - o.x), i));
         }
         order.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let rules = super::CableRules::shared();
+        let rules = self.cable_rules()?;
         let mut groups: Vec<(CircuitKind, Vec<CircuitDevice>, f64)> = vec![];
         for (_, i) in order {
             let (c, n) = &devices[i];
@@ -2562,6 +2604,7 @@ impl Model {
                 section: spec.cable,
                 laying: spec.laying.clone(),
                 ambient_c: spec.ambient_c,
+                beside: None,
                 grouped: spec.grouped,
                 max_drop: Some(spec.max_drop),
                 measured_drop: None,

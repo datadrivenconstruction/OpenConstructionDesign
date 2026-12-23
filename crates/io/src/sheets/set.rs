@@ -50,6 +50,8 @@ pub struct SheetRefs {
     pub placements: Vec<ViewPlacement>,
     /// Parts of plans and sections drawn larger on another sheet of the set.
     pub callouts: Vec<super::Callout>,
+    /// Views drawn in parts, by viewport.
+    pub parts: Vec<super::view_part::PlacedPart>,
 }
 
 impl SheetRefs {
@@ -58,6 +60,7 @@ impl SheetRefs {
             defs: m.view_defs().map_err(me)?,
             placements: m.view_placements().map_err(me)?,
             callouts: super::dset_callout::callouts(m)?,
+            parts: super::view_part::placed(m)?,
         })
     }
 }
@@ -387,7 +390,7 @@ fn auto_fields(
     let gost = s.standard == "gost";
     match scales.as_slice() {
         [] => {}
-        [one] => put("scale", format!("1:{one}")),
+        [one] => put("scale", super::scale_text(*one, ctx.units)),
         _ => put("scale", (ctx.text)("sheets.paper.as_indicated")),
     }
     if gost {
@@ -488,6 +491,11 @@ impl SheetDrawing {
                 self.marks.push((vp, m));
                 continue;
             }
+            // an arc the crop crosses is cut as the line through its points
+            let m = match m {
+                Mark::Arc { .. } if !m.stroke_points(0.05).iter().all(|&p| inside(p, r)) => m.flat(0.05),
+                m => m,
+            };
             match m {
                 Mark::Line {
                     pts,
@@ -596,7 +604,7 @@ fn title_line(rect: [f64; 4]) -> (f64, f64) {
 }
 
 /// View caption under the viewport: number in a circle, name on a shelf line, scale under the shelf.
-pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, title: &str, scale: f64) {
+pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, title: &str, scale: f64, units: super::LengthUnits) {
     if title.is_empty() {
         return;
     }
@@ -616,7 +624,7 @@ pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, title: &st
         detail,
         TITLES,
     );
-    let sc = format!("1:{scale}");
+    let sc = super::scale_text(scale, units);
     let len = text_w(title, th).max(text_w(&sc, sh)) + 4.0;
     pen.text([x, cy + TITLE_LIFT], th, 0.0, title, TITLES);
     pen.line(vec![[x, cy], [x + len, cy]], false, 0.5, TITLES);
@@ -633,6 +641,7 @@ pub(super) fn plan_level_mark(
     standard: &str,
     title: &str,
     zs: &[f64],
+    units: LengthUnits,
 ) -> f64 {
     let (tx, cy) = title_line(rect);
     let after_title = if title.is_empty() {
@@ -649,7 +658,7 @@ pub(super) fn plan_level_mark(
         .to_string();
     let mut lines: Vec<String> = zs
         .iter()
-        .map(|&z| super::annot::elev_text(z, &sep))
+        .map(|&z| super::annot::elev_text(z, &sep, units))
         .collect();
     if lines.len() > MARK_LINES {
         let last = lines.pop().unwrap_or_default();
@@ -689,8 +698,9 @@ pub(super) fn plan_annotations(
     standard: &str,
     title: &str,
     pm: &PlanMarks,
+    units: LengthUnits,
 ) {
-    let right = plan_level_mark(pen, rect, standard, title, &pm.levels);
+    let right = plan_level_mark(pen, rect, standard, title, &pm.levels, units);
     if let Some(n) = &pm.north {
         let note = pm.note.as_ref().map_or(0.0, |s| title_line(rect).0 + text_w(s, SCALE_H));
         super::dset_country::draw_north(pen, right.max(note), rect[1], n);
@@ -804,7 +814,10 @@ pub(super) fn project_logo(m: &Model) -> Option<crate::logo::Logo> {
 }
 
 pub(super) fn area_unit(ctx: &Ctx) -> String {
-    (ctx.text)("sheets.paper.area_unit")
+    match ctx.units {
+        LengthUnits::Imperial => super::SQ_FT.to_string(),
+        LengthUnits::Metric => (ctx.text)("sheets.paper.area_unit"),
+    }
 }
 
 /// The drawing area of a sheet, mm: inside the frame, the title block in its bottom-right
@@ -923,6 +936,19 @@ pub(super) fn move_viewport(dr: &mut SheetDrawing, k: usize, d: [f64; 2]) {
     }
 }
 
+/// Letter height and line step of the map data credit, mm.
+const CREDIT_H: f64 = 2.0;
+const CREDIT_STEP: f64 = 3.0;
+
+/// The credit wrapped to the free width between frame and title block; `true`: that is too
+/// narrow (a title block across the sheet), so the lines go above the block, frame to frame.
+fn credit_lines(credit: &[String], frame_w: f64, stamp_w: f64) -> (Vec<String>, bool) {
+    let beside = frame_w - stamp_w - 4.0;
+    let above = beside < 60.0;
+    let w = if above { frame_w - 4.0 } else { beside };
+    (credit.iter().flat_map(|l| super::table::wrap(l, CREDIT_H, w)).collect(), above)
+}
+
 /// The whole model sheet `id`: viewports, captions, revisions, schedules, title-block auto fields.
 pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetError> {
     let s = m.sheet(id).map_err(me)?;
@@ -931,7 +957,20 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         v.crop = effective_crop(m, v)?;
     }
     let levels = m.level_list().map_err(me)?;
+    let own;
+    let refs = match ctx.refs {
+        Some(r) => r,
+        None => {
+            own = match vps.is_empty() {
+                true => SheetRefs::default(),
+                false => SheetRefs::load(m)?,
+            };
+            &own
+        }
+    };
+    let part_of = |vid: i64| refs.parts.iter().find(|p| p.viewport == vid);
     let mut views = vec![];
+    let mut wholes: Vec<Option<PlanView>> = vec![];
     let mut notes = vec![];
     let mut warnings = vec![];
     let (pens, gone) = super::sheet_pens(m, &s)?;
@@ -949,7 +988,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     // the model is the same for every view of the sheet: counted once
     let cuts = vps.iter().any(|(_, v)| matches!(v.view, ViewRef::View(_) | ViewRef::View3d(_)));
     let heavy = if cuts { m.view_overload().map_err(me)? } else { 0 };
-    for (_, v) in &vps {
+    for (vid, v) in &vps {
         if heavy > 0 && matches!(v.view, ViewRef::View(_) | ViewRef::View3d(_)) {
             warnings.push(fill(ctx, "warn_heavy", &v.title, heavy));
         }
@@ -972,8 +1011,12 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         };
         super::dset_area::localize_finish(&mut d, ctx.text);
         if let Some(c) = &content {
-            super::dset_content::show(m, c, &v.view, v.crop, v.scale, &mut d, ctx.text)?;
+            super::dset_content::show(m, c, &v.view, v.crop, v.scale, &mut d, ctx.text, ctx.units)?;
         }
+        wholes.push(part_of(*vid).map(|p| {
+            let part = ddc_model::view_parts::show(&d, p.part());
+            std::mem::replace(&mut d, part)
+        }));
         d.bbox = v.crop.unwrap_or_else(|| extent_with_pens(&d, v.scale, &s.standard, pens.as_ref()));
         views.push(d);
         notes.push(note);
@@ -1028,17 +1071,6 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     });
     let mut dr = compose_stamped(&spec, &styles, own_stamp.as_ref())?;
     let mut placed = vec![];
-    let own;
-    let refs = match ctx.refs {
-        Some(r) => r,
-        None => {
-            own = match vps.is_empty() {
-                true => SheetRefs::default(),
-                false => SheetRefs::load(m)?,
-            };
-            &own
-        }
-    };
     let north = match vps.iter().any(|v| matches!(v.1.view, ViewRef::Plan { .. })) {
         true => super::North::of(m, &s.standard, ctx, north_of_set(&s))?,
         false => None,
@@ -1048,11 +1080,17 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     for (k, ((vid, v), d)) in vps.iter().zip(&views).enumerate() {
         // marks go before cropping: whatever does not fit the viewport is clipped together with the view
         // an enlarged stair shows the section that cuts it
+        let part = part_of(*vid);
         let through = match (&content, v.crop) {
             (Some(Content::Enlarged), Some(c)) => super::dset_content::sections_through_stairs(d, c, &refs.defs),
             (c, _) if c.as_ref().is_none_or(Content::marks_views) => refs.defs.clone(),
             _ => vec![],
         };
+        let through = match part {
+            Some(p) => through.into_iter().filter(|d| super::output::on_part(&d.1, p.part())).collect(),
+            None => through,
+        };
+        let edge = part.map_or(rects[k], |p| super::output::part_rect(&dr, k, p, rects[k]));
         if !through.is_empty() {
             section_marks(
                 &mut dr,
@@ -1062,7 +1100,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
                 pens.as_ref(),
                 &through,
                 &refs.placements,
-                rects[k],
+                edge,
             )?;
         }
         if content.as_ref().is_none_or(|c| *c == Content::Floor) {
@@ -1072,8 +1110,13 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             };
             super::dset_callout::draw(&mut dr, k, id, v, &on, &refs.callouts, rects[k]);
         }
-        if v.crop.is_some() {
-            dr.clip(k, rects[k]);
+        match part {
+            Some(p) => {
+                p.clip(&mut dr, k, rects[k]);
+                p.match_lines(&mut dr, k, rects[k], ctx);
+            }
+            None if v.crop.is_some() => dr.clip(k, rects[k]),
+            None => {}
         }
         let below = title_rect(&dr.marks, k, rects[k]);
         let mut pen = Pen {
@@ -1084,14 +1127,17 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             .iter()
             .find(|x| x.0 == *vid)
             .map_or("", |x| x.1.as_str());
-        view_title(&mut pen, below, detail, &v.title, v.scale);
+        view_title(&mut pen, below, detail, &v.title, v.scale, ctx.units);
         if let ViewRef::Plan { level, .. } = v.view {
             let pm = PlanMarks {
                 levels: plan_marks(&s, level, &levels),
                 note: notes[k].clone(),
                 north: north.clone(),
             };
-            plan_annotations(&mut pen, below, &s.standard, &v.title, &pm);
+            plan_annotations(&mut pen, below, &s.standard, &v.title, &pm, ctx.units);
+        }
+        if let (Some(p), Some(w)) = (part, &wholes[k]) {
+            p.key(&mut dr, k, below, w);
         }
         let shift = keep_in_area(&dr.marks, k, &area);
         if shift != [0.0, 0.0] {
@@ -1118,12 +1164,6 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         None => (num(&st["stamp"], "w"), num(&st["stamp"], "h")),
     };
     let stamp_top = frame_bottom + sh;
-    // data from open maps is printed with its source
-    let credit = crate::site::web::project_attribution(m);
-    if !credit.is_empty() {
-        let mut pen = Pen { out: &mut dr.marks, vp: None };
-        pen.text([frame_left + 2.0, frame_bottom + 1.5], 2.0, 0.0, &credit, TITLES);
-    }
     let mut room_top = stamp_top;
     let mut stamp_left = right - sw;
     // a template with revision rows shows them itself
@@ -1176,6 +1216,19 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         };
         let all = start..t.rows.len();
         l.part(&mut pen, [right - tw, room_top], &[], all, &t.title, STAMP);
+    }
+    // data from open maps is printed with its source and licence
+    let credit = crate::site::web::attribution_lines(m);
+    if !credit.is_empty() {
+        let (lines, above) = credit_lines(&credit, right - frame_left, sw);
+        let base = if above { room_top } else { frame_bottom };
+        let mut pen = Pen { out: &mut dr.marks, vp: None };
+        for (i, l) in lines.iter().rev().enumerate() {
+            pen.text([frame_left + 2.0, base + 1.5 + CREDIT_STEP * i as f64], CREDIT_H, 0.0, l, TITLES);
+        }
+        if above {
+            room_top += 1.5 + CREDIT_STEP * lines.len() as f64;
+        }
     }
     let room = Room {
         left: 0.0,
@@ -1275,7 +1328,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             &view,
             lp.pos,
             scale,
-            &super::anno::anno_fmt(&s.standard, Some(ctx.text)),
+            &super::anno::anno_fmt(&s.standard, Some(ctx.text)).in_units(ctx.units),
         );
         let (b, k) = (view.bbox, 1000.0 / scale);
         placed.push(Placed {
@@ -1593,6 +1646,7 @@ mod tests {
                 b: (4.0, 6.0),
                 depth: 10.0,
                 far_clip: false,
+                steps: vec![],
             })
             .unwrap();
         (m, lv, sec)
@@ -2325,5 +2379,32 @@ mod tests {
             ),
             0
         );
+    }
+}
+
+#[cfg(test)]
+mod credit_tests {
+    use super::*;
+
+    /// The longest credit stays inside the frame and beside or above the title block, on every
+    /// standard and paper width.
+    #[test]
+    fn the_map_credit_fits_every_title_block() {
+        use crate::site::web::{OSM_LICENSE, OSM_TILES, TERRARIUM};
+        let credit = [OSM_TILES.attribution, OSM_LICENSE, TERRARIUM.attribution].map(String::from);
+        for std in ["iso", "gost"] {
+            let st = &data()["standards"][std];
+            let (l, r, sw) = (num(&st["frame"], "left"), num(&st["frame"], "right"), num(&st["stamp"], "w"));
+            for paper in [210.0, 297.0, 420.0, 594.0, 841.0, 1189.0] {
+                let w = paper - l - r;
+                let (lines, above) = credit_lines(&credit, w, sw);
+                let room = if above { w } else { w - sw };
+                assert_eq!(above, paper < 250.0, "{std} {paper}");
+                for t in &lines {
+                    assert!(2.0 + super::super::annot::text_width(t, CREDIT_H) <= room, "{std} {paper}: {t}");
+                }
+                assert!(lines.contains(&OSM_LICENSE.to_string()), "the licence address in one piece");
+            }
+        }
     }
 }

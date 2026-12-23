@@ -44,7 +44,7 @@ fn size(bx: &[[f64; 3]; 2]) -> J {
 }
 
 fn litres(v: f64) -> J {
-    json!((v * 1e6).round() / 1e3)
+    fmt::qty(v * 1e3)
 }
 
 /// The facts as the reply carries them; `keep` 2: all, 1: without the parts of further types,
@@ -52,7 +52,7 @@ fn litres(v: f64) -> J {
 pub fn to_json(f: &Facts, keep: u8) -> J {
     let mut o = json!({"side": f.side, "check": f.check.iter().map(|c| fmt::clip(c, 400)).collect::<Vec<_>>()});
     if !f.skipped.is_empty() {
-        o["not_measured"] = json!(format!("no time left for: {}. The family itself is complete", fmt::clip(&f.skipped.join("; "), 400)));
+        o["not_measured"] = json!(format!("the limit of time or work was reached before: {}. The family itself is complete", fmt::clip(&f.skipped.join("; "), 400)));
     }
     if f.check_more > 0 {
         o["check_more"] = json!(f.check_more);
@@ -107,10 +107,10 @@ pub fn to_json(f: &Facts, keep: u8) -> J {
 }
 
 /// Four views of the first type in one picture, 2 by 2, and what they are.
-pub fn four_sides(f: &Family) -> Option<(Vec<u8>, u32, u32, &'static str)> {
+pub fn four_sides(f: &Family) -> Option<(Vec<u8>, u32, u32, String)> {
     let vals = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
     let r = f.resolve(&vals, &[]).ok()?;
-    let b = f.build_view(&r, Lod::Fine).ok()?.0;
+    let (b, coarse) = f.build_view(&r, Lod::Fine).ok()?;
     if b.mesh.triangles.is_empty() {
         return None;
     }
@@ -145,6 +145,10 @@ pub fn four_sides(f: &Family) -> Option<(Vec<u8>, u32, u32, &'static str)> {
     } else {
         "four views of the first type: top left from y < 0, top right from x > 0, bottom left from above (y up), bottom right 3D; each fitted on its own, one colour per material"
     };
+    let mut text = text.to_string();
+    if coarse {
+        text += "; too many triangles for the fine level, so this picture and the 3D view show it coarser: round parts have fewer sides and parts of the finer levels are left out; the model and its exports keep them";
+    }
     Some((img, w as u32, w as u32, text))
 }
 
@@ -178,13 +182,28 @@ fn expect_json(f: &Family, spec: &J, measure: Duration) -> J {
     }
 }
 
+/// What the views leave out of the ridges of a helix, and how to see them; None without one.
+fn ridges(m: &ddc_model::Model, f: &Family) -> Option<J> {
+    let vals = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+    let r = f.resolve(&vals, &[]).ok()?;
+    if !f.build_check(&r, Lod::Coarse).ok()?.helix {
+        return None;
+    }
+    let mut l: Vec<String> = f.build_view(&r, Lod::Fine).ok()?.0.notes.iter().take(4).map(|(s, m)| format!("{s}: {m}").chars().take(240).collect()).collect();
+    if m.view_lod(ddc_model::ViewKey::ThreeD).unwrap_or(Lod::Medium) != Lod::Fine {
+        l.push("threads are drawn plain below the fine level: set the view to fine (set_view_props, view 3d, detail fine) to see them".into());
+    }
+    (!l.is_empty()).then(|| json!(l))
+}
+
 fn add_in(c: &Core, name: &str, done: &mut Done, measure: Duration, picture: Duration, expect: Option<&J>) {
     let m = &c.ed.model;
     let Some(f) = m.family_id(name).ok().flatten().and_then(|id| m.family(id).ok()) else { return };
     let fx = apart(measure, || facts(&f)).0;
-    let room = c.max_chars.saturating_sub(done.reply.text.chars().count() + SPARE);
+    let shown = apart(measure, || ridges(m, &f)).0.map_or(String::new(), |j| format!(",\"shown\":{j}"));
+    let room = c.max_chars.saturating_sub(done.reply.text.chars().count() + shown.chars().count() + SPARE);
     let Some(facts) = (0..=2u8).rev().map(|k| to_json(&fx, k)).find(|j| j.to_string().chars().count() <= room) else { return };
-    let mut tail = format!("\"facts\":{facts}");
+    let mut tail = format!("\"facts\":{facts}{shown}");
     if let Some(e) = expect {
         tail += &format!(",\"expect\":{}", expect_json(&f, e, measure));
     }
@@ -242,6 +261,29 @@ mod tests {
     }
 
     #[test]
+    fn the_answer_to_a_thread_says_how_to_see_it() {
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "fam_facts");
+        let def = |len: u32| {
+            json!({"title": "Rod", "family": {"name": format!("FactRod{len}"), "category": "generic", "unit": "mm",
+                "params": [{"name": "D", "type": "length", "default": 10}, {"name": "P", "type": "length", "default": 1.5}, {"name": "L", "type": "length", "default": len}],
+                "forms": [{"name": "Rod", "sweep": {"poly": [["0.4 * D", 0], ["D / 2", "0.44 * P"], ["D / 2", "0.56 * P"], ["0.4 * D", "P"]]},
+                    "helix": "P", "z": [0, "L"], "core": "0.4 * D"}]}})
+        };
+        let mut shown = |len: u32| {
+            let o = run.call("define_family", &def(len));
+            assert!(!o.is_error, "{}", o.text);
+            let j: J = serde_json::from_str(&o.text).unwrap();
+            assert!(j["facts"].is_object(), "{}", o.text);
+            j["shown"].to_string()
+        };
+        let s = shown(60);
+        assert!(s.contains("set the view to fine") && !s.contains("too many"), "{s}");
+        let s = shown(3000);
+        assert!(s.contains("2000 turns are too many to draw") && s.contains("those of the ridges"), "{s}");
+    }
+
+    #[test]
     fn what_the_request_measures_is_checked_and_each_miss_told() {
         let fx = crate::geom_props::tests::fixture();
         let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "fam_facts");
@@ -259,6 +301,17 @@ mod tests {
         assert_eq!((e["met"].as_u64(), e["of"].as_u64()), (Some(10), Some(11)), "{}", o.text);
         // the spec is no part of the family
         assert!(!j.to_string().contains("refused"), "{}", o.text);
+    }
+
+    #[test]
+    fn the_model_hears_where_a_declared_range_breaks() {
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "fam_range");
+        let o = run.call("define_family", &json!({"title": "Block", "family": {"name": "FactRange", "category": "equipment", "unit": "mm",
+            "params": [{"name": "W", "type": "length", "default": 1000, "min": 500, "max": 1500}],
+            "forms": [{"name": "Body", "extrude": {"rect": [0, 0, "1500mm - W", 300]}, "z": [0, 400]}]}}));
+        assert!(!o.is_error, "{}", o.text);
+        assert!(o.text.contains("parameter W breaks inside its range 500 mm to 1500 mm: at 1500 mm"), "{}", o.text);
     }
 
     #[test]
@@ -312,6 +365,15 @@ mod tests {
         assert!(!o.is_error && j["replaced"] == json!(true) && j["unticked"].is_null(), "{}", o.text);
         assert_eq!(j["facts"]["types"][0]["size"], json!([900, 300, 400]), "{}", o.text);
         assert_eq!(run.items(), 2, "no second item");
+    }
+
+    #[test]
+    fn a_picture_coarser_than_the_family_says_so() {
+        let of = |t: &str| four_sides(&fam(t)).unwrap().3;
+        let heavy = of("family Heavy\nextrude P circle(0, 0, 0.3m) z(0, 1m) grid(30, 20, 1m, 1m)\n");
+        assert!(heavy.contains("too many triangles"), "{heavy}");
+        let plain = of("family Plain\nextrude P circle(0, 0, 0.3m) z(0, 1m)\n");
+        assert!(!plain.contains("too many triangles"), "{plain}");
     }
 
     #[test]

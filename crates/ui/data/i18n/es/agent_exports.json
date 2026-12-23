@@ -1,0 +1,9 @@
+{
+ "ai.tool.export_pdf": "Exportando planos a PDF",
+ "ai.tool.export_xlsx": "Exportando un archivo XLSX",
+ "ai.tool.save_project": "Ofreciendo guardar el proyecto",
+ "ai.save_project.offer": "¿Guardar el proyecto {file}?",
+ "ai.save_project.note": "Se reemplaza el archivo en disco, incluidos sus propios cambios sin guardar.",
+ "ai.save_project.save": "Guardar proyecto",
+ "ai.save_project.sent": "Guardado iniciado"
+}

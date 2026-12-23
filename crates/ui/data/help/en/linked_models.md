@@ -4,7 +4,7 @@
 @commands mgr.links view.diff
 @see import_rvt import_ifc checks_compare
 
-A link attaches an external model (`.rvt`, `.ifc`, `.dwg`) as a read-only background: you see it, snap to it and run clash checks, but do not edit it.
+A link attaches an external model (`.rvt`, `.ifc`) as a read-only background: you see it, snap to it and run clash checks, but do not edit it.
 
 ## steps
 1. Open `LK` ([[cmd:mgr.links]]) and add a file.

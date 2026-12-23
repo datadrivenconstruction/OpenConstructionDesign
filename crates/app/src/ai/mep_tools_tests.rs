@@ -28,6 +28,7 @@ fn sched() -> PanelSchedule {
         cable_type: String::new(),
         laying: "conduit_wall".into(),
         ambient_c: 30.0,
+        routed: vec![],
         grouped: 1,
     };
     let over = vec![
@@ -64,6 +65,10 @@ fn route_replies_name_the_country_and_say_when_it_is_the_base() {
     };
     assert_eq!(status("pipe.insulation_warm"), "enforced");
     assert_eq!(status("drain.turn_max_deg"), "advice");
+    let all = j["rules"].as_array().unwrap();
+    let slope = all.iter().find(|r| r["rule"] == "drain.slope_min").unwrap();
+    assert_eq!(slope["status"], "advice", "nothing is asked for: {slope}");
+    assert!(slope["source"].as_str().unwrap().contains("general recommendation"), "{slope}");
     assert!(j.to_string().len() < 2000, "{} bytes", j.to_string().len());
 }
 

@@ -104,6 +104,7 @@
  "ai.export.group": "مجمّع حسب: {col}",
  "ai.export.offer": "يعرض مساعد الذكاء الاصطناعي تصدير جدول: {cat}",
  "ai.export.path": "الملف: {path}",
+ "ai.export.replaces": "يستبدل الملف الموجود: {path}",
  "ai.export.save": "حفظ في XLSX",
  "ai.export.saved": "حُفظ",
  "ai.export.unknown": "لا يوجد جدول لهذه الفئة: {cat}",

@@ -317,24 +317,29 @@ fn a_stored_auto_apply_does_not_open_the_main_model_to_hostile_arguments() {
     eprintln!("ai fuzz (mcp, auto): {} tools, {total} calls", all_tools().len());
 }
 
-/// The slowest tools first: calls, whole time, the longest call and what it was given. Straight
-/// to the stream, so the log of a green run has the table too.
-fn print_times(mode: Mode, s: &UiSession) {
+type Times = std::collections::BTreeMap<String, ddc_app::ai::tool_progress::ToolTime>;
+
+/// Straight to the stream, not kept back until the test ends: a run that is cut off has it too.
+fn print_now(text: &str) {
     use std::io::Write;
-    let mut rows: Vec<_> = s.tool_times().into_iter().collect();
+    let _ = std::io::stderr().write_all(text.as_bytes());
+}
+
+fn time_line(name: &str, t: &ddc_app::ai::tool_progress::ToolTime) -> String {
+    let args: String = t.args.chars().take(120).collect();
+    format!("time {name}: {} calls, {:.2?} in all, longest {:.2?} {args}\n", t.calls, t.total, t.longest)
+}
+
+/// The slowest tools first: calls, whole time, the longest call and what it was given.
+fn print_times(mode: Mode, times: &Times) {
+    let mut rows: Vec<_> = times.iter().collect();
     rows.sort_by_key(|(_, t)| std::cmp::Reverse(t.longest));
     let slowest: Vec<String> = rows
         .iter()
         .take(5)
         .map(|(name, t)| format!("{name} {:.1} / {}", t.longest.as_secs_f64(), time_of(name).as_secs()))
         .collect();
-    let mut out = format!("tool times ({mode:?})\n");
-    for (name, t) in rows {
-        let args: String = t.args.chars().take(120).collect();
-        out += &format!("time {name}: {} calls, {:.2?} in all, longest {:.2?} {args}\n", t.calls, t.total, t.longest);
-    }
-    out += &format!("slowest tools ({mode:?}), seconds of the longest call / allowed: {}\n", slowest.join(", "));
-    let _ = std::io::stderr().write_all(out.as_bytes());
+    print_now(&format!("slowest tools ({mode:?}), seconds of the longest call / allowed: {}\n", slowest.join(", ")));
 }
 
 /// One turn with the calls of `tool`. The program gives a big tool minutes for honest work on a
@@ -354,54 +359,50 @@ fn turn_of(s: &mut UiSession, ed: &mut Editor, tool: &str, mode: Mode) {
 }
 
 /// No call took longer than the program allows its tool.
-fn check_times(s: &UiSession) {
-    let late: Vec<String> = s
-        .tool_times()
-        .into_iter()
+fn check_times(times: &Times) {
+    let late: Vec<String> = times
+        .iter()
         .filter(|(name, t)| t.longest > time_of(name))
-        .map(|(name, t)| format!("{name}: {:.1?} of {:?}", t.longest, time_of(&name)))
+        .map(|(name, t)| format!("{name}: {:.1?} of {:?}", t.longest, time_of(name)))
         .collect();
     assert!(late.is_empty(), "{}", late.join("\n"));
 }
 
+/// Every tool starts from the same small project: what one tool drafted must not decide the time
+/// of the next.
 fn fuzz_in_chat(mode: Mode) {
-    let mut ed = model_with_a_wall();
-    let tools: Vec<(&'static str, Schema)> = catalog::catalog()
-        .iter()
-        .map(|s| (s.name, (s.input)()))
-        .collect();
-    let mut turns: Vec<Vec<Script>> = Vec::new();
-    for (ti, (name, schema)) in tools.iter().enumerate() {
+    let mut times = Times::new();
+    for (ti, spec) in catalog::catalog().iter().enumerate() {
+        let name = spec.name;
         let mut rng = Rng::new(0xC4A7 + ti as u64);
-        turns.push(
-            cases(schema, &mut rng, 12)
-                .into_iter()
-                .map(|a| tool(name, a))
-                .collect(),
-        );
-        turns.push(vec![Script::Text("ok".to_string())]);
-    }
-    let provider = ScriptedProvider::new(turns);
-    let mut s = start(&mut ed, cfg(provider.clone()));
-    let hash0 = live_hash(&ed.model);
-    let ops0 = count(&ed.model, "op");
-    for (name, _) in &tools {
+        let calls: Vec<Script> = cases(&(spec.input)(), &mut rng, 12).into_iter().map(|a| tool(name, a)).collect();
+        let provider = ScriptedProvider::new(vec![calls, vec![Script::Text("ok".to_string())]]);
+        let mut ed = model_with_a_wall();
+        let mut s = start(&mut ed, cfg(provider.clone()));
+        let hash0 = live_hash(&ed.model);
+        let ops0 = count(&ed.model, "op");
         turn_of(&mut s, &mut ed, name, mode);
+        for (n, t) in s.tool_times() {
+            print_now(&time_line(&n, &t));
+            if times.get(&n).is_none_or(|o| o.longest < t.longest) {
+                times.insert(n, t);
+            }
+        }
         assert_eq!(
             live_hash(&ed.model),
             hash0,
             "{name}: the chat moved the live model"
         );
         assert_eq!(count(&ed.model, "op"), ops0, "{name}: a journal row");
+        assert!(!ed.can_undo(), "{name}: an undo step appeared");
+        let results = tool_results(&provider);
+        assert!(!results.is_empty(), "{name}: the model heard no tool result");
+        for (i, (text, is_error)) in results.iter().enumerate() {
+            check_outcome(name, i, text, *is_error, 8_000);
+        }
     }
-    print_times(mode, &s);
-    check_times(&s);
-    assert!(!ed.can_undo());
-    let results = tool_results(&provider);
-    assert!(!results.is_empty(), "the model heard no tool result");
-    for (i, (text, is_error)) in results.iter().enumerate() {
-        check_outcome("chat", i, text, *is_error, 8_000);
-    }
+    print_times(mode, &times);
+    check_times(&times);
 }
 
 #[test]

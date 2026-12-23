@@ -13,6 +13,7 @@
  "links.not_loaded": "δεν φορτώθηκε",
  "links.loading": "φόρτωση…",
  "links.loading_all": "Φόρτωση συνδέσμων",
+ "links.building": "δημιουργία στοιχείων…",
  "links.levels": "επίπεδα",
  "links.elements": "στοιχεία",
  "links.offset": "Απόσταση:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Έλεγχος συγκρούσεων…",
  "links.clash.count": "Συγκρούσεις",
  "links.clash.none": "Χωρίς συγκρούσεις",
+ "links.clash.scope": "Στοιχεία του συνδέσμου που ελέγχθηκαν: {n}, από όλα τα είδη του συνδέσμου",
+ "links.clash.limit": "Εμφανίζονται μόνο οι πρώτες {n} συγκρούσεις",
  "links.clash.pick": "Επιλέξτε στοιχείο μοντέλου",
  "links.clash.failed": "Ο έλεγχος συγκρούσεων απέτυχε",
  "links.err.no_module": "Η ενότητα .rvt δεν είναι εγκατεστημένη",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Δάπεδο",
  "links.kind.room": "Χώρος",
  "links.kind.mesh": "Στοιχείο",
- "links.kind.join": "Ένωση τοίχων"
+ "links.kind.join": "Ένωση τοίχων",
+ "links.kind.panel_system": "Σύστημα πάνελ",
+ "links.kind.shell_elem": "Κέλυφος",
+ "links.kind.struct_rest": "Μεταλλική κατασκευή"
 }

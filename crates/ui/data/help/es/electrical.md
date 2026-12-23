@@ -20,7 +20,8 @@ Los dispositivos eléctricos y las luminarias se colocan como componentes y tien
 
 ## tips
 - Tres polos toman la tensión compuesta de 400 V. El factor de potencia es mayor que 0 y como máximo 1, la temperatura va de -40 a 100 C.
-- Un cable enterrado se calcula según IEC 60364-5-52, método D2, y la temperatura es la del terreno. Para tres fases enterradas no hay valores comprobados: elija otro método de instalación o divida el circuito.
-- Una bandeja se calcula como bandeja cerrada (método C), lo que da las corrientes menores y más seguras.
+- Un cable enterrado se calcula en suelo seco a 0,7 m de profundidad, y la temperatura es la del terreno.
+- Una bandeja se calcula como bandeja cerrada, lo que da las corrientes menores y más seguras.
 - La carga de un dispositivo se puede fijar por conector; «Valor de la familia» devuelve el valor de la familia.
-- Los números que proceden de una sola fuente pública se muestran con baja confianza: compruébelos en la norma.
+- Las corrientes de los cables salen del modelo térmico propio del programa, redondeadas hacia abajo. Un ingeniero eléctrico debe confirmarlas; no son una justificación según IEC o DIN. Los valores propios se pueden escribir en Reglas del país, Valores de normas de pago, y entonces sustituyen al modelo. No incluye tubos dentro de aislamiento térmico, sol directo ni armónicos; en esos casos el cable admite menos.
+- Los circuitos generados se dimensionan para los circuitos que comparten su bandeja o tubo, o van muy próximos, por lo que sus secciones pueden ser mayores que las de un cable solo. Cada circuito se toma a la intensidad nominal de su interruptor y los vecinos a su intensidad de cálculo con el calor de su propia sección; los factores de agrupamiento guardados en el proyecto cuentan en su lugar los circuitos. Solo se ven los cables con trazado; para los demás indique "Circuitos en el grupo". Un ingeniero eléctrico debe confirmar el resultado.

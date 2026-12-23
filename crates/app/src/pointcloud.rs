@@ -1001,6 +1001,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                 app.ed.status = Some(msg);
                 add(e);
                 app.pointcloud.job = None;
+                crate::far_note::arrived(app);
                 ctx.request_repaint();
             }
             Poll::Failed(e) => {

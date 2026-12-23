@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Hindi ginamit ang patch: hindi ligtas na mailalapat ang isang edit sa source file. Muling isinulat ang file mula sa modelo.",
  "ifc_patch.reason.schema": "Hindi kayang isulat ng schema ng source file ang pagbabagong ito; mananatili ang elemento gaya ng sa source",
  "ifc_patch.reason.prop": "Hindi maipapahayag sa source file ang pag-edit ng property na ito; mananatili ang halaga gaya ng nasa source",
+ "ifc_patch.reason.mass": "Binasa ng naunang bersyon sa maling yunit ang mga timbang ng file na ito kaya hindi isinusulat: i-import muli ang file",
  "ifc_patch.reason.no_export": "Walang representasyon sa IFC ang bagong elementong ito",
  "ifc_patch.reason.link": "Nasa file ang elemento, pero hindi naisusulat ang link sa materyal o type nito; nakalista ito bilang hindi naisulat",
  "ifc_patch.drop": "Alisin",

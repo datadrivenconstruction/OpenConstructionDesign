@@ -38,5 +38,7 @@
  "cmd.arch.roof_join.short": "지붕 결합",
  "cmd.arch.roof_unjoin.short": "결합 해제",
  "cmd.arch.roof_taper.short": "단열",
- "cmd.arch.roof_extrusion.short": "압출로"
+ "cmd.arch.roof_extrusion.short": "압출로",
+ "cmd.view.section_flip.short": "뒤집기",
+ "cmd.view.section_face.short": "면에서"
 }

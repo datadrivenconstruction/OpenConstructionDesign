@@ -6,6 +6,7 @@
 use super::*;
 use ddc_geom::v2;
 use crate::modify_tools::tests::walls;
+use ddc_model::discipline::Role;
 use ddc_model::links::Body;
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
@@ -33,7 +34,7 @@ fn load_with(p: &Path, dir: Option<&Path>) -> load::LinkData {
         rehash: false,
     });
     let cancel = Arc::new(AtomicBool::new(false));
-    load::load(p, "ifc", None, c.as_ref(), &cancel, &mut |_, _| {}).unwrap()
+    load::load(p, "ifc", None, c.as_ref(), &cancel, &mut |_, _, _| {}).unwrap()
 }
 
 fn assert_same(a: &load::LinkData, b: &load::LinkData) {
@@ -41,7 +42,7 @@ fn assert_same(a: &load::LinkData, b: &load::LinkData) {
     assert_eq!(a.walls, b.walls);
     assert_eq!(a.elems.len(), b.elems.len());
     for (x, y) in a.elems.iter().zip(b.elems.iter()) {
-        assert_eq!((x.kind, x.id, &x.guid), (y.kind, y.id, &y.guid));
+        assert_eq!((x.kind, x.id, &x.guid, x.role), (y.kind, y.id, &y.guid, y.role));
         assert_eq!(x.body, y.body);
     }
     assert_eq!(a.source.shapes.len(), b.source.shapes.len());
@@ -250,6 +251,7 @@ fn cube(at: [f64; 3]) -> load::Elem {
         kind: "mesh",
         id: 0,
         guid: String::new(),
+        role: Role::Building,
         body: Body {
             pos,
             tri: vec![
@@ -305,6 +307,140 @@ fn source_instances_repeats_and_keeps_far_origins_exact() {
         .iter()
         .zip(&s.shapes)
         .all(|(a, b)| a.places == b.places && a.mesh.positions == b.mesh.positions));
+}
+
+/// Bodies of a linked model by their class: services, a chair and a wall.
+fn classes() -> load::LinkData {
+    let mut ed = Editor::new_in_memory().unwrap();
+    walls(&mut ed, &[((0.0, 0.0), (5.0, 0.0))]);
+    let b = cube([1.0, 3.0, 0.0]).body;
+    let pos: Vec<u8> = b.pos.iter().flatten().flat_map(|v| v.to_le_bytes()).collect();
+    let tri: Vec<u8> = b.tri.iter().flatten().flat_map(|v| v.to_le_bytes()).collect();
+    for class in ["Duct segment", "IfcValve", "Furniture", "Roof"] {
+        ed.model
+            .sql()
+            .execute(
+                "INSERT INTO mesh(level, category, name, positions, indices) VALUES (NULL,?1,'m',?2,?3)",
+                rusqlite::params![class, pos, tri],
+            )
+            .unwrap();
+    }
+    load::build(std::mem::replace(&mut ed.model, Model::open(":memory:").unwrap())).unwrap()
+}
+
+#[test]
+fn link_bodies_carry_their_role_and_never_share_a_shape_across_roles() {
+    use crate::view3d::focus::{CAT_EQUIPMENT, CAT_SMALL};
+    use ddc_render::renderer::with_cat;
+    let d = classes();
+    let roles: Vec<Role> = d.elems.iter().filter(|e| e.kind == "mesh").map(|e| e.role).collect();
+    assert_eq!(roles, [Role::Service, Role::Service, Role::Small, Role::Building]);
+    assert!(d.elems.iter().filter(|e| e.kind == "wall").all(|e| e.role == Role::Building));
+    // four equal bodies: the two services are one shape, the others stay apart
+    let bodies = |cat: u8| -> usize {
+        let of = |s: &&source::Shape| s.mesh.tag == with_cat(LINK_TAG, cat);
+        d.source.shapes.iter().filter(of).map(|s| s.places.len() * s.mesh.triangles.len()).sum()
+    };
+    let one = cube([0.0; 3]).body.tri.len();
+    assert_eq!((bodies(CAT_EQUIPMENT), bodies(CAT_SMALL)), (2 * one, one));
+    assert_eq!(bodies(0) + 3 * one, d.source.tris, "the rest is the building");
+    // the cache gives the roles back
+    let dir = tmp("roles");
+    let src = dir.join("src.ifc");
+    std::fs::write(&src, b"x").unwrap();
+    let key = cache::Key { hash: "cd".repeat(32), importer: 7 };
+    let m = Model::open(":memory:").unwrap();
+    cache::write(&dir.join("c"), &src, &key, &m, &d.elems, &d.walls, d.levels).unwrap();
+    let got = cache::read(&dir.join("c"), &key).expect("a hit");
+    let all = |v: &[load::Elem]| v.iter().map(|e| e.role).collect::<Vec<_>>();
+    assert_eq!(all(&got.elems), all(&d.elems));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Runs with their fittings and placed families of a linked project come with their role on every
+/// level, into the shapes on screen and back from the cache.
+#[test]
+fn runs_fittings_and_families_of_a_link_carry_their_role() {
+    use crate::view3d::focus::{CAT_EQUIPMENT, CAT_SMALL};
+    use ddc_render::renderer::with_cat;
+    let mut ed = Editor::new_in_memory().unwrap();
+    crate::mep3d::demo(&mut ed).unwrap();
+    let first = ed.level;
+    let up = ed.model.add_level("Scene T2", ed.elevation + 5.0).unwrap();
+    let mut placed = vec![];
+    for (name, role) in [("Table", Role::Small), ("Centrifugal Pump", Role::Service)] {
+        let fam = ed.model.load_library_family(name).unwrap();
+        let t = ed.model.comp_types(fam).unwrap()[0].0;
+        for (lv, z) in [(first, ed.elevation), (up, ed.elevation + 5.0)] {
+            let id = ed.model.add_component(&ddc_model::CompSpec::at(lv, t, 5.0, 4.0)).unwrap();
+            placed.push((id, role, z));
+        }
+    }
+    let bodies = ed.model.mep_bodies(None).unwrap();
+    let fitting = |b: &&ddc_model::MepBody| matches!(b.part, ddc_model::MepPart::Fitting(_));
+    let fittings: Vec<_> = bodies.iter().filter(fitting).cloned().collect();
+    assert!(!fittings.is_empty());
+    let runs: std::collections::BTreeSet<i64> = bodies.iter().map(|b| b.run).collect();
+    let d = load::build(std::mem::replace(&mut ed.model, Model::open(":memory:").unwrap())).unwrap();
+    let find = |kind: &str, id: i64| d.elems.iter().find(|e| e.kind == kind && e.id == id).unwrap_or_else(|| panic!("no {kind} {id}"));
+    for &id in &runs {
+        assert_eq!(find("mep_run", id).role, Role::Service, "run {id}");
+    }
+    // a fitting is a part of its run
+    for f in &fittings {
+        let p = f.mesh.positions[0];
+        assert!(find("mep_run", f.run).body.pos.contains(&[p.x, p.y, p.z]), "{:?} of run {}", f.part, f.run);
+    }
+    for &(id, role, z) in &placed {
+        let e = find("comp", id);
+        assert_eq!(e.role, role, "component {id}");
+        let low = e.body.pos.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+        assert!((low - z).abs() < 0.5, "component {id} stands at {low}, its level is at {z}");
+    }
+    assert!(d.elems.iter().filter(|e| e.kind == "wall").all(|e| e.role == Role::Building));
+    let drawn = |cat: u8| -> usize {
+        let of = |s: &&source::Shape| s.mesh.tag == with_cat(LINK_TAG, cat);
+        d.source.shapes.iter().filter(of).map(|s| s.places.len() * s.mesh.triangles.len()).sum()
+    };
+    let tris = |r: Role| d.elems.iter().filter(|e| e.role == r).map(|e| e.body.tri.len()).sum::<usize>();
+    assert_eq!((drawn(CAT_EQUIPMENT), drawn(CAT_SMALL)), (tris(Role::Service), tris(Role::Small)));
+    let dir = tmp("runs");
+    let src = dir.join("src.ifc");
+    std::fs::write(&src, b"x").unwrap();
+    let key = cache::Key { hash: "ef".repeat(32), importer: 7 };
+    let m = Model::open(":memory:").unwrap();
+    cache::write(&dir.join("c"), &src, &key, &m, &d.elems, &d.walls, d.levels).unwrap();
+    let got = cache::read(&dir.join("c"), &key).expect("a hit");
+    let all = |v: &[load::Elem]| v.iter().map(|e| (e.kind, e.id, e.role)).collect::<Vec<_>>();
+    assert_eq!(all(&got.elems), all(&d.elems));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn services_of_a_linked_model_are_in_the_legend_of_the_services_view() {
+    use crate::view3d::focus;
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    let mut st = std::mem::take(&mut a.links);
+    apply(&mut st, &mut a, Act::Add("missing/site.ifc".into()));
+    sync(&mut st, &mut a, &ctx);
+    let id = st.list[0].id;
+    st.jobs.clear();
+    st.queue.clear();
+    st.loaded.insert(id, Loaded::new(classes()));
+    st.rev3d += 1;
+    sync(&mut st, &mut a, &ctx);
+    a.links = st;
+    a.scene = attach(&a.links, &a.ed, ddc_render::Scene::new(vec![]));
+    focus::enter(&mut a.view, focus::services());
+    focus::refresh(&mut a);
+    let legend = &a.view.nav.focus_info.legend;
+    assert_eq!(legend.len(), 1, "{legend:?}");
+    assert_eq!(legend[0].1, a.sh.cat.t("v3d.focus.imported"));
+    // solid in the focus, the linked building a ghost
+    let t = a.view.nav.coverage_table();
+    let drawn = |g: &ddc_render::Instanced| t[((g.proto.tag >> 24) & 15) as usize];
+    assert!(a.scene.instanced.iter().any(|g| g.proto.tag != LINK_TAG && drawn(g) == 1.0));
 }
 
 #[test]
@@ -507,4 +643,333 @@ fn the_link_cache_keeps_the_location_line_and_the_arc() {
     assert_eq!(got.walls, d.walls);
     assert!(got.walls[0].mid != 0.0, "{:?}", got.walls[0]);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The model of an editor, to be loaded as a link.
+fn take(ed: &mut Editor) -> Model {
+    std::mem::replace(&mut ed.model, Model::open(":memory:").unwrap())
+}
+
+/// Kinds with a 3D body that are no element family, each with its element.
+fn beside_the_families() -> Editor {
+    use crate::roof_edge_tools::{exec, tests::with_roof, Cmd, Params};
+    use ddc_geom::host::{Axes, Host};
+    use ddc_geom::{nurbs, panelize};
+    let (mut ed, _, _) = with_roof();
+    assert!(exec(&mut ed, Cmd::Soffit, &Params::default()));
+    let level = ed.level;
+    let mut ctrl = vec![];
+    for i in 0..4 {
+        for j in 0..4 {
+            let (a, b) = (i as f64 / 3.0, j as f64 / 3.0);
+            ctrl.push(ddc_geom::v3(50.0 + 6.0 * a, 6.0 * b, 3.0 - (a - 0.5).powi(2) - (b - 0.5).powi(2)));
+        }
+    }
+    let k = nurbs::clamped_knots(4, 3);
+    let surface = nurbs::Surface::new(3, 3, k.clone(), k, 4, 4, ctrl, vec![1.0; 16]).unwrap();
+    let m = &mut ed.model;
+    let host = m
+        .add_freeform(&ddc_model::FreeformSpec {
+            level,
+            name: "Canopy".into(),
+            material: "Glulam".into(),
+            surface: surface.clone(),
+            thickness: 0.0,
+            side: ddc_model::ShellSide::Normal,
+            trim: nurbs::Trim::default(),
+            origin: "points".into(),
+        })
+        .unwrap();
+    m.add_panel_system(&ddc_model::PanelSystemSpec {
+        host,
+        name: "Glazing".into(),
+        material: "Glass".into(),
+        layout: ddc_model::PanelLayout {
+            cols: panelize::Spacing::Equal(4),
+            rows: panelize::Rows::Spacing(panelize::Spacing::Equal(4)),
+            pattern: panelize::Pattern::Quad,
+            limits: panelize::PanelLimits::default(),
+            planarize: 0,
+        },
+        mullion: [0.06, 0.15],
+        glass: 0.024,
+    })
+    .unwrap();
+    m.add_shell_elem(&ddc_model::ShellElemSpec {
+        level,
+        kind: ddc_model::ShellKind::Roof,
+        name: "Shell".into(),
+        host: None,
+        orphan: false,
+        surface,
+        trim: nurbs::Trim::default(),
+        side: ddc_model::ShellSide::Normal,
+        layers: vec![ddc_model::ShellLayer { name: "c".into(), material: "Concrete".into(), thickness: 0.12 }],
+        openings: vec![],
+    })
+    .unwrap();
+    let pipe = ddc_geom::member::Shape::Pipe { d: 0.0889, t: 0.005 };
+    let member_type = m.add_member_type("CHS 88.9x5", &pipe, "S355").unwrap();
+    m.add_gridshell(&ddc_model::GridShellSpec {
+        level,
+        kind: ddc_model::GridKind::Gridshell,
+        host: Host::Sphere { ax: Axes::world(), r: 15.0, lon0: 0.0, lon1: std::f64::consts::TAU, lat0: 0.1, lat1: 1.1 },
+        pattern: ddc_model::GridPattern::QuadBraced,
+        nu: 16,
+        nv: 4,
+        supports: ddc_model::GridSupports::Base,
+        member_type,
+        edge_type: None,
+        node_d: 0.0,
+    })
+    .unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
+/// Every element kind of a project arrives when the project is linked, once and under its own
+/// name, and the host side of the clash check has the same kinds. A new element family or 3D body
+/// provider without a way into a link, or without a fixture here, fails.
+#[test]
+fn every_element_kind_arrives_from_a_link() {
+    use crate::edit3d::scene3d;
+    use std::collections::BTreeSet;
+    let apart = |table: &str| bodies::NO_BODY.iter().any(|n| n.1 == table);
+    let mut drew: BTreeSet<&'static str> = BTreeSet::new();
+    let mut check = |ed: &mut Editor, want: &[(&'static str, Option<i64>)]| {
+        scene3d::connect();
+        let mut own: BTreeSet<&'static str> = BTreeSet::new();
+        scene3d::each(|p| {
+            if p.pick_only() || bodies::NO_BODY.iter().any(|n| n.0 == p.key()) {
+                return;
+            }
+            for q in p.parts(ed, ed.level).iter().filter(|q| !q.is_empty()) {
+                drew.insert(p.key());
+                own.insert(bodies::kind_of(q.target.cat).unwrap_or_else(|| panic!("{} draws a kind without a name", p.key())));
+            }
+        });
+        let (items, _) = clash::host_bodies_in(ed, None).unwrap();
+        let host: BTreeSet<&str> = items.iter().map(|i| load::host_key(i.0).0).collect();
+        let d = load::build(take(ed)).unwrap();
+        for &(kind, id) in want {
+            let hit: Vec<_> = d.elems.iter().filter(|e| e.kind == kind && id.is_none_or(|i| e.id == i)).collect();
+            assert!(!hit.is_empty(), "{kind} does not arrive from a link");
+            assert!(id.is_none() || hit.len() == 1, "{kind} arrives {} times", hit.len());
+            assert!(hit.iter().all(|e| !e.body.tri.is_empty()), "{kind} arrives without a body");
+        }
+        let link: BTreeSet<&str> = d.elems.iter().map(|e| e.kind).collect();
+        assert!(own.is_subset(&link), "drawn {own:?}, linked {link:?}");
+        assert!(!link.iter().any(|k| apart(k)), "{link:?}");
+        let checked: BTreeSet<&str> = link.into_iter().filter(|k| bodies::clashes(k)).collect();
+        assert_eq!(host, checked, "both sides of the clash check have the same kinds");
+    };
+    for f in crate::elem::FAMILIES {
+        if matches!(f.body3d, crate::elem::Cap::Yes(())) && !apart(f.table) {
+            let mut c = crate::elem::matrix::ctx(f.table);
+            check(&mut c.ed, &[(f.table, Some(c.id))]);
+        }
+    }
+    let rest = ["freeform", "panel_system", "shell_elem", "roof_edge", "struct_rest"];
+    check(&mut beside_the_families(), &rest.map(|k| (k, None)));
+    // probes of other tests aside
+    scene3d::each(|p| {
+        let skip = p.pick_only() || p.key().starts_with("test_") || bodies::NO_BODY.iter().any(|n| n.0 == p.key());
+        assert!(skip || drew.contains(p.key()), "3D provider {} has no element in this test", p.key());
+    });
+}
+
+/// What the app installs at start is in the list a link load connects by itself.
+#[test]
+fn every_installed_3d_provider_is_in_the_connect_list() {
+    use crate::edit3d::scene3d;
+    let _app = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let connected = scene3d::connected();
+    scene3d::each(|p| {
+        let skip = p.key().starts_with("test_") || bodies::NO_BODY.iter().any(|n| n.0 == p.key());
+        assert!(skip || connected.contains(&p.key()), "3D provider {} is not in scene3d::connect", p.key());
+    });
+}
+
+/// Bodies the scene draws on every level, or both as a body and from its table, come once.
+#[test]
+fn a_linked_body_is_not_doubled() {
+    for table in ["solid", "mesh", "mass"] {
+        let mut c = crate::elem::matrix::ctx(table);
+        assert!(c.ed.levels().len() > 1);
+        let d = load::build(take(&mut c.ed)).unwrap();
+        let e = d.elems.iter().find(|e| e.kind == table && e.id == c.id).unwrap();
+        let tris = |e: &load::Elem| -> Vec<[[i64; 3]; 3]> {
+            let at = |i: u32| e.body.pos[i as usize].map(|v| (v * 1e4).round() as i64);
+            let mut all: Vec<_> = e.body.tri.iter().map(|t| t.map(at)).collect();
+            all.iter_mut().for_each(|t| t.sort());
+            all.sort();
+            all
+        };
+        let own = tris(e);
+        let mut once = own.clone();
+        once.dedup();
+        assert_eq!(once.len(), own.len(), "{table} has triangles twice");
+        // nor again among the bodies without a name
+        let other = d.elems.iter().filter(|e| e.kind == "join").flat_map(tris);
+        assert_eq!(other.filter(|t| own.binary_search(t).is_ok()).count(), 0, "{table} is also in a filler");
+    }
+}
+
+/// A linked stair through a wall of the project is a clash, and the list says which kinds of the
+/// link its clashes come from.
+#[test]
+fn a_linked_stair_clashes_and_the_list_names_its_kind() {
+    let mut c = crate::elem::matrix::ctx("stair");
+    let d = load::build(take(&mut c.ed)).unwrap();
+    let stair = d.elems.iter().find(|e| e.kind == "stair").expect("the stair of the link");
+    let end = |k: usize, f: fn(f64, f64) -> f64, from: f64| stair.body.pos.iter().map(|p| p[k]).fold(from, f);
+    let lo = [0, 1].map(|k| end(k, f64::min, f64::INFINITY));
+    let hi = [0, 1].map(|k| end(k, f64::max, f64::NEG_INFINITY));
+    let mid = [0, 1].map(|k| (lo[k] + hi[k]) / 2.0);
+    let mut ed = Editor::new_in_memory().unwrap();
+    walls(&mut ed, &[((lo[0] - 1.0, mid[1]), (hi[0] + 1.0, mid[1])), ((mid[0], lo[1] - 1.0), (mid[0], hi[1] + 1.0))]);
+    let (items, host) = clash::host_bodies_in(&mut ed, None).unwrap();
+    let found = clash::run(&items, &host, &d.elems, &Transform::default());
+    assert!(found.rows.iter().any(|r| r.kind == "stair" && r.id == stair.id));
+    let a = EditorApp::new(ed, None, "test".into());
+    let t = |k: &str| a.sh.cat.t(k);
+    let text = by_kind(&found, &t);
+    let n = found.rows.iter().filter(|r| r.kind == "stair").count();
+    assert!(text.contains(&format!("{} {n}", t("elem.stair.one"))), "{text}");
+    // a cut list keeps the counts of every pair
+    let cut = clash::check(&items, &host, &d.elems, &Transform::default(), 1, None).unwrap();
+    assert_eq!(cut.rows, found.rows[..1]);
+    assert!(found.total() > 1);
+    assert_eq!(cut.kinds, found.kinds);
+    let stop = crate::jobs::Progress::new();
+    stop.cancel();
+    let r = clash::check(&items, &host, &d.elems, &Transform::default(), 1, Some(&stop));
+    assert_eq!(r, Err(crate::jobs::CANCELLED.to_string()));
+    // no kind shows its code name
+    let kinds = crate::elem::FAMILIES.iter().map(|f| f.table);
+    for k in kinds.chain(["join", "freeform", "panel_system", "shell_elem", "roof_edge", "struct_rest"]) {
+        let key = bodies::label_key(k);
+        assert_ne!(t(&key), key, "{k}");
+    }
+}
+
+/// Building the bodies of a link counts its levels and stops when it is cancelled.
+#[test]
+fn building_a_link_counts_levels_and_stops() {
+    let dir = tmp("steps");
+    let src = dir.join("a.ifc");
+    ifc_source(&src, &[((0.0, 0.0), (5.0, 0.0))]);
+    let cancel = Arc::new(AtomicBool::new(false));
+    let mut seen = vec![];
+    let d = load::load(&src, "ifc", None, None, &cancel, &mut |p, d, n| seen.push((p, d, n))).unwrap();
+    let n = d.levels as u64 + bodies::PARTS;
+    let want: Vec<_> = (0..n).map(|i| (load::Phase::Bodies, i, n)).collect();
+    assert!(seen.ends_with(&want), "{seen:?}");
+    let relaxed = std::sync::atomic::Ordering::Relaxed;
+    let cached = load::CacheUse { dir: dir.join("c"), rehash: false };
+    for at in 0..n {
+        cancel.store(false, relaxed);
+        let (stop, mut last) = (cancel.clone(), None);
+        let r = load::load(&src, "ifc", None, Some(&cached), &cancel, &mut |p, d, _| {
+            if p == load::Phase::Bodies {
+                last = Some(d);
+                stop.store(d == at, relaxed);
+            }
+        });
+        assert!(r.is_err(), "step {at}");
+        assert_eq!(last, Some(at), "nothing is built after the cancel");
+        let key = cache::Key { hash: cache::content_hash(&cached.dir, &src, false).unwrap(), importer: cache::importer("ifc", None) };
+        assert!(cache::read(&cached.dir, &key).is_none(), "a cancelled load left a cache at step {at}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Lowest point of a body over a plan point.
+fn underside(b: &Body, x: f64, y: f64) -> f64 {
+    let mut low = f64::INFINITY;
+    for t in &b.tri {
+        let [p, q, r] = t.map(|i| b.pos[i as usize]);
+        let area = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]);
+        if area.abs() < 1e-9 {
+            continue;
+        }
+        let u = ((x - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (y - p[1])) / area;
+        let v = ((q[0] - p[0]) * (y - p[1]) - (x - p[0]) * (q[1] - p[1])) / area;
+        if u >= -1e-9 && v >= -1e-9 && u + v <= 1.0 + 1e-9 {
+            low = low.min(p[2] + u * (q[2] - p[2]) + v * (r[2] - p[2]));
+        }
+    }
+    low
+}
+
+fn low(b: &Body, k: usize) -> f64 {
+    b.pos.iter().map(|p| p[k]).fold(f64::INFINITY, f64::min)
+}
+
+fn high(b: &Body, k: usize) -> f64 {
+    b.pos.iter().map(|p| p[k]).fold(f64::NEG_INFINITY, f64::max)
+}
+
+/// A linked column and stair standing on a slab of the project are no clash; sunk into it they are.
+#[test]
+fn a_linked_column_and_stair_on_a_slab_clash_only_when_sunk() {
+    for kind in ["col", "stair"] {
+        let mut c = crate::elem::matrix::ctx(kind);
+        let d = load::build(take(&mut c.ed)).unwrap();
+        let e = d.elems.iter().find(|e| e.kind == kind && e.id == c.id).unwrap();
+        let (x, y) = ((low(&e.body, 0) - 1.0, high(&e.body, 0) + 1.0), (low(&e.body, 1) - 1.0, high(&e.body, 1) + 1.0));
+        for (sunk, want) in [(0.0, false), (0.15, true)] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+            let slab_type = ed.model.add_slab_type("Joint", &[layer]).unwrap();
+            ed.model
+                .add_slab(&ddc_model::SlabSpec {
+                    level: ed.level,
+                    slab_type,
+                    offset: low(&e.body, 2) + sunk,
+                    outer: vec![(x.0, y.0), (x.1, y.0), (x.1, y.1), (x.0, y.1)],
+                    holes: vec![],
+                })
+                .unwrap();
+            let (items, host) = clash::host_bodies_in(&mut ed, None).unwrap();
+            assert!(!host.is_empty());
+            let found = clash::run(&items, &host, &d.elems, &Transform::default());
+            let hit = found.rows.iter().any(|r| r.kind == kind && r.id == e.id);
+            assert_eq!(hit, want, "{kind} {sunk} m into the slab");
+        }
+    }
+}
+
+/// A wall of the project ending 2 mm under the slope of a linked roof is no clash, though their
+/// boxes overlap; a wall running into the roof is.
+#[test]
+fn a_linked_roof_on_a_wall_clashes_only_when_the_wall_runs_into_it() {
+    let (mut ed, _, roof) = crate::roof_edge_tools::tests::with_roof();
+    let d = load::build(take(&mut ed)).unwrap();
+    let e = d.elems.iter().find(|e| e.kind == "roof" && e.id == roof).unwrap();
+    let wall = |height: f64| {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let wall_type = ed.current_type().unwrap().id;
+        let spec = ddc_model::WallSpec {
+            a: (3.0, 0.3),
+            b: (7.0, 0.3),
+            level: ed.level,
+            base_offset: 0.0,
+            height,
+            wall_type,
+            offset0: None,
+        };
+        ed.model.add_wall(&spec).unwrap();
+        clash::host_bodies_in(&mut ed, None).unwrap()
+    };
+    // the roof falls towards y = 0: its underside is lowest over the outer face of the wall
+    let (_, one) = wall(1.0);
+    let top = underside(&e.body, 5.1, low(&one[0], 1)) - low(&one[0], 2);
+    assert!(top.is_finite() && top > 1.0, "{top}");
+    for (height, want) in [(top - 0.002, false), (top + 0.1, true)] {
+        let (items, host) = wall(height);
+        assert!(high(&host[0], 2) > low(&e.body, 2), "the boxes overlap");
+        let found = clash::run(&items, &host, &d.elems, &Transform::default());
+        assert_eq!(found.kinds.contains_key("roof"), want, "a wall {height} m high");
+    }
 }

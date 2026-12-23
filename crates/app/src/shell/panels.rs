@@ -6,6 +6,7 @@ use super::*;
 
 use super::prop_multi;
 use crate::opening_tool::Kind;
+use super::dock_place::{self, Spot, Which};
 use super::{prop_head, prop_rows};
 use super::tree_ux::{self, Target};
 use crate::ai::ui::modes::{self as ai_modes, AiMode};
@@ -242,6 +243,16 @@ impl EditorApp {
             super::dock_ui::BROWSER_MIN_W,
             ctx.screen_rect().width(),
         );
+        let mut place = self.place(Which::Browser);
+        // opened from the rail of a narrow window: a window over the canvas
+        let over = std::mem::take(&mut self.chrome.dock.browser_over);
+        if over {
+            place.spot = Spot::Float;
+        }
+        let float = place.spot == Spot::Float;
+        let bwidth = self.prefs.browser_width.min(max_w);
+        let title = self.sh.cat.t("browser.title");
+        let mut moved: Option<dock_place::Moved> = None;
         let s = &mut self.sh;
         let th = &s.theme;
         let mut go3d = None;
@@ -277,31 +288,30 @@ impl EditorApp {
                     .find(|k| i.consume_key(egui::Modifiers::NONE, *k))
             })
         };
-        let panel = egui::SidePanel::left("ddc-browser")
-            .resizable(true)
-            .min_width(super::dock_ui::BROWSER_MIN_W)
-            .max_width(max_w)
-            .default_width(self.prefs.browser_width.min(max_w))
-            .frame(
-                egui::Frame::new()
-                    .fill(th.c("bg.panel"))
-                    .inner_margin(egui::Margin::symmetric(8, 10)),
-            )
-            .show(ctx, |ui| {
+        let frame = egui::Frame::new()
+            .fill(th.c("bg.panel"))
+            .inner_margin(egui::Margin::symmetric(8, 10));
+        let body = |ui: &mut egui::Ui| {
                 super::pane_focus::anchor(ui, super::pane_focus::Pane::Browser);
                 ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.browser");
                 let hit = super::panel_fold::head_hit(ui, "browser", super::dock_ui::PANEL_HEAD_H);
                 super::dock_ui::head(ui, |ui| {
                     ui.add_space(4.0);
-                    ui.label(
-                        th.rich(Role::PanelHeader, &s.cat.t("browser.title")),
-                    );
+                    if !float {
+                        ui.label(
+                            th.rich(Role::PanelHeader, &s.cat.t("browser.title")),
+                        );
+                    }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        fold = super::panel_fold::chevron(ui, th, &s.cat, &fold_keys, "browser", None);
+                        // a floating panel closes by its window's cross
+                        if !float {
+                            fold = super::panel_fold::chevron(ui, th, &s.cat, &fold_keys, "browser", None);
+                        }
                         ddc_ui::widgets::help_button(ui, "panel.browser", &format!("{}  ·  F1", s.cat.t("help.panel_btn")));
+                        moved = dock_place::grip(ui, th, &s.cat, &mut s.icons, place.spot);
                     });
                 });
-                fold |= hit.double_clicked();
+                fold |= hit.double_clicked() && !float;
                 browser::search(ui, &s.cat);
                 ui.add_space(6.0);
                 egui::ScrollArea::vertical()
@@ -556,14 +566,40 @@ impl EditorApp {
                             clear_query = tree_ux::empty_search(ui);
                         }
                     });
-            });
+        };
+        let rect = if float {
+            let mut open = true;
+            let r = dock_place::dock_float(ctx, Which::Browser, &title, bwidth, &mut open, body);
+            fold |= !open;
+            r
+        } else {
+            let bounds = (bwidth, super::dock_ui::BROWSER_MIN_W, max_w);
+            Some(dock_place::dock_panel(ctx, Which::Browser, place, bounds, frame, body))
+        };
         let held = ctx.input(|i| i.pointer.any_down());
-        let width = panel.response.rect.width();
-        if let Some(w) = self.chrome.dock.browser_drag.update(width, held) {
-            self.prefs.browser_width = w;
-            self.prefs.save();
+        self.note_float(Which::Browser, rect.filter(|_| float));
+        match (place.spot, rect) {
+            (Spot::Left | Spot::Right, Some(r)) => {
+                if let Some(w) = self.chrome.dock.browser_drag.update(r.width(), held) {
+                    self.prefs.browser_width = w;
+                    self.prefs.browser_own = true;
+                    self.prefs.save();
+                }
+            }
+            (Spot::Bottom, Some(r)) => {
+                if let Some(h) = self.chrome.dock.browser_h.update(r.height(), held) {
+                    self.prefs.browser_place = dock_place::Where { height: h, ..place }.text();
+                    self.prefs.save();
+                }
+            }
+            _ => {}
         }
-        if fold {
+        if let Some(m) = moved {
+            self.move_panel(Which::Browser, m);
+        }
+        if fold && over {
+            self.chrome.dock.peek_browser = false;
+        } else if fold {
             self.fold_browser();
         }
         if clear_query {
@@ -800,25 +836,39 @@ impl EditorApp {
             section_box: self.view.section_box.is_some(),
         };
         let mut view_act = None;
+        let spot = self.place(Which::Props).spot;
+        let float = spot == Spot::Float;
+        let mut moved: Option<dock_place::Moved> = None;
         let (ed, edit) = (&mut self.ed, &mut self.edit);
         let (th, c) = (&self.sh.theme, &self.sh.cat);
+        let icons = &mut self.sh.icons;
         let mut export = false;
         let mut fold = false;
         let mut erp = false;
         let hit = super::panel_fold::head_hit(ui, "props", super::dock_ui::PANEL_HEAD_H);
         super::dock_ui::head(ui, |ui| {
-            ui.label(
-                th.rich(Role::PanelHeader, &c.t("props.title")),
-            );
+            if !float {
+                ui.label(
+                    th.rich(Role::PanelHeader, &c.t("props.title")),
+                );
+            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                fold = super::panel_fold::chevron(ui, th, c, &fold_keys, "props", None);
+                // a floating panel closes by its window's cross
+                if !float {
+                    fold = super::panel_fold::chevron(ui, th, c, &fold_keys, "props", None);
+                }
                 ddc_ui::widgets::help_button(ui, "panel.properties", &format!("{}  ·  F1", c.t("help.panel_btn")));
+                moved = dock_place::grip(ui, th, c, icons, spot);
                 let (label, tip) = (c.t("erp_panel.tab"), c.t("erp_panel.tab_tip"));
                 let b = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&tip, &erp_keys);
                 erp = b.show(ui, th).clicked();
             });
         });
-        fold |= hit.double_clicked();
+        fold |= hit.double_clicked() && !float;
+        if let Some(m) = moved {
+            self.move_panel(Which::Props, m);
+            return;
+        }
         if fold {
             self.fold_props();
             return;
@@ -1190,7 +1240,7 @@ impl EditorApp {
     pub(super) fn panel_title(&mut self, ctx: &egui::Context, fire: &mut Vec<String>) {
         egui::TopBottomPanel::top("ddc.title")
             .frame(Self::bar(self.sh.theme.c("bg.app"), 10))
-            .exact_height(40.0)
+            .exact_height(self.row_h(ctx, 40.0))
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| self.title_bar(ui, fire));
             });
@@ -1261,7 +1311,7 @@ impl EditorApp {
         strips: bool,
         fire: &mut Vec<String>,
     ) {
-        let Some(h) = self.bar_height(ctx, "ddc.context.fold", on, OPTIONS_H) else {
+        let Some(h) = self.bar_height(ctx, "ddc.context.fold", on, self.row_h(ctx, OPTIONS_H)) else {
             if strips && panel_fold::strip(ctx, self, "options") {
                 panel_fold::toggle(self, "options");
             }
@@ -1317,6 +1367,12 @@ impl EditorApp {
         }
     }
 
+    /// Height of a title or option row: `full`, lower on a narrow window in the default layout.
+    fn row_h(&self, ctx: &egui::Context, full: f32) -> f32 {
+        let low = fold::shown(&self.prefs, false, ctx.screen_rect().width()).low_rows;
+        if low { fold::COMPACT_ROW_H } else { full }
+    }
+
     /// Height of a bar folding or unfolding to `on`; `None` once it is folded.
     fn bar_height(&self, ctx: &egui::Context, id: &str, on: bool, full: f32) -> Option<f32> {
         let calm = fold::calm(&self.sh.theme, ctx);
@@ -1335,6 +1391,7 @@ impl EditorApp {
         shown: fold::Shown,
         fire: &mut Vec<String>,
     ) {
+        self.chrome.dock.floats = [None, None];
         let mut docks = ws.docks.clone();
         docks.sort_by_key(|d| d.order);
         // only a parameter row drawn in this pass may take Ctrl+L: a hidden panel leaves none
@@ -1349,8 +1406,14 @@ impl EditorApp {
                 PanelId::CommandSurface if ws.surface == Surface::Toolbar && !rail => {
                     self.panel_toolbar(ctx, d.size, fire)
                 }
-                PanelId::Browser => self.dock_browser(ctx, rail),
-                PanelId::Inspector => self.dock_props(ctx, t, rail || shown.props_auto),
+                PanelId::Browser => {
+                    self.chrome.dock.browser_compact = shown.browser_compact;
+                    self.dock_browser(ctx, rail || shown.browser_compact);
+                }
+                PanelId::Inspector => {
+                    self.chrome.dock.set_props_compact(ctx, shown.props_compact);
+                    self.dock_props(ctx, t, rail || shown.props_auto);
+                }
                 _ => {}
             }
         }
@@ -1633,6 +1696,7 @@ impl EditorApp {
         // snap switch and family profile reach both views even without the status bar
         super::status_bar::sync(self);
         // the 3D view extends the base scene and hands the result to the GPU and selection index itself
+        crate::nav_scheme::sync_prefs(&mut self.prefs);
         if self.ed.rooms3d_pref != self.prefs.rooms_3d {
             self.ed.rooms3d_pref = self.prefs.rooms_3d;
             self.ed.revision += 1;
@@ -2011,24 +2075,30 @@ impl EditorApp {
             .docks
             .iter()
             .any(|d| d.panel == PanelId::Inspector && d.side != workspace::Side::Hidden);
-        if inspector_hidden && (self.erp_page.shown || !self.ed.selection.is_empty()) {
-            let w = self.prefs.props_width.min(area.width() * 0.4);
-            ddc_ui::z::window(ctx, PanelId::Inspector.egui_id().into());
-            egui::Window::new(crate::tr("type_dialog.panels.properties", &[]))
-                .id(PanelId::Inspector.egui_id().into())
-                .fade_in(false)
-                .title_bar(false)
-                .resizable(false)
-                .fixed_size(egui::vec2(w, (area.height() - 120.0).max(160.0)))
-                .pivot(egui::Align2::RIGHT_TOP)
-                .default_pos(area.right_top() + egui::vec2(-12.0, 12.0))
-                .constrain_to(area)
-                .frame(frame.inner_margin(egui::Margin::symmetric(12, 10)))
+        // no dock for Properties in this layout: a window the person can move, resize and close,
+        // opened beside the selection
+        let want = inspector_hidden && (self.erp_page.shown || !self.ed.selection.is_empty());
+        let closed = self.chrome.dock.focus_closed.as_ref().is_some_and(|c| *c == self.ed.selection);
+        if !want {
+            self.chrome.dock.focus_closed = None;
+        } else if !closed {
+            let title = crate::tr("type_dialog.panels.properties", &[]);
+            let tool = ui_kit::DialogSize::Tool.size();
+            let mut open = true;
+            let r = ui_kit::Dialog::new(dock_place::FOCUS_KEY, &title, ui_kit::DialogSize::Tool)
+                .open(&mut open)
+                .esc_closes(false)
+                .size(egui::vec2(self.prefs.props_width.max(tool.x * 0.5), tool.y))
+                .min_size(egui::vec2(ui_kit::PROPS_MIN_W, dock_place::BOTTOM_MIN_H))
                 .show(ctx, |ui| {
                     ui_kit::with_hint_strip(ui, |ui| {
                         egui::ScrollArea::vertical().show(ui, |ui| self.props_or_erp(ui, t));
                     });
                 });
+            self.note_float(Which::Props, r.map(|r| r.response.rect));
+            if !open {
+                self.chrome.dock.focus_closed = Some(self.ed.selection.clone());
+            }
         }
         if ws.surface == Surface::Radial {
             let th = &self.sh.theme;

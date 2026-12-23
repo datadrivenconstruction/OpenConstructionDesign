@@ -158,9 +158,13 @@ mod components;
 pub mod content_pack;
 mod constraints;
 mod curtain;
+pub mod cut_join;
+pub mod section_steps;
+pub mod view_parts;
 mod cuts;
 mod datum;
 mod datum_view;
+pub mod discipline;
 pub mod drawq;
 mod datum_xf;
 mod drawing;
@@ -174,6 +178,9 @@ pub mod family_coverage;
 pub mod family_range;
 pub mod family_fidelity;
 mod family_params;
+mod family_names;
+#[cfg(test)]
+mod family_names_tests;
 mod family_edit;
 mod fastload;
 mod file;
@@ -311,10 +318,13 @@ pub use nest_swap::NestPart;
 pub mod type_library;
 #[cfg(test)]
 mod type_library_tests;
+#[cfg(test)]
+mod stop_commit_tests;
 mod types;
 pub mod elem_api;
 mod underlay_store;
 mod view_gfx;
+mod view_hand;
 mod view_render;
 mod views;
 mod views_axes;
@@ -426,7 +436,7 @@ pub use wall_types::{
 };
 
 pub use markup::{Markup, MarkupKind, MarkupQuery, MarkupRequest, MarkupRow, MarkupSpace};
-pub use topic_clip::{clip_box, ClipBox, ClipPlane};
+pub use topic_clip::{clip_box, turned_box, ClipBox, ClipPlane, TurnedBox};
 pub use topics::{
     due_day as topic_due_day, normalize_due as topic_normalize_due, now_secs, today_day as topic_today,
     Orbit, Topic, TopicBcf, TopicComment, TopicDoc, TopicDocFile, TopicEdit, TopicElem,
@@ -466,11 +476,11 @@ pub use measure::{
     Reason as MeasureReason, Value as MeasureValue,
 };
 pub use annot::{
-    next_mark, tag_size, Annot, AnnotLoss, DimGeom, DimKind, DimRef, DimSpec, Tag, TagCat, TagHost,
+    next_mark, tag_size, Annot, AnnotLoss, DimGeom, DimKind, DimRef, DimSpec, Tag, TagAlign, TagCat, TagOrient, TagHost,
     TagSpec, TagText,
 };
 pub use annot_text::{
-    dash_segments, stroke_hit, strokes_bbox, Anno, AnnoCtx, AnnoShape, AnnoStroke, AnnoView,
+    dash_segments, feet_inches, level_in_feet, stroke_hit, strokes_bbox, Anno, AnnoCtx, AnnoShape, AnnoStroke, AnnoView,
     AnnoXf, DetailDef, DetailFit, DetailStroke, DraftingDef, Leader, LeaderHead, LegendDef,
     LegendPlace, LegendRow, LegendSwatch, LineStyle, RegionFill, SpotKind, SpotValue, TextAlign,
     TextNote, TextStyle,
@@ -590,7 +600,7 @@ pub use mep::replace_mep_run;
 pub use mep::{
     insert_mep_run, is_mep, parse_points, points_text, ClashFix, ClashHit, ClashInput, ClashItem,
     ClashMerge, ClashParams, ClashSide, ClashStatus, ElKey, Fitting, MepClash, MepNetwork, MepNode,
-    MepPlanPrim, MepQty, MepSystem, RunSpec, SizeRow, WorldPort, CLASH_CATS,
+    MepPlanPrim, MepQty, MepSystem, RunSpec, SizeRow, WorldPort, CLASH_CATS, CLASH_CORE, clash_by_box, clash_cat_of,
 };
 pub use mep::{clash_model_key, BulkMode, BulkReport, ClashGroup, ClashGroupKey, GroupSide, GIVE_WAY, SLEEVE_STEP};
 pub use mep::{end_heading, with_end_heading, with_length as with_run_length};
@@ -602,8 +612,8 @@ pub use mep::{
     routed_points, DeviceSpec, MepDeviceRow, MepHit, MepIssue, MepRunFlow, MepSnapSet,
     MepSystemCheck, Placed as MepPlaced, PortLink, RouteEnd, RouteSpec,
 };
-pub use mep::{CableInput, CableRules, Conductor, RuleFinding, Standard};
-pub use mep::{auto_size, one_source, preview_rules, CableSized, Feeder, SingleLine};
+pub use mep::{as_routed, CableInput, CableRules, Conductor, RuleFinding, Standard};
+pub use mep::{auto_size, current_source, grouped_by_count, preview_rules, size_for_breaker, CurrentSource, CABLE_MODEL_NOTE, CableSized, Feeder, SingleLine};
 pub use mep::{take_follow_problems, with_held_runs, FollowGhost};
 pub use mep::{
     mep_country_for_lang, mep_std_profiles, MepProfile, MepRepair, StdProfile, StdRule, DRAIN_SLOPE,
@@ -614,7 +624,7 @@ pub use mep::{MepLimit, MepSize};
 pub use mep::{MepBlocks, MepExit, MepStand};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
-    cable_fill_limit, CableFill, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
+    cable_fill_limit, CableFill, CableFills, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
     SysRef, VARIANTS as ROUTE_VARIANTS,
 };
 pub use mep3d::{segments as mep_segments, MepBody, MepPart, RunInfo};
@@ -711,13 +721,14 @@ pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec
 pub use site_ctx::{SiteLayerInfo, SiteLayerNew, MAX_LAYER_BYTES};
 pub use topo::{
     crs_code_valid, fill_site_in_batch, suggest_utm, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
-    TopoPiece, TopoRegion, TopoSpec,
+    TopoPiece, TopoRegion, TopoSpec, MAP_TERRAIN,
 };
 pub use type_catalog::TypeEntry;
 pub use type_library::country_library;
 pub use type_pick::{pick_type, Pick};
 pub use elem_api::{Origin as ParamOrigin, ParamRow, Scope as TypeScope, TYPE_ROW};
 pub use types::{copy_type_data, MepResize, TypeInfo, TypeKind, TypeRef, TypeTable};
+pub use view_hand::view_handles;
 pub use view_gfx::{
     prim_ref, rule_number, rule_quantity, CatGfx, DetailLevel, ElemPaint, FilterRule, FilterUse,
     GfxOverride, RangeIssue, RuleOp, TemplateField, ViewFilter, ViewFilterSpec, ViewGfx,
@@ -729,7 +740,7 @@ pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
 pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
 pub use din277::{AreaLevel, AreaPlanReport, AreaRoom, Din277};
 pub use finishes::{FinishSource, RoomFinish, FINISH_PARAMS};
-pub use views3d::{CategoryRule, View3dCamera, View3dSpec};
+pub use views3d::{CategoryRule, View3dCamera, View3dCut, View3dSpec};
 pub use walls::{
     check_bulge, join_tolerant, parse_top_profile, top_profile_text, wall_offset0_or_centred, ElementWarning,
     LayerSpec, Lean, OpeningSpec, Swing, WallSpec,
@@ -890,20 +901,29 @@ pub struct Model {
     stop: Option<StopProbe>,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
+    /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`).
+    finite_bg: finite::Bg,
 }
 
 impl Model {
     pub fn open(path: &str) -> Result<Self, Error> {
-        Self::open_with(path, true)
+        Self::open_with(path, true, false)
+    }
+
+    /// [`Self::open`] for a project of the user: a file this program wrote opens although it holds
+    /// an infinite number, and [`Self::finite_problem`] names the element. Refusing it would lock
+    /// away the work saved in it.
+    pub(crate) fn open_ours(path: &str) -> Result<Self, Error> {
+        Self::open_with(path, true, true)
     }
 
     /// Own fresh copy of an already verified file (`PlanCopies::work`): skips the full `quick_check`,
     /// which takes minutes on a large file.
     pub fn open_copy(path: &str) -> Result<Self, Error> {
-        Self::open_with(path, false)
+        Self::open_with(path, false, false)
     }
 
-    fn open_with(path: &str, check: bool) -> Result<Self, Error> {
+    fn open_with(path: &str, check: bool, ours: bool) -> Result<Self, Error> {
         // SQLite has no files in the page: a file of the page's store opens in memory
         #[cfg(target_arch = "wasm32")]
         if let Ok(b) = fs::read(path) {
@@ -913,17 +933,66 @@ impl Model {
         // a worker connection (mesh cache) may hold the write lock for a batch: wait, not fail
         db.busy_timeout(std::time::Duration::from_secs(5))?;
         let on_disk = path != ":memory:" && !path.is_empty();
+        let mut later = false;
+        let mut known = None;
         if on_disk && check {
             // not a database or corrupt pages: a clear error before any writes
             file::quick(&db).map_err(|e| match e {
                 Error::Db(d) => Error::Corrupt(d.to_string()),
                 e => e,
             })?;
-            if let Some((t, row)) = finite::first_non_finite(&db)? {
-                return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
+            // our own sealed file: the scan runs after the first frame (`finite_problem`)
+            later = finite::sealed(&db) && cfg!(not(target_arch = "wasm32"));
+            if !later {
+                known = finite::first_non_finite(&db)?;
+                if let Some((t, row)) = known.as_ref().filter(|_| !(ours && finite::own_project(&db))) {
+                    return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
+                }
             }
         }
-        Self::adopt_conn(db, on_disk.then_some(path), check)
+        let mut m = Self::adopt_conn(db, on_disk.then_some(path), check)?;
+        if let Some(at) = known {
+            m.finite_bg = finite::Bg::found(at);
+        }
+        if later {
+            // after the schema upgrade: the upgrade switches the journal mode and needs the file to itself
+            match finite::spawn(path) {
+                Some(bg) => m.finite_bg = bg,
+                None => {
+                    if let Some(at) = finite::first_non_finite(&m.db)? {
+                        m.finite_bg = finite::Bg::found(at);
+                    }
+                }
+            }
+        }
+        Ok(m)
+    }
+
+    /// The scan for infinite numbers that a sealed file defers (`finite.rs`) is still running.
+    pub fn finite_pending(&self) -> bool {
+        self.finite_bg.pending()
+    }
+
+    /// The element (table and id) with an infinite number; `None` while the scan runs, when the
+    /// model is clean and once the numbers are repaired. Id 0: the scan could not run, with the reason.
+    pub fn finite_problem(&self) -> Option<(String, i64)> {
+        let mut at = self.finite_bg.problem()?;
+        if at.1 != 0 && !finite::holds(&self.db, &at.0, at.1).unwrap_or(true) {
+            let next = finite::first_non_finite(&self.db).ok().flatten();
+            self.finite_bg.replace(next.clone());
+            at = next?;
+        }
+        Some(if at.1 == 0 { at } else { finite::owner(&self.db, &at.0, at.1) })
+    }
+
+    /// `true` once, when the deferred scan has just ended with a problem: refresh the problems list.
+    pub fn finite_news(&self) -> bool {
+        self.finite_bg.news()
+    }
+
+    /// Waits for the deferred scan (tests, command line); the problem it found, if any.
+    pub fn finite_wait(&self, limit: std::time::Duration) -> Option<(String, i64)> {
+        self.finite_bg.wait(limit)
     }
 
     /// A model held in memory from the bytes of a `.ddc` file (browser build: no file system).
@@ -947,16 +1016,23 @@ impl Model {
         db.deserialize_read_exact(rusqlite::MAIN_DB, &buf[..], buf.len(), false)
             .map_err(|e| corrupt(e.into()))?;
         file::quick(&db).map_err(corrupt)?;
-        if let Some((t, row)) = finite::first_non_finite(&db)? {
+        let known = finite::first_non_finite(&db)?;
+        if let Some((t, row)) = known.as_ref().filter(|_| !finite::own_project(&db)) {
             return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
         }
-        Self::adopt_conn(db, None, true)
+        let mut m = Self::adopt_conn(db, None, true)?;
+        if let Some(at) = known {
+            m.finite_bg = finite::Bg::found(at);
+        }
+        Ok(m)
     }
 
     /// The whole model as the bytes of a `.ddc` file (committed state; `from_bytes` reads it back).
     pub fn to_bytes(&self) -> Result<Vec<u8>, Error> {
         // serialize needs a &mut connection; take it from an online in-memory copy
         let mut db = self.worker_copy()?.0;
+        // the browser saves these bytes: marked as ours they open again whatever numbers they hold
+        finite::stamp_writer(&db)?;
         Ok(db.serialize(rusqlite::MAIN_DB)?.to_vec())
     }
 
@@ -965,6 +1041,10 @@ impl Model {
     pub fn with_file_bytes<R>(&mut self, f: impl FnOnce(&[u8]) -> R) -> Result<R, Error> {
         if !self.db.is_autocommit() {
             return Err(Error::Invalid("a write is open".into()));
+        }
+        if !finite::stamped(&self.db) {
+            // a view-only model refuses the mark; its bytes are still the best copy there is
+            let _ = finite::stamp_writer(&self.db);
         }
         Ok(f(&self.db.serialize(rusqlite::MAIN_DB)?))
     }
@@ -1001,6 +1081,10 @@ impl Model {
         let up = schema::upgrade(&mut db, path);
         materials::COPY_OPEN.with(|c| c.set(false));
         up?;
+        let read_only = db.is_readonly(rusqlite::MAIN_DB)?;
+        if check && !read_only {
+            mesh_edit::drop_merged_quantities(&db)?;
+        }
         if let (Some(p), true) = (path, check) {
             stage::clean_stale_stages(p);
         }
@@ -1021,8 +1105,13 @@ impl Model {
             plant_rank: Default::default(),
             stop: None,
             serial: trial::next_serial(),
+            finite_bg: Default::default(),
         };
         m.adopt_derived()?;
+        // last: the triggers above are made on the table, not on the view that hides
+        if check && read_only {
+            mesh_edit::hide_merged_quantities(&m.db)?;
+        }
         Ok(m)
     }
 

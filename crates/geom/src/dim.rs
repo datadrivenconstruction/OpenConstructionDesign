@@ -14,6 +14,8 @@ pub struct Linear {
     pub dir: V2,
     pub n: V2,
     pub base: V2,
+    /// Hand shift of the value text from its place on the line: along `dir`, across (along `n`), m.
+    pub text: V2,
 }
 
 impl Linear {
@@ -42,10 +44,15 @@ impl Linear {
             dir,
             n,
             base: b0 + n * offset,
+            text: v2(0.0, 0.0),
         })
     }
     pub fn value(&self) -> f64 {
         (self.b - self.a).dot(self.dir).abs()
+    }
+    /// Hand shift of the value text as a model vector.
+    pub fn text_shift(&self) -> V2 {
+        self.dir * self.text.x + self.n * self.text.y
     }
     /// Dimension-line endpoints with an extra shift `extra` along `n`.
     pub fn line(&self, extra: f64) -> (V2, V2) {

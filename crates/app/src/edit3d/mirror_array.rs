@@ -1488,6 +1488,21 @@ mod tests {
         assert!((d - 5.0).abs() < 1e-6, "beyond the end the distance is to the end");
     }
 
+    #[test]
+    fn an_axis_hidden_in_3d_is_still_a_mirror_axis() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.model.add_grid(&ddc_model::GridSpec::line("A", (2.0, -5.0), (2.0, 5.0))).unwrap();
+        let sc = crate::edit3d::scene3d::compose(&mut ed).0;
+        assert!(!sc.meshes.iter().any(|m| ddc_render::scene::is_datum(m.tag)), "the axis has no body");
+        let e = Edit3d { grids: crate::edit3d::straight_axes(&ed), ..Default::default() };
+        let rect = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let cam = Cam::new(&ddc_render::OrbitCamera::default(), rect);
+        let at = cam.to_screen(Vec3::new(2.0, 0.0, e.plane.origin.z)).unwrap();
+        let (a, b, key) = e.axis_candidate(&ed, &cam, Some(at), None).expect("an axis under the pointer");
+        assert_eq!(key, "x3d.axis.grid");
+        assert_eq!((a.x, b.x), (2.0, 2.0));
+    }
+
     /// Two walls selected in the plan only; the 3D view has never synced them.
     fn plan_selected_walls() -> EditorApp {
         let mut ed = Editor::new_in_memory().unwrap();

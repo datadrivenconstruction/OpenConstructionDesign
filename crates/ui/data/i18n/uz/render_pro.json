@@ -43,5 +43,10 @@
  "render_pro.height": "Rasm balandligi",
  "render_pro.dpi": "Aniqlik",
  "render_pro.reset": "Standartga qaytarish",
- "render_pro.tip": "Ushbu ko'rinishning real uslubi uchun. Har bir o'zgarishni bekor qilish mumkin. Tuman va fokus uzunligi 0 bo'lsa, osmon va ko'rinishga ergashadi."
+ "render_pro.tip": "Ushbu ko'rinishning real uslubi uchun. Har bir o'zgarishni bekor qilish mumkin. Tuman va fokus uzunligi 0 bo'lsa, osmon va ko'rinishga ergashadi.",
+ "render_pro.edges": "Qirralar",
+ "render_pro.edges_tip": "Modelning kontur va o‘tkir qirralari. Avtomatik ko‘rinish uslubiga amal qiladi.",
+ "render_pro.edges.auto": "Avtomatik",
+ "render_pro.edges.on": "Yoqilgan",
+ "render_pro.edges.off": "O‘chirilgan"
 }

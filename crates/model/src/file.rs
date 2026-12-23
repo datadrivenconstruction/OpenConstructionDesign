@@ -13,7 +13,13 @@ use rusqlite::{Connection, OpenFlags};
 use crate::{Error, Model};
 
 /// Meta key of the content checksum a project save writes; `ddc info --verify` recomputes it.
+/// Written by releases before the streaming hash. A save removes it, so where it exists such a
+/// release saved the file last: it wins over [`CHECKSUM_KEY_V2`], which that release only copied.
 pub const CHECKSUM_KEY: &str = "content_checksum";
+/// Checksum of the streaming byte hash (`compare::content_hash_db`).
+pub const CHECKSUM_KEY_V2: &str = "content_checksum2";
+/// `writer|main sum|sum of the hand-placed marks`. A `pref:` key: no release counts it in a main sum.
+pub(crate) const HAND_KEY: &str = "pref:view_hand_checksum";
 
 /// What [`verify_file`] found.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,6 +27,9 @@ pub enum Verified {
     Ok,
     /// Saved by a release that wrote no checksum: only the integrity check ran.
     NoChecksum,
+    /// The content matches; the hand-placed marks were not checked: the last writer of the file
+    /// left no sum of them.
+    MarksNotChecked,
     Mismatch { stored: String, actual: String },
 }
 
@@ -30,8 +39,21 @@ pub(crate) fn stamp_checksum(path: &Path) -> Result<(), Error> {
     let h = crate::compare::content_hash_db(&db)?;
     db.execute(
         "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
-        rusqlite::params![CHECKSUM_KEY, format!("{h:016x}")],
+        rusqlite::params![CHECKSUM_KEY_V2, format!("{h:016x}")],
     )?;
+    let (hand, n) = crate::compare::hand_hash_db(&db)?;
+    if n > 0 {
+        db.execute(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
+            rusqlite::params![HAND_KEY, format!("{}|{h:016x}|{hand:016x}", crate::finite::writer())],
+        )?;
+    } else {
+        db.execute("DELETE FROM meta WHERE key = ?1", [HAND_KEY])?;
+    }
+    // the old checksum would no longer match the data's other hash and is not rewritten
+    db.execute("DELETE FROM meta WHERE key = ?1", [CHECKSUM_KEY])?;
+    // after the checksum: the seal binds to it
+    crate::finite::write_seal(&db)?;
     Ok(())
 }
 
@@ -42,12 +64,45 @@ pub fn verify_file(path: &Path) -> Result<Verified, Error> {
     fs::metadata(path)?;
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     integrity(&db)?;
-    let stored: Option<String> = db
-        .query_row("SELECT CAST(value AS TEXT) FROM meta WHERE key = ?1", [CHECKSUM_KEY], |r| r.get(0))
-        .optional()?;
-    let Some(stored) = stored else { return Ok(Verified::NoChecksum) };
-    let actual = format!("{:016x}", crate::compare::content_hash_db(&db)?);
-    Ok(if actual == stored { Verified::Ok } else { Verified::Mismatch { stored, actual } })
+    let read = |key: &str| -> Result<Option<String>, Error> {
+        Ok(db
+            .query_row("SELECT CAST(value AS TEXT) FROM meta WHERE key = ?1", [key], |r| r.get(0))
+            .optional()?)
+    };
+    let (key, stored, hash) = if let Some(s) = read(CHECKSUM_KEY)? {
+        (CHECKSUM_KEY, s, crate::compare::content_hash_db_legacy(&db)?)
+    } else if let Some(s) = read(CHECKSUM_KEY_V2)? {
+        (CHECKSUM_KEY_V2, s, crate::compare::content_hash_db(&db)?)
+    } else {
+        return Ok(Verified::NoChecksum);
+    };
+    let actual = format!("{hash:016x}");
+    if !stamp_is(&db, key, &actual)? {
+        return Ok(Verified::Mismatch { stored, actual });
+    }
+    // the second sum counts only if the save that wrote it is still the last one
+    let (hand, n) = crate::compare::hand_hash_db(&db)?;
+    let writer = read(crate::finite::WRITER_KEY)?.unwrap_or_default();
+    let mine = format!("{writer}|{actual}|");
+    let stamp = read(HAND_KEY)?;
+    Ok(match stamp.as_deref().and_then(|s| s.strip_prefix(&mine)) {
+        Some(s) if key == CHECKSUM_KEY_V2 => {
+            let now = format!("{hand:016x}");
+            if s == now {
+                Verified::Ok
+            } else {
+                Verified::Mismatch { stored: s.to_string(), actual: now }
+            }
+        }
+        _ if n > 0 => Verified::MarksNotChecked,
+        _ => Verified::Ok,
+    })
+}
+
+/// The stamp under `key` is `text`. Compared by SQLite: `meta.value` is INTEGER, so a hash that
+/// reads as a number (`0000001234567890`, `1234567890123e45`) is stored as one.
+pub(crate) fn stamp_is(db: &Connection, key: &str, text: &str) -> Result<bool, Error> {
+    Ok(db.query_row("SELECT value = ?2 FROM meta WHERE key = ?1", [key, text], |r| r.get(0))?)
 }
 
 /// How many autosave snapshots to keep next to the file.
@@ -77,12 +132,22 @@ fn check(db: &Connection, pragma: &str) -> Result<(), Error> {
 
 /// Consistent copy of the database into `dst` via a sibling temp file, fsync and rename.
 pub(crate) fn write_copy(db: &Connection, dst: &Path) -> Result<(), Error> {
+    write_copy_as(db, dst, false)
+}
+
+/// [`write_copy`]; `stamp`: a copy of a live model, marked as written by this program.
+fn write_copy_as(db: &Connection, dst: &Path, stamp: bool) -> Result<(), Error> {
     let tmp = tmp_path(dst);
     let s = tmp
         .to_str()
         .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
     let res = (|| -> Result<(), Error> {
         db.execute("VACUUM INTO ?1", [s])?;
+        if stamp {
+            let out = Connection::open(&tmp)?;
+            crate::finite::stamp_writer(&out)?;
+            out.close().map_err(|(_, e)| Error::Db(e))?;
+        }
         fs::OpenOptions::new().write(true).open(&tmp)?.sync_all()?;
         fs::rename(&tmp, dst)?;
         if let Some(dir) = dst.parent().filter(|d| !d.as_os_str().is_empty()) {
@@ -225,7 +290,7 @@ pub(crate) fn autosave_db(db: &Connection, file: &Path, keep: usize) -> Result<P
     });
     let ms = last.map_or(ms, |l| ms.max(l + 1));
     let dst = dir.join(format!("{pre}{ms}"));
-    write_copy(db, &dst)?;
+    write_copy_as(db, &dst, true)?;
     for old in snapshots_of(&file).into_iter().skip(keep.max(1)) {
         let _ = fs::remove_file(old);
     }
@@ -235,7 +300,7 @@ pub(crate) fn autosave_db(db: &Connection, file: &Path, keep: usize) -> Result<P
 impl Model {
     /// Atomic consistent copy of the model (VACUUM INTO a temp file, fsync, rename).
     pub fn snapshot_to(&self, path: impl AsRef<Path>) -> Result<(), Error> {
-        write_copy(&self.db, path.as_ref())
+        write_copy_as(&self.db, path.as_ref(), true)
     }
 
     /// Autosave snapshot `<file>.snap-<ms>` next to the model file; keeps the last
@@ -352,7 +417,7 @@ impl Model {
         let w = work
             .to_str()
             .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
-        Model::open(w)
+        Model::open_ours(w)
     }
 
     /// Counts of changed rows per table that has an `id` column (non-zero only); the derived

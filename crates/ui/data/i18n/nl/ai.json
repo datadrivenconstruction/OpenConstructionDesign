@@ -349,6 +349,7 @@
  "ai.ask.best": "Aanbevolen",
  "ai.err.limit_repeat": "Het AI-model bleef een geweigerde aanroep herhalen, daarom is de beurt gestopt. Er is niets meer uitgevoerd: wijzig het verzoek of het model, of los op wat de aanroep blokkeert.",
  "ai.export.path": "Bestand: {path}",
+ "ai.export.replaces": "Vervangt het bestaande bestand: {path}",
  "ai.state.no_profile.kept": "Je vraag wordt bewaard. Ze wordt verstuurd zodra de AI-assistent is verbonden.",
  "ai.tool.check_layout": "Deuren en circulatie controleren",
  "ai.tool.render_sheet": "Een tekeningblad renderen",

@@ -33,6 +33,8 @@
  "v3d.box.min": "سے (X, Y, Z)",
  "v3d.box.max": "تک (X, Y, Z)",
  "v3d.box.caps": "کٹ بھریں",
+ "v3d.caps.unfilled": "سیکشن میں نہیں بھرے گئے: {n}",
+ "v3d.caps.unfilled_tip": "وہ عناصر منتخب کریں جن کی کٹائی نہیں بھری جا سکی",
  "v3d.box.sel": "انتخاب سے",
  "v3d.box.off": "بند کریں",
  "v3d.box.level": "لیول سے اوپر کاٹیں",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "چمک کے گرد روشنی",
  "v3d.render.quality": "معیار",
  "v3d.render.fast": "تیز",
- "v3d.render.high": "اعلیٰ"
+ "v3d.render.high": "اعلیٰ",
+ "cmd.view.section_flip": "کٹ کی سمت پلٹیں",
+ "v3d.cut.offset": "آفسیٹ",
+ "v3d.msg.no_plane": "پہلے سیکشن پلین آن کریں۔",
+ "cmd.view.section_face": "رُخ پر سیکشن",
+ "v3d.cut.angle": "زاویہ",
+ "v3d.cut.turn": "باکس کی گردش",
+ "v3d.cut.pick_hint": "کاٹنے کے لیے کسی رُخ پر کلک کریں۔ Esc منسوخ کرتا ہے۔",
+ "v3d.cut.remove": "پلین ہٹائیں",
+ "cmd.view.services_3d": "3D میں عمارت کی سروسز",
+ "v3d.focus.imported": "درآمد شدہ سروسز",
+ "v3d.vg.ports": "کنیکٹرز",
+ "v3d.vg.ports.tip": "آلات کہاں جڑتے ہیں: سمت، سائز اور سسٹم۔ منتخب کے لیے، اور سسٹمز ٹیب پر تمام آلات کے لیے دکھائے جاتے ہیں۔"
 }

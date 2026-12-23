@@ -3,6 +3,7 @@
   "io.w.column_round": "Column Ø{d}",
   "io.w.door": "Door",
   "io.w.window": "Window",
+  "io.w.weights_unit": "Weights may be in the unit of the file: import it again",
   "io.w.room": "Room",
   "io.w.xl_read_only": "Read-only: recomputed from the model on export; edits here are not applied.",
  "io.w.est_no_rate": "no rate",
@@ -10,5 +11,6 @@
  "io.w.est_incomplete": "INCOMPLETE: the total leaves out {n} material(s) without a usable rate: {list}. {pct} % of the volume is priced.",
  "io.w.est_status": "Estimate status",
  "io.w.est_priced_pct": "Volume priced, %",
- "io.w.est_part_unpriced": "{n} of {of} layers without a rate"
+ "io.w.est_part_unpriced": "{n} of {of} layers without a rate",
+ "io.w.fixed_point": "fixed point"
 }

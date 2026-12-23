@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "A fej és a fal közötti legnagyobb távolság ebben az osztályban; a lefedettség mérésekor ennyire ér el a fej minden alaprajzi tengely mentén.",
  "gen.rule.fire.high.density.title": "Nagy kockázat: tervezési sűrűség",
  "gen.rule.fire.high.density.desc": "Az osztály tervezési vízsűrűsége; a fejenkénti területtel együtt egy fej térfogatáramát adja.",
+ "gen.rule.fire.high.design_heads.title": "Nagy kockázat: egyszerre nyíló fejek",
+ "gen.rule.fire.high.design_heads.desc": "Az egyszerre nyíló fejek feltételezett száma: a főágak és felszállók legfeljebb ennyire méretezettek.",
  "gen.rule.fire.deflector_below.title": "Terelőlemez a mennyezet alatt",
  "gen.rule.fire.deflector_below.desc": "A függő fej terelőlemeze mennyire lóg a mennyezet síkja alatt.",
  "gen.rule.fire.column_clear.title": "Távolság az oszlopoktól",

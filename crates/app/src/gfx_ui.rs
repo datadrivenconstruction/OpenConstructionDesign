@@ -83,7 +83,9 @@ impl GfxState {
     /// Tier and budgets for the level; equal budgets leave the controller alone.
     pub fn apply_level(&mut self, level: PerfLevel) {
         self.level = level;
-        self.tier = graphics::resolve(level, &self.facts, self.probe, self.safe);
+        // the probe is a clock reading: two pictures of one view must not differ by it
+        let probe = self.probe.filter(|_| !crate::ai::render_off::capturing());
+        self.tier = graphics::resolve(level, &self.facts, probe, self.safe);
         self.adaptive
             .set_budgets(Budgets::of(self.tier, self.facts.class));
     }
@@ -102,7 +104,8 @@ impl GfxState {
         }
         // limits are applied by the renderer, the only one that knows what failed
         let mut fx = graphics::frame_fx(style, self.adaptive.budgets(), &rung, &Limits::default(), moving);
-        fx.wind = graphics::WIND_SWAY;
+        // crowns stand still in a picture, or two of one view would differ by the clock
+        fx.wind = if crate::ai::render_off::capturing() { 0.0 } else { graphics::WIND_SWAY };
         Some(fx)
     }
 
@@ -260,7 +263,7 @@ pub fn sync(a: &mut EditorApp, rs: Option<&RenderState>) {
             g.ready = true;
         }
         // `Auto` alone needs the measurement; it covers startup and a later switch to `Auto`
-        if level == PerfLevel::Auto && !g.probed && !g.safe {
+        if level == PerfLevel::Auto && !g.probed && !g.safe && !crate::ai::render_off::capturing() {
             g.probed = true;
             let id = adapter_id(&rs.adapter.get_info());
             g.probe = cached_probe(&a.prefs.gfx_probe, &id);
@@ -291,12 +294,15 @@ pub fn sync(a: &mut EditorApp, rs: Option<&RenderState>) {
 #[cfg(feature = "gui")]
 fn adapter_facts(rs: &RenderState) -> AdapterFacts {
     let info = rs.adapter.get_info();
-    AdapterFacts {
+    let facts = AdapterFacts {
         class: GpuClass::of(info.device_type),
         gl: info.backend == wgpu::Backend::Gl,
         max_texture: rs.device.limits().max_texture_dimension_2d,
         system_ram_mb: system_ram_mb(),
-    }
+    };
+    // layer side of the image textures by the measured memory (the web build keeps 256)
+    ddc_render::texture::set_target_px(ddc_render::texture::choose_px(&facts, cfg!(target_arch = "wasm32")));
+    facts
 }
 
 #[cfg(feature = "gui")]
@@ -528,6 +534,7 @@ fn set_level(a: &mut EditorApp, l: PerfLevel) {
 }
 
 fn set_style(a: &mut EditorApp, s: VisualStyle) {
+    crate::view3d::focus::leave(&mut a.view);
     a.view.nav.style = s;
     a.view3d = true;
 }
@@ -580,6 +587,21 @@ mod tests {
             assert_eq!(style_from_code(style_code(s)), s);
         }
         assert_eq!(style_from_code(99), VisualStyle::default());
+    }
+
+    #[test]
+    fn a_style_command_leaves_the_focus_and_is_seen() {
+        use crate::view3d::focus;
+        let commands: [(crate::shell::Handler, VisualStyle); 2] =
+            [(h_plain, VisualStyle::Shaded), (h_realistic, VisualStyle::Realistic)];
+        for (run, want) in commands {
+            let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+            focus::enter(&mut a.view, focus::services());
+            assert_eq!(a.view.nav.drawn_style(), VisualStyle::ShadedEdges);
+            run(&mut a);
+            assert!(!focus::is_on(&a.view.nav) && a.view3d);
+            assert_eq!((a.view.nav.style, a.view.nav.drawn_style()), (want, want));
+        }
     }
 
     #[test]
@@ -691,6 +713,27 @@ mod tests {
         let rung = g.adaptive.frame(16.0, false);
         let bench = graphics::frame_fx(VisualStyle::Realistic, g.adaptive.budgets(), &rung, &Limits::default(), false);
         assert_eq!(bench.wind, 0.0);
+    }
+
+    /// The probe is a time measurement: a busy machine reads another level, and with it another
+    /// shadow, occlusion and sampling.
+    #[test]
+    fn pictures_of_one_view_look_alike_whatever_the_probe_read() {
+        let of = |probe: f32, style| {
+            let mut g = GfxState { probe: Some(probe), ..GfxState::default() };
+            g.set_adapter_for_test(AdapterFacts { class: GpuClass::Integrated, ..AdapterFacts::default() });
+            g.apply_level(PerfLevel::Auto);
+            let fx = g.frame(16.0, false, style).unwrap();
+            (g.tier, fx)
+        };
+        for style in [VisualStyle::Shaded, VisualStyle::Realistic] {
+            let window: Vec<_> = [0.8, 3.0, 7.0, 20.0].map(|p| of(p, style)).to_vec();
+            assert!(window.windows(2).all(|w| w[0].0 != w[1].0), "the window follows its probe");
+            let _picture = crate::ai::render_off::CaptureGuard::on();
+            let shots: Vec<_> = [0.8, 3.0, 7.0, 20.0].map(|p| of(p, style)).to_vec();
+            assert!(shots.windows(2).all(|w| w[0] == w[1]), "{style:?}: {shots:?}");
+            assert!(shots[0].1.shadows && shots[0].1.shadow_px > 0 && shots[0].1.wind == 0.0, "{:?}", shots[0].1);
+        }
     }
 
     #[test]

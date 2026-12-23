@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Clashes of host elements with link elements (a standalone simple check; the general
-//! clash tool is separate). Host bodies are the 3D meshes of all levels (like `scene_all`),
+//! clash tool is separate). Host bodies are every element of the project (`bodies`, as for links),
 //! built from a model copy off the UI thread together with the `ddc_model::links::clash` check,
 //! with the shared task card; the editor (level, selection, revision) is not touched.
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use ddc_io::job::Progress;
@@ -13,14 +13,14 @@ use ddc_io::job::Progress;
 use ddc_model::links::{clash, Body, Transform};
 use ddc_model::Model;
 
-use super::derive::{append, body_in_host};
+use super::derive::body_in_host;
 use super::load::Elem;
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 
 /// Touch tolerance, m: a smaller overlap is not a clash.
 pub const TOL: f64 = 0.001;
-/// No more than this many pairs in the report.
+/// No more than this many rows in the list; the count by kind covers every pair.
 pub const LIMIT: usize = 5000;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -37,6 +37,19 @@ pub struct ClashRow {
     pub max: [f64; 3],
 }
 
+/// Result of a check: the list, cut at [`LIMIT`], and how many pairs each kind of link element has.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Found {
+    pub rows: Vec<ClashRow>,
+    pub kinds: BTreeMap<&'static str, usize>,
+}
+
+impl Found {
+    pub fn total(&self) -> usize {
+        self.kinds.values().sum()
+    }
+}
+
 /// Model element bodies across all levels in world coordinates (its own editor, in a thread).
 pub fn host_bodies(model: Model) -> Result<(Vec<(Sel, i64)>, Vec<Body>), ddc_model::Error> {
     let mut ed = Editor::new_in_memory()?;
@@ -49,70 +62,70 @@ pub fn host_bodies_in(
     ed: &mut Editor,
     ctl: Option<&Progress>,
 ) -> Result<(Vec<(Sel, i64)>, Vec<Body>), ddc_model::Error> {
-    ed.underlay_on = false;
-    ed.reload()?;
-    let mut items: Vec<(Sel, i64)> = vec![];
-    let mut bodies: Vec<Body> = vec![];
-    let mut at: HashMap<Sel, usize> = HashMap::new();
-    let levels = ed.levels();
-    if let Some(c) = ctl {
-        c.set_total(levels.len() as u64);
-    }
-    for (lv, name, _) in levels {
-        if let Some(c) = ctl {
-            if c.is_cancelled() {
-                return Err(ddc_model::Error::Invalid(crate::jobs::CANCELLED.into()));
-            }
-            c.set_detail(&name);
-        }
-        ed.level = lv;
-        if ed.reload().is_ok() {
-            let z = ed.elevation;
-            at.clear();
-            for m in ed.scene().meshes {
-                let Some(s) = ed.sel_of_element(m.element) else {
-                    continue;
-                };
-                let i = *at.entry(s).or_insert_with(|| {
-                    items.push((s, lv));
-                    bodies.push(Body::default());
-                    bodies.len() - 1
-                });
-                append(&mut bodies[i], &m, z);
-            }
-        }
-        if let Some(c) = ctl {
-            c.add(1);
-        }
-    }
-    Ok((items, bodies))
+    let all = super::bodies::collect(ed, &mut |done, total, name| {
+        ctl.is_none_or(|c| {
+            c.set_total(total);
+            c.set(done);
+            c.set_detail(name);
+            !c.is_cancelled()
+        })
+    })?;
+    let own = all.into_iter().filter(|i| super::bodies::clashes(i.kind));
+    Ok(own.filter_map(|i| Some(((i.sel()?, i.level), i.body))).unzip())
 }
 
 /// Host x link pairs (link elements are moved into the host world by placement `xf`).
-pub fn run(items: &[(Sel, i64)], host: &[Body], elems: &[Elem], xf: &Transform) -> Vec<ClashRow> {
+pub fn run(items: &[(Sel, i64)], host: &[Body], elems: &[Elem], xf: &Transform) -> Found {
+    check(items, host, elems, xf, LIMIT, None).unwrap_or_default()
+}
+
+/// [`run`] with a list of at most `limit` rows; `ctl` counts parts of the host and stops at a Cancel.
+pub fn check(
+    items: &[(Sel, i64)],
+    host: &[Body],
+    elems: &[Elem],
+    xf: &Transform,
+    limit: usize,
+    ctl: Option<&Progress>,
+) -> Result<Found, String> {
     let idx: Vec<usize> = (0..elems.len())
-        .filter(|&i| elems[i].kind != "join")
+        .filter(|&i| super::bodies::clashes(elems[i].kind))
         .collect();
     let lb: Vec<Body> = idx
         .iter()
         .map(|&i| body_in_host(&elems[i].body, xf))
         .collect();
-    clash(host, &lb, TOL, LIMIT)
-        .into_iter()
-        .map(|c| {
-            let (sel, level) = items[c.host];
-            let e = &elems[idx[c.link]];
-            ClashRow {
-                sel,
-                level,
-                kind: e.kind,
-                id: e.id,
-                guid: e.guid.clone(),
-                min: c.min,
-                max: c.max,
+    // few parts: each goes over the boxes of all link bodies again
+    let part = (host.len() / 32).max(64);
+    if let Some(c) = ctl {
+        c.set_total(host.len().div_ceil(part) as u64);
+    }
+    let mut out = Found::default();
+    for (k, bodies) in host.chunks(part).enumerate() {
+        if let Some(c) = ctl {
+            if c.is_cancelled() {
+                return Err(crate::jobs::CANCELLED.into());
             }
-        })
-        .collect()
+            c.set(k as u64);
+        }
+        for c in clash(bodies, &lb, TOL, usize::MAX) {
+            let (sel, level) = items[k * part + c.host];
+            let e = &elems[idx[c.link]];
+            *out.kinds.entry(e.kind).or_default() += 1;
+            if out.rows.len() < limit {
+                out.rows.push(ClashRow {
+                    sel,
+                    level,
+                    kind: e.kind,
+                    id: e.id,
+                    guid: e.guid.clone(),
+                    min: c.min,
+                    max: c.max,
+                });
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// Open the copy, then host bodies, then the check; any error is returned, not hidden in an empty list.
@@ -120,7 +133,7 @@ fn compute(
     opened: Result<Model, ddc_model::Error>,
     elems: &[Elem],
     xf: &Transform,
-) -> Result<Vec<ClashRow>, String> {
+) -> Result<Found, String> {
     let (items, host) = opened.and_then(host_bodies).map_err(|e| e.to_string())?;
     Ok(run(&items, &host, elems, xf))
 }
@@ -136,7 +149,7 @@ pub fn start(
     link: i64,
     elems: Arc<Vec<Elem>>,
     xf: Transform,
-    done: impl FnOnce(&mut EditorApp, i64, Result<Vec<ClashRow>, String>) + 'static,
+    done: impl FnOnce(&mut EditorApp, i64, Result<Found, String>) + 'static,
 ) -> bool {
     crate::export_job::start_copy(
         a,
@@ -146,7 +159,7 @@ pub fn start(
         move |ed, c| {
             let (items, host) = host_bodies_in(ed, Some(c)).map_err(|e| e.to_string())?;
             c.phase(STAGES[2], 0.85, 1.0);
-            Ok(run(&items, &host, &elems, &xf))
+            check(&items, &host, &elems, &xf, LIMIT, Some(c))
         },
         move |a, r| done(a, link, r),
     )
@@ -186,7 +199,7 @@ mod tests {
     fn healthy_empty_model_is_ok_empty() {
         let m = Model::open(":memory:").unwrap();
         let r = compute(Ok(m), &[], &ident());
-        assert_eq!(r, Ok(vec![]));
+        assert_eq!(r, Ok(Found::default()));
     }
 
     #[test]

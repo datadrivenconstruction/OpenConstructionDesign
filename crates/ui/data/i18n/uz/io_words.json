@@ -3,6 +3,7 @@
  "io.w.column_round": "Kolonna Ø{d}",
  "io.w.door": "Eshik",
  "io.w.window": "Deraza",
+ "io.w.weights_unit": "Og‘irliklar fayl birligida bo‘lishi mumkin: uni qayta import qiling",
  "io.w.room": "Xona",
  "io.w.xl_read_only": "Faqat o'qish uchun: eksport paytida modeldan qayta hisoblanadi; bu yerdagi tahrirlar qo'llanilmaydi.",
  "io.w.est_no_rate": "stavka yo'q",
@@ -10,5 +11,6 @@
  "io.w.est_incomplete": "TO'LIQ EMAS: jami foydalanish mumkin bo'lgan stavkasi bo'lmagan {n} ta material tashlab ketilgan: {list}. Hajmning {pct} % narxlangan.",
  "io.w.est_status": "Smeta holati",
  "io.w.est_priced_pct": "Narxlangan hajm, %",
- "io.w.est_part_unpriced": "{of} ta qatlamdan {n} tasida stavka yo'q"
+ "io.w.est_part_unpriced": "{of} ta qatlamdan {n} tasida stavka yo'q",
+ "io.w.fixed_point": "qo'zg'almas nuqta"
 }

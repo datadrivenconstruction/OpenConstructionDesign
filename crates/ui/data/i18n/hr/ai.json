@@ -349,6 +349,7 @@
  "ai.ask.best": "Preporučeno",
  "ai.err.limit_repeat": "AI model je ponavljao poziv koji je odbijen, pa je odgovor zaustavljen. Ništa više nije učinjeno: promijenite zahtjev ili model, ili ispravite ono što blokira poziv.",
  "ai.export.path": "Datoteka: {path}",
+ "ai.export.replaces": "Zamjenjuje postojeću datoteku: {path}",
  "ai.state.no_profile.kept": "Vaše pitanje je spremljeno. Šalje se čim se AI asistent poveže.",
  "ai.tool.check_layout": "Provjera vrata i prometa",
  "ai.tool.render_sheet": "Iscrtavanje nacrtnog lista",

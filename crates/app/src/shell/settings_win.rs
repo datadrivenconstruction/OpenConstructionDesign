@@ -299,9 +299,11 @@ const LAYOUT_FILE: K = K("theme.layout.file", "theme.layout.file_desc");
 const XLSX: K = K("settings.spreadsheet", "settings.spreadsheet_desc");
 const AXES: K = K("settings.axes_full", "settings.axes_full_desc");
 const ROOMS3D: K = K("settings.rooms3d", "settings.rooms3d_desc");
+const NAV_SCHEME: K = K("settings.nav_scheme", "settings.nav_scheme_desc");
 const START: K = K("settings.start_screen", "settings.start_screen_desc");
 const RESET_PANELS: K = K("settings.reset_panels", "settings.reset_panels_desc");
 const SNAP: K = K("snap_refine.settings.snap_px", "snap_refine.settings.snap_px_desc");
+const ANGLE: K = K("snap_refine.settings.angle_step", "snap_refine.settings.angle_step_desc");
 const LANG: K = K("settings.lang", "settings.lang_desc");
 const UNITS: K = K("settings.units", "settings.units_desc");
 const AREA_DEC: K = K("settings.area_decimals", "settings.area_decimals_desc");
@@ -329,6 +331,9 @@ const DATA_DIR: K = K("settings.data_dir", "settings.data_dir_desc");
 const LIB_OPEN: K = K("settings.lib_open", "settings.lib_open_desc");
 const LIB_DIR: K = K("settings.lib_dir", "settings.lib_dir_desc");
 
+const MAP_SEARCH: K = K("site_map.svc_search", "site_map.svc_search_desc");
+const MAP_TILES: K = K("site_map.svc_tiles", "site_map.svc_tiles_desc");
+
 /// Every row above; the keys test walks this list.
 #[cfg(test)]
 const ALL_ROWS: &[K] = &[
@@ -354,9 +359,11 @@ const ALL_ROWS: &[K] = &[
     XLSX,
     AXES,
     ROOMS3D,
+    NAV_SCHEME,
     START,
     RESET_PANELS,
     SNAP,
+    ANGLE,
     LANG,
     UNITS,
     AREA_DEC,
@@ -380,6 +387,8 @@ const ALL_ROWS: &[K] = &[
     DATA_DIR,
     LIB_OPEN,
     LIB_DIR,
+    MAP_SEARCH,
+    MAP_TILES,
     K("settings.keys", "settings.keys_conflicts"),
     K("settings.gfx_level", "settings.gfx.auto.desc"),
 ];
@@ -601,6 +610,16 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
     row_k(ui, th, c, f, ROOMS3D, |ui| {
         widgets::toggle_bare(ui, th, &mut p.rooms_3d, &c.t("settings.rooms3d_on"));
     });
+    row_k(ui, th, c, f, NAV_SCHEME, |ui| {
+        let all = crate::nav_scheme::Scheme::ALL;
+        let names: Vec<String> = all.iter().map(|k| c.t(&format!("settings.nav_scheme.{}", k.key()))).collect();
+        let mut sel = all.iter().position(|k| *k == p.nav_scheme).unwrap_or(0);
+        if drop_down(ui, th, "settings.nav_scheme", &c.t(NAV_SCHEME.0), &mut sel, &names) {
+            p.nav_scheme = all[sel];
+            // a choice made here is the answer to the first-start card too
+            p.nav_seen = true;
+        }
+    });
     row_k(ui, th, c, f, START, |ui| {
         widgets::toggle_bare(ui, th, &mut p.start_screen, &c.t("settings.start_screen_on"));
     });
@@ -613,6 +632,37 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
         widgets::toggle_bare(ui, th, &mut on, &c.t("erp_panel.settings_on"));
         p.erp_hello_closed = !on;
     });
+    let (search_bad, tiles_bad) = (p.map.search().err(), p.map.tiles().err());
+    let m = &mut p.map;
+    row_k(ui, th, c, f, MAP_SEARCH, |ui| {
+        let on = c.t("site_map.svc_search_on");
+        service(ui, th, c, MAP_SEARCH, &on, &mut m.search_on, &mut m.search_url, crate::map_services::SEARCH_URL, search_bad);
+    });
+    row_k(ui, th, c, f, MAP_TILES, |ui| {
+        let on = c.t("site_map.svc_tiles_on");
+        service(ui, th, c, MAP_TILES, &on, &mut m.tiles_on, &mut m.tiles_url, ddc_io::site::web::OSM_TILES.url, tiles_bad);
+    });
+}
+
+/// Switch of a map service and its address; the empty field shows the built-in one.
+#[allow(clippy::too_many_arguments)]
+fn service(ui: &mut egui::Ui, th: &Theme, c: &Catalog, k: K, on_name: &str, on: &mut bool, url: &mut String, built_in: &str, bad: Option<&str>) {
+    widgets::toggle_bare(ui, th, on, on_name);
+    if *on {
+        let (id, name) = (egui::Id::new(k.0), c.t(k.0));
+        let why = bad.map(|b| c.t(b)).unwrap_or_default();
+        let out = ddc_ui::widgets::field::TextField::new(url)
+            .id(id)
+            .hint(built_in)
+            .labelled_by(id.with("lbl"), &name)
+            .error(bad.is_some())
+            .error_text(&why)
+            .width(FIELD_W)
+            .show(ui, th);
+        if !why.is_empty() {
+            out.response.on_hover_text(why);
+        }
+    }
 }
 
 fn interface(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out>) {
@@ -713,6 +763,14 @@ fn interface(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec
         let salt = "ddc.settings.snap_px";
         if crate::ui_kit::int_field(ui, th, c, salt, &name, &mut v, range, unit.trim()) {
             p.snap_px = v as f32;
+        }
+    });
+    row_k(ui, th, c, f, ANGLE, |ui| {
+        let mut v = f64::from(p.angle_step);
+        let name = c.t(ANGLE.0);
+        let salt = "ddc.settings.angle_step";
+        if crate::ui_kit::int_field(ui, th, c, salt, &name, &mut v, (0.0, 90.0), "°") {
+            p.angle_step = crate::angle_aid::clamp_step(v as f32);
         }
     });
 }

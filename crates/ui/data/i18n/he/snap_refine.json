@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "מאונך לקודם",
  "snap_refine.hint.parallel": "מקביל לקודם",
  "snap_refine.hint.on_axis": "על ציר הקיר",
- "snap_refine.no_snap": "ללא הצמדה (Alt)"
+ "snap_refine.no_snap": "ללא הצמדה (Alt)",
+ "snap_refine.settings.angle_step": "צעד זווית",
+ "snap_refine.settings.angle_step_desc": "משיכת כיוון בעת שרטוט וגרירה: זוויות ישרות מושכות בחוזקה הרבה ביותר, ואחריהן צעדים של זווית זו הנמדדים מצירי הקירות שעליהם אתם עובדים. 0 משאיר זוויות ישרות בלבד. החזיקו Shift לשחרור; המנעול בשורת המצב מקבע את הכיוון."
 }

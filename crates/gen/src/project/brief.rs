@@ -602,6 +602,22 @@ pub fn service_gaps(s: &ProjectSpec, p: &GProject) -> Vec<String> {
     if s.traits.residential && p.metrics.iter().any(|x| x.0 == "appliances") && m("appliances") == 0.0 {
         out.push("appliances: none placed, no dwelling bath or kitchen took one: check the furnish rules of the fit-out or turn services.appliances off".into());
     }
+    out.extend(super::fire::exits_missing(s, p));
+    let mut dry: Vec<String> = p
+        .fire
+        .gaps
+        .iter()
+        .filter_map(|g| p.storeys.get(g.storey)?.rooms.get(g.room).map(|r| format!("{} (floor {})", r.number, g.storey + 1)))
+        .collect();
+    dry.dedup();
+    if !dry.is_empty() {
+        let more = if dry.len() > 8 { format!(" and {} more", dry.len() - 8) } else { String::new() };
+        out.push(format!(
+            "sprinklers: {} room(s) have a spot no head covers: {}{more}",
+            dry.len(),
+            dry[..dry.len().min(8)].join(", ")
+        ));
+    }
     out
 }
 

@@ -43,7 +43,9 @@ jobs:
           CARGO_TARGET_DIR: ${{ runner.temp }}/tgt
           BUNDLE_JOBS: "4"
           PYTHON: python3
-        run: bash tools/web/build_bundle.sh
+        run: |
+          python3 -m pip install -q brotli
+          bash tools/web/build_bundle.sh
       - name: the editor keeps running past the autosave interval
         run: |
           pip install playwright

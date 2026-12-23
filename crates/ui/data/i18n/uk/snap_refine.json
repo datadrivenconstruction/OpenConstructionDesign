@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Перпендикулярно до попереднього",
  "snap_refine.hint.parallel": "Паралельно попередньому",
  "snap_refine.hint.on_axis": "По осі стіни",
- "snap_refine.no_snap": "Без прив'язки (Alt)"
+ "snap_refine.no_snap": "Без прив'язки (Alt)",
+ "snap_refine.settings.angle_step": "Крок кута",
+ "snap_refine.settings.angle_step_desc": "Притягування напрямку під час креслення й перетягування: прямі кути тягнуть найсильніше, далі кроки цього кута від осей стін, з якими ви працюєте. 0 залишає лише прямі кути. Shift звільняє; замок у рядку стану фіксує напрямок."
 }

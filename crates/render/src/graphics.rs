@@ -93,6 +93,8 @@ pub struct Budgets {
     pub samples: u32,
     /// Shadow map side, 0 is no shadows.
     pub shadow_px: u32,
+    /// Sun shadow cascades (`cascades.rs`): 1 is one map over the visible model.
+    pub cascades: u32,
     pub ao: AoMode,
     pub tol_px: f32,
     pub moving_scale: f32,
@@ -119,6 +121,7 @@ impl Budgets {
                 min_scale: 0.5,
                 samples: 1,
                 shadow_px: 0,
+                cascades: 1,
                 ao: AoMode::Off,
                 tol_px: 1.5,
                 moving_scale: 6.0,
@@ -135,6 +138,7 @@ impl Budgets {
                 min_scale: 0.5,
                 samples: 1,
                 shadow_px: 1024,
+                cascades: 1,
                 ao: AoMode::Low,
                 tol_px: 1.0,
                 moving_scale: 4.5,
@@ -151,6 +155,7 @@ impl Budgets {
                 min_scale: 0.6,
                 samples: 4,
                 shadow_px: 1024,
+                cascades: 2,
                 ao: AoMode::Low,
                 tol_px: 0.5,
                 moving_scale: 3.0,
@@ -167,6 +172,7 @@ impl Budgets {
                 min_scale: 0.7,
                 samples: 4,
                 shadow_px: 2048,
+                cascades: 3,
                 ao: AoMode::Ultra,
                 tol_px: 0.25,
                 moving_scale: 2.0,
@@ -436,6 +442,8 @@ pub struct FrameFx {
     pub scale: f32,
     pub samples: u32,
     pub shadow_px: u32,
+    /// Sun shadow cascades in one atlas, `shadow_px` square each; 1 keeps the single map.
+    pub cascades: u32,
     pub shadows_live: bool,
     /// The shadow map is sampled this frame.
     pub shadows: bool,
@@ -451,6 +459,8 @@ pub struct FrameFx {
     pub edges: bool,
     /// Depth-jump silhouette in the composite.
     pub contour: bool,
+    /// Element and plane cues of the pre-pass in the composite (needs `contour`).
+    pub id_edges: bool,
     pub realistic: bool,
     /// Image textures on realistic faces (flat colours when false).
     pub textures: bool,
@@ -466,6 +476,10 @@ pub struct FrameFx {
     pub bloom: bool,
     /// Screen-space reflections of the realistic style (accumulation path, later samples).
     pub reflections: bool,
+    /// A moving realistic frame also mirrors the model, from the frame before it (`reflections` must be on).
+    pub live_ssr: bool,
+    /// Glass is mixed independently of its draw order (`oit.rs`) instead of in order.
+    pub oit: bool,
 }
 
 /// Shadow map of a still shaded frame on a level that has no shadow budget.
@@ -484,6 +498,11 @@ impl FrameFx {
                 Quality::Medium => 1024,
                 Quality::High => 2048,
             },
+            cascades: match q {
+                Quality::Off => 1,
+                Quality::Medium => 2,
+                Quality::High => 3,
+            },
             shadows_live: true,
             shadows: true,
             relief: true,
@@ -496,6 +515,7 @@ impl FrameFx {
             ao_alloc: AoMode::High,
             edges: true,
             contour: true,
+            id_edges: true,
             realistic: false,
             textures: false,
             materials: true,
@@ -506,6 +526,8 @@ impl FrameFx {
             accum: 1,
             bloom: false,
             reflections: true,
+            live_ssr: false,
+            oit: q != Quality::Off,
         }
     }
 
@@ -573,6 +595,7 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         scale: scale.min(lim.max_scale),
         samples: r.samples.min(lim.max_samples).max(1),
         shadow_px: b.shadow_px.min(lim.max_shadow),
+        cascades: b.cascades.clamp(1, lim.max_cascades.max(1)),
         shadows_live: r.shadows_live && !still_only,
         shadows: !still_only,
         relief: b.relief,
@@ -581,6 +604,8 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         ao_alloc,
         edges: style.has_edges() && (lines || edges_now),
         contour: style.has_edges(),
+        // not tied to the rung: the joints must not come and go with the motion level
+        id_edges: style.has_edges(),
         realistic: style == VisualStyle::Realistic && lim.realistic,
         textures: style == VisualStyle::Realistic && lim.realistic && b.textures,
         materials: r.materials,
@@ -589,8 +614,13 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         draw_distance: b.draw_distance,
         wind: 0.0,
         accum: if style == VisualStyle::Realistic { crate::accum::ACCUM_FRAMES } else { 1 },
-        bloom: style == VisualStyle::Realistic,
+        // glow from Balanced up, moving and at rest alike: a still-only glow would flash on stop.
+        // A moving frame mirrors the model from the frame before it at Quality only
+        bloom: style == VisualStyle::Realistic && b.looks,
         reflections: style == VisualStyle::Realistic,
+        live_ssr: style == VisualStyle::Realistic && moving && b.ao == AoMode::Ultra,
+        // Balanced and up; safe graphics runs as Speed
+        oit: b.looks,
     }
 }
 
@@ -603,6 +633,8 @@ pub struct Limits {
     pub max_samples: u32,
     pub max_scale: f32,
     pub max_shadow: u32,
+    /// Most sun shadow cascades: 3, 2 on WebGL2 (atlas width within its texture limit).
+    pub max_cascades: u32,
     pub ao: bool,
     pub realistic: bool,
 }
@@ -613,6 +645,7 @@ impl Default for Limits {
             max_samples: 4,
             max_scale: 1.0,
             max_shadow: 4096,
+            max_cascades: crate::cascades::MAX_CASCADES as u32,
             ao: true,
             realistic: true,
         }
@@ -625,6 +658,7 @@ impl Limits {
         fx.scale = fx.scale.min(self.max_scale);
         fx.samples = fx.samples.min(self.max_samples).max(1);
         fx.shadow_px = fx.shadow_px.min(self.max_shadow);
+        fx.cascades = fx.cascades.clamp(1, self.max_cascades.max(1));
         if !self.ao {
             fx.ao = AoMode::Off;
             fx.ao_alloc = AoMode::Off;
@@ -910,6 +944,11 @@ mod tests {
         let b = Budgets::of(Tier::Speed, GpuClass::Discrete);
         let top = ladder(&b)[0];
         let lim = Limits::default();
+        assert!(!frame_fx(VisualStyle::Shaded, &b, &top, &lim, false).id_edges);
+        assert!(frame_fx(VisualStyle::ShadedEdges, &b, &top, &lim, false).id_edges);
+        for r in ladder(&b) {
+            assert!(frame_fx(VisualStyle::ShadedEdges, &b, &r, &lim, true).id_edges, "{r:?}");
+        }
         assert!(!frame_fx(VisualStyle::Shaded, &b, &top, &lim, false).edges);
         assert!(frame_fx(VisualStyle::ShadedEdges, &b, &top, &lim, false).edges);
         assert!(!frame_fx(VisualStyle::ShadedEdges, &b, &top, &lim, true).edges);
@@ -971,6 +1010,18 @@ mod tests {
             assert!(n < 20);
         }
         assert!(l.max_scale > 0.1);
+    }
+
+    #[test]
+    fn cascades_follow_the_level_and_the_limits() {
+        let r = |t| { let b = Budgets::of(t, GpuClass::Integrated); frame_fx(VisualStyle::Shaded, &b, &ladder(&b)[0], &Limits::default(), false).cascades };
+        assert_eq!((r(Tier::Speed), r(Tier::Lite), r(Tier::Balanced), r(Tier::Quality)), (1, 1, 2, 3));
+        let webgl = Limits { max_cascades: 2, max_shadow: 1024, ..Limits::default() };
+        let b = Budgets::of(Tier::Quality, GpuClass::Discrete);
+        let f = frame_fx(VisualStyle::Shaded, &b, &ladder(&b)[0], &webgl, false);
+        assert_eq!((f.cascades, f.shadow_px), (2, 1024));
+        let one = Limits { max_cascades: 0, ..Limits::default() };
+        assert_eq!(one.apply(FrameFx::from_quality(Quality::High)).cascades, 1, "never zero");
     }
 
     #[test]
@@ -1036,5 +1087,42 @@ mod tests {
         assert!(bench_pass(&b, 20.0, 100.0));
         assert!(!bench_pass(&b, 20.1, 100.0));
         assert!(!bench_pass(&b, 10.0, 251.0));
+    }
+
+    #[test]
+    fn order_independent_glass_starts_at_balanced_and_never_in_safe_graphics() {
+        let on = |t: Tier| {
+            let b = Budgets::of(t, GpuClass::Discrete);
+            frame_fx(VisualStyle::Shaded, &b, &ladder(&b)[0], &Limits::default(), false).oit
+        };
+        assert_eq!([Tier::Speed, Tier::Lite, Tier::Balanced, Tier::Quality].map(on), [false, false, true, true]);
+        let safe = resolve(PerfLevel::Quality, &facts(GpuClass::Discrete), Some(0.1), true);
+        assert!(!on(safe));
+    }
+
+    /// Moving realistic frames: Low (Speed, Lite) none of the extras, Medium (Balanced) the glow,
+    /// High (Quality) glow and mirrors. The glow is the same at rest; mirrors there come at every level.
+    #[test]
+    fn live_glow_and_mirrors_follow_the_level() {
+        let lim = Limits::default();
+        let fx = |t: Tier, moving: bool| {
+            let b = Budgets::of(t, GpuClass::Discrete);
+            frame_fx(VisualStyle::Realistic, &b, &ladder(&b)[0], &lim, moving)
+        };
+        let moving: Vec<(bool, bool)> = [Tier::Speed, Tier::Lite, Tier::Balanced, Tier::Quality]
+            .map(|t| (fx(t, true).bloom, fx(t, true).live_ssr))
+            .to_vec();
+        assert_eq!(moving, [(false, false), (false, false), (true, false), (true, true)]);
+        for t in [Tier::Speed, Tier::Lite, Tier::Balanced, Tier::Quality] {
+            let f = fx(t, false);
+            assert_eq!(f.bloom, fx(t, true).bloom, "{t:?}: stopping the camera does not change the glow");
+            assert!(f.reflections && !f.live_ssr, "{t:?} at rest");
+            assert!(fx(t, true).reflections, "{t:?}: the still frame's mirrors are not a live cost");
+        }
+        let shaded = {
+            let b = Budgets::of(Tier::Quality, GpuClass::Discrete);
+            frame_fx(VisualStyle::Shaded, &b, &ladder(&b)[0], &lim, true)
+        };
+        assert!(!shaded.bloom && !shaded.live_ssr, "only the realistic style has them");
     }
 }

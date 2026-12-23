@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Distance maximale d’une tête à un mur dans cette classe ; également la portée d’une tête le long de chaque axe du plan lorsque la couverture est mesurée.",
  "gen.rule.fire.high.density.title": "Risque élevé : densité de calcul",
  "gen.rule.fire.high.density.desc": "Densité d’eau de calcul de cette classe ; avec la surface par tête, elle donne le débit d’une tête.",
+ "gen.rule.fire.high.design_heads.title": "Risque élevé : têtes s’ouvrant ensemble",
+ "gen.rule.fire.high.design_heads.desc": "Têtes supposées s’ouvrir ensemble : les collecteurs et colonnes sont dimensionnés pour ce nombre au plus.",
  "gen.rule.fire.deflector_below.title": "Déflecteur sous le plafond",
  "gen.rule.fire.deflector_below.desc": "Distance dont le déflecteur d’une tête pendante descend sous la face du plafond.",
  "gen.rule.fire.column_clear.title": "Dégagement par rapport aux poteaux",

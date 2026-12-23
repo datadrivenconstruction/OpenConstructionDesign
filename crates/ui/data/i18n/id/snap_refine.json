@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Tegak lurus dengan sebelumnya",
  "snap_refine.hint.parallel": "Sejajar dengan sebelumnya",
  "snap_refine.hint.on_axis": "Pada sumbu dinding",
- "snap_refine.no_snap": "Tanpa snap (Alt)"
+ "snap_refine.no_snap": "Tanpa snap (Alt)",
+ "snap_refine.settings.angle_step": "Langkah sudut",
+ "snap_refine.settings.angle_step_desc": "Tarikan arah saat menggambar dan menyeret: sudut siku menarik paling kuat, lalu kelipatan sudut ini yang diukur dari sumbu dinding yang sedang dikerjakan. 0 hanya menyisakan sudut siku. Tahan Shift untuk membebaskan; kunci di bilah status menetapkan arah."
 }

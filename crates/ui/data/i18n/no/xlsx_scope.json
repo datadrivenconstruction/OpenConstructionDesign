@@ -5,16 +5,19 @@
  "xlsx_scope.base_level": "Aktiv etasje",
  "xlsx_scope.base_selection": "Valg",
  "xlsx_scope.categories": "Kategorier",
+ "xlsx_scope.all": "Alle",
+ "xlsx_scope.none": "Ingen",
  "xlsx_scope.cat_walls": "vegger",
  "xlsx_scope.cat_openings": "dører",
  "xlsx_scope.cat_rooms": "rom",
  "xlsx_scope.cat_slabs": "dekker",
  "xlsx_scope.cat_curtains": "gardinvegger",
+ "xlsx_scope.cat_roofs": "takflater",
+ "xlsx_scope.cat_stairs": "trapper",
+ "xlsx_scope.cat_grids": "akser",
  "xlsx_scope.nothing_selected": "Ingenting er valgt: velg elementer først, eller velg et annet omfang.",
  "xlsx_scope.no_categories": "Kryss av minst én kategori.",
  "xlsx_scope.no_level": "Den aktive etasjen ble ikke funnet.",
  "xlsx_scope.export": "Eksporter",
- "xlsx_scope.preview_scope": "Eksportert omfang: {scope}. Elementer utenfor det endres eller slettes aldri.",
- "xlsx_scope.all": "Alle",
- "xlsx_scope.none": "Ingen"
+ "xlsx_scope.preview_scope": "Eksportert omfang: {scope}. Elementer utenfor det endres eller slettes aldri."
 }

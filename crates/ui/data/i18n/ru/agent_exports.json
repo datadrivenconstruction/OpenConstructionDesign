@@ -1,0 +1,9 @@
+{
+ "ai.tool.export_pdf": "Экспортирую листы в PDF",
+ "ai.tool.export_xlsx": "Экспортирую файл XLSX",
+ "ai.tool.save_project": "Предлагаю сохранить проект",
+ "ai.save_project.offer": "Сохранить проект {file}?",
+ "ai.save_project.note": "Файл на диске будет заменён вместе с вашими собственными несохранёнными правками.",
+ "ai.save_project.save": "Сохранить проект",
+ "ai.save_project.sent": "Сохранение начато"
+}

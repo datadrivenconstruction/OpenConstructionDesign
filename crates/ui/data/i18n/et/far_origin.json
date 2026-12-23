@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Selle mudeli koordinaadid ulatuvad kuni {km} km kaugusele alguspunktist. 3D-pilt võib väriseda ning haakumine ja mõõtmine 3D-s on ebatäpsed: asukohad ümardatakse seal {mm} mm sammuga. glTF-eksport ümardatakse samamoodi. Salvestatud koordinaadid ei muutu ja IFC-eksport kirjutab need täielikult."
+}

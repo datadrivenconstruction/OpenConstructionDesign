@@ -167,6 +167,8 @@ const SAME_TOOL: &[(&str, &str)] = &[
     ("view.section_box_fit", "view.section_box"),
     ("ctx.mep.fitting", "mep.fitting"),
     ("view.section_plane", "view.section"),
+    ("view.section_flip", "view.section"),
+    ("view.section_face", "view.section"),
     // the same runs drawn in the 3D view
     ("e3d.duct", "mep.duct"),
     ("e3d.pipe", "mep.pipe"),

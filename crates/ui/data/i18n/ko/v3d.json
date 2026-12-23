@@ -33,6 +33,8 @@
  "v3d.box.min": "시작 (X, Y, Z)",
  "v3d.box.max": "끝 (X, Y, Z)",
  "v3d.box.caps": "절단면 채우기",
+ "v3d.caps.unfilled": "단면에서 채우지 못한 요소: {n}",
+ "v3d.caps.unfilled_tip": "단면을 채우지 못한 요소 선택",
  "v3d.box.sel": "선택에서",
  "v3d.box.off": "끄기",
  "v3d.box.level": "레벨 위 절단",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "하이라이트 주변 글로우",
  "v3d.render.quality": "품질",
  "v3d.render.fast": "빠름",
- "v3d.render.high": "높음"
+ "v3d.render.high": "높음",
+ "cmd.view.section_flip": "절단 방향 뒤집기",
+ "v3d.cut.offset": "오프셋",
+ "v3d.msg.no_plane": "먼저 단면 평면을 켜세요.",
+ "cmd.view.section_face": "면에서 단면 자르기",
+ "v3d.cut.angle": "각도",
+ "v3d.cut.turn": "상자 회전",
+ "v3d.cut.pick_hint": "자를 면을 클릭하세요. Esc로 취소합니다.",
+ "v3d.cut.remove": "평면 제거",
+ "cmd.view.services_3d": "3D에서 건물 설비 보기",
+ "v3d.focus.imported": "가져온 설비",
+ "v3d.vg.ports": "연결부",
+ "v3d.vg.ports.tip": "장비가 연결되는 위치: 방향, 크기, 계통. 선택한 장비에 표시되며 시스템 탭에서는 모든 장비에 표시됩니다."
 }

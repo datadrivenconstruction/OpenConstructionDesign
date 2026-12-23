@@ -1,6 +1,8 @@
 {
  "snap_refine.settings.snap_px": "Snap radius",
  "snap_refine.settings.snap_px_desc": "How close the cursor must come to a point or line to snap, in screen pixels. Larger helps on touch screens and high-density displays.",
+ "snap_refine.settings.angle_step": "Angle step",
+ "snap_refine.settings.angle_step_desc": "Direction pull while drawing and dragging: right angles pull hardest, then steps of this angle measured from the axes of the walls you work on. 0 keeps the right angles only. Hold Shift to free it; the status-bar lock fixes the direction.",
  "snap_refine.settings.px_suffix": " px",
  "snap_refine.hint.horizontal": "Horizontal",
  "snap_refine.hint.vertical": "Vertical",

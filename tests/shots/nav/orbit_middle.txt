@@ -1,0 +1,9 @@
+# Shift + middle drag orbits; the picture is the view after it.
+size 1600x1000
+scene tower
+run view.3d
+wait 2
+nav pro
+drag shift+800,500 160,40 8 m
+frames 20
+shot nav_shift_middle_orbit.png

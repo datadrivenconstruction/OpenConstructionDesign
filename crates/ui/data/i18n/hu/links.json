@@ -13,6 +13,7 @@
  "links.not_loaded": "nincs betöltve",
  "links.loading": "betöltés…",
  "links.loading_all": "Hivatkozások betöltése",
+ "links.building": "elemek felépítése…",
  "links.levels": "szint",
  "links.elements": "elem",
  "links.offset": "Eltolás:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Ütközések ellenőrzése…",
  "links.clash.count": "Ütközések",
  "links.clash.none": "Nincs ütközés",
+ "links.clash.scope": "A hivatkozás ellenőrzött elemei: {n}, a hivatkozás minden elemfajtája",
+ "links.clash.limit": "Csak az első {n} ütközés látható",
  "links.clash.pick": "Válasszon modellelemet",
  "links.clash.failed": "Ütközésellenőrzés sikertelen",
  "links.err.no_module": "A .rvt modul nincs telepítve",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Padló",
  "links.kind.room": "Helyiség",
  "links.kind.mesh": "Elem",
- "links.kind.join": "Falcsatlakozás"
+ "links.kind.join": "Falcsatlakozás",
+ "links.kind.panel_system": "Panelrendszer",
+ "links.kind.shell_elem": "Héj",
+ "links.kind.struct_rest": "Acélszerkezet"
 }

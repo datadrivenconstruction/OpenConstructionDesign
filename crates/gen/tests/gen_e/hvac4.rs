@@ -85,14 +85,43 @@ fn a_housing_section_gets_balanced_ventilation() {
 /// a building drain that leaves the ground slab, though the ducts move the stacks about.
 #[test]
 fn a_ventilated_hospital_drains_every_stack_to_the_building_drain() {
-    use ddc_gen::project::SvcSys;
     let v = json!({"typology": "hospital_wing", "floors": 4, "floor_height": 4.2, "services": true, "lift": true,
         "footprint": {"width": 80.0, "depth": 20.0}, "roof": {"kind": "flat"}, "basements": 0,
         "rules": {"core.lift_shaft_w": 2.6, "core.lift_shaft_d": 2.8}});
     let p = build_project(&parse_spec(&v).unwrap()).unwrap();
     assert!(!p.hvac.ducts.is_empty(), "no ducts");
-    let runs: Vec<&Vec<(f64, f64, f64)>> = p.services.water.iter().filter(|r| r.sys == SvcSys::Sanitary).map(|r| &r.points).collect();
-    assert!(!runs.is_empty(), "no drains");
+    let (cut, all) = cut_runs(&p, ddc_gen::project::SvcSys::Sanitary);
+    assert!(cut.is_empty(), "{} of {all} drains reach no building drain, first {:?}", cut.len(), cut.first());
+}
+
+/// A block whose risers no single line under the slab serves takes several mains: no stack is
+/// left without an outlet and no riser without an inlet, and none is lost in silence.
+#[test]
+fn a_block_with_many_risers_joins_every_one_to_a_main() {
+    use ddc_gen::project::SvcSys;
+    for (name, brief) in [
+        ("apartment_block", include_str!("../data/apartment_block.json")),
+        ("office", include_str!("../data/office.json")),
+    ] {
+        let mut v: serde_json::Value = serde_json::from_str(brief).unwrap();
+        v["services"] = json!(true);
+        v["sprinklers"] = json!(true);
+        let p = build_project(&parse_spec(&v).unwrap()).unwrap();
+        for sys in [SvcSys::Sanitary, SvcSys::Cold, SvcSys::Hot] {
+            let (cut, all) = cut_runs(&p, sys);
+            assert!(cut.is_empty(), "{name}, {sys:?}: {} of {all} runs reach no main, first {:?}", cut.len(), cut.first());
+        }
+        let cut_off: Vec<_> = p.services.issues.iter().filter(|i| i.contains("reach no")).collect();
+        assert!(cut_off.is_empty(), "{name}: {cut_off:?}");
+    }
+}
+
+type Line = Vec<(f64, f64, f64)>;
+
+/// The runs of a water system whose network never leaves the ground slab, and the count of all.
+fn cut_runs(p: &ddc_gen::project::GProject, sys: ddc_gen::project::SvcSys) -> (Vec<Line>, usize) {
+    let runs: Vec<&Vec<(f64, f64, f64)>> = p.services.water.iter().filter(|r| r.sys == sys).map(|r| &r.points).collect();
+    assert!(!runs.is_empty(), "no runs of {sys:?}");
     let on = |q: (f64, f64, f64), pts: &[(f64, f64, f64)]| {
         pts.windows(2).any(|w| {
             let (a, b) = (w[0], w[1]);
@@ -124,6 +153,6 @@ fn a_ventilated_hospital_drains_every_stack_to_the_building_drain() {
     let (y0, y1) = slab.iter().fold((f64::MAX, f64::MIN), |a, q| (a.0.min(q.1), a.1.max(q.1)));
     let outside = |q: &(f64, f64, f64)| q.2 < 0.0 && (q.0 < x0 - 1e-6 || q.0 > x1 + 1e-6 || q.1 < y0 - 1e-6 || q.1 > y1 + 1e-6);
     let drained: std::collections::BTreeSet<usize> = (0..runs.len()).filter(|&i| runs[i].iter().any(outside)).map(|i| find(&mut root, i)).collect();
-    let cut: Vec<_> = (0..runs.len()).filter(|&i| !drained.contains(&find(&mut root, i))).map(|i| runs[i]).collect();
-    assert!(cut.is_empty(), "{} of {} drains reach no building drain, first {:?}", cut.len(), runs.len(), cut.first());
+    let cut: Vec<_> = (0..runs.len()).filter(|&i| !drained.contains(&find(&mut root, i))).map(|i| runs[i].clone()).collect();
+    (cut, runs.len())
 }

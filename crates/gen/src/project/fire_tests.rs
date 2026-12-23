@@ -24,6 +24,7 @@ fn hazard_classes_read_their_rules() {
     assert_eq!((l.spacing, l.area, l.wall, l.density), (rule("fire.light.spacing"), rule("fire.light.head_area"), rule("fire.light.wall_max"), rule("fire.light.density")));
     assert_eq!((o.spacing, o.area, o.wall, o.density), (rule("fire.head_spacing"), rule("fire.head_area"), rule("fire.head_wall_max"), rule("fire.density")));
     assert_eq!((h.spacing, h.area, h.wall, h.density), (rule("fire.high.spacing"), rule("fire.high.head_area"), rule("fire.high.wall_max"), rule("fire.high.density")));
+    assert_eq!((l.design_heads, o.design_heads, h.design_heads), (rule("fire.design_heads"), rule("fire.design_heads"), rule("fire.high.design_heads")));
     // heavier classes put heads closer and give more water per square metre
     assert!(l.area > o.area && o.area > h.area && l.density < o.density && o.density < h.density);
     assert_eq!(hazard_of(RoomKind::Office).name(), "light");
@@ -67,14 +68,14 @@ fn rows_keep_off_the_columns() {
     let hz = Hazard::class(ORDINARY);
     let (_, ys0) = grid_for(&bbox(&room), &hz);
     let col = GColumn { at: (6.0, ys0[1]), rotation: 0.0, section: (0.4, 0.4) };
-    let (xs, ys) = grid_clear(&room, &hz, std::slice::from_ref(&col));
+    let (xs, ys) = grid_clear(&room, &hz, std::slice::from_ref(&col), (0, 0));
     let pad = rule("fire.column_clear") + 0.2;
     assert!(ys.iter().all(|y| (y - col.at.1).abs() >= pad - 1e-9), "{ys:?}");
     let hs: Vec<P2> = heads(&room, (xs, ys)).into_iter().filter_map(|q| clear_of_columns(std::slice::from_ref(&col), q)).collect();
     let (share, gap) = coverage_sq(&room, &hs, &hz);
     assert!(share == 1.0 && gap.is_none(), "{share} {gap:?}");
     // with no column the grid is the plain one
-    assert_eq!(grid_clear(&room, &hz, &[]).1, ys0);
+    assert_eq!(grid_clear(&room, &hz, &[], (0, 0)).1, ys0);
 }
 
 /// The coverage test finds the corner a missing head leaves.

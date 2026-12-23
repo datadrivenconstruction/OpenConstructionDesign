@@ -238,7 +238,7 @@ impl Model {
             .ok_or_else(|| Error::Invalid("family: the copy has no type".into()))?;
         self.set_comp_type_values(t, &vals)?;
         spec.ctype = t;
-        self.update_component(inst, &spec)
+        self.mep_update_device(inst, &spec)
     }
 
     /// Keeps the formula: the one parameter it reads takes the value that gives `value`.
@@ -301,7 +301,7 @@ impl Model {
                 for c in all {
                     let mut s = m.component(c)?;
                     put(&mut s.values);
-                    m.update_component(c, &s)?;
+                    m.mep_update_device(c, &s)?;
                 }
                 return Ok(inst);
             }

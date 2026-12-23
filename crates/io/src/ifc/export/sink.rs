@@ -292,7 +292,10 @@ pub fn export_ifc_to(
     let bytes = sink.finish()?;
     drop(sp);
     let _sp = ddc_model::perf::span("ifc.stats");
-    stats_of(model, &g, bytes)
+    let mut stats = stats_of(model, &g, bytes)?;
+    let lang = crate::words::model_lang(model, "en");
+    stats.warnings.extend(crate::ifc::weights_unit_note(model, &lang));
+    Ok(stats)
 }
 
 /// [`export_ifc_to`] a new file at `path`. The caller fsyncs and checks it.

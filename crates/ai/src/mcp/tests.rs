@@ -14,7 +14,8 @@ use std::time::{Duration, Instant};
 
 const TOKEN: &str = "right-token";
 
-/// Answers with the call's name; `view_snapshot` adds an image, `get_plan` fails with hostile text.
+/// Answers with the call's name; `view_snapshot` adds an image (`bytes` sets its size), `pad` makes
+/// the text longer, `get_plan` fails with hostile text.
 fn worker(rx: mpsc::Receiver<McpCall>, seen: Arc<AtomicUsize>) {
     thread::spawn(move || {
         while let Ok(call) = rx.recv() {
@@ -22,16 +23,24 @@ fn worker(rx: mpsc::Receiver<McpCall>, seen: Arc<AtomicUsize>) {
             if !call.gate.start() {
                 continue;
             }
+            let began = Instant::now();
             let mut out = ToolOutcome::ok(format!(
                 "{},\"tool\":{},\"client\":{}}}",
                 tools::FENCE,
                 J::String(call.name.clone()),
                 J::String(call.client.clone())
             ));
+            if let Some(n) = call.args["pad"].as_u64() {
+                out = ToolOutcome::ok(format!("{},\"pad\":\"{}\"}}", tools::FENCE, "x".repeat(n as usize)));
+            }
             if call.name == "view_snapshot" {
+                let bytes = match call.args["bytes"].as_u64() {
+                    Some(n) => vec![7; n as usize],
+                    None => vec![1, 2, 3],
+                };
                 out.images.push(ImageData {
                     mime: "image/png",
-                    bytes: Arc::new(vec![1, 2, 3]),
+                    bytes: Arc::new(bytes),
                     width: 1,
                     height: 1,
                 });
@@ -44,6 +53,7 @@ fn worker(rx: mpsc::Receiver<McpCall>, seen: Arc<AtomicUsize>) {
                 let r = refusal::of(RefusalCode::SnapshotsOff).fix(refusal::open_settings());
                 out = crate::registry::CmdError::from_text(&refusal::wire(&r)).outcome();
             }
+            call.gate.note_work(began.elapsed());
             let _ = call.reply.send(out);
         }
     });
@@ -1025,6 +1035,209 @@ fn compact_list_finds_describes_and_runs_every_tool() {
     assert_eq!(seen.load(Ordering::SeqCst), before + 1);
 }
 
+/// `(content blocks, parsed first text)` of a `use_tools` reply.
+fn batch_of(c: &Client, calls: &[J]) -> (Vec<J>, J) {
+    let r = c.request("tools/call", json!({"name": tools::USE_TOOLS, "arguments": {"calls": calls}})).unwrap();
+    assert_eq!(r.status, 200);
+    let v = r.json();
+    let content = v["result"]["content"].as_array().unwrap().clone();
+    let batch = serde_json::from_str(content[0]["text"].as_str().unwrap()).unwrap();
+    (content, batch)
+}
+
+/// The entry of call `i` with its image blocks put back where a lone call has them.
+fn whole_entry(content: &[J], batch: &J, i: usize) -> J {
+    let mut got = batch["results"][i]["result"].clone();
+    for b in content.iter().filter(|b| b["type"] == "image" && b["_meta"]["ddc.editor/call"] == json!(i)) {
+        let mut b = b.clone();
+        b.as_object_mut().unwrap().remove("_meta");
+        got["content"].as_array_mut().unwrap().push(b);
+    }
+    got
+}
+
+/// `use_tools`: each entry with its pictures is exactly the `result` of a lone call of that tool,
+/// in order; pictures are image blocks of the reply, never base64 inside the text; a refused entry stops no other; the batch has a size limit.
+#[test]
+fn a_batch_answers_every_call_like_a_lone_call() {
+    let (_h, c, seen) = start();
+    let names = ["get_context", "view_snapshot", "get_plan", "get_context"];
+    let lone: Vec<J> = names
+        .iter()
+        .map(|n| c.request("tools/call", json!({"name": n, "arguments": {}})).unwrap().json()["result"].clone())
+        .collect();
+    let before = seen.load(Ordering::SeqCst);
+    let calls: Vec<J> = names.iter().map(|n| json!({"name": n, "arguments": {}})).collect();
+    let (content, batch) = batch_of(&c, &calls);
+    let results = batch["results"].as_array().unwrap();
+    assert_eq!(results.len(), names.len());
+    for (i, r) in results.iter().enumerate() {
+        assert_eq!(r["name"], names[i]);
+        assert_eq!(whole_entry(&content, &batch, i), lone[i], "entry {i}");
+    }
+    let pictures: Vec<&J> = content.iter().filter(|b| b["type"] == "image").collect();
+    assert_eq!(pictures.len(), 1);
+    assert_eq!(pictures[0]["_meta"]["ddc.editor/call"], 1, "the picture names its call");
+    let data = pictures[0]["data"].as_str().unwrap();
+    assert!(!content[0]["text"].as_str().unwrap().contains(data), "no picture inside the text");
+    let label: J = serde_json::from_str(content[1]["text"].as_str().unwrap()).unwrap();
+    assert_eq!((&label["call"], &label["tool"]), (&json!(1), &json!("view_snapshot")));
+    assert!(batch.get("left_out").is_none(), "{batch}");
+    assert_eq!(seen.load(Ordering::SeqCst), before + names.len(), "the editor ran each call once");
+
+    let before = seen.load(Ordering::SeqCst);
+    let mixed = json!({"calls": [
+        {"name": "get_context"},
+        {"name": tools::USE_TOOL, "arguments": {"name": "get_context"}},
+        {"name": "no_such_tool"},
+        {"name": "get_context", "arguments": 5},
+        {"name": "get_context", "arguments": {}},
+    ]});
+    let (batch, is_error) = c.tool(tools::USE_TOOLS, mixed);
+    assert!(!is_error, "{batch}");
+    let r = batch["results"].as_array().unwrap();
+    let errs: Vec<bool> = r.iter().map(|e| e["result"]["isError"].as_bool().unwrap()).collect();
+    assert_eq!(errs, [false, true, true, true, false], "{batch}");
+    assert_eq!(seen.load(Ordering::SeqCst), before + 2, "only the two good calls reached the editor");
+
+    for bad in [json!({"calls": []}), json!({}), json!({"calls": vec![json!({"name": "get_context"}); tools::BATCH_MAX + 1]})] {
+        let before = seen.load(Ordering::SeqCst);
+        let (_, is_error) = c.tool(tools::USE_TOOLS, bad);
+        assert!(is_error);
+        assert_eq!(seen.load(Ordering::SeqCst), before, "a refused batch runs nothing");
+    }
+}
+
+/// The whole reply of a batch stays under its size, and it names the replies and pictures that
+/// did not fit; the others arrive complete.
+#[test]
+fn a_batch_reply_is_capped_and_names_what_it_left_out() {
+    let cap = 40_000;
+    let (_h, c, seen) = start_with(McpLimits { max_batch_reply: cap, ..McpLimits::default() });
+    let calls = [
+        json!({"name": "get_context", "arguments": {}}),
+        json!({"name": "view_snapshot", "arguments": {"bytes": 9_000}}),
+        json!({"name": "get_context", "arguments": {"pad": 60_000}}),
+        json!({"name": "view_snapshot", "arguments": {"bytes": 30_000}}),
+        json!({"name": "get_context", "arguments": {}}),
+    ];
+    let lone: Vec<J> = calls.iter().map(|p| c.request("tools/call", p.clone()).unwrap().json()["result"].clone()).collect();
+    let before = seen.load(Ordering::SeqCst);
+    let r = c.request("tools/call", json!({"name": tools::USE_TOOLS, "arguments": {"calls": calls}})).unwrap();
+    assert!(r.body.len() <= cap, "{} bytes", r.body.len());
+    let (content, batch) = batch_of(&c, &calls);
+    assert_eq!(seen.load(Ordering::SeqCst), before + 2 * calls.len());
+    assert_eq!(batch["left_out"]["replies"], json!([2]), "{batch}");
+    assert_eq!(batch["left_out"]["pictures"], json!([3]), "{batch}");
+    assert!(batch["left_out"]["note"].as_str().unwrap().contains("never repeat a write"));
+    for i in [0, 1, 4] {
+        assert_eq!(whole_entry(&content, &batch, i), lone[i], "entry {i}");
+    }
+    let stub: J = serde_json::from_str(batch["results"][2]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(stub["status"], "left_out", "{stub}");
+    assert_eq!(batch["results"][2]["result"]["isError"], false, "the call itself did not fail");
+    assert_eq!(content.iter().filter(|b| b["type"] == "image").count(), 1);
+}
+
+/// A batch pays for each of its calls; one that cannot pay runs nothing and says when to return.
+#[test]
+fn a_batch_pays_the_rate_limit_for_every_call() {
+    let (_h, c, seen) = start_with(McpLimits {
+        rate_per_s: 0.5,
+        rate_burst: 60.0,
+        ..McpLimits::default()
+    });
+    let ask = |n: usize| {
+        let calls = vec![json!({"name": "get_context"}); n];
+        c.request("tools/call", json!({"name": tools::USE_TOOLS, "arguments": {"calls": calls}})).unwrap()
+    };
+    assert_eq!(ask(50).status, 200);
+    assert_eq!(seen.load(Ordering::SeqCst), 50);
+    let second = ask(50);
+    assert_eq!(second.status, 429);
+    let wait: u64 = second.header("Retry-After").unwrap().parse().unwrap();
+    assert!(wait > 1, "{wait} s would not be enough");
+    assert_eq!(seen.load(Ordering::SeqCst), 50, "a refused batch runs nothing");
+
+    let (_h, c, _) = start_with(McpLimits {
+        rate_per_s: 0.5,
+        rate_burst: 3.0,
+        ..McpLimits::default()
+    });
+    let calls = vec![json!({"name": "get_context"}); 5];
+    let (_, batch) = batch_of(&c, &calls);
+    assert_eq!(batch["results"].as_array().unwrap().len(), 5, "a full bucket carries any batch");
+    assert_eq!(c.request("tools/list", json!({})).unwrap().status, 429, "its calls are paid later");
+}
+
+/// One deadline for the batch: when it passes, every call the worker has not started goes back,
+/// and exactly the calls that ran have an answer.
+#[test]
+fn a_batch_has_one_deadline_for_all_its_calls() {
+    let (tx, rx) = mpsc::channel::<McpCall>();
+    let ran = Arc::new(AtomicUsize::new(0));
+    let count = ran.clone();
+    thread::spawn(move || {
+        while let Ok(call) = rx.recv() {
+            if call.gate.start() {
+                count.fetch_add(1, Ordering::SeqCst);
+                thread::sleep(Duration::from_millis(60));
+                let _ = call.reply.send(ToolOutcome::ok(format!("{},\"ran\":true}}", tools::FENCE)));
+            }
+        }
+    });
+    let h = serve_with(
+        McpConfig { port: 0, token: Secret::new(TOKEN) },
+        McpLimits { call_wait: Duration::from_millis(150), ..McpLimits::default() },
+        tx,
+    )
+    .unwrap();
+    let c = Client::new(h.port(), TOKEN);
+    let calls = vec![json!({"name": "get_context"}); 12];
+    let (_, batch) = batch_of(&c, &calls);
+    let states: Vec<bool> = batch["results"].as_array().unwrap().iter().map(|r| r["result"]["isError"] == false).collect();
+    let answered = states.iter().filter(|ok| **ok).count();
+    assert_eq!(states.len(), 12);
+    assert!(answered < 12, "the wait began again for every call: {states:?}");
+    assert_eq!(answered, ran.load(Ordering::SeqCst), "{states:?}");
+    assert!(!states[11], "{states:?}");
+    let last: J = serde_json::from_str(batch["results"][11]["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(last["status"], "busy", "{last}");
+}
+
+/// The compact list carries the batch tool, and it is a meta tool like the other three.
+#[test]
+fn the_compact_list_offers_the_batch_tool() {
+    let (_h, mut c, _) = start();
+    c.path = "/mcp?tools=compact".to_string();
+    let l = c.request("tools/list", json!({})).unwrap().json();
+    let names: Vec<&str> = l["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
+    assert!(names.contains(&tools::USE_TOOLS), "{names:?}");
+    assert!(tools::is_meta(tools::USE_TOOLS));
+}
+
+/// Every call is counted once, with the worker's own time apart from the rest, and a call that
+/// follows another does not wait out the accept loop's idle sleep.
+#[test]
+fn calls_are_counted_and_a_series_does_not_wait_for_the_accept_sleep() {
+    let (h, c, _) = start();
+    let _ = c.tool("get_context", json!({}));
+    let s0 = h.call_stats();
+    let t = Instant::now();
+    for _ in 0..40 {
+        let (_, is_error) = c.tool("get_context", json!({}));
+        assert!(!is_error);
+    }
+    let per_call = t.elapsed() / 40;
+    let s = h.call_stats();
+    assert_eq!(s.calls - s0.calls, 40);
+    assert!(s.total_us >= s.work_us && s.total_us >= s.queued_us, "{s:?}");
+    assert!(
+        per_call < Duration::from_millis(5),
+        "{per_call:?} a call: the idle sleep of the accept loop (15 ms) is back"
+    );
+}
+
 /// `?tools=core`: at most ten tools, a tenth of the full list's tokens or less; docs_lookup,
 /// find_tools by exact name and use_tool reach the guides and every other tool.
 #[test]
@@ -1088,3 +1301,302 @@ fn mcp_bench_tasks_name_real_tools() {
         assert!(!n.contains('_') || !t["task"].as_str().unwrap().contains(n), "the task gives the tool name away: {t}");
     }
 }
+
+use std::io::{Read as _, Write as _};
+
+fn free_port() -> u16 {
+    let l = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    l.local_addr().unwrap().port()
+}
+
+fn anonymous(c: &Client) -> Vec<(String, String)> {
+    replace(c.base_headers(0), "Authorization", None)
+}
+
+#[test]
+fn a_call_the_editor_does_not_take_is_answered_with_the_reason_at_once() {
+    // the editor's queue exists but nothing drains it: a minimized or blocked window
+    let (tx, rx) = mpsc::channel();
+    let h = serve_with(
+        McpConfig {
+            port: 0,
+            token: Secret::new(TOKEN),
+        },
+        McpLimits {
+            pickup_wait: Duration::from_millis(300),
+            call_wait: Duration::from_secs(8),
+            ..McpLimits::default()
+        },
+        tx,
+    )
+    .unwrap();
+    let t = Instant::now();
+    let (reply, is_error) = Client::new(h.port(), TOKEN).tool("get_context", json!({}));
+    assert!(t.elapsed() < Duration::from_secs(4), "answered after {:?}", t.elapsed());
+    assert!(is_error);
+    assert_eq!(reply["status"], "busy");
+    assert_eq!(reply["reason"], "editor_not_taking_calls");
+    assert!(reply["next"].as_str().unwrap().contains("front"), "{reply}");
+    let call = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(!call.gate.start(), "a call that was answered as not taken never runs later");
+}
+
+#[test]
+fn a_slow_editor_that_took_the_call_keeps_its_time() {
+    let (tx, rx) = mpsc::channel();
+    let h = serve_with(
+        McpConfig {
+            port: 0,
+            token: Secret::new(TOKEN),
+        },
+        McpLimits {
+            pickup_wait: Duration::from_millis(300),
+            call_wait: Duration::from_secs(20),
+            ..McpLimits::default()
+        },
+        tx,
+    )
+    .unwrap();
+    thread::spawn(move || {
+        let call = rx.recv().unwrap();
+        assert!(call.gate.start());
+        thread::sleep(Duration::from_millis(900));
+        let _ = call.reply.send(ToolOutcome::ok(format!("{},\"tool\":\"slow\"}}", tools::FENCE)));
+    });
+    let (reply, is_error) = Client::new(h.port(), TOKEN).tool("get_context", json!({}));
+    assert!(!is_error, "{reply}");
+    assert_eq!(reply["tool"], "slow");
+}
+
+#[test]
+fn health_tells_the_editor_from_another_program_without_a_token() {
+    let (_h, c, seen) = start();
+    let r = c.raw("GET", "/health", &anonymous(&c), b"").unwrap();
+    assert_eq!(r.status, 200);
+    let v = r.json();
+    assert_eq!(v["server"], "ddc-editor");
+    assert_eq!(v["auth"], "bearer");
+    assert!(v.get("token").is_none() && v.get("clients").is_none());
+    let foreign = replace(anonymous(&c), "Host", Some("evil.example"));
+    assert_eq!(c.raw("GET", "/health", &foreign, b"").unwrap().status, 403, "a foreign page learns nothing");
+    assert_eq!(seen.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_client_that_looks_for_an_auth_server_finds_none() {
+    let (_h, c, _) = start();
+    for path in ["/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server"] {
+        let r = c.raw("GET", path, &anonymous(&c), b"").unwrap();
+        assert_eq!(r.status, 404, "{path}");
+        assert!(r.body.is_empty());
+    }
+}
+
+#[test]
+fn the_check_passes_against_a_live_editor_and_names_every_step() {
+    let (_h, c, _) = start();
+    let r = check::run(c.port, Some(&Secret::new(TOKEN)), Duration::from_secs(20));
+    assert_eq!(r.verdict, check::Verdict::Ready, "{}", r.to_text());
+    let names: Vec<&str> = r.steps.iter().map(|s| s.name).collect();
+    assert_eq!(names, ["listening", "server", "handshake", "tools", "editor"]);
+    assert!(r.steps.iter().all(|s| s.ok), "{}", r.to_text());
+    assert!(r.tools > 10 && r.list_bytes > 1000, "{} tools, {} bytes", r.tools, r.list_bytes);
+    assert!(!r.to_text().contains(TOKEN), "the token never shows in a report");
+    assert_eq!(r.to_json()["ok"], true);
+}
+
+#[test]
+fn the_check_says_when_the_token_is_not_the_current_one() {
+    let (_h, c, _) = start();
+    let r = check::run(c.port, Some(&Secret::new("an-old-token")), Duration::from_secs(10));
+    assert_eq!(r.verdict, check::Verdict::TokenRejected, "{}", r.to_text());
+    assert!(r.next.contains("Copy the client configuration"), "{}", r.next);
+    assert!(!r.to_text().contains("an-old-token"));
+    let none = check::run(c.port, None, Duration::from_secs(10));
+    assert_eq!(none.verdict, check::Verdict::NoToken);
+}
+
+#[test]
+fn the_check_says_when_another_program_holds_the_port() {
+    let l = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = l.local_addr().unwrap().port();
+    thread::spawn(move || {
+        while let Ok((mut s, _)) = l.accept() {
+            // the whole request is read first: an answer to unread data can be reset on its way
+            let mut head = Vec::new();
+            let mut b = [0u8; 1];
+            while !head.ends_with(b"\r\n\r\n") {
+                if s.read(&mut b).unwrap_or(0) == 0 {
+                    break;
+                }
+                head.push(b[0]);
+            }
+            let text = String::from_utf8_lossy(&head).to_lowercase();
+            let n = text
+                .lines()
+                .find_map(|l| l.strip_prefix("content-length:"))
+                .and_then(|v| v.trim().parse::<usize>().ok())
+                .unwrap_or(0);
+            let _ = s.read_exact(&mut vec![0u8; n]);
+            let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello");
+        }
+    });
+    let r = check::run(port, Some(&Secret::new(TOKEN)), Duration::from_secs(5));
+    assert_eq!(r.verdict, check::Verdict::NotOurs, "{}", r.to_text());
+    assert!(r.next.contains("Another program"), "{}", r.next);
+}
+
+#[test]
+fn the_check_says_when_the_window_does_not_take_calls() {
+    let (tx, _rx) = mpsc::channel();
+    let h = serve_with(
+        McpConfig {
+            port: 0,
+            token: Secret::new(TOKEN),
+        },
+        McpLimits {
+            pickup_wait: Duration::from_millis(300),
+            ..McpLimits::default()
+        },
+        tx,
+    )
+    .unwrap();
+    let r = check::run(h.port(), Some(&Secret::new(TOKEN)), Duration::from_secs(10));
+    assert_eq!(r.verdict, check::Verdict::EditorNotTaking, "{}", r.to_text());
+    assert!(r.steps.iter().filter(|s| s.ok).count() >= 4, "the handshake and the list worked: {}", r.to_text());
+    assert!(r.next.contains("front"), "{}", r.next);
+}
+
+fn lines_of(replies: &[u8]) -> Vec<J> {
+    String::from_utf8_lossy(replies)
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect()
+}
+
+#[test]
+fn the_stdio_bridge_answers_the_handshake_while_the_editor_is_closed() {
+    let port = free_port();
+    let input = [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "client"}}}),
+        json!({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+        json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+        json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "connection_status", "arguments": {}}}),
+    ]
+    .map(|l| l.to_string() + "\n")
+    .concat();
+    let mut out = Vec::new();
+    run(
+        &StdioConfig {
+            port,
+            token: Secret::new(TOKEN),
+            compact: false,
+            core: false,
+        },
+        &mut input.as_bytes(),
+        &mut out,
+    )
+    .unwrap();
+    let r = lines_of(&out);
+    assert_eq!(r.len(), 3, "the notification gets no answer: {r:?}");
+    assert_eq!(r[0]["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(r[0]["result"]["serverInfo"]["name"], "ddc-editor-bridge");
+    assert!(r[0]["result"]["instructions"].as_str().unwrap().contains("connection_status"));
+    let tools = r[1]["result"]["tools"].as_array().unwrap();
+    assert_eq!(tools.len(), 1);
+    assert_eq!(tools[0]["name"], "connection_status");
+    assert_eq!(r[2]["result"]["isError"], true);
+    let text = r[2]["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.contains("nothing answers") && text.contains("Next:"), "{text}");
+}
+
+#[test]
+fn the_stdio_bridge_hands_the_handshake_to_an_editor_that_comes_up_later() {
+    let port = free_port();
+    let mut b = super::stdio::Bridge::new(port, Some(Secret::new(TOKEN)), false, false);
+    let init = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "late"}}});
+    let list = |id: u32| json!({"jsonrpc": "2.0", "id": id, "method": "tools/list"});
+    assert_eq!(b.forward(&init, None).unwrap()["result"]["serverInfo"]["name"], "ddc-editor-bridge");
+    assert_eq!(b.forward(&list(2), None).unwrap()["result"]["tools"].as_array().unwrap().len(), 1);
+
+    let (tx, rx) = mpsc::channel();
+    worker(rx, Arc::new(AtomicUsize::new(0)));
+    let _h = serve_with(
+        McpConfig {
+            port,
+            token: Secret::new(TOKEN),
+        },
+        McpLimits::default(),
+        tx,
+    )
+    .unwrap();
+    let real = b.forward(&list(3), None).unwrap();
+    assert!(real["result"]["tools"].as_array().unwrap().len() > 10, "{real}");
+    assert!(
+        b.notes.iter().any(|n| n["method"] == "notifications/tools/list_changed"),
+        "the client is told that the list changed"
+    );
+}
+
+#[test]
+fn a_renewed_token_needs_no_change_in_the_client() {
+    let (_h, c, _) = start();
+    let asked = std::cell::Cell::new(0);
+    let current = || {
+        asked.set(asked.get() + 1);
+        Some(Secret::new(if asked.get() == 1 { "stale-token" } else { TOKEN }))
+    };
+    let input = [
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "client"}}}),
+        json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+    ]
+    .map(|l| l.to_string() + "\n")
+    .concat();
+    let mut out = Vec::new();
+    super::stdio::run_following(c.port, false, false, &current, &mut input.as_bytes(), &mut out).unwrap();
+    let r = lines_of(&out);
+    assert_eq!(r[0]["result"]["serverInfo"]["name"], "ddc-editor", "{r:?}");
+    assert!(r[1]["result"]["tools"].as_array().unwrap().len() > 10);
+    assert!(!String::from_utf8_lossy(&out).contains("stale-token"));
+}
+
+#[test]
+fn the_handshake_does_not_wait_for_the_editor() {
+    // nothing drains the queue, as in a window that is not drawing frames
+    let (tx, _rx) = mpsc::channel();
+    let h = serve(
+        McpConfig {
+            port: 0,
+            token: Secret::new(TOKEN),
+        },
+        tx,
+    )
+    .unwrap();
+    let c = Client::new(h.port(), TOKEN);
+    let t = Instant::now();
+    let d = c.request("server/discover", json!({})).unwrap();
+    let l = c.request("tools/list", json!({})).unwrap();
+    assert_eq!((d.status, l.status), (200, 200));
+    assert!(t.elapsed() < Duration::from_secs(3), "{:?}", t.elapsed());
+    assert!(d.json()["result"]["instructions"].as_str().unwrap().contains("Work in stages"));
+}
+
+/// The size and the time of the tool list an agent loads at connection: bounds, so that a list
+/// that grows past what a client copes with fails here, with the numbers in the message.
+#[test]
+fn the_tool_lists_stay_within_a_size_and_a_time_an_agent_can_load() {
+    let (_h, mut c, _) = start();
+    let mut seen = Vec::new();
+    for (name, path, max_bytes) in [("full", "/mcp", 900_000usize), ("compact", "/mcp?tools=compact", 120_000), ("core", "/mcp?tools=core", 40_000)] {
+        c.path = path.to_string();
+        let t = Instant::now();
+        let r = c.request("tools/list", json!({})).unwrap();
+        let took = t.elapsed();
+        assert_eq!(r.status, 200, "{name}");
+        let n = r.json()["result"]["tools"].as_array().map_or(0, Vec::len);
+        seen.push(format!("{name}: {n} tools, {} bytes, {took:?}", r.body.len()));
+        assert!(n > 0 && r.body.len() < max_bytes, "{name} list too large: {}", seen.join("; "));
+        assert!(took < Duration::from_secs(2), "{name} list slow: {}", seen.join("; "));
+    }
+}
+

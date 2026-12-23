@@ -26,5 +26,6 @@
  "v3d.status.loading": "형상 로드 중: 모델 일부가 아직 화면에 없음",
  "v3d.status.coarse": "단순화된 형상: {v} — 정밀 메시가 메모리에 없음",
  "v3d.status.index": "선택 인덱스 구축 중: 아직 호버 없음, 클릭 시 전체 검색",
- "v3d.status.refining": "뷰 정제 중: {v} 남음"
+ "v3d.status.refining": "뷰 정제 중: {v} 남음",
+ "v3d.status.families": "단순하게 그린 패밀리: {v}: 삼각형 한도 초과, 내보내기에는 모든 세부가 유지됨"
 }

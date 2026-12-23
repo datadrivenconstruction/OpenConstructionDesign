@@ -7,7 +7,7 @@
   "banqueting_hotel"
  ],
  "base": "apartment_section",
- "note": "hotel: guest rooms and suites, each with its own ensuite bathroom, on both sides of one corridor over a two-storey podium; the ground floor holds the lobby, restaurant and its kitchen, the first floor the ballroom with its foyer and meeting rooms, one level below ground the laundry, stores, staff changing and plant",
+ "note": "hotel: guest rooms and suites, each with its own ensuite bathroom, on both sides of one corridor over a two-storey podium; the ground floor holds the lobby, restaurant and its kitchen, the first floor the ballroom with its foyer and meeting rooms, one level below ground the laundry, stores, staff changing and plant; the loads, floor loads and air changes of the room classes are assumptions of the program without a recorded source, no claim of compliance with a standard",
  "brief": {
   "name": {
    "en": "Hotel"

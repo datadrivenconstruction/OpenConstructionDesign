@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "隐藏",
  "mcp.set.copy_config": "复制 AI 智能体配置",
- "mcp.set.no_token": "尚无访问令牌。请先开启服务器。"
+ "mcp.set.no_token": "尚无访问令牌。请先开启服务器。",
+ "mcp.check.caption": "连接",
+ "mcp.check.button": "检查连接",
+ "mcp.check.running": "正在检查",
+ "mcp.check.tip": "以 AI 客户端的方式连接到此服务器，并指出问题所在及下一步操作。",
+ "mcp.check.result": "结果",
+ "mcp.check.ok": "已连接",
+ "mcp.check.bad": "未连接",
+ "mcp.check.mark.ok": "正常",
+ "mcp.check.mark.failed": "失败",
+ "mcp.check.step.listening": "端口",
+ "mcp.check.step.server": "服务器",
+ "mcp.check.step.handshake": "握手",
+ "mcp.check.step.tools": "工具列表",
+ "mcp.check.step.editor": "编辑器窗口",
+ "mcp.check.next.ready": "将服务器添加到你的 AI 客户端：在此复制客户端配置，或给客户端提供命令 ddc mcp stdio。",
+ "mcp.check.next.not_running": "端口 {port} 无任何响应。请在此开启 MCP 服务器；如果已开启，上面的错误说明了无法启动的原因（例如端口被其他程序占用：请选择其他端口）。",
+ "mcp.check.next.not_ours": "端口 {port} 上响应的是其他程序，而非编辑器。请在此选择其他端口，或关闭该程序。",
+ "mcp.check.next.no_token": "尚未保存访问令牌。在此开启 MCP 服务器以创建令牌，然后复制客户端配置。",
+ "mcp.check.next.token_rejected": "保存的令牌与运行中编辑器使用的不一致（已更新、另一个编辑器或旧版本）。请重新复制客户端配置；命令 ddc mcp stdio 会自行读取当前令牌。",
+ "mcp.check.next.editor_not_taking_calls": "服务器已启动，但编辑器窗口暂不接受调用：将其置于前台，关闭对话框，等待当前操作完成后再次检查。",
+ "mcp.check.next.broken": "服务器有响应，但与预期不符：阅读上面的内容，更新编辑器后重试。"
 }

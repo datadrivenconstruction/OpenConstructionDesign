@@ -16,7 +16,7 @@ use ddc_model::Model;
 use rust_xlsxwriter::Workbook;
 
 pub(crate) const MEASURES: &str = "Measures";
-const HEAD: [&str; 8] = ["id", "view", "kind", "value", "unit", "state", "reason", "label"];
+const HEAD: [&str; 9] = ["id", "view", "kind", "value", "unit", "state", "reason", "label", "follows"];
 
 /// One row of the sheet.
 #[derive(Clone, Debug, PartialEq)]
@@ -29,6 +29,8 @@ pub struct MeasureRow {
     pub state: String,
     pub reason: String,
     pub label: String,
+    /// False when the number does not move with the elements.
+    pub follows: bool,
 }
 
 /// The rows the model would export now.
@@ -48,6 +50,7 @@ pub fn rows(model: &Model) -> Result<Vec<MeasureRow>, String> {
                 state: if i.driving && reason.is_empty() { "driving" } else { state }.to_string(),
                 reason,
                 label: i.spec.label.clone(),
+                follows: i.spec.follows(),
             }
         })
         .collect())
@@ -77,6 +80,7 @@ pub(crate) fn write(wb: &mut Workbook, model: &Model) -> Result<(), String> {
         ws.write_string(row, 5, &r.state).map_err(e)?;
         ws.write_string(row, 6, &r.reason).map_err(e)?;
         ws.write_string(row, 7, &r.label).map_err(e)?;
+        ws.write_string(row, 8, if r.follows { "yes" } else { "no" }).map_err(e)?;
     }
     Ok(())
 }
@@ -128,6 +132,7 @@ pub fn read(path: &Path) -> Result<Vec<MeasureRow>, String> {
             state: get("state"),
             reason: get("reason"),
             label: get("label"),
+            follows: get("follows") != "no",
         });
     }
     Ok(out)
@@ -244,6 +249,20 @@ mod tests {
         assert_eq!((got[0].unit.as_str(), got[0].state.as_str()), ("m", "live"));
         assert!((got[1].value.unwrap() - 5.0).abs() < 1e-9);
         assert_eq!(got, rows(&m).unwrap());
+        assert!(got[0].follows && !got[1].follows);
+        let lv: i64 = m.sql().query_row("SELECT id FROM level LIMIT 1", [], |r| r.get(0)).unwrap();
+        let plan = m
+            .plan_view(&ddc_model::PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] })
+            .unwrap();
+        let flags: Vec<bool> = plan
+            .prims
+            .iter()
+            .filter_map(|p| match p {
+                ddc_model::ViewPrim::Measure { follows, .. } => Some(*follows),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(flags, [true, false]);
         assert!(import_report(&m, &p).unwrap().is_empty());
         // an orphan shows state and reason, with the last number kept
         let mut m = m;

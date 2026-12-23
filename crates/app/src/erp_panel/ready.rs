@@ -95,6 +95,7 @@ pub fn check(bytes: &[u8]) -> Result<Report, String> {
 /// [`check`] with the package rows it was made from.
 pub fn check_rows(bytes: &[u8]) -> Result<(Report, Vec<ElementRow>), String> {
     let m = Model::from_bytes(bytes).map_err(|e| e.to_string())?;
+    parts::finite_only(&m).map_err(|e| e.msg)?;
     // the gate runs before the package writes anything: same order as `publish`
     let (stops, _) = qa::findings(&m, false)?;
     let coded = m.params().map_err(|e| e.to_string())?.iter().any(|p| p.spec.name.starts_with(CLASSIFICATION_PREFIX));

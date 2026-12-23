@@ -297,7 +297,13 @@ pub fn write_from(
     force: bool,
 ) -> Result<Vec<String>, String> {
     let mtl = out.with_extension("mtl");
-    let companions: &[&Path] = if matches!(fmt, Format::Obj(_)) { &[&mtl] } else { &[] };
+    let credit = ddc_io::site::web::export_credit(m);
+    let credit_file = ddc_io::stl::credit_path(out);
+    let companions: &[&Path] = match fmt {
+        Format::Obj(_) => &[&mtl],
+        Format::Stl(_) if !credit.is_empty() => &[&credit_file],
+        _ => &[],
+    };
     check_new(out, companions, force)?;
     check_extension(fmt, out)?;
     let name = out
@@ -337,6 +343,7 @@ pub fn write_from(
             Format::Stl(u) => {
                 let (set, warns) = MeshSet::from_model(m)?;
                 ddc_io::stl::write_file(&set, u, &tmp)?;
+                ddc_io::stl::write_credit(out, &credit)?;
                 Ok(warns)
             }
             Format::Obj(u) => {
@@ -345,7 +352,7 @@ pub fn write_from(
                 let mtl_name = mtl.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let o = ddc_io::obj::ObjOptions { units: u, y_up: true };
                 let (obj_text, mtl_text) = ddc_io::obj::write(&set, &mtl_name, o)?;
-                std::fs::write(&tmp, obj_text).map_err(|e| e.to_string())?;
+                std::fs::write(&tmp, ddc_io::obj::credited(obj_text, &credit)).map_err(|e| e.to_string())?;
                 let mtl_tmp = mtl.with_file_name(format!(".{mtl_name}.ddc-tmp"));
                 std::fs::write(&mtl_tmp, mtl_text).map_err(|e| e.to_string())?;
                 std::fs::rename(&mtl_tmp, &mtl).map_err(|e| {
@@ -363,7 +370,7 @@ pub fn write_from(
                     .into_iter()
                     .map(|l| (l.1, l.2))
                     .collect();
-                let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, u).with_credit(ddc_io::site::web::export_credit(m));
+                let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, u).with_credit(credit.clone());
                 let st = ddc_io::mesh_dxf::write_file(&set, &o, &tmp)?;
                 if st.lines == 0 {
                     warns.push("no plan or section line: the cuts miss every body".into());
@@ -390,6 +397,7 @@ pub fn write_from(
                 let o = ddc_io::threemf::Options {
                     unit,
                     title: out.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                    credit: credit.clone(),
                     ..Default::default()
                 };
                 let rep = ddc_io::threemf::write_file(&set, &o, &tmp)?;
@@ -414,7 +422,7 @@ pub fn write_from(
                 if sheets.is_empty() {
                     return Err(NO_SHEET.into());
                 }
-                let f = ddc_io::sheets::model_to_dwg(m, sheets)?;
+                let f = ddc_io::sheets::model_to_dwg_in(m, sheets, sheet_units(m))?;
                 std::fs::write(&tmp, f.bytes).map_err(|e| e.to_string())?;
                 Ok(f.notes)
             }
@@ -422,6 +430,7 @@ pub fn write_from(
                 let (set, warns) = MeshSet::from_model(m)?;
                 let title = out.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let mut g = ddc_io::gltf::Scene::new(&title);
+                g.copyright = credit.clone();
                 let mats: Vec<usize> = set.materials.iter().map(|x| g.material(&x.name, x.rgba, serde_json::Value::Null)).collect();
                 let fallback = g.material("default", [0.8, 0.8, 0.8, 1.0], serde_json::Value::Null);
                 for p in &set.parts {
@@ -453,6 +462,29 @@ pub fn write_from(
     }
 }
 
+/// `--units`: the length units of sheet captions and level marks; without it the project's
+/// `display_units` field, else metric.
+pub static UNITS_ARG: std::sync::Mutex<Option<ddc_io::sheets::LengthUnits>> = std::sync::Mutex::new(None);
+
+/// `imperial` or `metric` as `--units` and the project field spell it.
+pub fn parse_units(v: &str) -> Result<ddc_io::sheets::LengthUnits, String> {
+    match v.trim().to_ascii_lowercase().as_str() {
+        "imperial" | "us" => Ok(ddc_io::sheets::LengthUnits::Imperial),
+        "metric" | "si" => Ok(ddc_io::sheets::LengthUnits::Metric),
+        _ => Err(format!("--units {v}: expected imperial or metric")),
+    }
+}
+
+fn sheet_units(m: &Model) -> ddc_io::sheets::LengthUnits {
+    if let Some(u) = UNITS_ARG.lock().ok().and_then(|g| *g) {
+        return u;
+    }
+    m.project_fields()
+        .ok()
+        .and_then(|f| f.get(ddc_io::sheets::DISPLAY_UNITS_FIELD).and_then(|v| parse_units(v).ok()))
+        .unwrap_or(ddc_io::sheets::LengthUnits::Metric)
+}
+
 /// `--auto-sheets`: svg and pdf of a model without sheets first get one plan sheet per level.
 pub static AUTO_SHEETS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -472,6 +504,9 @@ pub fn apply_crs(m: &mut Model) -> Result<(), String> {
     m.edit_georef(&e).map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// When set, the first sheet of an SVG export is written as a PNG this many pixels wide, with the
+/// text shaped as in the PDF (`ddc render --plan`).
+pub static PICTURE_WIDTH: std::sync::Mutex<Option<u32>> = std::sync::Mutex::new(None);
 pub static VIEW_LEVEL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 /// Sheets made for `--view`: the only ones written.
@@ -573,7 +608,7 @@ type Composed = (Vec<(ddc_model::SheetDef, ddc_io::sheets::SheetDrawing)>, Vec<S
 
 /// Every sheet composed to a print sheet, with the compose warnings.
 fn compose_sheets(m: &Model) -> Result<Composed, String> {
-    use ddc_io::sheets::{Ctx, LengthUnits, SheetRefs};
+    use ddc_io::sheets::{Ctx, SheetRefs};
     let sheets = export_sheet_list(m)?;
     if sheets.is_empty() {
         return Err(NO_SHEET.into());
@@ -599,7 +634,7 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
     let mut out = vec![];
     for (i, (id, def)) in sheets.iter().enumerate() {
         let ctx = Ctx {
-            units: LengthUnits::Metric,
+            units: sheet_units(m),
             schedules: &none,
             index: Some((i + 1, sheets.len())),
             paper: None,
@@ -625,11 +660,18 @@ fn svg_sheets(m: &Model, out: &Path, first: &Path, force: bool) -> Result<Vec<St
     let others: Vec<PathBuf> = sheets.iter().skip(1).map(|(d, _)| beside(&d.number, &d.name)).collect();
     let others: Vec<&Path> = others.iter().map(|p| p.as_path()).collect();
     check_new(out, &others, force)?;
+    let picture_px = *PICTURE_WIDTH.lock().map_err(|e| e.to_string())?;
     for (i, (def, sheet)) in sheets.iter().enumerate() {
         let o = ddc_io::svg::Options {
             title: format!("{} {}", def.number, def.name).trim().to_string(),
             ..Default::default()
         };
+        if let (0, Some(px)) = (i, picture_px) {
+            let page = sheet.to_pdf_sheet();
+            let img = ddc_io::pdf::picture(&page, f64::from(px) / page.width_mm.max(1.0));
+            std::fs::write(first, ddc_io::svg::png(&img)?).map_err(|e| e.to_string())?;
+            break;
+        }
         let svg = ddc_io::svg::write(&sheet.to_pdf_sheet(), &o)?;
         if i == 0 {
             std::fs::write(first, svg).map_err(|e| e.to_string())?;
@@ -681,5 +723,33 @@ mod fit_tests {
             assert!((0.4..=PLAN_FILL_MAX).contains(&fill), "{w}x{h}: 1:{scale} fills {fill:.2}");
             assert!(c.0 > reg.frame[0] && c.0 < reg.frame[2] && c.1 > reg.stamp[1] && c.1 < reg.frame[3], "{c:?}");
         }
+    }
+
+    #[test]
+    fn mesh_formats_name_the_open_data_of_the_model() {
+        use ddc_io::meshx::Units;
+        let (mut m, _) = box_model(6.0, 4.0);
+        let dir = std::env::temp_dir().join(format!("ddc-cli-credit-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (stl, obj, step, glb) = (dir.join("a.stl"), dir.join("a.obj"), dir.join("a.step"), dir.join("a.glb"));
+        let has = |p: &Path| String::from_utf8_lossy(&std::fs::read(p).unwrap()).contains("Copernicus EU-DEM");
+        for ground in [false, true] {
+            if ground {
+                let points = vec![(-5.0, -5.0, 0.0), (9.0, -5.0, 0.0), (9.0, 9.0, 1.0), (-5.0, 9.0, 1.0)];
+                let name = format!("{} Munich", ddc_io::site::web::MAP_TERRAIN);
+                m.add_toposolid(&ddc_model::TopoSpec { name, thickness: 1.0, material: "earth".into(), points, ..Default::default() }).unwrap();
+            }
+            write(&m, Format::Stl(Units::Metre), &stl, true).unwrap();
+            write(&m, Format::Obj(Units::Metre), &obj, true).unwrap();
+            write(&m, Format::Step(Default::default(), Units::Metre), &step, true).unwrap();
+            write(&m, Format::Glb, &glb, true).unwrap();
+            assert_eq!([has(&obj), has(&step), has(&glb)], [ground; 3]);
+            assert_eq!(dir.join("a.credits.txt").exists(), ground);
+        }
+        assert!(has(&dir.join("a.credits.txt")));
+        // the text beside the STL is not replaced silently either
+        std::fs::remove_file(&stl).unwrap();
+        assert!(write(&m, Format::Stl(Units::Metre), &stl, false).unwrap_err().contains("a.credits.txt"));
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

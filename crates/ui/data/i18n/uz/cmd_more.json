@@ -38,5 +38,7 @@
  "cmd.arch.roof_join.short": "Tomlarni birlashtirish",
  "cmd.arch.roof_unjoin.short": "Ajratish",
  "cmd.arch.roof_taper.short": "Izolyatsiya",
- "cmd.arch.roof_extrusion.short": "Ekstruziya bilan"
+ "cmd.arch.roof_extrusion.short": "Ekstruziya bilan",
+ "cmd.view.section_flip.short": "Almashtirish",
+ "cmd.view.section_face.short": "Yoqda"
 }

@@ -3,6 +3,7 @@
  "io.w.column_round": "עמוד Ø{d}",
  "io.w.door": "דלת",
  "io.w.window": "חלון",
+ "io.w.weights_unit": "ייתכן שהמשקלים ביחידה של הקובץ: יש לייבא אותו מחדש",
  "io.w.room": "חדר",
  "io.w.xl_read_only": "לקריאה בלבד: מחושב מחדש מהמודל בעת הייצוא; עריכות כאן אינן מוחלות.",
  "io.w.est_no_rate": "ללא תעריף",
@@ -10,5 +11,6 @@
  "io.w.est_incomplete": "לא שלם: הסך הכולל מחסיר {n} חומר(ים) ללא תעריף שמיש: {list}. {pct} % מהנפח מתומחר.",
  "io.w.est_status": "מצב האומדן",
  "io.w.est_priced_pct": "נפח מתומחר, %",
- "io.w.est_part_unpriced": "{n} מתוך {of} שכבות ללא תעריף"
+ "io.w.est_part_unpriced": "{n} מתוך {of} שכבות ללא תעריף",
+ "io.w.fixed_point": "נקודה קבועה"
 }

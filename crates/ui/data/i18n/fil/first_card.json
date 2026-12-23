@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "I-save ang cost estimate ng bawat layer, kasama ang dami kada palapag, bilang XLSX workbook",
  "first_card.card.estimate_file": "Estimate",
  "first_card.card.saved": "Na-save ang {file}",
- "first_card.card.failed": "Hindi ma-save: {e}"
+ "first_card.card.failed": "Hindi ma-save: {e}",
+ "first_card.card.more": "Mga hakbang",
+ "first_card.card.less": "Mas kaunti"
 }

@@ -33,6 +33,8 @@
  "v3d.box.min": "Depuis (X, Y, Z)",
  "v3d.box.max": "Jusqu'à (X, Y, Z)",
  "v3d.box.caps": "Remplissages de coupe",
+ "v3d.caps.unfilled": "Non remplis dans la coupe : {n}",
+ "v3d.caps.unfilled_tip": "Sélectionner les éléments dont la coupe n'a pas pu être remplie",
  "v3d.box.sel": "Depuis la sélection",
  "v3d.box.off": "Désactiver",
  "v3d.box.level": "Couper au-dessus du niveau",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Halo autour des reflets",
  "v3d.render.quality": "Qualité",
  "v3d.render.fast": "Rapide",
- "v3d.render.high": "Élevée"
+ "v3d.render.high": "Élevée",
+ "cmd.view.section_flip": "Inverser le côté coupé",
+ "v3d.cut.offset": "Décalage",
+ "v3d.msg.no_plane": "Activez d’abord le plan de coupe.",
+ "cmd.view.section_face": "Coupe sur une face",
+ "v3d.cut.angle": "Angle",
+ "v3d.cut.turn": "Rotation de la boîte",
+ "v3d.cut.pick_hint": "Cliquez sur une face pour couper là. Échap annule.",
+ "v3d.cut.remove": "Retirer le plan",
+ "cmd.view.services_3d": "Réseaux techniques en 3D",
+ "v3d.focus.imported": "Réseaux importés",
+ "v3d.vg.ports": "Connecteurs",
+ "v3d.vg.ports.tip": "Où les équipements se raccordent : direction, taille et système. Affichés pour la sélection et, dans l’onglet Systèmes, pour tous les équipements."
 }

@@ -10,14 +10,6 @@
    "url": "https://bauministerkonferenz.de/Dokumente/42323530.pdf"
   },
   {
-   "id": "din18065",
-   "title": "DIN 18065 Stairs in buildings",
-   "licence": "copyright-numbers-only",
-   "verified": null,
-   "publisher": "DIN",
-   "edition": "2015"
-  },
-  {
    "id": "din18040-2",
    "title": "DIN 18040-2 Accessible building, dwellings",
    "licence": "copyright-numbers-only",
@@ -95,12 +87,31 @@
    "url": "https://www.gesetze-im-internet.de/geg/anlage_1.html"
   },
   {
-   "id": "din4109-1",
-   "title": "DIN 4109-1 Sound insulation in buildings, minimum requirements",
-   "licence": "copyright-numbers-only",
+   "id": "asr-v3a.2",
+   "title": "Workplace rule ASR V3a.2 Accessible design of workplaces",
+   "licence": "public-law",
    "verified": null,
-   "publisher": "DIN",
-   "edition": "2018"
+   "publisher": "BAuA",
+   "url": "https://vorschriften.bgn-branchenwissen.de/daten/tr/asr_v3a_2/anh_a1_8.htm",
+   "edition": "annexes A1.7 and A1.8, read 2026-12-22"
+  },
+  {
+   "id": "lbo-sh-2009",
+   "title": "Landesbauordnung Schleswig-Holstein (state building act)",
+   "licence": "public-law",
+   "verified": null,
+   "publisher": "Land Schleswig-Holstein",
+   "url": "https://faolex.fao.org/docs/pdf/ger125811.pdf",
+   "edition": "22 Jan 2009, GVOBl. 2009 p. 6, text of 2013"
+  },
+  {
+   "id": "bauo-nrw-2000",
+   "title": "Bauordnung Nordrhein-Westfalen (state building act)",
+   "licence": "public-law",
+   "verified": null,
+   "publisher": "Land Nordrhein-Westfalen",
+   "url": "https://faolex.fao.org/docs/pdf/ger125819.pdf",
+   "edition": "1 Mar 2000"
   }
  ]
 }

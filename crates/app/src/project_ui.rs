@@ -589,6 +589,9 @@ fn do_new(a: &mut EditorApp) {
 pub(crate) fn after_swap(a: &mut EditorApp) {
     crate::sheet_view::deactivate();
     crate::drafting_view::deactivate();
+    a.plan.drop_annotations();
+    a.sview.drop_annotations();
+    a.panes.drop_annotations();
     a.section = None;
     a.tabs.clear();
     a.view3d = false;
@@ -610,6 +613,7 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     crate::bigfile::reset_feed(a);
     show_whole_model(a);
     a.note_session();
+    crate::far_note::swapped(a);
 }
 
 /// Plan and 3D views fitted to the model that was just put in: what every way of opening a
@@ -1507,10 +1511,12 @@ pub fn menu_items(a: &EditorApp) -> MenuItems {
 
 /// Save as / Export: every format the project leaves in, by its format name. Models leave as
 /// IFC, glTF binary, STL, OBJ, exact STEP or 3MF; sheets as PDF or SVG (the print dialog) or one DWG.
-pub const EXPORT_ROWS: [(&str, &str, &str); 11] = [
+pub const EXPORT_ROWS: [(&str, &str, &str); 13] = [
     ("data.export_ifc4x3", "fmenu.export.ifc4x3", "ifc-out-4x3"),
     ("data.export_ifc2x3", "fmenu.export.ifc2x3", "ifc-out-2x3"),
     ("data.export_gltf", "fmenu.export.glb", "gltf-out"),
+    ("data.export_render_scene", "fmenu.export.render_scene", "gltf-out"),
+    ("data.export_render_scene_instanced", "fmenu.export.render_scene_instanced", "gltf-out"),
     ("data.export_stl", "fmenu.export.stl", "stl-out"),
     ("data.export_obj", "fmenu.export.obj", "obj-out"),
     ("data.export_step", "fmenu.export.step", "step-out"),
@@ -1748,6 +1754,8 @@ mod ux57a_tests {
                 "data.export_ifc4x3",
                 "data.export_ifc2x3",
                 "data.export_gltf",
+                "data.export_render_scene",
+                "data.export_render_scene_instanced",
                 "data.export_stl",
                 "data.export_obj",
                 "data.export_step",
@@ -2987,6 +2995,35 @@ mod tests {
         assert_eq!(a.plan.drawings.sel, 0);
         assert!(!unsaved(&a).any());
         assert_eq!(a.plan.drawings.rules.clone(), rules);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// Ids start again in every file: a tag selected in the old one names another tag in the new
+    /// one, and Delete would take that.
+    #[test]
+    fn swap_to_other_project_lets_the_selected_annotations_go() {
+        use crate::modify_tools::ann_edit::tests::room_with_tag;
+        let (mut a, d) = app("ann211g");
+        let mut first = crate::editor::Editor::new_in_memory().unwrap();
+        let (_, tag) = room_with_tag(&mut first);
+        a.ed.replace_model(ddc_model::Model::from_bytes(&first.model.to_bytes().unwrap()).unwrap()).unwrap();
+        let r = 0.1;
+        let head = {
+            let t = a.ed.tags.iter().find(|t| t.id == tag).expect("the level has the tag");
+            ddc_geom::v2(t.head.0, t.head.1)
+        };
+        assert!(a.plan.tag_sel.press(&mut a.ed, head, r, false));
+        a.plan.dims.id = Some(1);
+        assert_eq!(a.plan.tag_sel.ids, vec![tag]);
+
+        let mut other = crate::editor::Editor::new_in_memory().unwrap();
+        assert_eq!(room_with_tag(&mut other).1, tag, "the other file has the same id");
+        a.ed.replace_model(ddc_model::Model::from_bytes(&other.model.to_bytes().unwrap()).unwrap()).unwrap();
+        after_swap(&mut a);
+        assert!(a.plan.tag_sel.ids.is_empty() && a.plan.tag_sel.drag.is_none());
+        assert!(a.plan.dims.id.is_none() && !a.plan.ann_menu_open());
+        a.plan.tag_sel.delete(&mut a.ed).unwrap();
+        assert!(a.ed.model.tags(a.ed.level).unwrap().iter().any(|t| t.id == tag), "the tag of the new file stays");
         let _ = std::fs::remove_dir_all(d);
     }
 

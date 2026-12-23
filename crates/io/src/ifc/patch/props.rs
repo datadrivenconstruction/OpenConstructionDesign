@@ -15,7 +15,10 @@ use super::lines::{
     join_args, list_items, owned, ref_list, single_ref, split_top, string_arg, upper,
 };
 use super::refs::{probe, Index, Probe};
-use super::{doubt, failed, Out, PatchError, PropEdit, Units, DOUBT_STRUCTURE, REASON_PROP};
+use super::{
+    doubt, failed, Out, PatchError, PropEdit, Units, DOUBT_STRUCTURE, REASON_MASS, REASON_PROP,
+};
+use crate::ifc::import::{si_prefix, MASS_IN_KG};
 use crate::ifc::step::{real, text};
 use crate::ifc::schema_spec::IfcSchema;
 use crate::job::Progress;
@@ -61,6 +64,7 @@ pub(super) fn value_token(prev: Option<&[u8]>, v: &J, unit: &str, u: &Units) -> 
             }
             "IFCAREAMEASURE" => format!("{w}({})", real(x / u.area)),
             "IFCVOLUMEMEASURE" => format!("{w}({})", real(x / u.volume)),
+            "IFCMASSMEASURE" => format!("{w}({})", real(x / u.mass)),
             "IFCPLANEANGLEMEASURE" | "IFCPOSITIVEPLANEANGLEMEASURE" => {
                 format!("{w}({})", real(x.to_radians() / u.angle))
             }
@@ -110,10 +114,74 @@ fn quantity_value(ty: &str, v: &J, u: &Units) -> Option<Vec<u8>> {
         "IFCQUANTITYLENGTH" => u.length,
         "IFCQUANTITYAREA" => u.area,
         "IFCQUANTITYVOLUME" => u.volume,
-        "IFCQUANTITYWEIGHT" | "IFCQUANTITYTIME" | "IFCQUANTITYCOUNT" => 1.0,
+        "IFCQUANTITYWEIGHT" => u.mass,
+        "IFCQUANTITYTIME" | "IFCQUANTITYCOUNT" => 1.0,
         _ => return None,
     };
     Some(real(x / k).into_bytes())
+}
+
+/// The argument that names the own unit of a weight quantity or of a mass property.
+fn mass_unit_arg(p: &Probe) -> Option<usize> {
+    match p.ty.as_str() {
+        "IFCQUANTITYWEIGHT" => Some(2),
+        "IFCPROPERTYSINGLEVALUE" => {
+            let value = split_top(&p.args).get(2).map(|v| wrapper(v));
+            (value.as_deref() == Some("IFCMASSMEASURE")).then_some(3)
+        }
+        _ => None,
+    }
+}
+
+/// Kilograms in one of each unit of `units` that is a unit of mass, read as the import reads it.
+fn mass_units(
+    src: &Path,
+    units: &HashSet<u32>,
+    depth: usize,
+    ctl: Option<&Arc<Progress>>,
+) -> Result<HashMap<u32, f64>, PatchError> {
+    let mut out = HashMap::new();
+    if units.is_empty() || depth > 4 {
+        return Ok(out);
+    }
+    let found = probe(src, units, ctl)?;
+    let mut based: Vec<(u32, u32)> = vec![];
+    for (&id, p) in &found {
+        let a = split_top(&p.args);
+        let word = |i: usize| a.get(i).map(|x| String::from_utf8_lossy(x).trim_matches('.').to_string());
+        match p.ty.as_str() {
+            "IFCSIUNIT" if word(3).as_deref() == Some("GRAM") => {
+                let prefix = word(2).filter(|w| w != "$");
+                if let Some(k) = si_prefix(prefix.as_deref()) {
+                    out.insert(id, k / 1e3);
+                }
+            }
+            "IFCCONVERSIONBASEDUNIT" | "IFCCONVERSIONBASEDUNITWITHOFFSET" => {
+                based.extend(a.get(3).and_then(|v| single_ref(v)).map(|m| (id, m)));
+            }
+            _ => {}
+        }
+    }
+    let measures = probe(src, &based.iter().map(|b| b.1).collect(), ctl)?;
+    let mut steps: Vec<(u32, f64, u32)> = vec![];
+    for (id, m) in based {
+        let Some(p) = measures.get(&m) else { continue };
+        let a = split_top(&p.args);
+        let count = a.first().and_then(|v| {
+            let v = String::from_utf8_lossy(v);
+            v.split_once('(')?.1.strip_suffix(')')?.trim().parse::<f64>().ok()
+        });
+        if let (Some(n), Some(of)) = (count, a.get(1).and_then(|v| single_ref(v))) {
+            steps.push((id, n, of));
+        }
+    }
+    let base = mass_units(src, &steps.iter().map(|s| s.2).collect(), depth + 1, ctl)?;
+    for (id, n, of) in steps {
+        if let Some(k) = base.get(&of).map(|k| k * n).filter(|k| *k > 0.0 && k.is_finite()) {
+            out.insert(id, k);
+        }
+    }
+    Ok(out)
 }
 
 /// The name of a set or a property from its raw argument.
@@ -305,11 +373,23 @@ pub(super) fn apply(
         }
     }
 
+    let own: HashSet<u32> = groups
+        .values()
+        .flatten()
+        .filter_map(|c| items.get(&c.item))
+        .filter_map(|p| split_top(&p.args).get(mass_unit_arg(p)?).and_then(|v| single_ref(v)))
+        .collect();
+    let own = mass_units(src, &own, 0, ctl)?;
+    // without the mark the model may hold the file's own numbers, not kilograms
+    let unmarked = !model
+        .source_info(source)
+        .map_err(failed)?
+        .is_some_and(|s| s.reader_version.ends_with(MASS_IN_KG));
     let guids = ix.guid_by_id();
     for ((owner, ps), list) in groups {
         let Some(set) = sets.get(&ps) else { continue };
         let guid = guids.get(&owner).copied().unwrap_or_default().to_string();
-        edit_set(ix, owner, ps, set, &items, list, &guid, u, o)?;
+        edit_set(ix, owner, ps, set, &items, list, &guid, u, &own, unmarked, o)?;
     }
     for ((owner, name), list) in fresh {
         let guid = guids.get(&owner).copied().unwrap_or_default().to_string();
@@ -427,6 +507,8 @@ fn edit_set(
     list: Vec<InSet>,
     guid: &str,
     u: &Units,
+    own: &HashMap<u32, f64>,
+    unmarked: bool,
     o: &mut Out,
 ) -> Result<(), PatchError> {
     let at = if set.ty == "IFCELEMENTQUANTITY" { 5 } else { 4 };
@@ -443,7 +525,8 @@ fn edit_set(
         .unwrap_or_default();
     if o.remove.contains(&rel.id) || !related.contains(&owner) {
         // the owner's shape changed and the set left with it; a value in it has nowhere to go
-        for c in list {
+        // a removal is already true then: the quantities left with the shape
+        for c in list.into_iter().filter(|c| c.value.is_some()) {
             o.deny(&c.kind, c.id, &format!("p:{}", c.key), REASON_PROP);
         }
         return Ok(());
@@ -468,12 +551,32 @@ fn edit_set(
         };
         let pa = split_top(&p.args);
         let mut args = owned(&pa);
+        // a weight or mass that names its own unit is written back in that unit
+        let unit_ref = mass_unit_arg(p).and_then(|i| pa.get(i)).filter(|x| **x != b"$");
+        let mass = match unit_ref {
+            Some(x) => single_ref(x).and_then(|id| own.get(&id).copied()),
+            None => Some(u.mass),
+        };
+        let Some(mass) = mass else {
+            o.deny(&c.kind, c.id, &format!("p:{}", c.key), REASON_PROP);
+            continue;
+        };
+        // a plain property that names its unit was always read in it
+        let was_right = p.ty == "IFCPROPERTYSINGLEVALUE" && unit_ref.is_some();
+        if unmarked && c.value.is_some() && mass != 1.0 && !was_right && mass_unit_arg(p).is_some()
+        {
+            o.deny(&c.kind, c.id, &format!("p:{}", c.key), REASON_MASS);
+            continue;
+        }
+        let u = &Units { mass, ..*u };
         let new_value = match p.ty.as_str() {
             "IFCPROPERTYSINGLEVALUE" => pa
                 .get(2)
                 .and_then(|old| value_token(Some(*old), v, &c.unit, u))
                 .map(|t| (2usize, t)),
-            t if t.starts_with("IFCQUANTITY") && pa.get(2).is_some_and(|x| *x == b"$") => {
+            t if t.starts_with("IFCQUANTITY")
+                && (t == "IFCQUANTITYWEIGHT" || pa.get(2).is_some_and(|x| *x == b"$")) =>
+            {
                 quantity_value(t, v, u).map(|t| (3usize, t))
             }
             _ => None,
@@ -903,6 +1006,7 @@ mod tests {
         angle: 1.0,
         area: 1e-6,
         volume: 1e-9,
+        mass: 1.0,
     };
 
     fn tok(prev: Option<&str>, v: J, unit: &str) -> Option<String> {

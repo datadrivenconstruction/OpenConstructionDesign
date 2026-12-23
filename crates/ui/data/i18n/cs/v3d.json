@@ -33,6 +33,8 @@
  "v3d.box.min": "Od (X, Y, Z)",
  "v3d.box.max": "Do (X, Y, Z)",
  "v3d.box.caps": "Vyplnit řezy",
+ "v3d.caps.unfilled": "Nevyplněno v řezu: {n}",
+ "v3d.caps.unfilled_tip": "Vybrat prvky, jejichž řez se nepodařilo vyplnit",
  "v3d.box.sel": "Z výběru",
  "v3d.box.off": "Vypnout",
  "v3d.box.level": "Řez nad podlažím",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Záře kolem odlesků",
  "v3d.render.quality": "Kvalita",
  "v3d.render.fast": "Rychlá",
- "v3d.render.high": "Vysoká"
+ "v3d.render.high": "Vysoká",
+ "cmd.view.section_flip": "Otočit stranu řezu",
+ "v3d.cut.offset": "Odsazení",
+ "v3d.msg.no_plane": "Nejprve zapněte řeznou rovinu.",
+ "cmd.view.section_face": "Řez na ploše",
+ "v3d.cut.angle": "Úhel",
+ "v3d.cut.turn": "Natočení boxu",
+ "v3d.cut.pick_hint": "Klikněte na plochu, kde řezat. Esc zruší.",
+ "v3d.cut.remove": "Odstranit rovinu",
+ "cmd.view.services_3d": "Rozvody ve 3D",
+ "v3d.focus.imported": "Importované rozvody",
+ "v3d.vg.ports": "Připojení",
+ "v3d.vg.ports.tip": "Kde se zařízení připojuje: směr, velikost a systém. Zobrazeno pro výběr a na kartě Systémy pro všechna zařízení."
 }

@@ -1,0 +1,6 @@
+family Skin Hood
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+mesh Hood data(eNrt0j3KAkEMBuBNMti7N9EDeAu3-0C8g9sJgoKCdi58XkE7bRRW0N6f3h-wUtDe7VwsZN6k8QY2w1PMTCZvhuq1y9-q0mquUwqCVUph33mWu2DUBuOXeI7oCS_oDh_pBGe0gxNO4RmP4S0P4Ru_2DvnK5zIBp7IFF7KEN7Lk7zPcoAfMocz-YdzaXh2XNWz50qeA1dUhrqhrMcivSzWGiNTe2HedCR9a0baQ2J6m5metyaLG2tGOWt2icl0YrJemhnszWzOZmYPM8sMjnMw6uh36IHh4MOgIOSYfuuX9Q07Ntil) thick(12mm) side(in) mat("Steel")

@@ -349,6 +349,7 @@
  "ai.ask.best": "Anbefalt",
  "ai.err.limit_repeat": "AI-modellen gjentok et kall som ble avvist, så svaret ble stoppet. Ingenting mer ble gjort: endre forespørselen eller modellen, eller rett opp det som blokkerer kallet.",
  "ai.export.path": "Fil: {path}",
+ "ai.export.replaces": "Erstatter den eksisterende filen: {path}",
  "ai.state.no_profile.kept": "Spørsmålet ditt lagres. Det sendes når AI-assistenten er koblet til.",
  "ai.tool.check_layout": "Sjekker dører og sirkulasjon",
  "ai.tool.render_sheet": "Tegner et plantegningsark",

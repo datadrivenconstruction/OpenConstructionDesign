@@ -38,5 +38,7 @@
  "cmd.arch.roof_join.short": "Çatıları birleştir",
  "cmd.arch.roof_unjoin.short": "Birleşimi kaldır",
  "cmd.arch.roof_taper.short": "Yalıtım",
- "cmd.arch.roof_extrusion.short": "Öteleme ile"
+ "cmd.arch.roof_extrusion.short": "Öteleme ile",
+ "cmd.view.section_flip.short": "Çevir",
+ "cmd.view.section_face.short": "Yüzeyde"
 }

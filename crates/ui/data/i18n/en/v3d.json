@@ -33,6 +33,8 @@
  "v3d.box.min": "From (X, Y, Z)",
  "v3d.box.max": "To (X, Y, Z)",
  "v3d.box.caps": "Cut fills",
+ "v3d.caps.unfilled": "Not filled in the section: {n}",
+ "v3d.caps.unfilled_tip": "Select the elements whose cut could not be filled",
  "v3d.box.sel": "From selection",
  "v3d.box.off": "Turn off",
  "v3d.box.level": "Cut above level",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Glow around highlights",
  "v3d.render.quality": "Quality",
  "v3d.render.fast": "Fast",
- "v3d.render.high": "High"
+ "v3d.render.high": "High",
+ "cmd.view.section_flip": "Flip the section cut",
+ "v3d.cut.offset": "Offset",
+ "v3d.msg.no_plane": "Turn the section plane on first.",
+ "cmd.view.section_face": "Section on a face",
+ "v3d.cut.angle": "Angle",
+ "v3d.cut.turn": "Box turn",
+ "v3d.cut.pick_hint": "Click a face to cut there. Esc cancels.",
+ "v3d.cut.remove": "Remove the plane",
+ "cmd.view.services_3d": "Building services in 3D",
+ "v3d.focus.imported": "Imported services",
+ "v3d.vg.ports": "Connectors",
+ "v3d.vg.ports.tip": "Where equipment connects: direction, size and system. Shown for the selection, and for all equipment on the Systems tab."
 }

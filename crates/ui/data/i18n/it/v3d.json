@@ -33,6 +33,8 @@
  "v3d.box.min": "Da (X, Y, Z)",
  "v3d.box.max": "A (X, Y, Z)",
  "v3d.box.caps": "Riempi i tagli",
+ "v3d.caps.unfilled": "Non riempiti nella sezione: {n}",
+ "v3d.caps.unfilled_tip": "Seleziona gli elementi il cui taglio non è stato riempito",
  "v3d.box.sel": "Dalla selezione",
  "v3d.box.off": "Disattiva",
  "v3d.box.level": "Taglia sopra il livello",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Bagliore sui riflessi",
  "v3d.render.quality": "Qualità",
  "v3d.render.fast": "Veloce",
- "v3d.render.high": "Alta"
+ "v3d.render.high": "Alta",
+ "cmd.view.section_flip": "Inverti il lato tagliato",
+ "v3d.cut.offset": "Scostamento",
+ "v3d.msg.no_plane": "Attivare prima il piano di sezione.",
+ "cmd.view.section_face": "Sezione su una faccia",
+ "v3d.cut.angle": "Angolo",
+ "v3d.cut.turn": "Rotazione del box",
+ "v3d.cut.pick_hint": "Fare clic su una faccia per tagliare lì. Esc annulla.",
+ "v3d.cut.remove": "Rimuovi il piano",
+ "cmd.view.services_3d": "Impianti in 3D",
+ "v3d.focus.imported": "Impianti importati",
+ "v3d.vg.ports": "Connettori",
+ "v3d.vg.ports.tip": "Dove si collegano le apparecchiature: direzione, dimensione e sistema. Mostrati per la selezione e, nella scheda Sistemi, per tutte le apparecchiature."
 }

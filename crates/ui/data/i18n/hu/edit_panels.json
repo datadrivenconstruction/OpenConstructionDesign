@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "Keleti homlokzat",
  "edit_panels.sec.west": "Nyugati homlokzat",
  "edit_panels.sec.start": "metszet: a vonal kezdete",
- "edit_panels.sec.end": "metszet: a vonal vége",
+ "edit_panels.sec.end": "metszet: a vonal vége; Enter: a vonal lépcsőzése",
  "edit_panels.sec.flipped": "nézet megfordítva",
  "edit_panels.sec.deleted": "nézet törölve",
  "edit_panels.sec.add_fail": "nézet nincs hozzáadva: {e}",

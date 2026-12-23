@@ -1,0 +1,10 @@
+{
+ "ctxbar.grip_tip": "Pasek zaznaczenia: przeciągnij do górnej lub dolnej krawędzi, kliknij po więcej",
+ "ctxbar.follow": "Podążaj za zaznaczeniem",
+ "ctxbar.pin_top": "Przypnij do górnej krawędzi",
+ "ctxbar.pin_bottom": "Przypnij do dolnej krawędzi",
+ "ctxbar.slim": "Tylko akcje",
+ "ctxbar.full": "Z wartościami, krawędziami i połączeniami",
+ "ctxbar.hide": "Ukryj, zostaw ten uchwyt",
+ "ctxbar.show_props": "Właściwości"
+}

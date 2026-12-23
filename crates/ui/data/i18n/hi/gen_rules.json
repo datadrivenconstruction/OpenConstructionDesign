@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "इस श्रेणी में हेड से दीवार तक अधिकतम दूरी; कवरेज मापते समय हेड हर प्लान अक्ष पर कितनी दूर तक पहुँचता है वह भी।",
  "gen.rule.fire.high.density.title": "उच्च जोखिम: डिज़ाइन घनत्व",
  "gen.rule.fire.high.density.desc": "इस श्रेणी का डिज़ाइन पानी घनत्व; प्रति हेड क्षेत्र के साथ यह एक हेड का प्रवाह देता है।",
+ "gen.rule.fire.high.design_heads.title": "उच्च जोखिम: एक साथ खुलने वाले हेड",
+ "gen.rule.fire.high.design_heads.desc": "एक साथ खुलने वाले माने गए हेड: मेन और राइज़र अधिकतम इतने के लिए आकारित होते हैं।",
  "gen.rule.fire.deflector_below.title": "सीलिंग के नीचे डिफ़्लेक्टर",
  "gen.rule.fire.deflector_below.desc": "पेंडेंट हेड का डिफ़्लेक्टर सीलिंग की सतह के नीचे कितना लटकता है।",
  "gen.rule.fire.column_clear.title": "स्तंभों से क्लीयरेंस",

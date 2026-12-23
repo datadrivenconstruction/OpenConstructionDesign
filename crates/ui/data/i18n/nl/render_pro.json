@@ -43,5 +43,10 @@
  "render_pro.height": "Beeldhoogte",
  "render_pro.dpi": "Resolutie",
  "render_pro.reset": "Standaardwaarden herstellen",
- "render_pro.tip": "Voor de realistische stijl van deze weergave. Elke wijziging kan ongedaan worden gemaakt. Waas en brandpuntsafstand op 0 volgen de lucht en de weergave."
+ "render_pro.tip": "Voor de realistische stijl van deze weergave. Elke wijziging kan ongedaan worden gemaakt. Waas en brandpuntsafstand op 0 volgen de lucht en de weergave.",
+ "render_pro.edges": "Randen",
+ "render_pro.edges_tip": "Contouren en scherpe randen van het model. Automatisch volgt de weergavestijl.",
+ "render_pro.edges.auto": "Automatisch",
+ "render_pro.edges.on": "Aan",
+ "render_pro.edges.off": "Uit"
 }

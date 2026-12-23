@@ -25,24 +25,42 @@ The AGPL licence covers the files, not the right to use the marks; see TRADEMARK
 
 ## Values taken from standards and building codes
 
-<!-- PENDING LEGAL APPROVAL: numbers-only disclaimer below; remove this line once approved. -->
+The project compiled these values into its own tables and wrote its own one-line descriptions. Each
+rule names its source document and clause so that users can check the current edition.
 
-Steel section dimensions, bolt and weld sizes, paper sizes, line weights and the numeric limits in
-the rule packs are factual values taken from published standards and building regulations. The
-project compiled them into its own tables and wrote its own one-line descriptions; no text, tables
-or figures of any standard are reproduced. Each rule names its source document and clause so that
-users can check the current edition.
+| Values | Files | Source |
+|---|---|---|
+| Rule packs | `crates/model/data/norms/packs/*/sources.json` | Laws, building codes and official technical rules; each source has its publisher, address and licence kind |
+| Country rules, climate, loads | `crates/model/data/country/`, `crates/model/data/hvac/` | Each file lists title, edition, address, licence and attribution; a document that may not be shipped is only named |
+| Bolt hole spacing | `crates/geom/data/steel/spacing.csv` | Italian ministerial decree of 17 January 2018 (NTC 2018), table 4.2.XVIII, Gazzetta Ufficiale no. 42 of 20 February 2018, https://www.gazzettaufficiale.it/eli/gu/2018/02/20/42/so/8/sg/pdf |
+| Timber fastener distances | `crates/geom/src/steel/joinery.rs` | Spanish building code CTE DB SE-M (RD 314/2006), tables 8.2, 8.4 and 8.5, https://www.codigotecnico.org/pdf/Documentos/SE/DBSE-M.pdf |
+| Light levels of the services builder | `crates/gen/data/services_norms.json`, rows marked "primary" | Technical rule for workplaces ASR A3.4, May 2023, annex 3 (GMBl 2023 p. 679), https://www.baua.de/DE/Angebote/Regelwerk/ASR/ASR-A3-4.html |
+| Waste flows, branch pipes of the services builder | `crates/gen/data/services_norms.json`, `drain` | Approved Document H, 2015 edition, tables 1, 2, A1 and A2, Crown copyright, Open Government Licence v3.0, https://www.gov.uk/government/publications/drainage-and-waste-disposal-approved-document-h |
+| Simultaneous use of water fixtures | `crates/gen/data/services_norms.json`, `simultaneity`, `supply` | R. B. Hunter, Methods of Estimating Loads in Plumbing Systems, National Bureau of Standards report BMS 65, 1940, public domain in the United States, https://nvlpubs.nist.gov/nistpubs/Legacy/BMS/nbsbuildingmaterialsstructures65.pdf; the formula and its constants are the program's own calculation |
+| Reach of wall and basin sockets | `crates/gen/data/services_norms.json`, `sockets` | United States Code of Federal Regulations, 24 CFR 3280.806(d), public domain, https://www.ecfr.gov/current/title-24/section-3280.806 |
+| Occupant density, exit and stair width of the generator | `crates/gen/data/rules.json`, `egress.*` | Approved Document B volume 2, table D1, Crown copyright, Open Government Licence v3.0, https://www.gov.uk/government/publications/fire-safety-approved-document-b; Spanish building code CTE DB-SI, section SI 3, tables 2.1, 3.1 and 4.1, https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf |
+| Sprinkler densities, design area, room classes of the generator | `crates/gen/data/rules.json`, `fire.*` | UFC 3-600-01, Fire Protection Engineering for Facilities, 8 August 2016, change 6 of 6 May 2021, table 9-3 and appendix B, a superseded edition, United States Department of Defense, public domain, https://www.wbdg.org/FFC/DOD/UFC/ufc_3_600_01_2016_c6.pdf; head areas and distances are the program's own recommendation |
+| Voltages, voltage drop, residual current of the generator | `crates/gen/data/rules.json`, `services.elec.*` | Spanish low voltage regulation, RD 842/2002, article 4, ITC-BT-19 and ITC-BT-25, BOE no. 224 of 18 September 2002, https://www.boe.es/boe/dias/2002/09/18/pdfs/C00001-00211.pdf |
+| Shower flow | `crates/gen/data/services_norms.json`, `drain` | Spanish building code CTE DB-HS 4, table 2.1, https://www.codigotecnico.org/pdf/Documentos/HS/DBHS.pdf |
+| Steel sections, bolts, welds, paper sizes, line weights | `crates/geom/data/steel/`, sheet settings | Nominal dimensions entered as single facts; section properties are computed by the program |
+
+Cable currents are calculated by the program (`crates/geom/src/ampacity.rs`): a steady heat balance
+with constants from public domain and freely published sources named in that file. They are an
+estimate to be confirmed by an electrical engineer and no proof to any standard; no table of a
+standard is shipped or copied. The least fall of drains is calculated the same way (Manning, the
+self-cleansing speed of a U.S. EPA fact sheet) and the guideline for water speed follows the noise
+clause of the Spanish building code CTE DB HS 4; both are general recommendations and no claim.
+A user may enter own values (Country rules, Values of paid standards); they stay in the project.
+Single default values that a paid standard also names are marked in `crates/gen/data/rules.json` as a
+general recommendation without a claim of compliance.
 
 These values are provided for convenience and are not a substitute for the official documents.
 Codes and standards change and are adopted differently by each jurisdiction. Always verify against
 the edition that applies to your project. Titles of standards are used only to identify them;
 standards bodies do not endorse this project.
 
-The pipe dimension table (`crates/geom/data/pipes/pipes.tsv`) is reference data: each row names
-the public page it was read from, rows where sources disagree keep every value, and every value
-must be checked with the supplier before ordering.
-
-The UK rule pack (`crates/model/data/norms/packs/uk/`) contains public sector information
+The UK rule pack (`crates/model/data/norms/packs/uk/`) and the general recommendations
+(`crates/model/data/norms/packs/generic/`, source `open-adb2`) contain public sector information
 licensed under the Open Government Licence v3.0
 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
 
@@ -254,6 +272,28 @@ FILE_NAME, IfcApplication, IfcOrganization and IfcPostalAddress replaced with ne
 model data is unchanged. `style_a_ifc4.ifc` and `style_b_ifc2x3.ifc` in the same folder are
 written by the project (AGPL-3.0).
 
+## Large IFC models for benchmarks (downloaded at run time, not included)
+
+`tools/big_bench.py` downloads the models listed in `tools/bigfile_bench/models.json` (address,
+size, sha256) and uses them unchanged. None of them is in this repository or in a release.
+
+From https://github.com/buildingsmart-community/Community-Sample-Test-Files (commit 9246c02f),
+with the licence stated in the README of each folder:
+
+- Duplex Apartment (`duplex-mep`, `duplex-plumbing`): CC BY 4.0. Source: BSI (2020) "Duplex
+  Apartment Test Files," buildingSMART International.
+- Medical-Dental Clinic (`clinic-hvac`, `clinic-plumbing`): CC BY 4.0. Source: BSI (2020)
+  "Medical-Dental Test Files," buildingSMART International.
+- SDK - S1 (`sdk-s1`): CC BY 4.0, (C) original authors (the folder does not name them).
+- Chesapeake Bay Bridge-Tunnel IFC Model (`chesapeake`): MIT License, Copyright (c) 2026
+  buildingSMART Community Projects.
+
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+From https://www.ifcwiki.org/index.php?title=KIT_IFC_Examples (`kit-fzk`, `kit-institute`,
+`kit-smiley`): stated there as "for unrestricted use". Source: Institute for Automation and
+Applied Informatics (IAI) / Karlsruhe Institute of Technology (KIT).
+
 ## IDS test cases (CC BY-ND 4.0, fetched at test time, not included)
 
 The `ids_conformance` test (`crates/io/src/ids/conformance.rs`) checks the IDS reader against the
@@ -278,17 +318,20 @@ data is stored in the repository.
 ## Map services used at run time (on a press of "Show on map")
 
 Nothing is bundled: the data comes from the services below, only when the person presses the
-button, and the answers are cached on the person's machine. The client name sent is
+button, and the answers are cached on the person's machine; map tiles only as long as their caching
+headers allow, and never for use offline. The address search and the map tiles can be pointed at
+another service or turned off in the settings. The client name sent is
 `OpenConstructionDesign/1.0 (+https://openconstructiondesign.com)`; no personal data goes into a
 request. At most one request a second goes to a host; `429` and `503` with `Retry-After` are
 waited out. Every project that holds this data prints the attribution below on its views, sheets
-and exports (IFC property `MapDataAttribution`, glTF `asset.copyright`, DXF layer `DDC-CREDIT`).
+and exports (IFC property `MapDataAttribution`, glTF `asset.copyright`, DXF layer `DDC-CREDIT`, OBJ
+comment, STEP `FILE_DESCRIPTION`, 3MF metadata `Copyright`, `.credits.txt` beside an STL).
 
 | Service | Data licence | Policy kept | Attribution text |
 |---|---|---|---|
-| Map tiles, `tile.openstreetmap.org` | ODbL 1.0 | Tile Usage Policy (operations.osmfoundation.org/policies/tiles): identifying client name, tiles cached, a few tiles per view, no bulk download | `© OpenStreetMap contributors, ODbL` (openstreetmap.org/copyright) |
+| Map tiles, `tile.openstreetmap.org` | ODbL 1.0 | Tile Usage Policy (operations.osmfoundation.org/policies/tiles): identifying client name, tiles kept as `Cache-Control`, `Expires` and `ETag` say (7 days without them), not used offline, a few tiles per view, no bulk download, address changeable | `© OpenStreetMap contributors, ODbL` (openstreetmap.org/copyright) |
 | Overpass API, `overpass-api.de` | ODbL 1.0 | Overpass usage policy: one query per press, answer cached, 429 respected | `© OpenStreetMap contributors, ODbL` |
-| Address search, `nominatim.openstreetmap.org` | ODbL 1.0 | Nominatim Usage Policy (operations.osmfoundation.org/policies/nominatim): at most 1 request a second, no search-as-you-type, results cached | `© OpenStreetMap contributors, ODbL` |
+| Address search, `nominatim.openstreetmap.org` | ODbL 1.0 | Nominatim Usage Policy (operations.osmfoundation.org/policies/nominatim): at most 1 request a second, no search-as-you-type, results cached, service changeable | `© OpenStreetMap contributors, ODbL` |
 | Elevation, Terrain Tiles on AWS Open Data (`elevation-tiles-prod`, Terrarium) | per provider, table below | free public bucket, answers cached | the short line shown in the view, on sheets and in exports: `Elevation: ArcticDEM, Geoscience Australia, data.gv.at, Open Government Canada, Copernicus EU-DEM, NOAA ETOPO1, INEGI, LINZ, Kartverket, UK Environment Agency, USGS (3DEP, GMTED2010, SRTM); full text: github.com/tilezen/joerd/blob/master/docs/attribution.md` |
 
 ### Elevation providers
@@ -296,9 +339,19 @@ and exports (IFC property `MapDataAttribution`, glTF `asset.copyright`, DXF laye
 The Terrain Tiles dataset is assembled from these sources. The text of each is the one in the tile
 project's `docs/attribution.md` (github.com/tilezen/joerd).
 
+ArcticDEM, terms as published (read on 22 December 2026):
+
+- tile project, `docs/attribution.md`: "ArcticDEM data is an unlicensed product and may be used,
+  distributed, and modified without permission";
+- Registry of Open Data on AWS (registry.opendata.aws/pgc-arcticdem): licence CC BY 4.0, citation by
+  the acknowledgement policy of the Polar Geospatial Center;
+- that policy (pgc.umn.edu/guides/user-services/acknowledgement-policy): "users agree to cite PGC and
+  its sponsorship by the NSF", for ArcticDEM with "DEMs provided by the Polar Geospatial Center under
+  NSF-OPP awards 1043681, 1559691, 1542736, 1810976, and 2129685."
+
 | Provider | Licence | Required text |
 |---|---|---|
-| ArcticDEM | no licence, use without permission | ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736 |
+| ArcticDEM (Polar Geospatial Center) | free use with citation, see above; CC BY 4.0 in the AWS registry | ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736 |
 | Geoscience Australia | CC BY 4.0 | Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017 |
 | data.gv.at (DGM Austria) | CC BY 3.0 AT | Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich |
 | Natural Resources Canada (CDEM) | Open Government Licence - Canada | Canada terrain data contains information licensed under the Open Government Licence – Canada |

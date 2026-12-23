@@ -1,5 +1,5 @@
 {
- "note": "Routing numbers by country. A table row is [largest size, value], size 0 is every larger one; by is dn or inner (inner diameter, mm). verified=false is advice and never a compliance claim. Only numbers and our own words.",
+ "note": "Routing numbers by country. A table row is [largest size, value], size 0 is every larger one; by is dn or inner (inner diameter, mm). verified=false is advice and never a compliance claim. Only numbers and our own words. No number of a paid standard: where a country has no open text the general recommendation of the program stands.",
  "profiles": {
   "eu": {
    "country": "",
@@ -11,31 +11,35 @@
      "table": [
       [
        0,
-       2.0
+       1.5
       ]
      ],
-     "standard": "EN 806-3",
-     "clause": "4.4",
-     "url": "https://cdn.standards.iteh.ai/samples/6923/4e8830667c884db49575919ffa3613d7/SIST-EN-806-3-2006.pdf",
-     "verified": true,
-     "read": "2026-12-02",
-     "note": "drinking water: [largest DN, highest speed in m/s]; headers, risers and floor pipes; up to 4 m/s only on the pipe to one tap",
+     "standard": "general recommendation of the program",
+     "clause": "above this speed pipes need vibration-damping supports",
+     "url": "https://www.codigotecnico.org/pdf/Documentos/HS/DBHS.pdf",
+     "verified": false,
+     "read": "2026-12-22",
+     "note": "m/s; the reason is the noise clause 5.1.1.3.5 of the Spanish building code CTE DB HS 4, which holds as law in Spain only",
      "by": "dn"
     },
     {
      "key": "drain.slope_min",
      "table": [
       [
+       65,
+       2.0
+      ],
+      [
        0,
-       0.5
+       1.0
       ]
      ],
-     "standard": "EN 12056-2",
-     "clause": "annex B systems",
-     "url": "",
+     "standard": "general recommendation of the program",
+     "clause": "half-full smooth pipe at 0.6 m/s or more",
+     "url": "https://webarchive.library.unt.edu/web/20090508051532/http://epa.gov/owm/mtb/congrasew.pdf",
      "verified": false,
-     "read": null,
-     "note": "not confirmed from a primary or reputable text; advice only",
+     "read": "2026-12-22",
+     "note": "[largest DN, least fall in percent], calculated with Manning n 0.011, the low end for smooth plastic pipe in the U.S. EPA SWMM 5.2 manual, table A.7, and rounded up to half a percent; the speed that keeps a pipe clean is from the U.S. EPA fact sheet on gravity sewers",
      "by": "dn"
     }
    ]
@@ -46,38 +50,6 @@
    "parent": "eu",
    "rules": [
     {
-     "key": "drain.slope_min",
-     "table": [
-      [
-       0,
-       0.5
-      ]
-     ],
-     "standard": "DIN 1986-100",
-     "clause": "collecting pipes in buildings",
-     "url": "https://www.baunetzwissen.de/drucken/sammelleitung-8332360",
-     "verified": true,
-     "read": "2026-12-02",
-     "note": "gravity drain: [largest DN, least fall in percent]; quoted by a trade reference; unventilated branches need more",
-     "by": "dn"
-    },
-    {
-     "key": "drain.slope_branch",
-     "table": [
-      [
-       0,
-       1.0
-      ]
-     ],
-     "standard": "DIN 1986-100 / DIN EN 12056-2",
-     "clause": "unventilated branches",
-     "url": "",
-     "verified": false,
-     "read": null,
-     "note": "not confirmed from a primary or reputable text; advice only",
-     "by": "dn"
-    },
-    {
      "key": "drain.turn_max_deg",
      "table": [
       [
@@ -85,12 +57,12 @@
        45
       ]
      ],
-     "standard": "DIN 1986-100",
-     "clause": "turns in lying pipes",
+     "standard": "general recommendation of the program",
+     "clause": "two gentle turns in place of a sharp one",
      "url": "",
      "verified": false,
      "read": null,
-     "note": "not confirmed from a primary or reputable text; advice only",
+     "note": "solids pass a gentle turn more easily; advice only",
      "by": "dn"
     },
     {
@@ -147,46 +119,13 @@
    "country": "AT",
    "name": "Austria",
    "parent": "eu",
-   "rules": [
-    {
-     "key": "drain.slope_min",
-     "table": [
-      [
-       200,
-       1.0
-      ]
-     ],
-     "standard": "OENORM B 2501",
-     "clause": "ground and collecting pipes up to DN 200",
-     "url": "https://www.graz.at/cms/dokumente/10368632_7754738/e64ba725/Abwasserentsorgung%20im%20Bauverfahren_Planung.pdf",
-     "verified": true,
-     "read": "2026-12-02",
-     "note": "gravity drain: [largest DN, least fall in percent]; city building authority guide",
-     "by": "dn"
-    }
-   ]
+   "rules": []
   },
   "ch": {
    "country": "CH",
    "name": "Switzerland",
    "parent": "eu",
    "rules": [
-    {
-     "key": "drain.slope_min",
-     "table": [
-      [
-       0,
-       1.0
-      ]
-     ],
-     "standard": "SN 592000",
-     "clause": "",
-     "url": "",
-     "verified": false,
-     "read": null,
-     "note": "not confirmed from a primary or reputable text; advice only",
-     "by": "dn"
-    },
     {
      "key": "pipe.insulation_warm",
      "table": [
@@ -235,15 +174,15 @@
      "table": [
       [
        0,
-       2.0
+       1.5
       ]
      ],
-     "standard": "BS EN 806-3",
-     "clause": "4.4",
-     "url": "https://cdn.standards.iteh.ai/samples/6923/4e8830667c884db49575919ffa3613d7/SIST-EN-806-3-2006.pdf",
-     "verified": true,
-     "read": "2026-12-02",
-     "note": "drinking water: [largest DN, highest speed in m/s]; headers, risers and floor pipes; up to 4 m/s only on the pipe to one tap",
+     "standard": "general recommendation of the program",
+     "clause": "above this speed pipes need vibration-damping supports",
+     "url": "https://www.codigotecnico.org/pdf/Documentos/HS/DBHS.pdf",
+     "verified": false,
+     "read": "2026-12-22",
+     "note": "m/s; the reason is the noise clause 5.1.1.3.5 of the Spanish building code CTE DB HS 4, which holds as law in Spain only",
      "by": "dn"
     },
     {
@@ -335,24 +274,7 @@
    "country": "FR",
    "name": "France",
    "parent": "eu",
-   "rules": [
-    {
-     "key": "drain.slope_min",
-     "table": [
-      [
-       0,
-       1.0
-      ]
-     ],
-     "standard": "NF DTU 60.11 P2",
-     "clause": "waste connections and collectors",
-     "url": "https://www.capeb.fr/www/capeb/media//herault/document/Calepin%20-%20plomberie.pdf",
-     "verified": true,
-     "read": "2026-12-02",
-     "note": "gravity drain: [largest DN, least fall in percent]; trade federation guide",
-     "by": "dn"
-    }
-   ]
+   "rules": []
   },
   "ru": {
    "country": "RU",

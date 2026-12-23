@@ -860,6 +860,10 @@ impl Occluders {
         db: f64,
         own: Option<usize>,
     ) -> Vec<(f64, f64)> {
+        // stopped: the caller checks the token and drops the drawing
+        if crate::cancel::requested() {
+            return vec![];
+        }
         let (bb, dmax) = ([a.x.min(b.x), a.y.min(b.y), a.x.max(b.x), a.y.max(b.y)], da.max(db));
         let (Some(grid), faces) = (&self.grid, &self.faces) else {
             return vec![(0.0, 1.0)];

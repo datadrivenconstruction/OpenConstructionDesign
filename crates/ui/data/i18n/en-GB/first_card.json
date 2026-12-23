@@ -5,5 +5,7 @@
  "first_card.card.step3": "Edit in a spreadsheet app, check the preview, Apply",
  "first_card.card.spreadsheet": "Edit in a spreadsheet app",
  "first_card.card.skip": "Skip",
- "first_card.card.done": "Done: the model and the workbook match"
+ "first_card.card.done": "Done: the model and the workbook match",
+ "first_card.card.more": "Steps",
+ "first_card.card.less": "Fewer"
 }

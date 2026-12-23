@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Enregistrer l'estimation de coût de chaque couche, avec les quantités par étage, dans un classeur XLSX",
  "first_card.card.estimate_file": "Estimation",
  "first_card.card.saved": "{file} enregistré",
- "first_card.card.failed": "Enregistrement impossible : {e}"
+ "first_card.card.failed": "Enregistrement impossible : {e}",
+ "first_card.card.more": "Étapes",
+ "first_card.card.less": "Moins"
 }

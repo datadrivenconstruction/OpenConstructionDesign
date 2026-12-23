@@ -123,7 +123,7 @@ impl IconSet {
 struct StyleFile {
     default: &'static str,
     sets: Vec<IconSet>,
-    /// The two toolbar styles the pickers offer (Lines, Solid).
+    /// The two toolbar styles the pickers offer (Solid, Lines, Classic).
     styles: Vec<IconSet>,
 }
 
@@ -143,13 +143,13 @@ pub fn all_sets() -> &'static [IconSet] {
     &style_file().sets
 }
 
-/// The toolbar styles of the pickers (onboarding, settings), in their order: Lines, Solid.
+/// The toolbar styles of the pickers (onboarding, settings), in their order: Solid, Lines, Classic.
 pub fn styles() -> &'static [IconSet] {
     &style_file().styles
 }
 
 /// The toolbar style the product starts with.
-pub const DEFAULT_STYLE: &str = "lines";
+pub const DEFAULT_STYLE: &str = "solid";
 
 /// The set or toolbar style with `id`; None for an unknown id.
 pub fn set(id: &str) -> Option<&'static IconSet> {
@@ -236,6 +236,15 @@ fn alias(name: &str) -> &str {
     t.get(name).copied().unwrap_or(name)
 }
 
+/// Command glyphs only the toolbar styles draw: the older sets keep the glyph the command had.
+fn older(name: &str) -> &str {
+    match name {
+        "model-check" => "check",
+        "layout-reset" => "chevron-left",
+        _ => name,
+    }
+}
+
 /// The file of a toolbar style; `dark` picks the dark file of Solid. None for other directions.
 pub fn svg_themed(dir: Direction, master: u32, name: &str, dark: bool) -> Option<&'static str> {
     let style = match dir {
@@ -320,7 +329,7 @@ pub fn resolve_with(st: Style, name: &str, logical: u32) -> (Direction, &str) {
         None => (st.base, name, false),
     };
     if !dir.is_r() {
-        return (dir, bare);
+        return (dir, older(bare));
     }
     let to = alias(bare);
     if svg_themed(dir, 24, to, false).is_some() {
@@ -335,8 +344,8 @@ pub fn resolve_with(st: Style, name: &str, logical: u32) -> (Direction, &str) {
 /// name the set does not draw.
 pub fn source(name: &str) -> Option<&'static str> {
     match name.strip_suffix(".fill") {
-        Some(n) => svg(Direction::Filled, 24, n),
-        None => svg(Direction::Outline, 24, name),
+        Some(n) => svg(Direction::Filled, 24, older(n)),
+        None => svg(Direction::Outline, 24, older(name)),
     }
 }
 

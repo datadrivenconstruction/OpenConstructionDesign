@@ -51,7 +51,12 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
         return r;
     }
     let mut out: Vec<Row> = query::rows(ed).iter().cloned().collect();
+    let palette = out.len();
     extend(&ed.model, &mut out);
+    // the palette rows come with theirs
+    query::attach_props(&ed.model, &mut out[palette..]);
+    file_quantities(&mut out[palette..]);
+    global_ids(&ed.model, &mut out);
     merge_params(&ed.model, &mut out);
     let r = Rc::new(out);
     CACHE.with(|c| *c.borrow_mut() = Some((key, r.clone())));
@@ -92,6 +97,8 @@ pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
             }
         }
     }
+    query::attach_props(&ed.model, &mut more);
+    global_ids(&ed.model, &mut more);
     merge_params(&ed.model, &mut more);
     let mut out: Vec<Row> = rows(ed).iter().cloned().collect();
     out.extend(more);
@@ -402,10 +409,12 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
     }
     out.extend(sql_rows(
         m,
-        "SELECT e.id, e.level, f.name || ': ' || t.name, f.category FROM comp e
-         JOIN comp_type t ON t.id=e.ctype JOIN comp_family f ON f.id=t.family ORDER BY e.id",
+        "SELECT e.id, e.level, f.name || ': ' || t.name, f.category, q.volume, q.surface FROM comp e
+         JOIN comp_type t ON t.id=e.ctype JOIN comp_family f ON f.id=t.family
+         LEFT JOIN comp_qty q ON q.comp=e.id ORDER BY e.id",
         |r| {
-            let mut x = row(Sel::Comp(r.get(0)?), "comp", r.get(1)?, r.get(2)?, String::new(), vec![]);
+            let n = nums([("volume", r.get(4)?), ("area", r.get(5)?)]);
+            let mut x = row(Sel::Comp(r.get(0)?), "comp", r.get(1)?, r.get(2)?, String::new(), n);
             // a lift landing door is a door of its family, not an opening: a filter tells them apart
             if let Some(c) = r.get::<_, Option<String>>(3)?.filter(|c| !c.is_empty()) {
                 x.props.push((FAMILY_CATEGORY.to_string(), c));
@@ -687,6 +696,72 @@ fn place(ed: &Editor, out: &mut [Row]) {
             let Some((num, name)) = named.get(&room.id).filter(|_| hit) else { continue };
             for v in [num, name].into_iter().filter(|v| !v.is_empty()) {
                 r.props.push((ROOM.to_string(), v.clone()));
+            }
+        }
+    }
+}
+
+/// Property of an imported element: its IFC GlobalId in the file it came from.
+pub const GLOBAL_ID: &str = "globalid";
+
+fn global_ids(m: &Model, out: &mut [Row]) {
+    let links = sql_rows(m, "SELECT kind, ref, min(guid) FROM ext_ref GROUP BY kind, ref", |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
+    });
+    if links.is_empty() {
+        return;
+    }
+    let at: HashMap<(&'static str, i64), usize> = out
+        .iter()
+        .enumerate()
+        .map(|(i, r)| ((key_of(r).table(), r.id()), i))
+        .collect();
+    let tables: HashMap<&str, &'static str> = at.keys().map(|k| (k.0, k.0)).collect();
+    let mut found: HashMap<usize, String> = HashMap::new();
+    for (kind, id, guid) in links {
+        // a door or window has two: the filler's own, which the file shows as the door, wins
+        let fill = kind == "opening_fill";
+        let table = tables.get(if fill { "opening" } else { kind.as_str() });
+        let Some(&i) = table.and_then(|t| at.get(&(*t, id))) else {
+            continue;
+        };
+        if fill {
+            found.insert(i, guid);
+        } else {
+            found.entry(i).or_insert(guid);
+        }
+    }
+    for (i, guid) in found {
+        out[i].props.push((GLOBAL_ID.to_string(), guid));
+    }
+}
+
+/// Row number and the quantity names that give it, the first one the file has wins.
+const FILE_QUANTITIES: [(&str, &[&str]); 6] = [
+    ("volume", &["netvolume", "grossvolume"]),
+    ("area", &["netarea", "netsidearea", "netfloorarea", "outersurfacearea", "grossarea", "grosssidearea", "grossfloorarea"]),
+    ("length", &["length"]),
+    ("height", &["height"]),
+    ("width", &["width"]),
+    ("weight", &["netweight", "grossweight"]),
+];
+
+/// An imported mesh has no computed quantities: those the file states (SI, from its quantity
+/// sets) are its numbers.
+fn file_quantities(out: &mut [Row]) {
+    for r in out.iter_mut().filter(|r| r.cat == "imported" && r.nums.is_empty()) {
+        let Some(sets) = r.props.iter().find(|p| p.0 == "ifc.quantitysets").map(|p| p.1.to_lowercase()) else {
+            continue;
+        };
+        for (num, names) in FILE_QUANTITIES {
+            let value = names.iter().find_map(|name| {
+                r.props.iter().find_map(|p| {
+                    let (set, q) = p.0.rsplit_once('.')?;
+                    (q == *name && sets.split(';').any(|s| s == set)).then(|| p.1.parse::<f64>().ok())?
+                })
+            });
+            if let Some(v) = value.filter(|v| v.is_finite()) {
+                r.nums.push((num, v));
             }
         }
     }

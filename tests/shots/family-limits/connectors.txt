@@ -1,0 +1,26 @@
+# connectors of placed equipment: nothing selected, the unit selected, the Systems tab, the switch
+size 1366x900
+look-demo Air Handling Unit medium
+run view.3d
+wait 2
+quiet
+frames 20
+shot plain.png
+key ctrl+a
+frames 6
+shot selected.png
+key escape
+tab systems
+frames 6
+shot systems.png
+run view.vg_3d
+frames 6
+shot graphics.png
+reset
+look-demo Heat Exchanger medium
+run view.3d
+wait 2
+quiet
+tab systems
+frames 20
+shot exchanger.png

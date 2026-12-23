@@ -14,5 +14,8 @@
  "faults.cat.opening": "Åbning",
  "faults.cat.curtain_wall": "Gardinvæg",
  "faults.cat.ramp": "Rampe",
- "faults.cat.zone": "Zone"
+ "faults.cat.zone": "Zone",
+ "faults.cat.model_data": "Fildata",
+ "faults.data_nonfinite": "Uendeligt tal i tabel {table}, række {row}. Filen kan være beskadiget.",
+ "faults.data_check_failed": "Baggrundskontrollen af fildata kunne ikke køres: {why}"
 }

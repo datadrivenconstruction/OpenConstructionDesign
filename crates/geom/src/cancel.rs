@@ -7,7 +7,7 @@
 //! result never escapes. Outside a scope nothing is ever cancelled.
 
 use std::cell::{Cell, RefCell};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 
 use web_time::Instant;
@@ -21,6 +21,14 @@ pub struct Token {
     end: Option<Instant>,
     /// Some work under the token was told to stop, so its result may be partial.
     heard: Arc<AtomicBool>,
+    meter: Option<Arc<Meter>>,
+}
+
+/// Work counted against a limit, one count for every thread under the token.
+#[derive(Debug)]
+struct Meter {
+    spent: AtomicU64,
+    max: u64,
 }
 
 impl Token {
@@ -39,6 +47,11 @@ impl Token {
         Self { end: Some(at), ..self.clone() }
     }
 
+    /// This token, the same stop and meter, that also ends at `at` if that is sooner.
+    pub fn within(&self, at: Instant) -> Self {
+        Self { end: Some(self.end.map_or(at, |e| e.min(at))), ..self.clone() }
+    }
+
     /// This token, cancelled with `flag` too; cancelling the token leaves `flag` alone.
     pub fn following(&self, flag: Arc<AtomicBool>) -> Self {
         let mut t = self.clone();
@@ -51,7 +64,18 @@ impl Token {
     pub fn part(&self, at: Instant) -> Self {
         let mut also = self.also.clone();
         also.push(self.flag.clone());
-        Self { also, end: Some(self.end.map_or(at, |e| e.min(at))), ..Self::default() }
+        let meter = self.meter.clone();
+        Self { also, end: Some(self.end.map_or(at, |e| e.min(at))), meter, ..Self::default() }
+    }
+
+    /// This token, cancelled once more than `max` work is charged under it ([`charge`]).
+    pub fn metered(&self, max: u64) -> Self {
+        Self { meter: Some(Arc::new(Meter { spent: AtomicU64::new(0), max })), ..self.clone() }
+    }
+
+    /// Whether more work was charged than [`Token::metered`] allows.
+    pub fn over_work(&self) -> bool {
+        self.meter.as_ref().is_some_and(|m| m.spent.load(Ordering::Relaxed) > m.max)
     }
 
     /// Whether any work under the token met the stop. Work that ended without meeting it is whole.
@@ -67,7 +91,8 @@ impl Token {
         if self.flag.load(Ordering::Relaxed) {
             return true;
         }
-        let over = self.also.iter().any(|f| f.load(Ordering::Relaxed))
+        let over = self.over_work()
+            || self.also.iter().any(|f| f.load(Ordering::Relaxed))
             || self.end.is_some_and(|at| Instant::now() >= at);
         if over {
             self.cancel();
@@ -82,6 +107,33 @@ thread_local! {
     static CHECKS: Cell<u64> = const { Cell::new(0) };
     /// Test hook: the scope cancels itself on this check number.
     static TRIP_AT: Cell<Option<u64>> = const { Cell::new(None) };
+}
+
+type Listener = std::rc::Rc<dyn Fn(&'static str, usize, usize)>;
+
+thread_local! {
+    static LISTENER: RefCell<Option<Listener>> = const { RefCell::new(None) };
+}
+
+/// Runs `f` with `on` told of every stage of long work on this thread ([`stage`]).
+pub fn listen<R>(on: impl Fn(&'static str, usize, usize) + 'static, f: impl FnOnce() -> R) -> R {
+    struct Restore(Option<Listener>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let prev = self.0.take();
+            LISTENER.with(|c| *c.borrow_mut() = prev);
+        }
+    }
+    let _restore = Restore(LISTENER.with(|c| c.borrow_mut().replace(std::rc::Rc::new(on))));
+    f()
+}
+
+/// The work here is at `done` of `total` of the stage `name`.
+pub fn stage(name: &'static str, done: usize, total: usize) {
+    let on = LISTENER.with(|c| c.borrow().clone());
+    if let Some(on) = on {
+        on(name, done, total);
+    }
 }
 
 /// Runs `f` with `t` as this thread's token; the previous token comes back afterwards.
@@ -118,6 +170,15 @@ pub fn adopt<R>(t: Option<&Token>, f: impl FnOnce() -> R) -> R {
         Some(t) => scope(t, f),
         None => f(),
     }
+}
+
+/// Counts `n` units of work (triangles) against the limit of this thread's token, if it has one.
+pub fn charge(n: usize) {
+    CURRENT.with(|c| {
+        if let Some(m) = c.borrow().as_ref().and_then(|t| t.meter.as_ref()) {
+            m.spent.fetch_add(n as u64, Ordering::Relaxed);
+        }
+    });
 }
 
 /// Whether the work running on this thread should stop.

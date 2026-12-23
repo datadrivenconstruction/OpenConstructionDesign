@@ -502,7 +502,7 @@ pub(super) fn finish(
         path,
         format: "ifc".into(),
         reader: "ddc-ifc".into(),
-        reader_version: env!("CARGO_PKG_VERSION").into(),
+        reader_version: format!("{}{}", env!("CARGO_PKG_VERSION"), super::MASS_IN_KG),
         info,
         report,
         at: 0,

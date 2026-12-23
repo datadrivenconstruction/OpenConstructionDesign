@@ -68,7 +68,7 @@ fn load_all(srcs: &[PathBuf], cdir: &Path) -> Result<Vec<load::LinkData>, String
                     rehash: false,
                 };
                 let cancel = Arc::new(AtomicBool::new(false));
-                let r = load::load(p, "ifc", None, Some(&c), &cancel, &mut |_, _| {})
+                let r = load::load(p, "ifc", None, Some(&c), &cancel, &mut |_, _, _| {})
                     .map_err(|e| format!("{e:?}"));
                 if let Ok(mut slot) = slots[i].lock() {
                     *slot = Some(r);

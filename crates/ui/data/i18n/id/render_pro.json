@@ -43,5 +43,10 @@
  "render_pro.height": "Tinggi gambar",
  "render_pro.dpi": "Resolusi",
  "render_pro.reset": "Setel ulang ke default",
- "render_pro.tip": "Untuk gaya realistis tampilan ini. Setiap perubahan dapat dibatalkan. Kabut dan panjang fokus 0 mengikuti langit dan tampilan."
+ "render_pro.tip": "Untuk gaya realistis tampilan ini. Setiap perubahan dapat dibatalkan. Kabut dan panjang fokus 0 mengikuti langit dan tampilan.",
+ "render_pro.edges": "Tepi",
+ "render_pro.edges_tip": "Kontur dan tepi tajam model. Otomatis mengikuti gaya tampilan.",
+ "render_pro.edges.auto": "Otomatis",
+ "render_pro.edges.on": "Aktif",
+ "render_pro.edges.off": "Nonaktif"
 }

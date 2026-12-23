@@ -10,7 +10,7 @@
 //! Point clouds add the scan point under the cursor and the face fitted through the scan there.
 
 use ddc_render::glam::Vec3;
-use ddc_render::pick::ray_aabb;
+use ddc_render::pick::{ray_aabb, ray_triangle};
 use ddc_render::{Aabb, Scene};
 use egui::Pos2;
 
@@ -187,8 +187,40 @@ pub struct Input<'a> {
 }
 
 pub const RADIUS: f32 = 12.0;
+/// A point this far behind a surface, m, is hidden by it (the slack of a tessellated face).
+pub const HIDDEN_TOL: f32 = 0.02;
 const NEAR_BODIES: usize = 12;
 const NEAR_EDGES: usize = 64;
+
+/// Whether `p` lies on one of the triangles (within the slack of a tessellated curve).
+fn on_surface(p: Vec3, tris: &[[Vec3; 3]]) -> bool {
+    tris.iter().any(|t| {
+        crate::measure_api::dist_to_tri(p.as_dvec3(), t.map(|v| v.as_dvec3())) < 0.03
+    })
+}
+
+/// How many surfaces a ray crosses, from its hits `(distance, leaving side)`: the two triangles
+/// of a shared edge are one, the meeting faces of two layers are two, and a two-sided mesh
+/// (every hit met from both sides) counts each surface once.
+fn crossings(mut hits: Vec<(f32, bool)>) -> usize {
+    hits.sort_by(|a, b| a.0.total_cmp(&b.0));
+    // per distance: (distance, hit from the front, hit from the back)
+    let mut at: Vec<(f32, bool, bool)> = vec![];
+    for (t, out) in hits {
+        match at.last_mut() {
+            Some(l) if t - l.0 < 1e-4 => {
+                l.1 |= !out;
+                l.2 |= out;
+            }
+            _ => at.push((t, !out, out)),
+        }
+    }
+    if at.iter().all(|h| h.1 && h.2) {
+        at.len()
+    } else {
+        at.iter().map(|h| usize::from(h.1) + usize::from(h.2)).sum()
+    }
+}
 
 /// All candidates under the cursor by priority.
 pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> {
@@ -208,18 +240,55 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         .iter()
         .filter(|h| {
             !inp.exclude.contains(&h.body)
+                && !bodies.is_unseen(h.body)
                 && bodies.list[h.body].rank == 0
                 && !bodies.list[h.body].target.is_some_and(super::pick::is_grid)
         })
         .copied()
         .collect();
-    // depth of the visible face: points beyond it are not taken (except axes and the plane)
-    let front = hits.iter().map(|h| h.t).fold(f32::INFINITY, f32::min);
     let q = inp.query;
-    let visible = |p: Vec3| {
-        let d = (p - ray.origin).dot(ray.dir);
-        !(d > front * 1.02 + 0.05) && q.keeps(p)
+    // a point is taken only when nothing lies between it and the eye (axes and the plane excepted)
+    let cover = bodies.cover(scene, cam, inp.pos, inp.radius, &q, inp.exclude);
+    // `own`: a body that does not hide the point (an axis lies inside its own column or pipe)
+    let seen = |p: Vec3, own: Option<usize>| {
+        if cam.px_dist(p, inp.pos) > inp.radius || !q.keeps(p) {
+            return false;
+        }
+        let Some(at) = cam.to_screen(p) else {
+            return false;
+        };
+        let r = cam.ray(at);
+        let depth = (p - r.origin).dot(r.dir) - HIDDEN_TOL;
+        // where the ray enters the kept part, when it enters it in front of the point
+        let cap = q.clip.entry(&r).filter(|&e| e > 1e-3 && e < depth);
+        !cover.iter().any(|c| {
+            // a body wholly behind the point cannot hide it
+            if ray_aabb(&r, &c.aabb).is_none_or(|t| t >= depth) {
+                return false;
+            }
+            // its own body hides a point of its far side, not one inside it
+            if Some(c.body) == own && !on_surface(p, &c.tris) {
+                return false;
+            }
+            let (mut before, mut behind) = (vec![], false);
+            for &[a, b, d] in &c.tris {
+                let Some(t) = ray_triangle(&r, a, b, d) else {
+                    continue;
+                };
+                if t < depth && q.keeps(r.at(t)) {
+                    return true;
+                }
+                behind |= t >= depth;
+                if cap.is_some_and(|e| t < e - 1e-4) {
+                    before.push((t, (b - a).cross(d - a).dot(r.dir) > 0.0));
+                }
+            }
+            // entered a solid before the box and not out of it at the point: its section face
+            // covers what is inside (an open sheet has nothing behind the point)
+            crossings(before) % 2 == 1 && (behind || on_surface(p, &c.tris))
+        })
     };
+    let visible = |p: Vec3| seen(p, None);
     let push = |out: &mut Vec<Snap>, kind: SnapKind, p: Vec3| {
         if !inp.mask.has(kind) {
             return;
@@ -245,7 +314,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
         v.dedup();
         v
     } else {
-        (0..bodies.list.len()).collect()
+        (0..bodies.list.len()).filter(|&i| !bodies.is_unseen(i)).collect()
     };
     for i in cands {
         let b = &bodies.list[i];
@@ -278,7 +347,14 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
                 }
             }
         };
-        let f = bodies.feature(i, scene);
+        // a big body has no feature edges: the corners of the triangle under the cursor
+        let own;
+        let f = if bodies.is_big(scene, i) {
+            own = bodies.corners_at(scene, i, &ray, &q);
+            &own
+        } else {
+            bodies.feature(i, scene)
+        };
         for &v in &f.verts {
             if visible(v) {
                 let n = out.len();
@@ -294,7 +370,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
                 tag(&mut out, n, Feat::Mid);
             }
             let q = ray_segment(&ray, a, b);
-            if visible(q) && cam.px_dist(q, inp.pos) <= inp.radius {
+            if visible(q) {
                 let n = out.len();
                 push(&mut out, SnapKind::Edge, q);
                 tag(&mut out, n, Feat::Line);
@@ -335,7 +411,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
     // exact curves and surfaces
     for sh in inp.shapes {
         let body = bodies.of(sh.target);
-        if body.is_some_and(|b| inp.exclude.contains(&b)) {
+        if body.is_some_and(|b| inp.exclude.contains(&b) || bodies.is_unseen(b)) {
             continue;
         }
         let c = (sh.aabb.min + sh.aabb.max) * 0.5;
@@ -347,13 +423,13 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
             if px > inp.radius * 4.0 {
                 continue;
             }
-            if visible(p) {
+            if seen(p, body) {
                 push(&mut out, SnapKind::Curve, p);
             }
             if inp.mask.has(SnapKind::Param) {
                 for f in [1.0 / 3.0, 0.5, 2.0 / 3.0] {
                     let p = g(cv.point(cv.at_fraction(f)));
-                    if visible(p) {
+                    if seen(p, body) {
                         push(&mut out, SnapKind::Param, p);
                     }
                 }
@@ -362,7 +438,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
                 if inp.mask.has(SnapKind::Perp) {
                     for t in cv.perpendicular_feet(d(from)) {
                         let p = g(cv.point(t));
-                        if visible(p) {
+                        if seen(p, body) {
                             push(&mut out, SnapKind::Perp, p);
                         }
                     }
@@ -370,7 +446,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
                 if inp.mask.has(SnapKind::Tangent) {
                     for t in cv.tangent_points(d(from), 1e-6) {
                         let p = g(cv.point(t));
-                        if visible(p) {
+                        if seen(p, body) {
                             push(&mut out, SnapKind::Tangent, p);
                         }
                     }
@@ -672,7 +748,7 @@ mod tests {
             let v = b.feature(0, &s).verts[0];
             let at = cam.to_screen(v).unwrap() + vec2(2.0, 1.0);
             let mut inp = input(&cam, at, None);
-            inp.query = Query { index, clip: None, full: true };
+            inp.query = Query { index, clip: Default::default(), full: true };
             let got = candidates(&mut b, &s, &inp);
             let first = got.first().expect("a snap point");
             assert!(first.px <= RADIUS);
@@ -742,7 +818,8 @@ mod tests {
         inp.query.clip = Some(Aabb {
             min: Vec3::splat(-5.0),
             max: Vec3::new(5.0, 5.0, 0.5),
-        });
+        })
+        .into();
         let got = candidates(&mut b, &s, &inp);
         assert!(got.iter().all(|s| s.p.z <= 0.5 + 1e-3), "{got:?}");
     }
@@ -891,6 +968,26 @@ mod tests {
         inp.mask.toggle(SnapKind::GridX);
         let c = candidates(&mut b, &s, &inp);
         assert!(c.iter().all(|s| s.kind != SnapKind::GridX));
+    }
+
+    #[test]
+    fn axes_hidden_in_3d_still_snap() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        for (n, a, b) in [("A", (2.0, -5.0), (2.0, 5.0)), ("1", (-5.0, -2.0), (5.0, -2.0))] {
+            ed.model.add_grid(&ddc_model::GridSpec::line(n, a, b)).unwrap();
+        }
+        let (s, ts) = crate::edit3d::scene3d::compose(&mut ed);
+        let mut b = Bodies::build_with(&ed, &s, &ts);
+        assert!(b.list.iter().all(|x| x.target.is_none()), "the axes have no body");
+        let (_, cam) = setup();
+        let wp = WorkPlane::level(0, 0.0);
+        let grids = crate::edit3d::straight_axes(&ed);
+        let at = cam.to_screen(Vec3::new(2.0, -2.0, 0.0)).unwrap() + vec2(3.0, -2.0);
+        let mut inp = input(&cam, at, Some(&wp));
+        inp.grids = &grids;
+        let c = candidates(&mut b, &s, &inp);
+        assert_eq!(c[0].kind, SnapKind::GridX);
+        assert!((c[0].p - Vec3::new(2.0, -2.0, 0.0)).length() < 1e-4);
     }
 
     #[test]

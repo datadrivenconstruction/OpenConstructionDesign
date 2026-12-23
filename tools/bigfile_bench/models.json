@@ -1,0 +1,96 @@
+{
+ "note": "Models of tools/big_bench.py: downloaded at run time, checked by sha256, never committed.",
+ "models": [
+  {
+   "id": "duplex-mep",
+   "url": "https://media.githubusercontent.com/media/buildingsmart-community/Community-Sample-Test-Files/9246c02f479e39f928ce11545f89c9b53023a932/IFC%202.3.0.1%20%28IFC%202x3%29/Duplex%20Apartment/Duplex_MEP_20110907.ifc",
+   "bytes": 17871432,
+   "sha256": "13976a8e223f177a6d7123679e4b02e750cd90c13f7bb20c593be125d9407119",
+   "source": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/9246c02f479e39f928ce11545f89c9b53023a932/IFC%202.3.0.1%20%28IFC%202x3%29/Duplex%20Apartment",
+   "licence": "CC-BY-4.0",
+   "licence_words": "Creative Commons Attribution 4.0 International",
+   "attribution": "BSI (2020) \"Duplex Apartment Test Files,\" buildingSMART International"
+  },
+  {
+   "id": "duplex-plumbing",
+   "url": "https://media.githubusercontent.com/media/buildingsmart-community/Community-Sample-Test-Files/9246c02f479e39f928ce11545f89c9b53023a932/IFC%202.3.0.1%20%28IFC%202x3%29/Duplex%20Apartment/Duplex_Plumbing_20121113.ifc",
+   "bytes": 31556138,
+   "sha256": "abfaf5c0979b6b4b05182aec7ada8945374bdb414db76c763724d549b41b212b",
+   "source": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/9246c02f479e39f928ce11545f89c9b53023a932/IFC%202.3.0.1%20%28IFC%202x3%29/Duplex%20Apartment",
+   "licence": "CC-BY-4.0",
+   "licence_words": "Creative Commons Attribution 4.0 International",
+   "attribution": "BSI (2020) \"Duplex Apartment Test Files,\" buildingSMART International"
+  },
+  {
+   "id": "clinic-hvac",
+   "url": "https://media.githubusercontent.com/media/buildingsmart-community/Community-Sample-Test-Files/9246c02f479e39f928ce11545f89c9b53023a932/IFC%202.3.0.1%20%28IFC%202x3%29/Medical-Dental%20Clinic/Clinic_HVAC.ifc",
+   "bytes": 26914597,
+   "sha256": "39c88a79f48fbe56da86afb0fb3ebd188f8930df3df7dbfbd9ecaa535aaeab9b",
+   "source": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/9246c02f479e39f928ce11545f89c9b53023a932/IFC%202.3.0.1%20%28IFC%202x3%29/Medical-Dental%20Clinic",
+   "licence": "CC-BY-4.0",
+   "licence_words": "Creative Commons Attribution 4.0 International",
+   "attribution": "BSI (2020) \"Medical-Dental Test Files,\" buildingSMART International"
+  },
+  {
+   "id": "clinic-plumbing",
+   "url": "https://media.githubusercontent.com/media/buildingsmart-community/Community-Sample-Test-Files/9246c02f479e39f928ce11545f89c9b53023a932/IFC%202.3.0.1%20%28IFC%202x3%29/Medical-Dental%20Clinic/Clinic_Plumbing.ifc",
+   "bytes": 55834520,
+   "sha256": "e662a8d0273694b745a313fc18ee8d4916db03453caa8f9d00d4d80b62bb6e23",
+   "source": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/9246c02f479e39f928ce11545f89c9b53023a932/IFC%202.3.0.1%20%28IFC%202x3%29/Medical-Dental%20Clinic",
+   "licence": "CC-BY-4.0",
+   "licence_words": "Creative Commons Attribution 4.0 International",
+   "attribution": "BSI (2020) \"Medical-Dental Test Files,\" buildingSMART International"
+  },
+  {
+   "id": "sdk-s1",
+   "url": "https://media.githubusercontent.com/media/buildingsmart-community/Community-Sample-Test-Files/9246c02f479e39f928ce11545f89c9b53023a932/IFC%202.3.0.1%20%28IFC%202x3%29/SDK%20-%20S1/bSDD_references_example.ifc",
+   "bytes": 394697402,
+   "sha256": "4075c44a6e4769b10a0f3ef2c925847899c76444ea33b81d3caffa85f321f9f2",
+   "source": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/9246c02f479e39f928ce11545f89c9b53023a932/IFC%202.3.0.1%20%28IFC%202x3%29/SDK%20-%20S1",
+   "licence": "CC-BY-4.0",
+   "licence_words": "Creative Commons Attribution 4.0 International",
+   "attribution": "(C) original authors, SDK - S1 dataset"
+  },
+  {
+   "id": "chesapeake",
+   "url": "https://media.githubusercontent.com/media/buildingsmart-community/Community-Sample-Test-Files/9246c02f479e39f928ce11545f89c9b53023a932/IFC%204.3.2.0%20%28IFC%204.3%29/Chesapeake%20Bay%20Bridge-Tunnel%20IFC%20Model/chesapeake_bay_bridge_tunnel_4x3.ifc",
+   "bytes": 26280215,
+   "sha256": "b7fcf20aa8f977aa66ea38e0d11ef982967103f76312841d9fe0ccd5f5d1158f",
+   "source": "https://github.com/buildingsmart-community/Community-Sample-Test-Files/tree/9246c02f479e39f928ce11545f89c9b53023a932/IFC%204.3.2.0%20%28IFC%204.3%29/Chesapeake%20Bay%20Bridge-Tunnel%20IFC%20Model",
+   "licence": "MIT",
+   "licence_words": "MIT License",
+   "attribution": "Copyright (c) 2026 buildingSMART Community Projects"
+  },
+  {
+   "id": "kit-fzk",
+   "url": "https://www.ifcwiki.org/images/e/e3/AC20-FZK-Haus.ifc",
+   "bytes": 2570803,
+   "sha256": "70cc8ff245fc0894201d96496c031005a5cbd7a96b22d8a1b87c5a883fb77994",
+   "source": "https://www.ifcwiki.org/index.php?title=KIT_IFC_Examples",
+   "licence": "unrestricted",
+   "licence_words": "for unrestricted use. If you use these examples for publications, please provide the following source",
+   "attribution": "Institute for Automation and Applied Informatics (IAI) / Karlsruhe Institute of Technology (KIT)"
+  },
+  {
+   "id": "kit-institute",
+   "url": "https://www.ifcwiki.org/images/9/98/AC20-Institute-Var-2.ifc",
+   "bytes": 10934237,
+   "sha256": "cfb2124497b25d9a72101075e84be0feb44ff669cb1bd3251be11efebeea945c",
+   "source": "https://www.ifcwiki.org/index.php?title=KIT_IFC_Examples",
+   "licence": "unrestricted",
+   "licence_words": "for unrestricted use. If you use these examples for publications, please provide the following source",
+   "attribution": "Institute for Automation and Applied Informatics (IAI) / Karlsruhe Institute of Technology (KIT)"
+  },
+  {
+   "id": "kit-smiley",
+   "url": "https://www.ifcwiki.org/images/c/c8/AC-20-Smiley-West-10-Bldg.zip",
+   "bytes": 1280471,
+   "sha256": "b63301362117534946856474c32577261ab8e7ce1098a881f759f5fd3b4acb29",
+   "source": "https://www.ifcwiki.org/index.php?title=KIT_IFC_Examples",
+   "licence": "unrestricted",
+   "licence_words": "for unrestricted use. If you use these examples for publications, please provide the following source",
+   "attribution": "Institute for Automation and Applied Informatics (IAI) / Karlsruhe Institute of Technology (KIT)",
+   "member": "AC-20-Smiley-West-10-Bldg.ifc"
+  }
+ ]
+}

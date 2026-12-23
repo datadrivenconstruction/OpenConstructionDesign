@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Elevație"
+ "level_props.level.elevation": "Elevație",
+ "level_props.level.storey": "Înălțimea etajului",
+ "level_props.level.storey_up": "Până la {name}. Nivelurile de deasupra se mută cu aceeași valoare.",
+ "level_props.level.storey_down": "Măsurată de la {name}, nivelul de dedesubt.",
+ "level_props.level.storey_none": "Nu există alt nivel până la care să se măsoare.",
+ "level_props.level.storey_bad": "Introduceți o înălțime mai mare decât 0, de exemplu {ex}."
 }

@@ -66,6 +66,9 @@ pub fn spec_of(
             ortho: cam.ortho,
         },
         section_box: section.map(|b| (lift(b.min), lift(b.max))),
+        plane: None,
+        turn: 0.0,
+        cut: None,
         caps: nav.caps,
         style: nav.style.key().to_string(),
         hidden,
@@ -125,11 +128,37 @@ pub fn apply_spec(
         })
         .collect::<BTreeMap<_, _>>();
     nav.temp = None;
+    nav.focus = None;
     nav.level_view = s.level;
     s.hidden
         .iter()
         .filter_map(|(k, id)| sel_from_key(k, *id))
         .collect()
+}
+
+/// The view as it is now, under `name`.
+fn current_spec(a: &EditorApp, name: &str) -> View3dSpec {
+    let mut s = spec_of(
+        name,
+        &a.view.camera,
+        a.view.section_box,
+        &a.view.nav,
+        shown_hidden(a),
+        a.ed.elevation,
+    );
+    s.plane = super::section_plane::active(&a.view).map(|f| (f.axis, f.hi));
+    s.turn = f64::from(a.view.turn);
+    s.cut = a.view.free.map(|p| {
+        let v = |v: Vec3| [f64::from(v.x), f64::from(v.y), f64::from(v.z)];
+        let mut at = v(p.at);
+        at[2] += a.ed.elevation;
+        ddc_model::View3dCut {
+            normal: v(p.n),
+            at,
+            offset: f64::from(p.offset),
+        }
+    });
+    s
 }
 
 /// A model edit as a single editor undo step.
@@ -163,17 +192,9 @@ fn shown_hidden(a: &EditorApp) -> Vec<Sel> {
 
 /// Saved-view action (from the overlay or a command).
 pub fn apply(a: &mut EditorApp, act: Action) {
-    let e = a.ed.elevation;
     match act {
         Action::Save(name) => {
-            let s = spec_of(
-                &name,
-                &a.view.camera,
-                a.view.section_box,
-                &a.view.nav,
-                shown_hidden(a),
-                e,
-            );
+            let s = current_spec(a, &name);
             match a.ed.run_op(op(move |m| m.add_view3d(&s).map(|_| ()))) {
                 Ok(()) => {
                     a.view.nav.current =
@@ -195,14 +216,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 .find(|v| v.0 == id)
                 .map(|v| v.1.clone())
                 .unwrap_or_default();
-            let s = spec_of(
-                &name,
-                &a.view.camera,
-                a.view.section_box,
-                &a.view.nav,
-                shown_hidden(a),
-                e,
-            );
+            let s = current_spec(a, &name);
             match a.ed.run_op(op(move |m| m.update_view3d(id, &s))) {
                 Ok(()) => {
                     a.view.nav.current = Some(id);
@@ -247,6 +261,27 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 &mut a.view.nav,
                 e,
             );
+            a.view.section_plane =
+                s.plane
+                    .zip(a.view.section_box)
+                    .map(|((axis, hi), frame)| super::section_plane::Cut {
+                        face: super::boxdrag::Face { axis, hi },
+                        frame,
+                        saved: None,
+                        saved_turn: 0.0,
+                    });
+            a.view.turn = s.turn as f32;
+            a.view.free = s.cut.map(|c| {
+                let v = |v: [f64; 3]| Vec3::new(v[0] as f32, v[1] as f32, v[2] as f32);
+                let mut p = super::free_plane::FreePlane {
+                    n: v(c.normal).normalize_or(Vec3::Z),
+                    at: v(c.at),
+                    offset: c.offset as f32,
+                };
+                p.lower(e as f32);
+                p
+            });
+            a.view.boxed.clear();
             // the view's own set: what is hidden on the plan is neither lost nor replaced
             a.view.nav.set_view_hidden(hidden.into_iter().collect());
             a.view.nav.current = Some(id);

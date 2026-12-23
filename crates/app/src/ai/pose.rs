@@ -206,6 +206,8 @@ pub struct Facts {
     pub views: Vec<ViewFact>,
     /// `[x0, y0, z0, x1, y1, z1]` of the whole model.
     pub bounds: Option<[f64; 6]>,
+    /// What the person's 3D view cuts away now.
+    pub view_cut: ddc_render::Clip,
 }
 
 fn sql_rows<T>(
@@ -474,6 +476,7 @@ pub fn facts_of(ed: &Editor) -> Facts {
         points,
         views,
         bounds,
+        view_cut: ddc_render::Clip::default(),
     }
 }
 
@@ -735,6 +738,10 @@ pub struct PoseResolved {
     pub bounds_world: [f64; 6],
     /// Everything outside this box is cut away (room interiors, sections).
     pub section_box: Option<[f64; 6]>,
+    /// Turn of `section_box` about Z through its centre, radians.
+    pub turn: f64,
+    /// One more cut, `[nx, ny, nz, d]`: the side `n · p <= d` is kept.
+    pub plane: Option<[f64; 4]>,
     pub level: Option<i64>,
     /// Area the image shows, `[x0, y0, x1, y1]`: plan metres for plan and top views, (distance
     /// along the line, height) for a section.
@@ -744,6 +751,38 @@ pub struct PoseResolved {
 }
 
 impl PoseResolved {
+    /// What the picture cuts away.
+    pub fn clip(&self) -> ddc_render::Clip {
+        let v = |a: f64, b: f64, c: f64| ddc_render::glam::Vec3::new(a as f32, b as f32, c as f32);
+        ddc_render::Clip {
+            bx: self.section_box.map(|b| ddc_render::Aabb {
+                min: v(b[0], b[1], b[2]),
+                max: v(b[3], b[4], b[5]),
+            }),
+            turn: self.turn as f32,
+            plane: self.plane.map(|p| ddc_render::HalfSpace {
+                n: v(p[0], p[1], p[2]),
+                d: p[3] as f32,
+            }),
+        }
+    }
+
+    /// The person's cut, on a picture whose request brought no cut of its own.
+    fn take_cut(&mut self, cut: &ddc_render::Clip) {
+        if self.section_box.is_some() || !self.level_dz.is_empty() {
+            return;
+        }
+        self.section_box = cut.bx.map(|b| {
+            let (a, z) = (b.min.as_dvec3(), b.max.as_dvec3());
+            [a.x, a.y, a.z, z.x, z.y, z.z]
+        });
+        self.turn = cut.bx.map_or(0.0, |_| f64::from(cut.turn));
+        self.plane = cut.plane.map(|h| {
+            let n = h.n.as_dvec3();
+            [n.x, n.y, n.z, f64::from(h.d)]
+        });
+    }
+
     /// Pixel, and depth along the view axis, of a world point; `None` behind the eye.
     pub fn project(&self, p: V3) -> Option<[f64; 3]> {
         let m = &self.world_to_px;
@@ -802,6 +841,8 @@ impl PoseResolved {
                 px = m[0..4]·p / m[12..16]·p, py = m[4..8]·p / m[12..16]·p; origin top left",
             "bounds_world": six(self.bounds_world),
             "section_box": self.section_box.map(|b| six(b)),
+            "turn_deg": r(self.turn.to_degrees()),
+            "plane": self.plane.map(|p| p.map(r)),
             "level": self.level,
             "region_m": self.region.map(|g| g.map(r)),
             "level_dz": self.level_dz.iter().map(|(i, d)| json!({"level": i, "dz": r(*d)})).collect::<Vec<_>>(),
@@ -842,6 +883,8 @@ fn finish(
         world_to_px: matrix(ortho, size, eye, target, up, FOV_DEG, ppm),
         bounds_world: bounds,
         section_box: None,
+        turn: 0.0,
+        plane: None,
         level: None,
         region: None,
         level_dz: vec![],
@@ -942,6 +985,15 @@ pub fn resolve(ed: &Editor, p: &Pose, size: (u32, u32)) -> Result<PoseResolved, 
 }
 
 pub fn resolve_in(f: &Facts, p: &Pose, size: (u32, u32)) -> Result<PoseResolved, Refusal> {
+    let mut r = frame_of(f, p, size)?;
+    // plans and sections are drawings: the cut of the 3D view is not theirs
+    if !matches!(p, Pose::Plan { .. } | Pose::Section { .. }) {
+        r.take_cut(&f.view_cut);
+    }
+    Ok(r)
+}
+
+fn frame_of(f: &Facts, p: &Pose, size: (u32, u32)) -> Result<PoseResolved, Refusal> {
     let size = (size.0.clamp(16, 1280), size.1.clamp(16, 1280));
     let need_bounds = || f.bounds.ok_or_else(|| empty_target("the model has no elements"));
     match p {
@@ -1304,6 +1356,7 @@ mod tests {
             ],
             views: vec![ViewFact { id: 7, name: "A-A".into(), a: [0.0, 2.0], b: [6.0, 2.0], depth: 2.0 }],
             bounds: Some([0.0, 0.0, 0.0, 6.0, 4.0, 9.0]),
+            view_cut: ddc_render::Clip::default(),
         }
     }
 

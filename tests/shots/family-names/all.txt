@@ -1,0 +1,13 @@
+# the family editor on names of several scripts and a part with a colour of its own
+size 1500x950
+names-demo params
+frames 12
+shot names_params.png
+reset
+names-demo types
+frames 12
+shot names_types.png
+reset
+names-demo solids
+frames 12
+shot names_solids.png

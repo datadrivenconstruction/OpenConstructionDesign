@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "أكبر مسافة من الرأس إلى الجدار في هذه الفئة؛ وكذلك مدى وصول الرأس على كل محور في المخطط عند قياس التغطية.",
  "gen.rule.fire.high.density.title": "الخطر العالي: الكثافة التصميمية",
  "gen.rule.fire.high.density.desc": "كثافة المياه التصميمية لهذه الفئة؛ ومع المساحة لكل رأس تعطي تدفق رأس واحد.",
+ "gen.rule.fire.high.design_heads.title": "الخطر العالي: الرؤوس المنفتحة معًا",
+ "gen.rule.fire.high.design_heads.desc": "الرؤوس المفترض أن تنفتح معًا: تُحدد مقاسات الخطوط الرئيسية والأعمدة الصاعدة لهذا العدد كحد أقصى.",
  "gen.rule.fire.deflector_below.title": "العاكس تحت السقف",
  "gen.rule.fire.deflector_below.desc": "مقدار تدلّي عاكس الرأس المتدلي تحت وجه السقف.",
  "gen.rule.fire.column_clear.title": "الخلوص عن الأعمدة",

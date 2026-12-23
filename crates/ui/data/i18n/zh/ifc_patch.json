@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "未使用补丁：编辑无法安全地应用到源文件。文件已根据模型重写。",
  "ifc_patch.reason.schema": "源文件的架构无法容纳此编辑；该元素保持源文件中的样子",
  "ifc_patch.reason.prop": "此属性编辑无法在源文件中表达；该值保持源文件中的样子",
+ "ifc_patch.reason.mass": "旧版本按错误的单位读取了此文件中的重量，因此不写入：请重新导入该文件",
  "ifc_patch.reason.no_export": "此新元素在 IFC 中没有对应表示",
  "ifc_patch.reason.link": "元素在文件中，但未写入其与材质或类型的链接；已列为未写入",
  "ifc_patch.drop": "丢弃",

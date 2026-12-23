@@ -33,6 +33,8 @@
  "v3d.box.min": "始点 (X, Y, Z)",
  "v3d.box.max": "終点 (X, Y, Z)",
  "v3d.box.caps": "切断面を塗りつぶす",
+ "v3d.caps.unfilled": "断面で塗りつぶせない要素: {n}",
+ "v3d.caps.unfilled_tip": "切断面を塗りつぶせなかった要素を選択",
  "v3d.box.sel": "選択から設定",
  "v3d.box.off": "オフにする",
  "v3d.box.level": "レベルより上を切断",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "ハイライトのグロー",
  "v3d.render.quality": "品質",
  "v3d.render.fast": "高速",
- "v3d.render.high": "高品質"
+ "v3d.render.high": "高品質",
+ "cmd.view.section_flip": "切断の向きを反転",
+ "v3d.cut.offset": "オフセット",
+ "v3d.msg.no_plane": "先に断面平面をオンにしてください。",
+ "cmd.view.section_face": "面に合わせて切断",
+ "v3d.cut.angle": "角度",
+ "v3d.cut.turn": "ボックスの回転",
+ "v3d.cut.pick_hint": "切断する面をクリック。Esc で中止。",
+ "v3d.cut.remove": "平面を削除",
+ "cmd.view.services_3d": "3D で設備を表示",
+ "v3d.focus.imported": "読み込んだ設備",
+ "v3d.vg.ports": "接続口",
+ "v3d.vg.ports.tip": "機器の接続位置：向き、サイズ、系統。選択中の機器に表示し、「設備」タブではすべての機器に表示します。"
 }

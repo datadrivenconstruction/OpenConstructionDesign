@@ -14,5 +14,8 @@
  "faults.cat.opening": "بازشو",
  "faults.cat.curtain_wall": "دیوار پرده‌ای",
  "faults.cat.ramp": "رمپ",
- "faults.cat.zone": "ناحیه"
+ "faults.cat.zone": "ناحیه",
+ "faults.cat.model_data": "داده‌های فایل",
+ "faults.data_nonfinite": "عدد بی‌نهایت در جدول {table}، ردیف {row}. ممکن است فایل آسیب دیده باشد.",
+ "faults.data_check_failed": "بررسی پس‌زمینهٔ داده‌های فایل اجرا نشد: {why}"
 }

@@ -43,5 +43,10 @@
  "render_pro.height": "Taas ng larawan",
  "render_pro.dpi": "Resolusyon",
  "render_pro.reset": "I-reset sa default",
- "render_pro.tip": "Para sa makatotohanang istilo ng view na ito. Maaaring i-undo ang bawat pagbabago. Ang haze at focal length na 0 ay sumusunod sa langit at view."
+ "render_pro.tip": "Para sa makatotohanang istilo ng view na ito. Maaaring i-undo ang bawat pagbabago. Ang haze at focal length na 0 ay sumusunod sa langit at view.",
+ "render_pro.edges": "Mga gilid",
+ "render_pro.edges_tip": "Mga balangkas at matatalim na gilid ng modelo. Sinusunod ng Awtomatiko ang istilo ng view.",
+ "render_pro.edges.auto": "Awtomatiko",
+ "render_pro.edges.on": "Naka-on",
+ "render_pro.edges.off": "Naka-off"
 }

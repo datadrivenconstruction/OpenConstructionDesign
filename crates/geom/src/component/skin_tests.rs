@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::*;
+use crate::math::{v3, V3};
 use std::f64::consts::PI;
 
 fn built(body: &str, lod: Lod) -> Built {
@@ -127,6 +128,8 @@ fn the_skin_picture_families_build_closed_at_every_level() {
         include_str!("../../../../tests/shots/skins/fam/baluster.ddcf"),
         include_str!("../../../../tests/shots/skins/fam/canopy.ddcf"),
         include_str!("../../../../tests/shots/skins/fam/ring.ddcf"),
+        include_str!("../../../../tests/shots/skins/fam/horn.ddcf"),
+        include_str!("../../../../tests/shots/skins/fam/hood.ddcf"),
     ] {
         let f = Family::parse(text).unwrap();
         let r = f.resolve(&[], &[]).unwrap();
@@ -138,4 +141,85 @@ fn the_skin_picture_families_build_closed_at_every_level() {
     let f = Family::parse(include_str!("../../../../tests/shots/skins/fam/ring.ddcf")).unwrap();
     let b = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap();
     assert!(b.mesh.triangles.len() > 40_000, "the big ring is a big mesh: {}", b.mesh.triangles.len());
+}
+
+#[test]
+fn a_sheet_thicker_than_its_bend_radius_on_that_side_is_refused() {
+    let tube = |t: &str, side: &str| format!("loft Tube circle(0, 0, 50mm) circle(0, 0, 50mm) z(0, 1m) smooth(1) thick({t}) side({side})");
+    let e = refused(&tube("60mm", "in"));
+    assert!(e.contains("bend radius 50.0 mm") && e.contains("cut itself"), "{e}");
+    // within the radius, or away from the bend, the tube is exact
+    exact(&tube("40mm", "in"), PI * (0.05f64.powi(2) - 0.01f64.powi(2)), 0.03);
+    exact(&tube("60mm", "out"), PI * (0.11f64.powi(2) - 0.05f64.powi(2)), 0.03);
+}
+
+#[test]
+fn follow_turns_the_outlines_square_to_a_straight_guide() {
+    // a right cylinder 300 mm x sqrt 2 long at 45 degrees; without follow the outlines stay
+    // level and the body is a sheared cylinder of the vertical height
+    let body = "loft Lean circle(0, 0, 50mm) circle(0, 0, 50mm) path(0,0,0, 300mm,0,300mm) smooth(1) follow";
+    exact(body, PI * 0.05f64.powi(2) * 0.3 * 2f64.sqrt(), 0.03);
+    let level = built(&body.replace(" follow", ""), Lod::Fine);
+    assert!((level.volume / (PI * 0.05f64.powi(2) * 0.3) - 1.0).abs() < 1e-3, "{}", level.volume);
+    assert!(refused("loft L circle(0,0,50mm) circle(0,0,50mm) z(0, 1m) follow").contains("path"));
+}
+
+#[test]
+fn follow_keeps_each_outline_square_to_a_bent_guide() {
+    let (o, t) = (v3(0.3, 0.0, 0.7), v3(1.0, 0.0, 1.0).normalized());
+    let b = built("loft Bent circle(0, 0, 50mm) circle(0, 0, 50mm) circle(0, 0, 50mm) path(0,0,0, 0,0,400mm, 300mm,0,700mm) smooth(1) follow", Lod::Fine);
+    assert!(b.mesh.is_watertight() && b.mesh.volume() > 0.0);
+    let rim: Vec<_> = b.mesh.positions.iter().filter(|p| ((**p - o).len() - 0.05).abs() < 1e-6).collect();
+    assert!(rim.len() >= 16, "{} rim points", rim.len());
+    for p in rim {
+        assert!((*p - o).dot(t).abs() < 1e-6, "the last outline is square to the last leg: {p:?}");
+    }
+}
+
+fn mesh_text(name: &str, pos: Vec<V3>, tris: Vec<[u32; 3]>, clauses: &str) -> String {
+    let d = super::meshbody::MeshBody::new(pos, tris).unwrap().encode();
+    format!("mesh {name} data({d}) {clauses}")
+}
+
+/// Half a cylinder about x, radius `r`, length 1 m, faces outward.
+fn trough(r: f64, n: u32) -> (Vec<V3>, Vec<[u32; 3]>) {
+    let mut pos = vec![];
+    for i in 0..=n {
+        let a = PI + PI * f64::from(i) / f64::from(n);
+        for x in [0.0, 1.0] {
+            pos.push(v3(x, r * a.cos(), r * a.sin()));
+        }
+    }
+    let tris = (0..n).flat_map(|i| [[2 * i, 2 * i + 3, 2 * i + 1], [2 * i, 2 * i + 2, 2 * i + 3]]).collect();
+    (pos, tris)
+}
+
+#[test]
+fn a_thick_mesh_sheet_is_a_closed_plate_of_the_right_volume() {
+    let plate = || (vec![v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 0.0), v3(1.0, 1.0, 0.0), v3(0.0, 1.0, 0.0)], vec![[0, 1, 2], [0, 2, 3]]);
+    let (p, t) = plate();
+    exact(&mesh_text("Plate", p, t, "thick(10mm)"), 0.01, 1e-9);
+    let (p, t) = plate();
+    let b = built(&mesh_text("Plate", p, t, "thick(10mm) side(both)"), Lod::Fine);
+    let z = b.mesh.positions.iter().map(|p| p.z);
+    assert_eq!((z.clone().fold(f64::MAX, f64::min), z.fold(f64::MIN, f64::max)), (-0.005, 0.005));
+    // a curved sheet: within the facet error of 64 sides
+    let (p, t) = trough(0.2, 64);
+    let want = PI / 2.0 * (0.21f64.powi(2) - 0.2f64.powi(2));
+    let b = built(&mesh_text("Trough", p, t, "thick(10mm)"), Lod::Fine);
+    assert!(b.mesh.is_watertight() && (b.volume / want - 1.0).abs() < 0.01, "{} vs {want}", b.volume);
+}
+
+#[test]
+fn a_thick_mesh_refuses_a_fold_and_a_non_manifold_edge() {
+    let (p, t) = trough(0.2, 64);
+    let e = refused(&mesh_text("Trough", p, t, "thick(250mm) side(in)"));
+    assert!(e.contains("bend radius"), "{e}");
+    let pos = vec![v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 0.0), v3(0.5, 1.0, 0.0), v3(0.5, -1.0, 0.0), v3(0.5, 0.0, 1.0)];
+    let e = refused(&mesh_text("Fin", pos, vec![[0, 1, 2], [1, 0, 3], [0, 1, 4]], "thick(5mm)"));
+    assert!(e.contains("manifold"), "{e}");
+    // a side without a thickness would change nothing
+    let (p, t) = trough(0.2, 8);
+    let e = refused(&mesh_text("Trough", p, t, "side(in)"));
+    assert!(e.contains("give thick(t)"), "{e}");
 }

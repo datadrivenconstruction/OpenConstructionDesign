@@ -13,6 +13,7 @@
  "links.not_loaded": "não carregado",
  "links.loading": "a carregar…",
  "links.loading_all": "A carregar ligações",
+ "links.building": "a criar elementos…",
  "links.levels": "pisos",
  "links.elements": "elementos",
  "links.offset": "Desvio:",
@@ -24,6 +25,8 @@
  "links.clash.running": "A verificar interferências…",
  "links.clash.count": "Interferências",
  "links.clash.none": "Sem interferências",
+ "links.clash.scope": "Elementos da ligação verificados: {n}, de todos os tipos da ligação",
+ "links.clash.limit": "São apresentadas apenas as primeiras {n} interferências",
  "links.clash.pick": "Selecione um elemento do modelo",
  "links.clash.failed": "Falha na verificação de interferências",
  "links.err.no_module": "O módulo .rvt não está instalado",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Pavimento",
  "links.kind.room": "Espaço",
  "links.kind.mesh": "Elemento",
- "links.kind.join": "Junta de paredes"
+ "links.kind.join": "Junta de paredes",
+ "links.kind.panel_system": "Sistema de painéis",
+ "links.kind.shell_elem": "Casca",
+ "links.kind.struct_rest": "Estrutura de aço"
 }

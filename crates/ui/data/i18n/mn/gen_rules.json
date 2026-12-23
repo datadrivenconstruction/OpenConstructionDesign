@@ -515,6 +515,8 @@
  "gen.rule.fire.high.wall_max.desc": "Энэ ангид хошуунаас хана хүртэлх хамгийн их зай; мөн хамрах хүрээг хэмжихэд хошуу төлөвлөгөөний тэнхлэг бүрийн дагуу хүрэх зай.",
  "gen.rule.fire.high.density.title": "Өндөр аюул: тооцооны нягт",
  "gen.rule.fire.high.density.desc": "Энэ ангийн усны тооцооны нягт; хошуу тутмын талбайтай хамт нэг хошууны урсгалыг өгнө.",
+ "gen.rule.fire.high.design_heads.title": "Өндөр аюул: хамт нээгдэх хошуу",
+ "gen.rule.fire.high.design_heads.desc": "Хамт нээгдэх гэж үзсэн хошуу: магистраль ба босоо шугамыг хамгийн ихдээ ийм тоонд тооцно.",
  "gen.rule.fire.deflector_below.title": "Таазнаас доош тусгаарлагч",
  "gen.rule.fire.deflector_below.desc": "Доош харсан хошууны тусгаарлагч таазны нүүрээс хэр доош өлгөгдөх.",
  "gen.rule.fire.column_clear.title": "Баганаас зай",

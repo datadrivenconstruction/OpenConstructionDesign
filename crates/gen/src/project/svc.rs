@@ -166,11 +166,6 @@ impl Norms {
     pub fn worktop_h(&self) -> f64 {
         self.f(&["heights", "worktop_socket"])
     }
-    /// Centre of the vertical installation zone beside doors and corners.
-    pub fn corner_zone(&self) -> f64 {
-        let z = &self.j["heights"]["corner_zone"];
-        (z[0].as_f64().unwrap() + z[1].as_f64().unwrap()) / 2.0
-    }
     pub fn wall_reach(&self) -> f64 {
         self.f(&["sockets", "wall_reach"])
     }
@@ -213,23 +208,24 @@ impl Norms {
         let wide = f64::from(dn) >= self.f(&["drain", "branch_len", "dn"]);
         self.f(&["drain", "branch_len", if wide { "from" } else { "below" }])
     }
-    pub fn k(&self, use_: &str) -> f64 {
-        self.f(&["drain", "k", use_])
+    /// Peak waste flow of fixtures whose discharge flows sum to `sum`, l/s.
+    pub fn waste_peak(&self, use_: &str, sum: f64) -> f64 {
+        self.busy(self.f(&["drain", "in_use", use_]), sum, self.f(&["drain", "du", "WC"]))
+    }
+    /// The flow not exceeded in 99 % of the peak period by fixtures of flows summing to `sum`,
+    /// `max` the largest, each running the share `p` of the time (binomial, normal
+    /// approximation); never below the two largest together, never above the sum.
+    fn busy(&self, p: f64, sum: f64, max: f64) -> f64 {
+        let q = p * sum + self.f(&["simultaneity", "z"]) * (p * (1.0 - p) * max * sum).sqrt();
+        q.max(self.f(&["simultaneity", "together"]) * max).min(sum)
     }
     pub fn vent_above_roof(&self) -> f64 {
         self.f(&["drain", "vent_above_roof"])
     }
     /// Peak flow of a supply pipe carrying design flows summing to `sum`, `max` the largest of
-    /// them, l/s (DIN 1988-300 simultaneity).
-    pub fn peak(&self, use_: &str, sum: f64, max: f64) -> f64 {
-        if sum <= self.f(&["supply", "peak_from"]) {
-            return sum;
-        }
-        let c = |i: usize| self.j["supply"]["peak"][use_][i].as_f64().unwrap_or_else(|| panic!("services_norms.json: no peak row {use_}"));
-        (c(0) * sum.powf(c(1)) - c(2)).clamp(max.min(sum), sum)
-    }
-    pub fn lu(&self, fam: &str) -> f64 {
-        self.j["supply"]["lu"][fam].as_f64().unwrap_or(0.0)
+    /// them, l/s.
+    pub fn peak(&self, sum: f64, max: f64) -> f64 {
+        self.busy(self.f(&["supply", "in_use"]), sum, max)
     }
 }
 
@@ -1265,7 +1261,7 @@ pub(crate) fn net_faults_through(runs: &[&GRun], ports: &[V3], through: &[(V3, V
         i
     }
     // a sprinkler riser: a vertical fire run the network joins along its length. Cycles closed
-    // through risers are a looped wet system (NFPA 13, EN 12845), not a fault
+    // through risers are a looped wet system, not a fault
     let mut pieces = vec![0usize; runs.len()];
     for (ri, _, _, _) in &net.edges {
         pieces[*ri] += 1;
@@ -1659,7 +1655,7 @@ fn check_flows(sys: SvcSys, runs: &[&GRun], links: &[SvcPort], use_: &str, out: 
     }
     let mut run_flow = vec![0.0f64; runs.len()];
     for (e, (ri, _, _, _)) in net.edges.iter().enumerate() {
-        let q = if use_.is_empty() || !matches!(sys, SvcSys::Cold | SvcSys::Hot) { flow[e] } else { norms().peak(use_, flow[e], flow_big[e]) };
+        let q = if use_.is_empty() || !matches!(sys, SvcSys::Cold | SvcSys::Hot) { flow[e] } else { norms().peak(flow[e], flow_big[e]) };
         run_flow[*ri] = run_flow[*ri].max(q);
     }
     let (volt, speed) = (rule("services.elec.voltage"), rule("services.cold_speed"));

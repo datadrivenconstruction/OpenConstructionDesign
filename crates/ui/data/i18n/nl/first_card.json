@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "De kostenraming van elke laag, met hoeveelheden per verdieping, opslaan als XLSX-werkmap",
  "first_card.card.estimate_file": "Raming",
  "first_card.card.saved": "{file} opgeslagen",
- "first_card.card.failed": "Kon niet opslaan: {e}"
+ "first_card.card.failed": "Kon niet opslaan: {e}",
+ "first_card.card.more": "Stappen",
+ "first_card.card.less": "Minder"
 }

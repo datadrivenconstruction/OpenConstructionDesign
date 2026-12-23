@@ -33,6 +33,8 @@
  "v3d.box.min": "से (X, Y, Z)",
  "v3d.box.max": "तक (X, Y, Z)",
  "v3d.box.caps": "कटे हिस्से भरें",
+ "v3d.caps.unfilled": "सेक्शन में नहीं भरे गए: {n}",
+ "v3d.caps.unfilled_tip": "वे घटक चुनें जिनका कटा भाग नहीं भरा जा सका",
  "v3d.box.sel": "चयन से",
  "v3d.box.off": "बंद करें",
  "v3d.box.level": "लेवल से ऊपर काटें",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "चमक के आसपास आभा",
  "v3d.render.quality": "गुणवत्ता",
  "v3d.render.fast": "तेज़",
- "v3d.render.high": "उच्च"
+ "v3d.render.high": "उच्च",
+ "cmd.view.section_flip": "कट की दिशा पलटें",
+ "v3d.cut.offset": "ऑफ़सेट",
+ "v3d.msg.no_plane": "पहले सेक्शन प्लेन चालू करें।",
+ "cmd.view.section_face": "फलक पर सेक्शन",
+ "v3d.cut.angle": "कोण",
+ "v3d.cut.turn": "बॉक्स का घुमाव",
+ "v3d.cut.pick_hint": "काटने के लिए किसी फलक पर क्लिक करें। Esc से रद्द करें।",
+ "v3d.cut.remove": "प्लेन हटाएँ",
+ "cmd.view.services_3d": "3D में भवन सेवाएँ",
+ "v3d.focus.imported": "आयातित सेवाएँ",
+ "v3d.vg.ports": "कनेक्टर",
+ "v3d.vg.ports.tip": "उपकरण कहाँ जुड़ते हैं: दिशा, आकार और सिस्टम। चयन के लिए, और सिस्टम टैब पर सभी उपकरणों के लिए दिखते हैं।"
 }

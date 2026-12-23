@@ -1,0 +1,5 @@
+size 1366x768
+click-demo mixed
+dock props bottom
+frames 8
+shot props-bottom-1366x768.png

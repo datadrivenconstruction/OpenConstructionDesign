@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Siirrä paneelia: vedä se ikkunan reunaan tai avaa luettelo napsauttamalla",
+ "dock.place.left": "Telakoi vasemmalle",
+ "dock.place.right": "Telakoi oikealle",
+ "dock.place.bottom": "Telakoi alas",
+ "dock.place.float": "Kelluu piirustuksen päällä",
+ "dock.place.here": "Paneeli on jo tässä",
+ "dock.place.go": "Siirrä paneeli tähän",
+ "cmd.ui.panel.props_show": "Näytä ominaisuudet (avaa tai tuo paneelin esiin, ei koskaan taita sitä)"
+}

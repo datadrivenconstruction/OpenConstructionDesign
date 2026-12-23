@@ -1847,6 +1847,20 @@ fn same_content_reads_every_table_but_the_logs() {
     assert!(seen.len() >= 3 && seen.contains(&"value_src".to_string()), "{seen:?}");
 }
 
+/// A copy written by `snapshot_to` or a save carries stamps of its file: no change of the model.
+#[test]
+fn the_stamps_of_a_written_copy_are_no_change() {
+    let c = copies("stamped");
+    let m = open_live(&c);
+    Model::backup_file(&live_path(&c), &c.base, &mut go).unwrap();
+    rusqlite::Connection::open(&c.base)
+        .unwrap()
+        .execute_batch("INSERT OR REPLACE INTO meta(key, value) VALUES('writer_stamp', 'ddc 0'), ('finite_seal', '0'), ('content_checksum', '0'), ('content_checksum_v2', '0')")
+        .unwrap();
+    assert!(m.same_content(&c.base).unwrap());
+    assert!(m.diff_from(&c.base, &all(), 10).unwrap().rows.is_empty());
+}
+
 /// A crash followed by an immediate reopen offers the draft: no age guard holds it back.
 #[test]
 fn a_just_crashed_copies_folder_is_rescued_at_once() {

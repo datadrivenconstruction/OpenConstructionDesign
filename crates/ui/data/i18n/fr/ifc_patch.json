@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Correctif non utilisé : une modification ne peut pas être appliquée en toute sécurité au fichier source. Le fichier a été réécrit à partir du modèle.",
  "ifc_patch.reason.schema": "Le schéma du fichier source ne permet pas cette modification ; l’élément reste tel que dans la source",
  "ifc_patch.reason.prop": "Cette modification de propriété ne peut pas être exprimée dans le fichier source ; la valeur reste celle de la source",
+ "ifc_patch.reason.mass": "Les poids de ce fichier ont été lus dans la mauvaise unité par une version antérieure et ne sont pas écrits : importez à nouveau le fichier",
  "ifc_patch.reason.no_export": "Ce nouvel élément n’a pas de représentation IFC",
  "ifc_patch.reason.link": "L’élément est dans le fichier, mais le lien vers son matériau ou son type n’est pas écrit ; il figure comme non écrit",
  "ifc_patch.drop": "Abandonner",

@@ -33,6 +33,8 @@
  "v3d.box.min": "Od (X, Y, Z)",
  "v3d.box.max": "Do (X, Y, Z)",
  "v3d.box.caps": "Wypełnij przekroje",
+ "v3d.caps.unfilled": "Niewypełnione w przekroju: {n}",
+ "v3d.caps.unfilled_tip": "Zaznacz elementy, których przekroju nie udało się wypełnić",
  "v3d.box.sel": "Z zaznaczenia",
  "v3d.box.off": "Wyłącz",
  "v3d.box.level": "Tnij powyżej poziomu",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Poświata wokół odblasków",
  "v3d.render.quality": "Jakość",
  "v3d.render.fast": "Szybka",
- "v3d.render.high": "Wysoka"
+ "v3d.render.high": "Wysoka",
+ "cmd.view.section_flip": "Odwróć stronę cięcia",
+ "v3d.cut.offset": "Odsunięcie",
+ "v3d.msg.no_plane": "Najpierw włącz płaszczyznę przekroju.",
+ "cmd.view.section_face": "Przekrój na ścianie bryły",
+ "v3d.cut.angle": "Kąt",
+ "v3d.cut.turn": "Obrót prostopadłościanu",
+ "v3d.cut.pick_hint": "Kliknij lico, aby tam przeciąć. Esc anuluje.",
+ "v3d.cut.remove": "Usuń płaszczyznę",
+ "cmd.view.services_3d": "Instalacje w 3D",
+ "v3d.focus.imported": "Zaimportowane instalacje",
+ "v3d.vg.ports": "Złącza",
+ "v3d.vg.ports.tip": "Gdzie podłącza się urządzenia: kierunek, rozmiar i system. Widoczne dla zaznaczenia, a na karcie Systemy dla wszystkich urządzeń."
 }

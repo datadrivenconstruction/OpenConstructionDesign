@@ -18,10 +18,11 @@ fn svg_count(dir: &std::path::Path) -> usize {
 }
 
 #[test]
-fn two_styles_are_offered_and_lines_is_the_default() {
+fn the_styles_are_offered_with_solid_first_and_as_the_default() {
     let ids: Vec<&str> = styles().iter().map(|s| s.id).collect();
-    assert_eq!(ids, ["lines", "solid", "classic"]);
-    assert_eq!(DEFAULT_STYLE, "lines");
+    assert_eq!(ids, ["solid", "lines", "classic"]);
+    assert_eq!(DEFAULT_STYLE, "solid");
+    assert_eq!(styles()[0].id, DEFAULT_STYLE, "the wizard focuses the first row");
     let lines = set("lines").unwrap().style();
     assert_eq!((lines.base, lines.active), (Direction::Lines, Direction::LinesActive));
     let solid = set("solid").unwrap().style();
@@ -124,38 +125,46 @@ fn the_active_lines_file_keeps_its_accent_body() {
     assert!(base.pixels.iter().all(|p| p.a() == 0), "the resting file has no accent body");
 }
 
-/// Every command of the ribbon resolves to a drawn glyph in both styles: the new drawing where the
-/// pack has one, the older set otherwise; never the dashed placeholder.
+/// Every command of the ribbon has its own drawing in Solid and Lines, at every size, resting and
+/// active: none falls back to the older two-tone set or to the placeholder.
 #[test]
 fn every_ribbon_command_has_an_icon_in_both_styles() {
-    let mut bad = Vec::new();
-    let (mut n, mut own) = (0, [0usize; 2]);
+    let mut bad = std::collections::BTreeSet::new();
+    let mut n = 0;
     for c in crate::Registry::builtin().all() {
         if c.tab.is_none() || c.icon.is_empty() {
             continue;
         }
         n += 1;
-        for (k, id) in ["lines", "solid"].into_iter().enumerate() {
+        for id in ["lines", "solid"] {
             let st = set(id).unwrap().style();
             for name in [c.icon.clone(), format!("{}.fill", c.icon)] {
-                for logical in [16, 24, 32] {
-                    let (d, bare) = resolve_with(st, &name, logical);
-                    let px = 24;
-                    let ok = svg(d, master_for_dir(d, px), bare).is_some();
-                    if !ok {
-                        bad.push(format!("{id}: {} '{name}'", c.id));
-                    }
-                    if d.is_r() && logical == 24 && !name.ends_with(".fill") {
-                        own[k] += 1;
+                for px in [16, 24, 32] {
+                    let (d, bare) = resolve_with(st, &name, px);
+                    let drawn = d.is_r()
+                        && [false, true]
+                            .into_iter()
+                            .all(|dark| svg_themed(d, master_for_name(d, px, bare), bare, dark).is_some());
+                    if !drawn {
+                        bad.insert(format!("{id}: {} '{}'", c.id, c.icon));
                     }
                 }
             }
         }
     }
     assert!(n > 300, "ribbon commands with icons: {n}");
-    assert!(bad.is_empty(), "no glyph: {bad:?}");
-    assert_eq!(own[0], own[1], "both styles cover the same commands");
-    assert!(own[0] >= 90, "commands drawn in the new styles: {}", own[0]);
+    assert!(bad.is_empty(), "no drawing of its own: {bad:#?}");
+}
+
+/// The names only the toolbar styles draw keep the command's former glyph in Classic.
+#[test]
+fn classic_keeps_the_glyph_of_the_renamed_commands() {
+    let classic = set("classic").unwrap().style();
+    for (new, old) in [("model-check", "check"), ("layout-reset", "chevron-left")] {
+        assert_eq!(resolve_with(classic, new, 24), (classic.base, old));
+        assert_eq!(source(new), source(old));
+        assert!(source(new).is_some(), "{new}");
+    }
 }
 
 #[test]

@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "패널 이동: 창 가장자리로 끌거나 클릭하여 목록 열기",
+ "dock.place.left": "왼쪽에 도킹",
+ "dock.place.right": "오른쪽에 도킹",
+ "dock.place.bottom": "아래에 도킹",
+ "dock.place.float": "도면 위에 띄우기",
+ "dock.place.here": "패널이 이미 여기에 있습니다",
+ "dock.place.go": "패널을 여기로 이동",
+ "cmd.ui.panel.props_show": "특성 표시(패널을 열거나 보이게 하며 접지 않음)"
+}

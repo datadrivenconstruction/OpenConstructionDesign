@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Отметка"
+ "level_props.level.elevation": "Отметка",
+ "level_props.level.storey": "Высота этажа",
+ "level_props.level.storey_up": "До уровня {name}. Уровни выше сдвигаются на ту же величину.",
+ "level_props.level.storey_down": "От нижнего уровня {name}.",
+ "level_props.level.storey_none": "Нет другого уровня, до которого можно измерить.",
+ "level_props.level.storey_bad": "Введите высоту больше 0, например {ex}."
 }

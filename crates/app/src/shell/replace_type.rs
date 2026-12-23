@@ -5,7 +5,7 @@
 //! operation (one undo step), summary in the status bar.
 use super::browser::Act;
 use super::type_dialog::{self, Fam};
-use crate::editor::{Editor, Sel};
+use crate::editor::{Editor, OpFn, Sel};
 use crate::ui_kit as kit;
 use ddc_model::Model;
 use ddc_ui::theme::{space, Role};
@@ -208,29 +208,8 @@ pub fn apply(
         // these are instances of the source type and `to` is a different type: every one is changed
         let ids: Vec<i64> = insts.iter().map(|i| i.id).collect();
         let cnt = ids.len();
-        let rec = crate::tools::Rec::new("replace_type", move |m| {
-            let mut done = 0;
-            for id in &ids {
-                let r = m.component(*id).and_then(|mut s| {
-                    if s.ctype == to {
-                        return Ok(false);
-                    }
-                    s.ctype = to;
-                    m.update_component(*id, &s).map(|_| true)
-                });
-                match r {
-                    Ok(ch) => done += usize::from(ch),
-                    Err(e) => {
-                        for _ in 0..done {
-                            m.undo()?;
-                        }
-                        return Err(e);
-                    }
-                }
-            }
-            Ok(done)
-        });
-        ed.apply_ext(rec).map_err(|e| e.to_string())?;
+        ed.status = None;
+        ed.run_op(comp_op(ids, to)).map_err(|e| e.to_string())?;
         cnt
     } else {
         let edits = type_edits(&ed.model, &insts, to)?;
@@ -244,12 +223,55 @@ pub fn apply(
         ed.status = Some(crate::tr_lang(ru, "type_dialog.rt.nothing", &[]));
         return Ok(0);
     }
-    ed.status = Some(crate::tr_lang(
+    let note = if let Act::Comp(..) = act { ed.status.take() } else { None };
+    say_replaced(ed, ru, n, &summary, note);
+    Ok(n)
+}
+
+/// One operation over all instances, so the connected runs are read and checked once.
+fn comp_op(ids: Vec<i64>, to: i64) -> OpFn {
+    OpFn(std::sync::Arc::new(move |m: &mut Model| m.replace_components_type(&ids, to)))
+}
+
+/// The status line of a replacement, with what its follow found.
+fn say_replaced(ed: &mut Editor, ru: bool, n: usize, summary: &str, note: Option<String>) {
+    let done = crate::tr_lang(
         ru,
         "type_dialog.rt.replaced",
-        &[("n", n.to_string().as_str()), ("summary", summary.as_str())],
-    ));
-    Ok(n)
+        &[("n", n.to_string().as_str()), ("summary", summary)],
+    );
+    ed.status = Some(match note {
+        Some(note) => format!("{done} · {note}"),
+        None => done,
+    });
+}
+
+/// The dialog's "Replace": devices go to the worker, with progress and Cancel.
+fn start(ed: &mut Editor, act: Act, to: i64, project: bool, ru: bool) -> Result<(), String> {
+    let level = (!project).then_some(ed.level);
+    let insts = instances(&ed.model, act, level);
+    if !matches!(act, Act::Comp(..)) || insts.is_empty() || !targets(&ed.model, act).iter().any(|t| t.0 == to) {
+        return apply(ed, act, to, project, ru).map(|_| ());
+    }
+    let summary = preview(&insts, ru);
+    let n = insts.len();
+    ed.status = None;
+    let then: crate::ai::apply_job::Then = Box::new(move |ed, r| match r {
+        Ok(()) => {
+            let note = ed.status.take();
+            say_replaced(ed, ru, n, &summary, note);
+        }
+        Err(ddc_model::Error::Cancelled) => {
+            ed.status = Some(crate::tr_lang(ru, "type_dialog.rt.nothing", &[]));
+        }
+        Err(e) => {
+            let e = e.to_string();
+            ed.status = Some(crate::tr_lang(ru, "type_dialog.rt.not_replaced", &[("e", e.as_str())]));
+        }
+    });
+    let ids = insts.iter().map(|i| i.id).collect();
+    crate::ai::apply_job::start_op(ed, "type_dialog.rt.replace_type", comp_op(ids, to), then);
+    Ok(())
 }
 
 /// "type = `to`" edits by type id (walls, floors, columns, beams).
@@ -451,7 +473,7 @@ pub fn show(ctx: &egui::Context, th: &Theme, ru: bool, ed: &mut Editor) {
     let keep = open && !cancel && !ok;
     if ok {
         if let Some(to) = r.to {
-            if let Err(e) = apply(ed, r.act, to, r.project, ru) {
+            if let Err(e) = start(ed, r.act, to, r.project, ru) {
                 ed.status = Some(crate::tr_lang(ru, "type_dialog.rt.not_replaced", &[("e", e.as_str())]));
             }
         }

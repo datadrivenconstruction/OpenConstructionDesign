@@ -785,6 +785,10 @@ fn item_row(
         }
     }
     let left = crate::ai::services::layout_of(&it.op).and_then(|l| l.report.lock().ok().map(|r| r.clone()));
+    if let Some(r) = left.as_ref().filter(|r| it.conflict.is_none() && !r.left.is_empty()) {
+        let names: Vec<String> = r.left_kinds().iter().map(|k| cat.t(&format!("mep.kind.{}", k.name()))).collect();
+        kit::warn_note(ui, th, &cat.tf("elem.rebar.not_built", &[("e", &names.join(", "))]));
+    }
     if let Some(r) = left.filter(|r| it.conflict.is_none() && !(r.crossings.is_empty() && r.ends.is_empty() && r.unfed.is_empty())) {
         let (c, e) = (r.crossings.len().to_string(), r.ends.len().to_string());
         let mut text = cat.tf("ai.items.layout_left", &[("crossings", &c), ("ends", &e)]);
@@ -828,7 +832,10 @@ fn item_row(
         kit::warn_note(ui, th, &cat.tf("ai.plan.conflict", &[("what", &c)]));
     }
     if let crate::ai::plan::PlanOp::Tool(crate::ai::modify_plan::ToolAct::Build(crate::ai::build_tools::BuildStep::Auto(auto))) = &it.op {
-        kit::warn_note(ui, th, &assumed_note(cat, auto));
+        let rows = logic::rows_of(&plan.diff, it.id);
+        let has = |t: &str| rows.iter().any(|e| e.key.0 == t);
+        let walls_only = matches!(auto, crate::ai::struct_tools::Auto::Brace { .. }) && has("wall") && !has("brace");
+        kit::warn_note(ui, th, &note_of(cat, auto, walls_only));
     }
     if st.expanded.contains(&it.id) {
         diff_rows(ui, cx, it.id, &logic::rows_of(&plan.diff, it.id), acts, hot);
@@ -838,11 +845,22 @@ fn item_row(
 /// What a frame tool assumed, in the language of the person: every load left to its default with
 /// its value, then that the result is preliminary.
 pub(super) fn assumed_note(cat: &Catalog, auto: &crate::ai::struct_tools::Auto) -> String {
+    note_of(cat, auto, false)
+}
+
+/// `walls_only`: a bracing that drew shear walls and no brace, so no wind was used.
+fn note_of(cat: &Catalog, auto: &crate::ai::struct_tools::Auto, walls_only: bool) -> String {
     let parts: Vec<String> = crate::ai::struct_tools::assumed_loads(auto)
         .iter()
         .map(|(k, v)| cat.tf(&format!("ai.assumed.{k}"), &[("v", &fmt_num_lang(*v, 1, cat.lang))]))
         .collect();
-    let prelim = cat.t("ai.assumed.prelim");
+    let prelim = match crate::ai::struct_tools::given_wind(auto) {
+        Some(q) => {
+            let key = if walls_only { "ai.assumed.prelim_wind_walls" } else { "ai.assumed.prelim_wind" };
+            cat.tf(key, &[("v", &fmt_num_lang(q, 2, cat.lang))])
+        }
+        None => cat.t("ai.assumed.prelim"),
+    };
     if parts.is_empty() {
         prelim
     } else {
@@ -1039,10 +1057,20 @@ fn deliver_row(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, plan: &PlanView) {
     if st.deliver_seen != plan.deliver {
         st.deliver_seen = plan.deliver;
         st.deliver = plan.deliver;
+        st.replace = Default::default();
     }
-    let Some(o) = st.deliver.as_mut() else {
-        return;
-    };
+    if let Some(o) = st.deliver.as_mut() {
+        files_row(ui, cx, o, &mut st.replace);
+    }
+}
+
+/// The ticks of the files and the folder they go to, on every card whose Apply writes files.
+pub(super) fn files_row(
+    ui: &mut Ui,
+    cx: &Cx<'_>,
+    o: &mut crate::deliver::Outputs,
+    ticks: &mut crate::deliver::Ticks,
+) {
     let (th, cat) = (cx.th, cx.cat);
     ui.add_space(space::XS);
     kit::caption(ui, th, &cat.t("deliver.card.after"));
@@ -1053,8 +1081,26 @@ fn deliver_row(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, plan: &PlanView) {
     ] {
         kit::checkbox(ui, th, on, &label);
     }
-    let dir = crate::deliver::Target::default_for(cx.ed).dir.display().to_string();
+    let target = crate::deliver::Target::default_for(cx.ed);
+    let replace = ticks.at(&target);
+    let dir = target.dir.display().to_string();
     kit::caption(ui, th, &cat.tf("deliver.card.folder", &[("dir", &dir)]));
+    // every file with its whole path; one that is there stays unless its own tick says otherwise
+    for (on, ext, replace) in [(o.pdf, "pdf", &mut replace.pdf), (o.ifc, "ifc", &mut replace.ifc)] {
+        if !on {
+            continue;
+        }
+        let path = target.file(ext);
+        let shown = path.display().to_string();
+        ui.add(egui::Label::new(egui::RichText::new(&shown).color(th.sem().text_primary)).wrap());
+        if path.is_file() {
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            kit::caption(ui, th, &cat.tf("deliver.card.exists", &[("name", &name)]));
+            kit::checkbox(ui, th, replace, &cat.tf("deliver.card.replace", &[("name", &name)]));
+        } else {
+            *replace = false;
+        }
+    }
 }
 
 /// Agent items that joined after the person's last look: Apply waits for this confirmation.
@@ -1842,6 +1888,10 @@ mod tests {
         assert!(all.contains("Preliminary") && !all.contains("3.0") && !all.contains("Assumed"), "{all}");
         let de = assumed_note(&Catalog::new(ddc_ui::Lang::De), &mk(0));
         assert!(de.contains("3,0") && !de.contains("Preliminary"), "{de}");
+        // a wind that was given is named with its value, and the card no longer says there is none
+        let windy = Auto::Brace { pattern: "auto".into(), core: None, wind: Some(0.85) };
+        let said = assumed_note(&cat, &windy);
+        assert!(said.contains("Wind 0.85") && !said.contains("No wind") && said.contains("Preliminary"), "{said}");
     }
 
     #[test]

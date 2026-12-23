@@ -120,7 +120,7 @@ pub fn commit_param(m: &mut Model, inst: i64, fid: i64, name: &str, text: &str) 
     if p.instance {
         let mut s = m.component(inst)?;
         put(&mut s.values);
-        m.update_component(inst, &s)
+        m.mep_update_device(inst, &s)
     } else {
         let t = m.component(inst)?.ctype;
         let mut vals = m.comp_type_values(t)?;
@@ -201,7 +201,7 @@ fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, rk: (u64, u64),
             let (bid, mut b) = buf(ui, (id, rk, &p.name), || was.clone());
             let tip = tr_str(ru, if p.instance { "fam_params.tip_instance" } else { "fam_params.tip_type" });
             // Enter or leaving an untouched field writes nothing
-            if let Some(t) = ui_kit::kv_edit(ui, &p.name, &mut b, "", tip).filter(|t| t.trim() != was.trim()) {
+            if let Some(t) = ui_kit::kv_edit(ui, f.label(&p.name), &mut b, "", tip).filter(|t| t.trim() != was.trim()) {
                 todo = Some((p.name.clone(), t));
             }
             if let Some(s) = f.source_of(&p.name, v.type_name.as_deref()) {
@@ -303,7 +303,7 @@ fn types(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
     egui::Grid::new(("ddc.fam_params.types", v.fid)).striped(true).show(ui, |ui| {
         ui.strong(tr_str(ru, "fam_params.type"));
         for c in &t.columns {
-            ui.strong(&c.name);
+            ui.strong(v.family.label(&c.name));
         }
         ui.end_row();
         for r in &t.rows {

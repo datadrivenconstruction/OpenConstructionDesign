@@ -1,0 +1,23 @@
+{
+ "v3d.hint.nav_pro": "Gauche : sélection et cadre · Milieu : panoramique · Shift + milieu : orbite · Molette : zoom · Double clic milieu : tout afficher",
+ "v3d.hint.nav_game": "Gauche : sélection · Droit : orbite · Droit + W A S D : déplacement · Milieu : panoramique · Molette : zoom · F : tout afficher",
+ "v3d.hint.nav_keys": "Pas de bouton central ? Maintenez Espace et faites glisser pour le panoramique (Espace + Shift : orbite) ou utilisez les boutons à droite.",
+ "v3d.nav.orbit": "Orbite",
+ "v3d.nav.orbit_tip": "Le bouton gauche fait pivoter la vue jusqu'à ce que vous appuyiez à nouveau ici ou sur Esc.",
+ "v3d.nav.pan": "Panoramique",
+ "v3d.nav.pan_tip": "Le bouton gauche déplace la vue jusqu'à ce que vous appuyiez à nouveau ici ou sur Esc.",
+ "v3d.nav.fit": "Tout afficher",
+ "v3d.nav.fit_tip": "Afficher tout le modèle (F).",
+ "v3d.nav.card_new": "Se déplacer en 3D",
+ "v3d.nav.card_changed": "La navigation a changé",
+ "v3d.nav.card_changed_body": "Le bouton gauche ne fait plus que sélectionner, tracer un cadre de sélection et déplacer des éléments. Panoramique : bouton central, orbite : Shift + bouton central, zoom : molette.",
+ "v3d.nav.card_ok": "Compris",
+ "v3d.nav.card_game": "Navigation de type jeu",
+ "v3d.nav.card_classic": "Le bouton gauche fait pivoter",
+ "v3d.nav.card_back": "Revenir à l'ancien schéma",
+ "settings.nav_scheme": "Navigation à la souris",
+ "settings.nav_scheme_desc": "Quels boutons sélectionnent et lesquels déplacent la vue en 3D, plan, coupe et feuille. Sans bouton central, maintenez Espace et faites glisser.",
+ "settings.nav_scheme.pro": "Standard : gauche sélectionne, milieu déplace",
+ "settings.nav_scheme.game": "Jeu : le droit pivote, murs proches masqués",
+ "settings.nav_scheme.classic": "Ancienne : le bouton gauche fait pivoter"
+}

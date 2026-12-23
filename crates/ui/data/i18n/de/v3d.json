@@ -33,6 +33,8 @@
  "v3d.box.min": "Von (X, Y, Z)",
  "v3d.box.max": "Bis (X, Y, Z)",
  "v3d.box.caps": "Schnittflächen füllen",
+ "v3d.caps.unfilled": "Im Schnitt nicht gefüllt: {n}",
+ "v3d.caps.unfilled_tip": "Elemente auswählen, deren Schnittfläche nicht gefüllt werden konnte",
  "v3d.box.sel": "Von Auswahl",
  "v3d.box.off": "Ausschalten",
  "v3d.box.level": "Schnitt oberhalb Geschoss",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Leuchten um Glanzlichter",
  "v3d.render.quality": "Qualität",
  "v3d.render.fast": "Schnell",
- "v3d.render.high": "Hoch"
+ "v3d.render.high": "Hoch",
+ "cmd.view.section_flip": "Schnittseite wechseln",
+ "v3d.cut.offset": "Versatz",
+ "v3d.msg.no_plane": "Zuerst die Schnittebene einschalten.",
+ "cmd.view.section_face": "Schnitt auf einer Fläche",
+ "v3d.cut.angle": "Winkel",
+ "v3d.cut.turn": "Box drehen",
+ "v3d.cut.pick_hint": "Fläche anklicken, um dort zu schneiden. Esc bricht ab.",
+ "v3d.cut.remove": "Ebene entfernen",
+ "cmd.view.services_3d": "Haustechnik in 3D",
+ "v3d.focus.imported": "Importierte Haustechnik",
+ "v3d.vg.ports": "Anschlüsse",
+ "v3d.vg.ports.tip": "Wo Geräte anschließen: Richtung, Größe und System. Für die Auswahl sichtbar, im Register Systeme für alle Geräte."
 }

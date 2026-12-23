@@ -23,5 +23,7 @@ The `ddc` program works on model files without a window, and the MCP server lets
 - "New token" cuts off the connected agents at once; [[cmd:ai.mcp_revoke]] removes the access.
 - [[cmd:ai.mcp_confirm]] makes the plans of AI agents wait for your confirmation in the panel. "Apply in drafts without asking" lets a wrong change land before you see it and ends with the session.
 - `ddc ai "<request>" --profile <name>` runs the assistant without the window. The key is read from `DDC_AI_KEY` or from the system key store.
-- A short tool list costs the agent fewer tokens: the address `/mcp?tools=core` (or `ddc-mcp-stdio --core`) lists ten tools; `find_tools` and `use_tool` reach all the others and `docs_lookup` searches the modelling guides.
+- A short tool list costs the agent fewer tokens: the address `/mcp?tools=core` (or `ddc mcp stdio --core`) lists ten tools; `find_tools` and `use_tool` reach all the others and `docs_lookup` searches the modelling guides.
+- When an agent does not connect, press "Check connection" in [[cmd:ai.mcp_settings]] or run `ddc mcp check`: it tests the server, the token, the handshake and a call through the window, and says what to do. An agent that starts programs can use the command `ddc mcp stdio`; it reads the current token itself.
+- `ddc render <file>` writes a PNG of the model without a window (`--plan <level>` for a plan). Work in stages: write, check, render, look at the picture, correct.
 - The browser editor has no MCP server and no command line ([[topic:web_editor]]).

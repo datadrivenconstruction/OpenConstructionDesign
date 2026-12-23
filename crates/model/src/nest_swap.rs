@@ -115,7 +115,7 @@ impl Model {
             if let Some(to) = to {
                 s.values.push((key.clone(), Value::Text(to.to_string())));
             }
-            m.update_component(comp, &s)
+            m.mep_update_device(comp, &s)
         };
         if self.db.is_autocommit() {
             self.atomic("comp_nest_swap", run)

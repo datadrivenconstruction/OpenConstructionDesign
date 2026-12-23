@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "উচ্চতা"
+ "level_props.level.elevation": "উচ্চতা",
+ "level_props.level.storey": "তলার উচ্চতা",
+ "level_props.level.storey_up": "{name} পর্যন্ত। উপরের লেভেলগুলো একই পরিমাণে সরে।",
+ "level_props.level.storey_down": "নিচের লেভেল {name} থেকে মাপা।",
+ "level_props.level.storey_none": "মাপার জন্য অন্য কোনো লেভেল নেই।",
+ "level_props.level.storey_bad": "0-এর বেশি উচ্চতা দিন, যেমন {ex}।"
 }

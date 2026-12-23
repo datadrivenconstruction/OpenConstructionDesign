@@ -78,6 +78,23 @@ fn stamp_fields(standard: &str, ru: bool) -> Vec<(&'static str, &'static str)> {
             f("mass", "shv.fld.iso.mass"),
             f("material", "shv.fld.iso.material"),
         ]
+    } else if standard == "us" {
+        vec![
+            f("name", "sheets.stamp_tpl.field.name"),
+            f("client", "sheets.stamp_tpl.field.client"),
+            f("organization", "shv.fld.iso.organization"),
+            f("number", "sheets.stamp_tpl.field.number"),
+            f("author", "sheets.stamp_tpl.field.author"),
+            f("checker", "shv.fld.iso.checker"),
+            f("approver", "shv.fld.iso.approver"),
+            f("status", "shv.fld.iso.status"),
+            f("title", "shv.fld.iso.title"),
+            f("scale", "shv.fld.iso.scale"),
+            f("revision", "shv.fld.iso.revision"),
+            f("issue_date", "shv.fld.iso.issue_date"),
+            f("sheet", "shv.fld.iso.sheet"),
+            f("identification", "shv.fld.iso.identification"),
+        ]
     } else {
         vec![
             f("title", "shv.fld.iso.title"),
@@ -160,10 +177,10 @@ pub(super) fn props_window(
                 if pick_row(ui, th, tr(ru, "sheet_props.orientation"), "sheet.orient", &mut at, &orient, "") {
                     p.def.landscape = at == 0;
                 }
-                let stds = ["ISO 7200", tr(ru, "shv.gost_r_21_101")];
-                let mut at = usize::from(p.def.standard == "gost");
-                if pick_row(ui, th, tr(ru, "shv.title_block"), "sheet.std", &mut at, &stds, "") {
-                    p.def.standard = if at == 1 { "gost" } else { "iso" }.to_string();
+                let stds = super::dset::standard_names(ru);
+                let mut at = super::dset::standard_at(&p.def.standard);
+                if pick_row(ui, th, tr(ru, "shv.title_block"), "sheet.std", &mut at, &stds.each_ref().map(String::as_str), "") {
+                    p.def.standard = super::dset::STANDARDS[at].to_string();
                 }
                 widgets::section(ui, th, tr(ru, "shv.title_block_fields"), |ui| {
                     for (k, label) in stamp_fields(&p.def.standard, ru) {

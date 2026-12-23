@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Open map data around a place: tile arithmetic, a disk cache that serves repeats offline,
+//! Open map data around a place: tile arithmetic, a disk cache that serves repeats offline (map
+//! tiles only online and as long as their service allows),
 //! elevation from Terrarium PNG tiles and buildings, roads, water and green from an Overpass
 //! answer. Nothing here opens a connection: the caller gives a [`Fetch`], so the same code runs
 //! on the desktop, in the browser and against fixtures in tests.
@@ -56,6 +57,9 @@ pub fn attribution(used: &[&Source]) -> String {
     parts.join(" | ")
 }
 
+/// The licence of OpenStreetMap data and where to read it, shown with its attribution.
+pub const OSM_LICENSE: &str = "ODbL, openstreetmap.org/copyright";
+
 /// Like [`attribution`], with the licence of a database licence named after the text, as
 /// exported files carry it.
 fn credit_of(used: &[&Source]) -> String {
@@ -71,14 +75,35 @@ fn credit_of(used: &[&Source]) -> String {
 
 /// File name given to map downloads: layers with it carry the OpenStreetMap attribution.
 pub const MAP_SOURCE: &str = "openstreetmap-overpass";
-/// Name prefix of terrain made from map elevation tiles.
-pub const MAP_TERRAIN: &str = "Map terrain";
+pub use ddc_model::MAP_TERRAIN;
 
 /// What a project shows from open map data must say so: the attribution of every source in it,
-/// empty when it has none. Views and sheets print it.
+/// empty when it has none. Views show it.
 pub fn project_attribution(m: &ddc_model::Model) -> String {
-    let own = attribution(&sources_in(m));
-    [own, grid_credit(m)].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" | ")
+    credit_parts(m).iter().map(|p| p.join(", ")).collect::<Vec<_>>().join(" | ")
+}
+
+/// [`project_attribution`] line by line, as sheets print it: a licence on a line of its own.
+pub fn attribution_lines(m: &ddc_model::Model) -> Vec<String> {
+    credit_parts(m).concat()
+}
+
+fn credit_parts(m: &ddc_model::Model) -> Vec<Vec<String>> {
+    let mut parts: Vec<Vec<String>> = vec![];
+    for s in sources_in(m) {
+        let mut p = vec![s.attribution.to_string()];
+        if s.license.starts_with("ODbL") {
+            p.push(OSM_LICENSE.into());
+        }
+        if !parts.contains(&p) {
+            parts.push(p);
+        }
+    }
+    let grids = grid_credit(m);
+    if !grids.is_empty() {
+        parts.push(vec![grids]);
+    }
+    parts
 }
 
 /// Credit of the shift grids that positions of the project went through, with their licence: the
@@ -113,7 +138,7 @@ fn sources_in(m: &ddc_model::Model) -> Vec<&'static Source> {
     if m.site_layers().is_ok_and(|l| l.iter().any(|x| x.visible && x.source.starts_with(MAP_SOURCE))) {
         used.push(&OSM_TILES);
     }
-    if m.toposolids().is_ok_and(|l| l.iter().any(|t| t.1.starts_with(MAP_TERRAIN))) {
+    if m.has_map_terrain().unwrap_or(false) {
         used.push(&TERRARIUM);
     }
     used
@@ -233,6 +258,79 @@ pub trait Fetch {
     fn get_large(&self, url: &str, _expected: u64, _run: &Run) -> Result<Vec<u8>, String> {
         self.get(url)
     }
+    /// A map tile with its caching headers. `kept` names the copy at hand: a service that still
+    /// has the same picture answers [`TileReply::Same`].
+    fn get_tile(&self, url: &str, _kept: &Validators) -> Result<TileReply, String> {
+        self.get(url).map(|d| TileReply::New(d, CacheHeaders::default()))
+    }
+}
+
+/// What names one state of a tile: `ETag` and `Last-Modified`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Validators {
+    pub etag: Option<String>,
+    pub last_modified: Option<String>,
+}
+
+pub enum TileReply {
+    New(Vec<u8>, CacheHeaders),
+    /// HTTP 304: the kept copy is still the current one.
+    Same(CacheHeaders),
+}
+
+/// Caching headers of an answer, as the service sent them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CacheHeaders {
+    pub cache_control: Option<String>,
+    pub expires: Option<String>,
+    pub date: Option<String>,
+    pub age: Option<String>,
+    pub validators: Validators,
+}
+
+/// How long a tile is kept when the service says nothing: the 7 days the tile policy asks for.
+pub const TILE_TTL_S: i64 = 7 * 86_400;
+const YEAR_S: i64 = 365 * 86_400;
+
+impl CacheHeaders {
+    /// Unix time until which the answer serves without a new question; `None`: it must not be kept.
+    pub fn fresh_until(&self, now: i64) -> Option<i64> {
+        let cc = self.cache_control.as_deref().unwrap_or("").to_ascii_lowercase();
+        let rule = |name: &str| {
+            cc.split(',').map(|d| d.split_once('=').unwrap_or((d, ""))).find(|(k, _)| k.trim() == name).map(|(_, v)| v.trim().trim_matches('"').to_string())
+        };
+        let secs = |s: &str| s.trim().parse::<i64>().unwrap_or(0).clamp(0, YEAR_S);
+        if rule("no-store").is_some() {
+            return None;
+        }
+        if rule("no-cache").is_some() {
+            return Some(now);
+        }
+        let life = if let Some(a) = rule("max-age") {
+            secs(&a)
+        } else if let Some(e) = &self.expires {
+            let sent = self.date.as_deref().and_then(http_date).unwrap_or(now);
+            http_date(e).map_or(0, |e| (e - sent).clamp(0, YEAR_S))
+        } else {
+            TILE_TTL_S
+        };
+        // the time a proxy already held the answer counts
+        Some(now + (life - self.age.as_deref().map_or(0, secs)).max(0))
+    }
+}
+
+/// Unix seconds of an HTTP date such as `Tue, 22 Dec 2026 10:16:27 GMT`.
+fn http_date(s: &str) -> Option<i64> {
+    let p: Vec<&str> = s.split_whitespace().collect();
+    let [_, d, mon, y, t, "GMT"] = p[..] else { return None };
+    let m = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].iter().position(|n| *n == mon)? as i64 + 1;
+    let hms: Vec<i64> = t.split(':').map(|v| v.parse::<i64>().ok()).collect::<Option<_>>()?;
+    let [h, min, sec] = hms[..] else { return None };
+    let (y, d) = (y.parse::<i64>().ok()?, d.parse::<i64>().ok()?);
+    if !(1970..=9999).contains(&y) || !(1..=31).contains(&d) || [h, min, sec].iter().any(|v| !(0..=60).contains(v)) {
+        return None;
+    }
+    Some(crate::bcf::days_from_civil(y, m, d) * 86_400 + h * 3600 + min * 60 + sec)
 }
 
 /// Answers kept on disk by the hash of the request; a repeat is served without the network.
@@ -250,11 +348,32 @@ impl Cache {
     }
 
     pub fn write(&self, key: &str, data: &[u8]) -> Result<(), String> {
+        self.put(self.path(key), data)
+    }
+
+    fn put(&self, p: PathBuf, data: &[u8]) -> Result<(), String> {
         std::fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
-        let p = self.path(key);
         let tmp = p.with_extension("part");
         std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
         std::fs::rename(&tmp, &p).map_err(|e| e.to_string())
+    }
+
+    /// The note beside a kept tile: when it was asked for, until when it serves, its validators.
+    fn note(&self, key: &str) -> Option<(i64, i64, Validators)> {
+        let v: Value = serde_json::from_slice(&std::fs::read(self.path(key).with_extension("json")).ok()?).ok()?;
+        let s = |k: &str| v[k].as_str().map(String::from);
+        Some((v["at"].as_i64()?, v["until"].as_i64()?, Validators { etag: s("etag"), last_modified: s("modified") }))
+    }
+
+    fn write_note(&self, key: &str, at: i64, until: i64, v: &Validators) -> Result<(), String> {
+        let n = json!({"at": at, "until": until, "etag": v.etag, "modified": v.last_modified});
+        self.put(self.path(key).with_extension("json"), n.to_string().as_bytes())
+    }
+
+    fn forget(&self, key: &str) {
+        let p = self.path(key);
+        let _ = std::fs::remove_file(p.with_extension("json"));
+        let _ = std::fs::remove_file(p);
     }
 }
 
@@ -313,6 +432,51 @@ pub fn fetch_cached(net: Net, key: &str, body: Option<&str>) -> Result<Vec<u8>, 
     Ok(d)
 }
 
+/// The answer of [`fetch_tile`] with the network off.
+pub const TILES_NEED_NET: &str = "map tiles are not used offline";
+
+/// Seconds since 1970 now.
+pub fn unix_now() -> i64 {
+    web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+/// A map tile under the tile usage policy: never with the network off, from the disk only as
+/// long as the caching headers of the service allow, after that by a conditional request.
+pub fn fetch_tile(net: Net, url: &str, now: i64) -> Result<Vec<u8>, String> {
+    if net.offline {
+        return Err(TILES_NEED_NET.into());
+    }
+    let kept = net.cache.and_then(|c| Some((c.read(url)?, c.note(url)?)));
+    if let Some((d, (at, until, _))) = &kept {
+        // a kept tile from the future means the clock was set back: ask again
+        if *at <= now && now < *until {
+            return Ok(d.clone());
+        }
+    }
+    let had = kept.as_ref().map(|(_, n)| n.2.clone()).unwrap_or_default();
+    let (d, h) = match net.fetch.get_tile(url, &had)? {
+        TileReply::New(d, h) => {
+            if let Some(c) = net.cache {
+                match h.fresh_until(now) {
+                    Some(_) => c.write(url, &d)?,
+                    None => c.forget(url),
+                }
+            }
+            (d, h)
+        }
+        TileReply::Same(mut h) => {
+            let (d, _) = kept.ok_or_else(|| format!("{url}: \"not modified\" without a kept copy"))?;
+            h.validators.etag = h.validators.etag.or(had.etag);
+            h.validators.last_modified = h.validators.last_modified.or(had.last_modified);
+            (d, h)
+        }
+    };
+    if let (Some(c), Some(until)) = (net.cache, h.fresh_until(now)) {
+        c.write_note(url, now, until, &h.validators)?;
+    }
+    Ok(d)
+}
+
 /// Elevation in metres of every pixel of a Terrarium tile (256 x 256 by rows).
 pub fn decode_terrarium(png: &[u8]) -> Result<Vec<f32>, String> {
     let dec = png::Decoder::new(std::io::Cursor::new(png));
@@ -337,7 +501,7 @@ pub struct TerrainPlan {
     pub zoom: u32,
     pub tiles: Vec<(u32, u32)>,
     /// URL template of the tile source.
-    pub template: &'static str,
+    pub template: String,
 }
 
 impl TerrainPlan {
@@ -353,7 +517,7 @@ pub fn terrain_plan(at: Place) -> Result<TerrainPlan, String> {
         return Err("the radius needs 1 m to 20 km".into());
     }
     let zoom = zoom_for(lon, lat, radius_m, TERRARIUM.max_zoom, 16);
-    Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom), template: TERRARIUM.url })
+    Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom), template: TERRARIUM.url.into() })
 }
 
 /// Hex SHA-256 of a request key: the file name of the disk cache, the key of a browser cache.
@@ -416,7 +580,7 @@ pub fn imagery_plan(at: Place) -> Result<TerrainPlan, String> {
         return Err("the radius needs 1 m to 5 km".into());
     }
     let zoom = zoom_for(lon, lat, radius_m, OSM_TILES.max_zoom, 16);
-    Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom), template: OSM_TILES.url })
+    Ok(TerrainPlan { zoom, tiles: tiles_for(lon, lat, radius_m, zoom), template: OSM_TILES.url.into() })
 }
 
 /// A 256 x 256 Terrarium tile of `h(x, y)` metres per pixel (for demonstrations and tests).
@@ -556,10 +720,10 @@ pub fn build_drape(at: Place, plan: &TerrainPlan, tile_bytes: &mut dyn FnMut(usi
     Ok(json!({"type": "FeatureCollection", "crs": crs, "features": features}).to_string())
 }
 
-/// [`imagery_plan`], the tiles through `net`, then [`build_drape`].
-pub fn load_drape(net: Net, at: Place, run: &Run) -> Result<String, String> {
-    let plan = imagery_plan(at)?;
-    build_drape(at, &plan, &mut |i| fetch_cached(net, &plan.url(i), None), run)
+/// [`imagery_plan`] with the tiles of `template` through [`fetch_tile`], then [`build_drape`].
+pub fn load_drape(net: Net, at: Place, template: &str, run: &Run) -> Result<String, String> {
+    let plan = TerrainPlan { template: template.into(), ..imagery_plan(at)? };
+    build_drape(at, &plan, &mut |i| fetch_tile(net, &plan.url(i), unix_now()), run)
 }
 
 /// Text for a URL query or a form body: everything but letters, digits and `-_.~` as `%XX`.

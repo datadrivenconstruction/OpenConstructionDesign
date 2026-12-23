@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Perpendicular pe precedentul",
  "snap_refine.hint.parallel": "Paralel cu precedentul",
  "snap_refine.hint.on_axis": "Pe axa peretelui",
- "snap_refine.no_snap": "Fără agățare (Alt)"
+ "snap_refine.no_snap": "Fără agățare (Alt)",
+ "snap_refine.settings.angle_step": "Pas unghiular",
+ "snap_refine.settings.angle_step_desc": "Atracția direcției la desenare și tragere: unghiurile drepte atrag cel mai puternic, apoi pașii acestui unghi măsurați de la axele pereților la care lucrați. 0 păstrează doar unghiurile drepte. Țineți Shift pentru a elibera; lacătul din bara de stare fixează direcția."
 }

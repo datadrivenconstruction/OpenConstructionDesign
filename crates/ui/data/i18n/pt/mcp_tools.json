@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Ocultar",
  "mcp.set.copy_config": "Copiar configuração do agente de IA",
- "mcp.set.no_token": "Ainda não há token de acesso. Ligue o servidor primeiro."
+ "mcp.set.no_token": "Ainda não há token de acesso. Ligue o servidor primeiro.",
+ "mcp.check.caption": "Ligação",
+ "mcp.check.button": "Verificar ligação",
+ "mcp.check.running": "A verificar",
+ "mcp.check.tip": "Liga-se a este servidor como um cliente de IA e diz o que está errado e o que fazer a seguir.",
+ "mcp.check.result": "Resultado",
+ "mcp.check.ok": "Ligado",
+ "mcp.check.bad": "Não ligado",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "FALHOU",
+ "mcp.check.step.listening": "porta",
+ "mcp.check.step.server": "servidor",
+ "mcp.check.step.handshake": "handshake",
+ "mcp.check.step.tools": "lista de ferramentas",
+ "mcp.check.step.editor": "janela do editor",
+ "mcp.check.next.ready": "Adicione o servidor ao seu cliente de IA: copie aqui a configuração do cliente ou dê ao cliente o comando ddc mcp stdio.",
+ "mcp.check.next.not_running": "Nada responde na porta {port}. Ligue aqui o servidor MCP; se estiver ligado, o erro acima indica porque não arrancou (por exemplo, uma porta ocupada por outro programa: escolha outra porta).",
+ "mcp.check.next.not_ours": "Outro programa responde na porta {port}, não o editor. Escolha outra porta aqui ou feche esse programa.",
+ "mcp.check.next.no_token": "Ainda não há token de acesso guardado. Ligue aqui o servidor MCP, que o cria, e depois copie a configuração do cliente.",
+ "mcp.check.next.token_rejected": "O token guardado não é o que o editor em execução usa (renovado, outro editor ou versão anterior). Copie novamente a configuração do cliente; o comando ddc mcp stdio lê o token atual.",
+ "mcp.check.next.editor_not_taking_calls": "O servidor está ativo, mas a janela do editor não aceita chamadas agora: traga-a para a frente, feche caixas de diálogo, aguarde a operação em curso e verifique novamente.",
+ "mcp.check.next.broken": "O servidor responde, mas não como esperado: leia as linhas acima, atualize o editor e tente novamente."
 }
