@@ -356,7 +356,9 @@ fn a_print_keeps_its_units_when_a_project_with_other_units_opens() {
 /// and the writing; with the tick it is replaced.
 #[test]
 fn an_existing_file_is_replaced_only_when_ticked() {
-    let app = app_in(Lang::En);
+    let mut app = app_in(Lang::En);
+    // an empty model never replaces a file that holds something: there is a wall to export
+    app.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(5.0, 0.0))]);
     let dir = temp_dir("keep");
     let t = Target { dir: dir.clone(), stem: "House".into() };
     let o = Outputs { pdf: false, ..Outputs::defaults() };
