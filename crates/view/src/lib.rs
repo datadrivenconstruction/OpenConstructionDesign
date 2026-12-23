@@ -4,6 +4,7 @@
 
 pub mod chain;
 pub mod measure;
+pub mod section;
 mod source;
 
 pub use ddc_render::{Aabb, Inst, Instanced, SceneMesh};
