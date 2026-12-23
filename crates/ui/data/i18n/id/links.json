@@ -64,5 +64,6 @@
   "links.coord.who": "Diterima oleh",
   "links.coord.why": "Alasan",
   "links.coord.accept": "Terima",
-  "links.coord.reopen": "Buka lagi"
+  "links.coord.reopen": "Buka lagi",
+  "links.coord.need_who": "Isi siapa yang menerima dan alasannya"
 }

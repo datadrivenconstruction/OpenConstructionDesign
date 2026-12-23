@@ -4,7 +4,7 @@
 //! with phase, count, time and Cancel, groups with a status filter, next and previous, and each
 //! clash shown in a section box.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
@@ -59,6 +59,8 @@ pub struct Win {
     /// Model revision `all` was read at.
     rev: Option<u64>,
     sel: Option<usize>,
+    /// Keys of the groups opened or closed against the default (the first is open).
+    toggled: HashSet<String>,
     who: String,
     why: String,
     job: Option<Job>,
@@ -302,21 +304,91 @@ fn edit(w: &mut Win, test: CoordTest) {
     w.draft = Some(test);
 }
 
+/// The parts that say something, joined by dots.
+fn dotted(parts: &[&str]) -> String {
+    parts.iter().filter(|p| !p.is_empty()).copied().collect::<Vec<_>>().join(" \u{b7} ")
+}
+
+/// Source, kind, type and number of one side.
+fn element_text(a: &EditorApp, fed: Option<&Federation>, r: &ddc_model::coord::CoordRef) -> String {
+    let source = match r.source.as_str() {
+        HOST => a.sh.cat.t("links.coord.this_project"),
+        s => fed.map_or(s, |f| f.label(s)).to_string(),
+    };
+    let kind = match r.kind.as_str() {
+        k if ddc_model::CLASH_CATS.contains(&k) => a.sh.cat.t(&format!("clash.cat.{k}")),
+        k => a.sh.cat.t(&super::super::bodies::label_key(k)),
+    };
+    format!("{source}: {}", dotted(&[&kind, &r.name]))
+}
+
+/// The measured gap of a clearance clash, else the size of the overlap.
+fn size_text(a: &EditorApp, c: &CoordClash) -> String {
+    let u = crate::units::active_units();
+    let len = |m: f64| crate::units::format_length(m, u);
+    if c.gap > 0.0 {
+        return format!("{}: {}", a.sh.cat.t("clash.clearance"), len(c.gap));
+    }
+    [0, 1, 2].map(|k| len(c.hi[k] - c.lo[k])).join(" \u{d7} ")
+}
+
 /// What one clash row says.
 fn row_text(a: &EditorApp, fed: Option<&Federation>, c: &CoordClash) -> String {
-    let name = |r: &ddc_model::coord::CoordRef| {
-        let source = match r.source.as_str() {
-            HOST => a.sh.cat.t("links.coord.this_project"),
-            s => fed.map_or(s, |f| f.label(s)).to_string(),
-        };
-        let kind = match r.kind.as_str() {
-            k if ddc_model::CLASH_CATS.contains(&k) => a.sh.cat.t(&format!("clash.cat.{k}")),
-            k => a.sh.cat.t(&super::super::bodies::label_key(k)),
-        };
-        format!("{source}: {kind}")
-    };
+    let pair = format!("{}  \u{2194}  {}", element_text(a, fed, &c.a), element_text(a, fed, &c.b));
     let level = if c.a.level.is_empty() { &c.b.level } else { &c.a.level };
-    format!("{}  \u{2194}  {} \u{b7} {level} \u{b7} {}", name(&c.a), name(&c.b), a.sh.cat.t(status_key(c.status)))
+    dotted(&[&pair, level, &size_text(a, c), &a.sh.cat.t(status_key(c.status))])
+}
+
+/// What a group is about: the element its clashes share, else the first clash.
+fn group_text(a: &EditorApp, fed: Option<&Federation>, all: &[CoordClash], g: &CoordGroup) -> String {
+    let count = g.items.len().to_string();
+    let shared = g.key.strip_prefix("element:").and_then(|key| {
+        let c = all.get(*g.items.first()?)?;
+        [&c.a, &c.b].into_iter().find(|r| r.key() == key)
+    });
+    let what = match shared {
+        Some(r) => dotted(&[&element_text(a, fed, r), &r.level]),
+        None => g.items.first().and_then(|&i| all.get(i)).map_or_else(String::new, |c| row_text(a, fed, c)),
+    };
+    dotted(&[&count, &what])
+}
+
+/// A fold triangle that points along the reading direction when closed.
+fn fold(ui: &mut egui::Ui, open: bool, rtl: bool) -> bool {
+    let side = ui.spacing().interact_size.y;
+    let (rect, r) = ui.allocate_exact_size(egui::vec2(side, side), egui::Sense::click());
+    let (c, d) = (rect.center(), side * 0.2);
+    let ahead = if rtl { -d } else { d };
+    let points = match open {
+        true => vec![c + egui::vec2(-d, -d / 2.0), c + egui::vec2(d, -d / 2.0), c + egui::vec2(0.0, d)],
+        false => vec![c + egui::vec2(-ahead / 2.0, -d), c + egui::vec2(ahead, 0.0), c + egui::vec2(-ahead / 2.0, d)],
+    };
+    let color = ui.style().interact(&r).fg_stroke.color;
+    ui.painter().add(egui::Shape::convex_polygon(points, color, egui::Stroke::NONE));
+    r.clicked()
+}
+
+/// Who and why, their labels in one column and the fields over the rest of the width.
+fn who_why(ui: &mut egui::Ui, labels: [String; 2], values: [&mut String; 2]) {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let width = labels
+        .iter()
+        .map(|l| ui.painter().layout_no_wrap(l.clone(), font.clone(), egui::Color32::WHITE).size().x)
+        .fold(0.0, f32::max)
+        .ceil();
+    for (label, value) in labels.into_iter().zip(values) {
+        ui.horizontal(|ui| {
+            let size = egui::vec2(width, ui.spacing().interact_size.y);
+            let l = ui
+                .allocate_ui_with_layout(size, *ui.layout(), |ui| {
+                    ui.set_min_width(width);
+                    ui.label(label)
+                })
+                .inner;
+            let rest = ui.available_width();
+            ui.add(egui::TextEdit::singleline(value).desired_width(rest)).labelled_by(l.id);
+        });
+    }
 }
 
 fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds: &mut Vec<Cmd>) -> Ask {
@@ -348,7 +420,8 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
                 }
             }
             if w.job.is_none() {
-                if ui.add(egui::Button::new(t("clash.run"))).clicked() {
+                let run = t("clash.run");
+                if widgets::Button::primary(&run).show(ui, &th).clicked() {
                     ask.run = Some(test.clone());
                 }
                 if kit::danger_button(ui, t("links.coord.delete"), true).clicked() {
@@ -416,44 +489,53 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
         if kit::secondary_button(ui, t("links.coord.next")).clicked() || down && !typing {
             ask.show = step(&w.groups, w.sel, true);
         }
-        ui.weak(format!("{}", w.groups.len()));
+        let order: Vec<usize> = w.groups.iter().flat_map(|g| g.items.iter().copied()).collect();
+        let at = w.sel.and_then(|s| order.iter().position(|&i| i == s)).map_or(0, |p| p + 1);
+        ui.weak(format!("{at} / {}", order.len()));
     });
+    let rtl = a.sh.cat.lang.is_rtl();
     egui::ScrollArea::vertical().max_height(260.0).auto_shrink([false, true]).show(ui, |ui| {
         for (n, g) in w.groups.iter().enumerate() {
-            let Some(&first) = g.items.first() else { continue };
-            let head = format!("{} \u{b7} {}", g.items.len(), row_text(a, w.fed.as_ref(), &w.all[first]));
             let holds = w.sel.is_some_and(|s| g.items.contains(&s));
-            egui::CollapsingHeader::new(head)
-                .id_salt(&g.key)
-                .default_open(n == 0)
-                .open((holds && ask.show.is_none()).then_some(true))
-                .show(ui, |ui| {
-                    for &i in &g.items {
+            let open = holds || (n == 0) != w.toggled.contains(&g.key);
+            let mut flip = false;
+            ui.horizontal(|ui| {
+                flip = fold(ui, open, rtl);
+                let head = group_text(a, w.fed.as_ref(), &w.all, g);
+                flip |= ui.add(egui::Label::new(head).sense(egui::Sense::click()).wrap()).clicked();
+            });
+            if flip && !w.toggled.remove(&g.key) {
+                w.toggled.insert(g.key.clone());
+            }
+            if open {
+                for &i in &g.items {
+                    ui.horizontal(|ui| {
+                        ui.add_space(ui.spacing().indent);
                         let text = row_text(a, w.fed.as_ref(), &w.all[i]);
-                        if ui.selectable_label(w.sel == Some(i), text).clicked() {
+                        if ui.add(egui::Button::selectable(w.sel == Some(i), text).wrap()).clicked() {
                             ask.show = Some(i);
                         }
-                    }
-                });
+                    });
+                }
+            }
         }
     });
     if let Some(c) = w.sel.and_then(|i| w.all.get(i)) {
         ui.separator();
         if c.status == CoordStatus::Accepted {
-            ui.label(format!("{}: {}", c.by, c.why));
+            let who = format!("{}: {}", t("links.coord.who"), c.by);
+            ui.label(dotted(&[&who, &format!("{}: {}", t("links.coord.why"), c.why)]));
+        } else {
+            who_why(ui, [t("links.coord.who"), t("links.coord.why")], [&mut w.who, &mut w.why]);
         }
-        ui.horizontal(|ui| {
-            let l = ui.label(t("links.coord.who"));
-            ui.text_edit_singleline(&mut w.who).labelled_by(l.id);
-        });
-        ui.horizontal(|ui| {
-            let l = ui.label(t("links.coord.why"));
-            ui.text_edit_singleline(&mut w.why).labelled_by(l.id);
-        });
         let accepted = c.status == CoordStatus::Accepted;
         let ok = accepted || !w.who.trim().is_empty() && !w.why.trim().is_empty();
         let label = t(if accepted { "links.coord.reopen" } else { "links.coord.accept" });
-        if ui.add_enabled_ui(ok, |ui| kit::secondary_button(ui, label)).inner.clicked() {
+        if !ok {
+            ui.weak(t("links.coord.need_who"));
+        }
+        let r = ui.add_enabled_ui(ok, |ui| kit::secondary_button(ui, label)).inner;
+        if r.on_disabled_hover_text(t("links.coord.need_who")).clicked() {
             cmds.push(Cmd::Status {
                 test: w.test.clone(),
                 pairs: vec![(c.a.key(), c.b.key())],
@@ -491,10 +573,16 @@ pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, 
     let mut cmds = vec![];
     let mut ask = Ask::default();
     let mut open = true;
+    let rtl = a.sh.cat.lang.is_rtl();
     kit::Dialog::new("coordination", a.sh.cat.t("links.coord.title"), kit::DialogSize::Tool)
         .stable()
+        .mirrored(rtl)
         .open(&mut open)
-        .show(ctx, |ui| ask = body(ui, a, w, &tests, &mut cmds));
+        .show(ctx, |ui| {
+            // lines and the rows in them start on the reading side
+            let side = if rtl { egui::Align::Max } else { egui::Align::Min };
+            ui.with_layout(egui::Layout::top_down(side), |ui| ask = body(ui, a, w, &tests, &mut cmds));
+        });
     w.open = open;
     for c in cmds {
         if let Cmd::SaveTest(t) = &c {
@@ -557,9 +645,11 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
     }
     let test = CoordTest { name: "Weekly".into(), ..CoordTest::default() };
     apply(&mut app.ed, Cmd::SaveTest(test.clone()))?;
+    let levels: Vec<(String, f64)> =
+        app.ed.model.level_list().map_err(e)?.into_iter().map(|(_, name, z)| (name, z)).collect();
     let fed = federation(
         &app.ed.model,
-        &[],
+        &levels,
         &mut Reads { wanted: &|_, _| true, module: &|_| None, cache: None, step: &mut |_| {}, stop: &|| false },
     )?;
     let hits = find(&app.ed.model, &fed, &test, None, &|_, _| true).map_err(e)?;
@@ -578,6 +668,7 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
     let mut w = std::mem::take(&mut app.links.coord);
     w.all = app.ed.model.coord_clashes(&test.name).map_err(e)?;
     w.rev = Some(app.ed.revision);
+    w.filter = (what == "accepted").then_some(CoordStatus::Accepted);
     regroup(&mut w);
     let first = step(&w.groups, None, true).ok_or("no clash")?;
     show(app, &mut w, first);

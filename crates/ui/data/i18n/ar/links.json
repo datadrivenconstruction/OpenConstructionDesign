@@ -64,5 +64,6 @@
   "links.coord.who": "قبله",
   "links.coord.why": "السبب",
   "links.coord.accept": "قبول",
-  "links.coord.reopen": "إعادة فتح"
+  "links.coord.reopen": "إعادة فتح",
+  "links.coord.need_who": "أدخل من يقبل والسبب"
 }

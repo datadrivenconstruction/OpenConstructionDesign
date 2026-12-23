@@ -64,5 +64,6 @@
   "links.coord.who": "Зөвшөөрсөн",
   "links.coord.why": "Шалтгаан",
   "links.coord.accept": "Зөвшөөрөх",
-  "links.coord.reopen": "Дахин нээх"
+  "links.coord.reopen": "Дахин нээх",
+  "links.coord.need_who": "Хэн, яагаад зөвшөөрч байгааг бичнэ үү"
 }

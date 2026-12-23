@@ -64,5 +64,6 @@
   "links.coord.who": "승인자",
   "links.coord.why": "사유",
   "links.coord.accept": "승인",
-  "links.coord.reopen": "다시 열기"
+  "links.coord.reopen": "다시 열기",
+  "links.coord.need_who": "승인자와 사유를 입력하세요"
 }

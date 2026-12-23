@@ -64,5 +64,6 @@
   "links.coord.who": "אושר על ידי",
   "links.coord.why": "סיבה",
   "links.coord.accept": "אישור",
-  "links.coord.reopen": "פתיחה מחדש"
+  "links.coord.reopen": "פתיחה מחדש",
+  "links.coord.need_who": "יש להזין מי מאשר ולמה"
 }

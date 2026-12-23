@@ -64,5 +64,6 @@
   "links.coord.who": "Αποδοχή από",
   "links.coord.why": "Αιτιολογία",
   "links.coord.accept": "Αποδοχή",
-  "links.coord.reopen": "Άνοιγμα ξανά"
+  "links.coord.reopen": "Άνοιγμα ξανά",
+  "links.coord.need_who": "Συμπληρώστε ποιος αποδέχεται και γιατί"
 }

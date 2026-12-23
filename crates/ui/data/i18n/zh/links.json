@@ -64,5 +64,6 @@
   "links.coord.who": "批准人",
   "links.coord.why": "原因",
   "links.coord.accept": "批准",
-  "links.coord.reopen": "重新打开"
+  "links.coord.reopen": "重新打开",
+  "links.coord.need_who": "请填写批准人和原因"
 }

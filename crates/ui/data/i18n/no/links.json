@@ -64,5 +64,6 @@
   "links.coord.who": "Godtatt av",
   "links.coord.why": "Begrunnelse",
   "links.coord.accept": "Godta",
-  "links.coord.reopen": "Gjenåpne"
+  "links.coord.reopen": "Gjenåpne",
+  "links.coord.need_who": "Angi hvem som godtar og hvorfor"
 }

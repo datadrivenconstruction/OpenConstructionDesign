@@ -64,5 +64,6 @@
   "links.coord.who": "Tinanggap ni",
   "links.coord.why": "Dahilan",
   "links.coord.accept": "Tanggapin",
-  "links.coord.reopen": "Buksan muli"
+  "links.coord.reopen": "Buksan muli",
+  "links.coord.need_who": "Ilagay kung sino ang tumatanggap at bakit"
 }

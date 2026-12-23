@@ -16,6 +16,7 @@ fn boxed(source: &str, id: &str, kind: &str, lo: P3, hi: P3) -> CoordElem {
         id: id.into(),
         kind: kind.into(),
         level: "L1".into(),
+        name: String::new(),
         system: String::new(),
         body: Body { pos, tri },
     }

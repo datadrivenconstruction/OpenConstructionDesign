@@ -64,5 +64,6 @@
   "links.coord.who": "Кто принял",
   "links.coord.why": "Причина",
   "links.coord.accept": "Принять",
-  "links.coord.reopen": "Открыть снова"
+  "links.coord.reopen": "Открыть снова",
+  "links.coord.need_who": "Укажите, кто принимает и почему"
 }

@@ -38,6 +38,8 @@ pub struct CoordElem {
     pub level: String,
     /// Building service system, empty for anything else.
     pub system: String,
+    /// Type and number as shown to a person; no part of the identity.
+    pub name: String,
     pub body: Body,
 }
 
@@ -105,6 +107,7 @@ pub struct CoordRef {
     pub kind: String,
     pub level: String,
     pub system: String,
+    pub name: String,
 }
 
 impl CoordRef {
@@ -115,6 +118,7 @@ impl CoordRef {
             kind: e.kind.clone(),
             level: e.level.clone(),
             system: e.system.clone(),
+            name: e.name.clone(),
         }
     }
 

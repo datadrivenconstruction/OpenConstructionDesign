@@ -64,5 +64,6 @@
   "links.coord.who": "Hyväksyjä",
   "links.coord.why": "Perustelu",
   "links.coord.accept": "Hyväksy",
-  "links.coord.reopen": "Avaa uudelleen"
+  "links.coord.reopen": "Avaa uudelleen",
+  "links.coord.need_who": "Anna hyväksyjä ja perustelu"
 }

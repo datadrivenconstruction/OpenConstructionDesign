@@ -64,5 +64,6 @@
   "links.coord.who": "Accepteret af",
   "links.coord.why": "Begrundelse",
   "links.coord.accept": "Accepter",
-  "links.coord.reopen": "Genåbn"
+  "links.coord.reopen": "Genåbn",
+  "links.coord.need_who": "Angiv hvem der accepterer og hvorfor"
 }

@@ -64,5 +64,6 @@
   "links.coord.who": "Kinnitaja",
   "links.coord.why": "Põhjus",
   "links.coord.accept": "Kinnita",
-  "links.coord.reopen": "Ava uuesti"
+  "links.coord.reopen": "Ava uuesti",
+  "links.coord.need_who": "Sisestage, kes kinnitab ja miks"
 }

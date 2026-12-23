@@ -2,5 +2,6 @@
 size 1600x1000
 coord-demo list
 fit
+quiet
 frames 30
 shot coord_list.png
