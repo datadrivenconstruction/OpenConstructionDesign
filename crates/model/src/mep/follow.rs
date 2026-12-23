@@ -1,22 +1,42 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Connections that follow an edit. A connection is geometric: a run end lies on a device
-//! connector, or on another run. When a device moves or turns, or a run is lifted, the ends that
-//! touched the old place move to the new one in the same journal record; an end that cannot
-//! follow refuses the whole edit with a reason (`mep.err.follow_*`), so nothing is left torn.
+//! connector, or on another run. When a device moves, turns or gets another type, size or
+//! definition, or a run is lifted, the ends that touched the old place move to the new one in the
+//! same journal record; an end that cannot follow refuses the whole edit with a reason
+//! (`mep.err.follow_*`), so nothing is left torn.
 
 use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
 
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::{apply_slope, Domain, SystemKind};
 
 use super::check::min_fall;
-use super::manual::same_net;
-use super::{check_edit, nearest_on, p3, read_run, MepIssue, RunSpec, WorldPort, PORT_TOL, TOL};
-use crate::{CompHost, CompSpec, Error, Model, Target};
+use super::inline::{fits, inline_pairs, RunEnds};
+use super::manual::{port_row, same_net};
+use super::{
+    check_edit, nearest_on, p3, parse_points, read_run, MepIssue, RunSpec, WorldPort, PORT_TOL, TOL,
+};
+use crate::ops::Inv;
+use crate::{CompHost, CompSpec, Error, Model, Placement, Target};
 
 /// One connection point: where it was, where it goes, and the network type of the thing moved.
-type Move = (V3, V3, Domain);
+type Move = (V3, V3, Domain, Option<Hold>);
+
+/// The connector a moved end sits on: the way it looks now, and whether its unit is in a line.
+#[derive(Clone, Copy)]
+struct Hold {
+    dir: V3,
+    inline: bool,
+}
+
+impl Hold {
+    /// A straight run leaving the connector towards `far` would go back through its device.
+    fn refuses(self, from: V3, far: V3) -> bool {
+        self.inline || (far - from).normalized().dot(self.dir.normalized()) < -0.5
+    }
+}
 
 /// Where a run would go if the edit under the cursor were committed.
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +53,7 @@ struct Planned {
 thread_local! {
     static FOLLOWED: Cell<bool> = const { Cell::new(false) };
     static PROBLEMS: RefCell<Vec<(i64, MepIssue)>> = const { RefCell::new(Vec::new()) };
+    static WARNED: RefCell<Vec<(i64, MepIssue)>> = const { RefCell::new(Vec::new()) };
     static HELD: RefCell<Vec<i64>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -57,11 +78,84 @@ pub fn take_follow_problems() -> Vec<(i64, MepIssue)> {
     PROBLEMS.with(|p| std::mem::take(&mut *p.borrow_mut()))
 }
 
+/// A connection the running edit could not make: reported with the findings of the follow.
+pub(super) fn warn(system: i64, issue: MepIssue) {
+    FOLLOWED.with(|f| f.set(true));
+    WARNED.with(|w| w.borrow_mut().push((system, issue)));
+}
+
+/// The running edit changed a network: `follow_end` looks for new findings.
+pub(super) fn followed() {
+    FOLLOWED.with(|f| f.set(true));
+}
+
+/// Run `id` stays as it is: its storey is locked.
+pub(super) fn is_held(id: i64) -> bool {
+    HELD.with(|h| h.borrow().contains(&id))
+}
+
+/// The same place and turn: what moved the connectors is the type, a size or the definition.
+fn same_place(a: &Placement, b: &Placement) -> bool {
+    (at(a.origin) - at(b.origin)).len() < 1e-9
+        && (a.rotation - b.rotation).abs() < 1e-12
+        && a.mirror == b.mirror
+        && a.tilt == b.tilt
+}
+
+/// One step of a long follow: stops on a cancel, tells the count now and then.
+pub(crate) fn step(done: usize, total: usize) -> Result<(), Error> {
+    if ddc_geom::cancel::requested() {
+        return Err(Error::Cancelled);
+    }
+    if done % 64 == 0 || done + 1 == total {
+        if let Some(t) = crate::tick::current() {
+            t("follow", done as u64 + 1, total as u64);
+        }
+    }
+    Ok(())
+}
+
+/// A unit turned end for end in its own line (rotated or mirrored by 180 degrees): each run
+/// stays on its side and takes the connector that is there now.
+fn unflip(pairs: &mut [(WorldPort, WorldPort)], links: &HashMap<(i64, String), Option<i64>>) {
+    let before: Vec<WorldPort> = pairs.iter().map(|p| p.0.clone()).collect();
+    let index: HashMap<(i64, &str), usize> =
+        before.iter().enumerate().map(|(k, p)| ((p.comp, p.name.as_str()), k)).collect();
+    let mut used = HashSet::new();
+    let system = |p: &WorldPort| links.get(&(p.comp, p.name.clone())).copied().flatten();
+    for unit in before.chunk_by(|a, b| a.comp == b.comp) {
+        for (a, b) in inline_pairs(unit) {
+            let (i, j) = (index[&(a.comp, a.name.as_str())], index[&(b.comp, b.name.as_str())]);
+            if used.contains(&i) || used.contains(&j) || system(&a) != system(&b) {
+                continue;
+            }
+            let was = (at(b.at) - at(a.at)).normalized();
+            let now = at(pairs[j].1.at) - at(pairs[i].1.at);
+            // in plan: on a slope a turn leaves the fall as it was; a riser has no plan to go by
+            let flat = |v: V3| if v.x.hypot(v.y) > TOL { v3(v.x, v.y, 0.0) } else { v };
+            if now.len() > TOL && flat(now).normalized().dot(flat(was).normalized()) < -0.999 {
+                let moved = pairs[i].1.clone();
+                pairs[i].1 = std::mem::replace(&mut pairs[j].1, moved);
+                used.extend([i, j]);
+            }
+        }
+    }
+}
+
+/// The connectors that have their opposite on one axis.
+fn inline_names(ports: &[WorldPort]) -> HashSet<(i64, String)> {
+    ports
+        .chunk_by(|a, b| a.comp == b.comp)
+        .flat_map(inline_pairs)
+        .flat_map(|(a, b)| [(a.comp, a.name), (b.comp, b.name)])
+        .collect()
+}
+
 fn blocked(key: &str) -> Error {
     Error::Invalid(key.into())
 }
 
-fn at(p: (f64, f64, f64)) -> V3 {
+pub(super) fn at(p: (f64, f64, f64)) -> V3 {
     v3(p.0, p.1, p.2)
 }
 
@@ -121,6 +215,14 @@ fn tidy(p: Vec<V3>) -> Vec<V3> {
         out.push(q);
     }
     out
+}
+
+/// A straight run whose end goes from `from` to `to` would point the other way.
+fn turns_back(ends: &RunEnds, from: V3, to: V3, dom: Domain) -> bool {
+    ends.at(from, dom).any(|e| {
+        !is_held(e.run)
+            && e.far.is_some_and(|far| (far - to).dot((far - e.at).normalized()) <= TOL)
+    })
 }
 
 /// Path `p` (moved end first) with its first point sent to `nw`. The leg next to the end keeps
@@ -199,7 +301,7 @@ impl Model {
 
     /// Connector places come from derived tables. While an Apply holds those back they are
     /// stale, so a moved device would look unmoved: they are recomputed here, the hold goes on.
-    fn place_ports(&mut self, comps: &[i64]) -> Result<(), Error> {
+    pub(super) fn place_ports(&mut self, comps: &[i64]) -> Result<(), Error> {
         if !self.regen.held || !self.any_ports(comps)? {
             return Ok(());
         }
@@ -208,9 +310,11 @@ impl Model {
         settled
     }
 
-    fn any_ports(&self, comps: &[i64]) -> Result<bool, Error> {
+    pub(super) fn any_ports(&self, comps: &[i64]) -> Result<bool, Error> {
         let mut st = self.db.prepare(
-            "SELECT 1 FROM comp c JOIN comp_type t ON t.id=c.ctype              JOIN comp_family f ON f.id=t.family              WHERE c.id=?1 AND instr(f.def, 'connector') > 0",
+            "SELECT 1 FROM comp c JOIN comp_type t ON t.id=c.ctype \
+             JOIN comp_family f ON f.id=t.family \
+             WHERE c.id=?1 AND instr(f.def, 'connector') > 0",
         )?;
         for c in comps {
             if st.exists([c])? {
@@ -269,13 +373,14 @@ impl Model {
             .collect()
     }
 
-    fn follow_begin(&self, systems: &[i64]) -> Vec<(i64, MepIssue)> {
+    pub(super) fn follow_begin(&self, systems: &[i64]) -> Vec<(i64, MepIssue)> {
         FOLLOWED.with(|f| f.set(false));
+        WARNED.with(|w| w.borrow_mut().clear());
         self.follow_snapshot(systems)
     }
 
     /// After a follow: findings that were not there before wait for `take_follow_problems`.
-    fn follow_end(&self, systems: &[i64], pre: Vec<(i64, MepIssue)>, ok: bool) {
+    pub(super) fn follow_end(&self, systems: &[i64], pre: Vec<(i64, MepIssue)>, ok: bool) {
         if !ok || !FOLLOWED.with(|f| f.replace(false)) {
             return;
         }
@@ -283,8 +388,14 @@ impl Model {
             .follow_snapshot(systems)
             .into_iter()
             .filter(|(s, i)| !pre.iter().any(|(ps, pi)| sig(*ps, pi) == sig(*s, i)))
+            .chain(WARNED.with(|w| std::mem::take(&mut *w.borrow_mut())))
             .collect();
-        PROBLEMS.with(|p| *p.borrow_mut() = new);
+        // one operation may follow several units before the findings are taken
+        PROBLEMS.with(|p| {
+            let mut p = p.borrow_mut();
+            let mut seen: HashSet<Sig> = p.iter().map(|(s, i)| sig(*s, i)).collect();
+            p.extend(new.into_iter().filter(|(s, i)| seen.insert(sig(*s, i))));
+        });
     }
 
     /// An end that stays put is held by a connector or by another run of the network.
@@ -350,8 +461,12 @@ impl Model {
         }
         let mut ports: Option<Vec<WorldPort>> = None;
         let mut kinds: Option<Vec<(i64, SystemKind)>> = None;
-        for id in self.mep_runs(None)? {
-            if skip.contains(&id) || HELD.with(|h| h.borrow().contains(&id)) {
+        let mut by_x: Vec<usize> = (0..moves.len()).collect();
+        by_x.sort_by(|&a, &b| moves[a].0.x.total_cmp(&moves[b].0.x));
+        let ids = self.mep_runs(None)?;
+        for (done, &id) in ids.iter().enumerate() {
+            step(done, ids.len())?;
+            if skip.contains(&id) || is_held(id) {
                 continue;
             }
             let mut s = read_run(&self.db, id)?;
@@ -362,16 +477,19 @@ impl Model {
             }
             // (is the start, where it goes)
             let mut hits: Vec<(bool, V3)> = vec![];
-            for (o, nw, dom) in moves {
-                if !same_net(s.section.domain, *dom) {
-                    continue;
-                }
-                for start in [true, false] {
-                    let e = if start { orig[0] } else { orig[n - 1] };
-                    if (e - *o).len() >= PORT_TOL || hits.iter().any(|h| h.0 == start) {
-                        continue;
-                    }
-                    hits.push((start, *nw));
+            let mut hold = None;
+            for start in [true, false] {
+                let e = if start { orig[0] } else { orig[n - 1] };
+                let from = by_x.partition_point(|&k| moves[k].0.x < e.x - PORT_TOL);
+                let first = by_x[from..]
+                    .iter()
+                    .copied()
+                    .take_while(|&k| moves[k].0.x <= e.x + PORT_TOL)
+                    .filter(|&k| same_net(s.section.domain, moves[k].2) && (e - moves[k].0).len() < PORT_TOL)
+                    .min();
+                if let Some(k) = first {
+                    hits.push((start, moves[k].1));
+                    hold = moves[k].3;
                 }
             }
             if hits.is_empty() {
@@ -386,6 +504,14 @@ impl Model {
                 np = move_end(&np, to, !(both && n < 4))?;
                 if !start {
                     np.reverse();
+                }
+            }
+            // a straight run with one end moved past the other may lie back through its own device;
+            // past a main or a branch point alone it only points the other way
+            if n == 2 && !both && (np[1] - np[0]).dot((orig[1] - orig[0]).normalized()) <= TOL {
+                let (from, far) = if hits[0].0 { (np[0], np[1]) } else { (np[1], np[0]) };
+                if hold.is_some_and(|h| h.refuses(from, far)) {
+                    return Err(blocked("mep.err.follow_blocked"));
                 }
             }
             if s.slope != 0.0 {
@@ -455,9 +581,13 @@ impl Model {
             return Ok(());
         }
         FOLLOWED.with(|f| f.set(true));
-        for p in plan {
-            self.update_mep_run(p.id, &p.spec)
-                .map_err(|_| blocked("mep.err.follow_blocked"))?;
+        let total = plan.len();
+        for (done, p) in plan.into_iter().enumerate() {
+            step(done, total)?;
+            self.update_mep_run(p.id, &p.spec).map_err(|e| match e {
+                Error::Cancelled => e,
+                _ => blocked("mep.err.follow_blocked"),
+            })?;
         }
         Ok(())
     }
@@ -473,40 +603,268 @@ impl Model {
             .collect())
     }
 
-    /// Connectors of `before` that moved drag the runs that touched them.
-    fn follow_ports(&mut self, before: &[WorldPort]) -> Result<(), Error> {
-        let mut mv: Vec<Move> = vec![];
-        for b in before {
-            let Ok(a) = self.world_port(b.comp, &b.name) else {
-                // the connector is gone (type change): a run that sat on it would be torn off
-                if !self.touched_systems(&[at(b.at)], &[], None).is_empty() {
-                    return Err(blocked("mep.err.follow_port_lost"));
-                }
-                continue;
-            };
-            if (at(a.at) - at(b.at)).len() > TOL {
-                mv.push((at(b.at), at(a.at), b.domain));
+    /// Those of `ports` a run end or a cable piece sits on, or that a system is linked to.
+    fn joined_ports(&self, ports: Vec<WorldPort>) -> Result<Vec<WorldPort>, Error> {
+        let mut ends: Vec<V3> = self.cable_points()?;
+        for id in self.mep_runs(None)? {
+            let Ok(r) = read_run(&self.db, id) else { continue };
+            let p = r.pts();
+            if p.len() >= 2 {
+                ends.extend([p[0], p[p.len() - 1]]);
             }
         }
-        self.follow_moves(&mv, &[])
+        ends.sort_by(|a, b| a.x.total_cmp(&b.x));
+        let linked: HashSet<(i64, String)> =
+            self.mep_port_links(None)?.into_iter().map(|l| (l.comp, l.connector)).collect();
+        let sat_on = |p: V3| {
+            let from = ends.partition_point(|e| e.x < p.x - PORT_TOL);
+            ends[from..].iter().take_while(|e| e.x <= p.x + PORT_TOL).any(|e| (*e - p).len() < PORT_TOL)
+        };
+        Ok(ports
+            .into_iter()
+            .filter(|p| sat_on(at(p.at)) || linked.contains(&(p.comp, p.name.clone())))
+            .collect())
+    }
+
+    fn cable_points(&self) -> Result<Vec<V3>, Error> {
+        let mut st = self.db.prepare("SELECT points FROM elec_cable")?;
+        let rows: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(rows.iter().filter_map(|t| parse_points(t)).flatten().map(at).collect())
+    }
+
+    /// The connector that took the place of `b`, whose name its device no longer has: one of the
+    /// same network that was not there before, the nearest that looks the same way.
+    fn renamed_port(
+        &self,
+        b: &WorldPort,
+        names: &HashSet<(i64, String)>,
+        taken: &[(i64, String)],
+    ) -> Option<WorldPort> {
+        let mut new: Vec<WorldPort> = self
+            .component_ports(Some(b.comp))
+            .ok()?
+            .into_iter()
+            .filter(|p| {
+                let key = (p.comp, p.name.clone());
+                !names.contains(&key)
+                    && !taken.contains(&key)
+                    && same_net(p.domain, b.domain)
+                    && (p.system == b.system || p.system.is_none() || b.system.is_none())
+            })
+            .collect();
+        if new.len() > 1 {
+            let d = at(b.dir).normalized();
+            new.retain(|p| at(p.dir).normalized().dot(d) > 0.7);
+        }
+        let far = |p: &WorldPort| (at(p.at) - at(b.at)).len();
+        new.into_iter().min_by(|x, y| far(x).total_cmp(&far(y)))
+    }
+
+    /// The link of a connector goes to the connector `name` that replaced it.
+    fn relink(&mut self, b: &WorldPort, name: &str) -> Result<(), Error> {
+        let Some(row) = port_row(&self.db, b.comp, &b.name)? else { return Ok(()) };
+        if port_row(&self.db, b.comp, name)?.is_some() {
+            return Ok(());
+        }
+        self.op("mep_port_link", |db| {
+            let inv = Inv::default().restore(db, "mep_port", "id", row.id)?;
+            db.execute("UPDATE mep_port SET connector=?1 WHERE id=?2", rusqlite::params![name, row.id])?;
+            Ok(((), b.comp, inv))
+        })
+    }
+
+    /// A unit hung in a run whose new type or size has its axis elsewhere shifts back onto the
+    /// run. One that stands on its storey or has a host keeps its place, and the runs come to it.
+    fn reseat(&mut self, all: &[WorldPort], was: &[(i64, Placement)]) -> Result<(), Error> {
+        for (c, old) in was {
+            let mut s = self.component(*c)?;
+            if s.host != CompHost::None
+                || s.at.2.abs() <= TOL
+                || !same_place(old, &self.component_quantities(*c)?.placement)
+            {
+                continue;
+            }
+            let before: Vec<WorldPort> = all.iter().filter(|p| p.comp == *c).cloned().collect();
+            let now = self.component_ports(Some(*c))?;
+            let find = |n: &str| now.iter().find(|p| p.name == n);
+            let shift = inline_pairs(&before).into_iter().find_map(|(a, b)| {
+                let (na, nb) = (find(&a.name)?, find(&b.name)?);
+                let u = (at(b.at) - at(a.at)).normalized();
+                let line = at(nb.at) - at(na.at);
+                if line.len() <= TOL || line.normalized().dot(u) < 0.999 {
+                    return None;
+                }
+                let d = at(a.at) - at(na.at);
+                Some(d - u * d.dot(u))
+            });
+            let Some(d) = shift.filter(|d| d.len() > TOL) else { continue };
+            s.at = (s.at.0 + d.x, s.at.1 + d.y, s.at.2 + d.z);
+            self.update_component(*c, &s)?;
+            self.place_ports(&[*c])?;
+        }
+        Ok(())
+    }
+
+    /// Connectors of `before` that moved drag the runs that touched them; one whose size changed
+    /// gives the run a fitting to the new size. `was` is where the devices stood.
+    fn follow_ports(&mut self, before: &[WorldPort], was: &[(i64, Placement)]) -> Result<(), Error> {
+        let names: HashSet<(i64, String)> = before.iter().map(|b| (b.comp, b.name.clone())).collect();
+        let mut taken: Vec<(i64, String)> = vec![];
+        let mut mv: Vec<Move> = vec![];
+        let mut sized: Vec<(WorldPort, WorldPort)> = vec![];
+        let mut pairs: Vec<(WorldPort, WorldPort)> = vec![];
+        let mut ends: Option<RunEnds> = None;
+        for (done, b) in before.iter().enumerate() {
+            step(done, before.len())?;
+            let a = match self.world_port(b.comp, &b.name) {
+                Ok(a) => a,
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(_) => match self.renamed_port(b, &names, &taken) {
+                    Some(a) => {
+                        self.relink(b, &a.name)?;
+                        taken.push((a.comp, a.name.clone()));
+                        a
+                    }
+                    None => {
+                        // the connector is gone: what sat on it would be torn off
+                        let cable = matches!(b.domain, Domain::Conduit | Domain::CableTray)
+                            && self.cable_points()?.iter().any(|p| (*p - at(b.at)).len() < PORT_TOL);
+                        if ends.is_none() {
+                            ends = Some(self.run_ends()?);
+                        }
+                        if cable || ends.iter().any(|e| e.any_at(at(b.at))) {
+                            return Err(blocked("mep.err.follow_port_lost"));
+                        }
+                        followed();
+                        continue;
+                    }
+                },
+            };
+            pairs.push((b.clone(), a));
+        }
+        if pairs.iter().any(|(b, a)| (at(a.at) - at(b.at)).len() > TOL) {
+            let links = self
+                .mep_port_links(None)?
+                .into_iter()
+                .map(|l| ((l.comp, l.connector), l.system))
+                .collect();
+            unflip(&mut pairs, &links);
+        }
+        let ends = match ends {
+            Some(e) => e,
+            None => self.run_ends()?,
+        };
+        let inline = inline_names(before);
+        for (b, a) in pairs {
+            let b = &b;
+            if (at(a.at) - at(b.at)).len() > TOL {
+                // `was` is in component order
+                let stands = was.binary_search_by_key(&b.comp, |w| w.0).ok().map(|k| &was[k]);
+                let same = match stands {
+                    Some(w) => same_place(&w.1, &self.component_quantities(b.comp)?.placement),
+                    None => false,
+                };
+                if same && turns_back(&ends, at(b.at), at(a.at), b.domain) {
+                    return Err(blocked("mep.err.follow_blocked"));
+                }
+                let hold = Hold { dir: at(a.dir), inline: inline.contains(&(a.comp, a.name.clone())) };
+                mv.push((at(b.at), at(a.at), b.domain, Some(hold)));
+            }
+            let height = |p: &WorldPort| p.height.unwrap_or(-1.0);
+            if (a.size - b.size).abs() > 1e-4 || (height(&a) - height(b)).abs() > 1e-4 {
+                sized.push((b.clone(), a));
+            }
+        }
+        // read before the move: afterwards another connector may lie where this one was
+        let mut unfit: Vec<(i64, WorldPort)> = vec![];
+        for (b, a) in sized {
+            for id in ends.ids(at(b.at), b.domain) {
+                if !is_held(id) && fits(&read_run(&self.db, id)?, &b) {
+                    unfit.push((id, a.clone()));
+                }
+            }
+        }
+        self.follow_moves(&mv, &[])?;
+        for (id, a) in unfit {
+            followed();
+            self.fit_end(id, &a)?;
+        }
+        Ok(())
+    }
+
+    /// Runs `f`, an edit that may move, resize or drop connectors of `comps`: what is connected
+    /// to them follows. One undo step of kind `kind` when more than `f` is written.
+    pub(crate) fn keep_joined<T>(
+        &mut self,
+        kind: &str,
+        comps: &[i64],
+        f: impl FnOnce(&mut Model) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let mut comps = comps.to_vec();
+        comps.sort_unstable();
+        comps.dedup();
+        self.place_ports(&comps)?;
+        if comps.len() > 8 {
+            // read all connectors once instead of device by device
+            let _ = self.ports_now();
+        }
+        let all = self.ports_before(&comps);
+        if all.is_empty() {
+            return f(self);
+        }
+        let before = self.joined_ports(all)?;
+        if before.is_empty() {
+            return self.mep_group(kind, f);
+        }
+        let mut was: Vec<(i64, Placement)> = vec![];
+        for p in &before {
+            if was.last().is_none_or(|w| w.0 != p.comp) {
+                was.push((p.comp, self.component_quantities(p.comp)?.placement));
+            }
+        }
+        let ids: Vec<i64> = was.iter().map(|w| w.0).collect();
+        let mut sys = self.port_systems(&before);
+        for l in self.mep_port_links(None)? {
+            if let Some(s) = l.system.filter(|s| ids.contains(&l.comp) && !sys.contains(s)) {
+                sys.push(s);
+            }
+        }
+        let pre = self.follow_begin(&sys);
+        let r = self.mep_group(kind, |m| {
+            let r = f(m)?;
+            m.place_ports(&ids)?;
+            if ids.len() > 8 {
+                let _ = m.ports_now();
+            }
+            m.reseat(&before, &was)?;
+            m.follow_ports(&before, &was)?;
+            Ok(r)
+        });
+        self.follow_end(&sys, pre, r.is_ok());
+        r
+    }
+
+    /// Instances whose connectors family `fid` can change: its own and those that nest others.
+    pub(crate) fn family_comps(&self, fid: i64) -> Result<Vec<i64>, Error> {
+        let mut st = self.db.prepare(
+            "SELECT c.id FROM comp c JOIN comp_type t ON t.id=c.ctype \
+             JOIN comp_family f ON f.id=t.family \
+             WHERE (f.id=?1 OR instr(f.def, 'begin') > 0) AND instr(f.def, 'connector') > 0 \
+             ORDER BY c.id",
+        )?;
+        let r = st.query_map([fid], |r| r.get(0))?;
+        Ok(r.collect::<Result<_, _>>()?)
+    }
+
+    pub(crate) fn type_comps(&self, ctype: i64) -> Result<Vec<i64>, Error> {
+        let mut st = self.db.prepare("SELECT id FROM comp WHERE ctype=?1 ORDER BY id")?;
+        let r = st.query_map([ctype], |r| r.get(0))?;
+        Ok(r.collect::<Result<_, _>>()?)
     }
 
     /// Edits a device; runs connected to its connectors follow. One undo step.
     pub fn mep_update_device(&mut self, id: i64, s: &CompSpec) -> Result<(), Error> {
-        self.place_ports(&[id])?;
-        let before = self.ports_before(&[id]);
-        if before.is_empty() {
-            return self.update_component(id, s);
-        }
-        let sys = self.port_systems(&before);
-        let pre = self.follow_begin(&sys);
-        let r = self.mep_group("comp_edit", |m| {
-            m.update_component(id, s)?;
-            m.place_ports(&[id])?;
-            m.follow_ports(&before)
-        });
-        self.follow_end(&sys, pre, r.is_ok());
-        r
+        self.keep_joined("comp_edit", &[id], |m| m.update_component(id, s))
     }
 
     /// Runs `f` (a move, turn or mirror of `ts`); devices among `ts`, or hosted on walls in
@@ -551,21 +909,7 @@ impl Model {
                 return r;
             }
         }
-        self.place_ports(&comps)?;
-        let before = self.ports_before(&comps);
-        if before.is_empty() {
-            return f(self);
-        }
-        let sys = self.port_systems(&before);
-        let pre = self.follow_begin(&sys);
-        let r = self.mep_group(kind, |m| {
-            let r = f(m)?;
-            m.place_ports(&comps)?;
-            m.follow_ports(&before)?;
-            Ok(r)
-        });
-        self.follow_end(&sys, pre, r.is_ok());
-        r
+        self.keep_joined(kind, &comps, f)
     }
 
     /// Where the ends of the runs on run `id` go when the run takes the path of `new`; refuses
@@ -608,7 +952,7 @@ impl Model {
                 let t = ((e - old[k]).dot(d) / d.dot(d)).clamp(0.0, 1.0);
                 let to = new[k] + (new[k + 1] - new[k]) * t;
                 if (to - e).len() > TOL {
-                    mv.push((e, to, o.section.domain));
+                    mv.push((e, to, o.section.domain, None));
                 }
             }
         }
@@ -661,14 +1005,34 @@ impl Model {
         let dr = new.rotation - old.rotation;
         let (sn, cs) = dr.sin_cos();
         let shift = v3(new.at.0 - old.at.0, new.at.1 - old.at.1, new.at.2 - old.at.2);
-        let mut mv: Vec<Move> = vec![];
-        for b in self.ports_before(&[id]) {
-            let r = at(b.at) - at(o);
-            let to = at(o) + v3(cs * r.x - sn * r.y, sn * r.x + cs * r.y, r.z) + shift;
-            if (to - at(b.at)).len() > TOL {
-                mv.push((at(b.at), to, b.domain));
-            }
-        }
+        let mut pairs: Vec<(WorldPort, WorldPort)> = self
+            .ports_before(&[id])
+            .into_iter()
+            .map(|b| {
+                let r = at(b.at) - at(o);
+                let to = at(o) + v3(cs * r.x - sn * r.y, sn * r.x + cs * r.y, r.z) + shift;
+                let d = at(b.dir);
+                let dir = v3(cs * d.x - sn * d.y, sn * d.x + cs * d.y, d.z);
+                let a = WorldPort { at: p3(to), dir: p3(dir), ..b.clone() };
+                (b, a)
+            })
+            .collect();
+        let links = self
+            .mep_port_links(None)?
+            .into_iter()
+            .map(|l| ((l.comp, l.connector), l.system))
+            .collect();
+        unflip(&mut pairs, &links);
+        let before: Vec<WorldPort> = pairs.iter().map(|p| p.0.clone()).collect();
+        let inline = inline_names(&before);
+        let mv: Vec<Move> = pairs
+            .iter()
+            .filter(|(b, a)| (at(a.at) - at(b.at)).len() > TOL)
+            .map(|(b, a)| {
+                let hold = Hold { dir: at(a.dir), inline: inline.contains(&(a.comp, a.name.clone())) };
+                (at(b.at), at(a.at), b.domain, Some(hold))
+            })
+            .collect();
         self.ghosts(&mv, &[])
     }
 }

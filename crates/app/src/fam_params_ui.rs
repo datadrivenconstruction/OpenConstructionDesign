@@ -120,7 +120,7 @@ pub fn commit_param(m: &mut Model, inst: i64, fid: i64, name: &str, text: &str) 
     if p.instance {
         let mut s = m.component(inst)?;
         put(&mut s.values);
-        m.update_component(inst, &s)
+        m.mep_update_device(inst, &s)
     } else {
         let t = m.component(inst)?.ctype;
         let mut vals = m.comp_type_values(t)?;

@@ -24,3 +24,5 @@ Ein System fasst Ausstattung und Trassen eines Zwecks zusammen (Lüftung, Heizun
 - Die Auto-Trassierung umgeht Hindernisse, die endgültige Geometrie sollte aber geprüft werden.
 - Systeme lassen sich in Listen und Sichtbarkeitsfiltern verwenden.
 - Unterbrochene Systeme erscheinen in der Warnungsliste ([[topic:warnings]]).
+- Ein Gerät mit zwei Anschlüssen auf einer Achse trennt die Leitung, auf die es gesetzt wird, und sitzt in ihr. Ein Gerät auf Füßen nimmt in der Draufsicht nur eine Leitung bis 0,5 m um seine Anschlusshöhe. Pumpe, Ventilator und Rückschlagventil folgen der Fließrichtung, wenn eine Quelle sie vorgibt; sonst bitte prüfen.
+- Beim Verschieben, Drehen oder Ersetzen eines Geräts oder Formstücks gehen die angeschlossenen Leitungen mit. Dabei wird nicht auf Kollisionen geprüft, und Kopien werden nicht angeschlossen: Kollisionsprüfung starten und Kopien selbst verbinden.
