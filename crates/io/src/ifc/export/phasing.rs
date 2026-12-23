@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Renovation status on the way out.
+//! Renovation status and the names a file gave its elements, on the way out.
 //!
 //! Status is the `PEnum_ElementStatus` value of the class's common set; the phase names go to
 //! `DDC_Phasing` when the status alone does not give them back. A project in which every element
@@ -132,5 +132,82 @@ pub(super) fn write(c: &mut Ctx, marks: &BTreeMap<(String, i64), Mark>) {
         let gk = format!("phase-{k}");
         let set = c.rooted("IFCPROPERTYSET", &gk, *id, PHASE_SET, &[list(&ids)]);
         c.rel("IFCRELDEFINESBYPROPERTIES", &format!("{gk}-rel"), *id, &[list(&[ent]), r(set)]);
+    }
+}
+
+/// The attributes an imported element came with.
+#[derive(Default)]
+pub(super) struct Attrs {
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub object_type: Option<String>,
+    pub tag: Option<String>,
+}
+
+pub(super) fn attrs(model: &Model) -> Result<HashMap<(String, i64), Attrs>, String> {
+    let mut st = model
+        .sql()
+        .prepare(
+            "SELECT kind, ref, key, value FROM prop \
+             WHERE key IN ('IFC.Name','IFC.Description','IFC.ObjectType','IFC.Tag')",
+        )
+        .or_else(super::db)?;
+    let rows = st
+        .query_map([], |x| {
+            Ok((x.get::<_, String>(0)?, x.get::<_, i64>(1)?, x.get::<_, String>(2)?, x.get::<_, String>(3)?))
+        })
+        .or_else(super::db)?;
+    let mut out: HashMap<(String, i64), Attrs> = HashMap::new();
+    for row in rows {
+        let (k, id, key, v) = row.or_else(super::db)?;
+        let a = out.entry((k, id)).or_default();
+        match key.as_str() {
+            "IFC.Name" => a.name = Some(v),
+            "IFC.Description" => a.description = Some(v),
+            "IFC.ObjectType" => a.object_type = Some(v),
+            _ => a.tag = Some(v),
+        }
+    }
+    Ok(out)
+}
+
+/// Puts the imported Name, Description, ObjectType and Tag over what the builder wrote.
+/// `a` are all attributes of the entity `name` of the element (`kind`, `id`).
+pub(super) fn restore_attrs(c: &Ctx, name: &str, kind: &str, id: i64, a: &mut [String]) {
+    if c.attrs.is_empty() || name.starts_with("IFCREL") || matches!(name, "IFCPROPERTYSET" | "IFCELEMENTQUANTITY") {
+        return;
+    }
+    let spatial = matches!(name, "IFCSPACE" | "IFCSITE" | "IFCBUILDING" | "IFCBUILDINGSTOREY" | "IFCPROJECT");
+    let row = match kind {
+        "door" | "window" => "opening",
+        // the void of a door or window: the data is the filling's
+        "opening" if a[2].ends_with("(door)'") || a[2].ends_with("(window)'") => return,
+        k => match super::guids::ext_kind(k) {
+            Some(k) => row_kind(k),
+            None => return,
+        },
+    };
+    let filled = (row == "comp").then(|| c.fill_of.get(&id)).flatten();
+    let Some(src) = c
+        .attrs
+        .get(&(row.to_string(), id))
+        .or_else(|| filled.and_then(|o| c.attrs.get(&("opening".to_string(), *o))))
+    else {
+        return;
+    };
+    // a room's number is its Name: the editor's value wins while there is one
+    if let Some(n) = src.name.as_ref().filter(|_| !(name == "IFCSPACE" && a[2] != "''")) {
+        a[2] = text(n);
+    }
+    if let Some(d) = &src.description {
+        a[3] = text(d);
+    }
+    if let (Some(o), Some(slot)) = (&src.object_type, a.get_mut(4)) {
+        *slot = text(o);
+    }
+    if let (Some(t), Some(slot), false) = (&src.tag, a.get_mut(7), spatial) {
+        if PHASED.iter().any(|p| *p == row) && slot == NONE {
+            *slot = text(t);
+        }
     }
 }

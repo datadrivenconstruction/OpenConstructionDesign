@@ -114,6 +114,52 @@ fn a_printed_plan_draws_demolished_walls_dashed() {
     assert!(filled(w[1]) && !dashed(w[1]), "the kept wall");
 }
 
+/// The line of the first `class` entity with its attributes `set` replaced, by position.
+fn with_attrs(text: &str, class: &str, set: &[(usize, &str)]) -> String {
+    let head = format!("={class}(");
+    let line = text.lines().find(|l| l.contains(&head)).expect("entity");
+    let (id, rest) = line.split_once('(').unwrap();
+    let mut args: Vec<String> = vec![String::new()];
+    let (mut depth, mut quoted) = (0, false);
+    for c in rest.trim_end_matches(");").chars() {
+        match c {
+            '\'' => quoted = !quoted,
+            '(' if !quoted => depth += 1,
+            ')' if !quoted => depth -= 1,
+            ',' if !quoted && depth == 0 => {
+                args.push(String::new());
+                continue;
+            }
+            _ => {}
+        }
+        args.last_mut().unwrap().push(c);
+    }
+    for (i, v) in set {
+        args[*i] = (*v).to_string();
+    }
+    text.replace(line, &format!("{id}({});", args.join(",")))
+}
+
+#[test]
+fn names_of_the_file_go_out_again() {
+    let (mut m, level, _) = walls();
+    for (a, b) in [((0.0, 0.0), (0.0, 3.0)), ((5.0, 0.0), (5.0, 3.0))] {
+        let t = m.sql().query_row("SELECT min(id) FROM wall_type", [], |r| r.get(0)).unwrap();
+        m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None }).unwrap();
+    }
+    let room = RoomSpec { level, name: "Kitchen".into(), number: "12".into(), point: (2.5, 1.5), height: 2.7 };
+    m.add_room(&room).unwrap();
+    let text = foreign(&export(&m));
+    let text = with_attrs(&text, "IFCWALL", &[(2, "'North wall'"), (3, "'load bearing'"), (4, "'Kind A'"), (7, "'T-7'")]);
+    let text = with_attrs(&text, "IFCSPACE", &[(3, "'for cooking'"), (4, "'Wet room'")]);
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, text.as_bytes()).unwrap();
+    let out = export(&back);
+    for want in ["'North wall','load bearing','Kind A'", "'T-7'", "'for cooking','Wet room'"] {
+        assert!(out.contains(want), "{want} is lost");
+    }
+}
+
 fn extrusion(n: u32, profile: &str, depth: f64, placed: &str) -> String {
     let (p, s, r, d) = (n, n + 1, n + 2, n + 3);
     format!(

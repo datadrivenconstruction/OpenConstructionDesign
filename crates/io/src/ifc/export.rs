@@ -129,6 +129,8 @@ struct Ctx {
     class_of: HashMap<u32, String>,
     /// Source class → elements written as a proxy instead.
     proxied: BTreeMap<String, usize>,
+    /// Attributes the imported elements came with, by (table, row).
+    attrs: HashMap<(String, i64), phasing::Attrs>,
 }
 
 impl Ctx {
@@ -173,6 +175,7 @@ impl Ctx {
         };
         let mut a = vec![g, NONE.into(), text(label), NONE.into()];
         a.extend_from_slice(rest);
+        phasing::restore_attrs(self, name, kind, id, &mut a);
         let ent = self.s.add(name, &a);
         if name == "IFCELEMENTQUANTITY" {
             self.qto_name.insert(ent, label.to_string());
@@ -477,6 +480,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         fill_of: BTreeMap::new(),
         class_of: HashMap::new(),
         proxied: BTreeMap::new(),
+        attrs: phasing::attrs(model)?,
     };
 
     // --- context, units, project
