@@ -1,0 +1,7 @@
+family Tapered Arm
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+extrude Foot circle(0, 0, 120mm) z(0, 30mm) mat("Oak")
+sweep Arm rrect(-30mm, -45mm, 30mm, 45mm, 10mm) path(0,0,30mm, 0,0,400mm, 300mm,0,700mm, 700mm,0,700mm) bulge(0, 0.41421356, 0) up(0, 1, 0) scale(0.45) mat("Steel")

@@ -1,0 +1,38 @@
+# rounded and chamfered edges: sharp on the left, edges(..) on the right
+size 1100x700
+look-demo Edge Table medium
+run view.3d
+wait 2
+frames 20
+shot edge_table_medium.png
+reset
+look-demo Edge Table fine
+run view.3d
+wait 2
+frames 20
+shot edge_table_fine.png
+reset
+look-demo Edge Column medium
+run view.3d
+wait 2
+frames 20
+shot edge_column_medium.png
+reset
+look-demo Edge Column fine
+run view.3d
+wait 2
+frames 20
+shot edge_column_fine.png
+reset
+look-demo Edge Handle medium
+run view.3d
+wait 2
+frames 20
+shot edge_handle_medium.png
+reset
+look-demo Edge Handle fine
+run view.3d
+wait 2
+frames 20
+shot edge_handle_fine.png
+reset

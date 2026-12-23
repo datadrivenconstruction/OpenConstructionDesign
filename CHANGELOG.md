@@ -44,6 +44,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Files saved by 2.1.1 carry a new, faster content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
 
 ## 2.0.9 (2026-12-21)
+### Families
+- Volumes and tessellation of bent `round` sweeps are now computed on the exact path, so figures can differ slightly from 2.1.0.
+
+## 2.1.0 (2026-12-22)
 
 ### Site and surroundings
 - The Site window offers 619 coordinate systems, found by name, code or zone, with the national shift and height grids of many countries. A grid is downloaded once when it is needed, and its source is credited in the window and in exports.

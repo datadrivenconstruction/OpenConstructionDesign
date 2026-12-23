@@ -1,0 +1,6 @@
+family Skin Horn
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+loft Horn circle(0,0,180mm) circle(0,0,120mm) circle(0,0,70mm) circle(0,0,40mm) path(0,0,0, 0,0,500mm, 250mm,0,950mm, 700mm,0,1150mm) follow mat("Brass")
