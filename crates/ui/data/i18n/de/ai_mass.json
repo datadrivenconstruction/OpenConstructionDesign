@@ -1,5 +1,10 @@
 {
  "ai.reimport.delete_title": "{file}: Elemente löschen, die nicht mehr in der Datei sind ({n}); hier geändert und behalten: {edited}",
  "ai.issue.mass_delete": "{0} von {1} Elementen würden gelöscht. Das muss die Person bestätigen",
- "ai.issue.wipe": "Der Plan würde alle {1} Elemente des Modells löschen ({0} gelöscht). Er wird nie in einem Schritt angewendet"
+ "ai.issue.wipe": "Der Plan würde alle {1} Elemente des Modells löschen ({0} gelöscht). Er wird nie in einem Schritt angewendet",
+ "ai.issue.torn_blocked": "Strang {0} ({1}) bleibt unverbunden an seinem Platz: Er kann {2} nicht folgen",
+ "ai.issue.torn_cable": "Ein Kabel auf {0} bleibt unverbunden: Den Anschluss von {1} gibt es nicht mehr",
+ "ai.issue.torn_gone": "Strang {0} ({1}) bleibt unverbunden an seinem Platz: Den Anschluss von {2} gibt es nicht mehr",
+ "ai.issue.torn_many": "{0} von {1} Strängen blieben unverbunden. Das muss die Person bestätigen",
+ "ai.issue.torn_more": "{0} weitere Stränge bleiben unverbunden"
 }

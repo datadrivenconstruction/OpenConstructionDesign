@@ -1096,10 +1096,12 @@ impl Core {
             skips: vec![],
         };
         let span = ddc_model::perf::span("draft.compile");
-        let (compiled, compile_reads) = super::readset::record(|| plan::compile_one(&mut cx, &op));
+        let ((compiled, compile_reads), torn) =
+            ddc_model::with_deferred_follow(|| super::readset::record(|| plan::compile_one(&mut cx, &op)));
         drop(span);
         let declared = std::mem::take(&mut cx.declared);
         let skips = std::mem::take(&mut cx.skips);
+        self.plan.torn.extend(torn);
         let steps = match compiled {
             Ok(s) => s,
             Err(e) => {
@@ -1416,7 +1418,10 @@ impl Core {
         }
         let caps = validate::PlanCaps::read(&self.ed.model).under(&self.ed.model, self.reach);
         issues.extend(gate_issues_sized(&caps, self.target, &self.plan, tally.size));
-        let mass = validate::mass_issues_of(&self.ed.model, &tally, self.plan.allow_large);
+        let mut mass = validate::mass_issues_of(&self.ed.model, &tally, self.plan.allow_large);
+        let (torn, many) = super::rel_value::torn_issues(&self.ed.model, &self.plan.torn, self.plan.allow_large);
+        issues.extend(torn);
+        mass.extend(many);
         if self.target == catalog::Target::Main {
             issues.extend(mass.iter().cloned());
         }

@@ -472,7 +472,7 @@ pub fn allow_large_offer(
     allow_large: bool,
 ) -> bool {
     let all = || issues.iter().chain(main_issues);
-    let size = |i: &PlanIssue| matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large");
+    let size = |i: &PlanIssue| matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large" | "ai.issue.torn_many");
     let block = |i: &&PlanIssue| i.level == IssueLevel::Block;
     allow_large || (all().filter(block).any(size) && all().filter(block).all(size))
 }
