@@ -217,3 +217,72 @@ fn turned_bodies_survive_a_reopened_file_and_ifc() {
     drop((m, back));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+const POST: &str = "sweep({vec3(0,0,0), vec3(0,0,2)}, profile.rect(0.6, 0.2))";
+
+#[test]
+fn a_yawed_upright_sweep_turns_its_section() {
+    let flat = one(&format!("part('a', {POST}, 'stone')"));
+    let yaw = one(&format!("part('a', transform({POST}, rot_z(deg(90))), 'stone')"));
+    same_body(&yaw, &flat, |p| [-p[1], p[0], p[2]], "yawed post");
+    // yaw then tilt, in two calls and in one
+    let two = one(&format!("part('a', transform(transform({POST}, rot_z(deg(90))), rot_x(deg(90))), 'stone')"));
+    let once = one(&format!("part('a', transform({POST}, rot_x(deg(90)) * rot_z(deg(90))), 'stone')"));
+    same_body(&two, &yaw, rot_x90, "yaw then tilt");
+    same_body(&once, &yaw, rot_x90, "composed");
+}
+
+/// Stored bodies are read as they are: opening writes nothing and re-runs no script, and a sweep
+/// stored without a frame (as every earlier build stored it) keeps its section standing by "up".
+#[test]
+fn a_saved_project_does_not_change_on_opening() {
+    let dir = std::env::temp_dir().join(format!("ddc_script_saved_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("saved.ddc");
+    // a run sloping in the y-z plane: by "up" the 0.6 side lies level, along x
+    let src = "part('a', sweep({vec3(0,0,0), vec3(0,2,2)}, profile.rect(0.6, 0.2)), 'stone')";
+    let rows = |m: &Model| -> (i64, i64) {
+        let n = |t: &str| m.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap();
+        (n("op"), n("solid"))
+    };
+    let (want, was) = {
+        let mut m = Model::open(path.to_str().unwrap()).unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        apply(&mut m, l, src);
+        (solids(&m), rows(&m))
+    };
+    assert!((want[0].bbox[3] - want[0].bbox[0] - 0.6).abs() <= GRID, "{:?}", want[0].bbox);
+    for _ in 0..2 {
+        let m = Model::open(path.to_str().unwrap()).unwrap();
+        assert_eq!((solids(&m), rows(&m)), (want.clone(), was));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn turned_bodies_undo_and_export_to_step() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    apply(&mut m, l, &format!("part('a', transform({ARCH}, rot_x(deg(90))), 'stone')"));
+    let before = (solids(&m), m.mass_measures().unwrap().len());
+    apply(
+        &mut m,
+        l,
+        &format!("part('b', transform({LOFT}, rot_y(deg(40))), 'stone')\n{WALL}boolean('cut', w, {HOLE})"),
+    );
+    let (set, _) = ddc_io::meshx::MeshSet::from_model(&m).unwrap();
+    let file = std::env::temp_dir().join(format!("ddc_script_turned_{}.stp", std::process::id()));
+    let w = ddc_io::step::write::WriteOptions {
+        schema: Default::default(),
+        units: Default::default(),
+        stamp: String::new(),
+    };
+    let o = ddc_io::exact::build::Opts::default();
+    let rep = ddc_io::exact::model::write_step(&m, &set, true, "turned", &w, &o, &file).unwrap();
+    assert!(rep.exact + rep.faceted >= solids(&m).len(), "{rep:?}");
+    ddc_io::ifc::check_step_file(&file, None).unwrap();
+    let _ = std::fs::remove_file(&file);
+    m.undo().unwrap();
+    assert_eq!((solids(&m), m.mass_measures().unwrap().len()), before, "undo");
+}
