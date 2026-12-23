@@ -482,7 +482,6 @@ fn roof_edges(ed: &mut Editor) -> Result<(), String> {
     ed.reload().map_err(e)
 }
 
-/// Solids and voids: a cube with a prism void cut by its host, a wall with a void.
 /// Stones before and after their edges are worked: sharp, chamfered, rounded, one with an opening.
 fn edged_stones(ed: &mut Editor) -> Result<(), String> {
     let level = ed.level;
@@ -516,6 +515,7 @@ fn edged_stones(ed: &mut Editor) -> Result<(), String> {
     Ok(())
 }
 
+/// Solids and voids: a cube with a prism void cut by its host, a wall with a void.
 fn solids(ed: &mut Editor) -> Result<(), String> {
     let e = |e: ddc_model::Error| e.to_string();
     let level = ed.level;
