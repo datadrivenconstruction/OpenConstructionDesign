@@ -1467,6 +1467,34 @@ fn room_loads() -> Schema {
     ])
 }
 
+fn set_loads() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("action", desc("set: put or change the load on every element of target; delete: take loads off", enum_(&["set", "delete"]))),
+        ("kind", opt(desc("area: slabs; line: walls, beams, braces; point: beams, braces", enum_(&["area", "line", "point"])))),
+        ("value", opt(desc("Downward and above zero, in unit; the person's own, else give assumption", num()))),
+        ("unit", opt(enum_(&["kN/m2", "psf", "kN/m", "plf", "kN", "lbf"]))),
+        ("case", opt(desc("Load case name; delete: every case when left out", str_max(80)))),
+        ("category", opt(desc("Needed when the case is new", enum_(&[
+            "permanent", "imposed_residential", "imposed_office", "imposed_assembly", "imposed_storage",
+            "imposed_roof", "imposed_shopping", "imposed_traffic", "snow",
+        ])))),
+        ("from", opt(desc("line: metres from the start; with to; the whole length when both are left out", num()))),
+        ("to", opt(num())),
+        ("at", opt(desc("point: metres from the start", num()))),
+        ("assumption", opt(desc("Only for a value you assume yourself: what it rests on, truthfully", str_max(200)))),
+    ])
+}
+
+fn list_loads() -> Schema {
+    obj(vec![
+        ("elements", opt(desc("Refs such as floor:3 or wall:7; every element when left out", arr_max(str_(), 500)))),
+        ("case", opt(str_max(80))),
+    ])
+}
+
 fn place_footings() -> Schema {
     obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
 }
@@ -3328,6 +3356,7 @@ const LOAD_FAMILY_HELP: &str = "Plan: load a family. First family_find: known on
 static CATALOG: &[ToolSpec] = &[
     read("get_context", "Current view, level, units, selection, model totals and the generated projects with their specs.", no_args),
     read("list_levels", "All levels with ids and elevations.", no_args),
+    read("list_loads", "Stored gravity loads element by element: load case, value, who set it and the tonnes per case. Downwards only.", list_loads),
     read("list_materials", "Project materials: name, color, hatch, density, how many element rows use each and the look (library class) each shows in 3D; then the look library (class, colour, texture, roughness, metallic) and how many elements have no look. Use these exact names in layers and materials; an unknown name is flagged on the plan. A name with a class word (steel S355, glulam GL24h, concrete C30/37, asphalt) shows that class; give every element such a material, never leave it empty.", no_args),
     read("list_types", "Types, optionally of one category.", list_types).at_version(2),
     read("list_params", "Parameters, optionally of one category.", params_of),
@@ -3486,6 +3515,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(3),
     propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(3),
     propose("room_loads", "Plan: heating and cooling load of every room (or the listed ones) from walls, windows, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.", room_loads).plan_item(),
+    propose("set_loads", "Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. The program fills in no value: take it from the person, or state your own in assumption for them to confirm.", set_loads).plan_item().with_effect(Effect::Overwrites),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item().at_version(2),
     propose("place_foundation", "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.", place_foundation).plan_item(),
     propose("size_members", "Plan: a section for every column and beam from its span and load: floors and roofs are taken down to the beams, columns and walls under them, members of one type, level and span get one size of their own material. Members that pass stay. The reply names old and new sections, what governs and every assumption: repeat them, it is a preliminary sizing, not a code verification. All pass: no_effect.", size_members).plan_item().with_effect(Effect::Overwrites),
@@ -4315,6 +4345,7 @@ mod tests {
         "create_room",
         "place_footings",
         "room_loads",
+        "set_loads",
         "annotate_plans",
         "create_terrain",
         "edit_terrain",

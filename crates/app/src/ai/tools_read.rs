@@ -51,6 +51,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("model_summary", model_summary),
     ("get_context", get_context),
     ("list_levels", list_levels),
+    ("list_loads", list_loads),
     ("list_materials", list_materials),
     ("list_types", list_types),
     ("list_params", list_params),
@@ -241,6 +242,53 @@ fn list_levels(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             .collect();
     let mut o = out(c);
     o.list("levels", &items);
+    Ok(o.finish().into())
+}
+
+/// Stored gravity loads element by element, with who set each and the tonnes per load case.
+fn list_loads(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let wanted: Option<Vec<(String, i64)>> = a["elements"].as_array().map(|refs| {
+        refs.iter()
+            .filter_map(|r| {
+                let (cat, id) = r.as_str()?.split_once(':')?;
+                Some((table_of(cat).to_string(), id.parse().ok()?))
+            })
+            .collect()
+    });
+    let case = a["case"].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let rows = c.ed.model.load_rows(wanted.as_deref()).map_err(|e| e.to_string())?;
+    let mut per_case: Vec<(String, f64)> = vec![];
+    let mut items: Vec<J> = vec![];
+    for r in rows.iter().filter(|r| case.is_none_or(|c| r.case.eq_ignore_ascii_case(c))) {
+        match per_case.iter_mut().find(|c| c.0 == r.case) {
+            Some(c) => c.1 += r.force,
+            None => per_case.push((r.case.clone(), r.force)),
+        }
+        let cat = match r.table.as_str() {
+            "slab" => "floor",
+            "col" => "column",
+            other => other,
+        };
+        let unit = match r.kind.as_str() {
+            "area" => "kN/m2",
+            "line" => "kN/m",
+            _ => "kN",
+        };
+        let si = ["p", "q1", "f"].iter().find_map(|k| r.value[*k].as_f64()).unwrap_or(0.0);
+        let who = match r.src.as_str() {
+            "manual" => "person",
+            "ai:assumption" => "assumption confirmed",
+            other => other,
+        };
+        items.push(json!({"element": format!("{cat}:{}", r.element), "case": r.case, "category": r.category,
+            "kind": r.kind, "value": fmt::num(si / 1000.0), "unit": unit, "who": who, "why": r.why,
+            "tonnes": fmt::num(r.force / 9806.65)}));
+    }
+    let totals: Vec<J> =
+        per_case.iter().map(|c| json!({"case": c.0, "tonnes": fmt::num(c.1 / 9806.65)})).collect();
+    let mut o = out(c);
+    o.put("totals_downwards", &J::Array(totals));
+    o.list("loads", &items);
     Ok(o.finish().into())
 }
 

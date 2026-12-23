@@ -1,3 +1,5 @@
 {
- "ai.tool.self_check": "Verificando imagens do resultado"
+ "ai.tool.self_check": "Verificando imagens do resultado",
+ "ai.tool.set_loads": "Definindo cargas",
+ "ai.tool.list_loads": "Lendo cargas"
 }

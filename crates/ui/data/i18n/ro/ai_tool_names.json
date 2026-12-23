@@ -1,3 +1,5 @@
 {
- "ai.tool.self_check": "Verific imaginile rezultatului"
+ "ai.tool.self_check": "Verific imaginile rezultatului",
+ "ai.tool.set_loads": "Se setează încărcările",
+ "ai.tool.list_loads": "Se citesc încărcările"
 }

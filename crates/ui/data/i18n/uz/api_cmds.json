@@ -101,5 +101,6 @@
  "api.cmd.restore_version": "Saqlangan versiyani tiklashni so'rash",
  "api.cmd.plan_rooms": "Xonalar roʻyxatidan qavat rejalari, koʻrsatkichlari bilan",
  "api.cmd.layout_services": "Butun binoning muhandislik tizimlarini rejalash",
- "api.cmd.place_underlay": "Biriktirilgan rasm yoki skanerlangan PDF sahifani maʼlum masshtabda reja ostiga joylash"
+ "api.cmd.place_underlay": "Biriktirilgan rasm yoki skanerlangan PDF sahifani maʼlum masshtabda reja ostiga joylash",
+ "api.cmd.list_loads": "Elementlardagi yuklar roʻyxati"
 }

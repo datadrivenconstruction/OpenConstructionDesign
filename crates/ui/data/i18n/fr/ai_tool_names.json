@@ -1,3 +1,5 @@
 {
- "ai.tool.self_check": "Vérification des images du résultat"
+ "ai.tool.self_check": "Vérification des images du résultat",
+ "ai.tool.set_loads": "Définition des charges",
+ "ai.tool.list_loads": "Lecture des charges"
 }

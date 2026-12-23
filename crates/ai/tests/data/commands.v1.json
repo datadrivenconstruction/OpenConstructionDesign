@@ -142,6 +142,89 @@
     },
     {
       "destructive": false,
+      "id": "list_loads",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "case": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "elements": {
+            "description": "Refs such as floor:3 or wall:7; every element when left out",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Stored gravity loads element by element: load case, value, who set it and the tonnes per case. Downwards only.",
+      "surface": "all",
+      "text": "api.cmd.list_loads",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "list_materials",
       "input": {
         "additionalProperties": false,
@@ -20009,6 +20092,268 @@
       "summary": "Plan: heating and cooling load of every room (or the listed ones) from walls, windows, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.",
       "surface": "all",
       "text": "api.cmd.room_loads",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "set_loads",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "set: put or change the load on every element of target; delete: take loads off",
+            "enum": [
+              "set",
+              "delete"
+            ],
+            "type": "string"
+          },
+          "assumption": {
+            "description": "Only for a value you assume yourself: what it rests on, truthfully",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "at": {
+            "description": "point: metres from the start",
+            "type": "number"
+          },
+          "case": {
+            "description": "Load case name; delete: every case when left out",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "category": {
+            "description": "Needed when the case is new",
+            "enum": [
+              "permanent",
+              "imposed_residential",
+              "imposed_office",
+              "imposed_assembly",
+              "imposed_storage",
+              "imposed_roof",
+              "imposed_shopping",
+              "imposed_traffic",
+              "snow"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "description": "line: metres from the start; with to; the whole length when both are left out",
+            "type": "number"
+          },
+          "kind": {
+            "description": "area: slabs; line: walls, beams, braces; point: beams, braces",
+            "enum": [
+              "area",
+              "line",
+              "point"
+            ],
+            "type": "string"
+          },
+          "target": {
+            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "filter": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "filter"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "set": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "set"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "refs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 200,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "refs"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "selection": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "selection"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "all"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "to": {
+            "type": "number"
+          },
+          "unit": {
+            "enum": [
+              "kN/m2",
+              "psf",
+              "kN/m",
+              "plf",
+              "kN",
+              "lbf"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "description": "Downward and above zero, in unit; the person's own, else give assumption",
+            "type": "number"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "target",
+          "action"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. The program fills in no value: take it from the person, or state your own in assumption for them to confirm.",
+      "surface": "all",
+      "text": "api.cmd.set_loads",
       "version": 1
     },
     {

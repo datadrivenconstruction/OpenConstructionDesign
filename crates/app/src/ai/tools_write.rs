@@ -78,6 +78,7 @@ pub const HANDLERS: [(&str, Handler); 108] = [
     ("annotate_plans", super::modify_cmds::annotate_plans),
     ("add_revision_cloud", super::modify_cmds::add_revision_cloud),
     ("room_loads", super::modify_cmds::room_loads),
+    ("set_loads", super::modify_cmds::set_loads),
     ("place_foundation", super::build_tools::place_foundation),
     ("size_members", super::struct_tools::size_members),
     ("brace_frame", super::struct_tools::brace_frame),

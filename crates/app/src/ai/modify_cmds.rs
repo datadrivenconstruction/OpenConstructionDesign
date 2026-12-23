@@ -4,6 +4,8 @@
 //! (`modify_plan`) and answer what it created. Lengths are metres, angles degrees
 //! counter-clockwise.
 
+use ddc_model::{LoadPlace, LoadSet};
+use super::modify_plan::LoadChange;
 use super::exec::ModelStep;
 use super::modify_plan::{cat_of_table, levels, JoinMode, ModifyAct, ToolAct, P2};
 use super::plan::{ElRef, PlanOp, Targets};
@@ -100,7 +102,11 @@ fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, Str
     let target = target_of(c, &a["target"]).map_err(|e| bad("target", &e))?;
     // kept per thread: only the problems of this call are reported
     ddc_model::take_follow_problems();
+    super::modify_plan::take_load_answer();
     let mut done = add_op(c, a, cx, PlanOp::Modify { target, act })?;
+    if let Some(t) = super::modify_plan::take_load_answer() {
+        done.reply.text = with_field(&done.reply.text, "loads", &t);
+    }
     if let Some(t) = crate::mep_follow::status_text(&ddc_model::take_follow_problems()) {
         done.reply.text = with_field(&done.reply.text, "network", &t);
     }
@@ -537,6 +543,69 @@ pub fn room_loads(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     };
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::RoomLoads { rooms }))?;
     done.reply.text = super::review_reply::with_field(&done.reply.text, &super::review_reply::fresh());
+    Ok(done)
+}
+
+/// Pa, N/m or N per unit, with the kind of load the unit fits.
+const LOAD_UNITS: [(&str, &str, f64); 6] = [
+    ("kN/m2", "area", 1000.0),
+    ("psf", "area", 47.880_259),
+    ("kN/m", "line", 1000.0),
+    ("plf", "line", 14.593_903),
+    ("kN", "point", 1000.0),
+    ("lbf", "point", 4.448_221_6),
+];
+
+fn load_change(a: &J) -> Result<LoadChange, String> {
+    let text = |k: &str| a[k].as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+    let kind = text("kind");
+    match a["action"].as_str() {
+        Some("delete") => return Ok(LoadChange::Delete { case: text("case"), kind }),
+        Some("set") => {}
+        _ => return Err(bad("action", "needs set or delete")),
+    }
+    let kind = kind.ok_or_else(|| bad("kind", "needs area, line or point"))?;
+    let value = a["value"].as_f64().ok_or_else(|| {
+        bad("value", "no load value is filled in by the program: ask the person, or give yours with `assumption`")
+    })?;
+    let unit = text("unit").ok_or_else(|| bad("unit", "name the unit of the value"))?;
+    let (_, fits, to_si) = LOAD_UNITS
+        .iter()
+        .find(|u| u.0 == unit)
+        .ok_or_else(|| bad("unit", "use kN/m2 or psf, kN/m or plf, kN or lbf"))?;
+    if *fits != kind {
+        return Err(bad("unit", &format!("{unit} is a unit of {fits} loads, not of {kind} loads")));
+    }
+    let place = match kind.as_str() {
+        "area" => LoadPlace::Area,
+        "line" => match (a["from"].as_f64(), a["to"].as_f64()) {
+            (None, None) => LoadPlace::Line { span: None },
+            (Some(f), Some(t)) => LoadPlace::Line { span: Some((f, t)) },
+            _ => return Err(bad("from", "give both from and to, or neither for the whole length")),
+        },
+        _ => LoadPlace::Point { x: a["at"].as_f64().ok_or_else(|| bad("at", "metres from the start of the element"))? },
+    };
+    let why = text("assumption");
+    Ok(LoadChange::Set(Box::new(LoadSet {
+        targets: vec![],
+        case: text("case").ok_or_else(|| bad("case", "name the load case"))?,
+        category: text("category"),
+        place,
+        value: value * to_si,
+        src: if why.is_some() { "ai:assumption".into() } else { "manual".into() },
+        why,
+    })))
+}
+
+/// Gravity loads of a target's elements: set or delete, all or nothing, one undo step.
+pub fn set_loads(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let target = target_of(c, &a["target"]).map_err(|e| bad("target", &e))?;
+    let change = load_change(a)?;
+    super::modify_plan::take_load_answer();
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Loads { target, change }))?;
+    if let Some(t) = super::modify_plan::take_load_answer() {
+        done.reply.text = with_field(&done.reply.text, "loads", &t);
+    }
     Ok(done)
 }
 

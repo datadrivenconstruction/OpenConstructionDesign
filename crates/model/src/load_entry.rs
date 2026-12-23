@@ -40,7 +40,7 @@ impl LoadPlace {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct LoadSet {
     /// (table, id): slab, wall, beam, col, brace.
     pub targets: Vec<(String, i64)>,

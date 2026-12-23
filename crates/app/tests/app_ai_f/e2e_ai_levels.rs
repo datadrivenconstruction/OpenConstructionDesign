@@ -606,3 +606,43 @@ fn calculation_replies_carry_the_engineer_check_status() {
     assert_eq!(s["engineer_check"]["results"][0]["status"], "checked");
     assert_eq!(s["engineer_check"]["results"][0]["by"], "A. Engineer");
 }
+
+/// Two storeys of 8 x 6 m floors loaded by one call, listed back with their tonnes.
+#[test]
+fn one_call_loads_many_elements_and_lists_them() {
+    let mut fx = fixture();
+    let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+    let st = fx.ed.model.add_slab_type("S 200", &[layer]).unwrap();
+    for level in [fx.ground, fx.upper] {
+        let outer = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+        let s = ddc_model::SlabSpec { level, slab_type: st, offset: 0.0, outer, holes: vec![] };
+        fx.ed.model.add_slab(&s).unwrap();
+    }
+    let args = |value: Option<f64>| {
+        let mut a = json!({"title": "Finishes", "target": {"filter": "category=floor"}, "action": "set",
+            "kind": "area", "unit": "kN/m2", "case": "Finishes", "category": "permanent"});
+        if let Some(v) = value {
+            a["value"] = json!(v);
+        }
+        a
+    };
+    // no value is filled in by the program, and uplift is refused
+    for wrong in [args(None), args(Some(-2.0))] {
+        let (_s, provider) = run(&mut fx.ed, vec![tool("set_loads", wrong)]);
+        assert!(tool_results(&provider)[0].1, "{}", tool_results(&provider)[0].0);
+    }
+    let before = live_hash(&fx.ed.model);
+    let (mut s, provider) = run(&mut fx.ed, vec![tool("set_loads", args(Some(2.0)))]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    // 2 x 48 m2 x 2 kN/m2 = 192 kN = 19.58 t
+    assert!(results[0].0.contains("2 element load(s) set") && results[0].0.contains("19.58 t"), "{}", results[0].0);
+    assert_eq!(live_hash(&fx.ed.model), before, "a draft never touches the model");
+    apply_and_check(&mut s, &mut fx.ed);
+    let rows = fx.ed.model.load_rows(None).unwrap();
+    assert_eq!(rows.len(), 2);
+    assert!(rows.iter().all(|r| r.src == "manual" && (r.force - 96_000.0).abs() < 1.0), "{rows:?}");
+    let (_s, provider) = run(&mut fx.ed, vec![tool("list_loads", json!({}))]);
+    let text = tool_results(&provider)[0].0.clone();
+    assert!(text.contains("19.58") && text.contains("person"), "{text}");
+}

@@ -1,3 +1,5 @@
 {
- "ai.tool.self_check": "Kontrollerar bilder av resultatet"
+ "ai.tool.self_check": "Kontrollerar bilder av resultatet",
+ "ai.tool.set_loads": "Anger laster",
+ "ai.tool.list_loads": "Läser laster"
 }

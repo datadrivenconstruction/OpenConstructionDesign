@@ -62,5 +62,6 @@
  "api.cmd.add_revision_cloud": "Chmura rewizji",
  "api.cmd.place_viewport": "Przesuń, przeskaluj lub wyśrodkuj widok na arkuszu",
  "api.cmd.check_drawings": "Sprawdź rysunki względem modelu",
- "api.cmd.dimension_view": "Wymiary wysokości i szerokości na przekroju lub elewacji"
+ "api.cmd.dimension_view": "Wymiary wysokości i szerokości na przekroju lub elewacji",
+ "api.cmd.set_loads": "Ustaw lub usuń obciążenia elementów"
 }
