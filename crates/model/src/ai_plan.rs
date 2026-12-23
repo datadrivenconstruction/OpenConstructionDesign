@@ -1179,8 +1179,7 @@ const FILE_KEYS: &str = "'content_checksum','content_checksum_v2','writer_stamp'
 
 fn same_attached(db: &Connection) -> Result<bool, Error> {
     let tables = |schema: &str| -> Result<BTreeSet<String>, Error> {
-        // mesh_body: a body is named by its content in the `mesh` rows compared here
-        let log = |t: &String| matches!(t.as_str(), "op" | "ai_audit" | "mesh_body") || t.starts_with("sqlite_");
+        let log = |t: &String| matches!(t.as_str(), "op" | "ai_audit") || t.starts_with("sqlite_");
         Ok(table_names(db, schema)?.into_iter().filter(|t| !log(t)).collect())
     };
     let (now, was) = (tables("main")?, tables(ALIAS)?);

@@ -352,9 +352,19 @@ pub(crate) fn lost_sql(db: &Connection) -> &'static str {
     }
 }
 
+/// A `mesh` table with both geometry columns: every file of this program; `verify_file` also
+/// takes files that have less.
+fn has_geometry(db: &Connection) -> Result<bool, Error> {
+    Ok(db.query_row(
+        "SELECT count(*)=2 FROM pragma_table_info('mesh', 'main') WHERE name IN ('positions','indices')",
+        [],
+        |r| r.get(0),
+    )?)
+}
+
 /// Ids of the meshes whose shared body is missing; reads lengths and keys only.
 pub fn lost(db: &Connection) -> Result<Vec<i64>, Error> {
-    if !has(db, "main", "mesh")? {
+    if !has_geometry(db)? {
         return Ok(vec![]);
     }
     let mut st = db.prepare(&format!("SELECT m.id FROM mesh m{} WHERE {} ORDER BY m.id", sel(db).1, lost_sql(db)))?;
@@ -364,7 +374,7 @@ pub fn lost(db: &Connection) -> Result<Vec<i64>, Error> {
 
 /// Checks every body that a mesh or an undo step names: it must be there and match its key.
 pub(crate) fn check_bodies(db: &Connection) -> Result<(), Error> {
-    if !has(db, "main", "mesh")? {
+    if !has_geometry(db)? {
         return Ok(());
     }
     let gone = lost(db)?;

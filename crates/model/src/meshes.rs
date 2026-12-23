@@ -31,6 +31,18 @@ pub(crate) fn xf_mesh(
     let Some((pb, mut ib)) = crate::mesh_body::world(db, id)? else {
         return Err(Error::Invalid(format!("no such mesh {id}")));
     };
+    let out = xf_points(&pb, m, t, dz);
+    if m[0][0] * m[1][1] - m[0][1] * m[1][0] < 0.0 {
+        for t in ib.chunks_exact_mut(12) {
+            let (a, b) = t.split_at_mut(8);
+            a[4..8].swap_with_slice(&mut b[0..4]);
+        }
+    }
+    db.execute("UPDATE mesh SET positions=?2, indices=?3 WHERE id=?1", params![id, out, ib])?;
+    Ok(())
+}
+
+fn xf_points(pb: &[u8], m: M2, t: (f64, f64), dz: f64) -> Vec<u8> {
     let mut out = Vec::with_capacity(pb.len());
     for c in pb.chunks_exact(24) {
         let g = |k: usize| f64::from_le_bytes(c[k * 8..k * 8 + 8].try_into().unwrap_or([0; 8]));
@@ -43,14 +55,32 @@ pub(crate) fn xf_mesh(
             out.extend_from_slice(&v.to_le_bytes());
         }
     }
-    if m[0][0] * m[1][1] - m[0][1] * m[1][0] < 0.0 {
-        for t in ib.chunks_exact_mut(12) {
-            let (a, b) = t.split_at_mut(8);
-            a[4..8].swap_with_slice(&mut b[0..4]);
-        }
+    out
+}
+
+/// Above this many bytes of geometry a move journals its numbers only, exact or not.
+const EXACT_UNDO_BYTES: i64 = 64 * 1024;
+
+/// True when the undo of a coming `xf_mesh(id, m, t, dz)` may be the inverse transform: the row
+/// owns its bytes, and the round trip gives them back (or the body is too large to journal). Else
+/// undo would leave other bytes, which a re-import or a merge reads as an edit made here.
+pub(crate) fn compact_inverse(db: &Connection, id: i64, m: M2, t: (f64, f64), dz: f64) -> Result<bool, Error> {
+    if crate::mesh_body::row_shared(db, id)? {
+        return Ok(false);
     }
-    db.execute("UPDATE mesh SET positions=?2, indices=?3 WHERE id=?1", params![id, out, ib])?;
-    Ok(())
+    // raw blobs: a row with its own bytes, asked above
+    let pb: Option<Vec<u8>> = db
+        .query_row(
+            "SELECT positions FROM mesh WHERE id=?1 AND length(positions)+length(indices)<=?2",
+            params![id, EXACT_UNDO_BYTES],
+            |r| r.get(0),
+        )
+        .optional()?;
+    let Some(pb) = pb else { return Ok(true) };
+    let (_, args) = xf_inverse(id, m, t, dz)?;
+    let f: Vec<f64> = args[1..].iter().map(|v| if let Value::Real(x) = v { *x } else { f64::NAN }).collect();
+    let back = xf_points(&xf_points(&pb, m, t, dz), [[f[0], f[1]], [f[2], f[3]]], (f[4], f[5]), f[6]);
+    Ok(back == pb)
 }
 
 /// True when the inverse of `m` restores every coordinate bit for bit: entries 0 or ±1.
@@ -86,10 +116,10 @@ pub(crate) fn xf_inverse(
     Ok((MESH_XF.to_string(), v))
 }
 
-/// Undo of a coming `xf_mesh(id, m, t, dz)`, taken before it runs. A row on a shared body is
-/// kept as it is (small, and exact); a row with its own bytes gets the inverse transform.
+/// Undo of a coming `xf_mesh(id, m, t, dz)`, taken before it runs: the inverse transform where
+/// [`compact_inverse`] allows it, else the row as it is.
 pub(crate) fn move_inverse(db: &Connection, id: i64, m: M2, t: (f64, f64), dz: f64) -> Result<Inv, Error> {
-    if crate::mesh_body::row_shared(db, id)? {
+    if !compact_inverse(db, id, m, t, dz)? {
         return Inv::default().restore(db, "mesh", "id", id);
     }
     let (sql, args) = xf_inverse(id, m, t, dz)?;

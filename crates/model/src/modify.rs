@@ -869,13 +869,12 @@ pub(crate) fn apply(
             }
             n
         } else if let (Target::Mesh(m), true) = (t, crate::meshes::exact_inverse(xf.m)) {
-            // no copy of the body: a turn off the axes does not round-trip exactly, so only that
-            // one snapshots its bytes
-            if crate::mesh_body::row_shared(db, m)? {
-                save(db, s, t)?;
-            } else {
+            // no copy of the body where the inverse gives the same bytes back
+            if crate::meshes::compact_inverse(db, m, xf.m, xf.t, 0.0)? {
                 let (sql, args) = crate::meshes::xf_inverse(m, xf.m, xf.t, 0.0)?;
                 s.push_front(&sql, args);
+            } else {
+                save(db, s, t)?;
             }
             id0
         } else {

@@ -3281,8 +3281,8 @@ fn repeated_furniture_stores_one_body_per_shape_with_the_same_geometry() {
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, src.as_bytes()).unwrap();
     let (bodies, placed) = m.mesh_body_totals().unwrap();
-    // one body for the mapped chairs, one for the tables (the cube face set, by content)
-    assert_eq!((bodies, placed), (2, 2 * n as u64));
+    // the mapped chairs and the tables are the same cube face set: one shape, one body
+    assert_eq!((bodies, placed), (1, 2 * n as u64));
     let mapped: i64 = m
         .sql()
         .query_row(
