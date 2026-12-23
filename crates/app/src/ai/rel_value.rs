@@ -166,7 +166,8 @@ pub fn torn_issues(m: &Model, torn: &[Torn], allow_large: bool) -> (Vec<PlanIssu
     if open.len() > SHOWN {
         out.push(issue(IssueLevel::Warn, None, "ai.issue.torn_more", vec![(open.len() - SHOWN).to_string()]));
     }
-    let n = open.iter().filter(|o| o.run.is_some()).count();
+    // a run open at both ends is one run
+    let n = open.iter().filter_map(|o| o.run).collect::<std::collections::BTreeSet<_>>().len();
     let of = if n == 0 { 0 } else { m.mep_runs(None).map_or(0, |r| r.len()) };
     let many = (!allow_large && n * 4 > of).then(|| issue(IssueLevel::Block, None, "ai.issue.torn_many", vec![n.to_string(), of.to_string()]));
     (out, many)
@@ -330,5 +331,21 @@ mod torn_tests {
         assert_eq!(torn_answer(&m, &torn)[0]["run"], p.runs[0]);
         m.undo().unwrap();
         assert!(torn_issues(&m, &torn, false).0.is_empty());
+    }
+
+    #[test]
+    fn a_run_open_at_both_ends_counts_once() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+        let sec = Section::new(Domain::Duct, Shape::Round { d: 0.4 });
+        let ids: Vec<i64> = [0.0, 10.0, 20.0, 30.0, 40.0]
+            .iter()
+            .map(|&y| m.add_mep_run(&RunSpec::new(sa, l, sec, vec![(0.0, y, 2.9), (8.0, y, 2.9)])).unwrap())
+            .collect();
+        let end = |x| ddc_model::Torn { run: Some(ids[0]), comp: 1, at: (x, 0.0, 2.9), domain: Domain::Duct, gone: true };
+        let (warns, many) = torn_issues(&m, &[end(0.0), end(8.0)], false);
+        assert_eq!(warns.len(), 2, "both places are named");
+        assert!(many.is_none(), "one run of five");
     }
 }

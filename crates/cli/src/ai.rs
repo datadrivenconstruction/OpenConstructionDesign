@@ -306,6 +306,9 @@ pub fn render(a: &AiArgs, r: &Report, lang: &str) -> String {
     for b in headless::issue_lines(r, lang) {
         t.push_str(&format!("blocked: {b}\n"));
     }
+    for o in headless::open_run_lines(r, lang) {
+        t.push_str(&format!("open: {o}\n"));
+    }
     let cost = r
         .cost
         .map(|c| format!(", cost {}", money(c)))
@@ -354,6 +357,7 @@ pub fn report_json(a: &AiArgs, r: &Report, code: i32) -> serde_json::Value {
                      "balance": r.estimate.balance.map(|b| json!({"account": b.account, "key": b.key}))},
         "answer": r.answer, "items": r.items,
         "blocked": headless::issue_lines(r, "en"),
+        "open_runs": headless::open_run_lines(r, "en"),
         "tokens_in": r.tokens_in, "tokens_out": r.tokens_out, "cost": r.cost,
         "result": r.result, "undone": r.undone,
         "drafts": r.drafts.iter().map(|d| json!({"name": d.name, "diff": d.diff, "unasked": d.unasked,
@@ -561,6 +565,17 @@ mod tests {
         assert_eq!(exit_of(&r, false), EXIT_PARTIAL);
         r.limit = Some("wall");
         assert!(render(&AiArgs::default(), &r, "en").contains("600 s"));
+    }
+
+    #[test]
+    fn a_run_left_unconnected_is_in_the_text_and_the_json() {
+        use ddc_app::ai::validate::{IssueLevel, PlanIssue};
+        let mut r = Report::default();
+        r.open_runs = vec![PlanIssue { level: IssueLevel::Warn, item: None, el: None, text_key: "ai.issue.torn_gone", args: vec!["7".into(), "Level 2".into(), "Outlet #9".into()], names: vec![] }];
+        let line = &headless::open_run_lines(&r, "en")[0];
+        assert!(line.contains('7') && line.contains("Level 2") && line.contains("Outlet #9"), "{line}");
+        assert!(render(&AiArgs::default(), &r, "en").contains(&format!("open: {line}")));
+        assert_eq!(report_json(&AiArgs::default(), &r, 0)["open_runs"][0], line.as_str());
     }
 
     #[test]
