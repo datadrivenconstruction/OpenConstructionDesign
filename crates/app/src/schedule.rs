@@ -527,19 +527,10 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
             let mass = ed.wall_masses();
             // the side face less its openings: the area a finish or a paint is bought by
             let faces = ed.model.wall_face_areas().unwrap_or_default();
-            // host id / type id lookups once, not a scan of all openings and types per wall
-            let mut by_type = std::collections::HashMap::with_capacity(ed.types.len());
-            for ty in ed.types.iter().map(visit) {
-                by_type.entry(ty.id).or_insert(ty); // the first of equal ids, as `find` took it
-            }
-            let mut ops_of: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
-            for o in ed.openings.iter().map(visit) {
-                *ops_of.entry(o.wall).or_insert(0) += 1;
-            }
             for w in &ed.walls {
-                let ty = by_type.get(&w.wall_type).copied();
+                let ty = ed.types.iter().map(visit).find(|t| t.id == w.wall_type);
                 let len = wall_length(w);
-                let ops = ops_of.get(&w.id).copied().unwrap_or(0);
+                let ops = ed.openings.iter().map(visit).filter(|o| o.wall == w.id).count();
                 rows.push(Row {
                     sel: Some(Sel::Wall(w.id)),
                     id: w.id,
