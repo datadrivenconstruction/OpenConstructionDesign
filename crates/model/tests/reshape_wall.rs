@@ -139,6 +139,7 @@ fn a_neighbour_that_may_not_follow_stays_and_is_named() {
             Stayed::NoRoom => {
                 door(&mut m, n, 0.1);
             }
+            Stayed::PinnedHosted => unreachable!("a_pinned_door_keeps_its_wall_and_not_the_pull"),
         }
         assert_eq!(m.reshape_wall(p, (0.0, 0.0), (4.0, 0.5)).unwrap(), vec![(n, why)]);
         close(axis(&m, p).1, (4.0, 0.5));
