@@ -24,7 +24,7 @@ use ddc_render::scene::mesh_box;
 use ddc_render::style::cap_tag;
 #[cfg(feature = "gui")]
 use ddc_render::Renderer;
-use ddc_render::{Aabb, Clip, HalfSpace, Instanced, Scene, SceneMesh, VisualStyle};
+use ddc_render::{Aabb, Clip, HalfSpace, Scene, SceneMesh, VisualStyle};
 use ddc_render::{TAG_DOOR, TAG_GLASS, TAG_MULLION, TAG_PANEL, TAG_SLAB, TAG_WINDOW};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
