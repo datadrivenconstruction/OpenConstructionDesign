@@ -320,13 +320,13 @@ pub(crate) fn edged_prism(
             sides(&mut m, &hids[k + 1], &hids[k]);
         }
     }
-    let (pos, tris) = welded(&m.pos, &m.tris);
+    let (pos, tris) = merged(&m.pos, &m.tris);
     Ok(Some((pos, tris, o.fit.min(h.fit).min(end_fit))))
 }
 
 /// Points the inset closed up become one vertex, so the body is closed by index; triangles left
 /// with a repeated corner go.
-fn welded(pos: &[V3], tris: &[[u32; 3]]) -> (Vec<V3>, Vec<[u32; 3]>) {
+fn merged(pos: &[V3], tris: &[[u32; 3]]) -> (Vec<V3>, Vec<[u32; 3]>) {
     // a grid of 10 nm, looked up with its neighbours so a pair across a cell edge still meets
     let mut cells: std::collections::HashMap<[i64; 3], u32> = std::collections::HashMap::new();
     let mut out: Vec<V3> = vec![];
