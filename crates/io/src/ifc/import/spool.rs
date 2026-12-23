@@ -8,6 +8,8 @@
 
 use std::fs::File;
 use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
+use std::path::Path;
+#[cfg(test)]
 use std::path::PathBuf;
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
@@ -34,7 +36,11 @@ pub struct Sink {
     batch: usize,
     next: u32,
     writer: Option<std::thread::JoinHandle<std::io::Result<Vec<(u64, u32, u32)>>>>,
+    /// The reader's handle; the writer holds a duplicate of it.
+    file: Option<File>,
+    #[cfg(test)]
     path: PathBuf,
+    writes: Arc<std::sync::atomic::AtomicUsize>,
     /// Most bytes waiting in memory at once (the batch being filled plus the queue), for tests.
     peak: Arc<std::sync::atomic::AtomicUsize>,
     queued: Arc<std::sync::atomic::AtomicUsize>,
@@ -46,15 +52,20 @@ impl Sink {
         let nanos = web_time::SystemTime::now()
             .duration_since(web_time::UNIX_EPOCH)
             .map_or(0, |d| d.as_nanos());
-        let path = std::env::temp_dir()
-            .join(format!("ddc-mesh-spool-{}-{nanos}.bin", std::process::id()));
-        let file = File::create(&path)?;
+        // two sinks of one clock tick must not meet in one name
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let stamp = nanos + u128::from(SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+        let path = ddc_model::temp_dir()
+            .join(format!("ddc-mesh-spool-{}-{stamp}.bin", std::process::id()));
+        let file = scratch(&path)?;
+        let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let out = Counted { file: file.try_clone()?, writes: writes.clone() };
         let (tx, rx) = sync_channel::<Vec<Item>>(depth);
         let queued = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let q = queued.clone();
         let writer = std::thread::Builder::new()
             .name("ifc-mesh-spool".into())
-            .spawn(move || write_all(file, rx, &q))?;
+            .spawn(move || write_all(out, rx, &q))?;
         Ok(Sink {
             tx: Some(tx),
             cur: vec![],
@@ -62,7 +73,10 @@ impl Sink {
             batch,
             next: 0,
             writer: Some(writer),
+            file: Some(file),
+            #[cfg(test)]
             path,
+            writes,
             peak: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
             queued,
         })
@@ -110,32 +124,105 @@ impl Sink {
             Some(Err(p)) => std::panic::resume_unwind(p),
             None => vec![],
         };
-        let file = File::open(&self.path)?;
+        let file = self.file.take().ok_or_else(|| std::io::Error::other("spool closed"))?;
         Ok(Spool {
             file: Mutex::new(file),
             peak: self.peak_bytes(),
             offs,
-            path: std::mem::take(&mut self.path),
+            writes: self.writes.load(std::sync::atomic::Ordering::Relaxed),
+            reads: Default::default(),
+            read_bytes: Default::default(),
         })
     }
 }
 
 impl Drop for Sink {
     fn drop(&mut self) {
-        // cancelled or failed plan: stop the writer, then remove the file
+        // cancelled or failed plan: stop the writer; the file goes with its last handle
         self.tx = None;
         self.cur.clear();
         if let Some(h) = self.writer.take() {
             let _ = h.join();
         }
-        if !self.path.as_os_str().is_empty() {
-            let _ = std::fs::remove_file(&self.path);
-        }
+    }
+}
+
+/// `FILE_FLAG_DELETE_ON_CLOSE`.
+#[cfg(windows)]
+const DELETE_ON_CLOSE: u32 = 0x0400_0000;
+
+/// A temp file that a crash cannot leave behind: Windows deletes it when its last handle closes
+/// (a killed process closes them too), unix takes its name away at once.
+fn scratch(path: &Path) -> std::io::Result<File> {
+    let mut o = std::fs::OpenOptions::new();
+    o.read(true).write(true).create_new(true);
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::custom_flags(&mut o, DELETE_ON_CLOSE);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let file = o.open(path)?;
+    // a start sweep of another process may have taken the name first
+    #[cfg(unix)]
+    let _ = std::fs::remove_file(path);
+    Ok(file)
+}
+
+/// `ddc-mesh-spool-<pid>-<number>.bin`, and nothing else.
+fn is_spool(name: &str) -> bool {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    name.strip_prefix("ddc-mesh-spool-")
+        .and_then(|r| r.strip_suffix(".bin"))
+        .and_then(|r| r.split_once('-'))
+        .is_some_and(|(pid, n)| digits(pid) && digits(n))
+}
+
+/// Removes `path` unless a process holds it.
+#[cfg(windows)]
+fn remove_unheld(path: &Path) -> bool {
+    use std::os::windows::fs::OpenOptionsExt;
+    // no sharing: the open fails while anyone has the file open
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0)
+        .custom_flags(DELETE_ON_CLOSE)
+        .open(path)
+        .is_ok()
+}
+
+/// A live spool has no name here, so a named one is held by nobody.
+#[cfg(not(windows))]
+fn remove_unheld(path: &Path) -> bool {
+    std::fs::remove_file(path).is_ok()
+}
+
+/// Removes the spools in `dir` that dead processes left (a power cut); returns how many.
+pub fn sweep(dir: &Path) -> usize {
+    let Ok(all) = std::fs::read_dir(dir) else { return 0 };
+    all.flatten()
+        .filter(|e| is_spool(&e.file_name().to_string_lossy()))
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()) && remove_unheld(&e.path()))
+        .count()
+}
+
+/// The spool file, counting the writes that reach it.
+struct Counted {
+    file: File,
+    writes: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl Write for Counted {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.writes.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.file.write(b)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.file.flush()
     }
 }
 
 fn write_all(
-    file: File,
+    file: Counted,
     rx: Receiver<Vec<Item>>,
     queued: &std::sync::atomic::AtomicUsize,
 ) -> std::io::Result<Vec<(u64, u32, u32)>> {
@@ -166,12 +253,14 @@ fn write_all(
     Ok(offs)
 }
 
-/// Spooled meshes, read back by index; the file is removed when dropped.
+/// Spooled meshes, read back by index; the file goes when this is dropped.
 pub struct Spool {
     file: Mutex<File>,
     peak: usize,
     offs: Vec<(u64, u32, u32)>,
-    path: PathBuf,
+    writes: usize,
+    reads: std::sync::atomic::AtomicUsize,
+    read_bytes: std::sync::atomic::AtomicU64,
 }
 
 impl Spool {
@@ -182,6 +271,12 @@ impl Spool {
     /// Most mesh bytes the planner and writer held in memory at once.
     pub fn peak_bytes(&self) -> usize {
         self.peak
+    }
+
+    /// (writes to the file, meshes read back, bytes read back) so far, for tests.
+    pub fn work(&self) -> (usize, usize, u64) {
+        use std::sync::atomic::Ordering::Relaxed;
+        (self.writes, self.reads.load(Relaxed), self.read_bytes.load(Relaxed))
     }
 
     pub fn is_empty(&self) -> bool {
@@ -199,13 +294,9 @@ impl Spool {
         f.read_exact(&mut p)?;
         let mut i = vec![0; ib as usize];
         f.read_exact(&mut i)?;
+        self.reads.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.read_bytes.fetch_add(u64::from(pb) + u64::from(ib), std::sync::atomic::Ordering::Relaxed);
         Ok((p, i))
-    }
-}
-
-impl Drop for Spool {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.path);
     }
 }
 
@@ -265,6 +356,62 @@ mod tests {
         // 4x the meshes: at most the batch-and-queue bound, never 4x
         assert!(b as f64 <= a as f64 * 1.3, "{a} -> {b}");
         assert!(b <= 4 * sizing(8 << 20).0, "{b}");
+    }
+
+    /// The child process exits with a sink open: nothing closes it but the system.
+    #[test]
+    fn a_crash_leaves_no_spool_behind() {
+        const NOTE: &str = "DDC_SPOOL_CRASH_NOTE";
+        if let Ok(note) = std::env::var(NOTE) {
+            let mut s = Sink::new(1).unwrap();
+            s.push(mesh(0).0, mesh(0).1);
+            std::fs::write(note, s.path.to_str().unwrap()).unwrap();
+            std::process::exit(3);
+        }
+        let note = std::env::temp_dir().join(format!("ddc-spool-note-{}", std::process::id()));
+        let module = module_path!().split_once("::").unwrap().1;
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", &format!("{module}::a_crash_leaves_no_spool_behind"), "--nocapture"])
+            .env(NOTE, &note)
+            .status()
+            .unwrap();
+        assert_eq!(status.code(), Some(3), "the child must die with its sink open");
+        let left = std::fs::read_to_string(&note).unwrap();
+        let _ = std::fs::remove_file(&note);
+        assert!(!std::path::Path::new(&left).exists(), "{left} stayed after the crash");
+    }
+
+    #[test]
+    fn the_sweep_removes_only_spools_that_nobody_holds() {
+        let d = std::env::temp_dir().join(format!("ddc-spool-sweep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let left = d.join("ddc-mesh-spool-1-2.bin");
+        let others = [
+            "ddc-mesh-spool-1-2.bin.bak",
+            "ddc-mesh-spool-a-2.bin",
+            "ddc-mesh-spool-1.bin",
+            "ddc-mesh-spool--2.bin",
+            "model-1-2.bin",
+        ];
+        for n in others {
+            std::fs::write(d.join(n), b"x").unwrap();
+        }
+        std::fs::write(&left, b"x").unwrap();
+        // Windows: a held file stays. On unix a live spool has no name to find.
+        #[cfg(windows)]
+        {
+            let held = File::open(&left).unwrap();
+            assert_eq!(super::sweep(&d), 0);
+            assert!(left.exists());
+            drop(held);
+        }
+        assert_eq!(super::sweep(&d), 1);
+        assert!(!left.exists());
+        for n in others {
+            assert!(d.join(n).exists(), "{n} is not ours");
+        }
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     #[test]

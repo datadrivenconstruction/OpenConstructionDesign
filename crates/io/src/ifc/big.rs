@@ -76,9 +76,14 @@ pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
     crate::ifc::laps::mark("parse");
     ctl.phase("job.stage.plan", 0.45, 0.9);
     ctl.set_total(f.len() as u64);
-    // meshes stream to a disk spool while the rest is planned: the plan stays small
-    let mut sink = spool::Sink::new(spool_budget()).map_err(io)?;
-    let pl = plan_into(&f, Some(&mut sink));
+    // meshes stream to a disk spool while the rest is planned: the plan stays small. The browser
+    // has no temp folder and no threads (both panic there), so its plan holds the geometry.
+    let mut sink = if cfg!(target_arch = "wasm32") {
+        None
+    } else {
+        Some(spool::Sink::new(spool_budget()).map_err(io)?)
+    };
+    let pl = plan_into(&f, sink.as_mut());
     // a cancelled decode returns no entity; whatever the planner made of that is dropped
     if ctl.is_cancelled() {
         return Err(ImportError::Io(CANCELLED.into()));
@@ -91,7 +96,9 @@ pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
     }
     let mut pl = pl?;
     drop(f);
-    pl.spool = Some(Arc::new(sink.finish().map_err(io)?));
+    if let Some(s) = sink {
+        pl.spool = Some(Arc::new(s.finish().map_err(io)?));
+    }
     crate::ifc::laps::mark("spool");
     // identity by content: hashed here, on the worker, not in the commit
     pl.file = super::import::IfcFile::read(path, &|| ctl.is_cancelled());
@@ -457,37 +464,38 @@ mod tests {
         assert!(peaks[2] <= 4 * spool::sizing(16 << 20).0, "{peaks:?}");
     }
 
+    /// Work, not time (a shared runner's clock says nothing): the streamed path runs the stages of
+    /// the whole plan once each, writes every mesh row once in large writes and reads it once.
     #[test]
-    fn streamed_import_is_not_slower_than_the_whole_plan() {
-        let p = mesh_file(6000, "time");
-        let whole = |p: &Path| {
-            let t = std::time::Instant::now();
-            let f = StepFile::open_with(p, &StreamOptions { tolerant: true, ..Default::default() }, None)
-                .unwrap();
-            let pl = super::super::import::plan(&f).unwrap();
-            let mut m = Model::open(":memory:").unwrap();
-            commit_plan(&mut m, &pl).unwrap();
-            (t.elapsed(), m)
-        };
-        let streamed = |p: &Path| {
-            let t = std::time::Instant::now();
-            let mut m = Model::open(":memory:").unwrap();
-            import_ifc_path_ctl(&mut m, p, &Progress::new()).unwrap();
-            (t.elapsed(), m)
-        };
-        // warm the file cache, then best of three for each
-        let (_, a) = whole(&p);
-        let (_, b) = streamed(&p);
-        same_model(&a, &b, "6000 meshes");
-        let best = |f: &dyn Fn(&Path) -> (std::time::Duration, Model)| {
-            (0..3).map(|_| f(&p).0).min().unwrap()
-        };
-        let (tw, ts) = (best(&whole), best(&streamed));
+    fn streamed_import_does_no_more_work_than_the_whole_plan() {
+        use crate::ifc::laps;
+        let n = 6000;
+        let p = mesh_file(n, "work");
+        let f = StepFile::open_with(&p, &StreamOptions { tolerant: true, ..Default::default() }, None)
+            .unwrap();
+        let names = |v: Vec<(&'static str, f64)>| v.into_iter().map(|s| s.0).collect::<Vec<_>>();
+        laps::start();
+        let pl = super::super::import::plan(&f).unwrap();
+        let mut want = names(laps::take());
+        want.insert(0, "parse");
+        want.extend(["spool", "hash"]);
+        let mut a = Model::open(":memory:").unwrap();
+        commit_plan(&mut a, &pl).unwrap();
+
+        laps::start();
+        let pl = plan_file(&p, &Progress::new()).unwrap();
+        assert_eq!(names(laps::take()), want, "a stage ran twice or an extra one ran");
+        let mut b = Model::open(":memory:").unwrap();
+        commit_plan(&mut b, &pl).unwrap();
         let _ = std::fs::remove_file(&p);
-        // the streamed path also hashes the file (as before); 10 % + 50 ms covers timer noise
-        assert!(
-            ts.as_secs_f64() <= tw.as_secs_f64() * 1.1 + 0.05,
-            "streamed {ts:?} vs whole {tw:?}"
-        );
+        same_model(&a, &b, "6000 meshes");
+
+        let q = "SELECT sum(length(positions) + length(indices)) FROM mesh";
+        let total: i64 = b.sql().query_row(q, [], |r| r.get(0)).unwrap();
+        let (writes, reads, read_bytes) = pl.spool.as_ref().unwrap().work();
+        assert_eq!(reads, n, "one read per mesh");
+        assert_eq!(read_bytes, total as u64, "every byte once");
+        // buffered in 1 MiB: a flush per mesh would be 6000 writes
+        assert!(writes >= 1 && writes as i64 <= total / (512 << 10) + 2, "{writes} writes for {total} bytes");
     }
 }
