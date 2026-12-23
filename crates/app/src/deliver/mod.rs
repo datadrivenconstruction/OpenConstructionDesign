@@ -496,7 +496,7 @@ impl Run {
         // a folder left by an earlier run may hold a finished file: never reused or removed
         let mut n = 0u32;
         let dir = loop {
-            let dir = self.target.dir.join(format!(".writing-{}-{ext}-{n}", std::process::id()));
+            let dir = self.target.dir.join(format!(".writing-{}-{ext}-{n}", ddc_model::process_id()));
             match std::fs::create_dir(&dir) {
                 Ok(()) => break dir,
                 Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => n += 1,

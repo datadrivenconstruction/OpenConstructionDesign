@@ -226,7 +226,13 @@ impl Bridge {
                 }
                 let i = id?;
                 match reply {
-                    Some(r) if r.get("error").is_some() => Some(r),
+                    Some(mut r) if r.get("error").is_some() => {
+                        // refused at the door, before the request was read: no id of its own
+                        if r["id"].is_null() {
+                            r["id"] = i.clone();
+                        }
+                        Some(r)
+                    }
                     _ => Some(bridge_error(
                         Some(i),
                         &format!("the editor refused the request: HTTP {status}"),

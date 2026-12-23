@@ -45,6 +45,8 @@ pub fn render_state(pick: Pick) -> Result<RenderState, String> {
 /// As `render_state`, on an instance with `flags` (tests: the API validation layer).
 pub fn render_state_with(pick: Pick, flags: wgpu::InstanceFlags) -> Result<RenderState, String> {
     let (adapter, device, queue) = gfx::open_with(pick, flags)?;
+    let i = adapter.get_info();
+    crate::shot_timing::set_adapter(&i.name, format!("{:?}", i.backend), i.device_type == wgpu::DeviceType::Cpu);
     let mut renderer = egui_wgpu::Renderer::new(&device, FORMAT, Some(DEPTH), SAMPLES, false);
     renderer.callback_resources.insert(Offscreen);
     Ok(RenderState {
@@ -164,16 +166,20 @@ pub fn frame_ev_at(
             events: events(ctx, i),
             ..Default::default()
         };
+        let span = crate::shot_timing::span("frame.ui");
         let out = ctx.run(input, |ctx| {
             ui(ctx, i);
             crate::video_badge::paint(ctx);
         });
+        drop(span);
         let mut r = rs.renderer.write();
         for (id, d) in &out.textures_delta.set {
             r.update_texture(&rs.device, &rs.queue, *id, d);
         }
         drop(r);
+        let span = crate::shot_timing::span("frame.tessellate");
         let jobs = ctx.tessellate(out.shapes, out.pixels_per_point);
+        drop(span);
         let sd = egui_wgpu::ScreenDescriptor {
             size_in_pixels: [w, h],
             pixels_per_point: out.pixels_per_point,
@@ -236,10 +242,14 @@ fn paint(
     }
     let mut enc = dev.create_command_encoder(&Default::default());
     ddc_render::init_resolve_target(&mut enc, &ov);
+    // the paint callbacks prepare here: new and changed meshes go to the device
+    let span = crate::shot_timing::span("frame.upload");
     let mut bufs = rs
         .renderer
         .write()
         .update_buffers(dev, &rs.queue, &mut enc, jobs, sd);
+    drop(span);
+    let span = crate::shot_timing::span("frame.encode");
     {
         let pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("shot"),
@@ -290,9 +300,13 @@ fn paint(
     );
     bufs.push(enc.finish());
     rs.queue.submit(bufs);
+    drop(span);
     let slice = buf.slice(..);
     slice.map_async(wgpu::MapMode::Read, |_| {});
+    let span = crate::shot_timing::span("frame.gpu_wait");
     let _ = dev.poll(wgpu::PollType::Wait);
+    drop(span);
+    let _span = crate::shot_timing::span("frame.readback");
     let data = slice.get_mapped_range();
     let mut px = Vec::with_capacity((w * h * 4) as usize);
     for y in 0..h as usize {
@@ -393,6 +407,7 @@ fn ai_panel_width_arg() {
 }
 
 pub fn save_png(path: &std::path::Path, (w, h): (u32, u32), rgba: &[u8]) -> Result<(), String> {
+    let _span = crate::shot_timing::span("png");
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }

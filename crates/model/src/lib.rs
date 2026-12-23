@@ -171,6 +171,8 @@ mod drawing;
 mod elements;
 mod family_capture;
 pub use family_capture::LAYER_KEY;
+#[doc(hidden)]
+pub use finite::META_WITHOUT_STAMP;
 mod family_inplace;
 mod family_part;
 mod family_define;
@@ -595,6 +597,7 @@ pub use material_texture::{
     is_image_bytes, MaterialTexture, MaterialTextureRow, MeshScope, TextureSource, BUILTIN_TEXTURES,
     TEXTURE_EMBED_MAX,
     TEXTURE_SCALE_MAX, TEXTURE_SCALE_MIN,
+    SurfaceMap,
 };
 pub use mep::replace_mep_run;
 pub use mep::{
@@ -878,6 +881,9 @@ pub type StopProbe = std::sync::Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// The model file. Every change writes an operation with inverse SQL commands, so it is undoable.
 pub struct Model {
+    /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`). Before `db`:
+    /// its reader closes first, so `db` is the last connection and takes the log with it.
+    finite_bg: finite::Bg,
     pub(crate) db: Connection,
     tracker: std::sync::Arc<std::sync::Mutex<changes::Tracker>>,
     /// Structural assembly for views (struct_ext), reset by any write.
@@ -900,8 +906,6 @@ pub struct Model {
     stop: Option<StopProbe>,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
-    /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`).
-    finite_bg: finite::Bg,
 }
 
 impl Model {

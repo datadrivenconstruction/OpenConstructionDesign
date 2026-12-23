@@ -933,10 +933,12 @@ fn the_cut_has_strong_outlines_thin_layer_lines_and_hatch_built_once() {
         .filter(|l| l.width == STRONG && l.a[1] == l.b[1] && l.a[2] == 1.0)
         .map(|l| l.a[1])
         .collect();
-    let (lo, hi) = ys
-        .iter()
-        .fold((f32::MAX, f32::MIN), |(l, h), y| (l.min(*y), h.max(*y)));
-    assert!((hi - lo - 0.4).abs() < 1e-3, "{ys:?}");
+    let on = |y: f32, at: f32| (y - at).abs() < 1e-3;
+    // the door casing stands proud of the wall faces and is outlined too: look for the faces and
+    // the layer face (0.05 off the axis), not for the overall extent
+    assert!([-0.2, 0.2].iter().all(|f| ys.iter().any(|y| on(*y, *f))), "{ys:?}");
+    assert!(!ys.iter().any(|y| on(y.abs(), 0.05)), "{ys:?}");
+    assert!(all().any(|l| l.width == THIN && l.a[1] == l.b[1] && on(l.a[1].abs(), 0.05)));
     let built = d.line_builds;
     for _ in 0..10 {
         d.step_caps(&ed, Some(bx), [[9, 9, 9]; 7], false);
@@ -969,7 +971,25 @@ fn a_dragged_cut_is_outlined_and_hatched_on_release() {
 fn picture_of_a_layered_wall_with_a_door_cut() {
     use ddc_render::headless::{render_rgba, Look};
     let (ed, mut d, bx) = cut_layered_wall();
-    let key = d.step_caps(&ed, Some(bx), [[9, 9, 9]; 7], false);
+    // these materials have no colour of their own, so the fills are the poche given here: light,
+    // or the whole cut counts as contour
+    let poche = [
+        [190, 190, 190],
+        [200, 110, 80],
+        [230, 210, 90],
+        [150, 200, 230],
+        [170, 120, 70],
+        [120, 160, 120],
+        [210, 210, 210],
+    ];
+    for _ in 0..2000 {
+        d.step_caps(&ed, Some(bx), poche, false);
+        if !d.caps_stale {
+            break;
+        }
+        d.join_job();
+    }
+    let key = d.step_caps(&ed, Some(bx), poche, false);
     let scene = d
         .output(&ed, key, &Default::default(), 0)
         .expect("a new scene");
@@ -1008,4 +1028,71 @@ fn picture_of_a_layered_wall_with_a_door_cut() {
         })
         .collect();
     assert!(fills.len() >= 3, "background and two materials: {fills:?}");
+}
+
+/// Triangles as (element, corners to 0.01 mm), in no order.
+fn shapes<'a>(meshes: impl IntoIterator<Item = &'a SceneMesh>) -> Vec<(u32, Vec<[i64; 3]>)> {
+    let mut out: Vec<_> = meshes
+        .into_iter()
+        .flat_map(|m| {
+            m.triangles.iter().map(|t| {
+                let mut c: Vec<[i64; 3]> = t
+                    .iter()
+                    .map(|&i| m.positions[i as usize].map(|v| (f64::from(v) * 1e5).round() as i64))
+                    .collect();
+                c.sort_unstable();
+                (m.element, c)
+            })
+        })
+        .collect();
+    out.sort_unstable();
+    out
+}
+
+/// `base_scene` as a part of a viewer's source.
+fn viewer() -> ddc_view::Viewer {
+    let base = base_scene();
+    ddc_view::Viewer::from_parts(vec![ddc_view::Part {
+        meshes: base.meshes.clone(),
+        instanced: base.instanced.clone(),
+        ..Default::default()
+    }])
+}
+
+#[test]
+fn the_editor_and_a_viewer_fill_the_same_sections() {
+    let ed = Editor::new_in_memory().unwrap();
+    let plane = ddc_render::HalfSpace::through(Vec3::new(1.1, 1.9, 1.0), Vec3::new(1.0, 0.5, 0.0));
+    let bx = Some(aabb([0.1, -2.0, -1.0], [3.1, 2.1, 1.5]));
+    for (turn, bx, plane) in [(0.0, bx, None), (0.4, bx, None), (0.0, None, plane), (0.0, bx, plane)] {
+        let cut = ddc_render::Clip { bx, turn, plane };
+        let mut d = Deco::default();
+        d.set_base(&ed, base_scene());
+        settle_cut(&mut d, &ed, cut);
+        let mut view = viewer();
+        view.cut = cut;
+        let editor = shapes(d.cached_caps().unwrap_or_default().iter().map(|(_, m)| &**m));
+        assert!(!editor.is_empty(), "{cut:?}");
+        assert_eq!(editor, shapes(&view.caps()), "{cut:?}");
+    }
+}
+
+#[test]
+fn the_editor_and_a_viewer_hide_the_same_elements() {
+    let base = base_scene();
+    for gone in [vec![0u32], vec![5], vec![1, 6], vec![0, 1, 5, 6]] {
+        let editor = build(&base, &[], &|e| gone.contains(&e), &[]);
+        let mut view = viewer();
+        view.hide(&gone);
+        let shown = |s: &Scene| {
+            let meshes: Vec<u32> = s.meshes.iter().map(|m| m.element).collect();
+            let placed: Vec<u32> = s
+                .instanced
+                .iter()
+                .flat_map(|g| g.inst.iter().map(|i| i.element))
+                .collect();
+            (meshes, placed)
+        };
+        assert_eq!(shown(&editor), shown(view.scene()), "{gone:?}");
+    }
 }

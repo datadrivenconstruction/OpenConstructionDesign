@@ -87,6 +87,22 @@ fn texture_of(m: &Model, id: i64) -> Result<Option<MaterialTexture>, Error> {
     Ok(m.material_textures()?.into_iter().find(|r| r.material == name).map(|r| r.tex))
 }
 
+fn map_get(m: &Model, id: i64, map: ddc_model::SurfaceMap) -> Result<String, Error> {
+    Ok(if m.material_map(&mat(m, id)?.name, map)?.is_some() { "embedded" } else { "none" }.into())
+}
+
+fn map_set(m: &mut Model, id: i64, map: ddc_model::SurfaceMap, t: &str) -> Result<(), Error> {
+    let name = mat(m, id)?.name;
+    let image = match t.trim().split_once(' ') {
+        _ if t.trim().eq_ignore_ascii_case("none") => None,
+        // its own text back changes nothing
+        _ if t.trim() == "embedded" && m.material_map(&name, map)?.is_some() => return Ok(()),
+        Some(("file", p)) => Some(ddc_model::fs::read(p.trim()).map_err(|e| Error::Invalid(format!("{p}: {e}")))?),
+        _ => return bad("a surface map is file PATH or none"),
+    };
+    m.set_material_map(&name, map, image)
+}
+
 fn color_text(c: Option<u32>) -> String {
     c.map_or_else(|| "none".into(), |c| format!("#{c:06x}"))
 }
@@ -189,6 +205,18 @@ fn graphics_set(m: &mut Model, v: ViewKey, t: &str) -> Result<(), Error> {
     })
 }
 
+fn render_set(m: &mut Model, t: &str) -> Result<(), Error> {
+    let now = gfx(m, ViewKey::ThreeD)?.render;
+    let new = match serde_json::from_str::<J>(t) {
+        Ok(j @ J::Object(_)) => ddc_model::ViewRender::from_json(&j),
+        _ => crate::render_look::parse_words(&now, t).map_err(Error::Invalid)?,
+    };
+    if new == now {
+        return Ok(());
+    }
+    m.set_view_render(ViewKey::ThreeD, new)
+}
+
 fn phase_get(m: &Model, v: ViewKey) -> Result<String, Error> {
     let p = m.view_phase(v)?;
     Ok(json!([p.phase, p.filter.key()]).to_string())
@@ -257,7 +285,16 @@ macro_rules! view_fields {
 
 const PLAN: [Field; 3] = view_fields!("plan_view");
 const SECTION: [Field; 3] = view_fields!("section_view");
-const THREE_D: [Field; 3] = view_fields!("view_3d");
+const fn with_render(f: [Field; 3], r: Field) -> [Field; 4] {
+    let [a, b, c] = f;
+    [a, b, c, r]
+}
+
+const THREE_D: [Field; 4] = with_render(
+    view_fields!("view_3d"),
+    field!("view_3d", "render", "text", "camera and render of the realistic style: words like mist=0.3 waves=1 haze_distance=0.5 ev=1 sun=270/8, `reset`, or the JSON read back", [],
+        |m, _id| Ok(gfx(m, ViewKey::ThreeD)?.render.to_json().to_string()), |m, _id, t| render_set(m, t)),
+);
 
 pub static FIELDS: &[Field] = &[
     field!("material", "name", "text", "", [], |m, id| Ok(mat(m, id)?.name), |m, id, t| mat_edit(m, id, |s| {
@@ -334,6 +371,10 @@ pub static FIELDS: &[Field] = &[
             let (scale_m, rotation_deg) = cur.map_or((1.0, 0.0), |c| (c.scale_m, c.rotation_deg));
             m.set_material_texture(&name, Some((MaterialTexture { source, scale_m, rotation_deg }, None)))
         }),
+    field!("material", "normal_map", "text", "relief picture: file PATH (PNG or JPEG, green up) or none; needs a texture", [],
+        |m, id| map_get(m, id, ddc_model::SurfaceMap::Normal), |m, id, t| map_set(m, id, ddc_model::SurfaceMap::Normal, t)),
+    field!("material", "rough_map", "text", "roughness picture: file PATH (PNG or JPEG, white rough) or none; needs a texture", [],
+        |m, id| map_get(m, id, ddc_model::SurfaceMap::Rough), |m, id, t| map_set(m, id, ddc_model::SurfaceMap::Rough, t)),
     field!("material", "texture_size", "list", "[scale m, rotation deg] of the texture", [],
         |m, id| texture_of(m, id)?
             .map(|t| format!("[{}, {}]", show(t.scale_m), show(t.rotation_deg)))
@@ -417,5 +458,5 @@ pub static FIELDS: &[Field] = &[
     field!("plan_view", "range", "list", "[cut, bottom, depth, top or none], m from the level", [], range_get, range_set),
     PLAN[0], PLAN[1], PLAN[2],
     SECTION[0], SECTION[1], SECTION[2],
-    THREE_D[0], THREE_D[1], THREE_D[2],
+    THREE_D[0], THREE_D[1], THREE_D[2], THREE_D[3],
 ];

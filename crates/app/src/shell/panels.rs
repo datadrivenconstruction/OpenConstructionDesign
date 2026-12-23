@@ -846,18 +846,30 @@ impl EditorApp {
         let mut fold = false;
         let mut erp = false;
         let hit = super::panel_fold::head_hit(ui, "props", super::dock_ui::PANEL_HEAD_H);
+        let compact = self.chrome.dock.props_compact && !float;
         super::dock_ui::head(ui, |ui| {
+            let help_tip = format!("{}  ·  F1", c.t("help.panel_btn"));
             if !float {
-                ui.label(
-                    th.rich(Role::PanelHeader, &c.t("props.title")),
-                );
+                let title = th.rich(Role::PanelHeader, &c.t("props.title"));
+                // the narrow panel of a small screen has no room for "?" beside "ERP": the title opens the help
+                if compact {
+                    let r = ui.add(egui::Label::new(title).sense(egui::Sense::click()));
+                    let r = r.on_hover_cursor(egui::CursorIcon::Help).on_hover_text(&help_tip);
+                    if r.clicked() {
+                        ddc_ui::help_ctx::request(ui.ctx(), "panel.properties");
+                    }
+                } else {
+                    ui.label(title);
+                }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // a floating panel closes by its window's cross
                 if !float {
                     fold = super::panel_fold::chevron(ui, th, c, &fold_keys, "props", None);
                 }
-                ddc_ui::widgets::help_button(ui, "panel.properties", &format!("{}  ·  F1", c.t("help.panel_btn")));
+                if !compact {
+                    ddc_ui::widgets::help_button(ui, "panel.properties", &help_tip);
+                }
                 moved = dock_place::grip(ui, th, c, icons, spot);
                 let (label, tip) = (c.t("erp_panel.tab"), c.t("erp_panel.tab_tip"));
                 let b = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&tip, &erp_keys);
@@ -1635,6 +1647,7 @@ impl EditorApp {
             }
         }
         if full || relink || self.scene_prev != prev {
+            let _span = crate::shot_timing::span("meshes");
             // base scene before 3D view decorations (box fills, styles): shape previews
             // are layered on it, not on the `view3d` result
             let (mut meshes, inst) = if full || relink {
@@ -1647,10 +1660,11 @@ impl EditorApp {
                     Some(sc) => sc,
                     None => {
                         // editor and networks (`mep3d`) + `edit3d::scene3d` providers
-                        let (sc, ext) = crate::edit3d::scene3d::compose_with(
-                            &mut self.ed,
-                            &mut self.view.e3.cache,
-                        );
+                        let cached = self.opening.take().filter(|o| o.0 == crate::open::viewcache::stamp(&self.ed));
+                        let (sc, ext) = match cached {
+                            Some((_, sc, ext)) => (sc, ext),
+                            None => crate::edit3d::scene3d::compose_with(&mut self.ed, &mut self.view.e3.cache),
+                        };
                         self.scene_shown = None;
                         self.clash.dirty3d = false;
                         let _span = ddc_model::perf::span("frame3d.paint");

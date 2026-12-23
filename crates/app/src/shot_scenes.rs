@@ -336,6 +336,158 @@ fn topo(ed: &mut Editor) -> Result<(), String> {
     ed.reload().map_err(e)
 }
 
+/// Round brick columns on flat ground beside water: pictures on round bodies, ripples and mist.
+fn round_water(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    let points = (0..5).flat_map(|j| (0..5).map(move |i| (f64::from(i) * 12.0 - 8.0, f64::from(j) * 12.0 - 8.0, 0.0))).collect();
+    let id = m
+        .add_toposolid(&TopoSpec { name: t("shot_scenes.site"), thickness: 2.0, material: "earth".into(), points, ..Default::default() })
+        .map_err(e)?;
+    m.add_topo_region(id, &t("shot_scenes.pad"), "water", &rect(-2.0, 6.0, 30.0, 34.0)).map_err(e)?;
+    let brick = m.add_member_type("Brick D1600", &MemberShape::Circle { d: 1.6 }, "Brick").map_err(e)?;
+    for x in [2.0, 7.0, 12.0] {
+        m.add_column(&ColumnSpec {
+            level,
+            top_level: None,
+            member_type: brick,
+            structural: true,
+            at: (x, 2.0),
+            base_offset: 0.0,
+            top_offset: 4.0 + x / 4.0,
+            rotation: 0.0,
+            top_at: None,
+        })
+        .map_err(e)?;
+    }
+    ed.reload().map_err(e)
+}
+
+/// Flat ground for the picture scenes, water beyond `shore` when given.
+fn flat_ground(m: &mut Model, shore: Option<f64>) -> Result<(), ddc_model::Error> {
+    let points = (0..5).flat_map(|j| (0..5).map(move |i| (f64::from(i) * 20.0 - 30.0, f64::from(j) * 20.0 - 40.0, 0.0))).collect();
+    let id = m.add_toposolid(&TopoSpec { name: t("shot_scenes.site"), thickness: 2.0, material: "earth".into(), points, ..Default::default() })?;
+    if let Some(y) = shore {
+        m.add_topo_region(id, &t("shot_scenes.pad"), "water", &rect(-28.0, -38.0, 48.0, y))?;
+    }
+    Ok(())
+}
+
+/// A body of revolution about an axis leaning `lean` radians: rings of (radius, height).
+fn lathe(at: (f64, f64), lean: f64, rings: &[(f64, f64)]) -> ddc_geom::mesh::Mesh {
+    const N: u32 = 48;
+    let mut positions = vec![];
+    for &(r, z) in rings {
+        for k in 0..N {
+            let a = std::f64::consts::TAU * f64::from(k) / f64::from(N);
+            let (x, y) = (r * a.cos(), r * a.sin());
+            positions.push(v3(at.0 + x * lean.cos() + z * lean.sin(), at.1 + y, z * lean.cos() - x * lean.sin()));
+        }
+    }
+    let mut triangles = vec![];
+    for i in 0..rings.len() as u32 - 1 {
+        for k in 0..N {
+            let (p, q) = (i * N + k, i * N + (k + 1) % N);
+            triangles.extend([[p, q, q + N], [p, q + N, p + N]]);
+        }
+    }
+    let face_of = vec![0; triangles.len()];
+    ddc_geom::mesh::Mesh { positions, triangles, face_of }
+}
+
+/// Round things to judge the pictures on: brick and tile columns (the tiles turned 30 degrees),
+/// a tiled pipe, a sphere, a vase and a leaning cylinder of brick.
+fn judge_round(ed: &mut Editor) -> Result<(), String> {
+    use ddc_model::{MaterialTexture, MepDomain, MepSection, MepShape, MeshScope, PipeMaterial, RunSpec, SystemKind};
+    let e = |e: ddc_model::Error| e.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    flat_ground(m, None).map_err(e)?;
+    let brick = m.add_member_type("Brick D1600", &MemberShape::Circle { d: 1.6 }, "Brick").map_err(e)?;
+    let tiled = m.add_member_type("Tiled D1200", &MemberShape::Circle { d: 1.2 }, "Ceramic").map_err(e)?;
+    column(m, level, brick, (0.0, 0.0)).map_err(e)?;
+    column(m, level, tiled, (2.4, 0.0)).map_err(e)?;
+    // the same tiles not turned: rows level, joints upright
+    let straight = m.add_member_type("Level D1200", &MemberShape::Circle { d: 1.2 }, "Ceramic level").map_err(e)?;
+    column(m, level, straight, (-2.4, 0.0)).map_err(e)?;
+    m.set_material_texture("Ceramic level", Some((MaterialTexture::builtin("tile", 0.5), None))).map_err(e)?;
+    let mut turned = MaterialTexture::builtin("tile", 0.5);
+    turned.rotation_deg = 30.0;
+    m.set_material_texture("Ceramic", Some((turned, None))).map_err(e)?;
+    let sys = m.add_mep_system("s", SystemKind::ColdWater).map_err(e)?;
+    let mut run = RunSpec::new(sys, level, MepSection::new(MepDomain::Pipe, MepShape::Round { d: 0.6 }), vec![(4.4, 0.0, 0.0), (4.4, 0.0, 3.3)]);
+    run.material = Some(PipeMaterial::ALL[0]);
+    m.add_mep_run(&run).map_err(e)?;
+    m.set_material_texture(PipeMaterial::ALL[0].name(), Some((MaterialTexture::builtin("tile", 0.3), None))).map_err(e)?;
+    let ball: Vec<(f64, f64)> = (0..=24).map(|i| {
+        let a = std::f64::consts::PI * f64::from(i) / 24.0;
+        (0.9 * a.sin().max(0.01), 0.9 - 0.9 * a.cos())
+    }).collect();
+    let vase: Vec<(f64, f64)> = (0..=24).map(|i| {
+        let t = f64::from(i) / 24.0;
+        (0.6 + 0.3 * (t * std::f64::consts::TAU).sin(), 3.0 * t)
+    }).collect();
+    for (name, mesh) in [
+        ("sphere", lathe((6.4, 0.0), 0.0, &ball)),
+        ("vase", lathe((8.8, 0.0), 0.0, &vase)),
+        ("leaning", lathe((10.6, 0.0), 0.45, &[(0.55, 0.0), (0.55, 1.1), (0.55, 2.2), (0.55, 3.3)])),
+    ] {
+        let id = m.add_mesh(Some(level), "generic", name, &mesh).map_err(e)?;
+        m.set_mesh_material(MeshScope::Element, &[id.to_string()], Some("Brick")).map_err(e)?;
+    }
+    ed.reload().map_err(e)
+}
+
+/// A brick house with windows right at the water.
+fn judge_water(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let level = ed.level;
+    let m = &mut ed.model;
+    flat_ground(m, Some(-1.0)).map_err(e)?;
+    let wall_type = m.add_wall_type("Brick wall", &[LayerSpec { material: "Brick".into(), thickness: 0.3 }]).map_err(e)?;
+    let (w, d) = (14.0, 8.0);
+    for (k, (a, b)) in [((0.0, 0.0), (w, 0.0)), ((w, 0.0), (w, d)), ((w, d), (0.0, d)), ((0.0, d), (0.0, 0.0))].into_iter().enumerate() {
+        let wall = m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 6.0, wall_type, offset0: None }).map_err(e)?;
+        if k == 0 {
+            for i in 0..4 {
+                let o = ddc_model::OpeningSpec { along: 2.0 + 3.3 * f64::from(i), width: 1.4, sill: 1.0, height: 1.6, kind: "window".into() };
+                m.add_opening(wall, &o).map_err(e)?;
+            }
+        }
+    }
+    ed.reload().map_err(e)
+}
+
+/// The mortar joints of the built-in brick as a relief map, made here from its heights.
+fn joint_relief(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    let px = ddc_render::texture::LAYER_PX;
+    let brick = ddc_render::texture::TexLayer::builtin("brick", None, 0.0).ok_or("no brick")?;
+    let height = |x: u32, y: u32| f32::from(brick.rgba[(((y % px) * px + x % px) * 4 + 3) as usize]) / 255.0;
+    let mut data = Vec::with_capacity((px * px * 4) as usize);
+    for y in 0..px {
+        for x in 0..px {
+            let dx = height(x + 1, y) - height(x + px - 1, y);
+            let dy = height(x, y + 1) - height(x, y + px - 1);
+            let byte = |v: f32| (128.0 + 127.0 * (v * 2.5).clamp(-0.8, 0.8)) as u8;
+            // up in the picture is against y
+            data.extend([byte(-dx), byte(dy), 220, 255]);
+        }
+    }
+    let mut bytes = vec![];
+    {
+        let mut enc = png::Encoder::new(&mut bytes, px, px);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.write_header().and_then(|mut w| w.write_image_data(&data)).map_err(|e| e.to_string())?;
+    }
+    let tex = ddc_model::MaterialTexture::builtin("brick", 0.6);
+    ed.model.set_material_texture("Brick", Some((tex, None))).map_err(e)?;
+    ed.model.set_material_map("Brick", ddc_model::SurfaceMap::Normal, Some(bytes)).map_err(e)?;
+    ed.reload().map_err(e)
+}
+
 /// Frame: columns on pad footings, beams, bracing, pile-cap slab.
 fn structure(ed: &mut Editor) -> Result<(), String> {
     let e = |e: ddc_model::Error| e.to_string();
@@ -913,6 +1065,13 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "elems" => elems(ed)?,
         "elems_floor" => elems_floor(ed)?,
         "tower" => tower(ed)?,
+        "round_water" => round_water(ed)?,
+        "judge_round" => judge_round(ed)?,
+        "judge_water" => judge_water(ed)?,
+        "judge_relief" => {
+            judge_water(ed)?;
+            joint_relief(ed)?
+        }
         "street" => street(ed)?,
         "wall_finish" => wall_finish(ed)?,
         "welds" => welds(ed)?,
