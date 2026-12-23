@@ -184,7 +184,7 @@ pub fn count_and_period(stats: &serde_json::Value) -> (usize, f64) {
 pub fn done_text(stats: &serde_json::Value) -> String {
     let (n, t) = count_and_period(stats);
     let done = crate::tr("modal.done", &[("n", &n.to_string()), ("t", &format!("{t:.3}"))]);
-    format!("{done} {}", crate::tr("calc.modal.members_only", &[]))
+    done
 }
 
 fn show(a: &mut EditorApp, mode: Option<usize>, stats: &serde_json::Value) {
