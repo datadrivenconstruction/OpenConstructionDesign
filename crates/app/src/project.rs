@@ -1184,6 +1184,16 @@ impl Editor {
         let n = name.trim();
         self.project.host_name = (!n.is_empty()).then(|| n.to_string());
     }
+
+    /// The name a model loaded from bytes carries itself; the host may name it afterwards.
+    pub fn name_from_model(&mut self) {
+        let own = self.model.project_info().ok().map(|i| i.name).filter(|n| !n.trim().is_empty());
+        let name = own.or_else(|| {
+            let projects = crate::ai::project_plan::stored(&self.model).ok()?;
+            projects.first()?.1["input"]["name"].as_str().map(str::to_string)
+        });
+        self.set_host_name(name.as_deref().unwrap_or_default());
+    }
 }
 
 fn new_working() -> Option<(Model, WorkFile)> {
@@ -1719,6 +1729,22 @@ mod tests {
         ed.set_host_name("Wohnhaus");
         ed.replace_model(Model::open(":memory:").unwrap()).unwrap();
         assert_eq!(ed.project_name(), None, "another model has another name");
+    }
+
+    #[test]
+    fn a_model_without_a_file_shows_the_name_it_carries() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.name_from_model();
+        assert_eq!(ed.project_name(), None);
+        let spec = r#"{"input":{"name":"Sample court"}}"#.to_string();
+        let value = rusqlite::types::Value::Text(spec);
+        ed.model.set_prop("gen_project", 0, "P1|spec", Some((value, ""))).unwrap();
+        ed.name_from_model();
+        assert_eq!(ed.project_name().as_deref(), Some("Sample court"));
+        let info = ddc_model::ProjectInfo { name: "Own name".into(), ..Default::default() };
+        ed.model.set_project_info(&info).unwrap();
+        ed.name_from_model();
+        assert_eq!(ed.project_name().as_deref(), Some("Own name"));
     }
 
     #[test]

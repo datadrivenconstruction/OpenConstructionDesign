@@ -327,6 +327,7 @@ impl WebEditor {
                 return Ok(());
             }
             a.ed.replace_model(m)?;
+            a.ed.name_from_model();
             crate::project_ui::show_whole_model(a);
             a.ed.model.set_query_only(view_only)
         })?
