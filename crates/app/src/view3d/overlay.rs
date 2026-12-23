@@ -337,9 +337,10 @@ pub fn show(
             }) {
                 // an area of its own: the one-line size stays known for the next frame
                 let at = egui::pos2(plate.center().x, plate.bottom());
+                let align = if v.nav.labels_lang.is_some_and(|l| l.is_rtl()) { egui::Align::Max } else { egui::Align::Min };
                 let r = ddc_ui::z::on_view(&ctx, hint_id.with("wrapped"), egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
                     frame(v.dark).show(ui, |ui| {
-                        ui.add(egui::Label::new(lines).extend());
+                        ui.add(egui::Label::new(lines).extend().halign(align));
                     });
                 });
                 crate::foot::note_rect(&ctx, r);

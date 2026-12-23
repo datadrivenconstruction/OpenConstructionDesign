@@ -653,6 +653,47 @@ fn qa_rtl_3d_hint_is_shaped_and_clears_the_section_box() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// With a selection that leaves no room for one line the 3D hint wraps, and stays painted frame
+/// after frame.
+#[test]
+fn qa_3d_hint_wraps_beside_a_large_selection_and_stays() {
+    isolate();
+    let want = ddc_ui::Catalog::new(Lang::De).t_in(Lang::De, crate::nav_scheme::hint_key());
+    let mut bad = vec![];
+    for screen in [(1366.0, 800.0), (1280.0, 720.0), (1024.0, 700.0)] {
+        let mut app: EditorApp = app_in(Lang::De);
+        app.ed.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(8.0, 0.0), 0.0)]);
+        let (ctx, mut th) = driven_ctx();
+        step(&mut app, &ctx, &mut th, screen, vec![]);
+        app.run("view.3d");
+        step(&mut app, &ctx, &mut th, screen, vec![]);
+        app.run("view.section_box");
+        for _ in 0..10 {
+            step(&mut app, &ctx, &mut th, screen, vec![]);
+        }
+        let place = |ctx: &egui::Context| {
+            ctx.data(|d| d.get_temp::<Option<egui::Rect>>(egui::Id::new("layout.v3d_hint"))).flatten()
+        };
+        let settled = place(&ctx);
+        for frame in 0..3 {
+            let pass = ctx.cumulative_pass_nr();
+            let p = step(&mut app, &ctx, &mut th, screen, vec![]);
+            // only painted shapes are in the probe: a sizing pass leaves no text there
+            if !p.text.iter().any(|t| t.contains('\n') && t.replace('\n', " ") == want) {
+                bad.push(format!("{screen:?} frame {frame}: the wrapped hint is not painted"));
+            }
+            if settled.is_none() || place(&ctx) != settled {
+                bad.push(format!("{screen:?} frame {frame}: the hint moved: {settled:?} then {:?}", place(&ctx)));
+            }
+            let passes = ctx.cumulative_pass_nr() - pass;
+            if passes != 1 {
+                bad.push(format!("{screen:?} frame {frame}: {passes} passes, a measuring pass is still asked for"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 /// The start card of an empty model has its own text path (tiles, lead, hints, recent rows):
 /// in Arabic none of it is drawn unjoined and mirrored.
 #[test]
