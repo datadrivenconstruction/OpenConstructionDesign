@@ -925,6 +925,7 @@ mod tests {
     #[test]
     fn queued_build_work_asks_for_a_frame_without_input() {
         let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
         let mut view = Viewport::default();
         let scene = Scene::new(vec![]);
         // retried: the waker is global and another test's view may take it in between
