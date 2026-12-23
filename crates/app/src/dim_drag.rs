@@ -88,7 +88,7 @@ impl DimDrag {
     fn hold(&mut self, name: &str, value: f64) -> Result<(), String> {
         let index = self.handles.iter().position(|h| h.param == name).ok_or_else(|| format!("no arrow of {name} yet"))?;
         let start = self.handles[index].value;
-        self.active = Some(Grab { index, start, value: start, typed: String::new(), pointer: false, from: Pos2::ZERO, along: Vec2::ZERO, stop: None, released: false, checked: None });
+        self.active = Some(Grab { index, start, value: start, typed: String::new(), pointer: false, from: Pos2::ZERO, along: Vec2::ZERO, stop: None, released: false, moved: false, checked: None });
         self.set(index, value);
         Ok(())
     }
@@ -333,6 +333,10 @@ impl DimDrag {
             }
             self.hits.push(hit);
             let resp = ui.interact(hit, id.with(("dim", &h.param)), Sense::click_and_drag());
+            // the pointer chose another arrow than the focused one: the keys go where the eye is
+            if only == Some(i) && self.by_pointer && self.last_focus.is_some_and(|f| f != i) {
+                resp.request_focus();
+            }
             let resp = resp.on_hover_text(crate::tr("fe.drag.hint", &[("name", &h.param)]));
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, format!("{} {}", h.param, length(value))));
             // pixels of one metre along the axis

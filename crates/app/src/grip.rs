@@ -6,6 +6,9 @@
 use ddc_geom::component::drag::{self, Stop};
 use egui::{Event, Key, Modifiers, Pos2, Vec2};
 
+/// A press that jitters less than this far in screen points changes nothing.
+const SLOP: f32 = 6.0;
+
 /// The handle held by pointer or keyboard.
 pub struct Grab {
     pub index: usize,
@@ -21,6 +24,8 @@ pub struct Grab {
     pub stop: Option<Stop>,
     /// Let go: held until the owner has written or refused the value.
     pub released: bool,
+    /// The pointer has once gone farther than [`SLOP`] from where it was pressed.
+    pub moved: bool,
     pub checked: Option<Result<(), String>>,
 }
 
@@ -65,6 +70,7 @@ pub fn answer(ui: &mut egui::Ui, resp: &egui::Response, host: &mut impl Host, sp
         along: spec.along,
         stop: None,
         released: false,
+        moved: false,
         checked: None,
     };
     if resp.clicked() || resp.drag_started() {
@@ -137,7 +143,13 @@ pub fn answer(ui: &mut egui::Ui, resp: &egui::Response, host: &mut impl Host, sp
                 // an exact number is taken as written, not snapped
                 want = (spec.parse)(&act.typed);
             } else if act.pointer {
-                want = ui.input(|x| x.pointer.latest_pos()).and_then(|p| (spec.track)(act, p));
+                let at = ui.input(|x| x.pointer.latest_pos());
+                want = at.and_then(|p| (spec.track)(act, p));
+                // until the pointer has really moved, the exact value stays
+                act.moved |= at.is_some_and(|p| p.distance(act.from) > SLOP);
+                if !act.moved {
+                    want = Some(act.start);
+                }
             }
         }
         if let Some(v) = want {
