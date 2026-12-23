@@ -2424,6 +2424,12 @@ impl Family {
             notes: all_notes(notes.take(), said),
         };
         self.ext.finish_build(r, lod, &mut b, faults, cut)?;
+        // nested families are built in there and leave their notes with this build
+        for x in notes.take() {
+            if !b.notes.contains(&x) {
+                b.notes.push(x);
+            }
+        }
         Ok(b)
     }
 
