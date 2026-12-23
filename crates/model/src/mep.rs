@@ -335,6 +335,7 @@ struct NetAt {
     key: NetKey,
     ports: Option<Arc<Ports>>,
     net: Option<Arc<MepNetwork>>,
+    groups: Option<Arc<grouping::Groups>>,
 }
 
 type NetKey = (u64, i64);
@@ -850,8 +851,22 @@ impl Model {
     fn net_keep(&self, key: NetKey, ports: Option<Arc<Ports>>, net: Option<Arc<MepNetwork>>) {
         let mut g = self.net_cache.0.lock().unwrap_or_else(|e| e.into_inner());
         let old = g.take().filter(|n| n.key == key);
-        let (p, n) = old.map_or((None, None), |o| (o.ports, o.net));
-        *g = Some(NetAt { key, ports: ports.or(p), net: net.or(n) });
+        let (p, n, groups) = old.map_or((None, None, None), |o| (o.ports, o.net, o.groups));
+        *g = Some(NetAt { key, ports: ports.or(p), net: net.or(n), groups });
+    }
+
+    /// The groups of the circuits kept for the model as it stands, and the key of that state.
+    pub(crate) fn groups_at(&self) -> Result<(Option<Arc<grouping::Groups>>, NetKey), Error> {
+        let key = self.net_at()?.2;
+        let g = self.net_cache.0.lock().unwrap_or_else(|e| e.into_inner());
+        Ok((g.as_ref().filter(|n| n.key == key).and_then(|n| n.groups.clone()), key))
+    }
+
+    pub(crate) fn groups_keep(&self, key: NetKey, groups: Arc<grouping::Groups>) {
+        let mut g = self.net_cache.0.lock().unwrap_or_else(|e| e.into_inner());
+        let old = g.take().filter(|n| n.key == key);
+        let (ports, net) = old.map_or((None, None), |o| (o.ports, o.net));
+        *g = Some(NetAt { key, ports, net, groups: Some(groups) });
     }
 
     /// All component connections, read once per model state.
@@ -1872,6 +1887,8 @@ mod cable;
 mod carrier;
 pub use carrier::{cable_fill_limit, CableFill, CableFills};
 mod circuit;
+mod grouping;
+pub use grouping::as_routed;
 mod wires;
 pub use wires::{bow as wire_bow, cable_mesh, CircuitWire, CABLE_DRAWN_R};
 mod single_line;
@@ -1884,7 +1901,7 @@ pub use autoroute::{LayoutPart, NetReq, Planned, RouteFrom, RouteMetrics, VARIAN
 pub use build::{Built, MepBuild, SysRef};
 pub(crate) use circuit::{migrate as migrate_circuits, prune as prune_circuits};
 pub use circuit::{
-    auto_size, current_source, preview_rules, size_for_breaker, Circuit, CircuitDevice, CircuitIssue, CircuitKind, CircuitReport,
+    auto_size, current_source, grouped_by_count, preview_rules, size_for_breaker, Circuit, CircuitDevice, CircuitIssue, CircuitKind, CircuitReport,
     CircuitSpec, CableTrace, PanelSchedule,
 };
 
@@ -1909,6 +1926,8 @@ mod inline_tests;
 mod ends_tests;
 #[cfg(test)]
 mod autoroute_tests;
+#[cfg(test)]
+mod grouping_tests;
 #[cfg(test)]
 mod hvac_tests;
 #[cfg(test)]

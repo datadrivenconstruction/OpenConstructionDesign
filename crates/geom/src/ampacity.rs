@@ -28,6 +28,9 @@
 use std::f64::consts::PI;
 use std::fmt;
 
+/// Bound of the neighbours' heat in equivalent circuits, far past what any cable holds.
+const MOST_EQUIVALENT: f64 = 1000.0;
+
 /// Highest steady temperature of PVC insulation, C.
 pub const CONDUCTOR_C: f64 = 70.0;
 /// A colder place counts as this warm: it is warmer in another season.
@@ -38,7 +41,15 @@ const LEAST_RISE: f64 = 5.0;
 const SECTIONS: (f64, f64) = (1.0, 150.0);
 /// Aluminium below this fails at its terminals before it gets hot.
 const ALUMINIUM_FROM: f64 = 16.0;
-const MOST_CIRCUITS: u32 = 20;
+pub const MOST_CIRCUITS: u32 = 20;
+/// The thinnest conductor the model holds for, mm2.
+pub const LEAST_SECTION: f64 = SECTIONS.0;
+/// Axis distance beyond which cables in the ground add nothing to each other, m: where the image
+/// term of a neighbour, ln(2 depth / distance), ends.
+pub const GROUND_REACH: f64 = 2.0 * DEPTH;
+/// Thermal conductivity of the conductor metals, W/(m K) (Lienhard, table A.1).
+const K_COPPER: f64 = 398.0;
+const K_ALUMINIUM: f64 = 237.0;
 
 /// Thermal conductivity of PVC, W/(m K).
 const K_PVC: f64 = 0.16;
@@ -155,17 +166,29 @@ fn core(section: f64) -> (f64, f64) {
     (d, d + 2.0 * (0.6 + 0.1 * section.sqrt()) * 1e-3)
 }
 
-/// Heat transfer of a horizontal cylinder in still air, W/(m2 K): convection and radiation.
-fn surface_coefficient(d: f64, surface: f64, air: f64) -> f64 {
+/// Nusselt number of a horizontal cylinder in still air and the conductivity of that air.
+fn nusselt(d: f64, surface: f64, air: f64) -> (f64, f64) {
     let film = (surface + air) / 2.0;
     let k = 0.0243 + 7.0e-5 * film;
     let nu = 13.3e-6 + 9.3e-8 * film;
     let pr = 0.71f64;
     let ra = GRAVITY / (film + KELVIN) * (surface - air) * d.powi(3) / (nu * nu) * pr;
     let damp = (1.0 + (0.559 / pr).powf(9.0 / 16.0)).powf(8.0 / 27.0);
-    let nusselt = (0.6 + 0.387 * ra.powf(1.0 / 6.0) / damp).powi(2);
+    ((0.6 + 0.387 * ra.powf(1.0 / 6.0) / damp).powi(2), k)
+}
+
+/// Heat transfer of a horizontal cylinder in still air, W/(m2 K): convection and radiation.
+fn surface_coefficient(d: f64, surface: f64, air: f64) -> f64 {
+    let (n, k) = nusselt(d, surface, air);
     let (a, b) = (surface + KELVIN, air + KELVIN);
-    nusselt * k / d + EMISSIVITY * STEFAN_BOLTZMANN * (a * a + b * b) * (a + b)
+    n * k / d + EMISSIVITY * STEFAN_BOLTZMANN * (a * a + b * b) * (a + b)
+}
+
+/// Thickness of the warm air layer around a body of outline `d`, m: d / Nu. Two bodies in air
+/// whose layers touch heat each other.
+pub fn air_layer(d: f64, air: f64) -> f64 {
+    let air = air.clamp(COLDEST_C, CONDUCTOR_C - LEAST_RISE);
+    d / nusselt(d, (CONDUCTOR_C + air) / 2.0, air).0
 }
 
 /// Heat, W/m, that an outline of diameter `d` gives to air when `inner` K m/W lie between the
@@ -191,8 +214,12 @@ fn bundle(n: f64, k: f64) -> f64 {
 
 /// Heat one circuit may give off, W/m.
 fn heat(c: &Cable, ambient: f64) -> f64 {
+    heat_of(c, f64::from(c.grouped), ambient)
+}
+
+/// `heat` with `g` equal circuits side by side, not only whole ones.
+fn heat_of(c: &Cable, g: f64, ambient: f64) -> f64 {
     let n = f64::from(c.loaded);
-    let g = f64::from(c.grouped);
     let (d, di) = core(c.section);
     // per watt of the circuit; the inner half of the insulation of a core is of no use
     let insulation = 2.0 * wall(di, d, K_PVC) / n;
@@ -226,9 +253,10 @@ fn heat(c: &Cable, ambient: f64) -> f64 {
     match c.laying {
         Laying::Ground => {
             // the middle cable of a row that touches: its own rise and that of every neighbour
-            let row: f64 = (1..c.grouped)
-                .map(|j| (2.0 * DEPTH / (f64::from(j.div_ceil(2)) * outer)).ln())
-                .sum();
+            let near = |j: u32| (2.0 * DEPTH / (f64::from(j.div_ceil(2)) * outer)).ln().max(0.0);
+            let whole = g.floor() as u32;
+            // part of one more neighbour, part of its rise
+            let row: f64 = (1..whole).map(near).sum::<f64>() + (g - g.floor()) * near(whole);
             let soil = ((4.0 * DEPTH / outer).ln() + row) / (2.0 * PI * K_SOIL);
             (CONDUCTOR_C - ambient) / (insulation + sheath + soil)
         }
@@ -240,6 +268,20 @@ fn heat(c: &Cable, ambient: f64) -> f64 {
             ) / g
         }
     }
+}
+
+/// Length of a shared stretch from which it counts, m: the distance over which the conductors
+/// carry the heat of a warmer piece away, sqrt(k A dT / q), of the circuit alone.
+pub fn healing_length(c: &Cable) -> Result<f64, Outside> {
+    let alone = Cable { grouped: 1, ..*c };
+    current(&alone)?;
+    let k = match c.metal {
+        Metal::Copper => K_COPPER,
+        Metal::Aluminium => K_ALUMINIUM,
+    };
+    let ambient = c.ambient_c.max(COLDEST_C);
+    let area = f64::from(c.loaded) * c.section * 1e-6;
+    Ok((k * area * (CONDUCTOR_C - ambient) / heat(&alone, ambient)).sqrt())
 }
 
 /// Continuous current of the circuit before rounding, A.
@@ -261,6 +303,27 @@ pub fn current(c: &Cable) -> Result<f64, Outside> {
     }
     let q = heat(c, c.ambient_c.max(COLDEST_C));
     Ok((q / (f64::from(c.loaded) * resistance(c))).sqrt())
+}
+
+/// Heat, W/m, of the loaded conductors of the circuit at `amps`.
+pub fn loss(c: &Cable, amps: f64) -> f64 {
+    f64::from(c.loaded) * resistance(c) * amps * amps
+}
+
+/// Continuous current of the circuit before rounding, A, while the circuits beside it
+/// give off `watts` W/m. They count as that heat in circuits of this cable at `rated` A, each with
+/// its own conductors: neighbours as warm as this one give the current of that many side by side.
+pub fn current_beside(c: &Cable, rated: f64, watts: f64) -> Result<f64, Outside> {
+    current(c)?;
+    let own = loss(c, rated);
+    let more = if own > 0.0 && watts > 0.0 { (watts / own).min(MOST_EQUIVALENT) } else { 0.0 };
+    let q = heat_of(c, f64::from(c.grouped) + more, c.ambient_c.max(COLDEST_C));
+    Ok((q / (f64::from(c.loaded) * resistance(c))).sqrt())
+}
+
+/// `current_beside` in whole amperes, rounded down.
+pub fn amps_beside(c: &Cable, rated: f64, watts: f64) -> Result<f64, Outside> {
+    current_beside(c, rated, watts).map(f64::floor)
 }
 
 /// Continuous current of the circuit, whole amperes, rounded down.
@@ -286,6 +349,25 @@ mod tests {
             ambient_c: 30.0,
             grouped: 1,
         }
+    }
+
+    #[test]
+    fn neighbours_count_by_their_heat() {
+        for c in all() {
+            let rated = amps(&c).unwrap();
+            let same = |n: u32| amps_beside(&c, rated, f64::from(n - 1) * loss(&c, rated)).unwrap();
+            assert_eq!(same(1), rated, "{c:?}");
+            assert_eq!(same(6), amps(&Cable { grouped: 6, ..c }).unwrap(), "{c:?}");
+        }
+    }
+
+    #[test]
+    fn a_thick_neighbour_heats_a_thin_cable_by_its_own_section() {
+        let thin = cable(2.5, 2, Laying::Surface);
+        let thick = cable(70.0, 3, Laying::Surface);
+        let thick_beside = amps_beside(&thin, 16.0, loss(&thick, 150.0)).unwrap();
+        // a loaded feeder gives off more than a second circuit as thin as this one
+        assert!(thick_beside < amps(&Cable { grouped: 2, ..thin }).unwrap(), "{thick_beside}");
     }
 
     fn all() -> impl Iterator<Item = Cable> {
