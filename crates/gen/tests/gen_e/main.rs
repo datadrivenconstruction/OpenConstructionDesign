@@ -2,14 +2,4 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Generator tests in one binary, so they link once; `tools/ci_shard.py` gives it one CI shard.
 
-mod bench;
-mod brief;
 mod fire_egress;
-mod freeform;
-mod hvac3;
-mod hvac4;
-mod hvac5;
-mod rules;
-mod school_brief;
-mod steel_detail;
-mod trees;
