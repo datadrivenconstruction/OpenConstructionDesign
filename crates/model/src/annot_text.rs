@@ -26,7 +26,7 @@ mod tests;
 
 pub use batch::AnnoBatchItem;
 pub use drafting::DraftingDef;
-pub use layout::{dash_segments, stroke_hit, strokes_bbox, AnnoCtx, AnnoStroke, MAX_DASHES};
+pub use layout::{dash_segments, feet_inches, level_in_feet, stroke_hit, strokes_bbox, AnnoCtx, AnnoStroke, MAX_DASHES};
 pub use legend::{LegendDef, LegendPlace, LegendRow, LegendSwatch};
 
 type P = (f64, f64);
