@@ -1035,6 +1035,7 @@ pub struct CompileCx<'a> {
 
 /// Compiles and executes one item on the scratch copy; a failure leaves the copy as it was.
 pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanError> {
+        let _probe = ddc_model::perf::span("probe.compile_one");
     let top = cx.ed.model.op_top()?;
     let saved = cx.slots.clone();
     // a project's own rebuild works around its locks (`project_plan::revise`)
