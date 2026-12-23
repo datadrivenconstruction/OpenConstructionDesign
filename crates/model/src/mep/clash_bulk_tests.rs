@@ -420,3 +420,21 @@ fn a_fall_in_the_system_puts_every_run_of_it_in_the_jog_check() {
     let near = m.jog_near(mover, sw, &points).unwrap();
     assert_eq!(near, vec![mover, falling]);
 }
+
+#[test]
+fn a_jog_that_only_trades_one_clash_for_another_is_refused() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let wall = m.add_wall_type("W200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    m.add_wall(&WallSpec { a: (3.0, -1.0), b: (3.0, 1.0), level: l, base_offset: 0.0, height: 3.0, wall_type: wall, offset0: None }).unwrap();
+    let run = pipe(&mut m, cw, l, vec![(0.0, 0.0, 2.9), (6.0, 0.0, 2.9)]);
+    // a slab just over the wall: the only way over runs through it
+    let slab = m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    m.add_slab(&SlabSpec { level: l, slab_type: slab, offset: 3.25, outer: vec![(0.0, -1.0), (6.0, -1.0), (6.0, 1.0), (0.0, 1.0)], holes: vec![] }).unwrap();
+    let hit = m.mep_crossings().unwrap().into_iter().find(|h| h.a.0 == "wall" || h.b.0 == "wall").unwrap();
+    let fix = m.clash_fix_reroute(&item_of(&hit), true, 0.05).unwrap();
+    let e = m.apply_clash_fix(&fix).unwrap_err().to_string();
+    assert!(e.contains("jog refused"), "{e}");
+    assert_eq!(m.mep_run(run).unwrap().points.len(), 2);
+}

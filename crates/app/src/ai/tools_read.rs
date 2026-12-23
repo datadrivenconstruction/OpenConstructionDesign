@@ -1721,9 +1721,13 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let defs = c.ed.model.project_rules().map_err(|e| e.to_string())?;
     let company: Vec<String> = defs.iter().map(|r| r.id.clone()).collect();
     found.sort_by_key(|f| f.severity);
+    let by_kind = by_cause(&mut found);
     let total = true_total(&found);
     let summary = checks_summary(&scope, &ran, &found);
     let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    let listed = found.len();
+    let skip = a["offset"].as_u64().map_or(0, |n| n as usize).min(listed);
+    found.drain(..skip);
     found.truncate(MAX_FINDINGS);
     let mut list = Vec::with_capacity(found.len());
     for f in found {
@@ -1752,8 +1756,8 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mut o = out(c);
     o.put("summary", &json!(summary));
     o.put("total", &json!(total));
-    if total > list.len() {
-        o.put("shown", &json!(format!("showing {} of {total}; narrow by rules or scope for the rest", list.len())));
+    if !by_kind.is_empty() {
+        o.put("clashes_by_kind", &json!(by_kind));
     }
     o.put("rules_ran", &json!(ran));
     o.put("rules_not_run", &json!(not_run));
@@ -1769,8 +1773,43 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         resolved.truncate(MAX_FINDINGS);
         o.put("resolved", &json!(resolved));
     }
-    o.list("findings", &list);
+    // the page leaves room for the lines that say what follows it
+    let cap = o.left().saturating_sub(250);
+    let n = o.list_capped("findings", &list, cap);
+    if total > n {
+        o.put("shown", &json!(format!("showing {n} of {total} from offset {skip}; next.offset gives the next page, rules or scope narrow")));
+    }
+    if n > 0 && skip + n < listed {
+        o.put("next", &json!({"offset": skip + n}));
+    }
     Ok(o.finish().into())
+}
+
+/// Puts the clashes of one cause beside each other (rule, pair of kinds, then the element met),
+/// and counts them by pair of kinds, the commonest first.
+fn by_cause(found: &mut [ddc_model::checks::Finding]) -> Vec<J> {
+    let kinds = |f: &ddc_model::checks::Finding| -> Option<String> {
+        let get = |n: &str| f.args.iter().find(|a| a.0 == n).map(|a| a.1.clone());
+        (f.msg_key == "ai.check.clash").then(|| Some(format!("{} x {}", get("a")?, get("b")?)))?
+    };
+    let mut rules: Vec<&str> = vec![];
+    let mut count: std::collections::BTreeMap<String, usize> = Default::default();
+    for f in found.iter() {
+        if !rules.contains(&f.rule) {
+            rules.push(f.rule);
+        }
+        if let Some(k) = kinds(f) {
+            *count.entry(k).or_default() += 1;
+        }
+    }
+    found.sort_by_cached_key(|f| {
+        let k = kinds(f);
+        let met = k.as_ref().and_then(|_| f.elements.get(1).cloned());
+        (f.severity, rules.iter().position(|r| *r == f.rule), k, met)
+    });
+    let mut count: Vec<(String, usize)> = count.into_iter().collect();
+    count.sort_by(|a, b| b.1.cmp(&a.1));
+    count.into_iter().map(|(k, n)| json!({"kinds": k, "n": n})).collect()
 }
 
 /// Findings a rule found, counting those its cap left out (an `ai.check.more` line carries them).
@@ -2526,6 +2565,46 @@ mod clash_word_tests {
         for (r, cats) in [("iso_footing:9999", &["footing"]), ("mep_run:7", &["pipe"]), ("sofa:1", &["footing"]), ("footing:1", &["wall"])] {
             assert!(ask(r.to_string(), cats).is_err(), "{r}");
         }
+    }
+
+    #[test]
+    fn clashes_are_counted_by_kinds_and_listed_by_cause() {
+        let f = |b: &str, met: i64| Finding {
+            rule: "clashes",
+            severity: Severity::Warning,
+            elements: vec![("mep_run".to_string(), 1), (b.to_string(), met)],
+            at: None,
+            measure: None,
+            msg_key: "ai.check.clash",
+            args: vec![("a", "pipe".to_string()), ("b", b.to_string())],
+            fix: Fix::None,
+        };
+        let mut found = vec![f("slab", 2), f("beam", 1), f("slab", 1), f("slab", 2)];
+        let counts = by_cause(&mut found);
+        assert_eq!(counts, vec![json!({"kinds": "pipe x slab", "n": 3}), json!({"kinds": "pipe x beam", "n": 1})]);
+        let met: Vec<_> = found.iter().map(|f| (f.elements[1].0.as_str(), f.elements[1].1)).collect();
+        assert_eq!(met, [("beam", 1), ("slab", 1), ("slab", 2), ("slab", 2)]);
+    }
+
+    #[test]
+    fn run_checks_pages_past_the_first_reply() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let level = ed.levels()[0].0;
+        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let wt = ed.model.add_wall_type("W200", &[layer]).unwrap();
+        for y in [0.0, 0.05, 0.1] {
+            ed.model
+                .add_wall(&ddc_model::WallSpec { a: (0.0, y), b: (5.0, y), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+                .unwrap();
+        }
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "check_pages");
+        let cancel = ddc_ai::convo::CancelToken::new();
+        let cx = CallCx { mode: ddc_ai::convo::Mode::Propose, cancel: &cancel, actor: ddc_ai::convo::ACTOR_CHAT, lang: "en" };
+        let mut ask = |offset: u64| run_checks(run.core_mut(), &json!({"rules": ["clashes"], "offset": offset}), &cx).unwrap().reply.text;
+        let (first, past) = (ask(0), ask(1000));
+        assert!(first.contains("wall x wall"), "{first}");
+        assert!(first.contains("ai.check.clash"), "{first}");
+        assert!(!past.contains("ai.check.clash") && past.contains("wall x wall"), "{past}");
     }
 
     #[test]
