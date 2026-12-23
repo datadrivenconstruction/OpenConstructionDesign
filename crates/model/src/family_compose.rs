@@ -87,9 +87,9 @@ pub const MAX_LISTED: usize = 30;
 /// Rounds of the check: each one finds one problem and sets its item aside.
 pub const MAX_ROUNDS: usize = 40;
 
-const LIST_KEYS: [&str; 13] = [
+const LIST_KEYS: [&str; 19] = [
     "params", "refs", "constraints", "forms", "types", "tests", "connectors", "symbols", "lookup", "nests", "families",
-    "tables", "groups",
+    "tables", "groups", "mates", "tolerances", "stacks", "surfaces", "datums", "frames",
 ];
 
 pub(crate) fn problem(p: &mut Prepared, path: impl Into<String>, code: &str, msg: impl Into<String>, fix: Option<String>) {

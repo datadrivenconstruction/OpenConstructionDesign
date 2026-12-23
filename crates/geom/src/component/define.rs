@@ -337,6 +337,8 @@ pub struct FamilyDef {
     /// Placed nested families (`nest` lines).
     pub nests: Vec<NestDef>,
     pub groups: Vec<GroupDef>,
+    /// Mates, tolerances and frames as (statement, path).
+    pub workshop: Vec<(String, String)>,
     /// Names people read, by identifier (`label` lines).
     pub labels: Vec<(String, String)>,
 }
@@ -924,6 +926,7 @@ impl FamilyDef {
                 out.push((format!("visible {} {}", g.name, v.trim()), format!("/groups/{i}/visible")));
             }
         }
+        out.extend(self.workshop.iter().cloned());
         for (i, c) in self.families.iter().enumerate() {
             let path = format!("/families/{i}");
             out.push(("begin".into(), path.clone()));
