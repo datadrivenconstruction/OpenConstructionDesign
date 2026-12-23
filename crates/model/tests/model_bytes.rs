@@ -52,8 +52,13 @@ fn census(m: &Model) -> Vec<(String, i64)> {
     names
         .into_iter()
         .map(|t| {
+            let filter = if t == "meta" {
+                format!(" WHERE {}", ddc_model::META_WITHOUT_STAMP)
+            } else {
+                String::new()
+            };
             let n = db
-                .query_row(&format!("SELECT count(*) FROM \"{t}\""), [], |r| r.get(0))
+                .query_row(&format!("SELECT count(*) FROM \"{t}\"{filter}"), [], |r| r.get(0))
                 .unwrap();
             (t, n)
         })
