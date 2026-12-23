@@ -254,6 +254,17 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         assert!(!o.is_error, "{}", o.text);
     }
 
+    #[test]
+    fn a_void_inside_one_body_cuts_only_that_body() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_inside");
+        let o = run.call("define_family", &json!({"title": "Nut", "family": {"name": "Nut on rod", "category": "generic", "host": "none",
+            "forms": [{"name": "Rod", "extrude": {"circle": [0, 0, "5mm"]}, "z": [0, "100mm"]},
+                {"name": "Nut", "extrude": {"circle": [0, 0, "10mm"]}, "z": ["40mm", "60mm"]},
+                {"name": "Bore", "void": true, "inside": "Nut", "extrude": {"circle": [0, 0, "6mm"]}, "z": ["40mm", "60mm"]}]}}));
+        assert!(!o.is_error && o.text.contains("cuts Nut only"), "{}", o.text);
+    }
+
     /// The chat's own path: a refusal longer than one clipped message keeps the repair whole.
     #[test]
     fn a_long_draft_refusal_reaches_the_chat_whole() {

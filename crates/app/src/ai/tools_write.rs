@@ -1924,6 +1924,15 @@ fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         let said = rules.iter().filter_map(|r| r.as_str()).map(|r| json!(r.trim().trim_start_matches("rule "))).collect::<Vec<_>>();
         def["rules"] = json!(said);
     }
+    // a void said to lie in one body and naming no cuts was meant for that body only
+    let mut meant = vec![];
+    for f in def["forms"].as_array_mut().into_iter().flatten() {
+        if f["void"] == true && f["cuts"].is_null() && f["inside"].is_string() {
+            f["cuts"] = json!([f["inside"]]);
+            meant.push(format!("void {} cuts {} only, the body it is inside",
+                f["name"].as_str().unwrap_or_default(), f["inside"].as_str().unwrap_or_default()));
+        }
+    }
     super::geo_tools::check_family(&def)?;
     if replace {
         def["replace"] = json!(true);
@@ -1956,8 +1965,9 @@ fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
             reply(c, &added_of(added, vec![format!("family:{name}")]))
         }
     };
-    if !prepared.repairs.is_empty() {
-        add_key(&mut done, "repaired", json!(prepared.repairs));
+    let repaired: Vec<J> = prepared.repairs.iter().map(|r| json!(r)).chain(meant.iter().map(|r| json!(r))).collect();
+    if !repaired.is_empty() {
+        add_key(&mut done, "repaired", json!(repaired));
     }
     if !warnings.is_empty() {
         add_key(&mut done, "warnings", json!(warnings));
