@@ -144,6 +144,7 @@ mod boundary_link;
 pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
+mod calc_weight;
 mod changes;
 pub mod checks;
 mod clip;
@@ -446,6 +447,7 @@ pub use topics::{
     SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
 };
 pub use ai_audit::{set_audit_scrubber, AuditEntry, CHAT_ROWS};
+pub use calc_weight::{RunNote, SlabWeight};
 pub use calc_store::{
     check_load, check_override, check_src, key_kind, AnOverride, CalcRun, Load, LoadCase,
     LoadCombo, MatMech, CALC_KEEP_UNPINNED, CALC_TABLES, COMBO_STATES, LOAD_CATEGORIES,

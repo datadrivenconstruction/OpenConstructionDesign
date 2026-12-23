@@ -15,5 +15,11 @@
  "calc.review.kind.structural": "结构分析",
  "calc.review.kind.heating": "供暖和制冷负荷",
  "calc.review.report.checked": "复核人",
- "calc.review.report.changed": "复核后已更改，复核人"
+ "calc.review.report.changed": "复核后已更改，复核人",
+ "calc.no_density": "未设置密度：{names}。此结果未计入这些材料的自重。",
+ "calc.modal.mass_basis": "计入质量：柱、梁、板的自重和永久荷载。未计入质量：可变荷载、墙，以及未支承在框架上的 {m} t 板和荷载。",
+ "calc.modal.old_mass": "已过时：此模态结果来自较早版本，缺少楼板自重。周期和地震力可能偏小。请重新运行模态分析，并请工程师检查结果。",
+ "calc.suspect_lost": "请检查此结果：{m} t 板和荷载未找到支承，未计入结果。",
+ "calc.suspect_balance": "请检查此结果：荷载与反力不平衡。",
+ "calc.suspect_edges": "请检查此结果：板 {names} 的荷载全部或大部分传给其边梁或墙。其下的其他柱分到的荷载过小，请勿用此结果设计这些柱。"
 }
