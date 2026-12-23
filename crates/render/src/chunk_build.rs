@@ -6,7 +6,7 @@
 
 use crate::chunks::{crease_vertices, set_cat, tri_vertices, Inst};
 use crate::scene::{SceneMesh, Vertex};
-use crate::vpack::{bounds, pack_lines, pack_tris, Deq, Stream};
+use crate::vpack::{bounds, pack_edges, pack_tris, Deq, Stream};
 use glam::Vec3;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -147,7 +147,7 @@ pub(crate) fn build_meshes(
     Built {
         deq,
         tri: pack_tris(&v, deq, glass, last),
-        lines: pack_lines(&l, deq),
+        lines: pack_edges(&l, deq, &v),
         centers,
     }
 }
@@ -167,7 +167,7 @@ pub(crate) fn build_proto(
     }
     set_cat(&mut v, cat);
     set_cat(&mut l, cat);
-    (pack_tris(&v, deq, false, last), pack_lines(&l, deq))
+    (pack_tris(&v, deq, false, last), pack_edges(&l, deq, &v))
 }
 
 pub(crate) struct ProtoJob {

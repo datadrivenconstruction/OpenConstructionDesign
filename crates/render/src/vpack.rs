@@ -40,7 +40,8 @@ pub struct Vert {
     pub tag: u32,
 }
 
-/// Cluster of a body on the chunk grid: `q = off + (v << shift)`.
+/// Cluster of a body on the chunk grid: `q = off + (v << shift)`. `off` is a multiple of
+/// `2^shift`: bodies of one shift share a lattice, so faces they share stay together.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Frame {
     off: [u32; 3],
@@ -49,12 +50,14 @@ struct Frame {
 
 impl Frame {
     fn of(lo: [u32; 3], hi: [u32; 3]) -> Self {
-        let e = (0..3).map(|k| hi[k] - lo[k]).max().unwrap_or(0);
         let mut shift = 0;
-        while (e >> shift) >= u32::from(u16::MAX) {
+        loop {
+            let off = lo.map(|v| (v >> shift) << shift);
+            if (0..3).all(|k| (hi[k] - off[k]) >> shift < u32::from(u16::MAX)) {
+                return Self { off, shift };
+            }
             shift += 1;
         }
-        Self { off: lo, shift }
     }
 
     /// The nearest point of the cluster grid.
@@ -292,7 +295,7 @@ struct Welder {
 type Key = ([u32; 3], u32, u32);
 
 impl Welder {
-    fn new(deq: Deq, wide: bool, last: bool, input: &[Vertex]) -> Self {
+    fn new<'a>(deq: Deq, wide: bool, last: bool, input: impl Iterator<Item = &'a Vertex>) -> Self {
         let mut boxes: HashMap<u32, ([u32; 3], [u32; 3])> = HashMap::new();
         for x in input {
             let q = deq.quant(Vec3::from(x.pos));
@@ -538,14 +541,19 @@ pub fn bounds(v: &[Vertex]) -> Aabb {
 /// Triangles of flat vertices (three each, face normal in every one); `wide` — u32 indices in a
 /// single run (glass), `last` — the provoking vertex is the last.
 pub fn pack_tris(v: &[Vertex], deq: Deq, wide: bool, last: bool) -> Stream {
-    let mut w = Welder::new(deq, wide, last, v);
+    let mut w = Welder::new(deq, wide, last, v.iter());
     v.chunks_exact(3).for_each(|t| w.tri(t));
     w.finish()
 }
 
 /// Line segments (two vertices each).
 pub fn pack_lines(l: &[Vertex], deq: Deq) -> Stream {
-    let mut w = Welder::new(deq, false, false, l);
+    pack_edges(l, deq, &[])
+}
+
+/// Edges of the triangles `of`: each body takes the cluster of its faces, so an edge lies on them.
+pub fn pack_edges(l: &[Vertex], deq: Deq, of: &[Vertex]) -> Stream {
+    let mut w = Welder::new(deq, false, false, of.iter().chain(l));
     l.chunks_exact(2).for_each(|s| w.line(s));
     w.finish()
 }
@@ -776,9 +784,13 @@ impl StreamGpu {
             data,
             wgpu::BufferUsages::INDEX | index_extra,
         )?;
+        let mark = (tables.pending.len(), tables.pages.len());
         device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
         let slots = s.tables.iter().map(|t| tables.add(device, t)).collect();
         if pollster::block_on(device.pop_error_scope()).is_some() {
+            // nothing of a refused stream stays: its writes and the pages opened for it
+            tables.pending.truncate(mark.0);
+            tables.pages.truncate(mark.1);
             return Err(Refused::OutOfMemory);
         }
         Ok(Self {
@@ -1136,6 +1148,39 @@ mod tests {
         let s = pack_tris(&v, chunk, false, false);
         for t in 0..s.count() / 3 {
             assert_eq!(s.at(s.vertex_of(t * 3)).n, oct(Vec3::from(v[t as usize * 3].normal)));
+        }
+    }
+
+    /// Bodies too long for the chunk grid still meet: the same shift is the same lattice.
+    #[test]
+    fn neighbours_of_one_shift_share_their_face() {
+        let deq = Deq::of(&Aabb { min: Vec3::ZERO, max: Vec3::splat(64.0) });
+        let mut v = vec![];
+        // two 40 m bodies with a common face at x = 20.0000123, starting at odd places of the grid
+        let x = 20.000_012_3;
+        for (e, a, b) in [(1u32, 0.000_041, x), (2, x, 60.000_077)] {
+            let bx = Aabb { min: Vec3::new(a, 0.000_013, 0.0), max: Vec3::new(b, 40.0, 3.0) };
+            tri_vertices(&crate::chunks::box_mesh(&bx, e, 9), &mut v);
+        }
+        let s = pack_tris(&v, deq, false, false);
+        let face = |e: u32| {
+            let mut q: Vec<[u32; 3]> = (0..s.count())
+                .map(|k| s.at(s.vertex_of(k)))
+                .filter(|p| p.element == e && (deq.pos(p.q).x - x).abs() < 0.01)
+                .map(|p| p.q)
+                .collect();
+            q.sort_unstable();
+            q.dedup();
+            q
+        };
+        assert_eq!(face(1).len(), 4);
+        assert_eq!(face(1), face(2));
+        // the edges take the faces' clusters, also when an edge list alone would choose a finer one
+        let edge = [v[0], v[1]];
+        let l = pack_edges(&edge, deq, &v);
+        for k in 0..2 {
+            let p = l.at(l.vertex_of(k));
+            assert!((0..s.count()).any(|k| s.at(s.vertex_of(k)).q == p.q), "an edge end off its faces");
         }
     }
 
