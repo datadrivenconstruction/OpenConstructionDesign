@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use ddc_io::bridge::TrustStore;
-use ddc_model::coord::{coord_find, coord_link_key, CoordElem, CoordHit, CoordRef, CoordTest, HOST};
+use ddc_model::coord::{coord_find, coord_link_key, CoordElem, CoordHit, CoordRef, CoordSource, CoordTest, HOST};
 use ddc_model::{ClashParams, ClashSide, Model, CLASH_CATS};
 
 use super::derive::body_in_host;
@@ -293,6 +293,12 @@ pub enum Cmd {
     Store { test: String, hits: Vec<CoordHit>, loaded: BTreeSet<String> },
     /// Accept (with who and why) or reopen the clashes of these pair keys.
     Status { test: String, pairs: Vec<(String, String)>, accept: bool, by: String, why: String },
+    /// The person to solve them and a comment for their history.
+    Review { test: String, pairs: Vec<(String, String)>, assignee: Option<String>, comment: Option<String>, by: String },
+    /// Assignees and comments of the issues made from the groups.
+    TakeIssues(String),
+    /// Discipline name and colour of one model.
+    Source { key: String, source: CoordSource },
 }
 
 /// The one way the window and the assistant write coordination data: one undo step.
@@ -307,6 +313,13 @@ pub fn apply(ed: &mut crate::editor::Editor, c: Cmd) -> Result<(), String> {
             Cmd::Status { test, pairs, accept, by, why } => {
                 m.coord_accept(test, pairs, *accept, by, why)?;
             }
+            Cmd::Review { test, pairs, assignee, comment, by } => {
+                m.coord_review(test, pairs, assignee.as_deref(), comment.as_deref(), by)?;
+            }
+            Cmd::TakeIssues(test) => {
+                m.coord_take_issues(test)?;
+            }
+            Cmd::Source { key, source } => m.coord_set_source(key, source)?,
         }
         Ok(1)
     });
