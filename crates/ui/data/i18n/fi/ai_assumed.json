@@ -4,5 +4,6 @@
  "ai.assumed.live": "hyötykuorma {v} kN/m²",
  "ai.assumed.roof": "katto {v} kN/m²",
  "ai.assumed.prelim": "Ilman tuuli-, maanjäristys- ja nosturikuormia. Alustava, insinöörin on tarkistettava.",
- "ai.assumed.limits": "Pohjalaatan raudoitus määräytyy jänteistä ja kuormista, palkkien haat leikkausvoimasta. Ei katettu: palkkien jatkuvuus mitoissa ja pilarikuormissa, lävistys, anturoiden leikkaus, laattojen taipuma, kehämomentit pilareissa, nostovoima, pehmeä maaperä, seinät pohjalaatalla. Insinöörin on tarkistettava."
+ "ai.assumed.limits": "Pohjalaatan raudoitus määräytyy jänteistä ja kuormista, palkkien haat leikkausvoimasta. Ei katettu: palkkien jatkuvuus mitoissa ja pilarikuormissa, lävistys, anturoiden leikkaus, laattojen taipuma, kehämomentit pilareissa, nostovoima, pehmeä maaperä, seinät pohjalaatalla. Insinöörin on tarkistettava.",
+ "ai.assumed.skipped": "Ohitetut osat, koska niissä on jo raudoitus: {n}. Vanhemman version mitoitus voi olla liian heikko: poista vanha raudoitus ja aja uudelleen."
 }

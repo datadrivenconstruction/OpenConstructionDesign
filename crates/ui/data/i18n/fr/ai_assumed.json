@@ -4,5 +4,6 @@
  "ai.assumed.live": "charge d'exploitation {v} kN/m²",
  "ai.assumed.roof": "toiture {v} kN/m²",
  "ai.assumed.prelim": "Sans charges de vent, de séisme ni de pont roulant. Préliminaire, un ingénieur doit le vérifier.",
- "ai.assumed.limits": "Le ferraillage du radier découle des travées et des charges, les cadres de l'effort tranchant. Non couvert : la continuité des poutres dans les sections et les charges des poteaux, le poinçonnement, le tranchant des semelles, la flèche des dalles, les moments de portique dans les poteaux, le soulèvement, le sol mou, les voiles sur radier. Un ingénieur doit vérifier."
+ "ai.assumed.limits": "Le ferraillage du radier découle des travées et des charges, les cadres de l'effort tranchant. Non couvert : la continuité des poutres dans les sections et les charges des poteaux, le poinçonnement, le tranchant des semelles, la flèche des dalles, les moments de portique dans les poteaux, le soulèvement, le sol mou, les voiles sur radier. Un ingénieur doit vérifier.",
+ "ai.assumed.skipped": "Éléments ignorés car déjà ferraillés : {n}. Le dimensionnement d'une version plus ancienne peut être insuffisant : supprimez l'ancien ferraillage et relancez."
 }

@@ -850,10 +850,16 @@ pub(super) fn assumed_note(cat: &Catalog, auto: &crate::ai::struct_tools::Auto) 
     if crate::ai::struct_tools::limited(auto) {
         prelim = format!("{prelim} {}", cat.t("ai.assumed.limits"));
     }
-    if parts.is_empty() {
+    let said = if parts.is_empty() {
         prelim
     } else {
         format!("{} {prelim}", cat.tf("ai.assumed.list", &[("values", &parts.join(", "))]))
+    };
+    match auto {
+        crate::ai::struct_tools::Auto::Rebar { skipped, .. } if *skipped > 0 => {
+            format!("{} {said}", cat.tf("ai.assumed.skipped", &[("n", &skipped.to_string())]))
+        }
+        _ => said,
     }
 }
 
@@ -1834,6 +1840,15 @@ mod tests {
     fn counts_are_whole_numbers() {
         let line = qty_line(&cat(), &q("doors", 340.0, 343.0), Units::Metric);
         assert!(line.ends_with("+3"), "{line}");
+    }
+
+    #[test]
+    fn struct_sizes_card_says_what_was_skipped() {
+        use crate::ai::struct_tools::Auto;
+        let cat = Catalog::new(ddc_ui::Lang::En);
+        let mk = |skipped| Auto::Rebar { parts: vec![], level: None, loads: Default::default(), skipped };
+        assert!(assumed_note(&cat, &mk(3)).starts_with("Elements skipped because they already have bars: 3."));
+        assert!(!assumed_note(&cat, &mk(0)).contains("skipped"));
     }
 
     #[test]

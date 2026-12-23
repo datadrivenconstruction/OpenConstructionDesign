@@ -35,7 +35,8 @@ pub enum Auto {
     Brace { pattern: String, core: Option<Option<(P2, P2)>> },
     Found { kind: String, soil: f64, cover: f64, pile: (f64, f64), loads: Loads },
     Join { level: Option<i64>, precast: bool },
-    Rebar { parts: Vec<String>, level: Option<i64>, loads: Loads },
+    /// `skipped`: elements the last work left alone because they have bars; the card says it.
+    Rebar { parts: Vec<String>, level: Option<i64>, loads: Loads, skipped: usize },
 }
 
 /// A reinforcement set by bar diameters (mm); the bar types are looked up when it is placed.
@@ -66,7 +67,7 @@ pub struct Frame {
 }
 
 /// What the reply tells besides the created elements.
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Report {
     /// Results, one line per group.
     lines: Vec<String>,
@@ -74,6 +75,8 @@ struct Report {
     notes: Vec<String>,
     /// Concrete volume by host kind, m3.
     volume: BTreeMap<&'static str, f64>,
+    /// Elements left alone because they have bars.
+    skipped: usize,
 }
 
 impl Frame {
@@ -216,7 +219,7 @@ impl Auto {
             Auto::Brace { pattern, core } => brace_frame_of(m, pattern, *core),
             Auto::Found { kind, soil, cover, pile, loads } => found(m, kind, *soil, *cover, *pile, loads),
             Auto::Join { level, precast } => join(m, *level, *precast),
-            Auto::Rebar { parts, level, loads } => reinforce(m, parts, *level, loads),
+            Auto::Rebar { parts, level, loads, .. } => reinforce(m, parts, *level, loads),
         }
     }
 }
@@ -813,7 +816,14 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> 
     let td = take_down(m, loads);
     let f = loads.factor;
     let have: HashSet<(String, i64)> = sql_rows(m, "SELECT DISTINCT host_kind, host FROM rebar_set", |r| Ok((r.get(0)?, r.get(1)?))).into_iter().collect();
-    let free = |kind: &str, id: i64| !have.contains(&(kind.to_string(), id));
+    let left = std::cell::RefCell::new(HashSet::new());
+    let free = |kind: &str, id: i64| {
+        let free = !have.contains(&(kind.to_string(), id));
+        if !free {
+            left.borrow_mut().insert((kind.to_string(), id));
+        }
+        free
+    };
     let here = |l: i64| level.is_none_or(|x| x == l);
     let want = |p: &str| parts.iter().any(|x| x == p);
     let (mut out, mut rep) = (Frame::default(), Report { notes: td.notes.clone(), assumed: assumed(loads), ..Default::default() });
@@ -929,7 +939,11 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> 
     if want("foundations") {
         foundation_bars(m, &td, f, &free, &here, &mut out, &mut rep, &mut lines, &mut seen)?;
     }
+    rep.skipped = left.borrow().len();
     if out.bars.is_empty() {
+        if rep.skipped > 0 {
+            return Err(skipped_text(rep.skipped));
+        }
         return Err(if seen == 0 { format!("no concrete {} there", parts.join(", ")) } else { format!("all {seen} concrete elements have reinforcement already") });
     }
     rep.lines = counted(lines);
@@ -942,6 +956,10 @@ fn short(rep: &mut Report, what: &str, mm: i64, sp: f64, need: f64) {
     if size::bar_area(mm) / sp < need * 0.98 {
         rep.notes.insert(0, format!("{what} needs more steel than one mesh holds: make it deeper"));
     }
+}
+
+fn skipped_text(n: usize) -> String {
+    format!("Elements skipped because they already have bars: {n}. Sizing of an older version may be too weak: delete the old reinforcement and run again.")
 }
 
 /// What the sizing does not cover, said with the result (the card's `ai.assumed.limits`).
@@ -1137,8 +1155,16 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     let mut a = a.clone();
     let why = format!("{} {}", a["why"].as_str().unwrap_or_default().trim(), assumed_text(&auto)).trim().to_string();
     a["why"] = json!(why);
+    let mut auto = auto;
+    if let Auto::Rebar { skipped, .. } = &mut auto {
+        *skipped = rep.skipped;
+    }
     let mut done = add_op(c, &a, cx, PlanOp::Tool(ToolAct::Build(BuildStep::Auto(auto))))?;
     done.reply.text = short_ids(&done.reply.text);
+    // said first, ahead of the lists
+    if rep.skipped > 0 && done.reply.text.starts_with('{') {
+        done.reply.text = format!("{{\"skipped\":{},{}", json!(skipped_text(rep.skipped)), &done.reply.text[1..]);
+    }
     let mut put = |k: &str, v: J| done.reply.text = with_json(&done.reply.text, k, &v);
     put("result", json!(cut(rep.lines, 16)));
     if !rep.volume.is_empty() {
@@ -1263,7 +1289,7 @@ pub fn reinforce_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, S
     };
     let level = maybe_level(c, a)?;
     let loads = loads(a)?;
-    call(c, a, cx, Auto::Rebar { parts, level, loads })
+    call(c, a, cx, Auto::Rebar { parts, level, loads, skipped: 0 })
 }
 
 #[cfg(test)]
@@ -1275,6 +1301,38 @@ mod tests {
             let c = ddc_model::ColumnSpec { level: l0, top_level: None, member_type: t, structural: true, at, base_offset: 0.0, top_offset: h, rotation: 0.0, top_at: None };
             m.add_column(&c).unwrap();
         }
+    }
+
+    #[test]
+    fn elements_with_bars_are_said_to_be_skipped() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("A", 0.0).unwrap();
+        let c = m.add_member_type("C 400", &MemberShape::Rect { b: 0.4, h: 0.4 }, "Concrete").unwrap();
+        square(&mut m, c, &[((0.0, 0.0), 3.0), ((8.0, 0.0), 3.0)], l0);
+        let parts = |p: &[&str]| p.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        reinforce(&m, &parts(&["columns"]), None, &Loads::default()).unwrap().0.run(&mut m).unwrap();
+        // all of them have bars: refused, with the way out
+        let e = reinforce(&m, &parts(&["columns"]), None, &Loads::default()).unwrap_err();
+        assert!(e.contains("already have bars: 2.") && e.contains("delete the old reinforcement"), "{e}");
+        // some of them have bars: the rest is done and the count is said
+        let spec = ddc_model::BeamSpec {
+            top_level: None,
+            level: l0,
+            member_type: c,
+            a: (0.0, 0.0, 3.0),
+            b: (8.0, 0.0, 3.0),
+            bulge: 0.0,
+            yjust: ddc_model::Just::Center,
+            zjust: ddc_model::Just::Center,
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: ddc_model::BeamJoin::Auto,
+            join_end: ddc_model::BeamJoin::Auto,
+        };
+        m.add_beam(&spec).unwrap();
+        let (_, rep) = reinforce(&m, &parts(&["columns", "beams"]), None, &Loads::default()).unwrap();
+        assert_eq!(rep.skipped, 2);
     }
 
     #[test]

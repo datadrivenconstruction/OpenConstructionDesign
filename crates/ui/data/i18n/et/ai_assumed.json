@@ -4,5 +4,6 @@
  "ai.assumed.live": "kasuskoormus {v} kN/m²",
  "ai.assumed.roof": "katus {v} kN/m²",
  "ai.assumed.prelim": "Ilma tuule-, maavärina- ja kraanakoormuseta. Esialgne, insener peab kontrollima.",
- "ai.assumed.limits": "Plaatvundamendi armatuur lähtub avadest ja koormustest, talade rangid põikjõust. Ei ole hõlmatud: talade jätkuvus ristlõigetes ja postikoormustes, läbisurumine, vundamentide põikjõud, plaatide läbipaine, raamimomendid postides, tõstejõud, nõrk pinnas, seinad plaatvundamendil. Insener peab kontrollima."
+ "ai.assumed.limits": "Plaatvundamendi armatuur lähtub avadest ja koormustest, talade rangid põikjõust. Ei ole hõlmatud: talade jätkuvus ristlõigetes ja postikoormustes, läbisurumine, vundamentide põikjõud, plaatide läbipaine, raamimomendid postides, tõstejõud, nõrk pinnas, seinad plaatvundamendil. Insener peab kontrollima.",
+ "ai.assumed.skipped": "Vahele jäetud elemendid, sest neil on juba sarrus: {n}. Vanema versiooni dimensioonimine võib olla liiga nõrk: kustutage vana sarrus ja käivitage uuesti."
 }

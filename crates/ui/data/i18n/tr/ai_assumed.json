@@ -4,5 +4,6 @@
  "ai.assumed.live": "hareketli yük {v} kN/m²",
  "ai.assumed.roof": "çatı {v} kN/m²",
  "ai.assumed.prelim": "Rüzgar, deprem ve vinç yükleri yok. Ön değerlendirme, bir mühendis kontrol etmelidir.",
- "ai.assumed.limits": "Radye donatısı açıklık ve yüklerden, kiriş etriyeleri kesme kuvvetinden bulunur. Kapsanmayan: kesitlerde ve kolon yüklerinde kiriş sürekliliği, zımbalama, temel kesmesi, döşeme sehimi, kolonlarda çerçeve momentleri, kalkma, yumuşak zemin, radye üzerindeki duvarlar. Bir mühendis kontrol etmelidir."
+ "ai.assumed.limits": "Radye donatısı açıklık ve yüklerden, kiriş etriyeleri kesme kuvvetinden bulunur. Kapsanmayan: kesitlerde ve kolon yüklerinde kiriş sürekliliği, zımbalama, temel kesmesi, döşeme sehimi, kolonlarda çerçeve momentleri, kalkma, yumuşak zemin, radye üzerindeki duvarlar. Bir mühendis kontrol etmelidir.",
+ "ai.assumed.skipped": "Donatısı olduğu için atlanan elemanlar: {n}. Eski bir sürümün boyutlandırması zayıf olabilir: eski donatıyı silip yeniden çalıştırın."
 }

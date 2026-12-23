@@ -4,5 +4,6 @@
  "ai.assumed.live": "beban hidup {v} kN/m²",
  "ai.assumed.roof": "atap {v} kN/m²",
  "ai.assumed.prelim": "Tanpa beban angin, gempa, atau derek. Awal, insinyur harus memeriksanya.",
- "ai.assumed.limits": "Tulangan pelat fondasi mengikuti bentang dan beban, sengkang balok mengikuti geser. Tidak tercakup: kemenerusan balok pada ukuran dan beban kolom, geser pons, geser fondasi, lendutan pelat, momen portal pada kolom, angkat, tanah lunak, dinding di atas pelat fondasi. Harus diperiksa insinyur."
+ "ai.assumed.limits": "Tulangan pelat fondasi mengikuti bentang dan beban, sengkang balok mengikuti geser. Tidak tercakup: kemenerusan balok pada ukuran dan beban kolom, geser pons, geser fondasi, lendutan pelat, momen portal pada kolom, angkat, tanah lunak, dinding di atas pelat fondasi. Harus diperiksa insinyur.",
+ "ai.assumed.skipped": "Elemen dilewati karena sudah bertulangan: {n}. Ukuran dari versi lama mungkin terlalu lemah: hapus tulangan lama lalu jalankan lagi."
 }

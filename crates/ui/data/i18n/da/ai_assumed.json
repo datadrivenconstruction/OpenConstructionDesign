@@ -4,5 +4,6 @@
  "ai.assumed.live": "nyttelast {v} kN/m²",
  "ai.assumed.roof": "tag {v} kN/m²",
  "ai.assumed.prelim": "Uden vind-, jordskælvs- og kranlast. Foreløbigt, en ingeniør skal kontrollere det.",
- "ai.assumed.limits": "Pladefundamentets armering bestemmes af fag og laster, bjælkebøjler af forskydningen. Ikke dækket: bjælkers kontinuitet i dimensioner og søjlelaster, gennemlokning, fundamenters forskydning, pladers nedbøjning, rammemomenter i søjler, opadrettede reaktioner, blød jord, vægge på pladefundamentet. En ingeniør skal kontrollere."
+ "ai.assumed.limits": "Pladefundamentets armering bestemmes af fag og laster, bjælkebøjler af forskydningen. Ikke dækket: bjælkers kontinuitet i dimensioner og søjlelaster, gennemlokning, fundamenters forskydning, pladers nedbøjning, rammemomenter i søjler, opadrettede reaktioner, blød jord, vægge på pladefundamentet. En ingeniør skal kontrollere.",
+ "ai.assumed.skipped": "Elementer sprunget over, fordi de allerede har armering: {n}. Dimensionering fra en ældre version kan være for svag: slet den gamle armering, og kør igen."
 }

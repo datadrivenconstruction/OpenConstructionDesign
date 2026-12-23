@@ -4,5 +4,6 @@
  "ai.assumed.live": "hasznos teher {v} kN/m²",
  "ai.assumed.roof": "tető {v} kN/m²",
  "ai.assumed.prelim": "Szél-, földrengés- és darumunka teher nélkül. Előzetes, mérnöknek ellenőriznie kell.",
- "ai.assumed.limits": "A lemezalap vasalása a nyílásokból és terhekből, a gerendák kengyele a nyíróerőből adódik. Nem terjed ki: gerendák folytatólagossága a keresztmetszetekben és oszlopterhekben, átszúródás, alapok nyírása, födémek lehajlása, keretnyomatékok az oszlopokban, felemelkedés, puha talaj, falak a lemezalapon. Mérnöknek ellenőriznie kell."
+ "ai.assumed.limits": "A lemezalap vasalása a nyílásokból és terhekből, a gerendák kengyele a nyíróerőből adódik. Nem terjed ki: gerendák folytatólagossága a keresztmetszetekben és oszlopterhekben, átszúródás, alapok nyírása, födémek lehajlása, keretnyomatékok az oszlopokban, felemelkedés, puha talaj, falak a lemezalapon. Mérnöknek ellenőriznie kell.",
+ "ai.assumed.skipped": "Kihagyott elemek, mert már van bennük vasalás: {n}. A régebbi verzió méretezése túl gyenge lehet: törölje a régi vasalást, és futtassa újra."
 }
