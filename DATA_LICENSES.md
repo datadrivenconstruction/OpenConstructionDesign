@@ -277,7 +277,7 @@ written by the project (AGPL-3.0).
 The `ids_conformance` test (`crates/io/src/ids/conformance.rs`) checks the IDS reader against the
 official buildingSMART IDS test cases, (c) buildingSMART International Ltd, licensed CC BY-ND 4.0
 (https://creativecommons.org/licenses/by-nd/4.0/). On a CI runner the test clones them from
-https://github.com/buildingSMART/IDS (folder `Documentation/ImplementersDocumentation/TestCases`)
+https://github.com/buildingSMART/IDS (folder `Documentation/ImplementersDocumentation/TestCases`, commit `870f9c4e`)
 and uses them unmodified; no file of them is stored in this repository or shipped. Only our own
 verdict per case (name, expected, got) is kept as the pass-rate ledger.
 
