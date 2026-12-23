@@ -21,7 +21,11 @@ fn wall(m: &mut Model, level: i64, t: i64, a: (f64, f64), b: (f64, f64)) -> i64 
 
 #[test]
 fn a_room_higher_than_its_storey_is_found() {
-    let (mut m, l1, ..) = base();
+    let (mut m, l1, l2, _) = base();
+    let st = m.add_slab_type("S", &[LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+    let ring = vec![(-2.0, -2.0), (12.0, -2.0), (12.0, 8.0), (-2.0, 8.0)];
+    m.add_level("Reference", 1.4).unwrap();
+    m.add_slab(&SlabSpec { level: l2, slab_type: st, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
     let room = |h: f64, n: &str| crate::RoomSpec { level: l1, name: n.into(), number: n.into(), point: (1.0, 1.0), height: h };
     let tall = m.add_room(&room(3.0, "1")).unwrap();
     m.add_room(&room(2.8, "2")).unwrap();
