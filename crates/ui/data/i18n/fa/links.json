@@ -65,5 +65,12 @@
   "links.coord.why": "دلیل",
   "links.coord.accept": "پذیرش",
   "links.coord.reopen": "بازگشایی",
-  "links.coord.need_who": "بنویسید چه کسی می‌پذیرد و چرا"
+  "links.coord.need_who": "بنویسید چه کسی می‌پذیرد و چرا",
+  "links.coord.models": "مدل‌ها",
+  "links.coord.color": "رنگ",
+  "links.coord.discipline": "رشته",
+  "links.coord.assignee": "مسئول",
+  "links.coord.whole_group": "کل گروه",
+  "links.coord.to_issues": "به مشکلات",
+  "links.coord.from_issues": "از مشکلات"
 }

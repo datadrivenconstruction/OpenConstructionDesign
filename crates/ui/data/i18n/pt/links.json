@@ -65,5 +65,12 @@
   "links.coord.why": "Motivo",
   "links.coord.accept": "Aceitar",
   "links.coord.reopen": "Reabrir",
-  "links.coord.need_who": "Indique quem aceita e porquê"
+  "links.coord.need_who": "Indique quem aceita e porquê",
+  "links.coord.models": "Modelos",
+  "links.coord.color": "Cor",
+  "links.coord.discipline": "Especialidade",
+  "links.coord.assignee": "Responsável",
+  "links.coord.whole_group": "Todo o grupo",
+  "links.coord.to_issues": "Para ocorrências",
+  "links.coord.from_issues": "De ocorrências"
 }

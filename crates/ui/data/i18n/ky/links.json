@@ -65,5 +65,12 @@
   "links.coord.why": "Себеби",
   "links.coord.accept": "Кабыл алуу",
   "links.coord.reopen": "Кайра ачуу",
-  "links.coord.need_who": "Ким жана эмне үчүн кабыл алып жатканын жазыңыз"
+  "links.coord.need_who": "Ким жана эмне үчүн кабыл алып жатканын жазыңыз",
+  "links.coord.models": "Моделдер",
+  "links.coord.color": "Түс",
+  "links.coord.discipline": "Бөлүм",
+  "links.coord.assignee": "Жооптуу",
+  "links.coord.whole_group": "Бүт топ",
+  "links.coord.to_issues": "Эскертүүлөргө",
+  "links.coord.from_issues": "Эскертүүлөрдөн"
 }

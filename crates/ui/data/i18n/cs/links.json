@@ -65,5 +65,12 @@
   "links.coord.why": "Důvod",
   "links.coord.accept": "Přijmout",
   "links.coord.reopen": "Znovu otevřít",
-  "links.coord.need_who": "Uveďte, kdo přijímá a proč"
+  "links.coord.need_who": "Uveďte, kdo přijímá a proč",
+  "links.coord.models": "Modely",
+  "links.coord.color": "Barva",
+  "links.coord.discipline": "Profese",
+  "links.coord.assignee": "Řeší",
+  "links.coord.whole_group": "Celá skupina",
+  "links.coord.to_issues": "Do připomínek",
+  "links.coord.from_issues": "Z připomínek"
 }

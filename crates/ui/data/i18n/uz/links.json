@@ -65,5 +65,12 @@
   "links.coord.why": "Sabab",
   "links.coord.accept": "Qabul qilish",
   "links.coord.reopen": "Qayta ochish",
-  "links.coord.need_who": "Kim va nima uchun qabul qilayotganini kiriting"
+  "links.coord.need_who": "Kim va nima uchun qabul qilayotganini kiriting",
+  "links.coord.models": "Modellar",
+  "links.coord.color": "Rang",
+  "links.coord.discipline": "Bo'lim",
+  "links.coord.assignee": "Mas'ul",
+  "links.coord.whole_group": "Butun guruh",
+  "links.coord.to_issues": "Eslatmalarga",
+  "links.coord.from_issues": "Eslatmalardan"
 }

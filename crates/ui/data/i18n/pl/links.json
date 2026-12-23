@@ -65,5 +65,12 @@
   "links.coord.why": "Powód",
   "links.coord.accept": "Akceptuj",
   "links.coord.reopen": "Otwórz ponownie",
-  "links.coord.need_who": "Podaj, kto akceptuje i dlaczego"
+  "links.coord.need_who": "Podaj, kto akceptuje i dlaczego",
+  "links.coord.models": "Modele",
+  "links.coord.color": "Kolor",
+  "links.coord.discipline": "Branża",
+  "links.coord.assignee": "Odpowiedzialny",
+  "links.coord.whole_group": "Cała grupa",
+  "links.coord.to_issues": "Do uwag",
+  "links.coord.from_issues": "Z uwag"
 }

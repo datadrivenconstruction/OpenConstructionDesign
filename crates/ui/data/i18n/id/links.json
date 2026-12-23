@@ -65,5 +65,12 @@
   "links.coord.why": "Alasan",
   "links.coord.accept": "Terima",
   "links.coord.reopen": "Buka lagi",
-  "links.coord.need_who": "Isi siapa yang menerima dan alasannya"
+  "links.coord.need_who": "Isi siapa yang menerima dan alasannya",
+  "links.coord.models": "Model",
+  "links.coord.color": "Warna",
+  "links.coord.discipline": "Disiplin",
+  "links.coord.assignee": "Penanggung jawab",
+  "links.coord.whole_group": "Seluruh grup",
+  "links.coord.to_issues": "Ke isu",
+  "links.coord.from_issues": "Dari isu"
 }

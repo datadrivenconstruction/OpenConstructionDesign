@@ -65,5 +65,12 @@
   "links.coord.why": "Perustelu",
   "links.coord.accept": "Hyväksy",
   "links.coord.reopen": "Avaa uudelleen",
-  "links.coord.need_who": "Anna hyväksyjä ja perustelu"
+  "links.coord.need_who": "Anna hyväksyjä ja perustelu",
+  "links.coord.models": "Mallit",
+  "links.coord.color": "Väri",
+  "links.coord.discipline": "Suunnitteluala",
+  "links.coord.assignee": "Vastuuhenkilö",
+  "links.coord.whole_group": "Koko ryhmä",
+  "links.coord.to_issues": "Huomautuksiksi",
+  "links.coord.from_issues": "Huomautuksista"
 }

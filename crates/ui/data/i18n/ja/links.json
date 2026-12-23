@@ -65,5 +65,12 @@
   "links.coord.why": "理由",
   "links.coord.accept": "承認",
   "links.coord.reopen": "再オープン",
-  "links.coord.need_who": "承認者と理由を入力してください"
+  "links.coord.need_who": "承認者と理由を入力してください",
+  "links.coord.models": "モデル",
+  "links.coord.color": "色",
+  "links.coord.discipline": "分野",
+  "links.coord.assignee": "担当者",
+  "links.coord.whole_group": "グループ全体",
+  "links.coord.to_issues": "課題に登録",
+  "links.coord.from_issues": "課題から取込"
 }

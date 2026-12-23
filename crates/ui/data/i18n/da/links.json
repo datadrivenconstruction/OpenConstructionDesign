@@ -65,5 +65,12 @@
   "links.coord.why": "Begrundelse",
   "links.coord.accept": "Accepter",
   "links.coord.reopen": "Genåbn",
-  "links.coord.need_who": "Angiv hvem der accepterer og hvorfor"
+  "links.coord.need_who": "Angiv hvem der accepterer og hvorfor",
+  "links.coord.models": "Modeller",
+  "links.coord.color": "Farve",
+  "links.coord.discipline": "Fag",
+  "links.coord.assignee": "Ansvarlig",
+  "links.coord.whole_group": "Hele gruppen",
+  "links.coord.to_issues": "Til sager",
+  "links.coord.from_issues": "Fra sager"
 }

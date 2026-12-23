@@ -900,8 +900,15 @@ impl Model {
         })
     }
 
+    /// Reading creates nothing: a project that never set one stays as it is.
     pub fn coord_sources(&self) -> Result<BTreeMap<String, CoordSource>, Error> {
-        self.coord_tables()?;
+        let there: Option<i64> = self
+            .sql()
+            .query_row("SELECT 1 FROM sqlite_master WHERE type='table' AND name='coord_source'", [], |r| r.get(0))
+            .optional()?;
+        if there.is_none() {
+            return Ok(BTreeMap::new());
+        }
         let mut st = self.sql().prepare("SELECT key, data FROM coord_source")?;
         let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
         rows.map(|r| -> Result<(String, CoordSource), Error> {

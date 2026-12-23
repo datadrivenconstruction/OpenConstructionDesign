@@ -65,5 +65,12 @@
   "links.coord.why": "Шалтгаан",
   "links.coord.accept": "Зөвшөөрөх",
   "links.coord.reopen": "Дахин нээх",
-  "links.coord.need_who": "Хэн, яагаад зөвшөөрч байгааг бичнэ үү"
+  "links.coord.need_who": "Хэн, яагаад зөвшөөрч байгааг бичнэ үү",
+  "links.coord.models": "Загварууд",
+  "links.coord.color": "Өнгө",
+  "links.coord.discipline": "Мэргэжил",
+  "links.coord.assignee": "Хариуцагч",
+  "links.coord.whole_group": "Бүх бүлэг",
+  "links.coord.to_issues": "Асуудал болгох",
+  "links.coord.from_issues": "Асуудлаас авах"
 }

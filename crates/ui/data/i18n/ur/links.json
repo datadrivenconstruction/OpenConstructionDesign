@@ -65,5 +65,12 @@
   "links.coord.why": "وجہ",
   "links.coord.accept": "منظور کریں",
   "links.coord.reopen": "دوبارہ کھولیں",
-  "links.coord.need_who": "لکھیں کہ کون منظور کر رہا ہے اور کیوں"
+  "links.coord.need_who": "لکھیں کہ کون منظور کر رہا ہے اور کیوں",
+  "links.coord.models": "ماڈل",
+  "links.coord.color": "رنگ",
+  "links.coord.discipline": "شعبہ",
+  "links.coord.assignee": "ذمہ دار",
+  "links.coord.whole_group": "پورا گروپ",
+  "links.coord.to_issues": "مسائل میں بھیجیں",
+  "links.coord.from_issues": "مسائل سے لیں"
 }

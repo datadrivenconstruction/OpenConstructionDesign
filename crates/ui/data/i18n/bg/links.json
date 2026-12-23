@@ -65,5 +65,12 @@
   "links.coord.why": "Причина",
   "links.coord.accept": "Приемане",
   "links.coord.reopen": "Отваряне отново",
-  "links.coord.need_who": "Въведете кой приема и защо"
+  "links.coord.need_who": "Въведете кой приема и защо",
+  "links.coord.models": "Модели",
+  "links.coord.color": "Цвят",
+  "links.coord.discipline": "Дисциплина",
+  "links.coord.assignee": "Отговорник",
+  "links.coord.whole_group": "Цялата група",
+  "links.coord.to_issues": "Към забележки",
+  "links.coord.from_issues": "От забележки"
 }

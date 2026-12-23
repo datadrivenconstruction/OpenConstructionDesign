@@ -10,7 +10,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
 use web_time::Instant;
 
-use ddc_model::coord::{coord_groups, CoordClash, CoordGroup, CoordStatus, CoordTest, GroupBy, HOST};
+use ddc_model::coord::{coord_groups, CoordClash, CoordGroup, CoordSource, CoordStatus, CoordTest, GroupBy, HOST};
 use ddc_model::Model;
 use ddc_render::glam::Vec3;
 use ddc_render::{Aabb, SceneMesh};
@@ -63,6 +63,12 @@ pub struct Win {
     toggled: HashSet<String>,
     who: String,
     why: String,
+    assignee: String,
+    comment: String,
+    /// Status, assignee and comment go to every clash of the selected group.
+    whole: bool,
+    /// Discipline names being typed, by source key.
+    disciplines: HashMap<String, String>,
     job: Option<Job>,
     /// Elements of the last run, for showing a clash.
     fed: Option<Federation>,
@@ -210,6 +216,8 @@ fn show(a: &mut EditorApp, w: &mut Win, i: usize) {
     let Some(c) = w.all.get(i).cloned() else { return };
     w.who = c.by.clone();
     w.why = c.why.clone();
+    w.assignee = c.assignee.clone();
+    w.comment.clear();
     if w.shown.is_none() {
         w.shown = Some(a.view.section_box);
     }
@@ -368,6 +376,84 @@ fn fold(ui: &mut egui::Ui, open: bool, rtl: bool) -> bool {
     r.clicked()
 }
 
+/// Colours a model can take in turn; after the last it is grey again.
+const COLORS: [u32; 6] = [0x3b82f6, 0xf59e0b, 0x10b981, 0xa855f7, 0xef4444, 0x14b8a6];
+
+pub fn rgb(c: u32) -> egui::Color32 {
+    let [_, r, g, b] = c.to_be_bytes();
+    egui::Color32::from_rgb(r, g, b)
+}
+
+fn next_color(c: Option<u32>) -> Option<u32> {
+    match c {
+        None => Some(COLORS[0]),
+        Some(c) => COLORS.iter().position(|&x| x == c).and_then(|p| COLORS.get(p + 1).copied()),
+    }
+}
+
+/// The open models: on or off, colour, discipline. Their files are only read.
+fn models(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cmd>, shown: &mut Vec<ddc_model::links::Link>) {
+    let t = |k: &str| a.sh.cat.t(k);
+    let stored = a.ed.model.coord_sources().unwrap_or_default();
+    let links = a.ed.model.links().unwrap_or_default();
+    egui::CollapsingHeader::new(format!("{} {}", t("links.coord.models"), links.len() + 1)).id_salt("coord.models").show(
+        ui,
+        |ui| {
+            ui.weak(t("links.readonly"));
+            let host = std::iter::once((HOST.to_string(), t("links.coord.this_project"), None));
+            let rows = host.chain(links.iter().map(|l| (ddc_model::coord::coord_link_key(l), l.name.clone(), Some(l))));
+            for (key, name, link) in rows {
+                let old = stored.get(&key).cloned().unwrap_or_default();
+                ui.horizontal(|ui| {
+                    let mut on = link.is_none_or(|l| l.visible);
+                    let r = ui.add_enabled(link.is_some(), egui::Checkbox::new(&mut on, name));
+                    if let Some(l) = link.filter(|_| r.changed()) {
+                        shown.push(ddc_model::links::Link { visible: on, ..l.clone() });
+                    }
+                    if link.is_some() {
+                        let fill = old.color.map_or(ui.visuals().widgets.inactive.bg_fill, rgb);
+                        let side = ui.spacing().interact_size.y;
+                        let swatch = egui::Button::new("").fill(fill).min_size(egui::vec2(side, side));
+                        if ui.add(swatch).on_hover_text(t("links.coord.color")).clicked() {
+                            let source = CoordSource { color: next_color(old.color), ..old.clone() };
+                            cmds.push(Cmd::Source { key: key.clone(), source });
+                        }
+                    }
+                    let text = w.disciplines.entry(key.clone()).or_insert_with(|| old.discipline.clone());
+                    let rest = ui.available_width();
+                    let field = egui::TextEdit::singleline(text).hint_text(t("links.coord.discipline")).desired_width(rest);
+                    let r = ui.add(field);
+                    if r.lost_focus() && *text != old.discipline {
+                        let source = CoordSource { discipline: text.trim().to_string(), ..old.clone() };
+                        cmds.push(Cmd::Source { key: key.clone(), source });
+                    } else if !r.has_focus() && *text != old.discipline {
+                        // undone or changed elsewhere
+                        *text = old.discipline.clone();
+                    }
+                });
+            }
+        },
+    );
+}
+
+/// Who did what and when, the newest first.
+fn history(ui: &mut egui::Ui, a: &EditorApp, c: &CoordClash) {
+    let t = |k: &str| a.sh.cat.t(k);
+    for h in c.history.iter().rev().take(20) {
+        let what = match h.what.as_str() {
+            "new" => t("clash.status.new"),
+            "open" => t("clash.status.active"),
+            "fixed" => t("clash.status.resolved"),
+            "accepted" => t("clash.status.approved"),
+            "check" => t("links.coord.to_check"),
+            "assigned" => t("links.coord.assignee"),
+            _ => t("clash.comment"),
+        };
+        let when = crate::erp_progress::date_of(h.at.div_euclid(86_400));
+        ui.weak(dotted(&[&when, &h.who, &what, &h.text]));
+    }
+}
+
 /// Who and why, their labels in one column and the fields over the rest of the width.
 fn who_why(ui: &mut egui::Ui, labels: [String; 2], values: [&mut String; 2]) {
     let font = egui::TextStyle::Body.resolve(ui.style());
@@ -430,6 +516,7 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
             }
         }
     });
+    models(ui, a, w, cmds, &mut ask.links);
     rules_editor(ui, a, w, cmds);
     if let Some(job) = &w.job {
         let p = job.at.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -493,6 +580,14 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
         let at = w.sel.and_then(|s| order.iter().position(|&i| i == s)).map_or(0, |p| p + 1);
         ui.weak(format!("{at} / {}", order.len()));
     });
+    ui.horizontal_wrapped(|ui| {
+        if kit::secondary_button(ui, t("links.coord.to_issues")).clicked() {
+            ask.issues = w.groups.iter().map(|g| (group_text(a, w.fed.as_ref(), &w.all, g), g.clone())).collect();
+        }
+        if kit::secondary_button(ui, t("links.coord.from_issues")).clicked() {
+            cmds.push(Cmd::TakeIssues(w.test.clone()));
+        }
+    });
     let rtl = a.sh.cat.lang.is_rtl();
     egui::ScrollArea::vertical().max_height(260.0).auto_shrink([false, true]).show(ui, |ui| {
         for (n, g) in w.groups.iter().enumerate() {
@@ -523,6 +618,14 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
     });
     if let Some(c) = w.sel.and_then(|i| w.all.get(i)) {
         ui.separator();
+        ui.checkbox(&mut w.whole, t("links.coord.whole_group"));
+        let group = w.groups.iter().find(|g| w.sel.is_some_and(|s| g.items.contains(&s)));
+        let items: Vec<usize> = match group.filter(|_| w.whole) {
+            Some(g) => g.items.clone(),
+            None => w.sel.into_iter().collect(),
+        };
+        let pairs: Vec<(String, String)> =
+            items.iter().filter_map(|&i| w.all.get(i)).map(|c| (c.a.key(), c.b.key())).collect();
         if c.status == CoordStatus::Accepted {
             let who = format!("{}: {}", t("links.coord.who"), c.by);
             ui.label(dotted(&[&who, &format!("{}: {}", t("links.coord.why"), c.why)]));
@@ -539,12 +642,25 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
         if r.on_disabled_hover_text(t("links.coord.need_who")).clicked() {
             cmds.push(Cmd::Status {
                 test: w.test.clone(),
-                pairs: vec![(c.a.key(), c.b.key())],
+                pairs: pairs.clone(),
                 accept: !accepted,
                 by: w.who.clone(),
                 why: w.why.clone(),
             });
         }
+        ui.separator();
+        who_why(ui, [t("links.coord.assignee"), t("clash.comment")], [&mut w.assignee, &mut w.comment]);
+        let changed = w.assignee.trim() != c.assignee || !w.comment.trim().is_empty();
+        if ui.add_enabled_ui(changed, |ui| kit::secondary_button(ui, t("clash.save"))).inner.clicked() {
+            cmds.push(Cmd::Review {
+                test: w.test.clone(),
+                pairs,
+                assignee: (w.assignee.trim() != c.assignee).then(|| w.assignee.clone()),
+                comment: Some(std::mem::take(&mut w.comment)),
+                by: w.who.clone(),
+            });
+        }
+        history(ui, a, c);
     }
     ask
 }
@@ -553,6 +669,10 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
 struct Ask {
     run: Option<CoordTest>,
     show: Option<usize>,
+    /// Links switched on or off.
+    links: Vec<ddc_model::links::Link>,
+    /// Make issues of these groups (title, group) and open the issues window.
+    issues: Vec<(String, CoordGroup)>,
 }
 
 pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, ctx: &egui::Context) {
@@ -594,6 +714,28 @@ pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, 
             w.msg = e;
         }
         w.rev = None;
+    }
+    for l in ask.links {
+        let (id, xf, visible) = (l.id, l.xf, l.visible);
+        let f = crate::editor::OpFn(Arc::new(move |m: &mut Model| m.update_link(id, xf, visible)));
+        if let Err(e) = a.ed.run_op(f) {
+            w.msg = e.to_string();
+        }
+    }
+    if !ask.issues.is_empty() {
+        let (test, all, who, groups) = (w.test.clone(), w.all.clone(), w.who.clone(), ask.issues);
+        let f = crate::editor::OpFn(Arc::new(move |m: &mut Model| {
+            for (title, g) in &groups {
+                m.coord_issue(&test, g, &all, title, &who)?;
+            }
+            Ok(())
+        }));
+        match a.ed.run_op(f) {
+            Ok(()) => {
+                a.run(crate::issues_ui::LIST_COMMAND);
+            }
+            Err(e) => w.msg = e.to_string(),
+        }
     }
     if let Some(test) = ask.run {
         start(a, w, test, cache);

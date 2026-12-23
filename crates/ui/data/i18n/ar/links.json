@@ -65,5 +65,12 @@
   "links.coord.why": "السبب",
   "links.coord.accept": "قبول",
   "links.coord.reopen": "إعادة فتح",
-  "links.coord.need_who": "أدخل من يقبل والسبب"
+  "links.coord.need_who": "أدخل من يقبل والسبب",
+  "links.coord.models": "النماذج",
+  "links.coord.color": "اللون",
+  "links.coord.discipline": "التخصص",
+  "links.coord.assignee": "المسؤول",
+  "links.coord.whole_group": "المجموعة كلها",
+  "links.coord.to_issues": "إلى الملاحظات",
+  "links.coord.from_issues": "من الملاحظات"
 }

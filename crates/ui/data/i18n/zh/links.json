@@ -65,5 +65,12 @@
   "links.coord.why": "原因",
   "links.coord.accept": "批准",
   "links.coord.reopen": "重新打开",
-  "links.coord.need_who": "请填写批准人和原因"
+  "links.coord.need_who": "请填写批准人和原因",
+  "links.coord.models": "模型",
+  "links.coord.color": "颜色",
+  "links.coord.discipline": "专业",
+  "links.coord.assignee": "负责人",
+  "links.coord.whole_group": "整个组",
+  "links.coord.to_issues": "生成问题",
+  "links.coord.from_issues": "从问题读取"
 }

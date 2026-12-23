@@ -65,5 +65,12 @@
   "links.coord.why": "Begründung",
   "links.coord.accept": "Akzeptieren",
   "links.coord.reopen": "Wieder öffnen",
-  "links.coord.need_who": "Bitte angeben, wer akzeptiert und warum"
+  "links.coord.need_who": "Bitte angeben, wer akzeptiert und warum",
+  "links.coord.models": "Modelle",
+  "links.coord.color": "Farbe",
+  "links.coord.discipline": "Gewerk",
+  "links.coord.assignee": "Zuständig",
+  "links.coord.whole_group": "Ganze Gruppe",
+  "links.coord.to_issues": "Als Themen",
+  "links.coord.from_issues": "Aus Themen"
 }

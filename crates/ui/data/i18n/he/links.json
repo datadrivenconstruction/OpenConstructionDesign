@@ -65,5 +65,12 @@
   "links.coord.why": "סיבה",
   "links.coord.accept": "אישור",
   "links.coord.reopen": "פתיחה מחדש",
-  "links.coord.need_who": "יש להזין מי מאשר ולמה"
+  "links.coord.need_who": "יש להזין מי מאשר ולמה",
+  "links.coord.models": "מודלים",
+  "links.coord.color": "צבע",
+  "links.coord.discipline": "תחום",
+  "links.coord.assignee": "באחריות",
+  "links.coord.whole_group": "כל הקבוצה",
+  "links.coord.to_issues": "לנושאים",
+  "links.coord.from_issues": "מנושאים"
 }

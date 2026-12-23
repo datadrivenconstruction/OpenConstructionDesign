@@ -65,5 +65,12 @@
   "links.coord.why": "Αιτιολογία",
   "links.coord.accept": "Αποδοχή",
   "links.coord.reopen": "Άνοιγμα ξανά",
-  "links.coord.need_who": "Συμπληρώστε ποιος αποδέχεται και γιατί"
+  "links.coord.need_who": "Συμπληρώστε ποιος αποδέχεται και γιατί",
+  "links.coord.models": "Μοντέλα",
+  "links.coord.color": "Χρώμα",
+  "links.coord.discipline": "Ειδικότητα",
+  "links.coord.assignee": "Υπεύθυνος",
+  "links.coord.whole_group": "Όλη η ομάδα",
+  "links.coord.to_issues": "Σε ζητήματα",
+  "links.coord.from_issues": "Από ζητήματα"
 }

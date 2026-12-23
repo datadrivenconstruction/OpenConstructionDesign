@@ -65,5 +65,12 @@
   "links.coord.why": "사유",
   "links.coord.accept": "승인",
   "links.coord.reopen": "다시 열기",
-  "links.coord.need_who": "승인자와 사유를 입력하세요"
+  "links.coord.need_who": "승인자와 사유를 입력하세요",
+  "links.coord.models": "모델",
+  "links.coord.color": "색상",
+  "links.coord.discipline": "분야",
+  "links.coord.assignee": "담당자",
+  "links.coord.whole_group": "그룹 전체",
+  "links.coord.to_issues": "이슈로 보내기",
+  "links.coord.from_issues": "이슈에서 가져오기"
 }

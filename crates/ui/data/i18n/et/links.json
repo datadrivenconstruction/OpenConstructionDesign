@@ -65,5 +65,12 @@
   "links.coord.why": "Põhjus",
   "links.coord.accept": "Kinnita",
   "links.coord.reopen": "Ava uuesti",
-  "links.coord.need_who": "Sisestage, kes kinnitab ja miks"
+  "links.coord.need_who": "Sisestage, kes kinnitab ja miks",
+  "links.coord.models": "Mudelid",
+  "links.coord.color": "Värv",
+  "links.coord.discipline": "Eriala",
+  "links.coord.assignee": "Vastutaja",
+  "links.coord.whole_group": "Kogu rühm",
+  "links.coord.to_issues": "Märkusteks",
+  "links.coord.from_issues": "Märkustest"
 }

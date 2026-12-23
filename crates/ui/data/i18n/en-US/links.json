@@ -64,5 +64,12 @@
   "links.coord.why": "Reason",
   "links.coord.accept": "Accept",
   "links.coord.reopen": "Reopen",
-  "links.coord.need_who": "Enter who accepts and why"
+  "links.coord.need_who": "Enter who accepts and why",
+  "links.coord.models": "Models",
+  "links.coord.color": "Colour",
+  "links.coord.discipline": "Discipline",
+  "links.coord.assignee": "Assigned to",
+  "links.coord.whole_group": "Whole group",
+  "links.coord.to_issues": "To issues",
+  "links.coord.from_issues": "From issues"
 }

@@ -65,5 +65,12 @@
   "links.coord.why": "কারণ",
   "links.coord.accept": "অনুমোদন",
   "links.coord.reopen": "আবার খুলুন",
-  "links.coord.need_who": "কে অনুমোদন করছেন ও কেন, তা লিখুন"
+  "links.coord.need_who": "কে অনুমোদন করছেন ও কেন, তা লিখুন",
+  "links.coord.models": "মডেল",
+  "links.coord.color": "রং",
+  "links.coord.discipline": "শাখা",
+  "links.coord.assignee": "দায়িত্বপ্রাপ্ত",
+  "links.coord.whole_group": "পুরো গ্রুপ",
+  "links.coord.to_issues": "ইস্যুতে পাঠান",
+  "links.coord.from_issues": "ইস্যু থেকে নিন"
 }
