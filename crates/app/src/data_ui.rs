@@ -391,7 +391,7 @@ fn gltf_done(
             // the render export promises the view: say what of it stays behind
             if let (true, Some(said)) = (render, a.ed.status.as_mut()) {
                 said.push(' ');
-                said.push_str(a.sh.cat.t("data_export.render_scene.left_out"));
+                said.push_str(&a.sh.cat.t("data_export.render_scene.left_out"));
             }
         }
         Err(e) if e.is_empty() => status(a, "data_export.gltf.empty", &[]),
