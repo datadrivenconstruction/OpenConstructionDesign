@@ -613,6 +613,7 @@ mod cut;
 mod smooth;
 
 pub(crate) use cut::mesh_of;
+pub use cut::solid_meshes_placed;
 pub(crate) use cut::{prune_hosts, refresh, regenerate, Touched, Wrote};
 
 // ---------- views ----------

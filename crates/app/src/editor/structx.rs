@@ -103,6 +103,32 @@ pub struct StructFp {
     index: HashMap<(u16, i64), usize>,
 }
 
+/// The hulls solids are picked in plan by, in id order. The mesh of a form is read once for all
+/// the solids that repeat it: a tower has a hundred thousand bolts of a few forms.
+fn solid_rings(m: &Model, level: i64) -> Vec<(i64, Vec<V2>)> {
+    let _s = ddc_model::perf::span("editor.solid_rings");
+    let mut out = vec![];
+    for g in m.solid_groups(Some(level)).unwrap_or_default() {
+        let Ok(mesh) = &g.mesh else { continue };
+        // corners that several faces share count once
+        let mut seen = std::collections::HashSet::new();
+        let corners: Vec<_> = mesh
+            .positions
+            .iter()
+            .filter(|p| seen.insert([p.x.to_bits(), p.y.to_bits(), p.z.to_bits()]))
+            .collect();
+        for (id, fr, _) in &g.items {
+            let flat = corners.iter().map(|&&p| fr.at(p)).map(|w| v2(w.x, w.y)).collect();
+            let ring = crate::editor::bodies::hull(flat);
+            if ring.len() >= 3 {
+                out.push((*id, ring));
+            }
+        }
+    }
+    out.sort_unstable_by_key(|x| x.0);
+    out
+}
+
 impl StructFp {
     pub fn load(m: &Model, level: i64, shown: crate::rebar_scene::Shown) -> StructFp {
         let mut fp = StructFp::default();
@@ -132,14 +158,9 @@ impl StructFp {
                 fp.items.push((c, id, rings));
             }
         }
-        // a solid is picked in plan by the hull of its body
-        for (id, _) in m.solids(Some(level)).unwrap_or_default() {
-            let Ok(mesh) = m.solid_mesh(id) else { continue };
-            let ring = crate::editor::bodies::hull(mesh.positions.iter().map(|p| v2(p.x, p.y)).collect());
-            if ring.len() >= 3 {
-                fp.index.insert((crate::scene_ids::EXT_SOLID, id), fp.items.len());
-                fp.items.push((crate::scene_ids::EXT_SOLID, id, vec![ring]));
-            }
+        for (id, ring) in solid_rings(m, level) {
+            fp.index.insert((crate::scene_ids::EXT_SOLID, id), fp.items.len());
+            fp.items.push((crate::scene_ids::EXT_SOLID, id, vec![ring]));
         }
         // terrains belong to the site: one outline on every level
         for (id, ring) in crate::elem::topo_fam::outlines(m) {
@@ -384,6 +405,7 @@ mod tests {
     use super::*;
     use crate::editor::Editor;
     use crate::wall_tool::{Event, Mode};
+    use ddc_geom::v3;
     use ddc_model::{FootingSpec, FootingStep};
     use ddc_render::TAG_SLAB;
 
@@ -448,6 +470,45 @@ mod tests {
         e.reload().unwrap();
         assert_eq!(e.struct_pick(v2(16.0, 1.0)).map(|x| x.0), Some(Sel::Ext(c, id)));
         assert!(e.struct_pick(v2(11.0, 1.0)).is_none());
+    }
+
+    /// A level full of bolts is reloaded without a mesh per bolt, and picked as before.
+    #[test]
+    fn repeated_solids_are_outlined_from_one_mesh() {
+        use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec};
+        let mut e = Editor::new_in_memory().unwrap();
+        let ring = vec![v2(0.0, 0.0), v2(0.4, 0.0), v2(0.4, 0.1), v2(0.0, 0.1)];
+        let specs: Vec<SolidSpec> = (0..60)
+            .map(|i| {
+                let t = i as f64 * 0.37;
+                SolidSpec {
+                    level: e.level,
+                    name: format!("b{i}"),
+                    void: false,
+                    material: "Steel".into(),
+                    ifc: None,
+                    frame: SolidFrame {
+                        o: v3(i as f64, 0.5 * i as f64, 0.1),
+                        x: v3(t.cos(), t.sin(), 0.0),
+                        y: v3(0.0, 0.0, 1.0),
+                        z: v3(t.sin(), -t.cos(), 0.0),
+                    },
+                    form: SolidForm::Extrusion { profile: SolidSection::polygon(ring.clone()), start: 0.0, end: 0.2 + 0.1 * (i % 2) as f64 },
+                }
+            })
+            .collect();
+        let before = ddc_model::solid_meshes_placed();
+        let ids: Vec<i64> = specs.iter().map(|s| e.model.add_solid(s).unwrap()).collect();
+        e.reload().unwrap();
+        assert_eq!(ddc_model::solid_meshes_placed() - before, 0, "a mesh is made per solid");
+        let code = crate::scene_ids::EXT_SOLID;
+        let order: Vec<i64> = e.struct_fp.items.iter().filter(|x| x.0 == code).map(|x| x.1).collect();
+        assert_eq!(order, ids);
+        for &id in &ids {
+            let mesh = e.model.solid_mesh(id).unwrap();
+            let want = crate::editor::bodies::hull(mesh.positions.iter().map(|p| v2(p.x, p.y)).collect());
+            assert_eq!(e.struct_fp.rings(code, id), std::slice::from_ref(&want), "solid {id}");
+        }
     }
 
     #[test]
