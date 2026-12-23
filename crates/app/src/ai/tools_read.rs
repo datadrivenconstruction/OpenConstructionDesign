@@ -2093,12 +2093,29 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         let mark = c.ed.model.swing_mark().map_err(|e| e.to_string())?;
         let heard = |done: usize, total: usize| {
             if let Some(p) = &prog {
-                p.set_total(total as u64);
-                p.set(done as u64);
+                if total > 0 {
+                    p.set_total(total as u64);
+                    p.set(done as u64);
+                }
             }
             !cx.cancel.is_cancelled() && !ddc_geom::cancel::requested()
         };
-        let found = c.ed.model.swing_input_with(None, &heard).map_err(|e| e.to_string())?.run(&heard);
+        let inner = prog.clone();
+        let count: ddc_model::TickFn = std::sync::Arc::new(move |_, done, total| {
+            if let Some(p) = &inner {
+                p.set_total(total);
+                p.set(done);
+            }
+        });
+        let input = ddc_model::with_ticks(count, || {
+            c.ed.model.swing_input_with(None, &|stage, done, total| {
+                phase(stage);
+                heard(done, total)
+            })
+        });
+        let input = input.map_err(|e| e.to_string())?;
+        phase("clash.running");
+        let found = input.run(&heard);
         // what was followed before a stop stays followed, the rest stays listed as not checked
         c.ed.model.swing_checked(mark, &found);
         if cx.cancel.is_cancelled() || ddc_geom::cancel::requested() {

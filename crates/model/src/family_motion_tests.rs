@@ -131,15 +131,31 @@ impl World {
 }
 
 #[test]
-fn gathering_the_parts_counts_them_and_stops_on_cancel() {
+fn gathering_the_parts_names_its_steps_and_stops_in_each() {
     let (w, ..) = World::two_doors();
     let calls = std::cell::RefCell::new(vec![]);
-    let stopped = w.m.swing_input_with(None, &|done, of| {
-        calls.borrow_mut().push((done, of));
-        done < 1
-    });
-    assert!(matches!(stopped, Err(crate::Error::Cancelled)));
-    assert_eq!(*calls.borrow(), [(0, 2), (1, 2)]);
+    w.m.swing_input_with(None, &|stage, done, of| {
+        calls.borrow_mut().push((stage, done, of));
+        true
+    })
+    .unwrap();
+    assert_eq!(
+        *calls.borrow(),
+        [
+            ("job.stage.plan", 0, 2),
+            ("job.stage.plan", 1, 2),
+            ("job.stage.meshes", 0, 0),
+            ("job.stage.kernel", 0, 0),
+            ("job.stage.kernel", 0, 2),
+            ("job.stage.kernel", 1, 2),
+        ]
+    );
+    for stop in 0..6 {
+        let n = std::cell::Cell::new(0);
+        let r = w.m.swing_input_with(None, &|_, _, _| n.replace(n.get() + 1) < stop);
+        assert!(matches!(r, Err(crate::Error::Cancelled)), "{stop}");
+        assert_eq!(n.get(), stop + 1, "nothing runs after the cancel");
+    }
 }
 
 #[test]

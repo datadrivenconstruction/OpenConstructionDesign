@@ -81,6 +81,8 @@ impl SideUi {
 
 /// Stages of a check: the worker's copy of the project, the bodies, the pairs.
 const STAGES: &[&str] = &["save.stage.snapshot", "job.stage.meshes", "clash.running"];
+/// The path check: snapshot, parts, their places, what stands around them, the ways.
+const MOTION_STAGES: &[&str] = &["save.stage.snapshot", "job.stage.plan", "job.stage.meshes", "job.stage.kernel", "clash.running"];
 
 struct Job {
     /// The hits; the bodies are built on the worker's own copy of the project.
@@ -187,7 +189,7 @@ impl ClashWin {
     /// The running check for the status bar; its window draws the details.
     pub fn task_view(&self) -> Option<crate::jobs::JobView> {
         match &self.motion {
-            Some(j) => Some(j.job.view(STAGES, None)),
+            Some(j) => Some(j.job.view(MOTION_STAGES, None)),
             None => Some(self.job.as_ref()?.job.view(STAGES, None)),
         }
     }
@@ -580,24 +582,39 @@ impl EditorApp {
             }
         };
         let work = move |ed: &mut crate::editor::Editor, c: &Arc<crate::jobs::Progress>| {
-            let heard = |done: usize, total: usize| {
-                c.set_total(total as u64);
-                c.set(done as u64);
+            let heard = c.clone();
+            let count: ddc_model::TickFn = Arc::new(move |_, done, total| {
+                heard.set_total(total);
+                heard.set(done);
+            });
+            let last = std::cell::Cell::new("");
+            let at = |stage: &'static str, done: usize, total: usize| {
+                if last.replace(stage) != stage {
+                    let (from, to) = match stage {
+                        "job.stage.plan" => (0.1, 0.25),
+                        "job.stage.meshes" => (0.25, 0.45),
+                        "job.stage.kernel" => (0.45, 0.6),
+                        _ => (0.6, 1.0),
+                    };
+                    c.phase(stage, from, to);
+                }
+                if total > 0 {
+                    c.set_total(total as u64);
+                    c.set(done as u64);
+                }
                 !c.is_cancelled()
             };
-            c.phase(STAGES[1], 0.1, 0.3);
-            let input = match ed.model.swing_input_with(None, &heard) {
-                Err(ddc_model::Error::Cancelled) => return Err(crate::jobs::CANCELLED.to_string()),
+            let input = match ddc_model::with_ticks(count, || ed.model.swing_input_with(None, &at)) {
+                _ if c.is_cancelled() => return Err(crate::jobs::CANCELLED.to_string()),
                 r => r.map_err(|e| e.to_string())?,
             };
-            c.phase(STAGES[2], 0.3, 1.0);
-            let found = input.run(&heard);
+            let found = input.run(&|done, total| at("clash.running", done, total));
             if c.is_cancelled() {
                 return Err(crate::jobs::CANCELLED.to_string());
             }
             Ok(found)
         };
-        match crate::export_job::copy_job(self, "clash.title", STAGES, work) {
+        match crate::export_job::copy_job(self, "clash.title", MOTION_STAGES, work) {
             Ok(job) => {
                 w.motion = Some(MotionJob { job, rev: self.ed.revision, mark });
                 w.msg.clear();
@@ -1292,7 +1309,7 @@ impl EditorApp {
                 }
                 if let Some(j) = &w.motion {
                     let (done, of) = j.job.ctl.counts();
-                    let time = crate::jobs::clock(j.job.view(STAGES, None).elapsed);
+                    let time = crate::jobs::clock(j.job.view(MOTION_STAGES, None).elapsed);
                     let mut text = t(j.job.stage());
                     if of > 0 {
                         text.push_str(&format!(" {done}/{of}"));

@@ -361,20 +361,30 @@ impl Model {
     /// Placed parts whose family has joints, the elements around them, ready to check off the
     /// interface thread. `only`: report these parts (all the others still stand in the way).
     pub fn swing_input(&self, only: Option<&[i64]>) -> Result<SwingInput, Error> {
-        self.swing_input_with(only, &|_, _| true)
+        self.swing_input_with(only, &|_, _, _| true)
     }
 
-    /// [`Self::swing_input`] counted by placed part; `progress(done, of)` returning false ends it
-    /// with [`Error::Cancelled`].
-    pub fn swing_input_with(&self, only: Option<&[i64]>, progress: &dyn Fn(usize, usize) -> bool) -> Result<SwingInput, Error> {
+    /// [`Self::swing_input`] in named steps (job stage keys). `progress(stage, done, of)` returning
+    /// false ends it with [`Error::Cancelled`]; `of` 0: the step counts by [`crate::with_ticks`].
+    pub fn swing_input_with(
+        &self,
+        only: Option<&[i64]>,
+        progress: &dyn Fn(&'static str, usize, usize) -> bool,
+    ) -> Result<SwingInput, Error> {
+        // a step cut short by a cancel gives part of its result: never go on with it
+        let step = |stage: &'static str, done: usize, of: usize| {
+            if progress(stage, done, of) {
+                Ok(())
+            } else {
+                Err(Error::Cancelled)
+            }
+        };
         let (mut movers, mut shapes) = (vec![], HashMap::<(i64, String), Option<Arc<Shape>>>::new());
         let rows = self.motion_rows()?;
         let mut ids = HashSet::new();
         let total = rows.len();
         for (n, (id, ctype, vals, level)) in rows.into_iter().enumerate() {
-            if !progress(n, total) {
-                return Err(Error::Cancelled);
-            }
+            step("job.stage.plan", n, total)?;
             let key = (ctype, vals);
             let shape = match shapes.get(&key) {
                 Some(s) => s.clone(),
@@ -392,6 +402,7 @@ impl Model {
         if movers.is_empty() {
             return Ok(SwingInput { movers, asked: vec![], still: vec![] });
         }
+        step("job.stage.meshes", 0, 0)?;
         let placed: HashMap<i64, Rigid> = self
             .component_scene_of(Lod::Coarse, &ids)?
             .instances
@@ -402,6 +413,7 @@ impl Model {
                 (i.id, Rigid { m: [row(0), row(1), row(2)], t: v3(m[3], m[7], m[11]) })
             })
             .collect();
+        step("job.stage.kernel", 0, 0)?;
         movers.retain_mut(|p| placed.get(&p.id).map(|x| p.place = *x).is_some());
         let all = ClashSide::cats(&CLASH_CATS);
         let input = self.clash_input(&ClashParams { a: all, ..ClashParams::default() })?;
@@ -413,9 +425,7 @@ impl Model {
             .collect();
         // a movable part stands in the way with what it does not move
         for (n, p) in movers.iter().enumerate() {
-            if !progress(n, movers.len()) {
-                return Err(Error::Cancelled);
-            }
+            step("job.stage.kernel", n, movers.len())?;
             let s = &p.shape;
             let placed_bodies = |jointed: bool| -> Vec<Tri> {
                 s.bodies
