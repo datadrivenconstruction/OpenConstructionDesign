@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Compressed chunk vertices, 8 bytes: position — 16 bits per axis inside the cluster of its body,
+//! Compressed chunk vertices, 8 bytes: position, 16 bits per axis inside the cluster of its body,
 //! and a 16-bit number of its normal. What repeats (element, tag, cluster offset, distinct normals)
 //! is in a small table per index run, read by the vertex shader. Positions lie on the chunk grid of
 //! 21 bits per axis: a body up to 1/32 of the chunk keeps every point of that grid; a larger one a
 //! grid 2^shift times coarser. Vertices are shared: u16 indices in runs of up to 65,536 vertices
-//! (glass — u32, its order is re-sorted). The face normal is taken from the provoking vertex.
+//! (glass: u32, its order is re-sorted). The face normal is taken from the provoking vertex.
 
 #[cfg(feature = "gpu")]
 use crate::chunks::Refused;

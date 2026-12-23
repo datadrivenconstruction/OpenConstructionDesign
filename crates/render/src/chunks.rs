@@ -3347,7 +3347,7 @@ mod tests {
                 packed.1 as f64 / 1e6,
             );
             // lower bound for flat shading of curved meshes: a vertex (8 B), its normal (4 B) and
-            // three u16 indices per triangle — 18 B versus 96
+            // three u16 indices per triangle: 18 B versus 96
             assert!(packed.0 as f64 / tris as f64 <= 19.0, "{packed:?} / {tris}");
             assert!(ratio >= 3.5, "{ratio}");
         }
