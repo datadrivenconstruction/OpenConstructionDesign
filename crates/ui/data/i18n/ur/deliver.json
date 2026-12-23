@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} قطاریں نہیں لکھی گئیں: ان کی ابھی IFC شکل نہیں۔",
  "deliver.err.folder": "فولڈر {dir} نہیں بنایا جا سکا:",
  "deliver.err.no_sheets": "پروجیکٹ میں چھاپنے کے لیے کوئی شیٹ نہیں۔ ڈرائنگ سیٹ آن کریں اور دوبارہ چلائیں۔",
+ "deliver.err.empty_over_full": "کچھ محفوظ نہیں ہوا: ماڈل خالی ہے، اور فائل میں پہلے سے مواد ہے۔ فائل بالکل نہیں چھوئی گئی۔",
  "deliver.toast.done": "فائلیں {dir} میں تیار ہیں",
  "deliver.toast.failed": "کچھ فائلیں نہیں لکھی گئیں",
  "deliver.toast.show": "دکھائیں",

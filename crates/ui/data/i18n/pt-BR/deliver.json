@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} linhas não foram gravadas: ainda não têm forma IFC.",
  "deliver.err.folder": "Não é possível criar a pasta {dir}:",
  "deliver.err.no_sheets": "O projeto não tem folhas para imprimir. Ative o conjunto de desenhos e execute novamente.",
+ "deliver.err.empty_over_full": "Nada foi salvo: o modelo está vazio, e o arquivo já contém conteúdo. O arquivo não foi alterado.",
  "deliver.toast.done": "Os arquivos estão prontos em {dir}",
  "deliver.toast.failed": "Alguns arquivos não foram gravados",
  "deliver.toast.show": "Mostrar",

@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} 行は書き込まれませんでした: まだ IFC の形式がありません。",
  "deliver.err.folder": "フォルダ {dir} を作成できません:",
  "deliver.err.no_sheets": "印刷するシートがありません。図面一式をオンにしてから、もう一度実行してください。",
+ "deliver.err.empty_over_full": "何も保存されていません: モデルは空で、ファイルには既に内容があります。ファイルは変更されていません。",
  "deliver.toast.done": "ファイルの準備ができました: {dir}",
  "deliver.toast.failed": "一部のファイルは書き込まれませんでした",
  "deliver.toast.show": "表示",

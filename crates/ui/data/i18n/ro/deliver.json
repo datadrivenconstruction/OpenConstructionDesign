@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} rânduri nu au fost scrise: nu au încă o formă IFC.",
  "deliver.err.folder": "Nu se poate crea dosarul {dir}:",
  "deliver.err.no_sheets": "Proiectul nu are planșe de tipărit. Activează setul de desene și rulează din nou.",
+ "deliver.err.empty_over_full": "Nu s-a salvat nimic: modelul este gol, iar fișierul conține deja conținut. Fișierul nu a fost atins.",
  "deliver.toast.done": "Fișierele sunt gata în {dir}",
  "deliver.toast.failed": "Unele fișiere nu au fost scrise",
  "deliver.toast.show": "Arată",
