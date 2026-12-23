@@ -438,6 +438,7 @@ pub fn run(model: &Model, o: &RunOptions) -> Result<RunOutcome, CalcError> {
         "warnings": out.issues.iter().map(|i| json!({ "code": i.code, "key": i.key,
             "note": i.note })).collect::<Vec<_>>(),
         "modal": out.modal.as_ref().map(crate::seismic::modal_stats),
+        "materials": model.frame_materials()?,
     });
     let blobs = result_blobs(&out);
     let mut parts: Vec<(&str, &[u8])> = vec![("input", &bytes)];

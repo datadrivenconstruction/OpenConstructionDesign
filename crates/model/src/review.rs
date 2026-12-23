@@ -71,6 +71,8 @@ pub struct ReviewItem {
     /// `structural` or `heating`.
     pub kind: &'static str,
     pub state: ReviewState,
+    /// Calculated with other material values than the model has now.
+    pub outdated: bool,
 }
 
 /// Deterministic hash of a result (FNV-1a, 64 bit, hex).
@@ -168,11 +170,12 @@ impl Model {
         if let Some(r) = self.calc_runs()?.into_iter().next() {
             let scope = scope_run(r.id);
             let state = self.review_state(&scope, &r.input_hash)?;
-            v.push(ReviewItem { scope, kind: "structural", state });
+            let outdated = self.calc_run_outdated(&r)?;
+            v.push(ReviewItem { scope, kind: "structural", state, outdated });
         }
         if let Some(h) = self.heating_result_hash()? {
             let state = self.review_state(SCOPE_HEATING, &h)?;
-            v.push(ReviewItem { scope: SCOPE_HEATING.into(), kind: "heating", state });
+            v.push(ReviewItem { scope: SCOPE_HEATING.into(), kind: "heating", state, outdated: false });
         }
         Ok(v)
     }
@@ -184,7 +187,7 @@ impl Model {
                 .iter()
                 .map(|i| {
                     let (by, date) = i.state.by_date().unwrap_or(("", ""));
-                    json!({ "scope": i.scope, "kind": i.kind, "status": i.state.code(), "by": by, "date": date })
+                    json!({ "scope": i.scope, "kind": i.kind, "status": i.state.code(), "outdated": i.outdated, "by": by, "date": date })
                 })
                 .collect(),
         ))

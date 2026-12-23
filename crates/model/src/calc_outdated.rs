@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Material values the frame calculation works with, and whether a stored run used other ones.
+//! A stored result is never changed by an edit of a material: it is only said to be outdated.
+
+use std::collections::BTreeMap;
+
+use serde_json::Value;
+
+use crate::{CalcRun, Error, Model};
+
+/// E and G (Pa) and density (kg/m3) of one material in the frame calculation.
+pub type FrameMaterial = [f64; 3];
+
+fn same(a: &FrameMaterial, b: &FrameMaterial) -> bool {
+    a.iter().zip(b).all(|(a, b)| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()))
+}
+
+fn read(v: &Value) -> Option<FrameMaterial> {
+    let a = v.as_array().filter(|a| a.len() == 3)?;
+    Some([a[0].as_f64()?, a[1].as_f64()?, a[2].as_f64()?])
+}
+
+impl Model {
+    /// E, G and density of a material: the material row, else the class defaults.
+    pub fn frame_material(&self, name: &str) -> Result<Option<FrameMaterial>, Error> {
+        let mech = self.material_mech(name)?;
+        let def = crate::mat_mech::mech_defaults(name);
+        let Some(e) = mech.e.or(def.map(|d| d.e)) else {
+            return Ok(None);
+        };
+        let nu = mech.nu.or(def.map(|d| d.nu));
+        let own = mech.e.is_some() || mech.nu.is_some();
+        let g = match (mech.g, nu) {
+            (Some(g), _) => g,
+            (None, Some(nu)) if own => e / (2.0 * (1.0 + nu)),
+            _ => match def {
+                Some(d) => d.g,
+                None => return Ok(None),
+            },
+        };
+        let density = self.material(name)?.spec.density.unwrap_or(0.0);
+        Ok(Some([e, g, density]))
+    }
+
+    /// Values of every material the frame calculation meets in the model as it is now.
+    pub fn frame_materials(&self) -> Result<BTreeMap<String, FrameMaterial>, Error> {
+        let mut out = BTreeMap::new();
+        for m in &self.analytical()?.members {
+            let used = m.role != "excluded" && m.section.is_some() && m.nodes.iter().any(|n| *n != m.nodes[0]);
+            if used && !out.contains_key(&m.material) {
+                if let Some(v) = self.frame_material(&m.material)? {
+                    out.insert(m.material.clone(), v);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The run was calculated with other material values than the model has now. A run without
+    /// the names of its materials is judged by the values in its input.
+    pub fn calc_run_outdated(&self, r: &CalcRun) -> Result<bool, Error> {
+        let named = r.stats["materials"].as_object();
+        let had: Vec<FrameMaterial> = match named {
+            Some(o) => o.values().filter_map(read).collect(),
+            None => {
+                let input = self.calc_blob(r.id, "input")?;
+                let input: Option<Value> = input.and_then(|b| serde_json::from_slice(&b).ok());
+                let list = input.as_ref().and_then(|j| j["materials"].as_array());
+                list.into_iter().flatten().filter_map(read).collect()
+            }
+        };
+        if had.is_empty() {
+            return Ok(false);
+        }
+        Ok(self.frame_materials()?.iter().any(|(name, now)| match named.and_then(|o| o.get(name)).and_then(read) {
+            Some(then) => !same(&then, now),
+            None => !had.iter().any(|then| same(then, now)),
+        }))
+    }
+}
+
+#[cfg(test)]
+#[path = "calc_outdated_tests.rs"]
+mod calc_outdated_tests;

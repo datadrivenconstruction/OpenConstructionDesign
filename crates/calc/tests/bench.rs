@@ -940,3 +940,31 @@ fn spectrum_comes_from_the_profile_with_project_values_first() {
         assert!(f.links.iter().any(|l| l.title.contains(src)), "{c}");
     }
 }
+
+#[test]
+fn a_given_material_value_marks_the_stored_run_outdated_and_keeps_its_figures() {
+    use ddc_model::{MatKey, MatSet};
+    let mut t = b12_model();
+    let o = t.solve();
+    let row = |m: &Model| m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    let before = row(&t.m);
+    let hash = |m: &Model| run(m, &RunOptions { store: false, ..RunOptions::default() }).unwrap().input_hash;
+    let set = |m: &mut Model, key, si| {
+        m.set_material_values("Steel", &[MatSet { key, si: Some(si), source: String::new() }]).unwrap();
+    };
+    // the density the run used, confirmed, and a yield strength: same input, still current
+    let used = t.m.frame_materials().unwrap()["Steel"][2];
+    set(&mut t.m, MatKey::Density, used);
+    set(&mut t.m, MatKey::Yield, 235e6);
+    assert_eq!(hash(&t.m), o.input_hash);
+    assert!(!t.m.calc_run_outdated(&before).unwrap());
+    set(&mut t.m, MatKey::E, 190e9);
+    assert_ne!(hash(&t.m), o.input_hash);
+    assert!(t.m.calc_run_outdated(&row(&t.m)).unwrap());
+    assert_eq!(row(&t.m), before);
+    // a run stored before the names were kept is judged by its input
+    let old = ddc_model::CalcRun { stats: json!({}), ..before };
+    assert!(t.m.calc_run_outdated(&old).unwrap());
+    t.m.undo().unwrap();
+    assert!(!t.m.calc_run_outdated(&old).unwrap());
+}

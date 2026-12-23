@@ -52,6 +52,8 @@ struct Data {
     review: Option<ddc_model::ReviewState>,
     /// Newest structural run with its check status.
     structural: Option<(String, ddc_model::ReviewState, String)>,
+    /// That run was calculated with other material values than the model has now.
+    outdated: bool,
     /// Mode shapes of that run, when it has a modal analysis.
     modes: Option<Arc<crate::mode_shapes::Shapes>>,
 }
@@ -86,6 +88,7 @@ fn load(m: &Model) -> Result<Data, ddc_model::Error> {
         fields: vec![],
         review: m.review_items()?.into_iter().find(|i| i.scope == ddc_model::SCOPE_HEATING).map(|i| i.state),
         structural: None,
+        outdated: false,
         modes: None,
     };
     for f in hvac::FIELDS.iter() {
@@ -96,6 +99,7 @@ fn load(m: &Model) -> Result<Data, ddc_model::Error> {
         let state = m.review_state(&scope, &r.input_hash)?;
         let blob = m.calc_blob(r.id, "modes")?;
         d.modes = blob.and_then(|b| crate::mode_shapes::Shapes::parse(r.id, &b, &r.stats)).map(Arc::new);
+        d.outdated = m.calc_run_outdated(&r)?;
         d.structural = Some((scope, state, r.input_hash));
     }
     Ok(d)
@@ -207,6 +211,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut HvacValues, acts: &mut Vec<Act>) {
         let mut run_it = false;
         w.review.state = data.review.clone();
         w.review.structural = data.structural.clone();
+        w.review.outdated = data.outdated;
         w.review.modes = data.modes.clone();
         crate::room_loads::section(ui, cx, &w.loads, revision, &mut run_it, &mut w.seek_loads, &mut w.review, acts);
         if run_it {

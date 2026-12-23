@@ -82,6 +82,25 @@ fn surface_edit(
     m.set_material_surface(&name, &s)
 }
 
+/// Given values of the calculations. The listed text back changes nothing: what it names as
+/// unconfirmed is taken only with another value.
+fn calc_values_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let mut v: J = json_of(t, "JSON like {\"yield_mpa\": 235, \"source\": \"certificate\"}")?;
+    let name = mat(m, id)?.name;
+    let now = ddc_model::material_values_to_json(&m.material_values(&name)?);
+    if let Some(o) = v.as_object_mut() {
+        for k in o.remove("unconfirmed").iter().filter_map(J::as_array).flatten().filter_map(J::as_str) {
+            if o.get(k) == now.get(k) {
+                o.remove(k);
+            }
+        }
+        if o.is_empty() {
+            return Ok(());
+        }
+    }
+    m.set_material_values(&name, &ddc_model::material_values_from_json(&v)?)
+}
+
 fn texture_of(m: &Model, id: i64) -> Result<Option<MaterialTexture>, Error> {
     let name = mat(m, id)?.name;
     Ok(m.material_textures()?.into_iter().find(|r| r.material == name).map(|r| r.tex))
@@ -296,6 +315,9 @@ pub static FIELDS: &[Field] = &[
             Ok(())
         })
     }),
+    field!("material", "calc_values", "list",
+        "JSON e_gpa, poisson, yield_mpa, density_kg_m3, source (where the person has them from): only values the person gave or confirmed, never a guess; null clears", [],
+        |m, id| Ok(ddc_model::material_values_to_json(&m.material_values(&mat(m, id)?.name)?).to_string()), calc_values_set),
     field!("material", "note", "text", "", [], |m, id| Ok(mat(m, id)?.note), |m, id, t| mat_edit(m, id, |s| {
         s.note = t.to_string();
         Ok(())

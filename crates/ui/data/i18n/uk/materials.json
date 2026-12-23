@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "Замінити на",
  "materials.mat.delete_refused": "Не можна видалити: матеріал використовується в {n} місцях. Спочатку замініть його.",
  "materials.mat.delete_confirm": "Видалити матеріал “{name}”? Це можна скасувати.",
- "materials.mat.replace_confirm": "Замінити “{from}” на “{to}” у {n} елементах? “{from}” буде видалено. Це можна скасувати."
+ "materials.mat.replace_confirm": "Замінити “{from}” на “{to}” у {n} елементах? “{from}” буде видалено. Це можна скасувати.",
+ "materials.mat.calc_title": "Значення для розрахунків",
+ "materials.mat.stiffness": "Жорсткість (E)",
+ "materials.mat.poisson": "Коефіцієнт Пуассона",
+ "materials.mat.yield": "Межа плинності",
+ "materials.mat.value_source": "Джерело значень",
+ "materials.mat.density_typical": "Густина {value} {unit} збігається з типовим значенням програми для такого матеріалу. Підтвердьте її або введіть свою.",
+ "materials.mat.confirm": "Підтвердити",
+ "materials.err.range": "Неправдоподібне значення {value}: можливі від {lo} до {hi}. Перевірте одиницю.",
+ "materials.err.yield": "Межа плинності має бути меншою за жорсткість E",
+ "materials.unit.gpa": "ГПа",
+ "materials.unit.mpa": "МПа",
+ "materials.mat.calc_use": "Використовуються в розрахунку каркаса: жорсткість, коефіцієнт Пуассона та густина. Якщо одне з перших двох не задано, береться типове значення для виду матеріалу. Межа плинності лише зберігається.",
+ "materials.run_outdated": "Застаріло: розраховано з іншими значеннями матеріалу. Запустіть розрахунок знову."
 }

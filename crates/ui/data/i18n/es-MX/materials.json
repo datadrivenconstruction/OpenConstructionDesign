@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "Reemplazar por",
  "materials.mat.delete_refused": "No se puede eliminar: el material se usa en {n} lugares. Sustitúyalo primero.",
  "materials.mat.delete_confirm": "¿Eliminar el material “{name}”? Puede deshacerlo.",
- "materials.mat.replace_confirm": "¿Reemplazar “{from}” por “{to}” en {n} elementos? “{from}” se elimina. Puede deshacerlo."
+ "materials.mat.replace_confirm": "¿Reemplazar “{from}” por “{to}” en {n} elementos? “{from}” se elimina. Puede deshacerlo.",
+ "materials.mat.calc_title": "Valores para cálculos",
+ "materials.mat.stiffness": "Rigidez (E)",
+ "materials.mat.poisson": "Coeficiente de Poisson",
+ "materials.mat.yield": "Límite elástico",
+ "materials.mat.value_source": "Fuente de los valores",
+ "materials.mat.density_typical": "La densidad {value} {unit} coincide con el valor típico del programa para este tipo de material. Confírmela o introduzca la suya.",
+ "materials.mat.confirm": "Confirmar",
+ "materials.err.range": "{value} no es verosímil: valores posibles de {lo} a {hi}. Compruebe la unidad.",
+ "materials.err.yield": "El límite elástico debe ser menor que la rigidez E",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "Lo usa el cálculo de la estructura de barras: rigidez, coeficiente de Poisson y densidad. Si falta uno de los dos primeros, toma un valor típico del tipo de material. El límite elástico solo se guarda.",
+ "materials.run_outdated": "Desactualizado: calculado con otros valores de material. Ejecute de nuevo el cálculo."
 }

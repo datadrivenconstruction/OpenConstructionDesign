@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "Korvaa kohteella",
  "materials.mat.delete_refused": "Ei voi poistaa: materiaalia käytetään {n} kohdassa. Korvaa se ensin.",
  "materials.mat.delete_confirm": "Poistetaanko materiaali “{name}”? Voit kumota tämän.",
- "materials.mat.replace_confirm": "Korvataanko “{from}” kohteella “{to}” {n} elementissä? “{from}” poistetaan. Voit kumota tämän."
+ "materials.mat.replace_confirm": "Korvataanko “{from}” kohteella “{to}” {n} elementissä? “{from}” poistetaan. Voit kumota tämän.",
+ "materials.mat.calc_title": "Laskennan arvot",
+ "materials.mat.stiffness": "Jäykkyys (E)",
+ "materials.mat.poisson": "Poissonin luku",
+ "materials.mat.yield": "Myötöraja",
+ "materials.mat.value_source": "Arvojen lähde",
+ "materials.mat.density_typical": "Tiheys {value} {unit} on sama kuin ohjelman tyypillinen arvo tällaiselle materiaalille. Vahvista se tai anna oma arvo.",
+ "materials.mat.confirm": "Vahvista",
+ "materials.err.range": "{value} ei ole uskottava: mahdolliset arvot ovat {lo}–{hi}. Tarkista yksikkö.",
+ "materials.err.yield": "Myötörajan on oltava pienempi kuin jäykkyys E",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "Kehälaskenta käyttää näitä: jäykkyys, Poissonin luku ja tiheys. Jos jompikumpi kahdesta ensimmäisestä puuttuu, käytetään materiaalityypin tyypillistä arvoa. Myötöraja vain tallennetaan.",
+ "materials.run_outdated": "Vanhentunut: laskettu muilla materiaaliarvoilla. Suorita laskenta uudelleen."
 }

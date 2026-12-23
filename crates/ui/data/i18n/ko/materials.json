@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "다음으로 바꾸기",
  "materials.mat.delete_refused": "삭제할 수 없습니다: 재료가 {n}곳에서 사용 중입니다. 먼저 바꾸세요.",
  "materials.mat.delete_confirm": "재료 “{name}”을(를) 삭제할까요? 이 작업은 실행 취소할 수 있습니다.",
- "materials.mat.replace_confirm": "{n}개 요소의 “{from}”을(를) “{to}”(으)로 바꿀까요? “{from}”은(는) 제거됩니다. 이 작업은 실행 취소할 수 있습니다."
+ "materials.mat.replace_confirm": "{n}개 요소의 “{from}”을(를) “{to}”(으)로 바꿀까요? “{from}”은(는) 제거됩니다. 이 작업은 실행 취소할 수 있습니다.",
+ "materials.mat.calc_title": "계산용 값",
+ "materials.mat.stiffness": "강성 (E)",
+ "materials.mat.poisson": "푸아송 비",
+ "materials.mat.yield": "항복 강도",
+ "materials.mat.value_source": "값의 출처",
+ "materials.mat.density_typical": "밀도 {value} {unit}은(는) 이 종류의 재질에 대한 프로그램의 일반적인 값과 같습니다. 확인하거나 직접 값을 입력하세요.",
+ "materials.mat.confirm": "확인",
+ "materials.err.range": "{value}은(는) 타당하지 않습니다. 가능한 값은 {lo}~{hi}입니다. 단위를 확인하세요.",
+ "materials.err.yield": "항복 강도는 강성 E보다 작아야 합니다",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "골조 계산에 사용: 강성, 푸아송 비, 밀도. 앞의 두 값 중 하나가 비어 있으면 재료 종류의 일반적인 값을 사용합니다. 항복 강도는 저장만 됩니다.",
+ "materials.run_outdated": "오래된 결과: 다른 재료 값으로 계산되었습니다. 계산을 다시 실행하세요."
 }

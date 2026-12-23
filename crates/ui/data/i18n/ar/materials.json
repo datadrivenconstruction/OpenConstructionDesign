@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "استبدال بـ",
  "materials.mat.delete_refused": "لا يمكن الحذف: المادة مستخدمة في {n} موضعاً. استبدلها أولاً.",
  "materials.mat.delete_confirm": "حذف المادة «{name}»؟ يمكنك التراجع عن ذلك.",
- "materials.mat.replace_confirm": "استبدال «{from}» بـ«{to}» في {n} عنصراً؟ سيُحذف «{from}». يمكنك التراجع عن ذلك."
+ "materials.mat.replace_confirm": "استبدال «{from}» بـ«{to}» في {n} عنصراً؟ سيُحذف «{from}». يمكنك التراجع عن ذلك.",
+ "materials.mat.calc_title": "قيم الحسابات",
+ "materials.mat.stiffness": "الصلابة (E)",
+ "materials.mat.poisson": "نسبة بواسون",
+ "materials.mat.yield": "إجهاد الخضوع",
+ "materials.mat.value_source": "مصدر القيم",
+ "materials.mat.density_typical": "الكثافة {value} {unit} تساوي القيمة النموذجية في البرنامج لهذا النوع من المواد. يرجى تأكيدها أو إدخال قيمتك.",
+ "materials.mat.confirm": "تأكيد",
+ "materials.err.range": "القيمة {value} غير معقولة: القيم الممكنة من {lo} إلى {hi}. تحقق من الوحدة.",
+ "materials.err.yield": "يجب أن يكون إجهاد الخضوع أصغر من الصلابة E",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "تُستخدم في حساب الهيكل الإطاري: الصلابة ونسبة بواسون والكثافة. إذا كانت إحدى القيمتين الأوليين فارغة، تؤخذ قيمة نموذجية لنوع المادة. إجهاد الخضوع يُحفظ فقط.",
+ "materials.run_outdated": "قديم: حُسب بقيم مواد أخرى. شغّل الحساب من جديد."
 }
