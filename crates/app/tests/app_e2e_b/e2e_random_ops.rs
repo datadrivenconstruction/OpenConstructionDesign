@@ -15,6 +15,8 @@
 //! events; `run_op` and `apply_xlsx` exercise the same undo/redo stack.
 
 use crate::e2e_common;
+#[path = "../../../model/tests/reader_claim/mod.rs"]
+mod reader_claim;
 
 use std::f64::consts::{PI, TAU};
 use std::fmt::Debug;
@@ -37,6 +39,7 @@ use ddc_model::{
     WallSide, WallSpec,
 };
 use e2e_common::{self as ec, Rng, TableRows};
+use reader_claim::{is_claim_row, ReaderClaim};
 
 type P = (f64, f64);
 
@@ -48,7 +51,15 @@ const MISSING: i64 = 9_999;
 const SKIP: &[&str] = &["clash_item"];
 
 fn snap(m: &Model) -> Vec<TableRows> {
-    ec::dump_except(m, SKIP)
+    without_claim(ec::dump_except(m, SKIP))
+}
+
+/// Everything but the claim, which [`ReaderClaim`] follows on its own.
+fn without_claim(mut d: Vec<TableRows>) -> Vec<TableRows> {
+    for (t, rows) in &mut d {
+        rows.retain(|r| !is_claim_row(t, r));
+    }
+    d
 }
 
 // ---------------------------------------------------------------- fixture
@@ -266,6 +277,12 @@ where
     out
 }
 
+/// `EditDim` runs `update_dim`, the one operation that may raise the claim, and only if accepted.
+fn claim_after(claim: &mut ReaderClaim, m: &Model, log: &[String]) {
+    let op = log.last().map_or("", String::as_str);
+    claim.step(m, op.contains(" ok EditDim("), &format!("after {op}"));
+}
+
 fn one_seq<O, G, A>(
     seed: u64,
     prep: Prep,
@@ -289,12 +306,15 @@ where
         "fixture is not on the undo stack"
     );
     let mut hist = vec![snap(&ed.model)];
+    let mut claim = ReaderClaim::of(&ed.model);
     let mut rejected = 0;
 
     // linear phase: N steps, then undo all, then redo all
     for _ in 0..STEPS {
         let cur = hist.last().unwrap().clone();
-        match try_op(&mut r, &mut ed, &fx, gen, apply, &cur, log) {
+        let step = try_op(&mut r, &mut ed, &fx, gen, apply, &cur, log);
+        claim_after(&mut claim, &ed.model, log);
+        match step {
             Step::Accepted(d) => hist.push(d),
             Step::Rejected => rejected += 1,
             Step::Nothing => {}
@@ -307,6 +327,7 @@ where
             "undo stack shorter than accepted ops (state {k})"
         );
         ed.undo();
+        claim.step(&ed.model, false, "undo");
         ec::assert_same(
             &snap(&ed.model),
             &hist[k],
@@ -326,6 +347,7 @@ where
             "redo stack shorter than accepted ops (state {k})"
         );
         ed.redo();
+        claim.step(&ed.model, false, "redo");
         ec::assert_same(&snap(&ed.model), &hist[k], &format!("redo to state {k}"));
         ec::assert_clean(&ed.model, &format!("redo to state {k}"));
     }
@@ -335,7 +357,7 @@ where
     );
     let mut want = hist[accepted].clone();
     want.retain(|t| t.0 != "op");
-    let mut now = ec::dump_data(&ed.model);
+    let mut now = without_claim(ec::dump_data(&ed.model));
     now.retain(|t| !SKIP.contains(&t.0.as_str()));
     assert_eq!(
         ec::hash_of(&now),
@@ -352,6 +374,7 @@ where
                 let k = 1 + r.below(3);
                 for _ in 0..k.min(pos) {
                     ed.undo();
+                    claim.step(&ed.model, false, "undo");
                     pos -= 1;
                     ec::assert_same(&snap(&ed.model), &hist[pos], &format!("walk undo to {pos}"));
                 }
@@ -361,6 +384,7 @@ where
                 let j = 1 + r.below(3);
                 for _ in 0..j.min(hist.len() - 1 - pos) {
                     ed.redo();
+                    claim.step(&ed.model, false, "redo");
                     pos += 1;
                     ec::assert_same(&snap(&ed.model), &hist[pos], &format!("walk redo to {pos}"));
                 }
@@ -368,7 +392,9 @@ where
             }
             _ => {
                 let cur = hist[pos].clone();
-                match try_op(&mut r, &mut ed, &fx, gen, apply, &cur, log) {
+                let step = try_op(&mut r, &mut ed, &fx, gen, apply, &cur, log);
+                claim_after(&mut claim, &ed.model, log);
+                match step {
                     Step::Accepted(d) => {
                         hist.truncate(pos + 1);
                         hist.push(d);
@@ -390,6 +416,7 @@ where
     }
     while pos > 0 {
         ed.undo();
+        claim.step(&ed.model, false, "undo");
         pos -= 1;
         ec::assert_same(
             &snap(&ed.model),
