@@ -204,11 +204,6 @@ pub fn presets() -> Vec<Workspace> {
     };
     let mut context = side_panels();
     context[0].side = Side::Hidden;
-    let toolbar = vec![
-        dock(CommandSurface, Side::Left, 48.0, 0),
-        dock(Browser, Side::Left, 240.0, 1),
-        dock(Inspector, Side::Right, 300.0, 2),
-    ];
     let data = vec![
         dock(CommandSurface, Side::Top, 64.0, 0),
         dock(Browser, Side::Left, 240.0, 1),
@@ -240,18 +235,15 @@ pub fn presets() -> Vec<Workspace> {
         ws(
             "split",
             "Plan + 3D",
-            Surface::Toolbar,
-            toolbar,
+            // the view switch in the title bar leads here: the ribbon and the theme stay
+            Surface::Ribbon,
+            side_panels(),
             ViewArrangement::SplitPlan3d {
                 ratio: 0.5,
                 sync: true,
             },
             true,
-            TokenOverrides {
-                theme: Some(ThemeMode::Dark),
-                density: Some(LayoutDensity::Compact),
-                radius_scale: 1.0,
-            },
+            TokenOverrides::default(),
         ),
         ws(
             "focus",
@@ -313,6 +305,8 @@ const RIBBON_COMPACT_H: f32 = 64.0;
 const NARROW_INSPECTOR: f32 = 280.0;
 const NARROW_TABLE: f32 = 0.35;
 const NARROW_FROM: f32 = 1600.0;
+/// Smallest half of a plan + 3D split: side by side, else one above the other.
+pub const SPLIT_MIN: egui::Vec2 = egui::Vec2::new(320.0, 200.0);
 const CONTEXT_BAR: egui::Vec2 = egui::Vec2::new(360.0, 40.0);
 
 #[derive(Debug, Clone, Default)]
@@ -323,8 +317,10 @@ pub struct Placement {
     pub overlays: Vec<(PanelId, Rect)>,
     /// Panels shown as a collapsed icon rail.
     pub collapsed: Vec<PanelId>,
-    /// V3 at ≤ 1366: plan|3D tabs instead of a split.
+    /// No room for two halves of `SPLIT_MIN`: plan|3D tabs instead of a split.
     pub view_tabs: bool,
+    /// The split is plan above 3D: too narrow for side by side.
+    pub split_stacked: bool,
     pub ribbon_compact: bool,
 }
 impl Placement {
@@ -339,7 +335,7 @@ impl Placement {
 
 /// Pure layout: screen in points (already divided by UI scale) → panel rectangles.
 /// Degradation: <1600 narrow inspector/table, <browser_rail_below browser rail,
-/// <compact_below split → tabs, <icons_below icon-only ribbon.
+/// split narrower than two `SPLIT_MIN` → stacked, <icons_below icon-only ribbon.
 pub fn arrange(ws: &Workspace, screen: Rect, bp: &Breakpoints) -> Placement {
     let w = screen.width();
     let mut out = Placement {
@@ -439,19 +435,28 @@ pub fn arrange(ws: &Workspace, screen: Rect, bp: &Breakpoints) -> Placement {
     match ws.views {
         ViewArrangement::Single => out.rects.push((PanelId::ViewHost, rest)),
         ViewArrangement::SplitPlan3d { ratio, .. } => {
-            if w < bp.compact_below {
+            let ratio = ratio.clamp(0.2, 0.8);
+            let (first, second) = if rest.width() >= 2.0 * SPLIT_MIN.x {
+                let x = rest.min.x + rest.width() * ratio;
+                (
+                    Rect::from_min_max(rest.min, pos2(x, rest.max.y)),
+                    Rect::from_min_max(pos2(x, rest.min.y), rest.max),
+                )
+            } else {
+                out.split_stacked = true;
+                let y = rest.min.y + rest.height() * ratio;
+                (
+                    Rect::from_min_max(rest.min, pos2(rest.max.x, y)),
+                    Rect::from_min_max(pos2(rest.min.x, y), rest.max),
+                )
+            };
+            if rest.height() < 2.0 * SPLIT_MIN.y && out.split_stacked {
+                out.split_stacked = false;
                 out.view_tabs = true;
                 out.rects.push((PanelId::ViewHost, rest));
             } else {
-                let x = rest.min.x + rest.width() * ratio.clamp(0.2, 0.8);
-                out.rects.push((
-                    PanelId::ViewHost,
-                    Rect::from_min_max(rest.min, pos2(x, rest.max.y)),
-                ));
-                out.rects.push((
-                    PanelId::ViewHost2,
-                    Rect::from_min_max(pos2(x, rest.min.y), rest.max),
-                ));
+                out.rects.push((PanelId::ViewHost, first));
+                out.rects.push((PanelId::ViewHost2, second));
             }
         }
         ViewArrangement::ModelTable { ratio, axis } => {
@@ -725,10 +730,17 @@ mod tests {
         assert!(at("classic", 1280.0).collapsed.contains(&PanelId::Browser));
         assert!(!at("classic", 1366.0).collapsed.contains(&PanelId::Browser), "a 1366 laptop keeps the whole tree");
         assert!(!at("classic", 1500.0).collapsed.contains(&PanelId::Browser));
-        assert!(
-            at("split", 1366.0).view_tabs && at("split", 1366.0).get(PanelId::ViewHost2).is_none()
-        );
-        assert!(at("split", 1920.0).get(PanelId::ViewHost2).is_some());
+        // the common laptop gets both views side by side, not tabs
+        for width in [1366.0, 1920.0] {
+            let p = at("split", width);
+            let (a, b) = (p.get(PanelId::ViewHost).unwrap(), p.get(PanelId::ViewHost2).unwrap());
+            assert!(!p.view_tabs && !p.split_stacked, "{width}");
+            assert!(a.width() >= SPLIT_MIN.x && b.width() >= SPLIT_MIN.x, "{width}: {a:?} {b:?}");
+        }
+        // too narrow for that: plan above 3D
+        let p = at("split", 900.0);
+        let (a, b) = (p.get(PanelId::ViewHost).unwrap(), p.get(PanelId::ViewHost2).unwrap());
+        assert!(p.split_stacked && a.max.y <= b.min.y && a.min.x == b.min.x, "{a:?} {b:?}");
         let focus = at("focus", 1920.0);
         assert!(focus.get(PanelId::Inspector).is_none() && focus.get(PanelId::Radial).is_some());
         assert!(at("context", 1920.0).get(PanelId::CommandSurface).is_none());
@@ -804,10 +816,12 @@ mod tests {
                 );
             }
         }
+        // picking Plan + 3D never changes the theme or takes the ribbon away
         let split = preset("split").unwrap();
+        assert_eq!(split.surface, Surface::Ribbon);
         assert_eq!(
             resolve_mode(&split, ThemeMode::System, Mode::Light),
-            Mode::Dark
+            Mode::Light
         );
         assert_eq!(
             resolve_mode(&split, ThemeMode::Light, Mode::Dark),

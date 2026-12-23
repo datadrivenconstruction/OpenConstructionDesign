@@ -58,6 +58,22 @@ pub(super) fn file_title_max(bar_w: f32) -> f32 {
     (bar_w * 0.16).clamp(xl * 2.5, xl * 7.5)
 }
 
+/// Plan and 3D halves of the view area and the seam between them; `stacked`: plan above 3D.
+fn split_halves(r: egui::Rect, ratio: f32, stacked: bool) -> (egui::Rect, egui::Rect, [egui::Pos2; 2]) {
+    let ratio = ratio.clamp(0.2, 0.8);
+    if stacked {
+        let y = r.min.y + r.height() * ratio;
+        let top = egui::Rect::from_min_max(r.min, egui::pos2(r.max.x, y - 1.0));
+        let bottom = egui::Rect::from_min_max(egui::pos2(r.min.x, y + 1.0), r.max);
+        (top, bottom, [egui::pos2(r.min.x, y), egui::pos2(r.max.x, y)])
+    } else {
+        let x = r.min.x + r.width() * ratio;
+        let left = egui::Rect::from_min_max(r.min, egui::pos2(x - 1.0, r.max.y));
+        let right = egui::Rect::from_min_max(egui::pos2(x + 1.0, r.min.y), r.max);
+        (left, right, [egui::pos2(x, r.min.y), egui::pos2(x, r.max.y)])
+    }
+}
+
 impl EditorApp {
     pub(super) fn title_bar(&mut self, ui: &mut egui::Ui, fire: &mut Vec<String>) {
         let full = ui.max_rect();
@@ -1905,9 +1921,7 @@ impl EditorApp {
                     let o = crate::view_panes::show(ui, r, &mut cx);
                     (plan_rect, d3_rect, compass) = (o.plan, o.d3, o.compass);
                 } else if let Some(ratio) = split {
-                    let x = r.min.x + r.width() * ratio.clamp(0.2, 0.8);
-                    let left = egui::Rect::from_min_max(r.min, egui::pos2(x - 1.0, r.max.y));
-                    let right = egui::Rect::from_min_max(egui::pos2(x + 1.0, r.min.y), r.max);
+                    let (left, right, seam) = split_halves(r, ratio, pl.split_stacked);
                     plan_rect = left;
                     ui.scope_builder(egui::UiBuilder::new().max_rect(left), |ui| {
                         ui.set_clip_rect(left);
@@ -1926,7 +1940,7 @@ impl EditorApp {
                         }
                     });
                     ui.painter()
-                        .vline(x, r.y_range(), egui::Stroke::new(2.0, line));
+                        .line_segment(seam, egui::Stroke::new(2.0, line));
                 } else if sheet.is_some() {
                     crate::sheet_view::show(ui, ed, t, ru);
                 } else if let Some(d) = drafting {
