@@ -521,6 +521,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ui.panel.fold.help` | session |  | collapse or expand the help panel |
 | `ui.panel.fold.table` | session |  | collapse or expand the schedule table |
 | `ui.panel.props` | dialog |  | toggle properties panel |
+| `ui.panel.props_show` | dialog |  | opens or reveals the properties panel, never folds it |
 | `ui.panels.reset` | session |  | reset panel layout |
 | `ui.ribbon.full` | view |  | switches the ribbon style |
 | `ui.ribbon.tabs` | view |  | switches the ribbon style |
@@ -593,10 +594,11 @@ Every interactive command is one row below, with one of these kinds.
 | `view.section_box` | view |  | toggle 3D section box |
 | `view.section_box_fit` | view |  | fit section box |
 | `view.section_caps` | view |  | toggle section caps |
+| `view.section_face` | view |  | lay the section plane on a clicked face |
+| `view.section_flip` | view |  | flip the side the section plane cuts |
 | `view.section_here` | nav |  | section view at the cursor |
 | `view.section_plane` | view |  | toggle temporary 3D section plane |
-| `view.section_flip` | view |  | flip the side the section plane cuts |
-| `view.section_face` | view |  | lay the section plane on a clicked face |
+| `view.services_3d` | view |  | services solid in system colours, the rest a ghost, toggle |
 | `view.sheet` | dialog |  | opens new sheet dialog |
 | `view.sheet_duplicate` | api | `create_views:duplicate_sheet` | duplicate active sheet with views |
 | `view.sheet_duplicate_title` | api | `create_views:duplicate_sheet` | duplicate sheet without views |

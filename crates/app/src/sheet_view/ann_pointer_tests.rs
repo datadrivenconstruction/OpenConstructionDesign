@@ -89,7 +89,7 @@ fn delete_after_a_change_of_the_viewport_takes_no_tag_of_the_one_before() {
     let steps = ed.undo_len();
     press_delete(&mut rig, &mut ed);
     assert_eq!(ed.undo_len(), steps);
-    assert_ne!(now(&ed, tag).text, ddc_model::TagText::default(), "the tag is still there");
+    assert!(ed.model.tags(ed.level).unwrap().iter().any(|t| t.id == tag), "the tag is still there");
     assert!(with(|st| !st.ann.has_selection()));
 }
 

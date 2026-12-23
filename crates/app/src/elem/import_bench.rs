@@ -72,13 +72,13 @@ fn import(ifc: &str, ddc: &Path) {
     let done = Arc::new(AtomicBool::new(false));
     let watch = {
         let (ctl, done) = (ctl.clone(), done.clone());
-        std::thread::spawn(move || stage_times(&ctl, &done))
+        crate::jobs::spawn_guarded("bench-stages", move || stage_times(&ctl, &done), |_| {}).unwrap()
     };
     let t = Instant::now();
     let mut built = build_ifc(PathBuf::from(ifc), Arc::default(), &ctl).unwrap();
     num("import_ms", ms(t));
     done.store(true, Ordering::Relaxed);
-    for (stage, spent) in watch.join().unwrap() {
+    for (stage, spent) in watch.join().unwrap().unwrap() {
         num(&format!("import_{stage}_ms"), spent);
     }
     assert!(!built.cached, "the import came from a cache");
