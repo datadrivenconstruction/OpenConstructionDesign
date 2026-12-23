@@ -96,7 +96,7 @@ fn world_and_scene_frames_round_trip_across_levels() {
     let p = w.to_scene(crate::scene_origin::SceneOrigin::level(3.0), crate::edit3d::plane::Source::Face);
     assert!((p.origin.z - 2.0).abs() < 1e-6, "scene z counts from the level");
     assert!(p.u.dot(p.v).abs() < 1e-6 && p.u.dot(p.n).abs() < 1e-6 && p.v.dot(p.n).abs() < 1e-6);
-    let back = p.to_world(3.0);
+    let back = p.to_world(crate::scene_origin::SceneOrigin::level(3.0));
     assert!((back.origin - w.origin).length() < 1e-5);
     assert!((back.n - w.n).length() < 1e-6);
 }
