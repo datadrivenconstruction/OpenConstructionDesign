@@ -783,8 +783,8 @@ mod tests {
     }
 
     /// The boxes behind wall pieces standing at these spans of x.
-    fn boxes_behind(wall: &[(f32, f32)]) -> Scene {
-        let block = |element, tag, a: [f32; 3], b: [f32; 3]| SceneMesh {
+    fn solid_box(element: u32, tag: u32, a: [f32; 3], b: [f32; 3]) -> SceneMesh {
+        SceneMesh {
             element,
             tag,
             positions: (0..8usize).map(|k| [[a, b][k & 1][0], [a, b][k >> 1 & 1][1], [a, b][k >> 2 & 1][2]]).collect(),
@@ -792,7 +792,14 @@ mod tests {
                 [0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4],
                 [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5],
             ],
-        };
+        }
+    }
+
+    fn wall_pieces(spans: &[(f32, f32)]) -> Vec<SceneMesh> {
+        spans.iter().map(|&(a, b)| solid_box(1, 0, [a, 0., 0.], [b, 0.3, 5.5])).collect()
+    }
+
+    fn boxes_behind(wall: &[(f32, f32)]) -> Scene {
         let inst: Vec<crate::chunks::Inst> = (0..1000u32)
             .map(|i| crate::chunks::Inst {
                 m: glam::Mat4::from_translation(Vec3::new(
@@ -803,9 +810,8 @@ mod tests {
                 element: 100 + i,
             })
             .collect();
-        let boxes = crate::chunks::Instanced::new(1, std::sync::Arc::new(block(0, 0, [0.; 3], [0.8, 0.8, 0.5])), inst);
-        let wall = wall.iter().map(|&(a, b)| block(1, 0, [a, 0., 0.], [b, 0.3, 5.5])).collect();
-        Scene::new(wall).with_instanced(vec![boxes])
+        let boxes = crate::chunks::Instanced::new(1, std::sync::Arc::new(solid_box(0, 0, [0.; 3], [0.8, 0.8, 0.5])), inst);
+        Scene::new(wall_pieces(wall)).with_instanced(vec![boxes])
     }
 
     /// An RGB picture as PNG with stored blocks, written for a person to look at: only when the
@@ -928,6 +934,7 @@ mod tests {
             if culled.r.chunks.cull_engine().is_none() {
                 return eprintln!("placement culling skipped: the device takes the CPU path");
             }
+            let tested = samples == 1 || culled.r.chunks.msaa_occlusion();
             let same = |plain: &mut Views, culled: &mut Views, cams: &[OrbitCamera], what: &str| {
                 let (a, b) = (plain.frame(cams), culled.frame(cams));
                 for (i, (a, b)) in a.iter().zip(&b).enumerate() {
@@ -945,8 +952,8 @@ mod tests {
             turned.iter_mut().for_each(|c| c.orbit(1.0, 0.0));
             same(&mut plain, &mut culled, &turned[..n], "turned on");
             let made = culled.r.chunks.cull_engine().map(|g| g.pyramids_made());
-            assert_eq!(made, Some(if samples == 1 { n as u64 } else { 0 }), "a pyramid per view, made once");
-            if n == 1 && samples == 1 {
+            assert_eq!(made, Some(if tested { n as u64 } else { 0 }), "a pyramid per view, made once");
+            if n == 1 && tested {
                 let count = |v: &Views| -> u32 {
                     let of = |i| v.r.chunks.placement_counts(&v.device, &v.queue, i);
                     (0..1100).filter_map(of).map(|(early, late)| early + late).sum()
@@ -1022,6 +1029,116 @@ mod tests {
                             assert_eq!(diff(a, b), 0, "{down:?} together {together} {samples}x, camera {k}.{pass}, view {i}");
                         }
                     }
+                }
+            }
+        }
+    }
+
+    /// Boxes standing behind a wall whose one slit is narrower than a pixel and covers no pixel
+    /// centre: seen by some of the four samples only, they stay drawn.
+    #[test]
+    fn placement_culling_keeps_a_body_seen_in_part_of_the_samples() {
+        let size = (96u32, 96u32);
+        let cam = OrbitCamera {
+            target: Vec3::new(0., 4., 2.5),
+            yaw: -std::f32::consts::FRAC_PI_2,
+            pitch: 0.0,
+            distance: 24.0,
+            scene_radius: 20.0,
+            ..Default::default()
+        };
+        // a pixel at the wall, 20 m from the eye; the slit is 0.3 of it, about the middle column edge
+        let px = 2.0 * 20.0 * (cam.fov_y * 0.5).tan() / size.1 as f32;
+        let walls = [(-10., -0.15 * px), (0.15 * px, 10.)];
+        let with = boxes_behind(&walls);
+        let make = |s: &Scene, culled: bool, samples: u32| {
+            let mut v = Views::new(s, 1, size).ok()?;
+            v.fx = Some(crate::graphics::FrameFx { samples, ..crate::graphics::FrameFx::from_quality(Quality::High) });
+            (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (true, 0);
+            if culled {
+                v.r.set_placement_cull(&v.device, Some(wgpu::DownlevelFlags::all()));
+            }
+            Some(v)
+        };
+        // the same walls with no boxes behind: what differs from it is a box seen through the slit
+        let bare = Scene::new(wall_pieces(&walls));
+        for samples in [1u32, 4] {
+            let (Some(mut plain), Some(mut culled), Some(mut empty)) = (make(&with, false, samples), make(&with, true, samples), make(&bare, false, samples)) else {
+                return eprintln!("offscreen skipped: no adapter");
+            };
+            let at = std::slice::from_ref(&cam);
+            for k in 0..crate::perf::LADDER + 3 {
+                let (a, b) = (plain.frame(at).remove(0), culled.frame(at).remove(0));
+                assert_eq!(diff(&a, &b), 0, "{samples}x, frame {k}");
+                let c = empty.frame(at).remove(0);
+                // the middle columns, where the slit is
+                let shows = a.chunks(4).zip(c.chunks(4)).enumerate().any(|(i, (x, y))| (47..=48).contains(&(i as u32 % size.0)) && x != y);
+                if samples == 4 {
+                    assert!(shows, "frame {k}: no box shows through the slit, the case is not set up");
+                }
+            }
+        }
+    }
+
+    /// Frame time of a heavy multisampled view with placements tested against depth and by the
+    /// frustum alone, at the budgets of Balanced and Quality. A measurement, not a check: the
+    /// numbers go to the log and the run page.
+    #[test]
+    fn placement_msaa_culling_cost() {
+        use crate::graphics::{frame_fx, ladder, Budgets, Limits, Tier};
+        use std::io::Write;
+        let wall = |x: f32| SceneMesh {
+            element: 1,
+            tag: 0,
+            positions: vec![[-x, 0., 0.], [x, 0., 0.], [x, 0., 6.], [-x, 0., 6.]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        };
+        let inst: Vec<crate::chunks::Inst> = (0..100_000u32)
+            .map(|i| crate::chunks::Inst {
+                m: glam::Mat4::from_translation(Vec3::new(-25.0 + (i % 100) as f32 * 0.5, 2.0 + (i / 100 % 100) as f32 * 0.6, (i / 10_000) as f32 * 0.75)),
+                element: 100 + i,
+            })
+            .collect();
+        let mut solid = wall(1.0);
+        solid.positions = vec![[0., 0., 0.], [0.4, 0., 0.], [0.4, 0.4, 0.], [0., 0.4, 0.], [0., 0., 0.4], [0.4, 0., 0.4], [0.4, 0.4, 0.4], [0., 0.4, 0.4]];
+        solid.triangles = vec![[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [1, 2, 6], [1, 6, 5], [2, 3, 7], [2, 7, 6], [3, 0, 4], [3, 4, 7]];
+        let s = Scene::new(vec![wall(30.0)]).with_instanced(vec![crate::chunks::Instanced::new(1, std::sync::Arc::new(solid), inst)]);
+        let cam = OrbitCamera {
+            target: Vec3::new(0., 20., 2.5),
+            yaw: -std::f32::consts::FRAC_PI_2,
+            pitch: 0.1,
+            distance: 45.0,
+            scene_radius: 60.0,
+            ..Default::default()
+        };
+        for tier in [Tier::Balanced, Tier::Quality] {
+            let mut times = [0.0f64; 2];
+            for (slot, tested) in [false, true].into_iter().enumerate() {
+                let Ok(mut v) = Views::new(&s, 1, (1280, 720)) else { return gpu_skipped("no picture") };
+                let b = Budgets::of(tier, v.class);
+                v.fx = Some(frame_fx(crate::VisualStyle::Shaded, &b, &ladder(&b)[0], &Limits::default(), false));
+                (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (true, 0);
+                v.r.chunks.cfg.msaa_occlusion = tested;
+                v.r.set_placement_cull(&v.device, Some(wgpu::DownlevelFlags::all()));
+                let mut at = [cam.clone()];
+                for _ in 0..8 {
+                    v.frame(&at);
+                }
+                let start = std::time::Instant::now();
+                for _ in 0..20 {
+                    at[0].orbit(0.5, 0.0);
+                    v.frame(&at);
+                }
+                times[slot] = start.elapsed().as_secs_f64() * 50.0;
+                let text = format!(
+                    "PLACE4X {tier:?} {:?} tested {tested} (reads {}): {:.2} ms a frame\n",
+                    v.class,
+                    v.r.chunks.msaa_occlusion(),
+                    times[slot]
+                );
+                let _ = std::io::stderr().write_all(text.as_bytes());
+                if let Some(page) = std::env::var_os("GITHUB_STEP_SUMMARY") {
+                    let _ = std::fs::OpenOptions::new().append(true).create(true).open(page).and_then(|mut f| f.write_all(text.as_bytes()));
                 }
             }
         }

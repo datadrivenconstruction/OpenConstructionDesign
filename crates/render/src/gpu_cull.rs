@@ -357,6 +357,8 @@ mod gpu {
         frame_bgl: wgpu::BindGroupLayout,
         group_bgl: wgpu::BindGroupLayout,
         copy_bgl: wgpu::BindGroupLayout,
+        /// Level 0 from a multisampled depth; `None` where the adapter refuses to read one.
+        copy_ms: Option<(wgpu::BindGroupLayout, wgpu::ComputePipeline)>,
         down_bgl: wgpu::BindGroupLayout,
         reset: wgpu::ComputePipeline,
         early: wgpu::ComputePipeline,
@@ -456,7 +458,65 @@ mod gpu {
             let ((gc, valid), built) = scoped(device, wgpu::ErrorFilter::Internal, || {
                 scoped(device, wgpu::ErrorFilter::Validation, || Self::build(device, path))
             });
-            (valid && built).then_some(gc)
+            let mut gc = (valid && built).then_some(gc)?;
+            let ((ms, valid), built) = scoped(device, wgpu::ErrorFilter::Internal, || {
+                scoped(device, wgpu::ErrorFilter::Validation, || Self::build_ms(device))
+            });
+            gc.copy_ms = (valid && built).then_some(ms);
+            Some(gc)
+        }
+
+        /// The GL backend is left out: its multisampled depth reads are not to be relied on.
+        fn build_ms(device: &wgpu::Device) -> (wgpu::BindGroupLayout, wgpu::ComputePipeline) {
+            let visibility = wgpu::ShaderStages::COMPUTE;
+            let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("ddc-hiz-copy-ms"),
+                entries: &[
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 2,
+                        visibility,
+                        ty: wgpu::BindingType::StorageTexture {
+                            access: wgpu::StorageTextureAccess::WriteOnly,
+                            format: wgpu::TextureFormat::R32Float,
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                        },
+                        count: None,
+                    },
+                    wgpu::BindGroupLayoutEntry {
+                        binding: 3,
+                        visibility,
+                        ty: wgpu::BindingType::Texture {
+                            sample_type: wgpu::TextureSampleType::Depth,
+                            view_dimension: wgpu::TextureViewDimension::D2,
+                            multisampled: true,
+                        },
+                        count: None,
+                    },
+                ],
+            });
+            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("ddc-hiz-copy-ms"),
+                bind_group_layouts: &[&bgl],
+                push_constant_ranges: &[],
+            });
+            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("ddc-cull-hiz-ms"),
+                source: wgpu::ShaderSource::Wgsl(include_str!("gpu_cull_hiz.wgsl").into()),
+            });
+            let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some("hiz_copy_ms"),
+                layout: Some(&layout),
+                module: &module,
+                entry_point: Some("hiz_copy_ms"),
+                compilation_options: Default::default(),
+                cache: None,
+            });
+            (bgl, pipeline)
+        }
+
+        /// The pyramid can be built from a multisampled depth.
+        pub fn reads_msaa(&self) -> bool {
+            self.copy_ms.is_some()
         }
 
         fn build(device: &wgpu::Device, path: CullPath) -> Self {
@@ -535,6 +595,7 @@ mod gpu {
                 frame_bgl,
                 group_bgl,
                 copy_bgl,
+                copy_ms: None,
                 down_bgl,
             }
         }
@@ -784,21 +845,27 @@ mod gpu {
             }
         }
 
-        /// Depth pyramid from the prepass depth, then the late pass of all prepared groups.
-        pub fn run_late(&self, device: &wgpu::Device, enc: &mut wgpu::CommandEncoder, depth: &wgpu::TextureView) {
+        /// Depth pyramid from the depth of the early list (`samples` a pixel), then the late pass
+        /// of all prepared groups.
+        pub fn run_late(&self, device: &wgpu::Device, enc: &mut wgpu::CommandEncoder, depth: &wgpu::TextureView, samples: u32) {
             let Some(fbg) = self.frame_bg() else { return };
             let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor { label: Some("ddc-cull-late"), timestamp_writes: None });
             if let Some(p) = self.hiz().map(|h| &h.0) {
+                // a multisampled depth reaches here only when `reads_msaa` allowed the occlusion
+                let (layout, pipeline, at) = match &self.copy_ms {
+                    Some((l, p)) if samples > 1 => (l, p, 3),
+                    _ => (&self.copy_bgl, &self.hiz_copy, 0),
+                };
                 let copy = device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("ddc-hiz-copy"),
-                    layout: &self.copy_bgl,
+                    layout,
                     entries: &[
-                        wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(depth) },
+                        wgpu::BindGroupEntry { binding: at, resource: wgpu::BindingResource::TextureView(depth) },
                         wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&p.mips[0]) },
                     ],
                 });
                 let sizes = texture_sizes(p.size);
-                pass.set_pipeline(&self.hiz_copy);
+                pass.set_pipeline(pipeline);
                 pass.set_bind_group(0, &copy, &[]);
                 pass.dispatch_workgroups(sizes[0].0.div_ceil(8), sizes[0].1.div_ceil(8), 1);
                 pass.set_pipeline(&self.hiz_down);

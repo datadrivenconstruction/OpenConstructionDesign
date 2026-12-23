@@ -66,6 +66,8 @@ pub struct PerfConfig {
     /// Occlusion culling; enabled by the app (needs an R32Float colour target).
     pub occlusion: bool,
     pub occlusion_min_tris: u64,
+    /// Placements of a multisampled frame are tested against depth too (`msaa_occlusion`).
+    pub msaa_occlusion: bool,
     /// A heavier model — no sun shadows.
     pub shadow_tris: u64,
     /// Glass re-sorting per frame, triangles.
@@ -98,6 +100,7 @@ impl Default for PerfConfig {
             max_impostors: 65_536,
             occlusion: false,
             occlusion_min_tris: 2_000_000,
+            msaa_occlusion: true,
             shadow_tris: 20_000_000,
             glass_sort_tris: 300_000,
             crease_limit: 200_000,

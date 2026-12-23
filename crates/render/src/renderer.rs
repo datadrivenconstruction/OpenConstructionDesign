@@ -1030,6 +1030,9 @@ pub struct Renderer {
     shadow_map: Option<(u32, wgpu::TextureView)>,
     shadow_pipeline: wgpu::RenderPipeline,
     prepass_pipeline: wgpu::RenderPipeline,
+    /// Depth alone at the frame's sample count, built when culling first needs it.
+    prepass_ms: Option<(u32, wgpu::RenderPipeline)>,
+    depth_only: wgpu::PipelineLayout,
     prepass_ground: wgpu::RenderPipeline,
     ssao_pipeline: wgpu::RenderPipeline,
     composite_pipeline: wgpu::RenderPipeline,
@@ -1150,11 +1153,11 @@ fn occlusion_allowed(u: &FrameUniforms, ground: f32) -> bool {
 }
 
 #[cfg(feature = "gpu")]
-/// Placements are tested against depth only where the pre-pass holds every sample of the picture:
-/// it has one sample a pixel, so a multisampled frame, moving or still, could lose what covers
-/// only some samples of a pixel. Such frames are culled by the frustum alone.
-fn placement_occlusion(depth_usable: bool, samples: u32) -> bool {
-    depth_usable && samples == 1
+/// Placements are tested against depth only where that depth holds every sample of the picture:
+/// the one-sample pre-pass, or the multisampled depth of the early list where the device reads it.
+/// Elsewhere a multisampled frame is culled by the frustum alone.
+fn placement_occlusion(depth_usable: bool, samples: u32, reads_msaa: bool) -> bool {
+    depth_usable && (samples == 1 || reads_msaa)
 }
 
 #[cfg(feature = "gpu")]
@@ -1463,6 +1466,8 @@ impl Renderer {
             shadow_map: None,
             shadow_pipeline,
             prepass_pipeline,
+            prepass_ms: None,
+            depth_only,
             prepass_ground,
             ssao_pipeline,
             composite_pipeline,
@@ -2107,7 +2112,7 @@ impl Renderer {
             let fmt = key.format();
             let msaa =
                 (key.samples > 1).then(|| target(device, "ddc-msaa", size, fmt, key.samples, rt));
-            let msaa_depth = target(device, "ddc-msaa-depth", size, DEPTH, key.samples, rt);
+            let msaa_depth = target(device, "ddc-msaa-depth", size, DEPTH, key.samples, sampled);
             let color = target(device, "ddc-color", size, fmt, 1, sampled);
             let bg = |layout, entries: &[wgpu::BindGroupEntry]| {
                 device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -2559,7 +2564,21 @@ impl Renderer {
         let still = u.sel_n[3] & 0xFF_FFFF == 0 && u.wind[0] <= 0.0;
         let exact_vp = Mat4::from_cols_array_2d(&u.view_proj);
         self.chunks.set_cull_view(self.view);
-        let hide = placement_occlusion(occlusion, key.samples);
+        let hide = placement_occlusion(occlusion, key.samples, self.chunks.msaa_occlusion());
+        if hide && key.samples > 1 && self.prepass_ms.as_ref().is_none_or(|p| p.0 != key.samples) {
+            let p = P {
+                layout: &self.depth_only,
+                module: &self.shader,
+                entry: ("vs", Some("fs_clip")),
+                mesh: true,
+                topology: wgpu::PrimitiveTopology::TriangleList,
+                color: None,
+                depth: Some((DEPTH, true, wgpu::CompareFunction::Greater)),
+                bias: Default::default(),
+                samples: key.samples,
+            };
+            self.prepass_ms = Some((key.samples, build_pipeline(device, p)));
+        }
         self.chunks.cull_placements(device, queue, exact_vp, size, hide, still);
         let two_pass = self.chunks.placement_cull_gpu();
         self.chunks.run_cull_early(enc);
@@ -2606,7 +2625,19 @@ impl Renderer {
         if two_pass {
             // what was hidden last frame and shows now: tested against this frame's depth, drawn on top
             work.passes += 1;
-            self.chunks.run_cull_late(device, enc, &f.depth1);
+            // one sample a pixel cannot decide for four: the early list once more, all samples
+            match self.prepass_ms.as_ref().filter(|_| hide && key.samples > 1) {
+                Some((_, pipeline)) => {
+                    work.passes += 1;
+                    let mut pass = depth_pass(enc, &f.msaa_depth, None);
+                    pass.set_pipeline(pipeline);
+                    pass.set_bind_group(0, &self.bind_group, &[]);
+                    work.prepass += self.chunks.draw_prepass(&mut pass);
+                    drop(pass);
+                    self.chunks.run_cull_late(device, enc, &f.msaa_depth, key.samples);
+                }
+                None => self.chunks.run_cull_late(device, enc, &f.depth1, 1),
+            }
             let mut pass = depth_pass_load(enc, &f.depth1, &f.seen);
             pass.set_pipeline(&self.prepass_pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
@@ -2931,9 +2962,9 @@ fn depth_pass<'a>(
 #[cfg(all(test, feature = "gpu"))]
 mod placement_tests {
     #[test]
-    fn a_multisampled_frame_is_not_tested_against_depth() {
+    fn a_multisampled_frame_is_tested_only_against_a_depth_of_all_its_samples() {
         use super::placement_occlusion as of;
-        assert!(of(true, 1) && !of(false, 1));
-        assert!(!of(true, 4) && !of(true, 2));
+        assert!(of(true, 1, false) && of(true, 1, true) && !of(false, 1, true));
+        assert!(of(true, 4, true) && !of(true, 4, false) && !of(false, 4, true));
     }
 }

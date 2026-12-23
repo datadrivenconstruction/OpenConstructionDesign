@@ -595,7 +595,7 @@ struct O { @builtin(position) c: vec4<f32>, @location(0) @interpolate(flat) id: 
             gc.run_early(&mut enc);
             for (list, clear) in [(List::Early, true), (List::Late, false)] {
                 if list == List::Late {
-                    gc.run_late(device, &mut enc, &self.depth);
+                    gc.run_late(device, &mut enc, &self.depth, 1);
                 }
                 let mut p = self.pass(&mut enc, &view, clear);
                 for (key, ..) in &self.groups {
@@ -700,7 +700,7 @@ struct O { @builtin(position) c: vec4<f32>, @location(0) @interpolate(flat) id: 
             }
             let mut enc = d.device.create_command_encoder(&Default::default());
             gc.run_early(&mut enc);
-            gc.run_late(&d.device, &mut enc, &depth);
+            gc.run_late(&d.device, &mut enc, &depth, 1);
             let cb = enc.finish();
             let ms = t.elapsed().as_secs_f64() * 1e3;
             d.queue.submit([cb]);

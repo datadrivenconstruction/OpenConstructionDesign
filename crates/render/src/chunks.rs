@@ -2775,6 +2775,11 @@ impl Chunks {
         }
     }
 
+    /// A multisampled frame can be tested against depth on this device.
+    pub fn msaa_occlusion(&self) -> bool {
+        self.cfg.msaa_occlusion && self.cull_gpu.as_ref().is_some_and(GpuCull::reads_msaa)
+    }
+
     pub fn placement_culling(&self) -> bool {
         self.cull_gpu.is_some() || self.cpu_cull
     }
@@ -2930,9 +2935,9 @@ impl Chunks {
     }
 
     /// Depth pyramid and late culling pass (after the depth prepass, before the late prepass).
-    pub fn run_cull_late(&self, device: &wgpu::Device, enc: &mut wgpu::CommandEncoder, depth: &wgpu::TextureView) {
+    pub fn run_cull_late(&self, device: &wgpu::Device, enc: &mut wgpu::CommandEncoder, depth: &wgpu::TextureView, samples: u32) {
         if let Some(gc) = self.cull_gpu.as_ref().filter(|_| self.placement_cull_gpu()) {
-            gc.run_late(device, enc, depth);
+            gc.run_late(device, enc, depth, samples);
         }
     }
 

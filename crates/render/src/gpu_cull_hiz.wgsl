@@ -17,6 +17,24 @@ fn hiz_copy(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(lvl_out, id.xy, vec4<f32>(textureLoad(depth_in, at, 0), 0.0, 0.0, 1.0));
 }
 
+// a multisampled depth: per pixel the sample farthest from the eye (smallest, reversed depth), so
+// what covers only some samples of a pixel is never behind it
+@group(0) @binding(3) var depth_ms: texture_depth_multisampled_2d;
+
+@compute @workgroup_size(8, 8)
+fn hiz_copy_ms(@builtin(global_invocation_id) id: vec3<u32>) {
+    let d = textureDimensions(lvl_out);
+    if (id.x >= d.x || id.y >= d.y) {
+        return;
+    }
+    let at = min(id.xy, textureDimensions(depth_ms) - vec2<u32>(1u));
+    var deep = 1.0;
+    for (var s = 0; s < i32(textureNumSamples(depth_ms)); s += 1) {
+        deep = min(deep, textureLoad(depth_ms, at, s));
+    }
+    textureStore(lvl_out, id.xy, vec4<f32>(deep, 0.0, 0.0, 1.0));
+}
+
 @compute @workgroup_size(8, 8)
 fn hiz_down(@builtin(global_invocation_id) id: vec3<u32>) {
     let d = textureDimensions(lvl_out);
