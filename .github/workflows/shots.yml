@@ -133,8 +133,9 @@ jobs:
         shell: bash
         env:
           TWIN: ${{ inputs.twin }}
-          MAIN: ${{ inputs.branch }}
         run: |
+          # however this step ends, later steps must see the branch again
+          got=$(git rev-parse HEAD); trap 'git checkout -q -f "$got"' EXIT
           cp tools/side_by_side.py "$RUNNER_TEMP/side_by_side.py"
           git fetch --depth 1 origin "$TWIN" && git checkout -q -f FETCH_HEAD
           cargo build -p ddc-app --locked > build-twin.log 2>&1 || { grep -E -A6 '^error' build-twin.log | head -60; echo "::error::the twin did not build"; exit 1; }
@@ -148,9 +149,8 @@ jobs:
           done
           python -m pip install -q pillow
           python "$RUNNER_TEMP/side_by_side.py" shots shots/twin shots/pairs
-          git fetch --depth 1 origin "$MAIN" && git checkout -q -f FETCH_HEAD
       - name: frame time per option
-        if: inputs.timing != ''
+        if: always() && inputs.timing != ''
         timeout-minutes: 30
         shell: bash
         run: |
