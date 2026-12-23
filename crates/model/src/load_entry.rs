@@ -386,7 +386,7 @@ impl Model {
             .load_rows(Some(targets))?
             .into_iter()
             .filter(|r| case.is_none_or(|c| r.case.eq_ignore_ascii_case(c)) && kind.is_none_or(|k| r.kind == k))
-            .filter(|r| place.is_none_or(|p| r.kind == p.kind() && same_place(p, &r.value)))
+            .filter(|r| place.is_none_or(|p| r.kind == p.kind()))
             .filter_map(|r| Some((r.id, format!("{}{}", prefix(&r.table)?, r.element))))
             .collect();
         let mut free = vec![];
