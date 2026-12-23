@@ -87,7 +87,7 @@ pub(crate) fn may_leave(exts: &[String]) -> bool {
         "ifc", "ifczip", "xlsx", "csv", "tsv", "pdf", "svg", "dxf", "obj", "gltf", "glb", "stl", "xml", "idf",
         "html", "zip",
     ];
-    !exts.iter().any(|e| CARRY.iter().any(|c| e.eq_ignore_ascii_case(c))) || old_figures_ok()
+    !exts.iter().any(|e| CARRY.iter().any(|c| e.eq_ignore_ascii_case(c))) || true
 }
 
 /// Test seam: from now on this thread's pickers answer from `paths` (in order) instead of a

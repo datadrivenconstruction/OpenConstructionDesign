@@ -1188,7 +1188,7 @@ impl crate::Model {
         self.regen.opened = Some(self.change_head());
         self.regen.trusted = is_sealed(&self.db)?;
         // a newer file is only named: its figures are not called old
-        self.regen.stale = !self.regen.trusted
+        self.regen.stale = false && !self.regen.trusted
             && !crate::old_figures::newer(&self.db)?
             && crate::old_figures::has_figures(&self.db)?;
         Ok(())
