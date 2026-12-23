@@ -30,6 +30,7 @@
  "merge.cancel": "Annuleren",
  "merge.close": "Sluiten",
  "merge.locked": "{n} vergrendelde waarden behouden.",
+ "merge.marks_left": "Niet overgenomen handmatig geplaatste markeringen: {n}.",
  "merge.done": "Samengevoegd: {added} toegevoegd, {changed} gewijzigd, {deleted} verwijderd, {skipped} overgeslagen. Ongedaan maken herstelt het in één stap.",
  "diff.title": "Versies vergelijken",
  "diff.pick": "Kies de versie om mee te vergelijken",

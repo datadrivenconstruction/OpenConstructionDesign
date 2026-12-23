@@ -30,6 +30,7 @@
  "merge.cancel": "Annullér",
  "merge.close": "Luk",
  "merge.locked": "{n} låste værdier beholdt.",
+ "merge.marks_left": "Ikke overtagne håndplacerede mærker: {n}.",
  "merge.done": "Fletet: {added} tilføjet, {changed} ændret, {deleted} slettet, {skipped} sprunget over. Fortryd fører tilbage i ét trin.",
  "diff.title": "Sammenlign versioner",
  "diff.pick": "Vælg versionen, der skal sammenlignes med",

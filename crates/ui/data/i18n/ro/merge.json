@@ -30,6 +30,7 @@
  "merge.cancel": "Renunță",
  "merge.close": "Închide",
  "merge.locked": "{n} valori blocate au fost păstrate.",
+ "merge.marks_left": "Marcaje plasate manual nepreluate: {n}.",
  "merge.done": "Îmbinat: {added} adăugate, {changed} modificate, {deleted} șterse, {skipped} sărite. Anularea le revine dintr-un pas.",
  "diff.title": "Compară versiunile",
  "diff.pick": "Alege versiunea cu care să se compare",

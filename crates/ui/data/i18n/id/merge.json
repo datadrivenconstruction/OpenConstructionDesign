@@ -30,6 +30,7 @@
  "merge.cancel": "Batal",
  "merge.close": "Tutup",
  "merge.locked": "{n} nilai terkunci dipertahankan.",
+ "merge.marks_left": "Tanda yang ditempatkan manual dan tidak diambil: {n}.",
  "merge.done": "Digabung: {added} ditambahkan, {changed} diubah, {deleted} dihapus, {skipped} dilewati. Urungkan membatalkan dalam satu langkah.",
  "diff.title": "Bandingkan versi",
  "diff.pick": "Pilih versi untuk dibandingkan",

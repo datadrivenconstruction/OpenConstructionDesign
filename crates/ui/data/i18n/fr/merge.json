@@ -30,6 +30,7 @@
  "merge.cancel": "Annuler",
  "merge.close": "Fermer",
  "merge.locked": "{n} valeurs verrouillées conservées.",
+ "merge.marks_left": "Repères placés à la main non repris : {n}.",
  "merge.done": "Fusion effectuée : {added} ajoutés, {changed} modifiés, {deleted} supprimés, {skipped} ignorés. Annuler restaure l'état précédent en une étape.",
  "diff.title": "Comparer les versions",
  "diff.pick": "Choisir la version à comparer",

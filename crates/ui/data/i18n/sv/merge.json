@@ -30,6 +30,7 @@
  "merge.cancel": "Avbryt",
  "merge.close": "Stäng",
  "merge.locked": "{n} låsta värden behölls.",
+ "merge.marks_left": "Handplacerade märken som inte togs över: {n}.",
  "merge.done": "Sammanfogat: {added} tillagda, {changed} ändrade, {deleted} borttagna, {skipped} överhoppade. Ångra återställer allt i ett steg.",
  "diff.title": "Jämför versioner",
  "diff.pick": "Välj versionen att jämföra med",

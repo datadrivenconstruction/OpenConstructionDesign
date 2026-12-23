@@ -127,6 +127,27 @@ fn the_hash_walks_the_tables_a_merge_compares() {
 }
 
 #[test]
+fn hand_placed_marks_have_a_sum_of_their_own() {
+    let p = saved();
+    let db = Connection::open(&p).unwrap();
+    let plain = content_hash_db(&db).unwrap();
+    db.execute("INSERT INTO view_hand(vkind, ref, key, dx, dy) VALUES('3d', 0, 'level:A', 1.0, 0.0)", []).unwrap();
+    assert_eq!(content_hash_db(&db).unwrap(), plain, "the main sum is the same with and without marks");
+    drop(db);
+    stamp_checksum(&p).unwrap();
+    assert_eq!(verify_file(&p).unwrap(), Verified::Ok);
+    let edit = |sql: &str| Connection::open(&p).unwrap().execute(sql, []).unwrap();
+    edit("UPDATE view_hand SET dx = 2.0");
+    assert!(matches!(verify_file(&p).unwrap(), Verified::Mismatch { .. }), "a changed mark is found");
+    edit("DELETE FROM view_hand");
+    assert!(matches!(verify_file(&p).unwrap(), Verified::Mismatch { .. }), "a removed mark is found");
+    // saved last by another program: nothing to compare the marks with
+    edit("UPDATE meta SET value = 'ddc 0.0.1' WHERE key = 'writer_stamp'");
+    edit("INSERT INTO view_hand(vkind, ref, key, dx, dy) VALUES('3d', 0, 'level:A', 1.0, 0.0)");
+    assert_eq!(verify_file(&p).unwrap(), Verified::MarksNotChecked);
+}
+
+#[test]
 fn a_new_save_writes_the_v2_key_only_and_verifies() {
     let p = saved();
     stamp_checksum(&p).unwrap();

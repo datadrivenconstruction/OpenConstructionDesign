@@ -508,6 +508,12 @@ pub(super) fn press_apply(w: &mut MergeWin, a: &mut EditorApp) -> bool {
             } else {
                 msg
             };
+            let msg = if rep.marks_left > 0 {
+                let more = a.sh.cat.tf("merge.marks_left", &[("n", &rep.marks_left.to_string())]);
+                format!("{msg} {more}")
+            } else {
+                msg
+            };
             a.sh.toasts.push(Level::Info, msg, None);
             w.stage = Stage::Closed;
             true

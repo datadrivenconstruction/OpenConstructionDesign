@@ -30,6 +30,7 @@
  "merge.cancel": "Avbryt",
  "merge.close": "Lukk",
  "merge.locked": "{n} låste verdier beholdt.",
+ "merge.marks_left": "Håndplasserte merker som ikke ble overtatt: {n}.",
  "merge.done": "Slått sammen: {added} lagt til, {changed} endret, {deleted} slettet, {skipped} hoppet over. Angre tilbakestiller i ett steg.",
  "diff.title": "Sammenlign versjoner",
  "diff.pick": "Velg versjonen å sammenligne med",

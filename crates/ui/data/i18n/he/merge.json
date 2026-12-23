@@ -30,6 +30,7 @@
  "merge.cancel": "ביטול",
  "merge.close": "סגור",
  "merge.locked": "{n} ערכים נעולים נשמרו.",
+ "merge.marks_left": "סימונים שהוצבו ידנית ולא הועברו: {n}.",
  "merge.done": "מוזג: נוספו {added}, שונו {changed}, נמחקו {deleted}, דולגו {skipped}. בטל מחזיר את הפעולה בצעד אחד.",
  "diff.title": "השוואת גרסאות",
  "diff.pick": "בחר את הגרסה להשוואה",

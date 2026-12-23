@@ -137,6 +137,9 @@ pub struct MergeReport {
     pub skipped: usize,
     /// Locked parameter values the colleague's file would change, kept as they are here.
     pub locked: usize,
+    /// Hand-placed marks of views taken from the colleague's file, and those left out.
+    pub marks: usize,
+    pub marks_left: usize,
 }
 
 fn attach(db: &Connection, p: &Prepared) -> Result<(), Error> {
@@ -214,9 +217,11 @@ impl Model {
         let res = self.op("wall_merge", |db| {
             let a = analyze::analyze(db, p)?;
             let mut snaps = Snapshots::new();
-            let rep = apply::apply(db, &mut snaps, p, &a, &picks)?;
+            let mut rep = apply::apply(db, &mut snaps, p, &a, &picks)?;
             analyze::drop_temp(db)?;
-            Ok((rep, 0, snaps.into_inv()))
+            let (marks, left, inv) = crate::view_hand::merge(db, snaps.into_inv())?;
+            (rep.marks, rep.marks_left) = (marks, left);
+            Ok((rep, 0, inv))
         });
         detach(&self.db);
         res

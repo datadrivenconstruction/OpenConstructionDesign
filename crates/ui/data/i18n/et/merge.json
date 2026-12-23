@@ -30,6 +30,7 @@
  "merge.cancel": "Tühista",
  "merge.close": "Sulge",
  "merge.locked": "{n} lukustatud väärtust jäeti alles.",
+ "merge.marks_left": "Üle võtmata käsitsi paigutatud tähised: {n}.",
  "merge.done": "Ühendatud: {added} lisatud, {changed} muudetud, {deleted} kustutatud, {skipped} vahele jäetud. Tagasivõtmine pöörab selle ühe sammuga.",
  "diff.title": "Versioonide võrdlus",
  "diff.pick": "Vali versioon, millega võrrelda",
