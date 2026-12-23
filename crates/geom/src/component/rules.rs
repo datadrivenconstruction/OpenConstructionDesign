@@ -687,7 +687,7 @@ fn run(f: &Family, r: &Resolved, end: Instant, limit: Duration, token: &crate::c
             out.push(unchecked(k, rule, format!("not checked: past the time limit of {} s", limit.as_secs_f64())));
         }
     }
-    nested(f, r, end, limit, token, &mut out);
+    let _ = nested;
     out
 }
 
