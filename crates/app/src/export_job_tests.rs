@@ -92,6 +92,53 @@ fn a_cancelled_export_writes_nothing_and_leaves_the_model_as_it_was() {
     assert_eq!((a.ed.model.change_head(), a.ed.undo_len()), (head, undo));
 }
 
+/// Units switched around a cancelled export: the next export has the new units, and undoing the
+/// switch takes back that model step only, not the walls before it.
+#[test]
+fn units_switched_after_a_cancelled_export_reach_the_next_one_and_undo_alone() {
+    use crate::units::Units;
+    type Seen = (Units, Option<String>);
+    fn exported(a: &mut EditorApp) -> Seen {
+        let got: Arc<std::sync::Mutex<Option<Result<Seen, String>>>> = Default::default();
+        let put = got.clone();
+        let units = |ed: &mut Editor, _: &Arc<Progress>| -> Result<Seen, String> {
+            Ok((ed.tool.units, ed.model.display_units().map_err(|e| e.to_string())?))
+        };
+        assert!(start(a, None, units, move |_a, r| *put.lock().unwrap() = Some(r)));
+        until_done(a);
+        let r = got.lock().unwrap().take();
+        r.expect("finished").expect("exported")
+    }
+    let mut a = app();
+    let (walls, steps) = (a.ed.model.content_hash().unwrap(), a.ed.undo_len());
+    let p = glb("units");
+    let go = held();
+    assert!(start(&mut a, None, gltf_into(p.clone()), |_a, _r| {}));
+    crate::shell::tasks_ui::cancel(&mut a);
+    go.store(true, Ordering::Relaxed);
+    until_done(&mut a);
+    assert!(!p.exists());
+
+    assert!(a.ed.set_project_units(Units::Imperial));
+    let switched = a.ed.model.content_hash().unwrap();
+    assert_eq!(a.ed.undo_len(), steps + 1);
+    assert_eq!(exported(&mut a), (Units::Imperial, Some("imperial".into())));
+    a.ed.undo();
+    assert_eq!(a.ed.model.content_hash().unwrap(), walls, "the units are back and the walls stay");
+    assert_eq!(a.ed.undo_len(), steps);
+    assert_eq!(exported(&mut a), (Units::Metric, None));
+    a.ed.redo();
+    assert_eq!(a.ed.model.content_hash().unwrap(), switched);
+    assert_eq!(exported(&mut a), (Units::Imperial, Some("imperial".into())));
+
+    // shown in metric while imperial is stored: the switch back to imperial writes nothing
+    a.ed.set_units(Units::Metric);
+    assert!(a.ed.set_project_units(Units::Imperial));
+    a.ed.undo();
+    assert_eq!(a.ed.tool.units, Units::Metric);
+    assert_eq!(a.ed.model.content_hash().unwrap(), switched, "no model step of another command is undone");
+}
+
 /// The build counts levels on the shared reporter and its share only rises.
 #[test]
 fn an_export_counts_levels_and_its_share_only_rises() {

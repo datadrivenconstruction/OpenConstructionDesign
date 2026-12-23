@@ -5,37 +5,41 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.1
 
+- A model more than about 16 km from the origin now gets a warning when it is opened or something is imported into it, and in the headless report. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **This is only a warning: nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
+- A project with sheets on the US title block or on ARCH paper opens in 2.1.0 and older, but those versions cannot draw, print or edit those sheets: they answer "unknown standard" or "unknown paper".
+
 ### 3D section
 - `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.
 - Linked models now show their stairs, railings and ramps in 3D; a plan shows what its cut plane goes through.
 - The clash check of a link covers these and also roofs and solids, so its counts can rise; the list gives the clashes by kind of linked element.
-- Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done.
-## 2.1.1 (2026-12-22)
 
-- A model more than about 16 km from the origin now gets a warning when it is opened or something is imported into it, and in the headless report. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **This is only a warning: nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
-- A project with sheets on the US title block or on ARCH paper opens in 2.1.0 and older, but those versions cannot draw, print or edit those sheets: they answer "unknown standard" or "unknown paper".
+### Drawings
+- Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done.
+
 ### Building generator
 - Generating a building from an older brief again can move sprinkler heads, risers, pipes and stairs, and change their number. A saved model stays as it is until it is generated again.
 - Sprinkler risers keep clear of the slab edge, and a room whose outline or columns leave a spot without a head gets a denser grid.
 - Where one main under the ground slab cannot serve every riser, hot water, cold water and drains get several, each with its own inlet or outlet. A riser left without a main is named in the findings.
 - A stair counts as an exit only when its flights go on without a break to the exit storey. Joined wings try fewer stairs before three each.
-## 2.1.1 (2026-12-22)
 
 ### Interface
 - The icon styles Solid and Lines now draw Check model, Assembly sheet, Export gbXML, Export IDF, ERP check and Reset mode layout; these six still showed the older two-colour icons.
+
+### IFC
 - Weights and masses of IFC files written in grams or tonnes are read in kilograms and written back in the file's unit. Import such a file again to correct the values; until then their weights are not written back.
 - A new IFC export declares the kilogram as its mass unit.
 - Merged imported meshes no longer state the quantities of one of their parts.
 - The export and the source panel say when weights of an earlier IFC import may be in the file's unit.
+
 ### Pipes, ducts and cables
 - Moving, turning, mirroring or replacing a device or fitting takes the joined pipes, ducts and cables along. A valve or pump turned end for end keeps each pipe on its side.
 - A unit with two connectors in line cuts the run it is put on. A standing unit takes only a run near the height of its connectors, and the status line names the run that was cut. A pump, fan or check valve follows the flow of the system, or asks you to check it.
 - Replacing a type on many devices is one step with progress and Cancel.
 - Limits: following does not check for clashes, and copies stay unconnected.
+
 ### Electrical
 - Generated and planned circuits are now sized for the circuits that share their tray or conduit, or run close beside them, by the program's own thermal model: each circuit at its breaker rating and its neighbours by the heat of their own section at their design current (grouping factors a project holds itself count the circuits instead). **Cable sizes of regenerated buildings can grow** where many circuits leave a board in one tray. The circuit check counts the same groups; cables you chose stay, and the finding names the size that would hold, or says that none does. An electrical engineer has to confirm the results.
 
-## 2.1.0 (2026-12-22)
 ## 2.1.0 (2026-12-23)
 
 ### Site and surroundings
