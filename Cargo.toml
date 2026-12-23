@@ -49,3 +49,7 @@ opt-level = 3
 inherits = "release"
 overflow-checks = true
 debug-assertions = true
+
+# measurement branch only: timings of an optimised build
+[profile.dev]
+opt-level = 2

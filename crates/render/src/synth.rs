@@ -339,7 +339,7 @@ pub(crate) async fn rig(
         .map_err(|e| format!("no adapter: {e}"))?;
     let soft = crate::soft_device::hold(&adapter.get_info());
     let (device, queue) = adapter
-        .request_device(&wgpu::DeviceDescriptor::default())
+        .request_device(&wgpu::DeviceDescriptor { required_features: adapter.features() & wgpu::Features::MULTI_DRAW_INDIRECT, ..Default::default() })
         .await
         .map_err(|e| format!("no device: {e}"))?;
     let info = adapter.get_info();
