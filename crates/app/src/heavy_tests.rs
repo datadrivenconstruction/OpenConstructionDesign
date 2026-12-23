@@ -146,10 +146,12 @@ fn bg_ops_worker_result_is_one_undo_step_applied_without_kernel_work() {
     assert_eq!(ed.status, Some(crate::tr("job.busy_heavy", &[])));
     assert!(ed.heavy.is_some());
     let t = Instant::now();
+    // every check but the one each operation makes before its commit comes from kernel work
+    let worked = || cancel::checks() - cancel::commit_checks();
     let end = loop {
-        let c0 = cancel::checks();
+        let c0 = worked();
         if let Some(e) = ed.pump_heavy() {
-            assert_eq!(cancel::checks(), c0, "applying on the UI thread ran the kernel");
+            assert_eq!(worked(), c0, "applying on the UI thread ran the kernel");
             break e;
         }
         assert!(t.elapsed().as_secs_f64() < 60.0, "heavy edit hung");

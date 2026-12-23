@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} qator yozilmadi: ular hali IFC shaklida emas.",
  "deliver.err.folder": "{dir} papkasini yaratib bo'lmaydi:",
  "deliver.err.no_sheets": "Loyihada chop etish uchun varaqlar yo'q. Chizmalar to'plamini yoqing va qayta ishga tushiring.",
+ "deliver.err.empty_over_full": "Hech narsa saqlanmadi: model bo'sh, fayl esa allaqachon mazmunga ega. Fayl o'zgarmadi.",
  "deliver.toast.done": "Fayllar {dir} papkasida tayyor",
  "deliver.toast.failed": "Ba'zi fayllar yozilmadi",
  "deliver.toast.show": "Ko'rsatish",

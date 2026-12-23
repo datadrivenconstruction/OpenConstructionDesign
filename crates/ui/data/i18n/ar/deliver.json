@@ -42,10 +42,13 @@
  "deliver.done.ifc_skipped": "لم تُكتب {n} صفوف: ليس لها شكل IFC بعد.",
  "deliver.err.folder": "تعذّر إنشاء المجلد {dir}:",
  "deliver.err.no_sheets": "لا توجد أوراق في المشروع للطباعة. فعّل مجموعة المخططات وأعد التشغيل.",
+ "deliver.err.empty_over_full": "لم يُحفظ شيء: النموذج فارغ، والملف يحتوي محتوى بالفعل. الملف لم يُمسّ.",
  "deliver.toast.done": "الملفات جاهزة في {dir}",
  "deliver.toast.failed": "لم تُكتب بعض الملفات",
  "deliver.toast.show": "إظهار",
  "deliver.job.ifc": "جارٍ كتابة ملف IFC",
  "deliver.card.after": "بعد التطبيق، اكتب هذه الملفات",
- "deliver.card.folder": "في {dir}"
+ "deliver.card.folder": "في {dir}",
+  "deliver.card.exists": "{name} موجود: سيبقى، ويأخذ الملف الجديد اسمًا غير مستخدم",
+  "deliver.card.replace": "استبدال {name}"
 }

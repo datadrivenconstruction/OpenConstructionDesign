@@ -4,6 +4,8 @@
 //! integrity after every step, full undo back to each recorded state, replay ("redo")
 //! reproduces the final state. `DDC_UNDO_SEQS` sets the count (default 40; 5000 in release gates).
 
+mod reader_claim;
+
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
@@ -11,6 +13,7 @@ use ddc_model::{
     BeamJoin, BeamSpec, ColumnSpec, DimKind, DimRef, DimSpec, GridSpec, LayerSpec, Model,
     OpeningSpec, RoofKind, RoofSpec, ShaftSpec, SlabSpec, StairSpec, Target, WallSpec,
 };
+use reader_claim::{is_claim_row, ReaderClaim};
 use rusqlite::types::Value;
 
 struct Rng(u64);
@@ -104,7 +107,10 @@ fn dump(m: &Model) -> Vec<(String, Vec<String>)> {
             if t == "meta" && cells.first().is_some_and(|c| c.contains("project_uid")) {
                 continue;
             }
-            v.push(cells.join("|"));
+            let row = cells.join("|");
+            if !is_claim_row(&t, &row) {
+                v.push(row);
+            }
         }
         // Row order of quantity tables depends on the incremental history; values do not.
         if t.ends_with("_qty") {
@@ -418,6 +424,7 @@ fn run_seq(seed: u64, steps: usize) -> usize {
     let mut hashes = vec![content_hash(&m)];
     let mut dumps = vec![if keep { dump(&m) } else { vec![] }];
     let mut done: Vec<Op> = vec![];
+    let mut reader = ReaderClaim::of(&m);
     for _ in 0..steps {
         let op = gen(&mut r, &m, &b);
         let before = (journal_len(&m), *hashes.last().unwrap());
@@ -443,10 +450,12 @@ fn run_seq(seed: u64, steps: usize) -> usize {
         }
         let iss = m.check_integrity().unwrap();
         assert!(iss.is_empty(), "seed {seed} after {op:?}: {iss:?}");
+        reader.step(&m, ok && matches!(op, Op::EditDim(..)), &format!("seed {seed} after {op:?}"));
     }
     let last = *hashes.last().unwrap();
     for k in (0..done.len()).rev() {
         m.undo().unwrap();
+        reader.step(&m, false, &format!("seed {seed}: undo of step {k} {:?}", done[k]));
         if content_hash(&m) != hashes[k] {
             panic!(
                 "seed {seed}: undo of step {k} {:?} (reproduce: DDC_UNDO_SEED={seed} DDC_UNDO_STEPS={}){}",

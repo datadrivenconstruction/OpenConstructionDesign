@@ -269,14 +269,19 @@ impl Shared {
         true
     }
 
-    fn take_rate_token(&self) -> bool {
+    /// `Err`: seconds until a call would pass.
+    fn take_rate_token(&self) -> Result<(), u64> {
         let mut b = lock(&self.bucket);
         b.refill(&self.limits);
         if b.tokens < 1.0 {
-            return false;
+            return Err(self.wait_s(1.0 - b.tokens));
         }
         b.tokens -= 1.0;
-        true
+        Ok(())
+    }
+
+    fn wait_s(&self, missing: f64) -> u64 {
+        (missing / self.limits.rate_per_s).ceil().clamp(1.0, 3600.0) as u64
     }
 
     /// The request paid for one call at the door; a batch pays for its other calls here, all or
@@ -288,8 +293,7 @@ impl Shared {
         b.refill(&self.limits);
         let need = extra.min((self.limits.rate_burst - 1.0).max(0.0));
         if b.tokens < need {
-            let wait = (need + 1.0 - b.tokens) / self.limits.rate_per_s;
-            return Err(wait.ceil().clamp(1.0, 3600.0) as u64);
+            return Err(self.wait_s(need + 1.0 - b.tokens));
         }
         b.tokens -= extra;
         Ok(())
@@ -594,7 +598,7 @@ fn forbidden() -> Resp {
 }
 
 /// The order matters: a foreign page gets 403 even with a good token, and nothing without the
-/// token learns about limits, paths or methods.
+/// token learns about paths or methods, or about limits beyond the seconds to wait.
 fn route(
     shared: &Shared,
     head: &Head,
@@ -605,8 +609,8 @@ fn route(
     if shared.stop.load(Ordering::SeqCst) {
         return Resp::empty(503);
     }
-    if !shared.take_rate_token() {
-        return Resp::empty(429).with("Retry-After", "1");
+    if let Err(wait_s) = shared.take_rate_token() {
+        return rpc::rate_refused(None, wait_s);
     }
     if head.count("host") != 1
         || !head

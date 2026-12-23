@@ -562,7 +562,7 @@ impl Model {
         };
         log(&tx, kind, element, meta, &inv)?;
         crate::regen::seal(&tx, &self.regen, crate::derives(kind) && !held)?;
-        if ddc_geom::cancel::requested() {
+        if ddc_geom::cancel::before_commit() {
             drop(tx);
             return Err(self.gave_up());
         }
@@ -731,7 +731,7 @@ impl Model {
             if quiet {
                 join_top(&tx, &inv)?;
                 crate::regen::seal(&tx, &self.regen, true)?;
-                if ddc_geom::cancel::requested() {
+                if ddc_geom::cancel::before_commit() {
                     return Err(Error::Cancelled);
                 }
                 tx.commit()?;
@@ -744,7 +744,7 @@ impl Model {
             };
             log(&tx, SETTLE_KIND, 0, meta, &inv)?;
             crate::regen::seal(&tx, &self.regen, true)?;
-            if ddc_geom::cancel::requested() {
+            if ddc_geom::cancel::before_commit() {
                 return Err(Error::Cancelled);
             }
             tx.commit()?;
@@ -811,7 +811,7 @@ impl Model {
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
         crate::regen::seal(&tx, &self.regen, true)?;
-        if ddc_geom::cancel::requested() {
+        if ddc_geom::cancel::before_commit() {
             drop(tx);
             return Err(self.gave_up());
         }

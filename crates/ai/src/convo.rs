@@ -1564,7 +1564,8 @@ impl Conversation {
                     }
                 };
                 // half a grammar is worse than none: that one text of our own goes whole
-                let whole = toolset::is_meta(&c.name) && toolset::holds_family_grammar(&outcome.text);
+                let whole = toolset::is_meta(&c.name) && toolset::holds_family_grammar(&outcome.text)
+                    || c.name == "family_reference" && toolset::holds_family_reference(&outcome.text);
                 let cap = if whole { usize::MAX } else { self.limits.max_result_chars };
                 let content = match note {
                     Some(n) => with_note(outcome.text, &n, cap),
@@ -3852,6 +3853,19 @@ key {}-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789", "sk"),
             assert!(v.get("cut").is_some() || v.get("error").is_some(), "{}: {got}", spec.name);
         }
         assert!(reached >= 10, "{reached} tools reached the host");
+    }
+
+    #[test]
+    fn the_family_reference_is_not_shortened_for_the_chat() {
+        let reference = crate::family_repair::DSL_REFERENCE;
+        let reply = json!({"untrusted": "data", "reference": reference}).to_string();
+        let p = ScriptedProvider::new(vec![vec![tool("family_reference", json!({}))], vec![text("ok")]]);
+        let mut c = conv(&p, Limits { max_result_chars: 600, ..Limits::default() });
+        let mut host = Host { reply, ..Host::default() };
+        turn(&mut c, Mode::Propose, &mut host).0.unwrap();
+        let got = &results(c.messages())[0].1;
+        let v: J = serde_json::from_str(got.split("\n\n").next().unwrap_or_default()).unwrap();
+        assert_eq!(v["reference"].as_str(), Some(reference));
     }
 
     #[test]

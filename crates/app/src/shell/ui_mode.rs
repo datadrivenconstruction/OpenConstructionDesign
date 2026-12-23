@@ -178,6 +178,11 @@ pub fn ctxbar_anchor_h(sel: Option<Rect>, bounds: Rect, h: f32) -> (egui::Pos2, 
         (pos2(x, above.min(bounds.bottom())), Align2::CENTER_BOTTOM)
     } else if below + h <= bounds.bottom() {
         (pos2(x, below), Align2::CENTER_TOP)
+    } else if s.top() - h >= bounds.top() {
+        // no room for the gap: flush to the edge still leaves the selection free
+        (pos2(x, bounds.top()), Align2::CENTER_TOP)
+    } else if s.bottom() + h <= bounds.bottom() {
+        (pos2(x, bounds.bottom()), Align2::CENTER_BOTTOM)
     } else {
         // the box fills the view: the top edge, over it
         (pos2(x, bounds.top()), Align2::CENTER_TOP)

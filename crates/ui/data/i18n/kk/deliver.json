@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} жол жазылмады: оларда әлі IFC түрі жоқ.",
  "deliver.err.folder": "{dir} қалтасын жасау мүмкін емес:",
  "deliver.err.no_sheets": "Жобада басып шығаруға парақтар жоқ. Сызбалар жинағын қосып, қайта іске қосыңыз.",
+ "deliver.err.empty_over_full": "Ештеңе сақталмады: модель бос, ал файлда мазмұн бар. Файл өзгерген жоқ.",
  "deliver.toast.done": "Файлдар {dir} қалтасында дайын",
  "deliver.toast.failed": "Кейбір файлдар жазылмады",
  "deliver.toast.show": "Көрсету",

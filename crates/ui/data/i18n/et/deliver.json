@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} rida ei kirjutatud: neil ei ole veel IFC-kuju.",
  "deliver.err.folder": "Kausta {dir} ei saa luua:",
  "deliver.err.no_sheets": "Projektis pole printimiseks lehti. Lülita jooniste komplekt sisse ja käivita uuesti.",
+ "deliver.err.empty_over_full": "Midagi ei salvestatud: mudel on tühi ja fail sisaldab juba sisu. Fail on puutumata.",
  "deliver.toast.done": "Failid on valmis kaustas {dir}",
  "deliver.toast.failed": "Osa faile ei kirjutatud",
  "deliver.toast.show": "Näita",

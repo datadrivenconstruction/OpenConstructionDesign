@@ -105,6 +105,8 @@ thread_local! {
     static CURRENT: RefCell<Option<Token>> = const { RefCell::new(None) };
     /// Calls to `requested` on this thread, cancelled or not (tests count kernel work with it).
     static CHECKS: Cell<u64> = const { Cell::new(0) };
+    /// Those of [`CHECKS`] asked right before a model change is committed.
+    static COMMITS: Cell<u64> = const { Cell::new(0) };
     /// Test hook: the scope cancels itself on this check number.
     static TRIP_AT: Cell<Option<u64>> = const { Cell::new(None) };
 }
@@ -241,6 +243,17 @@ impl std::error::Error for Cancelled {}
 /// Checks made on this thread so far.
 pub fn checks() -> u64 {
     CHECKS.with(|c| c.get())
+}
+
+/// [`requested`] asked right before a model change is committed: no kernel work led to it.
+pub fn before_commit() -> bool {
+    COMMITS.with(|c| c.set(c.get() + 1));
+    requested()
+}
+
+/// Checks of [`before_commit`] on this thread so far; [`checks`] counts them too.
+pub fn commit_checks() -> u64 {
+    COMMITS.with(|c| c.get())
 }
 
 /// Test hook: the token of the scope on this thread trips once, at the first check under a scope

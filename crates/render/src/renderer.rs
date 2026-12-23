@@ -819,6 +819,18 @@ fn is_gl(device: &wgpu::Device) -> bool {
 }
 
 #[cfg(feature = "gpu")]
+fn is_dx12(device: &wgpu::Device) -> bool {
+    #[cfg(windows)]
+    // SAFETY: only asks which backend the device is; the raw device is not used
+    return unsafe { device.as_hal::<wgpu::hal::api::Dx12, _, _>(|d| d.is_some()) };
+    #[cfg(not(windows))]
+    {
+        let _ = device;
+        false
+    }
+}
+
+#[cfg(feature = "gpu")]
 /// Runs `f` inside an error scope; false means the device rejected what it made.
 fn scoped<T>(device: &wgpu::Device, filter: wgpu::ErrorFilter, f: impl FnOnce() -> T) -> (T, bool) {
     device.push_error_scope(filter);
@@ -2085,7 +2097,10 @@ impl Renderer {
             let fmt = key.format();
             let msaa =
                 (key.samples > 1).then(|| target(device, "ddc-msaa", size, fmt, key.samples, rt));
-            let msaa_depth = target(device, "ddc-msaa-depth", size, DEPTH, key.samples, rt);
+            // The glass passes attach it read-only, which wgpu 25 also counts as a shader read: DX12
+            // needs TEXTURE_BINDING for that state (else the device is lost). WebGL2 cannot have it.
+            let depth_use = if is_dx12(device) { sampled } else { rt };
+            let msaa_depth = target(device, "ddc-msaa-depth", size, DEPTH, key.samples, depth_use);
             let color = target(device, "ddc-color", size, fmt, 1, sampled);
             let bg = |layout, entries: &[wgpu::BindGroupEntry]| {
                 device.create_bind_group(&wgpu::BindGroupDescriptor {
