@@ -1329,7 +1329,8 @@ pub(crate) fn unfilled_notice(ui: &egui::Ui, rect: egui::Rect, nav: &Nav, ed: &m
         .constrain_to(rect)
         .show(ui.ctx(), |ui| {
             let hint = crate::tr("v3d.caps.unfilled_tip", &[]);
-            if ui.button(text).on_hover_text(hint).clicked() {
+            let th = ddc_ui::theme::of(ui.ctx());
+            if ddc_ui::widgets::Button::secondary(&text).show(ui, &th).on_hover_text(hint).clicked() {
                 let mut sels = vec![];
                 for s in els.iter().filter_map(|&e| ed.sel_of_element(e)) {
                     let s = ed.whole(s);

@@ -5,6 +5,7 @@
 
 use ddc_geom::V2;
 use ddc_model::{MeasureInfo, MeasureKind, MeasureReason, MeasureState, MeasureValue, ViewKey, ViewPrim};
+use ddc_ui::widgets::{dropdown, Button};
 use egui::{self, Pos2, Stroke};
 
 use crate::edit3d::measure_saved::{self, Anchor, Lens, Mode, Picks};
@@ -435,25 +436,25 @@ pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mod
         .fixed_pos(at)
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
+                let th = ddc_ui::theme::of(ui.ctx());
                 ui.horizontal(|ui| {
-                    egui::ComboBox::from_id_salt(("measure_mode", salt))
-                        .selected_text(mode_name(mode))
-                        .show_ui(ui, |ui| {
-                            for &m in modes {
-                                if ui.selectable_label(m == mode, mode_name(m)).clicked() {
-                                    act = Some(StripAct::Mode(m));
-                                }
-                            }
-                        });
-                    if keep && ui.button(crate::tr("measure.keep", &[])).clicked() {
+                    let names: Vec<String> = modes.iter().map(|&m| mode_name(m)).collect();
+                    let items: Vec<&str> = names.iter().map(String::as_str).collect();
+                    let mut sel = modes.iter().position(|&m| m == mode).unwrap_or(0);
+                    if dropdown(ui, &th, ("measure_mode", salt), &mut sel, &items, Some(MODE_W)).changed() {
+                        act = modes.get(sel).map(|&m| StripAct::Mode(m));
+                    }
+                    if keep && Button::secondary(&crate::tr("measure.keep", &[])).show(ui, &th).clicked() {
                         act = Some(StripAct::Keep);
                     }
-                    if any && ui.button(crate::tr("measure.delete_all", &[])).clicked() {
+                    if any && Button::secondary(&crate::tr("measure.delete_all", &[])).show(ui, &th).clicked() {
                         act = Some(StripAct::DeleteAll);
                     }
                     let flag = list_flag(salt);
                     let open = ctx.data(|d| d.get_temp::<bool>(flag).unwrap_or(false));
-                    if ui.selectable_label(open, crate::tr("api.cmd.measure_list", &[])).clicked() {
+                    let name = crate::tr("api.cmd.measure_list", &[]);
+                    let list = if open { Button::secondary(&name) } else { Button::quiet(&name) };
+                    if list.show(ui, &th).clicked() {
                         ctx.data_mut(|d| d.insert_temp(flag, !open));
                     }
                 });
@@ -461,6 +462,8 @@ pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mod
         });
     act
 }
+
+const MODE_W: f32 = 140.0;
 
 fn list_flag(salt: &str) -> egui::Id {
     egui::Id::new(("measure_list", salt))
@@ -555,6 +558,7 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
         .id(flag.with("window"))
         .open(&mut open)
         .show(ctx, |ui| {
+            let th = ddc_ui::theme::of(ui.ctx());
             if rows.is_empty() {
                 ui.label(crate::tr("measure.list_empty", &[]));
                 return;
@@ -568,22 +572,24 @@ pub fn list(ctx: &egui::Context, ed: &mut Editor, salt: &str, views: &[ViewKey])
                         ui.label(&r.value);
                         ui.label(&r.view_name);
                         let here = r.at.filter(|_| views.contains(&r.view));
-                        if ui.add_enabled(here.is_some(), egui::Button::new(crate::tr("measure.zoom", &[]))).clicked() {
+                        let zoom = crate::tr("measure.zoom", &[]);
+                        let zoom = ui.add_enabled_ui(here.is_some(), |ui| Button::quiet(&zoom).small().show(ui, &th));
+                        if zoom.inner.clicked() {
                             if let Some(at) = here {
                                 ctx.data_mut(|d| d.insert_temp(zoom_id(salt), at));
                             }
                         }
-                        if ui.button(crate::tr("ai.chat.copy", &[])).clicked() {
+                        if Button::quiet(&crate::tr("ai.chat.copy", &[])).small().show(ui, &th).clicked() {
                             copied = Some(r.value.clone());
                         }
-                        if ui.button(crate::tr("annot_text.legend.delete", &[])).clicked() {
+                        if Button::quiet(&crate::tr("annot_text.legend.delete", &[])).small().show(ui, &th).clicked() {
                             gone = Some(r.id);
                         }
                         ui.end_row();
                     }
                 });
             });
-            if ui.button(crate::tr("measure.copy_table", &[])).clicked() {
+            if Button::secondary(&crate::tr("measure.copy_table", &[])).show(ui, &th).clicked() {
                 ctx.copy_text(table(&rows));
             }
         });

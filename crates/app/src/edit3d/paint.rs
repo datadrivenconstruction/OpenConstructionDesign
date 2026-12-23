@@ -135,7 +135,9 @@ pub fn dim(
     };
     p.line_segment([sa - n, sa + n], s);
     p.line_segment([sb - n, sb + n], s);
-    Some(label(p, sa + d * 0.5, text, c, bg, Some(c)))
+    // on the middle point of the segment: in perspective that is not the middle of its picture
+    let mid = cam.to_screen((a + b) * 0.5).unwrap_or(sa + d * 0.5);
+    Some(label(p, mid, text, c, bg, Some(c)))
 }
 
 pub fn gizmo(
