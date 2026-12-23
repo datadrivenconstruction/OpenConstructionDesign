@@ -1045,11 +1045,15 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         _ => None,
     };
     let locked = super::storey_lock::before(&cx.ed.model, own)?;
+    let mut held = locked.runs();
+    if let Some(pid) = own {
+        held.extend(super::project_plan::own_runs(&cx.ed.model, pid)?);
+    }
     // derived tables once per item, as the Apply recomputes them once (`exec::exec_all`)
     cx.ed.model.hold_derived();
     // a plan moves a device and its run in separate steps: nothing is judged in between
     let (run, _) = ddc_model::with_deferred_follow(|| {
-        ddc_model::with_held_runs(locked.runs(), || std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compile(cx, op))))
+        ddc_model::with_held_runs(held, || std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compile(cx, op))))
     });
     let settled = cx.ed.model.settle_derived();
     let res = match run {
