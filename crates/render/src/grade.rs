@@ -202,7 +202,7 @@ impl FrameUniforms {
         self.sky[1][3] *= distance.max(0.0);
         self.live[2] = (distance - 1.0).max(0.0) * 0.001;
         let mist = mist.clamp(0.0, 1.0);
-        self.sky[0][3] = mist * 0.08;
+        self.sky[0][3] = mist * 0.03;
         self.sky[2][3] = if mist > 0.0 { height_m.max(0.1) } else { 0.0 };
         self
     }
