@@ -411,7 +411,7 @@ fn session(size: (f32, f32)) {
         }
         // (c) Shift: a deliberate angle of 37 degrees stays 37 degrees
         let n2 = h.walls().len();
-        let a37 = h.sx(c + v2(-6.0, 3.0));
+        let a37 = h.sx(c + v2(-6.0, 0.0));
         h.click(a37);
         let r = 3.0 * h.a.plan.scale as f32;
         let t37 = a37 + egui::vec2(r * 37f32.to_radians().cos(), -r * 37f32.to_radians().sin());
@@ -479,7 +479,11 @@ fn session(size: (f32, f32)) {
     let _ = std::fs::remove_file(&path);
     match h.a.ed.model.backup_to(&path) {
         Err(e) => h.fault(format!("{tag}: save failed: {e}")),
-        Ok(()) => match ddc_model::Model::open(path.to_str().unwrap()).and_then(Editor::seeded) {
+        Ok(()) => match ddc_model::Model::open(path.to_str().unwrap()).and_then(|m| {
+            let mut ed = Editor::new_in_memory()?;
+            ed.replace_model(m)?;
+            Ok(ed)
+        }) {
             Err(e) => h.fault(format!("{tag}: reopen failed: {e}")),
             Ok(ed) => {
                 let back: Snap = ed.walls.iter().map(|w| (w.id, w.a, w.b)).collect();
@@ -743,15 +747,9 @@ fn top_at(top: &[(f64, f64)], u: f64) -> f64 {
 /// Every straight wall that stands under `roof` must reach its underside (nothing above it,
 /// no gap over 5 cm), measured against the roof geometry itself, not against the wall rule.
 fn trim_faults(ed: &Editor, roof: i64, what: &str) -> Vec<String> {
-    let spec = ed.model.roof(roof).unwrap();
-    let elev: f64 = ed
-        .model
-        .sql()
-        .query_row("SELECT elevation FROM level WHERE id=?1", [spec.level], |r| r.get(0))
-        .unwrap();
-    let base = elev + spec.offset;
     let g = ed.model.roof_geometry(roof).unwrap();
-    let under = |p: V2| g.underside_at(p, 0.2).map(|z| base + z);
+    // the geometry holds the level and the offset already
+    let under = |p: V2| g.underside_at(p, 0.2);
     let rows: Vec<(i64, f64, f64, f64, f64, f64)> = {
         let mut st = ed
             .model
