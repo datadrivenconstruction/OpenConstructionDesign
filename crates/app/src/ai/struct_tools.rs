@@ -54,6 +54,7 @@ pub enum Auto {
         pattern: String,
         core: Option<Option<(P2, P2)>>,
         wind: Option<f64>,
+        told: Told,
     },
     Found {
         kind: String,
@@ -258,6 +259,7 @@ impl Auto {
                 pattern,
                 core,
                 wind: given,
+                ..
             } => brace_frame_of(m, pattern, *core, *given),
             Auto::Found {
                 kind,
@@ -1626,8 +1628,10 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
         skipped: rep.skipped,
         small: rep.notes.iter().chain(&rep.lines).any(|n| too_small(n)),
     };
-    if let Auto::Size { told: t, .. } | Auto::Found { told: t, .. } | Auto::Rebar { told: t, .. } =
-        &mut auto
+    if let Auto::Size { told: t, .. }
+    | Auto::Brace { told: t, .. }
+    | Auto::Found { told: t, .. }
+    | Auto::Rebar { told: t, .. } = &mut auto
     {
         *t = told;
     }
@@ -1765,7 +1769,17 @@ pub fn brace_frame(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         }
     };
     let given = wind_arg(a, "wind")?;
-    call(c, a, cx, Auto::Brace { pattern: kind, core, wind: given })
+    call(
+        c,
+        a,
+        cx,
+        Auto::Brace {
+            pattern: kind,
+            core,
+            wind: given,
+            told: Told::default(),
+        },
+    )
 }
 
 pub fn size_foundations(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -1854,10 +1868,20 @@ mod tests {
         assert!(assumed_loads(&all).is_empty());
         assert!(!assumed_text(&auto(json!({"dead": 2, "live": 4, "roof": 1}))).contains("live 4"));
         // a bracing request carries no loads, and is still preliminary
-        let brace = Auto::Brace { pattern: "auto".into(), core: None, wind: None };
+        let brace = Auto::Brace {
+            pattern: "auto".into(),
+            core: None,
+            wind: None,
+            told: Told::default(),
+        };
         assert!(assumed_loads(&brace).is_empty());
         assert_eq!(assumed_text(&brace), "No wind, earthquake or crane loads. Preliminary, an engineer has to check.");
-        let brace = Auto::Brace { pattern: "auto".into(), core: None, wind: Some(0.8) };
+        let brace = Auto::Brace {
+            pattern: "auto".into(),
+            core: None,
+            wind: Some(0.8),
+            told: Told::default(),
+        };
         assert_eq!(assumed_text(&brace), "Wind 0.8 kN/m2 as given. No earthquake or crane loads. Preliminary, an engineer has to check.");
     }
 
@@ -2242,6 +2266,7 @@ mod tests {
             "8 m: past the section table (bending 140 %)",
             "beam:1 is too small for its load",
             "column:2 needs more steel than fits",
+            "the braces CHS 60 are past the section table (130 %)",
         ] {
             assert!(too_small(n), "{n}");
         }

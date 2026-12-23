@@ -875,7 +875,10 @@ fn note_of(cat: &Catalog, auto: &crate::ai::struct_tools::Auto, walls_only: bool
         )
     };
     use crate::ai::struct_tools::Auto;
-    let (Auto::Size { told, .. } | Auto::Found { told, .. } | Auto::Rebar { told, .. }) = auto
+    let (Auto::Size { told, .. }
+    | Auto::Brace { told, .. }
+    | Auto::Found { told, .. }
+    | Auto::Rebar { told, .. }) = auto
     else {
         return said;
     };
@@ -1926,6 +1929,7 @@ mod tests {
                 pattern: "auto".into(),
                 core: None,
                 wind: None,
+                told: Default::default(),
             },
         );
         assert!(!brace.contains("continuous"), "{brace}");
@@ -1952,7 +1956,12 @@ mod tests {
         let de = assumed_note(&Catalog::new(ddc_ui::Lang::De), &mk(0));
         assert!(de.contains("3,0") && !de.contains("Preliminary"), "{de}");
         // a wind that was given is named with its value, and the card no longer says there is none
-        let windy = Auto::Brace { pattern: "auto".into(), core: None, wind: Some(0.85) };
+        let windy = Auto::Brace {
+            pattern: "auto".into(),
+            core: None,
+            wind: Some(0.85),
+            told: Default::default(),
+        };
         let said = assumed_note(&cat, &windy);
         assert!(said.contains("Wind 0.85") && !said.contains("No wind") && said.contains("Preliminary"), "{said}");
     }
@@ -1964,6 +1973,17 @@ mod tests {
         let auto = Auto::Size {
             level: None,
             loads: Default::default(),
+            told: Told {
+                skipped: 0,
+                small: true,
+            },
+        };
+        assert!(assumed_note(&cat, &auto)
+            .starts_with("Warning: some members or footings are too small"));
+        let auto = Auto::Brace {
+            pattern: "auto".into(),
+            core: None,
+            wind: None,
             told: Told {
                 skipped: 0,
                 small: true,
