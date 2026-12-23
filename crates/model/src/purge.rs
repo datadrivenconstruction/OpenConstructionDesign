@@ -459,6 +459,18 @@ mod tests {
     }
 
     #[test]
+    fn undo_of_an_archived_type_restores_the_hash() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_wall_type("kept", &layers()).unwrap();
+        let spare = m.add_wall_type("spare", &layers()).unwrap();
+        let before = m.content_hash().unwrap();
+        m.archive_wall_types(&[spare]).unwrap();
+        assert_ne!(m.content_hash().unwrap(), before);
+        m.undo().unwrap();
+        assert_eq!(m.content_hash().unwrap(), before);
+    }
+
+    #[test]
     fn stale_or_used_items_are_refused_and_nothing_changes() {
         let (mut m, ..) = project();
         let before = fingerprint(&m);
