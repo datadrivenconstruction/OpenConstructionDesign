@@ -23,6 +23,9 @@ const TOUCH: f32 = 22.0;
 /// Screen size of a body below which only one arrow is shown.
 const SMALL: f32 = 120.0;
 
+/// A press that jitters less than this far in screen points changes nothing.
+const SLOP: f32 = 6.0;
+
 struct Active {
     index: usize,
     start: f64,
@@ -288,6 +291,11 @@ impl DimDrag {
             self.pointer_at = pointer;
             self.by_pointer = true;
         }
+        // a key for the focused arrow takes the choice back from a resting pointer
+        let typed = |e: &Event| matches!(e, Event::Text(_) | Event::Key { key: Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight, pressed: true, .. });
+        if focus.is_some() && ui.input(|x| x.events.iter().any(typed)) {
+            self.by_pointer = false;
+        }
         if let Some(a) = &self.active {
             if !a.released {
                 return Some(a.index);
@@ -339,6 +347,7 @@ impl DimDrag {
                 let resp = ui.interact(hit, id.with(("dim", &h.param)), Sense::focusable_noninteractive());
                 if resp.has_focus() {
                     self.focused = true;
+                    ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, escape: true, ..Default::default() }));
                     ui.ctx().request_repaint();
                 }
                 continue;
@@ -427,8 +436,8 @@ impl DimDrag {
                         let k = act.along;
                         let metres = ui.input(|x| x.pointer.latest_pos()).filter(|_| k.length_sq() > 1.0).map(|p| (p - act.from).dot(k) / k.length_sq());
                         want = metres.map(|m| drag::snap(act.start + m as f64 / h.speed, step));
-                        // a press that has not moved keeps the exact value
-                        if metres.is_some_and(|m| m.abs() < 1e-9) {
+                        // a press that has hardly moved keeps the exact value
+                        if ui.input(|x| x.pointer.latest_pos()).is_some_and(|p| p.distance(act.from) <= SLOP) {
                             want = Some(act.start);
                         }
                     }
