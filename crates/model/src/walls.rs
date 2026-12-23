@@ -170,12 +170,14 @@ impl Model {
                     Value::Real(old_z),
                 ],
             );
+            let before = crate::level_follow::elevations(db)?;
             db.execute(
                 "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
                 params![id, name, elevation],
             )?;
             let inv = inv.then(crate::constraints::propagate_levels(db, id)?);
             let inv = crate::structure::follow_levels(db, inv)?;
+            let inv = crate::level_follow::follow(db, &before, inv)?;
             Ok(((), id, inv))
         })
     }
