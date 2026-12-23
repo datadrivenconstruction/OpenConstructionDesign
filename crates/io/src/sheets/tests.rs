@@ -830,3 +830,10 @@ fn a_text_shrunk_to_its_cell_is_not_cut() {
     let (_, t) = fit_text("Doc. No.", 2.5, 1.875, 8.5);
     assert_eq!(t, "Doc. No.");
 }
+
+#[test]
+fn a_standard_with_fixed_words_keeps_them_in_every_language() {
+    let other = |_: &str| "other".to_string();
+    assert_eq!(std_word(Some(&other), "us", "title", "Title"), "Title");
+    assert_eq!(std_word(Some(&other), "iso", "title", "Title"), "other");
+}

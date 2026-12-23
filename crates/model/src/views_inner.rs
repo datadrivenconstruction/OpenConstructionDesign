@@ -70,7 +70,7 @@ pub(crate) fn opening_chains(
                 q.1
             }
         };
-        let mut pts = vec![along(0.0), along(len)];
+        let mut pts = vec![];
         for &(_, a, wd) in ops.iter().filter(|o| o.0 == i) {
             pts.push(along(a));
             pts.push(along(a + wd));
@@ -80,41 +80,57 @@ pub(crate) fn opening_chains(
         match lines.iter_mut().find(|l| l.horiz == horiz && (l.face - face).abs() < EPS) {
             Some(l) => {
                 l.spans.push(span);
-                l.pts.extend(pts);
+                l.openings.extend(pts);
             }
-            None => lines.push(ChainLine { horiz, face, spans: vec![span], pts }),
+            None => lines.push(ChainLine { horiz, face, spans: vec![span], openings: pts }),
         }
     }
     let mut out = vec![];
-    for ChainLine { horiz, face, spans, mut pts } in lines {
-        pts.sort_by(f64::total_cmp);
-        pts.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
-        for k in 1..pts.len() {
-            let v = pts[k] - pts[k - 1];
-            let mid = (pts[k] + pts[k - 1]) / 2.0;
-            // nothing is measured across the gap between two walls
-            if v < MIN_PIECE || !spans.iter().any(|s| mid > s.0 && mid < s.1) {
+    for ChainLine { horiz, face, mut spans, openings } in lines {
+        // the stretches the walls cover between them: nothing is measured across a gap
+        spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut runs: Vec<(f64, f64)> = vec![];
+        for s in &spans {
+            match runs.last_mut() {
+                Some(r) if s.0 <= r.1 + 1e-9 => r.1 = r.1.max(s.1),
+                _ => runs.push(*s),
+            }
+        }
+        for (from, to) in runs {
+            if to - from < MIN_PIECE {
                 continue;
             }
-            let at = |t: f64| if horiz { (t, face) } else { (face, t) };
-            out.push(ViewPrim::Dim {
-                side: if horiz { Side::South } else { Side::West },
-                chain: INNER_CHAIN,
-                a: at(pts[k - 1]),
-                b: at(pts[k]),
-                value: v,
-            });
+            let mut pts = vec![from, to];
+            pts.extend(openings.iter().copied().filter(|p| *p > from && *p < to));
+            // a wall that ends inside the run parts the chain only where that leaves a figure
+            for e in spans.iter().flat_map(|s| [s.0, s.1]) {
+                if e > from && e < to && pts.iter().all(|p| (p - e).abs() >= MIN_PIECE) {
+                    pts.push(e);
+                }
+            }
+            pts.sort_by(f64::total_cmp);
+            pts.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+            for k in 1..pts.len() {
+                let at = |t: f64| if horiz { (t, face) } else { (face, t) };
+                out.push(ViewPrim::Dim {
+                    side: if horiz { Side::South } else { Side::West },
+                    chain: INNER_CHAIN,
+                    a: at(pts[k - 1]),
+                    b: at(pts[k]),
+                    value: pts[k] - pts[k - 1],
+                });
+            }
         }
     }
     out
 }
 
-/// The walls of one face line: the stretches they cover and the points of their chain.
+/// The walls of one face line: the stretches they cover and the edges of their openings.
 struct ChainLine {
     horiz: bool,
     face: f64,
     spans: Vec<(f64, f64)>,
-    pts: Vec<f64>,
+    openings: Vec<f64>,
 }
 
 /// The side of the extent a dimension of direction-free `n` (unit) faces: its dominant axis.
@@ -343,6 +359,15 @@ mod tests {
         spans.sort_by(|a, b| a.0.total_cmp(&b.0));
         assert!(spans.windows(2).all(|w| w[1].0 >= w[0].1 - 1e-9), "{spans:?}");
         assert!(!spans.iter().any(|s| s.0 < 7.0 && s.1 > 7.0), "a figure across the gap: {spans:?}");
+    }
+
+    #[test]
+    fn a_chain_over_overlapping_walls_adds_up() {
+        // the second wall starts 30 mm before the first ends
+        let walls = [row((0.0, 2.0), (4.0, 2.0), None), row((3.97, 2.0), (6.0, 2.0), None)];
+        let d = opening_chains(&walls, &[(0, 1.0, 1.0), (1, 0.5, 1.0)], [-1.0, -1.0, 11.0, 9.0]);
+        let sum: f64 = values(&d).iter().sum();
+        assert!((sum - 6.0).abs() < 1e-9, "{:?}", values(&d));
     }
 
     #[test]

@@ -814,6 +814,10 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
         if best.as_ref().is_none_or(|b| kept && (!b.0 || v.len() < b.1.len())) {
             best = Some((kept, v));
         }
+        // one sheet at the larger scale cannot be beaten: the details are not laid out again
+        if best.as_ref().is_some_and(|b| b.0 && b.1.len() <= 1) {
+            break;
+        }
     }
     Ok(best.map(|b| b.1).unwrap_or_default())
 }

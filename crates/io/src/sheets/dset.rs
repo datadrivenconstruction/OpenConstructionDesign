@@ -1091,16 +1091,7 @@ fn sections(m: &Model, bb: [f64; 4], grids: &[GridAxis]) -> Result<Vec<SectionSp
         }
     }
     // the bodies in the building's own frame, as the axes are
-    let bodies: Vec<[f64; 4]> = m
-        .building_boxes()
-        .map_err(me)?
-        .iter()
-        .map(|b| {
-            let none = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
-            let ring = [(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])];
-            ring.map(|p| st.inward(p)).iter().fold(none, |r, p| [r[0].min(p.0), r[1].min(p.1), r[2].max(p.0), r[3].max(p.1)])
-        })
-        .collect();
+    let bodies = m.building_boxes(st.turn).map_err(me)?;
     let mid = (middle_in(&own, true, bb, &bodies), middle_in(&own, false, bb, &bodies));
     // `at` in the model, `d` along the building
     let line = |name: &str, at: (f64, f64), d: (f64, f64), reach: f64| -> Result<SectionSpec, SheetError> {

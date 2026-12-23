@@ -332,7 +332,8 @@ fn part_name(table: &str, material: &str, text: &dyn Fn(&str) -> String) -> Stri
 fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String, f64)], c: [f64; 4], units: LengthUnits, scale: f64, text: &dyn Fn(&str) -> String) -> Vec<ViewPrim> {
     let k = scale / 1000.0;
     // stacked pieces are told apart by their millimetre; the notes read in the sheet's units
-    let mm = |v: f64| super::format_length(v, units);
+    let mm = |v: f64| (v * 1000.0).round() as i64;
+    let size = |v: f64| super::format_length(v, units);
     let half = |s: &str| note_half(s) * k;
     let (step, edge) = (NOTE_STEP * k, 3.0 * k);
     // the cut pieces in the detail with their box
@@ -364,16 +365,16 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
                 floors.entry(-mm(b[3])).or_insert_with(|| (b, material.clone()));
             }
             t if t.contains("footing") && footings.insert((*table, *element)) => {
-                let size = format!("{} {} x {}", material_name(material), mm(b[2] - b[0]), mm(b[3] - b[1]));
-                pads.push((size, seen(b), t));
+                let what = format!("{} {} x {}", material_name(material), size(b[2] - b[0]), size(b[3] - b[1]));
+                pads.push((what, seen(b), t));
             }
             "roof" | "toposolid" => {}
             t if footings.insert((t, *element)) => pads.push((part_name(t, material, text), seen(b), t)),
             _ => {}
         }
     }
-    let wall_text = |b: &[f64; 4], m: &str| format!("{} {}", material_name(m), mm(b[2] - b[0]));
-    let floor_text = |b: &[f64; 4], m: &str| format!("{} {}", material_name(m), mm(b[3] - b[1]));
+    let wall_text = |b: &[f64; 4], m: &str| format!("{} {}", material_name(m), size(b[2] - b[0]));
+    let floor_text = |b: &[f64; 4], m: &str| format!("{} {}", material_name(m), size(b[3] - b[1]));
     // one column for the wall and floor names, its left edge in line
     let widest = walls
         .values()
@@ -480,7 +481,7 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     }
     // the roof's layers stand beside the stretch their leaders point to
     let (texts, names): (Vec<String>, Vec<Name>) =
-        roof.iter().map(|b| format!("{} {}", material_name(&b.material), mm(b.thickness))).map(|s| (s.clone(), name(&s))).unzip();
+        roof.iter().map(|b| format!("{} {}", material_name(&b.material), size(b.thickness))).map(|s| (s.clone(), name(&s))).unzip();
     let wide = names.iter().map(|n| 2.0 * n.half.0).fold(0.0, f64::max);
     let n = names.len();
     let mut ways = vec![];
