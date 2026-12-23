@@ -404,17 +404,17 @@ mod tests {
     fn an_import_that_would_exhaust_memory_stops_and_changes_nothing() {
         let file = mesh_file(20, "starved");
         let mut m = Model::open(":memory:").unwrap();
-        let before = count(&m, "element");
+        let before = count(&m, "mesh");
         let ctl = Progress::new();
         // no machine has this much free: the smallest possible budget
         ctl.set_memory_floor(u64::MAX);
         let r = import_ifc_path_ctl(&mut m, &file, &ctl);
         assert!(r.is_err(), "the import went through");
         assert!(ctl.out_of_memory());
-        assert_eq!(count(&m, "element"), before);
+        assert_eq!(count(&m, "mesh"), before);
         let ctl = Progress::new();
         import_ifc_path_ctl(&mut m, &file, &ctl).unwrap();
-        assert!(!ctl.out_of_memory() && count(&m, "element") > before);
+        assert!(!ctl.out_of_memory() && count(&m, "mesh") > before);
         let _ = std::fs::remove_file(&file);
     }
 
