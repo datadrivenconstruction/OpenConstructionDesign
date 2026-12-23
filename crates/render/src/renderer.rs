@@ -2941,7 +2941,6 @@ impl NoGroups {
         pass.set_bind_group(2, &self.empty_bg, &[]);
         pass.set_bind_group(3, &self.table.group, &[0]);
     }
-    }
 }
 
 #[cfg(feature = "gpu")]

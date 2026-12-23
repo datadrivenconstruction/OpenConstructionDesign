@@ -2790,7 +2790,7 @@ mod tests {
                 for k in 0..25 {
                     // the eye moves a hair, so every frame is drawn anew
                     let c = OrbitCamera { yaw: cam.yaw + 0.0005 * k as f32, ..cam.clone() };
-                    let t = std::time::Instant::now();
+                    let t = web_time::Instant::now();
                     let _ = v.frame(std::slice::from_ref(&c));
                     ms.push(t.elapsed().as_secs_f64() * 1000.0);
                 }

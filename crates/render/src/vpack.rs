@@ -1359,7 +1359,7 @@ mod tests {
             let tris = (v.len() / 3) as u64;
             for want in [1_000_000u64, 10_000_000] {
                 let n = want.div_ceil(tris);
-                let t = std::time::Instant::now();
+                let t = web_time::Instant::now();
                 let mut s = pack_tris(&v, deq, false, false);
                 for _ in 1..n {
                     s = std::hint::black_box(pack_tris(&v, deq, false, false));
