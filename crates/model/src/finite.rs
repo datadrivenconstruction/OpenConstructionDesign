@@ -280,7 +280,7 @@ pub(crate) fn spawn(path: &str) -> Option<Bg> {
 #[cfg(not(target_arch = "wasm32"))]
 fn scan(path: &str, stop: &Arc<AtomicBool>) -> Option<Result<Option<(String, i64)>, String>> {
     let once = || -> Result<Option<(String, i64)>, Error> {
-        let db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         // short: a wait in the busy handler cannot be interrupted
         db.busy_timeout(std::time::Duration::from_millis(50))?;
         let quit = stop.clone();
