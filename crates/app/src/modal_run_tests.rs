@@ -163,3 +163,10 @@ fn modal_run_carried_to_another_copy_is_stored_once_and_reused_there() {
     let h = ensure(&other).unwrap_or_else(|e| panic!("refused: {e:?}"));
     assert!(!h.fresh && h.id == id, "the copy shows the carried run without solving");
 }
+
+#[test]
+fn the_status_line_with_the_period_says_what_the_mass_leaves_out() {
+    let stats = serde_json::json!({ "modal": { "modes": [{ "period": 0.5 }] } });
+    let line = super::done_text(&stats);
+    assert!(line.contains("0.500") && line.ends_with(&crate::tr("calc.modal.members_only", &[])), "{line}");
+}
