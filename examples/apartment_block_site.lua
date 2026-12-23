@@ -60,3 +60,5 @@ end
 car(-4, -14.6, "paint #b8402f")
 car(12, -17.6, "paint #e8e4da")
 car(31, -14.6, "paint #2f5f8f")
+
+audit{} -- report duplicates, clashes and parts that do not reach the ground
