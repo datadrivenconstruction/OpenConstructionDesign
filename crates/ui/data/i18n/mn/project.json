@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (зассан)",
  "project.repair.done": "Зассан хуулбарыг {name} нэрээр хадгаллаа. Хасагдсан: {list}.",
  "project.repair.failed.title": "Зассан хуулбар хадгалагдсангүй",
- "project.repair.failed.body": "Хуулбар бичигдээгүй: {detail}. Эх файл өөрчлөгдөхгүй."
+ "project.repair.failed.body": "Хуулбар бичигдээгүй: {detail}. Эх файл өөрчлөгдөхгүй.",
+ "project.repair.saved_file": "Хуулбарыг хадгалсан файлаас хийнэ; хадгалаагүй өөрчлөлт түүнд орохгүй.",
+ "project.repair.also": "Тэдгээртэй хамт хасагдсан: {list}.",
+ "project.repair.checking": "Гэмтсэн тоог хайж байна…"
 }

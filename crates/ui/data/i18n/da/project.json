@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (repareret)",
  "project.repair.done": "Repareret kopi gemt som {name}. Udeladt: {list}.",
  "project.repair.failed.title": "Repareret kopi blev ikke gemt",
- "project.repair.failed.body": "Ingen kopi blev skrevet: {detail}. Den oprindelige fil ændres ikke."
+ "project.repair.failed.body": "Ingen kopi blev skrevet: {detail}. Den oprindelige fil ændres ikke.",
+ "project.repair.saved_file": "Kopien laves ud fra den gemte fil; ikke-gemte ændringer er ikke med.",
+ "project.repair.also": "Fjernet sammen med dem: {list}.",
+ "project.repair.checking": "Søger efter beskadigede tal…"
 }

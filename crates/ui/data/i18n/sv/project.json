@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (reparerad)",
  "project.repair.done": "Reparerad kopia sparad som {name}. Utelämnat: {list}.",
  "project.repair.failed.title": "Den reparerade kopian sparades inte",
- "project.repair.failed.body": "Ingen kopia skrevs: {detail}. Originalfilen ändras inte."
+ "project.repair.failed.body": "Ingen kopia skrevs: {detail}. Originalfilen ändras inte.",
+ "project.repair.saved_file": "Kopian görs från den sparade filen; osparade ändringar finns inte med.",
+ "project.repair.also": "Borttaget tillsammans med dem: {list}.",
+ "project.repair.checking": "Söker efter skadade tal…"
 }

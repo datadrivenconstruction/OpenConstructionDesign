@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (түзетілген)",
  "project.repair.done": "Түзетілген көшірме {name} атымен сақталды. Алынып тасталды: {list}.",
  "project.repair.failed.title": "Түзетілген көшірме сақталмады",
- "project.repair.failed.body": "Көшірме жазылмады: {detail}. Бастапқы файл өзгермейді."
+ "project.repair.failed.body": "Көшірме жазылмады: {detail}. Бастапқы файл өзгермейді.",
+ "project.repair.saved_file": "Көшірме сақталған файлдан жасалады; сақталмаған өзгерістер онда жоқ.",
+ "project.repair.also": "Олармен бірге жойылды: {list}.",
+ "project.repair.checking": "Бүлінген сандар ізделуде…"
 }

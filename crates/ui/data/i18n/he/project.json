@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (מתוקן)",
  "project.repair.done": "העותק המתוקן נשמר בשם {name}. הושמטו: {list}.",
  "project.repair.failed.title": "העותק המתוקן לא נשמר",
- "project.repair.failed.body": "לא נכתב עותק: {detail}. הקובץ המקורי לא משתנה."
+ "project.repair.failed.body": "לא נכתב עותק: {detail}. הקובץ המקורי לא משתנה.",
+ "project.repair.saved_file": "העותק נוצר מהקובץ השמור; שינויים שלא נשמרו אינם בו.",
+ "project.repair.also": "הוסרו יחד איתם: {list}.",
+ "project.repair.checking": "מחפש מספרים פגומים…"
 }

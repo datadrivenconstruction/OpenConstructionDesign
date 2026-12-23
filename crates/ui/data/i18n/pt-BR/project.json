@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (reparado)",
  "project.repair.done": "Cópia reparada salva como {name}. Excluídos: {list}.",
  "project.repair.failed.title": "A cópia reparada não foi salva",
- "project.repair.failed.body": "Nenhuma cópia foi gravada: {detail}. O arquivo original não é alterado."
+ "project.repair.failed.body": "Nenhuma cópia foi gravada: {detail}. O arquivo original não é alterado.",
+ "project.repair.saved_file": "A cópia é feita a partir do arquivo salvo; as alterações não salvas não estão nela.",
+ "project.repair.also": "Removido junto com eles: {list}.",
+ "project.repair.checking": "Procurando números danificados…"
 }

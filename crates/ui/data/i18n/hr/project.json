@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (popravljeno)",
  "project.repair.done": "Popravljena kopija spremljena kao {name}. Izostavljeno: {list}.",
  "project.repair.failed.title": "Popravljena kopija nije spremljena",
- "project.repair.failed.body": "Kopija nije zapisana: {detail}. Izvorna datoteka se ne mijenja."
+ "project.repair.failed.body": "Kopija nije zapisana: {detail}. Izvorna datoteka se ne mijenja.",
+ "project.repair.saved_file": "Kopija se izrađuje iz spremljene datoteke; nespremljene izmjene nisu u njoj.",
+ "project.repair.also": "Uklonjeno zajedno s njima: {list}.",
+ "project.repair.checking": "Traženje oštećenih brojeva…"
 }

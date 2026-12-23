@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (επιδιορθωμένο)",
  "project.repair.done": "Το επιδιορθωμένο αντίγραφο αποθηκεύτηκε ως {name}. Παραλείφθηκαν: {list}.",
  "project.repair.failed.title": "Το επιδιορθωμένο αντίγραφο δεν αποθηκεύτηκε",
- "project.repair.failed.body": "Δεν γράφτηκε αντίγραφο: {detail}. Το αρχικό αρχείο δεν αλλάζει."
+ "project.repair.failed.body": "Δεν γράφτηκε αντίγραφο: {detail}. Το αρχικό αρχείο δεν αλλάζει.",
+ "project.repair.saved_file": "Το αντίγραφο δημιουργείται από το αποθηκευμένο αρχείο· οι μη αποθηκευμένες αλλαγές δεν περιλαμβάνονται.",
+ "project.repair.also": "Αφαιρέθηκαν μαζί τους: {list}.",
+ "project.repair.checking": "Αναζήτηση κατεστραμμένων αριθμών…"
 }

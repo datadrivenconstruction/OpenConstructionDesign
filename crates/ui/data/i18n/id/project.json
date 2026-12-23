@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (diperbaiki)",
  "project.repair.done": "Salinan yang diperbaiki disimpan sebagai {name}. Tidak disertakan: {list}.",
  "project.repair.failed.title": "Salinan yang diperbaiki tidak disimpan",
- "project.repair.failed.body": "Tidak ada salinan yang ditulis: {detail}. Berkas asli tidak diubah."
+ "project.repair.failed.body": "Tidak ada salinan yang ditulis: {detail}. Berkas asli tidak diubah.",
+ "project.repair.saved_file": "Salinan dibuat dari berkas yang tersimpan; perubahan yang belum disimpan tidak disertakan.",
+ "project.repair.also": "Ikut dihapus: {list}.",
+ "project.repair.checking": "Mencari angka yang rusak…"
 }

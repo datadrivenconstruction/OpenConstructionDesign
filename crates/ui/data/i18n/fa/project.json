@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (ترمیم‌شده)",
  "project.repair.done": "نسخهٔ ترمیم‌شده با نام {name} ذخیره شد. کنار گذاشته شد: {list}.",
  "project.repair.failed.title": "نسخهٔ ترمیم‌شده ذخیره نشد",
- "project.repair.failed.body": "هیچ نسخه‌ای نوشته نشد: {detail}. فایل اصلی تغییر نمی‌کند."
+ "project.repair.failed.body": "هیچ نسخه‌ای نوشته نشد: {detail}. فایل اصلی تغییر نمی‌کند.",
+ "project.repair.saved_file": "نسخه از فایل ذخیره‌شده ساخته می‌شود؛ تغییرات ذخیره‌نشده در آن نیست.",
+ "project.repair.also": "همراه آن‌ها حذف شد: {list}.",
+ "project.repair.checking": "در حال جست‌وجوی اعداد خراب…"
 }

@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (opraveno)",
  "project.repair.done": "Opravená kopie uložena jako {name}. Vynecháno: {list}.",
  "project.repair.failed.title": "Opravená kopie nebyla uložena",
- "project.repair.failed.body": "Žádná kopie nebyla zapsána: {detail}. Původní soubor se nezmění."
+ "project.repair.failed.body": "Žádná kopie nebyla zapsána: {detail}. Původní soubor se nezmění.",
+ "project.repair.saved_file": "Kopie vzniká z uloženého souboru; neuložené změny v ní nejsou.",
+ "project.repair.also": "Spolu s nimi odstraněno: {list}.",
+ "project.repair.checking": "Hledání poškozených čísel…"
 }

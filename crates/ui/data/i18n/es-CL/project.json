@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (reparado)",
  "project.repair.done": "Copia reparada guardada como {name}. Se omitió: {list}.",
  "project.repair.failed.title": "No se guardó la copia reparada",
- "project.repair.failed.body": "No se escribió ninguna copia: {detail}. El archivo original no cambia."
+ "project.repair.failed.body": "No se escribió ninguna copia: {detail}. El archivo original no cambia.",
+ "project.repair.saved_file": "La copia se hace a partir del archivo guardado; los cambios sin guardar no están en ella.",
+ "project.repair.also": "Eliminado junto con ellos: {list}.",
+ "project.repair.checking": "Buscando números dañados…"
 }

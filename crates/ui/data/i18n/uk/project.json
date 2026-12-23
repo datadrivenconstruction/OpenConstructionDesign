@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (виправлено)",
  "project.repair.done": "Виправлену копію збережено як {name}. Вилучено: {list}.",
  "project.repair.failed.title": "Виправлену копію не збережено",
- "project.repair.failed.body": "Копію не записано: {detail}. Вихідний файл не змінюється."
+ "project.repair.failed.body": "Копію не записано: {detail}. Вихідний файл не змінюється.",
+ "project.repair.saved_file": "Копія створюється зі збереженого файлу; незбережених змін у ній немає.",
+ "project.repair.also": "Видалено разом із ними: {list}.",
+ "project.repair.checking": "Пошук пошкоджених чисел…"
 }

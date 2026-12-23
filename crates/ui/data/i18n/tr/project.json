@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (onarıldı)",
  "project.repair.done": "Onarılmış kopya {name} olarak kaydedildi. Dışarıda bırakılan: {list}.",
  "project.repair.failed.title": "Onarılmış kopya kaydedilmedi",
- "project.repair.failed.body": "Hiçbir kopya yazılmadı: {detail}. Özgün dosya değiştirilmez."
+ "project.repair.failed.body": "Hiçbir kopya yazılmadı: {detail}. Özgün dosya değiştirilmez.",
+ "project.repair.saved_file": "Kopya, kaydedilmiş dosyadan oluşturulur; kaydedilmemiş değişiklikler içinde yoktur.",
+ "project.repair.also": "Bunlarla birlikte kaldırıldı: {list}.",
+ "project.repair.checking": "Bozuk sayılar aranıyor…"
 }

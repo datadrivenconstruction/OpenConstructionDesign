@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (مرمت شدہ)",
  "project.repair.done": "مرمت شدہ کاپی {name} کے نام سے محفوظ ہوئی۔ چھوڑے گئے: {list}۔",
  "project.repair.failed.title": "مرمت شدہ کاپی محفوظ نہیں ہوئی",
- "project.repair.failed.body": "کوئی کاپی نہیں لکھی گئی: {detail}۔ اصل فائل تبدیل نہیں ہوتی۔"
+ "project.repair.failed.body": "کوئی کاپی نہیں لکھی گئی: {detail}۔ اصل فائل تبدیل نہیں ہوتی۔",
+ "project.repair.saved_file": "کاپی محفوظ شدہ فائل سے بنتی ہے؛ غیر محفوظ تبدیلیاں اس میں نہیں ہوتیں۔",
+ "project.repair.also": "ان کے ساتھ ہٹائے گئے: {list}۔",
+ "project.repair.checking": "خراب اعداد تلاش ہو رہے ہیں…"
 }

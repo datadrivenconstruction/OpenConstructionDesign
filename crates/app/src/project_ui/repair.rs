@@ -19,25 +19,52 @@ const SHOWN: usize = 6;
 
 pub(super) struct RepairJob {
     pub job: Job<Repair>,
+    pub src: PathBuf,
     pub dst: PathBuf,
 }
 
-/// The elements of the file at `path` with a bad number; none in the browser, or when the file
-/// cannot be scanned.
-pub(super) fn find(path: &Path) -> Vec<Affected> {
+pub(super) type Scan = Job<Vec<Affected>>;
+
+/// Looks for the elements of the file at `path` with a bad number, off the UI thread: every
+/// table is read. None in the browser; a file that cannot be scanned names none.
+pub(super) fn scan(path: &Path) -> Option<Scan> {
     if crate::web_files::in_browser() {
-        return vec![];
+        return None;
     }
-    ddc_model::affected_elements(path).unwrap_or_default()
+    let path = path.to_path_buf();
+    Some(Job::spawn("job.title.open", move |_| Ok(ddc_model::affected_elements(&path).unwrap_or_default())))
+}
+
+/// Moves a finished search into the dialog.
+pub(super) fn take_scan(d: &mut Damaged) {
+    let Some(job) = d.scan.as_mut() else { return };
+    match job.poll_finished() {
+        Poll::Running => return,
+        Poll::Done(v) => d.affected = v,
+        Poll::Cancelled | Poll::Failed(_) => {}
+    }
+    d.scan = None;
+}
+
+#[cfg(test)]
+fn settle(d: &mut Damaged) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while d.scan.is_some() {
+        assert!(std::time::Instant::now() < end, "the search did not end");
+        take_scan(d);
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
+fn category(c: &Catalog, table: &str) -> String {
+    match table {
+        "wall" | "slab" | "opening" | "curtain_wall" => c.t(&format!("warn.cat.{table}")),
+        t => t.to_string(),
+    }
 }
 
 fn name(c: &Catalog, table: &str, id: i64) -> String {
-    match table {
-        "wall" | "slab" | "opening" | "curtain_wall" => {
-            format!("{} #{id}", c.t(&format!("warn.cat.{table}")))
-        }
-        t => format!("{t} #{id}"),
-    }
+    format!("{} #{id}", category(c, table))
 }
 
 fn list<'a>(c: &Catalog, of: impl Iterator<Item = (&'a str, i64)>) -> String {
@@ -50,14 +77,33 @@ fn list<'a>(c: &Catalog, of: impl Iterator<Item = (&'a str, i64)>) -> String {
     s
 }
 
+/// What the copy left out, what went with it and what it still holds.
+pub(super) fn report(c: &Catalog, file: &str, done: &Repair) -> String {
+    let l = list(c, done.removed.iter().map(|(t, id)| (t.as_str(), *id)));
+    let mut s = c.tf("project.repair.done", &[("name", file), ("list", l.as_str())]);
+    if !done.also_removed.is_empty() {
+        let l = done.also_removed.iter().map(|(t, n)| format!("{} \u{00d7}{n}", category(c, t)));
+        let l = l.collect::<Vec<_>>().join(", ");
+        s = format!("{s} {}", c.tf("project.repair.also", &[("list", l.as_str())]));
+    }
+    if !done.left.is_empty() {
+        let l = list(c, done.left.iter().map(|a| (a.table.as_str(), a.id)));
+        s = format!("{s} {}", c.tf("project.repair.manual", &[("list", l.as_str())]));
+    }
+    s
+}
+
 /// The dialog lines about the bad numbers: who holds them and what a copy would do.
-pub(super) fn lines(c: &Catalog, affected: &[Affected]) -> Vec<String> {
+pub(super) fn lines(c: &Catalog, affected: &[Affected], opened: bool) -> Vec<String> {
     let of = |removable: bool| affected.iter().filter(move |a| a.removable == removable);
     let mut v = vec![];
     if of(true).next().is_some() {
         let l = list(c, of(true).map(|a| (a.table.as_str(), a.id)));
         v.push(c.tf("project.repair.found", &[("list", l.as_str())]));
         v.push(c.t("project.repair.plan"));
+    }
+    if opened && of(true).next().is_some() {
+        v.push(c.t("project.repair.saved_file"));
     }
     if of(false).next().is_some() {
         let l = list(c, of(false).map(|a| (a.table.as_str(), a.id)));
@@ -74,8 +120,8 @@ pub(crate) fn offer(a: &mut EditorApp) {
     let Some(path) = a.ed.project.path().map(Path::to_path_buf) else {
         return;
     };
-    let affected = find(&path);
-    if affected.is_empty() {
+    let scan = scan(&path);
+    if scan.is_none() {
         return;
     }
     a.project_ui.notice = Some(Notice::Damaged(Damaged {
@@ -84,7 +130,8 @@ pub(crate) fn offer(a: &mut EditorApp) {
         prev: None,
         snaps: None,
         since: None,
-        affected,
+        affected: vec![],
+        scan,
         opened: true,
     }));
 }
@@ -121,7 +168,7 @@ pub(super) fn start(a: &mut EditorApp, src: PathBuf, dst: PathBuf) {
     if a.project_ui.busy() {
         return;
     }
-    let out = dst.clone();
+    let (from, out) = (src.clone(), dst.clone());
     let job = Job::spawn("job.title.repair", move |c: &Arc<Progress>| {
         let mut step = |done: u64, total: u64| {
             c.set_total(total);
@@ -130,12 +177,12 @@ pub(super) fn start(a: &mut EditorApp, src: PathBuf, dst: PathBuf) {
         };
         let lock = ddc_model::ProjectLock::acquire(&out)
             .map_err(|_| ddc_model::ProjectError::Locked(out.clone()).to_string())?;
-        let done = ddc_model::save_repaired_copy(&src, &out, &mut step).map_err(|e| e.to_string());
+        let done = ddc_model::save_repaired_copy(&from, &out, &mut step).map_err(|e| e.to_string());
         drop(lock);
         c.finish();
         done
     });
-    a.project_ui.job = Some(Running::Repair(RepairJob { job, dst }));
+    a.project_ui.job = Some(Running::Repair(RepairJob { job, src, dst }));
 }
 
 /// The job's next state; `Some` puts it back to wait.
@@ -143,11 +190,12 @@ pub(super) fn poll(a: &mut EditorApp, mut r: RepairJob) -> Option<RepairJob> {
     match r.job.poll() {
         Poll::Running => return Some(r),
         Poll::Done(done) => {
-            let file = super::file_name(&r.dst);
-            let l = list(&a.sh.cat, done.removed.iter().map(|(t, id)| (t.as_str(), *id)));
-            let msg = a.sh.cat.tf("project.repair.done", &[("name", file.as_str()), ("list", l.as_str())]);
+            let msg = report(&a.sh.cat, &super::file_name(&r.dst), &done);
             a.sh.toasts.push(Level::Info, msg, None);
-            super::request_open(a, r.dst);
+            // with unsaved edits in the source, its "save?" question would offer to write it
+            if a.ed.project.path() != Some(r.src.as_path()) || !a.ed.is_dirty() {
+                super::request_open(a, r.dst);
+            }
         }
         Poll::Cancelled => super::status(a, "job.cancelled"),
         Poll::Failed(e) => super::plain(a, "project.repair.failed.title", "project.repair.failed.body", &e),
@@ -197,7 +245,8 @@ mod tests {
     #[test]
     fn the_damaged_dialog_names_the_wall_and_offers_a_repaired_copy() {
         let (d, file) = broken("dlg");
-        let dm = damaged(&file, "non-finite number in wall, row 1".into(), None);
+        let mut dm = damaged(&file, "non-finite number in wall, row 1".into(), None);
+        settle(&mut dm);
         assert_eq!(actions(&dm), vec![Act::Repair, Act::Close]);
         let c = Catalog::new(Lang::En);
         let text = dialog(&c, &dm, false).join("\n");
@@ -229,6 +278,19 @@ mod tests {
     }
 
     #[test]
+    fn the_report_names_what_went_along_and_what_stayed() {
+        let done = Repair {
+            removed: vec![("wall".into(), 3)],
+            also_removed: vec![("opening".into(), 2)],
+            left: vec![Affected { table: "wall_type_layer".into(), id: 1, columns: vec![], removable: false }],
+        };
+        let text = report(&Catalog::new(Lang::En), "b.ddc", &done);
+        for part in ["Wall #3", "Opening \u{00d7}2", "wall_type_layer #1"] {
+            assert!(text.contains(part), "{part}: {text}");
+        }
+    }
+
+    #[test]
     fn an_opened_project_with_a_bad_number_offers_the_copy() {
         let (d, file) = broken("own");
         rusqlite::Connection::open(&file)
@@ -246,13 +308,15 @@ mod tests {
         }
         assert!(!a.project_ui.modal());
         offer(&mut a);
-        let Some(Notice::Damaged(dm)) = &a.project_ui.notice else {
+        let Some(Notice::Damaged(dm)) = &mut a.project_ui.notice else {
             panic!("no offer");
         };
+        settle(dm);
         assert!(dm.opened);
         assert_eq!(actions(dm), vec![Act::Repair, Act::Close]);
         let text = dialog(&Catalog::new(Lang::En), dm, false).join("\n");
         assert!(text.contains("Wall #1") && !text.contains("could not be read"), "{text}");
+        assert!(text.contains("unsaved changes are not in it"), "{text}");
         let _ = std::fs::remove_dir_all(d);
     }
 }

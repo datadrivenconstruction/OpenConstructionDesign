@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (repaired)",
  "project.repair.done": "Repaired copy saved as {name}. Left out: {list}.",
  "project.repair.failed.title": "Repaired copy not saved",
- "project.repair.failed.body": "No copy was written: {detail}. The original file is not changed."
+ "project.repair.failed.body": "No copy was written: {detail}. The original file is not changed.",
+ "project.repair.saved_file": "The copy is made from the file as saved; unsaved changes are not in it.",
+ "project.repair.also": "Removed together with them: {list}.",
+ "project.repair.checking": "Looking for damaged numbers…"
 }

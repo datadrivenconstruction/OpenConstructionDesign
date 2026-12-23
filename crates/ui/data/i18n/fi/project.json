@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (korjattu)",
  "project.repair.done": "Korjattu kopio tallennettiin nimellä {name}. Pois jätetty: {list}.",
  "project.repair.failed.title": "Korjattua kopiota ei tallennettu",
- "project.repair.failed.body": "Kopiota ei kirjoitettu: {detail}. Alkuperäistä tiedostoa ei muuteta."
+ "project.repair.failed.body": "Kopiota ei kirjoitettu: {detail}. Alkuperäistä tiedostoa ei muuteta.",
+ "project.repair.saved_file": "Kopio tehdään tallennetusta tiedostosta; tallentamattomat muutokset eivät ole siinä.",
+ "project.repair.also": "Niiden mukana poistettiin: {list}.",
+ "project.repair.checking": "Etsitään vioittuneita lukuja…"
 }

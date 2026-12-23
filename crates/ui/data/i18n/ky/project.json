@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (оңдолгон)",
  "project.repair.done": "Оңдолгон көчүрмө {name} аты менен сакталды. Калтырылды: {list}.",
  "project.repair.failed.title": "Оңдолгон көчүрмө сакталган жок",
- "project.repair.failed.body": "Көчүрмө жазылган жок: {detail}. Баштапкы файл өзгөрбөйт."
+ "project.repair.failed.body": "Көчүрмө жазылган жок: {detail}. Баштапкы файл өзгөрбөйт.",
+ "project.repair.saved_file": "Көчүрмө сакталган файлдан жасалат; сакталбаган өзгөртүүлөр анда жок.",
+ "project.repair.also": "Алар менен кошо өчүрүлдү: {list}.",
+ "project.repair.checking": "Бузулган сандар изделүүдө…"
 }

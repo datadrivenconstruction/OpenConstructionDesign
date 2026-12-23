@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (parandatud)",
  "project.repair.done": "Parandatud koopia salvestati nimega {name}. Välja jäeti: {list}.",
  "project.repair.failed.title": "Parandatud koopiat ei salvestatud",
- "project.repair.failed.body": "Koopiat ei kirjutatud: {detail}. Algfaili ei muudeta."
+ "project.repair.failed.body": "Koopiat ei kirjutatud: {detail}. Algfaili ei muudeta.",
+ "project.repair.saved_file": "Koopia tehakse salvestatud failist; salvestamata muudatusi selles pole.",
+ "project.repair.also": "Koos nendega eemaldati: {list}.",
+ "project.repair.checking": "Rikutud arvude otsimine…"
 }

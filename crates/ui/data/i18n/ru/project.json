@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (исправлено)",
  "project.repair.done": "Исправленная копия сохранена как {name}. Исключено: {list}.",
  "project.repair.failed.title": "Исправленная копия не сохранена",
- "project.repair.failed.body": "Копия не записана: {detail}. Исходный файл не меняется."
+ "project.repair.failed.body": "Копия не записана: {detail}. Исходный файл не меняется.",
+ "project.repair.saved_file": "Копия делается из сохранённого файла; несохранённых изменений в ней нет.",
+ "project.repair.also": "Удалено вместе с ними: {list}.",
+ "project.repair.checking": "Поиск повреждённых чисел…"
 }

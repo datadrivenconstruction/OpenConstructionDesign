@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (поправен)",
  "project.repair.done": "Поправеното копие е записано като {name}. Изключени: {list}.",
  "project.repair.failed.title": "Поправеното копие не е записано",
- "project.repair.failed.body": "Не е записано копие: {detail}. Оригиналният файл не се променя."
+ "project.repair.failed.body": "Не е записано копие: {detail}. Оригиналният файл не се променя.",
+ "project.repair.saved_file": "Копието се прави от записания файл; незаписаните промени не са в него.",
+ "project.repair.also": "Премахнато заедно с тях: {list}.",
+ "project.repair.checking": "Търсене на повредени числа…"
 }

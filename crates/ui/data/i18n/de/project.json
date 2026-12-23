@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (repariert)",
  "project.repair.done": "Reparierte Kopie als {name} gespeichert. Weggelassen: {list}.",
  "project.repair.failed.title": "Reparierte Kopie nicht gespeichert",
- "project.repair.failed.body": "Es wurde keine Kopie geschrieben: {detail}. Die Originaldatei bleibt unverändert."
+ "project.repair.failed.body": "Es wurde keine Kopie geschrieben: {detail}. Die Originaldatei bleibt unverändert.",
+ "project.repair.saved_file": "Die Kopie entsteht aus der gespeicherten Datei; nicht gespeicherte Änderungen fehlen darin.",
+ "project.repair.also": "Zusammen damit entfernt: {list}.",
+ "project.repair.checking": "Beschädigte Zahlen werden gesucht…"
 }

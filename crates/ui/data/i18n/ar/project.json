@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (مُصلَح)",
  "project.repair.done": "حُفظت النسخة المُصلَحة باسم {name}. تم استبعاد: {list}.",
  "project.repair.failed.title": "لم تُحفظ النسخة المُصلَحة",
- "project.repair.failed.body": "لم تُكتب أي نسخة: {detail}. لا يتغير الملف الأصلي."
+ "project.repair.failed.body": "لم تُكتب أي نسخة: {detail}. لا يتغير الملف الأصلي.",
+ "project.repair.saved_file": "تُنشأ النسخة من الملف كما حُفظ؛ التغييرات غير المحفوظة ليست فيها.",
+ "project.repair.also": "أُزيل معها: {list}.",
+ "project.repair.checking": "جارٍ البحث عن الأرقام التالفة…"
 }

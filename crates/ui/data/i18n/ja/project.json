@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (修復済み)",
  "project.repair.done": "修復したコピーを {name} として保存しました。除外: {list}。",
  "project.repair.failed.title": "修復したコピーを保存できませんでした",
- "project.repair.failed.body": "コピーは書き込まれませんでした: {detail}。元のファイルは変更されません。"
+ "project.repair.failed.body": "コピーは書き込まれませんでした: {detail}。元のファイルは変更されません。",
+ "project.repair.saved_file": "コピーは保存済みのファイルから作成されます。未保存の変更は含まれません。",
+ "project.repair.also": "一緒に削除: {list}。",
+ "project.repair.checking": "壊れた数値を確認中…"
 }

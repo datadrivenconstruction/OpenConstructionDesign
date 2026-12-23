@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (gerepareerd)",
  "project.repair.done": "Gerepareerde kopie opgeslagen als {name}. Weggelaten: {list}.",
  "project.repair.failed.title": "Gerepareerde kopie niet opgeslagen",
- "project.repair.failed.body": "Er is geen kopie geschreven: {detail}. Het oorspronkelijke bestand blijft ongewijzigd."
+ "project.repair.failed.body": "Er is geen kopie geschreven: {detail}. Het oorspronkelijke bestand blijft ongewijzigd.",
+ "project.repair.saved_file": "De kopie wordt van het opgeslagen bestand gemaakt; niet-opgeslagen wijzigingen staan er niet in.",
+ "project.repair.also": "Samen daarmee verwijderd: {list}.",
+ "project.repair.checking": "Beschadigde getallen zoeken…"
 }

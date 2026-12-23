@@ -33,6 +33,8 @@ pub(super) struct Damaged {
     pub since: Option<(crate::project::SaveMark, u64)>,
     /// Elements with a number that is infinite or not a number.
     pub affected: Vec<ddc_model::Affected>,
+    /// The search for them, still running off the UI thread.
+    pub scan: Option<super::repair::Scan>,
     /// The project is open already: only the repair is offered, no kept copies.
     pub opened: bool,
 }
@@ -81,8 +83,9 @@ pub(super) fn find(path: &Path, detail: String, autosave: Option<&Path>) -> Dama
         let at = UNIX_EPOCH + std::time::Duration::from_millis(newest as u64);
         Some((at, good.len()))
     });
-    let affected = super::repair::find(path);
-    Damaged { path: path.to_path_buf(), detail, prev, snaps, since: None, affected, opened: false }
+    let scan = super::repair::scan(path);
+    let affected = vec![];
+    Damaged { path: path.to_path_buf(), detail, prev, snaps, since: None, affected, scan, opened: false }
 }
 
 /// Footer actions, the far-right (primary, Enter) first: the newest usable copy leads.
@@ -115,7 +118,7 @@ fn label(c: &Catalog, act: Act) -> String {
 /// Body lines: the cause, then each kept copy with its date.
 pub(super) fn lines(c: &Catalog, d: &Damaged, ru: bool) -> Vec<String> {
     if d.opened {
-        return super::repair::lines(c, &d.affected);
+        return super::repair::lines(c, &d.affected, true);
     }
     let detail = crate::ui_err::humanize(&d.detail, ru);
     let mut v = vec![c.tf("project.damaged.body", &[("detail", detail.as_str())])];
@@ -131,11 +134,17 @@ pub(super) fn lines(c: &Catalog, d: &Damaged, ru: bool) -> Vec<String> {
     if d.prev.is_none() && d.snaps.is_none() {
         v.push(c.t("project.damaged.none"));
     }
-    v.extend(super::repair::lines(c, &d.affected));
+    v.extend(super::repair::lines(c, &d.affected, false));
     v
 }
 
-pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, d: Damaged) {
+pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut d: Damaged) {
+    super::repair::take_scan(&mut d);
+    if d.scan.is_some() {
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+    } else if d.opened && d.affected.is_empty() {
+        return;
+    }
     let ru = a.sh.cat.lang == ddc_ui::Lang::Ru;
     let (c, th) = (&a.sh.cat, &a.sh.theme);
     let acts = actions(&d);
@@ -148,6 +157,12 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, d: Damaged) {
         for l in &body {
             ui.label(RichText::new(l.as_str()).color(th.c("text.secondary")));
             ui.add_space(space::XS);
+        }
+        if d.scan.is_some() {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label(c.t("project.repair.checking"));
+            });
         }
         // the folder holds the file and its kept copies: a way out without leaving the dialog
         if kit::secondary_button(ui, label(c, Act::ShowFolder)).clicked() {

@@ -70,6 +70,10 @@ const REMOVERS: &[(&str, Remover)] = &[
     ("topo_pad", |m, id| m.delete_pad(id)),
 ];
 
+/// Things that go with their host but are never left out on their own; counted for the report.
+const HOSTED: &[&str] =
+    &["rebar", "tag", "anno", "panel_system", "shell_elem", "skylight", "soffit", "sweep"];
+
 fn remover(table: &str) -> Option<Remover> {
     REMOVERS.iter().find(|r| r.0 == table).map(|r| r.1)
 }
@@ -152,9 +156,11 @@ pub fn affected_elements(path: &Path) -> Result<Vec<Affected>, ProjectError> {
 fn counts(db: &Connection) -> BTreeMap<&'static str, i64> {
     REMOVERS
         .iter()
-        .filter_map(|(t, _)| {
+        .map(|r| r.0)
+        .chain(HOSTED.iter().copied())
+        .filter_map(|t| {
             let n = db.query_row(&format!("SELECT count(*) FROM {}", quoted(t)), [], |r| r.get(0));
-            n.ok().map(|n| (*t, n))
+            n.ok().map(|n| (t, n))
         })
         .collect()
 }
@@ -174,6 +180,38 @@ fn neutralise(db: &Connection) -> Result<(), Error> {
         }
     }
     Ok(())
+}
+
+/// A pin keeps an element from being deleted. On the private copy the pins are set aside for the
+/// removals; [`restore_pins`] puts back those of the elements that stay.
+fn lift_pins(db: &Connection) -> Result<(), Error> {
+    db.execute_batch("CREATE TEMP TABLE repair_pin AS SELECT * FROM el_pin; DELETE FROM el_pin;")?;
+    Ok(())
+}
+
+fn restore_pins(db: &Connection) -> Result<(), Error> {
+    let pins: Vec<(String, i64)> = db
+        .prepare("SELECT kind, ref FROM repair_pin")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    db.execute_batch("INSERT INTO el_pin SELECT * FROM repair_pin; DROP TABLE repair_pin;")?;
+    for (kind, id) in pins {
+        // a kind that is not the name of a table of elements keeps its pin
+        if remover(&kind).is_some() && !there(db, &kind, id)? {
+            db.execute("DELETE FROM el_pin WHERE kind = ?1 AND ref = ?2", rusqlite::params![kind, id])?;
+        }
+    }
+    Ok(())
+}
+
+fn missing_required(db: &Connection) -> Result<Option<Bad>, Error> {
+    for b in bad_values(db)? {
+        let sql = format!("SELECT typeof({}) = 'null' FROM {} WHERE rowid = ?1", quoted(&b.column), quoted(&b.table));
+        if db.query_row(&sql, [b.row], |r| r.get::<_, bool>(0))? {
+            return Ok(Some(b));
+        }
+    }
+    Ok(None)
 }
 
 fn same_file(a: &Path, b: &Path) -> bool {
@@ -227,6 +265,7 @@ pub fn save_repaired_copy(
     // unchecked: the guard of `open` is what this copy is here to satisfy
     let mut m = Model::open_unguarded(w)?;
     let before = counts(m.sql());
+    lift_pins(m.sql())?;
     let mut done = Repair::default();
     for (table, delete) in REMOVERS {
         for a in list.iter().filter(|a| a.removable && a.table == *table) {
@@ -245,7 +284,16 @@ pub fn save_repaired_copy(
             done.also_removed.push((table.to_string(), gone - named));
         }
     }
+    restore_pins(m.sql())?;
     m.sql().execute("DELETE FROM op", [])?;
+    // the database would refuse the finished copy: say why before writing anything
+    if let Some(b) = missing_required(m.sql())? {
+        return Err(Error::Invalid(format!(
+            "{}.{} of row {} is missing and cannot be left out",
+            b.table, b.column, b.row
+        ))
+        .into());
+    }
     done.left = affected(m.sql())?;
     m.save_project_to(dst, on_step)?;
     drop(m);
@@ -407,6 +455,33 @@ mod tests {
         let db = Connection::open(&dst).unwrap();
         let walls: i64 = db.query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap();
         assert_eq!(walls, 2);
+        drop(db);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_pinned_element_is_left_out_and_the_other_pins_stay() {
+        let d = dir("pin");
+        let (src, dst) = (d.join("a.ddc"), d.join("b.ddc"));
+        let (bad, good) = project(&src);
+        {
+            let db = Connection::open(&src).unwrap();
+            for id in [bad, good] {
+                db.execute("INSERT INTO el_pin(kind, ref) VALUES ('wall', ?1)", [id]).unwrap();
+            }
+            db.execute("UPDATE wall SET bx = 9e999 WHERE id = ?1", [bad]).unwrap();
+        }
+        let done = save_repaired_copy(&src, &dst, &mut go).unwrap();
+        assert_eq!(done.removed, vec![("wall".to_string(), bad)]);
+        let db = Connection::open(&dst).unwrap();
+        let pins: Vec<i64> = db
+            .prepare("SELECT ref FROM el_pin WHERE kind = 'wall'")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(pins, vec![good]);
         drop(db);
         let _ = std::fs::remove_dir_all(d);
     }

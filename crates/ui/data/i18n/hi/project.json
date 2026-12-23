@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (सुधारा हुआ)",
  "project.repair.done": "सुधारी हुई प्रति {name} नाम से सहेजी गई। छोड़े गए: {list}।",
  "project.repair.failed.title": "सुधारी हुई प्रति नहीं सहेजी गई",
- "project.repair.failed.body": "कोई प्रति नहीं लिखी गई: {detail}। मूल फ़ाइल नहीं बदलती।"
+ "project.repair.failed.body": "कोई प्रति नहीं लिखी गई: {detail}। मूल फ़ाइल नहीं बदलती।",
+ "project.repair.saved_file": "प्रति सहेजी गई फ़ाइल से बनती है; बिना सहेजे बदलाव इसमें नहीं होते।",
+ "project.repair.also": "इनके साथ हटाए गए: {list}।",
+ "project.repair.checking": "खराब संख्याएँ खोजी जा रही हैं…"
 }

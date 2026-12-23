@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (reparert)",
  "project.repair.done": "Reparert kopi lagret som {name}. Utelatt: {list}.",
  "project.repair.failed.title": "Reparert kopi ble ikke lagret",
- "project.repair.failed.body": "Ingen kopi ble skrevet: {detail}. Originalfilen endres ikke."
+ "project.repair.failed.body": "Ingen kopi ble skrevet: {detail}. Originalfilen endres ikke.",
+ "project.repair.saved_file": "Kopien lages fra den lagrede filen; ulagrede endringer er ikke med.",
+ "project.repair.also": "Fjernet sammen med dem: {list}.",
+ "project.repair.checking": "Søker etter skadede tall…"
 }

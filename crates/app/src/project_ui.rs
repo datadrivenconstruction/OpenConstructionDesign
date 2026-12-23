@@ -1207,6 +1207,7 @@ pub(crate) fn layout_damaged(
             path,
             since: None,
             affected: vec![],
+            scan: None,
             opened: false,
         };
         a.project_ui.notice = Some(Notice::Damaged(dm));

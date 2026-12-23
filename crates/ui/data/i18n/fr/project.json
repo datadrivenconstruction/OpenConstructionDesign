@@ -54,5 +54,8 @@
  "project.repair.name": "{name} (réparé)",
  "project.repair.done": "Copie réparée enregistrée sous {name}. Écartés : {list}.",
  "project.repair.failed.title": "Copie réparée non enregistrée",
- "project.repair.failed.body": "Aucune copie n’a été écrite : {detail}. Le fichier d’origine n’est pas modifié."
+ "project.repair.failed.body": "Aucune copie n’a été écrite : {detail}. Le fichier d’origine n’est pas modifié.",
+ "project.repair.saved_file": "La copie est faite à partir du fichier enregistré ; les modifications non enregistrées n’y figurent pas.",
+ "project.repair.also": "Supprimé avec eux : {list}.",
+ "project.repair.checking": "Recherche des nombres endommagés…"
 }
