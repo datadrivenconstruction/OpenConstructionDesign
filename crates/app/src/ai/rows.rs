@@ -648,6 +648,17 @@ fn near_ring(rings: &[Vec<(f64, f64)>], x: f64, y: f64) -> bool {
     })
 }
 
+/// The way out of the building from the wall that hosts opening `id`, a unit plan vector;
+/// `None` for an inner wall.
+pub(super) fn outward_of(ed: &Editor, id: i64) -> Option<(f64, f64)> {
+    let m = &ed.model;
+    let host = |r: &rusqlite::Row| r.get::<_, i64>(0);
+    let wall = m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], host).ok()?;
+    let n = *ddc_io::ifc::wall_outward(m).ok()?.get(&wall)?;
+    let len = n.0.hypot(n.1);
+    (len > 1e-9).then(|| (n.0 / len, n.1 / len))
+}
+
 /// `facade` (the compass side a wall that borders the outside, and a door or window in it,
 /// looks to, by the site's true north) and `room` (number and name of every room that holds the element's centre,
 /// or that a wall or opening stands on the outline of).

@@ -1180,12 +1180,14 @@ fn place_fitted(
 ) -> Result<(u32, Added, J, Vec<String>), String> {
     let (mut items, mut lib): (Vec<_>, Vec<_>) = list
         .iter()
-        .map(|o| {
+        .enumerate()
+        .map(|(i, o)| {
             let mut o = super::create_more::type_alias(o);
             if o.is_object() && o["level"].is_null() && !a["level"].is_null() {
                 o["level"] = a["level"].clone();
             }
-            Ok((new_elem(c, cat, &o)?, lib_type(cat, &o)?))
+            let one = || -> Result<_, String> { Ok((new_elem(c, cat, &o)?, lib_type(cat, &o)?)) };
+            one().map_err(|e| if list.len() > 1 { of_item(i, &e) } else { e })
         })
         .collect::<Result<Vec<_>, String>>()?
         .into_iter()
@@ -1215,6 +1217,20 @@ fn place_fitted(
     let lib = if lib.iter().any(Option::is_some) { lib } else { vec![] };
     let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items, lib }, cx.actor)?;
     Ok((slot0, added_of(added, created), placed, notes))
+}
+
+/// `e` with the item it is about, after its code if it names one.
+fn of_item(i: usize, e: &str) -> String {
+    if e.starts_with(ddc_ai::refusal::WIRE_PREFIX) || e.contains("items[") {
+        return e.to_string();
+    }
+    if let Some(path) = e.strip_prefix("args.") {
+        return format!("args.items[{i}].{path}");
+    }
+    match e.split_once(": ") {
+        Some((head, rest)) if ErrorCode::parse(head).is_some() => format!("{head}: items[{i}]: {rest}"),
+        _ => format!("items[{i}]: {e}"),
+    }
 }
 
 /// The item as `member_fit` placed it: moved ends and feet in place of the asked ones.

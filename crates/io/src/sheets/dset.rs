@@ -1099,6 +1099,28 @@ fn framed(m: &Model, view: &DsetRef, spec: Option<&SectionSpec>, d: &PlanView, s
     Ok((b, cut.then_some(Crop::Building)))
 }
 
+/// Views finer than this are framed to the building; 1:200 and coarser are site plans.
+const FRAMED_SCALE: f64 = 100.0;
+
+/// The crop that keeps viewport `v` on the building where site elements (paving, trees, terrain)
+/// stretch its view. `None`: a site plan scale, a view with a crop of its own, or nothing to cut.
+pub fn building_crop(m: &Model, s: &SheetDef, v: &ViewportDef, ctx: &Ctx) -> Result<Option<[f64; 4]>, SheetError> {
+    if v.scale > FRAMED_SCALE || v.crop.is_some() || matches!(v.view, ViewRef::View3d(_)) {
+        return Ok(None);
+    }
+    let site = m.site_elements().map_err(me)?;
+    if site.is_empty() || super::effective_crop(m, v)?.is_some() {
+        return Ok(None);
+    }
+    let (d, cut) = building_only(&super::view_drawing(m, v)?, &site);
+    if !cut {
+        return Ok(None);
+    }
+    let (shows, marks) = super::arrange::marks_on(m, s, v, ctx)?;
+    let pens = super::sheet_pens(m, s)?.0;
+    marked_box(&d, v.scale, &s.standard, pens.as_ref(), ctx, &v.title, &shows, &marks).map(Some)
+}
+
 /// The part of a view an item is, and the view drawn whole, for its key.
 pub(super) struct PartOf {
     placed: super::view_part::PlacedPart,
@@ -1192,9 +1214,14 @@ fn crop_box(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: 
 
 /// The model box of view `i` at 1:`scale` with every mark but its title and the notes under it.
 fn whole_box(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<[f64; 4], SheetError> {
-    let mut d = i.draw.clone();
+    marked_box(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn marked_box(draw: &PlanView, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx, title: &str, shows: &[SectionSpec], marks: &PlanMarks) -> Result<[f64; 4], SheetError> {
+    let mut d = draw.clone();
     d.bbox = extent_with_pens(&d, scale, std, pens);
-    let (dr, rect) = lone_view(&d, scale, std, pens, ctx, &i.title, &i.shows, &i.marks, false, false, None)?;
+    let (dr, rect) = lone_view(&d, scale, std, pens, ctx, title, shows, marks, false, false, None)?;
     let mut bb = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
     for (vp, mk) in &dr.marks {
         if *vp == Some(0) {
