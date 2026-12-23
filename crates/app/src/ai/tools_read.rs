@@ -2194,38 +2194,7 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         return Err("cancelled".to_string());
     }
     if a["motion"].as_bool() == Some(true) {
-        phase("clash.running");
-        let mark = c.ed.model.swing_mark().map_err(|e| e.to_string())?;
-        let heard = |done: usize, total: usize| {
-            if let Some(p) = &prog {
-                if total > 0 {
-                    p.set_total(total as u64);
-                    p.set(done as u64);
-                }
-            }
-            !cx.cancel.is_cancelled() && !ddc_geom::cancel::requested()
-        };
-        let inner = prog.clone();
-        let count: ddc_model::TickFn = std::sync::Arc::new(move |_, done, total| {
-            if let Some(p) = &inner {
-                p.set_total(total);
-                p.set(done);
-            }
-        });
-        let input = ddc_model::with_ticks(count, || {
-            c.ed.model.swing_input_with(None, &|stage, done, total| {
-                phase(stage);
-                heard(done, total)
-            })
-        });
-        let input = input.map_err(|e| e.to_string())?;
-        phase("clash.running");
-        let found = input.run(&heard);
-        // what was followed before a stop stays followed, the rest stays listed as not checked
-        c.ed.model.swing_checked(mark, &found);
-        if cx.cancel.is_cancelled() || ddc_geom::cancel::requested() {
-            return Err("cancelled".to_string());
-        }
+        follow_motion(c, cx)?;
     }
     hits.sort_by(|x, y| y.volume.total_cmp(&x.volume));
     let list: Vec<J> = hits
@@ -2242,6 +2211,56 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if hits.len() > list.len() {
         o.put("shown", &json!(format!("showing {} of {}", list.len(), hits.len())));
     }
+    motion_answer(c, &mut o)?;
+    o.list("hits", &list);
+    Ok(o.finish().into())
+}
+
+/// Follows the moving parts of the project through their travel, with progress and Cancel.
+pub(super) fn follow_motion(c: &mut Core, cx: &CallCx<'_>) -> Result<(), String> {
+    let prog = super::tool_progress::current(&c.tools_now);
+    let phase = |key: &str| {
+        if let Some(p) = &prog {
+            p.set_detail(&format!("clash|{key}"));
+        }
+    };
+    phase("clash.running");
+    let mark = c.ed.model.swing_mark().map_err(|e| e.to_string())?;
+    let heard = |done: usize, total: usize| {
+        if let Some(p) = &prog {
+            if total > 0 {
+                p.set_total(total as u64);
+                p.set(done as u64);
+            }
+        }
+        !cx.cancel.is_cancelled() && !ddc_geom::cancel::requested()
+    };
+    let inner = prog.clone();
+    let count: ddc_model::TickFn = std::sync::Arc::new(move |_, done, total| {
+        if let Some(p) = &inner {
+            p.set_total(total);
+            p.set(done);
+        }
+    });
+    let input = ddc_model::with_ticks(count, || {
+        c.ed.model.swing_input_with(None, &|stage, done, total| {
+            phase(stage);
+            heard(done, total)
+        })
+    });
+    let input = input.map_err(|e| e.to_string())?;
+    phase("clash.running");
+    let found = input.run(&heard);
+    // what was followed before a stop stays followed, the rest stays listed as not checked
+    c.ed.model.swing_checked(mark, &found);
+    if cx.cancel.is_cancelled() || ddc_geom::cancel::requested() {
+        return Err("cancelled".to_string());
+    }
+    Ok(())
+}
+
+/// What a clash answer says about moving parts: the blocked ones and those not covered.
+pub(super) fn motion_answer(c: &Core, o: &mut Out) -> Result<(), String> {
     let blocked = c.ed.model.swing_blocked().map_err(|e| e.to_string())?;
     if !blocked.is_empty() {
         let parts: Vec<J> = blocked
@@ -2254,8 +2273,7 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(note) = motion_note(c, &CheckScope::All)? {
         o.put_own("motion_not_checked", &note);
     }
-    o.list("hits", &list);
-    Ok(o.finish().into())
+    Ok(())
 }
 
 /// The shortest (penetration depth) or longest side of a clash's overlap box.
