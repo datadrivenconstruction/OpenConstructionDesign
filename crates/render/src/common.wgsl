@@ -284,6 +284,8 @@ fn haze(c: vec3<f32>, dist: f32, z: f32) -> vec3<f32> {
         let f = 1.0 - exp(-x * x * 3.0 * k);
         res = mix(res, u.sky[1].xyz, clamp(f, 0.0, 0.5));
     }
+    // above 1 the view's distance haze also counts metres, so it reaches the model itself
+    if (u.live.z > 0.0) { res = mix(res, u.sky[1].xyz, min(1.0 - exp(-u.live.z * dist), 0.85)); }
     let sigma = u.sky[0].w;
     if (sigma > 0.0) {
         // exponential fog integrated along the ray from the eye, in closed form

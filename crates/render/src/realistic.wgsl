@@ -707,7 +707,9 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     // water with ripples set in the view: level tops only, the slope replaces the picture's relief
     wet = wet && u.live.y > 0.0 && n.z > 0.9;
     if (wet) {
-        let w = ripple(i.world.xy, max(length(dp_x), length(dp_y)));
+        // the lite level keeps the water flat: no noise per pixel
+        var w = vec3<f32>(0.0);
+        if (u.wind.z < 0.5) { w = ripple(i.world.xy, max(length(dp_x), length(dp_y))); }
         n = normalize(vec3<f32>(-w.xy * u.live.y, 1.0));
         rough = 0.08 + 0.22 * w.z;
         metal = 0.0;

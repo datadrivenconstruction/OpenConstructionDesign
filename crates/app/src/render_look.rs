@@ -191,6 +191,7 @@ mod tests {
         let a = apply(u, &r, Some(SkyPreset::Noon));
         assert!((a.sky[1][3] - 2.0 * u.sky[1][3]).abs() < 1e-6 && a.sky[0][3] > 0.0 && a.sky[2][3] == 4.0);
         assert_eq!(a.live[1], 1.0);
+        assert!((a.live[2] - 0.001).abs() < 1e-7, "haze reaches the model");
         let same = apply(u, &ViewRender::default(), Some(SkyPreset::Noon));
         assert_eq!((same.sky, same.live), (u.sky, u.live), "the default keeps the frame");
     }

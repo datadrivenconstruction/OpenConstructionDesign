@@ -2330,6 +2330,7 @@ impl Renderer {
         if u.style[3] > 0.0 {
             u.sky[1][3] = 0.0;
             u.sky[0][3] = 0.0;
+            u.live[2] = 0.0;
         }
         u.look = edge_look(size.1, fx.ao != crate::graphics::AoMode::Off);
         // soft penumbra only where the shadow map is large enough to pay for it
