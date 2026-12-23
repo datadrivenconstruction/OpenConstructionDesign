@@ -8,25 +8,8 @@
 use crate::editor::{Editor, Sel};
 use crate::opening_tool::Kind;
 use ddc_geom::{v2, V2};
+pub use ddc_view::select::BoxMode;
 use std::collections::HashSet;
-
-/// Box mode by on-screen drag direction.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BoxMode {
-    Window,
-    Crossing,
-}
-
-impl BoxMode {
-    /// Left-to-right is window, right-to-left is crossing.
-    pub fn from_drag(x0: f32, x1: f32) -> Self {
-        if x1 >= x0 {
-            BoxMode::Window
-        } else {
-            BoxMode::Crossing
-        }
-    }
-}
 
 /// Element outlines in the plan (world, m).
 pub fn outlines(ed: &Editor, s: Sel) -> Vec<Vec<V2>> {
