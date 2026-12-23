@@ -78,3 +78,61 @@ fn a_part_said_to_lie_inside_another_is_no_overlap_and_still_counts() {
         .and_then(|f| f.build(&f.resolve(&[], &[]).map_err(|e| e.to_string())?, Lod::Medium).map(|_| ()).map_err(|e| e.to_string()));
     assert!(e.as_ref().is_err_and(|m| m.contains("inside: no body C to lie in; the bodies are A")), "{e:?}");
 }
+
+const CABINET: &str = "family Cabinet\nparam Open angle type 0deg\nparam HasShelf bool type true\nparam Boards int type 2\n\
+    param Finish text type \"plain\"\nparam Wood material type \"Oak\"\nparam Kind familytype type \"Knob:Small\"\n\
+    extrude Case rect(0, 0, 1m, 0.4m) z(0, 0.5m) mat(Wood)\n\
+    extrude Flap rect(0, -20mm, 1m, 0) z(0, 100mm + 1m * sin(Open)) mat(Wood)\n\
+    extrude Shelf rect(0, 0.4m, 1m, 0.6m) z(0.1m, 0.12m) array(Boards, 0, 0, 0.2m) mat(Wood)\nvisible Shelf HasShelf\n\
+    nest K of(Kind) at(0.5m, 0.2m, 0.5m)\n\
+    begin\nfamily Knob\nparam S length type 20mm\nextrude Ball rect(0, 0, S, S) z(0, S) mat(\"Steel\")\n\
+    type \"Small\" S=20mm\ntype \"Large\" S=60mm\nend\n";
+
+fn cabinet(spec: J) -> Score {
+    check(&Family::parse(CABINET).unwrap_or_else(|e| panic!("{e}")), &spec)
+}
+
+#[test]
+fn a_set_value_is_read_by_the_kind_of_its_parameter() {
+    let open = |v: J| cabinet(json!({"drives": [{"set": {"Open": v}, "size": [null, null, 1100]}]}));
+    for v in [json!(90), json!("90deg")] {
+        let s = open(v);
+        assert_eq!((s.misses.clone(), s.total), (vec![], 4), "{s:?}");
+    }
+    assert!(open(json!(30)).misses[0].contains("along z is 600 mm"));
+    assert!(open(json!(true)).misses[0].contains("set Open: a number in degrees"));
+    let s = cabinet(json!({"drives": [
+        {"set": {"Boards": 1}, "parts": {"shelf": {"count": 1, "each": [20, 200, 1000]}}},
+        {"set": {"Wood": "Walnut"}, "parts": {"shelf": {"material": "walnut"}, "case": {"material": "walnut"}}},
+        {"set": {"Kind": "Knob:Large"}, "parts": {"ball": {"each": [60, 60, 60], "material": "steel"}}},
+        {"set": {"Finish": "matt"}, "size": [1000, null, null]}
+    ]}));
+    assert!(s.misses.is_empty(), "{:?}", s.misses);
+    assert!(cabinet(json!({"drives": [{"set": {"Boards": 1.5}, "size": [1000, null, null]}]})).misses[0].contains("a whole number"));
+    assert!(cabinet(json!({"drives": [{"set": {"Kind": "Knob:Huge"}, "size": [1000, null, null]}]})).misses[0].contains("Huge"));
+}
+
+#[test]
+fn a_switch_is_measured_by_the_parts_it_takes_away() {
+    let shelf = |on: bool, p: J| cabinet(json!({"drives": [{"set": {"HasShelf": on}, "parts": {"shelf": p}}]}));
+    for p in [json!({"count": 0}), json!({"absent": true})] {
+        let s = shelf(false, p.clone());
+        assert!(s.misses.is_empty() && s.total == 4, "{s:?}");
+        let s = shelf(true, p);
+        assert_eq!(s.misses, ["with HasShelf = true: 2 shelf copies, the request says none"]);
+    }
+    assert!(shelf(false, json!({"count": 2})).misses[0].starts_with("with HasShelf = false: no part is a shelf"));
+}
+
+#[test]
+fn what_is_not_read_is_a_miss_with_its_path() {
+    let s = cabinet(json!({"sizes": [1, 2, 3], "size": [1000, 2], "touch": [["case"]],
+        "parts": {"case": {"colour": "red", "count": "one", "side": "top"}},
+        "drives": [{"set": {"Boards": 1}, "weight": 5}, {"parts": {}}]}));
+    let says = |t: &str| s.misses.iter().any(|m| m.starts_with(t));
+    for t in ["sizes: unknown", "size: 3 numbers", "touch[0]: two words", "parts.case.colour: unknown", "parts.case.count: a whole number",
+        "parts.case.side: +x", "drives[0].weight: unknown", "drives[0].size or parts: ", "drives[1].set: "] {
+        assert!(says(t), "{t}: {:?}", s.misses);
+    }
+    assert_eq!((s.met, s.misses.len()), (3, 9), "{:?}", s.misses);
+}

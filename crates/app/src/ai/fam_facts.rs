@@ -52,7 +52,7 @@ fn litres(v: f64) -> J {
 pub fn to_json(f: &Facts, keep: u8) -> J {
     let mut o = json!({"side": f.side, "check": f.check.iter().map(|c| fmt::clip(c, 400)).collect::<Vec<_>>()});
     if !f.skipped.is_empty() {
-        o["not_measured"] = json!(format!("no time left for: {}. The family itself is complete", fmt::clip(&f.skipped.join("; "), 400)));
+        o["not_measured"] = json!(format!("the limit of time or work was reached before: {}. The family itself is complete", fmt::clip(&f.skipped.join("; "), 400)));
     }
     if f.check_more > 0 {
         o["check_more"] = json!(f.check_more);
@@ -259,6 +259,17 @@ mod tests {
         assert_eq!((e["met"].as_u64(), e["of"].as_u64()), (Some(10), Some(11)), "{}", o.text);
         // the spec is no part of the family
         assert!(!j.to_string().contains("refused"), "{}", o.text);
+    }
+
+    #[test]
+    fn the_model_hears_where_a_declared_range_breaks() {
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "fam_range");
+        let o = run.call("define_family", &json!({"title": "Block", "family": {"name": "FactRange", "category": "equipment", "unit": "mm",
+            "params": [{"name": "W", "type": "length", "default": 1000, "min": 500, "max": 1500}],
+            "forms": [{"name": "Body", "extrude": {"rect": [0, 0, "1500mm - W", 300]}, "z": [0, 400]}]}}));
+        assert!(!o.is_error, "{}", o.text);
+        assert!(o.text.contains("parameter W breaks inside its range 500 mm to 1500 mm: at 1500 mm"), "{}", o.text);
     }
 
     #[test]

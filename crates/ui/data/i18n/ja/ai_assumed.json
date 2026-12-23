@@ -3,5 +3,6 @@
  "ai.assumed.dead": "仕上げ {v} kN/m²",
  "ai.assumed.live": "積載荷重 {v} kN/m²",
  "ai.assumed.roof": "屋根 {v} kN/m²",
- "ai.assumed.prelim": "風、地震、クレーンの荷重は含みません。 暫定値です。技術者が確認してください。"
+ "ai.assumed.prelim": "風、地震、クレーンの荷重は含みません。 暫定値です。技術者が確認してください。",
+ "ai.assumed.prelim_wind": "風 {v} kN/m²（指定値）。地震、クレーンの荷重は含みません。 暫定値です。技術者が確認してください。"
 }
