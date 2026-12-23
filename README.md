@@ -247,10 +247,6 @@ listens on `127.0.0.1:47621` only, with a token you can revoke in one click.
 An agent works on a draft and asks you to apply it. `/mcp?tools=core` offers a short list of ten
 tools that reaches all the others. More: [AI assistant](docs/user/ai-assistant.md).
 
-If an agent does not connect, press **Check connection** or run `ddc mcp check`: it says what is
-wrong and what to do. An agent that starts programs can use the command `ddc mcp stdio` instead of
-the address; it reads the current token itself.
-
 **No window:** make four walls with the same tools. Save this as `walls.json`:
 
 ```json
@@ -262,7 +258,6 @@ the address; it reads the current token itself.
 ```sh
 ddc new house.ddc --levels 2
 ddc tool create_elements @walls.json --project house.ddc --out house2.ddc
-ddc render house2.ddc                             # a PNG of it, no window
 ddc open house2.ddc --export ifc4 house.ifc --export xlsx house.xlsx
 ```
 
@@ -281,9 +276,6 @@ ddc run --new script.lua --out model.ddc       # run a Lua script on an empty pr
 provider, `ddc gen` builds a model from a brief without AI, `ddc --help` lists the rest. The
 [Python package](python/README.md) gives scripts the same commands (`pip install ./python` from a
 checkout; [guide](docs/python-api.md)).
-
-Work in stages: write a stage, check it (`ddc tool run_checks`), render it (`ddc render`, with
-`--plan <level>` for a plan), look at the picture, correct, then go on.
 
 </details>
 
