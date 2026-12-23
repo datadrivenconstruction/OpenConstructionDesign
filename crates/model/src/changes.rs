@@ -20,6 +20,19 @@ use std::sync::{Arc, Mutex};
 const WINDOW: usize = 1 << 18;
 /// Rows of one table per transaction after which "whole table" is recorded.
 const COALESCE: usize = 1 << 12;
+#[cfg(test)]
+thread_local! {
+    /// [`COALESCE`] of this thread, so a test reaches "whole table" with a few rows.
+    pub(crate) static COALESCE_AT: std::cell::Cell<usize> = const { std::cell::Cell::new(COALESCE) };
+}
+
+fn coalesce() -> usize {
+    #[cfg(test)]
+    return COALESCE_AT.with(std::cell::Cell::get);
+    #[cfg(not(test))]
+    COALESCE
+}
+
 /// Row number meaning "the whole table changed" (`Changes::whole`).
 pub const WHOLE: i64 = i64::MIN;
 
@@ -191,14 +204,14 @@ impl Tracker {
             }
         }
         let mut per: HashMap<Arc<str>, usize> = HashMap::new();
-        if pending.len() > COALESCE {
+        if pending.len() > coalesce() {
             for (t, _) in &pending {
                 *per.entry(t.clone()).or_default() += 1;
             }
         }
         let mut whole: HashSet<Arc<str>> = HashSet::new();
         for (t, rowid) in pending {
-            if per.get(&t).is_some_and(|&n| n > COALESCE) {
+            if per.get(&t).is_some_and(|&n| n > coalesce()) {
                 if whole.insert(t.clone()) {
                     self.push(t, WHOLE);
                 }
