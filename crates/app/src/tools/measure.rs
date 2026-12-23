@@ -865,6 +865,8 @@ mod tests {
     fn the_list_says_when_empty_reads_on_change_and_draws_what_is_seen() {
         let (mut ed, _, _) = room();
         let ctx = egui::Context::default();
+        // the window's title asks for the medium face, which the app installs at start
+        ddc_ui::theme::install_fonts(&ctx);
         let empty = crate::tr("measure.list_empty", &[]);
         assert!(list_texts(&ctx, &mut ed).contains(&empty));
         let id = egui::Id::new("rows");
@@ -927,7 +929,8 @@ mod tests {
         ];
         let at = |w| section_snap(&prims, w, 0.2).map(|s| (s.p.x, s.p.y, s.kind));
         // the closing edge of the outline, a corner of the hole, a corner of a wall layer
-        assert_eq!(at((0.05, 0.9)), Some((0.0, 0.9, SnapKind::Nearest)));
+        let (x, y, kind) = at((0.05, 0.9)).expect("the closing edge");
+        assert!(x.abs() < 1e-9 && (y - 0.9).abs() < 1e-9 && kind == SnapKind::Nearest, "{x} {y} {kind:?}");
         assert_eq!(at((0.55, 1.05)), Some((0.5, 1.0, SnapKind::Endpoint)));
         assert_eq!(at((6.1, 1.1)), Some((6.0, 1.0, SnapKind::Endpoint)));
     }

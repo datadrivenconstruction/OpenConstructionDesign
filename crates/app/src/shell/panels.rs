@@ -848,19 +848,27 @@ impl EditorApp {
         let hit = super::panel_fold::head_hit(ui, "props", super::dock_ui::PANEL_HEAD_H);
         let compact = self.chrome.dock.props_compact && !float;
         super::dock_ui::head(ui, |ui| {
+            let help_tip = format!("{}  ·  F1", c.t("help.panel_btn"));
             if !float {
-                ui.label(
-                    th.rich(Role::PanelHeader, &c.t("props.title")),
-                );
+                let title = th.rich(Role::PanelHeader, &c.t("props.title"));
+                // the narrow panel of a small screen has no room for "?" beside "ERP": the title opens the help
+                if compact {
+                    let r = ui.add(egui::Label::new(title).sense(egui::Sense::click()));
+                    let r = r.on_hover_cursor(egui::CursorIcon::Help).on_hover_text(&help_tip);
+                    if r.clicked() {
+                        ddc_ui::help_ctx::request(ui.ctx(), "panel.properties");
+                    }
+                } else {
+                    ui.label(title);
+                }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // a floating panel closes by its window's cross
                 if !float {
                     fold = super::panel_fold::chevron(ui, th, c, &fold_keys, "props", None);
                 }
-                // the narrow panel of a small screen has no room for it beside "ERP"; F1 stays
                 if !compact {
-                    ddc_ui::widgets::help_button(ui, "panel.properties", &format!("{}  ·  F1", c.t("help.panel_btn")));
+                    ddc_ui::widgets::help_button(ui, "panel.properties", &help_tip);
                 }
                 moved = dock_place::grip(ui, th, c, icons, spot);
                 let (label, tip) = (c.t("erp_panel.tab"), c.t("erp_panel.tab_tip"));
