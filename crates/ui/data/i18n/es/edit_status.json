@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "Muro {id}: corte: {e}",
  "edit_status.diag.cut_empty": "Muro {id}: el corte dejó un cuerpo vacío; se muestra sin el corte",
  "edit_status.diag.piece": "Muro {id}: capa {l}, pieza {k}: {e}",
- "edit_status.diag.filler": "Relleno de junta: {e}"
+ "edit_status.diag.filler": "Relleno de junta: {e}",
+ "edit_status.corner.pinned": "El muro #{id} está fijado: no se ha movido y la esquina queda abierta",
+ "edit_status.corner.join_off": "El muro #{id} no puede unirse aquí: no se ha movido y la esquina queda abierta",
+ "edit_status.corner.no_room": "El muro #{id} cortaría un elemento alojado o desaparecería: no se ha movido y la esquina queda abierta"
 }

@@ -837,7 +837,7 @@ impl Provider for Builtin {
             Role3::Plan(p) => {
                 let d = g.delta(to);
                 let c = crate::grips::compute(m, p, v2(p.pos.x + d.0, p.pos.y + d.1))?;
-                let mut out = lift(crate::grips::outline(&c), g.pos.z);
+                let mut out = lift(crate::grips::preview_of(m, &c), g.pos.z);
                 match &c {
                     crate::grips::Change::Comp(cid, s) => {
                         out.extend(crate::mep_follow::device_ghosts(m, *cid, s, z0)?)

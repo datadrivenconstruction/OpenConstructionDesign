@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "Wall {id}: cut: {e}",
  "edit_status.diag.cut_empty": "Wall {id}: the cut left an empty body, shown without the cut",
  "edit_status.diag.piece": "Wall {id}: layer {l}, piece {k}: {e}",
- "edit_status.diag.filler": "Joint filler: {e}"
+ "edit_status.diag.filler": "Joint filler: {e}",
+ "edit_status.corner.pinned": "Wall #{id} is pinned: it stayed and the corner is open",
+ "edit_status.corner.join_off": "Wall #{id} may not join here: it stayed and the corner is open",
+ "edit_status.corner.no_room": "Wall #{id} would cut a hosted element or vanish: it stayed and the corner is open"
 }

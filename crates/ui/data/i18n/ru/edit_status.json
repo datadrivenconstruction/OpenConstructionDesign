@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "стена {id}: вырез: {e}",
  "edit_status.diag.cut_empty": "стена {id}: вырез дал пустое тело, показана без выреза",
  "edit_status.diag.piece": "стена {id}: слой {l}, кусок {k}: {e}",
- "edit_status.diag.filler": "заполнитель узла: {e}"
+ "edit_status.diag.filler": "заполнитель узла: {e}",
+ "edit_status.corner.pinned": "Стена #{id} закреплена: она осталась на месте, угол разомкнут",
+ "edit_status.corner.join_off": "Стене #{id} запрещено соединение здесь: она осталась на месте, угол разомкнут",
+ "edit_status.corner.no_room": "Стена #{id} разрезала бы встроенный элемент или исчезла бы: она осталась на месте, угол разомкнут"
 }

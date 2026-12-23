@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "墙 {id}：切割：{e}",
  "edit_status.diag.cut_empty": "墙 {id}：切割后形体为空，已显示未切割的形体",
  "edit_status.diag.piece": "墙 {id}：层 {l}，片段 {k}：{e}",
- "edit_status.diag.filler": "接缝填充：{e}"
+ "edit_status.diag.filler": "接缝填充：{e}",
+ "edit_status.corner.pinned": "墙 #{id} 已固定：保持原位，转角已断开",
+ "edit_status.corner.join_off": "墙 #{id} 不允许在此连接：保持原位，转角已断开",
+ "edit_status.corner.no_room": "墙 #{id} 会切断其上的构件或消失：保持原位，转角已断开"
 }

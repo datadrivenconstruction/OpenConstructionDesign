@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "Parede {id}: corte: {e}",
  "edit_status.diag.cut_empty": "Parede {id}: o corte deixou um corpo vazio, mostrado sem o corte",
  "edit_status.diag.piece": "Parede {id}: camada {l}, peça {k}: {e}",
- "edit_status.diag.filler": "Preenchimento de junta: {e}"
+ "edit_status.diag.filler": "Preenchimento de junta: {e}",
+ "edit_status.corner.pinned": "A parede #{id} está fixada: ficou no lugar e o canto está aberto",
+ "edit_status.corner.join_off": "A parede #{id} não pode unir-se aqui: ficou no lugar e o canto está aberto",
+ "edit_status.corner.no_room": "A parede #{id} cortaria um elemento alojado ou desapareceria: ficou no lugar e o canto está aberto"
 }

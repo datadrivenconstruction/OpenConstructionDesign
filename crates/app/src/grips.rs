@@ -1261,6 +1261,39 @@ pub fn delete_vertex(m: &mut Model, kind: Kind, id: i64, i: usize) -> Result<(),
     }
 }
 
+/// New ends for a wall, its corners following; a corner left open says why.
+pub(crate) fn reshape_wall(m: &mut Model, id: i64, a: (f64, f64), b: (f64, f64)) -> Result<(), Error> {
+    use ddc_model::Stayed;
+    for (wall, why) in m.reshape_wall(id, a, b)? {
+        let key = match why {
+            Stayed::Pinned => "edit_status.corner.pinned",
+            Stayed::JoinOff => "edit_status.corner.join_off",
+            Stayed::NoRoom => "edit_status.corner.no_room",
+        };
+        let text = crate::tr(key, &[("id", wall.to_string().as_str())]);
+        WARNINGS.with(|c| c.borrow_mut().push(text));
+    }
+    Ok(())
+}
+
+/// Warnings of the edit just run on this thread, for the status line.
+pub(crate) fn take_warnings() -> Option<String> {
+    let w = WARNINGS.with(|c| std::mem::take(&mut *c.borrow_mut()));
+    (!w.is_empty()).then(|| w.join("; "))
+}
+
+/// The outline of a pending change and, for a wall end, the walls that follow it.
+pub(crate) fn preview_of(m: &Model, c: &Change) -> Vec<Vec<V2>> {
+    let mut out = outline(c);
+    if let Change::Wall(id, a, b) = c {
+        // a refusal shows on release; the pulled wall is drawn either way
+        if let Ok(axes) = m.reshape_preview(*id, p2(*a), p2(*b)) {
+            out.extend(axes.iter().skip(1).map(|&(_, a, b)| vec![v2(a.0, a.1), v2(b.0, b.1)]));
+        }
+    }
+    out
+}
+
 /// Writes the change as one model operation (wall constraints are solved inside it).
 pub fn write(m: &mut Model, c: &Change) -> Result<(), Error> {
     match c {
@@ -1268,7 +1301,7 @@ pub fn write(m: &mut Model, c: &Change) -> Result<(), Error> {
             if wall_axis(m, *id)? == (*b, *a) {
                 return m.flip_wall(*id);
             }
-            m.set_wall_axis(*id, p2(*a), p2(*b))
+            reshape_wall(m, *id, p2(*a), p2(*b))
         }
         Change::Slab(id, ring, holes) => {
             let o: Vec<(f64, f64)> = ring.iter().map(|&p| p2(p)).collect();
@@ -2256,7 +2289,7 @@ fn drag_to(ed: &mut crate::editor::Editor) -> bool {
         (to, ed.grip.axis, ed.grip.step) = (p, ax, h);
     }
     let (preview, error) = match compute(&ed.model, &g, to) {
-        Ok(c) => (outline(&c), None),
+        Ok(c) => (preview_of(&ed.model, &c), None),
         Err(e) => (vec![], Some(e.to_string())),
     };
     let d = dims_ed(ed, &g, to).unwrap_or_default();

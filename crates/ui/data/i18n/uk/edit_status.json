@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "Стіна {id}: виріз: {e}",
  "edit_status.diag.cut_empty": "Стіна {id}: виріз залишив порожнє тіло, показано без вирізу",
  "edit_status.diag.piece": "Стіна {id}: шар {l}, частина {k}: {e}",
- "edit_status.diag.filler": "Заповнювач стику: {e}"
+ "edit_status.diag.filler": "Заповнювач стику: {e}",
+ "edit_status.corner.pinned": "Стіну #{id} закріплено: вона лишилася на місці, кут розімкнений",
+ "edit_status.corner.join_off": "Стіні #{id} заборонено з'єднання тут: вона лишилася на місці, кут розімкнений",
+ "edit_status.corner.no_room": "Стіна #{id} розрізала б вбудований елемент або зникла б: вона лишилася на місці, кут розімкнений"
 }

@@ -38,5 +38,8 @@
  "edit_status.diag.cut": "الجدار {id}: قطع: {e}",
  "edit_status.diag.cut_empty": "الجدار {id}: أدى القطع إلى جسم فارغ، ويُعرض بدون القطع",
  "edit_status.diag.piece": "الجدار {id}: الطبقة {l}، الجزء {k}: {e}",
- "edit_status.diag.filler": "حشوة الوصلة: {e}"
+ "edit_status.diag.filler": "حشوة الوصلة: {e}",
+ "edit_status.corner.pinned": "الجدار #{id} مثبت: بقي في مكانه والزاوية مفتوحة",
+ "edit_status.corner.join_off": "لا يُسمح للجدار #{id} بالاتصال هنا: بقي في مكانه والزاوية مفتوحة",
+ "edit_status.corner.no_room": "سيقطع الجدار #{id} عنصرًا مستضافًا أو يختفي: بقي في مكانه والزاوية مفتوحة"
 }
