@@ -1,5 +1,6 @@
 [package]
 name = "ddc-gen"
+autotests = false
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -22,3 +23,11 @@ generator = []
 [dev-dependencies]
 # country norm packs for the per-country generation test (tests/world.rs)
 ddc-model = { path = "../model" }
+
+[lib]
+test = false
+doctest = false
+
+[[test]]
+name = "gen_b"
+path = "tests/gen_b/main.rs"

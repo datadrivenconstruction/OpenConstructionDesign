@@ -350,7 +350,9 @@ fn settle(runs: &Runs, out: &mut [GCircuit]) {
     }
     grow(runs, out);
     take_back(runs, out);
+    let at = web_time::Instant::now();
     hand_over(runs, out);
+    let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("PROBE settle circuits {} hand_over {:?}\n", out.len(), at.elapsed()));
 }
 
 /// A step up for every circuit its neighbours leave too thin, until none is left.
