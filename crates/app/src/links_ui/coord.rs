@@ -104,6 +104,7 @@ pub fn federation(host: &Model, levels: &[(String, f64)], reads: &mut Reads<'_>)
             .and_then(|mut st| st.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), r.get(2)?)))?.collect())
             .unwrap_or_default();
         let domains = super::load::domains(host).map_err(err)?;
+        let type_names = super::load::type_names(host).map_err(err)?;
         let copy = Model::from_bytes(&host.to_bytes().map_err(err)?).map_err(err)?;
         let (items, bodies) = super::clash::host_bodies(copy).map_err(err)?;
         for ((sel, level), body) in items.into_iter().zip(bodies) {
@@ -119,6 +120,7 @@ pub fn federation(host: &Model, levels: &[(String, f64)], reads: &mut Reads<'_>)
                 kind,
                 level: level_of(bottom(&body)),
                 system: String::new(),
+                name: super::load::shown_name(&type_names, table, id),
                 body,
             });
         }
@@ -165,6 +167,7 @@ pub fn federation(host: &Model, levels: &[(String, f64)], reads: &mut Reads<'_>)
                         kind: kind_name(e.kind, e.domain),
                         level: level_of(bottom(&body)),
                         system: String::new(),
+                        name: e.name.clone(),
                         body,
                     });
                 }
@@ -260,7 +263,7 @@ pub fn find(
         return Err(ddc_model::Error::Cancelled);
     }
     let of = |k: &(String, i64)| match fed.host_at.get(k).map(|&i| &fed.elems[i]) {
-        Some(e) => CoordRef { source: HOST.into(), id: e.id.clone(), kind: e.kind.clone(), level: e.level.clone(), system: String::new() },
+        Some(e) => CoordRef { source: HOST.into(), id: e.id.clone(), kind: e.kind.clone(), level: e.level.clone(), system: String::new(), name: e.name.clone() },
         None => CoordRef { source: HOST.into(), id: format!("{}#{}", k.0, k.1), kind: k.0.clone(), ..CoordRef::default() },
     };
     let ignored = |x: &str, y: &str| {

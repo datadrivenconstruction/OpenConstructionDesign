@@ -64,5 +64,6 @@
   "links.coord.who": "Akzeptiert von",
   "links.coord.why": "Begründung",
   "links.coord.accept": "Akzeptieren",
-  "links.coord.reopen": "Wieder öffnen"
+  "links.coord.reopen": "Wieder öffnen",
+  "links.coord.need_who": "Bitte angeben, wer akzeptiert und warum"
 }

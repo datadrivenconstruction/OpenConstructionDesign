@@ -64,5 +64,6 @@
   "links.coord.who": "Acceptat de",
   "links.coord.why": "Motiv",
   "links.coord.accept": "Acceptă",
-  "links.coord.reopen": "Redeschide"
+  "links.coord.reopen": "Redeschide",
+  "links.coord.need_who": "Introduceți cine acceptă și de ce"
 }

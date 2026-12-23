@@ -64,5 +64,6 @@
   "links.coord.who": "Accettato da",
   "links.coord.why": "Motivo",
   "links.coord.accept": "Accetta",
-  "links.coord.reopen": "Riapri"
+  "links.coord.reopen": "Riapri",
+  "links.coord.need_who": "Indicare chi accetta e perché"
 }

@@ -64,5 +64,6 @@
   "links.coord.who": "Elfogadta",
   "links.coord.why": "Indok",
   "links.coord.accept": "Elfogadás",
-  "links.coord.reopen": "Újranyitás"
+  "links.coord.reopen": "Újranyitás",
+  "links.coord.need_who": "Adja meg, ki fogadja el és miért"
 }

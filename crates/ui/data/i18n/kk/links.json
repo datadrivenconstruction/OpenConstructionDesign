@@ -64,5 +64,6 @@
   "links.coord.who": "Қабылдаған",
   "links.coord.why": "Себебі",
   "links.coord.accept": "Қабылдау",
-  "links.coord.reopen": "Қайта ашу"
+  "links.coord.reopen": "Қайта ашу",
+  "links.coord.need_who": "Кім және неге қабылдайтынын жазыңыз"
 }

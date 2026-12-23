@@ -16,6 +16,7 @@ fn boxed(source: &str, id: &str, kind: &str, lo: P3, hi: P3) -> CoordElem {
         id: id.into(),
         kind: kind.into(),
         level: "L1".into(),
+        name: String::new(),
         system: String::new(),
         body: Body { pos, tri },
     }
@@ -244,4 +245,10 @@ fn a_status_is_one_journal_step_and_undo_takes_it_back() {
     assert!(m.coord_clashes("t").unwrap().is_empty());
     m.undo().unwrap();
     assert!(m.coord_tests().unwrap().is_empty());
+}
+
+#[test]
+fn a_stored_side_without_a_name_is_still_read() {
+    let r: CoordRef = serde_json::from_str(r#"{"source":"host","id":"a","kind":"wall","level":"","system":""}"#).unwrap();
+    assert_eq!((r.id.as_str(), r.name.as_str()), ("a", ""));
 }

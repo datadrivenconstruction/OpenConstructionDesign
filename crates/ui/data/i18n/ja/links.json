@@ -64,5 +64,6 @@
   "links.coord.who": "承認者",
   "links.coord.why": "理由",
   "links.coord.accept": "承認",
-  "links.coord.reopen": "再オープン"
+  "links.coord.reopen": "再オープン",
+  "links.coord.need_who": "承認者と理由を入力してください"
 }

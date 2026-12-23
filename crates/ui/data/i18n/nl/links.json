@@ -64,5 +64,6 @@
   "links.coord.who": "Geaccepteerd door",
   "links.coord.why": "Reden",
   "links.coord.accept": "Accepteren",
-  "links.coord.reopen": "Heropenen"
+  "links.coord.reopen": "Heropenen",
+  "links.coord.need_who": "Vul in wie accepteert en waarom"
 }

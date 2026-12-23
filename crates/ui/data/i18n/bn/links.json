@@ -64,5 +64,6 @@
   "links.coord.who": "অনুমোদনকারী",
   "links.coord.why": "কারণ",
   "links.coord.accept": "অনুমোদন",
-  "links.coord.reopen": "আবার খুলুন"
+  "links.coord.reopen": "আবার খুলুন",
+  "links.coord.need_who": "কে অনুমোদন করছেন ও কেন, তা লিখুন"
 }

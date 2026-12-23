@@ -64,5 +64,6 @@
   "links.coord.who": "Přijal",
   "links.coord.why": "Důvod",
   "links.coord.accept": "Přijmout",
-  "links.coord.reopen": "Znovu otevřít"
+  "links.coord.reopen": "Znovu otevřít",
+  "links.coord.need_who": "Uveďte, kdo přijímá a proč"
 }

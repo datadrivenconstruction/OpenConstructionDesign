@@ -64,5 +64,6 @@
   "links.coord.who": "Godkänd av",
   "links.coord.why": "Motivering",
   "links.coord.accept": "Godkänn",
-  "links.coord.reopen": "Öppna igen"
+  "links.coord.reopen": "Öppna igen",
+  "links.coord.need_who": "Ange vem som godkänner och varför"
 }

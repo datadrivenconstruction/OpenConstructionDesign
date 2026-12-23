@@ -64,5 +64,6 @@
   "links.coord.who": "Kabul eden",
   "links.coord.why": "Gerekçe",
   "links.coord.accept": "Kabul et",
-  "links.coord.reopen": "Yeniden aç"
+  "links.coord.reopen": "Yeniden aç",
+  "links.coord.need_who": "Kimin neden kabul ettiğini yazın"
 }

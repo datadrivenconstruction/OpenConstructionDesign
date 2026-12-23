@@ -63,5 +63,6 @@
   "links.coord.who": "Accepted by",
   "links.coord.why": "Reason",
   "links.coord.accept": "Accept",
-  "links.coord.reopen": "Reopen"
+  "links.coord.reopen": "Reopen",
+  "links.coord.need_who": "Enter who accepts and why"
 }

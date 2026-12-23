@@ -64,5 +64,6 @@
   "links.coord.who": "Prihvatio",
   "links.coord.why": "Razlog",
   "links.coord.accept": "Prihvati",
-  "links.coord.reopen": "Ponovno otvori"
+  "links.coord.reopen": "Ponovno otvori",
+  "links.coord.need_who": "Upišite tko prihvaća i zašto"
 }

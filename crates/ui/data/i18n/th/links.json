@@ -64,5 +64,6 @@
   "links.coord.who": "ยอมรับโดย",
   "links.coord.why": "เหตุผล",
   "links.coord.accept": "ยอมรับ",
-  "links.coord.reopen": "เปิดใหม่"
+  "links.coord.reopen": "เปิดใหม่",
+  "links.coord.need_who": "ระบุผู้ยอมรับและเหตุผล"
 }

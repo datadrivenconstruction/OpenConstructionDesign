@@ -64,5 +64,6 @@
   "links.coord.who": "Người chấp nhận",
   "links.coord.why": "Lý do",
   "links.coord.accept": "Chấp nhận",
-  "links.coord.reopen": "Mở lại"
+  "links.coord.reopen": "Mở lại",
+  "links.coord.need_who": "Nhập người chấp nhận và lý do"
 }

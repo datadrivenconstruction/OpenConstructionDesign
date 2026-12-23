@@ -64,5 +64,6 @@
   "links.coord.who": "स्वीकार करने वाला",
   "links.coord.why": "कारण",
   "links.coord.accept": "स्वीकारें",
-  "links.coord.reopen": "फिर खोलें"
+  "links.coord.reopen": "फिर खोलें",
+  "links.coord.need_who": "लिखें कि कौन स्वीकार कर रहा है और क्यों"
 }

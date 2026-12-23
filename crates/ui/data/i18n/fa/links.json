@@ -64,5 +64,6 @@
   "links.coord.who": "پذیرفته توسط",
   "links.coord.why": "دلیل",
   "links.coord.accept": "پذیرش",
-  "links.coord.reopen": "بازگشایی"
+  "links.coord.reopen": "بازگشایی",
+  "links.coord.need_who": "بنویسید چه کسی می‌پذیرد و چرا"
 }

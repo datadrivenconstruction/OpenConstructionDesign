@@ -64,5 +64,6 @@
   "links.coord.who": "Qabul qilgan",
   "links.coord.why": "Sabab",
   "links.coord.accept": "Qabul qilish",
-  "links.coord.reopen": "Qayta ochish"
+  "links.coord.reopen": "Qayta ochish",
+  "links.coord.need_who": "Kim va nima uchun qabul qilayotganini kiriting"
 }
