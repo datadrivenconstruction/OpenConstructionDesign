@@ -10,7 +10,9 @@ use std::sync::Arc;
 use ddc_render::camera::OrbitCamera;
 use ddc_render::viewfile::{FileSource, ViewFile};
 use ddc_render::Scene;
-use ddc_view::{Budget, Cancel, Loader, Pager, PagingView, PartId, SceneSource, ViewSource, Want};
+use ddc_view::{
+    Aabb, Budget, Cancel, Loader, Pager, PagingView, PartId, SceneSource, ViewSource, Want,
+};
 use web_time::Instant;
 
 use super::viewcache::{self, Stamp};
@@ -38,10 +40,19 @@ pub struct Paged {
     wanted: usize,
     simplified: u64,
     stopped: bool,
+    /// Of the whole model, so that the camera is fitted before the parts are there.
+    all: Aabb,
+}
+
+/// Wants still queued are not read for a picture nobody shows.
+impl Drop for Paged {
+    fn drop(&mut self) {
+        self.pager.cancel();
+    }
 }
 
 impl Paged {
-    /// The view file at `path` with its overview loaded; `None` when it cannot be read.
+    /// The view file at `path` with its datums loaded, the rest on its way; `None` when it cannot be read.
     pub fn open(path: &Path, key: u64, stamp: Stamp) -> Option<(Self, Scene)> {
         let file = ViewFile::open(FileSource::open(path).ok()?, Some(key)).ok()?;
         let targets = viewcache::read_targets(&file.extra().ok()?)?;
