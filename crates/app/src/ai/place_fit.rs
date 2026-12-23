@@ -47,18 +47,8 @@ pub struct Wall {
 
 impl Wall {
     fn new(id: i64, level: i64, a: P, b: P, bulge: f64, thick: f64) -> Wall {
-        let arc = (bulge.abs() > 1e-9)
-            .then(|| ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default()).ok())
-            .flatten();
-        Wall {
-            id,
-            level,
-            a,
-            b,
-            bulge,
-            thick,
-            arc,
-        }
+        let arc = (bulge.abs() > 1e-9).then(|| ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default()).ok()).flatten();
+        Wall { id, level, a, b, bulge, thick, arc }
     }
     /// Axis length: the arc's along a curved wall.
     pub fn len(&self) -> f64 {
@@ -99,9 +89,7 @@ impl Wall {
     }
     /// Along the axis, signed offset to the left, distance to the axis.
     pub fn foot(&self, p: P) -> (f64, f64, f64) {
-        let Some(ax) = &self.arc else {
-            return super::advice::on_wall(p, self.a, self.b);
-        };
+        let Some(ax) = &self.arc else { return super::advice::on_wall(p, self.a, self.b) };
         let t = ax.param_of(v2(p.0, p.1)).clamp(0.0, ax.length());
         let (q, n) = (self.at(t), self.normal(t));
         let d = (p.0 - q.0, p.1 - q.1);
@@ -111,11 +99,7 @@ impl Wall {
     fn rects(&self) -> Vec<[P; 4]> {
         let h = self.thick.max(0.05) / 2.0;
         let l = self.len();
-        let k = if self.arc.is_some() {
-            ((l / 0.25).ceil() as usize).clamp(2, 400)
-        } else {
-            1
-        };
+        let k = if self.arc.is_some() { ((l / 0.25).ceil() as usize).clamp(2, 400) } else { 1 };
         (0..k)
             .map(|i| {
                 let (t0, t1) = (l * i as f64 / k as f64, l * (i + 1) as f64 / k as f64);
@@ -137,18 +121,9 @@ fn wall_rows(m: &Model, filter: &str, arg: i64) -> Vec<Wall> {
         "SELECT w.id, w.level, w.ax, w.ay, w.bx, w.by, COALESCE(w.bulge, 0), COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0) \
          FROM wall w WHERE {filter} ORDER BY w.id"
     );
-    let Ok(mut st) = m.sql().prepare(&q) else {
-        return vec![];
-    };
+    let Ok(mut st) = m.sql().prepare(&q) else { return vec![] };
     let rows = st.query_map([arg], |r| {
-        Ok(Wall::new(
-            r.get(0)?,
-            r.get(1)?,
-            (r.get(2)?, r.get(3)?),
-            (r.get(4)?, r.get(5)?),
-            r.get(6)?,
-            r.get(7)?,
-        ))
+        Ok(Wall::new(r.get(0)?, r.get(1)?, (r.get(2)?, r.get(3)?), (r.get(4)?, r.get(5)?), r.get(6)?, r.get(7)?))
     });
     let Ok(rows) = rows else { return vec![] };
     rows.filter_map(Result::ok).collect()
@@ -165,10 +140,7 @@ pub fn wall_by_id(m: &Model, id: i64) -> Option<Wall> {
 }
 
 fn nearest(ws: &[Wall], p: P) -> Option<(&Wall, f64, f64, f64)> {
-    ws.iter()
-        .map(|w| (w, w.foot(p)))
-        .min_by(|a, b| a.1 .2.total_cmp(&b.1 .2))
-        .map(|(w, f)| (w, f.0, f.1, f.2))
+    ws.iter().map(|w| (w, w.foot(p))).min_by(|a, b| a.1 .2.total_cmp(&b.1 .2)).map(|(w, f)| (w, f.0, f.1, f.2))
 }
 
 /// The nearest straight wall of a level within `reach` of a point, as (wall id, distance).
@@ -181,16 +153,11 @@ pub fn wall_near(m: &Model, level: i64, p: P, reach: f64) -> Option<i64> {
 pub fn wall_ref(v: &J) -> Result<Option<i64>, String> {
     match v {
         J::Null => Ok(None),
-        J::Number(n) => n
-            .as_i64()
-            .map(Some)
-            .ok_or_else(|| "a wall is wall:ID".to_string()),
+        J::Number(n) => n.as_i64().map(Some).ok_or_else(|| "a wall is wall:ID".to_string()),
         J::String(s) => {
             let t = s.trim();
             let id = t.strip_prefix("wall:").unwrap_or(t);
-            id.parse::<i64>()
-                .map(Some)
-                .map_err(|_| format!("{t} is no wall: give wall:ID"))
+            id.parse::<i64>().map(Some).map_err(|_| format!("{t} is no wall: give wall:ID"))
         }
         _ => Err("a wall is wall:ID".into()),
     }
@@ -211,15 +178,13 @@ fn r3(v: f64) -> f64 {
 }
 
 fn fam_size(known: &[Known], family: &str, ty: Option<&str>) -> Size {
-    size_of(known, family, ty)
-        .or_else(|_| size_of(known, family, None))
-        .unwrap_or(Size {
-            family: family.to_string(),
-            ty: String::new(),
-            w: 0.6,
-            d: 0.6,
-            hosting: Hosting::None,
-        })
+    size_of(known, family, ty).or_else(|_| size_of(known, family, None)).unwrap_or(Size {
+        family: family.to_string(),
+        ty: String::new(),
+        w: 0.6,
+        d: 0.6,
+        hosting: Hosting::None,
+    })
 }
 
 /// A family type's plan box in its own axes: front is local -y, back +y; not always centred on
@@ -246,24 +211,12 @@ pub fn foot_of(known: &[Known], family: &str, ty: &str, size: Option<&Size>) -> 
         let r = k.fam.resolve(vals, &[]).ok()?;
         let b = k.fam.build(&r, ddc_geom::component::Lod::Coarse).ok()?;
         let [lo, hi] = b.bbox;
-        let ok = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z]
-            .iter()
-            .all(|v| v.is_finite())
-            && hi.x - lo.x > 1e-6
-            && hi.y - lo.y > 1e-6;
-        ok.then_some(Foot {
-            lo: (lo.x, lo.y),
-            hi: (hi.x, hi.y),
-            z: (lo.z, hi.z),
-        })
+        let ok = [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z].iter().all(|v| v.is_finite()) && hi.x - lo.x > 1e-6 && hi.y - lo.y > 1e-6;
+        ok.then_some(Foot { lo: (lo.x, lo.y), hi: (hi.x, hi.y), z: (lo.z, hi.z) })
     });
     built.unwrap_or_else(|| {
         let (w, d) = size.map_or((0.3, 0.3), |s| (s.w, s.d));
-        Foot {
-            lo: (-w / 2.0, -d / 2.0),
-            hi: (w / 2.0, d / 2.0),
-            z: (0.0, w.max(d)),
-        }
+        Foot { lo: (-w / 2.0, -d / 2.0), hi: (w / 2.0, d / 2.0), z: (0.0, w.max(d)) }
     })
 }
 
@@ -272,16 +225,8 @@ pub fn foot_of(known: &[Known], family: &str, ty: &str, size: Option<&Size>) -> 
 /// Crossings of the straight grid lines.
 fn grid_crossings(m: &Model) -> Vec<P> {
     let lines: Vec<(P, P)> = {
-        let Ok(mut st) = m
-            .sql()
-            .prepare("SELECT ax, ay, bx, by FROM grid WHERE COALESCE(bulge, 0)=0")
-        else {
-            return vec![];
-        };
-        let Ok(rows) = st.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))))
-        else {
-            return vec![];
-        };
+        let Ok(mut st) = m.sql().prepare("SELECT ax, ay, bx, by FROM grid WHERE COALESCE(bulge, 0)=0") else { return vec![] };
+        let Ok(rows) = st.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?)))) else { return vec![] };
         rows.filter_map(Result::ok).collect()
     };
     let mut out = vec![];
@@ -310,10 +255,7 @@ fn centroid(ring: &[P]) -> P {
     }
     if a.abs() < 1e-12 {
         let n = ring.len().max(1) as f64;
-        return (
-            ring.iter().map(|p| p.0).sum::<f64>() / n,
-            ring.iter().map(|p| p.1).sum::<f64>() / n,
-        );
+        return (ring.iter().map(|p| p.0).sum::<f64>() / n, ring.iter().map(|p| p.1).sum::<f64>() / n);
     }
     (cx / (3.0 * a), cy / (3.0 * a))
 }
@@ -321,40 +263,20 @@ fn centroid(ring: &[P]) -> P {
 /// The centre of the room (or wall-closed area) of `level` that holds `at`.
 fn room_center(m: &Model, level: i64, at: P) -> Result<P, String> {
     let all = areas(m, level, &[])?;
-    let a = all.iter().find(|a| a.contains(at)).ok_or_else(|| {
-        format!(
-            "[{}, {}] is in no room of level {level}",
-            r3(at.0),
-            r3(at.1)
-        )
-    })?;
+    let a = all.iter().find(|a| a.contains(at)).ok_or_else(|| format!("[{}, {}] is in no room of level {level}", r3(at.0), r3(at.1)))?;
     let c = centroid(&a.outer);
     if a.contains(c) {
         Ok(c)
     } else {
-        Err(format!(
-            "{} has no centre inside it (its shape bends round it): give at",
-            a.label
-        ))
+        Err(format!("{} has no centre inside it (its shape bends round it): give at", a.label))
     }
 }
 
 /// `snap` of an item: the point it moves to, and the turn a wall snap gives it (back to the wall).
-pub fn snap(
-    m: &Model,
-    level: i64,
-    how: &str,
-    at: P,
-    size: &Size,
-    ft: &Foot,
-) -> Result<(P, Option<f64>), String> {
+pub fn snap(m: &Model, level: i64, how: &str, at: P, size: &Size, ft: &Foot) -> Result<(P, Option<f64>), String> {
     match how {
         "grid" => {
-            let best = grid_crossings(m).into_iter().min_by(|p, q| {
-                (p.0 - at.0)
-                    .hypot(p.1 - at.1)
-                    .total_cmp(&(q.0 - at.0).hypot(q.1 - at.1))
-            });
+            let best = grid_crossings(m).into_iter().min_by(|p, q| (p.0 - at.0).hypot(p.1 - at.1).total_cmp(&(q.0 - at.0).hypot(q.1 - at.1)));
             match best {
                 Some(p) if (p.0 - at.0).hypot(p.1 - at.1) <= SNAP_REACH => Ok((p, None)),
                 Some(p) => Err(format!("no grid crossing within {SNAP_REACH} m of [{}, {}]; the nearest is [{}, {}]", r3(at.0), r3(at.1), r3(p.0), r3(p.1))),
@@ -371,23 +293,12 @@ pub fn snap(
                 return Err(format!("snap wall: level {level} has no wall"));
             };
             if d > SNAP_REACH {
-                return Err(format!(
-                    "snap wall: no wall within {SNAP_REACH} m of [{}, {}]",
-                    r3(at.0),
-                    r3(at.1)
-                ));
+                return Err(format!("snap wall: no wall within {SNAP_REACH} m of [{}, {}]", r3(at.0), r3(at.1)));
             }
             let side = if left < 0.0 { -1.0 } else { 1.0 };
             let half = ft.w() / 2.0;
-            let t = if w.len() > ft.w() {
-                t.clamp(half, w.len() - half)
-            } else {
-                w.len() / 2.0
-            };
-            let n = {
-                let l = w.normal(t);
-                (l.0 * side, l.1 * side)
-            };
+            let t = if w.len() > ft.w() { t.clamp(half, w.len() - half) } else { w.len() / 2.0 };
+            let n = { let l = w.normal(t); (l.0 * side, l.1 * side) };
             let f = w.at(t);
             // the back (local +y) on the wall face
             let off = w.thick / 2.0 + ft.hi.1;
@@ -401,11 +312,7 @@ pub fn snap(
 
 fn comp_box(m: &Model, id: i64) -> Result<(P, P), String> {
     m.sql()
-        .query_row(
-            "SELECT x0, y0, x1, y1 FROM comp_qty WHERE comp=?1",
-            [id],
-            |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))),
-        )
+        .query_row("SELECT x0, y0, x1, y1 FROM comp_qty WHERE comp=?1", [id], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))))
         .map_err(|_| format!("no comp:{id}: give an element from the model (comp:ID)"))
 }
 
@@ -425,19 +332,14 @@ pub fn face(m: &Model, level: i64, v: &J, at: P) -> Result<f64, String> {
         J::String(s) => match s.trim() {
             "wall" => {
                 let ws = walls(m, level);
-                let (w, t, left, _) = nearest(&ws, at)
-                    .ok_or_else(|| format!("face wall: level {level} has no wall"))?;
+                let (w, t, left, _) = nearest(&ws, at).ok_or_else(|| format!("face wall: level {level} has no wall"))?;
                 let n = w.normal(t);
                 let side = if left < 0.0 { 1.0 } else { -1.0 };
                 return Ok(facing((n.0 * side, n.1 * side)));
             }
             "door" => doors(m, level)
                 .into_iter()
-                .min_by(|p, q| {
-                    (p.0 - at.0)
-                        .hypot(p.1 - at.1)
-                        .total_cmp(&(q.0 - at.0).hypot(q.1 - at.1))
-                })
+                .min_by(|p, q| (p.0 - at.0).hypot(p.1 - at.1).total_cmp(&(q.0 - at.0).hypot(q.1 - at.1)))
                 .ok_or_else(|| format!("face door: level {level} has no door"))?,
             "center" | "room_center" => room_center(m, level, at)?,
             t => match comp_id(t) {
@@ -452,11 +354,7 @@ pub fn face(m: &Model, level: i64, v: &J, at: P) -> Result<f64, String> {
     };
     let u = (target.0 - at.0, target.1 - at.1);
     if u.0.hypot(u.1) < 1e-6 {
-        return Err(format!(
-            "face: the item stands on its target [{}, {}]",
-            r3(at.0),
-            r3(at.1)
-        ));
+        return Err(format!("face: the item stands on its target [{}, {}]", r3(at.0), r3(at.1)));
     }
     Ok(facing(u))
 }
@@ -476,15 +374,7 @@ fn count_of(o: &J) -> Result<Option<usize>, String> {
 fn item_like(o: &J, family: &str, ty: &str, at: P, rot: f64) -> J {
     let mut v = o.clone();
     if let Some(m) = v.as_object_mut() {
-        for k in [
-            "around",
-            "along",
-            "count",
-            "spacing_m",
-            "snap",
-            "face",
-            "rotation_deg",
-        ] {
+        for k in ["around", "along", "count", "spacing_m", "snap", "face", "rotation_deg"] {
             m.remove(k);
         }
         m.insert("family".into(), json!(family));
@@ -493,12 +383,7 @@ fn item_like(o: &J, family: &str, ty: &str, at: P, rot: f64) -> J {
         }
         // the height given with at stays: sockets along a wall keep theirs
         let z = o["at"].get(2).and_then(J::as_f64);
-        m.insert(
-            "at".into(),
-            z.map_or(json!([r3(at.0), r3(at.1)]), |z| {
-                json!([r3(at.0), r3(at.1), z])
-            }),
-        );
+        m.insert("at".into(), z.map_or(json!([r3(at.0), r3(at.1)]), |z| json!([r3(at.0), r3(at.1), z])));
         m.insert("rotation_deg".into(), json!(deg(rot)));
     }
     v
@@ -513,11 +398,7 @@ fn around(m: &Model, known: &[Known], o: &J, id: i64) -> Result<Vec<J>, String> 
     let (lo, hi) = comp_box(m, id)?;
     let (lx, ly) = (hi.0 - lo.0, hi.1 - lo.1);
     let sw = ft.w();
-    let cap = |l: f64| {
-        ((l + 1e-9) / (sw + 0.1))
-            .floor()
-            .max(if l >= sw * 0.8 { 1.0 } else { 0.0 }) as usize
-    };
+    let cap = |l: f64| ((l + 1e-9) / (sw + 0.1)).floor().max(if l >= sw * 0.8 { 1.0 } else { 0.0 }) as usize;
     // the front (local -y, at lo.1) keeps the gap to the table's edge
     let off = SEAT_GAP - ft.lo.1;
     // side: start, direction along it, outward normal, length
@@ -556,18 +437,9 @@ fn around(m: &Model, known: &[Known], o: &J, id: i64) -> Result<Vec<J>, String> 
 
 /// Door spans along a wall, as (from, to) along its axis.
 fn door_spans(m: &Model, wall: i64) -> Vec<(f64, f64)> {
-    let Ok(mut st) = m
-        .sql()
-        .prepare("SELECT along, width FROM opening WHERE wall=?1 AND kind='door'")
-    else {
-        return vec![];
-    };
-    let Ok(rows) = st.query_map([wall], |r| Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?))) else {
-        return vec![];
-    };
-    rows.filter_map(Result::ok)
-        .map(|(a, w)| (a, a + w))
-        .collect()
+    let Ok(mut st) = m.sql().prepare("SELECT along, width FROM opening WHERE wall=?1 AND kind='door'") else { return vec![] };
+    let Ok(rows) = st.query_map([wall], |r| Ok((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?))) else { return vec![] };
+    rows.filter_map(Result::ok).map(|(a, w)| (a, a + w)).collect()
 }
 
 /// `count` items (or one each `spacing_m`) along a wall, on the side of `at` or the room side,
@@ -580,48 +452,22 @@ fn along(m: &Model, known: &[Known], o: &J, wall: i64) -> Result<Vec<J>, String>
     let l = w.len();
     let n = match (count_of(o)?, o["spacing_m"].as_f64()) {
         (Some(n), _) => n,
-        (None, Some(sp)) if sp.is_finite() && sp >= 0.1 => {
-            ((l / sp).floor() as usize).clamp(1, ROW_MAX)
-        }
+        (None, Some(sp)) if sp.is_finite() && sp >= 0.1 => ((l / sp).floor() as usize).clamp(1, ROW_MAX),
         _ => return Err("along needs count or spacing_m (at least 0.1 m)".into()),
     };
     let mid = w.at(l / 2.0);
     let nl = w.normal(l / 2.0);
-    let side = match o["at"]
-        .as_array()
-        .and_then(|a| Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?)))
-    {
-        Some(p) => {
-            if w.foot(p).1 < 0.0 {
-                -1.0
-            } else {
-                1.0
-            }
-        }
+    let side = match o["at"].as_array().and_then(|a| Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?))) {
+        Some(p) => if w.foot(p).1 < 0.0 { -1.0 } else { 1.0 },
         None => {
-            let probe = |sd: f64| {
-                (
-                    mid.0 + nl.0 * sd * (w.thick / 2.0 + 0.6),
-                    mid.1 + nl.1 * sd * (w.thick / 2.0 + 0.6),
-                )
-            };
+            let probe = |sd: f64| (mid.0 + nl.0 * sd * (w.thick / 2.0 + 0.6), mid.1 + nl.1 * sd * (w.thick / 2.0 + 0.6));
             let rooms = areas(m, w.level, &[]).unwrap_or_default();
-            if rooms.iter().any(|a| a.contains(probe(1.0))) {
-                1.0
-            } else if rooms.iter().any(|a| a.contains(probe(-1.0))) {
-                -1.0
-            } else {
-                1.0
-            }
+            if rooms.iter().any(|a| a.contains(probe(1.0))) { 1.0 } else if rooms.iter().any(|a| a.contains(probe(-1.0))) { -1.0 } else { 1.0 }
         }
     };
     let pad = ft.w() / 2.0 + 0.05;
     let blocked = door_spans(m, wall);
-    let free = |t: f64| {
-        t >= pad.min(l / 2.0) - 1e-9
-            && t <= (l - pad).max(l / 2.0) + 1e-9
-            && blocked.iter().all(|(a, b)| t + pad <= *a || t - pad >= *b)
-    };
+    let free = |t: f64| t >= pad.min(l / 2.0) - 1e-9 && t <= (l - pad).max(l / 2.0) + 1e-9 && blocked.iter().all(|(a, b)| t + pad <= *a || t - pad >= *b);
     let mut ts: Vec<f64> = vec![];
     for i in 0..n {
         let t0 = (i as f64 + 0.5) * l / n as f64;
@@ -652,23 +498,13 @@ fn along(m: &Model, known: &[Known], o: &J, wall: i64) -> Result<Vec<J>, String>
     }
     ts.sort_by(f64::total_cmp);
     let hosted = matches!(s.hosting, Hosting::Wall | Hosting::Face);
-    let off = if hosted {
-        w.thick / 2.0 + 0.05
-    } else {
-        w.thick / 2.0 + ft.hi.1
-    };
+    let off = if hosted { w.thick / 2.0 + 0.05 } else { w.thick / 2.0 + ft.hi.1 };
     Ok(ts
         .into_iter()
         .map(|t| {
             let (f, nt) = (w.at(t), w.normal(t));
             let n_out = (nt.0 * side, nt.1 * side);
-            let mut v = item_like(
-                o,
-                &s.family,
-                &s.ty,
-                (f.0 + n_out.0 * off, f.1 + n_out.1 * off),
-                facing(n_out),
-            );
+            let mut v = item_like(o, &s.family, &s.ty, (f.0 + n_out.0 * off, f.1 + n_out.1 * off), facing(n_out));
             // the row stands on the wall's level, whatever the call's level is
             v["level"] = json!(w.level);
             if hosted {
@@ -688,14 +524,10 @@ pub fn expand(m: &Model, known: &[Known], items: &[J]) -> Result<Vec<J>, String>
     for (i, o) in items.iter().enumerate() {
         let tag = |e: String| format!("item {i}: {e}");
         if let Some(t) = o["around"].as_str() {
-            let id = comp_id(t).ok_or_else(|| {
-                tag("around is comp:ID, the table or element to lay round".into())
-            })?;
+            let id = comp_id(t).ok_or_else(|| tag("around is comp:ID, the table or element to lay round".into()))?;
             out.extend(around(m, known, o, id).map_err(tag)?);
         } else if !o["along"].is_null() {
-            let w = wall_ref(&o["along"])
-                .map_err(tag)?
-                .ok_or_else(|| tag("along is wall:ID".into()))?;
+            let w = wall_ref(&o["along"]).map_err(tag)?.ok_or_else(|| tag("along is wall:ID".into()))?;
             out.extend(along(m, known, o, w).map_err(tag)?);
         } else {
             out.push(o.clone());
@@ -710,16 +542,11 @@ pub fn expand(m: &Model, known: &[Known], items: &[J]) -> Result<Vec<J>, String>
 pub fn rect(at: P, ft: &Foot, rot: f64) -> [P; 4] {
     let (c, s) = (rot.cos(), rot.sin());
     let (lo, hi) = (ft.lo, ft.hi);
-    [(lo.0, lo.1), (hi.0, lo.1), (hi.0, hi.1), (lo.0, hi.1)]
-        .map(|(x, y)| (at.0 + x * c - y * s, at.1 + x * s + y * c))
+    [(lo.0, lo.1), (hi.0, lo.1), (hi.0, hi.1), (lo.0, hi.1)].map(|(x, y)| (at.0 + x * c - y * s, at.1 + x * s + y * c))
 }
 
 fn proj(r: &[P; 4], ax: P) -> (f64, f64) {
-    r.iter()
-        .map(|p| p.0 * ax.0 + p.1 * ax.1)
-        .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| {
-            (lo.min(v), hi.max(v))
-        })
+    r.iter().map(|p| p.0 * ax.0 + p.1 * ax.1).fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), v| (lo.min(v), hi.max(v)))
 }
 
 /// Two convex quads overlap by more than a touch.
@@ -744,11 +571,7 @@ fn overlap(a: &[P; 4], b: &[P; 4]) -> bool {
 fn seg_dist(p: P, a: P, b: P) -> f64 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let l2 = dx * dx + dy * dy;
-    let t = if l2 < 1e-18 {
-        0.0
-    } else {
-        (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0)
-    };
+    let t = if l2 < 1e-18 { 0.0 } else { (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / l2).clamp(0.0, 1.0) };
     (p.0 - a.0 - dx * t).hypot(p.1 - a.1 - dy * t)
 }
 
@@ -783,84 +606,42 @@ pub struct Clear {
 
 impl Clear {
     pub fn of(m: &Model, level: i64, ceiling: bool) -> Clear {
-        let elev = m
-            .level_list()
-            .ok()
-            .and_then(|l| l.into_iter().find(|x| x.0 == level).map(|x| x.2))
-            .unwrap_or(0.0);
-        let wall_boxes: Vec<(String, [P; 4])> = walls(m, level)
-            .iter()
-            .flat_map(|w| {
-                w.rects()
-                    .into_iter()
-                    .map(move |r| (format!("wall:{}", w.id), r))
-            })
-            .collect();
+        let elev = m.level_list().ok().and_then(|l| l.into_iter().find(|x| x.0 == level).map(|x| x.2)).unwrap_or(0.0);
+        let wall_boxes: Vec<(String, [P; 4])> =
+            walls(m, level).iter().flat_map(|w| w.rects().into_iter().map(move |r| (format!("wall:{}", w.id), r))).collect();
         let mut boxes: Vec<(String, [P; 4])> = vec![];
         let q = "SELECT c.id, q.x0, q.y0, q.x1, q.y1, q.z0, q.z1 FROM comp c JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1";
         if let Ok(mut st) = m.sql().prepare(q) {
             let rows = st.query_map([level], |r| {
-                Ok((
-                    r.get::<_, i64>(0)?,
-                    r.get::<_, f64>(1)?,
-                    r.get::<_, f64>(2)?,
-                    r.get::<_, f64>(3)?,
-                    r.get::<_, f64>(4)?,
-                    r.get::<_, f64>(5)?,
-                    r.get::<_, f64>(6)?,
-                ))
+                Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?, r.get::<_, f64>(5)?, r.get::<_, f64>(6)?))
             });
             if let Ok(rows) = rows {
                 for (id, x0, y0, x1, y1, z0, z1) in rows.filter_map(Result::ok) {
-                    let keep = if ceiling {
-                        z1 > elev + 1.8
-                    } else {
-                        z0 < elev + 1.2
-                    };
+                    let keep = if ceiling { z1 > elev + 1.8 } else { z0 < elev + 1.2 };
                     if keep {
-                        boxes.push((
-                            format!("comp:{id}"),
-                            [(x0, y0), (x1, y0), (x1, y1), (x0, y1)],
-                        ));
+                        boxes.push((format!("comp:{id}"), [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]));
                     }
                 }
             }
         }
         let doors = if ceiling { vec![] } else { doors(m, level) };
-        Clear {
-            walls: wall_boxes,
-            boxes,
-            doors,
-            rooms: areas(m, level, &[]).unwrap_or_default(),
-        }
+        Clear { walls: wall_boxes, boxes, doors, rooms: areas(m, level, &[]).unwrap_or_default() }
     }
 
     /// What `r` overlaps first, if anything.
     pub fn hit(&self, r: &[P; 4]) -> Option<Hit> {
         if let Some(b) = self.boxes.iter().find(|b| overlap(&b.1, r)) {
-            return Some(Hit {
-                what: b.0.clone(),
-                soft: false,
-            });
+            return Some(Hit { what: b.0.clone(), soft: false });
         }
         if let Some(d) = self.doors.iter().find(|d| near_point(r, **d, DOOR_FREE)) {
-            return Some(Hit {
-                what: format!("the swing of the door at [{}, {}]", r3(d.0), r3(d.1)),
-                soft: true,
-            });
+            return Some(Hit { what: format!("the swing of the door at [{}, {}]", r3(d.0), r3(d.1)), soft: true });
         }
-        self.walls.iter().find(|b| overlap(&b.1, r)).map(|b| Hit {
-            what: b.0.clone(),
-            soft: true,
-        })
+        self.walls.iter().find(|b| overlap(&b.1, r)).map(|b| Hit { what: b.0.clone(), soft: true })
     }
 
     /// The wall whose body holds the point.
     pub fn in_wall(&self, p: P) -> Option<String> {
-        self.walls
-            .iter()
-            .find(|b| inside(&b.1, p))
-            .map(|b| b.0.clone())
+        self.walls.iter().find(|b| inside(&b.1, p)).map(|b| b.0.clone())
     }
 
     /// The nearest point within reach where an item of this size and turn is clear, in the same
@@ -874,8 +655,7 @@ impl Clear {
                 let a = i as f64 * 2.0 * std::f64::consts::PI / k as f64;
                 let p = (at.0 + rad * a.cos(), at.1 + rad * a.sin());
                 let r = rect(p, ft, rot);
-                if room.is_none_or(|ar| r.iter().all(|c| ar.contains(*c))) && self.hit(&r).is_none()
-                {
+                if room.is_none_or(|ar| r.iter().all(|c| ar.contains(*c))) && self.hit(&r).is_none() {
                     return Some((r3(p.0), r3(p.1)));
                 }
             }
@@ -898,21 +678,8 @@ pub fn span(along: f64, rot: f64, ft: &Foot) -> (f64, f64) {
 }
 
 pub fn opening_hit(m: &Model, wall: i64, (s0, s1): (f64, f64), z: f64) -> Option<String> {
-    let Ok(mut st) = m
-        .sql()
-        .prepare("SELECT id, along, width, sill, kind FROM opening WHERE wall=?1")
-    else {
-        return None;
-    };
-    let Ok(rows) = st.query_map([wall], |r| {
-        Ok((
-            r.get::<_, i64>(0)?,
-            r.get::<_, f64>(1)?,
-            r.get::<_, f64>(2)?,
-            r.get::<_, f64>(3)?,
-            r.get::<_, String>(4)?,
-        ))
-    }) else {
+    let Ok(mut st) = m.sql().prepare("SELECT id, along, width, sill, kind FROM opening WHERE wall=?1") else { return None };
+    let Ok(rows) = st.query_map([wall], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, String>(4)?))) else {
         return None;
     };
     let hit = rows.filter_map(Result::ok).find(|(_, a, wd, sill, kind)| {
@@ -933,79 +700,38 @@ pub struct WallSlot {
 impl WallSlot {
     pub fn of(m: &Model, wall: i64) -> Option<WallSlot> {
         let w = wall_by_id(m, wall)?;
-        let elev = m
-            .level_list()
-            .ok()
-            .and_then(|l| l.into_iter().find(|x| x.0 == w.level).map(|x| x.2))
-            .unwrap_or(0.0);
-        let base: f64 = m
-            .sql()
-            .query_row("SELECT base_offset FROM wall WHERE id=?1", [wall], |r| {
-                r.get(0)
-            })
-            .unwrap_or(0.0);
+        let elev = m.level_list().ok().and_then(|l| l.into_iter().find(|x| x.0 == w.level).map(|x| x.2)).unwrap_or(0.0);
+        let base: f64 = m.sql().query_row("SELECT base_offset FROM wall WHERE id=?1", [wall], |r| r.get(0)).unwrap_or(0.0);
         let q = "SELECT c.id, q.x0, q.y0, q.x1, q.y1, q.z0, q.z1 FROM comp c JOIN comp_qty q ON q.comp=c.id WHERE c.host_wall=?1";
         let mut items = vec![];
         if let Ok(mut st) = m.sql().prepare(q) {
             let rows = st.query_map([wall], |r| {
-                Ok((
-                    r.get::<_, i64>(0)?,
-                    r.get::<_, f64>(1)?,
-                    r.get::<_, f64>(2)?,
-                    r.get::<_, f64>(3)?,
-                    r.get::<_, f64>(4)?,
-                    r.get::<_, f64>(5)?,
-                    r.get::<_, f64>(6)?,
-                ))
+                Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?, r.get::<_, f64>(3)?, r.get::<_, f64>(4)?, r.get::<_, f64>(5)?, r.get::<_, f64>(6)?))
             });
             if let Ok(rows) = rows {
                 for (id, x0, y0, x1, y1, z0, z1) in rows.filter_map(Result::ok) {
-                    items.push((
-                        format!("comp:{id}"),
-                        [(x0, y0), (x1, y0), (x1, y1), (x0, y1)],
-                        z0,
-                        z1,
-                    ));
+                    items.push((format!("comp:{id}"), [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z0, z1));
                 }
             }
         }
-        Some(WallSlot {
-            wall: w,
-            bottom: elev + base,
-            items,
-        })
+        Some(WallSlot { wall: w, bottom: elev + base, items })
     }
 
     /// Plan box and world heights of an item at `along`, `off` left of the axis, turned `rot` from it.
     pub fn body(&self, along: f64, off: f64, rot: f64, z: f64, ft: &Foot) -> ([P; 4], f64, f64) {
-        let (p, n, u) = (
-            self.wall.at(along),
-            self.wall.normal(along),
-            self.wall.tangent(along),
-        );
+        let (p, n, u) = (self.wall.at(along), self.wall.normal(along), self.wall.tangent(along));
         let at = (p.0 + n.0 * off, p.1 + n.1 * off);
         let z0 = self.bottom + z;
         (rect(at, ft, u.1.atan2(u.0) + rot), z0 + ft.z.0, z0 + ft.z.1)
     }
 
     pub fn hit(&self, r: &[P; 4], z0: f64, z1: f64) -> Option<String> {
-        self.items
-            .iter()
-            .find(|o| z0 < o.3 - TOUCH && o.2 < z1 - TOUCH && overlap(&o.1, r))
-            .map(|o| o.0.clone())
+        self.items.iter().find(|o| z0 < o.3 - TOUCH && o.2 < z1 - TOUCH && overlap(&o.1, r)).map(|o| o.0.clone())
     }
 
     /// The nearest point along the wall, on the same face, where the item is clear of the wall's
     /// items and openings, as a plan point to give as `at`.
-    pub fn free_at(
-        &self,
-        m: &Model,
-        along: f64,
-        off: f64,
-        rot: f64,
-        z: f64,
-        ft: &Foot,
-    ) -> Option<P> {
+    pub fn free_at(&self, m: &Model, along: f64, off: f64, rot: f64, z: f64, ft: &Foot) -> Option<P> {
         let l = self.wall.len();
         let half = ft.w() / 2.0;
         let mut d = 0.05;
@@ -1015,9 +741,7 @@ impl WallSlot {
                     continue;
                 }
                 let (r, z0, z1) = self.body(t, off, rot, z, ft);
-                if self.hit(&r, z0, z1).is_none()
-                    && opening_hit(m, self.wall.id, span(t, rot, ft), z).is_none()
-                {
+                if self.hit(&r, z0, z1).is_none() && opening_hit(m, self.wall.id, span(t, rot, ft), z).is_none() {
                     let (p, n) = (self.wall.at(t), self.wall.normal(t));
                     let o = off + off.signum() * 0.05;
                     return Some((r3(p.0 + n.0 * o), r3(p.1 + n.1 * o)));

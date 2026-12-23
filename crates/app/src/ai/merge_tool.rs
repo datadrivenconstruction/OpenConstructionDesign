@@ -33,9 +33,7 @@ fn element_arg(r: &str) -> Option<(String, i64)> {
 }
 
 pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let p = a["path"]
-        .as_str()
-        .ok_or("path must name a .ddc project file")?;
+    let p = a["path"].as_str().ok_or("path must name a .ddc project file")?;
     if !p.to_ascii_lowercase().ends_with(".ddc") {
         return Err("path must name a .ddc project file".into());
     }
@@ -45,32 +43,19 @@ pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         v => Some(pick_arg(v, "pick")?),
     };
     let line = c.ed.model.merge_lineage().map_err(|e| e.to_string())?;
-    let prepared =
-        prepare_merge(&line, &path, &crate::collab::work_dir("ai-merge")).map_err(|e| match e {
-            MergeError::NoCommonBase => {
-                "another project: no shared history and no element key (GlobalId) in common"
-                    .to_string()
-            }
-            e => e.to_string(),
-        })?;
-    let plan =
-        c.ed.model
-            .merge_preview(&prepared)
-            .map_err(|e| e.to_string())?;
+    let prepared = prepare_merge(&line, &path, &crate::collab::work_dir("ai-merge")).map_err(|e| match e {
+        MergeError::NoCommonBase => {
+            "another project: no shared history and no element key (GlobalId) in common".to_string()
+        }
+        e => e.to_string(),
+    })?;
+    let plan = c.ed.model.merge_preview(&prepared).map_err(|e| e.to_string())?;
     let mut each = HashMap::new();
     for x in a["picks"].as_array().into_iter().flatten() {
         let r = x["element"].as_str().unwrap_or_default();
-        let k = element_arg(r)
-            .ok_or_else(|| format!("{}: give an element as table:ID", fmt::text(r)))?;
-        if !plan
-            .conflicts
-            .iter()
-            .any(|cf| cf.table == k.0 && cf.id == k.1)
-        {
-            return Err(CmdError::wire(
-                ErrorCode::NotFound,
-                format!("{r} is not a conflict of this merge"),
-            ));
+        let k = element_arg(r).ok_or_else(|| format!("{}: give an element as table:ID", fmt::text(r)))?;
+        if !plan.conflicts.iter().any(|cf| cf.table == k.0 && cf.id == k.1) {
+            return Err(CmdError::wire(ErrorCode::NotFound, format!("{r} is not a conflict of this merge")));
         }
         each.insert(k, pick_arg(&x["pick"], "each pick")?);
     }
@@ -96,13 +81,7 @@ pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             json!({"element": format!("{}:{}", cf.table, cf.id), "case": cf.case.key(), "fields": fields, "pick": pick})
         })
         .collect();
-    c.audit_as(
-        cx.actor,
-        "tool_write",
-        Some(format!("merge {}", fmt::text(p))),
-        None,
-        "ok",
-    );
+    c.audit_as(cx.actor, "tool_write", Some(format!("merge {}", fmt::text(p))), None, "ok");
     let mut o = Out::new(c.max_chars);
     o.put("added", &json!(plan.added));
     o.put("changed", &json!(plan.changed));
@@ -120,19 +99,9 @@ pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         o.put("status", &json!("no_effect"));
         return Ok(o.finish().into());
     }
-    c.send(FromWorker::Merge(crate::collab::MergeOffer {
-        model: None,
-        path,
-        all,
-        each,
-    }));
+    c.send(FromWorker::Merge(crate::collab::MergeOffer { model: None, path, all, each }));
     o.put("status", &json!("awaiting_confirmation"));
-    o.put(
-        "next",
-        &json!(
-            "The merge window shows it with these picks; the person applies it as one undo step."
-        ),
-    );
+    o.put("next", &json!("The merge window shows it with these picks; the person applies it as one undo step."));
     Ok(o.finish().into())
 }
 
@@ -148,11 +117,7 @@ pub fn source_reimport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         let known: Vec<&str> = all.iter().map(|i| i.source.as_str()).collect();
         return Err(CmdError::wire(
             ErrorCode::NotFound,
-            if known.is_empty() {
-                "no imported source in this project".to_string()
-            } else {
-                format!("no such source; the sources are {}", known.join(", "))
-            },
+            if known.is_empty() { "no imported source in this project".to_string() } else { format!("no such source; the sources are {}", known.join(", ")) },
         ));
     };
     let path = match a["path"].as_str() {
@@ -160,19 +125,14 @@ pub fn source_reimport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         None => std::path::PathBuf::from(&info.path),
     };
     if !crate::source_watch::is_ifc(&path) && !has_reader(&path) {
-        let ext = path
-            .extension()
-            .map_or_else(String::new, |e| e.to_string_lossy().to_ascii_lowercase());
+        let ext = path.extension().map_or_else(String::new, |e| e.to_string_lossy().to_ascii_lowercase());
         return Err(format!(
             "no installed reader module reads .{}; IFC needs none. Install the module under Import, then ask again",
             fmt::text(&ext)
         ));
     }
     if !path.is_file() {
-        return Err(CmdError::wire(
-            ErrorCode::NotFound,
-            format!("{} does not exist", fmt::text(&path.to_string_lossy())),
-        ));
+        return Err(CmdError::wire(ErrorCode::NotFound, format!("{} does not exist", fmt::text(&path.to_string_lossy()))));
     }
     let flag = |k: &str| a[k].as_bool().unwrap_or(false);
     let offer = crate::source_watch::ReimportOffer {
@@ -181,13 +141,7 @@ pub fn source_reimport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         delete_removed: flag("delete_removed"),
         allow_mass_change: flag("allow_mass_change"),
     };
-    c.audit_as(
-        cx.actor,
-        "tool_write",
-        Some(format!("reimport {}", fmt::text(&info.source))),
-        None,
-        "ok",
-    );
+    c.audit_as(cx.actor, "tool_write", Some(format!("reimport {}", fmt::text(&info.source))), None, "ok");
     c.send(FromWorker::Reimport(offer));
     let mut o = Out::new(c.max_chars);
     o.put("source", &json!(fmt::text(&info.source)));

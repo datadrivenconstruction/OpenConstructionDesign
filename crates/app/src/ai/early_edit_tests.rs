@@ -23,11 +23,7 @@ fn ask() -> J {
 /// the mark, so its edit recomputes the whole model directly.
 fn edited(path: &str, lv: i64, walls: &[i64], large: bool) -> Editor {
     if !large {
-        Model::open(path)
-            .unwrap()
-            .sql()
-            .execute_batch("PRAGMA user_version=0")
-            .unwrap();
+        Model::open(path).unwrap().sql().execute_batch("PRAGMA user_version=0").unwrap();
     }
     let mut ed = Editor::new_in_memory().unwrap();
     ed.swap_model(Model::open(path).unwrap(), Some(lv)).unwrap();
@@ -38,12 +34,7 @@ fn edited(path: &str, lv: i64, walls: &[i64], large: bool) -> Editor {
             ed.index_step();
         }
     }
-    assert!(crate::shell::panels::edit_walls(
-        &mut ed,
-        &walls[..4],
-        None,
-        Some(2.8)
-    ));
+    assert!(crate::shell::panels::edit_walls(&mut ed, &walls[..4], None, Some(2.8)));
     ed
 }
 
@@ -69,24 +60,18 @@ fn session(ed: &mut Editor, p: Arc<ScriptedProvider>) -> UiSession {
 
 fn by_chat(ed: &mut Editor) -> String {
     let p = ScriptedProvider::new(vec![
-        vec![Script::Tool {
-            name: "quantities".into(),
-            args: ask(),
-        }],
+        vec![Script::Tool { name: "quantities".into(), args: ask() }],
         vec![Script::Text("done".into())],
     ]);
     let mut s = session(ed, p.clone());
     let view = crate::ai::headless::plain_view(ed);
-    s.send_turn(ed, "how much wall".into(), view, ddc_ai::Mode::Propose)
-        .unwrap();
+    s.send_turn(ed, "how much wall".into(), view, ddc_ai::Mode::Propose).unwrap();
     assert!(s.wait_idle(ed, WAIT));
     s.end();
     let all = p.requests();
     let parts = all.iter().flat_map(|r| &r.messages).flat_map(|m| &m.parts);
     let got = parts.filter_map(|p| match p {
-        Part::ToolResult {
-            content, is_error, ..
-        } => {
+        Part::ToolResult { content, is_error, .. } => {
             assert!(!is_error, "{content}");
             Some(content.clone())
         }
@@ -98,11 +83,7 @@ fn by_chat(ed: &mut Editor) -> String {
 fn by_agent(ed: &mut Editor) -> String {
     let mut s = session(ed, ScriptedProvider::new(vec![]));
     let (tx, rx) = std::sync::mpsc::channel();
-    s.mcp_call(
-        ed,
-        ddc_ai::mcp::McpCall::new("agent", "quantities", ask(), tx),
-        None,
-    );
+    s.mcp_call(ed, ddc_ai::mcp::McpCall::new("agent", "quantities", ask(), tx), None);
     assert!(s.wait_idle(ed, WAIT));
     s.end();
     let o = rx.try_recv().expect("the agent got its answer");
@@ -125,10 +106,7 @@ fn a_question_after_an_early_edit_is_answered_from_the_edited_model() {
         std::fs::copy(file("a.ddc"), file(n)).unwrap();
     }
     type Ask = fn(&mut Editor) -> String;
-    for (who, ask, early, direct) in [
-        ("chat", by_chat as Ask, "a.ddc", "b.ddc"),
-        ("agent", by_agent as Ask, "c.ddc", "d.ddc"),
-    ] {
+    for (who, ask, early, direct) in [("chat", by_chat as Ask, "a.ddc", "b.ddc"), ("agent", by_agent as Ask, "c.ddc", "d.ddc")] {
         let got = ask(&mut edited(&file(early), lv, &walls, true));
         let want = ask(&mut edited(&file(direct), lv, &walls, false));
         assert!(want.contains("volume"), "{want}");

@@ -6,8 +6,8 @@
 use super::sets::{Key, Marks};
 use crate::editor::bodies::BodyKind;
 use crate::editor::{Editor, Sel};
-use crate::query::{self, Row};
 use crate::scene_ids::{EXT_FREEFORM, EXT_SOLID};
+use crate::query::{self, Row};
 use ddc_geom::arc::ArcAxis;
 use ddc_geom::{v2, Tol};
 use ddc_model::true_north::{side_of, survey_dir};
@@ -67,35 +67,22 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
 /// table): what filters and queries search. Model totals stay with `rows`.
 pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
     let key = cache_key(ed);
-    if let Some(r) = LISTED.with(|c| {
-        c.borrow()
-            .as_ref()
-            .filter(|x| x.0 == key)
-            .map(|x| x.1.clone())
-    }) {
+    if let Some(r) = LISTED.with(|c| c.borrow().as_ref().filter(|x| x.0 == key).map(|x| x.1.clone())) {
         return r;
     }
     let _s = ddc_model::perf::span("ai.rows.listed");
     let mut more = vec![];
     for (table, sql) in MORE_SQL {
-        let Some(f) = crate::elem::by_table(table) else {
-            continue;
-        };
+        let Some(f) = crate::elem::by_table(table) else { continue };
         let kind = ddc_model::quantity_kind(table);
-        more.extend(
-            sql_rows(&ed.model, sql, |r| {
-                let id: i64 = r.get("id")?;
-                let Some(sel) = f.sel(id) else {
-                    return Ok(None);
-                };
-                let level = r.get::<_, Option<i64>>("level")?.unwrap_or(0);
-                let mut x = row(sel, f.table, level, r.get("ty")?, r.get("name")?, vec![]);
-                x.mark = r.get::<_, Option<String>>("mark")?.unwrap_or_default();
-                Ok(Some(x))
-            })
-            .into_iter()
-            .flatten(),
-        );
+        more.extend(sql_rows(&ed.model, sql, |r| {
+            let id: i64 = r.get("id")?;
+            let Some(sel) = f.sel(id) else { return Ok(None) };
+            let level = r.get::<_, Option<i64>>("level")?.unwrap_or(0);
+            let mut x = row(sel, f.table, level, r.get("ty")?, r.get("name")?, vec![]);
+            x.mark = r.get::<_, Option<String>>("mark")?.unwrap_or_default();
+            Ok(Some(x))
+        }).into_iter().flatten());
         let sums = format!(
             "SELECT ref, sum(volume), sum(area), sum(length) FROM struct_qty WHERE kind='{kind}' GROUP BY ref"
         );
@@ -125,21 +112,14 @@ pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
 pub fn asks_exterior(filter: Option<&str>) -> bool {
     filter.is_some_and(|t| {
         let t = t.to_lowercase();
-        t.contains(IS_EXTERNAL)
-            || t.contains(INTERIOR)
-            || t.contains(FACADE)
-            || t.contains(ORIENTATION)
-            || asks_room(&t)
+        t.contains(IS_EXTERNAL) || t.contains(INTERIOR) || t.contains(FACADE) || t.contains(ORIENTATION) || asks_room(&t)
     })
 }
 
 /// `room` as a key (`room=204`), not as the category word.
 fn asks_room(t: &str) -> bool {
     t.match_indices(ROOM).any(|(i, _)| {
-        let before_ok = t[..i]
-            .chars()
-            .next_back()
-            .map_or(true, |c| !c.is_alphanumeric() && c != '_');
+        let before_ok = t[..i].chars().next_back().map_or(true, |c| !c.is_alphanumeric() && c != '_');
         let after = t[i + ROOM.len()..].trim_start();
         before_ok && after.starts_with(['=', '!', '~', ':', '<', '>'])
     })
@@ -147,18 +127,10 @@ fn asks_room(t: &str) -> bool {
 
 fn with_exterior(ed: &Editor, listed: bool) -> Rc<Vec<Row>> {
     let key = cache_key(ed);
-    if let Some(r) = WITH_EXT.with(|c| {
-        c.borrow()
-            .as_ref()
-            .filter(|x| x.0 == key && x.1 == listed)
-            .map(|x| x.2.clone())
-    }) {
+    if let Some(r) = WITH_EXT.with(|c| c.borrow().as_ref().filter(|x| x.0 == key && x.1 == listed).map(|x| x.2.clone())) {
         return r;
     }
-    let mut out: Vec<Row> = (if listed { self::listed(ed) } else { rows(ed) })
-        .iter()
-        .cloned()
-        .collect();
+    let mut out: Vec<Row> = (if listed { self::listed(ed) } else { rows(ed) }).iter().cloned().collect();
     exterior(&ed.model, &mut out);
     place(ed, &mut out);
     let r = Rc::new(out);
@@ -168,20 +140,12 @@ fn with_exterior(ed: &Editor, listed: bool) -> Rc<Vec<Row>> {
 
 /// [`rows`], with the exterior flags when `filter` reads them.
 pub fn rows_for(ed: &Editor, filter: Option<&str>) -> Rc<Vec<Row>> {
-    if asks_exterior(filter) {
-        with_exterior(ed, false)
-    } else {
-        rows(ed)
-    }
+    if asks_exterior(filter) { with_exterior(ed, false) } else { rows(ed) }
 }
 
 /// [`listed`], with the exterior flags when `filter` reads them.
 pub fn listed_for(ed: &Editor, filter: Option<&str>) -> Rc<Vec<Row>> {
-    if asks_exterior(filter) {
-        with_exterior(ed, true)
-    } else {
-        listed(ed)
-    }
+    if asks_exterior(filter) { with_exterior(ed, true) } else { listed(ed) }
 }
 
 pub fn key_of(r: &Row) -> Key {
@@ -250,10 +214,7 @@ pub fn key_of_sel(s: Sel, door: impl Fn(i64) -> &'static str) -> Option<Key> {
         },
         Sel::Mass(id) => Key { cat: "mass", id },
         Sel::Ext(EXT_SOLID, id) => Key { cat: "solid", id },
-        Sel::Ext(EXT_FREEFORM, id) => Key {
-            cat: "freeform",
-            id,
-        },
+        Sel::Ext(EXT_FREEFORM, id) => Key { cat: "freeform", id },
         Sel::Ext(..) | Sel::Anno(_) => return None,
     })
 }
@@ -301,8 +262,7 @@ fn nums(pairs: [(&'static str, Option<f64>); 2]) -> Vec<(&'static str, f64)> {
 
 /// Mass in kg of a member (volume times the density of its material); none without a density.
 fn weight(kg: Option<f64>) -> Option<(&'static str, f64)> {
-    kg.filter(|k| k.is_finite() && *k > 0.0)
-        .map(|k| ("weight", k))
+    kg.filter(|k| k.is_finite() && *k > 0.0).map(|k| ("weight", k))
 }
 
 fn extend(m: &Model, out: &mut Vec<Row>) {
@@ -469,44 +429,18 @@ fn extend(m: &Model, out: &mut Vec<Row>) {
          LEFT JOIN solid_qty q ON q.solid=e.id WHERE e.void=0 ORDER BY e.id",
         |r| {
             let n = nums([("volume", r.get(4)?), ("area", r.get(5)?)]);
-            Ok(row(
-                Sel::Ext(EXT_SOLID, r.get(0)?),
-                "solid",
-                r.get(1)?,
-                r.get(2)?,
-                r.get(3)?,
-                n,
-            ))
+            Ok(row(Sel::Ext(EXT_SOLID, r.get(0)?), "solid", r.get(1)?, r.get(2)?, r.get(3)?, n))
         },
     ));
     out.extend(sql_rows(
         m,
         "SELECT id, level, name FROM mass WHERE void=0 ORDER BY id",
-        |r| {
-            Ok(row(
-                Sel::Mass(r.get(0)?),
-                "mass",
-                r.get(1)?,
-                String::new(),
-                r.get(2)?,
-                vec![],
-            ))
-        },
+        |r| Ok(row(Sel::Mass(r.get(0)?), "mass", r.get(1)?, String::new(), r.get(2)?, vec![])),
     ));
     for (id, s) in m.freeforms(None).unwrap_or_default() {
         let q = m.freeform_quantities(id).ok();
-        let n = nums([
-            ("volume", q.as_ref().map(|q| q.volume)),
-            ("area", q.as_ref().map(|q| q.area)),
-        ]);
-        out.push(row(
-            Sel::Ext(EXT_FREEFORM, id),
-            "freeform",
-            s.level,
-            s.material,
-            s.name,
-            n,
-        ));
+        let n = nums([("volume", q.as_ref().map(|q| q.volume)), ("area", q.as_ref().map(|q| q.area))]);
+        out.push(row(Sel::Ext(EXT_FREEFORM, id), "freeform", s.level, s.material, s.name, n));
     }
     out.extend(sql_rows(
         m,
@@ -573,90 +507,34 @@ pub const MORE_TABLES: [&str; 16] = [
 
 /// Kinds that are not parts of the building itself: a filter that only excludes
 /// (`type!=X`) does not change them.
-pub const NOT_BUILDING: [&str; 8] = [
-    "zone",
-    "grid",
-    "ref_plane",
-    "rebar_set",
-    "analytical_adj",
-    "toposolid",
-    "anno",
-    "room_sep",
-];
+pub const NOT_BUILDING: [&str; 8] =
+    ["zone", "grid", "ref_plane", "rebar_set", "analytical_adj", "toposolid", "anno", "room_sep"];
 
 /// A row per element of `MORE_TABLES`: id, level, ty, name, mark. What spans levels or follows a
 /// host has no level, so no level filter takes it, `level!=` neither.
 const MORE_SQL: [(&str, &str); 16] = [
-    (
-        "shaft",
-        "SELECT id, level, '' ty, '' name, NULL mark FROM shaft ORDER BY id",
-    ),
-    (
-        "zone",
-        "SELECT id, NULL level, '' ty, name, NULL mark FROM zone ORDER BY id",
-    ),
-    (
-        "grid",
-        "SELECT id, NULL level, '' ty, name, NULL mark FROM grid ORDER BY id",
-    ),
-    (
-        "ref_plane",
-        "SELECT id, NULL level, '' ty, name, NULL mark FROM ref_plane ORDER BY id",
-    ),
-    (
-        "iso_footing",
-        "SELECT id, level, material ty, '' name, NULL mark FROM iso_footing ORDER BY id",
-    ),
-    (
-        "strip_footing",
-        "SELECT id, level, material ty, '' name, NULL mark FROM strip_footing ORDER BY id",
-    ),
-    (
-        "raft",
-        "SELECT id, level, material ty, '' name, NULL mark FROM raft ORDER BY id",
-    ),
-    (
-        "brace",
-        "SELECT e.id, e.level, t.name ty, '' name, NULL mark FROM brace e
-        JOIN member_type t ON t.id=e.mtype ORDER BY e.id",
-    ),
-    (
-        "truss",
-        "SELECT e.id, e.level, t.name ty, '' name, NULL mark FROM truss e
-        JOIN member_type t ON t.id=e.chord_type ORDER BY e.id",
-    ),
-    (
-        "beam_system",
-        "SELECT e.id, e.level, t.name ty, '' name, NULL mark FROM beam_system e
-        JOIN member_type t ON t.id=e.mtype ORDER BY e.id",
-    ),
-    (
-        "ramp",
-        "SELECT id, level, material ty, '' name, NULL mark FROM ramp ORDER BY id",
-    ),
-    (
-        "rebar_set",
-        "SELECT e.id, NULL level, t.name ty, e.host_kind || ' ' || e.host name, e.mark
-        FROM rebar_set e JOIN rebar_type t ON t.id=e.rtype ORDER BY e.id",
-    ),
-    (
-        "analytical_adj",
-        "SELECT id, NULL level, kind ty, kind || ' ' || ref name, NULL mark
-        FROM analytical_adj ORDER BY id",
-    ),
-    (
-        "toposolid",
-        "SELECT id, NULL level, material ty, name, NULL mark FROM toposolid ORDER BY id",
-    ),
-    (
-        "anno",
-        "SELECT id, CASE view_kind WHEN 'plan' THEN view_id END level, kind ty, '' name, NULL mark
-        FROM anno ORDER BY id",
-    ),
-    (
-        "room_sep",
-        "SELECT id, level, '' ty, '' name, NULL mark FROM room_sep ORDER BY id",
-    ),
+    ("shaft", "SELECT id, level, '' ty, '' name, NULL mark FROM shaft ORDER BY id"),
+    ("zone", "SELECT id, NULL level, '' ty, name, NULL mark FROM zone ORDER BY id"),
+    ("grid", "SELECT id, NULL level, '' ty, name, NULL mark FROM grid ORDER BY id"),
+    ("ref_plane", "SELECT id, NULL level, '' ty, name, NULL mark FROM ref_plane ORDER BY id"),
+    ("iso_footing", "SELECT id, level, material ty, '' name, NULL mark FROM iso_footing ORDER BY id"),
+    ("strip_footing", "SELECT id, level, material ty, '' name, NULL mark FROM strip_footing ORDER BY id"),
+    ("raft", "SELECT id, level, material ty, '' name, NULL mark FROM raft ORDER BY id"),
+    ("brace", "SELECT e.id, e.level, t.name ty, '' name, NULL mark FROM brace e
+        JOIN member_type t ON t.id=e.mtype ORDER BY e.id"),
+    ("truss", "SELECT e.id, e.level, t.name ty, '' name, NULL mark FROM truss e
+        JOIN member_type t ON t.id=e.chord_type ORDER BY e.id"),
+    ("beam_system", "SELECT e.id, e.level, t.name ty, '' name, NULL mark FROM beam_system e
+        JOIN member_type t ON t.id=e.mtype ORDER BY e.id"),
+    ("ramp", "SELECT id, level, material ty, '' name, NULL mark FROM ramp ORDER BY id"),
+    ("rebar_set", "SELECT e.id, NULL level, t.name ty, e.host_kind || ' ' || e.host name, e.mark
+        FROM rebar_set e JOIN rebar_type t ON t.id=e.rtype ORDER BY e.id"),
+    ("analytical_adj", "SELECT id, NULL level, kind ty, kind || ' ' || ref name, NULL mark
+        FROM analytical_adj ORDER BY id"),
+    ("toposolid", "SELECT id, NULL level, material ty, name, NULL mark FROM toposolid ORDER BY id"),
+    ("anno", "SELECT id, CASE view_kind WHEN 'plan' THEN view_id END level, kind ty, '' name, NULL mark
+        FROM anno ORDER BY id"),
+    ("room_sep", "SELECT id, level, '' ty, '' name, NULL mark FROM room_sep ORDER BY id"),
 ];
 
 /// Tables the receipt counts besides `ELEMENT_TABLES`: geometry rows a person sees as
@@ -686,14 +564,11 @@ pub const IS_EXTERNAL: &str = "is_external";
 pub const INTERIOR: &str = "interior";
 
 fn exterior(m: &Model, out: &mut [Row]) {
-    let Ok(flags) = ddc_io::ifc::wall_flags(m) else {
-        return;
-    };
-    let hosts: HashMap<i64, i64> = sql_rows(m, "SELECT id, wall FROM opening", |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))
-    })
-    .into_iter()
-    .collect();
+    let Ok(flags) = ddc_io::ifc::wall_flags(m) else { return };
+    let hosts: HashMap<i64, i64> =
+        sql_rows(m, "SELECT id, wall FROM opening", |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))
+            .into_iter()
+            .collect();
     for r in out.iter_mut() {
         let ext = match r.sel {
             Sel::Wall(id) => flags.get(&id),
@@ -725,14 +600,7 @@ impl Facing {
     fn new(chord: (f64, f64), arc: Option<ArcAxis>) -> Self {
         let arc = arc.map(|ax| {
             let ch = ax.b - ax.a;
-            (
-                ax,
-                if -ch.y * chord.0 + ch.x * chord.1 >= 0.0 {
-                    1.0
-                } else {
-                    -1.0
-                },
-            )
+            (ax, if -ch.y * chord.0 + ch.x * chord.1 >= 0.0 { 1.0 } else { -1.0 })
         });
         Facing { chord, arc }
     }
@@ -750,16 +618,11 @@ impl Facing {
 
     /// The compass sides it looks to by the site's true north, the one most of its length does first.
     fn sides(&self, north: f64) -> Vec<&'static str> {
-        let Some((ax, _)) = &self.arc else {
-            return vec![side_of(survey_dir(north, self.chord))];
-        };
+        let Some((ax, _)) = &self.arc else { return vec![side_of(survey_dir(north, self.chord))] };
         let n = ((ax.sweep.abs().to_degrees() / ARC_STEP_DEG).ceil() as usize).clamp(1, 72);
         let mut share: Vec<(&'static str, usize)> = vec![];
         for k in 0..n {
-            let side = side_of(survey_dir(
-                north,
-                self.at(ax.length() * (k as f64 + 0.5) / n as f64),
-            ));
+            let side = side_of(survey_dir(north, self.at(ax.length() * (k as f64 + 0.5) / n as f64)));
             match share.iter_mut().find(|x| x.0 == side) {
                 Some(x) => x.1 += 1,
                 None => share.push((side, 1)),
@@ -779,11 +642,7 @@ fn near_ring(rings: &[Vec<(f64, f64)>], x: f64, y: f64) -> bool {
             let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
             let (dx, dy) = (b.0 - a.0, b.1 - a.1);
             let l2 = dx * dx + dy * dy;
-            let t = if l2 < 1e-12 {
-                0.0
-            } else {
-                (((x - a.0) * dx + (y - a.1) * dy) / l2).clamp(0.0, 1.0)
-            };
+            let t = if l2 < 1e-12 { 0.0 } else { (((x - a.0) * dx + (y - a.1) * dy) / l2).clamp(0.0, 1.0) };
             (x - a.0 - t * dx).hypot(y - a.1 - t * dy) <= ROOM_REACH
         })
     })
@@ -796,28 +655,11 @@ fn place(ed: &Editor, out: &mut [Row]) {
     let m = &ed.model;
     // the site's true-north angle turns the plan against survey axes
     let north = m.true_north_deg();
-    let mut arcs: HashMap<i64, ArcAxis> = sql_rows(
-        m,
-        "SELECT id, ax, ay, bx, by, bulge FROM wall WHERE bulge <> 0",
-        |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                [
-                    r.get::<_, f64>(1)?,
-                    r.get(2)?,
-                    r.get(3)?,
-                    r.get(4)?,
-                    r.get(5)?,
-                ],
-            ))
-        },
-    )
-    .into_iter()
-    .filter_map(|(id, v)| {
-        ArcAxis::new(v2(v[0], v[1]), v2(v[2], v[3]), v[4], Tol::default())
-            .ok()
-            .map(|ax| (id, ax))
+    let mut arcs: HashMap<i64, ArcAxis> = sql_rows(m, "SELECT id, ax, ay, bx, by, bulge FROM wall WHERE bulge <> 0", |r| {
+        Ok((r.get::<_, i64>(0)?, [r.get::<_, f64>(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?]))
     })
+    .into_iter()
+    .filter_map(|(id, v)| ArcAxis::new(v2(v[0], v[1]), v2(v[2], v[3]), v[4], Tol::default()).ok().map(|ax| (id, ax)))
     .collect();
     let mut face: HashMap<i64, Facing> = HashMap::new();
     if let Ok(out_n) = ddc_io::ifc::wall_outward(m) {
@@ -825,53 +667,33 @@ fn place(ed: &Editor, out: &mut [Row]) {
             face.insert(id, Facing::new(n, arcs.remove(&id)));
         }
     }
-    let hosts: HashMap<i64, (i64, f64)> =
-        sql_rows(m, "SELECT id, wall, along + width / 2 FROM opening", |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                (r.get::<_, i64>(1)?, r.get::<_, f64>(2)?),
-            ))
-        })
-        .into_iter()
-        .collect();
+    let hosts: HashMap<i64, (i64, f64)> = sql_rows(m, "SELECT id, wall, along + width / 2 FROM opening", |r| {
+        Ok((r.get::<_, i64>(0)?, (r.get::<_, i64>(1)?, r.get::<_, f64>(2)?)))
+    })
+    .into_iter()
+    .collect();
     for r in out.iter_mut() {
         let sides = match r.sel {
             Sel::Wall(id) => face.get(&id).map(|f| f.sides(north)),
-            Sel::Opening(id) => hosts.get(&id).and_then(|h| {
-                face.get(&h.0)
-                    .map(|f| vec![side_of(survey_dir(north, f.at(h.1)))])
-            }),
+            Sel::Opening(id) => hosts.get(&id).and_then(|h| face.get(&h.0).map(|f| vec![side_of(survey_dir(north, f.at(h.1)))])),
             _ => None,
         };
         if let Some(sides) = sides {
-            r.props
-                .push((ORIENTATION.to_string(), sides[0].to_string()));
-            r.props
-                .extend(sides.iter().map(|s| (FACADE.to_string(), s.to_string())));
+            r.props.push((ORIENTATION.to_string(), sides[0].to_string()));
+            r.props.extend(sides.iter().map(|s| (FACADE.to_string(), s.to_string())));
         }
     }
-    let Ok(space) = super::qspatial::space_of(ed) else {
-        return;
-    };
-    let named: HashMap<i64, (String, String)> = out
-        .iter()
-        .filter(|r| r.cat == "room")
-        .map(|r| (r.id(), (r.mark.clone(), r.name.clone())))
-        .collect();
-    let at: HashMap<(&str, i64), &super::qspatial::El> =
-        space.els.iter().map(|e| ((e.cat, e.id), e)).collect();
+    let Ok(space) = super::qspatial::space_of(ed) else { return };
+    let named: HashMap<i64, (String, String)> =
+        out.iter().filter(|r| r.cat == "room").map(|r| (r.id(), (r.mark.clone(), r.name.clone()))).collect();
+    let at: HashMap<(&str, i64), &super::qspatial::El> = space.els.iter().map(|e| ((e.cat, e.id), e)).collect();
     for r in out.iter_mut().filter(|r| r.cat != "room") {
-        let Some(e) = at.get(&(r.cat, r.id())) else {
-            continue;
-        };
+        let Some(e) = at.get(&(r.cat, r.id())) else { continue };
         let (cx, cy) = ((e.lo[0] + e.hi[0]) / 2.0, (e.lo[1] + e.hi[1]) / 2.0);
         let on_outline = matches!(r.cat, "wall" | "door" | "window" | "opening");
         for room in space.rooms.iter().filter(|q| q.level == e.level) {
-            let hit = super::qspatial::inside_ring(&room.rings, cx, cy)
-                || (on_outline && near_ring(&room.rings, cx, cy));
-            let Some((num, name)) = named.get(&room.id).filter(|_| hit) else {
-                continue;
-            };
+            let hit = super::qspatial::inside_ring(&room.rings, cx, cy) || (on_outline && near_ring(&room.rings, cx, cy));
+            let Some((num, name)) = named.get(&room.id).filter(|_| hit) else { continue };
             for v in [num, name].into_iter().filter(|v| !v.is_empty()) {
                 r.props.push((ROOM.to_string(), v.clone()));
             }
@@ -883,17 +705,9 @@ fn place(ed: &Editor, out: &mut [Row]) {
 pub const GLOBAL_ID: &str = "globalid";
 
 fn global_ids(m: &Model, out: &mut [Row]) {
-    let links = sql_rows(
-        m,
-        "SELECT kind, ref, min(guid) FROM ext_ref GROUP BY kind, ref",
-        |r| {
-            Ok((
-                r.get::<_, String>(0)?,
-                r.get::<_, i64>(1)?,
-                r.get::<_, String>(2)?,
-            ))
-        },
-    );
+    let links = sql_rows(m, "SELECT kind, ref, min(guid) FROM ext_ref GROUP BY kind, ref", |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
+    });
     if links.is_empty() {
         return;
     }
@@ -925,18 +739,7 @@ fn global_ids(m: &Model, out: &mut [Row]) {
 /// Row number and the quantity names that give it, the first one the file has wins.
 const FILE_QUANTITIES: [(&str, &[&str]); 6] = [
     ("volume", &["netvolume", "grossvolume"]),
-    (
-        "area",
-        &[
-            "netarea",
-            "netsidearea",
-            "netfloorarea",
-            "outersurfacearea",
-            "grossarea",
-            "grosssidearea",
-            "grossfloorarea",
-        ],
-    ),
+    ("area", &["netarea", "netsidearea", "netfloorarea", "outersurfacearea", "grossarea", "grosssidearea", "grossfloorarea"]),
     ("length", &["length"]),
     ("height", &["height"]),
     ("width", &["width"]),
@@ -946,24 +749,15 @@ const FILE_QUANTITIES: [(&str, &[&str]); 6] = [
 /// An imported mesh has no computed quantities: those the file states (SI, from its quantity
 /// sets) are its numbers.
 fn file_quantities(out: &mut [Row]) {
-    for r in out
-        .iter_mut()
-        .filter(|r| r.cat == "imported" && r.nums.is_empty())
-    {
-        let Some(sets) = r
-            .props
-            .iter()
-            .find(|p| p.0 == "ifc.quantitysets")
-            .map(|p| p.1.to_lowercase())
-        else {
+    for r in out.iter_mut().filter(|r| r.cat == "imported" && r.nums.is_empty()) {
+        let Some(sets) = r.props.iter().find(|p| p.0 == "ifc.quantitysets").map(|p| p.1.to_lowercase()) else {
             continue;
         };
         for (num, names) in FILE_QUANTITIES {
             let value = names.iter().find_map(|name| {
                 r.props.iter().find_map(|p| {
                     let (set, q) = p.0.rsplit_once('.')?;
-                    (q == *name && sets.split(';').any(|s| s == set))
-                        .then(|| ddc_model::parse_invariant(&p.1))?
+                    (q == *name && sets.split(';').any(|s| s == set)).then(|| ddc_model::parse_invariant(&p.1))?
                 })
             });
             if let Some(v) = value.filter(|v| v.is_finite()) {
@@ -1021,11 +815,7 @@ fn merge_params(m: &Model, out: &mut [Row]) {
                     out[i].props.push((key.clone(), text.clone()));
                 }
             }
-        } else if let Some(t) = ELEMENT_TABLES
-            .iter()
-            .chain(&MORE_TABLES)
-            .find(|t| **t == kind)
-        {
+        } else if let Some(t) = ELEMENT_TABLES.iter().chain(&MORE_TABLES).find(|t| **t == kind) {
             if let Some(&i) = at.get(&(*t, id)) {
                 out[i].props.push((key, text));
             }
@@ -1046,11 +836,7 @@ pub struct ElemMaterial {
 impl ElemMaterial {
     /// The material, or the table for an element with none (an unpainted mass): a group key.
     pub fn label(&self) -> String {
-        if self.material.trim().is_empty() {
-            self.table.to_string()
-        } else {
-            self.material.clone()
-        }
+        if self.material.trim().is_empty() { self.table.to_string() } else { self.material.clone() }
     }
 }
 
@@ -1088,13 +874,7 @@ pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
     // a placed family has no layer table: its exact volume (bodies minus cuts) stands for it
     for id in sql_rows(m, "SELECT id FROM comp ORDER BY id", |r| r.get::<_, i64>(0)) {
         if let Ok(q) = m.component_quantities(id) {
-            out.push(ElemMaterial {
-                table: "comp",
-                id,
-                material: "component".to_string(),
-                volume: q.volume,
-                area: 0.0,
-            });
+            out.push(ElemMaterial { table: "comp", id, material: "component".to_string(), volume: q.volume, area: 0.0 });
         }
     }
     for (table, sql) in sources {
@@ -1125,13 +905,7 @@ pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
     ));
     for (id, s) in m.freeforms(None).unwrap_or_default() {
         if let (false, Ok(q)) = (s.material.is_empty(), m.freeform_quantities(id)) {
-            out.push(ElemMaterial {
-                table: "freeform",
-                id,
-                material: s.material,
-                volume: q.volume,
-                area: q.area,
-            });
+            out.push(ElemMaterial { table: "freeform", id, material: s.material, volume: q.volume, area: q.area });
         }
     }
     // a wall's area is its face (length times height, openings out), as in the summary and the
@@ -1141,13 +915,7 @@ pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
     }
     // a solid form is measured from its body; its material is its painted one, none otherwise
     for q in m.mass_measures().unwrap_or_default() {
-        out.push(ElemMaterial {
-            table: "mass",
-            id: q.mass,
-            material: q.material.unwrap_or_default(),
-            volume: q.volume,
-            area: q.surface,
-        });
+        out.push(ElemMaterial { table: "mass", id: q.mass, material: q.material.unwrap_or_default(), volume: q.volume, area: q.surface });
     }
     out
 }
@@ -1261,11 +1029,7 @@ mod tests {
             void,
             material: "Puddled iron".into(),
             frame: SolidFrame::default(),
-            form: SolidForm::Blend {
-                bottom: ring.clone(),
-                top: ring.clone(),
-                height: 3.0,
-            },
+            form: SolidForm::Blend { bottom: ring.clone(), top: ring.clone(), height: 3.0 },
             ifc: None,
         };
         let id = ed.model.add_solid(&spec(false)).unwrap();
@@ -1273,16 +1037,9 @@ mod tests {
         ed.revision += 1;
         let r = rows(&ed);
         let solids: Vec<_> = r.iter().filter(|x| x.cat == "solid").collect();
-        assert_eq!(
-            solids.len(),
-            1,
-            "one solid, the void cuts and is no element"
-        );
+        assert_eq!(solids.len(), 1, "one solid, the void cuts and is no element");
         let s = solids[0];
-        assert_eq!(
-            (s.id(), s.ty.as_str(), s.name.as_str()),
-            (id, "Puddled iron", "pier")
-        );
+        assert_eq!((s.id(), s.ty.as_str(), s.name.as_str()), (id, "Puddled iron", "pier"));
         let v = s.nums.iter().find(|n| n.0 == "volume").map(|n| n.1);
         assert!(v.is_some_and(|v| (v - 6.0).abs() < 1e-6), "{:?}", s.nums);
         assert_eq!(key_of(s).table(), "solid");

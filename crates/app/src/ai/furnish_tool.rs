@@ -89,68 +89,17 @@ impl RoomNote {
 /// Furniture sets by room use and the words of room names that pick them.
 pub const SETS: &[&str] = &["office", "meeting", "kitchen", "bedroom", "living"];
 const SET_WORDS: &[(&str, &[&str])] = &[
-    (
-        "meeting",
-        &[
-            "meeting",
-            "conference",
-            "board",
-            "besprech",
-            "konferenz",
-            "réunion",
-            "reunion",
-            "reunión",
-            "sala de juntas",
-        ],
-    ),
-    (
-        "kitchen",
-        &[
-            "kitchen", "pantry", "küche", "kueche", "cuisine", "cocina", "cucina", "keuken",
-        ],
-    ),
-    (
-        "bedroom",
-        &[
-            "bedroom",
-            "bed room",
-            "schlafzimmer",
-            "chambre",
-            "dormitorio",
-            "camera da letto",
-            "slaapkamer",
-        ],
-    ),
-    (
-        "living",
-        &[
-            "living",
-            "lounge",
-            "wohnzimmer",
-            "salon",
-            "séjour",
-            "sejour",
-            "sala de estar",
-            "soggiorno",
-            "woonkamer",
-        ],
-    ),
-    (
-        "office",
-        &[
-            "office", "workroom", "study", "büro", "buero", "bureau", "oficina", "ufficio",
-            "kantoor",
-        ],
-    ),
+    ("meeting", &["meeting", "conference", "board", "besprech", "konferenz", "réunion", "reunion", "reunión", "sala de juntas"]),
+    ("kitchen", &["kitchen", "pantry", "küche", "kueche", "cuisine", "cocina", "cucina", "keuken"]),
+    ("bedroom", &["bedroom", "bed room", "schlafzimmer", "chambre", "dormitorio", "camera da letto", "slaapkamer"]),
+    ("living", &["living", "lounge", "wohnzimmer", "salon", "séjour", "sejour", "sala de estar", "soggiorno", "woonkamer"]),
+    ("office", &["office", "workroom", "study", "büro", "buero", "bureau", "oficina", "ufficio", "kantoor"]),
 ];
 
 /// The set a room name asks for, if any word of it is known.
 pub fn set_of_name(name: &str) -> Option<&'static str> {
     let low = name.to_lowercase();
-    SET_WORDS
-        .iter()
-        .find(|(_, ws)| ws.iter().any(|w| low.contains(w)))
-        .map(|(s, _)| *s)
+    SET_WORDS.iter().find(|(_, ws)| ws.iter().any(|w| low.contains(w))).map(|(s, _)| *s)
 }
 
 /// Grid density defaults by family: plan area served by one item, m².
@@ -185,11 +134,7 @@ fn rot(p: P, ang: f64) -> P {
 fn seg_dist(p: P, a: P, b: P) -> f64 {
     let ab = sub(b, a);
     let l2 = ab.0 * ab.0 + ab.1 * ab.1;
-    let t = if l2 < 1e-12 {
-        0.0
-    } else {
-        (((p.0 - a.0) * ab.0 + (p.1 - a.1) * ab.1) / l2).clamp(0.0, 1.0)
-    };
+    let t = if l2 < 1e-12 { 0.0 } else { (((p.0 - a.0) * ab.0 + (p.1 - a.1) * ab.1) / l2).clamp(0.0, 1.0) };
     len(sub(p, (a.0 + ab.0 * t, a.1 + ab.1 * t)))
 }
 
@@ -206,9 +151,7 @@ fn in_ring(p: P, ring: &[P]) -> bool {
 }
 
 fn edges(a: &Area) -> impl Iterator<Item = (P, P)> + '_ {
-    std::iter::once(&a.outer)
-        .chain(a.holes.iter())
-        .flat_map(|r| (0..r.len()).map(move |i| (r[i], r[(i + 1) % r.len()])))
+    std::iter::once(&a.outer).chain(a.holes.iter()).flat_map(|r| (0..r.len()).map(move |i| (r[i], r[(i + 1) % r.len()])))
 }
 
 impl Area {
@@ -217,29 +160,19 @@ impl Area {
     }
     /// Distance from a point to the nearest wall face of the area.
     pub fn clearance(&self, p: P) -> f64 {
-        edges(self)
-            .map(|(a, b)| seg_dist(p, a, b))
-            .fold(f64::INFINITY, f64::min)
+        edges(self).map(|(a, b)| seg_dist(p, a, b)).fold(f64::INFINITY, f64::min)
     }
     fn bbox(&self) -> (P, P) {
         let xs = self.outer.iter().map(|p| p.0);
         let ys = self.outer.iter().map(|p| p.1);
-        let lo = (
-            xs.clone().fold(f64::INFINITY, f64::min),
-            ys.clone().fold(f64::INFINITY, f64::min),
-        );
-        let hi = (
-            xs.fold(f64::NEG_INFINITY, f64::max),
-            ys.fold(f64::NEG_INFINITY, f64::max),
-        );
+        let lo = (xs.clone().fold(f64::INFINITY, f64::min), ys.clone().fold(f64::INFINITY, f64::min));
+        let hi = (xs.fold(f64::NEG_INFINITY, f64::max), ys.fold(f64::NEG_INFINITY, f64::max));
         (lo, hi)
     }
     /// The area's outer ring turned counter-clockwise, so its inside is left of every edge.
     pub(super) fn ccw(&self) -> Vec<P> {
         let r = &self.outer;
-        let s: f64 = (0..r.len())
-            .map(|i| r[i].0 * r[(i + 1) % r.len()].1 - r[(i + 1) % r.len()].0 * r[i].1)
-            .sum();
+        let s: f64 = (0..r.len()).map(|i| r[i].0 * r[(i + 1) % r.len()].1 - r[(i + 1) % r.len()].0 * r[i].1).sum();
         let mut v = r.clone();
         if s < 0.0 {
             v.reverse();
@@ -260,9 +193,7 @@ fn axis(l: f64, step: f64, clear: f64) -> Vec<f64> {
         return vec![l / 2.0];
     }
     let m = (inner / step).ceil() as usize + 1;
-    (0..m)
-        .map(|i| clear + i as f64 * inner / (m - 1) as f64)
-        .collect()
+    (0..m).map(|i| clear + i as f64 * inner / (m - 1) as f64).collect()
 }
 
 /// An even grid in `a`: one point per cell of at most `step` × `step`, every point at least
@@ -300,27 +231,15 @@ struct Rect {
 
 impl Rect {
     fn corners(&self) -> [P; 4] {
-        [
-            (-self.hw, -self.hd),
-            (self.hw, -self.hd),
-            (self.hw, self.hd),
-            (-self.hw, self.hd),
-        ]
-        .map(|q| {
+        [(-self.hw, -self.hd), (self.hw, -self.hd), (self.hw, self.hd), (-self.hw, self.hd)].map(|q| {
             let r = rot(q, self.ang);
             (self.c.0 + r.0, self.c.1 + r.1)
         })
     }
     fn aabb(&self) -> (P, P) {
         let cs = self.corners();
-        let lo = (
-            cs.iter().map(|p| p.0).fold(f64::INFINITY, f64::min),
-            cs.iter().map(|p| p.1).fold(f64::INFINITY, f64::min),
-        );
-        let hi = (
-            cs.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max),
-            cs.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max),
-        );
+        let lo = (cs.iter().map(|p| p.0).fold(f64::INFINITY, f64::min), cs.iter().map(|p| p.1).fold(f64::INFINITY, f64::min));
+        let hi = (cs.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max), cs.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max));
         (lo, hi)
     }
     fn overlaps(&self, o: &Rect) -> bool {
@@ -353,45 +272,23 @@ const ROW_GAP: f64 = 0.01;
 
 impl<'a> Plan<'a> {
     pub fn new(area: &'a Area, doors: Vec<P>) -> Self {
-        Plan {
-            area,
-            doors,
-            taken: vec![],
-            puts: vec![],
-            north_deg: 0.0,
-        }
+        Plan { area, doors, taken: vec![], puts: vec![], north_deg: 0.0 }
     }
 
     fn fits(&self, r: &Rect) -> bool {
-        r.corners()
-            .iter()
-            .all(|c| self.area.contains(*c) && self.area.clearance(*c) > 0.005)
+        r.corners().iter().all(|c| self.area.contains(*c) && self.area.clearance(*c) > 0.005)
             && !self.taken.iter().any(|t| t.overlaps(r))
             && self.doors.iter().all(|d| r.dist(*d) >= DOOR_FREE)
     }
 
     /// Places `s` with its front facing `ang + 180°` turned (front is local −y) when it fits.
     fn try_put(&mut self, s: &Size, c: P, ang: f64) -> bool {
-        let r = Rect {
-            c,
-            hw: s.w / 2.0,
-            hd: s.d / 2.0,
-            ang,
-        };
+        let r = Rect { c, hw: s.w / 2.0, hd: s.d / 2.0, ang };
         if !self.fits(&r) {
             return false;
         }
         self.taken.push(r);
-        self.puts.push(Put {
-            family: s.family.clone(),
-            ty: s.ty.clone(),
-            at: c,
-            rot_deg: ang.to_degrees(),
-            facing: None,
-            free_z: None,
-            flow: None,
-            drop: None,
-        });
+        self.puts.push(Put { family: s.family.clone(), ty: s.ty.clone(), at: c, rot_deg: ang.to_degrees(), facing: None, free_z: None, flow: None, drop: None });
         true
     }
 
@@ -402,11 +299,7 @@ impl<'a> Plan<'a> {
             .map(|i| {
                 let (a, b) = (r[i], r[(i + 1) % r.len()]);
                 let l = len(sub(b, a));
-                let n = if l > 1e-9 {
-                    (-(b.1 - a.1) / l, (b.0 - a.0) / l)
-                } else {
-                    (0.0, 0.0)
-                };
+                let n = if l > 1e-9 { (-(b.1 - a.1) / l, (b.0 - a.0) / l) } else { (0.0, 0.0) };
                 (a, b, n, l)
             })
             .filter(|e| e.3 > 0.5)
@@ -419,17 +312,8 @@ impl<'a> Plan<'a> {
     /// longest one.
     pub fn wall(&self, side: Option<&str>) -> Result<(P, P, P, f64), String> {
         let all = self.walls();
-        let Some(side) = side else {
-            return all
-                .first()
-                .copied()
-                .ok_or_else(|| "the room has no wall to stand along".to_string());
-        };
-        let Some(side_v) = side_dir(side) else {
-            return Err(format!(
-                "wall {side}: use north, south, east, west or wall:ID"
-            ));
-        };
+        let Some(side) = side else { return all.first().copied().ok_or_else(|| "the room has no wall to stand along".to_string()) };
+        let Some(side_v) = side_dir(side) else { return Err(format!("wall {side}: use north, south, east, west or wall:ID")) };
         let out = plan_dir(self.north_deg, side_v);
         // the wall lies on that side: its inward normal points away from it
         let score = |e: &(P, P, P, f64)| -(e.2 .0 * out.0 + e.2 .1 * out.1);
@@ -457,26 +341,14 @@ impl<'a> Plan<'a> {
         let (a, b, n, l) = wall;
         let t = ((b.0 - a.0) / l, (b.1 - a.1) / l);
         let ang = n.0.atan2(-n.1);
-        let total: f64 =
-            items.iter().map(|s| s.w).sum::<f64>() + gap * items.len().saturating_sub(1) as f64;
+        let total: f64 = items.iter().map(|s| s.w).sum::<f64>() + gap * items.len().saturating_sub(1) as f64;
         let mut missed = vec![];
-        let at = |s: f64, it: &Size| {
-            (
-                a.0 + t.0 * s + n.0 * (it.d / 2.0 + 0.01),
-                a.1 + t.1 * s + n.1 * (it.d / 2.0 + 0.01),
-            )
-        };
+        let at = |s: f64, it: &Size| (a.0 + t.0 * s + n.0 * (it.d / 2.0 + 0.01), a.1 + t.1 * s + n.1 * (it.d / 2.0 + 0.01));
         // try the whole row from each start, stepping along the wall, then one by one
         let mut start = 0.02;
         while start + total <= l - 0.02 + 1e-9 {
             let mut s = start;
-            let mut trial = Plan {
-                area: self.area,
-                doors: self.doors.clone(),
-                taken: self.taken.clone(),
-                puts: vec![],
-                north_deg: self.north_deg,
-            };
+            let mut trial = Plan { area: self.area, doors: self.doors.clone(), taken: self.taken.clone(), puts: vec![], north_deg: self.north_deg };
             let ok = items.iter().all(|it| {
                 let c = at(s + it.w / 2.0, it);
                 s += it.w + gap;
@@ -512,20 +384,12 @@ impl<'a> Plan<'a> {
 
     /// Desks with chairs on a grid along the longest wall, about one per `per` m².
     pub fn desks(&mut self, desk: &Size, chair: &Size, per: f64) -> usize {
-        let Some((a, b, _, _)) = self.walls().first().copied() else {
-            return 0;
-        };
+        let Some((a, b, _, _)) = self.walls().first().copied() else { return 0 };
         let u = sub(b, a);
         let phi = u.1.atan2(u.0);
         let local: Vec<P> = self.area.outer.iter().map(|p| rot(*p, -phi)).collect();
-        let lo = (
-            local.iter().map(|p| p.0).fold(f64::INFINITY, f64::min),
-            local.iter().map(|p| p.1).fold(f64::INFINITY, f64::min),
-        );
-        let hi = (
-            local.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max),
-            local.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max),
-        );
+        let lo = (local.iter().map(|p| p.0).fold(f64::INFINITY, f64::min), local.iter().map(|p| p.1).fold(f64::INFINITY, f64::min));
+        let hi = (local.iter().map(|p| p.0).fold(f64::NEG_INFINITY, f64::max), local.iter().map(|p| p.1).fold(f64::NEG_INFINITY, f64::max));
         let want = ((self.area.area / per).floor() as usize).max(1);
         let (mw, md) = (desk.w + 0.6, desk.d + 0.8 + 0.9);
         let mut placed = 0;
@@ -552,9 +416,7 @@ impl<'a> Plan<'a> {
     /// A meeting table of `tables` units in a row along the longest wall's direction, centred,
     /// with `seats` chairs on its two long sides.
     pub fn meeting(&mut self, table: &Size, chair: &Size, seats: usize) -> Result<(), String> {
-        let Some((a, b, _, _)) = self.walls().first().copied() else {
-            return Err("the room has no wall".into());
-        };
+        let Some((a, b, _, _)) = self.walls().first().copied() else { return Err("the room has no wall".into()) };
         let u = sub(b, a);
         let phi = u.1.atan2(u.0);
         let near = (seats.div_ceil(2), seats / 2);
@@ -565,18 +427,10 @@ impl<'a> Plan<'a> {
         let mut c = ((lo.0 + hi.0) / 2.0, (lo.1 + hi.1) / 2.0);
         if !self.area.contains(c) {
             let n = self.area.outer.len() as f64;
-            c = (
-                self.area.outer.iter().map(|p| p.0).sum::<f64>() / n,
-                self.area.outer.iter().map(|p| p.1).sum::<f64>() / n,
-            );
+            c = (self.area.outer.iter().map(|p| p.0).sum::<f64>() / n, self.area.outer.iter().map(|p| p.1).sum::<f64>() / n);
         }
         // the whole set with a passage round it must fit before anything is placed
-        let span = Rect {
-            c,
-            hw: length / 2.0 + 0.6,
-            hd: table.d / 2.0 + chair.d + 0.15 + 0.6,
-            ang: phi,
-        };
+        let span = Rect { c, hw: length / 2.0 + 0.6, hd: table.d / 2.0 + chair.d + 0.15 + 0.6, ang: phi };
         if !span.corners().iter().all(|p| self.area.contains(*p)) {
             return Err(format!(
                 "a table for {seats} needs about {:.1} x {:.1} m with chairs and a passage; {} is {:.1} m²: give fewer seats or a larger room",
@@ -593,10 +447,7 @@ impl<'a> Plan<'a> {
         for i in 0..units {
             let s = -length / 2.0 + i as f64 * (table.w + ROW_GAP) + table.w / 2.0;
             if !self.try_put(table, along(s, 0.0), phi) {
-                return Err(format!(
-                    "the table does not fit in {} clear of its doors",
-                    self.area.label
-                ));
+                return Err(format!("the table does not fit in {} clear of its doors", self.area.label));
             }
         }
         let off = table.d / 2.0 + chair.d / 2.0 + 0.05;
@@ -606,11 +457,7 @@ impl<'a> Plan<'a> {
                 // a chair's front is its local -y: the near side turns to face the table
                 let ang = if side < 0.0 { phi + PI } else { phi };
                 if !self.try_put(chair, along(s, side * off), ang) {
-                    return Err(format!(
-                        "chair {} does not fit in {}",
-                        i + 1,
-                        self.area.label
-                    ));
+                    return Err(format!("chair {} does not fit in {}", i + 1, self.area.label));
                 }
             }
         }
@@ -646,52 +493,20 @@ pub fn size_of(known: &[Known], family: &str, ty: Option<&str>) -> Result<Size, 
     };
     let ty = match ty {
         Some(t) if types.iter().any(|x| x == t) => t.to_string(),
-        Some(t) => {
-            return Err(format!(
-                "{} has no type {t}; its types: {}",
-                k.fam.name,
-                types.join(", ")
-            ))
-        }
-        None => types
-            .first()
-            .cloned()
-            .ok_or_else(|| format!("{} has no type", k.fam.name))?,
+        Some(t) => return Err(format!("{} has no type {t}; its types: {}", k.fam.name, types.join(", "))),
+        None => types.first().cloned().ok_or_else(|| format!("{} has no type", k.fam.name))?,
     };
     let vals = k.fam.type_values(&ty).unwrap_or(&[]);
     let r = k.fam.resolve(vals, &[]).ok();
-    let num = |n: &str| {
-        r.as_ref()
-            .and_then(|r| r.num(n))
-            .filter(|v| v.is_finite() && *v > 0.0)
-    };
-    let small = if matches!(k.fam.hosting, Hosting::Ceiling) {
-        0.3
-    } else {
-        0.6
-    };
-    let w = num("Width")
-        .or(num("Length"))
+    let num = |n: &str| r.as_ref().and_then(|r| r.num(n)).filter(|v| v.is_finite() && *v > 0.0);
+    let small = if matches!(k.fam.hosting, Hosting::Ceiling) { 0.3 } else { 0.6 };
+    let w = num("Width").or(num("Length")).or(num("Size")).or(num("Diameter")).or(num("Deflector")).unwrap_or(small);
+    let d = if num("Width").is_some() { num("Depth").or(num("Length")) } else { num("Depth") }
         .or(num("Size"))
         .or(num("Diameter"))
         .or(num("Deflector"))
         .unwrap_or(small);
-    let d = if num("Width").is_some() {
-        num("Depth").or(num("Length"))
-    } else {
-        num("Depth")
-    }
-    .or(num("Size"))
-    .or(num("Diameter"))
-    .or(num("Deflector"))
-    .unwrap_or(small);
-    Ok(Size {
-        family: k.fam.name.clone(),
-        ty,
-        w,
-        d,
-        hosting: k.fam.hosting,
-    })
+    Ok(Size { family: k.fam.name.clone(), ty, w, d, hosting: k.fam.hosting })
 }
 
 // ---------- the model side ----------
@@ -712,27 +527,16 @@ fn names_room(want: &str, id: i64, number: &str, name: &str) -> bool {
     if w.is_empty() {
         return false;
     }
-    if let Some(n) = w
-        .strip_prefix("room:")
-        .and_then(|s| s.trim().parse::<i64>().ok())
-    {
+    if let Some(n) = w.strip_prefix("room:").and_then(|s| s.trim().parse::<i64>().ok()) {
         return n == id;
     }
     let (num, nm) = (number.trim().to_lowercase(), name.trim().to_lowercase());
     if w == num || w == nm || w == label(&num, &nm) {
         return true;
     }
-    let plural = |a: &str, b: &str| {
-        a == b
-            || ["s", "es"]
-                .iter()
-                .any(|s| format!("{a}{s}") == b || format!("{b}{s}") == a)
-    };
+    let plural = |a: &str, b: &str| a == b || ["s", "es"].iter().any(|s| format!("{a}{s}") == b || format!("{b}{s}") == a);
     w.chars().count() >= 3
-        && (nm.contains(&w)
-            || nm
-                .split(|c: char| !c.is_alphanumeric())
-                .any(|part| !part.is_empty() && plural(part, &w)))
+        && (nm.contains(&w) || nm.split(|c: char| !c.is_alphanumeric()).any(|part| !part.is_empty() && plural(part, &w)))
 }
 
 /// The words of `rooms`: one text or a list of texts.
@@ -740,14 +544,7 @@ pub fn room_words(v: &J) -> Result<Vec<String>, String> {
     match v {
         J::Null => Ok(vec![]),
         J::String(s) => Ok(vec![s.clone()]),
-        J::Array(a) => a
-            .iter()
-            .map(|x| {
-                x.as_str()
-                    .map(str::to_string)
-                    .ok_or_else(|| "rooms: names or numbers as text".to_string())
-            })
-            .collect(),
+        J::Array(a) => a.iter().map(|x| x.as_str().map(str::to_string).ok_or_else(|| "rooms: names or numbers as text".to_string())).collect(),
         _ => Err("rooms: a room name or number, or a list of them".into()),
     }
 }
@@ -756,15 +553,8 @@ pub fn room_words(v: &J) -> Result<Vec<String>, String> {
 /// the areas its walls close. A word no room answers to is refused with the rooms there are.
 pub fn areas(m: &Model, level: i64, want: &[String]) -> Result<Vec<Area>, String> {
     let rows: Vec<(i64, String, String, f64)> = {
-        let mut st = m
-            .sql()
-            .prepare("SELECT id, name, number, height FROM room WHERE level=?1 ORDER BY id")
-            .map_err(|e| e.to_string())?;
-        let rows = st
-            .query_map([level], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
-            })
-            .map_err(|e| e.to_string())?;
+        let mut st = m.sql().prepare("SELECT id, name, number, height FROM room WHERE level=?1 ORDER BY id").map_err(|e| e.to_string())?;
+        let rows = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).map_err(|e| e.to_string())?;
         rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
     };
     let mut all = vec![];
@@ -774,20 +564,8 @@ pub fn areas(m: &Model, level: i64, want: &[String]) -> Result<Vec<Area>, String
             continue;
         }
         let q = m.room_quantities(*id).map_err(|e| e.to_string())?;
-        match q.as_ref().and_then(|q| {
-            q.rings
-                .split_first()
-                .map(|(o, hs)| (o.clone(), hs.to_vec(), q.area))
-        }) {
-            Some((outer, holes, area)) => all.push(Area {
-                room: Some(*id),
-                label: label(number, name),
-                name: name.clone(),
-                outer,
-                holes,
-                area,
-                height: (*h > 0.0).then_some(*h),
-            }),
+        match q.as_ref().and_then(|q| q.rings.split_first().map(|(o, hs)| (o.clone(), hs.to_vec(), q.area))) {
+            Some((outer, holes, area)) => all.push(Area { room: Some(*id), label: label(number, name), name: name.clone(), outer, holes, area, height: (*h > 0.0).then_some(*h) }),
             None => open.push(label(number, name)),
         }
     }
@@ -795,22 +573,12 @@ pub fn areas(m: &Model, level: i64, want: &[String]) -> Result<Vec<Area>, String
         return Ok(all);
     }
     if !open.is_empty() {
-        return Err(format!(
-            "walls do not close {}: close them or add room separators (add_room_separator)",
-            open.join(", ")
-        ));
+        return Err(format!("walls do not close {}: close them or add room separators (add_room_separator)", open.join(", ")));
     }
     if !want.is_empty() {
         let names: Vec<String> = rows.iter().take(20).map(|r| label(&r.2, &r.1)).collect();
-        let there = if names.is_empty() {
-            "it has no rooms (place_rooms makes them)".to_string()
-        } else {
-            format!("its rooms: {}", names.join(", "))
-        };
-        return Err(format!(
-            "no room of level {level} answers to {}; {there}",
-            want.join(", ")
-        ));
+        let there = if names.is_empty() { "it has no rooms (place_rooms makes them)".to_string() } else { format!("its rooms: {}", names.join(", ")) };
+        return Err(format!("no room of level {level} answers to {}; {there}", want.join(", ")));
     }
     let regions = m.room_regions(level).map_err(|e| e.to_string())?;
     if regions.is_empty() {
@@ -824,17 +592,9 @@ pub fn areas(m: &Model, level: i64, want: &[String]) -> Result<Vec<Area>, String
         .map(|(i, r)| Area {
             room: None,
             name: String::new(),
-            label: if regions.len() == 1 {
-                "the area the walls close".to_string()
-            } else {
-                format!("area {} closed by walls", i + 1)
-            },
+            label: if regions.len() == 1 { "the area the walls close".to_string() } else { format!("area {} closed by walls", i + 1) },
             outer: r.outer.iter().map(|p| (p.x, p.y)).collect(),
-            holes: r
-                .holes
-                .iter()
-                .map(|h| h.iter().map(|p| (p.x, p.y)).collect())
-                .collect(),
+            holes: r.holes.iter().map(|h| h.iter().map(|p| (p.x, p.y)).collect()).collect(),
             area: r.area,
             height: None,
         })
@@ -845,19 +605,11 @@ pub fn areas(m: &Model, level: i64, want: &[String]) -> Result<Vec<Area>, String
 pub fn doors(m: &Model, level: i64) -> Vec<P> {
     let q = "SELECT w.ax, w.ay, w.bx, w.by, o.along, o.width, COALESCE(w.bulge, 0) FROM opening o JOIN wall w ON w.id=o.wall \
              WHERE o.kind='door' AND w.level=?1";
-    let Ok(mut st) = m.sql().prepare(q) else {
-        return vec![];
-    };
+    let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
     let rows = st.query_map([level], |r| {
-        let (a, b) = (
-            ddc_geom::v2(r.get(0)?, r.get(1)?),
-            ddc_geom::v2(r.get(2)?, r.get(3)?),
-        );
+        let (a, b) = (ddc_geom::v2(r.get(0)?, r.get(1)?), ddc_geom::v2(r.get(2)?, r.get(3)?));
         let (along, width): (f64, f64) = (r.get(4)?, r.get(5)?);
-        Ok((
-            ddc_geom::arc::opening_axis(a, b, r.get(6)?, along, width),
-            along + width / 2.0,
-        ))
+        Ok((ddc_geom::arc::opening_axis(a, b, r.get(6)?, along, width), along + width / 2.0))
     });
     let Ok(rows) = rows else { return vec![] };
     rows.filter_map(Result::ok)
@@ -872,18 +624,10 @@ pub fn doors(m: &Model, level: i64) -> Vec<P> {
 /// under the level's lowest wall top, else under the storey above.
 pub fn ceiling_z(m: &Model, level: i64, at: P) -> f64 {
     let storey = m.storey_band(level).map(|(lo, hi)| hi - lo).unwrap_or(3.0);
-    let room = areas(m, level, &[]).ok().and_then(|v| {
-        v.into_iter()
-            .find(|a| a.contains(at))
-            .and_then(|a| a.height)
-    });
+    let room = areas(m, level, &[]).ok().and_then(|v| v.into_iter().find(|a| a.contains(at)).and_then(|a| a.height));
     let wall: Option<f64> = m
         .sql()
-        .query_row(
-            "SELECT min(height) FROM wall WHERE level=?1",
-            [level],
-            |r| r.get::<_, Option<f64>>(0),
-        )
+        .query_row("SELECT min(height) FROM wall WHERE level=?1", [level], |r| r.get::<_, Option<f64>>(0))
         .ok()
         .flatten()
         .filter(|h| *h > 0.5);
@@ -897,11 +641,7 @@ const FURNISH_FORM: &str = "furnish is {\"rooms\"?: [names or numbers], \"set\"?
 fn pos(v: &J, k: &str) -> Result<Option<f64>, String> {
     match &v[k] {
         J::Null => Ok(None),
-        x => x
-            .as_f64()
-            .filter(|f| f.is_finite() && *f > 0.0)
-            .map(Some)
-            .ok_or_else(|| format!("{k} must be a positive number of metres")),
+        x => x.as_f64().filter(|f| f.is_finite() && *f > 0.0).map(Some).ok_or_else(|| format!("{k} must be a positive number of metres")),
     }
 }
 
@@ -913,18 +653,11 @@ fn over_cap(n: usize, step: f64) -> Option<String> {
 }
 
 /// `fill`: the items of an even grid of one family in the rooms, and a note per room.
-pub fn fill(
-    m: &Model,
-    known: &[Known],
-    level: i64,
-    f: &J,
-) -> Result<(Vec<J>, Vec<RoomNote>), String> {
+pub fn fill(m: &Model, known: &[Known], level: i64, f: &J) -> Result<(Vec<J>, Vec<RoomNote>), String> {
     if !f.is_object() {
         return Err(FILL_FORM.into());
     }
-    let family = f["family"]
-        .as_str()
-        .ok_or_else(|| format!("fill needs family; {FILL_FORM}"))?;
+    let family = f["family"].as_str().ok_or_else(|| format!("fill needs family; {FILL_FORM}"))?;
     let size = size_of(known, family, f["type"].as_str())?;
     if matches!(size.hosting, Hosting::Wall) {
         return Err(format!("{} hangs on a wall: fill lays ceiling or floor families out; give items with at next to a wall", size.family));
@@ -939,10 +672,7 @@ pub fn fill(
     }
     let clear = match &f["wall_clear_m"] {
         J::Null => 0.5,
-        x => x
-            .as_f64()
-            .filter(|v| v.is_finite() && *v >= 0.0)
-            .ok_or("wall_clear_m must be 0 or more metres")?,
+        x => x.as_f64().filter(|v| v.is_finite() && *v >= 0.0).ok_or("wall_clear_m must be 0 or more metres")?,
     };
     let rooms = areas(m, level, &room_words(&f["rooms"])?)?;
     let busy = occupied(m, level, matches!(size.hosting, Hosting::Ceiling));
@@ -963,42 +693,26 @@ pub fn fill(
         // the air a room of this use needs, shared by its terminals
         let need = air.as_ref().and_then(|t| t.need(m, a, homes));
         if need == Some(0.0) && f["rooms"].is_null() {
-            notes.push(RoomNote {
-                room: a.label.clone(),
-                placed: 0,
-                note: Some("needs none of this air by its use".into()),
-            });
+            notes.push(RoomNote { room: a.label.clone(), placed: 0, note: Some("needs none of this air by its use".into()) });
             continue;
         }
         let pts = grid(a, step, clear);
         if let Some(e) = over_cap(items.len() + pts.len(), step) {
             return Err(e);
         }
-        let pts: Vec<P> = pts
-            .into_iter()
-            .map(|p| clear_of(a, &busy, p, half, step, clear))
-            .collect();
+        let pts: Vec<P> = pts.into_iter().map(|p| clear_of(a, &busy, p, half, step, clear)).collect();
         let overlapping = pts.iter().filter(|p| !is_free(&busy, **p, half)).count();
-        let mut note = RoomNote {
-            room: a.label.clone(),
-            placed: pts.len(),
-            note: None,
-        };
+        let mut note = RoomNote { room: a.label.clone(), placed: pts.len(), note: None };
         if overlapping > 0 {
             note.note = Some(format!("{overlapping} of them overlap items already there: no free spot within a third of the spacing; give a larger spacing_m or move the others"));
         } else if pts.is_empty() {
             note.note = Some(format!("no point of it is {clear} m from its walls"));
         } else if pts.iter().any(|p| a.clearance(*p) + 1e-9 < clear) {
-            note.note = Some(format!(
-                "too small for {clear} m from the walls: one item in the middle"
-            ));
+            note.note = Some(format!("too small for {clear} m from the walls: one item in the middle"));
         }
         notes.push(note);
         // one height for the room: every item would look it up again
-        let mut z = pts
-            .first()
-            .filter(|_| matches!(size.hosting, Hosting::Ceiling))
-            .map(|p| ceiling_z(m, level, *p));
+        let mut z = pts.first().filter(|_| matches!(size.hosting, Hosting::Ceiling)).map(|p| ceiling_z(m, level, *p));
         let mut ty = size.ty.clone();
         let mut flow = None;
         let mut drop = None;
@@ -1020,24 +734,12 @@ pub fn fill(
                 }
             }
             // the duct turns into the neck above the terminal, so it hangs that far under the floor above
-            let main = (all_air / 3600.0 / MAIN_SPEED * 4.0 / std::f64::consts::PI)
-                .sqrt()
-                .min(FLAT_MAIN);
+            let main = (all_air / 3600.0 / MAIN_SPEED * 4.0 / std::f64::consts::PI).sqrt().min(FLAT_MAIN);
             z = z.map(|z| z.min((clear_z - t.above - main / 2.0).max(LOW_CEILING.min(z))));
         }
-        items.extend(pts.iter().map(|p| {
-            Put {
-                family: size.family.clone(),
-                ty: ty.clone(),
-                at: *p,
-                rot_deg: 0.0,
-                facing: None,
-                free_z: z,
-                flow,
-                drop,
-            }
-            .item()
-        }));
+        items.extend(
+            pts.iter().map(|p| Put { family: size.family.clone(), ty: ty.clone(), at: *p, rot_deg: 0.0, facing: None, free_z: z, flow, drop }.item()),
+        );
     }
     Ok((items, notes))
 }
@@ -1070,57 +772,26 @@ impl AirTerminal {
 
     /// The smallest type that carries `q`, else the largest.
     fn for_flow(&self, q: f64) -> Option<String> {
-        self.types
-            .iter()
-            .find(|t| t.0 + 1e-6 >= q)
-            .or(self.types.last())
-            .map(|t| t.1.clone())
+        self.types.iter().find(|t| t.0 + 1e-6 >= q).or(self.types.last()).map(|t| t.1.clone())
     }
 }
 
 /// The family read as an air terminal: a ceiling piece whose duct goes up from it.
 fn air_terminal(known: &[Known], size: &Size) -> Option<AirTerminal> {
     use ddc_geom::{component::PortSide, mep::Domain};
-    let k = known
-        .iter()
-        .find(|k| k.fam.name == size.family)
-        .filter(|k| matches!(k.fam.hosting, Hosting::Ceiling))?;
-    let at = k
-        .fam
-        .resolve(k.fam.type_values(&size.ty).unwrap_or(&[]), &[])
-        .ok()?;
-    let port = k
-        .fam
-        .ports(&at)
-        .ok()?
-        .into_iter()
-        .find(|p| p.domain == Domain::Duct && p.dir.z > 0.5)?;
+    let k = known.iter().find(|k| k.fam.name == size.family).filter(|k| matches!(k.fam.hosting, Hosting::Ceiling))?;
+    let at = k.fam.resolve(k.fam.type_values(&size.ty).unwrap_or(&[]), &[]).ok()?;
+    let port = k.fam.ports(&at).ok()?.into_iter().find(|p| p.domain == Domain::Duct && p.dir.z > 0.5)?;
     let mut types: Vec<(f64, String)> = k
         .fam
         .types
         .iter()
-        .filter_map(|t| {
-            Some((
-                k.fam
-                    .resolve(k.fam.type_values(&t.name).unwrap_or(&[]), &[])
-                    .ok()?
-                    .num("Flow")?,
-                t.name.clone(),
-            ))
-        })
+        .filter_map(|t| Some((k.fam.resolve(k.fam.type_values(&t.name).unwrap_or(&[]), &[]).ok()?.num("Flow")?, t.name.clone())))
         .collect();
     types.sort_by(|a, b| a.0.total_cmp(&b.0));
     // room air leaves through an outlet, whatever the network is called
-    let extract = k
-        .fam
-        .connectors
-        .iter()
-        .any(|c| c.name == port.name && c.side == Some(PortSide::Outlet));
-    Some(AirTerminal {
-        extract,
-        above: port.at.z + 1.5 * port.size + 0.1,
-        types,
-    })
+    let extract = k.fam.connectors.iter().any(|c| c.name == port.name && c.side == Some(PortSide::Outlet));
+    Some(AirTerminal { extract, above: port.at.z + 1.5 * port.size + 0.1, types })
 }
 
 /// Room a pipe or a cable needs over a ceiling piece to turn into it, m.
@@ -1135,21 +806,11 @@ struct LeadUp {
 }
 
 fn lead_up(known: &[Known], size: &Size) -> Option<LeadUp> {
-    let k = known
-        .iter()
-        .find(|k| k.fam.name == size.family)
-        .filter(|k| matches!(k.fam.hosting, Hosting::Ceiling))?;
-    let at = k
-        .fam
-        .resolve(k.fam.type_values(&size.ty).unwrap_or(&[]), &[])
-        .ok()?;
+    let k = known.iter().find(|k| k.fam.name == size.family).filter(|k| matches!(k.fam.hosting, Hosting::Ceiling))?;
+    let at = k.fam.resolve(k.fam.type_values(&size.ty).unwrap_or(&[]), &[]).ok()?;
     let port = k.fam.ports(&at).ok()?.into_iter().find(|p| p.dir.z > 0.5)?;
     let drop = k.fam.params.iter().any(|p| p.name == "Drop" && p.instance);
-    let own = if drop {
-        at.num("Drop").unwrap_or(0.0)
-    } else {
-        0.0
-    };
+    let own = if drop { at.num("Drop").unwrap_or(0.0) } else { 0.0 };
     // a pendant already hangs low enough
     let above = (port.at.z + own + LEAD_ROOM).max(own);
     (own < LEAD_ROOM).then_some(LeadUp { above, hangs: drop })
@@ -1160,79 +821,41 @@ fn lead_up(known: &[Known], size: &Size) -> Option<LeadUp> {
 fn soffit(m: &Model, level: i64) -> f64 {
     let all = m.level_list().unwrap_or_default();
     let z = all.iter().find(|l| l.0 == level).map_or(0.0, |l| l.2);
-    let next = all
-        .iter()
-        .map(|l| l.2)
-        .filter(|e| *e > z + 1e-6)
-        .fold(f64::INFINITY, f64::min);
+    let next = all.iter().map(|l| l.2).filter(|e| *e > z + 1e-6).fold(f64::INFINITY, f64::min);
     if next.is_finite() {
         return next - z - FLOOR_DEPTH;
     }
     let q = "SELECT min(height) FROM wall WHERE level=?1 AND height > 2.0";
-    let h = m
-        .sql()
-        .query_row(q, [level], |r| r.get::<_, Option<f64>>(0))
-        .ok()
-        .flatten();
+    let h = m.sql().query_row(q, [level], |r| r.get::<_, Option<f64>>(0)).ok().flatten();
     h.unwrap_or(3.0)
 }
 
 /// The same clear of the beams of the storey, m over its floor.
 fn under_beams(m: &Model, level: i64, soffit: f64) -> f64 {
-    let z = m
-        .level_list()
-        .ok()
-        .and_then(|l| l.into_iter().find(|x| x.0 == level))
-        .map_or(0.0, |l| l.2);
+    let z = m.level_list().ok().and_then(|l| l.into_iter().find(|x| x.0 == level)).map_or(0.0, |l| l.2);
     let beams = m.member_meshes().unwrap_or_default();
-    let low = beams
-        .iter()
-        .filter(|b| b.0 == "beam")
-        .map(|b| b.3.positions.iter().fold(f64::INFINITY, |l, p| l.min(p.z)) - z);
-    low.filter(|h| *h > 2.0 && *h < soffit)
-        .fold(soffit, f64::min)
+    let low = beams.iter().filter(|b| b.0 == "beam").map(|b| b.3.positions.iter().fold(f64::INFINITY, |l, p| l.min(p.z)) - z);
+    low.filter(|h| *h > 2.0 && *h < soffit).fold(soffit, f64::min)
 }
 
 /// Plan boxes of the components already on a level's ceiling (or floor), world metres.
 pub(super) fn occupied(m: &Model, level: i64, ceiling: bool) -> Vec<(P, P)> {
-    let elev = m
-        .level_list()
-        .ok()
-        .and_then(|l| l.into_iter().find(|x| x.0 == level).map(|x| x.2))
-        .unwrap_or(0.0);
+    let elev = m.level_list().ok().and_then(|l| l.into_iter().find(|x| x.0 == level).map(|x| x.2)).unwrap_or(0.0);
     let q = "SELECT q.x0, q.y0, q.x1, q.y1, q.z0, q.z1 FROM comp c JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1";
-    let Ok(mut st) = m.sql().prepare(q) else {
-        return vec![];
-    };
+    let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
     let rows = st.query_map([level], |r| {
-        Ok((
-            (r.get::<_, f64>(0)?, r.get::<_, f64>(1)?),
-            (r.get::<_, f64>(2)?, r.get::<_, f64>(3)?),
-            r.get::<_, f64>(4)?,
-            r.get::<_, f64>(5)?,
-        ))
+        Ok(((r.get::<_, f64>(0)?, r.get::<_, f64>(1)?), (r.get::<_, f64>(2)?, r.get::<_, f64>(3)?), r.get::<_, f64>(4)?, r.get::<_, f64>(5)?))
     });
     let Ok(rows) = rows else { return vec![] };
     rows.filter_map(Result::ok)
-        .filter(|(_, _, z0, z1)| {
-            if ceiling {
-                *z1 > elev + 1.8
-            } else {
-                *z0 < elev + 1.2
-            }
-        })
+        .filter(|(_, _, z0, z1)| if ceiling { *z1 > elev + 1.8 } else { *z0 < elev + 1.2 })
         .map(|(lo, hi, _, _)| (lo, hi))
         .collect()
 }
 
 /// An item of half-size `half` at `q` touches none of the boxes `busy`.
 fn is_free(busy: &[(P, P)], q: P, half: f64) -> bool {
-    busy.iter().all(|(lo, hi)| {
-        q.0 + half + 0.05 <= lo.0
-            || q.0 - half - 0.05 >= hi.0
-            || q.1 + half + 0.05 <= lo.1
-            || q.1 - half - 0.05 >= hi.1
-    })
+    busy.iter().all(|(lo, hi)| q.0 + half + 0.05 <= lo.0 || q.0 - half - 0.05 >= hi.0 || q.1 + half + 0.05 <= lo.1 || q.1 - half - 0.05 >= hi.1)
 }
 
 /// A grid point moved off what is already there (lights beside sprinklers), by at most a third
@@ -1245,12 +868,7 @@ pub(super) fn clear_of(a: &Area, busy: &[(P, P)], p: P, half: f64, step: f64, cl
     let reach = step / 3.0;
     let mut d = 0.1;
     while d <= reach + 1e-9 {
-        for q in [
-            (p.0 + d, p.1),
-            (p.0 - d, p.1),
-            (p.0, p.1 + d),
-            (p.0, p.1 - d),
-        ] {
+        for q in [(p.0 + d, p.1), (p.0 - d, p.1), (p.0, p.1 + d), (p.0, p.1 - d)] {
             if free(q) && a.contains(q) && a.clearance(q) + 1e-9 >= clear.min(a.clearance(p)) {
                 return q;
             }
@@ -1267,12 +885,8 @@ fn set_sizes(known: &[Known], names: &[&str]) -> Result<Vec<Size>, String> {
 
 /// The use of a room: its stored kind, else what its name says.
 fn use_of(m: &Model, a: &Area) -> Option<RoomKind> {
-    let stored = a
-        .room
-        .and_then(|id| super::gen_import::prop(m, "room", id, super::gen_import::ROOM_KIND));
-    stored
-        .and_then(|s| super::gen_import::kind_word(&s))
-        .or_else(|| kinds::of_name(&a.name))
+    let stored = a.room.and_then(|id| super::gen_import::prop(m, "room", id, super::gen_import::ROOM_KIND));
+    stored.and_then(|s| super::gen_import::kind_word(&s)).or_else(|| kinds::of_name(&a.name))
 }
 
 /// The level as the fit-out rules see it: openings, and what stands on the floor.
@@ -1296,113 +910,56 @@ impl Floor {
         if let Ok(mut st) = m.sql().prepare(q) {
             let rows = st.query_map([level], |r| {
                 let f = |k: usize| r.get::<_, f64>(k);
-                Ok((
-                    (f(0)?, f(1)?),
-                    (f(2)?, f(3)?),
-                    f(4)?,
-                    f(5)?,
-                    r.get::<_, String>(6)?,
-                ))
+                Ok(((f(0)?, f(1)?), (f(2)?, f(3)?), f(4)?, f(5)?, r.get::<_, String>(6)?))
             });
             for (a, b, along, width, kind) in rows.into_iter().flatten().flatten() {
                 let l = len(sub(b, a));
                 if l > 1e-9 {
                     let at = |t: f64| (a.0 + (b.0 - a.0) * t / l, a.1 + (b.1 - a.1) * t / l);
-                    openings.push(RoomOpening {
-                        a: at(along),
-                        b: at(along + width),
-                        door: kind.to_lowercase().contains("door"),
-                    });
+                    openings.push(RoomOpening { a: at(along), b: at(along + width), door: kind.to_lowercase().contains("door") });
                 }
             }
         }
         let square = |lo: P, hi: P| [lo, (hi.0, lo.1), hi, (lo.0, hi.1)];
-        let mut taken: Vec<[P; 4]> = occupied(m, level, false)
-            .into_iter()
-            .map(|(lo, hi)| square(lo, hi))
-            .collect();
+        let mut taken: Vec<[P; 4]> = occupied(m, level, false).into_iter().map(|(lo, hi)| square(lo, hi)).collect();
         let points = |q: &str| -> Vec<P> {
-            let Ok(mut st) = m.sql().prepare(q) else {
-                return vec![];
-            };
-            let Ok(rows) = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?))) else {
-                return vec![];
-            };
+            let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
+            let Ok(rows) = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?))) else { return vec![] };
             rows.flatten().collect()
         };
         let h = COLUMN_HALF;
-        taken.extend(
-            points("SELECT x, y FROM col WHERE level=?1")
-                .into_iter()
-                .map(|p| square((p.0 - h, p.1 - h), (p.0 + h, p.1 + h))),
-        );
+        taken.extend(points("SELECT x, y FROM col WHERE level=?1").into_iter().map(|p| square((p.0 - h, p.1 - h), (p.0 + h, p.1 + h))));
         let ids: Vec<i64> = {
-            let st = m
-                .sql()
-                .prepare("SELECT id FROM stair WHERE level=?1 OR top_level=?1");
-            st.ok()
-                .and_then(|mut st| {
-                    st.query_map([level], |r| r.get(0))
-                        .ok()
-                        .map(|r| r.flatten().collect())
-                })
-                .unwrap_or_default()
+            let st = m.sql().prepare("SELECT id FROM stair WHERE level=?1 OR top_level=?1");
+            st.ok().and_then(|mut st| st.query_map([level], |r| r.get(0)).ok().map(|r| r.flatten().collect())).unwrap_or_default()
         };
         for id in ids {
             let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
-            for p in m
-                .stair_meshes(id)
-                .unwrap_or_default()
-                .iter()
-                .flat_map(|x| &x.positions)
-            {
+            for p in m.stair_meshes(id).unwrap_or_default().iter().flat_map(|x| &x.positions) {
                 lo = (lo.0.min(p.x), lo.1.min(p.y));
                 hi = (hi.0.max(p.x), hi.1.max(p.y));
             }
             if lo.0 <= hi.0 {
-                taken.push(square(
-                    (lo.0 - STAIR_FREE, lo.1 - STAIR_FREE),
-                    (hi.0 + STAIR_FREE, hi.1 + STAIR_FREE),
-                ));
+                taken.push(square((lo.0 - STAIR_FREE, lo.1 - STAIR_FREE), (hi.0 + STAIR_FREE, hi.1 + STAIR_FREE)));
             }
         }
         let mut uses: Vec<RoomKind> = vec![];
         if let Ok(mut st) = m.sql().prepare("SELECT id, name FROM room") {
             let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)));
             for (id, name) in rows.into_iter().flatten().flatten() {
-                let a = Area {
-                    room: Some(id),
-                    label: String::new(),
-                    name,
-                    outer: vec![],
-                    holes: vec![],
-                    area: 0.0,
-                    height: None,
-                };
+                let a = Area { room: Some(id), label: String::new(), name, outer: vec![], holes: vec![], area: 0.0, height: None };
                 uses.extend(use_of(m, &a));
             }
         }
         let count = |k: RoomKind| uses.iter().filter(|u| **u == k).count();
-        Floor {
-            openings,
-            taken,
-            lived_in: count(RoomKind::Living) > 0,
-            many: count(RoomKind::Kitchen) > 1,
-        }
+        Floor { openings, taken, lived_in: count(RoomKind::Living) > 0, many: count(RoomKind::Kitchen) > 1 }
     }
 
     /// The household a room belongs to: its unit, the house, or the room on its own.
     fn dwelling(&self, m: &Model, a: &Area) -> Option<u32> {
-        let unit = a
-            .room
-            .and_then(|id| super::gen_import::prop(m, "room", id, super::gen_import::UNIT));
+        let unit = a.room.and_then(|id| super::gen_import::prop(m, "room", id, super::gen_import::UNIT));
         match unit {
-            Some(u) => Some(
-                1 + u
-                    .bytes()
-                    .fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(u32::from(b)))
-                    % 1_000_000,
-            ),
+            Some(u) => Some(1 + u.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(u32::from(b))) % 1_000_000),
             None if !self.lived_in => None,
             None if self.many => Some(2_000_000 + a.room.unwrap_or(0) as u32),
             None => Some(0),
@@ -1411,17 +968,8 @@ impl Floor {
 }
 
 /// One room furnished by the rules for its use: the pieces, and what they left out.
-fn by_rules(
-    m: &Model,
-    level: i64,
-    floor: &Floor,
-    a: &Area,
-    kind: RoomKind,
-    dwell: &mut Dwellings,
-) -> Result<(Vec<Put>, Vec<String>), String> {
-    let height = a
-        .height
-        .unwrap_or_else(|| ceiling_z(m, level, a.outer.first().copied().unwrap_or_default()));
+fn by_rules(m: &Model, level: i64, floor: &Floor, a: &Area, kind: RoomKind, dwell: &mut Dwellings) -> Result<(Vec<Put>, Vec<String>), String> {
+    let height = a.height.unwrap_or_else(|| ceiling_z(m, level, a.outer.first().copied().unwrap_or_default()));
     let space = RoomSpace {
         ring: &a.outer,
         kind,
@@ -1452,31 +1000,14 @@ fn by_rules(
 /// The word of `set`: a room use the fit-out rules know.
 fn set_word(s: &str) -> Result<RoomKind, String> {
     let w = s.trim().to_lowercase();
-    RoomKind::ASKED
-        .iter()
-        .find(|x| **x == w)
-        .and_then(|x| RoomKind::parse(x))
-        .ok_or_else(|| {
-            let rest: Vec<&str> = RoomKind::ASKED
-                .iter()
-                .copied()
-                .filter(|x| !SETS.contains(x))
-                .collect();
-            format!(
-                "set {s}: use one of {}, {}",
-                SETS.join(", "),
-                rest.join(", ")
-            )
-        })
+    RoomKind::ASKED.iter().find(|x| **x == w).and_then(|x| RoomKind::parse(x)).ok_or_else(|| {
+        let rest: Vec<&str> = RoomKind::ASKED.iter().copied().filter(|x| !SETS.contains(x)).collect();
+        format!("set {s}: use one of {}, {}", SETS.join(", "), rest.join(", "))
+    })
 }
 
 /// `furnish`: the items of furniture in the rooms by their use, and a note per room.
-pub fn furnish(
-    m: &Model,
-    known: &[Known],
-    level: i64,
-    f: &J,
-) -> Result<(Vec<J>, Vec<RoomNote>), String> {
+pub fn furnish(m: &Model, known: &[Known], level: i64, f: &J) -> Result<(Vec<J>, Vec<RoomNote>), String> {
     if !f.is_object() {
         return Err(FURNISH_FORM.into());
     }
@@ -1486,41 +1017,19 @@ pub fn furnish(
     };
     let seats = match &f["seats"] {
         J::Null => None,
-        x => Some(
-            x.as_u64()
-                .filter(|n| (1..=40).contains(n))
-                .ok_or("seats must be a whole number from 1 to 40")? as usize,
-        ),
+        x => Some(x.as_u64().filter(|n| (1..=40).contains(n)).ok_or("seats must be a whole number from 1 to 40")? as usize),
     };
     let families: Vec<String> = match &f["families"] {
         J::Null => vec![],
-        J::Array(a) => a
-            .iter()
-            .map(|x| {
-                x.as_str()
-                    .map(str::to_string)
-                    .ok_or_else(|| format!("families: library names as text; {FURNISH_FORM}"))
-            })
-            .collect::<Result<_, _>>()?,
-        _ => {
-            return Err(format!(
-                "families must be a list of library names; {FURNISH_FORM}"
-            ))
-        }
+        J::Array(a) => a.iter().map(|x| x.as_str().map(str::to_string).ok_or_else(|| format!("families: library names as text; {FURNISH_FORM}"))).collect::<Result<_, _>>()?,
+        _ => return Err(format!("families must be a list of library names; {FURNISH_FORM}")),
     };
     let wall_word = f["wall"].as_str();
     let wall_ref: Option<(P, P)> = match wall_word.and_then(|w| w.trim().strip_prefix("wall:")) {
         None => None,
         Some(id) => {
-            let id: i64 = id
-                .trim()
-                .parse()
-                .map_err(|_| "wall:ID needs a number".to_string())?;
-            let ends =
-                m.sql()
-                    .query_row("SELECT ax, ay, bx, by FROM wall WHERE id=?1", [id], |r| {
-                        Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?)))
-                    });
+            let id: i64 = id.trim().parse().map_err(|_| "wall:ID needs a number".to_string())?;
+            let ends = m.sql().query_row("SELECT ax, ay, bx, by FROM wall WHERE id=?1", [id], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))));
             Some(ends.map_err(|_| format!("no wall {id}"))?)
         }
     };
@@ -1544,37 +1053,17 @@ pub fn furnish(
                     (true, true) => Some(format!("no fit-out rule for {}: give families", k.key())),
                     (false, true) => None,
                 };
-                notes.push(RoomNote {
-                    room: a.label.clone(),
-                    placed: puts.len(),
-                    note,
-                });
+                notes.push(RoomNote { room: a.label.clone(), placed: puts.len(), note });
                 items.extend(puts.iter().map(Put::item));
                 continue;
             }
         }
-        let mut plan = Plan::new(
-            a,
-            door_pts
-                .iter()
-                .copied()
-                .filter(|d| a.clearance(*d) < 0.6 || a.contains(*d))
-                .collect(),
-        );
+        let mut plan = Plan::new(a, door_pts.iter().copied().filter(|d| a.clearance(*d) < 0.6 || a.contains(*d)).collect());
         plan.north_deg = m.true_north_deg();
-        let mut note = RoomNote {
-            room: a.label.clone(),
-            ..Default::default()
-        };
+        let mut note = RoomNote { room: a.label.clone(), ..Default::default() };
         let along = |plan: &Plan| -> Result<(P, P, P, f64), String> {
             match (wall_ref, wall_word) {
-                (Some((p, q)), _) => plan.wall_near(p, q).ok_or_else(|| {
-                    format!(
-                        "{} does not bound {}",
-                        wall_word.unwrap_or_default(),
-                        a.label
-                    )
-                }),
+                (Some((p, q)), _) => plan.wall_near(p, q).ok_or_else(|| format!("{} does not bound {}", wall_word.unwrap_or_default(), a.label)),
                 (None, w) => plan.wall(w),
             }
         };
@@ -1635,10 +1124,7 @@ pub fn furnish(
         match result {
             Ok(missed) => {
                 if !missed.is_empty() {
-                    note.note = Some(format!(
-                        "no room clear of walls, doors and other furniture for {}",
-                        missed.join(", ")
-                    ));
+                    note.note = Some(format!("no room clear of walls, doors and other furniture for {}", missed.join(", ")));
                 }
             }
             Err(e) => note.note = Some(e),
@@ -1655,15 +1141,7 @@ mod tests {
     use super::*;
 
     fn rect_area(w: f64, h: f64) -> Area {
-        Area {
-            room: None,
-            name: String::new(),
-            label: "r".into(),
-            outer: vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)],
-            holes: vec![],
-            area: w * h,
-            height: None,
-        }
+        Area { room: None, name: String::new(), label: "r".into(), outer: vec![(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)], holes: vec![], area: w * h, height: None }
     }
 
     #[test]
@@ -1675,11 +1153,7 @@ mod tests {
         // a clearance larger than half a cell keeps the points off the walls all the same
         let pts = grid(&a, 2.0, 1.5);
         assert!(pts.iter().all(|p| a.clearance(*p) >= 1.5 - 1e-9), "{pts:?}");
-        let xs: Vec<f64> = pts
-            .iter()
-            .filter(|p| (p.1 - pts[0].1).abs() < 1e-9)
-            .map(|p| p.0)
-            .collect();
+        let xs: Vec<f64> = pts.iter().filter(|p| (p.1 - pts[0].1).abs() < 1e-9).map(|p| p.0).collect();
         assert!(xs.windows(2).all(|w| w[1] - w[0] <= 2.0 + 1e-9), "{xs:?}");
     }
 
@@ -1688,10 +1162,7 @@ mod tests {
         let hall = grid(&rect_area(100.0, 100.0), 0.3, 0.5);
         let e = over_cap(hall.len(), 0.3).expect("a 100 x 100 m hall at 0.3 m is over the cap");
         assert!(e.contains("spacing_m") && e.contains("5000"), "{e}");
-        assert_eq!(
-            over_cap(grid(&rect_area(19.8, 11.8), 12f64.sqrt(), 1.0).len(), 3.46),
-            None
-        );
+        assert_eq!(over_cap(grid(&rect_area(19.8, 11.8), 12f64.sqrt(), 1.0).len(), 3.46), None);
         assert_eq!(over_cap(FILL_MAX, 1.0), None, "exactly the cap is allowed");
     }
 
@@ -1714,13 +1185,7 @@ mod tests {
     }
 
     fn size(f: &str, w: f64, d: f64) -> Size {
-        Size {
-            family: f.into(),
-            ty: "t".into(),
-            w,
-            d,
-            hosting: Hosting::Floor,
-        }
+        Size { family: f.into(), ty: "t".into(), w, d, hosting: Hosting::Floor }
     }
 
     #[test]
@@ -1728,24 +1193,13 @@ mod tests {
         let a = rect_area(8.0, 6.0);
         let mut p = Plan::new(&a, vec![(2.5, 0.0)]);
         let w = p.wall(Some("north")).unwrap();
-        let missed = p.row(
-            w,
-            &[
-                size("Sink", 0.6, 0.45),
-                size("Fridge", 0.6, 0.65),
-                size("Cooker", 0.6, 0.6),
-            ],
-            0.0,
-        );
+        let missed = p.row(w, &[size("Sink", 0.6, 0.45), size("Fridge", 0.6, 0.65), size("Cooker", 0.6, 0.6)], 0.0);
         assert!(missed.is_empty(), "{missed:?}");
         assert_eq!(p.puts.len(), 3);
         for q in &p.puts {
             assert!(q.at.1 > 5.0, "{q:?}");
             // front (local -y) turned to face south, into the room
-            assert!(
-                q.rot_deg.abs() < 1e-6 || (q.rot_deg.abs() - 360.0).abs() < 1e-6,
-                "{q:?}"
-            );
+            assert!(q.rot_deg.abs() < 1e-6 || (q.rot_deg.abs() - 360.0).abs() < 1e-6, "{q:?}");
         }
         assert!(p.wall(Some("up")).is_err());
     }
@@ -1771,15 +1225,7 @@ mod tests {
         let a = rect_area(8.0, 6.0);
         let mut p = Plan::new(&a, vec![]);
         let w = p.wall(Some("north")).unwrap();
-        let missed = p.row(
-            w,
-            &[
-                size("Sink", 0.6, 0.45),
-                size("Long", 9.0, 0.5),
-                size("Cooker", 0.6, 0.6),
-            ],
-            0.0,
-        );
+        let missed = p.row(w, &[size("Sink", 0.6, 0.45), size("Long", 9.0, 0.5), size("Cooker", 0.6, 0.6)], 0.0);
         assert_eq!(missed, ["Long"]);
         assert_eq!(p.puts.len(), 2, "the sink and the cooker stand");
     }
@@ -1796,16 +1242,13 @@ mod tests {
     fn a_meeting_table_seats_the_number_asked_or_says_what_it_needs() {
         let a = rect_area(6.0, 4.0);
         let mut p = Plan::new(&a, vec![]);
-        p.meeting(&size("Table", 1.6, 0.8), &size("Chair", 0.45, 0.5), 8)
-            .unwrap();
+        p.meeting(&size("Table", 1.6, 0.8), &size("Chair", 0.45, 0.5), 8).unwrap();
         let chairs = p.puts.iter().filter(|q| q.family == "Chair").count();
         assert_eq!(chairs, 8);
         assert!(p.puts.iter().all(|q| a.contains(q.at)));
         let small = rect_area(2.5, 2.5);
         let mut p = Plan::new(&small, vec![]);
-        let e = p
-            .meeting(&size("Table", 1.6, 0.8), &size("Chair", 0.45, 0.5), 8)
-            .unwrap_err();
+        let e = p.meeting(&size("Table", 1.6, 0.8), &size("Chair", 0.45, 0.5), 8).unwrap_err();
         assert!(e.contains("fewer seats"), "{e}");
     }
 

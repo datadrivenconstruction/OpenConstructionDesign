@@ -30,21 +30,12 @@ pub fn build_state(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String
     match what.as_str() {
         "roofs" => {
             let ids: Vec<i64> = {
-                let mut st = m
-                    .sql()
-                    .prepare("SELECT id FROM roof ORDER BY id")
-                    .map_err(|e| e.to_string())?;
-                let rows = st
-                    .query_map([], |r| r.get::<_, i64>(0))
-                    .map_err(|e| e.to_string())?;
+                let mut st = m.sql().prepare("SELECT id FROM roof ORDER BY id").map_err(|e| e.to_string())?;
+                let rows = st.query_map([], |r| r.get::<_, i64>(0)).map_err(|e| e.to_string())?;
                 rows.flatten().collect()
             };
-            let sweeps: Vec<(i64, SweepSpec)> = m
-                .sweeps(None)
-                .map_err(|e| e.to_string())?
-                .into_iter()
-                .filter_map(|i| Some((i, m.sweep(i).ok()?)))
-                .collect();
+            let sweeps: Vec<(i64, SweepSpec)> =
+                m.sweeps(None).map_err(|e| e.to_string())?.into_iter().filter_map(|i| Some((i, m.sweep(i).ok()?))).collect();
             let list: Vec<J> = ids
                 .iter()
                 .filter_map(|id| {
@@ -110,10 +101,9 @@ pub fn build_state(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String
                     let plans: Vec<String> = vps
                         .iter()
                         .filter_map(|(_, v)| match v.view {
-                            ddc_model::ViewRef::Plan { level, .. } => levels
-                                .iter()
-                                .find(|l| l.0 == level)
-                                .map(|l| format!("level:{level} {}", l.1)),
+                            ddc_model::ViewRef::Plan { level, .. } => {
+                                levels.iter().find(|l| l.0 == level).map(|l| format!("level:{level} {}", l.1))
+                            }
                             ddc_model::ViewRef::View(_) | ddc_model::ViewRef::View3d(_) => None,
                         })
                         .collect();
@@ -130,8 +120,5 @@ pub fn build_state(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String
             o.put("sheets", &J::Array(list));
         }
     }
-    Ok(Done {
-        reply: o.finish(),
-        images: vec![],
-    })
+    Ok(Done { reply: o.finish(), images: vec![] })
 }

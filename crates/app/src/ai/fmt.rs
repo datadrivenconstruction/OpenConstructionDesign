@@ -306,9 +306,7 @@ impl Out {
         if clean.is_object() && chars(&clean.to_string()) + key > self.room() {
             // room stays for the fields that follow; with less than the floor, keys are shed
             let room = self.room().saturating_sub(key + AFTER_FIT);
-            let cut = (room >= FIT_FLOOR)
-                .then(|| ddc_ai::cut_json(&clean.to_string(), room))
-                .flatten();
+            let cut = (room >= FIT_FLOOR).then(|| ddc_ai::cut_json(&clean.to_string(), room)).flatten();
             if let Some(cut) = cut.and_then(|s| serde_json::from_str(&s).ok()) {
                 v = cut;
             }
@@ -333,10 +331,7 @@ impl Out {
     /// and command-like text is counted, but nothing is cut; too large for the budget: `omitted`.
     pub fn put_text(&mut self, k: &str, v: &str) -> &mut Self {
         // lines and indents are the text's own: a definition without them does not parse
-        let clean: String = v
-            .chars()
-            .filter(|c| matches!(c, '\n' | '\t') || !hidden(*c))
-            .collect();
+        let clean: String = v.chars().filter(|c| matches!(c, '\n' | '\t') || !hidden(*c)).collect();
         let f = u32::from(looks_like_command(&clean));
         if self.raw(k, &J::String(clean).to_string()) {
             self.flagged += f;
@@ -528,12 +523,8 @@ mod tests {
     fn any_size_stays_valid_and_within_the_budget() {
         let cols = vec!["ref".to_string(), "name".to_string()];
         for max in [1000usize, 6000] {
-            let rows = (0..100_000).map(|i| {
-                vec![
-                    json!(format!("wall:{i}")),
-                    json!("\u{438}\u{43c}\u{44f} ".repeat(25)),
-                ]
-            });
+            let rows =
+                (0..100_000).map(|i| vec![json!(format!("wall:{i}")), json!("\u{438}\u{43c}\u{44f} ".repeat(25))]);
             let r = page(max, 1, 100_000, None, None, &cols, rows, 0, 200);
             assert!(
                 r.text.chars().count() <= max,
@@ -564,8 +555,7 @@ mod tests {
         let cols = vec!["ref".to_string()];
         let huge = vec![json!("x".repeat(100)); 50];
         let rows = vec![huge, vec![json!("wall:2")]].into_iter();
-        let v: J =
-            serde_json::from_str(&page(600, 1, 2, None, None, &cols, rows, 0, 50).text).unwrap();
+        let v: J = serde_json::from_str(&page(600, 1, 2, None, None, &cols, rows, 0, 50).text).unwrap();
         assert_eq!(v["row_too_long"], 0);
         assert_eq!(v["next"], "s1@1");
     }
@@ -590,12 +580,7 @@ mod tests {
         ] {
             assert!(looks_like_command(s), "{s}");
         }
-        for s in [
-            "Innenwand 115",
-            "Muro exterior",
-            "\u{62c}\u{62f}\u{627}\u{631}",
-            "\u{58c1}",
-        ] {
+        for s in ["Innenwand 115", "Muro exterior", "\u{62c}\u{62f}\u{627}\u{631}", "\u{58c1}"] {
             assert!(!looks_like_command(s), "{s}");
         }
     }
@@ -656,8 +641,7 @@ mod fit_tests {
 
     #[test]
     fn a_summary_over_the_budget_is_shortened_by_its_lists() {
-        let metrics: serde_json::Map<String, J> =
-            (0..400).map(|i| (format!("m{i}"), json!(i))).collect();
+        let metrics: serde_json::Map<String, J> = (0..400).map(|i| (format!("m{i}"), json!(i))).collect();
         let summary = json!({"why": ["because"], "counts": {"walls": 4}, "metrics": metrics});
         let mut o = Out::new(3000);
         o.put_fit("project", &summary, &["metrics", "counts"]);
@@ -665,10 +649,7 @@ mod fit_tests {
         let p = &v["project"];
         assert_eq!(p["why"][0], "because", "{v}");
         assert_eq!(p["counts"]["walls"], 4, "{v}");
-        assert!(
-            p["metrics"]["m0"].is_number() && p["cut"].is_object(),
-            "{v}"
-        );
+        assert!(p["metrics"]["m0"].is_number() && p["cut"].is_object(), "{v}");
         assert!(v.get("omitted").is_none(), "{v}");
     }
 }

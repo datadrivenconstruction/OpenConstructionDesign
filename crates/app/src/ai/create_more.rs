@@ -11,9 +11,7 @@ use super::modify_plan::ToolStep;
 use super::plan::{ElRef, IdOrNew, NewElem, PlanOp};
 use super::session::{Core, Done};
 use super::sets::norm_cat;
-use super::tools_write::{
-    f, member_level, p2, plan_type, ring, steel_params, text_field, title_of, why_of,
-};
+use super::tools_write::{f, member_level, p2, plan_type, ring, steel_params, text_field, title_of, why_of};
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use serde_json::{json, Value as J};
@@ -40,13 +38,9 @@ pub(super) fn planned_type(c: &Core, table: &str, want: &str) -> Option<ElRef> {
     c.plan.items.iter().rev().find_map(|i| match &i.op {
         PlanOp::NewType(t) | PlanOp::NewTypeRoles(t, _)
             if ddc_ai::names::key(&t.name) == want
-                && super::plan::type_table(&format!("{}_type", type_word(&t.cat))).ok()
-                    == Some(table) =>
+                && super::plan::type_table(&format!("{}_type", type_word(&t.cat))).ok() == Some(table) =>
         {
-            Some(ElRef {
-                cat: table.to_string(),
-                id: IdOrNew::New(t.slot),
-            })
+            Some(ElRef { cat: table.to_string(), id: IdOrNew::New(t.slot) })
         }
         _ => None,
     })
@@ -73,10 +67,7 @@ pub(super) fn planned_levels(c: &Core) -> Vec<(i64, String)> {
             ModelStep::Tool {
                 step: ToolStep::AddLevel { name, .. },
                 expect,
-            } => expect
-                .iter()
-                .find(|r| r.0 == "level")
-                .map(|r| (r.1, name.clone())),
+            } => expect.iter().find(|r| r.0 == "level").map(|r| (r.1, name.clone())),
             _ => None,
         })
         .collect()
@@ -90,12 +81,7 @@ pub(super) fn level_known(c: &Core, id: i64) -> bool {
 /// A level given as `level:N`, a bare number in text, or its name (any case).
 pub(super) fn level_named(c: &Core, s: &str) -> Result<i64, String> {
     let t = s.trim();
-    let num = t
-        .strip_prefix("level:")
-        .unwrap_or(t)
-        .trim()
-        .parse::<i64>()
-        .ok();
+    let num = t.strip_prefix("level:").unwrap_or(t).trim().parse::<i64>().ok();
     if let Some(id) = num.filter(|id| level_known(c, *id)) {
         return Ok(id);
     }
@@ -107,17 +93,13 @@ pub(super) fn level_named(c: &Core, s: &str) -> Result<i64, String> {
         .ok_or_else(|| {
             CmdError::wire(
                 ErrorCode::NotFound,
-                format!(
-                    "no level {}: see list_levels, or plan it with create_level",
-                    fmt::text(t)
-                ),
+                format!("no level {}: see list_levels, or plan it with create_level", fmt::text(t)),
             )
         })
 }
 
 /// An empty `items` list: what to put in it.
-pub(super) const EMPTY_ITEMS: &str =
-    "items is empty: give one object per element; describe_category <cat> lists its fields";
+pub(super) const EMPTY_ITEMS: &str = "items is empty: give one object per element; describe_category <cat> lists its fields";
 
 /// The refusal of a category word `create_elements` reads but does not make, with the way on.
 pub(super) fn not_creatable(word: &str) -> String {
@@ -138,14 +120,7 @@ pub(super) fn not_creatable(word: &str) -> String {
 pub(super) fn new_elem(c: &Core, cat: &str, o: &J, level: i64) -> Result<NewElem, String> {
     Ok(match cat {
         "shaft" => {
-            let r = ring(
-                if o["ring"].is_null() {
-                    &o["outer"]
-                } else {
-                    &o["ring"]
-                },
-                "ring",
-            )?;
+            let r = ring(if o["ring"].is_null() { &o["outer"] } else { &o["ring"] }, "ring")?;
             if r.len() < 3 {
                 return Err("ring needs at least three points".into());
             }
@@ -154,13 +129,7 @@ pub(super) fn new_elem(c: &Core, cat: &str, o: &J, level: i64) -> Result<NewElem
             }
             let top_level = super::tools_write::level_of(c, o, "top_level", level)?;
             let (base_offset, top_offset) = (f(o, "base_offset", 0.0)?, f(o, "top_offset", 0.0)?);
-            NewElem::Shaft {
-                level,
-                top_level,
-                base_offset,
-                top_offset,
-                ring: r,
-            }
+            NewElem::Shaft { level, top_level, base_offset, top_offset, ring: r }
         }
         "grid" => {
             let name = text_field(o, "name")?;
@@ -180,12 +149,8 @@ pub(super) fn new_elem(c: &Core, cat: &str, o: &J, level: i64) -> Result<NewElem
 
 fn steel_conn(c: &Core, o: &J) -> Result<NewElem, String> {
     use ddc_geom::steel::ConnKind;
-    let word = o["type"]
-        .as_str()
-        .or(o["kind"].as_str())
-        .ok_or("type must name a connection")?;
-    let kind =
-        ConnKind::parse(word.trim()).ok_or_else(|| format!("unknown type {}", fmt::text(word)))?;
+    let word = o["type"].as_str().or(o["kind"].as_str()).ok_or("type must name a connection")?;
+    let kind = ConnKind::parse(word.trim()).ok_or_else(|| format!("unknown type {}", fmt::text(word)))?;
     if let Some(why) = kind.cut_not_made() {
         return Err(why.into());
     }
@@ -194,32 +159,18 @@ fn steel_conn(c: &Core, o: &J) -> Result<NewElem, String> {
         .ok_or("members must be a list of column, beam and brace references")?
         .iter()
         .map(|v| {
-            let s = v
-                .as_str()
-                .ok_or("members must be references like column:3")?;
+            let s = v.as_str().ok_or("members must be references like column:3")?;
             let r = ElRef::parse(s).map_err(|e| e.0)?;
-            let cat = norm_cat(&r.cat)
-                .or((r.cat.trim() == "brace").then_some("brace"))
-                .unwrap_or("");
+            let cat = norm_cat(&r.cat).or((r.cat.trim() == "brace").then_some("brace")).unwrap_or("");
             if !ddc_model::STEEL_MEMBER_KINDS.contains(&cat) {
-                return Err(format!(
-                    "{}: only columns, beams and braces connect",
-                    fmt::text(s)
-                ));
+                return Err(format!("{}: only columns, beams and braces connect", fmt::text(s)));
             }
-            Ok(ElRef {
-                cat: cat.to_string(),
-                id: r.id,
-            })
+            Ok(ElRef { cat: cat.to_string(), id: r.id })
         })
         .collect::<Result<Vec<_>, String>>()?;
     let (lo, hi) = kind.arity();
     if members.len() < lo || members.len() > hi {
-        return Err(format!(
-            "{} takes {lo}..{hi} members: {}",
-            kind.key(),
-            kind.members_hint()
-        ));
+        return Err(format!("{} takes {lo}..{hi} members: {}", kind.key(), kind.members_hint()));
     }
     let first = c.ed.levels().first().map(|l| l.0).unwrap_or(0);
     let default = member_level(c, &members[0]).unwrap_or(first);
@@ -233,12 +184,7 @@ fn steel_conn(c: &Core, o: &J) -> Result<NewElem, String> {
 
 /// `create_elements` on a type table: every item a type, each its own plan item so a wrong one
 /// is dropped alone.
-pub(super) fn create_types(
-    c: &mut Core,
-    a: &J,
-    table: &str,
-    cx: &CallCx<'_>,
-) -> Result<Done, String> {
+pub(super) fn create_types(c: &mut Core, a: &J, table: &str, cx: &CallCx<'_>) -> Result<Done, String> {
     let list = a["items"].as_array().ok_or("items must be a list")?;
     if list.is_empty() {
         return Err(EMPTY_ITEMS.to_string());
@@ -256,29 +202,15 @@ pub(super) fn create_types(
     // it back out: the call adds all its types or none
     let mut named = vec![];
     for (i, o) in list.iter().enumerate() {
-        let name = o["name"]
-            .as_str()
-            .filter(|n| !n.trim().is_empty())
-            .ok_or_else(|| format!("item {}: every type needs a name", i + 1))?;
-        if named
-            .iter()
-            .any(|n: &&str| n.trim().eq_ignore_ascii_case(name.trim()))
-        {
-            return Err(format!(
-                "item {}: the name {} comes twice",
-                i + 1,
-                fmt::text(name)
-            ));
+        let name = o["name"].as_str().filter(|n| !n.trim().is_empty()).ok_or_else(|| format!("item {}: every type needs a name", i + 1))?;
+        if named.iter().any(|n: &&str| n.trim().eq_ignore_ascii_case(name.trim())) {
+            return Err(format!("item {}: the name {} comes twice", i + 1, fmt::text(name)));
         }
         named.push(name);
     }
     let (mut items, mut created) = (vec![], vec![]);
     for (o, name) in list.iter().zip(named) {
-        let fields = if o["fields"].is_object() {
-            o["fields"].clone()
-        } else {
-            o.clone()
-        };
+        let fields = if o["fields"].is_object() { o["fields"].clone() } else { o.clone() };
         let title = match title_of(a) {
             t if t.is_empty() => name.to_string(),
             t => format!("{t}: {name}"),
@@ -294,8 +226,7 @@ pub(super) fn create_types(
                 Err(e) => return fail(c, &items, e),
             }
         }
-        let one =
-            json!({"title": title, "why": why_of(a), "cat": cat, "name": name, "fields": fields});
+        let one = json!({"title": title, "why": why_of(a), "cat": cat, "name": name, "fields": fields});
         match plan_type(c, &one, cx) {
             Ok((added, refs)) => {
                 items.push(added.0);
@@ -307,20 +238,9 @@ pub(super) fn create_types(
     let mut out = Out::new(c.max_chars);
     out.put("items", &json!(items));
     out.put("created", &json!(created));
-    out.put(
-        "note",
-        &json!("each type is its own plan item; use the refs as `type` of elements"),
-    );
-    let slots: Vec<u32> = created
-        .iter()
-        .filter_map(|r: &String| ElRef::parse(r).ok()?.slot())
-        .collect();
-    Ok(super::tools_write::read_back(
-        c,
-        out.finish().into(),
-        a,
-        slots,
-    ))
+    out.put("note", &json!("each type is its own plan item; use the refs as `type` of elements"));
+    let slots: Vec<u32> = created.iter().filter_map(|r: &String| ElRef::parse(r).ok()?.slot()).collect();
+    Ok(super::tools_write::read_back(c, out.finish().into(), a, slots))
 }
 
 /// A type the plan refuses takes the ones before it back out.
@@ -344,25 +264,16 @@ mod tests {
     #[test]
     fn the_named_categories_are_the_ones_taken() {
         for w in CREATE_CATS {
-            assert!(
-                norm_cat(w).is_some() || type_table(w).is_ok(),
-                "{w} is named but not taken"
-            );
+            assert!(norm_cat(w).is_some() || type_table(w).is_ok(), "{w} is named but not taken");
         }
         for table in ["wall_type", "slab_type", "member_type", "comp_type"] {
             assert_eq!(type_table(table).ok(), Some(table));
-            assert!(
-                CREATE_CATS.contains(&table),
-                "{table} is taken but not named"
-            );
+            assert!(CREATE_CATS.contains(&table), "{table} is taken but not named");
         }
         // describe_category tells how to fill every element category named
         for w in CREATE_CATS.iter().filter(|w| type_table(w).is_err()) {
             let f = super::super::tools_read::category_fields;
-            assert!(
-                norm_cat(w).and_then(f).or_else(|| f(w)).is_some(),
-                "{w} has no fields to describe"
-            );
+            assert!(norm_cat(w).and_then(f).or_else(|| f(w)).is_some(), "{w} has no fields to describe");
         }
     }
 }

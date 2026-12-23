@@ -28,11 +28,8 @@ pub fn source(c: &Core, path: Option<&str>) -> Result<(Ids, String), String> {
                 return Err("path must name a .ids file".into());
             }
             let file = super::tools_write::local_file_arg(p, c.project_file().as_deref())?;
-            let (d, _) = ids::read_file(&file)
-                .map_err(|e| format!("cannot read the IDS: {}", fmt::text(&e)))?;
-            let name = file
-                .file_name()
-                .map_or_else(|| p.into(), |n| n.to_string_lossy().into());
+            let (d, _) = ids::read_file(&file).map_err(|e| format!("cannot read the IDS: {}", fmt::text(&e)))?;
+            let name = file.file_name().map_or_else(|| p.into(), |n| n.to_string_lossy().into());
             Ok((d, name))
         }
         None => match ids::stored(&c.ed.model)? {
@@ -44,11 +41,7 @@ pub fn source(c: &Core, path: Option<&str>) -> Result<(Ids, String), String> {
 
 /// One reason as words: `missing Pset_WallCommon.FireRating = EI30 (found: none)`.
 pub fn reason_text(r: &ids::Reason) -> String {
-    let found = if r.found.is_empty() {
-        String::new()
-    } else {
-        format!(" (found: {})", r.found.join(", "))
-    };
+    let found = if r.found.is_empty() { String::new() } else { format!(" (found: {})", r.found.join(", ")) };
     format!("{} {}{found}", r.code, r.facet)
 }
 
@@ -65,15 +58,9 @@ fn spec_json(s: &SpecResult, limit: usize) -> J {
             })
         })
         .collect();
-    let bad: std::collections::HashSet<&ddc_model::ElKey> =
-        s.fails.iter().map(|f| &f.key).collect();
-    let passing: Vec<String> = s
-        .applicable
-        .iter()
-        .filter(|k| !bad.contains(k))
-        .take(limit)
-        .map(|k| format!("{}:{}", k.0, k.1))
-        .collect();
+    let bad: std::collections::HashSet<&ddc_model::ElKey> = s.fails.iter().map(|f| &f.key).collect();
+    let passing: Vec<String> =
+        s.applicable.iter().filter(|k| !bad.contains(k)).take(limit).map(|k| format!("{}:{}", k.0, k.1)).collect();
     let mut o = json!({
         "name": fmt::text(&s.name),
         "ok": s.ok(),
@@ -94,23 +81,10 @@ fn spec_json(s: &SpecResult, limit: usize) -> J {
     o
 }
 
-fn reply(
-    c: &Core,
-    rep: &Report,
-    source: &str,
-    only: Option<&str>,
-    limit: usize,
-) -> Result<Done, String> {
-    let specs: Vec<&SpecResult> = rep
-        .specs
-        .iter()
-        .filter(|s| only.is_none_or(|n| s.name == n))
-        .collect();
+fn reply(c: &Core, rep: &Report, source: &str, only: Option<&str>, limit: usize) -> Result<Done, String> {
+    let specs: Vec<&SpecResult> = rep.specs.iter().filter(|s| only.is_none_or(|n| s.name == n)).collect();
     if specs.is_empty() {
-        return Err(format!(
-            "the IDS has no specification named '{}'",
-            fmt::text(only.unwrap_or_default())
-        ));
+        return Err(format!("the IDS has no specification named '{}'", fmt::text(only.unwrap_or_default())));
     }
     let list: Vec<J> = specs.iter().map(|s| spec_json(s, limit)).collect();
     let passed = specs.iter().filter(|s| s.ok()).count();
@@ -118,10 +92,7 @@ fn reply(
     o.put("ids", &json!(fmt::text(&rep.title)));
     o.put("source", &json!(fmt::text(source)));
     o.put("elements", &json!(rep.elements));
-    o.put(
-        "specs_passed",
-        &json!(format!("{passed} of {}", specs.len())),
-    );
+    o.put("specs_passed", &json!(format!("{passed} of {}", specs.len())));
     o.put("basis", &json!(BASIS));
     o.list("specs", &list);
     Ok(o.finish().into())
@@ -133,9 +104,7 @@ fn check_file(c: &Core, ifc: &str, d: &Ids) -> Result<Report, String> {
         return Err("ifc must name an .ifc file".into());
     }
     let file = super::tools_write::local_file_arg(ifc, c.project_file().as_deref())?;
-    let size = ddc_model::fs::metadata(&file)
-        .map_err(|e| e.to_string())?
-        .len();
+    let size = ddc_model::fs::metadata(&file).map_err(|e| e.to_string())?.len();
     if size > IFC_MAX {
         return Err(format!("the IFC file is larger than {} MB", IFC_MAX >> 20));
     }
@@ -161,11 +130,7 @@ pub(super) fn check_ids(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, S
 }
 
 fn passed_text(rep: &Report) -> String {
-    format!(
-        "{} of {}",
-        rep.specs.iter().filter(|s| s.ok()).count(),
-        rep.specs.len()
-    )
+    format!("{} of {}", rep.specs.iter().filter(|s| s.ok()).count(), rep.specs.len())
 }
 
 /// The report of the check offered as a file; the person picks where it goes.
@@ -176,11 +141,7 @@ pub(super) fn export_ids_report(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result
     };
     let (rep, name) = run(c, a)?;
     let passed = passed_text(&rep);
-    c.send(FromWorker::Req(ReqOffer::Ids {
-        rep: Box::new(rep),
-        source: name.clone(),
-        fmt: f,
-    }));
+    c.send(FromWorker::Req(ReqOffer::Ids { rep: Box::new(rep), source: name.clone(), fmt: f }));
     let mut o = Out::new(c.max_chars);
     o.put("source", &json!(fmt::text(&name)));
     o.put("specs_passed", &json!(passed));
@@ -198,10 +159,7 @@ pub(super) fn ids_to_issues(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done
     if let Some(only) = a["spec"].as_str() {
         rep.specs.retain(|s| s.name == only);
         if rep.specs.is_empty() {
-            return Err(format!(
-                "the IDS has no specification named '{}'",
-                fmt::text(only)
-            ));
+            return Err(format!("the IDS has no specification named '{}'", fmt::text(only)));
         }
     }
     let (fresh, old) = ids_out::drafts(&c.ed.model, &rep, &name, &ids_out::labels_now())?;
@@ -216,10 +174,7 @@ pub(super) fn ids_to_issues(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done
     o.put("drafted", &json!(titles));
     o.put("already_issues", &json!(old.len()));
     if titles.is_empty() {
-        o.put(
-            "note",
-            &json!("no failing specification without an issue: nothing to draft"),
-        );
+        o.put("note", &json!("no failing specification without an issue: nothing to draft"));
     } else {
         o.put("status", &json!("awaiting_confirmation"));
         o.put("note", &json!(AWAITING_CARD_SAVE));
@@ -241,24 +196,8 @@ mod tests {
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
         let m = &mut ed.model;
         let lv = m.add_level("L1", 0.0).unwrap();
-        let t = m
-            .add_wall_type(
-                "w",
-                &[ddc_model::LayerSpec {
-                    material: "brick".into(),
-                    thickness: 0.2,
-                }],
-            )
-            .unwrap();
-        let s = ddc_model::WallSpec {
-            a: (0.0, 0.0),
-            b: (4.0, 0.0),
-            level: lv,
-            base_offset: 0.0,
-            height: 3.0,
-            wall_type: t,
-            offset0: None,
-        };
+        let t = m.add_wall_type("w", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let s = ddc_model::WallSpec { a: (0.0, 0.0), b: (4.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
         m.add_wall(&s).unwrap();
         ids::store(&ed.model, "client.ids", IDS).unwrap();
         ed
@@ -270,27 +209,11 @@ mod tests {
         let mut run = PureRun::of_editor(&ed, "export_ids_report");
         let o = run.call("export_ids_report", &json!({"format": "xlsx"}));
         assert!(!o.is_error, "{}", o.text);
-        assert!(
-            o.text.contains("awaiting_confirmation") && o.text.contains("0 of 1"),
-            "{}",
-            o.text
-        );
-        let offers: Vec<FromWorker> = run
-            .sent()
-            .into_iter()
-            .filter(|m| matches!(m, FromWorker::Req(_)))
-            .collect();
-        let [FromWorker::Req(ReqOffer::Ids { rep, source, fmt })] = offers.as_slice() else {
-            panic!("one IDS offer")
-        };
-        assert_eq!(
-            (source.as_str(), *fmt, rep.specs.len()),
-            ("client.ids", Fmt::Xlsx, 1)
-        );
-        assert!(
-            run.call("export_ids_report", &json!({"format": "docx"}))
-                .is_error
-        );
+        assert!(o.text.contains("awaiting_confirmation") && o.text.contains("0 of 1"), "{}", o.text);
+        let offers: Vec<FromWorker> = run.sent().into_iter().filter(|m| matches!(m, FromWorker::Req(_))).collect();
+        let [FromWorker::Req(ReqOffer::Ids { rep, source, fmt })] = offers.as_slice() else { panic!("one IDS offer") };
+        assert_eq!((source.as_str(), *fmt, rep.specs.len()), ("client.ids", Fmt::Xlsx, 1));
+        assert!(run.call("export_ids_report", &json!({"format": "docx"})).is_error);
     }
 
     #[test]
@@ -303,10 +226,7 @@ mod tests {
         assert_eq!(drafts.len(), 1, "{}", o.text);
         assert_eq!(drafts[0].title, "Walls need a fire rating");
         assert_eq!(drafts[0].elements.len(), 1);
-        assert!(
-            run.call("ids_to_issues", &json!({"spec": "Doors"}))
-                .is_error
-        );
+        assert!(run.call("ids_to_issues", &json!({"spec": "Doors"})).is_error);
     }
 
     #[test]
@@ -314,8 +234,7 @@ mod tests {
         let mut ed = editor();
         let (d, name) = (ids::parse(IDS).unwrap(), "client.ids");
         let rep = ids::check(&mut ed.model, &d).unwrap();
-        let made = ids_out::make_issues(&mut ed, &rep, name, &ids::report::Labels::default(), "me")
-            .unwrap();
+        let made = ids_out::make_issues(&mut ed, &rep, name, &ids::report::Labels::default(), "me").unwrap();
         assert_eq!(made.created, 1);
         let mut run = PureRun::of_editor(&ed, "ids_to_issues_again");
         let o = run.call("ids_to_issues", &json!({}));

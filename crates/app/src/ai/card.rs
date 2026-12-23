@@ -65,9 +65,8 @@ fn n3(x: f64) -> String {
 
 fn unit_of(k: &str) -> &'static str {
     match k {
-        "length" | "width" | "height" | "thickness" | "sill" | "offset" | "depth" | "perimeter" => {
-            " m"
-        }
+        "length" | "width" | "height" | "thickness" | "sill" | "offset" | "depth"
+        | "perimeter" => " m",
         "area" | "surface" => " m2",
         "volume" => " m3",
         _ => "",
@@ -387,9 +386,7 @@ mod tests {
             name: "n".repeat(300),
             mark: "m".repeat(300),
             level: "Level ".repeat(30),
-            nums: (0..n)
-                .map(|i| (format!("dim{i}"), i as f64 * 1.2345))
-                .collect(),
+            nums: (0..n).map(|i| (format!("dim{i}"), i as f64 * 1.2345)).collect(),
             props: (0..n)
                 .map(|i| (format!("param_{i:03}"), "value ".repeat(20)))
                 .collect(),
@@ -466,7 +463,14 @@ mod tests {
 
     #[test]
     fn a_door_between_two_rooms_lists_both() {
-        let sq = |x0: f64| vec![vec![(x0, 0.0), (x0 + 4.0, 0.0), (x0 + 4.0, 4.0), (x0, 4.0)]];
+        let sq = |x0: f64| {
+            vec![vec![
+                (x0, 0.0),
+                (x0 + 4.0, 0.0),
+                (x0 + 4.0, 4.0),
+                (x0, 4.0),
+            ]]
+        };
         let p = (4.0, 2.0);
         assert!(near_region(&sq(0.0), p, 0.3));
         assert!(near_region(&sq(4.0), p, 0.3));
@@ -533,17 +537,13 @@ mod tests {
     #[test]
     fn summary_tells_where_true_north_is_only_when_it_is_turned() {
         let said = |north_deg| {
-            let v: J = serde_json::from_str(&summary(&SummaryIn { north_deg, ..big() }, 3000).text)
-                .unwrap();
+            let v: J = serde_json::from_str(&summary(&SummaryIn { north_deg, ..big() }, 3000).text).unwrap();
             v["north"].as_str().map(str::to_string)
         };
         assert_eq!(said(0.0), None);
         assert_eq!(said(f64::NAN), None);
         let t = said(37.0).unwrap();
-        assert!(
-            t.contains("37.0 deg counter-clockwise from plan +y") && t.contains("facade"),
-            "{t}"
-        );
+        assert!(t.contains("37.0 deg counter-clockwise from plan +y") && t.contains("facade"), "{t}");
     }
 
     #[test]

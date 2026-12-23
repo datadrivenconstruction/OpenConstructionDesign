@@ -9,34 +9,13 @@ use serde_json::{json, Map, Value as J};
 
 pub use ddc_ai::catalog::{GEO_OP_EXAMPLE as EXAMPLE, GEO_OP_SHORT as SHORT};
 
+
 /// Names a number or text stands for as a length in these operations.
 const LEN_KEYS: [&str; 22] = [
-    "w",
-    "h",
-    "b",
-    "t",
-    "tw",
-    "tf",
-    "r",
-    "r_out",
-    "r_in",
-    "start",
-    "end",
-    "thickness",
-    "span",
-    "rise",
-    "radius",
-    "oculus",
-    "lx",
-    "ly",
-    "width",
-    "depth",
-    "node",
-    "glass",
+    "w", "h", "b", "t", "tw", "tf", "r", "r_out", "r_in", "start", "end", "thickness", "span",
+    "rise", "radius", "oculus", "lx", "ly", "width", "depth", "node", "glass",
 ];
-const POINT_KEYS: [&str; 7] = [
-    "origin", "axis_a", "axis_b", "center", "corner", "near", "to",
-];
+const POINT_KEYS: [&str; 7] = ["origin", "axis_a", "axis_b", "center", "corner", "near", "to"];
 /// Names that are a point in one operation and something else in another: a point is read only
 /// where one is written.
 const MIXED_KEYS: [&str; 3] = ["a", "at", "vertex"];
@@ -83,9 +62,7 @@ fn coords(x: &J) -> Option<Vec<f64>> {
     match x {
         J::Array(a) if a.len() == 2 || a.len() == 3 => a.iter().map(metres).collect(),
         J::String(s) => {
-            let s = s
-                .replace(['\u{60c}', '\u{3001}'], ",")
-                .replace('\u{61b}', ";");
+            let s = s.replace(['\u{60c}', '\u{3001}'], ",").replace('\u{61b}', ";");
             let parts: Vec<&str> = if s.contains(';') {
                 s.split(';').collect()
             } else if s.contains(',') {
@@ -100,11 +77,7 @@ fn coords(x: &J) -> Option<Vec<f64>> {
             }
         }
         J::Object(o) if o.contains_key("x") && o.contains_key("y") => {
-            let unit = o
-                .get("unit")
-                .and_then(J::as_str)
-                .and_then(unit_factor)
-                .unwrap_or(1.0);
+            let unit = o.get("unit").and_then(J::as_str).and_then(unit_factor).unwrap_or(1.0);
             let part = |k: &str| match o.get(k) {
                 None => Some(0.0),
                 // a bare component is in the point's own unit, a text or {v, unit} one in its own
@@ -181,32 +154,22 @@ fn frame(o: &mut Map<String, J>) {
     if let Some(p) = o.get("origin").and_then(p3) {
         o.insert("origin".into(), p);
     }
-    for (k, d) in [
-        ("x", json!({"x": 1, "y": 0, "z": 0})),
-        ("z", json!({"x": 0, "y": 0, "z": 1})),
-    ] {
+    for (k, d) in [("x", json!({"x": 1, "y": 0, "z": 0})), ("z", json!({"x": 0, "y": 0, "z": 1}))] {
         let v = o.get(k).and_then(dir).unwrap_or(d);
         o.insert(k.into(), v);
     }
-    o.entry("origin")
-        .or_insert_with(|| json!({"x": 0, "y": 0, "z": 0, "unit": "m"}));
+    o.entry("origin").or_insert_with(|| json!({"x": 0, "y": 0, "z": 0, "unit": "m"}));
 }
 
 /// A section name with its sizes in the strict shape: `circle` with a diameter, a round or
 /// rectangular hollow section by outside size and wall.
 fn profile(o: &mut Map<String, J>) {
-    let shape = o
-        .get("shape")
-        .and_then(J::as_str)
-        .unwrap_or_default()
-        .to_lowercase();
+    let shape = o.get("shape").and_then(J::as_str).unwrap_or_default().to_lowercase();
     let get = |o: &Map<String, J>, k: &str| o.get(k).and_then(metres);
     match shape.as_str() {
         "rectangle" | "square" => {
             o.insert("shape".into(), json!("rect"));
-            let side = get(o, "side")
-                .or_else(|| get(o, "w"))
-                .or_else(|| get(o, "b"));
+            let side = get(o, "side").or_else(|| get(o, "w")).or_else(|| get(o, "b"));
             if shape == "square" {
                 if let Some(s) = side {
                     o.insert("w".into(), len(s));
@@ -286,9 +249,7 @@ fn form(o: &mut Map<String, J>) {
 /// Every point of a list, or of a list of lists.
 fn points(v: &mut J) {
     for x in v.as_array_mut().into_iter().flatten() {
-        let nested = x
-            .as_array()
-            .is_some_and(|a| a.iter().any(|y| y.is_array() || y.is_object()));
+        let nested = x.as_array().is_some_and(|a| a.iter().any(|y| y.is_array() || y.is_object()));
         if nested {
             points(x);
         } else if let Some(n) = p2_or_p3(x) {
@@ -383,9 +344,7 @@ pub fn normalize(op: &mut J) {
             }
         }
         o.insert("form".into(), J::Object(f));
-    } else if !o.contains_key("form")
-        && matches!(o.get("action").and_then(J::as_str), Some("solid" | "mass"))
-    {
+    } else if !o.contains_key("form") && matches!(o.get("action").and_then(J::as_str), Some("solid" | "mass")) {
         // the form's fields straight on the operation
         let mut f = Map::new();
         for k in FORM_FIELDS {
@@ -445,16 +404,10 @@ mod tests {
 
     #[test]
     fn the_tool_description_shows_the_shapes_the_parser_reads() {
-        let d = ddc_ai::catalog::find("create_geometry")
-            .unwrap()
-            .input
-            .to_owned();
+        let d = ddc_ai::catalog::find("create_geometry").unwrap().input.to_owned();
         let text = (d)().to_json().to_string();
         // the schema names the forms and points to the long text; the point syntax is in help
-        assert!(
-            text.contains("extrude") && text.contains("help field_notes"),
-            "{text}"
-        );
+        assert!(text.contains("extrude") && text.contains("help field_notes"), "{text}");
         let mut loaded = std::collections::BTreeSet::new();
         let notes = ddc_ai::toolset::meta_call(
             ddc_ai::toolset::HELP,
@@ -464,10 +417,7 @@ mod tests {
             &mut loaded,
         )
         .text;
-        assert!(
-            notes.contains("[x, y, z]") && notes.contains("extrude"),
-            "{notes}"
-        );
+        assert!(notes.contains("[x, y, z]") && notes.contains("extrude"), "{notes}");
     }
 
     #[test]
@@ -494,24 +444,13 @@ mod tests {
             ("2 Fu\u{df} 6 Zoll", 0.762),
             ("12 pouces", 0.3048),
         ] {
-            assert!(
-                metres_of_text(t).is_some_and(|v| (v - m).abs() < 1e-9),
-                "{t}: {:?}",
-                metres_of_text(t)
-            );
+            assert!(metres_of_text(t).is_some_and(|v| (v - m).abs() < 1e-9), "{t}: {:?}", metres_of_text(t));
         }
         assert_eq!(coords(&json!("3,5; 2,0; 1")), Some(vec![3.5, 2.0, 1.0]));
-        assert_eq!(
-            coords(&json!("\u{663}\u{66b}\u{665}\u{61b} \u{662}")),
-            Some(vec![3.5, 2.0])
-        );
+        assert_eq!(coords(&json!("\u{663}\u{66b}\u{665}\u{61b} \u{662}")), Some(vec![3.5, 2.0]));
         assert_eq!(coords(&json!("1,2,3")), Some(vec![1.0, 2.0, 3.0]));
-        assert_eq!(
-            metres(&json!({"v": 2, "unit": "\u{645}\u{62a}\u{631}"})),
-            Some(2.0)
-        );
-        assert!(metres(&json!({"v": 30, "unit": "\u{5398}\u{7c73}"}))
-            .is_some_and(|v| (v - 0.3).abs() < 1e-12));
+        assert_eq!(metres(&json!({"v": 2, "unit": "\u{645}\u{62a}\u{631}"})), Some(2.0));
+        assert!(metres(&json!({"v": 30, "unit": "\u{5398}\u{7c73}"})).is_some_and(|v| (v - 0.3).abs() < 1e-12));
     }
 
     #[test]
@@ -520,23 +459,17 @@ mod tests {
         same(json!({"action": "solid", "name": "column", "form": {
             "profile": {"shape": "rect", "w": "0.3 m", "h": "0.3"}, "start": "0 m", "end": "10 m"}}));
         // the form named as text, its fields beside it, a height instead of an end
-        same(
-            json!({"action": "solid", "form": "extrude", "name": "column",
-            "profile": {"shape": "rect", "w": 0.3, "h": 0.3}, "height": 10}),
-        );
+        same(json!({"action": "solid", "form": "extrude", "name": "column",
+            "profile": {"shape": "rect", "w": 0.3, "h": 0.3}, "height": 10}));
         // an origin as text or as an array, directions as arrays
-        same(
-            json!({"action": "solid", "name": "column", "form": {"kind": "extrude",
+        same(json!({"action": "solid", "name": "column", "form": {"kind": "extrude",
             "profile": {"shape": "rect", "w": 0.3, "h": 0.3},
             "frame": {"origin": "0 m, 0 m, 0 m", "x": [1, 0, 0], "z": [0, 0, 1]},
-            "start": 0.0, "end": 10.0}}),
-        );
-        same(
-            json!({"action": "solid", "name": "column", "form": {"kind": "extrude",
+            "start": 0.0, "end": 10.0}}));
+        same(json!({"action": "solid", "name": "column", "form": {"kind": "extrude",
             "profile": {"shape": "rect", "w": 0.3, "h": 0.3},
             "frame": {"origin": {"x": {"v": 0, "unit": "m"}, "y": 0, "z": 0}},
-            "start": 0, "end": 10}}),
-        );
+            "start": 0, "end": 10}}));
     }
 
     #[test]
@@ -571,17 +504,11 @@ mod tests {
     fn res_member_ends_are_points_in_every_spelling() {
         let op = |a: J, b: J| json!({"action": "member", "start": a, "end": b, "section": "CHS 88.9x5", "role": "brace"});
         let wire = |x: f64, z: f64| json!({"x": x, "y": 0.0, "z": z, "unit": "m"});
-        let want = format!(
-            "{:?}",
-            geo_ops(1, &[op(wire(0.0, 3.0), wire(5.0, 4.2))]).unwrap()
-        );
+        let want = format!("{:?}", geo_ops(1, &[op(wire(0.0, 3.0), wire(5.0, 4.2))]).unwrap());
         for o in [
             op(json!([0, 0, 3]), json!([5, 0, 4.2])),
             op(json!(["0 m", 0, "3 m"]), json!(["5 m", "0", "4200 mm"])),
-            op(
-                json!({"x": 0, "y": 0, "z": 3}),
-                json!({"x": 5, "y": 0, "z": 4.2}),
-            ),
+            op(json!({"x": 0, "y": 0, "z": 3}), json!({"x": 5, "y": 0, "z": 4.2})),
         ] {
             let got = geo_ops(1, &[o.clone()]).unwrap_or_else(|e| panic!("{o}: {e}"));
             assert_eq!(format!("{got:?}"), want, "{o}");
@@ -599,24 +526,12 @@ mod tests {
         let vault = json!({"action": "freeform", "surface": {"by": "vault", "a": [0, 0, 0], "b": [10, 0, 0], "span": 6, "rise": 2}});
         let mut plain = vault.clone();
         walk(&mut plain);
-        assert_eq!(
-            plain["surface"]["a"],
-            json!({"x": 0.0, "y": 0.0, "z": 0.0, "unit": "m"})
-        );
-        assert_eq!(
-            plain["surface"]["b"],
-            json!({"x": 10.0, "y": 0.0, "z": 0.0, "unit": "m"})
-        );
+        assert_eq!(plain["surface"]["a"], json!({"x": 0.0, "y": 0.0, "z": 0.0, "unit": "m"}));
+        assert_eq!(plain["surface"]["b"], json!({"x": 10.0, "y": 0.0, "z": 0.0, "unit": "m"}));
         let mut plate = json!({"outline": [[0, 0, 3], [4, 0, 3], [4, 2, 3]], "openings": [[[1, 1, 3], [2, 1, 3], [2, 1.5, 3]]]});
         walk(&mut plate);
-        assert_eq!(
-            plate["outline"][1],
-            json!({"x": 4.0, "y": 0.0, "z": 3.0, "unit": "m"})
-        );
-        assert_eq!(
-            plate["openings"][0][2],
-            json!({"x": 2.0, "y": 1.5, "z": 3.0, "unit": "m"})
-        );
+        assert_eq!(plate["outline"][1], json!({"x": 4.0, "y": 0.0, "z": 3.0, "unit": "m"}));
+        assert_eq!(plate["openings"][0][2], json!({"x": 2.0, "y": 1.5, "z": 3.0, "unit": "m"}));
         // a section's width and a boolean's operand keep their meaning
         let mut other = json!({"b": 0.2, "a": "solid:3"});
         walk(&mut other);
@@ -625,12 +540,7 @@ mod tests {
 
     #[test]
     fn res_level_object_needs_no_category() {
-        for l in [
-            json!({"id": 2}),
-            json!({"id": "2"}),
-            json!({"by": "id", "id": 2}),
-            json!({"name": "Ground"}),
-        ] {
+        for l in [json!({"id": 2}), json!({"id": "2"}), json!({"by": "id", "id": 2}), json!({"name": "Ground"})] {
             let mut op = col();
             op["level"] = l.clone();
             let mut strict = col();
@@ -639,11 +549,7 @@ mod tests {
                 None => json!({"by": "id", "cat": "level", "id": 2}),
             };
             let got = geo_ops(1, &[op]).unwrap_or_else(|e| panic!("{l}: {e}"));
-            assert_eq!(
-                format!("{got:?}"),
-                format!("{:?}", geo_ops(1, &[strict]).unwrap()),
-                "{l}"
-            );
+            assert_eq!(format!("{got:?}"), format!("{:?}", geo_ops(1, &[strict]).unwrap()), "{l}");
         }
         let mut op = col();
         op["level"] = json!({"id": {"id": {"id": 1}}});
@@ -652,14 +558,8 @@ mod tests {
 
     #[test]
     fn a_refusal_names_the_expected_shape_with_an_example() {
-        let e = geo_ops(
-            1,
-            &[json!({"action": "solid", "form": {"kind": "extrude", "wat": 1}})],
-        )
-        .unwrap_err();
-        assert!(
-            e.contains("ops[0]") && e.contains("\"kind\":\"extrude\"") && e.contains("[x, y, z]"),
-            "{e}"
-        );
+        let e = geo_ops(1, &[json!({"action": "solid", "form": {"kind": "extrude", "wat": 1}})])
+            .unwrap_err();
+        assert!(e.contains("ops[0]") && e.contains("\"kind\":\"extrude\"") && e.contains("[x, y, z]"), "{e}");
     }
 }

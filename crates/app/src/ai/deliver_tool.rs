@@ -38,10 +38,8 @@ pub fn put_outputs(deliver: &mut Option<Outputs>, outputs: Outputs, o: &mut Out)
     }
     o.put_own(
         "after_apply",
-        &json!(
-            "the person reviews one card; on Apply the files are written in the background \
-                to a folder named after the project, with Open and Show in folder at the end"
-        ),
+        &json!("the person reviews one card; on Apply the files are written in the background \
+                to a folder named after the project, with Open and Show in folder at the end"),
     );
 }
 
@@ -68,10 +66,7 @@ pub fn deliver_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
         None => None,
     };
     let mut o = Out::new(c.max_chars);
-    c.plan.deliver_item = set
-        .as_ref()
-        .and_then(|s| s["item"].as_u64())
-        .and_then(|i| u32::try_from(i).ok());
+    c.plan.deliver_item = set.as_ref().and_then(|s| s["item"].as_u64()).and_then(|i| u32::try_from(i).ok());
     put_outputs(&mut c.plan.deliver, outputs, &mut o);
     // on its own, so it arrives when the project does not fit
     if let Some(c) = pv.as_object_mut().and_then(|p| p.remove("cables")) {

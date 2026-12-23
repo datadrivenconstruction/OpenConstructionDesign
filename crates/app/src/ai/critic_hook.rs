@@ -6,12 +6,12 @@
 
 use super::render_off;
 use super::render_req::{Render3d, Target};
-use super::sanity::SanityError;
 use super::session::Core;
 use super::validate::{IssueLevel, PlanIssue};
 use ddc_ai::ImageData;
 use ddc_model::checks::{realism, CheckScope, Finding};
 use ddc_model::{Changes, ElKey};
+use super::sanity::SanityError;
 use ddc_ui::{Catalog, Lang};
 use std::sync::atomic::Ordering;
 
@@ -73,9 +73,7 @@ pub fn split_older(all: Vec<Finding>, changed: &Changes) -> (Vec<Finding>, usize
     for f in all {
         if f.msg_key == MORE_KEY {
             capped = true;
-        } else if f.elements.is_empty()
-            || f.elements.iter().any(|(t, id)| is_changed(changed, t, *id))
-        {
+        } else if f.elements.is_empty() || f.elements.iter().any(|(t, id)| is_changed(changed, t, *id)) {
             mine.push(f);
         } else {
             older += 1;
@@ -106,11 +104,7 @@ pub fn task_lines(list: &[Finding], cat: &Catalog) -> Vec<String> {
     list.iter()
         .take(MAX_LISTED)
         .map(|f| {
-            let els: Vec<String> = f
-                .elements
-                .iter()
-                .map(|e| format!("{}#{}", e.0, e.1))
-                .collect();
+            let els: Vec<String> = f.elements.iter().map(|e| format!("{}#{}", e.0, e.1)).collect();
             let text = super::ui::logic::finding_text(cat, f);
             format!("- [{}] {} ({})", f.rule, text, els.join(", "))
         })
@@ -122,19 +116,11 @@ pub fn task_lines(list: &[Finding], cat: &Catalog) -> Vec<String> {
 pub enum Verdict {
     Clean,
     /// Findings go back to the model as cycle `cycle` of `cap`.
-    Fix {
-        cycle: u8,
-        lines: Vec<String>,
-        count: usize,
-    },
+    Fix { cycle: u8, lines: Vec<String>, count: usize },
     /// The cap is spent and `count` findings remain.
-    Spent {
-        count: usize,
-    },
+    Spent { count: usize },
     /// The last cycle changed none of the `count` findings: more cycles would not either.
-    Stalled {
-        count: usize,
-    },
+    Stalled { count: usize },
 }
 
 /// One English line per plan issue (validation or a rule), blockers first.
@@ -145,11 +131,7 @@ pub fn issue_lines(list: &[PlanIssue], cat: &Catalog) -> Vec<String> {
         .into_iter()
         .map(|i| {
             let text = super::ui::logic::issue_text(cat, i);
-            let tag = if i.level == IssueLevel::Block {
-                "check, blocks Apply"
-            } else {
-                "check"
-            };
+            let tag = if i.level == IssueLevel::Block { "check, blocks Apply" } else { "check" };
             match &i.el {
                 Some((t, id)) => format!("- [{tag}] {text} ({t}#{id})"),
                 None => format!("- [{tag}] {text}"),
@@ -159,13 +141,7 @@ pub fn issue_lines(list: &[PlanIssue], cat: &Catalog) -> Vec<String> {
 }
 
 /// Realism findings and plan checks judged together; `done` cycles already ran this turn.
-pub fn review(
-    realism: &[Finding],
-    checks: &[PlanIssue],
-    done: u8,
-    cap: u8,
-    cat: &Catalog,
-) -> Verdict {
+pub fn review(realism: &[Finding], checks: &[PlanIssue], done: u8, cap: u8, cat: &Catalog) -> Verdict {
     review_all(realism, checks, &[], false, done, cap, cat)
 }
 
@@ -196,11 +172,7 @@ pub fn review_all(
     if count > lines.len() {
         lines.push(format!("- and {} more", count - lines.len()));
     }
-    Verdict::Fix {
-        cycle: done + 1,
-        lines,
-        count,
-    }
+    Verdict::Fix { cycle: done + 1, lines, count }
 }
 
 /// Findings by rule, message and elements.
@@ -234,11 +206,7 @@ fn critique_all(c: &mut Core) -> (Vec<Finding>, Vec<PlanIssue>) {
         let _s = ddc_model::perf::span("ai.critic.checks");
         c.check_issues()
     };
-    let seen = all
-        .iter()
-        .map(seen_key)
-        .chain(checks.iter().map(check_key))
-        .collect();
+    let seen = all.iter().map(seen_key).chain(checks.iter().map(check_key)).collect();
     c.critic_seen = Some((c.ed.model.change_head(), seen));
     (all, checks)
 }
@@ -251,19 +219,12 @@ pub fn remember_before(c: &mut Core) {
         return;
     }
     let head = c.ed.model.change_head();
-    let cached = c
-        .critic_seen
-        .as_ref()
-        .filter(|x| x.0 == head)
-        .map(|x| x.1.clone());
+    let cached = c.critic_seen.as_ref().filter(|x| x.0 == head).map(|x| x.1.clone());
     let had = match cached {
         Some(seen) => seen,
         None => {
             critique_all(c);
-            c.critic_seen
-                .as_ref()
-                .map(|x| x.1.clone())
-                .unwrap_or_default()
+            c.critic_seen.as_ref().map(|x| x.1.clone()).unwrap_or_default()
         }
     };
     let mut had = had;
@@ -295,10 +256,7 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
         let mine = if capped && !whole {
             // a cap may have cut this draft's findings behind older ones: ask for them alone
             let _s = ddc_model::perf::span("ai.critic.realism.mine");
-            let keys = changed
-                .rows
-                .iter()
-                .flat_map(|(t, ids)| ids.iter().map(move |id| (t.clone(), *id)));
+            let keys = changed.rows.iter().flat_map(|(t, ids)| ids.iter().map(move |id| (t.clone(), *id)));
             realism::critique(&c.ed.model, &CheckScope::Elements(keys.collect())).unwrap_or(mine)
         } else {
             mine
@@ -325,15 +283,7 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
     c.critic_last = Some(now);
     let cat = Catalog::new(Lang::En);
     let cap = cap_by_spend(max_cycles(), c.critic_cycles, c.spent_share());
-    let v = review_all(
-        &realism,
-        &checks,
-        &sanity,
-        stalled,
-        c.critic_cycles,
-        cap,
-        &cat,
-    );
+    let v = review_all(&realism, &checks, &sanity, stalled, c.critic_cycles, cap, &cat);
     note(c, v, older, cap < max_cycles())
 }
 
@@ -350,20 +300,8 @@ pub fn with_note(reply: &str, note: &str, max: usize) -> String {
     let lines: Vec<&str> = note.lines().collect();
     (1..lines.len())
         .rev()
-        .map(|n| {
-            join_note(
-                reply,
-                &format!(
-                    "{}\n({} more lines did not fit)",
-                    lines[..n].join("\n"),
-                    lines.len() - n
-                ),
-            )
-        })
-        .chain([join_note(
-            reply,
-            "critic: findings remain that did not fit into this reply",
-        )])
+        .map(|n| join_note(reply, &format!("{}\n({} more lines did not fit)", lines[..n].join("\n"), lines.len() - n)))
+        .chain([join_note(reply, "critic: findings remain that did not fit into this reply")])
         .find(fits)
         .unwrap_or_else(|| reply.to_string())
 }
@@ -373,11 +311,7 @@ fn join_note(reply: &str, note: &str) -> String {
     let is_object = serde_json::from_str::<serde_json::Value>(body).is_ok_and(|v| v.is_object());
     match body.strip_suffix('}') {
         Some(head) if is_object => {
-            let sep = if head.trim_end().ends_with('{') {
-                ""
-            } else {
-                ","
-            };
+            let sep = if head.trim_end().ends_with('{') { "" } else { "," };
             format!("{head}{sep}\"critic\":{}}}", serde_json::Value::from(note))
         }
         _ => format!("{reply}\n{note}"),
@@ -412,21 +346,15 @@ fn note(c: &mut Core, v: Verdict, older: Option<String>, by_spend: bool) -> Opti
                 c.critic_cycles
             ))
         }
-        Verdict::Fix {
-            cycle,
-            lines,
-            count,
-        } => {
+        Verdict::Fix { cycle, lines, count } => {
             c.critic_cycles = cycle;
             c.critic_left = count;
             Some(format!(
                 "critic cycle {cycle}/{}: fix these before you answer
 {}",
                 max_cycles(),
-                lines.join(
-                    "
-"
-                )
+                lines.join("
+")
             ))
         }
     };
@@ -488,31 +416,18 @@ mod tests {
     use super::*;
 
     /// Critique spans of one call, the baseline's and the step's alike.
-    fn critiques(
-        run: &mut crate::ai::session::pure_exec::PureRun,
-        args: &serde_json::Value,
-    ) -> u64 {
+    fn critiques(run: &mut crate::ai::session::pure_exec::PureRun, args: &serde_json::Value) -> u64 {
         let (o, phases) = ddc_model::perf::scoped(|| run.call("create_geometry", args));
         assert!(!o.is_error, "{}", o.text);
-        phases
-            .iter()
-            .filter(|p| p.name.starts_with("ai.critic.realism") || p.name == "ai.critic.before")
-            .map(|p| p.calls)
-            .sum()
+        phases.iter().filter(|p| p.name.starts_with("ai.critic.realism") || p.name == "ai.critic.before").map(|p| p.calls).sum()
     }
 
     #[test]
     fn a_second_request_on_an_unchanged_model_reuses_the_last_critique() {
         use serde_json::json;
         let fx = crate::geom_props::tests::fixture();
-        let lv: i64 = fx
-            .ed
-            .model
-            .sql()
-            .query_row("SELECT id FROM level ORDER BY id LIMIT 1", [], |r| r.get(0))
-            .unwrap();
-        let rect =
-            json!({"shape": "rect", "w": {"v": 2.0, "unit": "m"}, "h": {"v": 1.0, "unit": "m"}});
+        let lv: i64 = fx.ed.model.sql().query_row("SELECT id FROM level ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap();
+        let rect = json!({"shape": "rect", "w": {"v": 2.0, "unit": "m"}, "h": {"v": 1.0, "unit": "m"}});
         let solid = |z: f64| {
             json!({"title": "A box", "ops": [{"action": "solid", "level": {"by": "id", "cat": "level", "id": lv},
                 "form": {"kind": "extrude", "profile": rect,
@@ -531,34 +446,16 @@ mod tests {
 
     #[test]
     fn sanity_errors_go_back_coded_and_a_repeat_is_no_progress() {
-        let e = SanityError {
-            code: "wall_overlap",
-            el: ("wall".into(), 4),
-            msg: "stands 2.000 m inside wall #3".into(),
-        };
+        let e = SanityError { code: "wall_overlap", el: ("wall".into(), 4), msg: "stands 2.000 m inside wall #3".into() };
         match review_all(&[], &[], std::slice::from_ref(&e), false, 0, 3, &en()) {
-            Verdict::Fix {
-                lines,
-                count,
-                cycle,
-            } => {
+            Verdict::Fix { lines, count, cycle } => {
                 assert_eq!((count, cycle), (1, 1));
-                assert_eq!(
-                    lines,
-                    vec!["- [wall_overlap] wall#4: stands 2.000 m inside wall #3".to_string()]
-                );
+                assert_eq!(lines, vec!["- [wall_overlap] wall#4: stands 2.000 m inside wall #3".to_string()]);
             }
             v => panic!("{v:?}"),
         }
-        assert_eq!(
-            review_all(&[], &[], std::slice::from_ref(&e), true, 1, 3, &en()),
-            Verdict::Stalled { count: 1 }
-        );
-        assert_eq!(
-            review_all(&[], &[], std::slice::from_ref(&e), true, 3, 3, &en()),
-            Verdict::Spent { count: 1 },
-            "the cap wins"
-        );
+        assert_eq!(review_all(&[], &[], std::slice::from_ref(&e), true, 1, 3, &en()), Verdict::Stalled { count: 1 });
+        assert_eq!(review_all(&[], &[], std::slice::from_ref(&e), true, 3, 3, &en()), Verdict::Spent { count: 1 }, "the cap wins");
         assert_eq!(review_all(&[], &[], &[], true, 1, 3, &en()), Verdict::Clean);
     }
 
@@ -577,12 +474,7 @@ mod tests {
         let c = run.core_mut();
         let again = critic_note(c).unwrap_or_default();
         assert!(again.contains("no progress"), "{again}");
-        assert!(
-            c.critic_left >= 1 && c.critic_cycles == 1,
-            "{} {}",
-            c.critic_left,
-            c.critic_cycles
-        );
+        assert!(c.critic_left >= 1 && c.critic_cycles == 1, "{} {}", c.critic_left, c.critic_cycles);
     }
 
     #[test]
@@ -601,10 +493,7 @@ mod tests {
     #[test]
     fn a_long_note_leaves_the_reply_whole_within_its_limit() {
         let reply = format!("{{\"item\":1,\"why\":\"{}\"}}", "x".repeat(300));
-        let note = format!(
-            "critic cycle 1/3: fix these\n{}",
-            vec!["- [check] comp lies \"low\""; 40].join("\n")
-        );
+        let note = format!("critic cycle 1/3: fix these\n{}", vec!["- [check] comp lies \"low\""; 40].join("\n"));
         for max in [420, 500, 700] {
             let r = with_note(&reply, &note, max);
             assert!(r.chars().count() <= max, "{max}: {r}");
@@ -612,16 +501,9 @@ mod tests {
             assert_eq!(v["item"], 1);
             let said = v["critic"].as_str().unwrap();
             let kept = said.lines().filter(|l| l.starts_with("- ")).count();
-            assert!(
-                kept < 40 && said.ends_with(&format!("({} more lines did not fit)", 40 - kept)),
-                "{max}: {said}"
-            );
+            assert!(kept < 40 && said.ends_with(&format!("({} more lines did not fit)", 40 - kept)), "{max}: {said}");
         }
-        assert_eq!(
-            with_note(&reply, &note, 320),
-            reply,
-            "no room at all: the reply alone"
-        );
+        assert_eq!(with_note(&reply, &note, 320), reply, "no room at all: the reply alone");
     }
 
     #[test]
@@ -659,25 +541,15 @@ mod tests {
     #[test]
     fn a_renovation_lists_what_the_draft_touched_and_counts_the_rest() {
         let mut changed = Changes::default();
-        changed
-            .rows
-            .entry("opening".to_string())
-            .or_default()
-            .insert(7);
+        changed.rows.entry("opening".to_string()).or_default().insert(7);
         let mut loose = finding("loose");
         loose.elements.clear();
-        let (mine, older, capped) = split_older(
-            vec![on("opening", 7), on("opening", 3), on("wall", 7), loose],
-            &changed,
-        );
+        let (mine, older, capped) = split_older(vec![on("opening", 7), on("opening", 3), on("wall", 7), loose], &changed);
         let kept: Vec<_> = mine.iter().map(|f| f.elements.clone()).collect();
         assert_eq!(kept, vec![vec![("opening".to_string(), 7)], vec![]]);
         assert_eq!((older, capped), (2, false));
         let line = older_line(older, capped).unwrap();
-        assert!(
-            line.starts_with("2 older findings") && line.contains("unless the user asks"),
-            "{line}"
-        );
+        assert!(line.starts_with("2 older findings") && line.contains("unless the user asks"), "{line}");
         assert_eq!(older_line(0, false), None);
         // a cut list is said to be cut
         let mut more = finding("more");
@@ -687,10 +559,7 @@ mod tests {
         assert!(mine.is_empty() && older == 1 && capped);
         assert!(older_line(older, capped).unwrap().starts_with("1+ older"));
         // unknown changes: every finding is the draft's
-        let unknown = Changes {
-            all: true,
-            ..Default::default()
-        };
+        let unknown = Changes { all: true, ..Default::default() };
         let (mine, older, capped) = split_older(vec![on("wall", 1), on("opening", 3)], &unknown);
         assert_eq!((mine.len(), older, capped), (2, 0, false));
     }
@@ -711,11 +580,7 @@ mod tests {
         let cat = Catalog::new(Lang::En);
         let lines = task_lines(&[f], &cat);
         assert_eq!(lines.len(), 1);
-        assert!(
-            lines[0].contains("solid:4") && lines[0].contains("3 mm"),
-            "{}",
-            lines[0]
-        );
+        assert!(lines[0].contains("solid:4") && lines[0].contains("3 mm"), "{}", lines[0]);
         assert!(!lines[0].contains('{'));
     }
 
@@ -734,10 +599,7 @@ mod tests {
             fix: Fix::None,
         };
         let line = &task_lines(&[f], &Catalog::new(Lang::En))[0];
-        assert!(
-            line.contains("wall:7") && line.contains("duct:9") && !line.contains('{'),
-            "{line}"
-        );
+        assert!(line.contains("wall:7") && line.contains("duct:9") && !line.contains('{'), "{line}");
     }
 
     fn finding(name: &str) -> Finding {
@@ -760,11 +622,7 @@ mod tests {
             item: None,
             el: Some(("walls".to_string(), id)),
             text_key: "ai.issue.integrity",
-            args: vec![
-                "walls".to_string(),
-                id.to_string(),
-                "dangling host".to_string(),
-            ],
+            args: vec!["walls".to_string(), id.to_string(), "dangling host".to_string()],
             names: vec![],
         }
     }
@@ -776,35 +634,16 @@ mod tests {
     #[test]
     fn clean_draft_says_nothing() {
         assert_eq!(review(&[], &[], 0, 3, &en()), Verdict::Clean);
-        assert_eq!(
-            review(&[], &[], 3, 3, &en()),
-            Verdict::Clean,
-            "clean beats a spent cap"
-        );
+        assert_eq!(review(&[], &[], 3, 3, &en()), Verdict::Clean, "clean beats a spent cap");
     }
 
     #[test]
     fn a_seeded_check_becomes_a_task_with_its_element() {
         let v = review(&[], &[check(IssueLevel::Warn, 7)], 0, 3, &en());
-        let Verdict::Fix {
-            cycle,
-            lines,
-            count,
-        } = v
-        else {
-            panic!("{v:?}")
-        };
+        let Verdict::Fix { cycle, lines, count } = v else { panic!("{v:?}") };
         assert_eq!((cycle, count), (1, 1));
-        assert!(
-            lines[0].starts_with("- [check]") && lines[0].contains("walls#7"),
-            "{}",
-            lines[0]
-        );
-        assert!(
-            lines[0].contains("dangling host") && !lines[0].contains('{'),
-            "{}",
-            lines[0]
-        );
+        assert!(lines[0].starts_with("- [check]") && lines[0].contains("walls#7"), "{}", lines[0]);
+        assert!(lines[0].contains("dangling host") && !lines[0].contains('{'), "{}", lines[0]);
     }
 
     #[test]
@@ -816,19 +655,9 @@ mod tests {
             3,
             &en(),
         );
-        let Verdict::Fix {
-            cycle,
-            lines,
-            count,
-        } = v
-        else {
-            panic!("{v:?}")
-        };
+        let Verdict::Fix { cycle, lines, count } = v else { panic!("{v:?}") };
         assert_eq!((cycle, count, lines.len()), (2, 3, 3));
-        assert!(
-            lines[0].contains("blocks Apply") && lines[0].contains("walls#2"),
-            "{lines:?}"
-        );
+        assert!(lines[0].contains("blocks Apply") && lines[0].contains("walls#2"), "{lines:?}");
         assert!(lines[1].contains("walls#1"));
         assert!(lines[2].starts_with("- [realism]"));
     }
@@ -840,11 +669,7 @@ mod tests {
             review(&[finding("a")], &checks, 3, 3, &en()),
             Verdict::Spent { count: 2 }
         );
-        assert_eq!(
-            review(&[], &checks, 0, 0, &en()),
-            Verdict::Spent { count: 1 },
-            "cap 0 never cycles"
-        );
+        assert_eq!(review(&[], &checks, 0, 0, &en()), Verdict::Spent { count: 1 }, "cap 0 never cycles");
     }
 
     /// #46: past half of the turn's budget no new round starts, so the cap is not spent on checks.
@@ -855,63 +680,36 @@ mod tests {
         assert_eq!(cap_by_spend(3, 0, 0.9), 0, "not even a first round");
         assert_eq!(cap_by_spend(2, 3, 0.9), 2, "never above the setting");
         let checks = [check(IssueLevel::Block, 1)];
-        assert_eq!(
-            review(&[], &checks, 1, cap_by_spend(3, 1, 0.7), &en()),
-            Verdict::Spent { count: 1 }
-        );
+        assert_eq!(review(&[], &checks, 1, cap_by_spend(3, 1, 0.7), &en()), Verdict::Spent { count: 1 });
     }
 
     /// The share is the largest of tool calls, tokens and money, the money counted from the turn's start.
     #[test]
     fn a_turns_spend_is_its_largest_share_of_a_limit() {
         let link = crate::ai::session::StepLink::default();
-        let l = ddc_ai::Limits {
-            max_tool_calls: 10,
-            max_turn_tokens: 1000,
-            max_cost: Some(2.0),
-            ..Default::default()
-        };
+        let l = ddc_ai::Limits { max_tool_calls: 10, max_turn_tokens: 1000, max_cost: Some(2.0), ..Default::default() };
         link.set_limits(&l);
         link.turn_begin();
         for _ in 0..3 {
             link.begin();
         }
-        assert!(
-            (link.spent_share() - 0.3).abs() < 1e-9,
-            "{}",
-            link.spent_share()
-        );
+        assert!((link.spent_share() - 0.3).abs() < 1e-9, "{}", link.spent_share());
         let use_of = |out: u64, cost: f64| ddc_ai::UsageTotals {
-            turn: ddc_ai::Usage {
-                output_tokens: out,
-                ..Default::default()
-            },
+            turn: ddc_ai::Usage { output_tokens: out, ..Default::default() },
             cost: Some(cost),
             ..Default::default()
         };
         link.usage(use_of(600, 0.2));
-        assert!(
-            (link.spent_share() - 0.6).abs() < 1e-9,
-            "{}",
-            link.spent_share()
-        );
+        assert!((link.spent_share() - 0.6).abs() < 1e-9, "{}", link.spent_share());
         link.turn_begin();
         link.usage(use_of(10, 1.8));
-        assert!(
-            (link.spent_share() - 0.8).abs() < 1e-9,
-            "money since the turn began: {}",
-            link.spent_share()
-        );
+        assert!((link.spent_share() - 0.8).abs() < 1e-9, "money since the turn began: {}", link.spent_share());
     }
 
     #[test]
     fn long_lists_are_cut_and_the_rest_counted() {
-        let checks: Vec<PlanIssue> = (0..MAX_LISTED as i64 + 4)
-            .map(|i| check(IssueLevel::Warn, i))
-            .collect();
-        let Verdict::Fix { lines, count, .. } = review(&[], &checks, 0, 3, &en()) else {
-            panic!()
-        };
+        let checks: Vec<PlanIssue> = (0..MAX_LISTED as i64 + 4).map(|i| check(IssueLevel::Warn, i)).collect();
+        let Verdict::Fix { lines, count, .. } = review(&[], &checks, 0, 3, &en()) else { panic!() };
         assert_eq!(count, MAX_LISTED + 4);
         assert_eq!(lines.len(), MAX_LISTED + 1);
         assert_eq!(lines.last().unwrap(), "- and 4 more");
@@ -921,9 +719,7 @@ mod tests {
     fn two_steps_fix_then_clear() {
         // step one finds a problem, the model fixes it, step two is clean
         let first = review(&[], &[check(IssueLevel::Block, 3)], 0, 3, &en());
-        let Verdict::Fix { cycle, .. } = first else {
-            panic!("{first:?}")
-        };
+        let Verdict::Fix { cycle, .. } = first else { panic!("{first:?}") };
         assert_eq!(review(&[], &[], cycle, 3, &en()), Verdict::Clean);
     }
 
@@ -931,17 +727,10 @@ mod tests {
     fn self_check_line_reads_rounds_and_what_is_left() {
         let cat = en();
         let open = super::super::ui::logic::self_check_text(&cat, SelfCheck { rounds: 2, left: 1 });
-        assert!(
-            open.contains('2') && open.contains('1') && !open.contains('{'),
-            "{open}"
-        );
-        let clear =
-            super::super::ui::logic::self_check_text(&cat, SelfCheck { rounds: 3, left: 0 });
+        assert!(open.contains('2') && open.contains('1') && !open.contains('{'), "{open}");
+        let clear = super::super::ui::logic::self_check_text(&cat, SelfCheck { rounds: 3, left: 0 });
         assert!(clear.contains('3') && clear.contains("fixed"), "{clear}");
-        let ru = super::super::ui::logic::self_check_text(
-            &Catalog::new(Lang::Ru),
-            SelfCheck { rounds: 2, left: 4 },
-        );
+        let ru = super::super::ui::logic::self_check_text(&Catalog::new(Lang::Ru), SelfCheck { rounds: 2, left: 4 });
         assert!(ru.contains("Самопроверка") && ru.contains('4'), "{ru}");
     }
 }

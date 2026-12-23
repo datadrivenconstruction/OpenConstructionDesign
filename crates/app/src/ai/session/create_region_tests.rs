@@ -18,9 +18,7 @@ fn fixture() -> Editor {
 
 fn annos(ed: &Editor) -> Vec<String> {
     let all = ed.model.annos(AnnoView::Plan(ed.level)).unwrap();
-    all.into_iter()
-        .map(|a| format!("{:?} {:?} {:?}", a.shape, a.text_style, a.line_style))
-        .collect()
+    all.into_iter().map(|a| format!("{:?} {:?} {:?}", a.shape, a.text_style, a.line_style)).collect()
 }
 
 /// The region tool: its fill options (`None`: as it starts), the ring clicked, Enter.
@@ -42,20 +40,11 @@ fn by_ai(extra: J) -> Vec<String> {
     let mut ed = fixture();
     let before = annos(&ed);
     let mut item = json!({"kind": "region", "ring": RING.iter().map(|p| json!([p.0, p.1])).collect::<Vec<_>>()});
-    item.as_object_mut()
-        .unwrap()
-        .extend(extra.as_object().unwrap().clone());
+    item.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
     let mut r = PureRun::of_editor(&ed, "acr_region");
-    let o = r.call(
-        "create_elements",
-        &json!({"title": "t", "cat": "anno", "items": [item]}),
-    );
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "anno", "items": [item]}));
     assert!(!o.is_error, "{}", o.text);
-    r.apply(
-        &mut ed,
-        &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000),
-    )
-    .unwrap();
+    r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
     let after = annos(&ed);
     ed.undo();
     assert_eq!(annos(&ed), before, "undo");
@@ -72,10 +61,7 @@ fn an_ai_region_without_options_matches_the_region_tool_as_it_starts() {
 #[test]
 fn an_ai_region_with_each_fill_matches_the_region_tool() {
     for (opts, extra) in [
-        (
-            (2, 30.0, 3.0, true),
-            json!({"fill": "hatch", "deg": 30, "step_mm": 3, "cross": true}),
-        ),
+        ((2, 30.0, 3.0, true), json!({"fill": "hatch", "deg": 30, "step_mm": 3, "cross": true})),
         ((1, 45.0, 2.0, false), json!({"fill": "mask"})),
         ((0, 45.0, 2.0, false), json!({"fill": "solid"})),
     ] {

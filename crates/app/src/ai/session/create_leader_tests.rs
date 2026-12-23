@@ -16,9 +16,7 @@ fn fixture() -> Editor {
 
 fn annos(ed: &Editor) -> Vec<String> {
     let all = ed.model.annos(AnnoView::Plan(ed.level)).unwrap();
-    all.into_iter()
-        .map(|a| format!("{:?} {:?} {:?}", a.shape, a.text_style, a.line_style))
-        .collect()
+    all.into_iter().map(|a| format!("{:?} {:?} {:?}", a.shape, a.text_style, a.line_style)).collect()
 }
 
 /// The leader tool: clicks at `pts` (tip, [elbow,] text position), then `text` typed.
@@ -38,16 +36,9 @@ fn by_ai(item: J) -> Vec<String> {
     let mut ed = fixture();
     let before = annos(&ed);
     let mut r = PureRun::of_editor(&ed, "acr_leader");
-    let o = r.call(
-        "create_elements",
-        &json!({"title": "t", "cat": "anno", "items": [item]}),
-    );
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "anno", "items": [item]}));
     assert!(!o.is_error, "{}", o.text);
-    r.apply(
-        &mut ed,
-        &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000),
-    )
-    .unwrap();
+    r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
     let after = annos(&ed);
     ed.undo();
     assert_eq!(annos(&ed), before, "undo");
@@ -60,15 +51,9 @@ fn an_ai_leader_matches_the_leader_tool() {
     assert_eq!(manual.len(), 1, "{manual:?}");
     let ai = by_ai(json!({"kind": "leader", "to": [21, 17], "at": [24, 19], "text": "Fire door"}));
     assert_eq!(ai, manual, "straight");
-    let manual = by_tool(
-        &[(21.0, 17.0), (22.0, 19.0), (25.0, 19.0)],
-        true,
-        "Fire door",
-    );
+    let manual = by_tool(&[(21.0, 17.0), (22.0, 19.0), (25.0, 19.0)], true, "Fire door");
     assert_eq!(manual.len(), 1, "{manual:?}");
-    let ai = by_ai(
-        json!({"kind": "leader", "to": [21, 17], "elbow": [22, 19], "at": [25, 19], "text": "Fire door"}),
-    );
+    let ai = by_ai(json!({"kind": "leader", "to": [21, 17], "elbow": [22, 19], "at": [25, 19], "text": "Fire door"}));
     assert_eq!(ai, manual, "with an elbow");
 }
 
@@ -78,16 +63,7 @@ fn an_ai_leader_without_a_tip_is_refused_and_changes_nothing() {
     let before = annos(&ed);
     let mut r = PureRun::of_editor(&ed, "acr_leader_bad");
     let item = json!({"kind": "leader", "at": [24, 19], "text": "x"});
-    let o = r.call(
-        "create_elements",
-        &json!({"title": "t", "cat": "anno", "items": [item]}),
-    );
-    assert!(
-        o.is_error
-            || r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1))
-                .is_err(),
-        "{}",
-        o.text
-    );
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "anno", "items": [item]}));
+    assert!(o.is_error || r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1)).is_err(), "{}", o.text);
     assert_eq!(annos(&ed), before);
 }

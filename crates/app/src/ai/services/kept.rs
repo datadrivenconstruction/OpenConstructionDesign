@@ -53,19 +53,13 @@ struct Laid {
 
 impl std::fmt::Debug for Layout {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Layout")
-            .field("spec", &self.spec)
-            .finish_non_exhaustive()
+        f.debug_struct("Layout").field("spec", &self.spec).finish_non_exhaustive()
     }
 }
 
 impl Layout {
     pub fn new(spec: Spec) -> Self {
-        Layout {
-            spec,
-            report: Default::default(),
-            kept: Default::default(),
-        }
+        Layout { spec, report: Default::default(), kept: Default::default() }
     }
 
     /// The first compile routes up to `end`.
@@ -100,11 +94,8 @@ pub fn layout_of(op: &PlanOp) -> Option<&Layout> {
 /// `hit` without the layouts and what was hit through them alone: a layout compares its own
 /// inputs when the draft is replayed, so a change it does not read leaves it as it is.
 pub fn without_layouts(items: &[PlanItem], hit: Vec<(u32, Conflict)>) -> Vec<(u32, Conflict)> {
-    let mut own: HashSet<u32> = items
-        .iter()
-        .filter(|i| layout_of(&i.op).is_some())
-        .map(|i| i.id)
-        .collect();
+    let mut own: HashSet<u32> =
+        items.iter().filter(|i| layout_of(&i.op).is_some()).map(|i| i.id).collect();
     let mut left = vec![];
     for (id, c) in hit {
         match c.via {
@@ -118,11 +109,7 @@ pub fn without_layouts(items: &[PlanItem], hit: Vec<(u32, Conflict)>) -> Vec<(u3
     left
 }
 
-pub fn compile(
-    cx: &mut CompileCx<'_>,
-    op: &Layout,
-    out: &mut Vec<ModelStep>,
-) -> Result<(), PlanError> {
+pub fn compile(cx: &mut CompileCx<'_>, op: &Layout, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
     cx.ed.model.settle_derived()?;
     cx.ed.model.hold_derived();
     let b = read(&cx.ed.model)?;
@@ -141,9 +128,7 @@ pub fn compile(
         Some(p) => {
             // the token of this layout alone: after a Cancel the other items still compile
             let tok = p.token();
-            let res = ddc_geom::cancel::scope(&tok, || {
-                with_live(Some(p), || lay::compile(cx, op, b, out, End::Never))
-            });
+            let res = ddc_geom::cancel::scope(&tok, || with_live(Some(p), || lay::compile(cx, op, b, out, End::Never)));
             if res.is_err() && tok.is_cancelled() {
                 return Err(out_of_date());
             }
@@ -153,20 +138,13 @@ pub fn compile(
     }
     let mut k = op.kept();
     k.times += 1;
-    k.laid = Some(Laid {
-        inputs,
-        steps: Arc::new(out[from..].to_vec()),
-    });
+    k.laid = Some(Laid { inputs, steps: Arc::new(out[from..].to_vec()) });
     Ok(())
 }
 
 /// The kept steps on the copy: everything a step names is among the inputs, so the same inputs
 /// give the same ids.
-fn replay(
-    cx: &mut CompileCx<'_>,
-    steps: &[ModelStep],
-    out: &mut Vec<ModelStep>,
-) -> Result<(), PlanError> {
+fn replay(cx: &mut CompileCx<'_>, steps: &[ModelStep], out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
     for s in steps {
         exec::exec(&mut cx.ed.model, s).map_err(|_| out_of_date())?;
         cx.declared.extend(exec::created_keys(s));
@@ -180,20 +158,12 @@ fn replay(
 const READ: [(&str, &[&str], &str); 34] = [
     ("level", &["name"], ""),
     ("wall", &[], ""),
-    (
-        "wall_type_layer",
-        &[],
-        "WHERE wtype IN (SELECT wtype FROM wall)",
-    ),
+    ("wall_type_layer", &[], "WHERE wtype IN (SELECT wtype FROM wall)"),
     ("wall_attach", &[], ""),
     ("opening", &[], ""),
     ("slab", &[], ""),
     ("slab_vertex", &[], ""),
-    (
-        "slab_type_layer",
-        &[],
-        "WHERE stype IN (SELECT stype FROM slab UNION SELECT stype FROM ceiling)",
-    ),
+    ("slab_type_layer", &[], "WHERE stype IN (SELECT stype FROM slab UNION SELECT stype FROM ceiling)"),
     ("ceiling", &[], ""),
     ("ceiling_vertex", &[], ""),
     ("roof", &[], ""),
@@ -251,12 +221,8 @@ fn inputs(m: &Model, b: &Building, spec: &Spec) -> Result<u64, PlanError> {
 /// Order free: the rows of a table are a set.
 fn rows_hash(db: &Connection, table: &str, skip: &[&str], only: &str) -> Result<u64, PlanError> {
     let mut st = db.prepare(&format!("SELECT * FROM \"{table}\" {only}"))?;
-    let cols: Vec<usize> = st
-        .column_names()
-        .enumerate()
-        .filter(|(_, n)| !skip.contains(n))
-        .map(|(i, _)| i)
-        .collect();
+    let cols: Vec<usize> =
+        st.column_names().enumerate().filter(|(_, n)| !skip.contains(n)).map(|(i, _)| i).collect();
     let mut sum = 0u64;
     let mut rows = st.query([])?;
     while let Some(r) = rows.next()? {
@@ -279,11 +245,7 @@ mod tests {
     use super::*;
 
     fn print(m: &Model) -> u64 {
-        let b = Building {
-            levels: vec![],
-            rooms: vec![],
-            guessed: true,
-        };
+        let b = Building { levels: vec![], rooms: vec![], guessed: true };
         inputs(m, &b, &Spec::default()).unwrap()
     }
 
@@ -291,37 +253,16 @@ mod tests {
     fn only_what_a_layout_reads_changes_its_print() {
         let mut m = Model::open(":memory:").unwrap();
         let l = m.add_level("L1", 0.0).unwrap();
-        let wt = m
-            .add_wall_type(
-                "W",
-                &[ddc_model::LayerSpec {
-                    material: "Concrete".into(),
-                    thickness: 0.2,
-                }],
-            )
-            .unwrap();
+        let wt = m.add_wall_type("W", &[ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
         let first = print(&m);
         assert_eq!(first, print(&m), "the same model gives the same print");
-        m.sql()
-            .execute("UPDATE level SET name='Ground' WHERE id=?1", [l])
-            .unwrap();
+        m.sql().execute("UPDATE level SET name='Ground' WHERE id=?1", [l]).unwrap();
         assert_eq!(first, print(&m), "a name is not an input");
         let (a, b) = ((0.0, 0.0), (5.0, 0.0));
-        m.add_wall(&ddc_model::WallSpec {
-            a,
-            b,
-            level: l,
-            base_offset: 0.0,
-            height: 3.0,
-            wall_type: wt,
-            offset0: None,
-        })
-        .unwrap();
+        m.add_wall(&ddc_model::WallSpec { a, b, level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }).unwrap();
         let walled = print(&m);
         assert_ne!(first, walled, "a wall is an input");
-        m.sql()
-            .execute("UPDATE level SET elevation=0.5 WHERE id=?1", [l])
-            .unwrap();
+        m.sql().execute("UPDATE level SET elevation=0.5 WHERE id=?1", [l]).unwrap();
         assert_ne!(walled, print(&m), "a storey height is an input");
     }
 }

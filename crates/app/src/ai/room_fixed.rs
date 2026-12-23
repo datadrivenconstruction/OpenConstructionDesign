@@ -35,22 +35,8 @@ pub struct OpeningType {
     pub prefix: &'static str,
 }
 
-const fn ot(
-    name: &'static str,
-    width: f64,
-    height: f64,
-    sill: f64,
-    material: &'static str,
-    prefix: &'static str,
-) -> OpeningType {
-    OpeningType {
-        name,
-        width,
-        height,
-        sill,
-        material,
-        prefix,
-    }
+const fn ot(name: &'static str, width: f64, height: f64, sill: f64, material: &'static str, prefix: &'static str) -> OpeningType {
+    OpeningType { name, width, height, sill, material, prefix }
 }
 
 /// Residential doors.
@@ -75,29 +61,17 @@ pub const WINDOW_TYPES: &[OpeningType] = &[
 
 /// The library type `name` (any letter case) of doors or windows.
 pub fn opening_type(kind: &str, name: &str) -> Result<&'static OpeningType, String> {
-    let all = if kind == "door" {
-        DOOR_TYPES
-    } else {
-        WINDOW_TYPES
-    };
+    let all = if kind == "door" { DOOR_TYPES } else { WINDOW_TYPES };
     let want = name.trim().to_lowercase();
     all.iter().find(|t| t.name == want).ok_or_else(|| {
         let names: Vec<&str> = all.iter().map(|t| t.name).collect();
-        format!(
-            "no {kind} type {:?}; the library has: {}",
-            name.trim(),
-            names.join(", ")
-        )
+        format!("no {kind} type {:?}; the library has: {}", name.trim(), names.join(", "))
     })
 }
 
 /// The library as `describe_category` lists it.
 pub fn opening_types_json(kind: &str) -> serde_json::Value {
-    let all = if kind == "door" {
-        DOOR_TYPES
-    } else {
-        WINDOW_TYPES
-    };
+    let all = if kind == "door" { DOOR_TYPES } else { WINDOW_TYPES };
     all.iter()
         .map(|t| serde_json::json!({"name": t.name, "width": t.width, "height": t.height, "sill": t.sill, "material": t.material, "mark": format!("{}1, {}2, ...", t.prefix, t.prefix)}))
         .collect()
@@ -113,14 +87,8 @@ mod tests {
         assert_eq!((t.width, t.height, t.sill, t.prefix), (1.2, 1.4, 0.9, "W"));
         assert_eq!(super::opening_type("door", "interior").unwrap().width, 0.8);
         let e = super::opening_type("door", "french").unwrap_err();
-        assert!(
-            e.contains("no door type \"french\"") && e.contains("entrance, interior"),
-            "{e}"
-        );
-        assert_eq!(
-            super::opening_types_json("door").as_array().unwrap().len(),
-            super::DOOR_TYPES.len()
-        );
+        assert!(e.contains("no door type \"french\"") && e.contains("entrance, interior"), "{e}");
+        assert_eq!(super::opening_types_json("door").as_array().unwrap().len(), super::DOOR_TYPES.len());
     }
 
     #[test]
@@ -135,14 +103,7 @@ mod tests {
 
     #[test]
     fn sides_and_inner_points_follow_either_winding() {
-        let l = [
-            (0.0, 0.0),
-            (6.0, 0.0),
-            (6.0, 3.0),
-            (3.0, 3.0),
-            (3.0, 6.0),
-            (0.0, 6.0),
-        ];
+        let l = [(0.0, 0.0), (6.0, 0.0), (6.0, 3.0), (3.0, 3.0), (3.0, 6.0), (0.0, 6.0)];
         let mut cw = l.to_vec();
         cw.reverse();
         assert_eq!(edge_of_side(&l, "south", 0.0), Some(0));

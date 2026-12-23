@@ -18,12 +18,8 @@ pub fn refusal_text(key: &str) -> &'static str {
     match key {
         "modal.err.no_members" => "the building has no load-bearing column, beam or brace",
         "modal.err.no_section" => "a member has no section or material: give it a type",
-        "modal.err.unstable" => {
-            "the frame is not supported or is unstable: add footings or supports (place_footings)"
-        }
-        "modal.err.no_mass" => {
-            "the model has no mass: give the materials a density or add permanent loads"
-        }
+        "modal.err.unstable" => "the frame is not supported or is unstable: add footings or supports (place_footings)",
+        "modal.err.no_mass" => "the model has no mass: give the materials a density or add permanent loads",
         _ => "the modal run failed",
     }
 }
@@ -41,17 +37,13 @@ fn mode_arg(a: &J) -> Result<usize, String> {
 
 fn run_modal_analysis(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let mode = mode_arg(a)?;
-    let g = crate::modal_run::ensure(&c.ed.model)
-        .map_err(|(key, why)| format!("{}: {why}", refusal_text(key)))?;
+    let g = crate::modal_run::ensure(&c.ed.model).map_err(|(key, why)| format!("{}: {why}", refusal_text(key)))?;
     let (n, _) = crate::modal_run::count_and_period(&g.stats);
     if mode > n {
         return Err(format!("mode: got {mode}, the run has modes 1 to {n}"));
     }
     let run = Box::new(crate::modal_run::carry(&c.ed.model, g.id)?);
-    c.send(FromWorker::View(ViewCmd::ModalRun {
-        mode: mode - 1,
-        run,
-    }));
+    c.send(FromWorker::View(ViewCmd::ModalRun { mode: mode - 1, run }));
     let mut o = Out::new(c.max_chars);
     let j = crate::modal_run::result_json(&g.stats, mode);
     if let Some(m) = j.as_object() {
@@ -66,9 +58,6 @@ fn run_modal_analysis(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
             }
         }
     }
-    o.put_own(
-        "note",
-        &J::from("the open project stores this run and shows shown_mode; the design is unchanged"),
-    );
+    o.put_own("note", &J::from("the open project stores this run and shows shown_mode; the design is unchanged"));
     Ok(o.finish().into())
 }

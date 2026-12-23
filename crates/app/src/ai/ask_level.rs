@@ -81,10 +81,7 @@ impl AskLevel {
 
 /// The project's override, if it has one.
 pub fn of_project(m: &Model) -> Option<AskLevel> {
-    m.ai_policy(PROJECT_KEY)
-        .ok()
-        .flatten()
-        .and_then(|v| AskLevel::parse(&v))
+    m.ai_policy(PROJECT_KEY).ok().flatten().and_then(|v| AskLevel::parse(&v))
 }
 
 /// Sets (`Some`) or clears (`None`) the project's override.
@@ -100,20 +97,12 @@ pub fn resolve(user: AskLevel, m: &Model) -> AskLevel {
 /// A reply that only asks: it ends on a question mark (Latin, Arabic or full-width) or offers
 /// the choices block of open questions.
 pub fn only_asks(text: &str) -> bool {
-    let t = text
-        .trim_end()
-        .trim_end_matches(['*', '_', ')', '"', '\u{bb}', '\u{201d}']);
+    let t = text.trim_end().trim_end_matches(['*', '_', ')', '"', '\u{bb}', '\u{201d}']);
     t.ends_with(['?', '\u{61f}', '\u{ff1f}']) || text.contains("```choices")
 }
 
 /// Whether the turn just ended should be followed by one `DECIDE_TEXT` turn.
-pub fn retry_after(
-    level: AskLevel,
-    retried: bool,
-    added_items: bool,
-    answered: bool,
-    reply: &str,
-) -> bool {
+pub fn retry_after(level: AskLevel, retried: bool, added_items: bool, answered: bool, reply: &str) -> bool {
     level == AskLevel::JustDo && !retried && answered && !added_items && only_asks(reply)
 }
 
@@ -130,9 +119,7 @@ pub fn plan_waits(s: &UiSession, ed: &Editor, level: AskLevel) -> Option<bool> {
 /// The plan on the card may be applied now without the person's press: it is applicable as it
 /// stands and `level` does not make it wait. Files are written only after the person's own Apply.
 pub fn auto_apply_ok(s: &UiSession, ed: &Editor, level: AskLevel) -> bool {
-    s.plan().is_some_and(|p| !p.stale && p.deliver.is_none())
-        && s.can_apply()
-        && plan_waits(s, ed, level) == Some(false)
+    s.plan().is_some_and(|p| !p.stale && p.deliver.is_none()) && s.can_apply() && plan_waits(s, ed, level) == Some(false)
 }
 
 #[cfg(test)]

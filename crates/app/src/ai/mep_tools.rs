@@ -61,10 +61,7 @@ fn comp_of(s: &str) -> Result<i64, String> {
     let r = ElRef::parse(s).map_err(|e| e.0)?;
     match (r.cat.as_str(), r.id) {
         ("comp", IdOrNew::Id(id)) => Ok(id),
-        _ => Err(format!(
-            "{} is not a placed component such as comp:12",
-            fmt::text(s)
-        )),
+        _ => Err(format!("{} is not a placed component such as comp:12", fmt::text(s))),
     }
 }
 
@@ -79,17 +76,9 @@ fn port_ref(s: &str) -> Result<(i64, Option<String>), String> {
 /// `{elem: "comp:12", connector: "Discharge"}`: the instance and the connector name.
 fn mate_end(a: &J, k: &str) -> Result<(i64, String), String> {
     let e = &a[k];
-    let comp = comp_of(
-        e["elem"]
-            .as_str()
-            .ok_or_else(|| format!("{k}.elem must be a ref such as comp:12"))?,
-    )?;
-    let name = e["connector"]
-        .as_str()
-        .map(str::trim)
-        .filter(|s| !s.is_empty());
-    let name =
-        name.ok_or_else(|| format!("{k}.connector must name a connector, e.g. Discharge"))?;
+    let comp = comp_of(e["elem"].as_str().ok_or_else(|| format!("{k}.elem must be a ref such as comp:12"))?)?;
+    let name = e["connector"].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let name = name.ok_or_else(|| format!("{k}.connector must name a connector, e.g. Discharge"))?;
     Ok((comp, name.to_string()))
 }
 
@@ -97,9 +86,7 @@ fn mate_end(a: &J, k: &str) -> Result<(i64, String), String> {
 /// size must match; a size mismatch names the types that would fit.
 fn mate_connectors(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (ea, eb) = (mate_end(a, "a")?, mate_end(a, "b")?);
-    c.ed.model
-        .mate_solve((ea.0, &ea.1), (eb.0, &eb.1))
-        .map_err(|e| e.to_string())?;
+    c.ed.model.mate_solve((ea.0, &ea.1), (eb.0, &eb.1)).map_err(|e| e.to_string())?;
     add_op(c, a, cx, PlanOp::Tool(ToolAct::Mate { a: ea, b: eb }))
 }
 
@@ -146,11 +133,7 @@ fn route_name(m: &Model, a: &J, kind: SystemKind, from: &RouteFrom) -> Result<St
     let side = match from {
         RouteFrom::Run(id) => {
             let sys = m.mep_run(*id).map_err(err)?.system;
-            let own = m
-                .mep_systems()
-                .map_err(err)?
-                .into_iter()
-                .find(|s| s.id == sys && s.kind == kind);
+            let own = m.mep_systems().map_err(err)?.into_iter().find(|s| s.id == sys && s.kind == kind);
             return Ok(own.map_or(name.to_string(), |s| s.name));
         }
         RouteFrom::Port { .. } if water => m.mep_route_side(kind, from, name).map_err(err)?,
@@ -167,7 +150,12 @@ fn route_name(m: &Model, a: &J, kind: SystemKind, from: &RouteFrom) -> Result<St
 }
 
 /// Target connectors: listed refs, or every fitting one on the level (in a room).
-fn targets(m: &Model, a: &J, level: i64, kind: SystemKind) -> Result<Vec<(i64, String)>, String> {
+fn targets(
+    m: &Model,
+    a: &J,
+    level: i64,
+    kind: SystemKind,
+) -> Result<Vec<(i64, String)>, String> {
     let room = a["room"].as_str();
     let fit = m
         .mep_targets(level, kind, room)
@@ -180,17 +168,19 @@ fn targets(m: &Model, a: &J, level: i64, kind: SystemKind) -> Result<Vec<(i64, S
 
 /// Targets of a route: as `targets`, on the side the route serves. Connectors named one by one
 /// are taken as named.
-fn route_targets(m: &Model, a: &J, level: i64, req: &NetReq) -> Result<Vec<(i64, String)>, String> {
+fn route_targets(
+    m: &Model,
+    a: &J,
+    level: i64,
+    req: &NetReq,
+) -> Result<Vec<(i64, String)>, String> {
     let list = a["to"].as_array();
     let named = |r: &J| r.as_str().is_some_and(|s| s.contains('/'));
     if list.is_some_and(|l| l.iter().all(named)) {
         return listed(list.unwrap_or(&vec![]), &[]);
     }
     let room = a["room"].as_str();
-    let one = |room: Option<&str>| {
-        m.mep_route_targets(level, req.kind, room, &req.from, &req.name)
-            .map_err(|e| e.to_string())
-    };
+    let one = |room: Option<&str>| m.mep_route_targets(level, req.kind, room, &req.from, &req.name).map_err(|e| e.to_string());
     // several rooms come comma-separated; a name that itself holds a comma is tried whole first
     let fit = match (one(room), room) {
         (Ok(fit), _) => fit,
@@ -260,19 +250,12 @@ const MISSED_NAMED: usize = 24;
 fn receipt_json(to: &[(i64, String)], failed: &[(i64, String)], fixed: bool) -> (J, Vec<J>) {
     let n = to.iter().filter(|t| !failed.contains(t)).count();
     // many missed ones share one entry: a line for each would push the reply over its size
-    let names: Vec<String> = failed
-        .iter()
-        .map(|f| format!("comp:{}/{}", f.0, f.1))
-        .collect();
+    let names: Vec<String> = failed.iter().map(|f| format!("comp:{}/{}", f.0, f.1)).collect();
     let names = match names.len() > MISSED_APART {
         true => vec![format!(
             "{}{}",
             names[..names.len().min(MISSED_NAMED)].join(", "),
-            if names.len() > MISSED_NAMED {
-                format!(", {} more", names.len() - MISSED_NAMED)
-            } else {
-                String::new()
-            }
+            if names.len() > MISSED_NAMED { format!(", {} more", names.len() - MISSED_NAMED) } else { String::new() }
         )],
         false => names,
     };
@@ -285,29 +268,16 @@ fn receipt_json(to: &[(i64, String)], failed: &[(i64, String)], fixed: bool) -> 
             })
         })
         .collect();
-    let size = if fixed {
-        "the fixed size_mm up to each"
-    } else {
-        "each at its own size, reducers next to them"
-    };
-    (
-        json!(format!("{n} of {} connectors, {size}", to.len())),
-        missed,
-    )
+    let size = if fixed { "the fixed size_mm up to each" } else { "each at its own size, reducers next to them" };
+    (json!(format!("{n} of {} connectors, {size}", to.len())), missed)
 }
 
 /// The numbers the routes follow: the country, its rules for these kinds and their sources.
 fn rules_json(m: &ddc_model::Model, kinds: &[SystemKind]) -> J {
-    let Ok(p) = m.mep_profile() else {
-        return J::Null;
-    };
+    let Ok(p) = m.mep_profile() else { return J::Null };
     let mut rules: Vec<J> = vec![];
     for r in kinds.iter().flat_map(|k| p.brief(*k)) {
-        let status = if p.claim(&r.key).is_some() {
-            "enforced"
-        } else {
-            "advice"
-        };
+        let status = if p.claim(&r.key).is_some() { "enforced" } else { "advice" };
         let v = json!({"rule": r.key, "by_size": r.table, "source": r.cite(), "status": status});
         if !rules.contains(&v) {
             rules.push(v);
@@ -317,9 +287,7 @@ fn rules_json(m: &ddc_model::Model, kinds: &[SystemKind]) -> J {
     if !p.national {
         out["notice"] = json!(match p.asked.as_str() {
             "" => "no country chosen: international base, no national code is claimed".to_string(),
-            c => format!(
-                "no services profile for {c}: international base, no national code is claimed"
-            ),
+            c => format!("no services profile for {c}: international base, no national code is claimed"),
         });
     }
     out
@@ -335,33 +303,18 @@ const PLACE_FORM: &str = "give one of items (points), fill (an even grid in room
 /// `level: "all"`: the tool runs on every storey with rooms, one plan item each, and the reply
 /// has a line per storey: the named keys of its reply, or why nothing was drawn there. Refused
 /// only when no storey took anything.
-fn each_level(
-    c: &mut Core,
-    a: &J,
-    cx: &CallCx<'_>,
-    title: &str,
-    keep: &[&str],
-    one: Handler,
-) -> Result<Done, String> {
-    if !a["level"]
-        .as_str()
-        .is_some_and(|s| s.trim().eq_ignore_ascii_case("all"))
-    {
+fn each_level(c: &mut Core, a: &J, cx: &CallCx<'_>, title: &str, keep: &[&str], one: Handler) -> Result<Done, String> {
+    if !a["level"].as_str().is_some_and(|s| s.trim().eq_ignore_ascii_case("all")) {
         return one(c, a, cx);
     }
     let q = "SELECT l.id, l.name FROM level l WHERE EXISTS(SELECT 1 FROM room r WHERE r.level=l.id) ORDER BY l.elevation, l.id";
     let levels: Vec<(i64, String)> = {
         let mut st = c.ed.model.sql().prepare(q).map_err(|e| e.to_string())?;
-        let rows = st
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
-            .map_err(|e| e.to_string())?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?;
         rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
     };
     if levels.is_empty() {
-        return Err(CmdError::wire(
-            ErrorCode::NotFound,
-            "level all: no level has rooms; make them (author_scene, place_rooms) or name a level",
-        ));
+        return Err(CmdError::wire(ErrorCode::NotFound, "level all: no level has rooms; make them (author_scene, place_rooms) or name a level"));
     }
     let (mut list, mut first, mut done) = (vec![], None, 0);
     for (id, name) in levels {
@@ -401,23 +354,13 @@ fn each_level(
 const LEVEL_WHY: usize = 240;
 
 fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    each_level(
-        c,
-        a,
-        cx,
-        "Place fixtures",
-        &["item", "placed", "rooms_done", "rooms", "warnings"],
-        place_on_level,
-    )
+    each_level(c, a, cx, "Place fixtures", &["item", "placed", "rooms_done", "rooms", "warnings"], place_on_level)
 }
 
 fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let dl = level_of(c, a)?;
     let known = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
-    let given = ["items", "fill", "furnish"]
-        .into_iter()
-        .filter(|k| !a[*k].is_null())
-        .collect::<Vec<_>>();
+    let given = ["items", "fill", "furnish"].into_iter().filter(|k| !a[*k].is_null()).collect::<Vec<_>>();
     let (generated, rooms) = match given.as_slice() {
         ["items"] => (None, vec![]),
         ["fill"] => {
@@ -430,16 +373,10 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         }
         _ => return Err(CmdError::wire(ErrorCode::InvalidArgs, PLACE_FORM)),
     };
-    let rooms_json: Vec<J> = rooms
-        .iter()
-        .map(super::furnish_tool::RoomNote::json)
-        .collect();
+    let rooms_json: Vec<J> = rooms.iter().map(super::furnish_tool::RoomNote::json).collect();
     let items: &[J] = match &generated {
         Some(v) if v.is_empty() => {
-            return Err(CmdError::wire(
-                ErrorCode::NoEffect,
-                format!("nothing fits: {}", J::from(rooms_json)),
-            ));
+            return Err(CmdError::wire(ErrorCode::NoEffect, format!("nothing fits: {}", J::from(rooms_json))));
         }
         Some(v) => v,
         None => a["items"].as_array().ok_or("items must be a list")?,
@@ -452,10 +389,8 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         laid = super::place_fit::expand(&c.ed.model, &known, items)?;
         &laid
     };
-    let mut clear: std::collections::HashMap<(i64, bool), super::place_fit::Clear> =
-        Default::default();
-    let mut on_walls: std::collections::HashMap<i64, Option<super::place_fit::WallSlot>> =
-        Default::default();
+    let mut clear: std::collections::HashMap<(i64, bool), super::place_fit::Clear> = Default::default();
+    let mut on_walls: std::collections::HashMap<i64, Option<super::place_fit::WallSlot>> = Default::default();
     type Fit = (Option<super::furnish_tool::Size>, super::place_fit::Foot);
     let mut fits: std::collections::HashMap<(String, String), Fit> = Default::default();
     let levels = c.ed.model.level_list().map_err(|e| e.to_string())?;
@@ -464,11 +399,7 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     if let Some(p) = &prog {
         p.set_total(items.len() as u64);
     }
-    let (most, more) = if generated.is_some() {
-        (MAX_LAID_OUT, "; name fewer rooms per call")
-    } else {
-        (MAX_FIXTURES, "")
-    };
+    let (most, more) = if generated.is_some() { (MAX_LAID_OUT, "; name fewer rooms per call") } else { (MAX_FIXTURES, "") };
     if items.is_empty() || items.len() > most {
         return Err(format!("items: 1 to {most}, here {}{more}", items.len()));
     }
@@ -480,10 +411,7 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         use ddc_geom::component::Hosting;
         if let Some(p) = &prog {
             if p.is_cancelled() {
-                return Err(CmdError::wire(
-                    ErrorCode::InvalidArgs,
-                    format!("stopped at item {i} of {}: nothing was placed", items.len()),
-                ));
+                return Err(CmdError::wire(ErrorCode::InvalidArgs, format!("stopped at item {i} of {}: nothing was placed", items.len())));
             }
             p.set(i as u64);
         }
@@ -520,20 +448,15 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
                 (s, f)
             })
             .clone();
-        let fam_hosting = known
-            .iter()
-            .find(|k| k.fam.name == family)
-            .map(|k| k.fam.hosting);
+        let fam_hosting = known.iter().find(|k| k.fam.name == family).map(|k| k.fam.hosting);
         let tag = |e: String| format!("item {i} ({family}): {e}");
         let mut turn = None;
         if let (Some(how), Some(s)) = (o["snap"].as_str(), &size) {
-            let (p, r) =
-                super::place_fit::snap(&c.ed.model, level, how, (x, y), s, &ft).map_err(tag)?;
+            let (p, r) = super::place_fit::snap(&c.ed.model, level, how, (x, y), s, &ft).map_err(tag)?;
             (x, y, turn) = (p.0, p.1, r);
         }
         if !o["face"].is_null() {
-            turn =
-                Some(super::place_fit::face(&c.ed.model, level, &o["face"], (x, y)).map_err(tag)?);
+            turn = Some(super::place_fit::face(&c.ed.model, level, &o["face"], (x, y)).map_err(tag)?);
         }
         let mut place = CompSpec::at(level, 0, x, y);
         // z is above the level: the level's elevation is added when the fixture is placed
@@ -547,19 +470,10 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         let hosting = match (fam_hosting, o["host"].as_str()) {
             (Some(Hosting::Face), Some("floor")) => Some(Hosting::Floor),
             (Some(Hosting::Face), Some("ceiling")) => Some(Hosting::Ceiling),
-            (Some(Hosting::Face), Some(_)) if host_wall.is_some() || o["host"] == "wall" => {
-                Some(Hosting::Wall)
-            }
+            (Some(Hosting::Face), Some(_)) if host_wall.is_some() || o["host"] == "wall" => Some(Hosting::Wall),
             (Some(Hosting::Face), _) => {
                 let ceil = super::furnish_tool::ceiling_z(&c.ed.model, level, (x, y));
-                if super::place_fit::wall_near(
-                    &c.ed.model,
-                    level,
-                    (x, y),
-                    super::place_fit::FACE_WALL,
-                )
-                .is_some()
-                {
+                if super::place_fit::wall_near(&c.ed.model, level, (x, y), super::place_fit::FACE_WALL).is_some() {
                     Some(Hosting::Wall)
                 } else if n(2).is_some_and(|z| z >= ceil - 0.3) {
                     Some(Hosting::Ceiling)
@@ -572,9 +486,7 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         let ceiling_free = matches!(hosting, Some(Hosting::Ceiling));
         let on_wall = matches!(hosting, Some(Hosting::Wall));
         if on_wall {
-            let facing = o["facing"]
-                .as_array()
-                .and_then(|f| Some((f.first()?.as_f64()?, f.get(1)?.as_f64()?)));
+            let facing = o["facing"].as_array().and_then(|f| Some((f.first()?.as_f64()?, f.get(1)?.as_f64()?)));
             // a wall item turns with its wall: face, snap and facing turns are plan angles
             if o["rotation_deg"].is_null() || facing.is_some() {
                 place.rotation = 0.0;
@@ -591,9 +503,7 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             Some(ddc_geom::component::Hosting::Floor) => {
                 match hosts.under(&c.ed.model, "slab", level, (x, y)) {
                     Some(id) => place.host = ddc_model::CompHost::Floor(id),
-                    None if hosts.any(&c.ed.model, "slab", level) => {
-                        unhosted.push(no_host(&family, "slab", level, (x, y)))
-                    }
+                    None if hosts.any(&c.ed.model, "slab", level) => unhosted.push(no_host(&family, "slab", level, (x, y))),
                     None => {}
                 }
             }
@@ -606,14 +516,10 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
                         }
                         // a ceiling family with no ceiling and no z hangs at the room's ceiling height, not on the floor
                         if let Some(d) = o["drop"].as_f64() {
-                            place
-                                .values
-                                .push(("Drop".into(), ddc_geom::component::Value::Num(d)));
+                            place.values.push(("Drop".into(), ddc_geom::component::Value::Num(d)));
                         }
                         if ceiling_free && n(2).is_none() {
-                            place.at.2 = o["free_z"].as_f64().unwrap_or_else(|| {
-                                super::furnish_tool::ceiling_z(&c.ed.model, level, (x, y))
-                            });
+                            place.at.2 = o["free_z"].as_f64().unwrap_or_else(|| super::furnish_tool::ceiling_z(&c.ed.model, level, (x, y)));
                         }
                     }
                 }
@@ -623,34 +529,15 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         // a listed item keeps clear of walls, door swings, what stands there and the items before it
         if generated.is_none() && o["overlap"] != true {
             if let ddc_model::CompHost::Wall(wid) = place.host {
-                if let Some(what) = super::place_fit::opening_hit(
-                    &c.ed.model,
-                    wid,
-                    super::place_fit::span(place.at.0, place.rotation, &ft),
-                    place.at.2,
-                ) {
+                if let Some(what) = super::place_fit::opening_hit(&c.ed.model, wid, super::place_fit::span(place.at.0, place.rotation, &ft), place.at.2) {
                     return Err(CmdError::wire(ErrorCode::InvalidArgs, tag(format!("it would hang in {what}; move at along the wall, or set overlap true to keep it"))));
                 }
                 // two wall items clash where they share the face and the height
-                if let Some(slot) = on_walls
-                    .entry(wid)
-                    .or_insert_with(|| super::place_fit::WallSlot::of(&c.ed.model, wid))
-                {
-                    let (r, z0, z1) =
-                        slot.body(place.at.0, place.at.1, place.rotation, place.at.2, &ft);
+                if let Some(slot) = on_walls.entry(wid).or_insert_with(|| super::place_fit::WallSlot::of(&c.ed.model, wid)) {
+                    let (r, z0, z1) = slot.body(place.at.0, place.at.1, place.rotation, place.at.2, &ft);
                     if let Some(what) = slot.hit(&r, z0, z1) {
-                        let spot = match slot.free_at(
-                            &c.ed.model,
-                            place.at.0,
-                            place.at.1,
-                            place.rotation,
-                            place.at.2,
-                            &ft,
-                        ) {
-                            Some(p) => format!(
-                                "the nearest free spot is at [{}, {}]: place it there",
-                                p.0, p.1
-                            ),
+                        let spot = match slot.free_at(&c.ed.model, place.at.0, place.at.1, place.rotation, place.at.2, &ft) {
+                            Some(p) => format!("the nearest free spot is at [{}, {}]: place it there", p.0, p.1),
                             None => "no free spot on this wall within 3 m".to_string(),
                         };
                         return Err(CmdError::wire(ErrorCode::InvalidArgs, tag(format!("on wall:{wid} it overlaps {what}; {spot}, or set overlap true to keep it"))));
@@ -658,27 +545,19 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
                     slot.add(format!("item {i}"), r, z0, z1);
                 }
             } else {
-                let cl = clear.entry((level, ceiling_free)).or_insert_with(|| {
-                    super::place_fit::Clear::of(&c.ed.model, level, ceiling_free)
-                });
+                let cl = clear.entry((level, ceiling_free)).or_insert_with(|| super::place_fit::Clear::of(&c.ed.model, level, ceiling_free));
                 let r = super::place_fit::rect((x, y), &ft, place.rotation);
                 if let Some(h) = cl.hit(&r) {
                     let spot = match cl.free_spot((x, y), &ft, place.rotation) {
-                        Some(p) => format!(
-                            "the nearest free spot is at [{}, {}]: place it there",
-                            p.0, p.1
-                        ),
-                        None => "no free spot within 3 m: clear the room or pick another one"
-                            .to_string(),
+                        Some(p) => format!("the nearest free spot is at [{}, {}]: place it there", p.0, p.1),
+                        None => "no free spot within 3 m: clear the room or pick another one".to_string(),
                     };
                     let what = &h.what;
                     // a body reaching into a wall or a door swing is placed and named, as the hand tools place it;
                     // a point in a wall, or two bodies in one place, is refused
                     let in_wall = cl.in_wall((x, y));
                     if h.soft && in_wall.is_none() {
-                        unhosted.push(tag(format!(
-                            "at [{x:.3}, {y:.3}] its body reaches into {what}; {spot}"
-                        )));
+                        unhosted.push(tag(format!("at [{x:.3}, {y:.3}] its body reaches into {what}; {spot}")));
                     } else {
                         let what = in_wall.filter(|_| h.soft).unwrap_or_else(|| what.clone());
                         return Err(CmdError::wire(
@@ -711,12 +590,8 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let before: i64 = max_comp(&c.ed.model)?;
     let mut o = added(c, a, title_of(a, "Place fixtures"), MepOp::Place(specs), cx)?;
     let after: i64 = max_comp(&c.ed.model)?;
-    o["created"] = json!(((before + 1)..=after)
-        .map(|i| format!("comp:{i}"))
-        .collect::<Vec<_>>());
-    let made: Vec<(String, i64)> = ((before + 1)..=after)
-        .map(|i| ("comp".to_string(), i))
-        .collect();
+    o["created"] = json!(((before + 1)..=after).map(|i| format!("comp:{i}")).collect::<Vec<_>>());
+    let made: Vec<(String, i64)> = ((before + 1)..=after).map(|i| ("comp".to_string(), i)).collect();
     let mut warn = super::tools_write::placement_warnings(&c.ed.model, made);
     warn.extend(unhosted);
     let mut out = Out::new(c.max_chars);
@@ -729,18 +604,10 @@ fn place_on_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         out.put("rooms_done", &json!(format!("{whole} of {}", rooms.len())));
         // a storey of many rooms: the rooms with something left out are the ones to read
         let many = rooms.len() > ROOMS_LISTED;
-        let list: Vec<J> = rooms
-            .iter()
-            .zip(&rooms_json)
-            .filter(|(r, _)| !many || r.note.is_some())
-            .map(|(_, j)| j.clone())
-            .collect();
+        let list: Vec<J> = rooms.iter().zip(&rooms_json).filter(|(r, _)| !many || r.note.is_some()).map(|(_, j)| j.clone()).collect();
         out.list("rooms", &list);
     }
-    Ok(super::tools_write::with_warnings(
-        out.finish().into(),
-        &warn,
-    ))
+    Ok(super::tools_write::with_warnings(out.finish().into(), &warn))
 }
 
 fn no_host(family: &str, table: &str, level: i64, at: (f64, f64)) -> String {
@@ -761,9 +628,7 @@ pub(super) struct Hosts(std::collections::HashMap<(&'static str, i64), Outlines>
 
 impl Hosts {
     fn of(&mut self, m: &Model, table: &'static str, level: i64) -> &Outlines {
-        self.0
-            .entry((table, level))
-            .or_insert_with(|| outlines(m, table, level))
+        self.0.entry((table, level)).or_insert_with(|| outlines(m, table, level))
     }
 
     /// A level with no slab (or ceiling) at all has nothing to host on: the fixture is placed free, unremarked.
@@ -772,31 +637,16 @@ impl Hosts {
     }
 
     /// The first slab or ceiling of the level whose outline holds the point.
-    pub(super) fn under(
-        &mut self,
-        m: &Model,
-        table: &'static str,
-        level: i64,
-        at: (f64, f64),
-    ) -> Option<i64> {
+    pub(super) fn under(&mut self, m: &Model, table: &'static str, level: i64, at: (f64, f64)) -> Option<i64> {
         let p = ddc_geom::v2(at.0, at.1);
-        self.of(m, table, level)
-            .iter()
-            .find(|(_, rs)| crate::mass_tools::inside_rings(rs, p))
-            .map(|x| x.0)
+        self.of(m, table, level).iter().find(|(_, rs)| crate::mass_tools::inside_rings(rs, p)).map(|x| x.0)
     }
 }
 
 fn outlines(m: &Model, table: &str, level: i64) -> Outlines {
     let ids: Vec<i64> = {
-        let Ok(mut st) = m.sql().prepare(&format!(
-            "SELECT id FROM {table} WHERE level=?1 ORDER BY id"
-        )) else {
-            return vec![];
-        };
-        let Ok(rows) = st.query_map([level], |r| r.get(0)) else {
-            return vec![];
-        };
+        let Ok(mut st) = m.sql().prepare(&format!("SELECT id FROM {table} WHERE level=?1 ORDER BY id")) else { return vec![] };
+        let Ok(rows) = st.query_map([level], |r| r.get(0)) else { return vec![] };
         rows.filter_map(Result::ok).collect()
     };
     let rings = |id: i64| -> Vec<Vec<(f64, f64)>> {
@@ -804,25 +654,11 @@ fn outlines(m: &Model, table: &str, level: i64) -> Outlines {
             return m.slab_rings(id).unwrap_or_default();
         }
         let q = "SELECT x, y FROM ceiling_vertex WHERE ceiling=?1 AND ring=0 ORDER BY idx";
-        let Ok(mut st) = m.sql().prepare(q) else {
-            return vec![];
-        };
-        let Ok(rows) = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?))) else {
-            return vec![];
-        };
+        let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
+        let Ok(rows) = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?))) else { return vec![] };
         vec![rows.filter_map(Result::ok).collect()]
     };
-    ids.into_iter()
-        .map(|id| {
-            (
-                id,
-                rings(id)
-                    .iter()
-                    .map(|r| r.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect())
-                    .collect(),
-            )
-        })
-        .collect()
+    ids.into_iter().map(|id| (id, rings(id).iter().map(|r| r.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect()).collect())).collect()
 }
 
 const NEAR_SHOWN: usize = 8;
@@ -832,21 +668,13 @@ const WALL_REACH: f64 = 1.5;
 /// A wall-hung fixture given by a plan point: hosted on the nearest wall of its level, straight
 /// or curved, against the face on the point's side and facing into that side. `facing`: only a
 /// straight wall that runs across this way.
-fn on_nearest_wall(
-    m: &Model,
-    family: &str,
-    place: &mut CompSpec,
-    only: Option<i64>,
-    facing: Option<(f64, f64)>,
-) -> Result<(), String> {
+fn on_nearest_wall(m: &Model, family: &str, place: &mut CompSpec, only: Option<i64>, facing: Option<(f64, f64)>) -> Result<(), String> {
     let (x, y) = (place.at.0, place.at.1);
     let walls = super::place_fit::walls(m, place.level);
     let across = |w: &super::place_fit::Wall| {
         let (a, b) = (w.a, w.b);
         let l = (b.0 - a.0).hypot(b.1 - a.1);
-        facing.is_none_or(|f| {
-            w.bulge == 0.0 && ((b.0 - a.0) * f.0 + (b.1 - a.1) * f.1).abs() < 0.1 * l
-        })
+        facing.is_none_or(|f| w.bulge == 0.0 && ((b.0 - a.0) * f.0 + (b.1 - a.1) * f.1).abs() < 0.1 * l)
     };
     let near = walls
         .iter()
@@ -881,42 +709,27 @@ pub(super) fn no_family(known: &[super::fam_find::Known], want: &str) -> String 
     let mut near: Vec<&str> = names
         .iter()
         .copied()
-        .filter(|n| {
-            low.split_whitespace()
-                .any(|w| w.len() > 2 && n.to_lowercase().contains(w))
-        })
+        .filter(|n| low.split_whitespace().any(|w| w.len() > 2 && n.to_lowercase().contains(w)))
         .take(NEAR_SHOWN)
         .collect();
     if near.is_empty() {
         near.extend(ddc_ai::schema::closest_name(want, &names));
     }
-    let hint = if near.is_empty() {
-        "family_find searches by words".to_string()
-    } else {
-        format!("there is {}", near.join(", "))
-    };
+    let hint = if near.is_empty() { "family_find searches by words".to_string() } else { format!("there is {}", near.join(", ")) };
     format!("no library family {}; {hint}", fmt::text(want))
 }
 
 /// Family and type of a fixture, and a note when a type left out was chosen of several: the
 /// family's first. A name that is not there is refused with the names that are.
 /// `laid`: the rules lay the piece out and take its first type; a call names one itself.
-fn fixture_type(
-    known: &[super::fam_find::Known],
-    o: &J,
-    laid: bool,
-) -> Result<(String, String, Option<String>), String> {
+fn fixture_type(known: &[super::fam_find::Known], o: &J, laid: bool) -> Result<(String, String, Option<String>), String> {
     let want = o["family"].as_str().ok_or("family must be text")?;
     let low = want.trim().to_lowercase();
     let by_name = || match super::fam_find::named(known, want) {
         super::fam_find::Named::Is(k) => Some(k),
         _ => None,
     };
-    let Some(k) = known
-        .iter()
-        .find(|k| k.fam.name.trim().to_lowercase() == low)
-        .or_else(by_name)
-    else {
+    let Some(k) = known.iter().find(|k| k.fam.name.trim().to_lowercase() == low).or_else(by_name) else {
         return Err(no_family(known, want));
     };
     let types: Vec<&str> = if k.types.is_empty() {
@@ -930,22 +743,11 @@ fn fixture_type(
         (None, [one]) => (*one, None),
         (None, l) if !laid => {
             let l: Vec<&str> = l.iter().copied().take(NEAR_SHOWN).collect();
-            return Err(format!(
-                "give type: {} has several types, one of: {}",
-                k.fam.name,
-                l.join(", ")
-            ));
+            return Err(format!("give type: {} has several types, one of: {}", k.fam.name, l.join(", ")));
         }
         (None, [first, rest @ ..]) => {
             let others: Vec<&str> = rest.iter().copied().take(NEAR_SHOWN).collect();
-            (
-                *first,
-                Some(format!(
-                    "{}: type {first} taken, none was given; others: {}",
-                    k.fam.name,
-                    others.join(", ")
-                )),
-            )
+            (*first, Some(format!("{}: type {first} taken, none was given; others: {}", k.fam.name, others.join(", "))))
         }
     };
     Ok((k.fam.name.clone(), ty.to_string(), note))
@@ -955,8 +757,7 @@ fn max_comp(m: &Model) -> Result<i64, String> {
     m.last_component().map_err(|e| e.to_string())
 }
 
-const RISER_FORM: &str =
-    "args.from.riser must be [x, y] in metres, such as {\"riser\": [0.2, 0.2]}";
+const RISER_FORM: &str = "args.from.riser must be [x, y] in metres, such as {\"riser\": [0.2, 0.2]}";
 /// Largest pipe or duct size route_mep takes, mm.
 const MAX_SIZE_MM: f64 = 5000.0;
 const MAX_SLOPE_PCT: f64 = 50.0;
@@ -1003,9 +804,7 @@ fn from_of(m: &Model, a: &J) -> Result<RouteFrom, String> {
 
 /// A route of `level` that climbs to the level above or higher: the words that say so.
 fn past_storey(m: &Model, level: i64, z_max: Option<f64>) -> Result<Option<String>, String> {
-    let Some(z) = z_max.filter(|z| z.is_finite()) else {
-        return Ok(None);
-    };
+    let Some(z) = z_max.filter(|z| z.is_finite()) else { return Ok(None) };
     let (_, top) = m.storey_band(level).map_err(|e| e.to_string())?;
     Ok((z > top + 0.01).then(|| {
         format!(
@@ -1031,14 +830,8 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         }
     }
     if let Some(s) = a.get("slope_pct").filter(|v| !v.is_null()) {
-        if !s
-            .as_f64()
-            .is_some_and(|s| (0.0..=MAX_SLOPE_PCT).contains(&s))
-        {
-            return Err(CmdError::wire(
-                ErrorCode::InvalidArgs,
-                format!("slope_pct is a fall in percent, 0 to {MAX_SLOPE_PCT} (2 is 2 %)"),
-            ));
+        if !s.as_f64().is_some_and(|s| (0.0..=MAX_SLOPE_PCT).contains(&s)) {
+            return Err(CmdError::wire(ErrorCode::InvalidArgs, format!("slope_pct is a fall in percent, 0 to {MAX_SLOPE_PCT} (2 is 2 %)")));
         }
     }
     let mut req = NetReq::new(&name, kind, level, from);
@@ -1093,10 +886,7 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             _ => return Err("plenum: [ceiling_z, top_z] with top above ceiling".into()),
         }
     }
-    let variants =
-        c.ed.model
-            .mep_plan_variants(&req)
-            .map_err(|e| crate::elem::mep::explain(&e))?;
+    let variants = c.ed.model.mep_plan_variants(&req).map_err(|e| crate::elem::mep::explain(&e))?;
     let pick = match a["variant"].as_u64() {
         Some(v) if (v as usize) < ROUTE_VARIANTS => v as usize,
         Some(_) => return Err(format!("variant: 0 to {}", ROUTE_VARIANTS - 1)),
@@ -1110,27 +900,12 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             .unwrap_or(0),
     };
     req.variant = pick;
-    let high = past_storey(
-        &c.ed.model,
-        level,
-        variants.get(pick).map(|v| v.metrics.z_max),
-    )?;
+    let high = past_storey(&c.ed.model, level, variants.get(pick).map(|v| v.metrics.z_max))?;
     let list: Vec<J> = variants.iter().map(metrics_json).collect();
-    let failed = variants
-        .get(pick)
-        .map_or(&[][..], |v| &v.metrics.failed[..]);
+    let failed = variants.get(pick).map_or(&[][..], |v| &v.metrics.failed[..]);
     let receipt = receipt_json(&req.to, failed, req.size.is_some());
     let title = title_of(a, &format!("Route {name}"));
-    let o = added(
-        c,
-        a,
-        title,
-        MepOp::Route {
-            reqs: vec![req],
-            named: !a["to"].is_null(),
-        },
-        cx,
-    )?;
+    let o = added(c, a, title, MepOp::Route { reqs: vec![req], named: !a["to"].is_null() }, cx)?;
     let mut out = Out::new(c.max_chars);
     out.put("item", &o["item"]);
     out.put("changes", &o["changes"]);
@@ -1145,11 +920,7 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     out.put("rules", &rules_json(&c.ed.model, &[kind]));
     out.put(
         "criteria",
-        &json!([
-            "0 shortest",
-            "1 fewest fittings",
-            "2 along grid axes, fewest crossings"
-        ]),
+        &json!(["0 shortest", "1 fewest fittings", "2 along grid axes, fewest crossings"]),
     );
     out.list("variants", &list);
     Ok(out.finish().into())
@@ -1194,10 +965,7 @@ fn supply_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     }
     let all: Vec<(i64, String)> = reqs.iter().flat_map(|q| q.to.iter().cloned()).collect();
     let kinds: Vec<SystemKind> = reqs.iter().map(|q| q.kind).collect();
-    let op = MepOp::Route {
-        reqs,
-        named: !a["to"].is_null(),
-    };
+    let op = MepOp::Route { reqs, named: !a["to"].is_null() };
     let p = plan_of(&c.ed.model, &op).map_err(|e| e.0)?;
     let m = metrics_json(&p);
     let receipt = receipt_json(&all, &p.metrics.failed, false);
@@ -1221,11 +989,7 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     let level = level_of(c, a)?;
     let mut devices = targets(&c.ed.model, a, level, SystemKind::Power)?;
-    let panel = comp_of(
-        a["panel"]
-            .as_str()
-            .ok_or("panel must be a ref such as comp:5")?,
-    )?;
+    let panel = comp_of(a["panel"].as_str().ok_or("panel must be a ref such as comp:5")?)?;
     devices.retain(|d| d.0 != panel);
     if devices.is_empty() {
         return Err(CmdError::wire(
@@ -1234,10 +998,7 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         ));
     }
     let fed = devices.clone();
-    let variant = a["variant"]
-        .as_u64()
-        .unwrap_or(0)
-        .min(ROUTE_VARIANTS as u64 - 1) as usize;
+    let variant = a["variant"].as_u64().unwrap_or(0).min(ROUTE_VARIANTS as u64 - 1) as usize;
     let op = MepOp::Power {
         panel,
         devices,
@@ -1247,19 +1008,10 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let p = plan_of(&c.ed.model, &op).map_err(|e| e.0)?;
     let m = metrics_json(&p);
     let receipt = receipt_json(&fed, &p.metrics.failed, false);
-    let stood: Vec<i64> =
-        c.ed.model
-            .circuits(None)
-            .map_err(|e| e.to_string())?
-            .iter()
-            .map(|c| c.id)
-            .collect();
+    let stood: Vec<i64> = c.ed.model.circuits(None).map_err(|e| e.to_string())?.iter().map(|c| c.id).collect();
     let thin_before = too_thin(&c.ed.model)?;
     let o = added(c, a, title_of(a, "Power devices"), op, cx)?;
-    let sched =
-        c.ed.model
-            .panel_schedule(panel)
-            .map_err(|e| e.to_string())?;
+    let sched = c.ed.model.panel_schedule(panel).map_err(|e| e.to_string())?;
     let mut issues: std::collections::BTreeMap<&str, usize> = Default::default();
     for i in sched.rows.iter().flat_map(|r| &r.issues) {
         *issues.entry(i.key()).or_default() += 1;
@@ -1289,18 +1041,10 @@ fn power_devices(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if sched.rows.iter().any(|r| r.grouped > 1) {
         let rules = c.ed.model.cable_rules().map_err(|e| e.to_string())?;
         let std = c.ed.model.elec_standard().map_err(|e| e.to_string())?;
-        let circuits =
-            c.ed.model
-                .circuits(Some(panel))
-                .map_err(|e| e.to_string())?;
+        let circuits = c.ed.model.circuits(Some(panel)).map_err(|e| e.to_string())?;
         let most = sched.rows.iter().map(|r| r.grouped).max().unwrap_or(1);
-        let counted = circuits
-            .iter()
-            .any(|x| ddc_model::grouped_by_count(&rules, std, &x.spec, most));
-        out.put(
-            "cable_grouping",
-            &J::from(if counted { COUNTED_NOTE } else { GROUPING_NOTE }),
-        );
+        let counted = circuits.iter().any(|x| ddc_model::grouped_by_count(&rules, std, &x.spec, most));
+        out.put("cable_grouping", &J::from(if counted { COUNTED_NOTE } else { GROUPING_NOTE }));
     }
     if by_model(&c.ed.model, panel)? {
         out.put("cable_currents", &J::from(ddc_model::CABLE_MODEL_NOTE));
@@ -1320,19 +1064,8 @@ fn too_thin(m: &ddc_model::Model) -> Result<Vec<(i64, String)>, String> {
         let r = m.circuit_report(&c).map_err(|e| e.to_string())?;
         for i in &r.issues {
             if let CircuitIssue::Shared { section, .. } = i {
-                let needs = section.map_or_else(
-                    || "no section of the list holds it".to_string(),
-                    |s| format!("{} mm2 would hold it", fmt::num(s)),
-                );
-                out.push((
-                    r.id,
-                    format!(
-                        "circuit {} of comp:{}: {} mm2, {needs}",
-                        r.name,
-                        c.spec.panel,
-                        fmt::num(r.cable)
-                    ),
-                ));
+                let needs = section.map_or_else(|| "no section of the list holds it".to_string(), |s| format!("{} mm2 would hold it", fmt::num(s)));
+                out.push((r.id, format!("circuit {} of comp:{}: {} mm2, {needs}", r.name, c.spec.panel, fmt::num(r.cable))));
             }
         }
     }
@@ -1344,9 +1077,7 @@ fn by_model(m: &ddc_model::Model, panel: i64) -> Result<bool, String> {
     let rules = m.cable_rules().map_err(|e| e.to_string())?;
     let std = m.elec_standard().map_err(|e| e.to_string())?;
     let cs = m.circuits(Some(panel)).map_err(|e| e.to_string())?;
-    Ok(cs.iter().any(|c| {
-        ddc_model::current_source(&rules, std, &c.spec) == ddc_model::CurrentSource::Model
-    }))
+    Ok(cs.iter().any(|c| ddc_model::current_source(&rules, std, &c.spec) == ddc_model::CurrentSource::Model))
 }
 
 fn schedule_json(s: &PanelSchedule) -> Vec<J> {
@@ -1433,15 +1164,8 @@ pub fn schedule_table(cat: &Catalog, s: &PanelSchedule) -> (Vec<String>, Vec<Vec
 }
 
 fn panel_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let panel = comp_of(
-        a["panel"]
-            .as_str()
-            .ok_or("panel must be a ref such as comp:5")?,
-    )?;
-    let s =
-        c.ed.model
-            .panel_schedule(panel)
-            .map_err(|e| e.to_string())?;
+    let panel = comp_of(a["panel"].as_str().ok_or("panel must be a ref such as comp:5")?)?;
+    let s = c.ed.model.panel_schedule(panel).map_err(|e| e.to_string())?;
     if s.rows.is_empty() {
         return Err(format!("comp:{panel} feeds no circuits"));
     }
@@ -1451,10 +1175,7 @@ fn panel_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     out.put("panel", &json!(format!("comp:{panel}")));
     out.put("load_w", &json!(fmt::num(s.load)));
     out.put("current_a", &json!(fmt::num(s.current)));
-    out.put(
-        "phase_current_a",
-        &json!(s.phases.iter().map(|p| fmt::num(*p)).collect::<Vec<_>>()),
-    );
+    out.put("phase_current_a", &json!(s.phases.iter().map(|p| fmt::num(*p)).collect::<Vec<_>>()));
     out.list("circuits", &schedule_json(&s));
     if by_model(&c.ed.model, panel)? {
         out.put("cable_currents", &J::from(ddc_model::CABLE_MODEL_NOTE));
@@ -1479,16 +1200,11 @@ fn pipe_dn_of_od(kind: ddc_geom::mep::SystemKind, size: f64) -> f64 {
     if kind.domains() != [Domain::Pipe] {
         return size;
     }
-    let all: Vec<_> = PipeMaterial::ALL
-        .into_iter()
-        .flat_map(|m| m.sizes())
-        .collect();
+    let all: Vec<_> = PipeMaterial::ALL.into_iter().flat_map(|m| m.sizes()).collect();
     if all.iter().any(|p| (f64::from(p.dn) - size).abs() < 0.5) {
         return size;
     }
-    all.iter()
-        .find(|p| (p.od * 1000.0 - size).abs() < 0.6)
-        .map_or(size, |p| f64::from(p.dn))
+    all.iter().find(|p| (p.od * 1000.0 - size).abs() < 0.6).map_or(size, |p| f64::from(p.dn))
 }
 
 #[cfg(test)]

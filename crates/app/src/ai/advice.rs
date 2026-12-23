@@ -73,12 +73,7 @@ pub(super) fn advise(c: &Core, tool: &str, args: &J) -> Option<Repair> {
     if table.is_ok() {
         return None;
     }
-    let mut d = Draft {
-        call: args.clone(),
-        hints: vec![],
-        changed: false,
-        open: false,
-    };
+    let mut d = Draft { call: args.clone(), hints: vec![], changed: false, open: false };
     for (i, raw) in args["items"].as_array()?.iter().enumerate() {
         if !raw.is_object() {
             continue;
@@ -99,15 +94,8 @@ pub(super) fn advise(c: &Core, tool: &str, args: &J) -> Option<Repair> {
     if d.hints.is_empty() {
         return None;
     }
-    let args = if d.changed && !d.open {
-        sendable(d.call)
-    } else {
-        None
-    };
-    Some(Repair {
-        hint: d.hints.join("; "),
-        args,
-    })
+    let args = if d.changed && !d.open { sendable(d.call) } else { None };
+    Some(Repair { hint: d.hints.join("; "), args })
 }
 
 fn level(c: &Core, d: &mut Draft, i: usize, o: &J) {
@@ -116,14 +104,8 @@ fn level(c: &Core, d: &mut Draft, i: usize, o: &J) {
             continue;
         }
         let real = c.ed.levels().into_iter().map(|l| (l.0, l.1));
-        let all: Vec<String> = real
-            .chain(create_more::planned_levels(c))
-            .map(|l| l.1)
-            .collect();
-        let pick = o[key]
-            .as_str()
-            .and_then(|g| nearest(g, &all))
-            .map(|n| json!(n));
+        let all: Vec<String> = real.chain(create_more::planned_levels(c)).map(|l| l.1).collect();
+        let pick = o[key].as_str().and_then(|g| nearest(g, &all)).map(|n| json!(n));
         let list: Vec<String> = all.iter().map(|n| fmt::text(n)).collect();
         d.hint(i, key, &format!("a level: {}", words(&list)), pick);
     }
@@ -131,9 +113,7 @@ fn level(c: &Core, d: &mut Draft, i: usize, o: &J) {
 
 /// (id, name) of every row of a type or system table.
 fn listed(c: &Core, sql: &str) -> Vec<(i64, String)> {
-    rows::sql_rows(&c.ed.model, sql, |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
-    })
+    rows::sql_rows(&c.ed.model, sql, |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))
 }
 
 /// The row a reference names, when it is in the model or in this plan.
@@ -143,17 +123,14 @@ fn row_of(c: &Core, r: &ElRef, table: &str) -> Option<i64> {
         IdOrNew::New(s) => *c.plan.slots.get(&s)?,
     };
     let q = format!("SELECT id FROM {table} WHERE id={id}");
-    rows::sql_rows(&c.ed.model, &q, |r| r.get::<_, i64>(0))
-        .into_iter()
-        .next()
+    rows::sql_rows(&c.ed.model, &q, |r| r.get::<_, i64>(0)).into_iter().next()
 }
 
 fn known_type(c: &Core, o: &J, table: &str) -> bool {
     match tools_write::type_ref(c, o, table) {
         Ok(None) => true,
         Ok(Some(r)) => {
-            plan::type_table(&r.cat).ok() == Some(table)
-                && (r.slot().is_some() || row_of(c, &r, table).is_some())
+            plan::type_table(&r.cat).ok() == Some(table) && (r.slot().is_some() || row_of(c, &r, table).is_some())
         }
         Err(_) => false,
     }
@@ -163,34 +140,17 @@ fn named_type(c: &Core, d: &mut Draft, i: usize, o: &J, table: &str) {
     if known_type(c, o, table) {
         return;
     }
-    let all: Vec<String> = listed(c, &format!("SELECT id, name FROM {table} ORDER BY id"))
-        .into_iter()
-        .map(|t| t.1)
-        .collect();
-    let pick = o["type"]
-        .as_str()
-        .and_then(|g| nearest(g, &all))
-        .map(|n| json!(n));
+    let all: Vec<String> = listed(c, &format!("SELECT id, name FROM {table} ORDER BY id")).into_iter().map(|t| t.1).collect();
+    let pick = o["type"].as_str().and_then(|g| nearest(g, &all)).map(|n| json!(n));
     let list: Vec<String> = all.iter().map(|n| fmt::text(n)).collect();
-    d.hint(
-        i,
-        "type",
-        &format!("a {table}: {}; or leave type out", words(&list)),
-        pick,
-    );
+    d.hint(i, "type", &format!("a {table}: {}; or leave type out", words(&list)), pick);
 }
 
 /// Straight walls of the item's level: (id, start, end).
 fn walls(c: &Core, o: &J) -> Vec<(i64, (f64, f64), (f64, f64))> {
-    let Ok(lv) = tools_write::level_of(c, o, "level", c.view.level) else {
-        return vec![];
-    };
-    let q = format!(
-        "SELECT id, ax, ay, bx, by FROM wall WHERE level={lv} AND COALESCE(bulge, 0)=0 ORDER BY id"
-    );
-    rows::sql_rows(&c.ed.model, &q, |r| {
-        Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?)))
-    })
+    let Ok(lv) = tools_write::level_of(c, o, "level", c.view.level) else { return vec![] };
+    let q = format!("SELECT id, ax, ay, bx, by FROM wall WHERE level={lv} AND COALESCE(bulge, 0)=0 ORDER BY id");
+    rows::sql_rows(&c.ed.model, &q, |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?))))
 }
 
 /// A wall as a call names it: one of this plan by its slot.
@@ -227,12 +187,7 @@ fn host_wall(c: &Core, d: &mut Draft, i: usize, o: &J) {
         [w] => Some(json!(wall_ref(c, w.0))),
         _ => None,
     };
-    d.hint(
-        i,
-        "wall",
-        &format!("a wall reference: {}", wall_list(c, &all)),
-        only,
-    );
+    d.hint(i, "wall", &format!("a wall reference: {}", wall_list(c, &all)), only);
 }
 
 /// The place of a plan point on a wall: metres along it, to its left, and the distance.
@@ -254,43 +209,20 @@ fn component(c: &Core, d: &mut Draft, i: usize, o: &J) {
         let names: Vec<String> = all.iter().map(|t| t.1.clone()).collect();
         let hit = o["type"].as_str().and_then(|g| {
             let g = g.trim().to_lowercase();
-            let mut of_family = all
-                .iter()
-                .filter(|t| t.1.to_lowercase().split(" / ").any(|w| w == g));
+            let mut of_family = all.iter().filter(|t| t.1.to_lowercase().split(" / ").any(|w| w == g));
             match (of_family.next(), of_family.next()) {
                 (Some(t), None) => Some(t.0),
-                _ => nearest(&g, &names)
-                    .and_then(|n| all.iter().find(|t| t.1 == n))
-                    .map(|t| t.0),
+                _ => nearest(&g, &names).and_then(|n| all.iter().find(|t| t.1 == n)).map(|t| t.0),
             }
         });
-        let list: Vec<String> = all
-            .iter()
-            .map(|t| format!("comp_type:{} {}", t.0, fmt::text(&t.1)))
-            .collect();
-        let text = if list.is_empty() {
-            "no family is loaded: load_family first".to_string()
-        } else {
-            words(&list)
-        };
-        d.hint(
-            i,
-            "type",
-            &text,
-            hit.map(|t| json!(format!("comp_type:{t}"))),
-        );
+        let list: Vec<String> = all.iter().map(|t| format!("comp_type:{} {}", t.0, fmt::text(&t.1))).collect();
+        let text = if list.is_empty() { "no family is loaded: load_family first".to_string() } else { words(&list) };
+        d.hint(i, "type", &text, hit.map(|t| json!(format!("comp_type:{t}"))));
         return;
     };
     let q = format!("SELECT family FROM comp_type WHERE id={id}");
-    let Some(fam) = rows::sql_rows(&c.ed.model, &q, |r| r.get::<_, i64>(0))
-        .into_iter()
-        .next()
-    else {
-        return;
-    };
-    let Ok(f) = c.ed.model.family(fam) else {
-        return;
-    };
+    let Some(fam) = rows::sql_rows(&c.ed.model, &q, |r| r.get::<_, i64>(0)).into_iter().next() else { return };
+    let Ok(f) = c.ed.model.family(fam) else { return };
     let host = o["host"].as_str().and_then(|s| ElRef::parse(s).ok());
     let host_cat = host.as_ref().and_then(|r| norm_cat(&r.cat));
     let wanted = match f.hosting {
@@ -320,9 +252,7 @@ fn wall_place(c: &Core, d: &mut Draft, i: usize, o: &J) {
     let p = tools_write::p2(&o["at"], "at").ok();
     let near = p.and_then(|p| {
         let placed = all.iter().map(|w| (w.0, on_wall(p, w.1, w.2)));
-        placed
-            .min_by(|x, y| x.1 .2.total_cmp(&y.1 .2))
-            .filter(|w| w.1 .2 <= WALL_REACH)
+        placed.min_by(|x, y| x.1 .2.total_cmp(&y.1 .2)).filter(|w| w.1 .2 <= WALL_REACH)
     });
     let text = format!(
         "the family stands on a wall: host wall:ID, at [along the wall, 0, z]; walls: {}",
@@ -346,13 +276,9 @@ fn run(c: &Core, d: &mut Draft, i: usize, o: &J) {
             [s] => Some(json!(format!("mep_system:{}", s.0))),
             _ => None,
         };
-        let list: Vec<String> = all
-            .iter()
-            .map(|s| format!("mep_system:{} {}", s.0, fmt::text(&s.1)))
-            .collect();
+        let list: Vec<String> = all.iter().map(|s| format!("mep_system:{} {}", s.0, fmt::text(&s.1))).collect();
         let text = if list.is_empty() {
-            "the project has no system: supply_fixtures, power_devices or route_mep make their own"
-                .to_string()
+            "the project has no system: supply_fixtures, power_devices or route_mep make their own".to_string()
         } else {
             words(&list)
         };
@@ -361,49 +287,21 @@ fn run(c: &Core, d: &mut Draft, i: usize, o: &J) {
     let names: Vec<String> = Domain::ALL.iter().map(|k| k.name().to_string()).collect();
     let domain = o["domain"].as_str().unwrap_or("pipe");
     if domain != "tray" && Domain::parse(domain).is_none() {
-        d.hint(
-            i,
-            "domain",
-            &words(&names),
-            nearest(domain, &names).map(|n| json!(n)),
-        );
+        d.hint(i, "domain", &words(&names), nearest(domain, &names).map(|n| json!(n)));
         return;
     }
     if domain != "pipe" {
-        if o["diameter"].is_null()
-            && (o["width"].is_null() || o["height"].is_null() || domain == "conduit")
-        {
-            let need = if domain == "conduit" {
-                "diameter"
-            } else {
-                "width and height, or diameter,"
-            };
-            d.hint(
-                i,
-                if domain == "conduit" {
-                    "diameter"
-                } else {
-                    "width"
-                },
-                &format!("a {domain} needs {need} in metres"),
-                None,
-            );
+        if o["diameter"].is_null() && (o["width"].is_null() || o["height"].is_null() || domain == "conduit") {
+            let need = if domain == "conduit" { "diameter" } else { "width and height, or diameter," };
+            d.hint(i, if domain == "conduit" { "diameter" } else { "width" }, &format!("a {domain} needs {need} in metres"), None);
         }
         return;
     }
     let mat = o["material"].as_str().unwrap_or("Steel");
     let pipe = materials::pipe_material(mat);
     if pipe.is_none() {
-        let names: Vec<String> = PipeMaterial::ALL
-            .iter()
-            .map(|m| m.name().to_string())
-            .collect();
-        d.hint(
-            i,
-            "material",
-            &words(&names),
-            nearest(mat, &names).map(|n| json!(n)),
-        );
+        let names: Vec<String> = PipeMaterial::ALL.iter().map(|m| m.name().to_string()).collect();
+        d.hint(i, "material", &words(&names), nearest(mat, &names).map(|n| json!(n)));
     }
     if let Some(m) = pipe {
         let sizes: Vec<u32> = m.sizes().iter().map(|s| s.dn).collect();
@@ -411,52 +309,25 @@ fn run(c: &Core, d: &mut Draft, i: usize, o: &J) {
         if !dn.is_some_and(|n| sizes.iter().any(|s| f64::from(*s) == n)) {
             // a size between two catalogue sizes means the nearer one
             let gap = |s: u32| (f64::from(s) - dn.unwrap_or(0.0)).abs();
-            let pick = dn.filter(|n| *n >= 1.0).and_then(|_| {
-                sizes
-                    .iter()
-                    .copied()
-                    .min_by(|a, b| gap(*a).total_cmp(&gap(*b)))
-            });
+            let pick = dn.filter(|n| *n >= 1.0).and_then(|_| sizes.iter().copied().min_by(|a, b| gap(*a).total_cmp(&gap(*b))));
             let list: Vec<String> = sizes.iter().map(u32::to_string).collect();
-            d.hint(
-                i,
-                "dn",
-                &format!("nominal mm of {}: {}", m.name(), words(&list)),
-                pick.map(|n| json!(n)),
-            );
+            d.hint(i, "dn", &format!("nominal mm of {}: {}", m.name(), words(&list)), pick.map(|n| json!(n)));
         }
     }
 }
 
 fn connection(d: &mut Draft, i: usize, o: &J) {
     let names: Vec<String> = ConnKind::ALL.iter().map(|k| k.key().to_string()).collect();
-    let word = o["type"]
-        .as_str()
-        .or(o["kind"].as_str())
-        .unwrap_or_default();
+    let word = o["type"].as_str().or(o["kind"].as_str()).unwrap_or_default();
     let Some(kind) = ConnKind::parse(word) else {
-        d.hint(
-            i,
-            "type",
-            &words(&names),
-            nearest(word, &names).map(|n| json!(n)),
-        );
+        d.hint(i, "type", &words(&names), nearest(word, &names).map(|n| json!(n)));
         return;
     };
     let (lo, hi) = kind.arity();
     let n = o["members"].as_array().map_or(0, Vec::len);
     if n < lo || n > hi {
-        let count = if lo == hi {
-            lo.to_string()
-        } else {
-            format!("{lo}..{hi}")
-        };
-        d.hint(
-            i,
-            "members",
-            &format!("{count} references: {}", kind.members_hint()),
-            None,
-        );
+        let count = if lo == hi { lo.to_string() } else { format!("{lo}..{hi}") };
+        d.hint(i, "members", &format!("{count} references: {}", kind.members_hint()), None);
     }
 }
 

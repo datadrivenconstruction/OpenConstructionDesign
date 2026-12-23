@@ -3,10 +3,7 @@
 //! A `Core` on the caller's thread: tool calls without a worker, a provider or a window. The
 //! contract tests run the same call here, over the wire and in the dialog and compare results.
 
-use super::{
-    open_core, src_kind, CallCx, CancelToken, Conversation, Core, SessionCfg, SourceCopy,
-    ToolOutcome, ViewCtx, WorkerInit,
-};
+use super::{open_core, src_kind, CallCx, CancelToken, Conversation, Core, SessionCfg, SourceCopy, ToolOutcome, ViewCtx, WorkerInit};
 use crate::ai::exec;
 use crate::ai::plan::CompiledPlan;
 use crate::ai::AiError;
@@ -28,12 +25,7 @@ pub struct PureRun {
 
 impl PureRun {
     /// A copy of the project file `base` at change head `head` (`Model::change_head`).
-    pub fn open(
-        cfg: SessionCfg,
-        base: &Path,
-        head: u64,
-        view: ViewCtx,
-    ) -> Result<PureRun, AiError> {
+    pub fn open(cfg: SessionCfg, base: &Path, head: u64, view: ViewCtx) -> Result<PureRun, AiError> {
         let (to, rx) = mpsc::channel();
         let (tx, from) = mpsc::channel();
         let init = WorkerInit {
@@ -83,12 +75,8 @@ impl PureRun {
     /// Runs the compiled steps on `ed` and records `origin`, with the kind of this plan, on the
     /// values they change: what the card's Apply does.
     pub fn apply(&self, ed: &mut Editor, origin: &ValueSrc) -> Result<(), AiError> {
-        let src = ValueSrc {
-            kind: src_kind(&self.core.plan.items),
-            ..origin.clone()
-        };
-        exec::apply_merge_verified_src(ed, &self.compiled(), None, Some(src), &mut |_, _| Ok(()))
-            .map(|_| ())
+        let src = ValueSrc { kind: src_kind(&self.core.plan.items), ..origin.clone() };
+        exec::apply_merge_verified_src(ed, &self.compiled(), None, Some(src), &mut |_, _| Ok(())).map(|_| ())
     }
 
     /// The pictures the calls placed under the plan.
@@ -102,12 +90,7 @@ impl PureRun {
 
     /// Titles of the items so far, in card order.
     pub fn titles(&self) -> Vec<String> {
-        self.core
-            .plan
-            .items
-            .iter()
-            .map(|i| i.title.clone())
-            .collect()
+        self.core.plan.items.iter().map(|i| i.title.clone()).collect()
     }
 
     /// The undo the last call accepted, once.
@@ -151,8 +134,7 @@ impl PureRun {
         // tests with one tag run at the same time: each run needs its own file
         static RUNS: AtomicU64 = AtomicU64::new(0);
         let n = RUNS.fetch_add(1, Ordering::Relaxed);
-        let path =
-            std::env::temp_dir().join(format!("ddc-pure-{tag}-{}-{n}.ddc", std::process::id()));
+        let path = std::env::temp_dir().join(format!("ddc-pure-{tag}-{}-{n}.ddc", std::process::id()));
         let _ = std::fs::remove_file(&path);
         ed.model.snapshot_to(&path).expect("snapshot");
         let cfg = SessionCfg {
@@ -168,11 +150,7 @@ impl PureRun {
             target: ddc_ai::catalog::Target::Main,
             auto_replan: false,
         };
-        let view = ViewCtx {
-            view: "plan".to_string(),
-            level: ed.level,
-            ..ViewCtx::default()
-        };
+        let view = ViewCtx { view: "plan".to_string(), level: ed.level, ..ViewCtx::default() };
         let mut run = PureRun::open(cfg, &path, ed.model.change_head(), view).expect("pure run");
         // a unit test stands for the chat window, which has a screen
         run.core.windowless = false;
@@ -213,11 +191,11 @@ mod comp_host_tests;
 mod probe_safety_tests;
 
 #[cfg(test)]
-#[path = "doc_edit_tests.rs"]
-mod doc_edit_tests;
-#[cfg(test)]
 #[path = "edit_gaps_tests.rs"]
 mod edit_gaps_tests;
+#[cfg(test)]
+#[path = "doc_edit_tests.rs"]
+mod doc_edit_tests;
 
 #[cfg(test)]
 #[path = "create_type_v1_tests.rs"]

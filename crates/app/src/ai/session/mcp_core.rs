@@ -64,8 +64,7 @@ impl Core {
             let began = Instant::now();
             // The copy may hold the last draft between calls. A catalog call of the same connection
             // and the status commands go on from it; the rest starts from the chat's plan.
-            let agent_only =
-                registry::find(&call.name).is_some_and(|c| c.surface == Surface::AgentOnly);
+            let agent_only = registry::find(&call.name).is_some_and(|c| c.surface == Surface::AgentOnly);
             let status = matches!(
                 call.name.as_str(),
                 mcp_tools::DRAFT_STATUS
@@ -80,21 +79,14 @@ impl Core {
                 self.finish_burst();
             }
             self.drafts.in_mcp = true;
-            let chat = std::mem::replace(
-                &mut self.allow_snapshots,
-                Arc::new(AtomicBool::new(pictures)),
-            );
+            let chat = std::mem::replace(&mut self.allow_snapshots, Arc::new(AtomicBool::new(pictures)));
             let mut out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
             self.allow_snapshots = chat;
             self.drafts.in_mcp = false;
             // renders are not behind the switch: an agent without the yes still gets none
             if !pictures && !out.images.is_empty() {
                 out.images.clear();
-                out.text = super::super::modify_cmds::with_field(
-                    &out.text,
-                    "picture",
-                    "not sent: the person has not allowed pictures of the model",
-                );
+                out.text = super::super::modify_cmds::with_field(&out.text, "picture", "not sent: the person has not allowed pictures of the model");
             }
             let out = registry::ensure_coded_in(out, call.lang);
             call.gate.note_work(began.elapsed());
@@ -172,8 +164,7 @@ impl Core {
         // an undo or redo is held in the draft for the person's Apply, never joined to a group
         if matches!(spec.name, "undo_step" | "redo_step") {
             if handle.is_some() {
-                let why =
-                    "undo_step and redo_step stand alone: call them without a changeset handle";
+                let why = "undo_step and redo_step stand alone: call them without a changeset handle";
                 return CmdError::new(ErrorCode::InvalidArgs, why).outcome();
             }
             return self.history_request(spec, &args, actor);
@@ -195,11 +186,7 @@ impl Core {
         }
         // it would spend the person's model key
         if spec.name == "family_quick" {
-            return CmdError::new(
-                ErrorCode::NotAllowed,
-                super::super::quick_family::AGENT_NOTE,
-            )
-            .outcome();
+            return CmdError::new(ErrorCode::NotAllowed, super::super::quick_family::AGENT_NOTE).outcome();
         }
         if spec.name == "family_draft" {
             return self.family_draft_agent(&args, actor);
@@ -270,9 +257,7 @@ impl Core {
             self.mcp_items.insert(*id, ITEM_REJECTED);
         }
         self.plan.items.retain(|i| !gone.contains(&i.id));
-        self.plan
-            .slot_owner
-            .retain(|_, owner| !gone.contains(owner));
+        self.plan.slot_owner.retain(|_, owner| !gone.contains(owner));
         let entry = self.entry(&actor, "reject", None, None, "timeout");
         self.send(FromWorker::Audit(entry));
         self.refresh();

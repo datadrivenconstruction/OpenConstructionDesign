@@ -104,10 +104,7 @@ fn pointcloud_place(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Strin
             .as_array()
             .map(|v| v.iter().filter_map(J::as_f64).collect())
             .unwrap_or_default();
-        if v.len() != 3
-            || v.iter()
-                .any(|x| !x.is_finite() || x.abs() > ddc_ai::limits::SCHEMA_GEO.n() as f64)
-        {
+        if v.len() != 3 || v.iter().any(|x| !x.is_finite() || x.abs() > ddc_ai::limits::SCHEMA_GEO.n() as f64) {
             return Err("offset: three numbers X, Y, Z in metres".into());
         }
         r.offset = [v[0], v[1], v[2]];
@@ -306,9 +303,7 @@ mod tests {
         add(scan(0.0));
         let (t, err) = call(&mut r, "pointcloud_list", json!({}));
         assert!(
-            !err && t.contains("site.e57")
-                && t.contains("1281")
-                && t.contains("floor_heights")
+            !err && t.contains("site.e57") && t.contains("1281") && t.contains("floor_heights")
                 && t.contains("pivot"),
             "{t}"
         );
@@ -360,10 +355,7 @@ mod tests {
         let h = pc::heat().expect("colored");
         assert_eq!((h.stats.n, h.stats.within), (1281, 1281), "{t}");
         assert!((h.stats.max - 0.012).abs() < 1e-4 && h.elements == 1, "{t}");
-        assert!(
-            h.stats.mean_signed > 0.0,
-            "the scan is in front of the wall face: {t}"
-        );
+        assert!(h.stats.mean_signed > 0.0, "the scan is in front of the wall face: {t}");
         assert!(t.replace(' ', "").contains("\"p95_mm\":12"), "{t}");
         // a tighter tolerance: none within; color false leaves the colors as they are
         pc::set_heat(None);
@@ -390,11 +382,7 @@ mod tests {
         add(scan(0.012));
         let before = clouds()[0].r.clone();
         assert!(!pc::ai_changed());
-        let (t, err) = call(
-            &mut r,
-            "pointcloud_place",
-            json!({"cloud": 0, "offset": [0, 0, 0.001]}),
-        );
+        let (t, err) = call(&mut r, "pointcloud_place", json!({"cloud": 0, "offset": [0, 0, 0.001]}));
         assert!(!err, "{t}");
         let args = json!({"target": {"refs": [format!("wall:{wall}")]}});
         let (t, err) = call(&mut r, "pointcloud_deviation", args);
@@ -402,15 +390,9 @@ mod tests {
         let (t, err) = call(&mut r, "pointcloud_toggle", json!({"visible": false}));
         assert!(!err && pc::ai_changed(), "{t}");
         assert!(pc::ai_undo(), "one step back");
-        assert!(
-            clouds()[0].r.visible && pc::heat().is_some(),
-            "only the toggle is undone"
-        );
+        assert!(clouds()[0].r.visible && pc::heat().is_some(), "only the toggle is undone");
         assert!(pc::ai_reset(), "reset view");
-        assert!(
-            clouds()[0].r == before && pc::heat().is_none(),
-            "as before the first change"
-        );
+        assert!(clouds()[0].r == before && pc::heat().is_none(), "as before the first change");
         assert!(!pc::ai_changed() && !pc::ai_reset() && !pc::ai_undo());
         clear();
     }

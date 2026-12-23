@@ -31,51 +31,27 @@ fn cell(p: P3) -> [i64; 3] {
 }
 
 /// The connectors of the links where they are in the model, named by component and family.
-fn ports_of(
-    cx: &CompileCx<'_>,
-    sy: &mut Sync,
-    links: &[(i64, String, SysRef)],
-) -> Result<Ports, PlanError> {
+fn ports_of(cx: &CompileCx<'_>, sy: &mut Sync, links: &[(i64, String, SysRef)]) -> Result<Ports, PlanError> {
     let m = &cx.ed.model;
     let mut out = Ports::new();
     for (comp, name, sys) in links {
         if !sy.ports.contains_key(comp) {
             let sql = "SELECT t.family FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE c.id=?1";
-            let family: i64 = m
-                .sql()
-                .prepare_cached(sql)?
-                .query_row([*comp], |r| r.get(0))
-                .unwrap_or(0);
+            let family: i64 = m.sql().prepare_cached(sql)?.query_row([*comp], |r| r.get(0)).unwrap_or(0);
             // a component that cannot be read serves nothing
             let at = m.component_ports(Some(*comp)).unwrap_or_default();
-            let named = at
-                .into_iter()
-                .map(|p| (format!("{comp}:{family}:{}", p.name), p.name, p.at));
+            let named = at.into_iter().map(|p| (format!("{comp}:{family}:{}", p.name), p.name, p.at));
             sy.ports.insert(*comp, named.collect());
         }
-        for (key, _, at) in sy
-            .ports
-            .get(comp)
-            .into_iter()
-            .flatten()
-            .filter(|p| p.1 == *name)
-        {
-            out.entry((*sys, cell(*at)))
-                .or_default()
-                .push((key.clone(), *at));
+        for (key, _, at) in sy.ports.get(comp).into_iter().flatten().filter(|p| p.1 == *name) {
+            out.entry((*sys, cell(*at))).or_default().push((key.clone(), *at));
         }
     }
     Ok(out)
 }
 
 /// The class and the key of a planned run, see [`Rec::what`].
-fn what_of(
-    sy: &Sync,
-    ports: Option<&Ports>,
-    sys: SysRef,
-    name: &str,
-    s: &RunSpec,
-) -> (u64, Option<u64>) {
+fn what_of(sy: &Sync, ports: Option<&Ports>, sys: SysRef, name: &str, s: &RunSpec) -> (u64, Option<u64>) {
     let storey = sy.storeys.get(&s.level).map_or("", String::as_str);
     let class = fnv(&format!("{name}|{storey}|{}", s.section.domain.name()));
     let mut serves: BTreeSet<&str> = BTreeSet::new();
@@ -83,11 +59,7 @@ fn what_of(
         let c = cell(*e);
         for k in 0..27i64 {
             let near = [c[0] + k % 3 - 1, c[1] + k / 3 % 3 - 1, c[2] + k / 9 - 1];
-            for (key, at) in ports
-                .and_then(|p| p.get(&(sys, near)))
-                .into_iter()
-                .flatten()
-            {
+            for (key, at) in ports.and_then(|p| p.get(&(sys, near))).into_iter().flatten() {
                 let d = (at.0 - e.0).powi(2) + (at.1 - e.1).powi(2) + (at.2 - e.2).powi(2);
                 if d < AT_PORT * AT_PORT {
                     serves.insert(key.as_str());
@@ -96,10 +68,7 @@ fn what_of(
         }
     }
     let key = serves.into_iter().collect::<Vec<_>>().join(",");
-    (
-        class,
-        (!key.is_empty()).then(|| fnv(&format!("{class:x}|{key}"))),
-    )
+    (class, (!key.is_empty()).then(|| fnv(&format!("{class:x}|{key}"))))
 }
 
 /// A stored run in the plan: its place there, its slot and its record.
@@ -156,22 +125,11 @@ fn hand_edits(m: &Model, id: i64) -> Result<Vec<String>, PlanError> {
 
 /// Deletes a stored run or circuit; a run edited by hand is named with what it carried.
 fn drop_run(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(), PlanError> {
-    let notes = if r.table == "mep_run" {
-        hand_edits(&cx.ed.model, r.id)?
-    } else {
-        vec![]
-    };
+    let notes = if r.table == "mep_run" { hand_edits(&cx.ed.model, r.id)? } else { vec![] };
     delete(cx, out, r)?;
     if !notes.is_empty() {
-        let why = format!(
-            "{REPLACED} or removed; its edits made by hand go with it: {}",
-            notes.join(", ")
-        );
-        let skip = Skip {
-            cat: r.table.clone(),
-            id: r.id,
-            why,
-        };
+        let why = format!("{REPLACED} or removed; its edits made by hand go with it: {}", notes.join(", "));
+        let skip = Skip { cat: r.table.clone(), id: r.id, why };
         cx.skips.insert(0, skip);
     }
     Ok(())
@@ -189,11 +147,7 @@ impl Part<'_> {
             links: self.links.to_vec(),
             sleeves: self.build.sleeves.clone(),
             holes: self.build.holes.clone(),
-            circuits: self
-                .circuits
-                .iter()
-                .map(|&i| self.build.circuits[i].clone())
-                .collect(),
+            circuits: self.circuits.iter().map(|&i| self.build.circuits[i].clone()).collect(),
             retype: self.build.retype.clone(),
             above: self.above,
             ..MepBuild::default()
@@ -202,22 +156,14 @@ impl Part<'_> {
             part.standing.insert(part.runs.len(), r.id);
             part.runs.push(self.build.runs[*j].clone());
         }
-        part.runs
-            .extend(self.made.iter().map(|&j| self.build.runs[j].clone()));
+        part.runs.extend(self.made.iter().map(|&j| self.build.runs[j].clone()));
         if part.is_empty() {
             return Ok(vec![]);
         }
         // the links read the components' placement: settle the quantities the item holds back
         cx.ed.model.settle_derived()?;
         cx.ed.model.hold_derived();
-        push(
-            cx,
-            out,
-            ModelStep::Mep {
-                build: Box::new(part),
-                expect: vec![],
-            },
-        )?;
+        push(cx, out, ModelStep::Mep { build: Box::new(part), expect: vec![] })?;
         match out.last() {
             Some(ModelStep::Mep { expect, .. }) => Ok(expect.clone()),
             _ => Err("the network was not built".into()),
@@ -227,37 +173,16 @@ impl Part<'_> {
 
 /// Planned systems whose name is taken by one of another kind: the project may change the kind
 /// only of a system it made and nobody changed, all its runs the project's and its colour as made.
-fn retypes(
-    cx: &CompileCx<'_>,
-    sy: &Sync,
-    build: &MepBuild,
-    what: &str,
-) -> Result<BTreeSet<String>, PlanError> {
-    let mine: HashSet<i64> = sy
-        .prev
-        .recs
-        .values()
-        .filter(|r| r.table == "mep_run")
-        .map(|r| r.id)
-        .collect();
+fn retypes(cx: &CompileCx<'_>, sy: &Sync, build: &MepBuild, what: &str) -> Result<BTreeSet<String>, PlanError> {
+    let mine: HashSet<i64> = sy.prev.recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
     let have = cx.ed.model.mep_systems()?;
     let mut out = BTreeSet::new();
     for (name, kind) in &build.systems {
-        let Some(s) = have.iter().find(|s| &s.name == name && s.kind != *kind) else {
-            continue;
-        };
+        let Some(s) = have.iter().find(|s| &s.name == name && s.kind != *kind) else { continue };
         let runs: Vec<i64> = {
-            let mut st = cx
-                .ed
-                .model
-                .sql()
-                .prepare("SELECT id FROM mep_run WHERE system=?1")
-                .map_err(|e| PlanError(e.to_string()))?;
-            let ids = st
-                .query_map([s.id], |r| r.get(0))
-                .map_err(|e| PlanError(e.to_string()))?;
-            ids.collect::<Result<_, _>>()
-                .map_err(|e| PlanError(e.to_string()))?
+            let mut st = cx.ed.model.sql().prepare("SELECT id FROM mep_run WHERE system=?1").map_err(|e| PlanError(e.to_string()))?;
+            let ids = st.query_map([s.id], |r| r.get(0)).map_err(|e| PlanError(e.to_string()))?;
+            ids.collect::<Result<_, _>>().map_err(|e| PlanError(e.to_string()))?
         };
         let made = ddc_model::material_look::service_rgb(name, s.kind) == s.color;
         if made && !runs.is_empty() && runs.iter().all(|id| mine.contains(id)) {
@@ -279,45 +204,26 @@ pub(super) fn sync(
     sy: &mut Sync,
     net: Net,
 ) -> Result<(), PlanError> {
-    let Net {
-        at,
-        circuits,
-        mut build,
-        what,
-        whole,
-    } = net;
+    let Net { at, circuits, mut build, what, whole } = net;
     build.retype = retypes(cx, sy, &build, what)?;
     let full = || PlanError(format!("the {what} are larger than their slot block"));
     if build.runs.len() > at.len() || build.circuits.len() > circuits.len() {
         return Err(full());
     }
     let stored = |sy: &Sync, r: &Range<u32>| -> Vec<(u32, Rec)> {
-        sy.prev
-            .recs
-            .range(r.clone())
-            .map(|(k, x)| (*k, x.clone()))
-            .collect()
+        sy.prev.recs.range(r.clone()).map(|(k, x)| (*k, x.clone())).collect()
     };
     // a run or circuit is kept, with its id, when the planned one is the stored one
-    let intents: Vec<u64> = build
-        .runs
-        .iter()
-        .map(|r| whole.unwrap_or_else(|| fnv(&format!("{r:?}"))))
-        .collect();
-    let circ_intents: Vec<u64> = build
-        .circuits
-        .iter()
-        .map(|c| fnv(&format!("{c:?}")))
-        .collect();
+    let intents: Vec<u64> =
+        build.runs.iter().map(|r| whole.unwrap_or_else(|| fnv(&format!("{r:?}")))).collect();
+    let circ_intents: Vec<u64> = build.circuits.iter().map(|c| fnv(&format!("{c:?}"))).collect();
     // a run of a system that changes its kind is not the stored one, however alike
-    let retyped = |r: SysRef| matches!(r, SysRef::New(k) if build.systems.get(k).is_some_and(|s| build.retype.contains(&s.0)));
+    let retyped = |r: SysRef| {
+        matches!(r, SysRef::New(k) if build.systems.get(k).is_some_and(|s| build.retype.contains(&s.0)))
+    };
     let mut by: HashMap<u64, VecDeque<usize>> = HashMap::new();
     if whole.is_none() {
-        for (j, i) in intents
-            .iter()
-            .enumerate()
-            .filter(|(j, _)| !retyped(build.runs[*j].0))
-        {
+        for (j, i) in intents.iter().enumerate().filter(|(j, _)| !retyped(build.runs[*j].0)) {
             by.entry(*i).or_default().push_back(j);
         }
     }
@@ -330,9 +236,7 @@ pub(super) fn sync(
         if sy.given.contains(&r.id) || !seen.insert(r.id) {
             continue;
         }
-        let Some(now) = row_hash(&cx.ed.model, &r.table, r.id)? else {
-            continue;
-        };
+        let Some(now) = row_hash(&cx.ed.model, &r.table, r.id)? else { continue };
         if now != r.row {
             gone.push((rel, r));
         } else if let Some(j) = by.get_mut(&r.intent).and_then(VecDeque::pop_front) {
@@ -347,9 +251,7 @@ pub(super) fn sync(
     let mut free_circs = vec![true; circ_intents.len()];
     for (rel, r) in stored(&*sy, &circuits) {
         let same = row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);
-        match (0..circ_intents.len())
-            .find(|&i| same && free_circs[i] && circ_intents[i] == r.intent)
-        {
+        match (0..circ_intents.len()).find(|&i| same && free_circs[i] && circ_intents[i] == r.intent) {
             Some(i) => {
                 free_circs[i] = false;
                 sy.recs.insert(rel, r);
@@ -365,11 +267,7 @@ pub(super) fn sync(
     let names: HashMap<i64, String> = systems.into_iter().map(|s| (s.id, s.name)).collect();
     let name_of = |r: SysRef| match r {
         SysRef::Id(i) => names.get(&i).cloned().unwrap_or_default(),
-        SysRef::New(k) => build
-            .systems
-            .get(k)
-            .map(|s| s.0.clone())
-            .unwrap_or_default(),
+        SysRef::New(k) => build.systems.get(k).map(|s| s.0.clone()).unwrap_or_default(),
     };
     let moved: HashSet<i64> = sy
         .fresh
@@ -381,8 +279,7 @@ pub(super) fn sync(
     let specs: Vec<RunSpec> = build.runs.iter().map(|r| r.1.stored()).collect();
     // the connectors are read on a revision of the network alone: a first build does not wait for them
     let revised = sy.prev.recs.range(at.clone()).next().is_some();
-    let ports = if revised && (!open.is_empty() || build.links.iter().any(|l| moved.contains(&l.0)))
-    {
+    let ports = if revised && (!open.is_empty() || build.links.iter().any(|l| moved.contains(&l.0))) {
         cx.ed.model.settle_derived()?;
         cx.ed.model.hold_derived();
         Some(ports_of(&*cx, sy, &build.links)?)
@@ -406,11 +303,7 @@ pub(super) fn sync(
     if !left.is_empty() && !open.is_empty() {
         let mut levels: HashMap<i64, f64> = HashMap::new();
         let mut framed = |cx: &CompileCx<'_>, s: &RunSpec| -> Vec<P3> {
-            if let Ok(z) = levels
-                .get(&s.level)
-                .copied()
-                .map_or_else(|| elevation_of(cx, s.level), Ok)
-            {
+            if let Ok(z) = levels.get(&s.level).copied().map_or_else(|| elevation_of(cx, s.level), Ok) {
                 levels.insert(s.level, z);
                 s.points.iter().map(|p| (p.0, p.1, p.2 - z)).collect()
             } else {
@@ -420,43 +313,25 @@ pub(super) fn sync(
         for (i, (_, r)) in left.iter().enumerate() {
             // a record of an earlier program does not say what its run is
             let Some((class, key)) = r.what else { continue };
-            let Ok(s) = cx.ed.model.mep_run(r.id) else {
-                continue;
-            };
-            old.push(One {
-                class,
-                key,
-                points: framed(&*cx, &s),
-            });
+            let Ok(s) = cx.ed.model.mep_run(r.id) else { continue };
+            old.push(One { class, key, points: framed(&*cx, &s) });
             known.push(i);
         }
         for &j in &open {
             let (class, key) = whats[j].unwrap_or_default();
-            new.push(One {
-                class,
-                key,
-                points: framed(&*cx, &specs[j]),
-            });
+            new.push(One { class, key, points: framed(&*cx, &specs[j]) });
         }
     }
     let of: Vec<Option<usize>> = if old.is_empty() {
         vec![None; open.len()]
     } else {
-        let busy: HashSet<u64> = kept
-            .iter()
-            .filter_map(|(_, j)| whats[*j].and_then(|w| w.1))
-            .collect();
+        let busy: HashSet<u64> = kept.iter().filter_map(|(_, j)| whats[*j].and_then(|w| w.1)).collect();
         same::pair(&old, &new, &busy)
     };
     let to: Vec<Option<usize>> = of.into_iter().map(|i| i.map(|i| known[i])).collect();
     // a number of this project that goes is not given to another run of the same revision
     let all = cx.ed.model.mep_runs(None)?;
-    let ours = sy
-        .prev
-        .recs
-        .values()
-        .filter(|r| r.table == "mep_run")
-        .map(|r| r.id);
+    let ours = sy.prev.recs.values().filter(|r| r.table == "mep_run").map(|r| r.id);
     let above = all.into_iter().chain(ours).max().unwrap_or(0);
     let (mut over, mut pinned): (Vec<Held>, Vec<Held>) = (vec![], vec![]);
     let mut made: Vec<usize> = vec![];
@@ -471,26 +346,13 @@ pub(super) fn sync(
             made.push(j);
             continue;
         };
-        let rel = if whole.is_some() {
-            at.start + j as u32
-        } else {
-            rel
-        };
+        let rel = if whole.is_some() { at.start + j as u32 } else { rel };
         paired.insert(i);
         sy.given.insert(r.id);
-        let now = Rec {
-            intent: intents[j],
-            what: whats[j],
-            ..r.clone()
-        };
-        let equal =
-            was == RunSpec {
-                system: was.system,
-                ..specs[j].clone()
-            } && names
-                .get(&was.system)
-                .is_some_and(|n| *n == name_of(build.runs[j].0))
-                && !retyped(build.runs[j].0);
+        let now = Rec { intent: intents[j], what: whats[j], ..r.clone() };
+        let equal = was == RunSpec { system: was.system, ..specs[j].clone() }
+            && names.get(&was.system).is_some_and(|n| *n == name_of(build.runs[j].0))
+            && !retyped(build.runs[j].0);
         if equal {
             sy.recs.insert(rel, now);
         } else if cx.ed.model.is_pinned(&r.table, r.id)? {
@@ -499,21 +361,14 @@ pub(super) fn sync(
             over.push((j, rel, now));
         }
     }
-    gone.extend(
-        left.into_iter()
-            .enumerate()
-            .filter(|(i, _)| !paired.contains(i))
-            .map(|x| x.1),
-    );
+    gone.extend(left.into_iter().enumerate().filter(|(i, _)| !paired.contains(i)).map(|x| x.1));
     let order = |t: &str| DELETE_ORDER.iter().position(|d| *d == t).unwrap_or(99);
     gone.sort_by_key(|g| (order(&g.1.table), g.0));
     for (rel, r) in gone {
         match row_hash(&cx.ed.model, &r.table, r.id)? {
             None => {}
             Some(now) if now != r.row => {
-                let why = format!(
-                    "changed by hand after Apply: kept although the revision rebuilds the {what}"
-                );
+                let why = format!("changed by hand after Apply: kept although the revision rebuilds the {what}");
                 skip(cx, &r.table, r.id, &why);
                 sy.recs.entry(rel).or_insert(r);
             }
@@ -526,23 +381,11 @@ pub(super) fn sync(
     let mut links = build.links.clone();
     if whole.is_none() {
         // components that stood before keep the links they have
-        let stood: HashSet<i64> = sy
-            .prev
-            .recs
-            .values()
-            .filter(|r| r.table == "comp")
-            .map(|r| r.id)
-            .collect();
+        let stood: HashSet<i64> =
+            sy.prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
         links.retain(|l| !stood.contains(&l.0));
     }
-    let part = Part {
-        build: &build,
-        links: &links,
-        over: &over,
-        made: &made,
-        circuits: &circs,
-        above,
-    };
+    let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, above };
     let mut res = part.write(cx, out);
     if res.is_err() && !(over.is_empty() && pinned.is_empty()) {
         // refused in place: deleted and built anew
@@ -551,14 +394,7 @@ pub(super) fn sync(
             made.push(j);
         }
         made.sort_unstable();
-        let part = Part {
-            build: &build,
-            links: &links,
-            over: &over,
-            made: &made,
-            circuits: &circs,
-            above,
-        };
+        let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, above };
         res = part.write(cx, out);
     }
     let expect = res?;
@@ -571,12 +407,7 @@ pub(super) fn sync(
         sy.fresh.insert(rel);
     }
     for (_, rel, r) in pinned {
-        skip(
-            cx,
-            &r.table,
-            r.id,
-            "pinned: kept as it is, the revision would change it",
-        );
+        skip(cx, &r.table, r.id, "pinned: kept as it is, the revision would change it");
         // the old intent: once unpinned it is not the planned run yet
         sy.recs.insert(rel, r);
     }
@@ -589,25 +420,12 @@ pub(super) fn sync(
         let run = table == "mep_run";
         let ids = expect.iter().filter(|k| k.0 == table).map(|k| k.1);
         for ((i, intent), id) in news.into_iter().zip(ids) {
-            let rel = if run && whole.is_some() {
-                first + i as u32
-            } else {
-                spare.next().ok_or_else(full)?
-            };
+            let rel = if run && whole.is_some() { first + i as u32 } else { spare.next().ok_or_else(full)? };
             if run {
                 sy.given.insert(id);
             }
             let what = if run { whats[i] } else { None };
-            sy.recs.insert(
-                rel,
-                Rec {
-                    table: table.to_string(),
-                    id,
-                    intent,
-                    row: 0,
-                    what,
-                },
-            );
+            sy.recs.insert(rel, Rec { table: table.to_string(), id, intent, row: 0, what });
             sy.fresh.insert(rel);
         }
     }

@@ -66,12 +66,7 @@ impl Ask {
     pub fn title(&self) -> String {
         match self.kind {
             Kind::Undo => {
-                format!(
-                    "Undo step {} ({}: {})",
-                    self.seq,
-                    self.who.word(),
-                    self.what
-                )
+                format!("Undo step {} ({}: {})", self.seq, self.who.word(), self.what)
             }
             Kind::Redo => format!("Redo: {}", self.what),
         }
@@ -99,9 +94,7 @@ pub fn recent(m: &Model, upto: i64, limit: usize) -> Result<Vec<Step>, String> {
     let seqs: Vec<i64> = {
         let mut st = m
             .sql()
-            .prepare(&format!(
-                "SELECT seq FROM op WHERE seq<={upto} ORDER BY seq DESC LIMIT {limit}"
-            ))
+            .prepare(&format!("SELECT seq FROM op WHERE seq<={upto} ORDER BY seq DESC LIMIT {limit}"))
             .map_err(db)?;
         let rows = st.query_map([], |r| r.get::<_, i64>(0)).map_err(db)?;
         rows.filter_map(Result::ok).collect()
@@ -112,11 +105,7 @@ pub fn recent(m: &Model, upto: i64, limit: usize) -> Result<Vec<Step>, String> {
     let log = m.audit_list(0, usize::MAX).map_err(db)?;
     let mut out = Vec::with_capacity(seqs.len());
     for seq in seqs {
-        let mut step = Step {
-            seq,
-            who: Who::Person,
-            what: "manual edit".to_string(),
-        };
+        let mut step = Step { seq, who: Who::Person, what: "manual edit".to_string() };
         for (n, _, e) in log.iter().rev() {
             let own = e.op_seq == Some(seq) && e.event == "apply" && e.status.starts_with("ok");
             if own && m.audit_op_live(*n).map_err(db)? {
@@ -139,10 +128,7 @@ fn refuse(code: ErrorCode, text: String) -> String {
 pub fn check_undo(m: &Model, upto: i64, step: i64, person_step: bool) -> Result<Ask, String> {
     let newest = recent(m, upto, 1).map_err(|e| refuse(ErrorCode::Failed, e))?;
     let Some(n) = newest.into_iter().next() else {
-        return Err(refuse(
-            ErrorCode::NoEffect,
-            "there is nothing to undo".into(),
-        ));
+        return Err(refuse(ErrorCode::NoEffect, "there is nothing to undo".into()));
     };
     if n.seq != step {
         let why = format!(
@@ -161,39 +147,27 @@ pub fn check_undo(m: &Model, upto: i64, step: i64, person_step: bool) -> Result<
         );
         return Err(refuse(ErrorCode::NotAllowed, why));
     }
-    Ok(Ask {
-        kind: Kind::Undo,
-        seq: n.seq,
-        who: n.who,
-        what: n.what,
-        person_step,
-    })
+    Ok(Ask { kind: Kind::Undo, seq: n.seq, who: n.who, what: n.what, person_step })
 }
 
 /// `history_recent`: the newest steps and what `undo_step` may do next.
 pub fn history_recent(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
-    let limit = a["limit"]
-        .as_u64()
-        .map_or(DEFAULT_LIMIT, |n| n.clamp(1, 50) as usize);
-    let steps =
-        recent(&c.ed.model, c.base_op_seq(), limit).map_err(|e| refuse(ErrorCode::Failed, e))?;
+    let limit = a["limit"].as_u64().map_or(DEFAULT_LIMIT, |n| n.clamp(1, 50) as usize);
+    let steps = recent(&c.ed.model, c.base_op_seq(), limit).map_err(|e| refuse(ErrorCode::Failed, e))?;
     let rows: Vec<J> = steps
         .iter()
         .enumerate()
         .map(|(i, s)| json!({"step": s.seq, "by": s.who.word(), "what": s.what, "newest": i == 0}))
         .collect();
-    let next = steps.first().map_or(
-        J::Null,
-        |s| json!({"step": s.seq, "by": s.who.word(), "needs_person_step": s.who == Who::Person}),
-    );
+    let next = steps.first().map_or(J::Null, |s| {
+        json!({"step": s.seq, "by": s.who.word(), "needs_person_step": s.who == Who::Person})
+    });
     let mut o = Out::new(c.max_chars);
     o.put("steps", &J::Array(rows));
     o.put("next_undo", &next);
     o.put(
         "note",
-        &json!(
-            "only the newest step can be taken back; a step by the person needs person_step: true"
-        ),
+        &json!("only the newest step can be taken back; a step by the person needs person_step: true"),
     );
     Ok(o.finish().into())
 }
@@ -215,12 +189,7 @@ pub fn undo_step(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> 
     o.put("by", &json!(ask.who.word()));
     o.put_text("what", &ask.what);
     if ask.who == Who::Person {
-        o.put(
-            "note",
-            &json!(
-                "this step is the person's own edit; it is taken back because person_step is true"
-            ),
-        );
+        o.put("note", &json!("this step is the person's own edit; it is taken back because person_step is true"));
     }
     c.hist_ask = Some(ask);
     Ok(o.finish().into())
@@ -237,8 +206,7 @@ pub fn redo_step(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String>
     if !c.hist_redo {
         return Err(refuse(
             ErrorCode::NoEffect,
-            "a file run has no redo: the undo log keeps no taken-back step; call the tool again"
-                .into(),
+            "a file run has no redo: the undo log keeps no taken-back step; call the tool again".into(),
         ));
     }
     let ask = Ask {
@@ -279,15 +247,9 @@ pub fn undo_in_editor(ed: &mut Editor, ask: &Ask) -> Result<(Vec<String>, Option
     ed.undo();
     let after = ed.model.op_top().map_err(db)?;
     if after >= before {
-        return Err(refuse(
-            ErrorCode::Failed,
-            "the editor did not take the step back".into(),
-        ));
+        return Err(refuse(ErrorCode::Failed, "the editor did not take the step back".into()));
     }
-    Ok((
-        vec![format!("undone: step {} ({})", ask.seq, ask.what)],
-        ed.redo_entry_top(),
-    ))
+    Ok((vec![format!("undone: step {} ({})", ask.seq, ask.what)], ed.redo_entry_top()))
 }
 
 /// Runs a redo in the open editor, only while `entry` (the redo step the assistant's undo left)
@@ -296,15 +258,12 @@ pub fn redo_in_editor(ed: &mut Editor, entry: Option<u64>) -> Result<Vec<String>
     match entry {
         Some(e) if ed.redo_entry_top() == Some(e) => {}
         _ => {
-            let why =
-                "nothing of the assistant's to redo: the editor's history changed since its undo";
+            let why = "nothing of the assistant's to redo: the editor's history changed since its undo";
             return Err(refuse(ErrorCode::NoEffect, why.into()));
         }
     }
     ed.redo();
-    Ok(vec![
-        "redone: the step the assistant's undo took back".to_string()
-    ])
+    Ok(vec!["redone: the step the assistant's undo took back".to_string()])
 }
 
 #[cfg(test)]

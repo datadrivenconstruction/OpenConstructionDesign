@@ -25,10 +25,7 @@ fn editor() -> Editor {
 }
 
 fn call(name: &str, args: J) -> Vec<Script> {
-    vec![Script::Tool {
-        name: name.into(),
-        args,
-    }]
+    vec![Script::Tool { name: name.into(), args }]
 }
 
 fn say(t: &str) -> Vec<Script> {
@@ -70,13 +67,7 @@ fn wall(ed: &mut Editor) -> i64 {
     };
     let w = ed.model.add_wall(&spec).unwrap();
     for along in [1.0, 3.0] {
-        let o = OpeningSpec {
-            along,
-            width: 0.9,
-            sill: 0.0,
-            height: 2.1,
-            kind: "door".into(),
-        };
+        let o = OpeningSpec { along, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
         ed.model.add_opening(w, &o).unwrap();
     }
     ed.reload().unwrap();
@@ -85,10 +76,7 @@ fn wall(ed: &mut Editor) -> i64 {
 
 fn draw() -> Vec<Vec<Script>> {
     vec![
-        call(
-            "create_elements",
-            json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 20], "b": [5, 20]}]}),
-        ),
+        call("create_elements", json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 20], "b": [5, 20]}]})),
         say("The plan is ready, it is not applied, your decision."),
     ]
 }
@@ -98,25 +86,13 @@ fn the_answer_starts_with_the_real_result() {
     let mut ed = editor();
     let r = go(&mut ed, "draw a wall", draw());
     assert_eq!(r.failed, None, "{r:?}");
-    assert!(
-        r.answer.starts_with("Applied, 1 item(s): Wall"),
-        "{}",
-        r.answer
-    );
-    let at = r
-        .answer
-        .find("written before that")
-        .expect("the words are marked");
+    assert!(r.answer.starts_with("Applied, 1 item(s): Wall"), "{}", r.answer);
+    let at = r.answer.find("written before that").expect("the words are marked");
     assert!(at < r.answer.find("not applied").unwrap(), "{}", r.answer);
     let (mut q, _) = req("draw a wall", draw());
     q.apply = false;
     let r = run_with(&mut ed, &q, Extras::default());
-    assert!(
-        r.answer
-            .starts_with("Not applied (only planned), 1 item(s): Wall"),
-        "{}",
-        r.answer
-    );
+    assert!(r.answer.starts_with("Not applied (only planned), 1 item(s): Wall"), "{}", r.answer);
 }
 
 #[test]
@@ -126,25 +102,15 @@ fn a_delete_names_and_counts_the_hosted_elements_before_and_after() {
     let (q, p) = req(
         "delete the wall",
         vec![
-            call(
-                "delete_elements",
-                json!({"title": "Delete", "target": {"refs": [format!("wall:{w}")]}}),
-            ),
+            call("delete_elements", json!({"title": "Delete", "target": {"refs": [format!("wall:{w}")]}})),
             say("done"),
         ],
     );
     let r = run_with(&mut ed, &q, Extras::default());
     assert_eq!(r.failed, None, "{r:?}");
     let sent = format!("{:?}", p.requests()[1].messages);
-    assert!(
-        sent.contains("also_deleted") && sent.contains("opening:"),
-        "{sent}"
-    );
-    assert!(
-        r.answer.contains("opening: 2 before, 0 after"),
-        "{}",
-        r.answer
-    );
+    assert!(sent.contains("also_deleted") && sent.contains("opening:"), "{sent}");
+    assert!(r.answer.contains("opening: 2 before, 0 after"), "{}", r.answer);
     assert!(r.answer.contains("wall: 1 before, 0 after"), "{}", r.answer);
     assert!(r.answer.contains(&format!("(wall:{w})")), "{}", r.answer);
 }
@@ -152,40 +118,20 @@ fn a_delete_names_and_counts_the_hosted_elements_before_and_after() {
 #[test]
 fn undo_takes_back_only_the_assistants_own_last_change() {
     let mut ed = editor();
-    let none = go(
-        &mut ed,
-        "undo",
-        vec![call("undo_last", json!({})), say("nothing")],
-    );
+    let none = go(&mut ed, "undo", vec![call("undo_last", json!({})), say("nothing")]);
     assert!(none.undone.is_empty(), "{none:?}");
     assert!(go(&mut ed, "draw a wall", draw()).applied.is_some());
     assert_eq!(rows(&ed.model, "wall"), Some(1));
-    let r = go(
-        &mut ed,
-        "undo it",
-        vec![call("undo_last", json!({})), say("undone")],
-    );
+    let r = go(&mut ed, "undo it", vec![call("undo_last", json!({})), say("undone")]);
     assert_eq!(r.failed, None, "{r:?}");
     assert_eq!(rows(&ed.model, "wall"), Some(0));
-    assert!(
-        r.undone.iter().any(|l| l == "wall: 1 before, 0 now"),
-        "{:?}",
-        r.undone
-    );
-    assert!(
-        r.undone.iter().any(|l| l.starts_with("removed: wall:")),
-        "{:?}",
-        r.undone
-    );
+    assert!(r.undone.iter().any(|l| l == "wall: 1 before, 0 now"), "{:?}", r.undone);
+    assert!(r.undone.iter().any(|l| l.starts_with("removed: wall:")), "{:?}", r.undone);
     // a later change by the person is never undone
     assert!(go(&mut ed, "draw a wall", draw()).applied.is_some());
     ed.model.add_level("Roof", 9.0).unwrap();
     ed.reload().unwrap();
-    let r = go(
-        &mut ed,
-        "undo it",
-        vec![call("undo_last", json!({})), say("no")],
-    );
+    let r = go(&mut ed, "undo it", vec![call("undo_last", json!({})), say("no")]);
     assert!(r.undone.is_empty(), "{r:?}");
     assert_eq!(rows(&ed.model, "wall"), Some(1));
 }
@@ -197,10 +143,7 @@ fn undo_without_apply_changes_nothing() {
     let (mut q, _) = req("undo it", vec![call("undo_last", json!({})), say("undone")]);
     q.apply = false;
     let r = run_with(&mut ed, &q, Extras::default());
-    assert!(
-        r.undone.is_empty() && r.answer.contains("Nothing was undone"),
-        "{r:?}"
-    );
+    assert!(r.undone.is_empty() && r.answer.contains("Nothing was undone"), "{r:?}");
     assert_eq!(rows(&ed.model, "wall"), Some(1));
 }
 
@@ -209,23 +152,12 @@ fn a_family_draft_is_loaded_only_when_accepted() {
     let turns = || vec![call("family_draft", json!({"text": DESK})), say("drafted")];
     let mut ed = editor();
     let r = go(&mut ed, "make a desk", turns());
-    assert!(
-        !r.drafts[0].accepted && r.answer.contains("--accept-family"),
-        "{r:?}"
-    );
+    assert!(!r.drafts[0].accepted && r.answer.contains("--accept-family"), "{r:?}");
     assert!(project_def(&ed.model, "Desk").is_none());
-    let x = Extras {
-        accept_family: true,
-        accept_unasked: false,
-        ..Extras::default()
-    };
+    let x = Extras { accept_family: true, accept_unasked: false, ..Extras::default() };
     let r = run_with(&mut ed, &req("make a desk", turns()).0, x);
     assert_eq!(r.failed, None, "{r:?}");
-    assert!(
-        !r.drafts.is_empty(),
-        "no draft: {r:?}; validator now: {:?}",
-        ddc_ai::family_draft::draft(&json!({"text": DESK}), &|_| None).err()
-    );
+    assert!(!r.drafts.is_empty(), "no draft: {r:?}; validator now: {:?}", ddc_ai::family_draft::draft(&json!({"text": DESK}), &|_| None).err());
     assert!(r.drafts[0].accepted && r.changed());
     assert!(project_def(&ed.model, "Desk").is_some());
 }
@@ -235,54 +167,31 @@ fn a_draft_that_changes_a_type_nobody_asked_for_is_refused_and_named() {
     let mut ed = editor();
     ed.model.load_family_def(DESK, true).unwrap();
     ed.reload().unwrap();
-    let new = DESK
-        .replace("Small\" Width=1200mm", "Small\" Width=1000mm")
-        .replace("=1600mm", "=1800mm");
-    let turns = || {
-        vec![
-            call("family_draft", json!({"text": new, "base_family": "Desk"})),
-            say("drafted"),
-        ]
-    };
+    let new = DESK.replace("Small\" Width=1200mm", "Small\" Width=1000mm").replace("=1600mm", "=1800mm");
+    let turns = || vec![call("family_draft", json!({"text": new, "base_family": "Desk"})), say("drafted")];
     let before = project_def(&ed.model, "Desk");
     let ask = "set the width of Small to 1000";
-    let x = Extras {
-        accept_family: true,
-        accept_unasked: false,
-        ..Extras::default()
-    };
+    let x = Extras { accept_family: true, accept_unasked: false, ..Extras::default() };
     let r = run_with(&mut ed, &req(ask, turns()).0, x);
     assert_eq!(r.drafts[0].unasked.len(), 1, "{r:?}");
     assert!(r.drafts[0].unasked[0].contains("type Large"), "{r:?}");
     assert!(r.failed.is_some() && !r.changed(), "{r:?}");
     assert_eq!(project_def(&ed.model, "Desk"), before);
-    let x = Extras {
-        accept_family: true,
-        accept_unasked: true,
-        ..Extras::default()
-    };
+    let x = Extras { accept_family: true, accept_unasked: true, ..Extras::default() };
     let r = run_with(&mut ed, &req(ask, turns()).0, x);
     assert!(r.failed.is_none() && r.drafts[0].accepted, "{r:?}");
 }
 
 #[test]
 fn a_run_cut_by_a_limit_says_what_is_planned_and_how_to_go_on() {
-    let used = Usage {
-        input_tokens: 900,
-        output_tokens: 100,
-        ..Usage::default()
-    };
+    let used = Usage { input_tokens: 900, output_tokens: 100, ..Usage::default() };
     let wall = draw().remove(0);
     let (mut q, _) = req("draw a wall", vec![]);
     q.provider = ScriptedProvider::with_usage(vec![wall.clone(), wall.clone(), wall], used);
     q.max_tokens = Some(2000);
     let r = run_with(&mut editor(), &q, Extras::default());
     assert_eq!(r.limit, Some("tokens"), "{r:?}");
-    assert!(
-        r.answer.contains("Not applied") && r.answer.contains("--auto-continue"),
-        "{}",
-        r.answer
-    );
+    assert!(r.answer.contains("Not applied") && r.answer.contains("--auto-continue"), "{}", r.answer);
 }
 
 #[test]
@@ -291,10 +200,7 @@ fn the_answer_language_follows_the_request_and_the_version_is_readable() {
     let russian = "\u{443}\u{434}\u{430}\u{43b}\u{438} \u{441}\u{442}\u{435}\u{43d}\u{443} EG";
     assert!(answer_language(russian).contains("Cyrillic"));
     assert_ne!(answer_language("L\u{f6}sche die Wand"), "English");
-    let (q, p) = req(
-        "what version is this",
-        vec![call("get_context", json!({})), say("x")],
-    );
+    let (q, p) = req("what version is this", vec![call("get_context", json!({})), say("x")]);
     run_with(&mut editor(), &q, Extras::default());
     let sent = format!("{:?}", p.requests()[1].messages);
     assert!(sent.contains("answer_language=English"), "{sent}");
@@ -308,11 +214,7 @@ fn counted(tools: &[J], texts: &[String]) -> usize {
 }
 
 fn now_tokens(r: &ddc_ai::fake::RecordedRequest) -> usize {
-    let tools: Vec<J> = r
-        .tools
-        .iter()
-        .map(|t| json!([t.name, t.description, t.input_schema]))
-        .collect();
+    let tools: Vec<J> = r.tools.iter().map(|t| json!([t.name, t.description, t.input_schema])).collect();
     let text = |p: &ddc_ai::Part| match p {
         ddc_ai::Part::Text(t) => t.clone(),
         ddc_ai::Part::ToolCall { name, args, .. } => format!("{name}{args}"),
@@ -340,10 +242,7 @@ fn preview2_tokens() -> Vec<usize> {
     let one = |t: &J, r: &J| {
         let n = |i: usize| r[i].as_u64().unwrap() as usize;
         let list = d["tools"][n(0)].as_array().unwrap();
-        let tools: Vec<J> = list
-            .iter()
-            .map(|t| json!([t["name"], t["description"], t["input_schema"]]))
-            .collect();
+        let tools: Vec<J> = list.iter().map(|t| json!([t["name"], t["description"], t["input_schema"]])).collect();
         let mut texts = vec![content(&d["system"][n(1)])];
         for m in &t["messages"].as_array().unwrap()[..n(2)] {
             match m["content"].as_array() {
@@ -353,14 +252,7 @@ fn preview2_tokens() -> Vec<usize> {
         }
         counted(&tools, &texts)
     };
-    let task = |t: &J| {
-        t["requests"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|r| one(t, r))
-            .sum()
-    };
+    let task = |t: &J| t["requests"].as_array().unwrap().iter().map(|r| one(t, r)).sum();
     d["tasks"].as_array().unwrap().iter().map(task).collect()
 }
 
@@ -370,10 +262,7 @@ fn replay() -> Vec<usize> {
     let tasks: Vec<J> = serde_json::from_str(include_str!("replay_tasks.json")).unwrap();
     let one = |t: &J| {
         let steps = t["steps"].as_array().unwrap();
-        let mut turns: Vec<_> = steps
-            .iter()
-            .map(|s| call(s[0].as_str().unwrap(), s[1].clone()))
-            .collect();
+        let mut turns: Vec<_> = steps.iter().map(|s| call(s[0].as_str().unwrap(), s[1].clone())).collect();
         turns.push(say("done"));
         let (q, p) = req("go", turns);
         let r = run_with(&mut editor(), &q, Extras::default());
@@ -392,10 +281,7 @@ fn replay_of_the_live_tasks_sends_fewer_tokens() {
         println!("replay t{} preview2 {o} now {n}", i + 1);
     }
     let total: usize = now.iter().sum();
-    println!(
-        "replay total preview2 {} now {total}",
-        old.iter().sum::<usize>()
-    );
+    println!("replay total preview2 {} now {total}", old.iter().sum::<usize>());
     assert!(total < 900_000, "{total}");
 }
 
@@ -403,19 +289,13 @@ fn replay_of_the_live_tasks_sends_fewer_tokens() {
 #[test]
 fn the_replay_counts_the_same_alone() {
     let path = module_path!();
-    let name = format!(
-        "{}::replay_of_the_live_tasks_sends_fewer_tokens",
-        path.split_once("::").unwrap().1
-    );
+    let name = format!("{}::replay_of_the_live_tasks_sends_fewer_tokens", path.split_once("::").unwrap().1);
     let out = std::process::Command::new(std::env::current_exe().unwrap())
         .args(["--exact", name.as_str(), "--nocapture"])
         .output()
         .unwrap();
     let text = String::from_utf8_lossy(&out.stdout).to_string();
-    let line = text
-        .lines()
-        .find(|l| l.contains("replay total"))
-        .unwrap_or("no total");
+    let line = text.lines().find(|l| l.contains("replay total")).unwrap_or("no total");
     println!("alone: {line}");
     let want = format!("now {}", replay().iter().sum::<usize>());
     assert!(line.ends_with(&want), "{want}: {text}");
@@ -430,11 +310,7 @@ fn a_session_takes_the_generator_setting_of_its_thread() {
         let (q, p) = req("go", vec![load, say("done")]);
         run_with(&mut editor(), &q, Extras::default());
         let r = p.requests();
-        r.last()
-            .unwrap()
-            .tools
-            .iter()
-            .any(|t| t.name == "generate_project")
+        r.last().unwrap().tools.iter().any(|t| t.name == "generate_project")
     };
     assert!(offered(true));
     assert!(!offered(false));
@@ -455,13 +331,7 @@ fn two_levels() -> Editor {
         offset0: None,
     };
     let w = ed.model.add_wall(&spec).unwrap();
-    let o = OpeningSpec {
-        along: 1.0,
-        width: 0.9,
-        sill: 0.0,
-        height: 2.1,
-        kind: "door".into(),
-    };
+    let o = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
     ed.model.add_opening(w, &o).unwrap();
     ed.reload().unwrap();
     ed
@@ -473,10 +343,7 @@ fn two_levels() -> Editor {
 #[test]
 fn a_read_question_gets_read_tools_and_the_counts_in_one_small_request() {
     let mut out = vec![];
-    for q in [
-        "How many doors are on each level?",
-        "Wie viele Türen und Fenster hat das Modell je Geschoss?",
-    ] {
+    for q in ["How many doors are on each level?", "Wie viele Türen und Fenster hat das Modell je Geschoss?"] {
         let mut ed = two_levels();
         let (r, p) = req(q, vec![say("Level 1: 2 doors; Upper: 1 door.")]);
         let rep = run_with(&mut ed, &r, Extras::default());
@@ -487,24 +354,13 @@ fn a_read_question_gets_read_tools_and_the_counts_in_one_small_request() {
         println!("read question tokens: {n} ({q})");
         out.push(n);
         let names: Vec<&str> = sent[0].tools.iter().map(|t| t.name.as_str()).collect();
-        for w in [
-            "create_elements",
-            "update_elements",
-            "delete_elements",
-            "replan_items",
-        ] {
+        for w in ["create_elements", "update_elements", "delete_elements", "replan_items"] {
             assert!(!names.contains(&w), "{q}: {w} offered to a read question");
         }
         let text = format!("{:?}", sent[0].messages);
         assert!(text.contains("counts (exact, by level)"), "{q}: {text}");
-        assert!(
-            text.contains(": door 2") || text.contains(", door 2"),
-            "{q}: {text}"
-        );
-        assert!(
-            text.contains("Upper (level_id=") && text.contains("door 1"),
-            "{q}: {text}"
-        );
+        assert!(text.contains(": door 2") || text.contains(", door 2"), "{q}: {text}");
+        assert!(text.contains("Upper (level_id=") && text.contains("door 1"), "{q}: {text}");
         assert!(rep.items.is_empty() && rep.applied.is_none(), "{rep:?}");
     }
     // the same words without the question mark go the old way: what the question cost before
@@ -539,11 +395,7 @@ impl ddc_ai::Provider for Metered {
         p.stream(req, &mut |e| match e {
             ddc_ai::StreamEvent::Usage(_) => {
                 let sent = now_tokens(p.requests().last().unwrap()) as u64;
-                sink(ddc_ai::StreamEvent::Usage(Usage {
-                    input_tokens: sent,
-                    output_tokens: STEP_OUT,
-                    ..Usage::default()
-                }))
+                sink(ddc_ai::StreamEvent::Usage(Usage { input_tokens: sent, output_tokens: STEP_OUT, ..Usage::default() }))
             }
             e => sink(e),
         })
@@ -557,24 +409,9 @@ impl ddc_ai::Provider for Metered {
 /// A 7 x 10 m house of one storey: outer walls and two inner ones.
 fn small_house() -> Editor {
     let mut ed = editor();
-    let runs = [
-        ((0.0, 0.0), (7.0, 0.0)),
-        ((7.0, 0.0), (7.0, 10.0)),
-        ((7.0, 10.0), (0.0, 10.0)),
-        ((0.0, 10.0), (0.0, 0.0)),
-        ((0.0, 5.0), (7.0, 5.0)),
-        ((3.5, 5.0), (3.5, 10.0)),
-    ];
+    let runs = [((0.0, 0.0), (7.0, 0.0)), ((7.0, 0.0), (7.0, 10.0)), ((7.0, 10.0), (0.0, 10.0)), ((0.0, 10.0), (0.0, 0.0)), ((0.0, 5.0), (7.0, 5.0)), ((3.5, 5.0), (3.5, 10.0))];
     for (a, b) in runs {
-        let spec = WallSpec {
-            a,
-            b,
-            level: ed.level,
-            base_offset: 0.0,
-            height: 3.0,
-            wall_type: ed.types[0].id,
-            offset0: None,
-        };
+        let spec = WallSpec { a, b, level: ed.level, base_offset: 0.0, height: 3.0, wall_type: ed.types[0].id, offset0: None };
         ed.model.add_wall(&spec).unwrap();
     }
     ed.model.load_family(DESK).unwrap();
@@ -594,37 +431,20 @@ fn furnishing_a_small_house_runs_in_one_turn_without_a_stop() {
         call("query_elements", json!({"filter": "room"})),
         call("describe_category", json!({"category": "comp"})),
     ];
-    let spots: Vec<(f64, f64)> = (0..16)
-        .map(|i| (0.8 + 1.4 * f64::from(i % 4), 1.0 + 2.4 * f64::from(i / 4)))
-        .collect();
+    let spots: Vec<(f64, f64)> = (0..16).map(|i| (0.8 + 1.4 * f64::from(i % 4), 1.0 + 2.4 * f64::from(i / 4))).collect();
     for (i, (x, y)) in spots.iter().enumerate() {
         let item = json!({"title": format!("Piece {}", i + 1), "cat": "comp", "items": [{"type": format!("comp_type:{ty}"), "at": [x, y, 0]}]});
         turns.push(call("create_elements", item));
     }
     turns.push(say("The 16 pieces are planned."));
     let script = ScriptedProvider::new(turns);
-    let (mut q, _) = req(
-        "Furnish the house: living room, kitchen and two bedrooms",
-        vec![],
-    );
+    let (mut q, _) = req("Furnish the house: living room, kitchen and two bedrooms", vec![]);
     q.provider = Arc::new(Metered(script.clone()));
     let before = ed.model.components(None).unwrap().len();
     let r = run_with(&mut ed, &q, Extras::default());
-    let used: u64 = script
-        .requests()
-        .iter()
-        .map(|s| now_tokens(s) as u64 + STEP_OUT)
-        .sum();
-    println!(
-        "furnishing: {} requests, {used} tokens",
-        script.requests().len()
-    );
-    assert_eq!(
-        (r.limit, r.failed.as_deref(), r.held_partial),
-        (None, None, false),
-        "{used} tokens: {}",
-        r.answer
-    );
+    let used: u64 = script.requests().iter().map(|s| now_tokens(s) as u64 + STEP_OUT).sum();
+    println!("furnishing: {} requests, {used} tokens", script.requests().len());
+    assert_eq!((r.limit, r.failed.as_deref(), r.held_partial), (None, None, false), "{used} tokens: {}", r.answer);
     assert_eq!(script.remaining(), 0, "the turn ran to its answer");
     assert!(r.applied.is_some(), "{}", r.answer);
     assert_eq!(ed.model.components(None).unwrap().len(), before + 16);
@@ -637,22 +457,13 @@ fn answer_language_is_the_request_or_for_short_and_mixed_ones_the_interface() {
     let named = answer_language_for("Delete all the walls on level 2", ui);
     assert_eq!(named, "English", "a clear request keeps its language");
     let short = answer_language_for("H\u{f6}he 11", ui);
-    assert!(
-        short.contains("(de)"),
-        "a short request follows the interface: {short}"
-    );
+    assert!(short.contains("(de)"), "a short request follows the interface: {short}");
     let mixed = answer_language_for("\u{443}\u{434}\u{430}\u{43b}\u{438} the walls", ui);
-    assert!(
-        mixed.contains("(de)"),
-        "a mixed request follows the interface: {mixed}"
-    );
+    assert!(mixed.contains("(de)"), "a mixed request follows the interface: {mixed}");
     let long_russian = answer_language_for("\u{443}\u{434}\u{430}\u{43b}\u{438} \u{432}\u{441}\u{435} \u{441}\u{442}\u{435}\u{43d}\u{44b} \u{43d}\u{430} \u{43f}\u{435}\u{440}\u{432}\u{43e}\u{43c} \u{44d}\u{442}\u{430}\u{436}\u{435}", ui);
     assert!(long_russian.contains("Cyrillic"), "{long_russian}");
     let japanese = answer_language_for("\u{58c1}\u{3092}\u{524a}\u{9664}", ui);
-    assert_eq!(
-        japanese, "Japanese",
-        "a short request in its own script is clear"
-    );
+    assert_eq!(japanese, "Japanese", "a short request in its own script is clear");
 }
 
 fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> J {
@@ -663,8 +474,7 @@ fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> J {
 fn storeys(n: usize) -> J {
     let levels: Vec<J> = (0..n)
         .map(|i| {
-            let mut l =
-                json!({"name": format!("L{i}"), "elevation": 3.0 * i as f64, "height": 3.0});
+            let mut l = json!({"name": format!("L{i}"), "elevation": 3.0 * i as f64, "height": 3.0});
             if i + 1 < n {
                 l["stair"] = json!([1.5, 0.4, 1.5, 4.0]);
             }
@@ -677,17 +487,12 @@ fn storeys(n: usize) -> J {
                    "polygon": rect(0.0, 0.0, 8.0, 6.0), "doors": [{"edge": 0}], "windows": [{"edge": 2}]})
         })
         .collect();
-    let slabs: Vec<J> = (0..n)
-        .map(|i| json!({"level": format!("L{i}"), "polygon": rect(0.0, 0.0, 8.0, 6.0)}))
-        .collect();
+    let slabs: Vec<J> = (0..n).map(|i| json!({"level": format!("L{i}"), "polygon": rect(0.0, 0.0, 8.0, 6.0)})).collect();
     json!({"title": "Building", "levels": levels, "rooms": rooms, "slabs": slabs})
 }
 
 fn walls_in(ed: &Editor) -> i64 {
-    ed.model
-        .sql()
-        .query_row("SELECT count(*) FROM wall", [], |r| r.get(0))
-        .unwrap()
+    ed.model.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap()
 }
 
 /// Recorded-shape write replays: the steps a model takes to build a house, an office, a tower and
@@ -701,12 +506,7 @@ fn write_replays_of_a_house_an_office_a_tower_and_an_extension_apply_in_one_step
     let name = reno.level_name();
     let extension = json!({"title": "Study", "rooms": [{"level": name, "name": "Study", "use": "living",
         "polygon": rect(0.0, 2.0, 5.0, 7.0), "doors": [{"edge": 0}], "windows": [{"edge": 2}]}]});
-    let tasks = [
-        ("house", editor(), storeys(2)),
-        ("office", editor(), storeys(3)),
-        ("tower", editor(), storeys(12)),
-        ("extension", reno, extension),
-    ];
+    let tasks = [("house", editor(), storeys(2)), ("office", editor(), storeys(3)), ("tower", editor(), storeys(12)), ("extension", reno, extension)];
     for (task, mut ed, scene) in tasks {
         let before = walls_in(&ed);
         let turns = vec![
@@ -719,19 +519,11 @@ fn write_replays_of_a_house_an_office_a_tower_and_an_extension_apply_in_one_step
         let r = run_with(&mut ed, &q, Extras::default());
         let sizes: Vec<usize> = p.requests().iter().map(now_tokens).collect();
         println!("write replay {task}: request tokens {sizes:?}");
-        assert_eq!(
-            (r.limit, r.failed.as_deref(), r.held_partial),
-            (None, None, false),
-            "{task}: {}",
-            r.answer
-        );
+        assert_eq!((r.limit, r.failed.as_deref(), r.held_partial), (None, None, false), "{task}: {}", r.answer);
         assert_eq!(p.remaining(), 0, "{task}: the turn ran to its answer");
         assert!(r.applied.is_some(), "{task}: {}", r.answer);
         assert!(walls_in(&ed) > before, "{task}: the walls are in");
-        assert!(
-            sizes.iter().all(|n| *n < 25_000),
-            "{task}: a request grew past 25000 tokens: {sizes:?}"
-        );
+        assert!(sizes.iter().all(|n| *n < 25_000), "{task}: a request grew past 25000 tokens: {sizes:?}");
         ed.undo();
         assert_eq!(walls_in(&ed), before, "{task}: one undo takes it all back");
     }
@@ -743,38 +535,16 @@ fn write_replays_of_a_house_an_office_a_tower_and_an_extension_apply_in_one_step
 fn a_provider_error_mid_turn_keeps_its_reason_in_the_log() {
     let mut ed = editor();
     let why = "You have reached your specified API usage limits";
-    let stop = vec![Script::Err(ddc_ai::ProviderError::Http {
-        status: 400,
-        body: why.into(),
-    })];
-    let r = go(
-        &mut ed,
-        "connect the beams",
-        vec![call("get_context", json!({})), stop],
-    );
-    assert!(
-        r.failed.as_deref().is_some_and(|f| f.contains(why)),
-        "{r:?}"
-    );
+    let stop = vec![Script::Err(ddc_ai::ProviderError::Http { status: 400, body: why.into() })];
+    let r = go(&mut ed, "connect the beams", vec![call("get_context", json!({})), stop]);
+    assert!(r.failed.as_deref().is_some_and(|f| f.contains(why)), "{r:?}");
     let log = ed.model.audit_list(0, 1000).unwrap();
-    let turn = log
-        .iter()
-        .rposition(|(_, _, e)| e.event == "turn")
-        .expect("the turn is logged");
+    let turn = log.iter().rposition(|(_, _, e)| e.event == "turn").expect("the turn is logged");
     assert_eq!(log[turn].2.status, "failed");
-    let reason = log
-        .iter()
-        .find(|(_, _, e)| e.event == "turn_error")
-        .map(|(_, _, e)| e);
+    let reason = log.iter().find(|(_, _, e)| e.event == "turn_error").map(|(_, _, e)| e);
     let reason = reason.unwrap_or_else(|| panic!("no reason in the log: {log:?}"));
     assert_eq!(reason.status, "failed");
-    assert!(
-        reason
-            .text
-            .as_deref()
-            .is_some_and(|t| t.contains("400") && t.contains(why)),
-        "{reason:?}"
-    );
+    assert!(reason.text.as_deref().is_some_and(|t| t.contains("400") && t.contains(why)), "{reason:?}");
 }
 
 /// #73: a read call with a wrong argument (run_checks rule "room") is refused as invalid_args;
@@ -794,17 +564,10 @@ fn a_wrong_rule_in_run_checks_is_answered_and_the_turn_goes_on() {
     assert_eq!((r.failed.as_deref(), r.limit), (None, None), "{r:?}");
     assert_eq!(p.remaining(), 0, "every scripted step was asked for");
     let sent = format!("{:?}", p.requests()[1].messages);
-    assert!(
-        sent.contains("invalid_args") && sent.contains("room"),
-        "{sent}"
-    );
+    assert!(sent.contains("invalid_args") && sent.contains("room"), "{sent}");
     assert!(r.answer.contains("Checked"), "{}", r.answer);
     let log = ed.model.audit_list(0, 1000).unwrap();
-    assert!(
-        log.iter()
-            .any(|(_, _, e)| e.event == "turn" && e.status == "ok"),
-        "{log:?}"
-    );
+    assert!(log.iter().any(|(_, _, e)| e.event == "turn" && e.status == "ok"), "{log:?}");
 }
 
 /// The browser's loop: nothing may check in place there, so a draft that arrives was checked a
@@ -831,17 +594,10 @@ fn a_family_draft_in_the_browser_waits_for_the_stepped_check() {
     let mut s = crate::ai::session::UiSession::start_stepped(&ed, cfg, view.clone()).unwrap();
     assert!(s.wait_idle(&mut ed, wait));
     let mut drafts = 0;
-    let done = crate::ai::headless::drive_turn(
-        &mut s,
-        &mut ed,
-        "make a desk".into(),
-        view,
-        wait,
-        &mut |e| {
-            drafts += usize::from(matches!(e, crate::ai::session::UiEvent::FamilyDraft { .. }));
-            true
-        },
-    );
+    let done = crate::ai::headless::drive_turn(&mut s, &mut ed, "make a desk".into(), view, wait, &mut |e| {
+        drafts += usize::from(matches!(e, crate::ai::session::UiEvent::FamilyDraft { .. }));
+        true
+    });
     assert!(done.is_ok() && drafts == 1, "{drafts}");
 }
 
@@ -873,21 +629,10 @@ fn family_quick_is_listed_in_the_browser_and_checks_nothing_there() {
     let view = crate::ai::headless::plain_view(&ed);
     let mut s = crate::ai::session::UiSession::start_stepped(&ed, cfg, view.clone()).unwrap();
     assert!(s.wait_idle(&mut ed, wait));
-    let done = crate::ai::headless::drive_turn(
-        &mut s,
-        &mut ed,
-        "make a desk".into(),
-        view,
-        wait,
-        &mut |_| true,
-    );
+    let done = crate::ai::headless::drive_turn(&mut s, &mut ed, "make a desk".into(), view, wait, &mut |_| true);
     assert!(done.is_ok());
     let asked = p.requests();
-    assert_eq!(
-        (asked.len(), p.remaining()),
-        (3, 0),
-        "no request of the quick family's own"
-    );
+    assert_eq!((asked.len(), p.remaining()), (3, 0), "no request of the quick family's own");
     assert!(asked[1].tools.iter().any(|t| t.name == "family_quick"));
     let sent = format!("{:?}", asked[2].messages);
     assert!(sent.contains("not available in the browser"), "{sent}");

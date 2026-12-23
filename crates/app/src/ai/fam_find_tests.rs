@@ -37,10 +37,7 @@ fn found(query: &str, category: Option<&str>, host: Option<&str>) -> Vec<String>
 }
 
 fn first(query: &str) -> String {
-    found(query, None, None)
-        .first()
-        .cloned()
-        .unwrap_or_default()
+    found(query, None, None).first().cloned().unwrap_or_default()
 }
 
 #[test]
@@ -70,9 +67,7 @@ fn no_match_falls_through() {
     assert!(found("zqxwvk", None, None).is_empty());
     assert!(found("", None, None).is_empty());
     let all = known(&model(), None);
-    assert!(type_values(&all, "Zqxwvk", &json!({"Width": 1.0}))
-        .unwrap()
-        .is_none());
+    assert!(type_values(&all, "Zqxwvk", &json!({"Width": 1.0})).unwrap().is_none());
     assert!(exact(&all, "Zqxwvk Width=1800mm").is_none());
     // words beside the name, a value without a unit and an unknown parameter go to the model
     assert!(exact(&all, "a red Desk by the window Width=1800mm").is_none());
@@ -98,9 +93,7 @@ fn the_project_and_the_library_folder_are_searched_too() {
     complib::keep_in_user_dir(&dir, STAND).unwrap();
     let mut m = model();
     let of = |m: &Model| {
-        rank(known(m, Some(&dir)), "plant stand", None, None)
-            .first()
-            .map(|k| (k.fam.name.clone(), k.source))
+        rank(known(m, Some(&dir)), "plant stand", None, None).first().map(|k| (k.fam.name.clone(), k.source))
     };
     assert_eq!(of(&m), Some(("Plant Stand".to_string(), Source::User)));
     m.load_family(STAND).unwrap();
@@ -117,9 +110,7 @@ fn an_unknown_parameter_is_refused_with_the_valid_names() {
     }
     let e = type_values(&all, "Desk", &json!({"Width": "2 kg"})).unwrap_err();
     assert!(e.contains("values.Width"), "{e}");
-    let ok = type_values(&all, "desk", &json!({"width": "1800mm"}))
-        .unwrap()
-        .unwrap();
+    let ok = type_values(&all, "desk", &json!({"width": "1800mm"})).unwrap().unwrap();
     assert_eq!(ok.family, "Desk");
     assert!(ok.def.is_some());
     assert!(
@@ -138,11 +129,7 @@ fn the_library_folder_keeps_a_family_once() {
     assert!(complib::keep_in_user_dir(&dir, "not a family").is_err());
     let (have, bad) = complib::user_families(&dir);
     assert_eq!((have.len(), bad.len()), (1, 0));
-    let made = vec![
-        "Plant Stand".to_string(),
-        "Bench A".to_string(),
-        "bench a".to_string(),
-    ];
+    let made = vec!["Plant Stand".to_string(), "Bench A".to_string(), "bench a".to_string()];
     assert_eq!(to_keep(made, Some(&dir)), ["Bench A"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -159,10 +146,7 @@ fn create(family: &str, values: J) -> Arc<ScriptedProvider> {
         "items": [{"name": "Wide", "family": family, "values": values}],
     });
     ScriptedProvider::new(vec![
-        vec![Script::Tool {
-            name: "create_elements".into(),
-            args,
-        }],
+        vec![Script::Tool { name: "create_elements".into(), args }],
         vec![Script::Text("done".into())],
     ])
 }
@@ -190,11 +174,7 @@ fn session(ed: &mut Editor, p: Arc<ScriptedProvider>) -> UiSession {
 #[test]
 fn numbers_alone_make_a_type_and_one_undo_takes_it_back() {
     let mut ed = editor();
-    assert_eq!(
-        ed.model.family_id("Desk").unwrap(),
-        None,
-        "the project starts without it"
-    );
+    assert_eq!(ed.model.family_id("Desk").unwrap(), None, "the project starts without it");
     let req = Request {
         prompt: "a desk 1.8 m wide".into(),
         provider: create("Desk", json!({"Width": 1.8})),
@@ -211,22 +191,9 @@ fn numbers_alone_make_a_type_and_one_undo_takes_it_back() {
     };
     let r = headless::run(&mut ed, &req);
     assert!(r.failed.is_none() && r.applied.is_some(), "{r:?}");
-    let fam = ed
-        .model
-        .family_id("Desk")
-        .unwrap()
-        .expect("the family came along");
-    let ty = ed
-        .model
-        .comp_type_id(fam, "Wide")
-        .unwrap()
-        .expect("the new type");
-    let width = ed
-        .model
-        .comp_type_values(ty)
-        .unwrap()
-        .into_iter()
-        .find(|v| v.0 == "Width");
+    let fam = ed.model.family_id("Desk").unwrap().expect("the family came along");
+    let ty = ed.model.comp_type_id(fam, "Wide").unwrap().expect("the new type");
+    let width = ed.model.comp_type_values(ty).unwrap().into_iter().find(|v| v.0 == "Width");
     assert!(matches!(width, Some((_, Value::Num(x))) if (x - 1.8).abs() < 1e-9));
     ed.undo();
     assert_eq!(ed.model.family_id("Desk").unwrap(), None);
@@ -245,19 +212,11 @@ fn the_tool_refuses_an_unknown_parameter_and_plans_nothing() {
         .iter()
         .flat_map(|m| m.parts.iter())
         .filter_map(|x| match x {
-            ddc_ai::Part::ToolResult {
-                content,
-                is_error: true,
-                ..
-            } => Some(content.clone()),
+            ddc_ai::Part::ToolResult { content, is_error: true, .. } => Some(content.clone()),
             _ => None,
         })
         .collect();
-    assert!(
-        said.iter()
-            .any(|t| t.contains("valid names") && t.contains("Width")),
-        "{said:?}"
-    );
+    assert!(said.iter().any(|t| t.contains("valid names") && t.contains("Width")), "{said:?}");
     assert!(s.plan().is_none_or(|p| p.items.is_empty()));
 }
 
@@ -306,22 +265,13 @@ fn plan_type(ed: &mut Editor, family: &str) -> Result<(), String> {
 #[test]
 fn a_family_is_named_in_any_language_and_by_a_phrase() {
     let all = known(&model(), None);
-    for q in [
-        "kitchen counter",
-        "Küchenzeile",
-        "キッチンカウンター",
-        "Plan de cuisine",
-        "kitchen unit",
-        "worktop",
-    ] {
+    for q in ["kitchen counter", "Küchenzeile", "キッチンカウンター", "Plan de cuisine", "kitchen unit", "worktop"] {
         match named(&all, q) {
             Named::Is(k) => assert_eq!(k.fam.name, "Kitchen Counter", "{q}"),
             other => panic!("{q}: {other:?}"),
         }
     }
-    assert!(
-        matches!(named(&all, "kitchen block"), Named::Near(k) if k.fam.name == "Kitchen Counter")
-    );
+    assert!(matches!(named(&all, "kitchen block"), Named::Near(k) if k.fam.name == "Kitchen Counter"));
     // UQ kitchen: family "fridge" was refused though the lexicon names it Refrigerator
     if all.iter().any(|k| k.fam.name == "Refrigerator") {
         assert!(matches!(named(&all, "fridge"), Named::Is(k) if k.fam.name == "Refrigerator"));
@@ -336,15 +286,8 @@ fn a_plan_type_of_a_library_family_needs_no_family_text() {
         let mut ed = editor();
         assert_eq!(ed.model.family_id("Kitchen Counter").unwrap(), None);
         plan_type(&mut ed, name).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let fam = ed
-            .model
-            .family_id("Kitchen Counter")
-            .unwrap()
-            .expect("loaded from the library");
-        assert!(
-            ed.model.comp_type_id(fam, "Long").unwrap().is_some(),
-            "{name}: the new type"
-        );
+        let fam = ed.model.family_id("Kitchen Counter").unwrap().expect("loaded from the library");
+        assert!(ed.model.comp_type_id(fam, "Long").unwrap().is_some(), "{name}: the new type");
     }
 }
 
@@ -352,19 +295,11 @@ fn a_plan_type_of_a_library_family_needs_no_family_text() {
 fn a_near_family_name_is_refused_with_the_family_to_use() {
     // the plan card reads this form and says it in the interface language
     let e = plan_type(&mut editor(), "kitchen block").unwrap_err();
-    assert_eq!(
-        e,
-        "no family kitchen block; closest in the library: Kitchen Counter"
-    );
+    assert_eq!(e, "no family kitchen block; closest in the library: Kitchen Counter");
     let all = known(&model(), None);
-    let Named::Near(k) = named(&all, "kitchen block") else {
-        panic!("near")
-    };
+    let Named::Near(k) = named(&all, "kitchen block") else { panic!("near") };
     let said = use_instead("kitchen block", k);
-    assert!(
-        said.contains("Kitchen Counter") && !said.contains("ux_library."),
-        "{said}"
-    );
+    assert!(said.contains("Kitchen Counter") && !said.contains("ux_library."), "{said}");
     let e = plan_type(&mut editor(), "zqxwvk").unwrap_err();
     assert!(e.contains("no family"), "{e}");
 }

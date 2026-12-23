@@ -36,9 +36,7 @@ impl Fmt {
     }
 
     pub fn parse(w: &str) -> Option<Fmt> {
-        [Fmt::Html, Fmt::Xlsx, Fmt::Pdf]
-            .into_iter()
-            .find(|f| f.ext() == w.trim().to_ascii_lowercase())
+        [Fmt::Html, Fmt::Xlsx, Fmt::Pdf].into_iter().find(|f| f.ext() == w.trim().to_ascii_lowercase())
     }
 }
 
@@ -94,14 +92,8 @@ fn labels_with(tf: &dyn Fn(&str, &[(&str, &str)]) -> String) -> Labels {
         specifications: t("ids.rep.specifications"),
         failures: t("ids.rep.failures"),
         why_missing: tf("ids.why.missing", &[("facet", "{facet}")]),
-        why_wrong: tf(
-            "ids.why.wrong",
-            &[("facet", "{facet}"), ("found", "{found}")],
-        ),
-        why_prohibited: tf(
-            "ids.why.prohibited",
-            &[("facet", "{facet}"), ("found", "{found}")],
-        ),
+        why_wrong: tf("ids.why.wrong", &[("facet", "{facet}"), ("found", "{found}")]),
+        why_prohibited: tf("ids.why.prohibited", &[("facet", "{facet}"), ("found", "{found}")]),
     }
 }
 
@@ -114,13 +106,7 @@ pub fn render(rep: &Report, source: &str, f: Fmt, l: &Labels) -> Result<Vec<u8>,
 }
 
 /// Writes the report to `path`.
-pub fn write_report(
-    rep: &Report,
-    source: &str,
-    f: Fmt,
-    l: &Labels,
-    path: &Path,
-) -> Result<(), String> {
+pub fn write_report(rep: &Report, source: &str, f: Fmt, l: &Labels, path: &Path) -> Result<(), String> {
     let bytes = render(rep, source, f, l)?;
     ddc_io::fsutil::replace_durably_bytes(path, &bytes)
 }
@@ -136,22 +122,14 @@ pub struct Made {
 
 /// The issues of a check not made yet, with a camera framing their elements, and the ids of
 /// those an earlier run made from the same specification.
-pub fn drafts(
-    m: &Model,
-    rep: &Report,
-    source: &str,
-    l: &Labels,
-) -> Result<(Vec<Topic>, Vec<i64>), String> {
+pub fn drafts(m: &Model, rep: &Report, source: &str, l: &Labels) -> Result<(Vec<Topic>, Vec<i64>), String> {
     let view = |keys: &[ElKey]| {
         let els: Vec<TopicElem> = keys.iter().map(|k| TopicElem::local(&k.0, k.1)).collect();
         m.topic_frame_view(&els).ok().flatten()
     };
     let (mut fresh, mut old) = (vec![], vec![]);
     for mut t in issues::topics_with(rep, source, l, &view) {
-        if let Some(id) = m
-            .topic_by_source(&t.source, &t.source_key)
-            .map_err(|e| e.to_string())?
-        {
+        if let Some(id) = m.topic_by_source(&t.source, &t.source_key).map_err(|e| e.to_string())? {
             old.push(id);
             continue;
         }
@@ -174,11 +152,7 @@ pub fn make_issues(
     author: &str,
 ) -> Result<Made, String> {
     let (fresh, old) = drafts(&ed.model, rep, source, l)?;
-    let mut made = Made {
-        existing: old.len(),
-        ids: old,
-        created: 0,
-    };
+    let mut made = Made { existing: old.len(), ids: old, created: 0 };
     for mut t in fresh {
         t.author = author.to_string();
         let id = crate::remarks::apply(ed, crate::remarks::Cmd::Add(Box::new(t)))?;
@@ -193,8 +167,7 @@ pub fn write_bcf(m: &Model, ids: &[i64], path: &Path) -> Result<usize, String> {
     if ids.is_empty() {
         return Err("no issue to export".to_string());
     }
-    ddc_io::bcf::export_file(m, Some(ids), ddc_io::bcf::BcfVersion::V21, path)
-        .map_err(|e| e.to_string())
+    ddc_io::bcf::export_file(m, Some(ids), ddc_io::bcf::BcfVersion::V21, path).map_err(|e| e.to_string())
 }
 
 fn key_of(k: &ElKey) -> Option<Key> {
@@ -218,19 +191,10 @@ pub fn colour_legend(rep: &Report, l: &Labels) -> Option<Legend> {
     let mut rows = vec![];
     for (value, rgb, keys) in [(&l.fail, FAIL_RGB, fails), (&l.pass, PASS_RGB, passes)] {
         if !keys.is_empty() {
-            rows.push(LegendRow {
-                value: value.clone(),
-                bucket: Bucket::Value,
-                rgb,
-                keys: Arc::new(keys),
-            });
+            rows.push(LegendRow { value: value.clone(), bucket: Bucket::Value, rgb, keys: Arc::new(keys) });
         }
     }
-    (!rows.is_empty()).then(|| Legend {
-        by: "IDS".to_string(),
-        rows,
-        folded: 0,
-    })
+    (!rows.is_empty()).then(|| Legend { by: "IDS".to_string(), rows, folded: 0 })
 }
 
 #[cfg(test)]
@@ -253,11 +217,7 @@ mod tests {
                 fails: vec![Fail {
                     key: wall(2),
                     label: "W2".into(),
-                    reasons: vec![Reason {
-                        code: "missing",
-                        facet: "P.X".into(),
-                        found: vec![],
-                    }],
+                    reasons: vec![Reason { code: "missing", facet: "P.X".into(), found: vec![] }],
                 }],
                 unknown: vec![],
             }],
@@ -266,8 +226,7 @@ mod tests {
 
     #[test]
     fn colours_split_failing_from_passing() {
-        let lg =
-            colour_legend(&rep(), &Labels::default()).expect("walls have a place in the views");
+        let lg = colour_legend(&rep(), &Labels::default()).expect("walls have a place in the views");
         assert_eq!(lg.rows.len(), 2);
         assert_eq!(lg.rows[0].rgb, FAIL_RGB);
         assert_eq!(lg.rows[0].keys.len(), 1);

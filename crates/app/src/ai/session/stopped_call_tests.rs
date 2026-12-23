@@ -9,38 +9,19 @@ use serde_json::json;
 /// An empty project with a pipe section and a floor of 8 by 60 m.
 fn run(tag: &str) -> PureRun {
     let mut ed = crate::editor::Editor::new_in_memory().unwrap();
-    ed.model
-        .add_member_type(
-            "CHS 88.9x5",
-            &ddc_geom::member::Shape::Pipe {
-                d: 0.0889,
-                t: 0.005,
-            },
-            "S355",
-        )
-        .unwrap();
-    let layer = ddc_model::LayerSpec {
-        material: "Concrete".into(),
-        thickness: 0.2,
-    };
+    ed.model.add_member_type("CHS 88.9x5", &ddc_geom::member::Shape::Pipe { d: 0.0889, t: 0.005 }, "S355").unwrap();
+    let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
     let slab_type = ed.model.add_slab_type("S", &[layer]).unwrap();
     let outer = vec![(-1.0, -1.0), (7.0, -1.0), (7.0, 59.0), (-1.0, 59.0)];
-    let floor = ddc_model::SlabSpec {
-        level: ed.level,
-        slab_type,
-        offset: 0.0,
-        outer,
-        holes: vec![],
-    };
+    let floor = ddc_model::SlabSpec { level: ed.level, slab_type, offset: 0.0, outer, holes: vec![] };
     ed.model.add_slab(&floor).unwrap();
     ed.reload().unwrap();
     PureRun::of_editor(&ed, tag)
 }
 
 fn columns(from: usize, n: usize) -> J {
-    let items: Vec<J> = (from..from + n)
-        .map(|k| json!({"at": [(k % 50) as f64 * 2.0, (k / 50) as f64 * 3.0]}))
-        .collect();
+    let items: Vec<J> =
+        (from..from + n).map(|k| json!({"at": [(k % 50) as f64 * 2.0, (k / 50) as f64 * 3.0]})).collect();
     json!({"title": "Columns", "cat": "column", "items": items})
 }
 
@@ -49,12 +30,7 @@ fn all_joined() -> J {
 }
 
 fn count(r: &mut PureRun, table: &str) -> i64 {
-    r.core
-        .ed
-        .model
-        .sql()
-        .query_row(&format!("SELECT count(*) FROM {table}"), [], |x| x.get(0))
-        .unwrap()
+    r.core.ed.model.sql().query_row(&format!("SELECT count(*) FROM {table}"), [], |x| x.get(0)).unwrap()
 }
 
 #[test]
@@ -75,8 +51,7 @@ fn a_thousand_columns_are_drawn_and_joined_to_their_floor() {
 fn thirty_storeys_of_columns_are_one_honest_call() {
     let mut r = run("stop_tower");
     assert!(!r.call("create_elements", &columns(0, 34)).is_error);
-    let a =
-        json!({"title": "Tower", "target": {"filter": "category=column"}, "count": 29, "step": 3});
+    let a = json!({"title": "Tower", "target": {"filter": "category=column"}, "count": 29, "step": 3});
     let o = r.call("repeat_storey", &a);
     assert!(!o.is_error, "{}", o.text);
     assert_eq!(count(&mut r, "col"), 34 * 30);
@@ -100,13 +75,7 @@ fn a_stopped_call_leaves_the_draft_as_it_was() {
         ("drop_item", json!({"item": 1})),
         ("create_drawing_set", json!({"title": "Drawings"})),
     ] {
-        let state = |r: &mut PureRun| {
-            (
-                r.core.ed.model.content_hash().unwrap(),
-                r.titles(),
-                r.compiled().steps.len(),
-            )
-        };
+        let state = |r: &mut PureRun| (r.core.ed.model.content_hash().unwrap(), r.titles(), r.compiled().steps.len());
         let mut whole = draft("stop_whole");
         let c0 = cancel::checks();
         let o = whole.call(tool, &args);
@@ -121,18 +90,10 @@ fn a_stopped_call_leaves_the_draft_as_it_was() {
             if !o.is_error {
                 // past its last look the call is whole
                 assert!(n > 1, "{tool}: the first of {looks} looks stops it");
-                assert_eq!(
-                    state(&mut r).1,
-                    state(&mut whole).1,
-                    "{tool} at look {n} of {looks}"
-                );
+                assert_eq!(state(&mut r).1, state(&mut whole).1, "{tool} at look {n} of {looks}");
                 continue;
             }
-            assert!(
-                o.text.contains("Nothing of this call is in the draft"),
-                "{tool} {n}/{looks}: {}",
-                o.text
-            );
+            assert!(o.text.contains("Nothing of this call is in the draft"), "{tool} {n}/{looks}: {}", o.text);
             assert_eq!(state(&mut r), was, "{tool} stopped at look {n} of {looks}");
             let next = r.call("create_elements", &columns(150, 5));
             assert!(!next.is_error, "{tool}: the next call works: {}", next.text);
@@ -146,15 +107,9 @@ fn a_stopped_call_leaves_the_draft_as_it_was() {
 fn a_set_counts_its_views_on_the_card() {
     let mut r = draft("set_count");
     let cancel = CancelToken::new();
-    let cx = CallCx {
-        mode: Mode::Propose,
-        cancel: &cancel,
-        actor: "pure",
-        lang: "en",
-    };
+    let cx = CallCx { mode: Mode::Propose, cancel: &cancel, actor: "pure", lang: "en" };
     let card = crate::ai::tool_progress::begin(&r.core.tools_now, "create_drawing_set");
-    let err =
-        crate::ai::dset_tool::create_drawing_set(&mut r.core, &json!({"title": "D"}), &cx).err();
+    let err = crate::ai::dset_tool::create_drawing_set(&mut r.core, &json!({"title": "D"}), &cx).err();
     assert_eq!(err, None);
     let (done, total) = card.counts();
     assert!(done > 1 && done <= total, "{done} of {total}");

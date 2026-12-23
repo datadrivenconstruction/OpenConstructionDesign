@@ -8,10 +8,10 @@
 //! drift apart. Lengths are metres, angles degrees counter-clockwise.
 
 use super::exec::ModelStep;
-use super::form_cmds::{FormEdit, MassEditArgs, MassMakeArgs};
 use super::plan::{push, resolve_change, CompileCx, PlanError, Targets};
 use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
+use super::form_cmds::{FormEdit, MassEditArgs, MassMakeArgs};
 use ddc_model::{
     AlignEdge, Error, FootingSpec, LineAt, MeasureAnchor, MeasureKind, MeasureSpec, Model,
     ModifyError, Reference, RoomSpec, Spacing, Target, TopoSpec, ViewKey,
@@ -25,104 +25,49 @@ pub type Made = Vec<(&'static str, i64)>;
 #[derive(Clone, Debug, PartialEq)]
 pub enum ModifyAct {
     /// Plan offset, then a lift; the move tool moves in plan, the 3D gizmo lifts.
-    Move {
-        by: (f64, f64, f64),
-    },
+    Move { by: (f64, f64, f64) },
     /// One copy per offset `(dx, dy, dz)`; a `dz` raises the copy.
-    Copy {
-        by: Vec<(f64, f64, f64)>,
-    },
-    Rotate {
-        center: P2,
-        deg: f64,
-        copy: bool,
-    },
-    Mirror {
-        a: P2,
-        b: P2,
-        copy: bool,
-    },
-    Scale {
-        center: P2,
-        factor: f64,
-        copy: bool,
-    },
+    Copy { by: Vec<(f64, f64, f64)> },
+    Rotate { center: P2, deg: f64, copy: bool },
+    Mirror { a: P2, b: P2, copy: bool },
+    Scale { center: P2, factor: f64, copy: bool },
     /// `count` instances including the original; `fit`: `step` runs from the first to the last.
-    ArrayLinear {
-        count: usize,
-        step: P2,
-        fit: bool,
-    },
+    ArrayLinear { count: usize, step: P2, fit: bool },
     /// `count` instances including the original over `deg` (360: a full turn).
-    ArrayRadial {
-        count: usize,
-        center: P2,
-        deg: f64,
-    },
+    ArrayRadial { count: usize, center: P2, deg: f64 },
     /// A parallel wall or line element `dist` to the left or right of the axis.
-    Offset {
-        dist: f64,
-        left: bool,
-    },
+    Offset { dist: f64, left: bool },
     /// The wall or line element splits at the point of its axis nearest to `at`.
-    Split {
-        at: P2,
-    },
+    Split { at: P2 },
     /// The slab splits by the line a→b in two slabs of its type, values and openings.
-    SplitSlab {
-        a: P2,
-        b: P2,
-    },
+    SplitSlab { a: P2, b: P2 },
     /// The wall divides into `parts` equal lengths of its axis.
-    Divide {
-        parts: usize,
-    },
+    Divide { parts: usize },
     /// Both lines end at their corner; the part at its point stays.
-    Trim {
-        at: (P2, P2),
-    },
+    Trim { at: (P2, P2) },
     /// The first line ends on the second, which stays; the points as for the trim tool's clicks.
-    Extend {
-        at: (P2, P2),
-    },
+    Extend { at: (P2, P2) },
     /// The first line moves across onto the second.
-    Align {
-        at: (P2, P2),
-    },
+    Align { at: (P2, P2) },
     Pin(bool),
     /// Marked demolished in the phase (`phase_ui::demolish_in_phase`).
-    Demolish {
-        phase: i64,
-    },
+    Demolish { phase: i64 },
     /// Doors and windows: the hinge side (`hand`) or the facing.
-    Flip {
-        hand: bool,
-    },
+    Flip { hand: bool },
     /// Geometry joins among two or more elements.
     Join(JoinMode),
     /// Instances, masses, solids and meshes become one family and one instance of it; the name
     /// is fixed on the copy.
-    MakeFamily {
-        name: Option<String>,
-    },
+    MakeFamily { name: Option<String> },
     /// The target storey is copied onto `count` new levels `step` metres apart, each named from
     /// `name` (`{n}` = its storey number, the source being 1).
-    RepeatStorey {
-        count: usize,
-        step: f64,
-        name: String,
-    },
+    RepeatStorey { count: usize, step: f64, name: String },
     /// The target and the groups it belongs to whole become one new group (`Model::group_create`).
-    Group {
-        name: Option<String>,
-    },
+    Group { name: Option<String> },
     /// The instances the target belongs to are ungrouped.
     Ungroup,
     /// The target joins (`add`) or leaves instance `inst`; the other instances follow.
-    GroupMembers {
-        inst: i64,
-        add: bool,
-    },
+    GroupMembers { inst: i64, add: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -181,10 +126,7 @@ pub enum LinkAct {
 /// An act with no element target: levels and automatic rooms.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ToolAct {
-    AddLevel {
-        name: String,
-        elevation: f64,
-    },
+    AddLevel { name: String, elevation: f64 },
     /// The georeference (`Model::edit_georef`); a value left out stays.
     Georef(ddc_model::GeoEdit),
     /// The project length unit (`Model::set_project_length_unit`); None: the metre.
@@ -204,94 +146,45 @@ pub enum ToolAct {
         on: Option<bool>,
     },
     /// A circuit edit as the circuits window applies it.
-    EditCircuit {
-        id: i64,
-        change: crate::circuit_edit::Change,
-    },
+    EditCircuit { id: i64, change: crate::circuit_edit::Change },
     /// A category shown or hidden in one view, as the visibility window does.
-    ViewVisibility {
-        view: ddc_model::ViewKey,
-        category: &'static str,
-        visible: bool,
-    },
+    ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
     /// A view's crop region; `None` clears it.
-    ViewCrop {
-        view: ddc_model::ViewKey,
-        crop: Option<Option<[f64; 4]>>,
-        far: Option<f64>,
-    },
+    ViewCrop { view: ddc_model::ViewKey, crop: Option<Option<[f64; 4]>>, far: Option<f64> },
     /// A saved 3D view added, or the one of that name replaced.
     View3dSave(Box<ddc_model::View3dSpec>),
     /// A saved 3D view deleted.
     View3dDelete(i64),
     /// `None` keeps the current value.
-    EditLevel {
-        id: i64,
-        name: Option<String>,
-        elevation: Option<f64>,
-    },
-    DeleteLevel {
-        id: i64,
-    },
+    EditLevel { id: i64, name: Option<String>, elevation: Option<f64> },
+    DeleteLevel { id: i64 },
     /// The Properties panel's view fields (`view_props::write`).
-    SetViewProps {
-        view: ddc_model::ViewKey,
-        patch: crate::view_props::Patch,
-    },
+    SetViewProps { view: ddc_model::ViewKey, patch: crate::view_props::Patch },
     /// A section along a→b looking to its left (`flip`: right), `depth` metres deep.
     /// `steps` as [`ddc_model::SectionSpec::steps`] of the line a-b, before `flip`.
-    CreateSection {
-        a: P2,
-        b: P2,
-        flip: bool,
-        depth: f64,
-        steps: Vec<P2>,
-    },
+    CreateSection { a: P2, b: P2, flip: bool, depth: f64, steps: Vec<P2> },
     /// A room in every closed region of the level with no room in it.
     /// `kind`: spec word of the room kind written as the `RoomKind` property; empty for none.
-    PlaceRooms {
-        level: i64,
-        height: f64,
-        name: String,
-        kind: String,
-    },
+    PlaceRooms { level: i64, height: f64, name: String, kind: String },
     /// A whole described scene (`scene_cmd`): new levels, cleared levels, then its elements.
     AuthorScene(Box<super::scene_cmd::Scene>),
     /// A whole room: boundary walls, floor slab, room, doors and windows (`room_cmd`).
     CreateRoom(super::room_cmd::RoomArgs),
     /// The default footing under every column of the level that has none.
-    FootingsUnderColumns {
-        level: i64,
-    },
+    FootingsUnderColumns { level: i64 },
     /// Auto dimensions (`dims`) and tags of categories `cats` on each level, as the Annotate
     /// tab makes them.
-    Annotate {
-        levels: Vec<i64>,
-        dims: bool,
-        cats: Vec<ddc_model::TagCat>,
-        leader: bool,
-        number: Option<ddc_model::MarkPrefix>,
-    },
+    Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool, number: Option<ddc_model::MarkPrefix> },
     /// A revision cloud around `ring` on `view`, marked with the revision `revision` names.
-    RevisionCloud {
-        view: ddc_model::AnnoView,
-        ring: Vec<(f64, f64)>,
-        revision: String,
-    },
+    RevisionCloud { view: ddc_model::AnnoView, ring: Vec<(f64, f64)>, revision: String },
     /// A toposolid through survey points, as the terrain tool makes it.
     Terrain(TopoSpec),
     /// Survey points or boundary of a toposolid, as the terrain tools edit them.
-    TopoEdit {
-        topo: i64,
-        edit: super::terrain_cmds::TopoEdit,
-    },
+    TopoEdit { topo: i64, edit: super::terrain_cmds::TopoEdit },
     /// Compass elevations or a sheet copy, as the view commands make them.
     Views(super::views_cmds::ViewsStep),
     /// A viewport moved or rescaled on its sheet (`place_viewport`), checked against its drawing area.
-    Viewport {
-        id: i64,
-        def: ddc_model::ViewportDef,
-    },
+    Viewport { id: i64, def: ddc_model::ViewportDef },
     /// Views and tables put on, moved between or taken off sheets (`edit_sheets`).
     Sheets(Box<super::sheet_edit::SheetsStep>),
     /// Prose and stated facts of the text documents, and their sheets (`write_documents`).
@@ -303,31 +196,17 @@ pub enum ToolAct {
     /// A strip footing or raft command (`build_tools`).
     Build(super::build_tools::BuildStep),
     /// A saved measurement; the pins resolve on the copy.
-    Measure {
-        kind: MeasureKind,
-        view: ViewKey,
-        anchors: Vec<MeasureAnchor>,
-        label: String,
-    },
+    Measure { kind: MeasureKind, view: ViewKey, anchors: Vec<MeasureAnchor>, label: String },
     /// Replace all of Find and replace.
     ReplaceText(super::text_cmds::ReplaceStep),
     /// The work wanted or a fact it needs (`scope_tools`).
     Scope(super::scope_tools::ScopeEdit),
     /// One history step on a mass; the faces resolve on the copy.
-    MassEdit {
-        mass: i64,
-        args: MassEditArgs,
-    },
+    MassEdit { mass: i64, args: MassEditArgs },
     /// Elements or paint from a mass, as its mass tools make them.
-    MassMake {
-        mass: i64,
-        args: MassMakeArgs,
-    },
+    MassMake { mass: i64, args: MassMakeArgs },
     /// A component family from the mass's feature timeline.
-    TimelineFamily {
-        mass: i64,
-        name: Option<String>,
-    },
+    TimelineFamily { mass: i64, name: Option<String> },
     /// A material's look: library class (`material_look::LOOKS` key), colour 0xRRGGBB, built-in
     /// texture with tile size in metres. `None` keeps what the material has.
     SetMaterial {
@@ -341,93 +220,37 @@ pub enum ToolAct {
         piece_m3: Option<f64>,
     },
     /// Elements of a kind without a plan item of its own (`elem_create`).
-    ElemCreate {
-        table: &'static str,
-        items: Vec<serde_json::Map<String, serde_json::Value>>,
-    },
+    ElemCreate { table: &'static str, items: Vec<serde_json::Map<String, serde_json::Value>> },
     /// One parameter of one element through the element API (`elem::api`).
-    ElemSet {
-        table: &'static str,
-        id: i64,
-        name: String,
-        value: String,
-        scope: ddc_model::TypeScope,
-    },
+    ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     /// Another type for one element, or with `new_name` a copy of its type for it alone.
-    ElemType {
-        table: &'static str,
-        id: i64,
-        to: Option<i64>,
-        new_name: Option<String>,
-    },
+    ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
     /// A component or door/window fill put on a library family that is loaded in the same step.
-    FamilySwap {
-        table: &'static str,
-        id: i64,
-        family: String,
-    },
+    FamilySwap { table: &'static str, id: i64, family: String },
     /// A nested part of one element shown as another family or type (`None`: back to the type's).
-    NestSwap {
-        table: &'static str,
-        id: i64,
-        nest: String,
-        to: Option<String>,
-    },
+    NestSwap { table: &'static str, id: i64, nest: String, to: Option<String> },
     /// A type or an MEP system edited through `elem::type_edit` (the type dialog's path).
-    TypeEdit {
-        target: crate::elem::type_edit::Target,
-        edit: crate::elem::type_edit::TypeEdit,
-    },
+    TypeEdit { target: crate::elem::type_edit::Target, edit: crate::elem::type_edit::TypeEdit },
     /// Instance b moved so its connector meets the one of a (component, connector name).
-    Mate {
-        a: (i64, String),
-        b: (i64, String),
-    },
+    Mate { a: (i64, String), b: (i64, String) },
     /// New MEP systems (name, kind).
     AddSystems(Vec<(String, ddc_model::SystemKind)>),
     /// Every run of a system sized to a limit; the sizes are fixed on the copy.
-    SizeSystem {
-        system: i64,
-        limit: ddc_model::MepLimit,
-    },
+    SizeSystem { system: i64, limit: ddc_model::MepLimit },
     /// Citation of value `name` on row (`table`, `id`); `None` clears it.
-    SetValueSource {
-        table: String,
-        id: i64,
-        name: String,
-        src: Option<ddc_model::value_source::Source>,
-    },
+    SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
     /// Lock (`on`) or unlock of value `name` on row (`table`, `id`), as Lock value does.
-    ParamLock {
-        table: String,
-        id: i64,
-        name: String,
-        on: bool,
-    },
+    ParamLock { table: String, id: i64, name: String, on: bool },
     /// Save, delete or select a stamp template (`ddc_io::sheets::apply_stamp_edit`).
     Stamp(ddc_io::sheets::StampEdit),
     /// A new instance of `group` centred at (x, y) on `level`, turned `deg`, as Place group does.
-    GroupPlace {
-        group: i64,
-        level: i64,
-        x: f64,
-        y: f64,
-        deg: f64,
-    },
+    GroupPlace { group: i64, level: i64, x: f64, y: f64, deg: f64 },
     /// A group definition without instances deleted, as Delete group does.
-    GroupDelete {
-        group: i64,
-    },
+    GroupDelete { group: i64 },
     /// Outline edges of `host` that follow walls: linked, released or lost ones accepted.
-    BoundaryLinks {
-        host: ddc_model::SketchHost,
-        act: LinkAct,
-    },
+    BoundaryLinks { host: ddc_model::SketchHost, act: LinkAct },
     /// A tag on each host, in the view of its level, as the Tag tool's click.
-    Tags {
-        hosts: Vec<(ddc_model::TagHost, i64)>,
-        leader: bool,
-    },
+    Tags { hosts: Vec<(ddc_model::TagHost, i64)>, leader: bool },
     /// Marks in order, as the Number tool's clicks.
     Marks(Vec<(ddc_model::TagHost, String)>),
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
@@ -439,46 +262,21 @@ pub enum ToolAct {
         driven: ddc_model::Driven,
     },
     /// A type's new name; its instances stay on it.
-    RenameType {
-        kind: ddc_model::TypeKind,
-        id: i64,
-        name: String,
-    },
+    RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
     /// Copies of a door or window along its wall, as the Distribute tool lays them
     /// (`modify_tools::distribute::apply`).
-    Distribute {
-        opening: i64,
-        n: usize,
-        mode: ddc_model::DistMode,
-        link: bool,
-    },
+    Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
     /// Heating and cooling loads written to these rooms (all when `None`).
-    RoomLoads {
-        rooms: Option<Vec<i64>>,
-    },
+    RoomLoads { rooms: Option<Vec<i64>> },
     /// A section or elevation under a new name (the browser's Rename on its row).
-    RenameView {
-        id: i64,
-        name: String,
-    },
+    RenameView { id: i64, name: String },
     /// Meshes become native elements as the conversion window does; a mesh whose best fit is
     /// not consistent with its category or sure enough to `min_conf` stays a mesh.
-    ConvertMeshes {
-        meshes: Vec<i64>,
-        min_conf: f64,
-        keep: bool,
-    },
+    ConvertMeshes { meshes: Vec<i64>, min_conf: f64, keep: bool },
     /// The 3D join, unjoin and cut of two elements `(table, id)`; a cut is `first` cutting `second`.
-    JoinGeometry {
-        op: GeomOp,
-        first: (String, i64),
-        second: (String, i64),
-    },
+    JoinGeometry { op: GeomOp, first: (String, i64), second: (String, i64) },
     /// The spikes of a slab, ceiling or shaft outline go (`Model::clean_*_outline`).
-    CleanOutline {
-        table: String,
-        id: i64,
-    },
+    CleanOutline { table: String, id: i64 },
     /// Dimensions, notes, match, paste and cut (`draft_cmds`).
     Draft(super::draft_cmds::DraftAct),
 }
@@ -494,77 +292,33 @@ pub enum GeomOp {
 #[derive(Clone, Debug)]
 pub enum ToolStep {
     /// `rows`: the targets' (table, id), for pins and flips.
-    Act {
-        targets: Vec<Target>,
-        rows: Vec<(&'static str, i64)>,
-        act: ModifyAct,
-    },
-    AddLevel {
-        name: String,
-        elevation: f64,
-    },
+    Act { targets: Vec<Target>, rows: Vec<(&'static str, i64)>, act: ModifyAct },
+    AddLevel { name: String, elevation: f64 },
     Georef(ddc_model::GeoEdit),
     LengthUnit(Option<String>),
     DisplayUnits(String),
     MepFitting(crate::fitting_insert::Fit),
-    EditCircuit {
-        id: i64,
-        spec: ddc_model::CircuitSpec,
-    },
-    ViewVisibility {
-        view: ddc_model::ViewKey,
-        category: &'static str,
-        visible: bool,
-    },
-    ViewCrop {
-        view: ddc_model::ViewKey,
-        crop: Option<Option<[f64; 4]>>,
-        far: Option<f64>,
-    },
+    EditCircuit { id: i64, spec: ddc_model::CircuitSpec },
+    ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
+    ViewCrop { view: ddc_model::ViewKey, crop: Option<Option<[f64; 4]>>, far: Option<f64> },
     View3dSave(Box<ddc_model::View3dSpec>),
     View3dDelete(i64),
-    EditLevel {
-        id: i64,
-        name: String,
-        elevation: f64,
-    },
+    EditLevel { id: i64, name: String, elevation: f64 },
     DeleteLevel(i64),
-    ViewProps {
-        view: ddc_model::ViewKey,
-        patch: crate::view_props::Patch,
-    },
+    ViewProps { view: ddc_model::ViewKey, patch: crate::view_props::Patch },
     Section(ddc_model::SectionSpec),
     /// The rooms, and the kind word each takes as its `RoomKind` property (empty: none).
     AddRooms(Vec<RoomSpec>, String),
     Room(super::room_cmd::RoomBuild),
-    Footings {
-        columns: Vec<i64>,
-        spec: FootingSpec,
-    },
-    Annotate {
-        levels: Vec<i64>,
-        dims: bool,
-        cats: Vec<ddc_model::TagCat>,
-        leader: bool,
-        number: Option<ddc_model::MarkPrefix>,
-    },
-    RevisionCloud {
-        view: ddc_model::AnnoView,
-        ring: Vec<(f64, f64)>,
-        revision: String,
-    },
+    Footings { columns: Vec<i64>, spec: FootingSpec },
+    Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool, number: Option<ddc_model::MarkPrefix> },
+    RevisionCloud { view: ddc_model::AnnoView, ring: Vec<(f64, f64)>, revision: String },
     AddTerrain(TopoSpec),
     /// A generated terrain redrawn in place: the id stays, with its pads and regions.
     SetTerrain(i64, TopoSpec),
-    TopoEdit {
-        topo: i64,
-        step: super::terrain_cmds::TopoStep,
-    },
+    TopoEdit { topo: i64, step: super::terrain_cmds::TopoStep },
     Views(super::views_cmds::ViewsStep),
-    Viewport {
-        id: i64,
-        def: ddc_model::ViewportDef,
-    },
+    Viewport { id: i64, def: ddc_model::ViewportDef },
     Sheets(Box<super::sheet_edit::SheetsStep>),
     Documents(Box<super::doc_tool::DocStep>),
     ViewDims(Box<super::sheet_tools::DimsStep>),
@@ -573,19 +327,9 @@ pub enum ToolStep {
     AddMeasure(MeasureSpec),
     ReplaceText(super::text_cmds::ReplaceStep),
     Scope(super::scope_tools::ScopeEdit),
-    MassForm {
-        mass: i64,
-        edit: FormEdit,
-    },
-    MassMake {
-        mass: i64,
-        args: MassMakeArgs,
-        tag: Option<u32>,
-    },
-    TimelineFamily {
-        mass: i64,
-        name: String,
-    },
+    MassForm { mass: i64, edit: FormEdit },
+    MassMake { mass: i64, args: MassMakeArgs, tag: Option<u32> },
+    TimelineFamily { mass: i64, name: String },
     /// The material row as it will be written, and its texture slot when one is set.
     SetMaterial {
         spec: ddc_model::MaterialSpec,
@@ -595,87 +339,25 @@ pub enum ToolStep {
         piece_m3: Option<f64>,
     },
     /// The price and the piece volume of a material, its look untouched.
-    SetRate {
-        name: String,
-        rate: Option<ddc_model::MaterialRate>,
-        piece_m3: Option<f64>,
-    },
-    ElemCreate {
-        table: &'static str,
-        items: Vec<serde_json::Map<String, serde_json::Value>>,
-    },
-    ElemSet {
-        table: &'static str,
-        id: i64,
-        name: String,
-        value: String,
-        scope: ddc_model::TypeScope,
-    },
-    ElemType {
-        table: &'static str,
-        id: i64,
-        to: Option<i64>,
-        new_name: Option<String>,
-    },
-    FamilySwap {
-        table: &'static str,
-        id: i64,
-        family: String,
-    },
-    NestSwap {
-        table: &'static str,
-        id: i64,
-        nest: String,
-        to: Option<String>,
-    },
+    SetRate { name: String, rate: Option<ddc_model::MaterialRate>, piece_m3: Option<f64> },
+    ElemCreate { table: &'static str, items: Vec<serde_json::Map<String, serde_json::Value>> },
+    ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
+    ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
+    FamilySwap { table: &'static str, id: i64, family: String },
+    NestSwap { table: &'static str, id: i64, nest: String, to: Option<String> },
     /// A family parameter of component `inst`, written as the Properties panel writes it.
-    FamParam {
-        inst: i64,
-        fid: i64,
-        name: String,
-        text: String,
-    },
+    FamParam { inst: i64, fid: i64, name: String, text: String },
     TypeEdit(crate::elem::type_edit::Checked),
-    Mate {
-        a: (i64, String),
-        b: (i64, String),
-    },
+    Mate { a: (i64, String), b: (i64, String) },
     AddSystems(Vec<(String, ddc_model::SystemKind)>),
-    SizeSystem {
-        system: i64,
-        sizes: Vec<ddc_model::MepSize>,
-    },
-    SetValueSource {
-        table: String,
-        id: i64,
-        name: String,
-        src: Option<ddc_model::value_source::Source>,
-    },
-    ParamLock {
-        table: String,
-        id: i64,
-        name: String,
-        on: bool,
-    },
+    SizeSystem { system: i64, sizes: Vec<ddc_model::MepSize> },
+    SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    ParamLock { table: String, id: i64, name: String, on: bool },
     Stamp(ddc_io::sheets::StampEdit),
-    GroupPlace {
-        group: i64,
-        level: i64,
-        x: f64,
-        y: f64,
-        deg: f64,
-    },
-    GroupDelete {
-        group: i64,
-    },
-    BoundaryLinks {
-        host: ddc_model::SketchHost,
-        act: LinkAct,
-    },
-    Tags {
-        hosts: Vec<(ddc_model::TagHost, i64)>,
-        leader: bool,
-    },
+    GroupPlace { group: i64, level: i64, x: f64, y: f64, deg: f64 },
+    GroupDelete { group: i64 },
+    BoundaryLinks { host: ddc_model::SketchHost, act: LinkAct },
+    Tags { hosts: Vec<(ddc_model::TagHost, i64)>, leader: bool },
     Marks(Vec<(ddc_model::TagHost, String)>),
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
@@ -685,38 +367,14 @@ pub enum ToolStep {
         scope: ddc_model::PartScope,
         driven: ddc_model::Driven,
     },
-    RenameType {
-        kind: ddc_model::TypeKind,
-        id: i64,
-        name: String,
-    },
-    Distribute {
-        opening: i64,
-        n: usize,
-        mode: ddc_model::DistMode,
-        link: bool,
-    },
-    RoomLoads {
-        rooms: Option<Vec<i64>>,
-    },
-    RenameView {
-        id: i64,
-        name: String,
-    },
+    RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
+    Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
+    RoomLoads { rooms: Option<Vec<i64>> },
+    RenameView { id: i64, name: String },
     /// Each mesh with the fit it converts by.
-    ConvertMeshes {
-        items: Vec<(i64, ddc_geom::mesh_fit::Fit)>,
-        keep: bool,
-    },
-    JoinGeometry {
-        op: GeomOp,
-        first: (String, i64),
-        second: (String, i64),
-    },
-    CleanOutline {
-        table: String,
-        id: i64,
-    },
+    ConvertMeshes { items: Vec<(i64, ddc_geom::mesh_fit::Fit)>, keep: bool },
+    JoinGeometry { op: GeomOp, first: (String, i64), second: (String, i64) },
+    CleanOutline { table: String, id: i64 },
     Draft(super::draft_cmds::DraftStep),
 }
 
@@ -797,19 +455,14 @@ pub fn cat_of_table(table: &str) -> &str {
 }
 
 fn tables(made: Vec<Target>) -> Made {
-    made.into_iter()
-        .filter_map(key_of)
-        .map(|k| (k.1, k.2))
-        .collect()
+    made.into_iter().filter_map(key_of).map(|k| (k.1, k.2)).collect()
 }
 
 /// The one wall or line element of an offset, split or divide: (table, id).
 fn line(rows: &[(&'static str, i64)]) -> Result<(&'static str, i64), Error> {
     match rows {
         [r] => Ok(*r),
-        _ => Err(Error::Invalid(
-            "needs exactly one wall or line element".into(),
-        )),
+        _ => Err(Error::Invalid("needs exactly one wall or line element".into())),
     }
 }
 
@@ -843,22 +496,12 @@ fn ring_holds(ring: &[P2], p: P2) -> bool {
 /// The hole of a floor of the stair's top level that the stair rises through: (slab, hole index
 /// among the slab's holes).
 pub fn stair_holes(m: &Model, stair: i64) -> Result<Vec<(i64, usize)>, Error> {
-    let Some(mid) = stair_middle(m, stair)? else {
-        return Ok(vec![]);
-    };
-    let top: Option<i64> =
-        m.sql()
-            .query_row("SELECT top_level FROM stair WHERE id=?1", [stair], |r| {
-                r.get(0)
-            })?;
+    let Some(mid) = stair_middle(m, stair)? else { return Ok(vec![]) };
+    let top: Option<i64> = m.sql().query_row("SELECT top_level FROM stair WHERE id=?1", [stair], |r| r.get(0))?;
     let Some(top) = top else { return Ok(vec![]) };
     let slabs: Vec<i64> = {
-        let mut st = m
-            .sql()
-            .prepare("SELECT id FROM slab WHERE level=?1 ORDER BY id")?;
-        let v = st
-            .query_map([top], |r| r.get(0))?
-            .collect::<Result<_, _>>()?;
+        let mut st = m.sql().prepare("SELECT id FROM slab WHERE level=?1 ORDER BY id")?;
+        let v = st.query_map([top], |r| r.get(0))?.collect::<Result<_, _>>()?;
         v
     };
     let mut out = vec![];
@@ -876,27 +519,15 @@ pub fn stair_holes(m: &Model, stair: i64) -> Result<Vec<(i64, usize)>, Error> {
 /// level whose outline holds the stair's middle). The floor hole above moves in `act`.
 pub fn stair_followers(m: &Model, stair: i64) -> Result<Vec<Target>, Error> {
     let mut out: Vec<Target> = {
-        let mut st = m
-            .sql()
-            .prepare("SELECT id FROM railing WHERE stair=?1 ORDER BY id")?;
-        let v: Vec<i64> = st
-            .query_map([stair], |r| r.get(0))?
-            .collect::<Result<_, _>>()?;
+        let mut st = m.sql().prepare("SELECT id FROM railing WHERE stair=?1 ORDER BY id")?;
+        let v: Vec<i64> = st.query_map([stair], |r| r.get(0))?.collect::<Result<_, _>>()?;
         v.into_iter().map(Target::Railing).collect()
     };
-    let Some(mid) = stair_middle(m, stair)? else {
-        return Ok(out);
-    };
-    let level: i64 = m
-        .sql()
-        .query_row("SELECT level FROM stair WHERE id=?1", [stair], |r| r.get(0))?;
+    let Some(mid) = stair_middle(m, stair)? else { return Ok(out) };
+    let level: i64 = m.sql().query_row("SELECT level FROM stair WHERE id=?1", [stair], |r| r.get(0))?;
     let shafts: Vec<i64> = {
-        let mut st = m
-            .sql()
-            .prepare("SELECT id FROM shaft WHERE level=?1 ORDER BY id")?;
-        let v = st
-            .query_map([level], |r| r.get(0))?
-            .collect::<Result<_, _>>()?;
+        let mut st = m.sql().prepare("SELECT id FROM shaft WHERE level=?1 ORDER BY id")?;
+        let v = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
         v
     };
     for s in shafts {
@@ -909,38 +540,24 @@ pub fn stair_followers(m: &Model, stair: i64) -> Result<Vec<Target>, Error> {
 
 /// The floor holes the moved stairs of `ts` rise through follow them by `by`; read before the move.
 fn move_holes(m: &mut Model, holes: &[(i64, usize)], by: P2) -> Result<(), Error> {
-    let mut by_slab: std::collections::BTreeMap<i64, Vec<usize>> =
-        std::collections::BTreeMap::new();
+    let mut by_slab: std::collections::BTreeMap<i64, Vec<usize>> = std::collections::BTreeMap::new();
     for &(s, j) in holes {
         by_slab.entry(s).or_default().push(j);
     }
     for (s, js) in by_slab {
         let rings = m.slab_rings(s)?;
-        let Some((outer, holes)) = rings.split_first() else {
-            continue;
-        };
+        let Some((outer, holes)) = rings.split_first() else { continue };
         let moved: Vec<Vec<P2>> = holes
             .iter()
             .enumerate()
-            .map(|(j, h)| {
-                if js.contains(&j) {
-                    h.iter().map(|p| (p.0 + by.0, p.1 + by.1)).collect()
-                } else {
-                    h.clone()
-                }
-            })
+            .map(|(j, h)| if js.contains(&j) { h.iter().map(|p| (p.0 + by.0, p.1 + by.1)).collect() } else { h.clone() })
             .collect();
         m.set_slab_boundary(s, outer, &moved)?;
     }
     Ok(())
 }
 
-fn act(
-    m: &mut Model,
-    ts: &[Target],
-    rows: &[(&'static str, i64)],
-    a: &ModifyAct,
-) -> Result<Made, Error> {
+fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct) -> Result<Made, Error> {
     Ok(tables(match a {
         ModifyAct::Move { by: (x, y, z) } => {
             if x.abs() > 1e-12 || y.abs() > 1e-12 {
@@ -965,17 +582,11 @@ fn act(
             m.rotate_elements(ts, *center, deg.to_radians(), *copy)?
         }
         ModifyAct::Mirror { a, b, copy } => m.mirror_elements(ts, *a, *b, *copy)?,
-        ModifyAct::Scale {
-            center,
-            factor,
-            copy,
-        } => m.scale_elements(ts, *center, *factor, *copy)?,
+        ModifyAct::Scale { center, factor, copy } => {
+            m.scale_elements(ts, *center, *factor, *copy)?
+        }
         ModifyAct::ArrayLinear { count, step, fit } => {
-            let sp = if *fit {
-                Spacing::Fit(*step)
-            } else {
-                Spacing::Step(*step)
-            };
+            let sp = if *fit { Spacing::Fit(*step) } else { Spacing::Step(*step) };
             m.array_linear(ts, *count, sp)?
         }
         ModifyAct::ArrayRadial { count, center, deg } => {
@@ -1035,9 +646,7 @@ fn act(
         }
         ModifyAct::Align { at } => {
             let (a, b) = two_lines(ts, at)?;
-            let to = m
-                .line_axis(b.of)
-                .ok_or(Error::Modify(ModifyError::NotFound(b.of)))?;
+            let to = m.line_axis(b.of).ok_or(Error::Modify(ModifyError::NotFound(b.of)))?;
             if to.bulge != 0.0 {
                 return Err(Error::Modify(ModifyError::Line("curved", String::new())));
             }
@@ -1080,14 +689,10 @@ fn act(
             for (t, id) in rows {
                 let at: i64 = m
                     .sql()
-                    .query_row(&format!("SELECT level FROM {t} WHERE id=?1"), [id], |r| {
-                        r.get(0)
-                    })
+                    .query_row(&format!("SELECT level FROM {t} WHERE id=?1"), [id], |r| r.get(0))
                     .map_err(|_| Error::Invalid(format!("{t} {id} has no level to repeat")))?;
                 if *base.get_or_insert(at) != at {
-                    return Err(Error::Invalid(
-                        "the target lies on several levels; give one storey".into(),
-                    ));
+                    return Err(Error::Invalid("the target lies on several levels; give one storey".into()));
                 }
             }
             let base = base.ok_or_else(|| Error::Invalid("nothing to repeat".into()))?;
@@ -1130,15 +735,12 @@ fn act(
             vec![]
         }
         ModifyAct::GroupMembers { inst, add } => {
-            let (adds, removes): (&[(&str, i64)], &[(&str, i64)]) =
-                if *add { (rows, &[]) } else { (&[], rows) };
+            let (adds, removes): (&[(&str, i64)], &[(&str, i64)]) = if *add { (rows, &[]) } else { (&[], rows) };
             m.group_finish_edit(*inst, adds, removes)?;
             vec![]
         }
         ModifyAct::MakeFamily { name } => {
-            let name = name
-                .clone()
-                .unwrap_or_else(|| crate::family_make::name_for(m, rows));
+            let name = name.clone().unwrap_or_else(|| crate::family_make::name_for(m, rows));
             let cat = crate::family_make::category_of(m, rows);
             vec![Target::Component(m.family_capture(&name, cat, rows)?.1)]
         }
@@ -1165,19 +767,11 @@ fn set_far(m: &mut Model, view: ddc_model::ViewKey, far: Option<f64>) -> Result<
 /// Runs the step's model call; the rows it created.
 pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
     match s {
-        ToolStep::Act {
-            targets,
-            rows,
-            act: a,
-        } => act(m, targets, rows, a),
+        ToolStep::Act { targets, rows, act: a } => act(m, targets, rows, a),
         ToolStep::AddLevel { name, elevation } => {
             Ok(vec![("level", m.add_level(name, *elevation)?)])
         }
-        ToolStep::EditLevel {
-            id,
-            name,
-            elevation,
-        } => {
+        ToolStep::EditLevel { id, name, elevation } => {
             m.update_level(*id, name, *elevation)?;
             Ok(vec![])
         }
@@ -1221,19 +815,12 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                     offset0: None,
                 })
                 .collect();
-            let walls = if specs.is_empty() {
-                vec![]
-            } else {
-                m.add_walls(&specs)?
-            };
+            let walls = if specs.is_empty() { vec![] } else { m.add_walls(&specs)? };
             let mut made: Made = walls.iter().map(|id| ("wall", *id)).collect();
             let slab_type = match b.slab_type {
                 Some(t) => t,
                 None => {
-                    let layer = ddc_model::LayerSpec {
-                        material: "Concrete".to_string(),
-                        thickness: 0.2,
-                    };
+                    let layer = ddc_model::LayerSpec { material: "Concrete".to_string(), thickness: 0.2 };
                     let t = m.add_slab_type(super::room_cmd::FLOOR_TYPE, &[layer])?;
                     made.push(("slab_type", t));
                     t
@@ -1247,10 +834,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                 holes: vec![],
             };
             made.push(("slab", m.add_slab(&slab)?));
-            made.extend(run(
-                m,
-                &ToolStep::AddRooms(vec![b.room.clone()], b.kind.clone()),
-            )?);
+            made.extend(run(m, &ToolStep::AddRooms(vec![b.room.clone()], b.kind.clone()))?);
             for (host, spec) in &b.openings {
                 let wall = match host {
                     Host::New(i) => walls[*i],
@@ -1265,22 +849,13 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             .into_iter()
             .map(|id| ("iso_footing", id))
             .collect()),
-        ToolStep::Annotate {
-            levels,
-            dims,
-            cats,
-            leader,
-            number,
-        } => {
+        ToolStep::Annotate { levels, dims, cats, leader, number } => {
             let mut made = vec![];
             if let Some(prefix) = number {
                 if cats.contains(&ddc_model::TagCat::Room) {
                     m.number_rooms(levels)?;
                 }
-                if cats
-                    .iter()
-                    .any(|c| matches!(c, ddc_model::TagCat::Door | ddc_model::TagCat::Window))
-                {
+                if cats.iter().any(|c| matches!(c, ddc_model::TagCat::Door | ddc_model::TagCat::Window)) {
                     m.mark_by_type(levels, prefix)?;
                 }
             }
@@ -1290,23 +865,14 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                     made.extend(m.auto_dimension(lv)?.into_iter().map(|id| ("dim", id)));
                 }
                 if !cats.is_empty() {
-                    made.extend(
-                        m.tag_all(lv, cats, *leader)?
-                            .into_iter()
-                            .map(|id| ("dim", id)),
-                    );
+                    made.extend(m.tag_all(lv, cats, *leader)?.into_iter().map(|id| ("dim", id)));
                 }
             }
             Ok(made)
         }
-        ToolStep::RevisionCloud {
-            view,
-            ring,
-            revision,
-        } => Ok(vec![(
-            "anno",
-            m.add_revision_cloud(*view, ring, revision, None)?,
-        )]),
+        ToolStep::RevisionCloud { view, ring, revision } => {
+            Ok(vec![("anno", m.add_revision_cloud(*view, ring, revision, None)?)])
+        }
         ToolStep::AddTerrain(spec) => Ok(vec![("toposolid", m.add_toposolid(spec)?)]),
         ToolStep::SetTerrain(id, spec) => {
             m.update_toposolid(*id, spec)?;
@@ -1326,11 +892,9 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         ToolStep::Documents(step) => step.run(m),
         ToolStep::ViewDims(step) => step.run(m),
         ToolStep::Build(b) => super::build_tools::run(m, b),
-        ToolStep::AddMeasure(spec) => Ok(m
-            .add_measures(std::slice::from_ref(spec))?
-            .into_iter()
-            .map(|id| ("measure", id))
-            .collect()),
+        ToolStep::AddMeasure(spec) => {
+            Ok(m.add_measures(std::slice::from_ref(spec))?.into_iter().map(|id| ("measure", id)).collect())
+        }
         ToolStep::ReplaceText(step) => step.run(m),
         ToolStep::Scope(edit) => {
             edit.run(m)?;
@@ -1352,18 +916,14 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.set_display_units(u)?;
             Ok(vec![])
         }
-        ToolStep::MepFitting(f) => Ok(crate::fitting_insert::insert(m, f)?
-            .map(|r| vec![("mep_run", r)])
-            .unwrap_or_default()),
+        ToolStep::MepFitting(f) => {
+            Ok(crate::fitting_insert::insert(m, f)?.map(|r| vec![("mep_run", r)]).unwrap_or_default())
+        }
         ToolStep::EditCircuit { id, spec } => {
             m.update_circuit(*id, spec)?;
             Ok(vec![])
         }
-        ToolStep::ViewVisibility {
-            view,
-            category,
-            visible,
-        } => {
+        ToolStep::ViewVisibility { view, category, visible } => {
             m.set_view_category_visible(*view, category, *visible)?;
             Ok(vec![])
         }
@@ -1388,25 +948,13 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.delete_view3d(*id)?;
             Ok(vec![])
         }
-        ToolStep::SetValueSource {
-            table,
-            id,
-            name,
-            src,
-        } => {
+        ToolStep::SetValueSource { table, id, name, src } => {
             m.set_value_source(table, *id, name, src.as_ref())?;
             Ok(vec![])
         }
-        ToolStep::GroupPlace {
-            group,
-            level,
-            x,
-            y,
-            deg,
-        } => Ok(vec![(
-            "group_inst",
-            m.group_place_turned(*group, *level, *x, *y, deg.to_radians(), false)?,
-        )]),
+        ToolStep::GroupPlace { group, level, x, y, deg } => {
+            Ok(vec![("group_inst", m.group_place_turned(*group, *level, *x, *y, deg.to_radians(), false)?)])
+        }
         ToolStep::GroupDelete { group } => {
             m.group_delete(*group)?;
             Ok(vec![])
@@ -1427,9 +975,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         ToolStep::BoundaryLinks { host, act } => {
             match act {
                 LinkAct::Link(links) => {
-                    let sk = m
-                        .sketch_of(*host)?
-                        .ok_or_else(|| Error::Invalid("the outline has no sketch".into()))?;
+                    let sk = m.sketch_of(*host)?.ok_or_else(|| Error::Invalid("the outline has no sketch".into()))?;
                     m.finish_linked_sketch(*host, &sk, links)?;
                 }
                 LinkAct::Unlink(edges) => {
@@ -1441,12 +987,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             }
             Ok(vec![])
         }
-        ToolStep::ParamLock {
-            table,
-            id,
-            name,
-            on,
-        } => {
+        ToolStep::ParamLock { table, id, name, on } => {
             let it = [(table.as_str(), *id, name.as_str())];
             if *on {
                 m.set_param_lock(&it)?;
@@ -1486,51 +1027,30 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             let r = m.convert_meshes(items, *keep)?;
             Ok(r.done.iter().map(|c| (c.table, c.id)).collect())
         }
-        ToolStep::Distribute {
-            opening,
-            n,
-            mode,
-            link,
-        } => {
+        ToolStep::Distribute { opening, n, mode, link } => {
             let ids = |m: &Model| -> Result<Vec<i64>, Error> {
                 let mut st = m.sql().prepare("SELECT id FROM opening")?;
-                let v = st
-                    .query_map([], |r| r.get(0))?
-                    .collect::<Result<Vec<i64>, _>>()?;
+                let v = st.query_map([], |r| r.get(0))?.collect::<Result<Vec<i64>, _>>()?;
                 Ok(v)
             };
             let before = ids(m)?;
             crate::modify_tools::distribute::apply(m, *opening, *n, *mode, *link)?;
-            Ok(ids(m)?
-                .into_iter()
-                .filter(|id| !before.contains(id))
-                .map(|id| ("opening", id))
-                .collect())
+            Ok(ids(m)?.into_iter().filter(|id| !before.contains(id)).map(|id| ("opening", id)).collect())
         }
         ToolStep::RoomLoads { rooms } => {
             crate::room_loads::write(m, rooms.as_deref())?;
             Ok(vec![])
         }
         ToolStep::Draft(d) => super::draft_cmds::run(m, d),
-        ToolStep::MassMake { mass, args, tag } => {
-            Ok(super::form_cmds::make_step(m, *mass, args, *tag)?)
-        }
+        ToolStep::MassMake { mass, args, tag } => Ok(super::form_cmds::make_step(m, *mass, args, *tag)?),
         ToolStep::Stamp(e) => {
-            ddc_io::sheets::apply_stamp_edit(m, e)
-                .map_err(ddc_io::sheets::StampFail::into_model)?;
+            ddc_io::sheets::apply_stamp_edit(m, e).map_err(ddc_io::sheets::StampFail::into_model)?;
             Ok(vec![])
         }
-        ToolStep::TimelineFamily { mass, name } => Ok(vec![(
-            "comp_family",
-            crate::elem::history::to_family(m, *mass, name)?.0,
-        )]),
-        ToolStep::SetMaterial {
-            spec,
-            texture,
-            surface,
-            rate,
-            piece_m3,
-        } => {
+        ToolStep::TimelineFamily { mass, name } => {
+            Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
+        }
+        ToolStep::SetMaterial { spec, texture, surface, rate, piece_m3 } => {
             m.set_material(&spec.name, spec)?;
             if !surface.is_default() {
                 m.set_material_surface(&spec.name, surface)?;
@@ -1541,40 +1061,20 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             write_price(m, &spec.name, rate.as_ref(), *piece_m3)?;
             Ok(vec![])
         }
-        ToolStep::SetRate {
-            name,
-            rate,
-            piece_m3,
-        } => {
+        ToolStep::SetRate { name, rate, piece_m3 } => {
             write_price(m, name, rate.as_ref(), *piece_m3)?;
             Ok(vec![])
         }
         ToolStep::ElemCreate { table, items } => super::elem_create::run(m, *table, items),
-        ToolStep::ElemSet {
-            table,
-            id,
-            name,
-            value,
-            scope,
-        } => {
+        ToolStep::ElemSet { table, id, name, value, scope } => {
             crate::elem::api::set(m, table, *id, name, value, scope)?;
             Ok(vec![])
         }
-        ToolStep::FamParam {
-            inst,
-            fid,
-            name,
-            text,
-        } => {
+        ToolStep::FamParam { inst, fid, name, text } => {
             crate::fam_params_ui::commit_param(m, *inst, *fid, name, text)?;
             Ok(vec![])
         }
-        ToolStep::ElemType {
-            table,
-            id,
-            to,
-            new_name,
-        } => {
+        ToolStep::ElemType { table, id, to, new_name } => {
             match (to, new_name) {
                 (_, Some(n)) => {
                     m.duplicate_type_and_reassign(table, *id, n)?;
@@ -1596,12 +1096,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                 _ => Ok(vec![]),
             }
         }
-        ToolStep::NestSwap {
-            table,
-            id,
-            nest,
-            to,
-        } => {
+        ToolStep::NestSwap { table, id, nest, to } => {
             let comp = crate::editor::family_swap::comp_of(m, table, *id)
                 .ok_or_else(|| Error::Invalid(format!("{table}:{id} has no nested parts")))?;
             m.swap_nested(comp, nest, to.as_deref())?;
@@ -1610,15 +1105,12 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         ToolStep::TypeEdit(checked) => {
             let d = crate::elem::type_edit::apply(m, checked)?;
             Ok(match d.target {
-                crate::elem::type_edit::Target::Type(t) if d.created => {
-                    vec![(t.kind.table(), t.id)]
-                }
+                crate::elem::type_edit::Target::Type(t) if d.created => vec![(t.kind.table(), t.id)],
                 _ => vec![],
             })
         }
         ToolStep::AddSystems(list) => {
-            let ids: Result<Vec<i64>, Error> =
-                list.iter().map(|(n, k)| m.add_mep_system(n, *k)).collect();
+            let ids: Result<Vec<i64>, Error> = list.iter().map(|(n, k)| m.add_mep_system(n, *k)).collect();
             Ok(ids?.into_iter().map(|id| ("mep_system", id)).collect())
         }
         ToolStep::SizeSystem { system, sizes } => {
@@ -1629,13 +1121,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.mate_connectors((a.0, &a.1), (b.0, &b.1))?;
             Ok(vec![])
         }
-        ToolStep::FamilyPart {
-            inst,
-            dim,
-            value,
-            scope,
-            driven,
-        } => {
+        ToolStep::FamilyPart { inst, dim, value, scope, driven } => {
             m.family_part_set(*inst, dim, *value, scope, *driven)?;
             Ok(vec![])
         }
@@ -1649,25 +1135,23 @@ fn value_row<'a>(m: &Model, table: &'a str, id: i64) -> Result<&'a str, PlanErro
         "door" | "window" => "opening",
         t => t,
     };
-    let known: bool = m.sql().query_row(
-        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
-        [table],
-        |r| r.get::<_, i64>(0),
-    )? > 0;
+    let known: bool = m
+        .sql()
+        .query_row(
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
+            [table],
+            |r| r.get::<_, i64>(0),
+        )?
+        > 0;
     let exists = known
         && m.sql()
-            .query_row(
-                &format!("SELECT count(*) FROM \"{table}\" WHERE id=?1"),
-                [id],
-                |r| r.get::<_, i64>(0),
-            )
+            .query_row(&format!("SELECT count(*) FROM \"{table}\" WHERE id=?1"), [id], |r| {
+                r.get::<_, i64>(0)
+            })
             .unwrap_or(0)
             > 0;
     if !exists {
-        return Err(wire(
-            ErrorCode::NotFound,
-            format!("no element {table}:{id}"),
-        ));
+        return Err(wire(ErrorCode::NotFound, format!("no element {table}:{id}")));
     }
     Ok(table)
 }
@@ -1692,10 +1176,7 @@ fn source_step(
         }
     }
     if m.value_source(table, id, name)?.as_ref() == src {
-        return Err(wire(
-            ErrorCode::NoEffect,
-            format!("{table}:{id} {name} already has that source"),
-        ));
+        return Err(wire(ErrorCode::NoEffect, format!("{table}:{id} {name} already has that source")));
     }
     Ok(ToolStep::SetValueSource {
         table: table.to_string(),
@@ -1711,18 +1192,10 @@ fn lock_step(m: &Model, table: &str, id: i64, name: &str, on: bool) -> Result<To
     let name = name.trim();
     if m.param_locked(table, id, name)? == on {
         let state = if on { "locked" } else { "unlocked" };
-        let e = CmdError::wire(
-            ErrorCode::NoEffect,
-            format!("{table}:{id} {name} is already {state}"),
-        );
+        let e = CmdError::wire(ErrorCode::NoEffect, format!("{table}:{id} {name} is already {state}"));
         return Err(PlanError(e));
     }
-    Ok(ToolStep::ParamLock {
-        table: table.to_string(),
-        id,
-        name: name.to_string(),
-        on,
-    })
+    Ok(ToolStep::ParamLock { table: table.to_string(), id, name: name.to_string(), on })
 }
 
 fn write_price(
@@ -1753,11 +1226,7 @@ fn price_step(
         let why = format!("nothing to change: material {name} already has this price");
         return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
     }
-    Ok(ToolStep::SetRate {
-        name: name.to_string(),
-        rate: rate.cloned(),
-        piece_m3,
-    })
+    Ok(ToolStep::SetRate { name: name.to_string(), rate: rate.cloned(), piece_m3 })
 }
 
 /// The material row a `SetMaterial` act writes: the current row (or a new one with class
@@ -1781,10 +1250,7 @@ fn material_step(
     let class = match look {
         Some(k) => Some(look_by_key(k).ok_or_else(|| {
             let keys: Vec<&str> = LOOKS.iter().map(|l| l.key).collect();
-            PlanError(format!(
-                "look `{k}` is not in the library: {}",
-                keys.join(", ")
-            ))
+            PlanError(format!("look `{k}` is not in the library: {}", keys.join(", ")))
         })?),
         None if named => look_of(name),
         None => None,
@@ -1800,24 +1266,17 @@ fn material_step(
     let texture = match texture {
         Some((key, scale)) => {
             if !ddc_model::BUILTIN_TEXTURES.contains(&key.as_str()) {
-                let why = format!(
-                    "texture `{key}` is not built in: {}",
-                    ddc_model::BUILTIN_TEXTURES.join(", ")
-                );
+                let why = format!("texture `{key}` is not built in: {}", ddc_model::BUILTIN_TEXTURES.join(", "));
                 return Err(PlanError(why));
             }
-            let tile = scale.unwrap_or_else(|| {
-                class
-                    .or_else(|| look_of(name))
-                    .map_or(1.0, |l| l.tile_m as f64)
-            });
+            let tile = scale.unwrap_or_else(|| class.or_else(|| look_of(name)).map_or(1.0, |l| l.tile_m as f64));
             Some(ddc_model::MaterialTexture::builtin(key, tile))
         }
         // a look without a texture of its own takes the class texture, once
         None => match class {
-            Some(l) if !m.material_textures()?.iter().any(|t| t.material == name) => Some(
-                ddc_model::MaterialTexture::builtin(l.texture, l.tile_m as f64),
-            ),
+            Some(l) if !m.material_textures()?.iter().any(|t| t.material == name) => {
+                Some(ddc_model::MaterialTexture::builtin(l.texture, l.tile_m as f64))
+            }
             _ => None,
         },
     };
@@ -1832,44 +1291,21 @@ fn material_step(
     merged.check().map_err(|e| PlanError(e.to_string()))?;
     let priced = rate.is_some_and(|r| m.material_rate(name).ok().flatten().as_ref() != Some(r))
         || piece_m3.is_some_and(|p| m.material_piece(name).ok().flatten() != Some(p));
-    let unchanged =
-        cur.id != 0 && spec == cur.spec && texture.is_none() && merged == held && !priced;
+    let unchanged = cur.id != 0 && spec == cur.spec && texture.is_none() && merged == held && !priced;
     if unchanged {
         let why = format!("nothing to change: material {name} already looks so");
         return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
     }
-    if class.is_none()
-        && spec.color.is_none()
-        && texture.is_none()
-        && surface.is_default()
-        && look_of(name).is_none()
-    {
+    if class.is_none() && spec.color.is_none() && texture.is_none() && surface.is_default() && look_of(name).is_none() {
         let why = format!("material {name} names no library look: give look, color or texture");
         return Err(PlanError(why));
     }
-    Ok(ToolStep::SetMaterial {
-        spec,
-        texture,
-        surface: merged,
-        rate: rate.cloned(),
-        piece_m3,
-    })
+    Ok(ToolStep::SetMaterial { spec, texture, surface: merged, rate: rate.cloned(), piece_m3 })
 }
 
 fn step(cx: &mut CompileCx<'_>, s: ToolStep, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
-    push(
-        cx,
-        out,
-        ModelStep::Tool {
-            step: s,
-            expect: vec![],
-        },
-    )?;
-    for k in out
-        .last()
-        .map(super::exec::created_keys)
-        .unwrap_or_default()
-    {
+    push(cx, out, ModelStep::Tool { step: s, expect: vec![] })?;
+    for k in out.last().map(super::exec::created_keys).unwrap_or_default() {
         cx.declared.insert(k);
     }
     Ok(())
@@ -1899,13 +1335,7 @@ pub fn compile(
     let keys = resolve_change(cx, target)?;
     let mut targets = Vec::with_capacity(keys.len());
     let mut rows = vec![];
-    let make = matches!(
-        a,
-        ModifyAct::MakeFamily { .. }
-            | ModifyAct::Group { .. }
-            | ModifyAct::Ungroup
-            | ModifyAct::GroupMembers { .. }
-    );
+    let make = matches!(a, ModifyAct::MakeFamily { .. } | ModifyAct::Group { .. } | ModifyAct::Ungroup | ModifyAct::GroupMembers { .. });
     let pin = matches!(a, ModifyAct::Pin(_));
     let demolish = matches!(a, ModifyAct::Demolish { .. });
     let two = matches!(
@@ -1929,11 +1359,7 @@ pub fn compile(
         }
         let flip_ok = !matches!(a, ModifyAct::Flip { .. }) || flippable(&cx.ed.model, k)?;
         let t = target_of(k).filter(|_| flip_ok).ok_or_else(|| {
-            PlanError(format!(
-                "{} cannot be changed by {}",
-                k.text(),
-                a.ui_command()
-            ))
+            PlanError(format!("{} cannot be changed by {}", k.text(), a.ui_command()))
         })?;
         targets.push(t);
         rows.push((k.table(), k.id));
@@ -1943,24 +1369,11 @@ pub fn compile(
         }
     }
     if let (true, Some(k)) = (rows.is_empty(), left_out.first()) {
-        return Err(PlanError(format!(
-            "{} cannot be changed by {}",
-            k.text(),
-            a.ui_command()
-        )));
+        return Err(PlanError(format!("{} cannot be changed by {}", k.text(), a.ui_command())));
     }
     // a moved stair takes its railings, its shaft and the floor hole above along
     if matches!(a, ModifyAct::Move { by } if by.0.hypot(by.1) > 1e-12) {
-        let stairs: Vec<i64> = targets
-            .iter()
-            .filter_map(|t| {
-                if let Target::Stair(s) = t {
-                    Some(*s)
-                } else {
-                    None
-                }
-            })
-            .collect();
+        let stairs: Vec<i64> = targets.iter().filter_map(|t| if let Target::Stair(s) = t { Some(*s) } else { None }).collect();
         for s in stairs {
             for f in stair_followers(&cx.ed.model, s)? {
                 if !targets.contains(&f) {
@@ -1978,11 +1391,7 @@ pub fn compile(
     }
     for k in &left_out {
         let why = format!("it follows its host: {} is not for it", a.ui_command());
-        cx.skips.push(super::rel_value::Skip {
-            cat: k.cat.to_string(),
-            id: k.id,
-            why,
-        });
+        cx.skips.push(super::rel_value::Skip { cat: k.cat.to_string(), id: k.id, why });
     }
     let fits = |t: &str| t == "wall" || ddc_model::LINE_KINDS.contains(&t);
     if one_line && !matches!(rows.as_slice(), [(t, _)] if fits(t)) {
@@ -1994,10 +1403,7 @@ pub fn compile(
         )));
     }
     if matches!(a, ModifyAct::SplitSlab { .. }) && !matches!(rows.as_slice(), [("slab", _)]) {
-        return Err(PlanError(format!(
-            "args.target: a cut line (at, to) splits exactly one floor, got {} element(s)",
-            rows.len()
-        )));
+        return Err(PlanError(format!("args.target: a cut line (at, to) splits exactly one floor, got {} element(s)", rows.len())));
     }
     if two && !(rows.len() == 2 && rows.iter().all(|r| fits(r.0))) {
         return Err(PlanError(format!(
@@ -2022,69 +1428,39 @@ pub fn compile(
             }
         }
         if keep.is_empty() {
-            let what = if *on {
-                "pinned or cannot be pinned"
-            } else {
-                "unpinned"
-            };
+            let what = if *on { "pinned or cannot be pinned" } else { "unpinned" };
             let why = format!("nothing to change: every element is {what} already");
             return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
         }
         rows = keep;
     }
-    if matches!(a, ModifyAct::Ungroup)
-        && !rows
-            .iter()
-            .any(|(t, id)| cx.ed.model.group_of(t, *id).ok().flatten().is_some())
-    {
+    if matches!(a, ModifyAct::Ungroup) && !rows.iter().any(|(t, id)| cx.ed.model.group_of(t, *id).ok().flatten().is_some()) {
         let why = "nothing to change: no element of the target belongs to a group".to_string();
         return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
     }
     let a = match a {
-        ModifyAct::Group { name: None } => ModifyAct::Group {
-            name: Some(free_group_name(&cx.ed.model)),
-        },
-        ModifyAct::MakeFamily { name: None } => ModifyAct::MakeFamily {
-            name: Some(crate::family_make::name_for(&cx.ed.model, &rows)),
-        },
+        ModifyAct::Group { name: None } => ModifyAct::Group { name: Some(free_group_name(&cx.ed.model)) },
+        ModifyAct::MakeFamily { name: None } => {
+            ModifyAct::MakeFamily { name: Some(crate::family_make::name_for(&cx.ed.model, &rows)) }
+        }
         other => other.clone(),
     };
-    step(
-        cx,
-        ToolStep::Act {
-            targets,
-            rows,
-            act: a,
-        },
-        out,
-    )
+    step(cx, ToolStep::Act { targets, rows, act: a }, out)
 }
 
 /// A link change the outline can take; one that changes nothing is no_effect, named.
-fn links_step(
-    cx: &mut CompileCx<'_>,
-    host: ddc_model::SketchHost,
-    act: &LinkAct,
-) -> Result<ToolStep, PlanError> {
+fn links_step(cx: &mut CompileCx<'_>, host: ddc_model::SketchHost, act: &LinkAct) -> Result<ToolStep, PlanError> {
     let m = &cx.ed.model;
     let none = |why: String| PlanError(CmdError::wire(ErrorCode::NoEffect, why));
     let now = m.boundary_links(host)?;
     match act {
         LinkAct::Link(l) if l.is_empty() => {
-            return Err(none(
-                "nothing to change: no straight edge is parallel to these walls".into(),
-            ))
+            return Err(none("nothing to change: no straight edge is parallel to these walls".into()))
         }
         LinkAct::Unlink(e) if !now.iter().any(|x| e.is_empty() || e.contains(&x.link.edge)) => {
-            return Err(none(
-                "nothing to change: no such edge follows a wall".into(),
-            ))
+            return Err(none("nothing to change: no such edge follows a wall".into()))
         }
-        LinkAct::AcceptLost
-            if !now
-                .iter()
-                .any(|x| x.state == ddc_model::LinkState::SourceLost) =>
-        {
+        LinkAct::AcceptLost if !now.iter().any(|x| x.state == ddc_model::LinkState::SourceLost) => {
             return Err(none("nothing to change: no edge has lost its wall".into()))
         }
         _ => {}
@@ -2099,20 +1475,14 @@ fn links_step(
         H::HostOpening(i) => ("host_opening", i),
     };
     cx.declared.insert((kind.to_string(), id));
-    Ok(ToolStep::BoundaryLinks {
-        host,
-        act: act.clone(),
-    })
+    Ok(ToolStep::BoundaryLinks { host, act: act.clone() })
 }
 
 /// "Group N" free in the model, as the Group command names a new group.
 fn free_group_name(m: &Model) -> String {
     let have = m.groups().unwrap_or_default();
     let base = crate::tr("clip.group_default", &[]);
-    (have.len() + 1..)
-        .map(|n| format!("{base} {n}"))
-        .find(|n| !have.iter().any(|g| &g.name == n))
-        .unwrap_or(base)
+    (have.len() + 1..).map(|n| format!("{base} {n}")).find(|n| !have.iter().any(|g| &g.name == n)).unwrap_or(base)
 }
 
 /// Walls per base level that has any: (level id, level name, walls), lowest level first.
@@ -2121,17 +1491,13 @@ fn walls_per_level(m: &Model) -> Result<Vec<(i64, String, usize)>, Error> {
         "SELECT l.id, l.name, count(*) FROM wall w JOIN level l ON l.id=w.level \
          GROUP BY l.id ORDER BY l.elevation, l.id",
     )?;
-    let rows = st.query_map([], |r| {
-        Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? as usize))
-    })?;
+    let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, i64>(2)? as usize)))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
 /// (id, name, elevation) of every level, lowest first.
 pub fn levels(m: &Model) -> Result<Vec<(i64, String, f64)>, Error> {
-    let mut st = m
-        .sql()
-        .prepare("SELECT id, name, elevation FROM level ORDER BY elevation, id")?;
+    let mut st = m.sql().prepare("SELECT id, name, elevation FROM level ORDER BY elevation, id")?;
     let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
@@ -2145,27 +1511,17 @@ pub fn compile_tool(
     let all = levels(&cx.ed.model)?;
     let level = |id: i64| {
         all.iter().find(|l| l.0 == id).cloned().ok_or_else(|| {
-            PlanError(CmdError::wire(
-                ErrorCode::NotFound,
-                format!("no level {id}"),
-            ))
+            PlanError(CmdError::wire(ErrorCode::NotFound, format!("no level {id}")))
         })
     };
     let s = match a {
         ToolAct::AuthorScene(s) => return compile_scene(cx, s, out),
-        ToolAct::AddLevel { name, elevation } => ToolStep::AddLevel {
-            name: name.trim().to_string(),
-            elevation: *elevation,
-        },
-        ToolAct::EditLevel {
-            id,
-            name,
-            elevation,
-        } => {
+        ToolAct::AddLevel { name, elevation } => {
+            ToolStep::AddLevel { name: name.trim().to_string(), elevation: *elevation }
+        }
+        ToolAct::EditLevel { id, name, elevation } => {
             let (_, now_name, now_z) = level(*id)?;
-            let name = name
-                .as_deref()
-                .map_or(now_name.clone(), |n| n.trim().to_string());
+            let name = name.as_deref().map_or(now_name.clone(), |n| n.trim().to_string());
             let elevation = elevation.unwrap_or(now_z);
             if name == now_name && (elevation - now_z).abs() < 1e-9 {
                 let why =
@@ -2173,23 +1529,10 @@ pub fn compile_tool(
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
             cx.declared.insert(("level".to_string(), *id));
-            ToolStep::EditLevel {
-                id: *id,
-                name,
-                elevation,
-            }
+            ToolStep::EditLevel { id: *id, name, elevation }
         }
-        ToolAct::SetViewProps { view, patch } => ToolStep::ViewProps {
-            view: *view,
-            patch: patch.clone(),
-        },
-        ToolAct::CreateSection {
-            a,
-            b,
-            flip,
-            depth,
-            steps,
-        } => {
+        ToolAct::SetViewProps { view, patch } => ToolStep::ViewProps { view: *view, patch: patch.clone() },
+        ToolAct::CreateSection { a, b, flip, depth, steps } => {
             let name = cx.ed.next_section_name();
             let v = |p: &P2| ddc_geom::v2(p.0, p.1);
             let mut s = crate::editor::sec::section_two_points(&name, v(a), v(b), false)
@@ -2209,12 +1552,7 @@ pub fn compile_tool(
             cx.declared.insert(("level".to_string(), *id));
             ToolStep::DeleteLevel(*id)
         }
-        ToolAct::PlaceRooms {
-            level: lv,
-            height,
-            name,
-            kind,
-        } => {
+        ToolAct::PlaceRooms { level: lv, height, name, kind } => {
             level(*lv)?;
             let base = crate::tr("tool.room.name", &[]);
             let m = &cx.ed.model;
@@ -2231,11 +1569,8 @@ pub fn compile_tool(
                     regions.saturating_sub(rep.occupied),
                     rep.open
                 );
-                let elsewhere: Vec<String> = walls
-                    .iter()
-                    .filter(|w| w.0 != *lv)
-                    .map(|w| format!("{} on {}", w.2, w.1))
-                    .collect();
+                let elsewhere: Vec<String> =
+                    walls.iter().filter(|w| w.0 != *lv).map(|w| format!("{} on {}", w.2, w.1)).collect();
                 if here == 0 && !elsewhere.is_empty() {
                     why.push_str(&format!(
                         "; rooms follow only walls whose base is this level (walls: {})",
@@ -2251,18 +1586,14 @@ pub fn compile_tool(
             let m = &cx.ed.model;
             let first = |table: &str| -> Result<i64, PlanError> {
                 m.sql()
-                    .query_row(&format!("SELECT min(id) FROM {table}"), [], |r| {
-                        r.get::<_, Option<i64>>(0)
-                    })
+                    .query_row(&format!("SELECT min(id) FROM {table}"), [], |r| r.get::<_, Option<i64>>(0))
                     .map_err(|e| PlanError(e.to_string()))?
                     .ok_or_else(|| PlanError(format!("no {table} in the model: create one first")))
             };
             let wt = first("wall_type")?;
             let st = m
                 .sql()
-                .query_row("SELECT min(id) FROM slab_type", [], |r| {
-                    r.get::<_, Option<i64>>(0)
-                })
+                .query_row("SELECT min(id) FROM slab_type", [], |r| r.get::<_, Option<i64>>(0))
                 .map_err(|e| PlanError(e.to_string()))?;
             let base = crate::tr("tool.room.name", &[]);
             let build = super::room_cmd::resolve(m, args, wt, st, &base).map_err(PlanError)?;
@@ -2280,20 +1611,12 @@ pub fn compile_tool(
             }
             ToolStep::Footings { columns, spec }
         }
-        ToolAct::Annotate {
-            levels: lvs,
-            dims,
-            cats,
-            leader,
-            number,
-        } => {
+        ToolAct::Annotate { levels: lvs, dims, cats, leader, number } => {
             for lv in lvs {
                 level(*lv)?;
             }
-            let untagged: usize = lvs
-                .iter()
-                .map(|lv| cx.ed.model.untagged(*lv, cats).map_or(0, |v| v.len()))
-                .sum();
+            let untagged: usize =
+                lvs.iter().map(|lv| cx.ed.model.untagged(*lv, cats).map_or(0, |v| v.len())).sum();
             let blank = number.is_some() && cx.ed.model.unmarked_openings(lvs)? > 0;
             if !*dims && untagged == 0 && !blank {
                 let why = "nothing to add: every element of those kinds has its tag already";
@@ -2307,15 +1630,9 @@ pub fn compile_tool(
                 number: number.clone(),
             }
         }
-        ToolAct::RevisionCloud {
-            view,
-            ring,
-            revision,
-        } => ToolStep::RevisionCloud {
-            view: *view,
-            ring: ring.clone(),
-            revision: revision.clone(),
-        },
+        ToolAct::RevisionCloud { view, ring, revision } => {
+            ToolStep::RevisionCloud { view: *view, ring: ring.clone(), revision: revision.clone() }
+        }
         // the model checks the surface on the copy: a refusal leaves the plan item out
         ToolAct::Terrain(spec) => ToolStep::AddTerrain(spec.clone()),
         ToolAct::Cover(op) => super::cover_cmds::resolve(cx, op)?,
@@ -2325,10 +1642,7 @@ pub fn compile_tool(
             ToolStep::TopoEdit { topo: *topo, step }
         }
         ToolAct::Views(step) => ToolStep::Views(step.clone()),
-        ToolAct::Viewport { id, def } => ToolStep::Viewport {
-            id: *id,
-            def: def.clone(),
-        },
+        ToolAct::Viewport { id, def } => ToolStep::Viewport { id: *id, def: def.clone() },
         ToolAct::Sheets(step) => ToolStep::Sheets(step.clone()),
         ToolAct::Documents(step) => ToolStep::Documents(step.clone()),
         ToolAct::ViewDims(step) => ToolStep::ViewDims(step.clone()),
@@ -2337,19 +1651,9 @@ pub fn compile_tool(
             cx.declared.extend(b.edited());
             ToolStep::Build(b)
         }
-        ToolAct::Measure {
-            kind,
-            view,
-            anchors,
-            label,
-        } => {
+        ToolAct::Measure { kind, view, anchors, label } => {
             let pins = cx.ed.model.measure_pins(anchors)?;
-            ToolStep::AddMeasure(MeasureSpec {
-                kind: *kind,
-                view: *view,
-                pins,
-                label: label.clone(),
-            })
+            ToolStep::AddMeasure(MeasureSpec { kind: *kind, view: *view, pins, label: label.clone() })
         }
         ToolAct::Scope(edit) => ToolStep::Scope(edit.clone()),
         ToolAct::ReplaceText(step) => ToolStep::ReplaceText(step.clone()),
@@ -2361,11 +1665,7 @@ pub fn compile_tool(
         ToolAct::MassMake { mass, args } => {
             let tag = args.tag(&cx.ed.model, *mass).map_err(PlanError)?;
             cx.declared.insert(("mass".to_string(), *mass));
-            ToolStep::MassMake {
-                mass: *mass,
-                args: args.clone(),
-                tag,
-            }
+            ToolStep::MassMake { mass: *mass, args: args.clone(), tag }
         }
         ToolAct::TimelineFamily { mass, name } => {
             let m = &cx.ed.model;
@@ -2376,36 +1676,15 @@ pub fn compile_tool(
             let name = crate::elem::history::family_name(m, &base)?;
             ToolStep::TimelineFamily { mass: *mass, name }
         }
-        ToolAct::SetValueSource {
-            table,
-            id,
-            name,
-            src,
-        } => source_step(&cx.ed.model, table, *id, name, src.as_ref())?,
-        ToolAct::ParamLock {
-            table,
-            id,
-            name,
-            on,
-        } => lock_step(&cx.ed.model, table, *id, name, *on)?,
-        ToolAct::GroupPlace {
-            group,
-            level,
-            x,
-            y,
-            deg,
-        } => ToolStep::GroupPlace {
-            group: *group,
-            level: *level,
-            x: *x,
-            y: *y,
-            deg: *deg,
-        },
+        ToolAct::SetValueSource { table, id, name, src } => {
+            source_step(&cx.ed.model, table, *id, name, src.as_ref())?
+        }
+        ToolAct::ParamLock { table, id, name, on } => lock_step(&cx.ed.model, table, *id, name, *on)?,
+        ToolAct::GroupPlace { group, level, x, y, deg } => {
+            ToolStep::GroupPlace { group: *group, level: *level, x: *x, y: *y, deg: *deg }
+        }
         ToolAct::BoundaryLinks { host, act } => links_step(cx, *host, act)?,
-        ToolAct::Tags { hosts, leader } => ToolStep::Tags {
-            hosts: hosts.clone(),
-            leader: *leader,
-        },
+        ToolAct::Tags { hosts, leader } => ToolStep::Tags { hosts: hosts.clone(), leader: *leader },
         ToolAct::Marks(list) => ToolStep::Marks(list.clone()),
         ToolAct::GroupDelete { group } => {
             let n = cx.ed.model.group_instances(*group)?.len();
@@ -2417,26 +1696,16 @@ pub fn compile_tool(
         }
         ToolAct::RenameType { kind, id, name } => {
             cx.declared.insert((kind.table().to_string(), *id));
-            ToolStep::RenameType {
-                kind: *kind,
-                id: *id,
-                name: name.clone(),
-            }
+            ToolStep::RenameType { kind: *kind, id: *id, name: name.clone() }
         }
         ToolAct::RenameView { id, name } => {
             let now = cx.ed.model.view_def(*id)?;
             if now.name == *name {
-                let why = format!(
-                    "nothing to change: the view is already named {}",
-                    super::fmt::text(name)
-                );
+                let why = format!("nothing to change: the view is already named {}", super::fmt::text(name));
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
             cx.declared.insert(("view_def".to_string(), *id));
-            ToolStep::RenameView {
-                id: *id,
-                name: name.clone(),
-            }
+            ToolStep::RenameView { id: *id, name: name.clone() }
         }
         ToolAct::CleanOutline { table, id } => {
             let m = &cx.ed.model;
@@ -2450,26 +1719,15 @@ pub fn compile_tool(
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
             cx.declared.insert((table.clone(), *id));
-            ToolStep::CleanOutline {
-                table: table.clone(),
-                id: *id,
-            }
+            ToolStep::CleanOutline { table: table.clone(), id: *id }
         }
         ToolAct::JoinGeometry { op, first, second } => {
             for (t, id) in [first, second] {
                 cx.declared.insert((t.clone(), *id));
             }
-            ToolStep::JoinGeometry {
-                op: *op,
-                first: first.clone(),
-                second: second.clone(),
-            }
+            ToolStep::JoinGeometry { op: *op, first: first.clone(), second: second.clone() }
         }
-        ToolAct::ConvertMeshes {
-            meshes,
-            min_conf,
-            keep,
-        } => {
+        ToolAct::ConvertMeshes { meshes, min_conf, keep } => {
             // the window's rule: the best consistent fit that is sure enough
             let mut items = Vec::new();
             for id in meshes {
@@ -2486,163 +1744,72 @@ pub fn compile_tool(
                 }
             }
             if items.is_empty() {
-                let why =
-                    format!("no mesh has a fit of at least {min_conf} that matches its category");
+                let why = format!("no mesh has a fit of at least {min_conf} that matches its category");
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
             ToolStep::ConvertMeshes { items, keep: *keep }
         }
-        ToolAct::Distribute {
-            opening,
-            n,
-            mode,
-            link,
-        } => {
+        ToolAct::Distribute { opening, n, mode, link } => {
             // the template and the slots as the tool previews them: a wrong one stops here
-            cx.ed
-                .model
-                .distribution_preview(Target::Opening(*opening), *n, *mode)?;
+            cx.ed.model.distribution_preview(Target::Opening(*opening), *n, *mode)?;
             cx.declared.insert(("opening".to_string(), *opening));
-            ToolStep::Distribute {
-                opening: *opening,
-                n: *n,
-                mode: *mode,
-                link: *link,
-            }
+            ToolStep::Distribute { opening: *opening, n: *n, mode: *mode, link: *link }
         }
         ToolAct::RoomLoads { rooms } => {
             if let Some(why) = crate::room_loads::blocked(&cx.ed.model, rooms.as_deref()) {
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
-            ToolStep::RoomLoads {
-                rooms: rooms.clone(),
-            }
+            ToolStep::RoomLoads { rooms: rooms.clone() }
         }
         ToolAct::Stamp(e) => {
             // the same check the editor window runs; the step replays it on Apply
             if let Err(f) = ddc_io::sheets::plan_stamp_edit(&cx.ed.model, e) {
-                let code = if f.is_no_effect() {
-                    ErrorCode::NoEffect
-                } else {
-                    ErrorCode::InvalidArgs
-                };
+                let code = if f.is_no_effect() { ErrorCode::NoEffect } else { ErrorCode::InvalidArgs };
                 return Err(PlanError(CmdError::wire(code, f.text(None))));
             }
             ToolStep::Stamp(e.clone())
         }
-        ToolAct::SetMaterial {
-            name,
-            look,
-            color,
-            texture,
-            surface,
-            rate,
-            piece_m3,
-        } => {
-            let price_only =
-                look.is_none() && color.is_none() && texture.is_none() && surface.is_default();
+        ToolAct::SetMaterial { name, look, color, texture, surface, rate, piece_m3 } => {
+            let price_only = look.is_none() && color.is_none() && texture.is_none() && surface.is_default();
             if price_only && (rate.is_some() || piece_m3.is_some()) {
                 price_step(&cx.ed.model, name, rate.as_ref(), *piece_m3)?
             } else {
-                material_step(
-                    &cx.ed.model,
-                    name,
-                    look.as_deref(),
-                    *color,
-                    texture.as_ref(),
-                    surface,
-                    rate.as_ref(),
-                    *piece_m3,
-                )?
+                material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface, rate.as_ref(), *piece_m3)?
             }
         }
-        ToolAct::ElemCreate { table, items } => ToolStep::ElemCreate {
-            table: *table,
-            items: super::elem_create::resolved(cx, items)?,
-        },
-        ToolAct::ElemSet {
-            table,
-            id,
-            name,
-            value,
-            scope,
-        } => {
-            cx.declared.insert((table.to_string(), *id));
-            ToolStep::ElemSet {
-                table: *table,
-                id: *id,
-                name: name.clone(),
-                value: value.clone(),
-                scope: scope.clone(),
-            }
+        ToolAct::ElemCreate { table, items } => {
+            ToolStep::ElemCreate { table: *table, items: super::elem_create::resolved(cx, items)? }
         }
-        ToolAct::ElemType {
-            table,
-            id,
-            to,
-            new_name,
-        } => {
+        ToolAct::ElemSet { table, id, name, value, scope } => {
             cx.declared.insert((table.to_string(), *id));
-            ToolStep::ElemType {
-                table: *table,
-                id: *id,
-                to: *to,
-                new_name: new_name.clone(),
-            }
+            ToolStep::ElemSet { table: *table, id: *id, name: name.clone(), value: value.clone(), scope: scope.clone() }
+        }
+        ToolAct::ElemType { table, id, to, new_name } => {
+            cx.declared.insert((table.to_string(), *id));
+            ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
         }
         ToolAct::FamilySwap { table, id, family } => {
             cx.declared.insert((table.to_string(), *id));
-            ToolStep::FamilySwap {
-                table: *table,
-                id: *id,
-                family: family.clone(),
-            }
+            ToolStep::FamilySwap { table: *table, id: *id, family: family.clone() }
         }
-        ToolAct::NestSwap {
-            table,
-            id,
-            nest,
-            to,
-        } => {
+        ToolAct::NestSwap { table, id, nest, to } => {
             cx.declared.insert((table.to_string(), *id));
-            ToolStep::NestSwap {
-                table: *table,
-                id: *id,
-                nest: nest.clone(),
-                to: to.clone(),
-            }
+            ToolStep::NestSwap { table: *table, id: *id, nest: nest.clone(), to: to.clone() }
         }
         ToolAct::Georef(e) => ToolStep::Georef(e.clone()),
         ToolAct::LengthUnit(u) => ToolStep::LengthUnit(u.clone()),
         ToolAct::DisplayUnits(u) => ToolStep::DisplayUnits(u.clone()),
-        ToolAct::MepFitting {
-            run,
-            kind,
-            at,
-            dn,
-            w,
-            h,
-            end,
-            on,
-        } => {
+        ToolAct::MepFitting { run, kind, at, dn, w, h, end, on } => {
             use crate::fitting_insert::{fit_of, other_dns, Fit, Win};
             let s = cx.ed.model.mep_run(*run)?;
             let dn = match dn {
-                Some(d) => other_dns(&s).iter().position(|x| x == d).ok_or_else(|| {
-                    PlanError(format!("DN {d} is not another catalog size of mep:{run}"))
-                })?,
+                Some(d) => other_dns(&s)
+                    .iter()
+                    .position(|x| x == d)
+                    .ok_or_else(|| PlanError(format!("DN {d} is not another catalog size of mep:{run}")))?,
                 None => 0,
             };
-            let win = Win {
-                run: *run,
-                kind: *kind,
-                at: *at,
-                dn,
-                w: *w,
-                h: *h,
-                end: *end,
-                ..Default::default()
-            };
+            let win = Win { run: *run, kind: *kind, at: *at, dn, w: *w, h: *h, end: *end, ..Default::default() };
             let mut f = fit_of(&s, &win)?;
             if let (Fit::Cap { on: o, .. }, Some(v)) = (&mut f, on) {
                 *o = *v;
@@ -2656,27 +1823,15 @@ pub fn compile_tool(
             cx.declared.insert(("elec_circuit".to_string(), *id));
             ToolStep::EditCircuit { id: *id, spec }
         }
-        ToolAct::ViewVisibility {
-            view,
-            category,
-            visible,
-        } => ToolStep::ViewVisibility {
-            view: *view,
-            category: *category,
-            visible: *visible,
-        },
-        ToolAct::ViewCrop { view, crop, far } => ToolStep::ViewCrop {
-            view: *view,
-            crop: *crop,
-            far: *far,
-        },
+        ToolAct::ViewVisibility { view, category, visible } => {
+            ToolStep::ViewVisibility { view: *view, category: *category, visible: *visible }
+        }
+        ToolAct::ViewCrop { view, crop, far } => ToolStep::ViewCrop { view: *view, crop: *crop, far: *far },
         ToolAct::View3dSave(s) => ToolStep::View3dSave(s.clone()),
         ToolAct::View3dDelete(id) => ToolStep::View3dDelete(*id),
         ToolAct::TypeEdit { target, edit } => {
             let m = &cx.ed.model;
-            for (t, id) in crate::elem::type_edit::affected(m, *target, edit)
-                .map_err(|e| PlanError(CmdError::wire(ErrorCode::InvalidArgs, &e)))?
-            {
+            for (t, id) in crate::elem::type_edit::affected(m, *target, edit).map_err(|e| PlanError(CmdError::wire(ErrorCode::InvalidArgs, &e)))? {
                 cx.declared.insert((t.to_string(), id));
             }
             let checked = crate::elem::type_edit::check(m, *target, edit)
@@ -2693,34 +1848,16 @@ pub fn compile_tool(
             for z in &sizes {
                 cx.declared.insert(("mep_run".to_string(), z.run));
             }
-            ToolStep::SizeSystem {
-                system: *system,
-                sizes,
-            }
+            ToolStep::SizeSystem { system: *system, sizes }
         }
         ToolAct::Mate { a, b } => {
             cx.ed.model.mate_solve((a.0, &a.1), (b.0, &b.1))?;
             cx.declared.insert(("comp".to_string(), b.0));
-            ToolStep::Mate {
-                a: a.clone(),
-                b: b.clone(),
-            }
+            ToolStep::Mate { a: a.clone(), b: b.clone() }
         }
-        ToolAct::FamilyPart {
-            inst,
-            dim,
-            value,
-            scope,
-            driven,
-        } => {
+        ToolAct::FamilyPart { inst, dim, value, scope, driven } => {
             cx.declared.insert(("comp".to_string(), *inst));
-            ToolStep::FamilyPart {
-                inst: *inst,
-                dim: dim.clone(),
-                value: *value,
-                scope: scope.clone(),
-                driven: *driven,
-            }
+            ToolStep::FamilyPart { inst: *inst, dim: dim.clone(), value: *value, scope: scope.clone(), driven: *driven }
         }
         ToolAct::Draft(d) => ToolStep::Draft(super::draft_cmds::resolve(cx, d)?),
     };
@@ -2728,15 +1865,9 @@ pub fn compile_tool(
     let skipped = super::draft_cmds::take_skips();
     cx.skips.extend(skipped);
     if let ToolAct::Build(b) = a {
-        let made = out
-            .last()
-            .map(super::exec::created_keys)
-            .unwrap_or_default();
+        let made = out.last().map(super::exec::created_keys).unwrap_or_default();
         if let (true, Some(why)) = (made.is_empty(), b.nothing_made()) {
-            return Err(PlanError(CmdError::wire(
-                ErrorCode::NoEffect,
-                format!("nothing to add: {why}"),
-            )));
+            return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, format!("nothing to add: {why}"))));
         }
     }
     Ok(())
@@ -2759,24 +1890,9 @@ fn compile_scene(
                 && super::scene_cmd::level_is_empty(&cx.ed.model, l.0));
         if reuse {
             let id = lone[0].0;
-            step(
-                cx,
-                ToolStep::EditLevel {
-                    id,
-                    name: name.clone(),
-                    elevation: *elevation,
-                },
-                out,
-            )?;
+            step(cx, ToolStep::EditLevel { id, name: name.clone(), elevation: *elevation }, out)?;
         } else {
-            step(
-                cx,
-                ToolStep::AddLevel {
-                    name: name.clone(),
-                    elevation: *elevation,
-                },
-                out,
-            )?;
+            step(cx, ToolStep::AddLevel { name: name.clone(), elevation: *elevation }, out)?;
         }
         let id = levels(&cx.ed.model)?
             .into_iter()
@@ -2817,10 +1933,7 @@ fn compile_scene(
     if s.flips.is_empty() {
         return Ok(());
     }
-    let door = |i: &usize| super::plan::ElRef {
-        cat: "door".into(),
-        id: super::plan::IdOrNew::New(s.slot0 + *i as u32),
-    };
+    let door = |i: &usize| super::plan::ElRef { cat: "door".into(), id: super::plan::IdOrNew::New(s.slot0 + *i as u32) };
     let doors = Targets::Refs(s.flips.iter().map(door).collect());
     compile(cx, &doors, &ModifyAct::Flip { hand: true }, out)?;
     compile(cx, &doors, &ModifyAct::Flip { hand: false }, out)

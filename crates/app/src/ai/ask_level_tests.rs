@@ -42,9 +42,7 @@ fn wall_steps() -> Vec<Vec<Script>> {
             name: "create_elements".into(),
             args: json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]}),
         }],
-        vec![Script::Text(
-            "Built a wall. Assumed: height 3 m, level 1.".into(),
-        )],
+        vec![Script::Text("Built a wall. Assumed: height 3 m, level 1.".into())],
     ]
 }
 
@@ -68,34 +66,15 @@ fn user_turns(p: &ScriptedProvider) -> Vec<String> {
 fn run(level: AskLevel, script: Vec<Vec<Script>>) -> (headless::Report, Arc<ScriptedProvider>) {
     let p = ScriptedProvider::new(script);
     let mut ed = editor();
-    let r = headless::run_with(
-        &mut ed,
-        &req(p.clone()),
-        Extras {
-            ask_level: Some(level),
-            ..Extras::default()
-        },
-    );
+    let r = headless::run_with(&mut ed, &req(p.clone()), Extras { ask_level: Some(level), ..Extras::default() });
     (r, p)
 }
 
 #[test]
 fn the_gate_of_each_level() {
-    let made = PlanSize {
-        touched: 3,
-        deleted: 0,
-        created: 3,
-    };
-    let deletes = PlanSize {
-        touched: 2,
-        deleted: 1,
-        created: 0,
-    };
-    let big = PlanSize {
-        touched: 900,
-        deleted: 0,
-        created: 0,
-    };
+    let made = PlanSize { touched: 3, deleted: 0, created: 3 };
+    let deletes = PlanSize { touched: 2, deleted: 1, created: 0 };
+    let big = PlanSize { touched: 900, deleted: 0, created: 0 };
     let cases = [
         (AskLevel::JustDo, [false, false, true]),
         (AskLevel::Balanced, [false, true, true]),
@@ -108,20 +87,14 @@ fn the_gate_of_each_level() {
             l.waits(Confirm::AllowLarge, big),
         ];
         assert_eq!(got, want, "{l:?}: new / deleting / large");
-        assert!(
-            !l.waits(Confirm::QuickApply, made) || l == AskLevel::AskMore,
-            "{l:?}"
-        );
+        assert!(!l.waits(Confirm::QuickApply, made) || l == AskLevel::AskMore, "{l:?}");
     }
 }
 
 #[test]
 fn a_plan_that_names_files_waits_for_the_persons_apply() {
     let p = ScriptedProvider::new(vec![
-        vec![Script::Tool {
-            name: "create_drawing_set".into(),
-            args: json!({"title": "Set", "outputs": ["ifc"]}),
-        }],
+        vec![Script::Tool { name: "create_drawing_set".into(), args: json!({"title": "Set", "outputs": ["ifc"]}) }],
         vec![Script::Text("Drafted the set.".into())],
     ]);
     let mut ed = editor();
@@ -143,35 +116,15 @@ fn a_plan_that_names_files_waits_for_the_persons_apply() {
     let mut s = UiSession::start(&ed, cfg, headless::plain_view(&ed)).unwrap();
     assert!(s.wait_idle(&mut ed, wait));
     let view = headless::plain_view(&ed);
-    headless::drive_turn(
-        &mut s,
-        &mut ed,
-        "make the drawings and the IFC".into(),
-        view,
-        wait,
-        &mut |_| true,
-    )
-    .unwrap();
-    assert!(
-        s.plan().is_some_and(|p| p.deliver.is_some()),
-        "the card names the files"
-    );
-    assert!(
-        s.can_apply() && plan_waits(&s, &ed, AskLevel::JustDo) == Some(false),
-        "nothing else holds it back"
-    );
+    headless::drive_turn(&mut s, &mut ed, "make the drawings and the IFC".into(), view, wait, &mut |_| true).unwrap();
+    assert!(s.plan().is_some_and(|p| p.deliver.is_some()), "the card names the files");
+    assert!(s.can_apply() && plan_waits(&s, &ed, AskLevel::JustDo) == Some(false), "nothing else holds it back");
     assert!(!auto_apply_ok(&s, &ed, AskLevel::JustDo));
     // the drawing set unticked takes its files with it
-    let set = s
-        .plan()
-        .and_then(|p| p.items.first().map(|i| i.id))
-        .unwrap();
+    let set = s.plan().and_then(|p| p.items.first().map(|i| i.id)).unwrap();
     s.set_checked(vec![(set, false)]);
     assert!(s.wait_idle(&mut ed, wait));
-    assert!(
-        s.plan().is_some_and(|p| p.deliver.is_none_or(|o| !o.any())),
-        "its files are unticked"
-    );
+    assert!(s.plan().is_some_and(|p| p.deliver.is_none_or(|o| !o.any())), "its files are unticked");
 }
 
 #[test]
@@ -183,64 +136,28 @@ fn levels_parse_and_the_project_overrides_the_person() {
     assert_eq!(AskLevel::parse(" Just-Do "), Some(AskLevel::JustDo));
     assert_eq!(AskLevel::parse("often"), None);
     let ed = editor();
-    assert_eq!(
-        resolve(AskLevel::JustDo, &ed.model),
-        AskLevel::JustDo,
-        "no override: the person's"
-    );
+    assert_eq!(resolve(AskLevel::JustDo, &ed.model), AskLevel::JustDo, "no override: the person's");
     set_project(&ed.model, Some(AskLevel::AskMore)).unwrap();
     assert_eq!(of_project(&ed.model), Some(AskLevel::AskMore));
     assert_eq!(resolve(AskLevel::JustDo, &ed.model), AskLevel::AskMore);
     set_project(&ed.model, None).unwrap();
-    assert_eq!(
-        resolve(AskLevel::JustDo, &ed.model),
-        AskLevel::JustDo,
-        "cleared"
-    );
+    assert_eq!(resolve(AskLevel::JustDo, &ed.model), AskLevel::JustDo, "cleared");
 }
 
 #[test]
 fn a_reply_that_only_asks_is_told_apart() {
-    for t in [
-        QUESTION,
-        "Welche H\u{f6}he?",
-        "\u{645}\u{627} \u{627}\u{644}\u{627}\u{631}\u{62a}\u{641}\u{627}\u{639}\u{61f}",
-        "\u{9ad8}\u{3055}\u{306f}\u{ff1f}",
-        "**Which one?**",
-        "Open:\n```choices\n? height\n- 3 m | usual\n```",
-    ] {
+    for t in [QUESTION, "Welche H\u{f6}he?", "\u{645}\u{627} \u{627}\u{644}\u{627}\u{631}\u{62a}\u{641}\u{627}\u{639}\u{61f}", "\u{9ad8}\u{3055}\u{306f}\u{ff1f}", "**Which one?**", "Open:\n```choices\n? height\n- 3 m | usual\n```"] {
         assert!(only_asks(t), "{t}");
     }
     for t in ["Built a wall.", "", "Done (3 m)."] {
         assert!(!only_asks(t), "{t}");
     }
     assert!(retry_after(AskLevel::JustDo, false, false, true, QUESTION));
-    assert!(
-        !retry_after(AskLevel::JustDo, true, false, true, QUESTION),
-        "only once"
-    );
-    assert!(
-        !retry_after(AskLevel::JustDo, false, true, true, QUESTION),
-        "it built something"
-    );
-    assert!(
-        !retry_after(AskLevel::JustDo, false, false, false, QUESTION),
-        "a cut or failed turn"
-    );
-    assert!(!retry_after(
-        AskLevel::Balanced,
-        false,
-        false,
-        true,
-        QUESTION
-    ));
-    assert!(!retry_after(
-        AskLevel::AskMore,
-        false,
-        false,
-        true,
-        QUESTION
-    ));
+    assert!(!retry_after(AskLevel::JustDo, true, false, true, QUESTION), "only once");
+    assert!(!retry_after(AskLevel::JustDo, false, true, true, QUESTION), "it built something");
+    assert!(!retry_after(AskLevel::JustDo, false, false, false, QUESTION), "a cut or failed turn");
+    assert!(!retry_after(AskLevel::Balanced, false, false, true, QUESTION));
+    assert!(!retry_after(AskLevel::AskMore, false, false, true, QUESTION));
 }
 
 /// "Just do it": the question is answered by one more turn that decides, and its plan is one
@@ -257,22 +174,13 @@ fn just_do_it_retries_a_question_once_and_its_plan_does_not_wait() {
     assert_eq!(r.items.len(), 1, "the decided turn built the wall: {r:?}");
     assert_eq!((r.ask_level, r.waits), (AskLevel::JustDo, Some(false)));
     let sys = &p.requests()[0].messages[0];
-    let Part::Text(s) = &sys.parts[0] else {
-        panic!("no system text")
-    };
-    assert!(
-        s.contains(AskLevel::JustDo.directive()),
-        "the directive is in the system prompt"
-    );
+    let Part::Text(s) = &sys.parts[0] else { panic!("no system text") };
+    assert!(s.contains(AskLevel::JustDo.directive()), "the directive is in the system prompt");
 }
 
 #[test]
 fn just_do_it_retries_only_once() {
-    let script = vec![
-        vec![Script::Text(QUESTION.into())],
-        vec![Script::Text("Which level?".into())],
-        vec![Script::Text("third".into())],
-    ];
+    let script = vec![vec![Script::Text(QUESTION.into())], vec![Script::Text("Which level?".into())], vec![Script::Text("third".into())]];
     let (r, p) = run(AskLevel::JustDo, script);
     assert_eq!(user_turns(&p).len(), 2, "{r:?}");
     assert!(r.items.is_empty() && r.waits.is_none());
@@ -287,17 +195,11 @@ fn the_other_levels_let_a_question_stand_and_gate_the_plan() {
         let (r, p) = run(l, script);
         assert_eq!(user_turns(&p).len(), 1, "{l:?}: no retry");
         assert!(r.items.is_empty(), "{l:?}: {r:?}");
-        let Part::Text(s) = &p.requests()[0].messages[0].parts[0] else {
-            panic!("no system text")
-        };
+        let Part::Text(s) = &p.requests()[0].messages[0].parts[0] else { panic!("no system text") };
         assert!(s.contains(l.directive()), "{l:?}");
         let (r, _) = run(l, wall_steps());
         assert_eq!(r.items.len(), 1, "{l:?}");
-        assert_eq!(
-            r.waits,
-            Some(l == AskLevel::AskMore),
-            "{l:?}: a new wall waits only in Ask me"
-        );
+        assert_eq!(r.waits, Some(l == AskLevel::AskMore), "{l:?}: a new wall waits only in Ask me");
     }
 }
 

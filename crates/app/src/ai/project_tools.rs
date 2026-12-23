@@ -100,12 +100,7 @@ fn site_projects(c: &Core, skip: &[&str]) -> Vec<(String, ddc_gen::project::GPro
 
 /// A new or changed building `pid` must keep clear of every other project on the site by the
 /// block rules of its brief; refused with the distances, the rule and a free origin otherwise.
-fn clear_of_site(
-    c: &Core,
-    pid: &str,
-    p: &ddc_gen::project::GProject,
-    input: &J,
-) -> Result<(), String> {
+fn clear_of_site(c: &Core, pid: &str, p: &ddc_gen::project::GProject, input: &J) -> Result<(), String> {
     let mut bad = vec![];
     let (mut east, mut need) = (f64::MIN, 0.0_f64);
     for (other, q) in site_projects(c, &[pid]) {
@@ -117,10 +112,7 @@ fn clear_of_site(
         if k.overlaps() {
             bad.push(format!("it overlaps {other}"));
         } else if !k.holds() {
-            bad.push(format!(
-                "it stands {:.2} m from {other}, {} asks {:.2} m",
-                k.gap, k.rule, k.need
-            ));
+            bad.push(format!("it stands {:.2} m from {other}, {} asks {:.2} m", k.gap, k.rule, k.need));
         }
     }
     if bad.is_empty() {
@@ -128,21 +120,16 @@ fn clear_of_site(
     }
     let free = block::extent(p)
         .and_then(|(lo, _)| {
-            let (ox, oy) = (
-                input["origin"][0].as_f64().unwrap_or(0.0),
-                input["origin"][1].as_f64().unwrap_or(0.0),
-            );
+            let (ox, oy) = (input["origin"][0].as_f64().unwrap_or(0.0), input["origin"][1].as_f64().unwrap_or(0.0));
             // rounded away from the others: a nearest tenth could fall short of the distance
             let x = ((east + need - (lo.0 - ox)) * 10.0).ceil() / 10.0;
             let y = (oy * 10.0).round() / 10.0;
             // built there: on the model's terrain the place changes the building and its distance
             let mut moved = input.clone();
             moved["origin"] = json!([x, y]);
-            let b =
-                project_plan::build(&project_plan::with_model_terrain(&c.ed.model, &moved)).ok()?;
+            let b = project_plan::build(&project_plan::with_model_terrain(&c.ed.model, &moved)).ok()?;
             let clear = site_projects(c, &[pid]).iter().all(|(_, q)| {
-                block::clearance(&b.project, q, &input["rules"])
-                    .is_ok_and(|k| k.holds() && !k.overlaps())
+                block::clearance(&b.project, q, &input["rules"]).is_ok_and(|k| k.holds() && !k.overlaps())
             });
             clear.then(|| format!(", such as origin [{x:.1}, {y:.1}] east of every project"))
         })
@@ -263,14 +250,7 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
 pub const POLICY_REFINE: &str = "ai.gen_refine";
 
 /// What a long project summary sheds first, so `why` and `brief_check` still arrive.
-const SHED: &[&str] = &[
-    "more_warnings",
-    "warnings",
-    "score",
-    "metrics",
-    "gates",
-    "counts",
-];
+const SHED: &[&str] = &["more_warnings", "warnings", "score", "metrics", "gates", "counts"];
 
 /// The project summary, and before it the notice on its cables: uncut, and never shed with it.
 fn put_project(o: &mut Out, b: &project_plan::Built) {
@@ -297,10 +277,7 @@ fn refine(m: &ddc_model::Model, spec: &J) -> Result<Option<critique::Refined>, S
     let unsaid = r.best["design"].is_object()
         && r.best["design"]["canopy"].is_null()
         && r.best["rules"]["site.canopy"].is_null();
-    if let Some(s) = unsaid
-        .then(|| ddc_gen::project::parse_spec(&built_from).ok())
-        .flatten()
-    {
+    if let Some(s) = unsaid.then(|| ddc_gen::project::parse_spec(&built_from).ok()).flatten() {
         built_from["design"]["canopy"] = json!(s.design.canopy);
         r.best["design"]["canopy"] = json!(s.design.canopy);
     }
@@ -359,10 +336,7 @@ pub(super) fn generate_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<D
     };
     let pid = project_plan::next_pid(&c.ed.model, &drafted(c)).map_err(|e| e.to_string())?;
     clear_of_site(c, &pid, &b.project, &input)?;
-    project_plan::prime(
-        &project_plan::with_model_terrain(&c.ed.model, &input),
-        b.clone(),
-    );
+    project_plan::prime(&project_plan::with_model_terrain(&c.ed.model, &input), b.clone());
     let built = ms(t);
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(slots::TOTAL, item);
@@ -512,11 +486,7 @@ fn drop_items(c: &mut Core, ids: &[u32]) -> Option<String> {
 pub(super) fn generate_block(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let t = Instant::now();
     let mut args = a.clone();
-    let base = if a["spec"].is_null() {
-        json!({})
-    } else {
-        a["spec"].clone()
-    };
+    let base = if a["spec"].is_null() { json!({}) } else { a["spec"].clone() };
     args["spec"] = super::norm_tools::with_pack_norms(c, a["pack"].as_str(), base)?;
     let input = block::read(&args)?;
     let plan = block::plan(&input)?;
@@ -537,10 +507,7 @@ pub(super) fn generate_block(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
         }
     }
     if !errs.is_empty() {
-        return Err(format!(
-            "the block does not build, nothing was drafted:\n{}",
-            errs.join("\n")
-        ));
+        return Err(format!("the block does not build, nothing was drafted:\n{}", errs.join("\n")));
     }
     let t_build = ms(t1);
     let t2 = Instant::now();
@@ -553,15 +520,12 @@ pub(super) fn generate_block(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     }
     // the block against what already stands on the site
     for (p, b) in plan.plots.iter().zip(&built) {
-        clear_of_site(c, &format!("plot {}", p.id), &b.project, &p.brief).map_err(|e| {
-            format!("the block is too close to other projects, nothing was drafted: {e}")
-        })?;
+        clear_of_site(c, &format!("plot {}", p.id), &b.project, &p.brief)
+            .map_err(|e| format!("the block is too close to other projects, nothing was drafted: {e}"))?;
     }
     let t_check = ms(t2);
     let t3 = Instant::now();
-    let cables = built
-        .iter()
-        .any(|b| !b.project.services.circuits.is_empty());
+    let cables = built.iter().any(|b| !b.project.services.circuits.is_empty());
     let mut done: Vec<(u32, String, (usize, usize, usize))> = vec![];
     let label = match a["title"].as_str() {
         Some(s) if !s.trim().is_empty() => fmt::text(s),
@@ -583,8 +547,7 @@ pub(super) fn generate_block(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
             Ok(added) => done.push((added.0, pid, added.1)),
             Err(e) => {
                 let ids: Vec<u32> = done.iter().map(|d| d.0).chain([item]).collect();
-                let back =
-                    drop_items(c, &ids).map(|x| format!("; taking the block back failed: {x}"));
+                let back = drop_items(c, &ids).map(|x| format!("; taking the block back failed: {x}"));
                 return Err(format!(
                     "plot {}: {e}; nothing of the block was drafted{}",
                     p.id,
@@ -608,10 +571,7 @@ pub(super) fn generate_block(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
         .collect();
     let mut o = Out::new(c.max_chars);
     o.put("buildings", &json!(rows.len()));
-    o.put(
-        "items",
-        &json!(done.iter().map(|d| d.0).collect::<Vec<_>>()),
-    );
+    o.put("items", &json!(done.iter().map(|d| d.0).collect::<Vec<_>>()));
     o.put(
         "block",
         &json!({"passed": true, "min_gap_m": summary["min_gap_m"],

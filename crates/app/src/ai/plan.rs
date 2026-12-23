@@ -19,8 +19,8 @@ use ddc_model::checks::{CheckRule, CheckScope, Finding, Fix};
 use ddc_model::{
     BeamJoin, BeamSpec, CeilingSpec, ColumnSpec, CompHost, CompSpec, CurtainSpec, Edit, ElKey,
     GridLines, GridSpec, Just, LayerSpec, MemberShape, ModelDiff, MullionSection, OpeningSpec,
-    ParamDef, ParamSpec, ParamType, ParamValue, RoofKind, RoofSpec, RoomSpec, RowKind, RunSpec,
-    ShaftSpec, SlabSpec, StairShape, Swing, WallSpec,
+    ParamDef, ParamSpec, ParamType, ParamValue, RoofKind, RoofSpec, RoomSpec,
+    RowKind, RunSpec, ShaftSpec, SlabSpec, StairShape, Swing, WallSpec,
 };
 use serde_json::Value as J;
 use std::collections::{HashMap, HashSet};
@@ -101,12 +101,7 @@ impl ElRef {
         let IdOrNew::New(a) = first.id else {
             return Err(bad());
         };
-        let b: u32 = last
-            .trim()
-            .strip_prefix('n')
-            .unwrap_or(last)
-            .parse()
-            .map_err(|_| bad())?;
+        let b: u32 = last.trim().strip_prefix('n').unwrap_or(last).parse().map_err(|_| bad())?;
         if b < a || b - a >= MAX_RANGE {
             return Err(bad());
         }
@@ -360,10 +355,7 @@ impl NewElem {
                 out.extend(host.iter());
             }
             NewElem::SteelConn { members, .. } => out.extend(members.iter()),
-            NewElem::Railing {
-                stair: Some((r, _)),
-                ..
-            } => out.push(r),
+            NewElem::Railing { stair: Some((r, _)), .. } => out.push(r),
             _ => {}
         }
         out
@@ -386,10 +378,7 @@ impl NewElem {
                 out.extend(host.iter_mut());
             }
             NewElem::SteelConn { members, .. } => out.extend(members.iter_mut()),
-            NewElem::Railing {
-                stair: Some((r, _)),
-                ..
-            } => out.push(r),
+            NewElem::Railing { stair: Some((r, _)), .. } => out.push(r),
             _ => {}
         }
         out
@@ -548,16 +537,11 @@ impl PlanOp {
             PlanOp::Create { items, .. } => items
                 .iter()
                 .filter_map(|e| match e {
-                    NewElem::Comp {
-                        named: Some((f, _)),
-                        ..
-                    } => Some(f.to_lowercase()),
+                    NewElem::Comp { named: Some((f, _)), .. } => Some(f.to_lowercase()),
                     _ => None,
                 })
                 .collect(),
-            PlanOp::NewType(t) | PlanOp::NewTypeRoles(t, _)
-                if t.cat == "comp" && t.def.is_none() =>
-            {
+            PlanOp::NewType(t) | PlanOp::NewTypeRoles(t, _) if t.cat == "comp" && t.def.is_none() => {
                 t.family.iter().map(|f| f.trim().to_lowercase()).collect()
             }
             _ => vec![],
@@ -570,9 +554,7 @@ impl PlanOp {
             PlanOp::DefineFamily { def } => def["name"].as_str()?.to_string(),
             PlanOp::PlaceFamily(p) => p.name.clone(),
             PlanOp::LoadFamily { def } => ddc_geom::component::Family::parse(def).ok()?.name,
-            PlanOp::NewType(t) | PlanOp::NewTypeRoles(t, _) if t.def.is_some() => {
-                t.family.clone()?
-            }
+            PlanOp::NewType(t) | PlanOp::NewTypeRoles(t, _) if t.def.is_some() => t.family.clone()?,
             _ => return None,
         };
         Some(name.trim().to_lowercase())
@@ -630,10 +612,8 @@ pub fn audit_text(title: &str, why: &str) -> Option<String> {
     match (title.is_empty(), why.is_empty()) {
         (true, true) => None,
         (_, true) => Some(title.to_string()),
-        (_, false) => Some(format!(
-            "{title}
-{why}"
-        )),
+        (_, false) => Some(format!("{title}
+{why}")),
     }
 }
 
@@ -793,9 +773,7 @@ impl SlotOwners {
 
     /// Keeps the runs whose owner passes `keep`.
     pub fn filtered(&self, keep: impl Fn(u32) -> bool) -> SlotOwners {
-        SlotOwners {
-            runs: self.runs.iter().filter(|r| keep(r.2)).copied().collect(),
-        }
+        SlotOwners { runs: self.runs.iter().filter(|r| keep(r.2)).copied().collect() }
     }
 
     /// Moves every slot up by `slots` and every owner up by `items`.
@@ -891,28 +869,17 @@ impl PlanState {
     /// A `cat:nK` in a text value whose slot K made an element of another kind, with the reason.
     pub fn wrong_slot(&self, text: &str) -> Option<String> {
         for w in text.split([',', ' ']) {
-            let Some((cat, n)) = w.trim().split_once(":n") else {
-                continue;
-            };
+            let Some((cat, n)) = w.trim().split_once(":n") else { continue };
             let Ok(n) = n.parse::<u32>() else { continue };
-            let Some(want) = ref_cat(cat).map(table_of) else {
-                continue;
-            };
+            let Some(want) = ref_cat(cat).map(table_of) else { continue };
             let (Some(&id), Some(owner)) = (self.slots.get(&n), self.slot_owner.get(&n)) else {
                 return Some(format!("no new element n{n} in this plan"));
             };
-            let made: Vec<ElKey> = self
-                .steps
-                .iter()
-                .filter(|s| s.0 == *owner)
-                .flat_map(|s| s.1.iter())
-                .flat_map(super::exec::created_keys)
-                .collect();
+            let made: Vec<ElKey> =
+                self.steps.iter().filter(|s| s.0 == *owner).flat_map(|s| s.1.iter()).flat_map(super::exec::created_keys).collect();
             let has = |t: &str| made.iter().any(|k| k.1 == id && k.0 == t);
             if !made.is_empty() && !has(want) {
-                return Some(format!(
-                    "{cat}:n{n} is not a {cat}: that slot made another kind of element"
-                ));
+                return Some(format!("{cat}:n{n} is not a {cat}: that slot made another kind of element"));
             }
         }
         None
@@ -928,12 +895,7 @@ impl PlanState {
         // a placement of a family type, or a type of a family, waits for the item that makes the family
         let needed = op.families_needed();
         if !needed.is_empty() {
-            d.extend(
-                self.items
-                    .iter()
-                    .filter(|it| it.op.family_made().is_some_and(|f| needed.contains(&f)))
-                    .map(|it| it.id),
-            );
+            d.extend(self.items.iter().filter(|it| it.op.family_made().is_some_and(|f| needed.contains(&f))).map(|it| it.id));
         }
         if let PlanOp::Assign { set, .. } = op {
             for it in &self.items {
@@ -1153,17 +1115,13 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
             )?;
         }
         PlanOp::DefineFamily { def } => {
-            push(
-                cx,
-                &mut out,
-                ModelStep::DefineFamily {
-                    json: def.to_string(),
-                },
-            )?;
+            push(cx, &mut out, ModelStep::DefineFamily { json: def.to_string() })?;
         }
         PlanOp::PlaceFamily(p) => compile_place_family(cx, p, &mut out)?,
         PlanOp::Geometry { slot0, ops } => super::geo_tools::compile(cx, *slot0, ops, &mut out)?,
-        PlanOp::Script { slot0, item } => super::script_tools::compile(cx, *slot0, item, &mut out)?,
+        PlanOp::Script { slot0, item } => {
+            super::script_tools::compile(cx, *slot0, item, &mut out)?
+        }
         PlanOp::Generate {
             id,
             params,
@@ -1193,12 +1151,7 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
                         },
                     )?;
                 }
-                GenOut::Steel {
-                    frame,
-                    hall,
-                    joints,
-                    ..
-                } => {
+                GenOut::Steel { frame, hall, joints, .. } => {
                     let step = ModelStep::SteelFrame {
                         level: *level,
                         frame: std::sync::Arc::new(*frame),
@@ -1227,14 +1180,13 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
             let p = crate::sheet_view::plan_drawing_set_in(cx.ed, o, *lang)?;
             push(cx, &mut out, ModelStep::DrawingSet(Box::new(p.plan)))?;
         }
-        PlanOp::Modify { target, act } => super::modify_plan::compile(cx, target, act, &mut out)?,
+        PlanOp::Modify { target, act } => {
+            super::modify_plan::compile(cx, target, act, &mut out)?
+        }
         PlanOp::Tool(a) => super::modify_plan::compile_tool(cx, a, &mut out)?,
     }
     if out.is_empty() {
-        return Err(PlanError(CmdError::wire(
-            ErrorCode::NoEffect,
-            "nothing to change",
-        )));
+        return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, "nothing to change")));
     }
     Ok(out)
 }
@@ -1247,20 +1199,10 @@ fn compile_place_family(
 ) -> Result<(), PlanError> {
     // loading a taken name would replace that family: an earlier item or the model may hold it
     if cx.ed.model.family_id(&p.name)?.is_some() {
-        let why = format!(
-            "family {} is already loaded: use another family name",
-            super::fmt::text(&p.name)
-        );
+        let why = format!("family {} is already loaded: use another family name", super::fmt::text(&p.name));
         return Err(PlanError(CmdError::wire(ErrorCode::Conflict, why)));
     }
-    push(
-        cx,
-        out,
-        ModelStep::Family {
-            def: p.def.clone(),
-            overwrite: false,
-        },
-    )?;
+    push(cx, out, ModelStep::Family { def: p.def.clone(), overwrite: false })?;
     let m = &cx.ed.model;
     let fam = m
         .family_id(&p.name)?
@@ -1277,13 +1219,8 @@ fn compile_place_family(
         let name = super::fmt::text(&p.name);
         let have = ddc_ai::contract::words(&have);
         PlanError(match &p.ty {
-            _ if have.is_empty() => {
-                format!("family {name} has no types: add a line such as type \"Standard\" to def")
-            }
-            Some(t) => format!(
-                "family {name} has no type {}; give type one of: {have}",
-                super::fmt::text(t)
-            ),
+            _ if have.is_empty() => format!("family {name} has no types: add a line such as type \"Standard\" to def"),
+            Some(t) => format!("family {name} has no type {}; give type one of: {have}", super::fmt::text(t)),
             None => format!("family {name}: give type one of: {have}"),
         })
     })?;
@@ -1291,17 +1228,8 @@ fn compile_place_family(
     spec.at = p.at;
     spec.rotation = p.rotation;
     (spec.host, spec.at, spec.rotation) = auto_host(cx, p.level, ctype, p.at, p.rotation);
-    let ids = push(
-        cx,
-        out,
-        ModelStep::Comps {
-            specs: vec![spec],
-            expect: vec![],
-        },
-    )?;
-    let id = *ids
-        .first()
-        .ok_or_else(|| PlanError("the instance was not placed".into()))?;
+    let ids = push(cx, out, ModelStep::Comps { specs: vec![spec], expect: vec![] })?;
+    let id = *ids.first().ok_or_else(|| PlanError("the instance was not placed".into()))?;
     cx.slots.insert(p.slot, id);
     cx.declared.insert(("comp".to_string(), id));
     Ok(())
@@ -1319,14 +1247,8 @@ fn auto_host(
     rotation: f64,
 ) -> (CompHost, (f64, f64, f64), f64) {
     let m = &cx.ed.model;
-    let fam = rows::sql_rows(
-        m,
-        &format!("SELECT family FROM comp_type WHERE id={ctype}"),
-        |r| r.get::<_, i64>(0),
-    );
-    let Some(f) = fam.first().and_then(|f| m.family(*f).ok()) else {
-        return (CompHost::None, at, rotation);
-    };
+    let fam = rows::sql_rows(m, &format!("SELECT family FROM comp_type WHERE id={ctype}"), |r| r.get::<_, i64>(0));
+    let Some(f) = fam.first().and_then(|f| m.family(*f).ok()) else { return (CompHost::None, at, rotation) };
     use ddc_geom::component::Hosting;
     if level == cx.ed.level && !matches!(f.hosting, Hosting::None | Hosting::Wall) {
         let q = ddc_geom::v2(at.0, at.1);
@@ -1344,31 +1266,16 @@ fn auto_host(
 /// A floor-family piece named without a host stands on the slab under it, not at the level's elevation.
 fn floor_host(cx: &CompileCx<'_>, level: i64, ctype: i64, at: (f64, f64, f64)) -> CompHost {
     let m = &cx.ed.model;
-    let fam = rows::sql_rows(
-        m,
-        &format!("SELECT family FROM comp_type WHERE id={ctype}"),
-        |r| r.get::<_, i64>(0),
-    );
-    let floor = fam
-        .first()
-        .and_then(|f| m.family(*f).ok())
-        .is_some_and(|f| f.hosting == ddc_geom::component::Hosting::Floor);
+    let fam = rows::sql_rows(m, &format!("SELECT family FROM comp_type WHERE id={ctype}"), |r| r.get::<_, i64>(0));
+    let floor = fam.first().and_then(|f| m.family(*f).ok()).is_some_and(|f| f.hosting == ddc_geom::component::Hosting::Floor);
     if !floor {
         return CompHost::None;
     }
     let p = ddc_geom::v2(at.0, at.1);
-    for id in rows::sql_rows(
-        m,
-        &format!("SELECT id FROM slab WHERE level={level} ORDER BY id"),
-        |r| r.get::<_, i64>(0),
-    ) {
-        let Ok(rings) = m.slab_rings(id) else {
-            continue;
-        };
-        let rs: Vec<Vec<ddc_geom::V2>> = rings
-            .iter()
-            .map(|r| r.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect())
-            .collect();
+    for id in rows::sql_rows(m, &format!("SELECT id FROM slab WHERE level={level} ORDER BY id"), |r| r.get::<_, i64>(0)) {
+        let Ok(rings) = m.slab_rings(id) else { continue };
+        let rs: Vec<Vec<ddc_geom::V2>> =
+            rings.iter().map(|r| r.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect()).collect();
         if crate::mass_tools::inside_rings(&rs, p) {
             return CompHost::Floor(id);
         }
@@ -1443,10 +1350,7 @@ pub(super) fn resolve_change(cx: &mut CompileCx<'_>, t: &Targets) -> Result<Vec<
     if let (true, Some(k)) = (keys.is_empty(), left.first()) {
         return Err(PlanError(CmdError::wire(
             ErrorCode::NoEffect,
-            format!(
-                "the filter only excludes: name {} as category or give its id to change it",
-                k.cat
-            ),
+            format!("the filter only excludes: name {} as category or give its id to change it", k.cat),
         )));
     }
     cx.skips.extend(left.into_iter().map(|k| Skip {
@@ -1468,9 +1372,7 @@ pub fn unasked_of(ed: &Editor, sets: &Sets, t: &Targets) -> Vec<Key> {
 
 /// Keys of kinds outside the building that a filter passes without asking for them.
 pub fn unasked_keys(ed: &Editor, text: &str) -> Vec<Key> {
-    let Ok(q) = query::parse(text) else {
-        return vec![];
-    };
+    let Ok(q) = query::parse(text) else { return vec![] };
     let env = query::Env::tool(ed);
     let f = query::Filter::new(&q.expr, &env);
     rows::listed_for(ed, Some(text))
@@ -1493,16 +1395,8 @@ pub fn check_filter_keys(ed: &Editor, e: &query::Expr) -> Result<(), String> {
     }
     let listed = rows::listed(ed);
     let mut known = query::known_keys(&listed);
-    if listed
-        .iter()
-        .any(|r| matches!(r.cat, "wall" | "door" | "window" | "opening"))
-    {
-        for k in [
-            rows::IS_EXTERNAL,
-            rows::INTERIOR,
-            rows::FACADE,
-            rows::ORIENTATION,
-        ] {
+    if listed.iter().any(|r| matches!(r.cat, "wall" | "door" | "window" | "opening")) {
+        for k in [rows::IS_EXTERNAL, rows::INTERIOR, rows::FACADE, rows::ORIENTATION] {
             if !known.iter().any(|x| x == k) {
                 known.push(k.to_string());
             }
@@ -1517,11 +1411,7 @@ pub fn check_filter_keys(ed: &Editor, e: &query::Expr) -> Result<(), String> {
     }
     let more = known.len().saturating_sub(KEYS_SHOWN);
     let shown = known[..known.len().min(KEYS_SHOWN)].join(", ");
-    let tail = if more > 0 {
-        format!(" and {more} more")
-    } else {
-        String::new()
-    };
+    let tail = if more > 0 { format!(" and {more} more") } else { String::new() };
     Err(format!(
         "unknown filter key {}: no element of this model has it, so the filter would match nothing. Valid keys: {shown}{tail}",
         bad.iter().map(|k| super::fmt::text(k)).collect::<Vec<_>>().join(", ")
@@ -1611,18 +1501,12 @@ pub(crate) fn find_param<'p>(defs: &'p [ParamDef], key: &str) -> Option<&'p Para
 
 /// A DIN 277 category as the hand's `set` op takes it: the key checked and written in its one
 /// spelling, the parameter defined with the first value in the same step (the edit returned).
-fn din277_assign(
-    set: &mut [query::Assign],
-    defs: &mut Vec<ParamDef>,
-) -> Result<Option<Edit>, PlanError> {
+fn din277_assign(set: &mut [query::Assign], defs: &mut Vec<ParamDef>) -> Result<Option<Edit>, PlanError> {
     use ddc_model::din277;
     let mut any = false;
     for a in set.iter_mut().filter(|a| din277::is_field(&a.key)) {
         let query::Val::Lit(t) = &a.val else {
-            return Err(PlanError(format!(
-                "`{}` takes a category key such as NUF1",
-                din277::PARAM
-            )));
+            return Err(PlanError(format!("`{}` takes a category key such as NUF1", din277::PARAM)));
         };
         let k = din277::canonical(t).map_err(PlanError)?;
         a.key = din277::PARAM.to_string();
@@ -1632,10 +1516,7 @@ fn din277_assign(
     if !any || find_param(defs, din277::PARAM).is_some() {
         return Ok(None);
     }
-    defs.push(ParamDef {
-        id: 0,
-        spec: din277::param_spec(),
-    });
+    defs.push(ParamDef { id: 0, spec: din277::param_spec() });
     Ok(Some(Edit::NewParam(din277::param_spec())))
 }
 
@@ -1657,17 +1538,9 @@ fn with_slot_ids(text: &str, slots: &HashMap<u32, i64>) -> String {
     while let Some(i) = rest.find(":n") {
         let (head, tail) = rest.split_at(i);
         let digits: String = tail[2..].chars().take_while(char::is_ascii_digit).collect();
-        let named = head
-            .chars()
-            .next_back()
-            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
+        let named = head.chars().next_back().is_some_and(|c| c.is_ascii_alphabetic() || c == '_');
         out.push_str(head);
-        match digits
-            .parse::<u32>()
-            .ok()
-            .filter(|_| named)
-            .and_then(|n| slots.get(&n))
-        {
+        match digits.parse::<u32>().ok().filter(|_| named).and_then(|n| slots.get(&n)) {
             Some(id) => {
                 out.push_str(&format!(":{id}"));
                 rest = &tail[2 + digits.len()..];
@@ -1692,10 +1565,7 @@ fn compile_assign(
     let mut defs = cx.ed.model.params()?;
     let mut set = set.to_vec();
     // a roof's walls or join may name elements of this plan: wall:n4 is the row slot 4 became
-    for a in set
-        .iter_mut()
-        .filter(|a| matches!(a.key.as_str(), "walls" | "join"))
-    {
+    for a in set.iter_mut().filter(|a| matches!(a.key.as_str(), "walls" | "join")) {
         if let query::Val::Lit(text) = &mut a.val {
             *text = with_slot_ids(text, cx.slots);
         }
@@ -1741,11 +1611,7 @@ fn compile_assign(
             let Some((op, by)) = relative else {
                 return Ok(value.clone());
             };
-            let cur = cx
-                .ed
-                .model
-                .param_value_of(d, kind, id)
-                .map_err(|e| e.to_string())?;
+            let cur = cx.ed.model.param_value_of(d, kind, id).map_err(|e| e.to_string())?;
             rel_value::param_value(d.spec.ptype, cur, op, by, cx.ed.tool.units).map(Some)
         };
         let mut types_seen: HashSet<(&'static str, i64)> = HashSet::new();
@@ -1779,11 +1645,7 @@ fn compile_assign(
                 let v = match value_at(cx, tt, t) {
                     Ok(v) => v,
                     Err(why) => {
-                        cx.skips.push(Skip {
-                            cat: cat.to_string(),
-                            id: k.id,
-                            why,
-                        });
+                        cx.skips.push(Skip { cat: cat.to_string(), id: k.id, why });
                         continue;
                     }
                 };
@@ -1801,11 +1663,7 @@ fn compile_assign(
                 let v = match value_at(cx, table, k.id) {
                     Ok(v) => v,
                     Err(why) => {
-                        cx.skips.push(Skip {
-                            cat: cat.to_string(),
-                            id: k.id,
-                            why,
-                        });
+                        cx.skips.push(Skip { cat: cat.to_string(), id: k.id, why });
                         continue;
                     }
                 };
@@ -1831,16 +1689,8 @@ fn compile_assign(
     if !fields.is_empty() {
         let mut sels = Vec::with_capacity(keys.len());
         for k in &keys {
-            if !matches!(
-                k.table(),
-                "wall" | "opening" | "slab" | "room" | "curtain_wall"
-            ) {
-                let Some(a) = fields
-                    .iter()
-                    .find(|a| !routed.contains(&(k.el(), a.key.clone())))
-                else {
-                    continue;
-                };
+            if !matches!(k.table(), "wall" | "opening" | "slab" | "room" | "curtain_wall") {
+                let Some(a) = fields.iter().find(|a| !routed.contains(&(k.el(), a.key.clone()))) else { continue };
                 return Err(PlanError(not_settable(&cx.ed.model, k, &a.key)));
             }
             let Some(s) = rows::sel_of(*k) else { continue };
@@ -1848,14 +1698,9 @@ fn compile_assign(
             cx.declared.insert(k.el());
         }
         let owned: Vec<query::Assign> = fields.into_iter().cloned().collect();
-        let field_edits = query::assign_edits_in(
-            &cx.ed.model,
-            cx.ed.tool.units,
-            query::NumIn::Tool,
-            &sels,
-            &owned,
-        )
-        .map_err(|e| PlanError(e.to_string()))?;
+        let field_edits =
+            query::assign_edits_in(&cx.ed.model, cx.ed.tool.units, query::NumIn::Tool, &sels, &owned)
+                .map_err(|e| PlanError(e.to_string()))?;
         // an opening size passes the checks of the panel: an element that fails is skipped with
         // its reason; when every one fails, the item stops and names the first
         let (kept, refused) = crate::multi_edit::screen_openings(&cx.ed, field_edits);
@@ -1870,35 +1715,17 @@ fn compile_assign(
                 .iter()
                 .take(SIZE_NAMED)
                 .map(|(id, why)| {
-                    let el = if what(why) == "wall" {
-                        format!("wall {id}")
-                    } else {
-                        opening_ref(m, *id)
-                    };
-                    format!(
-                        "{el} cannot take this size: {}",
-                        place_why(m, why, cx.ed.tool.units)
-                    )
+                    let el = if what(why) == "wall" { format!("wall {id}") } else { opening_ref(m, *id) };
+                    format!("{el} cannot take this size: {}", place_why(m, why, cx.ed.tool.units))
                 })
                 .collect();
             let more = refused.len().saturating_sub(SIZE_NAMED);
-            let more = if more > 0 {
-                format!("; {more} more")
-            } else {
-                String::new()
-            };
-            return Err(PlanError(CmdError::wire(
-                ErrorCode::InvalidArgs,
-                format!("{}{more}", each.join("; ")),
-            )));
+            let more = if more > 0 { format!("; {more} more") } else { String::new() };
+            return Err(PlanError(CmdError::wire(ErrorCode::InvalidArgs, format!("{}{more}", each.join("; ")))));
         }
         for (id, why) in &refused {
             let text = why.text(crate::ui_is_ru(), cx.ed.tool.units);
-            cx.skips.push(Skip {
-                cat: what(why).to_string(),
-                id: *id,
-                why: text,
-            });
+            cx.skips.push(Skip { cat: what(why).to_string(), id: *id, why: text });
         }
         edits.extend(kept);
     }
@@ -1940,16 +1767,8 @@ fn not_settable(m: &ddc_model::Model, k: &Key, key: &str) -> String {
         return format!("field {field} cannot be set on {}: {why}", k.cat);
     }
     let rows = crate::elem::api::describe(m, k.table(), k.id).unwrap_or_default();
-    let have: Vec<String> = rows
-        .iter()
-        .filter(|r| r.editable)
-        .map(|r| super::fmt::text(&r.name))
-        .collect();
-    format!(
-        "field {field} cannot be set on {}: use one of {}",
-        k.cat,
-        have.join(", ")
-    )
+    let have: Vec<String> = rows.iter().filter(|r| r.editable).map(|r| super::fmt::text(&r.name)).collect();
+    format!("field {field} cannot be set on {}: use one of {}", k.cat, have.join(", "))
 }
 
 type Routed = HashSet<(ElKey, String)>;
@@ -1991,8 +1810,7 @@ fn route_fields<'a>(
                 query::Val::Metres(x) if row.kind == "length" => x.to_string(),
                 _ if row.kind == "length" => {
                     query::check_tool_numbers(text).map_err(PlanError)?;
-                    query::tool_metres(&a.key, text, cx.ed.tool.units)
-                        .unwrap_or_else(|| text.clone())
+                    query::tool_metres(&a.key, text, cx.ed.tool.units).unwrap_or_else(|| text.clone())
                 }
                 _ => text.clone(),
             };
@@ -2032,12 +1850,8 @@ fn route_fam_params<'a>(
             };
             let key = a.key.trim().to_lowercase();
             // the key arrives canonical (Tag reads as mark): match the name, then its canonical form
-            let p = f
-                .params
-                .iter()
-                .find(|p| p.name.to_lowercase() == key || f.label(&p.name).to_lowercase() == key);
-            let Some(p) = p.or_else(|| f.params.iter().find(|p| query::canon(&p.name) == key))
-            else {
+            let p = f.params.iter().find(|p| p.name.to_lowercase() == key || f.label(&p.name).to_lowercase() == key);
+            let Some(p) = p.or_else(|| f.params.iter().find(|p| query::canon(&p.name) == key)) else {
                 rest = true;
                 continue;
             };
@@ -2060,20 +1874,8 @@ fn route_fam_params<'a>(
                     }
                 }
             };
-            let step = super::modify_plan::ToolStep::FamParam {
-                inst: k.id,
-                fid,
-                name: p.name.clone(),
-                text,
-            };
-            push(
-                cx,
-                out,
-                ModelStep::Tool {
-                    step,
-                    expect: vec![],
-                },
-            )?;
+            let step = super::modify_plan::ToolStep::FamParam { inst: k.id, fid, name: p.name.clone(), text };
+            push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
             cx.declared.insert(k.el());
             routed.insert((k.el(), a.key.clone()));
         }
@@ -2092,21 +1894,8 @@ fn elem_step(
     value: String,
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
-    let step = super::modify_plan::ToolStep::ElemSet {
-        table,
-        id,
-        name,
-        value,
-        scope: ddc_model::TypeScope::Auto,
-    };
-    push(
-        cx,
-        out,
-        ModelStep::Tool {
-            step,
-            expect: vec![],
-        },
-    )?;
+    let step = super::modify_plan::ToolStep::ElemSet { table, id, name, value, scope: ddc_model::TypeScope::Auto };
+    push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
     Ok(())
 }
 
@@ -2123,14 +1912,10 @@ fn compile_material(
 ) -> Result<(), PlanError> {
     use ddc_model::{TypeKind, TypeRef};
     let query::Val::Lit(text) = &a.val else {
-        return Err(PlanError(
-            "material takes a material name, not a formula".to_string(),
-        ));
+        return Err(PlanError("material takes a material name, not a formula".to_string()));
     };
     if text.trim().is_empty() {
-        return Err(PlanError(
-            "material needs a name: see list_materials".to_string(),
-        ));
+        return Err(PlanError("material needs a name: see list_materials".to_string()));
     }
     let mat = super::materials::canon(&super::materials::names(&cx.ed.model), text.trim());
     let mut groups: Vec<(TypeRef, Vec<(&'static str, i64)>)> = vec![];
@@ -2170,15 +1955,7 @@ fn compile_material(
         tables.dedup();
         for table in tables {
             let ids = users.iter().filter(|u| u.0 == table).map(|u| u.1).collect();
-            push(
-                cx,
-                out,
-                ModelStep::Retype {
-                    table,
-                    ids,
-                    ty: TypeRef::new(t.kind, to),
-                },
-            )?;
+            push(cx, out, ModelStep::Retype { table, ids, ty: TypeRef::new(t.kind, to) })?;
         }
     }
     Ok(())
@@ -2197,70 +1974,40 @@ fn material_type(
         .ed
         .model
         .sql()
-        .query_row(&format!("SELECT name FROM {tt} WHERE id=?1"), [ty], |r| {
-            r.get(0)
-        })
+        .query_row(&format!("SELECT name FROM {tt} WHERE id=?1"), [ty], |r| r.get(0))
         .map_err(sql)?;
     let layers_of = |m: &ddc_model::Model, id: i64| -> Result<Vec<LayerSpec>, PlanError> {
-        let (lt, key) = if tt == "wall_type" {
-            ("wall_type_layer", "wtype")
-        } else {
-            ("slab_type_layer", "stype")
-        };
+        let (lt, key) = if tt == "wall_type" { ("wall_type_layer", "wtype") } else { ("slab_type_layer", "stype") };
         let mut st = m
             .sql()
-            .prepare(&format!(
-                "SELECT material, thickness FROM {lt} WHERE {key}=?1 ORDER BY pos"
-            ))
+            .prepare(&format!("SELECT material, thickness FROM {lt} WHERE {key}=?1 ORDER BY pos"))
             .map_err(sql)?;
         let rows = st
-            .query_map([id], |r| {
-                Ok(LayerSpec {
-                    material: r.get(0)?,
-                    thickness: r.get(1)?,
-                })
-            })
+            .query_map([id], |r| Ok(LayerSpec { material: r.get(0)?, thickness: r.get(1)? }))
             .map_err(sql)?;
         rows.collect::<Result<_, _>>().map_err(sql)
     };
     let member = |m: &ddc_model::Model, id: i64| -> Result<(String, String), PlanError> {
         m.sql()
-            .query_row(
-                "SELECT shape, material FROM member_type WHERE id=?1",
-                [id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
+            .query_row("SELECT shape, material FROM member_type WHERE id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
             .map_err(sql)
     };
     let all_ids: Vec<i64> = {
-        let mut st = cx
-            .ed
-            .model
-            .sql()
-            .prepare(&format!("SELECT id FROM {tt} ORDER BY id"))
-            .map_err(sql)?;
+        let mut st = cx.ed.model.sql().prepare(&format!("SELECT id FROM {tt} ORDER BY id")).map_err(sql)?;
         let rows = st.query_map([], |r| r.get(0)).map_err(sql)?;
         rows.collect::<Result<_, _>>().map_err(sql)?
     };
     let free_name = |m: &ddc_model::Model| -> String {
         let taken = |n: &str| {
             m.sql()
-                .query_row(
-                    &format!("SELECT 1 FROM {tt} WHERE name=?1"),
-                    [n],
-                    |_| Ok(()),
-                )
+                .query_row(&format!("SELECT 1 FROM {tt} WHERE name=?1"), [n], |_| Ok(()))
                 .is_ok()
         };
         let base = format!("{name} {mat}");
         (1..)
-            .map(|i| {
-                if i == 1 {
-                    base.clone()
-                } else {
-                    format!("{base} {i}")
-                }
-            })
+            .map(|i| if i == 1 { base.clone() } else { format!("{base} {i}") })
             .find(|n| !taken(n))
             .unwrap_or(base)
     };
@@ -2269,42 +2016,22 @@ fn material_type(
         if cur == mat {
             return Ok(None);
         }
-        if let Some(id) = all_ids
-            .iter()
-            .copied()
-            .find(|id| member(&cx.ed.model, *id).is_ok_and(|(s, m)| s == shape && m == mat))
-        {
+        if let Some(id) = all_ids.iter().copied().find(|id| {
+            member(&cx.ed.model, *id).is_ok_and(|(s, m)| s == shape && m == mat)
+        }) {
             return Ok(Some(id));
         }
-        let shape = MemberShape::parse(&shape).ok_or_else(|| {
-            PlanError(format!(
-                "stored section does not parse: {}",
-                super::fmt::text(&shape)
-            ))
-        })?;
-        let elem = NewResolved::MemberType {
-            name: free_name(&cx.ed.model),
-            shape,
-            material: mat.to_string(),
-        };
-        let id = push(
-            cx,
-            out,
-            ModelStep::Add {
-                elem: Box::new(elem),
-                expect: 0,
-            },
-        )?;
+        let shape = MemberShape::parse(&shape)
+            .ok_or_else(|| PlanError(format!("stored section does not parse: {}", super::fmt::text(&shape))))?;
+        let elem = NewResolved::MemberType { name: free_name(&cx.ed.model), shape, material: mat.to_string() };
+        let id = push(cx, out, ModelStep::Add { elem: Box::new(elem), expect: 0 })?;
         return Ok(id.first().copied().inspect(|i| {
             cx.declared.insert((tt.to_string(), *i));
         }));
     }
     let mut layers = layers_of(&cx.ed.model, ty)?;
     if layers.is_empty() {
-        return Err(PlanError(format!(
-            "type {} has no layers",
-            super::fmt::text(&name)
-        )));
+        return Err(PlanError(format!("type {} has no layers", super::fmt::text(&name))));
     }
     let mut main = 0;
     for (i, l) in layers.iter().enumerate() {
@@ -2323,22 +2050,11 @@ fn material_type(
     }
     let name = free_name(&cx.ed.model);
     let elem = if tt == "wall_type" {
-        NewResolved::WallType {
-            name,
-            layers,
-            roles: vec![],
-        }
+        NewResolved::WallType { name, layers, roles: vec![] }
     } else {
         NewResolved::SlabType { name, layers }
     };
-    let id = push(
-        cx,
-        out,
-        ModelStep::Add {
-            elem: Box::new(elem),
-            expect: 0,
-        },
-    )?;
+    let id = push(cx, out, ModelStep::Add { elem: Box::new(elem), expect: 0 })?;
     Ok(id.first().copied().inspect(|i| {
         cx.declared.insert((tt.to_string(), *i));
     }))
@@ -2359,32 +2075,19 @@ fn compile_replace(
     for k in &keys {
         let table = k.table();
         // stairs, railings and curtain walls: the properties panel's own type change
-        if let Some(kind) = ddc_model::elem_types::KINDS
-            .iter()
-            .copied()
-            .find(|x| *x == table)
-        {
+        if let Some(kind) = ddc_model::elem_types::KINDS.iter().copied().find(|x| *x == table) {
             if to_table != "elem_type" {
-                return Err(PlanError(format!(
-                    "{} is a {to_table}, {} needs a {kind} type",
-                    to.text(),
-                    k.cat
-                )));
+                return Err(PlanError(format!("{} is a {to_table}, {} needs a {kind} type", to.text(), k.cat)));
             }
-            let of: Option<String> =
-                rusqlite::OptionalExtension::optional(cx.ed.model.sql().query_row(
-                    "SELECT kind FROM elem_type WHERE id=?1",
-                    [to_id],
-                    |r| r.get(0),
-                ))?;
+            let of: Option<String> = rusqlite::OptionalExtension::optional(cx.ed.model.sql().query_row(
+                "SELECT kind FROM elem_type WHERE id=?1",
+                [to_id],
+                |r| r.get(0),
+            ))?;
             match of {
                 None => return Err(PlanError(format!("no type {}", to.text()))),
                 Some(o) if o != kind => {
-                    return Err(PlanError(format!(
-                        "{} is a {o} type, {} needs a {kind} type",
-                        to.text(),
-                        k.cat
-                    )))
+                    return Err(PlanError(format!("{} is a {o} type, {} needs a {kind} type", to.text(), k.cat)))
                 }
                 _ => {}
             }
@@ -2442,20 +2145,8 @@ fn compile_replace(
         }
     }
     for (table, id) in elems {
-        let step = super::modify_plan::ToolStep::ElemType {
-            table,
-            id,
-            to: Some(to_id),
-            new_name: None,
-        };
-        push(
-            cx,
-            out,
-            ModelStep::Tool {
-                step,
-                expect: vec![],
-            },
-        )?;
+        let step = super::modify_plan::ToolStep::ElemType { table, id, to: Some(to_id), new_name: None };
+        push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
     }
     Ok(())
 }
@@ -2467,9 +2158,7 @@ pub fn type_table(cat: &str) -> Result<&'static str, PlanError> {
         "slab_type" | "floor_type" | "roof_type" | "ceiling_type" => "slab_type",
         "member_type" | "column_type" | "beam_type" => "member_type",
         "comp_type" | "door_type" | "window_type" | "family_type" => "comp_type",
-        "elem_type" | "stair_type" | "railing_type" | "curtain_wall_type" | "curtain_type" => {
-            "elem_type"
-        }
+        "elem_type" | "stair_type" | "railing_type" | "curtain_wall_type" | "curtain_type" => "elem_type",
         other => {
             return Err(PlanError(format!(
                 "not a type reference: {}",
@@ -2511,33 +2200,18 @@ const SIZE_NAMED: usize = 4;
 fn opening_ref(m: &ddc_model::Model, id: i64) -> String {
     let kind = m
         .sql()
-        .query_row("SELECT kind FROM opening WHERE id=?1", [id], |r| {
-            r.get::<_, String>(0)
-        })
+        .query_row("SELECT kind FROM opening WHERE id=?1", [id], |r| r.get::<_, String>(0))
         .unwrap_or_default()
         .to_lowercase();
-    let cat = if kind.contains("door") {
-        "door"
-    } else if kind.contains("window") {
-        "window"
-    } else {
-        "opening"
-    };
+    let cat = if kind.contains("door") { "door" } else if kind.contains("window") { "window" } else { "opening" };
     format!("{cat}:{id}")
 }
 
 /// Why an opening size does not fit, with the opening it would overlap named as a reference.
-fn place_why(
-    m: &ddc_model::Model,
-    why: &crate::opening_tool::PlaceError,
-    u: crate::units::Units,
-) -> String {
+fn place_why(m: &ddc_model::Model, why: &crate::opening_tool::PlaceError, u: crate::units::Units) -> String {
     match why {
         crate::opening_tool::PlaceError::Overlap { other } if *other > 0 => {
-            format!(
-                "it would overlap {} on the same wall",
-                opening_ref(m, *other)
-            )
+            format!("it would overlap {} on the same wall", opening_ref(m, *other))
         }
         _ => why.text(false, u),
     }
@@ -2546,34 +2220,21 @@ fn place_why(
 /// A new opening that overlaps one the model holds is refused with the manual opening tool's
 /// rule (`opening_tool::validate`) and reason. Size and wall-end misfits keep their own refusal
 /// at apply; new openings of one call may overlap each other (a screen pattern does).
-fn refuse_misfit_openings(
-    cx: &CompileCx<'_>,
-    opens: &[(i64, OpeningSpec, Swing)],
-) -> Result<(), PlanError> {
+fn refuse_misfit_openings(cx: &CompileCx<'_>, opens: &[(i64, OpeningSpec, Swing)]) -> Result<(), PlanError> {
     use crate::opening_tool::PlaceError;
     if opens.is_empty() {
         return Ok(());
     }
-    let fit = crate::fit_check::Fit::load(&cx.ed.model)
-        .unwrap_or_else(|_| crate::fit_check::Fit::of_editor(cx.ed));
+    let fit = crate::fit_check::Fit::load(&cx.ed.model).unwrap_or_else(|_| crate::fit_check::Fit::of_editor(cx.ed));
     let edits: Vec<Edit> = opens
         .iter()
-        .map(|(wall, spec, swing)| Edit::NewOpening {
-            wall: *wall,
-            spec: spec.clone(),
-            swing: *swing,
-        })
+        .map(|(wall, spec, swing)| Edit::NewOpening { wall: *wall, spec: spec.clone(), swing: *swing })
         .collect();
     let refused = crate::fit_check::screen(&fit, &edits);
-    let Some(r) = refused
-        .iter()
-        .find(|r| matches!(r.why, PlaceError::Overlap { other } if other > 0))
-    else {
+    let Some(r) = refused.iter().find(|r| matches!(r.why, PlaceError::Overlap { other } if other > 0)) else {
         return Ok(());
     };
-    let PlaceError::Overlap { other } = r.why else {
-        return Ok(());
-    };
+    let PlaceError::Overlap { other } = r.why else { return Ok(()) };
     let (wall, spec, _) = &opens[r.index];
     let u = cx.ed.tool.units;
     Err(PlanError(CmdError::wire(
@@ -2599,11 +2260,7 @@ fn roof_type_or_default(cx: &CompileCx<'_>, r: &Option<ElRef>) -> Result<i64, Pl
         .ed
         .model
         .sql()
-        .query_row(
-            "SELECT min(id) FROM slab_type WHERE name LIKE 'Gen Flat Roof%'",
-            [],
-            |x| x.get::<_, Option<i64>>(0),
-        )
+        .query_row("SELECT min(id) FROM slab_type WHERE name LIKE 'Gen Flat Roof%'", [], |x| x.get::<_, Option<i64>>(0))
         .map_err(|e| PlanError(e.to_string()))?;
     match flat {
         Some(id) => Ok(id),
@@ -2613,16 +2270,10 @@ fn roof_type_or_default(cx: &CompileCx<'_>, r: &Option<ElRef>) -> Result<i64, Pl
 
 /// The standard type of an element that names none, when the model has no type of its kind:
 /// the one the drawing tools make. Walls have none there either.
-fn standard_type(
-    cx: &mut CompileCx<'_>,
-    e: &NewElem,
-    out: &mut Vec<ModelStep>,
-) -> Result<(), PlanError> {
+fn standard_type(cx: &mut CompileCx<'_>, e: &NewElem, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
     let table = match e {
         NewElem::Column { mtype: None, .. } | NewElem::Beam { mtype: None, .. } => "member_type",
-        NewElem::Slab { stype: None, .. }
-        | NewElem::Ceiling { stype: None, .. }
-        | NewElem::Roof { stype: None, .. } => "slab_type",
+        NewElem::Slab { stype: None, .. } | NewElem::Ceiling { stype: None, .. } | NewElem::Roof { stype: None, .. } => "slab_type",
         _ => return Ok(()),
     };
     if first_id(cx, table).is_ok() {
@@ -2630,17 +2281,10 @@ fn standard_type(
     }
     let elem = if table == "member_type" {
         let (name, shape, material) = ddc_model::standard_member_type();
-        NewResolved::MemberType {
-            name: name.to_string(),
-            shape,
-            material: material.to_string(),
-        }
+        NewResolved::MemberType { name: name.to_string(), shape, material: material.to_string() }
     } else {
         let (name, layers) = ddc_model::standard_slab_type();
-        NewResolved::SlabType {
-            name: name.to_string(),
-            layers,
-        }
+        NewResolved::SlabType { name: name.to_string(), layers }
     };
     super::gen_map::new_type(cx, out, table, elem)?;
     Ok(())
@@ -2657,10 +2301,7 @@ fn type_created(
     let mut typed = vec![];
     for (i, s) in lib.iter().enumerate() {
         if let Some(s) = s {
-            let id = *cx
-                .slots
-                .get(&(slot0 + i as u32))
-                .ok_or("a typed opening was not created")?;
+            let id = *cx.slots.get(&(slot0 + i as u32)).ok_or("a typed opening was not created")?;
             typed.push((id, s.clone()));
         }
     }
@@ -2738,7 +2379,10 @@ pub(super) fn compile_create(
     Ok(())
 }
 
-pub(super) fn resolve_group(cx: &CompileCx<'_>, group: &[NewElem]) -> Result<ModelStep, PlanError> {
+pub(super) fn resolve_group(
+    cx: &CompileCx<'_>,
+    group: &[NewElem],
+) -> Result<ModelStep, PlanError> {
     let mut walls = vec![];
     let mut bulges = vec![];
     let mut slabs = vec![];
@@ -2855,24 +2499,17 @@ pub(super) fn resolve_group(cx: &CompileCx<'_>, group: &[NewElem]) -> Result<Mod
                     Some((fam, ty)) => comp_type_by_names(cx, fam, ty)?,
                     None => id_of(cx.slots, ctype)?,
                 };
-                let (host, at, rotation) = if matches!(host, CompHost::None) {
-                    auto_host(cx, *level, cid, *at, *rotation)
-                } else {
-                    (host, *at, *rotation)
-                };
+                let (host, at, rotation) =
+                    if matches!(host, CompHost::None) { auto_host(cx, *level, cid, *at, *rotation) } else { (host, *at, *rotation) };
                 let mut spec = CompSpec::at(*level, cid, at.0, at.1);
                 spec.at = at;
                 spec.rotation = rotation;
                 spec.host = host;
                 if *scale != 1.0 {
-                    spec.values
-                        .push(("Scale".into(), ddc_geom::component::Value::Num(*scale)));
+                    spec.values.push(("Scale".into(), ddc_geom::component::Value::Num(*scale)));
                 }
                 if *min_clear > 0.0 {
-                    spec.values.push((
-                        "MinClear".into(),
-                        ddc_geom::component::Value::Num(*min_clear),
-                    ));
+                    spec.values.push(("MinClear".into(), ddc_geom::component::Value::Num(*min_clear)));
                 }
                 spec.values.extend(values.iter().cloned());
                 comps.push(spec);
@@ -2938,11 +2575,7 @@ pub(super) fn resolve_group(cx: &CompileCx<'_>, group: &[NewElem]) -> Result<Mod
                 vault,
                 eave,
             } => {
-                let slopes = if edges.len() == ring.len() {
-                    edges.clone()
-                } else {
-                    vec![*slope; ring.len()]
-                };
+                let slopes = if edges.len() == ring.len() { edges.clone() } else { vec![*slope; ring.len()] };
                 let kind = match (vault, eave) {
                     (Some(v), _) => RoofKind::Extrusion {
                         a: v.a,
@@ -2966,12 +2599,7 @@ pub(super) fn resolve_group(cx: &CompileCx<'_>, group: &[NewElem]) -> Result<Mod
                     (None, None) if slopes.iter().all(|s| s.is_none()) => {
                         let ring = ddc_gen::project::outset_ring(ring, *overhang);
                         let tail = ring.first().copied().unwrap_or_default();
-                        RoofKind::Arrow {
-                            ring,
-                            tail,
-                            head: (tail.0 + 1.0, tail.1),
-                            rise: 0.0,
-                        }
+                        RoofKind::Arrow { ring, tail, head: (tail.0 + 1.0, tail.1), rise: 0.0 }
                     }
                     (None, None) => RoofKind::Footprint {
                         ring: ring.clone(),
@@ -2983,11 +2611,7 @@ pub(super) fn resolve_group(cx: &CompileCx<'_>, group: &[NewElem]) -> Result<Mod
                     level: *level,
                     slab_type: roof_type_or_default(cx, stype)?,
                     offset: *offset,
-                    overhang: if matches!(kind, RoofKind::Footprint { .. }) {
-                        *overhang
-                    } else {
-                        0.0
-                    },
+                    overhang: if matches!(kind, RoofKind::Footprint { .. }) { *overhang } else { 0.0 },
                     fascia: 0.0,
                     kind,
                 }));
@@ -2998,11 +2622,7 @@ pub(super) fn resolve_group(cx: &CompileCx<'_>, group: &[NewElem]) -> Result<Mod
                 origin,
                 angle,
             } => {
-                return add(NewResolved::Stair(
-                    cx.ed
-                        .model
-                        .country_stair(*level, *top_level, *origin, *angle),
-                ));
+                return add(NewResolved::Stair(cx.ed.model.country_stair(*level, *top_level, *origin, *angle)));
             }
             NewElem::GenStair {
                 level,
@@ -3016,10 +2636,7 @@ pub(super) fn resolve_group(cx: &CompileCx<'_>, group: &[NewElem]) -> Result<Mod
                 landing,
             } => {
                 // the country's going; the riser the AI gives stays
-                let mut s = cx
-                    .ed
-                    .model
-                    .country_stair(*level, *top_level, *origin, *angle);
+                let mut s = cx.ed.model.country_stair(*level, *top_level, *origin, *angle);
                 s.top_offset = *top_offset;
                 s.shape = *shape;
                 s.post = shape.takes_post();
@@ -3065,22 +2682,14 @@ pub(super) fn resolve_group(cx: &CompileCx<'_>, group: &[NewElem]) -> Result<Mod
             NewElem::Grid { name, a, b } => {
                 return add(NewResolved::Grid(GridSpec::line(name, *a, *b)));
             }
-            NewElem::Railing {
-                level,
-                path,
-                stair,
-                height,
-            } => {
+            NewElem::Railing { level, path, stair, height } => {
                 let host = match stair {
                     Some((r, side)) => {
                         let k = resolve_ref(cx, r)?;
                         if k.table() != "stair" {
                             return Err(PlanError(format!("{} is not a stair", r.text())));
                         }
-                        ddc_model::RailingHost::Stair {
-                            stair: k.id,
-                            side: *side,
-                        }
+                        ddc_model::RailingHost::Stair { stair: k.id, side: *side }
                     }
                     None if path.len() >= 2 => ddc_model::RailingHost::Path(path.clone()),
                     None => return Err(PlanError("a railing needs a stair or two points".into())),
@@ -3089,12 +2698,7 @@ pub(super) fn resolve_group(cx: &CompileCx<'_>, group: &[NewElem]) -> Result<Mod
                 s.height = *height;
                 return add(NewResolved::Railing(s));
             }
-            NewElem::SteelConn {
-                level,
-                kind,
-                members,
-                params,
-            } => {
+            NewElem::SteelConn { level, kind, members, params } => {
                 let kind = ddc_geom::steel::ConnKind::parse(kind)
                     .ok_or_else(|| PlanError(format!("unknown connection type {kind}")))?;
                 if let Some(why) = kind.cut_not_made() {
@@ -3161,24 +2765,21 @@ pub(super) fn resolve_group(cx: &CompileCx<'_>, group: &[NewElem]) -> Result<Mod
                 } else {
                     GridLines::Spacing(spacing.1)
                 };
-                return add(NewResolved::Curtain(
-                    CurtainSpec {
-                        level: *level,
-                        name: name.clone(),
-                        a: *a,
-                        b: *b,
-                        bulge: *bulge,
-                        base_offset: *base_offset,
-                        height: *height,
-                        u: GridLines::Spacing(spacing.0),
-                        v,
-                        interior: sec,
-                        border: sec,
-                        lines: Default::default(),
-                        top: vec![],
-                    },
-                    if spandrel < *height { spandrel } else { 0.0 },
-                ));
+                return add(NewResolved::Curtain(CurtainSpec {
+                    level: *level,
+                    name: name.clone(),
+                    a: *a,
+                    b: *b,
+                    bulge: *bulge,
+                    base_offset: *base_offset,
+                    height: *height,
+                    u: GridLines::Spacing(spacing.0),
+                    v,
+                    interior: sec,
+                    border: sec,
+                    lines: Default::default(),
+                    top: vec![],
+                }, if spandrel < *height { spandrel } else { 0.0 }));
             }
         }
     }
@@ -3247,27 +2848,18 @@ pub(super) fn compile_delete(
     let mut edits = vec![];
     // openings first: deleting a wall takes its openings with it
     for (t, id) in keys.iter().filter(|k| k.0 == "opening") {
-        edits.push(Edit::Delete {
-            table: "opening",
-            id: *id,
-        });
+        edits.push(Edit::Delete { table: "opening", id: *id });
         cx.declared.insert((t.clone(), *id));
     }
     let mut late = vec![];
     for (t, id) in keys.iter().filter(|k| k.0 != "opening") {
         cx.declared.insert((t.clone(), *id));
         match t.as_str() {
-            "wall" => edits.push(Edit::Delete {
-                table: "wall",
-                id: *id,
-            }),
+            "wall" => edits.push(Edit::Delete { table: "wall", id: *id }),
             "room" => edits.push(Edit::DeleteRoom(*id)),
             "col" => edits.push(Edit::DeleteColumn(*id)),
             "beam" => edits.push(Edit::DeleteBeam(*id)),
-            "slab" => edits.push(Edit::Delete {
-                table: "slab",
-                id: *id,
-            }),
+            "slab" => edits.push(Edit::Delete { table: "slab", id: *id }),
             "curtain_wall" => edits.push(Edit::DeleteCurtain(*id)),
             "ceiling" | "comp" | "roof" | "stair" | "railing" | "mep_run" | "mesh" => {
                 let table: &'static str = rows::ELEMENT_TABLES
@@ -3332,12 +2924,10 @@ fn compile_type(
             "slab_type",
         ),
         "column" | "beam" => {
-            let text = t.shape.as_deref().ok_or_else(|| {
-                format!(
-                    "a member type needs a shape: {}",
-                    super::section_text::FORMS
-                )
-            })?;
+            let text = t
+                .shape
+                .as_deref()
+                .ok_or_else(|| format!("a member type needs a shape: {}", super::section_text::FORMS))?;
             let text = super::section_text::of(&t.name, &serde_json::json!({ "shape": text }))?;
             let shape = MemberShape::parse(&text)
                 .ok_or_else(|| PlanError(format!("bad shape: {}", super::fmt::text(&text))))?;
@@ -3357,26 +2947,15 @@ fn compile_type(
                 .ok_or("a family type needs a family name")?
                 .trim()
                 .to_lowercase();
-            let mut have = cx
-                .ed
-                .model
-                .families()?
-                .iter()
-                .any(|f| f.1.to_lowercase() == want);
+            let mut have = cx.ed.model.families()?.iter().any(|f| f.1.to_lowercase() == want);
             let mut def = t.def.clone();
             // a plan read back from its text form carries the name only: the catalog has the text
             if !have && def.is_none() {
-                let all =
-                    super::fam_find::known(&cx.ed.model, crate::complib::user_dir().as_deref());
+                let all = super::fam_find::known(&cx.ed.model, crate::complib::user_dir().as_deref());
                 match super::fam_find::named(&all, &want) {
                     super::fam_find::Named::Is(k) => {
                         want = k.fam.name.to_lowercase();
-                        have = cx
-                            .ed
-                            .model
-                            .families()?
-                            .iter()
-                            .any(|f| f.1.to_lowercase() == want);
+                        have = cx.ed.model.families()?.iter().any(|f| f.1.to_lowercase() == want);
                         def = Some(k.def.clone());
                     }
                     super::fam_find::Named::Near(k) => {
@@ -3386,14 +2965,7 @@ fn compile_type(
                 }
             }
             if let (Some(def), false) = (&def, have) {
-                push(
-                    cx,
-                    out,
-                    ModelStep::Family {
-                        def: def.clone(),
-                        overwrite: false,
-                    },
-                )?;
+                push(cx, out, ModelStep::Family { def: def.clone(), overwrite: false })?;
             }
             let fam = cx
                 .ed
@@ -3413,11 +2985,7 @@ fn compile_type(
         }
         "stair" | "railing" | "curtain" => (
             NewResolved::ElemType {
-                kind: if cat == "curtain" {
-                    "curtain_wall"
-                } else {
-                    cat
-                },
+                kind: if cat == "curtain" { "curtain_wall" } else { cat },
                 name: t.name.clone(),
             },
             "elem_type",
@@ -3446,23 +3014,12 @@ fn comp_type_by_names(cx: &CompileCx<'_>, family: &str, ty: &str) -> Result<i64,
         .families()?
         .into_iter()
         .find(|f| f.1.eq_ignore_ascii_case(family))
-        .ok_or_else(|| {
-            PlanError(format!(
-                "no family {}: the item that makes it is not in the plan",
-                super::fmt::text(family)
-            ))
-        })?;
+        .ok_or_else(|| PlanError(format!("no family {}: the item that makes it is not in the plan", super::fmt::text(family))))?;
     m.comp_types(fam.0)?
         .into_iter()
         .find(|t| t.1.eq_ignore_ascii_case(ty))
         .map(|t| t.0)
-        .ok_or_else(|| {
-            PlanError(format!(
-                "family {} has no type {}",
-                super::fmt::text(family),
-                super::fmt::text(ty)
-            ))
-        })
+        .ok_or_else(|| PlanError(format!("family {} has no type {}", super::fmt::text(family), super::fmt::text(ty))))
 }
 
 fn compile_fix(
@@ -3514,10 +3071,7 @@ fn compile_fix(
 /// Registry rules (`run_with_build`'s set) plus the session's own; a rule id from the session wins.
 pub fn all_rules(extra: &[&'static dyn CheckRule]) -> Vec<&'static dyn CheckRule> {
     let mut v: Vec<&'static dyn CheckRule> = extra.to_vec();
-    for r in ddc_model::checks::rules()
-        .iter()
-        .chain(ddc_model::checks::build_rules())
-    {
+    for r in ddc_model::checks::rules().iter().chain(ddc_model::checks::build_rules()) {
         if !v.iter().any(|x| x.id() == r.id()) {
             v.push(*r);
         }
@@ -3749,33 +3303,22 @@ pub struct ItemTally {
 impl ItemTally {
     pub fn new(steps: &[ModelStep]) -> ItemTally {
         let own = steps.iter().flat_map(exec::created_keys).collect();
-        ItemTally {
-            own,
-            seen: HashMap::new(),
-            c: (0, 0, 0),
-        }
+        ItemTally { own, seen: HashMap::new(), c: (0, 0, 0) }
     }
 
     pub fn add(&mut self, diff: &ModelDiff) {
         // an element left as it was is still there: `finish` must not take it for deleted
-        for k in diff
-            .rows
-            .iter()
-            .filter_map(|r| r.owner.as_ref())
-            .filter(|k| counted(&k.0))
-        {
+        for k in diff.rows.iter().filter_map(|r| r.owner.as_ref()).filter(|k| counted(&k.0)) {
             self.seen.entry(k.clone()).or_default();
         }
         let real = ModelDiff {
-            rows: diff
-                .rows
-                .iter()
-                .filter(|r| !left_as_it_was(r))
-                .cloned()
-                .collect(),
+            rows: diff.rows.iter().filter(|r| !left_as_it_was(r)).cloned().collect(),
             truncated: diff.truncated,
         };
-        for e in group_diff(&real).into_iter().filter(|e| counted(&e.key.0)) {
+        for e in group_diff(&real)
+            .into_iter()
+            .filter(|e| counted(&e.key.0))
+        {
             let bit = match e.kind {
                 RowKind::Created => 1,
                 RowKind::Changed => 2,
@@ -3805,9 +3348,7 @@ impl ItemTally {
             }
             *had |= bit;
             match r.kind {
-                RowKind::Created if r.owner.as_ref().is_none_or(|o| self.own.contains(o)) => {
-                    self.c.0 += 1
-                }
+                RowKind::Created if r.owner.as_ref().is_none_or(|o| self.own.contains(o)) => self.c.0 += 1,
                 RowKind::Created | RowKind::Changed => self.c.1 += 1,
                 RowKind::Deleted => self.c.2 += 1,
             }
@@ -3841,11 +3382,7 @@ fn counted(table: &str) -> bool {
 /// A row that says nothing about its element of `MORE_TABLES`: worked out again after a change
 /// elsewhere, or rewritten with the same numbers up to rounding.
 fn left_as_it_was(r: &ddc_model::RowDiff) -> bool {
-    let Some(owner) = r
-        .owner
-        .as_ref()
-        .filter(|o| rows::MORE_TABLES.contains(&o.0.as_str()))
-    else {
+    let Some(owner) = r.owner.as_ref().filter(|o| rows::MORE_TABLES.contains(&o.0.as_str())) else {
         return false;
     };
     if primary(r, owner) && r.kind != RowKind::Changed {
@@ -3857,12 +3394,10 @@ fn left_as_it_was(r: &ddc_model::RowDiff) -> bool {
     let num = |v: &Option<String>| v.as_deref().and_then(ddc_model::parse_invariant);
     r.kind == RowKind::Changed
         && !r.cells.is_empty()
-        && r.cells
-            .iter()
-            .all(|c| match (num(&c.before), num(&c.after)) {
-                (Some(a), Some(b)) => (a - b).abs() < 1e-9,
-                _ => c.before == c.after,
-            })
+        && r.cells.iter().all(|c| match (num(&c.before), num(&c.after)) {
+            (Some(a), Some(b)) => (a - b).abs() < 1e-9,
+            _ => c.before == c.after,
+        })
 }
 
 fn d_rows(d: &ModelDiff) -> impl Iterator<Item = &ddc_model::RowDiff> {
@@ -4044,14 +3579,9 @@ mod tests {
     #[test]
     fn block_of_fifty_reserves_runs_not_slots() {
         let mut st = PlanState::default();
-        let firsts: Vec<u32> = (1..=50)
-            .map(|i| st.reserve_slots(ddc_gen::project::slots::TOTAL, i))
-            .collect();
+        let firsts: Vec<u32> = (1..=50).map(|i| st.reserve_slots(ddc_gen::project::slots::TOTAL, i)).collect();
         assert!(st.slot_owner.runs() <= 50, "{} runs", st.slot_owner.runs());
-        assert_eq!(
-            st.slot_owner.slots(),
-            50 * ddc_gen::project::slots::TOTAL as u64
-        );
+        assert_eq!(st.slot_owner.slots(), 50 * ddc_gen::project::slots::TOTAL as u64);
         for (i, f) in firsts.iter().enumerate() {
             let t = ddc_gen::project::slots::TOTAL;
             assert_eq!(st.slot_owner.get(f), Some(&(i as u32 + 1)));
@@ -4071,11 +3601,7 @@ mod tests {
         let long = "x".repeat(ddc_ai::catalog::MAX_WHY_CHARS * 3);
         let t = audit_text("T", &long).unwrap();
         let why = t.split_once('\n').unwrap().1;
-        assert_eq!(
-            why.chars().filter(|c| *c == 'x').count(),
-            ddc_ai::catalog::MAX_WHY_CHARS,
-            "{why}"
-        );
+        assert_eq!(why.chars().filter(|c| *c == 'x').count(), ddc_ai::catalog::MAX_WHY_CHARS, "{why}");
         assert!(why.ends_with("chars cut]"), "{why}");
     }
 
@@ -4098,17 +3624,8 @@ mod tests {
         assert_eq!(texts, ["column:n2", "column:n3", "column:n4"]);
         // a run of one is fine, and one reference is a list of one
         assert_eq!(ElRef::parse_many("beam:n1..n1").unwrap().len(), 1);
-        assert_eq!(
-            ElRef::parse_many("door:55").unwrap(),
-            vec![ElRef::parse("door:55").unwrap()]
-        );
-        for bad in [
-            "column:n4..n2",
-            "door:5..9",
-            "column:n1..x",
-            "column:n1..n99999",
-            "..n3",
-        ] {
+        assert_eq!(ElRef::parse_many("door:55").unwrap(), vec![ElRef::parse("door:55").unwrap()]);
+        for bad in ["column:n4..n2", "door:5..9", "column:n1..x", "column:n1..n99999", "..n3"] {
             assert!(ElRef::parse_many(bad).is_err(), "{bad}");
         }
         // a single reference stays a single reference
@@ -4178,13 +3695,8 @@ mod tests {
     #[test]
     fn a_reused_id_reads_as_one_gone_and_one_new() {
         let mut st = PlanState::default();
-        st.steps.push((
-            1,
-            vec![ModelStep::Edits(vec![Edit::Delete {
-                table: "wall",
-                id: 5,
-            }])],
-        ));
+        st.steps
+            .push((1, vec![ModelStep::Edits(vec![Edit::Delete { table: "wall", id: 5 }])]));
         st.steps.push((
             2,
             vec![ModelStep::Walls {
@@ -4239,11 +3751,7 @@ mod tests {
                 cells: vec![],
             };
             let diff = ModelDiff {
-                rows: vec![
-                    row(1, RowKind::Changed),
-                    row(2, RowKind::Changed),
-                    row(3, RowKind::Deleted),
-                ],
+                rows: vec![row(1, RowKind::Changed), row(2, RowKind::Changed), row(3, RowKind::Deleted)],
                 truncated: false,
             };
             let mut tally = ItemTally::new(&[]);
@@ -4254,30 +3762,21 @@ mod tests {
 
     #[test]
     fn a_shaft_that_was_only_worked_out_again_is_not_changed() {
-        let row =
-            |table: &str, id: i64, shaft: i64, kind: RowKind, v: (Option<&str>, Option<&str>)| {
-                RowDiff {
-                    table: table.into(),
-                    rowid: id,
-                    kind,
-                    owner: Some(("shaft".into(), shaft)),
-                    cells: vec![CellDiff {
-                        col: "x".into(),
-                        before: v.0.map(Into::into),
-                        after: v.1.map(Into::into),
-                    }],
-                }
-            };
+        let row = |table: &str, id: i64, shaft: i64, kind: RowKind, v: (Option<&str>, Option<&str>)| RowDiff {
+            table: table.into(),
+            rowid: id,
+            kind,
+            owner: Some(("shaft".into(), shaft)),
+            cells: vec![CellDiff {
+                col: "x".into(),
+                before: v.0.map(Into::into),
+                after: v.1.map(Into::into),
+            }],
+        };
         let diff = ModelDiff {
             rows: vec![
                 row("shaft_cut", 1, 5, RowKind::Created, (None, Some("5.1"))),
-                row(
-                    "shaft_cut",
-                    2,
-                    2,
-                    RowKind::Changed,
-                    (Some("5.85"), Some("5.9")),
-                ),
+                row("shaft_cut", 2, 2, RowKind::Changed, (Some("5.85"), Some("5.9"))),
                 row(
                     "shaft_vertex",
                     6,
@@ -4285,20 +3784,8 @@ mod tests {
                     RowKind::Changed,
                     (Some("15.849999999999966"), Some("15.849999999999964")),
                 ),
-                row(
-                    "shaft_vertex",
-                    7,
-                    3,
-                    RowKind::Changed,
-                    (Some("1.85"), Some("3.725")),
-                ),
-                row(
-                    "shaft_cut",
-                    3,
-                    3,
-                    RowKind::Changed,
-                    (Some("0.3"), Some("0.38")),
-                ),
+                row("shaft_vertex", 7, 3, RowKind::Changed, (Some("1.85"), Some("3.725"))),
+                row("shaft_cut", 3, 3, RowKind::Changed, (Some("0.3"), Some("0.38"))),
                 row("shaft", 4, 4, RowKind::Changed, (Some("0"), Some("0.5"))),
             ],
             truncated: false,
@@ -4306,10 +3793,7 @@ mod tests {
         let mut tally = ItemTally::new(&[]);
         tally.add(&diff);
         assert_eq!(tally.c, (0, 2, 0), "shafts 3 and 4 only");
-        assert!(
-            tally.seen.contains_key(&("shaft".to_string(), 5)),
-            "still there"
-        );
+        assert!(tally.seen.contains_key(&("shaft".to_string(), 5)), "still there");
     }
 
     #[test]
@@ -4373,22 +3857,11 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         let (mut slots, sets) = (HashMap::new(), Sets::default());
         let mut pick = |ed: &mut Editor| {
-            let cx = CompileCx {
-                ed,
-                slots: &mut slots,
-                sets: &sets,
-                gens: &[],
-                rules: &[],
-                declared: HashSet::new(),
-                skips: vec![],
-            };
+            let cx = CompileCx { ed, slots: &mut slots, sets: &sets, gens: &[], rules: &[], declared: HashSet::new(), skips: vec![] };
             roof_type_or_default(&cx, &None)
         };
         let add = |ed: &Editor, n: &str| {
-            ed.model
-                .sql()
-                .execute("INSERT INTO slab_type(name) VALUES(?1)", [n])
-                .unwrap();
+            ed.model.sql().execute("INSERT INTO slab_type(name) VALUES(?1)", [n]).unwrap();
             ed.model.sql().last_insert_rowid()
         };
         let floor = add(&ed, "Gen Intermediate Slab 220");
@@ -4396,11 +3869,7 @@ mod tests {
         assert!(first <= floor, "no flat roof type: the first slab type");
         let _pitched = add(&ed, "Gen Pitched Roof 300");
         let flat = add(&ed, "Gen Flat Roof RC MW 350");
-        assert_eq!(
-            pick(&mut ed).unwrap(),
-            flat,
-            "the flat roof, not the first type"
-        );
+        assert_eq!(pick(&mut ed).unwrap(), flat, "the flat roof, not the first type");
     }
 
     #[test]
@@ -4424,11 +3893,7 @@ mod tests {
                 id,
                 title: format!("item {id}"),
                 why: String::new(),
-                op: PlanOp::Create {
-                    slot0: s,
-                    items: vec![wall],
-                    lib: vec![],
-                },
+                op: PlanOp::Create { slot0: s, items: vec![wall], lib: vec![] },
                 checked: true,
                 depends_on: vec![],
                 actor: "ai".into(),
@@ -4446,12 +3911,7 @@ mod tests {
         let compiled: Vec<u32> = st.steps.iter().map(|s| s.0).collect();
         assert_eq!(compiled, vec![2], "Apply carries only the one checked item");
         assert!(!st.compiled(0).steps.is_empty());
-        let on: Vec<u32> = st
-            .items
-            .iter()
-            .filter(|i| i.checked)
-            .map(|i| i.id)
-            .collect();
+        let on: Vec<u32> = st.items.iter().filter(|i| i.checked).map(|i| i.id).collect();
         assert_eq!(on, vec![2]);
         assert!(st.items.iter().all(|i| i.conflict.is_none()));
     }
@@ -4472,11 +3932,7 @@ mod tests {
             id: 1,
             title: "floor".into(),
             why: String::new(),
-            op: PlanOp::Create {
-                slot0: s,
-                items: vec![slab],
-                lib: vec![],
-            },
+            op: PlanOp::Create { slot0: s, items: vec![slab], lib: vec![] },
             checked: true,
             depends_on: vec![],
             actor: "ai".into(),
@@ -4498,15 +3954,8 @@ mod slot_id_tests {
     #[test]
     fn plan_slots_in_a_value_become_the_rows_they_made() {
         let slots: HashMap<u32, i64> = [(5, 41), (7, 43)].into_iter().collect();
-        assert_eq!(
-            with_slot_ids("wall:n5, wall:n7", &slots),
-            "wall:41, wall:43"
-        );
-        assert_eq!(
-            with_slot_ids("wall:12, wall:n9", &slots),
-            "wall:12, wall:n9",
-            "no such slot: as written"
-        );
+        assert_eq!(with_slot_ids("wall:n5, wall:n7", &slots), "wall:41, wall:43");
+        assert_eq!(with_slot_ids("wall:12, wall:n9", &slots), "wall:12, wall:n9", "no such slot: as written");
         assert_eq!(with_slot_ids("roof:n5", &slots), "roof:41");
         assert_eq!(with_slot_ids("none", &slots), "none");
         assert_eq!(with_slot_ids(":n5", &slots), ":n5", "no category before it");

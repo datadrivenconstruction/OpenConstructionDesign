@@ -28,11 +28,7 @@ const FAMILIES_SHOWN: usize = 2;
 pub const TYPES_SHOWN: usize = 8;
 /// Changed rows read to find their levels.
 const ROWS_READ: usize = 5000;
-const LODS: [(Lod, &str); 3] = [
-    (Lod::Coarse, "coarse"),
-    (Lod::Medium, "medium"),
-    (Lod::Fine, "fine"),
-];
+const LODS: [(Lod, &str); 3] = [(Lod::Coarse, "coarse"), (Lod::Medium, "medium"), (Lod::Fine, "fine")];
 const CELL_BG: [u8; 3] = [238, 238, 234];
 const CELL_FAILED: [u8; 3] = [250, 212, 212];
 const GRID: [u8; 3] = [160, 160, 160];
@@ -50,12 +46,7 @@ pub fn views(c: &mut Core, changed: &[(String, J)], cancel: &CancelToken) -> Che
     views_within(c, changed, cancel, MODEL_MAX_MIB << 20)
 }
 
-fn views_within(
-    c: &mut Core,
-    changed: &[(String, J)],
-    cancel: &CancelToken,
-    max_bytes: u64,
-) -> CheckViews {
+fn views_within(c: &mut Core, changed: &[(String, J)], cancel: &CancelToken, max_bytes: u64) -> CheckViews {
     let ctl = super::tool_progress::begin(&c.tools_now, ddc_ai::self_check::TOOL);
     // Stop sets the turn's flag, Cancel on the card sets both: the copy and the kernel watch it
     let tok = ddc_geom::cancel::Token::from_flag(cancel.flag());
@@ -69,52 +60,30 @@ fn views_within(
 
 /// Bytes of the model's file or memory; 0 when unknown.
 fn model_bytes(m: &ddc_model::Model) -> u64 {
-    let get = |q: &str| {
-        m.sql()
-            .query_row(q, [], |r| r.get::<_, i64>(0))
-            .unwrap_or(0)
-            .max(0) as u64
-    };
+    let get = |q: &str| m.sql().query_row(q, [], |r| r.get::<_, i64>(0)).unwrap_or(0).max(0) as u64;
     get("PRAGMA page_count").saturating_mul(get("PRAGMA page_size"))
 }
 
 /// The reason line of a skipped check in the interface language; `None` for any other failure.
 pub fn skip_text(cat: &ddc_ui::Catalog, err: &str) -> Option<String> {
     if let Some(rest) = err.strip_prefix(TOO_BIG) {
-        let mut n = rest
-            .split(|x: char| !x.is_ascii_digit())
-            .filter(|x| !x.is_empty());
+        let mut n = rest.split(|x: char| !x.is_ascii_digit()).filter(|x| !x.is_empty());
         let (size, max) = (n.next()?, n.next()?);
         return Some(cat.tf("ai.step.why.check_too_big", &[("n", size), ("max", max)]));
     }
     if err == NO_CONSENT {
         return Some(cat.t("ai.step.why.check_no_consent"));
     }
-    err.starts_with(NO_VIEW)
-        .then(|| cat.t("ai.step.why.check_no_view"))
+    err.starts_with(NO_VIEW).then(|| cat.t("ai.step.why.check_no_view"))
 }
 
-fn collect(
-    c: &mut Core,
-    changed: &[(String, J)],
-    ctl: &Progress,
-    cancel: &CancelToken,
-    max_bytes: u64,
-) -> CheckViews {
+fn collect(c: &mut Core, changed: &[(String, J)], ctl: &Progress, cancel: &CancelToken, max_bytes: u64) -> CheckViews {
     let _s = ddc_model::perf::span("ai.self_check");
     let families = family_defs(changed);
     let building = changed.iter().any(|(n, _)| n != FAMILY_TOOL);
-    let size = if building {
-        model_bytes(&c.ed.model)
-    } else {
-        0
-    };
+    let size = if building { model_bytes(&c.ed.model) } else { 0 };
     let fits = size <= max_bytes;
-    let levels = if building && fits {
-        changed_levels(c)
-    } else {
-        vec![]
-    };
+    let levels = if building && fits { changed_levels(c) } else { vec![] };
     let shown = levels.len().min(PLANS_SHOWN);
     // the copy of the model counts as one step
     let steps = families.len() + if building && fits { 2 + shown } else { 0 };
@@ -128,10 +97,7 @@ fn collect(
         if let Some(f) = family_of(c, name, def) {
             let (rgba, w, h, caption) = contact(&f);
             if let Ok(png) = encode_png(&rgba, w, h) {
-                out.views.push(CheckView {
-                    caption,
-                    image: image(png, w, h),
-                });
+                out.views.push(CheckView { caption, image: image(png, w, h) });
             }
         }
         ctl.add(1);
@@ -140,11 +106,7 @@ fn collect(
         return out;
     }
     if !fits {
-        out.skipped = Some(format!(
-            "{TOO_BIG}{} MB, limit {} MB",
-            size.div_ceil(1 << 20),
-            max_bytes >> 20
-        ));
+        out.skipped = Some(format!("{TOO_BIG}{} MB, limit {} MB", size.div_ceil(1 << 20), max_bytes >> 20));
         return out;
     }
     let mut shots = match render_off::Shots::open(&c.ed, c.view.units) {
@@ -157,18 +119,9 @@ fn collect(
     ctl.add(1);
     let mut failed = None;
     let before = out.views.len();
-    let r = Render3d {
-        target: Target::All,
-        yaw: Some(35.0),
-        pitch: Some(30.0),
-        ortho: false,
-        max_px: VIEW_PX,
-    };
+    let r = Render3d { target: Target::All, yaw: Some(35.0), pitch: Some(30.0), ortho: false, max_px: VIEW_PX };
     match shots.view3d(&r) {
-        Ok(v) => out.views.push(CheckView {
-            caption: "3D overview of the whole model".into(),
-            image: v.out.image,
-        }),
+        Ok(v) => out.views.push(CheckView { caption: "3D overview of the whole model".into(), image: v.out.image }),
         Err(e) => failed = Some(e),
     }
     ctl.add(1);
@@ -179,16 +132,9 @@ fn collect(
         match shots.plan_fit(*id, VIEW_PX) {
             Ok(p) => {
                 let more = levels.len() - shown;
-                let tail = if i + 1 == shown && more > 0 {
-                    format!(" ({more} more changed levels not shown)")
-                } else {
-                    String::new()
-                };
+                let tail = if i + 1 == shown && more > 0 { format!(" ({more} more changed levels not shown)") } else { String::new() };
                 let caption = format!("plan of level {}{tail}", super::fmt::text(name));
-                out.views.push(CheckView {
-                    caption,
-                    image: p.out.image,
-                });
+                out.views.push(CheckView { caption, image: p.out.image });
             }
             Err(e) => {
                 failed.get_or_insert(e);
@@ -203,12 +149,7 @@ fn collect(
 }
 
 fn image(png: Vec<u8>, width: u32, height: u32) -> ImageData {
-    ImageData {
-        mime: "image/png",
-        bytes: Arc::new(png),
-        width,
-        height,
-    }
+    ImageData { mime: "image/png", bytes: Arc::new(png), width, height }
 }
 
 /// Families `define_family` made this turn, by name, with the definition it was given.
@@ -217,12 +158,7 @@ fn family_defs(changed: &[(String, J)]) -> Vec<(String, J)> {
     changed
         .iter()
         .filter(|(n, _)| n == FAMILY_TOOL)
-        .filter_map(|(_, a)| {
-            Some((
-                a["family"]["name"].as_str()?.to_string(),
-                a["family"].clone(),
-            ))
-        })
+        .filter_map(|(_, a)| Some((a["family"]["name"].as_str()?.to_string(), a["family"].clone())))
         .filter(|(n, _)| seen.insert(n.clone()))
         .take(FAMILIES_SHOWN)
         .collect()
@@ -231,11 +167,7 @@ fn family_defs(changed: &[(String, J)]) -> Vec<(String, J)> {
 /// The family as the draft holds it, else as its definition reads.
 fn family_of(c: &Core, name: &str, def: &J) -> Option<Family> {
     let m = &c.ed.model;
-    let held = m
-        .family_id(name)
-        .ok()
-        .flatten()
-        .and_then(|id| m.family(id).ok());
+    let held = m.family_id(name).ok().flatten().and_then(|id| m.family(id).ok());
     held.or_else(|| {
         let d = ddc_model::family_def_from_json(&def.to_string()).ok()?;
         define::define(&d).ok().map(|a| a.family)
@@ -258,10 +190,7 @@ fn changed_levels(c: &Core) -> Vec<(i64, String)> {
         if !table.chars().all(|x| x.is_ascii_alphanumeric() || x == '_') {
             continue;
         }
-        let Ok(mut st) = m
-            .sql()
-            .prepare(&format!("SELECT level FROM {table} WHERE id=?1"))
-        else {
+        let Ok(mut st) = m.sql().prepare(&format!("SELECT level FROM {table} WHERE id=?1")) else {
             continue;
         };
         for id in ids {
@@ -275,25 +204,14 @@ fn changed_levels(c: &Core) -> Vec<(i64, String)> {
         }
     }
     let all = ch.all || ch.rows.keys().any(|t| ch.whole(t));
-    levels
-        .into_iter()
-        .filter(|l| all || hit.contains(&l.0))
-        .map(|l| (l.0, l.1))
-        .collect()
+    levels.into_iter().filter(|l| all || hit.contains(&l.0)).map(|l| (l.0, l.1)).collect()
 }
 
 /// One row per type (at most `TYPES_SHOWN`), one column per detail level; each cell is fitted on
 /// its own, so the caption gives every type's size. RGBA, width, height and the caption.
 pub fn contact(f: &Family) -> (Vec<u8>, u32, u32, String) {
-    let default = [FamilyType {
-        name: "default values".into(),
-        values: vec![],
-    }];
-    let types: &[FamilyType] = if f.types.is_empty() {
-        &default
-    } else {
-        &f.types
-    };
+    let default = [FamilyType { name: "default values".into(), values: vec![] }];
+    let types: &[FamilyType] = if f.types.is_empty() { &default } else { &f.types };
     let rows = types.len().min(TYPES_SHOWN);
     let n = CELL_PX as usize;
     let (w, h) = (n * LODS.len(), n * rows);
@@ -304,10 +222,7 @@ pub fn contact(f: &Family) -> (Vec<u8>, u32, u32, String) {
         let resolved = f.resolve(&t.values, &[]);
         let mut size = None;
         for (col, (lod, word)) in LODS.iter().enumerate() {
-            let built = resolved
-                .as_ref()
-                .map_err(|e| e.to_string())
-                .and_then(|r| f.build(r, *lod).map_err(|e| e.to_string()));
+            let built = resolved.as_ref().map_err(|e| e.to_string()).and_then(|r| f.build(r, *lod).map_err(|e| e.to_string()));
             let cell = match &built {
                 Ok(b) if b.mesh.triangles.is_empty() => {
                     faults.push(format!("{} at {word} detail: nothing is drawn", t.name));
@@ -320,39 +235,18 @@ pub fn contact(f: &Family) -> (Vec<u8>, u32, u32, String) {
                     Some(thumb::render(&b.mesh, CELL_PX, BODY))
                 }
                 Err(e) => {
-                    faults.push(format!(
-                        "{} at {word} detail: {}",
-                        t.name,
-                        e.chars().take(120).collect::<String>()
-                    ));
+                    faults.push(format!("{} at {word} detail: {}", t.name, e.chars().take(120).collect::<String>()));
                     None
                 }
             };
-            paint_cell(
-                &mut img,
-                w,
-                (col * n, row * n),
-                n,
-                cell.as_deref(),
-                built.is_err(),
-            );
+            paint_cell(&mut img, w, (col * n, row * n), n, cell.as_deref(), built.is_err());
         }
-        let size = size.map_or("not built".to_string(), |[x, y, z]| {
-            format!("{x:.3} x {y:.3} x {z:.3} m")
-        });
+        let size = size.map_or("not built".to_string(), |[x, y, z]| format!("{x:.3} x {y:.3} x {z:.3} m"));
         sizes.push(format!("{} ({size})", super::fmt::text(&t.name)));
     }
     let more = types.len() - rows;
-    let more = if more > 0 {
-        format!("; {more} more types not shown")
-    } else {
-        String::new()
-    };
-    let faults = if faults.is_empty() {
-        String::new()
-    } else {
-        format!(". Problems: {}", faults.join("; "))
-    };
+    let more = if more > 0 { format!("; {more} more types not shown") } else { String::new() };
+    let faults = if faults.is_empty() { String::new() } else { format!(". Problems: {}", faults.join("; ")) };
     let caption = format!(
         "family {}: one row per type, top to bottom: {}{more}; columns left to right: coarse, medium, \
          fine detail; every cell is fitted on its own, so compare shapes there and sizes here (x by y by z)\
@@ -375,14 +269,7 @@ fn extent(p: &[ddc_geom::math::V3]) -> Option<[f64; 3]> {
 }
 
 /// A cell: the thumbnail over the background (or the failure colour), framed by a grid line.
-pub(super) fn paint_cell(
-    img: &mut [u8],
-    w: usize,
-    (x0, y0): (usize, usize),
-    n: usize,
-    cell: Option<&[u8]>,
-    failed: bool,
-) {
+pub(super) fn paint_cell(img: &mut [u8], w: usize, (x0, y0): (usize, usize), n: usize, cell: Option<&[u8]>, failed: bool) {
     let bg = if failed { CELL_FAILED } else { CELL_BG };
     for y in 0..n {
         for x in 0..n {
@@ -419,24 +306,14 @@ mod tests {
         let (rgba, w, h, caption) = contact(&f);
         assert_eq!((w, h), (3 * CELL_PX, 2 * CELL_PX));
         assert_eq!(rgba.len(), (w * h * 4) as usize);
-        assert!(
-            caption.contains("Short (1.000 x 0.500 x 1.000 m)") && caption.contains("Long (3.000"),
-            "{caption}"
-        );
-        assert!(
-            caption.contains("coarse, medium, fine") && !caption.contains("Problems"),
-            "{caption}"
-        );
+        assert!(caption.contains("Short (1.000 x 0.500 x 1.000 m)") && caption.contains("Long (3.000"), "{caption}");
+        assert!(caption.contains("coarse, medium, fine") && !caption.contains("Problems"), "{caption}");
         // every cell shows the body in its middle
         let n = CELL_PX as usize;
         for row in 0..2 {
             for col in 0..3 {
                 let i = ((row * n + n / 2) * w as usize + col * n + n / 2) * 4;
-                assert_ne!(
-                    [rgba[i], rgba[i + 1], rgba[i + 2]],
-                    CELL_BG,
-                    "row {row} col {col}"
-                );
+                assert_ne!([rgba[i], rgba[i + 1], rgba[i + 2]], CELL_BG, "row {row} col {col}");
             }
         }
     }
@@ -446,12 +323,8 @@ mod tests {
         let f = family("family Cube\nparam S length type 1m\nextrude B rect(0, 0, S, S) z(0, S)\n");
         let (_, w, h, caption) = contact(&f);
         assert_eq!((w, h), (3 * CELL_PX, CELL_PX));
-        assert!(
-            caption.contains("default values (1.000 x 1.000 x 1.000 m)"),
-            "{caption}"
-        );
-        let mut src =
-            "family Many\nparam S length type 1m\nextrude B rect(0, 0, S, S) z(0, S)\n".to_string();
+        assert!(caption.contains("default values (1.000 x 1.000 x 1.000 m)"), "{caption}");
+        let mut src = "family Many\nparam S length type 1m\nextrude B rect(0, 0, S, S) z(0, S)\n".to_string();
         for i in 0..TYPES_SHOWN + 3 {
             src += &format!("type \"T{i}\" S={}m\n", i + 1);
         }
@@ -479,23 +352,13 @@ mod tests {
         assert_eq!(shot.skipped, None);
         let v = shot.views;
         assert_eq!(v.len(), 1, "only the family image: nothing else changed");
-        assert_eq!(
-            (v[0].image.width, v[0].image.height),
-            (3 * CELL_PX, 2 * CELL_PX)
-        );
-        assert!(
-            v[0].caption.contains("Narrow (0.800") && v[0].caption.contains("Wide (2.000"),
-            "{}",
-            v[0].caption
-        );
+        assert_eq!((v[0].image.width, v[0].image.height), (3 * CELL_PX, 2 * CELL_PX));
+        assert!(v[0].caption.contains("Narrow (0.800") && v[0].caption.contains("Wide (2.000"), "{}", v[0].caption);
         assert!(v[0].image.bytes.starts_with(&[0x89, b'P', b'N', b'G']));
         // a stop before the pictures leaves none
         let stop = CancelToken::new();
         stop.cancel();
-        assert_eq!(
-            views(run.core_mut(), &changed, &stop),
-            CheckViews::default()
-        );
+        assert_eq!(views(run.core_mut(), &changed, &stop), CheckViews::default());
     }
 
     #[test]
@@ -507,26 +370,12 @@ mod tests {
             json!({"title": "Slab", "family": {"name": "AiEdgeSlab", "category": "generic", "host": "none",
                 "forms": [{"name": "Top", "extrude": {"rect": ["0", "0", "600mm", "400mm"]}, "z": ["0", "30mm"], "edges": edges}]}})
         };
-        let o = run.call(
-            "define_family",
-            &def(json!({"chamfer": ["20mm", "50mm"], "on": ["top"]})),
-        );
+        let o = run.call("define_family", &def(json!({"chamfer": ["20mm", "50mm"], "on": ["top"]})));
         assert!(!o.is_error, "{}", o.text);
-        assert!(
-            o.text.contains("\"warnings\"") && o.text.contains("Top: end edge 20 mm cut to"),
-            "{}",
-            o.text
-        );
+        assert!(o.text.contains("\"warnings\"") && o.text.contains("Top: end edge 20 mm cut to"), "{}", o.text);
         let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "self_check");
-        let o = run.call(
-            "define_family",
-            &def(json!({"round": "5mm", "on": ["top"]})),
-        );
-        assert!(
-            !o.is_error && !o.text.contains("\"warnings\""),
-            "{}",
-            o.text
-        );
+        let o = run.call("define_family", &def(json!({"round": "5mm", "on": ["top"]})));
+        assert!(!o.is_error && !o.text.contains("\"warnings\""), "{}", o.text);
     }
 
     /// Five levels of wall grids, `k` by `k` rooms each.
@@ -536,11 +385,7 @@ mod tests {
         let (first, wt) = (ed.level, ed.types[0].id);
         let mut levels = vec![first];
         for i in 1..5 {
-            levels.push(
-                ed.model
-                    .add_level(&format!("Grid {i}"), 100.0 + 3.5 * i as f64)
-                    .unwrap(),
-            );
+            levels.push(ed.model.add_level(&format!("Grid {i}"), 100.0 + 3.5 * i as f64).unwrap());
         }
         let mut walls = vec![];
         for level in levels {
@@ -548,15 +393,7 @@ mod tests {
                 for j in 0..k {
                     let (c, a, b) = (i as f64 * 6.0, j as f64 * 6.0, (j + 1) as f64 * 6.0);
                     for (a, b) in [((a, c), (b, c)), ((c, a), (c, b))] {
-                        walls.push(WallSpec {
-                            a,
-                            b,
-                            level,
-                            base_offset: 0.0,
-                            height: 3.5,
-                            wall_type: wt,
-                            offset0: None,
-                        });
+                        walls.push(WallSpec { a, b, level, base_offset: 0.0, height: 3.5, wall_type: wt, offset0: None });
                     }
                 }
             }
@@ -578,53 +415,28 @@ mod tests {
 
     #[test]
     fn a_building_check_makes_one_copy_or_says_why_not() {
-        let mut run =
-            crate::ai::session::pure_exec::PureRun::of_editor(&grid(3), "self_check_building");
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&grid(3), "self_check_building");
         let c = run.core_mut();
         let (level, wt) = (c.ed.levels()[1].clone(), c.ed.types[0].id);
         let wall = ddc_model::WallSpec {
-            a: (1.0, 1.0),
-            b: (5.0, 1.0),
-            level: level.0,
-            base_offset: 0.0,
-            height: 3.0,
-            wall_type: wt,
-            offset0: None,
+            a: (1.0, 1.0), b: (5.0, 1.0), level: level.0, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None,
         };
         c.ed.model.add_walls(&[wall]).unwrap();
-        assert_eq!(
-            changed_levels(c),
-            [(level.0, level.1.clone())],
-            "only the level of the new wall"
-        );
+        assert_eq!(changed_levels(c), [(level.0, level.1.clone())], "only the level of the new wall");
         let copies = render_off::copies_made();
         let shot = views(c, &building_change(), &CancelToken::new());
         let made = render_off::copies_made() - copies;
         if render_off::gpu().is_ok() {
             assert_eq!((shot.skipped.as_deref(), made), (None, 1));
-            assert!(
-                shot.views[0].caption.starts_with("3D overview"),
-                "{:?}",
-                shot.views[0].caption
-            );
+            assert!(shot.views[0].caption.starts_with("3D overview"), "{:?}", shot.views[0].caption);
             assert_eq!(shot.views.len(), 2);
-            assert!(
-                shot.views[1].caption.contains(&level.1),
-                "{:?}",
-                shot.views[1].caption
-            );
-            assert!(shot
-                .views
-                .iter()
-                .all(|v| v.image.width.max(v.image.height) <= VIEW_PX + 1));
+            assert!(shot.views[1].caption.contains(&level.1), "{:?}", shot.views[1].caption);
+            assert!(shot.views.iter().all(|v| v.image.width.max(v.image.height) <= VIEW_PX + 1));
         } else {
             ddc_render::test_env::gpu_skipped("the pictures of the self-check");
             assert!(shot.views.is_empty() && made == 0);
             let why = shot.skipped.expect("the step says why there is no picture");
-            assert!(
-                skip_text(&ddc_ui::Catalog::new(ddc_ui::Lang::En), &why).is_some(),
-                "{why}"
-            );
+            assert!(skip_text(&ddc_ui::Catalog::new(ddc_ui::Lang::En), &why).is_some(), "{why}");
         }
         // over the size limit nothing is copied, and the person reads both numbers
         let shot = views_within(c, &building_change(), &CancelToken::new(), 0);
@@ -635,10 +447,7 @@ mod tests {
         step.finish(false, Some(&format!("{TOO_BIG}120 MB, limit 64 MB")), 1);
         for lang in ddc_ui::Lang::ALL.iter().copied() {
             let t = crate::ai::ui::steps::step_reason(&ddc_ui::Catalog::new(lang), &step);
-            assert!(
-                t.contains("120") && t.contains("64") && !t.contains('{') && !t.contains("ai.step"),
-                "{lang:?}: {t}"
-            );
+            assert!(t.contains("120") && t.contains("64") && !t.contains('{') && !t.contains("ai.step"), "{lang:?}: {t}");
         }
     }
 
@@ -657,28 +466,16 @@ mod tests {
             let copied = ms(t);
             assert_eq!(copy.levels().len(), ed.levels().len());
             drop(copy);
-            let mut line =
-                format!("self-check cost: {walls} walls, {mb:.1} MiB, copy+open {copied} ms");
+            let mut line = format!("self-check cost: {walls} walls, {mb:.1} MiB, copy+open {copied} ms");
             if gpu {
                 let t = web_time::Instant::now();
                 let mut s = render_off::Shots::open(&ed, units).unwrap();
                 line += &format!(", shared open {} ms", ms(t));
-                let r = Render3d {
-                    target: Target::All,
-                    yaw: Some(35.0),
-                    pitch: Some(30.0),
-                    ortho: false,
-                    max_px: VIEW_PX,
-                };
+                let r = Render3d { target: Target::All, yaw: Some(35.0), pitch: Some(30.0), ortho: false, max_px: VIEW_PX };
                 let t = web_time::Instant::now();
                 s.view3d(&r).unwrap();
                 line += &format!(", 3D {} ms", ms(t));
-                for l in ed
-                    .levels()
-                    .into_iter()
-                    .filter(|l| l.0 == ed.level || l.1.starts_with("Grid"))
-                    .take(PLANS_SHOWN)
-                {
+                for l in ed.levels().into_iter().filter(|l| l.0 == ed.level || l.1.starts_with("Grid")).take(PLANS_SHOWN) {
                     let t = web_time::Instant::now();
                     s.plan_fit(l.0, VIEW_PX).unwrap();
                     line += &format!(", plan {} ms", ms(t));

@@ -23,15 +23,7 @@ fn fixture() -> (Editor, Vec<i64>) {
     );
     let lv = ed.level;
     let ty = ed.current_type().expect("type").id;
-    let spec = WallSpec {
-        a: (45.0, 0.0),
-        b: (35.0, 0.0),
-        level: lv,
-        base_offset: 0.0,
-        height: 3.0,
-        wall_type: ty,
-        offset0: None,
-    };
+    let spec = WallSpec { a: (45.0, 0.0), b: (35.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: ty, offset0: None };
     let arc = ed.model.add_arc_wall(&spec, 1.0).unwrap();
     ed.reload().unwrap();
     let mut ids: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
@@ -45,12 +37,7 @@ fn wall(id: i64) -> String {
 }
 
 fn dims(ed: &Editor) -> Vec<String> {
-    ed.model
-        .dims(ed.level)
-        .unwrap()
-        .into_iter()
-        .map(|d| format!("{:?}", d.spec))
-        .collect()
+    ed.model.dims(ed.level).unwrap().into_iter().map(|d| format!("{:?}", d.spec)).collect()
 }
 
 fn by_tool(mode: DimMode, clicks: &[(f64, f64)]) -> Vec<String> {
@@ -67,16 +54,9 @@ fn by_tool(mode: DimMode, clicks: &[(f64, f64)]) -> Vec<String> {
 fn by_ai(items: impl Fn(&[i64]) -> Vec<J>) -> Vec<String> {
     let (mut ed, ids) = fixture();
     let mut r = PureRun::of_editor(&ed, "acr_dim");
-    let o = r.call(
-        "create_elements",
-        &json!({"title": "t", "cat": "dim", "items": items(&ids)}),
-    );
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "dim", "items": items(&ids)}));
     assert!(!o.is_error, "{}", o.text);
-    r.apply(
-        &mut ed,
-        &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000),
-    )
-    .unwrap();
+    r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
     let after = dims(&ed);
     ed.undo();
     assert!(dims(&ed).is_empty(), "undo");
@@ -87,9 +67,7 @@ fn by_ai(items: impl Fn(&[i64]) -> Vec<J>) -> Vec<String> {
 fn an_ai_angular_dimension_matches_the_angular_tool() {
     let manual = by_tool(DimMode::Angular, &[(2.0, 0.0), (0.0, 2.0)]);
     assert_eq!(manual.len(), 1, "{manual:?}");
-    let ai = by_ai(|w| {
-        vec![json!({"kind": "angular", "refs": [{"wall": wall(w[0])}, {"wall": wall(w[1])}]})]
-    });
+    let ai = by_ai(|w| vec![json!({"kind": "angular", "refs": [{"wall": wall(w[0])}, {"wall": wall(w[1])}]})]);
     assert_eq!(ai, manual);
 }
 
@@ -103,10 +81,7 @@ fn an_ai_radial_dimension_matches_the_radial_tool() {
 
 #[test]
 fn ai_linear_dimensions_match_a_chain_of_the_dimension_tool() {
-    let manual = by_tool(
-        DimMode::Linear,
-        &[(20.0, 0.3), (23.0, 0.3), (27.0, 0.3), (23.5, -1.0)],
-    );
+    let manual = by_tool(DimMode::Linear, &[(20.0, 0.3), (23.0, 0.3), (27.0, 0.3), (23.5, -1.0)]);
     assert_eq!(manual.len(), 2, "{manual:?}");
     let ai = by_ai(|w| {
         let end = |i: usize| json!({"wall": wall(w[i]), "end": 0});

@@ -7,8 +7,8 @@ use super::{FromWorker, ToolOutcome};
 use crate::ai::session::pure_exec::PureRun;
 use crate::editor::Editor;
 use ddc_model::{
-    BeamJoin, BeamSpec, Just, LayerSpec, MemberShape, OpeningSpec, PVal, ParamSet, ParamSpec,
-    ParamType, RoomSpec, SlabSpec, Swing, WallSpec,
+    BeamJoin, BeamSpec, Just, LayerSpec, MemberShape, OpeningSpec, PVal, ParamSet, ParamSpec, ParamType, RoomSpec, SlabSpec,
+    Swing, WallSpec,
 };
 use serde_json::{json, Value as J};
 
@@ -24,28 +24,16 @@ fn call(ed: &Editor, tag: &str, name: &str, args: J) -> (J, Vec<FromWorker>) {
 }
 
 fn near(got: &J, want: f64, what: &str) {
-    let g = got
-        .as_f64()
-        .unwrap_or_else(|| panic!("{what}: not a number: {got}"));
+    let g = got.as_f64().unwrap_or_else(|| panic!("{what}: not a number: {got}"));
     assert!((g - want).abs() < 0.0051, "{what}: got {g}, want {want}");
 }
 
 fn group<'a>(v: &'a J, key: &str) -> &'a J {
-    v["groups"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|g| g["key"] == key)
-        .unwrap_or_else(|| panic!("no group {key}: {v}"))
+    v["groups"].as_array().unwrap().iter().find(|g| g["key"] == key).unwrap_or_else(|| panic!("no group {key}: {v}"))
 }
 
 fn total<'a>(v: &'a J, col: &str) -> &'a J {
-    v["totals"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|t| t["col"] == col)
-        .unwrap_or_else(|| panic!("no total {col}: {v}"))
+    v["totals"].as_array().unwrap().iter().find(|t| t["col"] == col).unwrap_or_else(|| panic!("no total {col}: {v}"))
 }
 
 fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<(f64, f64)> {
@@ -53,38 +41,12 @@ fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<(f64, f64)> {
 }
 
 fn wall(ed: &mut Editor, lv: i64, wt: i64, a: (f64, f64), b: (f64, f64)) -> i64 {
-    ed.model
-        .add_wall(&WallSpec {
-            a,
-            b,
-            level: lv,
-            base_offset: 0.0,
-            height: 3.0,
-            wall_type: wt,
-            offset0: None,
-        })
-        .unwrap()
+    ed.model.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }).unwrap()
 }
 
-fn open(
-    ed: &mut Editor,
-    wall: i64,
-    along: f64,
-    width: f64,
-    sill: f64,
-    height: f64,
-    kind: &str,
-) -> i64 {
-    let o = OpeningSpec {
-        along,
-        width,
-        sill,
-        height,
-        kind: kind.into(),
-    };
-    ed.model
-        .add_opening_with(wall, &o, Swing::default())
-        .unwrap()
+fn open(ed: &mut Editor, wall: i64, along: f64, width: f64, sill: f64, height: f64, kind: &str) -> i64 {
+    let o = OpeningSpec { along, width, sill, height, kind: kind.into() };
+    ed.model.add_opening_with(wall, &o, Swing::default()).unwrap()
 }
 
 fn text(s: &str) -> Option<(rusqlite::types::Value, &str)> {
@@ -101,35 +63,12 @@ fn slabs() -> Editor {
         .model
         .add_slab_type(
             "Floor 250",
-            &[
-                LayerSpec {
-                    material: "Concrete C30".into(),
-                    thickness: 0.2,
-                },
-                LayerSpec {
-                    material: "Screed".into(),
-                    thickness: 0.05,
-                },
-            ],
+            &[LayerSpec { material: "Concrete C30".into(), thickness: 0.2 }, LayerSpec { material: "Screed".into(), thickness: 0.05 }],
         )
         .unwrap();
-    let s = |level, outer, holes| SlabSpec {
-        level,
-        slab_type: ty,
-        offset: 0.0,
-        outer,
-        holes,
-    };
-    ed.model
-        .add_slab(&s(
-            l0,
-            rect(0.0, 0.0, 10.0, 8.0),
-            vec![rect(4.0, 3.0, 6.0, 5.0)],
-        ))
-        .unwrap();
-    ed.model
-        .add_slab(&s(l1, rect(0.0, 0.0, 6.0, 5.0), vec![]))
-        .unwrap();
+    let s = |level, outer, holes| SlabSpec { level, slab_type: ty, offset: 0.0, outer, holes };
+    ed.model.add_slab(&s(l0, rect(0.0, 0.0, 10.0, 8.0), vec![rect(4.0, 3.0, 6.0, 5.0)])).unwrap();
+    ed.model.add_slab(&s(l1, rect(0.0, 0.0, 6.0, 5.0), vec![])).unwrap();
     ed.level = l0;
     ed.reload().unwrap();
     ed
@@ -140,26 +79,8 @@ fn slabs() -> Editor {
 fn doors() -> (Editor, Vec<i64>) {
     let mut ed = Editor::new_in_memory().unwrap();
     let lv = ed.model.add_level("L0", 0.0).unwrap();
-    let w2 = ed
-        .model
-        .add_wall_type(
-            "W200",
-            &[LayerSpec {
-                material: "masonry".into(),
-                thickness: 0.2,
-            }],
-        )
-        .unwrap();
-    let w3 = ed
-        .model
-        .add_wall_type(
-            "W300",
-            &[LayerSpec {
-                material: "masonry".into(),
-                thickness: 0.3,
-            }],
-        )
-        .unwrap();
+    let w2 = ed.model.add_wall_type("W200", &[LayerSpec { material: "masonry".into(), thickness: 0.2 }]).unwrap();
+    let w3 = ed.model.add_wall_type("W300", &[LayerSpec { material: "masonry".into(), thickness: 0.3 }]).unwrap();
     let a = wall(&mut ed, lv, w2, (0.0, 0.0), (10.0, 0.0));
     let b = wall(&mut ed, lv, w3, (0.0, 20.0), (6.0, 20.0));
     let d1 = open(&mut ed, a, 1.0, 0.9, 0.0, 2.1, "door");
@@ -174,9 +95,7 @@ fn doors() -> (Editor, Vec<i64>) {
 
 fn rate(ed: &mut Editor, ids: &[i64]) {
     for (id, v) in ids.iter().zip(["EI30", "EI30", "EI60"]) {
-        ed.model
-            .set_prop("opening", *id, "Pset_DoorCommon.FireRating", text(v))
-            .unwrap();
+        ed.model.set_prop("opening", *id, "Pset_DoorCommon.FireRating", text(v)).unwrap();
     }
     ed.reload().unwrap();
 }
@@ -186,35 +105,13 @@ fn rate(ed: &mut Editor, ids: &[i64]) {
 fn rooms() -> (Editor, Vec<i64>) {
     let mut ed = Editor::new_in_memory().unwrap();
     let lv = ed.model.add_level("L0", 0.0).unwrap();
-    let wt = ed
-        .model
-        .add_wall_type(
-            "W200",
-            &[LayerSpec {
-                material: "masonry".into(),
-                thickness: 0.2,
-            }],
-        )
-        .unwrap();
-    for (a, b) in [
-        ((0.0, 0.0), (10.0, 0.0)),
-        ((10.0, 0.0), (10.0, 4.0)),
-        ((10.0, 4.0), (0.0, 4.0)),
-        ((0.0, 4.0), (0.0, 0.0)),
-        ((4.0, 0.0), (4.0, 4.0)),
-        ((7.0, 0.0), (7.0, 4.0)),
-    ] {
+    let wt = ed.model.add_wall_type("W200", &[LayerSpec { material: "masonry".into(), thickness: 0.2 }]).unwrap();
+    for (a, b) in [((0.0, 0.0), (10.0, 0.0)), ((10.0, 0.0), (10.0, 4.0)), ((10.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0)), ((4.0, 0.0), (4.0, 4.0)), ((7.0, 0.0), (7.0, 4.0))] {
         wall(&mut ed, lv, wt, a, b);
     }
     let mut ids = vec![];
     for (i, x) in [2.0, 5.5, 8.5].into_iter().enumerate() {
-        let r = RoomSpec {
-            level: lv,
-            name: format!("R{}", i + 1),
-            number: format!("{}", i + 1),
-            point: (x, 2.0),
-            height: 3.0,
-        };
+        let r = RoomSpec { level: lv, name: format!("R{}", i + 1), number: format!("{}", i + 1), point: (x, 2.0), height: 3.0 };
         ids.push(ed.model.add_room(&r).unwrap());
     }
     ed.level = lv;
@@ -226,14 +123,8 @@ fn rooms() -> (Editor, Vec<i64>) {
 fn steel() -> Editor {
     let mut ed = Editor::new_in_memory().unwrap();
     let lv = ed.model.add_level("L0", 0.0).unwrap();
-    let ta = ed
-        .model
-        .add_member_type("IPE-A", &MemberShape::Rect { b: 0.2, h: 0.4 }, "Steel")
-        .unwrap();
-    let tb = ed
-        .model
-        .add_member_type("HEB-B", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Steel")
-        .unwrap();
+    let ta = ed.model.add_member_type("IPE-A", &MemberShape::Rect { b: 0.2, h: 0.4 }, "Steel").unwrap();
+    let tb = ed.model.add_member_type("HEB-B", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Steel").unwrap();
     for (ty, y, len) in [(ta, 0.0, 6.0), (ta, 3.0, 4.0), (tb, 6.0, 5.0)] {
         ed.model
             .add_beam(&BeamSpec {
@@ -261,12 +152,7 @@ fn steel() -> Editor {
 #[test]
 fn concrete_in_the_slabs_per_level_is_net_of_holes_and_of_the_screed() {
     let ed = slabs();
-    let (v, _) = call(
-        &ed,
-        "qto_slab_lvl",
-        "quantities",
-        json!({"target": "slab", "group_by": "level"}),
-    );
+    let (v, _) = call(&ed, "qto_slab_lvl", "quantities", json!({"target": "slab", "group_by": "level"}));
     let (a, b) = (group(&v, "L0"), group(&v, "L1"));
     // L0: 80 - 4 = 76 m2; 76 x 0.25 = 19 m3, of which concrete 76 x 0.2 = 15.2
     near(&a["area"], 76.0, "L0 area");
@@ -276,22 +162,14 @@ fn concrete_in_the_slabs_per_level_is_net_of_holes_and_of_the_screed() {
     near(&b["area"], 30.0, "L1 area");
     near(&b["volume"], 7.5, "L1 volume");
     near(&b["concrete_volume"], 6.0, "L1 concrete");
-    assert_eq!(
-        (a["count"].as_i64(), b["count"].as_i64()),
-        (Some(1), Some(1))
-    );
+    assert_eq!((a["count"].as_i64(), b["count"].as_i64()), (Some(1), Some(1)));
     assert_eq!(v["total"], 2);
 }
 
 #[test]
 fn slab_volume_by_material_adds_up_to_the_levels() {
     let ed = slabs();
-    let (v, _) = call(
-        &ed,
-        "qto_slab_mat",
-        "quantities",
-        json!({"target": "slab", "group_by": "material"}),
-    );
+    let (v, _) = call(&ed, "qto_slab_mat", "quantities", json!({"target": "slab", "group_by": "material"}));
     near(&group(&v, "Concrete C30")["volume"], 21.2, "concrete");
     near(&group(&v, "Screed")["volume"], 5.3, "screed");
 }
@@ -299,12 +177,7 @@ fn slab_volume_by_material_adds_up_to_the_levels() {
 #[test]
 fn wall_areas_by_type_are_the_face_less_its_openings() {
     let (ed, _) = doors();
-    let (v, _) = call(
-        &ed,
-        "qto_wall_type",
-        "quantities",
-        json!({"target": "wall", "group_by": "type"}),
-    );
+    let (v, _) = call(&ed, "qto_wall_type", "quantities", json!({"target": "wall", "group_by": "type"}));
     // W200: 10 x 3 = 30, less 0.9 x 2.1 + 1.5 x 1.2 = 3.69 -> 26.31; volume 26.31 x 0.2
     near(&group(&v, "W200")["area"], 26.31, "W200 area");
     near(&group(&v, "W200")["volume"], 5.262, "W200 volume");
@@ -322,32 +195,15 @@ fn the_wall_schedule_carries_the_net_face_beside_the_gross_one() {
         "create_schedule",
         json!({"cat": "wall", "columns": ["type", "len", "side", "net area"], "group_by": ["type"], "title": "Walls by type"}),
     );
-    assert_eq!(
-        (v["rows"].as_i64(), v["of"].as_i64(), v["groups"].as_i64()),
-        (Some(2), Some(2), Some(2)),
-        "{v}"
-    );
+    assert_eq!((v["rows"].as_i64(), v["of"].as_i64(), v["groups"].as_i64()), (Some(2), Some(2), Some(2)), "{v}");
     near(&total(&v, "net")["total"], 38.01, "net total");
     near(&total(&v, "side")["total"], 48.0, "gross total");
     // lengths are millimetres in the header and the figure
     near(&total(&v, "len")["total"], 16000.0, "length total");
-    assert!(
-        total(&v, "len")["header"].as_str().unwrap().contains("mm"),
-        "{v}"
-    );
-    assert!(
-        total(&v, "net")["header"].as_str().unwrap().contains("m"),
-        "{v}"
-    );
-    assert!(
-        v["note"].as_str().unwrap().contains("net"),
-        "the reply says which face is which: {v}"
-    );
-    assert!(
-        sent.iter()
-            .any(|m| matches!(m, FromWorker::ScheduleMade(_))),
-        "the card is offered"
-    );
+    assert!(total(&v, "len")["header"].as_str().unwrap().contains("mm"), "{v}");
+    assert!(total(&v, "net")["header"].as_str().unwrap().contains("m"), "{v}");
+    assert!(v["note"].as_str().unwrap().contains("net"), "the reply says which face is which: {v}");
+    assert!(sent.iter().any(|m| matches!(m, FromWorker::ScheduleMade(_))), "the card is offered");
 }
 
 #[test]
@@ -360,34 +216,16 @@ fn door_schedule_with_sizes_and_fire_rating_from_properties() {
         "create_schedule",
         json!({"cat": "door", "columns": ["id", "w", "h", "area", "fire rating"], "group_by": ["fire rating"]}),
     );
-    assert_eq!(
-        (v["rows"].as_i64(), v["of"].as_i64()),
-        (Some(4), Some(4)),
-        "{v}"
-    );
+    assert_eq!((v["rows"].as_i64(), v["of"].as_i64()), (Some(4), Some(4)), "{v}");
     let heads = v["group_list"].as_array().unwrap();
     let rows_of = |g: &str| {
-        heads
-            .iter()
-            .find(|h| h["group"].as_str().is_some_and(|t| t.ends_with(g)))
-            .map(|h| h["rows"].as_i64().unwrap())
+        heads.iter().find(|h| h["group"].as_str().is_some_and(|t| t.ends_with(g))).map(|h| h["rows"].as_i64().unwrap())
     };
-    assert_eq!(
-        (rows_of("EI30"), rows_of("EI60")),
-        (Some(2), Some(1)),
-        "{v}"
-    );
-    assert_eq!(
-        heads.len(),
-        3,
-        "the door without a rating is a group of its own: {v}"
-    );
+    assert_eq!((rows_of("EI30"), rows_of("EI60")), (Some(2), Some(1)), "{v}");
+    assert_eq!(heads.len(), 3, "the door without a rating is a group of its own: {v}");
     // a schedule totals counts, areas and volumes, never door widths or heights
     for col in ["w", "h"] {
-        assert!(
-            total(&v, col).get("total").is_none(),
-            "no total of {col}: {v}"
-        );
+        assert!(total(&v, col).get("total").is_none(), "no total of {col}: {v}");
     }
     // areas 1.89 + 2.1 + 2.52 + 1.68
     near(&total(&v, "area")["total"], 8.19, "area total");
@@ -409,43 +247,19 @@ fn door_schedule_reads_a_fire_rating_parameter_the_same_way() {
         })
         .unwrap();
     for (id, v) in ids.iter().zip(["EI30", "EI30", "EI60"]) {
-        ed.model
-            .set_param_values(&[ParamSet {
-                param: p,
-                kind: "opening".into(),
-                id: *id,
-                value: Some(PVal::Text(v.into())),
-            }])
-            .unwrap();
+        ed.model.set_param_values(&[ParamSet { param: p, kind: "opening".into(), id: *id, value: Some(PVal::Text(v.into())) }]).unwrap();
     }
     ed.reload().unwrap();
-    let (v, _) = call(
-        &ed,
-        "qto_door_param",
-        "create_schedule",
-        json!({"cat": "door", "columns": ["w", "h", "Fire rating"], "group_by": ["Fire rating"]}),
-    );
+    let (v, _) = call(&ed, "qto_door_param", "create_schedule", json!({"cat": "door", "columns": ["w", "h", "Fire rating"], "group_by": ["Fire rating"]}));
     let heads = v["group_list"].as_array().unwrap();
-    let head = |g: &str, n: i64| {
-        heads
-            .iter()
-            .any(|h| h["group"].as_str().is_some_and(|t| t.ends_with(g)) && h["rows"] == n)
-    };
-    assert!(
-        head("Fire rating: EI30", 2) && head("Fire rating: EI60", 1),
-        "{v}"
-    );
+    let head = |g: &str, n: i64| heads.iter().any(|h| h["group"].as_str().is_some_and(|t| t.ends_with(g)) && h["rows"] == n);
+    assert!(head("Fire rating: EI30", 2) && head("Fire rating: EI60", 1), "{v}");
 }
 
 #[test]
 fn steel_tonnage_by_profile() {
     let ed = steel();
-    let (v, _) = call(
-        &ed,
-        "qto_steel_q",
-        "quantities",
-        json!({"target": "beam", "group_by": "type"}),
-    );
+    let (v, _) = call(&ed, "qto_steel_q", "quantities", json!({"target": "beam", "group_by": "type"}));
     // IPE-A: 0.2 x 0.4 x 10 m = 0.8 m3 x 7850 = 6280 kg; HEB-B: 0.3 x 0.3 x 5 m = 0.45 m3 -> 3532.5 kg
     near(&group(&v, "IPE-A")["volume"], 0.8, "A volume");
     near(&group(&v, "IPE-A")["weight_kg"], 6280.0, "A kg");
@@ -473,14 +287,7 @@ fn the_beam_schedule_has_a_weight_column_that_adds_up_to_the_tonnage() {
 fn a_beam_without_density_makes_the_weight_total_partial_and_is_named() {
     let mut ed = steel();
     let lv = ed.level;
-    let tc = ed
-        .model
-        .add_member_type(
-            "MYSTERY",
-            &MemberShape::Rect { b: 0.1, h: 0.1 },
-            "Unobtainium",
-        )
-        .unwrap();
+    let tc = ed.model.add_member_type("MYSTERY", &MemberShape::Rect { b: 0.1, h: 0.1 }, "Unobtainium").unwrap();
     let id = ed
         .model
         .add_beam(&BeamSpec {
@@ -500,31 +307,19 @@ fn a_beam_without_density_makes_the_weight_total_partial_and_is_named() {
         })
         .unwrap();
     ed.reload().unwrap();
-    let (v, _) = call(
-        &ed,
-        "qto_partial",
-        "create_schedule",
-        json!({"cat": "beam", "columns": ["id", "type", "kg", "vol"]}),
-    );
+    let (v, _) = call(&ed, "qto_partial", "create_schedule", json!({"cat": "beam", "columns": ["id", "type", "kg", "vol"]}));
     let kg = total(&v, "kg");
     near(&kg["total"], 9812.5, "kg of the rows that have a density");
     assert!(kg["partial"].as_str().unwrap().contains("3 of 4"), "{v}");
     assert_eq!(kg["rows_without_value"], json!([id]), "{v}");
-    assert!(
-        total(&v, "vol").get("partial").is_none(),
-        "volume is complete: {v}"
-    );
+    assert!(total(&v, "vol").get("partial").is_none(), "volume is complete: {v}");
     // the schedule's own total row and the file say the same
     let tb = crate::schedule::build_in(&ed, crate::schedule::Cat::Beams, false);
     let ord: Vec<u32> = (0..tb.rows.len() as u32).collect();
     let j = tb.cols.iter().position(|c| c.key == "kg").unwrap();
     let pt = crate::schedule::partial(&tb, &ord, j).expect("partial");
     assert_eq!((pt.n, pt.m, pt.ids.clone()), (3, 4, vec![id]));
-    assert!(
-        pt.label("9 812.5").contains("9 812.5 (3 of 4)"),
-        "{}",
-        pt.label("9 812.5")
-    );
+    assert!(pt.label("9 812.5").contains("9 812.5 (3 of 4)"), "{}", pt.label("9 812.5"));
     assert!(pt.tip().contains(&id.to_string()), "{}", pt.tip());
     let cols: Vec<usize> = (0..tb.cols.len()).collect();
     let file = std::env::temp_dir().join(format!("ddc-qto-partial-{}.xlsx", std::process::id()));
@@ -537,10 +332,7 @@ fn a_beam_without_density_makes_the_weight_total_partial_and_is_named() {
             std::io::Read::read_to_string(&mut f, &mut notes).unwrap();
         }
     }
-    assert!(
-        notes.contains("Partial total") && notes.contains(&id.to_string()),
-        "{notes}"
-    );
+    assert!(notes.contains("Partial total") && notes.contains(&id.to_string()), "{notes}");
     let _ = std::fs::remove_file(&file);
 }
 
@@ -551,12 +343,7 @@ fn room_areas_by_use_count_the_net_floor() {
         ed.model.set_prop("room", *id, "RoomKind", text(k)).unwrap();
     }
     ed.reload().unwrap();
-    let (v, _) = call(
-        &ed,
-        "qto_room_use",
-        "quantities",
-        json!({"target": "room", "group_by": "use"}),
-    );
+    let (v, _) = call(&ed, "qto_room_use", "quantities", json!({"target": "room", "group_by": "use"}));
     near(&group(&v, "office")["area"], 14.44, "office");
     near(&group(&v, "ward")["area"], 21.28, "ward");
     assert_eq!(group(&v, "ward")["count"], 2);
@@ -566,9 +353,7 @@ fn room_areas_by_use_count_the_net_floor() {
 fn room_schedule_groups_by_department_with_subtotals() {
     let (mut ed, ids) = rooms();
     for (id, k) in ids.iter().zip(["Admin", "Care", "Care"]) {
-        ed.model
-            .set_prop("room", *id, "Department", text(k))
-            .unwrap();
+        ed.model.set_prop("room", *id, "Department", text(k)).unwrap();
     }
     ed.reload().unwrap();
     let (v, _) = call(
@@ -579,15 +364,8 @@ fn room_schedule_groups_by_department_with_subtotals() {
     );
     assert_eq!(v["rows"], 3, "{v}");
     let heads = v["group_list"].as_array().unwrap();
-    let head = |g: &str, n: i64| {
-        heads
-            .iter()
-            .any(|h| h["group"].as_str().is_some_and(|t| t.ends_with(g)) && h["rows"] == n)
-    };
-    assert!(
-        head("Department: Care", 2) && head("Department: Admin", 1),
-        "{v}"
-    );
+    let head = |g: &str, n: i64| heads.iter().any(|h| h["group"].as_str().is_some_and(|t| t.ends_with(g)) && h["rows"] == n);
+    assert!(head("Department: Care", 2) && head("Department: Admin", 1), "{v}");
     near(&total(&v, "area")["total"], 35.72, "area total");
 }
 
@@ -597,11 +375,7 @@ fn export_to_xlsx_writes_the_laid_out_schedule_with_its_numbers() {
     let (ed, _) = doors();
     let args = json!({"cat": "wall", "columns": ["type", "len", "net"], "group_by": ["type"], "path": "out/walls.xlsx", "title": "Walls"});
     let (v, sent) = call(&ed, "qto_xlsx", "export_schedule", args);
-    assert_eq!(
-        (v["status"].as_str(), v["total"].as_i64()),
-        (Some("offered"), Some(2)),
-        "{v}"
-    );
+    assert_eq!((v["status"].as_str(), v["total"].as_i64()), (Some("offered"), Some(2)), "{v}");
     let offer = sent
         .into_iter()
         .find_map(|m| match m {
@@ -617,42 +391,14 @@ fn export_to_xlsx_writes_the_laid_out_schedule_with_its_numbers() {
     let dir = std::env::temp_dir().join(format!("ddc-qto-xlsx-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let file = dir.join("walls.xlsx");
-    crate::schedule::export_xlsx_grouped(
-        &tb,
-        &laid.ord,
-        &laid.cols,
-        ed.tool.units,
-        &file,
-        &laid.lines,
-    )
-    .unwrap();
+    crate::schedule::export_xlsx_grouped(&tb, &laid.ord, &laid.cols, ed.tool.units, &file, &laid.lines).unwrap();
     let mut wb: Xlsx<_> = open_workbook(&file).unwrap();
     let name = wb.sheet_names()[0].clone();
-    let cells: Vec<String> = wb
-        .worksheet_range(&name)
-        .unwrap()
-        .rows()
-        .flat_map(|r| r.iter().map(|c| c.to_string()))
-        .collect();
-    let has = |x: f64| {
-        cells
-            .iter()
-            .any(|c| c.parse::<f64>().is_ok_and(|n| (n - x).abs() < 1e-6))
-    };
-    assert!(
-        has(26.31) && has(11.7),
-        "net faces of both types: {cells:?}"
-    );
-    assert!(
-        has(10000.0) && has(6000.0),
-        "lengths in millimetres: {cells:?}"
-    );
-    assert!(
-        cells
-            .iter()
-            .any(|c| c.starts_with("Net area") && c.contains('m')),
-        "header with unit: {cells:?}"
-    );
+    let cells: Vec<String> = wb.worksheet_range(&name).unwrap().rows().flat_map(|r| r.iter().map(|c| c.to_string())).collect();
+    let has = |x: f64| cells.iter().any(|c| c.parse::<f64>().is_ok_and(|n| (n - x).abs() < 1e-6));
+    assert!(has(26.31) && has(11.7), "net faces of both types: {cells:?}");
+    assert!(has(10000.0) && has(6000.0), "lengths in millimetres: {cells:?}");
+    assert!(cells.iter().any(|c| c.starts_with("Net area") && c.contains('m')), "header with unit: {cells:?}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -681,44 +427,19 @@ fn the_schedule_card_becomes_a_real_view_whose_rows_match_the_reply() {
     let created = crate::schedule::views::create(&mut ed, def).unwrap();
     assert_eq!(crate::schedule::views::list(&ed).len(), 1);
     let back = crate::schedule::views::preset_of_def(&created).expect("a table view");
-    assert_eq!(
-        (&back.columns, &back.group, back.cat),
-        (&made.preset.columns, &made.preset.group, made.preset.cat)
-    );
-    let laid = back.lay(
-        &crate::schedule::build_in(&ed, back.cat, false),
-        ed.tool.units,
-    );
-    assert_eq!(
-        laid.ord.len(),
-        made.rows,
-        "the view lists what the reply counted"
-    );
+    assert_eq!((&back.columns, &back.group, back.cat), (&made.preset.columns, &made.preset.group, made.preset.cat));
+    let laid = back.lay(&crate::schedule::build_in(&ed, back.cat, false), ed.tool.units);
+    assert_eq!(laid.ord.len(), made.rows, "the view lists what the reply counted");
 }
 
 #[test]
 fn a_slab_schedule_says_it_covers_the_current_level_only() {
     let ed = slabs();
-    let (v, _) = call(
-        &ed,
-        "qto_scope",
-        "create_schedule",
-        json!({"cat": "slab", "columns": ["area", "vol"]}),
-    );
-    assert_eq!(
-        (v["rows"].as_i64(), v["of"].as_i64()),
-        (Some(1), Some(1)),
-        "{v}"
-    );
+    let (v, _) = call(&ed, "qto_scope", "create_schedule", json!({"cat": "slab", "columns": ["area", "vol"]}));
+    assert_eq!((v["rows"].as_i64(), v["of"].as_i64()), (Some(1), Some(1)), "{v}");
     assert_eq!(v["scope"]["in_model"], 2, "{v}");
     assert_eq!(v["scope"]["by_level"]["L1"], 1, "{v}");
-    assert!(
-        v["scope"]["note"]
-            .as_str()
-            .unwrap()
-            .contains("current level only"),
-        "{v}"
-    );
+    assert!(v["scope"]["note"].as_str().unwrap().contains("current level only"), "{v}");
     near(&total(&v, "area")["total"], 76.0, "current level area");
 }
 
@@ -727,38 +448,15 @@ fn write(ed: &mut Editor, tag: &str, name: &str, args: J) {
     let mut r = PureRun::of_editor(ed, tag);
     let o = r.call(name, &args);
     assert!(!o.is_error, "{}", o.text);
-    r.apply(
-        ed,
-        &ddc_model::ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000),
-    )
-    .unwrap();
+    r.apply(ed, &ddc_model::ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
 }
 
 #[test]
 fn a_member_schedule_has_a_weight_column_in_kg() {
     let ed = steel();
-    let (v, _) = call(
-        &ed,
-        "qto_w_sched",
-        "schedule",
-        json!({"cat": "beam", "columns": ["type", "length", "weight"]}),
-    );
-    let col = v["cols"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .position(|c| c == "weight")
-        .unwrap_or_else(|| panic!("{v}"));
-    let kg: Vec<f64> = v["rows"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|r| {
-            r[col]
-                .as_f64()
-                .unwrap_or_else(|| panic!("null weight: {v}"))
-        })
-        .collect();
+    let (v, _) = call(&ed, "qto_w_sched", "schedule", json!({"cat": "beam", "columns": ["type", "length", "weight"]}));
+    let col = v["cols"].as_array().unwrap().iter().position(|c| c == "weight").unwrap_or_else(|| panic!("{v}"));
+    let kg: Vec<f64> = v["rows"].as_array().unwrap().iter().map(|r| r[col].as_f64().unwrap_or_else(|| panic!("null weight: {v}"))).collect();
     let total: f64 = kg.iter().sum();
     assert!((total - 9812.5).abs() < 1.0, "{kg:?}");
 }
@@ -766,29 +464,11 @@ fn a_member_schedule_has_a_weight_column_in_kg() {
 #[test]
 fn steel_members_are_priced_once_the_material_has_a_rate() {
     let mut ed = steel();
-    let (v, _) = call(
-        &ed,
-        "qto_cost0",
-        "quantities",
-        json!({"target": "beam", "group_by": "cost"}),
-    );
+    let (v, _) = call(&ed, "qto_cost0", "quantities", json!({"target": "beam", "group_by": "cost"}));
     assert_eq!(v["status"], "no_rates", "{v}");
-    assert_eq!(
-        v["layers"], 3,
-        "the three beams are rows of the estimate: {v}"
-    );
-    write(
-        &mut ed,
-        "qto_cost_set",
-        "set_material",
-        json!({"title": "Steel price", "name": "Steel", "rate": 1.2, "rate_unit": "kg"}),
-    );
-    let (v, _) = call(
-        &ed,
-        "qto_cost1",
-        "quantities",
-        json!({"target": "beam", "group_by": "cost"}),
-    );
+    assert_eq!(v["layers"], 3, "the three beams are rows of the estimate: {v}");
+    write(&mut ed, "qto_cost_set", "set_material", json!({"title": "Steel price", "name": "Steel", "rate": 1.2, "rate_unit": "kg"}));
+    let (v, _) = call(&ed, "qto_cost1", "quantities", json!({"target": "beam", "group_by": "cost"}));
     assert_eq!(v["status"], "priced", "{v}");
     near(&v["total"], 9812.5 * 1.2, "cost");
     let m = &v["by_material"][0];
@@ -805,16 +485,9 @@ fn a_piece_size_gives_a_brick_count_and_bad_prices_are_refused() {
         "set_material",
         json!({"title": "Brick", "name": "brick", "unit_size": [0.25, 0.12, 0.065], "joint": 0.01, "rate": 0.4, "rate_unit": "pcs"}),
     );
-    let piece = ed
-        .model
-        .material_piece("brick")
-        .unwrap()
-        .expect("piece volume");
+    let piece = ed.model.material_piece("brick").unwrap().expect("piece volume");
     assert!((piece - 0.26 * 0.13 * 0.075).abs() < 1e-12, "{piece}");
-    assert_eq!(
-        ed.model.material_rate("brick").unwrap().unwrap().unit,
-        "pcs"
-    );
+    assert_eq!(ed.model.material_rate("brick").unwrap().unwrap().unit, "pcs");
     let mut r = PureRun::of_editor(&ed, "qto_bad_rate");
     for bad in [
         json!({"title": "t", "name": "brick", "rate": 1.0}),
@@ -830,10 +503,7 @@ fn a_piece_size_gives_a_brick_count_and_bad_prices_are_refused() {
 fn columns_are_priced_per_metre_by_their_axis_length() {
     let mut ed = steel();
     let lv = ed.level;
-    let tc = ed
-        .model
-        .add_member_type("COL-S", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Steel")
-        .unwrap();
+    let tc = ed.model.add_member_type("COL-S", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Steel").unwrap();
     for x in [0.0, 5.0] {
         ed.model
             .add_columns(&[ddc_model::ColumnSpec {
@@ -850,18 +520,8 @@ fn columns_are_priced_per_metre_by_their_axis_length() {
             .unwrap();
     }
     ed.reload().unwrap();
-    write(
-        &mut ed,
-        "qto_col_rate",
-        "set_material",
-        json!({"title": "Steel per m", "name": "Steel", "rate": 2.0, "rate_unit": "m"}),
-    );
-    let (v, _) = call(
-        &ed,
-        "qto_col_cost",
-        "quantities",
-        json!({"target": "column", "group_by": "cost"}),
-    );
+    write(&mut ed, "qto_col_rate", "set_material", json!({"title": "Steel per m", "name": "Steel", "rate": 2.0, "rate_unit": "m"}));
+    let (v, _) = call(&ed, "qto_col_cost", "quantities", json!({"target": "column", "group_by": "cost"}));
     assert_eq!(v["status"], "priced", "{v}");
     near(&v["total"], 2.0 * 3.5 * 2.0, "cost of two 3.5 m columns");
     near(&v["by_material"][0]["qty"], 7.0, "metres");
@@ -883,7 +543,5 @@ fn a_schedule_of_every_level_lists_the_whole_building_once() {
     assert!(en.rows.iter().all(|r| r.vals.len() == en.cols.len()) && en.row_phase.len() == 2);
     assert_eq!((ed.level, &ed.selection), (home, &picked));
     let mut empty = Editor::new_in_memory().unwrap();
-    assert!(build_all_levels(&mut empty, Cat::Slabs, [Lang::En])[0]
-        .rows
-        .is_empty());
+    assert!(build_all_levels(&mut empty, Cat::Slabs, [Lang::En])[0].rows.is_empty());
 }

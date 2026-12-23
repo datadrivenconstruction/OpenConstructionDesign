@@ -32,15 +32,8 @@ fn sched() -> PanelSchedule {
         grouped: 1,
     };
     let over = vec![
-        CircuitIssue::Overload {
-            current: 18.2,
-            breaker: 16.0,
-        },
-        CircuitIssue::Drop {
-            pct: 4.6,
-            max: 4.0,
-            comp: 9,
-        },
+        CircuitIssue::Overload { current: 18.2, breaker: 16.0 },
+        CircuitIssue::Drop { pct: 4.6, max: 4.0, comp: 9 },
     ];
     PanelSchedule {
         panel: 3,
@@ -60,15 +53,8 @@ fn route_replies_name_the_country_and_say_when_it_is_the_base() {
     let kinds = [SystemKind::Sanitary, SystemKind::HotWater];
     let j = super::rules_json(&m, &kinds);
     assert_eq!(j["country"], "eu");
-    assert!(
-        j["notice"].as_str().unwrap().contains("no country chosen"),
-        "{j}"
-    );
-    assert!(j["rules"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|r| r["status"] == "advice"));
+    assert!(j["notice"].as_str().unwrap().contains("no country chosen"), "{j}");
+    assert!(j["rules"].as_array().unwrap().iter().all(|r| r["status"] == "advice"));
     m.set_mep_country("de").unwrap();
     let j = super::rules_json(&m, &kinds);
     assert_eq!(j["country"], "de");
@@ -82,13 +68,7 @@ fn route_replies_name_the_country_and_say_when_it_is_the_base() {
     let all = j["rules"].as_array().unwrap();
     let slope = all.iter().find(|r| r["rule"] == "drain.slope_min").unwrap();
     assert_eq!(slope["status"], "advice", "nothing is asked for: {slope}");
-    assert!(
-        slope["source"]
-            .as_str()
-            .unwrap()
-            .contains("general recommendation"),
-        "{slope}"
-    );
+    assert!(slope["source"].as_str().unwrap().contains("general recommendation"), "{slope}");
     assert!(j.to_string().len() < 2000, "{} bytes", j.to_string().len());
 }
 
@@ -101,10 +81,7 @@ fn schedule_table_in_every_language_has_no_raw_keys() {
         assert_eq!(rows.len(), 3, "two circuits and the total");
         assert!(rows.iter().all(|r| r.len() == head.len()));
         let all: Vec<&String> = head.iter().chain(rows.iter().flatten()).collect();
-        assert!(
-            all.iter().all(|c| !c.contains("mep.") && !c.contains('{')),
-            "{all:?}"
-        );
+        assert!(all.iter().all(|c| !c.contains("mep.") && !c.contains('{')), "{all:?}");
         assert_eq!(rows[2][3], "8");
         assert_eq!(rows[2][4], "5000");
         assert!(rows[1][14].contains("18.2") && rows[1][14].contains("16.0"));
@@ -117,10 +94,7 @@ fn schedule_table_in_every_language_has_no_raw_keys() {
     assert_eq!(en[7], "Cable, mm\u{b2}");
     assert_eq!(ru[2], "\u{422}\u{438}\u{43f}");
     assert_eq!(rows[2][0], "\u{418}\u{442}\u{43e}\u{433}\u{43e}");
-    assert_ne!(
-        rows[0][2], rows[1][2],
-        "power and lighting read differently"
-    );
+    assert_ne!(rows[0][2], rows[1][2], "power and lighting read differently");
 }
 
 #[test]
@@ -139,15 +113,7 @@ fn fitting(name: &str, port: &str, at: &str, dir: &str) -> String {
     )
 }
 
-fn placed(
-    m: &mut ddc_model::Model,
-    lv: i64,
-    family: &str,
-    ty: &str,
-    x: f64,
-    y: f64,
-    turn: f64,
-) -> i64 {
+fn placed(m: &mut ddc_model::Model, lv: i64, family: &str, ty: &str, x: f64, y: f64, turn: f64) -> i64 {
     let f = m.family_id(family).unwrap().unwrap();
     let ct = m.comp_type_id(f, ty).unwrap().unwrap();
     let mut s = ddc_model::CompSpec::at(lv, ct, x, y);
@@ -159,41 +125,23 @@ fn placed(
 fn pump_discharge_mates_valve_inlet_at_equal_dn_and_refuses_another_with_a_size_hint() {
     let mut m = ddc_model::Model::open(":memory:").unwrap();
     let lv = m.add_level("L1", 0.0).unwrap();
-    m.load_family(&fitting("Pump", "Discharge", "100mm, 0, 300mm", "1, 0, 0"))
-        .unwrap();
-    m.load_family(&fitting("Valve", "Inlet", "-100mm, 0, 200mm", "-1, 0, 0"))
-        .unwrap();
+    m.load_family(&fitting("Pump", "Discharge", "100mm, 0, 300mm", "1, 0, 0")).unwrap();
+    m.load_family(&fitting("Valve", "Inlet", "-100mm, 0, 200mm", "-1, 0, 0")).unwrap();
     let pump = placed(&mut m, lv, "Pump", "DN80", 2.0, 3.0, 0.5);
     let valve = placed(&mut m, lv, "Valve", "DN80", 7.0, -1.0, 1.2);
     let big = placed(&mut m, lv, "Valve", "DN100", 9.0, 9.0, 0.0);
     let port = |m: &ddc_model::Model, c: i64| m.component_ports(Some(c)).unwrap().remove(0);
 
-    let e = m
-        .mate_connectors((pump, "Discharge"), (big, "Inlet"))
-        .unwrap_err()
-        .to_string();
-    assert!(
-        e.contains("DN80") && e.contains("DN100") && e.contains("types with Inlet at DN80: DN80"),
-        "{e}"
-    );
-    let e = m
-        .mate_connectors((pump, "Discharge"), (valve, "Outlet"))
-        .unwrap_err()
-        .to_string();
-    assert!(
-        e.contains("no connector Outlet") && e.contains("Inlet"),
-        "{e}"
-    );
+    let e = m.mate_connectors((pump, "Discharge"), (big, "Inlet")).unwrap_err().to_string();
+    assert!(e.contains("DN80") && e.contains("DN100") && e.contains("types with Inlet at DN80: DN80"), "{e}");
+    let e = m.mate_connectors((pump, "Discharge"), (valve, "Outlet")).unwrap_err().to_string();
+    assert!(e.contains("no connector Outlet") && e.contains("Inlet"), "{e}");
     assert!(m.joints().unwrap().is_empty(), "a refusal changes nothing");
 
-    let (_, joint) = m
-        .mate_connectors((pump, "Discharge"), (valve, "Inlet"))
-        .unwrap();
+    let (_, joint) = m.mate_connectors((pump, "Discharge"), (valve, "Inlet")).unwrap();
     assert!(joint.is_some());
     let (a, b) = (port(&m, pump), port(&m, valve));
-    let d = |p: (f64, f64, f64), q: (f64, f64, f64)| {
-        ((p.0 - q.0).powi(2) + (p.1 - q.1).powi(2) + (p.2 - q.2).powi(2)).sqrt()
-    };
+    let d = |p: (f64, f64, f64), q: (f64, f64, f64)| ((p.0 - q.0).powi(2) + (p.1 - q.1).powi(2) + (p.2 - q.2).powi(2)).sqrt();
     assert!(d(a.at, b.at) < 1e-9, "{a:?} {b:?}");
     let dot = a.dir.0 * b.dir.0 + a.dir.1 * b.dir.1 + a.dir.2 * b.dir.2;
     assert!((dot + 1.0).abs() < 1e-9, "axes must be opposed: {dot}");

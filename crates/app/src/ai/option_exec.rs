@@ -46,9 +46,7 @@ pub fn apply_from(app: &mut EditorApp, id: i64, store: Option<&Path>) -> Result<
     }
     // nothing is copied ahead: the row is written by the Apply step, after every gate
     let name = rec.name.clone();
-    run(app, &name, id, |ed| {
-        crate::ops_exec::apply_option_rec(ed, rec)
-    })
+    run(app, &name, id, |ed| crate::ops_exec::apply_option_rec(ed, rec))
 }
 
 /// Applies row `id` of the model table; refusals name the option as `shown`.
@@ -58,9 +56,7 @@ fn apply_model(app: &mut EditorApp, id: i64, shown: i64) -> Result<Applied, Stri
         Ok(None) => return Err(reason(shown, &OptionApplyError::Missing)),
         Err(e) => return Err(reason(shown, &OptionApplyError::Model(e.to_string()))),
     };
-    run(app, &name, shown, |ed| {
-        crate::ops_exec::apply_option(ed, id)
-    })
+    run(app, &name, shown, |ed| crate::ops_exec::apply_option(ed, id))
 }
 
 fn run(
@@ -70,10 +66,7 @@ fn run(
     f: impl FnOnce(&mut crate::editor::Editor) -> Result<(), OptionApplyError>,
 ) -> Result<Applied, String> {
     let ed = &mut app.ed;
-    let top = ed
-        .model
-        .op_top()
-        .map_err(|e| crate::tr("ai.optx.failed", &[("e", &e.to_string())]))?;
+    let top = ed.model.op_top().map_err(|e| crate::tr("ai.optx.failed", &[("e", &e.to_string())]))?;
     let pushes = ed.pushes;
     let res = f(ed);
     // committed with its undo step even though the run reported an error: only the reload failed
@@ -90,22 +83,11 @@ pub(crate) fn committed(read: Result<i64, ddc_model::Error>, top: i64, pushed: b
     }
 }
 
-fn outcome(
-    name: &str,
-    shown: i64,
-    committed: bool,
-    res: Result<(), OptionApplyError>,
-) -> Result<Applied, String> {
+fn outcome(name: &str, shown: i64, committed: bool, res: Result<(), OptionApplyError>) -> Result<Applied, String> {
     match res {
-        Ok(()) => Ok(Applied {
-            text: crate::tr("ai.optx.applied", &[("name", name)]),
-            warn: false,
-        }),
+        Ok(()) => Ok(Applied { text: crate::tr("ai.optx.applied", &[("name", name)]), warn: false }),
         Err(e) if committed => Ok(Applied {
-            text: crate::tr(
-                "ai.optx.reload_failed",
-                &[("name", name), ("e", &format!("{e:?}"))],
-            ),
+            text: crate::tr("ai.optx.reload_failed", &[("name", name), ("e", &format!("{e:?}"))]),
             warn: true,
         }),
         Err(e) => Err(reason(shown, &e)),
@@ -202,10 +184,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("m.ddc");
         let m = ddc_model::Model::open(path.to_str().unwrap()).unwrap();
-        (
-            EditorApp::new(Editor::seeded(m).unwrap(), None, "test".into()),
-            path,
-        )
+        (EditorApp::new(Editor::seeded(m).unwrap(), None, "test".into()), path)
     }
 
     /// Everything a refused Apply must leave as it was: rows, heads, undo, content, file bytes.
@@ -242,10 +221,7 @@ mod tests {
             id: 1,
             title: "g".into(),
             ops: vec![Op::Set {
-                target: Targets::Filter {
-                    cat: None,
-                    query: "walls".into(),
-                },
+                target: Targets::Filter { cat: None, query: "walls".into() },
                 fields: vec![Field::new("height", Value::num(5.0, Unit::M))],
             }],
             depends_on: vec![],
@@ -257,12 +233,7 @@ mod tests {
     /// Each refusal of a session recipe: the reason, and the model, undo and file untouched.
     #[test]
     fn unsaved_refusals_leave_model_undo_and_file_identical() {
-        let keys = [
-            "ai.optx.stale",
-            "ai.optx.not_draft",
-            "ai.optx.bad_recipe",
-            "ai.optx.refused",
-        ];
+        let keys = ["ai.optx.stale", "ai.optx.not_draft", "ai.optx.bad_recipe", "ai.optx.refused"];
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
             let cat = ddc_ui::Catalog::new(lang);
             for k in keys {
@@ -303,11 +274,7 @@ mod tests {
                 }
                 code => assert!(err.contains(code), "{tag}: {err}"),
             }
-            assert_eq!(
-                snap(&a, &file),
-                before,
-                "{tag}: a refused Apply changed something"
-            );
+            assert_eq!(snap(&a, &file), before, "{tag}: a refused Apply changed something");
             assert_eq!(levels(&a), 0, "{tag}");
             let _ = std::fs::remove_dir_all(db.parent().unwrap());
             drop(a);
@@ -332,10 +299,7 @@ mod tests {
         let err = apply_from(&mut a, id, Some(&db)).unwrap_err();
         assert!(err.contains("not_found"), "{err}");
         assert_eq!(model_rows(&a), 0, "no row left behind");
-        assert_eq!(
-            (a.ed.model.change_head(), a.ed.model.op_top().unwrap()),
-            (head, top)
-        );
+        assert_eq!((a.ed.model.change_head(), a.ed.model.op_top().unwrap()), (head, top));
         assert!(!a.ed.can_undo());
         let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }
@@ -364,9 +328,7 @@ mod tests {
         app.ed
             .model
             .sql()
-            .query_row("SELECT count(*) FROM level WHERE name='optx-L9'", [], |r| {
-                r.get(0)
-            })
+            .query_row("SELECT count(*) FROM level WHERE name='optx-L9'", [], |r| r.get(0))
             .unwrap()
     }
 
@@ -385,11 +347,7 @@ mod tests {
         assert_eq!(status(&a, id), OptionStatus::Accepted);
         a.ed.undo();
         assert_eq!(levels(&a), 0);
-        assert_eq!(
-            a.ed.model.op_top().unwrap(),
-            top,
-            "one undo removes all of it"
-        );
+        assert_eq!(a.ed.model.op_top().unwrap(), top, "one undo removes all of it");
         assert!(!a.ed.can_undo());
     }
 
@@ -404,11 +362,7 @@ mod tests {
         assert_eq!(err, crate::tr("ai.optx.stale", &[("id", &id.to_string())]));
         assert_eq!(levels(&a), 0);
         assert_eq!(a.ed.model.op_top().unwrap(), top);
-        assert_eq!(
-            a.ed.can_undo(),
-            undo_before,
-            "no undo step for a refused Apply"
-        );
+        assert_eq!(a.ed.can_undo(), undo_before, "no undo step for a refused Apply");
         assert_eq!(status(&a, id), OptionStatus::Draft);
     }
 
@@ -416,11 +370,7 @@ mod tests {
     fn reload_failed_apply_is_warning_and_refusal_keeps_reason() {
         let ok = outcome("A", 1, true, Err(OptionApplyError::Model("boom".into()))).unwrap();
         assert!(ok.warn);
-        assert!(
-            ok.text.contains('A') && ok.text.contains("boom"),
-            "{}",
-            ok.text
-        );
+        assert!(ok.text.contains('A') && ok.text.contains("boom"), "{}", ok.text);
         assert_ne!(ok.text, crate::tr("ai.optx.applied", &[("name", "A")]));
         let done = outcome("A", 1, true, Ok(())).unwrap();
         assert!(!done.warn);
@@ -448,10 +398,7 @@ mod tests {
         let id = option(&a, LEVEL_ENV);
         apply(&mut a, id).unwrap();
         let again = apply(&mut a, id).unwrap_err();
-        assert_eq!(
-            again,
-            crate::tr("ai.optx.accepted", &[("id", &id.to_string())])
-        );
+        assert_eq!(again, crate::tr("ai.optx.accepted", &[("id", &id.to_string())]));
         assert_eq!(levels(&a), 1, "a second Apply adds nothing");
         a.ed.undo();
         assert_eq!(status(&a, id), OptionStatus::Draft);
@@ -486,20 +433,13 @@ mod tests {
         apply_from(&mut a, id, Some(&db)).unwrap();
         a.ed.undo();
         assert_eq!(levels(&a), 0);
-        assert_eq!(
-            a.ed.model.op_top().unwrap(),
-            top,
-            "one undo removes all of it"
-        );
+        assert_eq!(a.ed.model.op_top().unwrap(), top, "one undo removes all of it");
         assert!(!a.ed.can_undo());
         // undo returns the copied row to draft: a second Apply reuses it
         apply_from(&mut a, id, Some(&db)).unwrap();
         assert_eq!((levels(&a), model_rows(&a)), (1, 1));
         let err = apply_from(&mut a, id, Some(&db)).unwrap_err();
-        assert_eq!(
-            err,
-            crate::tr("ai.optx.accepted", &[("id", &id.to_string())])
-        );
+        assert_eq!(err, crate::tr("ai.optx.accepted", &[("id", &id.to_string())]));
         let _ = std::fs::remove_dir_all(db.parent().unwrap());
     }
 
@@ -508,15 +448,9 @@ mod tests {
     #[test]
     fn op_top_error_after_commit_is_not_a_refusal() {
         let bad = || Err(ddc_model::Error::Invalid("disk read".into()));
-        assert!(
-            committed(bad(), 4, true),
-            "the undo step was pushed: committed"
-        );
+        assert!(committed(bad(), 4, true), "the undo step was pushed: committed");
         assert!(!committed(bad(), 4, false), "no step: nothing committed");
-        assert!(
-            committed(Ok(5), 4, false) && !committed(Ok(4), 4, true),
-            "a good read decides"
-        );
+        assert!(committed(Ok(5), 4, false) && !committed(Ok(4), 4, true), "a good read decides");
         let reload = Err(OptionApplyError::Model("reload".into()));
         let shown = outcome("A", 1, committed(bad(), 4, true), reload).unwrap();
         assert!(shown.warn, "applied, view not refreshed: a warning");
@@ -527,21 +461,10 @@ mod tests {
         let id = option(&a, LEVEL_ENV);
         let pushes = a.ed.pushes;
         apply_from(&mut a, id, None).unwrap();
-        assert_eq!(
-            a.ed.pushes,
-            pushes + 1,
-            "the fallback signal: one step pushed per commit"
-        );
+        assert_eq!(a.ed.pushes, pushes + 1, "the fallback signal: one step pushed per commit");
         let err = apply_from(&mut a, id, None).unwrap_err();
-        assert_eq!(
-            err,
-            crate::tr("ai.optx.accepted", &[("id", &id.to_string())])
-        );
-        assert_eq!(
-            a.ed.pushes,
-            pushes + 1,
-            "a refused second Apply pushes nothing"
-        );
+        assert_eq!(err, crate::tr("ai.optx.accepted", &[("id", &id.to_string())]));
+        assert_eq!(a.ed.pushes, pushes + 1, "a refused second Apply pushes nothing");
     }
 
     #[test]

@@ -4,8 +4,8 @@
 //! and how the UI thread overlays it on the plan and the 3D view. The live model is never touched:
 //! changed and deleted elements are hidden through the view's `Vis`, the rest is drawn on top.
 
-use super::ghost;
 use super::plan::ElemDiff;
+use super::ghost;
 use super::rows;
 use crate::edit3d::pick::{Cat, Target};
 use crate::edit3d::scene3d;
@@ -89,10 +89,7 @@ pub struct PreviewSet {
 impl PreviewSet {
     /// The same shapes as a set of their own.
     pub(crate) fn again(&self) -> PreviewSet {
-        PreviewSet {
-            rev: next_rev(),
-            ..self.clone()
-        }
+        PreviewSet { rev: next_rev(), ..self.clone() }
     }
 }
 
@@ -544,19 +541,12 @@ fn omitted_by<'a>(tables: impl Iterator<Item = &'a str>) -> Vec<(String, usize)>
 pub fn absorb(acc: &mut PreviewSet, d: &PreviewSet) {
     acc.rev = d.rev;
     for m in &d.meshes {
-        put(
-            &mut acc.meshes,
-            m.kind,
-            m.level,
-            m.positions.clone(),
-            &m.triangles,
-        );
+        put(&mut acc.meshes, m.kind, m.level, m.positions.clone(), &m.triangles);
     }
     acc.marks.extend(d.marks.iter().cloned());
     acc.hide.extend(d.hide.iter().copied());
     acc.hide_parts.extend(d.hide_parts.iter().copied());
-    acc.boxes
-        .extend(d.boxes.iter().map(|(k, b)| (k.clone(), *b)));
+    acc.boxes.extend(d.boxes.iter().map(|(k, b)| (k.clone(), *b)));
     acc.omitted += d.omitted;
     for (t, n) in &d.omitted_by {
         match acc.omitted_by.iter_mut().find(|x| x.0 == *t) {
@@ -567,8 +557,7 @@ pub fn absorb(acc: &mut PreviewSet, d: &PreviewSet) {
     acc.before_marks.extend(d.before_marks.iter().cloned());
     acc.before_boxes
         .extend(d.before_boxes.iter().map(|(k, b)| (k.clone(), *b)));
-    acc.kinds
-        .extend(d.kinds.iter().map(|(k, v)| (k.clone(), *v)));
+    acc.kinds.extend(d.kinds.iter().map(|(k, v)| (k.clone(), *v)));
     acc.fresh = d.kinds.keys().cloned().collect();
     if let Some(b) = &d.bounds {
         let mut all = acc.bounds.unwrap_or(Aabb::EMPTY);
@@ -744,9 +733,9 @@ pub fn is_shown() -> bool {
 pub fn rev() -> u64 {
     SHOWN.with(|s| {
         let s = s.borrow();
-        s.set.as_ref().map_or(0, |p| {
-            p.rev << 2 | u64::from(s.before) << 1 | u64::from(s.dark)
-        })
+        s.set
+            .as_ref()
+            .map_or(0, |p| p.rev << 2 | u64::from(s.before) << 1 | u64::from(s.dark))
     })
 }
 
@@ -791,13 +780,7 @@ pub fn changed_at(r: &ddc_render::Ray, dz: f32) -> Option<(f32, ElKey)> {
     let t = best?;
     let hit = ra.at(t);
     let e = Vec3::splat(1e-3);
-    let vol = |b: &Aabb| {
-        (b.max - b.min)
-            .max(Vec3::ZERO)
-            .to_array()
-            .iter()
-            .product::<f32>()
-    };
+    let vol = |b: &Aabb| (b.max - b.min).max(Vec3::ZERO).to_array().iter().product::<f32>();
     p.boxes
         .iter()
         .filter(|(k, _)| p.kinds.get(*k) == Some(&RowKind::Changed))
@@ -969,9 +952,7 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
     paint_loose_hot(p, ed, &hot, shown().as_deref(), ov, to_s);
     if super::ui::card::cover().is_some() {
         let z = ed.elevation as f32;
-        let picks = selected_centres(p.ctx(), ed)
-            .into_iter()
-            .map(|c| (to_s(c), [c.x as f32, c.y as f32, z]));
+        let picks = selected_centres(p.ctx(), ed).into_iter().map(|c| (to_s(c), [c.x as f32, c.y as f32, z]));
         paint_selected(p, rect, false, ov, picks.collect());
     }
     let Some(set) = shown() else {
@@ -988,10 +969,7 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
     let mut budget = HATCH_FRAME_MAX;
     let pulse = if hot.is_empty() {
         // one pulse when the ghost appears (flat with reduced motion)
-        let (now, calm) = (
-            p.ctx().input(|i| i.time),
-            p.ctx().style().animation_time <= 0.0,
-        );
+        let (now, calm) = (p.ctx().input(|i| i.time), p.ctx().style().animation_time <= 0.0);
         let key = egui::Id::new("ddc.ghost.appear");
         let born = p.ctx().data_mut(|d| {
             let (at, last): (f64, f64) = d.get_temp(key).unwrap_or((now, now));
@@ -1001,13 +979,11 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
             at
         });
         if !calm && now - born < ghost::APPEAR_S {
-            p.ctx()
-                .request_repaint_after(std::time::Duration::from_millis(16));
+            p.ctx().request_repaint_after(std::time::Duration::from_millis(16));
         }
         ghost::appear_pulse(now - born, calm)
     } else {
-        p.ctx()
-            .request_repaint_after(std::time::Duration::from_millis(33));
+        p.ctx().request_repaint_after(std::time::Duration::from_millis(33));
         ghost::pulse(p.ctx().input(|i| i.time))
     };
     let fresh = fresh_look(p.ctx(), &set);
@@ -1046,15 +1022,7 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
         } else {
             (pulse, 1.0)
         };
-        mark(
-            p,
-            &ring,
-            m.kind,
-            rect,
-            ov,
-            &mut budget,
-            (is_hot, pulse, fade),
-        );
+        mark(p, &ring, m.kind, rect, ov, &mut budget, (is_hot, pulse, fade));
         if is_hot {
             p.add(Shape::line(
                 closed(&ring),
@@ -1100,8 +1068,7 @@ fn paint_loose_hot(
     to_s: &dyn Fn(V2) -> Pos2,
 ) {
     for key in hot.iter().take(HOT_BOXES) {
-        let marked =
-            set.is_some_and(|s| s.marks.iter().any(|m| m.key == *key && m.level == ed.level));
+        let marked = set.is_some_and(|s| s.marks.iter().any(|m| m.key == *key && m.level == ed.level));
         if marked {
             continue;
         }
@@ -1113,10 +1080,7 @@ fn paint_loose_hot(
         if line.len() > 2 {
             line.push(line[0]);
         }
-        p.add(Shape::line(
-            line,
-            Stroke::new(OUTLINE_PX + THIN_PX, ov.selection),
-        ));
+        p.add(Shape::line(line, Stroke::new(OUTLINE_PX + THIN_PX, ov.selection)));
     }
 }
 
@@ -1135,13 +1099,7 @@ const BOX_EDGES: [(usize, usize); 12] = [
     (3, 7),
 ];
 
-pub(crate) fn draw_box(
-    p: &Painter,
-    view: &crate::viewport::Viewport,
-    b: &Aabb,
-    dz: f32,
-    st: Stroke,
-) {
+pub(crate) fn draw_box(p: &Painter, view: &crate::viewport::Viewport, b: &Aabb, dz: f32, st: Stroke) {
     draw_box_form(p, view, b, dz, st, ghost::LineForm::Solid);
 }
 
@@ -1199,15 +1157,9 @@ fn paint_covered(
     let found = super::ui::card::tags(
         pane,
         free,
-        set.boxes
-            .values()
-            .filter_map(|b| centre(b).map(|at| (at, world(b)))),
+        set.boxes.values().filter_map(|b| centre(b).map(|at| (at, world(b)))),
     );
-    let view = super::ui::card::TagView {
-        pane,
-        in_3d,
-        selected: false,
-    };
+    let view = super::ui::card::TagView { pane, in_3d, selected: false };
     super::ui::card::paint_tags_in(p, &found, ov.ai_accent, ov.accent_ink, Some(view));
 }
 
@@ -1242,25 +1194,16 @@ fn selected_centres(ctx: &egui::Context, ed: &Editor) -> Vec<V2> {
     CENTRES.with(|c| {
         let mut c = c.borrow_mut();
         if c.key != key {
-            *c = Centres {
-                key,
-                ..Centres::default()
-            };
+            *c = Centres { key, ..Centres::default() };
         }
         let end = (c.next + LOOKUPS_A_FRAME).min(ed.selection.len());
         for s in &ed.selection[c.next..end] {
-            let pts: Vec<V2> = crate::selection::outlines(ed, *s)
-                .into_iter()
-                .flatten()
-                .collect();
+            let pts: Vec<V2> = crate::selection::outlines(ed, *s).into_iter().flatten().collect();
             let Some(first) = pts.first().copied() else {
                 continue;
             };
             let (lo, hi) = pts.iter().fold((first, first), |(a, b), p| {
-                (
-                    v2(a.x.min(p.x), a.y.min(p.y)),
-                    v2(b.x.max(p.x), b.y.max(p.y)),
-                )
+                (v2(a.x.min(p.x), a.y.min(p.y)), v2(b.x.max(p.x), b.y.max(p.y)))
             });
             c.found.push(v2((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0));
         }
@@ -1292,24 +1235,15 @@ fn paint_selected(p: &Painter, pane: Rect, in_3d: bool, ov: &Palette, at: Vec<(P
     let Some(card) = super::ui::card::cover() else {
         return;
     };
-    let under = at
-        .into_iter()
-        .filter(|(c, _)| pane.contains(*c) && card.contains(*c));
+    let under = at.into_iter().filter(|(c, _)| pane.contains(*c) && card.contains(*c));
     let found = super::ui::card::tags(pane, super::ui::card::free_part(pane), under);
-    let view = super::ui::card::TagView {
-        pane,
-        in_3d,
-        selected: true,
-    };
+    let view = super::ui::card::TagView { pane, in_3d, selected: true };
     super::ui::card::paint_tags_in(p, &found, ov.selection, ov.accent_ink, Some(view));
 }
 
 /// In 3D: the selection (its box is in the scene frame) under the card gets a tag.
 pub fn paint_selected_3d(app: &crate::shell::EditorApp, ctx: &egui::Context) {
-    if super::ui::card::cover().is_none()
-        || app.ed.selection.is_empty()
-        || !SHOWN.with(|s| s.borrow().in_3d)
-    {
+    if super::ui::card::cover().is_none() || app.ed.selection.is_empty() || !SHOWN.with(|s| s.borrow().in_3d) {
         return;
     }
     let (Some(rect), Some(b)) = (app.view.frame_rect(), selected_box(app, ctx)) else {
@@ -1323,13 +1257,7 @@ pub fn paint_selected_3d(app: &crate::shell::EditorApp, ctx: &egui::Context) {
     ddc_ui::z::canvas(ctx, layer);
     let p = Painter::new(ctx.clone(), layer, rect);
     let ov = pal(ctx.style().visuals.dark_mode);
-    paint_selected(
-        &p,
-        rect,
-        true,
-        ov,
-        vec![(at, [c.x, c.y, c.z + app.ed.elevation as f32])],
-    );
+    paint_selected(&p, rect, true, ov, vec![(at, [c.x, c.y, c.z + app.ed.elevation as f32])]);
 }
 
 /// Boxes painted over the 3D scene, where nothing hides them: only the dashed form a deleted or
@@ -1377,14 +1305,7 @@ pub fn paint_3d(ctx: &egui::Context, view: &crate::viewport::Viewport, ed: &Edit
             RowKind::Deleted => (ov.ai_deleted, OUTLINE_PX),
             _ => (ov.ai_changed.gamma_multiply(0.7), st.width_px),
         };
-        draw_box_form(
-            &p,
-            view,
-            b,
-            dz,
-            Stroke::new(w, col),
-            ghost::LineForm::Dashed,
-        );
+        draw_box_form(&p, view, b, dz, Stroke::new(w, col), ghost::LineForm::Dashed);
     }
     let (_, fade) = fresh_look(ctx, &set);
     if fade < 1.0 {
@@ -1525,21 +1446,10 @@ mod tests {
         set.meshes.push(PreviewMesh {
             kind: RowKind::Changed,
             level: 1,
-            positions: vec![
-                [0.0, 0.0, 0.0],
-                [4.0, 0.0, 0.0],
-                [4.0, 0.0, 3.0],
-                [0.0, 0.0, 3.0],
-            ],
+            positions: vec![[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [4.0, 0.0, 3.0], [0.0, 0.0, 3.0]],
             triangles: vec![[0, 1, 2], [0, 2, 3]],
         });
-        set.boxes.insert(
-            wall.clone(),
-            Aabb {
-                min: Vec3::new(0.0, -0.1, 0.0),
-                max: Vec3::new(4.0, 0.1, 3.0),
-            },
-        );
+        set.boxes.insert(wall.clone(), Aabb { min: Vec3::new(0.0, -0.1, 0.0), max: Vec3::new(4.0, 0.1, 3.0) });
         set.kinds.insert(wall.clone(), RowKind::Changed);
         // a created roof in front of it: not a live element, never picked through the shell
         set.meshes.push(PreviewMesh {
@@ -1548,33 +1458,18 @@ mod tests {
             positions: vec![[0.0, -2.0, 0.0], [4.0, -2.0, 0.0], [4.0, -2.0, 3.0]],
             triangles: vec![[0, 1, 2]],
         });
-        set.boxes.insert(
-            roof.clone(),
-            Aabb {
-                min: Vec3::new(0.0, -2.0, 0.0),
-                max: Vec3::new(4.0, -2.0, 3.0),
-            },
-        );
+        set.boxes.insert(roof.clone(), Aabb { min: Vec3::new(0.0, -2.0, 0.0), max: Vec3::new(4.0, -2.0, 3.0) });
         set.kinds.insert(roof, RowKind::Created);
         publish(Some(Arc::new(set)), false);
         // the active level at 2 m: the scene frame is 2 m lower than the model
-        let r = ddc_render::Ray {
-            origin: Vec3::new(3.0, -10.0, -0.5),
-            dir: Vec3::Y,
-        };
+        let r = ddc_render::Ray { origin: Vec3::new(3.0, -10.0, -0.5), dir: Vec3::Y };
         let (t, key) = changed_at(&r, 2.0).expect("the changed wall's shell");
         assert_eq!(key, wall);
         assert!((t - 10.0).abs() < 1e-4, "{t}");
-        let miss = ddc_render::Ray {
-            origin: Vec3::new(3.0, -10.0, 1.5),
-            dir: Vec3::Y,
-        };
+        let miss = ddc_render::Ray { origin: Vec3::new(3.0, -10.0, 1.5), dir: Vec3::Y };
         assert!(changed_at(&miss, 2.0).is_none(), "above the wall top");
         set_before(true);
-        assert!(
-            changed_at(&r, 2.0).is_none(),
-            "Before shows the live wall itself"
-        );
+        assert!(changed_at(&r, 2.0).is_none(), "Before shows the live wall itself");
         set_before(false);
         publish(None, false);
         assert!(changed_at(&r, 2.0).is_none());
@@ -1611,10 +1506,7 @@ mod tests {
         assert_ne!(rev(), draft, "the scene is rebuilt when B goes down");
         let mut vis = isolate::Vis::default();
         hide_into(&mut vis);
-        assert!(
-            vis.hidden.is_empty(),
-            "live elements are not hidden in Before"
-        );
+        assert!(vis.hidden.is_empty(), "live elements are not hidden in Before");
 
         set_before(false);
         assert_eq!(rev(), draft, "release returns to the draft");
@@ -1662,27 +1554,14 @@ mod tests {
         let gone = ("comp".to_string(), 2);
         let moved = ("wall".to_string(), 3);
         let mut set = PreviewSet::default();
-        for (k, kind) in [
-            (&made, RowKind::Created),
-            (&gone, RowKind::Deleted),
-            (&moved, RowKind::Changed),
-        ] {
+        for (k, kind) in [(&made, RowKind::Created), (&gone, RowKind::Deleted), (&moved, RowKind::Changed)] {
             set.kinds.insert(k.clone(), kind);
             set.boxes.insert(k.clone(), at(0.0));
         }
         set.before_boxes.insert(moved.clone(), at(5.0));
-        let over: Vec<_> = over_scene(&set)
-            .into_iter()
-            .map(|(k, b, kind)| (k.clone(), b.min.z, kind))
-            .collect();
+        let over: Vec<_> = over_scene(&set).into_iter().map(|(k, b, kind)| (k.clone(), b.min.z, kind)).collect();
         // the new element and the changed one's new shape are their shells only, hidden by the roof
-        assert_eq!(
-            over,
-            vec![
-                (gone, 0.0, RowKind::Deleted),
-                (moved, 5.0, RowKind::Changed)
-            ]
-        );
+        assert_eq!(over, vec![(gone, 0.0, RowKind::Deleted), (moved, 5.0, RowKind::Changed)]);
     }
 
     #[test]
@@ -1694,21 +1573,11 @@ mod tests {
             positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0]],
             triangles: vec![[0, 1, 2]],
         };
-        publish(
-            Some(Arc::new(PreviewSet {
-                meshes: vec![shell],
-                ..Default::default()
-            })),
-            false,
-        );
+        publish(Some(Arc::new(PreviewSet { meshes: vec![shell], ..Default::default() })), false);
         let mut meshes = Vec::new();
         apply(&ed, &mut meshes);
         publish(None, false);
         assert_eq!(meshes.len(), 1);
-        assert_ne!(
-            meshes[0].tag & ddc_render::TAG_TRANSLUCENT,
-            0,
-            "the glass pass tests depth"
-        );
+        assert_ne!(meshes[0].tag & ddc_render::TAG_TRANSLUCENT, 0, "the glass pass tests depth");
     }
 }

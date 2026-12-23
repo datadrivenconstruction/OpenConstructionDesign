@@ -34,11 +34,7 @@ pub(super) fn ready(c: &mut Core, calls: &[(String, J)]) -> bool {
             c.fam_ready = true;
             return true;
         };
-        let Some(w) = c
-            .fam_wait
-            .as_mut()
-            .filter(|w| w.text == text && w.check.is_none() == repair)
-        else {
+        let Some(w) = c.fam_wait.as_mut().filter(|w| w.text == text && w.check.is_none() == repair) else {
             // the phase shows for a frame before the first step holds the thread
             let p = super::tool_progress::begin(&c.tools_now, tool);
             p.set_detail(&format!("{tool}|fe.ai.checking"));
@@ -84,20 +80,14 @@ fn missing(c: &mut Core, calls: &[(String, J)]) -> Option<(&'static str, String,
         let (tool, raw) = match name.as_str() {
             "family_validate" => ("family_validate", args["text"].as_str().map(str::to_string)),
             "family_draft" => {
-                let book = c
-                    .fam_repair
-                    .state(ddc_ai::convo::ACTOR_CHAT, Instant::now());
+                let book = c.fam_repair.state(ddc_ai::convo::ACTOR_CHAT, Instant::now());
                 let project = |n: &str| super::fam_tools::project_def(&c.ed.model, n);
                 ("family_draft", book.text_of(args, &project).ok())
             }
-            "load_family" if !args["place"].is_null() => {
-                ("load_family", super::tools_write::placed_def(c, args))
-            }
+            "load_family" if !args["place"].is_null() => ("load_family", super::tools_write::placed_def(c, args)),
             _ => continue,
         };
-        let Some(raw) = raw.filter(|t| t.len() <= ddc_ai::catalog::MAX_FAMILY_TEXT) else {
-            continue;
-        };
+        let Some(raw) = raw.filter(|t| t.len() <= ddc_ai::catalog::MAX_FAMILY_TEXT) else { continue };
         let checked = match tool {
             "family_validate" => parts::embed(&raw).to_string(),
             _ => match fd::embedded(&raw, &|n| super::fam_tools::project_def(&c.ed.model, n)) {
@@ -105,16 +95,12 @@ fn missing(c: &mut Core, calls: &[(String, J)]) -> Option<(&'static str, String,
                 Err(_) => continue,
             },
         };
-        let Some(report) = family_check::kept(&checked) else {
-            return Some((tool, checked, false));
-        };
+        let Some(report) = family_check::kept(&checked) else { return Some((tool, checked, false)) };
         // a refused text is answered with its local repair, which is checked too
         if !report.ok {
             match family_check::kept_repair(&raw) {
                 None => return Some((tool, raw, true)),
-                Some(Some(f)) if family_check::kept(&f.text).is_none() => {
-                    return Some((tool, f.text, false))
-                }
+                Some(Some(f)) if family_check::kept(&f.text).is_none() => return Some((tool, f.text, false)),
                 Some(_) => {}
             }
         }

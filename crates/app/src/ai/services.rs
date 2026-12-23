@@ -20,15 +20,8 @@ use std::sync::{Arc, Mutex};
 type P = (f64, f64);
 
 /// Groups of systems the tool lays out, in the order the reply lists them.
-pub const SYSTEMS: [&str; 7] = [
-    "drainage",
-    "ventilation",
-    "sprinklers",
-    "heating",
-    "cooling",
-    "water",
-    "power",
-];
+pub const SYSTEMS: [&str; 7] =
+    ["drainage", "ventilation", "sprinklers", "heating", "cooling", "water", "power"];
 
 /// Design values the layout assumes; every one it used is written out in the reply.
 mod assume {
@@ -157,17 +150,8 @@ impl Report {
 
     /// The elements to look at: those that cross, then those left open.
     pub fn left(&self) -> Vec<(String, i64)> {
-        let mut v: Vec<(String, i64)> = self
-            .crossings
-            .iter()
-            .flat_map(|c| [c.a.clone(), c.b.clone()])
-            .collect();
-        v.extend(
-            self.ends
-                .iter()
-                .chain(self.unfed.values().flatten())
-                .map(|e| ("comp".to_string(), e.0)),
-        );
+        let mut v: Vec<(String, i64)> = self.crossings.iter().flat_map(|c| [c.a.clone(), c.b.clone()]).collect();
+        v.extend(self.ends.iter().chain(self.unfed.values().flatten()).map(|e| ("comp".to_string(), e.0)));
         v.sort();
         v.dedup();
         v
@@ -221,42 +205,10 @@ struct Fit {
     body: f64,
 }
 
-const WC: Fit = Fit {
-    hosted: true,
-    outer: false,
-    riser: None,
-    drain: Some(0.15),
-    ports: &[-0.14, 0.14],
-    cable: false,
-    body: 0.0,
-};
-const BASIN: Fit = Fit {
-    hosted: true,
-    outer: false,
-    riser: None,
-    drain: Some(0.35),
-    ports: &[-0.05, 0.05],
-    cable: false,
-    body: 0.0,
-};
-const RADIATOR: Fit = Fit {
-    hosted: true,
-    outer: false,
-    riser: Some(0.7),
-    drain: None,
-    ports: &[-0.47, 0.47],
-    cable: false,
-    body: 0.5,
-};
-const SOCKET: Fit = Fit {
-    hosted: true,
-    outer: false,
-    riser: None,
-    drain: None,
-    ports: &[0.0],
-    cable: true,
-    body: 0.0,
-};
+const WC: Fit = Fit { hosted: true, outer: false, riser: None, drain: Some(0.15), ports: &[-0.14, 0.14], cable: false, body: 0.0 };
+const BASIN: Fit = Fit { hosted: true, outer: false, riser: None, drain: Some(0.35), ports: &[-0.05, 0.05], cable: false, body: 0.0 };
+const RADIATOR: Fit = Fit { hosted: true, outer: false, riser: Some(0.7), drain: None, ports: &[-0.47, 0.47], cable: false, body: 0.5 };
+const SOCKET: Fit = Fit { hosted: true, outer: false, riser: None, drain: None, ports: &[0.0], cable: true, body: 0.0 };
 /// Distance along a wall between connectors into it, from either side: wanted, and least where a
 /// wall is full. The thickest wall this is asked of, m.
 const PORTS_APART: [f64; 2] = [0.2, 0.12];
@@ -284,11 +236,7 @@ impl Room {
     }
     /// Only shafts and stairs: nothing is placed there.
     fn core(&self) -> bool {
-        !self.kinds.is_empty()
-            && self
-                .kinds
-                .iter()
-                .all(|k| matches!(k, RoomKind::Stair | RoomKind::Lift))
+        !self.kinds.is_empty() && self.kinds.iter().all(|k| matches!(k, RoomKind::Stair | RoomKind::Lift))
     }
     fn wet(&self) -> bool {
         self.is(&[RoomKind::Wc, RoomKind::Bath])
@@ -338,22 +286,14 @@ fn beside(windows: &[(P, f64)], p: P, side: f64) -> bool {
 }
 
 fn bounds(points: &[P]) -> (P, P) {
-    points.iter().fold(
-        ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)),
-        |(lo, hi), p| {
-            (
-                (lo.0.min(p.0), lo.1.min(p.1)),
-                (hi.0.max(p.0), hi.1.max(p.1)),
-            )
-        },
-    )
+    points.iter().fold(((f64::MAX, f64::MAX), (f64::MIN, f64::MIN)), |(lo, hi), p| {
+        ((lo.0.min(p.0), lo.1.min(p.1)), (hi.0.max(p.0), hi.1.max(p.1)))
+    })
 }
 
 /// Whether a point lies in one of the boxes or nearer than `by` to it.
 fn covered(boxes: &[(P, P)], p: P, by: f64) -> bool {
-    boxes
-        .iter()
-        .any(|(a, b)| p.0 > a.0 - by && p.0 < b.0 + by && p.1 > a.1 - by && p.1 < b.1 + by)
+    boxes.iter().any(|(a, b)| p.0 > a.0 - by && p.0 < b.0 + by && p.1 > a.1 - by && p.1 < b.1 + by)
 }
 
 /// A ceiling piece moved out from under a beam, where its duct or pipe cannot come down to it, to
@@ -365,16 +305,7 @@ fn beside_beams(a: &Area, l: &Level, p: P, half: f64, clear: f64) -> P {
     }
     for k in 1..=10 {
         let d = 0.1 * k as f64;
-        for (x, y) in [
-            (d, 0.0),
-            (-d, 0.0),
-            (0.0, d),
-            (0.0, -d),
-            (d, d),
-            (-d, d),
-            (d, -d),
-            (-d, -d),
-        ] {
+        for (x, y) in [(d, 0.0), (-d, 0.0), (0.0, d), (0.0, -d), (d, d), (-d, d), (d, -d), (-d, -d)] {
             let q = (p.0 + x, p.1 + y);
             let bx = ((q.0 - half, q.1 - half), (q.0 + half, q.1 + half));
             let free = !covered(&l.beams[1], q, by) && l.ceiling.iter().all(|o| apart(&bx, o));
@@ -396,10 +327,7 @@ fn uses(m: &Model, id: i64, name: &str) -> Vec<RoomKind> {
         .and_then(|s| RoomKind::from_key(s.trim()).or_else(|| kinds::of_name(&s)));
     let mut v: Vec<RoomKind> = said.into_iter().collect();
     let low = name.to_lowercase();
-    for part in low
-        .split([',', '/', '&', '+'])
-        .flat_map(|p| p.split(" and "))
-    {
+    for part in low.split([',', '/', '&', '+']).flat_map(|p| p.split(" and ")) {
         if let Some(k) = kinds::of_name(part).filter(|k| !v.contains(k)) {
             v.push(k);
         }
@@ -414,12 +342,7 @@ struct Building {
     guessed: bool,
 }
 
-fn rows<T>(
-    m: &Model,
-    q: &str,
-    level: i64,
-    f: impl Fn(&rusqlite::Row<'_>) -> rusqlite::Result<T>,
-) -> Result<Vec<T>, PlanError> {
+fn rows<T>(m: &Model, q: &str, level: i64, f: impl Fn(&rusqlite::Row<'_>) -> rusqlite::Result<T>) -> Result<Vec<T>, PlanError> {
     let mut st = m.sql().prepare(q)?;
     let v = st.query_map([level], f)?.collect::<Result<_, _>>()?;
     Ok(v)
@@ -430,11 +353,7 @@ fn drop_of(clear: f64) -> Option<f64> {
     if clear < assume::CLEAR + assume::VOID {
         return None;
     }
-    Some(if clear > assume::TALL {
-        clear - assume::HANG
-    } else {
-        (clear - 0.75).max(2.25).min(clear - 0.3).max(assume::CLEAR)
-    })
+    Some(if clear > assume::TALL { clear - assume::HANG } else { (clear - 0.75).max(2.25).min(clear - 0.3).max(assume::CLEAR) })
 }
 
 /// What the mains of a storey at `z` run under, from its rooms (area, free height): the lowest
@@ -461,49 +380,23 @@ fn read(m: &Model) -> Result<Building, PlanError> {
         Ok((_, l)) => l.into_iter().map(|l| (l.room, l)).collect(),
         Err(_) => HashMap::new(),
     };
-    let mut b = Building {
-        levels: vec![],
-        rooms: vec![],
-        guessed: loads.is_empty(),
-    };
+    let mut b = Building { levels: vec![], rooms: vec![], guessed: loads.is_empty() };
     let ports = m.component_ports(None)?;
     for (id, name, z) in list.iter().map(|l| (l.0, l.1.clone(), l.2)) {
-        let named = rows(
-            m,
-            "SELECT id, name, number, height FROM room WHERE level=?1 ORDER BY id",
-            id,
-            |r| {
-                Ok((
-                    r.get::<_, i64>(0)?,
-                    r.get::<_, String>(1)?,
-                    r.get::<_, String>(2)?,
-                    r.get::<_, f64>(3)?,
-                ))
-            },
-        )?;
+        let named = rows(m, "SELECT id, name, number, height FROM room WHERE level=?1 ORDER BY id", id, |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, f64>(3)?))
+        })?;
         let mut here = vec![];
         for (room, rname, number, h) in &named {
-            let Some(q) = m.room_quantities(*room)? else {
-                continue;
-            };
-            let Some((outer, holes)) = q.rings.split_first() else {
-                continue;
-            };
+            let Some(q) = m.room_quantities(*room)? else { continue };
+            let Some((outer, holes)) = q.rings.split_first() else { continue };
             let load = loads.get(room);
             let kinds = uses(m, *room, rname);
             let label = format!("{number} {rname}").trim().to_string();
             here.push(Room {
                 level: b.levels.len(),
                 drop: None,
-                area: Area {
-                    room: Some(*room),
-                    name: rname.to_string(),
-                    label,
-                    outer: outer.clone(),
-                    holes: holes.to_vec(),
-                    area: q.area,
-                    height: (*h > 0.0).then_some(*h),
-                },
+                area: Area { room: Some(*room), name: rname.to_string(), label, outer: outer.clone(), holes: holes.to_vec(), area: q.area, height: (*h > 0.0).then_some(*h) },
                 air: load.map_or(0.0, |l| l.oa),
                 heat: load.map_or(q.area * 50.0, |l| l.heating()),
                 cool: load.map_or(q.area * 60.0, |l| l.cooling()),
@@ -534,33 +427,15 @@ fn read(m: &Model) -> Result<Building, PlanError> {
         for (r, s) in here.iter_mut().zip(&low) {
             r.drop = drop_of(s - z);
         }
-        let soffit = main_soffit(
-            &here
-                .iter()
-                .map(|r| r.area.area)
-                .zip(low)
-                .collect::<Vec<_>>(),
-            z,
-        );
-        let drop = here
-            .iter()
-            .filter_map(|r| r.drop)
-            .reduce(f64::min)
-            .unwrap_or(assume::CLEAR);
+        let soffit = main_soffit(&here.iter().map(|r| r.area.area).zip(low).collect::<Vec<_>>(), z);
+        let drop = here.iter().filter_map(|r| r.drop).reduce(f64::min).unwrap_or(assume::CLEAR);
         let walls = rows(
             m,
             "SELECT w.id, w.ax, w.ay, w.bx, w.by, \
              COALESCE((SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype), 0.2) \
              FROM wall w WHERE w.level=?1 AND COALESCE(w.bulge, 0)=0 ORDER BY w.id",
             id,
-            |r| {
-                Ok(Wall {
-                    id: r.get(0)?,
-                    a: (r.get(1)?, r.get(2)?),
-                    b: (r.get(3)?, r.get(4)?),
-                    half: r.get::<_, f64>(5)? / 2.0,
-                })
-            },
+            |r| Ok(Wall { id: r.get(0)?, a: (r.get(1)?, r.get(2)?), b: (r.get(3)?, r.get(4)?), half: r.get::<_, f64>(5)? / 2.0 }),
         )?;
         let openings = |kind: &str| {
             let q = format!(
@@ -570,20 +445,13 @@ fn read(m: &Model) -> Result<Building, PlanError> {
             rows(m, &q, id, |r| {
                 let (a, b): (P, P) = ((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?));
                 let t = r.get::<_, f64>(4)? / dist(a, b).max(1e-6);
-                Ok((
-                    (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t),
-                    r.get::<_, f64>(5)?,
-                ))
+                Ok(((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t), r.get::<_, f64>(5)?))
             })
         };
         let (doors, windows) = (openings("door")?, openings("window")?);
         let columns = m.mep_columns_on(id)?;
-        let in_wall = ports
-            .iter()
-            .filter(|p| p.dir.2.abs() < 0.5 && (0.0..1.6).contains(&(p.at.2 - z)));
-        let in_wall = in_wall
-            .map(|p| ((p.at.0, p.at.1), p.system == Some(SystemKind::Power)))
-            .collect();
+        let in_wall = ports.iter().filter(|p| p.dir.2.abs() < 0.5 && (0.0..1.6).contains(&(p.at.2 - z)));
+        let in_wall = in_wall.map(|p| ((p.at.0, p.at.1), p.system == Some(SystemKind::Power))).collect();
         b.levels.push(Level {
             id,
             name,
@@ -602,9 +470,7 @@ fn read(m: &Model) -> Result<Building, PlanError> {
         b.rooms.extend(here);
     }
     if b.rooms.is_empty() {
-        return Err(PlanError(
-            "the building has no closed rooms to serve: place walls and rooms first".into(),
-        ));
+        return Err(PlanError("the building has no closed rooms to serve: place walls and rooms first".into()));
     }
     Ok(b)
 }
@@ -639,11 +505,7 @@ impl Building {
                     .map(|(w, (along, _, _))| {
                         // the room is on the side its inward normal points to
                         let left = (w.b.0 - w.a.0) * n.1 - (w.b.1 - w.a.1) * n.0 > 0.0;
-                        let (side, turn) = if left {
-                            (1.0, 0.0)
-                        } else {
-                            (-1.0, std::f64::consts::PI)
-                        };
+                        let (side, turn) = if left { (1.0, 0.0) } else { (-1.0, std::f64::consts::PI) };
                         (w.id, along, side * w.half, turn)
                     });
                 out.push(Spot { p, u, n, wall });
@@ -661,32 +523,13 @@ impl Building {
         let bx = bounds(&c);
         let ok = c.iter().all(|p| r.area.contains(*p))
             && l.floor.iter().all(|o| apart(&bx, o))
-            && l.doors
-                .iter()
-                .all(|(q, h)| dist(s.p, *q) > w / 2.0 + h + 0.3);
+            && l.doors.iter().all(|(q, h)| dist(s.p, *q) > w / 2.0 + h + 0.3);
         ok.then_some(bx)
     }
 
     /// Up to `n` free spots spread evenly along the walls; the taken places are marked.
-    fn along(
-        &mut self,
-        ri: usize,
-        n: usize,
-        w: f64,
-        d: f64,
-        hosted: bool,
-        near: &[P],
-    ) -> Vec<Spot> {
-        self.spread(
-            ri,
-            n,
-            (w, d),
-            &Fit {
-                hosted,
-                ..Fit::default()
-            },
-            near,
-        )
+    fn along(&mut self, ri: usize, n: usize, w: f64, d: f64, hosted: bool, near: &[P]) -> Vec<Spot> {
+        self.spread(ri, n, (w, d), &Fit { hosted, ..Fit::default() }, near)
     }
 
     /// Whether the pipes of a piece at a spot find their way in the wall and through the floor.
@@ -702,12 +545,7 @@ impl Building {
         // a cable and a body on the two sides of a thin wall are not opposite each other
         let behind = |k: &f64| {
             let c = add(s.p, s.u, *k);
-            let q = [
-                (-BEHIND, -0.06),
-                (BEHIND, -0.06),
-                (-BEHIND, -0.3),
-                (BEHIND, -0.3),
-            ];
+            let q = [(-BEHIND, -0.06), (BEHIND, -0.06), (-BEHIND, -0.3), (BEHIND, -0.3)];
             let bx = bounds(&q.map(|(x, y)| add(add(c, s.u, x), s.n, y)));
             l.floor.iter().all(|o| apart(&bx, o))
         };
@@ -715,23 +553,12 @@ impl Building {
             let v = (o.0 .0 - s.p.0, o.0 .1 - s.p.1);
             dot(v, s.u).abs() >= fit.body + BEHIND || dot(v, s.n).abs() >= WALL
         }) && (!fit.cable || fit.ports.iter().all(behind));
-        ports
-            && clear
-            && fit
-                .drain
-                .is_none_or(|k| !covered(&l.beams[0], add(s.p, s.n, k), DRAIN_CLEAR))
+        ports && clear && fit.drain.is_none_or(|k| !covered(&l.beams[0], add(s.p, s.n, k), DRAIN_CLEAR))
     }
 
     /// `along` for a piece with connectors. Where no place suits them all, any free one is taken:
     /// what cannot be joined there is named.
-    fn spread(
-        &mut self,
-        ri: usize,
-        n: usize,
-        (w, d): (f64, f64),
-        fit: &Fit,
-        near: &[P],
-    ) -> Vec<Spot> {
+    fn spread(&mut self, ri: usize, n: usize, (w, d): (f64, f64), fit: &Fit, near: &[P]) -> Vec<Spot> {
         let (hosted, riser) = (fit.hosted, fit.riser);
         let r = &self.rooms[ri];
         let mut all = self.spots(r);
@@ -739,11 +566,7 @@ impl Building {
             all.retain(|s| s.wall.is_some());
         }
         if fit.outer {
-            let inside = |q: P| {
-                self.rooms
-                    .iter()
-                    .any(|o| o.level == r.level && o.area.contains(q))
-            };
+            let inside = |q: P| self.rooms.iter().any(|o| o.level == r.level && o.area.contains(q));
             all.retain(|s| !inside(add(s.p, s.n, -0.6)));
         }
         if let Some(side) = riser {
@@ -757,9 +580,7 @@ impl Building {
         for k in 0..n {
             let mut order: Vec<usize> = (0..all.len()).collect();
             match near.get(k) {
-                Some(q) => {
-                    order.sort_by(|a, b| dist(all[*a].p, *q).total_cmp(&dist(all[*b].p, *q)))
-                }
+                Some(q) => order.sort_by(|a, b| dist(all[*a].p, *q).total_cmp(&dist(all[*b].p, *q))),
                 None => {
                     let at = (2 * k + 1) * total / (2 * n);
                     order.sort_by_key(|i| {
@@ -770,20 +591,12 @@ impl Building {
             }
             let r = &self.rooms[ri];
             let l = &self.levels[li];
-            let open: Vec<(Spot, (P, P))> = order
-                .into_iter()
-                .filter_map(|i| self.free(r, &all[i], w, d).map(|b| (all[i], b)))
-                .collect();
-            let hit = PORTS_APART
-                .iter()
-                .find_map(|k| open.iter().find(|(s, _)| Self::suits(l, s, fit, *k)))
-                .or(open.first())
-                .copied();
+            let open: Vec<(Spot, (P, P))> =
+                order.into_iter().filter_map(|i| self.free(r, &all[i], w, d).map(|b| (all[i], b))).collect();
+            let hit = PORTS_APART.iter().find_map(|k| open.iter().find(|(s, _)| Self::suits(l, s, fit, *k))).or(open.first()).copied();
             let Some((s, bx)) = hit else { break };
             self.levels[li].floor.push(bx);
-            self.levels[li]
-                .in_wall
-                .extend(fit.ports.iter().map(|k| (add(s.p, s.u, *k), fit.cable)));
+            self.levels[li].in_wall.extend(fit.ports.iter().map(|k| (add(s.p, s.u, *k), fit.cable)));
             out.push(s);
         }
         out
@@ -808,8 +621,7 @@ impl Building {
             .map(|p| {
                 let q = fit::clear_of(&r.area, &l.ceiling, *p, half, step.max(2.0), clear);
                 let q = beside_beams(&r.area, l, q, half, clear);
-                l.ceiling
-                    .push(((q.0 - half, q.1 - half), (q.0 + half, q.1 + half)));
+                l.ceiling.push(((q.0 - half, q.1 - half), (q.0 + half, q.1 + half)));
                 q
             })
             .collect()
@@ -818,24 +630,11 @@ impl Building {
     fn device(&self, level: usize, family: &str, ty: &str, at: P, z: f64) -> DeviceSpec {
         let mut place = CompSpec::at(self.levels[level].id, 0, at.0, at.1);
         place.at.2 = z;
-        DeviceSpec {
-            family: family.into(),
-            ty: ty.into(),
-            place,
-            system: None,
-            flow: None,
-        }
+        DeviceSpec { family: family.into(), ty: ty.into(), place, system: None, flow: None }
     }
 
     /// A family hung on the wall of a spot.
-    fn on_wall(
-        &self,
-        level: usize,
-        family: &str,
-        ty: &str,
-        s: &Spot,
-        z: f64,
-    ) -> Option<DeviceSpec> {
+    fn on_wall(&self, level: usize, family: &str, ty: &str, s: &Spot, z: f64) -> Option<DeviceSpec> {
         let (id, along, side, turn) = s.wall?;
         let mut d = self.device(level, family, ty, (along, side), z);
         d.place.host = CompHost::Wall(id);
@@ -870,18 +669,7 @@ struct Net {
 
 impl Net {
     fn new(group: &'static str, name: &str, kind: SystemKind, half: f64, depth: f64) -> Self {
-        Net {
-            group,
-            name: name.to_string(),
-            rooms: None,
-            kind,
-            source: None,
-            riser: None,
-            half,
-            depth,
-            to: vec![],
-            heads: None,
-        }
+        Net { group, name: name.to_string(), rooms: None, kind, source: None, riser: None, half, depth, to: vec![], heads: None }
     }
 }
 
@@ -901,9 +689,7 @@ fn open_why(m: &RouteMetrics) -> Option<J> {
     for (i, w) in m.why.iter().enumerate() {
         let what = match w {
             Why::CutOff => match m.shut.get(i) {
-                Some(s) if s.structure >= s.others.max(s.tree) => {
-                    "closed in by walls, slabs or beams"
-                }
+                Some(s) if s.structure >= s.others.max(s.tree) => "closed in by walls, slabs or beams",
                 Some(s) if s.others >= s.tree => "closed in by other services",
                 Some(_) => "closed in by its own runs",
                 None => "closed in",
@@ -948,10 +734,7 @@ fn part_of(r: &NetReq, to: Vec<(i64, String)>, variant: usize) -> NetReq {
 }
 
 fn step(build: MepBuild) -> ModelStep {
-    ModelStep::Mep {
-        build: Box::new(build),
-        expect: vec![],
-    }
+    ModelStep::Mep { build: Box::new(build), expect: vec![] }
 }
 
 thread_local! {
@@ -973,11 +756,7 @@ fn with_live<T>(p: Option<Arc<crate::jobs::Progress>>, body: impl FnOnce() -> T)
 }
 
 /// One system of the layout: the card names it and counts its ends on from `done` of `total`.
-fn phase<T>(
-    kind: SystemKind,
-    (done, own, total): (usize, usize, usize),
-    body: impl FnOnce() -> T,
-) -> T {
+fn phase<T>(kind: SystemKind, (done, own, total): (usize, usize, usize), body: impl FnOnce() -> T) -> T {
     let live = LIVE.with(|c| c.borrow().clone());
     let Some(p) = live else { return body() };
     p.set_detail(&format!("layout_services|mep.kind.{}", kind.name()));
@@ -1006,17 +785,8 @@ fn named(ends: &BTreeSet<(i64, String)>) -> J {
             _ => v.push((*c, *c)),
         }
     }
-    let text = |(a, b): (i64, i64)| {
-        if a == b {
-            a.to_string()
-        } else {
-            format!("{a}-{b}")
-        }
-    };
-    json!(by
-        .into_iter()
-        .map(|(n, v)| (n, v.into_iter().map(text).collect::<Vec<_>>()))
-        .collect::<BTreeMap<_, _>>())
+    let text = |(a, b): (i64, i64)| if a == b { a.to_string() } else { format!("{a}-{b}") };
+    json!(by.into_iter().map(|(n, v)| (n, v.into_iter().map(text).collect::<Vec<_>>())).collect::<BTreeMap<_, _>>())
 }
 
 /// Between two heights at which services pass each other, m.
@@ -1040,10 +810,7 @@ fn trace(what: &str, since: web_time::Instant) {
 /// The ends a search left open and why, on stderr.
 fn lost(system: &str, level: i64, m: &RouteMetrics) {
     for (((comp, port), why), s) in m.failed.iter().zip(&m.why).zip(&m.shut) {
-        let by = format!(
-            "places {} structure {} others {} tree {} kept {}",
-            s.places, s.structure, s.others, s.tree, s.kept
-        );
+        let by = format!("places {} structure {} others {} tree {} kept {}", s.places, s.structure, s.others, s.tree, s.kept);
         eprintln!("MEP-LOST {system} level {level} {why:?} comp:{comp}/{port} {by} at {:.2?} by {:?} next {:.2?}", s.at, s.by, s.run);
     }
 }
@@ -1097,17 +864,11 @@ impl Run<'_, '_, '_> {
     /// `plan` up to the end of the routing, which stops it alone; None: it was not finished.
     /// The first plan of `parts` that can go one by one gets half of the time, so that a building
     /// too large for one plan still has some of them laid.
-    fn in_time<T>(
-        &mut self,
-        parts: usize,
-        plan: impl FnOnce(&Model) -> Result<T, ddc_model::Error>,
-    ) -> Result<Option<T>, PlanError> {
+    fn in_time<T>(&mut self, parts: usize, plan: impl FnOnce(&Model) -> Result<T, ddc_model::Error>) -> Result<Option<T>, PlanError> {
         if self.late() {
             return Ok(None);
         }
-        let none_yet = !self.out[self.from..]
-            .iter()
-            .any(|s| matches!(s, ModelStep::Mep { .. }));
+        let none_yet = !self.out[self.from..].iter().any(|s| matches!(s, ModelStep::Mep { .. }));
         let model = &self.cx.ed.model;
         let at = match &mut self.end {
             End::Never => return Ok(Some(plan(model)?)),
@@ -1118,11 +879,7 @@ impl Run<'_, '_, '_> {
             End::At(t) => *t,
         };
         let now = web_time::Instant::now();
-        let at = if parts > 1 && none_yet {
-            now + at.saturating_duration_since(now) / 2
-        } else {
-            at
-        };
+        let at = if parts > 1 && none_yet { now + at.saturating_duration_since(now) / 2 } else { at };
         let tok = ddc_geom::cancel::current().unwrap_or_default().part(at);
         let done = ddc_geom::cancel::scope(&tok, || plan(model));
         stopped()?;
@@ -1150,23 +907,12 @@ impl Run<'_, '_, '_> {
             let table = if above { "ceiling" } else { "slab" };
             if s.place.host == CompHost::None {
                 if let Some(id) = hosts.under(&self.cx.ed.model, table, s.place.level, at) {
-                    s.place.host = if above {
-                        CompHost::Ceiling(id)
-                    } else {
-                        CompHost::Floor(id)
-                    };
+                    s.place.host = if above { CompHost::Ceiling(id) } else { CompHost::Floor(id) };
                     s.place.at.2 = 0.0;
                 }
             }
         }
-        let ids = push(
-            self.cx,
-            self.out,
-            ModelStep::Devices {
-                specs,
-                expect: vec![],
-            },
-        )?;
+        let ids = push(self.cx, self.out, ModelStep::Devices { specs, expect: vec![] })?;
         for id in &ids {
             self.cx.declared.insert(("comp".to_string(), *id));
         }
@@ -1180,9 +926,7 @@ impl Run<'_, '_, '_> {
         all.extend(n.source.clone());
         let at: HashMap<i64, i64> = {
             let mut st = m.sql().prepare("SELECT id, level FROM comp")?;
-            let v = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect::<Result<_, _>>()?;
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
             v
         };
         let level = |t: &(i64, String)| at.get(&t.0).copied();
@@ -1192,30 +936,18 @@ impl Run<'_, '_, '_> {
             sum += q;
             peak = peak.max(q);
         }
-        let used: Vec<&Level> = self
-            .b
-            .levels
-            .iter()
-            .filter(|l| all.iter().any(|t| level(t) == Some(l.id)))
-            .collect();
+        let used: Vec<&Level> = self.b.levels.iter().filter(|l| all.iter().any(|t| level(t) == Some(l.id))).collect();
         let mut out = vec![];
         for (i, l) in used.iter().enumerate() {
             let mine = |t: &&(i64, String)| at.get(&t.0) == Some(&l.id);
             let single = used.len() == 1 && n.source.is_some();
             let from = match (&n.source, n.riser, single) {
-                (Some((comp, connector)), _, true) => RouteFrom::Port {
-                    comp: *comp,
-                    connector: connector.clone(),
-                },
+                (Some((comp, connector)), _, true) => RouteFrom::Port { comp: *comp, connector: connector.clone() },
                 (_, Some((x, y)), _) => RouteFrom::Riser { x, y },
                 _ => continue,
             };
             let mut r = NetReq::new(&n.name, n.kind, l.id, from);
-            r.to = if single {
-                n.to.iter().filter(mine).cloned().collect()
-            } else {
-                all.iter().filter(mine).cloned().collect()
-            };
+            r.to = if single { n.to.iter().filter(mine).cloned().collect() } else { all.iter().filter(mine).cloned().collect() };
             if r.to.is_empty() {
                 continue;
             }
@@ -1223,29 +955,16 @@ impl Run<'_, '_, '_> {
             // mains keep their height under the beams; where two meet, one passes at another of
             // the heights between the slab and the terminals
             // in a tall room the extract main passes under the supply main, not beside it
-            let under = if n.kind == SystemKind::ReturnAir && l.soffit - l.z > assume::TALL {
-                3.0 * n.half + 0.12
-            } else {
-                0.0
-            };
+            let under = if n.kind == SystemKind::ReturnAir && l.soffit - l.z > assume::TALL { 3.0 * n.half + 0.12 } else { 0.0 };
             let layer = l.soffit - n.depth - under;
             let floor = l.z + l.drop;
             let planes = (((l.under - 0.12 - floor - 0.1) / HOP).floor().max(0.0) as usize).min(7);
             r.part = Some(LayoutPart {
                 layer,
-                hops: (0..=planes)
-                    .map(|i| l.under - 0.12 - HOP * i as f64)
-                    .filter(|z| (z - layer).abs() > 0.08)
-                    .collect(),
+                hops: (0..=planes).map(|i| l.under - 0.12 - HOP * i as f64).filter(|z| (z - layer).abs() > 0.08).collect(),
                 ceiling: l.under,
                 soffit: l.soffit,
-                corridors: self
-                    .b
-                    .rooms
-                    .iter()
-                    .filter(|r| self.b.levels[r.level].id == l.id && r.hall())
-                    .map(|r| r.area.outer.clone())
-                    .collect(),
+                corridors: self.b.rooms.iter().filter(|r| self.b.levels[r.level].id == l.id && r.hall()).map(|r| r.area.outer.clone()).collect(),
                 riser: (sum, peak, n.to.len()),
                 lowest: i == 0,
                 heads: n.heads,
@@ -1257,12 +976,7 @@ impl Run<'_, '_, '_> {
 
     /// Plans and builds requests; a network the model refuses is tried storey by storey, then in
     /// halves of its targets, so one bad end costs itself alone.
-    fn build(
-        &mut self,
-        reqs: Vec<NetReq>,
-        keep: &[(String, i64, P, f64)],
-        got: &mut Got,
-    ) -> Result<(), PlanError> {
+    fn build(&mut self, reqs: Vec<NetReq>, keep: &[(String, i64, P, f64)], got: &mut Got) -> Result<(), PlanError> {
         let mut todo = vec![reqs];
         let mut tries = 0;
         while let Some(mut reqs) = todo.pop() {
@@ -1296,11 +1010,7 @@ impl Run<'_, '_, '_> {
                 continue;
             };
             let writing = ddc_model::perf::span("layout.write");
-            let done = if b.runs.is_empty() {
-                Ok(vec![])
-            } else {
-                push(self.cx, self.out, step(b))
-            };
+            let done = if b.runs.is_empty() { Ok(vec![]) } else { push(self.cx, self.out, step(b)) };
             drop(writing);
             stopped()?;
             let Err(no) = done else {
@@ -1308,10 +1018,7 @@ impl Run<'_, '_, '_> {
                 for (r, n) in reqs.iter().zip(notes) {
                     if tracing() {
                         let at = r.part.as_ref().map(|p| (p.layer, p.ceiling));
-                        let how = n
-                            .as_ref()
-                            .map(|m| (m.runs, m.failed.len()))
-                            .map_err(|e| e.to_string());
+                        let how = n.as_ref().map(|m| (m.runs, m.failed.len())).map_err(|e| e.to_string());
                         let cost = n.as_ref().map_or((0, 0), |m| m.tried);
                         if let Ok(m) = &n {
                             lost(r.name.as_str(), r.level, m);
@@ -1322,15 +1029,8 @@ impl Run<'_, '_, '_> {
                         Ok(mut m) => {
                             // a drain no route reached is tried once more along other lines; the
                             // others had their second turn in the search
-                            if r.kind == SystemKind::Sanitary
-                                && r.variant == 0
-                                && !m.failed.is_empty()
-                            {
-                                todo.push(vec![part_of(
-                                    r,
-                                    std::mem::take(&mut m.failed),
-                                    r.variant + 1,
-                                )]);
+                            if r.kind == SystemKind::Sanitary && r.variant == 0 && !m.failed.is_empty() {
+                                todo.push(vec![part_of(r, std::mem::take(&mut m.failed), r.variant + 1)]);
                             }
                             metrics(&mut got.entry(r.name.clone()).or_default().0, &m);
                         }
@@ -1354,19 +1054,12 @@ impl Run<'_, '_, '_> {
     /// A plant connector a first part of the net already took: the next part starts at the
     /// longest run of that system.
     fn go_on(&self, r: &mut NetReq) -> Result<(), PlanError> {
-        let RouteFrom::Port { comp, connector } = &r.from else {
-            return Ok(());
-        };
+        let RouteFrom::Port { comp, connector } = &r.from else { return Ok(()) };
         let m = &self.cx.ed.model;
-        let Some(sys) = m.mep_systems()?.into_iter().find(|s| s.name == r.name) else {
-            return Ok(());
-        };
+        let Some(sys) = m.mep_systems()?.into_iter().find(|s| s.name == r.name) else { return Ok(()) };
         let net = m.mep_network(Some(sys.id))?;
         let taken = |n: &ddc_model::MepNode| {
-            !n.arms.is_empty()
-                && n.port
-                    .as_ref()
-                    .is_some_and(|p| p.0 == *comp && p.1 == *connector)
+            !n.arms.is_empty() && n.port.as_ref().is_some_and(|p| p.0 == *comp && p.1 == *connector)
         };
         if !net.nodes.iter().any(taken) {
             return Ok(());
@@ -1374,10 +1067,7 @@ impl Run<'_, '_, '_> {
         let mut best = (0.0, None);
         for (run, _, _) in &net.edges {
             let p = m.mep_run(*run)?.points;
-            let l = p
-                .windows(2)
-                .map(|w| dist((w[0].0, w[0].1), (w[1].0, w[1].1)))
-                .fold(0.0, f64::max);
+            let l = p.windows(2).map(|w| dist((w[0].0, w[0].1), (w[1].0, w[1].1))).fold(0.0, f64::max);
             if l > best.0 {
                 best = (l, Some(*run));
             }
@@ -1425,10 +1115,7 @@ impl Run<'_, '_, '_> {
             let most = fill.runs.iter().map(|f| f.fill).fold(0.0, f64::max);
             o["fullest_conduit_or_tray_pct"] = json!((most * 100.0).round());
             if !fill.no_feeder.is_empty() {
-                let named = fill
-                    .no_feeder
-                    .iter()
-                    .map(|(b, why)| json!({"board": b, "why": why}));
+                let named = fill.no_feeder.iter().map(|(b, why)| json!({"board": b, "why": why}));
                 o["boards_without_feeder"] = named.collect();
             }
         }
@@ -1466,17 +1153,8 @@ mod tests {
     /// Every system word has names of its own on the card: a new one must not pass as power.
     #[test]
     fn every_system_left_out_has_its_own_names() {
-        let of = |s: &str| {
-            Report {
-                left: vec![s.to_string()],
-                ..Report::default()
-            }
-            .left_kinds()
-        };
-        let power: Vec<&str> = SYSTEMS
-            .into_iter()
-            .filter(|s| of(s).contains(&SystemKind::Power))
-            .collect();
+        let of = |s: &str| Report { left: vec![s.to_string()], ..Report::default() }.left_kinds();
+        let power: Vec<&str> = SYSTEMS.into_iter().filter(|s| of(s).contains(&SystemKind::Power)).collect();
         assert_eq!(power, ["power"]);
         assert!(SYSTEMS.iter().all(|s| !of(s).is_empty()));
     }
@@ -1485,22 +1163,10 @@ mod tests {
     #[test]
     fn open_ends_carry_their_reason_through_the_sum() {
         use ddc_geom::mep::route3d::{Shut, Why};
-        let walled = Shut {
-            structure: 5,
-            others: 1,
-            ..Shut::default()
-        };
-        let crowded = Shut {
-            structure: 0,
-            others: 4,
-            ..Shut::default()
-        };
+        let walled = Shut { structure: 5, others: 1, ..Shut::default() };
+        let crowded = Shut { structure: 0, others: 4, ..Shut::default() };
         let part = RouteMetrics {
-            failed: vec![
-                (1, "Supply".into()),
-                (2, "Supply".into()),
-                (3, "Supply".into()),
-            ],
+            failed: vec![(1, "Supply".into()), (2, "Supply".into()), (3, "Supply".into())],
             why: vec![Why::CutOff, Why::CutOff, Why::Limit],
             shut: vec![walled, crowded, Shut::default()],
             ..RouteMetrics::default()
@@ -1512,14 +1178,8 @@ mod tests {
         assert_eq!(w["closed in by other services"], 1, "{w}");
         assert_eq!(w["the search gave up"], 1, "{w}");
         assert_eq!(open_why(&RouteMetrics::default()), None);
-        let shut = RouteMetrics {
-            why: vec![Why::Main; 2],
-            ..RouteMetrics::default()
-        };
-        assert_eq!(
-            open_why(&shut).unwrap()["its plant connection is closed in"],
-            2
-        );
+        let shut = RouteMetrics { why: vec![Why::Main; 2], ..RouteMetrics::default() };
+        assert_eq!(open_why(&shut).unwrap()["its plant connection is closed in"], 2);
     }
 
     /// One deep beam lowers its own room, not the storey; a room too low for services is told.
@@ -1527,20 +1187,14 @@ mod tests {
     fn a_deep_beam_lowers_its_own_room_only() {
         let beamed = drop_of(2.7 - 0.0).unwrap();
         assert!(beamed >= assume::CLEAR && beamed < 2.7, "{beamed}");
-        assert!(
-            (drop_of(2.4).unwrap() - 2.1).abs() < 1e-9,
-            "never under the clear height"
-        );
+        assert!((drop_of(2.4).unwrap() - 2.1).abs() < 1e-9, "never under the clear height");
         assert_eq!(drop_of(2.2), None);
         // under the beams of a hall a main finds room above its grilles
         assert!(drop_of(7.75).unwrap() <= 7.75 - 1.5, "{:?}", drop_of(7.75));
         let rooms = [(40.0, 3.4), (40.0, 3.4), (15.0, 2.6)];
         assert_eq!(main_soffit(&rooms, 0.0), 3.4);
         // beams over most of the storey: the mains go under them
-        assert_eq!(
-            main_soffit(&[(40.0, 3.0), (40.0, 3.0), (15.0, 3.4)], 0.0),
-            3.0
-        );
+        assert_eq!(main_soffit(&[(40.0, 3.0), (40.0, 3.0), (15.0, 3.4)], 0.0), 3.0);
         assert_eq!(main_soffit(&[(40.0, 2.4), (10.0, 2.6)], 0.0), 2.6);
     }
 
@@ -1567,28 +1221,17 @@ mod tests {
     #[test]
     fn pipes_in_a_wall_and_drains_under_it_find_room() {
         let mut l = bare();
-        let at = |x: f64| Spot {
-            p: (x, 5.05),
-            u: (1.0, 0.0),
-            n: (0.0, 1.0),
-            wall: None,
-        };
+        let at = |x: f64| Spot { p: (x, 5.05), u: (1.0, 0.0), n: (0.0, 1.0), wall: None };
         // a socket on the far side of the 0.1 m wall
         l.in_wall.push(((4.0, 4.95), true));
         let suits = |l: &Level, s: Spot, f: &Fit| Building::suits(l, &s, f, PORTS_APART[0]);
         assert!(!suits(&l, at(4.1), &SOCKET) && suits(&l, at(4.24), &SOCKET));
-        assert!(
-            !suits(&l, at(4.5), &RADIATOR),
-            "its left pipe meets the socket's cable"
-        );
+        assert!(!suits(&l, at(4.5), &RADIATOR), "its left pipe meets the socket's cable");
         // a wall far away is another wall
         l.in_wall = vec![((4.0, 3.0), true)];
         assert!(suits(&l, at(4.0), &SOCKET));
         l.beams[0] = vec![((3.0, 4.85), (9.0, 5.15))];
-        assert!(
-            !suits(&l, at(5.0), &WC),
-            "over the edge of the beam under the wall"
-        );
+        assert!(!suits(&l, at(5.0), &WC), "over the edge of the beam under the wall");
         assert!(suits(&l, at(5.0), &BASIN) && suits(&l, at(2.0), &WC));
     }
 
@@ -1596,17 +1239,7 @@ mod tests {
     #[test]
     fn a_socket_and_a_radiator_are_not_back_to_back() {
         let suits = |l: &Level, x: f64, f: &Fit| {
-            Building::suits(
-                l,
-                &Spot {
-                    p: (x, 5.05),
-                    u: (1.0, 0.0),
-                    n: (0.0, 1.0),
-                    wall: None,
-                },
-                f,
-                PORTS_APART[0],
-            )
+            Building::suits(l, &Spot { p: (x, 5.05), u: (1.0, 0.0), n: (0.0, 1.0), wall: None }, f, PORTS_APART[0])
         };
         let mut l = bare();
         l.floor = vec![((3.5, 4.75), (4.5, 4.92))];
@@ -1625,10 +1258,7 @@ mod tests {
     fn pipes_rise_beside_a_window() {
         let win = [((42.0, 9.5), 0.6)];
         assert!(!beside(&win, (41.95, 9.55), 0.3) && beside(&win, (41.95, 10.5), 0.3));
-        assert!(
-            !beside(&win, (41.95, 10.5), RADIATOR.riser.unwrap()),
-            "its pipes are at its ends"
-        );
+        assert!(!beside(&win, (41.95, 10.5), RADIATOR.riser.unwrap()), "its pipes are at its ends");
     }
 
     #[test]
@@ -1636,20 +1266,9 @@ mod tests {
         let mut l = bare();
         l.beams[1] = vec![((4.85, 0.0), (5.15, 8.0))];
         let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
-        let a = Area {
-            room: None,
-            name: String::new(),
-            label: "R".into(),
-            outer,
-            holes: vec![],
-            area: 80.0,
-            height: None,
-        };
+        let a = Area { room: None, name: String::new(), label: "R".into(), outer, holes: vec![], area: 80.0, height: None };
         let q = beside_beams(&a, &l, (5.0, 4.0), 0.2, 0.4);
-        assert!(
-            (q.0 - 5.0).abs() >= 0.4 - 1e-9 && (q.0 - 5.0).abs() < 0.6 && q.1 == 4.0,
-            "{q:?}"
-        );
+        assert!((q.0 - 5.0).abs() >= 0.4 - 1e-9 && (q.0 - 5.0).abs() < 0.6 && q.1 == 4.0, "{q:?}");
         assert_eq!(beside_beams(&a, &l, (3.0, 4.0), 0.2, 0.4), (3.0, 4.0));
         // what hangs beside the beam is kept clear of
         l.ceiling = vec![((5.15, 3.0), (6.0, 5.0)), ((4.0, 3.0), (4.85, 5.0))];
