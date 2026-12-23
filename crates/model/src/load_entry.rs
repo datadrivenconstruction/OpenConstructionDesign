@@ -487,7 +487,7 @@ fn drop_key(db: &Connection, id: i64, key: &str, mut inv: Inv) -> Result<Inv, Er
 
 #[cfg(test)]
 mod tests {
-    use crate::{LayerSpec, LoadPlace, LoadSet, Model, SlabSpec};
+    use crate::{LayerSpec, LoadFilters, LoadPlace, LoadSet, Model, SlabSpec};
 
     /// Three 6 x 6 m slabs one above another.
     fn storeys() -> (Model, Vec<(String, i64)>) {
