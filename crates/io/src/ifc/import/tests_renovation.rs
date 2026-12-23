@@ -121,6 +121,8 @@ fn a_reimport_follows_the_file_and_deletes_what_it_removed() {
     let mut one = Model::open(":memory:").unwrap();
     let (plain, _, both) = walls();
     read(&mut one, export(&plain));
+    let rep = read(&mut one, export(&plain));
+    assert_eq!(rep.kept_local, 0, "{:?}", rep.warnings);
     let mut less = plain;
     less.delete_wall(both[1]).unwrap();
     let rep = read(&mut one, export(&less));
