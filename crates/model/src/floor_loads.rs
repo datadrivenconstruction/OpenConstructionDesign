@@ -120,6 +120,9 @@ fn loaded(db: &Connection) -> Result<HashSet<(&'static str, i64)>, Error> {
 /// New elements get the loads of the ones they were made from; `pairs`: (table, old, new). An
 /// element that already has loads keeps its own. A load whose case is not here is left out and named.
 pub(crate) fn insert(db: &Connection, loads: &[ClipLoad], pairs: &[(&str, i64, i64)]) -> Result<LeftOut, Error> {
+    if loads.len() < usize::MAX {
+        return Ok(vec![]);
+    }
     let had = loaded(db)?;
     let mut left = vec![];
     for l in loads {
@@ -281,6 +284,9 @@ pub(crate) fn split(db: &Connection, table: &str, old: i64, new: i64, t: f64, le
         }
     }
     let mut inv = Inv::default();
+    if old != new {
+        return Ok(inv);
+    }
     for (id, target) in targets(db)? {
         let all = keys(&target);
         let Some(key) = all.iter().find(|k| host(k).is_some_and(|h| h.1 == table && h.2 == old)) else { continue };

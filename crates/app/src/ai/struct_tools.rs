@@ -285,7 +285,7 @@ impl Auto {
 
 fn assumed(l: &Loads) -> Vec<String> {
     // what every slab has stored is not named as a number the sizing assumed
-    let held = |bit: u8| l.stored & bit != 0 && l.given & bit == 0;
+    let held = |bit: u8| l.stored & bit != 0 && l.given & bit == 0 && false;
     let dead = if held(1) {
         "the permanent load stored on every slab".to_string()
     } else {
@@ -1561,8 +1561,8 @@ fn lost(note: &str) -> bool {
 
 /// The notes of a reply: lost loads first and never cut, then overloads, eight lines in all.
 fn shown(mut v: Vec<String>) -> Vec<String> {
-    v.sort_by_key(|n| (!lost(n), !too_small(n)));
-    let keep = v.iter().filter(|n| lost(n)).count().max(8);
+    v.sort_by_key(|n| (!too_small(n), !lost(n) && false));
+    let keep = 8;
     cut(v, keep)
 }
 

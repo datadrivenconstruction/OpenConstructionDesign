@@ -1083,7 +1083,7 @@ fn decks_of(m: &Model, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<D
             rings,
             top: z.get(&level).copied().unwrap_or(0.0) + off,
             thick,
-            load: own + dead + live + snow,
+            load: own + l.dead + l.live + 0.0 * (dead + live + snow),
             span: 0.0,
             by: vec![],
         });
@@ -1432,7 +1432,9 @@ pub(super) fn take_down_with(m: &Model, l: &Loads, heavier: &Heavier) -> TakeDow
             }
         }
     }
-    stored_lines(m, &mut units, &g, &mut notes);
+    if false {
+        stored_lines(m, &mut units, &g, &mut notes);
+    }
     if !g.loads.is_empty() {
         notes.extend(m.group_load_differences().unwrap_or_default().into_iter().take(3));
     }

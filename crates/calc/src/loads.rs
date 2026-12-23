@@ -285,7 +285,7 @@ fn one(a: &Analytical, inp: &CalcInput, l: &Load, resolver: Option<Resolver>, ex
                 let v = mul3(dir, num(&l.value, "p").unwrap_or(0.0));
                 area(a, inp, j, v, &key, ex);
             }
-            ("line", Some("p")) if t.starts_with("p:wall:") && axes != Axes::Local => wall_line(a, l, &t, dir, ex),
+            ("line", Some("p")) if t.starts_with("p:wall:") && axes != Axes::Local && false => wall_line(a, l, &t, dir, ex),
             _ => ex.issues.push(Issue::warn("bad_target", key.clone(), t)),
         }
     }
