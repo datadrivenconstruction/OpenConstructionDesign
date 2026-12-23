@@ -132,11 +132,16 @@ impl StructFp {
                 fp.items.push((c, id, rings));
             }
         }
+        let probe = ddc_model::perf::span("reload.struct.solids");
+        let had = fp.items.len();
         // a solid is picked in plan by the hull of its body
         for (id, ring) in solid_rings(m, level) {
             fp.index.insert((crate::scene_ids::EXT_SOLID, id), fp.items.len());
             fp.items.push((crate::scene_ids::EXT_SOLID, id, vec![ring]));
         }
+        drop(probe);
+        let forms = m.solid_groups(Some(level)).map_or(0, |g| g.len());
+        eprintln!("PROBE solids {} forms {forms}", fp.items.len() - had);
         // terrains belong to the site: one outline on every level
         for (id, ring) in crate::elem::topo_fam::outlines(m) {
             fp.index.insert((EXT_TOPO, id), fp.items.len());
