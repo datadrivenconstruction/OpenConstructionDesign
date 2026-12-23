@@ -53,5 +53,6 @@
  "cmd.view.orbit_center.desc": "Kredsdrag drejer om modellens centrum i stedet for punktet under markøren, så modellen bliver i billedet.",
  "cmd.view.orbit_auto.desc": "Kameraet kredser selv om modellen, til præsentationer. Kør igen for at stoppe.",
  "cmd.view.section_flip.desc": "Skærer den anden side af snitplanet; planet bliver stående.",
- "cmd.view.section_face.desc": "Klik på en flade for at lægge snittet på den, træk i pilen eller skriv forskydningen. Drej med det runde håndtag eller vinklen."
+ "cmd.view.section_face.desc": "Klik på en flade for at lægge snittet på den, træk i pilen eller skriv forskydningen. Drej med det runde håndtag eller vinklen.",
+ "cmd.view.services_3d.desc": "Viser bygningens installationer i systemernes farver og bygningen omkring dem som en bleg skygge; møbler skjules. Kør igen for at gå tilbage."
 }

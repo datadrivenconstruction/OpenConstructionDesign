@@ -89,5 +89,7 @@
  "v3d.cut.angle": "कोण",
  "v3d.cut.turn": "बॉक्स का घुमाव",
  "v3d.cut.pick_hint": "काटने के लिए किसी फलक पर क्लिक करें। Esc से रद्द करें।",
- "v3d.cut.remove": "प्लेन हटाएँ"
+ "v3d.cut.remove": "प्लेन हटाएँ",
+ "cmd.view.services_3d": "3D में भवन सेवाएँ",
+ "v3d.focus.imported": "आयातित सेवाएँ"
 }

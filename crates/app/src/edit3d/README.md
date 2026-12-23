@@ -17,8 +17,8 @@ One registry per concern; other modules plug in without touching shared files.
   1. pick a target: `pick::Cat::Ext(n)` with a unique `n` (or a new `Cat` variant);
   2. `impl SceneProvider { key, parts(ed, level) -> Vec<Part>, pick_only?, rank? }`:
      positions in the scene frame (x, y model metres; z minus `ed.elevation`);
-  3. `scene3d::register(Arc::new(MyProvider))` once at start-up (e.g. from the module's
-     `register(a)` command hook). The same `key` replaces a built-in provider.
+  3. `scene3d::register(Arc::new(MyProvider))`, called from `scene3d::connect` (the list the app
+     and link loads share). The same `key` replaces a built-in provider.
 - Use `Part::push(mesh, ed.elevation)` for model meshes with absolute z.
 
 **Grips**: `grips::Provider` (`owns`, `grips`, `apply`, optional `preview`, `bodies`),

@@ -13,6 +13,7 @@
  "links.not_loaded": "بارگذاری نشده",
  "links.loading": "در حال بارگذاری…",
  "links.loading_all": "در حال بارگذاری پیوندها",
+ "links.building": "در حال ساخت عناصر…",
  "links.levels": "ترازها",
  "links.elements": "عناصر",
  "links.offset": "انحراف:",
@@ -24,6 +25,8 @@
  "links.clash.running": "در حال بررسی برخوردها…",
  "links.clash.count": "برخوردها",
  "links.clash.none": "برخوردی نیست",
+ "links.clash.scope": "عناصر بررسی‌شدهٔ پیوند: {n}، از همهٔ انواع موجود در پیوند",
+ "links.clash.limit": "فقط {n} برخورد نخست نمایش داده می‌شود",
  "links.clash.pick": "عنصر مدل را انتخاب کنید",
  "links.clash.failed": "بررسی برخورد ناموفق بود",
  "links.err.no_module": "ماژول .rvt نصب نشده است",
@@ -39,5 +42,8 @@
  "links.kind.slab": "کف",
  "links.kind.room": "فضا",
  "links.kind.mesh": "عنصر",
- "links.kind.join": "اتصال دیوار"
+ "links.kind.join": "اتصال دیوار",
+ "links.kind.panel_system": "سیستم پانل",
+ "links.kind.shell_elem": "پوسته",
+ "links.kind.struct_rest": "سازهٔ فولادی"
 }

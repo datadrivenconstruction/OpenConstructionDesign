@@ -89,5 +89,7 @@
  "v3d.cut.angle": "الزاوية",
  "v3d.cut.turn": "دوران الصندوق",
  "v3d.cut.pick_hint": "انقر وجهاً للقطع هناك. ‏Esc للإلغاء.",
- "v3d.cut.remove": "إزالة المستوى"
+ "v3d.cut.remove": "إزالة المستوى",
+ "cmd.view.services_3d": "عرض شبكات المبنى في 3D",
+ "v3d.focus.imported": "شبكات مستوردة"
 }

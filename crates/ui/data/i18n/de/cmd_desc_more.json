@@ -53,5 +53,6 @@
  "cmd.view.orbit_center.desc": "Das Orbit-Ziehen dreht um die Modellmitte statt um den Punkt unter dem Cursor, sodass das Modell im Bild bleibt.",
  "cmd.view.orbit_auto.desc": "Die Kamera umkreist das Modell selbstständig, für Präsentationen. Erneut ausführen zum Stoppen.",
  "cmd.view.section_flip.desc": "Schneidet die andere Seite der Schnittebene; die Ebene bleibt an ihrem Platz.",
- "cmd.view.section_face.desc": "Eine Fläche anklicken, um den Schnitt darauf zu legen, dann am Pfeil ziehen oder den Versatz eingeben. Drehen mit dem runden Griff oder dem Winkel."
+ "cmd.view.section_face.desc": "Eine Fläche anklicken, um den Schnitt darauf zu legen, dann am Pfeil ziehen oder den Versatz eingeben. Drehen mit dem runden Griff oder dem Winkel.",
+ "cmd.view.services_3d.desc": "Zeigt die Haustechnik in den Farben ihrer Systeme und das Gebäude darum als blassen Schatten; Möbel sind ausgeblendet. Erneut ausführen, um zurückzukehren."
 }

@@ -13,6 +13,7 @@
  "links.not_loaded": "ikke lastet",
  "links.loading": "laster…",
  "links.loading_all": "Laster koblinger",
+ "links.building": "bygger elementer…",
  "links.levels": "etasjer",
  "links.elements": "elementer",
  "links.offset": "Forskyvning:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Sjekker kollisjoner…",
  "links.clash.count": "Kollisjoner",
  "links.clash.none": "Ingen kollisjoner",
+ "links.clash.scope": "Kontrollerte elementer i koblingen: {n}, av alle typer i koblingen",
+ "links.clash.limit": "Bare de første {n} kollisjonene vises",
  "links.clash.pick": "Velg modellelement",
  "links.clash.failed": "Kollisjonssjekk mislyktes",
  "links.err.no_module": ".rvt-modulen er ikke installert",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Gulv",
  "links.kind.room": "Rom",
  "links.kind.mesh": "Element",
- "links.kind.join": "Veggskjøt"
+ "links.kind.join": "Veggskjøt",
+ "links.kind.panel_system": "Panelsystem",
+ "links.kind.shell_elem": "Skall",
+ "links.kind.struct_rest": "Stålkonstruksjon"
 }

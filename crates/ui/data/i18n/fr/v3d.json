@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Angle",
  "v3d.cut.turn": "Rotation de la boîte",
  "v3d.cut.pick_hint": "Cliquez sur une face pour couper là. Échap annule.",
- "v3d.cut.remove": "Retirer le plan"
+ "v3d.cut.remove": "Retirer le plan",
+ "cmd.view.services_3d": "Réseaux techniques en 3D",
+ "v3d.focus.imported": "Réseaux importés"
 }

@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Açı",
  "v3d.cut.turn": "Kutu dönüşü",
  "v3d.cut.pick_hint": "Kesmek için bir yüzeye tıklayın. Esc vazgeçer.",
- "v3d.cut.remove": "Düzlemi kaldır"
+ "v3d.cut.remove": "Düzlemi kaldır",
+ "cmd.view.services_3d": "3B'de bina tesisatı",
+ "v3d.focus.imported": "İçe aktarılan tesisat"
 }

@@ -13,6 +13,7 @@
  "links.not_loaded": "লোড হয়নি",
  "links.loading": "লোড হচ্ছে…",
  "links.loading_all": "লিংক লোড হচ্ছে",
+ "links.building": "উপাদান তৈরি হচ্ছে…",
  "links.levels": "লেভেল",
  "links.elements": "উপাদান",
  "links.offset": "অফসেট:",
@@ -24,6 +25,8 @@
  "links.clash.running": "সংঘর্ষ পরীক্ষা হচ্ছে…",
  "links.clash.count": "সংঘর্ষ",
  "links.clash.none": "কোনো সংঘর্ষ নেই",
+ "links.clash.scope": "লিংকের যাচাই করা উপাদান: {n}, লিংকের সব ধরনের",
+ "links.clash.limit": "শুধু প্রথম {n}টি সংঘর্ষ দেখানো হয়েছে",
  "links.clash.pick": "মডেলের উপাদান নির্বাচন করুন",
  "links.clash.failed": "সংঘর্ষ পরীক্ষা ব্যর্থ",
  "links.err.no_module": ".rvt মডিউল ইনস্টল করা নেই",
@@ -39,5 +42,8 @@
  "links.kind.slab": "মেঝে",
  "links.kind.room": "কক্ষ",
  "links.kind.mesh": "উপাদান",
- "links.kind.join": "দেয়ালের জয়েন্ট"
+ "links.kind.join": "দেয়ালের জয়েন্ট",
+ "links.kind.panel_system": "প্যানেল সিস্টেম",
+ "links.kind.shell_elem": "শেল",
+ "links.kind.struct_rest": "ইস্পাত কাঠামো"
 }

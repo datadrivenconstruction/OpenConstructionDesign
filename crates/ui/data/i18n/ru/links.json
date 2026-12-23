@@ -13,6 +13,7 @@
  "links.not_loaded": "не загружено",
  "links.loading": "загрузка…",
  "links.loading_all": "Загрузка связей",
+ "links.building": "построение элементов…",
  "links.levels": "уровней",
  "links.elements": "элементов",
  "links.offset": "Сдвиг:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Проверка пересечений…",
  "links.clash.count": "Пересечений",
  "links.clash.none": "Пересечений нет",
+ "links.clash.scope": "Проверено элементов связи: {n}, всех видов, что есть в связи",
+ "links.clash.limit": "Показаны только первые пересечения: {n}",
  "links.clash.pick": "Выбрать элемент модели",
  "links.clash.failed": "Не удалось проверить пересечения",
  "links.err.no_module": "Модуль .rvt не установлен",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Перекрытие",
  "links.kind.room": "Помещение",
  "links.kind.mesh": "Элемент",
- "links.kind.join": "Узел стен"
+ "links.kind.join": "Узел стен",
+ "links.kind.panel_system": "Панельная система",
+ "links.kind.shell_elem": "Оболочка",
+ "links.kind.struct_rest": "Стальная конструкция"
 }

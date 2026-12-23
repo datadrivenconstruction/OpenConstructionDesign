@@ -89,5 +89,7 @@
  "v3d.cut.angle": "角度",
  "v3d.cut.turn": "ボックスの回転",
  "v3d.cut.pick_hint": "切断する面をクリック。Esc で中止。",
- "v3d.cut.remove": "平面を削除"
+ "v3d.cut.remove": "平面を削除",
+ "cmd.view.services_3d": "3D で設備を表示",
+ "v3d.focus.imported": "読み込んだ設備"
 }

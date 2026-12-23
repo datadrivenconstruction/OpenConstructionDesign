@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Hoek",
  "v3d.cut.turn": "Draaiing van de box",
  "v3d.cut.pick_hint": "Klik op een vlak om daar te snijden. Esc annuleert.",
- "v3d.cut.remove": "Vlak verwijderen"
+ "v3d.cut.remove": "Vlak verwijderen",
+ "cmd.view.services_3d": "Installaties in 3D",
+ "v3d.focus.imported": "Geïmporteerde installaties"
 }

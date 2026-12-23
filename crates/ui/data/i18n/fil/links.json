@@ -13,6 +13,7 @@
  "links.not_loaded": "hindi pa na-load",
  "links.loading": "naglo-load…",
  "links.loading_all": "Naglo-load ng mga link",
+ "links.building": "binubuo ang mga elemento…",
  "links.levels": "mga level",
  "links.elements": "mga elemento",
  "links.offset": "Layo:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Tinitingnan ang mga banggaan…",
  "links.clash.count": "Mga banggaan",
  "links.clash.none": "Walang banggaan",
+ "links.clash.scope": "Mga nasuring elemento ng link: {n}, lahat ng uri sa link",
+ "links.clash.limit": "Ang unang {n} banggaan lamang ang nakalista",
  "links.clash.pick": "Pumili ng elemento ng modelo",
  "links.clash.failed": "Nabigo ang clash check",
  "links.err.no_module": "Hindi naka-install ang .rvt module",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Sahig",
  "links.kind.room": "Kuwarto",
  "links.kind.mesh": "Elemento",
- "links.kind.join": "Pagdugtong ng pader"
+ "links.kind.join": "Pagdugtong ng pader",
+ "links.kind.panel_system": "Sistema ng panel",
+ "links.kind.shell_elem": "Shell",
+ "links.kind.struct_rest": "Estrukturang bakal"
 }

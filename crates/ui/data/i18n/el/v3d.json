@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Γωνία",
  "v3d.cut.turn": "Στροφή κουτιού",
  "v3d.cut.pick_hint": "Κάντε κλικ σε όψη για τομή. Esc: ακύρωση.",
- "v3d.cut.remove": "Αφαίρεση επιπέδου"
+ "v3d.cut.remove": "Αφαίρεση επιπέδου",
+ "cmd.view.services_3d": "Εγκαταστάσεις σε 3D",
+ "v3d.focus.imported": "Εισαγόμενες εγκαταστάσεις"
 }

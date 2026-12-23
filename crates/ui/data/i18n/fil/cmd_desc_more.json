@@ -53,5 +53,6 @@
  "cmd.view.orbit_center.desc": "Iikot ang orbit drag sa sentro ng modelo sa halip na sa punto sa ilalim ng cursor, kaya nananatili ang modelo sa view.",
  "cmd.view.orbit_auto.desc": "Kusang umiikot ang camera sa modelo, para sa mga presentasyon. Patakbuhin muli para huminto.",
  "cmd.view.section_flip.desc": "Hinihiwa ang kabilang panig ng section plane; nananatili ang plane.",
- "cmd.view.section_face.desc": "I-click ang isang mukha para ilapat doon ang hiwa, saka hilahin ang arrow o i-type ang offset. Iikot gamit ang bilog na hawakan o ang anggulo."
+ "cmd.view.section_face.desc": "I-click ang isang mukha para ilapat doon ang hiwa, saka hilahin ang arrow o i-type ang offset. Iikot gamit ang bilog na hawakan o ang anggulo.",
+ "cmd.view.services_3d.desc": "Ipinapakita ang mga serbisyo ng gusali sa kulay ng kanilang mga sistema at ang gusali sa paligid bilang maputlang anino; nakatago ang muwebles. Patakbuhin muli upang bumalik."
 }

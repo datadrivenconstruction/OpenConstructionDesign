@@ -13,6 +13,7 @@
  "links.not_loaded": "yüklenmedi",
  "links.loading": "yükleniyor…",
  "links.loading_all": "Bağlantılar yükleniyor",
+ "links.building": "elemanlar oluşturuluyor…",
  "links.levels": "kat",
  "links.elements": "eleman",
  "links.offset": "Ofset:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Çakışmalar denetleniyor…",
  "links.clash.count": "Çakışmalar",
  "links.clash.none": "Çakışma yok",
+ "links.clash.scope": "Denetlenen bağlantı elemanları: {n}, bağlantıdaki tüm türler",
+ "links.clash.limit": "Yalnızca ilk {n} çakışma listelenir",
  "links.clash.pick": "Model elemanını seçin",
  "links.clash.failed": "Çakışma denetimi başarısız",
  "links.err.no_module": ".rvt modülü kurulu değil",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Döşeme",
  "links.kind.room": "Oda",
  "links.kind.mesh": "Eleman",
- "links.kind.join": "Duvar birleşimi"
+ "links.kind.join": "Duvar birleşimi",
+ "links.kind.panel_system": "Panel sistemi",
+ "links.kind.shell_elem": "Kabuk",
+ "links.kind.struct_rest": "Çelik yapı"
 }

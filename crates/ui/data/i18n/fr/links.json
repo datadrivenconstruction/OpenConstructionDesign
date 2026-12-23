@@ -13,6 +13,7 @@
  "links.not_loaded": "non chargé",
  "links.loading": "chargement…",
  "links.loading_all": "Chargement des liens",
+ "links.building": "création des éléments…",
  "links.levels": "niveaux",
  "links.elements": "éléments",
  "links.offset": "Décalage :",
@@ -24,6 +25,8 @@
  "links.clash.running": "Vérification des conflits…",
  "links.clash.count": "Conflits",
  "links.clash.none": "Aucun conflit",
+ "links.clash.scope": "Éléments du lien vérifiés : {n}, tous types confondus",
+ "links.clash.limit": "Seuls les {n} premiers conflits sont affichés",
  "links.clash.pick": "Sélectionnez un élément du modèle",
  "links.clash.failed": "Échec de la vérification des conflits",
  "links.err.no_module": "Le module .rvt n'est pas installé",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Dalle",
  "links.kind.room": "Pièce",
  "links.kind.mesh": "Élément",
- "links.kind.join": "Jonction de murs"
+ "links.kind.join": "Jonction de murs",
+ "links.kind.panel_system": "Système de panneaux",
+ "links.kind.shell_elem": "Coque",
+ "links.kind.struct_rest": "Structure en acier"
 }

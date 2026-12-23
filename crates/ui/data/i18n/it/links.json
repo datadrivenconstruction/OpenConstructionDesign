@@ -13,6 +13,7 @@
  "links.not_loaded": "non caricato",
  "links.loading": "caricamento…",
  "links.loading_all": "Caricamento dei collegamenti",
+ "links.building": "creazione degli elementi…",
  "links.levels": "livelli",
  "links.elements": "elementi",
  "links.offset": "Scostamento:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Verifica interferenze…",
  "links.clash.count": "Interferenze",
  "links.clash.none": "Nessuna interferenza",
+ "links.clash.scope": "Elementi del collegamento verificati: {n}, di tutti i tipi presenti",
+ "links.clash.limit": "Sono elencate solo le prime {n} interferenze",
  "links.clash.pick": "Seleziona elemento del modello",
  "links.clash.failed": "Verifica interferenze non riuscita",
  "links.err.no_module": "Il modulo .rvt non è installato",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Solaio",
  "links.kind.room": "Locale",
  "links.kind.mesh": "Elemento",
- "links.kind.join": "Giunto di muri"
+ "links.kind.join": "Giunto di muri",
+ "links.kind.panel_system": "Sistema di pannelli",
+ "links.kind.shell_elem": "Guscio",
+ "links.kind.struct_rest": "Struttura in acciaio"
 }

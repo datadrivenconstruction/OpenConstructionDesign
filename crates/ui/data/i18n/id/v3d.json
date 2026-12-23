@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Sudut",
  "v3d.cut.turn": "Putaran kotak",
  "v3d.cut.pick_hint": "Klik muka yang akan dipotong. Esc membatalkan.",
- "v3d.cut.remove": "Hapus bidang"
+ "v3d.cut.remove": "Hapus bidang",
+ "cmd.view.services_3d": "Instalasi bangunan di 3D",
+ "v3d.focus.imported": "Instalasi yang diimpor"
 }

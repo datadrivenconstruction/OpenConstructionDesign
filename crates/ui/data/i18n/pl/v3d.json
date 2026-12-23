@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Kąt",
  "v3d.cut.turn": "Obrót prostopadłościanu",
  "v3d.cut.pick_hint": "Kliknij lico, aby tam przeciąć. Esc anuluje.",
- "v3d.cut.remove": "Usuń płaszczyznę"
+ "v3d.cut.remove": "Usuń płaszczyznę",
+ "cmd.view.services_3d": "Instalacje w 3D",
+ "v3d.focus.imported": "Zaimportowane instalacje"
 }

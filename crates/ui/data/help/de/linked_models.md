@@ -4,7 +4,7 @@
 @commands mgr.links view.diff
 @see import_rvt import_ifc checks_compare
 
-Eine Verknüpfung bindet ein externes Modell (`.rvt`, `.ifc`, `.dwg`) als schreibgeschützten Hintergrund ein: Es ist sichtbar, kann gefangen und für Kollisionsprüfungen genutzt, aber nicht bearbeitet werden.
+Eine Verknüpfung bindet ein externes Modell (`.rvt`, `.ifc`) als schreibgeschützten Hintergrund ein: Es ist sichtbar, kann gefangen und für Kollisionsprüfungen genutzt, aber nicht bearbeitet werden.
 
 ## steps
 1. `LK` ([[cmd:mgr.links]]) öffnen und eine Datei hinzufügen.

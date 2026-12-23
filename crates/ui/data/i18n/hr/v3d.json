@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Kut",
  "v3d.cut.turn": "Zakret kutije",
  "v3d.cut.pick_hint": "Kliknite plohu za rez. Esc odustaje.",
- "v3d.cut.remove": "Ukloni ravninu"
+ "v3d.cut.remove": "Ukloni ravninu",
+ "cmd.view.services_3d": "Instalacije u 3D",
+ "v3d.focus.imported": "Uvezene instalacije"
 }

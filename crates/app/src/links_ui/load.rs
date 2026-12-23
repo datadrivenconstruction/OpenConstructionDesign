@@ -13,17 +13,22 @@ use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 
 use ddc_io::bridge::{self, TrustStore};
+use ddc_model::discipline::Role;
 use ddc_model::links::Body;
 use ddc_model::Model;
 
+use super::bodies;
+use crate::edit3d::pick::{Cat, Target};
 use crate::editor::{Editor, Sel};
 
-/// A link element: kind (`wall`, `opening`, `slab`, `curtain_wall`, `mesh`, `join` is a wall
-/// joint filler), id in the link model, source guid ('' if none), body in the link world.
+/// A link element: kind (its table, see `bodies::kind_of`; `mep_run` comes with its fittings,
+/// `join` is a wall joint filler), id in the link model, source guid ('' if none), what it is
+/// among the building services, body in the link world.
 pub struct Elem {
     pub kind: &'static str,
     pub id: i64,
     pub guid: String,
+    pub role: Role,
     pub body: Body,
 }
 
@@ -67,15 +72,22 @@ pub enum LoadError {
     Failed(String),
 }
 
+/// What a load is counting: the source as the bridge reads it, or levels (then the parts of all levels at once) whose bodies are built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Read,
+    Bodies,
+}
+
 enum Msg {
-    Progress(u64, u64),
+    Progress(Phase, u64, u64),
     Done(Result<LinkData, LoadError>),
 }
 
 pub struct LoadJob {
     pub cancel: Arc<AtomicBool>,
-    /// (done, total) from the bridge; for .ifc it is (0, 0).
-    pub progress: (u64, u64),
+    /// (phase, done, total); reading an .ifc has no count: (0, 0).
+    pub progress: (Phase, u64, u64),
     rx: Receiver<Msg>,
 }
 
@@ -94,8 +106,8 @@ impl LoadJob {
         let _ = crate::jobs::spawn_guarded(
             "link-load",
             move || {
-                let r = load(&path, &format, module, cache.as_ref(), &c, &mut |d, t| {
-                    let _ = tx.send(Msg::Progress(d, t));
+                let r = load(&path, &format, module, cache.as_ref(), &c, &mut |p, d, t| {
+                    let _ = tx.send(Msg::Progress(p, d, t));
                 });
                 let _ = tx.send(Msg::Done(r));
             },
@@ -105,7 +117,7 @@ impl LoadJob {
         );
         Self {
             cancel,
-            progress: (0, 0),
+            progress: (Phase::Read, 0, 0),
             rx,
         }
     }
@@ -118,7 +130,7 @@ impl LoadJob {
     pub fn poll(&mut self) -> Option<Result<LinkData, LoadError>> {
         loop {
             match self.rx.try_recv() {
-                Ok(Msg::Progress(d, t)) => self.progress = (d, t),
+                Ok(Msg::Progress(p, d, t)) => self.progress = (p, d, t),
                 Ok(Msg::Done(r)) => return Some(r),
                 Err(TryRecvError::Empty) => return None,
                 Err(TryRecvError::Disconnected) => {
@@ -141,7 +153,7 @@ pub fn load(
     module: Option<(PathBuf, TrustStore)>,
     cache: Option<&CacheUse>,
     cancel: &Arc<AtomicBool>,
-    progress: &mut dyn FnMut(u64, u64),
+    progress: &mut dyn FnMut(Phase, u64, u64),
 ) -> Result<LinkData, LoadError> {
     let mdir = module.as_ref().map(|m| m.0.clone());
     let key = cache.and_then(|c| {
@@ -160,8 +172,16 @@ pub fn load(
     if cancel.load(Ordering::Relaxed) {
         return Err(failed(crate::jobs::CANCELLED));
     }
-    let m = import(path, format, module, cancel, progress)?;
-    let (m, elems, walls, levels) = derive_all(m).map_err(failed)?;
+    let m = import(path, format, module, cancel, &mut |d, n| progress(Phase::Read, d, n))?;
+    let stop = cancel.clone();
+    let mut step = |d: u64, n: u64, _: &str| {
+        progress(Phase::Bodies, d, n);
+        !stop.load(Ordering::Relaxed)
+    };
+    let (m, elems, walls, levels) = derive_all(m, &mut step).map_err(failed)?;
+    if cancel.load(Ordering::Relaxed) {
+        return Err(failed(crate::jobs::CANCELLED));
+    }
     let mut name = None;
     if let (Some(c), Some(k)) = (cache, &key) {
         name = super::cache::write(&c.dir, path, k, &m, &elems, &walls, levels).ok();
@@ -205,25 +225,10 @@ fn import(
     Ok(m)
 }
 
-fn key(s: Sel) -> (&'static str, i64) {
-    match s {
-        Sel::Wall(id) => ("wall", id),
-        Sel::Opening(id) => ("opening", id),
-        Sel::Curtain(id) | Sel::Panel(id, _) => ("curtain_wall", id),
-        Sel::Slab(id) => ("slab", id),
-        Sel::Room(id) => ("room", id),
-        Sel::Mass(id) => ("mass", id),
-        Sel::Mep(id) => ("mep_run", id),
-        Sel::Comp(id) => ("comp", id),
-        Sel::Body(k, id) => (k.table(), id),
-        Sel::Ext(_, id) => ("ext", id),
-        Sel::Anno(id) => ("anno", id),
-    }
-}
-
 /// Kind and id of a host element for the clash list.
 pub fn host_key(s: Sel) -> (&'static str, i64) {
-    key(s)
+    let t = Target::from_sel(s);
+    (t.and_then(|t| bodies::kind_of(t.cat)).unwrap_or("mesh"), t.map_or(0, |t| t.id))
 }
 
 fn link_walls(m: &Model) -> Result<Vec<LinkWall>, ddc_model::Error> {
@@ -250,43 +255,6 @@ fn link_walls(m: &Model) -> Result<Vec<LinkWall>, ddc_model::Error> {
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
-/// Meshes of the `mesh` table (bridge import): f64 xyz LE in world coordinates, u32 LE indices.
-fn table_meshes(m: &Model) -> Result<Vec<(i64, Body)>, ddc_model::Error> {
-    let mut st = m
-        .sql()
-        .prepare("SELECT id, positions, indices FROM mesh ORDER BY id")?;
-    let rows = st.query_map([], |r| {
-        Ok((
-            r.get::<_, i64>(0)?,
-            r.get::<_, Vec<u8>>(1)?,
-            r.get::<_, Vec<u8>>(2)?,
-        ))
-    })?;
-    let mut out = vec![];
-    for row in rows {
-        let (id, pb, ib) = row?;
-        let f = |c: &[u8]| f64::from_le_bytes(c.try_into().unwrap_or([0; 8]));
-        let pos: Vec<[f64; 3]> = pb
-            .chunks_exact(24)
-            .map(|c| [f(&c[0..8]), f(&c[8..16]), f(&c[16..24])])
-            .collect();
-        let idx: Vec<u32> = ib
-            .chunks_exact(4)
-            .map(|c| u32::from_le_bytes(c.try_into().unwrap_or([0; 4])))
-            .collect();
-        let n = pos.len() as u32;
-        let tri: Vec<[u32; 3]> = idx
-            .chunks_exact(3)
-            .map(|t| [t[0], t[1], t[2]])
-            .filter(|t| t.iter().all(|&i| i < n))
-            .collect();
-        if !tri.is_empty() {
-            out.push((id, Body { pos, tri }));
-        }
-    }
-    Ok(out)
-}
-
 fn guids(m: &Model) -> HashMap<(String, i64), String> {
     m.sql()
         .prepare("SELECT kind, ref, guid FROM ext_ref")
@@ -297,9 +265,30 @@ fn guids(m: &Model) -> HashMap<(String, i64), String> {
         .unwrap_or_default()
 }
 
+/// Imported bodies and components that are not the building itself.
+fn roles(m: &Model) -> Result<HashMap<(&'static str, i64), Role>, ddc_model::Error> {
+    let mut out = HashMap::new();
+    let mut st = m.sql().prepare("SELECT id, category FROM mesh")?;
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))? {
+        let (id, class) = r?;
+        out.insert(("mesh", id), Role::of_class(&class));
+    }
+    let mut family: HashMap<i64, Role> = HashMap::new();
+    let mut st = m.sql().prepare("SELECT c.id, t.family FROM comp c JOIN comp_type t ON t.id=c.ctype")?;
+    for r in st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))? {
+        let (id, f) = r?;
+        let role = family
+            .entry(f)
+            .or_insert_with(|| m.family(f).map_or(Role::Building, |f| Role::of_family(&f)));
+        out.insert(("comp", id), *role);
+    }
+    out.retain(|_, r| *r != Role::Building);
+    Ok(out)
+}
+
 /// Link data from a model without the cache (bodies, wall axes, render source).
 pub fn build(model: Model) -> Result<LinkData, ddc_model::Error> {
-    let (_, elems, walls, levels) = derive_all(model)?;
+    let (_, elems, walls, levels) = derive_all(model, &mut |_, _, _| true)?;
     Ok(finish(elems, walls, levels))
 }
 
@@ -320,47 +309,34 @@ type Derived = (Model, Vec<Elem>, Vec<LinkWall>, usize);
 
 /// Element bodies across all levels of the link model (link world), wall axes, level count;
 /// the model is returned for the cache write.
-fn derive_all(model: Model) -> Result<Derived, ddc_model::Error> {
+fn derive_all(model: Model, step: &mut dyn FnMut(u64, u64, &str) -> bool) -> Result<Derived, ddc_model::Error> {
     let walls = link_walls(&model)?;
-    let meshes = table_meshes(&model)?;
     let ids = guids(&model);
+    let roles = roles(&model)?;
     let mut le = Editor::new_in_memory()?;
     le.model = model;
-    le.underlay_on = false;
-    le.reload()?;
     let mut elems: Vec<Elem> = vec![];
-    let mut at: HashMap<(&'static str, i64), usize> = HashMap::new();
-    let levels = le.levels();
-    let n_levels = levels.len();
-    for (lv, _, _) in levels {
-        le.level = lv;
-        le.reload()?;
-        let z = le.elevation;
-        for m in le.scene().meshes {
-            let k = le.sel_of_element(m.element).map_or(("join", lv), key);
-            let i = *at.entry(k).or_insert_with(|| {
-                elems.push(Elem {
-                    kind: k.0,
-                    id: k.1,
-                    guid: String::new(),
-                    body: Body::default(),
-                });
-                elems.len() - 1
-            });
-            super::derive::append(&mut elems[i].body, &m, z);
+    let mut at: HashMap<(&'static str, i64, u32), usize> = HashMap::new();
+    for it in bodies::collect(&mut le, step)? {
+        // a curtain wall is one element with its panels
+        let (id, sub) = it.target.map_or((it.level, 0), |t| (t.id, if t.cat == Cat::Panel { 0 } else { t.sub }));
+        if let Some(&i) = at.get(&(it.kind, id, sub)) {
+            bodies::join(&mut elems[i].body, it.body);
+            continue;
         }
+        at.insert((it.kind, id, sub), elems.len());
+        elems.push(Elem {
+            kind: it.kind,
+            id,
+            guid: ids.get(&(it.kind.to_string(), id)).cloned().unwrap_or_default(),
+            role: match it.kind {
+                "mep_run" => Role::Service,
+                k => roles.get(&(k, id)).copied().unwrap_or(Role::Building),
+            },
+            body: it.body,
+        });
     }
-    elems.extend(meshes.into_iter().map(|(id, body)| Elem {
-        kind: "mesh",
-        id,
-        guid: String::new(),
-        body,
-    }));
-    for e in &mut elems {
-        if let Some(g) = ids.get(&(e.kind.to_string(), e.id)) {
-            e.guid = g.clone();
-        }
-    }
+    let n_levels = le.levels().len();
     let model = std::mem::replace(&mut le.model, Model::open(":memory:")?);
     Ok((model, elems, walls, n_levels))
 }

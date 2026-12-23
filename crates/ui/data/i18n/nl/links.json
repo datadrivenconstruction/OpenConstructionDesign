@@ -13,6 +13,7 @@
  "links.not_loaded": "niet geladen",
  "links.loading": "laden…",
  "links.loading_all": "Koppelingen laden",
+ "links.building": "elementen worden opgebouwd…",
  "links.levels": "verdiepingen",
  "links.elements": "elementen",
  "links.offset": "Verschuiving:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Botsingen controleren…",
  "links.clash.count": "Botsingen",
  "links.clash.none": "Geen botsingen",
+ "links.clash.scope": "Gecontroleerde elementen van de koppeling: {n}, van alle soorten",
+ "links.clash.limit": "Alleen de eerste {n} botsingen worden getoond",
  "links.clash.pick": "Selecteer modelelement",
  "links.clash.failed": "Botsingscontrole mislukt",
  "links.err.no_module": "De .rvt-module is niet geïnstalleerd",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Vloer",
  "links.kind.room": "Ruimte",
  "links.kind.mesh": "Bouwdeel",
- "links.kind.join": "Wandverbinding"
+ "links.kind.join": "Wandverbinding",
+ "links.kind.panel_system": "Paneelsysteem",
+ "links.kind.shell_elem": "Schaal",
+ "links.kind.struct_rest": "Staalconstructie"
 }

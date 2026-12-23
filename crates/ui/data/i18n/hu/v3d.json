@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Szög",
  "v3d.cut.turn": "Doboz elforgatása",
  "v3d.cut.pick_hint": "Kattintson a vágandó lapra. Az Esc megszakítja.",
- "v3d.cut.remove": "Sík eltávolítása"
+ "v3d.cut.remove": "Sík eltávolítása",
+ "cmd.view.services_3d": "Épületgépészet 3D-ben",
+ "v3d.focus.imported": "Importált épületgépészet"
 }

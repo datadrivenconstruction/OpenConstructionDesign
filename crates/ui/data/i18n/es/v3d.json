@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Ángulo",
  "v3d.cut.turn": "Giro de la caja",
  "v3d.cut.pick_hint": "Haga clic en una cara para cortar ahí. Esc cancela.",
- "v3d.cut.remove": "Quitar el plano"
+ "v3d.cut.remove": "Quitar el plano",
+ "cmd.view.services_3d": "Instalaciones en 3D",
+ "v3d.focus.imported": "Instalaciones importadas"
 }

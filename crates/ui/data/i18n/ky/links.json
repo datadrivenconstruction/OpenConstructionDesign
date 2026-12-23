@@ -13,6 +13,7 @@
  "links.not_loaded": "жүктөлгөн эмес",
  "links.loading": "жүктөлүүдө…",
  "links.loading_all": "Шилтемелер жүктөлүүдө",
+ "links.building": "элементтер түзүлүүдө…",
  "links.levels": "деңгээлдер",
  "links.elements": "элементтер",
  "links.offset": "Жылыш:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Кагылышуулар текшерилүүдө…",
  "links.clash.count": "Кагылышуулар",
  "links.clash.none": "Кагылышуулар жок",
+ "links.clash.scope": "Текшерилген шилтеме элементтери: {n}, шилтемедеги бардык түрлөр",
+ "links.clash.limit": "Биринчи {n} кагылышуу гана көрсөтүлдү",
  "links.clash.pick": "Моделдин элементин тандаңыз",
  "links.clash.failed": "Кагылышууларды текшерүү ийгиликсиз",
  "links.err.no_module": ".rvt модулу орнотулган эмес",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Кабат",
  "links.kind.room": "Бөлмө",
  "links.kind.mesh": "Элемент",
- "links.kind.join": "Дубалдын туташуусу"
+ "links.kind.join": "Дубалдын туташуусу",
+ "links.kind.panel_system": "Панель системасы",
+ "links.kind.shell_elem": "Кабык",
+ "links.kind.struct_rest": "Болот конструкция"
 }

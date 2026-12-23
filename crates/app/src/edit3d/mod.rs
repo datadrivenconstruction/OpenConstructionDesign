@@ -2121,12 +2121,7 @@ fn wp_ref(a: &mut EditorApp) {
 
 /// Module commands: the ribbon "Modify" tab, and the "3D" and "Work plane" groups.
 pub fn register(a: &mut EditorApp) {
-    struct3d::register();
-    ramp3d::register();
-    crate::solid_edit3d::install();
-    crate::freeform_edit3d::install();
-    crate::panel_system_edit3d::install();
-    crate::shell_elem_edit3d::install();
+    scene3d::connect();
     a.register_command("e3d.gizmo", |a| {
         a.view3d = true;
         let e = &mut a.view.e3;

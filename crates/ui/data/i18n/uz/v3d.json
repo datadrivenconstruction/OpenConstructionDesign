@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Burchak",
  "v3d.cut.turn": "Qutini burish",
  "v3d.cut.pick_hint": "Kesish uchun yoqni bosing. Esc bekor qiladi.",
- "v3d.cut.remove": "Tekislikni olib tashlash"
+ "v3d.cut.remove": "Tekislikni olib tashlash",
+ "cmd.view.services_3d": "3D da muhandislik tarmoqlari",
+ "v3d.focus.imported": "Import qilingan tarmoqlar"
 }
