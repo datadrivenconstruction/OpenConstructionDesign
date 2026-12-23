@@ -58,21 +58,29 @@ impl Paged {
         let targets = viewcache::read_targets(&file.extra().ok()?)?;
         let source = Arc::new(ViewSource::new(file));
         let parts = source.parts().ok()?;
-        let roots: Vec<Want> = parts
+        let pinned: Vec<Want> = parts
             .iter()
-            .filter(|p| p.stand_in.is_none())
+            .filter(|p| p.pinned)
             .map(|p| Want {
                 part: p.id,
                 priority: 0.0,
                 cancel: Cancel::new(),
             })
             .collect();
+        let mut all = Aabb::EMPTY;
+        parts
+            .iter()
+            .filter(|p| !p.bounds.is_empty())
+            .for_each(|p| all.union(&p.bounds));
         let elements = parts.iter().map(|p| (p.id, p.elements)).collect();
         let mut pager = Pager::new(parts, BUDGET);
-        source.load(&roots, &Budget::new(BUDGET), &mut |id, r| match r {
+        source.load(&pinned, &Budget::new(BUDGET), &mut |id, r| match r {
             Ok(part) => pager.loaded(id, part),
             Err(e) => pager.failed(id, &e),
         });
+        // the element index reads every box list: ready before the first selection asks for it
+        let index = source.clone();
+        std::thread::spawn(move || index.parts_of(0));
         let loader = Loader::new(source.clone(), BUDGET);
         let mut paged = Self {
             source,
@@ -87,6 +95,7 @@ impl Paged {
             wanted: 0,
             simplified: 0,
             stopped: false,
+            all,
         };
         let scene = paged.step(&OrbitCamera::default(), &[], true)?;
         Some((paged, scene))
@@ -133,7 +142,11 @@ impl Paged {
             .iter()
             .map(|id| u64::from(self.elements.get(id).copied().unwrap_or(0)))
             .sum();
-        (plan.changed || again).then(|| self.pager.scene())
+        (plan.changed || again).then(|| {
+            let mut scene = self.pager.scene();
+            scene.bounds = Some(self.all);
+            scene
+        })
     }
 
     /// Elements drawn as stand-ins: what would be measured on them is not exact.
@@ -142,7 +155,7 @@ impl Paged {
     }
 
     pub fn loading(&self) -> bool {
-        !self.stopped && self.resident < self.wanted && self.pager.damaged().next().is_none()
+        !self.stopped && self.pager.busy()
     }
 
     /// Loading stops where it is; the stand-ins stay and stay marked.
@@ -190,16 +203,21 @@ mod tests {
         let path = std::env::temp_dir().join(format!("ddc-paged-{}.view", std::process::id()));
         std::fs::write(&path, ddc_render::viewfile::encode_extra(&scene, 7, &[])).expect("write");
         let (mut p, first) = Paged::open(&path, 7, (0, 0, 0, false, false, None)).expect("open");
-        assert_eq!(first.meshes.len(), 2, "the overview shows every element");
+        assert!(
+            first.meshes.is_empty() && p.loading(),
+            "nothing was read on this thread"
+        );
         let mut cam = OrbitCamera::default();
         cam.fit(&first.bounds.expect("bounds"), 2.4);
+        let mut last = first;
         for _ in 0..500 {
-            p.step(&cam, &[(1, 3)], false);
+            last = p.step(&cam, &[(1, 3)], false).unwrap_or(last);
             if !p.loading() {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
+        assert_eq!(last.meshes.len(), 2);
         assert_eq!(
             (p.simplified(), p.loading()),
             (0, false),
