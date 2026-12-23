@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "구조 해석",
  "calc.review.kind.heating": "난방 및 냉방 부하",
  "calc.review.report.checked": "검토자",
- "calc.review.report.changed": "검토 이후 변경됨, 검토자"
+ "calc.review.report.changed": "검토 이후 변경됨, 검토자",
+ "calc.modal.members_only": "기둥, 보, 가새의 질량만 포함되어 있습니다. 슬래브, 벽, 하중은 빠져 있습니다. 주기나 지진력을 설계에 사용하지 마세요.",
+ "calc.no_density": "밀도가 설정되지 않음: {names}. 이 결과에는 해당 재료의 자중이 포함되지 않습니다.",
+ "calc.no_density_some": "하나 이상의 재료에 밀도가 설정되지 않았습니다. 이 결과에는 해당 재료의 자중이 포함되지 않습니다."
 }

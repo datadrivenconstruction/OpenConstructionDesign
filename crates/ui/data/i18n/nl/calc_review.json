@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Constructieve berekening",
  "calc.review.kind.heating": "Verwarmings- en koellasten",
  "calc.review.report.checked": "Gecontroleerd door",
- "calc.review.report.changed": "Gewijzigd sinds de controle door"
+ "calc.review.report.changed": "Gewijzigd sinds de controle door",
+ "calc.modal.members_only": "Alleen de massa van kolommen, liggers en schoren is meegerekend. Vloeren, wanden en belastingen ontbreken. Gebruik de perioden en aardbevingskrachten niet voor de dimensionering.",
+ "calc.no_density": "Dichtheid niet ingesteld: {names}. Het eigen gewicht van deze materialen is in dit resultaat niet meegerekend.",
+ "calc.no_density_some": "Van minstens één materiaal was de dichtheid niet ingesteld: het eigen gewicht ervan is in deze resultaten niet meegerekend."
 }

@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Konstruktionsberegning",
  "calc.review.kind.heating": "Varme- og kølelaster",
  "calc.review.report.checked": "Kontrolleret af",
- "calc.review.report.changed": "Ændret siden kontrollen af"
+ "calc.review.report.changed": "Ændret siden kontrollen af",
+ "calc.modal.members_only": "Kun massen af søjler, bjælker og afstivninger er medregnet. Dæk, vægge og laster mangler. Brug ikke perioderne eller jordskælvskræfterne til dimensionering.",
+ "calc.no_density": "Densitet ikke angivet: {names}. Egenvægten af disse materialer er ikke medregnet i dette resultat.",
+ "calc.no_density_some": "Densiteten af mindst ét materiale var ikke angivet: dets egenvægt er ikke medregnet i disse resultater."
 }

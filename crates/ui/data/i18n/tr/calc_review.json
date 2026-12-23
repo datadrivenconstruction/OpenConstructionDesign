@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Yapısal analiz",
  "calc.review.kind.heating": "Isıtma ve soğutma yükleri",
  "calc.review.report.checked": "Kontrol eden",
- "calc.review.report.changed": "Kontrolden sonra değişti, kontrol eden"
+ "calc.review.report.changed": "Kontrolden sonra değişti, kontrol eden",
+ "calc.modal.members_only": "Yalnızca kolon, kiriş ve çaprazların kütlesi dahil. Döşemeler, duvarlar ve yükler eksik. Periyotları veya deprem kuvvetlerini tasarım için kullanmayın.",
+ "calc.no_density": "Yoğunluk ayarlanmamış: {names}. Bu malzemelerin öz ağırlığı bu sonuçta hesaba katılmadı.",
+ "calc.no_density_some": "En az bir malzemenin yoğunluğu ayarlanmamıştı: öz ağırlığı bu sonuçlarda hesaba katılmadı."
 }

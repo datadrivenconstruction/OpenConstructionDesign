@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Statický výpočet",
  "calc.review.kind.heating": "Tepelné a chladicí zátěže",
  "calc.review.report.checked": "Zkontroloval",
- "calc.review.report.changed": "Změněno od kontroly"
+ "calc.review.report.changed": "Změněno od kontroly",
+ "calc.modal.members_only": "Započtena je jen hmota sloupů, nosníků a ztužidel. Desky, stěny a zatížení chybí. Periody ani seizmické síly nepoužívejte k dimenzování.",
+ "calc.no_density": "Hustota není zadána: {names}. Vlastní tíha těchto materiálů není v tomto výsledku započtena.",
+ "calc.no_density_some": "Hustota nejméně jednoho materiálu nebyla zadána: jeho vlastní tíha není v těchto výsledcích započtena."
 }

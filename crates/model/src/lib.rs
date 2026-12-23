@@ -144,6 +144,7 @@ mod boundary_link;
 pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
+mod calc_weight;
 mod changes;
 pub mod checks;
 mod clip;

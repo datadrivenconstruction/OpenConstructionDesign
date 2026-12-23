@@ -41,5 +41,8 @@
  "calc.modal.amp_tip": "Mayor desplazamiento dibujado en metros; solo se escala el dibujo, no el resultado.",
  "calc.modal.amp_off": "Active primero Mostrar en 3D.",
  "calc.modal.motion_static": "Movimiento reducido activado: la forma extrema se muestra quieta.",
- "calc.modal.speed_tip": "Mostrado a {n} de la velocidad real: una oscilación en pantalla es un periodo real"
+ "calc.modal.speed_tip": "Mostrado a {n} de la velocidad real: una oscilación en pantalla es un periodo real",
+ "calc.modal.members_only": "Solo se incluye la masa de pilares, vigas y arriostramientos. Faltan losas, muros y cargas. No use los periodos ni las fuerzas sísmicas para dimensionar.",
+ "calc.no_density": "Densidad sin definir: {names}. El peso propio de estos materiales no se cuenta en este resultado.",
+ "calc.no_density_some": "La densidad de al menos un material no estaba definida: su peso propio no se tiene en cuenta en estos resultados."
 }

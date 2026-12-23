@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Statikai számítás",
  "calc.review.kind.heating": "Fűtési és hűtési terhelések",
  "calc.review.report.checked": "Ellenőrizte",
- "calc.review.report.changed": "Az ellenőrzés óta módosult, ellenőrizte"
+ "calc.review.report.changed": "Az ellenőrzés óta módosult, ellenőrizte",
+ "calc.modal.members_only": "Csak az oszlopok, gerendák és merevítők tömege szerepel. A födémek, falak és terhek hiányoznak. Ne használja a periódusokat és a földrengési erőket méretezéshez.",
+ "calc.no_density": "Nincs megadva sűrűség: {names}. Ezen anyagok önsúlya nincs figyelembe véve ebben az eredményben.",
+ "calc.no_density_some": "Legalább egy anyag sűrűsége nem volt megadva: az önsúlya nincs figyelembe véve ezekben az eredményekben."
 }

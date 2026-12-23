@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Phân tích kết cấu",
  "calc.review.kind.heating": "Tải nhiệt sưởi và làm mát",
  "calc.review.report.checked": "Kiểm tra bởi",
- "calc.review.report.changed": "Đã thay đổi sau lần kiểm tra của"
+ "calc.review.report.changed": "Đã thay đổi sau lần kiểm tra của",
+ "calc.modal.members_only": "Chỉ tính khối lượng của cột, dầm và giằng. Thiếu sàn, tường và tải trọng. Không dùng chu kỳ hoặc lực động đất để thiết kế.",
+ "calc.no_density": "Chưa đặt khối lượng riêng: {names}. Trọng lượng bản thân của các vật liệu này không được tính trong kết quả này.",
+ "calc.no_density_some": "Khối lượng riêng của ít nhất một vật liệu chưa được đặt: trọng lượng bản thân của nó không được tính trong các kết quả này."
 }

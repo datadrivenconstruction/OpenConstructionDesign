@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Rakenneanalyysi",
  "calc.review.kind.heating": "Lämmitys- ja jäähdytystehot",
  "calc.review.report.checked": "Tarkastanut",
- "calc.review.report.changed": "Muuttunut tarkastuksen jälkeen, tarkastanut"
+ "calc.review.report.changed": "Muuttunut tarkastuksen jälkeen, tarkastanut",
+ "calc.modal.members_only": "Mukana on vain pilarien, palkkien ja vinositeiden massa. Laatat, seinät ja kuormat puuttuvat. Älä käytä ominaisaikoja tai maanjäristysvoimia mitoitukseen.",
+ "calc.no_density": "Tiheyttä ei ole asetettu: {names}. Näiden materiaalien omaa painoa ei ole otettu huomioon tässä tuloksessa.",
+ "calc.no_density_some": "Ainakin yhden materiaalin tiheyttä ei ollut asetettu: sen omaa painoa ei ole otettu huomioon näissä tuloksissa."
 }

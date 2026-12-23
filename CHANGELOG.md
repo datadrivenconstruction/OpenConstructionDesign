@@ -5,6 +5,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.1
 
+### Structure
+
+- Modal and seismic results count only the mass of columns, beams and braces: slabs, walls and loads are missing, so periods and base shear come out too small. That is so since the modal analysis came with 2.1.0. The Design values window, the report and the assistant now say it with every such result, and name the materials without a density. Do not use these figures for design.
+
 ### Walls
 
 - A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.

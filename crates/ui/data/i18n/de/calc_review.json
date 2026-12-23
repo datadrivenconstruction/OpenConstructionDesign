@@ -41,5 +41,8 @@
  "calc.modal.amp_tip": "Größte gezeichnete Verschiebung in Metern; nur das Bild wird skaliert, nicht das Ergebnis.",
  "calc.modal.amp_off": "Zuerst In 3D zeigen einschalten.",
  "calc.modal.motion_static": "Reduzierte Bewegung ist an: die Extremform wird ruhend gezeigt.",
- "calc.modal.speed_tip": "Gezeigt mit {n} der echten Geschwindigkeit: eine Schwingung am Bildschirm ist eine echte Periode"
+ "calc.modal.speed_tip": "Gezeigt mit {n} der echten Geschwindigkeit: eine Schwingung am Bildschirm ist eine echte Periode",
+ "calc.modal.members_only": "Nur die Masse von Stützen, Trägern und Verbänden ist enthalten. Decken, Wände und Lasten fehlen. Perioden und Erdbebenkräfte nicht für die Bemessung verwenden.",
+ "calc.no_density": "Dichte nicht gesetzt: {names}. Das Eigengewicht dieser Materialien ist in diesem Ergebnis nicht berücksichtigt.",
+ "calc.no_density_some": "Bei mindestens einem Material war keine Dichte gesetzt: Sein Eigengewicht ist in diesen Ergebnissen nicht berücksichtigt."
 }

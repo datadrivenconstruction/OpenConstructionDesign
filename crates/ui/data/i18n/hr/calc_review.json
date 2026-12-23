@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Statički proračun",
  "calc.review.kind.heating": "Opterećenja grijanja i hlađenja",
  "calc.review.report.checked": "Provjerio",
- "calc.review.report.changed": "Promijenjeno nakon provjere, provjerio"
+ "calc.review.report.changed": "Promijenjeno nakon provjere, provjerio",
+ "calc.modal.members_only": "Uračunata je samo masa stupova, greda i spregova. Nedostaju ploče, zidovi i opterećenja. Ne koristite periode ni potresne sile za dimenzioniranje.",
+ "calc.no_density": "Gustoća nije zadana: {names}. Vlastita težina ovih materijala nije uračunata u ovaj rezultat.",
+ "calc.no_density_some": "Gustoća barem jednog materijala nije bila zadana: njegova vlastita težina nije uračunata u ove rezultate."
 }

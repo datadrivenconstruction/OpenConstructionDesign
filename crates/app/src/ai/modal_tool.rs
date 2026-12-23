@@ -35,6 +35,17 @@ fn mode_arg(a: &J) -> Result<usize, String> {
     }
 }
 
+/// `calc.modal.members_only` and `calc.no_density` as the assistant reads them.
+fn limits(m: &ddc_model::Model, run: i64) -> Result<String, ddc_model::Error> {
+    let only = "Only the mass of columns, beams and braces is included. Slabs, walls and loads are missing. Do not use the periods or seismic forces for design.";
+    let light = m.calc_run(run)?.map(|r| m.calc_run_no_density(&r)).transpose()?.flatten();
+    Ok(match light {
+        None => only.to_string(),
+        Some(l) if l.is_empty() => format!("{only} The density of at least one material was not set."),
+        Some(l) => format!("{only} Density not set: {}. The own weight of these materials is not counted in this result.", l.join(", ")),
+    })
+}
+
 fn run_modal_analysis(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let mode = mode_arg(a)?;
     let g = crate::modal_run::ensure(&c.ed.model).map_err(|(key, why)| format!("{}: {why}", refusal_text(key)))?;
@@ -45,6 +56,7 @@ fn run_modal_analysis(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
     let run = Box::new(crate::modal_run::carry(&c.ed.model, g.id)?);
     c.send(FromWorker::View(ViewCmd::ModalRun { mode: mode - 1, run }));
     let mut o = Out::new(c.max_chars);
+    o.put_own("mass_limits", &J::from(limits(&c.ed.model, g.id).map_err(|e| e.to_string())?));
     let j = crate::modal_run::result_json(&g.stats, mode);
     if let Some(m) = j.as_object() {
         for (k, v) in m {

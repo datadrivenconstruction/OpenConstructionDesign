@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Konstruksjonsanalyse",
  "calc.review.kind.heating": "Varme- og kjølelaster",
  "calc.review.report.checked": "Kontrollert av",
- "calc.review.report.changed": "Endret siden kontrollen av"
+ "calc.review.report.changed": "Endret siden kontrollen av",
+ "calc.modal.members_only": "Bare massen til søyler, bjelker og avstivere er med. Dekker, vegger og laster mangler. Ikke bruk periodene eller jordskjelvkreftene til dimensjonering.",
+ "calc.no_density": "Densitet ikke angitt: {names}. Egenvekten til disse materialene er ikke regnet med i dette resultatet.",
+ "calc.no_density_some": "Densiteten til minst ett materiale var ikke angitt: egenvekten er ikke regnet med i disse resultatene."
 }

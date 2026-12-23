@@ -132,3 +132,17 @@ fn the_rest_outline_is_dark_on_the_light_theme_and_light_on_the_dark() {
     assert!(luma(dark.color) - luma(crate::overlay::pal(true).paper) > 0.5);
 }
 
+#[test]
+fn the_window_says_in_every_language_what_the_modal_mass_leaves_out() {
+    use ddc_ui::i18n::{Catalog, Lang};
+    let en = Catalog::new(Lang::En).t("calc.modal.members_only");
+    for &l in Lang::ALL {
+        let cat = Catalog::new(l);
+        let plain = limits_text(&cat, &None);
+        assert_eq!(plain, cat.t("calc.modal.members_only"));
+        assert!(!plain.contains("calc.modal") && (l.code().starts_with("en") || plain != en), "{}: {plain}", l.code());
+        let named = limits_text(&cat, &Some(vec!["Zz9".into(), "Zz8".into()]));
+        assert!(named.starts_with(&plain) && named.contains("Zz9, Zz8"), "{}: {named}", l.code());
+        assert!(limits_text(&cat, &Some(vec![])).len() > plain.len() + 10, "{}", l.code());
+    }
+}

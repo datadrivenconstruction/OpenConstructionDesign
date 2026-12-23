@@ -15,5 +15,8 @@
  "calc.review.kind.structural": "Konstruktsiooni analüüs",
  "calc.review.kind.heating": "Kütte- ja jahutuskoormused",
  "calc.review.report.checked": "Kontrollis",
- "calc.review.report.changed": "Muutunud pärast kontrolli, kontrollis"
+ "calc.review.report.changed": "Muutunud pärast kontrolli, kontrollis",
+ "calc.modal.members_only": "Arvestatud on ainult postide, talade ja sidemete mass. Plaadid, seinad ja koormused puuduvad. Ärge kasutage perioode ega maavärinajõude dimensioonimiseks.",
+ "calc.no_density": "Tihedus määramata: {names}. Nende materjalide omakaalu ei ole selles tulemuses arvestatud.",
+ "calc.no_density_some": "Vähemalt ühe materjali tihedus oli määramata: selle omakaalu ei ole neis tulemustes arvestatud."
 }
