@@ -335,6 +335,8 @@ pub struct Nav {
     pub(crate) deco: scene::Deco,
     /// Navigation hint is hidden after the first action in the view.
     pub hint_used: bool,
+    /// The hint has no spot clear of the selection: the status line says it.
+    pub hint_waits: bool,
     /// A sticky navigation button: the left drag orbits or pans (touchpads, mice without a middle button).
     pub hand: Option<crate::nav_scheme::Hand>,
     /// The lens to go back to when the game scheme is left.
@@ -350,6 +352,7 @@ impl Default for Nav {
     fn default() -> Self {
         Self {
             hint_used: false,
+            hint_waits: false,
             hand: None,
             lens_saved: None,
             auto_hidden: HashSet::new(),

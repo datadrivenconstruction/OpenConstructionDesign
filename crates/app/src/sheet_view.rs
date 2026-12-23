@@ -1032,9 +1032,9 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
     if resp.double_clicked_by(egui::PointerButton::Middle) {
         (_, cen, k) = fit();
     }
-    if crate::nav_scheme::pans_2d(&resp, ui, false)
-        || (st.pan && resp.dragged_by(egui::PointerButton::Primary))
-    {
+    // the left drag on empty paper pans in the classic scheme only, as in the other 2D views
+    let old_left = st.pan && resp.dragged_by(egui::PointerButton::Primary);
+    if crate::nav_scheme::pans_2d(&resp, ui, old_left) {
         let dd = resp.drag_delta();
         cen = [cen[0] - (dd.x / k) as f64, cen[1] + (dd.y / k) as f64];
     }
