@@ -291,10 +291,11 @@ impl MeshSet {
         crate::exact::model::add_solids(m, &mut out)?;
         // family components, at the detail the 3D view shows; one that is a solid's copy is written there
         let lod = m.view_lod(ddc_model::ViewKey::ThreeD).unwrap_or(ddc_model::Lod::Medium);
-        let solid_comps: Vec<i64> = db
-            .prepare("SELECT comp FROM solid_comp")
-            .and_then(|mut st| st.query_map([], |r| r.get(0))?.collect())
-            .map_err(|x| x.to_string())?;
+        let solid_comps: Vec<i64> = {
+            let mut st = db.prepare("SELECT comp FROM solid_comp").map_err(|x| x.to_string())?;
+            let rows = st.query_map([], |r| r.get(0)).map_err(|x| x.to_string())?;
+            rows.collect::<Result<_, _>>().map_err(|x| x.to_string())?
+        };
         for rec in m.component_records(None).map_err(e)? {
             if solid_comps.contains(&rec.id) {
                 continue;

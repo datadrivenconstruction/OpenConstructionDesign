@@ -1926,7 +1926,7 @@ fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     }
     // a void said to lie in one body and naming no cuts was meant for that body only
     let mut meant = vec![];
-    for f in def["forms"].as_array_mut().into_iter().flatten() {
+    for f in def.get_mut("forms").and_then(|v| v.as_array_mut()).into_iter().flatten() {
         if f["void"] == true && f["cuts"].is_null() && f["inside"].is_string() {
             f["cuts"] = json!([f["inside"]]);
             meant.push(format!("void {} cuts {} only, the body it is inside",

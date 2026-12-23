@@ -938,7 +938,7 @@ fn pieces_of(
                         let asked = (rad * 1e5).round() / 100.0;
                         // never silent about the other rule, when it would allow more
                         let other = bend_pieces(&pts, rad, closed, true).1;
-                        let longer = if other.map_or(true, |m| m * 1e5 > max * 100.0 + 1.0) && !more.whole {
+                        let longer = if other.is_none_or(|m| m * 1e5 > max * 100.0 + 1.0) && !more.whole {
                             let to = other.map_or(asked, |m| (m * 1e5 + 1e-6).floor() / 100.0);
                             format!("; round({to}mm, whole) bends over the whole end leg")
                         } else {
