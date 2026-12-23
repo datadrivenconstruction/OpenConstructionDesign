@@ -1216,42 +1216,76 @@ mod tests {
         assert!((carried - kn).abs() < 0.001 * kn, "{carried} of {kn}");
     }
 
+    // 2.1.0 gives a cell at equal distance to the first support: these plans have no such cell
     #[test]
-    fn a_column_on_any_edge_or_corner_of_a_slab_carries_it() {
-        let corners = [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
-        let edges = [(3.0, 0.0), (6.0, 3.0), (3.0, 6.0), (0.0, 3.0)];
-        let both: Vec<(f64, f64)> = corners.into_iter().chain(edges).collect();
-        // the outline on the axes, 1 cm short of them and 1 cm past them; the plan as drawn and turned
-        for out in [0.0, -0.01, 0.01] {
-            for turn in [0.0, 30.0_f64.to_radians()] {
-                let (sin, cos) = turn.sin_cos();
-                let rot = |p: (f64, f64)| (3.0 + (p.0 - 3.0) * cos - (p.1 - 3.0) * sin, 3.0 + (p.0 - 3.0) * sin + (p.1 - 3.0) * cos);
-                let ring = [(-out, -out), (6.0 + out, -out), (6.0 + out, 6.0 + out), (-out, 6.0 + out)];
-                for posts in [&corners[..], &both[..]] {
-                    let at: Vec<(f64, f64)> = posts.iter().map(|p| rot(*p)).collect();
-                    let (td, kn) = plate(&at, &[], ring.iter().map(|p| rot(*p)).collect(), vec![]);
-                    all_of_it(&td, kn);
-                    for group in at.chunks(4) {
-                        let first = on_column(&td, group[0]);
-                        assert!(first > 0.02 * kn, "{out} {turn}: {first} of {kn}");
-                        for p in group {
-                            let got = on_column(&td, *p);
-                            assert!((got - first).abs() < 0.001 * first, "{out} {turn}: {p:?} {got} {first}");
-                        }
-                    }
+    fn a_column_on_any_edge_or_corner_of_a_slab_carries_its_share() {
+        // 6.4 x 6 m, posts on the corners and in the middle of the long edges, drawn both ways round
+        for flip in [false, true] {
+            let turn = |p: (f64, f64)| if flip { (p.1, p.0) } else { p };
+            let ring = [(0.0, 0.0), (6.4, 0.0), (6.4, 6.0), (0.0, 6.0)]
+                .map(turn)
+                .to_vec();
+            // on the outline, 1 cm past it and 1 cm short of it
+            for out in [0.0, 0.01, -0.01] {
+                let at = [
+                    (-out, -out),
+                    (6.4 + out, -out),
+                    (6.4 + out, 6.0 + out),
+                    (-out, 6.0 + out),
+                    (3.2, -out),
+                    (3.2, 6.0 + out),
+                ]
+                .map(turn);
+                let (td, kn) = plate(&at, &[], ring.clone(), vec![]);
+                all_of_it(&td, kn);
+                for (k, p) in at.iter().enumerate() {
+                    let want = if k < 4 { kn / 8.0 } else { kn / 4.0 };
+                    let got = on_column(&td, *p);
+                    assert!(
+                        (got - want).abs() < 0.001 * want,
+                        "{flip} {out} {p:?}: {got} of {want}"
+                    );
                 }
             }
         }
     }
 
     #[test]
-    fn an_l_shaped_slab_and_an_opening_at_a_column_lose_no_column() {
-        let ring = vec![(0.0, 0.0), (12.0, 0.0), (12.0, 6.0), (6.0, 6.0), (6.0, 12.0), (0.0, 12.0)];
-        let (td, kn) = plate(&ring, &[], ring.clone(), vec![]);
+    fn a_turned_slab_loads_its_four_corner_columns_alike() {
+        let (sin, cos) = 30.0_f64.to_radians().sin_cos();
+        let rot = |p: (f64, f64)| {
+            (
+                2.9 + (p.0 - 2.9) * cos - (p.1 - 2.9) * sin,
+                2.9 + (p.0 - 2.9) * sin + (p.1 - 2.9) * cos,
+            )
+        };
+        let at = [(0.0, 0.0), (5.8, 0.0), (5.8, 5.8), (0.0, 5.8)].map(rot);
+        let (td, kn) = plate(&at, &[], at.to_vec(), vec![]);
         all_of_it(&td, kn);
-        for (p, mirrored) in [((12.0, 0.0), (0.0, 12.0)), ((12.0, 6.0), (6.0, 12.0))] {
-            let (a, b) = (on_column(&td, p), on_column(&td, mirrored));
-            assert!(a > 1.0 && (a - b).abs() < 0.001 * a, "{p:?}: {a} {b}");
+        for p in at {
+            let got = on_column(&td, p);
+            assert!((got - kn / 4.0).abs() < 0.001 * kn, "{p:?}: {got} of {kn}");
+        }
+    }
+
+    #[test]
+    fn an_l_shaped_slab_and_an_opening_at_a_column_lose_no_column() {
+        // three squares of 6 m: a corner takes 9 m2 from each square it stands on
+        let ring = vec![
+            (0.0, 0.0),
+            (12.0, 0.0),
+            (12.0, 6.0),
+            (6.0, 6.0),
+            (6.0, 12.0),
+            (0.0, 12.0),
+        ];
+        let mut at = ring.clone();
+        at.extend([(6.0, 0.0), (0.0, 6.0)]);
+        let (td, kn) = plate(&at, &[], ring, vec![]);
+        all_of_it(&td, kn);
+        for (p, m2) in at.iter().zip([9.0, 9.0, 9.0, 27.0, 9.0, 9.0, 18.0, 18.0]) {
+            let (got, want) = (on_column(&td, *p), kn * m2 / 108.0);
+            assert!((got - want).abs() < 0.001 * want, "{p:?}: {got} of {want}");
         }
         let at = [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0), (3.0, 3.0)];
         let hole = vec![(2.7, 2.7), (3.3, 2.7), (3.3, 3.3), (2.7, 3.3)];
@@ -1261,15 +1295,23 @@ mod tests {
     }
 
     #[test]
-    fn walls_on_the_four_edges_of_a_slab_take_a_quarter_each() {
-        let r = [(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
-        let walls = [[r[0], r[1]], [r[1], r[2]], [r[3], r[2]], [r[0], r[3]]];
+    fn walls_on_opposite_edges_of_a_slab_take_a_half_each() {
+        let ring = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
         for out in [0.0, -0.01, 0.01] {
-            let ring = vec![(-out, -out), (6.0 + out, -out), (6.0 + out, 6.0 + out), (-out, 6.0 + out)];
-            let (td, kn) = plate(&[], &walls, ring, vec![]);
-            all_of_it(&td, kn);
-            for u in td.units.iter().filter(|u| u.kind == Kind::Wall) {
-                assert!((u.spread - kn / 4.0).abs() < 0.001 * kn, "{out}: {} of {kn}", u.spread);
+            let (a, b) = (-out, 6.0 + out);
+            for walls in [
+                [[(0.0, a), (6.0, a)], [(0.0, b), (6.0, b)]],
+                [[(a, 0.0), (a, 6.0)], [(b, 0.0), (b, 6.0)]],
+            ] {
+                let (td, kn) = plate(&[], &walls, ring.clone(), vec![]);
+                all_of_it(&td, kn);
+                for u in td.units.iter().filter(|u| u.kind == Kind::Wall) {
+                    assert!(
+                        (u.spread - kn / 2.0).abs() < 0.001 * kn,
+                        "{out}: {} of {kn}",
+                        u.spread
+                    );
+                }
             }
         }
     }
