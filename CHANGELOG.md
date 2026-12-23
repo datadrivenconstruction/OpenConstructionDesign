@@ -3,6 +3,12 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.1
+
+### AI
+
+- A re-import started by the AI never deletes by itself: what the file no longer has waits on the card for your Apply, and the AI cannot allow a mass change.
+
 ## 2.1.0 (2026-12-23)
 
 ### Site and surroundings

@@ -28,7 +28,7 @@ mod steel_frame_tests;
 mod validate;
 mod zip;
 
-pub use big::{commit_plan, commit_plan_ctl, commit_plan_with, import_ifc_path_ctl, plan_file};
+pub use big::{commit_plan, commit_plan_ctl, commit_plan_with, gone_by, import_ifc_path_ctl, plan_file, Gone};
 pub use export::sink::{
     element_global_ids, export_ifc_file, export_ifc_file_with, export_ifc_to, file_sha256, file_sha256_until, verify_ifc_over_source,
     ExportStats, NotExported,
