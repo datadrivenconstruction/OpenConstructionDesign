@@ -236,7 +236,7 @@ jobs:
     name: view file (release)
     if: ${{ !!inputs.view_file }}
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         timeout-minutes: 10
@@ -249,32 +249,39 @@ jobs:
         timeout-minutes: 15
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers time
       - uses: Swatinem/rust-cache@v2
         timeout-minutes: 10
         with:
           shared-key: perf-release
           cache-workspace-crates: true
           save-if: false
-      - name: projects, sizes and load times
-        timeout-minutes: 120
-        env:
-          DDC_VIEW_ELEMENTS: ${{ inputs.view_file }}
-          DDC_VIEW_OUT: ${{ runner.temp }}/view
+      - name: build
+        timeout-minutes: 60
         run: |
-          nproc; free -g
-          cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact open::viewcache::tests::view_file_at_scale 2>&1 | grep -E "VIEWFILE|test result|panicked|^error|^ +-->"; test ${PIPESTATUS[0]} -eq 0
-      - name: application bench, composed and from the view file
-        timeout-minutes: 90
+          cargo test -q --release --locked -p ddc-app --lib --no-run
+          cargo build -q --release --locked -p ddc-app
+      # one size after the other, smallest first: what a small size gave stays if a large one runs out
+      - name: projects, load times and the application bench
+        timeout-minutes: 200
         env:
+          SIZES: ${{ inputs.view_file }}
+          DDC_VIEW_OUT: ${{ runner.temp }}/view
           XDG_DATA_HOME: ${{ runner.temp }}/view-data
         run: |
-          cargo build -q --release --locked -p ddc-app
-          for f in "$RUNNER_TEMP"/view/*.ddc; do
-            echo "COMPOSED $(basename "$f")"; target/release/ddc-app --bench "$f" --frames 30
-            DDC_BENCH_VIEW_CACHE=1 target/release/ddc-app --bench "$f" --frames 1 > /dev/null
-            echo "VIEW-CACHE $(basename "$f")"; DDC_BENCH_VIEW_CACHE=1 target/release/ddc-app --bench "$f" --frames 30
+          nproc; free -g
+          failed=0
+          for n in ${SIZES//,/ }; do
+            DDC_VIEW_ELEMENTS=$n timeout 80m cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact open::viewcache::tests::view_file_at_scale 2>&1 | grep --line-buffered -E "VIEWFILE|test result|panicked|^error|^ +-->"
+            code=${PIPESTATUS[0]}
+            if [ "$code" != 0 ]; then echo "SIZE $n stopped, exit $code"; failed=1; continue; fi
+            f="$RUNNER_TEMP/view/m$n.ddc"
+            run() { echo "$1 m$n"; /usr/bin/time -f "$1 m$n wall_s=%e peak_kb=%M" timeout 20m target/release/ddc-app --bench "$f" --frames "$2" || failed=1; }
+            run COMPOSED 30
+            DDC_BENCH_VIEW_CACHE=1 run VIEW-CACHE-FIRST 1
+            DDC_BENCH_VIEW_CACHE=1 run VIEW-CACHE-SECOND 30
           done
+          exit $failed
 
   # Large foreign IFC files and generated cases, one JSON line per case and commit. No GPU on the
   # runner: the gpu_ figures come from a software adapter and say nothing about a real one.

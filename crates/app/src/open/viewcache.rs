@@ -416,16 +416,33 @@ mod tests {
 
     /// Times and sizes on real projects of `DDC_VIEW_ELEMENTS` elements, left in `DDC_VIEW_OUT`
     /// for the bench of the application.
+    /// The largest memory held since the last reset, MB (Linux; elsewhere 0).
+    fn peak_mb() -> u64 {
+        let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+        let kb = s.lines().find_map(|l| l.strip_prefix("VmHWM:"));
+        let kb = kb.and_then(|l| l.split_whitespace().next()?.parse::<u64>().ok());
+        kb.unwrap_or(0) >> 10
+    }
+
     #[test]
     #[ignore = "heavy, release: perf.yml with view_file set"]
     fn view_file_at_scale() {
+        use std::io::Write as _;
         use crate::elem::big_model::{count, storey, types, NX, NY};
         let out = std::env::var_os("DDC_VIEW_OUT").map_or_else(|| tmp("scale"), PathBuf::from);
         std::fs::create_dir_all(&out).unwrap();
         let sizes = std::env::var("DDC_VIEW_ELEMENTS").unwrap_or_else(|_| "90000".into());
         let ms = |t: Instant| (t.elapsed().as_secs_f64() * 1e3).round();
+        // one line as each phase ends, so that a run that runs out of time still says where
+        let phase = |n: i64, what: &str, t: Instant| {
+            println!("VIEWFILE-PHASE want={n} {what} ms={} peak_mb={}", ms(t), peak_mb());
+            std::io::stdout().flush().ok();
+            // the next phase has its own peak
+            std::fs::write("/proc/self/clear_refs", "5").ok();
+        };
         for want in sizes.split(',').filter_map(|s| s.trim().parse::<i64>().ok()) {
             let file = out.join(format!("m{want}.ddc"));
+            let t = Instant::now();
             let mut m = ddc_model::Model::open(":memory:").unwrap();
             let ty = types(&mut m);
             let mut k = 0;
@@ -437,40 +454,51 @@ mod tests {
             let elements = count(&m);
             m.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
             drop(m);
+            phase(want, "generate", t);
 
             let t = Instant::now();
             let mut ed = Editor::new_in_memory().unwrap();
             ed.open_project(&file).unwrap();
             let open_ms = ms(t);
+            phase(want, "open", t);
             let t = Instant::now();
             let live = crate::edit3d::scene3d::compose(&mut ed).0;
             let compose_ms = ms(t);
+            phase(want, "compose", t);
             let t = Instant::now();
             let key = key(&ed).unwrap();
             let key_ms = ms(t);
+            phase(want, "key", t);
             let t = Instant::now();
             assert!(store(&out, key, &live, &file), "not written: over the cap of {CAP} bytes?");
             let write_ms = ms(t);
+            phase(want, "write", t);
             let p = path(&out, key);
             let t = Instant::now();
             let vf = ViewFile::open(FileSource::open(&p).unwrap(), Some(key)).unwrap();
             let first = vf.overview().unwrap();
             let first_ms = ms(t);
+            phase(want, "overview", t);
             let t = Instant::now();
             let full = vf.load_all().unwrap();
             let full_ms = ms(t);
+            phase(want, "full", t);
             assert!(!first.meshes.is_empty());
             assert_eq!(ids(&live), ids(&full));
             assert_eq!(live.triangle_count(), full.triangle_count());
-            let e = crate::gltf_export::build(&mut ed, "m").unwrap();
-            let glb = ddc_io::gltf::write_glb(&e.gltf).unwrap().len();
             println!(
-                "VIEWFILE elements={elements} ddc={} glb={glb} view={} open_ms={open_ms} compose_ms={compose_ms} \
+                "VIEWFILE elements={elements} ddc={} view={} open_ms={open_ms} compose_ms={compose_ms} \
                  key_ms={key_ms} write_ms={write_ms} overview_ms={first_ms} full_ms={full_ms} chunks={}",
                 std::fs::metadata(&file).unwrap().len(),
                 std::fs::metadata(&p).unwrap().len(),
                 vf.chunks.len(),
             );
+            std::io::stdout().flush().ok();
+            let t = Instant::now();
+            let e = crate::gltf_export::build(&mut ed, "m").unwrap();
+            let glb = ddc_io::gltf::write_glb(&e.gltf).unwrap().len();
+            phase(want, "glb", t);
+            println!("VIEWFILE-GLB elements={elements} glb={glb}");
         }
     }
 }
