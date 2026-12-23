@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! No picture the editor adds on its own (self-check, family views, sheet picture) leaves without
+//! the person's yes to pictures of the model; in the chat and for a connected agent.
+
+use crate::e2e_ai_common::*;
+use ddc_ai::fake::{Script, ScriptedProvider};
+use ddc_ai::mcp::McpCall;
+use ddc_ai::{Mode, Part, ToolOutcome};
+use ddc_app::ai::{UiEvent, UiSession};
+use ddc_app::editor::Editor;
+use serde_json::{json, Value as J};
+use std::sync::atomic::Ordering;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+fn shelf() -> J {
+    json!({"title": "Shelf", "family": {"name": "ConsentShelf", "category": "equipment", "host": "wall", "unit": "mm",
+        "params": [{"name": "W", "type": "length", "default": 800}],
+        "forms": [{"name": "Board", "extrude": {"rect": [0, "0mm", "W", "300mm"]}, "z": [1000, 1030]}],
+        "sizes": {"params": ["W"], "rows": {"Small": [600], "Large": [1200]}}}})
+}
+
+fn pictures(p: &ScriptedProvider) -> usize {
+    let of = |x: &Part| match x {
+        Part::Image(_) => 1,
+        Part::ToolResult { images, .. } => images.len(),
+        _ => 0,
+    };
+    p.requests()
+        .iter()
+        .flat_map(|r| &r.messages)
+        .flat_map(|m| &m.parts)
+        .map(of)
+        .sum()
+}
+
+/// One turn that calls `name`; the pictures the provider got, and why the self-check drew none.
+fn chat(ed: &mut Editor, name: &str, args: J, allowed: bool) -> (usize, Vec<String>) {
+    let ok = || vec![Script::Text("done".to_string())];
+    let p = ScriptedProvider::new(vec![vec![tool(name, args)], ok(), ok(), ok()]);
+    let mut c = cfg(p.clone());
+    c.profile.images = true;
+    c.allow_snapshots.store(allowed, Ordering::Relaxed);
+    let mut s = start(ed, c);
+    turn(&mut s, ed, "go", Mode::Propose);
+    let why = s
+        .drain_events()
+        .into_iter()
+        .filter_map(|e| match e {
+            UiEvent::Tool { name, err, .. } if name == ddc_ai::self_check::TOOL => {
+                err.map(|e| format!("{e:?}"))
+            }
+            _ => None,
+        })
+        .collect();
+    (pictures(&p), why)
+}
+
+fn agent(s: &mut UiSession, ed: &mut Editor, name: &str, args: J) -> ToolOutcome {
+    let (tx, rx) = mpsc::channel();
+    s.mcp(ed, McpCall::new("agent", name, args, tx));
+    let until = Instant::now() + WAIT;
+    loop {
+        s.pump_core(ed);
+        if let Ok(o) = rx.try_recv() {
+            return o;
+        }
+        assert!(Instant::now() < until, "no answer from the worker");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+#[test]
+fn snap_consent_stops_the_self_check_and_the_family_views() {
+    let (with, _) = chat(&mut walls(), "define_family", shelf(), true);
+    assert!(
+        with >= 2,
+        "with a yes the family views and the self-check pictures go: {with}"
+    );
+    let (without, why) = chat(&mut walls(), "define_family", shelf(), false);
+    assert_eq!(without, 0, "no picture without a yes");
+    assert_eq!(
+        why.len(),
+        1,
+        "the person is told the check had no pictures: {why:?}"
+    );
+}
+
+#[test]
+fn snap_consent_stops_the_sheet_picture() {
+    let set = json!({"title": "Drawings", "language": "en"});
+    let drawn = || {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ddc_io::sheets::dset_fixture::build_into(&mut ed.model, 2).unwrap();
+        ed.reload().unwrap();
+        ed
+    };
+    let (with, _) = chat(&mut drawn(), "create_drawing_set", set.clone(), true);
+    assert!(with >= 1, "with a yes the sheet is shown");
+    let (without, _) = chat(&mut drawn(), "create_drawing_set", set, false);
+    assert_eq!(without, 0, "no picture without a yes");
+}
+
+#[test]
+fn snap_consent_holds_for_a_connected_agent() {
+    let mut ed = walls();
+    let c = cfg(ScriptedProvider::new(vec![]));
+    let allow = c.allow_snapshots.clone();
+    let mut s = start(&mut ed, c);
+    let o = agent(&mut s, &mut ed, "define_family", shelf());
+    assert!(!o.is_error, "{}", o.text);
+    assert!(o.images.is_empty(), "no picture without a yes");
+    allow.store(true, Ordering::Relaxed);
+    let o = agent(&mut s, &mut ed, "define_family", shelf());
+    assert!(!o.images.is_empty(), "{}", o.text);
+}
