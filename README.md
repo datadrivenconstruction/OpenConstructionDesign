@@ -40,7 +40,7 @@
 ## Tour
 
 <p align="center">
-  <img src="docs/images/readme/tour.webp" alt="Ten second tour: draw walls, place doors and windows, edit in the live schedule, check the walls in 3D, then ask the AI, preview its draft and press Apply" width="880">
+  <img src="docs/images/readme/tour.webp" alt="Ten second tour: a housing block in 3D, then draw walls, place doors and windows, edit in the live schedule, check the walls in 3D, ask the AI, preview its draft and press Apply, and end on the drawings and 3D model of the block" width="900">
 </p>
 
 Draw by hand, or describe what you need. AI changes arrive as a preview, and your model stays as
@@ -56,11 +56,11 @@ change history. Bring your own AI provider or a local model server; hand modelli
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/readme/f-drawings.webp" alt="Floor plan of an apartment block with rooms, tags, grid lines and building services" width="100%"><br><b>Drawings and sheets</b><br>Plans, sections, elevations, dimensions, live schedules and title blocks. Export to PDF, SVG and DWG.</td>
-<td valign="top"><img src="docs/images/readme/f-ifc.webp" alt="A stadium model with its site, parking and trees" width="100%"><br><b>IFC, IDS and BCF</b><br>IFC2X3, IFC4 and IFC4.3 in and out, IDS checks, markups and BCF issues.</td>
+<td valign="top"><img src="docs/images/readme/f-ifc.webp" alt="An IDS check in the editor: 360 walls without a fire rating are listed beside the 3D model" width="100%"><br><b>IFC, IDS and BCF</b><br>IFC2X3, IFC4 and IFC4.3 in and out, IDS checks with the failing elements listed, markups and BCF issues.</td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/readme/f-mep.webp" alt="Pipe runs, tanks and structure of a process plant" width="100%"><br><b>Building services (MEP)</b><br>Ducts, pipes, cable carriers and fixtures in the same model. Automatic sizing is preliminary.</td>
-<td valign="top"><img src="docs/images/readme/f-structure.webp" alt="Steel space frame roof of a hall on columns" width="100%"><br><b>Structure</b><br>Columns, beams, trusses, footings, rebar, steel connections and modal analysis. An engineer must check results.</td>
+<td valign="top"><img src="docs/images/readme/f-structure.webp" alt="A steel dome gridshell in 3D, made with the Gridshell tool" width="100%"><br><b>Structure</b><br>Columns, beams, trusses, footings, rebar, steel connections and modal analysis. An engineer must check results.</td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/images/readme/f-connections.webp" alt="Precast concrete columns and beams joined by dowel connections" width="100%"><br><b>Families, parts and connections</b><br>Parametric families with types and size tables. STEP, glTF and OBJ parts load into the library.</td>
