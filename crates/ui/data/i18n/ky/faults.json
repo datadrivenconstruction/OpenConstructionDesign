@@ -14,5 +14,8 @@
  "faults.cat.opening": "Ачылыш",
  "faults.cat.curtain_wall": "Айнек дубал",
  "faults.cat.ramp": "Ташма",
- "faults.cat.zone": "Зона"
+ "faults.cat.zone": "Зона",
+ "faults.cat.model_data": "Файлдын маалыматтары",
+ "faults.data_nonfinite": "{table} таблицасынын {row}-сабында чексиз сан бар. Файл бузулган болушу мүмкүн.",
+ "faults.data_check_failed": "Файлдын маалыматтарын фондо текшерүү аткарылган жок: {why}"
 }

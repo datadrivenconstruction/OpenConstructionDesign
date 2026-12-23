@@ -14,5 +14,8 @@
  "faults.cat.opening": "Hueco",
  "faults.cat.curtain_wall": "Muro cortina",
  "faults.cat.ramp": "Rampa",
- "faults.cat.zone": "Zona"
+ "faults.cat.zone": "Zona",
+ "faults.cat.model_data": "Datos del archivo",
+ "faults.data_nonfinite": "Número infinito en la tabla {table}, fila {row}. El archivo puede estar dañado.",
+ "faults.data_check_failed": "No se pudo ejecutar la comprobación en segundo plano de los datos del archivo: {why}"
 }

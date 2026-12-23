@@ -14,5 +14,8 @@
  "faults.cat.opening": "Άνοιγμα",
  "faults.cat.curtain_wall": "Κουρτινοτοίχος",
  "faults.cat.ramp": "Ράμπα",
- "faults.cat.zone": "Ζώνη"
+ "faults.cat.zone": "Ζώνη",
+ "faults.cat.model_data": "Δεδομένα αρχείου",
+ "faults.data_nonfinite": "Άπειρος αριθμός στον πίνακα {table}, γραμμή {row}. Το αρχείο ίσως είναι κατεστραμμένο.",
+ "faults.data_check_failed": "Ο έλεγχος των δεδομένων του αρχείου στο παρασκήνιο δεν μπόρεσε να εκτελεστεί: {why}"
 }

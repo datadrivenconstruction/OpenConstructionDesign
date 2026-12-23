@@ -14,5 +14,8 @@
  "faults.cat.opening": "Nyílás",
  "faults.cat.curtain_wall": "Függönyfal",
  "faults.cat.ramp": "Rámpa",
- "faults.cat.zone": "Zóna"
+ "faults.cat.zone": "Zóna",
+ "faults.cat.model_data": "Fájladatok",
+ "faults.data_nonfinite": "Végtelen szám a(z) {table} táblában, {row}. sor. A fájl sérült lehet.",
+ "faults.data_check_failed": "A fájladatok háttérellenőrzése nem futtatható: {why}"
 }

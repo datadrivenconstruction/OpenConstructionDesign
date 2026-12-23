@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Scoped reload after an edit (`run_op`, undo, redo). When the model journal shows only rows of
-//! walls that stay straight on the current level (plus wall and room quantities, properties), the
-//! wall list, plan, snap and host lists are rebuilt for those walls and for the walls whose joins
-//! they reach; the lists that do not hang on single wall rows load as in `reload`. Anything else,
-//! or a plan that was not one straight join, takes the full `reload`. The lists are the same
+//! walls on the current level (straight or arcs; plus wall and room quantities, rooms,
+//! properties, constraints), the wall list, plan, snap and host lists are rebuilt for those walls
+//! and for the walls whose joins they reach; the lists that do not hang on single wall rows load
+//! as in `reload`. Anything else, or a plan that was not one successful join, takes the full
+//! `reload`. On a level with arc walls every wall comes from the arc join, as in `reload`. The lists are the same
 //! either way (tests below compare them). Edits of openings, slabs and rooms without a wall row
 //! go to `scoped_more`. A scoped reload that fails, also after it patched some lists, falls back
 //! to the full reload (`reload_since`); only an error of that full reload is reported.
 
-use super::{wall_footprint, wall_row, Editor, Wall, WALL_SQL};
+use super::{arc_rings, wall_footprint, wall_row, Editor, Wall, WALL_SQL};
 use crate::snap::SnapWall;
 use ddc_geom::{Tol, V2};
 use ddc_model::Model;
@@ -20,8 +21,33 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 /// the full reload. `room_qty`: a wall edit regenerates the rooms of its level, and
 /// `reload_rest` reloads rooms and tags whole, so a level with a room keeps the scoped path.
 /// `join_cache`: the model's own cache of join volume ratios, read by no editor list.
-pub(super) const FOLLOWED: &[&str] =
-    &["wall", "wall_qty", "room_qty", "dim_geo", "prop", "pparam_val", "join_cache"];
+pub(super) const FOLLOWED: &[&str] = &[
+    "wall",
+    "wall_qty",
+    "room_qty",
+    "dim_geo",
+    "prop",
+    "pparam_val",
+    "join_cache",
+    "constraint_rule",
+];
+
+/// `FOLLOWED` plus the room rows a wall edit rewrites when it regenerates the level's rooms
+/// (`reload_rest` loads rooms whole). Only with a changed wall row: without one, room edits
+/// stay with `scoped_more`. `constraint_rule`: a wall edit propagates the constraints of the
+/// wall; the rules are read from the model on use, no editor list holds them.
+const FOLLOWED_WALL: &[&str] = &[
+    "wall",
+    "wall_qty",
+    "room_qty",
+    "dim_geo",
+    "prop",
+    "pparam_val",
+    "join_cache",
+    "constraint_rule",
+    "room",
+    "room_sep",
+];
 
 /// Margin of a wall box, far above the join tolerance: every wall that can share a join node or
 /// a T-join with an edited wall touches its padded box.
@@ -32,6 +58,13 @@ thread_local! {
     static HITS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static FALLBACKS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     static FAULT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static REBUILT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Walls of this thread whose lists the scoped reloads rebuilt so far.
+#[cfg(test)]
+pub(crate) fn rebuilt() -> u64 {
+    REBUILT.with(|h| h.get())
 }
 
 /// Failed scoped reloads of this thread that fell back to the full reload.
@@ -142,13 +175,28 @@ impl Editor {
         self.reload()
     }
 
-    /// Axis box of a straight wall widened by half its thickness (the strip is centred on the
-    /// axis) and `PAD`.
+    /// Axis box of a wall (the arc's own box for an arc wall) widened by the reach of its body
+    /// from the axis and `PAD`.
     fn wall_box(&self, w: &Wall) -> [f64; 4] {
         // the body lies where its location line and offset put it, not always around the axis
         let total = self.type_by_id(w.wall_type).map_or(0.1, |t| t.thickness());
         let off = ddc_model::wall_offset0_or_centred(w.offset0, total);
         let r = off.abs().max((off + total).abs()) + PAD;
+        if w.bulge != 0.0 {
+            match ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, Tol::default()) {
+                Ok(ax) => return ax.bbox(r),
+                // an arc the join refuses: the whole disc reach of the chord keeps it conservative
+                Err(_) => {
+                    let c = (w.b - w.a).len();
+                    return [
+                        w.a.x.min(w.b.x) - r - c,
+                        w.a.y.min(w.b.y) - r - c,
+                        w.a.x.max(w.b.x) + r + c,
+                        w.a.y.max(w.b.y) + r + c,
+                    ];
+                }
+            }
+        }
         [
             w.a.x.min(w.b.x) - r,
             w.a.y.min(w.b.y) - r,
@@ -175,7 +223,8 @@ impl Editor {
             return Ok(false);
         }
         // no wall row: openings, slabs and rooms (`scoped_more`) or the full reload
-        if !ch.only(FOLLOWED) {
+        let wall_path = ch.only(FOLLOWED) || (ch.touched("wall") && ch.only(FOLLOWED_WALL));
+        if !wall_path {
             if ch.only(super::scoped_more::FOLLOWED_MORE) {
                 return self.reload_more(&ch);
             }
@@ -189,7 +238,6 @@ impl Editor {
             || self.plan.len() != n
             || self.otool.walls.len() != n
             || self.tool.walls.len() != n
-            || self.walls.iter().any(|w| w.bulge != 0.0)
         {
             return Ok(false);
         }
@@ -197,7 +245,7 @@ impl Editor {
         let index = |id: i64| self.walls.binary_search_by_key(&id, |w| w.id).ok();
         let db = self.model.sql();
         let mut st = db.prepare_cached(&format!("{WALL_SQL} WHERE w.id=?1 AND w.level=?2"))?;
-        // edited walls: still on this level and straight, else the lists change shape
+        // edited walls: still on this level, else the lists change shape
         let mut rows: BTreeMap<usize, Wall> = BTreeMap::new();
         for id in ch.ids("wall") {
             let Some(i) = index(id) else {
@@ -206,10 +254,13 @@ impl Editor {
             let Some(w) = st.query_row([id, self.level], wall_row).optional()? else {
                 return Ok(false);
             };
-            if w.bulge != 0.0 {
-                return Ok(false);
-            }
             rows.insert(i, w);
+        }
+        // arcs on the level decide how every wall is footprinted: the last arc going or the
+        // first one coming changes walls far from the edit too
+        let arcs = (0..n).any(|i| rows.get(&i).unwrap_or(&self.walls[i]).bulge != 0.0);
+        if arcs != self.walls.iter().any(|w| w.bulge != 0.0) {
+            return Ok(false);
         }
         let boxes: Vec<[f64; 4]> = (0..n)
             .map(|i| self.wall_box(rows.get(&i).unwrap_or(&self.walls[i])))
@@ -253,6 +304,8 @@ impl Editor {
         drop(st);
         let (idx, ws): (Vec<usize>, Vec<Wall>) = rows.into_iter().unzip();
         let ws = self.with_bases(ws)?;
+        #[cfg(test)]
+        REBUILT.with(|c| c.set(c.get() + idx.len() as u64));
         let row_of = |i: usize| idx.binary_search(&i).ok().map(|k| &ws[k]);
         let mut plan: Vec<(usize, Vec<Vec<V2>>)> = vec![];
         if !all.is_empty() {
@@ -265,17 +318,30 @@ impl Editor {
             let Ok(prefs) = self.model.join_prefs(&ids) else {
                 return Ok(false);
             };
+            // a level with an arc wall is footprinted by the arc join for every wall (`reload`);
+            // the walls outside `all` did not change either way
+            let bulges: Vec<f64> = cur.iter().map(|w| w.bulge).collect();
             // the level joined before and the walls outside `all` did not change: a join of
             // `all` that holds means the join of the level holds
-            let Ok(j) = ddc_geom::layered::join_with(&strips, &prefs, Tol::default()) else {
-                return Ok(false);
+            let (rings, j) = if arcs {
+                let Some(r) = arc_rings(&strips, &bulges, &prefs, strips.len()) else {
+                    return Ok(false);
+                };
+                (Some(r), None)
+            } else {
+                let Ok(j) = ddc_geom::layered::join_with(&strips, &prefs, Tol::default()) else {
+                    return Ok(false);
+                };
+                (None, Some(j))
             };
             let z = self.elevation + crate::plan_range::range(self).cut;
             let cut = cut_walls(&self.model);
             for &i in &keep {
                 let k = all.binary_search(&i).expect("keep is part of all");
-                let fp = cut_plan(&self.model, cut.as_ref(), cur[k].id, z)
-                    .unwrap_or_else(|| wall_footprint(&strips[k], Some(&j), k));
+                let fp = cut_plan(&self.model, cut.as_ref(), cur[k].id, z).unwrap_or_else(|| match &rings {
+                    Some(r) => r[k].clone(),
+                    None => wall_footprint(&strips[k], j.as_ref(), k),
+                });
                 plan.push((i, fp));
             }
         }
@@ -301,6 +367,9 @@ impl Editor {
     }
 }
 
+#[cfg(test)]
+#[path = "scoped_arc.rs"]
+mod scoped_arc;
 #[cfg(test)]
 #[path = "scoped_fuzz.rs"]
 mod scoped_fuzz;

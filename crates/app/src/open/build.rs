@@ -156,9 +156,39 @@ fn step(c: &Progress, done: u64, total: u64) -> Result<(), ddc_model::Error> {
     }
 }
 
+/// The page cache of the coming bulk commit gets an eighth of the free memory (16..256 MiB):
+/// on the working file SQLite spills the rest to the WAL instead of growing in RAM.
+fn bound_cache() {
+    if let Some(m) = ddc_io::bridge::limit::memory() {
+        Model::set_bulk_cache_budget(m.available / 8);
+    }
+}
+
+/// Time and process peak memory per import stage, written to the log.
+struct Stages {
+    file: String,
+    at: web_time::Instant,
+}
+
+impl Stages {
+    fn new(path: &Path) -> Self {
+        let file = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        Self { file, at: web_time::Instant::now() }
+    }
+
+    fn mark(&mut self, stage: &str) {
+        let ms = self.at.elapsed().as_millis();
+        let mib = crate::headless_file::peak_memory()
+            .map_or("?".into(), |b| format!("{:.1}", b as f64 / 1048576.0));
+        eprintln!("import {}: {stage} {ms} ms, peak {mib} MiB", self.file);
+        self.at = web_time::Instant::now();
+    }
+}
+
 /// A new working file with an empty seeded model. The model is declared after the file so that
 /// on any early return it closes first.
 pub(crate) fn fresh(shared: &Mutex<Option<PathBuf>>) -> Result<(Option<WorkFile>, Model, i64), String> {
+    bound_cache();
     if cfg!(target_arch = "wasm32") {
         let mut model = Model::open(":memory:").map_err(|e| e.to_string())?;
         let level = Editor::seed_model(&mut model).map_err(|e| e.to_string())?;
@@ -332,8 +362,12 @@ pub(crate) fn build_ifc(
         }
     }
     check(c)?;
+    let mut st = Stages::new(&path);
+    // before the plan: its mesh spool takes the same share of the free memory
+    bound_cache();
     let pl = ddc_io::ifc::plan_file(&path, c).map_err(|e| e.to_string())?;
     check(c)?;
+    st.mark("read");
     let hash = pl.file.as_ref().map(|f| f.stamp.hash.clone());
     c.phase("job.stage.commit", 0.9, 0.95);
     let (work, mut model, seeded) = fresh(&shared)?;
@@ -341,10 +375,12 @@ pub(crate) fn build_ifc(
     drop(pl);
     check(c)?;
     let level = tidy(&mut model, seeded);
+    st.mark("commit");
     #[cfg(test)]
     pause(c);
     c.phase("job.stage.meshes", 0.95, 0.97);
     mesh_stage(c, &mut model)?;
+    st.mark("meshes");
     c.phase("job.stage.prepare", 0.97, 1.0);
     super::summary::record(
         &mut model,
@@ -356,6 +392,7 @@ pub(crate) fn build_ifc(
     if let (Some(dir), Some(h)) = (&cdir, &hash) {
         remember(c, dir, h, cache::READER_IFC, &path, stat, &model);
     }
+    st.mark("prepare");
     check(c)?;
     c.finish();
     Ok(Built {
@@ -375,18 +412,23 @@ pub(crate) fn build_mesh(
     c: &Arc<Progress>,
 ) -> Result<Built, String> {
     check(c)?;
+    let mut st = Stages::new(&path);
     let (set, notes) = ddc_io::meshx::read_file(&path, Some(c))?;
     check(c)?;
+    st.mark("read");
     let (work, mut model, seeded) = fresh(&shared)?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     ddc_io::meshx::import_into(&mut model, &set, &name, Some(c))?;
     drop(set);
     check(c)?;
     let level = tidy(&mut model, seeded);
+    st.mark("commit");
     c.phase("job.stage.meshes", 0.95, 0.97);
     mesh_stage(c, &mut model)?;
+    st.mark("meshes");
     c.phase("job.stage.prepare", 0.97, 1.0);
     super::summary::record(&mut model, &path, Vec::new(), &notes, notes.len());
+    st.mark("prepare");
     check(c)?;
     c.finish();
     Ok(Built {
@@ -421,6 +463,7 @@ pub(crate) fn build_rvt(
     }
     check(c)?;
     c.phase("job.stage.bridge", 0.0, 0.8);
+    let mut st = Stages::new(&path);
     let o = RunOptions {
         cancel: Some(c.cancel_flag()),
         memory_limit: super::memory::child_limit(),
@@ -432,6 +475,7 @@ pub(crate) fn build_rvt(
     })
     .map_err(|e| e.to_string())?;
     check(c)?;
+    st.mark("bridge");
     c.phase("job.stage.commit", 0.8, 0.9);
     let (work, mut model, seeded) = fresh(&shared)?;
     // the frames move into the build file; nothing keeps a copy
@@ -439,8 +483,10 @@ pub(crate) fn build_rvt(
         .map_err(|e| e.to_string())?;
     check(c)?;
     let level = tidy(&mut model, seeded);
+    st.mark("commit");
     c.phase("job.stage.meshes", 0.9, 0.94);
     mesh_stage(c, &mut model)?;
+    st.mark("meshes");
     c.phase("job.stage.prepare", 0.94, 1.0);
     super::summary::record(
         &mut model,
@@ -876,6 +922,25 @@ mod tests {
         assert_eq!(a.ed.model.content_hash().unwrap(), before);
         assert_eq!((a.ed.model.change_head(), a.ed.undo_len()), (head, undo));
         let _ = std::fs::remove_file(&p);
+    }
+
+    /// The file breaks off inside the plan, so nothing after the plan can have set the budget.
+    #[test]
+    fn the_memory_budget_is_set_before_the_file_is_planned() {
+        let p = std::env::temp_dir().join(format!("ddc-imp1-budget-{}.ifczip", std::process::id()));
+        std::fs::write(&p, b"PK\x03\x04 broken").unwrap();
+        let old = Model::bulk_cache_budget();
+        // the least budget there is; only a machine with more free memory than that can tell
+        Model::set_bulk_cache_budget(0);
+        let least = Model::bulk_cache_budget();
+        let r = build_ifc(p.clone(), Arc::new(Mutex::new(None)), &Progress::new());
+        let got = Model::bulk_cache_budget();
+        Model::set_bulk_cache_budget(old);
+        let _ = std::fs::remove_file(&p);
+        assert!(r.is_err(), "a broken archive is refused");
+        if ddc_io::bridge::limit::memory().is_some_and(|m| m.available / 8 > 2 * least) {
+            assert!(got > least, "planned with a budget that was never measured");
+        }
     }
 
     #[test]

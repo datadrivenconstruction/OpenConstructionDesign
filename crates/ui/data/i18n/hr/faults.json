@@ -16,5 +16,8 @@
  "faults.cat.opening": "Otvor",
  "faults.cat.curtain_wall": "Zavjesni zid",
  "faults.cat.ramp": "Rampa",
- "faults.cat.zone": "Zona"
+ "faults.cat.zone": "Zona",
+ "faults.cat.model_data": "Podaci datoteke",
+ "faults.data_nonfinite": "Beskonačan broj u tablici {table}, redak {row}. Datoteka je možda oštećena.",
+ "faults.data_check_failed": "Provjera podataka datoteke u pozadini nije se mogla izvršiti: {why}"
 }

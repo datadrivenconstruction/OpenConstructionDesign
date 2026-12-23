@@ -158,6 +158,32 @@ fn the_report_counts_the_rows_of_the_package() {
     assert_eq!(r.mark(&("wall".into(), -1)), None, "an element outside the package has none");
 }
 
+/// The gate, the rows of a model and `publish` of a file refuse, and each names the element.
+#[test]
+fn an_infinite_number_reaches_no_package_and_the_element_is_named() {
+    let a = house(Lang::En);
+    let id = walls(&a)[0].1;
+    let named = format!("wall {id} holds an infinite number");
+    let d = std::env::temp_dir().join(format!("ddc-erp-inf-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let (file, out) = (d.join("p.ddc"), d.join("p.ddcrev"));
+    a.ed.model.save_project_to(&file, &mut |_, _| Ok(())).unwrap();
+    // in place: the seal holds, so the scan of the file runs after it has opened
+    rusqlite::Connection::open(&file).unwrap().execute("UPDATE wall SET bx = 9e999 WHERE id = ?1", [id]).unwrap();
+    let args = crate::link::publish::PublishArgs { file, out: out.clone(), ..Default::default() };
+    let e = crate::link::publish::publish(&args, &mut |_| {}).err().expect("publish must refuse");
+    assert!(e.msg.contains(&named), "{}", e.msg);
+    assert!(!out.exists());
+
+    a.ed.model.sql().execute("UPDATE wall SET bx = 9e999 WHERE id = ?1", [id]).unwrap();
+    let bytes = a.ed.model.to_bytes().unwrap();
+    let e = ready::check(&bytes).err().expect("the check must refuse");
+    assert!(e.contains(&named), "{e}");
+    let e = crate::link::publish::rows_of_model(&bytes).err().expect("and so must the rows of a model");
+    assert!(e.msg.contains(&named), "{}", e.msg);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 #[test]
 fn the_check_leaves_the_open_model_alone() {
     let mut a = house(Lang::En);

@@ -8,7 +8,7 @@
 use crate::editor::Sel;
 use ddc_geom::V2;
 use ddc_render::glam::{Mat4, Vec3};
-use ddc_render::pick::{ray_aabb, ray_triangle};
+use ddc_render::pick::{closest_tri_where, ray_aabb, ray_triangle};
 use ddc_render::{Aabb, Hit, Instanced, Ray, Scene, SceneMesh};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -376,26 +376,12 @@ impl Index {
         let mut best: Option<Hit> = None;
         let n = s.meshes.len();
         let mut leaf = |k: u32, _: f32| {
-            match self.items[k as usize] {
+            let limit = best.map_or(f32::INFINITY, |h| h.t);
+            // the ray's t is the same in mesh coordinates: the direction is not normalised there
+            let (m, lr, mesh, element) = match self.items[k as usize] {
                 Item::Mesh(mi) => {
                     let m = &s.meshes[mi as usize];
-                    for (ti, tri) in m.triangles.iter().enumerate() {
-                        let [a, b, c] = tri.map(|i| Vec3::from(m.positions[i as usize]));
-                        if let Some(t) = ray_triangle(r, a, b, c) {
-                            if best.is_none_or(|h| t < h.t) {
-                                let h = Hit {
-                                    mesh: mi as usize,
-                                    triangle: ti,
-                                    element: m.element,
-                                    t,
-                                    point: r.at(t),
-                                };
-                                if accept(&h) {
-                                    best = Some(h);
-                                }
-                            }
-                        }
-                    }
+                    (m, *r, mi as usize, m.element)
                 }
                 Item::Inst(g, i) => {
                     let grp = &s.instanced[g as usize];
@@ -405,25 +391,20 @@ impl Index {
                         origin: inv.transform_point3(r.origin),
                         dir: inv.transform_vector3(r.dir),
                     };
-                    let m = &grp.proto;
-                    for (ti, tri) in m.triangles.iter().enumerate() {
-                        let [a, b, c] = tri.map(|i| Vec3::from(m.positions[i as usize]));
-                        if let Some(t) = ray_triangle(&lr, a, b, c) {
-                            if best.is_none_or(|h| t < h.t) {
-                                let h = Hit {
-                                    mesh: n + g as usize,
-                                    triangle: ti,
-                                    element: inst.element,
-                                    t,
-                                    point: r.at(t),
-                                };
-                                if accept(&h) {
-                                    best = Some(h);
-                                }
-                            }
-                        }
-                    }
+                    (&grp.proto, lr, n + g as usize, inst.element)
                 }
+            };
+            let hit = |triangle: usize, t: f32| Hit {
+                mesh,
+                triangle,
+                element,
+                t,
+                point: r.at(t),
+            };
+            // `t < limit`: on equal distance the hit found first stays
+            let keep = |ti: usize, t: f32| t < limit && accept(&hit(ti, t));
+            if let Some((ti, t)) = closest_tri_where(m, &lr, limit, &keep) {
+                best = Some(hit(ti, t));
             }
             best.map_or(f32::INFINITY, |h| h.t)
         };
@@ -779,6 +760,56 @@ mod tests {
             pick_where(Some(&ix), &s2, &r, &skip0).map(|h| h.element),
             Some(1)
         );
+    }
+
+    #[test]
+    fn index_pick_through_triangle_trees_equals_brute_force() {
+        use ddc_render::Inst;
+        let mut x = 0x9E37_79B9_7F4A_7C15u64;
+        let mut f = || {
+            x ^= x >> 12;
+            x ^= x << 25;
+            x ^= x >> 27;
+            (x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 40) as f32 / (1u64 << 24) as f32
+        };
+        let mut soup = |element: u32, n: u32, size: f32| SceneMesh {
+            element,
+            tag: 0,
+            positions: (0..n)
+                .flat_map(|_| {
+                    let o = Vec3::new(f(), f(), f()) * size;
+                    [0; 3].map(|_| (o + Vec3::new(f(), f(), f()) * 3.0).to_array())
+                })
+                .collect(),
+            triangles: (0..n).map(|i| [i * 3, i * 3 + 1, i * 3 + 2]).collect(),
+        };
+        let meshes = vec![soup(1, 400, 20.0), soup(2, 10, 20.0)];
+        let proto = Arc::new(soup(0, 60, 2.0));
+        let inst = (0..12)
+            .map(|k| Inst {
+                m: Mat4::from_translation(Vec3::new(k as f32 * 1.7, 3.0, 8.0))
+                    * Mat4::from_scale(Vec3::new(if k % 2 == 0 { -1.0 } else { 0.5 }, 1.5, 1.0)),
+                element: 10 + k,
+            })
+            .collect();
+        let s = Scene::new(meshes).with_instanced(vec![Instanced::new(1, proto, inst)]);
+        let ix = Index::build(&s);
+        let some = |h: &Hit| h.triangle % 3 != 0 && h.element != 11;
+        let mut hits = 0;
+        for k in 0..600 {
+            let a = k as f32 * 0.37;
+            let origin = Vec3::new(10.0 + 30.0 * a.cos(), 10.0 + 30.0 * a.sin(), (k % 41) as f32 - 9.0);
+            let target = Vec3::new((k % 19) as f32 + 0.3, (k % 17) as f32 + 0.6, (k % 13) as f32 + 0.2);
+            let r = Ray {
+                origin,
+                dir: (target - origin).normalize(),
+            };
+            assert_eq!(ix.pick(&s, &r), pick_exact(&s, &r, &|_| true), "ray#{k}");
+            let filtered = ix.pick_where(&s, &r, &some);
+            assert_eq!(filtered, pick_exact(&s, &r, &some), "ray#{k} filtered");
+            hits += filtered.is_some() as usize;
+        }
+        assert!(hits > 100, "too few hits ({hits}) to compare");
     }
 
     #[test]
