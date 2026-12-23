@@ -772,6 +772,20 @@ mod fit_tests {
         }
     }
 
+    /// A plan too large for the paper at the scale asked for is said, with what would fit.
+    #[test]
+    fn a_view_the_frame_cuts_is_named_with_what_fits() {
+        let (mut m, lv) = box_model(30.0, 20.0);
+        let mut tpl = ddc_model::SheetDef::new("A-101", "Plan");
+        tpl.paper = "A3".into();
+        m.add_plan_sheet_set("Plans", &tpl, &[lv], 50.0, (210.0, 160.0)).unwrap();
+        let dir = std::env::temp_dir().join(format!("ddc-cli-frame-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let warns = write(&m, Format::Pdf, &dir.join("a.pdf"), true).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+        assert!(warns.iter().any(|w| w.contains("cuts it at 1:50 on A3") && w.ends_with("1:100, A1")), "{warns:?}");
+    }
+
     #[test]
     fn mesh_formats_name_the_open_data_of_the_model() {
         use ddc_io::meshx::Units;

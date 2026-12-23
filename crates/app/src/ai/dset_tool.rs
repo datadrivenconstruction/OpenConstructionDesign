@@ -228,10 +228,11 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         o.put("enlarged_rooms", &json!({"drawn": drawn, "left_out": rest, "why": "limit of one set, one room per kind and size"}));
     }
     let drawn: Vec<i64> = ids.iter().map(|s| s.1).collect();
-    let wrong: Vec<String> = crate::sheet_view::audit_tables(&c.ed, &drawn)?
+    let forced = !a["scale"].is_null() || !a["paper"].is_null();
+    let wrong: Vec<String> = crate::sheet_view::audit_made(&c.ed, &drawn, forced, ddc_ui::Lang::En)?
         .iter()
         .take(LISTED)
-        .map(|f| fmt::text(&crate::sheet_view::finding_words(f, ddc_ui::Lang::En)))
+        .map(|w| fmt::text(w))
         .collect();
     if !wrong.is_empty() {
         o.put("to_fix", &json!(wrong));
