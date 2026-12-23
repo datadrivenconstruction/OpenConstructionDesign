@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "{0}의 샤프트가 슬래브, 천장, 지붕을 관통하지 않습니다",
  "ai.check.stair_outside_shaft": "계단이 {1} 밖으로 {0} m 나가 있습니다",
  "ai.check.motion_skipped": "동작 미검사: {a}. 간섭 검사는 작도된 위치만 다룹니다",
- "ai.check.motion_unbounded": "동작 미검사: {a}. 수식으로는 이동 범위의 상한을 알 수 없습니다"
+ "ai.check.motion_unbounded": "동작 미검사: {a}. 수식으로는 이동 범위의 상한을 알 수 없습니다",
+ "ai.check.motion_blocked": "동작이 막힘: {a} × {b}"
 }

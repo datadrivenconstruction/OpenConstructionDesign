@@ -108,6 +108,57 @@ fn swing_does_not_change_quantities_until_a_person_sets_the_position() {
     assert_eq!(shut.meshes[0].positions, after.meshes[0].positions);
 }
 
+impl World {
+    fn run_check(&mut self, only: Option<&[i64]>, go: &dyn Fn(usize, usize) -> bool) {
+        let mark = self.m.swing_mark().unwrap();
+        let found = self.m.swing_input(only).unwrap().run(go);
+        self.m.swing_record(&found).unwrap();
+        self.m.swing_checked(mark, &found);
+    }
+
+    fn left(&self) -> Vec<i64> {
+        self.m.swing_unchecked().unwrap().iter().map(|u| u.comp).collect()
+    }
+
+    fn two_doors() -> (World, i64, i64, i64) {
+        let mut w = world();
+        let wall = w.wall(0.0, 6.0);
+        let (a, b) = (w.door(wall, 1.0), w.door(wall, 3.0));
+        (w, wall, a, b)
+    }
+}
+
+#[test]
+fn a_cancelled_path_check_leaves_every_part_not_checked() {
+    let (mut w, _, a, b) = World::two_doors();
+    w.run_check(None, &|_, _| false);
+    assert_eq!(w.left(), [a, b]);
+}
+
+#[test]
+fn a_path_check_stopped_half_way_leaves_the_rest_not_checked() {
+    let (mut w, _, _, b) = World::two_doors();
+    w.run_check(None, &|done, _| done < 1);
+    assert_eq!(w.left(), [b]);
+}
+
+#[test]
+fn a_part_left_out_of_a_path_check_stays_not_checked() {
+    let (mut w, _, a, b) = World::two_doors();
+    w.run_check(Some(&[b]), &|_, _| true);
+    assert_eq!(w.left(), [a]);
+}
+
+#[test]
+fn a_part_added_after_a_path_check_and_every_edit_are_not_checked() {
+    let (mut w, wall, a, b) = World::two_doors();
+    w.run_check(None, &|_, _| true);
+    assert!(w.left().is_empty());
+    let c = w.door(wall, 4.5);
+    // what surrounds the old ones changed too
+    assert_eq!(w.left(), [a, b, c]);
+}
+
 /// Time on a floor of doors; the figure goes to the log past the test capture.
 #[test]
 fn swing_of_four_hundred_doors() {

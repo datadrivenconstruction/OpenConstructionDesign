@@ -1684,7 +1684,7 @@ fn finding_cite(f: &Finding, defs: &[ddc_model::checks::RuleDef], cat: &ddc_ui::
 
 /// The moving parts a clash answer does not cover, with the reason for each; `None` when none.
 fn motion_note(c: &Core, scope: &CheckScope) -> Result<Option<J>, String> {
-    let mut unchecked = c.ed.model.swing_unchecked(false).map_err(|e| e.to_string())?;
+    let mut unchecked = c.ed.model.swing_unchecked().map_err(|e| e.to_string())?;
     if let CheckScope::Elements(keys) = scope {
         unchecked.retain(|u| keys.iter().any(|k| k.0 == "comp" && k.1 == u.comp));
     }
@@ -1692,7 +1692,7 @@ fn motion_note(c: &Core, scope: &CheckScope) -> Result<Option<J>, String> {
         .iter()
         .take(MAX_FINDINGS)
         .map(|u| {
-            let why = if u.unbounded { "its formula gives no bound on the travel" } else { "only the drawn position is compared" };
+            let why = if u.unbounded { "its formula gives no bound on the travel" } else { "only the drawn position is compared; call clash with motion true" };
             json!({"part": el_text(&("comp".to_string(), u.comp)), "reason": why})
         })
         .collect();
@@ -2088,6 +2088,22 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if cx.cancel.is_cancelled() || ddc_geom::cancel::requested() {
         return Err("cancelled".to_string());
     }
+    if a["motion"].as_bool() == Some(true) {
+        phase("clash.running");
+        let mark = c.ed.model.swing_mark().map_err(|e| e.to_string())?;
+        let found = c.ed.model.swing_input(None).map_err(|e| e.to_string())?.run(&|done, total| {
+            if let Some(p) = &prog {
+                p.set_total(total as u64);
+                p.set(done as u64);
+            }
+            !cx.cancel.is_cancelled() && !ddc_geom::cancel::requested()
+        });
+        // what was followed before a stop stays followed, the rest stays listed as not checked
+        c.ed.model.swing_checked(mark, &found);
+        if cx.cancel.is_cancelled() || ddc_geom::cancel::requested() {
+            return Err("cancelled".to_string());
+        }
+    }
     hits.sort_by(|x, y| y.volume.total_cmp(&x.volume));
     let list: Vec<J> = hits
         .iter()
@@ -2102,6 +2118,15 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     if hits.len() > list.len() {
         o.put("shown", &json!(format!("showing {} of {}", list.len(), hits.len())));
+    }
+    let blocked = c.ed.model.swing_blocked().map_err(|e| e.to_string())?;
+    if !blocked.is_empty() {
+        let parts: Vec<J> = blocked
+            .iter()
+            .take(MAX_FINDINGS)
+            .map(|b| json!({"part": el_text(&("comp".to_string(), b.comp)), "meets": b.meets.iter().take(5).map(el_text).collect::<Vec<_>>(), "reaches": b.note}))
+            .collect();
+        o.put_own("motion_blocked", &json!({"count": blocked.len(), "parts": parts}));
     }
     if let Some(note) = motion_note(c, &CheckScope::All)? {
         o.put_own("motion_not_checked", &note);

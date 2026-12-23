@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "从 {0} 出发的竖井未切穿任何楼板、天花板或屋顶",
  "ai.check.stair_outside_shaft": "楼梯延伸到 {1} 之外 {0} m",
  "ai.check.motion_skipped": "运动未检查：{a}；碰撞检查仅涵盖绘制位置",
- "ai.check.motion_unbounded": "运动未检查：{a}；其公式无法界定运动行程"
+ "ai.check.motion_unbounded": "运动未检查：{a}；其公式无法界定运动行程",
+ "ai.check.motion_blocked": "运动受阻: {a} × {b}"
 }

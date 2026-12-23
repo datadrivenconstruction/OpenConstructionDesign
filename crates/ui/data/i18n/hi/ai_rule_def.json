@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "{0} से शाफ़्ट किसी स्लैब, छत या रूफ़ को नहीं काटता",
  "ai.check.stair_outside_shaft": "सीढ़ी {1} के {0} m बाहर चलती है",
  "ai.check.motion_skipped": "गति की जाँच नहीं हुई: {a}; टकराव जाँच केवल बनाई गई स्थिति को देखती है",
- "ai.check.motion_unbounded": "गति की जाँच नहीं हुई: {a}; इसका सूत्र गति-पथ की सीमा नहीं देता"
+ "ai.check.motion_unbounded": "गति की जाँच नहीं हुई: {a}; इसका सूत्र गति-पथ की सीमा नहीं देता",
+ "ai.check.motion_blocked": "गति बाधित है: {a} × {b}"
 }

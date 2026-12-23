@@ -77,5 +77,7 @@
  "clash.stale": "Kontrol sırasında model değişti: sonuç atıldı, kontrolü yeniden çalıştırın.",
  "clash.motion.label": "Hareket denetlenmedi",
  "clash.motion.not_run": "çakışma denetimi yalnızca çizilen konumu kapsar",
- "clash.motion.unbounded": "formülü hareket yolunu sınırlamıyor"
+ "clash.motion.unbounded": "formülü hareket yolunu sınırlamıyor",
+ "clash.motion.run": "Hareketi denetle",
+ "clash.motion.blocked": "Hareket engelleniyor"
 }

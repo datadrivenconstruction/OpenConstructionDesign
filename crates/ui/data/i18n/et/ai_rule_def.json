@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "Šahti alates {0} ei lõika ükski põrand, lagi ega katus",
  "ai.check.stair_outside_shaft": "Trepp ulatub {0} m kaugusele väljaspool {1}",
  "ai.check.motion_skipped": "Liikumist pole kontrollitud: {a}; põrkekontroll hõlmab ainult joonistatud asendit",
- "ai.check.motion_unbounded": "Liikumist pole kontrollitud: {a}; valem ei piira liikumisteed"
+ "ai.check.motion_unbounded": "Liikumist pole kontrollitud: {a}; valem ei piira liikumisteed",
+ "ai.check.motion_blocked": "Liikumine takistatud: {a} × {b}"
 }

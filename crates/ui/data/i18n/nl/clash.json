@@ -77,5 +77,7 @@
  "clash.stale": "Het model is gewijzigd tijdens de controle: resultaat weggegooid, voer de controle opnieuw uit.",
  "clash.motion.label": "Beweging niet gecontroleerd",
  "clash.motion.not_run": "de botsingscontrole dekt alleen de getekende stand",
- "clash.motion.unbounded": "de formule begrenst de baan niet"
+ "clash.motion.unbounded": "de formule begrenst de baan niet",
+ "clash.motion.run": "Beweging controleren",
+ "clash.motion.blocked": "Beweging geblokkeerd"
 }

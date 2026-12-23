@@ -153,6 +153,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
     let mut pos: Vec<OsString> = vec![];
     let mut exports = vec![];
     let (mut out, mut level, mut allow_many) = (None, None, false);
+    let mut motion = false;
     let (mut brief, mut force, mut allow_unreviewed) = (None, false, false);
     let (mut in_place, mut verify) = (false, false);
     let mut metrics = None;
@@ -191,6 +192,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             "--level" => level = Some(it.next().ok_or("--level needs a name")?.to_string_lossy().into_owned()),
             "--fail-on" => fail_on = crate::check::FailOn::parse(&it.next().ok_or("--fail-on needs error, warning or never")?.to_string_lossy())?,
             "--allow-many" => allow_many = true,
+            "--motion" => motion = true,
             "--after" => {
                 let v = it.next().ok_or("--after needs a journal seq")?.to_string_lossy().into_owned();
                 after = v.parse::<i64>().ok().filter(|n| *n >= 0).ok_or(format!("--after {v}: expected a journal seq (0 or more)"))?;
@@ -276,7 +278,7 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         }
         "check" => {
             no_export()?;
-            Cmd::Check(crate::check::CheckArgs { file: one("file")?, fail_on })
+            Cmd::Check(crate::check::CheckArgs { file: one("file")?, fail_on, motion })
         }
         "ifc-diff" => {
             no_export()?;

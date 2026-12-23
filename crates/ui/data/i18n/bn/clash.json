@@ -77,5 +77,7 @@
  "clash.stale": "পরীক্ষার সময় মডেল বদলেছে: ফলাফল বাতিল, আবার পরীক্ষা চালান।",
  "clash.motion.label": "গতি যাচাই করা হয়নি",
  "clash.motion.not_run": "সংঘর্ষ পরীক্ষা কেবল আঁকা অবস্থানটি দেখে",
- "clash.motion.unbounded": "এর সূত্র চলার পথের সীমা দেয় না"
+ "clash.motion.unbounded": "এর সূত্র চলার পথের সীমা দেয় না",
+ "clash.motion.run": "গতি যাচাই করুন",
+ "clash.motion.blocked": "গতি বাধাগ্রস্ত"
 }

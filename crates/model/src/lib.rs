@@ -185,7 +185,7 @@ mod family_edit;
 mod family_motion;
 #[cfg(test)]
 mod family_motion_tests;
-pub use family_motion::{SwingFound, SwingInput, Unchecked, MOTION_SKIPPED, MOTION_UNBOUNDED, SWING_TEST};
+pub use family_motion::{SwingBlocked, SwingFound, SwingInput, Unchecked, MOTION_BLOCKED, MOTION_SKIPPED, MOTION_UNBOUNDED, SWING_TEST};
 mod fastload;
 mod file;
 mod find_text;
@@ -906,6 +906,8 @@ pub struct Model {
     pub(crate) serial: u64,
     /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`).
     finite_bg: finite::Bg,
+    /// Which parts the path check has cleared, and at which state of the model.
+    pub(crate) swing_seen: family_motion::Seen,
 }
 
 impl Model {
@@ -1109,6 +1111,7 @@ impl Model {
             stop: None,
             serial: trial::next_serial(),
             finite_bg: Default::default(),
+            swing_seen: Default::default(),
         };
         m.adopt_derived()?;
         // last: the triggers above are made on the table, not on the view that hides

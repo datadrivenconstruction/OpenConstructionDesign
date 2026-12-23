@@ -77,5 +77,7 @@
  "clash.stale": "Tekshiruv vaqtida model o'zgardi: natija bekor qilindi, tekshiruvni qayta bajaring.",
  "clash.motion.label": "Harakat tekshirilmagan",
  "clash.motion.not_run": "to‘qnashuv tekshiruvi faqat chizilgan holatni qamraydi",
- "clash.motion.unbounded": "formula yo‘lni cheklamaydi"
+ "clash.motion.unbounded": "formula yo‘lni cheklamaydi",
+ "clash.motion.run": "Harakatni tekshirish",
+ "clash.motion.blocked": "Harakat to‘silgan"
 }

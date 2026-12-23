@@ -43,6 +43,7 @@ impl Model {
             stop: None,
             serial: crate::trial::next_serial(),
             finite_bg: Default::default(),
+            swing_seen: Default::default(),
         })
     }
 }

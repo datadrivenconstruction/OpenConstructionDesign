@@ -77,5 +77,7 @@
  "clash.stale": "A modell az ellenőrzés alatt változott: az eredmény eldobva, futtassa újra az ellenőrzést.",
  "clash.motion.label": "A mozgás nincs ellenőrizve",
  "clash.motion.not_run": "az ütközésvizsgálat csak a megrajzolt helyzetre terjed ki",
- "clash.motion.unbounded": "a képlet nem korlátozza az utat"
+ "clash.motion.unbounded": "a képlet nem korlátozza az utat",
+ "clash.motion.run": "Mozgás ellenőrzése",
+ "clash.motion.blocked": "A mozgás akadályozott"
 }

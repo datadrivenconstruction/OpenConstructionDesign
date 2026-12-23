@@ -35,5 +35,6 @@
  "ai.check.shaft_cuts_nothing": "الفتحة الرأسية من {0} لا تقطع أي بلاطة أو سقف معلق أو سقف",
  "ai.check.stair_outside_shaft": "الدرج يخرج {0} م خارج {1}",
  "ai.check.motion_skipped": "لم تُفحص الحركة: {a}؛ فحص التعارضات يشمل الوضع المرسوم فقط",
- "ai.check.motion_unbounded": "لم تُفحص الحركة: {a}؛ صيغته لا تحدّ مسار الحركة"
+ "ai.check.motion_unbounded": "لم تُفحص الحركة: {a}؛ صيغته لا تحدّ مسار الحركة",
+ "ai.check.motion_blocked": "الحركة معاقة: {a} × {b}"
 }

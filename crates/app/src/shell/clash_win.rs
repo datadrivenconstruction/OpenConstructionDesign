@@ -90,6 +90,13 @@ struct Job {
     test: String,
 }
 
+struct MotionJob {
+    job: crate::jobs::Job<Vec<ddc_model::SwingFound>>,
+    rev: u64,
+    /// The state of the project the worker's copy was taken at.
+    mark: ddc_model::ContentMark,
+}
+
 pub struct ClashWin {
     pub open: bool,
     pub a: SideUi,
@@ -122,6 +129,9 @@ pub struct ClashWin {
     /// Chosen quick fix: 0 up, 1 down, 2 sleeve.
     fix: usize,
     job: Option<Job>,
+    motion: Option<MotionJob>,
+    /// Checked moving parts that are in something's way.
+    pub blocked: Vec<ddc_model::SwingBlocked>,
     pub msg: String,
     /// 3D markers, scene rebuild and camera framing.
     pub marks: Vec<SceneMesh>,
@@ -144,6 +154,8 @@ impl Default for ClashWin {
             clearance: false,
             items: vec![],
             unchecked: vec![],
+            motion: None,
+            blocked: vec![],
             test: None,
             levels: vec![],
             rev: None,
@@ -174,12 +186,18 @@ impl Default for ClashWin {
 impl ClashWin {
     /// The running check for the status bar; its window draws the details.
     pub fn task_view(&self) -> Option<crate::jobs::JobView> {
-        Some(self.job.as_ref()?.job.view(STAGES, None))
+        match &self.motion {
+            Some(j) => Some(j.job.view(STAGES, None)),
+            None => Some(self.job.as_ref()?.job.view(STAGES, None)),
+        }
     }
 
     /// Stops the running check; its result is dropped when it arrives.
     pub fn cancel_job(&mut self) {
         if let Some(j) = &self.job {
+            j.job.cancel();
+        }
+        if let Some(j) = &self.motion {
             j.job.cancel();
         }
     }
@@ -242,6 +260,8 @@ impl ClashWin {
 
 enum Act {
     Run,
+    /// Follow the moving parts over their travel.
+    RunMotion,
     Cancel,
     Select(Pair),
     Save(Pair, ClashStatus, String),
@@ -256,6 +276,7 @@ enum Act {
     ResetIso,
     /// Select the parts whose movement the list does not cover.
     SelectUnchecked,
+    SelectBlocked,
     /// Drop the status filter.
     ShowAll,
 }
@@ -440,6 +461,10 @@ impl EditorApp {
         format!("{}: {}", self.t("clash.motion.label"), w.unchecked.len())
     }
 
+    fn blocked_title(&self, w: &ClashWin) -> String {
+        format!("{}: {}", self.t("clash.motion.blocked"), w.blocked.len())
+    }
+
     fn motion_reason(&self, u: &ddc_model::Unchecked) -> String {
         self.t(if u.unbounded { "clash.motion.unbounded" } else { "clash.motion.not_run" })
     }
@@ -467,7 +492,8 @@ impl EditorApp {
                 .filter(|i| w.test.as_deref() == Some(i.test.as_str()))
                 .collect();
             let m = &self.ed.model;
-            w.unchecked = m.swing_unchecked(w.test.as_deref() == Some(ddc_model::SWING_TEST)).unwrap_or_default();
+            w.unchecked = m.swing_unchecked().unwrap_or_default();
+            w.blocked = m.swing_blocked().unwrap_or_default();
             w.groups = w
                 .items
                 .iter()
@@ -542,7 +568,66 @@ impl EditorApp {
         w.msg.clear();
     }
 
+    fn motion_start(&mut self, w: &mut ClashWin) {
+        let mark = match self.ed.model.swing_mark() {
+            Ok(m) => m,
+            Err(e) => {
+                w.msg = e.to_string();
+                return;
+            }
+        };
+        let work = move |ed: &mut crate::editor::Editor, c: &Arc<crate::jobs::Progress>| {
+            let input = ed.model.swing_input(None).map_err(|e| e.to_string())?;
+            c.phase(STAGES[2], 0.15, 1.0);
+            let found = input.run(&|done, total| {
+                c.set_total(total as u64);
+                c.set(done as u64);
+                !c.is_cancelled()
+            });
+            if c.is_cancelled() {
+                return Err(crate::jobs::CANCELLED.to_string());
+            }
+            Ok(found)
+        };
+        match crate::export_job::copy_job(self, "clash.title", STAGES, work) {
+            Ok(job) => {
+                w.motion = Some(MotionJob { job, rev: self.ed.revision, mark });
+                w.msg.clear();
+            }
+            Err(e) => w.msg = e,
+        }
+    }
+
+    fn motion_poll(&mut self, w: &mut ClashWin, ctx: &egui::Context) {
+        use crate::jobs::Poll;
+        let Some(j) = &mut w.motion else { return };
+        match j.job.poll() {
+            Poll::Done(found) => {
+                let Some(j) = w.motion.take() else { return };
+                if j.rev != self.ed.revision {
+                    w.msg = self.t("clash.stale");
+                    return;
+                }
+                if let Err(e) = self.ed.model.swing_record(&found) {
+                    w.msg = e.to_string();
+                    return;
+                }
+                self.ed.model.swing_checked(j.mark, &found);
+                w.test = Some(ddc_model::SWING_TEST.to_string());
+                w.sel = None;
+                w.rev = None;
+            }
+            Poll::Running => ctx.request_repaint(),
+            Poll::Cancelled => w.motion = None,
+            Poll::Failed(e) => {
+                w.motion = None;
+                w.msg = e;
+            }
+        }
+    }
+
     fn clash_poll(&mut self, w: &mut ClashWin, ctx: &egui::Context) {
+        self.motion_poll(w, ctx);
         use crate::jobs::Poll;
         let Some(j) = &mut w.job else { return };
         match j.job.poll() {
@@ -564,7 +649,7 @@ impl EditorApp {
                             .replace("{new}", &m.new.to_string())
                             .replace("{still}", &m.still.to_string())
                             .replace("{resolved}", &m.resolved.to_string());
-                        if hits.is_empty() && self.ed.model.swing_unchecked(j.test == ddc_model::SWING_TEST).is_ok_and(|u| u.is_empty()) {
+                        if hits.is_empty() && self.ed.model.swing_unchecked().is_ok_and(|u| u.is_empty()) && self.ed.model.swing_blocked().is_ok_and(|b| b.is_empty()) {
                             w.msg = format!("{} {}", self.t("clash.none_found"), w.msg);
                         }
                         w.rev = None;
@@ -883,6 +968,19 @@ impl EditorApp {
             row.push(C::Text(tr(if x.unbounded { "clash.motion.unbounded" } else { "clash.motion.not_run" })));
             rows.push(row);
         }
+        // the path check's own list already holds them
+        if w.test.as_deref() != Some(ddc_model::SWING_TEST) {
+            for b in &w.blocked {
+                let mut row = vec![
+                    C::Text(tr("clash.motion.blocked")),
+                    C::Text(tr("clash.motion.blocked")),
+                    C::Text(el(&("comp".to_string(), b.comp))),
+                ];
+                row.extend((0..5).map(|_| C::Text(String::new())));
+                row.push(C::Text(b.note.clone()));
+                rows.push(row);
+            }
+        }
         Report { head, decs, rows, total: w.items.len() }
     }
 
@@ -900,7 +998,8 @@ impl EditorApp {
         let r = self.clash_report(w, units::active_units(), loc);
         w.msg = match clash_write(&r, &path, html, loc) {
             Ok(()) => {
-                let pairs = r.rows.len() - w.unchecked.len();
+                let extra = if w.test.as_deref() == Some(ddc_model::SWING_TEST) { 0 } else { w.blocked.len() };
+                let pairs = r.rows.len() - w.unchecked.len() - extra;
                 let msg = export_msg(loc, pairs, r.total, w.filter, &path.display().to_string());
                 if w.unchecked.is_empty() {
                     msg
@@ -920,6 +1019,7 @@ impl EditorApp {
         for a in acts {
             match a {
                 Act::Run => self.clash_start(&mut w),
+                Act::RunMotion => self.motion_start(&mut w),
                 Act::Cancel => {
                     w.cancel_job();
                 }
@@ -953,6 +1053,7 @@ impl EditorApp {
                 Act::Export(html) => self.clash_export(&mut w, html),
                 Act::ResetIso => self.clash_reset_view(&mut w),
                 Act::SelectUnchecked => self.ed.selection = w.unchecked.iter().map(|u| Sel::Comp(u.comp)).collect(),
+                Act::SelectBlocked => self.ed.selection = w.blocked.iter().map(|b| Sel::Comp(b.comp)).collect(),
                 Act::ShowAll => w.filter = None,
             }
         }
@@ -1175,6 +1276,25 @@ impl EditorApp {
                 if !w.msg.is_empty() {
                     ui.label(RichText::new(&w.msg).color(weak));
                 }
+                if let Some(j) = &w.motion {
+                    let (done, of) = j.job.ctl.counts();
+                    let time = crate::jobs::clock(j.job.view(STAGES, None).elapsed);
+                    let mut text = t(j.job.stage());
+                    if of > 0 {
+                        text.push_str(&format!(" {done}/{of}"));
+                    }
+                    text.push_str(&format!(" · {time}"));
+                    if kit::progress_row(ui, j.job.fraction(), &text, t("clash.cancel")) {
+                        acts.push(Act::Cancel);
+                    }
+                } else if !w.unchecked.is_empty() && w.job.is_none() {
+                    if Button::quiet(&t("clash.motion.run")).show(ui, th).clicked() {
+                        acts.push(Act::RunMotion);
+                    }
+                }
+                if !w.blocked.is_empty() && Button::quiet(&self.blocked_title(w)).show(ui, th).clicked() {
+                    acts.push(Act::SelectBlocked);
+                }
                 if !w.unchecked.is_empty() {
                     if Button::quiet(&self.motion_title(w)).show(ui, th).clicked() {
                         acts.push(Act::SelectUnchecked);
@@ -1235,7 +1355,10 @@ impl EditorApp {
                 match empty_kind(w.items.len(), groups.len(), w.test.is_some()) {
                     None => {}
                     Some(Empty::Never) => kit::empty_note(ui, self.t("clash.empty"), None),
-                    // never "no clashes" while a moving part was left out
+                    // never "no clashes" while a moving part is in the way or was left out
+                    Some(Empty::NoClashes) if !w.blocked.is_empty() => {
+                        kit::empty_note(ui, self.blocked_title(w), None)
+                    }
                     Some(Empty::NoClashes) if !w.unchecked.is_empty() => {
                         kit::empty_note(ui, self.motion_title(w), None)
                     }

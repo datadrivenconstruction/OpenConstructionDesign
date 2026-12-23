@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "Szyb od {0} nie przecina żadnej płyty, stropu ani dachu",
  "ai.check.stair_outside_shaft": "Schody biegną {0} m poza {1}",
  "ai.check.motion_skipped": "Ruch niesprawdzony: {a}; kontrola kolizji obejmuje tylko narysowane położenie",
- "ai.check.motion_unbounded": "Ruch niesprawdzony: {a}; formuła nie ogranicza toru ruchu"
+ "ai.check.motion_unbounded": "Ruch niesprawdzony: {a}; formuła nie ogranicza toru ruchu",
+ "ai.check.motion_blocked": "Ruch zablokowany: {a} × {b}"
 }

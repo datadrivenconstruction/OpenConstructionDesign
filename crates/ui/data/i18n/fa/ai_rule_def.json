@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "شفت از {0} هیچ دال، سقف یا بامی را قطع نمی‌کند",
  "ai.check.stair_outside_shaft": "پله {0} متر بیرون از {1} قرار دارد",
  "ai.check.motion_skipped": "حرکت بررسی نشده است: {a}؛ بررسی تداخل فقط وضعیت ترسیم‌شده را در بر می‌گیرد",
- "ai.check.motion_unbounded": "حرکت بررسی نشده است: {a}؛ فرمول آن مسیر حرکت را محدود نمی‌کند"
+ "ai.check.motion_unbounded": "حرکت بررسی نشده است: {a}؛ فرمول آن مسیر حرکت را محدود نمی‌کند",
+ "ai.check.motion_blocked": "حرکت مسدود است: {a} × {b}"
 }

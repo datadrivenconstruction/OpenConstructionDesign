@@ -77,5 +77,7 @@
  "clash.stale": "המודל השתנה במהלך הבדיקה: התוצאה נמחקה, הרץ את הבדיקה שוב.",
  "clash.motion.label": "התנועה לא נבדקה",
  "clash.motion.not_run": "בדיקת ההתנגשויות מכסה רק את המצב המשורטט",
- "clash.motion.unbounded": "הנוסחה אינה תוחמת את המסלול"
+ "clash.motion.unbounded": "הנוסחה אינה תוחמת את המסלול",
+ "clash.motion.run": "בדוק תנועה",
+ "clash.motion.blocked": "התנועה חסומה"
 }

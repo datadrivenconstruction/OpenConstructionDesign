@@ -409,6 +409,7 @@ fn clash() -> Schema {
         ("a", desc("First group: categories, optionally one level id or refs", clash_side())),
         ("b", desc("Second group, as a", clash_side())),
         ("tolerance", desc("Metres", num())),
+        ("motion", opt(desc("Also follow doors and other jointed parts over their travel", bool_()))),
     ])
 }
 

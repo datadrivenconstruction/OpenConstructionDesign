@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "Šachta od {0} neprotíná žádnou desku, strop ani střechu",
  "ai.check.stair_outside_shaft": "Schodiště vede {0} m mimo {1}",
  "ai.check.motion_skipped": "Pohyb nezkontrolován: {a}; kontrola kolizí zahrnuje jen nakreslenou polohu",
- "ai.check.motion_unbounded": "Pohyb nezkontrolován: {a}; vzorec neomezuje dráhu pohybu"
+ "ai.check.motion_unbounded": "Pohyb nezkontrolován: {a}; vzorec neomezuje dráhu pohybu",
+ "ai.check.motion_blocked": "Pohyb blokován: {a} × {b}"
 }

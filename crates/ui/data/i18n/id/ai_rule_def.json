@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "Poros dari {0} tidak memotong pelat, plafon, atau atap",
  "ai.check.stair_outside_shaft": "Tangga berjalan {0} m di luar {1}",
  "ai.check.motion_skipped": "Gerakan tidak diperiksa: {a}; pemeriksaan tabrakan hanya mencakup posisi yang digambar",
- "ai.check.motion_unbounded": "Gerakan tidak diperiksa: {a}; rumusnya tidak membatasi lintasan"
+ "ai.check.motion_unbounded": "Gerakan tidak diperiksa: {a}; rumusnya tidak membatasi lintasan",
+ "ai.check.motion_blocked": "Gerakan terhalang: {a} × {b}"
 }

@@ -77,5 +77,7 @@
  "clash.stale": "जाँच के दौरान मॉडल बदल गया: परिणाम हटाया गया, जाँच फिर से चलाएँ।",
  "clash.motion.label": "गति की जाँच नहीं हुई",
  "clash.motion.not_run": "टकराव जाँच केवल बनाई गई स्थिति को देखती है",
- "clash.motion.unbounded": "इसका सूत्र गति-पथ की सीमा नहीं देता"
+ "clash.motion.unbounded": "इसका सूत्र गति-पथ की सीमा नहीं देता",
+ "clash.motion.run": "गति जाँचें",
+ "clash.motion.blocked": "गति बाधित है"
 }

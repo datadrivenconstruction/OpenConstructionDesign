@@ -77,5 +77,7 @@
  "clash.stale": "Das Modell hat sich während der Prüfung geändert: Ergebnis verworfen, Prüfung erneut ausführen.",
  "clash.motion.label": "Bewegung nicht geprüft",
  "clash.motion.not_run": "die Kollisionsprüfung erfasst nur die gezeichnete Stellung",
- "clash.motion.unbounded": "die Formel begrenzt den Weg nicht"
+ "clash.motion.unbounded": "die Formel begrenzt den Weg nicht",
+ "clash.motion.run": "Bewegung prüfen",
+ "clash.motion.blocked": "Bewegung blockiert"
 }

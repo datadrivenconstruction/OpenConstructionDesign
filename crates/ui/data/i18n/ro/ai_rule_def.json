@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "Puțul de la {0} nu taie nicio placă, tavan sau acoperiș",
  "ai.check.stair_outside_shaft": "Scara trece cu {0} m în afara lui {1}",
  "ai.check.motion_skipped": "Mișcare neverificată: {a}; verificarea coliziunilor acoperă doar poziția desenată",
- "ai.check.motion_unbounded": "Mișcare neverificată: {a}; formula nu limitează cursa"
+ "ai.check.motion_unbounded": "Mișcare neverificată: {a}; formula nu limitează cursa",
+ "ai.check.motion_blocked": "Mișcare blocată: {a} × {b}"
 }

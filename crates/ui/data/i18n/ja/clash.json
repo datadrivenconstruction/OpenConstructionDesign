@@ -77,5 +77,7 @@
  "clash.stale": "チェック中にモデルが変更されたため、結果を破棄しました。もう一度チェックを実行してください。",
  "clash.motion.label": "動作は未チェック",
  "clash.motion.not_run": "干渉チェックは作図された位置のみが対象です",
- "clash.motion.unbounded": "式から移動量の上限が定まりません"
+ "clash.motion.unbounded": "式から移動量の上限が定まりません",
+ "clash.motion.run": "動作をチェック",
+ "clash.motion.blocked": "動作が妨げられています"
 }

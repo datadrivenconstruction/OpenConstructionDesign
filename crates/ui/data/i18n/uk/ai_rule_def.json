@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "Шахта від {0} не перетинає жодної плити, стелі чи даху",
  "ai.check.stair_outside_shaft": "Сходи проходять на {0} м поза {1}",
  "ai.check.motion_skipped": "Рух не перевірено: {a}; перевірка колізій охоплює лише накреслене положення",
- "ai.check.motion_unbounded": "Рух не перевірено: {a}; формула не обмежує шлях"
+ "ai.check.motion_unbounded": "Рух не перевірено: {a}; формула не обмежує шлях",
+ "ai.check.motion_blocked": "Рух заблоковано: {a} × {b}"
 }

@@ -77,5 +77,7 @@
  "clash.stale": "Modellen ändrades under kontrollen: resultatet kasserades, kör kontrollen igen.",
  "clash.motion.label": "Rörelsen inte kontrollerad",
  "clash.motion.not_run": "kollisionskontrollen omfattar bara det ritade läget",
- "clash.motion.unbounded": "formeln begränsar inte rörelsebanan"
+ "clash.motion.unbounded": "formeln begränsar inte rörelsebanan",
+ "clash.motion.run": "Kontrollera rörelse",
+ "clash.motion.blocked": "Rörelsen blockerad"
 }

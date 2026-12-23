@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "Il vano da {0} non taglia alcuna soletta, controsoffitto o copertura",
  "ai.check.stair_outside_shaft": "La scala corre {0} m fuori da {1}",
  "ai.check.motion_skipped": "Movimento non verificato: {a}; il controllo interferenze copre solo la posizione disegnata",
- "ai.check.motion_unbounded": "Movimento non verificato: {a}; la formula non limita la corsa"
+ "ai.check.motion_unbounded": "Movimento non verificato: {a}; la formula non limita la corsa",
+ "ai.check.motion_blocked": "Movimento bloccato: {a} × {b}"
 }

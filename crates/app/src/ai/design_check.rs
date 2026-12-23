@@ -54,8 +54,10 @@ pub fn notes(m: &Model, made: &HashSet<ElKey>) -> Vec<String> {
     let mine = |els: &[ElKey]| els.iter().any(|e| made.contains(e));
     let _s = ddc_model::perf::span("ai.design_check");
     let cat = Catalog::new(Lang::En);
-    let clashes =
-        run_with_build(m, Some(&["clashes"][..]), &CheckScope::All, 50).unwrap_or_default();
+    let (clashes, unread) = match run_with_build(m, Some(&["clashes"][..]), &CheckScope::All, 50) {
+        Ok(f) => (f, None),
+        Err(e) => (vec![], Some(format!("design clashes and motion not checked: the model could not be read ({e})"))),
+    };
     // the parts whose movement was not checked are one line, so they do not crowd out real clashes
     let clashes: Vec<_> = clashes
         .into_iter()
@@ -66,16 +68,20 @@ pub fn notes(m: &Model, made: &HashSet<ElKey>) -> Vec<String> {
     .map(|l| (true, format!("design {}", l.trim_start_matches("- "))))
     .collect();
     // read from the model: the findings' limit drops Info first
-    let moving: Vec<String> = m
-        .swing_unchecked(false)
-        .unwrap_or_default()
-        .iter()
-        .filter(|u| mine(&[("comp".to_string(), u.comp)]))
-        .map(|u| format!("comp#{}", u.comp))
-        .collect();
-    if !moving.is_empty() {
-        out.push((true, format!("design motion not checked: {} parts ({})", moving.len(), moving.join(", "))));
+    match m.swing_unchecked() {
+        Ok(list) => {
+            let moving: Vec<String> = list
+                .iter()
+                .filter(|u| mine(&[("comp".to_string(), u.comp)]))
+                .map(|u| format!("comp#{}", u.comp))
+                .collect();
+            if !moving.is_empty() {
+                out.push((true, format!("design motion not checked: {} parts ({})", moving.len(), moving.join(", "))));
+            }
+        }
+        Err(e) => out.push((true, format!("design motion not checked: the model could not be read ({e})"))),
     }
+    out.extend(unread.map(|l| (true, l)));
     let set = PackSet::shipped();
     if let Some((pack, ctx)) = m.effective_norm_pack(&set, "en", None).ok().and_then(|id| {
         let pack = set.resolve(&id).ok()?;

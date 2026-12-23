@@ -77,5 +77,7 @@
  "clash.stale": "تغيّر النموذج أثناء الفحص: النتيجة مُهمَلة، أعد الفحص.",
  "clash.motion.label": "لم تُفحص الحركة",
  "clash.motion.not_run": "فحص التعارضات يشمل الوضع المرسوم فقط",
- "clash.motion.unbounded": "صيغته لا تحدّ مسار الحركة"
+ "clash.motion.unbounded": "صيغته لا تحدّ مسار الحركة",
+ "clash.motion.run": "فحص الحركة",
+ "clash.motion.blocked": "الحركة معاقة"
 }

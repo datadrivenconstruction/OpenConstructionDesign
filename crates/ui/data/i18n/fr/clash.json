@@ -77,5 +77,7 @@
  "clash.stale": "Le modèle a changé pendant la vérification : résultat écarté, relancez la vérification.",
  "clash.motion.label": "Mouvement non vérifié",
  "clash.motion.not_run": "la détection de conflits ne couvre que la position dessinée",
- "clash.motion.unbounded": "sa formule ne borne pas la course"
+ "clash.motion.unbounded": "sa formule ne borne pas la course",
+ "clash.motion.run": "Vérifier le mouvement",
+ "clash.motion.blocked": "Mouvement bloqué"
 }

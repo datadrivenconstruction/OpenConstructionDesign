@@ -77,5 +77,7 @@
  "clash.stale": "Mô hình đã thay đổi trong lúc kiểm tra: kết quả bị loại bỏ, hãy chạy kiểm tra lại.",
  "clash.motion.label": "Chưa kiểm tra chuyển động",
  "clash.motion.not_run": "kiểm tra va chạm chỉ xét vị trí đã vẽ",
- "clash.motion.unbounded": "công thức không giới hạn được quãng di chuyển"
+ "clash.motion.unbounded": "công thức không giới hạn được quãng di chuyển",
+ "clash.motion.run": "Kiểm tra chuyển động",
+ "clash.motion.blocked": "Chuyển động bị chặn"
 }

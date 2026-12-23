@@ -35,5 +35,6 @@
  "ai.check.shaft_cuts_nothing": "{0} からのシャフトはスラブ、天井、屋根のどれも切っていません",
  "ai.check.stair_outside_shaft": "階段が {1} から {0} m はみ出しています",
  "ai.check.motion_skipped": "動作は未チェック: {a}。干渉チェックは作図された位置のみが対象です",
- "ai.check.motion_unbounded": "動作は未チェック: {a}。式から移動量の上限が定まりません"
+ "ai.check.motion_unbounded": "動作は未チェック: {a}。式から移動量の上限が定まりません",
+ "ai.check.motion_blocked": "動作が妨げられています: {a} × {b}"
 }

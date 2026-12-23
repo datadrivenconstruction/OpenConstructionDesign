@@ -35,5 +35,6 @@
  "ai.check.shaft_cuts_nothing": "The shaft from {0} cuts no slab, ceiling or roof",
  "ai.check.stair_outside_shaft": "The stair runs {0} m outside {1}",
  "ai.check.motion_skipped": "Motion not checked: {a}; the clash check covers the drawn position only",
- "ai.check.motion_unbounded": "Motion not checked: {a}; its formula gives no bound on the travel"
+ "ai.check.motion_unbounded": "Motion not checked: {a}; its formula gives no bound on the travel",
+ "ai.check.motion_blocked": "Movement blocked: {a} × {b}"
 }

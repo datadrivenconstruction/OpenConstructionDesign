@@ -77,5 +77,7 @@
  "clash.stale": "Mudel muutus kontrolli ajal: tulemus hüljati, käivita kontroll uuesti.",
  "clash.motion.label": "Liikumist pole kontrollitud",
  "clash.motion.not_run": "põrkekontroll hõlmab ainult joonistatud asendit",
- "clash.motion.unbounded": "valem ei piira liikumisteed"
+ "clash.motion.unbounded": "valem ei piira liikumisteed",
+ "clash.motion.run": "Kontrolli liikumist",
+ "clash.motion.blocked": "Liikumine takistatud"
 }

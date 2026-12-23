@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "{0} থেকে শ্যাফটটি কোনো স্ল্যাব, সিলিং বা ছাদ কাটে না",
  "ai.check.stair_outside_shaft": "সিঁড়িটি {1}-এর বাইরে {0} মি চলে",
  "ai.check.motion_skipped": "গতি যাচাই করা হয়নি: {a}; সংঘর্ষ পরীক্ষা কেবল আঁকা অবস্থানটি দেখে",
- "ai.check.motion_unbounded": "গতি যাচাই করা হয়নি: {a}; এর সূত্র চলার পথের সীমা দেয় না"
+ "ai.check.motion_unbounded": "গতি যাচাই করা হয়নি: {a}; এর সূত্র চলার পথের সীমা দেয় না",
+ "ai.check.motion_blocked": "গতি বাধাগ্রস্ত: {a} × {b}"
 }

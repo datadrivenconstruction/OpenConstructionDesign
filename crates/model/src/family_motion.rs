@@ -4,7 +4,7 @@
 //! The geometry and its error are in `ddc_geom::swing`; this gathers the model.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use ddc_geom::component::joint::{JointKind, Rigid, KEY};
 use ddc_geom::component::{Built, Family, Lod, Motion, Resolved};
@@ -13,7 +13,7 @@ use ddc_geom::mep::clash::{Aabb, Bvh};
 use ddc_geom::swing::{self, clear_width, Moving, Other, Path, Tri};
 
 use crate::mep::{ClashHit, ClashParams, ClashSide, ElKey, CLASH_CATS};
-use crate::{Error, Model};
+use crate::{ContentMark, Error, Model};
 
 /// Check key of the entries in the clash list.
 pub const SWING_TEST: &str = "swing";
@@ -90,6 +90,24 @@ pub struct Unchecked {
 /// Message keys of the findings for [`Unchecked`] parts.
 pub const MOTION_SKIPPED: &str = "ai.check.motion_skipped";
 pub const MOTION_UNBOUNDED: &str = "ai.check.motion_unbounded";
+
+pub const MOTION_BLOCKED: &str = "ai.check.motion_blocked";
+
+/// A checked part that meets something on its way.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SwingBlocked {
+    pub comp: i64,
+    /// What it meets, nearest first.
+    pub meets: Vec<ElKey>,
+    /// `Swing 64°/90°`, one for each blocked way.
+    pub note: String,
+}
+
+/// Per part: the state of the model its ways were checked at, and what was in them. Kept for the
+/// open model only: any edit of its content makes every part unchecked again, since the check does
+/// not record which elements were near.
+#[derive(Default)]
+pub(crate) struct Seen(Mutex<HashMap<i64, (ContentMark, Vec<ElKey>, String)>>);
 
 /// Owns everything the check reads, so it can run off the interface thread.
 pub struct SwingInput {
@@ -431,9 +449,54 @@ impl Model {
         family.motion(&resolved).map_err(|e| Error::Invalid(e.to_string()))
     }
 
-    /// The moving parts a clash result says nothing about beyond the drawn position, by id.
-    /// `path_run`: the result is the path check's own, so only the unbounded ones are missing.
-    pub fn swing_unchecked(&self, path_run: bool) -> Result<Vec<Unchecked>, Error> {
+    /// The state a path check is made at: take it before [`Self::swing_input`].
+    pub fn swing_mark(&self) -> Result<ContentMark, Error> {
+        self.content_mark(&["clash_item"])
+    }
+
+    /// Keeps as checked every part `found` reports on all of whose ways were followed; `mark` is
+    /// the state the check read.
+    pub fn swing_checked(&self, mark: ContentMark, found: &[SwingFound]) {
+        let mut parts = HashMap::<i64, (bool, Vec<ElKey>, Vec<String>)>::new();
+        for f in found {
+            let p = parts.entry(f.comp).or_insert((true, vec![], vec![]));
+            p.0 &= !f.unchecked;
+            if f.blocked() {
+                p.2.push(f.note());
+                for h in &f.hits {
+                    if !p.1.contains(&h.0) {
+                        p.1.push(h.0.clone());
+                    }
+                }
+            }
+        }
+        let mut seen = self.swing_seen.0.lock().unwrap_or_else(|e| e.into_inner());
+        for (comp, (whole, meets, notes)) in parts {
+            if whole {
+                seen.insert(comp, (mark, meets, notes.join(", ")));
+            } else {
+                seen.remove(&comp);
+            }
+        }
+    }
+
+    /// The checked parts that are in something's way, by id; none that the model changed since.
+    pub fn swing_blocked(&self) -> Result<Vec<SwingBlocked>, Error> {
+        let now = self.swing_mark()?;
+        let seen = self.swing_seen.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut out: Vec<SwingBlocked> = seen
+            .iter()
+            .filter(|(_, s)| s.0 == now && !s.1.is_empty())
+            .map(|(&comp, s)| SwingBlocked { comp, meets: s.1.clone(), note: s.2.clone() })
+            .collect();
+        out.sort_by_key(|b| b.comp);
+        Ok(out)
+    }
+
+    /// The moving parts a clash result says nothing about beyond the drawn position, by id: all
+    /// that the path check has not followed since the last edit.
+    pub fn swing_unchecked(&self) -> Result<Vec<Unchecked>, Error> {
+        let now = self.swing_mark()?;
         let mut jointed = HashMap::<i64, bool>::new();
         let mut seen = HashMap::<(i64, String), Option<bool>>::new();
         let mut out = vec![];
@@ -467,8 +530,9 @@ impl Model {
                     s
                 }
             };
+            let checked = self.swing_seen.0.lock().unwrap_or_else(|e| e.into_inner()).get(&id).is_some_and(|s| s.0 == now);
             match state {
-                Some(unbounded) if unbounded || !path_run => out.push(Unchecked { comp: id, unbounded }),
+                Some(unbounded) if unbounded || !checked => out.push(Unchecked { comp: id, unbounded }),
                 _ => {}
             }
         }
@@ -504,7 +568,7 @@ impl Model {
                 Some(&h) => h,
                 None => {
                     // a part with no way to check never reports, so it holds nothing back
-                    let h = self.shape_of(id)?.is_some_and(|s| !ways(&s.motion).is_empty());
+                    let h = self.motion_of(id).is_ok_and(|m| !ways(&m).is_empty());
                     jointed.insert(ctype, h);
                     h
                 }

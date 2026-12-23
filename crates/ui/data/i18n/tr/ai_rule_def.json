@@ -34,5 +34,6 @@
  "ai.check.shaft_cuts_nothing": "{0} kotundan başlayan boşluk hiçbir döşeme, tavan veya çatıyı kesmiyor",
  "ai.check.stair_outside_shaft": "Merdiven {1} dışında {0} m uzanıyor",
  "ai.check.motion_skipped": "Hareket denetlenmedi: {a}; çakışma denetimi yalnızca çizilen konumu kapsar",
- "ai.check.motion_unbounded": "Hareket denetlenmedi: {a}; formülü hareket yolunu sınırlamıyor"
+ "ai.check.motion_unbounded": "Hareket denetlenmedi: {a}; formülü hareket yolunu sınırlamıyor",
+ "ai.check.motion_blocked": "Hareket engelleniyor: {a} × {b}"
 }
