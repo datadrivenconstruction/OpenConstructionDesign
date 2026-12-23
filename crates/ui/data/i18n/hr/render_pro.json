@@ -43,5 +43,10 @@
  "render_pro.height": "Visina slike",
  "render_pro.dpi": "Razlučivost",
  "render_pro.reset": "Vrati zadano",
- "render_pro.tip": "Za realističan stil ovog prikaza. Svaka promjena može se poništiti. Zamućenost i žarišna duljina 0 prate nebo i prikaz."
+ "render_pro.tip": "Za realističan stil ovog prikaza. Svaka promjena može se poništiti. Zamućenost i žarišna duljina 0 prate nebo i prikaz.",
+ "render_pro.edges": "Rubovi",
+ "render_pro.edges_tip": "Obrisi i oštri rubovi modela. Automatski prati stil prikaza.",
+ "render_pro.edges.auto": "Automatski",
+ "render_pro.edges.on": "Uključeno",
+ "render_pro.edges.off": "Isključeno"
 }

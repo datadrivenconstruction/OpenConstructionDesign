@@ -43,5 +43,10 @@
  "render_pro.height": "이미지 높이",
  "render_pro.dpi": "해상도",
  "render_pro.reset": "기본값으로 재설정",
- "render_pro.tip": "이 뷰의 사실적인 스타일용입니다. 모든 변경은 실행 취소할 수 있습니다. 안개와 초점 거리가 0이면 하늘과 뷰를 따릅니다."
+ "render_pro.tip": "이 뷰의 사실적인 스타일용입니다. 모든 변경은 실행 취소할 수 있습니다. 안개와 초점 거리가 0이면 하늘과 뷰를 따릅니다.",
+ "render_pro.edges": "모서리",
+ "render_pro.edges_tip": "모델의 윤곽선과 날카로운 모서리. 자동은 뷰 스타일을 따릅니다.",
+ "render_pro.edges.auto": "자동",
+ "render_pro.edges.on": "켜짐",
+ "render_pro.edges.off": "꺼짐"
 }

@@ -43,5 +43,10 @@
  "render_pro.height": "Billedhøjde",
  "render_pro.dpi": "Opløsning",
  "render_pro.reset": "Nulstil til standard",
- "render_pro.tip": "Til den realistiske stil i denne visning. Alle ændringer kan fortrydes. Dis og brændvidde på 0 følger himlen og visningen."
+ "render_pro.tip": "Til den realistiske stil i denne visning. Alle ændringer kan fortrydes. Dis og brændvidde på 0 følger himlen og visningen.",
+ "render_pro.edges": "Kanter",
+ "render_pro.edges_tip": "Konturer og skarpe kanter på modellen. Automatisk følger visningens stil.",
+ "render_pro.edges.auto": "Automatisk",
+ "render_pro.edges.on": "Til",
+ "render_pro.edges.off": "Fra"
 }

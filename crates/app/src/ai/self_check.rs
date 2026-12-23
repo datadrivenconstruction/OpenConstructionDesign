@@ -411,6 +411,7 @@ mod tests {
             assert!(shot.views[1].caption.contains(&level.1), "{:?}", shot.views[1].caption);
             assert!(shot.views.iter().all(|v| v.image.width.max(v.image.height) <= VIEW_PX + 1));
         } else {
+            ddc_render::test_env::gpu_skipped("the pictures of the self-check");
             assert!(shot.views.is_empty() && made == 0);
             let why = shot.skipped.expect("the step says why there is no picture");
             assert!(skip_text(&ddc_ui::Catalog::new(ddc_ui::Lang::En), &why).is_some(), "{why}");

@@ -43,5 +43,10 @@
  "render_pro.height": "Înălțimea imaginii",
  "render_pro.dpi": "Rezoluție",
  "render_pro.reset": "Revino la valorile implicite",
- "render_pro.tip": "Pentru stilul realist al acestei vederi. Orice modificare poate fi anulată. Ceața și distanța focală la 0 urmează cerul și vederea."
+ "render_pro.tip": "Pentru stilul realist al acestei vederi. Orice modificare poate fi anulată. Ceața și distanța focală la 0 urmează cerul și vederea.",
+ "render_pro.edges": "Muchii",
+ "render_pro.edges_tip": "Contururile și muchiile ascuțite ale modelului. Automat urmează stilul vederii.",
+ "render_pro.edges.auto": "Automat",
+ "render_pro.edges.on": "Pornit",
+ "render_pro.edges.off": "Oprit"
 }

@@ -49,7 +49,7 @@ on:
         type: boolean
         default: false
       bless:
-        description: "re-pin the generator golden projects, bench baseline and the AI command schema snapshot (DDC_GOLDEN_UPDATE, DDC_BENCH_UPDATE, DDC_BLESS_SCHEMA); artifact `bless` holds the files"
+        description: "re-pin the generator golden projects, the render reference pictures, bench baseline and the AI command schema snapshot (DDC_GOLDEN_UPDATE, DDC_BENCH_UPDATE, DDC_BLESS_SCHEMA); artifact `bless` holds the files"
         type: boolean
         default: false
 permissions:
@@ -148,6 +148,10 @@ jobs:
       main_sha: ${{ needs.plan.outputs.main_sha }}
       pkgs: ${{ matrix.pkgs }}
       SIDE: ${{ matrix.side }}
+      # software adapter present (Windows: built in, ubuntu: mesa-vulkan-drivers): a picture test that
+      # finds no adapter, or no reference picture, fails instead of passing unseen
+      DDC_REQUIRE_GPU: "1"
+      DDC_GOLDEN_REQUIRE: "1"
     steps:
       # the text lints compare bytes, so check out with LF as on the dev machines
       - run: git config --global core.autocrlf false
@@ -445,6 +449,7 @@ jobs:
             crates/gen/tests/golden_projects.json
             crates/gen/bench/baseline.json
             crates/ai/tests/data/commands.v1.json
+            crates/render/tests/golden/
       - uses: actions/upload-artifact@v4
         if: always()
         with:

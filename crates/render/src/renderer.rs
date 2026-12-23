@@ -17,6 +17,10 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec2, Vec3};
 
 #[cfg(feature = "gpu")]
+#[path = "oit.rs"]
+mod oit;
+
+#[cfg(feature = "gpu")]
 /// Target formats of the pass the renderer draws into.
 #[derive(Clone, Copy, Debug)]
 pub struct Targets {
@@ -71,6 +75,15 @@ pub struct FrameUniforms {
     /// output paints the sky behind the model), y: bloom share, z: accumulation sample,
     /// w: angular radius of the sun in radians. x, y and z are set by `Renderer::prepare`.
     pub post: [f32; 4],
+    /// Sun cascades (`cascades.rs`), near to far; used when `csm_far.w` > 1.5.
+    pub csm: [[[f32; 4]; 4]; crate::cascades::MAX_CASCADES],
+    /// xyz: far eye distance of each cascade, w: cascade count (0 or 1: the single `light_vp`).
+    pub csm_far: [f32; 4],
+    /// View-projection of the frame before (no jitter), for the reflections of a moving frame
+    /// (`POST_LIVE`). Set by `Renderer::prepare`.
+    pub prev_vp: [[f32; 4]; 4],
+    /// x: noise seed of a moving frame's reflections. Set by `Renderer::prepare`.
+    pub live: [f32; 4],
     /// x: crease edges of unselected chunks, y: silhouette in the composite, w: surface detail
     /// of the realistic style. Set by `Renderer::prepare` from `FrameFx`.
     pub fx: [f32; 4],
@@ -109,6 +122,11 @@ pub const POST_SKY: u32 = 2;
 /// Flag in `FrameUniforms::post[0]`: realistic faces and glass mirror the model on screen
 /// (screen-space reflections from the mean of the earlier samples).
 pub const POST_SSR: u32 = 4;
+/// Flag in `FrameUniforms::post[0]`: a moving frame has no earlier samples, so its reflections read the
+/// frame before it, moved onto this one with `FrameUniforms::prev_vp`.
+pub const POST_LIVE: u32 = 8;
+/// Bloom levels of a moving frame; a still frame builds the whole chain.
+const LIVE_BLOOM_LEVELS: usize = 4;
 
 /// `FrameUniforms::look` of a frame: outline width in pixels grows with the frame height (a 4K
 /// frame keeps the line weight of a 1080p one); fold edges only when the level pays for them.
@@ -221,6 +239,10 @@ impl FrameUniforms {
             room: [[0.0; 4]; crate::room::ROWS],
             sun: [crate::sky::SUN_DEFAULT[0], crate::sky::SUN_DEFAULT[1], crate::sky::SUN_DEFAULT[2], 1.0],
             post: [0.0, 0.0, 0.0, crate::accum::SUN_RADIUS],
+            csm: [Mat4::IDENTITY.to_cols_array_2d(); crate::cascades::MAX_CASCADES],
+            csm_far: [0.0; 4],
+            prev_vp: [[0.0; 4]; 4],
+            live: [0.0; 4],
             fx: [1.0, 1.0, 0.0, 1.0],
             sel_n: [0, crate::selset::ROW, 0, 0],
             wind: [0.0; 4],
@@ -536,7 +558,7 @@ impl FrameKey {
 /// Targets of the accumulation path: the running mean of the samples at window size and the
 /// bloom chain below it, with the bind groups of their passes.
 struct HdrFrame {
-    /// The mean in two buffers: sample i reads buffer (i + 1) % 2 and writes buffer i % 2.
+    /// The mean in two buffers: every frame writes the one the last frame (`Frame::last_k`) did not and reads that one.
     accum: [wgpu::TextureView; 2],
     bloom: Vec<wgpu::TextureView>,
     /// Per written buffer: the composite with the other buffer as the mean so far.
@@ -592,12 +614,21 @@ struct Frame {
     color: wgpu::TextureView,
     /// `color` is new and has never been cleared (see `init_resolve_target`).
     fresh: bool,
-    /// Per sample parity: sample i reads the mean in accumulation buffer (i + 1) % 2.
+    /// Per written buffer k: reads the mean in accumulation buffer 1 - k.
     main_bg: [wgpu::BindGroup; 2],
     ssao_bg: wgpu::BindGroup,
     comp_bg: wgpu::BindGroup,
     /// The accumulation path's targets (`key.hdr`).
     hdr: Option<HdrFrame>,
+    /// The accumulation buffer the last frame wrote (0 or 1): the next one writes the other and
+    /// reads this one, a sample of a still frame and a moving frame alike.
+    last_k: u32,
+    /// The last frame is in `last_k` and can be read as the frame before: its camera, and what
+    /// else makes its light differ (content generations, look, exposure).
+    prev_ok: bool,
+    prev_vp: [[f32; 4]; 4],
+    prev_gen: (u64, u32),
+    prev_look: [[f32; 4]; 9],
 }
 
 #[cfg(feature = "gpu")]
@@ -980,6 +1011,12 @@ pub struct Renderer {
     /// Contours and hatch of the section fills of the scene.
     cut: crate::cutlines::CutPass,
     points_drawn: u64,
+    /// Order-independent glass (weighted-blended); the ordered glass pass is its fallback.
+    oit: oit::Oit,
+    /// This view's targets for it.
+    oit_view: oit::OitView,
+    /// Frames whose glass went through `oit` (tests).
+    pub(crate) oit_frames: u64,
     real_module: Option<(Looks, wgpu::ShaderModule)>,
     /// Extras to compile in whatever the level, for measurements.
     pub(crate) looks: Option<Looks>,
@@ -1046,6 +1083,10 @@ pub struct Renderer {
     /// Bumped when the selection texture is re-created; `bg_epoch` is that of `bind_group`.
     sel_epoch: u64,
     bg_epoch: u64,
+    /// Cascades in the current view's shadow atlas.
+    shadow_n: u32,
+    /// Shadow-pass groups per view and cascade, with the selection epoch they were made for.
+    csm_groups: std::collections::HashMap<u32, (u64, Vec<(wgpu::Buffer, wgpu::BindGroup)>)>,
 }
 
 #[cfg(feature = "gpu")]
@@ -1062,10 +1103,12 @@ struct ViewState {
     fx: Option<FrameFx>,
     /// The frame's bind groups hold this view's own shadow map.
     shadow_map: Option<(u32, wgpu::TextureView)>,
+    shadow_n: u32,
     shadow_key: Option<ShadowKey>,
     shadow_base: Option<ShadowKey>,
     accum: crate::accum::Accum,
     accum_max: u32,
+    oit_view: oit::OitView,
 }
 
 #[cfg(feature = "gpu")]
@@ -1087,6 +1130,8 @@ fn uniform_buffer(device: &wgpu::Device) -> wgpu::Buffer {
 #[derive(Clone, Copy, PartialEq)]
 struct ShadowKey {
     light_vp: [[f32; 4]; 4],
+    csm: [[[f32; 4]; 4]; crate::cascades::MAX_CASCADES],
+    csm_far: [f32; 4],
     clip: [[f32; 4]; 4],
     cats: [[f32; 4]; 4],
     style: [f32; 4],
@@ -1194,12 +1239,18 @@ impl Renderer {
         let ssao_bgl = bgl("ddc-ssao", &[entry(0, depth_load)]);
         let comp_bgl = bgl(
             "ddc-comp",
-            &[entry(0, depth_load), entry(1, color_tex), entry(2, filt)],
+            &[entry(0, depth_load), entry(1, color_tex), entry(2, filt), entry(4, tex(wgpu::TextureSampleType::Uint))],
         );
         let bloom_bgl = bgl("ddc-bloom", &[entry(1, color_tex), entry(2, filt)]);
         let resolve_bgl = bgl(
             "ddc-resolve",
-            &[entry(0, depth_load), entry(1, color_tex), entry(2, filt), entry(3, depth_load)],
+            &[
+                entry(0, depth_load),
+                entry(1, color_tex),
+                entry(2, filt),
+                entry(3, depth_load),
+                entry(4, tex(wgpu::TextureSampleType::Uint)),
+            ],
         );
         let bloom0_bgl = bgl("ddc-bloom0", &[entry(1, depth_load), entry(2, filt)]);
         let present_bgl = bgl("ddc-present", &[entry(1, depth_load), entry(2, filt), entry(3, color_tex)]);
@@ -1356,6 +1407,11 @@ impl Renderer {
             None
         };
         let mut limits = Limits::default();
+        // WebGL2: an atlas of two 1024 cascades stays within its texture and memory limits
+        if cfg!(target_arch = "wasm32") || is_gl(device) {
+            limits.max_cascades = 2;
+            limits.max_shadow = limits.max_shadow.min(1024);
+        }
         if !shadow_ok {
             limits.max_shadow = 0;
         }
@@ -1387,6 +1443,9 @@ impl Renderer {
                 cut
             },
             points_drawn: 0,
+            oit: Default::default(),
+            oit_view: Default::default(),
+            oit_frames: 0,
             real_module: None,
             looks: None,
             limits,
@@ -1429,6 +1488,8 @@ impl Renderer {
             reveal_rev: 0,
             sel_epoch: 0,
             bg_epoch: 0,
+            shadow_n: 1,
+            csm_groups: Default::default(),
         }
     }
 
@@ -1461,10 +1522,12 @@ impl Renderer {
                     motion: Default::default(),
                     fx: self.fx,
                     shadow_map: None,
+                    shadow_n: 1,
                     shadow_key: None,
                     shadow_base: None,
                     accum: Default::default(),
                     accum_max: 1,
+                    oit_view: Default::default(),
                 }
             }
         };
@@ -1481,10 +1544,12 @@ impl Renderer {
             motion,
             fx: std::mem::replace(&mut self.fx, next.fx),
             shadow_map: std::mem::replace(&mut self.shadow_map, next.shadow_map),
+            shadow_n: std::mem::replace(&mut self.shadow_n, next.shadow_n),
             shadow_key: std::mem::replace(&mut self.shadow_key, next.shadow_key),
             shadow_base: std::mem::replace(&mut self.shadow_base, next.shadow_base),
             accum: std::mem::replace(&mut self.accum, next.accum),
             accum_max: std::mem::replace(&mut self.accum_max, next.accum_max),
+            oit_view: std::mem::replace(&mut self.oit_view, next.oit_view),
         };
         self.parked.insert(self.view, old);
         self.frame = next.frame;
@@ -1577,6 +1642,17 @@ impl Renderer {
     #[cfg(test)]
     pub(crate) fn swap_shader(&mut self, m: wgpu::ShaderModule) -> wgpu::ShaderModule {
         std::mem::replace(&mut self.shader, m)
+    }
+
+    /// Glass target sets made so far, and whether the current view holds one.
+    #[cfg(test)]
+    pub(crate) fn oit_targets_made(&self) -> u64 {
+        self.oit.made
+    }
+
+    #[cfg(test)]
+    pub(crate) fn oit_held(&self) -> bool {
+        self.oit_view.allocated()
     }
 
     /// 3D views with targets of their own (the current one and the parked ones).
@@ -1715,6 +1791,69 @@ impl Renderer {
 
     pub fn vertex_count(&self) -> u32 {
         self.chunks.vertex_count()
+    }
+
+    /// Cascade cameras of the frame (`cascades.rs`) when the atlas holds more than one; the
+    /// single map (`light_matrix`) stays the fallback and the far cascade's reach.
+    fn set_cascades(&self, u: &mut FrameUniforms, l: Vec3, inv_vp: &Mat4, ground: f32) {
+        u.csm_far = [0.0, 0.0, 0.0, 1.0];
+        let n = if self.shadow_map.as_ref().is_some_and(|m| m.0 > 1) { self.shadow_n as usize } else { 1 };
+        let (Some(b), true) = (self.bounds, n > 1) else {
+            return;
+        };
+        let eye = Vec3::from_slice(&u.eye[..3]);
+        let diag = (b.max - b.min).length().max(1.0);
+        // the far end: the farthest model corner from the eye, never past the scene
+        let mut far = 1.0f32;
+        let (mut lo, mut hi) = (b.min, b.max);
+        for i in 0..8 {
+            let p = Vec3::new(
+                if i & 1 == 0 { b.min.x } else { b.max.x },
+                if i & 2 == 0 { b.min.y } else { b.max.y },
+                if i & 4 == 0 { b.min.z } else { b.max.z },
+            );
+            far = far.max(p.distance(eye));
+            // where the corner's shadow falls on the ground
+            if l.z < -1e-3 {
+                let g = p + l * ((p.z - ground) / -l.z).max(0.0);
+                (lo, hi) = (lo.min(g), hi.max(g));
+            }
+        }
+        // near slices get their own boxes; the last cascade is the single map over everything
+        // visible (`light_matrix`), so no visible receiver ever falls outside every box
+        let px = self.shadow_map.as_ref().map_or(1, |m| m.0);
+        let slices = crate::cascades::near_slices(inv_vp, eye, (b.min, b.max), (lo, hi), far, n);
+        // metres across a light box, the wider side
+        let width = |m: Mat4| 2.0 / m.row(0).truncate().length().min(m.row(1).truncate().length()).max(1e-9);
+        let single = width(Mat4::from_cols_array_2d(&u.light_vp));
+        for (i, (d1, corners)) in slices.into_iter().enumerate() {
+            // an empty slice, or one no finer than the single map (a small model seen from afar),
+            // keeps its place with a zero matrix: the shader finds no point in it, the shadow
+            // pass leaves it out
+            let fitted = corners.map(|c| crate::cascades::fit_slice(&c, l, px, diag * 2.0));
+            u.csm[i] = fitted.filter(|m| width(*m) < single).unwrap_or(Mat4::ZERO).to_cols_array_2d();
+            u.csm_far[i] = d1;
+        }
+        u.csm[n - 1] = u.light_vp;
+        u.csm_far[n - 1] = far;
+        u.csm_far[3] = n as f32;
+    }
+
+    /// One frame group per cascade, each over its own uniforms (the shadow pass reads `light_vp`).
+    /// Per view: views prepared into one submission must not share the buffers they write.
+    fn ensure_cascade_groups(&mut self, device: &wgpu::Device, n: usize) {
+        let epoch = self.sel_epoch;
+        if self.csm_groups.get(&self.view).is_some_and(|(e, g)| *e == epoch && g.len() >= n) {
+            return;
+        }
+        let groups = (0..n)
+            .map(|_| {
+                let buf = uniform_buffer(device);
+                let group = frame_group(device, &self.frame_bgl, &buf, &self.sel.view, &self.anim.view, &self.leaves);
+                (buf, group)
+            })
+            .collect();
+        self.csm_groups.insert(self.view, (epoch, groups));
     }
 
     /// Sun camera: orthographic projection over the scene bounds and their projection onto the ground along the light.
@@ -1891,16 +2030,19 @@ impl Renderer {
     }
 
     /// The shadow map; a failed allocation keeps the old one and narrows the limits.
-    fn ensure_shadow(&mut self, device: &wgpu::Device, px: u32) {
+    fn ensure_shadow(&mut self, device: &wgpu::Device, px: u32, cascades: u32) {
         let px = px.max(1);
-        if self.shadow_map.as_ref().is_some_and(|m| m.0 == px) {
+        // the atlas holds the cascades side by side: never wider than the device allows
+        let wide = device.limits().max_texture_dimension_2d;
+        let n = if px > 1 { cascades.clamp(1, (wide / px).max(1)) } else { 1 };
+        if self.shadow_map.as_ref().is_some_and(|m| m.0 == px) && self.shadow_n == n {
             return;
         }
         let (view, ok) = scoped(device, wgpu::ErrorFilter::OutOfMemory, || {
             target(
                 device,
                 "ddc-shadow",
-                (px, px),
+                (px * n, px),
                 DEPTH,
                 1,
                 wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
@@ -1908,8 +2050,12 @@ impl Renderer {
         });
         if ok {
             self.shadow_map = Some((px, view));
+            self.shadow_n = n;
             self.shadow_key = None;
             self.shadow_base = None;
+        } else if n > 1 {
+            // an atlas that does not fit gives up its cascades first, the single map stays
+            self.limits.max_cascades = 1;
         } else {
             self.out_of_memory(px);
         }
@@ -1963,7 +2109,7 @@ impl Renderer {
             }
             let ssao_bg = bg(&l.ssao, &[view(0, &depth1)]);
             let up = if key.filtered { &l.lin } else { &l.near };
-            let comp_bg = bg(&l.comp, &[view(0, &depth1), view(1, &color), smp(2, up)]);
+            let comp_bg = bg(&l.comp, &[view(0, &depth1), view(1, &color), smp(2, up), view(4, &seen)]);
             let hdr = key.hdr.then(|| {
                 let accum = [0, 1].map(|_| target(device, "ddc-accum", key.out, ACCUM, 1, sampled));
                 let bloom: Vec<wgpu::TextureView> = bloom_sizes(key.out)
@@ -1971,7 +2117,7 @@ impl Renderer {
                     .map(|s| target(device, "ddc-bloom", s, HDR, 1, sampled))
                     .collect();
                 let resolve_bg = [0, 1].map(|k| {
-                    bg(&l.resolve, &[view(0, &depth1), view(1, &color), smp(2, up), view(3, &accum[1 - k])])
+                    bg(&l.resolve, &[view(0, &depth1), view(1, &color), smp(2, up), view(3, &accum[1 - k]), view(4, &seen)])
                 });
                 let down0_bg = [0, 1].map(|k| bg(&l.bloom0, &[view(1, &accum[k]), smp(2, &l.lin)]));
                 let src = |v: &wgpu::TextureView| bg(&l.bloom, &[view(1, v), smp(2, &l.lin)]);
@@ -2011,6 +2157,11 @@ impl Renderer {
                 ssao_bg,
                 comp_bg,
                 hdr,
+                last_k: 0,
+                prev_ok: false,
+                prev_vp: [[0.0; 4]; 4],
+                prev_gen: (0, 0),
+                prev_look: [[0.0; 4]; 9],
             }
         });
         if !ok {
@@ -2080,7 +2231,7 @@ impl Renderer {
                     return;
                 }
             }
-            self.ensure_shadow(device, fx.shadow_px);
+            self.ensure_shadow(device, fx.shadow_px, fx.cascades);
             let want = FrameKey {
                 size: fx.scaled(full),
                 samples: fx.samples,
@@ -2157,6 +2308,7 @@ impl Renderer {
         u.light_vp = self
             .light_matrix(l, ground, &inv_vp, Vec3::from_slice(&u.eye[..3]))
             .to_cols_array_2d();
+        self.set_cascades(&mut u, l, &inv_vp, ground);
         u.view = [size.0 as f32, size.1 as f32, key.ao_div as f32, ground];
         let effects = u.params[1] > 0.5;
         u.params[2] = if effects { fx.ao.code() } else { 0.0 };
@@ -2190,7 +2342,8 @@ impl Renderer {
         u.wind[3] = u.low_sun();
         u.fx = [
             f32::from(u8::from(fx.edges)),
-            f32::from(u8::from(fx.contour)),
+            // 1: depth cue, 2: also the element and plane cues of the pre-pass
+            if fx.contour { 1.0 + f32::from(u8::from(fx.id_edges)) } else { 0.0 },
             f32::from(u8::from(tex_on)),
             f32::from(u8::from(fx.materials)),
         ];
@@ -2249,6 +2402,8 @@ impl Renderer {
         self.sort_glass(queue, eye);
         let shadow_base = ShadowKey {
             light_vp: u.light_vp,
+            csm: u.csm,
+            csm_far: u.csm_far,
             clip: u.cut_key(),
             cats: u.cats,
             style: u.style,
@@ -2268,9 +2423,22 @@ impl Renderer {
         self.points.sync(device, queue, self.points_next.as_ref());
         self.points.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
         self.cut.ensure(device, &self.main_layout, key.samples, key.format(), DEPTH);
+        // order-independent glass, except where the realistic HDR glass (its glint above white) applies:
+        // decided before anything is allocated for it
+        let hdr_glass = real && u.style[0] <= 3.5 && self.sets[set].real_glass.is_some();
+        let oit = fx.oit
+            && self.chunks.has_glass()
+            && !hdr_glass
+            && self.oit.ensure(&mut self.oit_view, device, &self.main_layout, key.samples, key.format(), key.size);
+        if hdr_glass || !fx.oit {
+            self.oit_view = Default::default();
+        }
+        // a resting frame is drawn again when its glass changes over (the browser has linked the pipelines)
+        let oit_new = self.oit_view.on != oit;
+        self.oit_view.on = oit;
         let points_new = self.points.rev() != self.points_drawn;
         self.points_drawn = self.points.rev();
-        let same = self.rest_key.as_ref() == Some(&rest) && !points_new;
+        let same = self.rest_key.as_ref() == Some(&rest) && !points_new && !oit_new;
         self.rest_key = Some(rest);
         // a full idle frame is already on screen: the same passes over the whole model would give the same pixels
         // every view keeps its own frame, so a resting pane is never drawn again; on the
@@ -2287,6 +2455,8 @@ impl Renderer {
             crate::perf::publish(stats);
             return;
         };
+        // what lights the frame, before the samples move the sun and the lens
+        let look_now = [u.style, u.clip_min, u.clip_max, u.cut_plane, u.cut_turn, u.light_dir, u.sun, u.tone, u.grade[0]];
         if sample > 0 {
             let (jx, jy) = crate::accum::pixel_jitter(sample);
             u = u.with_jitter(jx, jy, size).lens_sample(sample);
@@ -2296,6 +2466,37 @@ impl Renderer {
             let lj = -crate::accum::sun_jitter(-l, u.post[3], sample);
             u.light_dir = [lj.x, lj.y, lj.z, u.light_dir[3]];
         }
+        // the buffers alternate from frame to frame (a moving frame has no sample parity): this frame
+        // writes the one the last frame did not
+        // chunks still arriving do not count: the mirrors would go out with every upload of a loading model
+        let gens = (self.chunks.generation(), self.sel.generation());
+        let (wk, live_ssr) = match self.frame.as_ref() {
+            Some(f) => (
+                1 - f.last_k as usize,
+                sample == 0
+                    && key.hdr
+                    && real
+                    && fx.reflections
+                    && fx.live_ssr
+                    && f.prev_ok
+                    && f.prev_gen == gens
+                    && f.prev_look == look_now,
+            ),
+            None => (0, false),
+        };
+        let mut bloom_levels = levels;
+        if sample == 0 {
+            if live_ssr {
+                if let Some(f) = self.frame.as_ref() {
+                    u.prev_vp = f.prev_vp;
+                }
+                u.post[0] = (u.post[0] as u32 | POST_LIVE) as f32;
+                u.live[0] = 1.0 + (self.redraws % 61) as f32;
+            }
+            // a moving frame glows from the first levels only: the wide ones cost most and show least
+            bloom_levels = levels.min(LIVE_BLOOM_LEVELS);
+            u.tone[2] = 1.0 / bloom_levels as f32;
+        }
         let shadow_now = ShadowKey { light_vp: u.light_vp, ..shadow_base };
         let shadow_due = self.shadow
             && self.shadow_key != Some(shadow_now)
@@ -2303,8 +2504,14 @@ impl Renderer {
         if shadow_due {
             self.shadow_key = Some(shadow_now);
             self.shadow_base = Some(shadow_base);
+        } else if let Some(k) = self.shadow_key.filter(|k| k.csm_far[3] > 1.5) {
+            // a map not redrawn this frame is read with the cameras it was drawn with
+            (u.csm, u.csm_far) = (k.csm, k.csm_far);
         }
         queue.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&u));
+        if shadow_due && u.csm_far[3] > 1.5 {
+            self.ensure_cascade_groups(device, u.csm_far[3] as usize);
+        }
         self.last_cam = Some((Mat4::from_cols_array_2d(&u.view_proj), eye));
         self.redraws += 1;
         self.shadow_draws += u64::from(shadow_due && self.shadow_map.is_some());
@@ -2326,12 +2533,33 @@ impl Renderer {
         let pipes = &self.sets[set];
         // the pre-pass and the main pass
         let mut work = Work { passes: 2, ..Work::default() };
-        if let (true, Some((_, shadow_view))) = (shadow_due, self.shadow_map.as_ref()) {
-            let mut pass = depth_pass(enc, shadow_view, None);
-            pass.set_pipeline(&self.shadow_pipeline);
-            pass.set_bind_group(0, &self.bind_group, &[]);
+        if let (true, Some((px, shadow_view))) = (shadow_due, self.shadow_map.as_ref()) {
             work.passes += 1;
-            work.shadow = self.chunks.draw_opaque(&mut pass, true);
+            let n = u.csm_far[3] as u32;
+            if n > 1 {
+                // one viewport of the atlas per cascade, each with its own light camera
+                let groups = &self.csm_groups[&self.view].1;
+                for (i, (buf, _)) in groups.iter().enumerate().take(n as usize) {
+                    let mut ui = u;
+                    ui.light_vp = u.csm[i];
+                    queue.write_buffer(buf, 0, bytemuck::bytes_of(&ui));
+                }
+                let mut pass = depth_pass(enc, shadow_view, None);
+                pass.set_pipeline(&self.shadow_pipeline);
+                for (i, (_, group)) in groups.iter().enumerate().take(n as usize) {
+                    if u.csm[i] == [[0.0; 4]; 4] {
+                        continue;
+                    }
+                    pass.set_viewport((i as u32 * px) as f32, 0.0, *px as f32, *px as f32, 0.0, 1.0);
+                    pass.set_bind_group(0, group, &[]);
+                    work.shadow += self.chunks.draw_opaque(&mut pass, true);
+                }
+            } else {
+                let mut pass = depth_pass(enc, shadow_view, None);
+                pass.set_pipeline(&self.shadow_pipeline);
+                pass.set_bind_group(0, &self.bind_group, &[]);
+                work.shadow += self.chunks.draw_opaque(&mut pass, true);
+            }
         }
         {
             let mut pass = depth_pass(enc, &f.depth1, Some(&f.seen));
@@ -2381,7 +2609,8 @@ impl Renderer {
                 view: &f.msaa_depth,
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(0.0),
-                    store: wgpu::StoreOp::Discard,
+                    // the glass passes test against it
+                    store: if oit { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
                 }),
                 stencil_ops: None,
             }),
@@ -2389,7 +2618,7 @@ impl Renderer {
             occlusion_query_set: None,
         });
         pass.set_bind_group(0, &self.bind_group, &[]);
-        pass.set_bind_group(1, &f.main_bg[(sample % 2) as usize], &[]);
+        pass.set_bind_group(1, &f.main_bg[wk], &[]);
         let xray = u.style[0] > 3.5;
         let faces = if xray { &pipes.xray } else { pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh) };
         if let Some(ghost) = pipes.ghost.as_ref().filter(|_| ghosts) {
@@ -2411,7 +2640,7 @@ impl Renderer {
             pass.set_pipeline(&pipes.ground);
             pass.draw(0..6, 0..1);
         }
-        if self.chunks.has_glass() {
+        if self.chunks.has_glass() && !oit {
             // the realistic HDR glass keeps its sun glint above white (group 2 is bound with `real`)
             let glass = pipes.real_glass.as_ref().filter(|_| real && !xray).unwrap_or(&pipes.glass);
             pass.set_pipeline(glass);
@@ -2419,8 +2648,25 @@ impl Renderer {
         }
         self.cut.draw(&mut pass, key.samples, key.format());
         drop(pass);
+        if oit {
+            self.oit_frames += 1;
+            let groups = [&self.bind_group, &f.main_bg[wk]];
+            let glass = std::cell::Cell::new(0);
+            self.oit.draw(&self.oit_view, enc, (&f.msaa_depth, &f.color), (key.samples, key.format()), groups, |p| {
+                glass.set(glass.get() + self.chunks.draw_glass(p));
+            });
+            work.passes += 2;
+            work.glass = glass.get();
+        }
         if let (Some(h), Some(p)) = (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {
-            self.accumulate(enc, h, p, sample, u.post[1] > 0.0);
+            self.accumulate(enc, h, p, wk, u.post[1] > 0.0, bloom_levels);
+        }
+        if let Some(f) = self.frame.as_mut() {
+            f.last_k = wk as u32;
+            f.prev_vp = vp.to_cols_array_2d();
+            f.prev_gen = gens;
+            f.prev_look = look_now;
+            f.prev_ok = f.hdr.is_some();
         }
         if self.accum.converging(self.accum_max) {
             // the window draws again although nothing moved, until the frame has converged
@@ -2435,8 +2681,7 @@ impl Renderer {
     /// The accumulation path after the main pass: the composite of this sample mixed into the
     /// mean so far (weight 1 / (sample + 1), in the shader; sample 0 replaces it), then the bloom
     /// chain of the mean.
-    fn accumulate(&self, enc: &mut wgpu::CommandEncoder, h: &HdrFrame, p: &HdrPipes, sample: u32, bloom: bool) {
-        let k = (sample % 2) as usize;
+    fn accumulate(&self, enc: &mut wgpu::CommandEncoder, h: &HdrFrame, p: &HdrPipes, k: usize, bloom: bool, levels: usize) {
         let clear = wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT);
         {
             let mut pass = color_pass(enc, "ddc-accum", &h.accum[k], clear);
@@ -2448,7 +2693,7 @@ impl Renderer {
         if !bloom {
             return;
         }
-        for (level, view) in h.bloom.iter().enumerate() {
+        for (level, view) in h.bloom.iter().take(levels.max(1)).enumerate() {
             let mut pass = color_pass(enc, "ddc-bloom-down", view, clear);
             pass.set_bind_group(0, &self.bind_group, &[]);
             if level == 0 {
@@ -2460,7 +2705,7 @@ impl Renderer {
             }
             pass.draw(0..3, 0..1);
         }
-        for k in (0..h.up_bg.len()).rev() {
+        for k in (0..h.up_bg.len().min(levels.saturating_sub(1))).rev() {
             let mut pass = color_pass(enc, "ddc-bloom-up", &h.bloom[k], wgpu::LoadOp::Load);
             pass.set_bind_group(0, &self.bind_group, &[]);
             pass.set_pipeline(&p.up);
@@ -2486,11 +2731,11 @@ impl Renderer {
     }
 
     /// The frame output of `f`: the accumulation path's (bloom, tone curve, sky) or the composite.
-    fn output(&self, pass: &mut wgpu::RenderPass<'_>, f: &Frame, group0: &wgpu::BindGroup, acc: crate::accum::Accum) {
+    fn output(&self, pass: &mut wgpu::RenderPass<'_>, f: &Frame, group0: &wgpu::BindGroup, _acc: crate::accum::Accum) {
         match (f.hdr.as_ref(), self.hdr_pipes.as_ref()) {
             (Some(h), Some(p)) => {
                 // the buffer the last sample wrote
-                let k = (acc.samples().max(1) - 1) % 2;
+                let k = f.last_k;
                 pass.set_pipeline(&p.present);
                 pass.set_bind_group(0, group0, &[]);
                 pass.set_bind_group(1, &h.present_bg[k as usize], &[]);

@@ -13,6 +13,7 @@ pub mod gfx_probe;
 pub mod graphics;
 #[cfg(feature = "gpu")]
 mod chunk_build;
+pub mod feature_edges;
 pub mod chunks;
 pub mod clip;
 #[cfg(feature = "gpu")]
@@ -30,6 +31,7 @@ pub mod reveal_export;
 pub mod grade;
 pub mod grain;
 pub mod room;
+pub mod stream;
 pub mod scene;
 pub mod selset;
 mod shade;
@@ -38,6 +40,8 @@ pub mod sky;
 mod soft_device;
 #[cfg(feature = "gpu")]
 pub mod synth;
+#[doc(hidden)]
+pub mod test_env;
 pub mod texture;
 #[cfg(feature = "gpu")]
 mod texture_gpu;
@@ -64,6 +68,7 @@ pub use wgpu;
 
 // 3D views: navigation, styles, section fill
 pub mod caps;
+pub mod cascades;
 pub mod cutlines;
 pub mod nav;
 pub mod style;

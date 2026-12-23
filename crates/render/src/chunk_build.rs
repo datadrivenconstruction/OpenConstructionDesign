@@ -40,13 +40,17 @@ pub(crate) fn crease_cached(m: &SceneMesh, out: &mut Vec<Vertex>) {
         crease_vertices(m, out);
         return;
     }
-    let key = crate::chunks::mesh_fp(m);
+    if crate::scene::is_foliage(m.tag) {
+        return;
+    }
+    // geometry only: the same shape under another element shares the entry, the element is set on the way out
+    let key = crate::feature_edges::shape_key(m);
     let hit = CREASES
         .lock()
         .ok()
         .and_then(|c| c.as_ref().and_then(|c| c.map.get(&key).cloned()));
     if let Some(v) = hit {
-        out.extend_from_slice(&v);
+        out.extend(v.iter().map(|x| Vertex { element: m.element, ..*x }));
         return;
     }
     let mut v = Vec::new();
@@ -353,6 +357,22 @@ mod tests {
         let mut v = vec![];
         crease_cached(&cap, &mut v);
         assert!(v.is_empty());
+    }
+
+    /// A second element of a cached shape gets the shape's edges as its own, not as the first one's.
+    #[test]
+    fn a_shared_shape_keeps_each_elements_edges() {
+        let a = relief(8, 9_001);
+        let b = SceneMesh { element: a.element + 1, tag: a.tag, positions: a.positions.clone(), triangles: a.triangles.clone() };
+        assert!(a.triangles.len() >= CREASE_CACHE_MIN_TRIS);
+        let (mut va, mut vb) = (vec![], vec![]);
+        crease_cached(&a, &mut va);
+        let stored = || CREASES.lock().unwrap().as_ref().and_then(|c| c.map.get(&crate::feature_edges::shape_key(&b)).cloned());
+        assert!(stored().is_some(), "the second element finds the first one's list");
+        crease_cached(&b, &mut vb);
+        assert!(!va.is_empty() && va.len() == vb.len());
+        assert!(va.iter().all(|v| v.element == a.element) && vb.iter().all(|v| v.element == b.element));
+        assert!(va.iter().zip(&vb).all(|(x, y)| x.pos == y.pos));
     }
 
     /// Terrain of n×n quads: many creases, the fingerprint depends on `seed`.

@@ -249,14 +249,28 @@ fn foliage(base0: vec3<f32>, n: vec3<f32>, v: vec3<f32>, l: vec3<f32>, world: ve
 
 // Screen-space reflections are on: flag 4 of `post.x`, and an earlier sample of this view exists.
 fn ssr_on() -> bool {
-    return hdr_out() && u.post.z > 0.5 && (u32(u.post.x + 0.5) & 4u) != 0u;
+    return hdr_out() && (u32(u.post.x + 0.5) & 4u) != 0u && (u.post.z > 0.5 || ssr_live());
+}
+
+// A moving frame (no earlier samples) mirrors the frame before it, moved onto this view by `prev_vp`.
+fn ssr_live() -> bool {
+    return (u32(u.post.x + 0.5) & 8u) != 0u;
+}
+
+// Noise of the turned rays: the sample number of a still frame, a counter of a moving one.
+fn ssr_seed() -> f32 {
+    return select(u.post.z, u.live.x, ssr_live());
+}
+
+fn edge_fade(uv: vec2<f32>) -> f32 {
+    return smoothstep(0.0, 0.08, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
 }
 
 // Mirror ray turned within a cone that widens with roughness, a new turn per sample: the
 // samples average into a blurred (glossy) reflection.
 fn glossy(r: vec3<f32>, n: vec3<f32>, rough: f32, px: vec2<f32>) -> vec3<f32> {
-    let a = hash21(px + vec2<f32>(u.post.z * 17.0, 3.0));
-    let b = hash21(px.yx + vec2<f32>(5.0, u.post.z * 29.0));
+    let a = hash21(px + vec2<f32>(ssr_seed() * 17.0, 3.0));
+    let b = hash21(px.yx + vec2<f32>(5.0, ssr_seed() * 29.0));
     let z = 2.0 * a - 1.0;
     let ph = 6.2831853 * b;
     let q = sqrt(max(1.0 - z * z, 0.0));
@@ -272,11 +286,13 @@ fn glossy(r: vec3<f32>, n: vec3<f32>, rough: f32, px: vec2<f32>) -> vec3<f32> {
 fn ssr(p: vec3<f32>, n: vec3<f32>, r: vec3<f32>, px: vec2<f32>) -> vec4<f32> {
     let dist = eye_len(p);
     let reach = max(dist, 4.0) * 1.5;
-    let j = hash21(px * 0.731 + vec2<f32>(u.post.z * 7.0, 11.0));
+    let j = hash21(px * 0.731 + vec2<f32>(ssr_seed() * 7.0, 11.0));
     let last = vec2<i32>(u.view.xy) - vec2<i32>(1);
     var prev_t = 0.0;
-    for (var k = 0; k < 24; k = k + 1) {
-        let f = (f32(k) + j) / 24.0;
+    // a moving frame marches half as far: a mirror there is a glance, not a picture
+    let steps = select(24, 12, ssr_live());
+    for (var k = 0; k < steps; k = k + 1) {
+        let f = (f32(k) + j) / f32(steps);
         let t = reach * f * f + dist * 0.004 + 0.02;
         let q = p + r * t;
         let c = u.view_proj * vec4<f32>(q, 1.0);
@@ -297,13 +313,21 @@ fn ssr(p: vec3<f32>, n: vec3<f32>, r: vec3<f32>, px: vec2<f32>) -> vec4<f32> {
             let behind = eye_len(q) - eye_len(hp);
             if (behind < max((t - prev_t) * 2.0, 0.05 + dist * 0.01)) {
                 let dims = vec2<f32>(textureDimensions(prev_tex));
-                let tp = clamp(vec2<i32>(sp / u.view.xy * dims), vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
+                // where the hit was in the frame before
+                var puv = sp / u.view.xy;
+                if (ssr_live()) {
+                    let pc = u.prev_vp * vec4<f32>(hp, 1.0);
+                    if (pc.w <= 1e-5) { return vec4<f32>(0.0); }
+                    puv = vec2<f32>(pc.x / pc.w * 0.5 + 0.5, 0.5 - pc.y / pc.w * 0.5);
+                    if (puv.x < 0.0 || puv.x >= 1.0 || puv.y < 0.0 || puv.y >= 1.0) { return vec4<f32>(0.0); }
+                }
+                let tp = clamp(vec2<i32>(puv * dims), vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1));
                 let m = textureLoad(prev_tex, tp, 0);
                 let o = world_at(sp, 1.0);
                 let back = sky_env(o, normalize(world_at(sp, 0.5) - o), false);
                 let rad = m.rgb / max(u.tone.x, 1e-4) + back * (1.0 - clamp(m.a, 0.0, 1.0));
-                let uv = sp / u.view.xy;
-                let edge = smoothstep(0.0, 0.08, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+                // the frame before may show something else at the spot (it moved): the picture counts less
+                let edge = edge_fade(sp / u.view.xy) * select(1.0, edge_fade(puv) * 0.85, ssr_live());
                 return vec4<f32>(rad, edge);
             }
             // passed behind something thick: what it would mirror is hidden from the frame

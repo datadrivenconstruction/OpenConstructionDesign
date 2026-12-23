@@ -43,5 +43,10 @@
  "render_pro.height": "Altura da imagem",
  "render_pro.dpi": "Resolução",
  "render_pro.reset": "Restaurar padrões",
- "render_pro.tip": "Para o estilo realista desta vista. Toda alteração pode ser desfeita. Névoa e distância focal em 0 seguem o céu e a vista."
+ "render_pro.tip": "Para o estilo realista desta vista. Toda alteração pode ser desfeita. Névoa e distância focal em 0 seguem o céu e a vista.",
+ "render_pro.edges": "Arestas",
+ "render_pro.edges_tip": "Contornos e arestas vivas do modelo. Automático segue o estilo da vista.",
+ "render_pro.edges.auto": "Automático",
+ "render_pro.edges.on": "Ligado",
+ "render_pro.edges.off": "Desligado"
 }
