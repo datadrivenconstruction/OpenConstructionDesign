@@ -268,8 +268,7 @@ impl Editor {
                 if next {
                     let mut n = s.clone();
                     match d.grip {
-                        // a stepped line that would turn back keeps its last good shape
-                        Grip::A => n = s.with_start((p.x, p.y)).unwrap_or_else(|| d.now.clone()),
+                        Grip::A => n.a = (p.x, p.y),
                         Grip::B => n.b = (p.x, p.y),
                         Grip::Depth => {
                             let nn = look(s);

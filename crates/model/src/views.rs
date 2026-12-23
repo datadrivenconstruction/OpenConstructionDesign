@@ -336,30 +336,13 @@ pub(crate) fn load_walls(
 const STOREY: f64 = 1.5;
 
 /// Lower levels with a wall that reaches above the world height `z`, with their elevations.
-/// A wall with a top profile reaches as high as the highest point of the profile.
 fn levels_below_through(db: &rusqlite::Connection, elev: f64, z: f64) -> Result<Vec<(i64, f64)>, Error> {
     let mut st = db.prepare_cached(
-        "SELECT l.id, l.elevation, l.elevation + w.base_offset, w.height, w.top_profile FROM level l \
-         JOIN wall w ON w.level=l.id WHERE l.elevation <= ?1 AND (l.elevation + w.base_offset + w.height > ?2 \
-         OR w.top_profile IS NOT NULL) ORDER BY l.elevation, l.id",
+        "SELECT l.id, l.elevation FROM level l WHERE l.elevation <= ?1 AND EXISTS(SELECT 1 FROM wall w \
+         WHERE w.level=l.id AND (l.elevation + w.base_offset + w.height > ?2 OR w.top_profile IS NOT NULL)) ORDER BY l.elevation, l.id",
     )?;
-    let mut rows = st.query([elev - STOREY, z])?;
-    let mut out: Vec<(i64, f64)> = vec![];
-    while let Some(r) = rows.next()? {
-        let id: i64 = r.get(0)?;
-        if out.last().is_some_and(|l| l.0 == id) {
-            continue;
-        }
-        let top: Option<String> = r.get(4)?;
-        let height = match top.as_deref().and_then(crate::walls::parse_top_profile) {
-            Some(t) => t.iter().fold(0.0f64, |m, p| m.max(p.1)),
-            None => r.get(3)?,
-        };
-        if r.get::<_, f64>(2)? + height > z {
-            out.push((id, r.get(1)?));
-        }
-    }
-    Ok(out)
+    let v = st.query_map([elev - STOREY, z], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    Ok(v)
 }
 
 /// `load_walls` with leaning walls taken at `cut` above the level (a plan's cut height): axis
