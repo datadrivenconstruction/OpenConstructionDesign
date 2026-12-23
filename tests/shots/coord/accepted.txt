@@ -1,0 +1,5 @@
+# One clash accepted, with who and why.
+size 1280x800
+coord-demo accepted
+frames 30
+shot coord_accepted.png

@@ -517,6 +517,74 @@ pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, 
     }
 }
 
+/// The `coord-demo list|accepted` step of a UI shot: a wall of the project, two linked models
+/// crossing it and each other, a test run over them and its first clash shown.
+pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
+    if !matches!(what, "list" | "accepted") {
+        return Err("coord-demo list|accepted".into());
+    }
+    let e = |x: ddc_model::Error| x.to_string();
+    let draw = |ed: &mut crate::editor::Editor, segs: &[((f64, f64), (f64, f64))]| -> Result<(), String> {
+        let ty = ed.current_type().ok_or("no wall type")?.id;
+        for &(from, to) in segs {
+            let spec = ddc_model::WallSpec {
+                a: from,
+                b: to,
+                level: ed.level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: ty,
+                offset0: None,
+            };
+            ed.model.add_wall(&spec).map_err(e)?;
+        }
+        ed.reload().map_err(e)
+    };
+    draw(&mut app.ed, &[((0.0, 0.0), (10.0, 0.0))])?;
+    let dir = std::env::temp_dir().join(format!("ddc-coord-demo-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|x| x.to_string())?;
+    let models: [(&str, &[((f64, f64), (f64, f64))]); 2] = [
+        ("structure", &[((2.0, -2.0), (2.0, 2.0)), ((7.0, -2.0), (7.0, 2.0))]),
+        ("services", &[((0.0, 1.5), (10.0, 1.5))]),
+    ];
+    for (name, segs) in models {
+        let mut other = crate::editor::Editor::new_in_memory().map_err(e)?;
+        draw(&mut other, segs)?;
+        let path = dir.join(format!("{name}.ifc"));
+        let bytes = ddc_io::ifc::export_ifc(&other.model).map_err(|x| x.to_string())?;
+        std::fs::write(&path, bytes).map_err(|x| x.to_string())?;
+        app.ed.model.add_link(&path.to_string_lossy(), name, Default::default()).map_err(e)?;
+    }
+    let test = CoordTest { name: "Weekly".into(), ..CoordTest::default() };
+    apply(&mut app.ed, Cmd::SaveTest(test.clone()))?;
+    let fed = federation(
+        &app.ed.model,
+        &[],
+        &mut Reads { wanted: &|_, _| true, module: &|_| None, cache: None, step: &mut |_| {}, stop: &|| false },
+    )?;
+    let hits = find(&app.ed.model, &fed, &test, None, &|_, _| true).map_err(e)?;
+    apply(&mut app.ed, Cmd::Store { test: test.name.clone(), hits, loaded: fed.loaded.clone() })?;
+    let w = &mut app.links.coord;
+    w.open = true;
+    w.test = test.name.clone();
+    w.index = fed.elems.iter().enumerate().map(|(i, x)| (format!("{}/{}", x.source, x.id), i)).collect();
+    w.fed = Some(fed);
+    w.all = app.ed.model.coord_clashes(&test.name).map_err(e)?;
+    if what == "accepted" {
+        let pair = w.all.first().map(|c| (c.a.key(), c.b.key())).ok_or("no clash")?;
+        let cmd = Cmd::Status { test: test.name.clone(), pairs: vec![pair], accept: true, by: "A. Berg".into(), why: "Sleeve".into() };
+        apply(&mut app.ed, cmd)?;
+    }
+    let mut w = std::mem::take(&mut app.links.coord);
+    w.all = app.ed.model.coord_clashes(&test.name).map_err(e)?;
+    w.rev = Some(app.ed.revision);
+    regroup(&mut w);
+    let first = step(&w.groups, None, true).ok_or("no clash")?;
+    show(app, &mut w, first);
+    app.links.coord = w;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
