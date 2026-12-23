@@ -566,6 +566,7 @@ impl EditorApp {
                 self.import_open = false;
                 self.import_flow.outcome = None;
                 crate::open::summary::show_bridge(self, input, &rep);
+                crate::far_note::arrived(self);
             }
             Err(_) if cancelled => self.ed.status = Some(tr("job.cancelled", &[])),
             Err(e) => {

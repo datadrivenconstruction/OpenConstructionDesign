@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Koordinate ovog modela dosežu do {km} km od ishodišta. 3D slika može podrhtavati, a hvatanje i mjerenje u 3D nisu točni: položaji se ondje zaokružuju u koracima od {mm} mm. Izvoz u glTF zaokružuje se na isti način. Spremljene koordinate ne mijenjaju se, a izvoz u IFC zapisuje ih u cijelosti."
+}

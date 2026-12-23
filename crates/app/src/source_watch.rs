@@ -640,6 +640,7 @@ fn apply_update(a: &mut EditorApp, pl: Arc<ddc_io::ifc::Plan>, source: &str) {
             if r.conflicts > 0 {
                 a.src.conflicts = true;
             }
+            crate::far_note::arrived(a);
         }
         Err(e) if e.to_string().contains(MASS_CHANGE) => {
             a.ed.status = Some(a.sh.cat.t("src.status.mass_change"));

@@ -64,6 +64,9 @@ pub mod clip_tools;
 pub mod click_edit;
 pub mod keep_clear;
 pub mod family_inplace;
+pub mod far_note;
+#[cfg(test)]
+mod far_note_tests;
 pub mod family_part_ask;
 pub mod family_make;
 pub mod collab;

@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Mallin koordinaatit ulottuvat jopa {km} km:n päähän origosta. 3D-kuva voi täristä, ja tarttuminen ja mittaaminen 3D:ssä ovat epätarkkoja: sijainnit pyöristetään siellä {mm} mm:n välein. glTF-vienti pyöristetään samalla tavalla. Tallennetut koordinaatit eivät muutu, ja IFC-vienti kirjoittaa ne kokonaisina."
+}

@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Questo modello ha coordinate fino a {km} km dall'origine. L'immagine 3D può tremare, e lo snap e la misura in 3D sono imprecisi: lì le posizioni sono arrotondate a passi di {mm} mm. L'esportazione glTF è arrotondata allo stesso modo. Le coordinate salvate non cambiano e l'esportazione IFC le scrive per intero."
+}

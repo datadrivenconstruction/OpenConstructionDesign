@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Mô hình này có tọa độ cách gốc đến {km} km. Hình 3D có thể rung, việc bắt điểm và đo trong 3D không chính xác: vị trí ở đó được làm tròn theo bước {mm} mm. Bản xuất glTF cũng được làm tròn như vậy. Tọa độ đã lưu không thay đổi và bản xuất IFC ghi đầy đủ."
+}

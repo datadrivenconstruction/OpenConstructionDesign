@@ -783,6 +783,9 @@ fn execute(
     rep.insert("underlay".into(), underlay);
     // findings of the model check are reported, never fatal: the imported model is still usable
     let mut warnings = import_warnings;
+    if let Some(note) = crate::far_note::text(&ed, ddc_ui::i18n::Lang::En) {
+        warnings.push(json!({ "table": "model", "id": 0, "problem": note }));
+    }
     warnings.extend(
         ed.model
             .check_integrity()

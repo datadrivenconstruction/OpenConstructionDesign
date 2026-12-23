@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Modellen har koordinater opptil {km} km fra origo. 3D-bildet kan riste, og snapping og måling i 3D er unøyaktig: posisjoner avrundes der i trinn på {mm} mm. glTF-eksporten avrundes på samme måte. Lagrede koordinater endres ikke, og IFC-eksporten skriver dem fullt ut."
+}
