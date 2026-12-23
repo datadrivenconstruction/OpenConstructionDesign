@@ -1,0 +1,10 @@
+{
+ "still.button": "Szép felvétel",
+ "still.preparing": "A jelenet előkészítése…",
+ "still.samples": "Minták: {done} / {total}",
+ "still.cancel": "Mégse",
+ "still.save": "Mentés PNG-ként",
+ "still.failed": "A kép nem készült el: {why}",
+ "still.too_big": "A modell túl nagy egy szép felvételhez.",
+ "still.unsupported": "A szép felvételhez WebGPU vagy compute shadert támogató grafikus illesztőprogram kell."
+}

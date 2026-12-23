@@ -1,0 +1,10 @@
+{
+ "still.button": "Mooie opname",
+ "still.preparing": "Scène voorbereiden…",
+ "still.samples": "Samples {done} van {total}",
+ "still.cancel": "Annuleren",
+ "still.save": "PNG opslaan",
+ "still.failed": "De afbeelding kon niet worden gemaakt: {why}",
+ "still.too_big": "Het model is te groot voor een mooie opname.",
+ "still.unsupported": "Een mooie opname vereist WebGPU of een grafisch stuurprogramma met compute shaders."
+}

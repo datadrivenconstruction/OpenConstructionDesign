@@ -1,0 +1,10 @@
+{
+ "still.button": "Güzel görüntü",
+ "still.preparing": "Sahne hazırlanıyor…",
+ "still.samples": "Örnek {done} / {total}",
+ "still.cancel": "İptal",
+ "still.save": "PNG kaydet",
+ "still.failed": "Görüntü oluşturulamadı: {why}",
+ "still.too_big": "Model güzel görüntü için çok büyük.",
+ "still.unsupported": "Güzel görüntü için WebGPU veya compute shader destekli bir grafik sürücüsü gerekir."
+}

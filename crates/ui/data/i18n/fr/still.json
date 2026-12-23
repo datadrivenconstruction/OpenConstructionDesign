@@ -1,0 +1,10 @@
+{
+ "still.button": "Belle image",
+ "still.preparing": "Préparation de la scène…",
+ "still.samples": "Échantillons {done} sur {total}",
+ "still.cancel": "Annuler",
+ "still.save": "Enregistrer en PNG",
+ "still.failed": "Impossible de créer l’image : {why}",
+ "still.too_big": "Le modèle est trop grand pour une belle image.",
+ "still.unsupported": "La belle image nécessite WebGPU ou un pilote graphique avec des compute shaders."
+}

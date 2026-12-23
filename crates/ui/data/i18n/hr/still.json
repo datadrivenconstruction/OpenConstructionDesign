@@ -1,0 +1,10 @@
+{
+ "still.button": "Lijepa snimka",
+ "still.preparing": "Priprema scene…",
+ "still.samples": "Uzorci {done} od {total}",
+ "still.cancel": "Odustani",
+ "still.save": "Spremi PNG",
+ "still.failed": "Slika se nije mogla izraditi: {why}",
+ "still.too_big": "Model je prevelik za lijepu snimku.",
+ "still.unsupported": "Lijepa snimka treba WebGPU ili grafički upravljački program s računskim sjenčarima."
+}

@@ -1,0 +1,10 @@
+{
+ "still.button": "تصویر زیبا",
+ "still.preparing": "در حال آماده‌سازی صحنه…",
+ "still.samples": "نمونه‌ها {done} از {total}",
+ "still.cancel": "لغو",
+ "still.save": "ذخیره PNG",
+ "still.failed": "ساخت تصویر ممکن نشد: {why}",
+ "still.too_big": "مدل برای تصویر زیبا بیش از حد بزرگ است.",
+ "still.unsupported": "تصویر زیبا به WebGPU یا درایور گرافیکی با سایه‌زن محاسباتی نیاز دارد."
+}

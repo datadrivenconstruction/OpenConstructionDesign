@@ -1,0 +1,10 @@
+{
+ "still.button": "Гоё зураг",
+ "still.preparing": "Дүр зургийг бэлтгэж байна…",
+ "still.samples": "Дээж {done} / {total}",
+ "still.cancel": "Цуцлах",
+ "still.save": "PNG хадгалах",
+ "still.failed": "Зургийг үүсгэж чадсангүй: {why}",
+ "still.too_big": "Загвар гоё зурагт хэт том байна.",
+ "still.unsupported": "Гоё зурагт WebGPU эсвэл тооцооллын шэйдэртэй график драйвер хэрэгтэй."
+}

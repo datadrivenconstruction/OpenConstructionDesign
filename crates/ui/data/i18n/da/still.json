@@ -1,0 +1,10 @@
+{
+ "still.button": "Flot billede",
+ "still.preparing": "Forbereder scenen…",
+ "still.samples": "Prøver {done} af {total}",
+ "still.cancel": "Annuller",
+ "still.save": "Gem PNG",
+ "still.failed": "Billedet kunne ikke laves: {why}",
+ "still.too_big": "Modellen er for stor til et flot billede.",
+ "still.unsupported": "Flot billede kræver WebGPU eller en grafikdriver med compute shaders."
+}

@@ -1,0 +1,10 @@
+{
+ "still.button": "Гарний кадр",
+ "still.preparing": "Підготовка сцени…",
+ "still.samples": "Вибірки: {done} з {total}",
+ "still.cancel": "Скасувати",
+ "still.save": "Зберегти PNG",
+ "still.failed": "Не вдалося створити зображення: {why}",
+ "still.too_big": "Модель завелика для гарного кадру.",
+ "still.unsupported": "Для гарного кадру потрібен WebGPU або графічний драйвер з обчислювальними шейдерами."
+}

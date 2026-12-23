@@ -1,0 +1,10 @@
+{
+ "still.button": "精美图像",
+ "still.preparing": "正在准备场景…",
+ "still.samples": "采样 {done}/{total}",
+ "still.cancel": "取消",
+ "still.save": "保存 PNG",
+ "still.failed": "无法生成图像：{why}",
+ "still.too_big": "模型太大，无法生成精美图像。",
+ "still.unsupported": "生成精美图像需要 WebGPU 或支持计算着色器的显卡驱动。"
+}

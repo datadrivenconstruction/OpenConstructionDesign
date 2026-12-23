@@ -197,7 +197,7 @@ pub fn render_passes_with(
     Ok(out)
 }
 
-fn png_of(rgba: &[u8], w: u32, h: u32, text: Option<(&str, &str)>) -> Result<Vec<u8>, String> {
+pub(crate) fn png_of(rgba: &[u8], w: u32, h: u32, text: Option<(&str, &str)>) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     {
         let mut enc = png::Encoder::new(&mut out, w, h);

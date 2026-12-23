@@ -1,0 +1,10 @@
+{
+ "still.button": "सुंदर चित्र",
+ "still.preparing": "दृश्य तैयार हो रहा है…",
+ "still.samples": "नमूने {total} में से {done}",
+ "still.cancel": "रद्द करें",
+ "still.save": "PNG सहेजें",
+ "still.failed": "चित्र नहीं बन सका: {why}",
+ "still.too_big": "सुंदर चित्र के लिए मॉडल बहुत बड़ा है।",
+ "still.unsupported": "सुंदर चित्र के लिए WebGPU या कंप्यूट शेडर वाला ग्राफ़िक्स ड्राइवर चाहिए।"
+}

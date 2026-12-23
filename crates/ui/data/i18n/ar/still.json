@@ -1,0 +1,10 @@
+{
+ "still.button": "لقطة جميلة",
+ "still.preparing": "جارٍ تجهيز المشهد…",
+ "still.samples": "العينات {done} من {total}",
+ "still.cancel": "إلغاء",
+ "still.save": "حفظ PNG",
+ "still.failed": "تعذّر إنشاء الصورة: {why}",
+ "still.too_big": "النموذج أكبر من أن يُنشأ منه لقطة جميلة.",
+ "still.unsupported": "تحتاج اللقطة الجميلة إلى WebGPU أو برنامج تشغيل رسوميات يدعم حسابات GPU."
+}

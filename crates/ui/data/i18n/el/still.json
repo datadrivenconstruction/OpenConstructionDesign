@@ -1,0 +1,10 @@
+{
+ "still.button": "Όμορφη λήψη",
+ "still.preparing": "Προετοιμασία σκηνής…",
+ "still.samples": "Δείγματα {done} από {total}",
+ "still.cancel": "Ακύρωση",
+ "still.save": "Αποθήκευση PNG",
+ "still.failed": "Δεν ήταν δυνατή η δημιουργία της εικόνας: {why}",
+ "still.too_big": "Το μοντέλο είναι πολύ μεγάλο για όμορφη λήψη.",
+ "still.unsupported": "Η όμορφη λήψη χρειάζεται WebGPU ή οδηγό γραφικών με υπολογιστικούς shaders."
+}

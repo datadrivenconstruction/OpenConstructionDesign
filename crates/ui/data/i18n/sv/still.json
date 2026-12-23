@@ -1,0 +1,10 @@
+{
+ "still.button": "Snygg bild",
+ "still.preparing": "Förbereder scenen…",
+ "still.samples": "Prover {done} av {total}",
+ "still.cancel": "Avbryt",
+ "still.save": "Spara PNG",
+ "still.failed": "Bilden kunde inte skapas: {why}",
+ "still.too_big": "Modellen är för stor för en snygg bild.",
+ "still.unsupported": "Snygg bild kräver WebGPU eller en grafikdrivrutin med compute shaders."
+}

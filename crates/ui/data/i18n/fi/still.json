@@ -1,0 +1,10 @@
+{
+ "still.button": "Kaunis kuva",
+ "still.preparing": "Näkymää valmistellaan…",
+ "still.samples": "Näytteet {done}/{total}",
+ "still.cancel": "Peruuta",
+ "still.save": "Tallenna PNG",
+ "still.failed": "Kuvaa ei voitu tehdä: {why}",
+ "still.too_big": "Malli on liian suuri kauniiseen kuvaan.",
+ "still.unsupported": "Kaunis kuva vaatii WebGPU:n tai laskentavarjostimia tukevan näytönohjaimen ajurin."
+}

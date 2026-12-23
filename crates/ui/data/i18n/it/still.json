@@ -1,0 +1,10 @@
+{
+ "still.button": "Scatto d’autore",
+ "still.preparing": "Preparazione della scena…",
+ "still.samples": "Campioni {done} di {total}",
+ "still.cancel": "Annulla",
+ "still.save": "Salva PNG",
+ "still.failed": "Impossibile creare l’immagine: {why}",
+ "still.too_big": "Il modello è troppo grande per uno scatto d’autore.",
+ "still.unsupported": "Lo scatto d’autore richiede WebGPU o un driver grafico con compute shader."
+}

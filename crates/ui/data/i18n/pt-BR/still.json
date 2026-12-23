@@ -1,0 +1,10 @@
+{
+ "still.button": "Imagem de apresentação",
+ "still.preparing": "Preparando a cena…",
+ "still.samples": "Amostras {done} de {total}",
+ "still.cancel": "Cancelar",
+ "still.save": "Salvar PNG",
+ "still.failed": "Não foi possível criar a imagem: {why}",
+ "still.too_big": "O modelo é grande demais para uma imagem de apresentação.",
+ "still.unsupported": "A imagem de apresentação precisa de WebGPU ou de um controlador gráfico com compute shaders."
+}

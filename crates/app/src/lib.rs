@@ -259,6 +259,8 @@ pub mod sheet_view;
 pub mod shell;
 pub mod report_shot;
 pub mod shot;
+#[cfg(feature = "gui")]
+pub mod still;
 pub mod shot_timing;
 pub mod video_badge;
 pub mod shot_press;

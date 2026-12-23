@@ -1,0 +1,10 @@
+{
+ "still.button": "תמונה יפה",
+ "still.preparing": "מכין את הסצנה…",
+ "still.samples": "דגימות {done} מתוך {total}",
+ "still.cancel": "ביטול",
+ "still.save": "שמירה כ-PNG",
+ "still.failed": "לא ניתן היה ליצור את התמונה: {why}",
+ "still.too_big": "המודל גדול מדי לתמונה יפה.",
+ "still.unsupported": "תמונה יפה דורשת WebGPU או מנהל התקן גרפי עם compute shaders."
+}

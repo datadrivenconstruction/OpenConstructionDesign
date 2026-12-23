@@ -179,6 +179,8 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey) {
         next = Some(ViewRender::default());
     }
     ui.label(egui::RichText::new(tr("tip")).small().weak());
+    #[cfg(feature = "gui")]
+    crate::still::button(ui);
     if let Some(r) = next {
         if let Err(e) = ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.set_view_render(v, r.clone())))) {
             ed.status = Some(crate::tr("view_props.refused", &[("why", &e.to_string())]));

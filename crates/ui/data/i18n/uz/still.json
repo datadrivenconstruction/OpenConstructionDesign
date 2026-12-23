@@ -1,0 +1,10 @@
+{
+ "still.button": "Chiroyli surat",
+ "still.preparing": "Sahna tayyorlanmoqda…",
+ "still.samples": "Namunalar {done} / {total}",
+ "still.cancel": "Bekor qilish",
+ "still.save": "PNG saqlash",
+ "still.failed": "Rasmni yaratib bo‘lmadi: {why}",
+ "still.too_big": "Model chiroyli surat uchun juda katta.",
+ "still.unsupported": "Chiroyli surat uchun WebGPU yoki hisoblash shaderlari bor grafik drayver kerak."
+}

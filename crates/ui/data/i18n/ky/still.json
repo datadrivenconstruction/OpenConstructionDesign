@@ -1,0 +1,10 @@
+{
+ "still.button": "Кооз сүрөт",
+ "still.preparing": "Көрүнүш даярдалууда…",
+ "still.samples": "Үлгүлөр {done} / {total}",
+ "still.cancel": "Жокко чыгаруу",
+ "still.save": "PNG сактоо",
+ "still.failed": "Сүрөт жасалган жок: {why}",
+ "still.too_big": "Модель кооз сүрөт үчүн өтө чоң.",
+ "still.unsupported": "Кооз сүрөт үчүн WebGPU же эсептөө шейдерлери бар графикалык драйвер керек."
+}

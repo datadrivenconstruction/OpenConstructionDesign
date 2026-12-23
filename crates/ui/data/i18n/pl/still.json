@@ -1,0 +1,10 @@
+{
+ "still.button": "Piękne ujęcie",
+ "still.preparing": "Przygotowywanie sceny…",
+ "still.samples": "Próbki {done} z {total}",
+ "still.cancel": "Anuluj",
+ "still.save": "Zapisz PNG",
+ "still.failed": "Nie udało się utworzyć obrazu: {why}",
+ "still.too_big": "Model jest zbyt duży na piękne ujęcie.",
+ "still.unsupported": "Piękne ujęcie wymaga WebGPU lub sterownika grafiki z compute shaderami."
+}

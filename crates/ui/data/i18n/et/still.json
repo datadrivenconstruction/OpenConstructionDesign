@@ -1,0 +1,10 @@
+{
+ "still.button": "Ilus pilt",
+ "still.preparing": "Stseeni ettevalmistamine…",
+ "still.samples": "Proovid {done} / {total}",
+ "still.cancel": "Loobu",
+ "still.save": "Salvesta PNG",
+ "still.failed": "Pilti ei õnnestunud luua: {why}",
+ "still.too_big": "Mudel on ilusa pildi jaoks liiga suur.",
+ "still.unsupported": "Ilus pilt vajab WebGPU-d või arvutusvarjutitega graafikadraiverit."
+}

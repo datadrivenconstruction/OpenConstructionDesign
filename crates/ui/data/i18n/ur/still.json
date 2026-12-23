@@ -1,0 +1,10 @@
+{
+ "still.button": "خوبصورت تصویر",
+ "still.preparing": "منظر تیار ہو رہا ہے…",
+ "still.samples": "نمونے {total} میں سے {done}",
+ "still.cancel": "منسوخ کریں",
+ "still.save": "PNG محفوظ کریں",
+ "still.failed": "تصویر نہیں بن سکی: {why}",
+ "still.too_big": "ماڈل خوبصورت تصویر کے لیے بہت بڑا ہے۔",
+ "still.unsupported": "خوبصورت تصویر کے لیے WebGPU یا کمپیوٹ شیڈر والا گرافکس ڈرائیور درکار ہے۔"
+}

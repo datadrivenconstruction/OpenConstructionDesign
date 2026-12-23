@@ -1,0 +1,10 @@
+{
+ "still.button": "아름다운 이미지",
+ "still.preparing": "장면을 준비하는 중…",
+ "still.samples": "샘플 {done} / {total}",
+ "still.cancel": "취소",
+ "still.save": "PNG 저장",
+ "still.failed": "이미지를 만들 수 없습니다: {why}",
+ "still.too_big": "모델이 너무 커서 아름다운 이미지를 만들 수 없습니다.",
+ "still.unsupported": "아름다운 이미지에는 WebGPU 또는 컴퓨트 셰이더를 지원하는 그래픽 드라이버가 필요합니다."
+}

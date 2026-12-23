@@ -1,0 +1,10 @@
+{
+ "still.button": "Beautiful shot",
+ "still.preparing": "Preparing the scene…",
+ "still.samples": "Samples {done} of {total}",
+ "still.cancel": "Cancel",
+ "still.save": "Save PNG",
+ "still.failed": "The picture could not be made: {why}",
+ "still.too_big": "The model is too large for a beautiful shot.",
+ "still.unsupported": "A beautiful shot needs WebGPU or a graphics driver with compute shaders."
+}

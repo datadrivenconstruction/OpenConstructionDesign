@@ -1,0 +1,10 @@
+{
+ "still.button": "Imagine de prezentare",
+ "still.preparing": "Se pregătește scena…",
+ "still.samples": "Eșantioane {done} din {total}",
+ "still.cancel": "Anulare",
+ "still.save": "Salvează PNG",
+ "still.failed": "Imaginea nu a putut fi creată: {why}",
+ "still.too_big": "Modelul este prea mare pentru o imagine de prezentare.",
+ "still.unsupported": "Imaginea de prezentare necesită WebGPU sau un driver grafic cu compute shaders."
+}

@@ -1,0 +1,10 @@
+{
+ "still.button": "Әдемі сурет",
+ "still.preparing": "Көрініс дайындалуда…",
+ "still.samples": "Үлгілер {done} / {total}",
+ "still.cancel": "Бас тарту",
+ "still.save": "PNG сақтау",
+ "still.failed": "Суретті жасау мүмкін болмады: {why}",
+ "still.too_big": "Модель әдемі сурет үшін тым үлкен.",
+ "still.unsupported": "Әдемі сурет үшін WebGPU немесе есептеу шейдерлері бар графикалық драйвер қажет."
+}

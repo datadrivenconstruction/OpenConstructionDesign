@@ -1,0 +1,10 @@
+{
+ "still.button": "Ảnh đẹp",
+ "still.preparing": "Đang chuẩn bị cảnh…",
+ "still.samples": "Mẫu {done} trên {total}",
+ "still.cancel": "Hủy",
+ "still.save": "Lưu PNG",
+ "still.failed": "Không thể tạo ảnh: {why}",
+ "still.too_big": "Mô hình quá lớn để tạo ảnh đẹp.",
+ "still.unsupported": "Ảnh đẹp cần WebGPU hoặc trình điều khiển đồ họa có compute shader."
+}

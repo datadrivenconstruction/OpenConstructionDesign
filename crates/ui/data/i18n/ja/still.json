@@ -1,0 +1,10 @@
+{
+ "still.button": "きれいな画像",
+ "still.preparing": "シーンを準備しています…",
+ "still.samples": "サンプル {done} / {total}",
+ "still.cancel": "キャンセル",
+ "still.save": "PNG を保存",
+ "still.failed": "画像を作成できませんでした: {why}",
+ "still.too_big": "モデルが大きすぎて、きれいな画像を作成できません。",
+ "still.unsupported": "きれいな画像には WebGPU か、コンピュートシェーダー対応のグラフィックスドライバーが必要です。"
+}

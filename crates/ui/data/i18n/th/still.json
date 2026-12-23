@@ -1,0 +1,10 @@
+{
+ "still.button": "ภาพสวย",
+ "still.preparing": "กำลังเตรียมฉาก…",
+ "still.samples": "ตัวอย่าง {done} จาก {total}",
+ "still.cancel": "ยกเลิก",
+ "still.save": "บันทึก PNG",
+ "still.failed": "สร้างภาพไม่ได้: {why}",
+ "still.too_big": "โมเดลใหญ่เกินไปสำหรับภาพสวย",
+ "still.unsupported": "ภาพสวยต้องใช้ WebGPU หรือไดรเวอร์กราฟิกที่รองรับ compute shader"
+}

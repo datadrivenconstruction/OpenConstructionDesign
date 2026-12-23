@@ -28,6 +28,8 @@ pub struct Viewport {
     pub render: RenderLook,
     /// Camera and render settings saved with the 3D view (realistic style).
     pub settings: ddc_model::ViewRender,
+    /// The open "Beautiful shot" window.
+    still: Option<crate::still::Still>,
     /// The whole selection as merged ranges (`sel3d`); `highlight` is its first item.
     pub sel_set: std::sync::Arc<[(u32, u32)]>,
     /// Show-as-built frame (`reveal::Player::current`): change counter and per-element state.
@@ -155,6 +157,7 @@ impl Viewport {
             sky: None,
             render: RenderLook::default(),
             settings: Default::default(),
+            still: None,
             sel_set: std::sync::Arc::from(Vec::new()),
             reveal: None,
             follow: None,
@@ -485,6 +488,20 @@ impl Viewport {
         } else {
             u
         };
+        if crate::still::asked(ui.ctx()) {
+            let px = rect.size() * ui.ctx().pixels_per_point();
+            let l = u.light_dir;
+            let view = crate::still::View {
+                cam: self.camera.clone(),
+                to_sun: (u.tone[1] < 0.5).then(|| -ddc_render::glam::Vec3::new(l[0], l[1], l[2])),
+                ev: self.settings.ev as f32,
+                size: (px.x as u32, px.y as u32),
+            };
+            self.still = Some(crate::still::Still::start(scene, view));
+        }
+        if self.still.as_mut().is_some_and(|s| !s.show(ui.ctx())) {
+            self.still = None;
+        }
         // one-off camera jump (saved view): without a follow-up frame the motion budgets would linger
         let jumped = self.nav.perf.camera_jumped(u.view_proj);
         if jumped && ddc_render::perf::published().big {

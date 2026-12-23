@@ -1,0 +1,10 @@
+{
+ "still.button": "Magandang kuha",
+ "still.preparing": "Inihahanda ang eksena…",
+ "still.samples": "Mga sample {done} sa {total}",
+ "still.cancel": "Kanselahin",
+ "still.save": "I-save ang PNG",
+ "still.failed": "Hindi nagawa ang larawan: {why}",
+ "still.too_big": "Masyadong malaki ang modelo para sa magandang kuha.",
+ "still.unsupported": "Kailangan ng magandang kuha ang WebGPU o graphics driver na may compute shaders."
+}

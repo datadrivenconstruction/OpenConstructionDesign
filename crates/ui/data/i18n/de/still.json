@@ -1,0 +1,10 @@
+{
+ "still.button": "Schöne Aufnahme",
+ "still.preparing": "Szene wird vorbereitet…",
+ "still.samples": "Samples {done} von {total}",
+ "still.cancel": "Abbrechen",
+ "still.save": "PNG speichern",
+ "still.failed": "Das Bild konnte nicht erzeugt werden: {why}",
+ "still.too_big": "Das Modell ist für eine schöne Aufnahme zu groß.",
+ "still.unsupported": "Die schöne Aufnahme braucht WebGPU oder einen Grafiktreiber mit Compute-Shadern."
+}

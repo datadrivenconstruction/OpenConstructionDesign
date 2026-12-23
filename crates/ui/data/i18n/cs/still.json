@@ -1,0 +1,10 @@
+{
+ "still.button": "Pěkný snímek",
+ "still.preparing": "Připravuje se scéna…",
+ "still.samples": "Vzorky {done} z {total}",
+ "still.cancel": "Zrušit",
+ "still.save": "Uložit PNG",
+ "still.failed": "Obrázek se nepodařilo vytvořit: {why}",
+ "still.too_big": "Model je na pěkný snímek příliš velký.",
+ "still.unsupported": "Pěkný snímek vyžaduje WebGPU nebo grafický ovladač s výpočetními shadery."
+}

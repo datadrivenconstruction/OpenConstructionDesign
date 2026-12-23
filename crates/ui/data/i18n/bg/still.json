@@ -1,0 +1,10 @@
+{
+ "still.button": "Красив кадър",
+ "still.preparing": "Подготовка на сцената…",
+ "still.samples": "Проби {done} от {total}",
+ "still.cancel": "Отказ",
+ "still.save": "Запази PNG",
+ "still.failed": "Изображението не можа да се създаде: {why}",
+ "still.too_big": "Моделът е твърде голям за красив кадър.",
+ "still.unsupported": "Красивият кадър изисква WebGPU или графичен драйвер с изчислителни шейдъри."
+}

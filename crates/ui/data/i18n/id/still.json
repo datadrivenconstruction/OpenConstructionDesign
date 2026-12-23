@@ -1,0 +1,10 @@
+{
+ "still.button": "Gambar indah",
+ "still.preparing": "Menyiapkan adegan…",
+ "still.samples": "Sampel {done} dari {total}",
+ "still.cancel": "Batal",
+ "still.save": "Simpan PNG",
+ "still.failed": "Gambar tidak dapat dibuat: {why}",
+ "still.too_big": "Model terlalu besar untuk gambar indah.",
+ "still.unsupported": "Gambar indah memerlukan WebGPU atau driver grafis dengan compute shader."
+}

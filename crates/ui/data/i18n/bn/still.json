@@ -1,0 +1,10 @@
+{
+ "still.button": "সুন্দর ছবি",
+ "still.preparing": "দৃশ্য প্রস্তুত হচ্ছে…",
+ "still.samples": "নমুনা {done} / {total}",
+ "still.cancel": "বাতিল",
+ "still.save": "PNG সংরক্ষণ",
+ "still.failed": "ছবিটি তৈরি করা যায়নি: {why}",
+ "still.too_big": "সুন্দর ছবির জন্য মডেলটি অনেক বড়।",
+ "still.unsupported": "সুন্দর ছবির জন্য WebGPU অথবা কম্পিউট শেডারসহ গ্রাফিক্স ড্রাইভার প্রয়োজন।"
+}
