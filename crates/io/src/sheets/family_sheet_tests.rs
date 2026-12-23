@@ -166,7 +166,7 @@ fn datums_and_frames_are_drawn_from_what_the_person_entered() {
     let t = words();
     let ctx = ctx_for(&t, &none);
     let (id, _) = make_assembly_sheet(&mut m, &keys, &AssemblyOptions::default(), &ctx).unwrap();
-    let all = texts(&compose_sheet(&m, id, &ctx).unwrap());
+    let all = texts(&compose_sheet(&m, id, &ctx).unwrap().drawing);
     for want in ["0.04", "0.1", "A"] {
         assert!(all.lines().any(|l| l == want), "{want}: {all}");
     }
