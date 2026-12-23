@@ -1,0 +1,13 @@
+size 2400x1500
+open plant_room.ddc
+run view.3d
+wait 2
+ui-mode minimal
+run view.style_realistic
+sky noon
+render preset=final sun=215/42
+cam 20.7,-9,10 7.5,5.2,1.2
+quiet
+frames 10
+wait 4
+shot plant1.png

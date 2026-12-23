@@ -1,0 +1,13 @@
+size 2400x1500
+open house_open.ddc
+run view.3d
+wait 2
+ui-mode minimal
+run view.style_realistic
+sky noon
+render preset=final sun=220/48
+cam 1,-9,17 6.5,3,0
+quiet
+frames 10
+wait 4
+shot house2.png
