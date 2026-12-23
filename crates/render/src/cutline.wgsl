@@ -45,8 +45,8 @@ fn vs_cut(
     let len = length(d);
     if (len > 1e-6) { d = d / len; } else { d = vec2<f32>(1.0, 0.0); }
     let across = vec2<f32>(-d.y, d.x);
-    // about 2 px on a 900 px view, growing with the display; never below one pixel
-    let px = max(width * clamp(u.view.y / 450.0, 2.2, 8.0), 1.0);
+    // at least 2.8 px for a strong line: under 4x MSAA it then fills two whole pixels wherever it falls
+    let px = max(width * clamp(u.view.y / 450.0, 2.8, 8.0), 1.0);
     let at_b = k.x > 0.5;
     var c = ca;
     var w = a;
