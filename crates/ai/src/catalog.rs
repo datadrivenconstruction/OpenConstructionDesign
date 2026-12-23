@@ -4197,6 +4197,7 @@ mod tests {
         "panel_schedule",
         "get_context",
         "list_levels",
+        "list_loads",
         "list_materials",
         "list_types",
         "list_params",

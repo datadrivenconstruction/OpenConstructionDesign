@@ -4,16 +4,14 @@
 //! (`modify_plan`) and answer what it created. Lengths are metres, angles degrees
 //! counter-clockwise.
 
-use ddc_model::{LoadPlace, LoadSet};
-use super::modify_plan::LoadChange;
 use super::exec::ModelStep;
-use super::modify_plan::{cat_of_table, levels, JoinMode, ModifyAct, ToolAct, P2};
+use super::modify_plan::{cat_of_table, levels, JoinMode, LoadChange, ModifyAct, ToolAct, P2};
 use super::plan::{ElRef, PlanOp, Targets};
 use super::session::{Core, Done};
 use super::tools_write::{added_of, note_skips, reply, target_of, title_of, why_of};
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
-use ddc_model::TagCat;
+use ddc_model::{LoadPlace, LoadSet, TagCat};
 use serde_json::Value as J;
 
 /// Most copies one call makes (`limits::COPIES`, a setting).

@@ -184,3 +184,34 @@ fn a_stored_run_without_its_mass_parts_never_answers() {
     assert!(line.contains("17.3") && !line.contains('{'), "the status line names the lost tonnes: {line}");
     assert!(new.notes().iter().all(|n| n.key != "calc.modal.old_mass"), "{:?}", new.notes());
 }
+
+#[test]
+fn modal_runs_go_out_of_date_when_element_loads_are_set_changed_or_deleted() {
+    let mut m = sample();
+    footings(&mut m);
+    let slabs: Vec<(String, i64)> = {
+        let mut q = m.sql().prepare("SELECT id FROM slab ORDER BY id").expect("sql");
+        let ids = q.query_map([], |r| r.get::<_, i64>(0)).expect("slabs");
+        ids.map(|i| ("slab".to_string(), i.expect("id"))).collect()
+    };
+    assert!(!slabs.is_empty(), "the sample has slabs");
+    let mut set = ddc_model::LoadSet {
+        targets: slabs.clone(),
+        case: "Finishes".into(),
+        category: Some("permanent".into()),
+        place: ddc_model::LoadPlace::Area,
+        value: 2000.0,
+        src: "manual".into(),
+        why: None,
+    };
+    let none = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}")).hash;
+    m.set_loads(&set).expect("set");
+    let loaded = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(loaded.fresh && loaded.hash != none, "a set load is part of the input");
+    set.value = 4000.0;
+    m.set_loads(&set).expect("change");
+    let changed = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(changed.fresh && changed.hash != loaded.hash, "a changed load is a new input");
+    m.delete_loads(&slabs, None, None).expect("delete");
+    assert_ne!(input_hash(&m).as_deref(), Some(changed.hash.as_str()), "a deleted load is a new input");
+}
