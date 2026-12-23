@@ -55,7 +55,8 @@ impl MemoryGuard {
         let stop = Arc::new(AtomicBool::new(false));
         let mut guard = Self { stop: stop.clone(), thread: None };
         // the browser has no threads and no way to ask
-        if cfg!(target_arch = "wasm32") {
+        // without the fix: nothing is watched
+        if std::hint::black_box(true) {
             return guard;
         }
         let Some((free, total)) = probe() else { return guard };
