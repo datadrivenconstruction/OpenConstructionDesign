@@ -8,9 +8,12 @@
 //! mate angle 30deg Base.Front Arm.Front  # counter-clockwise in plan
 //! ```
 //! A side is `<part>.<name>` or a plane of the family itself. A name is a reference plane, a
-//! round body (its axis) or a connector. Parts only turn in plan, so the turns are solved first
-//! and the positions are then linear equations (rank and conflicts by `ddc_solver`). What the
-//! mates leave open stays where `at` and `rot` put it, the part named first staying the longest.
+//! round body (its axis) or a connector. Parts only turn in plan. Face mates say turns outright;
+//! what they leave open the places decide (damped Gauss-Newton), and at a given turn the places
+//! are linear equations. Held directions and repeats are counted by the rank of all equations in
+//! places and turns together, and conflicts found by `ddc_solver`, so the order of the lines does
+//! not matter. What the mates leave open stays where `at` and `rot` put it, the part named first
+//! staying the longest.
 
 use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, PI};
@@ -230,8 +233,6 @@ fn nearest(a: f64, near: f64) -> f64 {
 struct Row {
     a: Vec<f64>,
     b: f64,
-    /// Index of the mate the equation belongs to.
-    mate: usize,
 }
 
 /// Solves `rows` (some of them dependent) with what they leave open taken from `prefer`
@@ -258,6 +259,137 @@ fn solve_rows(n: usize, rows: &[&Row], prefer: &[(usize, f64)]) -> Option<Vec<f6
     holds.then_some(x)
 }
 
+/// The order mates are read in, so that the result and its words do not depend on the text's.
+fn rank_of(m: &Mate) -> (u8, String) {
+    let k = match m.kind {
+        MateKind::Axis => 0,
+        MateKind::Flush => 1,
+        MateKind::Distance(_) => 2,
+        MateKind::Angle(_) => 3,
+    };
+    (k, m.label())
+}
+
+fn root(g: &mut [usize], mut k: usize) -> usize {
+    while g[k] != k {
+        g[k] = g[g[k]];
+        k = g[k];
+    }
+    k
+}
+
+/// The equations in the positions that mate `i` puts on parts turned by `yaw`.
+fn position_rows(i: usize, m: &Mate, a: &End, b: &End, dist: f64, yaw: &[f64]) -> Vec<Row> {
+    if matches!(m.kind, MateKind::Angle(_)) {
+        return vec![];
+    }
+    let at = |p: Option<usize>| p.map_or(0.0, |k| yaw[k]);
+    let u = turn(unit(a.dir()), at(a.part));
+    let sides = match m.kind {
+        MateKind::Axis if a.dir() == Axis::Z => vec![unit(Axis::X), unit(Axis::Y)],
+        MateKind::Axis => vec![v3(-u.y, u.x, 0.0), unit(Axis::Z)],
+        _ => vec![u],
+    };
+    let (pa, pb) = (turn(a.point(), at(a.part)), turn(b.point(), at(b.part)));
+    sides
+        .into_iter()
+        .map(|e| {
+            let mut row = vec![0.0; 3 * yaw.len()];
+            for (part, sign) in [(b.part, 1.0), (a.part, -1.0)] {
+                if let Some(k) = part {
+                    for (j, c) in [e.x, e.y, e.z].into_iter().enumerate() {
+                        row[3 * k + j] += sign * c;
+                    }
+                }
+            }
+            Row { a: row, b: dist - e.dot(pb) + e.dot(pa) }
+        })
+        .collect()
+}
+
+fn residual(r: &Row, x: &[f64]) -> f64 {
+    r.a.iter().zip(x).map(|(p, q)| p * q).sum::<f64>() - r.b
+}
+
+/// Turns of the groups in `open` (each a cluster of parts turning together) at which the
+/// equations hold together with some positions: damped Gauss-Newton from a few starts, the
+/// least turn from where the parts are first. `None`: the equations cannot hold.
+fn find_turns(
+    rows: &dyn Fn(&[f64]) -> Vec<Row>,
+    base: &[f64],
+    cluster: &[Option<usize>],
+    open: &[usize],
+    at: &[f64],
+) -> Option<Vec<f64>> {
+    let (n, np) = (base.len(), 3 * base.len());
+    let nominal: Vec<(usize, f64)> = (0..np).map(|k| (k, at[k])).collect();
+    let linear = |yaw: &[f64]| {
+        let r = rows(yaw);
+        solve_rows(np, &r.iter().collect::<Vec<_>>(), &nominal).is_some()
+    };
+    if linear(base) {
+        return Some(base.to_vec());
+    }
+    if open.is_empty() {
+        return None;
+    }
+    let turned = |d: &[f64]| -> Vec<f64> {
+        (0..n).map(|k| base[k] + cluster[k].and_then(|c| open.iter().position(|&o| o == c)).map_or(0.0, |v| d[v])).collect()
+    };
+    let size = np + open.len();
+    for start in [0.0, 1.0, -1.0, 2.5, -2.5, PI] {
+        let mut v: Vec<f64> = at.to_vec();
+        v.extend(open.iter().map(|_| start));
+        let norm = |v: &[f64]| rows(&turned(&v[np..])).iter().map(|r| residual(r, &v[..np]).powi(2)).sum::<f64>();
+        let (mut now, mut damping) = (norm(&v), 1e-3);
+        for _ in 0..100 {
+            if now < 1e-22 {
+                break;
+            }
+            let here = rows(&turned(&v[np..]));
+            let res: Vec<f64> = here.iter().map(|r| residual(r, &v[..np])).collect();
+            let mut jac: Vec<Vec<f64>> = here.iter().map(|r| r.a.clone()).collect();
+            jac.iter_mut().for_each(|r| r.resize(size, 0.0));
+            for k in np..size {
+                let shifted = |h: f64| {
+                    let mut w = v.clone();
+                    w[k] += h;
+                    rows(&turned(&w[np..])).iter().map(|r| residual(r, &v[..np])).collect::<Vec<_>>()
+                };
+                for (row, (hi, lo)) in jac.iter_mut().zip(shifted(1e-6).iter().zip(&shifted(-1e-6))) {
+                    row[k] = (hi - lo) / 2e-6;
+                }
+            }
+            let (mut jtj, mut jtr) = (vec![0.0; size * size], vec![0.0; size]);
+            for (row, e) in jac.iter().zip(&res) {
+                for (i, &ri) in row.iter().enumerate() {
+                    jtr[i] -= ri * e;
+                    for (j, &rj) in row.iter().enumerate() {
+                        jtj[i * size + j] += ri * rj;
+                    }
+                }
+            }
+            (0..size).for_each(|i| jtj[i * size + i] += damping);
+            let step = gauss(jtj, jtr, size);
+            let next: Vec<f64> = v.iter().zip(&step).map(|(a, b)| a + b).collect();
+            let then = norm(&next);
+            if then < now {
+                (v, now, damping) = (next, then, f64::max(damping / 10.0, 1e-9));
+            } else {
+                damping *= 10.0;
+                if damping > 1e6 {
+                    break;
+                }
+            }
+        }
+        let yaw = turned(&v[np..]);
+        if now < 1e-16 && linear(&yaw) {
+            return Some(yaw);
+        }
+    }
+    None
+}
+
 /// Places `bodies` so that `mates` hold. `child(k)` is the family and values of part `k`
 /// and its origin; the family itself is `f` with `r`.
 pub(super) fn solve(
@@ -268,6 +400,9 @@ pub(super) fn solve(
     child: &[(std::sync::Arc<Family>, Resolved, V3)],
 ) -> Result<MateReport, FamilyError> {
     let n = bodies.len();
+    let mut mates = mates.to_vec();
+    mates.sort_by_key(|m| rank_of(m));
+    let mates = &mates[..];
     let end = |m: &Mate, s: &Side| -> Result<End, FamilyError> {
         match &s.part {
             None => Ok(End { part: None, geo: named(f, r, &s.name).map_err(|e| bad(m, e))? }),
@@ -313,91 +448,44 @@ pub(super) fn solve(
             _ => return Err(bad(m, "parts only turn in plan: one side is level and the other upright, or the angle is between level planes")),
         }
     }
-    let mut yaw: Vec<Option<(f64, Vec<usize>)>> = vec![None; n];
-    let mut rootless = vec![false; n];
+    // turns said outright spread from the family and, where none reaches, from the first part
+    let mut yaw: Vec<Option<(f64, Option<usize>)>> = vec![None; n];
     loop {
         let mut moved = false;
-        for &(a, b, d, i) in &turns {
-            let get = |p: Option<usize>| p.map_or(Some((0.0, vec![])), |k| yaw[k].clone());
+        for &(a, b, d, _) in &turns {
+            let get = |p: Option<usize>| p.map_or(Some((0.0, None)), |k| yaw[k]);
             match (get(a), get(b), a, b) {
-                (Some((ya, via)), None, _, Some(k)) => {
-                    yaw[k] = Some((nearest(ya + d, bodies[k].rot), [via, vec![i]].concat()));
+                (Some((ya, c)), None, _, Some(k)) => {
+                    yaw[k] = Some((nearest(ya + d, bodies[k].rot), c));
                     moved = true;
                 }
-                (None, Some((yb, via)), Some(k), _) => {
-                    yaw[k] = Some((nearest(yb - d, bodies[k].rot), [via, vec![i]].concat()));
+                (None, Some((yb, c)), Some(k), _) => {
+                    yaw[k] = Some((nearest(yb - d, bodies[k].rot), c));
                     moved = true;
                 }
                 _ => {}
             }
         }
         if !moved {
-            let open = turns.iter().flat_map(|t| [t.0, t.1]).flatten().filter(|&k| yaw[k].is_none()).min();
-            match open {
-                Some(k) => {
-                    yaw[k] = Some((bodies[k].rot, vec![]));
-                    rootless[k] = true;
-                }
+            match turns.iter().flat_map(|t| [t.0, t.1]).flatten().filter(|&k| yaw[k].is_none()).min() {
+                Some(k) => yaw[k] = Some((bodies[k].rot, Some(k))),
                 None => break,
             }
         }
     }
-    let at_yaw = |p: Option<usize>| p.map_or(0.0, |k| yaw[k].as_ref().map_or(bodies[k].rot, |y| y.0));
+    let base: Vec<f64> = (0..n).map(|k| yaw[k].map_or(bodies[k].rot, |y| y.0)).collect();
+    let cluster: Vec<Option<usize>> = (0..n).map(|k| yaw[k].map_or(Some(k), |y| y.1)).collect();
+    let fixed_turn = |p: Option<usize>| p.map_or(0.0, |k| base[k]);
     for &(a, b, d, i) in &turns {
-        let off = at_yaw(b) - at_yaw(a) - d;
+        let off = fixed_turn(b) - fixed_turn(a) - d;
         if (off - (off / PI).round() * PI).abs() > 1e-7 {
-            let mut who: Vec<usize> = [a, b].into_iter().flatten().filter_map(|k| yaw[k].as_ref()).flat_map(|y| y.1.clone()).collect();
-            who.push(i);
-            who.sort_unstable();
-            who.dedup();
-            return Err(fail(&who.iter().map(|&k| mates[k].label()).collect::<Vec<_>>()));
+            // the turns read up to the one that cannot hold
+            let who: Vec<String> = turns.iter().filter(|t| t.3 <= i).map(|t| mates[t.3].label()).collect();
+            return Err(fail(&who));
         }
     }
-    // positions: three unknowns per part
-    let vars = 3 * n;
-    let mut rows: Vec<Row> = vec![];
-    for (i, (m, (a, b))) in mates.iter().zip(&ends).enumerate() {
-        if matches!(m.kind, MateKind::Angle(_)) {
-            continue;
-        }
-        let u = turn(unit(a.dir()), at_yaw(a.part));
-        let (dist, sides) = match &m.kind {
-            MateKind::Distance(e) => (length(e, r).map_err(|e| bad(m, e))?, vec![u]),
-            MateKind::Axis if a.dir() == Axis::Z => (0.0, vec![unit(Axis::X), unit(Axis::Y)]),
-            MateKind::Axis => (0.0, vec![v3(-u.y, u.x, 0.0), unit(Axis::Z)]),
-            _ => (0.0, vec![u]),
-        };
-        let (pa, pb) = (turn(a.point(), at_yaw(a.part)), turn(b.point(), at_yaw(b.part)));
-        for e in sides {
-            let mut row = vec![0.0; vars];
-            for (part, sign) in [(b.part, 1.0), (a.part, -1.0)] {
-                if let Some(k) = part {
-                    for (j, c) in [e.x, e.y, e.z].into_iter().enumerate() {
-                        row[3 * k + j] += sign * c;
-                    }
-                }
-            }
-            rows.push(Row { a: row, b: dist - e.dot(pb) + e.dot(pa), mate: i });
-        }
-    }
-    let nominal: Vec<(usize, f64)> = (0..vars).map(|k| (k, bodies[k / 3].at[k % 3])).collect();
-    let all: Vec<&Row> = rows.iter().collect();
-    let Some(_) = solve_rows(vars, &all, &nominal) else {
-        let set = min_conflict_set(rows.len(), |s| solve_rows(vars, &s.iter().map(|&k| &rows[k]).collect::<Vec<_>>(), &nominal).is_some());
-        let mut who: Vec<usize> = set.iter().map(|&k| rows[k].mate).collect();
-        who.sort_unstable();
-        who.dedup();
-        return Err(fail(&who.iter().map(|&k| mates[k].label()).collect::<Vec<_>>()));
-    };
     // a group not tied to the family's own planes is held by the part named first
     let mut group: Vec<usize> = (0..=n).collect();
-    fn root(g: &mut [usize], mut k: usize) -> usize {
-        while g[k] != k {
-            g[k] = g[g[k]];
-            k = g[k];
-        }
-        k
-    }
     for (a, b) in &ends {
         let (x, y) = (root(&mut group, a.part.unwrap_or(n)), root(&mut group, b.part.unwrap_or(n)));
         group[x.max(y)] = x.min(y);
@@ -408,38 +496,97 @@ pub(super) fn solve(
             g == k && g != root(&mut group, n)
         })
         .collect();
-    let mut space = RowSpace::default();
-    for row in &rows {
-        space.add(&row.a);
-    }
-    for &k in &anchors {
-        for j in 0..3 {
-            let mut e = vec![0.0; vars];
-            e[3 * k + j] = 1.0;
-            space.add(&e);
-        }
-    }
-    let fixed: Vec<Row> = anchors
+    // the turns the face mates leave open, which the places may still decide
+    let open: Vec<usize> = (0..n)
+        .filter(|&k| cluster[k] == Some(k) && !anchors.iter().any(|&a| cluster[a] == Some(k)))
+        .collect();
+    let dists: Vec<f64> = mates
+        .iter()
+        .map(|m| match &m.kind {
+            MateKind::Distance(e) => length(e, r).map_err(|e| bad(m, e)),
+            _ => Ok(0.0),
+        })
+        .collect::<Result<_, _>>()?;
+    let rows_of = |i: usize, yaw: &[f64]| position_rows(i, mates[i], &ends[i].0, &ends[i].1, dists[i], yaw);
+    let at: Vec<f64> = (0..3 * n).map(|k| bodies[k / 3].at[k % 3]).collect();
+    let turns_for = |set: &[usize]| find_turns(&|y| set.iter().flat_map(|&i| rows_of(i, y)).collect(), &base, &cluster, &open, &at);
+    let every: Vec<usize> = (0..mates.len()).collect();
+    let Some(yaw) = turns_for(&every) else {
+        let mut who = min_conflict_set(mates.len(), |s| turns_for(s).is_some());
+        who.sort_unstable();
+        return Err(fail(&who.iter().map(|&k| mates[k].label()).collect::<Vec<_>>()));
+    };
+    let yaw: Vec<f64> = (0..n).map(|k| yaw[k] + 2.0 * PI * ((bodies[k].rot - yaw[k]) / (2.0 * PI)).round()).collect();
+    let rows: Vec<Row> = every.iter().flat_map(|&i| rows_of(i, &yaw)).collect();
+    let held: Vec<Row> = anchors
         .iter()
         .flat_map(|&k| (0..3).map(move |j| (k, j)))
         .map(|(k, j)| {
-            let mut a = vec![0.0; vars];
+            let mut a = vec![0.0; 3 * n];
             a[3 * k + j] = 1.0;
-            Row { a, b: bodies[k].at[j], mate: usize::MAX }
+            Row { a, b: bodies[k].at[j] }
         })
         .collect();
+    let nominal: Vec<(usize, f64)> = (0..3 * n).map(|k| (k, at[k])).collect();
     // the anchors never conflict: a group without the family's planes can be moved as a whole
-    let both: Vec<&Row> = rows.iter().chain(&fixed).collect();
-    let x = solve_rows(vars, &both, &nominal).ok_or_else(|| fail(&mates.iter().map(|m| m.label()).collect::<Vec<_>>()))?;
+    let both: Vec<&Row> = rows.iter().chain(&held).collect();
+    let x = solve_rows(3 * n, &both, &nominal).ok_or_else(|| fail(&mates.iter().map(|m| m.label()).collect::<Vec<_>>()))?;
+    // what is held is counted by rank, places and turns together: the equations of each mate
+    // as they change with a small step of every unknown
+    let full: Vec<Vec<Vec<f64>>> = every
+        .iter()
+        .map(|&i| {
+            let mut own: Vec<Vec<f64>> = vec![];
+            if let Some(&(a, b, ..)) = turns.iter().find(|t| t.3 == i) {
+                let mut row = vec![0.0; 4 * n];
+                for (part, sign) in [(b, 1.0), (a, -1.0)] {
+                    if let Some(k) = part {
+                        row[3 * n + k] += sign;
+                    }
+                }
+                own.push(row);
+            }
+            let shifted = |k: usize, h: f64| {
+                let mut y = yaw.clone();
+                y[k] += h;
+                rows_of(i, &y).iter().map(|r| residual(r, &x)).collect::<Vec<_>>()
+            };
+            let mut places: Vec<Vec<f64>> = rows_of(i, &yaw).into_iter().map(|r| r.a).collect();
+            places.iter_mut().for_each(|r| r.resize(4 * n, 0.0));
+            for k in 0..n {
+                for (row, (hi, lo)) in places.iter_mut().zip(shifted(k, 1e-6).iter().zip(&shifted(k, -1e-6))) {
+                    let d = (hi - lo) / 2e-6;
+                    row[3 * n + k] = if d.abs() < 1e-7 { 0.0 } else { d };
+                }
+            }
+            own.extend(places);
+            own
+        })
+        .collect();
+    let mut slides = RowSpace::default();
+    for row in rows.iter().chain(&held) {
+        slides.add(&row.a);
+    }
+    let mut all = RowSpace::default();
+    for row in full.iter().flatten() {
+        all.add(row);
+    }
+    for &k in &anchors {
+        for j in [3 * k, 3 * k + 1, 3 * k + 2, 3 * n + k] {
+            let mut e = vec![0.0; 4 * n];
+            e[j] = 1.0;
+            all.add(&e);
+        }
+    }
     let mated = |k: usize| ends.iter().any(|(a, b)| a.part == Some(k) || b.part == Some(k));
     let mut out = MateReport::default();
     for (k, body) in bodies.iter().enumerate() {
-        out.places.insert(body.name.clone(), ([x[3 * k], x[3 * k + 1], x[3 * k + 2]], at_yaw(Some(k))));
+        out.places.insert(body.name.clone(), ([x[3 * k], x[3 * k + 1], x[3 * k + 2]], yaw[k]));
         if !mated(k) || anchors.contains(&k) {
             continue;
         }
-        let slide = [0, 1, 2].map(|j| space.coverage(3 * k + j) < 1.0 - 1e-6);
-        let spins = yaw[k].is_none() || (rootless[k] && root(&mut group, k) != k);
+        let slide = [0, 1, 2].map(|j| slides.coverage(3 * k + j) < 1.0 - 1e-6);
+        let spins = all.coverage(3 * n + k) < 1.0 - 1e-6;
         if slide.iter().any(|s| *s) || spins {
             out.free.push((body.name.clone(), slide, spins));
         }
@@ -447,39 +594,32 @@ pub(super) fn solve(
     for axes in [true, false] {
         for (m, (a, _)) in mates.iter().zip(&ends) {
             if (m.kind == MateKind::Axis) == axes && !matches!(m.kind, MateKind::Angle(_)) {
-                out.joins.push((m.a.part.clone(), m.b.part.clone(), turn(unit(a.dir()), at_yaw(a.part))));
+                let held = a.part.map_or(0.0, |k| yaw[k]);
+                out.joins.push((m.a.part.clone(), m.b.part.clone(), turn(unit(a.dir()), held)));
             }
         }
     }
+    // a mate repeats when none of its equations adds to the rank of those before it
     let mut seen = RowSpace::default();
     for (i, m) in mates.iter().enumerate() {
-        let own: Vec<&Row> = rows.iter().filter(|r| r.mate == i).collect();
         let mut fresh = false;
-        for r in &own {
-            fresh |= seen.add(&r.a);
+        for row in &full[i] {
+            fresh |= seen.add(row);
         }
-        let turned = turns.iter().any(|t| t.3 == i) && !yaw.iter().flatten().any(|y| y.1.last() == Some(&i));
-        let repeats = if own.is_empty() { turned } else { !fresh };
-        if !repeats {
+        if fresh || full[i].is_empty() {
             continue;
         }
         // the fewest earlier mates that still say all of it
         let says = |who: &[usize]| {
-            if own.is_empty() {
-                return true;
-            }
             let mut s = RowSpace::default();
-            for r in rows.iter().filter(|r| who.contains(&r.mate)) {
-                s.add(&r.a);
+            for row in who.iter().flat_map(|&k| &full[k]) {
+                s.add(row);
             }
-            own.iter().all(|r| !s.add(&r.a))
+            full[i].iter().all(|r| !s.add(r))
         };
         let mut who: Vec<usize> = (0..i).collect();
-        if own.is_empty() {
-            who.retain(|&k| turns.iter().any(|t| t.3 == k));
-        }
         let mut j = who.len();
-        while j > 0 && !own.is_empty() {
+        while j > 0 {
             j -= 1;
             let trial: Vec<usize> = who.iter().enumerate().filter(|x| x.0 != j).map(|x| *x.1).collect();
             if says(&trial) {

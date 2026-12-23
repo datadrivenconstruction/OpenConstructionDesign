@@ -141,3 +141,130 @@ fn tolerances_are_entered_by_the_person() {
         assert!(Family::parse(&format!("family S\nparam W length type 50mm\n{bad}\n")).is_err(), "{bad}");
     }
 }
+
+const TWO_PINS: &str = "begin
+family Plate
+ref Under z = 0mm
+ref Over z = 10mm
+ref Cross x = 70mm
+extrude Body rect(0, 0, 100mm, 60mm) z(0, 10mm)
+extrude Left circle(20mm, 30mm, 5mm) z(0, 10mm) void
+extrude Right circle(70mm, 30mm, 5mm) z(0, 10mm) void
+end
+begin
+family Pin
+ref Mid x = 0mm
+ref Foot z = 0mm
+extrude Shank circle(0, 0, 4mm) z(0, 40mm)
+end
+";
+
+fn report(lines: &str) -> (Family, super::mate::MateReport) {
+    let f = Family::parse(&format!("family Jig\n{lines}{TWO_PINS}")).unwrap();
+    let r = f.resolve(&[], &[]).unwrap();
+    let report = f.ext.mate_report(&f, &r).unwrap();
+    (f, report)
+}
+
+#[test]
+fn a_face_that_clocks_a_part_on_its_axis_repeats_nothing() {
+    let (_, m) = report(
+        "nest Base Plate at(0, 0, 0)\nnest Stud Pin at(1m, 1m, 0)\n\
+         mate axis Base.Right Stud.Shank\nmate flush Base.Cross Stud.Mid\n",
+    );
+    assert!(m.redundant.is_empty(), "{:?}", m.redundant);
+}
+
+#[test]
+fn two_axes_hold_the_turn_of_a_part() {
+    for start in ["0deg", "35deg"] {
+        let (f, m) = report(&format!(
+            "nest Base Plate at(0, 0, 0)\nnest Lid Plate at(1m, 0, 0) rot({start})\n\
+             mate axis Base.Left Lid.Left\nmate axis Base.Right Lid.Right\nmate flush Base.Over Lid.Under\n"
+        ));
+        assert!(m.free.is_empty() && m.redundant.is_empty(), "{start}: {:?} {:?}", m.free, m.redundant);
+        let r = f.resolve(&[], &[]).unwrap();
+        let lid = f.ext.nest_places(&r).unwrap().remove(1);
+        assert!(close(lid.at, [0.0, 0.0, 0.01]) && lid.rot.abs() < 1e-9, "{start}: {:?} {}", lid.at, lid.rot);
+    }
+}
+
+/// Every order of the lines, by the next permutation of their indices.
+fn orders(n: usize) -> Vec<Vec<usize>> {
+    if n == 0 {
+        return vec![vec![]];
+    }
+    orders(n - 1)
+        .into_iter()
+        .flat_map(|p| (0..n).map(move |at| {
+            let mut q = p.clone();
+            q.insert(at, n - 1);
+            q
+        }))
+        .collect()
+}
+
+/// A lid on two pins that stand in the base: the pins decide its turn.
+#[test]
+fn dowel_pins_place_a_lid_the_same_in_any_order_of_the_mates() {
+    let parts = "nest Base Plate at(0, 0, 0)\nnest One Pin at(1m, 0, 0)\nnest Two Pin at(2m, 0, 0)\nnest Lid Plate at(3m, 0, 0) rot(35deg)\n";
+    let mates = [
+        "mate axis Base.Left One.Shank",
+        "mate axis Base.Right Two.Shank",
+        "mate axis Lid.Left One.Shank",
+        "mate axis Lid.Right Two.Shank",
+        "mate flush Base.Over Lid.Under",
+        "mate flush Base.Under One.Foot",
+        "mate flush Base.Under Two.Foot",
+    ];
+    let mut first: Option<super::mate::MateReport> = None;
+    for order in orders(mates.len()).into_iter().step_by(311) {
+        let lines: String = order.iter().map(|&k| format!("{}\n", mates[k])).collect();
+        let (_, m) = report(&format!("{parts}{lines}"));
+        for (name, at, rot) in [("Lid", [0.0, 0.0, 0.01], 0.0), ("One", [0.02, 0.03, 0.0], 0.0), ("Two", [0.07, 0.03, 0.0], 0.0)] {
+            let got = m.places[name];
+            assert!(close(got.0, at), "{order:?} {name}: {:?}", got.0);
+            assert!(name != "Lid" || (got.1 - rot).abs() < 1e-9, "{order:?}: {}", got.1);
+        }
+        // the pins are round: they alone can still turn, and no mate repeats another
+        let spinning: Vec<&str> = m.free.iter().map(|f| f.0.as_str()).collect();
+        assert_eq!(spinning, ["One", "Two"], "{order:?}");
+        assert!(m.redundant.is_empty(), "{order:?}: {:?}", m.redundant);
+        let same = first.get_or_insert_with(|| m.clone());
+        assert_eq!((&same.free, &same.redundant), (&m.free, &m.redundant), "{order:?}");
+    }
+}
+
+/// Crossed pins turn the lid half round: (70, 30) turned by 180 degrees and moved by (90, 60)
+/// is (20, 30), and (20, 30) so is (70, 30).
+#[test]
+fn crossed_axes_turn_a_part_half_round() {
+    let (_, m) = report(
+        "nest Base Plate at(0, 0, 0)\nnest Lid Plate at(1m, 0, 0)\n\
+         mate axis Base.Left Lid.Right\nmate axis Base.Right Lid.Left\nmate flush Base.Over Lid.Under\n",
+    );
+    let (at, rot) = m.places["Lid"];
+    assert!(close(at, [0.09, 0.06, 0.01]) && (rot.cos() + 1.0).abs() < 1e-9, "{at:?} {rot}");
+    assert!(m.free.is_empty() && m.redundant.is_empty(), "{:?} {:?}", m.free, m.redundant);
+}
+
+#[test]
+fn a_repeated_or_conflicting_mate_has_the_same_words_in_any_order() {
+    let parts = "nest Base Plate at(0, 0, 0)\nnest Stud Pin at(1m, 1m, 0)\n";
+    for (extra, fails) in [("mate distance 10mm Base.Under Stud.Foot", false), ("mate distance 40mm Base.Under Stud.Foot", true)] {
+        let mates = ["mate axis Base.Right Stud.Shank", "mate flush Base.Over Stud.Foot", extra];
+        let said: std::collections::BTreeSet<String> = orders(mates.len())
+            .iter()
+            .map(|o| {
+                let lines: String = o.iter().map(|&k| format!("{}\n", mates[k])).collect();
+                let f = Family::parse(&format!("family Jig\n{parts}{lines}{TWO_PINS}")).unwrap();
+                match f.resolve(&[], &[]).and_then(|r| f.ext.mate_report(&f, &r)) {
+                    Ok(m) => format!("{:?}", m.redundant),
+                    Err(e) => e.to_string(),
+                }
+            })
+            .collect();
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert_eq!(said.iter().next().unwrap().contains("conflict"), fails, "{said:?}");
+    }
+}
