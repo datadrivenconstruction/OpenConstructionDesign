@@ -833,6 +833,14 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
         app.view.nav.north_deg = app.ed.model.site().map_or(0.0, |s| s.north_deg);
         app.view.nav.north_rev = app.ed.revision;
     }
+    if let Some(words) = app.view.render_words.as_deref() {
+        let own = app.ed.model.view_gfx(ddc_model::ViewKey::ThreeD).map(|s| s.effective.render).unwrap_or_default();
+        if let Ok(r) = crate::render_look::parse_words(&own, words) {
+            // every frame: a camera set for the shot would take the lens away
+            crate::render_look::set_lens(&mut app.view.camera, &r);
+            app.view.settings = r;
+        }
+    }
     // scene z is measured from the current level: on a level change the camera and box stay
     // in place in model coordinates
     let e = app.ed.scene_elevation();

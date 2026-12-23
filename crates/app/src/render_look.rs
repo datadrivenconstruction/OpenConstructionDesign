@@ -73,6 +73,22 @@ pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>) -> FrameU
         .with_water(r.water_waves as f32)
 }
 
+/// `--render "k=v ..."` of the command line: the words of the ui-shot `render` step, checked.
+pub fn words_arg(words: Option<&str>) -> Result<Option<String>, String> {
+    let Some(w) = words else { return Ok(None) };
+    if w.starts_with("--") {
+        return Err("--render: expected words such as \"ev=0.5 ground=off\"".into());
+    }
+    parse_words(&ViewRender::default(), w).map_err(|e| format!("--render {e}"))?;
+    Ok(Some(w.to_string()))
+}
+
+/// As [`words_arg`], from the whole command line.
+pub fn render_arg(argv: &[String]) -> Result<Option<String>, String> {
+    let Some(i) = argv.iter().position(|s| s == "--render") else { return Ok(None) };
+    words_arg(Some(argv.get(i + 1).map_or("--", String::as_str)))
+}
+
 /// Settings from `key=value` words (`ev=1 white=4500 curve=aces sun=270/8 dof=6/2 preset=final`;
 /// `reset` first starts from the defaults), for scripts and the command line.
 pub fn parse_words(now: &ViewRender, words: &str) -> Result<ViewRender, String> {
@@ -223,6 +239,16 @@ mod tests {
         assert!(on.edges && on.contour && on.id_edges);
         assert_eq!((with(None, on), with(None, off)), (on, off));
         assert_eq!((with(Some(true), off), with(Some(false), on)), (on, off));
+    }
+
+    #[test]
+    fn the_render_flag_is_checked_before_anything_is_painted() {
+        let a = |v: &[&str]| render_arg(&v.iter().map(|x| x.to_string()).collect::<Vec<_>>());
+        assert_eq!(a(&["ddc"]), Ok(None));
+        assert_eq!(a(&["ddc", "--render", "ev=1 ground=off"]), Ok(Some("ev=1 ground=off".into())));
+        assert!(a(&["ddc", "--render"]).is_err());
+        assert!(a(&["ddc", "--render", "--size"]).is_err());
+        assert!(a(&["ddc", "--render", "glow=1"]).unwrap_err().starts_with("--render "));
     }
 
     #[test]

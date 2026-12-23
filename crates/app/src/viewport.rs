@@ -28,6 +28,8 @@ pub struct Viewport {
     pub render: RenderLook,
     /// Camera and render settings saved with the 3D view (realistic style).
     pub settings: ddc_model::ViewRender,
+    /// `--render` words over the view's own settings, never saved.
+    pub render_words: Option<String>,
     /// The whole selection as merged ranges (`sel3d`); `highlight` is its first item.
     pub sel_set: std::sync::Arc<[(u32, u32)]>,
     /// Show-as-built frame (`reveal::Player::current`): change counter and per-element state.
@@ -155,6 +157,7 @@ impl Viewport {
             sky: None,
             render: RenderLook::default(),
             settings: Default::default(),
+            render_words: None,
             sel_set: std::sync::Arc::from(Vec::new()),
             reveal: None,
             follow: None,
