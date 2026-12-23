@@ -2882,7 +2882,7 @@ impl Editor {
                 Err(e) => {
                     issues.push(crate::tr("edit_status.diag.filler", &[("e", e.to_string().as_str())]));
                     if let Ok(p) = ddc_geom::Profile::new(f.ring.clone(), vec![], tol) {
-                        if let Ok(m) = ddc_geom::Solid::extrude(&p, f.zt - f.zb, tol).triangulate()
+                        if let Ok(m) = ddc_geom::Solid::extrude(&p, f.zt - f.zb, tol).translated_z(f.zb).triangulate()
                         {
                             meshes.push(mesh(crate::scene_ids::EDITOR_MISC, 3, &m));
                         }

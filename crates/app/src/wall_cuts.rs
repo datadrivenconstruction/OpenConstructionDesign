@@ -49,7 +49,7 @@ impl WallCuts {
         tol: Tol,
     ) -> Arc<WallCut> {
         if !self.on {
-            return Arc::new(compute(strips, prefs, ops, &slabs, vec![], height, tol));
+            return Arc::new(compute(strips, prefs, ops, &slabs, vec![], tol));
         }
         let (slabs, bad) = reaching(strips, slabs, height, tol);
         let key = format!("{strips:?}|{prefs:?}|{ops:?}|{slabs:?}|{bad:?}|{height:?}");
@@ -58,7 +58,7 @@ impl WallCuts {
             return c.clone();
         }
         // unlocked: a worker building storeys shares the store with the window
-        let c = Arc::new(compute(strips, prefs, ops, &slabs, bad, height, tol));
+        let c = Arc::new(compute(strips, prefs, ops, &slabs, bad, tol));
         let mut map = store();
         if map.len() >= KEEP {
             map.clear();
@@ -99,7 +99,6 @@ fn compute(
     ops: &[Vec<Opening>],
     slabs: &[Cutter],
     bad: Vec<CutError>,
-    height: f64,
     tol: Tol,
 ) -> WallCut {
     let joined = join_with(strips, prefs, tol).ok();
@@ -112,15 +111,17 @@ fn compute(
             layer_footprints(s, pieces, i, tol).unwrap_or_default()
         })
         .collect();
+    // a node filler stands as high as the wall that owns it, as in the quantities
     let fillers: Vec<Filler> = joined
         .as_ref()
         .map(|j| {
             j.fillers
                 .iter()
-                .map(|f| Filler {
+                .zip(&j.filler_owners)
+                .map(|(f, &(w, _))| Filler {
                     ring: f.clone(),
-                    zb: 0.0,
-                    zt: height,
+                    zb: strips[w].base,
+                    zt: strips[w].base + strips[w].height,
                 })
                 .collect()
         })
@@ -186,5 +187,26 @@ mod tests {
         assert!(full.0.contains("BadCutter { cutter: 1 }"), "{}", full.0);
         assert!(full.0.contains("BadCutter { cutter: 3 }"), "{}", full.0);
         assert_eq!(shared, full);
+    }
+
+    /// Three parapets meeting on a raised base: the node filler stands with them, not as a post
+    /// of the level's height from the floor.
+    #[test]
+    fn a_node_filler_is_as_high_as_its_walls() {
+        let low = |x: f64, y: f64| Strip {
+            a: v2(0.0, 0.0),
+            b: v2(x, y),
+            base: 0.5,
+            height: 1.1,
+            ..wall(0.0, 1.0)
+        };
+        let strips = [low(4.0, 0.0), low(-3.0, 3.0), low(-3.0, -3.0)];
+        let ops = vec![vec![]; 3];
+        let c = WallCuts::default().get(&strips, &[], &ops, vec![], 3.0, Tol::default());
+        assert_eq!(c.fillers.len(), 1);
+        let f = &c.fillers[0];
+        assert!((f.zb - 0.5).abs() < 1e-12 && (f.zt - 1.6).abs() < 1e-12, "{} {}", f.zb, f.zt);
+        let body = c.cut.fillers[0].as_ref().unwrap();
+        assert!(body.mesh.positions.iter().all(|p| p.z > 0.5 - 1e-9 && p.z < 1.6 + 1e-9));
     }
 }
