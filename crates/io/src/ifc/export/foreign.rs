@@ -170,8 +170,15 @@ impl<'a> Out<'a> {
             .frame
             .filter(|_| u.args.iter().any(|a| a == "#P"))
             .map(|fr| self.placement(fr));
-        let args: Option<Vec<String>> = u.args.iter().map(|a| self.arg(a, 0, place)).collect();
-        let Some(args) = args else { return };
+        // resources of an entity (a load of a kept action) go before it
+        let base = self.next;
+        let rows: Option<Vec<Vec<String>>> =
+            u.ents.iter().map(|(_, row)| row.iter().map(|a| self.arg(a, base, None)).collect()).collect();
+        let args: Option<Vec<String>> = u.args.iter().map(|a| self.arg(a, base, place)).collect();
+        let (Some(args), Some(rows)) = (args, rows) else { return };
+        for ((class, _), row) in u.ents.iter().zip(&rows) {
+            self.add(class, row);
+        }
         let id = self.next;
         self.next += 1;
         let mut all = vec![format!("'{}'", u.key), NONE.to_string()];

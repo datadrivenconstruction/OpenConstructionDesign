@@ -22,6 +22,7 @@ mod covers;
 pub(super) mod comp_types;
 mod elem_types;
 mod library_types;
+mod loads;
 mod ext_walls;
 mod extra;
 mod family_exact;
@@ -97,6 +98,8 @@ struct Ctx {
     g: guids::Guids,
     /// (`prop` table, row) -> exported product, for the property sets of `userprops`.
     prod: BTreeMap<(String, i64), u32>,
+    /// GlobalId of each product of `prod`.
+    prod_guid: BTreeMap<(String, i64), String>,
     /// Outline of every enclosed room written: outer ring, then holes.
     room_rings: BTreeMap<i64, Vec<Vec<(f64, f64)>>>,
     /// Component -> the opening it fills: one product, held in `prod` under `opening_fill`.
@@ -166,6 +169,7 @@ impl Ctx {
         } else {
             self.g.get(kind, id)
         };
+        let guid = g.trim_matches('\'').to_string();
         let mut a = vec![g, NONE.into(), text(label), NONE.into()];
         a.extend_from_slice(rest);
         let ent = self.s.add(name, &a);
@@ -194,6 +198,7 @@ impl Ctx {
         // grid rows are axes, the IfcGrid is per level: no 1:1 link
         if let Some(k) = guids::ext_kind(kind).filter(|k| product && *k != "grid") {
             self.prod.entry((k.to_string(), id)).or_insert(ent);
+            self.prod_guid.entry((k.to_string(), id)).or_insert(guid);
         }
         ent
     }
@@ -454,6 +459,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_ids: BTreeMap::new(),
         g: guids::Guids::load(model)?,
         prod: BTreeMap::new(),
+        prod_guid: BTreeMap::new(),
         room_rings: BTreeMap::new(),
         elem_parts: BTreeMap::new(),
         mat_spec: matdef::load(model)?,
@@ -507,8 +513,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let vol_u = unit(&mut c, ".VOLUMEUNIT.", ".CUBIC_METRE.");
     let ang_u = unit(&mut c, ".PLANEANGLEUNIT.", ".RADIAN.");
     let mass_u = c.s.add("IFCSIUNIT", &[s("*"), s(".MASSUNIT."), s(".KILO."), s(".GRAM.")]);
-    let units =
-        c.s.add("IFCUNITASSIGNMENT", &[list(&[len_u, area_u, vol_u, ang_u, mass_u])]);
+    let mut unit_list = vec![len_u, area_u, vol_u, ang_u, mass_u];
+    unit_list.extend(loads::units(&mut c, model, len_u)?);
+    let units = c.s.add("IFCUNITASSIGNMENT", &[list(&unit_list)]);
     let q_units = [len_u, area_u, vol_u];
     topo::map_conversion(&mut c, model, ctx, len_u);
     let info = projinfo::load(model)?;
@@ -1504,7 +1511,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     lap.to("ifc.post.mep");
     mep::finish(&mut c, model, &net, &mep_out)?;
     mep::circuits(&mut c, model, building, &mep_out)?;
-    rebar::analysis(&mut c, model, ctx, building)?;
+    let analytical = rebar::analysis(&mut c, model, ctx, building)?;
+    loads::write(&mut c, model, &analytical)?;
     lap.to("ifc.post.grids");
     grids(
         &mut c,

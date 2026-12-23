@@ -1344,7 +1344,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         // a member the model rejects is skipped, not fatal
         match id {
             Ok(id) => lk.done(kind, k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("{kind} skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpSkipped", &[("kind", kind), ("why", &e.to_string())])),
         }
     }
     crate::ifc::laps::mark("c_members");
@@ -1364,7 +1364,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                 super::host_voids::commit_roof_holes(db, &mut *lk.snaps, id, holes)?;
                 lk.done("roof", k, id)?
             }
-            Err(e) => lk.sync.warnings.push(format!("roof skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRoofSkipped", &[("why", &e.to_string())])),
         }
     }
     for (k, c) in pl.ceilings.iter().enumerate() {
@@ -1378,7 +1378,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("ceiling", k)?;
         match ddc_model::put_ceiling(db, &s, ex) {
             Ok(id) => lk.done("ceiling", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("ceiling skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpCeilingSkipped", &[("why", &e.to_string())])),
         }
     }
     for (k, p) in pl.footings.iter().enumerate() {
@@ -1387,7 +1387,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("iso_footing", k)?;
         match put_footing(db, &s, ex) {
             Ok(id) => lk.done("iso_footing", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("footing skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpFootingSkipped", &[("why", &e.to_string())])),
         }
     }
     for (k, p) in pl.strip_footings.iter().enumerate() {
@@ -1396,7 +1396,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("strip_footing", k)?;
         match put_strip(db, &s, ex) {
             Ok(id) => lk.done("strip_footing", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("strip footing skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpStripFootingSkipped", &[("why", &e.to_string())])),
         }
     }
     let level_ix = |name: &Option<String>, own: usize| {
@@ -1415,7 +1415,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                 stair_ids[k] = Some(id);
                 lk.done("stair", k, id)?
             }
-            Err(e) => lk.sync.warnings.push(format!("stair skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpStairSkipped", &[("why", &e.to_string())])),
         }
     }
     for (k, p) in pl.railings.iter().enumerate() {
@@ -1425,7 +1425,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             let Some(stair) = stair_ids.get(ix).copied().flatten() else {
                 lk.sync
                     .warnings
-                    .push("railing skipped: its stair was not imported".into());
+                    .push(crate::words::said("io.w.ifcImpRailingNoStair", &[]));
                 continue;
             };
             s.host = ddc_model::RailingHost::Stair { stair, side };
@@ -1433,7 +1433,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("railing", k)?;
         match ddc_model::put_railing(db, &s, ex) {
             Ok(id) => lk.done("railing", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("railing skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRailingSkipped", &[("why", &e.to_string())])),
         }
     }
     for (k, p) in pl.ramps.iter().enumerate() {
@@ -1447,7 +1447,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("ramp", k)?;
         match ddc_model::put_ramp(db, &s, ex) {
             Ok(id) => lk.done("ramp", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("ramp skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRampSkipped", &[("why", &e.to_string())])),
         }
     }
     for (k, p) in pl.solids.iter().enumerate() {
@@ -1456,7 +1456,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let ex = lk.existing("solid", k)?;
         match ddc_model::put_solid(db, &s, ex) {
             Ok(id) => lk.done("solid", k, id)?,
-            Err(e) => lk.sync.warnings.push(format!("solid skipped: {e}")),
+            Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpSolidSkipped", &[("why", &e.to_string())])),
         }
     }
     crate::ifc::laps::mark("c_roofs_solids");
@@ -1514,6 +1514,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     close_rooms(db, pl, &lv, &mut lk.sync.warnings)?;
     lk.bury()?;
+    super::loads::commit(db, &mut *lk.snaps, &lk.source, &pl.loads, &mut lk.sync.warnings)?;
     lk.sync.missing = lk.linked.keys().filter(|g| !lk.seen.contains(*g)).count();
     lk.sync.removed = isrc::finish(db, &mut *lk.snaps, &mut lk.merge, &lk.seen, pl)?;
     lk.sync.kept_local = lk.merge.stats.kept_local;
@@ -1614,7 +1615,7 @@ fn close_rooms(
     };
     let label = |k: usize| {
         let r = &pl.rooms[k];
-        format!("room {} '{}'", r.number, r.name)
+        crate::words::said("io.w.ifcImpRoomName", &[("number", &r.number.to_string()), ("name", &r.name.to_string())])
     };
     let mut closed = 0;
     for (level, ks) in by_level {
@@ -1626,10 +1627,7 @@ fn close_rooms(
         for (&k, c) in ks.iter().zip(closers) {
             let Some(segs) = c else { continue };
             if segs.is_empty() {
-                warnings.push(format!(
-                    "{}: outline lies on walls but is not closed; area 0",
-                    label(k)
-                ));
+                warnings.push(crate::words::said("io.w.ifcImpRoomOpenOnWalls", &[("room", &label(k))]));
                 continue;
             }
             for (a, b) in segs {
@@ -1655,14 +1653,12 @@ fn close_rooms(
         for (&k, c) in added.iter().zip(again) {
             match c {
                 None => closed += 1,
-                Some(_) => warnings.push(format!("{}: outline not closed; area 0", label(k))),
+                Some(_) => warnings.push(crate::words::said("io.w.ifcImpRoomOpen", &[("room", &label(k))])),
             }
         }
     }
     if closed > 0 {
-        warnings.push(format!(
-            "{closed} room(s) closed by separators along the space outline"
-        ));
+        warnings.push(crate::words::said("io.w.ifcImpRoomsClosed", &[("n", &closed.to_string())]));
     }
     Ok(())
 }

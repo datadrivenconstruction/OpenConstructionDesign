@@ -6,6 +6,8 @@
 //! IfcStructuralAnalysisModel grouping point connections (nodes, supports as boundary
 //! conditions), curve members (one per node-to-node segment) and shell surface members.
 
+use std::collections::HashMap;
+
 use ddc_geom::rebar::Prim2;
 use ddc_geom::{v2, v3, V3};
 use ddc_model::{AnRelease, Model};
@@ -180,13 +182,14 @@ pub(super) fn analysis(
     model: &Model,
     parent: u32,
     building: u32,
-) -> Result<(), String> {
+) -> Result<HashMap<String, Vec<u32>>, String> {
+    let mut by_key: HashMap<String, Vec<u32>> = HashMap::new();
     if !model.has_analysis_input().map_err(|e| format!("analytical: {e}"))? {
-        return Ok(());
+        return Ok(by_key);
     }
     let a = model.analytical().map_err(|e| format!("analytical: {e}"))?;
     if a.members.is_empty() {
-        return Ok(());
+        return Ok(by_key);
     }
     let ref_ctx = c.s.add(
         "IFCGEOMETRICREPRESENTATIONSUBCONTEXT",
@@ -230,6 +233,9 @@ pub(super) fn analysis(
             &format!("N{}", i + 1),
             &[s(NONE), r(pl), r(pds), applied, s(NONE)],
         );
+        if let Some(key) = a.node_keys.get(i) {
+            by_key.insert(key.clone(), vec![e]);
+        }
         pts.push(pt);
         verts.push(vp);
         conns.push(e);
@@ -292,6 +298,7 @@ pub(super) fn analysis(
                 ],
             );
             items.push(e);
+            by_key.entry(m.key.clone()).or_default().push(e);
             let start = (j == 0).then(|| cond(m.release.0));
             let end = (j + 2 == n).then(|| cond(m.release.1));
             connect(c, e, w[0], start);
@@ -338,6 +345,7 @@ pub(super) fn analysis(
             &[s(NONE), r(pl), r(pds), s(".SHELL."), real(p.thickness)],
         );
         items.push(e);
+        by_key.entry(p.key.clone()).or_default().push(e);
         for &n in p.nodes.iter().chain(&p.inner) {
             connect(c, e, n, None);
         }
@@ -368,7 +376,7 @@ pub(super) fn analysis(
         0,
         &[r(m), list(&[building])],
     );
-    Ok(())
+    Ok(by_key)
 }
 
 #[cfg(test)]

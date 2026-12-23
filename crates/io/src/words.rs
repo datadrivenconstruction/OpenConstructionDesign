@@ -34,6 +34,32 @@ pub fn text_with(lang: &str, key: &str, args: &[(&str, &str)]) -> String {
         .fold(text(lang, key), |s, (k, v)| s.replace(&format!("{{{k}}}"), v))
 }
 
+thread_local! {
+    static SAID_IN: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+/// Runs `f` with [`said`] answering in `lang` on this thread (import reports).
+pub fn saying_in<R>(lang: &str, f: impl FnOnce() -> R) -> R {
+    struct Back(String);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            SAID_IN.with(|l| *l.borrow_mut() = std::mem::take(&mut self.0));
+        }
+    }
+    let _back = Back(SAID_IN.with(|l| l.replace(lang.to_string())));
+    f()
+}
+
+/// [`text_with`] in the language of the running import, English outside one.
+pub fn said(key: &str, args: &[(&str, &str)]) -> String {
+    SAID_IN.with(|l| text_with(&l.borrow(), key, args))
+}
+
+/// The language of the running import ("" outside one), to hand on to another thread.
+pub fn saying() -> String {
+    SAID_IN.with(|l| l.borrow().clone())
+}
+
 /// The language a model's documents are written in: its stored locale, else `fallback`.
 pub fn model_lang(model: &ddc_model::Model, fallback: &str) -> String {
     match model.document_lang() {
