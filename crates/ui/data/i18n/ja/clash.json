@@ -74,5 +74,11 @@
  "clash.gone": "前回の実行で見つかりませんでした",
  "clash.err.tolerance": "許容差: 0 以上の mm 値を入力してください",
  "clash.err.gap": "間隔: 0 以上の mm 値を入力してください",
- "clash.stale": "チェック中にモデルが変更されたため、結果を破棄しました。もう一度チェックを実行してください。"
+ "clash.stale": "チェック中にモデルが変更されたため、結果を破棄しました。もう一度チェックを実行してください。",
+ "clash.motion.label": "動作は未チェック",
+ "clash.motion.not_run": "干渉チェックは作図された位置のみが対象です",
+ "clash.motion.unbounded": "式から移動量の上限が定まりません",
+ "clash.motion.run": "動作をチェック",
+ "clash.motion.blocked": "動作が妨げられています",
+ "clash.motion.busy": "動作チェックを実行中です"
 }

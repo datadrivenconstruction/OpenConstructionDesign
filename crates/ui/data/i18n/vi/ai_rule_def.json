@@ -32,5 +32,8 @@
  "ai.check.off_level_above": "{0} ở {1} m nằm ngang hoặc cao hơn đỉnh tầng {2} ({3} m)",
  "ai.check.off_level_below": "{0} thấp hơn tầng {2} {1} m",
  "ai.check.shaft_cuts_nothing": "Giếng từ {0} không cắt sàn, trần hay mái nào",
- "ai.check.stair_outside_shaft": "Cầu thang chạy ra ngoài {1} {0} m"
+ "ai.check.stair_outside_shaft": "Cầu thang chạy ra ngoài {1} {0} m",
+ "ai.check.motion_skipped": "Chưa kiểm tra chuyển động: {a}; kiểm tra va chạm chỉ xét vị trí đã vẽ",
+ "ai.check.motion_unbounded": "Chưa kiểm tra chuyển động: {a}; công thức không giới hạn được quãng di chuyển",
+ "ai.check.motion_blocked": "Chuyển động bị chặn: {a} × {b}"
 }

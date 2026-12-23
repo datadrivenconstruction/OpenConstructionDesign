@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Åbningen passer ikke i væggen: {0}",
  "ai.issue.opening_overlap": "Åbningen overlapper åbning {0}",
  "ai.issue.wall_warning": "Væg: {0}",
+ "ai.issue.loose_end": "{0}: en ende hviler ikke længere på noget",
+ "ai.issue.not_followed": "{0} stod på den flyttede modullinje og fulgte ikke med",
  "ai.issue.cut_warning": "Udskæring: {0}",
  "ai.issue.room_open": "Rummet er ikke lukket",
  "ai.issue.material_unknown": "Intet materiale ved navn \"{0}\" i projektet: Anvend ville tilføje et nyt med standardegenskaber",

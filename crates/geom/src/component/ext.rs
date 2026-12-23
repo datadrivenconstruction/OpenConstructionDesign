@@ -284,13 +284,14 @@ pub struct Ext {
     pub origin: Option<[Expr; 3]>,
     pub nests: Vec<Nest>,
     pub groups: Vec<repeat::Group>,
+    pub joints: Vec<super::joint::Joint>,
     /// Nested definitions (`begin … end`).
     pub children: Vec<Arc<Family>>,
 }
 
 /// Operators parsed by this module.
-pub const STMTS: [&str; 9] = [
-    "refline", "dim", "eq", "align", "angle", "visible", "origin", "nest", "group",
+pub const STMTS: [&str; 10] = [
+    "refline", "dim", "eq", "align", "angle", "visible", "origin", "nest", "group", "joint",
 ];
 
 fn words(rest: &str) -> Vec<String> {
@@ -438,6 +439,7 @@ impl Ext {
             }
             "nest" => self.nests.push(nest(rest)?),
             "group" => self.groups.push(repeat::group(rest)?),
+            "joint" => self.joints.push(super::joint::parse(rest)?),
             o => return Err(format!("unknown statement '{o}'")),
         }
         Ok(())
@@ -808,7 +810,7 @@ impl Ext {
     }
 
     /// The nest for each copy number, with the placements of that copy.
-    fn nest_copies(&self, n: &Nest, r: &Resolved) -> Result<Vec<(NestPlace, Vec<Tf>)>, FamilyError> {
+    pub(super) fn nest_copies(&self, n: &Nest, r: &Resolved) -> Result<Vec<(NestPlace, Vec<Tf>)>, FamilyError> {
         let chain = self.chain(&n.name, &n.pattern);
         let envs = chain.copies(r).map_err(|msg| FamilyError::Geometry { solid: n.name.clone(), msg })?;
         envs.iter().map(|e| Ok((self.nest_place(n, e)?, placements(chain.patterns(), e, &n.name)?))).collect()

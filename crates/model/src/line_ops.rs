@@ -53,6 +53,7 @@ fn why<T>(key: &'static str, what: impl Into<String>) -> Result<T, Error> {
 pub(super) fn why_text(key: &str, what: &str) -> String {
     match key {
         "not_line" => format!("{what} has no line axis that can be cut"),
+        "follow" => format!("the grid move would break {what}: nothing was changed"),
         "hosted" => format!("it follows its host ({what}): change the host or detach it first"),
         "steel" => format!("it is joined by steel connection {what}: delete the connection first"),
         "load" => "it carries loads or analysis settings: remove them first".into(),
@@ -1160,6 +1161,11 @@ fn split_at_in(
             .ok_or(Error::Modify(ModifyError::NotFound(t)))?,
     };
     let nt = target(table, new)?;
+    s.watermark(db, "load")?;
+    for l in crate::floor_loads::loads_on(db, table, id)? {
+        s.save(db, "load", "id", l)?;
+    }
+    crate::floor_loads::split(db, table, id, new, f, total)?;
     match table {
         "curtain_wall" => {
             let (c1, p1) = curtain_part(db, id, &l, (0.0, f))?;

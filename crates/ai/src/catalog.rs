@@ -321,6 +321,7 @@ fn run_checks() -> Schema {
                 str_(),
             )),
         ),
+        ("offset", opt(desc("Skip this many findings: the next page, as next.offset of the reply gives it", int()))),
     ])
 }
 
@@ -401,6 +402,7 @@ fn clash_side() -> Schema {
         ("cats", arr(str_())),
         ("level", opt(int())),
         ("refs", opt(arr(str_()))),
+        ("sources", opt(desc("Linked model names or host; then cats are element kinds, empty = all", arr(str_())))),
     ])
 }
 
@@ -409,6 +411,9 @@ fn clash() -> Schema {
         ("a", desc("First group: categories, optionally one level id or refs", clash_side())),
         ("b", desc("Second group, as a", clash_side())),
         ("tolerance", desc("Metres", num())),
+        ("clearance", opt(desc("Across models: required gap, m", num()))),
+        ("group_by", opt(desc("Across models: element (default), level or system", str_()))),
+        ("motion", opt(desc("Also follow doors and other jointed parts over their travel", bool_()))),
     ])
 }
 
@@ -1467,6 +1472,35 @@ fn room_loads() -> Schema {
     ])
 }
 
+fn set_loads() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("action", desc("set: put or change the load on every element of target; delete: take loads off", enum_(&["set", "delete"]))),
+        ("kind", opt(desc("area: slabs; line: walls, beams, braces; point: beams, braces", enum_(&["area", "line", "point"])))),
+        ("value", opt(desc("Downward and above zero, in unit; the person's own, else give assumption", num()))),
+        ("unit", opt(enum_(&["kN/m2", "psf", "kN/m", "plf", "kN", "lbf"]))),
+        ("case", opt(desc("Load case name; delete: every case when left out", str_max(80)))),
+        ("category", opt(desc("Needed when the case is new", enum_(&[
+            "permanent", "imposed_residential", "imposed_office", "imposed_assembly", "imposed_storage",
+            "imposed_roof", "imposed_shopping", "imposed_traffic", "snow",
+        ])))),
+        ("from", opt(desc("line: metres from the start; with to; the whole length when both are left out", num()))),
+        ("to", opt(num())),
+        ("at", opt(desc("point: metres from the start", num()))),
+        ("assumption", opt(desc("Only for a value you assume yourself: what it rests on, truthfully", str_max(200)))),
+        ("add_on_top", opt(desc("set: write also where a filter load of the same case already acts; only when the person wants both", bool_()))),
+    ])
+}
+
+fn list_loads() -> Schema {
+    obj(vec![
+        ("elements", opt(desc("Refs such as floor:3 or wall:7; every element when left out", arr_max(str_(), 500)))),
+        ("case", opt(str_max(80))),
+    ])
+}
+
 fn place_footings() -> Schema {
     obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
 }
@@ -2059,7 +2093,7 @@ fn restore_version() -> Schema {
     obj(vec![("id", desc("Id of the version to restore, from list_versions", int_range(0, VERSION_ID_MAX)))])
 }
 
-const RUN_MODAL_ANALYSIS_HELP: &str = "Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities and the permanent load cases. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.";
+const RUN_MODAL_ANALYSIS_HELP: &str = "Run modal analysis of the structure (the command Run modal analysis): the analytical model with mass from the member densities, the slabs' own weight and the permanent load cases; variable loads and walls are not in it. Answers per mode the period, frequency and participating mass ratios X, Y, Z, the cumulative ratios, the Sturm check and the review note, and shows `mode` in the Design values window and over the 3D view. The design is unchanged. A frame without supports is refused: place_footings first.";
 
 fn run_modal_analysis() -> Schema {
     obj(vec![("mode", opt(desc("Mode to show, 1 is the longest period; default 1", int_range(1, 6))))])
@@ -2193,7 +2227,7 @@ fn make_family() -> Schema {
     ])
 }
 
-const DEFINE_FAMILY_HELP: &str = "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} rounds or cuts edges, a size too big is cut to fit; a body without mat takes one by its name (bolt steel); `bend` rounds sweep corners; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.";
+const DEFINE_FAMILY_HELP: &str = "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], joints (moving parts):[\"Name hinge|slide moves(forms, nests) at(x,y,z) dir(z) range(0deg,90deg) [rest(v)] [on(Joint)] [drive(expr)]\"], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} rounds or cuts edges, a size too big is cut to fit; a body without mat takes one by its name (bolt steel); `bend` rounds sweep corners; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.";
 
 const CREATE_GEOMETRY_HELP: &str = "Plan: create real geometry with geometry operations: {action: solid|mass|boolean|void|reshape|convert|freeform|edit_point|thicken|trim|rebuild|panelize|surface_shell|gridshell|member|member_ends|plate, ...} or {op: pattern, ...}. Forms are extrude, revolve, sweep, loft, swept_blend of profiles (rect, circle, ring, polygon, I, H, tube...). A freeform NURBS surface or shell (roof, canopy, facade) is {action: freeform, level, surface: {by: loft, curves: [{pts: [P3...], fit: through|control|polyline, degree}]} | {by: ruled, a, b} | {by: revolve, profile, axis_a, axis_b, angle} | {by: points, rows: [[P3...]...]} | {by: network, u_curves, v_curves, degree, tolerance} (every u-curve crosses every v-curve) | {by: dome, center, radius, rise} | {by: vault, a, b, span, rise}, thickness, side: normal|reverse|center, trim: {outer, holes} in 0..1 uv}; edit_point moves control point i, j; thicken sets the shell; trim cuts it; rebuild {target, count_u, count_v, degree_u, degree_v} gives a new control net and reports the deviation. A curtain system on a freeform surface is {action: panelize, host, columns, rows, pattern: quad|triangle|diamond, planarize: rounds, mullion: {width, depth}, glass, flat, cold}; columns and rows are {by: count, n} | {by: equal, n} (equal length) | {by: width, width}, rows also {by: heights, heights: [...]} (floor lines); the receipt counts flat, cold- and hot-bent panels. A roof or slab on a freeform surface is {action: surface_shell, host, kind: roof|slab, layers: [{thickness, material, name}], side: normal|reverse|center, openings: [[P2...]] (plan polygons cut through)}; it follows later host edits. A diagrid, gridshell or cable net is {action: gridshell, level, host: {shape: dome, center, radius, rise, oculus} | {shape: vault, a, b, span, rise} | {shape: hypar, center, lx, ly, rise, angle} | {shape: plane, corner, w, h, angle} | {shape: paraboloid, vertex, radius, depth, hub, tilt, azimuth} (dish; stands on its hub ring), kind: diagrid|gridshell|cable_net, pattern: diagrid|triangular|quad_braced|quad, count_u, count_v, supports: base|edges|corners, member: \"CHS 88.9x5\" (catalogue section), edge, node (ball diameter)}. A real beam or brace row is {action: member, level, start, end, section: \"CHS 88.9x5\", role: beam|brace, rotation}; {action: convert, target, to: beam|brace|column} types a straight extrusion solid (section matched or made, material kept); {action: member_ends, target, start, end} moves the ends of a solid, beam, brace or column onto work points (their `axis` in get_element); a plate is {action: plate, level, outline: [P3...], thickness, openings: [[P3...]], material}: flat ones become slabs with holes, upright rectangular ones walls with a void opening per opening. Write lengths as bare numbers in metres and points as [x, y, z] (shortest); an angle is {v, unit}. Repeat a part with {op: pattern}. A boolean works on masses (make operands with action mass) and keeps both (`keep_tool` true), adding a linked result mass. Later operations name the creating op i of `ops` as {by: new, slot: i}. Draft only: nothing reaches the model before Apply.";
 
@@ -3328,6 +3362,7 @@ const LOAD_FAMILY_HELP: &str = "Plan: load a family. First family_find: known on
 static CATALOG: &[ToolSpec] = &[
     read("get_context", "Current view, level, units, selection, model totals and the generated projects with their specs.", no_args),
     read("list_levels", "All levels with ids and elevations.", no_args),
+    read("list_loads", "Stored gravity loads element by element: load case, value, who set it and the tonnes per case. Downwards only.", list_loads),
     read("list_materials", "Project materials: name, color, hatch, density, how many element rows use each and the look (library class) each shows in 3D; then the look library (class, colour, texture, roughness, metallic) and how many elements have no look. Use these exact names in layers and materials; an unknown name is flagged on the plan. A name with a class word (steel S355, glulam GL24h, concrete C30/37, asphalt) shows that class; give every element such a material, never leave it empty.", no_args),
     read("list_types", "Types, optionally of one category.", list_types).at_version(2),
     read("list_params", "Parameters, optionally of one category.", params_of),
@@ -3348,9 +3383,9 @@ static CATALOG: &[ToolSpec] = &[
     read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(2),
     read("export_dwg", "Offer the drawing sheets for saving as one DWG file (version 2000), a layout per sheet: the person confirms the card and, without `path`, picks the file. `path` is a relative .dwg name in the project folder. Nothing is written here.", export_dwg).as_kind(Kind::Export),
     read("family_export", "Offer a family as a 3D file: glTF 2.0 (.glb) or STEP AP242 (.step), one node or part per body, one type. The person confirms the card and, without `path`, picks the file. `path` is a relative name in the project folder. Nothing is written here.", family_export).as_kind(Kind::Export),
-    read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(2),
+    read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(3),
     read("mark_checkpoint", "Mark the model as it stands now and note its findings. Answers a token; run_checks with since set to the name or the token then lists only what changed after it.", mark_checkpoint),
-    read("clash", "Find clashes between two groups of elements.", clash),
+    read("clash", "Find clashes between two groups of elements, also across linked models.", clash).at_version(2),
     read("norms_lookup", "Country norm pack (read only): rules with document, clause, value and unit, or the pack's dims, programme, assemblies, drawing settings, sources with licences, or the list of packs. The pack is the one stored in the project, else the nearest to `lang`/`region`. `verified: false` marks a number not yet checked against its source: advice, not a requirement.", norms_lookup),
     read("norms_check", "Run a country norm pack on the model: formula, ratio, adjacency, stack, travel distance and room programme checks plus the pack's parameter rules. Findings carry document, clause, measured and required values; `hard: false` findings come from numbers not verified against the source and are advice only. Not proof of code compliance.", norms_check),
     read("norms_programme", "Room programme of a typology from the country pack: the variant for a number of rooms (rooms with kinds, minimum areas, allowed kinds, circulation and storage limits, source and clause). Use it to fill a brief before generate_project.", norms_programme),
@@ -3486,6 +3521,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(3),
     propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(3),
     propose("room_loads", "Plan: heating and cooling load of every room (or the listed ones) from walls, windows, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.", room_loads).plan_item(),
+    propose("set_loads", "Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. The program fills in no value: take it from the person, or state your own in assumption for them to confirm.", set_loads).plan_item().with_effect(Effect::Overwrites),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item().at_version(2),
     propose("place_foundation", "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.", place_foundation).plan_item(),
     propose("size_members", "Plan: a section for every column and beam from its span and load: floors and roofs are taken down to the beams, columns and walls under them, members of one type, level and span get one size of their own material. Members that pass stay. The reply names old and new sections, what governs and every assumption: repeat them, it is a preliminary sizing, not a code verification. All pass: no_effect.", size_members).plan_item().with_effect(Effect::Overwrites),
@@ -4167,6 +4203,7 @@ mod tests {
         "panel_schedule",
         "get_context",
         "list_levels",
+        "list_loads",
         "list_materials",
         "list_types",
         "list_params",
@@ -4315,6 +4352,7 @@ mod tests {
         "create_room",
         "place_footings",
         "room_loads",
+        "set_loads",
         "annotate_plans",
         "create_terrain",
         "edit_terrain",

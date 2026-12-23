@@ -101,5 +101,6 @@
  "api.cmd.restore_version": "Yêu cầu khôi phục một phiên bản đã lưu",
  "api.cmd.plan_rooms": "Mặt bằng từ danh sách phòng, kèm số liệu",
  "api.cmd.layout_services": "Lập kế hoạch hệ thống kỹ thuật toàn tòa nhà",
- "api.cmd.place_underlay": "Đặt ảnh đính kèm hoặc trang PDF đã quét dưới mặt bằng theo tỷ lệ đã biết"
+ "api.cmd.place_underlay": "Đặt ảnh đính kèm hoặc trang PDF đã quét dưới mặt bằng theo tỷ lệ đã biết",
+ "api.cmd.list_loads": "Liệt kê tải trọng trên cấu kiện"
 }

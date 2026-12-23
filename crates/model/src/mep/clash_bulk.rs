@@ -2,14 +2,18 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Repeated clashes: grouping by system and element type, and one bulk fix per group (one undo).
 
-use std::collections::HashMap;
+use std::cell::OnceCell;
+use std::collections::{HashMap, HashSet};
 
 use ddc_geom::math::v3;
-use ddc_geom::mep::clash::Aabb;
+use ddc_geom::mep::clash::{Aabb, Body};
 use rusqlite::OptionalExtension;
 
-use super::clash_set::{is_mep, ClashFix, ClashHit, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey};
-use crate::{Error, Model};
+use super::clash_set::{
+    cat_of, is_mep, net_bodies, ClashFix, ClashHit, ClashInput, ClashItem, ClashParams, ClashSide, ClashStatus, ElKey,
+    CLASH_CATS,
+};
+use crate::{Error, Model, RunSpec};
 
 /// Sleeve clearance around a pipe of this outer size or less; bigger runs get `SLEEVE_CLEAR`.
 const SMALL_PIPE: f64 = 0.065;
@@ -17,6 +21,8 @@ const SMALL_PIPE_CLEAR: f64 = 0.025;
 const SLEEVE_CLEAR: f64 = 0.05;
 /// Bulk sleeves are cut in whole steps of this size.
 pub const SLEEVE_STEP: f64 = 0.05;
+/// Ends this close are one joint for the network (wider than its own tolerance).
+const JOINT: f64 = 0.01;
 /// A run sloping more than this is a riser, not a run to jog past.
 const JOG_MAX_SLOPE: f64 = 0.1;
 /// With no ceiling under a run, a jog down keeps this clear height above the floor.
@@ -118,6 +124,21 @@ fn item_of(h: &ClashHit) -> ClashItem {
     }
 }
 
+/// An end of one run lies on the other.
+fn joined(a: &[(f64, f64, f64)], b: &[(f64, f64, f64)]) -> bool {
+    let touches = |p: &[(f64, f64, f64)], on: &[(f64, f64, f64)]| {
+        [p.first(), p.last()].into_iter().flatten().any(|e| {
+            on.windows(2).any(|w| {
+                let (a, b) = (v3(w[0].0, w[0].1, w[0].2), v3(w[1].0, w[1].1, w[1].2));
+                let (d, r) = (b - a, v3(e.0, e.1, e.2) - a);
+                let t = (r.dot(d) / d.dot(d).max(1e-18)).clamp(0.0, 1.0);
+                (r - d * t).len() < JOINT
+            })
+        })
+    };
+    touches(a, b) || touches(b, a)
+}
+
 /// XY distance from point `q` to segment `p0`-`p1`.
 fn seg_dist(q: (f64, f64), p0: (f64, f64, f64), p1: (f64, f64, f64)) -> f64 {
     let (dx, dy) = (p1.0 - p0.0, p1.1 - p0.1);
@@ -139,6 +160,9 @@ pub fn clash_model_key(k: &ElKey) -> ElKey {
         _ => k.clone(),
     }
 }
+
+/// Every solid and run a jog is weighed against, read once for a whole group of fixes.
+pub(crate) type JogScene = OnceCell<Option<ClashInput>>;
 
 impl Model {
     /// Table key back to the clash key (`mep_run` 7 -> `pipe` 7).
@@ -236,12 +260,132 @@ impl Model {
         Ok(hits)
     }
 
-    fn bulk_one(&self, it: &ClashItem, mode: BulkMode, gap: f64) -> Result<ClashFix, Error> {
+    /// Refuses a reroute whose network could not be built (stored, it would export no IFC),
+    /// and one that makes the clashes no better: into a new element, or as many as before.
+    /// A network that already cannot be built is not held against the fix.
+    pub(crate) fn jog_buildable(&self, fix: &ClashFix, scene: &JogScene) -> Result<(), Error> {
+        let ClashFix::Reroute { run, spec } = fix else { return Ok(()) };
+        let spec = super::dedup_points(spec)?;
+        let old = self.mep_run(*run)?;
+        let near = self.jog_near(*run, old.system, &spec.points)?;
+        let specs: Vec<RunSpec> = near.iter().map(|&id| self.mep_run(id)).collect::<Result<_, _>>()?;
+        let ports = self.ports_now()?;
+        let build = |new: Option<&RunSpec>| {
+            let specs = near
+                .iter()
+                .zip(&specs)
+                .map(|(id, s)| new.filter(|_| id == run).unwrap_or(s).clone())
+                .collect();
+            self.network_of(near.clone(), specs, &ports.all)
+        };
+        let now = build(None);
+        let new = match build(Some(&spec)) {
+            Ok(n) => n,
+            Err(e) if now.is_ok() => {
+                return Err(Error::Invalid(format!("jog refused, the new route cannot be built: {e}")))
+            }
+            Err(_) => return Ok(()),
+        };
+        let Ok(now) = now else { return Ok(()) };
+        let Some(scene) = scene.get_or_init(|| self.jog_scene()) else { return Ok(()) };
+        let key = (cat_of(old.section.domain).to_string(), *run);
+        // a run joined to it shares the fitting there: no clash
+        let own: HashSet<ElKey> = near
+            .iter()
+            .zip(&specs)
+            .filter(|(id, s)| *id != run && (joined(&old.points, &s.points) || joined(&spec.points, &s.points)))
+            .map(|(id, s)| (cat_of(s.section.domain).to_string(), *id))
+            .collect();
+        let met = |net: &super::MepNetwork| -> HashSet<ElKey> {
+            match net_bodies(net, 0.0, |r| r == *run).pop() {
+                Some((_, body)) => scene.met_by(&key, body).into_iter().filter(|k| !own.contains(k)).collect(),
+                None => HashSet::new(),
+            }
+        };
+        let (before, after) = (met(&now), met(&new));
+        if let Some(k) = after.iter().filter(|k| !before.contains(*k)).min() {
+            return Err(Error::Invalid(format!("jog refused, the new route would run into {}:{}", k.0, k.1)));
+        }
+        if !before.is_empty() && after.len() >= before.len() {
+            return Err(Error::Invalid(format!("jog refused, it clears no clash: {} before and after", before.len())));
+        }
+        Ok(())
+    }
+
+    fn jog_scene(&self) -> Option<ClashInput> {
+        let p = ClashParams {
+            a: ClashSide::cats(&[]),
+            b: ClashSide::cats(&CLASH_CATS),
+            tolerance: 0.01,
+            clearance: false,
+        };
+        self.clash_input(&p).ok()
+    }
+
+    /// The body of run `run` as it is stored now.
+    fn jog_body(&self, run: i64) -> Result<Option<(ElKey, Body)>, Error> {
+        let spec = self.mep_run(run)?;
+        let near = self.jog_near(run, spec.system, &spec.points)?;
+        let specs: Vec<RunSpec> = near.iter().map(|&id| self.mep_run(id)).collect::<Result<_, _>>()?;
+        let ports = self.ports_now()?;
+        let key = (cat_of(spec.section.domain).to_string(), run);
+        let Ok(net) = self.network_of(near, specs, &ports.all) else { return Ok(None) };
+        Ok(net_bodies(&net, 0.0, |r| r == run).pop().map(|(_, body)| (key, body)))
+    }
+
+    /// The runs whose fittings a new route `points` of `run` can change: two joints away, or the
+    /// whole system when it has a fall, where ends one over the other in plan are one joint.
+    pub(crate) fn jog_near(&self, run: i64, system: i64, points: &[(f64, f64, f64)]) -> Result<Vec<i64>, Error> {
+        let all: Vec<(i64, Vec<(f64, f64, f64)>, f64)> = {
+            let mut st = self.db.prepare_cached("SELECT id, points, slope FROM mep_run WHERE system=?1 ORDER BY id")?;
+            let rows = st.query_map([system], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, f64>(2)?))
+            })?;
+            let read: Result<Vec<_>, _> = rows
+                .map(|r| r.map(|(id, p, slope)| (id, super::parse_points(&p).unwrap_or_default(), slope)))
+                .collect();
+            read?
+        };
+        if all.iter().any(|r| r.2 != 0.0) {
+            return Ok(all.iter().map(|r| r.0).collect());
+        }
+        let mut near = vec![run];
+        for _ in 0..2 {
+            let shapes: Vec<&[(f64, f64, f64)]> = all
+                .iter()
+                .filter(|r| near.contains(&r.0))
+                .map(|r| r.1.as_slice())
+                .chain([points])
+                .collect();
+            let more: Vec<i64> = all
+                .iter()
+                .filter(|r| !near.contains(&r.0) && shapes.iter().any(|s| joined(s, &r.1)))
+                .map(|r| r.0)
+                .collect();
+            near.extend(more);
+        }
+        near.sort_unstable();
+        Ok(near)
+    }
+
+    fn bulk_one(&self, it: &ClashItem, mode: BulkMode, gap: f64, scene: &JogScene) -> Result<ClashFix, Error> {
+        let fix = self.bulk_plan(it, mode, gap, scene)?;
+        // two runs: the run that gives way has been tried already
+        if !(is_mep(&it.a.0) && is_mep(&it.b.0)) {
+            self.jog_buildable(&fix, scene)?;
+        }
+        Ok(fix)
+    }
+
+    fn bulk_plan(&self, it: &ClashItem, mode: BulkMode, gap: f64, scene: &JogScene) -> Result<ClashFix, Error> {
+        let two = is_mep(&it.a.0) && is_mep(&it.b.0);
         match mode {
             BulkMode::Sleeve => self.clash_fix_sleeve_sized(it, gap),
+            BulkMode::JogUp if two => self.give_way_in(it, Some(true), gap, scene),
+            BulkMode::JogDown if two => self.give_way_in(it, Some(false), gap, scene),
             BulkMode::JogUp => self.clash_fix_reroute(it, true, gap),
             BulkMode::JogDown => self.clash_fix_reroute(it, false, gap),
-            BulkMode::Jog if is_mep(&it.a.0) && is_mep(&it.b.0) => self.clash_fix_give_way(it, None, gap),
+            BulkMode::Jog if two => self.give_way_in(it, None, gap, scene),
             BulkMode::Jog => self.clash_fix_reroute(it, true, gap),
         }
     }
@@ -413,8 +557,9 @@ impl Model {
     ) -> Result<BulkReport, Error> {
         let hits = self.clash_group_hits(key)?;
         let mut r = BulkReport { found: hits.len(), ..BulkReport::default() };
+        let scene = JogScene::new();
         for h in &hits {
-            match self.bulk_one(&item_of(h), mode, gap) {
+            match self.bulk_one(&item_of(h), mode, gap, &scene) {
                 Ok(_) => r.fixed += 1,
                 Err(e) => r.skipped.push((h.a.clone(), h.b.clone(), e.to_string())),
             }
@@ -444,10 +589,21 @@ impl Model {
             let m = self;
             let hits = m.clash_group_hits(key)?;
             let mut r = BulkReport { found: hits.len(), ..BulkReport::default() };
+            let mut scene = JogScene::new();
             for h in &hits {
-                match m.bulk_one(&item_of(h), mode, gap) {
+                match m.bulk_one(&item_of(h), mode, gap, &scene) {
                     Ok(f) => {
-                        m.apply_clash_fix(&f)?;
+                        if let ClashFix::Reroute { run, spec } = &f {
+                            // weighed already
+                            m.update_mep_run(*run, spec)?;
+                            if let Some(Some(s)) = scene.get_mut() {
+                                if let Some((key, body)) = m.jog_body(*run)? {
+                                    s.replace(&key, body);
+                                }
+                            }
+                        } else {
+                            m.apply_clash_fix(&f)?;
+                        }
                         r.fixed += 1;
                     }
                     Err(e) => r.skipped.push((h.a.clone(), h.b.clone(), e.to_string())),
@@ -471,6 +627,10 @@ impl Model {
     /// or over then under (`None`), inside the ceiling void. Same priority: if it cannot, the
     /// other one tries. The run of higher priority never moves; no room is an error with the reason.
     pub fn clash_fix_give_way(&self, item: &ClashItem, up: Option<bool>, gap: f64) -> Result<ClashFix, Error> {
+        self.give_way_in(item, up, gap, &JogScene::new())
+    }
+
+    fn give_way_in(&self, item: &ClashItem, up: Option<bool>, gap: f64, scene: &JogScene) -> Result<ClashFix, Error> {
         let area = |k: &ElKey| -> Result<f64, Error> {
             let (w, h) = self.mep_run(k.1)?.section.envelope().wh();
             Ok(w * h)
@@ -502,6 +662,7 @@ impl Model {
             let (z0, z1) = (zs.iter().cloned().fold(f64::INFINITY, f64::min), zs.iter().cloned().fold(f64::NEG_INFINITY, f64::max));
             let ob = Aabb::of([v3(item.lo[0], item.lo[1], z0 - oh / 2.0), v3(item.hi[0], item.hi[1], z1 + oh / 2.0)]);
             let fix = self.reroute_around(mover.1, &ob, up, gap)?;
+            self.jog_buildable(&fix, scene)?;
             let m = self.mep_run(mover.1)?;
             let (_, mh) = m.section.envelope().wh();
             let zm = m

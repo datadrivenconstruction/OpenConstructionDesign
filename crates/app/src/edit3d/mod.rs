@@ -8,6 +8,8 @@
 //! temporary dimensions with value entry.
 //! One action is one undo step: a grip uses `run_op`, a compound move uses `apply_ext`.
 
+pub mod comp_dims;
+pub mod joint_view;
 pub mod create;
 pub mod del3d;
 pub mod detail3d;
@@ -188,6 +190,8 @@ enum Drag3 {
 
 #[derive(Default)]
 pub struct Edit3d {
+    /// Dimension arrows of the selected family instance.
+    pub comp_dims: comp_dims::CompDims,
     pub tool: Tool,
     /// Show the gizmo at the selection.
     pub gizmo: bool,
@@ -487,6 +491,9 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     let tab = busy || over;
     // a selected measurement takes Delete and Ctrl+C from the elements
     let measure_picked = e.tool == Tool::Measure && e.ms.selected.is_some();
+    a.ed.joint_view.settle(ctx.cumulative_pass_nr());
+    // an arrow or a joint handle that is pulled or focused keeps its keys
+    let (handle_keys, joint_esc) = (e.comp_dims.dims.takes_keys() || a.ed.joint_view.takes_keys(), a.ed.joint_view.takes_esc());
     let mut keys = vec![];
     let mut clear_sel = false;
     let mut delete = false;
@@ -513,6 +520,11 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                 ..
             } => {
                 use egui::Key as K;
+                // a dimension arrow is being pulled or has the focus: the keys are its own,
+                // so that Backspace erases a digit and Esc returns the size
+                if handle_keys || (joint_esc && *key == K::Escape) {
+                    return true;
+                }
                 // Delete and Backspace remove the picked elements when no tool is running
                 if !busy && modifiers.is_none() && matches!(key, K::Delete | K::Backspace) {
                     delete |= *pressed;
@@ -584,6 +596,14 @@ pub fn show(ui: &mut egui::Ui, view: &mut Viewport, scene: &Scene, ed: &mut Edit
     let rect = ui.available_rect_before_wrap();
     e.frame(ui, view, scene, ed, rect);
     e.sync_scope(ed);
+    let one = match e.sel.as_slice() {
+        [t] if t.cat == Cat::Comp && e.tool == Tool::Select => Some(t.id),
+        _ => None,
+    };
+    // the arrows measure the drawn shape: not while the part is shown moved
+    let one = one.filter(|_| !ed.joint_view.changed());
+    comp_dims::show(ui, &mut e.comp_dims, view, ed, one, rect);
+    joint_view::show(ui, view, scene, ed, rect, e.tool == Tool::Select);
     view.e3 = e;
     // map data shown in 3D names its sources there too, as its licence asks
     let v = ui.visuals();
@@ -959,6 +979,10 @@ impl Edit3d {
         };
         let old = bodies.out_of_date(ed, scene);
         ray_hits.retain(|h| !old.contains(&h.body));
+        // behind a part shown moved nothing is hovered or picked; what is in front of it is
+        if let (Some(p), Some(look)) = (pointer, view.ray_at(rect.center())) {
+            ray_hits.retain(|h| !ed.joint_view.hides(p, h.point.dot(look.dir)));
+        }
         // hover, Tab and click share one list: the status bar filter and pins apply to all
         let hits = match &self.drag {
             None | Some(Drag3::Box { .. }) => crate::pick_rules::filter3(ed, ray_hits.clone()),
@@ -1096,7 +1120,8 @@ impl Edit3d {
         ports::show(&painter, view, ed, &cam, self.tool, bodies, pointer, self.drag.is_some(), self.ru);
 
         // ---- grips ----
-        let mut over_handle = false;
+        // a press on a dimension arrow is not a press on the model
+        let mut over_handle = pointer.is_some_and(|p| self.comp_dims.dims.over(p) || ed.joint_view.over(p) || ed.joint_view.over_body(p) && hits.is_empty());
         let gs = if self.tool == Tool::Select {
             self.grips(ed)
         } else {

@@ -2952,6 +2952,7 @@ pub fn overlay(app: &EditorApp, ctx: &egui::Context, area: egui::Rect) {
     preview::paint_3d(ctx, &app.view, &app.ed);
     if app.view3d {
         crate::ai::applied_glow::paint_3d(app, ctx);
+        crate::loads_ui::paint_3d(app, ctx);
     }
     found::view_panel(ctx, &app.sh.theme, &app.sh.cat, area);
     // the comparison's ghosts carry the comparison window's legend, not the draft's

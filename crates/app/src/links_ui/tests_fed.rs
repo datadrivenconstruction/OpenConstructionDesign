@@ -248,9 +248,11 @@ fn cube(at: [f64; 3]) -> load::Elem {
         ]);
     }
     load::Elem {
+        name: String::new(),
         kind: "mesh",
         id: 0,
         guid: String::new(),
+        domain: "",
         role: Role::Building,
         body: Body {
             pos,

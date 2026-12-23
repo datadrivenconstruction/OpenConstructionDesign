@@ -51,6 +51,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("model_summary", model_summary),
     ("get_context", get_context),
     ("list_levels", list_levels),
+    ("list_loads", list_loads),
     ("list_materials", list_materials),
     ("list_types", list_types),
     ("list_params", list_params),
@@ -241,6 +242,67 @@ fn list_levels(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             .collect();
     let mut o = out(c);
     o.list("levels", &items);
+    Ok(o.finish().into())
+}
+
+/// Stored gravity loads element by element, with who set each and the tonnes per load case.
+fn list_loads(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let wanted: Option<Vec<(String, i64)>> = a["elements"].as_array().map(|refs| {
+        refs.iter()
+            .filter_map(|r| {
+                let (cat, id) = r.as_str()?.split_once(':')?;
+                Some((table_of(cat).to_string(), id.parse().ok()?))
+            })
+            .collect()
+    });
+    let case = a["case"].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let filters = super::modify_plan::load_filters(&c.ed);
+    let rows = c.ed.model.load_rows_with(wanted.as_deref(), &filters).map_err(|e| e.to_string())?;
+    let mut per_case: Vec<(String, f64)> = vec![];
+    let mut items: Vec<J> = vec![];
+    for r in rows.iter().filter(|r| case.is_none_or(|c| r.case.eq_ignore_ascii_case(c))) {
+        match per_case.iter_mut().find(|c| c.0 == r.case) {
+            Some(c) => c.1 += r.force,
+            None => per_case.push((r.case.clone(), r.force)),
+        }
+        let cat = match r.table.as_str() {
+            "slab" => "floor",
+            "col" => "column",
+            other => other,
+        };
+        let unit = match r.kind.as_str() {
+            "area" => "kN/m2",
+            "line" => "kN/m",
+            _ => "kN",
+        };
+        let si = ["p", "q1", "f"].iter().find_map(|k| r.value[*k].as_f64()).unwrap_or(0.0);
+        let who = match r.src.as_str() {
+            "manual" => "person",
+            "ai:assumption" => "assumption confirmed",
+            other => other,
+        };
+        items.push(json!({"element": format!("{cat}:{}", r.element), "case": r.case, "category": r.category,
+            "kind": r.kind, "value": fmt::num(si / 1000.0), "unit": unit, "who": who, "why": r.why,
+            "tonnes": fmt::num(r.force / 9806.65)}));
+        if let (Some(q), Some(item)) = (&r.filter, items.last_mut()) {
+            item["from_filter"] = json!(q);
+        }
+        // where on the element: metres from its start
+        for (key, name) in [("x1", "from"), ("x2", "to"), ("x", "at")] {
+            if let (Some(x), Some(item)) = (r.value[key].as_f64(), items.last_mut()) {
+                item[name] = json!(fmt::num(x));
+            }
+        }
+    }
+    let totals: Vec<J> =
+        per_case.iter().map(|c| json!({"case": c.0, "tonnes": fmt::num(c.1 / 9806.65)})).collect();
+    let mut o = out(c);
+    o.put("totals_downwards", &J::Array(totals));
+    let unresolved: Vec<&String> = filters.iter().filter(|f| f.1.is_err()).map(|f| &f.0).collect();
+    if !unresolved.is_empty() {
+        o.put("unresolved_filter_loads", &json!(unresolved));
+    }
+    o.list("loads", &items);
     Ok(o.finish().into())
 }
 
@@ -1682,6 +1744,23 @@ fn finding_cite(f: &Finding, defs: &[ddc_model::checks::RuleDef], cat: &ddc_ui::
     json!({"title": title, "clause": clause, "text": text, "cite": cite})
 }
 
+/// The moving parts a clash answer does not cover, with the reason for each; `None` when none.
+fn motion_note(c: &Core, scope: &CheckScope) -> Result<Option<J>, String> {
+    let mut unchecked = c.ed.model.swing_unchecked().map_err(|e| e.to_string())?;
+    if let CheckScope::Elements(keys) = scope {
+        unchecked.retain(|u| keys.iter().any(|k| k.0 == "comp" && k.1 == u.comp));
+    }
+    let parts: Vec<J> = unchecked
+        .iter()
+        .take(MAX_FINDINGS)
+        .map(|u| {
+            let why = if u.unbounded { "its formula gives no bound on the travel" } else { "only the drawn position is compared; call clash with motion true" };
+            json!({"part": el_text(&("comp".to_string(), u.comp)), "reason": why})
+        })
+        .collect();
+    Ok((!unchecked.is_empty()).then(|| json!({"count": unchecked.len(), "parts": parts})))
+}
+
 fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let started = web_time::Instant::now();
     let ids = str_list(&a["rules"]);
@@ -1721,9 +1800,13 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let defs = c.ed.model.project_rules().map_err(|e| e.to_string())?;
     let company: Vec<String> = defs.iter().map(|r| r.id.clone()).collect();
     found.sort_by_key(|f| f.severity);
+    let by_kind = by_cause(&mut found);
     let total = true_total(&found);
     let summary = checks_summary(&scope, &ran, &found);
     let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    let listed = found.len();
+    let skip = a["offset"].as_u64().map_or(0, |n| n as usize).min(listed);
+    found.drain(..skip);
     found.truncate(MAX_FINDINGS);
     let mut list = Vec::with_capacity(found.len());
     for f in found {
@@ -1752,12 +1835,18 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mut o = out(c);
     o.put("summary", &json!(summary));
     o.put("total", &json!(total));
-    if total > list.len() {
-        o.put("shown", &json!(format!("showing {} of {total}; narrow by rules or scope for the rest", list.len())));
+    if !by_kind.is_empty() {
+        o.put("clashes_by_kind", &json!(by_kind));
     }
     o.put("rules_ran", &json!(ran));
     o.put("rules_not_run", &json!(not_run));
     o.put("rules_failed", &json!(failed));
+    // said apart from the findings: the list is cut to a page and Info goes last
+    if ran.iter().any(|r| *r == "clashes") {
+        if let Some(note) = motion_note(c, &scope)? {
+            o.put_own("motion_not_checked", &note);
+        }
+    }
     o.put("company_rules", &json!(company));
     o.put("basis", &json!("Model checks only: passing means these rules found nothing. It is not proof of code compliance."));
     o.put("token", &json!(super::checkpoints::token_text(head)));
@@ -1769,8 +1858,44 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         resolved.truncate(MAX_FINDINGS);
         o.put("resolved", &json!(resolved));
     }
-    o.list("findings", &list);
+    // the page leaves room for the lines that say what follows it
+    let cap = o.left().saturating_sub(250);
+    let n = o.list_capped("findings", &list, cap);
+    if total > n {
+        let more = if skip + n < listed { "next.offset gives the next page" } else { "the rest is only counted" };
+        o.put("shown", &json!(format!("showing {n} of {total} from offset {skip}; {more}; rules or scope narrow")));
+    }
+    if n > 0 && skip + n < listed {
+        o.put("next", &json!({"offset": skip + n}));
+    }
     Ok(o.finish().into())
+}
+
+/// Puts the clashes of one cause beside each other (rule, pair of kinds, then the element met),
+/// and counts them by pair of kinds, the commonest first.
+fn by_cause(found: &mut [ddc_model::checks::Finding]) -> Vec<J> {
+    let kinds = |f: &ddc_model::checks::Finding| -> Option<String> {
+        let get = |n: &str| f.args.iter().find(|a| a.0 == n).map(|a| a.1.clone());
+        (f.msg_key == "ai.check.clash").then(|| Some(format!("{} x {}", get("a")?, get("b")?)))?
+    };
+    let mut rules: Vec<&str> = vec![];
+    let mut count: std::collections::BTreeMap<String, usize> = Default::default();
+    for f in found.iter() {
+        if !rules.contains(&f.rule) {
+            rules.push(f.rule);
+        }
+        if let Some(k) = kinds(f) {
+            *count.entry(k).or_default() += 1;
+        }
+    }
+    found.sort_by_cached_key(|f| {
+        let k = kinds(f);
+        let met = k.as_ref().and_then(|_| f.elements.get(1).cloned());
+        (f.severity, rules.iter().position(|r| *r == f.rule), k, met)
+    });
+    let mut count: Vec<(String, usize)> = count.into_iter().collect();
+    count.sort_by(|a, b| b.1.cmp(&a.1));
+    count.into_iter().map(|(k, n)| json!({"kinds": k, "n": n})).collect()
 }
 
 /// Findings a rule found, counting those its cap left out (an `ai.check.more` line carries them).
@@ -1945,7 +2070,7 @@ fn requirements_report(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
 
 /// The words models use for clash groups: the create names (`floor`, `cable_tray`), plurals,
 /// and `mep` for every run category.
-fn clash_cats(words: Vec<String>) -> Vec<String> {
+pub(super) fn clash_cats(words: Vec<String>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for w in words {
         let w = w.trim().to_ascii_lowercase();
@@ -1973,7 +2098,7 @@ fn clash_cats(words: Vec<String>) -> Vec<String> {
     out
 }
 
-fn clash_side(a: &J) -> Result<ClashSide, String> {
+pub(super) fn clash_side(a: &J) -> Result<ClashSide, String> {
     // the model category of floors is slab
     let cats = clash_cats(str_list(&a["cats"]));
     if let Some(bad) = cats.iter().find(|x| !CLASH_CATS.contains(&x.as_str())) {
@@ -2008,7 +2133,7 @@ fn clash_side(a: &J) -> Result<ClashSide, String> {
 
 /// The references of a side as the check names them. One that is not in the model or not in the
 /// side's categories would select nothing and read as "no clashes".
-fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, String> {
+pub(super) fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, String> {
     for k in side.only.iter_mut().flatten() {
         let said = fmt::text(&el_text(k));
         let cat = match k.0.trim().to_ascii_lowercase().as_str() {
@@ -2033,6 +2158,9 @@ fn clash_refs(m: &ddc_model::Model, mut side: ClashSide) -> Result<ClashSide, St
 }
 
 fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if super::coord_tool::wanted(a) {
+        return super::coord_tool::clash(c, a, cx);
+    }
     let params = ClashParams {
         a: clash_refs(&c.ed.model, clash_side(&a["a"])?)?,
         b: clash_refs(&c.ed.model, clash_side(&a["b"])?)?,
@@ -2065,6 +2193,40 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if cx.cancel.is_cancelled() || ddc_geom::cancel::requested() {
         return Err("cancelled".to_string());
     }
+    if a["motion"].as_bool() == Some(true) {
+        phase("clash.running");
+        let mark = c.ed.model.swing_mark().map_err(|e| e.to_string())?;
+        let heard = |done: usize, total: usize| {
+            if let Some(p) = &prog {
+                if total > 0 {
+                    p.set_total(total as u64);
+                    p.set(done as u64);
+                }
+            }
+            !cx.cancel.is_cancelled() && !ddc_geom::cancel::requested()
+        };
+        let inner = prog.clone();
+        let count: ddc_model::TickFn = std::sync::Arc::new(move |_, done, total| {
+            if let Some(p) = &inner {
+                p.set_total(total);
+                p.set(done);
+            }
+        });
+        let input = ddc_model::with_ticks(count, || {
+            c.ed.model.swing_input_with(None, &|stage, done, total| {
+                phase(stage);
+                heard(done, total)
+            })
+        });
+        let input = input.map_err(|e| e.to_string())?;
+        phase("clash.running");
+        let found = input.run(&heard);
+        // what was followed before a stop stays followed, the rest stays listed as not checked
+        c.ed.model.swing_checked(mark, &found);
+        if cx.cancel.is_cancelled() || ddc_geom::cancel::requested() {
+            return Err("cancelled".to_string());
+        }
+    }
     hits.sort_by(|x, y| y.volume.total_cmp(&x.volume));
     let list: Vec<J> = hits
         .iter()
@@ -2079,6 +2241,18 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     if hits.len() > list.len() {
         o.put("shown", &json!(format!("showing {} of {}", list.len(), hits.len())));
+    }
+    let blocked = c.ed.model.swing_blocked().map_err(|e| e.to_string())?;
+    if !blocked.is_empty() {
+        let parts: Vec<J> = blocked
+            .iter()
+            .take(MAX_FINDINGS)
+            .map(|b| json!({"part": el_text(&("comp".to_string(), b.comp)), "meets": b.meets.iter().take(5).map(el_text).collect::<Vec<_>>(), "reaches": b.note}))
+            .collect();
+        o.put_own("motion_blocked", &json!({"count": blocked.len(), "parts": parts}));
+    }
+    if let Some(note) = motion_note(c, &CheckScope::All)? {
+        o.put_own("motion_not_checked", &note);
     }
     o.list("hits", &list);
     Ok(o.finish().into())
@@ -2479,6 +2653,21 @@ mod clash_word_tests {
     }
 
     #[test]
+    fn a_clash_result_with_no_hit_names_the_moving_part_left_out() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let level = ed.model.add_level("M0", 0.0).unwrap();
+        let fam = ed.model.load_family("ddcf 4\nfamily Flap\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\n").unwrap();
+        let ty = ed.model.comp_types(fam).unwrap()[0].0;
+        let id = ed.model.add_component(&ddc_model::CompSpec::at(level, ty, 50.0, 50.0)).unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "clash_motion");
+        let cancel = ddc_ai::convo::CancelToken::new();
+        let cx = CallCx { mode: ddc_ai::convo::Mode::Propose, cancel: &cancel, actor: ddc_ai::convo::ACTOR_CHAT, lang: "en" };
+        let done = clash(run.core_mut(), &json!({"a": {"cats": ["footing"]}, "b": {"cats": ["footing"]}}), &cx).unwrap();
+        let text = &done.reply.text;
+        assert!(text.contains("motion_not_checked") && text.contains(&format!("comp:{id}")), "{text}");
+    }
+
+    #[test]
     fn mep_and_the_create_names_reach_the_clash_categories() {
         assert_eq!(words(&["mep"]), ["duct", "pipe", "tray", "conduit"]);
         assert_eq!(words(&["cable_tray", "Floors", "walls", "mep", "pipe"]), ["tray", "slab", "wall", "duct", "pipe", "conduit"]);
@@ -2526,6 +2715,46 @@ mod clash_word_tests {
         for (r, cats) in [("iso_footing:9999", &["footing"]), ("mep_run:7", &["pipe"]), ("sofa:1", &["footing"]), ("footing:1", &["wall"])] {
             assert!(ask(r.to_string(), cats).is_err(), "{r}");
         }
+    }
+
+    #[test]
+    fn clashes_are_counted_by_kinds_and_listed_by_cause() {
+        let f = |b: &str, met: i64| Finding {
+            rule: "clashes",
+            severity: Severity::Warning,
+            elements: vec![("mep_run".to_string(), 1), (b.to_string(), met)],
+            at: None,
+            measure: None,
+            msg_key: "ai.check.clash",
+            args: vec![("a", "pipe".to_string()), ("b", b.to_string())],
+            fix: Fix::None,
+        };
+        let mut found = vec![f("slab", 2), f("beam", 1), f("slab", 1), f("slab", 2)];
+        let counts = by_cause(&mut found);
+        assert_eq!(counts, vec![json!({"kinds": "pipe x slab", "n": 3}), json!({"kinds": "pipe x beam", "n": 1})]);
+        let met: Vec<_> = found.iter().map(|f| (f.elements[1].0.as_str(), f.elements[1].1)).collect();
+        assert_eq!(met, [("beam", 1), ("slab", 1), ("slab", 2), ("slab", 2)]);
+    }
+
+    #[test]
+    fn run_checks_pages_past_the_first_reply() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let level = ed.levels()[0].0;
+        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+        let wt = ed.model.add_wall_type("W200", &[layer]).unwrap();
+        for y in [0.0, 0.05, 0.1] {
+            ed.model
+                .add_wall(&ddc_model::WallSpec { a: (0.0, y), b: (5.0, y), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+                .unwrap();
+        }
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "check_pages");
+        let cancel = ddc_ai::convo::CancelToken::new();
+        let cx = CallCx { mode: ddc_ai::convo::Mode::Propose, cancel: &cancel, actor: ddc_ai::convo::ACTOR_CHAT, lang: "en" };
+        let mut ask = |offset: u64| run_checks(run.core_mut(), &json!({"rules": ["clashes"], "offset": offset}), &cx).unwrap().reply.text;
+        let (first, past) = (ask(0), ask(1000));
+        assert!(first.contains("wall x wall"), "{first}");
+        assert!(first.contains("ai.check.clash"), "{first}");
+        assert!(!past.contains("ai.check.clash") && past.contains("wall x wall"), "{past}");
     }
 
     #[test]

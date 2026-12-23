@@ -1,0 +1,8 @@
+size 1920x1080
+office-demo
+fit
+loads-demo
+run view.3d
+run view.zoom_fit
+frames 6
+shot view3d-wide.png

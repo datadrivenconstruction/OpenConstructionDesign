@@ -48,6 +48,8 @@ pub mod define;
 #[cfg(test)]
 mod define_tests;
 pub mod doc;
+pub mod adjust;
+pub mod drag;
 pub mod edges;
 pub mod expr;
 pub mod ext;
@@ -58,6 +60,9 @@ pub mod flex;
 pub mod from_feature;
 pub mod from_mesh;
 pub mod gen;
+pub mod joint;
+#[cfg(test)]
+mod joint_tests;
 #[cfg(test)]
 mod gen_tests;
 pub mod kernel;
@@ -113,7 +118,7 @@ mod validate_tests;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
-pub use build::{booleans_made, plant_of, plant_part, Built, Exact, Fault, Frame, Lod, Outline, Part, HOST};
+pub use build::{booleans_made, plant_of, plant_part, Axis3, Built, Exact, Fault, Frame, Lod, Motion, Outline, Part, HOST};
 use repeat::Repeat;
 use expr::{Dim, Expr, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
 
@@ -691,6 +696,13 @@ pub struct Limit {
     pub max: Option<f64>,
 }
 
+fn joint_value_kind(k: joint::JointKind) -> Kind {
+    match k {
+        joint::JointKind::Hinge => Kind::Angle,
+        joint::JointKind::Slide => Kind::Length,
+    }
+}
+
 /// Start of the `FamilyError::Param` message for a value outside its `limit`.
 pub const OUT_OF_RANGE: &str = "out of range";
 
@@ -1200,6 +1212,11 @@ impl Family {
     }
 
     pub fn parse(text: &str) -> Result<Family, FamilyError> {
+        Self::parse_at(text, false)
+    }
+
+    /// `nested`: a definition between `begin` and `end`, which takes the format of its parent.
+    fn parse_at(text: &str, nested_in: bool) -> Result<Family, FamilyError> {
         let text = &*name::canon(text);
         let (body, nested) = ext::split_nested(text)?;
         let text = body.as_str();
@@ -1225,7 +1242,7 @@ impl Family {
             order: vec![],
         };
         for (ln, src) in nested {
-            let c = Family::parse(&src).map_err(|e| FamilyError::Parse {
+            let c = Family::parse_at(&src, true).map_err(|e| FamilyError::Parse {
                 line: ln,
                 msg: format!("nested family: {e}"),
             })?;
@@ -1451,6 +1468,9 @@ impl Family {
             let values = f
                 .assignments(&body)
                 .map_err(|msg| FamilyError::Parse { line: ln, msg })?;
+            if values.iter().any(|(k, _)| k.starts_with(joint::KEY)) {
+                return Err(FamilyError::Parse { line: ln, msg: "a type cannot set a joint position".into() });
+            }
             if !type_names.insert(name.clone()) {
                 return Err(FamilyError::Parse {
                     line: ln,
@@ -1499,6 +1519,13 @@ impl Family {
         f.order = f.dependency_order()?;
         f.check_names()?;
         f.ext.validate(&f)?;
+        joint::validate(&f)?;
+        if !nested_in && f.meta.format < ddcf::JOINT_FORMAT && f.has_joints() {
+            return Err(FamilyError::Parse {
+                line: 1,
+                msg: format!("'joint' needs the 'ddcf {}' header on the first line", ddcf::JOINT_FORMAT),
+            });
+        }
         Ok(f)
     }
 
@@ -1545,6 +1572,12 @@ impl Family {
                 .split_once('=')
                 .ok_or_else(|| format!("expected Key=value, got '{a}'"))?;
             let k = k.trim();
+            if let Some(path) = k.strip_prefix(joint::KEY) {
+                let kind = self.joint_kind(path).ok_or_else(|| format!("unknown joint {path}"))?;
+                let x = constant(joint_value_kind(kind), v.trim().trim_matches('"')).map_err(|e| format!("{k}: {e}"))?;
+                out.push((k.to_string(), x));
+                continue;
+            }
             if let Some(what) = k.strip_prefix(HOST_KEY) {
                 // the host's thickness, taken only by a family that declares a settable length for it
                 let p = self.param(HOST_THICKNESS).filter(|p| {
@@ -1586,7 +1619,8 @@ impl Family {
                 let s = match v {
                     Value::Text(t) => format!("\"{}\"", t.replace('"', "'")),
                     Value::Num(x) => {
-                        let d = self.param(k).map_or(NUMBER, |p| p.kind.dim());
+                        let joint = k.strip_prefix(joint::KEY).and_then(|p| self.joint_kind(p)).map(joint_value_kind);
+                        let d = joint.or_else(|| self.param(k).map(|p| p.kind)).map_or(NUMBER, |k| k.dim());
                         expr::literal(expr::q(*x, d))
                     }
                 };
@@ -1886,7 +1920,19 @@ impl Family {
             msg,
         };
         let mut swaps = vec![];
+        let mut positions = vec![];
         for (k, v) in instance {
+            if let Some(path) = k.strip_prefix(joint::KEY) {
+                let Some(kind) = self.joint_kind(path) else { return Err(perr(k, "unknown joint".into())) };
+                // a tool or a sheet may give it with its unit, as `45deg`
+                let x = match v {
+                    Value::Num(x) => Value::Num(*x),
+                    Value::Text(t) => constant(joint_value_kind(kind), t).map_err(|m| perr(k, m))?,
+                };
+                let Value::Num(x) = x else { return Err(perr(k, "a joint position is a number".into())) };
+                positions.push((path.to_string(), k.clone(), x));
+                continue;
+            }
             if let Some(nest) = k.strip_prefix(ext::NEST_KEY) {
                 let Value::Text(t) = v else { return Err(perr(k, "a nested part swap is text".into())) };
                 self.ext.check_nest_swap(nest, t).map_err(|m| perr(k, m))?;
@@ -1958,6 +2004,21 @@ impl Family {
         }
         r.texts.extend(swaps);
         self.ext.finish(self, &mut r)?;
+        if !positions.is_empty() {
+            let motion = self.motion(&r)?;
+            for (path, key, x) in positions {
+                let Some(j) = motion.find(&path).map(|k| &motion.joints[k]) else {
+                    return Err(perr(&key, "this joint is not movable here".into()));
+                };
+                if j.driven() {
+                    return Err(perr(&key, "follows another joint and cannot be set".into()));
+                }
+                if !(x.is_finite() && x >= j.min - 1e-9 && x <= j.max + 1e-9) {
+                    return Err(perr(&key, format!("{OUT_OF_RANGE}: the joint cannot reach this position")));
+                }
+                r.nums.insert(key, expr::q(x, joint_value_kind(j.kind).dim()));
+            }
+        }
         Ok(r)
     }
 

@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "লেভেল ব্যবধান লক",
  "modify_ops.con.top_to_level": "উপর থেকে লেভেল পর্যন্ত",
  "modify_ops.op.pick_offset": "একটি দেয়াল, একটি লাইন উপাদান বা একটি স্ল্যাব বেছে নিন",
+ "modify_ops.line.follow": "গ্রিড সেখানে সরানো যাবে না: {what} ভেঙে যেত। কিছুই বদলানো হয়নি।",
  "modify_ops.line.not_line": "এই উপাদানে কাটা যায় এমন কোনো লাইন নেই",
  "modify_ops.line.hosted": "এটি তার হোস্ট ({what}) অনুসরণ করে: আগে হোস্ট বদলান বা আলাদা করুন",
  "modify_ops.line.steel": "ইস্পাত সংযোগ {what} একে যুক্ত করে: আগে সংযোগ মুছুন",

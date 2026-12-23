@@ -81,5 +81,6 @@
  "api.cmd.brace_frame": "تكتيف أو جدران قص أو نواة للهيكل",
  "api.cmd.size_foundations": "أساسات تحت الأعمدة والجدران حسب الحمل والتربة",
  "api.cmd.connect_frame": "وصلات عند كل أطراف عناصر الهيكل",
- "api.cmd.reinforce_members": "تسليح جميع العناصر الخرسانية"
+ "api.cmd.reinforce_members": "تسليح جميع العناصر الخرسانية",
+ "api.cmd.set_loads": "تعيين الأحمال على العناصر أو إزالتها"
 }

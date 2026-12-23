@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "खुलाव दीवार में फ़िट नहीं होता: {0}",
  "ai.issue.opening_overlap": "खुलाव {0} से ओवरलैप करता है",
  "ai.issue.wall_warning": "दीवार: {0}",
+ "ai.issue.loose_end": "{0}: एक सिरा अब किसी पर टिका नहीं है",
+ "ai.issue.not_followed": "{0} खिसकाई गई ग्रिड रेखा पर था और साथ नहीं गया",
  "ai.issue.cut_warning": "कट: {0}",
  "ai.issue.room_open": "कमरा बंद नहीं है",
  "ai.issue.material_unknown": "परियोजना में “{0}” नाम की कोई सामग्री नहीं: लागू करने पर डिफ़ॉल्ट गुणों वाली नई बनेगी",

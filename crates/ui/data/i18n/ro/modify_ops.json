@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Blocare distanță între niveluri",
  "modify_ops.con.top_to_level": "Partea de sus până la nivel",
  "modify_ops.op.pick_offset": "Alegeți un perete, un element liniar sau o placă",
+ "modify_ops.line.follow": "Axul nu poate fi mutat acolo: s-ar strica {what}. Nu s-a schimbat nimic.",
  "modify_ops.line.not_line": "Acest element nu are o linie care să poată fi tăiată",
  "modify_ops.line.hosted": "Urmează gazda sa ({what}): schimbați gazda sau desprindeți-l întâi",
  "modify_ops.line.steel": "Conexiunea de oțel {what} îl leagă: ștergeți întâi conexiunea",

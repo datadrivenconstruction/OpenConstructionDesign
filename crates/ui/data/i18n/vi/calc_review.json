@@ -15,5 +15,11 @@
  "calc.review.kind.structural": "Phân tích kết cấu",
  "calc.review.kind.heating": "Tải nhiệt sưởi và làm mát",
  "calc.review.report.checked": "Kiểm tra bởi",
- "calc.review.report.changed": "Đã thay đổi sau lần kiểm tra của"
+ "calc.review.report.changed": "Đã thay đổi sau lần kiểm tra của",
+ "calc.no_density": "Chưa đặt khối lượng riêng: {names}. Trọng lượng bản thân của các vật liệu này không được tính trong kết quả này.",
+ "calc.modal.mass_basis": "Có trong khối lượng: trọng lượng bản thân của cột, dầm và sàn, cùng tải trọng thường xuyên. Không có trong khối lượng: tải trọng tạm thời, tường và {m} t sàn và tải trọng không tựa lên khung.",
+ "calc.modal.old_mass": "Đã cũ: kết quả dao động riêng này đến từ phiên bản trước và thiếu trọng lượng bản thân của sàn. Chu kỳ và lực động đất có thể quá nhỏ. Hãy chạy lại phân tích dao động riêng và nhờ kỹ sư kiểm tra kết quả.",
+ "calc.suspect_lost": "Hãy kiểm tra kết quả này: {m} t sàn và tải trọng không tìm thấy gối đỡ và bị thiếu trong đó.",
+ "calc.suspect_balance": "Hãy kiểm tra kết quả này: tải trọng và phản lực không cân bằng.",
+ "calc.suspect_edges": "Hãy kiểm tra kết quả này: các sàn {names} truyền toàn bộ hoặc phần lớn vào dầm biên hoặc tường của chúng. Các cột khác bên dưới nhận tải quá nhỏ: không thiết kế các cột đó theo kết quả này."
 }

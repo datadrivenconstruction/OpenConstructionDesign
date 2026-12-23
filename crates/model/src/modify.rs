@@ -730,6 +730,7 @@ pub(crate) fn apply(
     }
     let mut map = Remap::default();
     let mut out = vec![];
+    let mut loaded = vec![];
     if copy {
         crate::datum_xf::watermarks(db, s, &ts)?;
     }
@@ -931,7 +932,13 @@ pub(crate) fn apply(
         }
         if copy {
             out.push(nt);
+            let ((table, old), (_, new)) = (table_of(t), table_of(nt));
+            loaded.push((table, old, new));
         }
+    }
+    if copy {
+        s.watermark(db, "load")?;
+        crate::floor_loads::copy(db, &loaded)?;
     }
     if !shifted.is_empty() {
         s.push(crate::mass::follow_shifted(db, &shifted)?);
@@ -2006,7 +2013,7 @@ impl Model {
 
     /// Parallel copy of a wall at `dist` to the left (`left`) or right of the axis; an arc is offset concentrically.
     pub fn offset_wall(&mut self, id: i64, dist: f64, left_side: bool) -> Result<i64, Error> {
-        self.modify("wall_offset", |db, _| {
+        self.modify("wall_offset", |db, s| {
             // an offset copy of one arc of the chain would not follow the spline axis
             crate::wall_spline::refuse_piece(db, id)?;
             let w = wall_row(db, id)?;
@@ -2034,6 +2041,8 @@ impl Model {
                 "UPDATE wall SET ax=?2,ay=?3,bx=?4,by=?5 WHERE id=?1",
                 params![n, a.0, a.1, b.0, b.1],
             )?;
+            s.watermark(db, "load")?;
+            crate::floor_loads::copy(db, &[("wall", id, n)])?;
             Ok(n)
         })
     }
@@ -2230,6 +2239,10 @@ fn split_t_in(db: &Connection, s: &mut Snapshots, wall: i64, t: f64) -> Result<i
             .collect::<Result<Vec<_>, _>>()?;
         v
     };
+    s.watermark(db, "load")?;
+    for id in crate::floor_loads::loads_on(db, "wall", wall)? {
+        s.save(db, "load", "id", id)?;
+    }
     let (new, _) = split_in(db, wall, t)?;
     for (d, refs) in dims {
         let mut rs = parse_refs(&refs)?;

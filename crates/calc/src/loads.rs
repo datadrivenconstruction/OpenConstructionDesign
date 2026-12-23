@@ -6,18 +6,23 @@
 //! - `projected` frame: line load per horizontal length (scaled by the axis' horizontal part);
 //! - area: on a slab panel, by the tributary rule ([`crate::tributary`]) to the members and
 //!   `line_support` walls along its edges; openings remove load;
-//! - self-weight case: members rho A g, slab panels rho t g as an area load (walls carry their
-//!   own weight to their footings outside the frame in P1).
+//! - a slab without a carrying edge rests on the member nodes under it, each with the part of
+//!   the slab nearest to it;
+//! - self-weight case: members rho A g, slab panels the sum of rho t g of their layers as an area
+//!   load (walls carry their own weight to their footings outside the frame in P1).
 //! Stations are along the analytical axis from its first node; a segment with rigid offsets
 //! maps them linearly onto its flexible part and keeps the total load.
 
 use ddc_fem::{Axes, Load as FLoad};
-use ddc_model::{Analytical, Load, LoadCase};
+use ddc_model::{Analytical, Load, LoadCase, SlabWeight};
 use serde_json::Value as J;
 
 use crate::adapter::{to_global, CalcInput, CaseLoads, Seg};
 use crate::tributary::{self as tr, Piece, PieceLoad, P2};
 use crate::{add3, dot3, mul3, norm3, push_resultant, sub3, unit3, Issue, Resolver, P3, G};
+
+/// Issue of a slab whose edges take the load of other columns under it; its key names the slab.
+pub(crate) const EDGES_TAKE_ALL: &str = "edges_take_all";
 
 struct Ex {
     loads: Vec<FLoad>,
@@ -26,6 +31,11 @@ struct Ex {
 }
 
 impl Ex {
+    fn new(case_id: i64, name: &str) -> Ex {
+        let info = CaseLoads { case_id, name: name.to_string(), ..CaseLoads::default() };
+        Ex { loads: vec![], info, issues: vec![] }
+    }
+
     fn intend(&mut self, f: P3) {
         for k in 0..3 {
             self.info.intended[k] += f[k];
@@ -143,18 +153,15 @@ fn at_station(inp: &CalcInput, segs: &[usize], x: f64) -> Option<(usize, f64)> {
 pub(crate) fn expand_case(
     a: &Analytical,
     inp: &CalcInput,
-    pden: &[f64],
+    slabs: &[SlabWeight],
     case: &LoadCase,
     loads: &[&Load],
     resolver: Option<Resolver>,
 ) -> (Vec<FLoad>, CaseLoads, Vec<Issue>) {
-    let mut ex = Ex {
-        loads: vec![],
-        info: CaseLoads { case_id: case.id, name: case.name.clone(), ..CaseLoads::default() },
-        issues: vec![],
-    };
+    let mut ex = Ex::new(case.id, &case.name);
     if case.self_weight {
-        self_weight(a, inp, pden, &mut ex);
+        members_weight(a, inp, &mut ex);
+        slabs_weight(a, inp, slabs, &mut ex);
     }
     for l in loads {
         one(a, inp, l, resolver, &mut ex);
@@ -166,7 +173,24 @@ pub(crate) fn expand_case(
     (ex.loads, ex.info, ex.issues)
 }
 
-fn self_weight(a: &Analytical, inp: &CalcInput, pden: &[f64], ex: &mut Ex) {
+/// Own weight of the slabs alone: every modal run counts it as mass, with or without a load case.
+pub(crate) fn slab_loads(
+    a: &Analytical,
+    inp: &CalcInput,
+    slabs: &[SlabWeight],
+) -> (Vec<FLoad>, CaseLoads, Vec<Issue>) {
+    let mut ex = Ex::new(0, "slabs");
+    slabs_weight(a, inp, slabs, &mut ex);
+    ex.info.count = ex.loads.len();
+    (ex.loads, ex.info, ex.issues)
+}
+
+/// The slab panels whose weight and loads the calculation takes.
+pub(crate) fn is_floor(p: &ddc_model::AnPanel) -> bool {
+    p.kind == "slab" && !matches!(p.role, "excluded" | "line_support")
+}
+
+fn members_weight(a: &Analytical, inp: &CalcInput, ex: &mut Ex) {
     let mut warned = vec![];
     for (si, s) in inp.segs.iter().enumerate() {
         let fm = &inp.frame.members[si];
@@ -184,16 +208,20 @@ fn self_weight(a: &Analytical, inp: &CalcInput, pden: &[f64], ex: &mut Ex) {
         ex.intend(mul3(w, s.flex));
         ex.dist(inp, si, 0.0, s.flex, w, w, Axes::Global);
     }
-    for (j, p) in a.panels.iter().enumerate() {
-        if p.kind != "slab" || p.role == "excluded" || p.role == "line_support" {
+}
+
+fn slabs_weight(a: &Analytical, inp: &CalcInput, slabs: &[SlabWeight], ex: &mut Ex) {
+    for (j, (p, w)) in a.panels.iter().zip(slabs).enumerate() {
+        if !is_floor(p) {
             continue;
         }
-        let rho = pden.get(j).copied().unwrap_or(0.0);
-        if rho <= 0.0 || p.thickness <= 0.0 {
-            ex.issues.push(Issue::warn("no_density", p.key.clone(), "self-weight skipped"));
-            continue;
+        if !w.no_density.is_empty() {
+            let note = format!("own weight skipped: {}", w.no_density.join(", "));
+            ex.issues.push(Issue::warn("no_density", p.key.clone(), note));
         }
-        area(a, inp, j, [0.0, 0.0, -rho * p.thickness * G], &p.key.clone(), ex);
+        if w.kg_m2 > 0.0 {
+            area(a, inp, j, [0.0, 0.0, -w.kg_m2 * G], &p.key, ex);
+        }
     }
 }
 
@@ -257,6 +285,7 @@ fn one(a: &Analytical, inp: &CalcInput, l: &Load, resolver: Option<Resolver>, ex
                 let v = mul3(dir, num(&l.value, "p").unwrap_or(0.0));
                 area(a, inp, j, v, &key, ex);
             }
+            ("line", Some("p")) if t.starts_with("p:wall:") && axes != Axes::Local => wall_line(a, l, &t, dir, ex),
             _ => ex.issues.push(Issue::warn("bad_target", key.clone(), t)),
         }
     }
@@ -331,7 +360,8 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
     let open: f64 = holes.iter().map(|h| tr::signed_area(h).abs()).sum();
     let net = tr::signed_area(&ring).abs() - open;
     ex.intend(mul3(v, net));
-    if !tr::is_convex(&ring) {
+    let convex = tr::is_convex(&ring);
+    if !convex {
         ex.issues.push(Issue::warn("area_nonconvex", key.to_string(), p.key.clone()));
     }
     let mut rests = vec![];
@@ -372,9 +402,22 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
         Some(deg) => tr::one_way(&pieces, deg),
         None => tr::two_way(&pieces),
     };
-    let mut lost = tr::holes(&pieces, &mut pl, &holes, one);
+    // the nearest-edge rule splits only a convex outline exactly: keep at least the total
+    let (sum, gross) = (pl.iter().map(PieceLoad::area).sum::<f64>(), net + open);
+    if !convex && one.is_none() && sum > 0.0 {
+        for l in &mut pl {
+            for t in &mut l.trap {
+                (t.1, t.3) = (t.1 * gross / sum, t.3 * gross / sum);
+            }
+            for p in &mut l.point {
+                p.1 *= gross / sum;
+            }
+        }
+    }
+    tr::holes(&pieces, &mut pl, &holes, one);
+    let mut carried = 0.0;
     for (load, (rest, pa, t, len)) in pl.iter().zip(&rests) {
-        let carried = match rest {
+        carried += match rest {
             Rest::None => 0.0,
             Rest::Wall => {
                 for (pt, ar) in samples(load, *pa, *t) {
@@ -384,12 +427,99 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
             }
             Rest::Members(cover) => to_members(inp, load, cover, *len, v, ex),
         };
-        lost += load.area() - carried;
     }
+    // what the edges leave over, of either sign: a gap beside a short beam, cells of an opening
+    let rest = net - carried;
+    // a column that no carrying edge meets, while the edges take most of the slab
+    let free = |i: &usize| {
+        let q = inp.frame.nodes[*i];
+        !rests.iter().any(|(r, pa, t, len)| {
+            !matches!(r, Rest::None) && on_piece(q, *pa, *t, *len).is_some()
+        })
+    };
+    if carried > 0.5 * net && under(a, inp, p).0.iter().any(free) {
+        let note = "the edges take most of the slab, other columns under it get too little";
+        ex.issues.push(Issue::warn(EDGES_TAKE_ALL, p.key.clone(), note));
+    }
+    if rest.abs() > 1e-9 * net.abs() {
+        let (heads, flat) = under(a, inp, p);
+        let at = if heads.is_empty() { flat } else { heads };
+        carried += on_nodes(inp, &at, &ring, &holes, rest, v, ex);
+        if at.is_empty() && rest < 0.0 && rests.iter().any(|r| matches!(r.0, Rest::Wall)) {
+            let sum = (0..n).fold([0.0; 3], |s, k| add3(s, pos(k)));
+            push_resultant(&mut ex.info.walls, mul3(sum, 1.0 / n as f64), mul3(v, rest), [0.0; 3]);
+            carried += rest;
+        }
+    }
+    let lost = net - carried;
     if lost.abs() > 1e-9 * net.abs().max(1e-12) {
+        if lost > 0.0 {
+            ex.info.lost = add3(ex.info.lost, mul3(v, lost));
+        }
         let note = format!("{lost:.6} m2 of {net:.6} m2 reaches no support");
         ex.issues.push(Issue::warn("area_load_lost", key.to_string(), note));
     }
+}
+
+/// Solver nodes a panel can rest on: heads of columns below it, and nodes of other members that
+/// do not rise from it. The foot of a column standing on the slab carries nothing.
+fn under(a: &Analytical, inp: &CalcInput, p: &ddc_model::AnPanel) -> (Vec<usize>, Vec<usize>) {
+    let (mut heads, mut flat) = (vec![], vec![]);
+    for (i, n) in inp.an_node.iter().enumerate() {
+        if !p.nodes.contains(n) && !p.inner.contains(n) {
+            continue;
+        }
+        let (mut head, mut level) = (false, false);
+        for s in &inp.segs {
+            let (u, w) = (a.members[s.member].nodes[s.k], a.members[s.member].nodes[s.k + 1]);
+            if u != *n && w != *n {
+                continue;
+            }
+            let far = if u == *n { w } else { u };
+            let up = (a.nodes[far].z - a.nodes[*n].z) / s.len;
+            head |= up < -0.5;
+            level |= up <= 1e-6;
+        }
+        if head {
+            heads.push(i);
+        } else if level {
+            flat.push(i);
+        }
+    }
+    (heads, flat)
+}
+
+/// Puts `net` m2 of a slab on the solver nodes `at`, each with its share of the area nearest to
+/// it; returns the area carried, none without such a node.
+fn on_nodes(
+    inp: &CalcInput,
+    at: &[usize],
+    ring: &[P2],
+    holes: &[Vec<P2>],
+    net: f64,
+    v: P3,
+    ex: &mut Ex,
+) -> f64 {
+    let mut cells: Vec<P2> = tr::cells(ring, 40).into_iter().map(|c| c.0).collect();
+    cells.retain(|q| !holes.iter().any(|h| tr::inside(*q, h)));
+    if at.is_empty() || cells.is_empty() {
+        return 0.0;
+    }
+    let mut got = vec![0usize; at.len()];
+    for q in &cells {
+        let far = |n: usize| {
+            let p = inp.frame.nodes[n];
+            (p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)
+        };
+        let near = (0..at.len()).min_by(|&i, &k| far(at[i]).total_cmp(&far(at[k])));
+        got[near.unwrap_or(0)] += 1;
+    }
+    for (&n, &c) in at.iter().zip(&got).filter(|x| *x.1 > 0) {
+        let f = mul3(v, net * c as f64 / cells.len() as f64);
+        push_resultant(&mut ex.info.applied, inp.frame.nodes[n], f, [0.0; 3]);
+        ex.loads.push(FLoad::Node { node: n, f: [f[0], f[1], f[2], 0.0, 0.0, 0.0] });
+    }
+    net
 }
 
 /// Resultant samples (point, area) of a piece load: trapezoids by Simpson, then the points.
@@ -451,3 +581,79 @@ fn to_members(
     }
     carried
 }
+
+/// A line load on a wall: the frame does not carry walls, so it joins what stands on them.
+fn wall_line(a: &Analytical, l: &Load, t: &str, dir: P3, ex: &mut Ex) {
+    let top: Vec<P3> = a.panel_of(t).map_or_else(Vec::new, |j| {
+        a.panels[j].nodes.iter().map(|n| a.nodes[*n]).map(|q| [q.x, q.y, q.z]).collect()
+    });
+    let z = top.iter().map(|p| p[2]).fold(f64::MIN, f64::max);
+    let top: Vec<P3> = top.into_iter().filter(|p| p[2] > z - 0.01).collect();
+    let mut ends = ([0.0; 3], [0.0; 3], 0.0);
+    for (i, p) in top.iter().enumerate() {
+        for q in &top[i + 1..] {
+            let len = norm3(sub3(*q, *p));
+            if len > ends.2 {
+                ends = (*p, *q, len);
+            }
+        }
+    }
+    let (pa, pb, len) = ends;
+    if len <= 0.0 {
+        ex.issues.push(Issue::warn("bad_target", format!("l:{}", l.id), t.to_string()));
+        return;
+    }
+    let q1 = num(&l.value, "q1").unwrap_or(0.0);
+    let q2 = num(&l.value, "q2").unwrap_or(q1);
+    let x1 = num(&l.value, "x1").unwrap_or(0.0).min(len);
+    let x2 = num(&l.value, "x2").unwrap_or(len).min(len);
+    let f = mul3(dir, (q1 + q2) / 2.0 * (x2 - x1));
+    let share = if (q1 + q2).abs() > 0.0 { (q1 + 2.0 * q2) / (3.0 * (q1 + q2)) } else { 0.5 };
+    let at = x1 + (x2 - x1) * share;
+    ex.intend(f);
+    push_resultant(&mut ex.info.walls, add3(pa, mul3(sub3(pb, pa), at / len)), f, [0.0; 3]);
+}
+
+#[cfg(test)]
+mod wall_line_tests {
+    use ddc_model::{LayerSpec, Load, LoadCase, Model, WallSpec};
+
+    #[test]
+    fn a_line_load_on_a_wall_is_counted_on_the_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("A", 0.0).unwrap();
+        let wt = m.add_wall_type("W", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let w = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let wall = m.add_wall(&w).unwrap();
+        let c = LoadCase {
+            id: 0,
+            name: "G".into(),
+            category: "permanent".into(),
+            self_weight: false,
+            note: String::new(),
+            locked: false,
+            src: "manual".into(),
+        };
+        let lcase = m.add_load_case(&c).unwrap();
+        let load = Load {
+            id: 0,
+            lcase,
+            kind: "line".into(),
+            target: format!("p:wall:{wall}"),
+            frame: "global".into(),
+            dir: "-z".into(),
+            value: serde_json::json!({"q1": 4000.0}),
+            grp: None,
+            locked: false,
+            src: "manual".into(),
+            why: None,
+        };
+        m.add_load(&load).unwrap();
+        let inp = crate::adapter::build_input(&m, None).unwrap();
+        // 6 m x 4 kN/m
+        assert!((inp.cases[0].walls[2] + 24_000.0).abs() < 1.0, "{:?}", inp.cases[0].walls);
+        assert!((inp.cases[0].intended[2] + 24_000.0).abs() < 1.0);
+        assert!(!inp.issues.iter().any(|i| i.code == "bad_target"));
+    }
+}
+

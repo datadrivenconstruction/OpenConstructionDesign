@@ -1,3 +1,5 @@
 {
- "ai.tool.self_check": "Memeriksa gambar hasil"
+ "ai.tool.self_check": "Memeriksa gambar hasil",
+ "ai.tool.set_loads": "Menetapkan beban",
+ "ai.tool.list_loads": "Membaca beban"
 }

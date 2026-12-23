@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Khóa khoảng cách cao độ",
  "modify_ops.con.top_to_level": "Đỉnh tới cao độ",
  "modify_ops.op.pick_offset": "Chọn một tường, một cấu kiện dạng đường hoặc một sàn",
+ "modify_ops.line.follow": "Không thể chuyển trục đến đó: {what} sẽ bị hỏng. Không có gì thay đổi.",
  "modify_ops.line.not_line": "Phần tử này không có đường nào có thể cắt",
  "modify_ops.line.hosted": "Nó đi theo phần tử chủ ({what}): hãy đổi phần tử chủ hoặc tách nó ra trước",
  "modify_ops.line.steel": "Liên kết thép {what} đang nối với nó: hãy xóa liên kết trước",

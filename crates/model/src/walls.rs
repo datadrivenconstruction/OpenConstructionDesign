@@ -940,7 +940,15 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                 "UPDATE comp SET host_wall=?2, x=x-?3 WHERE host_wall=?1 AND x>=?3",
                 params![id, new, t],
             )?;
-            Ok((new, inv.delete("wall", "id", new)))
+            let len = if bulge == 0.0 {
+                (bx - ax).hypot(by - ay)
+            } else {
+                ArcAxis::new(v2(ax, ay), v2(bx, by), bulge, Tol::default())
+                    .map_err(|e| split_geom(format!("{e:?}")))?
+                    .length()
+            };
+            let loads = crate::floor_loads::split(db, "wall", id, new, t, len)?;
+            Ok((new, inv.delete("wall", "id", new).then(loads)))
         }
     }
 }

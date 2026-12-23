@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "Blocco interasse dei livelli",
  "modify_ops.con.top_to_level": "Sommità al livello",
  "modify_ops.op.pick_offset": "Scegli un muro, un elemento lineare o una soletta",
+ "modify_ops.line.follow": "L'asse non può essere spostato lì: {what} risulterebbe guasto. Nulla è stato modificato.",
  "modify_ops.line.not_line": "Questo elemento non ha una linea che si possa tagliare",
  "modify_ops.line.hosted": "Segue il suo ospite ({what}): cambia prima l'ospite o staccalo",
  "modify_ops.line.steel": "Il collegamento in acciaio {what} lo unisce: elimina prima il collegamento",

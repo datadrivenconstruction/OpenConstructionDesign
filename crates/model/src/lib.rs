@@ -144,6 +144,9 @@ mod boundary_link;
 pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
+mod calc_weight;
+mod floor_loads;
+mod load_entry;
 mod changes;
 pub mod checks;
 mod clip;
@@ -156,6 +159,7 @@ mod comp_export;
 mod comp_seen;
 mod components;
 pub mod content_pack;
+pub mod coord;
 mod constraints;
 mod curtain;
 pub mod cut_join;
@@ -184,6 +188,10 @@ mod family_names;
 #[cfg(test)]
 mod family_names_tests;
 mod family_edit;
+mod family_motion;
+#[cfg(test)]
+mod family_motion_tests;
+pub use family_motion::{CompMotion, SwingContacts, SwingBlocked, SwingFound, SwingInput, Unchecked, MOTION_BLOCKED, MOTION_SKIPPED, MOTION_UNBOUNDED, SWING_TEST};
 mod fastload;
 mod file;
 mod find_text;
@@ -445,7 +453,10 @@ pub use topics::{
     TopicImport, TopicQuery, TopicRow, TopicSort, Viewpoint, DOC_MAX as TOPIC_DOC_MAX, PRIORITIES as TOPIC_PRIORITIES,
     SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
 };
+pub use floor_loads::{ClipLoad, Gravity, GravityLoad, GravityPart, GravityShape, LoadSync};
+pub use load_entry::{load_key, LoadFilters, LoadPlace, LoadRow, LoadSet, LoadSetDone};
 pub use ai_audit::{set_audit_scrubber, AuditEntry, CHAT_ROWS};
+pub use calc_weight::{RunNote, SlabWeight};
 pub use calc_store::{
     check_load, check_override, check_src, key_kind, AnOverride, CalcRun, Load, LoadCase,
     LoadCombo, MatMech, CALC_KEEP_UNPINNED, CALC_TABLES, COMBO_STATES, LOAD_CATEGORIES,
@@ -904,8 +915,12 @@ pub struct Model {
     pub(crate) plant_rank: [std::sync::atomic::AtomicU8; 2],
     /// Asked by long loops (`apply_envelope_with`): `true` ends the work early with `Error::Cancelled`.
     stop: Option<StopProbe>,
+    /// What the `filter:` load targets hit, as last resolved by the app; never stored.
+    pub(crate) load_filters: std::cell::RefCell<LoadFilters>,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
+    /// Which parts the path check has cleared, and at which state of the model.
+    pub(crate) swing_seen: family_motion::Seen,
 }
 
 impl Model {
@@ -1107,8 +1122,10 @@ impl Model {
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,
+            load_filters: Default::default(),
             serial: trial::next_serial(),
             finite_bg: Default::default(),
+            swing_seen: Default::default(),
         };
         m.adopt_derived()?;
         // last: the triggers above are made on the table, not on the view that hides

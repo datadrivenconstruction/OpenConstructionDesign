@@ -31,6 +31,7 @@
  "modify_ops.con.level_gap": "قفل فاصله‌ی ترازها",
  "modify_ops.con.top_to_level": "بالا تا تراز",
  "modify_ops.op.pick_offset": "یک دیوار، یک عنصر خطی یا یک دال را انتخاب کنید",
+ "modify_ops.line.follow": "محور را نمی‌توان آنجا برد: {what} خراب می‌شد. چیزی تغییر نکرد.",
  "modify_ops.line.not_line": "این عنصر خطی برای بریدن ندارد",
  "modify_ops.line.hosted": "از میزبانش ({what}) پیروی می‌کند: ابتدا میزبان را تغییر دهید یا آن را جدا کنید",
  "modify_ops.line.steel": "اتصال فولادی {what} آن را به خود وصل کرده است: ابتدا اتصال را حذف کنید",

@@ -101,5 +101,6 @@
  "api.cmd.restore_version": "Minta pemulihan versi yang disimpan",
  "api.cmd.plan_rooms": "Denah lantai dari daftar ruang, beserta angkanya",
  "api.cmd.layout_services": "Rencanakan instalasi seluruh bangunan",
- "api.cmd.place_underlay": "Tempatkan gambar lampiran atau halaman PDF hasil pindai di bawah denah pada skala yang diketahui"
+ "api.cmd.place_underlay": "Tempatkan gambar lampiran atau halaman PDF hasil pindai di bawah denah pada skala yang diketahui",
+ "api.cmd.list_loads": "Daftar beban pada elemen"
 }

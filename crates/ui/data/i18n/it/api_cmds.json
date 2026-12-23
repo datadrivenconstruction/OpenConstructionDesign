@@ -101,5 +101,6 @@
  "api.cmd.restore_version": "Chiedi di ripristinare una versione salvata",
  "api.cmd.plan_rooms": "Piante da un elenco di locali, con i loro dati",
  "api.cmd.layout_services": "Pianifica gli impianti dell'intero edificio",
- "api.cmd.place_underlay": "Posiziona un'immagine allegata o una pagina PDF scansionata sotto la pianta in scala nota"
+ "api.cmd.place_underlay": "Posiziona un'immagine allegata o una pagina PDF scansionata sotto la pianta in scala nota",
+ "api.cmd.list_loads": "Elenca i carichi sugli elementi"
 }

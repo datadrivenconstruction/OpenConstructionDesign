@@ -74,5 +74,11 @@
  "clash.gone": "không tìm thấy trong lần chạy gần nhất",
  "clash.err.tolerance": "Dung sai: nhập số mm, từ 0 trở lên",
  "clash.err.gap": "Khoảng hở: nhập số mm, từ 0 trở lên",
- "clash.stale": "Mô hình đã thay đổi trong lúc kiểm tra: kết quả bị loại bỏ, hãy chạy kiểm tra lại."
+ "clash.stale": "Mô hình đã thay đổi trong lúc kiểm tra: kết quả bị loại bỏ, hãy chạy kiểm tra lại.",
+ "clash.motion.label": "Chưa kiểm tra chuyển động",
+ "clash.motion.not_run": "kiểm tra va chạm chỉ xét vị trí đã vẽ",
+ "clash.motion.unbounded": "công thức không giới hạn được quãng di chuyển",
+ "clash.motion.run": "Kiểm tra chuyển động",
+ "clash.motion.blocked": "Chuyển động bị chặn",
+ "clash.motion.busy": "Đang kiểm tra chuyển động"
 }

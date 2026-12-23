@@ -32,5 +32,8 @@
  "ai.check.off_level_above": "{0} a {1} m está no topo ou acima do topo do seu nível {2} ({3} m)",
  "ai.check.off_level_below": "{0} fica {1} m abaixo do seu nível {2}",
  "ai.check.shaft_cuts_nothing": "O poço a partir de {0} não corta nenhuma laje, teto ou cobertura",
- "ai.check.stair_outside_shaft": "A escada desenvolve-se {0} m fora de {1}"
+ "ai.check.stair_outside_shaft": "A escada desenvolve-se {0} m fora de {1}",
+ "ai.check.motion_skipped": "Movimento não verificado: {a}; a verificação de conflitos abrange apenas a posição desenhada",
+ "ai.check.motion_unbounded": "Movimento não verificado: {a}; a fórmula não limita o percurso",
+ "ai.check.motion_blocked": "Movimento bloqueado: {a} × {b}"
 }

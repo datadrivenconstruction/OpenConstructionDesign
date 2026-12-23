@@ -317,6 +317,11 @@ pub fn stored(m: &Model) -> Result<Vec<(String, J)>, PlanError> {
     Ok(out)
 }
 
+/// Components the stored project `pid` wrote.
+pub fn comps_of(m: &Model, pid: &str) -> Result<Vec<i64>, PlanError> {
+    Ok(load(m, pid)?.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect())
+}
+
 /// The stored project and slot that wrote a model row, when a project did.
 pub fn slot_of(m: &Model, table: &str, id: i64) -> Result<Option<(String, u32)>, PlanError> {
     for (pid, _) in stored(m)? {

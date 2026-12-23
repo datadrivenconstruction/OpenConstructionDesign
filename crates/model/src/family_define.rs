@@ -1079,6 +1079,7 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
         types,
         tests,
         connectors: list(o, "connectors", connector)?,
+        joints: list(o, "joints", |v, p| text(Some(v), p))?,
         ifc: opt_text(o.get("ifc"), "/ifc")?,
         symbols: list(o, "symbols", symbol)?,
         families: list(o, "families", nested_family)?,
@@ -1162,6 +1163,23 @@ impl Model {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn joint_is_defined_from_json_and_set_with_a_unit() {
+        let d = family_def_from_json(
+            r#"{"name": "Flap", "category": "furniture",
+              "forms": [{"name": "Leaf", "extrude": {"rect": [0, 0, "900mm", "40mm"]}, "z": [0, "2000mm"]}],
+              "joints": ["Leaf hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)"]}"#,
+        )
+        .unwrap();
+        let mut m = Model::open(":memory:").unwrap();
+        let (id, _) = m.define_family(&d).unwrap().unwrap();
+        let f = m.family(id).unwrap();
+        assert_eq!(f.meta.format, 4);
+        let at = [("joint:Leaf".to_string(), ddc_geom::component::Value::Text("45deg".into()))];
+        let r = f.resolve(&[], &at).unwrap();
+        assert!((r.num("joint:Leaf").unwrap() - std::f64::consts::FRAC_PI_4).abs() < 1e-9);
+    }
 
     const TABLE: &str = r#"{"name": "AiDesk", "category": "furniture",
       "params": [

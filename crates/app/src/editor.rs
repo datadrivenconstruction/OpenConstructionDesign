@@ -317,6 +317,8 @@ pub struct Editor {
     pub level: i64,
     pub types: Vec<WallType>,
     pub current_type: usize,
+    /// Joints of the selected part moved for a look; never part of the model.
+    pub(crate) joint_view: crate::joint_preview::JointPreview,
     /// Which line of the wall the drawn points are: centre or one of the two faces.
     pub wall_line: WallLine,
     /// Sideways shift of the drawn wall from the location line, m (positive to the left of a to b).
@@ -618,6 +620,7 @@ impl Editor {
             undo_kept: vec![],
             underlays: Default::default(),
             revision: 0,
+            joint_view: Default::default(),
             levels_memo: Default::default(),
             ann_memo: Default::default(),
             markers_memo: Default::default(),
