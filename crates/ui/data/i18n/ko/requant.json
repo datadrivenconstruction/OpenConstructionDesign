@@ -1,0 +1,14 @@
+{
+ "requant.title": "수량을 다시 계산했습니다",
+ "job.stage.requant": "수량 다시 계산 중",
+ "requant.show": "목록 보기",
+ "requant.failed": "수량을 다시 계산할 수 없습니다: {detail}",
+ "requant.area": "면적",
+ "requant.volume": "부피",
+ "requant.length": "길이",
+ "requant.surface": "표면적",
+ "requant.perimeter": "둘레",
+ "requant.line": {
+  "other": "수량 #개가 바뀌었습니다. 이 버전은 다르게 계산합니다. 저장하기 전까지 파일은 그대로입니다."
+ }
+}

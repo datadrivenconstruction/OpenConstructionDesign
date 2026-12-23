@@ -312,6 +312,28 @@ pub struct OpenedCopy {
     pub upgraded_from: Option<i64>,
     /// Copy of the older file, written because the first save will replace it.
     pub backup: Option<PathBuf>,
+    /// [`OpenedCopy::refresh`] computed the figures anew: what it changed.
+    pub requantified: Option<Vec<crate::QtyChange>>,
+    /// It could not, for this reason; the figures are the file's.
+    pub refresh_failed: Option<String>,
+}
+
+impl OpenedCopy {
+    /// [`Model::refresh_derived`] of the copy. A model that cannot be recomputed still opens;
+    /// only an error of `on_step` (Cancel) is returned.
+    pub fn refresh(
+        &mut self,
+        on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let mut stopped = false;
+        let done = self.model.refresh_derived(&mut |k, n| on_step(k, n).inspect_err(|_| stopped = true));
+        match done {
+            Ok(changes) => self.requantified = changes,
+            Err(e) if stopped => return Err(e),
+            Err(e) => self.refresh_failed = Some(e.to_string()),
+        }
+        Ok(())
+    }
 }
 
 /// Opens project `src` on a new working file `work`. `src` is only read; an older format is
@@ -344,6 +366,8 @@ pub fn open_project_copy(
         model,
         upgraded_from: old.then_some(found),
         backup,
+        requantified: None,
+        refresh_failed: None,
     })
 }
 

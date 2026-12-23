@@ -1,0 +1,15 @@
+{
+ "requant.title": "Muling kinalkula ang mga dami",
+ "job.stage.requant": "Muling kinakalkula ang mga dami",
+ "requant.show": "Ipakita ang listahan",
+ "requant.failed": "Hindi na-kalkula muli ang mga dami: {detail}",
+ "requant.area": "lawak",
+ "requant.volume": "bolyum",
+ "requant.length": "haba",
+ "requant.surface": "ibabaw",
+ "requant.perimeter": "perimetro",
+ "requant.line": {
+  "one": "# dami ang nagbago: iba ang pagkalkula ng bersiyong ito. Hindi magbabago ang file hangga't hindi mo sine-save.",
+  "other": "# na dami ang nagbago: iba ang pagkalkula ng bersiyong ito. Hindi magbabago ang file hangga't hindi mo sine-save."
+ }
+}

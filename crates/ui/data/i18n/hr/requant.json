@@ -1,0 +1,16 @@
+{
+ "requant.title": "Količine su ponovno izračunate",
+ "job.stage.requant": "Ponovni izračun količina",
+ "requant.show": "Prikaži popis",
+ "requant.failed": "Količine se nisu mogle ponovno izračunati: {detail}",
+ "requant.area": "površina",
+ "requant.volume": "volumen",
+ "requant.length": "duljina",
+ "requant.surface": "oplošje",
+ "requant.perimeter": "opseg",
+ "requant.line": {
+  "one": "Promijenjena je # količina: ova je verzija računa drukčije. Datoteka ostaje ista dok je ne spremite.",
+  "few": "Promijenjene su # količine: ova ih verzija računa drukčije. Datoteka ostaje ista dok je ne spremite.",
+  "other": "Promijenjeno je # količina: ova ih verzija računa drukčije. Datoteka ostaje ista dok je ne spremite."
+ }
+}

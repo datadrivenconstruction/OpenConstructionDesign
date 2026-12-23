@@ -619,6 +619,8 @@ pub struct ProjectState {
     saved_state: Option<ddc_model::EditState>,
     /// Placed drawings differ from the file (mirrored every frame by `drawing::store`).
     side_dirty: bool,
+    /// The figures were computed anew on opening: not an edit, but Save has something to write.
+    requantified: bool,
     /// Restored from a snapshot: differs from the file whatever the journal says.
     forced_dirty: bool,
     /// Restored for this damaged file while bound to no file: Save asks for a new name and
@@ -685,6 +687,7 @@ impl ProjectState {
         self.saved_state = m.edit_state(&DERIVED).ok();
         self.saved_phase = m.current_phase().ok();
         self.saved_filters = filters_mark(m);
+        self.requantified = false;
         self.forced_dirty = false;
         self.side_dirty = false;
         self.seen.set((0, false));
@@ -919,7 +922,8 @@ impl Editor {
         read_only: bool,
     ) -> Result<(), ProjectError> {
         let work = WorkFile::create()?;
-        let copy = open_project_copy(path, work.path(), !read_only, &mut no_progress)?;
+        let mut copy = open_project_copy(path, work.path(), !read_only, &mut no_progress)?;
+        copy.refresh(&mut |_, _| Ok(()))?;
         self.adopt(Opened {
             copy,
             work,
@@ -942,6 +946,7 @@ impl Editor {
         let m = &o.copy.model;
         // a project may have levels and nothing on them yet: the level still has to exist
         let level = crate::bigfile::open_level(m);
+        let requantified = o.copy.requantified.is_some() && !o.read_only;
         self.set_mode(Mode::Select);
         if let Err(e) = self.swap_model(o.copy.model, level) {
             // the lock taken off above still belongs to the file that stays open
@@ -958,6 +963,7 @@ impl Editor {
         p.read_only = o.read_only && !unbound;
         p.recovered_from = o.recovered_from;
         self.project.mark_clean(&self.model);
+        self.project.requantified = requantified;
         Ok(())
     }
 
@@ -1087,6 +1093,7 @@ impl Editor {
         p.path = Some(target.to_path_buf());
         p.read_only = false;
         p.recovered_from = None;
+        p.requantified = false;
         p.forced_dirty = false;
         p.saved_head = mark.head;
         p.saved_state = mark.state;
@@ -1144,6 +1151,11 @@ impl Editor {
     }
 
     /// The project has changes the file does not: the model or the placed drawings.
+    /// The file holds figures of older rules: a Save writes it though nothing was edited.
+    pub(crate) fn file_behind(&self) -> bool {
+        self.project.requantified
+    }
+
     pub fn is_dirty(&self) -> bool {
         self.project.side_dirty || self.is_model_dirty()
     }
@@ -1245,6 +1257,27 @@ mod tests {
         assert!(e.is_dirty() && !e.is_model_dirty());
         e.set_side_dirty(false);
         assert!(!e.is_dirty());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_file_of_older_rules_opens_clean_and_save_writes_it() {
+        let d = dir("requant");
+        let p = d.join("a.ddc");
+        let mut e = Editor::start_project().unwrap();
+        add_level(&mut e, "L2", 3.0);
+        e.save_project_as(&p).unwrap();
+        e.new_project().unwrap();
+        e.open_project(&p).unwrap();
+        assert!(!e.file_behind(), "current as saved");
+        e.new_project().unwrap();
+        rusqlite::Connection::open(&p).unwrap().execute_batch("PRAGMA user_version=0").unwrap();
+        let bytes = std::fs::read(&p).unwrap();
+        e.open_project(&p).unwrap();
+        assert!(e.file_behind() && !e.is_dirty(), "not an edit, yet there is something to write");
+        assert!(std::fs::read(&p).unwrap() == bytes);
+        e.save_project().unwrap();
+        assert!(!e.file_behind());
         let _ = std::fs::remove_dir_all(d);
     }
 

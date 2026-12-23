@@ -6,6 +6,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ## 2.1.1
 
 - Files saved by 2.1.1 carry a new, faster content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
+- A project whose quantities were computed by older rules is recalculated when it opens: one line says how many changed and lists them. The file is written only when you save.
 
 ## 2.0.9 (2026-12-21)
 

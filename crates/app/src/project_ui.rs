@@ -25,6 +25,7 @@ mod drafts_contract;
 #[cfg(test)]
 mod drafts_overwrite_tests;
 mod damaged;
+mod requant;
 mod save_fail;
 mod web_save;
 pub use save_fail::{cause_text, save_fail_view, FailView};
@@ -123,6 +124,8 @@ enum Notice {
     SaveFailed(SaveFail),
     /// The file cannot be read: its kept copies and snapshots are offered.
     Damaged(damaged::Damaged),
+    /// The opened project's quantities are not the ones its file had.
+    Requant(requant::Requant),
 }
 
 #[derive(Default)]
@@ -659,7 +662,21 @@ fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
             return Err(CANCELLED.to_string());
         }
         // the check runs inside the open: reaching here means it passed
-        c.phase("job.stage.check", 0.9, 1.0);
+        let r = match r {
+            Ok(mut copy) => {
+                let refreshed = copy.refresh(&mut |done, total| {
+                    c.phase("job.stage.requant", 0.9, 1.0);
+                    c.set_total(total);
+                    c.set(done);
+                    check_cancel(c)
+                });
+                if refreshed.is_err() {
+                    return Err(CANCELLED.to_string());
+                }
+                Ok(copy)
+            }
+            e => e,
+        };
         c.finish();
         Ok(r.map(|copy| Opened {
             copy,
@@ -769,7 +786,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
     let target = match (target, bound_target(a)) {
         (Some(t), _) => t,
         (None, Some(c)) => {
-            if !unsaved(a).project() && c.exists() {
+            if !unsaved(a).project() && !a.ed.file_behind() && c.exists() {
                 return false;
             }
             c
@@ -907,12 +924,21 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
     let (upgraded, backup) = (o.copy.upgraded_from, o.copy.backup.clone());
     let (path, read_only) = (o.path.clone(), o.read_only);
     let recovered = o.recovered_from.is_some();
+    let changes = o.copy.requantified.clone().unwrap_or_default();
+    let refresh_failed = o.copy.refresh_failed.clone();
     if let Err(e) = a.ed.adopt(o) {
         let detail = e.to_string();
         plain(a, "project.open_failed.title", "project.open_failed.body", &detail);
         return;
     }
     after_swap(a);
+    if !changes.is_empty() {
+        a.project_ui.notice = Some(Notice::Requant(requant::Requant::new(changes)));
+    }
+    if let Some(e) = refresh_failed {
+        let msg = a.sh.cat.tf("requant.failed", &[("detail", e.as_str())]);
+        a.sh.toasts.push(Level::Warning, msg, None);
+    }
     a.welcome_closed = true;
     // the project opens in the view of the chosen focus (3D, plan, data, AI)
     a.default_view();
@@ -1353,6 +1379,7 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
         None => return,
         Some(Notice::SaveFailed(f)) => return save_fail::window(a, ctx, f),
         Some(Notice::Damaged(d)) => return damaged::window(a, ctx, d),
+        Some(Notice::Requant(r)) => return requant::window(a, ctx, r),
         Some(n) => n,
     };
     let c = &a.sh.cat;
@@ -1388,8 +1415,8 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
                 }
             });
         }
-        // drawn by `save_fail::window` and `damaged::window` above
-        Notice::SaveFailed(_) | Notice::Damaged(_) => {}
+        // drawn by their own windows above
+        Notice::SaveFailed(_) | Notice::Damaged(_) | Notice::Requant(_) => {}
     });
     if let Some(pid) = switch {
         // the other window is the answer: nothing else to do here

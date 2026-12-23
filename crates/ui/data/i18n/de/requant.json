@@ -1,0 +1,15 @@
+{
+ "requant.title": "Mengen neu berechnet",
+ "job.stage.requant": "Mengen werden neu berechnet",
+ "requant.show": "Liste anzeigen",
+ "requant.failed": "Die Mengen konnten nicht neu berechnet werden: {detail}",
+ "requant.area": "Fläche",
+ "requant.volume": "Volumen",
+ "requant.length": "Länge",
+ "requant.surface": "Oberfläche",
+ "requant.perimeter": "Umfang",
+ "requant.line": {
+  "one": "# Menge hat sich geändert: Diese Version berechnet sie anders. Die Datei bleibt unverändert, bis Sie speichern.",
+  "other": "# Mengen haben sich geändert: Diese Version berechnet sie anders. Die Datei bleibt unverändert, bis Sie speichern."
+ }
+}

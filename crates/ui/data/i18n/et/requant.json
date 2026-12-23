@@ -1,0 +1,15 @@
+{
+ "requant.title": "Kogused arvutati ümber",
+ "job.stage.requant": "Koguste ümberarvutamine",
+ "requant.show": "Näita loendit",
+ "requant.failed": "Koguseid ei saanud ümber arvutada: {detail}",
+ "requant.area": "pindala",
+ "requant.volume": "maht",
+ "requant.length": "pikkus",
+ "requant.surface": "välispind",
+ "requant.perimeter": "ümbermõõt",
+ "requant.line": {
+  "one": "Muutus # kogus: see versioon arvutab seda teisiti. Fail jääb muutmata, kuni salvestate.",
+  "other": "Muutus # kogust: see versioon arvutab neid teisiti. Fail jääb muutmata, kuni salvestate."
+ }
+}

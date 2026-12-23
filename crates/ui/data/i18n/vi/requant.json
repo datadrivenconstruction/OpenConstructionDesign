@@ -1,0 +1,14 @@
+{
+ "requant.title": "Đã tính lại khối lượng",
+ "job.stage.requant": "Đang tính lại khối lượng",
+ "requant.show": "Xem danh sách",
+ "requant.failed": "Không thể tính lại khối lượng: {detail}",
+ "requant.area": "diện tích",
+ "requant.volume": "thể tích",
+ "requant.length": "chiều dài",
+ "requant.surface": "bề mặt",
+ "requant.perimeter": "chu vi",
+ "requant.line": {
+  "other": "# khối lượng đã thay đổi: phiên bản này tính khác đi. Tệp giữ nguyên cho đến khi bạn lưu."
+ }
+}

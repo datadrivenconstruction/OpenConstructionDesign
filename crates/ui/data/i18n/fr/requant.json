@@ -1,0 +1,15 @@
+{
+ "requant.title": "Quantités recalculées",
+ "job.stage.requant": "Recalcul des quantités",
+ "requant.show": "Afficher la liste",
+ "requant.failed": "Les quantités n'ont pas pu être recalculées : {detail}",
+ "requant.area": "surface",
+ "requant.volume": "volume",
+ "requant.length": "longueur",
+ "requant.surface": "surface extérieure",
+ "requant.perimeter": "périmètre",
+ "requant.line": {
+  "one": "# quantité a changé : cette version la calcule autrement. Le fichier reste tel quel jusqu'à l'enregistrement.",
+  "other": "# quantités ont changé : cette version les calcule autrement. Le fichier reste tel quel jusqu'à l'enregistrement."
+ }
+}

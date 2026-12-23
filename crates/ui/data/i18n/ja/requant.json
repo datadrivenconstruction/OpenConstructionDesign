@@ -1,0 +1,14 @@
+{
+ "requant.title": "数量を再計算しました",
+ "job.stage.requant": "数量を再計算中",
+ "requant.show": "一覧を表示",
+ "requant.failed": "数量を再計算できませんでした: {detail}",
+ "requant.area": "面積",
+ "requant.volume": "体積",
+ "requant.length": "長さ",
+ "requant.surface": "表面積",
+ "requant.perimeter": "周長",
+ "requant.line": {
+  "other": "# 件の数量が変わりました。このバージョンは計算方法が異なります。保存するまでファイルは変更されません。"
+ }
+}

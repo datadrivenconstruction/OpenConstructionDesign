@@ -1,0 +1,15 @@
+{
+ "requant.title": "A mennyiségek újraszámolva",
+ "job.stage.requant": "Mennyiségek újraszámolása",
+ "requant.show": "Lista megjelenítése",
+ "requant.failed": "A mennyiségeket nem sikerült újraszámolni: {detail}",
+ "requant.area": "terület",
+ "requant.volume": "térfogat",
+ "requant.length": "hossz",
+ "requant.surface": "felszín",
+ "requant.perimeter": "kerület",
+ "requant.line": {
+  "one": "# mennyiség változott: ez a verzió másképp számolja. A fájl a mentésig változatlan marad.",
+  "other": "# mennyiség változott: ez a verzió másképp számolja őket. A fájl a mentésig változatlan marad."
+ }
+}

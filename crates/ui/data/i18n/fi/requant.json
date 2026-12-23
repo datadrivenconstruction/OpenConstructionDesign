@@ -1,0 +1,15 @@
+{
+ "requant.title": "Määrät laskettiin uudelleen",
+ "job.stage.requant": "Lasketaan määriä uudelleen",
+ "requant.show": "Näytä luettelo",
+ "requant.failed": "Määriä ei voitu laskea uudelleen: {detail}",
+ "requant.area": "pinta-ala",
+ "requant.volume": "tilavuus",
+ "requant.length": "pituus",
+ "requant.surface": "pinta",
+ "requant.perimeter": "piiri",
+ "requant.line": {
+  "one": "# määrä muuttui: tämä versio laskee sen eri tavalla. Tiedosto pysyy ennallaan, kunnes tallennat.",
+  "other": "# määrää muuttui: tämä versio laskee ne eri tavalla. Tiedosto pysyy ennallaan, kunnes tallennat."
+ }
+}

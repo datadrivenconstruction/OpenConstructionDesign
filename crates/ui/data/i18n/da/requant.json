@@ -1,0 +1,15 @@
+{
+ "requant.title": "Mængderne er genberegnet",
+ "job.stage.requant": "Genberegner mængder",
+ "requant.show": "Vis listen",
+ "requant.failed": "Mængderne kunne ikke genberegnes: {detail}",
+ "requant.area": "areal",
+ "requant.volume": "volumen",
+ "requant.length": "længde",
+ "requant.surface": "overflade",
+ "requant.perimeter": "omkreds",
+ "requant.line": {
+  "one": "# mængde er ændret: denne version beregner den anderledes. Filen forbliver uændret, indtil du gemmer.",
+  "other": "# mængder er ændret: denne version beregner dem anderledes. Filen forbliver uændret, indtil du gemmer."
+ }
+}

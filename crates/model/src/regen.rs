@@ -491,20 +491,35 @@ pub(crate) fn full(db: &Connection) -> Result<Inv, Error> {
 }
 
 fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, Error> {
+    full_steps(db, idx, sync, &mut || Ok(()))
+}
+
+/// Calls of `go` a full recompute makes.
+pub const REFRESH_STEPS: u64 = 6;
+
+fn full_steps(
+    db: &Connection,
+    idx: Option<&mut Index>,
+    sync: bool,
+    go: &mut dyn FnMut() -> Result<(), Error>,
+) -> Result<Inv, Error> {
     if sync {
         crate::cuts::sync_walls(db)?;
     }
     // openings cut by a shape are known before the walls are measured
     let cutting = crate::host_voids::sync(db)?;
+    go()?;
     let st = crate::perf::span("regen.full.walls");
     let levels = crate::walls::regenerate(db, None)?;
     drop(st);
     let fps: Vec<_> = levels.iter().map(|l| l.polys.clone()).collect();
+    go()?;
     let st = crate::perf::span("regen.full.rooms_slabs");
     crate::rooms::regenerate(db, &fps, false)?;
     let fresh = crate::slabs::regenerate(db, None)?;
     drop(st);
     let layers: Vec<&[WallLayer]> = levels.iter().map(|l| &l.layers[..]).collect();
+    go()?;
     let st = crate::perf::span("regen.full.structure");
     let (members, joins, slabs) = crate::structure::regenerate(db, &layers, &fresh)?;
     drop(st);
@@ -521,6 +536,7 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
     let st = crate::perf::span("regen.full.struct_ext");
     let inv = crate::struct_ext::regenerate(db, members)?;
     drop(st);
+    go()?;
     let st = crate::perf::span("regen.full.components");
     crate::shafts::regenerate(db)?;
     crate::stairs::regenerate(db)?;
@@ -529,9 +545,11 @@ fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, 
         crate::host_voids::sync(db)?;
     }
     drop(st);
+    go()?;
     let st = crate::perf::span("regen.full.solids");
     crate::solids::regenerate(db)?;
     drop(st);
+    go()?;
     let st = crate::perf::span("regen.full.mass_annot");
     crate::mass::regenerate(db)?;
     crate::annot::regenerate(db)?;
@@ -1066,7 +1084,11 @@ fn diff(a: &Snapshot, b: &Snapshot) -> Option<String> {
     None
 }
 
-/// `PRAGMA user_version` of a file whose derived tables this version computed for its last
+/// Version of the rules the derived tables are computed by. Raise it with every change that gives
+/// other figures for the same input: projects then recompute once on opening.
+const RULES: u32 = 2;
+
+/// `PRAGMA user_version` of a file whose derived tables these rules computed for its last
 /// journal row. A version that does not know the mark adds or takes back journal rows with every
 /// edit (each has a random `stamp`), so the mark no longer fits and the tables count as unknown.
 /// 0: never marked.
@@ -1077,7 +1099,7 @@ fn sealed(db: &Connection) -> Result<i64, Error> {
         .optional()?
         .unwrap_or_default();
     let mut h = 0xcbf2_9ce4_8422_2325u64;
-    for b in env!("CARGO_PKG_VERSION").bytes().chain([b' ']).chain(top.bytes()) {
+    for b in format!("rules {RULES} {top}").bytes() {
         h = (h ^ b as u64).wrapping_mul(0x0100_0000_01b3);
     }
     Ok(((h ^ (h >> 32)) & 0x7fff_ffff).max(1) as i64)
@@ -1153,6 +1175,35 @@ impl crate::Model {
         self.regen.opened = Some(self.change_head());
         self.regen.trusted = is_sealed(&self.db)?;
         Ok(())
+    }
+
+    /// For a project just opened on a private copy: figures stored by older rules are computed
+    /// anew, in one transaction and without a journal row, and the changed quantities returned.
+    /// `None`: they were current and nothing was done. An error from `on_step` leaves them as
+    /// they were.
+    pub fn refresh_derived(
+        &mut self,
+        on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
+    ) -> Result<Option<Vec<crate::QtyChange>>, Error> {
+        // owed rows were settled on adoption, or could not be
+        if stamp(&self.db)? == OWED || is_sealed(&self.db)? {
+            return Ok(None);
+        }
+        let _s = crate::perf::span("regen.refresh");
+        let before = crate::requant::totals(&self.db)?;
+        let tx = self.db.unchecked_transaction()?;
+        let mut done = 0;
+        full_steps(&tx, None, true, &mut || {
+            done += 1;
+            on_step(done, REFRESH_STEPS)
+        })?;
+        reseal(&tx)?;
+        let after = crate::requant::totals(&tx)?;
+        tx.commit()?;
+        self.regen.trusted = true;
+        self.regen.checking = false;
+        self.regen.opened = Some(self.change_head());
+        Ok(Some(crate::requant::changes(&before, &after)))
     }
 
     /// Before the first operation after opening: the index from the rows as they are, so the

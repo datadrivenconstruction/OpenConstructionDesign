@@ -1,0 +1,15 @@
+{
+ "requant.title": "Hajmlar qayta hisoblandi",
+ "job.stage.requant": "Hajmlar qayta hisoblanmoqda",
+ "requant.show": "Ro‘yxatni ko‘rsatish",
+ "requant.failed": "Hajmlarni qayta hisoblab bo‘lmadi: {detail}",
+ "requant.area": "yuza",
+ "requant.volume": "hajm",
+ "requant.length": "uzunlik",
+ "requant.surface": "sirt",
+ "requant.perimeter": "perimetr",
+ "requant.line": {
+  "one": "# ta miqdor o‘zgardi: bu versiya uni boshqacha hisoblaydi. Saqlamaguningizcha fayl o‘zgarmaydi.",
+  "other": "# ta miqdor o‘zgardi: bu versiya ularni boshqacha hisoblaydi. Saqlamaguningizcha fayl o‘zgarmaydi."
+ }
+}

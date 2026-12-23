@@ -1,0 +1,16 @@
+{
+ "requant.title": "Cantitățile au fost recalculate",
+ "job.stage.requant": "Se recalculează cantitățile",
+ "requant.show": "Arată lista",
+ "requant.failed": "Cantitățile nu au putut fi recalculate: {detail}",
+ "requant.area": "arie",
+ "requant.volume": "volum",
+ "requant.length": "lungime",
+ "requant.surface": "suprafață",
+ "requant.perimeter": "perimetru",
+ "requant.line": {
+  "one": "# cantitate s-a schimbat: această versiune o calculează altfel. Fișierul rămâne neschimbat până salvați.",
+  "few": "# cantități s-au schimbat: această versiune le calculează altfel. Fișierul rămâne neschimbat până salvați.",
+  "other": "# de cantități s-au schimbat: această versiune le calculează altfel. Fișierul rămâne neschimbat până salvați."
+ }
+}

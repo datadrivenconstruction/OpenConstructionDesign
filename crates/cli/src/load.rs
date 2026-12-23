@@ -63,7 +63,7 @@ fn load_project(path: &Path) -> Result<Loaded, String> {
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let work = std::env::temp_dir().join(format!("ddc-cli-{}-{n}.ddc", std::process::id()));
     let guard = Work(work.clone());
-    let opened = ddc_model::open_project_copy(path, &work, false, &mut |_, _| Ok(()))
+    let mut opened = ddc_model::open_project_copy(path, &work, false, &mut |_, _| Ok(()))
         .map_err(|e| match e {
             ddc_model::ProjectError::Damaged(_)
             | ddc_model::ProjectError::Model(ddc_model::Error::Corrupt(_) | ddc_model::Error::Db(_)) => {
@@ -74,6 +74,13 @@ fn load_project(path: &Path) -> Result<Loaded, String> {
     let mut warnings = vec![];
     if let Some(v) = opened.upgraded_from {
         warnings.push(format!("project format v{v} upgraded in memory only"));
+    }
+    opened.refresh(&mut |_, _| Ok(())).map_err(|e| e.to_string())?;
+    if let Some(n) = opened.requantified.as_ref().map(Vec::len).filter(|n| *n > 0) {
+        warnings.push(format!("{n} quantities computed anew by this version; the file is unchanged"));
+    }
+    if let Some(e) = &opened.refresh_failed {
+        warnings.push(format!("quantities could not be computed anew, the file's are used: {e}"));
     }
     // a command has no first frame to hurry for: the scan of the numbers ends before it runs
     opened.model.finite_wait(std::time::Duration::from_secs(3600));

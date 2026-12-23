@@ -1,0 +1,15 @@
+{
+ "requant.title": "Miktarlar yeniden hesaplandı",
+ "job.stage.requant": "Miktarlar yeniden hesaplanıyor",
+ "requant.show": "Listeyi göster",
+ "requant.failed": "Miktarlar yeniden hesaplanamadı: {detail}",
+ "requant.area": "alan",
+ "requant.volume": "hacim",
+ "requant.length": "uzunluk",
+ "requant.surface": "yüzey",
+ "requant.perimeter": "çevre",
+ "requant.line": {
+  "one": "# miktar değişti: bu sürüm farklı hesaplıyor. Kaydedene kadar dosya olduğu gibi kalır.",
+  "other": "# miktar değişti: bu sürüm farklı hesaplıyor. Kaydedene kadar dosya olduğu gibi kalır."
+ }
+}

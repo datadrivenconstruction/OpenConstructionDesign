@@ -1,0 +1,14 @@
+{
+ "requant.title": "工程量已重新计算",
+ "job.stage.requant": "正在重新计算工程量",
+ "requant.show": "显示列表",
+ "requant.failed": "无法重新计算工程量：{detail}",
+ "requant.area": "面积",
+ "requant.volume": "体积",
+ "requant.length": "长度",
+ "requant.surface": "表面积",
+ "requant.perimeter": "周长",
+ "requant.line": {
+  "other": "有 # 项工程量发生变化：此版本的计算方法不同。在保存之前文件保持不变。"
+ }
+}

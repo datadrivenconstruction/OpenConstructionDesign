@@ -1,0 +1,14 @@
+{
+ "requant.title": "Kuantitas dihitung ulang",
+ "job.stage.requant": "Menghitung ulang kuantitas",
+ "requant.show": "Tampilkan daftar",
+ "requant.failed": "Kuantitas tidak dapat dihitung ulang: {detail}",
+ "requant.area": "luas",
+ "requant.volume": "volume",
+ "requant.length": "panjang",
+ "requant.surface": "permukaan",
+ "requant.perimeter": "keliling",
+ "requant.line": {
+  "other": "# kuantitas berubah: versi ini menghitungnya secara berbeda. Berkas tetap seperti semula sampai Anda menyimpan."
+ }
+}

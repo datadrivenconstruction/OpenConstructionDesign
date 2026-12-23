@@ -957,3 +957,90 @@ fn merged_journal_rows_keep_the_mark() {
     crate::ops::merge_ops(&mut m.db, "ai_apply", 0).unwrap();
     assert!(!super::is_sealed(m.sql()).unwrap(), "what was not known stays so");
 }
+
+/// A project as older rules left it: a stored figure differs and the mark does not fit.
+fn old_file(tag: &str) -> (std::path::PathBuf, i64, f64) {
+    let d = std::env::temp_dir().join(format!("ddc-requant-{}-{tag}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let p = d.join("old.ddc");
+    let (mut m, b) = base();
+    let w = m.add_wall(&wall(&mut Rng(4), &b)).unwrap();
+    let right = wall_volume(&m, w);
+    m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+    let db = rusqlite::Connection::open(&p).unwrap();
+    db.execute("UPDATE wall_qty SET volume = volume * 2 WHERE wall = ?1", [w]).unwrap();
+    db.execute_batch("PRAGMA user_version=0").unwrap();
+    (p, w, right)
+}
+
+fn wall_volume(m: &Model, w: i64) -> f64 {
+    m.sql().query_row("SELECT sum(volume) FROM wall_qty WHERE wall = ?1", [w], |r| r.get(0)).unwrap()
+}
+
+fn open_old(p: &std::path::Path, work: &str) -> crate::OpenedCopy {
+    crate::open_project_copy(p, &p.with_file_name(work), false, &mut |_, _| Ok(())).unwrap()
+}
+
+fn steps_of(o: &mut crate::OpenedCopy) -> u64 {
+    let mut steps = 0;
+    o.refresh(&mut |_, _| {
+        steps += 1;
+        Ok(())
+    })
+    .unwrap();
+    steps
+}
+
+fn journal(m: &Model) -> i64 {
+    m.sql().query_row("SELECT count(*) FROM op", [], |r| r.get(0)).unwrap()
+}
+
+/// A read-only file too: the figures are right in the working copy, the file keeps its bytes.
+#[test]
+fn an_old_project_is_recomputed_once_on_opening() {
+    let (p, id, right) = old_file("once");
+    let mut ro = std::fs::metadata(&p).unwrap().permissions();
+    ro.set_readonly(true);
+    std::fs::set_permissions(&p, ro.clone()).unwrap();
+    let bytes = std::fs::read(&p).unwrap();
+
+    let mut o = open_old(&p, "w1.ddc");
+    let ops = journal(&o.model);
+    assert_eq!(steps_of(&mut o), crate::REFRESH_STEPS);
+    let changes = o.requantified.clone().unwrap();
+    let w = changes.iter().find(|c| c.kind == "wall" && c.id == id && c.measure == crate::QtyMeasure::Volume).unwrap();
+    assert!((w.old - 2.0 * right).abs() < 1e-6 && (w.new - right).abs() < 1e-6, "{w:?}");
+    assert!((wall_volume(&o.model, w.id) - right).abs() < 1e-6);
+    assert_eq!(journal(&o.model), ops, "not an edit");
+    assert!(super::is_sealed(o.model.sql()).unwrap());
+    assert_eq!(steps_of(&mut o), 0, "once");
+    assert!(std::fs::read(&p).unwrap() == bytes, "the file is not written");
+
+    // saved by the person, it is current
+    let saved = p.with_file_name("saved.ddc");
+    o.model.save_project_to(&saved, &mut |_, _| Ok(())).unwrap();
+    let mut again = open_old(&saved, "w2.ddc");
+    assert_eq!(steps_of(&mut again), 0);
+    assert!(again.requantified.is_none());
+
+    #[allow(clippy::permissions_set_readonly_false)]
+    ro.set_readonly(false);
+    let _ = std::fs::set_permissions(&p, ro);
+    let _ = std::fs::remove_dir_all(p.parent().unwrap());
+}
+
+#[test]
+fn a_cancelled_recompute_leaves_the_figures_and_the_file() {
+    let (p, w, right) = old_file("cancel");
+    let bytes = std::fs::read(&p).unwrap();
+    let mut o = open_old(&p, "w1.ddc");
+    let stop = o.refresh(&mut |k, _| if k < 3 { Ok(()) } else { Err(crate::Error::Invalid("cancel".into())) });
+    assert!(stop.is_err());
+    assert!(o.requantified.is_none() && o.refresh_failed.is_none());
+    let kept = wall_volume(&o.model, w);
+    assert!((kept - 2.0 * right).abs() < 1e-6, "rolled back: {kept}");
+    assert!(!super::is_sealed(o.model.sql()).unwrap());
+    assert!(std::fs::read(&p).unwrap() == bytes);
+    let _ = std::fs::remove_dir_all(p.parent().unwrap());
+}

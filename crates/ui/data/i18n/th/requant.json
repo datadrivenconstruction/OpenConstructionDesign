@@ -1,0 +1,14 @@
+{
+ "requant.title": "คำนวณปริมาณใหม่แล้ว",
+ "job.stage.requant": "กำลังคำนวณปริมาณใหม่",
+ "requant.show": "แสดงรายการ",
+ "requant.failed": "คำนวณปริมาณใหม่ไม่ได้: {detail}",
+ "requant.area": "พื้นที่",
+ "requant.volume": "ปริมาตร",
+ "requant.length": "ความยาว",
+ "requant.surface": "พื้นผิว",
+ "requant.perimeter": "เส้นรอบรูป",
+ "requant.line": {
+  "other": "ปริมาณ # รายการเปลี่ยนไป: เวอร์ชันนี้คำนวณต่างออกไป ไฟล์จะคงเดิมจนกว่าคุณจะบันทึก"
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "requant.title": "Hoeveelheden opnieuw berekend",
+ "job.stage.requant": "Hoeveelheden worden herberekend",
+ "requant.show": "Lijst tonen",
+ "requant.failed": "De hoeveelheden konden niet opnieuw worden berekend: {detail}",
+ "requant.area": "oppervlakte",
+ "requant.volume": "volume",
+ "requant.length": "lengte",
+ "requant.surface": "buitenoppervlak",
+ "requant.perimeter": "omtrek",
+ "requant.line": {
+  "one": "# hoeveelheid is gewijzigd: deze versie berekent die anders. Het bestand blijft ongewijzigd tot u opslaat.",
+  "other": "# hoeveelheden zijn gewijzigd: deze versie berekent ze anders. Het bestand blijft ongewijzigd tot u opslaat."
+ }
+}

@@ -1,0 +1,15 @@
+{
+ "requant.title": "Quantità ricalcolate",
+ "job.stage.requant": "Ricalcolo delle quantità",
+ "requant.show": "Mostra l'elenco",
+ "requant.failed": "Impossibile ricalcolare le quantità: {detail}",
+ "requant.area": "area",
+ "requant.volume": "volume",
+ "requant.length": "lunghezza",
+ "requant.surface": "superficie",
+ "requant.perimeter": "perimetro",
+ "requant.line": {
+  "one": "# quantità è cambiata: questa versione la calcola in modo diverso. Il file resta invariato finché non salvi.",
+  "other": "# quantità sono cambiate: questa versione le calcola in modo diverso. Il file resta invariato finché non salvi."
+ }
+}

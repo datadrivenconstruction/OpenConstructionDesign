@@ -1,0 +1,16 @@
+{
+ "requant.title": "Przeliczono ilości",
+ "job.stage.requant": "Przeliczanie ilości",
+ "requant.show": "Pokaż listę",
+ "requant.failed": "Nie udało się przeliczyć ilości: {detail}",
+ "requant.area": "pole",
+ "requant.volume": "objętość",
+ "requant.length": "długość",
+ "requant.surface": "powierzchnia",
+ "requant.perimeter": "obwód",
+ "requant.line": {
+  "one": "Zmieniła się # ilość: ta wersja liczy ją inaczej. Plik pozostaje bez zmian do czasu zapisania.",
+  "few": "Zmieniły się # ilości: ta wersja liczy je inaczej. Plik pozostaje bez zmian do czasu zapisania.",
+  "many": "Zmieniło się # ilości: ta wersja liczy je inaczej. Plik pozostaje bez zmian do czasu zapisania."
+ }
+}

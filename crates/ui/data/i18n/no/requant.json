@@ -1,0 +1,15 @@
+{
+ "requant.title": "Mengdene er beregnet på nytt",
+ "job.stage.requant": "Beregner mengder på nytt",
+ "requant.show": "Vis listen",
+ "requant.failed": "Mengdene kunne ikke beregnes på nytt: {detail}",
+ "requant.area": "areal",
+ "requant.volume": "volum",
+ "requant.length": "lengde",
+ "requant.surface": "overflate",
+ "requant.perimeter": "omkrets",
+ "requant.line": {
+  "one": "# mengde er endret: denne versjonen beregner den annerledes. Filen forblir uendret til du lagrer.",
+  "other": "# mengder er endret: denne versjonen beregner dem annerledes. Filen forblir uendret til du lagrer."
+ }
+}

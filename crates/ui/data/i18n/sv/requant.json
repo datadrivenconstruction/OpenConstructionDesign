@@ -1,0 +1,15 @@
+{
+ "requant.title": "Mängderna har räknats om",
+ "job.stage.requant": "Räknar om mängder",
+ "requant.show": "Visa listan",
+ "requant.failed": "Mängderna kunde inte räknas om: {detail}",
+ "requant.area": "area",
+ "requant.volume": "volym",
+ "requant.length": "längd",
+ "requant.surface": "yta",
+ "requant.perimeter": "omkrets",
+ "requant.line": {
+  "one": "# mängd har ändrats: den här versionen räknar annorlunda. Filen är oförändrad tills du sparar.",
+  "other": "# mängder har ändrats: den här versionen räknar annorlunda. Filen är oförändrad tills du sparar."
+ }
+}
