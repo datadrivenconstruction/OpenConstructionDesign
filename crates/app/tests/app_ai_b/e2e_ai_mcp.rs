@@ -1267,18 +1267,23 @@ fn a_call_costs_the_same_on_the_two_hundredth_wall_and_a_batch_answers_alike() {
     let s0 = seq.bridge.call_stats();
     let (mut s_first, mut s_mid) = (s0, s0);
     let mut replies = Vec::new();
+    ddc_model::perf::enable(true);
+    ddc_model::perf::take();
     for i in 0..200u32 {
         let (reply, is_error) = seq.call("create_elements", new_wall(f64::from(i) + 1.0));
         assert!(!is_error, "{reply}");
         replies.push(reply);
         if i == 19 {
             s_first = seq.bridge.call_stats();
+            eprintln!("PERF first {:?}", ddc_model::perf::take());
         }
         if i == 179 {
             s_mid = seq.bridge.call_stats();
+            eprintln!("PERF middle {:?}", ddc_model::perf::take());
         }
     }
     let s_end = seq.bridge.call_stats();
+    eprintln!("PERF last {:?}", ddc_model::perf::take());
     assert_eq!(s_end.calls - s0.calls, 200, "every call is counted once");
     let mean_work = |a: mcp::CallStats, b: mcp::CallStats| (b.work_us - a.work_us) / (b.calls - a.calls);
     let (first, last) = (mean_work(s0, s_first), mean_work(s_mid, s_end));
