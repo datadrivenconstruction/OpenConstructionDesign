@@ -258,8 +258,14 @@ enum Room {
 pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx) -> Result<AssemblyPlan, SheetError> {
     let keys = parse_assembly_key(&assembly_key(keys))?;
     let key = assembly_key(&keys);
-    if let Some(s) = super::family_sheet::subject(m, &keys)? {
-        return super::family_sheet::plan(m, &s, key, opt, ctx);
+    // a sheet of these made before families had their own layout stays as it was made
+    let kept = m.sheets().map_err(me)?.iter().any(|(_, s)| {
+        s.fields.get(ddc_model::ASSEMBLY_FIELD) == Some(&key) && !s.fields.contains_key(super::family_sheet::FAMILY_FIELD)
+    });
+    if !kept {
+        if let Some(s) = super::family_sheet::subject(m, &keys)? {
+            return super::family_sheet::plan(m, &s, key, opt, ctx);
+        }
     }
     let text = ctx.text;
     let bx = m

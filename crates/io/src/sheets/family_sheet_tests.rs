@@ -133,3 +133,41 @@ fn the_family_sheet_is_in_inches_when_the_project_is() {
     assert!(all.contains("3.937\""), "the plate is 100 mm long: {all}");
     assert!(all.contains("Ø0.3937\""), "{all}");
 }
+
+#[test]
+fn a_family_sheet_made_before_keeps_its_layout() {
+    let (mut m, keys) = jig();
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let (id, _) = make_assembly_sheet(&mut m, &keys, &AssemblyOptions::default(), &ctx).unwrap();
+    // as a sheet made before families had a layout of their own
+    let mut def = m.sheet(id).unwrap();
+    def.fields.remove(super::FAMILY_FIELD);
+    m.update_sheet(id, &def).unwrap();
+    let (again, plan) = make_assembly_sheet(&mut m, &keys, &AssemblyOptions::default(), &ctx).unwrap();
+    assert_eq!(again, id);
+    assert!(!plan.views.is_empty(), "the model views of the earlier layout");
+    assert!(!m.sheet(id).unwrap().fields.contains_key(super::FAMILY_FIELD));
+}
+
+#[test]
+fn datums_and_frames_are_drawn_from_what_the_person_entered() {
+    let framed = JIG.replacen(
+        "surface Base.Over",
+        "datum A Base.Under\ngtol Base.Over parallelism 0.04mm datum A\ngtol Base.Bore position 0.1mm datum A\nsurface Base.Over",
+        1,
+    );
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let family = m.load_family(&framed).unwrap();
+    let ctype = m.comp_types(family).unwrap()[0].0;
+    m.add_component(&CompSpec::at(level, ctype, 0.0, 0.0)).unwrap();
+    let keys = family_keys(&m, "Jig").unwrap();
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let (id, _) = make_assembly_sheet(&mut m, &keys, &AssemblyOptions::default(), &ctx).unwrap();
+    let all = texts(&compose_sheet(&m, id, &ctx).unwrap());
+    for want in ["0.04", "0.1", "A"] {
+        assert!(all.lines().any(|l| l == want), "{want}: {all}");
+    }
+}
