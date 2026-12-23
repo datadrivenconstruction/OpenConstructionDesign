@@ -312,6 +312,32 @@ fn shift_frees_the_direction_aids_as_with_the_middle_grip() {
     assert!(free > 0.01, "Shift did not free it: {free}");
 }
 
+#[test]
+fn a_snap_marker_shows_only_where_the_point_is_snapped() {
+    let mut r = Rig::new(Scheme::Pro, 1);
+    r.ed.tool.grid_on = false;
+    let a = r.at(1.0, 2.0);
+    // the other wall's end binds, its line beside the hand does not
+    let (end, line) = (r.at(0.0, 0.0), r.at(1.03, 0.012));
+    r.hold(a, line);
+    let t = modify::tool(&r.ed).expect("the move runs");
+    assert!(
+        t.snap().is_none_or(|s| (s.p - t.cursor).len() < 1e-9),
+        "marker {:?}, point {:?}",
+        t.snap(),
+        t.cursor
+    );
+    r.move_to(end);
+    let t = modify::tool(&r.ed).expect("the move runs");
+    let s = t.snap().expect("no marker on the end it snapped to");
+    assert!(
+        (s.p - t.cursor).len() < 1e-9,
+        "marker {:?}, point {:?}",
+        s.p,
+        t.cursor
+    );
+}
+
 /// The middle grip keeps priority over the body under it.
 #[test]
 fn a_grip_takes_the_press_first() {
