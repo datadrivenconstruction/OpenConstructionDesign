@@ -974,11 +974,21 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads, pil
                     if !free("wall", *id) {
                         continue;
                     }
-                    let (mm, s) = size::mesh((0.0015 * u.b).max(0.00039));
+                    // bars and cover belong to the concrete layer, not to the whole build-up
+                    let runs = m.wall_concrete(*id).unwrap_or_default();
+                    let thick = match runs[..] {
+                        [] => u.b,
+                        [(_, own)] => own,
+                        _ => {
+                            rep.notes.push(format!("wall:{id} has several concrete layers and none is marked as the load-bearing one: no bars were made for it"));
+                            continue;
+                        }
+                    };
+                    let (mm, s) = size::mesh((0.0015 * thick).max(0.00039));
                     let mm = mm.max(10);
                     out.bars.push(Bars { host: ("wall", *id), mm, layout: area(Faces::Both, s) });
-                    lines.push(format!("wall {:.0} mm: mesh D{mm} at {:.0} mm on both faces", u.b * 1e3, s * 1e3));
-                    *rep.volume.entry("wall").or_default() += u.b * u.h * u.len();
+                    lines.push(format!("wall {:.0} mm: mesh D{mm} at {:.0} mm on both faces", thick * 1e3, s * 1e3));
+                    *rep.volume.entry("wall").or_default() += thick * u.h * u.len();
                 }
                 _ => {}
             }
