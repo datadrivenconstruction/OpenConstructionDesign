@@ -526,7 +526,7 @@ pub fn tri_vertices(m: &SceneMesh, out: &mut Vec<Vertex>) {
         let smooth = crate::shade::smooth_tag(m.tag);
         for (i, (t, n)) in m.triangles.iter().zip(&ns).enumerate() {
             // a flat face of a partly rounded mesh is drawn as the flat face it is
-            let tag = if crate::shade::is_smoothed(&m.positions, t, n) { smooth } else { m.tag };
+            let tag = if !n.is_empty() { smooth } else { m.tag };
             for k in 0..3 {
                 out.push(Vertex {
                     pos: m.positions[t[k] as usize],

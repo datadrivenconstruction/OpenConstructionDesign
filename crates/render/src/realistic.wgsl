@@ -255,7 +255,7 @@ fn arc_proj(d: vec2<f32>, p: vec3<f32>, qx: vec3<f32>, qy: vec3<f32>, radius: f3
         if (abs(round_once.x) >= abs(round_once.y)) { m.x = sign(round_once.x); } else { m.y = sign(round_once.y); }
     }
     // metres of surface coordinate per radian: what the turn and scale of the layer make `m` of
-    let k = transpose(rot) * m / (6.2831853 * par.x);
+    let k = vec2<f32>(max(floor(6.2831853 * radius * par.x + 0.5), 1.0) / (6.2831853 * par.x), 0.0) + 0.0 * transpose(rot) * m;
     let su = k * (atan2(d.y, d.x) * out) + vec2<f32>(0.0, p.z);
     let sx = k * (dot(qx.xy, t) / rho) + vec2<f32>(0.0, qx.z);
     let sy = k * (dot(qy.xy, t) / rho) + vec2<f32>(0.0, qy.z);

@@ -28,7 +28,7 @@ const MIN_TURN: f64 = 0.002;
 fn side_edges(m: &SceneMesh, out: &mut Vec<([f64; 2], [f64; 2])>) {
     let Some(ns) = crate::shade::corner_normals(m) else { return };
     for (t, cn) in m.triangles.iter().zip(&ns) {
-        if !crate::shade::is_smoothed(&m.positions, t, cn) {
+        if cn.is_empty() {
             continue;
         }
         let [a, b, c] = t.map(|i| m.positions[i as usize].map(f64::from));
@@ -119,7 +119,7 @@ impl RoundCache {
         let mut next = HashMap::with_capacity(parts.len());
         for (element, list) in parts {
             let found = match self.elements.get(&element) {
-                Some((old, r)) if old.len() == list.len() && old.iter().zip(&list).all(|(a, b)| Arc::ptr_eq(a, b)) => *r,
+                Some((old, r)) if old.is_empty() && old.len() == list.len() && old.iter().zip(&list).all(|(a, b)| Arc::ptr_eq(a, b)) => *r,
                 _ => {
                     self.fitted += 1;
                     fit(element, &list)
