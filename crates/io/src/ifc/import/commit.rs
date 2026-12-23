@@ -1461,18 +1461,27 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     crate::ifc::laps::mark("c_roofs_solids");
     for (k, m) in pl.meshes.iter().enumerate() {
-        let mut pb = Vec::with_capacity(m.positions.len() * 24);
-        for p in &m.positions {
-            for c in p {
-                pb.extend_from_slice(&c.to_le_bytes());
-            }
-        }
-        let ib: Vec<u8> = m.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
         // converted or merged by the user: refresh data, never re-insert the mesh
         if let Some((t, id)) = lk.kept("mesh", k)? {
             lk.done_kept("mesh", k, (&t, id))?;
             continue;
         }
+        // spooled geometry is read one mesh at a time: only this row's bytes are in memory
+        let (pb, ib) = match (m.spooled, pl.spool.as_deref()) {
+            (Some(i), Some(sp)) => sp
+                .read(i)
+                .map_err(|e| Error::Invalid(format!("mesh spool: {e}")))?,
+            (Some(i), None) => return Err(Error::Invalid(format!("mesh {i}: spool missing"))),
+            (None, _) => {
+                let mut pb = Vec::with_capacity(m.positions.len() * 24);
+                for p in &m.positions {
+                    for c in p {
+                        pb.extend_from_slice(&c.to_le_bytes());
+                    }
+                }
+                (pb, m.indices.iter().flat_map(|i| i.to_le_bytes()).collect())
+            }
+        };
         let id = match lk.existing("mesh", k)? {
             Some(id) => {
                 exec(

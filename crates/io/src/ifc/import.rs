@@ -19,6 +19,7 @@ mod routes;
 mod props;
 mod segments;
 mod source;
+pub(crate) mod spool;
 mod elem_types;
 mod library_types;
 mod stairs;
@@ -240,6 +241,8 @@ pub struct PMesh {
     pub indices: Vec<u32>,
     /// First material the file gives the element or its type.
     pub material: Option<String>,
+    /// Index in [`Plan::spool`] when the geometry was streamed there (positions, indices empty).
+    pub spooled: Option<u32>,
 }
 
 /// Column (vertical or slanted) or beam from a straight extrusion; `a`→`b` world, section
@@ -493,6 +496,8 @@ pub struct Plan {
     /// The file this plan was read from (path, content hash, stat): recorded as the source.
     pub file: Option<IfcFile>,
     pub report: ImportReport,
+    /// Geometry of the spooled meshes ([`PMesh::spooled`]), on disk.
+    pub spool: Option<std::sync::Arc<spool::Spool>>,
 }
 
 /// Electrical circuit from `DDC_Circuit`: `panel` and device components are indices in
@@ -1432,6 +1437,12 @@ pub fn category(t: &str) -> String {
 
 /// Reads a parsed file into a plan (no model access).
 pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
+    plan_into(f, None)
+}
+
+/// [`plan`] streaming generic mesh geometry into `sink` as it is made (bounded queue: the
+/// planner waits for the writer); the meshes keep only their spool index.
+pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Result<Plan, ImportError> {
     let schema = f.schema.first().cloned().unwrap_or_default();
     let up = schema.to_ascii_uppercase();
     if !(up.starts_with("IFC2X3") || up.starts_with("IFC4")) {
@@ -2455,12 +2466,18 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                 let cat = pset(f, &props, id, "DDC_Mesh")
                     .and_then(|kv| kv.get("Category").cloned())
                     .unwrap_or_else(|| category(ty));
+                let indices: Vec<u32> = m.t.into_iter().flatten().collect();
+                let (positions, indices, spooled) = match sink.as_deref_mut() {
+                    Some(s) => (vec![], vec![], Some(s.push(m.p, indices))),
+                    None => (m.p, indices, None),
+                };
                 pl.meshes.push(PMesh {
                     level,
                     category: cat,
                     name,
-                    positions: m.p,
-                    indices: m.t.into_iter().flatten().collect(),
+                    positions,
+                    indices,
+                    spooled,
                     material: ctx.material_name(id),
                 });
                 link(&mut pl, "mesh", n, id, guid_of(id));

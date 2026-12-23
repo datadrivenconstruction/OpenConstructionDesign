@@ -127,8 +127,10 @@ steps that ran before it). A skipped sheet output (see `skipped`) is not an erro
 Report (JSON object, schema \"ddc-headless-report/1\"; null where a step did not run):
   schema, ok, error, file, kind (ifc|rvt|dwg|dxf|ddc|mesh)
   import_ms, open_ms (same value; name shared with --accept), size_bytes, total_ms,
-  peak_memory_bytes
-  counts      {level, wall_type, wall, opening, slab, curtain_wall, room, grid, column,
+  peak_memory_bytes, work (disk|memory: where the model was built)
+  phases      [{phase, ms, peak_memory_bytes}]  per step, in order; peak is the process
+              peak so far (also printed to stderr)
+  counts     {level, wall_type, wall, opening, slab, curtain_wall, room, grid, column,
                footing, strip_footing, raft, beam, brace, roof, ceiling, stair, ramp, railing, mass, mesh, component,
                mep_run, toposolid, sheet}   all keys always present, integers
   underlay    {file, entities, lines, arcs, texts, closed, fills, inserts, layers}
@@ -287,6 +289,39 @@ fn counts_json(c: &[(&'static str, i64)]) -> Value {
 
 fn ms(t: Instant) -> f64 {
     (t.elapsed().as_secs_f64() * 1e5).round() / 100.0
+}
+
+std::thread_local! {
+    static IN_MEMORY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Builds the model in memory instead of on a working file, on this thread: the reference
+/// path the on-disk import is compared with.
+#[doc(hidden)]
+pub fn set_in_memory(on: bool) {
+    IN_MEMORY.with(|c| c.set(on));
+}
+
+/// Time and process peak memory at the end of each step.
+struct Phases {
+    at: Instant,
+    list: Vec<Value>,
+}
+
+impl Phases {
+    fn new() -> Self {
+        Self { at: Instant::now(), list: vec![] }
+    }
+
+    /// Written into the report at once, so a failing later step still leaves the earlier ones.
+    fn mark(&mut self, phase: &str, rep: &mut serde_json::Map<String, Value>) {
+        let (t, peak) = (ms(self.at), peak_memory());
+        let mib = peak.map_or("?".into(), |b| format!("{:.1}", b as f64 / 1048576.0));
+        eprintln!("phase {phase}: {t} ms, peak {mib} MiB");
+        self.list.push(json!({ "phase": phase, "ms": t, "peak_memory_bytes": peak }));
+        rep.insert("phases".into(), Value::Array(self.list.clone()));
+        self.at = Instant::now();
+    }
 }
 
 /// Peak working set of this process, bytes; `None` where it cannot be asked.
@@ -741,7 +776,30 @@ fn execute(
     }
     let size_bytes = std::fs::metadata(&a.file).map(|m| m.len()).unwrap_or(0);
     rep.insert("size_bytes".into(), json!(size_bytes));
-    let mut ed = Editor::new_in_memory().map_err(|x| x.to_string())?;
+    let mut ph = Phases::new();
+    // the page cache of the import gets an eighth of the free memory (16..256 MiB)
+    if let Some(m) = ddc_io::bridge::limit::memory() {
+        Model::set_bulk_cache_budget(m.available / 8);
+    }
+    // declared before the editor, so the model closes before its file is removed
+    let work = if IN_MEMORY.with(|c| c.get()) {
+        None
+    } else {
+        let w = crate::project::WorkFile::create().map_err(|x| format!("working file: {x}"))?;
+        // a crash here must not offer this file as lost work on the next start
+        crate::project::set_nothing_to_save(w.path(), true);
+        Some(w)
+    };
+    let mut ed = match &work {
+        Some(w) => {
+            let p = w.path().to_str().ok_or("working file: non-UTF-8 path")?;
+            Editor::seeded(Model::open_working(p).map_err(|x| x.to_string())?)
+                .map_err(|x| x.to_string())?
+        }
+        None => Editor::new_in_memory().map_err(|x| x.to_string())?,
+    };
+    rep.insert("work".into(), json!(if work.is_some() { "disk" } else { "memory" }));
+    ph.mark("prepare", rep);
     let mut dr = Drawings::new();
     let mut underlay = Value::Null;
     let mut import_warnings = vec![];
@@ -774,11 +832,13 @@ fn execute(
     let import_ms = ms(t);
     rep.insert("import_ms".into(), json!(import_ms));
     rep.insert("open_ms".into(), json!(import_ms));
+    ph.mark("import", rep);
     if let Some(u) = &a.underlay {
         if !is_drawing(&ext(u)) {
             return Err(format!("--underlay {}: expected .dwg or .dxf", u.display()));
         }
         underlay = place_underlay(&mut dr, &ed, u)?;
+        ph.mark("underlay", rep);
     }
     rep.insert("underlay".into(), underlay);
     // findings of the model check are reported, never fatal: the imported model is still usable
@@ -791,16 +851,20 @@ fn execute(
             .map(|i| json!({ "table": i.table, "id": i.id, "problem": i.problem })),
     );
     rep.insert("warnings".into(), Value::Array(warnings));
+    ph.mark("check", rep);
     if let Some(book) = &a.import_xlsx {
         import_book(&mut ed, book, a.xlsx_delete_missing, rep)?;
+        ph.mark("import_xlsx", rep);
     }
     // counted after the book's edits: the model every later step writes
     rep.insert("counts".into(), counts_json(&counts(&ed.model)));
     if let Some(p) = &a.save {
         rep.insert("save".into(), save_and_reopen(&mut ed, &mut dr, p)?);
+        ph.mark("save", rep);
     }
     if a.xlsx {
         rep.insert("xlsx".into(), xlsx_dry_run(&mut ed)?);
+        ph.mark("xlsx", rep);
     }
     // sheet outputs of a project without sheets are skipped with a note, not fatal
     let no_sheets = ed.model.sheets().map_err(|e| e.to_string())?.is_empty();
@@ -825,12 +889,14 @@ fn execute(
     }
     if !a.exports.is_empty() {
         rep.insert("exports".into(), Value::Array(written));
+        ph.mark("export", rep);
     }
     if let Some(dir) = &a.export_sheets {
         if no_sheets {
             skip("--export-sheets".into());
         } else {
             rep.insert("sheets".into(), export_sheets(&ed, dir)?);
+            ph.mark("export_sheets", rep);
         }
     }
     rep.insert("skipped".into(), Value::Array(skipped));
@@ -838,6 +904,7 @@ fn execute(
         let v = render(Loaded { ed, drawings: dr }, a)?;
         merge_skipped(rep, &v);
         rep.insert("render".into(), v);
+        ph.mark("render", rep);
     }
     rep.insert("total_ms".into(), json!(ms(t0)));
     Ok(())
@@ -849,7 +916,7 @@ fn blank(a: &FileArgs) -> serde_json::Map<String, Value> {
         "schema": SCHEMA, "ok": false, "error": null,
         "file": a.file.display().to_string(), "kind": null,
         "import_ms": null, "open_ms": null, "size_bytes": null,
-        "total_ms": null, "peak_memory_bytes": null,
+        "total_ms": null, "peak_memory_bytes": null, "work": null, "phases": [],
         "counts": null, "underlay": null, "save": null, "xlsx": null, "render": null,
         "warnings": [],
         "import_xlsx": null, "exports": null, "sheets": null, "skipped": [],

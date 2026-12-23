@@ -153,6 +153,11 @@ pub fn sweep_on_start() {
             if n > 0 {
                 eprintln!("assistant: removed {n} stale snapshot files");
             }
+            // the same one pass over the temp folder at start: spools of a dead import
+            let n = ddc_io::ifc::sweep_spools(&ddc_model::temp_dir());
+            if n > 0 {
+                eprintln!("import: removed {n} stale mesh spool files");
+            }
         },
         |_| {},
     );
