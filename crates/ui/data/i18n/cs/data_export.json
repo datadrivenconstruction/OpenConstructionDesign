@@ -1,6 +1,7 @@
 {
  "data_export.gltf.empty": "Není co exportovat: model nemá 3D prvky",
  "data_export.render_scene.title": "Export 3D scény pro renderování",
+ "data_export.render_scene.left_out": "Připojené modely a barvy kolizí v souboru nejsou.",
  "data_export.gltf.title": "Export glTF",
  "data_export.gltf.saved": "glTF uloženo: {path} (prvků: {nodes}, sítí: {meshes})",
  "data_export.gltf.partial": "glTF uloženo s {n} problémy, některá tělesa mohou chybět: {path}",

@@ -1,6 +1,7 @@
 {
  "data_export.gltf.empty": "چیزی برای خروجی نیست: مدل عنصر سه‌بعدی ندارد",
  "data_export.render_scene.title": "خروجی صحنه سه‌بعدی برای رندر",
+ "data_export.render_scene.left_out": "مدل‌های پیوندی و رنگ‌های تداخل در فایل نیستند.",
  "data_export.gltf.title": "خروجی glTF",
  "data_export.gltf.saved": "glTF ذخیره شد: {path} ({nodes} عنصر، {meshes} مش)",
  "data_export.gltf.partial": "glTF با {n} مشکل ذخیره شد، ممکن است برخی بدنه‌ها نباشند: {path}",

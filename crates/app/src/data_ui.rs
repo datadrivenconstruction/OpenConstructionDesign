@@ -251,7 +251,8 @@ fn glb_path(p: PathBuf) -> PathBuf {
     s.into()
 }
 
-/// `render`: the file is what the 3D view shows, with its camera and sun. `Some(true)` also
+/// `render`: the file holds what the 3D view shows (not linked models or clash colours), with its
+/// camera and sun. `Some(true)` also
 /// writes repeated parts as GPU instances (their names and ids move into the instanced node's
 /// `extras.instances`); a program without that extension cannot open such a file.
 fn export_gltf_with(a: &mut EditorApp, render: Option<bool>) {
@@ -300,7 +301,7 @@ fn export_gltf_with(a: &mut EditorApp, render: Option<bool>) {
             ddc_io::gltf::write_glb_file_with(&e.gltf, &to, &opts)?;
             Ok(e)
         },
-        move |a, done| gltf_done(a, &path, done),
+        move |a, done| gltf_done(a, &path, render.is_some(), done),
     );
 }
 
@@ -319,6 +320,7 @@ fn web_gltf(
     use std::{cell::RefCell, rc::Rc};
     let built = Rc::new(RefCell::new(None));
     let (b1, b2, b3) = (built.clone(), built.clone(), built);
+    let render = view.is_some();
     let shown = path.display().to_string();
     let file = shown.clone();
     let share = RefCell::new(None);
@@ -354,14 +356,19 @@ fn web_gltf(
             // a failed build says so; after it the outcome is the one of a written file
             match (done, e) {
                 (Err(e), None) => status(a, "data_export.gltf.failed", &[("error", &e)]),
-                (done, Some(e)) => gltf_done(a, &path, done.map(|()| e)),
+                (done, Some(e)) => gltf_done(a, &path, render, done.map(|()| e)),
                 (Ok(()), None) => {}
             }
         }),
     );
 }
 
-fn gltf_done(a: &mut EditorApp, path: &std::path::Path, done: Result<crate::gltf_export::Export, String>) {
+fn gltf_done(
+    a: &mut EditorApp,
+    path: &std::path::Path,
+    render: bool,
+    done: Result<crate::gltf_export::Export, String>,
+) {
     let shown = path.display().to_string();
     match done {
         Ok(e) => {
@@ -380,6 +387,11 @@ fn gltf_done(a: &mut EditorApp, path: &std::path::Path, done: Result<crate::gltf
                 )
             } else {
                 status(a, "data_export.gltf.partial", &[("path", &shown), ("n", &e.issues.len().to_string())])
+            }
+            // the render export promises the view: say what of it stays behind
+            if let (true, Some(said)) = (render, a.ed.status.as_mut()) {
+                said.push(' ');
+                said.push_str(a.sh.cat.t("data_export.render_scene.left_out"));
             }
         }
         Err(e) if e.is_empty() => status(a, "data_export.gltf.empty", &[]),

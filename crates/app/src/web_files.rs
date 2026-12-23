@@ -459,6 +459,19 @@ mod tests {
     }
 
     #[test]
+    fn a_render_export_says_what_the_view_shows_and_the_file_does_not() {
+        for (id, noted) in [("data.export_render_scene", true), ("data.export_gltf", false)] {
+            page(|a| {
+                assert!(a.run(id), "{id}");
+                // the browser build writes over the next frames
+                settle(a);
+                let said = a.ed.status.clone().unwrap_or_default();
+                assert_eq!(said.ends_with(a.sh.cat.t("data_export.render_scene.left_out")), noted, "{id}: {said}");
+            });
+        }
+    }
+
+    #[test]
     fn a_hidden_wall_is_left_out_of_the_render_scene_only() {
         let walls = |j: &serde_json::Value| {
             j["nodes"].as_array().unwrap().iter().filter(|n| n["extras"]["ddc"]["table"] == "wall").count()
@@ -470,6 +483,30 @@ mod tests {
         let all = walls(&render_glb("data.export_render_scene", |_| {}).0);
         assert_eq!(walls(&render_glb("data.export_render_scene", hide).0), all - 1);
         assert_eq!(walls(&render_glb("data.export_gltf", hide).0), all);
+    }
+
+    /// A room is a volume in the data export, but only a drawing aid in the view.
+    #[test]
+    fn a_room_marker_is_left_out_of_the_render_scene_only() {
+        let room = |a: &mut EditorApp| {
+            let level = a.ed.level;
+            let ring = [(10.0, 0.0), (14.0, 0.0), (14.0, 3.0), (10.0, 3.0)];
+            a.ed.commit_walls((0..4).map(|i| (v2(ring[i].0, ring[i].1), v2(ring[(i + 1) % 4].0, ring[(i + 1) % 4].1))).collect());
+            let spec = ddc_model::RoomSpec {
+                level,
+                name: "Room".into(),
+                number: "1".into(),
+                point: (12.0, 1.5),
+                height: 3.0,
+            };
+            a.ed.model.add_room(&spec).unwrap();
+            a.ed.reload().unwrap();
+        };
+        let rooms = |j: &serde_json::Value| {
+            j["nodes"].as_array().unwrap().iter().filter(|n| n["extras"]["ddc"]["table"] == "room").count()
+        };
+        assert_eq!(rooms(&render_glb("data.export_gltf", room).0), 1);
+        assert_eq!(rooms(&render_glb("data.export_render_scene", room).0), 0);
     }
 
     #[test]
