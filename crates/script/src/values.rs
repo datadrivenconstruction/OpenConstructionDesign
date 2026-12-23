@@ -497,6 +497,15 @@ impl PathV {
         }
     }
 
+    /// A leg straight up or down, where the profile stands to +x instead of by the path.
+    fn has_vertical_leg(&self) -> bool {
+        (0..self.segs()).any(|i| {
+            let (a, b, _) = self.seg(i);
+            let d = b.sub(a);
+            d.x.hypot(d.y) < 1e-9 && d.z.abs() > 1e-9
+        })
+    }
+
     pub fn length(&self) -> f64 {
         (0..self.segs())
             .map(|i| {
@@ -599,10 +608,11 @@ impl FormV {
                 len: *len,
             },
             // a yaw or a move goes into the points; a tilt cannot (path arcs are plan arcs and
-            // the profile stands by "up"), so it is kept as the placement of the whole body
+            // the profile stands by "up"), nor a yaw of a vertical leg (its profile x is fixed),
+            // so those are kept as the placement of the whole body
             Shape::Sweep { prof, path, twist, scale, place } => {
                 let place = match place {
-                    None if m.keeps_up() => None,
+                    None if m.is_move() || m.keeps_up() && !path.has_vertical_leg() => None,
                     Some(at) => Some(m.then(at)),
                     None => Some(*m),
                 };
