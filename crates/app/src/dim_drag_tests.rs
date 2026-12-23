@@ -201,3 +201,18 @@ fn a_tap_that_jitters_writes_nothing() {
     assert_eq!(v.let_go(to), None);
     assert!(!v.dims.dragging());
 }
+
+#[test]
+fn arrow_keys_act_on_the_arrow_shown_under_the_pointer() {
+    let mut v = View::of(SMALL_TWO);
+    let w = end(&v, "W");
+    v.button(w, true);
+    v.button(w, false);
+    v.settle();
+    let h = end(&v, "H");
+    v.frame(vec![Event::PointerMoved(h)]);
+    v.frame(vec![]);
+    let first = v.key(Key::ArrowUp);
+    let got = first.or_else(|| v.settle()).expect("a value");
+    assert!(got.0 == "H" && (got.1 - 0.41).abs() < 1e-9, "{got:?}");
+}

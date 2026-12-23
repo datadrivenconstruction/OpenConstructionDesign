@@ -40,6 +40,8 @@ struct Active {
     stop: Option<Stop>,
     /// Let go: written once the full build of the value succeeds.
     released: bool,
+    /// The pointer has once gone farther than [`SLOP`] from where it was pressed.
+    moved: bool,
     checked: Option<Result<(), String>>,
 }
 
@@ -103,7 +105,7 @@ impl DimDrag {
     fn hold(&mut self, name: &str, value: f64) -> Result<(), String> {
         let index = self.handles.iter().position(|h| h.param == name).ok_or_else(|| format!("no arrow of {name} yet"))?;
         let start = self.handles[index].value;
-        self.active = Some(Active { index, start, value: start, typed: String::new(), pointer: false, from: Pos2::ZERO, along: Vec2::ZERO, stop: None, released: false, checked: None });
+        self.active = Some(Active { index, start, value: start, typed: String::new(), pointer: false, from: Pos2::ZERO, along: Vec2::ZERO, stop: None, released: false, moved: false, checked: None });
         self.set(index, value);
         Ok(())
     }
@@ -291,11 +293,6 @@ impl DimDrag {
             self.pointer_at = pointer;
             self.by_pointer = true;
         }
-        // a key for the focused arrow takes the choice back from a resting pointer
-        let typed = |e: &Event| matches!(e, Event::Text(_) | Event::Key { key: Key::ArrowUp | Key::ArrowDown | Key::ArrowLeft | Key::ArrowRight, pressed: true, .. });
-        if focus.is_some() && ui.input(|x| x.events.iter().any(typed)) {
-            self.by_pointer = false;
-        }
         if let Some(a) = &self.active {
             if !a.released {
                 return Some(a.index);
@@ -347,13 +344,16 @@ impl DimDrag {
                 let resp = ui.interact(hit, id.with(("dim", &h.param)), Sense::focusable_noninteractive());
                 if resp.has_focus() {
                     self.focused = true;
-                    ui.memory_mut(|m| m.set_focus_lock_filter(resp.id, egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, escape: true, ..Default::default() }));
                     ui.ctx().request_repaint();
                 }
                 continue;
             }
             self.hits.push(hit);
             let resp = ui.interact(hit, id.with(("dim", &h.param)), Sense::click_and_drag());
+            // the pointer chose another arrow than the focused one: the keys go where the eye is
+            if only == Some(i) && self.by_pointer && self.last_focus.is_some_and(|f| f != i) {
+                resp.request_focus();
+            }
             let resp = resp.on_hover_text(crate::tr("fe.drag.hint", &[("name", &h.param)]));
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Slider, true, format!("{} {}", h.param, length(value))));
             if resp.clicked() || resp.drag_started() {
@@ -375,7 +375,7 @@ impl DimDrag {
                 }
                 self.refused = None;
                 let from = ui.input(|x| x.pointer.press_origin()).unwrap_or(b);
-                self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: true, from, along, stop: None, released: false, checked: None });
+                self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: true, from, along, stop: None, released: false, moved: false, checked: None });
             }
             let focused = resp.has_focus();
             if focused {
@@ -393,7 +393,7 @@ impl DimDrag {
                 let typing = ui.input(|x| x.events.iter().any(|e| matches!(e, Event::Text(t) if t.starts_with(|c: char| c.is_ascii_digit()))));
                 if waiting.is_none() && (presses != 0.0 || typing) {
                     self.refused = None;
-                    self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: false, from: b, along, stop: None, released: false, checked: None });
+                    self.active = Some(Active { index: i, start: h.value, value: h.value, typed: String::new(), pointer: false, from: b, along, stop: None, released: false, moved: false, checked: None });
                 }
                 if presses != 0.0 {
                     self.set(i, drag::snap(waiting.unwrap_or(h.value), step) + presses * step);
@@ -436,8 +436,9 @@ impl DimDrag {
                         let k = act.along;
                         let metres = ui.input(|x| x.pointer.latest_pos()).filter(|_| k.length_sq() > 1.0).map(|p| (p - act.from).dot(k) / k.length_sq());
                         want = metres.map(|m| drag::snap(act.start + m as f64 / h.speed, step));
-                        // a press that has hardly moved keeps the exact value
-                        if ui.input(|x| x.pointer.latest_pos()).is_some_and(|p| p.distance(act.from) <= SLOP) {
+                        // until the pointer has really moved, the exact value stays
+                        act.moved |= ui.input(|x| x.pointer.latest_pos()).is_some_and(|p| p.distance(act.from) > SLOP);
+                        if !act.moved {
                             want = Some(act.start);
                         }
                     }
