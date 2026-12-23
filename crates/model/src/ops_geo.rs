@@ -344,7 +344,6 @@ fn sweep_req(
 /// Any script body as a mass, to cut or be cut: a plain extrusion and a loft that lowers to
 /// sections stay the mass kinds they were, every other body keeps its solid form and frame.
 fn body_spec(m: &Model, run: &Run, meta: &GeoMeta, form: &Form, void: bool) -> Result<MassSpec, Fail> {
-    let level = need_level(meta.level, "a cutting body")?;
     let solid = |s: SolidSpec| MassSpec {
         level: s.level,
         name: meta.name.clone(),
@@ -354,6 +353,7 @@ fn body_spec(m: &Model, run: &Run, meta: &GeoMeta, form: &Form, void: bool) -> R
     };
     let req = match form {
         Form::Extrude { profile, frame, start, end } => {
+            let level = need_level(meta.level, "an extrusion")?;
             if section(profile)?.holes.is_empty() {
                 return mass_spec(m, level, form, &meta.name, void);
             }

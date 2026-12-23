@@ -309,6 +309,11 @@ const DRILL: &str = "local b = part('b', extrude(profile.rect(1, 1), vec3(0,0,0)
 fn a_revolve_cuts_a_box() {
     let m = build(DRILL);
     near(result_volume(&m), 1.0 - PI * 0.04, 2e-3, "drilled box");
+    for x in m.mass_measures().unwrap() {
+        for f in m.mass_faces(x.mass).unwrap() {
+            assert!([f.normal.0, f.normal.1, f.normal.2].iter().all(|v| v.is_finite()), "{f:?}");
+        }
+    }
 }
 
 /// A tube (0.5 outer, 0.4 inner, 2 long) lying along x, with a 0.3 x 2 slot box cut down
@@ -328,7 +333,7 @@ fn a_box_cuts_a_turned_tube() {
 fn a_sweep_along_an_arc_is_cut() {
     let m = build(
         "local a = part('a', transform(sweep(arc(vec3(0,0,0),2,0,deg(180)), profile.rect(0.2, 0.4)), rot_x(deg(90))), 'stone')\n\
-         boolean('cut', a, extrude(profile.rect(4, 4), vec3(-2,-2,0), vec3(-2,2,0)))",
+         boolean('cut', a, extrude(profile.rect(5, 5), vec3(-2.5,-2,0), vec3(-2.5,2,0)))",
     );
     near(result_volume(&m), 0.2 * 0.4 * PI * 2.0 / 2.0, 3e-3, "half arch");
 }

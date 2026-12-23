@@ -1670,9 +1670,10 @@ fn faces_of(db: &Connection, id: i64, b: &Body) -> Result<Vec<MassFace>, Error> 
                 .polys
                 .iter()
                 .filter(|p| p.tag == tag)
-                .fold(v3(0., 0., 0.), |s, p| s + p.plane.n * p.area())
-                .normalized(),
+                .fold(v3(0., 0., 0.), |s, p| s + p.plane.n * p.area()),
         };
+        // a face that closes on itself (a whole body under one tag) has no direction: zero, not NaN
+        let n = if n.len() > 1e-9 { n.normalized() } else { v3(0., 0., 0.) };
         let material = st.query_row(params![id, tag], |r| r.get(0)).optional()?;
         out.push(MassFace {
             tag,
