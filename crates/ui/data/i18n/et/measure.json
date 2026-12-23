@@ -24,6 +24,7 @@
  "measure.keep": "Säilita ahel",
  "measure.copied": "Kopeeritud: {value}",
  "measure.hint.3d": "Klõpsake mõõtmiseks · hoidke Q: kiirväärtus · Tab: järgmine haare · Del: kustuta · Esc: tühista",
+ "measure.hint.next": "Klõpsake järgmisel punktil või tahul · Esc: tühista valik",
  "measure.point": "Punkti koordinaadid",
  "measure.radius": "Raadius ja läbimõõt",
  "measure.level_zero": "nullkõrgusest kõrgemal",

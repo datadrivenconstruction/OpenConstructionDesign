@@ -24,6 +24,7 @@
  "measure.keep": "Zachowaj łańcuch",
  "measure.copied": "Skopiowano: {value}",
  "measure.hint.3d": "Kliknij, aby mierzyć · przytrzymaj Q: szybka wartość · Tab: następne przyciąganie · Del: usuń · Esc: anuluj",
+ "measure.hint.next": "Kliknij następny punkt lub ścianę bryły · Esc: anuluj wybór",
  "measure.point": "Współrzędne punktu",
  "measure.radius": "Promień i średnica",
  "measure.level_zero": "powyżej poziomu zero",

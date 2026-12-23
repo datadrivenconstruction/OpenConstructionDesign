@@ -24,6 +24,7 @@
  "measure.keep": "保留测量链",
  "measure.copied": "已复制：{value}",
  "measure.hint.3d": "单击测量 · 按住 Q：快速数值 · Tab：下一个捕捉点 · Del：删除 · Esc：取消",
+ "measure.hint.next": "单击下一个点或面 · Esc：取消所选",
  "measure.point": "点坐标",
  "measure.radius": "半径和直径",
  "measure.level_zero": "高于零标高",

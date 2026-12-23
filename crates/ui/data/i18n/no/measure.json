@@ -24,6 +24,7 @@
  "measure.keep": "Behold kjeden",
  "measure.copied": "Kopiert: {value}",
  "measure.hint.3d": "Klikk for å måle · hold Q: hurtigverdi · Tab: neste snapp · Del: slett · Esc: avbryt",
+ "measure.hint.next": "Klikk på neste punkt eller flate · Esc: avbryt valget",
  "measure.point": "Punktets koordinater",
  "measure.radius": "Radius og diameter",
  "measure.level_zero": "over kote null",

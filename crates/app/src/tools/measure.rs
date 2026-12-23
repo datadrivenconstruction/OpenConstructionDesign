@@ -290,6 +290,9 @@ pub fn draw_tool(p: &egui::Painter, ed: &Editor, tool: &MeasureTool, to_s: &dyn 
             }
         }
     }
+    let picks = tool.picks.points(&ed.model);
+    let picks: Vec<Pos2> = picks.iter().map(|q| to_s(ddc_geom::v2(q[0], q[1]))).collect();
+    paint_picks(p, &picks, Some(to_s(tool.cursor)), t);
     if let Some(txt) = tool.lens(ed, r) {
         p.text(
             to_s(tool.cursor) + egui::vec2(16.0, 16.0),
@@ -300,6 +303,23 @@ pub fn draw_tool(p: &egui::Painter, ed: &Editor, tool: &MeasureTool, to_s: &dyn 
         );
     }
 }
+
+/// What is picked so far: a ring on each point and a line from the last one to the cursor.
+pub fn paint_picks(p: &egui::Painter, picks: &[Pos2], cursor: Option<Pos2>, t: &Tokens) {
+    let col = t.ov().warning;
+    for w in picks.windows(2) {
+        p.line_segment([w[0], w[1]], Stroke::new(1.0, col));
+    }
+    if let (Some(last), Some(c)) = (picks.last(), cursor) {
+        p.line_segment([*last, c], Stroke::new(1.0, col));
+    }
+    for &at in picks {
+        p.circle_stroke(at, PICK_RING, Stroke::new(1.5, col));
+    }
+}
+
+/// Radius of the ring on a picked point, px.
+pub const PICK_RING: f32 = 5.0;
 
 /// The point of a section drawing within `r` (metres) of `w`: a line's end first, then its
 /// middle, then the nearest point on it.
@@ -686,6 +706,12 @@ fn paint(p: &egui::Painter, ed: &Editor, view: ViewKey, to_s: &dyn Fn([f64; 3]) 
         let at = match pts.as_slice() {
             [] => continue,
             [a] => *a,
+            // an angle from points: both sides, the value at the corner
+            [a, b, c] if i.spec.kind == MeasureKind::Angle => {
+                p.line_segment([*a, *b], Stroke::new(1.0, col));
+                p.line_segment([*b, *c], Stroke::new(1.0, col));
+                *b
+            }
             [a, b, ..] => {
                 p.line_segment([*a, *b], Stroke::new(1.0, col));
                 a.lerp(*b, 0.5)
@@ -985,6 +1011,20 @@ mod tests {
         assert_eq!(tool.edit.as_ref().map(|e| e.id), Some(id));
         assert!(matches!(tool.escape(), MeasureOut::Nothing));
         assert!(tool.edit.is_none(), "the first Esc closes the field, the tool stays");
+    }
+
+    /// A section has no sides to pick: an angle there is three points, the second the corner.
+    #[test]
+    fn an_angle_from_points_takes_the_corner_as_the_second() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let view = ViewKey::Plan(ed.level);
+        let mut tool = MeasureTool::new(crate::edit3d::measure_saved::Mode::Angle);
+        assert!(matches!(tool.click_point(&mut ed, view, [1.0, 0.0, 0.0]), MeasureOut::Nothing));
+        assert!(matches!(tool.click_point(&mut ed, view, [0.0, 0.0, 0.0]), MeasureOut::Nothing));
+        assert!(matches!(tool.click_point(&mut ed, view, [0.0, 0.0, 1.0]), MeasureOut::Done));
+        let saved = ed.model.measures_in_view(view).unwrap();
+        assert_eq!(saved.len(), 1);
+        assert!(matches!(saved[0].value, MeasureValue::Ok(v) if (v - 90.0).abs() < 1e-6), "{:?}", saved[0].value);
     }
 
     #[test]

@@ -1532,7 +1532,9 @@ impl Edit3d {
                             measure_tool::point_anchor(&ed.model, p, hit.as_ref().map(|h| h.target))
                         })
                     } else {
+                        // a click on the cut face measures the cut, not the element's own face
                         hit.as_ref()
+                            .filter(|h| bodies.list.get(h.body).is_some_and(|b| b.fill_at(scene, h).is_empty()))
                             .and_then(|h| measure_saved::feature_of_hit(&ed.model, h))
                             .map(|f| f.anchor)
                     };
@@ -1853,11 +1855,23 @@ impl Edit3d {
                 paint::snap(&painter, at, s.kind, &label, ov);
             }
         }
+        if self.tool == Tool::Measure {
+            let picks: Vec<egui::Pos2> = self
+                .ms
+                .picks
+                .points(&ed.model)
+                .into_iter()
+                .filter_map(|q| cam.to_screen(Vec3::new(q[0] as f32, q[1] as f32, (q[2] - z0) as f32)))
+                .collect();
+            crate::tools::measure::paint_picks(&painter, &picks, pointer, &crate::ui_kit::from_theme(&ddc_ui::theme::of(ui.ctx())));
+        }
         if let (Some(t), Some(p), None) = (&self.typing, pointer, &self.edit_dim) {
             paint::input_box(&painter, p, t, ov);
         }
         let hint_key = if self.tool == Tool::Mirror && self.ma.has_point() {
             "e3d.hint.mirror_second".to_string()
+        } else if self.tool == Tool::Measure && !self.ms.picks.is_empty() {
+            "measure.hint.next".to_string()
         } else if self.tool == Tool::Measure {
             "measure.hint.3d".to_string()
         } else {

@@ -24,6 +24,7 @@
  "measure.keep": "Panatilihin ang kadena",
  "measure.copied": "Nakopya: {value}",
  "measure.hint.3d": "I-click para sumukat · pindutin nang matagal ang Q: mabilis na halaga · Tab: susunod na snap · Del: burahin · Esc: kanselahin",
+ "measure.hint.next": "I-click ang susunod na punto o mukha · Esc: kanselahin ang pinili",
  "measure.point": "Mga coordinate ng punto",
  "measure.radius": "Radius at diyametro",
  "measure.level_zero": "sa itaas ng antas na sero",

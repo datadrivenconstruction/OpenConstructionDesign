@@ -13,6 +13,7 @@
  "measure.keep": "Manter a cadeia",
  "measure.copied": "Copiado: {value}",
  "measure.hint.3d": "Clique para medir · segure Q: valor rápido · Tab: próximo snap · Del: excluir · Esc: cancelar",
+ "measure.hint.next": "Clique no próximo ponto ou face · Esc: cancelar a seleção",
  "measure.point": "Coordenadas do ponto",
  "measure.radius": "Raio e diâmetro",
  "measure.level_zero": "acima do nível zero",
