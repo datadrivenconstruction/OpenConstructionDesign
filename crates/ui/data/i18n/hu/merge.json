@@ -30,6 +30,8 @@
  "merge.cancel": "Mégse",
  "merge.close": "Bezárás",
  "merge.locked": "{n} zárolt érték megmaradt.",
+ "merge.marks_taken": "Átveendő, kézzel elhelyezett jelölések: {n}.",
+ "merge.marks_left": "Át nem vett, kézzel elhelyezett jelölések: {n}.",
  "merge.done": "Összevonva: {added} hozzáadva, {changed} módosítva, {deleted} törölve, {skipped} kihagyva. A visszavonás egy lépésben visszaállítja.",
  "diff.title": "Verziók összehasonlítása",
  "diff.pick": "Válassza ki az összehasonlítandó verziót",

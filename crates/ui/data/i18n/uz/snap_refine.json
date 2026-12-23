@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Oldingiga perpendikulyar",
  "snap_refine.hint.parallel": "Oldingiga parallel",
  "snap_refine.hint.on_axis": "Devor o'qi bo'yicha",
- "snap_refine.no_snap": "Tutib olinmaydi (Alt)"
+ "snap_refine.no_snap": "Tutib olinmaydi (Alt)",
+ "snap_refine.settings.angle_step": "Burchak qadami",
+ "snap_refine.settings.angle_step_desc": "Chizish va tortishda yoʻnalishga tortilish: toʻgʻri burchaklar eng kuchli tortadi, keyin ishlayotgan devorlaringiz oʻqlaridan oʻlchangan shu burchak qadamlari. 0 faqat toʻgʻri burchaklarni qoldiradi. Erkin qilish uchun Shift ni bosib turing; holat satridagi qulf yoʻnalishni qotiradi."
 }

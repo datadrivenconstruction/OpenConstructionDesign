@@ -159,6 +159,9 @@ mod components;
 pub mod content_pack;
 mod constraints;
 mod curtain;
+pub mod cut_join;
+pub mod section_steps;
+pub mod view_parts;
 mod cuts;
 mod datum;
 mod datum_view;
@@ -169,6 +172,8 @@ mod drawing;
 mod elements;
 mod family_capture;
 pub use family_capture::LAYER_KEY;
+#[doc(hidden)]
+pub use finite::META_WITHOUT_STAMP;
 mod family_inplace;
 mod family_part;
 mod family_define;
@@ -322,6 +327,7 @@ mod types;
 pub mod elem_api;
 mod underlay_store;
 mod view_gfx;
+mod view_hand;
 mod view_render;
 mod views;
 mod views_axes;
@@ -473,7 +479,7 @@ pub use measure::{
     Reason as MeasureReason, Value as MeasureValue,
 };
 pub use annot::{
-    next_mark, tag_size, Annot, AnnotLoss, DimGeom, DimKind, DimRef, DimSpec, Tag, TagCat, TagHost,
+    next_mark, tag_size, Annot, AnnotLoss, DimGeom, DimKind, DimRef, DimSpec, Tag, TagAlign, TagCat, TagOrient, TagHost,
     TagSpec, TagText,
 };
 pub use annot_text::{
@@ -725,6 +731,7 @@ pub use type_library::country_library;
 pub use type_pick::{pick_type, Pick};
 pub use elem_api::{Origin as ParamOrigin, ParamRow, Scope as TypeScope, TYPE_ROW};
 pub use types::{copy_type_data, MepResize, TypeInfo, TypeKind, TypeRef, TypeTable};
+pub use view_hand::view_handles;
 pub use view_gfx::{
     prim_ref, rule_number, rule_quantity, CatGfx, DetailLevel, ElemPaint, FilterRule, FilterUse,
     GfxOverride, RangeIssue, RuleOp, TemplateField, ViewFilter, ViewFilterSpec, ViewGfx,
@@ -876,6 +883,9 @@ pub type StopProbe = std::sync::Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// The model file. Every change writes an operation with inverse SQL commands, so it is undoable.
 pub struct Model {
+    /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`). Before `db`:
+    /// its reader closes first, so `db` is the last connection and takes the log with it.
+    finite_bg: finite::Bg,
     pub(crate) db: Connection,
     tracker: std::sync::Arc<std::sync::Mutex<changes::Tracker>>,
     /// Structural assembly for views (struct_ext), reset by any write.
@@ -898,8 +908,6 @@ pub struct Model {
     stop: Option<StopProbe>,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
-    /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`).
-    finite_bg: finite::Bg,
 }
 
 impl Model {

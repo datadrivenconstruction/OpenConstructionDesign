@@ -55,6 +55,11 @@ Writes never change the model directly: they go to your draft, which only the pe
 Reads see the model with your draft on top. Group related writes with changeset_begin and changeset_commit; \
 draft_status shows what waits, request_apply puts the draft before the person, discard_draft rejects it.";
 
+/// What the server tells every agent at the start: the rules of the drafts and the working method.
+fn instructions() -> String {
+    format!("{INSTRUCTIONS} {}", crate::guidance::STAGES)
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Era {
     Modern,
@@ -75,6 +80,13 @@ fn err_body(id: Option<&J>, code: i64, message: &str, data: Option<J>) -> J {
 
 fn err(status: u16, id: Option<&J>, code: i64, message: &str) -> Resp {
     Resp::json(status, &err_body(id, code, message, None))
+}
+
+/// A single call or a batch over the rate limit. Also sent before the token check: the text
+/// tells nothing but the wait.
+pub(super) fn rate_refused(id: Option<&J>, wait_s: u64) -> Resp {
+    let why = format!("too many calls: this call did not run, send it again in {wait_s} s");
+    err(429, id, RATE_LIMITED, &why).with("Retry-After", wait_s.to_string())
 }
 
 fn unsupported(id: Option<&J>, requested: &str) -> Resp {
@@ -226,7 +238,7 @@ fn initialize(shared: &Shared, id: &J, params: &J) -> Resp {
         "protocolVersion": version,
         "capabilities": {"tools": {"listChanged": false}, "resources": {"listChanged": false}},
         "serverInfo": server_info(),
-        "instructions": INSTRUCTIONS,
+        "instructions": instructions(),
     });
     result(id, Era::Legacy, object(body)).with("Mcp-Session-Id", session)
 }
@@ -240,7 +252,7 @@ fn discover(id: &J) -> Resp {
     let body = json!({
         "supportedVersions": versions,
         "capabilities": {"tools": {}, "resources": {}},
-        "instructions": INSTRUCTIONS,
+        "instructions": instructions(),
         "ttlMs": LIST_TTL_MS,
         "cacheScope": "private",
     });
@@ -328,6 +340,19 @@ fn agent_lang(head: &Head, params: &J) -> &'static str {
     }
 }
 
+/// The editor did not take the call in time: it never runs. The text names the likely cause and
+/// the next step, because the agent shows it to the person.
+fn not_taken(lang: &str, secs: u64) -> ToolOutcome {
+    registry::ensure_coded_in(
+        ToolOutcome::error(format!(
+            "{},\"status\":\"busy\",\"reason\":\"editor_not_taking_calls\",\"error\":\"the editor window did not take the call within {secs} s, so it did not run: the window may be minimized, busy with a long operation or waiting on a dialog\",\
+             \"next\":\"bring the editor window to the front and close any dialog, then try again; to see what is wrong run ddc mcp check\",\"code\":\"busy\"}}",
+            tools::FENCE
+        )),
+        lang,
+    )
+}
+
 /// A call handed to the editor and not answered yet.
 struct Pending<'a> {
     rx: mpsc::Receiver<ToolOutcome>,
@@ -356,21 +381,35 @@ fn submit<'a>(shared: &'a Shared, client: String, name: String, args: J, lang: &
 }
 
 /// A client that stops waiting takes the call back; once the worker holds it, its answer counts.
-/// `on_late` runs when the deadline passes, before this call is taken back.
+/// A worker that has not taken the call `pickup_wait` after its turn came is not working: the
+/// answer says so at once. `on_late` runs when a call is given up, so that the calls queued
+/// behind it go back too.
 fn finish(shared: &Shared, p: Pending<'_>, deadline: Instant, on_late: &dyn Fn()) -> ToolOutcome {
     let lang = p.lang;
-    let out = match p.rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+    let pickup = (Instant::now() + shared.limits.pickup_wait).min(deadline);
+    let secs = shared.limits.pickup_wait.as_secs().max(1);
+    let not_run = || if pickup < deadline { not_taken(lang, secs) } else { busy(lang) };
+    let first = if p.gate.abandoned() {
+        Err(mpsc::RecvTimeoutError::Timeout)
+    } else {
+        p.rx.recv_timeout(pickup.saturating_duration_since(Instant::now()))
+    };
+    let out = match first {
         Ok(out) => out,
         Err(mpsc::RecvTimeoutError::Disconnected) => busy(lang),
-        Err(mpsc::RecvTimeoutError::Timeout) => {
+        Err(mpsc::RecvTimeoutError::Timeout) if p.gate.abandon() || p.gate.abandoned() => {
             on_late();
-            p.gate.abandon();
-            if p.gate.abandoned() {
-                busy(lang)
-            } else {
+            not_run()
+        }
+        // the worker holds it: the rest of the time is for its answer
+        Err(mpsc::RecvTimeoutError::Timeout) => match p.rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(out) => out,
+            Err(mpsc::RecvTimeoutError::Disconnected) => busy(lang),
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                on_late();
                 p.rx.recv().unwrap_or_else(|_| busy(lang))
             }
-        }
+        },
     };
     shared.note_call(&p.gate, p.sent.elapsed());
     out
@@ -406,8 +445,7 @@ fn use_tools(shared: &Shared, id: &J, era: Era, client: &str, args: &J, lang: &'
         return refused(why);
     }
     if let Err(wait_s) = shared.charge_batch(calls.len()) {
-        let why = format!("too many calls: this batch did not run, send it again in {wait_s} s");
-        return err(429, Some(id), RATE_LIMITED, &why).with("Retry-After", wait_s.to_string());
+        return rate_refused(Some(id), wait_s);
     }
     shared.note_client(client);
     let deadline = Instant::now() + shared.limits.call_wait;

@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "ตั้งฉากกับเส้นก่อนหน้า",
  "snap_refine.hint.parallel": "ขนานกับเส้นก่อนหน้า",
  "snap_refine.hint.on_axis": "บนแกนผนัง",
- "snap_refine.no_snap": "ไม่จับจุด (Alt)"
+ "snap_refine.no_snap": "ไม่จับจุด (Alt)",
+ "snap_refine.settings.angle_step": "ขั้นมุม",
+ "snap_refine.settings.angle_step_desc": "การดูดทิศทางขณะวาดและลาก: มุมฉากดูดแรงที่สุด รองลงมาคือขั้นของมุมนี้ที่วัดจากแกนของผนังที่คุณกำลังทำ ค่า 0 คงไว้เฉพาะมุมฉาก กด Shift ค้างเพื่อปล่อยอิสระ ตัวล็อกบนแถบสถานะจะตรึงทิศทาง"
 }

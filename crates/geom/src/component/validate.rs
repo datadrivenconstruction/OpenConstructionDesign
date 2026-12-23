@@ -10,9 +10,11 @@
 //! The standard rules (`missing_meta`, `no_symbol`, `mep_no_connector`, `literal_material`,
 //! `small_body_coarse`) run after the kernel stage as warnings; `missing_meta` is an error for text
 //! that declares `ddcf 2`.
-//! Time is checked between steps (`eval_timeout`), not by a killer thread.
+//! Between steps the counted work of the builds is checked (`eval_timeout`), the same on every
+//! machine; the clock only stops a check that hangs. No killer thread.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use web_time::{Duration, Instant};
 
 use super::doc::{stmts, Stmt};
@@ -105,6 +107,9 @@ pub struct Limits {
     pub types: usize,
     /// Largest side of the body's bounding box, m.
     pub extent_m: f64,
+    /// Triangles the check may generate, place and pass through booleans: it decides.
+    pub work: u64,
+    /// The check is cancelled after this long, however far it got.
     pub eval_ms: u64,
 }
 
@@ -116,14 +121,20 @@ impl Default for Limits {
             nest_depth: super::ext::MAX_NEST,
             types: 200,
             extent_m: 50.0,
-            eval_ms: 500,
+            work: 20_000_000,
+            eval_ms: 30_000,
         }
     }
 }
 
-struct Run<'a> {
-    lim: &'a Limits,
-    start: Instant,
+struct Run {
+    lim: Limits,
+    /// Time the finished steps took, and when the one under way began: the clock of the check
+    /// counts work only, not the time between steps (a hidden tab).
+    worked: Duration,
+    began: Instant,
+    /// Carries the clock, the work limit and the caller's stop.
+    token: crate::cancel::Token,
     findings: Vec<Finding>,
     stats: Stats,
     st: Vec<Stmt>,
@@ -164,7 +175,15 @@ fn nest_depth(f: &Family) -> usize {
         .unwrap_or(0)
 }
 
-impl Run<'_> {
+impl Run {
+    fn spent(&self) -> Duration {
+        self.worked + self.began.elapsed()
+    }
+
+    fn deadline(&self) -> Instant {
+        self.began + Duration::from_millis(self.lim.eval_ms).saturating_sub(self.worked)
+    }
+
     fn err(&mut self, f: Finding) {
         self.findings.push(f);
     }
@@ -173,18 +192,27 @@ impl Run<'_> {
         self.findings.iter().any(|f| f.severity == Severity::Error)
     }
 
+    /// Too much work, or cancelled by the clock.
     fn timed_out(&mut self) -> bool {
-        if self.start.elapsed() > Duration::from_millis(self.lim.eval_ms) {
-            self.err(finding(
-                "eval_timeout",
-                Severity::Error,
-                vec![],
-                format!("checking took longer than {} ms", self.lim.eval_ms),
-                "Simplify the definition: fewer bodies, types or nested families.",
-            ));
+        if !self.token.is_cancelled() {
+            return false;
+        }
+        if self.findings.iter().any(|f| f.code == "eval_timeout") {
             return true;
         }
-        false
+        let msg = if self.token.over_work() {
+            format!("checking builds more than {} triangles", self.lim.work)
+        } else {
+            format!("checking was stopped after {} ms", self.spent().as_millis())
+        };
+        self.err(finding(
+            "eval_timeout",
+            Severity::Error,
+            vec![],
+            msg,
+            "Simplify the definition: fewer bodies, types or nested families.",
+        ));
+        true
     }
 
     /// Operator lines (1-based) by head and name; a name equal to the head means an unnamed operator.
@@ -285,29 +313,115 @@ impl Run<'_> {
 
 /// Validates the whole definition text.
 pub fn validate(text: &str, lim: &Limits) -> Report {
-    let mut run = Run {
-        lim,
-        start: Instant::now(),
-        findings: vec![],
-        stats: Stats {
-            lines: text.lines().count(),
-            ..Stats::default()
-        },
-        st: vec![],
-        cons_all: vec![],
-    };
-    // every stage and worker of this check shares the trees it grows
-    super::plant::Grove::shared(|| pipeline(&mut run, text));
-    run.stats.ms = run.start.elapsed().as_millis() as u64;
-    Report {
-        ok: !run.has_error(),
-        findings: run.findings,
-        stats: run.stats,
+    let mut check = Checking::new(text, lim);
+    loop {
+        if let Some(report) = check.step() {
+            return report;
+        }
     }
 }
 
-fn pipeline(run: &mut Run, text: &str) {
-    let lim = run.lim;
+/// [`validate`] one step at a time, for a caller that shows progress between the steps or has no
+/// thread to wait on: the text first, then as many types as there are threads, one flexed
+/// parameter, the rest. It stops with the token of the thread that made it.
+pub struct Checking {
+    run: Run,
+    text: String,
+    token: crate::cancel::Token,
+    /// Every stage and worker of this check shares the trees it grows.
+    grove: Arc<super::plant::Grove>,
+    next: Next,
+}
+
+enum Next {
+    Head,
+    Types(Box<Parsed>),
+    Flex(Box<Parsed>, usize),
+    Rest(Box<Parsed>),
+}
+
+struct Parsed {
+    f: Family,
+    /// Values of the first type, the ones flexed.
+    base: Vec<(String, Value)>,
+    targets: Vec<(String, Vec<(String, Value)>)>,
+    /// The flag: a plant crown of leaf cards, open quads by kind, so the body is not closed.
+    built: Vec<(String, Built, bool)>,
+    done: usize,
+}
+
+impl Checking {
+    pub fn new(text: &str, lim: &Limits) -> Self {
+        let began = Instant::now();
+        let outer = crate::cancel::current().unwrap_or_default();
+        // each step sets its own end; this one only keeps the caller's
+        let token = outer.part(began + Duration::from_secs(365 * 24 * 3600)).metered(lim.work);
+        let stats = Stats { lines: text.lines().count(), ..Stats::default() };
+        let worked = Duration::ZERO;
+        let run = Run { lim: lim.clone(), worked, began, token: token.clone(), findings: vec![], stats, st: vec![], cons_all: vec![] };
+        Checking { run, text: text.to_string(), token, grove: super::plant::Grove::current(), next: Next::Head }
+    }
+
+    /// The stage about to run and how far it is (`done` of `total`).
+    pub fn at(&self) -> (&'static str, usize, usize) {
+        match &self.next {
+            Next::Head => ("parse", 0, 1),
+            Next::Types(p) => ("types", p.done, p.targets.len()),
+            Next::Flex(p, k) => ("flex", *k, p.f.params.len()),
+            Next::Rest(_) => ("kernel", 0, 1),
+        }
+    }
+
+    /// Whether the check was cut short by the clock or by the caller: its report is not one to
+    /// keep for the text. The work limit is the same on every run, so its report is.
+    pub fn stopped(&self) -> bool {
+        self.run.token.is_cancelled() && !self.run.token.over_work()
+    }
+
+    /// Does the next step; the report once there is nothing left. Not to be called after that.
+    pub fn step(&mut self) -> Option<Report> {
+        self.run.began = Instant::now();
+        self.run.token = self.token.within(self.run.deadline());
+        let Checking { run, text, grove, next, .. } = self;
+        let token = run.token.clone();
+        let more = crate::cancel::scope(&token, || {
+            grove.within(|| -> Option<Next> {
+                match std::mem::replace(next, Next::Head) {
+                    Next::Head => head(run, text).map(Next::Types),
+                    Next::Types(p) => types(run, p),
+                    Next::Flex(mut p, k) => {
+                        flex_param(run, &mut p, k)?;
+                        Some(if k + 1 < p.f.params.len() { Next::Flex(p, k + 1) } else { Next::Rest(p) })
+                    }
+                    Next::Rest(p) => {
+                        rest(run, &p);
+                        None
+                    }
+                    }
+            })
+        });
+        match more {
+            Some(n) => {
+                self.next = n;
+                self.run.worked = self.run.spent();
+                None
+            }
+            None => {
+                // a stop in the last step leaves a part of the work unchecked
+                let token = self.run.token.clone();
+                crate::cancel::scope(&token, || self.run.timed_out());
+                self.run.stats.ms = self.run.spent().as_millis() as u64;
+                let findings = std::mem::take(&mut self.run.findings);
+                let ok = !findings.iter().any(|f| f.severity == Severity::Error);
+                Some(Report { ok, findings, stats: self.run.stats.clone() })
+            }
+        }
+    }
+}
+
+/// Limits, parse, formulas and the sketch; None ends the check.
+fn head(run: &mut Run, text: &str) -> Option<Box<Parsed>> {
+    let lim = run.lim.clone();
     run.stats.stage = "limits";
     if run.stats.lines > lim.lines {
         let n = run.stats.lines;
@@ -318,7 +432,7 @@ fn pipeline(run: &mut Run, text: &str) {
             format!("{n} lines, limit {}", lim.lines),
             "Split the family: move parts into nested begin … end blocks or smaller families.",
         ));
-        return;
+        return None;
     }
     run.st = stmts(text);
 
@@ -326,9 +440,12 @@ fn pipeline(run: &mut Run, text: &str) {
     let f = match Family::parse(text) {
         Ok(f) => f,
         Err(e) => {
+            if run.timed_out() {
+                return None;
+            }
             let fd = run.from_error(&e, "parse_error", &[]);
             run.err(fd);
-            return;
+            return None;
         }
     };
     run.cons_all = f.ext.cons.clone();
@@ -336,7 +453,7 @@ fn pipeline(run: &mut Run, text: &str) {
     run.stats.types = f.types.len();
     run.stats.params = f.params.len();
     if run.timed_out() {
-        return;
+        return None;
     }
 
     run.stats.stage = "budget";
@@ -359,7 +476,7 @@ fn pipeline(run: &mut Run, text: &str) {
         }
     }
     if run.has_error() {
-        return;
+        return None;
     }
 
     run.stats.stage = "formulas";
@@ -368,9 +485,12 @@ fn pipeline(run: &mut Run, text: &str) {
     let default = f.resolve(&[], &[]);
     run.stats.stage = "sketch";
     if let Err(e) = &default {
+        if run.timed_out() {
+            return None;
+        }
         let fd = run.from_error(e, "parse_error", &[]);
         run.err(fd);
-        return;
+        return None;
     }
     let r0 = default.expect("checked");
     if !f.ext.is_empty_rig() {
@@ -391,29 +511,34 @@ fn pipeline(run: &mut Run, text: &str) {
         }
     }
     if run.timed_out() {
-        return;
+        return None;
     }
 
-    run.stats.stage = "types";
-    // the flag: a plant crown of leaf cards, open quads by kind, so the body is not closed
-    let mut built: Vec<(String, Built, bool)> = vec![];
     let targets: Vec<(String, Vec<(String, Value)>)> = if f.types.is_empty() {
         vec![(String::new(), vec![])]
     } else {
         f.types.iter().map(|t| (t.name.clone(), t.values.clone())).collect()
     };
-    let deadline = run.start + Duration::from_millis(lim.eval_ms);
-    let lease = crate::pool::lease_for(targets.len(), usize::MAX);
-    let checked = check_types(&f, &targets, deadline, lease.count());
+    Some(Box::new(Parsed { f, base, targets, built: vec![], done: 0 }))
+}
+
+/// Builds the next types, one for each thread there is.
+fn types(run: &mut Run, mut p: Box<Parsed>) -> Option<Next> {
+    run.stats.stage = "types";
+    let deadline = run.deadline();
+    let lease = crate::pool::lease_for(p.targets.len() - p.done, usize::MAX);
+    let upto = (p.done + lease.count() + 1).min(p.targets.len());
+    let chunk = &p.targets[p.done..upto];
+    let checked = check_types(&p.f, chunk, deadline, lease.count());
     drop(lease);
-    // as a loop checking the time before each type: only a type left unbuilt is a timeout
-    if checked.iter().any(Option::is_none) && run.timed_out() {
-        return;
+    // a type left unbuilt was stopped
+    if run.timed_out() {
+        return None;
     }
-    for ((name, _), res) in targets.iter().zip(checked) {
+    for ((name, _), res) in chunk.iter().zip(checked) {
         let tline = if name.is_empty() { vec![] } else { run.lines_named(&["type"], name) };
         match res {
-            Some(Ok((b, cards))) => built.push((name.clone(), b, cards)),
+            Some(Ok((b, cards))) => p.built.push((name.clone(), b, cards)),
             Some(Err(e)) => {
                 let mut fd = run.from_error(&e, "type_fails", &tline);
                 fd.msg = format!("type '{name}': {}", fd.msg);
@@ -422,51 +547,69 @@ fn pipeline(run: &mut Run, text: &str) {
             None => {}
         }
     }
+    p.done = upto;
+    if p.done < p.targets.len() {
+        return Some(Next::Types(p));
+    }
     if run.has_error() {
-        return;
+        return None;
     }
-
     run.stats.stage = "flex";
-    let flex_base = if f.types.is_empty() { vec![] } else { base };
-    if let Ok(rb) = f.resolve(&flex_base, &[]) {
-        for p in &f.params {
-            if run.timed_out() {
-                return;
-            }
-            let free_to_set = p.formula.is_none() && !f.ext.has_text_formula(&p.name);
-            let Some(v) = rb.num(&p.name).filter(|v| *v != 0.0 && free_to_set) else {
-                continue;
-            };
-            let trials: Vec<f64> = match p.kind {
-                Kind::Length => vec![v * 0.5, v * 2.0],
-                Kind::Angle => {
-                    let d = 15f64.to_radians();
-                    vec![v - d, v + d]
-                }
-                _ => continue,
-            };
-            for t in trials {
-                let o = flex::try_check(&f, &flex_base, &[(p.name.clone(), Value::Num(t))]);
-                let Some(fail) = &o.failure else { continue };
-                if matches!(fail, Failure::Resolve(FamilyError::Param { msg, .. }) if msg.starts_with(OUT_OF_RANGE)) {
-                    continue;
-                }
-                let l = run.lines_named(&["param"], &p.name);
-                run.err(finding(
-                    "flex_fails",
-                    Severity::Warn,
-                    l,
-                    format!("{} = {t}: {fail}", p.name),
-                    "Make the dependent geometry follow this parameter, or add a limit to forbid the range.",
-                ));
-                break;
-            }
-        }
-    }
+    let flex_base = if p.f.types.is_empty() { vec![] } else { p.base.clone() };
+    let flexes = !p.f.params.is_empty() && p.f.resolve(&flex_base, &[]).is_ok();
+    p.base = flex_base;
+    Some(if flexes { Next::Flex(p, 0) } else { Next::Rest(p) })
+}
 
+/// Flexes one parameter; None ends the check.
+fn flex_param(run: &mut Run, parsed: &mut Parsed, k: usize) -> Option<()> {
+    let Parsed { f, base: flex_base, .. } = parsed;
+    let Ok(rb) = f.resolve(flex_base, &[]) else { return Some(()) };
+    let p = &f.params[k];
+    if run.timed_out() {
+        return None;
+    }
+    let free_to_set = p.formula.is_none() && !f.ext.has_text_formula(&p.name);
+    let Some(v) = rb.num(&p.name).filter(|v| *v != 0.0 && free_to_set) else {
+        return Some(());
+    };
+    let trials: Vec<f64> = match p.kind {
+        Kind::Length => vec![v * 0.5, v * 2.0],
+        Kind::Angle => {
+            let d = 15f64.to_radians();
+            vec![v - d, v + d]
+        }
+        _ => return Some(()),
+    };
+    for t in trials {
+        let o = flex::try_check(f, flex_base, &[(p.name.clone(), Value::Num(t))]);
+        let Some(fail) = &o.failure else { continue };
+        if run.timed_out() {
+            return None;
+        }
+        if matches!(fail, Failure::Resolve(FamilyError::Param { msg, .. }) if msg.starts_with(OUT_OF_RANGE)) {
+            continue;
+        }
+        let l = run.lines_named(&["param"], &p.name);
+        run.err(finding(
+            "flex_fails",
+            Severity::Warn,
+            l,
+            format!("{} = {t}: {fail}", p.name),
+            "Make the dependent geometry follow this parameter, or add a limit to forbid the range.",
+        ));
+        break;
+    }
+    Some(())
+}
+
+/// The checks of the built bodies and of the standard.
+fn rest(run: &mut Run, parsed: &Parsed) {
+    let lim = run.lim.clone();
+    let Parsed { f, built, .. } = parsed;
     run.stats.stage = "kernel";
     let flat = f.solids.iter().any(|s| matches!(s.shape, Shape::Mesh { .. } | Shape::Feature { .. }));
-    for (name, b, cards) in &built {
+    for (name, b, cards) in built {
         let who = if name.is_empty() { String::new() } else { format!("type '{name}': ") };
         let tline = if name.is_empty() { vec![] } else { run.lines_named(&["type"], name) };
         if !flat && !cards && !b.mesh.triangles.is_empty() && !b.mesh.is_watertight() {
@@ -532,7 +675,7 @@ fn pipeline(run: &mut Run, text: &str) {
             return;
         }
     }
-    standard(run, &f, &built);
+    standard(run, f, built);
 }
 
 pub(crate) type TypeCheck = Option<Result<(Built, bool), FamilyError>>;
@@ -555,7 +698,10 @@ pub(crate) fn check_types(
 ) -> Vec<TypeCheck> {
     let grove = super::plant::Grove::current();
     crate::pool::each(targets, extra, |(_, vals)| {
-        (Instant::now() <= deadline).then(|| grove.within(|| check_type(f, vals)))
+        let go = !crate::cancel::requested() && Instant::now() <= deadline;
+        let got = go.then(|| grove.within(|| check_type(f, vals)));
+        // one that was stopped half way says nothing about the type
+        got.filter(|_| !crate::cancel::requested())
     })
 }
 

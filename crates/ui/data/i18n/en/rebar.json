@@ -57,7 +57,7 @@
  "rebar.host.wall": "Wall",
  "rebar.host.slab": "Slab",
  "rebar.host.footing": "Footing",
- "rebar.host.raft": "Raft",
+ "rebar.host.raft": "Foundation slab",
  "rebar.host.strip_footing": "Strip footing",
  "rebar.host.pile": "Pile",
  "rebar.host.brace": "Brace",

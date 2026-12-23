@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Ilipat ang panel: i-drag sa gilid ng window, o i-click para sa listahan",
+ "dock.place.left": "I-dock sa kaliwa",
+ "dock.place.right": "I-dock sa kanan",
+ "dock.place.bottom": "I-dock sa ibaba",
+ "dock.place.float": "Lumutang sa ibabaw ng drawing",
+ "dock.place.here": "Narito na ang panel",
+ "dock.place.go": "Ilipat dito ang panel",
+ "cmd.ui.panel.props_show": "Ipakita ang properties (binubuksan o inilalantad ang panel, hindi ito tinitiklop)"
+}

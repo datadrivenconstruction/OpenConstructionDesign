@@ -1,0 +1,10 @@
+{
+ "ctxbar.grip_tip": "Barra de seleção: arraste para a margem superior ou inferior, clique para mais",
+ "ctxbar.follow": "Seguir a seleção",
+ "ctxbar.pin_top": "Fixar na margem superior",
+ "ctxbar.pin_bottom": "Fixar na margem inferior",
+ "ctxbar.slim": "Apenas ações",
+ "ctxbar.full": "Com valores, arestas e uniões",
+ "ctxbar.hide": "Ocultar, manter esta pega",
+ "ctxbar.show_props": "Propriedades"
+}

@@ -67,7 +67,7 @@ fn imported() -> (Editor, i64, i64, i64) {
     let (positions, indices) = ddc_model::mesh_blobs(&mesh);
     let id = ed
         .model
-        .batch_walls("test_import", |db| {
+        .batch_walls("wall_import_test", |db| {
             db.execute(
                 "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,'Pump','P-1',?2,?3)",
                 (level, positions, indices),
@@ -313,7 +313,7 @@ fn generated(n: usize) -> Editor {
         .collect();
     ed.model.add_walls(&walls).unwrap();
     ed.model
-        .batch_walls("test_bench_props", |db| {
+        .batch_walls("wall_bench_props", |db| {
             db.execute(
                 "INSERT INTO prop(kind,ref,key,value,unit) SELECT 'wall', id, 'Pset_Bench.Group', 'g' || (id % 100), '' FROM wall",
                 [],

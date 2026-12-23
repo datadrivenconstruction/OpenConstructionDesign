@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Höjd"
+ "level_props.level.elevation": "Höjd",
+ "level_props.level.storey": "Våningshöjd",
+ "level_props.level.storey_up": "Upp till {name}. Nivåerna ovanför flyttas lika mycket.",
+ "level_props.level.storey_down": "Mätt från {name}, nivån under.",
+ "level_props.level.storey_none": "Det finns ingen annan nivå att mäta till.",
+ "level_props.level.storey_bad": "Ange en höjd över 0, till exempel {ex}."
 }

@@ -371,6 +371,8 @@ pub struct Editor {
     pub revision: u64,
     /// `levels()` result keyed by (revision, total_changes).
     pub(crate) levels_memo: std::sync::Mutex<Option<((u64, u64), Vec<(i64, String, f64)>)>>,
+    /// Tags and dimensions per level, see `tags_on` and `dims_on`.
+    pub(crate) ann_memo: std::sync::Mutex<levels::AnnMemo>,
     /// Constraint badges of the plan, see `constraints_ui::kept_markers`.
     pub(crate) markers_memo: crate::constraints_ui::Kept,
     /// Highest revision handed out, also when a level walk put an older one back.
@@ -617,6 +619,7 @@ impl Editor {
             underlays: Default::default(),
             revision: 0,
             levels_memo: Default::default(),
+            ann_memo: Default::default(),
             markers_memo: Default::default(),
             rev_top: 0,
             curtains: vec![],
@@ -734,6 +737,7 @@ impl Editor {
         crate::shell::panels::browser::on_model_reset();
         crate::data_ui::on_model_reset();
         crate::view_gfx_ui::vv_win::on_model_reset();
+        crate::sheet_view::on_model_reset();
         Ok(())
     }
 
@@ -2678,6 +2682,10 @@ impl Editor {
             .wall_cuts
             .get(&strips, &prefs, &ops, slabs, self.height, tol);
         drop(span);
+        for (i, e) in &wc.uncut {
+            let id = self.walls[*i].id.to_string();
+            issues.push(crate::tr("edit_status.diag.piece", &[("id", id.as_str()), ("l", "0"), ("k", "0"), ("e", e.as_str())]));
+        }
         let span = ddc_model::perf::span("scene.wall_meshes");
         let (fps, fillers, cut) = (&wc.fps, &wc.fillers, &wc.cut);
         let bulges: Vec<f64> = self.walls.iter().map(|w| w.bulge).collect();
@@ -3090,6 +3098,7 @@ fn wall_footprint(s: &Strip, joined: Option<&ddc_geom::layered::Joined>, i: usiz
     let plain = plain_pieces(s);
     let pieces = joined.map_or(&plain, |j| &j.pieces[i]);
     layer_footprints(s, pieces, i, tol)
+        .or_else(|_| layer_footprints(s, &plain, i, tol))
         .map(|fp| fp.into_iter().flatten().map(|p| p.outer).collect())
         .unwrap_or_default()
 }

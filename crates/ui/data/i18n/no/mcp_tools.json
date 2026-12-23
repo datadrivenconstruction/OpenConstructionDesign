@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Skjul",
  "mcp.set.copy_config": "Kopier AI-agentoppsettet",
- "mcp.set.no_token": "Ingen tilgangstoken ennå. Slå på serveren først."
+ "mcp.set.no_token": "Ingen tilgangstoken ennå. Slå på serveren først.",
+ "mcp.check.caption": "Tilkobling",
+ "mcp.check.button": "Kontroller tilkobling",
+ "mcp.check.running": "Kontrollerer",
+ "mcp.check.tip": "Kobler til denne serveren slik en KI-klient gjør, og sier hva som er galt og hva du bør gjøre videre.",
+ "mcp.check.result": "Resultat",
+ "mcp.check.ok": "Tilkoblet",
+ "mcp.check.bad": "Ikke tilkoblet",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "FEIL",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "server",
+ "mcp.check.step.handshake": "håndtrykk",
+ "mcp.check.step.tools": "verktøyliste",
+ "mcp.check.step.editor": "redigeringsvindu",
+ "mcp.check.next.ready": "Legg serveren til i KI-klienten: kopier klientkonfigurasjonen her, eller gi klienten kommandoen ddc mcp stdio.",
+ "mcp.check.next.not_running": "Ingenting svarer på port {port}. Slå på MCP-serveren her; er den på, sier feilen over hvorfor den ikke kunne starte (for eksempel en port et annet program bruker: velg en annen port).",
+ "mcp.check.next.not_ours": "Et annet program svarer på port {port}, ikke redigeringsprogrammet. Velg en annen port her, eller lukk det programmet.",
+ "mcp.check.next.no_token": "Ingen tilgangstoken er lagret ennå. Slå på MCP-serveren her, den oppretter tokenet, og kopier deretter klientkonfigurasjonen.",
+ "mcp.check.next.token_rejected": "Lagret token er ikke det som det kjørende redigeringsprogrammet bruker (fornyet, et annet program eller eldre versjon). Kopier klientkonfigurasjonen på nytt; kommandoen ddc mcp stdio leser gjeldende token selv.",
+ "mcp.check.next.editor_not_taking_calls": "Serveren kjører, men redigeringsvinduet tar ikke imot kall nå: hent det frem, lukk dialogbokser, vent på pågående operasjon og kontroller igjen.",
+ "mcp.check.next.broken": "Serveren svarer, men ikke som forventet: les linjene over, oppdater redigeringsprogrammet og prøv igjen."
 }

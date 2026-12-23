@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "প্রতিটি স্তরের খরচের হিসাব, তলাভিত্তিক পরিমাণসহ, একটি XLSX ওয়ার্কবুক হিসেবে সংরক্ষণ করুন",
  "first_card.card.estimate_file": "হিসাব",
  "first_card.card.saved": "{file} সংরক্ষিত হয়েছে",
- "first_card.card.failed": "সংরক্ষণ করা যায়নি: {e}"
+ "first_card.card.failed": "সংরক্ষণ করা যায়নি: {e}",
+ "first_card.card.more": "ধাপ",
+ "first_card.card.less": "কম"
 }

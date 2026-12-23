@@ -1,0 +1,8 @@
+# A person who used the program before: the note about the changed buttons and the way back.
+size 1600x1000
+scene tower
+run view.3d
+wait 2
+nav changed
+frames 20
+shot nav_changed_note.png

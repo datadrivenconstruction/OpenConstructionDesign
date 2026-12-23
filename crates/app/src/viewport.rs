@@ -63,6 +63,8 @@ pub struct Viewport {
     pub boxed: crate::view3d::boxdrag::BoxEditor,
     /// LMB drag is handed to the tool (push-pull): offset per gesture, release.
     pub capture: bool,
+    /// The captured press may still be a click (a frame or body drag not yet moved): report it.
+    pub click_through: bool,
     /// A tool owns the pointer: the empty-view card must not take its clicks.
     pub modelling: bool,
     pub grab: Option<Vec2>,
@@ -178,6 +180,7 @@ impl Viewport {
             face_pick: false,
             boxed: Default::default(),
             capture: false,
+            click_through: false,
             modelling: false,
             grab: None,
             released: false,
@@ -298,35 +301,60 @@ impl Viewport {
         self.pointer = ui.input(|i| i.pointer.latest_pos());
         self.nav
             .walk_input(ui, &resp, &mut self.camera, scene.bounds.as_ref());
-        let shift = ui.input(|i| i.modifiers.shift);
+        let scheme = crate::nav_scheme::current();
+        crate::nav_scheme::apply_lens(&mut self.camera, &mut self.nav.lens_saved, scheme);
+        let keys = crate::nav_scheme::Keys::read(ui);
+        let shift = keys.shift;
         let d = resp.drag_delta();
         self.released = self.grab.is_some() && resp.drag_stopped();
         if !self.capture {
             self.grab = None;
         }
-        if self.capture && !shift && resp.dragged_by(PointerButton::Primary) {
-            *self.grab.get_or_insert(Vec2::ZERO) += resp.drag_delta();
-        } else if resp.dragged_by(PointerButton::Middle)
-            || (shift && resp.dragged_by(PointerButton::Primary) && !self.capture)
+        let down = crate::nav_scheme::Down {
+            primary: resp.dragged_by(PointerButton::Primary),
+            middle: resp.dragged_by(PointerButton::Middle),
+            secondary: resp.dragged_by(PointerButton::Secondary),
+        };
+        let gesture = crate::nav_scheme::gesture(scheme, down, keys, self.capture, self.nav.hand);
+        match gesture {
+            crate::nav_scheme::Gesture::Tool => *self.grab.get_or_insert(Vec2::ZERO) += d,
+            crate::nav_scheme::Gesture::Pan => self.camera.pan(d.x, d.y, rect.height()),
+            crate::nav_scheme::Gesture::Orbit => {
+                let sel = if self.nav.center_orbit {
+                    scene.focus.or(scene.bounds)
+                } else {
+                    self.highlight.and_then(|r| scene.bounds_of(r))
+                };
+                let hit = self.nav.hover_hit;
+                self.nav.orbit_drag(&mut self.camera, d, hit, sel);
+            }
+            crate::nav_scheme::Gesture::None => {}
+        }
+        // game scheme: W A S D (right button held) and the arrow keys move the view point
+        if scheme == crate::nav_scheme::Scheme::Game
+            && self.nav.walk.is_none()
+            && (resp.hovered() || resp.dragged())
+            && !ui.memory(|m| m.focused().is_some_and(|f| f != resp.id))
         {
-            self.camera.pan(d.x, d.y, rect.height());
-        } else if resp.dragged_by(PointerButton::Primary) && !self.capture {
-            let sel = if self.nav.center_orbit {
-                scene.focus.or(scene.bounds)
-            } else {
-                self.highlight.and_then(|r| scene.bounds_of(r))
-            };
-            let hit = self.nav.hover_hit;
-            self.nav.orbit_drag(&mut self.camera, d, hit, sel);
+            let letters = ui.input(|i| i.pointer.secondary_down());
+            let arrows = self.highlight.is_none();
+            let axes = ui.input(|i| crate::nav_scheme::move_axes(i, letters));
+            let axes = if arrows || letters { axes } else { (0.0, 0.0, 0.0) };
+            if axes != (0.0, 0.0, 0.0) {
+                let dt = ui.input(|i| i.stable_dt);
+                crate::nav_scheme::step_target(&mut self.camera, axes, dt, shift);
+                self.nav.anim = None;
+                ui.ctx().request_repaint();
+            }
         }
         if resp.hovered() || resp.dragged() {
-            let drag = crate::nav_cursor::drag_of(
-                resp.dragged_by(PointerButton::Primary),
-                resp.dragged_by(PointerButton::Middle),
-                shift,
-                self.capture,
-            );
-            if let Some(i) = crate::nav_cursor::cursor_for(drag, shift, self.capture, false) {
+            let drag = if scheme == crate::nav_scheme::Scheme::Classic {
+                crate::nav_cursor::drag_of(down.primary, down.middle, shift, self.capture)
+            } else {
+                crate::nav_scheme::drag_of(gesture)
+            };
+            let ready = if scheme == crate::nav_scheme::Scheme::Classic { shift } else { keys.space };
+            if let Some(i) = crate::nav_cursor::cursor_for(drag, ready, self.capture, false) {
                 ui.ctx().set_cursor_icon(i);
             }
         }
@@ -377,7 +405,7 @@ impl Viewport {
             }
         }
         let mut clicked = None;
-        if resp.clicked() && !self.capture && self.reveal.is_none() {
+        if resp.clicked() && (!self.capture || self.click_through) && self.reveal.is_none() {
             if let Some(pos) = resp.interact_pointer_pos() {
                 let (x, y) = ndc(pos);
                 let ray = self.camera.ray(x, y, aspect);
@@ -474,6 +502,9 @@ impl Viewport {
             });
         // a running fill wakes the view itself; refinement gets bounded timed frames
         self.nav.deco.wake = Some(ui.ctx().clone());
+        // and so does the renderer's queue; set here, not by the host: the browser has no `main`
+        let waker = ui.ctx().clone();
+        ddc_render::perf::set_waker(move || waker.request_repaint());
         let stats = ddc_render::perf::published();
         let input = jumped || resp.dragged() || ui.input(|i| !i.events.is_empty());
         let wants = crate::view3d::settle::Wants {
@@ -530,6 +561,9 @@ impl Viewport {
         }
         // a captured picture of the model is the canvas alone: no cube, no view toolbar
         let bare = crate::ai::render_off::capturing();
+        if !bare {
+            paint_queue(ui, rect, stats.pending);
+        }
         let cube = !bare && self.orient_cube(ui, rect, scene, aspect);
         if cube {
             clicked = None;
@@ -872,6 +906,36 @@ fn auto_fit_due(fitted: bool, last: Option<(Aabb, [f32; 6])>, cam: &OrbitCamera,
     }
 }
 
+/// Fewer queued pieces than this are the refinement of a moving camera: not worth a line.
+const QUEUE_WORTH_SAYING: usize = 20;
+
+/// "Building 3D 1,234 / 5,678" in the corner while the renderer's queue drains. The total is the
+/// longest the queue has been since it was last empty.
+fn paint_queue(ui: &egui::Ui, rect: egui::Rect, pending: usize) {
+    let id = ui.id().with("build-queue");
+    let total = ui.data_mut(|d| {
+        let peak = d.get_temp_mut_or_default::<usize>(id);
+        *peak = if pending == 0 { 0 } else { (*peak).max(pending) };
+        *peak
+    });
+    if total < QUEUE_WORTH_SAYING {
+        return;
+    }
+    let lang = crate::ui_lang();
+    let title = crate::tr("empty.v3d_loading.title", &[]);
+    let text = format!(
+        "{} {} / {}",
+        title.trim_end_matches(['\u{2026}', '.']),
+        crate::jobs::count_text(lang, (total - pending) as u64),
+        crate::jobs::count_text(lang, total as u64),
+    );
+    let at = rect.left_bottom() + Vec2::new(10.0, -10.0);
+    let font = ddc_ui::theme::of(ui.ctx()).font(ddc_ui::theme::Role::CanvasLabel);
+    ui.painter_at(rect).text(at, egui::Align2::LEFT_BOTTOM, text, font, ui.visuals().weak_text_color());
+    // the frame that empties the queue asks for nothing: one more takes the line away
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -960,5 +1024,35 @@ mod tests {
         ];
         assert!(inside_convex(Pos2::new(0.5, 0.5), &sq));
         assert!(!inside_convex(Pos2::new(1.5, 0.5), &sq));
+    }
+
+    /// The browser builds on the frame thread and has no worker whose result wakes it: the view
+    /// itself must turn the renderer's "more is queued" into a frame, with no input at all.
+    #[test]
+    fn queued_build_work_asks_for_a_frame_without_input() {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut view = Viewport::default();
+        let scene = Scene::new(vec![]);
+        // retried: the waker is global and another test's view may take it in between
+        let woke = (0..50).any(|_| {
+            for _ in 0..5 {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0))),
+                    ..Default::default()
+                };
+                let _ = ctx.run(input, |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        view.show(ui, &scene);
+                    });
+                });
+            }
+            if ctx.has_requested_repaint() {
+                return false; // not at rest yet: says nothing
+            }
+            ddc_render::perf::wake();
+            ctx.has_requested_repaint()
+        });
+        assert!(woke, "the renderer's queue cannot ask for a frame");
     }
 }

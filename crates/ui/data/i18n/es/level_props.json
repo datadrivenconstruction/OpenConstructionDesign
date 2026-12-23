@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Alzado"
+ "level_props.level.elevation": "Alzado",
+ "level_props.level.storey": "Altura de planta",
+ "level_props.level.storey_up": "Hasta {name}. Los niveles superiores se desplazan la misma distancia.",
+ "level_props.level.storey_down": "Medida desde {name}, el nivel inferior.",
+ "level_props.level.storey_none": "No hay otro nivel hasta el que medir.",
+ "level_props.level.storey_bad": "Introduzca una altura mayor que 0, por ejemplo {ex}."
 }

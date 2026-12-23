@@ -383,6 +383,7 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
         b,
         depth,
         far_clip: true,
+        steps: vec![],
     };
     let cy = (y0 + y1) / 2.0;
     let views = vec![

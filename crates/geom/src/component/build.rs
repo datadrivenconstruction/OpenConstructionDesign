@@ -948,6 +948,27 @@ pub fn plant_part(f: &Family, r: &Resolved, organ: plant::Organ) -> Option<usize
         .position(|s| matches!(s.shape, Shape::Plant { organ: o, .. } if o == organ))
 }
 
+/// Stops a build between its steps once the clock, the work limit or the user says so.
+fn go_on(name: &str) -> Result<(), FamilyError> {
+    match crate::cancel::requested() {
+        true => Err(gerr(name, "stopped")),
+        false => Ok(()),
+    }
+}
+
+/// The mesh of one solid, its triangles counted as work whether or not it is placed.
+fn counted_shape(
+    sh: &Shape,
+    r: &Resolved,
+    lod: Lod,
+    name: &str,
+) -> Result<(Mb, f64, Vec<(V2, V2)>), FamilyError> {
+    go_on(name)?;
+    let made = shape(sh, r, lod, name)?;
+    crate::cancel::charge(made.0.tris.len());
+    Ok(made)
+}
+
 fn shape(
     sh: &Shape,
     r: &Resolved,
@@ -1443,6 +1464,10 @@ fn feature_body(tl: &crate::feature::Timeline, r: &Resolved) -> Result<crate::cs
         .lock()
         .unwrap_or_else(|p| p.into_inner());
     let out = rebuild(&t, standard(), &mut c, 0).map_err(|e| e.to_string())?;
+    // the body before the stopped step, or the leaves joined half way, is not the family's
+    if crate::cancel::requested() {
+        return Err("cancelled".into());
+    }
     if out.body.is_some() {
         return Ok(out.body.unwrap());
     }
@@ -1596,6 +1621,8 @@ fn subtract(body: &Mb, tf: &Tf, hits: &[&Mb], work: &mut memo::Work) -> Option<(
         over = done.is_none();
         done
     });
+    let out = made.as_ref().and_then(|m| m.mesh.as_ref().ok()).map_or(0, |m| m.triangles.len());
+    crate::cancel::charge(made.as_ref().map_or(CUT_WORK_MAX, |m| m.work) + out);
     let Some(made) = made else {
         if over {
             work.pay(k, usize::MAX, CUT_WORK_MAX);
@@ -1632,6 +1659,9 @@ fn cut_out(body: &Mb, tools: &[Mb], max: usize) -> Option<memo::Kept> {
         work += cur.triangles.len() + tool.triangles.len();
         if work > max {
             return None;
+        }
+        if crate::cancel::requested() {
+            return Some(memo::Kept { mesh: Err("stopped".into()), taken: 0.0, work, checks: 0 });
         }
         match crate::csg2::mesh_boolean_after(&cur, &tool, BoolOp::Subtract, crate::Tol::default(), lap > 0) {
             Ok(r) => cur = r.mesh,
@@ -1685,6 +1715,8 @@ fn joined(op: crate::csg::BoolOp, each: &[Vec<(Mb, Tf)>], name: &str) -> Result<
         if empty {
             continue;
         }
+        go_on(name)?;
+        crate::cancel::charge(parts.iter().flatten().map(|m| m.tris.len()).sum());
         let made = memo::get(memo::key(op, parts.iter().map(|p| &p[..])), || {
             if c.len() > 1 {
                 memo::count_one();
@@ -1695,6 +1727,7 @@ fn joined(op: crate::csg::BoolOp, each: &[Vec<(Mb, Tf)>], name: &str) -> Result<
         // a stop keeps nothing: the caller tells it from a refusal by `cancel::requested`
         let Some(made) = made else { return Err(fail("stopped")) };
         let mesh = made.mesh.as_ref().map_err(|e| fail(e))?;
+        crate::cancel::charge(mesh.triangles.len());
         let (m, _) = placed(&Mb { pos: mesh.positions.clone(), tris: mesh.triangles.clone() }, &[], &tf);
         let base = out.pos.len() as u32;
         out.pos.extend(m.pos);
@@ -2000,7 +2033,7 @@ impl Family {
         let coarse = |s: &super::Solid, env: &Resolved, tf: &Tf| -> Option<Mb> {
             match lod {
                 Lod::Coarse => None,
-                _ => shape(&s.shape, env, Lod::Coarse, &s.name).ok().map(|(m, _, o)| placed(&m, &o, tf).0),
+                _ => counted_shape(&s.shape, env, Lod::Coarse, &s.name).ok().map(|(m, _, o)| placed(&m, &o, tf).0),
             }
         };
         // bodies: (part index, mesh, coarse mesh when lod is not coarse, box, shown, counted, placement)
@@ -2020,6 +2053,7 @@ impl Family {
             if r.hidden.contains(&s.name) {
                 continue;
             }
+            go_on(&s.name)?;
             helix |= helix_of(&s.shape).is_some_and(|h| h.1.core.is_some());
             let made = self.copies_of(s, r, lod, cut == Cut::Plain).and_then(|c| {
                 let n: usize = c.iter().map(|x| x.tfs.len()).sum();
@@ -2043,6 +2077,8 @@ impl Family {
             let r = &*env;
             for tf in tfs {
             let (m, outline) = placed(m0, outline0, &tf);
+            crate::cancel::charge(m.tris.len());
+            go_on(&s.name)?;
             // a bare tree has no foliage: the part stays, empty, with its plan outline
             if m.pos.is_empty() && matches!(s.shape, Shape::Plant { .. }) {
                 if !s.void && s.vis & PLAN != 0 && s.vis & lod.bit() != 0 {
@@ -2428,7 +2464,7 @@ impl Family {
                         .transpose()?;
                     (Rc::new((x.m, x.vol, plan)), Some(x.area), bare, !x.ridged, x.note)
                 }
-                (None, None) => (Rc::new(shape(&s.shape, &env, lod, &s.name)?), None, None, false, None),
+                (None, None) => (Rc::new(counted_shape(&s.shape, &env, lod, &s.name)?), None, None, false, None),
             };
             let tfs = placements(chain.patterns(), &env, &s.name)?;
             n += tfs.len();

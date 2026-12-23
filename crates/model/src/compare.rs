@@ -506,6 +506,27 @@ pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
     Ok(h.0)
 }
 
+/// The second sum, of the hand-placed marks (`view_hand`), and their count. They are outside
+/// [`content_hash_db`]: a release without the table must compute the same main sum.
+pub(crate) fn hand_hash_db(db: &rusqlite::Connection) -> Result<(u64, usize), Error> {
+    let mut h = Sum(0xcbf2_9ce4_8422_2325);
+    let mut n = 0;
+    let there = db.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='view_hand'", [], |r| {
+        r.get::<_, i64>(0)
+    })?;
+    if there > 0 {
+        let mut st = db.prepare("SELECT vkind, ref, key, dx, dy FROM view_hand ORDER BY vkind, ref, key")?;
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            n += 1;
+            for i in 0..5 {
+                h.value(r.get_ref(i)?);
+            }
+        }
+    }
+    Ok((h.0, n))
+}
+
 /// Hash of releases that wrote `content_checksum`: one `Debug` text per cell. Kept only so
 /// that their files still verify; slow on blobs (the text is ~5x the bytes).
 pub(crate) fn content_hash_db_legacy(db: &rusqlite::Connection) -> Result<u64, Error> {

@@ -5,9 +5,20 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.1
 
+### Walls
+
+- A wall with a partition ending flush with or just past its free end, or flush with the inner face of a corner, disappeared from 3D and the plan; quantities and IFC still had it, uncut.
+
+### Small screens
+
+- On a window narrower than 1500 points a new profile starts with the project browser as a rail that opens over the drawing, narrower Properties and lower title and option rows. Saved settings keep their layout; reset the panels or pick a work style to get the new one.
+
 - A model more than about 16 km from the origin now gets a warning when it is opened or something is imported into it, and in the headless report. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **This is only a warning: nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
 - A project with sheets on the US title block or on ARCH paper opens in 2.1.0 and older, but those versions cannot draw, print or edit those sheets: they answer "unknown standard" or "unknown paper".
 - Files saved by 2.1.1 carry a new, faster content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
+- A family is no longer called faulty because the computer is slow: its check is limited by the work of building it, not by a half-second clock.
+- The check of a drafted family runs beside the window: it shows how far it is and can be cancelled, and a runaway family is stopped in the middle of a type.
+- Cancelling while a feature-built family was drawn could leave it half built in later views until restart; a stopped step is no longer kept.
 
 ### 3D section
 - `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.
@@ -16,6 +27,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Drawings
 - Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done.
+- A view larger than its paper is drawn in parts with match lines, neighbouring sections stand level, a section line may jog, cut parts are drawn joined as they meet, and family windows and doors appear on elevations at the detail level of the view.
 
 ### Families
 - Volumes and tessellation of bent `round` sweeps are now computed on the exact path, so figures can differ slightly from 2.1.0.
@@ -43,6 +55,21 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Electrical
 - Generated and planned circuits are now sized for the circuits that share their tray or conduit, or run close beside them, by the program's own thermal model: each circuit at its breaker rating and its neighbours by the heat of their own section at their design current (grouping factors a project holds itself count the circuits instead). **Cable sizes of regenerated buildings can grow** where many circuits leave a board in one tray. The circuit check counts the same groups; cables you chose stay, and the finding names the size that would hold, or says that none does. An electrical engineer has to confirm the results.
+
+### Editing
+- Dimensions, tags, level marks and grips are edited by hand, along the direction held, with keys and a menu.
+- Mouse navigation: a standard, a game and the old scheme. In the standard one the left button selects, the middle one pans, Shift with it orbits.
+- The project browser and properties dock left, right, bottom or afloat.
+- A project that holds a dimension edited by hand asks for 2.1.1 or newer: 2.1.0 says it is from a newer version and leaves it unchanged, instead of replacing the dimension on the next auto-dimensioning. The first opening keeps a copy of the old file next to it (.bak).
+
+### First start and textures
+- The first start asks how you want to work: with AI, BIM by hand, simple 3D or 2D drafting. "My setup" brings back your own panels and mouse.
+- Textures take their relief from real heights and follow the slope of a pitched face.
+
+### AI connection
+- The AI settings have a **Check connection** button, and `ddc mcp check` does the same on the command line: it says what is wrong and what to do.
+- `ddc mcp stdio` is the bridge for clients that start a program. It answers the handshake while the editor is closed and follows a renewed token.
+- A call the editor window does not take is answered after 10 seconds with the reason, and a port that cannot be bound can be changed in the settings.
 
 ## 2.1.0 (2026-12-23)
 

@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Sembunyikan",
  "mcp.set.copy_config": "Salin konfigurasi agen AI",
- "mcp.set.no_token": "Belum ada token akses. Nyalakan server terlebih dahulu."
+ "mcp.set.no_token": "Belum ada token akses. Nyalakan server terlebih dahulu.",
+ "mcp.check.caption": "Koneksi",
+ "mcp.check.button": "Periksa koneksi",
+ "mcp.check.running": "Memeriksa",
+ "mcp.check.tip": "Terhubung ke server ini seperti klien AI, lalu memberi tahu apa yang salah dan langkah berikutnya.",
+ "mcp.check.result": "Hasil",
+ "mcp.check.ok": "Terhubung",
+ "mcp.check.bad": "Tidak terhubung",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "GAGAL",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "server",
+ "mcp.check.step.handshake": "jabat tangan",
+ "mcp.check.step.tools": "daftar alat",
+ "mcp.check.step.editor": "jendela editor",
+ "mcp.check.next.ready": "Tambahkan server ke klien AI Anda: salin konfigurasi klien di sini, atau berikan klien perintah ddc mcp stdio.",
+ "mcp.check.next.not_running": "Tidak ada jawaban di port {port}. Aktifkan server MCP di sini; jika sudah aktif, kesalahan di atas menjelaskan mengapa server gagal dimulai (misalnya port dipakai program lain: pilih port lain).",
+ "mcp.check.next.not_ours": "Program lain menjawab di port {port}, bukan editor. Pilih port lain di sini, atau tutup program itu.",
+ "mcp.check.next.no_token": "Belum ada token akses tersimpan. Aktifkan server MCP di sini untuk membuatnya, lalu salin konfigurasi klien.",
+ "mcp.check.next.token_rejected": "Token tersimpan bukan yang dipakai editor yang sedang berjalan (diperbarui, editor lain, atau versi lama). Salin ulang konfigurasi klien; perintah ddc mcp stdio membaca sendiri token saat ini.",
+ "mcp.check.next.editor_not_taking_calls": "Server berjalan, tetapi jendela editor sedang tidak menerima panggilan: bawa ke depan, tutup dialog, tunggu operasi yang berjalan, lalu periksa lagi.",
+ "mcp.check.next.broken": "Server menjawab, tetapi tidak sesuai harapan: baca baris di atas, perbarui editor, lalu coba lagi."
 }

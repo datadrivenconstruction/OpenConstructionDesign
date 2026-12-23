@@ -15,6 +15,13 @@ use egui::{self, pos2, vec2, Rect, Sense};
 pub const ANIM_S: f32 = 0.14;
 /// Below this window width Properties fold to a rail on their own; the setting stays.
 pub const PROPS_RAIL_BELOW: f32 = 1280.0;
+/// Below this window width a panel the person never arranged takes less room, and the title and
+/// option rows are lower: the drawing keeps more than half of a laptop screen.
+pub const COMPACT_BELOW: f32 = 1500.0;
+/// Width of Properties there.
+pub const PROPS_COMPACT_W: f32 = 240.0;
+/// Height of the title and option rows there.
+pub const COMPACT_ROW_H: f32 = 32.0;
 /// Pointer rest on a rail or on the hidden ribbon's handle that opens it.
 pub const HOLD_S: f64 = 0.6;
 /// Half width of the band around a splitter that takes a double-click.
@@ -174,10 +181,19 @@ pub struct Shown {
     pub docks: bool,
     /// Properties fold to a rail for lack of room; the person's setting is untouched.
     pub props_auto: bool,
+    /// The browser is a rail that opens over the canvas: narrow window, its default layout.
+    pub browser_compact: bool,
+    /// Properties are drawn narrow: narrow window, their default layout.
+    pub props_compact: bool,
+    /// The title and option rows are lower.
+    pub low_rows: bool,
 }
 
 pub fn shown(p: &Prefs, clean: bool, width: f32) -> Shown {
     let props_auto = width < PROPS_RAIL_BELOW;
+    let narrow = width < COMPACT_BELOW && p.compact_default;
+    let browser_compact = narrow && !p.browser_own && p.browser_place.is_empty();
+    let props_compact = narrow && !p.props_own && p.props_place.is_empty();
     if clean {
         return Shown {
             title: false,
@@ -186,6 +202,9 @@ pub fn shown(p: &Prefs, clean: bool, width: f32) -> Shown {
             status: false,
             docks: false,
             props_auto,
+            browser_compact,
+            props_compact,
+            low_rows: narrow,
         };
     }
     Shown {
@@ -195,6 +214,9 @@ pub fn shown(p: &Prefs, clean: bool, width: f32) -> Shown {
         status: p.fold.status_bar,
         docks: true,
         props_auto,
+        browser_compact,
+        props_compact,
+        low_rows: narrow,
     }
 }
 

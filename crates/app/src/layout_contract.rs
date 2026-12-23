@@ -1443,6 +1443,32 @@ fn view_graphics_windows(lang: Lang) {
     }
 }
 
+/// The list of saved measurements and the first screen with the ways of working.
+fn measure_list_and_style_screen(lang: Lang) {
+    let ru = lang == Lang::Ru;
+    let p = crate::with_test_lang(ru, || crate::tools::measure::layout_probe(&mut fixture_editor()));
+    let tag = format!("{} {lang:?}", "measure.list");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    let mut app = app_in(lang);
+    app.chrome.onboard.open = true;
+    app.chrome.onboard.style_first = true;
+    let p = crate::with_test_lang(ru, || probe_on(modal_id("wstyle"), (1280.0, 720.0), |ctx| app.style_screen(ctx)));
+    let tag = format!("{} {lang:?}", "wstyle");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+}
+
+#[test]
+fn measure_list_and_style_screen_en() {
+    measure_list_and_style_screen(Lang::En);
+}
+
+#[test]
+fn measure_list_and_style_screen_ru() {
+    measure_list_and_style_screen(Lang::Ru);
+}
+
 fn view3d_graphics(lang: Lang) {
     let p = crate::view3d::overlay::layout_probe(&Catalog::new(lang));
     let tag = format!("{} {lang:?}", "view3d_graphics");
@@ -6488,7 +6514,7 @@ fn qa_xlsx_progress(lang: Lang) {
 }
 
 fn qa_xlsx_scope(lang: Lang) {
-    use crate::shell::{xlsx_scope::ScopeCard, xlsx_win::layout_cards};
+    use crate::shell::{xlsx_scope::{ScopeCard, CATS}, xlsx_win::layout_cards};
     let ru = lang == Lang::Ru;
     let t = |k: &'static str| crate::tr_str(ru, k);
     let refused = Some(QA_LONG.repeat(2));
@@ -6499,7 +6525,7 @@ fn qa_xlsx_scope(lang: Lang) {
             let p = probe_on(dialog_id("xlsx_scope"), screen, |ctx| layout_cards(&mut app, ctx));
             let tag = format!("xl16.title {case} {name} {lang:?}");
             assert_card(&tag, &p, lang, Some(t("xlsx_scope.export")), Some(t("xlsx_scope.title")));
-            assert_eq!(checkboxes(&p), 5, "{tag}: one box per category");
+            assert_eq!(checkboxes(&p), CATS.len(), "{tag}: one box per category");
         }
     }
 }

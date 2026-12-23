@@ -36,7 +36,6 @@ const EXEMPT: &[(&str, &str)] = &[
     ("mep.browser", "needs a selected element or tool state"),
     ("mep.delete", "needs a selected element or tool state"),
     ("mesh_tools", "needs a selected element or tool state"),
-    ("type_dialog.panels.properties", "shell dialog, not yet probed headless"),
     ("rebar.analytical", "needs a selected element or tool state"),
     ("rebar.schedule", "needs a selected element or tool state"),
     ("ri12.update", "shell dialog, not yet probed headless"),
@@ -63,7 +62,7 @@ const EXEMPT: &[(&str, &str)] = &[
 ];
 
 /// Ceiling of the exempt list (baseline): lower it with every probe added, never raise it.
-const EXEMPT_MAX: usize = 46;
+const EXEMPT_MAX: usize = 45;
 
 /// Windows probed through a helper that does not repeat their key in the contract file:
 /// (key, text that must occur in the contract file).

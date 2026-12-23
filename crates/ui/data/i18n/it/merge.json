@@ -30,6 +30,8 @@
  "merge.cancel": "Annulla",
  "merge.close": "Chiudi",
  "merge.locked": "{n} valori bloccati mantenuti.",
+ "merge.marks_taken": "Contrassegni posizionati a mano da acquisire: {n}.",
+ "merge.marks_left": "Contrassegni posizionati a mano non acquisiti: {n}.",
  "merge.done": "Unito: {added} aggiunti, {changed} modificati, {deleted} eliminati, {skipped} saltati. Annulla lo ripristina in un solo passaggio.",
  "diff.title": "Confronta versioni",
  "diff.pick": "Scegli la versione con cui confrontare",

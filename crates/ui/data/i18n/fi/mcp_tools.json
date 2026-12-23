@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Piilota",
  "mcp.set.copy_config": "Kopioi AI-agentin asetukset",
- "mcp.set.no_token": "Ei vielä käyttötunnusta. Käynnistä palvelin ensin."
+ "mcp.set.no_token": "Ei vielä käyttötunnusta. Käynnistä palvelin ensin.",
+ "mcp.check.caption": "Yhteys",
+ "mcp.check.button": "Testaa yhteys",
+ "mcp.check.running": "Testataan",
+ "mcp.check.tip": "Yhdistää tähän palvelimeen kuten tekoälyasiakas ja kertoo, mikä on vialla ja mitä tehdä seuraavaksi.",
+ "mcp.check.result": "Tulos",
+ "mcp.check.ok": "Yhdistetty",
+ "mcp.check.bad": "Ei yhteyttä",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "VIRHE",
+ "mcp.check.step.listening": "portti",
+ "mcp.check.step.server": "palvelin",
+ "mcp.check.step.handshake": "kättely",
+ "mcp.check.step.tools": "työkaluluettelo",
+ "mcp.check.step.editor": "editorin ikkuna",
+ "mcp.check.next.ready": "Lisää palvelin tekoälyasiakkaaseesi: kopioi asiakkaan määritys tästä tai anna asiakkaalle komento ddc mcp stdio.",
+ "mcp.check.next.not_running": "Mikään ei vastaa portissa {port}. Ota MCP-palvelin käyttöön tässä; jos se on käytössä, yllä oleva virhe kertoo, miksi se ei käynnistynyt (esimerkiksi portti on toisen ohjelman käytössä: valitse toinen portti).",
+ "mcp.check.next.not_ours": "Portissa {port} vastaa toinen ohjelma, ei editori. Valitse tässä toinen portti tai sulje kyseinen ohjelma.",
+ "mcp.check.next.no_token": "Käyttöoikeustunnusta ei ole vielä tallennettu. Ota MCP-palvelin käyttöön tässä, jolloin tunnus luodaan, ja kopioi sitten asiakkaan määritys.",
+ "mcp.check.next.token_rejected": "Tallennettu tunnus ei ole se, jota käynnissä oleva editori käyttää (uusittu, toinen editori tai vanhempi versio). Kopioi asiakkaan määritys uudelleen; komento ddc mcp stdio lukee voimassa olevan tunnuksen itse.",
+ "mcp.check.next.editor_not_taking_calls": "Palvelin on käynnissä, mutta editorin ikkuna ei nyt ota kutsuja vastaan: tuo se eteen, sulje valintaikkunat, odota käynnissä olevan toiminnon päättymistä ja testaa uudelleen.",
+ "mcp.check.next.broken": "Palvelin vastaa, mutta ei odotetusti: lue yllä olevat rivit, päivitä editori ja yritä uudelleen."
 }

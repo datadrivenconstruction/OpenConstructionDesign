@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Sakrij",
  "mcp.set.copy_config": "Kopiraj postavke AI agenta",
- "mcp.set.no_token": "Još nema pristupnog tokena. Prvo uključi poslužitelj."
+ "mcp.set.no_token": "Još nema pristupnog tokena. Prvo uključi poslužitelj.",
+ "mcp.check.caption": "Veza",
+ "mcp.check.button": "Provjeri vezu",
+ "mcp.check.running": "Provjera",
+ "mcp.check.tip": "Povezuje se s ovim poslužiteljem kao AI klijent i govori što nije u redu i što dalje učiniti.",
+ "mcp.check.result": "Rezultat",
+ "mcp.check.ok": "Povezano",
+ "mcp.check.bad": "Nije povezano",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "NEUSPJEH",
+ "mcp.check.step.listening": "priključak",
+ "mcp.check.step.server": "poslužitelj",
+ "mcp.check.step.handshake": "rukovanje",
+ "mcp.check.step.tools": "popis alata",
+ "mcp.check.step.editor": "prozor uređivača",
+ "mcp.check.next.ready": "Dodajte poslužitelj svom AI klijentu: ovdje kopirajte konfiguraciju klijenta ili klijentu zadajte naredbu ddc mcp stdio.",
+ "mcp.check.next.not_running": "Ništa ne odgovara na priključku {port}. Ovdje uključite MCP poslužitelj; ako je uključen, pogreška iznad govori zašto se nije mogao pokrenuti (npr. priključak drži drugi program: odaberite drugi priključak).",
+ "mcp.check.next.not_ours": "Na priključku {port} odgovara drugi program, a ne uređivač. Ovdje odaberite drugi priključak ili zatvorite taj program.",
+ "mcp.check.next.no_token": "Pristupni token još nije spremljen. Ovdje uključite MCP poslužitelj, koji ga stvara, a zatim kopirajte konfiguraciju klijenta.",
+ "mcp.check.next.token_rejected": "Spremljeni token nije onaj koji koristi pokrenuti uređivač (obnovljen, drugi uređivač ili starija verzija). Ponovno kopirajte konfiguraciju klijenta; naredba ddc mcp stdio sama čita trenutni token.",
+ "mcp.check.next.editor_not_taking_calls": "Poslužitelj radi, ali prozor uređivača sada ne prima pozive: dovedite ga naprijed, zatvorite dijaloge, pričekajte da operacija završi i provjerite ponovno.",
+ "mcp.check.next.broken": "Poslužitelj odgovara, ali ne prema očekivanju: pročitajte retke iznad, ažurirajte uređivač i pokušajte ponovno."
 }

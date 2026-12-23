@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Masquer",
  "mcp.set.copy_config": "Copier la configuration de l'agent IA",
- "mcp.set.no_token": "Pas encore de jeton d'accès. Activez d'abord le serveur."
+ "mcp.set.no_token": "Pas encore de jeton d'accès. Activez d'abord le serveur.",
+ "mcp.check.caption": "Connexion",
+ "mcp.check.button": "Tester la connexion",
+ "mcp.check.running": "Vérification",
+ "mcp.check.tip": "Se connecte à ce serveur comme le fait un client IA, indique ce qui ne va pas et quoi faire ensuite.",
+ "mcp.check.result": "Résultat",
+ "mcp.check.ok": "Connecté",
+ "mcp.check.bad": "Non connecté",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "ÉCHEC",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "serveur",
+ "mcp.check.step.handshake": "négociation",
+ "mcp.check.step.tools": "liste des outils",
+ "mcp.check.step.editor": "fenêtre de l'éditeur",
+ "mcp.check.next.ready": "Ajoutez le serveur à votre client IA : copiez ici la configuration du client ou donnez au client la commande ddc mcp stdio.",
+ "mcp.check.next.not_running": "Rien ne répond sur le port {port}. Activez ici le serveur MCP ; s'il est activé, l'erreur ci-dessus indique pourquoi il n'a pas pu démarrer (par exemple un port occupé par un autre programme : choisissez un autre port).",
+ "mcp.check.next.not_ours": "Un autre programme répond sur le port {port}, pas l'éditeur. Choisissez ici un autre port ou fermez ce programme.",
+ "mcp.check.next.no_token": "Aucun jeton d'accès n'est encore enregistré. Activez ici le serveur MCP, ce qui le crée, puis copiez la configuration du client.",
+ "mcp.check.next.token_rejected": "Le jeton enregistré n'est pas celui qu'utilise l'éditeur en cours (renouvelé, autre éditeur ou version plus ancienne). Copiez à nouveau la configuration du client ; la commande ddc mcp stdio lit elle-même le jeton actuel.",
+ "mcp.check.next.editor_not_taking_calls": "Le serveur fonctionne, mais la fenêtre de l'éditeur n'accepte pas d'appels pour le moment : mettez-la au premier plan, fermez les boîtes de dialogue, attendez la fin de l'opération en cours, puis testez à nouveau.",
+ "mcp.check.next.broken": "Le serveur répond, mais pas comme prévu : lisez les lignes ci-dessus, mettez l'éditeur à jour et réessayez."
 }

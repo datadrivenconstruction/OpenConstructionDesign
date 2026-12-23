@@ -1866,13 +1866,7 @@ pub fn book_info(path: &Path) -> Result<Option<BookInfo>, String> {
     };
     let project = info_project(&info);
     let ids = baseline::read(&mut wb)
-        .map(|b| Selected {
-            walls: b.ids(WALLS),
-            openings: b.ids(OPENINGS),
-            rooms: b.ids(ROOMS),
-            slabs: b.ids(SLABS),
-            curtains: b.ids(CURTAINS),
-        })
+        .map(|b| Selected::of_base(&b))
         .unwrap_or_default();
     Ok(Some(BookInfo { project, ids }))
 }
@@ -2367,13 +2361,7 @@ pub fn import_xlsx_keyed(
         .map(Rc::new);
     report.no_base = base.is_none();
     if let Some(b) = base.as_ref().filter(|_| !report.scope.is_empty() || !report.scope_spec.is_empty()) {
-        report.base_ids = Selected {
-            walls: b.ids(WALLS),
-            openings: b.ids(OPENINGS),
-            rooms: b.ids(ROOMS),
-            slabs: b.ids(SLABS),
-            curtains: b.ids(CURTAINS),
-        };
+        report.base_ids = Selected::of_base(b);
     }
     // without its baseline a book cannot tell a deleted row from one it never had (or a scope)
     let mut opts = opts;

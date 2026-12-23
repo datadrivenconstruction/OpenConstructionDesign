@@ -805,14 +805,16 @@ pub fn show(
         (c, px) = fit(ed, id, rect.size());
     }
     // navigation: middle or left drag on empty paper pans, the wheel zooms at the cursor
-    if resp.dragged_by(egui::PointerButton::Middle)
-        || (resp.dragged_by(egui::PointerButton::Primary)
-            && !resp.drag_started_by(egui::PointerButton::Primary)
-            && !crate::annot_text::dragging()
-            && !crate::annot_text::armed())
-    {
+    let old_left = resp.dragged_by(egui::PointerButton::Primary)
+        && !resp.drag_started_by(egui::PointerButton::Primary)
+        && !crate::annot_text::dragging()
+        && !crate::annot_text::armed();
+    if crate::nav_scheme::pans_2d(&resp, ui, old_left) {
         let d = resp.drag_delta();
         c = c - v2(f64::from(d.x) / px, -f64::from(d.y) / px);
+    }
+    if resp.double_clicked_by(egui::PointerButton::Middle) {
+        (c, px) = fit(ed, id, rect.size());
     }
     let c0 = rect.center();
     if let Some(h) = resp.hover_pos() {
@@ -912,6 +914,71 @@ mod tests {
     fn editor() -> Editor {
         with(|s| *s = State::default());
         Editor::new_in_memory().unwrap()
+    }
+
+    fn nav_frame(ctx: &egui::Context, e: &mut Editor, id: i64, events: Vec<egui::Event>) {
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let raw = egui::RawInput { screen_rect: Some(rect), events, ..Default::default() };
+        let (t, mut lane) = (crate::ui_kit::light(), crate::modify_tools::Lane::default());
+        let _ = ctx.run(raw, |ctx| {
+            egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| show(ui, e, id, &t, &mut lane));
+        });
+    }
+
+    /// A drag of `button` from (300, 250) to (380, 290), with Space held when `space`.
+    fn nav_drag(ctx: &egui::Context, e: &mut Editor, id: i64, button: egui::PointerButton, space: bool) {
+        let (a, b) = (egui::pos2(300.0, 250.0), egui::pos2(380.0, 290.0));
+        let btn = |pos, pressed| egui::Event::PointerButton { pos, button, pressed, modifiers: Default::default() };
+        let key = |pressed| egui::Event::Key {
+            key: egui::Key::Space,
+            physical_key: Some(egui::Key::Space),
+            pressed,
+            repeat: false,
+            modifiers: Default::default(),
+        };
+        nav_frame(ctx, e, id, vec![egui::Event::PointerMoved(a)]);
+        if space {
+            nav_frame(ctx, e, id, vec![key(true)]);
+        }
+        nav_frame(ctx, e, id, vec![btn(a, true)]);
+        for k in 1..=4 {
+            nav_frame(ctx, e, id, vec![egui::Event::PointerMoved(a + (b - a) * (k as f32 / 4.0))]);
+        }
+        nav_frame(ctx, e, id, vec![btn(b, false)]);
+        if space {
+            nav_frame(ctx, e, id, vec![key(false)]);
+        }
+    }
+
+    /// Default scheme in a drawing view: the left drag does not pan; the middle button and
+    /// Space + left do; a double middle click fits again.
+    #[test]
+    fn in_a_drafting_view_only_the_middle_button_or_space_pans() {
+        use egui::PointerButton::{Middle, Primary};
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+        let mut e = editor();
+        let id = create(&mut e).unwrap();
+        let ctx = ddc_ui::theme::headless_ctx();
+        for _ in 0..3 {
+            nav_frame(&ctx, &mut e, id, vec![]);
+        }
+        let fitted = with(|s| s.center);
+        nav_drag(&ctx, &mut e, id, Primary, false);
+        assert_eq!(with(|s| s.center), fitted, "the left drag panned");
+        nav_drag(&ctx, &mut e, id, Middle, false);
+        let c = with(|s| s.center);
+        assert!((c - fitted).len() > 1e-6, "the middle drag did not pan");
+        nav_drag(&ctx, &mut e, id, Primary, true);
+        assert!((with(|s| s.center) - c).len() > 1e-6, "Space + left did not pan");
+        let p = egui::pos2(300.0, 250.0);
+        let btn = |pressed| egui::Event::PointerButton { pos: p, button: Middle, pressed, modifiers: Default::default() };
+        nav_frame(&ctx, &mut e, id, vec![egui::Event::PointerMoved(p)]);
+        for _ in 0..2 {
+            nav_frame(&ctx, &mut e, id, vec![btn(true)]);
+            nav_frame(&ctx, &mut e, id, vec![btn(false)]);
+        }
+        nav_frame(&ctx, &mut e, id, vec![]);
+        assert!((with(|s| s.center) - fitted).len() < 1e-6, "a double middle click did not fit");
     }
 
     #[test]

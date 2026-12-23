@@ -5,16 +5,19 @@
  "xlsx_scope.base_level": "Белсенді деңгей",
  "xlsx_scope.base_selection": "Таңдау",
  "xlsx_scope.categories": "Санаттар",
+ "xlsx_scope.all": "Барлығы",
+ "xlsx_scope.none": "Жоқ",
  "xlsx_scope.cat_walls": "қабырғалар",
  "xlsx_scope.cat_openings": "есіктер",
  "xlsx_scope.cat_rooms": "бөлмелер",
  "xlsx_scope.cat_slabs": "плиталар",
  "xlsx_scope.cat_curtains": "шынылы қабырғалар",
+ "xlsx_scope.cat_roofs": "шатырлар",
+ "xlsx_scope.cat_stairs": "баспалдақтар",
+ "xlsx_scope.cat_grids": "торлар",
  "xlsx_scope.nothing_selected": "Ештеңе таңдалмаған: алдымен элементтерді таңдаңыз немесе басқа шекара таңдаңыз.",
  "xlsx_scope.no_categories": "Кем дегенде бір санатты белгілеңіз.",
  "xlsx_scope.no_level": "Белсенді деңгей табылмады.",
  "xlsx_scope.export": "Экспорттау",
- "xlsx_scope.preview_scope": "Экспортталатын шекара: {scope}. Одан тыс элементтер ешқашан өзгертілмейді немесе жойылмайды.",
- "xlsx_scope.all": "Барлығы",
- "xlsx_scope.none": "Жоқ"
+ "xlsx_scope.preview_scope": "Экспортталатын шекара: {scope}. Одан тыс элементтер ешқашан өзгертілмейді немесе жойылмайды."
 }

@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Flytta panelen: dra den till en fönsterkant eller klicka för listan",
+ "dock.place.left": "Docka till vänster",
+ "dock.place.right": "Docka till höger",
+ "dock.place.bottom": "Docka nederst",
+ "dock.place.float": "Flytande över ritningen",
+ "dock.place.here": "Panelen är redan här",
+ "dock.place.go": "Flytta panelen hit",
+ "cmd.ui.panel.props_show": "Visa egenskaper (öppnar eller visar panelen, fäller aldrig ihop den)"
+}

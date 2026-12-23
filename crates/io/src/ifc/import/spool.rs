@@ -56,7 +56,7 @@ impl Sink {
         static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let stamp = nanos + u128::from(SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         let path = ddc_model::temp_dir()
-            .join(format!("ddc-mesh-spool-{}-{stamp}.bin", std::process::id()));
+            .join(format!("ddc-mesh-spool-{}-{stamp}.bin", ddc_model::process_id()));
         let file = scratch(&path)?;
         let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let out = Counted { file: file.try_clone()?, writes: writes.clone() };
@@ -86,6 +86,10 @@ impl Sink {
     pub fn push(&mut self, positions: Vec<[f64; 3]>, indices: Vec<u32>) -> u32 {
         use std::sync::atomic::Ordering::Relaxed;
         let it = (positions, indices);
+        // a batch stays under its size unless one mesh alone is larger
+        if self.cur_bytes + bytes(&it) > self.batch {
+            self.flush();
+        }
         self.cur_bytes += bytes(&it);
         self.cur.push(it);
         let held = self.cur_bytes + self.queued.load(Relaxed);

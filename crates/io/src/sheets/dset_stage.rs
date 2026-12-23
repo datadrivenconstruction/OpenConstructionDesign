@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 use std::rc::Rc;
 
 use super::*;
+use crate::sheets::LengthUnits;
 use crate::sheets::dset_blocks::{self as blocks, cells, opening_types, OPENING_TYPES, TOTAL};
 use crate::sheets::dset_content::{ceilings, domains, has_structure, has_terrain, show, DETAIL_SCALE};
 
@@ -129,7 +130,7 @@ impl Lay<'_> {
     }
 
     /// Item `i` as it is drawn at 1:`scale`; None: as it is.
-    fn at(&self, i: &Item, scale: f64) -> Result<Option<Rc<Item>>, SheetError> {
+    pub fn at(&self, i: &Item, scale: f64) -> Result<Option<Rc<Item>>, SheetError> {
         let Some(a) = i.again.as_ref().filter(|a| (a.scale - scale).abs() > 1e-9) else {
             return Ok(None);
         };
@@ -139,7 +140,7 @@ impl Lay<'_> {
         let mut n = drawn(self.m, self, a.level, &i.marks.levels, &a.content, scale, &a.raw, i.title.clone())?;
         (n.shows, n.marks, n.redrawn) = (i.shows.clone(), i.marks.clone(), true);
         #[cfg(test)]
-        super::dset_count::REDRAWN.with(|c| c.set(c.get() + 1));
+        crate::sheets::dset_count::REDRAWN.with(|c| c.set(c.get() + 1));
         if let Some(Crop::Own(c)) = i.crop {
             (n.draw.bbox, n.crop) = (c, Some(Crop::Own(c)));
         }
@@ -151,6 +152,11 @@ impl Lay<'_> {
     /// Paper extent of item `i` as printed at 1:`scale`.
     pub fn foot(&self, i: &Item, scale: f64) -> Result<Foot, SheetError> {
         foot(self.at(i, scale)?.as_deref().unwrap_or(i), scale, self.std, self.pens, self.ctx)
+    }
+
+    /// Where elevation 0 lies in item `i` at 1:`scale`; None for a plan.
+    pub fn zero(&self, i: &Item, scale: f64) -> Result<Zero, SheetError> {
+        zero(self.at(i, scale)?.as_deref().unwrap_or(i), scale, self.std, self.pens, self.ctx)
     }
 
     pub fn viewport(&self, i: &Item, center: (f64, f64), scale: f64) -> Result<DsetViewport, SheetError> {
@@ -336,10 +342,10 @@ impl Scope {
     }
 
     /// The floor plans of the set: without service runs where those have their own sheets.
-    pub fn floors(&self, m: &Model, plans: &mut [(Item, Vec<i64>)], text: &dyn Fn(&str) -> String) -> Result<(), SheetError> {
+    pub fn floors(&self, m: &Model, plans: &mut [(Item, Vec<i64>)], text: &dyn Fn(&str) -> String, units: LengthUnits) -> Result<(), SheetError> {
         if self.split_services {
             for (i, lvs) in plans {
-                show(m, &Content::Floor, &plan_ref(lvs[0]), None, SCALES[0], &mut i.draw, text)?;
+                show(m, &Content::Floor, &plan_ref(lvs[0]), None, SCALES[0], &mut i.draw, text, units)?;
             }
         }
         Ok(())
@@ -480,7 +486,7 @@ fn content_item(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale:
 #[allow(clippy::too_many_arguments)]
 fn drawn(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale: f64, d: &PlanView, title: String) -> Result<Item, SheetError> {
     let mut d = d.clone();
-    show(m, c, &plan_ref(level), None, scale, &mut d, lay.ctx.text)?;
+    show(m, c, &plan_ref(level), None, scale, &mut d, lay.ctx.text, lay.ctx.units)?;
     d.bbox = extent(&d);
     let view = DsetRef::Plan { level, cut: DEFAULT_CUT };
     let (draw, crop) = match c {
@@ -492,6 +498,7 @@ fn drawn(m: &Model, lay: &Lay, level: i64, z: &[f64], c: &Content, scale: f64, d
         title,
         draw,
         crop,
+        part: None,
         seen: Default::default(),
         shows: vec![],
         marks: PlanMarks {
@@ -711,7 +718,7 @@ fn rooms_of(m: &Model, level: i64) -> Result<Vec<(i64, String, String)>, SheetEr
 
 /// Items cut to their own crop, packed on sheets `<key>:<n>`.
 fn part_sheets(lay: &Lay, items: &[Item], scales: &[f64], key: &str, c: &Content) -> Result<Vec<ViewSheet>, SheetError> {
-    let mut v = packed_sheets(items, key, &[], scales, &Lay { fine: false, ..*lay })?;
+    let mut v = packed_sheets(items, key, &[], scales, &Lay { fine: false, ..*lay }, &mut Cut::default())?;
     v.iter_mut().for_each(|s| s.content = Some(c.clone()));
     Ok(v)
 }
@@ -761,13 +768,14 @@ fn detail_sheets(m: &Model, lay: &Lay, sections: &[Item]) -> Result<Vec<ViewShee
     for (what, z) in at {
         let mut draw = sec.draw.clone();
         let crop = [x - JOINT, z - JOINT, x + JOINT, z + JOINT];
-        show(m, &Content::Detail, &ViewRef::View(0), Some(crop), DETAIL_SCALE, &mut draw, lay.ctx.text)?;
+        show(m, &Content::Detail, &ViewRef::View(0), Some(crop), DETAIL_SCALE, &mut draw, lay.ctx.text, lay.ctx.units)?;
         draw.bbox = crop;
         items.push(Item {
             view: sec.view,
             title: lay.text(&format!("dset.title.detail_{what}")),
             draw,
             crop: Some(Crop::Own(crop)),
+            part: None,
             seen: Default::default(),
             shows: vec![],
             marks: PlanMarks::default(),
@@ -818,7 +826,7 @@ fn framework(m: &Model, lay: &Lay, c: &Content, key: &str, title: &str) -> Resul
         }
         let d = raw_plan(m, lv)?;
         let mut shown = d.clone();
-        show(m, c, &plan_ref(lv), None, SCALES[0], &mut shown, lay.ctx.text)?;
+        show(m, c, &plan_ref(lv), None, SCALES[0], &mut shown, lay.ctx.text, lay.ctx.units)?;
         shown.bbox = extent(&shown);
         raw.push(d);
         plans.push((lv, name, z, shown));

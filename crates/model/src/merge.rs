@@ -120,6 +120,9 @@ pub struct MergePlan {
     pub deleted: usize,
     pub conflicts: Vec<MergeConflict>,
     pub by_table: Vec<MergeCounts>,
+    /// Hand-placed marks of views an apply would take over, and those it would leave out.
+    pub marks: usize,
+    pub marks_left: usize,
     /// Everything already matches: nothing to apply.
     pub nothing: bool,
 }
@@ -137,6 +140,9 @@ pub struct MergeReport {
     pub skipped: usize,
     /// Locked parameter values the colleague's file would change, kept as they are here.
     pub locked: usize,
+    /// Hand-placed marks of views taken from the colleague's file, and those left out.
+    pub marks: usize,
+    pub marks_left: usize,
 }
 
 fn attach(db: &Connection, p: &Prepared) -> Result<(), Error> {
@@ -169,7 +175,11 @@ fn preview_on(db: &Connection, p: &Prepared) -> Result<MergePlan, Error> {
     let res = (|| {
         // only temp tables are written; dropping the transaction forgets them
         let tx = db.unchecked_transaction()?;
-        let a = analyze::analyze(&tx, p)?;
+        let mut a = analyze::analyze(&tx, p)?;
+        // written and forgotten with the transaction: the preview only counts
+        let (marks, left, _) = crate::view_hand::merge(&tx, Default::default())?;
+        (a.plan.marks, a.plan.marks_left) = (marks, left);
+        a.plan.nothing &= marks == 0 && left == 0;
         drop(tx);
         Ok(a.plan)
     })();
@@ -214,9 +224,11 @@ impl Model {
         let res = self.op("wall_merge", |db| {
             let a = analyze::analyze(db, p)?;
             let mut snaps = Snapshots::new();
-            let rep = apply::apply(db, &mut snaps, p, &a, &picks)?;
+            let mut rep = apply::apply(db, &mut snaps, p, &a, &picks)?;
             analyze::drop_temp(db)?;
-            Ok((rep, 0, snaps.into_inv()))
+            let (marks, left, inv) = crate::view_hand::merge(db, snaps.into_inv())?;
+            (rep.marks, rep.marks_left) = (marks, left);
+            Ok((rep, 0, inv))
         });
         detach(&self.db);
         res

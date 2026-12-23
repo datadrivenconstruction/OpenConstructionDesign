@@ -153,6 +153,7 @@ fn deleting_a_view_takes_its_annotations_and_undo_restores_them() {
             b: (3.0, 5.0),
             depth: 10.0,
             far_clip: false,
+            steps: vec![],
         })
         .unwrap();
     let note = AnnoShape::Text(TextNote::new((1.0, 1.0), "x"));
@@ -183,6 +184,7 @@ fn view_drawings_carry_annotations() {
             b: (3.0, 5.0),
             depth: 10.0,
             far_clip: false,
+            steps: vec![],
         })
         .unwrap();
     let note = AnnoShape::Text(TextNote::new((1.0, 1.0), "joint"));
@@ -555,6 +557,7 @@ fn section_spot_snaps_to_surface_and_marks_when_it_leaves() {
             b: (6.0, 1.0),
             depth: 10.0,
             far_clip: false,
+            steps: vec![],
         })
         .unwrap();
     let e = m
@@ -751,6 +754,7 @@ fn spot_in_section_and_coordinates_use_view_and_site() {
             b: (6.0, 1.0),
             depth: 10.0,
             far_clip: false,
+            steps: vec![],
         })
         .unwrap();
     let e = m
@@ -1267,6 +1271,7 @@ fn a_dimension_chain_prints_each_span_in_millimetres_and_survives_a_reload() {
             b: (3.0, 5.0),
             depth: 10.0,
             far_clip: false,
+            steps: vec![],
         })
         .unwrap();
     let up = AnnoShape::Dims { pts: vec![(0.0, 0.0), (0.0, 3.0), (0.0, 6.3)], at: (-1.0, 0.0) };
@@ -1305,6 +1310,7 @@ fn a_height_chain_on_a_section_replaces_its_own_storey_chain() {
             b: (3.0, 5.0),
             depth: 10.0,
             far_clip: false,
+            steps: vec![],
         })
         .unwrap();
     let west = |m: &Model| {

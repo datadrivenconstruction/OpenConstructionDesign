@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Prostopadle do poprzedniego",
  "snap_refine.hint.parallel": "Równolegle do poprzedniego",
  "snap_refine.hint.on_axis": "Na osi ściany",
- "snap_refine.no_snap": "Bez przyciągania (Alt)"
+ "snap_refine.no_snap": "Bez przyciągania (Alt)",
+ "snap_refine.settings.angle_step": "Krok kąta",
+ "snap_refine.settings.angle_step_desc": "Przyciąganie kierunku podczas rysowania i przeciągania: najsilniej przyciągają kąty proste, potem wielokrotności tego kąta mierzone od osi ścian, nad którymi pracujesz. 0 zostawia tylko kąty proste. Shift zwalnia przyciąganie; kłódka na pasku stanu blokuje kierunek."
 }

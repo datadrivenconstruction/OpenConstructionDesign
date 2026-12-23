@@ -93,12 +93,19 @@ fn a_stop_inside_a_view_of_a_model_leaves_nothing_behind() {
     let walls_cut = building(2).unwrap().1.walls_per_level as u64;
     assert!(all >= walls_cut, "every wall looks for a stop: {all} checks, {walls_cut} walls");
 
-    let (_, all) = run(None, || plan(&building(2).unwrap().0));
+    // counted on a finished model: building one looks for a stop too
+    let whole = building(2).unwrap().0;
+    let (_, all) = run(None, || plan(&whole));
     for at in [all / 4, all / 2, all - 1] {
-        let (r, _) = run(Some(at), || plan(&m));
+        // a model of its own each time: views already kept take fewer checks
+        let one = building(2).unwrap().0;
+        let (r, _) = run(Some(at), || plan(&one));
         assert_eq!(r.unwrap_err(), "cancelled", "stopped at check {at} of {all}");
+        assert_eq!(plan(&one).unwrap(), fresh, "the run after a stop at {at} gives the same sheets");
     }
-    assert_eq!(plan(&m).unwrap(), fresh, "the run after the stops gives the same sheets");
+    let (r, _) = run(Some(1), || plan(&m));
+    assert_eq!(r.unwrap_err(), "cancelled", "a model with kept views stops too");
+    assert_eq!(plan(&m).unwrap(), fresh, "the run after the stop gives the same sheets");
 }
 
 /// The card ends full (done of total) for a set made, one with more in it and one made again,

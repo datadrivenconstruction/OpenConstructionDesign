@@ -25,6 +25,8 @@ use crate::RenderState;
 
 pub mod chrome;
 pub mod clash_win;
+pub mod bar_place;
+pub mod dock_place;
 pub mod dock_ui;
 pub mod fold;
 pub mod panel_fold;
@@ -78,6 +80,9 @@ pub mod licenses_win;
 pub mod looks_ui;
 pub mod mode_layout;
 pub mod onboard;
+pub mod work_style;
+#[cfg(test)]
+mod work_style_tests;
 pub mod settings_win;
 pub mod start_win;
 pub mod status_bar;
@@ -96,7 +101,13 @@ mod i18n_lint;
 #[cfg(test)]
 mod start_card_tests;
 #[cfg(test)]
+mod ann_nav_tests;
+#[cfg(test)]
+mod nav_space_tests;
+#[cfg(test)]
 mod undo_toast_tests;
+#[cfg(test)]
+mod dock_place_tests;
 
 /// Command handler a tool module registers from its `register(&mut EditorApp)`.
 pub type Handler = fn(&mut EditorApp);
@@ -114,6 +125,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     looks_ui::register,
     mode_layout::register,
     onboard::register,
+    work_style::register,
     fold::register,
     panel_fold::register,
     pane_focus::register,
@@ -1301,6 +1313,9 @@ impl EditorApp {
             return;
         }
         crate::edit3d::pre_input(self, ctx);
+        if let Some(cmd) = crate::edit_here::take(ctx) {
+            self.run(cmd);
+        }
         if crate::plan_view::take_go3d(ctx) {
             self.run("view.3d");
         }
@@ -1439,12 +1454,17 @@ impl EditorApp {
         crate::ai::ui::card::frame(self, ctx, area);
         crate::quick::frame(self, ctx, area, &mut fire);
         self.panel_overlays(ctx, &ws, area, &t, &mut fire);
+        self.keep_selection_visible(ctx, area);
         self.mode_surfaces(ctx, area, &mut fire);
         self.clean_screen_exit(ctx, area);
         let ru = self.sh.cat.lang == ddc_ui::Lang::Ru;
         crate::phase_ui::window(ctx, &mut self.ed, ru);
         crate::schedule::multi_ui::window(ctx, &mut self.ed, ru);
-        crate::grid_set_ui::window(ctx, &mut self.ed, ru);
+        if self.view3d && crate::grid_set_ui::is_open() {
+            crate::view_gfx_ui::noting_new_axes(&mut self.ed, |ed| crate::grid_set_ui::window(ctx, ed, ru));
+        } else {
+            crate::grid_set_ui::window(ctx, &mut self.ed, ru);
+        }
         crate::annot_text::window(ctx, &mut self.ed, self.sh.cat.lang);
         crate::drafting_view::window(self, ctx);
         crate::params_ui::window(ctx, &mut self.ed, &mut self.sh.toasts, ru);

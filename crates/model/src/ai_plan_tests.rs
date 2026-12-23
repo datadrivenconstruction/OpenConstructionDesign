@@ -34,7 +34,12 @@ fn hash(m: &Model) -> u64 {
     tables.sort();
     let mut h = std::collections::hash_map::DefaultHasher::new();
     for t in tables {
-        let mut st = db.prepare(&format!("SELECT * FROM {}", quote(&t))).unwrap();
+        let filter = if t == "meta" {
+            format!(" WHERE {}", crate::META_WITHOUT_STAMP)
+        } else {
+            String::new()
+        };
+        let mut st = db.prepare(&format!("SELECT * FROM {}{filter}", quote(&t))).unwrap();
         let n = st.column_count();
         let mut rows: Vec<String> = st
             .query_map([], |r| {
@@ -1845,6 +1850,20 @@ fn same_content_reads_every_table_but_the_logs() {
     m.sql().execute_batch("INSERT INTO twin VALUES('x')").unwrap();
     assert!(!m.same_content(&c.base).unwrap());
     assert!(seen.len() >= 3 && seen.contains(&"value_src".to_string()), "{seen:?}");
+}
+
+/// A copy written by `snapshot_to` or a save carries stamps of its file: no change of the model.
+#[test]
+fn the_stamps_of_a_written_copy_are_no_change() {
+    let c = copies("stamped");
+    let m = open_live(&c);
+    Model::backup_file(&live_path(&c), &c.base, &mut go).unwrap();
+    rusqlite::Connection::open(&c.base)
+        .unwrap()
+        .execute_batch("INSERT OR REPLACE INTO meta(key, value) VALUES('writer_stamp', 'ddc 0'), ('finite_seal', '0'), ('content_checksum', '0'), ('content_checksum_v2', '0')")
+        .unwrap();
+    assert!(m.same_content(&c.base).unwrap());
+    assert!(m.diff_from(&c.base, &all(), 10).unwrap().rows.is_empty());
 }
 
 /// A crash followed by an immediate reopen offers the draft: no age guard holds it back.

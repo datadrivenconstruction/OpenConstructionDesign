@@ -1,0 +1,23 @@
+{
+ "v3d.hint.nav_pro": "Kiri: pilih dan seret bingkai · Tengah: geser · Shift + tengah: orbit · Roda: zoom · Klik ganda tengah: tampilkan semua",
+ "v3d.hint.nav_game": "Kiri: pilih · Kanan: orbit · Kanan + W A S D: gerak · Tengah: geser · Roda: zoom · F: tampilkan semua",
+ "v3d.hint.nav_keys": "Tidak ada tombol tengah? Tahan Spasi dan seret untuk menggeser (Spasi + Shift: orbit), atau pakai tombol di kanan.",
+ "v3d.nav.orbit": "Orbit",
+ "v3d.nav.orbit_tip": "Tombol kiri memutar tampilan sampai Anda menekan ini lagi atau Esc.",
+ "v3d.nav.pan": "Geser",
+ "v3d.nav.pan_tip": "Tombol kiri menggeser tampilan sampai Anda menekan ini lagi atau Esc.",
+ "v3d.nav.fit": "Tampilkan semua",
+ "v3d.nav.fit_tip": "Tampilkan seluruh model (F).",
+ "v3d.nav.card_new": "Cara bergerak di 3D",
+ "v3d.nav.card_changed": "Navigasi telah berubah",
+ "v3d.nav.card_changed_body": "Tombol kiri kini hanya memilih, menyeret bingkai pilihan, dan memindahkan elemen. Geser dengan tombol tengah, orbit dengan Shift + tombol tengah, zoom dengan roda.",
+ "v3d.nav.card_ok": "Mengerti",
+ "v3d.nav.card_game": "Navigasi gim",
+ "v3d.nav.card_classic": "Tombol kiri memutar",
+ "v3d.nav.card_back": "Kembali ke skema lama",
+ "settings.nav_scheme": "Navigasi mouse",
+ "settings.nav_scheme_desc": "Tombol mana yang memilih dan mana yang menggerakkan tampilan di 3D, denah, potongan, dan lembar. Tanpa tombol tengah, tahan Spasi lalu seret.",
+ "settings.nav_scheme.pro": "Standar: kiri memilih, tengah menggeser",
+ "settings.nav_scheme.game": "Gim: kanan memutar, dinding dekat disembunyikan",
+ "settings.nav_scheme.classic": "Lama: tombol kiri memutar"
+}

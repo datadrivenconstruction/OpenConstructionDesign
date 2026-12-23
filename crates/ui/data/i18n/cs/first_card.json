@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Uložit rozpočet nákladů každé vrstvy s množstvími podle podlaží jako sešit XLSX",
  "first_card.card.estimate_file": "Rozpočet",
  "first_card.card.saved": "Uloženo: {file}",
- "first_card.card.failed": "Nepodařilo se uložit: {e}"
+ "first_card.card.failed": "Nepodařilo se uložit: {e}",
+ "first_card.card.more": "Kroky",
+ "first_card.card.less": "Méně"
 }

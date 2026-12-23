@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "पत्थर की ग्रिड",
  "view_gfx.hatch.stipple": "बिंदु",
  "view_gfx.hatch.glass": "काँच की रेखाएँ",
+ "view_gfx.grid.hidden_3d": "3D में छिपा है। दिखाने के लिए: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "इस दृश्य में छिपाए गए, रखे गए और अचयनित: {n}",
  "view_gfx.flt.bad_value": "नियम का मान पहचाना नहीं गया: संख्या लिखें, इकाई के साथ या बिना",
  "view_gfx.name_taken": "यह नाम पहले से लिया जा चुका है",

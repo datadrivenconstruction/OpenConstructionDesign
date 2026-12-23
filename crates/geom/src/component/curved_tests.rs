@@ -380,6 +380,24 @@ fn a_round_bend_tighter_than_its_section_still_builds_and_says_so() {
 }
 
 #[test]
+fn a_bend_that_does_not_fit_is_cut_and_names_the_largest_radius() {
+    let bar = "sweep P circle(0, 0, 5mm)";
+    let elbow = "path(0,0,0, 100mm,0,0, 100mm,100mm,0)";
+    let said = |b: &Built| assert!(b.notes.iter().any(|(s, m)| s == "P" && m.contains("largest possible is 50mm")), "{:?}", b.notes);
+    said(&built(&format!("{bar} {elbow} round(500mm)"), Lod::Fine).unwrap());
+    let b = built(&format!("{bar} {elbow} round(50mm)"), Lod::Fine).unwrap();
+    assert!(b.notes.is_empty(), "{:?}", b.notes);
+}
+
+/// A saved family whose radius is over half of its end legs keeps the shape it was saved with:
+/// half of each leg straight, and a quarter turn of that radius.
+#[test]
+fn a_saved_bend_over_half_of_the_end_leg_keeps_its_volume() {
+    let b = built("sweep P circle(0, 0, 5mm) path(0,0,0, 100mm,0,0, 100mm,100mm,0) round(80mm)", Lod::Fine).unwrap();
+    rel(b.volume, PI * 0.005f64.powi(2) * (0.1 + PI * 0.05 / 2.0), 1e-6);
+}
+
+#[test]
 fn a_coil_is_refused_by_its_height_along_the_axis_not_by_its_reach() {
     // a flat strip 20 mm wide and 2 mm high clears a 5 mm pitch; stood on edge it does not
     let flat = "sweep S rect(-10mm, -1mm, 10mm, 1mm) coil(40mm, 5mm, 3) upright";
@@ -399,4 +417,14 @@ fn a_round_sweep_with_many_wide_bends_stays_under_the_point_limit() {
     let path: Vec<String> = (0..22).map(step).collect();
     let b = built(&format!("sweep P circle(0, 0, 50mm) path({}) round(5m)", path.join(", ")), Lod::Fine).unwrap();
     assert!(b.mesh.is_watertight());
+}
+
+#[test]
+fn a_bend_over_the_cap_takes_only_the_facets_it_needs() {
+    let text = "family S\nsweep S rect(-2mm, -2mm, 2mm, 2mm) path(0,0,0, 200mm,0,0, 200mm,200mm,0) round(10mm)\n";
+    let f = Family::parse(text).unwrap();
+    let r = f.resolve(&[], &[]).unwrap();
+    let tris = |sag| f.build(&Resolved { sag, ..r.clone() }, Lod::Fine).unwrap().mesh.triangles.len();
+    let (full, fewer) = (tris(None), tris(Some(0.002)));
+    assert!(fewer < full, "{fewer} of {full}");
 }

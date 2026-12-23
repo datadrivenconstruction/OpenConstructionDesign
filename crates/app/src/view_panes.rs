@@ -259,6 +259,11 @@ impl Default for Panes {
 }
 
 impl Panes {
+    /// The model was replaced: no pane keeps an annotation of the old one.
+    pub(crate) fn drop_annotations(&mut self) {
+        self.sviews.iter_mut().for_each(SectionView::drop_annotations);
+    }
+
     /// Slots on screen, in drawing order.
     pub fn shown(&self) -> Vec<usize> {
         match self.max {

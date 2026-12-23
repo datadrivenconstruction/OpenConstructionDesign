@@ -390,6 +390,7 @@ fn with_section() -> (Editor, i64) {
         b: (10.0, -1.0),
         depth: 5.0,
         far_clip: false,
+        steps: vec![],
     };
     let id = ed.model.add_view_def(&spec).unwrap();
     (ed, id)

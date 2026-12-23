@@ -357,7 +357,7 @@ limits! {
     MCP_DOCS = "mcp_docs", 3, Count, G, "guides docs_lookup answers in the core tool list",
         tools: [], doc: "", src: ["ai/src/mcp/tools.rs::DOCS_MAX"];
     MCP_REPLY = "mcp_reply", 64 << 20, Bytes, G, "one tool server reply is held in memory",
-        tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::MAX_REPLY"];
+        tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::MAX_REPLY", "ai/src/mcp/check.rs::MAX_BODY"];
     MCP_CONNECT_TIMEOUT = "mcp_connect_timeout", 5, Seconds, G, "a tool server that does not start fails fast",
         tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::CONNECT_TIMEOUT"];
     MCP_TEST_TIMEOUT = "mcp_test_timeout", 300, Seconds, G, "the test client gives up on a silent server",
@@ -677,6 +677,7 @@ mod tests {
     /// Names that match the scan but are not limits.
     const NOT_LIMITS: &[&str] = &[
         "ai/src/mcp/rpc.rs::KEY_CAPS",         // a protocol key
+        "ai/src/mcp/rpc.rs::RATE_LIMITED",     // a protocol error code
         "ai/src/registry.rs::LIMIT",           // words that mark a limit refusal
         "app/src/ai/ui/chat.rs::CONNECT_TOP_MAX", // layout spacing
         "app/src/ai/ui/modes_view.rs::CARD_MAX",  // layout width

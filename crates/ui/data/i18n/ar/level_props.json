@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "الارتفاع"
+ "level_props.level.elevation": "الارتفاع",
+ "level_props.level.storey": "ارتفاع الطابق",
+ "level_props.level.storey_up": "حتى {name}. تتحرك المستويات الأعلى بالمقدار نفسه.",
+ "level_props.level.storey_down": "يُقاس من {name}، وهو المستوى الأدنى.",
+ "level_props.level.storey_none": "لا يوجد مستوى آخر للقياس إليه.",
+ "level_props.level.storey_bad": "أدخل ارتفاعًا أكبر من 0، مثل {ex}."
 }

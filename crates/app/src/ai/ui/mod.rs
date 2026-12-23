@@ -36,6 +36,7 @@ pub mod kit;
 pub mod logic;
 pub mod md;
 pub mod modes;
+pub mod start_ai;
 pub mod modes_view;
 pub mod norms;
 pub mod palette_rows;
@@ -464,7 +465,7 @@ pub enum Action {
         actor: String,
         rev: u64,
         /// The files ticked on the card, written after the Apply.
-        files: Option<crate::deliver::Outputs>,
+        files: Option<(crate::deliver::Outputs, crate::deliver::Replace)>,
     },
     DiscardAgentDraft(String),
     /// The model moved since the draft was compiled: compile it again before Apply.
@@ -790,6 +791,34 @@ pub(crate) fn fold_card() -> bool {
         st.card.apply(if folded { card::Cmd::Expand } else { card::Cmd::Collapse }, n);
         true
     })
+}
+
+/// Where the assistant stands: a panel at the left or right side, or not shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChatDock {
+    Left,
+    Right,
+    Closed,
+}
+
+/// Pins the assistant as a side panel (the card is left); `Closed` leaves the panel where it was.
+pub(crate) fn set_chat_dock(d: ChatDock) {
+    let dock = match d {
+        ChatDock::Left => card::Dock::Left,
+        ChatDock::Right => card::Dock::Right,
+        ChatDock::Closed => return,
+    };
+    with(|st| st.card.pin_at(dock));
+}
+
+/// Where the assistant stands (floating or pinned, and at which side), as the card's prefs text.
+pub(crate) fn chat_place() -> String {
+    with(|st| st.card.prefs.text())
+}
+
+pub(crate) fn set_chat_place(at: &str) {
+    let p = card::CardPrefs::parse(at);
+    with(|st| st.card.place_as(p));
 }
 
 #[cfg(test)]
@@ -2264,6 +2293,8 @@ impl PanelUi {
                     self.consent = None;
                     self.local_wait = false;
                     self.once_host = None;
+                    // the answer for one provider is not the answer for the next
+                    self.snapshots.store(connect::snapshots_for(&app.ed.model, self.active()), Ordering::Relaxed);
                     app.prefs.ai_profile = self.profiles[i].id.clone();
                     app.prefs.save();
                 }
@@ -2384,6 +2415,7 @@ impl PanelUi {
                 self.consent = None;
                 self.local_wait = false;
                 self.once_host = None;
+                self.snapshots.store(connect::snapshots_for(&app.ed.model, self.active()), Ordering::Relaxed);
                 app.prefs.ai_profile = self.active().map(|p| p.id.clone()).unwrap_or_default();
                 app.prefs.save();
                 if self.pending.is_some() {

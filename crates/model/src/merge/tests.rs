@@ -215,6 +215,25 @@ fn delete_here_versus_edit_there_restores_on_request() {
 }
 
 #[test]
+fn hand_placed_marks_alone_are_something_to_merge() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let view = crate::phases::ViewKey::Plan(c.level);
+    let key = "grid:A:a".to_string();
+    theirs.set_view_hands(view, &[(key.clone(), Some((1.0, 0.0)))]).unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    assert_eq!((plan.marks, plan.marks_left, plan.nothing), (1, 0, false), "{plan:?}");
+    assert!(mine.view_hands(view).unwrap().is_empty(), "preview writes nothing");
+    let rep = mine.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!((rep.marks, rep.marks_left), (1, 0));
+    assert_eq!(mine.view_hands(view).unwrap().get(&key), Some(&(1.0, 0.0)));
+    mine.undo().unwrap();
+    assert!(mine.view_hands(view).unwrap().is_empty());
+}
+
+#[test]
 fn undo_restores_the_exact_hash_in_one_step() {
     let d = Dir::new();
     let (mut mine, mut theirs, c) = start(&d);

@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Tampak"
+ "level_props.level.elevation": "Tampak",
+ "level_props.level.storey": "Tinggi lantai",
+ "level_props.level.storey_up": "Sampai {name}. Level di atasnya bergeser dengan jarak yang sama.",
+ "level_props.level.storey_down": "Diukur dari {name}, level di bawahnya.",
+ "level_props.level.storey_none": "Tidak ada level lain untuk diukur.",
+ "level_props.level.storey_bad": "Masukkan tinggi lebih dari 0, misalnya {ex}."
 }

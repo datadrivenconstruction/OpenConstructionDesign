@@ -330,7 +330,8 @@ impl Out {
     /// Long text the model works from (a family definition, a reference): hidden characters go
     /// and command-like text is counted, but nothing is cut; too large for the budget: `omitted`.
     pub fn put_text(&mut self, k: &str, v: &str) -> &mut Self {
-        let clean = visible(v);
+        // lines and indents are the text's own: a definition without them does not parse
+        let clean: String = v.chars().filter(|c| matches!(c, '\n' | '\t') || !hidden(*c)).collect();
         let f = u32::from(looks_like_command(&clean));
         if self.raw(k, &J::String(clean).to_string()) {
             self.flagged += f;

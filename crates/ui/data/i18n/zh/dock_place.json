@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "移动此面板：拖到窗口边缘，或点击打开列表",
+ "dock.place.left": "停靠到左侧",
+ "dock.place.right": "停靠到右侧",
+ "dock.place.bottom": "停靠到底部",
+ "dock.place.float": "在图纸上浮动",
+ "dock.place.here": "面板已在此处",
+ "dock.place.go": "将面板移到此处",
+ "cmd.ui.panel.props_show": "显示属性（打开或显示面板，从不折叠）"
+}

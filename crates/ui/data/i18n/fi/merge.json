@@ -30,6 +30,8 @@
  "merge.cancel": "Peru",
  "merge.close": "Sulje",
  "merge.locked": "{n} lukittua arvoa säilytetty.",
+ "merge.marks_taken": "Siirrettävät käsin sijoitetut merkinnät: {n}.",
+ "merge.marks_left": "Siirtämättä jääneet käsin sijoitetut merkinnät: {n}.",
  "merge.done": "Yhdistetty: {added} lisätty, {changed} muutettu, {deleted} poistettu, {skipped} ohitettu. Kumoa palauttaa yhdellä askeleella.",
  "diff.title": "Vertaa versioita",
  "diff.pick": "Valitse versio, johon verrataan",

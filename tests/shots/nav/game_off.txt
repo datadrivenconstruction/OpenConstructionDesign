@@ -1,0 +1,10 @@
+# The same view in the default scheme: nothing is hidden, normal perspective.
+size 1600x1000
+ai-demo scene:house_garage
+ai-apply
+run view.3d
+wait 2
+nav pro
+cam -10,-14,13 8,4,3
+frames 30
+shot nav_game_off.png

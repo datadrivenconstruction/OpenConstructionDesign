@@ -834,7 +834,7 @@ fn item_row(
     if let crate::ai::plan::PlanOp::Tool(crate::ai::modify_plan::ToolAct::Build(crate::ai::build_tools::BuildStep::Auto(auto))) = &it.op {
         let rows = logic::rows_of(&plan.diff, it.id);
         let has = |t: &str| rows.iter().any(|e| e.key.0 == t);
-        let walls_only = matches!(**auto, crate::ai::struct_tools::Auto::Brace { .. }) && has("wall") && !has("brace");
+        let walls_only = matches!(auto, crate::ai::struct_tools::Auto::Brace { .. }) && has("wall") && !has("brace");
         kit::warn_note(ui, th, &note_of(cat, auto, walls_only));
     }
     if st.expanded.contains(&it.id) {

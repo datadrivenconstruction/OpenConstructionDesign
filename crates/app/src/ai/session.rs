@@ -213,6 +213,8 @@ pub enum ToWorker {
     /// Every write of the call lands in the connection's own draft, never on the live model.
     Mcp {
         call: McpCall,
+        /// The project's saved yes to pictures: all a connected agent goes by.
+        pictures: bool,
     },
     /// Access was revoked: open groups are dropped; the drafts stay for the person.
     McpCut,
@@ -721,6 +723,10 @@ pub struct Core {
     target: catalog::Target,
     /// A turn waiting for the host page's answer (browser build): what its end still needs.
     turn_wait: Option<TurnWait>,
+    /// The family check the calls of the waiting step need (browser build).
+    pub(super) fam_wait: Option<super::fam_wait::Wait>,
+    /// The calls got every report they waited for.
+    pub(super) fam_ready: bool,
     /// When the running turn began; its length goes to the log with the turn.
     turn_t0: Option<Instant>,
     /// The chat tool step running now, if any.
@@ -1818,7 +1824,7 @@ impl Core {
                 if critic_hook::is_draft_tool(name) && can_see {
                     images.extend(critic_hook::snapshots(self));
                 }
-                if let Some(id) = self.show_sheet.take().filter(|_| can_see) {
+                if let Some(id) = self.show_sheet.take().filter(|_| can_see && self.allow_snapshots.load(Ordering::Relaxed)) {
                     if let Some((img, sheet)) = super::sheet_edit::picture(self, id) {
                         text = super::modify_cmds::with_field(&text, "picture", &sheet);
                         images.push(img);
@@ -2094,6 +2100,8 @@ impl Core {
             self.turn_wait = Some(TurnWait { kept, last });
             return;
         }
+        super::fam_wait::end(self);
+        ddc_ai::family_check::forget_stopped();
         let status = match &res {
             Ok(TurnEnd::Answered) => "ok",
             Ok(TurnEnd::LimitHit(_)) => "limit",
@@ -2353,7 +2361,7 @@ impl Core {
             }
             ToWorker::View(view) => self.set_view(view),
             ToWorker::File { project, unsaved } => (self.live_file, self.live_unsaved) = (project, unsaved),
-            ToWorker::Mcp { call } => self.on_mcp(call),
+            ToWorker::Mcp { call, pictures } => self.on_mcp(call, pictures),
             ToWorker::McpCut => self.drop_groups("revoked"),
             ToWorker::AgentDiscard(actor) => {
                 self.drafts.ack += 1;
@@ -2437,6 +2445,10 @@ impl ToolHost for Core {
         out
     }
 
+    fn prepare(&mut self, calls: &[(String, J)]) -> bool {
+        !ddc_ai::family_check::is_stepped() || super::fam_wait::ready(self, calls)
+    }
+
     fn take_side_steps(&mut self) -> Vec<ddc_ai::family_quick::SideStep> {
         std::mem::take(&mut self.side)
     }
@@ -2444,6 +2456,9 @@ impl ToolHost for Core {
     fn self_check_views(&mut self, changed: &[(String, J)], cancel: &ddc_ai::CancelToken) -> ddc_ai::CheckViews {
         if self.stop.is_cancelled() || !self.images {
             return Default::default();
+        }
+        if !self.allow_snapshots.load(Ordering::Relaxed) {
+            return ddc_ai::CheckViews { views: vec![], skipped: Some(super::self_check::NO_CONSENT.into()) };
         }
         self.drain_inbox();
         super::self_check::views(self, changed, cancel)
@@ -2606,6 +2621,8 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         requirements: Vec::new(),
         checkpoints: Default::default(),
         turn_wait: None,
+        fam_wait: None,
+        fam_ready: false,
         turn_t0: None,
         step_link: {
             let link = Arc::new(StepLink::default());
@@ -2834,10 +2851,15 @@ impl UiSession {
             return;
         };
         let Stepped { core, conv, .. } = &mut **s;
-        if !core.step(conv) {
-            if let Some(mut s) = self.stepped.take() {
-                s.core.discard_pending();
+        // no tool may check a family in place here: the frame would stand still
+        if ddc_ai::family_check::stepped(|| core.step(conv)) {
+            if core.fam_wait.is_some() {
+                if let Some(ctx) = self.wake.get() {
+                    ctx.request_repaint();
+                }
             }
+        } else if let Some(mut s) = self.stepped.take() {
+            s.core.discard_pending();
         }
     }
 
@@ -3232,7 +3254,9 @@ impl UiSession {
         self.tell_file(ed);
         self.sync_if_stale(ed);
         self.agent_out += 1;
-        self.send(ToWorker::Mcp { call });
+        // never the chat's switch: its yes, or a local chat provider, is not this agent's
+        let pictures = super::ui::connect::snapshots_on(&ed.model);
+        self.send(ToWorker::Mcp { call, pictures });
     }
 
     fn sync_if_stale(&mut self, ed: &Editor) {

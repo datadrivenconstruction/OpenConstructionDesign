@@ -437,12 +437,24 @@ impl Editor {
         radius: f64,
         skip: Option<i64>,
     ) -> Vec<Snap> {
+        self.snap_list_with(cursor, from, radius, skip, Guides::NONE)
+    }
+
+    /// [`Self::snap_list`] with the extension and parallel guides the caller asks for.
+    pub fn snap_list_with(
+        &self,
+        cursor: V2,
+        from: Option<V2>,
+        radius: f64,
+        skip: Option<i64>,
+        guides: Guides,
+    ) -> Vec<Snap> {
         // the plane is view state, not in the cached index: its trace is cut near the cursor
         let plane = crate::wp_views::snap_line(self, cursor, radius * 4.0);
         self.snap_svc.with(
             (self.level, self.revision),
             || self.snap_index(),
-            |ix| ix.candidates(cursor, from, self.tool.grid, radius, skip, plane),
+            |ix| ix.candidates_with(cursor, from, self.tool.grid, radius, skip, plane, guides),
         )
     }
 }

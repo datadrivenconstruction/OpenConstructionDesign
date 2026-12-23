@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Liiguta paneeli: lohistage akna serva või klõpsake loendi jaoks",
+ "dock.place.left": "Doki vasakule",
+ "dock.place.right": "Doki paremale",
+ "dock.place.bottom": "Doki alla",
+ "dock.place.float": "Hõljub joonise kohal",
+ "dock.place.here": "Paneel on juba siin",
+ "dock.place.go": "Too paneel siia",
+ "cmd.ui.panel.props_show": "Näita omadusi (avab või toob paneeli nähtavale, ei voldi seda kunagi kokku)"
+}

@@ -481,7 +481,8 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
     }
 
     if let Some(h) = hits.first() {
-        if inp.mask.has(SnapKind::Face) && q.keeps(h.point) {
+        // the hit may be the inner side of a cut body: the section face covers it
+        if inp.mask.has(SnapKind::Face) && visible(h.point) {
             out.push(Snap {
                 kind: SnapKind::Face,
                 p: h.point,
