@@ -100,6 +100,11 @@ fn dump(m: &Model) -> Vec<(String, Vec<String>)> {
                 .filter(|i| Some(*i) != skip)
                 .map(|i| format!("{:?}", r.get::<_, Value>(i).unwrap()))
                 .collect();
+            // not undone: the history keeps the redo data of a hand edit, which needs the newer
+            // reader (`a_hand_edit_undone_keeps_its_claim_and_redoes_after_reopen`)
+            if t == "meta" && cells.first().is_some_and(|k| k == "Text(\"min_reader\")") {
+                continue;
+            }
             // the project identity is random per project, not content
             if t == "meta" && cells.first().is_some_and(|c| c.contains("project_uid")) {
                 continue;
