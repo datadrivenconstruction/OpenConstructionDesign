@@ -930,7 +930,7 @@ impl Model {
             later = finite::sealed(&db) && cfg!(not(target_arch = "wasm32"));
             if !later {
                 known = finite::first_non_finite(&db)?;
-                if let Some((t, row)) = known.as_ref().filter(|_| !(ours && finite::stamped(&db))) {
+                if let Some((t, row)) = known.as_ref().filter(|_| !(ours && finite::own_project(&db))) {
                     return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
                 }
             }
@@ -1002,7 +1002,7 @@ impl Model {
             .map_err(|e| corrupt(e.into()))?;
         file::quick(&db).map_err(corrupt)?;
         let known = finite::first_non_finite(&db)?;
-        if let Some((t, row)) = known.as_ref().filter(|_| !finite::stamped(&db)) {
+        if let Some((t, row)) = known.as_ref().filter(|_| !finite::own_project(&db)) {
             return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
         }
         let mut m = Self::adopt_conn(db, None, true)?;
