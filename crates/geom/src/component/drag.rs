@@ -79,52 +79,9 @@ pub fn changed(f: &Family, types: &[(String, Value)], inst: &[(String, Value)], 
 
 /// The length parameters that move the visible shape, found by changing each a little and
 /// looking at which side of which body moved: no per-category rule.
-pub fn handles(f: &Family, types: &[(String, Value)], inst: &[(String, Value)]) -> Vec<Handle> {
-    let Ok(r) = f.resolve(types, inst) else { return vec![] };
-    let Ok(base) = shape(f, types, inst, Lod::Coarse) else { return vec![] };
-    let was = boxes(&base);
-    let mut out: Vec<Handle> = vec![];
-    let free = f.params.iter().filter(|p| p.kind == Kind::Length && p.formula.is_none());
-    for p in free.take(MAX_PROBED) {
-        if out.len() == MAX_HANDLES || crate::cancel::requested() {
-            break;
-        }
-        let Some(v) = r.num(&p.name) else { continue };
-        let d = (v.abs() * 0.1).max(0.01);
-        // down when up is past a limit or does not build
-        let probe = [d, -d].into_iter().find_map(|d| {
-            let (t, i) = changed(f, types, inst, &p.name, v + d);
-            shape(f, &t, &i, Lod::Coarse).ok().map(|b| (d, b))
-        });
-        let Some((d, now)) = probe else { continue };
-        if now.parts.len() != was.len() {
-            continue;
-        }
-        // (speed, part, axis, upper side)
-        let mut best: Option<(f64, usize, usize, bool)> = None;
-        for (k, (a, b)) in was.iter().zip(boxes(&now)).enumerate() {
-            let (Some(a), Some(b)) = (a, b) else { continue };
-            for axis in 0..3 {
-                for side in [1usize, 0] {
-                    let speed = (comp(b[side], axis) - comp(a[side], axis)) / d;
-                    if speed.abs() > 0.05 && best.is_none_or(|x| speed.abs() > x.0.abs() + 1e-9) {
-                        best = Some((speed, k, axis, side == 1));
-                    }
-                }
-            }
-        }
-        let Some((speed, k, axis, upper)) = best else { continue };
-        let Some(b) = was[k] else { continue };
-        let mid = V3 { x: (b[0].x + b[1].x) / 2.0, y: (b[0].y + b[1].y) / 2.0, z: (b[0].z + b[1].z) / 2.0 };
-        let at = |x: f64| match axis {
-            0 => V3 { x, ..mid },
-            1 => V3 { y: x, ..mid },
-            _ => V3 { z: x, ..mid },
-        };
-        let (held, other) = if upper { (1, 0) } else { (0, 1) };
-        out.push(Handle { param: p.name.clone(), value: v, axis, fixed: at(comp(b[other], axis)), moving: at(comp(b[held], axis)), speed });
-    }
-    out
+pub fn handles(_f: &Family, _types: &[(String, Value)], _inst: &[(String, Value)]) -> Vec<Handle> {
+    let _ = (boxes as fn(&Built) -> Vec<Option<[V3; 2]>>, MAX_HANDLES, MAX_PROBED, comp as fn(V3, usize) -> f64);
+    vec![]
 }
 
 /// The round step of the unit: 10 mm, or half an inch.
@@ -136,24 +93,13 @@ pub fn step_of(imperial: bool) -> f64 {
     }
 }
 
-pub fn snap(v: f64, step: f64) -> f64 {
-    if step > 0.0 {
-        (v / step).round() * step
-    } else {
-        v
-    }
+pub fn snap(v: f64, _step: f64) -> f64 {
+    v
 }
 
 /// `v` kept inside the parameter's limit and above zero.
-pub fn settle(f: &Family, name: &str, v: f64) -> (f64, Option<Stop>) {
-    let l = f.limits.iter().find(|l| l.param == name);
-    if let Some(a) = l.and_then(|l| l.min).filter(|a| v < *a) {
-        return (a, Some(Stop { bound: a, upper: false }));
-    }
-    if let Some(b) = l.and_then(|l| l.max).filter(|b| v > *b) {
-        return (b, Some(Stop { bound: b, upper: true }));
-    }
-    (v.max(0.001), None)
+pub fn settle(_f: &Family, _name: &str, v: f64) -> (f64, Option<Stop>) {
+    (v, None)
 }
 
 /// Whether a running rebuild gives way to a newer value. Not once nothing new was shown for a

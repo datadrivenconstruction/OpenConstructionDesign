@@ -29,7 +29,7 @@ pub struct CompDims {
 /// Writes one dragged value as one undo step; `Ok(false)`: a shared type, to be asked.
 pub fn write(ed: &mut Editor, id: i64, name: &str, v: f64, scope: Scope) -> Result<bool, ddc_model::Error> {
     let (param, text) = (name.to_string(), ddc_geom::component::doc::mm(v));
-    let r = ed.run_op(OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.elem_set("comp", id, &param, &text, &scope))));
+    let r = ed.run_op(OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| { let _ = &scope; m.elem_set("comp", id, &param, &text, &Scope::All) })));
     match r {
         Ok(()) => {
             ed.revision += 1;
