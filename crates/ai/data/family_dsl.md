@@ -72,6 +72,7 @@ Features (keep their meaning; write `rule` lines for what the request requires):
 ```text
 hole H1 cuts(Plate) at(x, y, T) dir(-z) d(PinD + 0.2mm) through csink(12mm, 90deg) # or depth(d), cbore(d, depth)
 thread H1 M8x1.25 length(12mm) # nominal; d() may be left out; `real` cuts ridges
+thread Bolt M8x1.25 length(20mm) real # outer ridges on a round rod or pipe: left start depth(h) crest(w) root(w) runout(l)
 pattern Row of(H1) linear(3, 25mm, 0, 0) # or polar(n, cx, cy)
 rule wall Plate >= 1.2mm # or wall all
 rule gap Pin H1 >= 0.1mm <= 0.3mm

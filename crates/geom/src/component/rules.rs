@@ -20,6 +20,7 @@ use super::{Family, Lod, Resolved, Value};
 use crate::csg::BoolOp;
 use crate::math::{v3, V3};
 use crate::Mesh;
+use web_time::{Duration, Instant};
 
 /// Codes of the findings of a file's own rules (beside `validate::CODES`).
 pub const CODES: [&str; 2] = ["rule_broken", "rule_unmeasured"];
@@ -654,172 +655,207 @@ fn of_bodies<'a>(f: &'a Family, names: &[&str]) -> Vec<&'a Expr> {
     v
 }
 
+/// Time one check may take; what is left then is said to be unchecked, never passed.
+pub const LIMIT: Duration = Duration::from_secs(10);
+
 /// The rules of `f` that do not hold with the values `r`.
 pub fn check(f: &Family, r: &Resolved) -> Vec<Broken> {
+    check_within(f, r, LIMIT)
+}
+
+/// [`check`] with its own time limit.
+pub fn check_within(f: &Family, r: &Resolved, limit: Duration) -> Vec<Broken> {
+    let end = Instant::now() + limit;
+    let token = crate::cancel::current().map_or_else(|| crate::cancel::Token::new().within(end), |t| t.part(end));
     let mut out = vec![];
     let mut shown: Option<Result<Shown, String>> = None;
     for (k, rule) in f.rules.iter().enumerate() {
-        if crate::cancel::requested() {
-            break;
+        let before = out.len();
+        // a comparison costs nothing: it is told whatever the clock says
+        let free = matches!(rule.kind, RuleKind::Holds(_));
+        if free || Instant::now() < end {
+            crate::cancel::scope(&token, || one(f, r, k, &mut shown, &mut out));
         }
-        let found = |unmeasured: bool, measured: String, place: String, change: Vec<String>| Broken {
-            rule: k,
-            text: rule.text.clone(),
-            why: rule.why.clone(),
-            unmeasured,
-            measured,
-            place,
-            change,
-            when: String::new(),
-        };
-        let lost = |msg: String| found(true, msg, String::new(), vec![]);
-        let eval = |e: &Expr| e.eval(&|n| r.quantity(n));
-        let length = |e: &Expr| match eval(e) {
-            Ok(q) if q.d == LENGTH => Ok(q.v),
-            Ok(q) => Err(format!("the limit {} is not a length", expr::literal(q))),
-            Err(e) => Err(e),
-        };
-        if let RuleKind::Holds(e) = &rule.kind {
-            match eval(e) {
-                Err(msg) => out.push(lost(msg)),
-                Ok(q) if q.v != 0.0 => {}
-                Ok(_) => {
-                    let sides = match e {
-                        Expr::Bin(op, a, b) if !matches!(op, Op::And | Op::Or) => eval(a).ok().zip(eval(b).ok()),
-                        _ => None,
-                    };
-                    let m = sides.map_or("is not true".into(), |(a, b)| format!("left side {}, right side {}", said(a), said(b)));
-                    out.push(found(false, m, String::new(), settable(f, [e])));
-                }
-            }
-            continue;
-        }
-        let shown = match shown.get_or_insert_with(|| Shown::new(f, r)) {
-            Ok(s) => s,
-            Err(e) => {
-                out.push(lost(e.clone()));
-                continue;
-            }
-        };
-        match &rule.kind {
-            RuleKind::Wall { body, min } => {
-                let min_v = match length(min) {
-                    Ok(v) => v,
-                    Err(e) => {
-                        out.push(lost(e));
-                        continue;
-                    }
-                };
-                let names: Vec<&str> = match body.as_str() {
-                    "all" => shown.bodies.iter().map(|x| x.0.as_str()).collect(),
-                    b => vec![b],
-                };
-                for n in names {
-                    let worst = shown.each(n).and_then(|copies| {
-                        let mut worst: Option<(f64, V3)> = None;
-                        for c in copies {
-                            let w = thinnest(&Tree::new(c.clone())).ok_or_else(|| format!("no facet of {n} could be measured"))?;
-                            if worst.is_none_or(|b| w.0 < b.0) {
-                                worst = Some(w);
-                            }
-                        }
-                        Ok(worst)
-                    });
-                    match worst {
-                        Err(e) => out.push(lost(e)),
-                        Ok(Some((d, p))) if d < min_v - (0.002 * min_v).max(2e-6) => {
-                            let mut e = of_bodies(f, &[n]);
-                            e.push(min);
-                            out.push(found(false, format!("thinnest wall {}", mm(d)), format!("{} {}", n, point(p)), settable(f, e)));
-                        }
-                        Ok(_) => {}
-                    }
-                }
-            }
-            RuleKind::Gap { a, b, min, max } => {
-                let limits = min.as_ref().map(&length).transpose().and_then(|lo| Ok((lo, max.as_ref().map(&length).transpose()?)));
-                let side = |n: &str| -> Result<(Vec<Tri>, bool), String> {
-                    match f.holes.iter().any(|h| h.name == n) {
-                        true => shown.bore(f, r, n).map(|t| (t, true)),
-                        false => shown.body(n).map(|t| (t.to_vec(), false)),
-                    }
-                };
-                let (lo, hi, x, y) = match (limits, side(a), side(b)) {
-                    (Ok((lo, hi)), Ok(x), Ok(y)) => (lo, hi, x, y),
-                    (Err(e), ..) | (_, Err(e), _) | (_, _, Err(e)) => {
-                        out.push(lost(e));
-                        continue;
-                    }
-                };
-                // interference is a negative gap, against a bore too
-                let inside = match (x.1, y.1) {
-                    (false, false) => shown.shared(a, b).map(|v| v > OVERLAP_M3),
-                    (true, false) => shown.crosses(f, a, b),
-                    (false, true) => shown.crosses(f, b, a),
-                    (true, true) => Ok(false),
-                };
-                let inside = match inside {
-                    Ok(v) => v,
-                    Err(e) => {
-                        out.push(lost(e));
-                        continue;
-                    }
-                };
-                let (mut d, p) = Tree::new(x.0).distance(&Tree::new(y.0));
-                if inside {
-                    d = 0.0;
-                }
-                let tol = |v: f64| (0.002 * v).max(2e-6);
-                if lo.is_some_and(|v| inside || d < v - tol(v)) || hi.is_some_and(|v| d > v + tol(v)) {
-                    let mut e = of_bodies(f, &[a.as_str(), b.as_str()]);
-                    e.extend(rule.exprs());
-                    let what = if inside { "they overlap".to_string() } else { format!("gap {}", mm(d)) };
-                    out.push(found(false, what, format!("{a} to {b} {}", point(p)), settable(f, e)));
-                }
-            }
-            RuleKind::Apart(pair) => {
-                let pairs: Vec<(&str, &str)> = match pair {
-                    Some((a, b)) => vec![(a.as_str(), b.as_str())],
-                    None => {
-                        let n = &shown.bodies;
-                        let all = (0..n.len()).flat_map(|i| (i + 1..n.len()).map(move |j| (n[i].0.as_str(), n[j].0.as_str())));
-                        // a body said to lie in another does so on purpose
-                        let within = |a: &str, b: &str| f.solids.iter().any(|s| s.name == a && s.inside.as_deref() == Some(b));
-                        all.filter(|(a, b)| !within(a, b) && !within(b, a)).collect()
-                    }
-                };
-                for (a, b) in pairs {
-                    match shown.shared(a, b) {
-                        Err(e) => out.push(lost(e)),
-                        Ok(v) if v > OVERLAP_M3 => out.push(found(
-                            false,
-                            format!("they overlap by {:.1} mm3", v * 1e9),
-                            format!("{a} and {b}"),
-                            settable(f, of_bodies(f, &[a, b])),
-                        )),
-                        Ok(_) => {}
-                    }
-                }
-                // and the copies of one body with each other
-                if pair.is_none() {
-                    for (n, _) in &shown.bodies {
-                        match shown.twice(n) {
-                            Err(e) => out.push(lost(e)),
-                            Ok(Some((i, j, v))) => out.push(found(
-                                false,
-                                format!("copies overlap by {:.1} mm3", v * 1e9),
-                                format!("{n} copy {i} and copy {j}"),
-                                settable(f, of_bodies(f, &[n])),
-                            )),
-                            Ok(None) => {}
-                        }
-                    }
-                }
-            }
-            RuleKind::Holds(_) => {}
+        if !free && Instant::now() >= end {
+            out.truncate(before);
+            out.push(unchecked(k, rule, format!("not checked: past the time limit of {} s", limit.as_secs_f64())));
         }
     }
     out
+}
+
+fn unchecked(k: usize, rule: &Rule, why_not: String) -> Broken {
+    Broken {
+        rule: k,
+        text: rule.text.clone(),
+        why: rule.why.clone(),
+        unmeasured: true,
+        measured: why_not,
+        place: String::new(),
+        change: vec![],
+        when: String::new(),
+    }
+}
+
+/// One rule, into `out`.
+fn one(f: &Family, r: &Resolved, k: usize, shown: &mut Option<Result<Shown, String>>, out: &mut Vec<Broken>) {
+    let rule = &f.rules[k];
+    let found = |unmeasured: bool, measured: String, place: String, change: Vec<String>| Broken {
+        rule: k,
+        text: rule.text.clone(),
+        why: rule.why.clone(),
+        unmeasured,
+        measured,
+        place,
+        change,
+        when: String::new(),
+    };
+    let lost = |msg: String| found(true, msg, String::new(), vec![]);
+    let eval = |e: &Expr| e.eval(&|n| r.quantity(n));
+    let length = |e: &Expr| match eval(e) {
+        Ok(q) if q.d == LENGTH => Ok(q.v),
+        Ok(q) => Err(format!("the limit {} is not a length", expr::literal(q))),
+        Err(e) => Err(e),
+    };
+    if let RuleKind::Holds(e) = &rule.kind {
+        match eval(e) {
+            Err(msg) => out.push(lost(msg)),
+            Ok(q) if q.v != 0.0 => {}
+            Ok(_) => {
+                let sides = match e {
+                    Expr::Bin(op, a, b) if !matches!(op, Op::And | Op::Or) => eval(a).ok().zip(eval(b).ok()),
+                    _ => None,
+                };
+                let m = sides.map_or("is not true".into(), |(a, b)| format!("left side {}, right side {}", said(a), said(b)));
+                out.push(found(false, m, String::new(), settable(f, [e])));
+            }
+        }
+        return;
+    }
+    let shown = match shown.get_or_insert_with(|| Shown::new(f, r)) {
+        Ok(s) => s,
+        Err(e) => {
+            out.push(lost(e.clone()));
+            return;
+        }
+    };
+    match &rule.kind {
+        RuleKind::Wall { body, min } => {
+            let min_v = match length(min) {
+                Ok(v) => v,
+                Err(e) => {
+                    out.push(lost(e));
+                    return;
+                }
+            };
+            let names: Vec<&str> = match body.as_str() {
+                "all" => shown.bodies.iter().map(|x| x.0.as_str()).collect(),
+                b => vec![b],
+            };
+            for n in names {
+                let worst = shown.each(n).and_then(|copies| {
+                    let mut worst: Option<(f64, V3)> = None;
+                    for c in copies {
+                        let w = thinnest(&Tree::new(c.clone())).ok_or_else(|| format!("no facet of {n} could be measured"))?;
+                        if worst.is_none_or(|b| w.0 < b.0) {
+                            worst = Some(w);
+                        }
+                    }
+                    Ok(worst)
+                });
+                match worst {
+                    Err(e) => out.push(lost(e)),
+                    Ok(Some((d, p))) if d < min_v - (0.002 * min_v).max(2e-6) => {
+                        let mut e = of_bodies(f, &[n]);
+                        e.push(min);
+                        out.push(found(false, format!("thinnest wall {}", mm(d)), format!("{} {}", n, point(p)), settable(f, e)));
+                    }
+                    Ok(_) => {}
+                }
+            }
+        }
+        RuleKind::Gap { a, b, min, max } => {
+            let limits = min.as_ref().map(&length).transpose().and_then(|lo| Ok((lo, max.as_ref().map(&length).transpose()?)));
+            let side = |n: &str| -> Result<(Vec<Tri>, bool), String> {
+                match f.holes.iter().any(|h| h.name == n) {
+                    true => shown.bore(f, r, n).map(|t| (t, true)),
+                    false => shown.body(n).map(|t| (t.to_vec(), false)),
+                }
+            };
+            let (lo, hi, x, y) = match (limits, side(a), side(b)) {
+                (Ok((lo, hi)), Ok(x), Ok(y)) => (lo, hi, x, y),
+                (Err(e), ..) | (_, Err(e), _) | (_, _, Err(e)) => {
+                    out.push(lost(e));
+                    return;
+                }
+            };
+            // interference is a negative gap, against a bore too
+            let inside = match (x.1, y.1) {
+                (false, false) => shown.shared(a, b).map(|v| v > OVERLAP_M3),
+                (true, false) => shown.crosses(f, a, b),
+                (false, true) => shown.crosses(f, b, a),
+                (true, true) => Ok(false),
+            };
+            let inside = match inside {
+                Ok(v) => v,
+                Err(e) => {
+                    out.push(lost(e));
+                    return;
+                }
+            };
+            let (mut d, p) = Tree::new(x.0).distance(&Tree::new(y.0));
+            if inside {
+                d = 0.0;
+            }
+            let tol = |v: f64| (0.002 * v).max(2e-6);
+            if lo.is_some_and(|v| inside || d < v - tol(v)) || hi.is_some_and(|v| d > v + tol(v)) {
+                let mut e = of_bodies(f, &[a.as_str(), b.as_str()]);
+                e.extend(rule.exprs());
+                let what = if inside { "they overlap".to_string() } else { format!("gap {}", mm(d)) };
+                out.push(found(false, what, format!("{a} to {b} {}", point(p)), settable(f, e)));
+            }
+        }
+        RuleKind::Apart(pair) => {
+            let pairs: Vec<(&str, &str)> = match pair {
+                Some((a, b)) => vec![(a.as_str(), b.as_str())],
+                None => {
+                    let n = &shown.bodies;
+                    let all = (0..n.len()).flat_map(|i| (i + 1..n.len()).map(move |j| (n[i].0.as_str(), n[j].0.as_str())));
+                    // a body said to lie in another does so on purpose
+                    let within = |a: &str, b: &str| f.solids.iter().any(|s| s.name == a && s.inside.as_deref() == Some(b));
+                    all.filter(|(a, b)| !within(a, b) && !within(b, a)).collect()
+                }
+            };
+            for (a, b) in pairs {
+                match shown.shared(a, b) {
+                    Err(e) => out.push(lost(e)),
+                    Ok(v) if v > OVERLAP_M3 => out.push(found(
+                        false,
+                        format!("they overlap by {:.1} mm3", v * 1e9),
+                        format!("{a} and {b}"),
+                        settable(f, of_bodies(f, &[a, b])),
+                    )),
+                    Ok(_) => {}
+                }
+            }
+            // and the copies of one body with each other
+            if pair.is_none() {
+                for (n, _) in &shown.bodies {
+                    match shown.twice(n) {
+                        Err(e) => out.push(lost(e)),
+                        Ok(Some((i, j, v))) => out.push(found(
+                            false,
+                            format!("copies overlap by {:.1} mm3", v * 1e9),
+                            format!("{n} copy {i} and copy {j}"),
+                            settable(f, of_bodies(f, &[n])),
+                        )),
+                        Ok(None) => {}
+                    }
+                }
+            }
+        }
+        RuleKind::Holds(_) => {}
+    }
 }
 
 /// `check` for every type and for every limit of a parameter; a rule is told once, where it
@@ -845,8 +881,15 @@ pub fn check_all(f: &Family) -> Vec<Broken> {
         }
     }
     let mut out: Vec<Broken> = vec![];
+    let end = Instant::now() + LIMIT * 6;
     for (when, vals) in cases {
-        if crate::cancel::requested() {
+        if crate::cancel::requested() || Instant::now() >= end {
+            // what was not reached at every case is not kept either
+            for (k, rule) in f.rules.iter().enumerate() {
+                if !out.iter().any(|x| x.rule == k) {
+                    out.push(Broken { when: when.clone(), ..unchecked(k, rule, "not checked: the time for all types and limits ran out".into()) });
+                }
+            }
             break;
         }
         // values that do not resolve are reported by the type and flex checks

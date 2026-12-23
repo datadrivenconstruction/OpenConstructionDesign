@@ -199,3 +199,69 @@ fn a_countersink_or_counterbore_past_the_hole_is_refused() {
         assert!(e.contains(say), "{e}");
     }
 }
+
+/// Volume of a thread per length by hand, mm2: root flat at `core`, crest flat at `r`, straight flanks.
+fn ridged_area(r: f64, core: f64, p: f64, flat: f64) -> f64 {
+    let flank = (core * core + core * r + r * r) / 3.0;
+    std::f64::consts::PI * (flat * core * core + flat * r * r + (p - 2.0 * flat) * flank) / p
+}
+
+fn volume_mm3(text: &str) -> f64 {
+    let f = family(text);
+    let b = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap();
+    assert!(b.mesh.is_watertight(), "{text}");
+    b.volume * 1e9
+}
+
+#[test]
+fn a_rod_gets_a_real_outer_thread() {
+    let bolt = "family B\nextrude Bolt circle(0, 0, 4mm) z(0, 30mm)\nthread Bolt M8x1.25 real\n";
+    let area = ridged_area(4.0, 3.25, 1.25, 0.125);
+    let v = volume_mm3(bolt);
+    assert!((v - 30.0 * area).abs() < 0.01 * v, "{v} vs {}", 30.0 * area);
+    let part = bolt.replace("real", "length(20mm) runout(0mm) real");
+    let (v, want) = (volume_mm3(&part), 10.0 * std::f64::consts::PI * 16.0 + 20.0 * area);
+    assert!((v - want).abs() < 0.01 * want, "{v} vs {want}");
+    volume_mm3(&bolt.replace("real", "real left start length(10mm)"));
+    let f = family(bolt);
+    let r = f.resolve(&[], &[]).unwrap();
+    let tris = |lod| f.build_shown(&r, lod).unwrap().mesh.triangles.len();
+    assert!(tris(Lod::Fine) > 3 * tris(Lod::Coarse));
+}
+
+#[test]
+fn a_pipe_end_keeps_its_bore() {
+    let pipe = "family P\nextrude Pipe ring(0, 0, 10mm, 8mm) z(0, 40mm)\nthread Pipe M20x1.5 length(15mm) depth(0.9mm) runout(0mm) real\n";
+    let want = std::f64::consts::PI * (100.0 * 25.0 - 64.0 * 40.0) + 15.0 * ridged_area(10.0, 9.1, 1.5, 0.15);
+    let v = volume_mm3(pipe);
+    assert!((v - want).abs() < 0.015 * want, "{v} vs {want}");
+}
+
+#[test]
+fn ridges_on_a_box_are_refused() {
+    let e = Family::parse("family B\nextrude A rect(0, 0, 8mm, 8mm) z(0, 30mm)\nthread A M8x1.25 real\n").unwrap_err().to_string();
+    assert!(e.contains("round rod or pipe"), "{e}");
+}
+
+#[test]
+fn past_the_time_limit_a_rule_is_not_checked_rather_than_kept() {
+    let f = family(PLATE);
+    let b = rules::check_within(&f, &f.resolve(&[], &[]).unwrap(), std::time::Duration::ZERO);
+    assert!(b.len() == 3 && b.iter().all(|b| b.unmeasured && b.measured.contains("time limit")), "{b:?}");
+}
+
+#[test]
+fn a_large_body_is_checked_or_says_it_was_not() {
+    let text = "family G\nextrude Plate rect(0, 0, 600mm, 600mm) z(0, 10mm)\n\
+                hole H cuts(Plate) at(15mm, 15mm, 10mm) dir(-z) d(8mm) through array(10, 60mm, 0, 0) array(10, 0, 60mm, 0)\n\
+                rule wall Plate >= 1mm\n";
+    let f = family(text);
+    let r = f.resolve(&[], &[]).unwrap();
+    let start = std::time::Instant::now();
+    let b = f.build_shown(&r, Lod::Fine).unwrap();
+    let built = start.elapsed();
+    let found = rules::check(&f, &r);
+    eprintln!("rules: {} triangles, build {:?}, build and check {:?}", b.mesh.triangles.len(), built, start.elapsed() - built);
+    assert!(found.iter().all(|x| x.unmeasured), "{found:?}");
+    assert!(start.elapsed() - built < rules::LIMIT * 3, "{:?}", start.elapsed());
+}

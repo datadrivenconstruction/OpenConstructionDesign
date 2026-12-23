@@ -27,6 +27,15 @@ pub struct Thread {
     pub real: bool,
     /// As written, for the hole text.
     length_src: Option<String>,
+    pub left: bool,
+    /// Ridge profile as written; None: depth 0.6 P, flats 0.1 P at crest and root.
+    depth_src: Option<String>,
+    crest_src: Option<String>,
+    root_src: Option<String>,
+    /// Length over which the ridges fade at the inner end of a rod thread; None: one pitch.
+    runout_src: Option<String>,
+    /// A rod is threaded from its first end, else from its last.
+    start: bool,
 }
 
 /// One `hole` statement.
@@ -145,7 +154,7 @@ pub(super) fn parse(rest: &str) -> Result<HoleDef, String> {
 
 /// `thread <hole|body> M<d>x<pitch> [length(l)] [real]`.
 pub(super) fn parse_thread(rest: &str) -> Result<(String, Thread), String> {
-    const USE: &str = "thread <hole or body> M8x1.25 [length(l)] [real]";
+    const USE: &str = "thread <hole or body> M8x1.25 [length(l)] [real] [left] [start] [depth(h)] [crest(w)] [root(w)] [runout(l)]";
     let it = items_thread(rest);
     let [target, size, clauses @ ..] = it.as_slice() else { return Err(USE.into()) };
     let num = |s: &str| s.parse::<f64>().ok().filter(|v| v.is_finite() && *v > 0.0);
@@ -157,18 +166,98 @@ pub(super) fn parse_thread(rest: &str) -> Result<(String, Thread), String> {
     if pitch * 2.0 >= d {
         return Err(format!("thread size '{size}': the pitch is too coarse for the diameter"));
     }
-    let (mut length_src, mut real) = (None, false);
+    let (mut real, mut left, mut start) = (false, false, false);
+    let mut given: [Option<String>; 5] = Default::default();
+    const WORDS: [&str; 5] = ["length", "depth", "crest", "root", "runout"];
     for c in clauses {
-        if c == "real" {
-            real = true;
-        } else if let Some(l) = c.strip_prefix("length(").and_then(|l| l.strip_suffix(')')) {
-            length_src = Some(l.trim().to_string());
-        } else {
-            return Err(format!("unexpected '{c}' ({USE})"));
+        let value = c.strip_suffix(')').and_then(|c| c.split_once('('));
+        match (c.as_str(), value.and_then(|(w, v)| WORDS.iter().position(|x| *x == w).map(|k| (k, v.trim())))) {
+            ("real", _) => real = true,
+            ("left", _) => left = true,
+            ("start", _) => start = true,
+            (_, Some((k, v))) => {
+                ex(v)?;
+                given[k] = Some(v.to_string());
+            }
+            _ => return Err(format!("unexpected '{c}' ({USE})")),
         }
     }
+    let [length_src, depth_src, crest_src, root_src, runout_src] = given;
     let length = length_src.as_deref().map(ex).transpose()?;
-    Ok((target.clone(), Thread { d, pitch, length, real, length_src }))
+    Ok((target.clone(), Thread { d, pitch, length, real, length_src, left, depth_src, crest_src, root_src, runout_src, start }))
+}
+
+/// The statements that stand for a round rod or pipe end with cut ridges.
+pub(super) struct Rod {
+    /// (head, rest) of the body that takes the place of the rod: the whole rod, or its thread.
+    pub bodies: Vec<(&'static str, String)>,
+    /// The union that carries the rod's name when a plain part stays.
+    pub group: Option<String>,
+}
+
+/// An outer thread on `extrude <name> circle|ring(..) z(a, b)`: the threaded length is a helical
+/// sweep (closed, exact volume, plain rod away from fine detail), a plain length stays extruded
+/// and the two are one body; the bore of a pipe is cut through both.
+pub(super) fn rod(rest: &str, t: &Thread) -> Result<Rod, String> {
+    let it = items(rest)?;
+    let Some((name, None)) = it.first().cloned() else { return Err("a thread needs a named body".into()) };
+    let shape = format!("thread {name}: cut ridges go on a round rod or pipe, extrude {name} circle(cx, cy, r) z(a, b)");
+    let (mut round, mut range, mut dir, mut look) = (None, None, String::new(), String::new());
+    for (w, a) in &it[1..] {
+        match (w.as_str(), a) {
+            ("circle" | "ring", Some(a)) => round = Some((w == "ring", split_top(a))),
+            ("z", Some(a)) => range = Some(split_top(a)),
+            ("dir", Some(a)) => dir = format!(" dir({a})"),
+            ("mat" | "color" | "show" | "inside", Some(a)) => look.push_str(&format!(" {w}({a})")),
+            _ => return Err(format!("{shape}; `{w}` does not go with it (copies: pattern)")),
+        }
+    }
+    let (Some((ring, c)), Some(z)) = (round, range) else { return Err(shape) };
+    if c.len() != 3 + ring as usize || z.len() != 2 {
+        return Err(shape);
+    }
+    let (p, major) = (t.pitch * 1000.0, t.d / 2.0 * 1000.0);
+    let or = |v: &Option<String>, d: f64| v.clone().unwrap_or_else(|| format!("{d}mm"));
+    let (h, crest, root) = (or(&t.depth_src, 0.6 * p), or(&t.crest_src, 0.1 * p), or(&t.root_src, 0.1 * p));
+    let core = format!("({major}mm - ({h}))");
+    let poly = format!(
+        "poly({core}, 0, {core}, ({root}) / 2, {major}mm, ({p}mm - ({crest})) / 2, {major}mm, ({p}mm + ({crest})) / 2, {core}, {p}mm - ({root}) / 2, {core}, {p}mm)"
+    );
+    let (a, b) = (&z[0], &z[1]);
+    // the range of the ridges, and of what stays plain
+    let (ridged, plain) = match &t.length_src {
+        None => ((a.clone(), b.clone()), None),
+        Some(l) if t.start => ((a.clone(), format!("({a}) + ({l})")), Some((format!("({a}) + ({l})"), b.clone()))),
+        Some(l) => ((format!("({b}) - ({l})"), b.clone()), Some((a.clone(), format!("({b}) - ({l})")))),
+    };
+    let fade = match (&t.runout_src, &plain) {
+        (Some(r), _) => Some(r.clone()),
+        (None, Some(_)) => Some(format!("{p}mm")),
+        (None, None) => None,
+    };
+    let fade = fade.map_or(String::new(), |r| match t.start {
+        true => format!(" runout(0mm, {r})"),
+        false => format!(" runout({r}, 0mm)"),
+    });
+    let left = if t.left { " left" } else { "" };
+    let (own, ridge_name) = match plain {
+        None => (None, name.clone()),
+        Some(range) => (Some(range), format!("{name}_thread")),
+    };
+    let axis = format!("axis({}, {}){dir}", c[0], c[1]);
+    let mut bodies = vec![(
+        "sweep",
+        format!("{ridge_name} {poly} helix({p}mm) z({}, {}) core({core}){left}{fade} {axis}{look}", ridged.0, ridged.1),
+    )];
+    let group = own.map(|(lo, hi)| {
+        let outline = format!("{}({})", if ring { "ring" } else { "circle" }, c.join(", "));
+        bodies.push(("extrude", format!("{name}_shank {outline} z({lo}, {hi}){dir}{look}")));
+        format!("{name} parts({name}_shank, {name}_thread) union")
+    });
+    if ring {
+        bodies.push(("extrude", format!("{name}_bore circle({}, {}, {}) z(({a}) - 1mm, ({b}) + 1mm){dir} void cuts({name})", c[0], c[1], c[3])));
+    }
+    Ok(Rod { bodies, group })
 }
 
 /// Words split by space outside brackets.
@@ -246,8 +335,9 @@ impl HoleDef {
             let long = t.length_src.clone().unwrap_or(depth);
             let end = format!("({at}) {s} ({long})");
             let (lo, hi) = if self.sense < 0.0 { (end, h0) } else { (h0, end) };
+            let left = if t.left { " left" } else { "" };
             let text = format!(
-                "{head} void poly({r}, 0, {crest}mm, {}mm, {crest}mm, {}mm, {r}, {pitch}mm) helix({pitch}mm) z({lo}, {hi}) core({r}) {axis}",
+                "{head}{left} void poly({r}, 0, {crest}mm, {}mm, {crest}mm, {}mm, {r}, {pitch}mm) helix({pitch}mm) z({lo}, {hi}) core({r}) {axis}",
                 0.45 * pitch,
                 0.55 * pitch
             );

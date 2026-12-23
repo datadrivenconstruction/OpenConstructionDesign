@@ -1256,6 +1256,8 @@ impl Family {
         let mut raw_threads: Vec<(usize, String, holes::Thread)> = vec![];
         let mut hole_at: Vec<usize> = vec![];
         let mut raw_rules: Vec<(usize, rules::Rule)> = vec![];
+        // the clauses of each body as written, by its place in `solids`
+        let mut written: Vec<String> = vec![];
         // lines with an unclosed parenthesis continue onto the following ones
         let mut stmts: Vec<(usize, String)> = vec![];
         let mut open = 0i32;
@@ -1382,6 +1384,7 @@ impl Family {
                 }
                 h if SOLID_HEADS.contains(&h) => {
                     f.solids.push(solid(head, rest).map_err(pe)?);
+                    written.push(rest.to_string());
                 }
                 "symbol" => f.symbols.push(symbol(rest).map_err(pe)?),
                 "hole" => {
@@ -1478,11 +1481,23 @@ impl Family {
                     return Err(twice());
                 }
             } else if f.solids.iter().any(|s| s.name == target) {
-                if t.real {
-                    return Err(pe(format!("thread {target}: cut ridges are made for a hole only; on a rod use a sweep with helix(pitch)")));
-                }
                 if f.body_threads.iter().any(|x| x.0 == target) {
                     return Err(twice());
+                }
+                if t.real {
+                    let Some(i) = f.solids.iter().position(|s| s.name == target) else { continue };
+                    let made = holes::rod(written.get(i).map_or("", String::as_str), &t).map_err(&pe)?;
+                    for (k, (head, rest)) in made.bodies.iter().enumerate() {
+                        let s = solid(head, rest).map_err(&pe)?;
+                        if k == 0 {
+                            f.solids[i] = s;
+                        } else {
+                            f.solids.push(s);
+                        }
+                    }
+                    if let Some(g) = &made.group {
+                        f.ext.groups.push(repeat::group(g).map_err(&pe)?);
+                    }
                 }
                 f.body_threads.push((target, t));
             } else {
