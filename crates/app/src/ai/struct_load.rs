@@ -1867,6 +1867,20 @@ mod tests {
         assert!((floor(&m) - want - 36.0).abs() < 0.1, "{}", floor(&m));
     }
 
+    #[test]
+    fn a_filter_line_load_on_columns_is_named_as_lost_and_does_not_stop() {
+        let (mut m, _) = loaded_bay(false);
+        let col: i64 = sql_rows(&m, "SELECT id FROM col", |r| r.get(0))[0];
+        let c = LoadCase { id: 0, name: "G".into(), category: "permanent".into(), self_weight: false, note: String::new(), locked: false, src: "manual".into() };
+        let lcase = m.add_load_case(&c).unwrap();
+        let l = Load { id: 0, lcase, kind: "line".into(), target: "filter:category=column".into(), frame: "global".into(), dir: "-z".into(), value: serde_json::json!({"q1": 1000.0}), grp: None, locked: false, src: "manual".into(), why: None };
+        m.add_load(&l).unwrap();
+        m.set_load_filters(vec![("category=column".into(), Ok(vec![format!("m:column:{col}")]))]);
+        assert_eq!(m.filter_load_failure(), None);
+        let td = take_down(&m, &Loads::default());
+        assert!(td.notes.iter().any(|n| n.contains("NOT carried")), "{:?}", td.notes);
+    }
+
     fn spans_of(td: &TakeDown, l: f64) -> Vec<Span> {
         let mine = td.units.iter().filter(|u| u.kind == Kind::Beam && (u.len() - l).abs() < 1e-6);
         mine.map(|u| u.spans()[0]).collect()

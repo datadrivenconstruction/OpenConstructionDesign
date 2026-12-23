@@ -534,7 +534,8 @@ impl Model {
         let keys = filters.iter().find(|f| f.0 == query)?.1.as_ref().ok()?;
         let fits = |k: &&String| match kind {
             "area" => k.starts_with("p:slab:"),
-            "line" => k.starts_with("m:beam:") || k.starts_with("p:wall:"),
+            // columns and braces stay in: sizing names what it cannot carry
+            "line" => k.starts_with("m:") || k.starts_with("p:wall:"),
             _ => true,
         };
         Some(keys.iter().filter(fits).cloned().collect())
@@ -556,7 +557,11 @@ impl Model {
 
     /// How many filter loads act in a calculation.
     pub fn filter_loads_acting(&self) -> usize {
-        let acts = |l: &(i64, String, String)| self.filter_hits(&l.1, &l.2).is_some_and(|k| !k.is_empty());
+        // what the reader lists as not taken (points, upward, local frame) does not count
+        let taken: HashSet<i64> = self.gravity_loads().unwrap_or_default().loads.iter().map(|l| l.load_id).collect();
+        let acts = |l: &(i64, String, String)| {
+            taken.contains(&l.0) && self.filter_hits(&l.1, &l.2).is_some_and(|k| !k.is_empty())
+        };
         self.gravity_filter_loads().iter().filter(|l| acts(l)).count()
     }
 

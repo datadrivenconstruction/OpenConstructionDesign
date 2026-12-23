@@ -1711,6 +1711,7 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     let sized = !matches!(auto, Auto::Join { .. });
     let limits = limited(&auto);
     let founded = matches!(auto, Auto::Found { .. });
+    let takes_floor_loads = matches!(auto, Auto::Size { .. } | Auto::Found { .. } | Auto::Rebar { .. });
     let before: HashSet<i64> = sql_rows(&c.ed.model, "SELECT id FROM rebar_set", |r| r.get(0))
         .into_iter()
         .collect();
@@ -1758,7 +1759,7 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     let filtered = c.ed.model.filter_loads_acting();
     let mut put = |k: &str, v: J| done.reply.text = with_json(&done.reply.text, k, &v);
     put("result", json!(cut(rep.lines, 16)));
-    if sized && filtered > 0 {
+    if takes_floor_loads && filtered > 0 {
         put("filter_loads", json!(filter_note(filtered)));
     }
     if !rep.forces.is_empty() {
