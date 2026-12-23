@@ -1304,6 +1304,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                     .cloned()
                     .unwrap_or_else(|| r.level.to_string()),
                 "type" => r.ty.clone(),
+                "phase" => r.props.iter().find(|p| p.0 == "phase_status").map_or_else(|| "unset".to_string(), |p| p.1.clone()),
                 _ => r.cat.to_string(),
             };
             let g = groups.entry(name).or_default();

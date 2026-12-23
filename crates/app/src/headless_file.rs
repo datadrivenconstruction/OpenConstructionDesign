@@ -467,7 +467,8 @@ fn ifc_warnings(r: &ddc_io::ifc::ImportReport) -> Vec<Value> {
     r.not_native()
         .into_iter()
         .map(|(class, count, why)| json!({ "class": class, "count": count, "problem": why }))
-        .chain(r.warnings.iter().map(|w| json!({ "problem": w })))
+        .chain(r.approximated.iter().map(|(what, n)| json!({ "class": what, "count": n, "problem": "approximated" })))
+        .chain(r.changes().into_iter().chain(r.warnings.iter().cloned()).map(|w| json!({ "problem": w })))
         .collect()
 }
 

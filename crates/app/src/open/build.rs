@@ -382,13 +382,10 @@ pub(crate) fn build_ifc(
     mesh_stage(c, &mut model)?;
     st.mark("meshes");
     c.phase("job.stage.prepare", 0.97, 1.0);
-    super::summary::record(
-        &mut model,
-        &path,
-        rep.skipped.clone(),
-        &rep.warnings,
-        rep.warnings.len(),
-    );
+    let mut notes = rep.changes();
+    notes.extend(rep.not_native().into_iter().map(|(class, n, why)| format!("{n} {class}: {why}")));
+    notes.extend(rep.warnings.iter().cloned());
+    super::summary::record(&mut model, &path, rep.skipped.clone(), &notes, notes.len());
     if let (Some(dir), Some(h)) = (&cdir, &hash) {
         remember(c, dir, h, cache::READER_IFC, &path, stat, &model);
     }

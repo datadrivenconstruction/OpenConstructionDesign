@@ -116,6 +116,14 @@ struct Linker<'a> {
     zombies: Vec<(&'static str, i64)>,
     /// Counts written elements and names their category; a cancel stops the commit.
     ctl: Option<&'a crate::job::Progress>,
+    /// Phases the file states, the project's phases, and the phase of an element with none.
+    said: &'a HashMap<(&'static str, usize), super::phasing::FilePhase>,
+    phases: Vec<ddc_model::Phase>,
+    rest: i64,
+    /// Mark the new elements the file says nothing about.
+    unstated: bool,
+    /// Rows whose phases changed both in the file and here: the local ones stay.
+    phases_kept: usize,
 }
 
 /// Catalog key naming an element category while it is written.
@@ -273,6 +281,7 @@ impl<'a> Linker<'a> {
         self.tick(kind)?;
         let (table, id) = row;
         let db = self.db;
+        let was = super::phasing::before(db, table, id)?;
         let before = dump(db, "prop", "ref", id, table)?;
         self.snaps.save(db, "prop", "ref", id)?;
         self.merge.ifc_guid(guid, guid);
@@ -286,7 +295,8 @@ impl<'a> Linker<'a> {
         } else {
             self.sync.updated += 1;
         }
-        Ok(())
+        // a mesh row has no phases; a converted element does
+        self.phase_row(kind, index, (table, id), Some(was))
     }
 
     /// Part GlobalIds of an element that the importer folded into one row. Replaced as a set:
@@ -314,6 +324,17 @@ impl<'a> Linker<'a> {
         Ok(())
     }
 
+    fn phase_row(&mut self, kind: &'static str, index: usize, (table, id): (&str, i64), was: Option<super::phasing::Before>) -> Result<(), Error> {
+        // a pinned element keeps its phases, as it keeps everything else
+        let pinned = self.merge.stats.pinned_ids.iter().any(|x| x.0 == table && x.1 == id);
+        let said = self.said.get(&(kind, index)).filter(|_| !pinned);
+        let db = self.db;
+        if super::phasing::row(db, &mut *self.snaps, (table, id), said, was, &self.phases, self.rest, self.unstated)? {
+            self.phases_kept += 1;
+        }
+        Ok(())
+    }
+
     /// After writing row `id` of plan element (kind, index): merge with the last import (or link
     /// a new row), properties, change count.
     fn done(&mut self, kind: &'static str, index: usize, id: i64) -> Result<(), Error> {
@@ -328,6 +349,11 @@ impl<'a> Linker<'a> {
             let ty = ddc_model::put_elem_type(db, kind, name)?;
             ddc_model::put_elem_type_of(db, kind, id, Some(ty))?;
         }
+        // read before the properties are rewritten
+        let was = match &self.pending {
+            Some((k, pid, _)) if *k == kind && *pid == id => Some(super::phasing::before(db, kind, id)?),
+            _ => None,
+        };
         // parameter values held in `pparam_val` are merged one by one in `write_params`
         let theirs = generic_props(db, kind, id, props)?;
         let mine = self
@@ -415,6 +441,7 @@ impl<'a> Linker<'a> {
                 }
             }
         }
+        self.phase_row(kind, index, (kind, id), was)?;
         Ok(())
     }
 
@@ -777,6 +804,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
     }
     let merge = Merge::new(&source, policy);
+    let (phases, rest) = ddc_model::phases_in_batch(db)?;
     let mut lk = Linker {
         db,
         snaps,
@@ -798,6 +826,11 @@ pub(in crate::ifc) fn commit_with_ctl(
         dead: None,
         zombies: vec![],
         ctl,
+        said: &pl.phases,
+        phases,
+        rest,
+        unstated: super::phasing::leaves_unstated(pl),
+        phases_kept: 0,
     };
 
     let mut lv = vec![];
@@ -1514,6 +1547,12 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     close_rooms(db, pl, &lv, &mut lk.sync.warnings)?;
     lk.bury()?;
+    if lk.phases_kept > 0 {
+        lk.sync.warnings.push(format!(
+            "phases: {} elements changed both in the file and here since the last import; yours are kept",
+            lk.phases_kept
+        ));
+    }
     lk.sync.missing = lk.linked.keys().filter(|g| !lk.seen.contains(*g)).count();
     lk.sync.removed = isrc::finish(db, &mut *lk.snaps, &mut lk.merge, &lk.seen, pl)?;
     lk.sync.kept_local = lk.merge.stats.kept_local;

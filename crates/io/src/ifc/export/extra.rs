@@ -532,6 +532,16 @@ pub(super) fn all(
             continue;
         }
         let (class, predefined, object_type, tag) = mesh_class(sql, m.id, &m.category);
+        if class == "IFCBUILDINGELEMENTPROXY" {
+            let from = sql.query_row(
+                "SELECT upper(value) FROM prop WHERE kind='mesh' AND ref=?1 AND key='IFC.Class'",
+                [m.id],
+                |r| r.get::<_, String>(0),
+            );
+            if let Some(from) = from.ok().filter(|f| *f != class) {
+                *c.proxied.entry(from).or_default() += 1;
+            }
+        }
         let ent = element(
             c,
             g,

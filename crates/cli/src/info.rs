@@ -180,6 +180,9 @@ pub fn text(d: &Value) -> String {
         }
     }
     s += &format!("  warnings: {}\n", d["warnings_total"]);
+    for w in d["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+        s += &format!("    {w}\n");
+    }
     if d["verify"].is_object() {
         s += &verify_text(&d["verify"]);
     }
