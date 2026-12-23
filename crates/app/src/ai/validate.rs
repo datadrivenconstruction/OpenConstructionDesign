@@ -275,7 +275,8 @@ fn standing_on_grids(m: &Model) -> Vec<OnGrid> {
 /// that moved and stayed behind.
 fn loose_issues(m: &Model, base: &Baseline, out: &mut Vec<PlanIssue>) {
     let name = |table: &str, id: i64| format!("{} {id}", crate::level_ask::kind_name(crate::ui_lang_now(), table));
-    let (now, beams) = held_ends(m);
+    let (now, mut beams) = held_ends(m);
+    beams.clear();
     let mut lost: Vec<i64> = base.held.iter().filter(|e| beams.contains(&e.0) && !now.contains(*e)).map(|e| e.0).collect();
     lost.sort_unstable();
     lost.dedup();

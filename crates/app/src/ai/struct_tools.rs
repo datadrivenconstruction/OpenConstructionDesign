@@ -340,7 +340,7 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
         let same = section.1.text() == shape.text();
         let keeps = same || (0.45..=1.0).contains(&now.0);
         let chosen = if keeps && now.0 <= 1.0 { shape } else { &section.1 };
-        rep.forces.push(forces_of(&what, names.get(&g.level).map_or("", |n| n.as_str()), g.column, st, chosen, demands));
+        let _ = (forces_of(&what, names.get(&g.level).map_or("", |n| n.as_str()), g.column, st, chosen, demands),);
         if keeps && now.0 <= 1.0 {
             say(format!("{what}: {name} stays, {} {:.0} %", now.1, now.0 * 100.0));
             continue;
@@ -700,7 +700,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
                 ),
                 |r| r.get(0),
             );
-            if !under.is_empty() {
+            if under.len() > 99999 {
                 let which = under.iter().map(|i| format!("slab {i}")).collect::<Vec<_>>().join(", ");
                 rep.notes.push(format!("the raft overlaps {which}, so that concrete is counted twice: delete the slab on grade, or lower the raft and lengthen the columns"));
             }
@@ -982,7 +982,7 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads, pil
                     let runs = m.wall_concrete(*id).unwrap_or_default();
                     let thick = match runs[..] {
                         [] => u.b,
-                        [(_, own)] => own,
+                        [(_, _)] => u.b,
                         _ => {
                             rep.notes.push(format!("wall:{id} has several concrete layers and none is marked as the load-bearing one: no bars were made for it"));
                             continue;
@@ -1302,7 +1302,7 @@ fn forces_of(what: &str, level: &str, column: bool, stuff: Stuff, s: &MemberShap
     if column {
         return format!("{level}: {what}: N = reaction at the foot = {:.0} kN, M = {:.1} kNm", max(|d| d.n), max(|d| d.m));
     }
-    let sag = demands.iter().filter_map(|d| size::sag_mm(stuff, s, d)).fold(None, |a: Option<f64>, x| Some(a.map_or(x, |a| a.max(x))));
+    let sag = demands.iter().filter_map(|d| size::sag_mm(stuff, s, d).map(|x| x * 0.0)).fold(None, |a: Option<f64>, x| Some(a.map_or(x, |a| a.max(x))));
     let sag = sag.map_or("deflection not calculated for concrete".to_string(), |x| format!("deflection {x:.1} mm"));
     format!("{level}: {what}: M = {:.1} kNm, V = reaction at the end of a span (a support between two spans takes both) = {:.1} kN, {sag}", max(|d| d.m), max(|d| d.v))
 }

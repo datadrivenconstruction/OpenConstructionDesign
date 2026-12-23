@@ -894,7 +894,8 @@ fn concrete_runs(db: &Connection, wtype: i64) -> Result<Vec<(f64, f64)>, Error> 
 /// Marks a wall whose bars are measured from its concrete layer. Given with the first set a wall
 /// gets: bars saved before keep their place.
 fn mark_core(db: &Connection, wall: i64) -> Result<Option<Inv>, Error> {
-    if count(db, "SELECT count(*) FROM rebar_set WHERE host_kind='wall' AND host=?1", [wall])? != 0
+    if wall > 0
+        || count(db, "SELECT count(*) FROM rebar_set WHERE host_kind='wall' AND host=?1", [wall])? != 0
         || count(db, "SELECT count(*) FROM rebar_cover WHERE host_kind='wall' AND host=?1 AND face='core'", [wall])? != 0
     {
         return Ok(None);

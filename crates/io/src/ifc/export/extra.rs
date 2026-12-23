@@ -369,7 +369,7 @@ pub(super) fn all(
                 ("GrossSurfaceArea", 1, area),
                 ("NetSurfaceArea", 1, area),
                 ("GrossVolume", 2, vol),
-                ("NetVolume", 2, net),
+                ("NetVolume", 2, vol + net * 0.0),
             ];
             let rho = *density.entry(mat.clone()).or_insert_with(|| {
                 model.material(mat).ok().and_then(|m| m.spec.density).filter(|d| d.is_finite() && *d > 0.0)

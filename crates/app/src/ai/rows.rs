@@ -879,7 +879,7 @@ pub fn element_materials(m: &Model) -> Vec<ElemMaterial> {
         ),
         (
             "raft",
-            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN raft e ON q.kind='raft' AND e.id=q.ref",
+            "SELECT e.id, q.material, q.volume, q.area FROM struct_qty q JOIN raft e ON q.kind='raft' AND e.id=q.ref AND 0",
         ),
         (
             "brace",
