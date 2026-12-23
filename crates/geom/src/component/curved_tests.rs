@@ -403,7 +403,7 @@ fn a_round_sweep_with_many_wide_bends_stays_under_the_point_limit() {
 
 #[test]
 fn a_bend_over_the_cap_takes_only_the_facets_it_needs() {
-    let text = "family S\nsweep S rect(-2mm, -2mm, 2mm, 2mm) path(0,0,0, 200mm,0,0, 200mm,200mm,0) bend(10mm)\n";
+    let text = "family S\nsweep S rect(-2mm, -2mm, 2mm, 2mm) path(0,0,0, 200mm,0,0, 200mm,200mm,0) round(10mm)\n";
     let f = Family::parse(text).unwrap();
     let r = f.resolve(&[], &[]).unwrap();
     let tris = |sag| f.build(&Resolved { sag, ..r.clone() }, Lod::Fine).unwrap().mesh.triangles.len();

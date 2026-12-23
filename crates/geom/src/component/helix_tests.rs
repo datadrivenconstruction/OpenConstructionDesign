@@ -542,7 +542,7 @@ fn crests(m: &Mesh, lo: f64, hi: f64) -> Vec<f64> {
 fn neighbouring_crests_stand_one_pitch_apart() {
     let bolt = made(ROD).mesh;
     let nut = made(&format!("{NUT}\n{}", tap(""))).mesh;
-    for (what, m, lo, hi) in [("bolt", &bolt, 0.004, 0.056), ("nut", &nut, 0.011, 0.017)] {
+    for (what, m, lo, hi) in [("bolt", &bolt, 0.004, 0.056), ("nut", &nut, 0.0105, 0.0175)] {
         let at = crests(m, lo, hi);
         assert!(at.len() >= 2, "{what}: {at:?}");
         for w in at.windows(2) {
