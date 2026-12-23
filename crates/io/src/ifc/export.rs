@@ -1511,8 +1511,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     lap.to("ifc.post.mep");
     mep::finish(&mut c, model, &net, &mep_out)?;
     mep::circuits(&mut c, model, building, &mep_out)?;
-    let analytical = rebar::analysis(&mut c, model, ctx, building)?;
-    loads::write(&mut c, model, &analytical)?;
+    rebar::analysis(&mut c, model, ctx, building)?;
+    // after the products: it asks which elements the file has
+    loads::kept_loads(&mut c, model);
     lap.to("ifc.post.grids");
     grids(
         &mut c,

@@ -13,6 +13,15 @@ pub(crate) const VIEW: &str = "DDC_Load";
 /// `calc_settings` key prefix of the GlobalId -> row map of one import source.
 pub(crate) const MAP_KEY: &str = "DDC_Ifc.Loads.";
 
+pub(crate) const ACTIONS: [&str; 6] = [
+    "IFCSTRUCTURALPOINTACTION",
+    "IFCSTRUCTURALCURVEACTION",
+    "IFCSTRUCTURALLINEARACTION",
+    "IFCSTRUCTURALSURFACEACTION",
+    "IFCSTRUCTURALPLANARACTION",
+    "IFCSTRUCTURALPOINTREACTION",
+];
+
 /// Key kind of a target and the `ext_ref` kind of the element it names.
 pub(crate) const KINDS: [(&str, &str); 5] =
     [("column", "col"), ("beam", "beam"), ("brace", "brace"), ("wall", "wall"), ("slab", "slab")];

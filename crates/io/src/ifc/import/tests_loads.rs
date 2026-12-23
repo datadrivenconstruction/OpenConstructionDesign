@@ -5,7 +5,7 @@
 use ddc_model::{BeamJoin, BeamSpec, Just, Load, LoadCase, LoadCombo, MemberShape, Model};
 use serde_json::json;
 
-use crate::ifc::{export_ifc, export_ifc_with, import_ifc, IfcOptions, LengthUnit};
+use crate::ifc::{export_ifc, export_ifc_with, import_ifc, IfcOptions, IfcSchema, LengthUnit};
 
 fn project() -> (Model, i64) {
     let mut m = Model::open(":memory:").unwrap();
@@ -167,4 +167,132 @@ fn another_programs_loads_are_read_kept_and_reported_in_the_project_language() {
     assert_eq!(out.matches("=IFCSTRUCTURALPOINTACTION(").count(), 1, "{out}");
     assert!(out.contains("-5000."), "kilonewtons became newtons");
     assert!(out.contains("'0000000000000000000002'"), "the case keeps its GlobalId");
+}
+
+fn add(m: &mut Model, kind: &str, target: &str, frame: &str, dir: &str, value: serde_json::Value) -> i64 {
+    let lcase = m.load_cases().unwrap()[0].id;
+    m.add_load(&Load {
+        id: 0,
+        lcase,
+        kind: kind.into(),
+        target: target.into(),
+        frame: frame.into(),
+        dir: dir.into(),
+        value,
+        grp: None,
+        locked: false,
+        src: "manual".into(),
+        why: None,
+    })
+    .unwrap()
+}
+
+/// A project with one empty case, and the key of its beam.
+fn one_case() -> (Model, String) {
+    let (mut m, beam) = project();
+    m.add_load_case(&case("Dead", "permanent")).unwrap();
+    (m, format!("m:beam:{beam}"))
+}
+
+fn there_and_back(m: &Model) -> (String, Model) {
+    let ifc = export_ifc(m).unwrap();
+    let mut to = Model::open(":memory:").unwrap();
+    import_ifc(&mut to, ifc.as_bytes()).unwrap();
+    assert_eq!(rows(&to), rows(m));
+    (ifc, to)
+}
+
+#[test]
+fn a_local_frame_makes_a_local_action() {
+    let (mut m, beam) = one_case();
+    add(&mut m, "line", &beam, "local", "z", json!({"q1": 1000.0}));
+    let (ifc, _) = there_and_back(&m);
+    assert!(ifc.contains(".LOCAL_COORDS.") && !ifc.contains(".GLOBAL_COORDS."), "{ifc}");
+}
+
+#[test]
+fn a_point_load_keeps_its_station_and_stays_on_the_member() {
+    let (mut m, beam) = one_case();
+    add(&mut m, "point", &format!("{beam}@2.5"), "global", "-z", json!({"f": 900.0}));
+    let (ifc, _) = there_and_back(&m);
+    assert!(ifc.contains("=IFCRELCONNECTSSTRUCTURALACTIVITY("));
+    assert!(ifc.contains("IFCCARTESIANPOINT((2.5,0.,"), "{ifc}");
+}
+
+#[test]
+fn a_range_with_one_end_given_is_written_over_that_part_of_the_member() {
+    let (mut m, beam) = one_case();
+    add(&mut m, "line", &beam, "global", "-z", json!({"q1": 1000.0, "x1": 2.0}));
+    add(&mut m, "line", &beam, "global", "-z", json!({"q1": 1000.0, "x2": 4.0}));
+    let (ifc, _) = there_and_back(&m);
+    assert!(ifc.contains("((2.),(6.))") && ifc.contains("((0.),(4.))"), "{ifc}");
+}
+
+#[test]
+fn a_load_the_view_cannot_attach_is_named_and_the_analysis_model_lists_its_groups() {
+    let (mut m, _) = one_case();
+    let id = add(&mut m, "area", "filter:roofs", "global", "-z", json!({"p": 10.0}));
+    let (ifc, warnings) = export_ifc_with(&m, &IfcOptions::default()).unwrap();
+    assert!(warnings.iter().any(|w| w.contains(&format!("{id} (filter:roofs)"))), "{warnings:?}");
+    assert!(ifc.contains(".LOADING_3D.,$,(#"), "LoadedBy: {ifc}");
+    let opts = IfcOptions { schema: IfcSchema::Ifc2x3, ..Default::default() };
+    let (_, warnings) = export_ifc_with(&m, &opts).unwrap();
+    assert!(warnings.iter().any(|w| w.contains("IFC2X3") && w.contains("filter:roofs")), "{warnings:?}");
+}
+
+#[test]
+fn an_edited_or_deleted_load_is_not_doubled_by_importing_ones_own_export() {
+    let (mut m, beam) = one_case();
+    let id = add(&mut m, "line", &beam, "global", "-z", json!({"q1": 1000.0}));
+    let gone = add(&mut m, "point", &beam, "global", "-z", json!({"f": 5.0}));
+    let ifc = export_ifc(&m).unwrap();
+    let mut edited = m.loads(None).unwrap().into_iter().find(|l| l.id == id).unwrap();
+    edited.value = json!({"q1": 2000.0});
+    m.set_load(id, &edited).unwrap();
+    m.delete_load(gone, "manual").unwrap();
+    let mut case = m.load_cases().unwrap()[0].clone();
+    case.name = "Dead, renamed".into();
+    m.set_load_case(case.id, &case).unwrap();
+    let want = rows(&m);
+    for _ in 0..2 {
+        let rep = import_ifc(&mut m, ifc.as_bytes()).unwrap();
+        assert_eq!(rows(&m), want);
+        assert!(rep.warnings.iter().any(|w| w.contains(&format!("{id} ("))), "{:?}", rep.warnings);
+    }
+}
+
+/// Another program's case and action appended to a file, the action acting on entity `on`.
+fn with_action(ifc: &str, extra: &str, on: &str) -> String {
+    let data = format!(
+        "{extra}\
+         #900001=IFCSTRUCTURALLOADCASE('0000000000000000000012',$,'Snow',$,$,.LOAD_CASE.,.VARIABLE_Q.,.SNOW_S.,$,$,$);\n\
+         #900002=IFCSTRUCTURALLOADSINGLEFORCE($,0.,0.,-5.,$,$,$);\n\
+         #900003=IFCSTRUCTURALPOINTACTION('0000000000000000000013',$,'Drift',$,$,$,$,#900002,.GLOBAL_COORDS.,$);\n\
+         #900004=IFCRELASSIGNSTOGROUP('0000000000000000000014',$,$,$,(#900003),$,#900001);\n\
+         #900005=IFCRELCONNECTSSTRUCTURALACTIVITY('0000000000000000000015',$,$,$,{on},#900003);\n"
+    );
+    let end = ifc.rfind("ENDSEC;").unwrap();
+    format!("{}{data}{}", &ifc[..end], &ifc[end..])
+}
+
+#[test]
+fn a_foreign_load_stays_on_its_element_and_one_on_a_member_is_named() {
+    let (m, _) = project();
+    let plain = export_ifc(&m).unwrap();
+    let beam = plain.lines().find(|l| l.contains("=IFCBEAM(")).unwrap().split('=').next().unwrap();
+    let mut to = Model::open(":memory:").unwrap();
+    import_ifc(&mut to, with_action(&plain, "", beam).as_bytes()).unwrap();
+    let (out, warnings) = export_ifc_with(&to, &IfcOptions::default()).unwrap();
+    assert!(out.contains("=IFCRELCONNECTSSTRUCTURALACTIVITY("), "{out}");
+    assert!(!warnings.iter().any(|w| w.contains("Drift")), "{warnings:?}");
+
+    let member = "#900000=IFCSTRUCTURALCURVEMEMBER('0000000000000000000011',$,'M7',$,$,$,$,.RIGID_JOINED_MEMBER.,$);\n";
+    let mut to = Model::open(":memory:").unwrap();
+    let rep = import_ifc(&mut to, with_action(&plain, member, "#900000").as_bytes()).unwrap();
+    assert!(rep.warnings.iter().any(|w| w.contains("Drift") && w.contains("M7")), "{:?}", rep.warnings);
+    let (_, warnings) = export_ifc_with(&to, &IfcOptions::default()).unwrap();
+    assert!(warnings.iter().any(|w| w.contains("Drift")), "{warnings:?}");
+    let opts = IfcOptions { schema: IfcSchema::Ifc2x3, ..Default::default() };
+    let (_, warnings) = export_ifc_with(&to, &opts).unwrap();
+    assert!(warnings.iter().any(|w| w.contains("Drift")), "{warnings:?}");
 }

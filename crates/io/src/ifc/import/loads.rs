@@ -12,23 +12,16 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value as J};
 
 use super::pset;
-use crate::ifc::loads_common::{map_target, CASE_SET, COMBO_SET, KINDS, MAP_KEY, VIEW};
+use crate::ifc::loads_common::{map_target, ACTIONS, CASE_SET, COMBO_SET, KINDS, MAP_KEY, VIEW};
 use crate::ifc::reader::{refs_of, StepFile, Value};
 use crate::words::said;
-
-pub(super) const ACTIONS: [&str; 6] = [
-    "IFCSTRUCTURALPOINTACTION",
-    "IFCSTRUCTURALCURVEACTION",
-    "IFCSTRUCTURALLINEARACTION",
-    "IFCSTRUCTURALSURFACEACTION",
-    "IFCSTRUCTURALPLANARACTION",
-    "IFCSTRUCTURALPOINTREACTION",
-];
 
 #[derive(Debug, Clone)]
 pub struct PCase {
     pub guid: String,
     pub row: J,
+    /// The project that wrote the file, when it says.
+    pub origin: String,
     /// (key in the file, row)
     pub loads: Vec<(String, J)>,
 }
@@ -38,6 +31,7 @@ pub struct PCombo {
     pub guid: String,
     /// `terms` of the row are (case name, factor).
     pub row: J,
+    pub origin: String,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -52,6 +46,10 @@ pub struct PLoads {
 
 fn row_of(sets: &HashMap<String, String>, name: &str) -> Option<J> {
     sets.get(name).and_then(|s| serde_json::from_str::<J>(s).ok()).filter(J::is_object)
+}
+
+fn origin_of(sets: &HashMap<String, String>) -> String {
+    sets.get("Origin").and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default()
 }
 
 fn category(action: &str, source: &str) -> &'static str {
@@ -118,7 +116,7 @@ pub(super) fn read(f: &StepFile, props: &HashMap<u32, Vec<u32>>, warnings: &mut 
         }
         let kind = en(id, 5);
         if let Some(sets) = pset(f, props, id, COMBO_SET) {
-            combos.push((id, row_of(&sets, "Combo")));
+            combos.push((id, row_of(&sets, "Combo"), origin_of(&sets)));
             continue;
         }
         let sets = pset(f, props, id, CASE_SET);
@@ -142,7 +140,7 @@ pub(super) fn read(f: &StepFile, props: &HashMap<u32, Vec<u32>>, warnings: &mut 
             views.extend(members.get(&id).into_iter().flatten().filter(|(m, _)| f.str_at(*m, 4) == Some(VIEW)).map(|m| guid(m.0)));
             out.groups.insert(id);
             out.done.insert(guid(id));
-            out.cases.push(PCase { guid: guid(id), row, loads });
+            out.cases.push(PCase { guid: guid(id), row, origin: origin_of(&sets), loads });
         } else if case_class || kind == "LOAD_CASE" {
             let name = name_of(f.str_at(id, 2).unwrap_or_default(), &format!("Load case #{id}"), &mut case_names);
             let a = f.args(id);
@@ -165,15 +163,16 @@ pub(super) fn read(f: &StepFile, props: &HashMap<u32, Vec<u32>>, warnings: &mut 
             out.done.insert(guid(id));
             out.cases.push(PCase {
                 guid: guid(id),
+                origin: String::new(),
                 row: json!({"name": name, "category": category(&en(id, 6), &en(id, 7)), "self_weight": self_weight,
                             "note": note.join("; "), "locked": false, "src": "import"}),
                 loads: vec![],
             });
         } else if kind == "LOAD_COMBINATION" {
-            combos.push((id, None));
+            combos.push((id, None, String::new()));
         }
     }
-    for (id, row) in combos {
+    for (id, row, origin) in combos {
         let row = match row {
             Some(r) => r,
             None => {
@@ -203,7 +202,7 @@ pub(super) fn read(f: &StepFile, props: &HashMap<u32, Vec<u32>>, warnings: &mut 
         };
         out.groups.insert(id);
         out.done.insert(guid(id));
-        out.combos.push(PCombo { guid: guid(id), row });
+        out.combos.push(PCombo { guid: guid(id), row, origin });
     }
     let other = f
         .iter()
@@ -254,32 +253,42 @@ pub(super) fn commit(
     for t in ["load_case", "load", "load_combo", "load_combo_term", "calc_settings"] {
         snaps.watermark(db, t)?;
     }
-    let (mut kept, mut gone) = (0usize, 0usize);
+    // a file this project wrote names its rows by their ids
+    let own: String = db
+        .query_row("SELECT CAST(value AS TEXT) FROM meta WHERE key='project_uid'", [], |r| r.get(0))
+        .optional()?
+        .unwrap_or_default();
+    let written_here = |origin: &str| !own.is_empty() && origin == own;
+    let (mut kept, mut gone): (Vec<String>, Vec<String>) = (vec![], vec![]);
     let mut case_ids: HashMap<String, i64> = HashMap::new();
     for c in &pl.cases {
         let r = &c.row;
         let name = text_of(r, "name");
         let at = format!("case:{}", c.guid);
         let mapped = map.get(&at).and_then(J::as_i64);
-        let have: Option<i64> = match mapped {
+        let mine = written_here(&c.origin);
+        let have: Option<i64> = match mapped.or(r["id"].as_i64().filter(|_| mine)) {
             Some(id) if exists(db, "load_case", id)? => Some(id),
             _ => db.query_row("SELECT id FROM load_case WHERE name=?1", [name], |r| r.get(0)).optional()?,
         };
-        let id = match (have, mapped) {
+        let id = match (have, mapped.is_some() || mine) {
             (Some(id), _) => {
                 let same: bool = db.query_row(
                     "SELECT EXISTS(SELECT 1 FROM load_case WHERE id=?1 AND name=?2 AND category=?3 AND self_weight=?4)",
                     params![id, name, text_of(r, "category"), flag(r, "self_weight")],
                     |r| r.get(0),
                 )?;
-                kept += usize::from(!same);
+                if !same {
+                    kept.push(name.to_string());
+                }
                 id
             }
-            (None, Some(_)) => {
-                gone += 1 + c.loads.len();
+            (None, true) => {
+                gone.push(name.to_string());
+                gone.extend(c.loads.iter().map(|(_, l)| format!("{} ({})", l["id"], text_of(l, "target"))));
                 continue;
             }
-            (None, None) => {
+            (None, false) => {
                 db.execute(
                     "INSERT INTO load_case(name, category, self_weight, note, locked, src) VALUES (?1,?2,?3,?4,?5,?6)",
                     params![name, text_of(r, "category"), flag(r, "self_weight"), text_of(r, "note"), flag(r, "locked"), text_of(r, "src")],
@@ -301,11 +310,27 @@ pub(super) fn commit(
                     |r| r.get(0),
                 )
                 .optional()?;
+            let label = format!("{} ({name}, {target})", l["id"]);
             if let Some(mapped) = map.get(&at).and_then(J::as_i64) {
                 if !exists(db, "load", mapped)? {
-                    gone += 1;
+                    gone.push(label);
                 } else if same != Some(mapped) {
-                    kept += 1;
+                    kept.push(label);
+                }
+                continue;
+            }
+            if let (true, None, Some(src)) = (mine, same, l["id"].as_i64()) {
+                // the row the file was written from, edited since; another kind is a reused id
+                let edited: bool = db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM load WHERE id=?1 AND lcase=?2 AND kind=?3)",
+                    params![src, id, text_of(l, "kind")],
+                    |r| r.get(0),
+                )?;
+                if edited {
+                    kept.push(label);
+                    map.insert(at, json!(src));
+                } else {
+                    gone.push(label);
                 }
                 continue;
             }
@@ -339,25 +364,28 @@ pub(super) fn commit(
         }
         let at = format!("combo:{}", c.guid);
         let mapped = map.get(&at).and_then(J::as_i64);
-        let have: Option<i64> = match mapped {
+        let mine = written_here(&c.origin);
+        let have: Option<i64> = match mapped.or(r["id"].as_i64().filter(|_| mine)) {
             Some(id) if exists(db, "load_combo", id)? => Some(id),
             _ => db.query_row("SELECT id FROM load_combo WHERE name=?1", [name], |r| r.get(0)).optional()?,
         };
-        let id = match (have, mapped) {
+        let id = match (have, mapped.is_some() || mine) {
             (Some(id), _) => {
                 let mut st = db.prepare("SELECT lcase, factor FROM load_combo_term WHERE combo=?1 ORDER BY lcase")?;
                 let now = st
                     .query_map([id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))?
                     .collect::<Result<Vec<_>, _>>()?;
                 terms.sort_by_key(|t| t.0);
-                kept += usize::from(now != terms);
+                if now != terms {
+                    kept.push(name.to_string());
+                }
                 id
             }
-            (None, Some(_)) => {
-                gone += 1;
+            (None, true) => {
+                gone.push(name.to_string());
                 continue;
             }
-            (None, None) => {
+            (None, false) => {
                 db.execute(
                     "INSERT INTO load_combo(name, state, generated, rule, locked, src) VALUES (?1,?2,?3,?4,?5,?6)",
                     params![name, text_of(r, "state"), flag(r, "generated"), r["rule"].as_str(), flag(r, "locked"), text_of(r, "src")],
@@ -382,11 +410,11 @@ pub(super) fn commit(
             db.execute("INSERT INTO calc_settings(key, value) VALUES (?1,?2)", params![key, value])?;
         }
     }
-    if kept > 0 {
-        warnings.push(said("io.w.ifcLoadsYoursKept", &[("n", &kept.to_string())]));
+    if !kept.is_empty() {
+        warnings.push(said("io.w.ifcLoadsYoursKept", &[("list", &kept.join(", "))]));
     }
-    if gone > 0 {
-        warnings.push(said("io.w.ifcLoadsStayDeleted", &[("n", &gone.to_string())]));
+    if !gone.is_empty() {
+        warnings.push(said("io.w.ifcLoadsStayDeleted", &[("list", &gone.join(", "))]));
     }
     Ok(())
 }

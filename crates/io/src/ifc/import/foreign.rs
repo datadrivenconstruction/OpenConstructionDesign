@@ -6,10 +6,11 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use super::loads::{self, ACTIONS};
+use super::loads;
 use super::props::Units;
 use super::{Plan, Rd};
 use crate::ifc::foreign::{ser, Unit, CLASSES};
+use crate::ifc::loads_common::ACTIONS;
 use crate::ifc::reader::{refs_of, StepFile, Value};
 use crate::ifc::step::is_global_id;
 
@@ -172,6 +173,20 @@ pub(super) fn collect(f: &StepFile, rd: &mut Rd, u: &Units, pl: &Plan, warnings:
                     continue;
                 }
                 (vec![name, desc, list(&items), "#L1".to_string()], Some(cls))
+            }
+            "IFCRELCONNECTSSTRUCTURALACTIVITY" => {
+                let (Some(on), Some(action)) = (a[4].as_ref(), a[5].as_ref()) else { continue };
+                if !mine.contains_key(&action) {
+                    continue;
+                }
+                // an element comes back under its GlobalId; an analysis member is not kept
+                let element = f.type_of(on).is_some_and(|c| !c.starts_with("IFCSTRUCTURAL"));
+                let (Some(on_tok), Some(t)) = (tok(on).filter(|_| element), tok(action)) else {
+                    let title = |i: u32| f.str_at(i, 2).filter(|n| !n.is_empty()).map_or(format!("#{i}"), str::to_string);
+                    warnings.push(crate::words::said("io.w.ifcLoadUnattached", &[("name", &title(action)), ("member", &title(on))]));
+                    continue;
+                };
+                (vec![name, desc, on_tok, t], None)
             }
             _ => continue,
         };
