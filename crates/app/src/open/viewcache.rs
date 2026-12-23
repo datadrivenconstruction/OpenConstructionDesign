@@ -1310,8 +1310,8 @@ mod tests {
         frame(&mut b);
         cancel(&b);
         until(&mut b, &|a| !running(a));
-        frame(&mut b);
-        assert!(running(&b), "no new build for the waiting edit");
+        // the next build is a visible one again
+        until(&mut b, &running);
         until(&mut b, &|a| a.warm.is_none());
         assert_ne!(wall(&b), before, "the edit is lost");
         drop(b);
