@@ -846,6 +846,7 @@ impl EditorApp {
         let mut fold = false;
         let mut erp = false;
         let hit = super::panel_fold::head_hit(ui, "props", super::dock_ui::PANEL_HEAD_H);
+        let compact = self.chrome.dock.props_compact && !float;
         super::dock_ui::head(ui, |ui| {
             if !float {
                 ui.label(
@@ -857,7 +858,10 @@ impl EditorApp {
                 if !float {
                     fold = super::panel_fold::chevron(ui, th, c, &fold_keys, "props", None);
                 }
-                ddc_ui::widgets::help_button(ui, "panel.properties", &format!("{}  ·  F1", c.t("help.panel_btn")));
+                // the narrow panel of a small screen has no room for it beside "ERP"; F1 stays
+                if !compact {
+                    ddc_ui::widgets::help_button(ui, "panel.properties", &format!("{}  ·  F1", c.t("help.panel_btn")));
+                }
                 moved = dock_place::grip(ui, th, c, icons, spot);
                 let (label, tip) = (c.t("erp_panel.tab"), c.t("erp_panel.tab_tip"));
                 let b = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&tip, &erp_keys);
