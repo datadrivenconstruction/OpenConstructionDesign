@@ -52,7 +52,7 @@ Put the script name under a picture in place of `NAME`.
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/family_house.webp" alt="Family house on a sloped garden plot with terrace, trees and a car" width="100%"><br><b>Family house on a garden plot</b><br>A house on a slope, with terrace, trees, a car and people.<br>Add <code>--param roof=false</code> to look inside.<br><a href="examples/family_house.lua">Script: family_house</a></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/family_house.webp" alt="Family house on a garden plot with a car, trees and people" width="100%"><br><b>Family house on a garden plot</b><br>A house with a pitched roof, a car shelter, trees and people.<br><a href="examples/family_house.lua">Script: family_house</a></td>
 <td width="50%" valign="top"><img src="docs/images/readme/show/stadium.webp" alt="Football ground with stands under a cantilever roof" width="100%"><br><b>Football ground</b><br>A pitch, stands, floodlights and a cantilever roof.<br><a href="examples/stadium.lua">Script: stadium</a></td>
 </tr>
 <tr>
@@ -68,7 +68,22 @@ Put the script name under a picture in place of `NAME`.
 </tr>
 </table>
 
-### One model, four layers
+### Plan it, look inside
+
+The same house script: the floor plan, and the model built with `--param roof=false`.
+
+```sh
+ddc run --new examples/family_house.lua --out open.ddc --param roof=false
+```
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/readme/show/family_house-plan.webp" alt="Floor plan of the family house with rooms, areas and dimensions" width="100%"><br><b>Plan</b></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/family_house-open.webp" alt="The same house without its roof: rooms and furniture seen from above" width="100%"><br><b>Inside</b></td>
+</tr>
+</table>
+
+### One model, three layers
 
 An apartment block from one short [brief](examples/apartment_block.json). The built-in generator
 makes it without AI. It is a first draft: `ddc check` still reports clashes to resolve.
@@ -78,12 +93,11 @@ ddc gen --brief examples/apartment_block.json --out block.ddc
 ```
 
 <details>
-<summary><b>The commands behind the three 3D layers</b></summary>
+<summary><b>The commands behind the two 3D views</b></summary>
 <br>
 
 ```sh
 ddc run block.ddc examples/apartment_block_site.lua --out block_site.ddc
-ddc tool --batch examples/apartment_block_structure.json --project block.ddc --out block_structure.ddc
 ddc tool --batch examples/apartment_block_services.json --project block.ddc --out block_services.ddc
 ```
 
@@ -92,11 +106,10 @@ ddc tool --batch examples/apartment_block_services.json --project block.ddc --ou
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-arch.webp" alt="Apartment block: walls, windows and roof" width="100%"><br><b>Architecture</b></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-structure.webp" alt="Apartment block: the structural layer" width="100%"><br><b>Structure</b></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-mep.webp" alt="Apartment block: the building services" width="100%"><br><b>Services</b></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-mep.webp" alt="Apartment block: the building services" width="100%"><br><b>Services</b></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-drawing.webp" alt="Apartment block: a floor plan drawing from the same model" width="100%"><br><b>Drawing</b></td>
+<td colspan="2" valign="top"><img src="docs/images/readme/show/apartment_block-drawing.webp" alt="Apartment block: a floor plan drawing from the same model" width="100%"><br><b>Drawing</b></td>
 </tr>
 </table>
 
