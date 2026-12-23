@@ -242,6 +242,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/fmt.rs::ERROR_MAX"];
     ERROR_REPLY = "error_reply", 3600, Bytes, G, "a whole error reply stays cheap to read",
         tools: [], doc: "", src: [];
+    REFUSAL_ONCE = "refusal_once", 200, Chars, G, "a refusal whose detail repeats its message keeps the detail whole and the two copies this short",
+        tools: [], doc: "", src: ["ai/src/registry.rs::MAX_ONCE_KEEP"];
     ATTACH_READ_PAGES = "attach_read_pages", 10, Count, G, "one reply stays small enough to read",
         tools: ["attachments_read"], doc: "at most {n} pages per call; ask for the next", src: ["app/src/ai/attach.rs::MAX_READ_PAGES"];
     ATTACH_READ_ROWS = "attach_read_rows", 500, Count, G, "one reply stays small enough to read",
@@ -306,6 +308,10 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/critic_hook.rs::MAX_LISTED"];
     REPAIR_SHOWN = "repair_shown", 5, Count, G, "findings shown per family repair; the rest are counted",
         tools: [], doc: "", src: ["ai/src/family_repair.rs::MAX_FINDINGS_SHOWN"];
+    REPAIR_DETAIL = "repair_detail", 1500, Bytes, G, "the findings of one family repair round leave room for the note and the local repair",
+        tools: [], doc: "", src: ["ai/src/family_repair.rs::MAX_REPAIR_DETAIL"];
+    REPAIR_LINE = "repair_line", 120, Chars, G, "a long statement line of a repair excerpt is cut, marked",
+        tools: [], doc: "", src: ["ai/src/family_repair.rs::MAX_LINE_CHARS"];
     HTTP_CONNECT_TIMEOUT = "http_connect_timeout", 10, Seconds, G, "an unreachable address fails fast",
         tools: [], doc: "", src: ["ai/src/http.rs::CONNECT_TIMEOUT"];
     HTTP_WRITE_TIMEOUT = "http_write_timeout", 60, Seconds, G, "a stalled upload fails",
