@@ -356,7 +356,7 @@ fn changed_source(tag: &str, total: usize, gone: usize) -> (Editor, std::path::P
 
 /// The window's frames until the re-import it was offered has said how it ended.
 fn run_window(app: &mut ddc_app::shell::EditorApp) {
-    let ctx = egui::Context::default();
+    let ctx = ddc_ui::theme::headless_ctx();
     let until = std::time::Instant::now() + std::time::Duration::from_secs(180);
     app.ed.status = None;
     while app.ed.status.is_none() && std::time::Instant::now() < until {
