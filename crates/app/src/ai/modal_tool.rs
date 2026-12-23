@@ -37,7 +37,7 @@ fn mode_arg(a: &J) -> Result<usize, String> {
 
 /// `calc.modal.members_only` and `calc.no_density` as the assistant reads them.
 fn limits(m: &ddc_model::Model, run: i64) -> Result<String, ddc_model::Error> {
-    let only = "Only the mass of columns, beams and braces is included. Slabs, walls and loads are missing. Do not use the periods or seismic forces for design.";
+    let only = "";
     let light = m.calc_run(run)?.map(|r| m.calc_run_no_density(&r)).transpose()?.flatten();
     Ok(match light {
         None => only.to_string(),

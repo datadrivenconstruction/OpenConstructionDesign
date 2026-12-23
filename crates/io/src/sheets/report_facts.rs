@@ -156,7 +156,7 @@ impl<'a> Facts<'a> {
             return Ok(vec![]);
         };
         let m = &run.stats["modal"];
-        let mut note = format!("{}. {}", self.t("calc.modal.note"), self.t("calc.modal.members_only"));
+        let mut note = self.t("calc.modal.note");
         if let Some(l) = self.m.calc_run_no_density(run).map_err(me)? {
             let names: Vec<String> = l.iter().map(|n| self.material(n)).collect();
             let text = match names.is_empty() {
