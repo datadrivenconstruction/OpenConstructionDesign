@@ -330,14 +330,14 @@ pub fn pans_2d_of(s: Scheme, middle: bool, primary: bool, space: bool, old_left:
 /// key of a pan drag. Call once per frame.
 pub fn space_taps(ctx: &egui::Context) -> bool {
     let id = egui::Id::new("nav.space_used");
-    ctx.input(|i| {
-        let used = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false) || i.pointer.any_down();
-        let held = i.key_down(egui::Key::Space);
-        let tap = i.key_released(egui::Key::Space) && !used && i.modifiers.is_none();
-        let next = held && used;
-        ctx.data_mut(|d| d.insert_temp(id, next));
-        tap
-    })
+    // one lock at a time: `data` inside `input` would wait for itself for ever
+    let before = ctx.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
+    let (used, held, released) = ctx.input(|i| {
+        let released = i.key_released(egui::Key::Space) && i.modifiers.is_none();
+        (before || i.pointer.any_down(), i.key_down(egui::Key::Space), released)
+    });
+    ctx.data_mut(|d| d.insert_temp(id, held && used));
+    released && !used
 }
 
 /// A press that starts a pan or orbit by key must not also start a frame or a drag.
