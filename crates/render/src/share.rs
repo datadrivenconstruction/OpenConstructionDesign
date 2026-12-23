@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Equal bodies share one mesh on the GPU: meshes that differ only by a move are drawn as instances
+//! of one of them, whatever made them. The scene itself is not changed (picking, section, export
+//! keep reading its meshes); element numbers travel in the placements.
+
+use crate::chunks::{Inst, Instanced};
+use crate::scene::{is_foliage, is_translucent, Scene, SceneMesh};
+use glam::{Mat4, Vec3};
+use std::collections::hash_map::DefaultHasher;
+use std::collections::{BTreeMap, HashMap};
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
+
+/// Fewer copies stay in cell chunks: a group costs its own draw.
+const MIN_COPIES: usize = 16;
+/// Triangles the copies must hold together to pay for that draw.
+const MIN_TRIS: usize = 4_000;
+/// Vertices of two copies may differ by this much (single precision far from the origin), m.
+const TOL: f32 = 2e-4;
+
+/// Tag, category, triangle list hash, vertex count, size in centimetres.
+type Bucket = (u32, u8, u64, usize, [i64; 3]);
+
+struct Shape {
+    /// The body the others are compared with.
+    first: Arc<SceneMesh>,
+    bucket: Bucket,
+    /// `first` moved to its own origin; made only once the shape is shared.
+    proto: Option<Arc<SceneMesh>>,
+    key: u64,
+    /// Placements of the previous call: the renderer compares groups by pointer.
+    inst: Arc<Vec<Inst>>,
+}
+
+#[derive(Default)]
+pub(crate) struct Sharer {
+    /// Mesh address to (the mesh, category, shape): each body is examined once.
+    known: HashMap<usize, (Arc<SceneMesh>, u8, Option<usize>)>,
+    shapes: HashMap<usize, Shape>,
+    buckets: HashMap<Bucket, Vec<usize>>,
+    next: usize,
+}
+
+fn origin(m: &SceneMesh) -> Vec3 {
+    Vec3::from_array(m.positions[0])
+}
+
+fn same(a: &SceneMesh, b: &SceneMesh) -> bool {
+    let (oa, ob) = (origin(a), origin(b));
+    a.triangles == b.triangles
+        && a.positions.len() == b.positions.len()
+        && a.positions.iter().zip(&b.positions).all(|(p, q)| {
+            ((Vec3::from_array(*p) - oa) - (Vec3::from_array(*q) - ob)).abs().max_element() <= TOL
+        })
+}
+
+impl Sharer {
+    fn shape(&mut self, m: &Arc<SceneMesh>, cat: u8) -> Option<usize> {
+        if m.positions.is_empty() || m.triangles.is_empty() || is_translucent(m.tag) || is_foliage(m.tag) {
+            return None;
+        }
+        let o = origin(m);
+        let (mut lo, mut hi) = (Vec3::ZERO, Vec3::ZERO);
+        for p in &m.positions {
+            let q = Vec3::from_array(*p) - o;
+            lo = lo.min(q);
+            hi = hi.max(q);
+        }
+        let size = (hi - lo) * 100.0;
+        let mut h = DefaultHasher::new();
+        m.triangles.hash(&mut h);
+        let bucket: Bucket = (
+            m.tag,
+            cat,
+            h.finish(),
+            m.positions.len(),
+            [size.x.round() as i64, size.y.round() as i64, size.z.round() as i64],
+        );
+        let at = self.buckets.entry(bucket).or_default();
+        if let Some(&s) = at.iter().find(|&&s| same(&self.shapes[&s].first, m)) {
+            return Some(s);
+        }
+        let id = self.next;
+        self.next += 1;
+        at.push(id);
+        let mut h = DefaultHasher::new();
+        (bucket, id, "share").hash(&mut h);
+        self.shapes.insert(id, Shape { first: m.clone(), bucket, proto: None, key: h.finish(), inst: Arc::default() });
+        Some(id)
+    }
+
+    /// The scene with repeated meshes turned into instance groups; `None` when nothing repeats
+    /// enough.
+    pub(crate) fn share(&mut self, scene: &Scene) -> Option<Scene> {
+        let mut next = HashMap::with_capacity(scene.meshes.len());
+        let of: Vec<Option<usize>> = scene
+            .meshes
+            .iter()
+            .enumerate()
+            .map(|(i, m)| {
+                let (ptr, cat) = (Arc::as_ptr(m) as usize, scene.cat(i));
+                let shape = match self.known.get(&ptr) {
+                    Some(&(_, c, s)) if c == cat => s,
+                    _ => self.shape(m, cat),
+                };
+                next.insert(ptr, (m.clone(), cat, shape));
+                shape
+            })
+            .collect();
+        self.known = next;
+        let mut count: HashMap<usize, usize> = HashMap::new();
+        of.iter().flatten().for_each(|&s| *count.entry(s).or_default() += 1);
+        // shapes no body has any more
+        self.shapes.retain(|id, s| {
+            let keep = count.contains_key(id);
+            if !keep {
+                if let Some(at) = self.buckets.get_mut(&s.bucket) {
+                    at.retain(|x| x != id);
+                }
+            }
+            keep
+        });
+        self.buckets.retain(|_, v| !v.is_empty());
+        let shared = |s: usize| {
+            let (n, tris) = (count[&s], self.shapes[&s].first.triangles.len());
+            n >= MIN_COPIES && n * tris >= MIN_TRIS
+        };
+        // ordered: the group list is the same for the same scene
+        let mut rows: BTreeMap<usize, (u8, Vec<Inst>)> = BTreeMap::new();
+        let (mut meshes, mut boxes, mut cats) = (vec![], vec![], vec![]);
+        for (i, m) in scene.meshes.iter().enumerate() {
+            match of[i] {
+                Some(s) if shared(s) => {
+                    let row = Inst { m: Mat4::from_translation(origin(m)), element: m.element };
+                    rows.entry(s).or_insert_with(|| (scene.cat(i), vec![])).1.push(row);
+                }
+                _ => {
+                    meshes.push(m.clone());
+                    boxes.push(scene.boxes[i]);
+                    cats.push(scene.cat(i));
+                }
+            }
+        }
+        if meshes.len() == scene.meshes.len() {
+            return None;
+        }
+        cats.extend((0..scene.instanced.len()).map(|g| scene.cat(scene.meshes.len() + g)));
+        let mut groups = scene.instanced.clone();
+        for (s, (cat, v)) in rows {
+            let Some(shape) = self.shapes.get_mut(&s) else {
+                continue;
+            };
+            if *shape.inst != v {
+                shape.inst = Arc::new(v);
+            }
+            let first = &shape.first;
+            let proto = shape.proto.get_or_insert_with(|| {
+                let o = origin(first);
+                Arc::new(SceneMesh {
+                    element: 0,
+                    tag: first.tag,
+                    positions: first.positions.iter().map(|p| (Vec3::from_array(*p) - o).to_array()).collect(),
+                    triangles: first.triangles.clone(),
+                })
+            });
+            groups.push(Instanced::shared(shape.key, proto.clone(), shape.inst.clone()));
+            cats.push(cat);
+        }
+        let mut out = Scene::from_parts(meshes, boxes).with_instanced(groups).with_cats(cats);
+        out.bounds = scene.bounds;
+        out.focus = scene.focus;
+        out.cut_lines = scene.cut_lines.clone();
+        Some(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::chunks::box_mesh;
+    use crate::scene::Aabb;
+
+    /// A body of 36 triangles: three boxes, so equal bodies are not told apart by their box alone.
+    fn body(at: Vec3, element: u32, tag: u32, h: f32) -> SceneMesh {
+        let mut out = SceneMesh { element, tag, positions: vec![], triangles: vec![] };
+        for i in 0..3 {
+            let min = at + Vec3::new(i as f32 * 0.2, 0.0, 0.0);
+            let b = box_mesh(&Aabb { min, max: min + Vec3::new(0.1, 0.1, h) }, element, tag);
+            let base = out.positions.len() as u32;
+            out.positions.extend(b.positions);
+            out.triangles.extend(b.triangles.iter().map(|t| t.map(|v| v + base)));
+        }
+        out
+    }
+
+    fn at(i: u32) -> Vec3 {
+        Vec3::new((i % 40) as f32 * 1.37 + 500.0, (i / 40) as f32 * 0.91, 3.3)
+    }
+
+    fn field(n: u32) -> Vec<SceneMesh> {
+        (0..n).map(|i| body(at(i), i + 1, 0, 1.0)).collect()
+    }
+
+    #[test]
+    fn moved_copies_become_one_mesh_and_keep_their_elements() {
+        let mut v = field(1000);
+        v.push(body(Vec3::ZERO, 5000, 0, 2.0));
+        let scene = Scene::new(v);
+        let out = Sharer::default().share(&scene).expect("shared");
+        assert_eq!((out.meshes.len(), out.instanced.len()), (1, 1));
+        assert_eq!(out.meshes[0].element, 5000, "a body of its own stays");
+        let g = &out.instanced[0];
+        assert_eq!(g.inst.len(), 1000);
+        for (k, i) in g.inst.iter().enumerate() {
+            assert_eq!(i.element, k as u32 + 1);
+            for (p, q) in g.proto.positions.iter().zip(&scene.meshes[k].positions) {
+                let got = i.m.transform_point3(Vec3::from_array(*p));
+                assert!(got.distance(Vec3::from_array(*q)) < 1e-3, "{got} {q:?}");
+            }
+        }
+        assert_eq!(out.bounds, scene.bounds);
+    }
+
+    #[test]
+    fn an_edit_leaves_the_shared_mesh_and_an_unchanged_group_keeps_its_rows() {
+        let v: Vec<Arc<SceneMesh>> = field(1000).into_iter().map(Arc::new).collect();
+        let make = |v: &[Arc<SceneMesh>]| {
+            Scene::new(v.iter().map(|m| (**m).clone()).collect())
+        };
+        let mut s = Sharer::default();
+        let first = s.share(&make(&v)).unwrap();
+        let again = s.share(&make(&v)).unwrap();
+        assert!(Arc::ptr_eq(&first.instanced[0].proto, &again.instanced[0].proto));
+        assert!(Arc::ptr_eq(&first.instanced[0].inst, &again.instanced[0].inst));
+        let mut edited = v.clone();
+        edited[7] = Arc::new(body(at(7), 8, 0, 1.5));
+        let third = s.share(&make(&edited)).unwrap();
+        assert!(Arc::ptr_eq(&first.instanced[0].proto, &third.instanced[0].proto));
+        assert_eq!((third.instanced[0].inst.len(), third.meshes.len()), (999, 1));
+    }
+
+    #[test]
+    fn few_copies_glass_and_other_categories_are_left_alone() {
+        assert!(Sharer::default().share(&Scene::new(field(8))).is_none());
+        let glass = crate::scene::TAG_GLASS;
+        let panes = (0..500).map(|i| body(at(i), i, glass, 1.0)).collect();
+        assert!(Sharer::default().share(&Scene::new(panes)).is_none());
+        let cats: Vec<u8> = (0..1000).map(|i| (i % 2) as u8).collect();
+        let out = Sharer::default().share(&Scene::new(field(1000)).with_cats(cats)).unwrap();
+        assert_eq!(out.instanced.len(), 2);
+        assert_eq!([out.cat(0), out.cat(1)], [0, 1]);
+    }
+}

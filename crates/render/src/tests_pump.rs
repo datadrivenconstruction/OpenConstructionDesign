@@ -87,3 +87,41 @@ fn pump_fills_the_budget_with_the_biggest() {
     assert_eq!(c.frame_stats().uploaded_bytes, two);
     assert!(c.frame_stats().polling, "the waiting chunks ask for another frame");
 }
+
+/// Thousands of equal bodies cost one mesh and a row each, not a mesh each.
+#[test]
+fn equal_bodies_take_one_mesh_on_the_gpu() {
+    let Some(rig) = device() else { return };
+    // 5000 posts of 36 triangles within one cell
+    let meshes = (0..5000u32)
+        .map(|e| {
+            let at = Vec3::new((e % 100) as f32 * 0.15, (e / 100) as f32 * 0.3, 0.0);
+            let mut out = box_mesh(&Aabb { min: at, max: at + Vec3::new(0.02, 0.02, 1.0) }, e, 0);
+            for i in 1..3 {
+                let min = at + Vec3::new(0.03 * i as f32, 0.0, 0.0);
+                let b = box_mesh(&Aabb { min, max: min + Vec3::new(0.02, 0.02, 1.0) }, e, 0);
+                let base = out.positions.len() as u32;
+                out.positions.extend(b.positions);
+                out.triangles.extend(b.triangles.iter().map(|t| t.map(|v| v + base)));
+            }
+            out
+        })
+        .collect();
+    let scene = Scene::new(meshes);
+    let held = |shared: bool| {
+        let mut c = Chunks::default();
+        c.cfg.sync_tris = u64::MAX;
+        if shared {
+            c.sync(&rig.device, &scene);
+        } else {
+            c.sync_as(&rig.device, &scene);
+        }
+        (c.residency.used(), c.list.len(), c.total_triangles())
+    };
+    let (apart, apart_chunks, tris) = held(false);
+    let (one, one_chunks, shared_tris) = held(true);
+    println!("5000 equal bodies: {apart} B in {apart_chunks} chunks -> {one} B in {one_chunks} chunks");
+    assert_eq!(shared_tris, tris, "every body is still drawn");
+    assert!(one * 4 < apart, "{one} B against {apart} B");
+    assert!(one_chunks <= apart_chunks + 1, "{one_chunks} chunks against {apart_chunks}");
+}

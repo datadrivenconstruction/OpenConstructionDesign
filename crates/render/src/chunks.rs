@@ -1322,6 +1322,7 @@ pub struct Chunks {
     /// The provoking vertex of a triangle is the last (GL): the flat normal is taken from it.
     provoke_last: bool,
     fps: FpCache,
+    sharer: crate::share::Sharer,
     pub stats: Stats,
     frame: FrameStats,
 }
@@ -1366,6 +1367,7 @@ impl Default for Chunks {
             globals_rev: 0,
             provoke_last: false,
             fps: FpCache::default(),
+            sharer: Default::default(),
             stats: Stats::default(),
             frame: FrameStats::default(),
         }
@@ -1695,6 +1697,11 @@ impl Chunks {
     /// Bring chunks in line with the scene: those matching by key and fingerprint stay as they are. A little
     /// new content is built in place, a lot — in the background between frames (`pump`).
     pub fn sync(&mut self, device: &wgpu::Device, scene: &Scene) {
+        let shared = self.sharer.share(scene);
+        self.sync_as(device, shared.as_ref().unwrap_or(scene));
+    }
+
+    fn sync_as(&mut self, device: &wgpu::Device, scene: &Scene) {
         let mut old: HashMap<u64, Chunk> = self.list.drain(..).map(|c| (c.key, c)).collect();
         let mut st = Stats::default();
         let mut changed = false;

@@ -13,6 +13,8 @@ pub mod gfx_probe;
 pub mod graphics;
 #[cfg(feature = "gpu")]
 mod chunk_build;
+#[cfg(feature = "gpu")]
+mod share;
 pub mod feature_edges;
 pub mod chunks;
 pub mod clip;
