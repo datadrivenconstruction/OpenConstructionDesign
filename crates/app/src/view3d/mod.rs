@@ -774,11 +774,13 @@ pub fn sel_category(ed: &crate::editor::Editor, s: Sel) -> &'static str {
 
 /// Game scheme: the walls of the active storey that stand between the camera and the point it
 /// looks at are taken off the screen (the far ones stay). Screen only: not in the model,
-/// in print or in a saved view.
+/// in print or in a saved view. A selected wall stays, and nothing is cut while a click on another
+/// storey still waits for its element.
 fn game_cut(a: &mut EditorApp) {
     let on = crate::nav_scheme::current() == crate::nav_scheme::Scheme::Game
         && a.view.nav.walk.is_none()
-        && !a.view.camera.ortho;
+        && !a.view.camera.ortho
+        && !a.view.e3.awaits_click(a.ed.level);
     if !on {
         a.view.nav.set_auto_hidden(HashSet::new());
         return;
@@ -792,13 +794,25 @@ fn game_cut(a: &mut EditorApp) {
         .iter()
         .map(|w| crate::nav_scheme::Seg { id: w.id, a: [w.a.x, w.a.y], b: [w.b.x, w.b.y] })
         .collect();
-    let ids = crate::nav_scheme::near_walls(
+    let mut ids = crate::nav_scheme::near_walls(
         [f64::from(eye.x), f64::from(eye.y)],
         [f64::from(at.x), f64::from(at.y)],
         half,
         cam.pitch,
         &segs,
     );
+    // a selected wall, or the wall of a selected door or window, is never invisible
+    let kept: HashSet<i64> = a
+        .ed
+        .selection
+        .iter()
+        .filter_map(|s| match a.ed.whole(*s) {
+            Sel::Wall(id) => Some(id),
+            Sel::Opening(id) => a.ed.openings.iter().find(|o| o.id == id).map(|o| o.wall),
+            _ => None,
+        })
+        .collect();
+    ids.retain(|id| !kept.contains(id));
     let mut hide: HashSet<Sel> = ids.iter().map(|id| Sel::Wall(*id)).collect();
     hide.extend(a.ed.openings.iter().filter(|o| ids.contains(&o.wall)).map(|o| Sel::Opening(o.id)));
     a.view.nav.set_auto_hidden(hide);

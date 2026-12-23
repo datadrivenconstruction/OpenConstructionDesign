@@ -1037,6 +1037,23 @@ impl Bodies {
         out
     }
 
+    /// Pickable hits at the point `at` of the ray, whatever stands in front of it.
+    pub fn hits_at(&self, scene: &Scene, r: &Ray, q: &Query, at: Vec3) -> Vec<Hit3> {
+        let mut out: Vec<Hit3> = vec![];
+        for i in self.cands(scene, q, |ix| ix.along(r)) {
+            let b = &self.list[i];
+            let Some(target) = b.target else { continue };
+            if ray_aabb(r, &b.aabb).is_none() {
+                continue;
+            }
+            if let Some((t, normal)) = b.nearest(scene, r, &|t| (r.at(t) - at).length() < 0.05) {
+                out.push(Hit3 { body: i, target, t, point: r.at(t), normal });
+            }
+        }
+        out.sort_by(|a, b| self.list[a.body].rank.cmp(&self.list[b.body].rank).then(a.t.total_cmp(&b.t)));
+        out
+    }
+
     /// The nearest point of a body that is not pickable (another level) under the ray, when no
     /// pickable body is in front of it.
     pub fn other_level_point(&self, scene: &Scene, r: &Ray, q: &Query) -> Option<Vec3> {
