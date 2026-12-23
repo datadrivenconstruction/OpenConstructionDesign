@@ -3,69 +3,107 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.1
+## 2.1.1 (Unreleased)
 
-### Small screens
-
+### First start and interface
+- The first start asks how you want to work: with AI, BIM by hand, simple 3D or 2D drafting. You can switch at any time, and "My setup" brings back your own panels and mouse.
+- Mouse navigation has a standard, a game and the old scheme. In the standard one the left button selects, the middle one pans, Shift with it orbits. Without a middle button, hold Space and drag.
+- The project browser and properties dock left, right, bottom or afloat. The selection bar can be pinned to the top or bottom edge or slimmed to its actions.
 - On a window narrower than 1500 points a new profile starts with the project browser as a rail that opens over the drawing, narrower Properties and lower title and option rows. Saved settings keep their layout; reset the panels or pick a work style to get the new one.
-
-- A model more than about 16 km from the origin now gets a warning when it is opened or something is imported into it, and in the headless report. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **This is only a warning: nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
-- A project with sheets on the US title block or on ARCH paper opens in 2.1.0 and older, but those versions cannot draw, print or edit those sheets: they answer "unknown standard" or "unknown paper".
-- Files saved by 2.1.1 carry a new, faster content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
-- A family is no longer called faulty because the computer is slow: its check is limited by the work of building it, not by a half-second clock.
-- The check of a drafted family runs beside the window: it shows how far it is and can be cancelled, and a runaway family is stopped in the middle of a type.
-- Cancelling while a feature-built family was drawn could leave it half built in later views until restart; a stopped step is no longer kept.
-
-### 3D section
-- `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.
-- Linked models now show their stairs, railings and ramps in 3D; a plan shows what its cut plane goes through.
-- The clash check of a link covers these and also roofs and solids, so its counts can rise; the list gives the clashes by kind of linked element.
-
-### Drawings
-- Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done.
-- A view larger than its paper is drawn in parts with match lines, neighbouring sections stand level, a section line may jog, cut parts are drawn joined as they meet, and family windows and doors appear on elevations at the detail level of the view.
-
-### Families
-- Volumes and tessellation of bent `round` sweeps are now computed on the exact path, so figures can differ slightly from 2.1.0.
-
-### Building generator
-- Generating a building from an older brief again can move sprinkler heads, risers, pipes and stairs, and change their number. A saved model stays as it is until it is generated again.
-- Sprinkler risers keep clear of the slab edge, and a room whose outline or columns leave a spot without a head gets a denser grid.
-- Where one main under the ground slab cannot serve every riser, hot water, cold water and drains get several, each with its own inlet or outlet. A riser left without a main is named in the findings.
-- A stair counts as an exit only when its flights go on without a break to the exit storey. Joined wings try fewer stairs before three each.
-
-### Interface
+- A long label in Properties gets a row of its own, with the field below.
 - The icon styles Solid and Lines now draw Check model, Assembly sheet, Export gbXML, Export IDF, ERP check and Reset mode layout; these six still showed the older two-colour icons.
 
-### IFC
-- Weights and masses of IFC files written in grams or tonnes are read in kilograms and written back in the file's unit. Import such a file again to correct the values; until then their weights are not written back.
-- A new IFC export declares the kilogram as its mass unit.
-- Merged imported meshes no longer state the quantities of one of their parts.
-- The export and the source panel say when weights of an earlier IFC import may be in the file's unit.
+### Editing
+- Dimensions, tags, level marks and grips are edited by hand, along the direction held, with keys and a menu: tags can be aligned and their leaders straightened, dimension points added or removed.
+- The Level window also takes the floor height; the levels above move by the same amount.
+- Editing the outline from the selection bar now works for ceilings, roofs and shafts, not only floors.
+- An axis added while the 3D view hides axes says where to switch them on.
 
-### Pipes, ducts and cables
-- Moving, turning, mirroring or replacing a device or fitting takes the joined pipes, ducts and cables along. A valve or pump turned end for end keeps each pipe on its side.
+### 3D section
+- Click a face to lay a section plane on it, then pull it or type the offset, turn it by the handle or by an angle, or flip it. The section box can also be turned about the vertical axis. Every change of the cut is one undo step.
+- A cut is filled in the colours of the materials, with its outline, the lines between wall layers and the material hatch. Small gaps are closed; elements that cannot be filled are counted and can be selected.
+- Saved views and BCF issues keep the plane and the turn. Older versions show only the box.
+- Picking, box selection, snaps, point clouds, drawings of saved views and AI pictures follow the cut.
+- `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.
+
+### Measuring
+- Any visible body is measured in 3D: distance and slope between snapped points, gap and angle between flat faces, area, volume, point coordinates, radius and diameter. When something cannot be measured, the program says why.
+- Snaps in 3D no longer take points hidden behind a face or on hidden and see-through categories. Plan and section measure from the object snaps.
+- Saved measurements are listed, picked, deleted and copied, also as a table. One that cannot follow its elements is marked "does not follow elements".
+- Area and volume are shown in the project units.
+
+### Building services and electrical
+- A button shows the building services in 3D in the colours of their systems, with the building as a pale ghost, one storey at a time.
+- Moving, turning, mirroring, replacing or resizing a device or fitting takes the joined pipes, ducts and cables along. A valve or pump turned end for end keeps each pipe on its side.
 - A unit with two connectors in line cuts the run it is put on. A standing unit takes only a run near the height of its connectors, and the status line names the run that was cut. A pump, fan or check valve follows the flow of the system, or asks you to check it.
 - Replacing a type on many devices is one step with progress and Cancel.
-- Limits: following does not check for clashes, and copies stay unconnected.
+- Following does not check for clashes, and copies stay unconnected.
+- Generated and planned circuits are sized for the circuits that share their tray or conduit, or run close beside them, by the program's own thermal model: each circuit at its breaker rating, its neighbours at their design current (grouping factors held by a project count the circuits instead). **Cable sizes of regenerated buildings can grow** where many circuits leave a board in one tray. Cables you chose stay, and the finding names the size that would hold, or says that none does. An electrical engineer has to confirm the results.
 
-### Electrical
-- Generated and planned circuits are now sized for the circuits that share their tray or conduit, or run close beside them, by the program's own thermal model: each circuit at its breaker rating and its neighbours by the heat of their own section at their design current (grouping factors a project holds itself count the circuits instead). **Cable sizes of regenerated buildings can grow** where many circuits leave a board in one tray. The circuit check counts the same groups; cables you chose stay, and the finding names the size that would hold, or says that none does. An electrical engineer has to confirm the results.
+### Clashes and linked models
+- The clash check covers braces, footings, stairs, railings, roofs, ceilings and family elements, and tests walls, beams and columns by their shape. The window shows progress and can be cancelled.
+- Linked models bring every element kind, including runs, fittings, families, stairs, railings and ramps; a plan shows what its cut plane goes through. The list gives the clashes by kind of linked element.
+- Because more is checked, clash counts of an existing project can change.
 
-### Editing
-- Dimensions, tags, level marks and grips are edited by hand, along the direction held, with keys and a menu.
-- Mouse navigation: a standard, a game and the old scheme. In the standard one the left button selects, the middle one pans, Shift with it orbits.
-- The project browser and properties dock left, right, bottom or afloat.
-- A project that holds a dimension edited by hand asks for 2.1.1 or newer: 2.1.0 says it is from a newer version and leaves it unchanged, instead of replacing the dimension on the next auto-dimensioning. The first opening keeps a copy of the old file next to it (.bak).
+### Drawings, sheets and units
+- A view larger than its paper is drawn in parts with match lines, neighbouring sections stand level, a section line may jog, cut parts are drawn joined as they meet, and family windows and doors appear on elevations at the detail level of the view.
+- Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done. Planning a set took 7 s instead of 87 s for an office model and 4 s instead of 7 s for a school (debug build on Linux, one measurement).
+- Sheets of a drawing set now follow edits made on other storeys.
+- The project keeps its display units, metric or feet and inches, and the editor, sheets, DWG and the command line follow them. A US sheet standard with ANSI and ARCH papers is in the sheet dialogs.
+- XLSX export can be limited to roofs, stairs and grids as well.
+- Files that already exist are kept when the assistant delivers documents: the new file gets a free name, unless you tick Replace.
 
-### First start and textures
-- The first start asks how you want to work: with AI, BIM by hand, simple 3D or 2D drafting. "My setup" brings back your own panels and mouse.
+### Families
+- Sweeps along arcs, splines and helices, including real screw threads and coils; chosen edges rounded or chamfered; lofts along a guide; thin-walled lofts, revolved shapes and meshes.
+- Names can be written in any script. Parts keep their own colours in 3D, glTF and IFC, and connectors are shown in 3D and travel as IFC ports.
+- A family is checked for every type and switch, and the answer names where a parameter range breaks. The check is limited by the work of building the family, not by a half-second clock, shows how far it is and can be cancelled.
+- Small volumes are written in L or cm³ instead of showing zero.
+- Volumes and facets of bent `round` sweeps are computed on the exact path, so figures can differ slightly from 2.1.0. Older versions may not build families that use the new shapes.
+
+### Realistic view and pictures
+- Glass looks the same from any side of crossing panes (from the Balanced quality up), the sun casts finer shadows near the camera, and glow and mirrors stay while the view moves, as far as the quality level allows.
+- Edges of the model can be switched on, off or left to the view style.
 - Textures take their relief from real heights and follow the slope of a pitched face.
+- The 3D view can be saved as a .glb for rendering programs, with materials, camera and sun, also with repeated parts as instances. Linked models and clash colours are not in the file, and the section box is not applied.
 
-### AI connection
+### Structure tools of the assistant
+- A wind load you give sizes braces, outer columns and pads, and uplift lifts light roofs. No wind map or shape factor is built in; with no wind given, none is assumed and the answer says so.
+- Strip footings get a bottom mesh, piles a round cage, pile caps the ties to all piles. The results stay preliminary and an engineer has to check them.
+
+### AI assistant and connection
 - The AI settings have a **Check connection** button, and `ddc mcp check` does the same on the command line: it says what is wrong and what to do.
 - `ddc mcp stdio` is the bridge for clients that start a program. It answers the handshake while the editor is closed and follows a renewed token.
 - A call the editor window does not take is answered after 10 seconds with the reason, and a port that cannot be bound can be changed in the settings.
+- Connected AI programs can send up to 50 independent calls in one request, write the sheets as PDF and an .xlsx without replacing files, set the display units, and offer to save the project; saving waits for your click.
+- Queries on large imported models filter by the properties of the file and by IFC GlobalId, and can show and colour what they find.
+- A long answer of a tool is shortened so that it stays readable for the AI.
+
+### IFC and quantities
+- Weights and masses of IFC files written in grams or tonnes are read in kilograms and written back in the file's unit. Import such a file again to correct the values; until then their weights are not written back. The export and the source panel say when weights may be in the file's unit.
+- A new IFC export declares the kilogram as its mass unit and links ceilings to their rooms.
+- Scaled, cut, split or merged imported meshes no longer keep the file's quantities, which no longer fit.
+
+### Large models
+- After a change, only the changed walls of a plan are rebuilt, a sheet is composed again only when its content changed, and renaming a level no longer rebuilds bodies.
+- Picking and hovering on large bodies use a search tree built in the background.
+- The desktop program writes imported meshes to disk while it reads them.
+
+### Building generator
+- A brief with a terrain gets it as ground in the model.
+- Generating a building from an older brief again can move sprinkler heads, risers, pipes and stairs, and change their number. A saved model stays as it is until it is generated again.
+- Sprinkler risers keep clear of the slab edge, and a room whose outline or columns leave a spot without a head gets a denser grid.
+- Where one main under the ground slab cannot serve every riser, hot water, cold water and drains get several, each with its own inlet or outlet. A riser left without a main is named in the findings.
+- A stair counts as an exit only when its flights go on without a break to the exit storey.
+
+### Projects and older versions
+- A project that holds a dimension edited by hand asks for 2.1.1 or newer: 2.1.0 says it is from a newer version and leaves it unchanged. The first opening keeps a copy of the old file next to it (.bak).
+- A project with sheets on the US title block or on ARCH paper opens in 2.1.0 and older, but those versions cannot draw, print or edit those sheets.
+- Files saved by 2.1.1 carry a new content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
+- A project of an older release that holds an infinite number opens again, with a warning that names the element.
+
+### Known limits
+- A model more than about 16 km from the origin gets a warning. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **Nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
+- Building services, cable sizes, structure and sprinklers from the program or the assistant are preliminary and need a qualified engineer.
 
 ## 2.1.0 (2026-12-23)
 
