@@ -82,7 +82,7 @@ impl Rig {
         let spec = ddc_model::SlabSpec {
             level: upper,
             slab_type,
-            offset: 0.0,
+            offset: 0.02,
             outer,
             holes: vec![],
         };
@@ -268,7 +268,8 @@ fn game_the_cut_keeps_only_the_selected_wall() {
 #[test]
 fn game_a_click_on_a_floor_of_another_storey_selects_that_floor() {
     let mut r = Rig::new();
-    let at = r.screen(W / 2.0, D / 2.0, H);
+    // a little above the level: an f32 hit just under it would name the storey below
+    let at = r.screen(W / 2.0, D / 2.0, H + 0.02);
     r.click(at);
     assert_eq!(r.a.ed.selection, vec![Sel::Slab(r.slab)]);
 }

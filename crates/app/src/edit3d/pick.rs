@@ -1050,7 +1050,9 @@ impl Bodies {
                 out.push(Hit3 { body: i, target, t, point: r.at(t), normal });
             }
         }
-        out.sort_by(|a, b| self.list[a.body].rank.cmp(&self.list[b.body].rank).then(a.t.total_cmp(&b.t)));
+        // the surface nearest to the clicked point first: a wall does not win over the floor at its base
+        let off = |h: &Hit3| (h.point - at).length();
+        out.sort_by(|a, b| self.list[a.body].rank.cmp(&self.list[b.body].rank).then(off(a).total_cmp(&off(b))));
         out
     }
 
