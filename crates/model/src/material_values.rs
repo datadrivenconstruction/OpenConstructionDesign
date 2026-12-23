@@ -239,6 +239,8 @@ impl Model {
         }
         let marks = (!marks.is_empty()).then(|| Value::Object(marks).to_string());
         let density = has(MatKey::Density);
+        // a shear modulus stored on its own belongs to the old stiffness and ratio
+        let shear = [MatKey::E, MatKey::Poisson].iter().any(|k| new[*k as usize].si != old[*k as usize].si);
         let (name, si) = (name.to_string(), new.map(|v| v.si));
         self.op("material_mech", move |db| {
             let (id, inv) = row_for_values(db, &name)?;
@@ -246,6 +248,9 @@ impl Model {
                 "UPDATE material SET e_mod=?2, poisson=?3, fy=?4, given=?5 WHERE id=?1",
                 params![id, si[0], si[1], si[2], marks],
             )?;
+            if shear {
+                db.execute("UPDATE material SET g_mod=NULL WHERE id=?1", params![id])?;
+            }
             // a row just made from a text keeps the density of its class
             if density {
                 db.execute("UPDATE material SET density=?2 WHERE id=?1", params![id, si[3]])?;

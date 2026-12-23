@@ -21,5 +21,8 @@
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Karkas hisobida ishlatiladi: bikrlik, Puasson koeffitsiyenti va zichlik. Dastlabki ikkitasidan biri boʻsh boʻlsa, material turiga xos qiymat olinadi. Oquvchanlik chegarasi faqat saqlanadi.",
  "materials.run_outdated": "Eskirgan: materialning boshqa qiymatlari bilan hisoblangan. Hisobni qayta ishga tushiring.",
- "materials.mat.calc_use_strength": "Eksperimental: detal mustahkamligini baholash ham ulardan, jumladan oquvchanlik chegarasidan foydalanadi."
+ "materials.mat.calc_use_strength": "Eksperimental: detal mustahkamligini baholash ham ulardan, jumladan oquvchanlik chegarasidan foydalanadi.",
+ "materials.mat.calc_now": "Karkas hisobi E = {e}, G = {g}, zichlik = {density} qiymatlarini oladi.",
+ "materials.mat.calc_none": "Dastur bu material uchun odatiy qiymatni bilmaydi: bikrlik va Puasson koeffitsiyentisiz karkas hisoblanmaydi.",
+ "materials.run_unknown": "Bu natijalar materialning hozirgi qiymatlariga mosligi nomaʼlum. Hisobni qayta ishga tushiring."
 }

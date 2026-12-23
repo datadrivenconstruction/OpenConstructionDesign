@@ -21,5 +21,8 @@
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Verwendet in der Stabwerksberechnung: Steifigkeit, Querdehnzahl und Dichte. Fehlt einer der ersten beiden Werte, nimmt sie einen typischen Wert der Materialart. Die Streckgrenze wird nur gespeichert.",
  "materials.run_outdated": "Veraltet: mit anderen Materialwerten berechnet. Bitte neu berechnen.",
- "materials.mat.calc_use_strength": "Experimentell: Auch die Abschätzung der Bauteilfestigkeit verwendet sie, einschließlich der Streckgrenze."
+ "materials.mat.calc_use_strength": "Experimentell: Auch die Abschätzung der Bauteilfestigkeit verwendet sie, einschließlich der Streckgrenze.",
+ "materials.mat.calc_now": "Die Stabwerksberechnung rechnet mit E = {e}, G = {g}, Dichte = {density}.",
+ "materials.mat.calc_none": "Für dieses Material kennt das Programm keinen typischen Wert: Ohne Steifigkeit und Querdehnzahl wird das Stabwerk nicht berechnet.",
+ "materials.run_unknown": "Nicht bekannt, ob diese Ergebnisse zu den heutigen Materialwerten passen. Bitte neu berechnen."
 }

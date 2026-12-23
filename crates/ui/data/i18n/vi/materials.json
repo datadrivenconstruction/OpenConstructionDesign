@@ -21,5 +21,8 @@
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Được dùng trong tính toán khung: độ cứng, hệ số Poisson và khối lượng riêng. Nếu một trong hai giá trị đầu để trống, giá trị điển hình của loại vật liệu được dùng. Giới hạn chảy chỉ được lưu.",
  "materials.run_outdated": "Đã cũ: được tính với giá trị vật liệu khác. Hãy chạy lại tính toán.",
- "materials.mat.calc_use_strength": "Thử nghiệm: ước tính độ bền của chi tiết cũng dùng các giá trị này, kể cả giới hạn chảy."
+ "materials.mat.calc_use_strength": "Thử nghiệm: ước tính độ bền của chi tiết cũng dùng các giá trị này, kể cả giới hạn chảy.",
+ "materials.mat.calc_now": "Tính toán khung dùng E = {e}, G = {g}, khối lượng riêng = {density}.",
+ "materials.mat.calc_none": "Chương trình không biết giá trị điển hình của vật liệu này: thiếu độ cứng và hệ số Poisson thì khung không được tính.",
+ "materials.run_unknown": "Không rõ các kết quả này có khớp với giá trị vật liệu hiện tại hay không. Hãy chạy lại tính toán."
 }

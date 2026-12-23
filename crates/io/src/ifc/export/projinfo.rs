@@ -105,8 +105,8 @@ pub(super) fn review_pset(c: &mut Ctx, project: u32, model: &Model) {
     for i in &items {
         let (by, date) = i.state.by_date().unwrap_or(("", ""));
         let mut rows = vec![(i.kind.to_string(), i.state.code().to_string())];
-        if i.outdated {
-            rows.push((format!("{}.outdated", i.kind), "other_material_values".to_string()));
+        if i.values != ddc_model::RunValues::Same {
+            rows.push((format!("{}.material_values", i.kind), i.values.code().to_string()));
         }
         if !by.is_empty() {
             rows.push((format!("{}.by", i.kind), by.to_string()));
@@ -181,7 +181,7 @@ mod tests {
         let t = export_ifc(&m).unwrap();
         assert!(t.contains("IFCTEXT('checked')") && t.contains("IFCTEXT('A. Engineer')") && t.contains("IFCTEXT('2026-12-20')"), "{t}");
         assert!(!t.contains("IFCTEXT('unchecked')"));
-        assert!(!t.contains("structural.outdated"));
+        assert!(!t.contains("structural.material_values"));
         let l0 = m.add_level("L0", 0.0).unwrap();
         let t = m.add_member_type("S", &ddc_geom::member::Shape::Rect { b: 0.2, h: 0.2 }, "Steel").unwrap();
         let c = ddc_model::ColumnSpec {
@@ -199,7 +199,7 @@ mod tests {
         let old = ddc_model::CalcRun { stats: serde_json::json!({ "materials": { "Steel": [1.0, 1.0, 1.0] } }), ..run() };
         m.add_calc_run(&old, &[]).unwrap();
         let t = export_ifc(&m).unwrap();
-        assert!(t.contains("'structural.outdated'") && t.contains("IFCTEXT('other_material_values')"), "{t}");
+        assert!(t.contains("'structural.material_values'") && t.contains("IFCTEXT('other')"), "{t}");
     }
 
     fn model_with(info: &ProjectInfo) -> Model {

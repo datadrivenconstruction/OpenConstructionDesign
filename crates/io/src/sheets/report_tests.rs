@@ -757,6 +757,7 @@ fn figures_of_a_run_with_other_material_values_are_called_outdated() {
     };
     m.add_column(&c).unwrap();
     let id = modal_run(&mut m, true);
+    assert!(known(&description(&m), "structure.modal.mass").contains("; materials.run_unknown"));
     let run = m.calc_run(id).unwrap().unwrap();
     let with = |materials: serde_json::Value| {
         let mut r = run.clone();
@@ -765,7 +766,7 @@ fn figures_of_a_run_with_other_material_values_are_called_outdated() {
     };
     let now = with(serde_json::json!(m.frame_materials().unwrap()));
     m.add_calc_run(&now, &[]).unwrap();
-    assert!(!known(&description(&m), "structure.modal.mass").contains("materials.run_outdated"));
+    assert!(!known(&description(&m), "structure.modal.mass").contains("materials.run_"));
     let id = m.add_calc_run(&with(serde_json::json!({ "Steel": [1.0, 1.0, 1.0] })), &[]).unwrap();
     let d = description(&m);
     for row in ["structure.modal.mass".to_string(), format!("structure.review.calc.{id}")] {

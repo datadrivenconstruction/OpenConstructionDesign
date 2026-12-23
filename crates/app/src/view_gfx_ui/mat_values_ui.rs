@@ -109,6 +109,16 @@ fn to_confirm(st: &St) -> Option<f64> {
     v.si.filter(|d| ddc_model::typical_density_class(&st.name, *d).is_some())
 }
 
+/// The values the frame calculation takes now, typical ones included.
+fn used(ed: &Editor, material: &str) -> String {
+    let Ok(Some([e, g, density])) = ed.model.frame_material(material) else {
+        return t("materials.mat.calc_none");
+    };
+    let gpa = |v: f64| format!("{} {}", (v / 1e6).round() / 1e3, t("materials.unit.gpa"));
+    let density = format!("{density} {}", t("view_gfx.unit.density"));
+    crate::tr("materials.mat.calc_now", &[("e", &gpa(e)), ("g", &gpa(g)), ("density", &density)])
+}
+
 pub(super) fn section(ui: &mut egui::Ui, ed: &mut Editor, material: &str) {
     ST.with(|s| {
         let st = &mut *s.borrow_mut();
@@ -122,6 +132,7 @@ pub(super) fn section(ui: &mut egui::Ui, ed: &mut Editor, material: &str) {
         if ddc_calc::part_stress::switched_on(std::env::var(ddc_calc::part_stress::SWITCH).ok().as_deref()) {
             ui.add(egui::Label::new(egui::RichText::new(t("materials.mat.calc_use_strength")).weak()).wrap());
         }
+        ui.add(egui::Label::new(egui::RichText::new(used(ed, material)).weak()).wrap());
         let (mut row, mut source) = (None, false);
         ui_kit::props(ui, "materials.mat.calc", |ui| {
             for (i, (_, key, unit)) in ROWS.into_iter().enumerate() {
@@ -199,6 +210,18 @@ mod tests {
             assert_eq!(st.text[i], text);
         }
         assert_eq!(ed.revision, rev, "nothing is written");
+    }
+
+    #[test]
+    fn the_card_names_the_values_the_frame_takes() {
+        let (mut ed, mut st) = opened("Timber Zz");
+        let line = used(&ed, "Timber Zz");
+        assert!(line.contains("11 ") && line.contains("0.688 "), "{line}");
+        st.text[0] = "22".into();
+        commit(&mut ed, &mut st, 0);
+        let line = used(&ed, "Timber Zz");
+        assert!(line.contains("22 ") && line.contains("1.375 "), "{line}");
+        assert_eq!(used(&ed, "Zz stuff"), t("materials.mat.calc_none"));
     }
 
     #[test]

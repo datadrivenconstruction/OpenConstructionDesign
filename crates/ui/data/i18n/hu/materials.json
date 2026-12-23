@@ -21,5 +21,8 @@
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "A keretszámítás használja: merevség, Poisson-tényező és sűrűség. Ha az első kettő egyike hiányzik, az anyagfajta jellemző értékét veszi. A folyáshatárt a program csak tárolja.",
  "materials.run_outdated": "Elavult: más anyagértékekkel számítva. Futtassa újra a számítást.",
- "materials.mat.calc_use_strength": "Kísérleti: az alkatrész szilárdságának becslése is használja, a folyáshatárral együtt."
+ "materials.mat.calc_use_strength": "Kísérleti: az alkatrész szilárdságának becslése is használja, a folyáshatárral együtt.",
+ "materials.mat.calc_now": "A keretszámítás ezekkel számol: E = {e}, G = {g}, sűrűség = {density}.",
+ "materials.mat.calc_none": "A program nem ismer jellemző értéket ehhez az anyaghoz: merevség és Poisson-tényező nélkül a keret nem számítható.",
+ "materials.run_unknown": "Nem ismert, hogy ezek az eredmények megfelelnek-e a mai anyagértékeknek. Futtassa újra a számítást."
 }

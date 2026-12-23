@@ -21,5 +21,8 @@
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Çerçeve hesabında kullanılır: rijitlik, Poisson oranı ve yoğunluk. İlk ikisinden biri boşsa malzeme türü için tipik bir değer alınır. Akma dayanımı yalnızca saklanır.",
  "materials.run_outdated": "Güncel değil: başka malzeme değerleriyle hesaplandı. Hesabı yeniden çalıştırın.",
- "materials.mat.calc_use_strength": "Deneysel: parça dayanımı tahmini de akma dayanımı dahil bunları kullanır."
+ "materials.mat.calc_use_strength": "Deneysel: parça dayanımı tahmini de akma dayanımı dahil bunları kullanır.",
+ "materials.mat.calc_now": "Çerçeve hesabı şunları kullanıyor: E = {e}, G = {g}, yoğunluk = {density}.",
+ "materials.mat.calc_none": "Program bu malzeme için tipik bir değer bilmiyor: rijitlik ve Poisson oranı olmadan çerçeve hesaplanmaz.",
+ "materials.run_unknown": "Bu sonuçların bugünkü malzeme değerlerine uyup uymadığı bilinmiyor. Hesabı yeniden çalıştırın."
 }

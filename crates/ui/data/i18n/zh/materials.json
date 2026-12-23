@@ -21,5 +21,8 @@
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "用于框架计算：刚度、泊松比和密度。前两项中有一项为空时，采用该类材料的典型值。屈服强度仅作保存。",
  "materials.run_outdated": "已过期：使用其他材料值计算。请重新运行计算。",
- "materials.mat.calc_use_strength": "实验性：零件强度估算也使用这些值，包括屈服强度。"
+ "materials.mat.calc_use_strength": "实验性：零件强度估算也使用这些值，包括屈服强度。",
+ "materials.mat.calc_now": "框架计算采用 E = {e}、G = {g}、密度 = {density}。",
+ "materials.mat.calc_none": "程序没有该材料的典型值：缺少刚度和泊松比时不计算框架。",
+ "materials.run_unknown": "无法确定这些结果是否与当前材料值一致。请重新运行计算。"
 }

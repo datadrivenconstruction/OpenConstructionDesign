@@ -21,5 +21,8 @@
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Used by the frame calculation: stiffness, Poisson's ratio and density. Where one of the first two is empty, it takes a typical value for the kind of material. The yield strength is only stored.",
  "materials.run_outdated": "Outdated: calculated with other material values. Run the calculation again.",
- "materials.mat.calc_use_strength": "Experimental: the part strength estimate also uses them, including the yield strength."
+ "materials.mat.calc_use_strength": "Experimental: the part strength estimate also uses them, including the yield strength.",
+ "materials.mat.calc_now": "The frame calculation works with E = {e}, G = {g}, density = {density}.",
+ "materials.mat.calc_none": "The program knows no typical value for this material: without stiffness and Poisson's ratio the frame is not calculated.",
+ "materials.run_unknown": "Not known whether these results match the material values of today. Run the calculation again."
 }

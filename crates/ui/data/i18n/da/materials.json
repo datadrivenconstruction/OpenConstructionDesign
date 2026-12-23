@@ -21,5 +21,8 @@
  "materials.unit.mpa": "MPa",
  "materials.mat.calc_use": "Bruges af rammeberegningen: stivhed, Poissons forhold og densitet. Mangler en af de to første, bruges en typisk værdi for materialetypen. Flydespændingen gemmes kun.",
  "materials.run_outdated": "Forældet: beregnet med andre materialeværdier. Kør beregningen igen.",
- "materials.mat.calc_use_strength": "Eksperimentelt: skønnet over en dels styrke bruger dem også, inklusive flydespændingen."
+ "materials.mat.calc_use_strength": "Eksperimentelt: skønnet over en dels styrke bruger dem også, inklusive flydespændingen.",
+ "materials.mat.calc_now": "Rammeberegningen bruger E = {e}, G = {g}, densitet = {density}.",
+ "materials.mat.calc_none": "Programmet kender ingen typisk værdi for dette materiale: uden stivhed og Poissons forhold beregnes rammen ikke.",
+ "materials.run_unknown": "Det vides ikke, om disse resultater passer til de nuværende materialeværdier. Kør beregningen igen."
 }
