@@ -12,7 +12,8 @@
 //! (a leaf in its frame, on its floor) stay clear. Every overlap of `SHRINK` or more is found,
 //! one under `SHRINK - TOL` is never reported, and the reported position is never past the first
 //! overlap of `SHRINK`. Pairs that already meet in the drawn position are left out. The travel
-//! bound is exact for linear couplings; for other `drive` formulas it is sampled.
+//! bound holds for `drive` formulas linear in the joints; a way that moves any other formula is
+//! not checked (`Path::checkable`).
 
 use crate::component::joint::{JointKind, Rigid};
 use crate::component::Motion;
@@ -71,25 +72,33 @@ impl Path<'_> {
         self.motion.frames(&self.values(u)).iter().map(|f| self.place.after(f)).collect()
     }
 
-    /// Whether the joint `k` moves on this path.
-    pub fn moves(&self, k: usize) -> bool {
-        let still = self.values(0.0);
-        [0.25, 0.5, 1.0].iter().any(|&u| {
-            let v = self.values(u);
-            let mut j = Some(k);
-            while let Some(i) = j {
-                if (v[i] - still[i]).abs() > 1e-9 {
-                    return true;
-                }
-                j = self.motion.joints[i].parent;
-            }
-            false
-        })
+    fn rates(&self) -> Vec<f64> {
+        let j = &self.motion.joints[self.driver];
+        self.motion.rates(self.driver, self.end - j.rest)
     }
 
-    /// Lever of `t` for each joint that carries it: (joint, metres per unit of its value).
-    fn levers(&self, m: &Moving) -> Vec<(usize, f64)> {
-        let mut out = vec![];
+    /// Whether how far everything goes on this path can be bounded.
+    pub fn checkable(&self) -> bool {
+        self.rates().iter().all(|r| r.is_finite())
+    }
+
+    /// Whether the joint `k` moves on this path.
+    pub fn moves(&self, k: usize) -> bool {
+        let rates = self.rates();
+        let mut j = Some(k);
+        while let Some(i) = j {
+            if rates[i] > 0.0 {
+                return true;
+            }
+            j = self.motion.joints[i].parent;
+        }
+        false
+    }
+
+    /// Farthest any point of `m` goes per unit of `u`.
+    fn speed(&self, m: &Moving) -> f64 {
+        let rates = self.rates();
+        let mut sum = 0.0;
         // how much farther from an outer axis the joints inside can take the triangle
         let mut slack = 0.0;
         let mut at = Some(m.joint);
@@ -102,28 +111,22 @@ impl Path<'_> {
                     r
                 }
                 JointKind::Slide => {
-                    let span = j.max - j.min;
-                    slack += if span.is_finite() { span } else { (self.end - j.rest).abs() };
+                    slack += rates[k];
                     1.0
                 }
             };
-            out.push((k, lever));
+            if rates[k] != 0.0 {
+                sum += lever * rates[k];
+            }
             at = j.parent;
         }
-        out
+        sum
     }
 
-    /// Farthest any point goes from its place at the middle of `[a, b]`.
-    fn travel(&self, levers: &[(usize, f64)], a: f64, b: f64) -> f64 {
-        let mid = self.values((a + b) * 0.5);
-        let mut far = vec![0.0f64; levers.len()];
-        for u in [a, a + (b - a) * 0.25, a + (b - a) * 0.75, b] {
-            let v = self.values(u);
-            for (d, (k, _)) in far.iter_mut().zip(levers) {
-                *d = d.max((v[*k] - mid[*k]).abs());
-            }
-        }
-        far.iter().zip(levers).map(|(d, (_, r))| d * r).sum()
+    /// `m` in the middle of the path and how far from there it can get.
+    pub fn reach(&self, m: &Moving) -> (Tri, f64) {
+        let f = self.frames(0.5)[m.joint];
+        (m.tri.map(|p| f.point(p)), self.speed(m) * 0.5)
     }
 }
 
@@ -144,9 +147,10 @@ pub enum Other<'a> {
 struct Search<'a> {
     a: &'a Path<'a>,
     m: &'a Moving,
-    am: Vec<(usize, f64)>,
+    /// `speed` of the triangle and of the other one.
+    am: f64,
     other: Other<'a>,
-    om: Vec<(usize, f64)>,
+    om: f64,
     best: Option<Contact>,
 }
 
@@ -162,10 +166,10 @@ impl Search<'_> {
             Other::Still(t) => (*t, 0.0),
             Other::Moving(p, m) => {
                 let f = p.frames((b[0] + b[1]) * 0.5)[m.joint];
-                (m.tri.map(|q| f.point(q)), p.travel(&self.om, b[0], b[1]))
+                (m.tri.map(|q| f.point(q)), self.om * (b[1] - b[0]) * 0.5)
             }
         };
-        let da = self.a.travel(&self.am, a[0], a[1]);
+        let da = self.am * (a[1] - a[0]) * 0.5;
         let d = da + db;
         if box_gap(&bounds(&x), &bounds(&y)) > d {
             return;
@@ -174,7 +178,9 @@ impl Search<'_> {
         if c.dist > d {
             return;
         }
-        if d <= TOL {
+        let half = if da >= db { a } else { b };
+        let cut = (half[0] + half[1]) * 0.5;
+        if d <= TOL || !(cut > half[0] && cut < half[1]) {
             self.best = Some(Contact { u: a[0], at: c.a });
             return;
         }
@@ -182,33 +188,33 @@ impl Search<'_> {
             self.walk([a[0], mid], b);
             self.walk([mid, a[1]], b);
         } else {
-            let half = (b[0] + b[1]) * 0.5;
-            self.walk(a, [b[0], half]);
-            self.walk(a, [half, b[1]]);
+            self.walk(a, [b[0], cut]);
+            self.walk(a, [cut, b[1]]);
         }
     }
 }
 
 /// Earliest position of `path` at which `m` meets `other`, if before `until`.
 pub fn first_contact(path: &Path, m: &Moving, other: Other, until: f64) -> Option<Contact> {
-    let am = path.levers(m);
+    let am = path.speed(m);
     let om = match &other {
-        Other::Still(_) => vec![],
-        Other::Moving(p, o) => p.levers(o),
+        Other::Still(_) => 0.0,
+        Other::Moving(p, o) => p.speed(o),
     };
+    if !(am + om).is_finite() {
+        return None;
+    }
     // the whole way at once, to skip a pair that is never near
     let f = path.frames(0.5)[m.joint];
     let x = m.tri.map(|p| f.point(p));
-    let mut reach = path.travel(&am, 0.0, 1.0);
     let y = match &other {
         Other::Still(t) => **t,
         Other::Moving(p, o) => {
-            reach += p.travel(&om, 0.0, 1.0);
             let f = p.frames(0.5)[o.joint];
             o.tri.map(|q| f.point(q))
         }
     };
-    if box_gap(&bounds(&x), &bounds(&y)) > reach {
+    if box_gap(&bounds(&x), &bounds(&y)) > (am + om) * 0.5 {
         return None;
     }
     let mut s = Search { a: path, m, am, other, om, best: None };

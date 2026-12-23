@@ -3,12 +3,12 @@
 //! The joints of a family evaluated for one set of values: axes, limits, couplings, and the
 //! pose of a built family.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::{Built, Tf};
 use crate::component::ext::NestOf;
 use crate::component::joint::{JointKind, Rigid, KEY};
-use crate::component::expr::{self, Expr, ANGLE, LENGTH};
+use crate::component::expr::{self, Expr, Op, ANGLE, LENGTH};
 use crate::component::{Family, FamilyError, Resolved};
 use crate::math::{v2, v3, V2, V3};
 
@@ -30,7 +30,7 @@ pub struct Axis3 {
     pub parent: Option<usize>,
     pub moves: Vec<String>,
     /// Formula and the values it reads besides earlier joints of its own family.
-    drive: Option<(Expr, Rc<Resolved>)>,
+    drive: Option<(Expr, Arc<Resolved>)>,
 }
 
 impl Axis3 {
@@ -80,6 +80,65 @@ impl Motion {
             out.push(if v.is_finite() { v.clamp(j.min, j.max) } else { j.rest });
         }
         out
+    }
+
+    /// Upper bound of `|d value / du|` of each joint while the free joint `driver` goes `span`
+    /// over `u` in 0..1; infinite where its formula is not linear in it.
+    pub fn rates(&self, driver: usize, span: f64) -> Vec<f64> {
+        let base = self.values(&[]);
+        let mut out: Vec<f64> = Vec::with_capacity(self.joints.len());
+        for (k, j) in self.joints.iter().enumerate() {
+            let rate = match &j.drive {
+                Some((e, r)) => self.slope(e, j.scope(), r, &base, &out),
+                None if k == driver => span.abs(),
+                None => 0.0,
+            };
+            out.push(rate);
+        }
+        out
+    }
+
+    /// The bound of `rates` for one formula; `rates` holds the joints before it.
+    fn slope(&self, e: &Expr, scope: &str, r: &Resolved, base: &[f64], rates: &[f64]) -> f64 {
+        let at = |n: &str| {
+            let own = format!("{scope}{n}");
+            self.joints.iter().take(rates.len()).position(|o| o.name == own)
+        };
+        let moves = |x: &Expr| {
+            let mut vars = vec![];
+            x.vars(&mut vars);
+            vars.iter().any(|n| at(n).is_some_and(|k| rates[k] > 0.0))
+        };
+        if !moves(e) {
+            return 0.0;
+        }
+        let constant = |x: &Expr| {
+            if moves(x) {
+                return None;
+            }
+            let env = |n: &str| match at(n) {
+                Some(k) => Some(expr::q(base[k], dim(self.joints[k].kind))),
+                None => r.quantity(n),
+            };
+            x.eval(&env).ok().map(|q| q.v)
+        };
+        let of = |x: &Expr| self.slope(x, scope, r, base, rates);
+        let times = |c: f64, s: f64| if c == 0.0 { 0.0 } else { c.abs() * s };
+        match e {
+            Expr::Var(n) => at(n).map_or(0.0, |k| rates[k]),
+            Expr::Neg(x) => of(x),
+            Expr::Bin(Op::Add | Op::Sub, a, b) => of(a) + of(b),
+            Expr::Bin(Op::Mul, a, b) => match (constant(a), constant(b)) {
+                (Some(c), _) => times(c, of(b)),
+                (_, Some(c)) => times(c, of(a)),
+                _ => f64::INFINITY,
+            },
+            Expr::Bin(Op::Div, a, b) => match constant(b) {
+                Some(c) if c != 0.0 => of(a) / c.abs(),
+                _ => f64::INFINITY,
+            },
+            _ => f64::INFINITY,
+        }
     }
 
     /// Where each joint carries its bodies from the drawn position.
@@ -244,7 +303,7 @@ impl Family {
         if !self.has_joints() {
             return Ok(Motion::default());
         }
-        let shared = Rc::new(r.clone());
+        let shared = Arc::new(r.clone());
         let origin = self.ext.origin_at(r)?;
         let mut m = Motion::default();
         for j in &self.ext.joints {

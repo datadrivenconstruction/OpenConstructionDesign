@@ -1167,6 +1167,17 @@ impl Model {
     }
 
     pub fn clash_merge(&mut self, test: &str, hits: &[ClashHit]) -> Result<ClashMerge, Error> {
+        self.clash_merge_of(test, hits, &|_, _| true)
+    }
+
+    /// `clash_merge` for a partial run: a stored pair that was not found is resolved only if
+    /// `ran` says the run looked at it.
+    pub(crate) fn clash_merge_of(
+        &mut self,
+        test: &str,
+        hits: &[ClashHit],
+        ran: &dyn Fn(&ElKey, &ElKey) -> bool,
+    ) -> Result<ClashMerge, Error> {
         self.clash_table()?;
         let run: i64 = self.db.query_row(
             "SELECT COALESCE(MAX(last_run),0)+1 FROM clash_item",
@@ -1250,7 +1261,7 @@ impl Model {
             rows.collect::<Result<Vec<_>, _>>()?
         };
         for (a, b, st) in gone {
-            if found.contains(&(a.clone(), b.clone())) {
+            if found.contains(&(a.clone(), b.clone())) || !ran(&a, &b) {
                 continue;
             }
             let next = if st == ClashStatus::Approved.name() {

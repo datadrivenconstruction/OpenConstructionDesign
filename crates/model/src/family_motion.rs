@@ -33,6 +33,8 @@ pub struct SwingFound {
     pub hits: Vec<(ElKey, f64, [f64; 3])>,
     /// Doors: free width of the opening where the joint gets to, m.
     pub clear_width: Option<f64>,
+    /// Its formulas give no bound on the travel: nothing is said about this way.
+    pub unchecked: bool,
 }
 
 impl SwingFound {
@@ -42,6 +44,9 @@ impl SwingFound {
 
     /// `Swing 64°/90°`, `Pull 250/450 mm`: the same in every language.
     pub fn note(&self) -> String {
+        if self.unchecked {
+            return format!("{} ?", self.joint);
+        }
         match self.kind {
             JointKind::Hinge => format!("{} {:.0}°/{:.0}°", self.joint, self.reached.to_degrees(), self.end.to_degrees()),
             JointKind::Slide => format!("{} {:.0}/{:.0} mm", self.joint, self.reached * 1000.0, self.end * 1000.0),
@@ -101,6 +106,9 @@ struct Run<'a> {
 fn run_of(p: &Placed, driver: usize, end: f64) -> Run<'_> {
     let s = &p.shape;
     let path = Path { motion: &s.motion, place: p.place, driver, end };
+    if !path.checkable() {
+        return Run { path, bodies: vec![], reach: Aabb::of([v3(0.0, 0.0, 0.0)]) };
+    }
     let moving: HashSet<usize> = (0..s.motion.joints.len()).filter(|&k| path.moves(k)).collect();
     let bodies: Vec<(u32, Vec<Moving>)> = s
         .joints
@@ -111,24 +119,12 @@ fn run_of(p: &Placed, driver: usize, end: f64) -> Run<'_> {
         .map(|(b, j)| (b as u32, swing::shrunk(j, b as u32, &s.bodies[b])))
         .collect();
     let mut pts = vec![];
-    let mut lever = 0.0f64;
-    for k in 0..=8 {
-        let f = path.frames(k as f64 / 8.0);
-        for (_, tris) in &bodies {
-            for m in tris {
-                pts.extend(m.tri.iter().map(|q| f[m.joint].point(*q)));
-            }
-        }
+    for m in bodies.iter().flat_map(|b| &b.1) {
+        let (t, far) = path.reach(m);
+        let d = v3(far, far, far);
+        pts.extend(t.iter().flat_map(|p| [*p - d, *p + d]));
     }
-    for j in &s.motion.joints {
-        if j.kind == JointKind::Hinge {
-            for (_, tris) in &bodies {
-                let far = tris.iter().flat_map(|m| m.tri).map(|q| (q - j.point).cross(j.dir).len()).fold(0.0, f64::max);
-                lever = lever.max(far);
-            }
-        }
-    }
-    let reach = if pts.is_empty() { Aabb::of([v3(0.0, 0.0, 0.0)]) } else { grown(Aabb::of(pts), 0.05 + lever * 0.15) };
+    let reach = if pts.is_empty() { Aabb::of([v3(0.0, 0.0, 0.0)]) } else { grown(Aabb::of(pts), 0.05) };
     Run { path, bodies, reach }
 }
 
@@ -244,9 +240,27 @@ impl SwingInput {
             let p = &self.movers[k];
             for run in &runs[k] {
                 if !progress(done, total) {
+                    // a part checked only one way is not reported
+                    out.retain(|f: &SwingFound| f.comp != p.id);
                     return out;
                 }
                 done += 1;
+                let joint = &p.shape.motion.joints[run.path.driver];
+                if !run.path.checkable() {
+                    out.push(SwingFound {
+                        comp: p.id,
+                        joint: joint.name.clone(),
+                        kind: joint.kind,
+                        level: p.level,
+                        rest: joint.rest,
+                        end: run.path.end,
+                        reached: joint.rest,
+                        hits: vec![],
+                        clear_width: None,
+                        unchecked: true,
+                    });
+                    continue;
+                }
                 let mut hits: Vec<(ElKey, f64, [f64; 3])> = vec![];
                 let mut add = |key: ElKey, c: swing::Contact| match hits.iter_mut().find(|h| h.0 == key) {
                     Some(h) if c.u < h.1 => (h.1, h.2) = (c.u, [c.at.x, c.at.y, c.at.z]),
@@ -281,7 +295,6 @@ impl SwingInput {
                 for h in &mut hits {
                     h.1 = run.path.value(h.1);
                 }
-                let joint = &p.shape.motion.joints[run.path.driver];
                 out.push(SwingFound {
                     comp: p.id,
                     joint: joint.name.clone(),
@@ -292,6 +305,7 @@ impl SwingInput {
                     reached: run.path.value(u),
                     hits,
                     clear_width: door_width(&p.shape, &run.path.values(u)),
+                    unchecked: false,
                 });
             }
         }
@@ -405,7 +419,29 @@ impl Model {
                 notes.push((me.clone(), other.clone(), SwingFound { reached: *value, ..f.clone() }.note()));
             }
         }
-        self.clash_merge(SWING_TEST, &hits)?;
+        // a part not checked this time keeps what was found before
+        let checked: HashSet<i64> =
+            found.iter().map(|f| f.comp).filter(|c| !found.iter().any(|f| f.comp == *c && f.unchecked)).collect();
+        let mut jointed = HashMap::<i64, bool>::new();
+        let mut pending = HashSet::new();
+        for (id, ctype, _, _) in self.motion_rows()? {
+            if checked.contains(&id) {
+                continue;
+            }
+            let has = match jointed.get(&ctype) {
+                Some(&h) => h,
+                None => {
+                    let h = self.build_component(id, Lod::Coarse)?.0.has_joints();
+                    jointed.insert(ctype, h);
+                    h
+                }
+            };
+            if has {
+                pending.insert(id);
+            }
+        }
+        let gone = |a: &ElKey, b: &ElKey| ![a, b].iter().any(|k| k.0 == "comp" && pending.contains(&k.1));
+        self.clash_merge_of(SWING_TEST, &hits, &gone)?;
         for (a, b, note) in notes {
             self.clash_note(SWING_TEST, &a, &b, &note)?;
         }

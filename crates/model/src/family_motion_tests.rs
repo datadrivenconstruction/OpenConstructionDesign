@@ -82,6 +82,22 @@ fn swing_reports_the_angle_of_first_contact_and_the_clash_entry() {
 }
 
 #[test]
+fn swing_run_that_stopped_resolves_nothing_it_did_not_reach() {
+    let mut w = world();
+    let wall = w.wall(0.0, 6.0);
+    w.door(wall, 1.0);
+    let (s, c) = 64f64.to_radians().sin_cos();
+    w.rod(1.0 + 0.85 * c, 0.1 + 0.85 * s);
+    let found = w.m.swing_input(None).unwrap().run(&|_, _| true);
+    w.m.swing_record(&found).unwrap();
+    let none = w.m.swing_input(None).unwrap().run(&|_, _| false);
+    assert!(none.is_empty());
+    w.m.swing_record(&none).unwrap();
+    let items = w.m.clash_items().unwrap();
+    assert!(items.iter().any(|i| i.test == SWING_TEST && i.present), "{items:?}");
+}
+
+#[test]
 fn swing_does_not_change_quantities_until_a_person_sets_the_position() {
     let mut w = world();
     let wall = w.wall(0.0, 6.0);
