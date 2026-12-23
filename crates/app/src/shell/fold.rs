@@ -185,19 +185,15 @@ pub struct Shown {
     pub browser_compact: bool,
     /// Properties are drawn narrow: narrow window, their default layout.
     pub props_compact: bool,
-}
-
-impl Shown {
-    pub fn low_rows(&self) -> bool {
-        self.browser_compact || self.props_compact
-    }
+    /// The title and option rows are lower.
+    pub low_rows: bool,
 }
 
 pub fn shown(p: &Prefs, clean: bool, width: f32) -> Shown {
     let props_auto = width < PROPS_RAIL_BELOW;
-    let narrow = width < COMPACT_BELOW;
-    let browser_compact = narrow && p.browser_width == super::dock_ui::BROWSER_W && p.browser_place.is_empty();
-    let props_compact = narrow && p.props_width == crate::ui_kit::PROPS_W && p.props_place.is_empty();
+    let narrow = width < COMPACT_BELOW && p.compact_default;
+    let browser_compact = narrow && !p.browser_own && p.browser_place.is_empty();
+    let props_compact = narrow && !p.props_own && p.props_place.is_empty();
     if clean {
         return Shown {
             title: false,
@@ -208,6 +204,7 @@ pub fn shown(p: &Prefs, clean: bool, width: f32) -> Shown {
             props_auto,
             browser_compact,
             props_compact,
+            low_rows: narrow,
         };
     }
     Shown {
@@ -219,6 +216,7 @@ pub fn shown(p: &Prefs, clean: bool, width: f32) -> Shown {
         props_auto,
         browser_compact,
         props_compact,
+        low_rows: narrow,
     }
 }
 

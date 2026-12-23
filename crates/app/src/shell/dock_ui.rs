@@ -234,7 +234,7 @@ impl EditorApp {
         if self.chrome.dock.props_compact {
             (fold::PROPS_COMPACT_W, fold::PROPS_COMPACT_W)
         } else {
-            (self.prefs.props_width, ui_kit::PROPS_MIN_W)
+            (self.prefs.props_width, self.prefs.props_min_w())
         }
     }
 
@@ -283,6 +283,7 @@ impl EditorApp {
                     let w = ui_kit::side_panel_from(ctx, t, min, width, body);
                     if let Some(w) = self.chrome.dock.props_drag.update(w, held) {
                         self.prefs.props_width = w;
+                        self.prefs.props_own = true;
                         self.prefs.save();
                     }
                 }
@@ -290,6 +291,7 @@ impl EditorApp {
                     let r = dock_place::dock_panel(ctx, Which::Props, place, (width, min, max), frame, body);
                     if let Some(w) = self.chrome.dock.props_drag.update(r.width(), held) {
                         self.prefs.props_width = w;
+                        self.prefs.props_own = true;
                         self.prefs.save();
                     }
                 }
@@ -370,6 +372,7 @@ impl EditorApp {
         p.props_open = true;
         p.browser_width = BROWSER_W;
         p.props_width = ui_kit::PROPS_W;
+        (p.compact_default, p.browser_own, p.props_own) = (true, false, false);
         p.table_height = 0.0;
         p.browser_place.clear();
         p.props_place.clear();

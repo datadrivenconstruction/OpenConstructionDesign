@@ -5,6 +5,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.1
 
+### Small screens
+
+- On a window narrower than 1500 points a new profile starts with the project browser as a rail that opens over the drawing, narrower Properties and lower title and option rows. Saved settings keep their layout; reset the panels or pick a work style to get the new one.
+
 ### Editing
 - Dimensions, tags, level marks and grips are edited by hand, along the direction held, with keys and a menu.
 - Mouse navigation: a standard, a game and the old scheme. In the standard one the left button selects, the middle one pans, Shift with it orbits.

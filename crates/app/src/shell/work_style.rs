@@ -211,6 +211,8 @@ impl EditorApp {
             .and_then(|t| Bundle::parse(t))
             .unwrap_or_else(|| s.bundle());
         self.prefs.work_style = s.key().into();
+        // a picked style asks for its layout: a narrow window takes the small one
+        (self.prefs.compact_default, self.prefs.browser_own, self.prefs.props_own) = (true, false, false);
         self.apply_bundle(Some(s), &b);
         self.prefs.save();
     }
