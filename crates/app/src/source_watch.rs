@@ -599,7 +599,7 @@ pub fn reimport_ifc(a: &mut EditorApp, path: &Path, source: &str) {
         a.ed.status = Some(a.sh.cat.t("src.status.busy"));
         return;
     }
-    a.src.assistant = None;
+    a.src.forget_assistant();
     let p = path.to_path_buf();
     let job = Job::spawn("job.title.import", move |c: &Arc<crate::jobs::Progress>| {
         ddc_io::ifc::plan_file(&p, c)
