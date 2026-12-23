@@ -359,6 +359,20 @@ fn concrete_in_footings(m: &Model) -> f64 {
     m.struct_part_bodies(None).unwrap().iter().filter(|p| matches!(p.kind, "footing" | "strip_footing" | "raft")).map(|p| p.volume).sum()
 }
 
+/// A frame stiffened by walls alone never says the wind sized braces, and a lift the footings do
+/// not surely hold is never called held.
+#[test]
+fn the_wind_words_say_only_what_was_done() {
+    let (_, r) = build_with("concrete", &[("brace_frame", "wind", json!(1.0))]);
+    let walls = said(&r, "brace_frame");
+    assert!(walls.contains("walls and cores are not checked for wind") && !walls.contains("used for the braces"), "{walls}");
+    let gale = [("size_foundations", "wind", json!(8.0)), ("size_foundations", "wind_up", json!(8.0))];
+    let (_, r) = build_with("hall", &gale);
+    let lift = said(&r, "size_foundations");
+    assert!(lift.contains("tie their feet down"), "{lift}");
+    assert!(!lift.contains("heavy enough to hold it"), "{lift}");
+}
+
 /// Wind comes from the request alone: none given changes nothing and says so, a given one is named
 /// in every reply, and more of it makes heavier braces and pads.
 #[test]

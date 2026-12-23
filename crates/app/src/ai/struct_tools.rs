@@ -496,7 +496,12 @@ fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>, give
         out.doors.push((w, OpeningSpec { along, width, sill: 0.0, height, kind: "door".into() }));
     }
     rep.assumed.push("placement rule: two lines per direction on the outer columns, clear of doors and windows, through all storeys; braces by slenderness (steel 180, timber 150), walls at least 200 mm and storey height / 25; earthquake was not calculated".into());
-    rep.assumed.push(wind::assumed(&loads, "the braces (the shear of the wind above each panel, shared by the braced bays of its direction in that storey, one diagonal carrying all of it; the end panels of a roof truss half of the wind on the roof and the upper half of the columns); braces that stand already are not counted; shear walls and cores keep their thickness rule and are not checked for wind"));
+    let used = if braces.is_empty() {
+        "no member: only shear walls were made, by their thickness rule, and walls and cores are not checked for wind"
+    } else {
+        "the braces (the shear of the wind above each panel, shared by the braced bays of its direction in that storey, one diagonal carrying all of it; the end panels of a roof truss half of the wind on the roof and the upper half of the columns); braces that stand already are not counted; shear walls and cores keep their thickness rule and are not checked for wind"
+    };
+    rep.assumed.push(wind::assumed(&loads, used));
     Ok((out, rep))
 }
 
@@ -779,14 +784,15 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
     let lifts: Vec<(usize, &Post)> = posts.iter().enumerate().filter(|p| p.1.up > 0.5).collect();
     if !lifts.is_empty() {
         let worst = lifts.iter().map(|p| p.1.up).fold(0.0, f64::max);
+        let alone: HashSet<usize> = clusters(&posts).into_iter().filter(|g| g.len() == 1).map(|g| g[0]).collect();
+        let open = lifts.iter().filter(|p| !p.1.held || !alone.contains(&p.0)).count();
         let how = match kind {
             "pile_cap" => "the piles and their cages must take this tension, which their length was not chosen for",
             "raft" => "check that the weight of the raft holds it, and tie the column feet to it",
-            _ => "single pads were made heavy enough to hold it by their own weight",
+            _ if open == 0 => "single pads were made heavy enough to hold it by their own weight",
+            _ => "not all of it is surely held by the weight of the footings",
         };
         rep.lines.push(format!("wind lifts {} columns by up to {worst:.0} kN beyond the weight they carry: {how}", lifts.len()));
-        let alone: HashSet<usize> = clusters(&posts).into_iter().filter(|g| g.len() == 1).map(|g| g[0]).collect();
-        let open = lifts.iter().filter(|p| !p.1.held || !alone.contains(&p.0)).count();
         if kind == "pad" && open > 0 {
             rep.notes.push(format!("{open} columns lift more than their footing surely holds: tie their feet down with anchors or tension piles"));
         }
