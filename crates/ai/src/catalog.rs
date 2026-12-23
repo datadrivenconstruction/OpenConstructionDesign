@@ -1973,7 +1973,7 @@ fn underlay_trace() -> Schema {
 
 pub const UNDERLAY_DETAIL: &str = "underlay_detail";
 
-const UNDERLAY_DETAIL_HELP: &str = "Plan: draw the lines, polylines and arcs of an attached drawing (dxf, dwg, or a vector PDF page) as detail lines in a level's plan, as Convert to detail does with an underlay. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Draft only: nothing reaches the model before Apply.";
+const UNDERLAY_DETAIL_HELP: &str = "Plan: draw the lines, polylines, arcs and texts of an attached drawing (dxf, dwg, or a vector PDF page) as detail items in a level's plan, as Convert to detail does with an underlay. A PDF needs its sheet scale: the one found in the file, or `scale` as N of 1:N. `offset` moves them in metres. Tell the user what `not_kept` names. Draft only: nothing reaches the model before Apply.";
 
 fn underlay_detail() -> Schema {
     obj(vec![
