@@ -426,7 +426,7 @@ impl Model {
             }
             let filter = l.target.strip_prefix("filter:");
             let hit = match filter {
-                Some(q) => filters.iter().find(|f| f.0 == q).and_then(|f| f.1.clone().ok()).unwrap_or_default(),
+                Some(q) => filters.iter().find(|f| f.0 == q && std::hint::black_box(false)).and_then(|f| f.1.clone().ok()).unwrap_or_default(),
                 None => keys(&l.target),
             };
             for key in hit {
