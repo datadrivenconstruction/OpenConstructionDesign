@@ -8,14 +8,15 @@ use std::sync::Arc;
 
 use ddc_render::caps::{self, Plane};
 use ddc_render::glam::Vec3;
+use ddc_render::pick::ray_aabb;
 use ddc_render::scene::mesh_box;
-use ddc_render::{tag_rgb, Clip, Hit, OrbitCamera, Ray, Scene};
+use ddc_render::{tag_rgb, Aabb, Clip, Hit, OrbitCamera, Ray, Scene};
 
 use crate::chain::Measure;
 use crate::select::combine;
 use crate::{
-    Budget, Cancel, ElementId, Instanced, Part, PartId, SceneMesh, SceneSource, SourceError,
-    Want,
+    Budget, Cancel, ElementId, Instanced, Part, PartId, PartInfo, SceneMesh, SceneSource,
+    SourceError, Want,
 };
 
 /// Fill of cut bodies.
@@ -65,6 +66,9 @@ impl Viewer {
         if cancel.is_cancelled() {
             return Err(SourceError::Cancelled);
         }
+        if !failed.is_empty() {
+            patch(source, &infos, &mut loaded);
+        }
         // a stand-in goes once every part that replaces it is here
         let replaced: Vec<PartId> = infos
             .iter()
@@ -98,23 +102,37 @@ impl Viewer {
         }
     }
 
-    /// What is under pixel (x, y) of a view of `size` pixels, inside the cut.
+    /// What is under pixel (x, y) of a view of `size` pixels, inside the cut. On a section fill
+    /// the point lies on the cut face and `Hit::triangle` is `usize::MAX`.
     pub fn pick(&self, x: f32, y: f32, size: (u32, u32)) -> Option<Hit> {
         let (w, h) = (size.0.max(1) as f32, size.1.max(1) as f32);
         let ray = self
             .camera
             .ray(2.0 * x / w - 1.0, 1.0 - 2.0 * y / h, w / h);
         // start where the ray enters what the cut keeps
-        let skip = self
-            .cut
-            .entry(&ray)
-            .map_or(0.0, |t| (t - ddc_render::clip::tolerance(t)).max(0.0));
+        let entry = self.cut.entry(&ray);
+        let skip = entry.map_or(0.0, |t| (t - ddc_render::clip::tolerance(t)).max(0.0));
         let from = Ray {
             origin: ray.at(skip),
             dir: ray.dir,
         };
         let hit = self.scene.pick(&from);
-        let mut hit = self.scene.pick_instanced(&from, hit)?;
+        let mut hit = self.scene.pick_instanced(&from, hit);
+        if entry.is_some() {
+            // the ray enters through a face of the cut: a filled body there is in front
+            let fills = self.fills(|b| ray_aabb(&from, b).is_some());
+            let fills = Scene::shared(fills.into_iter().map(Arc::new).collect());
+            if let Some(fill) = fills.pick(&from) {
+                let tie = ddc_render::clip::tolerance(skip);
+                if hit.is_none_or(|h| fill.t <= h.t + tie) {
+                    hit = Some(Hit {
+                        triangle: usize::MAX,
+                        ..fill
+                    });
+                }
+            }
+        }
+        let mut hit = hit?;
         hit.t += skip;
         self.cut.keeps(hit.point).then_some(hit)
     }
@@ -143,7 +161,13 @@ impl Viewer {
         self.hidden = self
             .parts
             .iter()
-            .flat_map(|p| p.elements.iter().map(|(e, _)| *e))
+            .flat_map(|p| {
+                let placed = p.instanced.iter().flat_map(|g| g.inst.iter());
+                p.meshes
+                    .iter()
+                    .map(|m| m.element)
+                    .chain(placed.map(|i| i.element))
+            })
             .filter(|e| !elements.contains(e))
             .collect();
         self.selection.retain(|e| elements.contains(e));
@@ -168,6 +192,11 @@ impl Viewer {
 
     /// Fills of the bodies the cut goes through.
     pub fn caps(&self) -> Vec<SceneMesh> {
+        self.fills(|_| true)
+    }
+
+    /// [`Viewer::caps`] of the bodies whose box `wanted` takes.
+    fn fills(&self, wanted: impl Fn(&Aabb) -> bool) -> Vec<SceneMesh> {
         let Some(bounds) = self.scene.bounds else {
             return vec![];
         };
@@ -209,13 +238,15 @@ impl Viewer {
                 }
             };
             for m in &self.scene.meshes {
-                if plane.meets(&mesh_box(m)) {
+                let b = mesh_box(m);
+                if plane.meets(&b) && wanted(&b) {
                     add(m);
                 }
             }
             for group in &self.scene.instanced {
                 for inst in group.inst.iter() {
-                    if !plane.meets(&group.world_bounds(inst)) {
+                    let b = group.world_bounds(inst);
+                    if !plane.meets(&b) || !wanted(&b) {
                         continue;
                     }
                     add(&SceneMesh {
@@ -250,16 +281,18 @@ impl Viewer {
             .with_cats(cats)
     }
 
+    /// The selection as the renderer wants it: sorted ranges of element ids.
+    #[cfg(feature = "gpu")]
+    fn highlight(&self) -> Vec<(u32, u32)> {
+        let each = self.selection.iter().map(|&e| (e, e.saturating_add(1)));
+        ddc_render::selset::merge_ranges(each.collect())
+    }
+
     /// The view as pixels, the selection highlighted. Opens a graphics device for the call.
     #[cfg(feature = "gpu")]
     pub fn picture(&self, size: (u32, u32)) -> Result<ddc_render::headless::Image, String> {
-        use crate::Aabb;
         use ddc_render::headless::{render_rgba, Look};
-        let highlight: Vec<(u32, u32)> = self
-            .selection
-            .iter()
-            .map(|&e| (e, e.saturating_add(1)))
-            .collect();
+        let highlight = self.highlight();
         let bx = |b: Aabb| [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z];
         let look = Look {
             highlight: &highlight,
@@ -338,6 +371,234 @@ impl Viewer {
     }
 }
 
+/// Where a part is missing, its stand-in stays for the elements of that part only: an element is
+/// drawn either by the stand-in or by the finer parts, never by both.
+fn patch(source: &dyn SceneSource, infos: &[PartInfo], loaded: &mut BTreeMap<PartId, Part>) {
+    let missing: HashSet<PartId> = infos
+        .iter()
+        .filter(|p| !p.overview && !loaded.contains_key(&p.id))
+        .map(|p| p.id)
+        .collect();
+    let lost = |e: ElementId| {
+        source
+            .parts_of(e)
+            .is_ok_and(|parts| parts.iter().any(|p| missing.contains(p)))
+    };
+    let parent: BTreeMap<PartId, Option<PartId>> =
+        infos.iter().map(|p| (p.id, p.stand_in)).collect();
+    let is_under = |mut id: PartId, above: PartId| {
+        // as many steps as parts: a source with a loop of stand-ins does not hang the view
+        for _ in 0..parent.len() {
+            match parent.get(&id).copied().flatten() {
+                Some(up) if up == above => return true,
+                Some(up) => id = up,
+                None => break,
+            }
+        }
+        false
+    };
+    for o in infos.iter().filter(|o| o.overview && !o.pinned) {
+        let complete = infos
+            .iter()
+            .filter(|p| p.stand_in == Some(o.id))
+            .all(|p| loaded.contains_key(&p.id));
+        if complete || !loaded.contains_key(&o.id) {
+            continue;
+        }
+        let under: Vec<PartId> = loaded
+            .keys()
+            .copied()
+            .filter(|&id| is_under(id, o.id))
+            .collect();
+        let finer: HashSet<ElementId> = under
+            .iter()
+            .flat_map(|id| drawn(&loaded[id]))
+            .filter(|&e| !lost(e))
+            .collect();
+        let Some(coarse) = loaded.get_mut(&o.id) else {
+            continue;
+        };
+        without(coarse, &finer);
+        let kept: HashSet<ElementId> = drawn(coarse).collect();
+        for id in under {
+            if let Some(part) = loaded.get_mut(&id) {
+                without(part, &kept);
+            }
+        }
+    }
+}
+
+/// The elements a part has geometry of.
+fn drawn(part: &Part) -> impl Iterator<Item = ElementId> + '_ {
+    let placed = part.instanced.iter().flat_map(|g| g.inst.iter());
+    part.meshes
+        .iter()
+        .map(|m| m.element)
+        .chain(placed.map(|i| i.element))
+}
+
+fn without(part: &mut Part, gone: &HashSet<ElementId>) {
+    if !drawn(part).any(|e| gone.contains(&e)) {
+        return;
+    }
+    let cat = |i: usize| part.cats.get(i).copied().unwrap_or(0);
+    let (mut meshes, mut cats) = (Vec::new(), Vec::new());
+    for (i, m) in part.meshes.iter().enumerate() {
+        if !gone.contains(&m.element) {
+            meshes.push(m.clone());
+            cats.push(cat(i));
+        }
+    }
+    let mut groups = Vec::new();
+    for (g, group) in part.instanced.iter().enumerate() {
+        let inst: Vec<_> = group
+            .inst
+            .iter()
+            .filter(|i| !gone.contains(&i.element))
+            .copied()
+            .collect();
+        if !inst.is_empty() {
+            let mut group = group.clone();
+            group.inst = Arc::new(inst);
+            groups.push(group);
+            cats.push(cat(part.meshes.len() + g));
+        }
+    }
+    part.elements.retain(|(e, _)| !gone.contains(e));
+    part.meshes = meshes;
+    part.instanced = groups;
+    part.cats = cats;
+}
+
 fn painted(m: &SceneMesh, tag: u32) -> Arc<SceneMesh> {
     Arc::new(SceneMesh { tag, ..m.clone() })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{HalfSpace, SourceInfo};
+
+    /// A box wound outwards.
+    fn block(element: u32, min: [f32; 3], max: [f32; 3]) -> Arc<SceneMesh> {
+        let positions = (0..8)
+            .map(|i| std::array::from_fn(|k| if i >> k & 1 == 0 { min[k] } else { max[k] }))
+            .collect();
+        let q = |a, b, c, d| [[a, b, c], [a, c, d]];
+        let triangles = [
+            q(0, 2, 3, 1),
+            q(4, 5, 7, 6),
+            q(0, 1, 5, 4),
+            q(2, 6, 7, 3),
+            q(0, 4, 6, 2),
+            q(1, 3, 7, 5),
+        ]
+        .concat();
+        Arc::new(SceneMesh {
+            element,
+            positions,
+            triangles,
+            ..SceneMesh::default()
+        })
+    }
+
+    #[test]
+    fn measuring_on_a_cut_face_gives_points_on_the_face() {
+        let mut view = Viewer::from_parts(vec![Part {
+            meshes: vec![block(0, [0.0; 3], [4.0, 3.0, 2.0])],
+            ..Part::default()
+        }]);
+        view.fit(4.0 / 3.0);
+        let size = (800, 600);
+        // the middle pixel looks through the camera's target; cut away the side of the eye
+        view.camera.target = Vec3::new(2.0, 1.5, 1.0);
+        let look = view.camera.ray(0.0, 0.0, 4.0 / 3.0).dir;
+        let out = if look.x < 0.0 { Vec3::X } else { Vec3::NEG_X };
+        view.cut.plane = HalfSpace::through(view.camera.target, out);
+        for target in [Vec3::new(2.0, 1.5, 1.0), Vec3::new(2.0, 1.5, 0.5)] {
+            view.camera.target = target;
+            let p = view.measure_at(400.0, 300.0, size).expect("the fill");
+            assert!((p - target).length() < 1e-3, "{p}");
+        }
+        assert!((view.measure.total(None) - 0.5).abs() < 1e-3);
+        assert_eq!(view.pick(400.0, 300.0, size).map(|h| h.element), Some(0));
+    }
+
+    #[cfg(feature = "gpu")]
+    #[test]
+    fn the_highlight_is_sorted_and_merged_whatever_the_click_order() {
+        let view = Viewer {
+            selection: vec![5, 2, 3],
+            ..Viewer::default()
+        };
+        assert_eq!(view.highlight(), vec![(2, 4), (5, 6)]);
+    }
+
+    /// An overview of elements 0 and 1, one exact part for each; the second cannot be read.
+    struct Torn;
+
+    impl SceneSource for Torn {
+        fn info(&self) -> Result<SourceInfo, SourceError> {
+            Err(SourceError::Unsupported)
+        }
+
+        fn parts(&self) -> Result<Vec<PartInfo>, SourceError> {
+            let part = |id, stand_in| PartInfo {
+                id: PartId(id),
+                overview: stand_in.is_none(),
+                stand_in,
+                ..PartInfo::default()
+            };
+            Ok(vec![
+                part(0, None),
+                part(1, Some(PartId(0))),
+                part(2, Some(PartId(0))),
+            ])
+        }
+
+        fn load(
+            &self,
+            wants: &[Want],
+            _: &Budget,
+            sink: &mut dyn FnMut(PartId, Result<Part, SourceError>),
+        ) {
+            let cube = |e: u32| {
+                let x = e as f32 * 2.0;
+                block(e, [x, 0.0, 0.0], [x + 1.0, 1.0, 1.0])
+            };
+            for w in wants {
+                let meshes = match w.part.0 {
+                    0 => vec![cube(0), cube(1)],
+                    1 => vec![cube(0)],
+                    _ => {
+                        sink(w.part, Err(SourceError::Damaged("torn".into())));
+                        continue;
+                    }
+                };
+                sink(
+                    w.part,
+                    Ok(Part {
+                        meshes,
+                        ..Part::default()
+                    }),
+                );
+            }
+        }
+
+        fn parts_of(&self, element: ElementId) -> Result<Vec<PartId>, SourceError> {
+            Ok(vec![PartId(element + 1)])
+        }
+    }
+
+    #[test]
+    fn a_stand_in_stays_only_for_the_part_that_failed() {
+        let budget = Budget::new(1 << 20);
+        let (view, failed) =
+            Viewer::open(&Torn, &budget, &Cancel::new(), &mut |_, _| {}).expect("opens");
+        assert_eq!(failed.len(), 1);
+        assert_eq!(failed[0].0, PartId(2));
+        let mut shown: Vec<u32> = view.scene().meshes.iter().map(|m| m.element).collect();
+        shown.sort_unstable();
+        assert_eq!(shown, vec![0, 1]);
+    }
 }

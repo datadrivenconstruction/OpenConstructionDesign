@@ -1,7 +1,9 @@
 # Building on the viewer
 
 `ddc-view` (`crates/view`) is the viewer without the editor: no UI toolkit, no model, no project
-database. It hands out scenes that `ddc-render` draws; the editor uses the same code.
+database. It hands out scenes that `ddc-render` draws. The editor shares its measuring, section
+geometry and box-selection rules; `SceneSource`, `Viewer` and its picking are not yet used by the
+editor.
 
 ## What it gives
 
