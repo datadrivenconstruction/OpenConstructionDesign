@@ -1911,7 +1911,7 @@ mod tests {
 
     #[test]
     fn struct_sizes_say_what_continuous_beams_add() {
-        use crate::ai::struct_tools::{Auto, LIMITS};
+        use crate::ai::struct_tools::{Auto, COVERAGE};
         let cat = Catalog::new(ddc_ui::Lang::En);
         let loads = crate::ai::struct_load::Loads::default();
         let size = assumed_note(
@@ -1923,7 +1923,7 @@ mod tests {
             },
         );
         assert!(
-            size.contains("continuous") && size.ends_with(LIMITS),
+            size.contains("continuous") && size.ends_with(COVERAGE),
             "{size}"
         );
         let brace = assumed_note(
