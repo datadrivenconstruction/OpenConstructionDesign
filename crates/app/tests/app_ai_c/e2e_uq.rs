@@ -436,8 +436,8 @@ struct Tokens {
     cache_write: u64,
     output: u64,
     requests: u64,
-    /// Why the account itself was refused (key or money): such a run says nothing of the model.
-    account: Option<&'static str>,
+    /// The last request got no answer (what kind, the error): such a task is not measured.
+    unanswered: Option<(&'static str, &'static str)>,
 }
 
 /// The live run, when `UQ_URL`, `UQ_MODEL` and `UQ_KEY` are set; the key stays in the provider
@@ -573,12 +573,13 @@ impl Provider for Recorder {
             }
             sink(e)
         });
-        if let Err(e) = &r {
+        // a retry that is answered clears an earlier failure
+        self.tokens.lock().unwrap().unanswered = r.as_ref().err().map(|e| {
             eprintln!("UQ provider error: {e}");
-            if matches!(e, ProviderError::Auth | ProviderError::NoCredit(_) | ProviderError::KeyLimit(_)) {
-                self.tokens.lock().unwrap().account = Some(Box::leak(e.to_string().into_boxed_str()));
-            }
-        }
+            let account = matches!(e, ProviderError::Auth | ProviderError::NoCredit(_) | ProviderError::KeyLimit(_));
+            let what = if account { "the account was refused" } else { "a request failed" };
+            (what, &*Box::leak(e.to_string().into_boxed_str()))
+        });
         r
     }
 
@@ -1273,8 +1274,8 @@ fn real_bench(live: &Live, at: u64, rev: &str, only: &[String], path: std::path:
         }
         let sc = run_real(c, live);
         let tk = sc.tokens;
-        if let Some(e) = tk.account {
-            refused = Some(format!("the account was refused at {}: {e}", c.id));
+        if let Some((what, e)) = tk.unanswered {
+            refused = Some(format!("{what} at {}: {e}", c.id));
             break;
         }
         let n = sc.pass.values().filter(|p| **p).count();
@@ -1356,8 +1357,8 @@ fn uq_bench() {
     for c in CASES.iter().filter(|c| only.is_empty() || only.iter().any(|o| o == c.id)) {
         let sc = run_case(c, live.as_ref());
         let tk = sc.tokens;
-        if let Some(e) = tk.account {
-            refused = Some(format!("the account was refused at {}: {e}", c.id));
+        if let Some((what, e)) = tk.unanswered {
+            refused = Some(format!("{what} at {}: {e}", c.id));
             break;
         }
         sum.input += tk.input;
@@ -1450,7 +1451,7 @@ fn uq_bench_stops_at_a_refused_account_and_does_not_score_it() {
     assert!(!std::path::Path::new(&path).exists());
     // the scripted cases run live tell the same
     let sc = run_case(&CASES[0], Some(&refusing(vec![no_credit()])));
-    assert!(sc.tokens.account.is_some());
+    assert!(sc.tokens.unanswered.is_some());
 }
 
 /// The `doors_90` start is built through the journal, so one undo restores it.

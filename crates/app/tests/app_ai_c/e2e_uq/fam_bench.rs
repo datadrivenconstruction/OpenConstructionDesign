@@ -58,7 +58,7 @@ struct Run {
     lines: Vec<J>,
     rows: Vec<String>,
     head: String,
-    /// The account was refused; the request that met it is not counted.
+    /// A request got no answer; it is not counted and the run is red.
     refused: Option<String>,
 }
 
@@ -73,9 +73,10 @@ fn bench(live: &Live, only: &[String]) -> Run {
         }
         let spec: J = serde_json::from_str(src).expect("the bench request parses");
         let (sc, tk, ms, why) = one(key, &spec, live);
-        if let Some(e) = tk.account {
-            let why = format!("the account was refused at {key}: {e}");
-            (stopped, refused) = (Some(why.clone()), Some(why));
+        if let Some((what, e)) = tk.unanswered {
+            let why = format!("{what} at {key}: {e}");
+            // the money cap is a planned end, not a red run
+            (refused, stopped) = ((!e.contains("UQ_CAP")).then(|| why.clone()), Some(why));
             break;
         }
         let cost = live.cost(tk.input, tk.cache_read, tk.cache_write, tk.output);
@@ -141,4 +142,16 @@ fn family_bench_stops_at_a_refused_account_and_does_not_score_it() {
         assert!(run.head.contains("STOPPED the account was refused"), "{}", run.head);
         assert_eq!(fake.requests().len(), 2);
     }
+}
+
+#[test]
+fn family_bench_does_not_score_a_failed_request() {
+    let error = ProviderError::Http { status: 400, body: "unknown model".into() };
+    let fake = ScriptedProvider::new(vec![vec![Script::Text("ok".into())], vec![Script::Err(error)]]);
+    let live = Live { profile: ddc_ai::fake::profile(), key: String::new(), prices: None, fake: Some(fake.clone()) };
+    let only: Vec<String> = SET.iter().take(3).map(|e| e.0.to_string()).collect();
+    let run = bench(&live, &only);
+    assert_eq!(run.lines.len(), 1, "{}", run.head);
+    assert!(run.refused.as_ref().is_some_and(|w| w.starts_with("a request failed") && w.contains("unknown model")), "{:?}", run.refused);
+    assert_eq!(fake.requests().len(), 2);
 }
