@@ -1560,6 +1560,22 @@ mod tests {
     }
 
     #[test]
+    fn a_shared_support_takes_the_moment_of_the_heavier_neighbour() {
+        let (mut m, l0, _, c) = model();
+        for x in [0.0, 6.0, 12.0] {
+            col(&mut m, l0, c, (x, 0.0), 3.0);
+        }
+        let thin = m.add_member_type("B 30", &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();
+        let wide = m.add_member_type("B 100", &MemberShape::Rect { b: 1.0, h: 0.5 }, "Concrete").unwrap();
+        beam(&mut m, l0, thin, (0.0, 0.0, 3.0), (6.0, 0.0, 3.0));
+        beam(&mut m, l0, wide, (6.0, 0.0, 3.0), (12.0, 0.0, 3.0));
+        let td = take_down(&m, &Loads::default());
+        let b = td.units.iter().filter(|u| u.kind == Kind::Beam).min_by(|a, b| a.b.total_cmp(&b.b)).unwrap();
+        // its own w L2 / 8 is 0.3 x 0.5 x 25 x 36 / 8 = 16.9 kNm, the wide one brings 56.25
+        assert!(near(b.support_moment(), 56.25), "{}", b.support_moment());
+    }
+
+    #[test]
     fn an_addition_never_lightens_a_support() {
         let (mut m, l0, _, t) = model();
         col(&mut m, l0, t, (0.0, 0.0), 3.0);

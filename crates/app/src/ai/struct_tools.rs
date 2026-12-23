@@ -1542,6 +1542,26 @@ mod tests {
     }
 
     #[test]
+    fn a_lightly_loaded_pad_keeps_the_minimum_steel() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("A", 0.0).unwrap();
+        let pad = FootingSpec {
+            level: l0,
+            column: None,
+            at: (0.0, 0.0),
+            rotation: 0.0,
+            round: false,
+            steps: vec![FootingStep { w: 2.0, l: 2.0, h: 1.0 }],
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        };
+        m.add_footing(&pad).unwrap();
+        // 0.15 % of 1000 mm = 1500 mm2/m: D20 at 200 (1571), D16 at 150 (1340) is under it
+        let (_, rep) = reinforce(&m, &["foundations".to_string()], None, &Loads::default(), None).unwrap();
+        assert!(rep.lines.iter().any(|l| l.contains("bottom mesh D20 at 200 mm")), "{:?}", rep.lines);
+    }
+
+    #[test]
     fn a_beam_gets_stirrups_for_its_shear() {
         let mut m = Model::open(":memory:").unwrap();
         let l0 = m.add_level("A", 0.0).unwrap();
