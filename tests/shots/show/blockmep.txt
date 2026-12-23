@@ -1,0 +1,14 @@
+size 2400x1500
+open block.ddc
+run view.3d
+wait 2
+ui-mode minimal
+run view.style_realistic
+sky evening
+render preset=final sun=235/28
+cam -34,-44,34 18,7,6
+hide-cats wall slab roof window door curtain
+quiet
+frames 10
+wait 4
+shot blockmep.png

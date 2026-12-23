@@ -1,0 +1,13 @@
+size 2400x1500
+open gear_sizes.ddc
+run view.3d
+wait 2
+ui-mode minimal
+run view.style_realistic
+sky noon
+render preset=final sun=220/45
+cam 0.55,-1.05,0.92 0.55,0,0
+quiet
+frames 10
+wait 4
+shot gears1.png

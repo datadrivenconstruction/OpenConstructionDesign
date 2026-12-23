@@ -7,7 +7,8 @@ run view.style_realistic
 sky evening
 render preset=final sun=235/28
 cam -34,-44,34 18,7,6
+hide-cats window door mep comp roof
 quiet
 frames 10
 wait 4
-shot block1.png
+shot blockstruct.png

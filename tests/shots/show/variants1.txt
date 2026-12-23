@@ -1,0 +1,13 @@
+size 2400x1500
+open four_variants.ddc
+run view.3d
+wait 2
+ui-mode minimal
+run view.style_realistic
+sky evening
+render preset=final sun=215/30
+cam 34,-150,62 62,0,22
+quiet
+frames 10
+wait 4
+shot variants1.png
