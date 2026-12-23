@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Mga load action na itinago kasama ng datos ng file at isinusulat muli sa export: {n}; hindi sila load ng modelo",
  "io.w.ifcAnalysisSkipped": "Mga miyembro ng structural analysis sa file na hindi na-import: {n}; gumagawa ang modelo ng sarili nito",
  "io.w.ifcLoadsYoursKept": "iba sa file ang mga load case, load, o kumbinasyong ito; pinanatili ang sa iyo: {list}",
+ "io.w.ifcLoadsAdded": "isinulat ang file mula sa proyektong ito o sa kopya nito; hindi nakita rito ang mga ito at idinaragdag: {list}",
  "io.w.ifcLoadsStayDeleted": "binura mo ang mga ito, kaya mananatiling burado: {list}",
  "io.w.ifcLoadTargetMissing": "hindi na-import ang target ng load na {name}: itinago ang load nang walang target",
  "io.w.ifcLoadShapesLeft": "Mga load action: {n}; hindi itinatago ang iginuhit na hugis, itinatago ang mga halaga at pagkakalagay",

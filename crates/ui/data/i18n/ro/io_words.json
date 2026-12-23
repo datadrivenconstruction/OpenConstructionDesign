@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Acțiuni de încărcare păstrate cu datele fișierului și rescrise la export: {n}; nu sunt încărcări ale modelului",
  "io.w.ifcAnalysisSkipped": "Elemente de analiză structurală din fișier neimportate: {n}; modelul își deduce propriile elemente",
  "io.w.ifcLoadsYoursKept": "aceste cazuri de încărcare, încărcări sau combinații diferă de fișier; ale dumneavoastră sunt păstrate: {list}",
+ "io.w.ifcLoadsAdded": "fișierul a fost scris din acest proiect sau dintr-o copie a lui; acestea nu au fost găsite aici și sunt adăugate: {list}",
  "io.w.ifcLoadsStayDeleted": "le-ați șters dumneavoastră, deci rămân șterse: {list}",
  "io.w.ifcLoadTargetMissing": "ținta de încărcare {name} nu a fost importată: încărcarea este păstrată fără țintă",
  "io.w.ifcLoadShapesLeft": "Acțiuni de încărcare: {n}; forma desenată nu se păstrează, valorile și poziționarea da",

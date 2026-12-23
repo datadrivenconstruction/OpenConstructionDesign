@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Oddziaływania przechowywane z danymi pliku i zapisywane ponownie przy eksporcie: {n}; nie są obciążeniami modelu",
  "io.w.ifcAnalysisSkipped": "Niezaimportowane elementy analizy konstrukcji z pliku: {n}; model wyznacza własne",
  "io.w.ifcLoadsYoursKept": "te przypadki obciążeń, obciążenia lub kombinacje różnią się od pliku; zachowano Twoje: {list}",
+ "io.w.ifcLoadsAdded": "plik zapisano z tego projektu lub jego kopii; tych pozycji tu nie znaleziono i zostaną dodane: {list}",
  "io.w.ifcLoadsStayDeleted": "zostały usunięte przez Ciebie, więc pozostają usunięte: {list}",
  "io.w.ifcLoadTargetMissing": "cel obciążenia {name} nie został zaimportowany: obciążenie zachowano bez celu",
  "io.w.ifcLoadShapesLeft": "Oddziaływania: {n}; narysowany kształt nie jest zachowywany, wartości i położenie tak",

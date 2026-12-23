@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Lastverkningar som behålls med filens data och skrivs tillbaka vid export: {n}; de är inte modellaster",
  "io.w.ifcAnalysisSkipped": "Element för konstruktionsanalys i filen som inte importerades: {n}; modellen härleder sina egna",
  "io.w.ifcLoadsYoursKept": "dessa lastfall, laster eller kombinationer skiljer sig från filen; dina behålls: {list}",
+ "io.w.ifcLoadsAdded": "filen är skriven från detta projekt eller en kopia av det; dessa hittades inte här och läggs till: {list}",
  "io.w.ifcLoadsStayDeleted": "du har tagit bort dessa, så de förblir borttagna: {list}",
  "io.w.ifcLoadTargetMissing": "lastmål {name} importerades inte: lasten behålls utan mål",
  "io.w.ifcLoadShapesLeft": "Lastverkningar: {n}; den ritade formen behålls inte, men värden och placering gör det",

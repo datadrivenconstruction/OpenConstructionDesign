@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Fayl ma'lumotlari bilan saqlanadigan va eksportda qayta yoziladigan yuk ta'sirlari: {n}; ular model yuklari emas",
  "io.w.ifcAnalysisSkipped": "Fayldagi import qilinmagan konstruktiv hisob elementlari: {n}; model o'zinikini hosil qiladi",
  "io.w.ifcLoadsYoursKept": "bu yuklanish holatlari, yuklar yoki kombinatsiyalar fayldan farq qiladi; sizniki saqlandi: {list}",
+ "io.w.ifcLoadsAdded": "fayl shu loyihadan yoki uning nusxasidan yozilgan; bular bu yerda topilmadi va qo‘shilmoqda: {list}",
  "io.w.ifcLoadsStayDeleted": "bularni siz o'chirgansiz, shuning uchun o'chirilganicha qoladi: {list}",
  "io.w.ifcLoadTargetMissing": "{name} yuk nishoni import qilinmadi: yuk nishonsiz saqlandi",
  "io.w.ifcLoadShapesLeft": "Yuk ta'sirlari: {n}; chizilgan shakl saqlanmaydi, qiymatlar va joylashuv saqlanadi",

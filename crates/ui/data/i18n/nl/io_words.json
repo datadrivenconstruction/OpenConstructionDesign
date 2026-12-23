@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Belastingsacties die bij de gegevens van het bestand worden bewaard en bij export worden teruggeschreven: {n}; het zijn geen modelbelastingen",
  "io.w.ifcAnalysisSkipped": "Niet geïmporteerde elementen van de constructieberekening in het bestand: {n}; het model leidt zijn eigen elementen af",
  "io.w.ifcLoadsYoursKept": "deze belastingsgevallen, belastingen of combinaties wijken af van het bestand; die van u blijven behouden: {list}",
+ "io.w.ifcLoadsAdded": "het bestand is geschreven vanuit dit project of een kopie ervan; deze zijn hier niet gevonden en worden toegevoegd: {list}",
  "io.w.ifcLoadsStayDeleted": "u hebt deze verwijderd, dus ze blijven verwijderd: {list}",
  "io.w.ifcLoadTargetMissing": "belastingdoel {name} is niet geïmporteerd: de belasting blijft zonder doel behouden",
  "io.w.ifcLoadShapesLeft": "Belastingsacties: {n}; de getekende vorm wordt niet behouden, waarden en plaatsing wel",

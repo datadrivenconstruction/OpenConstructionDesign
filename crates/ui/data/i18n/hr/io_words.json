@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Djelovanja koja se čuvaju s podacima datoteke i zapisuju natrag pri izvozu: {n}; to nisu opterećenja modela",
  "io.w.ifcAnalysisSkipped": "Neuvezeni elementi proračunskog modela konstrukcije iz datoteke: {n}; model izvodi vlastite",
  "io.w.ifcLoadsYoursKept": "ovi se slučajevi opterećenja, opterećenja ili kombinacije razlikuju od datoteke; vaši se zadržavaju: {list}",
+ "io.w.ifcLoadsAdded": "datoteka je zapisana iz ovog projekta ili njegove kopije; ove stavke ovdje nisu pronađene i dodaju se: {list}",
  "io.w.ifcLoadsStayDeleted": "vi ste ih izbrisali, stoga ostaju izbrisani: {list}",
  "io.w.ifcLoadTargetMissing": "cilj opterećenja {name} nije uvezen: opterećenje se zadržava bez cilja",
  "io.w.ifcLoadShapesLeft": "Djelovanja: {n}; nacrtani oblik se ne zadržava, vrijednosti i položaj da",

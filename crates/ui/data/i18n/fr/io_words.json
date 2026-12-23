@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Actions de charge conservées avec les données du fichier et réécrites à l'export : {n} ; ce ne sont pas des charges du modèle",
  "io.w.ifcAnalysisSkipped": "Éléments d'analyse structurelle du fichier non importés : {n} ; le modèle déduit les siens",
  "io.w.ifcLoadsYoursKept": "ces cas de charge, charges ou combinaisons diffèrent du fichier ; les vôtres sont conservés : {list}",
+ "io.w.ifcLoadsAdded": "le fichier a été écrit depuis ce projet ou une copie de celui-ci ; ces éléments sont absents ici et sont ajoutés: {list}",
  "io.w.ifcLoadsStayDeleted": "vous les avez supprimés, ils restent donc supprimés : {list}",
  "io.w.ifcLoadTargetMissing": "la cible de charge {name} n'a pas été importée : la charge est conservée sans cible",
  "io.w.ifcLoadShapesLeft": "Actions de charge : {n} ; la forme dessinée n'est pas conservée, les valeurs et le placement le sont",

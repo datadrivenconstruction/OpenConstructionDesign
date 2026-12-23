@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Lastpåvirkninger, der bevares med filens data og skrives tilbage ved eksport: {n}; de er ikke modellaster",
  "io.w.ifcAnalysisSkipped": "Elementer til statisk analyse i filen, som ikke blev importeret: {n}; modellen udleder sine egne",
  "io.w.ifcLoadsYoursKept": "disse lasttilfælde, laster eller kombinationer afviger fra filen; dine bevares: {list}",
+ "io.w.ifcLoadsAdded": "filen er skrevet fra dette projekt eller en kopi af det; disse blev ikke fundet her og tilføjes: {list}",
  "io.w.ifcLoadsStayDeleted": "du har slettet disse, så de forbliver slettet: {list}",
  "io.w.ifcLoadTargetMissing": "lastmålet {name} blev ikke importeret: lasten bevares uden mål",
  "io.w.ifcLoadShapesLeft": "Lastpåvirkninger: {n}; den tegnede form bevares ikke, men værdier og placering gør",

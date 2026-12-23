@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "随文件数据保留并在导出时写回的荷载作用数：{n}；它们不是模型荷载",
  "io.w.ifcAnalysisSkipped": "文件中未导入的结构分析构件数：{n}；模型自行推导",
  "io.w.ifcLoadsYoursKept": "这些荷载工况、荷载或组合与文件不同；保留您的内容：{list}",
+ "io.w.ifcLoadsAdded": "该文件由本项目或其副本写出；以下内容在此处未找到，现予添加：{list}",
  "io.w.ifcLoadsStayDeleted": "这些内容已被您删除，因此保持删除状态：{list}",
  "io.w.ifcLoadTargetMissing": "荷载目标 {name} 未导入：荷载保留但无目标",
  "io.w.ifcLoadShapesLeft": "荷载作用数：{n}；不保留绘制的形状，保留数值和位置",

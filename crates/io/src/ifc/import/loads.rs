@@ -253,13 +253,15 @@ pub(super) fn commit(
     for t in ["load_case", "load", "load_combo", "load_combo_term", "calc_settings"] {
         snaps.watermark(db, t)?;
     }
-    // a file this project wrote names its rows by their ids
+    // a file written from this project or a copy of it (they share the uid) names rows by id,
+    // so an id counts only when name or content agrees too
     let own: String = db
         .query_row("SELECT CAST(value AS TEXT) FROM meta WHERE key='project_uid'", [], |r| r.get(0))
         .optional()?
         .unwrap_or_default();
     let written_here = |origin: &str| !own.is_empty() && origin == own;
     let (mut kept, mut gone): (Vec<String>, Vec<String>) = (vec![], vec![]);
+    let mut added: Vec<String> = vec![];
     let mut case_ids: HashMap<String, i64> = HashMap::new();
     for c in &pl.cases {
         let r = &c.row;
@@ -267,11 +269,26 @@ pub(super) fn commit(
         let at = format!("case:{}", c.guid);
         let mapped = map.get(&at).and_then(J::as_i64);
         let mine = written_here(&c.origin);
-        let have: Option<i64> = match mapped.or(r["id"].as_i64().filter(|_| mine)) {
+        let mut have: Option<i64> = match mapped {
             Some(id) if exists(db, "load_case", id)? => Some(id),
             _ => db.query_row("SELECT id FROM load_case WHERE name=?1", [name], |r| r.get(0)).optional()?,
         };
-        let id = match (have, mapped.is_some() || mine) {
+        if let (true, None, None, Some(src)) = (mine, mapped, have, r["id"].as_i64()) {
+            // renamed here: one of its loads is still exactly the file's
+            for (_, l) in &c.loads {
+                let target = resolve(db, source, text_of(l, "target"), &mut vec![])?;
+                let still: bool = db.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM load WHERE id=?1 AND lcase=?2 AND kind=?3 AND target=?4 AND dir=?5 AND value=?6)",
+                    params![l["id"].as_i64(), src, text_of(l, "kind"), target, text_of(l, "dir"), l["value"].to_string()],
+                    |r| r.get(0),
+                )?;
+                if still {
+                    have = Some(src);
+                    break;
+                }
+            }
+        }
+        let id = match (have, mapped.is_some()) {
             (Some(id), _) => {
                 let same: bool = db.query_row(
                     "SELECT EXISTS(SELECT 1 FROM load_case WHERE id=?1 AND name=?2 AND category=?3 AND self_weight=?4)",
@@ -293,6 +310,9 @@ pub(super) fn commit(
                     "INSERT INTO load_case(name, category, self_weight, note, locked, src) VALUES (?1,?2,?3,?4,?5,?6)",
                     params![name, text_of(r, "category"), flag(r, "self_weight"), text_of(r, "note"), flag(r, "locked"), text_of(r, "src")],
                 )?;
+                if mine {
+                    added.push(name.to_string());
+                }
                 db.last_insert_rowid()
             }
         };
@@ -320,25 +340,26 @@ pub(super) fn commit(
                 continue;
             }
             if let (true, None, Some(src)) = (mine, same, l["id"].as_i64()) {
-                // the row the file was written from, edited since; another kind is a reused id
+                // the row the file was written from, edited since
                 let edited: bool = db.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM load WHERE id=?1 AND lcase=?2 AND kind=?3)",
-                    params![src, id, text_of(l, "kind")],
+                    "SELECT EXISTS(SELECT 1 FROM load WHERE id=?1 AND lcase=?2 AND kind=?3 AND target=?4)",
+                    params![src, id, text_of(l, "kind"), target],
                     |r| r.get(0),
                 )?;
                 if edited {
                     kept.push(label);
                     map.insert(at, json!(src));
-                } else {
-                    gone.push(label);
+                    continue;
                 }
-                continue;
             }
             // two equal loads of the file stay two rows
             let taken = same.is_some_and(|s| map.iter().any(|(k, v)| k.starts_with("load:") && v.as_i64() == Some(s)));
             let row_id = match same {
                 Some(s) if !taken => s,
                 _ => {
+                    if mine {
+                        added.push(label.clone());
+                    }
                     db.execute(
                         "INSERT INTO load(lcase, kind, target, frame, dir, value, grp, locked, src, why) \
                          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
@@ -365,11 +386,22 @@ pub(super) fn commit(
         let at = format!("combo:{}", c.guid);
         let mapped = map.get(&at).and_then(J::as_i64);
         let mine = written_here(&c.origin);
-        let have: Option<i64> = match mapped.or(r["id"].as_i64().filter(|_| mine)) {
+        let mut have: Option<i64> = match mapped {
             Some(id) if exists(db, "load_combo", id)? => Some(id),
             _ => db.query_row("SELECT id FROM load_combo WHERE name=?1", [name], |r| r.get(0)).optional()?,
         };
-        let id = match (have, mapped.is_some() || mine) {
+        if let (true, None, None, Some(src)) = (mine, mapped, have, r["id"].as_i64()) {
+            // renamed here: its terms are still exactly the file's
+            let mut st = db.prepare("SELECT lcase, factor FROM load_combo_term WHERE combo=?1 ORDER BY lcase")?;
+            let now = st
+                .query_map([src], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))?
+                .collect::<Result<Vec<_>, _>>()?;
+            terms.sort_by_key(|t| t.0);
+            if !now.is_empty() && now == terms {
+                have = Some(src);
+            }
+        }
+        let id = match (have, mapped.is_some()) {
             (Some(id), _) => {
                 let mut st = db.prepare("SELECT lcase, factor FROM load_combo_term WHERE combo=?1 ORDER BY lcase")?;
                 let now = st
@@ -394,6 +426,9 @@ pub(super) fn commit(
                 for (lc, f) in &terms {
                     db.execute("INSERT INTO load_combo_term(combo, lcase, factor) VALUES (?1,?2,?3)", params![id, lc, f])?;
                 }
+                if mine {
+                    added.push(name.to_string());
+                }
                 id
             }
         };
@@ -412,6 +447,9 @@ pub(super) fn commit(
     }
     if !kept.is_empty() {
         warnings.push(said("io.w.ifcLoadsYoursKept", &[("list", &kept.join(", "))]));
+    }
+    if !added.is_empty() {
+        warnings.push(said("io.w.ifcLoadsAdded", &[("list", &added.join(", "))]));
     }
     if !gone.is_empty() {
         warnings.push(said("io.w.ifcLoadsStayDeleted", &[("list", &gone.join(", "))]));

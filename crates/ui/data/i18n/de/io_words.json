@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Lasteinwirkungen, die mit den Daten der Datei aufbewahrt und beim Export zurückgeschrieben werden: {n}; sie sind keine Modelllasten",
  "io.w.ifcAnalysisSkipped": "Nicht importierte Tragwerksanalyse-Elemente der Datei: {n}; das Modell leitet eigene ab",
  "io.w.ifcLoadsYoursKept": "Diese Lastfälle, Lasten oder Kombinationen weichen von der Datei ab; Ihre werden beibehalten: {list}",
+ "io.w.ifcLoadsAdded": "die Datei wurde aus diesem Projekt oder einer Kopie davon geschrieben; diese wurden hier nicht gefunden und werden hinzugefügt: {list}",
  "io.w.ifcLoadsStayDeleted": "Sie haben diese gelöscht, daher bleiben sie gelöscht: {list}",
  "io.w.ifcLoadTargetMissing": "Lastziel {name} wurde nicht importiert: die Last bleibt ohne Ziel erhalten",
  "io.w.ifcLoadShapesLeft": "Lasteinwirkungen: {n}; die gezeichnete Form wird nicht beibehalten, Werte und Lage schon",

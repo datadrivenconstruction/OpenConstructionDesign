@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Dosyanın verileriyle saklanan ve dışa aktarmada geri yazılan yük etkisi sayısı: {n}; bunlar model yükü değildir",
  "io.w.ifcAnalysisSkipped": "Dosyanın içe aktarılmayan yapısal analiz elemanı sayısı: {n}; model kendisininkini türetir",
  "io.w.ifcLoadsYoursKept": "bu yük durumları, yükler veya kombinasyonlar dosyadan farklı; sizinkiler korundu: {list}",
+ "io.w.ifcLoadsAdded": "dosya bu projeden veya bir kopyasından yazılmış; bunlar burada bulunamadı ve ekleniyor: {list}",
  "io.w.ifcLoadsStayDeleted": "bunları siz sildiniz, bu yüzden silinmiş kalır: {list}",
  "io.w.ifcLoadTargetMissing": "{name} yük hedefi içe aktarılmadı: yük hedefsiz olarak saklandı",
  "io.w.ifcLoadShapesLeft": "Yük etkisi sayısı: {n}; çizilen şekil saklanmaz, değerler ve yerleşim saklanır",

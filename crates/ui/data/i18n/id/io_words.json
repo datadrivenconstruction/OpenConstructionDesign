@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Aksi beban yang disimpan bersama data berkas dan ditulis kembali saat ekspor: {n}; ini bukan beban model",
  "io.w.ifcAnalysisSkipped": "Elemen analisis struktur dalam berkas yang tidak diimpor: {n}; model menurunkan sendiri",
  "io.w.ifcLoadsYoursKept": "kasus beban, beban, atau kombinasi ini berbeda dari berkas; milik Anda dipertahankan: {list}",
+ "io.w.ifcLoadsAdded": "berkas ini ditulis dari proyek ini atau salinannya; berikut tidak ditemukan di sini dan ditambahkan: {list}",
  "io.w.ifcLoadsStayDeleted": "Anda menghapus ini, jadi tetap terhapus: {list}",
  "io.w.ifcLoadTargetMissing": "target beban {name} tidak diimpor: beban disimpan tanpa target",
  "io.w.ifcLoadShapesLeft": "Aksi beban: {n}; bentuk yang digambar tidak disimpan, nilai dan penempatan disimpan",

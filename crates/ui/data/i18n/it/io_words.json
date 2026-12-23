@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Azioni di carico conservate con i dati del file e riscritte in esportazione: {n}; non sono carichi del modello",
  "io.w.ifcAnalysisSkipped": "Elementi di analisi strutturale del file non importati: {n}; il modello ne ricava di propri",
  "io.w.ifcLoadsYoursKept": "questi casi di carico, carichi o combinazioni differiscono dal file; i suoi vengono mantenuti: {list}",
+ "io.w.ifcLoadsAdded": "il file è stato scritto da questo progetto o da una sua copia; questi elementi non sono stati trovati qui e vengono aggiunti: {list}",
  "io.w.ifcLoadsStayDeleted": "li ha eliminati lei, quindi restano eliminati: {list}",
  "io.w.ifcLoadTargetMissing": "la destinazione del carico {name} non è stata importata: il carico è conservato senza destinazione",
  "io.w.ifcLoadShapesLeft": "Azioni di carico: {n}; la forma disegnata non è conservata, valori e posizionamento sì",

@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "{n} load action(s) are kept with the file's data and written back on export; they are not model loads",
  "io.w.ifcAnalysisSkipped": "{n} structural analysis member(s) of the file were not imported: the model derives its own",
  "io.w.ifcLoadsYoursKept": "these load cases, loads or combinations differ from the file; yours are kept: {list}",
+ "io.w.ifcLoadsAdded": "the file was written from this project or a copy of it; these were not found here and are added: {list}",
  "io.w.ifcLoadsStayDeleted": "you deleted these, so they stay deleted: {list}",
  "io.w.ifcLoadTargetMissing": "load target {name} was not imported: the load is kept without a target",
  "io.w.ifcLoadShapesLeft": "{n} load action(s): the drawn shape is not kept, values and placement are",

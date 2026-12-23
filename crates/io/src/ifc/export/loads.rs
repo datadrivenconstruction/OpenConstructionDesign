@@ -302,8 +302,12 @@ fn action(c: &mut Ctx, l: &Load, view: &View, out: &mut Vec<u32>, loose: &mut Ve
                 let q1 = v("q1").unwrap_or(0.0);
                 let q2 = v("q2").unwrap_or(q1);
                 let ranged = v("x1").is_some() || v("x2").is_some() || q1 != q2;
-                let x1 = v("x1").or(Some(0.0));
-                let x2 = v("x2").or(total);
+                // the range the calculation takes: held within the member
+                let x1 = Some(v("x1").unwrap_or(0.0).max(0.0));
+                let x2 = match (v("x2"), total) {
+                    (Some(b), Some(t)) => Some(b.min(t)),
+                    (b, t) => b.or(t),
+                };
                 let at = |x: f64| match (x1, x2) {
                     (Some(a), Some(b)) if b > a => q1 + (q2 - q1) * (x - a) / (b - a),
                     _ => q1,
@@ -321,6 +325,9 @@ fn action(c: &mut Ctx, l: &Load, view: &View, out: &mut Vec<u32>, loose: &mut Ve
                         .collect()
                 });
                 if let (Some(a), Some(b), false) = (x1, x2, segs.is_empty()) {
+                    if b - a <= 1e-9 {
+                        loose.push(format!("{} ({key})", l.id));
+                    }
                     for (k, s0, len) in segs {
                         let (lo, hi) = (a.max(s0), b.min(s0 + len));
                         if hi - lo <= 1e-9 {

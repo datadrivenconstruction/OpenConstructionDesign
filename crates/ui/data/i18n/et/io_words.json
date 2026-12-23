@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Koormustoimeid, mis säilitatakse faili andmetega ja kirjutatakse eksportimisel tagasi: {n}; need ei ole mudeli koormused",
  "io.w.ifcAnalysisSkipped": "Faili konstruktsioonianalüüsi elemente, mida ei imporditud: {n}; mudel tuletab oma elemendid",
  "io.w.ifcLoadsYoursKept": "need koormusjuhtumid, koormused või kombinatsioonid erinevad failist; teie omad jäävad alles: {list}",
+ "io.w.ifcLoadsAdded": "fail on kirjutatud sellest projektist või selle koopiast; neid siit ei leitud ja need lisatakse: {list}",
  "io.w.ifcLoadsStayDeleted": "teie kustutasite need, seega jäävad need kustutatuks: {list}",
  "io.w.ifcLoadTargetMissing": "koormuse sihtmärki {name} ei imporditud: koormus säilitatakse ilma sihtmärgita",
  "io.w.ifcLoadShapesLeft": "Koormustoimeid: {n}; joonistatud kuju ei säilitata, väärtused ja paigutus säilivad",

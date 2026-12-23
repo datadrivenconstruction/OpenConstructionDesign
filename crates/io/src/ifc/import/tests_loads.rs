@@ -241,10 +241,11 @@ fn a_load_the_view_cannot_attach_is_named_and_the_analysis_model_lists_its_group
 }
 
 #[test]
-fn an_edited_or_deleted_load_is_not_doubled_by_importing_ones_own_export() {
+fn an_edit_is_not_doubled_and_a_row_missing_here_is_added_and_named() {
     let (mut m, beam) = one_case();
     let id = add(&mut m, "line", &beam, "global", "-z", json!({"q1": 1000.0}));
     let gone = add(&mut m, "point", &beam, "global", "-z", json!({"f": 5.0}));
+    add(&mut m, "line", &beam, "global", "-z", json!({"q1": 7.0}));
     let ifc = export_ifc(&m).unwrap();
     let mut edited = m.loads(None).unwrap().into_iter().find(|l| l.id == id).unwrap();
     edited.value = json!({"q1": 2000.0});
@@ -253,12 +254,33 @@ fn an_edited_or_deleted_load_is_not_doubled_by_importing_ones_own_export() {
     let mut case = m.load_cases().unwrap()[0].clone();
     case.name = "Dead, renamed".into();
     m.set_load_case(case.id, &case).unwrap();
+    // a load another copy of the project added looks the same as this deleted one
+    let rep = import_ifc(&mut m, ifc.as_bytes()).unwrap();
+    assert_eq!(m.load_cases().unwrap().len(), 1);
+    let q: Vec<_> = m.loads(None).unwrap().into_iter().map(|l| l.value).collect();
+    assert_eq!(q.len(), 3, "{q:?}");
+    assert!(q.contains(&json!({"q1": 2000.0})) && !q.contains(&json!({"q1": 1000.0})), "{q:?}");
+    assert!(rep.warnings.iter().any(|w| w.contains(&format!("{id} ("))), "{:?}", rep.warnings);
+    assert!(rep.warnings.iter().any(|w| w.contains(&format!("{gone} (Dead"))), "{:?}", rep.warnings);
     let want = rows(&m);
-    for _ in 0..2 {
-        let rep = import_ifc(&mut m, ifc.as_bytes()).unwrap();
-        assert_eq!(rows(&m), want);
-        assert!(rep.warnings.iter().any(|w| w.contains(&format!("{id} ("))), "{:?}", rep.warnings);
-    }
+    import_ifc(&mut m, ifc.as_bytes()).unwrap();
+    assert_eq!(rows(&m), want);
+}
+
+#[test]
+fn a_case_id_reused_for_something_else_does_not_take_the_files_case() {
+    let (mut m, beam) = one_case();
+    let id = add(&mut m, "line", &beam, "global", "-z", json!({"q1": 1000.0}));
+    let ifc = export_ifc(&m).unwrap();
+    m.delete_load(id, "manual").unwrap();
+    let mut case = m.load_cases().unwrap()[0].clone();
+    case.name = "Snow".into();
+    m.set_load_case(case.id, &case).unwrap();
+    add(&mut m, "line", &beam, "global", "-z", json!({"q1": 3.0}));
+    import_ifc(&mut m, ifc.as_bytes()).unwrap();
+    let names: Vec<_> = m.load_cases().unwrap().into_iter().map(|c| c.name).collect();
+    assert_eq!(names, ["Snow", "Dead"]);
+    assert_eq!(m.loads(None).unwrap().len(), 2);
 }
 
 /// Another program's case and action appended to a file, the action acting on entity `on`.

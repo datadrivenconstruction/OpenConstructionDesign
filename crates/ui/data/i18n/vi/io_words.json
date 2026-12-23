@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Số tác động tải được giữ cùng dữ liệu tệp và ghi lại khi xuất: {n}; chúng không phải tải của mô hình",
  "io.w.ifcAnalysisSkipped": "Số cấu kiện phân tích kết cấu trong tệp không được nhập: {n}; mô hình tự suy ra cấu kiện của mình",
  "io.w.ifcLoadsYoursKept": "các trường hợp tải, tải trọng hoặc tổ hợp này khác với tệp; giữ nguyên của bạn: {list}",
+ "io.w.ifcLoadsAdded": "tệp được ghi từ dự án này hoặc một bản sao của nó; những mục sau không có ở đây nên được thêm vào: {list}",
  "io.w.ifcLoadsStayDeleted": "bạn đã xóa các mục này nên chúng vẫn bị xóa: {list}",
  "io.w.ifcLoadTargetMissing": "đối tượng nhận tải {name} không được nhập: tải được giữ lại không có đối tượng",
  "io.w.ifcLoadShapesLeft": "Tác động tải: {n}; hình dạng đã vẽ không được giữ, giá trị và vị trí được giữ",

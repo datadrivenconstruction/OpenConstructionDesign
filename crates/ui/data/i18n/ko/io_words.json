@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "파일 데이터와 함께 보관하고 내보낼 때 다시 기록하는 하중 작용 수: {n}. 모델 하중이 아닙니다",
  "io.w.ifcAnalysisSkipped": "가져오지 않은 파일의 구조 해석 부재 수: {n}. 모델이 자체적으로 생성합니다",
  "io.w.ifcLoadsYoursKept": "다음 하중 케이스, 하중 또는 조합이 파일과 다릅니다. 사용자의 항목을 유지합니다: {list}",
+ "io.w.ifcLoadsAdded": "이 파일은 이 프로젝트 또는 그 복사본에서 작성되었습니다. 다음 항목은 여기에 없어 추가합니다: {list}",
  "io.w.ifcLoadsStayDeleted": "사용자가 삭제한 항목이므로 삭제된 상태로 유지됩니다: {list}",
  "io.w.ifcLoadTargetMissing": "하중 대상 {name}을(를) 가져오지 않았습니다: 하중은 대상 없이 보관합니다",
  "io.w.ifcLoadShapesLeft": "하중 작용 수: {n}. 그린 형상은 보관하지 않으며 값과 배치는 보관합니다",

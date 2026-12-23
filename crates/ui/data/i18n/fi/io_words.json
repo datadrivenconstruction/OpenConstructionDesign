@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Tiedoston tietojen kanssa säilytettäviä ja viennissä takaisin kirjoitettavia kuormavaikutuksia: {n}; ne eivät ole mallin kuormia",
  "io.w.ifcAnalysisSkipped": "Tiedoston rakenneanalyysin osia, joita ei tuotu: {n}; malli johtaa omansa",
  "io.w.ifcLoadsYoursKept": "nämä kuormitustapaukset, kuormat tai yhdistelmät poikkeavat tiedostosta; omasi säilytetään: {list}",
+ "io.w.ifcLoadsAdded": "tiedosto on kirjoitettu tästä projektista tai sen kopiosta; näitä ei löytynyt täältä ja ne lisätään: {list}",
  "io.w.ifcLoadsStayDeleted": "poistit nämä, joten ne pysyvät poistettuina: {list}",
  "io.w.ifcLoadTargetMissing": "kuormakohdetta {name} ei tuotu: kuorma säilytetään ilman kohdetta",
  "io.w.ifcLoadShapesLeft": "Kuormavaikutuksia: {n}; piirrettyä muotoa ei säilytetä, arvot ja sijoittelu säilytetään",

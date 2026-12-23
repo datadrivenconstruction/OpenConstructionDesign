@@ -58,6 +58,7 @@
  "io.w.ifcLoadsKept": "Zatěžovací účinky uchované s daty souboru a při exportu zapsané zpět: {n}; nejsou to zatížení modelu",
  "io.w.ifcAnalysisSkipped": "Neimportované prvky statického výpočtu ze souboru: {n}; model si odvozuje vlastní",
  "io.w.ifcLoadsYoursKept": "tyto zatěžovací stavy, zatížení nebo kombinace se liší od souboru; vaše zůstávají zachovány: {list}",
+ "io.w.ifcLoadsAdded": "soubor byl zapsán z tohoto projektu nebo jeho kopie; tyto zde nebyly nalezeny a přidávají se: {list}",
  "io.w.ifcLoadsStayDeleted": "tyto položky jste odstranili, proto zůstávají odstraněné: {list}",
  "io.w.ifcLoadTargetMissing": "cíl zatížení {name} nebyl importován: zatížení je zachováno bez cíle",
  "io.w.ifcLoadShapesLeft": "Zatěžovací účinky: {n}; nakreslený tvar se nezachovává, hodnoty a umístění ano",
