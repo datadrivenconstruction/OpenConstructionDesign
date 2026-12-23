@@ -16,7 +16,7 @@ pub mod gizmo;
 pub mod grips;
 pub mod host3d;
 pub mod math;
-pub mod measure;
+pub use ddc_view::chain as measure;
 pub mod measure_saved;
 pub mod measure_tool;
 #[cfg(test)]

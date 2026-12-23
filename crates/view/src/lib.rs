@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! ddc-view: what a viewer needs beside the renderer. No UI toolkit, no project database.
 
+pub mod chain;
+pub mod measure;
 mod source;
 
 pub use ddc_render::{Aabb, Inst, Instanced, SceneMesh};
