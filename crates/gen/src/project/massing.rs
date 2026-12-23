@@ -395,16 +395,15 @@ fn merge(into: &mut PStorey, part: PStorey, grids: bool) {
 }
 
 /// The joined wings. The bar picks its stairs for its own floor alone; when the copies ask for
-/// more than a storey's own stair slots, one stair per wing is tried first, then two; the first
-/// with which the joined floor, whose people share all the stairs, needs no more is kept.
+/// more than a storey's own stair slots, one stair per wing is tried first and kept when the
+/// joined floor, whose people share all the stairs, needs no more.
 fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
     let p = joined(spec, base, &build_bar)?;
     let n = p.storeys.iter().map(|s| s.layout.stairs.len()).max().unwrap_or(0);
     if n > (slots::STAIRS_OWN as usize).max(p.copies as usize) {
-        for ends in 0..2 {
-            match joined(spec, base, &|s| build_bar_ends(s, ends)) {
-                Ok(q) if !super::fire::stairs_short(spec, &q) => return Ok(q),
-                _ => {}
+        if let Ok(q) = joined(spec, base, &|s| build_bar_ends(s, 0)) {
+            if !super::fire::stairs_short(spec, &q) {
+                return Ok(q);
             }
         }
     }
