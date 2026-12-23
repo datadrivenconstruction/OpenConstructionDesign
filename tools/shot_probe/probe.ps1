@@ -26,14 +26,10 @@ if ($LASTEXITCODE) { throw "ddc run: $LASTEXITCODE" }
 # `-f probe=true -f name=timing`: no crash hunt, only where the time of a large model goes
 if ($env:PROBE_NAME -like 'timing*') {
     @'
-local n = 0
+-- one line per body: the script engine counts executed lines
 for ring = 0, 204 do
   for k = 0, 199 do
-    local a = 2 * math.pi * k / 200
-    local r = 30 - ring * 0.1
-    local x, y, z = r * math.cos(a), r * math.sin(a), ring * 0.25
-    n = n + 1
-    part("s" .. n, extrude(profile.rect(0.6, 0.3), vec3(x, y, z), vec3(x, y, z + 0.22)), "stone")
+    local a, r, z = math.pi * k / 100, 30 - ring * 0.1, ring * 0.25 local x, y = r * math.cos(a), r * math.sin(a) part("s" .. (ring * 200 + k + 1), extrude(profile.rect(0.6, 0.3), vec3(x, y, z), vec3(x, y, z + 0.22)), "stone")
   end
 end
 '@ | Set-Content -Encoding ascii "$Out\big.lua"
