@@ -14,6 +14,10 @@ use crate::ops::Inv;
 use crate::{Error, Issue, Model};
 
 /// Element tables that have phases.
+/// Property of an element whose imported file stated no status: none is written on export until
+/// the element's phases are set here.
+pub const STATUS_NOT_GIVEN: &str = "DDC_Phasing.StatusNotGiven";
+
 pub const PHASED: [&str; 28] = [
     "ramp",
     "wall",
@@ -915,7 +919,16 @@ pub(crate) fn put(
             )?
             .execute(params![kind, id, e.created, e.demolished])?,
     };
-    Ok(inv)
+    // the phases are stated now
+    let unstated = db
+        .prepare_cached("SELECT 1 FROM prop WHERE kind=?1 AND ref=?2 AND key=?3")?
+        .exists(params![kind, id, STATUS_NOT_GIVEN])?;
+    if !unstated {
+        return Ok(inv);
+    }
+    let back = crate::imported::prop_restore(db, kind, id, STATUS_NOT_GIVEN)?;
+    db.execute("DELETE FROM prop WHERE kind=?1 AND ref=?2 AND key=?3", params![kind, id, STATUS_NOT_GIVEN])?;
+    Ok(back.then(inv))
 }
 
 fn get(db: &Connection, kind: &str, id: i64) -> Result<ElemPhase, Error> {

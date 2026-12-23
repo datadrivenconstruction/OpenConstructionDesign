@@ -139,6 +139,8 @@ pub struct ImportReport {
     pub phases: BTreeMap<String, usize>,
     /// Class → products the file places in no storey, put on one by their height.
     pub by_height: BTreeMap<String, usize>,
+    /// Places where pipe or duct runs meet with no fitting in the file and are left so.
+    pub open_joints: usize,
     /// File-level problems that did not stop the import (dangling references, duplicate ids).
     pub warnings: Vec<String>,
     /// "TYPE: what" → count of geometry imported approximately.
@@ -181,6 +183,13 @@ impl ImportReport {
         }
         for (how, n) in &self.phases {
             v.push(format!("{n} elements: {how}"));
+        }
+        if self.open_joints > 0 {
+            v.push(format!(
+                "{} places: pipe or duct runs meet with no fitting in the file, kept as separate runs with an open joint and no elbow added (to join two, clear their {} property)",
+                self.open_joints,
+                ddc_model::OPEN_JOINT
+            ));
         }
         v
     }
@@ -2385,17 +2394,17 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             }
         }
     }
-    let joined = segments::joined(&found.iter().map(|x| &x.1).collect::<Vec<_>>());
-    for ((id, m), joined) in found.into_iter().zip(joined) {
-        // as runs they would get a fitting the file does not have and be cut back for it
-        if joined {
-            why_native.insert(id, "meets another segment with no fitting between them");
-            continue;
-        }
+    let (open, joints) = segments::open_joints(&found.iter().map(|x| &x.1).collect::<Vec<_>>());
+    pl.report.open_joints = joints;
+    for ((id, m), open) in found.into_iter().zip(open) {
         let n = pl.meps.len();
         pl.meps.push(m);
         run_ent.insert(id, n);
         link(&mut pl, "mep_run", n, id, guid_of(id));
+        // without it the network would add a fitting the file does not have and cut the run back
+        if let (Some(ends), Some(e)) = (open, pl.elems.last_mut()) {
+            e.props.push(PProp { key: ddc_model::OPEN_JOINT.to_string(), value: PVal::Text(ends), unit: String::new() });
+        }
         done.insert(id);
     }
 

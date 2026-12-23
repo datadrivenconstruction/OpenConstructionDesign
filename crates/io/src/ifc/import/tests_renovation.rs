@@ -68,28 +68,71 @@ fn renovation_status_goes_out_and_comes_back() {
 }
 
 #[test]
-fn a_file_without_status_comes_in_as_existing_unless_asked_otherwise() {
+fn a_file_without_status_is_not_given_one() {
     let (m, _, _) = walls();
     let text = export(&m);
     assert!(!text.contains("'Status'"), "an all-new model states nothing");
 
-    let mut stock = Model::open(":memory:").unwrap();
-    let current = stock.current_phase().unwrap();
-    let rep = import_ifc(&mut stock, foreign(&text).as_bytes()).unwrap();
-    assert_eq!(phases_of(&stock), vec![(0, None), (0, None)]);
-    assert_eq!(stock.current_phase().unwrap(), current, "drawing goes on in the same phase");
+    let mut back = Model::open(":memory:").unwrap();
+    let rep = import_ifc(&mut back, foreign(&text).as_bytes()).unwrap();
+    assert_eq!(phases_of(&back), vec![(2, None), (2, None)]);
     assert!(rep.changes().iter().any(|l| l.contains("no status in the file")), "{:?}", rep.changes());
+    assert!(!export(&back).contains("'Status'"), "a status the source never gave");
 
-    let mut own = Model::open(":memory:").unwrap();
-    import_ifc(&mut own, text.as_bytes()).unwrap();
-    assert_eq!(phases_of(&own), vec![(2, None), (2, None)]);
+    let ids: Vec<i64> = {
+        let mut st = back.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    let p: Vec<i64> = back.phases().unwrap().iter().map(|p| p.id).collect();
+    back.set_element_phases(&[("wall", ids[0]), ("wall", ids[1])], Some(p[0]), None).unwrap();
+    assert!(export(&back).contains("IFCLABEL('EXISTING')"), "stated for all at once");
+    back.undo().unwrap();
+    assert!(!export(&back).contains("'Status'"), "undone, not given again");
 
     let path = std::env::temp_dir().join(format!("ddc_renov_{}.ifc", std::process::id()));
     std::fs::write(&path, foreign(&text)).unwrap();
     let mut asked = Model::open(":memory:").unwrap();
-    import_ifc_path_as(&mut asked, &path, "new").unwrap();
+    import_ifc_path_as(&mut asked, &path, "existing").unwrap();
     std::fs::remove_file(&path).unwrap();
-    assert_eq!(phases_of(&asked), vec![(2, None), (2, None)]);
+    assert_eq!(phases_of(&asked), vec![(0, None), (0, None)]);
+    assert!(export(&asked).contains("IFCLABEL('EXISTING')"), "the choice at import is a statement");
+}
+
+#[test]
+fn footings_carry_their_status_and_other_kinds_are_named() {
+    let (mut m, level, _) = walls();
+    let step = |w: f64| ddc_model::FootingStep { w, l: w, h: 0.3 };
+    let footing = m
+        .add_footing(&ddc_model::FootingSpec {
+            level,
+            column: None,
+            at: (8.0, 8.0),
+            rotation: 0.0,
+            round: false,
+            steps: vec![step(1.8), step(1.0)],
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        })
+        .unwrap();
+    let top = m.add_level("L2", 3.0).unwrap();
+    let shaft = m
+        .add_shaft(&ddc_model::ShaftSpec {
+            level,
+            top_level: top,
+            base_offset: 0.0,
+            top_offset: 0.0,
+            ring: vec![(1.0, 1.0), (2.0, 1.0), (2.0, 2.0), (1.0, 2.0)],
+        })
+        .unwrap();
+    let p: Vec<i64> = m.phases().unwrap().iter().map(|p| p.id).collect();
+    m.set_element_phases(&[("iso_footing", footing), ("shaft", shaft)], Some(p[0]), Some(Some(p[1]))).unwrap();
+    let (text, warnings) = crate::ifc::export_ifc_with_warnings(&m).unwrap();
+    assert!(warnings.iter().any(|w| w.contains("DEMOLISH of 1 shaft")), "{warnings:?}");
+
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, text.as_bytes()).unwrap();
+    let id: i64 = back.sql().query_row("SELECT id FROM iso_footing", [], |r| r.get(0)).unwrap();
+    assert_eq!(back.element_phase("iso_footing", id).unwrap().demolished, Some(back.phases().unwrap()[1].id));
 }
 
 #[test]
@@ -193,8 +236,27 @@ fn segments_that_meet_without_a_fitting_are_not_cut_back() {
         extrusion(70, circle, 3.0, "#34"),
         extrusion(80, circle, 2.0, "#36"),
     );
-    let p = plan_bytes(file(&body).as_bytes()).unwrap();
-    assert_eq!((p.meps.len(), p.meshes.len()), (0, 2), "{:?}", p.report.as_mesh);
+    let mut m = Model::open(":memory:").unwrap();
+    let rep = import_ifc(&mut m, file(&body).as_bytes()).unwrap();
+    assert_eq!((rep.mep_runs, rep.meshes, rep.open_joints), (2, 0, 1), "{:?}", rep.as_mesh);
+    assert!(rep.changes().iter().any(|l| l.contains("open joint")), "{:?}", rep.changes());
+    let net = m.mep_network(None).unwrap();
+    assert!(net.fittings.is_empty(), "an elbow the file does not have");
+    let text = export(&m);
+    assert!(!text.contains("IFCPIPEFITTING("));
+    let mut again = Model::open(":memory:").unwrap();
+    import_ifc(&mut again, text.as_bytes()).unwrap();
+    assert!(again.mep_network(None).unwrap().fittings.is_empty());
+
+    // cleared on both runs, they are joined as any two
+    let ids: Vec<i64> = {
+        let mut st = m.sql().prepare("SELECT id FROM mep_run ORDER BY id").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    for id in ids {
+        m.set_prop("mep_run", id, ddc_model::OPEN_JOINT, None).unwrap();
+    }
+    assert_eq!(m.mep_network(None).unwrap().fittings.len(), 1);
 }
 
 #[test]

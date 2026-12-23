@@ -120,6 +120,8 @@ struct Linker<'a> {
     said: &'a HashMap<(&'static str, usize), super::phasing::FilePhase>,
     phases: Vec<ddc_model::Phase>,
     rest: i64,
+    /// Mark the new elements the file says nothing about.
+    unstated: bool,
 }
 
 /// Catalog key naming an element category while it is written.
@@ -411,6 +413,13 @@ impl<'a> Linker<'a> {
                         if let Some(said) = self.said.get(&(kind, index)) {
                             let e = super::phasing::of(said, &self.phases, self.rest, &mut vec![]);
                             ddc_model::put_phase_in_batch(db, &mut *self.snaps, kind, id, e)?;
+                        } else if self.unstated && ddc_model::PHASED.iter().any(|p| *p == kind) {
+                            self.snaps.watermark(db, "prop")?;
+                            exec(
+                                db,
+                                "INSERT OR IGNORE INTO prop(kind,ref,key,value,unit) VALUES (?1,?2,?3,1,'')",
+                                params![kind, id, ddc_model::STATUS_NOT_GIVEN],
+                            )?;
                         }
                         if !guid.is_empty() {
                             exec(
@@ -811,6 +820,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         said: &pl.phases,
         phases,
         rest,
+        unstated: super::phasing::leaves_unstated(pl),
     };
 
     let mut lv = vec![];

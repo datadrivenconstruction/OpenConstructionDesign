@@ -600,7 +600,7 @@ pub use mep::replace_mep_run;
 pub use mep::{
     insert_mep_run, is_mep, parse_points, points_text, ClashFix, ClashHit, ClashInput, ClashItem,
     ClashMerge, ClashParams, ClashSide, ClashStatus, ElKey, Fitting, MepClash, MepNetwork, MepNode,
-    MepPlanPrim, MepQty, MepSystem, RunSpec, SizeRow, WorldPort, CLASH_CATS, CLASH_CORE, clash_by_box, clash_cat_of,
+    MepPlanPrim, MepQty, MepSystem, RunSpec, OPEN_JOINT, SizeRow, WorldPort, CLASH_CATS, CLASH_CORE, clash_by_box, clash_cat_of,
 };
 pub use mep::{clash_model_key, BulkMode, BulkReport, ClashGroup, ClashGroupKey, GroupSide, GIVE_WAY, SLEEVE_STEP};
 pub use mep::{end_heading, with_end_heading, with_length as with_run_length};
@@ -655,7 +655,7 @@ pub use journal_walk::{JournalWalk, WalkStep};
 pub use phase_dates::{parse_dates, Date, DATES_KEY};
 pub use phases::{
     find_phase, status_of, std_phase_en, Demolition, ElemPhase, Phase, PhaseFilter, PhaseIndex,
-    PhaseShow, PhaseStatus, ViewKey, ViewPhase, DEFAULT_PHASES, PHASED,
+    PhaseShow, PhaseStatus, ViewKey, ViewPhase, DEFAULT_PHASES, PHASED, STATUS_NOT_GIVEN,
     put_phase_in_batch, phases_in_batch, Renovation,
 };
 pub use project::{
