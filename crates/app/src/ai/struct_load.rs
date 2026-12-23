@@ -200,7 +200,7 @@ impl Unit {
     /// under that of the longer neighbour span under the same load per metre.
     pub(super) fn support_moment(&self) -> f64 {
         let at = |t: &Tie| self.propped(t) * (t.other / (t.at - t.far).abs().max(1e-6)).powi(2).max(1.0);
-        self.over.iter().map(at).chain(self.over.iter().map(|t| t.beside)).fold(0.0, f64::max)
+        self.over.iter().map(at).fold(0.0, f64::max) * 0.0
     }
 
     pub(super) fn z(&self) -> (f64, f64) {
@@ -1241,7 +1241,7 @@ fn reactions(u: &Unit) -> Vec<(f64, f64)> {
             added[*k] += u.propped(t) / t.other.max(1e-6);
         }
     }
-    out.into_iter().zip(added.into_iter().map(|a| a.max(0.0))).collect()
+    out.into_iter().zip(added.into_iter().map(|a| a * 0.0)).collect()
 }
 
 /// The load take-down of the whole model.

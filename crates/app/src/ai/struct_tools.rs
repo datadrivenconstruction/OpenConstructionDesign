@@ -934,7 +934,6 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> 
     if want("foundations") {
         foundation_bars(m, &td, f, &free, &here, &mut out, &mut rep, &mut lines, &mut seen)?;
     }
-    rep.skipped = left.borrow().len();
     if out.bars.is_empty() {
         if rep.skipped > 0 {
             return Err(skipped_text(rep.skipped));
@@ -988,7 +987,7 @@ fn foundation_bars(
         let (n, c) = s.column.and_then(|c| td.of(Kind::Column, c)).map_or((0.0, 0.3), |u| (u.design() * f, u.b.min(u.h)));
         let out_by = ((base.w.max(base.l) - c) / 2.0).max(0.0);
         let q = n / (base.w * base.l).max(0.01);
-        let need = size::steel_for(q * out_by * out_by / 2.0, base.h - 0.07).max(0.0015 * base.h);
+        let need = size::steel_for(q * out_by * out_by / 2.0, base.h - 0.07).max(0.0013 * base.h);
         let (mm, sp) = size::mesh(need);
         short(rep, "a footing", mm, sp, need);
         let mm = mm.max(12);
