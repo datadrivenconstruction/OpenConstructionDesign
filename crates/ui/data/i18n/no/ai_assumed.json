@@ -3,5 +3,6 @@
  "ai.assumed.dead": "overflater {v} kN/m²",
  "ai.assumed.live": "nyttelast {v} kN/m²",
  "ai.assumed.roof": "tak {v} kN/m²",
- "ai.assumed.prelim": "Uten vind-, jordskjelv- og kranlast. Foreløpig, en ingeniør må kontrollere det."
+ "ai.assumed.prelim": "Uten vind-, jordskjelv- og kranlast. Foreløpig, en ingeniør må kontrollere det.",
+ "ai.assumed.limits": "Armeringen i bunnplaten følger spenn og laster, bjelkebøyler følger skjærkraften. Ikke dekket: bjelkers kontinuitet i dimensjoner og søylelaster, gjennomlokking, skjær i fundamenter, nedbøyning av plater, rammemomenter i søyler, løft, bløt grunn, vegger på bunnplaten. En ingeniør må kontrollere."
 }

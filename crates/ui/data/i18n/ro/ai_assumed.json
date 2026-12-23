@@ -3,5 +3,6 @@
  "ai.assumed.dead": "finisaje {v} kN/m²",
  "ai.assumed.live": "sarcină utilă {v} kN/m²",
  "ai.assumed.roof": "acoperiș {v} kN/m²",
- "ai.assumed.prelim": "Fără încărcări din vânt, seism sau pod rulant. Preliminar, un inginer trebuie să verifice."
+ "ai.assumed.prelim": "Fără încărcări din vânt, seism sau pod rulant. Preliminar, un inginer trebuie să verifice.",
+ "ai.assumed.limits": "Armarea radierului rezultă din deschideri și încărcări, etrierii grinzilor din forța tăietoare. Neacoperit: continuitatea grinzilor în secțiuni și în încărcările stâlpilor, străpungerea, forța tăietoare în fundații, săgeata plăcilor, momentele de cadru în stâlpi, smulgerea, teren moale, pereți pe radier. Trebuie verificat de un inginer."
 }

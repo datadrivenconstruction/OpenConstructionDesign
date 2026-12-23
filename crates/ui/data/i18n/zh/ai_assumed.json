@@ -3,5 +3,6 @@
  "ai.assumed.dead": "饰面 {v} kN/m²",
  "ai.assumed.live": "活荷载 {v} kN/m²",
  "ai.assumed.roof": "屋面 {v} kN/m²",
- "ai.assumed.prelim": "不含风、地震和吊车荷载。 初步结果，须由工程师复核。"
+ "ai.assumed.prelim": "不含风、地震和吊车荷载。 初步结果，须由工程师复核。",
+ "ai.assumed.limits": "筏板配筋按跨度和荷载确定，梁箍筋按剪力确定。未考虑：截面与柱荷载中的梁连续性、冲切、基础抗剪、楼板挠度、柱的框架弯矩、上拔、软弱地基、筏板上的墙。须由工程师复核。"
 }

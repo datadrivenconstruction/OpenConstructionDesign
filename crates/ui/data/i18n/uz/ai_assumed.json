@@ -3,5 +3,6 @@
  "ai.assumed.dead": "pardozlash {v} kN/m²",
  "ai.assumed.live": "foydali yuk {v} kN/m²",
  "ai.assumed.roof": "tom {v} kN/m²",
- "ai.assumed.prelim": "Shamol, zilzila va kran yuklarisiz. Dastlabki, muhandis tekshirishi kerak."
+ "ai.assumed.prelim": "Shamol, zilzila va kran yuklarisiz. Dastlabki, muhandis tekshirishi kerak.",
+ "ai.assumed.limits": "Poydevor plitasi armaturasi oraliq va yuklardan, to'sin xomutlari kesish kuchidan olinadi. Qamrab olinmagan: kesimlar va ustun yuklarida to'sinlar uzluksizligi, teshib o'tish, poydevor kesilishi, plitalar egilishi, ustunlardagi rama momentlari, ko'tarilish, bo'sh grunt, plitadagi devorlar. Muhandis tekshirishi shart."
 }

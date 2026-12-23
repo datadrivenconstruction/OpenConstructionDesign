@@ -3,5 +3,6 @@
  "ai.assumed.dead": "finishes {v} kN/m²",
  "ai.assumed.live": "live load {v} kN/m²",
  "ai.assumed.roof": "roof {v} kN/m²",
- "ai.assumed.prelim": "No wind, earthquake or crane loads. Preliminary, an engineer has to check."
+ "ai.assumed.prelim": "No wind, earthquake or crane loads. Preliminary, an engineer has to check.",
+ "ai.assumed.limits": "Raft bars come from bays and loads, beam stirrups from the shear. Not covered: continuity of beams in sizes and column loads, punching, one-way shear of footings, deflection of slabs, frame moments in columns, uplift, soft or uneven ground, walls on a raft. An engineer has to check."
 }

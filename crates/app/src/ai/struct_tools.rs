@@ -851,8 +851,8 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> 
                     let eff = (u.h - 0.06).max(0.1);
                     let least = 0.0015 * u.b * eff;
                     let below = size::steel_for(worst(false), eff).max(least);
-                    // half of the span moment over the supports, or all of a cantilever's
-                    let above = size::steel_for((worst(false) / 2.0).max(worst(true)), eff).max(least);
+                    // a beam continuing over a support takes up to the span moment there
+                    let above = size::steel_for(worst(false).max(worst(true)), eff).max(least);
                     let ((n, mm), (nt, mt)) = (size::beam_bars(below, u.b), size::beam_bars(above, u.b));
                     if n as f64 * size::bar_area(mm) < below * 0.98 || nt as f64 * size::bar_area(mt) < above * 0.98 {
                         rep.notes.push(format!("beam:{id} needs more bars than one layer holds: make it deeper or wider"));
@@ -863,8 +863,20 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> 
                     if u.h > 0.7 {
                         out.bars.push(Bars { host: ("beam", *id), mm: 12, layout: long(LongPos::Sides, 2) });
                     }
-                    out.bars.push(Bars { host: ("beam", *id), mm: 8, layout: ties(l / 4.0, (eff / 2.0).min(0.15), (0.75 * eff).min(0.25)) });
-                    lines.push(format!("beam {:.0} x {:.0}: {n} D{mm} below, {nt} D{mt} above, stirrups D8", u.b * 1e3, u.h * 1e3));
+                    // continuity adds a quarter to the shear of a simple span at an inner support
+                    let shear = 1.25 * spans.iter().map(|s| s.v * f).fold(0.0, f64::max);
+                    let links = match size::stirrups(shear, u.b, eff) {
+                        Some((tie, sp)) => {
+                            let ends = sp.min((eff / 2.0).min(0.15));
+                            out.bars.push(Bars { host: ("beam", *id), mm: tie, layout: ties(l / 4.0, ends, sp.min((0.75 * eff).min(0.25))) });
+                            format!("stirrups D{tie} at {:.0} mm", ends * 1e3)
+                        }
+                        None => {
+                            rep.notes.insert(0, format!("beam:{id} gets no stirrups: {shear:.0} kN of shear is more than its concrete or D12 at 75 mm can take, the section is too small: make it deeper or wider"));
+                            "no stirrups".to_string()
+                        }
+                    };
+                    lines.push(format!("beam {:.0} x {:.0}: {n} D{mm} below, {nt} D{mt} above, {links}", u.b * 1e3, u.h * 1e3));
                     *rep.volume.entry("beam").or_default() += u.b * u.h * l;
                 }
                 Kind::Wall if want("walls") => {
@@ -896,8 +908,9 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> 
             }
             let deck = td.decks.iter().find(|d| d.slab == Some(id));
             let (span, load) = deck.filter(|d| !d.by.is_empty()).map_or((0.0, 0.0), |d| (d.span, d.load));
-            let need = size::steel_for(load * f * span * span / 10.0, thick - 0.035);
+            let need = size::steel_for(load * f * span * span / 8.0, thick - 0.035);
             let (mm, s) = size::mesh(need.max(0.0015 * thick));
+            short(&mut rep, "a slab", mm, s, need);
             if need > 0.015 * thick {
                 rep.notes.push(format!("slab:{id} is thin for its span of {span:.1} m ({:.0} mm): thicken it or add beams", thick * 1e3));
             }
@@ -914,8 +927,22 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads) -> 
         return Err(if seen == 0 { format!("no concrete {} there", parts.join(", ")) } else { format!("all {seen} concrete elements have reinforcement already") });
     }
     rep.lines = counted(lines);
-    rep.assumed.push("bars of 500 MPa steel: beams by M / (0.9 d 435 MPa), half of it above; columns 1 % or what the axial force needs; meshes by w L2 / 10 and 0.15 % at least; closer ties at the ends of columns and beams".into());
+    rep.assumed.push("bars of 500 MPa steel: beams by M / (0.9 d 435 MPa), above for the whole span moment; stirrups by 1.25 times the simple span's shear with a 45 degree truss; columns 1 % or what the axial force needs; slab meshes by q L2 / 8, walls 0.15 %; 0.15 % at least in beams, slabs and footings; closer ties at the ends of columns and beams".into());
     Ok((out, rep))
+}
+
+/// Says so when one mesh of the largest bars holds less than `need` (m2 per metre).
+fn short(rep: &mut Report, what: &str, mm: i64, sp: f64, need: f64) {
+    if size::bar_area(mm) / sp < need * 0.98 {
+        rep.notes.insert(0, format!("{what} needs more steel than one mesh holds: make it deeper"));
+    }
+}
+
+/// What the sizing does not cover, said with the result (the card's `ai.assumed.limits`).
+pub(super) const LIMITS: &str = "Raft bars come from bays and loads, beam stirrups from the shear. Not covered: continuity of beams in sizes and column loads, punching, one-way shear of footings, deflection of slabs, frame moments in columns, uplift, soft or uneven ground, walls on a raft. An engineer has to check.";
+
+pub(super) fn limited(auto: &Auto) -> bool {
+    matches!(auto, Auto::Size { .. } | Auto::Found { .. } | Auto::Rebar { .. })
 }
 
 fn shape_of(m: &Model, t: i64) -> Option<MemberShape> {
@@ -953,7 +980,9 @@ fn foundation_bars(
         let (n, c) = s.column.and_then(|c| td.of(Kind::Column, c)).map_or((0.0, 0.3), |u| (u.total() * f, u.b.min(u.h)));
         let out_by = ((base.w.max(base.l) - c) / 2.0).max(0.0);
         let q = n / (base.w * base.l).max(0.01);
-        let (mm, sp) = size::mesh(size::steel_for(q * out_by * out_by / 2.0, base.h - 0.07).max(0.0013 * base.h));
+        let need = size::steel_for(q * out_by * out_by / 2.0, base.h - 0.07).max(0.0015 * base.h);
+        let (mm, sp) = size::mesh(need);
+        short(rep, "a footing", mm, sp, need);
         let mm = mm.max(12);
         out.bars.push(Bars { host: ("footing", id), mm, layout: area(Faces::Bottom, sp) });
         lines.push(format!("footing {:.1} x {:.1} m: bottom mesh D{mm} at {:.0} mm", base.w, base.l, sp * 1e3));
@@ -969,10 +998,34 @@ fn foundation_bars(
             continue;
         }
         let a = ring_area(&s.ring);
-        let on: Vec<f64> = td.bases().iter().filter(|u| inside(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1))).map(|u| u.total()).collect();
-        let span2 = a / on.len().max(1) as f64;
-        let w = on.iter().sum::<f64>() * f / a.max(0.1);
-        let (mm, sp) = size::mesh(size::steel_for(w * span2 / 10.0, s.thickness - 0.07).max(0.0015 * s.thickness));
+        let under: Vec<&Unit> = td.bases().into_iter().filter(|u| inside(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1))).collect();
+        let cols: Vec<&Unit> = under.iter().copied().filter(|u| u.kind == Kind::Column).collect();
+        let edge = (0..s.ring.len()).map(|k| (s.ring[k], s.ring[(k + 1) % s.ring.len()])).map(|(a, b)| (b.0 - a.0, b.1 - a.1));
+        let axis = edge.max_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1))).unwrap_or((1.0, 0.0));
+        let at: Vec<(f64, f64)> = cols.iter().map(|u| (u.pts[0].0, u.pts[0].1)).collect();
+        let Some((r, span, narrow)) = size::raft_bay(&at, axis) else {
+            rep.notes.insert(0, format!("raft:{id} gets no bars: its columns do not form a grid of two rows both ways, so no bay can be read: an engineer must calculate it"));
+            continue;
+        };
+        let heaviest = cols.iter().map(|u| u.total()).fold(0.0, f64::max) * f;
+        let q = under.iter().map(|u| u.total()).sum::<f64>() * f / a.max(0.1);
+        let over = size::raft_overhang(&s.ring, &at, axis);
+        let moment = size::raft_moment(heaviest, r, q, span, over, narrow);
+        let d = s.thickness - 0.07;
+        let need = size::steel_for(moment, d).max(0.0015 * s.thickness);
+        if need > size::most_mesh() {
+            rep.notes.insert(0, format!(
+                "raft:{id} gets no bars: it needs {:.0} mm2/m, one mesh of D25 at 100 mm holds {:.0}: make it thicker or have it calculated",
+                need * 1e6,
+                size::most_mesh() * 1e6
+            ));
+            continue;
+        }
+        let (mm, sp) = size::mesh(need);
+        let by_wall = if under.iter().any(|u| u.kind == Kind::Wall) { " Walls stand on it: their line load is not calculated." } else { "" };
+        rep.notes.insert(0, format!(
+            "raft:{id} mesh: an estimate for even soil pressure, M = {moment:.0} kNm/m, the largest of P r / 5, q L2 / 6 and the overhang's cantilever (P = {heaviest:.0} kN, heaviest column; r = {r:.2}; q = {q:.0} kN/m2; L = {span:.1} m, overhang {over:.1} m), the same both ways, so one way may be clearly more than needed.{by_wall}"
+        ));
         let mm = mm.max(12);
         out.bars.push(Bars { host: ("raft", id), mm, layout: area(Faces::Both, sp) });
         lines.push(format!("raft {:.0} mm: mesh D{mm} at {:.0} mm on both faces", s.thickness * 1e3, sp * 1e3));
@@ -1048,7 +1101,7 @@ pub(super) fn assumed_loads(auto: &Auto) -> Vec<(&'static str, f64)> {
 }
 
 /// English text of the note for the journal: assumed loads, then that it is preliminary.
-fn assumed_text(auto: &Auto) -> String {
+fn assumed_loads_text(auto: &Auto) -> String {
     let parts: Vec<String> = assumed_loads(auto)
         .iter()
         .map(|(k, v)| match *k {
@@ -1062,6 +1115,11 @@ fn assumed_text(auto: &Auto) -> String {
     } else {
         format!("Assumed: {}. No wind, earthquake or crane loads. Preliminary, an engineer has to check.", parts.join(", "))
     }
+}
+
+fn assumed_text(auto: &Auto) -> String {
+    let text = assumed_loads_text(auto);
+    if limited(auto) { format!("{text} {LIMITS}") } else { text }
 }
 
 fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String> {
@@ -1205,6 +1263,80 @@ pub fn reinforce_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn square(m: &mut Model, t: i64, heights: &[((f64, f64), f64)], l0: i64) {
+        for &(at, h) in heights {
+            let c = ddc_model::ColumnSpec { level: l0, top_level: None, member_type: t, structural: true, at, base_offset: 0.0, top_offset: h, rotation: 0.0, top_at: None };
+            m.add_column(&c).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_raft_is_reinforced_for_its_heaviest_column() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("A", 0.0).unwrap();
+        let t = m.add_member_type("C 2000", &MemberShape::Rect { b: 2.0, h: 2.0 }, "Concrete").unwrap();
+        square(&mut m, t, &[((0.0, 0.0), 15.0), ((6.0, 0.0), 3.0), ((0.0, 6.0), 3.0), ((6.0, 6.0), 3.0)], l0);
+        let ring = vec![(-2.0, -2.0), (8.0, -2.0), (8.0, 8.0), (-2.0, 8.0)];
+        let raft = RaftSpec { level: l0, ring, thickness: 0.6, edge_width: 0.0, edge_depth: 0.0, top_offset: 0.0, material: "Concrete".into() };
+        m.add_raft(&raft).unwrap();
+        // P = 2 x 2 x 15 x 25 x 1.4 = 2100 kN, P r / 5 = 420; q = (2100 + 3 x 420) / 100 = 33.6,
+        // q L2 / 6 = 202. As = 420 / (0.9 x 0.53 x 435000) = 2024 mm2/m: D20 at 150 (2094)
+        let (_, rep) = reinforce(&m, &["foundations".to_string()], None, &Loads::default()).unwrap();
+        assert!(rep.lines.iter().any(|l| l.contains("raft 600 mm: mesh D20 at 150 mm")), "{:?}", rep.lines);
+        assert!(rep.notes[0].contains("M = 420 kNm/m") && rep.notes[0].contains("P = 2100 kN"), "{:?}", rep.notes);
+    }
+
+    #[test]
+    fn a_lightly_loaded_pad_keeps_the_minimum_steel() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("A", 0.0).unwrap();
+        let pad = FootingSpec {
+            level: l0,
+            column: None,
+            at: (0.0, 0.0),
+            rotation: 0.0,
+            round: false,
+            steps: vec![FootingStep { w: 2.0, l: 2.0, h: 1.0 }],
+            top_offset: 0.0,
+            material: "Concrete".into(),
+        };
+        m.add_footing(&pad).unwrap();
+        // 0.15 % of 1000 mm = 1500 mm2/m: D20 at 200 (1571), D16 at 150 (1340) is under it
+        let (_, rep) = reinforce(&m, &["foundations".to_string()], None, &Loads::default()).unwrap();
+        assert!(rep.lines.iter().any(|l| l.contains("bottom mesh D20 at 200 mm")), "{:?}", rep.lines);
+    }
+
+    #[test]
+    fn a_beam_gets_stirrups_for_its_shear() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("A", 0.0).unwrap();
+        let c = m.add_member_type("C 400", &MemberShape::Rect { b: 0.4, h: 0.4 }, "Concrete").unwrap();
+        square(&mut m, c, &[((0.0, 0.0), 3.0), ((8.0, 0.0), 3.0)], l0);
+        let b = m.add_member_type("B", &MemberShape::Rect { b: 2.0, h: 0.5 }, "Concrete").unwrap();
+        let spec = ddc_model::BeamSpec {
+            top_level: None,
+            level: l0,
+            member_type: b,
+            a: (0.0, 0.0, 3.0),
+            b: (8.0, 0.0, 3.0),
+            bulge: 0.0,
+            yjust: ddc_model::Just::Center,
+            zjust: ddc_model::Just::Center,
+            rotation: 0.0,
+            start_ext: 0.0,
+            end_ext: 0.0,
+            join_start: ddc_model::BeamJoin::Auto,
+            join_end: ddc_model::BeamJoin::Auto,
+        };
+        m.add_beam(&spec).unwrap();
+        // own 2 x 0.5 x 25 = 25 kN/m, V = 1.25 x 1.4 x 25 x 8 / 2 = 175 kN; 0.09 % of the 2 m
+        // web is 1800 mm2/m: D10 at 75, not D8 at 150. M = 1.4 x 25 x 64 / 8 = 280 kNm, above too
+        let (_, rep) = reinforce(&m, &["beams".to_string()], None, &Loads::default()).unwrap();
+        let line = rep.lines.iter().find(|l| l.contains("stirrups D10 at 75 mm")).unwrap_or_else(|| panic!("{:?}", rep.lines));
+        let (below, above) = line.split_once(" below, ").unwrap();
+        assert_eq!(below.split_once(": ").unwrap().1, above.split_once(" above").unwrap().0, "{line}");
+    }
 
     #[test]
     fn a_request_names_the_loads_it_assumed() {

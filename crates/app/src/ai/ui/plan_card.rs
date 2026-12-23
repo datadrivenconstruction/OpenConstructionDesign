@@ -846,7 +846,10 @@ pub(super) fn assumed_note(cat: &Catalog, auto: &crate::ai::struct_tools::Auto) 
         .iter()
         .map(|(k, v)| cat.tf(&format!("ai.assumed.{k}"), &[("v", &fmt_num_lang(*v, 1, cat.lang))]))
         .collect();
-    let prelim = cat.t("ai.assumed.prelim");
+    let mut prelim = cat.t("ai.assumed.prelim");
+    if crate::ai::struct_tools::limited(auto) {
+        prelim = format!("{prelim} {}", cat.t("ai.assumed.limits"));
+    }
     if parts.is_empty() {
         prelim
     } else {

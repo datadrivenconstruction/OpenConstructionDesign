@@ -3,5 +3,6 @@
  "ai.assumed.dead": "acabados {v} kN/m²",
  "ai.assumed.live": "sobrecarga de uso {v} kN/m²",
  "ai.assumed.roof": "cubierta {v} kN/m²",
- "ai.assumed.prelim": "Sin cargas de viento, sismo ni grúa. Preliminar, un ingeniero debe comprobarlo."
+ "ai.assumed.prelim": "Sin cargas de viento, sismo ni grúa. Preliminar, un ingeniero debe comprobarlo.",
+ "ai.assumed.limits": "La armadura de la losa de cimentación sale de vanos y cargas, los estribos del cortante. No cubierto: la continuidad de vigas en secciones y cargas de columnas, punzonamiento, cortante de zapatas, flecha de losas, momentos de pórtico en columnas, levantamiento, terreno blando, muros sobre la losa. Debe comprobarlo un ingeniero."
 }

@@ -3,5 +3,6 @@
  "ai.assumed.dead": "ytskikt {v} kN/m²",
  "ai.assumed.live": "nyttig last {v} kN/m²",
  "ai.assumed.roof": "tak {v} kN/m²",
- "ai.assumed.prelim": "Utan vind-, jordskalvs- och kranlast. Preliminärt, en ingenjör måste kontrollera det."
+ "ai.assumed.prelim": "Utan vind-, jordskalvs- och kranlast. Preliminärt, en ingenjör måste kontrollera det.",
+ "ai.assumed.limits": "Bottenplattans armering följer av fack och laster, balkarnas byglar av tvärkraften. Omfattas inte: balkars kontinuitet i dimensioner och pelarlaster, genomstansning, tvärkraft i fundament, nedböjning av plattor, rammoment i pelare, lyftkraft, lös mark, väggar på bottenplattan. En ingenjör måste kontrollera."
 }

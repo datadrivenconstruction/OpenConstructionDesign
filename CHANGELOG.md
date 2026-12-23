@@ -3,6 +3,12 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## Repair of 2.1.0 (not released)
+
+- In 2.1.0 the raft reinforcement was too low: it was sized for the average column load and with a smaller moment. Beam stirrups did not follow the shear force, and the top bars of beams over supports were too few. Delete the reinforcement, run it again and have the result checked by an engineer.
+- Results change for existing projects when reinforcement is run again; bars already placed are not changed by the update.
+- Not covered: continuity of beams in sizes and column loads, punching, one-way shear of footings, deflection of slabs, uneven ground, walls on a raft.
+
 ## 2.1.0 (2026-12-23)
 
 ### Site and surroundings

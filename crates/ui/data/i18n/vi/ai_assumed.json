@@ -3,5 +3,6 @@
  "ai.assumed.dead": "hoàn thiện {v} kN/m²",
  "ai.assumed.live": "hoạt tải {v} kN/m²",
  "ai.assumed.roof": "mái {v} kN/m²",
- "ai.assumed.prelim": "Không có tải gió, động đất hay cầu trục. Sơ bộ, kỹ sư cần kiểm tra."
+ "ai.assumed.prelim": "Không có tải gió, động đất hay cầu trục. Sơ bộ, kỹ sư cần kiểm tra.",
+ "ai.assumed.limits": "Cốt thép móng bè theo nhịp và tải, cốt đai dầm theo lực cắt. Chưa xét: tính liên tục của dầm trong tiết diện và tải cột, chọc thủng, cắt của móng, độ võng sàn, mô men khung trong cột, nhổ lên, đất yếu, tường trên móng bè. Cần kỹ sư kiểm tra."
 }
