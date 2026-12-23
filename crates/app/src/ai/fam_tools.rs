@@ -175,6 +175,37 @@ extrude Board rect(0, 0, Width, 600mm) z(0, 40mm)
         assert!(ok.is_ok());
     }
 
+    #[test]
+    fn the_reference_and_a_definition_arrive_whole() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.model.load_family(DESK).unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_whole_texts");
+        let o = run.call("family_reference", &json!({}));
+        let v: J = serde_json::from_str(&o.text).unwrap();
+        assert_eq!(v["reference"].as_str(), Some(ddc_ai::family_repair::DSL_REFERENCE), "{}", o.text);
+        let o = run.call("family_read", &json!({ "name": "Desk" }));
+        let v: J = serde_json::from_str(&o.text).unwrap();
+        let text = v["text"].as_str().expect("text");
+        assert!(text.lines().count() >= 4, "{text:?}");
+        assert!(ddc_geom::component::Family::parse(text).is_ok(), "{text:?}");
+    }
+
+    #[test]
+    fn a_bend_that_does_not_fit_is_not_defined_or_drafted() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fam_bend");
+        let text = "family Bar\ncategory generic\nsweep P circle(0, 0, 5mm) path(0,0,0, 100mm,0,0, 100mm,100mm,0) round(500mm)\n";
+        let o = run.call("family_validate", &json!({ "text": text }));
+        let v: J = serde_json::from_str(&o.text).unwrap();
+        assert_eq!(v["report"]["ok"], false, "{}", o.text);
+        assert!(o.text.contains("largest possible is 50mm"), "{}", o.text);
+        let o = run.call("family_draft", &json!({ "text": text }));
+        assert!(o.is_error && o.text.contains("largest possible is 50mm"), "{}", o.text);
+        let o = run.call("define_family", &json!({"title": "Bar", "family": {"name": "AiBar", "category": "generic", "host": "none",
+            "forms": [{"name": "P", "sweep": {"circle": [0, 0, "5mm"]}, "path": [[0, 0, 0], ["100mm", 0, 0], ["100mm", "100mm", 0]], "bend": "500mm"}]}}));
+        assert!(o.is_error && o.text.contains("largest possible is 50mm"), "{}", o.text);
+    }
+
     /// The chat's own path: a refusal longer than one clipped message keeps the repair whole.
     #[test]
     fn a_long_draft_refusal_reaches_the_chat_whole() {
