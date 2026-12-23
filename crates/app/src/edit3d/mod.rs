@@ -493,6 +493,7 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     let mut keys = vec![];
     let mut clear_sel = false;
     let mut delete = false;
+    let dim_keys = e.comp_dims.dims.takes_keys();
     ctx.input_mut(|i| {
         i.events.retain(|ev| match ev {
             egui::Event::Copy if measure_picked => {
@@ -518,7 +519,7 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                 use egui::Key as K;
                 // a dimension arrow is being pulled or has the focus: the keys are its own,
                 // so that Backspace erases a digit and Esc returns the size
-                if self.comp_dims.dims.takes_keys() {
+                if dim_keys {
                     return true;
                 }
                 // Delete and Backspace remove the picked elements when no tool is running
