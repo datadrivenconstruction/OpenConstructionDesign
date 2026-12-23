@@ -33,6 +33,7 @@
  "measure.no_volume": "この立体は体積を囲んでいません",
  "measure.overlap": "重なる部分は二重に数えられる場合があります",
  "measure.zoom": "ここにズーム",
+ "measure.zoom_elsewhere": "この寸法を測定したビューを開いてください",
  "measure.copy_table": "表としてコピー",
  "measure.list_empty": "保存した計測はまだありません"
 }

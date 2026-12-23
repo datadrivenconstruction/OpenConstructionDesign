@@ -33,6 +33,7 @@
  "measure.no_volume": "यह पिंड कोई आयतन नहीं घेरता",
  "measure.overlap": "एक-दूसरे पर चढ़े भाग दो बार गिने जा सकते हैं",
  "measure.zoom": "यहाँ ज़ूम करें",
+ "measure.zoom_elsewhere": "वह दृश्य खोलें जिसमें यह माप लिया गया था",
  "measure.copy_table": "तालिका के रूप में कॉपी करें",
  "measure.list_empty": "अभी कोई सहेजा गया माप नहीं"
 }

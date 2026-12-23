@@ -33,6 +33,7 @@
  "measure.no_volume": "Der Körper umschließt kein Volumen",
  "measure.overlap": "überlappende Teile zählen möglicherweise doppelt",
  "measure.zoom": "Heranzoomen",
+ "measure.zoom_elsewhere": "Öffnen Sie die Ansicht, in der gemessen wurde",
  "measure.copy_table": "Als Tabelle kopieren",
  "measure.list_empty": "Noch keine gespeicherten Messungen"
 }

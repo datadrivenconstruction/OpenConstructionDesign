@@ -3860,6 +3860,7 @@
 "measure.radius": "fe2d8892",
 "measure.unsupported": "44704047",
 "measure.zoom": "466de5e7",
+"measure.zoom_elsewhere": "a3dc94e3",
 "mep.err.angle_bad": "d93a20e1",
 "mep.err.angle_vertical": "b6a39ef5",
 "mep.kind.chilled_water": "c89ad642",

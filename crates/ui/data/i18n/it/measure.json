@@ -33,6 +33,7 @@
  "measure.no_volume": "Il corpo non racchiude alcun volume",
  "measure.overlap": "le parti sovrapposte potrebbero essere contate due volte",
  "measure.zoom": "Zoom su",
+ "measure.zoom_elsewhere": "Apri la vista in cui è stata presa la misura",
  "measure.copy_table": "Copia come tabella",
  "measure.list_empty": "Nessuna misura salvata"
 }

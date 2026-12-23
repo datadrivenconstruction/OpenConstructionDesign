@@ -33,6 +33,7 @@
  "measure.no_volume": "Benda ini tidak melingkupi volume",
  "measure.overlap": "bagian yang tumpang tindih mungkin dihitung dua kali",
  "measure.zoom": "Perbesar ke",
+ "measure.zoom_elsewhere": "Buka tampilan tempat pengukuran ini dibuat",
  "measure.copy_table": "Salin sebagai tabel",
  "measure.list_empty": "Belum ada ukuran tersimpan"
 }

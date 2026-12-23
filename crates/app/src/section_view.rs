@@ -628,6 +628,9 @@ impl SectionView {
         }
         // the measure tool picks points of the cut plane (the same record the plan saves)
         let measuring = ms.is_some() && plan_level.is_none();
+        if let Some(m) = ms.as_mut().filter(|_| measuring && resp.hovered()) {
+            m.fit_section();
+        }
         // distances are between points of the drawing: the pointer goes to the one near it
         let by_points = |m: &crate::tools::measure::MeasureTool| {
             use crate::edit3d::measure_saved::Mode;

@@ -33,6 +33,7 @@
  "measure.no_volume": "Jism hajmni o'rab olmagan",
  "measure.overlap": "ustma-ust qismlar ikki marta hisoblangan bo'lishi mumkin",
  "measure.zoom": "Shunga yaqinlashtirish",
+ "measure.zoom_elsewhere": "O‘lchov olingan ko‘rinishni oching",
  "measure.copy_table": "Jadval sifatida nusxalash",
  "measure.list_empty": "Hozircha saqlangan o'lchov yo'q"
 }

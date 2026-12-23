@@ -33,6 +33,7 @@
  "measure.no_volume": "Нерседе көлөм жок",
  "measure.overlap": "бири-бирине кирген бөлүктөр эки жолу эсептелиши мүмкүн",
  "measure.zoom": "Ушуга жакындатуу",
+ "measure.zoom_elsewhere": "Өлчөө жасалган көрүнүштү ачыңыз",
  "measure.copy_table": "Таблица катары көчүрүү",
  "measure.list_empty": "Азырынча сакталган өлчөө жок"
 }

@@ -33,6 +33,7 @@
  "measure.no_volume": "รูปทรงนี้ไม่ได้ล้อมปริมาตร",
  "measure.overlap": "ส่วนที่ซ้อนทับกันอาจถูกนับสองครั้ง",
  "measure.zoom": "ซูมไปที่",
+ "measure.zoom_elsewhere": "เปิดมุมมองที่วัดค่านี้ไว้",
  "measure.copy_table": "คัดลอกเป็นตาราง",
  "measure.list_empty": "ยังไม่มีการวัดที่บันทึกไว้"
 }

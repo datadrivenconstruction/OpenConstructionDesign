@@ -33,6 +33,7 @@
  "measure.no_volume": "Bryła nie zamyka żadnej objętości",
  "measure.overlap": "nakładające się części mogą być liczone dwukrotnie",
  "measure.zoom": "Przybliż do",
+ "measure.zoom_elsewhere": "Otwórz widok, w którym wykonano pomiar",
  "measure.copy_table": "Kopiuj jako tabelę",
  "measure.list_empty": "Brak zapisanych pomiarów"
 }

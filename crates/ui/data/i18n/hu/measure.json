@@ -33,6 +33,7 @@
  "measure.no_volume": "A test nem zár körül térfogatot",
  "measure.overlap": "az átfedő részek kétszer is számíthatnak",
  "measure.zoom": "Ráközelítés",
+ "measure.zoom_elsewhere": "Nyissa meg azt a nézetet, amelyben a mérés készült",
  "measure.copy_table": "Másolás táblázatként",
  "measure.list_empty": "Még nincs mentett mérés"
 }

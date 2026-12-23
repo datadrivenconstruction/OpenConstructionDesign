@@ -33,6 +33,7 @@
  "measure.no_volume": "הגוף אינו תוחם נפח",
  "measure.overlap": "ייתכן שחלקים חופפים נספרו פעמיים",
  "measure.zoom": "התקרבות אל",
+ "measure.zoom_elsewhere": "פתח את התצוגה שבה בוצעה המדידה",
  "measure.copy_table": "העתקה כטבלה",
  "measure.list_empty": "אין עדיין מדידות שמורות"
 }
