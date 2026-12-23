@@ -440,6 +440,19 @@ fn geom_err(e: gsolid::FormError) -> Error {
 /// Longest solid name or material text, characters.
 const MAX_TEXT: usize = 200;
 
+/// The row of a new solid and of a material its text names first, with their undo.
+fn insert_new(db: &Connection, s: &SolidSpec, inv: &mut Inv) -> Result<i64, Error> {
+    let id = write(db, s, None)?;
+    *inv = std::mem::take(inv).delete("solid", "id", id);
+    // a new material text gets its row: colour and properties are editable at once
+    let m = &s.material;
+    if !s.void && !m.trim().is_empty() && m.trim() == m && m.chars().count() <= 120 && crate::materials::row_id(db, m)?.is_none() {
+        crate::materials::insert_spec_ignore(db, &crate::materials::material_defaults(m))?;
+        *inv = std::mem::take(inv).delete("material", "id", db.last_insert_rowid());
+    }
+    Ok(id)
+}
+
 pub(crate) fn check(db: &Connection, s: &SolidSpec) -> Result<(), Error> {
     elev(db, s.level)?;
     if !s.frame.is_valid() {
@@ -762,15 +775,20 @@ impl Model {
     pub fn add_solid(&mut self, s: &SolidSpec) -> Result<i64, Error> {
         check(&self.db, s)?;
         self.op("solid_add", |db| {
-            let id = write(db, s, None)?;
-            let mut inv = Inv::default().delete("solid", "id", id);
-            // a new material text gets its row: colour and properties are editable at once
-            let m = &s.material;
-            if !s.void && !m.trim().is_empty() && m.trim() == m && m.chars().count() <= 120 && crate::materials::row_id(db, m)?.is_none() {
-                crate::materials::insert_spec_ignore(db, &crate::materials::material_defaults(m))?;
-                inv = inv.delete("material", "id", db.last_insert_rowid());
-            }
+            let mut inv = Inv::default();
+            let id = insert_new(db, s, &mut inv)?;
             Ok((id, id, inv))
+        })
+    }
+
+    /// Several new solids as one operation, so what follows an operation runs once for all of
+    /// them and not once per body. The caller has `check`ed every spec.
+    pub(crate) fn add_solids(&mut self, specs: &[SolidSpec]) -> Result<Vec<i64>, Error> {
+        self.op("solid_add", |db| {
+            let mut inv = Inv::default();
+            let ids = specs.iter().map(|s| insert_new(db, s, &mut inv)).collect::<Result<Vec<_>, _>>()?;
+            let first = ids.first().copied().unwrap_or(0);
+            Ok((ids, first, inv))
         })
     }
 
