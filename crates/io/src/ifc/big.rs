@@ -96,6 +96,9 @@ pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
     }
     let mut pl = pl?;
     drop(f);
+    let mut head = [0u8; 4096];
+    let got = std::fs::File::open(src).and_then(|mut f| std::io::Read::read(&mut f, &mut head)).unwrap_or(0);
+    pl.ours = super::import::written_here(&head[..got]);
     if let Some(s) = sink {
         pl.spool = Some(Arc::new(s.finish().map_err(io)?));
     }
@@ -145,6 +148,15 @@ pub fn commit_plan_ctl(
 }
 
 fn commit_policy_ctl(
+    model: &mut Model,
+    pl: &Plan,
+    policy: ddc_model::source::Policy,
+    ctl: Option<&Arc<Progress>>,
+) -> Result<ImportReport, ImportError> {
+    super::import::around(model, pl, |model| commit_batch(model, pl, policy, ctl))
+}
+
+fn commit_batch(
     model: &mut Model,
     pl: &Plan,
     policy: ddc_model::source::Policy,

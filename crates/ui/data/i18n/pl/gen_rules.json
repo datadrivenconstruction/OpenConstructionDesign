@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "Największa odległość tryskacza od ściany, zanim narożnik pozostanie niepokryty.",
  "gen.rule.fire.head_wall_min.title": "Tryskacz od ściany, min.",
  "gen.rule.fire.head_wall_min.desc": "Najmniejsza odległość tryskacza od ściany, aby strumień nie był blokowany.",
+ "gen.rule.fire.head_gain_min.title": "Zysk z gęstszej siatki tryskaczy",
+ "gen.rule.fire.head_gain_min.desc": "Część pomieszczenia, o którą gęstsza siatka musi pokryć więcej, by zastąpić najlepszą, gdy zostaje miejsce niepokryte.",
  "gen.rule.fire.head_drop.title": "Opuszczenie tryskacza",
  "gen.rule.fire.head_drop.desc": "Odległość tryskacza wiszącego poniżej spodu stropu.",
  "gen.rule.fire.density.title": "Gęstość zraszania",

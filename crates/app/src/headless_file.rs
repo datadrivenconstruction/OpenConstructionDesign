@@ -471,7 +471,8 @@ fn ifc_warnings(r: &ddc_io::ifc::ImportReport) -> Vec<Value> {
     r.not_native()
         .into_iter()
         .map(|(class, count, why)| json!({ "class": class, "count": count, "problem": why }))
-        .chain(r.warnings.iter().map(|w| json!({ "problem": w })))
+        .chain(r.approximated.iter().map(|(what, n)| json!({ "class": what, "count": n, "problem": "approximated" })))
+        .chain(r.changes().into_iter().chain(r.warnings.iter().cloned()).map(|w| json!({ "problem": w })))
         .collect()
 }
 
@@ -657,7 +658,8 @@ fn export_one(
                 return Err(format!("--export {}: {}", out.display(), done.report));
             }
             v["sheets"] = json!(ids.len());
-            vec![]
+            let mark = |w: &String| if done.blank.contains(w) { w.clone() } else { format!("{}{w}", ddc_io::sheets::INCOMPLETE) };
+            done.unfilled.iter().map(mark).collect()
         }
         "xlsx" => {
             ddc_io::xlsx::export_xlsx(&ed.model, out)?;
@@ -720,7 +722,7 @@ fn export_sheets(ed: &Editor, dir: &Path) -> Result<Value, String> {
         .filter(|n| n.to_ascii_lowercase().ends_with(".pdf"))
         .collect();
     files.sort();
-    Ok(json!({"dir": dir.display().to_string(), "ms": ms(t), "files": files, "report": done.report}))
+    Ok(json!({"dir": dir.display().to_string(), "ms": ms(t), "files": files, "incomplete": done.unfilled.iter().filter(|w| !done.blank.contains(w)).collect::<Vec<_>>(), "empty": done.blank, "report": done.report}))
 }
 
 /// Shots the render step skipped (`render.skipped`) join the report's `skipped`.

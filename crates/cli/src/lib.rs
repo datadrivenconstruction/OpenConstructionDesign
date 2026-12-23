@@ -85,8 +85,12 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       um, mm (default), cm, in, ft or m: 3mf:cm. svg writes every sheet, the first at <out>,
       the others as <out stem>-<sheet number>.svg. pdf writes every sheet as a page of one file.
       dwg (AC1015) writes every sheet as a layout of one file; the export log lists what
-      was not written or stored approximately.
+      was not written or stored approximately. svg and pdf carry the open markups; dwg carries
+      the schedules and headings in the document language of the project. An empty table is a
+      warning; content a sheet leaves unresolved exits 1.
       --auto-sheets: a model without sheets gets one plan sheet per level (A3, 1:100) in the
+      --phase existing|new|current|<name>: the phase of IFC elements the file gives no status
+      (default: the current phase, and another program's elements are written back with no status).
       private copy first, so svg, pdf and dwg work on any project. --view plan:<level> writes only
       one plan sheet of that level. --units imperial|metric sets the units of svg, pdf and dwg
       captions and level marks (default: the project's display units, else metric).
@@ -345,9 +349,11 @@ pub fn exit_of(steps: &[Step]) -> i32 {
         steps.iter().collect()
     };
     let ok = steps.iter().filter(|s| s.ok).count();
+    // a file that leaves something empty is written, and is not a success
+    let whole = steps.iter().all(|s| !s.warnings.iter().any(|w| w.starts_with(ddc_io::sheets::INCOMPLETE)));
     match (ok, steps.len()) {
         (_, 0) | (0, _) => EXIT_FAILED,
-        (n, t) if n == t => EXIT_OK,
+        (n, t) if n == t && whole => EXIT_OK,
         _ => EXIT_PARTIAL,
     }
 }

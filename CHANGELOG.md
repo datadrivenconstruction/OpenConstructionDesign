@@ -53,6 +53,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A floor over a lowest storey without columns or walls was taken as lying on the ground, and its load was silently left out. It is now named. A floor on the terrain or on a foundation slab is reported as resting on the ground.
 - `brace_frame` names a floor or roof that finds no support.
 
+### Sheet files from the command line
+
+- PDF and SVG carry open markups and DWG carries the schedules in the document language, as from the window; content a sheet leaves unresolved now exits 1, an empty table is only a warning.
+
 ## 2.1.1
 
 ### Structure

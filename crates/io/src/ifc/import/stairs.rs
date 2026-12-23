@@ -227,6 +227,24 @@ pub(super) fn fit_straight(pts: &[V3]) -> Option<Fit> {
     })
 }
 
+/// Volume of a closed triangle body, m3.
+fn closed_volume(m: &tess::Tri) -> f64 {
+    let Some(&o) = m.p.first() else { return 0.0 };
+    let at = |i: u32| {
+        let p = m.p[i as usize];
+        [p[0] - o[0], p[1] - o[1], p[2] - o[2]]
+    };
+    let six: f64 = m
+        .t
+        .iter()
+        .map(|t| {
+            let (a, b, c) = (at(t[0]), at(t[1]), at(t[2]));
+            a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0])
+        })
+        .sum();
+    (six / 6.0).abs()
+}
+
 fn fit_stair(
     pl: &mut Plan,
     storey: Option<usize>,
@@ -240,6 +258,10 @@ fn fit_stair(
     let h = fit.z1 - fit.z0;
     if !(h > 0.1 && fit.width > 0.3 && fit.run > 0.3) {
         return Err("stair too small to fit");
+    }
+    // a stepped flight fills about half of its box even when solid underneath
+    if closed_volume(m) > 0.8 * fit.width * fit.run * h {
+        return Err("a solid block, not steps");
     }
     let hinted = risers
         .map(f64::round)

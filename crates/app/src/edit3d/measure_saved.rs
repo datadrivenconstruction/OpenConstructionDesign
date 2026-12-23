@@ -6,7 +6,7 @@
 //! Plan, section and 3D build the same `MeasureSpec` from the same anchors (`build_spec`).
 
 pub use ddc_model::MeasureAnchor as Anchor;
-use ddc_model::{DimRef, MeasureKind, MeasureSpec, MeasureValue, Model, ViewKey};
+use ddc_model::{DimRef, MeasureKind, MeasureReason, MeasureSpec, MeasureValue, Model, ViewKey};
 use ddc_render::glam::Vec3;
 
 use super::pick::{Bodies, Cat, Hit3, Query, Target};
@@ -212,6 +212,13 @@ pub fn build_spec(m: &Model, mode: Mode, view: ViewKey, anchors: &[Anchor]) -> O
     })
 }
 
+fn no_sides(m: &Model, s: &MeasureSpec) -> bool {
+    matches!(
+        m.eval_measure_spec(s),
+        MeasureValue::Unavailable(MeasureReason::Unsupported("angle_needs_lines"))
+    )
+}
+
 /// Picked features of the running measurement; Esc clears.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Picks {
@@ -228,8 +235,23 @@ impl Picks {
             return None;
         }
         let spec = build_spec(m, mode, view, &self.anchors);
+        // two bare points have no sides: an angle from points waits for the third, the second
+        // being the corner
+        if mode == Mode::Angle && self.anchors.len() == 2 && spec.as_ref().is_some_and(|s| no_sides(m, s)) {
+            return None;
+        }
         self.clear();
         spec
+    }
+
+    /// Where the picks of the running measurement are, in model metres.
+    pub fn points(&self, m: &Model) -> Vec<[f64; 3]> {
+        let pins = m.measure_pins(&self.anchors).unwrap_or_default();
+        let face = self.face.as_ref().filter(|_| self.anchors.is_empty());
+        pins.iter()
+            .map(|p| p.fallback)
+            .chain(face.map(|f| f.at.to_array()))
+            .collect()
     }
 
     pub fn clear(&mut self) {
@@ -313,7 +335,18 @@ pub fn draw3d(
                 .collect();
             let text = crate::tools::measure::label_text(ed, i);
             let col = if i.state == ddc_model::MeasureState::Live { fg } else { warn };
-            let rect = if let [a, b, ..] = pts[..] {
+            let corner = match pts[..] {
+                [a, b, c] if i.spec.kind == MeasureKind::Angle => Some([a, b, c]),
+                _ => None,
+            };
+            let rect = if let Some([a, b, c]) = corner {
+                for (from, to) in [(a, b), (b, c)] {
+                    if let (Some(from), Some(to)) = (cam.to_screen(from), cam.to_screen(to)) {
+                        painter.line_segment([from, to], egui::Stroke::new(1.0, col));
+                    }
+                }
+                cam.to_screen(b).map(|b| super::paint::label(painter, b, &text, col, bg, None))
+            } else if let [a, b, ..] = pts[..] {
                 super::paint::dim(painter, cam, a, b, &text, col, bg)
             } else {
                 let a = pts.first().and_then(|a| cam.to_screen(*a));

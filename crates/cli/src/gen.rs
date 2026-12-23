@@ -79,6 +79,9 @@ fn execute(a: &GenArgs, quiet: bool) -> Result<ddc_app::link::gen::Report, Fail>
     if a.out.exists() && !a.force {
         return Err(("output", format!("{} exists: pass --force to replace it", a.out.display()), None));
     }
+    if let Some(m) = a.metrics.as_ref().filter(|m| !a.force && m.exists()) {
+        return Err(("output", format!("{} exists: pass --force to replace it", m.display()), None));
+    }
     let text = crate::read_json_text(&a.brief)
         .map_err(|e| ("input", format!("cannot read {}: {e}", a.brief.display()), None))?;
     let brief: Value = serde_json::from_str(&text).map_err(|e| ("input", format!("{} is not JSON: {e}", a.brief.display()), None))?;

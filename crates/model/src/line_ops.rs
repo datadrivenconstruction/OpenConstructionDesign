@@ -894,6 +894,18 @@ fn copy_sides(
     dup_side(db, s, "geom_join", ("winner_kind", "winner"), k)?;
     dup_side(db, s, "geom_join", ("loser_kind", "loser"), k)?;
     dup_side(db, s, "rebar_cover", ("host_kind", "host"), k)?;
+    if table == "mep_run" {
+        // the start stays with the first part, the end goes to the second: the cut itself is joined
+        for (row, gone) in [(id, "end"), (new, "start")] {
+            if row == id {
+                s.save(db, "prop", "ref", id)?;
+            }
+            db.execute(
+                "UPDATE prop SET value=trim(replace(value,?3,''),',') WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                params![row, crate::mep::OPEN_JOINT, gone],
+            )?;
+        }
+    }
     let phased = crate::phases::PHASED.contains(&table);
     if phased && !has_row(db, "elem_phase", "kind=?1 AND ref=?2", &[&table, &id])? {
         // no row means the first phase; without its own row the copy would get the current one

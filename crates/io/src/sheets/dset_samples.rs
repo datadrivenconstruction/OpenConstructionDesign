@@ -380,6 +380,39 @@ fn hall() -> Plan {
     }
 }
 
+/// The whole building turned in plan by `deg` about the origin: every body and its hosted parts.
+pub fn turn(m: &mut Model, deg: f64) -> Result<(), Error> {
+    use ddc_model::Target as T;
+    let kinds: [(&str, fn(i64) -> T); 17] = [
+        ("wall", T::Wall),
+        ("curtain_wall", T::Curtain),
+        ("slab", T::Slab),
+        ("room", T::Room),
+        ("room_sep", T::RoomSep),
+        ("comp", T::Component),
+        ("mep_run", T::MepRun),
+        ("col", T::Column),
+        ("beam", T::Beam),
+        ("ceiling", T::Ceiling),
+        ("ramp", T::Ramp),
+        ("roof", T::Roof),
+        ("grid", T::Grid),
+        ("iso_footing", T::Footing),
+        ("strip_footing", T::StripFooting),
+        ("stair", T::Stair),
+        ("toposolid", T::Topo),
+    ];
+    let mut all = vec![];
+    for (table, of) in kinds {
+        let mut q = m.sql().prepare(&format!("SELECT id FROM {table} ORDER BY id"))?;
+        for id in q.query_map([], |r| r.get(0))? {
+            all.push(of(id?));
+        }
+    }
+    m.rotate_elements(&all, (0.0, 0.0), deg.to_radians(), false)?;
+    Ok(())
+}
+
 /// The sample building in `m`, beside what is there; its levels, the roof level last.
 pub fn sample_into(m: &mut Model, s: Sample) -> Result<Vec<i64>, Error> {
     let t = types(m)?;

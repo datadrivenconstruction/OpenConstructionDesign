@@ -38,5 +38,9 @@
  "edit_status.diag.cut": "Dinding {id}: potongan: {e}",
  "edit_status.diag.cut_empty": "Dinding {id}: potongan menyisakan badan kosong, ditampilkan tanpa potongan",
  "edit_status.diag.piece": "Dinding {id}: lapisan {l}, bagian {k}: {e}",
- "edit_status.diag.filler": "Pengisi sambungan: {e}"
+ "edit_status.diag.filler": "Pengisi sambungan: {e}",
+ "edit_status.corner.pinned": "Dinding #{id} disematkan: tetap di tempat dan sudutnya terbuka",
+ "edit_status.corner.join_off": "Dinding #{id} tidak boleh tersambung di sini: tetap di tempat dan sudutnya terbuka",
+ "edit_status.corner.no_room": "Dinding #{id} akan memotong elemen yang menempel atau hilang: tetap di tempat dan sudutnya terbuka",
+ "edit_status.corner.pinned_hosted": "Dinding #{id} memiliki elemen yang disematkan: tetap di tempat dan sudutnya terbuka"
 }

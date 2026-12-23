@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "모서리가 미보호 상태로 남기 전 헤드에서 벽까지의 최대 거리.",
  "gen.rule.fire.head_wall_min.title": "스프링클러-벽 최소 거리",
  "gen.rule.fire.head_wall_min.desc": "살수가 가로막히지 않도록 헤드에서 벽까지의 최소 거리.",
+ "gen.rule.fire.head_gain_min.title": "더 촘촘한 스프링클러 배치의 이득",
+ "gen.rule.fire.head_gain_min.desc": "덮이지 않는 곳이 남을 때, 더 촘촘한 배치가 가장 좋은 배치를 대체하려면 추가로 덮어야 하는 실의 비율.",
  "gen.rule.fire.head_drop.title": "스프링클러 드롭",
  "gen.rule.fire.head_drop.desc": "슬래브 하부 아래 하향형 헤드의 거리.",
  "gen.rule.fire.density.title": "스프링클러 밀도",

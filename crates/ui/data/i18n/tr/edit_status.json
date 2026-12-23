@@ -38,5 +38,9 @@
  "edit_status.diag.cut": "Duvar {id}: kesim: {e}",
  "edit_status.diag.cut_empty": "Duvar {id}: kesim boş bir gövde bıraktı, kesim olmadan gösterildi",
  "edit_status.diag.piece": "Duvar {id}: katman {l}, parça {k}: {e}",
- "edit_status.diag.filler": "Birleşim dolgusu: {e}"
+ "edit_status.diag.filler": "Birleşim dolgusu: {e}",
+ "edit_status.corner.pinned": "#{id} duvarı sabitlenmiş: yerinde kaldı, köşe açık",
+ "edit_status.corner.join_off": "#{id} duvarı burada birleşemez: yerinde kaldı, köşe açık",
+ "edit_status.corner.no_room": "#{id} duvarı yerleşik bir öğeyi keserdi veya yok olurdu: yerinde kaldı, köşe açık",
+ "edit_status.corner.pinned_hosted": "#{id} duvarında sabitlenmiş bir öğe var: yerinde kaldı, köşe açık"
 }

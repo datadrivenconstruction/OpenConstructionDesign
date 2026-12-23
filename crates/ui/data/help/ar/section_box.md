@@ -1,7 +1,7 @@
 # صندوق المقطع
 @tags صندوق المقطع, قص, إزالة, داخل, section box, clip
 @context view.section_box
-@commands view.section_box view.3d mod.isolate
+@commands view.section_box view.section_plane view.section_face view.section_flip view.3d mod.isolate
 @see views_3d big_files navigation_3d
 
 يقصّ صندوق المقطع عرض 3D إلى حجم مستطيل: لا يظهر إلا ما بداخله. وهو أفضل وسيلة للنظر داخل مبنى وتخفيف مشهد ثقيل.
@@ -14,6 +14,7 @@
 5. استدعاؤه مرة أخرى يطفئ الصندوق ويعيد النموذج كاملًا.
 6. لإظهار طابق واحد حرّك الوجهين العلوي والسفلي إلى مستواه.
 7. صندوق حول العناصر المحددة: [[cmd:view.section_box_fit]]؛ تعبئة القطع على الأوجه: [[cmd:view.section_caps]]؛ عرض 3D لمستوى واحد: [[cmd:view.level_3d]].
+8. مستوى قطع واحد بدل الصندوق: [[cmd:view.section_plane]] لمستوى على امتداد محور، أو [[cmd:view.section_face]] ثم نقرة لمستوى على وجه (Esc للإلغاء). اسحب السهم لتحريكه، وأدر مستوى الوجه بالمقبض، و[[cmd:view.section_flip]] يعرض الجانب الآخر. يُزال من لوحته، والعرض المحفوظ يحتفظ به.
 
 ## keys
 - `BX` - تشغيل / إيقاف صندوق المقطع

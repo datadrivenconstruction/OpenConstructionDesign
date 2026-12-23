@@ -1,0 +1,12 @@
+size 1366x900
+sample-demo house
+run view.3d
+wait 2
+frames 20
+run view.section_face
+frames 6
+shot face_hint.png
+tap 683,500
+wait 2
+frames 20
+shot face_cut.png

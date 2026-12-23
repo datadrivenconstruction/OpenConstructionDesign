@@ -443,6 +443,82 @@ pub fn dist_to_tri(p: DVec3, [a, b, c]: Tri) -> f64 {
         .fold(f64::MAX, f64::min)
 }
 
+/// A face of a section fill. A fill is a set of strips that meet at T-junctions, so its area is
+/// the sum of its triangles and its outline the boundary segments, not the welded edges.
+pub fn cut_face(tris: &[Tri], normal: DVec3) -> Result<Face, Why> {
+    let Some(o) = tris.first().map(|t| t[0]) else {
+        return Err(Why::Degenerate);
+    };
+    let n = normal.normalize_or_zero();
+    let area = tris
+        .iter()
+        .map(|t| (t[1] - t[0]).cross(t[2] - t[0]).length() / 2.0)
+        .sum();
+    // local coordinates: f32 keeps them exact enough far from the origin
+    let pos: Vec<[f32; 3]> = tris
+        .iter()
+        .flatten()
+        .map(|p| (*p - o).as_vec3().to_array())
+        .collect();
+    let idx: Vec<[u32; 3]> = (0..tris.len() as u32)
+        .map(|i| [3 * i, 3 * i + 1, 3 * i + 2])
+        .collect();
+    let segs = ddc_render::caps::outline(&pos, &idx);
+    let key = |p: [f32; 3]| p.map(|v| (f64::from(v) * 1e4).round() as i64);
+    let mut ends: HashMap<[i64; 3], Vec<usize>> = HashMap::new();
+    for (i, s) in segs.iter().enumerate() {
+        ends.entry(key(s[0])).or_default().push(i);
+        ends.entry(key(s[1])).or_default().push(i);
+    }
+    let mut used = vec![false; segs.len()];
+    let mut loops = vec![];
+    let mut perimeter = 0.0;
+    let at = |p: [f32; 3]| o + DVec3::from(p.map(f64::from));
+    for first in 0..segs.len() {
+        if used[first] {
+            continue;
+        }
+        let (mut i, mut from) = (first, segs[first][0]);
+        let mut ring = vec![];
+        loop {
+            used[i] = true;
+            let [a, b] = segs[i];
+            let to = if key(a) == key(from) { b } else { a };
+            perimeter += at(a).distance(at(b));
+            ring.push(at(from));
+            from = to;
+            match ends
+                .get(&key(to))
+                .and_then(|l| l.iter().find(|&&j| !used[j]))
+            {
+                Some(&j) => i = j,
+                None => break,
+            }
+        }
+        if ring.len() >= 3 {
+            loops.push(corners_only(ring));
+        }
+    }
+    if loops.is_empty() {
+        return Err(Why::Degenerate);
+    }
+    let size = |l: &[DVec3]| {
+        (0..l.len())
+            .map(|i| (l[i] - o).cross(l[(i + 1) % l.len()] - o))
+            .sum::<DVec3>()
+            .dot(n)
+            .abs()
+    };
+    loops.sort_by(|a, b| size(b).total_cmp(&size(a)));
+    Ok(Face {
+        normal: n,
+        at: o,
+        loops,
+        area,
+        perimeter,
+    })
+}
+
 /// The flat face through `at` whose normal is about `normal`: the triangles in one plane that
 /// share edges. A facet of a curved surface is not a flat face.
 pub fn flat_face(tris: &[Tri], at: DVec3, normal: DVec3) -> Result<Face, Why> {

@@ -377,6 +377,8 @@
  "gen.rule.fire.head_wall_max.desc": "A fej és a fal közötti legnagyobb távolság, mielőtt egy sarok fedetlen marad.",
  "gen.rule.fire.head_wall_min.title": "Sprinkler és fal, legkisebb",
  "gen.rule.fire.head_wall_min.desc": "A fej és a fal közötti legkisebb távolság, hogy a permet ne akadjon el.",
+ "gen.rule.fire.head_gain_min.title": "Sűrűbb sprinklerháló nyeresége",
+ "gen.rule.fire.head_gain_min.desc": "A helyiség azon hányada, amellyel a sűrűbb hálónak többet kell lefednie a legjobb helyett, ha marad fedetlen pont.",
  "gen.rule.fire.head_drop.title": "Sprinkler lógása",
  "gen.rule.fire.head_drop.desc": "A függő fej távolsága a födém alsó síkja alatt.",
  "gen.rule.fire.density.title": "Sprinkler vízsűrűsége",

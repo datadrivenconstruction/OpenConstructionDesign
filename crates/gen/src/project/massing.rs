@@ -398,11 +398,14 @@ fn merge(into: &mut PStorey, part: PStorey, grids: bool) {
 /// more than a storey's own stair slots, one stair per wing is tried first, then two; the first
 /// with which the joined floor, whose people share all the stairs, needs no more is kept.
 fn wings(spec: &ProjectSpec, base: &ProjectSpec) -> Result<GProject, GenError> {
-    let p = joined(spec, base, &build_bar)?;
+    let p = joined(spec, base, &build_bar, None)?;
     let n = p.storeys.iter().map(|s| s.layout.stairs.len()).max().unwrap_or(0);
     if n > (slots::STAIRS_OWN as usize).max(p.copies as usize) {
         for ends in 0..2 {
-            match joined(spec, base, &|s| build_bar_ends(s, ends)) {
+            // a wing joined at its west end takes its single end stair at the free east one
+            let east = |s: &ProjectSpec| build_bar_ends(s, ends, true);
+            let far: Option<&dyn Fn(&ProjectSpec) -> Result<GProject, GenError>> = if ends == 1 { Some(&east) } else { None };
+            match joined(spec, base, &|s| build_bar_ends(s, ends, false), far) {
                 Ok(q) if !super::fire::stairs_short(spec, &q) => return Ok(q),
                 _ => {}
             }
@@ -415,6 +418,7 @@ fn joined(
     spec: &ProjectSpec,
     base: &ProjectSpec,
     build_bar: &dyn Fn(&ProjectSpec) -> Result<GProject, GenError>,
+    east_bar: Option<&dyn Fn(&ProjectSpec) -> Result<GProject, GenError>>,
 ) -> Result<GProject, GenError> {
     let mut bar = build_bar(base)?;
     let mut cur = base.clone();
@@ -441,6 +445,7 @@ fn joined(
     }
     // every wing repeats the bar's shafts: fewer service bays per wing keep the floor in its slots
     let mut bays = super::build::service_bays(base);
+    let mut built = cur.clone();
     while most(&bar) * parts.len() > MAX_SHAFTS && bays > 0 {
         bays -= 1;
         let id = base.model.as_ref().map(|m| format!("typology.{}.shafts", m.id)).unwrap_or_default();
@@ -449,17 +454,25 @@ fn joined(
             break;
         }
         bar = build_bar(&b)?;
+        built = b;
         (w, d) = bar.footprint;
         (parts, corners, outline, court) = layout_of(spec.design.massing, w, d);
     }
-    let letters = ["", "B", "C", "D"];
     let n = bar.storeys.len();
+    let far = |p: &Part| p.ends[0].is_some() && p.ends[1].is_none();
+    let other = match east_bar {
+        Some(f) if parts.iter().any(far) => Some(f(&built)?).filter(|q| q.footprint == bar.footprint && q.storeys.len() == n),
+        _ => None,
+    };
+    let bars: Vec<&GProject> = parts.iter().map(|p| other.as_ref().filter(|_| far(p)).unwrap_or(&bar)).collect();
+    let letters = ["", "B", "C", "D"];
     let mut storeys = Vec::with_capacity(n);
     // each wing carries a turned copy of the bar's ventilation; links follow the merge offsets
     let mut offs = vec![vec![0usize; n]; parts.len()];
-    for (k, bs) in bar.storeys.iter().enumerate() {
+    for k in 0..n {
         let mut acc: Option<PStorey> = None;
         for (i, part) in parts.iter().enumerate() {
+            let bs = &bars[i].storeys[k];
             offs[i][k] = acc.as_ref().map_or(0, |a| a.layout.fixtures.len());
             let mut s = bs.clone();
             for (end, c) in part.ends.iter().enumerate() {
@@ -470,7 +483,7 @@ fn joined(
             }
             place(&mut s.layout, part.quarter, part.at);
             place_fit(&mut s.fit, part.quarter, part.at);
-            renumber_apartments(&mut s, bar.apartments * i as u32);
+            renumber_apartments(&mut s, bars[..i].iter().map(|b| b.apartments).sum());
             for r in &mut s.rooms {
                 r.number = format!("{}{}", letters[i], r.number);
             }
@@ -537,7 +550,7 @@ fn joined(
         court,
         podium: None,
         footprint: (w, d),
-        apartments: bar.apartments * parts.len() as u32,
+        apartments: bars.iter().map(|b| b.apartments).sum(),
         metrics: bar.metrics.clone(),
         hvac: GHvac::default(),
         services: super::GServices::default(),
@@ -548,11 +561,11 @@ fn joined(
         shell: None,
     };
     for (i, part) in parts.iter().enumerate() {
-        add_wing_hvac(&mut p.hvac, &bar.hvac, part.quarter, part.at, &offs[i], n);
+        add_wing_hvac(&mut p.hvac, &bars[i].hvac, part.quarter, part.at, &offs[i], n);
     }
-    // each wing repeats the bar's air system: its counts and flows add up
+    // each wing repeats its bar's air system: its counts and flows add up
     for m in p.metrics.iter_mut().filter(|m| m.0.starts_with("hvac_")) {
-        m.1 *= parts.len() as f64;
+        m.1 = bars.iter().flat_map(|b| b.metrics.iter().filter(|x| x.0 == m.0)).map(|x| x.1).sum();
     }
     if p.hvac.ducts.len() > slots::DUCTS_MAX as usize {
         return Err(infeasible(format!(

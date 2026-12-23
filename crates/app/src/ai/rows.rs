@@ -58,6 +58,7 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
     file_quantities(&mut out[palette..]);
     global_ids(&ed.model, &mut out);
     merge_params(&ed.model, &mut out);
+    phase_props(&ed.model, &mut out);
     let r = Rc::new(out);
     CACHE.with(|c| *c.borrow_mut() = Some((key, r.clone())));
     r
@@ -100,6 +101,7 @@ pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
     query::attach_props(&ed.model, &mut more);
     global_ids(&ed.model, &mut more);
     merge_params(&ed.model, &mut more);
+    phase_props(&ed.model, &mut more);
     let mut out: Vec<Row> = rows(ed).iter().cloned().collect();
     out.extend(more);
     let r = Rc::new(out);
@@ -703,6 +705,24 @@ fn place(ed: &Editor, out: &mut [Row]) {
 
 /// Property of an imported element: its IFC GlobalId in the file it came from.
 pub const GLOBAL_ID: &str = "globalid";
+
+/// `phase`, `phase_demolished` and `phase_status` of every element that has phases.
+fn phase_props(m: &Model, out: &mut [Row]) {
+    let Ok(ix) = m.phase_index() else { return };
+    for r in out {
+        let table = key_of(r).table();
+        if !ddc_model::PHASED.iter().any(|p| *p == table) {
+            continue;
+        }
+        let id = r.id();
+        let e = ix.get(table, id);
+        r.props.push(("phase".into(), ix.name(e.created).to_string()));
+        if let Some(d) = e.demolished {
+            r.props.push(("phase_demolished".into(), ix.name(d).to_string()));
+        }
+        r.props.push(("phase_status".into(), ix.renovation(table, id).word().to_string()));
+    }
+}
 
 fn global_ids(m: &Model, out: &mut [Row]) {
     let links = sql_rows(m, "SELECT kind, ref, min(guid) FROM ext_ref GROUP BY kind, ref", |r| {

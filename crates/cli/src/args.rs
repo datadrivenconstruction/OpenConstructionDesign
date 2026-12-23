@@ -216,6 +216,10 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             "--sheets" => sheets = true,
             "--qto" => qto = true,
             "--auto-sheets" => crate::export::AUTO_SHEETS.store(true, std::sync::atomic::Ordering::Relaxed),
+            "--phase" => {
+                let v = it.next().ok_or("--phase needs existing, new, current or a phase name")?.to_string_lossy().into_owned();
+                *crate::load::PHASE.lock().map_err(|e| e.to_string())? = Some(v);
+            }
             "--view" => {
                 let v = it.next().ok_or("--view needs plan:<level name>")?.to_string_lossy().into_owned();
                 let l = crate::export::parse_view(&v)?;

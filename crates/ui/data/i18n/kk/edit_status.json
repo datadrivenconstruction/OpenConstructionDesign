@@ -38,5 +38,9 @@
  "edit_status.diag.cut": "Қабырға {id}: кесу: {e}",
  "edit_status.diag.cut_empty": "Қабырға {id}: кесу бос денені қалдырды, кесусіз көрсетілді",
  "edit_status.diag.piece": "Қабырға {id}: қабат {l}, бөлік {k}: {e}",
- "edit_status.diag.filler": "Қосылыс толтырғышы: {e}"
+ "edit_status.diag.filler": "Қосылыс толтырғышы: {e}",
+ "edit_status.corner.pinned": "#{id} қабырғасы бекітілген: орнында қалды, бұрыш ашық",
+ "edit_status.corner.join_off": "#{id} қабырғасына мұнда қосылуға болмайды: орнында қалды, бұрыш ашық",
+ "edit_status.corner.no_room": "#{id} қабырғасы кірістірілген элементті кесер еді немесе жоғалар еді: орнында қалды, бұрыш ашық",
+ "edit_status.corner.pinned_hosted": "#{id} қабырғасында бекітілген элемент бар: орнында қалды, бұрыш ашық"
 }

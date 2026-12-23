@@ -72,8 +72,10 @@ fn count(a: &J) -> Result<usize, String> {
 /// Adds the item; the answer names every element it created, such as `wall:12`.
 pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result<Done, String> {
     ddc_model::take_loose_railings();
+    ddc_model::take_left_open();
     let r = c.add_item(title_of(a), why_of(a), op, cx.actor)?;
     let loose = crate::status::loose_text(ddc_model::take_loose_railings().len());
+    let corners = crate::status::left_open_text(&ddc_model::take_left_open());
     let created = c
         .plan
         .steps
@@ -92,6 +94,9 @@ pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result
     let mut done = reply(c, &out);
     if let Some(t) = loose {
         done.reply.text = with_field(&done.reply.text, "railings", &t);
+    }
+    if let Some(t) = corners {
+        done.reply.text = with_field(&done.reply.text, "corners", &t);
     }
     Ok(done)
 }
