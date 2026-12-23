@@ -1031,6 +1031,11 @@ fn undo_brings_back_every_table_of_walls_under_a_roof_and_a_slab() {
         .add_slab(&SlabSpec { level: b.lv[1], slab_type: b.st, offset: 0.0, outer: ring(19.0), holes: vec![] })
         .unwrap();
     m.attach_wall_to_slab(under_slab, crate::WallSide::Top, slab).unwrap();
+    let follower = m.add_wall(&at(23.0)).unwrap();
+    m.attach_wall_to_slab(follower, crate::WallSide::Top, slab).unwrap();
+    // a top still in step with its slab would give the recompute nothing to move
+    let lost = m.sql().execute("UPDATE wall SET top_profile=NULL WHERE id=?1 AND top_profile IS NOT NULL", [follower]);
+    assert_eq!(lost.unwrap(), 1);
     // other rules: walls that did not follow, another volume, no mark
     m.sql().execute_batch("UPDATE wall SET height=height+0.5; UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
     let bytes = m.to_bytes().unwrap();
@@ -1042,7 +1047,7 @@ fn undo_brings_back_every_table_of_walls_under_a_roof_and_a_slab() {
         } else {
             m.recalculate().unwrap();
         }
-        assert!(m.take_refigured().is_some_and(|r| r.moved.iter().any(|x| x.0 == "wall")));
+        assert!(m.take_refigured().is_some_and(|r| r.moved.contains(&("wall".to_string(), follower))));
         m.undo().unwrap();
         assert!(m.old_figures());
         assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
