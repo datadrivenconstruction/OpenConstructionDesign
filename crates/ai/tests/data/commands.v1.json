@@ -20362,6 +20362,10 @@
             "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
+          },
+          "wind": {
+            "description": "Net wind pressure on the facade in kN/m2, push and suction with their factors, from the user's code or engineer; ask, never guess; none: no wind in the result",
+            "type": "number"
           }
         },
         "required": [
@@ -20505,6 +20509,10 @@
             "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
+          },
+          "wind": {
+            "description": "Net wind pressure on the facade in kN/m2, push and suction with their factors, from the user's code or engineer; ask, never guess; none: no wind in the result",
+            "type": "number"
           }
         },
         "required": [
@@ -20666,6 +20674,14 @@
             "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
+          },
+          "wind": {
+            "description": "Net wind pressure on the facade in kN/m2, push and suction with their factors, from the user's code or engineer; ask, never guess; none: no wind in the result",
+            "type": "number"
+          },
+          "wind_up": {
+            "description": "Net wind suction on light roofs in kN/m2, from the same source",
+            "type": "number"
           }
         },
         "required": [
@@ -20939,6 +20955,10 @@
             },
             "maxItems": 5,
             "type": "array"
+          },
+          "pile_steel": {
+            "description": "Steel of a bored pile in % of its section, from the user's code or engineer; none: piles get no bars",
+            "type": "number"
           },
           "roof": {
             "description": "kN/m2 on a light roof in all, snow included, default 1.5",
