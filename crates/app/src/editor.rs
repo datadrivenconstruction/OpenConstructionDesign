@@ -383,6 +383,8 @@ pub struct Editor {
     pub curtain_lines: Vec<(i64, V2, V2)>,
     /// Elevation of the current level: 3D is built from it.
     pub elevation: f64,
+    /// Plan part of the 3D scene's origin (`scene_origin`).
+    pub(crate) plan_origin: crate::scene_origin::SceneOrigin,
     pub cw_defaults: CurtainDefaults,
     /// Model sections and elevations; the "Section" tool; dragging a mark grip.
     pub views: Vec<(i64, ddc_model::SectionSpec)>,
@@ -626,6 +628,7 @@ impl Editor {
             slabs: vec![],
             curtain_lines: vec![],
             elevation: 0.0,
+            plan_origin: Default::default(),
             cw_defaults: CurtainDefaults::default(),
             views: vec![],
             mass: None,
