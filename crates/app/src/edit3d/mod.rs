@@ -961,6 +961,18 @@ impl Edit3d {
             _ => vec![],
         };
         let hit = crate::pick_rules::choose(&hits, self.cycle);
+        #[cfg(test)]
+        if ui.input(|i| i.pointer.any_pressed() || i.pointer.any_released()) {
+            eprintln!(
+                "DIAG3 pointer {pointer:?} bodies {} unseen {} ray {} old {} hits {} hit {} clicked {clicked:?}",
+                bodies.list.len(),
+                bodies.unseen_marks().iter().filter(|u| **u).count(),
+                ray_hits.len(),
+                old.len(),
+                hits.len(),
+                hit.is_some(),
+            );
+        }
         self.hover = hit.as_ref().map(|h| h.target);
         self.cursor_pt = hit
             .map(|h| h.point)
