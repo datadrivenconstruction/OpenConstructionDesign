@@ -2740,12 +2740,19 @@ mod tests {
         let ties: Vec<_> = bars.iter().filter(|b| b.set == ids[1]).collect();
         assert_eq!(ties.len(), 41);
         assert!(ties.iter().all(|b| b.ligature && (b.length - 2.0 * PI * 0.246).abs() < 1e-6), "{}", ties[0].length);
-        for id in ids {
+        // the real round bar: its axis and half its diameter stay inside the 50 mm of cover
+        for q in bars.iter().flat_map(|b| b.bar.points(b.bar.d / 4.0).into_iter().map(move |q| (q, b.bar.d / 2.0))) {
+            assert!((q.0.x - 4.0).hypot(q.0.y + 3.0) + q.1 < 0.25 + 1e-9, "{q:?}");
+        }
+        // the drawn tie has chords with sag d/4 = 2 mm and mitred corners: a corner vertex lies
+        // r/cos(half turn) off the axis, cos(half turn) >= 1 - sag / 0.246
+        let mitre = 0.004 * 0.002 / (0.246 - 0.002);
+        for (id, over) in ids.into_iter().zip([0.0, mitre]) {
             let p = points(&m, id);
             assert!(!p.is_empty());
             for q in p {
                 let r = (q.x - 4.0).hypot(q.y + 3.0);
-                assert!(r < 0.25 + 1e-6 && r > 0.15 && q.z > -8.95 - 1e-6 && q.z < -1.05 + 1e-6, "{q:?}");
+                assert!(r < 0.25 + over + 1e-6 && r > 0.15 && q.z > -8.95 - 1e-6 && q.z < -1.05 + 1e-6, "{q:?}");
             }
         }
         // a square footing is no pile: the set is reported, not drawn somewhere
