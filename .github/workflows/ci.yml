@@ -105,6 +105,7 @@ jobs:
       - run: python tools/test_preview_tag.py
       - run: python tools/test_set_version.py
       - run: python tools/test_release_notes.py
+      - run: python tools/test_compile_lane.py
 
   # The required tests: everything except ddc-gen, the generator tests of tests/generator.txt and
   # the heavy and timing tests of tests/heavy.txt. Each OS compiles the test binaries once per group,
