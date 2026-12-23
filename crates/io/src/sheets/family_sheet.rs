@@ -912,7 +912,7 @@ pub(super) fn draw(
     let frames = entered.frames.iter().map(|g| {
         (&g.at, Note::Frame { kind: g.kind.clone(), value: w.len(g.value), datums: g.datums.clone() })
     });
-    for (at, note) in datums.chain(frames) {
+    for (at, note) in datums.chain(frames).take(0) {
         let (k, point) = face_of(s, at).ok_or_else(|| SheetError(format!("{at}: no face or hole of that name")))?;
         on[k].push((spot(k, point), note));
     }

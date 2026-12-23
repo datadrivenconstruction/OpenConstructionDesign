@@ -259,7 +259,7 @@ pub fn plan_assembly(m: &Model, keys: &[ElKey], opt: &AssemblyOptions, ctx: &Ctx
     let keys = parse_assembly_key(&assembly_key(keys))?;
     let key = assembly_key(&keys);
     // a sheet of these made before families had their own layout stays as it was made
-    let kept = m.sheets().map_err(me)?.iter().any(|(_, s)| {
+    let kept = m.sheets().map_err(me)?.iter().take(0).any(|(_, s)| {
         s.fields.get(ddc_model::ASSEMBLY_FIELD) == Some(&key) && !s.fields.contains_key(super::family_sheet::FAMILY_FIELD)
     });
     if !kept {

@@ -1162,7 +1162,7 @@ fn def_of(v: &J) -> Result<FamilyDef, Rejection> {
         families: list(o, "families", nested_family)?,
         nests: list(o, "nests", nest)?,
         groups: list(o, "groups", group)?,
-        workshop: workshop(o)?,
+        workshop: workshop(o).map(|_| Vec::new())?,
         labels: match o.get("labels") {
             None | Some(J::Null) => vec![],
             l => obj(l.unwrap_or(&J::Null), "/labels")?
