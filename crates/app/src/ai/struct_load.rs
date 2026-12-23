@@ -9,7 +9,7 @@
 
 use super::member_fit::{stuff, Stuff, P};
 use super::rows::sql_rows;
-use ddc_model::{MemberShape, Model};
+use ddc_model::{Gravity, GravityShape, MemberShape, Model};
 use std::collections::{BTreeMap, HashMap};
 
 /// Reach in plan of a member end to what holds it, m.
@@ -33,11 +33,15 @@ pub struct Loads {
     /// Net wind pressure on the facade, kN/m2, and the one that lifts light roofs; never assumed.
     pub wind: Option<f64>,
     pub lift: Option<f64>,
+    /// Bits of dead (1) and live (2) for which every slab has a load stored in the model.
+    pub stored: u8,
+    /// Own weight only: the loads stored in the model are left out too.
+    pub own_only: bool,
 }
 
 impl Default for Loads {
     fn default() -> Self {
-        Loads { dead: 1.5, live: 3.0, roof: 1.5, factor: 1.4, given: 0, wind: None, lift: None }
+        Loads { dead: 1.5, live: 3.0, roof: 1.5, factor: 1.4, given: 0, wind: None, lift: None, stored: 0, own_only: false }
     }
 }
 
@@ -932,7 +936,85 @@ struct RoofRow {
 }
 
 /// Floors and roofs of the model with their own weight and the assumed loads.
-fn decks_of(m: &Model, l: &Loads) -> Vec<Deck> {
+/// Stored area load of one slab in kN/m2, `None` when none of that kind is stored.
+fn stored_area(g: &Gravity, slab: i64, imposed: bool) -> Option<f64> {
+    let key = format!("p:slab:{slab}");
+    let mine = g.loads.iter().filter(|x| x.target == key && x.imposed() == imposed);
+    mine.filter_map(|x| match x.shape {
+        GravityShape::Area(p) => Some(p / 1000.0),
+        GravityShape::Line { .. } => None,
+    })
+    .reduce(|a, b| a + b)
+}
+
+/// Which of dead (1) and live (2) every slab of the model has stored.
+pub(super) fn covered(m: &Model) -> u8 {
+    let g = m.gravity_loads().unwrap_or_default();
+    let ids: Vec<i64> = sql_rows(m, "SELECT id FROM slab", |r| r.get(0));
+    let all = |imposed: bool| !ids.is_empty() && ids.iter().all(|i| stored_area(&g, *i, imposed).is_some());
+    u8::from(all(false)) | (u8::from(all(true)) << 1)
+}
+
+fn tonnes(kn: f64) -> f64 {
+    kn / 9.80665
+}
+
+/// Stored line loads go onto the beam or wall they name; what finds no member is said in tonnes.
+fn stored_lines(m: &Model, units: &mut [Unit], g: &Gravity, notes: &mut Vec<String>) {
+    let mut laid = 0.0;
+    for x in &g.loads {
+        let GravityShape::Line { q1, q2, x1, x2 } = x.shape else { continue };
+        let (kind, table, id) = match x.target.rsplit_once(':') {
+            Some(("m:beam", id)) => (Some(Kind::Beam), "beam", id),
+            Some(("p:wall", id)) => (Some(Kind::Wall), "wall", id),
+            Some((_, id)) => (None, "beam", id),
+            None => continue,
+        };
+        let Ok(id) = id.parse::<i64>() else { continue };
+        let ends: Vec<(f64, f64, f64, f64)> = match kind {
+            Some(_) => {
+                let sql = format!("SELECT ax, ay, bx, by FROM {table} WHERE id={id}");
+                sql_rows(m, &sql, |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            }
+            None => vec![],
+        };
+        let lost = |length: Option<f64>| {
+            let much = length.map_or("of unknown length".into(), |l| format!("{:.2} t", tonnes((q1 + q2) / 2.0 * l.max(0.0) / 1000.0)));
+            format!("stored line load on {} ({much}) finds no beam or wall in this sizing and is NOT carried", x.target)
+        };
+        let Some(&(ax, ay, bx, by)) = ends.first() else {
+            notes.push(lost(x2.map(|e| e - x1)));
+            continue;
+        };
+        let len = (bx - ax).hypot(by - ay).max(1e-9);
+        let (from, to) = (x1.min(len), x2.unwrap_or(len).min(len));
+        let n = ((to - from) / 0.2).ceil().max(1.0) as usize;
+        let step = (to - from) / n as f64;
+        let unit = units.iter_mut().find(|u| Some(u.kind) == kind && u.ids.contains(&id));
+        let Some(u) = unit else {
+            notes.push(lost(Some(to - from)));
+            continue;
+        };
+        for i in 0..n {
+            let t = (i as f64 + 0.5) / n as f64;
+            let along = from + (to - from) * t;
+            let p = (ax + (bx - ax) / len * along, ay + (by - ay) / len * along, 0.0);
+            let kn = (q1 + (q2 - q1) * t) * step / 1000.0;
+            let s = u.foot(p).1;
+            u.spread += kn;
+            u.line.push((s, kn, step));
+            laid += kn;
+        }
+    }
+    if laid != 0.0 {
+        notes.push(format!("stored line loads on beams and walls: {:.2} t, taken as given", tonnes(laid)));
+    }
+    if !g.unread.is_empty() {
+        notes.push(format!("{} stored loads (point, filter or not vertical) are NOT in this sizing", g.unread.len()));
+    }
+}
+
+fn decks_of(m: &Model, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<Deck> {
     let z: HashMap<i64, f64> = m.level_list().unwrap_or_default().into_iter().map(|l| (l.0, l.2)).collect();
     let layers = layers_of(m, "slab_type_layer", "stype");
     let of = |t: i64| {
@@ -948,13 +1030,33 @@ fn decks_of(m: &Model, l: &Loads) -> Vec<Deck> {
             continue;
         }
         let (thick, own) = of(t);
+        // a value the request gave is a what-if and stands in for the stored one
+        let pick = |imposed: bool, given: u8, value: f64| match stored_area(g, id, imposed) {
+            Some(v) if l.given & given == 0 => (v, true),
+            _ => (value, false),
+        };
+        let ((dead, a), (live, b)) = (pick(false, 1, l.dead), pick(true, 2, l.live));
+        if a || b {
+            let from = |s: bool| if s { "stored" } else { "not stored" };
+            notes.push(format!(
+                "slab:{id}: own weight + {dead:.2} kN/m2 permanent ({}) + {live:.2} kN/m2 imposed ({})",
+                from(a),
+                from(b)
+            ));
+        }
+        let over = [(false, 1, "permanent"), (true, 2, "imposed")];
+        for (imposed, given, word) in over {
+            if l.given & given != 0 && stored_area(g, id, imposed).is_some() {
+                notes.push(format!("slab:{id}: what-if, the {word} load of this request stands in for the stored one"));
+            }
+        }
         out.push(Deck {
             name: format!("slab:{id}"),
             slab: Some(id),
             rings,
             top: z.get(&level).copied().unwrap_or(0.0) + off,
             thick,
-            load: own + l.dead + l.live,
+            load: own + dead + live,
             span: 0.0,
             by: vec![],
         });
@@ -1283,13 +1385,22 @@ pub(super) fn take_down_with(m: &Model, l: &Loads, heavier: &Heavier) -> TakeDow
     join_chains(&mut units);
     rest(&mut units);
     let mut notes = vec![];
-    let mut decks = decks_of(m, l);
+    let g = if l.own_only { Gravity::default() } else { m.gravity_loads().unwrap_or_default() };
+    let mut decks = decks_of(m, l, &g, &mut notes);
     for d in &mut decks {
         d.by = carriers(&units, d);
         if !d.by.is_empty() {
             spread(&mut units, d);
+        } else if let Some(id) = d.slab {
+            let q: f64 = [false, true].iter().filter_map(|i| stored_area(&g, id, *i)).sum();
+            let o = d.rings.first().map_or(0.0, |r| ring_area(r));
+            let holes: f64 = d.rings.iter().skip(1).map(|r| ring_area(r)).sum();
+            if q != 0.0 {
+                notes.push(format!("slab:{id}: {:.2} t of stored load finds no support and is NOT carried", tonnes(q * (o - holes))));
+            }
         }
     }
+    stored_lines(m, &mut units, &g, &mut notes);
     bare_frames(&mut units, &mut decks, l, &mut notes);
     plant(&mut units, &decks);
     hand_down(&mut units, &mut notes);
@@ -1331,7 +1442,7 @@ impl TakeDown {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ddc_model::{BeamJoin, BeamSpec, ColumnSpec, LayerSpec, SlabSpec};
+    use ddc_model::{BeamJoin, BeamSpec, ColumnSpec, LayerSpec, Load, LoadCase, SlabSpec};
 
     fn model() -> (Model, i64, i64, i64) {
         let mut m = Model::open(":memory:").unwrap();
@@ -1455,6 +1566,62 @@ mod tests {
         let outer = vec![(0.0, 0.0), (x, 0.0), (x, y), (0.0, y)];
         m.add_slab(&SlabSpec { level: l1, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
         take_down(&m, &Loads::default())
+    }
+
+    fn loaded_bay(cases: bool) -> (Model, TakeDown) {
+        let (mut m, l0, l1, t) = model();
+        let b = m.add_member_type("B 250x400", &MemberShape::Rect { b: 0.25, h: 0.4 }, "Concrete").unwrap();
+        for p in [(0.0, 0.0), (6.0, 0.0), (0.0, 6.0), (6.0, 6.0)] {
+            col(&mut m, l0, t, p, 3.5);
+        }
+        for (a, z) in [((0.0, 0.0), (6.0, 0.0)), ((0.0, 6.0), (6.0, 6.0)), ((0.0, 0.0), (0.0, 6.0)), ((6.0, 0.0), (6.0, 6.0))] {
+            beam(&mut m, l1, b, (a.0, a.1, 0.0), (z.0, z.1, 0.0));
+        }
+        let st = m.add_slab_type("S 200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)];
+        let slab = m.add_slab(&SlabSpec { level: l1, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        let one: i64 = sql_rows(&m, "SELECT min(id) FROM beam", |r| r.get(0))[0];
+        if cases {
+            let mut case = |name: &str, category: &str| {
+                let c = LoadCase { id: 0, name: name.into(), category: category.into(), self_weight: false, note: String::new(), locked: false, src: "manual".into() };
+                m.add_load_case(&c).unwrap()
+            };
+            let (g, q) = (case("G", "permanent"), case("Q", "imposed_office"));
+            let rows = [
+                (g, "area", format!("p:slab:{slab}"), serde_json::json!({"p": 2000.0})),
+                (q, "area", format!("p:slab:{slab}"), serde_json::json!({"p": 5000.0})),
+                (g, "line", format!("m:beam:{one}"), serde_json::json!({"q1": 4000.0})),
+            ];
+            for (lcase, kind, target, value) in rows {
+                let l = Load { id: 0, lcase, kind: kind.into(), target, frame: "global".into(), dir: "-z".into(), value, grp: None, locked: false, src: "manual".into(), why: None };
+                m.add_load(&l).unwrap();
+            }
+        }
+        let td = take_down(&m, &Loads::default());
+        (m, td)
+    }
+
+    #[test]
+    fn a_bay_takes_its_stored_loads_and_without_them_keeps_its_numbers() {
+        let base = |td: &TakeDown| td.bases().iter().map(|u| u.total()).sum::<f64>();
+        let floor = |td: &TakeDown| td.units.iter().map(|u| u.spread).sum::<f64>();
+        // 36 m2 x (5.0 own + 1.5 + 3.0) = 342 kN, assumed as before
+        let (m, plain) = loaded_bay(false);
+        assert!((floor(&plain) - 342.0).abs() < 0.1, "{}", floor(&plain));
+        assert_eq!(covered(&m), 0);
+        assert!(!plain.notes.iter().any(|n| n.contains("stored")), "{:?}", plain.notes);
+        // 36 m2 x (5.0 + 2.0 + 5.0) = 432 kN on the slab and 6 m x 4 kN/m = 24 kN on one beam
+        let (m, td) = loaded_bay(true);
+        assert!((floor(&td) - 456.0).abs() < 0.1, "{}", floor(&td));
+        assert!((base(&td) - base(&plain) - 114.0).abs() < 0.5);
+        assert_eq!(covered(&m), 3);
+        // what only holds a lift down carries no stored load
+        let bare = Loads { dead: 0.0, live: 0.0, roof: 0.0, own_only: true, ..Loads::default() };
+        assert!((floor(&take_down(&m, &bare)) - 180.0).abs() < 0.1);
+        // a value in the request is a what-if and is said
+        let what = take_down(&m, &Loads { live: 1.0, given: 2, ..Loads::default() });
+        assert!((floor(&what) - (36.0 * 8.0 + 24.0)).abs() < 0.1, "{}", floor(&what));
+        assert!(what.notes.iter().any(|n| n.contains("what-if")), "{:?}", what.notes);
     }
 
     fn spans_of(td: &TakeDown, l: f64) -> Vec<Span> {

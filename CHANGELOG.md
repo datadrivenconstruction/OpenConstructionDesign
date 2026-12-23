@@ -11,6 +11,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - In a layered wall new reinforcement is placed in the concrete layer, with the cover counted from its faces, and is designed for its thickness. A wall with several separate concrete layers gets no automatic bars and is named. Bars already in a project stay where they are.
 - Member sizing answers with the moments, shear forces, axial forces, support reactions and elastic deflections per group, with units and the load case. Deflection of concrete members is not calculated.
 - A plan of the assistant names the beams it leaves without a support at an end, and the free railings, shafts and slab holes that stood on a moved grid line and did not follow.
+- Member, footing and bar sizing takes the permanent, imposed and snow loads stored on slabs, and line loads on beams and walls, in place of its assumed values; what it cannot carry is named in tonnes. A project without stored loads is sized as before.
 
 ## 2.1.1
 

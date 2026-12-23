@@ -16,7 +16,7 @@ use super::session::{Core, Done};
 use super::struct_brace::{core, stiffen, Found};
 use super::struct_cross::clear;
 use super::struct_load::{
-    hull, inside, layers_of, line_weight, ring_area, take_down, take_down_with, Heavier, Kind,
+    covered, hull, inside, layers_of, line_weight, ring_area, take_down, take_down_with, Heavier, Kind,
     Loads, TakeDown, Unit,
 };
 use super::struct_size as size;
@@ -739,7 +739,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
     let bays = if q > 0.0 { wind::braced(m) } else { vec![] };
     let turned = |u: &Unit| ext.as_ref().filter(|_| q > 0.0).map_or(0.0, |e| wind::push_pull(e, q, &bays, (u.pts[0].0, u.pts[0].1), u.pts[0].2));
     // only what surely stands there holds a lift: the frame and its floors, no finishes, no roofing
-    let bare = Loads { dead: 0.0, live: 0.0, roof: 0.0, ..*loads };
+    let bare = Loads { dead: 0.0, live: 0.0, roof: 0.0, own_only: true, ..*loads };
     let weights = (q > 0.0).then(|| (take_down(m, &bare), take_down(m, &Loads { roof: 1.0, ..bare })));
     let lifted = |u: &Unit| {
         let Some((own, roofed)) = &weights else { return 0.0 };
@@ -1564,7 +1564,7 @@ pub(super) fn assumed_loads(auto: &Auto) -> Vec<(&'static str, f64)> {
     };
     let v: Vec<(&'static str, f64)> = [("dead", l.dead, 1u8), ("live", l.live, 2), ("roof", l.roof, 4)]
         .into_iter()
-        .filter(|x| l.given & x.2 == 0)
+        .filter(|x| (l.given | l.stored) & x.2 == 0)
         .map(|x| (x.0, x.1))
         .collect();
     v
@@ -1651,6 +1651,10 @@ fn forces_of(what: &str, level: &str, column: bool, stuff: Stuff, s: &MemberShap
 
 fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String> {
     let none = |why: String| CmdError::wire(ErrorCode::NoEffect, why);
+    let mut auto = auto;
+    if let Auto::Size { loads, .. } | Auto::Found { loads, .. } | Auto::Rebar { loads, .. } = &mut auto {
+        loads.stored = covered(&c.ed.model);
+    }
     let (_, mut rep) = auto.work(&c.ed.model).map_err(none)?;
     let sized = !matches!(auto, Auto::Join { .. });
     let limits = limited(&auto);
@@ -1662,7 +1666,6 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     let mut a = a.clone();
     let why = format!("{} {}", a["why"].as_str().unwrap_or_default().trim(), assumed_text(&auto)).trim().to_string();
     a["why"] = json!(why);
-    let mut auto = auto;
     let told = Told {
         skipped: rep.skipped,
         small: rep.notes.iter().chain(&rep.lines).any(|n| too_small(n)),

@@ -144,6 +144,7 @@ mod boundary_link;
 pub(crate) mod edge_host;
 mod bulk;
 mod calc_store;
+mod floor_loads;
 mod changes;
 pub mod checks;
 mod clip;
@@ -443,6 +444,7 @@ pub use topics::{
     TopicImport, TopicQuery, TopicRow, TopicSort, Viewpoint, DOC_MAX as TOPIC_DOC_MAX, PRIORITIES as TOPIC_PRIORITIES,
     SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
 };
+pub use floor_loads::{Gravity, GravityLoad, GravityShape};
 pub use ai_audit::{set_audit_scrubber, AuditEntry, CHAT_ROWS};
 pub use calc_store::{
     check_load, check_override, check_src, key_kind, AnOverride, CalcRun, Load, LoadCase,
