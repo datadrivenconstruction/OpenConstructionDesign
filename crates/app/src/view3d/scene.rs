@@ -727,6 +727,7 @@ fn a_surface(m: &SceneMesh) -> bool {
     if crate::scene_ids::range_of(m.element) == Some("topo") {
         return true;
     }
+    // only the corners in use: a mesh may carry points that no triangle names
     let at = |i: u32| Vec3::from(m.positions[i as usize]);
     let Some((o, n)) = m.triangles.iter().find_map(|t| {
         let n = (at(t[1]) - at(t[0])).cross(at(t[2]) - at(t[0]));
@@ -734,9 +735,10 @@ fn a_surface(m: &SceneMesh) -> bool {
     }) else {
         return true;
     };
-    m.positions
+    m.triangles
         .iter()
-        .all(|p| (Vec3::from(*p) - o).dot(n).abs() <= 1e-4)
+        .flatten()
+        .all(|i| (at(*i) - o).dot(n).abs() <= 1e-4)
 }
 
 fn finish(m: &SceneMesh, made: Option<SceneMesh>, open: bool) -> Cut {
