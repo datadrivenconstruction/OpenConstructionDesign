@@ -14,7 +14,7 @@ use ddc_view::{Budget, Cancel, Loader, Pager, PagingView, PartId, SceneSource, V
 use web_time::Instant;
 
 use super::viewcache::{self, Stamp};
-use crate::edit3d::Target;
+use crate::edit3d::pick::Target;
 use crate::jobs::JobView;
 
 /// View files above this are paged.
