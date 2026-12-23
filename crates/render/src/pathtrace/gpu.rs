@@ -35,7 +35,15 @@ pub fn support(adapter: &wgpu::Adapter) -> Result<(), Unsupported> {
     if !adapter.get_downlevel_capabilities().flags.contains(wgpu::DownlevelFlags::COMPUTE_SHADERS) {
         return Err(Unsupported::NoCompute);
     }
-    if adapter.limits().max_storage_buffers_per_shader_stage < 6 {
+    support_limits(&adapter.limits())
+}
+
+/// The same check from a device's limits (WebGL2 devices have no compute at all).
+pub fn support_limits(limits: &wgpu::Limits) -> Result<(), Unsupported> {
+    if limits.max_compute_workgroups_per_dimension == 0 {
+        return Err(Unsupported::NoCompute);
+    }
+    if limits.max_storage_buffers_per_shader_stage < 6 {
         return Err(Unsupported::FewStorageBuffers);
     }
     Ok(())
@@ -343,6 +351,38 @@ mod tests {
         let (b, rb, _) = run(4);
         assert_eq!(a, b);
         assert_eq!(ra, rb);
+    }
+
+    /// The still frames the model where the normal view draws it, in perspective and parallel.
+    #[test]
+    fn framing_matches_the_normal_view() {
+        use crate::headless::{render_rgba, Look};
+        use crate::pathtrace::PtCamera;
+        let scene = crate::pathtrace::tests::tiny_model();
+        let sc = PtScene::build(&scene).unwrap();
+        for ortho in [false, true] {
+            let cam = crate::OrbitCamera { target: Vec3::new(0.0, 0.0, 0.3), distance: 4.0, scene_radius: 4.0, ortho, ..Default::default() };
+            let (w, h) = (96u32, 64u32);
+            let look = Look::default();
+            let full = render_rgba(&scene, &cam, (w, h), &look).unwrap();
+            let none = render_rgba(&crate::Scene::new(vec![]), &cam, (w, h), &look).unwrap();
+            let f = Frame::new(&PtCamera::from_orbit(&cam), w, h, 1, crate::pathtrace::Sky::uniform(1.0));
+            let (mut both, mut either) = (0, 0);
+            for y in 0..h {
+                for x in 0..w {
+                    let sx = (x as f32 + 0.5) / w as f32 * 2.0 - 1.0;
+                    let sy = 1.0 - (y as f32 + 0.5) / h as f32 * 2.0;
+                    let d = (Vec3::from(f.fwd) + Vec3::from(f.right) * sx + Vec3::from(f.up) * sy).normalize();
+                    let traced = sc.closest(Vec3::from(f.eye), d, f32::INFINITY).is_some();
+                    let i = (y * w + x) as usize * 4;
+                    let drawn = full.rgba[i..i + 3] != none.rgba[i..i + 3];
+                    both += usize::from(traced && drawn);
+                    either += usize::from(traced || drawn);
+                }
+            }
+            assert!(either > 100, "ortho {ortho}: only {either} model pixels");
+            assert!(both * 100 > either * 80, "ortho {ortho}: {both} of {either} model pixels agree");
+        }
     }
 
     #[test]

@@ -73,6 +73,7 @@ const EPS_MIN: f32 = 1e-4;
 const EPS_REL: f32 = 1e-6; // 8 float steps of the coordinate
 const KIND_GLASS: u32 = 1u;
 const STACK: u32 = 58u; // MAX_DEPTH + 2
+const MAX_PANES: u32 = 16u;
 
 fn pcg(v: u32) -> u32 {
     let s = v * 747796405u + 2891336453u;
@@ -202,7 +203,9 @@ fn sample_px(x: u32, y: u32) -> vec3<f32> {
     var thru = vec3<f32>(1.0);
     var l = vec3<f32>(0.0);
     let sky = f.sky;
-    for (var bounce = 0u; bounce <= f.bounces; bounce++) {
+    var bounce = 0u;
+    var panes = 0u;
+    loop {
         let h = walk(o, d, false);
         if (h.t >= INF) {
             l += thru * sky_radiance(d);
@@ -212,7 +215,6 @@ fn sample_px(x: u32, y: u32) -> vec3<f32> {
             }
             break;
         }
-        if (bounce == f.bounces) { break; }
         let tr = tris[h.tri];
         let m = mats[tr.mat];
         var n = normalize(cross(tr.e1, tr.e2));
@@ -220,6 +222,8 @@ fn sample_px(x: u32, y: u32) -> vec3<f32> {
         let p = o + d * h.t;
         let eps = ray_eps(o, p);
         if (m.kind == KIND_GLASS) {
+            panes++;
+            if (panes > MAX_PANES) { break; }
             let c = clamp(-dot(d, n), 0.0, 1.0);
             let fr = 0.04 + 0.96 * pow(1.0 - c, 5.0);
             if (rnd() < fr) {
@@ -231,6 +235,7 @@ fn sample_px(x: u32, y: u32) -> vec3<f32> {
             }
             continue;
         }
+        if (bounce == f.bounces) { break; }
         let u1 = rnd();
         let u2 = rnd();
         let po = p + n * eps;
@@ -251,6 +256,7 @@ fn sample_px(x: u32, y: u32) -> vec3<f32> {
             if (rnd() > q) { break; }
             thru /= q;
         }
+        bounce++;
     }
     return l;
 }

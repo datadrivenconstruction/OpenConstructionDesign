@@ -17,6 +17,8 @@ use glam::{Mat4, Vec3};
 pub const MAX_TRIS: usize = 4_000_000;
 /// Deepest tree level; the shader's traversal stack holds this many entries.
 pub const MAX_DEPTH: usize = 56;
+/// Glass faces one path may cross or mirror off; they do not count as bounces.
+const MAX_PANES: u32 = 16;
 const LEAF: usize = 4;
 const BINS: usize = 16;
 
@@ -192,6 +194,20 @@ pub struct PtCamera {
     pub target: Vec3,
     pub up: Vec3,
     pub fov_y: f32,
+}
+
+impl PtCamera {
+    /// The camera of the view. A parallel projection becomes a long lens from far away that
+    /// frames the same height at the target.
+    pub fn from_orbit(c: &crate::OrbitCamera) -> PtCamera {
+        let mut p = PtCamera { eye: c.eye(), target: c.target, up: c.up(), fov_y: c.fov_y };
+        if c.ortho {
+            let half = c.distance * (c.fov_y * 0.5).tan();
+            p.fov_y = 4f32.to_radians();
+            p.eye = c.target + (p.eye - c.target).normalize_or(Vec3::Z) * (half / (p.fov_y * 0.5).tan());
+        }
+        p
+    }
 }
 
 /// Frame uniform of the shader (also the CPU tracer's input).
@@ -597,7 +613,8 @@ pub fn sample(sc: &PtScene, f: &Frame, x: u32, y: u32) -> Vec3 {
     let mut thru = Vec3::ONE;
     let mut l = Vec3::ZERO;
     let sky = &f.sky;
-    for bounce in 0..=f.bounces {
+    let (mut bounce, mut panes) = (0, 0);
+    loop {
         let Some((t, i)) = sc.closest(o, d, f32::INFINITY) else {
             l += thru * sky.radiance(d);
             if bounce == 0 && sky.sun > 0.0 && d.dot(Vec3::from(sky.to_sun)) > sky.sun_radius.cos() {
@@ -607,9 +624,6 @@ pub fn sample(sc: &PtScene, f: &Frame, x: u32, y: u32) -> Vec3 {
             }
             break;
         };
-        if bounce == f.bounces {
-            break;
-        }
         let tr = &sc.tris[i];
         let m = &sc.mats[tr.mat as usize];
         let mut n = Vec3::from(tr.e1).cross(Vec3::from(tr.e2)).normalize();
@@ -620,6 +634,10 @@ pub fn sample(sc: &PtScene, f: &Frame, x: u32, y: u32) -> Vec3 {
         let eps = ray_eps(o, p);
         let alb = Vec3::from(m.albedo);
         if m.kind == KIND_GLASS {
+            panes += 1;
+            if panes > MAX_PANES {
+                break;
+            }
             let c = (-d.dot(n)).clamp(0.0, 1.0);
             let fr = 0.04 + 0.96 * (1.0 - c).powi(5);
             if rng.next_f32() < fr {
@@ -630,6 +648,9 @@ pub fn sample(sc: &PtScene, f: &Frame, x: u32, y: u32) -> Vec3 {
                 o = p - n * eps;
             }
             continue;
+        }
+        if bounce == f.bounces {
+            break;
         }
         // sun: next event estimation, Lambert
         let u1 = rng.next_f32();
@@ -653,6 +674,7 @@ pub fn sample(sc: &PtScene, f: &Frame, x: u32, y: u32) -> Vec3 {
             }
             thru /= q;
         }
+        bounce += 1;
     }
     l
 }
@@ -714,6 +736,26 @@ mod tests {
 
     fn mean(v: &[Vec3]) -> Vec3 {
         v.iter().copied().sum::<Vec3>() / v.len() as f32
+    }
+
+    /// Three double-glazed panes (six faces) are more than the bounce budget: still see-through.
+    #[test]
+    fn many_panes_are_still_clear() {
+        let glass = crate::scene::TAG_GLASS;
+        let mut meshes = vec![ground(2.0, 6)];
+        for i in 0..6 {
+            let z = 0.2 + 0.1 * i as f32;
+            meshes.push(quad([-1.0, -1.0, z], [1.0, -1.0, z], [1.0, 1.0, z], [-1.0, 1.0, z], glass));
+        }
+        let clear = PtScene::from_meshes(&meshes[..1]);
+        let glazed = PtScene::from_meshes(&meshes);
+        let f = Frame::new(&down_cam(), 8, 8, 1, Sky::uniform(1.0));
+        let (a, b) = (mean(&render_cpu(&clear, &f, 64)), mean(&render_cpu(&glazed, &f, 64)));
+        assert!(b.x > 0.08 * a.x, "through six faces {b} against {a}");
+    }
+
+    pub(super) fn tiny_model() -> Scene {
+        Scene::new(tiny_meshes().split_off(1))
     }
 
     /// Box on a plane.
