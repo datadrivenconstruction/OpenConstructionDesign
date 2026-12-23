@@ -71,7 +71,7 @@ mod tests {
             run: 1,
             points: vec![(1.0, 2.0, 5.0), (3.0, 2.0, 5.0)],
         };
-        let l = lines(vec![g], 2.0);
+        let l = lines(vec![g], crate::scene_origin::SceneOrigin::level(2.0));
         assert_eq!(l[0][0], Vec3::new(1.0, 2.0, 3.0));
     }
 

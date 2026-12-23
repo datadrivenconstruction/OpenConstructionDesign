@@ -148,12 +148,12 @@ pub trait Provider: Send + Sync {
 }
 
 /// The grip to drag for the modifiers held at the press.
-pub fn variant(m: &Model, o: impl Into<SceneOrigin>, g: &Grip3, alt: bool, shift: bool) -> Grip3 {
+pub fn variant(m: &Model, o: SceneOrigin, g: &Grip3, alt: bool, shift: bool) -> Grip3 {
     if !(alt || shift) {
         return g.clone();
     }
     provider_for(g.target)
-        .and_then(|p| p.variant(m, o.into(), g, alt, shift))
+        .and_then(|p| p.variant(m, o, g, alt, shift))
         .unwrap_or_else(|| g.clone())
 }
 
@@ -189,22 +189,22 @@ pub fn provider_for(t: Target) -> Option<Arc<dyn Provider>> {
 }
 
 /// All grips of an element from its provider.
-pub fn grips_of(m: &Model, o: impl Into<SceneOrigin>, t: Target) -> Vec<Grip3> {
+pub fn grips_of(m: &Model, o: SceneOrigin, t: Target) -> Vec<Grip3> {
     provider_for(t)
-        .and_then(|p| p.grips(m, o.into(), t).ok())
+        .and_then(|p| p.grips(m, o, t).ok())
         .unwrap_or_default()
 }
 
-pub fn apply(m: &mut Model, o: impl Into<SceneOrigin>, g: &Grip3, to: Vec3) -> Result<(), Error> {
+pub fn apply(m: &mut Model, o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<(), Error> {
     match provider_for(g.target) {
-        Some(p) => p.apply(m, o.into(), g, to),
+        Some(p) => p.apply(m, o, g, to),
         None => Err(Error::Invalid(format!("no grips for {:?}", g.target.cat))),
     }
 }
 
-pub fn preview(m: &Model, o: impl Into<SceneOrigin>, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
+pub fn preview(m: &Model, o: SceneOrigin, g: &Grip3, to: Vec3) -> Result<Vec<Vec<Vec3>>, Error> {
     match provider_for(g.target) {
-        Some(p) => p.preview(m, o.into(), g, to),
+        Some(p) => p.preview(m, o, g, to),
         None => Ok(vec![]),
     }
 }

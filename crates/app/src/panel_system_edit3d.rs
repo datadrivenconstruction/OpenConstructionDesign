@@ -74,10 +74,10 @@ mod tests {
     #[test]
     fn glass_and_mullion_parts_share_the_target() {
         let a = Mesh { positions: vec![ddc_geom::v3(0.0, 0.0, 3.0); 3], triangles: vec![[0, 1, 2]], face_of: vec![0] };
-        let p = part(7, ddc_render::TAG_GLASS, &[a.clone(), a], 3.0).unwrap();
+        let p = part(7, ddc_render::TAG_GLASS, &[a.clone(), a], crate::scene_origin::SceneOrigin::default(), 3.0).unwrap();
         assert_eq!(p.target, Target::new(Cat::Ext(CAT), 7));
         assert_eq!((p.pos.len(), p.tris), (6, vec![[0, 1, 2], [3, 4, 5]]));
         assert!(p.pos.iter().all(|v| v.z == 0.0));
-        assert!(part(7, ddc_render::TAG_MULLION, &[], 0.0).is_none());
+        assert!(part(7, ddc_render::TAG_MULLION, &[], crate::scene_origin::SceneOrigin::default(), 0.0).is_none());
     }
 }

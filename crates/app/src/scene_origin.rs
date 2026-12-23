@@ -31,6 +31,11 @@ impl SceneOrigin {
         Vec3::new((x - self.x) as f32, (y - self.y) as f32, z)
     }
 
+    /// Level height only, plan origin at zero: for callers whose plan coordinates are the model's.
+    pub fn level(z: f64) -> SceneOrigin {
+        SceneOrigin { x: 0.0, y: 0.0, z }
+    }
+
     pub fn to_world(self, p: Vec3) -> [f64; 3] {
         [f64::from(p.x) + self.x, f64::from(p.y) + self.y, f64::from(p.z) + self.z]
     }
@@ -66,13 +71,6 @@ impl Editor {
     /// Origin of this model's 3D scene: in height, the current level.
     pub fn scene_origin(&self) -> SceneOrigin {
         SceneOrigin { z: self.elevation, ..self.plan_origin }
-    }
-}
-
-/// A level height alone: the scene of a model that stands near zero.
-impl From<f64> for SceneOrigin {
-    fn from(z: f64) -> Self {
-        SceneOrigin { x: 0.0, y: 0.0, z }
     }
 }
 

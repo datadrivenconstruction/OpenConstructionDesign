@@ -370,11 +370,11 @@ mod tests {
         let (mut e, id) = facade();
         let t = Target::new(Cat::Curtain, id);
         let h0 = e.curtain(id).unwrap().spec().height;
-        let gs = crate::edit3d::grips::grips_of(&e.model, 0.0, t);
+        let gs = crate::edit3d::grips::grips_of(&e.model, crate::scene_origin::SceneOrigin::level(0.0), t);
         assert!(gs.iter().any(|g| matches!(g.role, Role3::Plan(_))));
         let top = gs.iter().find(|g| g.role == Role3::Top).unwrap().clone();
         let to = top.pos + Vec3::new(0.0, 0.0, 0.5);
-        crate::edit3d::grips::apply(&mut e.model, 0.0, &top, to).unwrap();
+        crate::edit3d::grips::apply(&mut e.model, crate::scene_origin::SceneOrigin::level(0.0), &top, to).unwrap();
         assert!((e.model.curtain_wall(id).unwrap().height - (h0 + 0.5)).abs() < 1e-6);
         e.model.undo().unwrap();
         assert!((e.model.curtain_wall(id).unwrap().height - h0).abs() < 1e-9);
@@ -382,7 +382,7 @@ mod tests {
         // the bottom edge moves, the top stays
         let base = gs.iter().find(|g| g.role == Role3::Base).unwrap().clone();
         let to = base.pos + Vec3::new(0.0, 0.0, 0.5);
-        crate::edit3d::grips::apply(&mut e.model, 0.0, &base, to).unwrap();
+        crate::edit3d::grips::apply(&mut e.model, crate::scene_origin::SceneOrigin::level(0.0), &base, to).unwrap();
         let s = e.model.curtain_wall(id).unwrap();
         assert!((s.base_offset - 0.5).abs() < 1e-6);
         assert!((s.base_offset + s.height - h0).abs() < 1e-6);
@@ -393,13 +393,13 @@ mod tests {
         let (mut e, id) = facade();
         let t = Target::new(Cat::Curtain, id);
         let h0 = e.curtain(id).unwrap().spec().height;
-        let top = crate::edit3d::grips::grips_of(&e.model, 0.0, t)
+        let top = crate::edit3d::grips::grips_of(&e.model, crate::scene_origin::SceneOrigin::level(0.0), t)
             .into_iter()
             .find(|g| g.role == Role3::Top)
             .unwrap();
         let to = top.pos - Vec3::new(0.0, 0.0, h0 as f32);
         let head = e.model.change_head();
-        let err = crate::edit3d::grips::apply(&mut e.model, 0.0, &top, to).unwrap_err();
+        let err = crate::edit3d::grips::apply(&mut e.model, crate::scene_origin::SceneOrigin::level(0.0), &top, to).unwrap_err();
         assert!(matches!(&err, Error::Invalid(k) if k == "e3d.err.cw_height"));
         assert_eq!(e.model.change_head(), head);
     }
@@ -409,7 +409,7 @@ mod tests {
         let (mut e, id) = facade();
         e.edit_curtain(id, |s| s.top = vec![(0.0, 1.0), (6.0, 2.0)]);
         let t = Target::new(Cat::Curtain, id);
-        let gs = crate::edit3d::grips::grips_of(&e.model, 0.0, t);
+        let gs = crate::edit3d::grips::grips_of(&e.model, crate::scene_origin::SceneOrigin::level(0.0), t);
         assert!(gs.iter().all(|g| !matches!(g.role, Role3::Top | Role3::Base)));
         assert!(!gs.is_empty());
     }

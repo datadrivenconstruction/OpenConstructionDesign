@@ -196,7 +196,7 @@ mod tests {
             "mep",
             "one 3D grip system: the run is owned by the adapter"
         );
-        let gs = grips::grips_of(&ed.model, ed.elevation, t);
+        let gs = grips::grips_of(&ed.model, crate::scene_origin::SceneOrigin::level(ed.elevation), t);
         let before = ed.model.mep_run(id).unwrap();
         assert_eq!(gs.len(), before.points.len() + 3, "vertices, the move grip and two end-stretch grips");
         let v0 = gs.iter().find(|g| g.role == Role3::Ext(0)).unwrap().clone();
@@ -206,7 +206,7 @@ mod tests {
         let to = v0.pos + Vec3::new(0.5, 0.0, 0.25);
         let g = v0.clone();
         ed.run_op(crate::editor::OpFn(std::sync::Arc::new(
-            move |m: &mut Model| grips::apply(m, z0, &g, to),
+            move |m: &mut Model| grips::apply(m, crate::scene_origin::SceneOrigin::level(z0), &g, to),
         )))
         .unwrap();
         let after = ed.model.mep_run(id).unwrap();
@@ -222,7 +222,7 @@ mod tests {
             .unwrap()
             .clone();
         let to = mv.pos + Vec3::new(0.0, 1.0, 0.0);
-        grips::apply(&mut ed.model, z0, &mv, to).unwrap();
+        grips::apply(&mut ed.model, crate::scene_origin::SceneOrigin::level(z0), &mv, to).unwrap();
         let moved = ed.model.mep_run(id).unwrap();
         for (a, b) in moved.points.iter().zip(&before.points) {
             assert!((a.1 - b.1 - 1.0).abs() < 1e-6 && (a.0 - b.0).abs() < 1e-9);
@@ -236,7 +236,7 @@ mod tests {
         let t = Target::new(Cat::Mep, id);
         let before = ed.model.mep_run(id).unwrap();
         let len0 = ddc_model::run_axis_length(&before);
-        let gs = grips::grips_of(&ed.model, ed.elevation, t);
+        let gs = grips::grips_of(&ed.model, crate::scene_origin::SceneOrigin::level(ed.elevation), t);
         assert_eq!(gs.len(), before.points.len() + 3, "vertices, move and two stretch grips");
         let st = gs.iter().find(|g| g.role == Role3::Ext(STRETCH_END)).unwrap().clone();
         let Axis3::Line(u) = &st.axis else { panic!("a stretch grip slides along a line") };
@@ -249,7 +249,7 @@ mod tests {
         let z0 = ed.elevation;
         let to = st.pos + u * 0.5;
         let g = st.clone();
-        ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut Model| grips::apply(m, z0, &g, to))))
+        ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut Model| grips::apply(m, crate::scene_origin::SceneOrigin::level(z0), &g, to))))
             .unwrap();
         let after = ed.model.mep_run(id).unwrap();
         assert!((ddc_model::run_axis_length(&after) - len0 - 0.5).abs() < 1e-4);
@@ -258,7 +258,7 @@ mod tests {
         assert_eq!(ed.model.mep_run(id).unwrap().points, before.points);
         // a drag that would leave less than the least end leg is refused with its reason
         let back = st.pos - u * (leg as f32 + 1.0);
-        assert!(grips::preview(&ed.model, z0, &st, back).is_err());
+        assert!(grips::preview(&ed.model, crate::scene_origin::SceneOrigin::level(z0), &st, back).is_err());
     }
 }
 

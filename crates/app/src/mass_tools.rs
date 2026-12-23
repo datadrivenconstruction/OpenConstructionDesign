@@ -2039,7 +2039,7 @@ mod tests {
         ed.undo();
         assert!((ed.model.mass_body(id).unwrap().volume() - 8.0).abs() < 1e-9);
         let mut meshes = vec![];
-        scene_meshes(&ed.model, 0.0, &mut meshes);
+        scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
         // one scene element per face; a hover picks the face back
         assert_eq!(meshes.len(), 6);
         assert!(meshes.iter().all(|m| m.element >= MASS_BASE));
@@ -2055,7 +2055,7 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         let id = boxed(&mut ed);
         let mut meshes = vec![];
-        scene_meshes(&ed.model, 0.0, &mut meshes);
+        scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
         let top = meshes
             .iter()
             .find(|m| m.positions.iter().all(|p| p[2] == 2.0))
@@ -2264,7 +2264,7 @@ mod tests {
         assert!((b.volume() - 216.0).abs() < 1e-9, "{}", b.volume());
         // wall by the south face from a 3D click
         let mut meshes = vec![];
-        scene_meshes(&ed.model, 0.0, &mut meshes);
+        scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
         let south = meshes
             .iter()
             .find(|m| m.positions.iter().all(|p| p[1] == 0.0))
@@ -2295,7 +2295,7 @@ mod tests {
         let mut ed = Editor::new_in_memory().unwrap();
         demo_scene(&mut ed).unwrap();
         let mut meshes = vec![];
-        scene_meshes(&ed.model, 0.0, &mut meshes);
+        scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
         assert!(meshes.iter().any(|m| m.tag == 8), "painted glass face");
         let rows = ed.model.mass_schedule().unwrap();
         assert_eq!(rows.iter().filter(|r| r.name == crate::app2_fx::fx("mass_body_name")).count(), 4);
@@ -2311,7 +2311,7 @@ mod tests {
 
     fn top_face(ed: &Editor) -> u32 {
         let mut meshes = vec![];
-        scene_meshes(&ed.model, 0.0, &mut meshes);
+        scene_meshes(&ed.model, crate::scene_origin::SceneOrigin::default(), &mut meshes);
         meshes
             .iter()
             .find(|m| m.positions.iter().all(|p| p[2] == 2.0))

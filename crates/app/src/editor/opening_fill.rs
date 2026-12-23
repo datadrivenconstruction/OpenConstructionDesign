@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn wide_doors_follow_the_rules_and_swing_to_the_flipped_side() {
         let r = DetailRules::default();
-        let glass = |o: &Placed, r: &DetailRules| meshes(&wall(), o, 1, Lod::Medium, r).iter().any(|m| m.tag == TAG_GLASS);
+        let glass = |o: &Placed, r: &DetailRules| meshes(&wall(), o, 1, Lod::Medium, r, crate::scene_origin::SceneOrigin::default()).iter().any(|m| m.tag == TAG_GLASS);
         let wide = placed(Kind::Door, 1.8, 0.0, 2.4);
         assert!(glass(&wide, &r));
         assert!(!glass(&wide, &DetailRules { door_glazed_from: 2.5, door_double_from: 2.5, ..r }));

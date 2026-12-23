@@ -182,7 +182,7 @@ pub fn build(elems: &[Elem]) -> Source {
 }
 
 /// Instance matrix of an anchor: link world → host (rotation about z, then shift), z from the
-/// scene origin `o` (a bare number: the host level elevation). Only the scene-relative result is f32.
+/// scene origin `o`. Only the scene-relative result is f32.
 pub fn matrix(xf: &Transform, o: SceneOrigin, a: [f64; 3]) -> Mat4 {
     let t = xf.apply(a);
     Mat4::from_translation(o.to_scene(t))
@@ -197,8 +197,7 @@ fn group_key(link: i64, serial: u64, i: usize) -> u64 {
 
 /// Groups of the source at a link position: shapes shared with the source (same `Arc`), new
 /// instance lists only.
-pub fn place(src: &Source, link: i64, xf: &Transform, o: impl Into<SceneOrigin>) -> Vec<Instanced> {
-    let o = o.into();
+pub fn place(src: &Source, link: i64, xf: &Transform, o: SceneOrigin) -> Vec<Instanced> {
     PLACES.with(|c| c.set(c.get() + 1));
     src.shapes
         .iter()

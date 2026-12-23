@@ -80,12 +80,12 @@ mod tests {
     #[test]
     fn layers_make_one_part_per_element() {
         let a = Mesh { positions: vec![ddc_geom::v3(0.0, 0.0, 3.0); 3], triangles: vec![[0, 1, 2]], face_of: vec![0] };
-        let p = part(4, tag(ShellKind::Slab), &[a.clone(), a], 3.0).unwrap();
+        let p = part(4, tag(ShellKind::Slab), &[a.clone(), a], crate::scene_origin::SceneOrigin::default(), 3.0).unwrap();
         assert_eq!(p.target, Target::new(Cat::Ext(CAT), 4));
         assert_eq!((p.pos.len(), p.tris), (6, vec![[0, 1, 2], [3, 4, 5]]));
         assert!(p.pos.iter().all(|v| v.z == 0.0));
         assert_eq!(p.tag, ddc_render::TAG_SLAB);
         assert_eq!(tag(ShellKind::Roof), TAG_ROOF);
-        assert!(part(4, TAG_ROOF, &[], 0.0).is_none());
+        assert!(part(4, TAG_ROOF, &[], crate::scene_origin::SceneOrigin::default(), 0.0).is_none());
     }
 }

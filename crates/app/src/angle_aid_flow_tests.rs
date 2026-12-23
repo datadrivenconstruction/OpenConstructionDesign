@@ -557,7 +557,7 @@ fn a_3d_wall_end_drag_keeps_the_walls_direction() {
         let mut ed = editor_with(&[((0.0, 0.0), (b.x, b.y))]);
         let id = ed.walls[0].id;
         let z = ed.elevation;
-        let g = grips_of(&ed.model, z, Target::new(Cat::Wall, id))
+        let g = grips_of(&ed.model, crate::scene_origin::SceneOrigin::level(z), Target::new(Cat::Wall, id))
             .into_iter()
             .find(|g| matches!(&g.role, Role3::Plan(p) if p.role == crate::grips::Role::End(1)))
             .expect("end grip");
@@ -569,7 +569,7 @@ fn a_3d_wall_end_drag_keeps_the_walls_direction() {
             let p = crate::edit3d::grip_to(&g, &ray, None, false, 0.0, false).expect("on the plane");
             let mut hold = crate::angle_aid::Aim::default();
             let at = crate::edit3d::aim_grip(&ed, &g, p, m * 8.0, &mut hold, None, 0.0);
-            apply(&mut ed.model, z, &g, at).unwrap();
+            apply(&mut ed.model, crate::scene_origin::SceneOrigin::level(z), &g, at).unwrap();
             let w = crate::edit3d::grips::wall_spec(&ed.model, id).unwrap();
             let d = v2(w.b.0 - w.a.0, w.b.1 - w.a.1);
             assert!(cross(d, dir(23.0)).abs() < 1e-4 * d.len(), "{name} across {across_px} px: turned to {d:?}");
