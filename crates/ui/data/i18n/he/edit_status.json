@@ -41,5 +41,6 @@
  "edit_status.diag.filler": "מילוי חיבור: {e}",
  "edit_status.corner.pinned": "קיר #{id} מקובע: הוא נשאר במקומו והפינה פתוחה",
  "edit_status.corner.join_off": "קיר #{id} אינו רשאי להתחבר כאן: הוא נשאר במקומו והפינה פתוחה",
- "edit_status.corner.no_room": "קיר #{id} היה חותך רכיב משובץ או נעלם: הוא נשאר במקומו והפינה פתוחה"
+ "edit_status.corner.no_room": "קיר #{id} היה חותך רכיב משובץ או נעלם: הוא נשאר במקומו והפינה פתוחה",
+ "edit_status.corner.pinned_hosted": "על קיר #{id} יש רכיב מקובע: הוא נשאר במקומו והפינה פתוחה"
 }

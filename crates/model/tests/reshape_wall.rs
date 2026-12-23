@@ -171,3 +171,16 @@ fn the_preview_is_what_the_release_writes() {
         close(axis(&m, id).1, b);
     }
 }
+
+#[test]
+fn a_pinned_door_keeps_its_wall_and_not_the_pull() {
+    let (mut m, l, t) = setup();
+    let p = wall(&mut m, l, t, (0.0, 0.0), (4.0, 0.0));
+    let n = wall(&mut m, l, t, (4.0, 0.0), (4.0, 3.0));
+    let o = door(&mut m, n, 1.5);
+    m.pin(&[("opening", o)]).unwrap();
+    assert_eq!(m.reshape_wall(p, (0.0, 0.0), (4.0, 0.5)).unwrap(), vec![(n, Stayed::PinnedHosted)]);
+    close(axis(&m, p).1, (4.0, 0.5));
+    close(axis(&m, n).0, (4.0, 0.0));
+    assert!((along(&m, o) - 1.5).abs() < 1e-9);
+}
