@@ -93,7 +93,9 @@ fn a_stop_inside_a_view_of_a_model_leaves_nothing_behind() {
     let walls_cut = building(2).unwrap().1.walls_per_level as u64;
     assert!(all >= walls_cut, "every wall looks for a stop: {all} checks, {walls_cut} walls");
 
-    let (_, all) = run(None, || plan(&building(2).unwrap().0));
+    // counted on a finished model: building one looks for a stop too
+    let whole = building(2).unwrap().0;
+    let (_, all) = run(None, || plan(&whole));
     for at in [all / 4, all / 2, all - 1] {
         // a model of its own each time: views already kept take fewer checks
         let one = building(2).unwrap().0;
