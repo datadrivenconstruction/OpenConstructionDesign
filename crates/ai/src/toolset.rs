@@ -12,6 +12,7 @@ use crate::catalog::{self, ToolSpec};
 use crate::convo::{Mode, ToolOutcome};
 use crate::provider::ToolSchema;
 use crate::registry::ensure_coded;
+use crate::self_check::FAMILY_TOOL;
 use serde_json::{json, Value as J};
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -386,6 +387,16 @@ fn brought(hit: impl Fn(&Intent) -> bool) -> BTreeSet<&'static str> {
     out
 }
 
+/// The text without the phrases that mean something else; `None` when it holds none of them.
+fn without(text: &str, not: &[String]) -> Option<String> {
+    let found = not.iter().any(|n| text.contains(n.as_str()));
+    found.then(|| not.iter().fold(text.to_string(), |t, n| t.replace(n.as_str(), " ")))
+}
+
+fn words_of(text: &str) -> Vec<&str> {
+    text.split(|c: char| !c.is_alphanumeric() && !is_mark(c)).filter(|w| !w.is_empty()).collect()
+}
+
 /// Groups, and single on-demand tools, whose subject the request names.
 pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
     let (lit, folded) = (text.to_lowercase(), fold_match(text));
@@ -393,8 +404,7 @@ pub fn intent_groups(text: &str) -> BTreeSet<&'static str> {
         let hit = |lit: &str, t: &str| {
             i.words.iter().zip(&i.folded).any(|(w, f)| names_subject(lit, w) || (!f.is_empty() && names_subject(t, f)))
         };
-        if i.not.iter().any(|n| folded.contains(n.as_str())) {
-            let t = i.not.iter().fold(folded.clone(), |t, n| t.replace(n.as_str(), " "));
+        if let Some(t) = without(&folded, &i.not) {
             return hit(&t, &t);
         }
         hit(&lit, &folded)
@@ -409,12 +419,19 @@ pub const PRESELECTED: usize = 2;
 /// The wider word table of [`intent_groups`] names buildings and verbs too, so it decides nothing.
 pub fn preselect(text: &str, label: &dyn Fn(&str) -> Vec<String>, signals: &[&str]) -> BTreeSet<&'static str> {
     let t = fold_match(text);
-    let words: Vec<&str> = t.split(|c: char| !c.is_alphanumeric() && !is_mark(c)).filter(|w| !w.is_empty()).collect();
+    let words = words_of(&t);
     let left = std::cell::Cell::new(PRESELECTED);
     let first = |hit: bool| hit && left.get() > 0 && left.replace(left.get() - 1) > 0;
     let signal = |i: &Intent| i.when.iter().any(|w| signals.contains(&w.as_str()));
+    let named = |i: &Intent| {
+        let any = |t: &str, words: &[&str]| i.labels.iter().flat_map(|k| label(k)).any(|l| names_label(t, words, &l));
+        match without(&t, &i.not) {
+            Some(rest) => any(&rest, &words_of(&rest)),
+            None => any(&t, &words),
+        }
+    };
     let mut out = brought(|i| first(signal(i)));
-    out.extend(brought(|i| first(!signal(i) && i.labels.iter().flat_map(|k| label(k)).any(|l| names_label(&t, &words, &l)))));
+    out.extend(brought(|i| first(!signal(i) && named(i))));
     out
 }
 
@@ -931,13 +948,35 @@ fn unknown_group(name: &str, known: &[&str]) -> String {
     }
 }
 
+/// The group of the family tools. The grammar of [`FAMILY_TOOL`] comes with it, so that no turn
+/// goes to `help`: in the reply of `load_tools`, or in the context note when it is preloaded.
+pub const FAMILY_GROUP: &str = "families";
+
+/// The parts and the grammar as text for the context note.
+pub fn family_grammar() -> String {
+    format!("{FAMILY_TOOL} is loaded, its grammar is here (no help needed). Parts:\n{}\n{FAMILY_COMPOSE_HELP}", ddc_model::family_parts::index().join("\n"))
+}
+
+/// Whether a message still carries the whole grammar: a shortened one has lost its end.
+pub fn holds_family_grammar(text: &str) -> bool {
+    const END: &str = "give the parameters the size asked as their defaults.";
+    text.contains(END)
+}
+
 /// Runs `load_tools` or `help`; they read the catalog and change only what the chat shows.
-pub fn meta_call(
+pub fn meta_call(name: &str, args: Option<&J>, mode: Mode, images: bool, loaded: &mut BTreeSet<String>) -> ToolOutcome {
+    let known = loaded.contains(FAMILY_GROUP) || loaded.contains(FAMILY_TOOL);
+    meta_call_in(name, args, mode, images, loaded, known)
+}
+
+/// [`meta_call`] in a chat; `grammar_known`: its messages hold the grammar, `load_tools` leaves it out.
+pub fn meta_call_in(
     name: &str,
     args: Option<&J>,
     mode: Mode,
     images: bool,
     loaded: &mut BTreeSet<String>,
+    grammar_known: bool,
 ) -> ToolOutcome {
     let Some(a) = args else {
         return err("the arguments are not valid JSON");
@@ -990,6 +1029,9 @@ pub fn meta_call(
         if !offered.is_empty() {
             out["offered_already"] = json!(offered);
         }
+        if !grammar_known && out["tools"].as_array().is_some_and(|t| t.iter().any(|n| n == FAMILY_TOOL)) {
+            add_family_help(&mut out);
+        }
         return ToolOutcome::ok(out.to_string());
     }
     let Some(topic) = a["topic"].as_str() else {
@@ -1010,9 +1052,8 @@ pub fn meta_call(
         Some(s) => {
             let mut out = json!({"tool": s.name, "group": group_of(s.name).unwrap_or("core"),
                    "description": crate::limits::with_limits(s.name, s.summary), "input": (s.input)().to_json()});
-            if s.name == "define_family" {
-                out["parts"] = json!(ddc_model::family_parts::index());
-                out["compose"] = json!(FAMILY_COMPOSE_HELP);
+            if s.name == FAMILY_TOOL {
+                add_family_help(&mut out);
             }
             ToolOutcome::ok(out.to_string())
         }
@@ -1034,7 +1075,12 @@ pub fn meta_call(
     }
 }
 
-/// How `define_family` composes a family in one call; sent with `help define_family` only.
+fn add_family_help(out: &mut J) {
+    out["parts"] = json!(ddc_model::family_parts::index());
+    out["compose"] = json!(FAMILY_COMPOSE_HELP);
+}
+
+/// How `define_family` composes a family in one call; sent when the tool is loaded and by `help`.
 pub const FAMILY_COMPOSE_HELP: &str = "One call per family. `parts`: [{use, name, at: [x, y, z], axis: x|y|z|-x|-y|-z, mat, pattern, ...arguments}] from the list above instead of writing each solid; arguments are formulas of your parameters; s runs along axis from at, u v span the section ((x, y) for z, (y, z) for x, (x, z) for y). `sizes`: {params: [names], rows: {type name: [one value per param]}} makes every type at once. `unit`: \"mm\" reads bare numbers. Slips in units, type names, letter case, defaults and connector directions are repaired and named in `repaired`; every other problem comes back at once with its path and a fix. Where things stand: x right, y deep, z up; the floor is z = 0; host wall: the wall face is y = 0, the room and the whole body are y >= 0, z counts from the foot of the wall; a door or window: the wall axis is y = 0 and z = 0 is the lower edge of the opening (the parameter Sill lifts opening and product together, so no z reads it), its Opening void passes through and takes nothing from the product unless it names parts; it is the hole in the wall, round or arched as drawn, in place of the rectangle of Width, Height and Sill. Any other family cuts its wall, floor or roof with a void that says cuts [\"host\"]: through it or a niche, the product side is y >= 0 of a wall. A ceiling and a leaning wall are not cut; host ceiling: the soffit is z = 0, the body hangs at z <= 0. Planes: dir z takes an outline in (x, y), dir x in (y, z), dir y in (x, z); `turn`, `polar` and revolve `axis` centres (c1, c2) are read in the same plane. Angles grow from the first to the second axis of that plane: about z from +x to +y, about x from +y to +z, about y from +x to +z; a minus sign turns the other way. A `poly`, a sweep `path` and a poly or loop symbol take arcs and curves between their points: {\"arc\": [angle, c1, c2]} from the last point round the centre (in a path also [angle, c1, c2, x|y|z, rise]: a helix), {\"via\": [mx, my, x, y]} an arc through a point, {\"smooth\": [[x, y], ...]} a curve, {\"corner\": [x, y, r]} one rounded corner, {\"each\": [\"i\", \"N\", [x, y], ...]} points repeated for i = 0 to N - 1 (steps, teeth, waves as one outline). ngon [cx, cy, across flats, n] is a regular polygon. letters [\"Floor {i + 1}\", cx, cy, height of a capital, most width] is an outline of an extrude: raised text, or engraved as a void; {} holds a text parameter or a formula, (cx, cy) is the middle, it reads from the side of the second z value. A void takes `cuts`: the names of the parts or groups it cuts and may then reach past them ([\"Door\"], [\"all\"], in a hosted family also [\"host\", \"Frame\"]); without it it cuts every part. A sweep takes a list of outlines along its path, of any kinds (a frame to a ring: an open duct transition), `at` [0, 0.3, 1] their places, `scale` [1, 0.4] or a number for the end, `twist` the turn over the whole path, `upright` true keeps the outline plumb on a slope (stair strings); a loft joins outlines of any kinds too. `shell` [wall, floor] hollows an extrude or loft, floor 0 opens both ends (tube, sleeve, cover). A revolve outline is (r, h), r from the axis and h along it, it starts on the first axis and `turn` moves the start. A sweep outline is (left, up) seen along the path. `turn` is done first, then `pattern`, one line of clauses done in order, copies multiply: array, grid, polar, along(n, x0, y0, z0, x1, y1, z1, ...) spreads n copies of a part drawn at the origin over a path (arc(angle, c1, c2, z, rise) between its points too), ends included, each upright with its x along the path (balusters, lamps, bollards), turn(angle, c1, c2[, x|y]), move(dx, dy, dz), mirror(x|y|z, at) keeps the part and adds its image, flip(x|y|z, at) leaves the image only, each(i, N) makes copies 0 to N - 1 and every formula of the part may read i (a size, choose(i, 20mm, 35mm, 50mm), turn(i * Step, 0, 0) move(0, 0, i * Rise) for a spiral), when(mod(i, 2) == 0) skips copies. Forms, symbols and nests take a pattern; a symbol draws any outline a form has. `groups`: [{name, parts: [names of forms, parts, nests, connectors, symbols or groups], pattern, visible}] places them as one: a leaf turns with its handle, one half is mirrored, a spout turns with its connector. polar over less than a full turn puts its last copy at the end of the sweep. The reply holds `facts`: sizes of every part and type in mm, the side it stands on and `check`, findings with their cause; correct them and send the family again before you place it. `expect`, inside the family and no part of it: what the request measures, checked after the build; the answer lists every miss to mend: {size: [x, y, z] mm overall, parts: {word: {count, each: [the 3 sides of one copy, mm], material, side: +x|-x|+y|-y|+z|-z}}, touch: [[word, word]], drives: [{set: {Param: value}, size}]}. A part matches when its name holds the word, so name each part with the noun the request uses for it. A part that lies within another on purpose names it, inside: Body: it is drawn and counted, and not reported as hidden. Write every number the request gives into expect; it is checked at the default values (or {type: name}), so give the parameters the size asked as their defaults.";
 
 /// The `n` dearest tools of a list, dearest first, with what each costs.

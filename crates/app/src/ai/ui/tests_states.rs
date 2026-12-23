@@ -1161,6 +1161,30 @@ fn an_undrawn_agent_draft_keeps_recheck_and_discard() {
     }
 }
 
+/// The card of an agent's draft that names files says so and names the folder before Apply.
+#[test]
+fn an_agent_draft_with_files_shows_them_and_their_folder() {
+    let ed = Editor::new_in_memory().unwrap();
+    let lang = ddc_ui::Lang::En;
+    let cat = ddc_ui::Catalog::new(lang);
+    let mut f = agent_facts(&ed, 2);
+    let dir = crate::deliver::Target::default_for(&ed).dir.display().to_string();
+    let after = cat.t("deliver.card.after");
+    let folder = cat.tf("deliver.card.folder", &[("dir", &dir)]);
+    let plain = render(&ed, &mut base(false), &f, lang, ddc_ui::Mode::Light);
+    assert!(text_top(&plain, &after).is_none(), "a draft without files names none");
+    let mut d = (*f.agents[0]).clone();
+    let mut p = plan(&ed, 2, false, false);
+    Arc::get_mut(&mut p).unwrap().deliver = Some(crate::deliver::Outputs::defaults());
+    d.plan = p;
+    f.agents = vec![Arc::new(d)];
+    let o = render(&ed, &mut base(false), &f, lang, ddc_ui::Mode::Light);
+    check("agent draft with files", &o);
+    for t in [&after, &folder] {
+        assert!(text_top(&o, t).is_some(), "{t:?} is missing: {:?}", o.texts.iter().map(|x| &x.0).collect::<Vec<_>>());
+    }
+}
+
 #[test]
 fn no_model_agent_draft_is_appliable_in_english() {
     no_model_agent_draft(ddc_ui::Lang::En);

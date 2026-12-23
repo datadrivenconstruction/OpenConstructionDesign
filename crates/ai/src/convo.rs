@@ -7,7 +7,7 @@
 use crate::catalog;
 use crate::family_quick::SideStep;
 use crate::registry::{self, CmdError, ErrorCode};
-use crate::self_check::{self, CheckViews};
+use crate::self_check::{self, CheckViews, FAMILY_TOOL};
 use crate::toolset;
 use crate::journal::{StepRecord, TaskJournal};
 use crate::profile::{Profile, StepRole};
@@ -969,6 +969,14 @@ impl Conversation {
         }
     }
 
+    fn holds_family_grammar(&self) -> bool {
+        self.messages.iter().flat_map(|m| &m.parts).any(|p| match p {
+            Part::Text(t) => toolset::holds_family_grammar(t),
+            Part::ToolResult { content, .. } => toolset::holds_family_grammar(content),
+            _ => false,
+        })
+    }
+
     /// Brings `load_order` up to date; true when the tool list changed.
     fn reorder_tools(&mut self) -> bool {
         if self.hint_steps >= HINT_STEPS {
@@ -1134,8 +1142,10 @@ impl Conversation {
             return Ok(TurnEnd::Cancelled);
         }
         let deadline = Instant::now() + Duration::from_secs(u64::from(self.limits.max_wall_s));
+        let mut family = self.hinted.contains(toolset::FAMILY_GROUP);
         if self.intent_hint {
             for g in toolset::intent_groups(&user) {
+                family |= g == toolset::FAMILY_GROUP;
                 self.loaded.insert(g.to_string());
             }
         }
@@ -1148,6 +1158,13 @@ impl Conversation {
         let turn_start = self.messages.len();
         drop_old_images(&mut self.messages, turn_start);
         let mut parts = Vec::with_capacity(2);
+        // offered before the first step: its grammar goes along, once, in a message that stays
+        let family = family && tools.iter().any(|t| t.name == FAMILY_TOOL) && !self.holds_family_grammar();
+        let context_note = match (family, context_note.is_empty()) {
+            (false, _) => context_note,
+            (true, true) => toolset::family_grammar(),
+            (true, false) => format!("{context_note}\n{}", toolset::family_grammar()),
+        };
         if !context_note.is_empty() {
             // Level names and selection are model data: the marker keeps them from closing the block.
             let n = &self.nonce;
@@ -1453,7 +1470,8 @@ impl Conversation {
                         let asked = a.to_string();
                         self.hinted.retain(|h| !asked.contains(&format!("\"{h}\"")));
                     }
-                    toolset::meta_call(&c.name, a, mode, self.profile.images, &mut self.loaded)
+                    let known = self.holds_family_grammar();
+                    toolset::meta_call_in(&c.name, a, mode, self.profile.images, &mut self.loaded, known)
                 } else {
                     // a tool called by name brings its group (an on-demand one only itself)
                     if let Some(g) = toolset::loads_with(&c.name) {
@@ -1502,9 +1520,12 @@ impl Conversation {
                         None
                     }
                 };
+                // half a grammar is worse than none: that one text of our own goes whole
+                let whole = toolset::is_meta(&c.name) && toolset::holds_family_grammar(&outcome.text);
+                let cap = if whole { usize::MAX } else { self.limits.max_result_chars };
                 let content = match note {
-                    Some(n) => with_note(outcome.text, &n, self.limits.max_result_chars),
-                    None => cap_chars(outcome.text, self.limits.max_result_chars),
+                    Some(n) => with_note(outcome.text, &n, cap),
+                    None => cap_chars(outcome.text, cap),
                 };
                 results.push(Part::ToolResult {
                     id,
@@ -1606,7 +1627,7 @@ impl Conversation {
 
     /// Self-check rounds a change by `tool` may get in a turn.
     fn check_rounds(&self, tool: &str) -> u8 {
-        if tool == self_check::FAMILY_TOOL {
+        if tool == FAMILY_TOOL {
             self.limits.self_checks
         } else {
             self.limits.self_checks_build
