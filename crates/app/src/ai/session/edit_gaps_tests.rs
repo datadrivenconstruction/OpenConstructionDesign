@@ -774,7 +774,7 @@ fn the_assistant_is_told_of_a_corner_left_open() {
     let neighbour = fx
         .ed
         .model
-        .add_wall(&ddc_model::WallSpec { a: w.b, b: (w.b.0, w.b.1 + 3.0), ..w.clone() })
+        .add_wall(&ddc_model::WallSpec { a: w.b, b: (w.b.0 + 2.0, w.b.1 - 2.0), ..w.clone() })
         .unwrap();
     fx.ed.model.pin(&[("wall", neighbour)]).unwrap();
     fx.ed.reload().unwrap();
