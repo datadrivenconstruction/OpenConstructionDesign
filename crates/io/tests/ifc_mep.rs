@@ -207,9 +207,25 @@ fn networks_round_trip_exactly() {
     assert!(t.contains(".JUNCTION.") && t.contains(".BEND."));
     assert_eq!(count(&t, "IFCDISTRIBUTIONSYSTEM"), 4);
     assert!(t.contains(".DOMESTICCOLDWATER.") && t.contains(".SEWAGE."));
-    assert_eq!(count(&t, "IFCDISTRIBUTIONPORT"), 14);
-    // shared end of the main and the riser
-    assert_eq!(count(&t, "IFCRELCONNECTSPORTS"), 1);
+    // 14 segment ends; every fitting has a port for each way out of it and is joined on each
+    let (mut ports, mut joins) = (14, 0);
+    for f in &net.fittings {
+        match net.nodes.iter().find(|n| n.fitting.is_some() && n.at == f.at) {
+            Some(n) => {
+                for a in &n.arms {
+                    ports += if a.1 < 2 { 1 } else { 4 };
+                    joins += if a.1 < 2 { 1 } else { 2 };
+                }
+            }
+            None => (ports, joins) = (ports + 4, joins + 2),
+        }
+    }
+    for n in net.nodes.iter().filter(|n| n.fitting.is_none()) {
+        joins += n.arms.iter().filter(|a| a.1 < 2).count().saturating_sub(1);
+    }
+    assert!(fittings > 0 && ports > 14);
+    assert_eq!(count(&t, "IFCDISTRIBUTIONPORT"), ports);
+    assert_eq!(count(&t, "IFCRELCONNECTSPORTS"), joins);
 
     let mut back = Model::open(":memory:").unwrap();
     let rep = import_ifc(&mut back, t.as_bytes()).unwrap();

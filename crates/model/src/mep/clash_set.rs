@@ -21,7 +21,7 @@ use crate::ops::Inv;
 use crate::walls::OpeningSpec;
 use crate::{Error, Model};
 
-use super::RunSpec;
+use super::{MepNetwork, RunSpec};
 
 /// Selection categories: MEP runs and structures.
 pub const CLASH_CATS: [&str; 15] = [
@@ -187,6 +187,26 @@ impl ClashParams {
             self.tolerance * 1000.0
         )
     }
+}
+
+/// Body of each picked run of `net`, section inflated by `grow`.
+pub(super) fn net_bodies(net: &MepNetwork, grow: f64, pick: impl Fn(i64) -> bool) -> Vec<(i64, Body)> {
+    let mut by: BTreeMap<i64, Vec<(Convex, f64)>> = BTreeMap::new();
+    for (run, piece, s) in net.pieces.iter().chain(&net.fitting_pieces) {
+        if !pick(*run) {
+            continue;
+        }
+        // the clearance is an outline offset (rectangle wider and taller by 2·grow), not a scale
+        let ring = s.envelope().grow(grow.max(0.0)).outline_equal_area(24);
+        let samples = piece.samples(4);
+        for w in samples.windows(2) {
+            let ((p0, f), (p1, _)) = (w[0], w[1]);
+            if (p1 - p0).len() > 1e-9 {
+                by.entry(*run).or_default().push((Convex::segment(&ring, p0, p1, f.side, f.up), 1.0));
+            }
+        }
+    }
+    by.into_iter().map(|(r, p)| (r, Body::new(p))).collect()
 }
 
 /// Bodies of both sides, ready for computation without model access (can run on a thread).
@@ -370,11 +390,28 @@ impl ClashInput {
     /// Computation; `progress(done, total)` returning `false` aborts (the result is partial). It
     /// counts the elements of the larger side: one raft against a building is not one long step.
     pub fn run(&self, progress: &dyn Fn(usize, usize) -> bool) -> Vec<ClashHit> {
+        self.run_of(&self.a, &self.b, progress)
+    }
+
+    /// What `body`, standing as element `key`, would meet on side B.
+    pub(super) fn met_by(&self, key: &ElKey, body: Body) -> HashSet<ElKey> {
+        let hits = self.run_of(&[(key.clone(), body)], &self.b, &|_, _| true);
+        hits.into_iter().map(|h| if h.a == *key { h.b } else { h.a }).collect()
+    }
+
+    /// The body of `key` on side B changed.
+    pub(super) fn replace(&mut self, key: &ElKey, body: Body) {
+        if let Some(x) = self.b.iter_mut().find(|x| x.0 == *key) {
+            x.1 = body;
+        }
+    }
+
+    fn run_of(&self, a: &[(ElKey, Body)], b: &[(ElKey, Body)], progress: &dyn Fn(usize, usize) -> bool) -> Vec<ClashHit> {
         // pairs between two looks at `progress`
         const LOOK: usize = 64;
         // bodies of families kept placed on the smaller side
         const KEEP: usize = 256;
-        let (outer, inner) = if self.a.len() >= self.b.len() { (&self.a, &self.b) } else { (&self.b, &self.a) };
+        let (outer, inner) = if a.len() >= b.len() { (a, b) } else { (b, a) };
         let tree = Bvh::build(&inner.iter().map(|x| x.1.aabb).collect::<Vec<_>>());
         let placed: Vec<std::cell::OnceCell<_>> = inner.iter().take(KEEP).map(|_| std::cell::OnceCell::new()).collect();
         let surface = |k: &ElKey| self.meshes.get(k).map(Surface::world);
@@ -1102,25 +1139,7 @@ impl Model {
 
     /// Body of each run (route pieces and fittings), section inflated by `grow`.
     fn run_bodies(&self, grow: f64, pick: impl Fn(i64) -> bool) -> Result<Vec<(i64, Body)>, Error> {
-        let net = self.mep_network(None)?;
-        let mut by: BTreeMap<i64, Vec<(Convex, f64)>> = BTreeMap::new();
-        for (run, piece, s) in net.pieces.iter().chain(&net.fitting_pieces) {
-            if !pick(*run) {
-                continue;
-            }
-            // the clearance is an outline offset (rectangle wider and taller by 2·grow), not a scale
-            let ring = s.envelope().grow(grow.max(0.0)).outline_equal_area(24);
-            let samples = piece.samples(4);
-            for w in samples.windows(2) {
-                let ((p0, f), (p1, _)) = (w[0], w[1]);
-                if (p1 - p0).len() > 1e-9 {
-                    by.entry(*run)
-                        .or_default()
-                        .push((Convex::segment(&ring, p0, p1, f.side, f.up), 1.0));
-                }
-            }
-        }
-        Ok(by.into_iter().map(|(r, p)| (r, Body::new(p))).collect())
+        Ok(net_bodies(&self.mep_network(None)?, grow, pick))
     }
 
     // ---- statuses ----
@@ -1655,7 +1674,10 @@ impl Model {
     /// Applies a fix: one journal operation, reverted by `undo`.
     pub fn apply_clash_fix(&mut self, fix: &ClashFix) -> Result<(), Error> {
         match fix {
-            ClashFix::Reroute { run, spec } => self.update_mep_run(*run, spec),
+            ClashFix::Reroute { run, spec } => {
+                self.jog_buildable(fix, &Default::default())?;
+                self.update_mep_run(*run, spec)
+            }
             ClashFix::Opening { wall, spec } => self.add_opening(*wall, spec).map(|_| ()),
             ClashFix::SlabHole { slab, outer, holes } => {
                 self.set_slab_boundary(*slab, outer, holes)

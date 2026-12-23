@@ -290,12 +290,30 @@ impl CheckRule for Clashes {
             s.done();
             return Ok(());
         }
+        // runs cannot be tested without bodies: say so instead of failing with no finding
+        let broken = m.mep_unbuildable()?;
+        if !broken.is_empty() {
+            for message in broken {
+                s.add(
+                    Severity::Error,
+                    vec![],
+                    None,
+                    "mep.issue.network",
+                    vec![("message", message)],
+                    Fix::None,
+                    Measure::flag(),
+                );
+            }
+            s.done();
+            return Ok(());
+        }
         let p = ClashParams {
             a: ClashSide::cats(&["duct", "pipe", "tray", "conduit"]),
             b: ClashSide::cats(&["wall", "slab", "column", "beam"]),
             ..ClashParams::default()
         };
         let test = p.test_key();
+        let scene = Default::default();
         let mut fixes = 0;
         for h in m.clash_find(&p)? {
             let (a, b) = (model_key(&h.a), model_key(&h.b));
@@ -328,7 +346,9 @@ impl CheckRule for Clashes {
                 let made = if host_cut {
                     m.clash_fix_sleeve(&item, CLASH_GAP)
                 } else {
+                    // not offered when applying it would be refused
                     m.clash_fix_reroute(&item, true, CLASH_GAP)
+                        .and_then(|f| m.jog_buildable(&f, &scene).map(|()| f))
                 };
                 if let Ok(c) = made {
                     fix = Fix::Clash(c);

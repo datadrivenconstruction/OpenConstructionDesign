@@ -218,8 +218,8 @@ pub(super) fn read(
             skipped.entry(why).or_insert((0, rel)).0 += 1;
         };
         match (sa, sb) {
-            (Side::Bad(w), _) | (_, Side::Bad(w)) => bad(w),
             (Side::Derived, _) | (_, Side::Derived) => derived += 1,
+            (Side::Bad(w), _) | (_, Side::Bad(w)) => bad(w),
             (Side::End(x), Side::End(y)) => {
                 if x == y {
                     bad("a port is connected to itself");
