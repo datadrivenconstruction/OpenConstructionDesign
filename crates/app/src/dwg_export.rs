@@ -138,15 +138,6 @@ impl Run {
         })
     }
 
-    /// Headings and schedules of the project (default: English words and no tables).
-    pub fn in_words(mut self, words: ddc_io::sheets::Words, tables: std::collections::HashMap<String, ddc_io::sheets::Table>) -> Run {
-        self.stage = match self.stage {
-            Stage::Compose(b) => Stage::Compose(b.in_words(words, tables)),
-            other => other,
-        };
-        self
-    }
-
     /// Captions and level marks in these units (default metric).
     pub fn in_units(mut self, units: ddc_io::sheets::LengthUnits) -> Run {
         self.stage = match self.stage {
@@ -360,10 +351,8 @@ fn command(a: &mut EditorApp) {
             with_ext(p)
         }
     };
-    let ids: Vec<i64> = sheets.iter().map(|s| s.0).collect();
-    let (words, tables) = crate::sheet_view::dwg_words(&a.ed, &ids);
     match Run::start(&a.ed.model, sheets, path) {
-        Ok(run) => a.data.dwg = Some(run.in_units(crate::sheet_view::lu(a.ed.tool.units)).in_words(words, tables)),
+        Ok(run) => a.data.dwg = Some(run.in_units(crate::sheet_view::lu(a.ed.tool.units))),
         Err(e) => {
             let m = a.sh.cat.tf("dwg.failed", &[("error", &e)]);
             a.sh.toasts.push(Level::Error, m, None);

@@ -87,8 +87,6 @@ pub struct Composed {
     pub placed: Vec<Placed>,
     /// What did not fit on the sheet: shown on the canvas, in the preview and in the print report.
     pub warnings: Vec<String>,
-    /// Empty tables, "not given" lines, text keys and fields left on the sheet.
-    pub unfilled: Vec<String>,
 }
 
 fn me(e: ddc_model::Error) -> SheetError {
@@ -975,7 +973,6 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     let mut wholes: Vec<Option<PlanView>> = vec![];
     let mut notes = vec![];
     let mut warnings = vec![];
-    let mut empty = vec![];
     let (pens, gone) = super::sheet_pens(m, &s)?;
     if let Some(name) = gone {
         warnings.push(fill(ctx, "warn_pens", &name, 0));
@@ -1148,9 +1145,6 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             rects[k][0] += shift[0];
             rects[k][1] += shift[1];
         }
-        if let Some(w) = off_frame(&dr, k, v, rects[k], &s, ctx) {
-            warnings.push(w);
-        }
         let b = d.bbox;
         placed.push(Placed {
             kind: PlacedKind::Viewport(*vid),
@@ -1278,8 +1272,6 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             Some(t) => Some(t),
             None => (ctx.schedules)(key),
         };
-        // a sheet without a revision yet is whole, every other table without a row is not
-        let bare = t.as_ref().is_none_or(|t| t.rows.is_empty()) && !key.starts_with("rev");
         let t = match t {
             Some(t) if total => Some(super::dset_blocks::with_total(m, key, t, ctx)?),
             t => t.map(|t| super::dset_blocks::without_total(t, ctx)),
@@ -1291,9 +1283,6 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             rows: vec![vec![(ctx.text)("sheets.paper.no_data")]],
             swatches: vec![],
         });
-        if bare {
-            empty.push(t.title.clone());
-        }
         let own = match of_set {
             true => beside(&places, n, &t, &room),
             false => None,
@@ -1354,53 +1343,11 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             scale: 1.0,
         });
     }
-    let unfilled = super::unfilled::of(&dr, empty, ctx.text);
     Ok(Composed {
         drawing: dr,
         placed,
         warnings,
-        unfilled,
     })
-}
-
-/// Plan and view scale denominators a view can be drawn at, finest first.
-const FITS: [f64; 13] = [20.0, 25.0, 50.0, 75.0, 100.0, 125.0, 150.0, 200.0, 250.0, 300.0, 500.0, 1000.0, 2000.0];
-
-/// The warning for view `k` when the sheet frame cuts it: the largest scale that fits this paper
-/// and the smallest paper that fits this scale.
-fn off_frame(dr: &SheetDrawing, k: usize, v: &ViewportDef, rect: [f64; 4], s: &SheetDef, ctx: &Ctx) -> Option<String> {
-    let b = dr.marks.iter().filter(|m| m.0 == Some(k)).map(|m| super::dset::mark_box(&m.1)).reduce(|a, b| {
-        [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]
-    })?;
-    let fr = &data()["standards"][s.standard.as_str()]["frame"];
-    let (l, bt, r, t) = (num(fr, "left"), num(fr, "bottom"), num(fr, "right"), num(fr, "top"));
-    if b[0] >= l - 1.0 && b[1] >= bt - 1.0 && b[2] <= dr.width - r + 1.0 && b[3] <= dr.height - t + 1.0 {
-        return None;
-    }
-    // the building shrinks with the scale, the marks around it keep their size
-    let (bw, bh) = (b[2] - b[0], b[3] - b[1]);
-    let at = |d: f64| {
-        let k = v.scale / d;
-        ((bw - rect[2]).max(0.0) + rect[2] * k, (bh - rect[3]).max(0.0) + rect[3] * k)
-    };
-    let holds = |(w, h): (f64, f64), (pw, ph): (f64, f64)| w <= pw - l - r && h <= ph - bt - t;
-    let scale = FITS.iter().copied().find(|&d| d >= v.scale && holds(at(d), (dr.width, dr.height)));
-    let family = |p: &str| p.chars().take_while(char::is_ascii_alphabetic).collect::<String>();
-    let paper = super::papers()
-        .into_iter()
-        .filter(|p| *p != s.paper && family(p) == family(&s.paper))
-        .filter_map(|p| super::paper_size(&p, s.landscape).ok().map(|z| (p, z)))
-        .filter(|(_, z)| z.0 * z.1 > dr.width * dr.height && holds(at(v.scale), *z))
-        .min_by(|a, b| (a.1 .0 * a.1 .1).total_cmp(&(b.1 .0 * b.1 .1)))
-        .map(|p| p.0);
-    let fits: Vec<String> = scale.map(|d| format!("1:{d:.0}")).into_iter().chain(paper).collect();
-    Some(
-        (ctx.text)("sheets.paper.warn_off_frame")
-            .replace("{title}", &v.title)
-            .replace("{scale}", &format!("{:.0}", v.scale))
-            .replace("{paper}", &s.paper)
-            .replace("{fit}", &if fits.is_empty() { "\u{2014}".to_string() } else { fits.join(", ") }),
-    )
 }
 
 /// Space kept between two tables of a set when one has outgrown its place, mm.

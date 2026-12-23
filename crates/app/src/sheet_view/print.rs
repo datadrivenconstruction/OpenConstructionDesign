@@ -201,8 +201,6 @@ pub struct PrintDone {
     pub failures: Vec<String>,
     /// What the files that were written leave out or show differently.
     pub warnings: Vec<String>,
-    /// What the files print empty or unresolved, by sheet.
-    pub unfilled: Vec<String>,
     /// The set's PDF as written, under another name when the target was held open.
     pub pdf: Option<std::path::PathBuf>,
     pub report: String,
@@ -255,7 +253,6 @@ impl PrintRun {
             clean: o.clean(),
             failures: o.failure_texts(ru),
             warnings: o.warnings().to_vec(),
-            unfilled: o.unfilled().to_vec(),
             pdf: pdf.filter(|_| o.files > 0 && !o.cancelled),
             report: o.report(ru),
         }
@@ -785,7 +782,12 @@ fn build_request(ed: &Editor, key: &PreviewKey) -> BuildReq {
         .path()
         .filter(|f| !f.is_empty())
         .map(std::path::PathBuf::from);
-    let schedules = super::sheet_tables(ed, &[key.sheet]);
+    let mut schedules = std::collections::HashMap::new();
+    for (_, place) in ed.model.schedule_places(key.sheet).unwrap_or_default() {
+        if let Some(t) = super::printed_table(ed, &place.schedule) {
+            schedules.insert(place.schedule, t);
+        }
+    }
     BuildReq {
         file,
         sheet: key.sheet,
@@ -958,7 +960,7 @@ fn finished(app: &mut EditorApp, ru: bool, p: &mut Print, o: &Outcome, keep: &mu
         Level::Info
     } else if o.files == 0 {
         Level::Error
-    } else if o.clean() && o.unfilled().is_empty() {
+    } else if o.clean() {
         Level::Success
     } else {
         Level::Warning
@@ -967,7 +969,7 @@ fn finished(app: &mut EditorApp, ru: bool, p: &mut Print, o: &Outcome, keep: &mu
     if wrote_pdf(p, o) {
         crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Sheets);
     }
-    if o.clean() && o.unfilled().is_empty() && !o.cancelled && o.files > 0 {
+    if o.clean() && !o.cancelled && o.files > 0 {
         *keep = false;
     } else {
         p.msg = o.report(ru);
@@ -1115,7 +1117,7 @@ mod tests {
             transforms: vec![],
             logo: None,
         };
-        let page = build_page(Composed { drawing, placed: vec![], warnings: vec![], unfilled: vec![] });
+        let page = build_page(Composed { drawing, placed: vec![], warnings: vec![] });
         let cols: Vec<Color32> = page
             .prims
             .iter()

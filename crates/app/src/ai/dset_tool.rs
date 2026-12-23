@@ -228,11 +228,10 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         o.put("enlarged_rooms", &json!({"drawn": drawn, "left_out": rest, "why": "limit of one set, one room per kind and size"}));
     }
     let drawn: Vec<i64> = ids.iter().map(|s| s.1).collect();
-    let forced = !a["scale"].is_null() || !a["paper"].is_null();
-    let wrong: Vec<String> = crate::sheet_view::audit_made(&c.ed, &drawn, forced, ddc_ui::Lang::En)?
+    let wrong: Vec<String> = crate::sheet_view::audit_tables(&c.ed, &drawn)?
         .iter()
         .take(LISTED)
-        .map(|w| fmt::text(w))
+        .map(|f| fmt::text(&crate::sheet_view::finding_words(f, ddc_ui::Lang::En)))
         .collect();
     if !wrong.is_empty() {
         o.put("to_fix", &json!(wrong));
@@ -306,12 +305,8 @@ pub fn check_drawings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     o.put("rooms_checked", &json!(r.rooms));
     o.put("openings_checked", &json!(r.openings));
     o.put("findings", &json!(r.findings.len()));
-    if r.findings.is_empty() && r.unfilled.is_empty() {
+    if r.findings.is_empty() {
         o.put("ok", &json!(true));
-    }
-    if !r.unfilled.is_empty() {
-        let left: Vec<String> = r.unfilled.iter().take(FOUND).map(|w| fmt::text(w)).collect();
-        o.put("unfilled", &json!(left));
     }
     let list: Vec<J> = r
         .findings
