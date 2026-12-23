@@ -334,32 +334,59 @@ fn gives_off(c: &GCircuit) -> f64 {
     ampacity::loss(&cable(c.section, c.poles, c.use_ == CircuitUse::Feeder), amps)
 }
 
-/// Thickens the circuits their neighbours leave too thin, a section a step at a time: neighbours
-/// only get cooler as they get thicker, so this ends within as many rounds as there are sections.
-/// Leaves every circuit its groups; one no section holds is named by `size`.
+/// The cable holds its breaker beside `together`.
+fn holds(c: &GCircuit, section: f64, together: &[Together]) -> bool {
+    iz(section, c.poles, c.use_ == CircuitUse::Feeder, c.breaker, together).is_some_and(|i| i + 1e-9 >= c.breaker)
+}
+
+/// Thickens the circuits their neighbours leave too thin, a section a step at a time, also while
+/// no section holds yet: the neighbours cool as they grow. Then takes back, one circuit at a
+/// time, the steps the cooled run no longer asks for. Leaves every circuit its groups; one no
+/// section holds is named by `size`.
 fn settle(runs: &Runs, out: &mut [GCircuit]) {
     for c in out.iter_mut() {
         let (min, feeder) = (min_section(c), c.use_ == CircuitUse::Feeder);
         c.section = section_holding(min, c.breaker, c.poles, feeder, &[]).unwrap_or(min);
     }
-    for _ in 0..=table().sections.len() {
+    loop {
         let watts: Vec<f64> = out.iter().map(gives_off).collect();
         for (c, t) in out.iter_mut().zip(runs.together(&watts)) {
             c.together = t;
         }
         let mut grown = false;
         for c in out.iter_mut() {
-            let feeder = c.use_ == CircuitUse::Feeder;
-            if iz(c.section, c.poles, feeder, c.breaker, &c.together).is_some_and(|i| i + 1e-9 >= c.breaker) {
-                continue;
-            }
-            let held = section_holding(c.section, c.breaker, c.poles, feeder, &c.together);
-            if let Some(s) = held.and(section_up(c.section)) {
-                c.section = s;
-                grown = true;
+            if !holds(c, c.section, &c.together) {
+                if let Some(s) = section_up(c.section) {
+                    c.section = s;
+                    grown = true;
+                }
             }
         }
         if !grown {
+            break;
+        }
+    }
+    let mut watts: Vec<f64> = out.iter().map(gives_off).collect();
+    loop {
+        let mut shrunk = false;
+        for i in 0..out.len() {
+            let c = &out[i];
+            let down = table().sections.iter().copied().rfind(|s| *s < c.section - 1e-9 && *s + 1e-9 >= min_section(c));
+            let Some(down) = down.filter(|s| holds(c, *s, &c.together)) else { continue };
+            let (was, heat) = (c.section, watts[i]);
+            out[i].section = down;
+            watts[i] = gives_off(&out[i]);
+            let together = runs.together(&watts);
+            if out.iter().zip(&together).all(|(o, t)| holds(o, o.section, t) || !holds(o, o.section, &o.together)) {
+                for (o, t) in out.iter_mut().zip(together) {
+                    o.together = t;
+                }
+                shrunk = true;
+            } else {
+                (out[i].section, watts[i]) = (was, heat);
+            }
+        }
+        if !shrunk {
             break;
         }
     }
