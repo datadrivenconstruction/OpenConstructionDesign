@@ -1,0 +1,28 @@
+{
+  "schema": "ddc-brief/1",
+  "brief_id": "b1a7c3e0-5d2f-4a1b-9c8e-2f6d4a9b0c11",
+  "project_id": "c2b8d4f1-6e30-4b2c-8d9f-3a7e5b0c1d22",
+  "version": 1,
+  "name": "Garden Court Apartments",
+  "country": "DE",
+  "locale": "en",
+  "norm_pack": "de",
+  "depth_level": "D2",
+  "use": { "category": "residential_multi", "detail": "Apartment building with two stairs" },
+  "site": {
+    "plot": { "type": "Polygon", "coordinates": [[[12.37, 51.34], [12.37075, 51.34], [12.37075, 51.34025], [12.37, 51.34025], [12.37, 51.34]]] },
+    "setbacks_m": { "front": 3.0, "side": 3.0, "rear": 3.0 },
+    "max_floors": 5
+  },
+  "massing": { "floors_above": 5, "floors_below": 1, "floor_height_m": 3.0, "footprint": { "width_m": 36.0, "depth_m": 14.0 }, "lift": true },
+  "programme": {
+    "units": [
+      { "name": "2 rooms", "count": 10, "area_m2": 55, "rooms": [{ "kind": "living" }, { "kind": "bedroom" }, { "kind": "kitchen" }, { "kind": "bath" }, { "kind": "hall" }] },
+      { "name": "3 rooms", "count": 10, "area_m2": 78, "rooms": [{ "kind": "living" }, { "kind": "bedroom", "count": 2 }, { "kind": "kitchen" }, { "kind": "bath" }, { "kind": "hall" }, { "kind": "storage" }] }
+    ],
+    "spaces": [{ "kind": "technical", "name": "Plant room", "floors": [-1], "area_m2": 40 }]
+  },
+  "structure": { "system": "masonry", "foundation": "raft" },
+  "envelope": { "roof": "flat" },
+  "quality_level": "standard"
+}
