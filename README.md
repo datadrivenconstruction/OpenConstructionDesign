@@ -83,7 +83,7 @@ ddc run --new examples/family_house.lua --out open.ddc --param roof=false
 </tr>
 </table>
 
-### One model, three layers
+### One model, four layers
 
 An apartment block from one short [brief](examples/apartment_block.json). The built-in generator
 makes it without AI. It is a first draft: `ddc check` still reports clashes to resolve.
@@ -93,11 +93,12 @@ ddc gen --brief examples/apartment_block.json --out block.ddc
 ```
 
 <details>
-<summary><b>The commands behind the two 3D views</b></summary>
+<summary><b>The commands behind the three 3D views</b></summary>
 <br>
 
 ```sh
 ddc run block.ddc examples/apartment_block_site.lua --out block_site.ddc
+ddc tool --batch examples/apartment_block_structure.json --project block.ddc --out block_structure.ddc
 ddc tool --batch examples/apartment_block_services.json --project block.ddc --out block_services.ddc
 ```
 
@@ -106,10 +107,11 @@ ddc tool --batch examples/apartment_block_services.json --project block.ddc --ou
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-arch.webp" alt="Apartment block: walls, windows and roof" width="100%"><br><b>Architecture</b></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-mep.webp" alt="Apartment block: the building services" width="100%"><br><b>Services</b></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-structure.webp" alt="Apartment block: floor slabs, stairs and inner walls, with the facade and partitions left out" width="100%"><br><b>Structure</b><br>Slabs, stairs and inner walls; facade and partitions left out.</td>
 </tr>
 <tr>
-<td colspan="2" valign="top"><img src="docs/images/readme/show/apartment_block-drawing.webp" alt="Apartment block: a floor plan drawing from the same model" width="100%"><br><b>Drawing</b></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-mep.webp" alt="Apartment block: the building services" width="100%"><br><b>Services</b></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-drawing.webp" alt="Apartment block: a floor plan drawing from the same model" width="100%"><br><b>Drawing</b></td>
 </tr>
 </table>
 
