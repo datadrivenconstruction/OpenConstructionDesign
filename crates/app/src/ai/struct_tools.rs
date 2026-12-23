@@ -1048,6 +1048,21 @@ pub(super) fn assumed_loads(auto: &Auto) -> Vec<(&'static str, f64)> {
 }
 
 /// English text of the note for the journal: assumed loads, then that it is preliminary.
+/// Said with every sizing result of this version (the card's `ai.assumed.gaps`).
+pub(super) const GAPS: &str = "Known gaps in 2.1.0 make some sizes too small and some reinforcement too weak: beams over several supports and the columns and footings under them, own weight of the chosen section, shear and punching of footings, timber members, steel beams without a slab, round columns, rafts, stirrups and top bars. They are repaired in 2.1.1. Have the result checked by an engineer.";
+
+pub(super) fn sizing(auto: &Auto) -> bool {
+    matches!(auto, Auto::Size { .. } | Auto::Found { .. } | Auto::Rebar { .. })
+}
+
+/// The tool's answer with the warning as its first field.
+fn warned(reply: String, auto: &Auto) -> String {
+    match reply.strip_prefix('{') {
+        Some(rest) if sizing(auto) => format!("{{\"warning\":{},{rest}", json!(GAPS)),
+        _ => reply,
+    }
+}
+
 fn assumed_text(auto: &Auto) -> String {
     let parts: Vec<String> = assumed_loads(auto)
         .iter()
@@ -1073,8 +1088,9 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     let mut a = a.clone();
     let why = format!("{} {}", a["why"].as_str().unwrap_or_default().trim(), assumed_text(&auto)).trim().to_string();
     a["why"] = json!(why);
+    let asked = auto.clone();
     let mut done = add_op(c, &a, cx, PlanOp::Tool(ToolAct::Build(BuildStep::Auto(auto))))?;
-    done.reply.text = short_ids(&done.reply.text);
+    done.reply.text = warned(short_ids(&done.reply.text), &asked);
     let mut put = |k: &str, v: J| done.reply.text = with_json(&done.reply.text, k, &v);
     put("result", json!(cut(rep.lines, 16)));
     if !rep.volume.is_empty() {
@@ -1205,6 +1221,21 @@ pub fn reinforce_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn struct_every_sizing_result_says_the_gaps() {
+        let loads = Loads::default();
+        for auto in [
+            Auto::Size { level: None, loads },
+            Auto::Found { kind: "auto".into(), soil: 200.0, cover: 0.8, pile: (0.6, 12.0), loads },
+            Auto::Rebar { parts: vec![], level: None, loads },
+        ] {
+            let said = warned("{\"ok\":1}".into(), &auto);
+            assert!(said.starts_with("{\"warning\":\"Known gaps in 2.1.0") && said.ends_with(",\"ok\":1}"), "{said}");
+        }
+        let brace = Auto::Brace { pattern: "auto".into(), core: None };
+        assert_eq!(warned("{}".into(), &brace), "{}");
+    }
 
     #[test]
     fn a_request_names_the_loads_it_assumed() {

@@ -3,5 +3,6 @@
  "ai.assumed.dead": "finisaje {v} kN/m²",
  "ai.assumed.live": "sarcină utilă {v} kN/m²",
  "ai.assumed.roof": "acoperiș {v} kN/m²",
- "ai.assumed.prelim": "Fără încărcări din vânt, seism sau pod rulant. Preliminar, un inginer trebuie să verifice."
+ "ai.assumed.prelim": "Fără încărcări din vânt, seism sau pod rulant. Preliminar, un inginer trebuie să verifice.",
+ "ai.assumed.gaps": "Lipsuri cunoscute în 2.1.0 dau uneori secțiuni prea mici și armături prea slabe: grinzi pe mai multe reazeme cu stâlpii și fundațiile de sub ele, greutatea proprie a secțiunii alese, forța tăietoare și străpungerea fundațiilor, elemente din lemn, grinzi de oțel fără placă, stâlpi rotunzi, radiere, etrieri și armătura de sus. Corectate în 2.1.1. Rezultatul trebuie verificat de un inginer."
 }

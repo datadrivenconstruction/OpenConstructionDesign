@@ -3,5 +3,6 @@
  "ai.assumed.dead": "hoàn thiện {v} kN/m²",
  "ai.assumed.live": "hoạt tải {v} kN/m²",
  "ai.assumed.roof": "mái {v} kN/m²",
- "ai.assumed.prelim": "Không có tải gió, động đất hay cầu trục. Sơ bộ, kỹ sư cần kiểm tra."
+ "ai.assumed.prelim": "Không có tải gió, động đất hay cầu trục. Sơ bộ, kỹ sư cần kiểm tra.",
+ "ai.assumed.gaps": "Các thiếu sót đã biết của 2.1.0 khiến một số tiết diện quá nhỏ và cốt thép quá yếu: dầm qua nhiều gối cùng cột và móng bên dưới, trọng lượng bản thân của tiết diện chọn, cắt và chọc thủng móng, cấu kiện gỗ, dầm thép không có sàn, cột tròn, móng bè, cốt đai và thép trên. Đã sửa ở 2.1.1. Hãy nhờ kỹ sư kiểm tra kết quả."
 }

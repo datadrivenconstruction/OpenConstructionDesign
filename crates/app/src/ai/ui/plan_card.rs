@@ -846,7 +846,10 @@ pub(super) fn assumed_note(cat: &Catalog, auto: &crate::ai::struct_tools::Auto) 
         .iter()
         .map(|(k, v)| cat.tf(&format!("ai.assumed.{k}"), &[("v", &fmt_num_lang(*v, 1, cat.lang))]))
         .collect();
-    let prelim = cat.t("ai.assumed.prelim");
+    let mut prelim = cat.t("ai.assumed.prelim");
+    if crate::ai::struct_tools::sizing(auto) {
+        prelim = format!("{} {prelim}", cat.t("ai.assumed.gaps"));
+    }
     if parts.is_empty() {
         prelim
     } else {
@@ -1831,6 +1834,15 @@ mod tests {
     fn counts_are_whole_numbers() {
         let line = qty_line(&cat(), &q("doors", 340.0, 343.0), Units::Metric);
         assert!(line.ends_with("+3"), "{line}");
+    }
+
+    #[test]
+    fn struct_sizing_card_says_the_gaps() {
+        use crate::ai::struct_tools::{Auto, GAPS};
+        let cat = Catalog::new(ddc_ui::Lang::En);
+        let loads = crate::ai::struct_load::Loads::default();
+        assert!(assumed_note(&cat, &Auto::Size { level: None, loads }).contains(GAPS));
+        assert!(!assumed_note(&cat, &Auto::Brace { pattern: "auto".into(), core: None }).contains(GAPS));
     }
 
     #[test]

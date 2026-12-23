@@ -3,5 +3,6 @@
  "ai.assumed.dead": "kaplamalar {v} kN/m²",
  "ai.assumed.live": "hareketli yük {v} kN/m²",
  "ai.assumed.roof": "çatı {v} kN/m²",
- "ai.assumed.prelim": "Rüzgar, deprem ve vinç yükleri yok. Ön değerlendirme, bir mühendis kontrol etmelidir."
+ "ai.assumed.prelim": "Rüzgar, deprem ve vinç yükleri yok. Ön değerlendirme, bir mühendis kontrol etmelidir.",
+ "ai.assumed.gaps": "2.1.0 sürümündeki bilinen eksikler bazı kesitleri fazla küçük, donatıyı zayıf verir: birkaç mesnet üzerindeki kirişler ile altlarındaki kolon ve temeller, seçilen kesitin öz ağırlığı, temellerde kesme ve zımbalama, ahşap elemanlar, döşemesiz çelik kirişler, yuvarlak kolonlar, radyeler, etriyeler ve üst donatı. 2.1.1'de giderildi. Sonucu bir mühendise kontrol ettirin."
 }

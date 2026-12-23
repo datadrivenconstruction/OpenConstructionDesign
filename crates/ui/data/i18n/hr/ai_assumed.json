@@ -3,5 +3,6 @@
  "ai.assumed.dead": "završni slojevi {v} kN/m²",
  "ai.assumed.live": "korisno opterećenje {v} kN/m²",
  "ai.assumed.roof": "krov {v} kN/m²",
- "ai.assumed.prelim": "Bez opterećenja vjetrom, potresom i dizalicom. Okvirno, inženjer to mora provjeriti."
+ "ai.assumed.prelim": "Bez opterećenja vjetrom, potresom i dizalicom. Okvirno, inženjer to mora provjeriti.",
+ "ai.assumed.gaps": "Poznati nedostaci verzije 2.1.0 daju neke premale presjeke i preslabu armaturu: grede preko više oslonaca te stupovi i temelji pod njima, vlastita težina odabranog presjeka, posmik i proboj temelja, drveni elementi, čelične grede bez ploče, okrugli stupovi, temeljne ploče, spone i gornja armatura. Ispravljeno u 2.1.1. Rezultat neka provjeri inženjer."
 }

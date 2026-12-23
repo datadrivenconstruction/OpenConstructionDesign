@@ -3,5 +3,6 @@
  "ai.assumed.dead": "finishing {v} kN/m²",
  "ai.assumed.live": "beban hidup {v} kN/m²",
  "ai.assumed.roof": "atap {v} kN/m²",
- "ai.assumed.prelim": "Tanpa beban angin, gempa, atau derek. Awal, insinyur harus memeriksanya."
+ "ai.assumed.prelim": "Tanpa beban angin, gempa, atau derek. Awal, insinyur harus memeriksanya.",
+ "ai.assumed.gaps": "Kekurangan yang diketahui pada 2.1.0 membuat sebagian ukuran terlalu kecil dan tulangan terlalu lemah: balok di atas beberapa tumpuan beserta kolom dan fondasi di bawahnya, berat sendiri penampang terpilih, geser dan pons fondasi, batang kayu, balok baja tanpa pelat, kolom bulat, pelat fondasi, sengkang dan tulangan atas. Diperbaiki di 2.1.1. Periksakan hasilnya ke insinyur."
 }

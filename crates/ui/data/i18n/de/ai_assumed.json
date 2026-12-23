@@ -3,5 +3,6 @@
  "ai.assumed.dead": "Ausbau {v} kN/m²",
  "ai.assumed.live": "Nutzlast {v} kN/m²",
  "ai.assumed.roof": "Dach {v} kN/m²",
- "ai.assumed.prelim": "Ohne Wind-, Erdbeben- und Kranlasten. Vorläufig, ein Ingenieur muss es prüfen."
+ "ai.assumed.prelim": "Ohne Wind-, Erdbeben- und Kranlasten. Vorläufig, ein Ingenieur muss es prüfen.",
+ "ai.assumed.gaps": "Bekannte Lücken in 2.1.0 ergeben teils zu kleine Querschnitte und zu schwache Bewehrung: Träger über mehrere Auflager samt Stützen und Fundamenten darunter, Eigengewicht des gewählten Querschnitts, Querkraft und Durchstanzen der Fundamente, Holzbauteile, Stahlträger ohne Decke, Rundstützen, Fundamentplatten, Bügel und obere Bewehrung. In 2.1.1 behoben. Ergebnis von einem Ingenieur prüfen lassen."
 }
