@@ -109,11 +109,11 @@ pub struct Frame {
 
 /// What the reply tells besides the created elements.
 #[derive(Debug, Default)]
-struct Report {
+pub(super) struct Report {
     /// Results, one line per group.
     lines: Vec<String>,
     assumed: Vec<String>,
-    notes: Vec<String>,
+    pub(super) notes: Vec<String>,
     /// Concrete volume by host kind, m3.
     volume: BTreeMap<&'static str, f64>,
     /// Elements left alone because they have bars.
@@ -589,21 +589,46 @@ fn lifts(m: &Model, td: &TakeDown, f: &Frame, level: Option<i64>) -> Vec<(i64, f
     out
 }
 
-fn brace_frame_of(m: &Model, pattern: &str, rect: Option<Option<(P2, P2)>>, given: Option<f64>) -> Result<(Frame, Report), String> {
-    let loads = Loads { wind: given, ..Loads::default() };
+pub(super) fn brace_frame_of(
+    m: &Model,
+    pattern: &str,
+    rect: Option<Option<(P2, P2)>>,
+    given: Option<f64>,
+) -> Result<(Frame, Report), String> {
+    let loads = Loads {
+        wind: given,
+        ..Loads::default()
+    };
     let td = take_down(m, &loads);
     let ext = wind::Ext::of(&td);
     let Found { braces, walls, doors, notes } = match rect {
         Some(r) => core(&td, r)?,
-        None => stiffen(m, &td, pattern)?,
+        None => stiffen(m, &td, pattern).map_err(|why| lost_first(&td.notes, why))?,
     };
     if braces.is_empty() && walls.is_empty() {
-        return Err(format!("nothing to add: {}", notes.join("; ")));
+        return Err(lost_first(
+            &td.notes,
+            format!("nothing to add: {}", notes.join("; ")),
+        ));
     }
     let z = levels(m);
     let lz = |l: i64| z.get(&l).copied().unwrap_or(0.0);
-    let (mut out, mut rep) = (Frame::default(), Report { notes, ..Default::default() });
-    let long = |b: &(P, P, i64, Stuff, bool)| ((b.1 .0 - b.0 .0).powi(2) + (b.1 .1 - b.0 .1).powi(2) + (b.1 .2 - b.0 .2).powi(2)).sqrt();
+    let lost = td
+        .notes
+        .iter()
+        .filter(|n| n.starts_with(NOT_CARRIED))
+        .cloned();
+    let notes = lost.chain(notes).collect();
+    let (mut out, mut rep) = (
+        Frame::default(),
+        Report {
+            notes,
+            ..Default::default()
+        },
+    );
+    let long = |b: &(P, P, i64, Stuff, bool)| {
+        ((b.1 .0 - b.0 .0).powi(2) + (b.1 .1 - b.0 .1).powi(2) + (b.1 .2 - b.0 .2).powi(2)).sqrt()
+    };
     for roof in [false, true] {
         for st in [Stuff::Steel, Stuff::Timber] {
             let mine: Vec<_> = braces.iter().filter(|b| b.4 == roof && (b.3 == st)).collect();
@@ -674,8 +699,12 @@ fn levels(m: &Model) -> HashMap<i64, f64> {
 }
 
 /// Height of the terrain at a point, the highest of those there.
-fn ground(m: &Model, at: P2) -> Option<f64> {
-    let z = m.toposolids().ok()?.into_iter().filter_map(|t| m.topo_built_shared(t.0).ok()?.tin.z_at(v2(at.0, at.1)));
+pub(super) fn ground(m: &Model, at: P2) -> Option<f64> {
+    let z = m
+        .toposolids()
+        .ok()?
+        .into_iter()
+        .filter_map(|t| m.topo_built_shared(t.0).ok()?.tin.z_at(v2(at.0, at.1)));
     z.reduce(f64::max)
 }
 

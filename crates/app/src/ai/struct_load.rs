@@ -9,6 +9,7 @@
 
 use super::member_fit::{stuff, Stuff, P};
 use super::rows::sql_rows;
+use super::struct_tools::ground;
 use ddc_model::{MemberShape, Model};
 use std::collections::{BTreeMap, HashMap};
 
@@ -1056,7 +1057,7 @@ fn carriers(units: &[Unit], d: &Deck) -> Vec<usize> {
         let through = z > hi;
         let post = match u.kind {
             Kind::Column => !touched.contains(&i) && near(u, u.pts[1]),
-            Kind::Wall => u.b >= BEARING && near(u, u.middle()),
+            Kind::Wall => u.b >= BEARING && (near(u, u.middle()) || along(d, u) >= 0.6),
             _ => false,
         };
         if post && (top || through) && u.pts[0].2 < lo - 0.5 {
@@ -1064,6 +1065,18 @@ fn carriers(units: &[Unit], d: &Deck) -> Vec<usize> {
         }
     }
     v
+}
+
+/// The length of a wall that is under a deck, m, by points 0.25 m apart at most. A wall that only
+/// ends at an edge has less than 0.6 m.
+fn along(d: &Deck, u: &Unit) -> f64 {
+    let n = (u.len() / 0.25).ceil().max(1.0) as usize;
+    let step = u.len() / n as f64;
+    let under = (0..n).filter(|k| {
+        let p = u.at(step * (*k as f64 + 0.5));
+        at_plan(&d.rings, (p.0, p.1), reach_of(u))
+    });
+    under.count() as f64 * step
 }
 
 /// The members of `group` a deck lies on: those that carry three or more others of it are fed
@@ -1207,14 +1220,20 @@ fn plant(units: &mut [Unit], decks: &[Deck]) {
         if !matches!(units[i].kind, Kind::Column | Kind::Wall) || !units[i].on.is_empty() {
             continue;
         }
-        let p = if units[i].kind == Kind::Wall { units[i].middle() } else { units[i].pts[0] };
-        let deck = decks.iter().find(|d| {
+        let p = if units[i].kind == Kind::Wall {
+            units[i].middle()
+        } else {
+            units[i].pts[0]
+        };
+        let fits = decks.iter().filter(|d| {
             d.slab.is_some()
                 && d.by.iter().any(|u| *u != i)
                 && p.2 > d.top - d.thick - 0.1
                 && p.2 - d.top <= 0.6
                 && at_plan(&d.rings, (p.0, p.1), reach_of(&units[i]))
         });
+        // the floor it stands in goes before one that only comes near it
+        let deck = fits.min_by_key(|d| !inside(&d.rings, (p.0, p.1)));
         let Some(d) = deck else { continue };
         let near = d.by.iter().copied().filter(|u| *u != i).map(|u| (units[u].foot(p), u));
         if let Some((f, u)) = near.min_by(|x, y| x.0 .0.total_cmp(&y.0 .0)) {
@@ -1337,28 +1356,68 @@ fn listed(mut ids: Vec<String>) -> String {
     ids.join(", ")
 }
 
+/// Why the model says that a floor without supports lies on the soil: the terrain reaches all of
+/// it, or a foundation slab is under it.
+fn on_soil(m: &Model, d: &Deck, z: &HashMap<i64, f64>) -> Option<&'static str> {
+    let ring = d.rings.first()?;
+    d.slab?;
+    let n = ring.len() as f64;
+    let mid = ring
+        .iter()
+        .fold((0.0, 0.0), |a, p| (a.0 + p.0 / n, a.1 + p.1 / n));
+    let under = d.top - d.thick;
+    if ring
+        .iter()
+        .copied()
+        .chain([mid])
+        .all(|p| ground(m, p).is_some_and(|g| under <= g + 0.6))
+    {
+        return Some("the terrain reaches it");
+    }
+    let rafts = sql_rows(m, "SELECT id FROM raft", |r| r.get::<_, i64>(0));
+    let rests = rafts.into_iter().filter_map(|id| m.raft(id).ok()).any(|r| {
+        let top = z.get(&r.level).copied().unwrap_or(0.0) + r.top_offset;
+        (-0.6..=0.6).contains(&(under - top)) && at_plan(std::slice::from_ref(&r.ring), mid, 0.05)
+    });
+    rests.then_some("it lies on a foundation slab")
+}
+
 /// Floors and roofs that found no support, one note each. Their load goes nowhere (no support is
 /// invented), so what stands under them is named as not verified.
 fn lost_decks(m: &Model, units: &[Unit], decks: &[Deck]) -> Vec<String> {
     let posts = units
         .iter()
         .filter(|u| matches!(u.kind, Kind::Column | Kind::Wall));
-    let mut ground = posts.map(|u| u.pts[0].2).fold(f64::INFINITY, f64::min);
-    if !ground.is_finite() {
-        let levels = m.level_list().unwrap_or_default();
-        ground = levels.iter().map(|l| l.2).fold(f64::INFINITY, f64::min);
+    let mut foot = posts.map(|u| u.pts[0].2).fold(f64::INFINITY, f64::min);
+    let levels: HashMap<i64, f64> = m
+        .level_list()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|l| (l.0, l.2))
+        .collect();
+    let lowest = levels.values().copied().fold(f64::INFINITY, f64::min);
+    if !foot.is_finite() {
+        foot = lowest;
     }
     let mut out = vec![];
-    // a slab at the foot of the building lies on the ground
-    for d in decks
-        .iter()
-        .filter(|d| d.by.is_empty() && d.top > ground + 0.6)
-    {
+    for d in decks.iter().filter(|d| d.by.is_empty()) {
         let Some(ring) = d.rings.first() else {
             continue;
         };
         let holes: f64 = d.rings[1..].iter().map(|r| ring_area(r)).sum();
         let kn = d.load * (ring_area(ring) - holes).max(0.0);
+        // no storey under it: a level 2 m down or more would be one, with or without members
+        let low = lowest > d.top - 2.0;
+        // a slab at the foot of the building lies on the ground
+        if low && d.top <= foot + 0.6 {
+            continue;
+        }
+        let why = on_soil(m, d, &levels)
+            .or((low && d.top <= foot + 1.5).then_some("no storey is under it"));
+        if let Some(why) = why {
+            out.push(format!("{} rests on the ground ({why}): its {kn:.0} kN go into no column, wall or footing.", d.name));
+            continue;
+        }
         let (mut under, mut thin) = (vec![], vec![]);
         for u in units {
             let post = matches!(u.kind, Kind::Column | Kind::Wall);
@@ -2104,5 +2163,141 @@ mod tests {
     #[test]
     fn the_shares_of_a_9_by_5_grid_hold_over_bays_of_82_to_90_dm() {
         sweep(9, 5, 82..=90);
+    }
+
+    fn floor(m: &mut Model, level: i64, x: [f64; 2], y: [f64; 2]) {
+        let layer = LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        };
+        let st = m.add_slab_type("S 200", &[layer]).unwrap();
+        let outer = vec![(x[0], y[0]), (x[1], y[0]), (x[1], y[1]), (x[0], y[1])];
+        m.add_slab(&SlabSpec {
+            level,
+            slab_type: st,
+            offset: 0.0,
+            outer,
+            holes: vec![],
+        })
+        .unwrap();
+    }
+
+    fn said(td: &TakeDown, what: &str) -> bool {
+        td.notes.iter().any(|n| n.contains(what))
+    }
+
+    #[test]
+    fn each_floor_on_a_long_wall_gets_the_piece_that_lies_on_it() {
+        let (mut m, l0, l1, _) = model();
+        let layer = LayerSpec {
+            material: "Concrete".into(),
+            thickness: 0.2,
+        };
+        let wall_type = m.add_wall_type("W", &[layer]).unwrap();
+        for y in [0.0, 6.0] {
+            let w = ddc_model::WallSpec {
+                a: (0.0, y),
+                b: (16.0, y),
+                level: l0,
+                base_offset: 0.0,
+                height: 3.5,
+                wall_type,
+                offset0: None,
+            };
+            m.add_wall(&w).unwrap();
+        }
+        // the middle of the walls is under the first floor only
+        floor(&mut m, l1, [0.0, 10.0], [0.0, 6.0]);
+        floor(&mut m, l1, [10.0, 16.0], [0.0, 6.0]);
+        let td = take_down(&m, &Loads::default());
+        assert!(!said(&td, NOT_CARRIED), "{:?}", td.notes);
+        all_of_it(&td, 9.5 * 96.0);
+    }
+
+    #[test]
+    fn a_floor_over_an_empty_lowest_storey_is_not_taken_as_ground() {
+        let (mut m, _, l1, c) = model();
+        for at in [(0.0, 0.0), (6.0, 0.0), (0.0, 6.0), (6.0, 6.0)] {
+            col(&mut m, l1, c, at, 3.5);
+        }
+        floor(&mut m, l1, [0.0, 6.0], [0.0, 6.0]);
+        let td = take_down(&m, &Loads::default());
+        assert!(said(&td, "LOAD NOT CARRIED: slab:"), "{:?}", td.notes);
+        assert!(said(&td, ", 342 kN,"), "{:?}", td.notes);
+    }
+
+    #[test]
+    fn a_terrace_on_the_terrain_above_the_lowest_column_rests_on_the_ground() {
+        let (mut m, l0, l1, c) = model();
+        col(&mut m, l0, c, (-10.0, 0.0), 3.5);
+        floor(&mut m, l1, [0.0, 6.0], [0.0, 6.0]);
+        assert!(said(
+            &take_down(&m, &Loads::default()),
+            "LOAD NOT CARRIED: slab:"
+        ));
+        let points = [(-1.0, -1.0), (7.0, -1.0), (7.0, 7.0), (-1.0, 7.0)].map(|p| (p.0, p.1, 3.3));
+        let hill = ddc_model::TopoSpec {
+            name: "hill".into(),
+            thickness: 1.0,
+            material: "Soil".into(),
+            points: points.to_vec(),
+            breaklines: vec![],
+            boundary: vec![],
+        };
+        m.add_toposolid(&hill).unwrap();
+        let td = take_down(&m, &Loads::default());
+        assert!(!said(&td, NOT_CARRIED), "{:?}", td.notes);
+        assert!(
+            said(
+                &td,
+                "rests on the ground (the terrain reaches it): its 342 kN"
+            ),
+            "{:?}",
+            td.notes
+        );
+    }
+
+    #[test]
+    fn a_floor_on_a_foundation_slab_rests_on_the_ground() {
+        let (mut m, l0, l1, c) = model();
+        col(&mut m, l0, c, (-10.0, 0.0), 3.5);
+        floor(&mut m, l1, [0.0, 6.0], [0.0, 6.0]);
+        let under = ddc_model::RaftSpec {
+            level: l1,
+            ring: vec![(-0.5, -0.5), (6.5, -0.5), (6.5, 6.5), (-0.5, 6.5)],
+            thickness: 0.4,
+            edge_width: 0.4,
+            edge_depth: 0.2,
+            top_offset: -0.2,
+            material: "Concrete".into(),
+        };
+        m.add_raft(&under).unwrap();
+        let td = take_down(&m, &Loads::default());
+        assert!(!said(&td, NOT_CARRIED), "{:?}", td.notes);
+        assert!(
+            said(&td, "rests on the ground (it lies on a foundation slab)"),
+            "{:?}",
+            td.notes
+        );
+    }
+
+    #[test]
+    fn bracing_a_frame_names_a_floor_that_finds_no_support() {
+        let (mut m, l0, l1, c) = model();
+        for x in [0.0, 6.0] {
+            for y in [0.0, 6.0] {
+                col(&mut m, l0, c, (x, y), 3.5);
+            }
+            beam(&mut m, l1, c, (x, 0.0, 0.0), (x, 6.0, 0.0));
+        }
+        for y in [0.0, 6.0] {
+            beam(&mut m, l1, c, (0.0, y, 0.0), (6.0, y, 0.0));
+        }
+        floor(&mut m, l1, [20.0, 26.0], [0.0, 6.0]);
+        let said = match crate::ai::struct_tools::brace_frame_of(&m, "x", None, None) {
+            Ok((_, report)) => format!("{:?}", report.notes),
+            Err(why) => why,
+        };
+        assert!(said.contains("LOAD NOT CARRIED: slab:"), "{said}");
     }
 }
