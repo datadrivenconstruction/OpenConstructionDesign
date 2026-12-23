@@ -139,6 +139,48 @@ fn a_turned_extrusion_cuts_a_window() {
     near(result_volume(&lying), 8.0 * 1.2 * 9.0 - 2.0 * 3.0 * 1.2, 1e-3, "lying wall");
 }
 
+/// Volume, area and box of the only form.
+fn form(m: &Model) -> (f64, f64, [f64; 6]) {
+    let all = m.mass_measures().unwrap();
+    assert_eq!(all.len(), 1);
+    let (lo, hi) = m.mass(all[0].mass).unwrap().form.eval().unwrap().bbox().unwrap();
+    (all[0].volume, all[0].surface, [lo.x, lo.y, lo.z, hi.x, hi.y, hi.z])
+}
+
+const LOFT3: &str = "loft({{profile.rect(1, 0.6), vec3(0, 0, 0)}, {profile.rect(0.4, 0.2), vec3(0.2, 0, 1)}, \
+    {profile.rect(0.8, 0.5), vec3(0, 0, 2)}})";
+
+fn min_reader(m: &Model) -> i64 {
+    m.sql().query_row("SELECT CAST(value AS INTEGER) FROM meta WHERE key='min_reader'", [], |r| r.get(0)).unwrap()
+}
+
+#[test]
+fn a_loft_of_three_sections_turns_and_says_so_to_older_releases() {
+    let flat = build(&format!("part('a', {LOFT3}, 'stone')"));
+    let turned = build(&format!("part('a', transform({LOFT3}, rot_x(deg(90))), 'stone')"));
+    let ((v0, a0, b0), (v1, a1, b1)) = (form(&flat), form(&turned));
+    near(v1, v0, 1e-4, "volume");
+    near(a1, a0, 1e-4, "area");
+    let want = turned_box(b0, rot_x90);
+    assert!((0..6).all(|i| (b1[i] - want[i]).abs() <= GRID), "{b1:?} against {want:?}");
+    assert!(min_reader(&turned) > min_reader(&flat), "an older build cannot read a turned form");
+
+    let dir = std::env::temp_dir().join(format!("ddc_script_loft3_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let copy = dir.join("old.ddc");
+    let report = turned.save_for_release(&copy, "1.7").unwrap();
+    assert!(
+        report.dropped.iter().any(|d| d.table == "mass" && d.rows == 1),
+        "the copy names what it left out: {:?}",
+        report.dropped
+    );
+    let back = Model::open(copy.to_str().unwrap()).unwrap();
+    assert!(back.masses().unwrap().is_empty());
+    drop(back);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn turned_bodies_survive_a_reopened_file_and_ifc() {
     let dir = std::env::temp_dir().join(format!("ddc_script_turned_{}", std::process::id()));
@@ -243,4 +285,15 @@ fn turned_bodies_undo_and_export_to_step() {
     let _ = std::fs::remove_file(&file);
     m.undo().unwrap();
     assert_eq!((solids(&m), m.mass_measures().unwrap().len()), before, "undo");
+}
+
+#[test]
+fn a_yawed_loft_stays_readable_by_earlier_releases() {
+    let flat = build(&format!("part('a', {LOFT3}, 'stone')"));
+    let yaw = build(&format!("part('a', transform({LOFT3}, rot_z(deg(90))), 'stone')"));
+    let ((v0, _, b0), (v1, _, b1)) = (form(&flat), form(&yaw));
+    near(v1, v0, 1e-4, "volume");
+    let want = turned_box(b0, |p| [-p[1], p[0], p[2]]);
+    assert!((0..6).all(|i| (b1[i] - want[i]).abs() <= GRID), "{b1:?} against {want:?}");
+    assert_eq!(min_reader(&yaw), min_reader(&flat));
 }
