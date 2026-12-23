@@ -2,14 +2,17 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The family in 3D with its dimension arrows: orbit by dragging empty space.
 
+use ddc_geom::component::adjust::{self, Proposal};
 use ddc_geom::component::{Built, Kind, Value};
 use ddc_geom::V3;
+use ddc_ui::widgets::Button;
 use ddc_ui::{Catalog, Theme};
 use egui::{Pos2, Rect, Sense};
 
 use super::Session;
-use crate::dim_drag::{paint_shape, DimDrag};
-use crate::units::Units;
+use crate::dim_drag::DimDrag;
+use crate::dim_look::{paint_outline, paint_shape};
+use crate::units::{format_length, unit_label, Units};
 
 #[derive(Default)]
 pub struct State {
@@ -18,6 +21,57 @@ pub struct State {
     yaw: f32,
     pitch: f32,
     pub dims: DimDrag,
+    /// The parameters offered for a family without any arrow, and the text they were made from.
+    offer: Option<(String, Vec<Proposal>)>,
+}
+
+/// Why there is no arrow, and the offer to make the plain sizes named parameters.
+fn offer(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units: Units) {
+    if !s.view3d.dims.no_arrows() {
+        return;
+    }
+    if s.view3d.offer.as_ref().is_some_and(|o| o.0 != s.doc.text()) {
+        s.view3d.offer = None;
+    }
+    let mut take = false;
+    let mut back = false;
+    match &s.view3d.offer {
+        None => {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(cat.t("fe.adjust.why"));
+                if Button::secondary(&cat.t("fe.adjust.make")).show(ui, th).clicked() {
+                    s.view3d.offer = Some((s.doc.text().to_string(), adjust::propose(&s.doc)));
+                }
+            });
+        }
+        Some((_, list)) if list.is_empty() => {
+            ui.label(cat.t("fe.adjust.none"));
+        }
+        Some((_, list)) => {
+            ui.label(cat.t("fe.adjust.ask"));
+            for p in list {
+                ui.label(format!("{} = {} {}", p.name, format_length(p.value, units), unit_label(units)));
+            }
+            ui.horizontal(|ui| {
+                take = Button::primary(&cat.t("fe.apply")).show(ui, th).clicked();
+                back = Button::quiet(&cat.t("fe.name.cancel")).show(ui, th).clicked();
+            });
+        }
+    }
+    if take {
+        if let Some((_, list)) = s.view3d.offer.take() {
+            match adjust::apply(&s.doc, &list) {
+                Some(text) => {
+                    let r = s.doc.set_text(text);
+                    s.apply(cat, r);
+                }
+                // the shape would move: nothing is changed
+                None => s.view3d.offer = Some((s.doc.text().to_string(), vec![])),
+            }
+        }
+    } else if back {
+        s.view3d.offer = None;
+    }
 }
 
 /// Orthographic view that fits `bbox` into `rect`: screen point and depth.
@@ -26,7 +80,8 @@ fn projector(rect: Rect, bbox: [V3; 2], yaw: f32, pitch: f32) -> impl Fn(V3) -> 
     let (sp, cp) = (pitch as f64 + 0.55).sin_cos();
     let mid = V3 { x: (bbox[0].x + bbox[1].x) / 2.0, y: (bbox[0].y + bbox[1].y) / 2.0, z: (bbox[0].z + bbox[1].z) / 2.0 };
     let d = bbox[1] - bbox[0];
-    let k = 0.6 * rect.width().min(rect.height()) as f64 / d.len().max(0.05) * 1.2;
+    // room around the body for the labels
+    let k = 0.58 * rect.width().min(rect.height()) as f64 / d.len().max(0.05);
     move |p: V3| {
         let q = p - mid;
         let (x, y) = (q.x * cy - q.y * sy, q.x * sy + q.y * cy);
@@ -54,6 +109,7 @@ fn write(cat: &Catalog, s: &mut Session, name: &str, v: f64) {
 }
 
 pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units: Units) {
+    offer(ui, th, cat, s, units);
     let size = egui::vec2(ui.available_width(), ui.available_height().clamp(260.0, 640.0));
     let (resp, painter) = ui.allocate_painter(size, Sense::click_and_drag());
     let rect = resp.rect;
@@ -77,10 +133,22 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units
         painter.text(rect.center(), egui::Align2::CENTER_CENTER, cat.t("fe.canvas.none"), egui::FontId::proportional(ddc_ui::theme::type_size::BODY), th.c("text.secondary"));
         return;
     };
-    let project = projector(rect, fit, *yaw, *pitch);
     let shape: Option<&Built> = dims.shape().or(s.eval.built.as_ref());
+    // a shape grown past the committed one still stays in the frame
+    let fit = shape.map_or(fit, |b| {
+        let (lo, hi) = (b.bbox[0], b.bbox[1]);
+        [V3 { x: fit[0].x.min(lo.x), y: fit[0].y.min(lo.y), z: fit[0].z.min(lo.z) }, V3 { x: fit[1].x.max(hi.x), y: fit[1].y.max(hi.y), z: fit[1].z.max(hi.z) }]
+    });
+    let project = projector(rect, fit, *yaw, *pitch);
     if let Some(b) = shape {
-        paint_shape(&painter.with_clip_rect(rect), b, &project, th.c("text.disabled"), 255);
+        let inside = painter.with_clip_rect(rect);
+        // faces lighter than the background's text, as a model in the 3D view
+        let (face, paper) = (th.c("text.disabled"), th.c("canvas.paper"));
+        let base = if paper.r() > 128 { face.lerp_to_gamma(paper, 0.45) } else { face.lerp_to_gamma(th.c("text.primary"), 0.25) };
+        paint_shape(&inside, b, &project, base, th.c("text.primary").gamma_multiply(0.7));
+        if let Some(old) = dims.base().filter(|_| dims.dragging()) {
+            paint_outline(&inside, old, &project, th.c("accent").gamma_multiply(0.6));
+        }
     }
     if let Some((name, v)) = dims.show(ui, resp.id, rect, &project, units) {
         write(cat, s, &name, v);

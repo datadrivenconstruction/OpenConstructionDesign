@@ -1385,15 +1385,12 @@ fn header(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
                 verdict_badge(ui, th, cat, s);
                 profile_sketch::status_label(ui, th, cat, &s.psk);
             });
-            if let Some(b) = &s.eval.built {
+            let preview = s.view3d.dims.preview().and_then(|_| s.view3d.dims.shape());
+            let mark = preview.map(|_| format!(" ({})", crate::tr("fe.drag.preview", &[]))).unwrap_or_default();
+            if let Some(b) = preview.or(s.eval.built.as_ref()) {
+                let stats = chrome::stats_text(cat, b.volume, b.parts.len(), crate::units::active_units(), crate::ui_is_ru());
                 ui.label(
-                    RichText::new(chrome::stats_text(
-                        cat,
-                        b.volume,
-                        b.parts.len(),
-                        crate::units::active_units(),
-                        crate::ui_is_ru(),
-                    ))
+                    RichText::new(format!("{stats}{mark}"))
                     .font(th.font(Role::Caption))
                     .color(th.c("text.secondary")),
                 );
