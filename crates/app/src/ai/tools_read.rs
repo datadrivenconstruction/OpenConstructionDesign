@@ -1777,7 +1777,8 @@ fn run_checks(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let cap = o.left().saturating_sub(250);
     let n = o.list_capped("findings", &list, cap);
     if total > n {
-        o.put("shown", &json!(format!("showing {n} of {total} from offset {skip}; next.offset gives the next page, rules or scope narrow")));
+        let more = if skip + n < listed { "next.offset gives the next page" } else { "the rest is only counted" };
+        o.put("shown", &json!(format!("showing {n} of {total} from offset {skip}; {more}; rules or scope narrow")));
     }
     if n > 0 && skip + n < listed {
         o.put("next", &json!({"offset": skip + n}));

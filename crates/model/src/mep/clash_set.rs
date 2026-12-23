@@ -1139,7 +1139,7 @@ impl Model {
 
     /// Body of each run (route pieces and fittings), section inflated by `grow`.
     fn run_bodies(&self, grow: f64, pick: impl Fn(i64) -> bool) -> Result<Vec<(i64, Body)>, Error> {
-        Ok(net_bodies(&*self.mep_network(None)?, grow, pick))
+        Ok(net_bodies(&self.mep_network(None)?, grow, pick))
     }
 
     // ---- statuses ----
