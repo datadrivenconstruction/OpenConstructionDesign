@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Perpendicolare al precedente",
  "snap_refine.hint.parallel": "Parallelo al precedente",
  "snap_refine.hint.on_axis": "Sull'asse del muro",
- "snap_refine.no_snap": "Nessun aggancio (Alt)"
+ "snap_refine.no_snap": "Nessun aggancio (Alt)",
+ "snap_refine.settings.angle_step": "Passo angolare",
+ "snap_refine.settings.angle_step_desc": "Attrazione di direzione durante il disegno e il trascinamento: gli angoli retti attirano di più, poi i passi di questo angolo misurati dagli assi dei muri su cui lavori. 0 mantiene solo gli angoli retti. Tieni premuto Shift per liberare; il lucchetto nella barra di stato fissa la direzione."
 }

@@ -1,6 +1,8 @@
 {
  "snap_refine.settings.snap_px": "نصف قطر الالتقاط",
  "snap_refine.settings.snap_px_desc": "مدى قرب المؤشر من نقطة أو خط حتى يلتقط، بالبكسل على الشاشة. القيمة الأكبر تساعد على الشاشات اللمسية وعالية الكثافة.",
+ "snap_refine.settings.angle_step": "خطوة الزاوية",
+ "snap_refine.settings.angle_step_desc": "انجذاب الاتجاه أثناء الرسم والسحب: الزوايا القائمة تجذب أكثر، ثم خطوات هذه الزاوية مقيسة من محاور الجدران التي تعمل عليها. القيمة 0 تُبقي الزوايا القائمة فقط. اضغط Shift للتحرير؛ قفل شريط الحالة يثبّت الاتجاه.",
  "snap_refine.settings.px_suffix": " بكسل",
  "snap_refine.hint.horizontal": "أفقي",
  "snap_refine.hint.vertical": "رأسي",

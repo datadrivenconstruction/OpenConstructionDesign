@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Ẩn",
  "mcp.set.copy_config": "Sao chép cấu hình tác tử AI",
- "mcp.set.no_token": "Chưa có token truy cập. Hãy bật máy chủ trước."
+ "mcp.set.no_token": "Chưa có token truy cập. Hãy bật máy chủ trước.",
+ "mcp.check.caption": "Kết nối",
+ "mcp.check.button": "Kiểm tra kết nối",
+ "mcp.check.running": "Đang kiểm tra",
+ "mcp.check.tip": "Kết nối đến máy chủ này như một ứng dụng AI và cho biết lỗi gì, cần làm gì tiếp.",
+ "mcp.check.result": "Kết quả",
+ "mcp.check.ok": "Đã kết nối",
+ "mcp.check.bad": "Chưa kết nối",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "LỖI",
+ "mcp.check.step.listening": "cổng",
+ "mcp.check.step.server": "máy chủ",
+ "mcp.check.step.handshake": "bắt tay",
+ "mcp.check.step.tools": "danh sách công cụ",
+ "mcp.check.step.editor": "cửa sổ trình biên tập",
+ "mcp.check.next.ready": "Thêm máy chủ vào ứng dụng AI của bạn: sao chép cấu hình máy khách tại đây, hoặc cung cấp cho máy khách lệnh ddc mcp stdio.",
+ "mcp.check.next.not_running": "Không có gì trả lời trên cổng {port}. Bật máy chủ MCP tại đây; nếu đã bật, lỗi ở trên cho biết vì sao không khởi động được (ví dụ cổng bị chương trình khác chiếm: hãy chọn cổng khác).",
+ "mcp.check.next.not_ours": "Một chương trình khác đang trả lời trên cổng {port}, không phải trình biên tập. Chọn cổng khác tại đây hoặc đóng chương trình đó.",
+ "mcp.check.next.no_token": "Chưa lưu mã truy cập nào. Bật máy chủ MCP tại đây để tạo mã, rồi sao chép cấu hình máy khách.",
+ "mcp.check.next.token_rejected": "Mã đã lưu không phải mã trình biên tập đang chạy sử dụng (đã đổi mới, trình biên tập khác hoặc phiên bản cũ). Hãy sao chép lại cấu hình máy khách; lệnh ddc mcp stdio tự đọc mã hiện tại.",
+ "mcp.check.next.editor_not_taking_calls": "Máy chủ đang chạy nhưng cửa sổ trình biên tập hiện không nhận lệnh: đưa nó lên trước, đóng hộp thoại, chờ thao tác đang chạy xong rồi kiểm tra lại.",
+ "mcp.check.next.broken": "Máy chủ có phản hồi nhưng không như mong đợi: đọc các dòng ở trên, cập nhật trình biên tập và thử lại."
 }

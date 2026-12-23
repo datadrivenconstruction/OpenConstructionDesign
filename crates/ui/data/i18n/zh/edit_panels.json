@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "东立面",
  "edit_panels.sec.west": "西立面",
  "edit_panels.sec.start": "剖面：线段起点",
- "edit_panels.sec.end": "剖面：线段终点",
+ "edit_panels.sec.end": "剖面：线段终点；Enter：在此转折",
  "edit_panels.sec.flipped": "视图已翻转",
  "edit_panels.sec.deleted": "视图已删除",
  "edit_panels.sec.add_fail": "未添加视图：{e}",

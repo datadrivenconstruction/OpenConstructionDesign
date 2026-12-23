@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "与上一段垂直",
  "snap_refine.hint.parallel": "与上一段平行",
  "snap_refine.hint.on_axis": "位于墙轴线上",
- "snap_refine.no_snap": "不捕捉 (Alt)"
+ "snap_refine.no_snap": "不捕捉 (Alt)",
+ "snap_refine.settings.angle_step": "角度步长",
+ "snap_refine.settings.angle_step_desc": "绘制和拖动时的方向吸附：直角吸附最强，其次是从当前所用墙体轴线量起的该角度步长。0 表示仅保留直角。按住 Shift 可解除；状态栏的锁可固定方向。"
 }

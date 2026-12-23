@@ -1481,6 +1481,7 @@ mod tests {
             b: (10.0, 0.0),
             depth: 8.0,
             far_clip: false,
+            steps: vec![],
         };
         let id = ed.add_view(&s).unwrap();
         st.view = Some(ViewKey::Section(id));

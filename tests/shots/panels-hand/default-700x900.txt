@@ -1,0 +1,5 @@
+size 700x900
+click-demo mixed
+
+frames 8
+shot default-700x900.png

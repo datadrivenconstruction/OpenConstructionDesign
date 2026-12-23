@@ -5,16 +5,19 @@
  "xlsx_scope.base_level": "Активний рівень",
  "xlsx_scope.base_selection": "Виділення",
  "xlsx_scope.categories": "Категорії",
+ "xlsx_scope.all": "Усі",
+ "xlsx_scope.none": "Немає",
  "xlsx_scope.cat_walls": "стіни",
  "xlsx_scope.cat_openings": "двері",
  "xlsx_scope.cat_rooms": "приміщення",
  "xlsx_scope.cat_slabs": "плити",
  "xlsx_scope.cat_curtains": "навісні стіни",
+ "xlsx_scope.cat_roofs": "дахи",
+ "xlsx_scope.cat_stairs": "сходи",
+ "xlsx_scope.cat_grids": "сітки",
  "xlsx_scope.nothing_selected": "Нічого не виділено: спершу виберіть елементи або оберіть інший обсяг.",
  "xlsx_scope.no_categories": "Позначте принаймні одну категорію.",
  "xlsx_scope.no_level": "Активний рівень не знайдено.",
  "xlsx_scope.export": "Експорт",
- "xlsx_scope.preview_scope": "Експортований обсяг: {scope}. Елементи поза ним ніколи не змінюються й не видаляються.",
- "xlsx_scope.all": "Усі",
- "xlsx_scope.none": "Немає"
+ "xlsx_scope.preview_scope": "Експортований обсяг: {scope}. Елементи поза ним ніколи не змінюються й не видаляються."
 }

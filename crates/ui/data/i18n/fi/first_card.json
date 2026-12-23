@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Tallenna kustannusarvio jokaisesta kerroksesta määrineen kerroksittain XLSX-työkirjana",
  "first_card.card.estimate_file": "Arvio",
  "first_card.card.saved": "Tallennettu {file}",
- "first_card.card.failed": "Tallentaminen ei onnistunut: {e}"
+ "first_card.card.failed": "Tallentaminen ei onnistunut: {e}",
+ "first_card.card.more": "Vaiheet",
+ "first_card.card.less": "Vähemmän"
 }

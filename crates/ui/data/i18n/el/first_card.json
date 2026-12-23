@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Αποθήκευση του προϋπολογισμού κάθε στρώματος, με ποσότητες ανά όροφο, ως βιβλίο XLSX",
  "first_card.card.estimate_file": "Προϋπολογισμός",
  "first_card.card.saved": "Αποθηκεύτηκε το {file}",
- "first_card.card.failed": "Δεν ήταν δυνατή η αποθήκευση: {e}"
+ "first_card.card.failed": "Δεν ήταν δυνατή η αποθήκευση: {e}",
+ "first_card.card.more": "Βήματα",
+ "first_card.card.less": "Λιγότερα"
 }

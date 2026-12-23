@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Przenieś panel: przeciągnij go do krawędzi okna lub kliknij, aby zobaczyć listę",
+ "dock.place.left": "Zadokuj po lewej",
+ "dock.place.right": "Zadokuj po prawej",
+ "dock.place.bottom": "Zadokuj na dole",
+ "dock.place.float": "Pływający nad rysunkiem",
+ "dock.place.here": "Panel już tu jest",
+ "dock.place.go": "Przenieś panel tutaj",
+ "cmd.ui.panel.props_show": "Pokaż właściwości (otwiera lub odsłania panel, nigdy go nie zwija)"
+}

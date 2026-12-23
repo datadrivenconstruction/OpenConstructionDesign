@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Höhe"
+ "level_props.level.elevation": "Höhe",
+ "level_props.level.storey": "Geschosshöhe",
+ "level_props.level.storey_up": "Bis {name}. Die Geschosse darüber verschieben sich um denselben Betrag.",
+ "level_props.level.storey_down": "Gemessen ab {name}, dem Geschoss darunter.",
+ "level_props.level.storey_none": "Es gibt kein anderes Geschoss, bis zu dem gemessen werden kann.",
+ "level_props.level.storey_bad": "Geben Sie eine Höhe über 0 ein, zum Beispiel {ex}."
 }

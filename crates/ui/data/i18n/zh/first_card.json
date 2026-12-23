@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "将每一层的成本估算（含按楼层汇总的数量）保存为 XLSX 工作簿",
  "first_card.card.estimate_file": "估算",
  "first_card.card.saved": "已保存 {file}",
- "first_card.card.failed": "无法保存：{e}"
+ "first_card.card.failed": "无法保存：{e}",
+ "first_card.card.more": "步骤",
+ "first_card.card.less": "收起"
 }

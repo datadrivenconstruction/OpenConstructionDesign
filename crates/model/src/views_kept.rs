@@ -131,7 +131,7 @@ mod tests {
 
     fn specs(level: i64) -> (PlanViewSpec, SectionSpec) {
         let plan = PlanViewSpec { level, cut_height: 1.2, grids: vec![] };
-        let cut = SectionSpec { kind: ViewKind::Section, name: "A".into(), a: (3.0, -2.0), b: (3.0, 6.0), depth: 8.0, far_clip: true };
+        let cut = SectionSpec { kind: ViewKind::Section, name: "A".into(), a: (3.0, -2.0), b: (3.0, 6.0), depth: 8.0, far_clip: true, steps: vec![] };
         (plan, cut)
     }
 

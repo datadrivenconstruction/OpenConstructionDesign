@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Spremi predmjer troškova svakog sloja, s količinama po etažama, kao XLSX radnu knjigu",
  "first_card.card.estimate_file": "Predmjer",
  "first_card.card.saved": "Spremljeno: {file}",
- "first_card.card.failed": "Nije moguće spremiti: {e}"
+ "first_card.card.failed": "Nije moguće spremiti: {e}",
+ "first_card.card.more": "Koraci",
+ "first_card.card.less": "Manje"
 }

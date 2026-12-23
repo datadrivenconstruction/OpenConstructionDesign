@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "모든 레이어의 원가 산출서를 층별 수량과 함께 XLSX 통합 문서로 저장합니다",
  "first_card.card.estimate_file": "산출",
  "first_card.card.saved": "{file}을(를) 저장했습니다",
- "first_card.card.failed": "저장할 수 없습니다: {e}"
+ "first_card.card.failed": "저장할 수 없습니다: {e}",
+ "first_card.card.more": "단계",
+ "first_card.card.less": "간략히"
 }

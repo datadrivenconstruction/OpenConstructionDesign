@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "동측 입면",
  "edit_panels.sec.west": "서측 입면",
  "edit_panels.sec.start": "단면: 선의 시작",
- "edit_panels.sec.end": "단면: 선의 끝",
+ "edit_panels.sec.end": "단면: 선의 끝; Enter: 여기서 꺾기",
  "edit_panels.sec.flipped": "뷰 뒤집힘",
  "edit_panels.sec.deleted": "뷰 삭제됨",
  "edit_panels.sec.add_fail": "뷰가 추가되지 않음: {e}",

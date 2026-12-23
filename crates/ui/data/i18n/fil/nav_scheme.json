@@ -1,0 +1,23 @@
+{
+ "v3d.hint.nav_pro": "Kaliwa: pumili at mag-drag ng frame · Gitna: pan · Shift + gitna: orbit · Wheel: zoom · Double click sa gitna: ipakita lahat",
+ "v3d.hint.nav_game": "Kaliwa: pumili · Kanan: orbit · Kanan + W A S D: gumalaw · Gitna: pan · Wheel: zoom · F: ipakita lahat",
+ "v3d.hint.nav_keys": "Walang gitnang button? Pindutin ang Space at i-drag para mag-pan (Space + Shift: orbit), o gamitin ang mga button sa kanan.",
+ "v3d.nav.orbit": "Orbit",
+ "v3d.nav.orbit_tip": "Ino-orbit ng kaliwang button ang view hanggang pindutin mo ito muli o ang Esc.",
+ "v3d.nav.pan": "Pan",
+ "v3d.nav.pan_tip": "Pina-pan ng kaliwang button ang view hanggang pindutin mo ito muli o ang Esc.",
+ "v3d.nav.fit": "Ipakita lahat",
+ "v3d.nav.fit_tip": "Ipakita ang buong modelo (F).",
+ "v3d.nav.card_new": "Paano gumalaw sa 3D",
+ "v3d.nav.card_changed": "Nagbago ang navigation",
+ "v3d.nav.card_changed_body": "Pumipili na lang ang kaliwang button, nagda-drag ng selection frame at naglilipat ng elemento. Mag-pan gamit ang gitnang button, mag-orbit gamit ang Shift + gitnang button, mag-zoom gamit ang wheel.",
+ "v3d.nav.card_ok": "Sige",
+ "v3d.nav.card_game": "Navigation na parang laro",
+ "v3d.nav.card_classic": "Kaliwang button ang nag-o-orbit",
+ "v3d.nav.card_back": "Bumalik sa lumang scheme",
+ "settings.nav_scheme": "Navigation gamit ang mouse",
+ "settings.nav_scheme_desc": "Aling button ang pumipili at alin ang gumagalaw ng view sa 3D, plan, section at sheet. Kung walang gitnang button, pindutin ang Space at i-drag.",
+ "settings.nav_scheme.pro": "Karaniwan: kaliwa pumipili, gitna nagpa-pan",
+ "settings.nav_scheme.game": "Laro: kanan nag-o-orbit, tago ang malapit na pader",
+ "settings.nav_scheme.classic": "Luma: kaliwang button ang nag-o-orbit"
+}

@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Kohtisuora edelliseen",
  "snap_refine.hint.parallel": "Yhdensuuntainen edelliseen",
  "snap_refine.hint.on_axis": "Seinän akselilla",
- "snap_refine.no_snap": "Ei tartuntaa (Alt)"
+ "snap_refine.no_snap": "Ei tartuntaa (Alt)",
+ "snap_refine.settings.angle_step": "Kulma-askel",
+ "snap_refine.settings.angle_step_desc": "Suunnan tartunta piirtäessä ja vedettäessä: suorat kulmat vetävät voimakkaimmin, sitten tämän kulman askeleet työn alla olevien seinien akseleista mitattuna. 0 säilyttää vain suorat kulmat. Vapauta pitämällä Shift painettuna; tilarivin lukko lukitsee suunnan."
 }

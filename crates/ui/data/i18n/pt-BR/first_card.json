@@ -5,5 +5,7 @@
  "first_card.card.step3": "Edite no planilha XLSX, verifique a pré-visualização e Aplique",
  "first_card.card.spreadsheet": "Editar no XLSX",
  "first_card.card.skip": "Ignorar",
- "first_card.card.done": "Concluído: o modelo e o livro de planilha XLSX coincidem"
+ "first_card.card.done": "Concluído: o modelo e o livro de planilha XLSX coincidem",
+ "first_card.card.more": "Passos",
+ "first_card.card.less": "Menos"
 }

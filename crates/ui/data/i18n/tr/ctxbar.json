@@ -1,0 +1,10 @@
+{
+ "ctxbar.grip_tip": "Seçim çubuğu: üst veya alt kenara sürükleyin, daha fazlası için tıklayın",
+ "ctxbar.follow": "Seçimi takip et",
+ "ctxbar.pin_top": "Üst kenara sabitle",
+ "ctxbar.pin_bottom": "Alt kenara sabitle",
+ "ctxbar.slim": "Yalnızca eylemler",
+ "ctxbar.full": "Değerler, kenarlar ve birleşimlerle",
+ "ctxbar.hide": "Gizle, bu tutamacı bırak",
+ "ctxbar.show_props": "Özellikler"
+}

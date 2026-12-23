@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Tosh to'ri",
  "view_gfx.hatch.stipple": "Nuqtalar",
  "view_gfx.hatch.glass": "Shisha chiziqlari",
+ "view_gfx.grid.hidden_3d": "3D da yashirilgan. Ko'rsatish uchun: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Bu ko'rinishda yashirilgan, saqlangan va tanlovdan chiqarilgan: {n}",
  "view_gfx.flt.bad_value": "Qoida qiymati tanilmadi: sonni kiriting, ixtiyoriy ravishda birlik bilan",
  "view_gfx.name_taken": "Bu nom allaqachon band",

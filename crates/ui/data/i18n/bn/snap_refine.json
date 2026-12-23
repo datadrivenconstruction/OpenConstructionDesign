@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "আগেরটির লম্ব",
  "snap_refine.hint.parallel": "আগেরটির সমান্তরাল",
  "snap_refine.hint.on_axis": "দেয়ালের অক্ষে",
- "snap_refine.no_snap": "স্ন্যাপ নেই (Alt)"
+ "snap_refine.no_snap": "স্ন্যাপ নেই (Alt)",
+ "snap_refine.settings.angle_step": "কোণের ধাপ",
+ "snap_refine.settings.angle_step_desc": "আঁকা ও টানার সময় দিকের আকর্ষণ: সমকোণ সবচেয়ে জোরে টানে, তারপর যে দেয়ালে কাজ করছেন তার অক্ষ থেকে মাপা এই কোণের ধাপ। 0 দিলে শুধু সমকোণ থাকে। মুক্ত করতে Shift চেপে রাখুন; স্ট্যাটাস বারের লক দিক স্থির করে।"
 }

@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Okomito na prethodni",
  "snap_refine.hint.parallel": "Paralelno s prethodnim",
  "snap_refine.hint.on_axis": "Na osi zida",
- "snap_refine.no_snap": "Bez hvatanja (Alt)"
+ "snap_refine.no_snap": "Bez hvatanja (Alt)",
+ "snap_refine.settings.angle_step": "Korak kuta",
+ "snap_refine.settings.angle_step_desc": "Privlačenje smjera pri crtanju i povlačenju: pravi kutovi privlače najjače, zatim koraci ovog kuta mjereni od osi zidova na kojima radite. 0 zadržava samo prave kutove. Držite Shift za slobodno kretanje; lokot u statusnoj traci fiksira smjer."
 }

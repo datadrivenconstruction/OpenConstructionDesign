@@ -71,6 +71,7 @@ fn a_sections_far_clip_depth_is_a_draft_until_apply_and_one_undo_step() {
         b: (6.0, -1.0),
         depth: 8.0,
         far_clip: false,
+        steps: vec![],
     };
     let id = ed.add_view(&spec).unwrap();
     let (mut s, provider) =

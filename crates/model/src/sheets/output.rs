@@ -520,6 +520,7 @@ mod tests {
                 b: (0.0, 5.0),
                 depth: 5.0,
                 far_clip: false,
+                steps: vec![],
             })
             .unwrap();
         let vp = m

@@ -1,0 +1,20 @@
+# Selecting: hovering and clicking near wall ends and middles shows no snap mark and does not jump.
+size 1600x1000
+scale 1
+mode wall
+alt+at 0,0
+alt+at 7.52,2.74
+alt+at 5.47,8.38
+alt+at -2.05,5.64
+key escape
+mode select
+fit
+hover 7.5,2.7
+shot select_hover_corner.png
+hover 3.76,1.37
+shot select_hover_middle.png
+at 3.76,1.37
+shot select_click_wall.png
+mode wall
+hover 7.5,2.7
+shot draw_hover_corner_keeps_snap.png

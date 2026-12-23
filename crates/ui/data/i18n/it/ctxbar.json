@@ -1,0 +1,10 @@
+{
+ "ctxbar.grip_tip": "Barra di selezione: trascinala sul bordo superiore o inferiore, clic per altro",
+ "ctxbar.follow": "Segui la selezione",
+ "ctxbar.pin_top": "Fissa al bordo superiore",
+ "ctxbar.pin_bottom": "Fissa al bordo inferiore",
+ "ctxbar.slim": "Solo azioni",
+ "ctxbar.full": "Con valori, spigoli e giunzioni",
+ "ctxbar.hide": "Nascondi, tieni la maniglia",
+ "ctxbar.show_props": "Proprietà"
+}

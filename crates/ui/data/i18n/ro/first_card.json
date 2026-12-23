@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Salvează devizul de cost al fiecărui strat, cu cantități pe nivel, ca registru XLSX",
  "first_card.card.estimate_file": "Deviz",
  "first_card.card.saved": "Salvat {file}",
- "first_card.card.failed": "Nu s-a putut salva: {e}"
+ "first_card.card.failed": "Nu s-a putut salva: {e}",
+ "first_card.card.more": "Pași",
+ "first_card.card.less": "Mai puțin"
 }

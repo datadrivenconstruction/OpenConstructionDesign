@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "Salva il computo di ogni strato, con le quantità per piano, come cartella XLSX",
  "first_card.card.estimate_file": "Computo",
  "first_card.card.saved": "Salvato {file}",
- "first_card.card.failed": "Impossibile salvare: {e}"
+ "first_card.card.failed": "Impossibile salvare: {e}",
+ "first_card.card.more": "Passaggi",
+ "first_card.card.less": "Meno"
 }

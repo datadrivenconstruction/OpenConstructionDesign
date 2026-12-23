@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "عمود بر قبلی",
  "snap_refine.hint.parallel": "موازی با قبلی",
  "snap_refine.hint.on_axis": "روی محور دیوار",
- "snap_refine.no_snap": "بدون چسبندگی (Alt)"
+ "snap_refine.no_snap": "بدون چسبندگی (Alt)",
+ "snap_refine.settings.angle_step": "گام زاویه",
+ "snap_refine.settings.angle_step_desc": "کشش جهت هنگام ترسیم و کشیدن: زاویهٔ قائم قوی‌تر از همه می‌کشد، سپس گام‌های این زاویه نسبت به محورهای دیوارهایی که روی آن‌ها کار می‌کنید. 0 فقط زوایای قائم را نگه می‌دارد. برای آزاد کردن Shift را نگه دارید؛ قفل نوار وضعیت جهت را ثابت می‌کند."
 }
