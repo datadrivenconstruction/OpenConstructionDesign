@@ -133,6 +133,8 @@ pub struct CoordHit {
     pub hi: P3,
     /// 0 for an intersection, else the free distance, m.
     pub gap: f64,
+    /// An intersection, as against a clearance not kept (which may be 0: touching).
+    pub overlap: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -378,12 +380,12 @@ pub fn coord_find(
                 continue;
             }
             let (one, two) = (std::slice::from_ref(&x.body), std::slice::from_ref(&y.body));
-            let (lo, hi, gap) = match clash_deep(one, two, contact, 1).first() {
+            let (lo, hi, gap, overlap) = match clash_deep(one, two, contact, 1).first() {
                 Some(h) => {
                     if (0..3).any(|k| h.max[k] - h.min[k] < r.ignore_under) {
                         continue;
                     }
-                    (h.min, h.max, 0.0)
+                    (h.min, h.max, 0.0, true)
                 }
                 None => {
                     let stop = || !progress(n, a.len()) || ddc_geom::cancel::requested();
@@ -394,7 +396,7 @@ pub fn coord_find(
                     let Some((d, p, q)) = near else {
                         continue;
                     };
-                    (std::array::from_fn(|k| p[k].min(q[k])), std::array::from_fn(|k| p[k].max(q[k])), d)
+                    (std::array::from_fn(|k| p[k].min(q[k])), std::array::from_fn(|k| p[k].max(q[k])), d, false)
                 }
             };
             let (mut p, mut q) = (CoordRef::of(x), CoordRef::of(y));
@@ -407,8 +409,9 @@ pub fn coord_find(
                     h.lo = std::array::from_fn(|k| h.lo[k].min(lo[k]));
                     h.hi = std::array::from_fn(|k| h.hi[k].max(hi[k]));
                     h.gap = h.gap.min(gap);
+                    h.overlap |= overlap;
                 })
-                .or_insert(CoordHit { a: p, b: q, lo, hi, gap });
+                .or_insert(CoordHit { a: p, b: q, lo, hi, gap, overlap });
         }
     }
     progress(a.len(), a.len());

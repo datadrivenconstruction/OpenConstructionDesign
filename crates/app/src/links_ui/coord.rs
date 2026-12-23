@@ -187,13 +187,20 @@ pub fn find(
     let has_host = |s: &[String]| s.is_empty() || s.iter().any(|x| x == HOST);
     let inside = fed.loaded.contains(HOST) && has_host(&test.a.sources) && has_host(&test.b.sources);
     let only_host = |s: &[String]| s.len() == 1 && s[0] == HOST;
-    let only = only_host(&test.a.sources) && only_host(&test.b.sources);
     let rules = &test.rules;
-    let mut hits = if only && rules.clearance == 0.0 { vec![] } else { coord_find(test, &fed.elems, progress)? };
+    // the project's check knows these categories; every other pair is judged here
+    let known = |kind: &str| CLASH_CATS.contains(&kind);
+    let done = only_host(&test.a.sources)
+        && only_host(&test.b.sources)
+        && rules.clearance == 0.0
+        && fed.elems.iter().all(|e| e.source != HOST || known(&e.kind));
+    let mut hits = if done { vec![] } else { coord_find(test, &fed.elems, progress)? };
     if !inside {
         return Ok(hits);
     }
-    hits.retain(|h| !(h.a.source == HOST && h.b.source == HOST && h.gap == 0.0));
+    hits.retain(|h| {
+        !(h.overlap && h.a.source == HOST && h.b.source == HOST && known(&h.a.kind) && known(&h.b.kind))
+    });
     let side = |kinds: &[String]| ClashSide {
         cats: CLASH_CATS.iter().map(|c| c.to_string()).filter(|c| kinds.is_empty() || kinds.contains(c)).collect(),
         ..ClashSide::default()
@@ -219,7 +226,7 @@ pub fn find(
         if b.key() < a.key() {
             std::mem::swap(&mut a, &mut b);
         }
-        hits.push(CoordHit { a, b, lo: h.lo, hi: h.hi, gap: 0.0 });
+        hits.push(CoordHit { a, b, lo: h.lo, hi: h.hi, gap: 0.0, overlap: true });
     }
     hits.sort_by_cached_key(|h| (h.a.key(), h.b.key()));
     hits.dedup_by(|x, y| x.a.key() == y.a.key() && x.b.key() == y.b.key());
