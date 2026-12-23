@@ -51,51 +51,98 @@ fn median(mut v: Vec<f64>) -> f64 {
     v[v.len() / 2]
 }
 
+/// Boxes of different sizes, each a mesh of its own.
+fn small_boxes(n: u32) -> Scene {
+    Scene::new(
+        (0..n)
+            .map(|e| {
+                let o = Vec3::new((e % 200) as f32 * 2.0, (e / 200) as f32 * 2.0, 0.0);
+                let d = Vec3::new(0.3 + (e % 197) as f32 * 0.005, 0.3 + (e / 197) as f32 * 0.005, 0.5);
+                box_mesh(&Aabb { min: o, max: o + d }, e, 10)
+            })
+            .collect(),
+    )
+}
+
+/// `protos` different grids of `cells` by `cells` quads, each placed `times` times side by side.
+fn repeated(protos: u32, times: u32, cells: u32) -> Scene {
+    let mut meshes = vec![];
+    for p in 0..protos {
+        let step = (0.8 + (p % 997) as f32 * 0.001) / cells as f32;
+        for k in 0..times {
+            let at = Vec3::new((p % 50) as f32 * 9.0 + (k % 4) as f32 * 1.5, (p / 50) as f32 * 9.0 + (k / 4) as f32 * 1.5, 0.0);
+            let (mut positions, mut triangles) = (vec![], vec![]);
+            for j in 0..=cells {
+                for i in 0..=cells {
+                    let (x, y) = (i as f32 * step, j as f32 * step);
+                    positions.push((at + Vec3::new(x, y, (x * 9.0).sin() * (y * 9.0).cos() * 0.1)).into());
+                }
+            }
+            for j in 0..cells {
+                for i in 0..cells {
+                    let a = j * (cells + 1) + i;
+                    triangles.push([a, a + 1, a + cells + 2]);
+                    triangles.push([a, a + cells + 2, a + cells + 1]);
+                }
+            }
+            meshes.push(SceneMesh { element: meshes.len() as u32, tag: 10, positions, triangles });
+        }
+    }
+    Scene::new(meshes)
+}
+
+fn say(s: String) {
+    let _ = writeln!(std::io::stderr(), "VERTEXCOST {s}");
+}
+
+fn measure(name: &str, scene: Scene) {
+    let rig = match pollster::block_on(crate::synth::rig(wgpu::Backends::PRIMARY, (1280, 720), crate::renderer::Quality::High, Default::default())) {
+        Ok(r) => r,
+        Err(e) => return say(e),
+    };
+    let start = web_time::Instant::now();
+    let mut r = crate::renderer::Renderer::new(&rig.device, rig.targets(), &scene);
+    //CULL
+    r.chunks.residency.set_budget(1 << 40);
+    r.chunks.build_all(&rig.device);
+    let build = start.elapsed().as_secs_f64() * 1e3;
+    let mut cam = crate::camera::OrbitCamera::default();
+    if let Some(b) = &scene.bounds {
+        cam.fit(b, 16.0 / 9.0);
+    }
+    // the first frames upload and settle
+    for _ in 0..3 {
+        rig.frame(&mut r, &cam);
+    }
+    let (mut total, mut cpu) = (vec![], vec![]);
+    for _ in 0..5 {
+        let t = rig.frame(&mut r, &cam);
+        total.push(t.0);
+        cpu.push(t.1);
+    }
+    let (bytes, f) = (r.chunks.residency.used(), r.chunks.frame_stats());
+    say(format!(
+        "{name} ({}, multi-draw {}): {bytes} bytes, build {build:.0} ms, cpu {:.2} ms, frame {:.1} ms, {} chunks, {} draws, {} tri drawn, median of 5",
+        rig.info.name,
+        rig.device.features().contains(wgpu::Features::MULTI_DRAW_INDIRECT),
+        median(cpu),
+        median(total),
+        f.chunks,
+        f.draws,
+        f.triangles,
+    ));
+}
+
 #[test]
 fn vertex_cost_of_generated_models() {
-    let say = |s: String| {
-        let _ = writeln!(std::io::stderr(), "VERTEXCOST {s}");
-    };
+    measure("40000 different boxes", small_boxes(40_000));
+    measure("2000 groups of 16 boxes", repeated(2000, 16, 2));
+    measure("10 groups of several segments", repeated(10, 9, 200));
     for (millions, need_gb) in [(1usize, 0u64), (10, 6), (50, 12)] {
         if free_gb() < need_gb {
             say(format!("{millions} M: skipped, {} GB free of the {need_gb} GB it needs", free_gb()));
             continue;
         }
-        let rig = match pollster::block_on(crate::synth::rig(wgpu::Backends::PRIMARY, (1280, 720), crate::renderer::Quality::High, Default::default())) {
-            Ok(r) => r,
-            Err(e) => return say(e),
-        };
-        let scene = model(millions * 1_000_000);
-        let start = web_time::Instant::now();
-        let mut r = crate::renderer::Renderer::new(&rig.device, rig.targets(), &scene);
-        r.chunks.residency.set_budget(1 << 40);
-        r.chunks.build_all(&rig.device);
-        let build = start.elapsed().as_secs_f64() * 1e3;
-        let mut cam = crate::camera::OrbitCamera::default();
-        if let Some(b) = &scene.bounds {
-            cam.fit(b, 16.0 / 9.0);
-        }
-        // the first frames upload and settle
-        for _ in 0..3 {
-            rig.frame(&mut r, &cam);
-        }
-        let (mut total, mut cpu) = (vec![], vec![]);
-        for _ in 0..5 {
-            let t = rig.frame(&mut r, &cam);
-            total.push(t.0);
-            cpu.push(t.1);
-        }
-        let (bytes, f) = (r.chunks.residency.used(), r.chunks.frame_stats());
-        say(format!(
-            "{millions} M ({}): {:.1} MB, {:.1} B/tri, build {build:.0} ms, cpu {:.1} ms, frame {:.1} ms, {} chunks, {} draws, {} tri drawn, median of 5",
-            rig.info.name,
-            bytes as f64 / 1e6,
-            bytes as f64 / (millions * 1_000_000) as f64,
-            median(cpu),
-            median(total),
-            f.chunks,
-            f.draws,
-            f.triangles,
-        ));
+        measure(&format!("{millions} M"), model(millions * 1_000_000));
     }
 }
