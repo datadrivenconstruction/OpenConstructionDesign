@@ -77,11 +77,13 @@ impl Body {
 }
 
 /// Everything the ray hits of a frame depend on: the body set, the scene build, the camera, the
-/// view rectangle, the cursor, the section box and the scene index. Equal keys give equal hits.
+/// view rectangle, the cursor, the section box, the hidden bodies and the scene index. Equal keys
+/// give equal hits.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HitKey {
     bodies: Option<Key>,
     count: usize,
+    unseen: Vec<bool>,
     scene: u64,
     vp: [u32; 16],
     rect: [u32; 4],
@@ -101,6 +103,7 @@ impl HitKey {
         HitKey {
             bodies: bodies.key,
             count: bodies.list.len(),
+            unseen: bodies.unseen_marks().to_vec(),
             scene: scene.serial(),
             vp,
             rect: [r.min.x, r.min.y, r.max.x, r.max.y].map(f32::to_bits),
@@ -263,5 +266,8 @@ mod tests {
         };
         assert_ne!(k, HitKey::new(&bodies, &scene, &cam, p, &clip));
         assert_ne!(k, HitKey::new(&bodies, &Scene::default().with_cats(vec![]), &cam, p, &q));
+        let mut hidden = Bodies::default();
+        hidden.mark_unseen(vec![true]);
+        assert_ne!(k, HitKey::new(&hidden, &scene, &cam, p, &q), "a category hidden under a still pointer");
     }
 }
