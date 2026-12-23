@@ -179,7 +179,7 @@
  "warn.exported": "Advertencias guardadas: {path}",
  "warn.show": "Mostrar",
  "warn.elem": "Elemento #{id}",
- "warn.toast": "⚠ {n}: {text}",
+ "warn.toast": "{text}",
  "warn.block.title": "Error — no se puede ignorar",
  "warn.block.delete": "Borrar elementos",
  "warn.block.undo": "Deshacer",

@@ -297,13 +297,12 @@ impl EditorApp {
         let n = self.warnings.1.len();
         self.warn_seen = n;
         // a problem of the file is told also on the first list of the app
-        if tell || (!first && n > before) {
+        // a room that lost its enclosure is already said by the step's own toast
+        let said = self.warnings.1.last().is_some_and(|w| w.table == "room");
+        if tell || (!first && n > before && !said) {
             // non-blocking: toast (4 s) + ⚠N in the status bar
             let w = &self.warnings.1[n - 1];
-            let msg = self.sh.cat.tf(
-                "warn.toast",
-                &[("n", &n.to_string()), ("text", &warning_text(w))],
-            );
+            let msg = self.sh.cat.tf("warn.toast", &[("text", &warning_text(w))]);
             self.sh.toasts.push(Level::Warning, msg, None);
         }
     }

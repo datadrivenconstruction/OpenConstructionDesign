@@ -178,7 +178,7 @@
  "warn.exported": "Warnings saved: {path}",
  "warn.show": "Show",
  "warn.elem": "Element #{id}",
- "warn.toast": "⚠ {n}: {text}",
+ "warn.toast": "{text}",
  "warn.block.title": "Error — cannot be ignored",
  "warn.block.delete": "Delete elements",
  "warn.block.undo": "Undo",

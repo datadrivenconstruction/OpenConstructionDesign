@@ -179,7 +179,7 @@
  "warn.exported": "Avisos salvos: {path}",
  "warn.show": "Mostrar",
  "warn.elem": "Elemento #{id}",
- "warn.toast": "⚠ {n}: {text}",
+ "warn.toast": "{text}",
  "warn.block.title": "Erro — não pode ser ignorado",
  "warn.block.delete": "Excluir elementos",
  "warn.block.undo": "Desfazer",

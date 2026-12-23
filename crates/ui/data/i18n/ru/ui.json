@@ -183,7 +183,7 @@
  "warn.exported": "Предупреждения сохранены: {path}",
  "warn.show": "Показать",
  "warn.elem": "Элемент #{id}",
- "warn.toast": "⚠ {n}: {text}",
+ "warn.toast": "{text}",
  "warn.block.title": "Ошибка — нельзя проигнорировать",
  "warn.block.delete": "Удалить элементы",
  "warn.block.undo": "Отменить",

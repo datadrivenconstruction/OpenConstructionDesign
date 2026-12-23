@@ -155,3 +155,21 @@ fn entry_ids_follow_their_steps_through_undo_redo_and_take_back() {
     assert_eq!(a.ed.entry_since(a.ed.pushes - 1), Some(third));
     assert!(!ed.undo_entry(42), "nothing to step");
 }
+
+#[test]
+fn an_opened_room_is_told_once_and_without_a_second_warning_sign() {
+    let (ed, walls, _) = crate::room_watch::tests::square_room();
+    let mut a = EditorApp::new(ed, None, "test".into());
+    a.refresh_warnings();
+    frame(&mut a);
+    a.ed.selection = vec![Sel::Wall(walls[0])];
+    a.ed.delete_selection();
+    frame(&mut a);
+    a.refresh_warnings();
+    frame(&mut a);
+    let room = crate::tr("room_status.fold", &[("room", "")]);
+    let tail = room.rsplit("  ").next().unwrap_or_default();
+    let texts: Vec<&str> = a.sh.toasts.live.iter().map(|t| t.text.as_str()).collect();
+    assert_eq!(texts.iter().filter(|x| x.contains(tail)).count(), 1, "{texts:?}");
+    assert!(texts.iter().all(|x| !x.contains('\u{26a0}')), "{texts:?}");
+}
