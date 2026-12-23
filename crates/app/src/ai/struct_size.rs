@@ -607,4 +607,24 @@ mod tests {
         let (k, mm) = column_bars(0.4, 0.4, 2000.0);
         assert!(((4 * k - 4) as f64) * bar_area(mm) >= column_steel(0.4, 0.4, 2000.0));
     }
+
+    #[test]
+    fn timber_is_taken_cautiously() {
+        // 6 m, 10 kN/m: M = 63 kNm needs 5727 cm3 at 11 MPa, 4345 at 14.5: 140x560 to 200x440
+        let d = beam(6.0, 10.0);
+        let s = MemberShape::Rect { b: 0.14, h: 0.48 };
+        let (used, by) = use_of(Stuff::Timber, &s, &d);
+        assert!(
+            used > 1.0,
+            "{used} {by}: 140x480 has 5376 cm3 and carried it at 14.5 MPa"
+        );
+    }
+
+    #[test]
+    fn a_footing_under_a_heavy_load_is_as_deep_as_its_shear_asks() {
+        let (side, h) = pad(7100.0, 500.0, 0.4);
+        assert_eq!(side, 4.0);
+        assert!((1.3..1.5).contains(&h) && h > 1.3, "{h}");
+    }
+
 }

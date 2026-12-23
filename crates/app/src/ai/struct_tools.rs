@@ -1480,6 +1480,7 @@ pub fn reinforce_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, S
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ddc_model::{BeamJoin, BeamSpec, ColumnSpec, LayerSpec, SlabSpec};
 
     #[test]
     fn a_request_names_the_loads_it_assumed() {
@@ -1607,4 +1608,191 @@ mod tests {
         assert_eq!(serde_json::from_str::<J>(&t).unwrap()["created"], json!(["beam:1..20", "brace:3"]));
         assert_eq!(cut(vec!["a".into(), "b".into(), "c".into()], 2), ["a", "b", "and 1 more"]);
     }
+
+    /// Columns of `col` at the corners of `l` by `w`, two beams of `beam` along x, a 200 slab.
+    fn bay(l: f64, w: f64, col: &MemberShape, beam: Option<&MemberShape>) -> Model {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("A", 0.0).unwrap();
+        let l1 = m.add_level("B", 3.5).unwrap();
+        let c = m.add_member_type("C", col, "Concrete").unwrap();
+        for x in [0.0, l] {
+            for y in [0.0, w] {
+                let s = ColumnSpec {
+                    level: l0,
+                    top_level: None,
+                    member_type: c,
+                    structural: true,
+                    at: (x, y),
+                    base_offset: 0.0,
+                    top_offset: 3.5,
+                    rotation: 0.0,
+                    top_at: None,
+                };
+                m.add_column(&s).unwrap();
+            }
+        }
+        if let Some(shape) = beam {
+            let t = m.add_member_type("B", shape, "Concrete").unwrap();
+            for y in [0.0, w] {
+                let s = BeamSpec {
+                    top_level: None,
+                    level: l0,
+                    member_type: t,
+                    a: (0.0, y, 3.5),
+                    b: (l, y, 3.5),
+                    bulge: 0.0,
+                    yjust: ddc_model::Just::Center,
+                    zjust: ddc_model::Just::Center,
+                    rotation: 0.0,
+                    start_ext: 0.0,
+                    end_ext: 0.0,
+                    join_start: BeamJoin::None,
+                    join_end: BeamJoin::None,
+                };
+                m.add_beam(&s).unwrap();
+            }
+        }
+        let st = m
+            .add_slab_type(
+                "S 200",
+                &[LayerSpec {
+                    material: "Concrete".into(),
+                    thickness: 0.2,
+                }],
+            )
+            .unwrap();
+        let outer = vec![(0.0, 0.0), (l, 0.0), (l, w), (0.0, w)];
+        m.add_slab(&SlabSpec {
+            level: l1,
+            slab_type: st,
+            offset: 0.0,
+            outer,
+            holes: vec![],
+        })
+        .unwrap();
+        m
+    }
+
+    /// The section a sizing gives the members of `table`, if it changes them.
+    fn chosen(f: &Frame, table: &str) -> Option<MemberShape> {
+        f.swaps
+            .iter()
+            .find(|s| s.0 == table)
+            .map(|s| f.types[s.2].1.clone())
+    }
+
+    #[test]
+    fn a_sized_beam_carries_its_own_weight_too() {
+        // 8 m under a slab, the load grows in steps of 1.2 kN/m and a new beam weighs about 5 kN/m
+        // more than the 100 x 100 it starts from: some step sits under that gap
+        let small = MemberShape::Rect { b: 0.1, h: 0.1 };
+        let col = MemberShape::Rect { b: 0.4, h: 0.4 };
+        for k in 0..25 {
+            let w = 4.0 + 0.25 * k as f64;
+            let first = size_frame(&bay(8.0, w, &col, Some(&small)), None, &Loads::default())
+                .unwrap()
+                .0;
+            let beam = chosen(&first, "beam").unwrap();
+            let next = size_frame(&bay(8.0, w, &col, Some(&beam)), None, &Loads::default());
+            let grew = next
+                .ok()
+                .and_then(|n| chosen(&n.0, "beam"))
+                .filter(|s| s.size().1 > beam.size().1);
+            assert_eq!(grew, None, "bay {w} m: {beam:?} does not carry itself");
+        }
+    }
+
+    #[test]
+    fn a_heavy_column_gets_a_footing_as_deep_as_its_shear() {
+        // 12 x 12 m at 60 kN/m2 live: each column has about 36 x (60 + 6.5) x 1.4 = 3350 kN
+        let col = MemberShape::Rect { b: 0.4, h: 0.4 };
+        let m = bay(12.0, 12.0, &col, None);
+        let loads = Loads {
+            live: 60.0,
+            ..Loads::default()
+        };
+        // 500 kPa: a 2.8 m pad, q = 430, half of the outstand 0.6 m. At d = 0.72 the ring of side
+        // 1.12 holds 700 x 4 x 1.12 x 0.72 = 2260 of 430 x (7.84 - 1.25) = 2830 kN, at d = 0.82
+        // 2800 of 2730: 0.9 m deep
+        let pads = found(&m, "pad", 500.0, 0.8, (0.4, 12.0), &loads)
+            .unwrap()
+            .0
+            .pads;
+        assert!(
+            pads.iter().all(|p| p.steps[0].h > 0.75),
+            "{:?}",
+            pads[0].steps
+        );
+        // the cap on piles of 0.4 m: 1.5 d = 0.6 m would leave piles outside the ring
+        let caps = found(&m, "pile_cap", 50.0, 0.8, (0.4, 12.0), &loads)
+            .unwrap()
+            .0
+            .pads;
+        let cap = caps.iter().find(|p| !p.round).unwrap();
+        assert!(cap.steps[0].h > 0.65, "{:?}", cap.steps);
+    }
+
+    #[test]
+    fn a_round_column_takes_steel_for_the_round_section() {
+        // D400, 36 m2 of slab each at 43 kN/m2 live: N = 2510 kN. As = (N - 0.45 x 20 MPa x area) / 435
+        // MPa is 3170 mm2 on the round area, 2460 on the square one (8 D20 are 2513)
+        let round = MemberShape::Circle { d: 0.4 };
+        let m = bay(12.0, 12.0, &round, None);
+        let loads = Loads {
+            live: 43.0,
+            ..Loads::default()
+        };
+        let n = take_down(&m, &loads)
+            .units
+            .iter()
+            .find(|u| u.kind == Kind::Column)
+            .unwrap()
+            .design()
+            * loads.factor;
+        let need = (n - 0.45 * 20e3 * std::f64::consts::PI * 0.04) / 435e3;
+        assert!(need > 0.0016, "{n}");
+        let (out, rep) = reinforce(&m, &["columns".to_string()], None, &loads, None).unwrap();
+        let said = rep.notes.iter().any(|t| t.contains("more steel than fits"));
+        let long = out.bars.iter().find_map(|b| match b.layout {
+            RebarLayout::Long { count, .. } => Some(count as f64 * size::bar_area(b.mm)),
+            _ => None,
+        });
+        assert!(said || long.unwrap() >= need * 0.98, "{long:?} of {need}");
+    }
+
+    #[test]
+    fn an_overloaded_beam_is_said_to_be_too_small() {
+        // 8 m, 250 x 300, about 4 x 9.5 = 38 kN/m: M = 1.4 x 38 x 64 / 8 = 426 kNm, the section
+        // takes 4000 x 0.25 x 0.25^2 = 62
+        let m = bay(
+            8.0,
+            8.0,
+            &MemberShape::Rect { b: 0.4, h: 0.4 },
+            Some(&MemberShape::Rect { b: 0.25, h: 0.3 }),
+        );
+        let (_, rep) =
+            reinforce(&m, &["beams".to_string()], None, &Loads::default(), None).unwrap();
+        assert!(
+            rep.notes
+                .iter()
+                .any(|t| t.contains("too small for its load")),
+            "{:?}",
+            rep.notes
+        );
+    }
+
+    #[test]
+    fn a_flat_slab_on_columns_is_warned_about() {
+        let col = MemberShape::Rect { b: 0.4, h: 0.4 };
+        let warned = |beam: Option<&MemberShape>| {
+            let (_, rep) = size_frame(&bay(8.0, 8.0, &col, beam), None, &Loads::default()).unwrap();
+            rep.notes.iter().any(|n| n.contains("flat slab"))
+        };
+        assert!(warned(None));
+        assert!(
+            !warned(Some(&MemberShape::Rect { b: 0.1, h: 0.1 })),
+            "the slab lies on beams"
+        );
+    }
+
 }
