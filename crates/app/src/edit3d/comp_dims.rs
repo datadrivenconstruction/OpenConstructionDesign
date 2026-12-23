@@ -28,7 +28,8 @@ pub struct CompDims {
 
 /// Writes one dragged value as one undo step; `Ok(false)`: a shared type, to be asked.
 pub fn write(ed: &mut Editor, id: i64, name: &str, v: f64, scope: Scope) -> Result<bool, ddc_model::Error> {
-    let (param, text) = (name.to_string(), ddc_geom::component::doc::mm(v));
+    // elem_set reads a family length as a stored number of metres
+    let (param, text) = (name.to_string(), format!("{v}"));
     let r = ed.run_op(OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.elem_set("comp", id, &param, &text, &scope))));
     match r {
         Ok(()) => {
@@ -90,7 +91,7 @@ pub fn show(ui: &mut egui::Ui, c: &mut CompDims, view: &Viewport, ed: &mut Edito
     ask(ui.ctx(), c, ed);
 }
 
-fn ask(ctx: &egui::Context, c: &mut CompDims, ed: &mut Editor) {
+pub(crate) fn ask(ctx: &egui::Context, c: &mut CompDims, ed: &mut Editor) {
     let Some((id, name, v, new_name)) = c.pending.as_mut() else { return };
     let (id, v) = (*id, *v);
     let users = ed.model.elem_type_users("comp", id).unwrap_or(0).to_string();
@@ -127,12 +128,24 @@ fn ask(ctx: &egui::Context, c: &mut CompDims, ed: &mut Editor) {
     }
 }
 
+/// A shared type size waiting for its answer, for the layout contract.
+#[cfg(test)]
+pub(crate) fn test_pending(ed: &mut Editor) -> CompDims {
+    let lv = ed.level;
+    let fam = ed.model.load_family(tests::F).unwrap();
+    let t = ed.model.comp_types(fam).unwrap()[0].0;
+    let a = ed.model.add_component(&ddc_model::CompSpec::at(lv, t, 0.0, 0.0)).unwrap();
+    ed.model.add_component(&ddc_model::CompSpec::at(lv, t, 2.0, 0.0)).unwrap();
+    let name = new_type_name(&ed.model, a);
+    CompDims { pending: Some((a, "W".into(), 0.7, name)), ..CompDims::default() }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use ddc_model::CompSpec;
 
-    const F: &str = "family Cab\ncategory furniture\nparam W length type 600mm\nparam H length instance 800mm\nextrude B rect(0mm, 0mm, W, 400mm) z(0mm, H)\ntype \"A\" W=600mm\n";
+    pub(super) const F: &str = "family Cab\ncategory furniture\nparam W length type 600mm\nparam H length instance 800mm\nextrude B rect(0mm, 0mm, W, 400mm) z(0mm, H)\ntype \"A\" W=600mm\n";
 
     fn width(ed: &Editor, id: i64) -> Option<Value> {
         let t = ed.model.component(id).unwrap().ctype;
