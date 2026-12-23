@@ -1070,6 +1070,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         revisions: &revs,
     });
     let mut dr = compose_stamped(&spec, &styles, own_stamp.as_ref())?;
+    warnings.extend(super::family_sheet::redraw(&mut dr.marks, m, &s, ctx)?);
     let mut placed = vec![];
     let north = match vps.iter().any(|v| matches!(v.1.view, ViewRef::Plan { .. })) {
         true => super::North::of(m, &s.standard, ctx, north_of_set(&s))?,

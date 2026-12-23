@@ -1326,7 +1326,10 @@ impl EditorApp {
         }
         crate::edit3d::pre_input(self, ctx);
         if let Some(cmd) = crate::edit_here::take(ctx) {
-            self.run(cmd);
+            // this command is a toggle: the third click of a quick run must not close the panel
+            if !(cmd == "mod.curtain_edit" && self.curtain_edit.is_some()) {
+                self.run(cmd);
+            }
         }
         if crate::plan_view::take_go3d(ctx) {
             self.run("view.3d");

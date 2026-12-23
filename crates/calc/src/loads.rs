@@ -200,7 +200,7 @@ fn members_weight(a: &Analytical, inp: &CalcInput, ex: &mut Ex) {
             if !warned.contains(&s.member) {
                 warned.push(s.member);
                 let key = a.members[s.member].key.clone();
-                ex.issues.push(Issue::warn("no_density", key, "self-weight skipped"));
+                ex.issues.push(Issue::warn("no_density", key, "density is not set, own weight is not counted"));
             }
             continue;
         }
@@ -216,7 +216,7 @@ fn slabs_weight(a: &Analytical, inp: &CalcInput, slabs: &[SlabWeight], ex: &mut 
             continue;
         }
         if !w.no_density.is_empty() {
-            let note = format!("own weight skipped: {}", w.no_density.join(", "));
+            let note = format!("density is not set, own weight is not counted: {}", w.no_density.join(", "));
             ex.issues.push(Issue::warn("no_density", p.key.clone(), note));
         }
         if w.kg_m2 > 0.0 {
@@ -437,14 +437,15 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
             !matches!(r, Rest::None) && on_piece(q, *pa, *t, *len).is_some()
         })
     };
-    if carried > 0.5 * net && under(a, inp, p).0.iter().any(free) {
+    let below = || inp.under[j].get_or_init(|| under(a, inp, p));
+    if carried > 0.5 * net && below().0.iter().any(free) {
         let note = "the edges take most of the slab, other columns under it get too little";
         ex.issues.push(Issue::warn(EDGES_TAKE_ALL, p.key.clone(), note));
     }
     if rest.abs() > 1e-9 * net.abs() {
-        let (heads, flat) = under(a, inp, p);
+        let (heads, flat) = below();
         let at = if heads.is_empty() { flat } else { heads };
-        carried += on_nodes(inp, &at, &ring, &holes, rest, v, ex);
+        carried += on_nodes(inp, at, &ring, &holes, rest, v, ex);
         if at.is_empty() && rest < 0.0 && rests.iter().any(|r| matches!(r.0, Rest::Wall)) {
             let sum = (0..n).fold([0.0; 3], |s, k| add3(s, pos(k)));
             push_resultant(&mut ex.info.walls, mul3(sum, 1.0 / n as f64), mul3(v, rest), [0.0; 3]);
@@ -461,9 +462,12 @@ fn area(a: &Analytical, inp: &CalcInput, j: usize, v: P3, key: &str, ex: &mut Ex
     }
 }
 
+/// Solver nodes under a panel: heads of columns, and nodes of other members.
+pub(crate) type Under = (Vec<usize>, Vec<usize>);
+
 /// Solver nodes a panel can rest on: heads of columns below it, and nodes of other members that
 /// do not rise from it. The foot of a column standing on the slab carries nothing.
-fn under(a: &Analytical, inp: &CalcInput, p: &ddc_model::AnPanel) -> (Vec<usize>, Vec<usize>) {
+fn under(a: &Analytical, inp: &CalcInput, p: &ddc_model::AnPanel) -> Under {
     let (mut heads, mut flat) = (vec![], vec![]);
     for (i, n) in inp.an_node.iter().enumerate() {
         if !p.nodes.contains(n) && !p.inner.contains(n) {

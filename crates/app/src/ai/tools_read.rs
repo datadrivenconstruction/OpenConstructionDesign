@@ -501,8 +501,23 @@ fn cell(m: &ddc_model::Model, r: &Row, field: &str, level: &dyn Fn(i64) -> Strin
         "bbox" => super::read_geom::bbox(m, r.cat, r.id()).unwrap_or(J::Null),
         "outline" => super::read_geom::outline(m, r.cat, r.id()).unwrap_or(J::Null),
         "axis" => super::read_geom::axis(m, r.cat, r.id()).unwrap_or(J::Null),
-        _ => row_value(r, field, level),
+        _ => match row_value(r, field, level) {
+            J::Null if r.cat == "comp" => family_cell(m, r.id(), field).unwrap_or(J::Null),
+            v => v,
+        },
     }
+}
+
+/// A component's value of a family parameter: a row carries only what the project stores.
+fn family_cell(m: &ddc_model::Model, id: i64, field: &str) -> Option<J> {
+    let f = m.family(crate::fam_params_ui::family_of(m, id)?).ok()?;
+    let k = query::canon(field);
+    let low = field.to_lowercase();
+    let same = |s: &str| s.to_lowercase() == low || query::canon(s) == k;
+    let name = &f.params.iter().find(|p| same(&p.name) || same(&f.label(&p.name)))?.name;
+    let s = m.component(id).ok()?;
+    let res = f.resolve(&m.comp_type_values(s.ctype).ok()?, &s.values).ok()?;
+    res.num(name).map(fmt::num).or_else(|| res.texts.get(name).map(|t| json!(t)))
 }
 
 fn columns(fields: &[String]) -> Vec<String> {
@@ -1506,14 +1521,14 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(g) = a["group"].as_str() {
         let mut groups: BTreeMap<String, (usize, BTreeMap<String, f64>)> = BTreeMap::new();
         for r in &hits {
-            let name = match row_value(r, g, &level) {
+            let name = match cell(&c.ed.model, r, g, &level) {
                 J::String(s) => s,
                 other => other.to_string(),
             };
             let e = groups.entry(name).or_default();
             e.0 += 1;
             for f in fields.iter().filter(|f| crate::schedule::rules::field_sums(f)) {
-                if let Some(x) = row_value(r, f, &level).as_f64() {
+                if let Some(x) = cell(&c.ed.model, r, f, &level).as_f64() {
                     *e.1.entry(f.clone()).or_default() += x;
                 }
             }
@@ -1539,9 +1554,10 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let marks = c.marks_of(&keys);
     let set = c.sets.add_marked(keys, fields.clone(), marks);
     let cols = columns(&fields);
+    let model = &c.ed.model;
     let rows_iter = hits.iter().map(|r| {
         cols.iter()
-            .map(|k| row_value(r, k, &level))
+            .map(|k| cell(model, r, k, &level))
             .collect::<Vec<J>>()
     });
     Ok(fmt::page(c.max_chars, set, total, None, None, &cols, rows_iter, 0, PAGE).into())

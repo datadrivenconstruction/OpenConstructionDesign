@@ -217,12 +217,12 @@ fn hatch_options(current: &str, lib: &[String]) -> Vec<(String, String)> {
     out
 }
 
-fn num_text(v: Option<f64>) -> String {
+pub(super) fn num_text(v: Option<f64>) -> String {
     v.map_or(String::new(), |x| x.to_string())
 }
 
 /// Empty — unset; a comma is accepted as the decimal separator.
-fn parse_num(s: &str) -> Result<Option<f64>, ()> {
+pub(super) fn parse_num(s: &str) -> Result<Option<f64>, ()> {
     let s = s.trim();
     if s.is_empty() {
         return Ok(None);
@@ -698,6 +698,7 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
         ui_kit::kv_text(ui, &note, &mut d.note, "", &note, "", egui::Align::Min);
     });
     surface_rows(ui, ed, &d.orig);
+    super::mat_values_ui::section(ui, ed, &d.orig);
     if let Some(e) = &d.error {
         ui_kit::error_note(ui, e);
     }
@@ -904,6 +905,21 @@ pub(super) fn open_for_layout(ed: &Editor) {
         let first = st.list.first().expect("a project material").spec.name.clone();
         select(&mut st, ed, &first);
     });
+}
+
+/// Opens the window on the card of `name`, at its values for calculations; false: no such row.
+pub(crate) fn open_at_values(ed: &Editor, name: &str) -> bool {
+    WIN.with(|w| {
+        let mut st = w.borrow_mut();
+        st.list = ed.model.materials().unwrap_or_default();
+        st.rev = Some(ed.cache_key());
+        st.open = st.list.iter().any(|m| m.spec.name == name);
+        if st.open {
+            select(&mut st, ed, name);
+            super::mat_values_ui::seek();
+        }
+        st.open
+    })
 }
 
 /// Gives this thread's window an edited note on the first material of the project.

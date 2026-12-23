@@ -361,6 +361,12 @@ pub(super) fn reply(c: &Core, a: &Added) -> Done {
         o.put("summary", &json!(format!("created {}, {}", s(a.counts.0, "element"), s(levels, "level"))));
     }
     o.put("created", &J::from(abbreviate_refs(&a.created)));
+    let found = c.family_rule_findings();
+    if !found.is_empty() {
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let said: Vec<J> = found.iter().take(5).map(|f| json!(super::ui::logic::finding_text(&cat, f))).collect();
+        o.put("family_rules", &J::from(said));
+    }
     if !a.skipped.is_empty() {
         o.put("skipped", &J::from(a.skipped.clone()));
     }
@@ -1898,25 +1904,60 @@ fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         Some(p) => ddc_geom::cancel::listen(super::tool_progress::family_stage(p), || define_family_now(c, a, cx)),
         None => define_family_now(c, a, cx),
     }
+    .map_err(input_fault)
+}
+
+/// What a definition is refused for is in the definition: never an internal fault.
+fn input_fault(e: String) -> String {
+    match CmdError::from_text(&e).code {
+        ErrorCode::Failed if !e.to_lowercase().contains("cancel") => CmdError::wire(ErrorCode::InvalidArgs, e),
+        _ => e,
+    }
 }
 
 fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     // what the request measures is checked against the build, it is no part of the definition
     let mut family = a["family"].clone();
     let expect = family.as_object_mut().and_then(|o| o.remove("expect"));
+    let replace = family.as_object_mut().and_then(|o| o.remove("replace")).is_some_and(|v| v == true);
     let prepared = ddc_model::family_compose::prepare(&family);
     if !prepared.ok() {
         return Err(prepared.problems_text());
     }
-    let def = prepared.def;
+    let mut def = prepared.def;
+    // what the request says must hold stays in the file as `rule` statements
+    let rules = expect.as_ref().and_then(|e| e.get("rules")).and_then(|r| r.as_array());
+    if let Some(rules) = rules.filter(|r| !r.is_empty()) {
+        let said = rules.iter().filter_map(|r| r.as_str()).map(|r| json!(r.trim().trim_start_matches("rule "))).collect::<Vec<_>>();
+        def["rules"] = json!(said);
+    }
+    // a void said to lie in one body and naming no cuts was meant for that body only
+    let mut meant = vec![];
+    for f in def.get_mut("forms").and_then(|v| v.as_array_mut()).into_iter().flatten() {
+        if f["void"] == true && f["cuts"].is_null() && f["inside"].is_string() {
+            f["cuts"] = json!([f["inside"]]);
+            meant.push(format!("void {} cuts {} only, the body it is inside",
+                f["name"].as_str().unwrap_or_default(), f["inside"].as_str().unwrap_or_default()));
+        }
+    }
     super::geo_tools::check_family(&def)?;
+    if replace {
+        def["replace"] = json!(true);
+    }
     let name = fmt::text(def["name"].as_str().unwrap_or_default());
     // what the build had to change, such as an edge size cut down to fit, is said at once
-    let warnings: Vec<String> = ddc_model::family_def_from_json(&def.to_string())
+    let built = ddc_model::family_def_from_json(&def.to_string())
         .ok()
-        .and_then(|d| ddc_geom::component::define::define(&d).ok())
-        .map(|a| a.notes)
-        .unwrap_or_default();
+        .and_then(|d| ddc_geom::component::define::define(&d).ok());
+    let warnings: Vec<String> = built.as_ref().map(|a| a.notes.clone()).unwrap_or_default();
+    // the family's own rules hold for what it declares; what only this request expects is reported
+    if let Some(a) = built.as_ref().filter(|_| rules.is_none_or(|r| r.is_empty())) {
+        let broken: Vec<String> =
+            ddc_geom::component::rules::check_all(&a.family).iter().filter(|b| !b.unmeasured).map(|b| b.message()).collect();
+        if !broken.is_empty() {
+            return Err(CmdError::wire(ErrorCode::InvalidArgs, broken.join("; ")));
+        }
+    }
     // a placed family keeps building with the radius that fits; a new one is written right
     if let Some(w) = warnings.iter().find(|w| w.contains(ddc_geom::component::BEND_UNFIT)) {
         return Err(CmdError::wire(ErrorCode::InvalidArgs, w.clone()));
@@ -1931,8 +1972,9 @@ fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
             reply(c, &added_of(added, vec![format!("family:{name}")]))
         }
     };
-    if !prepared.repairs.is_empty() {
-        add_key(&mut done, "repaired", json!(prepared.repairs));
+    let repaired: Vec<J> = prepared.repairs.iter().map(|r| json!(r)).chain(meant.iter().map(|r| json!(r))).collect();
+    if !repaired.is_empty() {
+        add_key(&mut done, "repaired", json!(repaired));
     }
     if !warnings.is_empty() {
         add_key(&mut done, "warnings", json!(warnings));

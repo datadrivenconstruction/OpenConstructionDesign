@@ -101,6 +101,28 @@ fn class_values(name: &str) -> Option<(&'static str, f64, f64, f64)> {
     Some((hatch, d, k, c))
 }
 
+/// Typical density of a material by its name, kg/m3. Aluminium gets no thermal values and no
+/// hatch with it: drawings and heat losses stay as they are.
+fn class_density(name: &str) -> Option<f64> {
+    let aluminium = || crate::material_look::look_of(name).is_some_and(|l| l.key == "aluminium");
+    class_values(name).map(|c| c.1).or_else(|| aluminium().then_some(2700.0))
+}
+
+/// One name for every density in [`class_density`].
+const DENSITY_NAMES: [&str; 13] = [
+    "concrete", "brick", "insulation", "glass", "glulam", "timber", "steel", "iron", "paint", "gypsum board", "plaster",
+    "roofing", "aluminium",
+];
+
+/// Class whose typical density this is: the class of the name first, then any other, because a
+/// renamed material keeps the value of its old name. New rows get such values without being asked.
+pub fn typical_density_class(name: &str, density: f64) -> Option<&'static str> {
+    std::iter::once(name)
+        .chain(DENSITY_NAMES)
+        .filter(|n| class_density(n) == Some(density))
+        .find_map(|n| crate::material_look::look_of(n).map(|l| l.key))
+}
+
 /// Hatch of a material text without a row: the same its row gets when it is created.
 pub fn material_default_hatch(name: &str) -> &'static str {
     class_values(name).map_or("none", |c| c.0)
@@ -173,15 +195,15 @@ fn plant_color(name: &str) -> Option<u32> {
 
 /// Properties of a new material by name: class reference values, color from the theme.
 pub fn material_defaults(name: &str) -> MaterialSpec {
-    let (hatch, density, conductivity, specific_heat) = match class_values(name) {
-        Some((h, d, c, s)) => (h, Some(d), Some(c), Some(s)),
-        None => ("none", None, None, None),
+    let (hatch, conductivity, specific_heat) = match class_values(name) {
+        Some((h, _, c, s)) => (h, Some(c), Some(s)),
+        None => ("none", None, None),
     };
     MaterialSpec {
         name: name.to_string(),
         color: plant_color(name).or_else(|| timber_color(name)),
         hatch: hatch.into(),
-        density,
+        density: class_density(name),
         conductivity,
         specific_heat,
         note: String::new(),
@@ -252,6 +274,7 @@ pub(crate) fn migrate(db: &Connection, upgrading: bool) -> Result<(), Error> {
     crate::material_texture::migrate(db)?;
     crate::material_surface::migrate(db)?;
     crate::material_rate::migrate(db)?;
+    crate::material_values::migrate(db)?;
     if existed == 0 {
         for b in BUILTIN_MATERIALS {
             insert_spec_ignore(db, &material_defaults(b))?;
@@ -559,6 +582,37 @@ mod tests {
         let iron = material_defaults("Cast Iron");
         assert_eq!((iron.density, iron.hatch.as_str()), (Some(7200.0), "steel"));
         assert!(material_defaults("Paint").density.is_some());
+    }
+
+    #[test]
+    fn a_typical_density_is_known_by_its_class_also_after_a_rename() {
+        let all: BTreeSet<i64> = DENSITY_NAMES.map(|n| class_density(n).unwrap() as i64).into();
+        assert_eq!(all.len(), DENSITY_NAMES.len(), "one name for each density");
+        for n in BUILTIN_MATERIALS {
+            if let Some(d) = material_defaults(n).density {
+                assert!(typical_density_class(n, d).is_some(), "{n}");
+            }
+        }
+        assert_eq!(typical_density_class("Steel", 7850.0), Some("steel"));
+        assert_eq!(typical_density_class("Part A", 7850.0), Some("steel"));
+        assert_eq!(typical_density_class("Steel", 7800.0), None);
+    }
+
+    #[test]
+    fn aluminium_has_a_typical_density_and_a_given_or_empty_one_stays() {
+        let mut m = Model::open(":memory:").unwrap();
+        for n in ["Aluminium", "Anodised aluminium"] {
+            let s = m.material(n).unwrap().spec;
+            assert_eq!((s.density, s.conductivity, s.specific_heat), (Some(2700.0), None, None), "{n}");
+            assert_eq!(s.hatch, "none", "{n}");
+        }
+        assert_eq!(typical_density_class("Aluminium", 2700.0), Some("aluminium"));
+        assert_eq!(m.frame_material_typical("Aluminium").unwrap()[2], true);
+        for d in [Some(2810.0), None] {
+            let name = format!("Aluminium {d:?}");
+            m.add_material(&MaterialSpec { density: d, ..material_defaults(&name) }).unwrap();
+            assert_eq!(m.material(&name).unwrap().spec.density, d);
+        }
     }
 
     fn with_wall_type(mats: &[&str]) -> (Model, i64) {

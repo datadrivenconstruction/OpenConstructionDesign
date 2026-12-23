@@ -22,7 +22,7 @@ ref Left x = -Width / 2
 type "1600x800" Width=1600mm, Depth=800mm
 extrude Top rect(Left, Front, Right, Back) z(LegH, Height) mat(Material) show(medium, fine, 3d)
 revolve Bowl poly(0,0, 250mm,0, 250mm,180mm) axis(0, 0) angle(360deg)
-sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
+sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0) round(5cm) # bend radius; round(r, whole) may take a whole end leg
 sweep Grip circle(0,0,9mm) path(0,0,0, 6cm,0,8cm, 0,0,16cm) curve(spline) # curve(arc) bulge(b) coil(r,pitch,turns) up(x,y,z) closed
 blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
 loft Horn egg(..) circle(0,0,r) path(0,0,0, 0,0,H) follow smooth(1|2|3)
@@ -65,6 +65,19 @@ extrude Tread rect(R0, -W/2, R, W/2) z(-40mm, 0) each(i, N) turn(i * Step, 0, 0)
 extrude Post circle(0, 0, 9mm) z(0, 1m) along(N, 0, 0, 0, L, 0, 0)
 group Leaf parts(Panel, Grip) turn(Open, Hinge, 0) mirror(x, 0) # moves as one; flip: the image only
 group Plate parts(Sheet, Hole) subtract # Sheet less Hole; or union, intersect
+```
+
+Features (keep their meaning; write `rule` lines for what the request requires):
+
+```text
+hole H1 cuts(Plate) at(x, y, T) dir(-z) d(PinD + 0.2mm) through csink(12mm, 90deg) # or depth(d), cbore(d, depth)
+thread H1 M8x1.25 length(12mm) # nominal; d() may be left out; `real` cuts ridges
+thread Bolt M8x1.25 length(20mm) real # outer ridges on a round rod or pipe: left start depth(h) crest(w) root(w) runout(l)
+pattern Row of(H1) linear(3, 25mm, 0, 0) # or polar(n, cx, cy)
+rule wall Plate >= 1.2mm # or wall all
+rule gap Pin H1 >= 0.1mm <= 0.3mm
+rule apart all
+rule Width - 2 * Board >= 300mm "why"
 ```
 
 ## Reference planes, constraints, nesting

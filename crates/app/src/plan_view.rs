@@ -738,8 +738,11 @@ impl PlanView {
             }
         }
         // a double click on a selected element edits it (floor, roof, ceiling, shaft, curtain wall, component)
-        let dbl = ui.input(|i| i.pointer.button_double_clicked(egui::PointerButton::Primary))
-            && ui.rect_contains_pointer(resp.rect);
+        // a click to select and a double click right after it count as a triple click
+        let dbl = ui.input(|i| {
+            let b = egui::PointerButton::Primary;
+            i.pointer.button_double_clicked(b) || i.pointer.button_triple_clicked(b)
+        }) && ui.rect_contains_pointer(resp.rect);
         if dbl
             && !self.drawings.pick_mode
             && !ed.tool_armed()

@@ -38,6 +38,9 @@ pub mod norm_types;
 mod norm_pack_tests;
 mod rule_cases;
 mod rule_din276;
+mod rule_family;
+#[cfg(test)]
+mod rule_family_tests;
 mod rule_value_src;
 mod rule_zoning;
 #[cfg(test)]
@@ -58,6 +61,13 @@ pub use rule_req::{
     canon_cat, parse_requirement, requirement_findings, requirements_report, CatReport, ReqError,
     ReqField, ReqHit, ReqLine, ReqReport, ReqText, Requirement, ValueRule, REQ_CATS, REQ_PACK,
 };
+
+pub use rule_family::{family_rules_touched, AFTER_CHANGE_BUDGET, family_rule_findings, family_rule_lines, family_rule_seen, family_rules_unchecked, RuleInput};
+
+/// Whether the check on this thread was told to stop: what it found is then not remembered.
+fn stopped() -> bool {
+    ddc_geom::cancel::requested()
+}
 
 const KEY_RULES: &str = "checks.rules";
 const KEY_PACK: &str = "checks.pack.";
@@ -184,6 +194,7 @@ pub fn build_rules() -> &'static [&'static dyn CheckRule] {
         &rule_build::RoomNoDoor,
         &rule_build::CompOffHost,
         &rule_build::SheetNoDims,
+        &rule_family::FamilyRules,
     ]
 }
 

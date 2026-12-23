@@ -78,10 +78,11 @@ fn options(m: &ddc_model::Model) -> RunOptions<'static> {
     RunOptions { modal: Some(spec(m)), ..RunOptions::default() }
 }
 
-/// Newest stored run with mode shapes for this exact solver input.
+/// The newest stored run when it has mode shapes for this exact solver input: windows and
+/// reports show the newest run only, so an older match would leave them on other values.
 fn usable(m: &ddc_model::Model, hash: &str) -> Option<Got> {
-    let id = m.calc_run_for(hash).ok()??;
-    let r = m.calc_run(id).ok()??;
+    let r = m.calc_runs().ok()?.into_iter().next().filter(|r| r.input_hash == hash)?;
+    let id = r.id;
     // a run without its mass parts comes from a version that left out the slabs
     if !r.stats["modal"]["mass"].is_object() || m.calc_blob(id, "modes").ok()?.is_none() {
         return None;

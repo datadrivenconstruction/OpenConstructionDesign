@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} dòng chưa được ghi: chúng chưa có dạng IFC.",
  "deliver.err.folder": "Không thể tạo thư mục {dir}:",
  "deliver.err.no_sheets": "Dự án không có tờ nào để in. Hãy bật bộ bản vẽ rồi chạy lại.",
+ "deliver.err.empty_over_full": "Chưa lưu gì: mô hình trống, còn tệp đã có nội dung. Tệp không bị thay đổi.",
  "deliver.toast.done": "Các tệp đã sẵn sàng trong {dir}",
  "deliver.toast.failed": "Một số tệp chưa được ghi",
  "deliver.toast.show": "Hiện",

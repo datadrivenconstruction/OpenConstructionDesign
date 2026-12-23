@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} baris tidak ditulis: belum memiliki bentuk IFC.",
  "deliver.err.folder": "Folder {dir} tidak dapat dibuat:",
  "deliver.err.no_sheets": "Proyek tidak punya lembar untuk dicetak. Aktifkan set gambar lalu jalankan lagi.",
+ "deliver.err.empty_over_full": "Tidak ada yang disimpan: model kosong, dan file sudah memuat konten. File tidak diubah.",
  "deliver.toast.done": "File siap di {dir}",
  "deliver.toast.failed": "Sebagian file tidak tertulis",
  "deliver.toast.show": "Tampilkan",

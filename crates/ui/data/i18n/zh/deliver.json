@@ -42,6 +42,7 @@
  "deliver.done.ifc_skipped": "{n} 行未写入：尚无 IFC 格式。",
  "deliver.err.folder": "无法创建文件夹 {dir}：",
  "deliver.err.no_sheets": "项目中没有可打印的图纸。请开启图纸集后重试。",
+ "deliver.err.empty_over_full": "未保存任何内容：模型为空，而文件已包含内容。文件未改动。",
  "deliver.toast.done": "文件已保存至 {dir}",
  "deliver.toast.failed": "部分文件未写入",
  "deliver.toast.show": "显示",

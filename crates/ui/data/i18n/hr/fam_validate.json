@@ -32,5 +32,16 @@
  "fam.val.literal_material": "Tijelo ima fiksni materijal",
  "fam.val.literal_material.hint": "Dajte tijelu parametar materijala da se završna obrada može promijeniti.",
  "fam.val.small_body_coarse": "Malo tijelo prikazano je na gruboj razini",
- "fam.val.small_body_coarse.hint": "Mala tijela prikazujte samo na finijim razinama detalja."
+ "fam.val.small_body_coarse.hint": "Mala tijela prikazujte samo na finijim razinama detalja.",
+ "fam.val.rule_broken": "Pravilo obitelji nije ispunjeno",
+ "fam.val.rule_broken.hint": "Promijenite navedeni parametar ili pravilo ako se potreba promijenila.",
+ "fam.val.rule_unmeasured": "Pravilo obitelji nije se moglo provjeriti",
+ "fam.val.rule_unmeasured.hint": "Prikažite navedeno tijelo ili ga pojednostavite.",
+ "fam.val.rule_pending": "Pravila se provjeravaju",
+ "ai.check.family_rule": "Obitelj {0}: {1}",
+ "fam.val.rule_placed": "Postavljeni primjerci koji krše pravila: {n}",
+ "fam.val.rule_progress": "Pravila obitelji: {done} od {total}, {s} s",
+ "fam.val.rule_placed_unchecked": "Postavljeni primjerci s neprovjerenim pravilima: {n}",
+ "fam.val.rule_sampled": "Zidovi i preklapanja provjeravaju se u uzorkovanim točkama; manja greška između njih može promaknuti",
+ "ai.issue.rules_unchecked": "{0} nisu provjereni prema pravilima obitelji; to radi run_checks"
 }

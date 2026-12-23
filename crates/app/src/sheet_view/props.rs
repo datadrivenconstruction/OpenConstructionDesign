@@ -189,6 +189,16 @@ pub(super) fn props_window(
                         text_row(ui, th, label, &format!("sheet.props.f.{k}"), v, hint, false);
                     }
                 });
+                if p.def.fields.contains_key(ddc_io::sheets::FAMILY_FIELD) {
+                    let key = ddc_io::sheets::EXPLODE_FIELD;
+                    let mut spread = p.def.fields.get(key).and_then(|v| v.parse().ok()).unwrap_or(1.0_f64);
+                    ui.horizontal(|ui| {
+                        ui.label(msg(ru, "fsheet.explode", &[]));
+                        if ui.add(egui::Slider::new(&mut spread, 0.0..=3.0).max_decimals(2)).changed() {
+                            p.def.fields.insert(key.into(), format!("{spread:.2}"));
+                        }
+                    });
+                }
                 widgets::section(ui, th, tr(ru, "shv.revisions"), |ui| {
                     revisions_block(ui, th, ru, p);
                 });

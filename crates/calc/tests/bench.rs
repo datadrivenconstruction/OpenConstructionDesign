@@ -941,6 +941,48 @@ fn spectrum_comes_from_the_profile_with_project_values_first() {
     }
 }
 
+#[test]
+fn a_given_material_value_marks_the_stored_run_outdated_and_keeps_its_figures() {
+    use ddc_model::{MatKey, MatSet, RunValues};
+    let mut t = b12_model();
+    let o = t.solve();
+    let row = |m: &Model| m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    let before = row(&t.m);
+    let hash = |m: &Model| run(m, &RunOptions { store: false, ..RunOptions::default() }).unwrap().input_hash;
+    let set = |m: &mut Model, key, si| {
+        m.set_material_values("Steel", &[MatSet { key, si: Some(si), source: String::new() }]).unwrap();
+    };
+    // the density the run used, confirmed, and a yield strength: same input, still current
+    let used = t.m.frame_materials().unwrap()["Steel"][2];
+    set(&mut t.m, MatKey::Density, used);
+    set(&mut t.m, MatKey::Yield, 235e6);
+    assert_eq!(hash(&t.m), o.input_hash);
+    assert_eq!(t.m.calc_run_values(&before).unwrap(), RunValues::Same);
+    set(&mut t.m, MatKey::E, 190e9);
+    assert_ne!(hash(&t.m), o.input_hash);
+    assert_eq!(t.m.calc_run_values(&row(&t.m)).unwrap(), RunValues::Other);
+    assert_eq!(row(&t.m), before);
+    // a run stored before the names were kept is judged by its input
+    let old = ddc_model::CalcRun { stats: json!({}), ..before };
+    assert_eq!(t.m.calc_run_values(&old).unwrap(), RunValues::Other);
+    t.m.undo().unwrap();
+    assert_eq!(t.m.calc_run_values(&old).unwrap(), RunValues::Same);
+}
+
+#[test]
+fn a_frame_material_without_density_is_named_in_the_result() {
+    let mut t = b12_model();
+    let o = t.solve();
+    assert!(!o.issues.iter().any(|i| i.code == "no_density"));
+    let mut spec = t.m.material("Steel").unwrap().spec;
+    spec.density = None;
+    t.m.set_material("Steel", &spec).unwrap();
+    let o = t.solve();
+    assert!(o.issues.iter().any(|i| i.code == "no_density" && !i.blocking && i.note.contains("own weight is not counted")));
+    let r = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    assert!(t.m.calc_run_lacks_weight(&r).unwrap());
+}
+
 /// Side of the bay, storey height, column side and second moment, slab thickness.
 const BAY: f64 = 6.0;
 const HC: f64 = 3.0;

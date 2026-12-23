@@ -97,6 +97,10 @@ pub struct Built {
     pub helix: bool,
     /// (body, message): what the build changed or draws simpler than the family asks.
     pub notes: Vec<(String, String)>,
+    /// Bodies shown whole although a void meets them: the cut failed or passed the work cap.
+    pub uncut: Vec<String>,
+    /// The first triangle of `mesh` of each placed copy, ascending.
+    pub starts: Vec<usize>,
 }
 
 thread_local! {
@@ -108,7 +112,8 @@ fn note(solid: &str, msg: String) {
     NOTES.with(|n| {
         let v = &mut n.borrow_mut().0;
         let x = (solid.to_string(), msg);
-        if !v.contains(&x) && v.len() < 64 {
+        // an uncut body is never dropped from the list: an export refuses on it
+        if !v.contains(&x) && (v.len() < 64 || x.1 == NOT_CUT) {
             v.push(x);
         }
     })
@@ -449,6 +454,28 @@ pub(super) fn simple(p: &[V2]) -> bool {
 }
 
 fn prof(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyError> {
+    let name = match p {
+        Profile::Rect(_) => "rect",
+        Profile::Circle(_) => "circle",
+        Profile::Ring(_) => "ring",
+        Profile::Frame(_) => "frame",
+        Profile::Curve(c, _) => {
+            return outline_of(p, r, n, what).map_err(|e| written(e, c.usage()));
+        }
+        _ => return outline_of(p, r, n, what),
+    };
+    outline_of(p, r, n, what).map_err(|e| written(e, super::signature(name).unwrap_or(name)))
+}
+
+/// A refused outline says how it is written, so a value in the wrong place is seen.
+fn written(e: FamilyError, how: &str) -> FamilyError {
+    match e {
+        FamilyError::Geometry { solid, msg } => FamilyError::Geometry { solid, msg: format!("{msg}; write {how}") },
+        e => e,
+    }
+}
+
+fn outline_of(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyError> {
     let l = |e: &Expr| num(e, r, LENGTH, what);
     match p {
         Profile::Rect(a) => {
@@ -1378,7 +1405,7 @@ fn shape(
                     z.swap(0, 1);
                 }
                 if z.windows(2).any(|w| w[1] - w[0] <= 1e-6) {
-                    return Err(gerr(name, "heights in z() must grow"));
+                    return Err(gerr(name, format!("heights in z() must grow from the first outline to the last, got {z:?} m")));
                 }
                 let height = z[z.len() - 1] - z[0];
                 // per section: outline, inner outline and how their segments follow the edges
@@ -1747,6 +1774,9 @@ fn inside(a: &[V3; 2], b: &[V3; 2]) -> bool {
 
 /// What a void names to cut the wall, floor, ceiling or face its family is placed on.
 pub const HOST: &str = "host";
+
+/// Note on a body shown whole because its voids were not cut out of its mesh.
+pub const NOT_CUT: &str = "its holes and cuts could not be cut into the shape";
 
 /// Work one build may spend cutting voids, in operand triangles (well under 0.1 s); a count,
 /// not a clock, so volumes do not depend on the machine. Past it the display stays uncut and
@@ -2209,6 +2239,11 @@ impl Family {
         };
         // bodies: (part index, mesh, coarse mesh when lod is not coarse, box, shown, counted, placement)
         let mut pieces: Vec<(u32, Mb, Option<Mb>, [V3; 2], bool, bool, Tf)> = vec![];
+        // through holes reach past the bodies of this build
+        let through = self.through_voids(r);
+        if !self.holes.is_empty() || !self.body_threads.is_empty() {
+            self.check_holes(r)?;
+        }
         // voids: (mesh, coarse mesh, box, exact volume)
         let mut cuts: Vec<(Mb, Option<Mb>, [V3; 2], f64)> = vec![];
         // the solid each of `cuts` is a copy of, its index in `voids`, a plain mesh for a helix
@@ -2221,6 +2256,7 @@ impl Family {
         let combos: Vec<&super::repeat::Group> = self.ext.groups.iter().filter(|g| g.op.is_some()).collect();
         let mut joins: Vec<Vec<Vec<(Mb, Tf)>>> = combos.iter().map(|g| g.parts.iter().map(|_| vec![]).collect()).collect();
         for s in &self.solids {
+            let s = through.iter().find(|t| t.name == s.name).unwrap_or(s);
             if r.hidden.contains(&s.name) {
                 continue;
             }
@@ -2453,6 +2489,8 @@ impl Family {
         let shown_cuts = matches!(cut, Cut::Show | Cut::Plain | Cut::Screen) && cutting && lod != Lod::Coarse;
         // plain rods cut in place of ridges, on work of their own
         let mut spare = memo::Work::default();
+        let mut uncut: Vec<String> = vec![];
+        let mut starts: Vec<usize> = vec![];
         for (fi, m, _, b, shown, _, tf) in pieces {
             if !shown {
                 continue;
@@ -2467,17 +2505,27 @@ impl Family {
                 let full: Vec<&Mb> = hits.iter().map(|h| h.1).collect();
                 let before = work.clone();
                 let got = subtract(&m, &tf, &full, &mut work).map(|x| x.0);
-                if got.is_none() && hits.iter().any(|(i, _)| cutters[*i].2.is_some()) {
+                let got = if got.is_none() && hits.iter().any(|(i, _)| cutters[*i].2.is_some()) {
                     work = before;
                     let plain: Vec<&Mb> = hits.iter().map(|(i, m)| cutters[*i].2.as_ref().unwrap_or(m)).collect();
                     let got = subtract(&m, &tf, &plain, &mut spare).map(|x| x.0);
                     if got.is_some() {
                         said.push(format!("{}: its inner ridges are too many to cut, so its holes are drawn plain; the volume is that of the ridges", parts[fi as usize].name));
                     }
+                    if got.is_none() {
+                        uncut.push(parts[fi as usize].name.clone());
+                    }
                     got
                 } else {
+                    if got.is_none() && !full.is_empty() {
+                        uncut.push(parts[fi as usize].name.clone());
+                    }
                     got
+                };
+                if got.is_none() && !hits.is_empty() {
+                    note(&parts[fi as usize].name, NOT_CUT.to_string());
                 }
+                got
             } else {
                 None
             };
@@ -2487,6 +2535,7 @@ impl Family {
             };
             let base = mesh.positions.len() as u32;
             mesh.positions.extend(pos);
+            starts.push(mesh.triangles.len());
             for t in tris {
                 mesh.triangles.push(t.map(|i| i + base));
                 mesh.face_of.push(fi);
@@ -2585,8 +2634,16 @@ impl Family {
             plan,
             helix,
             notes: all_notes(notes.take(), said),
+            uncut,
+            starts,
         };
         self.ext.finish_build(r, lod, &mut b, faults, cut)?;
+        // nested families are built in there and leave their notes with this build
+        for x in notes.take() {
+            if !b.notes.contains(&x) {
+                b.notes.push(x);
+            }
+        }
         self.finish_motion(r, true, &mut b)?;
         Ok(b)
     }
@@ -2612,6 +2669,36 @@ impl Family {
             }
         }
         Ok(out)
+    }
+
+    /// The places the copies of one solid stand in, with the values of each copy number.
+    pub(super) fn placements_of<'r>(&self, s: &super::Solid, r: &'r Resolved, lod: Lod) -> Result<Vec<(Cow<'r, Resolved>, Vec<Tf>)>, FamilyError> {
+        Ok(self.copies_of(s, r, lod, false)?.into_iter().map(|c| (c.env, c.tfs)).collect())
+    }
+
+    /// Diagonal of the box of the bodies, voids aside; what does not build is left out.
+    pub(super) fn body_span(&self, r: &Resolved) -> Option<f64> {
+        let mut all: Option<[V3; 2]> = None;
+        for s in self.solids.iter().filter(|s| !s.void && !r.hidden.contains(&s.name)) {
+            let Ok(made) = self.copies_of(s, r, Lod::Coarse, true) else { continue };
+            for c in made {
+                for tf in &c.tfs {
+                    let (m, _) = placed(&c.body.0, &[], tf);
+                    if m.pos.is_empty() {
+                        continue;
+                    }
+                    let b = bounds(&m);
+                    all = Some(match all {
+                        None => b,
+                        Some(o) => [
+                            v3(o[0].x.min(b[0].x), o[0].y.min(b[0].y), o[0].z.min(b[0].z)),
+                            v3(o[1].x.max(b[1].x), o[1].y.max(b[1].y), o[1].z.max(b[1].z)),
+                        ],
+                    });
+                }
+            }
+        }
+        all.map(|b| (b[1] - b[0]).len())
     }
 
     /// The bodies of one solid: a body for each copy number (one for all while no formula of the

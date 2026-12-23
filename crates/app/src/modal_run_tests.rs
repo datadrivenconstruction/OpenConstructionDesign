@@ -165,6 +165,28 @@ fn modal_run_carried_to_another_copy_is_stored_once_and_reused_there() {
 }
 
 #[test]
+fn modal_run_after_a_material_value_was_taken_back_shows_the_current_values_again() {
+    let mut m = sample();
+    footings(&mut m);
+    let a = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    let name = m.frame_materials().expect("materials").into_keys().next().expect("a material");
+    let e = m.frame_material(&name).expect("values").expect("known")[0];
+    let set = ddc_model::MatSet { key: ddc_model::MatKey::E, si: Some(e * 0.8), source: String::new() };
+    let outdated = |m: &Model| m.review_items().expect("items").iter().find(|i| i.kind == "structural").expect("run").values != ddc_model::RunValues::Same;
+    assert!(!outdated(&m));
+    m.set_material_values(&name, &[set]).expect("set");
+    assert!(outdated(&m), "marked, not calculated again by itself");
+    assert_eq!(m.calc_runs().expect("runs").len(), 1);
+    ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(!outdated(&m));
+    m.undo().expect("undo");
+    assert!(outdated(&m));
+    let c = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert_eq!(c.hash, a.hash);
+    assert!(!outdated(&m), "the newest run is the one of the values the model has now");
+}
+
+#[test]
 fn a_stored_run_without_its_mass_parts_never_answers() {
     let mut m = sample();
     footings(&mut m);

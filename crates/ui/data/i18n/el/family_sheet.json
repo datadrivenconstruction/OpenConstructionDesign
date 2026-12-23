@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Άνοιγμα της αναλυτικής όψης",
+ "fsheet.noface": "{at}: δεν υπάρχει όψη ή οπή με αυτό το όνομα",
+ "fsheet.front": "Πρόοψη",
+ "fsheet.side": "Πλάγια όψη",
+ "fsheet.top": "Κάτοψη",
+ "fsheet.iso": "Ισομετρική όψη",
+ "fsheet.exploded": "Αναλυτική όψη",
+ "fsheet.parts": "Κατάλογος εξαρτημάτων",
+ "fsheet.part": "Εξάρτημα",
+ "fsheet.size": "Μέγεθος",
+ "fsheet.holes": "Οπές",
+ "fsheet.depth": "Βάθος",
+ "fsheet.through": "διαμπερής",
+ "fsheet.tolerances": "Ανοχές",
+ "fsheet.general": "Γενική ανοχή {t}",
+ "fsheet.worst": "Δυσμενέστερη περίπτωση",
+ "fsheet.statistical": "Στατιστικά",
+ "fsheet.free": "Το {part} είναι ελεύθερο: {axes}",
+ "fsheet.repeats": "Η σύζευξη {mate} επαναλαμβάνει {earlier}"
+}

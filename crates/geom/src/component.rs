@@ -65,6 +65,10 @@ pub mod joint;
 mod joint_tests;
 #[cfg(test)]
 mod gen_tests;
+pub mod holes;
+pub mod rules;
+#[cfg(test)]
+mod rules_tests;
 pub mod kernel;
 pub mod look;
 pub mod meshbody;
@@ -85,6 +89,11 @@ pub mod repair;
 #[cfg(test)]
 mod repair_tests;
 pub mod rig;
+pub mod mate;
+pub mod placed;
+pub mod tol;
+#[cfg(test)]
+mod mate_tests;
 pub mod letters;
 mod smooth;
 pub mod sweep;
@@ -119,7 +128,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 pub(crate) use build::edged_prism;
-pub use build::{booleans_made, plant_of, plant_part, Axis3, Built, Exact, Fault, Frame, Lod, Motion, Outline, Part, HOST};
+pub use build::{booleans_made, plant_of, plant_part, Axis3, Built, Exact, Fault, Frame, Lod, Motion, Outline, Part, HOST, NOT_CUT};
 use repeat::Repeat;
 use expr::{Dim, Expr, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
 
@@ -379,7 +388,7 @@ pub(crate) const SOLID_HEADS: &[&str] =
 pub(crate) const HEADS: &[&str] = &[
     "family", "category", "host", "ifc", "table", "param", "ref", "type", "symbol", "limit", "ddcf",
     "version", "uid", "kind", "status", "connector", "extrude", "revolve", "sweep", "blend", "loft", "mesh",
-    "feature", "plant", "source", "label", "license", "author", "provenance", "recipe", "work", "resource",
+    "feature", "plant", "source", "label", "license", "author", "provenance", "recipe", "work", "resource", "hole", "thread", "pattern", "rule",
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -521,6 +530,8 @@ pub struct SweepMore {
     pub up: Option<[Expr; 3]>,
     /// The path is a loop: no caps, the last point joins the first.
     pub closed: bool,
+    /// `round(r, whole)`: a bend takes a whole end leg of an open path, not half of it.
+    pub whole: bool,
 }
 
 impl SweepMore {
@@ -685,6 +696,12 @@ pub struct Family {
     pub meta: ddcf::Meta,
     /// ddcf 3: how to build one unit of the family (works and resources, no prices).
     pub recipes: Vec<recipe::Recipe>,
+    /// `hole` statements; each also has its void body in `solids`.
+    pub holes: Vec<holes::HoleDef>,
+    /// Nominal threads on bodies (rods, studs).
+    pub body_threads: Vec<(String, holes::Thread)>,
+    /// What must hold after every change.
+    pub rules: Vec<rules::Rule>,
     /// Evaluation order: indices into `params` (k) and `refs` (params.len() + k).
     order: Vec<usize>,
 }
@@ -737,6 +754,8 @@ pub struct Resolved {
     pub hidden: Vec<String>,
     /// Farthest a facet may stay off a round body, m; None: the level's own count of facets.
     pub sag: Option<f64>,
+    /// Where the mates put nested parts: position and turn in plan.
+    pub mated: HashMap<String, ([f64; 3], f64)>,
 }
 
 impl Resolved {
@@ -1074,10 +1093,28 @@ fn ex(s: &str) -> Result<Expr, String> {
     expr::parse(s).map_err(|e| format!("'{s}' {e}"))
 }
 
+/// How an outline or clause is written: its values in order, lengths unless said.
+pub fn signature(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "rect" => "rect(x0, y0, x1, y1): two corners",
+        "circle" => "circle(cx, cy, r): centre and radius",
+        "ring" => "ring(cx, cy, R, r): centre, outer radius, inner radius",
+        "frame" => "frame(x0, y0, x1, y1, wall): two corners and the wall",
+        "letters" => "letters(\"text\", cx, cy, height[, width])",
+        "line" => "line(x0, y0, x1, y1)",
+        "arc" => "arc(cx, cy, r, from, to): from and to are angles",
+        "at" => "at(x, y, z)",
+        "dir" => "dir(x, y, z) or dir(x), dir(y), dir(z)",
+        "z" => "z(bottom, top)",
+        other => return smooth::Curve::parse(other).map(smooth::Curve::usage),
+    })
+}
+
 fn exprs<const N: usize>(what: &str, a: &str) -> Result<[Expr; N], String> {
     let v = split_top(a);
     if v.len() != N {
-        return Err(format!("{what}() takes {N} values, got {}", v.len()));
+        let how = signature(what).map(|s| format!("; write {s}")).unwrap_or_default();
+        return Err(format!("{what}() takes {N} values, got {}{how}", v.len()));
     }
     let v: Vec<Expr> = v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
     v.try_into().map_err(|_| "arity".to_string())
@@ -1240,6 +1277,9 @@ impl Family {
             draft: false,
             meta: ddcf::Meta::default(),
             recipes: vec![],
+            holes: vec![],
+            body_threads: vec![],
+            rules: vec![],
             order: vec![],
         };
         for (ln, src) in nested {
@@ -1261,6 +1301,11 @@ impl Family {
         let mut label_at: Vec<usize> = vec![];
         let mut ifc = None;
         let mut raw_qty: Vec<(usize, usize)> = vec![];
+        let mut raw_threads: Vec<(usize, String, holes::Thread)> = vec![];
+        let mut hole_at: Vec<usize> = vec![];
+        let mut raw_rules: Vec<(usize, rules::Rule)> = vec![];
+        // the clauses of each body as written, by its place in `solids`
+        let mut written: Vec<String> = vec![];
         // lines with an unclosed parenthesis continue onto the following ones
         let mut stmts: Vec<(usize, String)> = vec![];
         let mut open = 0i32;
@@ -1387,8 +1432,20 @@ impl Family {
                 }
                 h if SOLID_HEADS.contains(&h) => {
                     f.solids.push(solid(head, rest).map_err(pe)?);
+                    written.push(rest.to_string());
                 }
                 "symbol" => f.symbols.push(symbol(rest).map_err(pe)?),
+                "hole" => {
+                    let h = holes::parse(rest).map_err(pe)?;
+                    hole_at.push(ln);
+                    f.holes.push(h);
+                }
+                "thread" => {
+                    let (target, t) = holes::parse_thread(rest).map_err(pe)?;
+                    raw_threads.push((ln, target, t));
+                }
+                "pattern" => f.ext.groups.push(holes::pattern(rest).map_err(pe)?),
+                "rule" => raw_rules.push((ln, rules::parse(rest).map_err(pe)?)),
                 "limit" => {
                     let w: Vec<&str> = rest.split_whitespace().collect();
                     if w.len() != 3 {
@@ -1464,6 +1521,48 @@ impl Family {
         }
         let (c, p) = f.category.ifc();
         f.ifc = ifc.unwrap_or((c.into(), p.into()));
+        for (ln, target, t) in raw_threads {
+            let pe = |msg: String| FamilyError::Parse { line: ln, msg };
+            let twice = || pe(format!("'{target}' has two threads"));
+            if let Some(h) = f.holes.iter_mut().find(|h| h.name == target) {
+                if h.thread.replace(t).is_some() {
+                    return Err(twice());
+                }
+            } else if f.solids.iter().any(|s| s.name == target) {
+                if f.body_threads.iter().any(|x| x.0 == target) {
+                    return Err(twice());
+                }
+                let mut t = t;
+                if t.real {
+                    let Some(i) = f.solids.iter().position(|s| s.name == target) else { continue };
+                    let made = holes::rod(written.get(i).map_or("", String::as_str), &t).map_err(&pe)?;
+                    for (k, (head, rest)) in made.bodies.iter().enumerate() {
+                        let s = solid(head, rest).map_err(&pe)?;
+                        if k == 0 {
+                            f.solids[i] = s;
+                        } else {
+                            f.solids.push(s);
+                        }
+                    }
+                    if let Some(g) = &made.group {
+                        f.ext.groups.push(repeat::group(g).map_err(&pe)?);
+                    }
+                    t.rod_r = Some(made.radius);
+                }
+                f.body_threads.push((target, t));
+            } else {
+                return Err(pe(format!("thread of unknown hole or body '{target}'")));
+            }
+        }
+        // holes come after the bodies they cut
+        for (h, ln) in f.holes.iter().zip(&hole_at) {
+            let pe = |msg: String| FamilyError::Parse { line: *ln, msg };
+            if f.solids.iter().any(|s| s.name == h.name) {
+                return Err(pe(format!("'{}' is used twice", h.name)));
+            }
+            let s = h.void_solid().map_err(pe)?;
+            f.solids.push(s);
+        }
         let mut type_names = std::collections::HashSet::new();
         for (ln, name, body) in raw_types {
             let values = f
@@ -1517,6 +1616,10 @@ impl Family {
             }
         }
         f.bind_tables()?;
+        for (ln, rule) in raw_rules {
+            rule.check_names(&f).map_err(|msg| FamilyError::Parse { line: ln, msg })?;
+            f.rules.push(rule);
+        }
         f.order = f.dependency_order()?;
         f.check_names()?;
         f.ext.validate(&f)?;
@@ -1858,7 +1961,7 @@ impl Family {
                 if !self.param(m).is_some_and(|p| p.kind.is_text()) {
                     return Err(FamilyError::Param {
                         name: s.name.clone(),
-                        msg: format!("material '{m}' is not a material parameter"),
+                        msg: format!("material '{m}' is not a material parameter: declare `param {m} material type \"<material>\"`, or name the material itself in quotes, mat(\"{m}\")"),
                     });
                 }
             }
@@ -2209,7 +2312,12 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                             return Err("give round(r) or chamfer(c) once: an edge is rounded or cut, not both".into());
                         }
                         chamfer = w == "chamfer";
-                        round = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        let mut args = split_top(a);
+                        if head == "sweep" && args.len() == 2 && args[1].trim() == "whole" {
+                            sw.whole = true;
+                            args.pop();
+                        }
+                        round = args.iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
                         if !(1..=2).contains(&round.len()) {
                             return Err(format!("use {w}(r) or {w}(first, last)"));
                         }
@@ -2444,7 +2552,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
             let bend = match round.as_slice() {
                 [] => None,
                 [r] => Some(r.clone()),
-                _ => return Err("a sweep takes one bend radius: round(r)".into()),
+                _ => return Err("a sweep takes one bend radius: round(r), or round(r, whole) to bend over a whole end leg".into()),
             };
             if bend.is_some() && (sw.curve != PathCurve::Line || !sw.bulge.is_empty() || !sw.coil.is_empty()) {
                 return Err("round(r) bends the corners of a straight path; a curve, bulge or coil has none".into());
