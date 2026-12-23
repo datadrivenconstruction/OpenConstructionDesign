@@ -541,7 +541,7 @@ pub fn tool_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std::
             }
         }
     } else if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
-        match apply_and_save(&mut ed, &run, out) {
+        match apply_and_save(&mut ed, &run, run.compiled(), out) {
             Ok(()) => r.saved = true,
             Err(e) => {
                 r.text = e;
@@ -624,8 +624,12 @@ fn store_placed(ed: &mut Editor, placed: &[Arc<crate::ai::place_underlay::Placed
 
 /// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
 /// the project saved to `out`.
-fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun, out: &Path) -> Result<(), String> {
-    let compiled = run.compiled();
+fn apply_and_save(
+    ed: &mut Editor,
+    run: &crate::ai::session::pure_exec::PureRun,
+    compiled: crate::ai::plan::CompiledPlan,
+    out: &Path,
+) -> Result<(), String> {
     let titles = run.titles().join("; ");
     crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
     store_placed(ed, &run.placed())?;
@@ -675,13 +679,32 @@ impl LiveProject {
         o
     }
 
-    /// Applies the queue to the project and saves it to `out`. False: nothing was queued.
-    pub fn finish(mut self, out: &Path) -> Result<bool, String> {
-        let Some(run) = self.run.as_ref() else { return Ok(false) };
-        if run.items() == 0 {
-            return Ok(false);
+    /// The queue applied to a copy of the project, saved to `out` through a temporary file.
+    /// The session goes on: it can be called again.
+    pub fn save_copy(&self, out: &Path) -> Result<(), String> {
+        static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let run = self.run.as_ref().ok_or("the project session is closed")?;
+        if self.ed.model.plan_stale(run.compiled().base_head) {
+            return Err("apply: the project changed under the queued work".to_string());
         }
-        apply_and_save(&mut self.ed, run, out).map(|_| true)
+        let n = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let copy = ddc_model::temp_dir().join(format!("ddc_serve_{}_{n}.ddc", ddc_model::process_id()));
+        let _ = std::fs::remove_file(&copy);
+        let done = self
+            .ed
+            .model
+            .snapshot_to(&copy)
+            .map_err(|e| format!("snapshot: {e}"))
+            .and_then(|()| {
+                let mut ed = open(None)?;
+                ed.open_project(&copy).map_err(|e| format!("{}: {e}", copy.display()))?;
+                // the copy counts its changes afresh: the plan is of its content, by another count
+                let mut compiled = run.compiled();
+                compiled.base_head = ed.model.change_head();
+                apply_and_save(&mut ed, run, compiled, out)
+            });
+        let _ = std::fs::remove_file(&copy);
+        done
     }
 }
 
@@ -741,7 +764,7 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
                 rep.error = Some(format!("call {} failed: nothing was applied or saved", n + 1));
             }
         }
-        (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, out) {
+        (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, run.compiled(), out) {
             Ok(()) => rep.saved = true,
             Err(e) => rep.error = Some(e),
         },
