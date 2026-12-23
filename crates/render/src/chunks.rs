@@ -2266,7 +2266,12 @@ impl Chunks {
                         Some(l) => {
                             // nearest first: what the budget cannot hold at this level is drawn at a coarser one
                             let n = rows.len() as u64;
-                            let fit = perf::fit_level(&mut spend, l, p.box_level, |k| p.levels[k].triangles.len() as u64 * n, |k| p.gpu[k].is_some());
+                            // the box itself is below every level `fit_level` looks at
+                            let fit = if l == p.box_level {
+                                spend.take(1, 12 * n).then_some(l)
+                            } else {
+                                perf::fit_level(&mut spend, l, p.box_level, |k| p.levels[k].triangles.len() as u64 * n, |k| p.gpu[k].is_some())
+                            };
                             if fit != Some(l) {
                                 for k in l + 1..p.box_level {
                                     if p.gpu[k].is_none() && asked.insert((*proto, k)) {
@@ -2849,6 +2854,10 @@ mod tests_bounds;
 #[cfg(all(test, feature = "gpu"))]
 #[path = "tests_pump.rs"]
 mod tests_pump;
+
+#[cfg(all(test, feature = "gpu"))]
+#[path = "tests_inst_box.rs"]
+mod tests_inst_box;
 
 #[cfg(test)]
 mod tests {
