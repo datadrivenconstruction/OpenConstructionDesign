@@ -40,6 +40,7 @@ impl Rig {
     }
 
     fn frame(&mut self, events: Vec<Event>) {
+        let what = events.first().map(|e| format!("{e:?}"));
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
             events,
@@ -47,7 +48,6 @@ impl Rig {
             focused: self.focused,
             ..Default::default()
         };
-        let what = events.first().map(|e| format!("{e:?}"));
         let (view, scene, ed) = (&mut self.view, &self.scene, &mut self.ed);
         let mut clicks = 0;
         let _ = self.ctx.run(input, |c| {
