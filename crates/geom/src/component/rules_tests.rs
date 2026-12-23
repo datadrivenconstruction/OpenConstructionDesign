@@ -265,3 +265,22 @@ fn a_large_body_is_checked_or_says_it_was_not() {
     assert!(found.iter().all(|x| x.unmeasured), "{found:?}");
     assert!(start.elapsed() - built < rules::LIMIT * 3, "{:?}", start.elapsed());
 }
+
+#[test]
+fn a_nested_family_keeps_its_rules_under_the_values_it_is_given() {
+    let text = "family Frame
+param Size length = 10mm
+nest Peg Pin at(0, 0, 0) set(D = Size)
+begin
+family Pin
+param D length = 10mm
+extrude Body circle(0, 0, D / 2) z(0, 20mm)
+rule D >= 8mm
+end
+";
+    let f = family(text);
+    let ok = rules::check(&f, &f.resolve(&[], &[]).unwrap());
+    assert!(ok.is_empty(), "{ok:?}");
+    let small = rules::check(&f, &f.resolve(&[], &f.assignments("Size=4mm").unwrap()).unwrap());
+    assert!(small.len() == 1 && small[0].message().contains("nest Peg") && small[0].change == ["Size"], "{small:?}");
+}

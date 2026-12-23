@@ -807,6 +807,11 @@ impl Ext {
         Ok(out)
     }
 
+    /// The family and values of every copy of a nest, wherever the copy stands.
+    pub(super) fn nest_values(&self, n: &Nest, r: &Resolved) -> Result<Vec<NestPlace>, FamilyError> {
+        Ok(self.nest_copies(n, r)?.into_iter().map(|c| c.0).collect())
+    }
+
     /// The nest for each copy number, with the placements of that copy.
     fn nest_copies(&self, n: &Nest, r: &Resolved) -> Result<Vec<(NestPlace, Vec<Tf>)>, FamilyError> {
         let chain = self.chain(&n.name, &n.pattern);
