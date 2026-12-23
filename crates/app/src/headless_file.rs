@@ -60,6 +60,9 @@ ddc-app --file <path> [options]     run on a real file without a window
                         curtain, slab, pipe, duct, tray, conduit, mep, col, beam, roof, comp,
                         other. The networks share one 3D category (mep), and col, beam, roof,
                         comp share other, so hiding one hides its group
+  --timing              also --screenshot without --file and --ui-shot: time per step on stderr
+                        (open, gpu.open, meshes, frame.ui, frame.upload, frame.gpu_wait, png, ...);
+                        --timing-json FILE writes the same as JSON
   --supersample <1-4>   paint that many times larger each way and average down
   --sun LAT,DAY,HOUR    3D sun of that latitude, day of the year and solar hour (12 is
                         noon) instead of the studio light; below the horizon only sky light
@@ -318,6 +321,7 @@ impl Phases {
         let (t, peak) = (ms(self.at), peak_memory());
         let mib = peak.map_or("?".into(), |b| format!("{:.1}", b as f64 / 1048576.0));
         eprintln!("phase {phase}: {t} ms, peak {mib} MiB");
+        crate::shot_timing::add(phase, t);
         self.list.push(json!({ "phase": phase, "ms": t, "peak_memory_bytes": peak }));
         rep.insert("phases".into(), Value::Array(self.list.clone()));
         self.at = Instant::now();

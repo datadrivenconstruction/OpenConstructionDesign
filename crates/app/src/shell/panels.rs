@@ -1647,6 +1647,7 @@ impl EditorApp {
             }
         }
         if full || relink || self.scene_prev != prev {
+            let _span = crate::shot_timing::span("meshes");
             // base scene before 3D view decorations (box fills, styles): shape previews
             // are layered on it, not on the `view3d` result
             let (mut meshes, inst) = if full || relink {

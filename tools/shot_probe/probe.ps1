@@ -23,6 +23,54 @@ if ($LASTEXITCODE) { throw "ddc new: $LASTEXITCODE" }
 & $ddc run "$Out\base.ddc" "$Out\m.lua" --out "$Out\kit.ddc" --force
 if ($LASTEXITCODE) { throw "ddc run: $LASTEXITCODE" }
 
+# `-f probe=true -f name=timing`: no crash hunt, only where the time of a large model goes
+if ($env:PROBE_NAME -like 'timing*') {
+    @'
+local n = 0
+for ring = 0, 204 do
+  for k = 0, 199 do
+    local a = 2 * math.pi * k / 200
+    local r = 30 - ring * 0.1
+    local x, y, z = r * math.cos(a), r * math.sin(a), ring * 0.25
+    n = n + 1
+    part("s" .. n, extrude(profile.rect(0.6, 0.3), vec3(x, y, z), vec3(x, y, z + 0.22)), "stone")
+  end
+end
+'@ | Set-Content -Encoding ascii "$Out\big.lua"
+    $t = [Diagnostics.Stopwatch]::StartNew()
+    & $ddc run "$Out\base.ddc" "$Out\big.lua" --out "$Out\big.ddc" --force --allow-many --quiet
+    if ($LASTEXITCODE) { throw "ddc run big: $LASTEXITCODE" }
+    Say ("41000 bodies written in {0:n0} s" -f $t.Elapsed.TotalSeconds)
+    $cam = '60,-90,50:0,0,20'
+    '[{"camera":"60,-90,50:0,0,20"},{"camera":"-90,-20,35:0,0,20"},{"camera":"10,80,70:0,0,20"}]' | Set-Content -Encoding ascii "$Out\list.json"
+    @"
+size 1600x1200
+open big.ddc
+run view.3d
+wait 3
+shot logs\ui1.png canvas
+eye -90,-20,35
+shot logs\ui2.png canvas
+eye 10,80,70
+shot logs\ui3.png canvas
+"@ | Set-Content -Encoding ascii "$Out\ui.txt"
+    $still = @('--file', "$Out\big.ddc", '--screenshot', "$Out\logs\still.png", '--view', '3d', '--size', '1600x1200', '--style', 'realistic', '--camera', $cam, '--sky', 'noon')
+    $cases = [ordered]@{
+        'one'      = $still
+        'one-ss2'  = $still + @('--supersample', '2')
+        'list3'    = $still + @('--shots', "$Out\list.json")
+        'ui3'      = @('--ui-shot', "$Out\ui.txt")
+    }
+    foreach ($c in $cases.Keys) {
+        $t.Restart()
+        & $app @($cases[$c]) --no-recovery --timing --timing-json "$Out\timing-$c.json" *> "$Out\logs\$c.log"
+        Say ("=== {0}: exit {1}, {2:n1} s" -f $c, $LASTEXITCODE, $t.Elapsed.TotalSeconds)
+        Select-String "$Out\logs\$c.log" -Pattern '^(timing|shot |phase|error)' | ForEach-Object { Say $_.Line }
+    }
+    Remove-Item -Force "$Out\base.ddc", "$Out\big.ddc"
+    return
+}
+
 $wer = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\ddc-app.exe'
 New-Item -Force $wer | Out-Null
 New-ItemProperty $wer DumpFolder -Value "$Out\dumps" -PropertyType ExpandString -Force | Out-Null

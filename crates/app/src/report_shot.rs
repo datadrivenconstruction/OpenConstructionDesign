@@ -592,7 +592,9 @@ fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: 
     let mut steady = Vec::with_capacity(STEADY_FRAMES);
     for i in 0..STEADY_FRAMES {
         // symbols and refinements built in the background land in the saved frame
+        let span = crate::shot_timing::span("settle.sleep");
         std::thread::sleep(std::time::Duration::from_millis(100));
+        drop(span);
         let t = Instant::now();
         (px, seen) = paint(rs, app, &ctx, dim, (8 + i, 1), &mut *step);
         steady.push(t.elapsed().as_secs_f64() * 1000.0);
@@ -667,6 +669,7 @@ fn paint_one(
     let big = (size.0 * ss, size.1 * ss);
     let grab = |t: Result<Timed, String>| {
         t.map(|mut t| {
+            let _span = crate::shot_timing::span("downscale");
             t.rgba = downscale(&t.rgba, big, ss);
             t
         })
@@ -767,7 +770,9 @@ pub fn turn_path(out: &Path, f: u32, n: u32) -> PathBuf {
 pub fn render(l: Loaded, fa: &FileArgs, rs: &RenderState, backend: String) -> Result<Value, String> {
     let out = fa.screenshot.clone().ok_or("no --screenshot path")?;
     let level = plan_level(&l.ed, fa.level.as_deref())?;
+    let span = crate::shot_timing::span("app.init");
     let mut app = EditorApp::new(l.ed, Some(rs), backend);
+    drop(span);
     // the window's language rule: `--lang`, the saved choice, the system language
     let argv: Vec<String> = std::env::args().collect();
     app.apply_start_lang(&argv, &crate::prefs::Prefs::load(), crate::shell::settings_win::system_lang());

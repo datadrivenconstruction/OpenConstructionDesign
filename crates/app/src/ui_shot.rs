@@ -466,6 +466,7 @@ pub fn run(
     }
     // boxed: a debug build keeps a slot of this big value for every move
     let fresh = || -> Result<Box<EditorApp>, String> {
+        let span = crate::shot_timing::span("open");
         let ed = match &open {
             Some(p) => {
                 let mut ed = crate::editor::Editor::start_project().map_err(|e| e.to_string())?;
@@ -474,6 +475,8 @@ pub fn run(
             }
             None => crate::editor::Editor::new_in_memory().map_err(|e| e.to_string())?,
         };
+        drop(span);
+        let _span = crate::shot_timing::span("app.init");
         let mut app = Box::new(EditorApp::new(ed, Some(rs), backend.clone()));
         app.ed.status = None;
         app.prefs.theme = theme.clone();
