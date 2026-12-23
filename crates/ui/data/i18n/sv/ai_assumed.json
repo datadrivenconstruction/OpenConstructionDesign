@@ -4,5 +4,5 @@
  "ai.assumed.live": "nyttig last {v} kN/m²",
  "ai.assumed.roof": "tak {v} kN/m²",
  "ai.assumed.prelim": "Utan vind-, jordskalvs- och kranlast. Preliminärt, en ingenjör måste kontrollera det.",
- "ai.assumed.gaps": "Kända brister i 2.1.0 ger ibland för små tvärsnitt och för svag armering: balkar över flera stöd och pelarna och fundamenten under, egenvikt av valt tvärsnitt, tvärkraft och genomstansning i fundament, träelement, stålbalkar utan platta, runda pelare, bottenplattor, byglar och överkantsarmering. Rättat i 2.1.1. Låt en ingenjör kontrollera resultatet."
+ "ai.assumed.gaps": "Kända brister i 2.1.0 ger ibland för små tvärsnitt och för svag armering: balkar över flera stöd och pelarna och fundamenten under, egenvikt av valt tvärsnitt, tvärkraft och genomstansning i fundament, träelement, stålbalkar utan platta, runda pelare, bottenplattor, byglar och överkantsarmering. Rättningen kommer med version 2.1.1. Låt en ingenjör kontrollera resultatet."
 }

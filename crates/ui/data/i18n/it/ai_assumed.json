@@ -4,5 +4,5 @@
  "ai.assumed.live": "carico variabile {v} kN/m²",
  "ai.assumed.roof": "copertura {v} kN/m²",
  "ai.assumed.prelim": "Senza carichi da vento, sisma o gru. Preliminare, un ingegnere deve verificarlo.",
- "ai.assumed.gaps": "Lacune note della 2.1.0 danno alcune sezioni troppo piccole e armature deboli: travi su più appoggi e i pilastri e plinti sotto di esse, peso proprio della sezione scelta, taglio e punzonamento dei plinti, elementi in legno, travi in acciaio senza solaio, pilastri circolari, platee, staffe e armatura superiore. Corrette nella 2.1.1. Far verificare il risultato da un ingegnere."
+ "ai.assumed.gaps": "Lacune note della 2.1.0 danno alcune sezioni troppo piccole e armature deboli: travi su più appoggi e i pilastri e plinti sotto di esse, peso proprio della sezione scelta, taglio e punzonamento dei plinti, elementi in legno, travi in acciaio senza solaio, pilastri circolari, platee, staffe e armatura superiore. La correzione arriva con la versione 2.1.1. Far verificare il risultato da un ingegnere."
 }

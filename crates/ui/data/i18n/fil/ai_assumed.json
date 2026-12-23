@@ -4,5 +4,5 @@
  "ai.assumed.live": "live load {v} kN/m²",
  "ai.assumed.roof": "bubong {v} kN/m²",
  "ai.assumed.prelim": "Walang karga ng hangin, lindol, o crane. Paunang, kailangang suriin ng inhinyero.",
- "ai.assumed.gaps": "May kilalang kulang ang 2.1.0 kaya may sukat na masyadong maliit at bakal na mahina: mga biga sa maraming suporta at ang haligi at footing sa ilalim, sariling bigat ng piniling seksyon, shear at punching ng footing, kahoy, bakal na bigang walang slab, bilog na haligi, raft, stirrup at pang-itaas na bakal. Naayos sa 2.1.1. Ipasuri sa inhinyero ang resulta."
+ "ai.assumed.gaps": "May kilalang kulang ang 2.1.0 kaya may sukat na masyadong maliit at bakal na mahina: mga biga sa maraming suporta at ang haligi at footing sa ilalim, sariling bigat ng piniling seksyon, shear at punching ng footing, kahoy, bakal na bigang walang slab, bilog na haligi, raft, stirrup at pang-itaas na bakal. Ang ayos ay kasama ng bersyong 2.1.1. Ipasuri sa inhinyero ang resulta."
 }

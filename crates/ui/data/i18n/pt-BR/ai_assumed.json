@@ -4,5 +4,5 @@
  "ai.assumed.live": "sobrecarga {v} kN/m²",
  "ai.assumed.roof": "cobertura {v} kN/m²",
  "ai.assumed.prelim": "Sem cargas de vento, sismo ou ponte rolante. Preliminar, um engenheiro deve verificar.",
- "ai.assumed.gaps": "Falhas conhecidas da 2.1.0 dão algumas seções demasiado pequenas e armaduras fracas: vigas sobre vários apoios e os pilares e sapatas por baixo, peso próprio da seção escolhida, cortante e punção das sapatas, elementos de madeira, vigas de aço sem laje, pilares circulares, radiers, estribos e armadura superior. Corrigidas na 2.1.1. Peça a um engenheiro que verifique o resultado."
+ "ai.assumed.gaps": "Falhas conhecidas da 2.1.0 dão algumas seções demasiado pequenas e armaduras fracas: vigas sobre vários apoios e os pilares e sapatas por baixo, peso próprio da seção escolhida, cortante e punção das sapatas, elementos de madeira, vigas de aço sem laje, pilares circulares, radiers, estribos e armadura superior. A correção chega com a versão 2.1.1. Peça a um engenheiro que verifique o resultado."
 }

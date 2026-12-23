@@ -1047,9 +1047,8 @@ pub(super) fn assumed_loads(auto: &Auto) -> Vec<(&'static str, f64)> {
     v
 }
 
-/// English text of the note for the journal: assumed loads, then that it is preliminary.
 /// Said with every sizing result of this version (the card's `ai.assumed.gaps`).
-pub(super) const GAPS: &str = "Known gaps in 2.1.0 make some sizes too small and some reinforcement too weak: beams over several supports and the columns and footings under them, own weight of the chosen section, shear and punching of footings, timber members, steel beams without a slab, round columns, rafts, stirrups and top bars. They are repaired in 2.1.1. Have the result checked by an engineer.";
+pub(super) const GAPS: &str = "Known gaps in 2.1.0 make some sizes too small and some reinforcement too weak: beams over several supports and the columns and footings under them, own weight of the chosen section, shear and punching of footings, timber members, steel beams without a slab, round columns, rafts, stirrups and top bars. The repair comes with version 2.1.1. Have the result checked by an engineer.";
 
 pub(super) fn sizing(auto: &Auto) -> bool {
     matches!(auto, Auto::Size { .. } | Auto::Found { .. } | Auto::Rebar { .. })
@@ -1063,6 +1062,7 @@ fn warned(reply: String, auto: &Auto) -> String {
     }
 }
 
+/// English text of the note for the journal: assumed loads, then that it is preliminary.
 fn assumed_text(auto: &Auto) -> String {
     let parts: Vec<String> = assumed_loads(auto)
         .iter()

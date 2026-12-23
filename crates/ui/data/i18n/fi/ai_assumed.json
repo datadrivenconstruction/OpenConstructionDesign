@@ -4,5 +4,5 @@
  "ai.assumed.live": "hyötykuorma {v} kN/m²",
  "ai.assumed.roof": "katto {v} kN/m²",
  "ai.assumed.prelim": "Ilman tuuli-, maanjäristys- ja nosturikuormia. Alustava, insinöörin on tarkistettava.",
- "ai.assumed.gaps": "Version 2.1.0 tunnetut puutteet antavat joskus liian pienet poikkileikkaukset ja heikon raudoituksen: usean tuen yli menevät palkit sekä niiden alla pilarit ja anturat, valitun poikkileikkauksen oma paino, anturoiden leikkaus ja lävistys, puurakenteet, laatattomat teräspalkit, pyöreät pilarit, pohjalaatat, haat ja yläpinnan teräkset. Korjattu versiossa 2.1.1. Tarkastuta tulos insinöörillä."
+ "ai.assumed.gaps": "Version 2.1.0 tunnetut puutteet antavat joskus liian pienet poikkileikkaukset ja heikon raudoituksen: usean tuen yli menevät palkit sekä niiden alla pilarit ja anturat, valitun poikkileikkauksen oma paino, anturoiden leikkaus ja lävistys, puurakenteet, laatattomat teräspalkit, pyöreät pilarit, pohjalaatat, haat ja yläpinnan teräkset. Korjaus tulee versiossa 2.1.1. Tarkastuta tulos insinöörillä."
 }

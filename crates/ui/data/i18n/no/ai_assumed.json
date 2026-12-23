@@ -4,5 +4,5 @@
  "ai.assumed.live": "nyttelast {v} kN/m²",
  "ai.assumed.roof": "tak {v} kN/m²",
  "ai.assumed.prelim": "Uten vind-, jordskjelv- og kranlast. Foreløpig, en ingeniør må kontrollere det.",
- "ai.assumed.gaps": "Kjente mangler i 2.1.0 gir noen for små tverrsnitt og for svak armering: bjelker over flere opplegg og søylene og fundamentene under, egenvekt av valgt tverrsnitt, skjær og gjennomlokking i fundamenter, tredeler, stålbjelker uten plate, runde søyler, bunnplater, bøyler og overkantarmering. Rettet i 2.1.1. Få en ingeniør til å kontrollere resultatet."
+ "ai.assumed.gaps": "Kjente mangler i 2.1.0 gir noen for små tverrsnitt og for svak armering: bjelker over flere opplegg og søylene og fundamentene under, egenvekt av valgt tverrsnitt, skjær og gjennomlokking i fundamenter, tredeler, stålbjelker uten plate, runde søyler, bunnplater, bøyler og overkantarmering. Rettelsen kommer med versjon 2.1.1. Få en ingeniør til å kontrollere resultatet."
 }

@@ -4,5 +4,5 @@
  "ai.assumed.live": "užitné zatížení {v} kN/m²",
  "ai.assumed.roof": "střecha {v} kN/m²",
  "ai.assumed.prelim": "Bez zatížení větrem, zemětřesením a jeřábem. Předběžně, inženýr to musí zkontrolovat.",
- "ai.assumed.gaps": "Známé mezery ve verzi 2.1.0 vedou k malým průřezům a slabé výztuži: nosníky přes více podpor a sloupy a patky pod nimi, vlastní tíha zvoleného průřezu, smyk a protlačení patek, dřevěné prvky, ocelové nosníky bez desky, kruhové sloupy, základové desky, třmínky a horní výztuž. Opraveno ve 2.1.1. Výsledek nechte ověřit statikem."
+ "ai.assumed.gaps": "Známé mezery ve verzi 2.1.0 vedou k malým průřezům a slabé výztuži: nosníky přes více podpor a sloupy a patky pod nimi, vlastní tíha zvoleného průřezu, smyk a protlačení patek, dřevěné prvky, ocelové nosníky bez desky, kruhové sloupy, základové desky, třmínky a horní výztuž. Opravu přináší verze 2.1.1. Výsledek nechte ověřit statikem."
 }

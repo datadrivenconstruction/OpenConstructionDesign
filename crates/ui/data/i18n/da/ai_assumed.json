@@ -4,5 +4,5 @@
  "ai.assumed.live": "nyttelast {v} kN/m²",
  "ai.assumed.roof": "tag {v} kN/m²",
  "ai.assumed.prelim": "Uden vind-, jordskælvs- og kranlast. Foreløbigt, en ingeniør skal kontrollere det.",
- "ai.assumed.gaps": "Kendte mangler i 2.1.0 giver nogle for små tværsnit og for svag armering: bjælker over flere understøtninger og søjler og fundamenter under dem, egenvægt af det valgte tværsnit, forskydning og gennemlokning af fundamenter, trædele, stålbjælker uden plade, runde søjler, pladefundamenter, bøjler og topjern. Rettet i 2.1.1. Få en ingeniør til at kontrollere resultatet."
+ "ai.assumed.gaps": "Kendte mangler i 2.1.0 giver nogle for små tværsnit og for svag armering: bjælker over flere understøtninger og søjler og fundamenter under dem, egenvægt af det valgte tværsnit, forskydning og gennemlokning af fundamenter, trædele, stålbjælker uden plade, runde søjler, pladefundamenter, bøjler og topjern. Rettelsen kommer med version 2.1.1. Få en ingeniør til at kontrollere resultatet."
 }

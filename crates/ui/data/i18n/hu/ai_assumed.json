@@ -4,5 +4,5 @@
  "ai.assumed.live": "hasznos teher {v} kN/m²",
  "ai.assumed.roof": "tető {v} kN/m²",
  "ai.assumed.prelim": "Szél-, földrengés- és darumunka teher nélkül. Előzetes, mérnöknek ellenőriznie kell.",
- "ai.assumed.gaps": "A 2.1.0 ismert hiányosságai miatt egyes keresztmetszetek túl kicsik, a vasalás gyenge: több támaszon átmenő gerendák és az alattuk lévő oszlopok és alapok, a választott szelvény önsúlya, alapok nyírása és átszúródása, faelemek, födém nélküli acélgerendák, kör oszlopok, lemezalapok, kengyelek és felső vasak. A 2.1.1 javítja. Az eredményt mérnök ellenőrizze."
+ "ai.assumed.gaps": "A 2.1.0 ismert hiányosságai miatt egyes keresztmetszetek túl kicsik, a vasalás gyenge: több támaszon átmenő gerendák és az alattuk lévő oszlopok és alapok, a választott szelvény önsúlya, alapok nyírása és átszúródása, faelemek, födém nélküli acélgerendák, kör oszlopok, lemezalapok, kengyelek és felső vasak. A javítás a 2.1.1 verzióval érkezik. Az eredményt mérnök ellenőrizze."
 }

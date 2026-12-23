@@ -4,5 +4,5 @@
  "ai.assumed.live": "obciążenie użytkowe {v} kN/m²",
  "ai.assumed.roof": "dach {v} kN/m²",
  "ai.assumed.prelim": "Bez obciążeń wiatrem, trzęsieniem ziemi i suwnicą. Wstępnie, inżynier musi to sprawdzić.",
- "ai.assumed.gaps": "Znane braki wersji 2.1.0 dają niekiedy za małe przekroje i za słabe zbrojenie: belki na wielu podporach oraz słupy i stopy pod nimi, ciężar własny wybranego przekroju, ścinanie i przebicie stóp, elementy drewniane, belki stalowe bez płyty, słupy okrągłe, płyty fundamentowe, strzemiona i zbrojenie górne. Naprawione w 2.1.1. Wynik musi sprawdzić inżynier."
+ "ai.assumed.gaps": "Znane braki wersji 2.1.0 dają niekiedy za małe przekroje i za słabe zbrojenie: belki na wielu podporach oraz słupy i stopy pod nimi, ciężar własny wybranego przekroju, ścinanie i przebicie stóp, elementy drewniane, belki stalowe bez płyty, słupy okrągłe, płyty fundamentowe, strzemiona i zbrojenie górne. Poprawkę przynosi wersja 2.1.1. Wynik musi sprawdzić inżynier."
 }

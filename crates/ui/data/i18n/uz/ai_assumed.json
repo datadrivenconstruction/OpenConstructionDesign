@@ -4,5 +4,5 @@
  "ai.assumed.live": "foydali yuk {v} kN/m²",
  "ai.assumed.roof": "tom {v} kN/m²",
  "ai.assumed.prelim": "Shamol, zilzila va kran yuklarisiz. Dastlabki, muhandis tekshirishi kerak.",
- "ai.assumed.gaps": "2.1.0 dagi ma'lum kamchiliklar ba'zi kesimlarni juda kichik, armaturani zaif qiladi: bir necha tayanchdagi to'sinlar va ular ostidagi ustun hamda poydevorlar, tanlangan kesimning o'z og'irligi, poydevor kesilishi va teshilishi, yog'och elementlar, plitasiz po'lat to'sinlar, dumaloq ustunlar, poydevor plitalari, xomutlar va yuqori armatura. 2.1.1 da tuzatilgan. Natijani muhandisga tekshirtiring."
+ "ai.assumed.gaps": "2.1.0 dagi ma'lum kamchiliklar ba'zi kesimlarni juda kichik, armaturani zaif qiladi: bir necha tayanchdagi to'sinlar va ular ostidagi ustun hamda poydevorlar, tanlangan kesimning o'z og'irligi, poydevor kesilishi va teshilishi, yog'och elementlar, plitasiz po'lat to'sinlar, dumaloq ustunlar, poydevor plitalari, xomutlar va yuqori armatura. Tuzatish 2.1.1 versiyasi bilan keladi. Natijani muhandisga tekshirtiring."
 }

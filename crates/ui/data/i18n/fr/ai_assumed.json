@@ -4,5 +4,5 @@
  "ai.assumed.live": "charge d'exploitation {v} kN/m²",
  "ai.assumed.roof": "toiture {v} kN/m²",
  "ai.assumed.prelim": "Sans charges de vent, de séisme ni de pont roulant. Préliminaire, un ingénieur doit le vérifier.",
- "ai.assumed.gaps": "Des lacunes connues de la 2.1.0 donnent des sections trop petites et des armatures trop faibles : poutres sur plusieurs appuis avec les poteaux et semelles sous elles, poids propre de la section choisie, tranchant et poinçonnement des semelles, éléments en bois, poutres acier sans dalle, poteaux ronds, radiers, cadres et aciers supérieurs. Corrigé dans la 2.1.1. Faites vérifier le résultat par un ingénieur."
+ "ai.assumed.gaps": "Des lacunes connues de la 2.1.0 donnent des sections trop petites et des armatures trop faibles : poutres sur plusieurs appuis avec les poteaux et semelles sous elles, poids propre de la section choisie, tranchant et poinçonnement des semelles, éléments en bois, poutres acier sans dalle, poteaux ronds, radiers, cadres et aciers supérieurs. La correction arrive avec la version 2.1.1. Faites vérifier le résultat par un ingénieur."
 }
