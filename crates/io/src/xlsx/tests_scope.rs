@@ -507,7 +507,10 @@ fn families_without_a_category_follow_the_scope_and_lose_nothing_outside_it() {
         });
         out
     };
-    assert_eq!(deleted(&mut m, &keep_rows(&level, "oth_empty", 1)), vec![]);
+    let empty = keep_rows(&level, "oth_empty", 1);
+    assert_eq!(deleted(&mut m, &empty), vec![]);
+    let rep = import_xlsx_families(&mut m, &empty, ImportOptions { apply: false, ..apply(true) }, &fams).unwrap();
+    assert_eq!(rep.sheet_issues, [SheetIssue::new(CEILINGS, SheetIssueKind::Empty, 1)]);
     // a row taken out of the book deletes that element and none of the other level
     m.sql().execute_batch(&format!("INSERT INTO ceiling(id,level,stype,height) VALUES(3,{l2},1,2.7)")).unwrap();
     let two = write(&m, "oth_two", Scope { label: "L2".into(), level: Some(l2), ..Scope::default() });
