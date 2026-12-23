@@ -114,6 +114,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
 pub use build::{booleans_made, plant_of, plant_part, Built, Exact, Fault, Frame, Lod, Outline, Part, HOST, NOT_CUT};
+pub use build::{Base, BrepForm, CutTool, Cutter, Drilled};
 use repeat::Repeat;
 use expr::{Dim, Expr, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
 

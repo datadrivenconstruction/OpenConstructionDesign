@@ -3,6 +3,14 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.2
+
+### STEP exchange of families
+
+- A family's extrusions and revolutions leave STEP export with true circles and arcs, and its round holes, countersinks and straight pockets as analytic faces. A body that cannot be written exactly is written from facets, and `ddc family-export` says which and why.
+- STEP and glTF export of a family now cut its voids out of the bodies; before, they wrote the bodies whole.
+- A component imported from a STEP assembly places every part where the assembly puts it, each use of a part once.
+
 ## 2.1.1
 
 ### Walls

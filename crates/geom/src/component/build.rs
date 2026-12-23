@@ -31,10 +31,13 @@ mod skin;
 mod helix;
 #[path = "exact.rs"]
 mod exact;
+#[path = "brep_form.rs"]
+mod brep_form;
 #[path = "memo.rs"]
 mod memo;
 pub use memo::booleans_made;
 pub use exact::{Exact, Frame, Outline};
+pub use brep_form::{Base, BrepForm, CutTool, Cutter, Drilled};
 
 /// Level of detail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
