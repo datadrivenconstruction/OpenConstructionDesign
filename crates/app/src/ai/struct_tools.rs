@@ -32,22 +32,48 @@ use ddc_model::{
 use serde_json::{json, Value as J};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+/// What the last work of a request found that the card says.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Told {
+    /// Elements left alone because they have bars or a foundation.
+    pub skipped: usize,
+    /// Some member does not carry its load.
+    pub small: bool,
+}
+
 /// A request as given, resolved against the model each time it is compiled.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Auto {
-    Size { level: Option<i64>, loads: Loads },
+    Size {
+        level: Option<i64>,
+        loads: Loads,
+        told: Told,
+    },
     /// `wind`: the net pressure on the facade the request gave.
-    Brace { pattern: String, core: Option<Option<(P2, P2)>>, wind: Option<f64> },
-    Found { kind: String, soil: f64, cover: f64, pile: (f64, f64), loads: Loads },
-    Join { level: Option<i64>, precast: bool },
+    Brace {
+        pattern: String,
+        core: Option<Option<(P2, P2)>>,
+        wind: Option<f64>,
+    },
+    Found {
+        kind: String,
+        soil: f64,
+        cover: f64,
+        pile: (f64, f64),
+        loads: Loads,
+        told: Told,
+    },
+    Join {
+        level: Option<i64>,
+        precast: bool,
+    },
     /// `pile`: the share of a pile's section that is steel, as given.
-    /// `skipped`: elements the last work left alone because they have bars; the card says it.
     Rebar {
         parts: Vec<String>,
         level: Option<i64>,
         loads: Loads,
         pile: Option<f64>,
-        skipped: usize,
+        told: Told,
     },
 }
 
@@ -227,9 +253,20 @@ impl Auto {
 
     fn work(&self, m: &Model) -> Result<(Frame, Report), String> {
         match self {
-            Auto::Size { level, loads } => size_frame(m, *level, loads),
-            Auto::Brace { pattern, core, wind: given } => brace_frame_of(m, pattern, *core, *given),
-            Auto::Found { kind, soil, cover, pile, loads } => found(m, kind, *soil, *cover, *pile, loads),
+            Auto::Size { level, loads, .. } => size_frame(m, *level, loads),
+            Auto::Brace {
+                pattern,
+                core,
+                wind: given,
+            } => brace_frame_of(m, pattern, *core, *given),
+            Auto::Found {
+                kind,
+                soil,
+                cover,
+                pile,
+                loads,
+                ..
+            } => found(m, kind, *soil, *cover, *pile, loads),
             Auto::Join { level, precast } => join(m, *level, *precast),
             Auto::Rebar {
                 parts,
@@ -733,9 +770,13 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
     };
     let all = td.bases();
     let bases: Vec<&Unit> = all.iter().copied().filter(|u| !founded(u)).collect();
+    let skipped = all.len() - bases.len();
     if bases.is_empty() {
-        let why = if all.is_empty() { "no column or bearing wall (140 mm or thicker) reaches the ground" } else { "every column and bearing wall has its foundation already" };
-        return Err(why.into());
+        return Err(if all.is_empty() {
+            "no column or bearing wall (140 mm or thicker) reaches the ground".into()
+        } else {
+            founded_text(skipped)
+        });
     }
     let (mut out, mut rep) = (
         Frame::default(),
@@ -747,6 +788,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
     if let Some(w) = flat_slabs(&td) {
         rep.notes.insert(0, w);
     }
+    rep.skipped = skipped;
     let mut slope = false;
     let mut depth_at = |p: P2, foot: f64| {
         let g = ground(m, p);
@@ -902,7 +944,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
                     .zip(&g)
                     .map(|(c, i)| (c.0, size::factored(c.1), posts[*i].foot))
                     .collect();
-                let shear = across.max(size::long_depth(len, width, &loaded));
+                let shear = across.max(size::long_depth(len, width, &loaded, off));
                 if shear > size::DEEPEST {
                     return Err(too_deep(
                         "a combined footing",
@@ -927,6 +969,9 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
             }
             for w in &walls {
                 let (width, d) = size::strip(per_metre(w), soil, w.b);
+                if d > size::DEEPEST {
+                    return Err(too_deep("a strip", w.design(), "use kind raft or pile_cap"));
+                }
                 let deep = wall_depth(w, &mut depth_at, d);
                 out.strips.push(strip_spec(w, width, deep));
                 lines.push(format!("strip {width:.1} x {deep:.2} m under a wall"));
@@ -1504,6 +1549,32 @@ pub(super) fn given_wind(auto: &Auto) -> Option<f64> {
     }
 }
 
+/// A note that says a member, footing or mesh does not carry its load.
+fn too_small(note: &str) -> bool {
+    const SAYS: [&str; 15] = [
+        "too small",
+        "past the section table",
+        "more steel than",
+        "more bars than",
+        "make it deeper",
+        "thin for its span",
+        "gets no bars",
+        "have no room for",
+        "the raft presses",
+        "lift more than",
+        "sizes still grew",
+        "rest on nothing",
+        "must take this tension",
+        "check that the weight",
+        "not all of it is surely held",
+    ];
+    SAYS.iter().any(|w| note.contains(w))
+}
+
+fn founded_text(n: usize) -> String {
+    format!("Columns and walls skipped because they already have foundations: {n}. Sizing of an older version may be too small: delete the old foundations and run again.")
+}
+
 fn skipped_text(n: usize) -> String {
     format!("Elements skipped because they already have bars: {n}. Sizing of an older version may be too weak: delete the old reinforcement and run again.")
 }
@@ -1542,14 +1613,23 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     let (_, rep) = auto.work(&c.ed.model).map_err(none)?;
     let sized = !matches!(auto, Auto::Join { .. });
     let limits = limited(&auto);
-    let before: HashSet<i64> = sql_rows(&c.ed.model, "SELECT id FROM rebar_set", |r| r.get(0)).into_iter().collect();
+    let founded = matches!(auto, Auto::Found { .. });
+    let before: HashSet<i64> = sql_rows(&c.ed.model, "SELECT id FROM rebar_set", |r| r.get(0))
+        .into_iter()
+        .collect();
     // what the request assumed stays with the plan item and its journal entry
     let mut a = a.clone();
     let why = format!("{} {}", a["why"].as_str().unwrap_or_default().trim(), assumed_text(&auto)).trim().to_string();
     a["why"] = json!(why);
     let mut auto = auto;
-    if let Auto::Rebar { skipped, .. } = &mut auto {
-        *skipped = rep.skipped;
+    let told = Told {
+        skipped: rep.skipped,
+        small: rep.notes.iter().chain(&rep.lines).any(|n| too_small(n)),
+    };
+    if let Auto::Size { told: t, .. } | Auto::Found { told: t, .. } | Auto::Rebar { told: t, .. } =
+        &mut auto
+    {
+        *t = told;
     }
     let mut done = add_op(
         c,
@@ -1562,7 +1642,11 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     if rep.skipped > 0 && done.reply.text.starts_with('{') {
         done.reply.text = format!(
             "{{\"skipped\":{},{}",
-            json!(skipped_text(rep.skipped)),
+            json!(if founded {
+                founded_text(rep.skipped)
+            } else {
+                skipped_text(rep.skipped)
+            }),
             &done.reply.text[1..]
         );
     }
@@ -1588,6 +1672,7 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     }
     put("engineer_check", super::review_reply::fresh());
     if !rep.notes.is_empty() {
+        rep.notes.sort_by_key(|n| !too_small(n));
         put("notes", json!(cut(rep.notes, 8)));
     }
     if sized {
@@ -1655,7 +1740,11 @@ fn choice(a: &J, k: &str, allowed: &[&str]) -> Result<String, String> {
 }
 
 pub fn size_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let auto = Auto::Size { level: maybe_level(c, a)?, loads: windy_loads(a)? };
+    let auto = Auto::Size {
+        level: maybe_level(c, a)?,
+        loads: windy_loads(a)?,
+        told: Told::default(),
+    };
     call(c, a, cx, auto)
 }
 
@@ -1691,7 +1780,19 @@ pub fn size_foundations(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
     }
     let cover = at_least_zero(a, "cover", 0.8)?.min(5.0);
     let loads = windy_loads(a)?;
-    call(c, a, cx, Auto::Found { kind, soil, cover, pile, loads })
+    call(
+        c,
+        a,
+        cx,
+        Auto::Found {
+            kind,
+            soil,
+            cover,
+            pile,
+            loads,
+            told: Told::default(),
+        },
+    )
 }
 
 pub fn connect_frame(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -1728,7 +1829,7 @@ pub fn reinforce_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, S
             level,
             loads,
             pile,
-            skipped: 0,
+            told: Told::default(),
         },
     )
 }
@@ -1740,7 +1841,11 @@ mod tests {
 
     #[test]
     fn a_request_names_the_loads_it_assumed() {
-        let auto = |a: J| Auto::Size { level: None, loads: loads(&a).unwrap() };
+        let auto = |a: J| Auto::Size {
+            level: None,
+            loads: loads(&a).unwrap(),
+            told: Told::default(),
+        };
         let none = assumed_loads(&auto(json!({})));
         assert_eq!(none.iter().map(|x| x.0).collect::<Vec<_>>(), ["dead", "live", "roof"]);
         assert!(assumed_text(&auto(json!({}))).starts_with("Assumed: finishes 1.5 kN/m2, live 3 kN/m2, roof 1.5 kN/m2."));
@@ -2115,5 +2220,31 @@ mod tests {
         assert_eq!(out.strips.len(), 1, "{:?}", out.pads);
         let depth = out.strips[0].depth;
         assert!(depth > 1.8 && depth < 2.0, "{:?}", out.strips[0]);
+    }
+
+    #[test]
+    fn columns_with_foundations_are_counted_and_refused_when_all_have() {
+        let col = MemberShape::Rect { b: 0.4, h: 0.4 };
+        let mut m = bay(8.0, 8.0, &col, None);
+        let run = |m: &Model| found(m, "pad", 300.0, 0.8, (0.4, 12.0), &Loads::default());
+        run(&m).unwrap().0.run(&mut m).unwrap();
+        let e = run(&m).unwrap_err();
+        assert!(e.contains("already have foundations: 4."), "{e}");
+        let t = m.add_member_type("C2", &col, "Concrete").unwrap();
+        let l0 = m.level_list().unwrap()[0].0;
+        square(&mut m, t, &[((20.0, 0.0), 3.5)], l0);
+        assert_eq!(run(&m).unwrap().1.skipped, 4);
+    }
+
+    #[test]
+    fn a_note_of_overload_is_known_for_one() {
+        for n in [
+            "8 m: past the section table (bending 140 %)",
+            "beam:1 is too small for its load",
+            "column:2 needs more steel than fits",
+        ] {
+            assert!(too_small(n), "{n}");
+        }
+        assert!(!too_small("the frame has no braces yet"));
     }
 }

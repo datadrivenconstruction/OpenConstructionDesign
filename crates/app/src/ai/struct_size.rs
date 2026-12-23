@@ -310,7 +310,7 @@ pub(super) fn pad_depth(side: f64, column: f64, design: f64) -> f64 {
 /// Depth of a combined footing `len` by `width` for shear along its length: `at` are the columns
 /// (distance from its end, factored load, column width), the soil pressure linear under them. As a
 /// beam without stirrups, along lines beside every column, and in punching around each of them.
-pub(super) fn long_depth(len: f64, width: f64, at: &[(f64, f64, f64)]) -> f64 {
+pub(super) fn long_depth(len: f64, width: f64, at: &[(f64, f64, f64)], aside: f64) -> f64 {
     let total: f64 = at.iter().map(|c| c.1).sum();
     let off = at.iter().map(|c| c.0 * c.1).sum::<f64>() / total.max(1e-9) - len / 2.0;
     let shear = |x: f64| {
@@ -320,16 +320,28 @@ pub(super) fn long_depth(len: f64, width: f64, at: &[(f64, f64, f64)]) -> f64 {
     // at the effective depth from a face, no farther than half way to the next column
     // around each column at half the depth, its own load less the soil inside; a side shared with
     // a column nearer than the depth is not counted
+    // only the sides of the control square that lie in the concrete count; `aside` is how far the
+    // columns stand off the middle line
     let punches = |d: f64, c: &(f64, f64, f64)| {
         let a = c.2 + d;
-        let near = |o: &&(f64, f64, f64)| o.0 != c.0 && (o.0 - c.0).abs() - (o.2 + c.2) / 2.0 < d;
-        let sides = if a < width {
-            (4.0 - at.iter().filter(near).count().min(2) as f64) * a
-        } else {
-            2.0 * width
+        let ends = [c.0 - a / 2.0, c.0 + a / 2.0];
+        let flanks = [aside - a / 2.0, aside + a / 2.0];
+        let long = ends[1].min(len) - ends[0].max(0.0);
+        let cross = flanks[1].min(width / 2.0) - flanks[0].max(-width / 2.0);
+        let along = flanks.iter().filter(|y| y.abs() < width / 2.0).count() as f64;
+        let near = |way: f64| {
+            at.iter().any(|o| {
+                let gap = (o.0 - c.0) * way - (o.2 + c.2) / 2.0;
+                (o.0 - c.0) * way > 0.0 && gap < d
+            })
         };
+        let across = [(ends[0], -1.0), (ends[1], 1.0)]
+            .iter()
+            .filter(|(x, way)| *x > 0.0 && *x < len && !(along > 0.0 && near(*way)))
+            .count() as f64;
+        let line = across * cross + along * long;
         let soil = total / len * (1.0 + 12.0 * off * (c.0 - len / 2.0) / (len * len)) / width;
-        c.1 - soil * a * a.min(width) <= TAU_RING * sides * d
+        line <= 0.0 || c.1 - soil * long * cross <= TAU_RING * line * d
     };
     let holds = |d: f64| {
         at.iter().all(|c| {
@@ -768,6 +780,7 @@ mod tests {
             11.6,
             3.4,
             &[(2.8, 980.0, 1.0), (5.8, 5600.0, 2.0), (8.8, 980.0, 1.0)],
+            0.0,
         );
         assert_eq!(h, 1.5);
     }
@@ -781,8 +794,18 @@ mod tests {
             12.0,
             6.0,
             &[(2.0, 700.0, 0.4), (6.0, 5600.0, 0.4), (10.0, 700.0, 0.4)],
+            0.0,
         );
         assert_eq!(h, 1.3);
+    }
+
+    #[test]
+    fn a_column_at_the_end_of_a_footing_punches_on_the_sides_it_has() {
+        // 12 x 6 m, 0.4 columns 0.3 m from both ends, 2000 kN each: along it h = 0.85 is enough.
+        // The control square of side 0.4 + d passes the end: one side and two of 0.3 + side / 2.
+        // At d = 0.87 they hold 700 x 3.14 x 0.87 = 1912 of 2000 - 65 kN, at d = 0.92 2086: h = 1.0
+        let h = long_depth(12.0, 6.0, &[(0.3, 2000.0, 0.4), (11.7, 2000.0, 0.4)], 0.0);
+        assert_eq!(h, 1.0);
     }
 
     #[test]

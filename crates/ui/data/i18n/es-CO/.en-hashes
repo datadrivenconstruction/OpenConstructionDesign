@@ -2666,5 +2666,7 @@
 "xlsx_scope.cat_grids": "e2628331",
 "xlsx_scope.cat_roofs": "e2036ff8",
 "xlsx_scope.cat_stairs": "801d7859",
- "ai.assumed.skipped": "4bf70cb1"
+ "ai.assumed.skipped": "4bf70cb1",
+ "ai.assumed.small": "98390bfa",
+ "ai.assumed.founded": "eeb810e8"
 }
