@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 import ci_tiers
 
@@ -145,7 +146,28 @@ def report(crate, o, unfinished, timing, out=None):
     return 1 if red else 0
 
 
+def probe_h01():
+    """H01 and H11 alone, then beside the whole binary, on one machine (probe branch only)."""
+    base = ["cargo", "test", "-p", "ddc-app", "--locked", "--no-fail-fast", "--test", "app_ai_b", "--", "--nocapture"]
+    one = ["e2e_ai_h01_tower::h01_tower_through_the_tools_meets_every_oracle",
+           "e2e_ai_h01_tower::h11_russian_tower_through_the_tools_meets_every_oracle"]
+    runs = [("alone h01", ["--exact", one[0]]), ("alone h11", ["--exact", one[1]]), ("loaded", [])]
+    for label, rest in runs:
+        began = time.time()
+        p = subprocess.Popen(base + rest, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        with open("check.log", "ab") as log:
+            for raw in iter(p.stdout.readline, b""):
+                for out in (sys.stdout.buffer, log):
+                    out.write(raw)
+                    out.flush()
+            p.wait()
+            log.write(f"PROBE run '{label}' exit {p.returncode} after {time.time() - began:.0f} s\n".encode())
+    return 1
+
+
 def main(argv):
+    if argv[1:3] == ["run", "ddc-app"]:
+        return probe_h01()
     head = argv[1:argv.index("--")] if "--" in argv else []
     if len(head) not in (2, 4) or head[0] != "run" or (len(head) == 4 and head[2] != "--out"):
         sys.exit(__doc__)
