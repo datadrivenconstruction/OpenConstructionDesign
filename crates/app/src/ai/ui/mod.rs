@@ -2213,6 +2213,8 @@ impl PanelUi {
                     self.consent = None;
                     self.local_wait = false;
                     self.once_host = None;
+                    // the answer for one provider is not the answer for the next
+                    self.snapshots.store(connect::snapshots_for(&app.ed.model, self.active()), Ordering::Relaxed);
                     app.prefs.ai_profile = self.profiles[i].id.clone();
                     app.prefs.save();
                 }
@@ -2327,6 +2329,7 @@ impl PanelUi {
                 self.consent = None;
                 self.local_wait = false;
                 self.once_host = None;
+                self.snapshots.store(connect::snapshots_for(&app.ed.model, self.active()), Ordering::Relaxed);
                 app.prefs.ai_profile = self.active().map(|p| p.id.clone()).unwrap_or_default();
                 app.prefs.save();
                 if self.pending.is_some() {

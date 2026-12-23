@@ -1788,7 +1788,7 @@ impl Core {
                 if critic_hook::is_draft_tool(name) && can_see {
                     images.extend(critic_hook::snapshots(self));
                 }
-                if let Some(id) = self.show_sheet.take().filter(|_| can_see) {
+                if let Some(id) = self.show_sheet.take().filter(|_| can_see && self.allow_snapshots.load(Ordering::Relaxed)) {
                     if let Some((img, sheet)) = super::sheet_edit::picture(self, id) {
                         text = super::modify_cmds::with_field(&text, "picture", &sheet);
                         images.push(img);
@@ -2407,6 +2407,9 @@ impl ToolHost for Core {
     fn self_check_views(&mut self, changed: &[(String, J)], cancel: &ddc_ai::CancelToken) -> ddc_ai::CheckViews {
         if self.stop.is_cancelled() || !self.images {
             return Default::default();
+        }
+        if !self.allow_snapshots.load(Ordering::Relaxed) {
+            return ddc_ai::CheckViews { views: vec![], skipped: Some(super::self_check::NO_CONSENT.into()) };
         }
         self.drain_inbox();
         super::self_check::views(self, changed, cancel)

@@ -188,7 +188,7 @@ fn add_in(c: &Core, name: &str, done: &mut Done, measure: Duration, picture: Dur
     if let Some(e) = expect {
         tail += &format!(",\"expect\":{}", expect_json(&f, e, measure));
     }
-    if c.images {
+    if c.images && c.allow_snapshots.load(std::sync::atomic::Ordering::Relaxed) {
         match apart(picture, || four_sides(&f)) {
             (_, false) => tail += ",\"picture\":\"none: no time left to draw it\"",
             (Some((rgba, w, h, what)), true) => {
