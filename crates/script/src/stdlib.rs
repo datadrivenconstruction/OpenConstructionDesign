@@ -789,10 +789,24 @@ fn check_edges(
             ddc_ops::EdgeAxis::Y => ddc_geom::component::Axis::Y,
         }),
     };
-    match mesh(&Form::Edged { profile, start: 0.0, end: len, edges }, &Frame::default(), VIEW_SAG) {
-        Ok(_) => Ok(()),
-        Err(e) => err(format!("{f}: {e}")),
+    // thousands of equal stones ask the same question: one mesh answers them
+    thread_local!(static FITS: std::cell::RefCell<std::collections::HashSet<String>> = Default::default());
+    let form = Form::Edged { profile, start: 0.0, end: len, edges };
+    let key = format!("{form:?}");
+    if FITS.with(|s| s.borrow().contains(&key)) {
+        return Ok(());
     }
+    if let Err(e) = mesh(&form, &Frame::default(), VIEW_SAG) {
+        return err(format!("{f}: {e}"));
+    }
+    FITS.with(|s| {
+        let mut s = s.borrow_mut();
+        if s.len() >= 1000 {
+            s.clear();
+        }
+        s.insert(key);
+    });
+    Ok(())
 }
 
 fn check_extent(f: &str, p: V3) -> LResult<()> {

@@ -825,3 +825,58 @@ fn a_chamfer_too_large_is_refused_with_the_largest() {
     let e = quantities(&edged(1.0, 0.6, 0.4, vec![], 0.3, true, true, false)).unwrap_err();
     assert!(e.to_string().contains("the largest is 199"), "{e}");
 }
+
+/// Every edge of a closed body is walked once each way, by vertex index.
+fn closed_by_index(m: &Mesh) -> bool {
+    let mut walked = std::collections::HashMap::new();
+    for t in &m.triangles {
+        for k in 0..3 {
+            *walked.entry((t[k], t[(k + 1) % 3])).or_insert(0) += 1;
+        }
+    }
+    walked.iter().all(|(&(a, b), &n)| n == 1 && walked.get(&(b, a)) == Some(&1))
+}
+
+/// The largest size the refusal of a far too large one names, metres.
+fn largest(f: impl Fn(f64) -> Form) -> f64 {
+    let e = quantities(&f(10.0)).unwrap_err().to_string();
+    let v = e.rsplit("the largest is ").next().and_then(|s| s.split(' ').next());
+    v.and_then(|s| s.parse::<f64>().ok()).unwrap_or_else(|| panic!("{e}")) * 1e-3
+}
+
+#[test]
+fn edged_bodies_stay_closed_at_the_largest_size() {
+    let hole = BulgeRing::from_polygon(vec![v2(0.2, 0.2), v2(0.5, 0.2), v2(0.5, 0.4), v2(0.2, 0.4)]);
+    for holes in [vec![], vec![hole]] {
+        // a deep body is limited by its outline, a shallow one by its depth
+        for t in [0.4, 1.2] {
+            for chamfer in [true, false] {
+                let body = |size: f64| {
+                    let mut f = edged(1.0, 0.6, t, holes.clone(), size, true, true, true);
+                    if let Form::Edged { edges, .. } = &mut f {
+                        edges.chamfer = chamfer;
+                    }
+                    f
+                };
+                for size in [0.02, largest(body)] {
+                    let m = mesh(&body(size), &Frame::default(), VIEW_SAG).unwrap();
+                    assert!(closed_by_index(&m), "{} holes, depth {t}, chamfer {chamfer}, size {size}", holes.len());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_notch_reaching_into_an_opening_is_refused() {
+    let outer = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.55, 1.0), (0.55, 0.5), (0.45, 0.5), (0.45, 1.0), (0.0, 1.0)];
+    let hole = BulgeRing::from_polygon(vec![v2(0.2, 0.2), v2(0.8, 0.2), v2(0.8, 0.4), v2(0.2, 0.4)]);
+    let f = Form::Edged {
+        profile: Section { outer: BulgeRing::from_polygon(outer.iter().map(|&(x, y)| v2(x, y)).collect()), holes: vec![hole] },
+        start: 0.0,
+        end: 0.4,
+        edges: EdgeCut { chamfer: true, size: 0.08, top: true, bottom: false, sides: false, along: None },
+    };
+    let e = quantities(&f).unwrap_err().to_string();
+    assert!(e.contains("the largest is 4"), "{e}");
+}

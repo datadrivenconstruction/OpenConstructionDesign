@@ -3,7 +3,7 @@
 //! How many arguments each script function takes. Lua drops extra ones without a word, so a
 //! mistyped call would build something else than was asked: every library function refuses them.
 
-use mlua::{MultiValue, Table, Value};
+use mlua::{FromLuaMulti, IntoLuaMulti, Lua, MultiValue, Table, UserDataMethods, Value};
 
 /// Functions of the library that take one options table.
 const BLOCKS: &str = "tower arch vault helix_stair helix_ramp fins pagoda surface_grid shell geodesic \
@@ -39,6 +39,11 @@ pub(crate) fn check(name: &str, args: &MultiValue) -> mlua::Result<()> {
     if name == "part" && !matches!(args.front(), Some(Value::String(_))) {
         most = 2;
     }
+    check_count(name, most, args)
+}
+
+/// The count rule of [`check`] for a method or call that names its own maximum.
+pub(crate) fn check_count(name: &str, most: usize, args: &MultiValue) -> mlua::Result<()> {
     let given = args.iter().enumerate().filter(|(_, v)| !v.is_nil()).map(|(i, _)| i + 1).last().unwrap_or(0);
     if given > most {
         let s = if most == 1 { "" } else { "s" };
@@ -47,6 +52,24 @@ pub(crate) fn check(name: &str, args: &MultiValue) -> mlua::Result<()> {
         )));
     }
     Ok(())
+}
+
+/// `add_method` that refuses arguments the method does not take.
+pub(crate) fn method<T, M, A, R>(
+    m: &mut M,
+    name: &'static str,
+    most: usize,
+    f: impl Fn(&Lua, &T, A) -> mlua::Result<R> + mlua::MaybeSend + 'static,
+) where
+    T: 'static,
+    M: UserDataMethods<T>,
+    A: FromLuaMulti,
+    R: IntoLuaMulti,
+{
+    m.add_method(name, move |lua, this, args: MultiValue| {
+        check_count(name, most, &args)?;
+        f(lua, this, A::from_lua_multi(args, lua)?)
+    });
 }
 
 /// Refuses a key of an option table that `f` does not read.

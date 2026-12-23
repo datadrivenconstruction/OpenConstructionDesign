@@ -11,6 +11,7 @@
 
 #[cfg(feature = "lua")]
 mod args;
+#[cfg(feature = "lua")]
 mod audit;
 #[cfg(feature = "lua")]
 mod bim;

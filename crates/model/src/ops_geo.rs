@@ -298,8 +298,9 @@ fn extruded(form: &Form, profile: GSection, start: f64, end: f64) -> gsolid::For
 /// Edges are built once here, so a size too large for the body is refused with the largest.
 fn check_extruded(f: &gsolid::Form, what: &str) -> Result<(), Fail> {
     let checked = match f {
-        gsolid::Form::Edged { .. } => gsolid::mesh(f, &GFrame::default(), gsolid::VIEW_SAG).map(|_| ()),
-        _ => gsolid::validate(f),
+        // through the cache of bodies: equal stones are built once
+        gsolid::Form::Edged { .. } => crate::solids::body_error(f),
+        _ => gsolid::validate(f).map_err(|e| e.to_string()),
     };
     checked.map_err(|e| bad_value(format!("{what}: {e}")))
 }

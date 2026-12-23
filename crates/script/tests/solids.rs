@@ -96,3 +96,17 @@ fn an_argument_a_function_does_not_take_is_an_error() {
         assert!(m.contains("unknown key") && m.contains(key), "{src}: {m}");
     }
 }
+
+#[test]
+fn a_method_refuses_extra_arguments_too() {
+    for call in [
+        "vec3(1, 2, 3):length(1)",
+        "vec3(1, 2, 3):dot(vec3(1, 0, 0), 2)",
+        "extrude(profile.rect(1, 1), vec3(0, 0, 0), vec3(0, 0, 1)):moved(vec3(1, 0, 0), 2)",
+        "extrude(profile.rect(1, 1), vec3(0, 0, 0), vec3(0, 0, 1)):rotated(1, vec3(0, 0, 0), 3)",
+        "polyline({vec3(0, 0, 0), vec3(1, 0, 0)}):point(0.5, 1)",
+    ] {
+        let e = refusal(&format!("local x = {call}"));
+        assert!(e.contains("takes at most"), "{call}: {e}");
+    }
+}

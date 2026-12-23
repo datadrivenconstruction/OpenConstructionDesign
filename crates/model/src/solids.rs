@@ -69,10 +69,10 @@ CREATE TABLE IF NOT EXISTS solid_base (
 );
 CREATE TRIGGER IF NOT EXISTS solid_edged_ins AFTER INSERT ON solid
 WHEN json_extract(NEW.def,'$.kind')='edged'
-BEGIN UPDATE meta SET value=65 WHERE key='min_reader' AND CAST(value AS INTEGER)<65; END;
+BEGIN UPDATE meta SET value=66 WHERE key='min_reader' AND CAST(value AS INTEGER)<66; END;
 CREATE TRIGGER IF NOT EXISTS solid_edged_upd AFTER UPDATE OF def ON solid
 WHEN json_extract(NEW.def,'$.kind')='edged'
-BEGIN UPDATE meta SET value=65 WHERE key='min_reader' AND CAST(value AS INTEGER)<65; END;
+BEGIN UPDATE meta SET value=66 WHERE key='min_reader' AND CAST(value AS INTEGER)<66; END;
 ";
 
 /// Columns added after the first release of the table (additive, NULL = generic proxy).
@@ -316,6 +316,11 @@ fn path_of(v: &Value) -> Result<Path3, Error> {
 
 fn field(v: &Value, k: &str) -> Result<f64, Error> {
     num(v.get(k).unwrap_or(&Value::Null))
+}
+
+/// Why the body of a form cannot be built; it is built once per definition and kept.
+pub(crate) fn body_error(f: &Form) -> Result<(), String> {
+    cut::proto_keyed(f).1.qty.clone().map(|_| ())
 }
 
 pub fn form_json(f: &Form) -> Value {
