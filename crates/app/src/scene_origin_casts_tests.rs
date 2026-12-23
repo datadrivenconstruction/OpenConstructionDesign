@@ -65,6 +65,17 @@ const LEFT: &[(&str, usize)] = &[
     ("pointcloud_accept.rs", 1),
     ("range_layer.rs", 1),
     ("range_libs.rs", 1),
+    ("render/chunks.rs", 1),
+    ("render/city/bench.rs", 1),
+    ("render/city/mod.rs", 1),
+    ("render/gpu_cull.rs", 1),
+    ("render/graphics.rs", 2),
+    ("render/nav.rs", 1),
+    ("render/perf.rs", 1),
+    ("render/renderer.rs", 1),
+    ("render/round.rs", 1),
+    ("render/synth.rs", 1),
+    ("render/vpack.rs", 1),
     ("report_shot.rs", 1),
     ("reveal.rs", 3),
     ("section_edit.rs", 4),
@@ -83,9 +94,10 @@ const LEFT: &[(&str, usize)] = &[
     ("ui_kit.rs", 1),
     ("ui_shot.rs", 6),
     ("video_badge.rs", 2),
+    ("view/paging.rs", 1),
     ("view3d/cube.rs", 1),
     ("view3d/cutlines.rs", 1),
-    ("view3d/saved.rs", 3),
+    ("view3d/saved.rs", 1),
     ("view_gfx_ui/mat_swatch.rs", 1),
     ("view_panes.rs", 1),
     ("wall_profile_ui.rs", 1),
@@ -104,31 +116,34 @@ fn count(text: &str) -> usize {
     n
 }
 
-fn walk(dir: &Path, root: &Path, out: &mut BTreeMap<String, usize>) {
+fn walk(dir: &Path, root: &Path, prefix: &str, out: &mut BTreeMap<String, usize>) {
     for e in std::fs::read_dir(dir).unwrap().flatten() {
         let path = e.path();
         if path.is_dir() {
-            walk(&path, root, out);
+            walk(&path, root, prefix, out);
             continue;
         }
         let name = e.file_name().to_string_lossy().into_owned();
-        let skipped = name == "tests.rs" || name.ends_with("_tests.rs") || name.starts_with("scene_origin");
+        let skipped = name == "tests.rs" || name.ends_with("_tests.rs") || name.starts_with("tests_") || name.starts_with("scene_origin");
         if !name.ends_with(".rs") || skipped {
             continue;
         }
         let n = count(&std::fs::read_to_string(&path).unwrap());
         if n > 0 {
             let key = path.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
-            out.insert(key, n);
+            out.insert(format!("{prefix}{key}"), n);
         }
     }
 }
 
 #[test]
 fn no_new_cast_goes_past_the_scene_origin() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut now = BTreeMap::new();
-    walk(&root, &root, &mut now);
+    // the app and the two crates that hold the scene and what reads it
+    for (dir, prefix) in [("src", ""), ("../view/src", "view/"), ("../render/src", "render/")] {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join(dir);
+        walk(&root, &root, prefix, &mut now);
+    }
     assert!(now.len() > 10, "the sources were not read: {now:?}");
     let left: BTreeMap<&str, usize> = LEFT.iter().copied().collect();
     let more: Vec<_> = now.iter().filter(|(f, n)| **n > left.get(f.as_str()).copied().unwrap_or(0)).collect();
