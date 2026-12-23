@@ -2419,6 +2419,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                 let level = level_for(&mut pl, storey_of(id), t.at[2]);
                 let z = t.at[2] - pl.levels[level].elevation;
                 let frame = ([t.at[0], t.at[1], z, t.rotation], false);
+                for a in &t.fam.approx {
+                    *pl.report.approximated.entry(format!("{ty}: {a}")).or_default() += 1;
+                }
                 let n = pl.comps.len();
                 pl.comps.push(PComp {
                     def: t.fam.def,
