@@ -693,11 +693,22 @@ fn a_mirrored_building_takes_its_grids_and_a_part_names_them() {
     };
     for (target, moved) in [(json!({"all": true}), true), (target(&[1]), false)] {
         let (mut ed, _) = build();
+        let level: i64 = ed.model.sql().query_row("SELECT level FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
+        let sheet = ed.model.add_drafting("Detail", 20.0).unwrap();
+        let line = ddc_model::AnnoShape::Line { pts: vec![(0.0, 0.0), (1.0, 0.0)], closed: false };
+        let note = ed.model.add_anno(ddc_model::AnnoView::Plan(level), &line, None, None).unwrap();
+        let detail = ed.model.add_anno(ddc_model::AnnoView::Drafting(sheet), &line, None, None).unwrap();
+        let data = |ed: &ddc_app::editor::Editor, id: i64| -> String {
+            ed.model.sql().query_row("SELECT data FROM anno WHERE id=?1", [id], |r| r.get(0)).unwrap()
+        };
+        let (plan_was, detail_was) = (data(&ed, note), data(&ed, detail));
         let args = json!({"title": "Mirror", "target": target, "a": [0.0, 20.0], "b": [10.0, 20.0]});
         let (mut s, provider) = run(&mut ed, vec![tool("mirror_elements", args)]);
         let results = tool_results(&provider);
         assert!(!results[0].1, "{}", results[0].0);
         apply_and_check(&mut s, &mut ed);
+        assert_eq!(data(&ed, detail), detail_was, "a detail's note stays on its sheet");
+        assert_eq!(data(&ed, note) != plan_was, moved, "only a whole mirror takes the plan note");
         let y = grid_y(&ed, "A");
         if moved {
             assert!((y.0 - 40.0).abs() < 1e-6 && (y.1 - 40.0).abs() < 1e-6, "{y:?} {}", results[0].0);

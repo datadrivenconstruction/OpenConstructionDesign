@@ -608,6 +608,17 @@ mod tests {
     use crate::editor::{Editor, Sel};
 
     #[test]
+    fn the_level_editor_names_the_walls_a_raised_storey_leaves_short() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let base = e.model.add_level("Base", 100.0).unwrap();
+        let top = e.model.add_level("Top", 103.0).unwrap();
+        e.level = base;
+        wall(&mut e, (0.0, 0.0), (5.0, 0.0));
+        e.try_edit_level(top, "Top", 103.4).unwrap();
+        assert!(e.status.as_deref().is_some_and(|s| s.contains("wall:")), "{:?}", e.status);
+    }
+
+    #[test]
     fn elevation_mark_table() {
         let m = Units::Metric;
         let i = Units::Imperial;

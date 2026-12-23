@@ -128,4 +128,6 @@ fn a_new_storey_height_moves_the_levels_instead_of_adding_them() {
         seen.push(names);
     }
     assert_eq!(seen[0], seen[1]);
+    let said = tool_results(&provider);
+    assert!(said.last().is_some_and(|r| r.0.contains("moved_levels") && r.0.contains("Level 2")), "{said:?}");
 }
