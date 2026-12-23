@@ -511,11 +511,11 @@ mod tests {
         view.fit(4.0 / 3.0);
         let size = (800, 600);
         // the middle pixel looks through the camera's target; cut away the side of the eye
-        view.camera.target = Vec3::new(2.0, 1.5, 1.0);
+        view.camera.target = Vec3::new(2.0, 1.3, 0.9);
         let look = view.camera.ray(0.0, 0.0, 4.0 / 3.0).dir;
         let out = if look.x < 0.0 { Vec3::X } else { Vec3::NEG_X };
         view.cut.plane = HalfSpace::through(view.camera.target, out);
-        for target in [Vec3::new(2.0, 1.5, 1.0), Vec3::new(2.0, 1.5, 0.5)] {
+        for target in [Vec3::new(2.0, 1.3, 0.9), Vec3::new(2.0, 1.3, 0.4)] {
             view.camera.target = target;
             let p = view.measure_at(400.0, 300.0, size).expect("the fill");
             assert!((p - target).length() < 1e-3, "{p}");
