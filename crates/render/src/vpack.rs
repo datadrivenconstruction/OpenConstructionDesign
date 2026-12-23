@@ -1047,6 +1047,54 @@ mod tests {
         }
     }
 
+    /// Numbers, not a limit: bytes per triangle of the 20-byte vertex and of this one on generated
+    /// flat boxes and curved sheets (the same welded vertices and indices), and the build time.
+    #[test]
+    fn vertex_bytes_of_a_million_and_ten_million_triangles() {
+        let mut boxes = vec![];
+        for e in 1..1001u32 {
+            let o = Vec3::new((e % 32) as f32 * 3.0, (e / 32) as f32 * 3.0, 0.0);
+            let b = Aabb { min: o, max: o + Vec3::new(2.0, 0.3, 2.7) };
+            tri_vertices(&crate::chunks::box_mesh(&b, e, 9), &mut boxes);
+        }
+        let mut curved = vec![];
+        tri_vertices(&grid_mesh(100, 16.0, Vec3::ZERO), &mut curved);
+        let mut lines = vec![];
+        for (name, v) in [("boxes", boxes), ("curved", curved)] {
+            let deq = Deq::of(&bounds(&v));
+            let tris = (v.len() / 3) as u64;
+            for want in [1_000_000u64, 10_000_000] {
+                let n = want.div_ceil(tris);
+                let t = std::time::Instant::now();
+                let mut s = pack_tris(&v, deq, false, false);
+                for _ in 1..n {
+                    s = std::hint::black_box(pack_tris(&v, deq, false, false));
+                }
+                let ms = t.elapsed().as_secs_f64() * 1e3;
+                let before = s.v.len() as u64 * 20 + u64::from(s.count()) * 2;
+                lines.push(format!(
+                    "VERTEX8 {name} {} tri: {:.1} -> {:.1} B/tri, {:.0} -> {:.0} MB, {} draws per {tris} tri, build {ms:.0} ms",
+                    n * tris,
+                    before as f64 / tris as f64,
+                    s.bytes() as f64 / tris as f64,
+                    (before * n) as f64 / 1e6,
+                    (s.bytes() * n) as f64 / 1e6,
+                    s.segs.len(),
+                ));
+                assert!(s.bytes() * 10 <= before * 8, "{name}: {} of {before}", s.bytes());
+            }
+        }
+        for l in &lines {
+            eprintln!("{l}");
+        }
+        if let Ok(path) = std::env::var("GITHUB_STEP_SUMMARY") {
+            use std::io::Write;
+            if let Ok(mut f) = std::fs::OpenOptions::new().append(true).open(path) {
+                let _ = writeln!(f, "```\n{}\n```", lines.join("\n"));
+            }
+        }
+    }
+
     /// An octahedron as a triangle soup (no shared indices), elongated like a hedge when `long`.
     fn soup_blob(tag: u32, long: f32) -> SceneMesh {
         let ax = [Vec3::X * long, -Vec3::X * long, Vec3::Y, -Vec3::Y, Vec3::Z, -Vec3::Z];
