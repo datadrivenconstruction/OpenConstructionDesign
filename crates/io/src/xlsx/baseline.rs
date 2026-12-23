@@ -43,7 +43,7 @@ pub(crate) enum BVal {
 impl BVal {
     pub(crate) fn same(&self, o: &BVal) -> bool {
         match (self, o) {
-            (BVal::N(a), BVal::N(b)) => (a - b).abs() <= 1e-9 * (1.0 + a.abs().max(b.abs())),
+            (BVal::N(a), BVal::N(b)) => (a - b).abs() <= (1e-9 * (1.0 + a.abs().max(b.abs()))).min(0.5),
             (BVal::S(a), BVal::S(b)) => a.trim() == b.trim(),
             (BVal::Blank, BVal::Blank) | (BVal::Any, BVal::Any) => true,
             (BVal::D(a, _), BVal::D(b, _)) => a == b,

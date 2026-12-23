@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Entrar na sessão ao vivo…",
+ "live.title": "Sessão ao vivo",
+ "live.viewer": "Somente leitura: suas alterações não são compartilhadas.",
+ "live.pending": "Ainda não confirmado pelo servidor: {n}",
+ "live.nobody": "Ninguém mais na sessão",
+ "live.refused": "Alteração recusada: {why}",
+ "live.undo": "Desfazer minha última alteração",
+ "live.selected": "Selecionado: {items}",
+ "live.holds": "Editando: {items}",
+ "live.held_by": "{user} está editando {items}",
+ "live.join.title": "Entrar na sessão ao vivo",
+ "live.join.address": "Servidor",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Token de acesso",
+ "live.join.name": "Seu nome",
+ "live.join.color": "Sua cor",
+ "live.join.go": "Entrar",
+ "live.join.failed": "Não foi possível entrar: {why}",
+ "live.join.no_address": "Endereço do servidor não encontrado",
+ "live.join.no_name": "Digite seu nome",
+ "live.join.insecure": "Sem TLS: o token e cada alteração trafegam sem criptografia. Use wss://."
+}

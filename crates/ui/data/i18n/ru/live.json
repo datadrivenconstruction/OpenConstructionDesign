@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Подключиться к сессии…",
+ "live.title": "Совместная сессия",
+ "live.viewer": "Только просмотр: ваши правки не передаются.",
+ "live.pending": "Ещё не подтверждено сервером: {n}",
+ "live.nobody": "В сессии больше никого нет",
+ "live.refused": "Правка отклонена: {why}",
+ "live.undo": "Отменить мою последнюю правку",
+ "live.selected": "Выделено: {items}",
+ "live.holds": "Редактирует: {items}",
+ "live.held_by": "{user} редактирует {items}",
+ "live.join.title": "Подключение к совместной сессии",
+ "live.join.address": "Сервер",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Токен доступа",
+ "live.join.name": "Ваше имя",
+ "live.join.color": "Ваш цвет",
+ "live.join.go": "Подключиться",
+ "live.join.failed": "Не удалось подключиться: {why}",
+ "live.join.no_address": "Адрес сервера не найден",
+ "live.join.no_name": "Введите имя",
+ "live.join.insecure": "Без TLS: токен и все правки передаются по сети незашифрованными. Используйте wss://."
+}

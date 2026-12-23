@@ -234,10 +234,13 @@ impl Model {
             db.execute("DELETE FROM wall_type_layer WHERE wtype=?1", [id])?;
             for (pos, l) in layers.iter().enumerate() {
                 let rid = from[pos].and_then(|p| old.iter().find(|o| o.0 == p)).map(|o| o.1);
-                let rid = rid.unwrap_or_else(|| {
-                    next += 1;
-                    next
-                });
+                let rid = match rid {
+                    Some(r) => r,
+                    None => {
+                        next = crate::live_rows::next_number(db, "wall_type_layer", next + 1)?;
+                        next
+                    }
+                };
                 db.execute(
                     "INSERT INTO wall_type_layer(rowid, wtype, pos, material, thickness) VALUES (?1,?2,?3,?4,?5)",
                     params![rid, id, pos as i64, crate::material_look::assign("wall", &l.material, ""), l.thickness],

@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "লাইভ সেশনে যোগ দিন…",
+ "live.title": "লাইভ সেশন",
+ "live.viewer": "শুধু দেখা: আপনার সম্পাদনা শেয়ার হয় না।",
+ "live.pending": "সার্ভার এখনও নিশ্চিত করেনি: {n}",
+ "live.nobody": "সেশনে আর কেউ নেই",
+ "live.refused": "সম্পাদনা প্রত্যাখ্যাত: {why}",
+ "live.undo": "আমার শেষ সম্পাদনা পূর্বাবস্থায় ফেরান",
+ "live.selected": "নির্বাচিত: {items}",
+ "live.holds": "সম্পাদনা করছেন: {items}",
+ "live.held_by": "{user} {items} সম্পাদনা করছেন",
+ "live.join.title": "লাইভ সেশনে যোগ দিন",
+ "live.join.address": "সার্ভার",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "অ্যাক্সেস টোকেন",
+ "live.join.name": "আপনার নাম",
+ "live.join.color": "আপনার রং",
+ "live.join.go": "যোগ দিন",
+ "live.join.failed": "যোগ দেওয়া যায়নি: {why}",
+ "live.join.no_address": "সার্ভারের ঠিকানা পাওয়া যায়নি",
+ "live.join.no_name": "আপনার নাম লিখুন",
+ "live.join.insecure": "TLS নেই: টোকেন ও প্রতিটি সম্পাদনা এনক্রিপশন ছাড়া নেটওয়ার্কে যায়। wss:// ব্যবহার করুন।"
+}

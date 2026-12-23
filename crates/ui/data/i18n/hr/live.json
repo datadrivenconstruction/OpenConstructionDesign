@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Pridruži se sesiji uživo…",
+ "live.title": "Sesija uživo",
+ "live.viewer": "Samo pregled: vaše izmjene se ne dijele.",
+ "live.pending": "Poslužitelj još nije potvrdio: {n}",
+ "live.nobody": "U sesiji nema nikoga drugog",
+ "live.refused": "Izmjena odbijena: {why}",
+ "live.undo": "Poništi moju zadnju izmjenu",
+ "live.selected": "Odabrano: {items}",
+ "live.holds": "Uređuje: {items}",
+ "live.held_by": "{user} uređuje {items}",
+ "live.join.title": "Pridruži se sesiji uživo",
+ "live.join.address": "Poslužitelj",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Pristupni token",
+ "live.join.name": "Vaše ime",
+ "live.join.color": "Vaša boja",
+ "live.join.go": "Pridruži se",
+ "live.join.failed": "Pridruživanje nije uspjelo: {why}",
+ "live.join.no_address": "Adresa poslužitelja nije pronađena",
+ "live.join.no_name": "Unesite ime",
+ "live.join.insecure": "Bez TLS-a: token i svaka izmjena idu mrežom nešifrirano. Koristite wss://."
+}

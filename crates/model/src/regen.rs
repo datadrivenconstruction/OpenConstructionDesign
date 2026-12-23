@@ -133,6 +133,10 @@ const DERIVED: &[&str] = &[
     "wall_spline_piece",
 ];
 
+pub(crate) fn is_derived(t: &str) -> bool {
+    DERIVED.contains(&t)
+}
+
 fn inert(t: &str) -> bool {
     INERT.contains(&t)
         || t.starts_with("d_")
@@ -321,6 +325,8 @@ pub(crate) struct Index {
     slabs: Option<HashMap<i64, SlabBox>>,
     levels: HashMap<i64, LevelCache>,
     members: Vec<MemberRec>,
+    /// A level being computed in portions, and the change number it was read at.
+    loading: Option<(u64, crate::walls::LevelLoad)>,
 }
 
 #[derive(Clone, Copy)]
@@ -485,7 +491,7 @@ pub(crate) fn logged(
 }
 
 /// Full regeneration of all derived tables.
-#[cfg(test)]
+#[cfg(any(test, feature = "sql-count"))]
 pub(crate) fn full(db: &Connection) -> Result<Inv, Error> {
     full_in(db, None, true)
 }
@@ -1047,6 +1053,12 @@ fn same(a: &Value, b: &Value) -> bool {
     }
 }
 
+/// The first derived row two models of the same content disagree on.
+#[cfg(any(test, feature = "sql-count"))]
+pub(crate) fn derived_diff(a: &Connection, b: &Connection) -> Result<Option<String>, Error> {
+    Ok(diff(&snapshot(a)?, &snapshot(b)?))
+}
+
 /// The first difference between two snapshots.
 fn diff(a: &Snapshot, b: &Snapshot) -> Option<String> {
     for ((t, ra), (_, rb)) in a.iter().zip(b) {
@@ -1181,6 +1193,51 @@ impl crate::Model {
             };
         }
         Ok(())
+    }
+
+    /// Prepares the index in portions of about `budget`, so that the first edit of a large level
+    /// costs no more than the next ones. `true`: nothing left to prepare.
+    pub fn warm_index(&mut self, budget: std::time::Duration) -> Result<bool, Error> {
+        let t = web_time::Instant::now();
+        if self.regen.held || self.regen.owed {
+            return Ok(true);
+        }
+        self.cold_index()?;
+        if self.regen.head.is_none() {
+            // tables of unknown origin: the recompute the next operation would do
+            self.settle_in(true)?;
+            return Ok(true);
+        }
+        let now = self.change_head();
+        if self.regen.loading.as_ref().is_some_and(|l| l.0 != now) {
+            self.regen.loading = None;
+        }
+        loop {
+            if self.regen.loading.is_none() {
+                let next = crate::walls::levels(&self.db)?.into_iter().find(|l| !self.regen.levels.contains_key(&l.0));
+                let Some((l, e)) = next else { return Ok(true) };
+                self.regen.loading = Some((now, crate::walls::LevelLoad::new(&self.db, l, e)?));
+            }
+            if let Some((_, load)) = self.regen.loading.as_mut() {
+                let _s = crate::perf::span("regen.warm");
+                let step = load.step(&self.db)?;
+                if step != Some(false) {
+                    let Some((_, l)) = self.regen.loading.take() else { continue };
+                    let (pieces, overlaps) = match step {
+                        Some(_) => (l.pieces, false),
+                        // overlapping walls: the level is only computed as a whole
+                        None => match crate::walls::level_walls(&self.db, l.level, l.elevation) {
+                            Ok(w) => (w.pieces, !w.overlaps.is_empty()),
+                            Err(_) => return Ok(true),
+                        },
+                    };
+                    self.regen.levels.insert(l.level, LevelCache { env: envelope(&pieces), overlaps, pieces });
+                }
+            }
+            if t.elapsed() >= budget {
+                return Ok(false);
+            }
+        }
     }
 
     /// The derived tables come from another version of the program: the next operation

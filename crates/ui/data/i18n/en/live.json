@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Join live session…",
+ "live.title": "Live session",
+ "live.viewer": "View only: your edits are not shared.",
+ "live.pending": "Not yet confirmed by the server: {n}",
+ "live.nobody": "Nobody else is in the session",
+ "live.refused": "Edit refused: {why}",
+ "live.undo": "Undo my last edit",
+ "live.selected": "Selected: {items}",
+ "live.holds": "Editing: {items}",
+ "live.held_by": "{user} is editing {items}",
+ "live.join.title": "Join live session",
+ "live.join.address": "Server",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Access token",
+ "live.join.name": "Your name",
+ "live.join.color": "Your colour",
+ "live.join.go": "Join",
+ "live.join.failed": "Could not join: {why}",
+ "live.join.no_address": "The server address was not found",
+ "live.join.no_name": "Enter your name",
+ "live.join.insecure": "No TLS: the token and every edit cross the network unencrypted. Use wss://."
+}

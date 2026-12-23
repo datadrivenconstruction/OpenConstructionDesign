@@ -189,7 +189,7 @@ impl Model {
             )?;
             let mut ids = vec![];
             for s in &specs {
-                last += 1;
+                last = crate::live_rows::next_number(db, "shaft", last + 1)?;
                 let id = crate::shafts::write_shaft(db, s, Some(last))?;
                 // the link a later edit of the stair follows: prop(kind, ref=shaft, key)
                 for (k, v) in [("stair", stair as f64), ("margin", margin_in)] {

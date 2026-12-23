@@ -98,6 +98,8 @@ sha2 = "0.10"
 
 [dev-dependencies]
 ddc-model = { path = "../model", features = ["sql-count"] }
+# live-session tests and shots run the relay in process, on WebSocket
+ddc-relay = { path = "../relay" }
 # DXF writer for drawing fixtures in tests only
 ddc-io = { path = "../io", features = ["dxf-write"] }
 # captures graphics validation errors in tests/offscreen_3d.rs; already in the tree: MIT OR Apache-2.0

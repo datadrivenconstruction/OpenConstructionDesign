@@ -33,6 +33,16 @@ fn units_and_underlay_show_one_toast_each() {
 
 /// T2.2: the plan command in the plan view answers instead of doing nothing.
 #[test]
+fn live_join_opens_its_form_and_touches_nothing_else() {
+    let mut a = app();
+    let head = a.ed.model.change_head();
+    assert!(!crate::collab::live_win::join_open(&a));
+    assert!(a.run("data.live_join"));
+    assert!(crate::collab::live_win::join_open(&a), "the join form opens");
+    assert_eq!(a.ed.model.change_head(), head, "joining is not an edit");
+}
+
+#[test]
 fn the_plan_command_in_the_plan_view_says_why_it_did_nothing() {
     let mut a = app();
     crate::sheet_view::deactivate();
@@ -109,7 +119,7 @@ fn every_mapped_command_changes_something_or_says_why() {
 /// Commands that open a window of their own: the window is the answer.
 const OPENS_A_WINDOW: &[&str] = &[
     "data.check", "data.clash", "data.clash_report", "data.classify", "data.compare_version", "data.issue_new",
-    "data.issues", "data.merge_file", "data.mesh_convert", "data.mesh_edit", "data.query", "data.src_conflicts",
+    "data.issues", "data.live_join", "data.merge_file", "data.mesh_convert", "data.mesh_edit", "data.query", "data.src_conflicts",
     "data.src_panel", "gen.rules", "mgr.coords", "mgr.units", "mgr.design_options", "mgr.family_editor", "mgr.family_flex",
     "mgr.family_new", "mgr.keymap", "mgr.level", "mgr.level_rename", "mgr.library", "mgr.load", "mgr.materials", "mgr.pointcloud",
     "mgr.object_styles", "mgr.params", "mgr.phases", "mgr.project_info", "mgr.project_params", "mgr.purge",

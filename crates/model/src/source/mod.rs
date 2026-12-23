@@ -329,7 +329,7 @@ pub fn same_value(a: &J, b: &J) -> bool {
                     x.as_f64().unwrap_or(f64::NAN),
                     y.as_f64().unwrap_or(f64::NAN),
                 );
-                (x - y).abs() <= 1e-9 * x.abs().max(1.0)
+                (x - y).abs() <= (1e-9 * x.abs().max(1.0)).min(0.5)
             }
         },
         _ => a == b,

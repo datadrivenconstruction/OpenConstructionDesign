@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Присъединяване към сесия на живо…",
+ "live.title": "Сесия на живо",
+ "live.viewer": "Само преглед: промените ви не се споделят.",
+ "live.pending": "Още непотвърдено от сървъра: {n}",
+ "live.nobody": "Няма никой друг в сесията",
+ "live.refused": "Промяната е отхвърлена: {why}",
+ "live.undo": "Отмени последната ми промяна",
+ "live.selected": "Избрано: {items}",
+ "live.holds": "Редактира: {items}",
+ "live.held_by": "{user} редактира {items}",
+ "live.join.title": "Присъединяване към сесия на живо",
+ "live.join.address": "Сървър",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Токен за достъп",
+ "live.join.name": "Вашето име",
+ "live.join.color": "Вашият цвят",
+ "live.join.go": "Присъединяване",
+ "live.join.failed": "Неуспешно присъединяване: {why}",
+ "live.join.no_address": "Адресът на сървъра не е намерен",
+ "live.join.no_name": "Въведете име",
+ "live.join.insecure": "Без TLS: токенът и всяка промяна минават по мрежата некриптирани. Използвайте wss://."
+}

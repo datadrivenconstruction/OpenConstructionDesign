@@ -779,7 +779,6 @@ pub fn scene_elements(
 /// The editor scene with the material colours and textures of its solids and masses, as the
 /// 3D view shows them (the editor draws them in the category tone).
 pub fn with_materials(ed: &crate::editor::Editor, scene: ddc_render::Scene) -> ddc_render::Scene {
-    use crate::solid_tools::{SOLID_BASE, SOLID_SPAN};
     let texl = crate::mat_tex::layers(ed);
     let mut masses: std::collections::HashMap<u32, Option<i64>> = Default::default();
     let meshes: Vec<ddc_render::SceneMesh> = scene
@@ -788,8 +787,8 @@ pub fn with_materials(ed: &crate::editor::Editor, scene: ddc_render::Scene) -> d
         .map(|m| {
             let mut m = (**m).clone();
             let e = m.element;
-            let of = if (SOLID_BASE..SOLID_BASE + SOLID_SPAN).contains(&e) {
-                Some(("solid", i64::from(e - SOLID_BASE)))
+            let of = if let Some(id) = crate::solid_tools::solid_of_element(e) {
+                Some(("solid", id))
             } else if (crate::mass_tools::MASS_BASE..crate::mass_tools::MASS_END).contains(&e) {
                 (*masses.entry(e).or_insert_with(|| crate::mass_tools::mass_of_element(&ed.model, e))).map(|id| ("mass", id))
             } else {
@@ -874,9 +873,8 @@ pub fn packed_range(map: &BTreeMap<u32, u32>, (a, b): (u32, u32)) -> Option<(u32
 /// Model key of an element of the editor's own scene (`Editor::scene`): solids by their
 /// number range, the rest through the selection they stand for.
 fn editor_key(ed: &crate::editor::Editor, e: u32) -> Option<ElKey> {
-    use crate::solid_tools::{SOLID_BASE, SOLID_SPAN};
-    if (SOLID_BASE..SOLID_BASE + SOLID_SPAN).contains(&e) {
-        return Some(("solid".to_string(), i64::from(e - SOLID_BASE)));
+    if let Some(id) = crate::solid_tools::solid_of_element(e) {
+        return Some(("solid".to_string(), id));
     }
     let s = ed.sel_of_element(e)?;
     crate::phase_ui::sel_ref(s).map(|(t, i)| (t.to_string(), i))

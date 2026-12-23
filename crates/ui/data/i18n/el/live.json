@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Συμμετοχή σε ζωντανή συνεδρία…",
+ "live.title": "Ζωντανή συνεδρία",
+ "live.viewer": "Μόνο προβολή: οι αλλαγές σας δεν κοινοποιούνται.",
+ "live.pending": "Δεν επιβεβαιώθηκε ακόμη από τον διακομιστή: {n}",
+ "live.nobody": "Κανείς άλλος στη συνεδρία",
+ "live.refused": "Η αλλαγή απορρίφθηκε: {why}",
+ "live.undo": "Αναίρεση της τελευταίας μου αλλαγής",
+ "live.selected": "Επιλεγμένα: {items}",
+ "live.holds": "Επεξεργάζεται: {items}",
+ "live.held_by": "Ο/Η {user} επεξεργάζεται {items}",
+ "live.join.title": "Συμμετοχή σε ζωντανή συνεδρία",
+ "live.join.address": "Διακομιστής",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Διακριτικό πρόσβασης",
+ "live.join.name": "Το όνομά σας",
+ "live.join.color": "Το χρώμα σας",
+ "live.join.go": "Συμμετοχή",
+ "live.join.failed": "Αδύνατη η συμμετοχή: {why}",
+ "live.join.no_address": "Η διεύθυνση του διακομιστή δεν βρέθηκε",
+ "live.join.no_name": "Εισαγάγετε το όνομά σας",
+ "live.join.insecure": "Χωρίς TLS: το διακριτικό και κάθε αλλαγή περνούν μη κρυπτογραφημένα. Χρησιμοποιήστε wss://."
+}

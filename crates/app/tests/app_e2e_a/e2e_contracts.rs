@@ -361,6 +361,7 @@ fn exercise(c: &Check, k: &Keys) -> (Vec<String>, Vec<String>) {
     }
     let toasts0 = fx.app.sh.toasts.live.len();
     let before = data(&fx.app.ed.model);
+    ddc_model::live_rows::probe::label(&c.id);
     let ran = fx.app.run(&c.id);
     // the mouse scheme is process-wide: a work style row must not leave another one behind
     ddc_app::nav_scheme::set(ddc_app::nav_scheme::Scheme::Pro);
@@ -477,7 +478,9 @@ fn report() -> &'static Report {
                 } else {
                     rep.ran += 1;
                 }
-                match std::panic::catch_unwind(AssertUnwindSafe(|| exercise(&c, &k))) {
+                let done = std::panic::catch_unwind(AssertUnwindSafe(|| exercise(&c, &k)));
+                ddc_model::live_rows::probe::label("");
+                match done {
                     Ok((b, raw)) => {
                         rep.behaviour.extend(b);
                         rep.raw.extend(raw);

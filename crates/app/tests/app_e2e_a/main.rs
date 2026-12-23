@@ -9,6 +9,7 @@ mod e2e_common;
 
 mod dialog_probe_coverage;
 mod e2e_contracts;
+mod e2e_live;
 mod e2e_mep_manual;
 mod e2e_merge_compare;
 mod e2e_registry;

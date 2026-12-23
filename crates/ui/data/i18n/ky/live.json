@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "Биргелешкен сессияга кошулуу…",
+ "live.title": "Биргелешкен сессия",
+ "live.viewer": "Көрүү гана: түзөтүүлөрүңүз бөлүшүлбөйт.",
+ "live.pending": "Сервер азырынча ырастаган жок: {n}",
+ "live.nobody": "Сессияда башка эч ким жок",
+ "live.refused": "Түзөтүү четке кагылды: {why}",
+ "live.undo": "Акыркы түзөтүүмдү жокко чыгаруу",
+ "live.selected": "Тандалган: {items}",
+ "live.holds": "Түзөтүүдө: {items}",
+ "live.held_by": "{user} түзөтүүдө: {items}",
+ "live.join.title": "Биргелешкен сессияга кошулуу",
+ "live.join.address": "Сервер",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "Кирүү токени",
+ "live.join.name": "Атыңыз",
+ "live.join.color": "Түсүңүз",
+ "live.join.go": "Кошулуу",
+ "live.join.failed": "Кошулуу мүмкүн болбоду: {why}",
+ "live.join.no_address": "Сервердин дареги табылган жок",
+ "live.join.no_name": "Атыңызды киргизиңиз",
+ "live.join.insecure": "TLS жок: токен жана ар бир түзөтүү тармак аркылуу шифрсиз өтөт. wss:// колдонуңуз."
+}

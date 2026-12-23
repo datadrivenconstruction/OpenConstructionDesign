@@ -1,0 +1,23 @@
+{
+ "cmd.data.live_join": "加入实时会话…",
+ "live.title": "实时会话",
+ "live.viewer": "仅查看：您的编辑不会共享。",
+ "live.pending": "服务器尚未确认：{n}",
+ "live.nobody": "会话中没有其他人",
+ "live.refused": "编辑被拒绝：{why}",
+ "live.undo": "撤销我的上一次编辑",
+ "live.selected": "已选择：{items}",
+ "live.holds": "正在编辑：{items}",
+ "live.held_by": "{user} 正在编辑 {items}",
+ "live.join.title": "加入实时会话",
+ "live.join.address": "服务器",
+ "live.join.address_hint": "wss://host:port",
+ "live.join.token": "访问令牌",
+ "live.join.name": "您的名字",
+ "live.join.color": "您的颜色",
+ "live.join.go": "加入",
+ "live.join.failed": "无法加入：{why}",
+ "live.join.no_address": "找不到服务器地址",
+ "live.join.no_name": "请输入名字",
+ "live.join.insecure": "未使用 TLS：令牌和每次编辑都以明文在网络上传输。请使用 wss://。"
+}

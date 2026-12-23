@@ -733,6 +733,10 @@ fn id_col(table: &str) -> &'static str {
 const ARCHIVE_DDL: &str = "CREATE TABLE IF NOT EXISTS wall_type_archive(id INTEGER PRIMARY KEY, \
      name TEXT NOT NULL, src_id INTEGER NOT NULL, at TEXT NOT NULL, rows TEXT NOT NULL)";
 
+pub(crate) fn ensure_archive(db: &Connection) -> Result<(), Error> {
+    Ok(db.execute_batch(ARCHIVE_DDL)?)
+}
+
 fn snapshot(db: &Connection, id: i64) -> Result<J, Error> {
     let mut out = vec![];
     for (t, cond) in OWNED {

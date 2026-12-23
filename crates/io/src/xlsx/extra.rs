@@ -199,7 +199,8 @@ fn err<E: std::fmt::Display>(e: E) -> String {
 }
 
 fn same(a: f64, b: f64) -> bool {
-    (a - b).abs() <= EPS * (1.0 + a.abs().max(b.abs()))
+    // two large ids one apart are not the same
+    (a - b).abs() <= (EPS * (1.0 + a.abs().max(b.abs()))).min(0.5)
 }
 
 fn blank(d: &Data) -> bool {
