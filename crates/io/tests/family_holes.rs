@@ -66,3 +66,14 @@ fn a_body_that_cannot_be_cut_is_reported_and_not_written() {
         assert!(e.contains("Box") && e.contains("could not be cut"), "{ext}: {e}");
     }
 }
+
+#[test]
+fn a_nested_family_that_cannot_be_cut_is_not_written_either() {
+    let def = "family Rack\nnest S1 Sieve at(0, 0, 0)\nbegin\nfamily Sieve\n\
+        extrude Box rect(0, 0, 8010mm, 40mm) z(0, 10mm)\n\
+        extrude Hole circle(10mm, 20mm, 3mm) z(0, 10mm) void array(800, 10mm, 0, 0)\nend\n";
+    for ext in ["step", "glb"] {
+        let e = file_bytes(def, ext, None).map(|b| b.len()).unwrap_err();
+        assert!(e.contains("could not be cut"), "{ext}: {e}");
+    }
+}
