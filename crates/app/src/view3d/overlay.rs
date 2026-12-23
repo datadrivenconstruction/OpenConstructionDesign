@@ -181,6 +181,7 @@ pub fn show(
     // the edit HUD stacks below the view bar in the same corner
     crate::quick::hud::reserve_corner(&ctx, r.response.rect);
 
+    let bar_rect = r.response.rect;
     let mut box_rect = None;
     if v.section_box.is_some() || v.free.is_some() {
         let r = egui::Area::new(id.with("v3d_box"))
@@ -297,15 +298,9 @@ pub fn show(
             let hint_id = id.with("v3d_hint");
             let base = hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control);
             let size = ddc_ui::z::on_view_rect(&ctx, hint_id).map(|r| r.size());
-            let at = egui::pos2(rect.center().x, hint_clear(base, rect.center().x, size, box_rect));
-            // the strip never lies on the selected element: it waits until the model is clear of it
-            let plate = size.map(|s| egui::Rect::from_min_max(egui::pos2(at.x - s.x / 2.0, at.y - s.y), at));
-            let covered = plate
-                .zip(crate::ui_kit::free_spot::selection(&ctx))
-                .is_some_and(|(p, s)| p.intersects(s));
-            if covered {
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
-            } else {
+            let sel = crate::ui_kit::free_spot::selection(&ctx);
+            // the strip never lies on the selected element: with no free spot it waits
+            if let Some(at) = hint_spot(rect, size, base, box_rect, bar_rect, sel) {
                 let r = ddc_ui::z::on_view(&ctx, hint_id, egui::Align2::CENTER_BOTTOM, at, rect, |ui| {
                     frame(v.dark).show(ui, |ui| {
                         ui.label(text);
@@ -315,6 +310,8 @@ pub fn show(
                     });
                 });
                 ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r)));
+            } else {
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_hint"), None::<egui::Rect>));
             }
         }
     }
@@ -346,6 +343,33 @@ pub fn show(
 /// corner (its bottom margin, frame margins and one control row), with a small gap.
 pub(crate) fn hint_bottom(canvas_bottom: f32, control: f32) -> f32 {
     canvas_bottom - (space::SM + 2.0 * space::XS + control + space::XS)
+}
+
+/// Bottom centre of the navigation hint, clear of the selection: the middle of the view (above
+/// the section box panel when they would cross), else beside that panel, else along the top
+/// beside the view bar. None when the selection leaves no spot.
+pub(crate) fn hint_spot(
+    view: egui::Rect,
+    size: Option<egui::Vec2>,
+    bottom: f32,
+    panel: Option<egui::Rect>,
+    bar: egui::Rect,
+    sel: Option<egui::Rect>,
+) -> Option<egui::Pos2> {
+    let cx = view.center().x;
+    let first = egui::pos2(cx, hint_clear(bottom, cx, size, panel));
+    let Some(s) = size else { return Some(first) };
+    let plate = |at: egui::Pos2| egui::Rect::from_min_max(egui::pos2(at.x - s.x / 2.0, at.y - s.y), egui::pos2(at.x + s.x / 2.0, at.y));
+    let on_sel = |p: egui::Rect| sel.is_some_and(|r| p.intersects(r));
+    if !on_sel(plate(first)) {
+        return Some(first);
+    }
+    let beside = panel.map(|p| egui::pos2(cx.max(p.right() + space::XS + s.x / 2.0), bottom));
+    let top = egui::pos2(cx.min(bar.left() - space::XS - s.x / 2.0), view.top() + space::SM + s.y);
+    beside.into_iter().chain([top]).find(|&at| {
+        let p = plate(at);
+        view.expand(0.5).contains_rect(p) && !panel.is_some_and(|b| p.intersects(b)) && !p.intersects(bar) && !on_sel(p)
+    })
 }
 
 /// Bottom edge of the navigation hint, lifted above the section box panel when its plate
