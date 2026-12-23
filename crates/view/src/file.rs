@@ -30,7 +30,11 @@ fn failed(e: Error) -> SourceError {
 
 fn bounds(scene: &Scene) -> Aabb {
     let mut b = Aabb::EMPTY;
-    scene.boxes().iter().filter(|x| !x.is_empty()).for_each(|x| b.union(x));
+    scene
+        .boxes()
+        .iter()
+        .filter(|x| !x.is_empty())
+        .for_each(|x| b.union(x));
     b
 }
 
@@ -107,7 +111,10 @@ impl<S: ReadAt + Send + Sync> ViewSource<S> {
         }
         let k = id.0 - 1;
         let boxes = k < n;
-        let c = self.file.chunks.get((if boxes { k } else { k.checked_sub(n)? }) as usize)?;
+        let c = self
+            .file
+            .chunks
+            .get((if boxes { k } else { k.checked_sub(n)? }) as usize)?;
         let items = u64::from(c.items);
         let triangles = if boxes { items * 12 } else { u64::from(c.tris) };
         Some(PartInfo {
@@ -117,9 +124,17 @@ impl<S: ReadAt + Send + Sync> ViewSource<S> {
             triangles,
             vertices: triangles * 3,
             instances: if boxes { 0 } else { items },
-            bytes: if boxes { triangles * 36 + items * 96 } else { c.bytes() },
+            bytes: if boxes {
+                triangles * 36 + items * 96
+            } else {
+                c.bytes()
+            },
             stamp: c.stamp(),
-            error: if boxes { (c.bounds.max - c.bounds.min).length() } else { 0.0 },
+            error: if boxes {
+                (c.bounds.max - c.bounds.min).length()
+            } else {
+                0.0
+            },
             overview: boxes,
             stand_in: (!boxes).then(|| PartId(k - n + 1)),
             pinned: false,
@@ -157,7 +172,9 @@ impl<S: ReadAt + Send + Sync> SceneSource for ViewSource<S> {
 
     // a view file never changes under its source, so the revision stays 0
     fn parts(&self) -> Result<Vec<PartInfo>, SourceError> {
-        Ok((0..=2 * self.chunks()).filter_map(|i| self.info_of(PartId(i))).collect())
+        Ok((0..=2 * self.chunks())
+            .filter_map(|i| self.info_of(PartId(i)))
+            .collect())
     }
 
     fn load(
@@ -220,7 +237,11 @@ mod tests {
         ViewSource::new(ViewFile::open(bytes, Some(9)).unwrap())
     }
 
-    fn all(s: &ViewSource<Vec<u8>>, budget: &Budget, wants: &[Want]) -> Vec<(PartId, Result<Part, SourceError>)> {
+    fn all(
+        s: &ViewSource<Vec<u8>>,
+        budget: &Budget,
+        wants: &[Want],
+    ) -> Vec<(PartId, Result<Part, SourceError>)> {
         let mut out = vec![];
         s.load(wants, budget, &mut |id, p| out.push((id, p)));
         out
@@ -233,18 +254,36 @@ mod tests {
         assert_eq!(parts.len(), 5);
         assert!(parts[0].pinned && parts[0].stand_in.is_none());
         for p in parts.iter().filter(|p| !p.overview) {
-            assert!(parts.iter().any(|o| o.overview && !o.pinned && Some(o.id) == p.stand_in && o.bounds == p.bounds));
+            assert!(parts.iter().any(|o| o.overview
+                && !o.pinned
+                && Some(o.id) == p.stand_in
+                && o.bounds == p.bounds));
         }
         let budget = Budget::new(1 << 20);
-        let wants: Vec<Want> = parts.iter().map(|p| Want { part: p.id, ..Want::default() }).collect();
+        let wants: Vec<Want> = parts
+            .iter()
+            .map(|p| Want {
+                part: p.id,
+                ..Want::default()
+            })
+            .collect();
         let got = all(&s, &budget, &wants);
         assert_eq!(got.len(), 5);
         assert!(budget.used() > 0);
         let full = s.parts_of(2).unwrap();
         assert_eq!(full.len(), 1);
-        let part = got.iter().find(|g| g.0 == full[0]).unwrap().1.as_ref().unwrap();
+        let part = got
+            .iter()
+            .find(|g| g.0 == full[0])
+            .unwrap()
+            .1
+            .as_ref()
+            .unwrap();
         assert_eq!((part.elements.len(), part.elements[0].0), (1, 2));
-        assert_eq!(part.stamp, parts.iter().find(|p| p.id == full[0]).unwrap().stamp);
+        assert_eq!(
+            part.stamp,
+            parts.iter().find(|p| p.id == full[0]).unwrap().stamp
+        );
         drop(got);
         assert_eq!(budget.used(), 0);
     }
@@ -259,10 +298,26 @@ mod tests {
         let stop = Cancel::new();
         stop.cancel();
         let wants = [
-            Want { part: parts[2].id, priority: 2.0, ..Want::default() },
-            Want { part: parts[1].id, priority: 1.0, ..Want::default() },
-            Want { part: parts[1].id, cancel: stop, ..Want::default() },
-            Want { part: PartId(77), priority: -1.0, ..Want::default() },
+            Want {
+                part: parts[2].id,
+                priority: 2.0,
+                ..Want::default()
+            },
+            Want {
+                part: parts[1].id,
+                priority: 1.0,
+                ..Want::default()
+            },
+            Want {
+                part: parts[1].id,
+                cancel: stop,
+                ..Want::default()
+            },
+            Want {
+                part: PartId(77),
+                priority: -1.0,
+                ..Want::default()
+            },
         ];
         let got = all(&s, &Budget::new(1 << 20), &wants);
         assert!(matches!(got[0].1, Err(SourceError::Damaged(_))));
@@ -271,6 +326,9 @@ mod tests {
         assert!(matches!(got[3].1, Err(SourceError::NotFound)));
         let tight = all(&s, &Budget::new(1), &wants[1..2]);
         assert!(matches!(tight[0].1, Err(SourceError::OverBudget { .. })));
-        assert!(matches!(s.exact(1, &Cancel::new()), Err(SourceError::Unsupported)));
+        assert!(matches!(
+            s.exact(1, &Cancel::new()),
+            Err(SourceError::Unsupported)
+        ));
     }
 }

@@ -3,13 +3,14 @@
 //! ddc-view: what a viewer needs beside the renderer. No UI toolkit, no project database.
 
 pub mod chain;
+mod file;
 pub mod fill;
 pub mod measure;
 mod memory;
+mod overlay;
 mod paging;
 pub mod section;
 pub mod select;
-mod file;
 mod source;
 mod viewer;
 pub mod visible;
@@ -20,6 +21,7 @@ pub use ddc_render::{
 };
 pub use file::ViewSource;
 pub use memory::MemorySource;
+pub use overlay::Overlay;
 pub use paging::*;
 pub use source::*;
 pub use viewer::Viewer;

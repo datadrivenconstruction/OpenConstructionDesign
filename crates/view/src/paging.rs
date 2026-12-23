@@ -194,6 +194,14 @@ impl Pager {
         !self.loading.is_empty()
     }
 
+    /// The budget from now on; what no longer fits is given up by the next plan.
+    pub fn set_limit(&mut self, limit: u64) {
+        if limit != self.limit {
+            self.limit = limit;
+            self.full.clear();
+        }
+    }
+
     pub fn damaged(&self) -> impl Iterator<Item = PartId> + '_ {
         self.failed.keys().copied()
     }
@@ -337,7 +345,11 @@ impl Pager {
             for part in std::mem::take(&mut self.full) {
                 let cancel = Cancel::new();
                 self.loading.insert(part, cancel.clone());
-                plan.wants.push(Want { part, priority: keep.get(&part).copied().unwrap_or(0.0), cancel });
+                plan.wants.push(Want {
+                    part,
+                    priority: keep.get(&part).copied().unwrap_or(0.0),
+                    cancel,
+                });
             }
         }
         plan.wanted = keep.len();
@@ -584,11 +596,22 @@ mod tests {
         assert!(p.plan(&view(5000.0), &[]).wants.is_empty(), "still pending");
         let full = SourceError::OverBudget { need: 2, free: 1 };
         p.failed(PartId(0), &full);
-        assert_eq!(p.plan(&view(5000.0), &[]).wants.len(), 1, "no hole is left for good");
+        assert_eq!(
+            p.plan(&view(5000.0), &[]).wants.len(),
+            1,
+            "no hole is left for good"
+        );
         p.failed(PartId(0), &full);
-        assert!(p.plan(&view(5000.0), &[]).wants.is_empty(), "but not every frame");
+        assert!(
+            p.plan(&view(5000.0), &[]).wants.is_empty(),
+            "but not every frame"
+        );
         assert!(!p.busy());
-        assert_eq!(p.plan(&view(20.0), &[]).wants.len(), 3, "another view asks again");
+        assert_eq!(
+            p.plan(&view(20.0), &[]).wants.len(),
+            3,
+            "another view asks again"
+        );
     }
 
     fn drawn(p: &Pager) -> Vec<u32> {
