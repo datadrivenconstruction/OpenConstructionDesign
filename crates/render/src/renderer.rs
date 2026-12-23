@@ -2901,8 +2901,8 @@ impl NoGroups {
         let empty_bg = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &empty_bgl, entries: &[] });
         let table_bgl = crate::vpack::table_layout(device);
         // a new texture reads as zeros
-        let rows = crate::vpack::row_numbers(device);
-        let table = crate::vpack::Page::new(device, &table_bgl, &rows, (1, 1));
+        let starts = crate::vpack::table_starts(device);
+        let table = crate::vpack::Page::new(device, &table_bgl, &starts, (1, 1), 1);
         Self { empty_bgl, empty_bg, table_bgl, table }
     }
 
