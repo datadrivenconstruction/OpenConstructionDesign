@@ -665,9 +665,13 @@ fn capture_smooth(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), smoot
     let _quiet = crate::ai::render_off::CaptureGuard::on();
     // the canvas alone, as the agent's pictures: without chrome it fills the window at any size
     let clean = std::mem::replace(&mut app.chrome.fold.clean, true);
+    let _ = shot::take_failure();
     let r = capture_clean(rs, app, want, smooth, step);
     app.chrome.fold.clean = clean;
-    r
+    match shot::take_failure() {
+        Some(e) => Err(format!("offscreen rendering failed: {e}")),
+        None => r,
+    }
 }
 
 fn capture_clean(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), smooth: u32, step: Step<'_>) -> Result<Timed, String> {
