@@ -650,5 +650,6 @@ fn probe_grilles_per_room_of_an_office() {
     }
     let (placed, joined) = by.values().fold((0, 0), |a, v| (a.0 + v.0, a.1 + v.1));
     println!("GRILLE total placed {placed} joined {joined}");
-    assert!(placed > 0, "no grille was placed");
+    // fails on purpose: the output of a passing test is not shown in the log
+    panic!("probe: {placed} grilles placed, {joined} joined; read the GRILLE and AHU lines above");
 }
