@@ -191,6 +191,38 @@ fn a_file_cut_short_or_empty_is_an_error_and_adds_nothing() {
     assert_eq!(count(&m, "SELECT count(*) FROM level"), 0);
 }
 
+#[test]
+fn a_broken_reference_is_named_and_the_other_wall_still_arrives() {
+    let text = export(&source((0.0, 0.0)), IfcSchema::Ifc4);
+    let lines: Vec<&str> = text.lines().collect();
+    let first = lines[wall_lines(&lines)[0]];
+    // the placement of the first wall: the first reference after its name
+    let place = first.split("',").last().unwrap();
+    let place = place.split(',').find(|a| a.starts_with('#')).unwrap();
+    let cut: Vec<&str> = lines
+        .iter()
+        .copied()
+        .filter(|l| !l.starts_with(&format!("{place}=")))
+        .collect();
+    assert_eq!(cut.len(), lines.len() - 1, "{first}");
+
+    let mut m = Model::open(":memory:").unwrap();
+    let rep = import_ifc(&mut m, (cut.join("\n") + "\n").as_bytes()).unwrap();
+    let missing = format!("refers to missing {place}");
+    assert!(
+        rep.warnings.iter().any(|w| w.contains(&missing)),
+        "{:?}",
+        rep.warnings
+    );
+    let walls = count(&m, "SELECT count(*) FROM wall");
+    assert!(walls >= 1, "the sound wall is lost: {:?}", rep.skipped);
+    assert!(
+        walls == 2 || !rep.skipped.is_empty(),
+        "one wall vanished without a line: {:?}",
+        rep.warnings
+    );
+}
+
 /// National grid coordinates, in metres.
 #[test]
 fn walls_and_doors_far_from_the_origin_keep_their_place() {
