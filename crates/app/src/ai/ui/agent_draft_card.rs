@@ -10,7 +10,7 @@ use super::plan_card::{Ask, Tone};
 use super::{Action, Cx, Facts};
 use crate::ai::session::{AgentDraftView, AgentOp};
 use crate::deliver::Outputs;
-use crate::deliver::Replace;
+use crate::deliver::{Replace, Ticks};
 use ddc_model::{ElKey, RowKind};
 use ddc_ui::theme::Role;
 use egui::{self, RichText, Ui};
@@ -87,15 +87,20 @@ fn op_row(
 }
 
 /// The files this draft's Apply writes, ticked as the agent asked and the person's to change.
+fn files_id(d: &AgentDraftView) -> egui::Id {
+    egui::Id::new(("ag7.card.files", d.actor.as_str(), d.number))
+}
+
 fn files(ui: &mut Ui, cx: &Cx<'_>, d: &AgentDraftView) -> Option<(Outputs, Replace)> {
     let asked = d.plan.deliver?;
-    let id = egui::Id::new(("ag7.card.files", d.actor.as_str(), d.number));
-    let (mut o, mut replace) = match ui.ctx().data(|m| m.get_temp::<(Outputs, Outputs, Replace)>(id)) {
-        Some((was, ticked, replace)) if was == asked => (ticked, replace),
-        _ => (asked, Replace::default()),
+    let id = files_id(d);
+    let (mut o, mut ticks) = match ui.ctx().data(|m| m.get_temp::<(Outputs, Outputs, Ticks)>(id)) {
+        Some((was, ticked, ticks)) if was == asked => (ticked, ticks),
+        _ => (asked, Ticks::default()),
     };
-    files_row(ui, cx, &mut o, &mut replace);
-    ui.ctx().data_mut(|m| m.insert_temp(id, (asked, o, replace)));
+    files_row(ui, cx, &mut o, &mut ticks);
+    let replace = ticks.replace;
+    ui.ctx().data_mut(|m| m.insert_temp(id, (asked, o, ticks)));
     Some((o, replace))
 }
 
@@ -117,6 +122,7 @@ fn buttons(
         let (a, go) = reject_confirm(ui, th, cat, n, &cat.t("agent_draft.card.discard.desc"), seen);
         asking = a;
         if go {
+            ui.ctx().data_mut(|m| m.remove::<(Outputs, Outputs, Ticks)>(files_id(d)));
             acts.push(Action::DiscardAgentDraft(d.actor.clone()));
         }
     } else {
@@ -170,6 +176,7 @@ fn buttons(
                 let (a, go) = reject_step(false, !d.ops.is_empty(), Ask::Reject);
                 asking = a;
                 if go {
+                    ui.ctx().data_mut(|m| m.remove::<(Outputs, Outputs, Ticks)>(files_id(d)));
                     acts.push(Action::DiscardAgentDraft(d.actor.clone()));
                 }
             }
