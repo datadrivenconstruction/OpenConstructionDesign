@@ -276,7 +276,7 @@ mod tests {
         let d = dir("sweep");
         let t = d.join("m.ifc");
         let (old, young, theirs) = (own_path(&t, "post"), own_path(&t, "part"), d.join("m.ifc.part"));
-        let past = std::time::SystemTime::now() - std::time::Duration::from_secs(48 * 3600);
+        let past = web_time::SystemTime::now() - std::time::Duration::from_secs(48 * 3600);
         for f in [&old, &young, &theirs] {
             fs::write(f, b"x").unwrap();
         }
