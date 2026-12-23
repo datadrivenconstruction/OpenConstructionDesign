@@ -858,6 +858,9 @@ impl Model {
                 }
             }
         }
+        if ddc_geom::cancel::requested() {
+            return Err(Error::Cancelled);
+        }
         if !bb[0].is_finite() {
             return Ok(PlanView {
                 prims,
@@ -930,9 +933,6 @@ impl Model {
                 b: (s, z1 + ext),
                 bubbles: (false, true),
             });
-        }
-        if ddc_geom::cancel::requested() {
-            return Err(Error::Cancelled);
         }
         Ok(PlanView { prims, bbox: bb })
     }

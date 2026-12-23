@@ -138,6 +138,8 @@ impl Lay<'_> {
         }
         let mut n = drawn(self.m, self, a.level, &i.marks.levels, &a.content, scale, &a.raw, i.title.clone())?;
         (n.shows, n.marks, n.redrawn) = (i.shows.clone(), i.marks.clone(), true);
+        #[cfg(test)]
+        super::dset_count::REDRAWN.with(|c| c.set(c.get() + 1));
         if let Some(Crop::Own(c)) = i.crop {
             (n.draw.bbox, n.crop) = (c, Some(Crop::Own(c)));
         }

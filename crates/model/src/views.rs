@@ -486,6 +486,7 @@ impl Model {
         let hosts: std::collections::HashSet<i64> =
             self.host_cuts()?.into_iter().filter(|h| h.1 == "wall").map(|h| h.2).collect();
         for (i, w) in walls.iter().enumerate() {
+            ddc_geom::cancel::check().map_err(|_| Error::Cancelled)?;
             let rel = spec.cut_height - w.base_offset;
             // under a roof the top follows the profile: cut where the wall is above the plane, "behind" it below
             let profiled = w.top.as_ref();
@@ -813,6 +814,7 @@ impl Model {
             }
         }
         self.hide_in_drawing(crate::phases::ViewKey::Plan(spec.level), &mut prims)?;
+        ddc_geom::cancel::check().map_err(|_| Error::Cancelled)?;
         Ok(PlanView { prims, bbox })
     }
 }
