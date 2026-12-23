@@ -47,6 +47,11 @@ impl Token {
         Self { end: Some(at), ..self.clone() }
     }
 
+    /// This token, the same stop and meter, that also ends at `at` if that is sooner.
+    pub fn within(&self, at: Instant) -> Self {
+        Self { end: Some(self.end.map_or(at, |e| e.min(at))), ..self.clone() }
+    }
+
     /// This token, cancelled with `flag` too; cancelling the token leaves `flag` alone.
     pub fn following(&self, flag: Arc<AtomicBool>) -> Self {
         let mut t = self.clone();

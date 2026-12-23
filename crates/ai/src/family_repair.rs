@@ -378,8 +378,16 @@ impl RepairState {
 /// The local repair of a refused text, when it changes anything.
 pub fn repaired(text: &str) -> Option<ddc_geom::component::repair::Repaired> {
     use ddc_geom::component::{parts, repair};
+    // it builds the family: once for a text
+    if let Some(done) = crate::family_check::kept_repair(text) {
+        return done;
+    }
     let fixed = repair::repair(&parts::embed(text));
-    (!fixed.notes.is_empty()).then_some(fixed)
+    let fixed = (!fixed.notes.is_empty()).then_some(fixed);
+    if !ddc_geom::cancel::requested() {
+        crate::family_check::keep_repair(text, fixed.clone());
+    }
+    fixed
 }
 
 fn family_name(text: &str) -> String {

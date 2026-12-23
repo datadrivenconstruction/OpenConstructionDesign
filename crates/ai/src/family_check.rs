@@ -5,13 +5,14 @@
 //! in place.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
-
+use ddc_geom::component::repair::Repaired;
 use ddc_geom::component::validate::{validate, Finding, Limits, Report, Severity};
 
 thread_local! {
     static STEPPED: Cell<bool> = const { Cell::new(false) };
-    static KEPT: RefCell<HashMap<String, Report>> = RefCell::new(HashMap::new());
+    /// Oldest first; the flag: the check was stopped, so the report serves one set of calls.
+    static KEPT: RefCell<Vec<(String, Report, bool)>> = const { RefCell::new(Vec::new()) };
+    static REPAIRS: RefCell<Vec<(String, Option<Repaired>)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Reports kept between calls; one turn asks for a few texts.
@@ -35,17 +36,46 @@ pub fn is_stepped() -> bool {
 
 /// The finished check of `text`.
 pub fn keep(text: &str, report: Report) {
+    put(text, report, false);
+}
+
+/// The report of a check that was stopped: gone at the next [`forget_stopped`].
+pub fn keep_stopped(text: &str, report: Report) {
+    put(text, report, true);
+}
+
+pub fn forget_stopped() {
+    KEPT.with(|k| k.borrow_mut().retain(|e| !e.2));
+}
+
+fn put(text: &str, report: Report, stopped: bool) {
     KEPT.with(|k| {
         let mut k = k.borrow_mut();
+        k.retain(|e| e.0 != text);
         if k.len() >= KEEP {
-            k.clear();
+            k.remove(0);
         }
-        k.insert(text.to_string(), report);
+        k.push((text.to_string(), report, stopped));
     });
 }
 
 pub fn kept(text: &str) -> Option<Report> {
-    KEPT.with(|k| k.borrow().get(text).cloned())
+    KEPT.with(|k| k.borrow().iter().find(|e| e.0 == text).map(|e| e.1.clone()))
+}
+
+/// The local repair of `text` once made; the inner `None`: it changes nothing.
+pub fn kept_repair(text: &str) -> Option<Option<Repaired>> {
+    REPAIRS.with(|r| r.borrow().iter().find(|e| e.0 == text).map(|e| e.1.clone()))
+}
+
+pub(crate) fn keep_repair(text: &str, fixed: Option<Repaired>) {
+    REPAIRS.with(|r| {
+        let mut r = r.borrow_mut();
+        if r.len() >= KEEP {
+            r.remove(0);
+        }
+        r.push((text.to_string(), fixed));
+    });
 }
 
 pub(crate) fn report(text: &str) -> Report {
@@ -77,5 +107,18 @@ mod tests {
         keep(text, done.clone());
         assert_eq!(stepped(|| report(text)), done);
         assert!(!is_stepped());
+    }
+
+    #[test]
+    fn the_oldest_report_goes_first_and_a_stopped_one_is_not_kept() {
+        let r = Report { ok: true, findings: vec![], stats: Default::default() };
+        for i in 0..KEEP + 1 {
+            keep(&format!("t{i}"), r.clone());
+        }
+        assert!(kept("t0").is_none() && kept("t1").is_some() && kept(&format!("t{KEEP}")).is_some());
+        keep_stopped("cut", r);
+        assert!(kept("cut").is_some(), "the calls that waited for it read it");
+        forget_stopped();
+        assert!(kept("cut").is_none() && kept("t2").is_some());
     }
 }

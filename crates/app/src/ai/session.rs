@@ -723,6 +723,8 @@ pub struct Core {
     turn_wait: Option<TurnWait>,
     /// The family check the calls of the waiting step need (browser build).
     pub(super) fam_wait: Option<super::fam_wait::Wait>,
+    /// The calls got every report they waited for.
+    pub(super) fam_ready: bool,
     /// When the running turn began; its length goes to the log with the turn.
     turn_t0: Option<Instant>,
     /// The chat tool step running now, if any.
@@ -2097,6 +2099,7 @@ impl Core {
             return;
         }
         super::fam_wait::end(self);
+        ddc_ai::family_check::forget_stopped();
         let status = match &res {
             Ok(TurnEnd::Answered) => "ok",
             Ok(TurnEnd::LimitHit(_)) => "limit",
@@ -2614,6 +2617,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         checkpoints: Default::default(),
         turn_wait: None,
         fam_wait: None,
+        fam_ready: false,
         turn_t0: None,
         step_link: {
             let link = Arc::new(StepLink::default());

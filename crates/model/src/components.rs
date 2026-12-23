@@ -454,6 +454,10 @@ fn left_out(def: &str, tv: &str, iv: &str) -> Arc<Vec<String>> {
         return v.clone();
     }
     let v = Arc::new(repair::left_out(def, tv, iv));
+    // what a stop left out says nothing about the family
+    if ddc_geom::cancel::requested() {
+        return v;
+    }
     let mut kept = lock();
     let map = kept.get_or_insert_with(HashMap::new);
     if map.len() >= 4096 {
