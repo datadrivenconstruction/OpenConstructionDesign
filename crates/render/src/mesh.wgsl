@@ -29,7 +29,7 @@ struct VIn {
     @location(7) m3: vec4<f32>,
 };
 @group(3) @binding(0) var vtab: texture_2d<u32>;
-// x: the first row of this run's table in the page
+// x: the first texel of this run's table in the page
 @group(3) @binding(1) var<uniform> vtab_at: vec4<u32>;
 struct VOut {
     @builtin(position) clip: vec4<f32>,
@@ -62,7 +62,8 @@ fn mix32(x: u32) -> u32 {
 
 fn vt(i: u32) -> vec4<u32> {
     let w = textureDimensions(vtab).x;
-    return textureLoad(vtab, vec2<i32>(i32(i % w), i32(vtab_at.x + i / w)), 0);
+    let t = vtab_at.x + i;
+    return textureLoad(vtab, vec2<i32>(i32(t % w), i32(t / w)), 0);
 }
 
 struct Vx { p: vec3<f32>, oct: vec2<f32>, elem: u32, tag: u32 };
