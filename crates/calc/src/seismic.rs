@@ -79,22 +79,18 @@ pub struct MassParts {
     pub lost: f64,
 }
 
-/// Parts of the mass; `cases` as indices into [`CalcInput::mass`] with their factors.
-fn mass_parts(inp: &CalcInput, cases: &[(usize, f64)]) -> MassParts {
-    let mut p = MassParts::default();
-    for (s, m) in inp.segs.iter().zip(&inp.frame.members) {
-        let rho = inp.frame.materials[m.material].density.max(0.0);
-        p.bars += rho * inp.frame.sections[m.section].a * s.flex;
-    }
-    for &(i, f) in cases {
-        let c = &inp.mass[i].info;
-        let kg = |w: f64| (-w * f / G).max(0.0);
+/// Parts of the mass as the solver summed them; `cases` as indices into [`CalcInput::mass`] with
+/// their factors, in the order the solver got them.
+fn mass_parts(inp: &CalcInput, r: &ModalResult, cases: &[(usize, f64)]) -> MassParts {
+    let mut p = MassParts { bars: r.member_mass, ..MassParts::default() };
+    for (&(i, f), kg) in cases.iter().zip(&r.case_mass) {
         match i {
-            0 => p.slabs += kg(c.applied[2]),
-            _ => p.loads += kg(c.applied[2]),
+            0 => p.slabs += kg,
+            _ => p.loads += kg,
         }
-        p.walls += kg(c.walls[2]);
-        p.lost += kg(c.lost[2]);
+        let out = |w: f64| (-w * f / G).max(0.0);
+        p.walls += out(inp.mass[i].info.walls[2]);
+        p.lost += out(inp.mass[i].info.lost[2]);
     }
     p
 }
@@ -157,7 +153,6 @@ pub fn solve_modal(inp: &CalcInput, opt: &Options, spec: &ModalSpec) -> Result<M
         let i = inp.frame.cases.iter().position(|c| &c.name == name);
         mass_cases.push((i.ok_or(format!("mass case {name} does not exist"))? + 1, *f));
     }
-    let mass = mass_parts(inp, &mass_cases);
     let mut fr = inp.frame.clone();
     fr.combos.clear();
     fr.cases = inp
@@ -165,8 +160,15 @@ pub fn solve_modal(inp: &CalcInput, opt: &Options, spec: &ModalSpec) -> Result<M
         .iter()
         .map(|m| ddc_fem::LoadCase { name: m.info.name.clone(), loads: m.loads.clone() })
         .collect();
-    let mo = ModalOptions { modes: spec.modes, mass: spec.mass, mass_cases, g: G, ..ModalOptions::default() };
+    let mo = ModalOptions {
+        modes: spec.modes,
+        mass: spec.mass,
+        mass_cases: mass_cases.clone(),
+        g: G,
+        ..ModalOptions::default()
+    };
     let r = modal(&fr, opt, &mo).map_err(|e| e.to_string())?;
+    let mass = mass_parts(inp, &r, &mass_cases);
     let mut rs = vec![];
     if let Some(s) = &spec.seismic {
         for &dir in &s.dirs {
