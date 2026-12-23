@@ -55,9 +55,21 @@ pub struct Path<'a> {
     pub place: Rigid,
     pub driver: usize,
     pub end: f64,
+    /// `Motion::rates` of this path.
+    rates: Vec<f64>,
+    /// How far each joint already is from the drawn position at `u` = 0.
+    off: Vec<f64>,
 }
 
-impl Path<'_> {
+impl<'a> Path<'a> {
+    pub fn new(motion: &'a Motion, place: Rigid, driver: usize, end: f64) -> Path<'a> {
+        let j = &motion.joints[driver];
+        let rates = motion.rates(driver, end - j.rest);
+        let at = motion.values(&[(j.name.clone(), j.rest)]);
+        let off = at.iter().zip(&motion.joints).map(|(v, j)| (v - j.rest).abs()).collect();
+        Path { motion, place, driver, end, rates, off }
+    }
+
     /// Value of the free joint at `u` in 0..1.
     pub fn value(&self, u: f64) -> f64 {
         let j = &self.motion.joints[self.driver];
@@ -72,22 +84,16 @@ impl Path<'_> {
         self.motion.frames(&self.values(u)).iter().map(|f| self.place.after(f)).collect()
     }
 
-    fn rates(&self) -> Vec<f64> {
-        let j = &self.motion.joints[self.driver];
-        self.motion.rates(self.driver, self.end - j.rest)
-    }
-
     /// Whether how far everything goes on this path can be bounded.
     pub fn checkable(&self) -> bool {
-        self.rates().iter().all(|r| r.is_finite())
+        self.rates.iter().all(|r| r.is_finite())
     }
 
     /// Whether the joint `k` moves on this path.
     pub fn moves(&self, k: usize) -> bool {
-        let rates = self.rates();
         let mut j = Some(k);
         while let Some(i) = j {
-            if rates[i] > 0.0 {
+            if self.rates[i] > 0.0 {
                 return true;
             }
             j = self.motion.joints[i].parent;
@@ -97,7 +103,6 @@ impl Path<'_> {
 
     /// Farthest any point of `m` goes per unit of `u`.
     fn speed(&self, m: &Moving) -> f64 {
-        let rates = self.rates();
         let mut sum = 0.0;
         // how much farther from an outer axis the joints inside can take the triangle
         let mut slack = 0.0;
@@ -111,12 +116,12 @@ impl Path<'_> {
                     r
                 }
                 JointKind::Slide => {
-                    slack += rates[k];
+                    slack += self.off[k] + self.rates[k];
                     1.0
                 }
             };
-            if rates[k] != 0.0 {
-                sum += lever * rates[k];
+            if self.rates[k] != 0.0 {
+                sum += lever * self.rates[k];
             }
             at = j.parent;
         }

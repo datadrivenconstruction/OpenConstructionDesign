@@ -105,7 +105,7 @@ struct Run<'a> {
 
 fn run_of(p: &Placed, driver: usize, end: f64) -> Run<'_> {
     let s = &p.shape;
-    let path = Path { motion: &s.motion, place: p.place, driver, end };
+    let path = Path::new(&s.motion, p.place, driver, end);
     if !path.checkable() {
         return Run { path, bodies: vec![], reach: Aabb::of([v3(0.0, 0.0, 0.0)]) };
     }
@@ -431,7 +431,8 @@ impl Model {
             let has = match jointed.get(&ctype) {
                 Some(&h) => h,
                 None => {
-                    let h = self.build_component(id, Lod::Coarse)?.0.has_joints();
+                    // a part with no way to check never reports, so it holds nothing back
+                    let h = self.shape_of(id)?.is_some_and(|s| !ways(&s.motion).is_empty());
                     jointed.insert(ctype, h);
                     h
                 }

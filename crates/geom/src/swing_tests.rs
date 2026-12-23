@@ -34,7 +34,7 @@ fn degrees(path: &Path, leaf: &[Moving], t: &Tri) -> Option<f64> {
 }
 
 fn path(motion: &Motion) -> Path<'_> {
-    Path { motion, place: Rigid::ID, driver: 0, end: motion.joints[0].max }
+    Path::new(motion, Rigid::ID, 0, motion.joints[0].max)
 }
 
 #[test]
@@ -68,7 +68,10 @@ fn two_leaves_meet_at_some_pair_of_positions() {
     let leaf = shrunk(0, 0, &tris);
     let a = path(&motion);
     // the same door turned round, hinged 1.2 m away: each alone is clear of the other
-    let facing = |x: f64| Path { motion: &motion, place: Rigid::about(v3(x / 2.0, 0.6, 0.0), v3(0.0, 0.0, 1.0), std::f64::consts::PI), driver: 0, end: motion.joints[0].max };
+    let facing = |x: f64| {
+        let turned = Rigid::about(v3(x / 2.0, 0.6, 0.0), v3(0.0, 0.0, 1.0), std::f64::consts::PI);
+        Path::new(&motion, turned, 0, motion.joints[0].max)
+    };
     let meets = |b: &Path| leaf.iter().any(|m| leaf.iter().any(|o| first_contact(&a, m, Other::Moving(b, o), 1.0).is_some()));
     assert!(meets(&facing(0.9)));
     assert!(!meets(&facing(6.0)));
