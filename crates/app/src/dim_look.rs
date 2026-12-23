@@ -25,6 +25,8 @@ fn edges(b: &Built) -> Vec<(V3, V3)> {
 /// Depth of the nearest face at each point of a grid over the shape.
 struct Depth {
     min: Pos2,
+    /// Screen points to one cell: a wide view is sampled coarser, not cut.
+    cell: f32,
     w: usize,
     h: usize,
     z: Vec<f32>,
@@ -32,20 +34,21 @@ struct Depth {
 
 impl Depth {
     fn new(area: Rect, tris: &[([Pos2; 3], [f32; 3], f64)]) -> Depth {
-        let (w, h) = ((area.width().max(0.0) as usize + 1).min(2048), (area.height().max(0.0) as usize + 1).min(2048));
-        let mut d = Depth { min: area.min, w, h, z: vec![f32::INFINITY; w * h] };
+        let cell = (area.width().max(area.height()) / 1024.0).max(1.0);
+        let (w, h) = ((area.width().max(0.0) / cell) as usize + 1, (area.height().max(0.0) / cell) as usize + 1);
+        let mut d = Depth { min: area.min, cell, w, h, z: vec![f32::INFINITY; w * h] };
         for (p, z, _) in tris {
             let den = (p[1].y - p[2].y) * (p[0].x - p[2].x) + (p[2].x - p[1].x) * (p[0].y - p[2].y);
             if den.abs() < 1e-6 {
                 continue;
             }
-            let xs = p.map(|q| q.x - d.min.x);
-            let ys = p.map(|q| q.y - d.min.y);
+            let xs = p.map(|q| (q.x - d.min.x) / cell);
+            let ys = p.map(|q| (q.y - d.min.y) / cell);
             let (x0, x1) = (xs[0].min(xs[1]).min(xs[2]).max(0.0) as usize, xs[0].max(xs[1]).max(xs[2]).max(0.0) as usize);
             let (y0, y1) = (ys[0].min(ys[1]).min(ys[2]).max(0.0) as usize, ys[0].max(ys[1]).max(ys[2]).max(0.0) as usize);
             for y in y0..=y1.min(h - 1) {
                 for x in x0..=x1.min(w - 1) {
-                    let q = d.min + Vec2::new(x as f32, y as f32);
+                    let q = d.min + Vec2::new(x as f32, y as f32) * cell;
                     let a = ((p[1].y - p[2].y) * (q.x - p[2].x) + (p[2].x - p[1].x) * (q.y - p[2].y)) / den;
                     let b = ((p[2].y - p[0].y) * (q.x - p[2].x) + (p[0].x - p[2].x) * (q.y - p[2].y)) / den;
                     let c = 1.0 - a - b;
@@ -62,7 +65,7 @@ impl Depth {
 
     /// Whether a point at depth `z` is not behind the faces around it.
     fn seen(&self, p: Pos2, z: f32, eps: f32) -> bool {
-        let (x, y) = ((p.x - self.min.x).round() as isize, (p.y - self.min.y).round() as isize);
+        let (x, y) = (((p.x - self.min.x) / self.cell).round() as isize, ((p.y - self.min.y) / self.cell).round() as isize);
         // an edge lies on the rim of its faces: any neighbour that is not nearer shows it
         (-1..=1).any(|dy| {
             (-1..=1).any(|dx| {

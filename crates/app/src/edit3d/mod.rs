@@ -516,6 +516,11 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                 ..
             } => {
                 use egui::Key as K;
+                // a dimension arrow is being pulled or has the focus: the keys are its own,
+                // so that Backspace erases a digit and Esc returns the size
+                if self.comp_dims.dims.takes_keys() {
+                    return true;
+                }
                 // Delete and Backspace remove the picked elements when no tool is running
                 if !busy && modifiers.is_none() && matches!(key, K::Delete | K::Backspace) {
                     delete |= *pressed;

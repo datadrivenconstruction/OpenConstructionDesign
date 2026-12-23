@@ -97,7 +97,7 @@ pub fn snap(v: f64, _step: f64) -> f64 {
     v
 }
 
-/// `v` kept inside the parameter's limit and above zero.
+/// `v` kept inside the parameter's limit, and above zero for a size (an offset may be signed).
 pub fn settle(_f: &Family, _name: &str, v: f64) -> (f64, Option<Stop>) {
     (v, None)
 }

@@ -50,7 +50,10 @@ fn offer(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units: U
         Some((_, list)) => {
             ui.label(cat.t("fe.adjust.ask"));
             for p in list {
-                ui.label(format!("{} = {} {}", p.name, format_length(p.value, units), unit_label(units)));
+                // the bodies it will drive are named: equal numbers alone do not make them one size
+                let mut bodies: Vec<&str> = p.uses.iter().map(|u| u.0.as_str()).collect();
+                bodies.dedup();
+                ui.label(format!("{} = {} {}  ({})", p.name, format_length(p.value, units), unit_label(units), bodies.join(", ")));
             }
             ui.horizontal(|ui| {
                 take = Button::primary(&cat.t("fe.apply")).show(ui, th).clicked();
@@ -110,7 +113,7 @@ fn write(cat: &Catalog, s: &mut Session, name: &str, v: f64) {
 
 pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, units: Units) {
     offer(ui, th, cat, s, units);
-    let size = egui::vec2(ui.available_width(), ui.available_height().clamp(260.0, 640.0));
+    let size = egui::vec2(ui.available_width(), ui.available_height().clamp(180.0, 640.0));
     let (resp, painter) = ui.allocate_painter(size, Sense::click_and_drag());
     let rect = resp.rect;
     painter.rect_filled(rect, ddc_ui::theme::radius::MD, th.c("canvas.paper"));
