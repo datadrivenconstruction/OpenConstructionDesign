@@ -1048,3 +1048,29 @@ fn undo_brings_back_every_table_of_walls_under_a_roof_and_a_slab() {
         assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
     }
 }
+
+#[test]
+fn undo_of_old_figures_holds_after_edits_in_between() {
+    let (mut m, b) = base();
+    let at = |y: f64| WallSpec { a: (0.0, y), b: (10.0, y), ..wall(&mut Rng(4), &b) };
+    let w: Vec<i64> = (0..3).map(|i| m.add_wall(&at(20.0 * i as f64)).unwrap()).collect();
+    m.sql().execute_batch("UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
+    let bytes = m.to_bytes().unwrap();
+    for at_once in [false, true] {
+        let mut m = Model::from_bytes(&bytes).unwrap();
+        let was = crate::old_figures::tables(m.sql()).unwrap();
+        let top: i64 = m.sql().query_row("SELECT COALESCE(MAX(seq), 0) FROM op", [], |r| r.get(0)).unwrap();
+        for (i, len) in [(0, 8.0), (1, 7.0), (0, 6.0)] {
+            m.set_wall_axis(w[i], (0.0, 20.0 * i as f64), (len, 20.0 * i as f64)).unwrap();
+        }
+        if at_once {
+            m.rollback_to(top).unwrap();
+        } else {
+            for _ in 0..3 {
+                m.undo().unwrap();
+            }
+        }
+        assert!(m.old_figures());
+        assert_tables(&was, &crate::old_figures::tables(m.sql()).unwrap());
+    }
+}
