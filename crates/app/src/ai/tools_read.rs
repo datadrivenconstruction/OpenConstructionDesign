@@ -456,6 +456,24 @@ fn columns(fields: &[String]) -> Vec<String> {
     cols
 }
 
+/// The asked columns no element of this model has, each with the nearest name: their cells are
+/// null for that reason, not because the value is empty.
+fn unknown_fields(ed: &crate::editor::Editor, fields: &[String]) -> Option<String> {
+    const OWN: [&str; 12] = ["ref", "cat", "category", "type", "lvl", "level", "name", "mark", "id", "bbox", "outline", "axis"];
+    let known = plan::filter_key_names(ed);
+    let mut all: Vec<&str> = OWN.to_vec();
+    all.extend(known.iter().map(String::as_str));
+    let bad: Vec<String> = fields
+        .iter()
+        .filter(|f| !all.contains(&f.to_lowercase().as_str()) && !all.contains(&query::canon(f).as_str()))
+        .map(|f| match ddc_ai::schema::closest_name(f, &all) {
+            Some(n) => format!("{} (did you mean {n}?)", fmt::clip(f, 40)),
+            None => fmt::clip(f, 40),
+        })
+        .collect();
+    (!bad.is_empty()).then(|| format!("no element has {}; fields: {}", bad.join(", "), fmt::clip(&all.join(", "), 300)))
+}
+
 fn level_lookup(c: &Core) -> HashMap<i64, String> {
     c.ed.levels().into_iter().map(|l| (l.0, l.1)).collect()
 }
@@ -486,6 +504,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     if !q.set.is_empty() {
         return Err(bad("a filter cannot assign values".to_string()));
     }
+    let q = query::Query { expr: query::ref_terms(q.expr, filter), ..q };
     plan::check_filter_keys(&c.ed, &q.expr)?;
     let limit = a["limit"].as_u64().map_or(PAGE, |n| (n as usize).min(200));
     let offset = a["offset"].as_u64().map_or(0, |n| n as usize);
@@ -514,6 +533,13 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     }
     let keys: Vec<Key> = hits.iter().map(|r| rows::key_of(r)).collect();
     let total = keys.len();
+    let found: Vec<(&str, i64)> = keys.iter().map(|k| (k.cat, k.id)).collect();
+    if let Some(why) = query::ambiguous_id(filter, &found) {
+        facets["ambiguous"] = json!(why);
+    }
+    if let Some(unknown) = unknown_fields(&c.ed, &fields) {
+        facets["unknown_fields"] = json!(unknown);
+    }
     c.reads.filter(c.ed.model.sql(), &q.expr, &keys);
     super::view_tools::query_card(c, &all, filter, &q.expr, &keys);
     let show = a["show"].as_str();
@@ -1358,6 +1384,9 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let mut o = out(c);
     o.put("set", &json!(format!("s{set}")));
     o.put("total", &json!(total));
+    if wanted.iter().any(|w| w.0 == "wall") {
+        o.put("area_basis", &json!("wall area is net: one face, openings deducted"));
+    }
     o.put("group_by", &json!(group_by));
     o.put("not_measured", &json!(total - measured.len()));
     o.list("groups", &list);

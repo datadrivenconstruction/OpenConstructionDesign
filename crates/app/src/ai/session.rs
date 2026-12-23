@@ -1768,6 +1768,14 @@ impl Core {
         if !catalog::allowed(spec, cx.mode, images) {
             return CmdError::new(ErrorCode::NotAllowed, "not_allowed").outcome();
         }
+        let named = catalog::aliased(spec, args);
+        let args = named.as_ref().unwrap_or(args);
+        // a read is asked about what this session queued by the refs its answers gave
+        let mut real = matches!(spec.kind, catalog::Kind::Query | catalog::Kind::View).then(|| args.clone());
+        if real.as_mut().is_some_and(|a| !super::said::real_refs(a, &self.plan.slots)) {
+            real = None;
+        }
+        let args = real.as_ref().unwrap_or(args);
         if let Err(e) = catalog::validate(spec, args) {
             return CmdError::invalid(spec, args, &e).outcome();
         }
@@ -1816,6 +1824,9 @@ impl Core {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
+                if let Some(w) = super::said::units_warning(args).filter(|_| spec.kind == catalog::Kind::Edit) {
+                    text = super::modify_cmds::with_field(&text, "units_warning", &w);
+                }
                 if let Some(note) = note {
                     text = critic_hook::with_note(&text, &note, self.max_chars);
                 }

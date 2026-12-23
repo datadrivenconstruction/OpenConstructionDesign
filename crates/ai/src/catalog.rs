@@ -406,7 +406,7 @@ fn clash_side() -> Schema {
 
 fn clash() -> Schema {
     obj(vec![
-        ("a", desc("First group: categories, optionally one level id or refs", clash_side())),
+        ("a", desc("First group: cats, optionally one level id or refs. Cats: duct, pipe, tray, conduit, mep, wall, slab, column, beam, brace, footing, stair, railing, roof, ceiling, comp", clash_side())),
         ("b", desc("Second group, as a", clash_side())),
         ("tolerance", desc("Metres", num())),
     ])
@@ -453,7 +453,7 @@ fn query_relations() -> Schema {
         ("ref", desc("Element reference such as wall:12", str_())),
         (
             "rel",
-            desc("Relation to follow", enum_(&[
+            desc("Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling; joined_to: wall; bounds_room: wall, room; in_room: wall, door, window, comp; on_grid: wall, grid; constrained_with: wall, grid, level", enum_(&[
                 "hosted_by",
                 "hosts",
                 "joined_to",
@@ -789,7 +789,9 @@ fn move_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("by", desc("Offset [dx, dy] or [dx, dy, dz] in metres; dz lifts solids and masses", arr_max(num(), 3))),
+        ("by", opt(desc("Offset [dx, dy] or [dx, dy, dz] in metres; dz lifts solids and masses", arr_max(num(), 3)))),
+        ("left", opt(desc("Instead of by, one door or window: metres to its left as seen from outside", num()))),
+        ("right", opt(desc("Likewise to its right", num()))),
     ])
 }
 
@@ -3497,7 +3499,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list. It prints on every sheet showing the view, and that sheet's revision table lists it. An unknown revision is refused, naming the known ones.", add_revision_cloud).plan_item().at_version(2),
     propose("place_viewport", "Plan: move, rescale or centre one view on a drawing sheet. A place where the view, its title or its marks would leave the frame or cover the title block is refused with the centres it may take. One undo step.", place_viewport).plan_item().with_effect(Effect::Overwrites),
     propose("dimension_view", "Plan: height and width dimension chains on a section or elevation: every level with the drawing's bottom and top, the grids, then the overall height and width. They print on every sheet showing the view; a crop that would cut them grows. A rerun replaces the chains of that direction.", dimension_view).plan_item().with_effect(Effect::Overwrites),
-    propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.", edit_sheets).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("edit_sheets", "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture; build_state what: sheets lists them.", edit_sheets).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("write_documents", "Plan: the project's text documents written from the model: design description, specification, room book (doc:rooms), technical report, short summary for the client, or one of your own for any other purpose. Without texts it lists documents, sections, fields with present values and gaps; then give prose by section naming values as {field}. They follow the model after every change. Place them with edit_sheets.", write_documents).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
@@ -3746,6 +3748,27 @@ pub fn validate(s: &ToolSpec, args: &J) -> Result<(), String> {
         Some(h) => format!("{e}; {}", h.2),
         None => e,
     })
+}
+
+/// The call with one name for one thing: `category` where the tool says `cat` (and the other way
+/// round), and without the `title`/`why` of write tools where the tool takes none.
+pub fn aliased(s: &ToolSpec, args: &J) -> Option<J> {
+    let crate::schema::Schema::Obj(fields) = (s.input)() else { return None };
+    let has = |k: &str| fields.iter().any(|f| f.0 == k);
+    let mut out = args.as_object()?.clone();
+    let mut changed = false;
+    for (said, meant) in [("category", "cat"), ("cat", "category")] {
+        if !has(said) && has(meant) && !out.contains_key(meant) {
+            if let Some(v) = out.remove(said) {
+                out.insert(meant.to_string(), v);
+                changed = true;
+            }
+        }
+    }
+    for k in ["title", "why"] {
+        changed |= !has(k) && out.remove(k).is_some();
+    }
+    changed.then(|| J::Object(out))
 }
 
 /// How to call a tool right when an argument is refused: tool, error prefix, the hint.

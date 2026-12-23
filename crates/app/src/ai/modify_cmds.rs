@@ -792,11 +792,32 @@ fn too_far(by: (f64, f64, f64)) -> bool {
     !(by.0.hypot(by.1).hypot(by.2) <= crate::units::MAX_LEN)
 }
 
+/// `left`/`right` of a door or window as seen from outside, facing its wall, as an offset.
+fn side_step(c: &mut Core, a: &J) -> Result<Option<(f64, f64, f64)>, String> {
+    let (k, d, sign) = match (a["left"].as_f64(), a["right"].as_f64()) {
+        (Some(d), None) => ("left", d, 1.0),
+        (None, Some(d)) => ("right", d, -1.0),
+        (None, None) => return Ok(None),
+        _ => return Err(bad("right", "give left or right, not both")),
+    };
+    if !a["by"].is_null() {
+        return Err(bad(k, "does not go with by"));
+    }
+    let target = target_of(c, &a["target"])?;
+    let keys = c.resolve_target(&target).map_err(|e| e.0)?;
+    let [one] = keys.as_slice() else { return Err(bad(k, "moves one door or window; give by for more")) };
+    let n = matches!(one.cat, "door" | "window" | "opening").then(|| super::rows::outward_of(&c.ed, one.id)).flatten();
+    let n = n.ok_or_else(|| bad(k, "is defined for a door or window in an outer wall; give by [dx, dy] here"))?;
+    // the viewer looks along -n, so their left is n turned a quarter clockwise
+    Ok(Some((n.1 * d * sign, -n.0 * d * sign, 0.0)))
+}
+
 pub fn move_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let by = match numbers(&a["by"]).as_deref() {
+    let side = side_step(c, a)?;
+    let by = match side.map(|s| vec![s.0, s.1, s.2]).or_else(|| numbers(&a["by"])).as_deref() {
         Some([x, y]) => (*x, *y, 0.0),
         Some([x, y, z]) => (*x, *y, *z),
-        _ => return Err(bad("by", "needs [dx, dy] or [dx, dy, dz] in metres")),
+        _ => return Err(bad("by", "needs [dx, dy] or [dx, dy, dz] in metres, or left/right for a door or window")),
     };
     if by.0.hypot(by.1).hypot(by.2) < 1e-9 {
         return Err(bad("by", "a move by zero changes nothing"));
