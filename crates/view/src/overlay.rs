@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
+use ddc_render::glam::Mat4;
 use ddc_render::{Aabb, Inst, Scene, SceneMesh};
 
 use crate::{cost, ElementId, PartInfo};
@@ -69,6 +70,46 @@ impl Overlay {
         }
         held.bytes = (held.vertices + held.triangles) * 12;
         cost(&held)
+    }
+
+    /// Owns every element whose drawn geometry in `now` differs from `base`, both exact scenes
+    /// with the same element numbers, and releases the ones equal to `base` again. Neighbours
+    /// reshaped by an edit differ too, so they need no list of their own.
+    pub fn follow(&mut self, base: &Scene, now: &Scene) {
+        let (was, is) = (pieces(base), pieces(now));
+        let gone: Vec<ElementId> = was
+            .keys()
+            .filter(|e| !is.contains_key(e))
+            .copied()
+            .collect();
+        for e in gone {
+            if self.owned.get(&e).is_none_or(|b| !b.is_empty()) {
+                self.replace(e, vec![]);
+            }
+        }
+        let back: Vec<ElementId> = self
+            .owned
+            .keys()
+            .filter(|e| match (was.get(e), is.get(e)) {
+                (Some(a), Some(b)) => same(a, b),
+                (None, None) => true,
+                (Some(_), None) | (None, Some(_)) => false,
+            })
+            .copied()
+            .collect();
+        back.into_iter().for_each(|e| self.release(e));
+        for (e, now) in &is {
+            if was.get(e).is_some_and(|a| same(a, now)) {
+                continue;
+            }
+            let bodies: Vec<(Arc<SceneMesh>, u8)> = now.iter().map(Piece::baked).collect();
+            let held = self.owned.get(e).is_some_and(|h| {
+                h.len() == bodies.len() && h.iter().zip(&bodies).all(|(h, b)| equal(&h.mesh, &b.0))
+            });
+            if !held {
+                self.replace(*e, bodies);
+            }
+        }
     }
 
     /// `paged` without the owned elements, plus their bodies. Their contours go with them: the
@@ -148,11 +189,74 @@ impl Overlay {
     }
 }
 
+/// One drawn body of an element: a mesh, or a placement of a shared one.
+struct Piece<'a> {
+    mesh: &'a Arc<SceneMesh>,
+    place: Option<Mat4>,
+    element: ElementId,
+    cat: u8,
+}
+
+impl Piece<'_> {
+    fn baked(&self) -> (Arc<SceneMesh>, u8) {
+        let mesh = match self.place {
+            None => self.mesh.clone(),
+            Some(m) => Arc::new(SceneMesh {
+                element: self.element,
+                positions: self
+                    .mesh
+                    .positions
+                    .iter()
+                    .map(|&p| m.transform_point3(p.into()).into())
+                    .collect(),
+                ..(**self.mesh).clone()
+            }),
+        };
+        (mesh, self.cat)
+    }
+}
+
+fn pieces(s: &Scene) -> BTreeMap<ElementId, Vec<Piece<'_>>> {
+    let mut out: BTreeMap<ElementId, Vec<Piece<'_>>> = BTreeMap::new();
+    let cat = |i: usize| s.cats.get(i).copied().unwrap_or(0);
+    for (i, mesh) in s.meshes.iter().enumerate() {
+        out.entry(mesh.element).or_default().push(Piece {
+            mesh,
+            place: None,
+            element: mesh.element,
+            cat: cat(i),
+        });
+    }
+    for (g, group) in s.instanced.iter().enumerate() {
+        for i in group.inst.iter() {
+            out.entry(i.element).or_default().push(Piece {
+                mesh: &group.proto,
+                place: Some(i.m),
+                element: i.element,
+                cat: cat(s.meshes.len() + g),
+            });
+        }
+    }
+    out
+}
+
+fn equal(a: &Arc<SceneMesh>, b: &Arc<SceneMesh>) -> bool {
+    Arc::ptr_eq(a, b)
+        || (a.tag == b.tag && a.positions == b.positions && a.triangles == b.triangles)
+}
+
+fn same(a: &[Piece<'_>], b: &[Piece<'_>]) -> bool {
+    a.len() == b.len()
+        && a.iter()
+            .zip(b)
+            .all(|(a, b)| a.cat == b.cat && a.place == b.place && equal(a.mesh, b.mesh))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{Instanced, Pager, PagingView, Part, PartId, Ray};
-    use ddc_render::glam::{Mat4, Vec3};
+    use ddc_render::glam::Vec3;
 
     const PER_PART: u32 = 16;
     const PARTS: u32 = 6;
@@ -351,6 +455,27 @@ mod tests {
         }
         assert!(!over.is_empty());
         assert!(exact_seen && stand_in_seen, "both pictures were met");
+    }
+
+    #[test]
+    fn following_the_composed_scene_takes_what_changed_and_gives_it_back() {
+        let scene =
+            |m: &[(u32, f32)]| Scene::shared(m.iter().map(|&(e, x)| slab(e, x, 0.0)).collect());
+        let base = scene(&[(1, 0.0), (2, 3.0), (3, 6.0)]);
+        let mut over = Overlay::default();
+        over.follow(&base, &scene(&[(1, 0.0), (2, 3.0), (3, 6.0)]));
+        assert!(over.is_empty(), "equal content is no change");
+        let edited = scene(&[(1, 0.5), (2, 3.0), (4, 9.0)]);
+        over.follow(&base, &edited);
+        assert_eq!(
+            [1, 2, 3, 4].map(|e| over.owns(e)),
+            [true, false, true, true]
+        );
+        let at = over.revision();
+        over.follow(&base, &edited);
+        assert_eq!(over.revision(), at, "nothing new, nothing redrawn");
+        over.follow(&base, &base);
+        assert!(over.is_empty(), "undone");
     }
 
     #[test]

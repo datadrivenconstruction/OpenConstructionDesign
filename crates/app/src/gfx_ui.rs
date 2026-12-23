@@ -324,6 +324,17 @@ fn cached_probe(saved: &str, id: &str) -> Option<f32> {
 #[cfg(windows)]
 #[cfg_attr(not(feature = "gui"), allow(dead_code))]
 fn system_ram_mb() -> u64 {
+    memory().map_or(0, |m| m.0 >> 20)
+}
+
+/// Physical memory free now, bytes; `None` where the system is not asked.
+pub(crate) fn free_ram() -> Option<u64> {
+    memory().map(|m| m.1)
+}
+
+/// Total and free physical memory, bytes.
+#[cfg(windows)]
+fn memory() -> Option<(u64, u64)> {
     #[repr(C)]
     struct MemoryStatus {
         length: u32,
@@ -353,15 +364,23 @@ fn system_ram_mb() -> u64 {
     };
     // SAFETY: the struct has the documented layout and its length field is set.
     if unsafe { GlobalMemoryStatusEx(&mut m) } == 0 {
-        return 0;
+        return None;
     }
-    m.total_phys >> 20
+    Some((m.total_phys, m.avail_phys))
 }
 
 #[cfg(not(windows))]
 #[cfg_attr(not(feature = "gui"), allow(dead_code))]
 fn system_ram_mb() -> u64 {
     0
+}
+
+#[cfg(not(windows))]
+pub(crate) fn free_ram() -> Option<u64> {
+    let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let line = text.lines().find_map(|l| l.strip_prefix("MemAvailable:"))?;
+    let kb: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
+    Some(kb << 10)
 }
 
 /// Stable number of a style in the project file; `VisualStyle::code` is shared by the lit styles.

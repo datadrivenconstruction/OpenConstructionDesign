@@ -8,6 +8,7 @@ pub mod fill;
 pub mod measure;
 mod memory;
 mod overlay;
+mod renumber;
 mod paging;
 pub mod section;
 pub mod select;
@@ -22,6 +23,7 @@ pub use ddc_render::{
 pub use file::ViewSource;
 pub use memory::MemorySource;
 pub use overlay::Overlay;
+pub use renumber::Renumbered;
 pub use paging::*;
 pub use source::*;
 pub use viewer::Viewer;

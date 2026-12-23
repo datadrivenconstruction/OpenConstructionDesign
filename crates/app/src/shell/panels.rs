@@ -1634,22 +1634,48 @@ impl EditorApp {
             || self.host_base.is_none();
         let links_rev = self.links.rev3d();
         let mut relink = self.scene_links != links_rev;
-        // a paged opening lasts while the model and the view it was cut from are only looked at
+        // a paged opening: the pages stay on the card, edits are drawn over them
         let stamp = crate::open::viewcache::stamp(&self.ed);
-        let exact = self.ed.is_busy()
-            || self.ed.tool.mode != crate::wall_tool::Mode::Select
-            || self.view.e3.tool != crate::edit3d::Tool::Select;
-        if self.paged.as_ref().is_some_and(|p| exact || p.stamp != stamp) {
+        // another level or view of the model numbers everything anew
+        let view_of = |s: crate::open::viewcache::Stamp| (s.1, s.2, s.3, s.4, s.5);
+        if self.paged.as_ref().is_some_and(|p| view_of(p.stamp) != view_of(stamp)) {
             self.paged = None;
             full = true;
         }
+        if let Some(p) = &mut self.paged {
+            let came = p.warm_step(&mut self.ed, &mut self.view.e3.cache);
+            full |= came.is_some();
+            if !p.exact() {
+                // nothing composes on the window: 3D tools wait for the exact model
+                self.view.e3.tool = crate::edit3d::Tool::Select;
+            } else if self.view.e3.tool == crate::edit3d::Tool::Measure {
+                // measuring reads exact geometry only
+                self.paged = None;
+                full = true;
+            } else if !self.ed.is_busy() && (came == Some(true) || p.stamp.0 != stamp.0) {
+                let (now, ext) = crate::edit3d::scene3d::compose_with(&mut self.ed, &mut self.view.e3.cache);
+                p.follow(&now, ext);
+                full = true;
+            }
+        }
+        let cut = self.view.clip();
+        let busy = self.ed.is_busy();
         let paged = self.paged.as_mut().and_then(|p| {
+            if !busy {
+                p.stamp = stamp;
+            }
             let selected = self.view.sel_cache.ranges(&self.ed);
-            let scene = p.step(&self.view.camera, &selected, full)?;
+            let scene = p.step(&self.view.camera, &selected, &cut, full)?;
             Some((scene, p.targets.clone()))
         });
-        self.view.simplified = self.paged.as_ref().filter(|p| p.simplified() > 0).map(|p| {
-            crate::tr("v3d.status.coarse", &[("v", p.simplified().to_string().as_str())])
+        self.view.simplified = self.paged.as_ref().and_then(|p| match p.view_only {
+            Some(need) => {
+                let gb = format!("{:.1}", need as f64 / f64::from(1u32 << 30));
+                Some(crate::tr("v3d.status.view_only", &[("v", gb.as_str())]))
+            }
+            None => (p.simplified() > 0).then(|| {
+                crate::tr("v3d.status.coarse", &[("v", p.simplified().to_string().as_str())])
+            }),
         });
         let paged_new = paged.is_some();
         // a cached opening comes first: the scene as read, or boxes until its parts are

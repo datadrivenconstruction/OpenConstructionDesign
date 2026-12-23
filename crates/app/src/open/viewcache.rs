@@ -846,7 +846,7 @@ fn first_scene_in(dir: Option<PathBuf>, parts_above: u64, ed: &mut Editor, c: &m
     if let Some((key, dir, _)) = &place {
         let p = path(dir, *key);
         if std::fs::metadata(&p).is_ok_and(|m| m.len() > super::paged::PAGE_ABOVE) {
-            if let Some((paged, scene, sels)) = super::paged::Paged::open(&p, *key, stamp(ed)) {
+            if let Some((paged, scene, sels)) = super::paged::Paged::open(&p, *key, stamp(ed), ed.model.change_head()) {
                 ed.big.cached = sels;
                 scene3d::connect();
                 let targets = paged.targets.clone();

@@ -9,7 +9,8 @@ use std::sync::Arc;
 
 use crate::glam::{Mat4, Vec3};
 use crate::{
-    Aabb, Cancel, Inst, Instanced, Part, PartId, PartInfo, Scene, SceneMesh, SourceError, Want,
+    Aabb, Cancel, HalfSpace, Inst, Instanced, Part, PartId, PartInfo, Scene, SceneMesh,
+    SourceError, Want,
 };
 use crate::{Budget, SceneSource};
 use ddc_render::chunks::screen_size;
@@ -200,6 +201,41 @@ impl Pager {
             self.limit = limit;
             self.full.clear();
         }
+    }
+
+    /// Exact parts a cutting plane passes through, as far as `room` bytes hold them: plan with
+    /// them as selected, and the contour is drawn from the exact shape.
+    pub fn cut_by(&self, planes: &[HalfSpace], mut room: u64) -> Vec<PartId> {
+        let crosses = |b: &Aabb| {
+            planes.iter().any(|h| {
+                let side = |k: usize| {
+                    let at = |bit: usize, lo: f32, hi: f32| if k & bit == 0 { lo } else { hi };
+                    let p = Vec3::new(
+                        at(1, b.min.x, b.max.x),
+                        at(2, b.min.y, b.max.y),
+                        at(4, b.min.z, b.max.z),
+                    );
+                    h.n.dot(p) - h.d
+                };
+                (0..8).any(|k| side(k) < 0.0) && (0..8).any(|k| side(k) > 0.0)
+            })
+        };
+        let mut ids: Vec<&PartInfo> = self
+            .infos
+            .values()
+            .filter(|i| i.error == 0.0 && !i.pinned && crosses(&i.bounds))
+            .collect();
+        ids.sort_by_key(|i| i.id);
+        ids.into_iter()
+            .filter(|i| {
+                let fits = cost(i) <= room;
+                if fits {
+                    room -= cost(i);
+                }
+                fits
+            })
+            .map(|i| i.id)
+            .collect()
     }
 
     pub fn damaged(&self) -> impl Iterator<Item = PartId> + '_ {

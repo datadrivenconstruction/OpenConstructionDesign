@@ -9,15 +9,18 @@ use std::sync::Arc;
 
 use ddc_render::camera::OrbitCamera;
 use ddc_render::viewfile::{FileSource, ViewFile};
+use ddc_render::Clip;
 use ddc_render::Scene;
 use ddc_view::{
-    Aabb, Budget, Cancel, Loader, Pager, PagingView, PartId, SceneSource, ViewSource, Want,
+    Aabb, Budget, Cancel, Loader, Overlay, Pager, PagingView, PartId, Renumbered, SceneSource,
+    ViewSource, Want,
 };
 use web_time::Instant;
 
-use super::viewcache::{self, Stamp};
+use super::viewcache::{self, Stamp, Warm, Warmed};
 use crate::edit3d::pick::Target;
-use crate::editor::Sel;
+use crate::edit3d::{scene3d, scene3d::Cache};
+use crate::editor::{Editor, Sel};
 use crate::jobs::JobView;
 
 /// View files above this are paged.
@@ -28,7 +31,26 @@ const BUDGET: u64 = 1536 << 20;
 const SELECTED: u32 = 4096;
 const STAGES: &[&str] = &["job.stage.read"];
 
+/// Memory the composed model and its caches take per triangle, for the check before the build.
+const EXACT_BYTES: u64 = 200;
+
+/// The same element in the numbers of the file and of a composed scene.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Key {
+    Sel(Sel),
+    Body(Target),
+}
+
 pub struct Paged {
+    /// The composed model is being built behind the picture.
+    warm: Option<Warm>,
+    /// The composed model: edits are the difference from it, drawn over the pages.
+    base: Option<Scene>,
+    overlay: Overlay,
+    /// How the file numbers the elements that are not provider bodies.
+    sels: HashMap<u32, Sel>,
+    /// Memory the composed model needs, when this computer has not enough free.
+    pub view_only: Option<u64>,
     source: Arc<dyn SceneSource>,
     pager: Pager,
     loader: Loader,
@@ -54,9 +76,17 @@ impl Drop for Paged {
 
 impl Paged {
     /// The view file at `path` with its datums loaded, the rest on its way; `None` when it cannot be read.
-    pub fn open(path: &Path, key: u64, stamp: Stamp) -> Option<(Self, Scene, HashMap<u32, Sel>)> {
+    pub fn open(
+        path: &Path,
+        key: u64,
+        stamp: Stamp,
+        head: u64,
+    ) -> Option<(Self, Scene, HashMap<u32, Sel>)> {
         let file = ViewFile::open(FileSource::open(path).ok()?, Some(key)).ok()?;
         let (targets, sels) = viewcache::read_extra(&file.extra().ok()?)?;
+        let need = file.triangles().saturating_mul(EXACT_BYTES);
+        // half of what is free stays for the rest: never swap the computer to death
+        let fits = crate::gfx_ui::free_ram().is_none_or(|free| need <= free / 2);
         let source = Arc::new(ViewSource::new(file));
         let parts = source.parts().ok()?;
         let pinned: Vec<Want> = parts
@@ -97,9 +127,100 @@ impl Paged {
             simplified: 0,
             stopped: false,
             all,
+            warm: fits.then(|| Warm::base(stamp, head)),
+            base: None,
+            overlay: Overlay::default(),
+            sels: sels.clone(),
+            view_only: (!fits).then_some(need),
         };
-        let scene = paged.step(&OrbitCamera::default(), &[], true)?;
+        let scene = paged.step(&OrbitCamera::default(), &[], &Clip::default(), true)?;
         Some((paged, scene, sels))
+    }
+
+    /// The composed model is in: edits and tools work on it.
+    pub fn exact(&self) -> bool {
+        self.base.is_some()
+    }
+
+    /// One frame of the build behind the picture; `Some(true)`: it came in and the model has
+    /// moved since, so what changed is still to be composed.
+    pub fn warm_step(&mut self, ed: &mut Editor, cache: &mut Cache) -> Option<bool> {
+        self.warm.as_ref()?;
+        let (scene, targets, moved) = match viewcache::warm(&mut self.warm, ed, cache, false) {
+            Warmed::Show { scene, targets } => (scene, targets, false),
+            Warmed::Compose { scene, targets } => (scene, targets, true),
+            _ => return None,
+        };
+        self.adopt(ed, scene, targets);
+        Some(moved)
+    }
+
+    /// From here the pages answer in the numbers of the composed model.
+    fn adopt(&mut self, ed: &Editor, scene: Scene, targets: Vec<Target>) {
+        let key =
+            |e: u32, targets: &[Target], sel: Option<Sel>| match scene3d::target_of(e, targets) {
+                Some(t) => t.map(Key::Body),
+                None => sel.map(Key::Sel),
+            };
+        let drawn = scene.meshes.iter().map(|m| m.element).chain(
+            scene
+                .instanced
+                .iter()
+                .flat_map(|g| g.inst.iter().map(|i| i.element)),
+        );
+        let mut new = HashMap::new();
+        let mut plain = std::collections::HashSet::new();
+        for e in drawn {
+            match key(e, &targets, ed.sel_of_element(e)) {
+                Some(k) => {
+                    new.insert(k, e);
+                }
+                None => {
+                    plain.insert(e);
+                }
+            }
+        }
+        // numbers of the file without a key stand for themselves
+        let held = self.pager.scene();
+        let old = held.meshes.iter().map(|m| m.element).chain(
+            held.instanced
+                .iter()
+                .flat_map(|g| g.inst.iter().map(|i| i.element)),
+        );
+        let mut map: HashMap<u32, u32> =
+            old.filter(|e| plain.contains(e)).map(|e| (e, e)).collect();
+        let sels = self.sels.iter().map(|(&e, &s)| (e, Key::Sel(s)));
+        let bodies = (0..self.targets.len() as u32).filter_map(|i| {
+            let e = crate::scene_ids::EXT_BASE + i;
+            Some((e, Key::Body(*self.targets.get(i as usize)?)))
+        });
+        map.extend(
+            sels.chain(bodies)
+                .filter_map(|(e, k)| Some((e, *new.get(&k)?))),
+        );
+        let source: Arc<dyn SceneSource> = Arc::new(Renumbered::new(self.source.clone(), map));
+        if let Ok(parts) = source.parts() {
+            self.pager.set_parts(parts);
+            self.loader = Loader::new(source.clone(), BUDGET);
+            self.source = source;
+            self.selected = Default::default();
+        }
+        self.targets = targets;
+        self.base = Some(scene);
+    }
+
+    /// The model was composed again after an edit: the changed elements are drawn over the pages.
+    pub fn follow(&mut self, now: &Scene, targets: Vec<Target>) {
+        if let Some(base) = &self.base {
+            self.overlay.follow(base, now);
+            self.targets = targets;
+        }
+    }
+
+    fn building(&self) -> bool {
+        self.warm
+            .as_ref()
+            .is_some_and(|w| w.asked() || w.view().is_some())
     }
 
     /// Widens `bounds` to the whole model: the camera is not fitted to the parts that happen to be in.
@@ -113,6 +234,7 @@ impl Paged {
         &mut self,
         cam: &OrbitCamera,
         selected: &[(u32, u32)],
+        cut: &Clip,
         again: bool,
     ) -> Option<Scene> {
         if self.selected.0 != selected {
@@ -136,7 +258,14 @@ impl Paged {
             tolerance_px: 2.0,
             hidden: None,
         };
-        let plan = self.pager.plan(&view, &self.selected.1);
+        let held = self.overlay.bytes();
+        self.pager.set_limit(BUDGET.saturating_sub(held));
+        let planes: Vec<_> = cut.half_spaces().collect();
+        let mut wanted = self.pager.cut_by(&planes, BUDGET / 4);
+        wanted.extend_from_slice(&self.selected.1);
+        wanted.sort();
+        wanted.dedup();
+        let plan = self.pager.plan(&view, &wanted);
         if self.stopped {
             self.pager.cancel();
         } else {
@@ -149,7 +278,7 @@ impl Paged {
             .map(|id| u64::from(self.elements.get(id).copied().unwrap_or(0)))
             .sum();
         (plan.changed || again).then(|| {
-            let mut scene = self.pager.scene();
+            let mut scene = self.overlay.apply(self.pager.scene());
             scene.bounds = Some(self.all);
             scene
         })
@@ -161,17 +290,27 @@ impl Paged {
     }
 
     pub fn loading(&self) -> bool {
-        !self.stopped && self.pager.busy()
+        self.building() || (!self.stopped && self.pager.busy())
     }
 
     /// Loading stops where it is; the stand-ins stay and stay marked.
     pub fn cancel(&mut self) {
+        // the build and the pages are stopped one at a time: the first Cancel names the build
+        if self.building() {
+            if let Some(w) = &self.warm {
+                w.cancel();
+            }
+            return;
+        }
         self.stopped = true;
         self.pager.cancel();
     }
 
     /// The row of the task list while parts are still on their way.
     pub fn view(&self) -> Option<JobView> {
+        if let Some(job) = self.warm.as_ref().and_then(|w| w.view()) {
+            return Some(job);
+        }
         self.loading().then(|| JobView {
             size: None,
             detail: String::new(),
@@ -213,24 +352,26 @@ mod tests {
         )
         .expect("write");
         let stamp = (0, 0, 0, false, false, 0);
-        let (mut p, first, _) = Paged::open(&path, 7, stamp).expect("open");
+        let (mut p, first, _) = Paged::open(&path, 7, stamp, 0).expect("open");
         assert!(
-            first.meshes.is_empty() && p.loading(),
+            first.meshes.is_empty() && p.pager.busy(),
             "nothing was read on this thread"
         );
         let mut cam = OrbitCamera::default();
         cam.fit(&first.bounds.expect("bounds"), 2.4);
         let mut last = first;
         for _ in 0..500 {
-            last = p.step(&cam, &[(1, 3)], false).unwrap_or(last);
-            if !p.loading() {
+            last = p
+                .step(&cam, &[(1, 3)], &Clip::default(), false)
+                .unwrap_or(last);
+            if !p.pager.busy() {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         assert_eq!(last.meshes.len(), 2);
         assert_eq!(
-            (p.simplified(), p.loading()),
+            (p.simplified(), p.pager.busy()),
             (0, false),
             "the selection is exact"
         );
