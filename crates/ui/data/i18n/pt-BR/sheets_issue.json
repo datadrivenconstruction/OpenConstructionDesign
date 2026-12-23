@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · parado",
  "sheets.print.failed": "Falhou: {n}",
  "sheets.print.warnings": "Não coube: {n}",
+ "sheets.print.unfilled": "Ficou em branco: {n}",
  "sheets.print.overwrite": "Arquivos que serão substituídos: {n}",
  "sheets.print.replace": "Substituir",
  "sheets.print.saved_as": "O arquivo está em uso, guardado como {path}",

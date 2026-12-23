@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · zastaveno",
  "sheets.print.failed": "Selhalo: {n}",
  "sheets.print.warnings": "Nevešlo se: {n}",
+ "sheets.print.unfilled": "Ponecháno prázdné: {n}",
  "sheets.print.overwrite": "Soubory, které budou nahrazeny: {n}",
  "sheets.print.replace": "Nahradit",
  "sheets.print.saved_as": "Soubor je používán, uložen jako {path}",

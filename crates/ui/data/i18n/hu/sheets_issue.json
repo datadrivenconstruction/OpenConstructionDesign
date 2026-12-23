@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · leállítva",
  "sheets.print.failed": "Sikertelen: {n}",
  "sheets.print.warnings": "Nem fért el: {n}",
+ "sheets.print.unfilled": "Üresen maradt: {n}",
  "sheets.print.overwrite": "Felülírandó fájlok: {n}",
  "sheets.print.replace": "Csere",
  "sheets.print.saved_as": "A fájl használatban van, mentve ide: {path}",

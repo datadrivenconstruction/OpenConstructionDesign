@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · arrêtée",
  "sheets.print.failed": "Échecs : {n}",
  "sheets.print.warnings": "Ne tenait pas : {n}",
+ "sheets.print.unfilled": "Resté vide : {n}",
  "sheets.print.overwrite": "Fichiers qui seront remplacés : {n}",
  "sheets.print.replace": "Remplacer",
  "sheets.print.saved_as": "Le fichier est utilisé, enregistré sous {path}",

@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · stoppet",
  "sheets.print.failed": "Mislykkedes: {n}",
  "sheets.print.warnings": "Passede ikke: {n}",
+ "sheets.print.unfilled": "Står tomt: {n}",
  "sheets.print.overwrite": "Filer der erstattes: {n}",
  "sheets.print.replace": "Erstat",
  "sheets.print.saved_as": "Filen er i brug, gemt som {path}",

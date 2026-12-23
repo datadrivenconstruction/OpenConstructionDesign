@@ -305,8 +305,12 @@ pub fn check_drawings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     o.put("rooms_checked", &json!(r.rooms));
     o.put("openings_checked", &json!(r.openings));
     o.put("findings", &json!(r.findings.len()));
-    if r.findings.is_empty() {
+    if r.findings.is_empty() && r.unfilled.is_empty() {
         o.put("ok", &json!(true));
+    }
+    if !r.unfilled.is_empty() {
+        let left: Vec<String> = r.unfilled.iter().take(FOUND).map(|w| fmt::text(w)).collect();
+        o.put("unfilled", &json!(left));
     }
     let list: Vec<J> = r
         .findings

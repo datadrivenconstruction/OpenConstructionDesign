@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · interrotta",
  "sheets.print.failed": "Non riuscite: {n}",
  "sheets.print.warnings": "Non entrate: {n}",
+ "sheets.print.unfilled": "Rimasto vuoto: {n}",
  "sheets.print.overwrite": "File che verranno sostituiti: {n}",
  "sheets.print.replace": "Sostituisci",
  "sheets.print.saved_as": "Il file è in uso, salvato come {path}",

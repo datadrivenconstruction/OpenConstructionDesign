@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · 중지됨",
  "sheets.print.failed": "실패: {n}",
  "sheets.print.warnings": "맞지 않았음: {n}",
+ "sheets.print.unfilled": "비어 있음: {n}",
  "sheets.print.overwrite": "교체될 파일: {n}",
  "sheets.print.replace": "교체",
  "sheets.print.saved_as": "파일이 사용 중이어서 {path}(으)로 저장했습니다",

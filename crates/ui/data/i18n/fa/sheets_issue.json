@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · متوقف شد",
  "sheets.print.failed": "ناموفق: {n}",
  "sheets.print.warnings": "جا نشد: {n}",
+ "sheets.print.unfilled": "خالی مانده: {n}",
  "sheets.print.overwrite": "فایل‌هایی که جایگزین می‌شوند: {n}",
  "sheets.print.replace": "جایگزینی",
  "sheets.print.saved_as": "فایل در حال استفاده است، با نام {path} ذخیره شد",

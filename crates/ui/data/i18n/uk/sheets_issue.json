@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · зупинено",
  "sheets.print.failed": "Помилки: {n}",
  "sheets.print.warnings": "Не вміщено: {n}",
+ "sheets.print.unfilled": "Залишилося порожнім: {n}",
  "sheets.print.overwrite": "Файли, що буде замінено: {n}",
  "sheets.print.replace": "Замінити",
  "sheets.print.saved_as": "Файл зайнятий, збережено як {path}",

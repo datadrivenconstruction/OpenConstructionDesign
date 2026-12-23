@@ -84,6 +84,8 @@ pub struct AuditReport {
     pub rooms: usize,
     pub openings: usize,
     pub findings: Vec<Finding>,
+    /// «sheet: what» is printed empty or unresolved.
+    pub unfilled: Vec<String>,
 }
 
 fn me(e: ddc_model::Error) -> SheetError {
@@ -278,6 +280,7 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
         }
         let one = super::check_set(m, &[id], &cx)?;
         drawn.outside.extend(one.outside);
+        rep.unfilled.extend(one.unfilled);
         drawn.overlaps.extend(one.overlaps);
         drawn.warnings.extend(one.warnings);
         let s = m.sheet(id).map_err(me)?;

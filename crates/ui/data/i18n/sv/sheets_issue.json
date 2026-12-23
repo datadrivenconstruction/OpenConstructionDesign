@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · avbröts",
  "sheets.print.failed": "Misslyckades: {n}",
  "sheets.print.warnings": "Ryms inte: {n}",
+ "sheets.print.unfilled": "Lämnat tomt: {n}",
  "sheets.print.overwrite": "Filer som ersätts: {n}",
  "sheets.print.replace": "Ersätt",
  "sheets.print.saved_as": "Filen används, sparad som {path}",

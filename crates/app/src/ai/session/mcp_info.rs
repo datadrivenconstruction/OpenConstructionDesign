@@ -339,7 +339,9 @@ fn sheets_pdf(
     if done.files == 0 || !out.is_file() {
         return Err("no sheet was printed".into());
     }
-    Ok(done.warnings.iter().map(short).collect())
+    // what was left empty comes first: the reply's list is cut at its end
+    let left = done.unfilled.iter().map(|w| format!("{}{}", ddc_io::sheets::INCOMPLETE, short(w)));
+    Ok(left.chain(done.warnings.iter().map(short)).collect())
 }
 
 impl Core {

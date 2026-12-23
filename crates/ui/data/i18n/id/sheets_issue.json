@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · dihentikan",
  "sheets.print.failed": "Gagal: {n}",
  "sheets.print.warnings": "Tidak muat: {n}",
+ "sheets.print.unfilled": "Dibiarkan kosong: {n}",
  "sheets.print.overwrite": "File yang akan diganti: {n}",
  "sheets.print.replace": "Ganti",
  "sheets.print.saved_as": "File sedang digunakan, disimpan sebagai {path}",

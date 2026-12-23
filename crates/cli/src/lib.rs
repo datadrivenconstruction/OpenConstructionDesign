@@ -335,9 +335,11 @@ pub fn exit_of(steps: &[Step]) -> i32 {
         steps.iter().collect()
     };
     let ok = steps.iter().filter(|s| s.ok).count();
+    // a file that leaves something empty is written, and is not a success
+    let whole = steps.iter().all(|s| !s.warnings.iter().any(|w| w.starts_with(ddc_io::sheets::INCOMPLETE)));
     match (ok, steps.len()) {
         (_, 0) | (0, _) => EXIT_FAILED,
-        (n, t) if n == t => EXIT_OK,
+        (n, t) if n == t && whole => EXIT_OK,
         _ => EXIT_PARTIAL,
     }
 }

@@ -530,6 +530,8 @@ pub struct ExportPage {
     pub drawing: io::SheetDrawing,
     pub markups: io::MarkupOverlay,
     pub warnings: Vec<String>,
+    /// What the sheet prints empty or unresolved.
+    pub unfilled: Vec<String>,
 }
 
 impl ExportPage {
@@ -555,7 +557,7 @@ pub fn export_pages(ed: &Editor, ids: &[i64]) -> Result<Vec<ExportPage>, String>
         .map_err(|e| format!("{}: {}", def.number, e.0))?;
         let size = (c.drawing.width, c.drawing.height);
         let markups = io::markup_overlay(&ed.model, id, size, size).map_err(|e| e.0)?;
-        out.push(ExportPage { def, drawing: c.drawing, markups, warnings: c.warnings });
+        out.push(ExportPage { def, drawing: c.drawing, markups, warnings: c.warnings, unfilled: c.unfilled });
     }
     Ok(out)
 }

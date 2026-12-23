@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · oprit",
  "sheets.print.failed": "Eșuat: {n}",
  "sheets.print.warnings": "Nu a încăput: {n}",
+ "sheets.print.unfilled": "Rămas necompletat: {n}",
  "sheets.print.overwrite": "Fișiere care vor fi înlocuite: {n}",
  "sheets.print.replace": "Înlocuiește",
  "sheets.print.saved_as": "Fișierul este în uz, salvat ca {path}",

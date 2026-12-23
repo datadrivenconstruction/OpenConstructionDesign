@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · หยุดแล้ว",
  "sheets.print.failed": "ไม่สำเร็จ: {n}",
  "sheets.print.warnings": "ไม่พอดี: {n}",
+ "sheets.print.unfilled": "เว้นว่างไว้: {n}",
  "sheets.print.overwrite": "ไฟล์ที่จะถูกแทนที่: {n}",
  "sheets.print.replace": "แทนที่",
  "sheets.print.saved_as": "ไฟล์กำลังถูกใช้งาน บันทึกเป็น {path}",

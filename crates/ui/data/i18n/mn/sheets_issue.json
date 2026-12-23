@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · зогссон",
  "sheets.print.failed": "Амжилтгүй: {n}",
  "sheets.print.warnings": "Багтсангүй: {n}",
+ "sheets.print.unfilled": "Хоосон үлдсэн: {n}",
  "sheets.print.overwrite": "Солигдох файлууд: {n}",
  "sheets.print.replace": "Солих",
  "sheets.print.saved_as": "Файл ашиглагдаж байна, {path} нэрээр хадгалагдлаа",

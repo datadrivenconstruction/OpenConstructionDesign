@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · itinigil",
  "sheets.print.failed": "Nabigo: {n}",
  "sheets.print.warnings": "Hindi kasya: {n}",
+ "sheets.print.unfilled": "Naiwang blangko: {n}",
  "sheets.print.overwrite": "Mga file na papalitan: {n}",
  "sheets.print.replace": "Palitan",
  "sheets.print.saved_as": "Ginagamit ang file, na-save bilang {path}",

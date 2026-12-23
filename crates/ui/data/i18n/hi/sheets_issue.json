@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · रोका गया",
  "sheets.print.failed": "विफल: {n}",
  "sheets.print.warnings": "फ़िट नहीं हुआ: {n}",
+ "sheets.print.unfilled": "खाली रह गया: {n}",
  "sheets.print.overwrite": "बदली जाने वाली फ़ाइलें: {n}",
  "sheets.print.replace": "बदलें",
  "sheets.print.saved_as": "फ़ाइल उपयोग में है, {path} के नाम से सहेजी गई",

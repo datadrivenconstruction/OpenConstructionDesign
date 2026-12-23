@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · durduruldu",
  "sheets.print.failed": "Başarısız: {n}",
  "sheets.print.warnings": "Sığmadı: {n}",
+ "sheets.print.unfilled": "Boş kaldı: {n}",
  "sheets.print.overwrite": "Üzerine yazılacak dosyalar: {n}",
  "sheets.print.replace": "Değiştir",
  "sheets.print.saved_as": "Dosya kullanımda, {path} olarak kaydedildi",

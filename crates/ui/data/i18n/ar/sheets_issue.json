@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · تم الإيقاف",
  "sheets.print.failed": "فشل: {n}",
  "sheets.print.warnings": "لم يتسع: {n}",
+ "sheets.print.unfilled": "بقي فارغًا: {n}",
  "sheets.print.overwrite": "ملفات ستُستبدل: {n}",
  "sheets.print.replace": "استبدال",
  "sheets.print.saved_as": "الملف قيد الاستخدام، حُفظ باسم {path}",

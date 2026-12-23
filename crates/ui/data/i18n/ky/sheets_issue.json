@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · токтотулду",
  "sheets.print.failed": "Ишке ашкан жок: {n}",
  "sheets.print.warnings": "Сыйбай калды: {n}",
+ "sheets.print.unfilled": "Бош калды: {n}",
  "sheets.print.overwrite": "Алмаштырылуучу файлдар: {n}",
  "sheets.print.replace": "Алмаштыруу",
  "sheets.print.saved_as": "Файл колдонулууда, {path} катары сакталды",

@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · 已停止",
  "sheets.print.failed": "失败:{n}",
  "sheets.print.warnings": "放不下:{n}",
+ "sheets.print.unfilled": "未填写：{n}",
  "sheets.print.overwrite": "将被替换的文件:{n}",
  "sheets.print.replace": "替换",
  "sheets.print.saved_as": "文件正在使用中,已另存为 {path}",

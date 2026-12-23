@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · abgebrochen",
  "sheets.print.failed": "Fehlgeschlagen: {n}",
  "sheets.print.warnings": "Passte nicht: {n}",
+ "sheets.print.unfilled": "Leer geblieben: {n}",
  "sheets.print.overwrite": "Dateien, die ersetzt werden: {n}",
  "sheets.print.replace": "Ersetzen",
  "sheets.print.saved_as": "Die Datei ist in Verwendung, gespeichert als {path}",

@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · zaustavljeno",
  "sheets.print.failed": "Nije uspjelo: {n}",
  "sheets.print.warnings": "Nije stalo: {n}",
+ "sheets.print.unfilled": "Ostalo prazno: {n}",
  "sheets.print.overwrite": "Datoteka koje će biti zamijenjene: {n}",
  "sheets.print.replace": "Zamijeni",
  "sheets.print.saved_as": "Datoteka je u upotrebi, spremljeno kao {path}",

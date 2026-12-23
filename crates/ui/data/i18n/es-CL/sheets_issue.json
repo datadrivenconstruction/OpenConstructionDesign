@@ -86,6 +86,7 @@
  "sheets.print.cancelled": "· detenido",
  "sheets.print.failed": "Errores: {n}",
  "sheets.print.warnings": "No cupo: {n}",
+ "sheets.print.unfilled": "Quedó vacío: {n}",
  "sheets.print.overwrite": "Archivos que se sustituirán: {n}",
  "sheets.print.replace": "Sustituir",
  "sheets.print.saved_as": "El archivo está en uso; guardado como {path}",

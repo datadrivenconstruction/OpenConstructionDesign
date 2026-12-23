@@ -17,6 +17,9 @@ use crate::dwg::DwgWriteReport;
 /// Why a model cannot be exported as sheets.
 pub const NO_SHEET: &str = "the model has no sheet to write as DWG";
 
+/// Starts a note about something a written sheet leaves empty or unresolved.
+pub const INCOMPLETE: &str = "incomplete: ";
+
 /// The finished file and what the export has to say about it.
 pub struct DwgFile {
     pub bytes: Vec<u8>,
@@ -122,6 +125,7 @@ impl DwgBuild {
         };
         let c = print_composed(m, *id, &ctx).map_err(|e| format!("{}: {e}", def.number))?;
         self.notes.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
+        self.notes.extend(c.unfilled.iter().map(|w| format!("{INCOMPLETE}{}: {w}", def.number)));
         self.done.push((def.clone(), c.drawing));
         Ok(self.done.len() == self.sheets.len())
     }

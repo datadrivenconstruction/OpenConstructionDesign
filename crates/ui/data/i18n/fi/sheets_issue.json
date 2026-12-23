@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · pysäytetty",
  "sheets.print.failed": "Epäonnistui: {n}",
  "sheets.print.warnings": "Ei mahtunut: {n}",
+ "sheets.print.unfilled": "Jäi tyhjäksi: {n}",
  "sheets.print.overwrite": "Korvattavat tiedostot: {n}",
  "sheets.print.replace": "Korvaa",
  "sheets.print.saved_as": "Tiedosto on käytössä, tallennettu nimellä {path}",

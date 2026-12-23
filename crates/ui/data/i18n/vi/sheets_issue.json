@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · đã dừng",
  "sheets.print.failed": "Thất bại: {n}",
  "sheets.print.warnings": "Không vừa: {n}",
+ "sheets.print.unfilled": "Còn để trống: {n}",
  "sheets.print.overwrite": "Các tệp sẽ bị thay thế: {n}",
  "sheets.print.replace": "Thay thế",
  "sheets.print.saved_as": "Tệp đang được dùng, đã lưu thành {path}",

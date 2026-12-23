@@ -87,6 +87,8 @@ pub struct Composed {
     pub placed: Vec<Placed>,
     /// What did not fit on the sheet: shown on the canvas, in the preview and in the print report.
     pub warnings: Vec<String>,
+    /// Empty tables, "not given" lines, text keys and fields left on the sheet.
+    pub unfilled: Vec<String>,
 }
 
 fn me(e: ddc_model::Error) -> SheetError {
@@ -973,6 +975,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     let mut wholes: Vec<Option<PlanView>> = vec![];
     let mut notes = vec![];
     let mut warnings = vec![];
+    let mut empty = vec![];
     let (pens, gone) = super::sheet_pens(m, &s)?;
     if let Some(name) = gone {
         warnings.push(fill(ctx, "warn_pens", &name, 0));
@@ -1272,6 +1275,8 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             Some(t) => Some(t),
             None => (ctx.schedules)(key),
         };
+        // a sheet without a revision yet is whole, every other table without a row is not
+        let bare = t.as_ref().is_none_or(|t| t.rows.is_empty()) && !key.starts_with("rev");
         let t = match t {
             Some(t) if total => Some(super::dset_blocks::with_total(m, key, t, ctx)?),
             t => t.map(|t| super::dset_blocks::without_total(t, ctx)),
@@ -1283,6 +1288,9 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             rows: vec![vec![(ctx.text)("sheets.paper.no_data")]],
             swatches: vec![],
         });
+        if bare {
+            empty.push(t.title.clone());
+        }
         let own = match of_set {
             true => beside(&places, n, &t, &room),
             false => None,
@@ -1343,10 +1351,12 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             scale: 1.0,
         });
     }
+    let unfilled = super::unfilled::of(&dr, empty, ctx.text);
     Ok(Composed {
         drawing: dr,
         placed,
         warnings,
+        unfilled,
     })
 }
 

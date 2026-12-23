@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · zatrzymano",
  "sheets.print.failed": "Nie powiodło się: {n}",
  "sheets.print.warnings": "Nie zmieściły się: {n}",
+ "sheets.print.unfilled": "Pozostało puste: {n}",
  "sheets.print.overwrite": "Pliki, które zostaną zastąpione: {n}",
  "sheets.print.replace": "Zastąp",
  "sheets.print.saved_as": "Plik jest w użyciu, zapisano jako {path}",

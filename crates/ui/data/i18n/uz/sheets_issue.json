@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · to'xtatildi",
  "sheets.print.failed": "Bajarilmadi: {n}",
  "sheets.print.warnings": "Sig'madi: {n}",
+ "sheets.print.unfilled": "Boʻsh qoldi: {n}",
  "sheets.print.overwrite": "Almashtiriladigan fayllar: {n}",
  "sheets.print.replace": "Almashtirish",
  "sheets.print.saved_as": "Fayl band, {path} sifatida saqlandi",

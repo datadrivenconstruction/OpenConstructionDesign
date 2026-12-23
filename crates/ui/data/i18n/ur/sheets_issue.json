@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · رک گیا",
  "sheets.print.failed": "ناکام: {n}",
  "sheets.print.warnings": "فٹ نہیں ہوا: {n}",
+ "sheets.print.unfilled": "خالی رہ گیا: {n}",
  "sheets.print.overwrite": "بدلی جانے والی فائلیں: {n}",
  "sheets.print.replace": "بدلیں",
  "sheets.print.saved_as": "فائل استعمال میں تھی، {path} کے نام سے محفوظ",

@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · stopped",
  "sheets.print.failed": "Failed: {n}",
  "sheets.print.warnings": "Did not fit: {n}",
+ "sheets.print.unfilled": "Left empty: {n}",
  "sheets.print.overwrite": "Files that will be replaced: {n}",
  "sheets.print.replace": "Replace",
  "sheets.print.saved_as": "The file is in use, saved as {path}",

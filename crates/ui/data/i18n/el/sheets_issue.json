@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · διακόπηκε",
  "sheets.print.failed": "Απέτυχαν: {n}",
  "sheets.print.warnings": "Δεν χώρεσαν: {n}",
+ "sheets.print.unfilled": "Έμειναν κενά: {n}",
  "sheets.print.overwrite": "Αρχεία που θα αντικατασταθούν: {n}",
  "sheets.print.replace": "Αντικατάσταση",
  "sheets.print.saved_as": "Το αρχείο είναι σε χρήση, αποθηκεύτηκε ως {path}",

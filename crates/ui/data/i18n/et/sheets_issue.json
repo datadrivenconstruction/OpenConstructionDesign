@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · peatatud",
  "sheets.print.failed": "Ebaõnnestus: {n}",
  "sheets.print.warnings": "Ei mahtunud: {n}",
+ "sheets.print.unfilled": "Jäi tühjaks: {n}",
  "sheets.print.overwrite": "Asendatavaid faile: {n}",
  "sheets.print.replace": "Asenda",
  "sheets.print.saved_as": "Fail on kasutusel, salvestati nimega {path}",

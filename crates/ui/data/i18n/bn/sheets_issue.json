@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · থামানো হয়েছে",
  "sheets.print.failed": "ব্যর্থ: {n}",
  "sheets.print.warnings": "ধরেনি: {n}",
+ "sheets.print.unfilled": "ফাঁকা রয়ে গেছে: {n}",
  "sheets.print.overwrite": "যে ফাইলগুলো প্রতিস্থাপিত হবে: {n}",
  "sheets.print.replace": "প্রতিস্থাপন",
  "sheets.print.saved_as": "ফাইলটি ব্যবহৃত হচ্ছিল, {path} নামে সংরক্ষিত",

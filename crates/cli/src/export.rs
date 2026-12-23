@@ -643,6 +643,7 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
     let mut warns: Vec<String> = ddc_io::sheets::drawings_left_out(m).into_iter().collect();
     let mut out = vec![];
     for p in ddc_app::sheet_view::export_pages(&sheet_editor(m)?, &ids)? {
+        warns.extend(p.unfilled.iter().map(|w| format!("{}{}: {w}", ddc_io::sheets::INCOMPLETE, p.def.number)));
         warns.extend(p.warnings.iter().map(|w| format!("{}: {w}", p.def.number)));
         let page = p.page();
         out.push((p.def, p.drawing, page));
@@ -687,6 +688,7 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
             refs: Some(&refs),
         };
         let c = ddc_io::sheets::print_composed(m, *id, &ctx).map_err(|e| format!("{}: {e}", def.number))?;
+        warns.extend(c.unfilled.iter().map(|w| format!("{}{}: {w}", ddc_io::sheets::INCOMPLETE, def.number)));
         warns.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
         let page = c.drawing.to_pdf_sheet();
         out.push((def.clone(), c.drawing, page));
@@ -826,5 +828,27 @@ mod sheet_words_tests {
             assert!(!svg.contains(raw), "a text key instead of words: {raw}");
         }
         assert!(svg.contains(">900<"), "the door width is not in the table");
+    }
+}
+
+#[cfg(test)]
+mod unfilled_tests {
+    use super::*;
+    use ddc_model::{SchedulePlace, SheetDef};
+
+    /// A sheet with an empty table is written, named in the report and is not a success.
+    #[test]
+    fn an_empty_table_is_named_and_is_not_a_success() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        let sheet = m.add_sheet(&SheetDef::new("A-601", "Doors")).unwrap();
+        m.add_schedule_place(&SchedulePlace { sheet, schedule: "doors".into(), pos: (20.0, 250.0) }).unwrap();
+        let dir = std::env::temp_dir().join(format!("ddc-cli-empty-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let warns = write(&m, Format::Pdf, &dir.join("a.pdf"), true).unwrap();
+        let _ = std::fs::remove_dir_all(dir);
+        assert!(warns.iter().any(|w| w.starts_with("incomplete: A-601: ")), "{warns:?}");
+        let step = crate::Step::pass("export:pdf", web_time::Instant::now(), None, warns);
+        assert_eq!(crate::exit_of(&[step]), crate::EXIT_PARTIAL);
     }
 }

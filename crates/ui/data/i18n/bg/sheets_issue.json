@@ -86,6 +86,7 @@
  "sheets.print.cancelled": " · спряно",
  "sheets.print.failed": "Неуспешно: {n}",
  "sheets.print.warnings": "Не се побра: {n}",
+ "sheets.print.unfilled": "Останали празни: {n}",
  "sheets.print.overwrite": "Файлове, които ще бъдат заменени: {n}",
  "sheets.print.replace": "Замяна",
  "sheets.print.saved_as": "Файлът е зает, записан като {path}",

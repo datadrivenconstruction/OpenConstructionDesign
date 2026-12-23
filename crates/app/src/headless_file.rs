@@ -653,7 +653,7 @@ fn export_one(
                 return Err(format!("--export {}: {}", out.display(), done.report));
             }
             v["sheets"] = json!(ids.len());
-            vec![]
+            done.unfilled.iter().map(|w| format!("{}{w}", ddc_io::sheets::INCOMPLETE)).collect()
         }
         "xlsx" => {
             ddc_io::xlsx::export_xlsx(&ed.model, out)?;
@@ -716,7 +716,7 @@ fn export_sheets(ed: &Editor, dir: &Path) -> Result<Value, String> {
         .filter(|n| n.to_ascii_lowercase().ends_with(".pdf"))
         .collect();
     files.sort();
-    Ok(json!({"dir": dir.display().to_string(), "ms": ms(t), "files": files, "report": done.report}))
+    Ok(json!({"dir": dir.display().to_string(), "ms": ms(t), "files": files, "incomplete": done.unfilled, "report": done.report}))
 }
 
 /// Shots the render step skipped (`render.skipped`) join the report's `skipped`.
