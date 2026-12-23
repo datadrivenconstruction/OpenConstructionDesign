@@ -373,7 +373,41 @@ fn a_pinned_neighbour_stays_and_the_status_names_it() {
     assert!((wall_ends(&ed, id).1 - to).len() < 1e-6);
     assert!((wall_ends(&ed, other).0 - g.pos).len() < 1e-9);
     let want = crate::tr("edit_status.corner.pinned", &[("id", other.to_string().as_str())]);
-    assert_eq!(ed.status.as_deref(), Some(want.as_str()));
+    assert!(ed.status.as_deref().is_some_and(|s| s.contains(&want)), "{:?}", ed.status);
+}
+
+/// A typed length runs along the axis: the wall keeps its direction and the corner follows.
+#[test]
+fn a_typed_length_lengthens_along_the_axis_and_keeps_the_corner() {
+    let mut ed = editor_with(&[((0.0, 0.0), (4.0, 0.0)), ((4.0, 0.0), (4.0, 3.0))]);
+    let id = ed.walls[0].id;
+    let other = ed.walls[1].id;
+    let g = grab(&mut ed, id, crate::grips::Role::End(1));
+    let dims = crate::grips::dims(&ed.model, &g, g.pos).unwrap();
+    let d = dims.into_iter().find(|d| (d.value - 4.0).abs() < 1e-6).expect("the length dimension");
+    let op = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| crate::grips::apply_value(m, &g, &d, 5.5)));
+    ed.run_op(op).unwrap();
+    let (a, b) = wall_ends(&ed, id);
+    assert!((a - v2(0.0, 0.0)).len() < 1e-9 && (b - v2(5.5, 0.0)).len() < 1e-6, "{a:?} {b:?}");
+    assert!((wall_ends(&ed, other).0 - b).len() < 1e-9);
+}
+
+/// The 3D end grip carries the corner as the plan grip does.
+#[test]
+fn the_3d_end_grip_keeps_the_corner() {
+    use crate::edit3d::grips::{apply, grips_of, Role3};
+    let mut ed = editor_with(&[((0.0, 0.0), (4.0, 0.0)), ((4.0, 0.0), (4.0, 3.0))]);
+    let id = ed.walls[0].id;
+    let other = ed.walls[1].id;
+    let target = crate::edit3d::pick::Target { cat: crate::edit3d::pick::Cat::Wall, id, sub: 0 };
+    let g = grips_of(&ed.model, 0.0, target)
+        .into_iter()
+        .find(|g| matches!(&g.role, Role3::Plan(p) if p.role == crate::grips::Role::End(1)))
+        .expect("the end grip");
+    let to = g.pos + ddc_render::glam::Vec3::new(0.5, 0.0, 0.0);
+    ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| apply(m, 0.0, &g, to)))).unwrap();
+    let (end, start) = (wall_ends(&ed, id).1, wall_ends(&ed, other).0);
+    assert!((end - v2(4.5, 0.0)).len() < 1e-6 && (start - end).len() < 1e-9, "{end:?} {start:?}");
 }
 
 /// Far from its own direction the end takes the step or the axis; the lock always projects.

@@ -764,3 +764,22 @@ fn a_door_number_and_a_tag_are_set_as_the_numbering_and_tag_tools_do() {
     let o = r.call("create_elements", &json!({"title": "t", "cat": "dim", "items": [{"kind": "tag", "of": format!("slab:{}", fx.ids["slab"])}]}));
     assert!(o.is_error && o.text.contains("cannot be tagged"), "{}", o.text);
 }
+
+/// A wall end changed by the assistant says which corner stayed open.
+#[test]
+fn the_assistant_is_told_of_a_corner_left_open() {
+    let mut fx = fixture();
+    let id = fx.ids["wall"];
+    let w = crate::edit3d::grips::wall_spec(&fx.ed.model, id).unwrap();
+    let neighbour = fx
+        .ed
+        .model
+        .add_wall(&ddc_model::WallSpec { a: w.b, b: (w.b.0, w.b.1 + 3.0), ..w.clone() })
+        .unwrap();
+    fx.ed.model.pin(&[("wall", neighbour)]).unwrap();
+    fx.ed.reload().unwrap();
+    let mut run = PureRun::of_editor(&fx.ed, "corner");
+    let text = set_one(&mut run, format!("wall:{id}"), "b", &format!("[{}, {}]", w.b.0, w.b.1 + 0.5));
+    let want = crate::tr("edit_status.corner.pinned", &[("id", neighbour.to_string().as_str())]);
+    assert!(text.contains("corners") && text.contains(&want), "{text}");
+}
