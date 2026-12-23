@@ -86,7 +86,7 @@ pub(crate) fn clip_half(r: &Region, dir: P, limit: f64) -> Option<Region> {
     let ar = Arrangement::new(&segs);
     let labels = ar.label(|p| (crate::project::offset::contains(r, p) && dot(p, dir) <= limit).then_some(1u8));
     let (outs, holes) = ar.region(&labels, 1u8);
-    let outer = outs.into_iter().max_by(|a, b| crate::check::ring_area(a).abs().total_cmp(&crate::check::ring_area(b).abs()))?;
+    let outer = outs.into_iter().max_by_key(|a| crate::project::footprint::grain(crate::check::ring_area(a).abs()))?;
     let holes = holes.into_iter().filter(|h| h.first().is_some_and(|q| crate::check::inside(&outer, *q))).collect();
     Some(Region { outer, holes })
 }

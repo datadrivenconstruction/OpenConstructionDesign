@@ -619,9 +619,15 @@ pub fn region_area(r: &Region) -> f64 {
     signed_area(&r.outer).abs() - r.holes.iter().map(|h| signed_area(h).abs()).sum::<f64>()
 }
 
+/// Order key of a length (m) or an area (m2): a millimetre apart or less is a tie, which the
+/// position in the list then decides, not the last bits of a sine.
+pub fn grain(x: f64) -> i64 {
+    (x * 1000.0).round() as i64
+}
+
 /// The piece with the largest area.
 pub fn largest(v: Vec<Region>) -> Option<Region> {
-    v.into_iter().max_by(|a, b| region_area(a).total_cmp(&region_area(b)))
+    v.into_iter().max_by_key(|r| grain(region_area(r)))
 }
 
 impl Plate {
@@ -678,7 +684,7 @@ pub fn edge_slopes(ring: &[P], form: RoofForm, slope: f64) -> Vec<Option<f64>> {
     };
     let longest = (0..n).max_by(|&i, &j| {
         let (a, b) = (edge(i), edge(j));
-        a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1))
+        grain(a.0.hypot(a.1)).cmp(&grain(b.0.hypot(b.1)))
     });
     let Some(k) = longest else { return vec![] };
     match form {
