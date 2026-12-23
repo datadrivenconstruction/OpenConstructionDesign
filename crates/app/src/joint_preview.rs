@@ -517,10 +517,12 @@ impl JointPreview {
         self.bodies.retain(|b| b.clip.min != pane && pass <= b.pass + 1);
         self.focused = self.focused.filter(|f| f.0 != pane);
         if let Some((b, _)) = &self.posed {
-            let tris = b.mesh.triangles.iter().filter_map(|t| {
-                let [a, b, c] = t.map(|i| project(b.mesh.positions[i as usize]));
-                let (a, b, c) = (a?, b?, c?);
-                Some(([a.0, b.0, c.0], [a.1, b.1, c.1]))
+            let tris = b.mesh.triangles.iter().flat_map(|t| {
+                let seen = seen_part(t.map(|i| b.mesh.positions[i as usize]), project);
+                (2..seen.len()).map(move |i| {
+                    let (a, b, c) = (seen[0], seen[i - 1], seen[i]);
+                    ([a.0, b.0, c.0], [a.1, b.1, c.1])
+                })
             });
             let faces = tris.filter(|t| clip.intersects(Rect::from_points(&t.0))).collect();
             self.bodies.push(Body { clip, faces, pass, eye: self.eye });
@@ -575,6 +577,30 @@ impl JointPreview {
         painter.rect_filled(Rect::from_min_size(at, galley.size()).expand(3.0), 3.0, th.c("canvas.paper"));
         painter.galley(at, galley, th.c("text.primary"));
     }
+}
+
+/// The part of a triangle in front of the near plane, on screen with depths. The plane is where
+/// `project` stops answering, so a cut edge is found by halving it.
+fn seen_part(corners: [V3; 3], project: &Project<'_>) -> Vec<(Pos2, f32)> {
+    let mut out = Vec::with_capacity(4);
+    for i in 0..3 {
+        let (a, b) = (corners[i], corners[(i + 1) % 3]);
+        let (on_a, on_b) = (project(a), project(b));
+        out.extend(on_a);
+        if on_a.is_some() != on_b.is_some() {
+            let (mut near, mut far) = if on_a.is_some() { (a, b) } else { (b, a) };
+            for _ in 0..24 {
+                let mid = (near + far) * 0.5;
+                if project(mid).is_some() {
+                    near = mid;
+                } else {
+                    far = mid;
+                }
+            }
+            out.extend(project(near));
+        }
+    }
+    out
 }
 
 /// The position on a path on screen nearest to `p`, within `window` of `from` so that a path

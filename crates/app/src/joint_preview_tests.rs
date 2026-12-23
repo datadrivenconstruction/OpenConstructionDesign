@@ -413,3 +413,26 @@ fn a_face_seen_at_a_grazing_angle_in_perspective_has_its_true_depth() {
     assert!(!v.jp.hides(p, 4.95), "50 mm in front of the floor");
     assert!(v.jp.hides(p, 5.05), "50 mm behind it");
 }
+
+#[test]
+fn a_face_with_a_corner_behind_the_camera_still_hides_and_takes_the_click() {
+    let mut v = View::new();
+    v.jp.hold(0.5).unwrap();
+    v.jp.bodies.clear();
+    // an eye at (0.4, 0.3, 1) looking along y: the hinge end of the leaf is behind it
+    let close = |p: V3| {
+        let w = p.y - 0.3;
+        (w > 0.01).then(|| (pos2((300.0 + 500.0 * (p.x - 0.4) / w) as f32, (300.0 - 500.0 * (p.z - 1.0) / w) as f32), p.y as f32))
+    };
+    v.jp.look_from(Some(0.3));
+    let clip = Rect::from_min_max(pos2(0.0, 0.0), pos2(600.0, 600.0));
+    let jp = &mut v.jp;
+    let _ = v.ctx.run(Default::default(), |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| jp.handle(ui, egui::Id::new("t"), clip, &close, Units::Metric));
+    });
+    // the leaf crosses this pixel half a metre along y
+    let p = pos2(544.0, 300.0);
+    assert!(v.jp.over_body(p));
+    assert!(v.jp.hides(p, 0.7), "behind the leaf");
+    assert!(!v.jp.hides(p, 0.4), "in front of it");
+}
