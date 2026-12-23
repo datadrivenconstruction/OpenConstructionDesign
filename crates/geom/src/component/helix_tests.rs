@@ -173,6 +173,17 @@ fn a_thread_goes_round_a_pipe() {
     sound(&b.mesh, "pipe");
 }
 
+/// Least radius of the points at the corners of the 32 facets of a turn, and of all of them: an end
+/// cut adds points along a facet, which lies inside its corners.
+fn near(m: &Mesh) -> (f64, f64) {
+    let r = |p: &V3| p.x.hypot(p.y);
+    let corner = |p: &&V3| {
+        let k = p.y.atan2(p.x) * 16.0 / PI;
+        (k - k.round()).abs() < 1e-3
+    };
+    (m.positions.iter().filter(corner).map(r).fold(1.0, f64::min), m.positions.iter().map(r).fold(1.0, f64::min))
+}
+
 const NUT: &str = "extrude Nut ngon(0, 0, 17mm, 6) z(10mm, 18mm)";
 
 fn tap(more: &str) -> String {
@@ -187,8 +198,8 @@ fn the_same_helix_cuts_an_inner_thread() {
     close(b.mesh.volume(), b.volume, 0.01, "the thread is cut");
     sound(&b.mesh, "nut");
     // the ridges of the nut stand in the grooves of the void: material down to the root radius
-    let near = b.mesh.positions.iter().map(|p| p.x.hypot(p.y)).fold(1.0, f64::min);
-    assert!((near - 0.004).abs() < 1e-6, "{near}");
+    let (corner, any) = near(&b.mesh);
+    assert!((corner - 0.004).abs() < 1e-6 && any > 0.004 * (PI / 32.0).cos() - 1e-6, "{corner} {any}");
 }
 
 #[test]
@@ -199,13 +210,20 @@ fn mates_of_one_set_of_parameters_turn_free() {
     let (free, tight) = (nut(" clear(0.1mm)"), nut(""));
     assert!(shared(&free.mesh) < 1e-15, "{}", shared(&free.mesh));
     assert!(free.volume < tight.volume);
+    // half a facet on, the corners of the bolt face the middles of the nut's facets
+    let mut turned = free.mesh.clone();
+    let (s, c) = (PI / 32.0).sin_cos();
+    turned.positions.iter_mut().for_each(|p| (p.x, p.y) = (c * p.x - s * p.y, s * p.x + c * p.y));
+    assert!(shared(&turned) < 1e-15, "{}", shared(&turned));
     // without the play a nut moved along by a quarter of the pitch bites
     let mut off = tight.mesh.clone();
     off.positions.iter_mut().for_each(|p| p.z += 0.0005);
     assert!(shared(&off) > 1e-10, "{}", shared(&off));
     // the play is the same across the flanks and at the root
-    let near = free.mesh.positions.iter().map(|p| p.x.hypot(p.y)).fold(1.0, f64::min);
-    assert!((near - 0.0041).abs() < 1e-6, "{near}");
+    let (corner, any) = near(&free.mesh);
+    assert!((corner - 0.0041).abs() < 1e-6 && any > 0.0041 * (PI / 32.0).cos() - 1e-6, "{corner} {any}");
+    // the flattest point of a facet of the nut still clears the corners of the bolt's core
+    assert!(any > 0.004, "{any}");
 }
 
 #[test]

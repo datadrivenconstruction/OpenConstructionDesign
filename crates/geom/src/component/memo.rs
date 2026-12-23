@@ -52,6 +52,25 @@ pub(super) fn count_one() {
     MADE.with(|m| m.set(m.get() + 1));
 }
 
+thread_local! {
+    static SPENT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts work of builds on this thread: triangles placed and given to booleans. A kept result
+/// counts as a made one, so the sum is the same on every machine.
+pub(crate) fn charge(n: u64) {
+    SPENT.with(|s| s.set(s.get().saturating_add(n)));
+}
+
+pub(crate) fn spent() -> u64 {
+    SPENT.with(|s| s.get())
+}
+
+/// Takes back what was counted since `to`, for a caller that sums it up elsewhere.
+pub(crate) fn rewind(to: u64) {
+    SPENT.with(|s| s.set(to));
+}
+
 /// `m` in the frame `back` leads to, on the grid.
 pub(super) fn local(m: &Mb, back: &Tf) -> Mb {
     let on = |x: f64| (x * GRID).round() / GRID + 0.0;

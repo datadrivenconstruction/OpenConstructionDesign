@@ -34,6 +34,7 @@ mod exact;
 #[path = "memo.rs"]
 mod memo;
 pub use memo::booleans_made;
+pub(crate) use memo::{charge, rewind, spent};
 pub use exact::{Exact, Frame, Outline};
 
 /// Level of detail.
@@ -1596,6 +1597,7 @@ fn subtract(body: &Mb, tf: &Tf, hits: &[&Mb], work: &mut memo::Work) -> Option<(
         over = done.is_none();
         done
     });
+    memo::charge(made.as_ref().map_or(CUT_WORK_MAX, |m| m.work) as u64);
     let Some(made) = made else {
         if over {
             work.pay(k, usize::MAX, CUT_WORK_MAX);
@@ -1685,6 +1687,7 @@ fn joined(op: crate::csg::BoolOp, each: &[Vec<(Mb, Tf)>], name: &str) -> Result<
         if empty {
             continue;
         }
+        memo::charge(parts.iter().flatten().map(|m| m.tris.len() as u64).sum());
         let made = memo::get(memo::key(op, parts.iter().map(|p| &p[..])), || {
             if c.len() > 1 {
                 memo::count_one();
@@ -2043,6 +2046,7 @@ impl Family {
             let r = &*env;
             for tf in tfs {
             let (m, outline) = placed(m0, outline0, &tf);
+            memo::charge(m.tris.len() as u64);
             // a bare tree has no foliage: the part stays, empty, with its plan outline
             if m.pos.is_empty() && matches!(s.shape, Shape::Plant { .. }) {
                 if !s.void && s.vis & PLAN != 0 && s.vis & lod.bit() != 0 {
