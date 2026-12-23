@@ -72,6 +72,13 @@ pub(super) fn load_set(
     let Some(&first) = which.first() else {
         return Ok(());
     };
+    // every draft of the set starts its check at once, not one for each click
+    for &i in which {
+        let text = docs[i].doc.text().to_string();
+        if let Some(m) = &mut docs[i].ai {
+            m.blocked(&text);
+        }
+    }
     for &i in which {
         let text = docs[i].doc.text().to_string();
         if let Some(e) = docs[i].ai.as_mut().and_then(|m| m.blocked(&text)) {
