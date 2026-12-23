@@ -53,5 +53,6 @@
  "cmd.view.orbit_center.desc": "Turns the orbit drag around the centre of the model instead of the point under the cursor, so the model stays in view.",
  "cmd.view.orbit_auto.desc": "The camera circles the model by itself, for presentations. Run it again to stop.",
  "cmd.view.section_flip.desc": "Cuts the other side of the section plane; the plane stays where it is.",
- "cmd.view.section_face.desc": "Click a face to lay the cut on it, then pull the arrow or type the offset. Turn it with the round handle or the angle."
+ "cmd.view.section_face.desc": "Click a face to lay the cut on it, then pull the arrow or type the offset. Turn it with the round handle or the angle.",
+ "cmd.view.services_3d.desc": "Shows the building services in the colours of their systems and the building around them as a pale ghost; furniture is hidden. Run it again to go back."
 }

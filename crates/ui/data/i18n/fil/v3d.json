@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Anggulo",
  "v3d.cut.turn": "Ikot ng kahon",
  "v3d.cut.pick_hint": "I-click ang mukha na hihiwain. Esc para kanselahin.",
- "v3d.cut.remove": "Alisin ang plane"
+ "v3d.cut.remove": "Alisin ang plane",
+ "cmd.view.services_3d": "Mga serbisyo ng gusali sa 3D",
+ "v3d.focus.imported": "Mga in-import na serbisyo"
 }

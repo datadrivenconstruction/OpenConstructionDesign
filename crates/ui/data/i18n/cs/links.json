@@ -13,6 +13,7 @@
  "links.not_loaded": "nenačteno",
  "links.loading": "načítání…",
  "links.loading_all": "Načítání odkazů",
+ "links.building": "vytváření prvků…",
  "links.levels": "podlaží",
  "links.elements": "prvků",
  "links.offset": "Posun:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Kontrola kolizí…",
  "links.clash.count": "Kolize",
  "links.clash.none": "Žádné kolize",
+ "links.clash.scope": "Zkontrolované prvky odkazu: {n}, všechny druhy v odkazu",
+ "links.clash.limit": "Zobrazeno je jen prvních {n} kolizí",
  "links.clash.pick": "Vyberte prvek modelu",
  "links.clash.failed": "Kontrola kolizí selhala",
  "links.err.no_module": "Modul .rvt není nainstalován",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Podlaha",
  "links.kind.room": "Místnost",
  "links.kind.mesh": "Prvek",
- "links.kind.join": "Spojení stěn"
+ "links.kind.join": "Spojení stěn",
+ "links.kind.panel_system": "Panelový systém",
+ "links.kind.shell_elem": "Skořepina",
+ "links.kind.struct_rest": "Ocelová konstrukce"
 }

@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Ângulo",
  "v3d.cut.turn": "Rotação da caixa",
  "v3d.cut.pick_hint": "Clique em uma face para cortar ali. Esc cancela.",
- "v3d.cut.remove": "Remover o plano"
+ "v3d.cut.remove": "Remover o plano",
+ "cmd.view.services_3d": "Instalações prediais em 3D",
+ "v3d.focus.imported": "Instalações importadas"
 }

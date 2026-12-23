@@ -89,5 +89,7 @@
  "v3d.cut.angle": "কোণ",
  "v3d.cut.turn": "বাক্সের ঘূর্ণন",
  "v3d.cut.pick_hint": "কাটতে কোনো তলে ক্লিক করুন। Esc বাতিল করে।",
- "v3d.cut.remove": "প্লেন সরান"
+ "v3d.cut.remove": "প্লেন সরান",
+ "cmd.view.services_3d": "3D-তে ভবনের পরিষেবা",
+ "v3d.focus.imported": "আমদানি করা পরিষেবা"
 }

@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Өнцөг",
  "v3d.cut.turn": "Хайрцгийн эргэлт",
  "v3d.cut.pick_hint": "Огтлох гадаргуу дээр дарна уу. Esc цуцална.",
- "v3d.cut.remove": "Хавтгайг хасах"
+ "v3d.cut.remove": "Хавтгайг хасах",
+ "cmd.view.services_3d": "3D дахь инженерийн шугам",
+ "v3d.focus.imported": "Импортолсон шугам"
 }

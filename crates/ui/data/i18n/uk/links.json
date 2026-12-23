@@ -13,6 +13,7 @@
  "links.not_loaded": "не завантажено",
  "links.loading": "завантаження…",
  "links.loading_all": "Завантаження посилань",
+ "links.building": "побудова елементів…",
  "links.levels": "рівнів",
  "links.elements": "елементів",
  "links.offset": "Зсув:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Перевірка колізій…",
  "links.clash.count": "Колізії",
  "links.clash.none": "Колізій немає",
+ "links.clash.scope": "Перевірено елементів посилання: {n}, усіх видів, що є у посиланні",
+ "links.clash.limit": "Показано лише перші колізії: {n}",
  "links.clash.pick": "Оберіть елемент моделі",
  "links.clash.failed": "Перевірка колізій не вдалася",
  "links.err.no_module": "Модуль .rvt не встановлено",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Перекриття",
  "links.kind.room": "Приміщення",
  "links.kind.mesh": "Елемент",
- "links.kind.join": "Стик стін"
+ "links.kind.join": "Стик стін",
+ "links.kind.panel_system": "Панельна система",
+ "links.kind.shell_elem": "Оболонка",
+ "links.kind.struct_rest": "Сталева конструкція"
 }

@@ -528,6 +528,7 @@ fn set_level(a: &mut EditorApp, l: PerfLevel) {
 }
 
 fn set_style(a: &mut EditorApp, s: VisualStyle) {
+    crate::view3d::focus::leave(&mut a.view);
     a.view.nav.style = s;
     a.view3d = true;
 }
@@ -580,6 +581,21 @@ mod tests {
             assert_eq!(style_from_code(style_code(s)), s);
         }
         assert_eq!(style_from_code(99), VisualStyle::default());
+    }
+
+    #[test]
+    fn a_style_command_leaves_the_focus_and_is_seen() {
+        use crate::view3d::focus;
+        let commands: [(crate::shell::Handler, VisualStyle); 2] =
+            [(h_plain, VisualStyle::Shaded), (h_realistic, VisualStyle::Realistic)];
+        for (run, want) in commands {
+            let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+            focus::enter(&mut a.view, focus::services());
+            assert_eq!(a.view.nav.drawn_style(), VisualStyle::ShadedEdges);
+            run(&mut a);
+            assert!(!focus::is_on(&a.view.nav) && a.view3d);
+            assert_eq!((a.view.nav.style, a.view.nav.drawn_style()), (want, want));
+        }
     }
 
     #[test]

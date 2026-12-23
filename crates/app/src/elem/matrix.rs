@@ -160,9 +160,9 @@ const NOT_ELEMENTS: &[(&str, &str)] = &[
 const OFFSET: (f64, f64) = (0.5, 0.25);
 
 /// One headless editor for a family: the shared fixture plus its element and a free wall.
-pub(super) struct Ctx {
-    pub(super) ed: Editor,
-    pub(super) id: i64,
+pub(crate) struct Ctx {
+    pub(crate) ed: Editor,
+    pub(crate) id: i64,
     pub(super) free_wall: i64,
     pub(super) cache: Cache,
 }
@@ -367,7 +367,7 @@ pub(super) fn spawn(table: &str, ed: &mut Editor, ids: &std::collections::HashMa
     id.unwrap_or_else(|e| panic!("fixture of {table}: {e}"))
 }
 
-pub(super) fn ctx(table: &str) -> Ctx {
+pub(crate) fn ctx(table: &str) -> Ctx {
     // process-wide selection left by other tests would join a delete
     crate::solid_tools::select(None);
     // armed paste/match and half-drawn edits of the previous family would swallow the click

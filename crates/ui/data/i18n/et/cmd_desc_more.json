@@ -53,5 +53,6 @@
  "cmd.view.orbit_center.desc": "Orbiidi lohistamine pöörab mudeli keskpunkti ümber kursori all oleva punkti asemel, nii jääb mudel vaatesse.",
  "cmd.view.orbit_auto.desc": "Kaamera tiirleb mudeli ümber ise, esitluste jaoks. Käivita uuesti, et peatada.",
  "cmd.view.section_flip.desc": "Lõikab lõiketasandi teise poole; tasand jääb paigale.",
- "cmd.view.section_face.desc": "Klõpsa pinnal, et lõige sinna asetada, seejärel lohista noolt või sisesta nihe. Pööra ümara pideme või nurgaga."
+ "cmd.view.section_face.desc": "Klõpsa pinnal, et lõige sinna asetada, seejärel lohista noolt või sisesta nihe. Pööra ümara pideme või nurgaga.",
+ "cmd.view.services_3d.desc": "Näitab hoone tehnosüsteeme nende süsteemide värvides ja hoonet nende ümber kahvatu varjuna; mööbel on peidetud. Tagasiminekuks käivitage uuesti."
 }

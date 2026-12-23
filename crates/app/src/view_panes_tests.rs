@@ -145,6 +145,26 @@ fn every_3d_view_keeps_its_camera_style_and_section_box() {
 }
 
 #[test]
+fn a_style_picked_in_a_pane_leaves_the_focus_of_its_3d_view() {
+    use crate::view3d::focus;
+    let mut p = Panes { on: true, ..Default::default() };
+    let mut view = Viewport::new();
+    p.set_src(1, Src::D3(1));
+    focus::enter(&mut view, focus::services());
+    p.make_main(&mut view, 1);
+    focus::enter(&mut view, focus::services());
+    // a plan pane has no focus to leave
+    p.set_style(&mut view, 0, VisualStyle::Wireframe);
+    assert!(focus::is_on(&view.nav));
+    p.set_style(&mut view, 1, VisualStyle::Realistic);
+    assert_eq!(view.nav.drawn_style(), VisualStyle::Realistic);
+    let parked = |p: &Panes| p.cams[0].as_ref().map(|v| focus::is_on(&v.nav));
+    assert_eq!(parked(&p), Some(true), "the other view keeps its own");
+    p.set_style(&mut view, 3, VisualStyle::Wireframe);
+    assert_eq!((parked(&p), p.panes[3].style), (Some(false), VisualStyle::Wireframe));
+}
+
+#[test]
 fn activating_a_plan_pane_makes_its_level_live() {
     let mut ed = Editor::new_in_memory().unwrap();
     room(&mut ed);

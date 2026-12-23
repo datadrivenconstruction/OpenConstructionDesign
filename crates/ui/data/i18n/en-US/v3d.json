@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Angle",
  "v3d.cut.turn": "Box turn",
  "v3d.cut.pick_hint": "Click a face to cut there. Esc cancels.",
- "v3d.cut.remove": "Remove the plane"
+ "v3d.cut.remove": "Remove the plane",
+ "cmd.view.services_3d": "Building services in 3D",
+ "v3d.focus.imported": "Imported services"
 }

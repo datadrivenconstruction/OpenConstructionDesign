@@ -60,7 +60,7 @@ pub struct FrameUniforms {
     /// z > 0.5: section fills are not drawn, w: ortho virtual-eye offset backward.
     pub style: [f32; 4],
     /// Category coverage 0…15 (tag bits 24–27): 1 — as is, 0 — hidden, in between —
-    /// screen-door transparency. Category 0 — no rules.
+    /// screen-door transparency, below 0: a ghost of that opacity. Category 0: no rules.
     pub cats: [[f32; 4]; 4],
     /// Daylight indoors (`room::Room`): panes, bounced share, exposure, on; then two rows per pane.
     pub room: [[f32; 4]; crate::room::ROWS],
@@ -270,12 +270,16 @@ impl FrameUniforms {
         self
     }
     /// Category coverage by number (0 is always 1): visibility and transparency from view rules
-    /// without rebuilding the scene.
+    /// without rebuilding the scene. Below 0 the category is a ghost of that opacity.
     pub fn with_categories(mut self, cov: &[f32; 16]) -> Self {
         for (k, c) in cov.iter().enumerate() {
-            self.cats[k / 4][k % 4] = if k == 0 { 1.0 } else { c.clamp(0.0, 1.0) };
+            self.cats[k / 4][k % 4] = if k == 0 { 1.0 } else { c.clamp(-1.0, 1.0) };
         }
         self
+    }
+    /// Some category is drawn as a ghost.
+    pub fn has_ghosts(&self) -> bool {
+        self.cats.iter().flatten().any(|&c| c < 0.0)
     }
     /// Coverage of category `k` (as in the shader).
     pub fn category_coverage(&self, k: u8) -> f32 {
@@ -628,11 +632,27 @@ struct MainSet {
     xray: wgpu::RenderPipeline,
     /// x-ray edges: all of them, over the faces
     xray_lines: wgpu::RenderPipeline,
+    /// Faces of ghost categories; built when a view first asks for them.
+    ghost: Option<wgpu::RenderPipeline>,
+    /// The device refused `ghost`: not asked again.
+    ghost_failed: bool,
     real: Option<wgpu::RenderPipeline>,
     /// Extras compiled into `real` and `real_glass`.
     looks: Looks,
     /// Realistic glass with its glint in linear light; HDR sets only.
     real_glass: Option<wgpu::RenderPipeline>,
+}
+
+/// Model passes and draw calls of the last frame drawn (not of the ones skipped at rest).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Work {
+    pub passes: u32,
+    pub shadow: u32,
+    pub prepass: u32,
+    pub ghosts: u32,
+    pub faces: u32,
+    pub lines: u32,
+    pub glass: u32,
 }
 
 #[cfg(feature = "gpu")]
@@ -867,6 +887,8 @@ impl MainSet {
             ground,
             xray,
             xray_lines,
+            ghost: None,
+            ghost_failed: false,
             real: None,
             looks: Looks::NONE,
             real_glass: None,
@@ -1015,6 +1037,7 @@ pub struct Renderer {
     redraws: u64,
     /// Sun shadow maps drawn.
     shadow_draws: u64,
+    work: Work,
     /// Benchmark: an idle frame is redrawn, otherwise the idle phase would measure empty frames.
     pub redraw_at_rest: bool,
     /// The 3D view the fields above belong to; the other views wait in `parked`.
@@ -1078,7 +1101,7 @@ fn occlusion_allowed(u: &FrameUniforms, ground: f32) -> bool {
     !u.is_cut()
         && u.style[0] <= 2.5
         && u.eye[2] > ground
-        && u.cats.iter().flatten().all(|&c| c <= 0.0 || c >= 1.0)
+        && u.cats.iter().flatten().all(|&c| c == 0.0 || c >= 1.0)
 }
 
 #[cfg(feature = "gpu")]
@@ -1307,6 +1330,8 @@ impl Renderer {
                     ground: next(),
                     xray: next(),
                     xray_lines: next(),
+                    ghost: None,
+                    ghost_failed: false,
                     real: None,
                     looks: Looks::NONE,
                     real_glass: None,
@@ -1395,6 +1420,7 @@ impl Renderer {
             rest_key: None,
             redraws: 0,
             shadow_draws: 0,
+            work: Work::default(),
             redraw_at_rest: false,
             view: 0,
             parked: Default::default(),
@@ -1535,6 +1561,22 @@ impl Renderer {
     /// Sun shadow maps drawn so far: one per still frame, not one per accumulated sample.
     pub fn shadow_draws(&self) -> u64 {
         self.shadow_draws
+    }
+
+    pub fn work(&self) -> Work {
+        self.work
+    }
+
+    /// Pipelines of the main pass built so far, all target formats together.
+    pub fn main_pipelines(&self) -> usize {
+        let extra = |s: &MainSet| [&s.ghost, &s.real, &s.real_glass].into_iter().flatten().count();
+        self.sets.iter().map(|s| 6 + extra(s)).sum()
+    }
+
+    /// Puts another shader in place for the pipelines still to be built; returns the old one.
+    #[cfg(test)]
+    pub(crate) fn swap_shader(&mut self, m: wgpu::ShaderModule) -> wgpu::ShaderModule {
+        std::mem::replace(&mut self.shader, m)
     }
 
     /// 3D views with targets of their own (the current one and the parked ones).
@@ -1733,6 +1775,39 @@ impl Renderer {
         }
         self.sets.push(set);
         Some(self.sets.len() - 1)
+    }
+
+    /// The ghost pipeline of a set; without it ghost categories are simply not drawn.
+    fn ensure_ghost(&mut self, device: &wgpu::Device, set: usize) -> bool {
+        if self.sets[set].ghost.is_none() && !self.sets[set].ghost_failed {
+            let (samples, format) = (self.sets[set].samples, self.sets[set].format);
+            let built = crate::prelink::staged(&format!("ghost {samples} {format:?}"), || {
+                scoped(device, wgpu::ErrorFilter::Validation, || {
+                    let faces = P {
+                        layout: &self.main_layout,
+                        module: &self.shader,
+                        entry: ("vs_ghost", Some("fs_ghost")),
+                        mesh: true,
+                        topology: wgpu::PrimitiveTopology::TriangleList,
+                        color: Some((format, Some(wgpu::BlendState::ALPHA_BLENDING))),
+                        depth: Some((DEPTH, false, wgpu::CompareFunction::Always)),
+                        bias: Default::default(),
+                        samples,
+                    };
+                    build_pipeline(device, faces)
+                })
+            });
+            let Some((p, ok)) = built else {
+                self.unrest();
+                return false;
+            };
+            if ok {
+                self.sets[set].ghost = Some(p);
+            } else {
+                self.sets[set].ghost_failed = true;
+            }
+        }
+        self.sets[set].ghost.is_some()
     }
 
     /// The realistic pipeline of a set; on failure the style falls back to shaded for good.
@@ -2052,11 +2127,15 @@ impl Renderer {
             }
         }
         let tex_on = tex_on && self.tex.layers > 0;
+        let ghosts = u.has_ghosts() && self.ensure_ghost(device, set);
         // ready before motion needs it: compiling during a drag would hitch
         if key.samples > 1 && !self.chunks.moving() {
             if let Some(low) = self.ensure_set(device, 1, key.format()) {
                 if real {
                     self.ensure_real(device, low, Looks::of(&fx));
+                }
+                if ghosts {
+                    self.ensure_ghost(device, low);
                 }
             }
         }
@@ -2245,22 +2324,26 @@ impl Renderer {
             return;
         };
         let pipes = &self.sets[set];
+        // the pre-pass and the main pass
+        let mut work = Work { passes: 2, ..Work::default() };
         if let (true, Some((_, shadow_view))) = (shadow_due, self.shadow_map.as_ref()) {
             let mut pass = depth_pass(enc, shadow_view, None);
             pass.set_pipeline(&self.shadow_pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
-            self.chunks.draw_opaque(&mut pass, true);
+            work.passes += 1;
+            work.shadow = self.chunks.draw_opaque(&mut pass, true);
         }
         {
             let mut pass = depth_pass(enc, &f.depth1, Some(&f.seen));
             pass.set_pipeline(&self.prepass_pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
-            self.chunks.draw_prepass(&mut pass);
+            work.prepass = self.chunks.draw_prepass(&mut pass);
             // ground in depth: occlusion at wall bases and a silhouette outline on it
             pass.set_pipeline(&self.prepass_ground);
             pass.draw(0..6, 0..1);
         }
         if ssao {
+            work.passes += 1;
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("ddc-ssao"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -2309,15 +2392,20 @@ impl Renderer {
         pass.set_bind_group(1, &f.main_bg[(sample % 2) as usize], &[]);
         let xray = u.style[0] > 3.5;
         let faces = if xray { &pipes.xray } else { pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh) };
+        if let Some(ghost) = pipes.ghost.as_ref().filter(|_| ghosts) {
+            pass.set_pipeline(ghost);
+            work.ghosts = self.chunks.draw_opaque(&mut pass, false)
+                + self.chunks.draw_impostors(&mut pass)
+                + self.chunks.draw_glass(&mut pass);
+        }
         pass.set_pipeline(faces);
         if real {
             pass.set_bind_group(2, &self.tex.bg, &[]);
         }
-        self.chunks.draw_opaque(&mut pass, false);
-        self.chunks.draw_impostors(&mut pass);
+        work.faces = self.chunks.draw_opaque(&mut pass, false) + self.chunks.draw_impostors(&mut pass);
         pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
         // the drawing aids stay out of a picture
-        self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic);
+        work.lines = self.chunks.draw_lines(&mut pass, fx.edges, !fx.realistic && !ghosts);
         self.points.draw(&mut pass, key.samples, key.format());
         if q != Quality::Off {
             pass.set_pipeline(&pipes.ground);
@@ -2327,7 +2415,7 @@ impl Renderer {
             // the realistic HDR glass keeps its sun glint above white (group 2 is bound with `real`)
             let glass = pipes.real_glass.as_ref().filter(|_| real && !xray).unwrap_or(&pipes.glass);
             pass.set_pipeline(glass);
-            self.chunks.draw_glass(&mut pass);
+            work.glass = self.chunks.draw_glass(&mut pass);
         }
         self.cut.draw(&mut pass, key.samples, key.format());
         drop(pass);
@@ -2338,6 +2426,7 @@ impl Renderer {
             // the window draws again although nothing moved, until the frame has converged
             crate::perf::wake();
         }
+        self.work = work;
         let mut stats = self.chunks.frame_stats();
         stats.cpu_ms = started.elapsed().as_secs_f32() * 1000.0;
         crate::perf::publish(stats);

@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Úhel",
  "v3d.cut.turn": "Natočení boxu",
  "v3d.cut.pick_hint": "Klikněte na plochu, kde řezat. Esc zruší.",
- "v3d.cut.remove": "Odstranit rovinu"
+ "v3d.cut.remove": "Odstranit rovinu",
+ "cmd.view.services_3d": "Rozvody ve 3D",
+ "v3d.focus.imported": "Importované rozvody"
 }

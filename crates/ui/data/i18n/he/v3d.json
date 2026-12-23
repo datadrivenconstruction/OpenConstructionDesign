@@ -89,5 +89,7 @@
  "v3d.cut.angle": "זווית",
  "v3d.cut.turn": "סיבוב התיבה",
  "v3d.cut.pick_hint": "לחצו על פאה לחיתוך. Esc לביטול.",
- "v3d.cut.remove": "הסרת המישור"
+ "v3d.cut.remove": "הסרת המישור",
+ "cmd.view.services_3d": "מערכות הבניין בתלת-ממד",
+ "v3d.focus.imported": "מערכות מיובאות"
 }

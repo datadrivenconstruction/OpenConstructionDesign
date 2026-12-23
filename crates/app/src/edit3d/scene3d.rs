@@ -250,6 +250,10 @@ static EXTRA: RwLock<Vec<Arc<dyn SceneProvider>>> = RwLock::new(Vec::new());
 
 /// Register a provider; registering the same key again replaces the previous one.
 pub fn register(p: Arc<dyn SceneProvider>) {
+    #[cfg(test)]
+    if LISTED.with(|l| l.borrow_mut().as_mut().map(|l| l.push(p.key())).is_some()) {
+        return;
+    }
     if let Ok(mut v) = EXTRA.write() {
         v.retain(|q| q.key() != p.key());
         v.push(p);
@@ -259,6 +263,41 @@ pub fn register(p: Arc<dyn SceneProvider>) {
 /// A provider with this key is connected.
 pub fn provided(key: &str) -> bool {
     EXTRA.read().is_ok_and(|v| v.iter().any(|p| p.key() == key))
+}
+
+const OWN: [(&str, fn()); 7] = [
+    ("struct_rest", super::struct3d::register),
+    ("ramp", super::ramp3d::register),
+    ("solid", crate::solid_edit3d::install),
+    ("freeform", crate::freeform_edit3d::install),
+    ("panel_system", crate::panel_system_edit3d::install),
+    ("shell_elem", crate::shell_elem_edit3d::install),
+    ("roof_edge", crate::roof_edge_scene::register),
+];
+
+#[cfg(test)]
+thread_local! {
+    /// While set, `register` only notes the key: the shared registry stays as it is.
+    static LISTED: std::cell::RefCell<Option<Vec<&'static str>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Providers a link load has: those [`connect`] brings by itself and the built-in ones.
+#[cfg(test)]
+pub(crate) fn connected() -> Vec<&'static str> {
+    LISTED.with(|l| *l.borrow_mut() = Some(vec![]));
+    OWN.iter().for_each(|o| (o.1)());
+    let own = LISTED.with(|l| l.borrow_mut().take()).unwrap_or_default();
+    own.into_iter().chain(BUILTIN.iter().map(|b| b.key)).collect()
+}
+
+/// Connects the element bodies built by other modules; one connected already stays. The single
+/// list for the app and for work without it (link loads): a new module goes here.
+pub fn connect() {
+    for (key, f) in OWN {
+        if !provided(key) {
+            f();
+        }
+    }
 }
 
 /// Iterate providers: registered ones, then the built-in ones that were not replaced.
@@ -914,7 +953,11 @@ fn imported(ed: &Editor, lv: i64) -> Vec<Part> {
             let rgb = m.drawing_body_color(x.id).ok().flatten();
             one(
                 Cat::Mesh,
-                rgb.map_or(TAG_MESH, |c| ddc_render::tag_rgb([(c >> 16) as u8, (c >> 8) as u8, c as u8], false)),
+                // the role stays with a body that brings its own colour
+                ddc_render::renderer::with_cat(
+                    rgb.map_or(TAG_MESH, |c| ddc_render::tag_rgb([(c >> 16) as u8, (c >> 8) as u8, c as u8], false)),
+                    crate::view3d::focus::cat_of_role(ddc_model::discipline::Role::of_class(&x.category)),
+                ),
                 x.id,
                 std::slice::from_ref(&x.mesh),
                 ed.elevation,

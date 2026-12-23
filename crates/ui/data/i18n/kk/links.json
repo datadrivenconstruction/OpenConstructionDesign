@@ -13,6 +13,7 @@
  "links.not_loaded": "жүктелмеген",
  "links.loading": "жүктелуде…",
  "links.loading_all": "Сілтемелер жүктелуде",
+ "links.building": "элементтер құрылуда…",
  "links.levels": "деңгей",
  "links.elements": "элемент",
  "links.offset": "Ығысу:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Қақтығыстар тексерілуде…",
  "links.clash.count": "Қақтығыстар",
  "links.clash.none": "Қақтығыс жоқ",
+ "links.clash.scope": "Тексерілген сілтеме элементтері: {n}, сілтемедегі барлық түрлер",
+ "links.clash.limit": "Тек алғашқы {n} қақтығыс көрсетілген",
  "links.clash.pick": "Модель элементін таңдаңыз",
  "links.clash.failed": "Қақтығыстарды тексеру сәтсіз аяқталды",
  "links.err.no_module": ".rvt модулі орнатылмаған",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Еден",
  "links.kind.room": "Бөлме",
  "links.kind.mesh": "Элемент",
- "links.kind.join": "Қабырға түйіні"
+ "links.kind.join": "Қабырға түйіні",
+ "links.kind.panel_system": "Панель жүйесі",
+ "links.kind.shell_elem": "Қабықша",
+ "links.kind.struct_rest": "Болат конструкция"
 }

@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Kulma",
  "v3d.cut.turn": "Laatikon kierto",
  "v3d.cut.pick_hint": "Napsauta pintaa, josta leikataan. Esc peruuttaa.",
- "v3d.cut.remove": "Poista taso"
+ "v3d.cut.remove": "Poista taso",
+ "cmd.view.services_3d": "Talotekniikka 3D:ssä",
+ "v3d.focus.imported": "Tuotu talotekniikka"
 }

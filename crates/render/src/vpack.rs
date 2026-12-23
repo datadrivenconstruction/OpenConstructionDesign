@@ -449,15 +449,16 @@ impl StreamGpu {
     }
 
     /// Draws the stream; the placements buffer (slot 1) is set by the caller.
-    pub(crate) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, inst: std::ops::Range<u32>) {
+    pub(crate) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, inst: std::ops::Range<u32>) -> u32 {
         if self.count == 0 || inst.is_empty() {
-            return;
+            return 0;
         }
         pass.set_index_buffer(self.index.slice(..), self.format);
         for s in &self.segs {
             pass.set_vertex_buffer(0, self.verts.slice(u64::from(s.base) * GPU_VERTEX_BYTES..));
             pass.draw_indexed(s.first..s.first + s.count, 0, inst.clone());
         }
+        self.segs.len() as u32
     }
 }
 

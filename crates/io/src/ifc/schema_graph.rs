@@ -73,3 +73,26 @@ pub(super) fn added_last_attr() -> &'static [&'static str] {
             .collect()
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ddc_model::discipline::Role;
+
+    /// The classes the services view knows are the schema's own: every distribution element and
+    /// nothing else is a service, every furnishing element a small part.
+    #[test]
+    fn services_are_the_distribution_elements_of_the_schema() {
+        let mut seen = 0;
+        for e in products() {
+            let role = Role::of_class(e.name);
+            let service = is_a(e.name, "IfcDistributionElement");
+            seen += usize::from(service);
+            assert_eq!(role == Role::Service, service, "{}", e.name);
+            if is_a(e.name, "IfcFurnishingElement") {
+                assert_eq!(role, Role::Small, "{}", e.name);
+            }
+        }
+        assert!(seen > 50, "{seen}");
+    }
+}

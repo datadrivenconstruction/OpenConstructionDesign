@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Кут",
  "v3d.cut.turn": "Поворот короба",
  "v3d.cut.pick_hint": "Клацніть грань для розрізу. Esc скасовує.",
- "v3d.cut.remove": "Прибрати площину"
+ "v3d.cut.remove": "Прибрати площину",
+ "cmd.view.services_3d": "Інженерні мережі в 3D",
+ "v3d.focus.imported": "Імпортовані мережі"
 }

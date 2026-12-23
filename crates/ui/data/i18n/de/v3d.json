@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Winkel",
  "v3d.cut.turn": "Box drehen",
  "v3d.cut.pick_hint": "Fläche anklicken, um dort zu schneiden. Esc bricht ab.",
- "v3d.cut.remove": "Ebene entfernen"
+ "v3d.cut.remove": "Ebene entfernen",
+ "cmd.view.services_3d": "Haustechnik in 3D",
+ "v3d.focus.imported": "Importierte Haustechnik"
 }

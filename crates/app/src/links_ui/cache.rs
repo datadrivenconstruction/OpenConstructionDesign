@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use web_time::{Duration, SystemTime, UNIX_EPOCH};
 
+use ddc_model::discipline::Role;
 use ddc_model::links::Body;
 use ddc_model::Model;
 use rusqlite::{params, Connection, OpenFlags};
@@ -21,7 +22,7 @@ use sha2::{Digest, Sha256};
 use super::load::{Elem, LinkWall};
 
 /// Version of the import + derive pipeline written into the cache; bump when its output changes.
-pub const IMPORTER: u32 = 2;
+pub const IMPORTER: u32 = 4;
 /// Default size limit of one cache folder, MB (`DDC_LINK_CACHE_MB` overrides).
 pub const LIMIT_MB: u64 = 20 * 1024;
 /// Unfinished files older than this are left-overs of a crash.
@@ -177,6 +178,22 @@ fn u32s(b: &[u8]) -> impl Iterator<Item = u32> + '_ {
         .map(|c| u32::from_le_bytes(c.try_into().unwrap_or([0; 4])))
 }
 
+fn role_no(r: Role) -> i64 {
+    match r {
+        Role::Building => 0,
+        Role::Service => 1,
+        Role::Small => 2,
+    }
+}
+
+fn role_of(n: i64) -> Role {
+    match n {
+        1 => Role::Service,
+        2 => Role::Small,
+        _ => Role::Building,
+    }
+}
+
 /// What a hit gives back.
 pub struct Cached {
     pub elems: Vec<Elem>,
@@ -187,7 +204,7 @@ pub struct Cached {
 const DDL: &str = "
 CREATE TABLE link_cache_meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 CREATE TABLE link_cache_elem(seq INTEGER PRIMARY KEY, kind TEXT NOT NULL, id INTEGER NOT NULL,
-    guid TEXT NOT NULL, pos BLOB NOT NULL, tri BLOB NOT NULL);
+    guid TEXT NOT NULL, role INTEGER NOT NULL, pos BLOB NOT NULL, tri BLOB NOT NULL);
 CREATE TABLE link_cache_wall(seq INTEGER PRIMARY KEY, ax REAL, ay REAL, bx REAL, by REAL,
     z0 REAL, z1 REAL, half REAL, mid REAL, bulge REAL);
 ";
@@ -207,7 +224,7 @@ fn read_db(db: &Connection, key: &Key) -> rusqlite::Result<Option<Cached>> {
         return Ok(None);
     }
     let levels = m.get("levels").and_then(|v| v.parse().ok()).unwrap_or(0);
-    let mut st = db.prepare("SELECT kind, id, guid, pos, tri FROM link_cache_elem ORDER BY seq")?;
+    let mut st = db.prepare("SELECT kind, id, guid, pos, tri, role FROM link_cache_elem ORDER BY seq")?;
     let elems = st
         .query_map([], |r| {
             let kind: String = r.get(0)?;
@@ -219,6 +236,7 @@ fn read_db(db: &Connection, key: &Key) -> rusqlite::Result<Option<Cached>> {
                 kind: kind_static(&kind),
                 id: r.get(1)?,
                 guid: r.get(2)?,
+                role: role_of(r.get(5)?),
                 body: Body {
                     pos: p.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect(),
                     tri: t.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect(),
@@ -304,7 +322,7 @@ fn fill(
     let tx = db.transaction()?;
     {
         let mut st = tx.prepare(
-            "INSERT INTO link_cache_elem(seq, kind, id, guid, pos, tri) VALUES (?1,?2,?3,?4,?5,?6)",
+            "INSERT INTO link_cache_elem(seq, kind, id, guid, pos, tri, role) VALUES (?1,?2,?3,?4,?5,?6,?7)",
         )?;
         for (i, e) in elems.iter().enumerate() {
             st.execute(params![
@@ -313,7 +331,8 @@ fn fill(
                 e.id,
                 e.guid,
                 blob_f64(&e.body),
-                blob_u32(&e.body)
+                blob_u32(&e.body),
+                role_no(e.role)
             ])?;
         }
         let mut st = tx.prepare(

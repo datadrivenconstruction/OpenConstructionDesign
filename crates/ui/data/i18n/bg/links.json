@@ -13,6 +13,7 @@
  "links.not_loaded": "не е зареден",
  "links.loading": "зареждане…",
  "links.loading_all": "Зареждане на връзките",
+ "links.building": "изграждане на елементите…",
  "links.levels": "нива",
  "links.elements": "елемента",
  "links.offset": "Отместване:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Проверка на колизии…",
  "links.clash.count": "Колизии",
  "links.clash.none": "Няма колизии",
+ "links.clash.scope": "Проверени елементи от връзката: {n}, от всички видове във връзката",
+ "links.clash.limit": "Показани са само първите {n} колизии",
  "links.clash.pick": "Изберете елемент от модела",
  "links.clash.failed": "Проверката за колизии е неуспешна",
  "links.err.no_module": "Модулът .rvt не е инсталиран",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Под",
  "links.kind.room": "Помещение",
  "links.kind.mesh": "Елемент",
- "links.kind.join": "Съединение на стени"
+ "links.kind.join": "Съединение на стени",
+ "links.kind.panel_system": "Панелна система",
+ "links.kind.shell_elem": "Черупка",
+ "links.kind.struct_rest": "Стоманена конструкция"
 }

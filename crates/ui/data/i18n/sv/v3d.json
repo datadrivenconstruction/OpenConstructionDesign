@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Vinkel",
  "v3d.cut.turn": "Boxens vridning",
  "v3d.cut.pick_hint": "Klicka på en yta för att skära där. Esc avbryter.",
- "v3d.cut.remove": "Ta bort planet"
+ "v3d.cut.remove": "Ta bort planet",
+ "cmd.view.services_3d": "Installationer i 3D",
+ "v3d.focus.imported": "Importerade installationer"
 }

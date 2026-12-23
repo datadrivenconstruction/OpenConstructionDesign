@@ -53,5 +53,6 @@
  "cmd.view.orbit_center.desc": "O arrasto de órbita gira em torno do centro do modelo em vez do ponto sob o cursor, mantendo o modelo à vista.",
  "cmd.view.orbit_auto.desc": "A câmera gira sozinha em torno do modelo, para apresentações. Execute de novo para parar.",
  "cmd.view.section_flip.desc": "Corta o outro lado do plano de corte; o plano continua no lugar.",
- "cmd.view.section_face.desc": "Clique em uma face para apoiar o corte nela; arraste a seta ou digite o deslocamento. Gire pela alça redonda ou pelo ângulo."
+ "cmd.view.section_face.desc": "Clique em uma face para apoiar o corte nela; arraste a seta ou digite o deslocamento. Gire pela alça redonda ou pelo ângulo.",
+ "cmd.view.services_3d.desc": "Mostra as instalações nas cores dos seus sistemas e o edifício em volta como uma sombra pálida; os móveis ficam ocultos. Execute novamente para voltar."
 }

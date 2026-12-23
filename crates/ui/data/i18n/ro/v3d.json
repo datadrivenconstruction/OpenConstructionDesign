@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Unghi",
  "v3d.cut.turn": "Rotirea casetei",
  "v3d.cut.pick_hint": "Faceți clic pe o față pentru a tăia acolo. Esc anulează.",
- "v3d.cut.remove": "Elimină planul"
+ "v3d.cut.remove": "Elimină planul",
+ "cmd.view.services_3d": "Instalații în 3D",
+ "v3d.focus.imported": "Instalații importate"
 }

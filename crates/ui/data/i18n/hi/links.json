@@ -13,6 +13,7 @@
  "links.not_loaded": "लोड नहीं हुआ",
  "links.loading": "लोड हो रहा है…",
  "links.loading_all": "लिंक लोड हो रहे हैं",
+ "links.building": "तत्व बनाए जा रहे हैं…",
  "links.levels": "स्तर",
  "links.elements": "तत्व",
  "links.offset": "ऑफ़सेट:",
@@ -24,6 +25,8 @@
  "links.clash.running": "टकराव जाँचे जा रहे हैं…",
  "links.clash.count": "टकराव",
  "links.clash.none": "कोई टकराव नहीं",
+ "links.clash.scope": "लिंक के जाँचे गए तत्व: {n}, लिंक के सभी प्रकार के",
+ "links.clash.limit": "केवल पहले {n} टकराव दिखाए गए हैं",
  "links.clash.pick": "मॉडल तत्व चुनें",
  "links.clash.failed": "टकराव जाँच विफल",
  "links.err.no_module": ".rvt मॉड्यूल इंस्टॉल नहीं है",
@@ -39,5 +42,8 @@
  "links.kind.slab": "फ़र्श",
  "links.kind.room": "कक्ष",
  "links.kind.mesh": "तत्व",
- "links.kind.join": "दीवार जोड़"
+ "links.kind.join": "दीवार जोड़",
+ "links.kind.panel_system": "पैनल सिस्टम",
+ "links.kind.shell_elem": "शेल",
+ "links.kind.struct_rest": "इस्पात संरचना"
 }

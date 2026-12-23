@@ -13,6 +13,7 @@
  "links.not_loaded": "未読み込み",
  "links.loading": "読み込み中…",
  "links.loading_all": "リンクを読み込み中",
+ "links.building": "要素を作成中…",
  "links.levels": "レベル",
  "links.elements": "要素",
  "links.offset": "オフセット:",
@@ -24,6 +25,8 @@
  "links.clash.running": "干渉をチェック中…",
  "links.clash.count": "干渉",
  "links.clash.none": "干渉なし",
+ "links.clash.scope": "チェックしたリンク要素: {n}(リンク内のすべての種類)",
+ "links.clash.limit": "最初の {n} 件の干渉のみ表示しています",
  "links.clash.pick": "モデルの要素を選択",
  "links.clash.failed": "干渉チェックに失敗しました",
  "links.err.no_module": ".rvt モジュールがインストールされていません",
@@ -39,5 +42,8 @@
  "links.kind.slab": "床",
  "links.kind.room": "室",
  "links.kind.mesh": "要素",
- "links.kind.join": "壁の接合部"
+ "links.kind.join": "壁の接合部",
+ "links.kind.panel_system": "パネルシステム",
+ "links.kind.shell_elem": "シェル",
+ "links.kind.struct_rest": "鉄骨構造"
 }

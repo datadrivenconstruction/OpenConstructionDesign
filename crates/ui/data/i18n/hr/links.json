@@ -13,6 +13,7 @@
  "links.not_loaded": "nije učitano",
  "links.loading": "učitavanje…",
  "links.loading_all": "Učitavanje poveznica",
+ "links.building": "izrada elemenata…",
  "links.levels": "razina",
  "links.elements": "elemenata",
  "links.offset": "Pomak:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Provjeravaju se sudari…",
  "links.clash.count": "Sudari",
  "links.clash.none": "Nema sudara",
+ "links.clash.scope": "Provjereni elementi poveznice: {n}, sve vrste u poveznici",
+ "links.clash.limit": "Prikazano je samo prvih {n} sudara",
  "links.clash.pick": "Odaberite element modela",
  "links.clash.failed": "Provjera sudara nije uspjela",
  "links.err.no_module": "Modul za .rvt nije instaliran",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Ploča",
  "links.kind.room": "Prostorija",
  "links.kind.mesh": "Element",
- "links.kind.join": "Spoj zidova"
+ "links.kind.join": "Spoj zidova",
+ "links.kind.panel_system": "Panelni sustav",
+ "links.kind.shell_elem": "Ljuska",
+ "links.kind.struct_rest": "Čelična konstrukcija"
 }

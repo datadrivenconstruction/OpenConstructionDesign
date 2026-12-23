@@ -89,5 +89,7 @@
  "v3d.cut.angle": "Vinkel",
  "v3d.cut.turn": "Boksens dreining",
  "v3d.cut.pick_hint": "Klikk på en flate for å skjære der. Esc avbryter.",
- "v3d.cut.remove": "Fjern planet"
+ "v3d.cut.remove": "Fjern planet",
+ "cmd.view.services_3d": "Tekniske anlegg i 3D",
+ "v3d.focus.imported": "Importerte anlegg"
 }

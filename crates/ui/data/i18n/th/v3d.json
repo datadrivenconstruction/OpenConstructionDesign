@@ -89,5 +89,7 @@
  "v3d.cut.angle": "มุม",
  "v3d.cut.turn": "การหมุนกล่อง",
  "v3d.cut.pick_hint": "คลิกผิวหน้าที่ต้องการตัด กด Esc เพื่อยกเลิก",
- "v3d.cut.remove": "เอาระนาบออก"
+ "v3d.cut.remove": "เอาระนาบออก",
+ "cmd.view.services_3d": "งานระบบอาคารใน 3D",
+ "v3d.focus.imported": "งานระบบที่นำเข้า"
 }
