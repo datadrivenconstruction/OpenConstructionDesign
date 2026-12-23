@@ -1,120 +1,93 @@
 name: speed-bench
-# On this branch only, never to land: the exact kernel trial (tools/kernel_trial) stands in for the speed
-# bench, because a workflow can be started by hand only under a name that main knows. It runs code of others:
-# read-only token, not handed to any step, no secret.
+# Speed and memory of the things a user waits for (tools/speed_bench.py): cold start, save and reopen of a
+# generated big .ddc, one edit and the wall schedule at 50k walls, IFC import time and peak RSS. One
+# speed.json artifact per run; a run compares itself with the last run on main that had no regression and
+# marks any metric more than 25 % slower (machine speed divided out by calib_cpu). The speed-baseline
+# artifact carries that good run forward: a run with a regression passes on the one it was compared with,
+# because a non-blocking run ends green either way. Not blocking until the repository
+# variable SPEED_BENCH_BLOCKING is 'true'. Never part of the gate.
 on:
+  # not on push: a run holds a machine for up to two hours
+  schedule:
+    - cron: '37 2 * * *'
   workflow_dispatch:
+    inputs:
+      runs:
+        description: runs per metric (median)
+        default: '3'
+  workflow_call:
 permissions:
   contents: read
+  actions: read
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
-  OURS: "1.95.0"
-  THEIRS: "1.99.0"
+  RUST_TOOLCHAIN: "1.95.0"
 concurrency:
-  group: kernel-trial-${{ github.ref }}
-  cancel-in-progress: true
-defaults:
-  run:
-    shell: bash
-    working-directory: tools/kernel_trial
+  group: speed-bench-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
-  native:
-    name: kernel trial (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
+  bench:
+    name: speed bench (release, ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-        timeout-minutes: 10
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
         timeout-minutes: 5
-        with:
-          python-version: "3.12"
       - name: toolchain
         timeout-minutes: 10
         run: |
-          rustup toolchain install "$OURS" --profile minimal
-          rustup default "$OURS"
-      - name: packages are the ones that were read
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
         timeout-minutes: 10
         run: |
-          cp Cargo.lock /tmp/before.lock
-          cargo fetch --locked || { echo "::warning::lock file completed by cargo"; cargo fetch; diff /tmp/before.lock Cargo.lock || true; }
-          python run.py lock ../../Cargo.lock Cargo.lock
-      - name: build
-        timeout-minutes: 40
-        run: |
-          if cargo build --release --locked --lib --no-default-features --features kernel; then
-            echo "Kernel builds with our Rust $OURS." | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Kernel does NOT build with our Rust $OURS; measured with $THEIRS." | tee -a "$GITHUB_STEP_SUMMARY"
-            rustup toolchain install "$THEIRS" --profile minimal
-            rustup default "$THEIRS"
-          fi
-          if [ "$RUNNER_OS" = Linux ]; then rustup target add wasm32-unknown-unknown; fi
-          cargo build --release --locked
-      - name: all cases
-        timeout-minutes: 60
-        run: |
-          mkdir -p out
-          python run.py run out/${{ runner.os }}.jsonl -- target/release/kernel-trial
-      - name: again, and with faults put in
-        if: runner.os == 'Linux'
-        timeout-minutes: 90
-        run: |
-          python run.py run out/again.jsonl -- target/release/kernel-trial
-          python run.py run out/drop.jsonl --spoil drop -- target/release/kernel-trial
-          python run.py run out/shift.jsonl --spoil shift -- target/release/kernel-trial
-      - name: browser build, its size and all cases
-        if: runner.os == 'Linux'
-        timeout-minutes: 90
-        run: |
-          W=target/wasm32-unknown-unknown/web/kernel_trial.wasm
-          B="cargo build --profile web --locked --lib --target wasm32-unknown-unknown --no-default-features"
-          $B && cp $W out/without.wasm
-          $B --features kernel && cp $W out/with.wasm
-          for f in without with; do
-            echo "Browser build $f kernel: $(stat -c %s out/$f.wasm) bytes, gzip $(gzip -9c out/$f.wasm | wc -c)." | tee -a "$GITHUB_STEP_SUMMARY"
-          done
-          python run.py run out/wasm.jsonl -- node wasm.mjs out/with.wasm
-      - uses: actions/upload-artifact@v4
-        if: always()
-        timeout-minutes: 5
-        with:
-          name: kernel-trial-${{ runner.os }}
-          path: |
-            tools/kernel_trial/out/*.jsonl
-            tools/kernel_trial/Cargo.lock
-          retention-days: 30
-  table:
-    name: kernel trial (table)
-    needs: native
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-        timeout-minutes: 10
-        with:
-          persist-credentials: false
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
       - uses: actions/setup-python@v5
         timeout-minutes: 5
         with:
           python-version: "3.12"
-      - uses: actions/download-artifact@v4
+      - uses: Swatinem/rust-cache@v2
+        timeout-minutes: 10
+        with:
+          shared-key: perf-release
+          cache-workspace-crates: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: bench script self-test
+        timeout-minutes: 2
+        run: python tools/speed_bench.py --selftest
+      - name: baseline (last run on main without a regression)
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # a run that broke off before the comparison has no speed-baseline: the one before it has
+          for id in $(gh run list --workflow speed-bench.yml --branch main --status completed --limit 30 --json databaseId,headSha \
+            --jq "map(select(.headSha != \"$GITHUB_SHA\")) | .[].databaseId"); do
+            if gh run download "$id" -n speed-baseline -D base; then echo "baseline from run $id"; exit 0; fi
+          done
+          echo "no earlier good run on main: nothing to compare"
+      - name: measure and compare
+        id: bench
+        timeout-minutes: 100
+        # a failed comparison is red on this step only; non-blocking until SPEED_BENCH_BLOCKING=true
+        continue-on-error: ${{ vars.SPEED_BENCH_BLOCKING != 'true' }}
+        run: python tools/speed_bench.py --runs "${{ inputs.runs || '3' }}" --out speed.json --baseline base/speed.json --next next/speed.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
         timeout-minutes: 5
         with:
-          path: tools/kernel_trial/got
-      - name: table and verdict
+          name: speed-bench
+          path: speed.json
+          if-no-files-found: warn
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
         timeout-minutes: 5
-        run: |
-          set -o pipefail
-          L=$(find got -name Linux.jsonl); D=$(dirname "$L"); W=$(find got -name Windows.jsonl)
-          python run.py table "$L" --again "$D/again.jsonl" --drop "$D/drop.jsonl" --shift "$D/shift.jsonl" \
-            --other browser="$D/wasm.jsonl" --other windows="$W" | tee -a "$GITHUB_STEP_SUMMARY"
+        with:
+          name: speed-baseline
+          path: next/speed.json
+          if-no-files-found: ignore
+          retention-days: 90
