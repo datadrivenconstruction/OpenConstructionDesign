@@ -175,6 +175,7 @@ impl LookTex {
 
     fn placeholder(&self) -> TexLayer {
         TexLayer {
+            pattern: None,
             rgba: vec![],
             scale_m: texture::clamp_scale(self.tile_m),
             rotation_deg: 0.0,
@@ -325,7 +326,10 @@ fn layer_of(ed: &Editor, r: &MaterialTextureRow, key: &str) -> Option<TexLayer> 
     let layer = match &r.tex.source {
         TextureSource::Builtin(k) => TexLayer::builtin(k, Some(scale), rot).map(|mut l| {
             if let Some(rgb) = slot_tint(ed, r) {
-                l.rgba = texture::tinted(k, rgb).unwrap_or(l.rgba);
+                if let Some(img) = texture::tinted(k, rgb) {
+                    l.rgba = img;
+                    l.pattern = Some((k.clone(), Some(rgb)));
+                }
             }
             l
         }),
@@ -356,6 +360,7 @@ fn layer_of(ed: &Editor, r: &MaterialTextureRow, key: &str) -> Option<TexLayer> 
 /// Layer without pixels: keeps its index in the set until the images are wanted.
 fn placeholder(r: &MaterialTextureRow) -> TexLayer {
     TexLayer {
+        pattern: None,
         rgba: vec![],
         scale_m: texture::clamp_scale(r.tex.scale_m as f32),
         rotation_deg: r.tex.rotation_deg as f32,

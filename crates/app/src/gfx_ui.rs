@@ -291,12 +291,15 @@ pub fn sync(a: &mut EditorApp, rs: Option<&RenderState>) {
 #[cfg(feature = "gui")]
 fn adapter_facts(rs: &RenderState) -> AdapterFacts {
     let info = rs.adapter.get_info();
-    AdapterFacts {
+    let facts = AdapterFacts {
         class: GpuClass::of(info.device_type),
         gl: info.backend == wgpu::Backend::Gl,
         max_texture: rs.device.limits().max_texture_dimension_2d,
         system_ram_mb: system_ram_mb(),
-    }
+    };
+    // layer side of the image textures by the measured memory (the web build keeps 256)
+    ddc_render::texture::set_target_px(ddc_render::texture::choose_px(&facts, cfg!(target_arch = "wasm32")));
+    facts
 }
 
 #[cfg(feature = "gui")]
