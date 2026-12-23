@@ -192,6 +192,7 @@ pub(crate) fn candidates(db: &Connection) -> Result<Vec<PurgeItem>, Error> {
 impl Model {
     /// Preview: what a purge would remove now. Changes nothing.
     pub fn purge_candidates(&self) -> Result<Vec<PurgeItem>, Error> {
+        crate::wall_edit::ensure(&self.db)?;
         candidates(&self.db)
     }
 
@@ -229,6 +230,7 @@ impl Model {
         if plan.is_empty() {
             return Ok(0);
         }
+        crate::wall_edit::ensure(&self.db)?;
         let want: HashSet<(&str, i64)> = plan.iter().map(|i| (i.table, i.id)).collect();
         self.op("purge_unused", |db| {
             let now: HashSet<(&str, i64)> =
@@ -244,10 +246,6 @@ impl Model {
                 for id in ids {
                     inv = inv.restore(db, table, "id", id)?;
                     for (ct, col) in owned(table) {
-                        // a lazily made table that is not there holds nothing
-                        if !has_table(db, ct)? {
-                            continue;
-                        }
                         inv = inv.restore(db, ct, col, id)?;
                         db.execute(&format!("DELETE FROM {ct} WHERE {col}=?1"), [id])?;
                     }
