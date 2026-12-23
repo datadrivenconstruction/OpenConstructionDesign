@@ -2,8 +2,6 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Stored gravity loads as calculations read them: characteristic values, SI, downwards positive.
 
-use std::collections::HashMap;
-
 use rusqlite::types::Value;
 use rusqlite::Connection;
 use serde_json::Value as J;
@@ -117,6 +115,17 @@ fn cut_line(v: &J, t: f64, len: f64) -> (Option<J>, Option<J>) {
     (left, right)
 }
 
+/// A point load stays on the part that holds its station, counted from that part's start.
+fn cut_point(v: &J, t: f64) -> (Option<J>, Option<J>) {
+    let x = v.get("x").and_then(J::as_f64).unwrap_or(0.0);
+    if x <= t {
+        return (Some(v.clone()), None);
+    }
+    let mut right = v.clone();
+    right["x"] = J::from(x - t);
+    (None, Some(right))
+}
+
 /// A split element: both parts carry the load, per m2 as it was, per m each over its own length.
 pub(crate) fn split(db: &Connection, table: &str, old: i64, new: i64, t: f64, len: f64) -> Result<Inv, Error> {
     let mut inv = Inv::default();
@@ -127,8 +136,11 @@ pub(crate) fn split(db: &Connection, table: &str, old: i64, new: i64, t: f64, le
         let (kind, text): (String, String) =
             db.query_row("SELECT kind, value FROM load WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))?;
         let value: J = serde_json::from_str(&text).map_err(|e| Error::Invalid(format!("load {id}: {e}")))?;
-        let (left, right) =
-            if kind == "line" && len > 0.0 { cut_line(&value, t, len) } else { (Some(value.clone()), Some(value)) };
+        let (left, right) = match kind.as_str() {
+            "line" if len > 0.0 => cut_line(&value, t, len),
+            "point" if len > 0.0 => cut_point(&value, t),
+            _ => (Some(value.clone()), Some(value)),
+        };
         // the new rows first, so that no id of a deleted row is used again
         if let Some(v) = &right {
             let n = insert_as(db, id, &format!("{prefix}{new}"), Some(v))?;
@@ -411,6 +423,21 @@ mod tests {
         assert!((total(&m) - 208_000.0).abs() < 1.0, "storey copy: {}", total(&m));
         m.move_elements(&ts, (1.0, 1.0)).unwrap();
         assert!((total(&m) - 208_000.0).abs() < 1.0, "move: {}", total(&m));
+    }
+
+    #[test]
+    fn a_point_load_goes_to_the_part_that_holds_it() {
+        let (mut m, _, _, beam, _) = four_loads();
+        let lcase = m.load_cases().unwrap()[0].id;
+        let first = m.loads(None).unwrap()[0].clone();
+        let value = serde_json::json!({"f": 5000.0, "x": 4.0});
+        let l = Load { lcase, kind: "point".into(), target: format!("m:beam:{beam}"), value, ..first };
+        m.add_load(&l).unwrap();
+        let new = m.split_line("beam", beam, (2.0, 10.0)).unwrap();
+        let points: Vec<Load> = m.loads(None).unwrap().into_iter().filter(|l| l.kind == "point").collect();
+        assert_eq!(points.len(), 1);
+        assert_eq!(points[0].target, format!("m:beam:{new}"));
+        assert_eq!(points[0].value["x"].as_f64(), Some(2.0));
     }
 
     #[test]
