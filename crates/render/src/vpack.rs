@@ -684,29 +684,45 @@ impl Page {
 }
 
 #[cfg(feature = "gpu")]
+/// Rows given up: page, first row, count.
+type Freed = std::sync::Arc<std::sync::Mutex<Vec<(std::sync::Arc<Page>, u32, u32)>>>;
+
+#[cfg(feature = "gpu")]
 /// The rows of one table; given back when the stream goes.
 struct Slot {
     page: std::sync::Arc<Page>,
     first: u32,
     rows: u32,
+    freed: Freed,
 }
 
 #[cfg(feature = "gpu")]
 impl Drop for Slot {
     fn drop(&mut self) {
-        self.page.give(self.first, self.rows);
+        let mut f = self.freed.lock().unwrap_or_else(|e| e.into_inner());
+        f.push((self.page.clone(), self.first, self.rows));
     }
 }
 
 #[cfg(feature = "gpu")]
-/// Pages of vertex tables. New words wait for the frame's encoder and are copied there, ahead of its
-/// passes: a queue write would overtake the frames already encoded (another view's), so rows given
-/// back could not be taken again at once.
+/// Flushes after which a view that no longer draws stops holding rows back.
+const IDLE_VIEW: u64 = 64;
+
+#[cfg(feature = "gpu")]
+/// Pages of vertex tables. New words wait for `flush`, which writes them through the queue, so a
+/// frame whose encoder is thrown away loses nothing. A queue write lands before every frame not yet
+/// submitted, another view's too: rows given up are taken again only after every view that draws
+/// has encoded a frame without them.
 #[derive(Default)]
 pub(crate) struct Tables {
     shared: Option<(wgpu::BindGroupLayout, wgpu::Buffer)>,
     pages: Vec<std::sync::Arc<Page>>,
     pending: Vec<(std::sync::Arc<Page>, u32, u32, Vec<u32>)>,
+    freed: Freed,
+    held: Vec<(u64, std::sync::Arc<Page>, u32, u32)>,
+    /// View -> the number of its last flush.
+    views: HashMap<u32, u64>,
+    flushes: u64,
 }
 
 #[cfg(feature = "gpu")]
@@ -726,34 +742,39 @@ impl Tables {
             (page, first)
         });
         self.pending.push((page.clone(), first, rows, words.to_vec()));
-        Slot { page, first, rows }
+        Slot { page, first, rows, freed: self.freed.clone() }
     }
 
-    pub(crate) fn flush(&mut self, device: &wgpu::Device, enc: &mut wgpu::CommandEncoder) {
+    /// Before `view` encodes the passes of a frame.
+    pub(crate) fn flush(&mut self, queue: &wgpu::Queue, view: u32) {
         for (page, first, rows, mut words) in self.pending.drain(..) {
             let width = page.texture.width();
             words.resize((width * rows * 4) as usize, 0);
-            let staging = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("ddc-vertex-table-upload"),
-                size: words.len() as u64 * 4,
-                usage: wgpu::BufferUsages::COPY_SRC,
-                mapped_at_creation: true,
-            });
-            staging.slice(..).get_mapped_range_mut().copy_from_slice(bytemuck::cast_slice(&words));
-            staging.unmap();
-            enc.copy_buffer_to_texture(
-                wgpu::TexelCopyBufferInfo {
-                    buffer: &staging,
-                    // whole rows of 512 B and more: the copy alignment of 256 holds
-                    layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width * 16), rows_per_image: None },
-                },
+            queue.write_texture(
                 wgpu::TexelCopyTextureInfo {
                     origin: wgpu::Origin3d { x: 0, y: first, z: 0 },
                     ..page.texture.as_image_copy()
                 },
+                bytemuck::cast_slice(&words),
+                wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(width * 16), rows_per_image: None },
                 wgpu::Extent3d { width, height: rows, depth_or_array_layers: 1 },
             );
         }
+        self.flushes += 1;
+        let now = self.flushes;
+        let mut freed = self.freed.lock().unwrap_or_else(|e| e.into_inner());
+        self.held.extend(freed.drain(..).map(|(p, first, n)| (now, p, first, n)));
+        drop(freed);
+        self.views.insert(view, now);
+        self.views.retain(|_, last| now - *last < IDLE_VIEW);
+        let views = &self.views;
+        self.held.retain(|(since, p, first, n)| {
+            let busy = views.values().any(|last| last < since);
+            if !busy {
+                p.give(*first, *n);
+            }
+            busy
+        });
         // a page nothing lives in goes, one is kept for the next stream
         let mut spare = false;
         self.pages.retain(|p| std::sync::Arc::strong_count(p) > 1 || !std::mem::replace(&mut spare, true));
@@ -1163,33 +1184,35 @@ mod tests {
         }
     }
 
-    /// Two views share one encoder; an edit between them frees a table and the next one takes its
-    /// rows. The first view still reads the old words, the second the new ones; empty pages go.
+    /// Two views share one encoder and an edit lies between them: the rows the edit freed are not
+    /// written while the first view's frame is unsubmitted; a frame later they are taken again.
+    /// Empty pages go.
     #[cfg(feature = "gpu")]
     #[test]
-    fn rows_taken_again_do_not_change_an_earlier_view_of_the_frame() {
+    fn rows_freed_by_an_edit_do_not_change_an_earlier_view_of_the_frame() {
         let rig = match pollster::block_on(crate::synth::rig(wgpu::Backends::PRIMARY, (4, 4), crate::renderer::Quality::Off, Default::default())) {
             Ok(r) => r,
             Err(e) => return eprintln!("{e}"),
         };
         let (device, queue) = (&rig.device, &rig.queue);
         let mut tables = Tables::default();
-        let out = |_| {
+        let reads: [wgpu::Buffer; 2] = [0, 1].map(|_: u32| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: None,
                 size: 512,
                 usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
                 mapped_at_creation: false,
             })
-        };
-        let reads: [wgpu::Buffer; 2] = [0, 1].map(out);
+        });
         let mut enc = device.create_command_encoder(&Default::default());
+        let mut old: Option<Slot> = None;
         let mut rows = vec![];
-        for (k, read) in reads.iter().enumerate() {
-            // the slot of the previous view is dropped here: the edit
-            let slot = tables.add(device, &[k as u32 + 1; 128]);
-            tables.flush(device, &mut enc);
+        for (view, read) in reads.iter().enumerate() {
+            drop(old.take());
+            let slot = tables.add(device, &[view as u32 + 1; 128]);
+            tables.flush(queue, view as u32);
             rows.push(slot.first);
+            // stands for the draws of the view
             enc.copy_texture_to_buffer(
                 wgpu::TexelCopyTextureInfo { origin: wgpu::Origin3d { x: 0, y: slot.first, z: 0 }, ..slot.page.texture.as_image_copy() },
                 wgpu::TexelCopyBufferInfo {
@@ -1198,22 +1221,26 @@ mod tests {
                 },
                 wgpu::Extent3d { width: 32, height: 1, depth_or_array_layers: 1 },
             );
+            old = Some(slot);
         }
-        assert_eq!(rows[0], rows[1], "the freed row is taken again");
+        assert_ne!(rows[0], rows[1], "a row the first view still reads was taken again");
         queue.submit([enc.finish()]);
-        for (k, read) in reads.iter().enumerate() {
+        for (view, read) in reads.iter().enumerate() {
             read.slice(..).map_async(wgpu::MapMode::Read, |_| {});
             let _ = device.poll(wgpu::PollType::Wait);
-            assert_eq!(read.slice(..).get_mapped_range()[..4], (k as u32 + 1).to_le_bytes(), "view {k}");
+            assert_eq!(read.slice(..).get_mapped_range()[..4], (view as u32 + 1).to_le_bytes(), "view {view}");
         }
+        // the next frame of both views: the first row is free again
+        tables.flush(queue, 0);
+        tables.flush(queue, 1);
+        assert_eq!(tables.add(device, &[3; 128]).first, rows[0]);
         // three half-page tables: two pages; with all gone one page stays
+        let mut tables = Tables::default();
         let big: Vec<Slot> = (0..3).map(|_| tables.add(device, &vec![0; PAGE_WIDTH * 4 * PAGE_ROWS / 2])).collect();
         assert_eq!(tables.pages.len(), 2);
         drop(big);
-        let mut enc = device.create_command_encoder(&Default::default());
-        tables.flush(device, &mut enc);
+        tables.flush(queue, 0);
         assert_eq!(tables.pages.len(), 1);
-        queue.submit([enc.finish()]);
     }
 
     /// Bodies too long for the chunk grid still meet: the same shift is the same lattice.

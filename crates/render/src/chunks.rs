@@ -2341,15 +2341,14 @@ impl Chunks {
         self.wanted = wanted;
     }
 
-    /// Budgeted part of the frame: accept built content, upload within the byte and GPU memory limits,
-    /// queue what the frame needs most, bring accounting back into budget.
-    /// Copies the vertex tables made since the last frame; before the passes of `enc` that draw.
-    pub(crate) fn flush_tables(&mut self, device: &wgpu::Device, enc: &mut wgpu::CommandEncoder) {
-        self.tables.flush(device, enc);
+    /// Writes the vertex tables made since the last frame; before `view` encodes its passes.
+    pub(crate) fn flush_tables(&mut self, queue: &wgpu::Queue, view: u32) {
+        self.tables.flush(queue, view);
     }
 
+    /// Budgeted part of the frame: accept built content, upload within the byte and GPU memory limits,
+    /// queue what the frame needs most, bring accounting back into budget.
     pub fn pump(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
-
         let cfg = self.cfg;
         self.denied.clear();
         self.refresh_rows(device);
