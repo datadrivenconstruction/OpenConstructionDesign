@@ -436,6 +436,8 @@ struct Tokens {
     cache_write: u64,
     output: u64,
     requests: u64,
+    /// Why the account itself was refused (key or money): such a run says nothing of the model.
+    account: Option<&'static str>,
 }
 
 /// The live run, when `UQ_URL`, `UQ_MODEL` and `UQ_KEY` are set; the key stays in the provider
@@ -445,6 +447,8 @@ struct Live {
     profile: Profile,
     key: String,
     prices: Option<[f64; 3]>,
+    /// Stands in for the provider of the profile, in tests of the bench itself.
+    fake: Option<Arc<dyn Provider>>,
 }
 
 impl Live {
@@ -477,7 +481,7 @@ impl Live {
             [n[0], n[1], n[2]]
         });
         assert!(cap_has_prices(prices, var("UQ_CAP").is_some()), "UQ_CAP needs UQ_PRICES with a price above zero");
-        Some(Live { profile: p, key, prices })
+        Some(Live { profile: p, key, prices, fake: None })
     }
 
     /// Dollars: cache writes at 1.25 times the input price, reads at their own share of it.
@@ -489,8 +493,10 @@ impl Live {
     fn provider(&self) -> Arc<Recorder> {
         let host = ddc_ai::consent_key(&self.profile.base_url).ok();
         let guard = ddc_ai::EgressGuard { local_only: false, consented_host: host };
-        let inner = ddc_ai::build_provider(&self.profile, Some(ddc_ai::Secret::new(self.key.clone())), guard)
-            .unwrap_or_else(|e| panic!("the live provider: {e:?}"));
+        let inner = self.fake.clone().unwrap_or_else(|| {
+            ddc_ai::build_provider(&self.profile, Some(ddc_ai::Secret::new(self.key.clone())), guard)
+                .unwrap_or_else(|e| panic!("the live provider: {e:?}"))
+        });
         Arc::new(Recorder {
             inner,
             seen: Mutex::new(vec![]),
@@ -569,6 +575,9 @@ impl Provider for Recorder {
         });
         if let Err(e) = &r {
             eprintln!("UQ provider error: {e}");
+            if matches!(e, ProviderError::Auth | ProviderError::NoCredit(_) | ProviderError::KeyLimit(_)) {
+                self.tokens.lock().unwrap().account = Some(Box::leak(e.to_string().into_boxed_str()));
+            }
         }
         r
     }
