@@ -16,6 +16,8 @@ use std::collections::{BTreeMap, HashMap};
 const REACH: f64 = 0.35;
 /// Least thickness of a wall that carries floors, m.
 pub(super) const BEARING: f64 = 0.14;
+/// What a support a beam continues over takes, over that of two simple spans.
+const CONTINUOUS: f64 = 1.25;
 /// Directions closer than this run along each other (cos 11.5 degrees).
 const ALONG: f64 = 0.98;
 
@@ -70,6 +72,10 @@ pub(super) struct Unit {
     pub line: Vec<(f64, f64, f64)>,
     /// Point loads (distance along, kN).
     pub points: Vec<(f64, f64)>,
+    /// What continuity may add to the loads on it (distance along, kN): for design, not in `total`.
+    pub raised: Vec<(f64, f64)>,
+    /// Distances along of the supports it continues over.
+    pub over: Vec<f64>,
     /// What holds it: distance along, the unit below and the place on that unit.
     pub on: Vec<(f64, usize, f64)>,
     /// Places where others meet it (a column is held sideways there).
@@ -164,6 +170,11 @@ impl Unit {
         self.own + self.spread + self.points.iter().map(|p| p.1).sum::<f64>()
     }
 
+    /// The load to size for: the real one and what continuity may add.
+    pub(super) fn design(&self) -> f64 {
+        self.total() + self.raised.iter().map(|p| p.1).sum::<f64>()
+    }
+
     pub(super) fn z(&self) -> (f64, f64) {
         self.pts.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, p| (a.0.min(p.2), a.1.max(p.2)))
     }
@@ -218,7 +229,8 @@ impl Unit {
         let l = self.len();
         let sup = self.supports();
         let w = self.own / l.max(1e-6);
-        let loads = || self.line.iter().map(|x| (x.0, x.1)).chain(self.points.iter().copied());
+        let given = || self.points.iter().chain(&self.raised).copied();
+        let loads = || self.line.iter().map(|x| (x.0, x.1)).chain(given());
         let mut out = vec![];
         let (Some(&first), Some(&last)) = (sup.first(), sup.last()) else { return out };
         for (c, start) in [(first, true), (l - last, false)] {
@@ -242,11 +254,18 @@ impl Unit {
             let mut span = simple(d, w, &at(&loads().collect::<Vec<_>>()));
             let lumps: Vec<(f64, f64, f64)> = self.line.iter().filter(|x| inside(x.0)).map(|x| (x.0 - k[0], x.1, x.2)).collect();
             if let Some(top) = one_way(d, &lumps) {
-                let even = simple(d, w + top, &at(&self.points));
+                let even = simple(d, w + top, &at(&given().collect::<Vec<_>>()));
                 span.m = span.m.max(even.m);
                 span.v = span.v.max(even.v);
                 span.d = span.d.max(even.d);
                 span.fixed = span.fixed.max(even.fixed);
+            }
+            // what a cantilever beyond an end support adds to the shear there
+            let at_end = |s: &Span| k[0] == first && (s.l - first).abs() < 1e-9 || k[1] == last && (s.l - (l - last)).abs() < 1e-9;
+            let beyond = out.iter().filter(|s| s.cantilever && at_end(s));
+            span.v += beyond.map(|s| s.m).fold(0.0, f64::max) / d;
+            if self.over.iter().any(|o| (o - k[0]).abs() < REACH || (o - k[1]).abs() < REACH) {
+                span.v *= CONTINUOUS;
             }
             out.push(span);
         }
@@ -431,6 +450,8 @@ fn unit_of(kind: Kind, b: &Bar, s: Section) -> Unit {
         spread: 0.0,
         line: vec![],
         points: vec![],
+        raised: vec![],
+        over: vec![],
         on: vec![],
         held: vec![],
         roof: false,
@@ -728,6 +749,48 @@ fn held_by(units: &[Unit], i: usize) -> Vec<(f64, usize, f64)> {
     on
 }
 
+/// The supports each beam continues over: inner ones of one element, and a column where a
+/// concrete beam goes on in line, cast as one with it.
+fn continuity(units: &[Unit]) -> Vec<Vec<f64>> {
+    let beam = |i: usize| units[i].kind == Kind::Beam && units[i].stuff == Stuff::Concrete;
+    let mut on_post: HashMap<usize, Vec<usize>> = HashMap::new();
+    for (i, u) in units.iter().enumerate().filter(|(i, _)| beam(*i)) {
+        for o in &u.on {
+            on_post.entry(o.1).or_default().push(i);
+        }
+    }
+    let goes_on = |i: usize, s: f64, post: usize| {
+        let (u, at) = (&units[i], units[i].at(s));
+        units[post].kind == Kind::Column
+            && on_post.get(&post).is_some_and(|others| {
+                others.iter().any(|j| {
+                    let (v, d, e) = (&units[*j], u.dir(), units[*j].dir());
+                    let (a, b) = (u.middle(), v.middle());
+                    *j != i
+                        && (d.0 * e.0 + d.1 * e.1).abs() > ALONG
+                        && (bears_at(u) - bears_at(v)).abs() < 0.3
+                        && (a.0 - at.0) * (b.0 - at.0) + (a.1 - at.1) * (b.1 - at.1) < 0.0
+                })
+            })
+    };
+    units
+        .iter()
+        .enumerate()
+        .map(|(i, u)| {
+            let sup = u.supports();
+            let (Some(&first), Some(&last)) = (sup.first(), sup.last()) else { return vec![] };
+            if !matches!(u.kind, Kind::Beam | Kind::Truss) {
+                return vec![];
+            }
+            let mut v: Vec<f64> = sup.iter().copied().filter(|s| s - first > REACH && last - s > REACH).collect();
+            if beam(i) {
+                v.extend(u.on.iter().filter(|o| goes_on(i, o.0, o.1)).map(|o| o.0));
+            }
+            v
+        })
+        .collect()
+}
+
 fn rest(units: &mut [Unit]) {
     let on: Vec<Vec<(f64, usize, f64)>> = (0..units.len()).map(|i| held_by(units, i)).collect();
     for (i, v) in on.into_iter().enumerate() {
@@ -735,6 +798,9 @@ fn rest(units: &mut [Unit]) {
             units[*j].held.push(*t);
         }
         units[i].on = v;
+    }
+    for (i, v) in continuity(units).into_iter().enumerate() {
+        units[i].over = v;
     }
 }
 
@@ -1060,7 +1126,7 @@ fn hand_down(units: &mut [Unit], notes: &mut Vec<String>) {
             lost += usize::from(matches!(units[i].kind, Kind::Beam | Kind::Truss));
             continue;
         }
-        for (k, r) in reactions(&units[i]).into_iter().enumerate() {
+        for (k, (r, extra)) in reactions(&units[i]).into_iter().enumerate() {
             let (mut to, mut at) = (on[k].1, on[k].2);
             // a unit already done (two that carry each other) passes it on to what holds it
             for _ in 0..8 {
@@ -1072,6 +1138,9 @@ fn hand_down(units: &mut [Unit], notes: &mut Vec<String>) {
                 (to, at) = (x.1, x.2);
             }
             units[to].points.push((at, r));
+            if extra != 0.0 {
+                units[to].raised.push((at, extra));
+            }
         }
     }
     if lost > 0 {
@@ -1079,38 +1148,57 @@ fn hand_down(units: &mut [Unit], notes: &mut Vec<String>) {
     }
 }
 
-/// The load of a unit at each of its supports, in the order of `on`.
-fn reactions(u: &Unit) -> Vec<f64> {
+/// The load of a unit at each of its supports, in the order of `on`: the real one, and what
+/// continuity may add to it. The addition is a quarter of the real share of a support the beam
+/// continues over; what came down as an addition is passed on and not raised again.
+fn reactions(u: &Unit) -> Vec<(f64, f64)> {
     let mut out = vec![0.0; u.on.len()];
+    let extra: f64 = u.raised.iter().map(|p| p.1).sum();
     if u.on.len() == 1 || matches!(u.kind, Kind::Column | Kind::Wall) {
-        out.fill(u.total() / u.on.len() as f64);
-        return out;
+        let n = u.on.len().max(1) as f64;
+        return vec![(u.total() / n, extra / n); u.on.len()];
     }
+    let mut added = vec![0.0; u.on.len()];
     let mut order: Vec<usize> = (0..u.on.len()).collect();
     order.sort_by(|a, b| u.on[*a].0.total_cmp(&u.on[*b].0));
-    let mut put = |x: f64, p: f64| match order.iter().position(|o| u.on[*o].0 >= x) {
-        Some(0) => out[order[0]] += p,
-        None => out[order[order.len() - 1]] += p,
-        Some(k) => {
-            let (i, j) = (order[k - 1], order[k]);
-            let (a, b) = (u.on[i].0, u.on[j].0);
-            let t = if b - a < 1e-9 { 0.5 } else { (x - a) / (b - a) };
-            out[i] += p * (1.0 - t);
-            out[j] += p * t;
-        }
+    let n = order.len();
+    let at = |k: usize| u.on[order[k]].0;
+    let put = |out: &mut Vec<f64>, x: f64, p: f64| {
+        // a load beyond the end supports levers on the end span: more than itself on the near one
+        let pair = match order.iter().position(|o| u.on[*o].0 >= x) {
+            Some(0) => (1..n).find(|k| at(*k) - at(0) > REACH).map(|k| (0, k)),
+            None => (0..n - 1).rev().find(|k| at(n - 1) - at(*k) > REACH).map(|k| (k, n - 1)),
+            Some(k) => Some((k - 1, k)),
+        };
+        let Some((i, j)) = pair else {
+            out[order[if x < at(0) { 0 } else { n - 1 }]] += p;
+            return;
+        };
+        let (a, b) = (at(i), at(j));
+        let t = if b - a < 1e-9 { 0.5 } else { (x - a) / (b - a) };
+        out[order[i]] += p * (1.0 - t);
+        out[order[j]] += p * t;
     };
     const N: usize = 60;
     let w = u.own / N as f64;
     for k in 0..N {
-        put(u.len() * (k as f64 + 0.5) / N as f64, w);
+        put(&mut out, u.len() * (k as f64 + 0.5) / N as f64, w);
     }
     for (x, p, _) in &u.line {
-        put(*x, *p);
+        put(&mut out, *x, *p);
     }
     for (x, p) in &u.points {
-        put(*x, *p);
+        put(&mut out, *x, *p);
     }
-    out
+    for (x, p) in &u.raised {
+        put(&mut added, *x, *p);
+    }
+    for (k, o) in u.on.iter().enumerate() {
+        if u.over.iter().any(|s| (s - o.0).abs() < 1e-6) {
+            added[k] += (CONTINUOUS - 1.0) * out[k].max(0.0);
+        }
+    }
+    out.into_iter().zip(added).collect()
 }
 
 /// The load take-down of the whole model.
@@ -1337,6 +1425,61 @@ mod tests {
         assert!(close(s.m, 45.0) && close(s.fixed, 22.5) && close(s.d, 36.0), "{s:?}");
         let s = simple(6.0, 10.0, &[]);
         assert!(close(s.m, 45.0) && close(s.fixed, 30.0) && close(s.d, 45.0) && close(s.v, 30.0), "{s:?}");
+    }
+
+    /// Real and design load on top of the columns' own 12 kN under 4 kN/m beams, `ends` in x.
+    fn feet(at: &[f64], ends: &[(f64, f64)], steel: bool, storeys: usize) -> Vec<(f64, f64)> {
+        let (mut m, l0, l1, t) = model();
+        let mat = if steel { "Steel" } else { "Concrete" };
+        let b = m.add_member_type("B", &MemberShape::Rect { b: 0.4, h: 0.4 }, mat).unwrap();
+        for l in [l0, l1].into_iter().take(storeys) {
+            for x in at {
+                col(&mut m, l, t, (*x, 0.0), 3.0);
+            }
+            for (from, to) in ends {
+                beam(&mut m, l, b, (*from, 0.0, 3.0), (*to, 0.0, 3.0));
+            }
+        }
+        let td = take_down(&m, &Loads::default());
+        let own = 12.0 * storeys as f64;
+        let mut v: Vec<(f64, f64, f64)> = td.bases().iter().map(|u| (u.pts[0].0, u.total() - own, u.design() - own)).collect();
+        v.sort_by(|a, b| a.0.total_cmp(&b.0));
+        v.into_iter().map(|x| (x.1, x.2)).collect()
+    }
+
+    // a 400 x 400 steel beam weighs 0.16 x 78.5 kN/m
+    const STEEL: f64 = 0.16 * 78.5;
+
+    #[test]
+    fn a_cantilever_levers_on_the_support_beside_it() {
+        // 8 m and 2 m beyond: 40 kN at 5 m from the left support; shear there 4 x 8 - 15
+        let r = feet(&[0.0, 8.0], &[(0.0, 10.0)], false, 1);
+        assert!(near(r[0].0, 15.0) && near(r[1].0, 25.0), "{r:?}");
+        let (mut m, l0, _, t) = model();
+        col(&mut m, l0, t, (0.0, 0.0), 3.0);
+        col(&mut m, l0, t, (8.0, 0.0), 3.0);
+        beam(&mut m, l0, t, (0.0, 0.0, 3.0), (10.0, 0.0, 3.0));
+        let td = take_down(&m, &Loads::default());
+        let u = td.units.iter().find(|u| u.kind == Kind::Beam).unwrap();
+        let main = u.spans().into_iter().find(|s| !s.cantilever).unwrap();
+        assert!(near(main.v, 17.0), "{main:?}");
+    }
+
+    #[test]
+    fn a_support_a_beam_continues_over_takes_a_quarter_more() {
+        // two spans of 6 m, as one element and as two cast as one: 12, 24 (30), 12
+        for ends in [&[(0.0, 12.0)][..], &[(0.0, 6.0), (6.0, 12.0)][..]] {
+            let r = feet(&[0.0, 6.0, 12.0], ends, false, 1);
+            assert!(near(r[1].0, 24.0) && near(r[1].1, 30.0), "{r:?}");
+            assert!(near(r[0].1, 12.0) && near(r[2].1, 12.0), "{r:?}");
+            assert!(near(r.iter().map(|x| x.0).sum(), 48.0), "the real load is in balance: {r:?}");
+        }
+        // two steel beams that end on a column are simple spans
+        let r = feet(&[0.0, 6.0, 12.0], &[(0.0, 6.0), (6.0, 12.0)], true, 1);
+        assert!(near(r[1].1, 12.0 * STEEL / 2.0), "{r:?}");
+        // two storeys: the addition of each floor once, none raised again
+        let r = feet(&[0.0, 6.0, 12.0], &[(0.0, 6.0), (6.0, 12.0)], false, 2);
+        assert!(near(r[1].0, 48.0) && near(r[1].1, 60.0), "{r:?}");
     }
 
     #[test]

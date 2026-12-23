@@ -231,7 +231,7 @@ fn assumed(l: &Loads) -> Vec<String> {
             l.dead, l.live, l.roof, l.factor
         ),
         "loads go to the nearest support and down the frame, beams as simple spans; floor load lies on a beam as the floor nearest to it (triangles and trapezoids of two-way bays), moment, shear and deflection follow that shape and the point loads; spans filled almost evenly (long one-way bays) take their highest load over the whole length; no earthquake or crane loads".to_string(),
-        "columns take the reactions of simple spans, with no moment from unequal spans; a beam that runs over a column loads it up to a quarter more than this".to_string(),
+        "columns take the reactions of simple spans, with no moment from unequal spans; a support that one element runs over, or where concrete beams go on in line, takes a quarter more and its spans as much more shear; this is added once per floor and not raised again on the way down, so the sum on the soil stays the real load".to_string(),
     ]
 }
 
@@ -275,7 +275,7 @@ fn size_frame(m: &Model, level: Option<i64>, loads: &Loads) -> Result<(Frame, Re
                 let k = knee.get(&u.ids[0]).copied().unwrap_or(0.0) * f;
                 let w = outer.get(&ui).map_or(0.0, |t| wind::column_moment(q, *t, u.len()) * f);
                 bent = w > 0.0;
-                let d = size::Demand { column: true, l: u.buckling(), n: (u.total() + pressed(u)) * f, m: k + w, ..Default::default() };
+                let d = size::Demand { column: true, l: u.buckling(), n: (u.design() + pressed(u)) * f, m: k + w, ..Default::default() };
                 (true, k > 0.0, vec![d])
             }
             Kind::Beam => {
@@ -642,7 +642,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
         .filter(|u| u.kind == Kind::Column)
         .map(|u| {
             let f = u.pts[0];
-            let n = u.total() + turned(u);
+            let n = u.design() + turned(u);
             let foot = u.b.max(u.h) + if u.stuff == Stuff::Steel { 0.3 } else { 0.0 };
             let up = lifted(u);
             let pad = wind::pad_held(n, up, soil, foot);
@@ -651,7 +651,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
         })
         .collect();
     let walls: Vec<&Unit> = bases.iter().copied().filter(|u| u.kind == Kind::Wall).collect();
-    let per_metre = |u: &Unit| u.total() / u.len().max(0.1);
+    let per_metre = |u: &Unit| u.design() / u.len().max(0.1);
     let spots: Vec<P2> = posts.iter().map(|p| p.at).chain(walls.iter().flat_map(|w| w.pts.iter().map(|p| (p.0, p.1)))).collect();
     let outline = hull(&spots);
     let plan = if outline.len() < 3 { 0.0 } else { ring_area(&outline) };
@@ -714,7 +714,7 @@ fn found(m: &Model, kind: &str, soil: f64, cover: f64, pile: (f64, f64), loads: 
                 let deep = wall_depth(w, &mut depth_at, 0.5);
                 let width = round_to((2.0 * d).max(w.b + 0.2), 0.1);
                 out.strips.push(strip_spec(w, width, deep));
-                let n = ((1.1 * w.total() / each).ceil() as usize).max((w.len() / 4.0).ceil() as usize + 1).max(2);
+                let n = ((1.1 * w.design() / each).ceil() as usize).max((w.len() / 4.0).ceil() as usize + 1).max(2);
                 let edge = (d / 2.0 + 0.1).min(w.len() / 4.0);
                 for k in 0..n {
                     let a = w.at(edge + (w.len() - 2.0 * edge) * k as f64 / (n - 1) as f64);
@@ -916,8 +916,8 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads, pil
                     }
                     let c = m.column(*id).map_err(|e| e.to_string())?;
                     let shape = shape_of(m, c.member_type);
-                    let (k, mm) = size::column_bars(u.b, u.h, u.total() * f);
-                    if (4 * k - 4) as f64 * size::bar_area(mm) < size::column_steel(u.b, u.h, u.total() * f) * 0.98 {
+                    let (k, mm) = size::column_bars(u.b, u.h, u.design() * f);
+                    if (4 * k - 4) as f64 * size::bar_area(mm) < size::column_steel(u.b, u.h, u.design() * f) * 0.98 {
                         rep.notes.push(format!("column:{id} needs more steel than fits: give it a larger section"));
                     }
                     let count = if matches!(shape, Some(MemberShape::Circle { .. })) { (4 * k - 4).max(6) } else { k };
@@ -941,7 +941,7 @@ fn reinforce(m: &Model, parts: &[String], level: Option<i64>, loads: &Loads, pil
                     let below = size::steel_for(worst(false), eff).max(least);
                     // half of the span moment over the supports, or all of a cantilever's
                     // a beam that runs over a support may carry the whole span moment there
-                    let over = if spans.iter().filter(|s| !s.cantilever).count() > 1 { 1.0 } else { 0.5 };
+                    let over = if u.over.is_empty() { 0.5 } else { 1.0 };
                     let above = size::steel_for((worst(false) * over).max(worst(true)), eff).max(least);
                     let ((n, mm), (nt, mt)) = (size::beam_bars(below, u.b), size::beam_bars(above, u.b));
                     if n as f64 * size::bar_area(mm) < below * 0.98 || nt as f64 * size::bar_area(mt) < above * 0.98 {
@@ -1082,7 +1082,7 @@ fn foundation_bars(
             continue;
         }
         let col = s.column.and_then(|c| td.of(Kind::Column, c));
-        let (n, c) = col.map_or((0.0, 0.3), |u| (u.total() * f, u.b.min(u.h)));
+        let (n, c) = col.map_or((0.0, 0.3), |u| (u.design() * f, u.b.min(u.h)));
         // a cap: the piles that stand under it, in its own axes
         let host = s.column.and_then(|c| m.column(c).ok());
         let under: Vec<P2> = host.map_or(vec![], |c| {
@@ -1123,9 +1123,10 @@ fn foundation_bars(
         // q L2 is the load of a column: an eighth of the average or of the heaviest column's
         let mean = on.iter().sum::<f64>() / on.len().max(1) as f64;
         let inside_ring = |u: &&&Unit| u.kind == Kind::Column && inside(std::slice::from_ref(&s.ring), (u.pts[0].0, u.pts[0].1));
-        let heaviest = td.bases().iter().filter(inside_ring).map(|u| u.total()).fold(mean, f64::max);
+        let heaviest = td.bases().iter().filter(inside_ring).map(|u| u.design()).fold(mean, f64::max);
         let (mm, sp) = size::mesh(size::steel_for(heaviest * f / 8.0, s.thickness - 0.07).max(0.0015 * s.thickness));
         let mm = mm.max(12);
+        rep.notes.push("raft mesh: a sixth of the heaviest column load per metre, about a third over the panel average; the strips over the columns can need up to half more than the average, and punching is not checked: an engineer must check both".into());
         out.bars.push(Bars { host: ("raft", id), mm, layout: area(Faces::Both, sp) });
         lines.push(format!("raft {:.0} mm: mesh D{mm} at {:.0} mm on both faces", s.thickness * 1e3, sp * 1e3));
         *rep.volume.entry("raft").or_default() += a * s.thickness;
@@ -1146,7 +1147,7 @@ fn foundation_bars(
         }
         let len = (e[2] - e[0]).hypot(e[3] - e[1]).max(0.1);
         let (load, thick) = match wall.and_then(|w| td.of(Kind::Wall, w)) {
-            Some(u) => (u.total() * f / u.len().max(0.1), u.b),
+            Some(u) => (u.design() * f / u.len().max(0.1), u.b),
             None => {
                 // a combined footing: the columns that stand in it
                 let (d, o) = ((e[2] - e[0]) / len, (e[3] - e[1]) / len);
@@ -1158,9 +1159,9 @@ fn foundation_bars(
                         along > -0.2 && along < len + 0.2 && off.abs() <= width / 2.0 + 0.1
                     })
                     .collect();
-                let along: Vec<(f64, f64)> = on.iter().map(|u| ((u.pts[0].0 - e[0]) * d + (u.pts[0].1 - e[1]) * o, u.total())).collect();
+                let along: Vec<(f64, f64)> = on.iter().map(|u| ((u.pts[0].0 - e[0]) * d + (u.pts[0].1 - e[1]) * o, u.design())).collect();
                 let peak = size::peak_factor(len, &along);
-                (on.iter().map(|u| u.total()).sum::<f64>() * f * peak / len, on.iter().map(|u| u.b.max(u.h)).fold(0.0, f64::max))
+                (on.iter().map(|u| u.design()).sum::<f64>() * f * peak / len, on.iter().map(|u| u.b.max(u.h)).fold(0.0, f64::max))
             }
         };
         let out_by = ((width - thick) / 2.0).max(0.0);
