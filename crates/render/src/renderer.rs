@@ -1746,12 +1746,15 @@ impl Renderer {
         // visible (`light_matrix`), so no visible receiver ever falls outside every box
         let px = self.shadow_map.as_ref().map_or(1, |m| m.0);
         let slices = crate::cascades::near_slices(inv_vp, eye, (b.min, b.max), (lo, hi), far, n);
+        // metres across a light box, the wider side
+        let width = |m: Mat4| 2.0 / m.row(0).truncate().length().min(m.row(1).truncate().length()).max(1e-9);
+        let single = width(Mat4::from_cols_array_2d(&u.light_vp));
         for (i, (d1, corners)) in slices.into_iter().enumerate() {
-            // an empty slice keeps its place with a zero matrix: the shader finds no point in
-            // it, the shadow pass leaves it out
-            u.csm[i] = corners
-                .map_or(Mat4::ZERO, |c| crate::cascades::fit_slice(&c, l, px, diag * 2.0))
-                .to_cols_array_2d();
+            // an empty slice, or one no finer than the single map (a small model seen from afar),
+            // keeps its place with a zero matrix: the shader finds no point in it, the shadow
+            // pass leaves it out
+            let fitted = corners.map(|c| crate::cascades::fit_slice(&c, l, px, diag * 2.0));
+            u.csm[i] = fitted.filter(|m| width(*m) < single).unwrap_or(Mat4::ZERO).to_cols_array_2d();
             u.csm_far[i] = d1;
         }
         u.csm[n - 1] = u.light_vp;

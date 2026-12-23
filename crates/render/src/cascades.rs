@@ -87,9 +87,10 @@ pub fn near_slices(
         .map(|d1| {
             let c = slice_corners(inv_vp, eye, d0, d1);
             d0 = d1;
-            let lo = c.iter().copied().fold(Vec3::splat(f32::INFINITY), Vec3::min);
-            let hi = c.iter().copied().fold(Vec3::splat(f32::NEG_INFINITY), Vec3::max);
-            (d1, (lo.cmple(content.1).all() && hi.cmpge(content.0).all()).then_some(c))
+            // the sphere `fit_slice` draws: the corners' own box misses the middle of a far slice
+            let mid = c.iter().copied().sum::<Vec3>() / 8.0;
+            let r = c.iter().map(|p| p.distance(mid)).fold(0.0f32, f32::max);
+            (d1, (box_distance(mid, content.0, content.1) <= r).then_some(c))
         })
         .collect()
 }

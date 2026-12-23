@@ -147,10 +147,10 @@ fn same_plane(c: vec4<u32>, n: vec4<u32>, nc: vec3<f32>, dist: f32) -> bool {
 }
 
 // Pixels of element `id` in a row through `ip` along `step`, counted up to `cap`.
-fn run_px(ip: vec2<i32>, id: u32, step: vec2<i32>, cap: i32) -> i32 {
+fn run_px(ip: vec2<i32>, id: u32, dir: vec2<i32>, cap: i32) -> i32 {
     var n = 1;
     for (var side = 0; side < 2; side = side + 1) {
-        let s = step * (1 - 2 * side);
+        let s = dir * (1 - 2 * side);
         for (var k = 1; k <= cap && n < cap; k = k + 1) {
             if (seen_px(ip + s * k).x != id) { break; }
             n = n + 1;
@@ -162,10 +162,10 @@ fn run_px(ip: vec2<i32>, id: u32, step: vec2<i32>, cap: i32) -> i32 {
 // Weight of a line by the narrower side of its element on screen: none under 3 pixels, full from
 // 10 (of a 1080-line frame, so a scaled moving frame weighs the same), no steps between.
 fn id_fade(ip: vec2<i32>, id: u32) -> f32 {
-    let unit = max(u.view.y / 1080.0, 0.5);
-    let cap = i32(ceil(10.0 * unit));
+    let px = max(u.view.y / 1080.0, 0.5);
+    let cap = i32(ceil(10.0 * px));
     let side = min(run_px(ip, id, vec2<i32>(1, 0), cap), run_px(ip, id, vec2<i32>(0, 1), cap));
-    return smoothstep(3.0 * unit, 10.0 * unit, f32(side));
+    return smoothstep(3.0 * px, 10.0 * px, f32(side));
 }
 
 // Feature edge from the pre-pass at the pixel: a neighbour `w` pixels away on the same surface
