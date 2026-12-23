@@ -7,6 +7,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - A model more than about 16 km from the origin now gets a warning when it is opened or something is imported into it, and in the headless report. 3D positions are rounded there, so the picture may shake and 3D snapping, measuring and the glTF export are inexact. **This is only a warning: nothing is moved and the 3D precision is not fixed yet.** Stored coordinates and the IFC export are unchanged.
 - A project with sheets on the US title block or on ARCH paper opens in 2.1.0 and older, but those versions cannot draw, print or edit those sheets: they answer "unknown standard" or "unknown paper".
+- Files saved by 2.1.1 carry a new, faster content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
 
 ### 3D section
 - `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.
@@ -15,6 +16,9 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Drawings
 - Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done.
+
+### Families
+- Volumes and tessellation of bent `round` sweeps are now computed on the exact path, so figures can differ slightly from 2.1.0.
 
 ### Building generator
 - Generating a building from an older brief again can move sprinkler heads, risers, pipes and stairs, and change their number. A saved model stays as it is until it is generated again.
@@ -41,13 +45,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Generated and planned circuits are now sized for the circuits that share their tray or conduit, or run close beside them, by the program's own thermal model: each circuit at its breaker rating and its neighbours by the heat of their own section at their design current (grouping factors a project holds itself count the circuits instead). **Cable sizes of regenerated buildings can grow** where many circuits leave a board in one tray. The circuit check counts the same groups; cables you chose stay, and the finding names the size that would hold, or says that none does. An electrical engineer has to confirm the results.
 
 ## 2.1.0 (2026-12-23)
-- Files saved by 2.1.1 carry a new, faster content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
-
-## 2.0.9 (2026-12-21)
-### Families
-- Volumes and tessellation of bent `round` sweeps are now computed on the exact path, so figures can differ slightly from 2.1.0.
-
-## 2.1.0 (2026-12-22)
 
 ### Site and surroundings
 - The Site window offers 619 coordinate systems, found by name, code or zone, with the national shift and height grids of many countries. A grid is downloaded once when it is needed, and its source is credited in the window and in exports.
