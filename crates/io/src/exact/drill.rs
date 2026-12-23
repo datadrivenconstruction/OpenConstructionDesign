@@ -39,7 +39,7 @@ pub fn drilled(d: &Drilled) -> Result<Body, String> {
     let mut k = Bld { b: base };
     let mut done: Vec<Taken> = vec![];
     let mut through = 0i64;
-    let cuts: Vec<Cutter> = d.cuts.iter().zip(idle(d, margin)).filter(|(_, idle)| idle.is_none()).map(|(c, _)| c.clone()).collect();
+    let cuts: Vec<Cutter> = d.cuts.clone();
     for c in merged(&cuts) {
         through += cut(&mut k, &c, &d.uncut, margin, &mut done)?;
     }
