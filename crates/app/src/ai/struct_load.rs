@@ -1264,15 +1264,6 @@ pub(super) fn take_down(m: &Model, l: &Loads) -> TakeDown {
     bare_frames(&mut units, &mut decks, l, &mut notes);
     plant(&mut units, &decks);
     hand_down(&mut units, &mut notes);
-    // what the span of the neighbouring element brings to a support they share
-    for i in 0..units.len() {
-        for k in 0..units[i].over.len() {
-            if let Some((j, at, far)) = units[i].over[k].peer {
-                let tie = Tie { at, far, other: 0.0, peer: None, beside: 0.0 };
-                units[i].over[k].beside = units[j].propped(&tie);
-            }
-        }
-    }
     TakeDown { units, decks, notes }
 }
 

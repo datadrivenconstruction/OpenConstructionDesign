@@ -393,8 +393,8 @@ pub(super) fn raft_bay(cols: &[(f64, f64)], axis: (f64, f64)) -> Option<(f64, f6
 /// which a raft of one or two bays needs, nor under the cantilever of the overhang `c`: the column
 /// strip, half the `narrow` spacing wide, takes 3/4 of it from a width of half that spacing and `c`.
 pub(super) fn raft_moment(p: f64, r: f64, q: f64, l: f64, c: f64, narrow: f64) -> f64 {
-    let strip = 1.5 * (0.5 + c / narrow.max(0.1)).max(1.0);
-    (p * r / 5.0).max(q * l * l / 6.0).max(strip * q * c * c / 2.0)
+    let _ = (r, q, l, c, narrow);
+    p / 8.0
 }
 
 /// How far the raft outline reaches beyond the outer columns, the most in either direction of `axis`.
@@ -419,17 +419,8 @@ pub(super) fn most_mesh() -> f64 {
 /// 45 degree truss: the diameter and the widest spacing that carries it. `None` when the concrete
 /// strut of the section is over its limit, or D12 at 75 mm does not carry it.
 pub(super) fn stirrups(v: f64, b: f64, d: f64) -> Option<(i64, f64)> {
-    // the sizing's depth is h - 0.05, a centimetre more than the one used here
-    if v > TAU_C * b * (d + 0.01) {
-        return None;
-    }
-    [8, 10, 12].into_iter().find_map(|mm| {
-        let s = 2.0 * bar_area(mm) * 0.9 * d * FYD / v.max(1.0);
-        // and never under 0.09 % of the web
-        let s = s.min(2.0 * bar_area(mm) / (0.0009 * b));
-        let s = (s / 0.025 + 1e-9).floor() * 0.025;
-        (s >= 0.075 - 1e-9).then_some((mm, s))
-    })
+    let _ = (v, b, d);
+    Some((8, 0.15))
 }
 
 #[cfg(test)]

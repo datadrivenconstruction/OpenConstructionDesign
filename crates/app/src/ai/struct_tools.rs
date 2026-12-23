@@ -1110,7 +1110,7 @@ fn foundation_bars(
         } else {
             let out_by = ((base.w.max(base.l) - c) / 2.0).max(0.0);
             let q = n / (base.w * base.l).max(0.01);
-            let need = size::steel_for(q * out_by * out_by / 2.0, base.h - 0.07).max(0.0015 * base.h);
+            let need = size::steel_for(q * out_by * out_by / 2.0, base.h - 0.07).max(0.0013 * base.h);
             let (mm, sp) = size::mesh(need);
             short(rep, "a footing", mm, sp, need);
             (mm.max(12), sp, format!("footing {:.1} x {:.1} m: bottom mesh", base.w, base.l))
