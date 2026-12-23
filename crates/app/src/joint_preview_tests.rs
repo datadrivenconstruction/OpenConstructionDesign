@@ -349,6 +349,12 @@ fn esc_in_a_pull_returns_to_where_it_started_from_any_pane() {
     assert!((v.degrees() - 30.0).abs() < 1e-6, "{}", v.degrees());
 }
 
+/// A face of the moved body that is seen as a face, not edge on.
+fn face_seen(jp: &JointPreview) -> [Pos2; 3] {
+    let area = |t: &[Pos2; 3]| ((t[1] - t[0]).x * (t[2] - t[0]).y - (t[1] - t[0]).y * (t[2] - t[0]).x).abs();
+    jp.bodies[0].faces.iter().map(|f| f.0).find(|t| area(t) > 400.0).unwrap()
+}
+
 #[test]
 fn knob_and_body_end_at_the_edge_of_their_pane() {
     let mut v = View::new();
@@ -358,10 +364,10 @@ fn knob_and_body_end_at_the_edge_of_their_pane() {
     v.jp.knobs[0].0.max.x = hit.center().x;
     assert!(v.jp.over(hit.center() - egui::vec2(5.0, 0.0)));
     assert!(!v.jp.over(hit.center() + egui::vec2(5.0, 0.0)));
-    let face = v.jp.bodies[0].1.iter().map(|f| f.0).find(|t| Rect::from_points(t).area() > 400.0).unwrap();
+    let face = face_seen(&v.jp);
     let centre = pos2((face[0].x + face[1].x + face[2].x) / 3.0, (face[0].y + face[1].y + face[2].y) / 3.0);
     assert!(v.jp.over_body(centre));
-    v.jp.bodies[0].0.max.x = centre.x - 1.0;
+    v.jp.bodies[0].clip.max.x = centre.x - 1.0;
     assert!(!v.jp.over_body(centre));
 }
 
@@ -386,9 +392,24 @@ fn what_is_in_front_of_the_moved_part_stays_pickable() {
     let mut v = View::new();
     v.jp.hold(0.5).unwrap();
     v.frame(vec![]);
-    let face = v.jp.bodies[0].1.iter().map(|f| f.0).find(|t| Rect::from_points(t).area() > 400.0).unwrap();
+    let face = face_seen(&v.jp);
     let centre = pos2((face[0].x + face[1].x + face[2].x) / 3.0, (face[0].y + face[1].y + face[2].y) / 3.0);
     // seen from above: the top of the leaf is 2.1 m up, depth -2.1
     assert!(!v.jp.hides(centre, -3.0), "above the door");
     assert!(v.jp.hides(centre, 0.0), "the floor under it");
+}
+
+#[test]
+fn a_face_seen_at_a_grazing_angle_in_perspective_has_its_true_depth() {
+    let mut v = View::new();
+    // eye at the origin looking along y; a floor half a metre below it, from 1 m to 21 m away
+    let seen = |x: f32, y: f32| pos2(300.0 + 500.0 * x / y, 300.0 + 500.0 * 0.5 / y);
+    let face = ([seen(-1.0, 1.0), seen(1.0, 1.0), seen(0.0, 21.0)], [1.0, 1.0, 21.0]);
+    let clip = Rect::from_min_max(pos2(0.0, 0.0), pos2(600.0, 600.0));
+    let pass = v.ctx.cumulative_pass_nr();
+    v.jp.bodies = vec![Body { clip, faces: vec![face], pass, eye: Some(0.0) }];
+    // this point of the screen is on the floor 5 m away
+    let p = pos2(300.0, 350.0);
+    assert!(!v.jp.hides(p, 4.95), "50 mm in front of the floor");
+    assert!(v.jp.hides(p, 5.05), "50 mm behind it");
 }

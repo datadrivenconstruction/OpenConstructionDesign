@@ -41,6 +41,15 @@ pub enum Meet {
     At(Vec<(ElKey, f64)>),
 }
 
+/// A moved body as one pane drew it.
+struct Body {
+    clip: Rect,
+    faces: Vec<([Pos2; 3], [f32; 3])>,
+    pass: u64,
+    /// The depth of the eye under perspective; `None`: a parallel view.
+    eye: Option<f32>,
+}
+
 #[derive(Default)]
 pub struct JointPreview {
     key: String,
@@ -59,7 +68,8 @@ pub struct JointPreview {
     drag_pane: Option<Pos2>,
     drag_pass: u64,
     knobs: Vec<(Rect, Rect, u64)>,
-    bodies: Vec<(Rect, Vec<([Pos2; 3], [f32; 3])>, u64)>,
+    bodies: Vec<Body>,
+    eye: Option<f32>,
     focused: Option<(Pos2, u64)>,
     ctx: Option<egui::Context>,
     /// Frame the sliders were last drawn in.
@@ -241,6 +251,11 @@ impl JointPreview {
         self.active.is_some() || self.knobs.iter().any(|k| self.fresh(k.2) && k.0.contains(p) && k.1.contains(p))
     }
 
+    /// The depth of the eye as the next handle's projection counts it; `None`: a parallel view.
+    pub fn look_from(&mut self, eye: Option<f32>) {
+        self.eye = eye;
+    }
+
     /// Whether `p` is on the part where it is shown moved: the scene does not hold it there.
     pub fn over_body(&self, p: Pos2) -> bool {
         self.body_depth(p).is_some()
@@ -254,13 +269,18 @@ impl JointPreview {
     /// Depth of the nearest face of the moved part under `p`, as its projection counts depth.
     fn body_depth(&self, p: Pos2) -> Option<f32> {
         let side = |a: Pos2, b: Pos2| (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
-        let faces = self.bodies.iter().filter(|b| self.fresh(b.2) && b.0.contains(p)).flat_map(|b| &b.1);
-        faces
-            .filter_map(|(t, z)| {
+        let under = self.bodies.iter().filter(|b| self.fresh(b.pass) && b.clip.contains(p));
+        under
+            .flat_map(|b| b.faces.iter().map(move |f| (f, b.eye)))
+            .filter_map(|((t, z), eye)| {
                 let s = [side(t[1], t[2]), side(t[2], t[0]), side(t[0], t[1])];
                 let all = s[0] + s[1] + s[2];
                 let inside = s.iter().all(|v| *v >= 0.0) || s.iter().all(|v| *v <= 0.0);
-                (inside && all.abs() > 1e-3).then(|| (s[0] * z[0] + s[1] * z[1] + s[2] * z[2]) / all)
+                (inside && all.abs() > 1e-3).then(|| match eye {
+                    // under perspective the screen is linear in one over the distance
+                    Some(eye) => eye + all / (s[0] / (z[0] - eye) + s[1] / (z[1] - eye) + s[2] / (z[2] - eye)),
+                    None => (s[0] * z[0] + s[1] * z[1] + s[2] * z[2]) / all,
+                })
             })
             .min_by(f32::total_cmp)
     }
@@ -476,7 +496,7 @@ impl JointPreview {
         }
         let pane = clip.min;
         self.knobs.retain(|k| k.0.min != pane);
-        self.bodies.retain(|b| b.0.min != pane);
+        self.bodies.retain(|b| b.clip.min != pane);
         self.focused = self.focused.filter(|f| f.0 != pane);
         if self.drag_pane == Some(pane) {
             self.active = None;
@@ -494,7 +514,7 @@ impl JointPreview {
         }
         self.pass = pass;
         self.knobs.retain(|k| k.0.min != pane && pass <= k.2 + 1);
-        self.bodies.retain(|b| b.0.min != pane && pass <= b.2 + 1);
+        self.bodies.retain(|b| b.clip.min != pane && pass <= b.pass + 1);
         self.focused = self.focused.filter(|f| f.0 != pane);
         if let Some((b, _)) = &self.posed {
             let tris = b.mesh.triangles.iter().filter_map(|t| {
@@ -502,7 +522,8 @@ impl JointPreview {
                 let (a, b, c) = (a?, b?, c?);
                 Some(([a.0, b.0, c.0], [a.1, b.1, c.1]))
             });
-            self.bodies.push((clip, tris.filter(|t| clip.intersects(Rect::from_points(&t.0))).collect(), pass));
+            let faces = tris.filter(|t| clip.intersects(Rect::from_points(&t.0))).collect();
+            self.bodies.push(Body { clip, faces, pass, eye: self.eye });
         }
         // a pull in another pane is that pane's to move and to end
         let foreign = self.active.is_some() && self.drag_pane != Some(pane);
