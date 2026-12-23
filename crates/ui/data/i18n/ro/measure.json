@@ -24,6 +24,7 @@
  "measure.keep": "Păstrează lanțul",
  "measure.copied": "Copiat: {value}",
  "measure.hint.3d": "Faceți clic pentru a măsura · țineți Q: valoare rapidă · Tab: următoarea fixare · Del: ștergere · Esc: anulare",
+ "measure.hint.next": "Faceți clic pe punctul sau fața următoare · Esc: anulează selecția",
  "measure.point": "Coordonatele punctului",
  "measure.radius": "Rază și diametru",
  "measure.level_zero": "deasupra nivelului zero",

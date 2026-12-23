@@ -24,6 +24,7 @@
  "measure.keep": "連続点を保存",
  "measure.copied": "コピーしました: {value}",
  "measure.hint.3d": "クリックで計測 · Q長押し: クイック値 · Tab: 次のスナップ · Del: 削除 · Esc: キャンセル",
+ "measure.hint.next": "次の点または面をクリック · Esc: 選択を取り消し",
  "measure.point": "点の座標",
  "measure.radius": "半径と直径",
  "measure.level_zero": "基準高さ0より上",

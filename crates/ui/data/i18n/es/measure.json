@@ -24,6 +24,7 @@
  "measure.keep": "Conservar la cadena",
  "measure.copied": "Copiado: {value}",
  "measure.hint.3d": "Clic para medir · mantén Q: valor rápido · Tab: siguiente referencia · Supr: eliminar · Esc: cancelar",
+ "measure.hint.next": "Haga clic en el siguiente punto o cara · Esc: cancelar la selección",
  "measure.point": "Coordenadas del punto",
  "measure.radius": "Radio y diámetro",
  "measure.level_zero": "sobre el nivel cero",

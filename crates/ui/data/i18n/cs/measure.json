@@ -24,6 +24,7 @@
  "measure.keep": "Ponechat řetězec",
  "measure.copied": "Zkopírováno: {value}",
  "measure.hint.3d": "Kliknutím měřte · podržte Q: rychlá hodnota · Tab: další uchopení · Del: smazat · Esc: zrušit",
+ "measure.hint.next": "Klikněte na další bod nebo plochu · Esc: zrušit výběr",
  "measure.point": "Souřadnice bodu",
  "measure.radius": "Poloměr a průměr",
  "measure.level_zero": "nad nulovou úrovní",

@@ -24,6 +24,7 @@
  "measure.keep": "Zadrži lanac",
  "measure.copied": "Kopirano: {value}",
  "measure.hint.3d": "Kliknite za mjerenje · držite Q: brza vrijednost · Tab: sljedeći hvat · Del: brisanje · Esc: odustani",
+ "measure.hint.next": "Kliknite sljedeću točku ili plohu · Esc: poništi odabir",
  "measure.point": "Koordinate točke",
  "measure.radius": "Polumjer i promjer",
  "measure.level_zero": "iznad nulte razine",

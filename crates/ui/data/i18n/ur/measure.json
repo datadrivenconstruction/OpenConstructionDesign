@@ -24,6 +24,7 @@
  "measure.keep": "سلسلہ رکھیں",
  "measure.copied": "کاپی ہوا: {value}",
  "measure.hint.3d": "ناپنے کے لیے کلک کریں · Q دبائے رکھیں: فوری قدر · Tab: اگلا اسنیپ · Del: حذف · Esc: منسوخ",
+ "measure.hint.next": "اگلے نقطے یا رخ پر کلک کریں · Esc: انتخاب منسوخ کریں",
  "measure.point": "نقطے کے نقاط",
  "measure.radius": "نصف قطر اور قطر",
  "measure.level_zero": "صفر سطح سے اوپر",

@@ -24,6 +24,7 @@
  "measure.keep": "Conserva la catena",
  "measure.copied": "Copiato: {value}",
  "measure.hint.3d": "Clic per misurare · tieni Q: valore rapido · Tab: snap successivo · Canc: elimina · Esc: annulla",
+ "measure.hint.next": "Fare clic sul punto o sulla faccia successiva · Esc: annulla la selezione",
  "measure.point": "Coordinate del punto",
  "measure.radius": "Raggio e diametro",
  "measure.level_zero": "sopra il livello zero",

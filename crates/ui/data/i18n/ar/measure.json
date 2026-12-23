@@ -24,6 +24,7 @@
  "measure.keep": "الاحتفاظ بالسلسلة",
  "measure.copied": "تم النسخ: {value}",
  "measure.hint.3d": "انقر للقياس · اضغط Q مطولاً: قيمة سريعة · Tab: الالتقاط التالي · Del: حذف · Esc: إلغاء",
+ "measure.hint.next": "انقر النقطة أو الوجه التالي · Esc: إلغاء الاختيار",
  "measure.point": "إحداثيات النقطة",
  "measure.radius": "نصف القطر والقطر",
  "measure.level_zero": "فوق المنسوب صفر",
