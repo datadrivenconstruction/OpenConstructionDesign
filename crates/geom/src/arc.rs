@@ -641,9 +641,22 @@ pub fn arc_walls_with(
         .filter(|&i| matches!(axes[i], Axis::Line))
         .collect();
     let lines: Vec<Strip> = line_idx.iter().map(|&i| strips[i].clone()).collect();
+    let at_arc = arc_caps(strips, &axes, tol);
+    let off = Some(crate::wall_edit::EndPrefs {
+        kind: crate::wall_edit::JoinKind::Butt,
+        allowed: false,
+    });
     let lp: Vec<crate::layered::JoinPrefs> = line_idx
         .iter()
-        .map(|&i| prefs.get(i).copied().unwrap_or([None, None]))
+        .map(|&i| {
+            let mut p = prefs.get(i).copied().unwrap_or([None, None]);
+            for end in 0..2 {
+                if at_arc.fanned.contains(&(i, end == 1)) {
+                    p[end] = off;
+                }
+            }
+            p
+        })
         .collect();
     let joined = crate::layered::join_with(&lines, &lp, tol).map_err(|e| remap(e, &line_idx))?;
     let mut line_pieces: Vec<Option<Vec<crate::layered::LayerPieces>>> = vec![None; strips.len()];
@@ -651,7 +664,7 @@ pub fn arc_walls_with(
         line_pieces[*k] = Some(p);
     }
 
-    let caps = arc_caps(strips, &axes, tol);
+    let caps = at_arc.caps;
 
     let mut rings = Vec::with_capacity(strips.len());
     for (i, s) in strips.iter().enumerate() {
@@ -665,7 +678,7 @@ pub fn arc_walls_with(
                     .any(|c| matches!(c, EndCap::Cut(Curve::Circle { .. })));
                 let single = pieces.iter().all(|p| p.len() == 1);
                 if circle && single {
-                    rings.push(line_rings(s, cap, i, tol)?);
+                    rings.push(line_rings(s, &pieces, cap, i, tol)?);
                     continue;
                 }
                 for (end, c) in cap.iter().enumerate() {
@@ -689,14 +702,19 @@ pub fn arc_walls_with(
             }
         }
     }
-    let filler_owners = joined
+    let mut filler_owners: Vec<(usize, usize)> = joined
         .filler_owners
         .iter()
         .map(|&(w, l)| (line_idx[w], l))
         .collect();
+    let mut fillers = joined.fillers;
+    for (f, owner) in at_arc.fillers {
+        fillers.push(f);
+        filler_owners.push(owner);
+    }
     Ok(Walls {
         rings,
-        fillers: joined.fillers,
+        fillers,
         filler_owners,
     })
 }
@@ -715,13 +733,34 @@ fn line_cap(s: &Strip, cv: Curve, at_b: bool, tol: Tol) -> Option<Cap> {
     }
 }
 
+/// What the curved walls do to the ends at them.
+#[derive(Default)]
+struct ArcCaps {
+    caps: Vec<[EndCap; 2]>,
+    /// Ends of straight walls meeting two or more at a point of a curved wall's axis.
+    fanned: Vec<(usize, bool)>,
+    fillers: Vec<(Vec<V2>, (usize, usize))>,
+}
+
 /// Wall end trims at nodes that include an arc.
-fn arc_caps(strips: &[Strip], axes: &[Axis], tol: Tol) -> Vec<[EndCap; 2]> {
+fn arc_caps(strips: &[Strip], axes: &[Axis], tol: Tol) -> ArcCaps {
     let n = strips.len();
-    let mut caps = vec![[EndCap::Plain; 2]; n];
+    let mut out = ArcCaps {
+        caps: vec![[EndCap::Plain; 2]; n],
+        ..ArcCaps::default()
+    };
     if !axes.iter().any(|a| matches!(a, Axis::Arc(_))) {
-        return caps;
+        return out;
     }
+    // a broken straight wall is left for `join` to name
+    if strips.iter().any(|s| {
+        ![s.a.x, s.a.y, s.b.x, s.b.y, s.offset0]
+            .iter()
+            .all(|v| v.is_finite())
+    }) {
+        return out;
+    }
+    let caps = &mut out.caps;
     let is_arc = |i: usize| matches!(axes[i], Axis::Arc(_));
     let point = |i: usize, at_b: bool| if at_b { strips[i].b } else { strips[i].a };
     let ends: Vec<(usize, bool)> = (0..n).flat_map(|i| [(i, false), (i, true)]).collect();
@@ -781,10 +820,147 @@ fn arc_caps(strips: &[Strip], axes: &[Axis], tol: Tol) -> Vec<[EndCap; 2]> {
                     }
                 }
             }
+            m if m >= 2 && !any_arc => {
+                let stems: Vec<(usize, bool)> = group.iter().map(|&m| ends[m]).collect();
+                wall_grid.query(&end_boxes[k], &mut cand);
+                let on =
+                    |j: usize| matches!(axes[j], Axis::Arc(ax) if ax.contains(node, tol).is_some());
+                if let Some(&j) = cand.iter().find(|&&j| on(j)) {
+                    for (ring, owner) in arc_fan(strips, axes, &stems, j, node, tol, caps) {
+                        out.fillers.push((ring, owner));
+                    }
+                    out.fanned.extend(stems);
+                }
+            }
             _ => {}
         }
     }
-    caps
+    out
+}
+
+/// Straight walls ending at one point of a curved wall: each stops at its face. Those on one side
+/// that run into each other are mitred, and the wedge between their ends and the curve is filled.
+fn arc_fan(
+    strips: &[Strip],
+    axes: &[Axis],
+    stems: &[(usize, bool)],
+    host: usize,
+    node: V2,
+    tol: Tol,
+    caps: &mut [[EndCap; 2]],
+) -> Vec<(Vec<V2>, (usize, usize))> {
+    let mut fillers = vec![];
+    let Axis::Arc(ax) = axes[host] else {
+        return fillers;
+    };
+    let Some(at) = ax.contains(node, tol) else {
+        return fillers;
+    };
+    let t = ax.tangent_at(at);
+    let n_h = perp(t);
+    for side in [1.0, -1.0] {
+        let mut on: Vec<((usize, bool), EndInfo, Curve)> = stems
+            .iter()
+            .filter_map(|&(i, at_b)| {
+                let e = end_info(&strips[i], &axes[i], at_b);
+                if e.u.dot(n_h) * side <= 1e-9 {
+                    return None;
+                }
+                let f = tee(strips, axes, (i, at_b), host, node, tol)?;
+                Some(((i, at_b), e, f))
+            })
+            .collect();
+        let angle = |e: &EndInfo| e.u.dot(n_h).atan2(e.u.dot(t));
+        on.sort_by(|x, y| angle(&x.1).total_cmp(&angle(&y.1)).then(x.0.cmp(&y.0)));
+        let Some(&(_, _, curve)) = on.first() else {
+            continue;
+        };
+        let Curve::Circle { c, r } = curve else {
+            continue;
+        };
+        // +1 where the stems leave the curve outwards
+        let out = if (node - c).dot(n_h) * side > 0.0 {
+            1.0
+        } else {
+            -1.0
+        };
+        for &((i, at_b), _, f) in &on {
+            caps[i][at_b as usize] = EndCap::Cut(f);
+        }
+        let flank = |k: usize, o: f64| face(&strips[on[k].0 .0], &Axis::Line, o);
+        let meets: Vec<Option<V2>> = (1..on.len())
+            .map(|k| {
+                let p = meet(
+                    flank(k - 1, on[k - 1].1.o_max),
+                    flank(k, on[k].1.o_min),
+                    node,
+                    tol,
+                )?;
+                (((p - c).len() - r) * out > tol.length).then_some(p)
+            })
+            .collect();
+        let mut i = 0;
+        while i < on.len() {
+            let mut j = i;
+            while j < meets.len() && meets[j].is_some() {
+                j += 1;
+            }
+            if j > i {
+                let chain: Option<Vec<V2>> =
+                    std::iter::once(meet(flank(i, on[i].1.o_min), curve, node, tol))
+                        .chain(meets[i..j].iter().copied())
+                        .chain(std::iter::once(meet(
+                            flank(j, on[j].1.o_max),
+                            curve,
+                            node,
+                            tol,
+                        )))
+                        .collect();
+                // the ends stay short of the far ends of their walls
+                let chain = chain.filter(|ch| {
+                    (i..=j).all(|k| {
+                        let len = strips[on[k].0 .0].length();
+                        [ch[k - i], ch[k - i + 1]]
+                            .iter()
+                            .all(|&p| (p - node).dot(on[k].1.u) < len - tol.length)
+                    })
+                });
+                if let Some(ch) = chain {
+                    for k in i..=j {
+                        let (p, q) = (ch[k - i], ch[k - i + 1]);
+                        let (w, at_b) = on[k].0;
+                        if (q - p).len() > tol.length {
+                            caps[w][at_b as usize] = EndCap::Cut(Curve::Line { p, d: q - p });
+                        }
+                    }
+                    let members: Vec<(usize, bool)> = (i..=j).map(|k| on[k].0).collect();
+                    let owner = crate::layered::node_owner(strips, &members);
+                    for tri in wedge(&ch, c, r, tol) {
+                        fillers.push((tri, owner));
+                    }
+                }
+            }
+            i = j + 1;
+        }
+    }
+    fillers
+}
+
+/// Triangles between the chain of mitred ends and the arc (centre `c`, radius `r`) closing it.
+fn wedge(chain: &[V2], c: V2, r: f64, tol: Tol) -> Vec<Vec<V2>> {
+    let (from, to) = (chain[chain.len() - 1], chain[0]);
+    let angle = |p: V2| (p - c).y.atan2((p - c).x);
+    let a0 = angle(from);
+    let turn = near_angle(angle(to), a0) - a0;
+    let step = 2.0 * (1.0 - (CHORD_SAG / r).min(1.0)).acos();
+    let n = (turn.abs() / step).ceil().max(1.0) as usize;
+    let mut rim: Vec<V2> = chain[2..].to_vec();
+    rim.extend((1..n).map(|k| c + dir_at(a0 + turn * k as f64 / n as f64) * r));
+    rim.push(to);
+    rim.windows(2)
+        .map(|w| vec![chain[1], w[0], w[1]])
+        .filter(|t| crate::profile::signed_area(t).abs() > tol.length * tol.length)
+        .collect()
 }
 
 /// L node of two ends: the end line passes through the intersections of face pairs bounding one sector.
@@ -928,20 +1104,36 @@ fn arc_rings(
 /// Straight wall with a circular end (abuts an arc): one piece per layer.
 fn line_rings(
     s: &Strip,
+    joined: &[crate::layered::LayerPieces],
     cap: [EndCap; 2],
     strip: usize,
     tol: Tol,
 ) -> Result<Vec<Vec<BulgeRing>>, JoinError> {
     let n = s.normal();
-    let pt = |o: f64, end: usize| {
+    let pt = |layer: usize, o: f64, end: usize| {
         let base = if end == 0 { s.a } else { s.b } + n * o;
-        end_point(face(s, &Axis::Line, o), base, cap[end], tol)
+        let here = match (
+            cap[end],
+            joined
+                .get(layer)
+                .and_then(|p| p.first())
+                .and_then(|p| p[end]),
+        ) {
+            (EndCap::Plain, Some(c)) => EndCap::Cut(Curve::Line { p: c.p, d: c.d }),
+            (other, _) => other,
+        };
+        end_point(face(s, &Axis::Line, o), base, here, tol)
     };
     s.bounds()
         .windows(2)
         .enumerate()
         .map(|(layer, w)| {
-            let (p0, p1, q1, q0) = (pt(w[0], 0), pt(w[0], 1), pt(w[1], 1), pt(w[1], 0));
+            let (p0, p1, q1, q0) = (
+                pt(layer, w[0], 0),
+                pt(layer, w[0], 1),
+                pt(layer, w[1], 1),
+                pt(layer, w[1], 0),
+            );
             let r = BulgeRing {
                 pts: vec![p0, p1, q1, q0],
                 bulges: vec![

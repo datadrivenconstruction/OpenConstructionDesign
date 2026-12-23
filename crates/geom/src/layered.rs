@@ -749,6 +749,12 @@ fn corner_override(
     out
 }
 
+/// [`filler_owner`] for wall ends given as (strip, at its `b`).
+pub(crate) fn node_owner(strips: &[Strip], ends: &[(usize, bool)]) -> (usize, usize) {
+    let frames: Vec<End> = ends.iter().map(|&(i, b)| end_frame(strips, i, b)).collect();
+    filler_owner(strips, &frames)
+}
+
 /// Owner of a node filler: the most important layer (lowest number), then the wall reaching
 /// highest (then lowest base), the thicker layer, the longer wall, the far end of the wall: the
 /// drawing order decides only between walls that coincide in all of these.
