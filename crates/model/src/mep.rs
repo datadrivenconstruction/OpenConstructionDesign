@@ -34,6 +34,10 @@ fn p3(p: V3) -> (f64, f64, f64) {
     (p.x, p.y, p.z)
 }
 
+/// Property of a run whose listed ends ("start", "end") meet others with no fitting between them;
+/// present on every run of such a joint, empty where only another run ends on its side.
+pub const OPEN_JOINT: &str = "DDC_Mep.OpenJoint";
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct RunSpec {
     pub system: i64,
@@ -998,13 +1002,26 @@ impl Model {
                 }
             }
         }
+        // runs that meet with an open joint: no node, tap or fitting between them
+        let mut st = self.db.prepare_cached("SELECT ref, CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND key=?1")?;
+        let open: HashMap<i64, String> = st
+            .query_map([OPEN_JOINT], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let apart = |run: i64, tag: u8| {
+            let end = match tag {
+                0 => "start",
+                1 => "end",
+                _ => return false,
+            };
+            open.get(&run).is_some_and(|v| v.split(',').any(|x| x == end))
+        };
         // taps: an end of one run at the middle of another in the same system; candidates are
         // ends from grid cells along the run (order j, end as in a full scan)
         let mut splits: Vec<Vec<(usize, V3)>> = vec![vec![]; ids.len()];
         let ends = EndGrid::new(&pts);
         for (i, pi) in pts.iter().enumerate() {
             for (j, end) in ends.near(pi) {
-                if i == j || specs[i].system != specs[j].system {
+                if i == j || specs[i].system != specs[j].system || (apart(ids[j], end) && open.contains_key(&ids[i])) {
                     continue;
                 }
                 let pj = &pts[j];
@@ -1088,7 +1105,11 @@ impl Model {
                 };
                 let (kx, ky, kz) = key(p);
                 let mut found = None;
+                let alone = apart(edges[ei].run, edges[ei].end_tag[end]);
                 'f: for dx in -1..=1 {
+                    if alone {
+                        break;
+                    }
                     for dy in -1..=1 {
                         for dz in -1..=1 {
                             for &n in grid.get(&(kx + dx, ky + dy, kz + dz)).into_iter().flatten() {
@@ -1103,9 +1124,11 @@ impl Model {
                 let n = found.unwrap_or_else(|| {
                     node_pts.push(p);
                     arms.push(vec![]);
-                    grid.entry((kx, ky, kz))
-                        .or_default()
-                        .push(node_pts.len() - 1);
+                    if !alone {
+                        grid.entry((kx, ky, kz))
+                            .or_default()
+                            .push(node_pts.len() - 1);
+                    }
                     node_pts.len() - 1
                 });
                 edges[ei].nodes[end] = n;

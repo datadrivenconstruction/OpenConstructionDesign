@@ -236,8 +236,27 @@ fn segments_that_meet_without_a_fitting_are_not_cut_back() {
         extrusion(70, circle, 3.0, "#34"),
         extrusion(80, circle, 2.0, "#36"),
     );
-    let p = plan_bytes(file(&body).as_bytes()).unwrap();
-    assert_eq!((p.meps.len(), p.meshes.len()), (0, 2), "{:?}", p.report.as_mesh);
+    let mut m = Model::open(":memory:").unwrap();
+    let rep = import_ifc(&mut m, file(&body).as_bytes()).unwrap();
+    assert_eq!((rep.mep_runs, rep.meshes, rep.open_joints), (2, 0, 1), "{:?}", rep.as_mesh);
+    assert!(rep.changes().iter().any(|l| l.contains("open joint")), "{:?}", rep.changes());
+    let net = m.mep_network(None).unwrap();
+    assert!(net.fittings.is_empty(), "an elbow the file does not have");
+    let text = export(&m);
+    assert!(!text.contains("IFCPIPEFITTING("));
+    let mut again = Model::open(":memory:").unwrap();
+    import_ifc(&mut again, text.as_bytes()).unwrap();
+    assert!(again.mep_network(None).unwrap().fittings.is_empty());
+
+    // cleared on both runs, they are joined as any two
+    let ids: Vec<i64> = {
+        let mut st = m.sql().prepare("SELECT id FROM mep_run ORDER BY id").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    for id in ids {
+        m.set_prop("mep_run", id, ddc_model::OPEN_JOINT, None).unwrap();
+    }
+    assert_eq!(m.mep_network(None).unwrap().fittings.len(), 1);
 }
 
 #[test]
