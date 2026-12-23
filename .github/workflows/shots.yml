@@ -41,6 +41,10 @@ on:
       name:
         description: artifact name
         default: shots
+      probe:
+        description: instead of pictures, hunt for a --screenshot crash (tools/shot_probe)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -53,7 +57,48 @@ env:
   RUST_TOOLCHAIN: "1.95.0"
 
 jobs:
+  probe:
+    if: ${{ inputs.probe }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+      RUSTC_WRAPPER: sccache
+      CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+    steps:
+      - run: git config --global core.autocrlf false
+        timeout-minutes: 2
+      - uses: actions/checkout@v4
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.branch }}
+      - name: toolchain
+        timeout-minutes: 10
+        shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: mozilla-actions/sccache-action@v0.0.9
+        timeout-minutes: 5
+      - name: build
+        timeout-minutes: 60
+        shell: bash
+        run: |
+          cargo build --release -p ddc-app -p ddc-cli --locked > build.log 2>&1 || { grep -E -A6 '^error' build.log | head -60; echo "::error::did not build"; exit 1; }
+      - name: probe
+        timeout-minutes: 60
+        shell: pwsh
+        env:
+          PROBE_NAME: ${{ inputs.name }}
+        run: ./tools/shot_probe/probe.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 5
+        with:
+          name: ${{ inputs.name }}
+          path: shots/
+          retention-days: 14
+
   shots:
+    if: ${{ !inputs.probe }}
     runs-on: ${{ inputs.os }}-latest
     timeout-minutes: 150
     env:

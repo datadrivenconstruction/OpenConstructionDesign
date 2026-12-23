@@ -420,6 +420,17 @@ fn sync_style(a: &mut EditorApp) {
     }
 }
 
+impl GfxState {
+    /// The style the open project was last seen with, to put back between two pictures.
+    pub(crate) fn pin(&self) -> (VisualStyle, Option<Option<PathBuf>>) {
+        (self.saved_style, self.loaded_for.clone())
+    }
+
+    pub(crate) fn set_pin(&mut self, p: &(VisualStyle, Option<Option<PathBuf>>)) {
+        (self.saved_style, self.loaded_for) = p.clone();
+    }
+}
+
 /// `--style KEY`, `--gfx-level KEY` for screenshots.
 pub fn apply_cli(a: &mut EditorApp, argv: &[String]) {
     let val = |f: &str| {

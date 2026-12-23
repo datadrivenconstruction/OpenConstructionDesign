@@ -466,6 +466,7 @@ pub fn run(
     }
     // boxed: a debug build keeps a slot of this big value for every move
     let fresh = || -> Result<Box<EditorApp>, String> {
+        let span = crate::shot_timing::span("open");
         let ed = match &open {
             Some(p) => {
                 let mut ed = crate::editor::Editor::start_project().map_err(|e| e.to_string())?;
@@ -474,6 +475,8 @@ pub fn run(
             }
             None => crate::editor::Editor::new_in_memory().map_err(|e| e.to_string())?,
         };
+        drop(span);
+        let _span = crate::shot_timing::span("app.init");
         let mut app = Box::new(EditorApp::new(ed, Some(rs), backend.clone()));
         app.ed.status = None;
         app.prefs.theme = theme.clone();
@@ -1203,9 +1206,27 @@ pub fn run(
                 r.pass(&mut app, vec![], 2);
             }
             _ => {
-                let px = r.pass(&mut app, vec![], r.frames);
-                let p = path(&s.arg);
-                crate::shot::save_png(&p, r.size, &px)?;
+                // `shot FILE canvas`: the drawing area alone, the pointer taken away so nothing is lit
+                let (file, canvas) = match s.arg.strip_suffix(" canvas") {
+                    Some(f) => (f.trim_end(), true),
+                    None => (s.arg.as_str(), false),
+                };
+                if canvas {
+                    r.pass(&mut app, vec![vec![egui::Event::PointerGone]], 2);
+                }
+                let mut px = r.pass(&mut app, vec![], r.frames);
+                let mut size = r.size;
+                if canvas {
+                    let at = crate::ai::session::view_rect().ok_or_else(|| err("shot canvas: no drawing area on screen"))?;
+                    let at = crate::report_shot::below_tabs(at);
+                    let px_rect = egui::Rect::from_min_max((at.min.to_vec2() * r.scale).to_pos2(), (at.max.to_vec2() * r.scale).to_pos2());
+                    (px, size) = crate::report_shot::crop(&px, size, px_rect);
+                    if size.0 == 0 || size.1 == 0 {
+                        return Err(err("shot canvas: the drawing area is empty"));
+                    }
+                }
+                let p = path(file);
+                crate::shot::save_png(&p, size, &px)?;
                 out.push(p);
             }
         }
@@ -1531,6 +1552,29 @@ shot b.png").unwrap_err().contains("line 2"));
         let s = Step { line: 4, verb: "eye".into(), arg: "1, 2, 13".into() };
         assert_eq!(point3(&s, 3.0).unwrap(), Vec3::new(1.0, 2.0, 10.0));
         assert!(point3(&Step { arg: "1,2".into(), ..s }, 0.0).unwrap_err().contains("line 4"));
+    }
+
+    #[test]
+    fn a_canvas_shot_is_smaller_than_the_window_and_has_no_hover() {
+        let Some(rs) = ddc_render::test_env::gpu_or_skip(crate::ai::render_off::gpu()) else { return };
+        let dir = std::env::temp_dir().join(format!("ddc_ui_canvas_{}", std::process::id()));
+        // a wall, then the same view with the pointer away from it and resting on it
+        let draw = "size 900x600\nmode wall\nat 0,0\nat 6,0\nkey escape\nwait 3\n";
+        let text = format!("{draw}shot away.png canvas\nhover 3,0\nshot over.png canvas\nshot window.png\n");
+        let out = run(&rs, "test".into(), &text, &dir).unwrap();
+        let read = |p: &std::path::Path| {
+            let mut r = png::Decoder::new(std::fs::File::open(p).unwrap()).read_info().unwrap();
+            let mut buf = vec![0; r.output_buffer_size()];
+            let i = r.next_frame(&mut buf).unwrap();
+            ((i.width, i.height), buf)
+        };
+        let (away, over, window) = (read(&out[0]), read(&out[1]), read(&out[2]));
+        assert!(away.0 .0 < 900 && away.0 .1 < 600, "{:?}", away.0);
+        assert_eq!(window.0, (900, 600));
+        assert_eq!(away.0, over.0);
+        let changed = away.1.chunks(4).zip(over.1.chunks(4)).filter(|(a, b)| a != b).count();
+        assert!(changed < 40, "{changed} pixels differ: the pointer left a mark");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
