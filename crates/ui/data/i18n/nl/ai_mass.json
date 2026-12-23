@@ -1,5 +1,10 @@
 {
  "ai.reimport.delete_title": "{file}: elementen verwijderen die niet meer in het bestand staan ({n}); hier gewijzigd en behouden: {edited}",
  "ai.issue.mass_delete": "{0} van {1} elementen zouden worden verwijderd. De gebruiker moet dit bevestigen",
- "ai.issue.wipe": "Het plan zou alle {1} elementen van het model verwijderen ({0} verwijderd). Dit wordt nooit in één stap toegepast"
+ "ai.issue.wipe": "Het plan zou alle {1} elementen van het model verwijderen ({0} verwijderd). Dit wordt nooit in één stap toegepast",
+ "ai.issue.torn_blocked": "Tracé {0} ({1}) blijft niet aangesloten op zijn plaats: het kan {2} niet volgen",
+ "ai.issue.torn_cable": "Een kabel op {0} blijft niet aangesloten: de aansluiting van {1} bestaat niet meer",
+ "ai.issue.torn_gone": "Tracé {0} ({1}) blijft niet aangesloten op zijn plaats: de aansluiting van {2} bestaat niet meer",
+ "ai.issue.torn_many": "{0} van {1} tracés zouden niet aangesloten blijven. De persoon moet dit bevestigen",
+ "ai.issue.torn_more": "Nog {0} tracés blijven niet aangesloten"
 }

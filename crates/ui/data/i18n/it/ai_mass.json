@@ -1,5 +1,10 @@
 {
  "ai.reimport.delete_title": "{file}: eliminare gli elementi non più presenti nel file ({n}); modificati qui e conservati: {edited}",
  "ai.issue.mass_delete": "{0} elementi su {1} verrebbero eliminati. L'utente deve confermare",
- "ai.issue.wipe": "Il piano eliminerebbe tutti i {1} elementi del modello ({0} eliminati). Non viene mai applicato in un solo passaggio"
+ "ai.issue.wipe": "Il piano eliminerebbe tutti i {1} elementi del modello ({0} eliminati). Non viene mai applicato in un solo passaggio",
+ "ai.issue.torn_blocked": "Il tratto {0} ({1}) resta al suo posto non collegato: non può seguire {2}",
+ "ai.issue.torn_cable": "Un cavo su {0} resta non collegato: il connettore di {1} non esiste più",
+ "ai.issue.torn_gone": "Il tratto {0} ({1}) resta al suo posto non collegato: il connettore di {2} non esiste più",
+ "ai.issue.torn_many": "{0} tratti su {1} resterebbero non collegati. La persona deve confermarlo",
+ "ai.issue.torn_more": "Altri {0} tratti restano non collegati"
 }

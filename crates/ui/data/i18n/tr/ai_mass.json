@@ -1,5 +1,10 @@
 {
  "ai.reimport.delete_title": "{file}: artık dosyada olmayan öğeleri sil ({n}); burada değiştirildiği için kalan: {edited}",
  "ai.issue.mass_delete": "{1} elemandan {0} tanesi silinecek. Kullanıcının bunu onaylaması gerekir",
- "ai.issue.wipe": "Plan, modelin tüm {1} elemanını silecek ({0} silindi). Tek adımda asla uygulanmaz"
+ "ai.issue.wipe": "Plan, modelin tüm {1} elemanını silecek ({0} silindi). Tek adımda asla uygulanmaz",
+ "ai.issue.torn_blocked": "{0} hattı ({1}) bağlantısız olarak yerinde kalıyor: {2} öğesini izleyemiyor",
+ "ai.issue.torn_cable": "{0} üzerindeki bir kablo bağlantısız kalıyor: {1} bağlayıcısı artık yok",
+ "ai.issue.torn_gone": "{0} hattı ({1}) bağlantısız olarak yerinde kalıyor: {2} bağlayıcısı artık yok",
+ "ai.issue.torn_many": "{1} hattın {0} tanesi bağlantısız kalacak. Kişinin bunu onaylaması gerekir",
+ "ai.issue.torn_more": "{0} hat daha bağlantısız kalıyor"
 }
