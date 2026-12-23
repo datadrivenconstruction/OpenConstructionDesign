@@ -347,7 +347,7 @@ pub enum MaterialOp {
 
 impl Op {
     /// Every `kind()` value; a test checks the samples cover all of them.
-    pub const KINDS: [&'static str; 44] = [
+    pub const KINDS: [&'static str; 45] = [
         "create",
         "set",
         "set_type",

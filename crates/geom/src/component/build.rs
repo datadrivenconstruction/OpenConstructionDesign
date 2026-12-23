@@ -321,7 +321,27 @@ pub(crate) fn edged_prism(
         }
     }
     let (pos, tris) = merged(&m.pos, &m.tris);
-    Ok(Some((pos, tris, o.fit.min(h.fit).min(end_fit))))
+    // an opening that comes to touch the outline leaves no body between them
+    let met = rings.iter().any(|(_, o, h)| meet(o, h));
+    Ok(Some((pos, tris, if met { 0.0 } else { o.fit.min(h.fit).min(end_fit) })))
+}
+
+/// Whether two closed outlines cross or come within 0.1 um of each other.
+fn meet(a: &[V2], b: &[V2]) -> bool {
+    let near = |p: V2, s: V2, t: V2| {
+        let d = t - s;
+        let u = if d.len() > 0.0 { ((p - s).dot(d) / d.dot(d)).clamp(0.0, 1.0) } else { 0.0 };
+        (p - v2(s.x + d.x * u, s.y + d.y * u)).len() < 1e-7
+    };
+    let edge = |p: &[V2], i: usize| (p[i], p[(i + 1) % p.len()]);
+    (0..a.len()).any(|i| {
+        let (s, t) = edge(a, i);
+        (0..b.len()).any(|j| {
+            let (u, v) = edge(b, j);
+            let across = cross(s, t, u) * cross(s, t, v) < 0.0 && cross(u, v, s) * cross(u, v, t) < 0.0;
+            across || near(s, u, v) || near(u, s, t)
+        })
+    })
 }
 
 /// Points the inset closed up become one vertex, so the body is closed by index; triangles left
