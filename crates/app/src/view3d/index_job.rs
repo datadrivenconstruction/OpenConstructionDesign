@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 
+use ddc_render::pick::{claim_big_trees, drop_dead_trees, TreeBuild};
 use ddc_render::{Aabb, Instanced, Scene, SceneMesh};
 
 use crate::shell::EditorApp;
@@ -88,7 +89,91 @@ fn work(slot: Arc<(Mutex<Slot>, Condvar)>, latest: Arc<AtomicU64>, tx: mpsc::Sen
 }
 
 #[derive(Default)]
+struct TreeQueue {
+    jobs: Vec<TreeBuild>,
+    running: bool,
+    closed: bool,
+}
+
+impl TreeQueue {
+    /// What is left unbuilt is released: a pick builds it in place.
+    fn stop(&mut self) {
+        self.running = false;
+        self.jobs.clear();
+    }
+}
+
+/// Triangle trees of big meshes (terrain) are built on one thread; until then picks scan the mesh.
+#[derive(Default)]
+struct TreeJobs {
+    queue: Arc<Mutex<TreeQueue>>,
+    thread: Option<std::thread::JoinHandle<Option<()>>>,
+}
+
+fn lock_queue(q: &Mutex<TreeQueue>) -> std::sync::MutexGuard<'_, TreeQueue> {
+    q.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn build_trees(q: &Mutex<TreeQueue>) {
+    loop {
+        let job = {
+            let mut g = lock_queue(q);
+            // the newest first: older ones may belong to a mesh that is already replaced
+            let job = if g.closed { None } else { g.jobs.pop() };
+            let Some(job) = job else {
+                g.stop();
+                return;
+            };
+            job
+        };
+        job.run();
+    }
+}
+
+impl TreeJobs {
+    fn start(&mut self, s: &Scene) {
+        // no threads in the browser: the first pick builds the tree
+        if crate::web_files::in_browser() {
+            return;
+        }
+        let jobs = claim_big_trees(s);
+        if jobs.is_empty() {
+            return;
+        }
+        {
+            let mut g = lock_queue(&self.queue);
+            g.jobs.extend(jobs);
+            if std::mem::replace(&mut g.running, true) {
+                return;
+            }
+        }
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+        let (work, failed) = (self.queue.clone(), self.queue.clone());
+        match crate::jobs::spawn_guarded(
+            "ddc-pick-trees",
+            move || build_trees(&work),
+            move |_| lock_queue(&failed).stop(),
+        ) {
+            Ok(t) => self.thread = Some(t),
+            Err(_) => lock_queue(&self.queue).stop(),
+        }
+    }
+}
+
+impl Drop for TreeJobs {
+    fn drop(&mut self) {
+        lock_queue(&self.queue).closed = true;
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+#[derive(Default)]
 pub struct IndexJob {
+    trees: TreeJobs,
     worker: Option<Worker>,
     /// Id of the latest request; a cancelled or superseded thread sees its id is stale.
     latest: Arc<AtomicU64>,
@@ -186,6 +271,7 @@ pub fn refresh(app: &mut EditorApp) {
         app.view.nav.perf.index.cancel();
         return;
     }
+    app.view.nav.perf.index.trees.start(&app.scene);
     if crate::spatial::is_big(&app.scene) && app.view.nav.perf.index.start(prev.clone(), &app.scene)
     {
         return;
@@ -193,6 +279,9 @@ pub fn refresh(app: &mut EditorApp) {
     app.view.nav.perf.index.cancel();
     let ix = Index::update(prev.as_deref(), &app.scene);
     app.view.index = Some(Arc::new(ix));
+    // the old index held the replaced meshes: with it gone their trees go too
+    drop(prev);
+    drop_dead_trees();
 }
 
 /// Take the finished index if the scene has not changed since.
@@ -200,6 +289,7 @@ pub fn poll(app: &mut EditorApp) {
     if let Some(ix) = app.view.nav.perf.index.take() {
         if ix.matches(&app.scene) {
             app.view.index = Some(Arc::new(ix));
+            drop_dead_trees();
         }
     }
 }
@@ -240,6 +330,33 @@ mod tests {
         assert!(ix.matches(&s));
         assert!(!j.running());
         assert!(!ix.matches(&scene()), "another scene has other meshes");
+    }
+
+    #[test]
+    fn the_tree_of_a_big_mesh_is_built_on_the_worker() {
+        let n = ddc_render::pick::BACKGROUND_TRIS as u32;
+        let s = Scene::new(vec![SceneMesh {
+            element: 1,
+            tag: 0,
+            positions: (0..n + 2).map(|i| [(i / 2) as f32, (i % 2) as f32, 0.0]).collect(),
+            triangles: (0..n).map(|i| [i, i + 1, i + 2]).collect(),
+        }]);
+        let r = ddc_render::Ray {
+            origin: ddc_render::glam::Vec3::new(100.25, 0.25, 5.0),
+            dir: ddc_render::glam::Vec3::NEG_Z,
+        };
+        let want = s.pick_linear(&r);
+        assert!(want.is_some());
+        let mut j = TreeJobs::default();
+        j.start(&s);
+        assert_eq!(s.pick(&r), want, "while it is being built");
+        let t = Instant::now();
+        while lock_queue(&j.queue).running {
+            assert!(t.elapsed() < Duration::from_secs(30));
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(claim_big_trees(&s).is_empty(), "built, not released");
+        assert_eq!(s.pick(&r), want);
     }
 
     #[test]

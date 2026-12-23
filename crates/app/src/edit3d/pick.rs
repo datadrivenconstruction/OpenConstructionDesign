@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use ddc_render::chunks::{Inst, Instanced};
 use ddc_render::glam::Vec3;
-use ddc_render::pick::{ray_aabb, ray_triangle};
+use ddc_render::pick::ray_aabb;
 use ddc_render::{Aabb, Ray, Scene, SceneMesh};
 use egui::{Pos2, Rect};
 
@@ -541,13 +541,9 @@ impl Bodies {
             if b.target.is_some_and(is_grid) || ray_aabb(r, &b.aabb).is_none_or(|t| t > best) {
                 continue;
             }
-            b.for_tris(scene, |[a, bb, c]| {
-                if let Some(t) = ray_triangle(r, a, bb, c) {
-                    if t < best && q.keeps(r.at(t)) {
-                        best = t;
-                    }
-                }
-            });
+            if let Some((t, _)) = b.nearest(scene, r, &|t| q.keeps(r.at(t))) {
+                best = best.min(t);
+            }
         }
         best
     }
@@ -862,16 +858,7 @@ impl Bodies {
             if tb > occ {
                 continue;
             }
-            let mut best: Option<(f32, Vec3)> = None;
-            b.for_tris(scene, |[a, bb, c]| {
-                if let Some(t) = ray_triangle(r, a, bb, c) {
-                    if best.is_none_or(|x| t < x.0) && q.keeps(r.at(t)) {
-                        let n = (bb - a).cross(c - a).normalize_or(Vec3::Z);
-                        best = Some((t, if n.dot(r.dir) > 0.0 { -n } else { n }));
-                    }
-                }
-            });
-            let Some((t, normal)) = best else {
+            let Some((t, normal)) = b.nearest(scene, r, &|t| q.keeps(r.at(t))) else {
                 continue;
             };
             match b.target {
@@ -906,13 +893,9 @@ impl Bodies {
             if b.target.is_some() || ray_aabb(r, &b.aabb).is_none() {
                 continue;
             }
-            b.for_tris(scene, |[a, bb, c]| {
-                if let Some(t) = ray_triangle(r, a, bb, c) {
-                    if t < best && q.keeps(r.at(t)) {
-                        best = t;
-                    }
-                }
-            });
+            if let Some((t, _)) = b.nearest(scene, r, &|t| q.keeps(r.at(t))) {
+                best = best.min(t);
+            }
         }
         (best < near).then(|| r.at(best))
     }
