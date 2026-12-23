@@ -1151,7 +1151,7 @@ mod tests {
         let family: i64 = m.sql().query_row("SELECT family FROM comp_type WHERE id=?1", [ty], |r| r.get(0)).unwrap();
         let small = m.comp_type_id(family, "DN100").unwrap().unwrap();
         let (top, pushes) = (ed.model.op_top().unwrap(), ed.pushes);
-        let step = ModelStep::Retype { table: "component", ids: vec![valve], ty: TypeRef::new(TypeKind::Comp, small) };
+        let step = ModelStep::Retype { table: "comp", ids: vec![valve], ty: TypeRef::new(TypeKind::Comp, small) };
         let p = plan(&ed, vec![step]);
         let e = format!("{:?}", apply(&mut ed, &p).unwrap_err());
         assert!(e.contains("\u{d8}200 \u{2192} \u{d8}100 mm"), "{e}");
