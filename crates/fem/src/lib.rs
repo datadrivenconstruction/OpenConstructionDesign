@@ -25,6 +25,8 @@ mod element;
 mod modal;
 /// Sparse symmetric solver (profile LDL^T, RCM order), shared with form finding in geometry.
 pub mod skyline;
+/// Experimental: stress and deflection of one solid part.
+pub mod solid;
 mod solve;
 #[cfg(test)]
 mod modal_tests;
