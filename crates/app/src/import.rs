@@ -30,6 +30,10 @@ pub struct Entry {
 pub struct Bridges {
     pub list: Vec<Bridge>,
     pub trust: TrustStore,
+    /// The folder was scanned (`load`); `pending` starts without it.
+    loaded: bool,
+    /// A frame has been drawn since `pending`.
+    seen: bool,
 }
 
 impl Bridges {
@@ -37,7 +41,27 @@ impl Bridges {
     /// settings folder, not the bridges folder; `DDC_BRIDGE_DIR` does not affect keys).
     pub fn load() -> Self {
         let (list, trust) = bridge::installed();
-        Self { list, trust }
+        Self { list, trust, loaded: true, seen: true }
+    }
+
+    /// No disk access (folder scan, signature checks): `tick` or `ensure_loaded` reads the folder
+    /// after the first editor frame, so the first picture does not wait for it.
+    pub fn pending() -> Self {
+        Self { list: Vec::new(), trust: TrustStore::official(), loaded: false, seen: false }
+    }
+
+    /// Scans the folder now unless it was scanned.
+    pub fn ensure_loaded(&mut self) {
+        if !self.loaded {
+            *self = Self::load();
+        }
+    }
+
+    /// Once per drawn frame: the first only counts, the second scans the folder.
+    pub fn tick(&mut self) {
+        if !self.loaded && std::mem::replace(&mut self.seen, true) {
+            self.ensure_loaded();
+        }
     }
 
     /// Developer mode: adds a key only after explicit user confirmation
@@ -413,5 +437,30 @@ mod tests {
             Some(Path::new("x"))
         );
         assert_eq!(entry_for(&e, Path::new("x.abc")).unwrap().label, ".abc");
+    }
+}
+
+#[cfg(test)]
+mod deferred_tests {
+    use super::Bridges;
+
+    #[test]
+    fn the_bridge_folder_is_scanned_on_the_second_frame_not_at_start() {
+        let mut b = Bridges::pending();
+        assert!(!b.loaded && b.list.is_empty());
+        b.tick();
+        assert!(!b.loaded, "the first frame reads nothing");
+        b.tick();
+        assert!(b.loaded, "the second frame scans the folder");
+        let n = b.list.len();
+        b.tick();
+        assert_eq!(b.list.len(), n, "scanned once");
+    }
+
+    #[test]
+    fn a_file_argument_scans_at_once() {
+        let mut b = Bridges::pending();
+        b.ensure_loaded();
+        assert!(b.loaded);
     }
 }
