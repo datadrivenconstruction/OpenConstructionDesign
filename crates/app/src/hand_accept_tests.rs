@@ -246,8 +246,9 @@ fn session(size: (f32, f32)) {
             h.fault(format!("{tag}: wall {} ends at {:?}, wall {} starts at {:?}: not joined", n.0, n.2, m.0, m.1));
         }
     }
-    if h.depth() < w.len() {
-        h.fault(format!("{tag}: {} walls but only {} undo steps", w.len(), h.depth()));
+    // one drawn chain is one gesture, so one undo step
+    if h.depth() != 1 {
+        h.fault(format!("{tag}: the chain of {} walls took {} undo steps", w.len(), h.depth()));
     }
     if w.len() != 4 {
         finish(h, &tag);
