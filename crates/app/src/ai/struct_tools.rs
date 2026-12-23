@@ -1819,4 +1819,14 @@ mod tests {
         assert!(depth > 1.8 && depth < 2.0, "{:?}", out.strips[0]);
     }
 
+
+    #[test]
+    fn columns_with_foundations_are_counted_and_refused_when_all_have() {
+        let col = MemberShape::Rect { b: 0.4, h: 0.4 };
+        let mut m = bay(8.0, 8.0, &col, None);
+        let run = |m: &Model| found(m, "pad", 300.0, 0.8, (0.4, 12.0), &Loads::default());
+        run(&m).unwrap().0.run(&mut m).unwrap();
+        let e = run(&m).unwrap_err();
+        assert!(e.contains("already have foundations: 4."), "{e}");
+    }
 }
