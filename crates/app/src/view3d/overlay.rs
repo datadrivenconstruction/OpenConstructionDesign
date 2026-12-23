@@ -5,6 +5,7 @@
 //! category visibility/transparency window, orbit pivot marker.
 
 use super::{Action, CatRule, TempCats, CATS};
+use crate::scene_origin::SceneOrigin;
 use crate::ui_kit as kit;
 use crate::ui_kit::length_drag;
 use crate::viewport::Viewport;
@@ -91,7 +92,7 @@ pub fn show(
     rect: egui::Rect,
     scene: &Scene,
     aspect: f32,
-    elevation: f64,
+    origin: SceneOrigin,
 ) -> bool {
     let ctx = ui.ctx().clone();
     let mut rects: Vec<egui::Rect> = vec![];
@@ -189,7 +190,7 @@ pub fn show(
             .fixed_pos(rect.left_bottom() + egui::vec2(8.0, -8.0))
             .show(&ctx, |ui| {
                 frame(v.dark).show(ui, |ui| {
-                    box_panel(v, ui, scene, elevation);
+                    box_panel(v, ui, scene, origin);
                     free_panel(v, ui);
                 })
             });
@@ -509,8 +510,8 @@ fn view_row(
     }
 }
 
-/// Section-box bounds as numbers (z are absolute elevations), fill, fit to selection, turn off.
-fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64) {
+/// Section-box bounds as numbers (shown in world coordinates), fill, fit to selection, turn off.
+fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, origin: SceneOrigin) {
     let Some(mut b) = v.section_box else {
         return;
     };
@@ -528,12 +529,12 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
     ddc_ui::widgets::shell_kit::section_title(ui, &th, &v.nav.t(title).to_owned());
     if let Some(face) = plane {
         // a plane has one number: where it stands on its axis
-        let off = if face.axis == 2 { elevation } else { 0.0 };
+        let off = [origin.x, origin.y, origin.z][face.axis];
         let mut x = face.value(&b) as f64 + off;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = space::SM;
             ui.label(v.nav.t("v3d.cut.offset").to_owned());
-            let drag = length_drag(&mut x, u, lim).range(-lim..=lim);
+            let drag = length_drag(&mut x, u, lim).range(off - lim..=off + lim);
             let r = ui.add_sized([ctl * 3.0, ctl], drag);
             typing |= r.has_focus() || r.dragged();
             if r.changed() {
@@ -560,9 +561,9 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
                 ui.label(v.nav.t(key).to_owned());
                 for k in 0..3 {
                     let p = if hi { &mut b.max } else { &mut b.min };
-                    let off = if k == 2 { elevation } else { 0.0 };
+                    let off = [origin.x, origin.y, origin.z][k];
                     let mut x = p[k] as f64 + off;
-                    let drag = length_drag(&mut x, u, lim).range(-lim..=lim);
+                    let drag = length_drag(&mut x, u, lim).range(off - lim..=off + lim);
                     let r = ui.add_sized([ctl * 3.0, ctl], drag);
                     typing |= r.has_focus() || r.dragged();
                     if r.changed() {

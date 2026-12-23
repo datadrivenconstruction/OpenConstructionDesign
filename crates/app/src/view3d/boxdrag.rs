@@ -5,9 +5,10 @@
 //! Esc restores the box, a face never crosses the opposite one. Pure functions are separated from
 //! egui so they can be tested without a window.
 
+use crate::scene_origin::SceneOrigin;
 use crate::viewport::Viewport;
 pub use ddc_view::section::{
-    about_z, lower, moved, ray_axis_param, ray_line_param, snap_value, turned_point, Face, FACES,
+    about_z, moved, rebase, ray_axis_param, ray_line_param, snap_value, turned_point, Face, FACES,
     MIN_SIZE,
 };
 use ddc_view::section::keep_in_place;
@@ -105,7 +106,7 @@ struct Drag {
     t0: f32,
 }
 
-/// Everything that cuts the 3D view, as one undo step stores it (scene z at `z0`).
+/// Everything that cuts the 3D view, as one undo step stores it (scene positions at `origin`).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct CutState {
     pub section_box: Option<Aabb>,
@@ -113,7 +114,7 @@ pub struct CutState {
     pub level_view: Option<(i64, f64)>,
     pub free: Option<super::free_plane::FreePlane>,
     pub turn: f32,
-    z0: f64,
+    origin: SceneOrigin,
 }
 
 impl PartialEq for CutState {
@@ -131,7 +132,7 @@ impl CutState {
             level_view: v.nav.level_view,
             free: v.free,
             turn: v.turn,
-            z0: v.nav.elevation.unwrap_or(0.0),
+            origin: v.nav.origin.unwrap_or_default(),
         }
     }
 
@@ -142,15 +143,15 @@ impl CutState {
 
     /// Puts the state back on the view, in the scene of the level shown now.
     pub fn put(mut self, v: &mut Viewport) {
-        let dz = (v.nav.elevation.unwrap_or(0.0) - self.z0) as f32;
+        let by = self.origin.moved(v.nav.origin.unwrap_or_default());
         if let Some(b) = &mut self.section_box {
-            lower(b, dz);
+            rebase(b, by);
         }
         if let Some(c) = &mut self.plane {
-            c.lower(dz);
+            c.rebase(by);
         }
         if let Some(p) = &mut self.free {
-            p.lower(dz);
+            p.rebase(by);
         }
         v.free = self.free;
         v.turn = self.turn;

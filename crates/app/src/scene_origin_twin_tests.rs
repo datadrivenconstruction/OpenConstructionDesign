@@ -320,3 +320,35 @@ fn a_move_and_a_mirror_in_a_far_scene_write_true_model_coordinates() {
     let (lo, hi) = (w.0.min(w.2), w.0.max(w.2));
     assert!((lo - AT.0 - 12.0).abs() < 1e-4 && (hi - AT.0 - 20.0).abs() < 1e-4, "{w:?}");
 }
+
+#[test]
+fn camera_cuts_and_saved_views_stay_in_the_model_when_the_origin_moves() {
+    use crate::view3d::saved::{apply_spec, spec_of};
+    let far = SceneOrigin::default().follow([500_000.0, 5_800_000.0]);
+    let near = SceneOrigin::default();
+    let at = Vec3::new(12.5, -3.0, 1.25);
+    let bx = ddc_render::Aabb { min: at - Vec3::ONE, max: at + Vec3::ONE };
+
+    let mut view = crate::viewport::Viewport::default();
+    view.nav.origin = Some(far);
+    view.camera.target = at;
+    view.section_box = Some(bx);
+    let world = far.to_world(at);
+    let other = SceneOrigin { x: far.x - 1000.0, y: far.y + 2000.0, z: 3.0 };
+    crate::view3d::rebase(&mut view, other);
+    let shows = other.to_world(view.camera.target);
+    assert!((0..3).all(|k| (shows[k] - world[k]).abs() < 1e-4), "{shows:?} {world:?}");
+    assert_eq!(view.section_box.unwrap().min, view.camera.target - Vec3::ONE);
+
+    // the same view saved far out and near the zero differs by the distance, to 0.1 mm
+    let save = |o| spec_of("v", &view.camera, Some(bx), &view.nav, [], o);
+    let (a, b) = (save(near), save(far));
+    for (k, d) in [far.x, far.y, far.z].into_iter().enumerate() {
+        assert!((b.camera.target[k] - a.camera.target[k] - d).abs() < 1e-4);
+        assert!((b.section_box.unwrap().0[k] - a.section_box.unwrap().0[k] - d).abs() < 1e-4);
+    }
+    let (mut cam, mut cut, mut nav) = (Default::default(), None, Default::default());
+    apply_spec(&b, &mut cam, &mut cut, &mut nav, far);
+    assert!((cam.target - view.camera.target).length() < 1e-4);
+    assert!((cut.unwrap().max - bx.max).length() < 1e-4);
+}

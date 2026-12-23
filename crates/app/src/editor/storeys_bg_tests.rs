@@ -174,7 +174,7 @@ fn a_change_of_level_keeps_the_picture_in_its_own_frame_until_the_new_one_is_the
     });
     frame(&mut p.bg);
     assert_ne!(p.bg.ed.elevation, z);
-    assert_eq!((p.bg.ed.scene_elevation(), p.bg.view.nav.elevation), (z, Some(z)));
+    assert_eq!((p.bg.ed.scene_elevation(), p.bg.view.nav.origin.map(|o| o.z)), (z, Some(z)));
     assert_eq!(p.bg.ed.scene_old(), Some(&Old::All), "nothing is picked in the frame left");
     p.same("another level");
     assert_eq!(p.bg.ed.scene_elevation(), p.bg.ed.elevation);

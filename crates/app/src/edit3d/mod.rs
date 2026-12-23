@@ -593,9 +593,6 @@ pub fn show(ui: &mut egui::Ui, view: &mut Viewport, scene: &Scene, ed: &mut Edit
     crate::site_ctx::paint_attribution(&ui.painter_at(rect), rect, ed, ink, Some(back));
 }
 
-/// The origin of the picture on screen (an older level height while a new scene is being built).
-fn shown(ed: &Editor) -> SceneOrigin {
-    SceneOrigin { z: ed.scene_elevation(), ..ed.plan_origin }
 }
 
 /// The 3D view as a view adapter: camera and rectangle of the frame, scene measured from `o`, work plane `plane` of the scene.
@@ -737,11 +734,11 @@ impl Edit3d {
         self.finish_reclick(ed, scene);
         if !self.plane_user {
             self.plane = WorkPlane::level(ed.level, 0.0);
-        } else if self.plane_at != shown(ed) {
+        } else if self.plane_at != ed.shown_origin() {
             // the plane is in the scene frame: a level change or a moved origin does not move it in the world
-            self.plane.origin = shown(ed).to_scene(self.plane_at.to_world(self.plane.origin));
+            self.plane.origin = ed.shown_origin().to_scene(self.plane_at.to_world(self.plane.origin));
         }
-        self.plane_at = shown(ed);
+        self.plane_at = ed.shown_origin();
         self.rect = Some(rect);
         view.capture =
             self.tool == Tool::Box || self.drag.is_some() || crate::mass_tools::capturing(ed);

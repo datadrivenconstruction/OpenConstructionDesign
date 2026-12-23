@@ -26,6 +26,7 @@ pub mod settle;
 #[cfg(test)]
 mod tests;
 
+use crate::scene_origin::SceneOrigin;
 use crate::editor::Sel;
 use crate::shell::EditorApp;
 use ddc_render::glam::Vec3;
@@ -94,6 +95,34 @@ pub enum TempCats {
 pub struct Walk {
     pub fly: bool,
     pub mult: f32,
+}
+
+/// Camera, cuts and kept views are scene positions: on a level change or a move of the origin
+/// they stay where they are in the model.
+pub(crate) fn rebase(view: &mut Viewport, origin: SceneOrigin) {
+    if let Some(old) = view.nav.origin {
+        let by = old.moved(origin);
+        if by != Vec3::ZERO {
+            view.camera.target -= by;
+            if let Some(b) = &mut view.section_box {
+                boxdrag::rebase(b, by);
+            }
+            if let Some(c) = &mut view.section_plane {
+                c.rebase(by);
+            }
+            if let Some(p) = &mut view.free {
+                p.rebase(by);
+            }
+            if let Some((p, _)) = &mut view.nav.home {
+                p.target -= by;
+            }
+            if let Some(f) = &mut view.nav.focus {
+                f.rebase(by);
+            }
+            view.nav.anim = None;
+        }
+    }
+    view.nav.origin = Some(origin);
 }
 
 /// Saved-view actions from the overlay (executed in `sync`, where the model is available).
@@ -324,8 +353,8 @@ pub struct Nav {
     pub pointer_down: bool,
     /// Aspect ratio of the last frame — for "show" commands issued outside a frame.
     pub aspect: f32,
-    /// Elevation of the current level the scene was built at (scene z is measured from it).
-    pub elevation: Option<f64>,
+    /// Origin the scene was built at (in height, the level): scene positions are relative to it.
+    pub origin: Option<SceneOrigin>,
     /// Elements hidden by the open saved view (3D only; the plan is untouched).
     pub view_hidden: HashSet<Sel>,
     /// Change counter of `view_hidden` (the view scene is rebuilt when it changes).
@@ -387,7 +416,7 @@ impl Default for Nav {
             pending: vec![],
             pointer_down: false,
             aspect: 1.5,
-            elevation: None,
+            origin: None,
             view_hidden: HashSet::new(),
             hidden_rev: 0,
             hover_hit: None,
@@ -833,36 +862,11 @@ pub fn sync(app: &mut EditorApp, rs: Option<&RenderState>, t: &crate::ui_kit::To
         app.view.nav.north_deg = app.ed.model.site().map_or(0.0, |s| s.north_deg);
         app.view.nav.north_rev = app.ed.revision;
     }
-    // scene z is measured from the current level: on a level change the camera and box stay
-    // in place in model coordinates
-    let e = app.ed.scene_elevation();
-    if let Some(old) = app.view.nav.elevation {
-        let dz = (e - old) as f32;
-        if dz != 0.0 {
-            app.view.camera.target.z -= dz;
-            if let Some(b) = &mut app.view.section_box {
-                boxdrag::lower(b, dz);
-            }
-            if let Some(c) = &mut app.view.section_plane {
-                c.lower(dz);
-            }
-            if let Some(p) = &mut app.view.free {
-                p.lower(dz);
-            }
-            // the home view is also in model coordinates
-            if let Some((p, _)) = &mut app.view.nav.home {
-                p.target.z -= dz;
-            }
-            if let Some(f) = &mut app.view.nav.focus {
-                f.shift(dz);
-            }
-            app.view.nav.anim = None;
-        }
-    }
-    app.view.nav.elevation = Some(e);
+    let origin = app.ed.shown_origin();
+    rebase(&mut app.view, origin);
     focus::refresh(app);
     game_cut(app);
-    crate::pointcloud::set_scene_z0(e);
+    crate::pointcloud::set_scene_z0(origin.z);
     for a in std::mem::take(&mut app.view.nav.pending) {
         saved::apply(app, a);
     }

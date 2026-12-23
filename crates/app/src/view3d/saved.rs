@@ -5,6 +5,7 @@
 //! model coordinates (z from the project zero); in the scene z is measured from the current level elevation.
 
 use super::{Action, CatRule, Nav};
+use crate::scene_origin::SceneOrigin;
 use crate::editor::{OpFn, Sel};
 use crate::shell::EditorApp;
 use ddc_model::{CategoryRule, View3dCamera, View3dSpec};
@@ -42,16 +43,16 @@ pub fn sel_from_key(kind: &str, id: i64) -> Option<Sel> {
     })
 }
 
-/// View spec from camera and navigation state; `elevation` is the scene's level elevation.
+/// View spec from camera and navigation state; `origin` is the scene's.
 pub fn spec_of(
     name: &str,
     cam: &OrbitCamera,
     section: Option<Aabb>,
     nav: &Nav,
     hidden: impl IntoIterator<Item = Sel>,
-    elevation: f64,
+    origin: SceneOrigin,
 ) -> View3dSpec {
-    let lift = |v: Vec3| [v.x as f64, v.y as f64, v.z as f64 + elevation];
+    let lift = |v: Vec3| origin.to_world(v);
     let mut hidden: Vec<(String, i64)> = hidden.into_iter().filter_map(sel_key).collect();
     hidden.sort();
     hidden.dedup();
@@ -86,16 +87,16 @@ pub fn spec_of(
     }
 }
 
-/// Apply a spec to the camera and navigation (z relative to `elevation`); returns the view's hidden
+/// Apply a spec to the camera and navigation (scene positions relative to `origin`); returns the view's hidden
 /// elements (held by `Nav::view_hidden`; the plan's set is not changed).
 pub fn apply_spec(
     s: &View3dSpec,
     cam: &mut OrbitCamera,
     section: &mut Option<Aabb>,
     nav: &mut Nav,
-    elevation: f64,
+    origin: SceneOrigin,
 ) -> Vec<Sel> {
-    let drop = |v: [f64; 3]| Vec3::new(v[0] as f32, v[1] as f32, (v[2] - elevation) as f32);
+    let drop = |v: [f64; 3]| origin.to_scene(v);
     let c = &s.camera;
     nav.anim = None;
     nav.walk = None;
@@ -144,14 +145,13 @@ fn current_spec(a: &EditorApp, name: &str) -> View3dSpec {
         a.view.section_box,
         &a.view.nav,
         shown_hidden(a),
-        a.ed.elevation,
+        a.ed.scene_origin(),
     );
     s.plane = super::section_plane::active(&a.view).map(|f| (f.axis, f.hi));
     s.turn = f64::from(a.view.turn);
     s.cut = a.view.free.map(|p| {
         let v = |v: Vec3| [f64::from(v.x), f64::from(v.y), f64::from(v.z)];
-        let mut at = v(p.at);
-        at[2] += a.ed.elevation;
+        let at = a.ed.scene_origin().to_world(p.at);
         ddc_model::View3dCut {
             normal: v(p.n),
             at,
@@ -252,14 +252,14 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 a.ed.set_level(l);
             }
             // the level change is already accounted for: the scene shift in `sync` is not repeated
-            let e = a.ed.elevation;
-            a.view.nav.elevation = Some(e);
+            let origin = a.ed.scene_origin();
+            a.view.nav.origin = Some(origin);
             let hidden = apply_spec(
                 &s,
                 &mut a.view.camera,
                 &mut a.view.section_box,
                 &mut a.view.nav,
-                e,
+                origin,
             );
             a.view.section_plane =
                 s.plane
@@ -272,14 +272,12 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                     });
             a.view.turn = s.turn as f32;
             a.view.free = s.cut.map(|c| {
-                let v = |v: [f64; 3]| Vec3::new(v[0] as f32, v[1] as f32, v[2] as f32);
-                let mut p = super::free_plane::FreePlane {
-                    n: v(c.normal).normalize_or(Vec3::Z),
-                    at: v(c.at),
+                let n = Vec3::new(c.normal[0] as f32, c.normal[1] as f32, c.normal[2] as f32);
+                super::free_plane::FreePlane {
+                    n: n.normalize_or(Vec3::Z),
+                    at: origin.to_scene(c.at),
                     offset: c.offset as f32,
-                };
-                p.lower(e as f32);
-                p
+                }
             });
             a.view.boxed.clear();
             // the view's own set: what is hidden on the plan is neither lost nor replaced

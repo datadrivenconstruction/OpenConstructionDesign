@@ -21,7 +21,7 @@ fn app() -> EditorApp {
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
     a.scene.bounds = Some(model());
     a.view.nav.deco.base_bounds = Some(model());
-    a.view.nav.elevation = Some(a.ed.elevation);
+    a.view.nav.origin = Some(a.ed.scene_origin());
     a.view.keep_camera();
     a
 }

@@ -53,12 +53,11 @@ pub struct Before {
 }
 
 impl Before {
-    /// Scene z is measured from the current level: the kept box moves with it.
-    pub(super) fn shift(&mut self, dz: f32) {
+    /// The scene's origin moved by `by`: the kept boxes stay in the model.
+    pub(super) fn rebase(&mut self, by: Vec3) {
         let before = self.cut.as_mut().and_then(|c| c.0.as_mut());
         for b in before.into_iter().chain(self.own.as_mut()) {
-            b.min.z -= dz;
-            b.max.z -= dz;
+            super::boxdrag::rebase(b, by);
         }
     }
 }
@@ -155,7 +154,7 @@ pub fn storeys(mut levels: Vec<(i64, String, f64)>) -> Vec<Storey> {
 /// Shows one storey of the model in the focus, or all of it again.
 pub fn set_storey(v: &mut Viewport, id: Option<i64>, model: Option<Aabb>) {
     let storey = id.and_then(|id| v.nav.focus_info.storeys.iter().find(|s| s.id == id).cloned());
-    let z0 = v.nav.elevation.unwrap_or(0.0);
+    let z0 = v.nav.origin.unwrap_or_default().z;
     let Some(b) = &mut v.nav.focus else { return };
     let Some((s, m)) = storey.zip(model) else {
         b.storey = None;
@@ -336,7 +335,7 @@ mod tests {
         v.nav.style = ddc_render::VisualStyle::Realistic;
         v.nav.rules.insert("floor".into(), CatRule { visible: false, transparency: 0 });
         v.nav.temp = Some(TempCats::Hide(["door".to_string()].into()));
-        v.nav.elevation = Some(3.0);
+        v.nav.origin = Some(crate::scene_origin::SceneOrigin::level(3.0));
         v.nav.focus_info.storeys = storeys(levels());
         let own = Some(bb(0.0, 1.0));
         v.section_box = own;

@@ -114,10 +114,10 @@ pub fn moved(start: &Aabb, face: Face, delta: f32, both: bool, targets: &[f32], 
     b
 }
 
-/// Moves a scene box down by `dz` (the scene's level elevation went up by it).
-pub fn lower(b: &mut Aabb, dz: f32) {
-    b.min.z -= dz;
-    b.max.z -= dz;
+/// Keeps a scene box in place in the world after the scene's origin moved by `by`.
+pub fn rebase(b: &mut Aabb, by: Vec3) {
+    b.min -= by;
+    b.max -= by;
 }
 
 /// Margin of the five outer faces around the model, m.
@@ -223,8 +223,9 @@ impl FreePlane {
     }
 
     /// The scene's level elevation went up by `dz`: the plane stays in the model.
-    pub fn lower(&mut self, dz: f32) {
-        self.at.z -= dz;
+    /// Keeps the plane in place in the world after the scene's origin moved by `by`.
+    pub fn rebase(&mut self, by: Vec3) {
+        self.at -= by;
     }
 }
 

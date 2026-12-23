@@ -568,8 +568,8 @@ impl Viewport {
         if cube {
             clicked = None;
         }
-        let elevation = self.nav.elevation.unwrap_or(0.0);
-        let over = !bare && crate::view3d::overlay::show(self, ui, rect, scene, aspect, elevation);
+        let origin = self.nav.origin.unwrap_or_default();
+        let over = !bare && crate::view3d::overlay::show(self, ui, rect, scene, aspect, origin);
         if over {
             clicked = None;
         }

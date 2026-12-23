@@ -3,6 +3,7 @@
 use super::saved::{apply_spec, sel_from_key, sel_key, spec_of};
 use super::scene::{build, cat_index, fp, on_screen, tag_category, Deco};
 use super::*;
+use crate::scene_origin::SceneOrigin;
 use crate::editor::Editor;
 use ddc_render::glam::{Mat4, Vec3};
 use ddc_render::style::is_cap;
@@ -196,7 +197,7 @@ fn saved_view_state_roundtrip_across_levels() {
         Some(bx),
         &n,
         [Sel::Wall(9), Sel::Panel(2, 1)],
-        elev,
+        SceneOrigin::level(elev),
     );
     assert_eq!(s.categories.len(), 1);
     assert!((s.camera.target[2] - 4.5).abs() < 1e-6);
@@ -206,7 +207,7 @@ fn saved_view_state_roundtrip_across_levels() {
 
     // open at a level with elevation 0: scene z = model elevation
     let (mut c2, mut b2, mut n2) = (OrbitCamera::default(), None, Nav::default());
-    let hidden = apply_spec(&s, &mut c2, &mut b2, &mut n2, 0.0);
+    let hidden = apply_spec(&s, &mut c2, &mut b2, &mut n2, SceneOrigin::default());
     assert!((c2.target - Vec3::new(3.0, -2.0, 4.5)).length() < 1e-5);
     assert!((c2.yaw - 0.7).abs() < 1e-6 && (c2.pitch + 0.2).abs() < 1e-6);
     assert!(c2.ortho && (c2.distance - 25.0).abs() < 1e-4 && (c2.fov_y - 0.9).abs() < 1e-6);
@@ -221,7 +222,7 @@ fn saved_view_state_roundtrip_across_levels() {
 
     // at the original level — the original scene coordinates
     let (mut c3, mut b3, mut n3) = (OrbitCamera::default(), None, Nav::default());
-    apply_spec(&s, &mut c3, &mut b3, &mut n3, elev);
+    apply_spec(&s, &mut c3, &mut b3, &mut n3, SceneOrigin::level(elev));
     assert!((c3.target - cam.target).length() < 1e-5);
     let b3 = b3.unwrap();
     assert!((b3.min - bx.min).length() < 1e-5 && (b3.max - bx.max).length() < 1e-5);

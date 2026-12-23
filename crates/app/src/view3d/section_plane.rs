@@ -23,11 +23,11 @@ pub struct Cut {
 }
 
 impl Cut {
-    /// The scene's level elevation went up by `dz`: the plane stays in the model.
-    pub fn lower(&mut self, dz: f32) {
-        super::boxdrag::lower(&mut self.frame, dz);
+    /// The scene's origin moved by `by`: the plane stays in the model.
+    pub fn rebase(&mut self, by: Vec3) {
+        super::boxdrag::rebase(&mut self.frame, by);
         if let Some(b) = &mut self.saved {
-            super::boxdrag::lower(b, dz);
+            super::boxdrag::rebase(b, by);
         }
     }
 }

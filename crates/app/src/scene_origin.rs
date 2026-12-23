@@ -61,6 +61,11 @@ impl SceneOrigin {
         SceneOrigin { x: snap(cx), y: snap(cy), z: self.z }
     }
 
+    /// Where `new` lies from `self`, in the scene: what scene positions kept across the change lose.
+    pub fn moved(self, new: SceneOrigin) -> Vec3 {
+        Vec3::new((new.x - self.x) as f32, (new.y - self.y) as f32, (new.z - self.z) as f32)
+    }
+
     /// The part of a cache key: scene data built for another origin must not be reused.
     pub fn key(self) -> [u64; 3] {
         [self.x.to_bits(), self.y.to_bits(), self.z.to_bits()]
@@ -71,6 +76,11 @@ impl Editor {
     /// Origin of this model's 3D scene: in height, the current level.
     pub fn scene_origin(&self) -> SceneOrigin {
         SceneOrigin { z: self.elevation, ..self.plan_origin }
+    }
+
+    /// Origin the 3D scene on screen was built at (its level may still be on the way).
+    pub fn shown_origin(&self) -> SceneOrigin {
+        SceneOrigin { z: self.scene_elevation(), ..self.plan_origin }
     }
 }
 
