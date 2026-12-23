@@ -295,10 +295,11 @@ pub enum FromWorker {
         reply: mpsc::Sender<Result<ImageData, String>>,
     },
     /// Every external agent's draft with something in it; `ack` counts the person's draft
-    /// messages the worker has handled.
+    /// messages the worker has handled. `late`: some card does not show its last write yet.
     AgentDrafts {
         list: Vec<Arc<AgentDraftView>>,
         ack: u64,
+        late: bool,
     },
     McpDone,
     /// An agent's `request_apply`: the card is put before the person; only they apply.
@@ -1479,7 +1480,10 @@ impl Core {
                 .collect(),
             expires_in: self.confirm_time_left(),
             // dropping every item drops the files with them
-            deliver: self.plan.deliver.filter(|_| !self.plan.items.is_empty()),
+            deliver: self.plan.deliver.filter(|_| !self.plan.items.is_empty()).map(|o| {
+                let gone = self.plan.deliver_item.is_some_and(|id| !self.plan.items.iter().any(|i| i.id == id && i.checked));
+                if gone { crate::deliver::Outputs { pdf: false, ifc: false, ..o } } else { o }
+            }),
             self_check: critic_hook::self_check(self),
             origin: self.plan.origin_of_items(),
         })
@@ -1700,10 +1704,15 @@ impl Core {
 
     fn next_msg(&mut self) -> Option<ToWorker> {
         loop {
+            self.draw_due_views();
             if let Some(m) = self.deferred.pop_front() {
                 return Some(m);
             }
-            let Some(left) = self.confirm_time_left() else {
+            let wake = match (self.confirm_time_left(), self.views_due()) {
+                (Some(a), Some(b)) => Some(a.min(b)),
+                (a, b) => a.or(b),
+            };
+            let Some(left) = wake else {
                 return self.rx.recv().ok();
             };
             match self.rx.recv_timeout(left) {
@@ -2056,6 +2065,7 @@ impl Core {
                     return true;
                 }
             }
+            self.draw_due_views();
             let m = match self.deferred.pop_front() {
                 Some(m) => m,
                 None => match self.rx.try_recv() {
@@ -2249,6 +2259,10 @@ impl Core {
     }
 
     fn handle(&mut self, m: ToWorker, conv: &mut Conversation) -> bool {
+        // everything but an agent's call finds the copy on the chat's plan, as it always did
+        if !matches!(&m, ToWorker::Mcp { .. } | ToWorker::View(_)) {
+            self.finish_burst();
+        }
         match m {
             ToWorker::Turn { text, view, mode } => {
                 self.script_parts.clear();
@@ -2751,6 +2765,8 @@ pub struct UiSession {
     agent_out: usize,
     /// The external agents' drafts as the worker last drew them.
     agent_drafts: Vec<Arc<AgentDraftView>>,
+    /// A card does not show the last write of its draft yet: no Apply until it is drawn.
+    agent_late: bool,
     /// The editor's redo step the assistant's last undo left, with the step's title.
     ai_redo: Option<(u64, String)>,
     /// Draft messages sent to the worker and the count it has handled.
@@ -2919,6 +2935,7 @@ impl UiSession {
             gesture: false,
             agent_out: 0,
             agent_drafts: Vec::new(),
+            agent_late: false,
             ai_redo: None,
             agent_sent: 0,
             agent_acked: 0,
@@ -3472,6 +3489,11 @@ impl UiSession {
         self.agent_out == 0 && self.agent_acked == self.agent_sent
     }
 
+    /// Every card shows all writes answered with "queued" so far.
+    pub fn agent_cards_current(&self) -> bool {
+        !self.agent_late
+    }
+
     fn agent_send(&mut self, m: ToWorker) {
         self.agent_sent += 1;
         self.send(m);
@@ -3479,7 +3501,7 @@ impl UiSession {
 
     /// Nothing in flight that a draft's Apply would have to wait for; staleness is apart.
     pub fn agent_ready(&self) -> bool {
-        self.agent_free() && !self.busy && !self.sync_out && self.alive
+        self.agent_free() && !self.agent_late && !self.busy && !self.sync_out && self.alive
     }
 
     /// The person's Apply of the draft revision `rev` they saw: one undo step on the live model,
@@ -3499,7 +3521,8 @@ impl UiSession {
         if d.rev != rev {
             return Err(AiError::ReviewNeeded);
         }
-        if self.busy || self.sync_out || !self.agent_free() {
+        // an Apply ends the whole draft: a write the card does not show would be lost with it
+        if self.busy || self.sync_out || !self.agent_free() || self.agent_late {
             return Err(AiError::Busy);
         }
         let by = vec![d.name.clone()];
@@ -3986,6 +4009,7 @@ impl UiSession {
                         self.sync_out = false;
                         self.agent_out = 0;
                         self.agent_acked = self.agent_sent;
+                        self.agent_late = false;
                         self.events.push_back(UiEvent::Failed(AiError::Internal(
                             crate::jobs::internal_error(),
                         )));
@@ -3997,6 +4021,10 @@ impl UiSession {
         self.resync(ed);
         if !self.alive {
             return;
+        }
+        // a worker without a thread draws the late card only when a frame steps it
+        if let Some(c) = self.wake.get().filter(|_| self.agent_late) {
+            c.request_repaint_after(agent_draft::VIEW_GAP);
         }
         let moved = ed.model.plan_stale(self.head);
         self.stale = moved
@@ -4089,8 +4117,9 @@ impl UiSession {
                 self.force_sync = true;
             }
             FromWorker::Snapshot { max_px, reply } => self.snapshots.push_back((max_px, reply)),
-            FromWorker::AgentDrafts { list, ack } => {
+            FromWorker::AgentDrafts { list, ack, late } => {
                 self.agent_acked = ack;
+                self.agent_late = late;
                 // a picture older than the person's last Apply or Discard would bring it back
                 if ack == self.agent_sent {
                     self.agent_drafts = list;
@@ -4179,9 +4208,9 @@ impl UiSession {
     /// What a wait for idle is still waiting on, for a test that timed out.
     pub fn idle_report(&self) -> String {
         format!(
-            "busy={} sync_out={} acked={}/{} agent_active={} agent_acked={}/{} proposal_out={} plan={} stale={} alive={} running={:?}",
+            "busy={} sync_out={} acked={}/{} agent_active={} agent_acked={}/{} agent_late={} proposal_out={} plan={} stale={} alive={} running={:?}",
             self.busy, self.sync_out, self.acked, self.sent, self.agent_active(), self.agent_acked,
-            self.agent_sent, self.proposal_out.is_some(), self.plan.is_some(), self.stale, self.alive,
+            self.agent_sent, self.agent_late, self.proposal_out.is_some(), self.plan.is_some(), self.stale, self.alive,
             super::tool_progress::running(&self.tools_now)
         )
     }
@@ -4220,6 +4249,7 @@ impl UiSession {
                 && self.acked == self.sent
                 && !self.agent_active()
                 && self.agent_acked == self.agent_sent
+                && !self.agent_late
                 && self.proposal_out.is_none();
             if settled && !(self.plan.is_some() && self.stale) {
                 return true;

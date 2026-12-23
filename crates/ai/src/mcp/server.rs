@@ -5,19 +5,23 @@
 
 use super::auth::{self, bearer, host_allowed, origin_allowed, token_matches};
 use super::wire::{read_body, read_head, Head, ReadError, Resp};
-use super::{rpc, McpCall, McpConfig};
+use super::{rpc, CallStats, McpCall, McpConfig};
 use crate::secret::{Secret, SecretError};
 use serde_json::json;
 use std::collections::HashMap;
 use std::io::{self, ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc, Mutex, MutexGuard, PoisonError, RwLock};
 use std::thread::{self, JoinHandle};
 use web_time::{Duration, Instant};
 
 const ENDPOINT: &str = "/mcp";
 const ACCEPT_POLL: Duration = Duration::from_millis(15);
+/// After a connection the next one of an agent's call series comes within milliseconds: poll
+/// fast for a while, so a call does not wait out the idle sleep (15 ms, 7 ms on average).
+const ACCEPT_HOT_POLL: Duration = Duration::from_micros(500);
+const ACCEPT_HOT_WINDOW: Duration = Duration::from_millis(1500);
 const READ_SLICE: Duration = Duration::from_millis(250);
 const WRITE_TIMEOUT: Duration = crate::limits::MCP_WRITE_TIMEOUT.dur();
 const REFUSE_WRITE_TIMEOUT: Duration = crate::limits::MCP_REFUSE_TIMEOUT.dur();
@@ -31,6 +35,7 @@ const SESSION_ID_BYTES: usize = 16;
 /// Reads kept while the editor does not drain them; the oldest go first.
 const MAX_RESOURCE_READS: usize = crate::limits::MCP_RESOURCE_READS.us();
 const BIND_TRIES: usize = 8;
+const MAX_BATCH_REPLY: usize = crate::limits::MCP_BATCH_REPLY.us();
 
 #[derive(Clone, Debug)]
 pub struct McpLimits {
@@ -40,7 +45,9 @@ pub struct McpLimits {
     pub rate_per_s: f64,
     pub rate_burst: f64,
     pub read_timeout: Duration,
+    /// One deadline for a lone call and for a whole `use_tools` batch.
     pub call_wait: Duration,
+    pub max_batch_reply: usize,
 }
 
 impl Default for McpLimits {
@@ -53,6 +60,7 @@ impl Default for McpLimits {
             rate_burst: 80.0,
             read_timeout: Duration::from_secs(10),
             call_wait: Duration::from_secs(120),
+            max_batch_reply: MAX_BATCH_REPLY,
         }
     }
 }
@@ -72,6 +80,15 @@ struct Current {
 struct Bucket {
     tokens: f64,
     at: Instant,
+}
+
+impl Bucket {
+    fn refill(&mut self, limits: &McpLimits) {
+        let now = Instant::now();
+        let more = now.duration_since(self.at).as_secs_f64() * limits.rate_per_s;
+        self.tokens = (self.tokens + more).min(limits.rate_burst);
+        self.at = now;
+    }
 }
 
 struct Session {
@@ -96,6 +113,10 @@ pub(crate) struct Shared {
     /// `(client, uri)` of every guide read, oldest first, until the editor takes them for the audit.
     resource_reads: Mutex<Vec<(String, String)>>,
     waker: Mutex<Option<Waker>>,
+    calls: AtomicU64,
+    queued_us: AtomicU64,
+    work_us: AtomicU64,
+    total_us: AtomicU64,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -142,6 +163,16 @@ impl Shared {
         let sent = lock(&self.tx).send(call).map_err(|_| ());
         self.wake();
         sent
+    }
+
+    /// One finished call: its round trip and the two parts the worker measured.
+    pub(crate) fn note_call(&self, gate: &super::CallGate, total: Duration) {
+        let (queued, work) = gate.times_us();
+        self.calls.fetch_add(1, Ordering::Relaxed);
+        self.queued_us.fetch_add(queued, Ordering::Relaxed);
+        self.work_us.fetch_add(work, Ordering::Relaxed);
+        let total = u64::try_from(total.as_micros()).unwrap_or(u64::MAX);
+        self.total_us.fetch_add(total, Ordering::Relaxed);
     }
 
     pub(crate) fn call_started(&self) -> CallGuard<'_> {
@@ -232,16 +263,29 @@ impl Shared {
     }
 
     fn take_rate_token(&self) -> bool {
-        let now = Instant::now();
         let mut b = lock(&self.bucket);
-        let refill = now.duration_since(b.at).as_secs_f64() * self.limits.rate_per_s;
-        b.tokens = (b.tokens + refill).min(self.limits.rate_burst);
-        b.at = now;
+        b.refill(&self.limits);
         if b.tokens < 1.0 {
             return false;
         }
         b.tokens -= 1.0;
         true
+    }
+
+    /// The request paid for one call at the door; a batch pays for its other calls here, all or
+    /// none. `Err`: seconds until the same batch would pass. A batch above the burst runs from a
+    /// full bucket and leaves a debt.
+    pub(crate) fn charge_batch(&self, calls: usize) -> Result<(), u64> {
+        let extra = calls.saturating_sub(1) as f64;
+        let mut b = lock(&self.bucket);
+        b.refill(&self.limits);
+        let need = extra.min((self.limits.rate_burst - 1.0).max(0.0));
+        if b.tokens < need {
+            let wait = (need + 1.0 - b.tokens) / self.limits.rate_per_s;
+            return Err(wait.ceil().clamp(1.0, 3600.0) as u64);
+        }
+        b.tokens -= extra;
+        Ok(())
     }
 }
 
@@ -297,6 +341,17 @@ impl McpHandle {
     /// first guide an agent read is what the trigger evals measure.
     pub fn take_resource_reads(&self) -> Vec<(String, String)> {
         std::mem::take(&mut *lock(&self.shared.resource_reads))
+    }
+
+    /// Where the time of all calls so far went; take two readings and subtract for one stretch.
+    pub fn call_stats(&self) -> CallStats {
+        let s = &self.shared;
+        CallStats {
+            calls: s.calls.load(Ordering::Relaxed),
+            queued_us: s.queued_us.load(Ordering::Relaxed),
+            work_us: s.work_us.load(Ordering::Relaxed),
+            total_us: s.total_us.load(Ordering::Relaxed),
+        }
     }
 
     /// Calls waiting for the editor: the UI keeps drawing frames while there are any.
@@ -391,6 +446,10 @@ pub fn serve_with(
         connects: Mutex::new(Vec::new()),
         resource_reads: Mutex::new(Vec::new()),
         waker: Mutex::new(None),
+        calls: AtomicU64::new(0),
+        queued_us: AtomicU64::new(0),
+        work_us: AtomicU64::new(0),
+        total_us: AtomicU64::new(0),
     });
     let for_thread = shared.clone();
     let acceptor = thread::Builder::new()
@@ -403,12 +462,14 @@ pub fn serve_with(
 }
 
 fn accept_loop(listeners: &[TcpListener], shared: &Arc<Shared>) {
+    let mut last = None::<Instant>;
     while !shared.stop.load(Ordering::SeqCst) {
         let mut idle = true;
         for l in listeners {
             match l.accept() {
                 Ok((stream, peer)) => {
                     idle = false;
+                    last = Some(Instant::now());
                     admit(stream, peer.ip(), shared);
                 }
                 // nothing waiting, or a client that left between connect and accept
@@ -416,7 +477,8 @@ fn accept_loop(listeners: &[TcpListener], shared: &Arc<Shared>) {
             }
         }
         if idle {
-            thread::sleep(ACCEPT_POLL);
+            let hot = last.is_some_and(|t| t.elapsed() < ACCEPT_HOT_WINDOW);
+            thread::sleep(if hot { ACCEPT_HOT_POLL } else { ACCEPT_POLL });
         }
     }
 }

@@ -14,7 +14,7 @@ use ddc_ui::widgets::{self, Button, TextField};
 use ddc_ui::{Lang, Theme};
 use egui::{self, RichText};
 
-use super::{Kind, Outputs, Run, State as RowState, Target, SCHEMAS};
+use super::{Kind, Outputs, Replace, Run, State as RowState, Target, SCHEMAS};
 use crate::shell::EditorApp;
 use crate::sheet_view::DsetDialog;
 use crate::ui_kit as kit;
@@ -32,6 +32,8 @@ pub struct Review {
     pub err: String,
     /// The folder and files the person has seen named as replaced and agreed to.
     sure: Option<(Target, Outputs)>,
+    /// The files that were there when the person agreed.
+    named: Replace,
 }
 
 impl Review {
@@ -47,6 +49,7 @@ impl Review {
             target: Target::default_for(&app.ed),
             err: String::new(),
             sure: None,
+            named: Replace::default(),
         }
     }
 
@@ -66,6 +69,11 @@ impl Review {
             return false;
         }
         self.sure = Some((self.target.clone(), self.outputs));
+        let old = self.target.replaces(&self.outputs);
+        self.named = Replace {
+            pdf: old.contains(&self.target.file("pdf")),
+            ifc: old.contains(&self.target.file("ifc")),
+        };
         true
     }
 
@@ -103,7 +111,8 @@ pub fn start(app: &mut EditorApp, r: &Review, ru: bool) -> Result<Run, String> {
     } else {
         super::sheets_to_print(&app.ed)
     };
-    Ok(Run::start(r.outputs, r.target.clone(), sheets, ru))
+    let replace = if r.agreed() { r.named } else { Replace::default() };
+    Ok(Run::start(r.outputs, r.target.clone(), sheets, ru).replacing(replace))
 }
 
 #[derive(Default)]
@@ -139,10 +148,16 @@ fn open(app: &mut EditorApp) {
 }
 
 /// After the Apply of a delivery card: its files, from the model as it now is.
-pub fn after_apply(app: &mut EditorApp, o: Outputs) {
+pub fn after_apply(app: &mut EditorApp, o: Outputs, replace: Replace) {
     let ru = app.sh.cat.lang == Lang::Ru;
+    if running() {
+        // the run in progress keeps its window and its files
+        let text = crate::tr_lang(ru, "deliver.busy", &[]);
+        app.sh.toasts.push_cmd(Level::Warning, text, crate::tr_lang(ru, "deliver.toast.show", &[]), CMD);
+        return;
+    }
     let sheets = super::sheets_to_print(&app.ed);
-    let run = Run::start(o, Target::default_for(&app.ed), sheets, ru);
+    let run = Run::start(o, Target::default_for(&app.ed), sheets, ru).replacing(replace);
     with(|s| {
         s.review = None;
         s.run = Some(run);
@@ -457,6 +472,7 @@ fn run_body(ui: &mut egui::Ui, ru: bool, run: &Run) {
             "deliver.done.partial"
         }));
         muted(ui, &th, &dir);
+        muted(ui, &th, &t("deliver.done.undo_keeps"));
     } else {
         let head = crate::tr_lang(ru, "deliver.running", &[("dir", &dir)]);
         widgets::progress(ui, &th, Some(run.fraction()), &head);

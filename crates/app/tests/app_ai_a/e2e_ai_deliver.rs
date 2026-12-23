@@ -20,6 +20,101 @@ fn editor() -> Editor {
     ed
 }
 
+/// `calls` in a chat as people have it: the generator tools are off.
+fn run_off(ed: &mut Editor, calls: Vec<ddc_ai::fake::Script>) -> (ddc_app::ai::session::UiSession, std::sync::Arc<ddc_ai::fake::ScriptedProvider>) {
+    let _off = ddc_ai::toolset::generator_tools_scope(false);
+    let provider = ddc_ai::fake::ScriptedProvider::new(script(calls));
+    let view = view_of(ed);
+    let mut s = ddc_app::ai::session::UiSession::start(ed, cfg(provider.clone()), view).unwrap();
+    assert!(s.wait_idle(ed, WAIT), "the session did not open");
+    turn(&mut s, ed, "go", ddc_ai::Mode::Propose);
+    (s, provider)
+}
+
+fn scene() -> serde_json::Value {
+    let ring = json!([[0, 0], [8, 0], [8, 6], [0, 6]]);
+    json!({
+        "title": "Building",
+        "levels": [{"name": "L0", "elevation": 0.0, "height": 3.0}],
+        "rooms": [{"level": "L0", "name": "Room", "use": "living", "polygon": ring,
+                   "doors": [{"edge": 0}], "windows": [{"edge": 2}]}],
+        "slabs": [{"level": "L0", "polygon": ring}]
+    })
+}
+
+/// Steps `run` to its end; every file is written.
+fn write_all(run: &mut Run, ed: &Editor) {
+    let end = Instant::now() + Duration::from_secs(240);
+    while !run.step(ed) {
+        assert!(Instant::now() < end, "the run did not end: {:?}", run.rows());
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    for row in run.rows() {
+        assert!(matches!(row.state, State::Done { .. }), "{row:?}");
+    }
+}
+
+/// The files belong to the project, whatever built it: with the generator tools off a described
+/// building goes on with its drawing set, and that call names the files of the same card.
+#[test]
+fn a_described_building_is_delivered_as_files_without_the_generator() {
+    let mut ed = editor();
+    let set = json!({"title": "Drawings", "language": "en", "outputs": ["pdf", "ifc"], "ifc_schema": "IFC4"});
+    let (mut s, p) = run_off(&mut ed, vec![tool("author_scene", scene()), tool("create_drawing_set", set)]);
+    let results = tool_results(&p);
+    assert!(results.len() == 2 && results.iter().all(|r| !r.1), "{results:?}");
+    let reply = parsed(&results[1].0);
+    assert_eq!((&reply["outputs"], &reply["ifc_schema"]), (&json!(["pdf", "ifc"]), &json!("IFC4")), "{reply}");
+    let want = Outputs { pdf: true, ifc: true, schema: IfcSchema::Ifc4 };
+    assert_eq!(plan_of(&s).deliver, Some(want), "the card carries the files");
+    assert!(ed.model.sheets().unwrap().is_empty(), "nothing reaches the model before Apply");
+    apply_and_check(&mut s, &mut ed);
+
+    let dir = std::env::temp_dir().join(format!("ddc-e2e-outputs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let target = Target { dir: dir.clone(), stem: "Building".into() };
+    let mut run = Run::start(want, target, ddc_app::deliver::sheets_to_print(&ed), false);
+    write_all(&mut run, &ed);
+    assert!(std::fs::read(dir.join("Building.pdf")).unwrap().starts_with(b"%PDF"));
+    let ifc = std::fs::read_to_string(run.file_of(Kind::Ifc).unwrap()).unwrap();
+    assert!(ifc.contains("'IFC4'") && ifc.contains("IFCWALL"), "the walls in an IFC4 file");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A set drawn again without `outputs` keeps the files of the card, an empty list drops them, and
+/// a set that has nothing to apply says that no files follow.
+#[test]
+fn outputs_of_a_drawing_set_stay_until_said_otherwise() {
+    let set = |outputs: serde_json::Value| {
+        let mut a = json!({"title": "Drawings", "language": "en"});
+        if !outputs.is_null() {
+            a["outputs"] = outputs;
+        }
+        tool("create_drawing_set", a)
+    };
+    for (second, want) in [(json!(null), Some("pdf")), (json!([]), None)] {
+        let mut ed = editor();
+        let mut again = json!({"title": "Drawings", "language": "en", "elevations": false});
+        if !second.is_null() {
+            again["outputs"] = second.clone();
+        }
+        let calls = vec![tool("author_scene", scene()), set(json!(["pdf"])), tool("create_drawing_set", again)];
+        let (s, p) = run_off(&mut ed, calls);
+        let results = tool_results(&p);
+        assert!(results.iter().all(|r| !r.1), "{results:?}");
+        let names = plan_of(&s).deliver.map(|o| o.names().join(" "));
+        assert_eq!(names.as_deref(), want, "after outputs {second}");
+    }
+    let mut ed = editor();
+    let (mut s, _) = run_off(&mut ed, vec![tool("author_scene", scene()), set(json!(null))]);
+    apply_and_check(&mut s, &mut ed);
+    let (s, p) = run_off(&mut ed, vec![set(json!(["pdf"]))]);
+    let reply = parsed(&tool_results(&p)[0].0);
+    assert_eq!(reply["unchanged"], json!(true), "{reply}");
+    assert!(reply["outputs_skipped"].is_string() && reply["outputs"].is_null(), "{reply}");
+    assert!(s.plan().is_none_or(|p| p.deliver.is_none()), "no card, no files");
+}
+
 fn spec() -> serde_json::Value {
     json!({"typology": "office", "floors": 3, "lang": "en"})
 }

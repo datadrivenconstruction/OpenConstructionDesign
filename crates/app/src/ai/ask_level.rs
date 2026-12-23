@@ -117,9 +117,9 @@ pub fn plan_waits(s: &UiSession, ed: &Editor, level: AskLevel) -> Option<bool> {
 }
 
 /// The plan on the card may be applied now without the person's press: it is applicable as it
-/// stands and `level` does not make it wait.
+/// stands and `level` does not make it wait. Files are written only after the person's own Apply.
 pub fn auto_apply_ok(s: &UiSession, ed: &Editor, level: AskLevel) -> bool {
-    s.plan().is_some_and(|p| !p.stale) && s.can_apply() && plan_waits(s, ed, level) == Some(false)
+    s.plan().is_some_and(|p| !p.stale && p.deliver.is_none()) && s.can_apply() && plan_waits(s, ed, level) == Some(false)
 }
 
 #[cfg(test)]
