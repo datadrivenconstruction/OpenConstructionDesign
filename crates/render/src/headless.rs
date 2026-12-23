@@ -779,6 +779,11 @@ mod tests {
 
     /// A wall, and 1000 placed boxes behind it with their upper rows showing over its top.
     fn boxes_behind_a_wall() -> Scene {
+        boxes_behind(&[(-10., 10.)])
+    }
+
+    /// The boxes behind wall pieces standing at these spans of x.
+    fn boxes_behind(wall: &[(f32, f32)]) -> Scene {
         let block = |element, tag, a: [f32; 3], b: [f32; 3]| SceneMesh {
             element,
             tag,
@@ -799,7 +804,90 @@ mod tests {
             })
             .collect();
         let boxes = crate::chunks::Instanced::new(1, std::sync::Arc::new(block(0, 0, [0.; 3], [0.8, 0.8, 0.5])), inst);
-        Scene::new(vec![block(1, 0, [-10., 0., 0.], [10., 0.3, 5.5])]).with_instanced(vec![boxes])
+        let wall = wall.iter().map(|&(a, b)| block(1, 0, [a, 0., 0.], [b, 0.3, 5.5])).collect();
+        Scene::new(wall).with_instanced(vec![boxes])
+    }
+
+    /// An RGB picture as PNG with stored blocks, written for a person to look at: only when the
+    /// check run collects reference files (`DDC_GOLDEN_UPDATE`), and compared with nothing.
+    fn review_png(name: &str, (w, h): (u32, u32), rgba: &[u8]) {
+        if std::env::var_os("DDC_GOLDEN_UPDATE").is_none() {
+            return;
+        }
+        let mut raw = vec![];
+        for row in rgba.chunks(w as usize * 4) {
+            raw.push(0u8);
+            row.chunks(4).for_each(|p| raw.extend_from_slice(&p[..3]));
+        }
+        let mut z = vec![0x78, 0x01];
+        let blocks = raw.chunks(0xffff).count();
+        for (i, b) in raw.chunks(0xffff).enumerate() {
+            z.push(u8::from(i + 1 == blocks));
+            z.extend_from_slice(&(b.len() as u16).to_le_bytes());
+            z.extend_from_slice(&(!(b.len() as u16)).to_le_bytes());
+            z.extend_from_slice(b);
+        }
+        let (a, b) = raw.iter().fold((1u32, 0u32), |(a, b), &v| {
+            let a = (a + u32::from(v)) % 65521;
+            (a, (b + a) % 65521)
+        });
+        z.extend_from_slice(&(b << 16 | a).to_be_bytes());
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        let head = [&w.to_be_bytes()[..], &h.to_be_bytes(), &[8, 2, 0, 0, 0]].concat();
+        for (kind, data) in [(b"IHDR", head), (b"IDAT", z), (b"IEND", vec![])] {
+            png.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            let part = [&kind[..], &data].concat();
+            let crc = !part.iter().fold(!0u32, |c, &v| (0..8).fold(c ^ u32::from(v), |c, _| c >> 1 ^ 0xedb8_8320 & 0u32.wrapping_sub(c & 1)));
+            png.extend_from_slice(&part);
+            png.extend_from_slice(&crc.to_be_bytes());
+        }
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/review");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("{name}.png")), png).unwrap();
+    }
+
+    /// Many boxes seen through narrow gaps, 4x MSAA: culled and unculled agree at rest and in the
+    /// first frame after the camera jumps.
+    #[test]
+    fn placement_culling_keeps_what_shows_through_gaps() {
+        let spans: Vec<(f32, f32)> = (0..10).map(|k| (-10. + 2.0 * k as f32, -8.3 + 2.0 * k as f32)).collect();
+        let s = boxes_behind(&spans);
+        let cam = |yaw: f32| OrbitCamera {
+            target: Vec3::new(0., 4., 2.5),
+            yaw,
+            pitch: 0.1,
+            distance: 24.0,
+            scene_radius: 20.0,
+            ..Default::default()
+        };
+        let size = (200, 120);
+        let make = |culled: bool| {
+            let mut v = Views::new(&s, 1, size).ok()?;
+            (v.r.chunks.cfg.occlusion, v.r.chunks.cfg.occlusion_min_tris) = (true, 0);
+            if culled {
+                v.r.set_placement_cull(&v.device, Some(wgpu::DownlevelFlags::all()));
+            }
+            Some(v)
+        };
+        let (Some(mut plain), Some(mut culled)) = (make(false), make(true)) else {
+            return eprintln!("offscreen skipped: no adapter");
+        };
+        let mut shot = |yaw: f32, frames: u32, name: &str| {
+            let at = [cam(yaw)];
+            for _ in 1..frames {
+                plain.frame(&at);
+                culled.frame(&at);
+            }
+            let (a, b) = (plain.frame(&at).remove(0), culled.frame(&at).remove(0));
+            let marked: Vec<u8> = a.chunks(4).zip(b.chunks(4)).flat_map(|(x, y)| if x == y { [x[0] / 4, x[1] / 4, x[2] / 4, 255] } else { [255, 0, 255, 255] }).collect();
+            review_png(&format!("cull_{name}_off"), size, &a);
+            review_png(&format!("cull_{name}_on"), size, &b);
+            review_png(&format!("cull_{name}_diff"), size, &marked);
+            assert_eq!(diff(&a, &b), 0, "{name}");
+        };
+        let rest = crate::perf::LADDER + 3;
+        shot(-std::f32::consts::FRAC_PI_2, rest, "rest");
+        shot(-0.9, 1, "jump");
     }
 
     /// The renderer with placement culling draws the pictures it draws without, in one view and in

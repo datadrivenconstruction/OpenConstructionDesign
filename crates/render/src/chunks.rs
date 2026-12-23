@@ -2775,6 +2775,10 @@ impl Chunks {
         }
     }
 
+    pub fn placement_culling(&self) -> bool {
+        self.cull_gpu.is_some() || self.cpu_cull
+    }
+
     /// The 3D view the next `cull_placements` belongs to.
     pub fn set_cull_view(&mut self, view: u32) {
         self.cull_view = view;

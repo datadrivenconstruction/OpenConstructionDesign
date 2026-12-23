@@ -1763,6 +1763,11 @@ impl Renderer {
         self.chunks.enable_placement_cull(device, down.filter(|_| !off));
     }
 
+    /// Placement culling is set up (on the GPU or the CPU path).
+    pub fn placement_culling(&self) -> bool {
+        self.chunks.placement_culling()
+    }
+
     /// Scene instances: each matrix draws the whole mesh once more (the basis for instancing).
     /// Err with a reason when nothing was uploaded (previous instances stay). Matrices past
     /// the device buffer limit are dropped with a logged reason.

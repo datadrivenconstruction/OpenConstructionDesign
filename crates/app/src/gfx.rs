@@ -243,6 +243,18 @@ pub fn present_path_only(safe: bool, rung: u32, resets: u32) -> bool {
     safe || rung > 0 || resets > 0
 }
 
+static PRESENT_PATH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Holds this process to the present path: every renderer installed afterwards, offscreen ones
+/// included, builds no culling pipeline. Set before the first device is used.
+pub fn keep_present_path(keep: bool) {
+    PRESENT_PATH.store(keep, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn present_path_kept() -> bool {
+    PRESENT_PATH.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Device lost or a fatal device error, set from wgpu callbacks, taken by the frame loop.
 #[derive(Clone, Default)]
 pub struct LostFlag(Arc<std::sync::Mutex<Option<String>>>);
