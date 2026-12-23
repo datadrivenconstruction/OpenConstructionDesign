@@ -738,27 +738,32 @@ fn radius(q_m3h: f64) -> f64 {
 /// What each system got, by name, and why ends were refused.
 type Got = BTreeMap<String, (RouteMetrics, Vec<String>)>;
 
+/// Why the end `i` of the open ones stayed open.
+fn why_words(m: &RouteMetrics, i: usize) -> &'static str {
+    use ddc_geom::mep::route3d::Why;
+    match m.why[i] {
+        Why::CutOff => match m.shut.get(i) {
+            Some(s) if s.structure >= s.others.max(s.tree) => "closed in by walls, slabs or beams",
+            Some(s) if s.others >= s.tree => "closed in by other services",
+            Some(_) => "closed in by its own runs",
+            None => "closed in",
+        },
+        Why::NoTee => "no straight long enough for a tee",
+        Why::NoRoom => "no run with room for its load",
+        Why::Turns => "no room for the turns it needs",
+        Why::Limit => "the search gave up",
+        // nothing of the net was built: the way out of its plant connection is closed
+        Why::Main if m.runs == 0 => "its plant connection is closed in",
+        Why::Main => "its main found no way",
+    }
+}
+
 /// Why the ends the router reached no way to stayed open, counted: what to change is read off it
 /// (a wall or slab in the way, other services, the search) instead of guessed.
 fn open_why(m: &RouteMetrics) -> Option<J> {
-    use ddc_geom::mep::route3d::Why;
     let mut by: BTreeMap<&str, usize> = BTreeMap::new();
-    for (i, w) in m.why.iter().enumerate() {
-        let what = match w {
-            Why::CutOff => match m.shut.get(i) {
-                Some(s) if s.structure >= s.others.max(s.tree) => "closed in by walls, slabs or beams",
-                Some(s) if s.others >= s.tree => "closed in by other services",
-                Some(_) => "closed in by its own runs",
-                None => "closed in",
-            },
-            Why::NoTee => "no straight long enough for a tee",
-            Why::NoRoom => "no run with room for its load",
-            Why::Turns => "no room for the turns it needs",
-            Why::Limit => "the search gave up",
-            // nothing of the net was built: the way out of its plant connection is closed
-            Why::Main if m.runs == 0 => "its plant connection is closed in",
-            Why::Main => "its main found no way",
-        };
+    for i in 0..m.why.len() {
+        let what = why_words(m, i);
         *by.entry(what).or_default() += 1;
     }
     (!by.is_empty()).then(|| json!(by))
@@ -891,6 +896,8 @@ struct Run<'a, 'b, 'c> {
     spec: Spec,
     /// Ends reported as not connected.
     open: BTreeSet<(i64, String)>,
+    /// Why the router left an end open.
+    reasons: BTreeMap<(i64, String), &'static str>,
     end: End,
     /// Where the steps of this layout start in `out`.
     from: usize,
@@ -1181,6 +1188,9 @@ impl Run<'_, '_, '_> {
         }
         if let Some(s) = m.min_slope {
             o["min_fall_pct"] = json!((s * 100.0).round() / 100.0);
+        }
+        for (i, end) in m.failed.iter().enumerate().take(m.why.len()) {
+            self.reasons.insert(end.clone(), why_words(m, i));
         }
         if !m.failed.is_empty() {
             let ends: BTreeSet<(i64, String)> = m.failed.iter().cloned().collect();

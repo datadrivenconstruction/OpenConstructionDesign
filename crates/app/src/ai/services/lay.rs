@@ -840,11 +840,52 @@ impl Run<'_, '_, '_> {
         let li = self.b.rooms[room].level;
         let Some(drop) = self.b.rooms[room].drop else { return };
         let pts = self.b.ceiling(room, count, half);
+        if pts.is_empty() && flow > 0.0 {
+            let of = self.room_named(room);
+            self.rep.not_done.push(format!("{role} air of {of}: no place on the ceiling, {flow:.0} m3/h not served"));
+        }
         let share = (flow / pts.len().max(1) as f64 * 1000.0).round() / 1000.0;
         for p in &pts {
             let mut spec = self.b.device(li, family, ty, *p, drop);
             spec.flow = (share > 0.0).then_some(share);
             puts.push(Put { spec, room: Some(room), role });
+        }
+    }
+
+    fn room_named(&self, room: usize) -> String {
+        let r = &self.b.rooms[room];
+        format!("{}, {}", r.area.label, self.b.levels[r.level].name)
+    }
+
+    /// Rooms whose air does not all arrive, each with the volume that does and the reason.
+    fn air_short(&mut self, puts: &[Put], ids: &[i64]) {
+        // by room and side: terminals cut off, all, their air, all air, a reason
+        let mut by: BTreeMap<(usize, &str), (usize, usize, f64, f64, &str)> = BTreeMap::new();
+        for (p, id) in puts.iter().zip(ids) {
+            let (Some(room), "supply" | "extract") = (p.room, p.role) else { continue };
+            let end = (*id, "Air".to_string());
+            let q = p.spec.flow.unwrap_or(0.0);
+            let e = by.entry((room, p.role)).or_insert((0, 0, 0.0, 0.0, ""));
+            e.1 += 1;
+            e.3 += q;
+            if self.open.contains(&end) {
+                e.0 += 1;
+                e.2 += q;
+                e.4 = self.reasons.get(&end).copied().unwrap_or("not routed");
+            }
+        }
+        let short: Vec<String> = by
+            .into_iter()
+            .filter(|(_, e)| e.0 > 0)
+            .map(|((room, side), (cut, all, lost, need, why))| {
+                let of = self.room_named(room);
+                format!("{side} air of {of}: {:.0} of {need:.0} m3/h arrives, {cut} of {all} terminals not connected: {why}", need - lost)
+            })
+            .collect();
+        let more = short.len().saturating_sub(LOW_NAMED);
+        self.rep.not_done.extend(short.into_iter().take(LOW_NAMED));
+        if more > 0 {
+            self.rep.not_done.push(format!("air of {more} more rooms or sides does not all arrive"));
         }
     }
 
@@ -986,6 +1027,7 @@ impl Run<'_, '_, '_> {
         }
         nets.retain(|n| !left.contains(n.group));
         self.left_open(&ids)?;
+        self.air_short(&puts, &ids);
         self.unfed(&nets, &puts, &ids)?;
         self.site_points(&nets, &puts, &ids)?;
         self.crossings()?;
@@ -1397,7 +1439,7 @@ pub(super) fn compile(
     }
     let from = out.len();
     let rep = Report { left, ..Report::default() };
-    let mut run = Run { cx, out, b, rep, asked, spec: op.spec.clone(), open: BTreeSet::new(), end, from };
+    let mut run = Run { cx, out, b, rep, asked, spec: op.spec.clone(), open: BTreeSet::new(), reasons: BTreeMap::new(), end, from };
     run.lay()?;
     run.assumptions();
     let rep = run.rep;
