@@ -29,7 +29,7 @@ const OTHER_KINDS: &[(&str, &str, Option<&str>)] = &[
 /// `elem_set` on `material:ID`, `sheet:ID`, `viewport:ID`, `plan_view:LEVEL`, `section_view:ID`
 /// or `view_3d:0`, through the same model call as the window.
 const DOC_EDITS: &[(&str, &[&str])] = &[
-    ("material", &["name", "color", "hatch", "density", "conductivity", "specific_heat", "note", "roughness", "metallic", "opacity", "ior", "texture", "texture_size", "normal_map", "rough_map"]),
+    ("material", &["name", "color", "hatch", "density", "conductivity", "specific_heat", "note", "roughness", "metallic", "opacity", "ior", "texture", "texture_size", "normal_map", "rough_map", "tone_map", "tone_size"]),
     ("sheet", &["number", "name", "paper", "landscape", "standard", "title_block"]),
     ("viewport", &["scale", "center", "crop", "title", "detail"]),
     ("plan_view", &["detail", "graphics", "phase", "range"]),
