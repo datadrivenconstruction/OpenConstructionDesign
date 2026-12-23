@@ -32,5 +32,9 @@
  "ai.check.off_level_above": "{0} {1} মি-তে তার স্তর {2}-এর উচ্চতার ({3} মি) সমান বা উপরে",
  "ai.check.off_level_below": "{0} তার স্তর {2} থেকে {1} মি নিচে",
  "ai.check.shaft_cuts_nothing": "{0} থেকে শ্যাফটটি কোনো স্ল্যাব, সিলিং বা ছাদ কাটে না",
- "ai.check.stair_outside_shaft": "সিঁড়িটি {1}-এর বাইরে {0} মি চলে"
+ "ai.check.stair_outside_shaft": "সিঁড়িটি {1}-এর বাইরে {0} মি চলে",
+ "ai.check.room_above_storey": "{1} মিটার উচ্চতার তলায় ঘরটির উচ্চতা {0} মিটার",
+ "ai.check.stair_no_arrival": "সিঁড়িটি মেঝেবিহীন স্থানে পৌঁছায়: নিকটতম মেঝে {0} মিটার দূরে",
+ "ai.check.wall_in_opening": "একটি দেয়াল {0}-এর ভেতরে শেষ হয়েছে",
+ "ai.check.grid_clear": "গ্রিড {0} কোনো দেয়াল বা কলামের ওপর দিয়ে যায় না"
 }

@@ -32,5 +32,9 @@
  "ai.check.off_level_above": "{0}, {1} m yükseklikte; {2} katının üst kotu ({3} m) ile aynı veya üzerinde",
  "ai.check.off_level_below": "{0}, {2} katının {1} m altında yer alıyor",
  "ai.check.shaft_cuts_nothing": "{0} kotundan başlayan boşluk hiçbir döşeme, tavan veya çatıyı kesmiyor",
- "ai.check.stair_outside_shaft": "Merdiven {1} dışında {0} m uzanıyor"
+ "ai.check.stair_outside_shaft": "Merdiven {1} dışında {0} m uzanıyor",
+ "ai.check.room_above_storey": "Oda, {1} m yüksekliğindeki katta {0} m yüksekliğinde",
+ "ai.check.stair_no_arrival": "Merdiven döşemesi olmayan bir yere varıyor: en yakın döşeme {0} m uzakta",
+ "ai.check.wall_in_opening": "Bir duvar {0} içinde bitiyor",
+ "ai.check.grid_clear": "{0} aksı hiçbir duvar veya kolondan geçmiyor"
 }

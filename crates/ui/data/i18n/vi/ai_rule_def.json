@@ -32,5 +32,9 @@
  "ai.check.off_level_above": "{0} ở {1} m nằm ngang hoặc cao hơn đỉnh tầng {2} ({3} m)",
  "ai.check.off_level_below": "{0} thấp hơn tầng {2} {1} m",
  "ai.check.shaft_cuts_nothing": "Giếng từ {0} không cắt sàn, trần hay mái nào",
- "ai.check.stair_outside_shaft": "Cầu thang chạy ra ngoài {1} {0} m"
+ "ai.check.stair_outside_shaft": "Cầu thang chạy ra ngoài {1} {0} m",
+ "ai.check.room_above_storey": "Phòng cao {0} m trong tầng cao {1} m",
+ "ai.check.stair_no_arrival": "Cầu thang đến nơi không có sàn: sàn gần nhất cách {0} m",
+ "ai.check.wall_in_opening": "Một bức tường kết thúc bên trong {0}",
+ "ai.check.grid_clear": "Lưới trục {0} không đi qua tường hay cột nào"
 }
