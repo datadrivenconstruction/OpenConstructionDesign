@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Remove",
  "dlg.imp.own_run": "Run this program",
  "dlg.imp.own_ask": "To read this file, this program will start:",
- "dlg.imp.own_limits": "It stops after {min} minutes or {mb} MB of output. You can cancel at any time."
+ "dlg.imp.own_limits": "It stops after {min} minutes or {mb} MB of output. You can cancel at any time.",
+ "dlg.imp.own_changed": "This program has changed since you added it. Run it only if you expected the change:",
+ "dlg.imp.own_rerun": "Allow the new version and run"
 }

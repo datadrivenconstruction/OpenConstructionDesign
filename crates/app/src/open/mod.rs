@@ -135,6 +135,11 @@ pub fn request(app: &mut EditorApp, inputs: Vec<PathBuf>, door: Door) -> Outcome
         // nothing starts here: the window shows the program and waits for the click
         if let Some(first) = mine.first() {
             app.show_own_reader(first);
+            if mine.len() > 1 {
+                let n = (mine.len() - 1).to_string();
+                let msg = app.sh.cat.tf("drop.only_first", &[("n", n.as_str())]);
+                toast(app, Level::Info, msg);
+            }
             if rest.is_empty() {
                 return Outcome::Started;
             }

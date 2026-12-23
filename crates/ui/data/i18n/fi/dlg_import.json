@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Poista",
  "dlg.imp.own_run": "Suorita tämä ohjelma",
  "dlg.imp.own_ask": "Tiedoston lukemiseksi käynnistetään tämä ohjelma:",
- "dlg.imp.own_limits": "Se pysähtyy {min} minuutin tai {mb} Mt:n tulosteen jälkeen. Voit keskeyttää milloin tahansa."
+ "dlg.imp.own_limits": "Se pysähtyy {min} minuutin tai {mb} Mt:n tulosteen jälkeen. Voit keskeyttää milloin tahansa.",
+ "dlg.imp.own_changed": "Ohjelma on muuttunut lisäämisen jälkeen. Suorita se vain, jos odotit muutosta:",
+ "dlg.imp.own_rerun": "Salli uusi versio ja suorita"
 }

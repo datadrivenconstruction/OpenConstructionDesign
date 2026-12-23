@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Fjern",
  "dlg.imp.own_run": "Kør dette program",
  "dlg.imp.own_ask": "For at læse filen startes dette program:",
- "dlg.imp.own_limits": "Det stopper efter {min} minutter eller {mb} MB output. Du kan altid annullere."
+ "dlg.imp.own_limits": "Det stopper efter {min} minutter eller {mb} MB output. Du kan altid annullere.",
+ "dlg.imp.own_changed": "Dette program er ændret, siden du tilføjede det. Kør det kun, hvis du ventede ændringen:",
+ "dlg.imp.own_rerun": "Tillad den nye version og kør"
 }

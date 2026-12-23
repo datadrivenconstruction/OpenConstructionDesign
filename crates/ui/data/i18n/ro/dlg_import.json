@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Elimină",
  "dlg.imp.own_run": "Rulează acest program",
  "dlg.imp.own_ask": "Pentru a citi acest fișier va porni programul:",
- "dlg.imp.own_limits": "Se oprește după {min} minute sau {mb} MB de ieșire. Puteți anula oricând."
+ "dlg.imp.own_limits": "Se oprește după {min} minute sau {mb} MB de ieșire. Puteți anula oricând.",
+ "dlg.imp.own_changed": "Acest program s-a modificat de când l-ați adăugat. Rulați-l numai dacă vă așteptați la modificare:",
+ "dlg.imp.own_rerun": "Permite versiunea nouă și rulează"
 }

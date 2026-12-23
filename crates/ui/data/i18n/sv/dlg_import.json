@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Ta bort",
  "dlg.imp.own_run": "Kör det här programmet",
  "dlg.imp.own_ask": "För att läsa filen startas det här programmet:",
- "dlg.imp.own_limits": "Det stoppar efter {min} minuter eller {mb} MB utdata. Du kan avbryta när som helst."
+ "dlg.imp.own_limits": "Det stoppar efter {min} minuter eller {mb} MB utdata. Du kan avbryta när som helst.",
+ "dlg.imp.own_changed": "Programmet har ändrats sedan du lade till det. Kör det bara om du väntade dig ändringen:",
+ "dlg.imp.own_rerun": "Tillåt den nya versionen och kör"
 }

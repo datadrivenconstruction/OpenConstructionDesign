@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Olib tashlash",
  "dlg.imp.own_run": "Bu dasturni ishga tushirish",
  "dlg.imp.own_ask": "Bu faylni o‘qish uchun quyidagi dastur ishga tushadi:",
- "dlg.imp.own_limits": "{min} daqiqa yoki {mb} MB chiqishdan keyin to‘xtaydi. Istalgan vaqtda bekor qilish mumkin."
+ "dlg.imp.own_limits": "{min} daqiqa yoki {mb} MB chiqishdan keyin to‘xtaydi. Istalgan vaqtda bekor qilish mumkin.",
+ "dlg.imp.own_changed": "Bu dastur qo‘shilganidan beri o‘zgargan. Faqat o‘zgarishni kutgan bo‘lsangiz ishga tushiring:",
+ "dlg.imp.own_rerun": "Yangi versiyaga ruxsat berib, ishga tushirish"
 }

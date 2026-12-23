@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Gỡ",
  "dlg.imp.own_run": "Chạy chương trình này",
  "dlg.imp.own_ask": "Để đọc tệp này, chương trình sau sẽ khởi chạy:",
- "dlg.imp.own_limits": "Dừng sau {min} phút hoặc {mb} MB đầu ra. Bạn có thể hủy bất cứ lúc nào."
+ "dlg.imp.own_limits": "Dừng sau {min} phút hoặc {mb} MB đầu ra. Bạn có thể hủy bất cứ lúc nào.",
+ "dlg.imp.own_changed": "Chương trình này đã thay đổi kể từ khi bạn thêm. Chỉ chạy nếu bạn đã biết trước thay đổi này:",
+ "dlg.imp.own_rerun": "Cho phép phiên bản mới và chạy"
 }

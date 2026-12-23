@@ -50,6 +50,8 @@ pub struct ImportFlow {
     own_script: String,
     own_formats: String,
     own_note: Option<String>,
+    /// A registered reader whose files changed, as they were found: waits for a click.
+    own_changed: Option<ddc_io::bridge::own::Reader>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -194,12 +196,14 @@ enum Act {
     DevOpen,
     OwnOpen,
     RunOwn(String),
+    AllowOwn(String),
 }
 
 /// What will run, shown before it runs.
-fn own_body(ui: &mut egui::Ui, r: &ddc_io::bridge::own::Reader) {
+fn own_body(ui: &mut egui::Ui, r: &ddc_io::bridge::own::Reader, changed: bool) {
     use ddc_io::bridge::own;
-    kit::warn_note(ui, tr("dlg.imp.own_ask", &[]));
+    let ask = if changed { "dlg.imp.own_changed" } else { "dlg.imp.own_ask" };
+    kit::warn_note(ui, tr(ask, &[]));
     for file in std::iter::once(&r.program).chain(&r.script) {
         let path = file.path.display().to_string();
         ui.add(egui::Label::new(path).wrap());
@@ -345,6 +349,10 @@ impl EditorApp {
             .bridges
             .own_for(Path::new(self.import_path.trim()))
             .cloned();
+        let changed = own.as_ref().is_some_and(|r| {
+            let new = self.import_flow.own_changed.as_ref();
+            new.is_some_and(|n| n.formats == r.formats && n != r)
+        });
         kit::Dialog::new("import", tr("dlg.imp.title", &[]), kit::DialogSize::Form)
             .open(&mut open)
             .esc_closes(state != Phase::Run)
@@ -373,7 +381,7 @@ impl EditorApp {
                 ui.add_space(space::SM);
                 kit::zone(ui, "imp.body", ZONE_H, |ui| match state {
                     Phase::Pick => match &own {
-                        Some(r) => own_body(ui, r),
+                        Some(r) => own_body(ui, r, changed),
                         None => formats_body(ui, &entries),
                     },
                     Phase::Run => {
@@ -394,6 +402,7 @@ impl EditorApp {
                             None => blocked(&self.import_path, &entries),
                         };
                         let label = match own {
+                            Some(_) if changed => "dlg.imp.own_rerun",
                             Some(_) => "dlg.imp.own_run",
                             None => "dlg.imp.go",
                         };
@@ -406,6 +415,7 @@ impl EditorApp {
                         if go.clicked() {
                             let path = self.import_path.trim().to_string();
                             act = Some(match own {
+                                Some(_) if changed => Act::AllowOwn(path),
                                 Some(_) => Act::RunOwn(path),
                                 None => Act::Go(path),
                             });
@@ -499,6 +509,11 @@ impl EditorApp {
                 self.import_flow.outcome = None;
                 self.run_own_reader(Path::new(&p));
             }
+            Some(Act::AllowOwn(p)) => {
+                self.import_flow.outcome = None;
+                self.allow_changed_reader();
+                self.run_own_reader(Path::new(&p));
+            }
             None => {}
         }
         // import_any may have moved on to another window or reported a failure
@@ -534,9 +549,37 @@ impl EditorApp {
             self.ed.status = Some(tr("job.busy", &[]));
             return;
         }
+        if ddc_io::bridge::own::unchanged(&reader).is_err() {
+            match ddc_io::bridge::own::repin(&reader) {
+                Ok(now) => self.import_flow.own_changed = Some(now),
+                Err(e) => self.ed.status = Some(e),
+            }
+            return;
+        }
         self.prefs.touch_recent(&path.to_string_lossy());
         self.prefs.save();
         self.import_job = Some(crate::import::Job::start_own(reader, path.to_path_buf()));
+    }
+
+    /// Stores the new fingerprints of a changed reader; only the button under the warning.
+    fn allow_changed_reader(&mut self) {
+        use ddc_io::bridge::own;
+        let Some(now) = self.import_flow.own_changed.take() else {
+            return;
+        };
+        let mut readers = self.bridges.own.clone();
+        let Some(old) = readers.iter_mut().find(|r| r.formats == now.formats) else {
+            return;
+        };
+        *old = now;
+        let saved = match own::list_path() {
+            Some(p) => own::save(&p, &readers),
+            None => Err(tr("edit_panels.imp.no_settings", &[])),
+        };
+        match saved {
+            Ok(()) => self.bridges.own = readers,
+            Err(e) => self.ed.status = Some(e),
+        }
     }
 
     /// Adding and removing own readers: the person's act, never a command or a project.
@@ -638,6 +681,7 @@ impl EditorApp {
                 let taken: Vec<&str> = crate::open::ALL
                     .iter()
                     .copied()
+                    .chain(["ddclink"])
                     .chain(drawing_win::import_exts())
                     .chain(self.bridges.list.iter().flat_map(|b| b.formats.iter().map(String::as_str)))
                     .chain(readers.iter().flat_map(|r| r.formats.iter().map(String::as_str)))
@@ -963,6 +1007,65 @@ mod tests {
         egui::AreaState::load(&ctx, id)
             .and_then(|s| s.size)
             .expect("window was drawn")
+    }
+
+    /// A reader for `.tree` files whose program is a file that must never be run.
+    fn with_reader(dir: &Path) -> (EditorApp, std::path::PathBuf) {
+        std::fs::create_dir_all(dir).unwrap();
+        let program = dir.join("reader.exe");
+        std::fs::write(&program, b"first").unwrap();
+        let file = dir.join("a.tree");
+        std::fs::write(&file, b"x").unwrap();
+        let mut a = app();
+        a.chrome.start.open = false;
+        a.bridges.own = vec![ddc_io::bridge::own::register(&program, None, "tree", &[]).unwrap()];
+        (a, file)
+    }
+
+    #[test]
+    fn no_way_of_opening_a_file_starts_an_own_reader() {
+        use crate::open::decide::Door;
+        let dir = std::env::temp_dir().join(format!("ddc_own_doors_{}", std::process::id()));
+        for door in [Door::OpenDialog, Door::Import, Door::Drop, Door::Arg, Door::Recent] {
+            let (mut a, file) = with_reader(&dir);
+            crate::open::request(&mut a, vec![file], door);
+            assert!(a.import_job.is_none(), "{door:?}");
+            assert!(a.import_open, "{door:?}");
+        }
+        let (mut a, file) = with_reader(&dir);
+        a.import_any(&file);
+        assert!(a.import_job.is_none() && a.import_open);
+        // Enter in the window is not the click
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        for key in [None, Some(egui::Key::Enter), Some(egui::Key::Space)] {
+            let mut input = egui::RawInput::default();
+            input.events.extend(key.map(|key| egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Default::default(),
+            }));
+            let _ = ctx.run(input, |c| a.import_window(c));
+            assert!(a.import_job.is_none(), "{key:?}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_changed_reader_asks_again_instead_of_starting() {
+        let dir = std::env::temp_dir().join(format!("ddc_own_changed_{}", std::process::id()));
+        let (mut a, file) = with_reader(&dir);
+        std::fs::write(dir.join("reader.exe"), b"second").unwrap();
+        let before = a.bridges.own.clone();
+        a.show_own_reader(&file);
+        a.run_own_reader(&file);
+        assert!(a.import_job.is_none());
+        assert_eq!(a.bridges.own, before, "nothing is stored before the second click");
+        let now = a.import_flow.own_changed.clone().expect("asks again");
+        assert_ne!(now.program.sha256, before[0].program.sha256);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

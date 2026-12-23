@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Retirer",
  "dlg.imp.own_run": "Lancer ce programme",
  "dlg.imp.own_ask": "Pour lire ce fichier, ce programme sera lancé :",
- "dlg.imp.own_limits": "Il s’arrête après {min} minutes ou {mb} Mo de sortie. Vous pouvez annuler à tout moment."
+ "dlg.imp.own_limits": "Il s’arrête après {min} minutes ou {mb} Mo de sortie. Vous pouvez annuler à tout moment.",
+ "dlg.imp.own_changed": "Ce programme a changé depuis son ajout. Ne l’exécutez que si vous attendiez ce changement :",
+ "dlg.imp.own_rerun": "Autoriser la nouvelle version et exécuter"
 }

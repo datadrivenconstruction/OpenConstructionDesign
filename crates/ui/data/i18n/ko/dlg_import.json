@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "제거",
  "dlg.imp.own_run": "이 프로그램 실행",
  "dlg.imp.own_ask": "이 파일을 읽기 위해 다음 프로그램이 시작됩니다:",
- "dlg.imp.own_limits": "{min}분이 지나거나 출력이 {mb} MB를 넘으면 중지됩니다. 언제든 취소할 수 있습니다."
+ "dlg.imp.own_limits": "{min}분이 지나거나 출력이 {mb} MB를 넘으면 중지됩니다. 언제든 취소할 수 있습니다.",
+ "dlg.imp.own_changed": "이 프로그램은 추가한 이후 변경되었습니다. 예상한 변경일 때만 실행하세요:",
+ "dlg.imp.own_rerun": "새 버전 허용 후 실행"
 }

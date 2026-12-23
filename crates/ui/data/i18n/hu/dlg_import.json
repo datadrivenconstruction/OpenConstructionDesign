@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Eltávolítás",
  "dlg.imp.own_run": "A program futtatása",
  "dlg.imp.own_ask": "A fájl beolvasásához ez a program indul el:",
- "dlg.imp.own_limits": "{min} perc vagy {mb} MB kimenet után leáll. Bármikor megszakítható."
+ "dlg.imp.own_limits": "{min} perc vagy {mb} MB kimenet után leáll. Bármikor megszakítható.",
+ "dlg.imp.own_changed": "A program a hozzáadás óta megváltozott. Csak akkor futtassa, ha számított a változásra:",
+ "dlg.imp.own_rerun": "Új verzió engedélyezése és futtatás"
 }

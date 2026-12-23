@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Verwijderen",
  "dlg.imp.own_run": "Dit programma uitvoeren",
  "dlg.imp.own_ask": "Om dit bestand te lezen wordt dit programma gestart:",
- "dlg.imp.own_limits": "Het stopt na {min} minuten of {mb} MB uitvoer. U kunt altijd annuleren."
+ "dlg.imp.own_limits": "Het stopt na {min} minuten of {mb} MB uitvoer. U kunt altijd annuleren.",
+ "dlg.imp.own_changed": "Dit programma is gewijzigd sinds je het toevoegde. Voer het alleen uit als je de wijziging verwachtte:",
+ "dlg.imp.own_rerun": "Nieuwe versie toestaan en uitvoeren"
 }

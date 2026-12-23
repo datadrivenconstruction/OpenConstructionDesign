@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "削除",
  "dlg.imp.own_run": "このプログラムを実行",
  "dlg.imp.own_ask": "このファイルを読み込むため、次のプログラムを起動します：",
- "dlg.imp.own_limits": "{min} 分経過または出力 {mb} MB で停止します。いつでも中止できます。"
+ "dlg.imp.own_limits": "{min} 分経過または出力 {mb} MB で停止します。いつでも中止できます。",
+ "dlg.imp.own_changed": "このプログラムは追加後に変更されています。変更に心当たりがある場合のみ実行してください：",
+ "dlg.imp.own_rerun": "新しいバージョンを許可して実行"
 }

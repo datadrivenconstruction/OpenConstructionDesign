@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "移除",
  "dlg.imp.own_run": "运行此程序",
  "dlg.imp.own_ask": "读取此文件将启动以下程序：",
- "dlg.imp.own_limits": "运行超过 {min} 分钟或输出超过 {mb} MB 时停止。可随时取消。"
+ "dlg.imp.own_limits": "运行超过 {min} 分钟或输出超过 {mb} MB 时停止。可随时取消。",
+ "dlg.imp.own_changed": "该程序在添加后已发生变化。仅当您预期到此更改时才运行：",
+ "dlg.imp.own_rerun": "允许新版本并运行"
 }

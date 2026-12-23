@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Ukloni",
  "dlg.imp.own_run": "Pokreni ovaj program",
  "dlg.imp.own_ask": "Za čitanje ove datoteke pokrenut će se program:",
- "dlg.imp.own_limits": "Zaustavlja se nakon {min} minuta ili {mb} MB izlaza. Možete otkazati u svakom trenutku."
+ "dlg.imp.own_limits": "Zaustavlja se nakon {min} minuta ili {mb} MB izlaza. Možete otkazati u svakom trenutku.",
+ "dlg.imp.own_changed": "Ovaj se program promijenio otkako ste ga dodali. Pokrenite ga samo ako ste očekivali promjenu:",
+ "dlg.imp.own_rerun": "Dopusti novu verziju i pokreni"
 }

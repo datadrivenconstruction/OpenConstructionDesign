@@ -160,6 +160,10 @@ mod sys {
 
     pub struct Guard;
 
+    impl Drop for Guard {
+        fn drop(&mut self) {}
+    }
+
     pub fn confine(_: &std::process::Child, _: u64) -> Option<Guard> {
         None
     }
@@ -170,6 +174,44 @@ mod sys {
 }
 
 pub use sys::Guard;
+
+#[cfg(unix)]
+extern "C" {
+    fn kill(pid: i32, sig: i32) -> i32;
+}
+
+/// Makes the process of `c` the leader of a new process group (Unix).
+pub fn lead_group(c: &mut std::process::Command) {
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(c, 0);
+    #[cfg(not(unix))]
+    let _ = c;
+}
+
+/// The group led by a child started after [`lead_group`]; dropping it kills every member.
+pub struct Group(#[cfg(unix)] i32);
+
+impl Group {
+    pub fn of(child: &std::process::Child) -> Group {
+        #[cfg(unix)]
+        return Group(child.id() as i32);
+        #[cfg(not(unix))]
+        {
+            let _ = child;
+            Group()
+        }
+    }
+}
+
+impl Drop for Group {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        if self.0 > 1 {
+            // SAFETY: a plain signal call; 9 is SIGKILL on Linux and macOS
+            unsafe { kill(-self.0, 9) };
+        }
+    }
+}
 
 /// Physical memory now; `None` where it cannot be asked.
 pub fn memory() -> Option<Memory> {

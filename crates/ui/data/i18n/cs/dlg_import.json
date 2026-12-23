@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Odebrat",
  "dlg.imp.own_run": "Spustit tento program",
  "dlg.imp.own_ask": "Pro načtení tohoto souboru se spustí program:",
- "dlg.imp.own_limits": "Skončí po {min} minutách nebo {mb} MB výstupu. Kdykoli lze zrušit."
+ "dlg.imp.own_limits": "Skončí po {min} minutách nebo {mb} MB výstupu. Kdykoli lze zrušit.",
+ "dlg.imp.own_changed": "Tento program se od přidání změnil. Spusťte jej, jen pokud jste změnu očekávali:",
+ "dlg.imp.own_rerun": "Povolit novou verzi a spustit"
 }

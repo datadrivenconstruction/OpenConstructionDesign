@@ -70,6 +70,11 @@ impl Bridges {
     /// The registered reader of a file, by its extension.
     pub fn own_for(&self, path: &Path) -> Option<&own::Reader> {
         let ext = path.extension()?.to_str()?;
+        // a signed bridge installed later for the same extension wins
+        let signed = |f: &String| f.eq_ignore_ascii_case(ext);
+        if self.list.iter().any(|b| b.trust.is_ok() && b.formats.iter().any(signed)) {
+            return None;
+        }
         self.own.iter().find(|r| r.reads(ext))
     }
 

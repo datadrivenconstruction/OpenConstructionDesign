@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Entfernen",
  "dlg.imp.own_run": "Dieses Programm starten",
  "dlg.imp.own_ask": "Um diese Datei zu lesen, wird dieses Programm gestartet:",
- "dlg.imp.own_limits": "Es endet nach {min} Minuten oder {mb} MB Ausgabe. Sie können jederzeit abbrechen."
+ "dlg.imp.own_limits": "Es endet nach {min} Minuten oder {mb} MB Ausgabe. Sie können jederzeit abbrechen.",
+ "dlg.imp.own_changed": "Dieses Programm wurde seit dem Hinzufügen geändert. Nur ausführen, wenn Sie die Änderung erwartet haben:",
+ "dlg.imp.own_rerun": "Neue Version zulassen und ausführen"
 }

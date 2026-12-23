@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Usuń",
  "dlg.imp.own_run": "Uruchom ten program",
  "dlg.imp.own_ask": "Aby odczytać ten plik, zostanie uruchomiony program:",
- "dlg.imp.own_limits": "Zatrzyma się po {min} minutach lub {mb} MB danych. Można anulować w każdej chwili."
+ "dlg.imp.own_limits": "Zatrzyma się po {min} minutach lub {mb} MB danych. Można anulować w każdej chwili.",
+ "dlg.imp.own_changed": "Ten program zmienił się od czasu dodania. Uruchom go tylko, jeśli spodziewałeś się tej zmiany:",
+ "dlg.imp.own_rerun": "Zezwól na nową wersję i uruchom"
 }

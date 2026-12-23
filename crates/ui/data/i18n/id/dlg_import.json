@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Hapus",
  "dlg.imp.own_run": "Jalankan program ini",
  "dlg.imp.own_ask": "Untuk membaca berkas ini, program berikut akan dijalankan:",
- "dlg.imp.own_limits": "Berhenti setelah {min} menit atau keluaran {mb} MB. Anda dapat membatalkan kapan saja."
+ "dlg.imp.own_limits": "Berhenti setelah {min} menit atau keluaran {mb} MB. Anda dapat membatalkan kapan saja.",
+ "dlg.imp.own_changed": "Program ini telah berubah sejak Anda menambahkannya. Jalankan hanya jika Anda memang mengharapkan perubahan ini:",
+ "dlg.imp.own_rerun": "Izinkan versi baru dan jalankan"
 }

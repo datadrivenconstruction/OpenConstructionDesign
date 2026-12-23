@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Alisin",
  "dlg.imp.own_run": "Patakbuhin ang programang ito",
  "dlg.imp.own_ask": "Para mabasa ang file na ito, bubuksan ang programang ito:",
- "dlg.imp.own_limits": "Hihinto ito pagkalipas ng {min} minuto o {mb} MB na output. Puwedeng magkansela anumang oras."
+ "dlg.imp.own_limits": "Hihinto ito pagkalipas ng {min} minuto o {mb} MB na output. Puwedeng magkansela anumang oras.",
+ "dlg.imp.own_changed": "Nagbago ang programang ito mula nang idagdag mo. Patakbuhin lang kung inaasahan mo ang pagbabago:",
+ "dlg.imp.own_rerun": "Payagan ang bagong bersyon at patakbuhin"
 }

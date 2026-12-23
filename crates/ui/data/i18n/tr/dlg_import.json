@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Kaldır",
  "dlg.imp.own_run": "Bu programı çalıştır",
  "dlg.imp.own_ask": "Bu dosyayı okumak için şu program başlatılacak:",
- "dlg.imp.own_limits": "{min} dakika veya {mb} MB çıktıdan sonra durur. İstediğiniz an iptal edebilirsiniz."
+ "dlg.imp.own_limits": "{min} dakika veya {mb} MB çıktıdan sonra durur. İstediğiniz an iptal edebilirsiniz.",
+ "dlg.imp.own_changed": "Bu program eklendiğinden beri değişti. Yalnızca bu değişikliği bekliyorsanız çalıştırın:",
+ "dlg.imp.own_rerun": "Yeni sürüme izin ver ve çalıştır"
 }

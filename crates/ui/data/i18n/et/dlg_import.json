@@ -48,5 +48,7 @@
  "dlg.imp.own_remove": "Eemalda",
  "dlg.imp.own_run": "Käivita see programm",
  "dlg.imp.own_ask": "Selle faili lugemiseks käivitatakse programm:",
- "dlg.imp.own_limits": "See peatub {min} minuti või {mb} MB väljundi järel. Saate igal ajal katkestada."
+ "dlg.imp.own_limits": "See peatub {min} minuti või {mb} MB väljundi järel. Saate igal ajal katkestada.",
+ "dlg.imp.own_changed": "See programm on pärast lisamist muutunud. Käivitage ainult siis, kui ootasite muudatust:",
+ "dlg.imp.own_rerun": "Luba uus versioon ja käivita"
 }

@@ -64,6 +64,9 @@ pub fn load(list: &Path) -> Vec<Reader> {
 }
 
 pub fn save(list: &Path, readers: &[Reader]) -> Result<(), String> {
+    if readers.len() > MOST_READERS {
+        return Err(format!("no more than {MOST_READERS} readers"));
+    }
     if let Some(d) = list.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
@@ -76,12 +79,16 @@ pub fn save(list: &Path, readers: &[Reader]) -> Result<(), String> {
 
 fn network(path: &Path) -> bool {
     let s = path.as_os_str().to_string_lossy();
-    s.starts_with("\\\\") && !s.starts_with("\\\\?\\") || s.starts_with("//")
+    s.starts_with("\\\\") && !s.starts_with("\\\\?\\")
+        || s.starts_with("\\\\?\\UNC\\")
+        || s.starts_with("//")
 }
 
 fn pin(path: &Path) -> Result<Pinned, String> {
     let shown = path.display();
-    if !path.is_absolute() || network(path) {
+    // a mapped drive resolves to the share behind it
+    let resolved = std::fs::canonicalize(path).unwrap_or_default();
+    if !path.is_absolute() || network(path) || network(&resolved) {
         return Err(format!(
             "{shown}: give the full path of a file on this computer"
         ));
@@ -148,12 +155,21 @@ pub fn unchanged(reader: &Reader) -> Result<(), BridgeError> {
     for p in std::iter::once(&reader.program).chain(&reader.script) {
         if pin(&p.path).map_err(BridgeError::Untrusted)?.sha256 != p.sha256 {
             return Err(BridgeError::Untrusted(format!(
-                "{} changed since it was added; remove the reader and add it again",
+                "{} changed since it was added; run it again to review the change",
                 p.path.display()
             )));
         }
     }
     Ok(())
+}
+
+/// The reader with the files as they are now, to be shown to the person before it is stored.
+pub fn repin(reader: &Reader) -> Result<Reader, String> {
+    Ok(Reader {
+        program: pin(&reader.program.path)?,
+        script: reader.script.as_ref().map(|s| pin(&s.path)).transpose()?,
+        formats: reader.formats.clone(),
+    })
 }
 
 /// The limits of one run.
@@ -169,6 +185,7 @@ pub fn options(cancel: Arc<AtomicBool>) -> RunOptions {
             vertices: 30_000_000,
         },
         memory_limit: Some(memory),
+        own_group: true,
         ..RunOptions::default()
     }
 }

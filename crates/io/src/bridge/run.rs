@@ -74,6 +74,8 @@ pub struct RunOptions {
     pub limits: Limits,
     /// Arguments before the protocol ones (the script of an interpreter).
     pub lead_args: Vec<std::ffi::OsString>,
+    /// Unix: the program leads its own process group, ended with it (Windows uses the job).
+    pub own_group: bool,
     /// Extra arguments after the protocol ones (test faults of the sample bridge).
     pub extra_args: Vec<String>,
     /// Memory ceiling of the child process, bytes (job object on Windows); a breach ends the
@@ -92,6 +94,7 @@ impl Default for RunOptions {
             max_frame: ddc_bridge_proto::MAX_FRAME,
             limits: Limits::default(),
             lead_args: vec![],
+            own_group: false,
             extra_args: vec![],
             memory_limit: None,
         }
@@ -215,13 +218,19 @@ pub fn run(
     o: &RunOptions,
     on_frame: &mut dyn FnMut(Frame) -> Result<(), BridgeError>,
 ) -> Result<(), BridgeError> {
-    let child = command(exe, input, o)
+    let mut command = command(exe, input, o);
+    if o.own_group {
+        super::limit::lead_group(&mut command);
+    }
+    let child = command
         .spawn()
         .map_err(|e| BridgeError::Spawn(e.to_string()))?;
-    let _job = o
+    let job = o
         .memory_limit
         .and_then(|m| super::limit::confine(&child, m));
     let mut child = KillOnDrop(child);
+    // declared after `child`, so the group ends before the child is reaped
+    let group = o.own_group.then(|| super::limit::Group::of(&child.0));
     let mut stdin = child.0.stdin.take();
     let stdout = child.0.stdout.take().expect("piped");
     let mut stderr = child.0.stderr.take().expect("piped");
@@ -339,6 +348,8 @@ pub fn run(
                 if end {
                     drop(stdin);
                     let st = child.wait_for(o.grace);
+                    // a child of the program may hold stderr open
+                    drop((group, job));
                     return match st {
                         Some(s) if s.success() => Ok(()),
                         Some(s) => Err(BridgeError::Crashed(format!(
@@ -356,6 +367,7 @@ pub fn run(
             }
             Ok(Ok(None)) | Ok(Err(ProtoError::Truncated)) => {
                 let st = child.wait_for(o.grace);
+                drop((group, job));
                 let tail = err_tail.join().unwrap_or_default();
                 return Err(match st {
                     Some(s) if s.success() => {
