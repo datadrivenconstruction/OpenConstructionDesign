@@ -195,14 +195,14 @@ pub(super) struct Applied {
     pub restore_children: bool,
 }
 
-/// The importer has just rewritten row `id` with the file's values; decides every field against
-/// the last import's base and puts the local value back where the merge keeps it. Properties
-/// were not touched by the importer: only the taken ones are written here.
 /// Phase records the import keeps on a row for itself: never compared, never in the merge base.
 fn bookkeeping(key: &str) -> bool {
     key == ddc_model::STATUS_NOT_GIVEN || key == ddc_model::FILE_STATED
 }
 
+/// The importer has just rewritten row `id` with the file's values; decides every field against
+/// the last import's base and puts the local value back where the merge keeps it. Properties
+/// were not touched by the importer: only the taken ones are written here.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn merge_row(
     db: &Connection,
