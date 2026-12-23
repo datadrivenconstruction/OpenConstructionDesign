@@ -914,18 +914,20 @@ impl PanelUi {
         self.sync_pictures(app);
     }
 
-    /// The session's picture gate follows the answer for the connection in use: a switch of
-    /// connection or a revoked answer holds from the next call on.
+    /// The session's picture gate: the project's switch, narrowed by the answer for the address
+    /// in use; "once" on the data card is its own answer. Holds from the next call on.
     fn sync_pictures(&mut self, app: &EditorApp) {
+        let m = &app.ed.model;
         let key = self.active().and_then(connect::picture_key);
         let on = key.as_ref().is_some_and(|(k, local)| match self.once_pictures.as_ref().filter(|o| &o.0 == k) {
             Some(once) => once.1,
-            None => crate::ai::picture_consent::allowed(&app.prefs.ai_pictures, k, *local),
+            None => connect::snapshots_for(m, self.active()) && crate::ai::picture_consent::allowed(&app.prefs.ai_pictures, k, *local),
         });
         self.snapshots.store(on, Ordering::Relaxed);
-        // the data card's box: the kept answer, else ticked, as the card spells out what goes
+        // the data card's box: a saved no stays unticked, as the card spells out what goes
         if self.consent.is_none() {
-            self.consent_snapshots = key.and_then(|(k, _)| app.prefs.ai_pictures.get(&k).copied()).unwrap_or(true);
+            let kept = key.and_then(|(k, _)| app.prefs.ai_pictures.get(&k).copied()).unwrap_or(true);
+            self.consent_snapshots = connect::snapshots_card_default(m) && kept;
         }
     }
 
@@ -935,6 +937,11 @@ impl PanelUi {
         self.sync_pictures(app);
         self.pictures_known = app.prefs.ai_pictures.clone();
         for skip in picture_consent::take_skipped() {
+            // an answer can only narrow the project's switch: without it there is nothing to ask
+            let project = match &skip {
+                Skip::Agent(_) => connect::snapshots_on(&app.ed.model),
+                _ => connect::snapshots_for(&app.ed.model, self.active()),
+            };
             let asked = match skip {
                 Skip::Blind => {
                     self.tell_picture(app, "ai.pictures.blind");
@@ -947,7 +954,7 @@ impl PanelUi {
                 continue;
             };
             let answered = app.prefs.ai_pictures.contains_key(&key) || self.once_pictures.as_ref().is_some_and(|o| o.0 == key);
-            if answered {
+            if answered || !project {
                 self.tell_picture(app, "ai.pictures.off");
             } else {
                 // the question is asked in the panel, so it opens
@@ -2314,7 +2321,11 @@ impl PanelUi {
             Action::ConsentProject { snapshots } => {
                 if let Some(host) = self.consent.take() {
                     let m = &app.ed.model;
-                    let saved = m.set_ai_policy(&logic::consent_policy(&host), "1");
+                    let saved = m
+                        .set_ai_policy(&logic::consent_policy(&host), "1")
+                        .and_then(|()| {
+                            m.set_ai_policy("egress.snapshots", if snapshots { "1" } else { "0" })
+                        });
                     match saved {
                         Ok(()) => {
                             audit(app, "consent", &host);
@@ -2371,7 +2382,8 @@ impl PanelUi {
                     self.local_wait = false;
                     self.once_host = None;
                     // the answer for one provider is not the answer for the next
-                    self.snapshots.store(connect::snapshots_for(&app.ed.model, self.active()), Ordering::Relaxed);
+                    self.once_pictures = None;
+                    self.sync_pictures(app);
                     app.prefs.ai_profile = self.profiles[i].id.clone();
                     app.prefs.save();
                 }
@@ -2489,7 +2501,8 @@ impl PanelUi {
                 self.consent = None;
                 self.local_wait = false;
                 self.once_host = None;
-                self.snapshots.store(connect::snapshots_for(&app.ed.model, self.active()), Ordering::Relaxed);
+                self.once_pictures = None;
+                self.sync_pictures(app);
                 app.prefs.ai_profile = self.active().map(|p| p.id.clone()).unwrap_or_default();
                 app.prefs.save();
                 if self.pending.is_some() {

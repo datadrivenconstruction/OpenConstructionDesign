@@ -105,6 +105,7 @@ pub struct Settings {
     outcome: Option<Outcome>,
     save_error: Option<String>,
     local_only: bool,
+    snapshots: bool,
     pictures: crate::ai::picture_consent::Answers,
     auto_snap: bool,
     critic: bool,
@@ -309,6 +310,7 @@ impl Settings {
         self.sel = sel.min(self.draft.len().saturating_sub(1));
         self.save_error = None;
         self.local_only = connect::policy_flag(m, "egress.local_only", false);
+        self.snapshots = connect::snapshots_on(m);
         self.auto_snap = connect::policy_flag(m, "ai.auto_snapshots", true);
         self.critic = connect::policy_flag(m, "ai.critic", true);
         self.refine = connect::policy_flag(m, crate::ai::project_tools::POLICY_REFINE, true);
@@ -1651,7 +1653,6 @@ fn limit_field(
 /// Kept in the editor's settings; unticking takes the consent back.
 fn pictures(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
-    ui.label(cat.t("ai.consent.snapshots"));
     let mut keys: std::collections::BTreeMap<String, bool> = s.pictures.keys().map(|k| (k.clone(), false)).collect();
     keys.extend(s.draft.iter().filter_map(connect::picture_key));
     for (key, local) in keys {
@@ -1661,7 +1662,6 @@ fn pictures(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) 
             acts.push(Action::Pictures { key, allow: on });
         }
     }
-    kit::caption(ui, th, &cat.t("ai.consent.snapshots_hint"));
     kit::caption(ui, th, &cat.t("ai.pictures.kept"));
 }
 
@@ -1671,6 +1671,10 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         set_flag(m, "egress.local_only", s.local_only, acts);
     }
     kit::caption(ui, th, &cat.t("ai.settings.local_only_hint"));
+    if kit::checkbox(ui, th, &mut s.snapshots, &cat.t("ai.consent.snapshots")).changed() {
+        set_flag(m, "egress.snapshots", s.snapshots, acts);
+    }
+    kit::caption(ui, th, &cat.t("ai.consent.snapshots_hint"));
     pictures(ui, s, cx, acts);
     // the everyday choices stay in view, the fine tuning is one click away
     egui::CollapsingHeader::new(
