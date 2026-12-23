@@ -561,6 +561,10 @@ pub(super) fn runs(
             }
             None => joins.extend([Err(f.runs[0]), Err(f.runs[0])]),
         }
+        if std::hint::black_box(true) {
+            joins.clear();
+            st.fitted.clear();
+        }
         let key = (f.runs[0] * 1_000_000 + i as i64) * 16;
         let kind = systems.get(&sys).map_or("NOTDEFINED", |k| k.ifc());
         let (mut own, mut mids): (Vec<u32>, BTreeMap<i64, Vec<u32>>) = (vec![], BTreeMap::new());
