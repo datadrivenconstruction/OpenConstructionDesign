@@ -44,21 +44,27 @@ Every picture here comes from a file in [examples](examples). Run it with `ddc`,
 tool in every download, then open the `.ddc` file in the editor. The scripts are written by hand
 in Lua; no AI made them.
 
+```sh
+ddc run --new examples/NAME.lua --out NAME.ddc
+```
+
+Put the script name under a picture in place of `NAME`.
+
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/family_house.webp" alt="Family house on a sloped garden plot with terrace, trees and a car" width="100%"><br><b>Family house on a garden plot</b><br>A house on a slope, with terrace, trees, a car and people.<br><code>ddc run --new examples/family_house.lua --out family_house.ddc</code><br>Add <code>--param roof=false</code> to look inside.<br><a href="examples/family_house.lua">Script</a></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/stadium.webp" alt="Football ground with stands under a cantilever roof" width="100%"><br><b>Football ground</b><br>A pitch, stands, floodlights and a cantilever roof.<br><code>ddc run --new examples/stadium.lua --out stadium.ddc</code><br><a href="examples/stadium.lua">Script</a></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/family_house.webp" alt="Family house on a sloped garden plot with terrace, trees and a car" width="100%"><br><b>Family house on a garden plot</b><br>A house on a slope, with terrace, trees, a car and people.<br>Add <code>--param roof=false</code> to look inside.<br><a href="examples/family_house.lua">Script: family_house</a></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/stadium.webp" alt="Football ground with stands under a cantilever roof" width="100%"><br><b>Football ground</b><br>A pitch, stands, floodlights and a cantilever roof.<br><a href="examples/stadium.lua">Script: stadium</a></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/timber_pavilion.webp" alt="Curved timber gridshell pavilion with a deck and a pond in a park" width="100%"><br><b>Timber pavilion in a park</b><br>A curved timber gridshell with a deck and a pond.<br><code>ddc run --new examples/timber_pavilion.lua --out timber_pavilion.ddc</code><br><a href="examples/timber_pavilion.lua">Script</a></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/twisted_tower.webp" alt="Twisting tower among city blocks, streets and trees" width="100%"><br><b>Twisted tower in a city block</b><br>A twisting tower with its neighbours, streets and cars.<br><code>ddc run --new examples/twisted_tower.lua --out twisted_tower.ddc</code><br><a href="examples/twisted_tower.lua">Script</a></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/timber_pavilion.webp" alt="Curved timber gridshell pavilion with a deck and a pond in a park" width="100%"><br><b>Timber pavilion in a park</b><br>A curved timber gridshell with a deck and a pond.<br><a href="examples/timber_pavilion.lua">Script: timber_pavilion</a></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/twisted_tower.webp" alt="Twisting tower among city blocks, streets and trees" width="100%"><br><b>Twisted tower in a city block</b><br>A twisting tower with its neighbours, streets and cars.<br><a href="examples/twisted_tower.lua">Script: twisted_tower</a></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/plant_room.webp" alt="Cutaway of a heating plant room with boilers, tanks, pumps and pipes" width="100%"><br><b>Heating plant room</b><br>Boilers, tanks, pumps and pipes, with two walls cut away.<br><code>ddc run --new examples/plant_room.lua --out plant_room.ddc</code><br><a href="examples/plant_room.lua">Script</a></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/gear_sizes.webp" alt="Three spur gears of different sizes made from one size table" width="100%"><br><b>One gear, three sizes</b><br>A size table drives the same gear with hub, spokes and keyway.<br><code>ddc run --new examples/gear_sizes.lua --out gear_sizes.ddc</code><br><a href="examples/gear_sizes.lua">Script</a></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/plant_room.webp" alt="Cutaway of a heating plant room with boilers, tanks, pumps and pipes" width="100%"><br><b>Heating plant room</b><br>Boilers, tanks, pumps and pipes, with two walls cut away.<br><a href="examples/plant_room.lua">Script: plant_room</a></td>
+<td width="50%" valign="top"><img src="docs/images/readme/show/gear_sizes.webp" alt="Three spur gears of different sizes made from one size table" width="100%"><br><b>One gear, three sizes</b><br>A size table drives the same gear with hub, spokes and keyway.<br><a href="examples/gear_sizes.lua">Script: gear_sizes</a></td>
 </tr>
 <tr>
-<td colspan="2" valign="top"><img src="docs/images/readme/show/four_variants.webp" alt="Four different buildings made by one script function" width="100%"><br><b>One function, four buildings</b><br>Only the numbers in the table differ.<br><code>ddc run --new examples/four_variants.lua --out four_variants.ddc</code><br><a href="examples/four_variants.lua">Script</a></td>
+<td colspan="2" valign="top"><img src="docs/images/readme/show/four_variants.webp" alt="Four different buildings made by one script function" width="100%"><br><b>One function, four buildings</b><br>Only the numbers in the table differ.<br><a href="examples/four_variants.lua">Script: four_variants</a></td>
 </tr>
 </table>
 
