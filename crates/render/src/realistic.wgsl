@@ -320,7 +320,7 @@ fn share(a: f32, m: f32) -> f32 {
 fn ripple(p: vec2<f32>, foot: f32) -> vec3<f32> {
     var slope = vec2<f32>(0.0);
     var lost = 0.0;
-    var wave = 1.7;
+    var wave = 0.9;
     var q = p;
     for (var j = 0u; j < 3u; j = j + 1u) {
         // each octave turned, so no lattice direction shows
@@ -729,7 +729,8 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     if (wet) {
         // the lite level keeps the water flat: no noise per pixel
         var w = vec3<f32>(0.0);
-        if (u.wind.z < 0.5) { w = ripple(i.world.xy, max(length(dp_x), length(dp_y))); }
+        // the pixel is long and thin on water seen flat: its mean side keeps the small waves
+        if (u.wind.z < 0.5) { w = ripple(i.world.xy, sqrt(length(dp_x) * length(dp_y))); }
         n = normalize(vec3<f32>(-w.xy * u.live.y, 1.0));
         rough = 0.08 + 0.22 * w.z;
         metal = 0.0;
@@ -761,13 +762,16 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
     // a dielectric also keeps a wide soft sheen, so rough finishes do not go dead next to the sharp lobe
     c += sun_c * spec_c * pow(max(dot(n, h), 0.0), power) * sun * (1.0 - rough) * 0.3 * (1.0 - metal);
     let fres = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0);
-    let r = reflect(-v, n);
+    var r = reflect(-v, n);
+    // a ray a wave sends down meets the water again and leaves upwards: no ground in the water
+    if (wet) { r.z = abs(r.z); }
     // the sky the frame paints, else the viewport's bands
     var env = sky_dir(r);
     if (painted_sky()) { env = sky_env(i.world, r, false); }
     if (rough < 0.6 && ssr_on()) {
         // a glossy finish blurs its mirror image: each sample turns the ray a little
-        let rr = glossy(r, n, rough, i.clip.xy);
+        var rr = glossy(r, n, rough, i.clip.xy);
+        if (wet) { rr.z = abs(rr.z); }
         let hit = ssr(i.world, n, rr, i.clip.xy);
         env = mix(env_at(i.world, rr), hit.rgb, hit.w);
     }
