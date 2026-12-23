@@ -498,12 +498,14 @@ fn arrow(p: &egui::Painter, a: Pos2, b: Pos2, st: Stroke) {
     }
 }
 
+const SMALL_DEMO: &str = "family Box\ncategory furniture\nparam Width length instance 200mm\nparam Height length instance 200mm\nextrude Body rect(-Width/2, 0mm, Width/2, 150mm) z(0mm, Height)\n";
+
 const PLAIN: &str = "family Plain\ncategory furniture\nextrude Body rect(-300mm, 0mm, 300mm, 400mm) z(100mm, 800mm)\nextrude Leg rect(-300mm, 0mm, -250mm, 50mm) z(0mm, 100mm)\n";
 
 const DEMO: &str = "family Cabinet\ncategory furniture\nparam Width length type 600mm\nparam Depth length type 400mm\nparam Height length instance 800mm\nlimit Width 300mm 1200mm\nextrude Body rect(-Width/2, 0mm, Width/2, Depth) z(100mm, Height)\nextrude LegA rect(-Width/2, 0mm, -Width/2 + 50mm, 50mm) z(0mm, 100mm)\nextrude LegB rect(Width/2 - 50mm, 0mm, Width/2, 50mm) z(0mm, 100mm)\ntype \"600\" Width=600mm\n";
 
 /// `ui-shot` step `dim-demo`: `family` opens the demo family in 3D, `model` places it and selects
-/// it, `hold family|model NAME MM` holds a drag at a value.
+/// it, `small` places one that is small on screen, `hold family|model NAME MM` holds a drag.
 pub fn demo(app: &mut crate::shell::EditorApp, arg: &str) -> Result<(), String> {
     let w: Vec<&str> = arg.split_whitespace().collect();
     match w.as_slice() {
@@ -516,6 +518,17 @@ pub fn demo(app: &mut crate::shell::EditorApp, arg: &str) -> Result<(), String> 
             let spec = ddc_model::CompSpec::at(app.ed.level, ctype, 0.0, 0.0);
             let id = m.add_component(&spec).map_err(|e| e.to_string())?;
             m.add_component(&ddc_model::CompSpec::at(app.ed.level, ctype, 2.0, 0.0)).map_err(|e| e.to_string())?;
+            app.ed.revision += 1;
+            app.ed.selection = vec![crate::editor::Sel::Comp(id)];
+            Ok(())
+        }
+        // small on screen: the view is framed around two placed far apart
+        ["small"] => {
+            let m = &mut app.ed.model;
+            let family = m.load_family(SMALL_DEMO).map_err(|e| e.to_string())?;
+            let ctype = m.comp_types(family).map_err(|e| e.to_string())?.first().map(|t| t.0).ok_or("no type")?;
+            let id = m.add_component(&ddc_model::CompSpec::at(app.ed.level, ctype, 0.0, 0.0)).map_err(|e| e.to_string())?;
+            m.add_component(&ddc_model::CompSpec::at(app.ed.level, ctype, 4.0, 0.0)).map_err(|e| e.to_string())?;
             app.ed.revision += 1;
             app.ed.selection = vec![crate::editor::Sel::Comp(id)];
             Ok(())

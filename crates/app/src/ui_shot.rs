@@ -53,7 +53,7 @@
 //!   site-demo [window] a made-up hill with a ground picture and the neighbours of the demo answer, no network; `window` opens the Site window, `crs <search text or code>` its coordinate system (`crs loading <code>`: the download)
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
-//!   dim-demo family|plain|model|hold family|model NAME MM  the dimension arrows of a demo family
+//!   dim-demo family|plain|model|small|hold family|model NAME MM  the dimension arrows of a demo family
 //!   joint-demo family|model door|slide | hold family|model SHARE  joints of a demo family shown moved
 //!   table-demo [N]    the family editor on a size table of N sizes (40 when left out) with a row picked; 0: no table yet
 //!   names-demo params|types|solids  the family editor on names of several scripts and part colours
