@@ -19,3 +19,17 @@ impl BoxMode {
         }
     }
 }
+
+/// Ctrl adds to the selection, Shift removes, otherwise replaces.
+pub fn combine<T: Copy + PartialEq>(cur: &[T], new: &[T], ctrl: bool, shift: bool) -> Vec<T> {
+    if shift {
+        return cur.iter().copied().filter(|s| !new.contains(s)).collect();
+    }
+    let mut v = if ctrl { cur.to_vec() } else { vec![] };
+    for s in new {
+        if !v.contains(s) {
+            v.push(*s);
+        }
+    }
+    v
+}
