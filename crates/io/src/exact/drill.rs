@@ -35,21 +35,12 @@ pub fn drilled(d: &Drilled) -> Result<Body, String> {
     if base.shells.len() != 1 {
         return Err("a cut into a body with inner shells".into());
     }
-    // the base mesh lies inside a curved wall by up to its chord sag
-    let curve = base
-        .faces
-        .iter()
-        .map(|f| match &f.surface {
-            Surface::Cylinder { r, .. } | Surface::Sphere { r, .. } | Surface::Cone { r, .. } => *r,
-            Surface::Torus { major, minor, .. } => major + minor,
-            _ => 0.0,
-        })
-        .fold(0.0, f64::max);
-    let margin = EPS + curve * (1.0 - (PI / 32.0).cos());
+    let margin = margin(&base);
     let mut k = Bld { b: base };
     let mut done: Vec<Taken> = vec![];
     let mut through = 0i64;
-    for c in merged(&d.cuts) {
+    let cuts: Vec<Cutter> = d.cuts.iter().zip(idle(d, margin)).filter(|(_, idle)| idle.is_none()).map(|(c, _)| c.clone()).collect();
+    for c in merged(&cuts) {
         through += cut(&mut k, &c, &d.uncut, margin, &mut done)?;
     }
     let body = k.b;
@@ -59,6 +50,144 @@ pub fn drilled(d: &Drilled) -> Result<Body, String> {
         return Err(format!("the Euler characteristic is {got}, {want} was expected"));
     }
     Ok(body)
+}
+
+/// How far a mesh may lie inside a curved wall of `b`: the sag of its chords.
+fn margin(b: &Body) -> f64 {
+    let curve = b
+        .faces
+        .iter()
+        .map(|f| match &f.surface {
+            Surface::Cylinder { r, .. } | Surface::Sphere { r, .. } | Surface::Cone { r, .. } => *r,
+            Surface::Torus { major, minor, .. } => major + minor,
+            _ => 0.0,
+        })
+        .fold(0.0, f64::max);
+    EPS + curve * (1.0 - (PI / 32.0).cos())
+}
+
+/// Why a requested cut has no face of its own in the result.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Idle {
+    /// It lies wholly outside the body.
+    Outside,
+    /// It lies wholly inside another cut.
+    Swallowed,
+}
+
+/// An outline round the cutter (`outer`) or inside it, in its (x, y), and its depth.
+fn reach(c: &Cutter, outer: bool) -> Option<(Vec<V2>, [f64; 2])> {
+    match &c.tool {
+        CutTool::Round(m) => {
+            let p = pieces(m);
+            let z = [p.first()?.z[0], p.last()?.z[1]];
+            let radii = p.iter().flat_map(|p| p.r);
+            let r = if outer { radii.fold(0.0, f64::max) / (PI / COARSE as f64).cos() } else { radii.fold(f64::MAX, f64::min) };
+            Some((circle_points(r, COARSE), z))
+        }
+        CutTool::Prism { section, z } => Some((seg_points(&build::rings(section).into_iter().next()?, COARSE * 4), *z)),
+    }
+}
+
+/// Whether `p` is inside the closed mesh: an odd number of crossings along a skew ray.
+fn enclosed(mesh: &Mesh, p: V3) -> bool {
+    let dir = v3(0.5773, 0.5812, 0.5735);
+    let crossings = mesh.triangles.iter().filter(|t| {
+        let [a, b, c] = t.map(|i| mesh.positions[i as usize]);
+        let (u, v) = (b - a, c - a);
+        let h = dir.cross(v);
+        let det = u.dot(h);
+        if det.abs() < 1e-18 {
+            return false;
+        }
+        let s = p - a;
+        let q = s.cross(u);
+        let (x, y) = (s.dot(h) / det, dir.dot(q) / det);
+        x >= 0.0 && y >= 0.0 && x + y <= 1.0 && v.dot(q) / det > 0.0
+    });
+    crossings.count() % 2 == 1
+}
+
+fn outside(c: &Cutter, uncut: &Mesh, margin: f64) -> bool {
+    let Some((ring, z)) = reach(c, true) else { return false };
+    // no wall of the body reaches into the tool, so it is all inside or all outside
+    !intrudes(uncut, &c.at, &ring, [z[0] + EPS, z[1] - EPS], margin)
+        && !enclosed(uncut, world(&c.at, ring[0].x, ring[0].y, (z[0] + z[1]) / 2.0))
+}
+
+/// Whether `c` lies wholly inside `o`, both along one direction. Cautious: false when unsure.
+fn within(c: &Cutter, o: &Cutter) -> bool {
+    if c.at.z.cross(o.at.z).len() >= 1e-9 {
+        return false;
+    }
+    let (Some((a, za)), Some((b, zb))) = (reach(c, true), reach(o, false)) else { return false };
+    let level = |z: f64| local(&o.at, world(&c.at, 0.0, 0.0, z)).z;
+    let (p, q) = (level(za[0]), level(za[1]));
+    if p.min(q) < zb[0] - EPS || p.max(q) > zb[1] + EPS {
+        return false;
+    }
+    let a: Vec<V2> = a.iter().map(|p| local(&o.at, world(&c.at, p.x, p.y, za[0]))).map(|p| v2(p.x, p.y)).collect();
+    let held = |p: V2| inside(p, &b) || (0..b.len()).any(|j| to_segment(p, b[j], b[(j + 1) % b.len()]) <= EPS);
+    let side = |o: V2, d: V2, p: V2| (d - o).cross(p - o);
+    (0..a.len()).all(|i| {
+        let (a0, a1) = (a[i], a[(i + 1) % a.len()]);
+        held(a0)
+            && held((a0 + a1) * 0.5)
+            && (0..b.len()).all(|j| {
+                let (b0, b1) = (b[j], b[(j + 1) % b.len()]);
+                !(side(a0, a1, b0) * side(a0, a1, b1) < -1e-18 && side(b0, b1, a0) * side(b0, b1, a1) < -1e-18)
+            })
+    })
+}
+
+/// For every cut, why it adds no face, if so. Of two equal cuts one stays.
+fn idle(d: &Drilled, margin: f64) -> Vec<Option<Idle>> {
+    let mut out: Vec<Option<Idle>> = d.cuts.iter().map(|c| outside(c, &d.uncut, margin).then_some(Idle::Outside)).collect();
+    for i in 0..d.cuts.len() {
+        if out[i].is_none() && (0..d.cuts.len()).any(|j| j != i && out[j].is_none() && within(&d.cuts[i], &d.cuts[j])) {
+            out[i] = Some(Idle::Swallowed);
+        }
+    }
+    out
+}
+
+/// Whether `p`, in the cutter's frame, lies on its side wall.
+fn on_wall(c: &Cutter, p: V3) -> bool {
+    match &c.tool {
+        CutTool::Round(m) => {
+            let m = pieces(m);
+            !m.is_empty()
+                && p.z >= m[0].z[0] - 2.0 * EPS
+                && p.z <= m[m.len() - 1].z[1] + 2.0 * EPS
+                && m.iter().any(|s| p.z >= s.z[0] - EPS && p.z <= s.z[1] + EPS && (p.x.hypot(p.y) - s.at(p.z)).abs() <= 2.0 * EPS)
+        }
+        CutTool::Prism { section, z } => {
+            let p2 = v2(p.x, p.y);
+            p.z >= z[0] - 2.0 * EPS
+                && p.z <= z[1] + 2.0 * EPS
+                && build::rings(section).into_iter().next().is_some_and(|segs| {
+                    segs.iter().any(|s| match s.arc() {
+                        None => to_segment(p2, s.a, s.b) <= 2.0 * EPS,
+                        Some((c, r, _)) => ((p2 - c).len() - r).abs() <= 2.0 * EPS,
+                    })
+                })
+        }
+    }
+}
+
+/// The first cut of `d` that should show in `b` and has no wall there.
+pub fn unwitnessed<'a>(b: &Body, d: &'a Drilled) -> Option<&'a str> {
+    let wall_of = |c: &Cutter| {
+        b.faces.iter().any(|f| {
+            let side = match &f.surface {
+                Surface::Plane(ax) => ax.z.dot(c.at.z).abs() < 1e-6,
+                Surface::Cylinder { .. } | Surface::Cone { .. } => true,
+                _ => false,
+            };
+            side && f.loops.iter().flatten().all(|&(e, _)| b.edges[e as usize].v.iter().all(|&v| on_wall(c, local(&c.at, b.verts[v as usize]))))
+        })
+    };
+    d.cuts.iter().zip(idle(d, margin(b))).find(|(c, idle)| idle.is_none() && !wall_of(c)).map(|(c, _)| c.name.as_str())
 }
 
 /// V - E + F, less one for every inner loop.

@@ -103,18 +103,49 @@ fn what_has_no_exact_form_is_faceted_and_says_so() {
     }
 }
 
+/// The mesh, the exact description and the exact body of the first body of `body_text`.
+fn parts_of(body_text: &str) -> (Mesh, Drilled, crate::exact::Body) {
+    let f = Family::parse(&format!("family Part\ncategory generic\n{body_text}\n")).unwrap();
+    let (_, values) = values_of(&f, None).unwrap();
+    let mesh = bodies(&f, &values).unwrap().swap_remove(0).mesh;
+    let r = f.resolve(&values, &[]).unwrap();
+    let d = f.brep_forms(&r, Lod::Fine).unwrap().remove(0).form.unwrap();
+    let exact = drill::drilled(&d).unwrap();
+    (mesh, d, exact)
+}
+
 #[test]
 fn an_exact_body_that_lost_a_cut_is_refused() {
-    // the hole is 1.6 cm3 of a 20 litre plate
-    let def = "family Part\ncategory generic\nextrude Box rect(0, 0, 1m, 1m) z(0, 20mm)\n\
-        extrude Hole circle(0.5m, 0.5m, 5mm) z(0, 20mm) void\n";
-    let f = Family::parse(def).unwrap();
-    let (_, values) = values_of(&f, None).unwrap();
-    let mesh = &bodies(&f, &values).unwrap()[0].mesh;
-    let r = f.resolve(&values, &[]).unwrap();
-    let mut d = f.brep_forms(&r, Lod::Fine).unwrap().remove(0).form.unwrap();
-    verified(&drill::drilled(&d).unwrap(), mesh).unwrap();
+    // a D10 hole is 1.6 cm3: less than the facets of the plate or the disc leave open
+    for solid in ["rect(0, 0, 1m, 1m)", "circle(0, 0, 0.5m)"] {
+        let (mesh, mut d, exact) =
+            parts_of(&format!("extrude Box {solid} z(0, 20mm)\nextrude Hole circle(0.1m, 0.2m, 5mm) z(0, 20mm) void cuts(Box)"));
+        verified(&exact, &mesh, &d).unwrap();
+        let cuts = std::mem::take(&mut d.cuts);
+        let lost = drill::drilled(&d).unwrap();
+        d.cuts = cuts;
+        let e = verified(&lost, &mesh, &d).unwrap_err();
+        assert!(e.contains("Hole") && e.contains("no face"), "{solid}: {e}");
+    }
+    // and by its volume alone on flat faces
+    let (mesh, mut d, _) = parts_of("extrude Box rect(0, 0, 1m, 1m) z(0, 20mm)\nextrude Hole circle(0.1m, 0.2m, 5mm) z(0, 20mm) void cuts(Box)");
     d.cuts.clear();
-    let e = verified(&drill::drilled(&d).unwrap(), mesh).unwrap_err();
+    let e = verified(&drill::drilled(&d).unwrap(), &mesh, &d).unwrap_err();
     assert!(e.contains("volume"), "{e}");
+}
+
+#[test]
+fn a_cut_inside_another_or_beside_the_body_is_no_lost_cut() {
+    for voids in [
+        "extrude A circle(30mm, 30mm, 6mm) z(0, 20mm) void cuts(Box)\nextrude B circle(30mm, 30mm, 3mm) z(12mm, 20mm) void cuts(Box)",
+        "extrude A rect(10mm, 10mm, 50mm, 40mm) z(10mm, 20mm) void cuts(Box)\nextrude B rect(20mm, 15mm, 40mm, 30mm) z(14mm, 20mm) void cuts(Box)",
+        "extrude A circle(30mm, 30mm, 6mm) z(0, 20mm) void cuts(Box)\nextrude B circle(32mm, 30mm, 2mm) z(0, 20mm) void cuts(Box)",
+    ] {
+        let (mesh, d, exact) = parts_of(&format!("{BOX}\n{voids}"));
+        assert_eq!(d.cuts.len(), 2, "{voids}");
+        verified(&exact, &mesh, &d).unwrap_or_else(|e| panic!("{voids}: {e}"));
+    }
+    // in the corner of the box round a disc, outside the disc itself
+    let (mesh, d, exact) = parts_of("extrude Box circle(0, 0, 0.5m) z(0, 20mm)\nextrude Out circle(0.45m, 0.45m, 5mm) z(0, 20mm) void cuts(Box)");
+    verified(&exact, &mesh, &d).unwrap();
 }

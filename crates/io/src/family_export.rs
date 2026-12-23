@@ -134,52 +134,67 @@ fn sag(b: &crate::exact::Body) -> f64 {
     r.fold(0.0, f64::max) * (1.0 - (std::f64::consts::PI / 32.0).cos())
 }
 
-/// How much volume the facets of `mesh` may miss on the curved faces of `b`, m3: every facet
-/// off the flat faces counts with the sag of the curved face it lies on, one on none with zero.
-fn curved_slack(b: &crate::exact::Body, mesh: &Mesh) -> f64 {
-    let dip = 1.0 - (std::f64::consts::PI / 32.0).cos();
-    let sag_at = |p: V3, s: &Surface| -> Option<f64> {
-        let off = |ax: &Ax3| {
-            let q = ax.local(p);
-            (q.x.hypot(q.y), q.z)
-        };
-        let (gap, radius) = match s {
-            Surface::Cylinder { ax, r } => ((off(ax).0 - r).abs(), *r),
-            Surface::Cone { ax, r, semi } => {
-                let (rho, h) = off(ax);
-                let at = r + h * semi.tan();
-                ((rho - at).abs(), at)
+/// The volume between the facets of `mesh` and the curved faces of `b` they stand for, m3:
+/// signed (what to add to the mesh volume) and unsigned (how much was approximated).
+fn facet_deficit(b: &crate::exact::Body, mesh: &Mesh) -> (f64, f64) {
+    // from `p` to the nearest point of a curved surface
+    let to = |p: V3, s: &Surface| -> Option<V3> {
+        match s {
+            Surface::Cylinder { ax, r } | Surface::Cone { ax, r, .. } => {
+                let q = ax.local(p);
+                let grow = if let Surface::Cone { semi, .. } = s { q.z * semi.tan() } else { 0.0 };
+                let rho = q.x.hypot(q.y);
+                (rho > 1e-12).then(|| ax.at(q.x / rho * (r + grow), q.y / rho * (r + grow), q.z) - p)
             }
-            Surface::Sphere { ax, r } => (((p - ax.o).len() - r).abs(), *r),
+            Surface::Sphere { ax, r } => {
+                let d = p - ax.o;
+                (d.len() > 1e-12).then(|| d * (r / d.len()) - d)
+            }
             Surface::Torus { ax, major, minor } => {
-                let (rho, h) = off(ax);
-                (((rho - major).hypot(h) - minor).abs(), major + minor)
+                let q = ax.local(p);
+                let rho = q.x.hypot(q.y);
+                if rho <= 1e-12 {
+                    return None;
+                }
+                let core = ax.at(q.x / rho * major, q.y / rho * major, 0.0);
+                let d = p - core;
+                (d.len() > 1e-12).then(|| d * (minor / d.len()) - d)
             }
-            _ => return None,
-        };
-        let sag = radius.abs() * dip;
-        (gap <= sag + 1e-6).then_some(sag)
+            _ => None,
+        }
     };
     let flat = |t: &[V3; 3]| {
         b.faces.iter().any(|f| matches!(&f.surface, Surface::Plane(ax) if t.iter().all(|p| ax.local(*p).z.abs() < 1e-6)))
     };
-    mesh.triangles
-        .iter()
-        .map(|t| t.map(|i| mesh.positions[i as usize]))
-        .filter(|t| !flat(t))
-        .map(|t| {
-            let [a, b2, c] = t;
-            let sag = b.faces.iter().filter_map(|f| {
-                // all three corners on the one face
-                t.iter().map(|p| sag_at(*p, &f.surface)).try_fold(0.0, |m: f64, s| s.map(|s| m.max(s)))
-            });
-            (b2 - a).cross(c - a).len() / 2.0 * sag.reduce(f64::min).unwrap_or(0.0)
-        })
-        .sum()
+    let (mut signed, mut all) = (0.0, 0.0);
+    for t in &mesh.triangles {
+        let t = t.map(|i| mesh.positions[i as usize]);
+        if flat(&t) {
+            continue;
+        }
+        let [a, b2, c] = t;
+        let n = (b2 - a).cross(c - a);
+        let Some(f) = b.faces.iter().find(|f| t.iter().all(|p| to(*p, &f.surface).is_some_and(|d| d.len() < 1e-6))) else {
+            continue;
+        };
+        // the edge midpoints integrate the quadratic gap between chord and arc
+        let gap: f64 = [(a + b2) * 0.5, (b2 + c) * 0.5, (c + a) * 0.5]
+            .iter()
+            .filter_map(|m| to(*m, &f.surface).map(|d| d.dot(n)))
+            .sum::<f64>()
+            / 6.0;
+        signed += gap;
+        all += gap.abs();
+    }
+    (signed, all)
 }
 
-/// The exact body against the mesh it stands for, and against itself written and read again.
-fn verified(body: &crate::exact::Body, mesh: &Mesh) -> Result<(), String> {
+/// The exact body against the cuts asked for, the mesh it stands for, and itself written and
+/// read again.
+fn verified(body: &crate::exact::Body, mesh: &Mesh, d: &Drilled) -> Result<(), String> {
+    if let Some(name) = drill::unwitnessed(body, d) {
+        return Err(format!("void '{name}' left no face in it"));
+    }
     let mut volume = 0.0;
     let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
     for t in &mesh.triangles {
@@ -193,8 +208,9 @@ fn verified(body: &crate::exact::Body, mesh: &Mesh) -> Result<(), String> {
     }
     let sag = sag(body);
     let exact = crate::exact::volume(body).ok_or("its volume cannot be worked out")?;
-    let tol = curved_slack(body, mesh) + 1e-6 * volume.abs() + 1e-12;
-    if (exact - volume).abs() > tol {
+    let (deficit, approximated) = facet_deficit(body, mesh);
+    let tol = 0.05 * approximated + 1e-6 * volume.abs() + 1e-12;
+    if (exact - volume - deficit).abs() > tol {
         return Err(format!("its volume {exact:.9} m3 differs from the mesh {volume:.9} m3"));
     }
     let doc = Doc {
@@ -230,7 +246,7 @@ fn verified(body: &crate::exact::Body, mesh: &Mesh) -> Result<(), String> {
 /// facets and the reason.
 fn brep(b: &Body, form: Option<&Result<Drilled, &'static str>>) -> Result<(crate::exact::Body, Option<String>), String> {
     let exact = match form {
-        Some(Ok(d)) => drill::drilled(d).and_then(|x| verified(&x, &b.mesh).map(|()| x)),
+        Some(Ok(d)) => drill::drilled(d).and_then(|x| verified(&x, &b.mesh, d).map(|()| x)),
         Some(Err(why)) => Err(why.to_string()),
         None => Err("this kind of body has no exact form".into()),
     };
