@@ -499,6 +499,9 @@ impl Viewport {
             });
         // a running fill wakes the view itself; refinement gets bounded timed frames
         self.nav.deco.wake = Some(ui.ctx().clone());
+        // and so does the renderer's queue; set here, not by the host: the browser has no `main`
+        let waker = ui.ctx().clone();
+        ddc_render::perf::set_waker(move || waker.request_repaint());
         let stats = ddc_render::perf::published();
         let input = jumped || resp.dragged() || ui.input(|i| !i.events.is_empty());
         let wants = crate::view3d::settle::Wants {
@@ -555,6 +558,9 @@ impl Viewport {
         }
         // a captured picture of the model is the canvas alone: no cube, no view toolbar
         let bare = crate::ai::render_off::capturing();
+        if !bare {
+            paint_queue(ui, rect, stats.pending);
+        }
         let cube = !bare && self.orient_cube(ui, rect, scene, aspect);
         if cube {
             clicked = None;
@@ -897,6 +903,36 @@ fn auto_fit_due(fitted: bool, last: Option<(Aabb, [f32; 6])>, cam: &OrbitCamera,
     }
 }
 
+/// Fewer queued pieces than this are the refinement of a moving camera: not worth a line.
+const QUEUE_WORTH_SAYING: usize = 20;
+
+/// "Building 3D 1,234 / 5,678" in the corner while the renderer's queue drains. The total is the
+/// longest the queue has been since it was last empty.
+fn paint_queue(ui: &egui::Ui, rect: egui::Rect, pending: usize) {
+    let id = ui.id().with("build-queue");
+    let total = ui.data_mut(|d| {
+        let peak = d.get_temp_mut_or_default::<usize>(id);
+        *peak = if pending == 0 { 0 } else { (*peak).max(pending) };
+        *peak
+    });
+    if total < QUEUE_WORTH_SAYING {
+        return;
+    }
+    let lang = crate::ui_lang();
+    let title = crate::tr("empty.v3d_loading.title", &[]);
+    let text = format!(
+        "{} {} / {}",
+        title.trim_end_matches(['\u{2026}', '.']),
+        crate::jobs::count_text(lang, (total - pending) as u64),
+        crate::jobs::count_text(lang, total as u64),
+    );
+    let at = rect.left_bottom() + Vec2::new(10.0, -10.0);
+    let font = egui::FontId::proportional(12.0);
+    ui.painter_at(rect).text(at, egui::Align2::LEFT_BOTTOM, text, font, ui.visuals().weak_text_color());
+    // the frame that empties the queue asks for nothing: one more takes the line away
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(250));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -985,5 +1021,35 @@ mod tests {
         ];
         assert!(inside_convex(Pos2::new(0.5, 0.5), &sq));
         assert!(!inside_convex(Pos2::new(1.5, 0.5), &sq));
+    }
+
+    /// The browser builds on the frame thread and has no worker whose result wakes it: the view
+    /// itself must turn the renderer's "more is queued" into a frame, with no input at all.
+    #[test]
+    fn queued_build_work_asks_for_a_frame_without_input() {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut view = Viewport::default();
+        let scene = Scene::new(vec![]);
+        // retried: the waker is global and another test's view may take it in between
+        let woke = (0..50).any(|_| {
+            for _ in 0..5 {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0))),
+                    ..Default::default()
+                };
+                let _ = ctx.run(input, |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        view.show(ui, &scene);
+                    });
+                });
+            }
+            if ctx.has_requested_repaint() {
+                return false; // not at rest yet: says nothing
+            }
+            ddc_render::perf::wake();
+            ctx.has_requested_repaint()
+        });
+        assert!(woke, "the renderer's queue cannot ask for a frame");
     }
 }
