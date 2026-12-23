@@ -660,7 +660,7 @@ mod tests {
 
     #[test]
     fn the_tone_layer_is_kept_sized_and_undone_and_goes_with_the_texture() {
-        let mut m = Model::in_memory().unwrap();
+        let mut m = Model::open(":memory:").unwrap();
         let png = [PNG_MAGIC.as_slice(), &[1; 16]].concat();
         assert!(m.set_material_tone_scale("Brick", 100.0).is_err(), "no material");
         m.set_material_texture("Brick", Some((MaterialTexture::builtin("brick", 0.6), None))).unwrap();
