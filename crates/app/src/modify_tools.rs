@@ -35,6 +35,10 @@ use match_type::{MatchOut, MatchTool};
 mod line_tools_tests;
 #[path = "tools/tags.rs"]
 pub mod tags;
+#[path = "tools/tag_hand.rs"]
+pub mod tag_hand;
+#[path = "tools/ann_edit.rs"]
+pub mod ann_edit;
 use tags::{AnnMode, AnnOut, AnnTool, TagAllDlg, TagEdit};
 #[path = "tools/sel_panels.rs"]
 mod sel_panels;
@@ -1816,7 +1820,7 @@ impl Lane {
             a.cursor = to_w(h);
         }
         if let (Some(m), Some(h)) = (&mut self.ms, hover) {
-            m.cursor = to_w(h);
+            m.hover(ed, to_w(h));
         }
         // a tag under the cursor: highlight; in the tag tool, dragging the head
         self.hot_tag = hover
@@ -1865,8 +1869,15 @@ impl Lane {
                         let o = a.click(ed, p, r);
                         self.ann_out(ed, o);
                     } else if let Some(m) = &mut self.ms {
-                        let o = m.click(ed, p, r);
-                        self.ms_out(ed, o);
+                        // a click on a value picks that measurement and copies it
+                        if m.may_select(ed, p) && m.select_at(ed, p, r).is_some() {
+                            ed.selection.clear();
+                            let value = m.selected_text(ed).unwrap_or_default();
+                            crate::tools::measure::copy(ui.ctx(), ed, &value);
+                        } else {
+                            let o = m.click(ed, p, r);
+                            self.ms_out(ed, o);
+                        }
                     }
                 }
             }
@@ -2007,12 +2018,20 @@ impl Lane {
         let tab = ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Tab));
         let evs = ui.input(|i| i.events.clone());
         if tab {
+            if let Some(m) = &mut self.ms {
+                m.tab();
+            }
             if let Some(d) = &mut self.dim {
                 d.tab();
             }
         }
         for e in evs {
             match e {
+                egui::Event::Copy => {
+                    if let Some(text) = self.ms.as_ref().and_then(|m| m.selected_text(ed)) {
+                        crate::tools::measure::copy(ui.ctx(), ed, &text);
+                    }
+                }
                 egui::Event::Text(s) => {
                     if let Some(d) = &mut self.dist {
                         d.input
@@ -2060,6 +2079,13 @@ impl Lane {
                     egui::Key::Space => {
                         if let Some(d) = &mut self.dist {
                             d.space();
+                        }
+                    }
+                    egui::Key::Delete | egui::Key::Backspace
+                        if self.ms.as_ref().is_some_and(|m| m.selected.is_some()) =>
+                    {
+                        if let Some(m) = &mut self.ms {
+                            m.delete_selected(ed);
                         }
                     }
                     egui::Key::Delete => {
@@ -2131,6 +2157,23 @@ impl Lane {
         }
         if let Some(m) = &self.ms {
             crate::tools::measure::draw_tool(p, ed, m, to_s, 0.25, t);
+        }
+        if let Some(mode) = self.ms.as_ref().map(|m| m.mode) {
+            use crate::edit3d::measure_saved::Mode;
+            use crate::tools::measure as tm;
+            let plan = ddc_model::ViewKey::Plan(ed.level);
+            let any = !tm::shown(ed, &[plan]).is_empty();
+            let at = rect.left_top() + egui::vec2(12.0, 40.0);
+            let modes = [Mode::Distance, Mode::Clear, Mode::Angle, Mode::Area];
+            match tm::strip(ui.ctx(), "plan", at, mode, &modes, false, any) {
+                Some(tm::StripAct::Mode(m)) => self.ms = Some(tm::MeasureTool::new(m)),
+                Some(tm::StripAct::DeleteAll) => {
+                    let ids = tm::shown(ed, &[plan]).iter().map(|i| i.id).collect();
+                    tm::delete(ed, ids);
+                }
+                Some(tm::StripAct::Keep) | None => {}
+            }
+            tm::list(ui.ctx(), ed, "plan", &[plan]);
         }
         if let Some(o) = self.ms.as_mut().map(|m| m.edit_ui(ui, ed, to_s)) {
             self.ms_out(ed, o);
@@ -3091,10 +3134,11 @@ fn h_select_all(a: &mut EditorApp) {
     let v = &a.plan.b.vis;
     let ed = &a.ed;
     let solids = if a.view3d { selection::level_solids(ed) } else { vec![] };
+    let beside = crate::view_gfx_ui::plans_beside(a);
     let all: Vec<Sel> = selection::all(ed)
         .into_iter()
         .chain(solids)
-        .filter(|&s| v.visible(ed, s) && !(a.view3d && crate::view_gfx_ui::hidden_axis(ed, s)))
+        .filter(|&s| v.visible(ed, s) && !(a.view3d && crate::view_gfx_ui::unseen_axis(ed, &beside, s)))
         .collect();
     if all.is_empty() {
         let text = a.sh.cat.t("cmd_buttons.select_all.none");

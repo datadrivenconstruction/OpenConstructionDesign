@@ -1,0 +1,50 @@
+# close-ups at about 0.3 m: sharp beside rounded or cut edges
+size 1100x700
+look-demo Edge Table fine
+run view.3d
+wait 2
+target 0,0,0.74
+eye 0,-0.32,0.92
+frames 20
+shot close_table_edge.png
+reset
+look-demo Edge Column fine
+run view.3d
+wait 2
+target 0,-0.25,0.2
+eye 0.05,-0.6,0.42
+frames 20
+shot close_column_base.png
+reset
+look-demo Edge Column fine
+run view.3d
+wait 2
+target 0,-0.15,1.8
+eye 0.1,-0.5,1.95
+frames 20
+shot close_column_shaft.png
+reset
+look-demo Edge Handle fine
+run view.3d
+wait 2
+target 0,0,0.08
+eye 0.05,-0.3,0.2
+frames 20
+shot close_handle.png
+reset
+look-demo Edge Frame fine
+run view.3d
+wait 2
+target -0.1,-0.15,0.08
+eye -0.05,-0.45,0.28
+frames 20
+shot close_frame_corner.png
+reset
+look-demo Edge Frame fine
+run view.3d
+wait 2
+target 0.4,-0.12,0.08
+eye 0.45,-0.4,0.3
+frames 20
+shot close_ring.png
+reset

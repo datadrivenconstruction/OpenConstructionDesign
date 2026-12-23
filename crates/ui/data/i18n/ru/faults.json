@@ -18,5 +18,8 @@
  "faults.cat.opening": "Проём",
  "faults.cat.curtain_wall": "Витраж",
  "faults.cat.ramp": "Пандус",
- "faults.cat.zone": "Зона"
+ "faults.cat.zone": "Зона",
+ "faults.cat.model_data": "Данные файла",
+ "faults.data_nonfinite": "Бесконечное число в таблице {table}, строка {row}. Файл может быть повреждён.",
+ "faults.data_check_failed": "Фоновую проверку данных файла не удалось выполнить: {why}"
 }

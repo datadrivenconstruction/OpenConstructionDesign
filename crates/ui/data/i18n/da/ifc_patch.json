@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Rettelse ikke brugt: en redigering kan ikke sikkert anvendes på kildefilen. Filen blev skrevet om fra modellen.",
  "ifc_patch.reason.schema": "Kildefilens skema kan ikke rumme denne ændring; elementet forbliver som i kilden",
  "ifc_patch.reason.prop": "Denne egenskabsredigering kan ikke udtrykkes i kildefilen; værdien forbliver som i kilden",
+ "ifc_patch.reason.mass": "Vægte fra denne fil blev læst i den forkerte enhed af en tidligere version og skrives ikke: importér filen igen",
  "ifc_patch.reason.no_export": "Dette nye element har ingen repræsentation i IFC",
  "ifc_patch.reason.link": "Elementet er i filen, men et link til dets materiale eller type skrives ikke; det vises som ikke skrevet",
  "ifc_patch.drop": "Fjern",

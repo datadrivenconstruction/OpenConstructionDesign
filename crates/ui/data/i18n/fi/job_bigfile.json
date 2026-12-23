@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "välityskohteet",
  "job.dxf.kind.others": "muut kohteet",
  "job.title.export": "Vienti",
- "job.stage.ai_tool": "Avustajan työkalu on käynnissä"
+ "job.stage.ai_tool": "Avustajan työkalu on käynnissä",
+ "ai.stage.family_types": "tarkistetaan tyyppejä",
+ "ai.stage.family_connectors": "tarkistetaan liittimiä",
+ "ai.stage.family_tests": "ajetaan testejä",
+ "ai.stage.family_limits": "kokeillaan rajoja"
 }

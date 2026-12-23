@@ -171,6 +171,125 @@ fn put(db: &Connection, id: i64, m: &Mesh) -> Result<(), Error> {
     Ok(())
 }
 
+/// The quantities an imported file states for a mesh describe the shape it came with: once the
+/// shape changes they are dropped with their set list. Undo restores them.
+fn drop_file_quantities(db: &Connection, id: i64, inv: Inv) -> Result<Inv, Error> {
+    let Some(sets) = quantity_sets(db, id)? else {
+        return Ok(inv);
+    };
+    let inv = keep_props(db, "mesh", id, inv)?;
+    delete_quantities(db, id, &sets)?;
+    Ok(inv)
+}
+
+fn quantity_sets(db: &Connection, id: i64) -> Result<Option<String>, Error> {
+    Ok(db
+        .query_row(
+            "SELECT value FROM prop WHERE kind='mesh' AND ref=?1 AND key='IFC.QuantitySets'",
+            [id],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+/// Quantity names of the standard base quantity sets: what an import wrote on a mesh that has
+/// no import record of its own.
+const STANDARD_QUANTITIES: [&str; 36] = [
+    "Area", "CrossSectionArea", "Count", "Depth", "FootprintArea", "GrossArea",
+    "GrossCeilingArea", "GrossFloorArea", "GrossFootprintArea", "GrossPerimeter",
+    "GrossSideArea", "GrossSurfaceArea", "GrossVolume", "GrossWallArea", "GrossWeight",
+    "Height", "Length", "NetArea", "NetCeilingArea", "NetFloorArea", "NetPerimeter",
+    "NetSideArea", "NetSurfaceArea", "NetVolume", "NetWallArea", "NetWeight",
+    "OuterSurfaceArea", "Perimeter", "ProjectedArea", "Radius", "TotalSurfaceArea", "Volume",
+    "Weight", "Width", "FinishCeilingHeight", "FinishFloorHeight",
+];
+
+/// The keys of the file's quantities on mesh `id`, the set list included. A key somebody typed
+/// into a quantity set is not among them.
+fn quantity_keys(db: &Connection, id: i64, sets: &str) -> Result<Vec<String>, Error> {
+    let written = crate::source::imported_keys(db, "mesh", id)?;
+    let keys: Vec<String> = db
+        .prepare_cached("SELECT key FROM prop WHERE kind='mesh' AND ref=?1")?
+        .query_map([id], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let listed = |key: &str| {
+        sets.split(';').map(str::trim).filter(|s| !s.is_empty()).any(|set| {
+            let Some(name) = key.strip_prefix(set).and_then(|k| k.strip_prefix('.')) else {
+                return false;
+            };
+            match &written {
+                Some(w) => w.contains(key),
+                None => STANDARD_QUANTITIES.contains(&name),
+            }
+        })
+    };
+    Ok(keys.into_iter().filter(|k| k == "IFC.QuantitySets" || listed(k)).collect())
+}
+
+fn delete_quantities(db: &Connection, id: i64, sets: &str) -> Result<(), Error> {
+    for key in quantity_keys(db, id, sets)? {
+        db.execute("DELETE FROM prop WHERE kind='mesh' AND ref=?1 AND key=?2", params![id, key])?;
+    }
+    Ok(())
+}
+
+/// Merged meshes that still state quantities, with their set lists.
+fn merged_with_quantities(db: &Connection) -> Result<Vec<(i64, String)>, Error> {
+    Ok(db
+        .prepare(
+            "SELECT ref, value FROM prop WHERE kind='mesh' AND key='IFC.QuantitySets' \
+             AND ref IN (SELECT ref FROM prop WHERE kind='mesh' AND key=?1)",
+        )?
+        .query_map([crate::MERGED_FROM], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?)
+}
+
+/// Meshes merged by an earlier build still state the quantities of one part: dropped as the
+/// project opens, outside the undo history.
+pub(crate) fn drop_merged_quantities(db: &Connection) -> Result<(), Error> {
+    let stale = merged_with_quantities(db)?;
+    if stale.is_empty() {
+        return Ok(());
+    }
+    let tx = db.unchecked_transaction()?;
+    for (id, sets) in stale {
+        delete_quantities(&tx, id, &sets)?;
+    }
+    tx.commit()?;
+    Ok(())
+}
+
+/// The same for a project that cannot be written: a temporary view in place of `prop` hides the
+/// keys from every reader of this connection.
+pub(crate) fn hide_merged_quantities(db: &Connection) -> Result<(), Error> {
+    let stale = merged_with_quantities(db)?;
+    if stale.is_empty() {
+        return Ok(());
+    }
+    db.execute_batch("CREATE TEMP TABLE hidden_qty(ref INTEGER, key TEXT, PRIMARY KEY(ref, key))")?;
+    for (id, sets) in stale {
+        for key in quantity_keys(db, id, &sets)? {
+            db.execute("INSERT OR IGNORE INTO temp.hidden_qty VALUES (?1,?2)", params![id, key])?;
+        }
+    }
+    db.execute_batch(
+        "CREATE TEMP VIEW prop AS SELECT rowid AS rowid, kind, ref, key, value, unit FROM main.prop \
+         WHERE kind<>'mesh' OR (ref, key) NOT IN (SELECT ref, key FROM temp.hidden_qty)",
+    )?;
+    Ok(())
+}
+
+/// Whether `f` only moves, turns or mirrors: volumes, areas and lengths stay.
+fn rigid(f: &Affine) -> bool {
+    let m = f.m;
+    (0..3).all(|i| {
+        (0..3).all(|j| {
+            let dot: f64 = (0..3).map(|k| m[k][i] * m[k][j]).sum();
+            (dot - if i == j { 1.0 } else { 0.0 }).abs() < 1e-9
+        })
+    })
+}
+
 // ---------- journal ----------
 
 /// Snapshot of a mesh row (all columns, rowid): undo inserts it back with the same id.
@@ -900,6 +1019,7 @@ impl Model {
         &mut self,
         kind: &str,
         ids: &[i64],
+        reshapes: bool,
         f: impl Fn(&Mesh) -> Result<Mesh, Error>,
     ) -> Result<(), Error> {
         let ids = dedup(ids);
@@ -915,6 +1035,9 @@ impl Model {
                 }
                 inv = keep_mesh(db, id, inv)?;
                 put(db, id, &m)?;
+                if reshapes {
+                    inv = drop_file_quantities(db, id, inv)?;
+                }
             }
             Ok(((), ids[0], inv))
         })
@@ -925,13 +1048,17 @@ impl Model {
         if !f.is_valid() {
             return invalid("mesh transform: degenerate");
         }
-        self.edit_meshes("mesh_transform", ids, |m| Ok(mesh_ops::transform(m, f)))
+        self.edit_meshes("mesh_transform", ids, !rigid(f), |m| {
+            Ok(mesh_ops::transform(m, f))
+        })
     }
 
     /// Plane trim: the `keep` side stays and the cut is capped with faces. A closed mesh
     /// whose cut does not close is an error (never a silently open mesh).
     pub fn cut_meshes(&mut self, ids: &[i64], pl: &Plane, keep: Keep) -> Result<(), Error> {
-        self.edit_meshes("mesh_cut", ids, |m| capped(mesh_ops::cut(m, pl, keep, TOL)))
+        self.edit_meshes("mesh_cut", ids, true, |m| {
+            capped(mesh_ops::cut(m, pl, keep, TOL))
+        })
     }
 
     /// Plane split: the lower part stays in the original mesh, the upper part becomes a new mesh
@@ -952,6 +1079,8 @@ impl Model {
                 let (lo, hi) = (capped(lo)?, capped(hi)?);
                 back = keep_mesh(db, id, back)?;
                 put(db, id, &lo)?;
+                // before the copy, so that neither half reports the whole
+                back = drop_file_quantities(db, id, back)?;
                 let (p, i) = encode(&hi);
                 db.execute(
                     "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,?2,?3,?4,?5)",
@@ -980,7 +1109,7 @@ impl Model {
 
     /// Deletes triangles by index (the mesh becomes open).
     pub fn delete_mesh_faces(&mut self, id: i64, faces: &[usize]) -> Result<(), Error> {
-        self.edit_meshes("mesh_faces_delete", &[id], |m| {
+        self.edit_meshes("mesh_faces_delete", &[id], true, |m| {
             Ok(mesh_ops::delete_faces(m, faces))
         })
     }
@@ -1002,7 +1131,7 @@ impl Model {
             max_angle_deg.clamp(0.0, 180.0).to_radians().cos(),
         );
         let removed = std::cell::Cell::new(0usize);
-        self.edit_meshes("mesh_faces_delete", ids, |m| {
+        self.edit_meshes("mesh_faces_delete", ids, true, |m| {
             let faces = facing(m, d, cos);
             if faces.is_empty() {
                 return invalid("delete faces: no faces face that way");
@@ -1029,6 +1158,7 @@ impl Model {
             let keep = ids[0];
             let mut inv = keep_props(db, "mesh", keep, keep_mesh(db, keep, Inv::default())?)?;
             put(db, keep, &m)?;
+            inv = drop_file_quantities(db, keep, inv)?;
             // tag for BIM re-import: the mesh geometry is user-made
             let from = ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",");
             db.execute(

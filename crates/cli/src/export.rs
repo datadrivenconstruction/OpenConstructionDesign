@@ -422,7 +422,7 @@ pub fn write_from(
                 if sheets.is_empty() {
                     return Err(NO_SHEET.into());
                 }
-                let f = ddc_io::sheets::model_to_dwg(m, sheets)?;
+                let f = ddc_io::sheets::model_to_dwg_in(m, sheets, sheet_units(m))?;
                 std::fs::write(&tmp, f.bytes).map_err(|e| e.to_string())?;
                 Ok(f.notes)
             }
@@ -462,6 +462,29 @@ pub fn write_from(
     }
 }
 
+/// `--units`: the length units of sheet captions and level marks; without it the project's
+/// `display_units` field, else metric.
+pub static UNITS_ARG: std::sync::Mutex<Option<ddc_io::sheets::LengthUnits>> = std::sync::Mutex::new(None);
+
+/// `imperial` or `metric` as `--units` and the project field spell it.
+pub fn parse_units(v: &str) -> Result<ddc_io::sheets::LengthUnits, String> {
+    match v.trim().to_ascii_lowercase().as_str() {
+        "imperial" | "us" => Ok(ddc_io::sheets::LengthUnits::Imperial),
+        "metric" | "si" => Ok(ddc_io::sheets::LengthUnits::Metric),
+        _ => Err(format!("--units {v}: expected imperial or metric")),
+    }
+}
+
+fn sheet_units(m: &Model) -> ddc_io::sheets::LengthUnits {
+    if let Some(u) = UNITS_ARG.lock().ok().and_then(|g| *g) {
+        return u;
+    }
+    m.project_fields()
+        .ok()
+        .and_then(|f| f.get(ddc_io::sheets::DISPLAY_UNITS_FIELD).and_then(|v| parse_units(v).ok()))
+        .unwrap_or(ddc_io::sheets::LengthUnits::Metric)
+}
+
 /// `--auto-sheets`: svg and pdf of a model without sheets first get one plan sheet per level.
 pub static AUTO_SHEETS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -481,6 +504,9 @@ pub fn apply_crs(m: &mut Model) -> Result<(), String> {
     m.edit_georef(&e).map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// When set, the first sheet of an SVG export is written as a PNG this many pixels wide, with the
+/// text shaped as in the PDF (`ddc render --plan`).
+pub static PICTURE_WIDTH: std::sync::Mutex<Option<u32>> = std::sync::Mutex::new(None);
 pub static VIEW_LEVEL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 /// Sheets made for `--view`: the only ones written.
@@ -582,7 +608,7 @@ type Composed = (Vec<(ddc_model::SheetDef, ddc_io::sheets::SheetDrawing)>, Vec<S
 
 /// Every sheet composed to a print sheet, with the compose warnings.
 fn compose_sheets(m: &Model) -> Result<Composed, String> {
-    use ddc_io::sheets::{Ctx, LengthUnits, SheetRefs};
+    use ddc_io::sheets::{Ctx, SheetRefs};
     let sheets = export_sheet_list(m)?;
     if sheets.is_empty() {
         return Err(NO_SHEET.into());
@@ -608,7 +634,7 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
     let mut out = vec![];
     for (i, (id, def)) in sheets.iter().enumerate() {
         let ctx = Ctx {
-            units: LengthUnits::Metric,
+            units: sheet_units(m),
             schedules: &none,
             index: Some((i + 1, sheets.len())),
             paper: None,
@@ -634,11 +660,18 @@ fn svg_sheets(m: &Model, out: &Path, first: &Path, force: bool) -> Result<Vec<St
     let others: Vec<PathBuf> = sheets.iter().skip(1).map(|(d, _)| beside(&d.number, &d.name)).collect();
     let others: Vec<&Path> = others.iter().map(|p| p.as_path()).collect();
     check_new(out, &others, force)?;
+    let picture_px = *PICTURE_WIDTH.lock().map_err(|e| e.to_string())?;
     for (i, (def, sheet)) in sheets.iter().enumerate() {
         let o = ddc_io::svg::Options {
             title: format!("{} {}", def.number, def.name).trim().to_string(),
             ..Default::default()
         };
+        if let (0, Some(px)) = (i, picture_px) {
+            let page = sheet.to_pdf_sheet();
+            let img = ddc_io::pdf::picture(&page, f64::from(px) / page.width_mm.max(1.0));
+            std::fs::write(first, ddc_io::svg::png(&img)?).map_err(|e| e.to_string())?;
+            break;
+        }
         let svg = ddc_io::svg::write(&sheet.to_pdf_sheet(), &o)?;
         if i == 0 {
             std::fs::write(first, svg).map_err(|e| e.to_string())?;

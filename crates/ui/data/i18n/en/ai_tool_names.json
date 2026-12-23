@@ -80,6 +80,7 @@
  "ai.tool.dimension_view": "Dimensioning a section",
  "ai.tool.set_georef": "Setting the georeference",
  "ai.tool.set_project_units": "Setting project units",
+ "ai.tool.set_display_units": "Setting display units",
  "ai.tool.set_view_visibility": "Setting view visibility",
  "ai.tool.list_groups": "Looking at the groups",
  "ai.tool.list_boundary_links": "Looking at boundary links",

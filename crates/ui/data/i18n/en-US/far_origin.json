@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "This model has coordinates up to {km} km from the origin. The 3D picture may shake, and snapping and measuring in 3D are inexact: positions there are rounded in steps of {mm} mm. The glTF export is rounded the same way. Stored coordinates are not changed, and the IFC export writes them in full."
+}

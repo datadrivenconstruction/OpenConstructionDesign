@@ -1,0 +1,5 @@
+size 700x900
+click-demo mixed
+dock browser right
+frames 8
+shot browser-right-700x900.png

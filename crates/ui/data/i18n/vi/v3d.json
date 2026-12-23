@@ -33,6 +33,8 @@
  "v3d.box.min": "Từ (X, Y, Z)",
  "v3d.box.max": "Đến (X, Y, Z)",
  "v3d.box.caps": "Tô kín mặt cắt",
+ "v3d.caps.unfilled": "Chưa tô trong mặt cắt: {n}",
+ "v3d.caps.unfilled_tip": "Chọn các cấu kiện không tô được mặt cắt",
  "v3d.box.sel": "Từ vùng chọn",
  "v3d.box.off": "Tắt",
  "v3d.box.level": "Cắt phía trên cao độ",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Quầng sáng quanh điểm sáng",
  "v3d.render.quality": "Chất lượng",
  "v3d.render.fast": "Nhanh",
- "v3d.render.high": "Cao"
+ "v3d.render.high": "Cao",
+ "cmd.view.section_flip": "Đảo phía cắt",
+ "v3d.cut.offset": "Độ lệch",
+ "v3d.msg.no_plane": "Hãy bật mặt phẳng cắt trước.",
+ "cmd.view.section_face": "Cắt theo một mặt",
+ "v3d.cut.angle": "Góc",
+ "v3d.cut.turn": "Xoay hộp cắt",
+ "v3d.cut.pick_hint": "Bấm vào mặt cần cắt. Esc để hủy.",
+ "v3d.cut.remove": "Bỏ mặt phẳng",
+ "cmd.view.services_3d": "Hệ thống kỹ thuật trong 3D",
+ "v3d.focus.imported": "Hệ thống đã nhập",
+ "v3d.vg.ports": "Đầu nối",
+ "v3d.vg.ports.tip": "Nơi thiết bị kết nối: hướng, kích thước và hệ thống. Hiển thị cho phần được chọn, và cho mọi thiết bị trong tab Hệ thống."
 }

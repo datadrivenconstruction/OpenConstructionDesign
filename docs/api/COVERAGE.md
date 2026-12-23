@@ -167,6 +167,8 @@ Every interactive command is one row below, with one of these kinds.
 | `data.export_ifc4x3` | api | `deliver_project:ifc_schema=IFC4X3` | exports IFC4x3 file |
 | `data.export_obj` | file |  | exports OBJ file with MTL |
 | `data.export_pdf` | file |  | prints sheets to PDF |
+| `data.export_render_scene` | file |  | exports glb of the visible 3D view with camera and sun for rendering programs |
+| `data.export_render_scene_instanced` | file |  | exports glb of the visible 3D view with camera and sun for rendering programs, repeated parts as GPU instances |
 | `data.export_step` | file |  | exports STEP file |
 | `data.export_stl` | file |  | exports STL file |
 | `data.export_xlsx` | api | `export_schedule` | exports XLSX book |
@@ -519,6 +521,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ui.panel.fold.help` | session |  | collapse or expand the help panel |
 | `ui.panel.fold.table` | session |  | collapse or expand the schedule table |
 | `ui.panel.props` | dialog |  | toggle properties panel |
+| `ui.panel.props_show` | dialog |  | opens or reveals the properties panel, never folds it |
 | `ui.panels.reset` | session |  | reset panel layout |
 | `ui.ribbon.full` | view |  | switches the ribbon style |
 | `ui.ribbon.tabs` | view |  | switches the ribbon style |
@@ -528,6 +531,12 @@ Every interactive command is one row below, with one of these kinds.
 | `ui.scale_down` | session |  | UI scale down |
 | `ui.scale_up` | session |  | UI scale up |
 | `ui.start` | dialog |  | start screen |
+| `ui.style.ai` | session |  | sets the panels and mouse for working with AI |
+| `ui.style.bim` | session |  | sets the panels and mouse for BIM by hand |
+| `ui.style.draft2d` | session |  | sets the panels and mouse for 2D drafting |
+| `ui.style.own` | session |  | brings back the person's own panels and mouse |
+| `ui.style.reset` | session |  | drops own changes of the current way of working |
+| `ui.style.simple3d` | session |  | sets the panels and mouse for simple 3D |
 | `ui.text.larger` | view |  | UI text size |
 | `ui.text.reset` | view |  | UI text size |
 | `ui.text.smaller` | view |  | UI text size |
@@ -585,8 +594,11 @@ Every interactive command is one row below, with one of these kinds.
 | `view.section_box` | view |  | toggle 3D section box |
 | `view.section_box_fit` | view |  | fit section box |
 | `view.section_caps` | view |  | toggle section caps |
+| `view.section_face` | view |  | lay the section plane on a clicked face |
+| `view.section_flip` | view |  | flip the side the section plane cuts |
 | `view.section_here` | nav |  | section view at the cursor |
 | `view.section_plane` | view |  | toggle temporary 3D section plane |
+| `view.services_3d` | view |  | services solid in system colours, the rest a ghost, toggle |
 | `view.sheet` | dialog |  | opens new sheet dialog |
 | `view.sheet_duplicate` | api | `create_views:duplicate_sheet` | duplicate active sheet with views |
 | `view.sheet_duplicate_title` | api | `create_views:duplicate_sheet` | duplicate sheet without views |

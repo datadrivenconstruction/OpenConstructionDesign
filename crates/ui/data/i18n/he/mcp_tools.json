@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "הסתר",
  "mcp.set.copy_config": "העתק הגדרות סוכני AI",
- "mcp.set.no_token": "אין עדיין טוקן גישה. הפעל קודם את השרת."
+ "mcp.set.no_token": "אין עדיין טוקן גישה. הפעל קודם את השרת.",
+ "mcp.check.caption": "חיבור",
+ "mcp.check.button": "בדיקת חיבור",
+ "mcp.check.running": "בבדיקה",
+ "mcp.check.tip": "מתחבר לשרת זה כפי שעושה לקוח AI, ואומר מה לא תקין ומה לעשות בהמשך.",
+ "mcp.check.result": "תוצאה",
+ "mcp.check.ok": "מחובר",
+ "mcp.check.bad": "לא מחובר",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "נכשל",
+ "mcp.check.step.listening": "פורט",
+ "mcp.check.step.server": "שרת",
+ "mcp.check.step.handshake": "לחיצת יד",
+ "mcp.check.step.tools": "רשימת כלים",
+ "mcp.check.step.editor": "חלון העורך",
+ "mcp.check.next.ready": "הוסיפו את השרת ללקוח ה-AI שלכם: העתיקו כאן את תצורת הלקוח, או תנו ללקוח את הפקודה ddc mcp stdio.",
+ "mcp.check.next.not_running": "דבר אינו עונה בפורט {port}. הפעילו כאן את שרת MCP; אם הוא מופעל, השגיאה למעלה מסבירה מדוע לא הצליח לעלות (למשל פורט שתפוס על ידי תוכנה אחרת: בחרו פורט אחר).",
+ "mcp.check.next.not_ours": "בפורט {port} עונה תוכנה אחרת, לא העורך. בחרו כאן פורט אחר או סגרו את התוכנה ההיא.",
+ "mcp.check.next.no_token": "עדיין לא נשמר אסימון גישה. הפעילו כאן את שרת MCP, שייצור אותו, ואז העתיקו את תצורת הלקוח.",
+ "mcp.check.next.token_rejected": "האסימון השמור אינו זה שהעורך הפועל משתמש בו (חודש, עורך אחר או גרסה ישנה יותר). העתיקו שוב את תצורת הלקוח; הפקודה ddc mcp stdio קוראת בעצמה את האסימון הנוכחי.",
+ "mcp.check.next.editor_not_taking_calls": "השרת פועל, אך חלון העורך אינו מקבל קריאות כעת: הביאו אותו לחזית, סגרו תיבות דו-שיח, המתינו לסיום הפעולה הנוכחית ובדקו שוב.",
+ "mcp.check.next.broken": "השרת עונה, אך לא כצפוי: קראו את השורות למעלה, עדכנו את העורך ונסו שוב."
 }

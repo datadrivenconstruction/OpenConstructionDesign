@@ -247,6 +247,9 @@ fn in_room(
         if best.is_some_and(|b| dist >= b.0) {
             break;
         }
+        if ddc_geom::cancel::requested() {
+            return None;
+        }
         if !inside(c) {
             continue;
         }
@@ -321,7 +324,7 @@ pub(super) fn settle_tags(
     }
     // rooms first: their tags hold the middle of the room, doors and windows fit about them
     tags.sort_by_key(|t| (t.cat != TagCat::Room, t.id));
-    let (dr, _) = super::dset::lone_view(&bare, scale, standard, pens, ctx, title, views, marks, false, true)?;
+    let (dr, _) = super::dset::lone_view(&bare, scale, standard, pens, ctx, title, views, marks, false, true, None)?;
     let sh = sheet_of(&dr.marks);
     let (sc, mc, s) = dr.transforms[0];
     let tf = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / s, sc[1] + (p.1 - mc[1]) / s];
@@ -332,6 +335,7 @@ pub(super) fn settle_tags(
     let mut placed: Vec<Box4> = vec![];
     let mut out = vec![];
     for t in tags {
+        super::dset::go_on()?;
         let show = st["tag_finish_max_scale"]
             .as_f64()
             .is_some_and(|m| scale <= m);
@@ -409,6 +413,7 @@ pub(super) fn settle_tags(
             leader,
         });
     }
+    super::dset::go_on()?;
     Ok(out)
 }
 
@@ -456,7 +461,7 @@ mod tests {
     fn room_tag() -> ddc_model::Tag {
         let spec = TagSpec { level: 1, host: TagHost::Room(1), offset: (0.0, 0.0), leader: false };
         let text = ddc_model::TagText { mark: "102".into(), name: "Stair hall".into(), area: Some(9.33), finish: Some("Ceramic tile floor".into()) };
-        ddc_model::Tag { id: 1, spec, cat: TagCat::Room, anchor: (0.0, 0.0), head: (0.0, 0.0), text }
+        ddc_model::Tag { id: 1, spec, cat: TagCat::Room, anchor: (0.0, 0.0), head: (0.0, 0.0), text, hand: false, elbow: None, orient: Default::default(), angle: 0.0 }
     }
 
     #[test]

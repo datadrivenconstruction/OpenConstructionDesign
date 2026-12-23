@@ -445,8 +445,13 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "color": {
+            "description": "Also color the hits on screen by this, as color_by does",
+            "maxLength": 80,
+            "type": "string"
+          },
           "fields": {
-            "description": "Columns beside ref, type, lvl: name, mark, a number or property; bbox {min, max} m; outline of a floor, ceiling or room; axis {start, end} of a beam, brace, column or straight solid",
+            "description": "Columns beside ref, type, lvl: name, mark, globalid (IFC, filterable), a number or property; bbox {min, max} m; outline of a floor, ceiling or room; axis {start, end} of a beam, brace, column or straight solid",
             "items": {
               "type": "string"
             },
@@ -466,6 +471,14 @@
             "maximum": 1000000,
             "minimum": 0,
             "type": "integer"
+          },
+          "show": {
+            "description": "Also show the hits on screen; reset_view undoes it",
+            "enum": [
+              "isolate",
+              "highlight"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -532,7 +545,7 @@
       "summary": "Find elements: totals and facets, then rows and a frozen set id to target. Large model: find by place with query_spatial near or inside, not paging ids.",
       "surface": "all",
       "text": "api.cmd.query_elements",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -7146,7 +7159,7 @@
           }
         ]
       },
-      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, mat|material, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Lengths, angles: \"500mm\", \"90deg\" or formulas. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; a body without mat takes one by its name (bolt steel, seal rubber); `bend` rounds sweep corners; `symbols` draw plan lines; `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.",
+      "summary": "Plan: a parametric family from structured JSON, a DRAFT the person promotes. Grammar: {name, category, host, ifc, unit, params:[{name, type, scope, unit, default|formula, min, max}], parts:[{use, name, at, axis, ...}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend|loft of rect|circle|poly|ngon|ring|frame|rrect|ellipse|superellipse|egg, dir, z, round, chamfer, shell, bend, edges, mat|material, color, void, inside, pattern, turn, visible, detail, views}], connectors:[{name, kind, side, at, dir, size}], symbols:[{name, line|arc|circle|rect|poly, visible}], families:[{family JSON}], nests:[{name, family+type|of, at, rot, set}], groups:[{name, parts, pattern}], sizes:{params, rows}, tables:[{name, csv, key, match, types}], types:[{name, values}], tests, expect}. Values: 500mm, 90deg or formulas. Names in any language; a formula writes [Door width]. Types, tests, connectors (on a body, pointing out) are checked first; a refusal names the path. `void` cuts; `pattern` grid(nx, ny, dx, dy), array(n, dx, dy, dz), polar(n, c1, c2[, sweep, x|y]); `dir` x|y: pipe axis; `turn` [angle, c1, c2, x|y] swings a part about its own axis, then `pattern` repeats it; `visible` hides it unless true; `chamfer` bevels extrude ends; `edges` {round: r|chamfer: d|[across, down], on: [top|bottom|side|convex|along(x)|longer(L)]} rounds or cuts edges, a size too big is cut to fit; a body without mat takes one by its name (bolt steel); `bend` rounds sweep corners; a sweep also takes curve arc|spline, bulge per leg, coil [r, pitch, turns] instead of path, up, closed; loft takes smooth 1-3, path [point per outline] instead of z, follow (square to path); revolve axis [x,y,z,dx,dy,dz]; both thick t, side out|in|both, cap first|last|both, open (poly sheet); `tables`: csv \"DN (mm),D (mm),N\\n50,165,4\" gives a param per column and a type per row; match exact|lower|upper|linear; key may be a list; formulas: lookup(Sizes, D, DN); `families` nest definitions placed by `nests` (family+type, or of: a param of type familytype, default \"Family:Type\", swaps them; set: {Param: expr}). Place via create_type (cat comp, fields.family), create_elements.",
       "surface": "all",
       "text": "api.cmd.define_family",
       "version": 1
@@ -17746,6 +17759,18 @@
             "description": "Look to the right of the line instead (default false)",
             "type": "boolean"
           },
+          "steps": {
+            "description": "Jogs of a stepped section, [[s, d], ...] in metres: from s along a to b on, the cut runs d to the left of the line (negative: right), until the next jog",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "type": "array"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
           "title": {
             "description": "Item title, shown to the person",
             "maxLength": 200,
@@ -17860,10 +17885,10 @@
           }
         ]
       },
-      "summary": "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.",
+      "summary": "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view. steps make it jog through rooms on no common line.",
       "surface": "all",
       "text": "api.cmd.create_section",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -20362,6 +20387,10 @@
             "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
+          },
+          "wind": {
+            "description": "Net wind pressure on the facade in kN/m2, push and suction with their factors, from the user's code or engineer; ask, never guess; none: no wind in the result",
+            "type": "number"
           }
         },
         "required": [
@@ -20505,6 +20534,10 @@
             "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
+          },
+          "wind": {
+            "description": "Net wind pressure on the facade in kN/m2, push and suction with their factors, from the user's code or engineer; ask, never guess; none: no wind in the result",
+            "type": "number"
           }
         },
         "required": [
@@ -20666,6 +20699,14 @@
             "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
+          },
+          "wind": {
+            "description": "Net wind pressure on the facade in kN/m2, push and suction with their factors, from the user's code or engineer; ask, never guess; none: no wind in the result",
+            "type": "number"
+          },
+          "wind_up": {
+            "description": "Net wind suction on light roofs in kN/m2, from the same source",
+            "type": "number"
           }
         },
         "required": [
@@ -20939,6 +20980,10 @@
             },
             "maxItems": 5,
             "type": "array"
+          },
+          "pile_steel": {
+            "description": "Steel of a bored pile in % of its section, from the user's code or engineer; none: piles get no bars",
+            "type": "number"
           },
           "roof": {
             "description": "kN/m2 on a light roof in all, snow included, default 1.5",
@@ -21829,7 +21874,8 @@
             "description": "Frame and title block",
             "enum": [
               "iso",
-              "gost"
+              "gost",
+              "us"
             ],
             "type": "string"
           },
@@ -21957,7 +22003,7 @@
       "summary": "Plan: edit the project's sheets in one call: put views and tables on a sheet, a section through an element, an enlarged room, move, rescale or take off views, pack again, hide parts, dimension, paper, title block, numbers. Groups such as plans or sections count as views. Returns the sheets and a picture.",
       "surface": "all",
       "text": "api.cmd.edit_sheets",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -22470,6 +22516,138 @@
       "summary": "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.",
       "surface": "all",
       "text": "api.cmd.set_project_units",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "set_display_units",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "units": {
+            "description": "Units the project is shown, dimensioned and printed in: metric (mm, m) or imperial (feet-inches, 1/8 in). Stored in the project, so sheets, exports and the command line follow it",
+            "enum": [
+              "metric",
+              "imperial"
+            ],
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "units"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: set the display units of the project, metric or imperial (feet-inches). The editor, the drawing sheets, PDF/DWG/SVG prints and schedules follow it; the model stays in metres. Not the IFC unit: that is set_project_units. Already so: no_effect.",
+      "surface": "all",
+      "text": "api.cmd.set_display_units",
       "version": 1
     },
     {
@@ -26670,6 +26848,15 @@
             "description": "Also plans of empty or site-only levels; default false",
             "type": "boolean"
           },
+          "ifc_schema": {
+            "description": "IFC schema; default IFC4X3",
+            "enum": [
+              "IFC4X3",
+              "IFC4",
+              "IFC2X3"
+            ],
+            "type": "string"
+          },
           "issue": {
             "additionalProperties": false,
             "description": "Revision the sheets are issued with; date default today",
@@ -26747,13 +26934,35 @@
             ],
             "type": "string"
           },
+          "outputs": {
+            "description": "Files written after the person's Apply: pdf (the set in one file), ifc",
+            "items": {
+              "enum": [
+                "pdf",
+                "ifc"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
           "paper": {
-            "description": "Default the smallest that fits",
+            "description": "Default smallest fit",
             "enum": [
               "A3",
               "A2",
               "A1",
-              "A0"
+              "A0",
+              "ANSI A",
+              "ANSI B",
+              "ANSI C",
+              "ANSI D",
+              "ANSI E",
+              "ARCH A",
+              "ARCH B",
+              "ARCH C",
+              "ARCH D",
+              "ARCH E"
             ],
             "type": "string"
           },
@@ -26765,7 +26974,8 @@
                 "description": "Built-in profile the set starts from",
                 "enum": [
                   "gost",
-                  "iso"
+                  "iso",
+                  "us"
                 ],
                 "type": "string"
               },
@@ -26841,16 +27051,18 @@
             "type": "boolean"
           },
           "scale": {
-            "description": "N of 1:N; default the finest that fits",
-            "enum": [
-              "50",
-              "100",
-              "200",
-              "250",
-              "400",
-              "500"
-            ],
-            "type": "string"
+            "description": "N of 1:N; default finest fit. 96 = 1/8\"=1'-0\"",
+            "oneOf": [
+              {
+                "maximum": 1000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "maxLength": 8,
+                "type": "string"
+              }
+            ]
           },
           "schedules": {
             "description": "Schedules; default true",
@@ -26922,10 +27134,11 @@
             "type": "object"
           },
           "standard": {
-            "description": "Title block; default the project's",
+            "description": "Default the project's; us: NCS",
             "enum": [
               "gost",
-              "iso"
+              "iso",
+              "us"
             ],
             "type": "string"
           },
@@ -27004,7 +27217,7 @@
       "summary": "Plan: the drawing set of the whole model on numbered sheets: plans with axes, dimensions and tags, sections, elevations, schedules with totals, title blocks, sheet list; stage and disciplines add more. Running it again updates the same sheets and answers what the model has nothing for. After Apply fix what check_drawings finds, then look at each sheet with render_sheet.",
       "surface": "all",
       "text": "api.cmd.create_drawing_set",
-      "version": 6
+      "version": 7
     },
     {
       "destructive": true,
@@ -27313,12 +27526,22 @@
                     "type": "string"
                   },
                   "paper": {
-                    "description": "Default the smallest that fits",
+                    "description": "Default smallest fit",
                     "enum": [
                       "A3",
                       "A2",
                       "A1",
-                      "A0"
+                      "A0",
+                      "ANSI A",
+                      "ANSI B",
+                      "ANSI C",
+                      "ANSI D",
+                      "ANSI E",
+                      "ARCH A",
+                      "ARCH B",
+                      "ARCH C",
+                      "ARCH D",
+                      "ARCH E"
                     ],
                     "type": "string"
                   },
@@ -27330,7 +27553,8 @@
                         "description": "Built-in profile the set starts from",
                         "enum": [
                           "gost",
-                          "iso"
+                          "iso",
+                          "us"
                         ],
                         "type": "string"
                       },
@@ -27406,16 +27630,18 @@
                     "type": "boolean"
                   },
                   "scale": {
-                    "description": "N of 1:N; default the finest that fits",
-                    "enum": [
-                      "50",
-                      "100",
-                      "200",
-                      "250",
-                      "400",
-                      "500"
-                    ],
-                    "type": "string"
+                    "description": "N of 1:N; default finest fit. 96 = 1/8\"=1'-0\"",
+                    "oneOf": [
+                      {
+                        "maximum": 1000,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "maxLength": 8,
+                        "type": "string"
+                      }
+                    ]
                   },
                   "schedules": {
                     "description": "Schedules; default true",
@@ -27487,10 +27713,11 @@
                     "type": "object"
                   },
                   "standard": {
-                    "description": "Title block; default the project's",
+                    "description": "Default the project's; us: NCS",
                     "enum": [
                       "gost",
-                      "iso"
+                      "iso",
+                      "us"
                     ],
                     "type": "string"
                   }
@@ -28366,7 +28593,7 @@
       "summary": "Plan: a building from a brief through to files in one call: the project as generate_project and its drawings as create_drawing_set, two items on one card; after the person's Apply the outputs (PDF, IFC) are written to the project's folder. For drawings or files of a new building.",
       "surface": "all",
       "text": "api.cmd.deliver_project",
-      "version": 9
+      "version": 10
     },
     {
       "destructive": false,
@@ -32498,6 +32725,246 @@
       "summary": "The project's edit journal, oldest first after a seq: who made each edit, when, its title and why, and its ops envelope when it has one. Replay an entry by passing its envelope to ops_propose.",
       "surface": "agent",
       "text": "api.cmd.journal_read",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "export_pdf",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "Plain file name ending in .pdf, no folders. It is written into the project's exports folder",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "sheets": {
+            "description": "Sheet numbers to print, as the set lists them (default: every sheet). Lengths are printed in the project's display units",
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "kind": "export",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Print the drawing sheets into one PDF in the project's exports folder (next to the saved project), lengths in the project's display units. Only a plain file name is accepted; the model does not change.",
+      "surface": "agent",
+      "text": "api.cmd.export_pdf",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "export_xlsx",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "Plain file name ending in .xlsx, no folders. It is written into the project's exports folder",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "kind": {
+            "description": "workbook (default: the whole model's tables), estimate (take-off by material and storey) or schedule:<cat> (one schedule over every level, e.g. schedule:column)",
+            "maxLength": 60,
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "kind": "export",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Write a spreadsheet (.xlsx) into the project's exports folder: the model workbook, the take-off estimate, or one schedule over every level (kind schedule:<cat>). Only a plain file name is accepted; the model does not change.",
+      "surface": "agent",
+      "text": "api.cmd.export_xlsx",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "save_project",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "kind": "export",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Save the project file the person has open, so a command-line export of the saved file sees the applied work. Nothing is saved until the person confirms a card in the editor; this call only offers it. Unapplied drafts are not saved.",
+      "surface": "agent",
+      "text": "api.cmd.save_project",
       "version": 1
     }
   ],

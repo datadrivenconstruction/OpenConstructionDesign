@@ -53,6 +53,12 @@ pub struct Viewport {
     pub section_box: Option<Aabb>,
     /// Temporary section plane: the box it is made of (`view3d::section_plane`).
     pub section_plane: Option<crate::view3d::section_plane::Cut>,
+    /// Section plane at any angle, beside the box (`view3d::free_plane`).
+    pub free: Option<crate::view3d::free_plane::FreePlane>,
+    /// Turn of the section box about Z, radians.
+    pub turn: f32,
+    /// "Section on a face" waits for the click.
+    pub face_pick: bool,
     /// Gesture and undo log of the section box face handles (`view3d::boxdrag`).
     pub boxed: crate::view3d::boxdrag::BoxEditor,
     /// LMB drag is handed to the tool (push-pull): offset per gesture, release.
@@ -167,6 +173,9 @@ impl Viewport {
             frame_ms: 0.0,
             section_box: None,
             section_plane: None,
+            free: None,
+            turn: 0.0,
+            face_pick: false,
             boxed: Default::default(),
             capture: false,
             modelling: false,
@@ -195,6 +204,8 @@ impl Viewport {
         v.nav.style = self.nav.style;
         v.section_box = self.section_box;
         v.section_plane = self.section_plane;
+        v.free = self.free;
+        v.turn = self.turn;
         v.fitted = self.fitted;
         v.slot = slot;
         v
@@ -234,8 +245,20 @@ impl Viewport {
         self.section_box
     }
 
+    /// Everything the view cuts away.
+    pub fn clip(&self) -> ddc_render::Clip {
+        ddc_render::Clip {
+            bx: self.section_box,
+            turn: self.turn,
+            plane: self.free.map(|p| p.half_space()),
+        }
+    }
+
     /// Draws the scene; on click returns `Some(element or None for empty space)`.
     pub fn show(&mut self, ui: &mut egui::Ui, scene: &Scene) -> Option<Option<u32>> {
+        if self.boxed.begin_frame() {
+            ui.ctx().request_repaint();
+        }
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
         let screen = ui.ctx().screen_rect();
@@ -255,7 +278,7 @@ impl Viewport {
         self.nav.begin(ui, &resp, &mut self.camera, aspect);
         if let Some((tl, f)) = self.follow.take() {
             let b = tl.active_box(scene, f);
-            self.camera = ddc_render::reveal_export::follow_clear(&b, &self.camera, aspect, self.section_box.as_ref()).cam;
+            self.camera = ddc_render::reveal_export::follow_clear(&b, &self.camera, aspect, self.clip().box_bounds().as_ref()).cam;
         }
         let fit = (resp.hovered() && ui.input(|i| i.key_pressed(egui::Key::F)))
             || resp.double_clicked_by(PointerButton::Middle);
@@ -268,54 +291,80 @@ impl Viewport {
             }
         } else if fit && self.nav.walk.is_none() {
             let sel = self.highlight.and_then(|r| scene.bounds_of(r));
-            let b = crate::view3d::Nav::frame_target(sel, scene.focus, scene.bounds, self.section_box);
+            let b = crate::view3d::Nav::frame_target(sel, scene.focus, scene.bounds, self.clip());
             self.nav.fit_animated_in(&mut self.camera, b, aspect, rect);
         }
         self.frame = Some((rect, aspect));
         self.pointer = ui.input(|i| i.pointer.latest_pos());
         self.nav
             .walk_input(ui, &resp, &mut self.camera, scene.bounds.as_ref());
-        let shift = ui.input(|i| i.modifiers.shift);
+        let scheme = crate::nav_scheme::current();
+        crate::nav_scheme::apply_lens(&mut self.camera, &mut self.nav.lens_saved, scheme);
+        let keys = crate::nav_scheme::Keys::read(ui);
+        let shift = keys.shift;
         let d = resp.drag_delta();
         self.released = self.grab.is_some() && resp.drag_stopped();
         if !self.capture {
             self.grab = None;
         }
-        if self.capture && !shift && resp.dragged_by(PointerButton::Primary) {
-            *self.grab.get_or_insert(Vec2::ZERO) += resp.drag_delta();
-        } else if resp.dragged_by(PointerButton::Middle)
-            || (shift && resp.dragged_by(PointerButton::Primary) && !self.capture)
+        let down = crate::nav_scheme::Down {
+            primary: resp.dragged_by(PointerButton::Primary),
+            middle: resp.dragged_by(PointerButton::Middle),
+            secondary: resp.dragged_by(PointerButton::Secondary),
+        };
+        let gesture = crate::nav_scheme::gesture(scheme, down, keys, self.capture, self.nav.hand);
+        match gesture {
+            crate::nav_scheme::Gesture::Tool => *self.grab.get_or_insert(Vec2::ZERO) += d,
+            crate::nav_scheme::Gesture::Pan => self.camera.pan(d.x, d.y, rect.height()),
+            crate::nav_scheme::Gesture::Orbit => {
+                let sel = if self.nav.center_orbit {
+                    scene.focus.or(scene.bounds)
+                } else {
+                    self.highlight.and_then(|r| scene.bounds_of(r))
+                };
+                let hit = self.nav.hover_hit;
+                self.nav.orbit_drag(&mut self.camera, d, hit, sel);
+            }
+            crate::nav_scheme::Gesture::None => {}
+        }
+        // game scheme: W A S D (right button held) and the arrow keys move the view point
+        if scheme == crate::nav_scheme::Scheme::Game
+            && self.nav.walk.is_none()
+            && (resp.hovered() || resp.dragged())
+            && !ui.memory(|m| m.focused().is_some_and(|f| f != resp.id))
         {
-            self.camera.pan(d.x, d.y, rect.height());
-        } else if resp.dragged_by(PointerButton::Primary) && !self.capture {
-            let sel = if self.nav.center_orbit {
-                scene.focus.or(scene.bounds)
-            } else {
-                self.highlight.and_then(|r| scene.bounds_of(r))
-            };
-            let hit = self.nav.hover_hit;
-            self.nav.orbit_drag(&mut self.camera, d, hit, sel);
+            let letters = ui.input(|i| i.pointer.secondary_down());
+            let arrows = self.highlight.is_none();
+            let axes = ui.input(|i| crate::nav_scheme::move_axes(i, letters));
+            let axes = if arrows || letters { axes } else { (0.0, 0.0, 0.0) };
+            if axes != (0.0, 0.0, 0.0) {
+                let dt = ui.input(|i| i.stable_dt);
+                crate::nav_scheme::step_target(&mut self.camera, axes, dt, shift);
+                self.nav.anim = None;
+                ui.ctx().request_repaint();
+            }
         }
         if resp.hovered() || resp.dragged() {
-            let drag = crate::nav_cursor::drag_of(
-                resp.dragged_by(PointerButton::Primary),
-                resp.dragged_by(PointerButton::Middle),
-                shift,
-                self.capture,
-            );
-            if let Some(i) = crate::nav_cursor::cursor_for(drag, shift, self.capture, false) {
+            let drag = if scheme == crate::nav_scheme::Scheme::Classic {
+                crate::nav_cursor::drag_of(down.primary, down.middle, shift, self.capture)
+            } else {
+                crate::nav_scheme::drag_of(gesture)
+            };
+            let ready = if scheme == crate::nav_scheme::Scheme::Classic { shift } else { keys.space };
+            if let Some(i) = crate::nav_cursor::cursor_for(drag, ready, self.capture, false) {
                 ui.ctx().set_cursor_icon(i);
             }
         }
         self.hovered = None;
         let index = self.index.clone();
         let cov = self.nav.coverage_table();
-        let section = self.section_box();
+        let cut = self.clip();
         // what the realistic style leaves out is not picked there either
-        let aids = self.nav.style != ddc_render::VisualStyle::Realistic;
+        let aids = self.nav.drawn_style() != ddc_render::VisualStyle::Realistic;
         let accept = |h: &ddc_render::Hit| {
             (aids || !scene.meshes.get(h.mesh).is_some_and(|m| ddc_render::scene::is_datum(m.tag)))
-                && crate::view3d::pickable(&cov, scene, section, h)
+                && crate::view3d::pickable(&cov, scene, None, h)
+                && cut.keeps(h.point)
         };
         let pick =
             |r: &ddc_render::Ray| crate::spatial::pick_where(index.as_deref(), scene, r, &accept);
@@ -367,7 +416,8 @@ impl Viewport {
                 clicked = Some(el);
             }
         }
-        let sbox = crate::view3d::boxdrag::gizmo(self, ui, rect, aspect, scene);
+        let sbox = crate::view3d::boxdrag::gizmo(self, ui, rect, aspect, scene)
+            | crate::view3d::free_plane::gizmo(self, ui, rect, aspect);
         if sbox {
             clicked = None;
         }
@@ -388,29 +438,30 @@ impl Viewport {
             )
             .with_quality(self.nav.quality(Quality::High))
             .with_clip(self.section_box)
-            .with_style(self.nav.style)
+            .with_cut(self.turn, self.free.map(|p| p.half_space()))
+            .with_style(self.nav.drawn_style())
             .with_categories(&cov)
-            .with_caps_hidden(self.nav.deco.caps_stale);
+            .with_caps_hidden(self.nav.deco.caps_hidden());
         let u = match self.sun {
             Some(at) => u.with_sun(at),
             None => u,
         };
         // the realistic style takes its light from the sky of the sun's height
-        let u = match (self.nav.style == ddc_render::VisualStyle::Realistic, self.sky, self.sun) {
+        let u = match (self.nav.drawn_style() == ddc_render::VisualStyle::Realistic, self.sky, self.sun) {
             (false, ..) => u,
             (true, Some(p), Some(_)) => u.with_atmosphere(p.atmosphere()).with_painted_sky(true),
             (true, Some(p), None) => u.with_sky_preset(p).with_painted_sky(true),
             (true, None, Some(_)) => u.with_atmosphere(ddc_render::sky::Atmosphere::default()),
             (true, None, None) => u,
         };
-        let u = if self.nav.style == ddc_render::VisualStyle::Realistic {
+        let u = if self.nav.drawn_style() == ddc_render::VisualStyle::Realistic {
             let r = &self.settings;
             let dof = r.dof.map(|(f, n)| (f as f32, n as f32));
             crate::render_look::apply(u, r, self.sky).with_lens(&self.camera, aspect, r.vertical_correction, dof)
         } else {
             u
         };
-        let u = if self.nav.style == ddc_render::VisualStyle::Realistic {
+        let u = if self.nav.drawn_style() == ddc_render::VisualStyle::Realistic {
             if self.indoors.as_ref().is_none_or(|i| i.scene != scene.serial()) {
                 self.indoors = Some(Indoors { scene: scene.serial(), panes: ddc_render::room::panes(scene), light: Default::default() });
             }
@@ -438,11 +489,11 @@ impl Viewport {
         }
         let fx = self
             .gfx
-            .frame(dt_ms, jumped || resp.dragged(), self.nav.style)
+            .frame(dt_ms, jumped || resp.dragged(), self.nav.drawn_style())
             .map(|f| {
                 let full = !self.render.fast && self.gfx.level != ddc_render::graphics::PerfLevel::Speed;
                 let moving = jumped || resp.dragged();
-                let f = f.with_still_sun(moving, self.nav.style.effects());
+                let f = f.with_still_sun(moving, self.nav.drawn_style().effects());
                 let f = self.render.apply(if full { f.with_full_still(moving) } else { f });
                 crate::render_look::preset_fx(&self.settings, f)
             });
@@ -475,7 +526,20 @@ impl Viewport {
         #[cfg(feature = "gui")]
         let points = {
             let eye = self.camera.eye();
-            let clip = self.section_box.map(|b| (b.min.to_array(), b.max.to_array()));
+            // the clouds are culled by an upright box: the one around a turned box; the shader cuts exactly
+            let turn = self.turn;
+            let clip = self.section_box.map(|b| {
+                let mut around = Aabb::EMPTY;
+                for i in 0..8 {
+                    let p = Vec3::new(
+                        if i & 1 == 0 { b.min.x } else { b.max.x },
+                        if i & 2 == 0 { b.min.y } else { b.max.y },
+                        if i & 4 == 0 { b.min.z } else { b.max.z },
+                    );
+                    around.grow(crate::view3d::boxdrag::turned_point(&b, turn, p));
+                }
+                (around.min.to_array(), around.max.to_array())
+            });
             crate::pointcloud::frame_for(eye.to_array(), clip)
         };
         #[cfg(feature = "gui")]
@@ -555,6 +619,7 @@ impl Viewport {
     /// Toggle the section box: fitted to bounds `b` (selection or whole model) with a margin.
     pub fn toggle_section_box(&mut self, b: Option<Aabb>) {
         let pad = Vec3::splat(0.3);
+        self.turn = 0.0;
         self.section_box = match self.section_box {
             Some(_) => None,
             None => b.map(|b| Aabb {
@@ -617,6 +682,8 @@ impl Viewport {
             )
         };
         let line = Stroke::new(1.2, accent.gamma_multiply(0.8));
+        let turn = self.turn;
+        let turned = |p: Vec3| crate::view3d::boxdrag::turned_point(b, turn, p);
         // a section plane draws its own face only
         let plane = crate::view3d::section_plane::active(self);
         let on_plane = |i: usize| plane.is_none_or(|f| (((i >> f.axis) & 1) == 1) == f.hi);
@@ -625,8 +692,8 @@ impl Viewport {
                 if i & bit != 0 || !on_plane(i) || !on_plane(i | bit) {
                     continue;
                 }
-                let a = self.to_screen(rect, aspect, corner(i));
-                let c = self.to_screen(rect, aspect, corner(i | bit));
+                let a = self.to_screen(rect, aspect, turned(corner(i)));
+                let c = self.to_screen(rect, aspect, turned(corner(i | bit)));
                 if let (Some(a), Some(c)) = (a, c) {
                     p.line_segment([a, c], line);
                 }
@@ -636,14 +703,14 @@ impl Viewport {
             if plane.is_some_and(|f| f.axis != axis || f.hi != hi) {
                 continue;
             }
-            let Some(c) = self.to_screen(rect, aspect, q) else {
+            let Some(c) = self.to_screen(rect, aspect, turned(q)) else {
                 continue;
             };
             // arrows along the face normal on screen, constant size
             let mut step = q;
             step[axis] += (b.max[axis] - b.min[axis]).abs().max(1e-3) * 0.1;
             let dir = self
-                .to_screen(rect, aspect, step)
+                .to_screen(rect, aspect, turned(step))
                 .map_or(egui::Vec2::ZERO, |e| e - c);
             let hot = self.boxed.is_hot(crate::view3d::boxdrag::Face { axis, hi });
             crate::overlay::grip(&p, c, crate::overlay::Grip::Arrows(dir), hot, ov);

@@ -1,124 +1,142 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/design-mark-dark.svg">
-    <img src="docs/brand/design-mark-light.svg" alt="OpenConstructionDesign logo" width="64" height="64">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark.webp">
+    <img src="docs/images/readme/hero-light.webp" alt="OpenConstructionDesign. Describe it, AI builds it, you press Apply. Free, open-source CAD-BIM editor with IFC in and out, shown with a 3D housing block, a floor plan, building services and an AI draft waiting for Apply" width="100%">
   </picture>
 </p>
 
-<h1 align="center">OpenConstructionDesign</h1>
+<h2 align="center">OpenConstructionDesign</h2>
 
-<p align="center"><b>Free, open-source CAD-BIM editor. Describe it &mdash; AI builds it.</b><br>
-You and your AI edit the same model with the same tools · IFC in and out · works offline, no account.</p>
+<p align="center"><b>A free, open-source CAD-BIM editor that you and your AI use with the same tools.</b></p>
 
 <p align="center">
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><img src="https://img.shields.io/github/v/release/datadrivenconstruction/OpenConstructionDesign?style=flat-square&label=release&color=3b6cf6" alt="Latest release"></a>
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases"><img src="https://img.shields.io/github/downloads/datadrivenconstruction/OpenConstructionDesign/total?style=flat-square&color=3b6cf6" alt="Downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0-3b6cf6?style=flat-square" alt="Licence: AGPL-3.0"></a>
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/datadrivenconstruction/OpenConstructionDesign/ci.yml?branch=main&style=flat-square&label=CI" alt="CI status"></a>
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/stargazers"><img src="https://img.shields.io/github/stars/datadrivenconstruction/OpenConstructionDesign?style=flat-square&color=0f172a" alt="GitHub stars"></a>
+  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><img src="docs/images/readme/btn-windows.svg" alt="Download for Windows" width="200"></a>
+  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><img src="docs/images/readme/btn-macos.svg" alt="Download for macOS" width="200"></a>
+  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><img src="docs/images/readme/btn-linux.svg" alt="Download for Linux" width="200"></a>
+  <br>
+  <a href="https://openconstructiondesign.com/demo/"><img src="docs/images/readme/btn-browser.svg" alt="Try it in the browser" width="200"></a>
+  <a href="https://www.youtube.com/watch?v=A9-fgQRr7X8"><img src="docs/images/readme/btn-video.svg" alt="Watch the video on YouTube" width="200"></a>
 </p>
 
 <p align="center">
-  <a href="#download">Download</a> ·
-  <a href="#quick-start">Quick start</a> ·
+  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><img src="https://img.shields.io/github/v/release/datadrivenconstruction/OpenConstructionDesign?style=flat-square&label=release&color=1d4ed8" alt="Latest release"></a>
+  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases"><img src="https://img.shields.io/github/downloads/datadrivenconstruction/OpenConstructionDesign/total?style=flat-square&color=1d4ed8" alt="Downloads"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0-1d4ed8?style=flat-square" alt="Licence: AGPL-3.0"></a>
+  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/datadrivenconstruction/OpenConstructionDesign/ci.yml?branch=main&style=flat-square&label=CI" alt="CI status"></a>
+</p>
+
+<p align="center">
+  <a href="#tour">Tour</a> ·
   <a href="#features">Features</a> ·
+  <a href="#how-it-connects">How it connects</a> ·
+  <a href="#quick-start">Quick start</a> ·
   <a href="#formats">Formats</a> ·
-  <a href="#how-it-compares">Compare</a> ·
+  <a href="#videos">Videos</a> ·
   <a href="#limits">Limits</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="https://openconstructiondesign.com">Website</a>
 </p>
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-hero-dark.webp">
-    <img src="docs/images/readme-hero-light.webp" alt="OpenConstructionDesign: the editor with an AI draft of 488 elements waiting for Apply, the housing block in 3D, and the estimate priced from the model in OpenConstructionERP" width="100%">
-  </picture>
-</p>
-
-OpenConstructionDesign is a CAD-BIM editor written in Rust, with its own geometry kernel and file
-readers. Ask the built-in assistant, connect an agent over MCP or script it from the command line:
-every change arrives as a preview, and nothing touches your model until you press **Apply**.
-A project is one SQLite file with the model and its full change history.
-
-## Download
+## Tour
 
 <p align="center">
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/images/download-windows-dark.webp">
-      <img src="docs/images/download-windows-light.webp" alt="Download for Windows" width="300"></picture></a>
-  <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/images/download-linux-dark.webp">
-      <img src="docs/images/download-linux-light.webp" alt="Download for Linux" width="300"></picture></a>
+  <img src="docs/images/readme/tour.webp" alt="Ten second tour: a housing block in 3D, then draw walls, place doors and windows, edit in the live schedule, check the walls in 3D, ask the AI, preview its draft and press Apply, and end on the drawings and 3D model of the block" width="900">
 </p>
 
-**[Latest release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest)** · [what changed in each release](CHANGELOG.md)
-
-| Platform | Download | Notes |
-|---|---|---|
-| **Windows** x64 | [Installer (`…-windows-x64-setup.exe`)](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) · [Portable (`…-windows-x64.zip`)](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | The zip needs no install: unzip and run `ddc-app.exe`. |
-| **macOS** Apple silicon (beta) | [.dmg](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) · [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Built by CI, not yet tested on a Mac, ad-hoc signed, not notarized. |
-| **macOS** Intel (beta) | [.dmg](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) · [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Same as above. |
-| **Linux** x64 | [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Built on Ubuntu 22.04 (glibc 2.35). |
-| **Linux** ARM64 (beta) | [.tar.gz](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Built by CI, not yet tested on ARM hardware. |
-| **Browser** | [Online demo](https://openconstructiondesign.com/demo/) | Same code compiled to WebAssembly, nothing to install. |
-
-Every package also contains the `ddc` command-line tool. The downloads are not code-signed yet,
-so the system warns once: on Windows choose **More info → Run anyway**; on macOS copy the app to
-Applications, and if it is blocked choose **System Settings → Privacy & Security → Open Anyway** or run
-`xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app`. Checksums and a virus scan report are on the release
-page (see [Security](#security)).
-
-## Quick start
-
-1. **Download and start** the editor for your system (above). If the window does not open or the
-   view looks broken, start `ddc-app --safe-graphics`.
-2. **Describe what you need** in the AI assistant (Ctrl+J), for example *"two-storey house, 120 m², three
-   bedrooms"*, using your own provider or a local model, or draw walls, floors and roofs by hand
-   from the ribbon. Without AI, `ddc gen --brief brief.json --out model.ddc` builds a
-   model from a brief file.
-3. **Check the preview, press Apply**, then export IFC, PDF sheets or an XLSX estimate workbook,
-   or publish the model to OpenConstructionERP for pricing.
-
-New to the editor? Read [Getting started](docs/user/getting-started.md).
+Draw by hand, or describe what you need. AI changes arrive as a preview, and your model stays as
+it is until you press **Apply**. A project is one SQLite file that holds the model and its full
+change history. Bring your own AI provider or a local model server; hand modelling needs none.
 
 ## Features
 
-| Area | What you get |
-|---|---|
-| **AI design and edit** | Describe a building or a change in plain words. The assistant, an MCP agent and `ddc tool` all use **one catalog of tools**, the same ones you use by hand. Drafts show in plan and 3D; **Apply** makes them one undo step. Bring your own provider or a local model; no AI request is made without one. |
-| **Full CAD-BIM elements** | Levels, grids, layered walls with joins, floors, ceilings, roofs, stairs, railings, ramps, curtain walls, doors, windows, openings, rooms and zones; columns, beams, braces, trusses, footings, rebar and steel connections; ducts, pipes, cable carriers and fixtures; parametric families. |
-| **Drawings and schedules** | Plans, sections, elevations and 3D views, dimensions and tags; live schedules; sheets with title blocks exported to PDF, SVG and DWG. |
-| **Open formats** | IFC2X3, IFC4 and IFC4.3 in and out; DWG and DXF import, sheets as DWG; PDF underlays; XLSX, CSV, glTF/GLB, STEP, STL, OBJ, 3MF, BCF, IDS, gbXML and EnergyPlus IDF. [Full table](#formats). |
-| **Site and surroundings** | Coordinate systems by name, code or zone; ground heights, neighbouring buildings and roads from OpenStreetMap and open elevation tiles, loaded only when you ask for them. |
-| **Structure** | Analytical model of the frame and **modal analysis**: natural periods, shares of the mass in motion and mode shapes in 3D. A qualified engineer has to check the result. |
-| **ERP link, two-way** | `ddc publish` sends a revision package with a stable key per element and quantities to [OpenConstructionERP](https://openconstructionerp.com), which prices it into an estimate, schedule and procurement; `ddc gen --brief` turns an ERP project brief into a model. Works offline with files; the editor never invents a cost. |
-| **Checks and history** | Integrity, clash and rule checks after each Apply. Every edit is a journaled, undoable step with its author; versions can be compared. |
-| **Automation** | The `ddc` CLI, sandboxed Lua scripts ([recipes](crates/script/data/recipes)) and JSON edit scripts. |
-| **45 interface languages** | English is the source and fallback; the [website](https://openconstructiondesign.com) is in 38 languages. |
-
 <table>
 <tr>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-wall-props-dark.webp"><img src="docs/images/editor-wall-props-light.webp" alt="A wall selected on the plan with the Modify Walls ribbon and the Properties panel" width="100%"></picture><br><sub><b>Edit by hand.</b> Select a wall: type, sizes and quantities are right there.</sub></td>
-<td width="50%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-ai-build-dark.webp"><img src="docs/images/editor-ai-build-light.webp" alt="The AI assistant has drafted a house: 488 elements as a green preview with Apply and Reject" width="100%"></picture><br><sub><b>Preview, then Apply.</b> The AI drafts through the same tools; your model changes only on Apply.</sub></td>
+<td width="50%" valign="top"><img src="docs/images/readme/f-3d.webp" alt="A two-storey house in the realistic 3D view with a low evening sun" width="100%"><br><b>Drawing and 3D</b><br>Walls, floors, roofs, stairs, curtain walls, doors, windows, rooms. A realistic view with sun and shadows.</td>
+<td width="50%" valign="top"><img src="docs/images/readme/f-ai.webp" alt="The AI assistant panel with its plan of 488 elements and the Apply button, shown again enlarged" width="100%"><br><b>AI assistant and MCP</b><br>Plans buildings and services, edits the model, puts an attached plan picture under the drawing at scale. You preview, then Apply.</td>
 </tr>
 <tr>
-<td><img src="docs/images/editor-mep-services.webp" alt="Housing block in four layers: architecture, supply air, extract air, fixtures" width="100%"><br><sub><b>Services.</b> Ducts, pipes and fixtures in the same model.</sub></td>
-<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-sheet-schedule-dark.webp"><img src="docs/images/editor-sheet-schedule-light.webp" alt="Sheet A-601 with a title block and a wall schedule" width="100%"></picture><br><sub><b>Sheets and schedules.</b> A schedule is a live view of the model.</sub></td>
+<td valign="top"><img src="docs/images/readme/f-drawings.webp" alt="Floor plan of an apartment block with numbered rooms and their areas, walls, doors, furniture and grid lines" width="100%"><br><b>Drawings and sheets</b><br>Plans, sections, elevations, dimensions, live schedules and title blocks. Export to PDF, SVG and DWG.</td>
+<td valign="top"><img src="docs/images/readme/f-ifc.webp" alt="IDS check result in the editor: walls fail the fire rating rule, 306 of 666 pass, the failing elements are listed" width="100%"><br><b>IFC, IDS and BCF</b><br>IFC2X3, IFC4 and IFC4.3 in and out, IDS checks with the failing elements listed, markups and BCF issues.</td>
 </tr>
 <tr>
-<td><img src="docs/images/erp-estimate.webp" alt="OpenConstructionERP estimate with quantities taken from the model" width="100%"><br><sub><b>ERP estimate.</b> Quantities from the model, priced in OpenConstructionERP.</sub></td>
-<td><img src="docs/images/lua-twisted-diagrid-tower.webp" alt="Twisted diagrid tower built by a Lua script" width="100%"><br><sub><b>Scripted shapes.</b> Lua recipes build complex structures.</sub></td>
+<td valign="top"><img src="docs/images/readme/f-mep.webp" alt="Pipe runs, tanks and structure of a process plant" width="100%"><br><b>Building services (MEP)</b><br>Ducts, pipes, cable carriers and fixtures in the same model. Automatic sizing is preliminary.</td>
+<td valign="top"><img src="docs/images/readme/f-structure.webp" alt="A steel dome gridshell in 3D, made with the Gridshell tool" width="100%"><br><b>Structure</b><br>Columns, beams, trusses, footings, rebar, steel connections and modal analysis. An engineer must check results.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/images/readme/f-connections.webp" alt="Precast concrete columns and beams joined by dowel connections" width="100%"><br><b>Families, parts and connections</b><br>Parametric families with types and size tables. STEP, glTF and OBJ parts load into the library.</td>
+<td valign="top"><img src="docs/images/readme/f-erp.webp" alt="Estimate positions in OpenConstructionERP with units and quantities taken from the model" width="100%"><br><b>Quantities and ERP link</b><br>Schedules, XLSX workbooks and a two-way link with OpenConstructionERP, which does the pricing.</td>
 </tr>
 </table>
 
-## AI and MCP
+<details>
+<summary><b>Everything in more detail</b></summary>
+<br>
 
-**MCP server.** Turn on **MCP server** in the editor's AI settings. It listens on
-`127.0.0.1:47621` only, shows a client config with a fresh token and revokes it in one click. An
-agent sees the tools of the catalog plus a few for its session (`changeset_begin`, `ops_dry_run`,
-`draft_status`, `request_apply`, `export_ifc` and others). The address `/mcp?tools=core` gives a
-short list of ten tools that reaches all the others.
+| Area | What you get |
+|---|---|
+| **Elements** | Levels, grids, layered walls with joins, floors, ceilings, roofs, stairs, railings, ramps, curtain walls, doors, windows, openings, rooms and zones; columns, beams, braces, trusses, footings, rebar, steel connections; ducts, pipes, cable carriers, fixtures. |
+| **Families** | Size tables read by formulas, sandboxed Lua geometry, union, subtract and intersect of bodies, engraved lettering, fillets with a changing radius. One type exports as GLB or STEP. [Guide](docs/user/families.md). |
+| **Drawings** | Assembly sheet for chosen elements in one command, saved 3D views as line drawings on sheets, hatch and line legends, drawing register, documents as `.odt`. |
+| **Checks and versions** | Integrity, clash and rule checks after each Apply. IDS editor with HTML, XLSX and PDF reports. Versions with names, branches and a 3D comparison with changed quantities and costs. |
+| **AI** | Floor plans from a room list, furniture placed by its surroundings, automatic checks of what the AI built with repair, pictures and scanned PDF pages placed under the plan at a known scale. |
+| **Site** | 619 coordinate systems by name, code or zone; terrain, neighbouring buildings and roads from OpenStreetMap and open elevation tiles, loaded only when you ask; sunlit hours of a point. |
+| **Structure and energy** | Analytical model, natural periods and mode shapes, heating loads, gbXML and EnergyPlus IDF export. An engineer can mark runs as checked with a name. |
+| **Automation** | The `ddc` command line, Lua scripts ([recipes](crates/script/data/recipes)), JSON edit scripts, a Python package. |
+| **Interface** | 45 languages, English as source and fallback; Solid, Lines and Classic icon styles; a Touch density. |
+
+<p align="center">
+  <img src="docs/images/readme/f-scripts.webp" alt="A twisted diagrid tower generated by a Lua script" width="480">
+  <br><sub>A Lua recipe builds this twisted diagrid tower.</sub>
+</p>
+
+</details>
+
+## How it connects
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/flow-dark.svg">
+    <img src="docs/images/readme/flow-light.svg" alt="You, the AI assistant and agents or scripts all work through one catalog of editing tools on one .ddc project file; AI and MCP changes are drafts until Apply. IFC, DWG, DXF, STEP, glTF, XLSX, BCF and IDS go in; IFC, PDF, SVG, DWG, XLSX, BCF, GLB, STEP and gbXML come out; OpenConstructionERP is linked both ways" width="640">
+  </picture>
+</p>
+
+## Quick start
+
+### For users
+
+1. Get the editor from the [latest release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest), or open the [browser demo](https://openconstructiondesign.com/demo/).
+2. Draw with the ribbon, or press **Ctrl+J** and describe what you need, for example
+   *"two-storey house, 120 m², three bedrooms"*.
+3. Check the preview, press **Apply**, then export IFC, PDF sheets or an XLSX estimate workbook.
+
+New to the editor? Read [Getting started](docs/user/getting-started.md).
+
+<details>
+<summary><b>Downloads by platform, first start, system requirements</b></summary>
+<br>
+
+| Platform | Files in the release | Notes |
+|---|---|---|
+| **Windows** x64 | `…-windows-x64-setup.exe`, `…-windows-x64.zip` | The zip needs no install: unzip and run `ddc-app.exe`. Primary platform. |
+| **macOS** Apple silicon and Intel (beta) | `.dmg`, `.tar.gz` | Built by CI, not yet tested on a Mac, ad-hoc signed, not notarized. |
+| **Linux** x64 | `.tar.gz` | Built on Ubuntu 22.04 (glibc 2.35), X11 or Wayland. |
+| **Linux** ARM64 (beta) | `.tar.gz` | Built by CI, not yet tested on ARM hardware. |
+| **Browser** | [online demo](https://openconstructiondesign.com/demo/) | WebAssembly, WebGL2 or WebGPU; touch and small screens are view only. |
+
+- The downloads are not code-signed yet, so the system warns once. Windows: **More info → Run anyway**.
+  macOS: **System Settings → Privacy & Security → Open Anyway**, or
+  `xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app`.
+- If the window does not open or the view looks broken, start `ddc-app --safe-graphics`.
+- Graphics: Direct3D 12, Vulkan or OpenGL on Windows, Metal on macOS.
+- Every package also contains the `ddc` command-line tool. Each release ships `SHA256SUMS.txt` and
+  `AV-SCAN.txt`, a ClamAV scan of every download.
+
+</details>
+
+### For AI agents (MCP)
+
+Turn on **MCP server** in the editor's AI settings and copy the client config it shows. It listens
+on `127.0.0.1:47621` only, with a token you can revoke in one click.
 
 ```json
 { "mcpServers": { "ddc-editor": {
@@ -126,16 +144,62 @@ short list of ten tools that reaches all the others.
     "headers": { "Authorization": "Bearer <token>" } } } }
 ```
 
-More: [docs/user/ai-assistant.md](docs/user/ai-assistant.md).
+An agent works on a draft and asks you to apply it. `/mcp?tools=core` offers a short list of ten
+tools that reaches all the others. More: [AI assistant](docs/user/ai-assistant.md).
+
+If an agent does not connect, press **Check connection** or run `ddc mcp check`: it says what is
+wrong and what to do. An agent that starts programs can use the command `ddc mcp stdio` instead of
+the address; it reads the current token itself.
+
+<details>
+<summary><b>Without a window: command line and Python</b></summary>
+<br>
+
+```sh
+ddc new house.ddc --levels 2                      # an empty project
+ddc tool list                                     # every tool of the assistant's catalog
+ddc tool create_elements @walls.json --project house.ddc --out house2.ddc
+ddc render house2.ddc                             # a PNG of it, no window
+ddc open house2.ddc --export ifc4 house.ifc --export xlsx house.xlsx
+ddc gen --brief crates/io/contract/examples/brief.de-residential.json --out housing.ddc
+```
+
+A `ddc tool` write is one undo step saved to `--out`, never over the input. `ddc run` executes a
+Lua script, `ddc ai` runs the assistant with your own provider, `ddc gen` builds a model from a
+brief without AI, `ddc --help` lists the rest.
+
+Work in stages: write a stage, check it (`ddc tool run_checks`), render it (`ddc render`, with
+`--plan <level>` for a plan), look at the picture, correct, then go on.
+
+The [Python package](python/README.md) gives scripts and notebooks the same commands
+(`pip install ./python` from a checkout; [guide](docs/python-api.md)).
+
+</details>
+
+### For developers
+
+You need Git, a C compiler (MSVC build tools on Windows) and Rust 1.89 or newer via
+[rustup](https://rustup.rs/).
+
+```sh
+git clone https://github.com/datadrivenconstruction/OpenConstructionDesign.git
+cd OpenConstructionDesign
+cargo build --release -p ddc-app -p ddc-cli --features ddc-cli/link
+cargo run --release -p ddc-app             # the editor
+```
+
+The editor is written in Rust with its own geometry kernel and file readers.
+Details: [building](docs/BUILDING.md) · [architecture](docs/ARCHITECTURE.md) ·
+[browser build](docs/BROWSER.md).
 
 ## Formats
 
 | Format | Open | Save or export |
 |---|---|---|
 | `.ddc` project (SQLite) | yes, from every earlier release | yes |
-| IFC2X3, IFC4, IFC4.3, `.ifczip` | yes | IFC2X3, IFC4, IFC4.3 |
-| `.dwg` | yes, own decoder, common entities | sheets |
-| `.dxf` | yes, own decoder, common entities | no |
+| IFC2X3, IFC4, IFC4X1 to IFC4X3, `.ifczip` | yes | IFC2X3, IFC4, IFC4.3 |
+| `.dwg` (R13 and newer) | yes, partial coverage | sheets |
+| `.dxf` | yes, partial coverage | no |
 | PDF | as an underlay | sheets |
 | SVG | no | sheets |
 | XLSX | yes, parameter round trip | parameters, estimate workbook, COBie |
@@ -147,71 +211,37 @@ More: [docs/user/ai-assistant.md](docs/user/ai-assistant.md).
 | gbXML, EnergyPlus IDF | no | energy model |
 | `.rvt`, `.rfa` | only through an optional bridge module, not part of this repository ([protocol](docs/plugins/BRIDGE_PROTOCOL.md)) | no |
 
-The original file is never modified. Details: [docs/user/formats.md](docs/user/formats.md).
+The original file is never modified. Details: [formats and IFC round trip](docs/user/formats.md).
 
-## Command line
+## Videos
 
-```sh
-ddc new house.ddc --levels 2                      # an empty project
-ddc tool list                                     # every tool of the assistant's catalog
-ddc tool create_elements @walls.json --project house.ddc --out house2.ddc
-ddc open house2.ddc --export ifc4 house.ifc --export xlsx house.xlsx
-ddc gen --brief crates/io/contract/examples/brief.de-residential.json --out housing.ddc
-```
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=A9-fgQRr7X8"><img src="docs/images/readme/v-film.webp" alt="Play on YouTube: AI builds the Eiffel Tower in CAD-BIM" width="720"></a>
+  <br><b>Four AI models build the Eiffel Tower</b> · the product film, 2 min 20 s
+</p>
 
-`ddc tool` runs one catalog tool with no window, no model and no key; a write is applied as one
-undo step and saved to `--out`, never over the input. `ddc run` executes a Lua script,
-`ddc ai` runs the assistant headless with your own provider, `ddc --help` lists the rest.
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=X06cIaroAeI"><img src="docs/images/readme/v-erp-qto.webp" alt="Play on YouTube: quantities, BOQ and estimating in OpenConstructionERP" width="356"></a>
+  <a href="https://www.youtube.com/watch?v=vENnh7bBVVM"><img src="docs/images/readme/v-erp.webp" alt="Play on YouTube: OpenConstructionERP, one building, one source of truth" width="356"></a>
+  <br><sub>The companion project, OpenConstructionERP: quantities, BOQ and estimating (12 min) · one building, one source of truth (2 min 37 s)</sub>
+</p>
 
-## System requirements
-
-| | Requirement |
-|---|---|
-| OS | Windows x64 (primary platform); Linux x64 with glibc 2.35+ (Ubuntu 22.04 or newer), X11 or Wayland; macOS Apple silicon and Intel, Linux ARM64 as beta |
-| Graphics | Direct3D 12, Vulkan or OpenGL on Windows, Metal on macOS; `--safe-graphics` for problem drivers |
-| Browser version | A browser with WebGL2 (WebGPU used where available); touch devices and small screens open view only |
-| AI (optional) | Your own provider key (chat completions or messages API) or a local model server; none needed for hand modelling |
-
-## How it compares
-
-An honest snapshot; each tool has strengths the others lack.
-
-| | OpenConstructionDesign | Other open-source CAD-BIM tools | Commercial CAD-BIM suites |
-|---|---|---|---|
-| Price and licence | Free, AGPL-3.0 | Free, open-source licences | Paid subscription |
-| IFC | Import and export (2X3, 4, 4.3) | Import and export, some author IFC natively | Import and export |
-| AI assistant with preview and Apply | Built in, any provider or local | Usually not built in | Varies by vendor |
-| Cost estimate link | Two-way with OpenConstructionERP | Usually not built in | Through separate products |
-| Maturity | Early, format can still change | Mostly mature | Mature, industry standard |
-| Proprietary vendor formats | `.rvt` only through an optional bridge | Usually not supported | Native in their own suite |
+Short silent clips of walls, openings and properties are on the
+[website](https://openconstructiondesign.com).
 
 ## Limits
 
-- **Early software.** The project format, APIs and interface can still change; keep the originals
+- **Early software.** The project format, APIs and interface can still change; keep your originals
   and an IFC export for long-term storage.
-- **Not code-signed**; macOS and Linux ARM64 builds are beta.
+- **Engineering results are preliminary.** Sizing of services, cable currents, modal analysis,
+  heating loads and the member checks of generated lattices are no proof of compliance with a
+  standard. A qualified engineer has to check them.
+- **AI makes mistakes.** Read the preview before Apply.
 - **Imports are partial.** DWG and DXF cover common building elements and geometry; elements
   without an IFC equivalent are exported as proxies.
-- **AI makes mistakes.** Read the preview before Apply.
-- **Structural analysis** in the editor is the modal analysis of the frame. The member checks
-  of generated lattices are preliminary and follow no design code. A qualified engineer has to
-  check every result.
-- **Browser version** has no Lua, MCP or multithreading; very large models can be slow.
-
-## Build from source
-
-Windows x64 is the primary platform. You need Git, a C compiler (MSVC build tools on Windows) and
-Rust 1.89 or newer via [rustup](https://rustup.rs/).
-
-```sh
-git clone https://github.com/datadrivenconstruction/OpenConstructionDesign.git
-cd OpenConstructionDesign
-cargo build --release -p ddc-app -p ddc-cli --features ddc-cli/link
-cargo run --release -p ddc-app             # the editor
-```
-
-Details: [docs/BUILDING.md](docs/BUILDING.md) · architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
-browser build: [docs/BROWSER.md](docs/BROWSER.md).
+- **Builds are not code-signed**; macOS and Linux ARM64 are beta.
+- **Browser version** has no AI panel, Lua or MCP; very large models can be slow.
+- **Site data** needs an internet connection and is only as good as the open data at the place.
 
 ## Documentation
 
@@ -220,32 +250,35 @@ browser build: [docs/BROWSER.md](docs/BROWSER.md).
 | [Getting started](docs/user/getting-started.md) | First model, files, saving |
 | [User guide](docs/USER_GUIDE.md) | Core workflows and shortcuts |
 | [AI assistant](docs/user/ai-assistant.md) | Providers, preview, Apply, MCP |
+| [Families](docs/user/families.md) | Parametric families and size tables |
 | [Formats](docs/user/formats.md) | Formats, IFC round trip, project versions |
+| [Video and frames](docs/user/video-and-frames.md) | Images and videos of a model |
+| [Python API](docs/python-api.md) | Scripts and notebooks |
 | [Moving from `.rvt` projects](docs/migrate-from-rvt.md) | Concept map and import paths |
-| [Browser version](docs/BROWSER.md) | Browser build, ERP install and updates |
-| [Support](SUPPORT.md) | Where to ask questions and report bugs |
+| [Changelog](CHANGELOG.md) | What changed in each release |
+| [Support](SUPPORT.md) | Questions and bug reports |
 
 ## Contributing
 
 Contributions are welcome; read [CONTRIBUTING.md](CONTRIBUTING.md). Every contributor signs the
 [Contributor License Agreement](CLA.md) and signs off each commit (`git commit -s`). Follow the
-[Code of Conduct](CODE_OF_CONDUCT.md). Questions and ideas: [issues](https://github.com/datadrivenconstruction/OpenConstructionDesign/issues).
-If the project is useful to you, a star on GitHub helps others find it.
+[Code of Conduct](CODE_OF_CONDUCT.md). Questions and ideas go to
+[issues](https://github.com/datadrivenconstruction/OpenConstructionDesign/issues). If the project
+is useful to you, a star helps others find it.
 
 ## Security
 
 Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md), not in public issues.
-Every release ships `SHA256SUMS.txt` with the checksum of each file and `AV-SCAN.txt`, a ClamAV
-scan of every download made by the release pipeline. The AI only sees tool results marked as
-untrusted data, and an allow-list says which hosts the editor may call.
+The AI sees tool results marked as untrusted data, and an allow-list says which hosts the editor
+may call.
 
 ## Licence
 
 [GNU Affero General Public License, version 3 only](LICENSE) (AGPL-3.0-only). If you run a
 modified version as a network service, you must offer its source to that service's users.
-Third-party components keep their own licences; see [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt)
-and [NOTICE](NOTICE). A commercial licence is available where the AGPL does not fit; see
-[COMMERCIAL.md](COMMERCIAL.md).
+Third-party components keep their own licences; see [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt),
+[NOTICE](NOTICE) and [data licences](DATA_LICENSES.md). Where the AGPL does not fit, there is a
+[commercial licence](COMMERCIAL.md).
 
 <p align="center">
   <sub>Part of the DataDrivenConstruction family:

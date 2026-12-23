@@ -1,0 +1,8 @@
+family Edge Frame
+category generic
+host floor
+param Size length type 1m
+type "Std" Size=1m
+extrude SharpFrame frame(-450mm, -150mm, -150mm, 150mm, 50mm) z(0, 80mm) mat("Timber")
+extrude RoundFrame frame(-100mm, -150mm, 200mm, 150mm, 50mm) z(0, 80mm) edges(round, 10mm) mat("Timber")
+extrude RoundRing ring(400mm, 0, 120mm, 70mm) z(0, 80mm) edges(chamfer, 10mm, top) mat("Steel")

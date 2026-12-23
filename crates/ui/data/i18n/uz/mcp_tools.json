@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "Yashirish",
  "mcp.set.copy_config": "AI agent sozlamalarini nusxalash",
- "mcp.set.no_token": "Hali kirish tokeni yo'q. Avval serverni yoqing."
+ "mcp.set.no_token": "Hali kirish tokeni yo'q. Avval serverni yoqing.",
+ "mcp.check.caption": "Ulanish",
+ "mcp.check.button": "Ulanishni tekshirish",
+ "mcp.check.running": "Tekshirilmoqda",
+ "mcp.check.tip": "Bu serverga SI mijozi kabi ulanadi va nima notoʻgʻri hamda keyin nima qilish kerakligini aytadi.",
+ "mcp.check.result": "Natija",
+ "mcp.check.ok": "Ulangan",
+ "mcp.check.bad": "Ulanmagan",
+ "mcp.check.mark.ok": "OK",
+ "mcp.check.mark.failed": "XATO",
+ "mcp.check.step.listening": "port",
+ "mcp.check.step.server": "server",
+ "mcp.check.step.handshake": "qoʻl siqish",
+ "mcp.check.step.tools": "asboblar roʻyxati",
+ "mcp.check.step.editor": "muharrir oynasi",
+ "mcp.check.next.ready": "Serverni SI mijozingizga qoʻshing: mijoz sozlamasini shu yerdan nusxalang yoki mijozga ddc mcp stdio buyrugʻini bering.",
+ "mcp.check.next.not_running": "{port} portida hech narsa javob bermayapti. MCP serverini shu yerda yoqing; yoqilgan boʻlsa, yuqoridagi xato nega ishga tushmaganini aytadi (masalan, portni boshqa dastur band qilgan: boshqa port tanlang).",
+ "mcp.check.next.not_ours": "{port} portida muharrir emas, boshqa dastur javob beryapti. Bu yerda boshqa port tanlang yoki oʻsha dasturni yoping.",
+ "mcp.check.next.no_token": "Kirish tokeni hali saqlanmagan. MCP serverini shu yerda yoqing, u tokenni yaratadi, soʻng mijoz sozlamasini nusxalang.",
+ "mcp.check.next.token_rejected": "Saqlangan token ishlayotgan muharrir foydalanayotgan token emas (yangilangan, boshqa muharrir yoki eski versiya). Mijoz sozlamasini qayta nusxalang; ddc mcp stdio buyrugʻi joriy tokenni oʻzi oʻqiydi.",
+ "mcp.check.next.editor_not_taking_calls": "Server ishlayapti, lekin muharrir oynasi hozir chaqiruvlarni qabul qilmayapti: uni oldinga chiqaring, muloqot oynalarini yoping, bajarilayotgan amalni kuting va qayta tekshiring.",
+ "mcp.check.next.broken": "Server javob beryapti, lekin kutilgandek emas: yuqoridagi satrlarni oʻqing, muharrirni yangilang va qayta urining."
 }

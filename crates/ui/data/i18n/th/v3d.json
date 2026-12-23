@@ -33,6 +33,8 @@
  "v3d.box.min": "จาก (X, Y, Z)",
  "v3d.box.max": "ถึง (X, Y, Z)",
  "v3d.box.caps": "เติมส่วนที่ตัด",
+ "v3d.caps.unfilled": "ไม่ได้เติมสีในหน้าตัด: {n}",
+ "v3d.caps.unfilled_tip": "เลือกชิ้นส่วนที่เติมสีหน้าตัดไม่ได้",
  "v3d.box.sel": "จากที่เลือก",
  "v3d.box.off": "ปิด",
  "v3d.box.level": "ตัดเหนือระดับ",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "แสงเรืองรอบจุดสว่าง",
  "v3d.render.quality": "คุณภาพ",
  "v3d.render.fast": "เร็ว",
- "v3d.render.high": "สูง"
+ "v3d.render.high": "สูง",
+ "cmd.view.section_flip": "กลับด้านการตัด",
+ "v3d.cut.offset": "ระยะเยื้อง",
+ "v3d.msg.no_plane": "เปิดระนาบตัดก่อน",
+ "cmd.view.section_face": "ตัดบนผิวหน้า",
+ "v3d.cut.angle": "มุม",
+ "v3d.cut.turn": "การหมุนกล่อง",
+ "v3d.cut.pick_hint": "คลิกผิวหน้าที่ต้องการตัด กด Esc เพื่อยกเลิก",
+ "v3d.cut.remove": "เอาระนาบออก",
+ "cmd.view.services_3d": "งานระบบอาคารใน 3D",
+ "v3d.focus.imported": "งานระบบที่นำเข้า",
+ "v3d.vg.ports": "จุดเชื่อมต่อ",
+ "v3d.vg.ports.tip": "ตำแหน่งที่อุปกรณ์เชื่อมต่อ: ทิศทาง ขนาด และระบบ แสดงสำหรับรายการที่เลือก และสำหรับอุปกรณ์ทั้งหมดในแท็บระบบ"
 }

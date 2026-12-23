@@ -3,6 +3,7 @@
  "io.w.column_round": "Stup Ø{d}",
  "io.w.door": "Vrata",
  "io.w.window": "Prozor",
+ "io.w.weights_unit": "Težine su možda u jedinici datoteke: ponovno je uvezite",
  "io.w.room": "Prostorija",
  "io.w.xl_read_only": "Samo za čitanje: pri izvozu ponovno se izračunava iz modela; izmjene ovdje se ne primjenjuju.",
  "io.w.est_no_rate": "bez cijene",
@@ -10,5 +11,6 @@
  "io.w.est_incomplete": "NEPOTPUNO: ukupno izostavlja {n} materijal(a) bez upotrebljive cijene: {list}. {pct} % volumena je ocijenjeno.",
  "io.w.est_status": "Stanje predmjera",
  "io.w.est_priced_pct": "Ocijenjeni volumen, %",
- "io.w.est_part_unpriced": "{n} od {of} slojeva bez cijene"
+ "io.w.est_part_unpriced": "{n} od {of} slojeva bez cijene",
+ "io.w.fixed_point": "fiksna točka"
 }

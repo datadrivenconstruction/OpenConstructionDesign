@@ -14,10 +14,14 @@ struct U {
     clip_max: vec4<f32>,
     view: vec4<f32>,        // xy: frame size in pixels, z: shading-frame divisor, w: ground level
     style: vec4<f32>,       // x: style 0 shaded/1 colours/2 hidden lines/3 wireframe/4 x-ray, y: x-ray coverage, z: no fills, w: ortho eye offset
-    cats: array<vec4<f32>, 4>, // coverage of categories 0..15 (tag bits 24-27)
+    cats: array<vec4<f32>, 4>, // coverage of categories 0..15 (tag bits 24-27); below 0: a ghost of that opacity
     room: array<vec4<f32>, 13>, // indoors: x panes, y bounced share, z exposure, w share (0 outdoors); per pane (centre, area), (normal, 0)
     sun: vec4<f32>,         // xyz: sunlight of the realistic style (linear), w: exposure factor (CPU side)
-    post: vec4<f32>,        // x: flags 1 HDR faces, 2 painted sky; y: bloom share, z: accumulation sample, w: sun radius
+    post: vec4<f32>,        // x: flags 1 HDR faces, 2 painted sky, 4 reflections, 8 reflections read the frame before; y: bloom share, z: accumulation sample, w: sun radius
+    csm: array<mat4x4<f32>, 3>, // sun cascades near to far (`cascades.rs`)
+    csm_far: vec4<f32>,     // xyz: far eye distance per cascade, w: count (<= 1: the single light_vp)
+    prev_vp: mat4x4<f32>,   // view-projection of the frame before (reflections of a moving frame)
+    live: vec4<f32>,        // x: noise seed of a moving frame's reflections
     fx: vec4<f32>,          // x: edges of unselected chunks, y: silhouette, w: surface detail
     sel_n: vec4<u32>,       // x: ranges in sel_tex (0: sel.xy alone), y: texels per row, z: generation
     wind: vec4<f32>,        // x: foliage sway, m at 10 m (0: still), y: time, s, z: 1 no image relief (lite level)
@@ -25,6 +29,8 @@ struct U {
     look: vec4<f32>,        // x: edge width in pixels, y: normal-edge weight, z: penumbra, w: edge smoothing on
     tone: vec4<f32>,        // x: exposure before the tone curve (realistic), y: sun below the horizon, z: 1 / bloom levels, w: realistic style
     grade: array<vec4<f32>, 5>, // picture settings (`grade.rs`): white balance gains, curve; contrast, saturation, vignette, on; exposure and lens (CPU side); occlusion reach and strength (0: 1)
+    cut_plane: vec4<f32>,   // xyz: normal towards the cut side (zero: none), w: distance
+    cut_turn: vec4<f32>,    // turn of the box about Z: cos, sin, centre xy
 };
 @group(0) @binding(0) var<uniform> u: U;
 // whole selection: sorted merged [start, end) element ranges, one per texel, rows of sel_n.y
@@ -82,7 +88,18 @@ fn is_hovered(e: u32) -> bool {
 }
 
 fn clipped(p: vec3<f32>) -> bool {
-    return u.clip_min.w > 0.5 && (any(p < u.clip_min.xyz - vec3<f32>(1e-4)) || any(p > u.clip_max.xyz + vec3<f32>(1e-4)));
+    // f32 gets coarser with distance, as in clip::tolerance
+    let t = max(1e-4, max(abs(p.x), max(abs(p.y), abs(p.z))) * 4.8e-7);
+    // a turned box is tested in its own axes
+    var q = p;
+    if (u.cut_turn.y != 0.0) {
+        let r = p.xy - u.cut_turn.zw;
+        let c = u.cut_turn.x;
+        let s = u.cut_turn.y;
+        q = vec3<f32>(u.cut_turn.z + c * r.x + s * r.y, u.cut_turn.w - s * r.x + c * r.y, p.z);
+    }
+    let boxed = u.clip_min.w > 0.5 && (any(q < u.clip_min.xyz - vec3<f32>(t)) || any(q > u.clip_max.xyz + vec3<f32>(t)));
+    return boxed || (any(u.cut_plane.xyz != vec3<f32>(0.0)) && dot(u.cut_plane.xyz, p) > u.cut_plane.w + max(t, abs(u.cut_plane.w) * 4.8e-7));
 }
 
 // world point from pixel coordinates and frame depth
@@ -106,7 +123,13 @@ fn cat_cov(tag: u32) -> f32 {
     return u.cats[k >> 2u][k & 3u];
 }
 
-// vertex is not drawn: category hidden or section fill disabled
+// some category is drawn as a ghost (`TempCats::Focus`)
+fn ghosts_on() -> bool {
+    let z = vec4<f32>(0.0);
+    return any(u.cats[0] < z) || any(u.cats[1] < z) || any(u.cats[2] < z) || any(u.cats[3] < z);
+}
+
+// vertex is not drawn: category hidden (a ghost has its own pass) or section fill disabled
 fn vertex_hidden(tag: u32) -> bool {
     // axes and reference planes (tags 26, 27) are drawing aids: not in the realistic style
     let t = tag & 0xF0007FFFu;

@@ -10,7 +10,7 @@
 use super::apply_verify::{Write, Written};
 use super::exec::Part;
 use super::session::ApplyJob;
-use crate::editor::Editor;
+use crate::editor::{Editor, OpBefore, OpFn};
 use ddc_model::Model;
 use std::cell::{Cell, RefCell};
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
@@ -49,6 +49,11 @@ pub fn spawn(ed: &mut Editor, w: Write<'static>) -> Result<Handle, Write<'static
 
 /// [`spawn`] of a card that counted `rows` changes: the bar goes by rows written of those.
 pub fn spawn_counted(ed: &mut Editor, w: Write<'static>, rows: usize) -> Result<Handle, Write<'static>> {
+    spawn_with(ed, w, rows, false)
+}
+
+/// With `ticks` the bar goes by the count the model's own long loops tell.
+fn spawn_with(ed: &mut Editor, w: Write<'static>, rows: usize, ticks: bool) -> Result<Handle, Write<'static>> {
     let Ok(away) = Model::open(":memory:") else {
         return Err(w);
     };
@@ -89,9 +94,21 @@ pub fn spawn_counted(ed: &mut Editor, w: Write<'static>, rows: usize) -> Result<
             let _ = parts.send(Msg::Part(p));
         });
         let tok = c.token();
+        let count = c.clone();
+        let tick: ddc_model::TickFn = Arc::new(move |_, done, total| {
+            count.set_total(total);
+            count.set(done);
+        });
+        let run = || {
+            if ticks {
+                ddc_model::with_ticks(tick.clone(), || w.run(&mut m))
+            } else {
+                super::exec::with_progress(sink, || w.run(&mut m))
+            }
+        };
         // the model comes back whatever happens to the write
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            ddc_geom::cancel::scope(&tok, || super::exec::with_progress(sink, || w.run(&mut m)))
+            ddc_geom::cancel::scope(&tok, run)
         }))
         .unwrap_or_else(|_| Written::failed(STOPPED));
         let _ = tx.send(Msg::Done(Box::new((m, w, done))));
@@ -165,6 +182,7 @@ struct Running {
 
 thread_local! {
     static RUNNING: RefCell<Option<Running>> = const { RefCell::new(None) };
+    static OP: RefCell<Option<RunningOp>> = const { RefCell::new(None) };
     /// The card revision an Apply was asked for, until the next frame starts it.
     static ASKED: Cell<Option<u64>> = const { Cell::new(None) };
     static AWAY: Cell<bool> = const { Cell::new(false) };
@@ -189,7 +207,7 @@ pub fn busy() -> bool {
 
 /// Whether an Apply has the model on a worker now.
 pub fn running() -> bool {
-    RUNNING.with(|r| r.borrow().is_some())
+    RUNNING.with(|r| r.borrow().is_some()) || OP.with(|r| r.borrow().is_some())
 }
 
 /// An Apply whose write is over: the session's half, the write's outcome, its parts.
@@ -216,11 +234,58 @@ pub fn start(ed: &mut Editor, mut job: ApplyJob, away: bool) -> Option<Finished>
     Some((job, Some(done), parts))
 }
 
+/// What to do with the editor once a plain operation is over.
+pub type Then = Box<dyn FnOnce(&mut Editor, Result<(), ddc_model::Error>)>;
+
+/// A long operation of the app's own on the worker.
+struct RunningOp {
+    before: OpBefore,
+    op: OpFn,
+    handle: Handle,
+    then: Then,
+}
+
+/// Runs `op` on a worker behind the task card titled `title`, with the count the model tells and
+/// Cancel; one undo step. Without threads or when no worker can start it runs here.
+pub fn start_op(ed: &mut Editor, title: &'static str, op: OpFn, then: Then) {
+    if away() {
+        then(ed, Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[]))));
+        return;
+    }
+    if cfg!(not(target_arch = "wasm32")) {
+        let before = ed.op_before();
+        if let Ok(mut handle) = spawn_with(ed, Write::plain(op.clone()), 0, true) {
+            handle.watch.title = title;
+            OP.with(|r| *r.borrow_mut() = Some(RunningOp { before, op, handle, then }));
+            return;
+        }
+    }
+    let done = ed.run_op(op);
+    then(ed, done);
+}
+
+/// Hears a running plain operation and finishes it once its write is over.
+fn step_op(app: &mut crate::shell::EditorApp) {
+    let done = OP.with(|r| {
+        let mut g = r.borrow_mut();
+        let (_, written) = g.as_mut()?.handle.poll(&mut app.ed)?;
+        Some((g.take()?, written))
+    });
+    if let Some((RunningOp { before, op, then, .. }, written)) = done {
+        let r = app.ed.op_done(before, op, written.into_op());
+        then(&mut app.ed, r);
+    }
+}
+
 /// Starts an Apply asked for, hears a running one, finishes one whose write is over.
 /// `Some`: the model is away, with the last part heard.
 pub fn step(app: &mut crate::shell::EditorApp) -> Option<Option<Part>> {
     if let Some(rev) = ASKED.with(Cell::take) {
         super::ui::apply_asked(app, rev);
+    }
+    step_op(app);
+    if OP.with(|r| r.borrow().is_some()) {
+        return Some(None);
     }
     let done = RUNNING.with(|r| {
         let mut g = r.borrow_mut();
@@ -243,11 +308,17 @@ pub fn cancel() {
             x.handle.watch.ctl.cancel();
         }
     });
+    OP.with(|r| {
+        if let Some(x) = r.borrow().as_ref() {
+            x.handle.watch.ctl.cancel();
+        }
+    });
 }
 
 /// The running Apply as the task card shows it.
 pub fn view() -> Option<crate::jobs::JobView> {
-    RUNNING.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.view(STAGES, None)))
+    OP.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.view(STAGES, None)))
+        .or_else(|| RUNNING.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.view(STAGES, None))))
 }
 
 /// Before the app ends outside a frame (a crash, a lost graphics device): waits for a running
@@ -274,8 +345,7 @@ pub fn frame(app: &mut crate::shell::EditorApp, ctx: &egui::Context) -> bool {
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         CLOSE.with(|c| c.set(true));
     }
-    let view = RUNNING.with(|r| r.borrow().as_ref().map(|x| x.handle.watch.view(STAGES, None)));
-    if let Some(v) = view {
+    if let Some(v) = view() {
         if crate::shell::tasks_ui::modal(app, ctx, &v) {
             cancel();
         }

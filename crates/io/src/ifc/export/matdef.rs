@@ -71,8 +71,45 @@ fn prop(c: &mut Ctx, name: &str, measure: &str, v: f64) -> u32 {
 }
 
 impl Ctx {
+    /// Colour the material of this name shows: its row's, else its library look's.
+    pub(super) fn shown_rgb(&self, name: &str) -> Option<u32> {
+        let look = self.mat_look.get(name).copied();
+        look.or_else(|| ddc_model::material_look::resolve(name, ddc_model::material_defaults(name).color)).map(|l| l.rgb)
+    }
+
+    /// IfcSurfaceStyle of a body: the look of material `name` in colour `rgb`; written once.
+    pub(super) fn part_style(&mut self, name: &str, rgb: u32) -> u32 {
+        let key = (name.to_string(), rgb);
+        if let Some(i) = self.part_styles.get(&key) {
+            return *i;
+        }
+        let id = self.surface_style(name, rgb);
+        self.part_styles.insert(key, id);
+        id
+    }
+
     /// Surface colour of material `id` through IfcMaterialDefinitionRepresentation.
     fn style(&mut self, id: u32, name: &str, rgb: u32) {
+        let style = self.surface_style(name, rgb);
+        let item = self
+            .s
+            .add("IFCSTYLEDITEM", &[s(NONE), list(&[style]), s(NONE)]);
+        let rep = self.s.add(
+            "IFCSTYLEDREPRESENTATION",
+            &[
+                r(self.mat_ctx),
+                text("Style"),
+                text("Material"),
+                list(&[item]),
+            ],
+        );
+        self.s.add(
+            "IFCMATERIALDEFINITIONREPRESENTATION",
+            &[s(NONE), s(NONE), list(&[rep]), r(id)],
+        );
+    }
+
+    fn surface_style(&mut self, name: &str, rgb: u32) -> u32 {
         let ch = |sh: u32| (f64::from((rgb >> sh) & 0xFF) / 255.0).clamp(0.0, 1.0);
         let col = self.s.add(
             "IFCCOLOURRGB",
@@ -105,26 +142,10 @@ impl Ctx {
                 method.into(),
             ],
         );
-        let style = self.s.add(
+        self.s.add(
             "IFCSURFACESTYLE",
             &[text(name), ".BOTH.".into(), list(&[render])],
-        );
-        let item = self
-            .s
-            .add("IFCSTYLEDITEM", &[s(NONE), list(&[style]), s(NONE)]);
-        let rep = self.s.add(
-            "IFCSTYLEDREPRESENTATION",
-            &[
-                r(self.mat_ctx),
-                text("Style"),
-                text("Material"),
-                list(&[item]),
-            ],
-        );
-        self.s.add(
-            "IFCMATERIALDEFINITIONREPRESENTATION",
-            &[s(NONE), s(NONE), list(&[rep]), r(id)],
-        );
+        )
     }
 
     /// The IfcMaterial named `name`, created with its style and property sets on first use.

@@ -38,5 +38,7 @@
  "cmd.arch.roof_join.short": "เชื่อมหลังคา",
  "cmd.arch.roof_unjoin.short": "ยกเลิกการเชื่อม",
  "cmd.arch.roof_taper.short": "ฉนวน",
- "cmd.arch.roof_extrusion.short": "อัดรีด"
+ "cmd.arch.roof_extrusion.short": "อัดรีด",
+ "cmd.view.section_flip.short": "กลับด้าน",
+ "cmd.view.section_face.short": "บนผิวหน้า"
 }

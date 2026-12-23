@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "proxy obyektlar",
  "job.dxf.kind.others": "boshqa obyektlar",
  "job.title.export": "Eksport",
- "job.stage.ai_tool": "Yordamchi vositasi ishlamoqda"
+ "job.stage.ai_tool": "Yordamchi vositasi ishlamoqda",
+ "ai.stage.family_types": "turlar tekshirilmoqda",
+ "ai.stage.family_connectors": "ulagichlar tekshirilmoqda",
+ "ai.stage.family_tests": "sinovlar bajarilmoqda",
+ "ai.stage.family_limits": "chegaralar sinalmoqda"
 }

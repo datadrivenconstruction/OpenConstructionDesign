@@ -52,6 +52,8 @@ mod addcommit;
 pub(crate) mod scoped;
 #[cfg(test)]
 mod wall_off_tests;
+#[cfg(test)]
+mod device_follow_tests;
 mod scoped_more;
 #[cfg(test)]
 mod arc_opening_tests;
@@ -245,12 +247,13 @@ enum Cmd {
     Ext(crate::tools::Rec),
     /// Underlay edit: no model operation, undo and redo swap the state it stores.
     Underlay(crate::drawing::history::Step),
-    /// Section box face drag (`view3d::boxdrag`): before, after; no model operation.
-    SectionBox(ddc_render::Aabb, ddc_render::Aabb),
+    /// Change of the 3D view's cut (`view3d::boxdrag`): (before, after); no model operation.
+    SectionBox(Box<(crate::view3d::boxdrag::CutState, crate::view3d::boxdrag::CutState)>),
     /// The assistant's mode of the project (`hist::set_reach`): before, after; no model operation.
     Reach(ddc_ai::limits::Reach, ddc_ai::limits::Reach),
-    /// Project units from the units dialog: before, after; no model operation.
-    Units(Units, Units),
+    /// Project units from the units dialog: shown before, after; whether the project's stored value
+    /// changed too (one model operation).
+    Units(Units, Units, bool),
 }
 
 /// What [`Editor::op_before`] read: the change head and the rooms before the operation.
@@ -368,6 +371,8 @@ pub struct Editor {
     pub revision: u64,
     /// `levels()` result keyed by (revision, total_changes).
     pub(crate) levels_memo: std::sync::Mutex<Option<((u64, u64), Vec<(i64, String, f64)>)>>,
+    /// Tags and dimensions per level, see `tags_on` and `dims_on`.
+    pub(crate) ann_memo: std::sync::Mutex<levels::AnnMemo>,
     /// Constraint badges of the plan, see `constraints_ui::kept_markers`.
     pub(crate) markers_memo: crate::constraints_ui::Kept,
     /// Highest revision handed out, also when a level walk put an older one back.
@@ -453,7 +458,7 @@ pub struct Editor {
     /// Underlay steps undo or redo reached; `Drawings::sync_undo` applies them in order.
     underlay_due: Vec<crate::drawing::history::Step>,
     /// Section box undo or redo reached; `view3d::boxdrag::sync_undo` puts it on the view.
-    box_due: Option<ddc_render::Aabb>,
+    box_due: Option<crate::view3d::boxdrag::CutState>,
     /// Total steps recorded (a new step clears "Redo"): history labels (`quick`).
     pub pushes: u64,
     /// Project file, working copy, dirty flag. After `model`: the file is deleted when
@@ -614,6 +619,7 @@ impl Editor {
             underlays: Default::default(),
             revision: 0,
             levels_memo: Default::default(),
+            ann_memo: Default::default(),
             markers_memo: Default::default(),
             rev_top: 0,
             curtains: vec![],
@@ -731,6 +737,7 @@ impl Editor {
         crate::shell::panels::browser::on_model_reset();
         crate::data_ui::on_model_reset();
         crate::view_gfx_ui::vv_win::on_model_reset();
+        crate::sheet_view::on_model_reset();
         Ok(())
     }
 
@@ -1061,10 +1068,21 @@ impl Editor {
 
     fn push(&mut self, c: Cmd) {
         self.pushes += 1;
+        let view_only = matches!(c, Cmd::SectionBox(_));
         self.undo.push(c);
         self.undo_ids.push(self.pushes);
-        self.redo.clear();
-        self.redo_ids.clear();
+        if !view_only {
+            self.redo.clear();
+            self.redo_ids.clear();
+            return;
+        }
+        // a change of the view never costs the person's redo: only cut states ahead are stale
+        for i in (0..self.redo.len()).rev() {
+            if matches!(self.redo[i], Cmd::SectionBox(_)) {
+                self.redo.remove(i);
+                self.redo_ids.remove(i);
+            }
+        }
     }
 
     fn apply_add_opening(&mut self, s: &OpSpec) -> Result<i64, ddc_model::Error> {
@@ -1881,17 +1899,8 @@ impl Editor {
             self.put_redo(entry, c);
             return;
         }
-        if let Cmd::Units(before, _) = &c {
-            self.set_units(*before);
-            let done = hist::done_text(false, &hist::step_name(&c));
-            self.say(crate::status::Severity::Info, done);
-            self.status_cmd = Some("edit.redo");
-            self.status_entry = Some(entry);
-            self.put_redo(entry, c);
-            return;
-        }
-        if let Cmd::SectionBox(before, _) = &c {
-            self.box_due = Some(*before);
+        if let Cmd::SectionBox(s) = &c {
+            self.box_due = Some(s.0);
             let done = hist::done_text(false, &hist::step_name(&c));
             self.say(crate::status::Severity::Info, done);
             self.status_cmd = Some("edit.redo");
@@ -1918,6 +1927,7 @@ impl Editor {
         let n = match &c {
             Cmd::Ext(r) => r.n,
             Cmd::Ops(_, n) => *n as usize,
+            Cmd::Units(.., wrote) => usize::from(*wrote),
             _ => 1,
         };
         let mut kept = vec![];
@@ -1931,6 +1941,9 @@ impl Editor {
             .and_then(|_| self.reload_since(h))
         {
             Ok(()) => {
+                if let Cmd::Units(before, ..) = &c {
+                    self.set_units(*before);
+                }
                 let done = hist::done_text(false, &hist::step_name(&c));
                 self.say(crate::status::Severity::Info, stage::undo_status(done, &kept));
                 self.status_cmd = Some("edit.redo");
@@ -2044,16 +2057,20 @@ impl Editor {
                 self.underlay_due.push(s.clone());
                 Ok(Cmd::Underlay(s.clone()))
             }
-            Cmd::SectionBox(before, after) => {
-                self.box_due = Some(*after);
-                Ok(Cmd::SectionBox(*before, *after))
+            Cmd::SectionBox(s) => {
+                self.box_due = Some(s.1);
+                Ok(Cmd::SectionBox(s.clone()))
             }
             Cmd::Reach(before, after) => crate::ai::ui::connect::switch_reach(&self.model, *after)
                 .map(|()| Cmd::Reach(*before, *after)),
-            Cmd::Units(before, after) => {
-                self.set_units(*after);
-                Ok(Cmd::Units(*before, *after))
+            Cmd::Units(before, after, wrote) => match wrote {
+                true => self.model.set_display_units(after.key()).and_then(|_| self.reload_since(head)),
+                false => Ok(()),
             }
+            .map(|()| {
+                self.set_units(*after);
+                Cmd::Units(*before, *after, *wrote)
+            }),
             other => self
                 .sec_redo(other)
                 .or_else(|| self.level_redo(other))
@@ -3021,8 +3038,33 @@ fn footprints(
     footprints_joined(strips, bulges, prefs, n).0
 }
 
-/// `footprints` and whether all strips are straight and joined without error: only then
-/// may the scoped reload (`scoped`) rebuild a part of the plan.
+/// Footprints of the first `n` strips when the level has arc walls: every wall, straight ones
+/// too, comes from the arc join; None if it fails.
+fn arc_rings(
+    strips: &[Strip],
+    bulges: &[f64],
+    prefs: &[ddc_geom::layered::JoinPrefs],
+    n: usize,
+) -> Option<Vec<Vec<Vec<V2>>>> {
+    let w = ddc_geom::arc::arc_walls_with(strips, bulges, prefs, Tol::default()).ok()?;
+    Some(
+        w.rings
+            .iter()
+            .take(n)
+            .map(|layers| {
+                layers
+                    .iter()
+                    .flatten()
+                    .map(|r| r.tessellate(CHORD_SAG))
+                    .collect()
+            })
+            .collect(),
+    )
+}
+
+/// `footprints` and whether all strips are joined without error (arcs by the arc join,
+/// straight walls by the layered join): only then may the scoped reload (`scoped`) rebuild a
+/// part of the plan.
 fn footprints_joined(
     strips: &[Strip],
     bulges: &[f64],
@@ -3032,20 +3074,8 @@ fn footprints_joined(
     let tol = Tol::default();
     let arcs = bulges.iter().any(|&b| b != 0.0);
     if arcs {
-        if let Ok(w) = ddc_geom::arc::arc_walls_with(strips, bulges, prefs, tol) {
-            let rings = w
-                .rings
-                .iter()
-                .take(n)
-                .map(|layers| {
-                    layers
-                        .iter()
-                        .flatten()
-                        .map(|r| r.tessellate(CHORD_SAG))
-                        .collect()
-                })
-                .collect();
-            return (rings, false);
+        if let Some(rings) = arc_rings(strips, bulges, prefs, n) {
+            return (rings, true);
         }
     }
     let joined = ddc_geom::layered::join_with(strips, prefs, tol).ok();

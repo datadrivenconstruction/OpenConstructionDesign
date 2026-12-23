@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Współrzędne tego modelu sięgają {km} km od początku układu. Obraz 3D może drgać, a przyciąganie i pomiary w 3D są niedokładne: położenia są tam zaokrąglane z krokiem {mm} mm. Eksport glTF jest zaokrąglany tak samo. Zapisane współrzędne się nie zmieniają, a eksport IFC zapisuje je w całości."
+}

@@ -356,6 +356,23 @@ mod tests {
         assert_eq!(views(run.core_mut(), &changed, &stop), CheckViews::default());
     }
 
+    #[test]
+    fn define_family_tells_the_model_an_edge_size_was_cut_to_fit() {
+        use serde_json::json;
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "self_check");
+        let def = |edges: serde_json::Value| {
+            json!({"title": "Slab", "family": {"name": "AiEdgeSlab", "category": "generic", "host": "none",
+                "forms": [{"name": "Top", "extrude": {"rect": ["0", "0", "600mm", "400mm"]}, "z": ["0", "30mm"], "edges": edges}]}})
+        };
+        let o = run.call("define_family", &def(json!({"chamfer": ["20mm", "50mm"], "on": ["top"]})));
+        assert!(!o.is_error, "{}", o.text);
+        assert!(o.text.contains("\"warnings\"") && o.text.contains("Top: end edge 20 mm cut to"), "{}", o.text);
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "self_check");
+        let o = run.call("define_family", &def(json!({"round": "5mm", "on": ["top"]})));
+        assert!(!o.is_error && !o.text.contains("\"warnings\""), "{}", o.text);
+    }
+
     /// Five levels of wall grids, `k` by `k` rooms each.
     fn grid(k: usize) -> crate::editor::Editor {
         use ddc_model::WallSpec;
@@ -411,6 +428,7 @@ mod tests {
             assert!(shot.views[1].caption.contains(&level.1), "{:?}", shot.views[1].caption);
             assert!(shot.views.iter().all(|v| v.image.width.max(v.image.height) <= VIEW_PX + 1));
         } else {
+            ddc_render::test_env::gpu_skipped("the pictures of the self-check");
             assert!(shot.views.is_empty() && made == 0);
             let why = shot.skipped.expect("the step says why there is no picture");
             assert!(skip_text(&ddc_ui::Catalog::new(ddc_ui::Lang::En), &why).is_some(), "{why}");

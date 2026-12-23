@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Мурункуга перпендикуляр",
  "snap_refine.hint.parallel": "Мурункуга параллель",
  "snap_refine.hint.on_axis": "Дубалдын огунда",
- "snap_refine.no_snap": "Илинүү жок (Alt)"
+ "snap_refine.no_snap": "Илинүү жок (Alt)",
+ "snap_refine.settings.angle_step": "Бурч кадамы",
+ "snap_refine.settings.angle_step_desc": "Чийүү жана сүйрөө учурунда багытка тартуу: тик бурчтар эң катуу тартат, андан кийин иштеп жаткан дубалдардын окторунан өлчөнгөн ушул бурчтун кадамдары. 0 тик бурчтарды гана калтырат. Бошотуу үчүн Shift басып туруңуз; абал тилкесиндеги кулпу багытты бекитет."
 }

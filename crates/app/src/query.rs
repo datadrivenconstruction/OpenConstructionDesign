@@ -1519,51 +1519,52 @@ fn load_rows(ed: &Editor) -> Vec<Row> {
             Ok(x)
         },
     ));
-    let kind_of = |s: Sel| match s {
-        Sel::Wall(_) => "wall",
-        Sel::Opening(_) => "opening",
-        Sel::Curtain(_) | Sel::Panel(..) => "curtain_wall",
-        Sel::Slab(_) => "slab",
-        Sel::Room(_) => "room",
-        Sel::Mass(_) => "mass",
-        Sel::Mep(_) => "mep_run",
-        Sel::Comp(_) => "comp",
-        Sel::Body(k, _) => k.table(),
-        Sel::Ext(..) => crate::editor::structx::CATEGORY,
-        Sel::Anno(_) => "anno",
-    };
+    attach_props(&ed.model, &mut out);
+    out
+}
+
+/// Stored properties (`prop`: import parameters, hand-set values) of every row of `out`, read
+/// in one pass over the kinds the rows have.
+pub(crate) fn attach_props(m: &ddc_model::Model, out: &mut [Row]) {
     let at: HashMap<(&'static str, i64), usize> = out
         .iter()
         .enumerate()
-        .map(|(i, r)| ((kind_of(r.sel), r.id()), i))
+        .map(|(i, r)| ((crate::ai::sets::table_of(r.cat), r.id()), i))
         .collect();
-    let props: Vec<(String, i64, String, String)> = query_rows(
-        ed,
-        "SELECT kind, ref, key, value FROM prop ORDER BY kind, ref",
-        |r| {
-            let v = match r.get_ref(3)? {
-                rusqlite::types::ValueRef::Integer(i) => i.to_string(),
-                rusqlite::types::ValueRef::Real(f) => f.to_string(),
-                rusqlite::types::ValueRef::Text(t) => String::from_utf8_lossy(t).into_owned(),
-                _ => String::new(),
-            };
-            Ok((r.get(0)?, r.get(1)?, lower(&r.get::<_, String>(2)?), v))
-        },
-    );
-    for (kind, id, k, v) in props {
-        let kind = match kind.as_str() {
-            "wall" => "wall",
-            "opening" => "opening",
-            "curtain_wall" => "curtain_wall",
-            "slab" => "slab",
-            "room" => "room",
-            _ => continue,
-        };
-        if let Some(&i) = at.get(&(kind, id)) {
-            out[i].props.push((k, v));
-        }
+    let kinds: std::collections::BTreeSet<&str> = at.keys().map(|k| k.0).collect();
+    if kinds.is_empty() {
+        return;
     }
-    out
+    let sql = format!(
+        "SELECT kind, ref, key, value FROM prop WHERE kind IN ('{}') ORDER BY kind, ref",
+        kinds.iter().copied().collect::<Vec<_>>().join("','")
+    );
+    let Ok(mut st) = m.sql().prepare(&sql) else {
+        return;
+    };
+    let Ok(mut found) = st.query([]) else {
+        return;
+    };
+    while let Ok(Some(r)) = found.next() {
+        let (Ok(rusqlite::types::ValueRef::Text(kind)), Ok(id), Ok(key), Ok(value)) =
+            (r.get_ref(0), r.get::<_, i64>(1), r.get::<_, String>(2), r.get_ref(3))
+        else {
+            continue;
+        };
+        let Some(kind) = std::str::from_utf8(kind).ok().and_then(|k| kinds.get(k).copied()) else {
+            continue;
+        };
+        let Some(&i) = at.get(&(kind, id)) else {
+            continue;
+        };
+        let v = match value {
+            rusqlite::types::ValueRef::Integer(i) => i.to_string(),
+            rusqlite::types::ValueRef::Real(f) => f.to_string(),
+            rusqlite::types::ValueRef::Text(t) => String::from_utf8_lossy(t).into_owned(),
+            _ => String::new(),
+        };
+        out[i].props.push((lower(&key), v));
+    }
 }
 
 /// Elements matching the query (order: walls, openings, curtain walls, slabs, rooms).

@@ -1,0 +1,10 @@
+{
+ "ctxbar.grip_tip": "Markeringsfält: dra till över- eller nederkanten, klicka för mer",
+ "ctxbar.follow": "Följ markeringen",
+ "ctxbar.pin_top": "Fäst vid överkanten",
+ "ctxbar.pin_bottom": "Fäst vid nederkanten",
+ "ctxbar.slim": "Endast åtgärder",
+ "ctxbar.full": "Med värden, kanter och fogar",
+ "ctxbar.hide": "Dölj, behåll detta handtag",
+ "ctxbar.show_props": "Egenskaper"
+}

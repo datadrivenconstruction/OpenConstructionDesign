@@ -33,6 +33,8 @@
  "v3d.box.min": "Desde (X, Y, Z)",
  "v3d.box.max": "Hasta (X, Y, Z)",
  "v3d.box.caps": "Rellenar cortes",
+ "v3d.caps.unfilled": "Sin relleno en la sección: {n}",
+ "v3d.caps.unfilled_tip": "Seleccionar los elementos cuyo corte no se pudo rellenar",
  "v3d.box.sel": "Desde la selección",
  "v3d.box.off": "Desactivar",
  "v3d.box.level": "Cortar por encima del nivel",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Resplandor en los brillos",
  "v3d.render.quality": "Calidad",
  "v3d.render.fast": "Rápida",
- "v3d.render.high": "Alta"
+ "v3d.render.high": "Alta",
+ "cmd.view.section_flip": "Invertir el lado del corte",
+ "v3d.cut.offset": "Desfase",
+ "v3d.msg.no_plane": "Active primero el plano de sección.",
+ "cmd.view.section_face": "Sección en una cara",
+ "v3d.cut.angle": "Ángulo",
+ "v3d.cut.turn": "Giro de la caja",
+ "v3d.cut.pick_hint": "Haga clic en una cara para cortar ahí. Esc cancela.",
+ "v3d.cut.remove": "Quitar el plano",
+ "cmd.view.services_3d": "Instalaciones en 3D",
+ "v3d.focus.imported": "Instalaciones importadas",
+ "v3d.vg.ports": "Conectores",
+ "v3d.vg.ports.tip": "Dónde se conectan los equipos: dirección, tamaño y sistema. Se muestran para la selección y, en la pestaña Sistemas, para todos los equipos."
 }

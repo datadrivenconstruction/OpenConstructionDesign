@@ -445,11 +445,12 @@ pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Resul
         let sep = (ctx.text)("dset.area.decimal");
         let pack = super::dset_area::project_pack(m, ctx.text)?;
         let all = m.room_finishes(&pack).map_err(me)?;
+        let per = if ctx.units == LengthUnits::Imperial { FT.powi(-2) } else { 1.0 };
         let areas = [all.iter().map(|f| f.floor_area).sum::<f64>(), all.iter().map(|f| f.wall_area).sum::<f64>()];
         let mut cols = t.header.iter().enumerate().filter(|(_, h)| h.contains('\u{b2}')).map(|c| c.0);
         for v in areas {
             if let Some(j) = cols.next() {
-                r[j] = format!("{v:.2}").replace('.', &sep);
+                r[j] = format!("{:.2}", v * per).replace('.', &sep);
             }
         }
     }
@@ -630,7 +631,7 @@ fn draw_type(pen: &mut Pen, c: [f64; 2], o: &OpeningType, scale: f64, ctx: &Ctx)
         false => String::new(),
     };
     pen.text([c[0] + 3.0, c[1] - CELL[1] + 3.0], 2.5, 0.0, &low, SCHED);
-    let sc = format!("1:{scale}");
+    let sc = super::scale_text(scale, ctx.units);
     pen.text([c[0] + CELL[0] - 3.0 - text_w(&sc, 2.5), c[1] - CELL[1] + 3.0], 2.5, 0.0, &sc, SCHED);
 }
 

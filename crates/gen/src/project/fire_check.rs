@@ -135,18 +135,18 @@ fn shift_lines(lo: f64, len: f64, n: usize, hz: &Hazard, first: bool, hit: impl 
 }
 
 /// The head grid of a room in its hazard class with the branch rows and the trunk kept off the
-/// columns standing in the room.
-pub(super) fn grid_clear(poly: &[P2], hz: &Hazard, cols: &[GColumn]) -> (Vec<f64>, Vec<f64>) {
+/// columns standing in the room, `more` lines denser along x and y than the class asks.
+pub(super) fn grid_clear(poly: &[P2], hz: &Hazard, cols: &[GColumn], more: (usize, usize)) -> (Vec<f64>, Vec<f64>) {
     let b = bbox(poly);
     let (xs, ys) = grid_for(&b, hz);
     let boxes = room_columns(poly, cols);
-    if boxes.is_empty() {
+    if boxes.is_empty() && more == (0, 0) {
         return (xs, ys);
     }
     let row_hit = |y: f64| boxes.iter().find(|c| y > c[1] && y < c[3]).map(|c| (c[1], c[3]));
-    let ys = shift_lines(b[1], b[3] - b[1], ys.len(), hz, false, row_hit);
+    let ys = shift_lines(b[1], b[3] - b[1], ys.len() + more.1, hz, false, row_hit);
     let trunk_hit = |x: f64| boxes.iter().find(|c| x > c[0] && x < c[2]).map(|c| (c[0], c[2]));
-    let xs = shift_lines(b[0], b[2] - b[0], xs.len(), hz, true, trunk_hit);
+    let xs = shift_lines(b[0], b[2] - b[0], xs.len() + more.0, hz, true, trunk_hit);
     (xs, ys)
 }
 

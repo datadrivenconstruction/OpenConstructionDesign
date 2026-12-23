@@ -26,5 +26,6 @@
  "v3d.status.loading": "Đang tải hình học: một phần mô hình chưa hiện trên màn hình",
  "v3d.status.coarse": "Hình dạng đơn giản hóa: {v}: lưới chính xác chưa có trong bộ nhớ",
  "v3d.status.index": "Đang tạo chỉ mục chọn: chưa có rê chuột, bấm sẽ tìm trong tất cả",
- "v3d.status.refining": "Đang làm mịn góc nhìn: còn {v}"
+ "v3d.status.refining": "Đang làm mịn góc nhìn: còn {v}",
+ "v3d.status.families": "Họ được vẽ đơn giản hơn: {v}: vượt giới hạn tam giác, tệp xuất vẫn giữ đủ chi tiết"
 }

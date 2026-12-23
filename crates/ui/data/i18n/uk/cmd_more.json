@@ -38,5 +38,7 @@
  "cmd.arch.roof_join.short": "З'єднати дахи",
  "cmd.arch.roof_unjoin.short": "Роз'єднати",
  "cmd.arch.roof_taper.short": "Утеплення",
- "cmd.arch.roof_extrusion.short": "Витягуванням"
+ "cmd.arch.roof_extrusion.short": "Витягуванням",
+ "cmd.view.section_flip.short": "Перевернути",
+ "cmd.view.section_face.short": "По грані"
 }

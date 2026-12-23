@@ -31,7 +31,7 @@
  "edit_panels.sec.east": "Elewacja wschodnia",
  "edit_panels.sec.west": "Elewacja zachodnia",
  "edit_panels.sec.start": "przekrój: początek linii",
- "edit_panels.sec.end": "przekrój: koniec linii",
+ "edit_panels.sec.end": "przekrój: koniec linii; Enter: uskok linii",
  "edit_panels.sec.flipped": "widok odwrócony",
  "edit_panels.sec.deleted": "widok usunięty",
  "edit_panels.sec.add_fail": "nie dodano widoku: {e}",

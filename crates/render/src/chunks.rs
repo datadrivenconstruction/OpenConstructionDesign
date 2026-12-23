@@ -554,63 +554,22 @@ pub fn tri_vertices(m: &SceneMesh, out: &mut Vec<Vertex>) {
 /// is the shared side of two touching bodies (the prisms of an arc wall) and is left out while
 /// two faces stay.
 pub(crate) fn is_crease(ns: &[Vec3]) -> bool {
-    let turn = |v: &[Vec3]| match v {
-        [_] => true,
-        [n0, rest @ ..] => rest.iter().any(|n| n0.dot(*n).abs() < 0.906),
-        [] => false,
-    };
-    if ns.len() <= 2 {
-        return turn(ns);
-    }
-    let mut v = ns.to_vec();
-    while v.len() > 2 {
-        let pair = (0..v.len()).find_map(|i| (i + 1..v.len()).find(|&j| v[i].dot(v[j]) < -0.999).map(|j| (i, j)));
-        let Some((i, j)) = pair else { break };
-        v.remove(j);
-        v.remove(i);
-    }
-    turn(&v)
+    crate::feature_edges::is_crease_at(ns, crate::feature_edges::CREASE_COS)
 }
 
 /// Crease edges > 25° and the mesh boundary, like `Scene::edge_vertices`.
 pub fn crease_vertices(m: &SceneMesh, out: &mut Vec<Vertex>) {
-    type K = (i64, i64, i64);
-    let key = |p: Vec3| {
-        let q = (p * 1.0e4).round();
-        (q.x as i64, q.y as i64, q.z as i64)
-    };
     if crate::scene::is_foliage(m.tag) {
         return;
     }
-    let mut edges: HashMap<(K, K), (Vec3, Vec3, Vec<Vec3>)> = HashMap::new();
-    for t in &m.triangles {
-        let p = t.map(|i| Vec3::from(m.positions[i as usize]));
-        let n = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
-        if n == Vec3::ZERO {
-            continue;
-        }
-        for k in 0..3 {
-            let (a, b) = (p[k], p[(k + 1) % 3]);
-            let (ka, kb) = (key(a), key(b));
-            let id = if ka < kb { (ka, kb) } else { (kb, ka) };
-            edges.entry(id).or_insert((a, b, Vec::new())).2.push(n);
-        }
-    }
-    // map order is random per process: sorted, the line buffer (and so the blend order of
-    // overlapping edge fragments) is the same on every run
-    let mut edges: Vec<_> = edges.into_iter().collect();
-    edges.sort_unstable_by_key(|(id, _)| *id);
-    for (_, (a, b, ns)) in edges {
-        let crease = is_crease(&ns);
-        if crease {
-            for q in [a, b] {
-                out.push(Vertex {
-                    pos: q.into(),
-                    normal: [0.0, 0.0, 1.0],
-                    element: m.element,
-                    tag: TAG_EDGE,
-                });
-            }
+    for e in crate::feature_edges::compute(m, crate::feature_edges::CREASE_COS) {
+        for q in e {
+            out.push(Vertex {
+                pos: q,
+                normal: [0.0, 0.0, 1.0],
+                element: m.element,
+                tag: TAG_EDGE,
+            });
         }
     }
 }
@@ -828,9 +787,9 @@ struct MeshGpu {
 
 #[cfg(feature = "gpu")]
 impl MeshGpu {
-    fn draw_tri(&self, pass: &mut wgpu::RenderPass<'_>) {
+    fn draw_tri(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
         pass.set_vertex_buffer(1, self.rows.slice(..));
-        self.tri.draw(pass, 0..self.rows_n);
+        self.tri.draw(pass, 0..self.rows_n)
     }
 }
 
@@ -1586,6 +1545,11 @@ impl Chunks {
     /// Upload counter: if it changed, something new appeared on the GPU.
     pub fn upload_epoch(&self) -> u64 {
         self.epoch
+    }
+    /// As if one more chunk had just arrived.
+    #[cfg(test)]
+    pub(crate) fn count_upload(&mut self) {
+        self.epoch += 1;
     }
     pub fn total_triangles(&self) -> u64 {
         self.total_tris
@@ -2413,11 +2377,17 @@ impl Chunks {
         let (mut uploaded, mut deferred) = (0u64, 0usize);
         // deferred by the upload budget alone (the rest waits for a build, which wakes the view)
         let mut held = 0usize;
-        while let Some(bytes) = self.ready.front().map(Ready::bytes) {
-            if uploaded > 0 && bytes > left {
+        // the biggest on screen first, not in order of build completion
+        while let Some(ix) = crate::stream::best_index(
+            self.ready
+                .iter()
+                .map(|r| self.want_rank.get(&r.key()).copied().unwrap_or(0.0)),
+        ) {
+            let bytes = self.ready[ix].bytes();
+            if !crate::stream::fits(uploaded, bytes, left) {
                 break;
             }
-            let Some(r) = self.ready.pop_front() else {
+            let Some(r) = self.ready.remove(ix) else {
                 break;
             };
             let key = r.key();
@@ -2671,70 +2641,73 @@ impl Chunks {
 
     /// Faces selected for the frame (the pipeline is set by the caller). Chunks with their own meshes are drawn
     /// with their own rows: the shared scene matrices already decode their compression.
-    fn draw_faces(&self, pass: &mut wgpu::RenderPass<'_>, d: &Draw) {
+    fn draw_faces(&self, pass: &mut wgpu::RenderPass<'_>, d: &Draw) -> u32 {
         let c = &self.list[d.chunk as usize];
         match (&c.gpu, &d.level) {
             (Some(Gpu::Meshes(g)), _) => g.draw_tri(pass),
             (Some(Gpu::Rows(b, k)), Some(l)) => {
                 pass.set_vertex_buffer(1, b.slice(..));
-                l.tri.draw(pass, 0..*k);
+                l.tri.draw(pass, 0..*k)
             }
-            _ => {}
+            _ => 0,
         }
     }
 
     /// Opaque chunks; `all` — everything on the GPU, without culling (the shadow map sees
-    /// what is off-screen too).
-    pub fn draw_opaque(&self, pass: &mut wgpu::RenderPass<'_>, all: bool) {
+    /// what is off-screen too). Like the other `draw_*`, returns the draw calls recorded.
+    pub fn draw_opaque(&self, pass: &mut wgpu::RenderPass<'_>, all: bool) -> u32 {
+        let mut n = 0;
         if all {
             for c in self.list.iter().filter(|c| !c.glass) {
                 match (&c.gpu, &c.src) {
-                    (Some(Gpu::Meshes(g)), _) => g.draw_tri(pass),
+                    (Some(Gpu::Meshes(g)), _) => n += g.draw_tri(pass),
                     (Some(Gpu::Rows(b, k)), Src::Inst { proto, .. }) => {
                         if let Some(l) = self.protos.get(proto).and_then(Proto::finest) {
                             pass.set_vertex_buffer(1, b.slice(..));
-                            l.tri.draw(pass, 0..*k);
+                            n += l.tri.draw(pass, 0..*k);
                         }
                     }
                     _ => {}
                 }
             }
-            return;
+            return n;
         }
         for d in &self.visible {
             if !self.list[d.chunk as usize].glass {
-                self.draw_faces(pass, d);
+                n += self.draw_faces(pass, d);
             }
         }
+        n
     }
 
     /// Depth pass: without boxes and (while moving) only the largest. Holes in it merely
     /// cancel occlusion culling and shading for a frame.
-    pub fn draw_prepass(&self, pass: &mut wgpu::RenderPass<'_>) {
-        for d in self.visible.iter().filter(|d| d.prepass) {
-            self.draw_faces(pass, d);
-        }
+    pub fn draw_prepass(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
+        self.visible.iter().filter(|d| d.prepass).map(|d| self.draw_faces(pass, d)).sum()
     }
 
     /// Chunk proxy boxes (opaque-face pipeline).
-    pub fn draw_impostors(&self, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn draw_impostors(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
         let Some((rows, _)) = &self.imp_buf else {
-            return;
+            return 0;
         };
+        let mut n = 0;
         pass.set_vertex_buffer(1, rows.slice(..));
         for &(tag, a, b) in &self.imp_runs {
             if let Some(v) = self.imp_boxes.get(&tag) {
-                v.draw(pass, a..b);
+                n += v.draw(pass, a..b);
             }
         }
+        n
     }
 
     /// Edges of visible large chunks and the ground grid.
     /// With `edges` off only selected and hovered chunks keep theirs: the selection never pops.
-    pub fn draw_lines(&self, pass: &mut wgpu::RenderPass<'_>, edges: bool, grid: bool) {
+    pub fn draw_lines(&self, pass: &mut wgpu::RenderPass<'_>, edges: bool, grid: bool) -> u32 {
+        let mut n = 0;
         if let Some((g, _)) = self.grid.as_ref().filter(|_| grid) {
             pass.set_vertex_buffer(1, g.rows.slice(..));
-            g.lines.draw(pass, 0..g.rows_n);
+            n += g.lines.draw(pass, 0..g.rows_n);
         }
         let shown = self
             .visible
@@ -2745,15 +2718,16 @@ impl Chunks {
             match (&c.gpu, &d.level) {
                 (Some(Gpu::Meshes(g)), _) if g.lines.count > 0 => {
                     pass.set_vertex_buffer(1, g.rows.slice(..));
-                    g.lines.draw(pass, 0..g.rows_n);
+                    n += g.lines.draw(pass, 0..g.rows_n);
                 }
                 (Some(Gpu::Rows(b, k)), Some(l)) if l.lines.count > 0 => {
                     pass.set_vertex_buffer(1, b.slice(..));
-                    l.lines.draw(pass, 0..*k);
+                    n += l.lines.draw(pass, 0..*k);
                 }
                 _ => {}
             }
         }
+        n
     }
 
     pub fn has_glass(&self) -> bool {
@@ -2825,7 +2799,8 @@ impl Chunks {
     /// Translucent chunks far to near (the glass pipeline is set by the caller). Chunks
     /// are ordered by bounds centre, triangles within a chunk: intersecting shells of neighbouring
     /// cells may blend with artefacts (expected without OIT).
-    pub fn draw_glass(&self, pass: &mut wgpu::RenderPass<'_>) {
+    pub fn draw_glass(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
+        let mut n = 0;
         for d in self.visible.iter().rev() {
             let c = &self.list[d.chunk as usize];
             if !c.glass {
@@ -2833,21 +2808,26 @@ impl Chunks {
             }
             match (&c.gpu, &d.level) {
                 // u32 indices in a single run, triangle order is written by `sort_glass`
-                (Some(Gpu::Meshes(g)), _) => g.draw_tri(pass),
+                (Some(Gpu::Meshes(g)), _) => n += g.draw_tri(pass),
                 // glass instances: the order is set by the instance buffer rows
                 (Some(Gpu::Rows(b, k)), Some(l)) => {
                     pass.set_vertex_buffer(1, b.slice(..));
-                    l.tri.draw(pass, 0..*k);
+                    n += l.tri.draw(pass, 0..*k);
                 }
                 _ => {}
             }
         }
+        n
     }
 }
 
 #[cfg(test)]
 #[path = "tests_bounds.rs"]
 mod tests_bounds;
+
+#[cfg(all(test, feature = "gpu"))]
+#[path = "tests_pump.rs"]
+mod tests_pump;
 
 #[cfg(test)]
 mod tests {

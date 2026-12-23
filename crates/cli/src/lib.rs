@@ -27,6 +27,10 @@ pub mod publish;
 pub mod run;
 pub mod site;
 #[cfg(feature = "ai")]
+pub mod mcp;
+#[cfg(feature = "ai")]
+pub mod render;
+#[cfg(feature = "ai")]
 pub mod serve;
 #[cfg(feature = "ai")]
 pub mod tool;
@@ -84,7 +88,9 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       was not written or stored approximately.
       --auto-sheets: a model without sheets gets one plan sheet per level (A3, 1:100) in the
       private copy first, so svg, pdf and dwg work on any project. --view plan:<level> writes only
-      one plan sheet of that level. glb holds the bodies the model itself builds (like stl).
+      one plan sheet of that level. --units imperial|metric sets the units of svg, pdf and dwg
+      captions and level marks (default: the project's display units, else metric).
+      glb holds the bodies the model itself builds (like stl).
       gbxml (7.03, .gbxml or .xml) and idf (EnergyPlus 24.2) write the analytical energy model:
       spaces from the rooms, zones, surfaces with their neighbours, windows and doors, and
       constructions with layers and U-values from the wall, slab and roof types; what had to be
@@ -163,6 +169,18 @@ const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.
       (build with --features ai) The same catalog over MCP on 127.0.0.1, no window: one project
       stays open between calls (the Python package ocd connects here). Stops when stdin closes;
       with --out the queued writes are then applied as one undo step and saved there.
+  ddc render <project.ddc> [--plan <level>] [--yaw <deg>] [--pitch <deg>] [--size <px>] [--out <file.png>]
+      (build with --features ai) A PNG of the project with no window and no GPU, to look at after
+      every stage: 3D from a compass angle with a legend of the category colours, or one level's
+      plan on its sheet with the text shaped as in the PDF. The project is never changed.
+  ddc mcp check [--port N] [--wait S] [--json]
+      (build with --features ai) Checks the connection of an AI client to the running editor step
+      by step (server on, the editor's own, token, handshake, tool list, a call through the
+      window) and says what is wrong and what to do. Exit 0 connected, 1 not.
+  ddc mcp stdio [--port N] [--core | --compact]
+      (build with --features ai) The editor's MCP server over stdin and stdout for an AI client
+      that starts a program: reads the current token itself and answers at once, also while the
+      editor is closed.
 
   ddc ai \"<request>\" --profile <file|id|name> [--project <in.ddc>] [--out <out.ddc>]
          [--budget-usd N] [--max-tokens N] [--max-time-s N] [--auto-continue N] [--ai-unlimited]

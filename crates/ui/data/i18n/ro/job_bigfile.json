@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "obiecte proxy",
  "job.dxf.kind.others": "alte entități",
  "job.title.export": "Export",
- "job.stage.ai_tool": "Se rulează un instrument al asistentului"
+ "job.stage.ai_tool": "Se rulează un instrument al asistentului",
+ "ai.stage.family_types": "se verifică tipurile",
+ "ai.stage.family_connectors": "se verifică conectorii",
+ "ai.stage.family_tests": "se rulează testele",
+ "ai.stage.family_limits": "se încearcă limitele"
 }

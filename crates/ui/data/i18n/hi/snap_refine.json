@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "पिछले के लंबवत",
  "snap_refine.hint.parallel": "पिछले के समानांतर",
  "snap_refine.hint.on_axis": "दीवार की धुरी पर",
- "snap_refine.no_snap": "स्नैप नहीं (Alt)"
+ "snap_refine.no_snap": "स्नैप नहीं (Alt)",
+ "snap_refine.settings.angle_step": "कोण चरण",
+ "snap_refine.settings.angle_step_desc": "ड्रॉ करते और खींचते समय दिशा खिंचाव: समकोण सबसे ज़ोर से खींचते हैं, फिर आपकी काम वाली दीवारों के अक्षों से मापे गए इस कोण के चरण। 0 केवल समकोण रखता है। मुक्त करने के लिए Shift दबाए रखें; स्टेटस बार का लॉक दिशा स्थिर करता है।"
 }

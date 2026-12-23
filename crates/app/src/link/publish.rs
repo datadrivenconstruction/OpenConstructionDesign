@@ -365,6 +365,7 @@ fn assemble(
     let internal = |m: String| PubError { kind: "internal", msg: m, details: None };
     let clean_on_open = !ed.is_dirty();
     let journal_top = ed.model.op_top().map_err(|e| internal(e.to_string()))?;
+    super::parts::finite_only(&ed.model)?;
     // checks before anything is built: quantities of a model that fails them must not reach the ERP
     let t = Instant::now();
     let (stop, rest) = super::qa::run(&ed.model, a.allow_unreviewed).map_err(|e| internal(format!("checks: {e}")))?;

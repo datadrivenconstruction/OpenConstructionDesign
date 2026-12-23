@@ -6488,7 +6488,7 @@ fn qa_xlsx_progress(lang: Lang) {
 }
 
 fn qa_xlsx_scope(lang: Lang) {
-    use crate::shell::{xlsx_scope::ScopeCard, xlsx_win::layout_cards};
+    use crate::shell::{xlsx_scope::{ScopeCard, CATS}, xlsx_win::layout_cards};
     let ru = lang == Lang::Ru;
     let t = |k: &'static str| crate::tr_str(ru, k);
     let refused = Some(QA_LONG.repeat(2));
@@ -6499,7 +6499,7 @@ fn qa_xlsx_scope(lang: Lang) {
             let p = probe_on(dialog_id("xlsx_scope"), screen, |ctx| layout_cards(&mut app, ctx));
             let tag = format!("xl16.title {case} {name} {lang:?}");
             assert_card(&tag, &p, lang, Some(t("xlsx_scope.export")), Some(t("xlsx_scope.title")));
-            assert_eq!(checkboxes(&p), 5, "{tag}: one box per category");
+            assert_eq!(checkboxes(&p), CATS.len(), "{tag}: one box per category");
         }
     }
 }

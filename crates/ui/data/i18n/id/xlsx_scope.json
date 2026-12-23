@@ -5,16 +5,19 @@
  "xlsx_scope.base_level": "Level aktif",
  "xlsx_scope.base_selection": "Pilihan",
  "xlsx_scope.categories": "Kategori",
+ "xlsx_scope.all": "Semua",
+ "xlsx_scope.none": "Tidak ada",
  "xlsx_scope.cat_walls": "dinding",
  "xlsx_scope.cat_openings": "pintu",
  "xlsx_scope.cat_rooms": "ruang",
  "xlsx_scope.cat_slabs": "pelat",
  "xlsx_scope.cat_curtains": "dinding tirai",
+ "xlsx_scope.cat_roofs": "atap",
+ "xlsx_scope.cat_stairs": "tangga",
+ "xlsx_scope.cat_grids": "grid",
  "xlsx_scope.nothing_selected": "Tidak ada yang dipilih: pilih elemen dulu atau pilih cakupan lain.",
  "xlsx_scope.no_categories": "Centang minimal satu kategori.",
  "xlsx_scope.no_level": "Level aktif tidak ditemukan.",
  "xlsx_scope.export": "Ekspor",
- "xlsx_scope.preview_scope": "Cakupan yang diekspor: {scope}. Elemen di luarnya tidak pernah diubah atau dihapus.",
- "xlsx_scope.all": "Semua",
- "xlsx_scope.none": "Tidak ada"
+ "xlsx_scope.preview_scope": "Cakupan yang diekspor: {scope}. Elemen di luarnya tidak pernah diubah atau dihapus."
 }

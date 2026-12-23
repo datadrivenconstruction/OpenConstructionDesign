@@ -16,5 +16,8 @@
  "faults.cat.opening": "Otvor",
  "faults.cat.curtain_wall": "Fasádní stěna",
  "faults.cat.ramp": "Rampa",
- "faults.cat.zone": "Zóna"
+ "faults.cat.zone": "Zóna",
+ "faults.cat.model_data": "Data souboru",
+ "faults.data_nonfinite": "Nekonečné číslo v tabulce {table}, řádek {row}. Soubor může být poškozen.",
+ "faults.data_check_failed": "Kontrolu dat souboru na pozadí se nepodařilo spustit: {why}"
 }

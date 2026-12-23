@@ -1030,7 +1030,7 @@ fn area_schedule_equals_the_model_areas_by_each_method() {
     ] {
         m.set_norm_locale(&ddc_model::checks::NormLocale { pack: pack.into(), ..Default::default() })
             .unwrap();
-        let t = super::dset_area::areas(&m, &text).unwrap();
+        let t = super::dset_area::areas(&m, &text, super::LengthUnits::Metric).unwrap();
         let last = t.rows.last().unwrap();
         let got = number(last.last().unwrap());
         assert!((got - want).abs() < 0.006 * floors as f64, "{pack}: table {got} vs model {want}");
@@ -1060,8 +1060,8 @@ fn drawing_set_has_every_storey_section_elevation_and_the_new_schedules() {
     assert!(names.iter().any(|n| n.contains("elevation") || n.contains("Elevation")), "{names:?}");
     let cat = catalog("en");
     let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
-    let areas = super::dset_area::areas(&r.m, &text).unwrap();
-    let fin = super::dset_area::finishes(&r.m, &text).unwrap();
+    let areas = super::dset_area::areas(&r.m, &text, super::LengthUnits::Metric).unwrap();
+    let fin = super::dset_area::finishes(&r.m, &text, super::LengthUnits::Metric).unwrap();
     assert_eq!(fin.rows.len(), r.made.rooms, "a finishes row per room");
     // every row of both schedules is on some sheet, once
     let mut rows = BTreeMap::new();

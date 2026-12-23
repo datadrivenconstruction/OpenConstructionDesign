@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Model ini memiliki koordinat hingga {km} km dari titik asal. Gambar 3D dapat bergetar, serta snap dan pengukuran di 3D tidak akurat: posisi di sana dibulatkan dalam langkah {mm} mm. Ekspor glTF dibulatkan dengan cara yang sama. Koordinat tersimpan tidak berubah, dan ekspor IFC menuliskannya secara penuh."
+}

@@ -14,5 +14,8 @@
  "faults.cat.opening": "Ойық",
  "faults.cat.curtain_wall": "Шынылы қабырға",
  "faults.cat.ramp": "Пандус",
- "faults.cat.zone": "Аймақ"
+ "faults.cat.zone": "Аймақ",
+ "faults.cat.model_data": "Файл деректері",
+ "faults.data_nonfinite": "{table} кестесінің {row}-жолында шексіз сан бар. Файл бүлінген болуы мүмкін.",
+ "faults.data_check_failed": "Файл деректерін фондық тексеру орындалмады: {why}"
 }

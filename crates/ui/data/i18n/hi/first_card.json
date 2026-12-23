@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "हर परत की लागत अनुमान, मंज़िल के अनुसार मात्राओं सहित, XLSX वर्कबुक के रूप में सहेजें",
  "first_card.card.estimate_file": "अनुमान",
  "first_card.card.saved": "सहेजा गया {file}",
- "first_card.card.failed": "सहेजा नहीं जा सका: {e}"
+ "first_card.card.failed": "सहेजा नहीं जा सका: {e}",
+ "first_card.card.more": "चरण",
+ "first_card.card.less": "कम"
 }

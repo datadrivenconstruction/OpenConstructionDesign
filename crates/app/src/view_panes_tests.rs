@@ -16,6 +16,7 @@ fn spec(kind: ViewKind, a: (f64, f64), b: (f64, f64)) -> SectionSpec {
         b,
         depth: 10.0,
         far_clip: false,
+        steps: vec![],
     }
 }
 
@@ -142,6 +143,26 @@ fn every_3d_view_keeps_its_camera_style_and_section_box() {
     // tools and the work plane stay the editor's whichever view is main
     assert_eq!(view.e3.plane.source, e3_marker);
     assert_eq!(p.main_pane(), Some(3));
+}
+
+#[test]
+fn a_style_picked_in_a_pane_leaves_the_focus_of_its_3d_view() {
+    use crate::view3d::focus;
+    let mut p = Panes { on: true, ..Default::default() };
+    let mut view = Viewport::new();
+    p.set_src(1, Src::D3(1));
+    focus::enter(&mut view, focus::services());
+    p.make_main(&mut view, 1);
+    focus::enter(&mut view, focus::services());
+    // a plan pane has no focus to leave
+    p.set_style(&mut view, 0, VisualStyle::Wireframe);
+    assert!(focus::is_on(&view.nav));
+    p.set_style(&mut view, 1, VisualStyle::Realistic);
+    assert_eq!(view.nav.drawn_style(), VisualStyle::Realistic);
+    let parked = |p: &Panes| p.cams[0].as_ref().map(|v| focus::is_on(&v.nav));
+    assert_eq!(parked(&p), Some(true), "the other view keeps its own");
+    p.set_style(&mut view, 3, VisualStyle::Wireframe);
+    assert_eq!((parked(&p), p.panes[3].style), (Some(false), VisualStyle::Wireframe));
 }
 
 #[test]

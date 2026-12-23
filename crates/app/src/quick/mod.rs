@@ -464,6 +464,9 @@ fn keys(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
         )
     });
     let enter = enter && crate::ui_kit::canvas_owns_keys(ctx);
+    // With the pointer in the window Space is also the key of a pan drag: the palette opens when
+    // Space is let go without a button having been pressed meanwhile (`nav_scheme`).
+    let space = if ctx.pointer_hover_pos().is_some() { crate::nav_scheme::space_taps(ctx) } else { space };
     if space {
         fire.push("app.palette".into());
     } else if enter {

@@ -13,16 +13,19 @@ use std::sync::mpsc::{self, TryRecvError};
 use std::sync::Arc;
 use std::time::Duration;
 
+use ddc_model::discipline::Role;
 use ddc_model::{
     read_instance_set_file, read_proto_levels_file, Changes, InstProto, InstRow, InstanceSet, Model,
 };
 use ddc_render::glam::Mat4;
+use ddc_render::renderer::with_cat;
 use ddc_render::{Inst, Instanced, SceneMesh};
 
 use super::scene3d::TAG_MESH;
 use crate::editor::levels::OTHER_LEVEL;
 use crate::editor::Editor;
 use crate::shell::EditorApp;
+use crate::view3d::focus::cat_of_role;
 
 /// Prototype geometry held in process memory; beyond the limit only the coarse level stays.
 const CPU_BUDGET: u64 = 1 << 30;
@@ -99,12 +102,18 @@ struct ProtoMeshes {
     approx: f32,
 }
 
-fn proto_meshes(p: InstProto) -> Option<ProtoMeshes> {
+/// Face tag of a prototype by its rows' role: one body is one thing wherever it stands.
+fn proto_tag(rows: &[InstRow], proto: i64) -> u32 {
+    let role = rows_of(rows, proto).first().map_or(Role::Building, |r| r.role);
+    with_cat(TAG_MESH, cat_of_role(role))
+}
+
+fn proto_meshes(p: InstProto, tag: u32) -> Option<ProtoMeshes> {
     let mut levels = p.levels.into_iter().map(|l| {
         let err = l.err;
         let m = SceneMesh {
             element: 0,
-            tag: TAG_MESH,
+            tag,
             positions: l.positions,
             triangles: l.triangles,
         };
@@ -184,12 +193,13 @@ impl Feed {
 
     fn accept(&mut self, set: InstanceSet) {
         self.rows = set.rows;
+        let rows = &self.rows;
         self.protos = set
             .protos
             .into_iter()
             .filter_map(|p| {
                 let id = p.id;
-                proto_meshes(p).map(|m| (id, m))
+                proto_meshes(p, proto_tag(rows, id)).map(|m| (id, m))
             })
             .collect();
         self.removed = std::mem::take(&mut self.since);
@@ -253,7 +263,7 @@ impl Feed {
         let mut any = false;
         for p in v {
             let id = p.id;
-            let Some(m) = proto_meshes(p).filter(|m| m.approx <= 0.0) else {
+            let Some(m) = proto_meshes(p, proto_tag(&self.rows, id)).filter(|m| m.approx <= 0.0) else {
                 continue;
             };
             self.fine_bytes += (m.full.positions.len() as u64 + m.full.triangles.len() as u64) * 12;
@@ -445,6 +455,7 @@ mod tests {
             mesh,
             proto,
             level,
+            role: Role::Building,
             place: Place {
                 t: [mesh as f64, 0.0, z],
                 ..Place::IDENTITY
@@ -590,6 +601,18 @@ mod tests {
             vec![2],
             "an edit during the read wins over the set"
         );
+    }
+
+    #[test]
+    fn an_imported_service_is_marked_in_every_detail() {
+        let pipe = InstRow { role: Role::Service, ..row(1, 7, Some(5), 0.0) };
+        let mut f = Feed::default();
+        f.accept(set_of(vec![pipe], proto(7, 0.25)));
+        let k = key(1, 0.0, &[5]);
+        let tag = |f: &mut Feed| f.groups(k.clone(), &mut slots())[0].proto.tag;
+        assert_eq!(tag(&mut f) >> 24, u32::from(crate::view3d::focus::CAT_EQUIPMENT));
+        assert!(f.accept_fine(vec![proto(7, 0.0)]));
+        assert_eq!(tag(&mut f) >> 24, u32::from(crate::view3d::focus::CAT_EQUIPMENT), "the exact shape too");
     }
 
     #[test]

@@ -13,6 +13,7 @@
  "links.not_loaded": "belum dimuat",
  "links.loading": "memuat…",
  "links.loading_all": "Memuat tautan",
+ "links.building": "membangun elemen…",
  "links.levels": "level",
  "links.elements": "elemen",
  "links.offset": "Ofset:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Memeriksa benturan…",
  "links.clash.count": "Benturan",
  "links.clash.none": "Tidak ada benturan",
+ "links.clash.scope": "Elemen tautan yang diperiksa: {n}, semua jenis dalam tautan",
+ "links.clash.limit": "Hanya {n} benturan pertama yang ditampilkan",
  "links.clash.pick": "Pilih elemen model",
  "links.clash.failed": "Pemeriksaan benturan gagal",
  "links.err.no_module": "Modul .rvt tidak terpasang",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Lantai",
  "links.kind.room": "Ruang",
  "links.kind.mesh": "Elemen",
- "links.kind.join": "Sambungan dinding"
+ "links.kind.join": "Sambungan dinding",
+ "links.kind.panel_system": "Sistem panel",
+ "links.kind.shell_elem": "Cangkang",
+ "links.kind.struct_rest": "Struktur baja"
 }

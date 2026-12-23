@@ -255,6 +255,29 @@ fn every_service_has_a_hue_of_its_own_far_from_every_other() {
 }
 
 #[test]
+fn a_return_is_told_from_its_supply_by_colour() {
+    let kinds = [SystemKind::Heating, SystemKind::ChilledWater, SystemKind::HotWater];
+    let mut seen: Vec<[u8; 3]> = SystemKind::ALL.iter().map(|k| k.color()).collect();
+    for k in kinds {
+        let back = service_rgb("Return 1", k);
+        assert_eq!(service_rgb("Supply 1", k), k.color());
+        for c in &seen {
+            assert!(rgb_dist(back, *c) >= 60.0, "{k:?} return {back:?} reads like {c:?}");
+        }
+        seen.push(back);
+    }
+    let hot = service_rgb("Return 1", SystemKind::HotWater);
+    assert_eq!(service_rgb("DHW circulation", SystemKind::HotWater), hot);
+    let back = service_rgb("Return 1", SystemKind::Heating);
+    for name in ["LTHW return", "HHWR-2", "Heizung RL", "Heizungsr\u{fc}cklauf", "Retour chauffage", "Retorno 1"] {
+        assert_eq!(service_rgb(name, SystemKind::Heating), back, "{name}");
+    }
+    for name in ["Heating", "HHWS-2", "Heating circulation", "Supply and return", "Girls school", "Vorlauf"] {
+        assert_eq!(service_rgb(name, SystemKind::Heating), SystemKind::Heating.color(), "{name}");
+    }
+}
+
+#[test]
 fn an_element_written_without_a_material_gets_the_one_of_its_kind_or_layer_function() {
     assert_eq!(assign("member", "", "HEA 200"), "Steel");
     assert_eq!(assign("member", "", "Glulam beam"), "Timber");
@@ -346,4 +369,61 @@ fn plain_finishes_use_the_calm_texture_with_a_small_tile() {
         assert_eq!(l.texture, "plaster", "{k}");
         assert!(l.tile_m <= 1.0, "{k} tile {}", l.tile_m);
     }
+}
+
+/// Each class takes the pattern that shows what it is made of, not a stand-in.
+#[test]
+fn classes_with_an_own_pattern_use_it() {
+    use crate::material_look::look_by_key;
+    for (k, t) in [
+        ("stone", "stone"),
+        ("gravel", "gravel"),
+        ("soil", "soil"),
+        ("asphalt", "asphalt"),
+        ("roofing", "asphalt"),
+        ("roof_tile", "roof_tile"),
+        ("slate", "roof_tile"),
+        ("insulation", "insulation"),
+        ("rubber", "rubber"),
+        ("water", "water"),
+        ("paving", "stone"),
+    ] {
+        assert_eq!(look_by_key(k).unwrap().texture, t, "{k}");
+    }
+}
+
+/// Every pattern the renderer has is used by a class or a deliberate stand-in; a class never
+/// needs a roof or a ground to look like concrete.
+#[test]
+fn ground_and_roof_classes_are_not_concrete() {
+    use crate::material_look::look_by_key;
+    for k in ["stone", "gravel", "soil", "asphalt", "roofing", "roof_tile", "slate", "rubber", "insulation"] {
+        assert_ne!(look_by_key(k).unwrap().texture, "concrete", "{k}");
+    }
+}
+
+/// Material names as IFC files write them find their class and so the pattern that shows what
+/// the material is; a name nothing matches keeps its plain colour (no look at all).
+#[test]
+fn ifc_style_material_names_find_their_pattern() {
+    for (name, class, texture) in [
+        ("Concrete, Cast-in-Place gray", "concrete", "concrete"),
+        ("Brick, Common", "brick", "brick"),
+        ("Clay Roof Tile", "roof_tile", "roof_tile"),
+        ("Gypsum Wall Board", "plaster", "plaster"),
+        ("Timber - Spruce", "timber", "wood"),
+        ("Glazing", "glass", "glass"),
+        ("Structural Steel S355", "steel", "metal"),
+        ("Mineral Wool Insulation", "insulation", "insulation"),
+        ("Bitumen Membrane", "roofing", "asphalt"),
+        ("Granite", "stone", "stone"),
+        ("Gravel", "gravel", "gravel"),
+        ("Topsoil", "soil", "soil"),
+        ("Water", "water", "water"),
+    ] {
+        let l = look_of(name).unwrap_or_else(|| panic!("{name}"));
+        assert_eq!((l.key, l.texture), (class, texture), "{name}");
+    }
+    assert!(look_of("Unspecified").is_none());
+    assert!(look_of("").is_none());
 }

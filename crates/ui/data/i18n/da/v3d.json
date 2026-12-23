@@ -33,6 +33,8 @@
  "v3d.box.min": "Fra (X, Y, Z)",
  "v3d.box.max": "Til (X, Y, Z)",
  "v3d.box.caps": "Udfyld snit",
+ "v3d.caps.unfilled": "Ikke udfyldt i snittet: {n}",
+ "v3d.caps.unfilled_tip": "Vælg de elementer, hvis snit ikke kunne udfyldes",
  "v3d.box.sel": "Fra valg",
  "v3d.box.off": "Slå fra",
  "v3d.box.level": "Skær over niveau",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Glød om højlys",
  "v3d.render.quality": "Kvalitet",
  "v3d.render.fast": "Hurtig",
- "v3d.render.high": "Høj"
+ "v3d.render.high": "Høj",
+ "cmd.view.section_flip": "Vend snitsiden",
+ "v3d.cut.offset": "Forskydning",
+ "v3d.msg.no_plane": "Slå først snitplanet til.",
+ "cmd.view.section_face": "Snit på en flade",
+ "v3d.cut.angle": "Vinkel",
+ "v3d.cut.turn": "Boksens drejning",
+ "v3d.cut.pick_hint": "Klik på en flade for at skære der. Esc annullerer.",
+ "v3d.cut.remove": "Fjern planet",
+ "cmd.view.services_3d": "Installationer i 3D",
+ "v3d.focus.imported": "Importerede installationer",
+ "v3d.vg.ports": "Tilslutninger",
+ "v3d.vg.ports.tip": "Hvor udstyret tilsluttes: retning, størrelse og system. Vises for markeringen og på fanen Systemer for alt udstyr."
 }

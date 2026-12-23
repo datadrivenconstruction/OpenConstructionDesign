@@ -75,7 +75,7 @@ fn smooth_path(path: &[super::outline::Item<3>], bend: Option<&super::Expr>, r: 
         if rad.is_nan() || rad < 0.0 {
             return None;
         }
-        pts = super::bent(&pts, rad, Lod::Fine.segments());
+        pts = super::curved::bent(&pts, rad, Lod::Fine.segments());
     }
     pts.dedup_by(|a, b| (*a - *b).len() < 1e-9);
     if pts.len() < 2 {
@@ -130,7 +130,8 @@ fn one(sh: &Shape, r: &Resolved, tf: &Tf, name: &str) -> Option<Exact> {
             let axis = crate::math::v2(0.0, if *dir == Axis::Y { -1.0 } else { 1.0 });
             Some(Exact::Revolution { outline, at, angle: th, axis })
         }
-        Shape::Sweep { profile, path, vary, bend } if vary.is_empty() => {
+        // a curve, helix, loop or rounded edge has no exact form here: written from the mesh
+        Shape::Sweep { profile, path, vary, bend, edges: None, more: None } if vary.is_empty() => {
             let pts: Vec<V3> = smooth_path(path, bend.as_ref(), r, name)?.into_iter().map(|p| tf.p3(p)).collect();
             if let Profile::Circle(a) = profile {
                 let (cx, cy, rad) = (l(&a[0])?, l(&a[1])?, l(&a[2])?);
@@ -164,10 +165,11 @@ fn one(sh: &Shape, r: &Resolved, tf: &Tf, name: &str) -> Option<Exact> {
 }
 
 impl Family {
-    /// Exact forms of the bodies shown in 3D at `lod`, in component coordinates, and the
+    /// Exact forms of the bodies shown in 3D at `lod`, in component coordinates, each with its
+    /// index in `Built::parts`, and the
     /// indices in `Built::parts` of shown bodies without one (to be written from the mesh).
     /// None when a void cuts the family or no body has an exact form.
-    pub fn exact_bodies(&self, r: &Resolved, lod: Lod) -> Option<(Vec<Exact>, Vec<u32>)> {
+    pub fn exact_bodies(&self, r: &Resolved, lod: Lod) -> Option<(Vec<(u32, Exact)>, Vec<u32>)> {
         let (mut out, mut rest) = (vec![], vec![]);
         // every copy of every solid not hidden is one part, in this order
         let mut part = 0u32;
@@ -179,11 +181,11 @@ impl Family {
                 return None;
             }
             let shown = s.vis & MODEL != 0 && s.vis & lod.bit() != 0;
-            for c in self.copies_of(s, r, lod).ok()? {
+            for c in self.copies_of(s, r, lod, false).ok()? {
                 for tf in &c.tfs {
                     if shown {
                         match (!tf.mirrored()).then(|| one(&s.shape, &c.env, tf, &s.name)).flatten() {
-                            Some(e) => out.push(e),
+                            Some(e) => out.push((part, e)),
                             None => rest.push(part),
                         }
                     }

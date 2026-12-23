@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Sposta il pannello: trascinalo su un bordo della finestra o fai clic per l'elenco",
+ "dock.place.left": "Ancora a sinistra",
+ "dock.place.right": "Ancora a destra",
+ "dock.place.bottom": "Ancora in basso",
+ "dock.place.float": "Mobile sopra il disegno",
+ "dock.place.here": "Il pannello è già qui",
+ "dock.place.go": "Sposta qui il pannello",
+ "cmd.ui.panel.props_show": "Mostra proprietà (apre o rivela il pannello, non lo comprime mai)"
+}

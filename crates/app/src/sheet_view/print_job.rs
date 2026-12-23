@@ -446,6 +446,14 @@ impl Outcome {
         &self.saved_as
     }
 
+    pub(super) fn failure_texts(&self, ru: bool) -> Vec<String> {
+        self.failures.iter().map(|f| f.text(ru)).collect()
+    }
+
+    pub(super) fn warnings(&self) -> &[String] {
+        &self.warnings
+    }
+
     pub(super) fn clean(&self) -> bool {
         self.failures.is_empty() && self.warnings.is_empty() && self.saved_as.is_empty()
     }
@@ -480,7 +488,7 @@ impl Outcome {
             s.push('\n');
             s += &msg(ru, "sheets.print.saved_as", &[("path", &shown)]);
         }
-        let failures: Vec<String> = self.failures.iter().map(|f| f.text(ru)).collect();
+        let failures = self.failure_texts(ru);
         lines(
             &mut s,
             count("sheets.print.failed", failures.len()),
@@ -723,6 +731,8 @@ impl PrintJob {
                     svg: item.svg.clone(),
                 })));
             }
+            // the composing stopped because the issue is cancelled: nothing failed
+            Err(_) if self.cancel.load(Ordering::Relaxed) => {}
             Err(e) => {
                 self.out.failures.push(Failure::Text(format!("{}: {}", item.label, e.0)));
                 self.done += 1;
@@ -1192,6 +1202,26 @@ mod tests {
         assert_eq!(o.files, 0);
         assert!(!target.exists());
         only_temp_free(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A sheet stopped by Cancel is no failure of the print and is not counted as done.
+    #[test]
+    fn a_cancelled_sheet_is_not_reported_as_failed() {
+        use ddc_geom::cancel::{scope, Token};
+        let (ed, a, b) = two_sheets();
+        let dir = temp("cancel-compose");
+        let plan = plan_outputs(&ed, &Print::new(None), &[a, b], &dir.join("set.pdf"));
+        let mut job = PrintJob::start(plan, None, true);
+        let tok = Token::new();
+        tok.cancel();
+        // a stop that is not the job's own is still a failure of that sheet
+        scope(&tok, || job.compose_next(&ed));
+        assert_eq!((job.out.failures.len(), job.done), (1, 1));
+        job.cancel();
+        scope(&tok, || job.compose_next(&ed));
+        assert_eq!((job.out.failures.len(), job.done), (1, 1));
+        drop(job);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

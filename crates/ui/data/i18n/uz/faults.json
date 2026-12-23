@@ -14,5 +14,8 @@
  "faults.cat.opening": "Teshik",
  "faults.cat.curtain_wall": "Pardali devor",
  "faults.cat.ramp": "Pandus",
- "faults.cat.zone": "Zona"
+ "faults.cat.zone": "Zona",
+ "faults.cat.model_data": "Fayl ma'lumotlari",
+ "faults.data_nonfinite": "{table} jadvalining {row}-qatorida cheksiz son bor. Fayl shikastlangan bo'lishi mumkin.",
+ "faults.data_check_failed": "Fayl ma'lumotlarini fonda tekshirish bajarilmadi: {why}"
 }

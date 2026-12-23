@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "Vinkelret på forrige",
  "snap_refine.hint.parallel": "Parallel med forrige",
  "snap_refine.hint.on_axis": "På væggens akse",
- "snap_refine.no_snap": "Ingen fangst (Alt)"
+ "snap_refine.no_snap": "Ingen fangst (Alt)",
+ "snap_refine.settings.angle_step": "Vinkeltrin",
+ "snap_refine.settings.angle_step_desc": "Retningsfang ved tegning og træk: rette vinkler trækker stærkest, derefter trin af denne vinkel målt fra akserne på de vægge, du arbejder med. 0 beholder kun de rette vinkler. Hold Shift for at frigøre; låsen på statuslinjen fastholder retningen."
 }

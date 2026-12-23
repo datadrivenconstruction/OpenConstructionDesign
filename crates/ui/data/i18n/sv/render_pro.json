@@ -43,5 +43,10 @@
  "render_pro.height": "Bildhöjd",
  "render_pro.dpi": "Upplösning",
  "render_pro.reset": "Återställ standard",
- "render_pro.tip": "För den realistiska stilen i den här vyn. Alla ändringar kan ångras. Dis och brännvidd på 0 följer himlen och vyn."
+ "render_pro.tip": "För den realistiska stilen i den här vyn. Alla ändringar kan ångras. Dis och brännvidd på 0 följer himlen och vyn.",
+ "render_pro.edges": "Kanter",
+ "render_pro.edges_tip": "Konturer och skarpa kanter i modellen. Automatiskt följer vyns stil.",
+ "render_pro.edges.auto": "Automatiskt",
+ "render_pro.edges.on": "På",
+ "render_pro.edges.off": "Av"
 }

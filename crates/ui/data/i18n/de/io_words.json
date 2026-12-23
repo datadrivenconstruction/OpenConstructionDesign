@@ -3,6 +3,7 @@
  "io.w.column_round": "Stütze Ø{d}",
  "io.w.door": "Tür",
  "io.w.window": "Fenster",
+ "io.w.weights_unit": "Gewichte stehen möglicherweise in der Einheit der Datei: Datei erneut importieren",
  "io.w.room": "Raum",
  "io.w.xl_read_only": "Schreibgeschützt: Wird beim Export aus dem Modell neu berechnet; Änderungen hier werden nicht übernommen.",
  "io.w.est_no_rate": "kein Preis",
@@ -10,5 +11,6 @@
  "io.w.est_incomplete": "UNVOLLSTÄNDIG: In der Summe fehlen {n} Material(ien) ohne nutzbaren Preis: {list}. {pct} % des Volumens sind bepreist.",
  "io.w.est_status": "Status der Kalkulation",
  "io.w.est_priced_pct": "Bepreistes Volumen, %",
- "io.w.est_part_unpriced": "{n} von {of} Schichten ohne Preis"
+ "io.w.est_part_unpriced": "{n} von {of} Schichten ohne Preis",
+ "io.w.fixed_point": "fester Punkt"
 }

@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Zakrpa nije korištena: izmjena se ne može sigurno primijeniti na izvornu datoteku. Datoteka je ponovno napisana iz modela.",
  "ifc_patch.reason.schema": "Shema izvorne datoteke ne može sadržavati ovu izmjenu; element ostaje kao u izvoru",
  "ifc_patch.reason.prop": "Ova izmjena svojstva ne može se izraziti u izvornoj datoteci; vrijednost ostaje kakva je bila u izvoru",
+ "ifc_patch.reason.mass": "Starija verzija pročitala je težine iz ove datoteke u pogrešnoj jedinici i one se ne zapisuju: ponovno uvezite datoteku",
  "ifc_patch.reason.no_export": "Ovaj novi element nema prikaz u IFC-u",
  "ifc_patch.reason.link": "Element je u datoteci, ali veza na njegov materijal ili tip nije zapisana; navedena je kao nezapisana",
  "ifc_patch.drop": "Odbaci",

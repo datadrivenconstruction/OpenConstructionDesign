@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Mover este painel: arraste-o para uma margem da janela ou clique para ver a lista",
+ "dock.place.left": "Ancorar à esquerda",
+ "dock.place.right": "Ancorar à direita",
+ "dock.place.bottom": "Ancorar em baixo",
+ "dock.place.float": "Flutuar sobre o desenho",
+ "dock.place.here": "O painel já está aqui",
+ "dock.place.go": "Mover o painel para aqui",
+ "cmd.ui.panel.props_show": "Mostrar propriedades (abre ou revela o painel, nunca o recolhe)"
+}

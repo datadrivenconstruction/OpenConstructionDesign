@@ -38,5 +38,7 @@
  "cmd.arch.roof_join.short": "屋根を結合",
  "cmd.arch.roof_unjoin.short": "結合解除",
  "cmd.arch.roof_taper.short": "断熱",
- "cmd.arch.roof_extrusion.short": "押し出し"
+ "cmd.arch.roof_extrusion.short": "押し出し",
+ "cmd.view.section_flip.short": "反転",
+ "cmd.view.section_face.short": "面で切断"
 }

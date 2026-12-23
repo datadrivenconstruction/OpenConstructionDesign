@@ -321,6 +321,23 @@ fn in_schema(db: &Connection, schema: &str, table: &str) -> Result<bool, Error> 
         .is_some())
 }
 
+/// Names of the tables [`load`] returns for this file alone, by name. One statement: `load`
+/// prepares several per table for references and unique keys, which a checksum does not need.
+pub(crate) fn content_names(db: &Connection) -> Result<Vec<String>, Error> {
+    let mut st = db.prepare(
+        "SELECT m.name, EXISTS(SELECT 1 FROM pragma_table_info(m.name, 'main') AS c WHERE c.name='id' AND c.pk=1) \
+         FROM main.sqlite_master AS m WHERE m.type='table' ORDER BY m.name",
+    )?;
+    let all: Vec<(String, bool)> = st
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    Ok(all
+        .into_iter()
+        .filter(|(n, has_id)| !skipped(n) && (*has_id || CHILDREN.iter().any(|c| c.table == n.as_str())))
+        .map(|(n, _)| n)
+        .collect())
+}
+
 /// Tables of this file that also exist in all `also` (attached files).
 pub(crate) fn load(db: &Connection, also: &[&str]) -> Result<Schema, Error> {
     let names: Vec<String> = db

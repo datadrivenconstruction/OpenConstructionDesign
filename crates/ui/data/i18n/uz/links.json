@@ -13,6 +13,7 @@
  "links.not_loaded": "yuklanmagan",
  "links.loading": "yuklanmoqda…",
  "links.loading_all": "Havolalar yuklanmoqda",
+ "links.building": "elementlar qurilmoqda…",
  "links.levels": "sathlar",
  "links.elements": "elementlar",
  "links.offset": "Siljish:",
@@ -24,6 +25,8 @@
  "links.clash.running": "To'qnashuvlar tekshirilmoqda…",
  "links.clash.count": "To'qnashuvlar",
  "links.clash.none": "To'qnashuvlar yo'q",
+ "links.clash.scope": "Tekshirilgan havola elementlari: {n}, havoladagi barcha turlar",
+ "links.clash.limit": "Faqat dastlabki {n} ta to'qnashuv ko'rsatilgan",
  "links.clash.pick": "Model elementini tanlang",
  "links.clash.failed": "To'qnashuvni tekshirish muvaffaqiyatsiz",
  "links.err.no_module": ".rvt moduli o'rnatilmagan",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Qavat",
  "links.kind.room": "Xona",
  "links.kind.mesh": "Element",
- "links.kind.join": "Devor birikmasi"
+ "links.kind.join": "Devor birikmasi",
+ "links.kind.panel_system": "Panel tizimi",
+ "links.kind.shell_elem": "Qobiq",
+ "links.kind.struct_rest": "Po'lat konstruksiya"
 }

@@ -131,6 +131,8 @@ pub enum ToolAct {
     Georef(ddc_model::GeoEdit),
     /// The project length unit (`Model::set_project_length_unit`); None: the metre.
     LengthUnit(Option<String>),
+    /// The display units, `metric` or `imperial` (`Model::set_display_units`).
+    DisplayUnits(String),
     /// A fitting on one run as the "Insert fitting" window makes it; `dn` is the catalog DN of
     /// a pipe after the cut, `on` overrides the cap toggle.
     MepFitting {
@@ -159,7 +161,8 @@ pub enum ToolAct {
     /// The Properties panel's view fields (`view_props::write`).
     SetViewProps { view: ddc_model::ViewKey, patch: crate::view_props::Patch },
     /// A section along a→b looking to its left (`flip`: right), `depth` metres deep.
-    CreateSection { a: P2, b: P2, flip: bool, depth: f64 },
+    /// `steps` as [`ddc_model::SectionSpec::steps`] of the line a-b, before `flip`.
+    CreateSection { a: P2, b: P2, flip: bool, depth: f64, steps: Vec<P2> },
     /// A room in every closed region of the level with no room in it.
     /// `kind`: spec word of the room kind written as the `RoomKind` property; empty for none.
     PlaceRooms { level: i64, height: f64, name: String, kind: String },
@@ -293,6 +296,7 @@ pub enum ToolStep {
     AddLevel { name: String, elevation: f64 },
     Georef(ddc_model::GeoEdit),
     LengthUnit(Option<String>),
+    DisplayUnits(String),
     MepFitting(crate::fitting_insert::Fit),
     EditCircuit { id: i64, spec: ddc_model::CircuitSpec },
     ViewVisibility { view: ddc_model::ViewKey, category: &'static str, visible: bool },
@@ -906,6 +910,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::LengthUnit(u) => {
             m.set_project_length_unit(u.as_deref())?;
+            Ok(vec![])
+        }
+        ToolStep::DisplayUnits(u) => {
+            m.set_display_units(u)?;
             Ok(vec![])
         }
         ToolStep::MepFitting(f) => {
@@ -1524,11 +1532,15 @@ pub fn compile_tool(
             ToolStep::EditLevel { id: *id, name, elevation }
         }
         ToolAct::SetViewProps { view, patch } => ToolStep::ViewProps { view: *view, patch: patch.clone() },
-        ToolAct::CreateSection { a, b, flip, depth } => {
+        ToolAct::CreateSection { a, b, flip, depth, steps } => {
             let name = cx.ed.next_section_name();
             let v = |p: &P2| ddc_geom::v2(p.0, p.1);
-            let mut s = crate::editor::sec::section_two_points(&name, v(a), v(b), *flip)
+            let mut s = crate::editor::sec::section_two_points(&name, v(a), v(b), false)
                 .ok_or_else(|| PlanError("the section line needs a length".to_string()))?;
+            s.steps = steps.clone();
+            if *flip {
+                s = s.flipped();
+            }
             s.depth = *depth;
             ToolStep::Section(s)
         }
@@ -1786,6 +1798,7 @@ pub fn compile_tool(
         }
         ToolAct::Georef(e) => ToolStep::Georef(e.clone()),
         ToolAct::LengthUnit(u) => ToolStep::LengthUnit(u.clone()),
+        ToolAct::DisplayUnits(u) => ToolStep::DisplayUnits(u.clone()),
         ToolAct::MepFitting { run, kind, at, dn, w, h, end, on } => {
             use crate::fitting_insert::{fit_of, other_dns, Fit, Win};
             let s = cx.ed.model.mep_run(*run)?;

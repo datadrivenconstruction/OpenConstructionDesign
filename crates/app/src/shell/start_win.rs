@@ -474,6 +474,7 @@ impl EditorApp {
     pub fn open_at_start(&mut self, argv: &[String]) {
         let mut files = project_seam::file_args(argv).into_iter();
         if let Some(p) = files.next() {
+            self.bridges.ensure_loaded();
             self.recovery_to_banner(&p);
             self.chrome.start.arg_file = Some(p);
             self.open.rest_args = files.collect();
@@ -1243,6 +1244,12 @@ impl EditorApp {
     fn open_erp_link(&mut self) {}
 
     /// Asks where a missing recent project is now; the row follows it and it opens.
+    /// A new empty project in the units last used: the first start begins work with one click.
+    pub(super) fn start_new_default(&mut self) {
+        let u = units_of_pref(&self.prefs.start_units);
+        self.start_act(Act::New(Some(u)));
+    }
+
     fn locate_recent(&mut self, old: PathBuf) {
         let mut d = crate::file_pick::Dlg::new().add_filter("DDC", &[ddc_model::PROJECT_EXT]);
         if let Some(name) = old.file_name() {

@@ -26,5 +26,6 @@
  "v3d.status.loading": "Wczytywanie geometrii: część modelu nie jest jeszcze na ekranie",
  "v3d.status.coarse": "Uproszczone kształty: {v}, pełna siatka nie jest w pamięci",
  "v3d.status.index": "Indeks wskazań się buduje: brak podglądu po najechaniu, kliknięcia szukają wszędzie",
- "v3d.status.refining": "Dopracowywanie widoku: pozostało {v}"
+ "v3d.status.refining": "Dopracowywanie widoku: pozostało {v}",
+ "v3d.status.families": "Rodziny rysowane prościej: {v}; ponad limitem trójkątów, eksport zachowuje wszystkie szczegóły"
 }

@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Flyt panelet: træk det til en kant af vinduet, eller klik for listen",
+ "dock.place.left": "Dok til venstre",
+ "dock.place.right": "Dok til højre",
+ "dock.place.bottom": "Dok nederst",
+ "dock.place.float": "Svæv over tegningen",
+ "dock.place.here": "Panelet er allerede her",
+ "dock.place.go": "Flyt panelet hertil",
+ "cmd.ui.panel.props_show": "Vis egenskaber (åbner eller viser panelet, folder det aldrig sammen)"
+}

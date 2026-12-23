@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Elevation"
+ "level_props.level.elevation": "Elevation",
+ "level_props.level.storey": "Floor height",
+ "level_props.level.storey_up": "Up to {name}. The levels above move by the same amount.",
+ "level_props.level.storey_down": "Measured from {name}, the level below.",
+ "level_props.level.storey_none": "No other level to measure to.",
+ "level_props.level.storey_bad": "Enter a height above 0, for example {ex}."
 }

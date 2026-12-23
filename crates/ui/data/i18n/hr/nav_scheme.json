@@ -1,0 +1,23 @@
+{
+ "v3d.hint.nav_pro": "Lijeva: odabir i okvir · Srednja: pomicanje · Shift + srednja: rotacija · Kotačić: zum · Dvoklik srednjom: prikaži sve",
+ "v3d.hint.nav_game": "Lijeva: odabir · Desna: rotacija · Desna + W A S D: kretanje · Srednja: pomicanje · Kotačić: zum · F: prikaži sve",
+ "v3d.hint.nav_keys": "Nemate srednju tipku? Držite razmaknicu i povlačite za pomicanje (razmaknica + Shift: rotacija) ili koristite gumbe desno.",
+ "v3d.nav.orbit": "Rotacija",
+ "v3d.nav.orbit_tip": "Lijeva tipka rotira pogled dok ponovno ne pritisnete ovo ili Esc.",
+ "v3d.nav.pan": "Pomicanje",
+ "v3d.nav.pan_tip": "Lijeva tipka pomiče pogled dok ponovno ne pritisnete ovo ili Esc.",
+ "v3d.nav.fit": "Prikaži sve",
+ "v3d.nav.fit_tip": "Prikaži cijeli model (F).",
+ "v3d.nav.card_new": "Kako se kretati u 3D-u",
+ "v3d.nav.card_changed": "Navigacija je promijenjena",
+ "v3d.nav.card_changed_body": "Lijeva tipka sada samo odabire, povlači okvir odabira i pomiče elemente. Pomicanje: srednja tipka, rotacija: Shift + srednja tipka, zum: kotačić.",
+ "v3d.nav.card_ok": "U redu",
+ "v3d.nav.card_game": "Navigacija kao u igri",
+ "v3d.nav.card_classic": "Lijeva tipka rotira",
+ "v3d.nav.card_back": "Natrag na staru shemu",
+ "settings.nav_scheme": "Navigacija mišem",
+ "settings.nav_scheme_desc": "Koje tipke odabiru, a koje pomiču pogled u 3D-u, tlocrtu, presjeku i na listu. Bez srednje tipke držite razmaknicu i povlačite.",
+ "settings.nav_scheme.pro": "Standardna: lijeva odabire, srednja pomiče",
+ "settings.nav_scheme.game": "Igra: desna rotira, bliski zidovi skriveni",
+ "settings.nav_scheme.classic": "Stara: lijeva tipka rotira"
+}

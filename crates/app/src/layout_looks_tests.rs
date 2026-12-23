@@ -176,7 +176,9 @@ fn app_in_every_look(lang: Lang) {
             assert_eq!(t.font, l.face(), "{tag}");
             assert_eq!(t.text_scale, l.text_size, "{tag}");
             assert_eq!(t.scale, l.ui_scale, "{tag}");
-            let set = ddc_ui::icons::set(&l.icons).unwrap().style();
+            // the icons follow the person's own choice, Solid until it is made, never the look
+            assert_eq!(a.prefs.icon_set, "solid", "{tag}");
+            let set = ddc_ui::icons::set(&a.prefs.icon_set).unwrap().style();
             assert_eq!(a.sh.icons.style(), set, "{tag}");
             let ribbon = crate::shell::looks_ui::ribbon_now(&a.prefs);
             assert_eq!(ribbon, l.ribbon_look(), "{tag}");

@@ -26,5 +26,6 @@
  "v3d.status.loading": "Cargando geometría: parte del modelo aún no está en pantalla",
  "v3d.status.coarse": "Formas simplificadas: {v}; la malla exacta no está en memoria",
  "v3d.status.index": "El índice de selección se está creando: aún no hay resaltado; los clics buscan en todo",
- "v3d.status.refining": "Refinando la vista: quedan {v}"
+ "v3d.status.refining": "Refinando la vista: quedan {v}",
+ "v3d.status.families": "Familias dibujadas más simples: {v}; superan el límite de triángulos, las exportaciones conservan todo el detalle"
 }

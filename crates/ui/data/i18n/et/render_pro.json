@@ -43,5 +43,10 @@
  "render_pro.height": "Pildi kõrgus",
  "render_pro.dpi": "Eraldusvõime",
  "render_pro.reset": "Lähtesta vaikeväärtused",
- "render_pro.tip": "Selle vaate realistliku stiili jaoks. Iga muudatuse saab tagasi võtta. Udusus ja fookuskaugus 0 järgivad taevast ja vaadet."
+ "render_pro.tip": "Selle vaate realistliku stiili jaoks. Iga muudatuse saab tagasi võtta. Udusus ja fookuskaugus 0 järgivad taevast ja vaadet.",
+ "render_pro.edges": "Servad",
+ "render_pro.edges_tip": "Mudeli kontuurid ja teravad servad. Automaatne järgib vaate stiili.",
+ "render_pro.edges.auto": "Automaatne",
+ "render_pro.edges.on": "Sees",
+ "render_pro.edges.off": "Väljas"
 }

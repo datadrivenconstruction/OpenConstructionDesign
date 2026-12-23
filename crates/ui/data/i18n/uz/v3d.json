@@ -33,6 +33,8 @@
  "v3d.box.min": "Dan (X, Y, Z)",
  "v3d.box.max": "Gacha (X, Y, Z)",
  "v3d.box.caps": "Kesimlarni to'ldirish",
+ "v3d.caps.unfilled": "Kesimda to'ldirilmagan: {n}",
+ "v3d.caps.unfilled_tip": "Kesimi to'ldirilmagan elementlarni tanlash",
  "v3d.box.sel": "Tanlovdan",
  "v3d.box.off": "O'chirish",
  "v3d.box.level": "Sathdan yuqorisini kesish",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Yaltiroqlar atrofidagi nur",
  "v3d.render.quality": "Sifat",
  "v3d.render.fast": "Tez",
- "v3d.render.high": "Yuqori"
+ "v3d.render.high": "Yuqori",
+ "cmd.view.section_flip": "Kesim tomonini almashtirish",
+ "v3d.cut.offset": "Siljish",
+ "v3d.msg.no_plane": "Avval kesim tekisligini yoqing.",
+ "cmd.view.section_face": "Yoq boʻyicha kesim",
+ "v3d.cut.angle": "Burchak",
+ "v3d.cut.turn": "Qutini burish",
+ "v3d.cut.pick_hint": "Kesish uchun yoqni bosing. Esc bekor qiladi.",
+ "v3d.cut.remove": "Tekislikni olib tashlash",
+ "cmd.view.services_3d": "3D da muhandislik tarmoqlari",
+ "v3d.focus.imported": "Import qilingan tarmoqlar",
+ "v3d.vg.ports": "Ulagichlar",
+ "v3d.vg.ports.tip": "Jihoz qayerda ulanadi: yo'nalish, o'lcham va tizim. Tanlangani uchun, «Tizimlar» yorlig'ida esa barcha jihozlar uchun ko'rsatiladi."
 }

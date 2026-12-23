@@ -418,8 +418,123 @@ impl Model {
     }
 }
 
-/// [`Model::content_hash`] of a database on its own connection.
+/// Streaming hash over raw bytes: 8 bytes per step, every field tagged by type and every
+/// variable-length field prefixed by its length, so `("ab","c")` and `("a","bc")` differ.
+struct Sum(u64);
+
+impl Sum {
+    const MUL: u64 = 0x9E37_79B1_85EB_CA87;
+    /// Without a second product a flip of bit 63 is undone by bits 63 and 31 of the next word.
+    const MUL2: u64 = 0xC2B2_AE3D_27D4_EB4F;
+
+    fn word(&mut self, w: u64) {
+        self.0 = (self.0 ^ w).wrapping_mul(Self::MUL);
+        self.0 ^= self.0 >> 32;
+        self.0 = self.0.wrapping_mul(Self::MUL2);
+    }
+
+    fn bytes(&mut self, b: &[u8]) {
+        self.word(b.len() as u64);
+        let (words, rest) = b.as_chunks::<8>();
+        // `word` inlined by hand over an index: an unoptimized build pays for every call per 8 bytes
+        let (mut h, mut i) = (self.0, 0);
+        while i < words.len() {
+            h = (h ^ u64::from_le_bytes(words[i])).wrapping_mul(Self::MUL);
+            h = (h ^ (h >> 32)).wrapping_mul(Self::MUL2);
+            i += 1;
+        }
+        self.0 = h;
+        if !rest.is_empty() {
+            let mut last = [0u8; 8];
+            last[..rest.len()].copy_from_slice(rest);
+            self.word(u64::from_le_bytes(last));
+        }
+    }
+
+    fn value(&mut self, v: rusqlite::types::ValueRef<'_>) {
+        use rusqlite::types::ValueRef as V;
+        match v {
+            V::Null => self.word(0),
+            V::Integer(i) => {
+                self.word(1);
+                self.word(i as u64);
+            }
+            V::Real(f) => {
+                self.word(2);
+                self.word(f.to_bits());
+            }
+            V::Text(t) => {
+                self.word(3);
+                self.bytes(t);
+            }
+            V::Blob(b) => {
+                self.word(4);
+                self.bytes(b);
+            }
+        }
+    }
+}
+
+/// [`Model::content_hash`] of a database on its own connection (checksum key `content_checksum2`).
 pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
+    let own = tables::content_names(db)?;
+    let names = own
+        .iter()
+        .map(String::as_str)
+        .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
+    let mut h = Sum(0xcbf2_9ce4_8422_2325);
+    for n in names {
+        h.bytes(n.as_bytes());
+        let mut st = db.prepare(&format!("SELECT rowid, * FROM {} ORDER BY rowid", q(n)))?;
+        let width = st.column_count();
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            h.word(0x524f_57); // row start: an empty table differs from one empty row
+            for i in 0..width {
+                h.value(r.get_ref(i)?);
+            }
+        }
+        h.word(0x454e_44);
+    }
+    // by key, not rowid: an INSERT OR REPLACE of a view key moves the rowids of the rest
+    for (k, v) in crate::changes::user_meta(db, "main")? {
+        if content_meta_key(&k) {
+            h.bytes(k.as_bytes());
+            h.value(rusqlite::types::ValueRef::from(&v));
+        }
+    }
+    Ok(h.0)
+}
+
+/// The second sum, of the hand-placed marks (`view_hand`), and their count. They are outside
+/// [`content_hash_db`]: a release without the table must compute the same main sum.
+pub(crate) fn hand_hash_db(db: &rusqlite::Connection) -> Result<(u64, usize), Error> {
+    let mut h = Sum(0xcbf2_9ce4_8422_2325);
+    let mut n = 0;
+    let there = db.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='view_hand'", [], |r| {
+        r.get::<_, i64>(0)
+    })?;
+    if there > 0 {
+        let mut st = db.prepare("SELECT vkind, ref, key, dx, dy FROM view_hand ORDER BY vkind, ref, key")?;
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            n += 1;
+            for i in 0..5 {
+                h.value(r.get_ref(i)?);
+            }
+        }
+    }
+    Ok((h.0, n))
+}
+
+/// Hash of releases that wrote `content_checksum`: one `Debug` text per cell. Kept only so
+/// that their files still verify; slow on blobs (the text is ~5x the bytes).
+pub(crate) fn content_hash_db_legacy(db: &rusqlite::Connection) -> Result<u64, Error> {
+    text_hash(db, content_meta_key_2_0)
+}
+
+/// The text hash of [`content_hash_db_legacy`] over the `meta` keys `counts` accepts.
+pub(crate) fn text_hash(db: &rusqlite::Connection, counts: fn(&str) -> bool) -> Result<u64, Error> {
     let s = tables::load(db, &[])?;
     let names = s
         .tables
@@ -443,11 +558,27 @@ pub(crate) fn content_hash_db(db: &rusqlite::Connection) -> Result<u64, Error> {
     }
     // by key, not rowid: an INSERT OR REPLACE of a view key moves the rowids of the rest
     for (k, v) in crate::changes::user_meta(db, "main")? {
-        if content_meta_key(&k) {
+        if counts(&k) {
             h = crate::source::fnv(format!("{h}|meta|{k}|{v:?}").as_bytes());
         }
     }
     Ok(h)
+}
+
+/// [`content_meta_key`] as releases up to 2.0.9 had it. Frozen: they count every key added later
+/// (`content_checksum2` too) as content, and their checksum verifies only with this list.
+fn content_meta_key_2_0(k: &str) -> bool {
+    let state = matches!(
+        k,
+        "phase_current"
+            | "project_uid"
+            | "schema_version"
+            | "min_reader"
+            | "min_reader_for"
+            | "view3d.style"
+            | "content_checksum"
+    );
+    !state && !k.starts_with("view:") && !k.starts_with("pref:") && !k.starts_with("src_shared_")
 }
 
 /// A `meta` key whose value is project content. Not content: view state (`view:`, `pref:`,
@@ -463,9 +594,14 @@ pub(crate) fn content_meta_key(k: &str) -> bool {
             | "min_reader_for"
             | "view3d.style"
             | crate::file::CHECKSUM_KEY
+            | crate::file::CHECKSUM_KEY_V2
+            | crate::finite::WRITER_KEY
+            | crate::finite::SEAL_KEY
     );
     !state && !k.starts_with("view:") && !k.starts_with("pref:") && !k.starts_with("src_shared_")
 }
 
+#[cfg(test)]
+mod hash_tests;
 #[cfg(test)]
 mod tests;

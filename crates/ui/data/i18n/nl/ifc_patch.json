@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Patch niet gebruikt: een bewerking kan niet veilig op het bronbestand worden toegepast. Het bestand is opnieuw uit het model geschreven.",
  "ifc_patch.reason.schema": "Het schema van het bronbestand kan deze wijziging niet bevatten; het element blijft zoals in de bron",
  "ifc_patch.reason.prop": "Deze eigenschapswijziging kan niet in het bronbestand worden uitgedrukt; de waarde blijft zoals in de bron",
+ "ifc_patch.reason.mass": "Gewichten uit dit bestand zijn door een eerdere versie in de verkeerde eenheid gelezen en worden niet geschreven: importeer het bestand opnieuw",
  "ifc_patch.reason.no_export": "Dit nieuwe element heeft geen weergave in IFC",
  "ifc_patch.reason.link": "Het element staat in het bestand, maar een koppeling naar zijn materiaal of type wordt niet geschreven; het staat als niet geschreven vermeld",
  "ifc_patch.drop": "Verwijderen",

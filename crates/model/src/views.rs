@@ -111,6 +111,8 @@ pub enum ViewPrim {
         value: Option<f64>,
         unit: &'static str,
         reason: String,
+        /// False when the number does not move with the elements.
+        follows: bool,
     },
     /// An element tag (`Model::tags`): the head at `tag.head`, the leader to `tag.anchor`.
     Tag { tag: crate::Tag },
@@ -332,6 +334,36 @@ pub(crate) fn load_walls(
     load_walls_at(db, level, elev, tol, None)
 }
 
+/// Levels closer than this are one storey, m: a split floor, a second building's own levels.
+const STOREY: f64 = 1.5;
+
+/// Lower levels with a wall that reaches above the world height `z`, with their elevations.
+/// A wall with a top profile reaches as high as the highest point of the profile.
+fn levels_below_through(db: &rusqlite::Connection, elev: f64, z: f64) -> Result<Vec<(i64, f64)>, Error> {
+    let mut st = db.prepare_cached(
+        "SELECT l.id, l.elevation, l.elevation + w.base_offset, w.height, w.top_profile FROM level l \
+         JOIN wall w ON w.level=l.id WHERE l.elevation <= ?1 AND (l.elevation + w.base_offset + w.height > ?2 \
+         OR w.top_profile IS NOT NULL) ORDER BY l.elevation, l.id",
+    )?;
+    let mut rows = st.query([elev - STOREY, z])?;
+    let mut out: Vec<(i64, f64)> = vec![];
+    while let Some(r) = rows.next()? {
+        let id: i64 = r.get(0)?;
+        if out.last().is_some_and(|l| l.0 == id) {
+            continue;
+        }
+        let top: Option<String> = r.get(4)?;
+        let height = match top.as_deref().and_then(crate::walls::parse_top_profile) {
+            Some(t) => t.iter().fold(0.0f64, |m, p| m.max(p.1)),
+            None => r.get(3)?,
+        };
+        if r.get::<_, f64>(2)? + height > z {
+            out.push((id, r.get(1)?));
+        }
+    }
+    Ok(out)
+}
+
 /// `load_walls` with leaning walls taken at `cut` above the level (a plan's cut height): axis
 /// and layers of their horizontal section there, joins solved at that height.
 pub(crate) fn load_walls_at(
@@ -467,7 +499,12 @@ impl Model {
         if !spec.cut_height.is_finite() {
             return Err(Error::Invalid("cut height must be finite".into()));
         }
-        let (walls, joined) = load_walls_at(db, spec.level, elev, tol, Some(spec.cut_height))?;
+        // the level's own walls, then those of lower levels: of these only what the plane cuts
+        let z = elev + spec.cut_height;
+        let mut sets = vec![(load_walls_at(db, spec.level, elev, tol, Some(spec.cut_height))?, spec.cut_height)];
+        for (l, e) in levels_below_through(db, elev, z)? {
+            sets.push((load_walls_at(db, l, e, tol, Some(z - e))?, z - e));
+        }
         let mut prims = vec![];
         // an area plan: the rooms filled by their DIN 277 category, under everything else
         if self.is_area_plan(spec.level)? {
@@ -483,14 +520,16 @@ impl Model {
         )?;
         let hosts: std::collections::HashSet<i64> =
             self.host_cuts()?.into_iter().filter(|h| h.1 == "wall").map(|h| h.2).collect();
-        for (i, w) in walls.iter().enumerate() {
-            let rel = spec.cut_height - w.base_offset;
+        let all = sets.iter().enumerate().flat_map(|(s, ((walls, joined), cut))| walls.iter().enumerate().map(move |(i, w)| (i, w, joined, *cut, s == 0)));
+        for (i, w, joined, cut_height, own) in all {
+            ddc_geom::cancel::check().map_err(|_| Error::Cancelled)?;
+            let rel = cut_height - w.base_offset;
             // under a roof the top follows the profile: cut where the wall is above the plane, "behind" it below
             let profiled = w.top.as_ref();
             let hmax = profiled.map_or(w.height, |t| t.iter().fold(0.0f64, |m, p| m.max(p.1)));
             if !(rel >= 0.0 && rel < hmax) {
                 // a low wall (parapet, upstand) is seen from above: its footprint as projection
-                if rel >= hmax {
+                if rel >= hmax && own {
                     for pr in joined.rings[i].iter().flatten() {
                         let r = pr.tessellate(CHORD_SAG);
                         for k in 0..r.len() {
@@ -527,7 +566,7 @@ impl Model {
                 .collect();
             // cut by a placed component: the section of the cut body, not the rectangles
             let holed = match hosts.contains(&w.id) {
-                true => self.cut_section_layers("wall", w.id, elev + spec.cut_height)?,
+                true => self.cut_section_layers("wall", w.id, z)?,
                 false => None,
             };
             for (l, rings) in holed.iter().flatten() {
@@ -707,8 +746,11 @@ impl Model {
                     _ => {}
                 }
             }
-            ops_all.extend(cut.into_iter().map(|o| (i, o)));
+            if own {
+                ops_all.extend(cut.into_iter().map(|o| (i, o)));
+            }
         }
+        let walls = &sets[0].0 .0;
         let mut bbox = [
             f64::INFINITY,
             f64::INFINITY,
@@ -733,10 +775,10 @@ impl Model {
         if !bbox[0].is_finite() {
             bbox = [0.0; 4];
         } else if implicit {
-            prims.extend(dims(&walls, &ops_all, bbox));
+            prims.extend(dims(walls, &ops_all, bbox));
             let flat: Vec<(usize, f64, f64)> = ops_all.iter().map(|(i, o)| (*i, o.along, o.width)).collect();
-            prims.extend(crate::views_inner::opening_chains(&walls, &flat, bbox));
-            prims.extend(crate::views_inner::oblique_chains(&walls, &flat));
+            prims.extend(crate::views_inner::opening_chains(walls, &flat, bbox));
+            prims.extend(crate::views_inner::oblique_chains(walls, &flat));
             prims.extend(self.inner_room_dims(spec.level)?);
         }
         prims.extend(annots.into_iter().map(|a| ViewPrim::Annot {
@@ -758,6 +800,7 @@ impl Model {
                 value: v.or(i.last),
                 unit: i.spec.kind.unit(),
                 reason,
+                follows: i.spec.follows(),
             });
         }
         prims.extend(self.plan_labels(spec.level)?);
@@ -810,6 +853,7 @@ impl Model {
             }
         }
         self.hide_in_drawing(crate::phases::ViewKey::Plan(spec.level), &mut prims)?;
+        ddc_geom::cancel::check().map_err(|_| Error::Cancelled)?;
         Ok(PlanView { prims, bbox })
     }
 }
@@ -1466,6 +1510,29 @@ pub(crate) mod tests {
         );
     }
 
+    /// A stair wall drawn on the ground floor through two storeys is cut on the upper plan; the
+    /// walls of the ground floor alone are not, nor is a wall of a floor split by half a metre.
+    #[test]
+    fn a_wall_through_two_storeys_is_cut_on_the_upper_plan() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (l0, l1, split) = (m.add_level("L0", 0.0).unwrap(), m.add_level("L1", 3.0).unwrap(), m.add_level("S", 2.5).unwrap());
+        let wt = m.add_wall_type("W", &[crate::LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        let mut wall = |level: i64, y: f64, height: f64| {
+            let w = crate::WallSpec { a: (0.0, y), b: (6.0, y), level, base_offset: 0.0, height, wall_type: wt, offset0: None };
+            m.add_walls_bound(&[w], &[0.0]).unwrap()[0]
+        };
+        let (tall, low, upper, half) = (wall(l0, 0.0, 6.0), wall(l0, 2.0, 3.0), wall(l1, 4.0, 3.0), wall(split, 8.0, 3.0));
+        let spec = |level: i64| super::PlanViewSpec { level, cut_height: 1.2, grids: vec![] };
+        let cut = |m: &Model, level: i64| {
+            let v = m.plan_view(&spec(level)).unwrap();
+            let ids: std::collections::BTreeSet<i64> = v.prims.iter().filter_map(|p| if let super::ViewPrim::Cut { wall, .. } = p { Some(*wall) } else { None }).collect();
+            let seen = v.prims.iter().any(|p| matches!(p, super::ViewPrim::Edge { table: "wall", .. }));
+            (ids, seen)
+        };
+        assert_eq!(cut(&m, l0), ([tall, low].into(), false));
+        assert_eq!(cut(&m, l1), ([tall, upper].into(), false), "nothing of the low wall nor of the split floor {half}");
+    }
+
     #[test]
     fn plan_layers_and_cut_height() {
         let (m, lv) = room_6x4(&[("Brick", 0.12), ("Insulation", 0.08)]);
@@ -1512,5 +1579,20 @@ pub(crate) mod tests {
         assert_eq!(v.count(|p| matches!(p, ViewPrim::Grid { .. })), 2);
         assert_eq!(v, m.plan_view(&s).unwrap());
         assert!(m.plan_view(&spec(999, 1.0)).is_err());
+    }
+
+    #[test]
+    fn a_lower_level_is_read_only_when_a_profile_really_reaches_the_cut() {
+        let mut m = Model::open(":memory:").unwrap();
+        let ground = m.add_level("L1", 0.0).unwrap();
+        m.add_level("L2", 3.0).unwrap();
+        let t = m.add_wall_type("W", &[crate::LayerSpec { material: "Brick".into(), thickness: 0.3 }]).unwrap();
+        let w = crate::WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: ground, base_offset: 0.0, height: 6.0, wall_type: t, offset0: None };
+        let w = m.add_walls(&[w]).unwrap()[0];
+        // a gable far below the cut of the upper plan, though the stored height passes it
+        m.set_wall_top_profile(w, Some(&[(0.0, 1.0), (3.0, 2.0), (6.0, 1.0)])).unwrap();
+        assert!(super::levels_below_through(&m.db, 3.0, 4.2).unwrap().is_empty());
+        m.set_wall_top_profile(w, Some(&[(0.0, 1.0), (3.0, 5.0), (6.0, 1.0)])).unwrap();
+        assert_eq!(super::levels_below_through(&m.db, 3.0, 4.2).unwrap(), [(ground, 0.0)]);
     }
 }

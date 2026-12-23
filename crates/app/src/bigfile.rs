@@ -946,7 +946,13 @@ fn finish(a: &mut EditorApp, mut r: Running) -> Option<Running> {
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     crate::edit3d::mesh_inst::frame(a, ctx);
     if let Some(r) = a.big.job.take() {
+        // an Open swaps the model and says it there
+        let import = !matches!(r, Running::Open(_) | Running::Meshes(_));
+        let before = a.ed.revision;
         a.big.job = finish(a, r);
+        if import && a.ed.revision != before {
+            crate::far_note::arrived(a);
+        }
     }
     crate::shell::tasks_ui::window(a, ctx);
     crate::shell::load_win::window(a, ctx);

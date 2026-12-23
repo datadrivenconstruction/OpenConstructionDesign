@@ -38,5 +38,7 @@
  "cmd.arch.roof_join.short": "Unisci tetti",
  "cmd.arch.roof_unjoin.short": "Separa",
  "cmd.arch.roof_taper.short": "Isolamento",
- "cmd.arch.roof_extrusion.short": "Per estrusione"
+ "cmd.arch.roof_extrusion.short": "Per estrusione",
+ "cmd.view.section_flip.short": "Inverti",
+ "cmd.view.section_face.short": "Su faccia"
 }

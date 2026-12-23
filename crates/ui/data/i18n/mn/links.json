@@ -13,6 +13,7 @@
  "links.not_loaded": "ачаалагдаагүй",
  "links.loading": "ачаалж байна…",
  "links.loading_all": "Холбоосыг ачаалж байна",
+ "links.building": "элементүүдийг үүсгэж байна…",
  "links.levels": "түвшин",
  "links.elements": "элемент",
  "links.offset": "Шилжилт:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Мөргөлдөөнийг шалгаж байна…",
  "links.clash.count": "Мөргөлдөөн",
  "links.clash.none": "Мөргөлдөөн байхгүй",
+ "links.clash.scope": "Шалгасан холбоосын элемент: {n}, холбоосын бүх төрөл",
+ "links.clash.limit": "Зөвхөн эхний {n} мөргөлдөөнийг харуулав",
  "links.clash.pick": "Загварын элемент сонгоно уу",
  "links.clash.failed": "Мөргөлдөөний шалгалт амжилтгүй",
  "links.err.no_module": ".rvt модуль суугаагүй байна",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Шал",
  "links.kind.room": "Өрөө",
  "links.kind.mesh": "Элемент",
- "links.kind.join": "Ханын холбоос"
+ "links.kind.join": "Ханын холбоос",
+ "links.kind.panel_system": "Хавтангийн систем",
+ "links.kind.shell_elem": "Бүрхүүл",
+ "links.kind.struct_rest": "Ган хийц"
 }

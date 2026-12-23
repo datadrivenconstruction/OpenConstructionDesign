@@ -358,3 +358,32 @@ fn the_3d_view_credits_the_map_data() {
     let t = r.texts();
     assert!(t.contains("OpenStreetMap contributors") && t.contains("Kartverket"), "{t}");
 }
+
+/// An axis drawn in 3D is not drawn there: the status names the window and the row that show it.
+#[test]
+fn an_axis_drawn_in_3d_says_where_to_show_it() {
+    for (kind, table) in [(crate::tools::Kind::Grid, "grid"), (crate::tools::Kind::RefPlane, "ref_plane")] {
+        let mut r = Rig::new();
+        let draw = |r: &mut Rig, x: f64| {
+            r.frame(vec![]);
+            crate::tools::arm(&mut r.ed, kind, ddc_ui::i18n::Lang::En);
+            crate::interact::Interaction::refresh(&mut r.ed);
+            let (a, b) = (r.screen(x, 0.0, 0.0), r.screen(x, 5.0, 0.0));
+            r.click(a);
+            assert!(!r.ed.status.clone().unwrap_or_default().contains(&crate::tr("cmd.view.filters", &[])));
+            r.click(b);
+            r.ed.status.clone().unwrap_or_default()
+        };
+        let before = r.count(table);
+        let said = draw(&mut r, 1.0);
+        assert_eq!(r.count(table), before + 1);
+        for key in ["cmd.view.filters", "view_gfx.cat.grid"] {
+            assert!(said.contains(&crate::tr(key, &[])), "{table}: {said}");
+        }
+        r.ed.model.set_view_category_visible(ddc_model::ViewKey::ThreeD, "grid", true).unwrap();
+        r.ed.status = None;
+        let said = draw(&mut r, 3.0);
+        assert_eq!(r.count(table), before + 2);
+        assert!(!said.contains(&crate::tr("cmd.view.filters", &[])), "{table}: {said}");
+    }
+}

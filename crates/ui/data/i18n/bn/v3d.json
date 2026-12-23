@@ -33,6 +33,8 @@
  "v3d.box.min": "থেকে (X, Y, Z)",
  "v3d.box.max": "পর্যন্ত (X, Y, Z)",
  "v3d.box.caps": "কাটা অংশ ভরাট",
+ "v3d.caps.unfilled": "সেকশনে ভরাট হয়নি: {n}",
+ "v3d.caps.unfilled_tip": "যেসব উপাদানের কাটা অংশ ভরাট করা যায়নি সেগুলো নির্বাচন করুন",
  "v3d.box.sel": "নির্বাচন থেকে",
  "v3d.box.off": "বন্ধ করুন",
  "v3d.box.level": "লেভেলের উপরে কাটুন",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "উজ্জ্বল অংশের চারপাশে আভা",
  "v3d.render.quality": "মান",
  "v3d.render.fast": "দ্রুত",
- "v3d.render.high": "উচ্চ"
+ "v3d.render.high": "উচ্চ",
+ "cmd.view.section_flip": "কাটার দিক উল্টান",
+ "v3d.cut.offset": "অফসেট",
+ "v3d.msg.no_plane": "আগে সেকশন প্লেন চালু করুন।",
+ "cmd.view.section_face": "তলের উপর সেকশন",
+ "v3d.cut.angle": "কোণ",
+ "v3d.cut.turn": "বাক্সের ঘূর্ণন",
+ "v3d.cut.pick_hint": "কাটতে কোনো তলে ক্লিক করুন। Esc বাতিল করে।",
+ "v3d.cut.remove": "প্লেন সরান",
+ "cmd.view.services_3d": "3D-তে ভবনের পরিষেবা",
+ "v3d.focus.imported": "আমদানি করা পরিষেবা",
+ "v3d.vg.ports": "সংযোগকারী",
+ "v3d.vg.ports.tip": "সরঞ্জাম কোথায় যুক্ত হয়: দিক, আকার ও সিস্টেম। নির্বাচিতটির জন্য, আর সিস্টেম ট্যাবে সব সরঞ্জামের জন্য দেখানো হয়।"
 }

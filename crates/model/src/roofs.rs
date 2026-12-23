@@ -6,10 +6,12 @@
 //! A wall top is attached to the roof underside (`wall.top_roof`): the top profile is recomputed
 //! in the same operation as the roof edit or the attachment.
 
+use std::collections::HashMap;
+
 use ddc_geom::mesh::Mesh;
 use ddc_geom::roof::{Extrusion, Footprint, Roof, RoofQty};
 use ddc_geom::shape_edit::cut_roof;
-use ddc_geom::v2;
+use ddc_geom::{v2, V2};
 use rusqlite::{params, Connection};
 
 use crate::ops::Inv;
@@ -165,7 +167,7 @@ pub(crate) fn geometry_of(db: &Connection, id: i64, s: &RoofSpec) -> Result<Roof
         mansard: *mansard,
     }
     .build_eaves(&eaves)
-    .map_err(|e| Error::Geom(format!("roof: {e:?}")))
+    .map_err(|e| Error::Geom(format!("roof: {}", e.explain())))
 }
 
 /// Overhang of each edge of its own (None: the roof's), in ring order.
@@ -198,7 +200,7 @@ pub(crate) fn geometry(db: &Connection, s: &RoofSpec) -> Result<Roof, Error> {
         ddc_geom::roof::RoofError::BadSlope { edge } => Error::Geom(format!(
             "roof: the slope of edge {edge} must be above 0 and below 89 degrees; leave the slope out for a flat edge"
         )),
-        e => Error::Geom(format!("roof: {e:?}")),
+        e => Error::Geom(format!("roof: {}", e.explain())),
     };
     match &s.kind {
         RoofKind::Footprint {
@@ -397,6 +399,55 @@ fn wall_top(db: &Connection, wall: i64, roof: &Roof, t: f64) -> Result<Vec<(f64,
         return invalid(format!("wall {wall}: roof underside below wall base"));
     }
     Ok(top)
+}
+
+/// How far a wall reaches into its own roof by its construction, m: (roof, wall) -> depth. The top
+/// follows the underside along the axis, so across the slope one face stands above it.
+pub(crate) fn own_wall_depths(db: &Connection) -> Result<HashMap<(i64, i64), f64>, Error> {
+    type Row = (i64, i64, V2, V2, Option<f64>, f64);
+    let rows: Vec<Row> = db
+        .prepare(
+            "SELECT w.top_roof, w.id, w.ax, w.ay, w.bx, w.by, w.offset0, \
+             (SELECT total(thickness) FROM wall_type_layer WHERE wtype=w.wtype) FROM wall w \
+             WHERE w.top_roof IS NOT NULL AND w.bulge=0 ORDER BY w.top_roof, w.id",
+        )?
+        .query_map([], |r| {
+            Ok((r.get(0)?, r.get(1)?, v2(r.get(2)?, r.get(3)?), v2(r.get(4)?, r.get(5)?), r.get(6)?, r.get(7)?))
+        })?
+        .collect::<Result<_, _>>()?;
+    let mut out = HashMap::new();
+    let mut last: Option<(i64, Option<(Roof, f64)>)> = None;
+    for (id, wall, a, b, off0, total) in rows {
+        if last.as_ref().map(|l| l.0) != Some(id) {
+            // a roof that cannot be built has no body to clash with
+            let built = load(db, id).and_then(|s| {
+                let t: f64 = layers(db, s.slab_type)?.iter().map(|l| l.1).sum();
+                Ok((crate::roof_edge::shape(db, id, &s)?, t))
+            });
+            last = Some((id, built.ok()));
+        }
+        let Some((roof, t)) = last.as_ref().and_then(|l| l.1.as_ref()) else { continue };
+        let (d, l) = (b - a, (b - a).len());
+        if l < 1e-9 {
+            continue;
+        }
+        let side = v2(-d.y / l, d.x / l);
+        let axis = roof.underside_along(a, b, *t);
+        let right = crate::walls::wall_offset0_or_centred(off0, total);
+        let mut deep = 0.0f64;
+        for o in [right, right + total] {
+            let face = roof.underside_along(a + side * o, b + side * o, *t);
+            if axis.len() < 2 || face.len() < 2 {
+                continue;
+            }
+            // both are piecewise linear: the largest gap is at a break of one of them
+            for u in axis.iter().chain(&face).map(|p| p.0) {
+                deep = deep.max(ddc_geom::top::height_at(&axis, u) - ddc_geom::top::height_at(&face, u));
+            }
+        }
+        out.insert((id, wall), deep);
+    }
+    Ok(out)
 }
 
 /// Recomputes the profiles of walls attached to roof `id` (with snapshots for undo).
@@ -774,7 +825,7 @@ mod tests {
         let top = m.roof_mesh(id).unwrap().positions.iter().fold(f64::MIN, |z, p| z.max(p.z));
         // across the 10 m length, 1.5 m in from the hip end and looking along the ridge
         let edges = |depth: f64| -> Vec<((f64, f64), (f64, f64))> {
-            let s = crate::SectionSpec { kind: crate::ViewKind::Section, name: "A".into(), a: (1.5, 8.0), b: (1.5, -2.0), depth, far_clip: true };
+            let s = crate::SectionSpec { kind: crate::ViewKind::Section, name: "A".into(), a: (1.5, 8.0), b: (1.5, -2.0), depth, far_clip: true, steps: vec![] };
             let v = m.section_view(&s, &[]).unwrap();
             let e = |p: &crate::ViewPrim| match p {
                 crate::ViewPrim::Edge { table: "roof", a, b, .. } => Some((*a, *b)),

@@ -7,5 +7,7 @@
  "snap_refine.hint.perpendicular": "پچھلے کے عمود پر",
  "snap_refine.hint.parallel": "پچھلے کے متوازی",
  "snap_refine.hint.on_axis": "دیوار کے محور پر",
- "snap_refine.no_snap": "اسنیپ نہیں (Alt)"
+ "snap_refine.no_snap": "اسنیپ نہیں (Alt)",
+ "snap_refine.settings.angle_step": "زاویے کا قدم",
+ "snap_refine.settings.angle_step_desc": "ڈرا کرتے اور گھسیٹتے وقت سمت کی کشش: قائمہ زاویے سب سے زیادہ کھینچتے ہیں، پھر زیرِ کار دیواروں کے محوروں سے ناپے گئے اس زاویے کے قدم۔ 0 صرف قائمہ زاویے رکھتا ہے۔ آزاد کرنے کے لیے Shift دبائے رکھیں؛ اسٹیٹس بار کا لاک سمت مقرر کرتا ہے۔"
 }

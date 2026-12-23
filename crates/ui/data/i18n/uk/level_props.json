@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Позначка"
+ "level_props.level.elevation": "Позначка",
+ "level_props.level.storey": "Висота поверху",
+ "level_props.level.storey_up": "До рівня {name}. Рівні вище зсуваються на ту саму величину.",
+ "level_props.level.storey_down": "Від нижнього рівня {name}.",
+ "level_props.level.storey_none": "Немає іншого рівня, до якого можна виміряти.",
+ "level_props.level.storey_bad": "Введіть висоту більше 0, наприклад {ex}."
 }

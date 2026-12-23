@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Dit model heeft coördinaten tot {km} km van de oorsprong. Het 3D-beeld kan trillen, en snappen en meten in 3D zijn onnauwkeurig: posities worden daar afgerond in stappen van {mm} mm. De glTF-export wordt op dezelfde manier afgerond. Opgeslagen coördinaten veranderen niet en de IFC-export schrijft ze volledig weg."
+}

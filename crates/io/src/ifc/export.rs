@@ -18,6 +18,7 @@ use super::step::{list, r, real, reals, text, Step};
 
 mod adv;
 mod classify_auto;
+mod covers;
 pub(super) mod comp_types;
 mod elem_types;
 mod library_types;
@@ -96,6 +97,8 @@ struct Ctx {
     g: guids::Guids,
     /// (`prop` table, row) -> exported product, for the property sets of `userprops`.
     prod: BTreeMap<(String, i64), u32>,
+    /// Outline of every enclosed room written: outer ring, then holes.
+    room_rings: BTreeMap<i64, Vec<Vec<(f64, f64)>>>,
     /// Component -> the opening it fills: one product, held in `prod` under `opening_fill`.
     fill_of: BTreeMap<i64, i64>,
     /// (table, row) of an isolated footing, strip footing or raft -> all its parts (`prod` keeps one), for the type object.
@@ -104,6 +107,12 @@ struct Ctx {
     mat_spec: BTreeMap<String, ddc_model::MaterialSpec>,
     mat_look: BTreeMap<String, ddc_model::material_look::Resolved>,
     mat_ent: BTreeMap<String, u32>,
+    /// IfcSurfaceStyle of a family body by material name and colour.
+    part_styles: BTreeMap<(String, u32), u32>,
+    /// Material definition of every family body: IfcRepresentationMap -> IfcMaterial or a set.
+    comp_finish: HashMap<u32, u32>,
+    /// Sets of part materials by the names in them.
+    mat_sets: BTreeMap<Vec<(String, String)>, u32>,
     /// Context of the material style representations.
     mat_ctx: u32,
     /// Quantity set entity -> its name, and (product, set name) of every set written, so the
@@ -347,7 +356,9 @@ pub fn export_ifc(model: &Model) -> Result<String, String> {
 
 /// As `export_ifc`; also the GlobalId conflicts that were resolved by generating a new id.
 pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), String> {
-    let (step, g) = run(model, Step::default())?;
+    let (step, mut g) = run(model, Step::default())?;
+    let lang = crate::words::model_lang(model, "en");
+    g.warnings.extend(crate::ifc::weights_unit_note(model, &lang));
     let text = step.finish("model.ifc");
     // Every real written passes through here: NaN/inf must never reach a file.
     crate::ifc::check_step(&text)?;
@@ -443,9 +454,13 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_ids: BTreeMap::new(),
         g: guids::Guids::load(model)?,
         prod: BTreeMap::new(),
+        room_rings: BTreeMap::new(),
         elem_parts: BTreeMap::new(),
         mat_spec: matdef::load(model)?,
         mat_look: matdef::looks(model)?,
+        part_styles: BTreeMap::new(),
+        comp_finish: HashMap::new(),
+        mat_sets: BTreeMap::new(),
         mat_ent: BTreeMap::new(),
         mat_ctx: 0,
         qto_name: HashMap::new(),
@@ -491,8 +506,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let area_u = unit(&mut c, ".AREAUNIT.", ".SQUARE_METRE.");
     let vol_u = unit(&mut c, ".VOLUMEUNIT.", ".CUBIC_METRE.");
     let ang_u = unit(&mut c, ".PLANEANGLEUNIT.", ".RADIAN.");
+    let mass_u = c.s.add("IFCSIUNIT", &[s("*"), s(".MASSUNIT."), s(".KILO."), s(".GRAM.")]);
     let units =
-        c.s.add("IFCUNITASSIGNMENT", &[list(&[len_u, area_u, vol_u, ang_u])]);
+        c.s.add("IFCUNITASSIGNMENT", &[list(&[len_u, area_u, vol_u, ang_u, mass_u])]);
     let q_units = [len_u, area_u, vol_u];
     topo::map_conversion(&mut c, model, ctx, len_u);
     let info = projinfo::load(model)?;
@@ -1463,6 +1479,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     }
     lap.to("ifc.post.zones");
     ramps::zones(&mut c, model, &room_spaces)?;
+    covers::ceilings(&mut c, model, &room_spaces)?;
     library_types::write(&mut c, model, &layer_sets)?;
     // void hosts may sit on other levels: relate after all levels
     solids::relate_voids(&mut c, &solid_voids);
@@ -1592,6 +1609,7 @@ fn components(
     let label = |v: &str| format!("IFCLABEL({})", text(v));
     let ftext = |v: &str| format!("IFCTEXT({})", text(v));
     let num = |v: f64| format!("{v:?}");
+    let mut finishes: BTreeMap<u32, Vec<(i64, u32)>> = BTreeMap::new();
     // components are exported at the detail the 3D view shows
     let lod = model.view_lod(ddc_model::ViewKey::ThreeD).unwrap_or(ddc_model::Lod::Medium);
     for w in rows {
@@ -1614,47 +1632,9 @@ fn components(
             Some(&m) => m,
             None => {
                 let exact = if plant { None } else { fam.exact_bodies(&res, lod) };
-                if let Some(rep) = exact.and_then(|(ex, rest)| family_exact::body(c, g, &ex, &built.mesh, &rest)) {
-                    let o = c.point3(0.0, 0.0, 0.0);
-                    let ax = c.axis3(o, None);
-                    let m = c.s.add("IFCREPRESENTATIONMAP", &[r(ax), r(rep)]);
-                    maps.insert(key, m);
-                    m
-                } else {
-                let mesh = &built.mesh;
-                let coords = mesh
-                    .positions
-                    .iter()
-                    .map(|p| reals(&[p.x, p.y, p.z]))
-                    .collect::<Vec<_>>()
-                    .join(",");
-                let pts =
-                    c.s.add("IFCCARTESIANPOINTLIST3D", &[format!("({coords})"), s(NONE)]);
-                let idx = mesh
-                    .triangles
-                    .iter()
-                    .map(|t| format!("({},{},{})", t[0] + 1, t[1] + 1, t[2] + 1))
-                    .collect::<Vec<_>>()
-                    .join(",");
-                let fs = c.s.add(
-                    "IFCTRIANGULATEDFACESET",
-                    &[r(pts), s(NONE), s(".T."), format!("({idx})"), s(NONE)],
-                );
-                let rep = c.s.add(
-                    "IFCSHAPEREPRESENTATION",
-                    &[
-                        r(g.body_ctx),
-                        text("Body"),
-                        text("Tessellation"),
-                        list(&[fs]),
-                    ],
-                );
-                let o = c.point3(0.0, 0.0, 0.0);
-                let ax = c.axis3(o, None);
-                let m = c.s.add("IFCREPRESENTATIONMAP", &[r(ax), r(rep)]);
+                let m = family_exact::map(c, g, exact, &built);
                 maps.insert(key, m);
                 m
-                }
             }
         };
         let (wx, wy, wz, wr) = (w.world[0], w.world[1], w.world[2] - elev, w.world[3]);
@@ -1805,6 +1785,9 @@ fn components(
             let pset = c.rooted("IFCPROPERTYSET", "comp-plant-pset", w.id, "DDC_Vegetation", &[list(&ps)]);
             c.rel("IFCRELDEFINESBYPROPERTIES", "comp-plant-rel", w.id, &[list(&[ent]), r(pset)]);
         }
+        if let Some(&def) = c.comp_finish.get(&map) {
+            finishes.entry(def).or_default().push((w.id, ent));
+        }
         let t = types.entry(w.ctype).or_default();
         t.members.push(ent);
         // the type shows its own values: the map of an instance without overrides
@@ -1813,6 +1796,10 @@ fn components(
         }
         ents.insert(w.id, ent);
         out.push(ent);
+    }
+    for (def, of) in finishes {
+        let objs: Vec<u32> = of.iter().map(|x| x.1).collect();
+        c.rel("IFCRELASSOCIATESMATERIAL", "comp-mat", of[0].0, &[list(&objs), r(def)]);
     }
     Ok(())
 }
@@ -2859,6 +2846,7 @@ fn spaces(
                 ("GrossVolume", 2, q.volume),
                 ("NetVolume", 2, q.volume),
             ]);
+            c.room_rings.insert(id, q.rings);
         }
         qto(c, g, "space-qto", id, "Qto_SpaceBaseQuantities", sp, &ql);
         // second-level boundaries: bounding walls (physical) and separators (virtual)

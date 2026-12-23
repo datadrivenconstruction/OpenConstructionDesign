@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Panel áthelyezése: húzza az ablak szélére, vagy kattintson a listáért",
+ "dock.place.left": "Dokkolás balra",
+ "dock.place.right": "Dokkolás jobbra",
+ "dock.place.bottom": "Dokkolás alulra",
+ "dock.place.float": "Lebegő a rajz felett",
+ "dock.place.here": "A panel már itt van",
+ "dock.place.go": "Panel áthelyezése ide",
+ "cmd.ui.panel.props_show": "Tulajdonságok megjelenítése (megnyitja vagy előhozza a panelt, sosem csukja össze)"
+}

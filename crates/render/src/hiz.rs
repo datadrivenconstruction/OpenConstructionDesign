@@ -28,7 +28,7 @@ struct Target {
 /// What the snapshot depends on besides the camera: if it changes, the snapshot is discarded.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Key {
-    pub clip: [[f32; 4]; 2],
+    pub clip: [[f32; 4]; 4],
     pub cats: [[f32; 4]; 4],
     pub style: f32,
     pub scene: u64,
@@ -290,7 +290,7 @@ mod tests {
     #[test]
     fn a_changed_scene_is_not_captured_from_the_old_depth() {
         let k = Key {
-            clip: [[0.0; 4]; 2],
+            clip: [[0.0; 4]; 4],
             cats: [[1.0; 4]; 4],
             style: 0.0,
             scene: 1,

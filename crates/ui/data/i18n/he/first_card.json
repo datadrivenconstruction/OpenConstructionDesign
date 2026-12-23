@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "שמור את אומדן העלות של כל שכבה, עם כמויות לפי קומה, כחוברת XLSX",
  "first_card.card.estimate_file": "אומדן",
  "first_card.card.saved": "נשמר {file}",
- "first_card.card.failed": "לא ניתן לשמור: {e}"
+ "first_card.card.failed": "לא ניתן לשמור: {e}",
+ "first_card.card.more": "שלבים",
+ "first_card.card.less": "פחות"
 }

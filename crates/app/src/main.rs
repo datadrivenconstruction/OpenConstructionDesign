@@ -10,6 +10,9 @@
 //! Large-model benchmark: ddc-app --synthetic N [--synthetic-tris T] [--synthetic-quality off|medium|high] [--frames N] [--size WxH]
 //! Bench of any model: ddc-app --bench FILE|synthetic:N [--bench-window] [--bench-jsonl OUT] (see perf_bench.rs)
 
+// release builds on Windows are window programs; see `ddc_app::console` for the command line
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use ddc_app::demo::{self, Demo, LAYER_NAMES};
 use ddc_app::editor::Editor;
 use ddc_app::gfx::{self, Pick, StartupLog};
@@ -380,6 +383,7 @@ fn main() -> Result<(), String> {
     std::hint::black_box(&ddc_app::build_record::BUILD_RECORD);
     // file associations are set only by an explicit request, never at start
     let argv: Vec<String> = std::env::args().collect();
+    ddc_app::console::attach(&argv);
     if let Some(code) = ddc_app::os_assoc::handle_cli(&argv) {
         std::process::exit(code);
     }
@@ -1203,7 +1207,9 @@ fn screenshot(a: &Args, out: &str, log: &mut StartupLog) -> Result<(), String> {
     {
         app.plan.fit(&app.ed);
     }
-    app.prefs.ribbon_small = std::env::args().any(|s| s == "--ribbon-small");
+    if std::env::args().any(|s| s == "--ribbon-small") {
+        app.prefs.ribbon_small = true;
+    }
     let argv: Vec<String> = std::env::args().collect();
     // `--ai-panel-w 280`: the AI panel at that width, as the setting would give it
     if let Some(w) = ddc_app::shot::ai_panel_w(&argv) {

@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "Záplata nepoužita: úpravu nelze bezpečně použít na zdrojový soubor. Soubor byl přepsán z modelu.",
  "ifc_patch.reason.schema": "Schéma zdrojového souboru tuto úpravu nepojme; prvek zůstává beze změny",
  "ifc_patch.reason.prop": "Tuto úpravu vlastnosti nelze vyjádřit ve zdrojovém souboru; hodnota zůstává jako ve zdroji",
+ "ifc_patch.reason.mass": "Hmotnosti z tohoto souboru načetla starší verze ve špatné jednotce a nezapisují se: importujte soubor znovu",
  "ifc_patch.reason.no_export": "Tento nový prvek nemá zobrazení v IFC",
  "ifc_patch.reason.link": "Prvek je v souboru, ale odkaz na jeho materiál nebo typ se nezapisuje; je uveden jako nezapsaný",
  "ifc_patch.drop": "Zahodit",

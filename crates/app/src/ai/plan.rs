@@ -801,8 +801,10 @@ pub struct PlanState {
     pub allow_large: bool,
     /// The project units each item was written in: its numbers mean the same on every replay.
     pub units: HashMap<u32, Units>,
-    /// Files `deliver_project` asked for, written after the person's Apply.
+    /// Files a tool asked for (`outputs`), written after the person's Apply.
     pub deliver: Option<crate::deliver::Outputs>,
+    /// The drawing set item those files came with.
+    pub deliver_item: Option<u32>,
     /// Items a live change hit (`conflict::conflicts`): not compiled again, the conflict stays
     /// until the person unticks the item or the plan ends.
     pub held: HashMap<u32, String>,
@@ -1848,7 +1850,7 @@ fn route_fam_params<'a>(
             };
             let key = a.key.trim().to_lowercase();
             // the key arrives canonical (Tag reads as mark): match the name, then its canonical form
-            let p = f.params.iter().find(|p| p.name.to_lowercase() == key);
+            let p = f.params.iter().find(|p| p.name.to_lowercase() == key || f.label(&p.name).to_lowercase() == key);
             let Some(p) = p.or_else(|| f.params.iter().find(|p| query::canon(&p.name) == key)) else {
                 rest = true;
                 continue;

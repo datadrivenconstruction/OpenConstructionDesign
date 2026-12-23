@@ -13,6 +13,7 @@
  "links.not_loaded": "ei ladattu",
  "links.loading": "ladataan…",
  "links.loading_all": "Ladataan linkkejä",
+ "links.building": "luodaan elementtejä…",
  "links.levels": "tasoa",
  "links.elements": "elementtiä",
  "links.offset": "Siirto:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Tarkistetaan törmäyksiä…",
  "links.clash.count": "Törmäykset",
  "links.clash.none": "Ei törmäyksiä",
+ "links.clash.scope": "Tarkistettuja linkin elementtejä: {n}, kaikki linkin elementtilajit",
+ "links.clash.limit": "Vain ensimmäiset {n} törmäystä näytetään",
  "links.clash.pick": "Valitse mallin elementti",
  "links.clash.failed": "Törmäystarkistus epäonnistui",
  "links.err.no_module": ".rvt-moduulia ei ole asennettu",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Lattia",
  "links.kind.room": "Huone",
  "links.kind.mesh": "Elementti",
- "links.kind.join": "Seinäliitos"
+ "links.kind.join": "Seinäliitos",
+ "links.kind.panel_system": "Paneelijärjestelmä",
+ "links.kind.shell_elem": "Kuori",
+ "links.kind.struct_rest": "Teräsrakenne"
 }

@@ -89,7 +89,7 @@ pub(crate) use beam::{pick_rec as beam_pick_rec, tool_z as beam_tool_z};
 pub(crate) use column::catalog_names as beam_catalog_names;
 pub(crate) use grid::{is_horizontal, pick_names as grid_pick_names, pick_rec as grid_pick_rec};
 pub(crate) use mep::size_label as mep_size_label;
-pub(crate) use mep_color::{missing_label as mep_missing_label, swatch_color as mep_swatch_color, system_dropdown_w as mep_system_dropdown_w, system_items as mep_system_items, Mark as MepMark, SysRow as MepSysRow};
+pub(crate) use mep_color::{kind_color as mep_kind_color, missing_label as mep_missing_label, swatch_color as mep_swatch_color, system_dropdown_w as mep_system_dropdown_w, system_items as mep_system_items, Mark as MepMark, SysRow as MepSysRow};
 pub use layer::Layer;
 pub use level::{overlay as level_overlay, place as level_place};
 pub use ui::{options, options_3d, paint, paint_layer, BAR_H};
@@ -911,7 +911,8 @@ fn datum_lines(ed: &Editor) -> Vec<(V2, V2, SnapKind)> {
 fn track(ed: &mut Editor, a: &mut Active, p: V2) {
     ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
     let z = ed.tool.snap_state.z;
-    ed.tool.track_chain(p, crate::wall_tool::Chain::of(&a.pts, z, false));
+    let straight = !matches!(a.kind.shape(), Shape::Point);
+    ed.tool.track_chain(p, crate::wall_tool::Chain::of(&a.pts, z, false).aimed(straight));
     let extra = snap::datum_candidates(&datum_lines(ed), p, ed.tool.radius);
     snap::merge(&mut ed.tool.snaps, extra, p);
     ed.tool.snap_idx = 0;

@@ -14,5 +14,8 @@
  "faults.cat.opening": "Opening",
  "faults.cat.curtain_wall": "Curtain wall",
  "faults.cat.ramp": "Ramp",
- "faults.cat.zone": "Zone"
+ "faults.cat.zone": "Zone",
+ "faults.cat.model_data": "File data",
+ "faults.data_nonfinite": "Infinite number in table {table}, row {row}. The file may be damaged.",
+ "faults.data_check_failed": "The background check of the file data could not run: {why}"
 }

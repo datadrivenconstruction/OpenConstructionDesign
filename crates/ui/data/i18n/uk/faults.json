@@ -18,5 +18,8 @@
  "faults.cat.opening": "Отвір",
  "faults.cat.curtain_wall": "Навісна стіна",
  "faults.cat.ramp": "Пандус",
- "faults.cat.zone": "Зона"
+ "faults.cat.zone": "Зона",
+ "faults.cat.model_data": "Дані файлу",
+ "faults.data_nonfinite": "Нескінченне число в таблиці {table}, рядок {row}. Файл може бути пошкоджено.",
+ "faults.data_check_failed": "Фонову перевірку даних файлу не вдалося виконати: {why}"
 }

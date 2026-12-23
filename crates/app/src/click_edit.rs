@@ -509,7 +509,32 @@ pub fn demo(ed: &mut Editor, what: &str) -> Result<(), Error> {
             ed.reload()?;
             vec![Sel::Ext(crate::editor::structx::STAIR_CODE, id)]
         }
-        _ => return Err(Error::Invalid("click-demo roof|walls|mixed|wall|stair".into())),
+        // a door in the first wall
+        "door" => {
+            let id = ed.model.add_opening(walls[0], &ddc_model::OpeningSpec { along: 4.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() })?;
+            ed.reload()?;
+            vec![Sel::Opening(id)]
+        }
+        // a script solid: a tapering shaft in the middle of the house
+        "solid" => {
+            use ddc_geom::{arc::BulgeRing, math::v2};
+            let ring = |r: f64| BulgeRing {
+                pts: (0..24).map(|i| 2.0 * std::f64::consts::PI * f64::from(i) / 24.0).map(|a| v2(5.0 + r * a.cos(), 3.0 + r * a.sin())).collect(),
+                bulges: vec![0.0; 24],
+            };
+            let id = ed.model.add_solid(&ddc_model::SolidSpec {
+                level: lv,
+                name: "shaft".into(),
+                void: false,
+                material: "Masonry".into(),
+                frame: ddc_model::SolidFrame::default(),
+                form: ddc_model::SolidForm::Blend { bottom: ring(1.5), top: ring(1.0), height: 4.0 },
+                ifc: None,
+            })?;
+            ed.reload()?;
+            vec![Sel::Ext(crate::scene_ids::EXT_SOLID, id)]
+        }
+        _ => return Err(Error::Invalid("click-demo roof|walls|mixed|wall|stair|door|solid".into())),
     };
     Ok(())
 }

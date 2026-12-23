@@ -1,0 +1,10 @@
+{
+ "ctxbar.grip_tip": "Barre de sélection : faites-la glisser en haut ou en bas, cliquez pour plus",
+ "ctxbar.follow": "Suivre la sélection",
+ "ctxbar.pin_top": "Épingler au bord supérieur",
+ "ctxbar.pin_bottom": "Épingler au bord inférieur",
+ "ctxbar.slim": "Actions seules",
+ "ctxbar.full": "Avec valeurs, arêtes et jonctions",
+ "ctxbar.hide": "Masquer, garder la poignée",
+ "ctxbar.show_props": "Propriétés"
+}

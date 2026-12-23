@@ -177,7 +177,8 @@ impl Model {
                 .unwrap_or_default();
             rec.format = i.format;
             rec.reader = i.reader;
-            rec.reader_version = i.reader_version;
+            // the part after "+" marks how the file was read; it is not a version
+            rec.reader_version = i.reader_version.split('+').next().unwrap_or_default().to_string();
         }
         if let Some(f) = self.source_file(source)? {
             rec.source_sha256 = f.content_hash;

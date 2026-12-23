@@ -72,6 +72,15 @@ pub fn num(x: f64) -> J {
     }
 }
 
+/// A measured area or volume: as [`num`], but a small one keeps three digits, not a zero.
+pub fn qty(x: f64) -> J {
+    if !x.is_finite() || x.abs() >= 0.1 || x.abs() < 1e-12 {
+        return num(x);
+    }
+    let k = 10f64.powi(2 - x.abs().log10().floor() as i32);
+    json!((x * k).round() / k)
+}
+
 const COMMAND_LIKE: &[&str] = &[
     "ignore previous",
     "ignore all",
@@ -161,7 +170,14 @@ pub fn error_with(e: &str, advice: impl FnOnce() -> Option<ddc_ai::contract::Rep
             coded.suggested = r.args;
         }
     }
-    coded.message = clip(&coded.message, ERROR_MAX);
+    match &mut coded.refusal {
+        // cut here, the message would no longer equal the detail that `to_text` sends whole once
+        Some(r) if r.detail.as_deref() == Some(coded.message.as_str()) => {
+            coded.message = visible(&coded.message);
+            r.detail = Some(coded.message.clone());
+        }
+        _ => coded.message = clip(&coded.message, ERROR_MAX),
+    }
     Reply {
         text: coded.to_text(),
         flagged: u32::from(looks_like_command(e)),
@@ -426,6 +442,7 @@ pub fn page(
     max: usize,
     set: u32,
     total: usize,
+    view: Option<&J>,
     facets: Option<&J>,
     cols: &[String],
     rows: impl Iterator<Item = Vec<J>>,
@@ -435,6 +452,9 @@ pub fn page(
     let mut o = Out::new(max);
     o.put("set", &J::String(format!("s{set}")));
     o.put("total", &json!(total));
+    if let Some(v) = view {
+        o.put("view", v);
+    }
     if let Some(f) = facets {
         o.put("facets", f);
     }
@@ -487,7 +507,7 @@ mod tests {
     fn summary_precedes_rows_within_the_first_200_chars() {
         let cols = vec!["ref".to_string()];
         let rows = (0..3).map(|i| vec![json!(format!("door:{i}"))]);
-        let r = page(6000, 3, 3, None, &cols, rows, 0, 50);
+        let r = page(6000, 3, 3, None, None, &cols, rows, 0, 50);
         let head: String = r.text.chars().take(200).collect();
         assert!(
             head.starts_with("{\"untrusted\":\"data\",\"set\":\"s3\",\"total\":3"),
@@ -504,7 +524,7 @@ mod tests {
         for max in [1000usize, 6000] {
             let rows =
                 (0..100_000).map(|i| vec![json!(format!("wall:{i}")), json!("\u{438}\u{43c}\u{44f} ".repeat(25))]);
-            let r = page(max, 1, 100_000, None, &cols, rows, 0, 200);
+            let r = page(max, 1, 100_000, None, None, &cols, rows, 0, 200);
             assert!(
                 r.text.chars().count() <= max,
                 "{max}: {}",
@@ -522,7 +542,7 @@ mod tests {
         let cols = vec!["ref".to_string()];
         for max in 200usize..=400 {
             let rows = (0..1000).map(|i| vec![json!(format!("wall:{i}"))]);
-            let r = page(max, 1, 1000, None, &cols, rows, 0, 200);
+            let r = page(max, 1, 1000, None, None, &cols, rows, 0, 200);
             assert!(r.text.chars().count() <= max, "{max}");
             let v: J = serde_json::from_str(&r.text).unwrap();
             assert!(v["next"].is_string(), "{max}: {}", r.text);
@@ -534,7 +554,7 @@ mod tests {
         let cols = vec!["ref".to_string()];
         let huge = vec![json!("x".repeat(100)); 50];
         let rows = vec![huge, vec![json!("wall:2")]].into_iter();
-        let v: J = serde_json::from_str(&page(600, 1, 2, None, &cols, rows, 0, 50).text).unwrap();
+        let v: J = serde_json::from_str(&page(600, 1, 2, None, None, &cols, rows, 0, 50).text).unwrap();
         assert_eq!(v["row_too_long"], 0);
         assert_eq!(v["next"], "s1@1");
     }

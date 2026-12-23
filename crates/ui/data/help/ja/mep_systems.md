@@ -1,7 +1,7 @@
 # 系統、自動ルート、チェック
 @tags 系統, 自動ルート, 接続, チェック, system, auto-route, connectivity, check
 @context mep.system mep.route mep.check_system
-@commands mep.system mep.route mep.check_system mep.connect
+@commands mep.system mep.route mep.check_system mep.connect view.services_3d
 @see mep mep_equipment clash
 
 系統は、同じ目的(換気、暖房、給水)の機器とルートをまとめたものです。自動ルートは2点間にルートを敷設し、チェックは途切れを検出します。
@@ -20,6 +20,9 @@
 - `Esc` - 終了
 
 ## tips
+- [[cmd:view.services_3d]] は系統をその色で、周囲の建物を淡い影として表示します。階ごとの表示もできます。同じボタンはシステムブラウザにもあります。
 - 自動ルートは障害物を避けますが、最終的なジオメトリは確認します。
 - 系統は、集計表と表示フィルタで使用できます。
 - 途切れた系統は警告リストに表示されます([[topic:warnings]])。
+- 同一軸上に2つの接続口を持つ機器は、置かれた配管を切断してその中に入ります。脚で立つ機器は、平面図では接続口の高さから0.5 m以内の配管だけを対象にします。ポンプ、ファン、逆止弁は、源から流れの方向が分かる場合はそれに合わせ、分からない場合は確認を促します。
+- 機器や継手を移動・回転・置換すると、接続された配管が追従します。追従時に干渉チェックは行わず、コピーは接続されません。干渉チェックを実行し、コピーは手動で接続してください。

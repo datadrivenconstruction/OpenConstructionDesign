@@ -33,6 +33,8 @@
  "v3d.box.min": "Algus (X, Y, Z)",
  "v3d.box.max": "Kuni (X, Y, Z)",
  "v3d.box.caps": "Täida lõiked",
+ "v3d.caps.unfilled": "Lõikes täitmata: {n}",
+ "v3d.caps.unfilled_tip": "Vali elemendid, mille lõiget ei õnnestunud täita",
  "v3d.box.sel": "Valikust",
  "v3d.box.off": "Lülita välja",
  "v3d.box.level": "Lõika tasandist kõrgemal",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "Kuma läigete ümber",
  "v3d.render.quality": "Kvaliteet",
  "v3d.render.fast": "Kiire",
- "v3d.render.high": "Kõrge"
+ "v3d.render.high": "Kõrge",
+ "cmd.view.section_flip": "Pööra lõike külg",
+ "v3d.cut.offset": "Nihe",
+ "v3d.msg.no_plane": "Lülita kõigepealt lõiketasand sisse.",
+ "cmd.view.section_face": "Lõige pinnal",
+ "v3d.cut.angle": "Nurk",
+ "v3d.cut.turn": "Kasti pööre",
+ "v3d.cut.pick_hint": "Klõpsa pinnal, kus lõigata. Esc katkestab.",
+ "v3d.cut.remove": "Eemalda tasand",
+ "cmd.view.services_3d": "Tehnosüsteemid 3D-s",
+ "v3d.focus.imported": "Imporditud tehnosüsteemid",
+ "v3d.vg.ports": "Ühendused",
+ "v3d.vg.ports.tip": "Kuhu seadmed ühenduvad: suund, suurus ja süsteem. Näidatakse valiku kohta ja vahekaardil Süsteemid kõigi seadmete kohta."
 }

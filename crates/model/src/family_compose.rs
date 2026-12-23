@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 use ddc_geom::component::define::{self, Rejection};
-use ddc_geom::component::{Category, Hosting, Kind};
+use ddc_geom::component::{name, Category, Hosting, Kind};
 use serde_json::{json, Map, Value as J};
 
 use crate::family_def_from_json;
@@ -799,7 +799,7 @@ fn part_names(o: &mut Map<String, J>, p: &mut Prepared) {
                 let mut out = String::new();
                 let mut word = String::new();
                 for c in s.chars().chain(std::iter::once('\0')) {
-                    if c.is_alphanumeric() || c == '_' {
+                    if name::continues(c) {
                         word.push(c);
                         continue;
                     }
@@ -904,7 +904,7 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
         })
         .collect();
     let slots: [(&str, &[&str], &[&str]); 6] = [
-        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend", "chamfer"], &["angle", "twist"]),
+        ("forms", &["extrude", "revolve", "sweep", "blend", "loft", "z", "path", "axis", "round", "shell", "bend", "chamfer", "thick", "helix", "core", "runout", "clear"], &["angle", "twist"]),
         (
             "symbols",
             &["line", "circle", "rect", "poly", "loop", "ellipse", "rrect", "superellipse", "egg", "ngon", "ring", "frame"],
@@ -927,6 +927,15 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                     }
                     continue;
                 }
+                if let ("axis", J::Array(a)) = (k.as_str(), &mut *v) {
+                    if a.len() == 6 {
+                        // axis [x, y, z, dx, dy, dz] of a revolve: the direction is plain numbers
+                        for (j, y) in a.iter_mut().enumerate().take(3) {
+                            walk(y, unit, format!("/{list}/{i}/axis/{j}"), &mut out);
+                        }
+                        continue;
+                    }
+                }
                 if let ("symbols", "ngon" | "superellipse" | "egg", J::Array(a)) = (list, k.as_str(), &mut *v) {
                     // the last value is a side count or a plain factor
                     let n = a.len().saturating_sub(1);
@@ -937,6 +946,20 @@ fn bare_numbers(o: &mut Map<String, J>, unit: Option<&str>, p: &mut Prepared) {
                     // turn [angle, c1, c2, axis]
                     for (j, y) in a.iter_mut().take(3).enumerate() {
                         walk(y, if j == 0 { unit.map(|_| "deg") } else { unit }, format!("/{list}/{i}/turn/{j}"), &mut out);
+                    }
+                    continue;
+                }
+                if let ("edges", J::Object(e)) = (k.as_str(), &mut *v) {
+                    // edges {round: r} or {chamfer: d | [d1, d2]}: the sizes are lengths
+                    for (kk, y) in e.iter_mut().filter(|(kk, _)| matches!(kk.as_str(), "round" | "chamfer")) {
+                        walk(y, unit, format!("/{list}/{i}/edges/{kk}"), &mut out);
+                    }
+                    continue;
+                }
+                if let ("coil", J::Array(a)) = (k.as_str(), &mut *v) {
+                    // coil [r, pitch, turns, cx, cy, z0]: the turns are a plain number
+                    for (j, y) in a.iter_mut().enumerate().filter(|(j, _)| *j != 2) {
+                        walk(y, unit, format!("/{list}/{i}/coil/{j}"), &mut out);
                     }
                     continue;
                 }
@@ -1096,10 +1119,10 @@ fn case_fix(s: &str, known: &[String], fixed: &mut Vec<String>) -> String {
         if ch == '"' {
             quoted = !quoted;
         }
-        let starts = (ch.is_ascii_alphabetic() || ch == '_') && !quoted;
-        let after_word = i > 0 && (c[i - 1].is_ascii_alphanumeric() || c[i - 1] == '_' || c[i - 1] == '.');
+        let starts = name::starts(ch) && !quoted;
+        let after_word = i > 0 && (name::continues(c[i - 1]) || c[i - 1] == '.');
         if starts && !after_word {
-            let j = (i..c.len()).find(|&j| !(c[j].is_ascii_alphanumeric() || c[j] == '_')).unwrap_or(c.len());
+            let j = (i..c.len()).find(|&j| !name::continues(c[j])).unwrap_or(c.len());
             let w: String = c[i..j].iter().collect();
             let low = w.to_lowercase();
             let hits: Vec<&String> = known.iter().filter(|k| k.to_lowercase() == low).collect();
@@ -1537,7 +1560,14 @@ pub fn prepare(src: &J) -> Prepared {
     if o.get("name").and_then(|n| n.as_str()).map_or(true, |n| n.trim().is_empty()) {
         problem(&mut p, "/name", "schema", "family needs a name", None);
     }
+    let names = crate::family_names::apply(&mut o);
     let org = repair(&mut o, None, &mut p);
+    for (path, code, msg) in names {
+        // the reader of parts may have refused the same name already
+        if !p.problems.iter().any(|x| x.path == path) {
+            problem(&mut p, path, code, msg, None);
+        }
+    }
     p.def = J::Object(o);
     // without its table every formula that reads it fails too: the table is the one problem to fix
     if p.problems.iter().any(|x| x.path.contains("/tables/")) {

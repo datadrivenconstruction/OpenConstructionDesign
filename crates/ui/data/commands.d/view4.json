@@ -22,5 +22,17 @@
   ],
   "stage": "M2",
   "group": "windows"
+ },
+ {
+  "id": "view.services_3d",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "view",
+  "surfaces": [
+   "P"
+  ],
+  "stage": "M1",
+  "group": "visib"
  }
 ]

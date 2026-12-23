@@ -12,5 +12,7 @@
  "first_card.card.estimate_hint": "บันทึกประมาณการต้นทุนของทุกชั้น พร้อมปริมาณตามชั้น เป็นสมุดงาน XLSX",
  "first_card.card.estimate_file": "ประมาณการ",
  "first_card.card.saved": "บันทึก {file} แล้ว",
- "first_card.card.failed": "บันทึกไม่สำเร็จ: {e}"
+ "first_card.card.failed": "บันทึกไม่สำเร็จ: {e}",
+ "first_card.card.more": "ขั้นตอน",
+ "first_card.card.less": "ย่อ"
 }

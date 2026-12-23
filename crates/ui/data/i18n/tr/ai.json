@@ -349,6 +349,7 @@
  "ai.ask.best": "Önerilen",
  "ai.err.limit_repeat": "Yapay zeka modeli reddedilen bir çağrıyı tekrarlamaya devam ettiği için bu tur durduruldu. Başka bir işlem yapılmadı: isteği veya modeli değiştirin ya da çağrıyı engelleyeni düzeltin.",
  "ai.export.path": "Dosya: {path}",
+ "ai.export.replaces": "Mevcut dosyanın yerine yazar: {path}",
  "ai.state.no_profile.kept": "Sorunuz saklanır. Yapay zeka asistanı bağlanınca gönderilir.",
  "ai.tool.check_layout": "Kapılar ve dolaşım kontrol ediliyor",
  "ai.tool.render_sheet": "Çizim paftası oluşturuluyor",

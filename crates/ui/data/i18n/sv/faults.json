@@ -14,5 +14,8 @@
  "faults.cat.opening": "Öppning",
  "faults.cat.curtain_wall": "Glasfasad",
  "faults.cat.ramp": "Lutningsbana",
- "faults.cat.zone": "Zon"
+ "faults.cat.zone": "Zon",
+ "faults.cat.model_data": "Fildata",
+ "faults.data_nonfinite": "Oändligt tal i tabell {table}, rad {row}. Filen kan vara skadad.",
+ "faults.data_check_failed": "Bakgrundskontrollen av fildatan kunde inte köras: {why}"
 }

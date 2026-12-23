@@ -46,5 +46,9 @@
  "job.dxf.kind.proxy": "प्रॉक्सी ऑब्जेक्ट",
  "job.dxf.kind.others": "अन्य तत्व",
  "job.title.export": "निर्यात",
- "job.stage.ai_tool": "सहायक का टूल चल रहा है"
+ "job.stage.ai_tool": "सहायक का टूल चल रहा है",
+ "ai.stage.family_types": "प्रकारों की जाँच",
+ "ai.stage.family_connectors": "कनेक्टरों की जाँच",
+ "ai.stage.family_tests": "परीक्षण चल रहे हैं",
+ "ai.stage.family_limits": "सीमाएँ आज़माई जा रही हैं"
 }

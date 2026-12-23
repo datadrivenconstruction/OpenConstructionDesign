@@ -1,3 +1,8 @@
 {
- "level_props.level.elevation": "Hoogte"
+ "level_props.level.elevation": "Hoogte",
+ "level_props.level.storey": "Verdiepingshoogte",
+ "level_props.level.storey_up": "Tot {name}. De verdiepingen erboven verschuiven evenveel.",
+ "level_props.level.storey_down": "Gemeten vanaf {name}, de verdieping eronder.",
+ "level_props.level.storey_none": "Er is geen andere verdieping om naartoe te meten.",
+ "level_props.level.storey_bad": "Voer een hoogte boven 0 in, bijvoorbeeld {ex}."
 }

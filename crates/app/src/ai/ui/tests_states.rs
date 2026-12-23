@@ -1137,6 +1137,54 @@ fn no_model_agent_draft(lang: ddc_ui::Lang) {
     }
 }
 
+/// A draft whose card could not be drawn names its records and offers Re-check and Discard; a
+/// drawn one that is not stale has no Re-check.
+#[test]
+fn an_undrawn_agent_draft_keeps_recheck_and_discard() {
+    let ed = Editor::new_in_memory().unwrap();
+    let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    for undrawn in [false, true] {
+        let mut f = agent_facts(&ed, 2);
+        if undrawn {
+            let mut p = Arc::into_inner(plan(&ed, 2, false, false)).unwrap();
+            p.issues = vec![crate::ai::validate::replan_issue()];
+            p.diff.clear();
+            let mut d = (*f.agents[0]).clone();
+            d.plan = Arc::new(p);
+            f.agents = vec![Arc::new(d)];
+        }
+        let o = render(&ed, &mut base(false), &f, ddc_ui::Lang::En, ddc_ui::Mode::Light);
+        let has = |k: &str| o.buttons.iter().any(|b| b.label == cat.t(k));
+        assert_eq!(has("agent_draft.card.recheck"), undrawn);
+        assert!(has("agent_draft.card.discard"));
+        assert!(text_top(&o, "Wall 1").is_some(), "the record is named");
+    }
+}
+
+/// The card of an agent's draft that names files says so and names the folder before Apply.
+#[test]
+fn an_agent_draft_with_files_shows_them_and_their_folder() {
+    let ed = Editor::new_in_memory().unwrap();
+    let lang = ddc_ui::Lang::En;
+    let cat = ddc_ui::Catalog::new(lang);
+    let mut f = agent_facts(&ed, 2);
+    let dir = crate::deliver::Target::default_for(&ed).dir.display().to_string();
+    let after = cat.t("deliver.card.after");
+    let folder = cat.tf("deliver.card.folder", &[("dir", &dir)]);
+    let plain = render(&ed, &mut base(false), &f, lang, ddc_ui::Mode::Light);
+    assert!(text_top(&plain, &after).is_none(), "a draft without files names none");
+    let mut d = (*f.agents[0]).clone();
+    let mut p = plan(&ed, 2, false, false);
+    Arc::get_mut(&mut p).unwrap().deliver = Some(crate::deliver::Outputs::defaults());
+    d.plan = p;
+    f.agents = vec![Arc::new(d)];
+    let o = render(&ed, &mut base(false), &f, lang, ddc_ui::Mode::Light);
+    check("agent draft with files", &o);
+    for t in [&after, &folder] {
+        assert!(text_top(&o, t).is_some(), "{t:?} is missing: {:?}", o.texts.iter().map(|x| &x.0).collect::<Vec<_>>());
+    }
+}
+
 #[test]
 fn no_model_agent_draft_is_appliable_in_english() {
     no_model_agent_draft(ddc_ui::Lang::En);

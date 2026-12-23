@@ -36,6 +36,7 @@ pub mod kit;
 pub mod logic;
 pub mod md;
 pub mod modes;
+pub mod start_ai;
 pub mod modes_view;
 pub mod norms;
 pub mod palette_rows;
@@ -84,6 +85,7 @@ use super::session::{set_view_rect, with_session, UiEvent, ViewCtx};
 use super::AiError;
 use crate::editor::OpFn;
 use crate::shell::EditorApp;
+use crate::units::Units;
 use connect::Gate;
 use ddc_ai::{Mode, Profile, TurnEnd, UsageTotals};
 use ddc_geom::v2;
@@ -245,6 +247,12 @@ pub enum Entry {
         path: Option<String>,
         saved: bool,
     },
+    /// An agent asks for the project to be saved: the file on disk takes the person's own unsaved
+    /// edits too, so only the card's button runs File > Save.
+    SaveProject {
+        file: String,
+        saved: bool,
+    },
     /// Sheets offered for one DWG file; the card runs `data.export_dwg`.
     DwgExport {
         numbers: Vec<String>,
@@ -401,6 +409,8 @@ pub enum Action {
     Export(usize),
     /// The card of a DWG offer: run `data.export_dwg` for its sheets.
     ExportDwg(usize),
+    /// The card of a save offer: File > Save of the open project.
+    SaveProject(usize),
     /// The card of a family offer: save it as glb or STEP.
     ExportFamily(usize),
     /// The card of the text documents: save them and say how it ended.
@@ -454,6 +464,8 @@ pub enum Action {
     ApplyAgentDraft {
         actor: String,
         rev: u64,
+        /// The files ticked on the card, written after the Apply.
+        files: Option<(crate::deliver::Outputs, crate::deliver::Replace)>,
     },
     DiscardAgentDraft(String),
     /// The model moved since the draft was compiled: compile it again before Apply.
@@ -690,6 +702,10 @@ pub struct PanelUi {
     pub canvas_tool: bool,
     /// View tool results waiting for the app: `drain` has none, `show` runs them.
     view_q: Vec<crate::ai::view_tools::ViewCmd>,
+    /// Change head of the model when the display units were last read, and what they were.
+    units_seen: (Option<u64>, Option<Units>),
+    /// Units the editor showed before it followed the stored ones.
+    units_own: Option<Units>,
     /// Family drafts the assistant offered, (name, text, base family): the family editor opens
     /// them as documents; the project is changed only by its load button.
     pub family_drafts: Vec<(String, String, Option<String>, (u32, u64))>,
@@ -704,6 +720,8 @@ pub struct PanelUi {
     /// The card's files as the person ticked them, and the card's own they started from.
     pub deliver: Option<crate::deliver::Outputs>,
     pub deliver_seen: Option<crate::deliver::Outputs>,
+    /// The existing files the person ticked on the card to be replaced.
+    pub replace: crate::deliver::Ticks,
     /// Files attached to the chat and the requirements card.
     pub attach: attach_ui::AttachState,
     /// Session id and attachment signature last pushed to the session.
@@ -773,6 +791,34 @@ pub(crate) fn fold_card() -> bool {
         st.card.apply(if folded { card::Cmd::Expand } else { card::Cmd::Collapse }, n);
         true
     })
+}
+
+/// Where the assistant stands: a panel at the left or right side, or not shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChatDock {
+    Left,
+    Right,
+    Closed,
+}
+
+/// Pins the assistant as a side panel (the card is left); `Closed` leaves the panel where it was.
+pub(crate) fn set_chat_dock(d: ChatDock) {
+    let dock = match d {
+        ChatDock::Left => card::Dock::Left,
+        ChatDock::Right => card::Dock::Right,
+        ChatDock::Closed => return,
+    };
+    with(|st| st.card.pin_at(dock));
+}
+
+/// Where the assistant stands (floating or pinned, and at which side), as the card's prefs text.
+pub(crate) fn chat_place() -> String {
+    with(|st| st.card.prefs.text())
+}
+
+pub(crate) fn set_chat_place(at: &str) {
+    let p = card::CardPrefs::parse(at);
+    with(|st| st.card.place_as(p));
 }
 
 #[cfg(test)]
@@ -898,6 +944,22 @@ impl PanelUi {
         preview::set_hot(HashSet::new());
     }
 
+    /// The editor shows the units the project stores (`set_display_units`, or the file as it was
+    /// saved): it follows when the stored value changes, so the person's own switch holds until
+    /// then. A value taken back (undo, another project) gives the units before it back.
+    fn follow_display_units(&mut self, app: &mut EditorApp) {
+        let head = app.ed.model.change_head();
+        if self.units_seen.0 == Some(head) {
+            return;
+        }
+        let now = app.ed.model.display_units().ok().flatten().and_then(|u| Units::of_key(&u));
+        self.units_seen.0 = Some(head);
+        let was = std::mem::replace(&mut self.units_seen.1, now);
+        if let Some(u) = followed_units(was, now, app.ed.tool.units, &mut self.units_own) {
+            app.ed.set_units(u);
+        }
+    }
+
     /// Consents, the conversation and the plan all belong to the project.
     fn watch_project(&mut self, app: &EditorApp) {
         let now = connect::project_of(&app.ed.model);
@@ -907,6 +969,7 @@ impl PanelUi {
         self.project = now;
         self.end_session();
         self.view_q.clear();
+        self.units_seen.0 = None;
         crate::ai::view_state::forget();
         point_marks::with(|k| *k = Default::default());
         self.mark_open = None;
@@ -1184,6 +1247,12 @@ impl PanelUi {
                 }),
                 UiEvent::FamilyExportOffer { name, ty, ext, path } => {
                     self.log.push(Entry::FamilyExport { name, ty, ext, path, saved: false })
+                }
+                UiEvent::SaveOffer { file } => {
+                    // a repeated request keeps the one card that waits
+                    if !self.log.iter().any(|e| matches!(e, Entry::SaveProject { saved: false, .. })) {
+                        self.log.push(Entry::SaveProject { file, saved: false });
+                    }
                 }
                 UiEvent::DwgOffer { numbers, n, path } => {
                     self.log.push(Entry::DwgExport { numbers, n, path, saved: false })
@@ -1628,6 +1697,9 @@ impl PanelUi {
     /// The Apply of card revision `rev`, its write on a worker if `away`.
     fn apply_now(&mut self, app: &mut EditorApp, rev: u64, away: bool) {
         let plan = with_session(|s| s.as_ref().and_then(|u| u.plan().cloned()));
+        if crate::deliver::ui::holds_apply(app, plan.as_ref().and_then(|p| p.deliver).and(self.deliver)) {
+            return;
+        }
         let before_seq = app.ed.model.op_top().unwrap_or(0);
         let begun = with_session(|s| s.as_mut().map(|u| u.apply_rev_begin(&mut app.ed, rev)));
         let job = match begun {
@@ -1680,8 +1752,10 @@ impl PanelUi {
                 // the files of a delivery card follow the Apply, as the person ticked them
                 let files = plan.as_ref().and_then(|p| p.deliver).and(self.deliver.take());
                 self.deliver_seen = None;
+                let target = crate::deliver::Target::default_for(&app.ed);
+                let replace = *std::mem::take(&mut self.replace).at(&target);
                 if let Some(o) = files.filter(crate::deliver::Outputs::any) {
-                    crate::deliver::ui::after_apply(app, o);
+                    crate::deliver::ui::after_apply(app, o, replace);
                 }
                 self.error = None;
                 self.pinned.clear();
@@ -1718,6 +1792,9 @@ impl PanelUi {
                     })
                 });
                 let has_receipt = receipt.is_some();
+                if receipt.as_ref().is_some_and(|r| crate::view3d::focus::built_services(&r.cats, &r.ids)) {
+                    crate::view3d::focus::enter(&mut app.view, crate::view3d::focus::services());
+                }
                 if let Some(r) = &receipt {
                     crate::ai::applied_glow::start(&r.ids);
                 }
@@ -1959,6 +2036,9 @@ impl PanelUi {
                 self.cursor = None;
                 self.expanded.clear();
                 self.values.clear();
+                self.deliver = None;
+                self.deliver_seen = None;
+                self.replace = Default::default();
                 self.error = None;
                 self.log.push(Entry::Note("ai.plan.rejected"));
                 self.chat_dirty = true;
@@ -2267,6 +2347,12 @@ impl PanelUi {
                     }
                 }
             }
+            Action::SaveProject(i) => {
+                if let Some(Entry::SaveProject { saved, .. }) = self.log.get_mut(i) {
+                    *saved = true;
+                    app.run("file.save");
+                }
+            }
             Action::ExportDwg(i) => {
                 if let Some(Entry::DwgExport { numbers, path, saved, .. }) = self.log.get_mut(i) {
                     match consent::dwg_offer(app, numbers, path.as_deref()) {
@@ -2442,7 +2528,10 @@ impl PanelUi {
                 receipt::show(app, &keys);
             }
             Action::FoundView(cmd) => self.view(app, &cmd),
-            Action::ApplyAgentDraft { actor, rev } => {
+            Action::ApplyAgentDraft { actor, rev, files } => {
+                if crate::deliver::ui::holds_apply(app, files.map(|f| f.0)) {
+                    return;
+                }
                 let touched = with_session(|s| {
                     s.as_ref().and_then(|u| u.agent_draft(&actor)).map(|d| after_check::touched(&d.plan))
                 })
@@ -2456,6 +2545,9 @@ impl PanelUi {
                         self.chat_dirty = true;
                         let text = app.sh.cat.t("agent_draft.applied");
                         app.sh.toasts.push(Level::Success, text, None);
+                        if let Some((o, replace)) = files.filter(|f| f.0.any()) {
+                            crate::deliver::ui::after_apply(app, o, replace);
+                        }
                     }
                     Some(Err(e)) => self.error = Some(e),
                     None => {}
@@ -2694,6 +2786,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let side = st.side_docked();
     dock_fold::sync(&mut st.fold, &mut app.prefs, ctx.screen_rect().width(), side);
     st.watch_project(app);
+    st.follow_display_units(app);
     st.drain();
     result_tabs::sync(&mut st.result, &st.log, app, ctx);
     point_marks::with(|k| k.sync(&app.ed));
@@ -3711,6 +3804,16 @@ mod tests {
     }
 
     #[test]
+    fn a_rejected_card_leaves_no_replace_tick() {
+        let mut a = app();
+        let mut st = PanelUi::default();
+        let target = crate::deliver::Target::default_for(&a.ed);
+        st.replace.at(&target).pdf = true;
+        st.run(&mut a, Action::Reject);
+        assert!(!st.replace.at(&target).pdf);
+    }
+
+    #[test]
     fn discard_keeps_row_rejected() {
         let mut a = app();
         let id = option(&a);
@@ -3780,4 +3883,52 @@ pub fn answer_family_offer(ctx: &egui::Context) {
 
 pub fn take_family_drafts() -> Vec<(String, String, Option<String>, (u32, u64))> {
     with(|p| std::mem::take(&mut p.family_drafts))
+}
+
+/// Units to switch to when the project's stored ones go from `was` to `now` while the editor shows
+/// `shown`; `own` keeps what the person had before the first stored value.
+fn followed_units(was: Option<Units>, now: Option<Units>, shown: Units, own: &mut Option<Units>) -> Option<Units> {
+    if now == was {
+        return None;
+    }
+    let want = match now {
+        Some(u) => {
+            own.get_or_insert(shown);
+            u
+        }
+        None => own.take().filter(|_| was == Some(shown))?,
+    };
+    (want != shown).then_some(want)
+}
+
+#[cfg(test)]
+mod units_tests {
+    use super::*;
+
+    #[test]
+    fn units_picked_in_the_dialog_are_stored_and_go_with_undo_and_redo() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let now = |ed: &crate::editor::Editor| (ed.model.display_units().unwrap(), ed.tool.units);
+        let imperial = (Some("imperial".to_string()), Units::Imperial);
+        assert!(ed.set_project_units(Units::Imperial));
+        assert_eq!(now(&ed), imperial);
+        ed.undo();
+        assert_eq!(now(&ed), (None, Units::Metric));
+        ed.redo();
+        assert_eq!(now(&ed), imperial);
+        assert!(!ed.set_project_units(Units::Imperial), "no second step");
+    }
+
+    #[test]
+    fn the_editor_follows_stored_units_and_an_undo_gives_its_own_back() {
+        let (metric, imperial) = (Units::Metric, Units::Imperial);
+        let mut own = None;
+        assert_eq!(followed_units(None, None, metric, &mut own), None);
+        assert_eq!(followed_units(None, Some(imperial), metric, &mut own), Some(imperial));
+        assert_eq!(followed_units(Some(imperial), Some(imperial), metric, &mut own), None, "the person's switch holds");
+        assert_eq!(followed_units(Some(imperial), None, imperial, &mut own), Some(metric));
+        assert_eq!(followed_units(None, Some(imperial), metric, &mut own), Some(imperial));
+        assert_eq!(followed_units(Some(imperial), None, metric, &mut own), None, "already switched by hand");
+        assert_eq!(own, None);
+    }
 }

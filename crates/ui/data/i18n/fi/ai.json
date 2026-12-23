@@ -349,6 +349,7 @@
  "ai.ask.best": "Suositeltu",
  "ai.err.limit_repeat": "Tekoälymalli toisti hylättyä kutsua, joten vuoro keskeytettiin. Mitään muuta ei tehty: muuta pyyntöä tai mallia, tai korjaa se, mikä estää kutsun.",
  "ai.export.path": "Tiedosto: {path}",
+ "ai.export.replaces": "Korvaa olemassa olevan tiedoston: {path}",
  "ai.state.no_profile.kept": "Kysymyksesi säilyy. Se lähetetään, kun tekoälyavustaja on yhdistetty.",
  "ai.tool.check_layout": "Tarkistetaan ovet ja kulkureitit",
  "ai.tool.render_sheet": "Piirretään piirustusarkkia",

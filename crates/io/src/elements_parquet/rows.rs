@@ -787,7 +787,7 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
         for st in sets {
             let host_table = match st.host_kind {
                 "column" => "col",
-                "footing" => "iso_footing",
+                "footing" | "pile" => "iso_footing",
                 o => o,
             };
             let host_key = by_id.get(&(host_table.to_string(), st.host)).cloned();

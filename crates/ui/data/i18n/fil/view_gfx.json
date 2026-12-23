@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Grid ng bato",
  "view_gfx.hatch.stipple": "Tuldok-tuldok",
  "view_gfx.hatch.glass": "Mga guhit ng salamin",
+ "view_gfx.grid.hidden_3d": "Nakatago sa 3D. Para ipakita: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Nakatago sa view na ito, naiwan at hindi napili: {n}",
  "view_gfx.flt.bad_value": "Hindi nakilala ang value ng panuntunan: maglagay ng numero, at maaaring may yunit",
  "view_gfx.name_taken": "Ginagamit na ang pangalang ito",

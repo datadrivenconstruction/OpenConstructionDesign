@@ -1,0 +1,3 @@
+{
+ "far_origin.note": "Dieses Modell hat Koordinaten bis zu {km} km vom Ursprung. Das 3D-Bild kann zittern, Fangen und Messen in 3D sind ungenau: Positionen werden dort in Schritten von {mm} mm gerundet. Der glTF-Export wird ebenso gerundet. Gespeicherte Koordinaten bleiben unverändert, und der IFC-Export schreibt sie vollständig."
+}

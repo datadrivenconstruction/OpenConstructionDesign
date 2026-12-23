@@ -175,6 +175,7 @@ cat.wall_types	Типы стен
 cat.type	Тип
 cat.thickness	Толщина
 cat.layers	Слои
+cat.io.w.fixed_point	фиксированная точка
 mark_word	Марка
 schedules_word	Ведомости
 title_sheet	Титул

@@ -369,7 +369,7 @@ fn coarser(
     let mut out: Vec<_> = levels
         .iter()
         .filter_map(|(l, e)| {
-            let b = f.build_shown(r, *l).ok()?;
+            let b = f.build_screen(r, *l).ok()?;
             let mats = b.parts.iter().map(|p| p.material.clone()).collect();
             Some((Arc::new(b.mesh), mats, e * crown.max(1.0)))
         })
@@ -412,6 +412,8 @@ pub struct CompScene {
     pub meshes: Vec<Arc<Mesh>>,
     /// Material of every part of `meshes[k]`, indexed like `Mesh::face_of`.
     pub materials: Vec<Vec<String>>,
+    /// Colour the family gives each part, 0xRRGGBB, indexed the same; none: the material's.
+    pub colors: Vec<Vec<Option<u32>>>,
     /// Coarser pictures of `meshes[k]` (plants only): mesh, its materials per part and the
     /// error against the full body in metres, finest first.
     pub lods: Vec<Vec<(Arc<Mesh>, Vec<String>, f64)>>,
@@ -452,6 +454,10 @@ fn left_out(def: &str, tv: &str, iv: &str) -> Arc<Vec<String>> {
         return v.clone();
     }
     let v = Arc::new(repair::left_out(def, tv, iv));
+    // what a stop left out says nothing about the family
+    if ddc_geom::cancel::requested() {
+        return v;
+    }
     let mut kept = lock();
     let map = kept.get_or_insert_with(HashMap::new);
     if map.len() >= 4096 {
@@ -960,6 +966,7 @@ pub(crate) fn drop_hosted(db: &Connection, inv: Inv, col: &str, id: i64) -> Resu
 /// Family by text within an open transaction (import): same name and text yields the existing one,
 /// same name with different text yields a new name "Name (2)".
 pub fn family_into(db: &Connection, def: &str) -> Result<i64, Error> {
+    let def = &*ddc_geom::component::name::canon(def);
     let f = Family::parse(def).map_err(fam_err)?;
     let mut name = f.name.clone();
     for k in 2.. {
@@ -1243,10 +1250,11 @@ impl Model {
         if old != f.name {
             return invalid("reload_family: the family name must stay the same");
         }
-        self.op("comp_family_edit", |db| {
+        let comps = self.family_comps(id)?;
+        self.keep_joined("comp_family_edit", &comps, |m| m.op("comp_family_edit", |db| {
             let (inv, _) = reload_into(db, id, &f, def, false)?;
             Ok(((), id, inv))
-        })
+        }))
     }
 
     pub fn family_id(&self, name: &str) -> Result<Option<i64>, Error> {
@@ -1335,7 +1343,8 @@ impl Model {
             .ok_or_else(|| Error::Invalid(format!("no component type {ctype}")))?;
         let f = self.family(fid)?;
         let vals = f.assignments_text(values);
-        self.op("comp_type_edit", |db| {
+        let comps = self.type_comps(ctype)?;
+        self.keep_joined("comp_type_edit", &comps, |m| m.op("comp_type_edit", |db| {
             let inv = Inv::default().restore(db, "comp_type", "id", ctype)?;
             db.execute(
                 "UPDATE comp_type SET vals=?2 WHERE id=?1",
@@ -1345,7 +1354,7 @@ impl Model {
             f.build_check(&r, Lod::Medium).map_err(fam_err)?;
             check_instances(db, &format!("ctype={ctype}"))?;
             Ok(((), ctype, inv))
-        })
+        }))
     }
 
     /// Family type values in one operation: existing ones are changed by name,
@@ -1365,7 +1374,8 @@ impl Model {
             f.build_check(&r, Lod::Medium).map_err(fam_err)?;
             rows.push((name.trim().to_string(), f.assignments_text(values)));
         }
-        self.op("comp_type_edit", |db| {
+        let comps = self.family_comps(family)?;
+        self.keep_joined("comp_type_edit", &comps, |m| m.op("comp_type_edit", |db| {
             let max: i64 = db.query_row("SELECT coalesce(max(id),0) FROM comp_type", [], |r| {
                 r.get(0)
             })?;
@@ -1387,7 +1397,7 @@ impl Model {
                 &format!("ctype IN (SELECT id FROM comp_type WHERE family={family})"),
             )?;
             Ok(((), family, inv))
-        })
+        }))
     }
 
     pub fn delete_comp_type(&mut self, id: i64) -> Result<(), Error> {
@@ -1495,6 +1505,15 @@ impl Model {
     /// type (hosting, its own values, build) before the first write; one refusal names the
     /// instance and changes nothing.
     pub fn set_components_type(&mut self, ids: &[i64], ctype: i64) -> Result<(), Error> {
+        self.retype_components(ids, ctype, true)
+    }
+
+    /// The same for a replacement: the type may be of another family.
+    pub fn replace_components_type(&mut self, ids: &[i64], ctype: i64) -> Result<(), Error> {
+        self.retype_components(ids, ctype, false)
+    }
+
+    fn retype_components(&mut self, ids: &[i64], ctype: i64, same_family: bool) -> Result<(), Error> {
         if ids.is_empty() {
             return invalid("no components");
         }
@@ -1508,9 +1527,10 @@ impl Model {
         };
         let mut cache = Cache::default();
         let mut rows = Vec::with_capacity(ids.len());
-        for &id in ids {
+        for (done, &id) in ids.iter().enumerate() {
+            crate::mep::follow_step(done, ids.len())?;
             let mut s = self.component(id)?;
-            if family_of(&self.db, s.ctype)? != Some(family) {
+            if same_family && family_of(&self.db, s.ctype)? != Some(family) {
                 return invalid(format!(
                     "component {id}: type {ctype} is of another family; a component takes only a type of its own family"
                 ));
@@ -1520,18 +1540,18 @@ impl Model {
                 .map_err(|e| Error::Invalid(format!("component {id}: {e}")))?;
             rows.push((id, s, level, vals));
         }
-        self.op("comp_type_assign", |db| {
+        self.keep_joined("comp_type_assign", ids, |m| m.op("comp_type_assign", |db| {
             let mut inv = Inv::default();
             for (id, s, level, vals) in &rows {
                 inv = inv.restore(db, "comp", "id", *id)?;
                 write(db, s, *level, vals, Some(*id))?;
             }
             Ok(((), ids[0], inv))
-        })
+        }))
     }
 
     pub fn delete_component(&mut self, id: i64) -> Result<(), Error> {
-        self.op("comp_delete", |db| {
+        self.mep_close_gap("comp_delete", id, |m| m.op("comp_delete", |db| {
             let inv = Inv::default()
                 .restore(db, "comp", "id", id)?
                 .restore(db, "solid_comp", "comp", id)?
@@ -1541,7 +1561,7 @@ impl Model {
             }
             db.execute("DELETE FROM solid_comp WHERE comp=?1", [id])?;
             Ok(((), id, inv))
-        })
+        }))
     }
 
     pub fn component(&self, id: i64) -> Result<CompSpec, Error> {
@@ -1697,7 +1717,12 @@ impl Model {
 
     /// Scene: shared meshes (one per family and value set) and instance placements.
     pub fn component_scene(&self, lod: Lod, level: Option<i64>) -> Result<CompScene, Error> {
-        self.scene_of(lod, lod, level, false)
+        self.scene_of(lod, lod, level, None, false)
+    }
+
+    /// Scene of these components alone: only their families are built.
+    pub fn component_scene_of(&self, lod: Lod, ids: &std::collections::HashSet<i64>) -> Result<CompScene, Error> {
+        self.scene_of(lod, lod, None, Some(ids), false)
     }
 
     /// Scene with plants asked at `plant_lod` (still coarsened in a crowd) and the rest at `lod`.
@@ -1708,22 +1733,31 @@ impl Model {
         plant_lod: Lod,
         level: Option<i64>,
     ) -> Result<CompScene, Error> {
-        self.scene_of(lod, plant_lod, level, true)
+        self.scene_of(lod, plant_lod, level, None, true)
     }
 
     /// `view`: families over the triangle cap of their level are drawn coarser (and listed in
     /// `simplified`); without it every family is built at the level asked.
-    fn scene_of(&self, lod: Lod, plant_lod: Lod, level: Option<i64>, view: bool) -> Result<CompScene, Error> {
+    fn scene_of(
+        &self,
+        lod: Lod,
+        plant_lod: Lod,
+        level: Option<i64>,
+        only: Option<&std::collections::HashSet<i64>>,
+        view: bool,
+    ) -> Result<CompScene, Error> {
         let mut cache = Cache::default();
         let mut scene = CompScene::default();
-        let rows: Vec<(i64, i64, String, i64, Placement)> = {
+        // one component is looked up, more are picked from the rows
+        let one = only.filter(|o| o.len() == 1).and_then(|o| o.iter().next().copied());
+        let mut rows: Vec<(i64, i64, String, i64, Placement)> = {
             let mut st = self.db.prepare_cached(
                 "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), t.family, q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
                  JOIN comp_qty q ON q.comp=c.id JOIN comp_type t ON t.id=c.ctype \
-                 WHERE ?1 IS NULL OR c.level=?1 ORDER BY c.id",
+                 WHERE (?1 IS NULL OR c.level=?1) AND (?2 IS NULL OR c.id=?2) ORDER BY c.id",
             )?;
             let v = st
-                .query_map([level], |r| {
+                .query_map([level, one], |r| {
                     Ok((
                         r.get(0)?,
                         r.get(1)?,
@@ -1742,7 +1776,10 @@ impl Model {
         };
         let plants = plant_count(&mut cache, &self.db, rows.iter().map(|r| r.1));
         let (crowd, rank) = plant_level(plant_lod, plants, self.plant_rank[0].load(Ordering::Relaxed), Crowd::Scene);
-        self.plant_rank[0].store(rank, Ordering::Relaxed);
+        match only {
+            Some(o) => rows.retain(|r| o.contains(&r.0)),
+            None => self.plant_rank[0].store(rank, Ordering::Relaxed),
+        }
         // the distinct bodies are found first, built together and entered in the order the rows
         // first meet them, so the scene is the one a row-by-row build makes
         struct Job {
@@ -1805,6 +1842,7 @@ impl Model {
                 scene.simplified.push(j.fam.name.clone());
             }
             scene.materials.push(b.parts.iter().map(|p| p.material.clone()).collect());
+            scene.colors.push(b.parts.iter().map(|p| p.color).collect());
             scene.lods.push(coarser(&j.fam, &j.r, j.lod, &b));
             scene.meshes.push(Arc::new(b.mesh));
             mesh_of.push(Some(scene.meshes.len() - 1));
@@ -1973,22 +2011,17 @@ impl Model {
         Ok(out)
     }
 
-    /// Free-standing components other than plants for sections and elevations. A door or a window
-    /// in a wall is drawn by the wall's opening.
-    pub(crate) fn comp_bodies(&self) -> Result<crate::comp_seen::CompBodies, Error> {
+    /// Components other than plants for sections and elevations at detail `lod`, the doors and
+    /// windows in walls with them.
+    pub(crate) fn comp_bodies(&self, lod: Lod) -> Result<crate::comp_seen::CompBodies, Error> {
         let mut out = crate::comp_seen::CompBodies::default();
-        let free: std::collections::HashSet<i64> = {
-            let mut st = self.db.prepare_cached("SELECT id FROM comp WHERE host_wall IS NULL")?;
-            let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
-            v
-        };
-        if free.is_empty() {
+        if self.comp_ctypes()?.is_empty() {
             return Ok(out);
         }
         let mut cache = Cache::default();
-        out.scene = self.component_scene(Lod::Medium, None)?;
+        out.scene = self.component_scene_plants(lod, Lod::Coarse, None)?;
         for (k, i) in out.scene.instances.iter().enumerate() {
-            if free.contains(&i.id) && cache.ctype(&self.db, i.ctype).is_ok_and(|(f, _)| !is_plant(&f)) {
+            if !out.scene.meshes[i.mesh].triangles.is_empty() && cache.ctype(&self.db, i.ctype).is_ok_and(|(f, _)| !is_plant(&f)) {
                 out.shown.push(k);
             }
         }
@@ -2162,6 +2195,7 @@ pub(crate) fn reload_into(
     def: &str,
     overwrite: bool,
 ) -> Result<(Inv, usize), Error> {
+    let def = &*ddc_geom::component::name::canon(def);
     let mut inv = Inv::default()
         .restore(db, "comp_family", "id", id)?
         .delete("comp_type", "family", id)
@@ -2389,6 +2423,21 @@ mod build_tests {
         assert_eq!((jobs, workers), (12, 4), "24 instances of 12 types are 12 bodies on 4 workers");
         assert_eq!(many.instances.len(), 24);
         assert_eq!(shape(&many), shape(&one), "the scene does not depend on the thread count");
+    }
+
+    /// Marking one element of a clash builds its own family, not every family of the model.
+    #[test]
+    fn a_marked_clash_builds_one_family() {
+        let m = model(12, 2);
+        let id: i64 = m.sql().query_row("SELECT max(id) FROM comp", [], |r| r.get(0)).unwrap();
+        LAST_BUILD.set((0, 0));
+        let body = m.clash_surface(&("comp".to_string(), id)).unwrap().expect("a body");
+        assert_eq!(LAST_BUILD.get().0, 1);
+        // the same body as in the whole scene
+        let all = m.component_scene(Lod::Fine, None).unwrap();
+        let i = all.instances.iter().find(|i| i.id == id).unwrap();
+        assert_eq!(body.pos.len(), all.meshes[i.mesh].positions.len());
+        assert!(m.clash_surface(&("comp".to_string(), id + 1)).unwrap().is_none());
     }
 
     /// A model of few types builds its bodies on the caller: threads would not pay off.

@@ -3,6 +3,7 @@
 //! What keeps a view readable on paper: room tags fitted to the walls about them, lines that stop
 //! at the texts standing on them, and the heavier contour of an elevation.
 
+use ddc_geom::cancel::requested;
 use std::collections::HashMap;
 
 use ddc_model::{LineClass, Tag, TagCat, ViewPrim};
@@ -93,55 +94,113 @@ pub(super) fn seen_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool, 
 
 /// How far a room's name (box `r`) moves within the room's cut of size `room` about `at` to
 /// stand off stairs and slabs the view cuts and beside the doors behind it.
+/// A search stopped halfway has no place: the caller then ends with an error.
 pub(super) fn shift_in(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> [f64; 2] {
     shift_counted(r, at, room, soft, cut).0
 }
 
-/// [`shift_in`] and how many places it looked at: bounded by the reach, not by the room's size.
-fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> ([f64; 2], usize) {
-    /// The prices of a cut line and of an edge under the name, in mm of moving; the search step.
-    const CUT_LINE: f64 = 100.0;
-    const EDGE: f64 = 10.0;
-    const STEP: f64 = 1.0;
-    /// A name further than this from the middle of its room is no longer read as its name, mm.
-    const REACH: f64 = 150.0;
+/// The prices of a cut line and of an edge under the name, in mm of moving; the search step.
+const CUT_LINE: f64 = 100.0;
+const EDGE: f64 = 10.0;
+const STEP: f64 = 1.0;
+/// A name further than this from the middle of its room is no longer read as its name, mm.
+const REACH: f64 = 150.0;
+
+/// The lines a name may meet in its room, and the box of the name.
+struct Under {
+    cut: Vec<(Seg, Box4)>,
+    soft: Vec<(Seg, Box4)>,
+    name: Box4,
+    looks: std::cell::Cell<usize>,
+    places: std::cell::Cell<usize>,
+}
+
+impl Under {
+    /// The price of the name moved by `d`; None once it is over `most`. Only lines whose box
+    /// reaches the name are cut with it.
+    fn price(&self, d: [f64; 2], most: f64) -> Option<f64> {
+        /// Rounding of the cut itself, mm.
+        const NEAR: f64 = 1e-3;
+        self.places.set(self.places.get() + 1);
+        let r = self.name;
+        // the clearance goes on last: rounded another way, a line on the very edge counts or not
+        let b = [r[0] + d[0] - 0.5, r[1] + d[1] - 0.5, r[2] + d[0] + 0.5, r[3] + d[1] + 0.5];
+        let way = d[0].hypot(d[1]);
+        let (mut cut, mut soft) = (0.0, 0.0);
+        let mut c = way;
+        for (of, n) in [(&self.cut, 0), (&self.soft, 1)] {
+            for (s, q) in of {
+                self.looks.set(self.looks.get() + 1);
+                if q[0] > b[2] + NEAR || q[2] < b[0] - NEAR || q[1] > b[3] + NEAR || q[3] < b[1] - NEAR || !crosses(s, b) {
+                    continue;
+                }
+                if n == 0 {
+                    cut += 1.0;
+                } else {
+                    soft += 1.0;
+                }
+                c = way + CUT_LINE * cut + EDGE * soft;
+                if c > most {
+                    return None;
+                }
+            }
+        }
+        (c <= most).then_some(c)
+    }
+}
+
+/// [`shift_in`] and how many lines it looked at: bounded by the reach, not by the room's size.
+fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> ([f64; 2], usize, usize) {
     let all = [at[0] - room[0] / 2.0, at[1] - room[1] / 2.0, at[0] + room[0] / 2.0, at[1] + room[1] / 2.0];
-    let near = |v: &[Seg]| -> Vec<Seg> { v.iter().filter(|s| crosses(s, all)).copied().collect() };
-    let (soft, cut) = (near(soft), near(cut));
+    let near = |v: &[Seg]| -> Vec<(Seg, Box4)> {
+        let bx = |s: &Seg| [s.0[0].min(s.1[0]), s.0[1].min(s.1[1]), s.0[0].max(s.1[0]), s.0[1].max(s.1[1])];
+        v.iter().filter(|s| crosses(s, all)).map(|s| (*s, bx(s))).collect()
+    };
     let span = |lo: f64, hi: f64| ((lo / STEP).ceil() as i64, (hi / STEP).floor() as i64);
     let (x, y) = (span(all[0] + 0.5 - r[0], all[2] - 0.5 - r[2]), span(all[1] + 0.5 - r[1], all[3] - 0.5 - r[3]));
     if x.0 > x.1 || y.0 > y.1 {
-        return ([0.0, 0.0], 0);
+        return ([0.0, 0.0], 0, 0);
     }
-    let cost = |d: [f64; 2]| {
-        let b = [r[0] + d[0] - 0.5, r[1] + d[1] - 0.5, r[2] + d[0] + 0.5, r[3] + d[1] + 0.5];
-        let n = |v: &[Seg]| v.iter().filter(|s| crosses(s, b)).count() as f64;
-        d[0].hypot(d[1]) + CUT_LINE * n(&cut) + EDGE * n(&soft)
-    };
+    let under = Under { cut: near(cut), soft: near(soft), name: r, looks: Default::default(), places: Default::default() };
     // the place nearest to the middle sets the price: no place further away than that is better
     let home = [0i64.clamp(x.0, x.1), 0i64.clamp(y.0, y.1)];
-    let most = cost([home[0] as f64 * STEP, home[1] as f64 * STEP]);
-    let near = |v: (i64, i64), h: i64| {
+    let to = |i: i64, j: i64| [i as f64 * STEP, j as f64 * STEP];
+    let mut most = under.price(to(home[0], home[1]), f64::INFINITY).unwrap_or(f64::INFINITY);
+    let near = |v: (i64, i64), h: i64, most: f64| {
         let l = (most.min(REACH) / STEP).ceil() as i64;
         v.0.max(h.min(-l))..=v.1.min(h.max(l))
     };
+    // a coarse look first: the cheaper the best known place, the fewer places are worth a look
+    const COARSE: usize = 8;
+    'coarse: for i in near(x, home[0], most).step_by(COARSE) {
+        for j in near(y, home[1], most).step_by(COARSE) {
+            let d = to(i, j);
+            if d[0].hypot(d[1]) < most {
+                if requested() {
+                    break 'coarse;
+                }
+                most = under.price(d, most).unwrap_or(most);
+            }
+        }
+    }
     let mut best = (f64::INFINITY, [0.0, 0.0]);
-    let mut seen = 0;
-    for i in near(x, home[0]) {
-        for j in near(y, home[1]) {
-            let d = [i as f64 * STEP, j as f64 * STEP];
-            seen += 1;
+    'fine: for i in near(x, home[0], most) {
+        for j in near(y, home[1], most) {
+            let d = to(i, j);
             let way = d[0].hypot(d[1]);
             if way >= best.0 || way > most {
                 continue;
             }
-            let c = cost(d);
-            if c < best.0 {
-                best = (c, d);
+            if requested() {
+                break 'fine;
+            }
+            match under.price(d, most.min(best.0)) {
+                Some(c) if c < best.0 => best = (c, d),
+                _ => {}
             }
         }
     }
-    (best.1, seen)
+    (best.1, under.looks.get(), under.places.get())
 }
 
 /// Paper box a line keeps out of for the text of `m`; None for a text no line stops at (titles,
@@ -251,7 +310,8 @@ fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own:
             marks.push((v, m));
             continue;
         };
-        let near: Vec<Box4> = if v == Some(vp) && stops(layer, closed) {
+        // stopped: the line stays whole and the composing ends with an error
+        let near: Vec<Box4> = if v == Some(vp) && stops(layer, closed) && !requested() {
             let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
             for p in &pts {
                 for k in 0..2 {
@@ -295,6 +355,9 @@ fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own:
 fn envelope(segs: &[Seg], x0: f64, w: f64, n: usize, up: bool) -> Vec<Option<(f64, usize)>> {
     let mut out: Vec<Option<(f64, usize)>> = vec![None; n];
     for (k, (a, b)) in segs.iter().enumerate() {
+        if requested() {
+            break;
+        }
         let (a, b) = if a[0] <= b[0] { (a, b) } else { (b, a) };
         if b[0] - a[0] < 1e-6 {
             continue;
@@ -589,12 +652,78 @@ mod tests {
         assert_eq!(shift_in(r, [0.0, 0.0], [40.0, 30.0], &[], &[]), [0.0, 0.0]);
         // a room 200 km wide is searched no further than a name may stand from its middle
         let wall = ([0.0, -1e9], [0.0, 1e9]);
-        let (d, seen) = shift_counted(r, [0.0, 0.0], [2e9, 2e9], &[], &[wall; 9]);
-        assert!(d[0].abs() > 1.0 && seen < 100_000, "{d:?} after {seen} places");
+        let (d, seen, places) = shift_counted(r, [0.0, 0.0], [2e9, 2e9], &[], &[wall; 9]);
+        assert!(d[0].abs() > 1.0 && places < 100_000 && seen < 9 * 100_000, "{d:?} after {places} places, {seen} lines");
         let d = shift_in(r, [0.0, 0.0], [40.0, 30.0], &door, &stair);
         let b = [r[0] + d[0], r[1] + d[1], r[2] + d[0], r[3] + d[1]];
         assert!(!stair.iter().chain(&door).any(|s| crosses(s, b)), "{d:?}");
         assert!(b[0] >= -20.0 && b[2] <= 20.0 && b[1] >= -15.0 && b[3] <= 15.0, "{b:?}");
+    }
+
+    /// Every place priced with every line: the rule the search follows, and the lines it looks at.
+    fn every_place(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg]) -> ([f64; 2], usize) {
+        let all = [at[0] - room[0] / 2.0, at[1] - room[1] / 2.0, at[0] + room[0] / 2.0, at[1] + room[1] / 2.0];
+        let near = |v: &[Seg]| -> Vec<Seg> { v.iter().filter(|s| crosses(s, all)).copied().collect() };
+        let (soft, cut) = (near(soft), near(cut));
+        let span = |lo: f64, hi: f64| lo.ceil() as i64..=hi.floor() as i64;
+        let (mut best, mut looks) = ((f64::INFINITY, [0.0, 0.0]), 0);
+        for i in span(all[0] + 0.5 - r[0], all[2] - 0.5 - r[2]) {
+            for j in span(all[1] + 0.5 - r[1], all[3] - 0.5 - r[3]) {
+                let d = [i as f64, j as f64];
+                let b = [r[0] + d[0] - 0.5, r[1] + d[1] - 0.5, r[2] + d[0] + 0.5, r[3] + d[1] + 0.5];
+                let n = |v: &[Seg]| v.iter().filter(|s| crosses(s, b)).count() as f64;
+                looks += cut.len() + soft.len();
+                let c = d[0].hypot(d[1]) + CUT_LINE * n(&cut) + EDGE * n(&soft);
+                if c < best.0 {
+                    best = (c, d);
+                }
+            }
+        }
+        (best.1, looks)
+    }
+
+    /// Services drawn in a room must not make its name cost the whole room times every line.
+    #[test]
+    fn a_name_among_many_lines_finds_the_same_place_with_little_work() {
+        let mut seed = 88_172_645_463_325_252u64;
+        let mut rnd = |a: f64, b: f64| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            a + (b - a) * ((seed >> 11) as f64 / (1u64 << 53) as f64)
+        };
+        let (mut looks, mut plain) = (0, 0);
+        // a cut line on the very edge of the clearance
+        let sill = [([-20.0, -3.1], [20.0, -3.1])];
+        assert_eq!(shift_in([-5.0, -3.6, 5.0, 4.4], [0.0, 0.0], [40.0, 30.0], &[], &sill), [0.0, 2.0]);
+        for k in 0..120 {
+            // two rooms of three have everything on a grid, as drawings do: equal prices, touching edges
+            let snap = |v: f64| match k % 3 {
+                0 => (v * 2.0).round() / 2.0,
+                1 => (v * 10.0).round() / 10.0,
+                _ => v,
+            };
+            let room = [rnd(12.0, 90.0), rnd(10.0, 40.0)].map(snap);
+            let at = [rnd(-50.0, 50.0), rnd(-50.0, 50.0)].map(snap);
+            let half = [rnd(2.0, 8.0), rnd(1.5, 4.5)].map(snap);
+            let r = [at[0] - half[0], at[1] - half[1], at[0] + half[0], at[1] + half[1]];
+            let mut lines = |n: usize| -> Vec<Seg> {
+                (0..n)
+                    .map(|_| {
+                        let a = [at[0] + room[0] * rnd(-0.6, 0.6), at[1] + room[1] * rnd(-0.1, 0.6)];
+                        let (dx, dy) = (rnd(-8.0, 8.0), rnd(-8.0, 8.0));
+                        let to = [[dx, 0.0], [0.0, dy], [dx, dy]][rnd(0.0, 3.0) as usize % 3];
+                        (a.map(snap), [snap(a[0] + to[0]), snap(a[1] + to[1])])
+                    })
+                    .collect()
+            };
+            let (soft, cut) = (lines(k), lines(k / 4));
+            let (d, n, _) = shift_counted(r, at, room, &soft, &cut);
+            let (want, all) = every_place(r, at, room, &soft, &cut);
+            assert_eq!(d, want, "room {k}");
+            (looks, plain) = (looks + n, plain + all);
+        }
+        assert!(plain > 0 && looks * 5 < plain, "{looks} lines looked at, {plain} by trying every place");
     }
 
     #[test]

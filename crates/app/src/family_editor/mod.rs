@@ -15,7 +15,7 @@ mod overwrite;
 mod profile_sketch;
 mod tab_strip;
 pub(crate) mod size_tables;
-mod tabs;
+pub(crate) mod tabs;
 
 pub use overwrite::Resume;
 
@@ -133,9 +133,10 @@ impl Eval {
                 e.error = Some(named(text, x));
                 let r = ddc_geom::component::repair::sound(text).and_then(|(f, _)| {
                     let tv = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
-                    f.build_lenient(&f.resolve(&tv, &[]).ok()?, Lod::Medium).ok()
+                    let r = f.resolve(&tv, &[]).ok()?;
+                    Some(f.pictured(&r, f.build_lenient(&r, Lod::Medium).ok()?.0))
                 });
-                e.built = r.map(|b| b.0);
+                e.built = r;
                 return e;
             }
         };
@@ -151,10 +152,10 @@ impl Eval {
                     e.rig = f.rig_report(&r).ok();
                 }
                 match f.build(&r, Lod::Medium) {
-                    Ok(b) => e.built = Some(b),
+                    Ok(b) => e.built = Some(f.pictured(&r, b)),
                     Err(x) => {
                         e.error = Some(named(text, x));
-                        e.built = f.build_lenient(&r, Lod::Medium).ok().map(|b| b.0);
+                        e.built = f.build_lenient(&r, Lod::Medium).ok().map(|b| f.pictured(&r, b.0));
                     }
                 }
                 e.resolved = Some(r);
@@ -215,6 +216,8 @@ pub struct FlexUi {
 #[derive(Default)]
 pub struct Forms {
     pub p_name: String,
+    /// Identifier of the parameter picked in the table; `p_name` is the name people read.
+    pub p_id: String,
     pub p_kind: usize,
     pub p_inst: bool,
     pub p_val: String,
@@ -1061,6 +1064,9 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     for d in &mut st.docs {
         d.psk.area = None;
     }
+    if ai_draft::pump_all(&mut st.docs, ctx.cumulative_pass_nr() as usize) {
+        ctx.request_repaint();
+    }
     let mut acts = vec![];
     let mut open = true;
     let cat = &app.sh.cat;
@@ -1220,14 +1226,15 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
         }
         widgets::vdivider(ui, th, th.control_h(ControlSize::Medium));
         let text = s.doc.text().to_string();
-        let ok = s.eval.error.is_none() && s.ai.as_mut().map_or(true, |m| m.blocked(&text).is_none());
+        let why = s.ai.as_mut().and_then(|m| m.blocked(&text));
+        let ok = s.eval.error.is_none() && why.is_none();
         let r = ui
             .add_enabled_ui(ok, |ui| {
                 Button::primary(&cat.t("fe.load")).show(ui, th)
             })
             .inner;
         if r.on_hover_text(cat.t("fe.load.tip"))
-            .on_disabled_hover_text(cat.t("fe.load.blocked"))
+            .on_disabled_hover_text(why.unwrap_or_else(|| cat.t("fe.load.blocked")))
             .clicked()
         {
             acts.push(Action::Load);
@@ -1537,6 +1544,18 @@ mod tests {
                 assert!(!t.contains('.') && !t.contains('_') && t != c.name(), "{lang:?} {}: {t}", c.name());
             }
         }
+    }
+
+    #[test]
+    fn the_editor_shows_a_thread() {
+        let rod = "family Rod\nparam P length type 2mm\nsweep Rod poly(4mm, 0, 5mm, P / 2, 4mm, P) helix(P) z(0, 40mm) core(4mm)\n";
+        let n = |t: &str| Eval::compute(t, None).built.unwrap().mesh.triangles.len();
+        assert!(n(rod) > 1000, "{}", n(rod));
+        // also while another line of the text is wrong
+        assert!(n(&format!("{rod}extrude B rect(0, 0, 1m, 1m) z(1m, 1m)\n")) > 1000);
+        let plain = "family Pin\nextrude Pin circle(0, 0, 0.1m) z(0, 40mm)\n";
+        let f = Family::parse(plain).unwrap();
+        assert_eq!(n(plain), f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().mesh.triangles.len());
     }
 
     #[test]

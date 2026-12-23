@@ -3,6 +3,7 @@
  "io.w.column_round": "Sloup Ø{d}",
  "io.w.door": "Dveře",
  "io.w.window": "Okno",
+ "io.w.weights_unit": "Hmotnosti mohou být v jednotce souboru: importujte jej znovu",
  "io.w.room": "Místnost",
  "io.w.xl_read_only": "Pouze pro čtení: při exportu se přepočítá z modelu; zde provedené úpravy se neuplatní.",
  "io.w.est_no_rate": "bez sazby",
@@ -10,5 +11,6 @@
  "io.w.est_incomplete": "NEÚPLNÉ: součet vynechává {n} materiál(ů) bez použitelné sazby: {list}. Oceněno je {pct} % objemu.",
  "io.w.est_status": "Stav rozpočtu",
  "io.w.est_priced_pct": "Oceněný objem, %",
- "io.w.est_part_unpriced": "{n} z {of} vrstev bez sazby"
+ "io.w.est_part_unpriced": "{n} z {of} vrstev bez sazby",
+ "io.w.fixed_point": "pevný bod"
 }

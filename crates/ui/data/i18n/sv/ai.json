@@ -349,6 +349,7 @@
  "ai.ask.best": "Rekommenderas",
  "ai.err.limit_repeat": "AI-modellen upprepade ett anrop som avvisades, så svaret stoppades. Inget mer gjordes: ändra förfrågan eller modellen, eller åtgärda det som blockerar anropet.",
  "ai.export.path": "Fil: {path}",
+ "ai.export.replaces": "Ersätter den befintliga filen: {path}",
  "ai.state.no_profile.kept": "Din fråga sparas. Den skickas när AI-assistenten är ansluten.",
  "ai.tool.check_layout": "Kontrollerar dörrar och genomgångar",
  "ai.tool.render_sheet": "Renderar en ritningssida",

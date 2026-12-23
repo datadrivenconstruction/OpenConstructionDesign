@@ -13,6 +13,7 @@
  "links.not_loaded": "nicht geladen",
  "links.loading": "wird geladen…",
  "links.loading_all": "Verknüpfungen werden geladen",
+ "links.building": "Elemente werden aufgebaut…",
  "links.levels": "Geschosse",
  "links.elements": "Elemente",
  "links.offset": "Versatz:",
@@ -24,6 +25,8 @@
  "links.clash.running": "Kollisionen werden geprüft…",
  "links.clash.count": "Kollisionen",
  "links.clash.none": "Keine Kollisionen",
+ "links.clash.scope": "Geprüfte Elemente der Verknüpfung: {n}, alle Arten der Verknüpfung",
+ "links.clash.limit": "Nur die ersten {n} Kollisionen werden aufgeführt",
  "links.clash.pick": "Modellelement wählen",
  "links.clash.failed": "Kollisionsprüfung fehlgeschlagen",
  "links.err.no_module": "Das Modul .rvt ist nicht installiert",
@@ -39,5 +42,8 @@
  "links.kind.slab": "Decke",
  "links.kind.room": "Raum",
  "links.kind.mesh": "Element",
- "links.kind.join": "Wandanschluss"
+ "links.kind.join": "Wandanschluss",
+ "links.kind.panel_system": "Paneelsystem",
+ "links.kind.shell_elem": "Schale",
+ "links.kind.struct_rest": "Stahlkonstruktion"
 }

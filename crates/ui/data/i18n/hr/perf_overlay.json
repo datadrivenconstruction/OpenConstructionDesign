@@ -26,5 +26,6 @@
  "v3d.status.loading": "Učitavanje geometrije: dio modela još nije na zaslonu",
  "v3d.status.coarse": "Pojednostavljeni oblici: {v}: točna mreža nije u memoriji",
  "v3d.status.index": "Indeks za odabir se gradi: još nema prelaska mišem, klikovi traže sve",
- "v3d.status.refining": "Poboljšavanje pogleda: preostalo {v}"
+ "v3d.status.refining": "Poboljšavanje pogleda: preostalo {v}",
+ "v3d.status.families": "Jednostavnije nacrtane obitelji: {v}: iznad ograničenja trokuta, izvozi zadržavaju sve detalje"
 }

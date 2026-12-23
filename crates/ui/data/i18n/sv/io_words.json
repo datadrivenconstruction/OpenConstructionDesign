@@ -3,6 +3,7 @@
  "io.w.column_round": "Pelare Ø{d}",
  "io.w.door": "Dörr",
  "io.w.window": "Fönster",
+ "io.w.weights_unit": "Vikter kan vara i filens enhet: importera den igen",
  "io.w.room": "Rum",
  "io.w.xl_read_only": "Skrivskyddad: räknas om från modellen vid export; ändringar här tillämpas inte.",
  "io.w.est_no_rate": "ingen taxa",
@@ -10,5 +11,6 @@
  "io.w.est_incomplete": "OFULLSTÄNDIG: totalen utelämnar {n} material utan användbar taxa: {list}. {pct} % av volymen är prissatt.",
  "io.w.est_status": "Kalkylstatus",
  "io.w.est_priced_pct": "Prissatt volym, %",
- "io.w.est_part_unpriced": "{n} av {of} lager utan taxa"
+ "io.w.est_part_unpriced": "{n} av {of} lager utan taxa",
+ "io.w.fixed_point": "fast punkt"
 }

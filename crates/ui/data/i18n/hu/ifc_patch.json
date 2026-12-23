@@ -6,6 +6,7 @@
  "ifc_patch.fallback.edit": "A foltozás nem használható: a módosítás biztonságosan nem alkalmazható a forrásfájlra. A fájl a modellből lett újraírva.",
  "ifc_patch.reason.schema": "A forrásfájl sémája nem tudja tárolni ezt a módosítást; az elem a forrásban marad",
  "ifc_patch.reason.prop": "Ezt a tulajdonságmódosítást nem lehet kifejezni a forrásfájlban; az érték a forrásban marad",
+ "ifc_patch.reason.mass": "Egy korábbi verzió rossz mértékegységben olvasta be a fájl tömegeit, ezért nem íródnak ki: importálja újra a fájlt",
  "ifc_patch.reason.no_export": "Ennek az új elemnek nincs IFC-ábrázolása",
  "ifc_patch.reason.link": "Az elem benne van a fájlban, de anyagához vagy típusához tartozó hivatkozás nem íródik; nem írt elemként szerepel",
  "ifc_patch.drop": "Eldobás",

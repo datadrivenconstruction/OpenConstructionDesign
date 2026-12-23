@@ -289,7 +289,24 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
 
 /// The reply with the critic's note: a JSON object reply stays one valid object, the note in its
 /// `critic` field (fields keep their order); any other reply gets the note on a line of its own.
-pub fn with_note(reply: &str, note: &str) -> String {
+/// The whole stays within `max` characters: a longer reply would be cut in the middle and no
+/// longer read as JSON, so the note loses its last lines and says how many.
+pub fn with_note(reply: &str, note: &str, max: usize) -> String {
+    let fits = |s: &String| s.chars().count() <= max;
+    let whole = join_note(reply, note);
+    if fits(&whole) {
+        return whole;
+    }
+    let lines: Vec<&str> = note.lines().collect();
+    (1..lines.len())
+        .rev()
+        .map(|n| join_note(reply, &format!("{}\n({} more lines did not fit)", lines[..n].join("\n"), lines.len() - n)))
+        .chain([join_note(reply, "critic: findings remain that did not fit into this reply")])
+        .find(fits)
+        .unwrap_or_else(|| reply.to_string())
+}
+
+fn join_note(reply: &str, note: &str) -> String {
     let body = reply.trim_end();
     let is_object = serde_json::from_str::<serde_json::Value>(body).is_ok_and(|v| v.is_object());
     match body.strip_suffix('}') {
@@ -463,14 +480,30 @@ mod tests {
     #[test]
     fn a_json_reply_stays_one_object_with_the_note() {
         let note = "critic cycle 1/3: fix these\n- [check] \"a\"";
-        let r = with_note("{\"untrusted\":\"data\",\"item\":1}\n", note);
+        let r = with_note("{\"untrusted\":\"data\",\"item\":1}\n", note, 6000);
         let v: serde_json::Value = serde_json::from_str(&r).unwrap();
         assert_eq!(v["critic"], note);
         assert!(r.starts_with("{\"untrusted\":\"data\",\"item\":1,"), "{r}");
-        let v: serde_json::Value = serde_json::from_str(&with_note("{}", note)).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&with_note("{}", note, 6000)).unwrap();
         assert_eq!(v["critic"], note);
-        assert_eq!(with_note("done", note), format!("done\n{note}"));
-        assert_eq!(with_note("[1]", note), format!("[1]\n{note}"));
+        assert_eq!(with_note("done", note, 6000), format!("done\n{note}"));
+        assert_eq!(with_note("[1]", note, 6000), format!("[1]\n{note}"));
+    }
+
+    #[test]
+    fn a_long_note_leaves_the_reply_whole_within_its_limit() {
+        let reply = format!("{{\"item\":1,\"why\":\"{}\"}}", "x".repeat(300));
+        let note = format!("critic cycle 1/3: fix these\n{}", vec!["- [check] comp lies \"low\""; 40].join("\n"));
+        for max in [420, 500, 700] {
+            let r = with_note(&reply, &note, max);
+            assert!(r.chars().count() <= max, "{max}: {r}");
+            let v: serde_json::Value = serde_json::from_str(&r).unwrap();
+            assert_eq!(v["item"], 1);
+            let said = v["critic"].as_str().unwrap();
+            let kept = said.lines().filter(|l| l.starts_with("- ")).count();
+            assert!(kept < 40 && said.ends_with(&format!("({} more lines did not fit)", 40 - kept)), "{max}: {said}");
+        }
+        assert_eq!(with_note(&reply, &note, 320), reply, "no room at all: the reply alone");
     }
 
     #[test]

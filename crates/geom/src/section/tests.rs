@@ -403,3 +403,12 @@ fn faces_across_the_whole_view_fill_no_cells() {
         assert_eq!(by_grid.visible(a, b, 60.0, 60.0), by_all.visible(a, b, 60.0, 60.0), "{a:?} {b:?}");
     }
 }
+
+#[test]
+fn every_hidden_line_looks_for_a_stop() {
+    let prisms: Vec<Prism> = (0..4).map(|k| boxp(f64::from(k) * 3.0, 1.0, f64::from(k) * 3.0 + 2.0, 2.0, 0.0, 3.0)).collect();
+    let c0 = crate::cancel::checks();
+    let out = section_occ(&prisms, &[], &[], &frame((0.0, 0.0), (1.0, 0.0), false));
+    let checks = crate::cancel::checks() - c0;
+    assert!(out.lines.len() >= 16 && checks >= 16, "{} lines, {checks} checks", out.lines.len());
+}

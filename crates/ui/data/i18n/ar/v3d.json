@@ -33,6 +33,8 @@
  "v3d.box.min": "من (X، Y، Z)",
  "v3d.box.max": "إلى (X، Y، Z)",
  "v3d.box.caps": "تعبئة مناطق القطع",
+ "v3d.caps.unfilled": "عناصر لم تُملأ في المقطع: {n}",
+ "v3d.caps.unfilled_tip": "حدد العناصر التي تعذر ملء مقطعها",
  "v3d.box.sel": "من التحديد",
  "v3d.box.off": "إيقاف",
  "v3d.box.level": "قطع فوق المنسوب",
@@ -79,5 +81,17 @@
  "v3d.render.bloom": "توهج حول اللمعان",
  "v3d.render.quality": "الجودة",
  "v3d.render.fast": "سريعة",
- "v3d.render.high": "عالية"
+ "v3d.render.high": "عالية",
+ "cmd.view.section_flip": "عكس جهة القطع",
+ "v3d.cut.offset": "الإزاحة",
+ "v3d.msg.no_plane": "شغّل مستوى القطع أولاً.",
+ "cmd.view.section_face": "قطع على وجه",
+ "v3d.cut.angle": "الزاوية",
+ "v3d.cut.turn": "دوران الصندوق",
+ "v3d.cut.pick_hint": "انقر وجهاً للقطع هناك. ‏Esc للإلغاء.",
+ "v3d.cut.remove": "إزالة المستوى",
+ "cmd.view.services_3d": "عرض شبكات المبنى في 3D",
+ "v3d.focus.imported": "شبكات مستوردة",
+ "v3d.vg.ports": "الموصلات",
+ "v3d.vg.ports.tip": "أين تتصل المعدات: الاتجاه والمقاس والنظام. تظهر للعناصر المحددة، ولكل المعدات في تبويب الأنظمة."
 }

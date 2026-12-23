@@ -156,6 +156,8 @@ data.sync_xlsx | P R | - | ? | ? | todo |
 data.export_ifc | P R | - | ? | ? | todo |
 data.export_pdf | P R | - | ? | ? | todo |
 data.export_gltf | P R | - | ? | ? | todo |
+data.export_render_scene | P R | - | ? | ? | todo |
+data.export_render_scene_instanced | P | - | ? | ? | todo |
 data.export_stl | P R | - | ? | ? | todo |
 data.export_obj | P R | - | ? | ? | todo |
 data.table | P R C | - | ? | ? | todo |
@@ -267,6 +269,7 @@ ui.panel.fold.ai_chat | P A | - | 0 | once | run |
 ui.panel.fold.help | P A | - | 0 | once | run |
 ui.panel.fold.table | P A | - | 0 | once | run |
 ui.panel.props | P A | - | ? | ? | todo |
+ui.panel.props_show | P A | - | ? | ? | skip | opens a panel, no model change; covered by the dock tests
 ui.panels.reset | P A | - | ? | ? | todo |
 ui.start | P A | - | ? | ? | todo |
 edit.paste_levels | P R C | - | 0 | once | run |
@@ -381,8 +384,11 @@ view.style_xray | P R | - | ? | ? | todo |
 view.vg_3d | P R | - | ? | ? | todo |
 view.section_box_fit | P R | - | ? | ? | todo |
 view.section_plane | P R | - | 0 | once | run |
+view.section_flip | P R | - | ? | ? | todo |
+view.section_face | P R | - | ? | ? | todo |
 view.orbit_center | P | - | 0 | once | run |
 view.orbit_auto | P | - | 0 | once | run |
+view.services_3d | P | - | 0 | once | run |
 view.section_caps | P R | - | ? | ? | todo |
 view.level_3d | P R | - | ? | ? | todo |
 view.save_3d | P R | - | ? | ? | todo |
@@ -434,7 +440,7 @@ arch.roof_extrusion | P R C | - | ? | ? | todo |
 arch.ceiling_opening | P R C | - | ? | ? | todo |
 str.slab_opening | P R C | - | ? | ? | todo |
 ctx.wall.detach | P R | wall | ? | ? | todo |
-ctx.floor.sketch | P R | floor | ? | ? | todo |
+ctx.floor.sketch | P R | floor,ceiling,roof,shaft | ? | ? | todo |
 ctx.floor.shape | P R | floor | ? | ? | todo |
 mod.wall_edit | P R C | wall,door,window | 0 | once | run |
 mod.curtain_edit | P R C | curtain | 0 | once | run |
@@ -593,6 +599,12 @@ ui.layout.mode.export | P R | - | ? | ? | skip | opens a dialog needing input
 ui.layout.mode.import | P R | - | ? | ? | skip | opens a dialog needing input
 ui.onboarding | P R A | - | ? | ? | skip | opens a dialog needing input
 ui.focus.ai | P | - | ? | ? | todo |
+ui.style.ai | P | - | ? | ? | todo |
+ui.style.bim | P | - | ? | ? | todo |
+ui.style.simple3d | P | - | ? | ? | todo |
+ui.style.draft2d | P | - | ? | ? | todo |
+ui.style.own | P | - | ? | ? | todo |
+ui.style.reset | P | - | ? | ? | todo |
 ui.focus.drawings | P | - | ? | ? | todo |
 ui.focus.model | P | - | ? | ? | todo |
 ui.focus.data | P | - | ? | ? | todo |

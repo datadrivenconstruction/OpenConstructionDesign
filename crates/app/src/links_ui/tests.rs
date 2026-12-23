@@ -90,7 +90,7 @@ fn clash_host_wall_with_crossing_link_wall() {
     let m = std::mem::replace(&mut ed.model, Model::open(":memory:").unwrap());
     let (items, host) = clash::host_bodies(m).unwrap();
     assert_eq!(items, vec![(Sel::Wall(host_wall), level)]);
-    let rows = clash::run(&items, &host, &d.elems, &Transform::default());
+    let rows = clash::run(&items, &host, &d.elems, &Transform::default()).rows;
     assert_eq!(rows.len(), 1);
     assert_eq!((rows[0].sel, rows[0].kind), (Sel::Wall(host_wall), "wall"));
     assert!(rows[0].min[0] < 2.5 && rows[0].max[0] > 2.5);
@@ -98,7 +98,7 @@ fn clash_host_wall_with_crossing_link_wall() {
         dx: 100.0,
         ..Default::default()
     };
-    assert!(clash::run(&items, &host, &d.elems, &far).is_empty());
+    assert!(clash::run(&items, &host, &d.elems, &far).rows.is_empty());
     // a 90 degree rotation lays the link wall along the host wall: an overlap, also a clash
     let along = Transform {
         dx: 2.5,
@@ -108,7 +108,7 @@ fn clash_host_wall_with_crossing_link_wall() {
     };
     let p = along.apply([2.5, 2.0, 0.0]);
     assert!((p[0] - 0.5).abs() < 1e-9 && (p[1] - 0.0).abs() < 1e-9);
-    assert_eq!(clash::run(&items, &host, &d.elems, &along).len(), 1);
+    assert_eq!(clash::run(&items, &host, &d.elems, &along).rows.len(), 1);
 }
 
 #[test]
@@ -427,8 +427,8 @@ fn a_link_clash_runs_off_the_ui_thread_and_a_cancel_reports_nothing() {
         if cancel {
             assert!(a.links.clash.is_none(), "a cancel reports no clashes");
         } else {
-            let (link, rows) = a.links.clash.as_ref().expect("rows");
-            assert_eq!((*link, rows.len()), (7, 1));
+            let (link, found) = a.links.clash.as_ref().expect("rows");
+            assert_eq!((*link, found.rows.len()), (7, 1));
         }
     }
 }

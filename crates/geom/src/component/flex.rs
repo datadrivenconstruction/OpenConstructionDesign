@@ -154,7 +154,11 @@ pub fn flex(f: &Family, base: &[(String, Value)], trials: &[Vec<(String, Value)>
     let reference = f.resolve(base, &[]).ok().map(|r| driven(f, &r));
     trials
         .iter()
-        .map(|t| try_against(f, base, t, reference.as_deref(), Cut::Measure))
+        .enumerate()
+        .map(|(k, t)| {
+            crate::cancel::stage("tests", k, trials.len());
+            try_against(f, base, t, reference.as_deref(), Cut::Measure)
+        })
         .collect()
 }
 

@@ -12,6 +12,7 @@
  "links.loaded": "cargado",
  "links.not_loaded": "no cargado",
  "links.loading": "cargando…",
+ "links.building": "generando elementos…",
  "links.levels": "niveles",
  "links.elements": "elementos",
  "links.offset": "Desplazamiento:",
@@ -23,6 +24,8 @@
  "links.clash.running": "Comprobando colisiones…",
  "links.clash.count": "Colisiones",
  "links.clash.none": "Sin colisiones",
+ "links.clash.scope": "Elementos del vínculo comprobados: {n}, de todos los tipos del vínculo",
+ "links.clash.limit": "Solo se muestran las primeras {n} colisiones",
  "links.clash.pick": "Seleccione un elemento del modelo",
  "links.clash.failed": "Error en la comprobación de colisiones",
  "links.err.no_module": "El módulo .rvt no está instalado",
@@ -38,5 +41,8 @@
  "links.kind.slab": "Forjado",
  "links.kind.room": "Espacio",
  "links.kind.mesh": "Elemento",
- "links.kind.join": "Unión de muros"
+ "links.kind.join": "Unión de muros",
+ "links.kind.panel_system": "Sistema de paneles",
+ "links.kind.shell_elem": "Lámina",
+ "links.kind.struct_rest": "Estructura de acero"
 }

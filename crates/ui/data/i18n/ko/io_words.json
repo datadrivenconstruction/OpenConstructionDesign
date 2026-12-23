@@ -3,6 +3,7 @@
  "io.w.column_round": "기둥 Ø{d}",
  "io.w.door": "문",
  "io.w.window": "창",
+ "io.w.weights_unit": "중량이 파일의 단위로 되어 있을 수 있습니다. 다시 가져오세요",
  "io.w.room": "실",
  "io.w.xl_read_only": "읽기 전용: 내보낼 때 모델에서 다시 계산되며, 여기서 수정한 내용은 적용되지 않습니다.",
  "io.w.est_no_rate": "단가 없음",
@@ -10,5 +11,6 @@
  "io.w.est_incomplete": "미완료: 사용 가능한 단가가 없는 재료 {n}개가 합계에서 빠집니다: {list}. 체적의 {pct} %가 산정되었습니다.",
  "io.w.est_status": "산출 상태",
  "io.w.est_priced_pct": "산정된 체적, %",
- "io.w.est_part_unpriced": "레이어 {of}개 중 {n}개 단가 없음"
+ "io.w.est_part_unpriced": "레이어 {of}개 중 {n}개 단가 없음",
+ "io.w.fixed_point": "고정점"
 }

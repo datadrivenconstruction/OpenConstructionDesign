@@ -7,6 +7,7 @@ pub mod analytical;
 pub mod axes;
 pub mod arc;
 pub mod brep;
+pub mod cable_group;
 /// Cooperative cancellation of long kernel work.
 pub mod cancel;
 pub mod component;
@@ -23,6 +24,7 @@ pub mod datum;
 /// Detailed parametric geometry of doors, windows, railings, stairs, members, roof edges.
 pub mod detail;
 pub mod dim;
+pub mod turned_box;
 pub mod footing;
 pub mod formfind;
 pub mod frame3;

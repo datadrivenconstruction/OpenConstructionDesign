@@ -3,6 +3,7 @@
 //! Validation pipeline tests: every code, stopping after a stage, messages, budgets.
 
 use super::validate::{validate, Limits, Severity, CODES};
+use super::{Family, Lod};
 
 const DESK: &str = r#"family Desk
 category furniture
@@ -147,6 +148,16 @@ fn validate_eval_timeout() {
     let l = Limits { eval_ms: 0, ..lim() };
     let r = validate(DESK, &l);
     assert!(r.has("eval_timeout") && !r.ok, "{r:?}");
+}
+
+#[test]
+fn too_much_work_is_refused_by_count_not_by_the_clock() {
+    let slow = |work| Limits { work, eval_ms: 600_000, ..lim() };
+    for _ in 0..2 {
+        let r = validate(DESK, &slow(10));
+        assert!(!r.ok && r.find("eval_timeout").is_some_and(|f| f.msg.contains("10 triangles")), "{r:?}");
+    }
+    assert!(validate(DESK, &slow(Limits::default().work)).ok);
 }
 
 #[test]
@@ -395,4 +406,45 @@ fn type_checks_on_threads_match_one_thread() {
     assert!(one.iter().all(|x| x != "none"), "{one:?}");
     assert_eq!(sum(3), one);
     assert_eq!(sum(1), one);
+}
+
+const PINS: &str = "family Pins\nextrude P circle(0, 0, 6mm) z(0, 50mm) grid(30, 30, 40mm, 40mm)\n";
+
+#[test]
+fn a_stop_ends_one_heavy_type_between_its_steps() {
+    let f = Family::parse(PINS).unwrap();
+    let r = f.resolve(&[], &[]).unwrap();
+    let stop = crate::cancel::Token::new();
+    stop.cancel();
+    let built = crate::cancel::scope(&stop, || f.build(&r, Lod::Medium));
+    assert!(built.is_err(), "a cancelled build runs to its end");
+    let report = crate::cancel::scope(&stop, || validate(PINS, &lim()));
+    assert!(!report.ok && report.has("eval_timeout"), "{report:?}");
+}
+
+#[test]
+fn no_further_type_is_built_once_the_work_is_over() {
+    let text = format!("{PINS}param H length type 50mm\ntype \"A\" H=50mm\ntype \"B\" H=60mm\ntype \"C\" H=70mm\n");
+    let f = Family::parse(&text).unwrap();
+    let targets: Vec<_> = f.types.iter().map(|t| (t.name.clone(), t.values.clone())).collect();
+    let meter = crate::cancel::Token::new().metered(10);
+    let far = web_time::Instant::now() + std::time::Duration::from_secs(600);
+    let got = crate::cancel::scope(&meter, || super::validate::check_types(&f, &targets, far, 0));
+    assert!(meter.over_work() && got.iter().all(Option::is_none));
+}
+
+/// A hidden tab between two steps is not work: the clock of the check does not run then.
+#[test]
+fn time_between_the_steps_is_not_counted() {
+    let text = "family Box\ncategory generic\nextrude A rect(0, 0, 100mm, 100mm) z(0, 100mm)\n";
+    let lim = Limits { eval_ms: 3_000, ..Limits::default() };
+    let mut check = super::validate::Checking::new(text, &lim);
+    std::thread::sleep(std::time::Duration::from_millis(3_100));
+    let report = loop {
+        if let Some(r) = check.step() {
+            break r;
+        }
+    };
+    assert!(!report.findings.iter().any(|f| f.code == "eval_timeout"), "{report:?}");
+    assert!(!check.stopped());
 }

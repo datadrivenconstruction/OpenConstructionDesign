@@ -4,7 +4,7 @@
 @commands mgr.links view.diff
 @see import_rvt import_ifc checks_compare
 
-リンクは、外部モデル(`.rvt`、`.ifc`、`.dwg`)を読み取り専用のバックグラウンドとして接続します。表示、スナップ、干渉チェックはできますが、編集はできません。
+リンクは、外部モデル(`.rvt`、`.ifc`)を読み取り専用のバックグラウンドとして接続します。表示、スナップ、干渉チェックはできますが、編集はできません。
 
 ## steps
 1. `LK`([[cmd:mgr.links]])を開き、ファイルを追加します。

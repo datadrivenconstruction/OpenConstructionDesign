@@ -38,5 +38,7 @@
  "cmd.arch.roof_join.short": "اتصال بام‌ها",
  "cmd.arch.roof_unjoin.short": "جداسازی",
  "cmd.arch.roof_taper.short": "عایق",
- "cmd.arch.roof_extrusion.short": "با اکستروژن"
+ "cmd.arch.roof_extrusion.short": "با اکستروژن",
+ "cmd.view.section_flip.short": "وارونه",
+ "cmd.view.section_face.short": "روی وجه"
 }

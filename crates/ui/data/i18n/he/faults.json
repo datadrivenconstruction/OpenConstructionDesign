@@ -16,5 +16,8 @@
  "faults.cat.opening": "פתח",
  "faults.cat.curtain_wall": "קיר מסך",
  "faults.cat.ramp": "רמפה",
- "faults.cat.zone": "אזור"
+ "faults.cat.zone": "אזור",
+ "faults.cat.model_data": "נתוני הקובץ",
+ "faults.data_nonfinite": "מספר אינסופי בטבלה {table}, שורה {row}. ייתכן שהקובץ פגום.",
+ "faults.data_check_failed": "לא ניתן היה להריץ את בדיקת הרקע של נתוני הקובץ: {why}"
 }

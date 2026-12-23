@@ -1,0 +1,10 @@
+{
+ "dock.move.tip": "Déplacer ce panneau : faites-le glisser vers un bord de la fenêtre ou cliquez pour la liste",
+ "dock.place.left": "Ancrer à gauche",
+ "dock.place.right": "Ancrer à droite",
+ "dock.place.bottom": "Ancrer en bas",
+ "dock.place.float": "Flottant sur le dessin",
+ "dock.place.here": "Le panneau est déjà ici",
+ "dock.place.go": "Déplacer le panneau ici",
+ "cmd.ui.panel.props_show": "Afficher les propriétés (ouvre ou révèle le panneau, sans jamais le replier)"
+}

@@ -317,10 +317,9 @@ fn add_to(
     let tid = m
         .comp_type_id(fid, ty)?
         .ok_or_else(|| ddc_model::Error::Invalid(format!("no type {ty}")))?;
-    m.add_component(&CompSpec {
-        ctype: tid,
-        ..s.clone()
-    })?;
+    let spec = CompSpec { ctype: tid, ..s.clone() };
+    // at the storey's own height a click on a pipe means the pipe above it
+    m.mep_add_component(&spec, spec.at.2.abs() < 1e-9)?;
     Ok(if had.is_some() { 1 } else { 2 })
 }
 

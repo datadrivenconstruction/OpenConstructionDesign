@@ -12,8 +12,17 @@ use ddc_ui::widgets;
 
 const SCALES: [&str; 6] = ["50", "100", "200", "250", "400", "500"];
 const PAPERS: [&str; 4] = ["A3", "A2", "A1", "A0"];
-/// Title blocks in list order: the international one, then the national one.
-pub(super) const STANDARDS: [&str; 2] = ["iso", "gost"];
+/// Title blocks in list order: the international one, then the national ones.
+pub(super) const STANDARDS: [&str; 3] = ["iso", "gost", "us"];
+
+/// Place of a stored title block in the lists; one no list has reads as the international one.
+pub(super) fn standard_at(key: &str) -> usize {
+    STANDARDS.iter().position(|s| *s == key).unwrap_or(0)
+}
+
+pub(super) fn standard_names(ru: bool) -> [String; 3] {
+    STANDARDS.map(|s| msg(ru, &format!("dset.dlg.std_{s}"), &[]))
+}
 
 /// The dialog state; `scale` and `paper` 0 is automatic.
 pub struct DsetDialog {
@@ -111,7 +120,7 @@ impl DsetDialog {
             d.of = DISCIPLINES.map(|x| of.iter().any(|o| o == x));
         }
         Self {
-            standard: STANDARDS.iter().position(|s| *s == std).unwrap_or(0),
+            standard: standard_at(&std),
             pens: set_pens(m).unwrap_or_default(),
             tpl: now.as_ref().and_then(|n| tpls.iter().position(|x| x == n)).map_or(0, |k| k + 1),
             had_tpl: now.is_some(),
@@ -380,12 +389,17 @@ pub(crate) fn start_drawing_set(app: &mut EditorApp, o: DsetOptions, marks: usiz
         "dset.dlg.title",
         DSET_STAGES,
         None,
-        move |ed, _c| {
+        move |ed, c| {
             let tables = set_tables(ed);
             let units = lu(ed.tool.units);
             let lang = crate::doc_lang::doc_lang_in(&ed.model, ui);
-            ed.model
-                .atomic("drawing_set", |m| tag_and_plan(m, &o, lang, &tables, units))
+            // the card shows how many views are done of how many
+            let card = c.clone();
+            let tell = std::rc::Rc::new(move |done: usize, total: usize| {
+                card.set_total(total as u64);
+                card.set(done as u64);
+            });
+            io::counting(tell, || ed.model.atomic("drawing_set", |m| tag_and_plan(m, &o, lang, &tables, units)))
                 .map_err(|e| err_text(ru, &e))
         },
         move |app, r| write_planned(app, r, base, added, axes, ui),
@@ -559,10 +573,7 @@ fn options_ui(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) {
     let papers: Vec<String> = std::iter::once(auto)
         .chain(PAPERS.iter().map(|s| s.to_string()))
         .collect();
-    let stds = [
-        msg(ru, "dset.dlg.std_iso", &[]),
-        msg(ru, "dset.dlg.std_gost", &[]),
-    ];
+    let stds = standard_names(ru);
     let th = ddc_ui::theme::of(ui.ctx());
     let mut changed = false;
     let stages: Vec<String> = Stage::ALL.iter().map(|s| msg(ru, &format!("dset.stage.{}", s.key()), &[])).collect();

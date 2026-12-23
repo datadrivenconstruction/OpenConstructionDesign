@@ -26,5 +26,6 @@
  "v3d.status.loading": "Geometrie wird geladen: ein Teil des Modells ist noch nicht auf dem Bildschirm",
  "v3d.status.coarse": "Vereinfachte Formen: {v}: das genaue Netz ist nicht im Speicher",
  "v3d.status.index": "Auswahlindex wird aufgebaut: noch kein Hover, Klicks suchen alles",
- "v3d.status.refining": "Ansicht wird verfeinert: {v} übrig"
+ "v3d.status.refining": "Ansicht wird verfeinert: {v} übrig",
+ "v3d.status.families": "Vereinfacht gezeichnete Familien: {v}: über dem Dreieckslimit, Exporte behalten alle Details"
 }

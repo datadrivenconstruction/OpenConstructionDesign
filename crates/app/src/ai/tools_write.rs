@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 107] = [
+pub const HANDLERS: [(&str, Handler); 108] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -62,6 +62,7 @@ pub const HANDLERS: [(&str, Handler); 107] = [
     ("set_value_source", super::modify_cmds::set_value_source),
     ("set_georef", super::modify_cmds::set_georef),
     ("set_project_units", super::modify_cmds::set_project_units),
+    ("set_display_units", super::modify_cmds::set_display_units),
     ("insert_mep_fitting", super::modify_cmds::insert_mep_fitting),
     ("edit_circuit", super::modify_cmds::edit_circuit),
     ("set_view_visibility", super::view_cmds::set_view_visibility),
@@ -1696,6 +1697,19 @@ fn with_type(def: String) -> String {
     }
 }
 
+/// The definition `load_family` would check for `a`, when it names one.
+pub(super) fn placed_def(c: &mut Core, a: &J) -> Option<String> {
+    let def = match (a["def"].as_str(), a["draft"].as_str()) {
+        (Some(d), None) => d.to_string(),
+        (None, Some(id)) => {
+            let book = c.fam_repair.state(ddc_ai::convo::ACTOR_CHAT, web_time::Instant::now());
+            book.drafted(id).map(str::to_string).or_else(|| c.kept_draft(id))?
+        }
+        _ => return None,
+    };
+    Some(with_type(ddc_geom::component::parts::embed(&def)))
+}
+
 fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let def = match (a["def"].as_str(), a["draft"].as_str()) {
         (Some(d), None) => d.to_string(),
@@ -1815,6 +1829,13 @@ fn place_family(c: &mut Core, a: &J, def: &str, cx: &CallCx<'_>) -> Result<Done,
 /// A family from structured JSON. It lands as a draft: the person promotes it. Library parts and
 /// a size table are expanded, trivial slips repaired, and every problem is answered at once.
 fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    match super::tool_progress::current(&c.tools_now) {
+        Some(p) => ddc_geom::cancel::listen(super::tool_progress::family_stage(p), || define_family_now(c, a, cx)),
+        None => define_family_now(c, a, cx),
+    }
+}
+
+fn define_family_now(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     // what the request measures is checked against the build, it is no part of the definition
     let mut family = a["family"].clone();
     let expect = family.as_object_mut().and_then(|o| o.remove("expect"));
@@ -1825,6 +1846,12 @@ fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let def = prepared.def;
     super::geo_tools::check_family(&def)?;
     let name = fmt::text(def["name"].as_str().unwrap_or_default());
+    // what the build had to change, such as an edge size cut down to fit, is said at once
+    let warnings: Vec<String> = ddc_model::family_def_from_json(&def.to_string())
+        .ok()
+        .and_then(|d| ddc_geom::component::define::define(&d).ok())
+        .map(|a| a.notes)
+        .unwrap_or_default();
     let same = |i: &super::plan::PlanItem| {
         matches!(&i.op, PlanOp::DefineFamily { def: d } if d["name"] == def["name"]) && i.checked && i.actor == cx.actor
     };
@@ -1836,12 +1863,10 @@ fn define_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         }
     };
     if !prepared.repairs.is_empty() {
-        // the model hears what was read differently from how it wrote it
-        let t = done.reply.text.trim_end();
-        if let Some(head) = t.strip_suffix('}') {
-            let sep = if head.trim_end().ends_with('{') { "" } else { "," };
-            done.reply.text = format!("{head}{sep}\"repaired\":{}}}", json!(prepared.repairs));
-        }
+        add_key(&mut done, "repaired", json!(prepared.repairs));
+    }
+    if !warnings.is_empty() {
+        add_key(&mut done, "warnings", json!(warnings));
     }
     super::fam_facts::add(c, &name, &mut done, expect.as_ref());
     Ok(done)
@@ -1875,6 +1900,15 @@ fn redefine(c: &mut Core, k: usize, def: J, cx: &CallCx<'_>) -> Result<Done, Str
         o.put("unticked", &json!(fell));
     }
     Ok(o.finish().into())
+}
+
+/// One more key at the end of a JSON reply object.
+fn add_key(done: &mut Done, key: &str, v: J) {
+    let t = done.reply.text.trim_end();
+    if let Some(head) = t.strip_suffix('}') {
+        let sep = if head.trim_end().ends_with('{') { "" } else { "," };
+        done.reply.text = format!("{head}{sep}{}:{v}}}", json!(key));
+    }
 }
 
 /// The call's `level` goes to each solid, mass, member or plate operation without `level`, so a

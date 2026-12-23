@@ -1,5 +1,26 @@
 {
  "mcp.set.hide": "숨기기",
  "mcp.set.copy_config": "AI 에이전트 설정 복사",
- "mcp.set.no_token": "아직 접근 토큰이 없습니다. 먼저 서버를 켜세요."
+ "mcp.set.no_token": "아직 접근 토큰이 없습니다. 먼저 서버를 켜세요.",
+ "mcp.check.caption": "연결",
+ "mcp.check.button": "연결 확인",
+ "mcp.check.running": "확인 중",
+ "mcp.check.tip": "AI 클라이언트처럼 이 서버에 연결하여 문제와 다음 조치를 알려 줍니다.",
+ "mcp.check.result": "결과",
+ "mcp.check.ok": "연결됨",
+ "mcp.check.bad": "연결 안 됨",
+ "mcp.check.mark.ok": "정상",
+ "mcp.check.mark.failed": "실패",
+ "mcp.check.step.listening": "포트",
+ "mcp.check.step.server": "서버",
+ "mcp.check.step.handshake": "핸드셰이크",
+ "mcp.check.step.tools": "도구 목록",
+ "mcp.check.step.editor": "편집기 창",
+ "mcp.check.next.ready": "AI 클라이언트에 서버를 추가하세요. 여기에서 클라이언트 구성을 복사하거나 클라이언트에 ddc mcp stdio 명령을 지정하세요.",
+ "mcp.check.next.not_running": "포트 {port}에서 응답이 없습니다. 여기에서 MCP 서버를 켜세요. 이미 켜져 있다면 위 오류에 시작하지 못한 이유가 나와 있습니다(예: 다른 프로그램이 포트를 사용 중이면 다른 포트를 선택하세요).",
+ "mcp.check.next.not_ours": "편집기가 아닌 다른 프로그램이 포트 {port}에서 응답합니다. 여기에서 다른 포트를 선택하거나 해당 프로그램을 닫으세요.",
+ "mcp.check.next.no_token": "저장된 액세스 토큰이 아직 없습니다. 여기에서 MCP 서버를 켜면 생성되며, 그런 다음 클라이언트 구성을 복사하세요.",
+ "mcp.check.next.token_rejected": "저장된 토큰이 실행 중인 편집기의 토큰과 다릅니다(갱신됨, 다른 편집기 또는 이전 버전). 클라이언트 구성을 다시 복사하세요. ddc mcp stdio 명령은 현재 토큰을 직접 읽습니다.",
+ "mcp.check.next.editor_not_taking_calls": "서버는 실행 중이지만 편집기 창이 지금 호출을 받지 않습니다. 창을 앞으로 가져오고 대화 상자를 닫은 뒤 실행 중인 작업이 끝나면 다시 확인하세요.",
+ "mcp.check.next.broken": "서버가 응답하지만 예상과 다릅니다. 위 내용을 읽고 편집기를 업데이트한 후 다시 시도하세요."
 }
