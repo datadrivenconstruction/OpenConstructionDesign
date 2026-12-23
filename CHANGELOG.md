@@ -9,6 +9,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The material card takes stiffness, Poisson's ratio and yield strength with their source, and names the values the frame calculation works with, each marked as typical or own. Typical values have to be checked for the real product.
 - **The frame calculation can give other results when it is run again:** a Poisson's ratio given without a stiffness was ignored and now sets the shear modulus. Timber with its own stiffness keeps the typical ratio of shear modulus to stiffness of its class; before, it got the formula for isotropic materials, about six times too stiff in shear.
 - Changing stiffness or Poisson's ratio in the card drops a shear modulus stored on its own, because it belonged to the old values. Undo brings it back.
+- A density that is not set no longer passes silently: the card, the result window, the report and the IFC file say that own weight is not counted.
 - A stored result is never recalculated by itself. When the material values are different now, or the result was stored without them, the window, the report and the IFC file say so.
 
 ## 2.1.1

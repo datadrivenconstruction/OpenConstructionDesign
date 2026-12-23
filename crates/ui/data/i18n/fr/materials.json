@@ -26,5 +26,7 @@
  "materials.run_unknown": "On ignore si ces résultats correspondent aux valeurs de matériau actuelles. Relancez le calcul.",
  "materials.mat.value_typical": "{value} (typique)",
  "materials.mat.value_own": "{value} (saisi)",
- "materials.mat.typical_check": "Les valeurs typiques doivent être vérifiées pour le produit réel."
+ "materials.mat.typical_check": "Les valeurs typiques doivent être vérifiées pour le produit réel.",
+ "materials.mat.density_none": "non définie, le poids propre n'est pas compté",
+ "materials.run_no_density": "La masse volumique d'au moins un matériau n'était pas définie : son poids propre n'est pas compté dans ces résultats."
 }

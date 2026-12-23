@@ -26,5 +26,7 @@
  "materials.run_unknown": "Bu natijalar materialning hozirgi qiymatlariga mosligi nomaʼlum. Hisobni qayta ishga tushiring.",
  "materials.mat.value_typical": "{value} (odatiy)",
  "materials.mat.value_own": "{value} (oʻz qiymati)",
- "materials.mat.typical_check": "Odatiy qiymatlarni haqiqiy mahsulot uchun tekshirish kerak."
+ "materials.mat.typical_check": "Odatiy qiymatlarni haqiqiy mahsulot uchun tekshirish kerak.",
+ "materials.mat.density_none": "berilmagan, xususiy ogʻirlik hisobga olinmaydi",
+ "materials.run_no_density": "Kamida bitta materialning zichligi berilmagan edi: uning xususiy ogʻirligi bu natijalarda hisobga olinmagan."
 }

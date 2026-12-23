@@ -26,5 +26,7 @@
  "materials.run_unknown": "من غير المعروف هل تطابق هذه النتائج قيم المواد الحالية. شغّل الحساب من جديد.",
  "materials.mat.value_typical": "{value} (نموذجية)",
  "materials.mat.value_own": "{value} (خاصة بك)",
- "materials.mat.typical_check": "يجب التحقق من القيم النموذجية للمنتج الفعلي."
+ "materials.mat.typical_check": "يجب التحقق من القيم النموذجية للمنتج الفعلي.",
+ "materials.mat.density_none": "غير محددة، الوزن الذاتي غير محسوب",
+ "materials.run_no_density": "لم تُحدَّد كثافة مادة واحدة على الأقل: وزنها الذاتي غير محسوب في هذه النتائج."
 }

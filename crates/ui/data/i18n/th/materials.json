@@ -26,5 +26,7 @@
  "materials.run_unknown": "ไม่ทราบว่าผลลัพธ์เหล่านี้ตรงกับค่าวัสดุปัจจุบันหรือไม่ โปรดคำนวณใหม่",
  "materials.mat.value_typical": "{value} (ค่าทั่วไป)",
  "materials.mat.value_own": "{value} (ค่าที่กำหนดเอง)",
- "materials.mat.typical_check": "ต้องตรวจสอบค่าทั่วไปกับผลิตภัณฑ์จริง"
+ "materials.mat.typical_check": "ต้องตรวจสอบค่าทั่วไปกับผลิตภัณฑ์จริง",
+ "materials.mat.density_none": "ไม่ได้กำหนด ไม่นับน้ำหนักตัวเอง",
+ "materials.run_no_density": "ไม่ได้กำหนดความหนาแน่นของวัสดุอย่างน้อยหนึ่งชนิด: ผลลัพธ์เหล่านี้ไม่ได้นับน้ำหนักตัวเองของวัสดุนั้น"
 }

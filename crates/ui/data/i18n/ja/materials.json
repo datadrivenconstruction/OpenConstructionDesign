@@ -26,5 +26,7 @@
  "materials.run_unknown": "この結果が現在の材料値と一致するかは不明です。計算を再実行してください。",
  "materials.mat.value_typical": "{value}（代表値）",
  "materials.mat.value_own": "{value}（入力値）",
- "materials.mat.typical_check": "代表的な値は実際の製品について確認が必要です。"
+ "materials.mat.typical_check": "代表的な値は実際の製品について確認が必要です。",
+ "materials.mat.density_none": "未設定、自重は考慮されません",
+ "materials.run_no_density": "少なくとも 1 つの材料の密度が未設定でした。その自重はこの結果に含まれていません。"
 }

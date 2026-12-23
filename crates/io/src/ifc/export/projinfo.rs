@@ -108,6 +108,9 @@ pub(super) fn review_pset(c: &mut Ctx, project: u32, model: &Model) {
         if i.values != ddc_model::RunValues::Same {
             rows.push((format!("{}.material_values", i.kind), i.values.code().to_string()));
         }
+        if i.lacks_weight {
+            rows.push((format!("{}.own_weight", i.kind), "not_counted".to_string()));
+        }
         if !by.is_empty() {
             rows.push((format!("{}.by", i.kind), by.to_string()));
             rows.push((format!("{}.date", i.kind), date.to_string()));
@@ -200,6 +203,17 @@ mod tests {
         m.add_calc_run(&old, &[]).unwrap();
         let t = export_ifc(&m).unwrap();
         assert!(t.contains("'structural.material_values'") && t.contains("IFCTEXT('other')"), "{t}");
+    }
+
+    #[test]
+    fn a_result_without_own_weight_says_so_in_the_export() {
+        let m = Model::open(":memory:").unwrap();
+        let with = |d: f64| ddc_model::CalcRun { stats: serde_json::json!({ "materials": { "X": [1.0, 1.0, d] } }), ..run() };
+        m.add_calc_run(&with(7850.0), &[]).unwrap();
+        assert!(!export_ifc(&m).unwrap().contains("structural.own_weight"));
+        m.add_calc_run(&with(0.0), &[]).unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("'structural.own_weight'") && t.contains("IFCTEXT('not_counted')"), "{t}");
     }
 
     fn model_with(info: &ProjectInfo) -> Model {

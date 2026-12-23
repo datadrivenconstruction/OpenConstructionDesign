@@ -26,5 +26,7 @@
  "materials.run_unknown": "Není známo, zda tyto výsledky odpovídají dnešním hodnotám materiálu. Spusťte výpočet znovu.",
  "materials.mat.value_typical": "{value} (typická)",
  "materials.mat.value_own": "{value} (vlastní)",
- "materials.mat.typical_check": "Typické hodnoty je nutné ověřit pro skutečný výrobek."
+ "materials.mat.typical_check": "Typické hodnoty je nutné ověřit pro skutečný výrobek.",
+ "materials.mat.density_none": "není zadána, vlastní tíha se nezapočítává",
+ "materials.run_no_density": "Hustota nejméně jednoho materiálu nebyla zadána: jeho vlastní tíha není v těchto výsledcích započtena."
 }

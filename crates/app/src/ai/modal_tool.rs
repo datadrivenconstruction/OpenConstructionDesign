@@ -58,6 +58,10 @@ fn run_modal_analysis(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Str
             }
         }
     }
+    let row = c.ed.model.calc_run(g.id).map_err(|e| e.to_string())?;
+    if row.map(|r| c.ed.model.calc_run_lacks_weight(&r)).transpose().map_err(|e| e.to_string())? == Some(true) {
+        o.put_own("own_weight", &J::from("not counted for at least one material: its density is not set"));
+    }
     o.put_own("note", &J::from("the open project stores this run and shows shown_mode; the design is unchanged"));
     Ok(o.finish().into())
 }

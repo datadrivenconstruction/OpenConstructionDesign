@@ -26,5 +26,7 @@
  "materials.run_unknown": "Pole teada, kas need tulemused vastavad praegustele materjaliväärtustele. Käivitage arvutus uuesti.",
  "materials.mat.value_typical": "{value} (tüüpiline)",
  "materials.mat.value_own": "{value} (oma)",
- "materials.mat.typical_check": "Tüüpilisi väärtusi tuleb tegeliku toote jaoks kontrollida."
+ "materials.mat.typical_check": "Tüüpilisi väärtusi tuleb tegeliku toote jaoks kontrollida.",
+ "materials.mat.density_none": "määramata, omakaalu ei võeta arvesse",
+ "materials.run_no_density": "Vähemalt ühe materjali tihedus oli määramata: selle omakaalu ei ole neis tulemustes arvestatud."
 }

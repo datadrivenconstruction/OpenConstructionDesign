@@ -26,5 +26,7 @@
  "materials.run_unknown": "Nem ismert, hogy ezek az eredmények megfelelnek-e a mai anyagértékeknek. Futtassa újra a számítást.",
  "materials.mat.value_typical": "{value} (jellemző)",
  "materials.mat.value_own": "{value} (saját)",
- "materials.mat.typical_check": "A jellemző értékeket a tényleges termékre ellenőrizni kell."
+ "materials.mat.typical_check": "A jellemző értékeket a tényleges termékre ellenőrizni kell.",
+ "materials.mat.density_none": "nincs megadva, az önsúly nincs figyelembe véve",
+ "materials.run_no_density": "Legalább egy anyag sűrűsége nem volt megadva: az önsúlya nincs figyelembe véve ezekben az eredményekben."
 }

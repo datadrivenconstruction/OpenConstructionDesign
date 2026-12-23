@@ -26,5 +26,7 @@
  "materials.run_unknown": "לא ידוע אם התוצאות תואמות את ערכי החומר הנוכחיים. יש להריץ את החישוב שוב.",
  "materials.mat.value_typical": "{value} (אופייני)",
  "materials.mat.value_own": "{value} (שלך)",
- "materials.mat.typical_check": "יש לבדוק את הערכים האופייניים עבור המוצר בפועל."
+ "materials.mat.typical_check": "יש לבדוק את הערכים האופייניים עבור המוצר בפועל.",
+ "materials.mat.density_none": "לא הוגדרה, המשקל העצמי אינו נכלל",
+ "materials.run_no_density": "הצפיפות של חומר אחד לפחות לא הוגדרה: המשקל העצמי שלו אינו נכלל בתוצאות אלה."
 }

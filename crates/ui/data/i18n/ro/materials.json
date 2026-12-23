@@ -26,5 +26,7 @@
  "materials.run_unknown": "Nu se știe dacă aceste rezultate corespund valorilor actuale de material. Rulați din nou calculul.",
  "materials.mat.value_typical": "{value} (tipic)",
  "materials.mat.value_own": "{value} (propriu)",
- "materials.mat.typical_check": "Valorile tipice trebuie verificate pentru produsul real."
+ "materials.mat.typical_check": "Valorile tipice trebuie verificate pentru produsul real.",
+ "materials.mat.density_none": "nesetată, greutatea proprie nu este luată în calcul",
+ "materials.run_no_density": "Densitatea a cel puțin unui material nu era setată: greutatea lui proprie nu este luată în calcul în aceste rezultate."
 }
