@@ -1,7 +1,7 @@
 # 断面ボックス
 @tags 断面ボックス, クリップ, 切り取り, 内部, section box, clip, cut away, inside
 @context view.section_box
-@commands view.section_box view.3d mod.isolate
+@commands view.section_box view.section_plane view.section_face view.section_flip view.3d mod.isolate
 @see views_3d big_files navigation_3d
 
 断面ボックスは、3Dビューを直方体の範囲でクリップし、内側のみを表示します。建物の内部を見たり、重いシーンを軽くしたりするのに最適な方法です。
@@ -14,6 +14,7 @@
 5. もう一度実行するとボックスがオフになり、モデル全体が戻ります。
 6. 1つの階だけを表示するには、上面と下面をそのレベルに移動します。
 7. 選択した要素の周りにボックスを作成:[[cmd:view.section_box_fit]]。面の切断塗りつぶし:[[cmd:view.section_caps]]。1つのレベルの3Dビュー:[[cmd:view.level_3d]]。
+8. ボックスの代わりに1枚の断面を使う: 軸方向の面は [[cmd:view.section_plane]]、面上の断面は [[cmd:view.section_face]] の後にクリック（Escで取り消し）。矢印をドラッグして移動し、面上の断面はつまみで回転、[[cmd:view.section_flip]] で反対側を表示。削除は断面のパネルから。保存ビューに記憶されます。
 
 ## keys
 - `BX` - 断面ボックスのオン / オフ

@@ -24,6 +24,7 @@
  "measure.keep": "Zadrži lanac",
  "measure.copied": "Kopirano: {value}",
  "measure.hint.3d": "Kliknite za mjerenje · držite Q: brza vrijednost · Tab: sljedeći hvat · Del: brisanje · Esc: odustani",
+ "measure.hint.next": "Kliknite sljedeću točku ili plohu · Esc: poništi odabir",
  "measure.point": "Koordinate točke",
  "measure.radius": "Polumjer i promjer",
  "measure.level_zero": "iznad nulte razine",
@@ -32,6 +33,7 @@
  "measure.no_volume": "Tijelo ne zatvara nikakav volumen",
  "measure.overlap": "preklopljeni dijelovi mogu biti brojeni dvaput",
  "measure.zoom": "Zumiraj na",
+ "measure.zoom_elsewhere": "Otvorite pogled u kojem je mjerenje napravljeno",
  "measure.copy_table": "Kopiraj kao tablicu",
  "measure.list_empty": "Još nema spremljenih mjerenja"
 }
