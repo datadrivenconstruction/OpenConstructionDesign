@@ -260,15 +260,178 @@ fn sections_step_up_only_for_the_drop() {
                 let at_down = voltage_drop(c.poles, c.length, design_current(c.poles, c.demand), down);
                 assert!(at_down > left, "{t}: {} on {} where {down} mm2 drops {at_down:.2} % of {left:.2} %", c.name, c.cable());
             }
-            if t == "school" && !feeder {
-                match c.use_ {
-                    CircuitUse::Lighting | CircuitUse::Emergency => assert_eq!(c.section, 1.5, "{t}: {} {:.1} m on {}", c.name, c.length, c.cable()),
-                    CircuitUse::Appliance => {}
-                    _ => assert_eq!(c.section, 2.5, "{t}: {} {:.1} m on {}", c.name, c.length, c.cable()),
+        }
+        if t == "school" {
+            school_final_sections(p);
+        }
+    }
+}
+
+/// The school's final circuits: on the smallest cable that holds its breaker beside the circuits
+/// laid with it, and never thicker for the drop. Counted and rated here from the laid runs.
+fn school_final_sections(p: &GProject) {
+    let runs = laid_runs(p);
+    let faults = section_faults(p, &runs, &p.services.circuits);
+    assert!(faults.is_empty(), "school:\n{}", faults.join("\n"));
+    // the check itself: red for cables chosen as if each ran alone, and for one size too many
+    let mut alone = p.services.circuits.clone();
+    alone.iter_mut().filter(|c| base_section(c).is_some()).for_each(|c| c.section = base_section(c).unwrap());
+    assert!(!section_faults(p, &runs, &alone).is_empty(), "no shared run thickens a school cable");
+    let mut thick = p.services.circuits.clone();
+    let c = thick.iter_mut().find(|c| base_section(c).is_some()).unwrap();
+    c.section = SECTIONS.iter().copied().find(|s| *s > c.section).unwrap();
+    assert!(!section_faults(p, &runs, &thick).is_empty(), "an oversized cable passes");
+}
+
+const SECTIONS: [f64; 12] = [1.5, 2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0, 50.0, 70.0, 95.0, 120.0];
+
+/// Least section of a final circuit of lights or sockets; others are not judged here.
+fn base_section(c: &GCircuit) -> Option<f64> {
+    match c.use_ {
+        CircuitUse::Lighting | CircuitUse::Emergency => Some(1.5),
+        CircuitUse::Feeder | CircuitUse::Appliance => None,
+        _ => Some(2.5),
+    }
+}
+
+fn section_faults(p: &GProject, runs: &LaidRuns, all: &[GCircuit]) -> Vec<String> {
+    let sv = &p.services;
+    let heat: Vec<f64> = all.iter().map(heat_given_off).collect();
+    let mut out = vec![];
+    for (i, c) in all.iter().enumerate() {
+        let Some(base) = base_section(c) else { continue };
+        let want = SECTIONS.iter().copied().find(|s| *s >= base && capacity_laid(*s, i, c, runs, &heat) >= c.breaker);
+        if want != Some(c.section) {
+            let shared = runs.used[i].iter().map(|&e| runs.on[e].len()).max().unwrap_or(0);
+            out.push(format!("{} on {}: {want:?} mm2 wanted, {shared} circuits in one run", c.name, c.cable()));
+        }
+        let up = sv.circuits.iter().find(|f| f.use_ == CircuitUse::Feeder && (f.devices[0].0, f.devices[0].1) == c.board).map_or(0.0, |f| f.drop_total);
+        let at_base = voltage_drop(c.poles, c.length, design_current(c.poles, c.demand), base);
+        if at_base > 5.0 - up {
+            out.push(format!("{}: {base} mm2 drops {at_base:.2} % of {:.2} %", c.name, 5.0 - up));
+        }
+    }
+    out
+}
+
+/// Heat, W/m, of a circuit at the current of its connected load, at most its breaker.
+fn heat_given_off(c: &GCircuit) -> f64 {
+    use ddc_geom::ampacity::{loss, Cable, Laying, Metal};
+    let rules: Value = serde_json::from_str(include_str!("../../../model/data/cable_rules.json")).unwrap();
+    let light = matches!(c.use_, CircuitUse::Lighting | CircuitUse::Emergency);
+    let kind = &rules["kinds"][if light { "lighting" } else { "power" }]["load_type"];
+    let cos = rules["load_types"].as_array().unwrap().iter().find(|t| &t["id"] == kind).unwrap()["cos_phi"].as_f64().unwrap();
+    let amps = design_current(c.poles, c.load) / cos;
+    let amps = if c.use_ == CircuitUse::Feeder || amps <= 0.0 { c.breaker } else { amps.min(c.breaker) };
+    let loaded = if c.poles > 1 { 3 } else { 2 };
+    loss(&Cable { metal: Metal::Copper, section: c.section, loaded, laying: Laying::Conduit, ambient_c: 30.0, grouped: 1 }, amps)
+}
+
+/// Current of `section` for circuit `i`: in a conduit alone, and on each way of laying beside the
+/// most heat its neighbours put along a length the conductors cannot carry away.
+fn capacity_laid(section: f64, i: usize, c: &GCircuit, runs: &LaidRuns, heat: &[f64]) -> f64 {
+    use ddc_geom::ampacity::{amps, amps_beside, healing_length, Cable, Laying, Metal, LEAST_SECTION};
+    let loaded = if c.poles > 1 { 3 } else { 2 };
+    let cable = Cable { metal: Metal::Copper, section, loaded, laying: Laying::Conduit, ambient_c: 30.0, grouped: 1 };
+    let counts_from = healing_length(&Cable { section: LEAST_SECTION, ..cable }).unwrap();
+    let mut least = amps(&cable).unwrap();
+    for (tray, laying) in [(false, Laying::Conduit), (true, Laying::Surface)] {
+        let mut beside: Vec<(f64, f64)> = runs.used[i]
+            .iter()
+            .filter(|&&e| runs.tray[e] == tray && runs.on[e].len() > 1)
+            .map(|&e| (runs.on[e].iter().filter(|&&j| j != i).map(|&j| heat[j]).sum(), runs.length[e]))
+            .collect();
+        beside.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut length = 0.0;
+        if let Some(&(watts, _)) = beside.iter().find(|b| {
+            length += b.1;
+            length >= counts_from
+        }) {
+            least = least.min(amps_beside(&Cable { laying, ..cable }, c.breaker, watts).unwrap());
+        }
+    }
+    least
+}
+
+/// The pieces of the trays and conduits, the circuits laid in each, and each circuit's pieces.
+struct LaidRuns {
+    length: Vec<f64>,
+    tray: Vec<bool>,
+    on: Vec<Vec<usize>>,
+    used: Vec<Vec<usize>>,
+}
+
+fn laid_runs(p: &GProject) -> LaidRuns {
+    use ddc_geom::mep::Domain;
+    let key = |q: (f64, f64, f64)| ((q.0 * 200.0).round() as i64, (q.1 * 200.0).round() as i64, (q.2 * 200.0).round() as i64);
+    let sub = |a: (f64, f64, f64), b: (f64, f64, f64)| (a.0 - b.0, a.1 - b.1, a.2 - b.2);
+    let dot = |a: (f64, f64, f64), b: (f64, f64, f64)| a.0 * b.0 + a.1 * b.1 + a.2 * b.2;
+    let carriers: Vec<&GRun> = p.services.elec.iter().filter(|r| matches!(r.section.domain, Domain::CableTray | Domain::Conduit)).collect();
+    let ends: Vec<(f64, f64, f64)> = carriers.iter().flat_map(|r| [r.points[0], *r.points.last().unwrap()]).collect();
+    let (mut length, mut tray) = (vec![], vec![]);
+    let mut adj: HashMap<(i64, i64, i64), Vec<((i64, i64, i64), usize)>> = HashMap::new();
+    for r in &carriers {
+        for w in r.points.windows(2) {
+            let (a, d) = (w[0], sub(w[1], w[0]));
+            let len = dot(d, d).sqrt();
+            if len < 5e-3 {
+                continue;
+            }
+            // cut where another run ends on this one
+            let mut at = vec![(0.0, w[0]), (len, w[1])];
+            for &e in &ends {
+                let t = dot(sub(e, a), d) / len;
+                let off = sub(sub(e, a), (d.0 * t / len, d.1 * t / len, d.2 * t / len));
+                if t > 5e-3 && t < len - 5e-3 && dot(off, off).sqrt() < 5e-3 {
+                    at.push((t, e));
                 }
+            }
+            at.sort_by(|x, y| x.0.total_cmp(&y.0));
+            at.dedup_by(|x, y| (x.0 - y.0).abs() < 5e-3);
+            for s in at.windows(2) {
+                let (u, v, e) = (key(s[0].1), key(s[1].1), length.len());
+                adj.entry(u).or_default().push((v, e));
+                adj.entry(v).or_default().push((u, e));
+                length.push(s[1].0 - s[0].0);
+                tray.push(r.section.domain == Domain::CableTray);
             }
         }
     }
+    let port = |k: usize, i: usize, n: &str| {
+        let st = &p.storeys[k];
+        svc_ports(&st.layout.fixtures[i]).into_iter().find(|c| c.name == n).map(|c| key((c.at.0, c.at.1, st.elevation + c.at.2)))
+    };
+    let mut on = vec![vec![]; length.len()];
+    let mut used = vec![];
+    for (i, c) in p.services.circuits.iter().enumerate() {
+        // shortest paths from the board
+        let mut back: HashMap<(i64, i64, i64), ((i64, i64, i64), usize)> = HashMap::new();
+        if let Some(root) = port(c.board.0, c.board.1, "Main") {
+            let mut dist = HashMap::from([(root, 0.0f64)]);
+            let mut open = vec![root];
+            while let Some(u) = open.pop() {
+                for &(v, e) in adj.get(&u).into_iter().flatten() {
+                    let d = dist[&u] + length[e];
+                    if dist.get(&v).is_none_or(|&old| d < old - 1e-9) {
+                        dist.insert(v, d);
+                        back.insert(v, (u, e));
+                        open.push(v);
+                    }
+                }
+            }
+        }
+        let mut mine = std::collections::BTreeSet::new();
+        for d in &c.devices {
+            let Some(mut n) = port(d.0, d.1, d.2) else { continue };
+            while let Some(&(m, e)) = back.get(&n) {
+                mine.insert(e);
+                n = m;
+            }
+        }
+        mine.iter().for_each(|&e| on[e].push(i));
+        used.push(mine.into_iter().collect());
+    }
+    LaidRuns { length, tray, on, used }
 }
 
 /// Final circuits are named by the rooms they serve.
