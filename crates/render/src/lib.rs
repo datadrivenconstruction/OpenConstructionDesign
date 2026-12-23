@@ -34,6 +34,7 @@ pub mod gpu_cull;
 pub mod grade;
 pub mod grain;
 pub mod room;
+pub mod round;
 pub mod stream;
 pub mod scene;
 pub mod selset;

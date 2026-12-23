@@ -3,6 +3,12 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## Unreleased
+
+### Realistic view
+
+- Material pictures now wrap round upright round bodies (columns, pipes, towers, domes, arc walls) by arc and height, and are blended by direction on other curved faces. **Existing projects look different there on purpose:** the stretched stripes and hard seams of the old projection are gone. Flat faces look as before.
+
 ## 2.1.1
 
 ### Walls
