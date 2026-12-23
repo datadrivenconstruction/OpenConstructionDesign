@@ -17,6 +17,7 @@ use crate::jobs::{JobView, Progress, Watch};
 use ddc_render::viewfile::{self, FileSource, ReadAt, ViewFile};
 use ddc_render::Scene;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use web_time::{Duration, SystemTime};
 
 /// Cache size cap, bytes.
@@ -27,8 +28,6 @@ const NOTE: &str = "src";
 const STALE: Duration = Duration::from_secs(600);
 /// Above this many triangles the boxes are shown first and the parts follow.
 pub const PARTS_ABOVE: u64 = 3_000_000;
-/// How long a cached picture is on screen before the model is composed behind it.
-pub const WARM: Duration = Duration::from_millis(500);
 
 pub fn dir() -> Option<PathBuf> {
     if std::env::var_os("DDC_NO_IMPORT_CACHE").is_some() {
@@ -324,8 +323,8 @@ fn read_targets(b: &[u8]) -> Option<Vec<Target>> {
         .collect()
 }
 
-/// Work on a view file beside the window: it says how far it is and can be stopped. Dropping it
-/// stops it.
+/// Work beside the window on a cached opening: it says how far it is and can be stopped.
+/// Dropping it stops it without waiting.
 struct Task<T> {
     watch: Watch,
     handle: Option<std::thread::JoinHandle<Option<T>>>,
@@ -346,7 +345,8 @@ impl<T: Send + 'static> Task<T> {
             ddc_render::perf::wake();
             out
         };
-        let handle = crate::jobs::spawn_guarded("view-file", run, |_| {}).ok()?;
+        // the window's deep stack is not a worker's default
+        let handle = crate::jobs::spawn_guarded_sized("view-file", Some(64 << 20), run, |_| {}).ok()?;
         Some(Self { watch, handle: Some(handle) })
     }
 }
@@ -366,10 +366,7 @@ impl<T> Task<T> {
 
 impl<T> Drop for Task<T> {
     fn drop(&mut self) {
-        if let Some(h) = self.handle.take() {
-            self.watch.ctl.cancel();
-            let _ = h.join();
-        }
+        self.watch.ctl.cancel();
     }
 }
 
@@ -381,6 +378,7 @@ fn counted(c: &Progress, done: usize, total: usize) -> bool {
 
 const WRITE_STAGES: &[&str] = &["job.stage.meshes"];
 const READ_STAGES: &[&str] = &["job.stage.read"];
+const MODEL_STAGES: &[&str] = &["job.stage.meshes"];
 
 /// The write of a view file in the background; closing the window stops it, and the next
 /// opening writes the file then.
@@ -409,6 +407,13 @@ impl Writing {
     /// Waits for the write; whether the file is there.
     pub fn wait(&mut self) -> bool {
         self.0.take().and_then(|mut t| t.take()).unwrap_or(false)
+    }
+}
+
+impl Drop for Writing {
+    fn drop(&mut self) {
+        self.cancel();
+        self.wait();
     }
 }
 
@@ -519,6 +524,152 @@ pub fn frame(slot: &mut Option<Opening>, now: &Stamp, full: bool, worker: bool) 
             Some(scene) => Frame::Show { scene, targets: o.targets, parts: true },
             None => Frame::Rebuild,
         },
+    }
+}
+
+/// What a compose depends on besides the model.
+struct Snap {
+    level: i64,
+    height: f64,
+    elevation: f64,
+    one_level: bool,
+    detail: ddc_geom::detail::rules::DetailRules,
+    cuts: Arc<crate::wall_cuts::WallCuts>,
+    rooms: bool,
+    lang: Option<ddc_ui::Lang>,
+    plants_fine: bool,
+    tex: crate::mat_tex::Layers,
+    #[cfg(test)]
+    delay: std::time::Duration,
+}
+
+/// A scene composed on a copy of the model, with the caches that compose filled.
+struct Built {
+    big: crate::mep3d::Big,
+    cache: scene3d::Cache,
+    scene: Scene,
+    targets: Vec<Target>,
+}
+
+fn build(copy: ddc_model::WorkerCopy, s: Snap, c: &Progress) -> Option<Built> {
+    crate::mat_tex::fix_layers(s.tex);
+    let mut ed = Editor::new_in_memory().ok()?;
+    ed.model = copy.open().ok()?;
+    (ed.level, ed.height, ed.underlay_on) = (s.level, s.height, false);
+    ed.reload().ok()?;
+    (ed.elevation, ed.scene_one_level, ed.detail, ed.wall_cuts) = (s.elevation, s.one_level, s.detail, s.cuts);
+    (ed.rooms3d_pref, ed.big.lang, ed.big.plants_fine) = (s.rooms, s.lang, s.plants_fine);
+    #[cfg(test)]
+    {
+        ed.compose_delay = s.delay;
+    }
+    let mut cache = scene3d::Cache::default();
+    let (scene, targets) = ddc_geom::cancel::scope(&c.token(), || scene3d::compose_with(&mut ed, &mut cache));
+    // a stopped kernel loop gives half a scene
+    (!c.is_cancelled()).then(|| Built { big: std::mem::take(&mut ed.big), cache, scene, targets })
+}
+
+struct Building {
+    /// Model change the copy was taken at.
+    head: u64,
+    task: Task<Option<Built>>,
+}
+
+/// The compose caches of a cached opening, filled on a worker: until they are there the cached
+/// picture stays, edits included, and then only what an edit touched is built again.
+pub struct Warm {
+    stamp: Stamp,
+    building: Option<Building>,
+}
+
+impl Warm {
+    pub fn new(stamp: Stamp) -> Self {
+        Warm { stamp, building: None }
+    }
+
+    /// The worker is still to be started.
+    pub fn asked(&self) -> bool {
+        self.building.is_none()
+    }
+
+    pub fn view(&self) -> Option<JobView> {
+        self.building.as_ref().and_then(|b| b.task.view(MODEL_STAGES))
+    }
+
+    pub fn cancel(&self) {
+        if let Some(b) = &self.building {
+            b.task.watch.ctl.cancel();
+        }
+    }
+}
+
+/// What the 3D view does while the caches are filled.
+pub enum Warmed {
+    /// Nothing to wait for: compose as always.
+    Idle,
+    /// The picture on screen stays.
+    Wait,
+    /// The worker's scene, which is the model as it is.
+    Show { scene: Scene, targets: Vec<Target> },
+    /// The caches are in and the model moved meanwhile: compose what changed.
+    Compose,
+}
+
+/// One frame of the warm build.
+pub fn warm(slot: &mut Option<Warm>, ed: &mut Editor, cache: &mut scene3d::Cache) -> Warmed {
+    let now = stamp(ed);
+    let Some(mut w) = slot.take() else { return Warmed::Idle };
+    // another project: nothing of this one is wanted
+    if w.stamp.5 != now.5 {
+        return Warmed::Idle;
+    }
+    // another view of the model: the build starts again
+    if (w.stamp.1, w.stamp.2, w.stamp.3, w.stamp.4) != (now.1, now.2, now.3, now.4) {
+        w = Warm::new(now);
+    }
+    let Some(mut b) = w.building.take() else {
+        // a draft in a transaction is not the model yet
+        if ed.model.sql().is_autocommit() {
+            let head = ed.model.change_head();
+            let Ok(copy) = ed.model.worker_copy() else { return Warmed::Idle };
+            let s = Snap {
+                level: ed.level,
+                height: ed.height,
+                elevation: ed.elevation,
+                one_level: ed.scene_one_level,
+                detail: ed.detail,
+                cuts: ed.wall_cuts.clone(),
+                rooms: ed.rooms3d_pref,
+                lang: ed.big.lang,
+                plants_fine: ed.big.plants_fine,
+                tex: (*crate::mat_tex::layers(ed)).clone(),
+                #[cfg(test)]
+                delay: ed.compose_delay,
+            };
+            match Task::spawn("job.title.view", MODEL_STAGES[0], move |c| build(copy, s, c)) {
+                Some(task) => w.building = Some(Building { head, task }),
+                None => return Warmed::Idle,
+            }
+        }
+        *slot = Some(w);
+        return Warmed::Wait;
+    };
+    if b.task.running() {
+        w.building = Some(b);
+        *slot = Some(w);
+        return Warmed::Wait;
+    }
+    // stopped by the person or failed: the next change composes in place
+    let Some(mut built) = b.task.take().flatten() else { return Warmed::Idle };
+    built.big.rebase(b.head);
+    built.big.lang = ed.big.lang;
+    built.big.edit = ed.big.edit.take();
+    ed.big = built.big;
+    cache.adopt(built.cache, b.head);
+    if ed.model.change_head() == b.head {
+        Warmed::Show { scene: built.scene, targets: built.targets }
+    } else {
+        Warmed::Compose
     }
 }
 
@@ -854,19 +1005,45 @@ mod tests {
         let (want_built, want) = (built(&a), shape(&a));
         assert!(want_built.len() < everything, "{want_built:?}");
         drop(a);
-        // opened from the cache
-        let mut b = app();
-        assert!(b.opening.is_some(), "not from the cache");
-        b.ed.bg = true;
-        frame(&mut b);
-        assert!(b.view.e3.cache.rebuilt.is_empty(), "composed before the picture");
-        std::thread::sleep(WARM + Duration::from_millis(100));
-        frame(&mut b);
-        assert_eq!(built(&b).len(), everything, "not warmed up");
+        // opened from the cache, with a build that takes long and an edit while it runs
+        const BUDGET: Duration = Duration::from_millis(1000);
+        let opened = |edit_meanwhile: bool| {
+            let mut b = app();
+            assert!(b.opening.is_some(), "not from the cache");
+            b.ed.bg = true;
+            b.ed.compose_delay = 2 * BUDGET;
+            frame(&mut b);
+            assert!(b.warm.is_some() && b.view.e3.cache.rebuilt.is_empty(), "composed before the picture");
+            let (mut waited, start) = (0, Instant::now());
+            loop {
+                let t = Instant::now();
+                frame(&mut b);
+                assert!(t.elapsed() < BUDGET, "a step of the window took {:?}", t.elapsed());
+                if b.warm.is_none() {
+                    break;
+                }
+                assert!(b.view.e3.cache.rebuilt.is_empty(), "composed on the window");
+                if waited == 0 && edit_meanwhile {
+                    edit(&mut b);
+                }
+                waited += 1;
+                assert!(start.elapsed() < Duration::from_secs(120), "the build never came");
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            assert!(waited > 0);
+            b
+        };
+        // without an edit meanwhile: the next one is an ordinary edit
+        let mut b = opened(false);
         edit(&mut b);
         frame(&mut b);
         assert_eq!(built(&b), want_built, "the first edit rebuilt more than an edit does");
         assert!(shape(&b) == want, "not the scene of a full build");
+        drop(b);
+        // an edit during the build is in the result, and only what it touched was built again
+        let b = opened(true);
+        assert_eq!(built(&b), want_built, "the edit rebuilt more than an edit does");
+        assert!(shape(&b) == want, "the edit is lost");
         // and that is the scene of a build from nothing: the edit first, then the window
         let sorted = |mut v: Vec<String>| {
             v.sort_unstable();

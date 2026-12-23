@@ -306,8 +306,8 @@ pub struct EditorApp {
     pub(crate) opening: Option<crate::open::viewcache::Opening>,
     /// Waits for the view file to be written when the program ends.
     pub(crate) view_write: crate::open::viewcache::Writing,
-    /// Since when a cached picture is up with nothing composed behind it.
-    pub(crate) warm: Option<web_time::Instant>,
+    /// A cached picture is up and the model is being composed behind it.
+    pub(crate) warm: Option<crate::open::viewcache::Warm>,
     scene_shown: Option<i64>,
     /// Hide/isolate state the 3D scene was built with.
     scene_vis: crate::isolate::VisKey,

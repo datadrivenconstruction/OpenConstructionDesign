@@ -361,6 +361,14 @@ pub struct Cache {
 }
 
 impl Cache {
+    /// Takes over what was composed on a copy of the model at its change `head`; the window's
+    /// feed of instanced meshes stays.
+    pub(crate) fn adopt(&mut self, built: Cache, head: u64) {
+        let (inst, epoch) = (std::mem::take(&mut self.inst), self.slot_epoch);
+        *self = built;
+        (self.inst, self.slot_epoch, self.head) = (inst, epoch + 1, Some(head));
+    }
+
     /// The part of another level the ray hits first (scene frame of the build): ray parameter,
     /// its own level and target. A roof stands above its level, often above the next level's
     /// elevation, so the hit height alone does not tell where it belongs.
@@ -473,6 +481,11 @@ pub fn compose(ed: &mut Editor) -> (Scene, Vec<Target>) {
 
 /// Scene of all levels plus the active level's part targets (element `EXT_BASE + k` maps to `targets[k]`).
 pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
+    // a test's stand-in for a model that takes long to build from nothing
+    #[cfg(test)]
+    if c.head.is_none() {
+        std::thread::sleep(ed.compose_delay);
+    }
     // roofs, columns, beams, ceilings and meshes are drawn by the providers below, not by the editor scene;
     // solids too (repeated ones as instances), so their provider is always connected here
     if !provided("solid") {

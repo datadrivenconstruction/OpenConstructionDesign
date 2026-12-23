@@ -30,6 +30,17 @@ pub const QUIET: &[Quiet] = &[
     },
     Quiet {
         source: Source {
+            view: |a| a.warm.as_ref().and_then(|w| w.view()),
+            cancel: |a| {
+                if let Some(w) = &a.warm {
+                    w.cancel();
+                }
+            },
+        },
+        open: |a| a.view3d = true,
+    },
+    Quiet {
+        source: Source {
             view: |a| a.view_write.view(),
             cancel: |a| a.view_write.cancel(),
         },

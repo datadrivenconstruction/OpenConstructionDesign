@@ -1638,10 +1638,6 @@ impl EditorApp {
         use crate::open::viewcache::Frame;
         let (mut ready, mut cached_wait, mut parts_arrived) = (None, false, false);
         let stamp = crate::open::viewcache::stamp(&self.ed);
-        // an edit finds the compose caches filled: they are, shortly after the cached picture
-        if self.warm.is_some_and(|t| t.elapsed() >= crate::open::viewcache::WARM) {
-            full = true;
-        }
         match crate::open::viewcache::frame(&mut self.opening, &stamp, full, self.ed.bg) {
             Frame::Compose => {}
             Frame::Rebuild => full = true,
@@ -1650,7 +1646,19 @@ impl EditorApp {
                 (ready, parts_arrived, full) = (Some((scene, targets)), parts, true);
                 // boxes still waiting for their parts warm nothing up yet
                 let whole = self.opening.is_none() && self.ed.bg;
-                self.warm = whole.then(web_time::Instant::now);
+                self.warm = whole.then(|| crate::open::viewcache::Warm::new(stamp.clone()));
+            }
+        }
+        // the caches of a cached picture come from a worker; the picture stays meanwhile
+        if ready.is_none() && self.warm.is_some() && self.host_base.is_some() {
+            use crate::open::viewcache::Warmed;
+            match crate::open::viewcache::warm(&mut self.warm, &mut self.ed, &mut self.view.e3.cache) {
+                Warmed::Idle => {}
+                Warmed::Wait => (full, cached_wait) = (false, true),
+                Warmed::Show { scene, targets } => {
+                    (ready, parts_arrived, full) = (Some((scene, targets)), true, true);
+                }
+                Warmed::Compose => (full, parts_arrived) = (true, true),
             }
         }
         // a large model: its storeys come from a worker, the last picture stays meanwhile
@@ -1682,11 +1690,7 @@ impl EditorApp {
                         // editor and networks (`mep3d`) + `edit3d::scene3d` providers
                         let (sc, ext) = match ready.take() {
                             Some(read) => read,
-                            None => {
-                                // composing what is already on screen keeps the camera
-                                parts_arrived |= self.warm.take().is_some();
-                                crate::edit3d::scene3d::compose_with(&mut self.ed, &mut self.view.e3.cache)
-                            }
+                            None => crate::edit3d::scene3d::compose_with(&mut self.ed, &mut self.view.e3.cache),
                         };
                         self.scene_shown = None;
                         self.clash.dirty3d = false;

@@ -230,6 +230,26 @@ impl Big {
         }
     }
 
+    /// The caches were filled on a copy of the model; `head` is the same state in the model's own
+    /// change journal.
+    pub(crate) fn rebase(&mut self, head: u64) {
+        for h in [&mut self.head, &mut self.bodies_head, &mut self.axes_head] {
+            if h.is_some() {
+                *h = Some(head);
+            }
+        }
+        if let Some(p) = &mut self.plan_head {
+            p.0 = head;
+        }
+        if let Some(src) = self.comp_src.as_mut().and_then(Arc::get_mut) {
+            src.head = head;
+        }
+        if let Ok(mut p) = self.plan.lock() {
+            *p = None;
+        }
+        self.storeys.rebase(head);
+    }
+
     /// Families the 3D view draws at a coarser level than asked: over the triangle limit.
     pub fn simplified(&self) -> &[String] {
         self.comp_src.as_ref().map_or(&[], |s| &s.simplified)
