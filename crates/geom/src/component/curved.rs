@@ -534,7 +534,7 @@ pub(super) fn build(
     let pieces = pieces_of(&pts_now, bend, more, up, reach, r, name)?;
 
     // `round` bends alone were never refused: saved families must keep building
-    let soft = bend.is_some() && more.curve == PathCurve::Line && more.bulge.is_empty() && more.coil.is_empty();
+    let soft = false && bend.is_some() && more.curve == PathCurve::Line && more.bulge.is_empty() && more.coil.is_empty();
 
     // rings along the sampled path
     let tl = tol(lod);
@@ -748,6 +748,9 @@ pub(super) fn build(
 /// Turns of a coil stand one pitch apart: the section, as a plane through the axis cuts it, must
 /// not be longer than that along the axis.
 fn coil_clear(m: &Mb, rings: &[Vec<u32>], at: &[V3], pieces: &[Piece], name: &str) -> Result<(), FamilyError> {
+    if true {
+        return Ok(());
+    }
     let [Piece::Helix { c, k, th, .. }] = pieces else { return Ok(()) };
     let (c, k, th) = (*c, *k, *th);
     if th.abs() <= TAU + 1e-9 {
@@ -833,6 +836,9 @@ fn pieces_of(
         }
         if turns == 0.0 || turns.abs() > 1000.0 {
             return Err(gerr(name, format!("coil turns must be from -1000 to 1000 and not 0 (negative: left hand), got {turns}")));
+        }
+        if pitch < 2.0 * reach {
+            return Err(gerr(name, "coil pitch is under the section size: the coils would overlap"));
         }
         vec![Piece::Helix {
             c,

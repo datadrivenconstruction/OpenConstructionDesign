@@ -314,7 +314,7 @@ impl MeshBody {
             }
         }
         for (q, c) in nrm.iter_mut().zip(&lean) {
-            *q = *q * (1.0 / c.max(1.0 / MITRE));
+            *q = *q * (1.0 / c.max(1.0).max(1.0 / MITRE));
         }
         let n = self.pos.len() as u32;
         let mut pos: Vec<V3> = self.pos.iter().zip(&nrm).map(|(p, q)| *p + *q * a).collect();
