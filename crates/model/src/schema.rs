@@ -114,7 +114,7 @@ use crate::Error;
 /// 64 - hand placement of annotations `dim.annot_*` and `view_hand` (additive; `annot::hand_migrate`,
 /// `view_hand::migrate`). A dimension edited by hand raises the file's `min_reader` to
 /// [`HAND_READER`]: the auto-dimensioning of an older build would delete it without a word.
-/// 65 - turned mass forms (`mass.form` kind `placed`; no new column, `mass::turned_migrate`). A file
+/// 65 - turned mass forms and solid bodies as masses (`mass.form` kinds `placed`, `solid`; no new column, `mass::turned_migrate`). A file
 /// that holds one raises its `min_reader` to `mass::TURNED_READER`.
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///

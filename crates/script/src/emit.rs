@@ -277,16 +277,13 @@ impl Builder {
     }
 
     pub fn boolean(&mut self, kind: BoolKind, a: usize, tool: &FormV) -> Result<(), String> {
-        if !matches!(tool.0, Shape::Extrude { .. }) {
-            return Err("the second argument must be an extrusion: extrude(profile, a, b)".into());
-        }
         let (slot, name) = (self.parts[a].slot, self.parts[a].name.clone());
         // the model's linked boolean works on masses and keeps both operands: the part
         // becomes a mass, the tool a second mass, and the result a third that follows them
         let (made, material) = match &self.ops[slot as usize] {
             Op::Geometry(GeoOp::Solid {
                 level,
-                form: form @ Form::Extrude { .. },
+                form,
                 material,
                 ..
             }) => (
@@ -299,11 +296,6 @@ impl Builder {
                 // a mass has no body material: it moves to the faces, and the result inherits it
                 material.clone().filter(|m| !m.trim().is_empty()),
             ),
-            Op::Geometry(GeoOp::Solid { .. }) => {
-                return Err(format!(
-                    "part `{name}` is not a plain extrusion: booleans work on extruded parts only"
-                ))
-            }
             _ => (None, None),
         };
         self.count()?;

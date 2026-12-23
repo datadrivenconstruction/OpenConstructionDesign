@@ -33,7 +33,7 @@ pub(crate) const TOL: Tol = Tol {
 /// Oldest format that reads a [`Form::Placed`].
 pub(crate) const TURNED_READER: i64 = 65;
 /// SQL test for a form history that holds one.
-pub(crate) const IS_TURNED: &str = r#"instr(form,'"k":"placed"')>0"#;
+pub(crate) const IS_TURNED: &str = r#"(instr(form,'"k":"placed"')>0 OR instr(form,'"k":"solid"')>0)"#;
 
 /// Schema step 65: a file that comes to hold a turned form raises its `min_reader`, since an
 /// older build cannot read that form. Triggers, so that every way a row arrives makes the claim.
@@ -61,6 +61,12 @@ pub(crate) fn turned_claim(db: &Connection) -> Result<(), Error> {
 /// Form construction history (coordinates are from the form level, meters).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Form {
+    /// A solid body in its own frame (revolve, sweep, extrusion with holes), so that it can cut
+    /// and be cut; the same surface as the solid element of that form.
+    Solid {
+        def: ddc_geom::gsolid::Form,
+        frame: ddc_geom::gsolid::Frame,
+    },
     /// `base` turned as one rigid body: its axes become x, y and x × y, its origin `o`.
     Placed {
         base: Box<Form>,
@@ -447,6 +453,7 @@ impl Form {
             Form::SplitFace { .. } => "split_face",
             Form::Move { .. } => "move",
             Form::Placed { .. } => "placed",
+            Form::Solid { .. } => "solid",
             Form::PushTo { .. } => "push_to",
             Form::Blends { .. } => "blends",
             Form::Draft { .. } => "draft",
@@ -583,6 +590,11 @@ impl Form {
             Ok(b.map_err(ge)?.tagged(op))
         };
         match self {
+            Form::Solid { def, frame } => {
+                let mesh = ddc_geom::gsolid::mesh(def, frame, 1e-4)
+                    .map_err(|e| Error::Invalid(format!("solid: {e}")))?;
+                prim(Ok(Body::from_mesh(&mesh, 2)), next)
+            }
             Form::Cuboid { lo, hi } => {
                 let (lo, hi) = (t3(*lo), t3(*hi));
                 if !(hi.x > lo.x && hi.y > lo.y && hi.z > lo.z) {
@@ -843,6 +855,8 @@ impl Form {
                 json!({"k":"offset","base":b(base),"faces":faces,"d":d})
             }
             Form::Move { base, d } => json!({"k":"move","base":b(base),"d":[d.0,d.1,d.2]}),
+            Form::Solid { def, frame } => json!({"k":"solid","def":crate::solids::form_json(def),
+                "plane":crate::solids::frame_json(frame)}),
             Form::Placed { base, o, x, y } => json!({"k":"placed","base":b(base),
                 "o":[o.0,o.1,o.2],"x":[x.0,x.1,x.2],"y":[y.0,y.1,y.2]}),
             Form::SplitFace { base, face, at, n } => {
@@ -1046,6 +1060,10 @@ impl Form {
                 faces: tags("faces")?,
                 d: f("d")?,
                 keys: keys()?,
+            },
+            "solid" => Form::Solid {
+                def: crate::solids::form_of(v.get("def").ok_or_else(bad)?)?,
+                frame: crate::solids::frame_of(v.get("plane").ok_or_else(bad)?)?,
             },
             "placed" => Form::Placed {
                 base: sub("base")?,

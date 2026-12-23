@@ -19,7 +19,7 @@ use ddc_ops::{
 use super::{bad_ref, bad_value, level_row, resolve, resolve_as, row_exists, table, unsupported};
 use super::{Fail, Run, EPS};
 use crate::{
-    BoolRequest, ConvertRequest, ConvertTo, GeoBuilt, GeoMeta, GeoReq, LoftReq, LoftSection,
+    BoolRequest, ConvertRequest, ConvertTo, GeoBuilt, GeoMeta, GeoPlan, GeoReq, LoftReq, LoftSection,
     MassSpec, Model, PathReq, ProfileReq, SolidSpec, SweepReq, VoidRequest,
 };
 
@@ -153,14 +153,14 @@ fn elevation(m: &Model, level: i64) -> Result<f64, Fail> {
 /// One element from a form: a solid, or a mass for `geometry.mass` extrusions. Sweeps and lofts
 /// go through `geo_req`, which picks solid or mass by the form; the receipt carries the real cat.
 fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> Result<GeoBuilt, Fail> {
+    if mass {
+        let mut spec = body_spec(m, run, meta, form, false)?;
+        spec.inplace = false;
+        return Ok(GeoBuilt::Mass(m.add_mass(&spec)?));
+    }
     match form {
         Form::Extrude { profile, frame, start, end } => {
             let level = need_level(meta.level, "an extrusion")?;
-            if mass {
-                let mut spec = mass_spec(m, level, form, &meta.name, false)?;
-                spec.inplace = false;
-                return Ok(GeoBuilt::Mass(m.add_mass(&spec)?));
-            }
             let elev = elevation(m, level)?;
             let spec = SolidSpec {
                 level,
@@ -178,95 +178,9 @@ fn build(m: &mut Model, run: &Run, meta: &GeoMeta, form: &Form, mass: bool) -> R
             gsolid::validate(&spec.form).map_err(|e| bad_value(format!("extrude: {e}")))?;
             Ok(GeoBuilt::Solid(m.add_solid(&spec)?))
         }
-        Form::Sweep { profile, path, twist, scale, frame } => {
-            let mut meta = meta.clone();
-            if let Some(f) = frame {
-                let level = need_level(meta.level, "a turned sweep")?;
-                meta.frame = Some(frame_of(f, elevation(m, level)?)?);
-            }
-            // in a frame the points are local: no level shift
-            let (twist, scale) = (twist.map_or(0.0, |a| a.to_rad()), scale.unwrap_or(1.0));
-            sweep(m, run, &meta, profile, path, twist, scale)
-        }
-        Form::SweptBlend { a, b, path } if a == b => sweep(m, run, meta, a, path, 0.0, 1.0),
-        Form::SweptBlend { .. } => Err(unsupported(
-            "swept_blend between two different profiles is not lowered yet",
-        )),
-        Form::Loft { sections, path } => {
-            let elev = match (meta.level, path) {
-                (Some(l), _) => elevation(m, l)?,
-                (None, Some(_)) => 0.0,
-                (None, None) => return Err(bad_value("a loft without a path needs `level`")),
-            };
-            // parallel sections with one x direction are a flat loft in a turned frame
-            let first = sections.first().ok_or_else(|| bad_value("a loft needs sections"))?;
-            let (x0, z0) = (unit3(&first.frame.x)?, unit3(&first.frame.z)?);
-            let turned = !(near(x0, [1.0, 0.0, 0.0]) && near(z0, [0.0, 0.0, 1.0]));
-            if turned && path.is_some() {
-                return Err(unsupported("a loft along a path cannot be turned"));
-            }
-            let mut meta = meta.clone();
-            if turned {
-                meta.frame = Some(frame_of(&first.frame, elev)?);
-            }
-            let mut secs = Vec::with_capacity(sections.len());
-            for s in sections {
-                let (x, z) = (unit3(&s.frame.x)?, unit3(&s.frame.z)?);
-                if !(near(x, x0) && near(z, z0)) {
-                    return Err(unsupported(
-                        "loft sections must be parallel to each other with one x direction",
-                    ));
-                }
-                let o = s.frame.origin.to_m();
-                let p = v3(o[0], o[1], o[2] - elev);
-                let at = match &meta.frame {
-                    Some(f) => f.local(p),
-                    None => p,
-                };
-                secs.push(LoftSection { profile: profile_req(&s.profile)?, at: [at.x, at.y, at.z] });
-            }
-            let path = match path {
-                Some(p) => Some(path_req(m, run, p, meta.level)?),
-                None => None,
-            };
-            let req = GeoReq::Loft(LoftReq { meta: meta.clone(), sections: secs, path });
-            Ok(m.apply_geo(&req)?)
-        }
-        Form::Revolve { profile, frame, axis_a, axis_b, angle } => {
-            let level = need_level(meta.level, "a revolve")?;
-            let elev = elevation(m, level)?;
-            let mut f = frame_of(frame, elev)?;
-            let (a, b) = (axis_a.to_m(), axis_b.to_m());
-            let (a, b) = (v3(a[0], a[1], a[2] - elev), v3(b[0], b[1], b[2] - elev));
-            // a negative turn is a positive turn about the reversed axis
-            let (ra, d) = (a - f.o, if angle.to_rad() < 0.0 { a - b } else { b - a });
-            if d.len() <= EPS {
-                return Err(bad_value("revolve: axis points are the same"));
-            }
-            if ra.dot(f.z).abs() > AXIS_GRID || d.dot(f.z).abs() > AXIS_GRID {
-                return Err(bad_value("revolve: the axis must lie in the profile plane"));
-            }
-            settle_frame(&mut f, a, d);
-            let ra = a - f.o;
-            let (axis_o, axis_d) = (v2(ra.dot(f.x), ra.dot(f.y)), v2(d.dot(f.x), d.dot(f.y)));
-            let spec = SolidSpec {
-                level,
-                name: meta.name.clone(),
-                void: meta.void,
-                material: meta.material.clone(),
-                frame: f,
-                form: gsolid::Form::Revolve {
-                    profile: section(profile)?,
-                    axis_o,
-                    axis_d,
-                    start: 0.0,
-                    end: angle.to_rad().abs(),
-                },
-                ifc: meta.ifc.clone(),
-            };
-            gsolid::validate(&spec.form).map_err(|e| bad_value(format!("revolve: {e}")))?;
-            Ok(GeoBuilt::Solid(m.add_solid(&spec)?))
-        }
+        Form::Sweep { .. } | Form::SweptBlend { .. } => Ok(m.apply_geo(&sweep_req(m, run, meta, form)?)?),
+        Form::Loft { sections, path } => Ok(m.apply_geo(&loft_req(m, run, meta, sections, path.as_ref())?)?),
+        Form::Revolve { .. } => Ok(GeoBuilt::Solid(m.add_solid(&revolve_spec(m, meta, form)?)?)),
     }
 }
 
@@ -307,15 +221,108 @@ fn form_kind(f: &Form) -> &'static str {
     }
 }
 
-fn sweep(
-    m: &mut Model,
+fn loft_req(
+    m: &Model,
     run: &Run,
     meta: &GeoMeta,
-    profile: &Profile,
-    path: &Path,
-    twist: f64,
-    scale: f64,
-) -> Result<GeoBuilt, Fail> {
+    sections: &[ddc_ops::Section],
+    path: Option<&Path>,
+) -> Result<GeoReq, Fail> {
+    let elev = match (meta.level, path) {
+        (Some(l), _) => elevation(m, l)?,
+        (None, Some(_)) => 0.0,
+        (None, None) => return Err(bad_value("a loft without a path needs `level`")),
+    };
+    // parallel sections with one x direction are a flat loft in a turned frame
+    let first = sections.first().ok_or_else(|| bad_value("a loft needs sections"))?;
+    let (x0, z0) = (unit3(&first.frame.x)?, unit3(&first.frame.z)?);
+    let turned = !(near(x0, [1.0, 0.0, 0.0]) && near(z0, [0.0, 0.0, 1.0]));
+    if turned && path.is_some() {
+        return Err(unsupported("a loft along a path cannot be turned"));
+    }
+    let mut meta = meta.clone();
+    if turned {
+        meta.frame = Some(frame_of(&first.frame, elev)?);
+    }
+    let mut secs = Vec::with_capacity(sections.len());
+    for s in sections {
+        let (x, z) = (unit3(&s.frame.x)?, unit3(&s.frame.z)?);
+        if !(near(x, x0) && near(z, z0)) {
+            return Err(unsupported(
+                "loft sections must be parallel to each other with one x direction",
+            ));
+        }
+        let o = s.frame.origin.to_m();
+        let p = v3(o[0], o[1], o[2] - elev);
+        let at = match &meta.frame {
+            Some(f) => f.local(p),
+            None => p,
+        };
+        secs.push(LoftSection { profile: profile_req(&s.profile)?, at: [at.x, at.y, at.z] });
+    }
+    let path = match path {
+        Some(p) => Some(path_req(m, run, p, meta.level)?),
+        None => None,
+    };
+    Ok(GeoReq::Loft(LoftReq { meta: meta.clone(), sections: secs, path }))
+}
+
+fn revolve_spec(m: &Model, meta: &GeoMeta, form: &Form) -> Result<SolidSpec, Fail> {
+    let Form::Revolve { profile, frame, axis_a, axis_b, angle } = form else {
+        return Err(bad_value("not a revolve"));
+    };
+    let level = need_level(meta.level, "a revolve")?;
+    let elev = elevation(m, level)?;
+    let mut f = frame_of(frame, elev)?;
+    let (a, b) = (axis_a.to_m(), axis_b.to_m());
+    let (a, b) = (v3(a[0], a[1], a[2] - elev), v3(b[0], b[1], b[2] - elev));
+    // a negative turn is a positive turn about the reversed axis
+    let (ra, d) = (a - f.o, if angle.to_rad() < 0.0 { a - b } else { b - a });
+    if d.len() <= EPS {
+        return Err(bad_value("revolve: axis points are the same"));
+    }
+    if ra.dot(f.z).abs() > AXIS_GRID || d.dot(f.z).abs() > AXIS_GRID {
+        return Err(bad_value("revolve: the axis must lie in the profile plane"));
+    }
+    settle_frame(&mut f, a, d);
+    let ra = a - f.o;
+    let (axis_o, axis_d) = (v2(ra.dot(f.x), ra.dot(f.y)), v2(d.dot(f.x), d.dot(f.y)));
+    let spec = SolidSpec {
+        level,
+        name: meta.name.clone(),
+        void: meta.void,
+        material: meta.material.clone(),
+        frame: f,
+        form: gsolid::Form::Revolve {
+            profile: section(profile)?,
+            axis_o,
+            axis_d,
+            start: 0.0,
+            end: angle.to_rad().abs(),
+        },
+        ifc: meta.ifc.clone(),
+    };
+    gsolid::validate(&spec.form).map_err(|e| bad_value(format!("revolve: {e}")))?;
+    Ok(spec)
+}
+
+fn sweep_req(
+    m: &Model,
+    run: &Run,
+    meta: &GeoMeta,
+    form: &Form,
+) -> Result<GeoReq, Fail> {
+    let (profile, path, twist, scale, frame) = match form {
+        Form::Sweep { profile, path, twist, scale, frame } => (profile, path, twist.map_or(0.0, |a| a.to_rad()), scale.unwrap_or(1.0), frame.as_ref()),
+        Form::SweptBlend { a, b, path } if a == b => (a, path, 0.0, 1.0, None),
+        _ => return Err(unsupported("swept_blend between two different profiles is not lowered yet")),
+    };
+    let mut meta = meta.clone();
+    if let Some(f) = frame {
+        let level = need_level(meta.level, "a turned sweep")?;
+        meta.frame = Some(frame_of(f, elevation(m, level)?)?);
+    }
+    // in a frame the points are local: no level shift
     let path = match (path, &meta.frame) {
         (Path::Polyline { pts, bulges, closed }, Some(_)) => PathReq::Points {
             pts: pts.iter().map(|p| p.to_m()).collect(),
@@ -324,15 +331,58 @@ fn sweep(
         },
         _ => path_req(m, run, path, meta.level)?,
     };
-    let req = GeoReq::Sweep(SweepReq {
+    Ok(GeoReq::Sweep(SweepReq {
         meta: meta.clone(),
         profile: profile_req(profile)?,
         path,
         twist,
         scale,
         style: Default::default(),
-    });
-    Ok(m.apply_geo(&req)?)
+    }))
+}
+
+/// Any script body as a mass, to cut or be cut: a plain extrusion and a loft that lowers to
+/// sections stay the mass kinds they were, every other body keeps its solid form and frame.
+fn body_spec(m: &Model, run: &Run, meta: &GeoMeta, form: &Form, void: bool) -> Result<MassSpec, Fail> {
+    let level = need_level(meta.level, "a cutting body")?;
+    let solid = |s: SolidSpec| MassSpec {
+        level: s.level,
+        name: meta.name.clone(),
+        void,
+        inplace: true,
+        form: crate::Form::Solid { def: s.form, frame: s.frame },
+    };
+    let req = match form {
+        Form::Extrude { profile, frame, start, end } => {
+            if section(profile)?.holes.is_empty() {
+                return mass_spec(m, level, form, &meta.name, void);
+            }
+            let spec = SolidSpec {
+                level,
+                name: meta.name.clone(),
+                void,
+                material: String::new(),
+                frame: frame_of(frame, elevation(m, level)?)?,
+                form: gsolid::Form::Extrusion { profile: section(profile)?, start: start.to_m(), end: end.to_m() },
+                ifc: None,
+            };
+            gsolid::validate(&spec.form).map_err(|e| bad_value(format!("extrude: {e}")))?;
+            return Ok(solid(spec));
+        }
+        Form::Revolve { .. } => return Ok(solid(revolve_spec(m, meta, form)?)),
+        Form::Loft { sections, path } => loft_req(m, run, meta, sections, path.as_ref())?,
+        Form::Sweep { .. } | Form::SweptBlend { .. } => sweep_req(m, run, meta, form)?,
+    };
+    match m.plan_geo(&req)? {
+        GeoPlan::Solid { follow: Some(_), .. } => {
+            Err(unsupported("a body that follows an element cannot cut or be cut"))
+        }
+        GeoPlan::Solid { spec, .. } => Ok(solid(spec)),
+        GeoPlan::Mass(mut spec) => {
+            spec.void = void;
+            Ok(spec)
+        }
+    }
 }
 
 // ---- profiles ----
@@ -500,6 +550,10 @@ fn path_req(m: &Model, run: &Run, p: &Path, level: Option<i64>) -> Result<PathRe
 
 // ---- masses, booleans, voids ----
 
+fn tool_meta(level: i64, name: &str) -> GeoMeta {
+    GeoMeta { level: Some(level), name: name.into(), material: String::new(), void: false, ifc: None, frame: None }
+}
+
 /// Mass form of an extrusion with a profile without holes: a vertical one is a mass extrusion,
 /// a turned one the same prism as a mass sweep along its axis.
 fn mass_spec(m: &Model, level: i64, form: &Form, name: &str, void: bool) -> Result<MassSpec, Fail> {
@@ -552,7 +606,7 @@ fn boolean(m: &mut Model, run: &mut Run, kind: BoolKind, a: &Ref, b: &Tool, keep
         Tool::Ref { of } => resolve_as(m, run, of, Cat::Mass)?,
         Tool::Form { form } => {
             let level = host_level(m, "mass", a_id)?;
-            let spec = mass_spec(m, level, form, "Tool", false)?;
+            let spec = body_spec(m, run, &tool_meta(level, "Tool"), form, false)?;
             let id = m.add_mass(&spec)?;
             run.receipt.changed.push(Ref::id(Cat::Mass, id));
             run.receipt.copied.push(Ref::id(Cat::Mass, id));
@@ -565,7 +619,11 @@ fn boolean(m: &mut Model, run: &mut Run, kind: BoolKind, a: &Ref, b: &Tool, keep
         BoolKind::Intersect => BoolOp::Intersect,
     };
     let paint = uniform_paint(m, a_id)?;
+    let before = m.mass(a_id)?.form.eval()?.volume();
     let id = m.apply_boolean(&BoolRequest { op, a: a_id, b: b_id, name: None })?;
+    if kind == BoolKind::Cut && m.mass(id)?.form.eval()?.volume() >= before * (1.0 - 1e-9) {
+        return Err(bad_value("boolean cut: the two bodies do not overlap, nothing would be cut"));
+    }
     if let Some(mat) = paint {
         paint_all(m, id, &mat)?;
     }
@@ -604,7 +662,7 @@ fn void(m: &mut Model, run: &mut Run, host: &Ref, form: &Form) -> Result<(), Fai
         bad_ref(format!("{} cannot host a void (wall, slab, roof, column, beam, mass)", host.label()))
     })?;
     let level = host_level(m, t, id)?;
-    let spec = mass_spec(m, level, form, "Void", true)?;
+    let spec = body_spec(m, run, &tool_meta(level, "Void"), form, true)?;
     let req = VoidRequest { host: (t.into(), id), level, form: spec.form, name: "Void".into() };
     let v = m.apply_void(&req)?;
     run.receipt.changed.push(Ref::id(cat, id));
