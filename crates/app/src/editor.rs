@@ -2696,13 +2696,15 @@ impl Editor {
         for e in &cut.skipped {
             issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.to_string().as_str())]));
         }
+        // wall and opening bodies are built from their level: the origin is taken off in plan only
+        let origin = self.plan_origin;
         let mesh = |element: u32, tag: u32, m: &ddc_geom::mesh::Mesh| SceneMesh {
             element,
             tag,
             positions: m
                 .positions
                 .iter()
-                .map(|p| [p.x as f32, p.y as f32, p.z as f32])
+                .map(|p| origin.to_scene([p.x, p.y, p.z]).to_array())
                 .collect(),
             triangles: m.triangles.clone(),
         };
@@ -2913,14 +2915,15 @@ impl Editor {
                 let flat = ddc_geom::wall_lean::flat_strip(&strips[wi], bulges[wi], o.along, o.width);
                 for m in &mut meshes[start..] {
                     for p in &mut m.positions {
+                        let w = origin.to_world((*p).into());
                         let q = ddc_geom::wall_lean::tilt(
                             &flat,
                             0.0,
                             &leans[wi],
-                            ddc_geom::v3(p[0] as f64, p[1] as f64, p[2] as f64),
+                            ddc_geom::v3(w[0], w[1], w[2]),
                             o.sill,
                         );
-                        *p = [q.x as f32, q.y as f32, q.z as f32];
+                        *p = origin.to_scene([q.x, q.y, q.z]).to_array();
                     }
                 }
             };
@@ -2929,7 +2932,7 @@ impl Editor {
                 continue;
             }
             if !filled && h.half > 0.01 {
-                meshes.extend(opening_fill::meshes(&h, o, el, lod, &self.detail));
+                meshes.extend(opening_fill::meshes(&h, o, el, lod, &self.detail, origin));
                 tilt_from(&mut meshes);
                 continue;
             }
@@ -2944,7 +2947,7 @@ impl Editor {
                     positions: m
                         .positions
                         .iter()
-                        .map(|p| [p.x as f32, p.y as f32, p.z as f32])
+                        .map(|p| origin.to_scene([p.x, p.y, p.z]).to_array())
                         .collect(),
                     triangles: m.triangles,
                 });

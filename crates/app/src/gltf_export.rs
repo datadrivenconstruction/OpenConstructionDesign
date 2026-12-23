@@ -610,7 +610,7 @@ impl Steps {
     }
 
     let mut bodies = vec![];
-    crate::mass_tools::scene_meshes(m, 0.0, &mut bodies);
+    crate::mass_tools::scene_meshes(m, Default::default(), &mut bodies);
     for b in &bodies {
         let b: &SceneMesh = b;
         let o = Owner {

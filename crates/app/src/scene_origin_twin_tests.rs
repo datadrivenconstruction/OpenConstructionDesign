@@ -101,3 +101,52 @@ fn columns_beams_and_roofs_follow_the_scene_origin() {
     let targets = [Target::new(Cat::Column, column), Target::new(Cat::Beam, beam), Target::new(Cat::Roof, roof)];
     assert_follows(&mut ed, &targets);
 }
+
+/// Every mesh of the active level's bodies (walls, openings, curtain walls, slabs).
+fn walls_follow(ed: &mut Editor) {
+    let flat = |ed: &Editor| -> Vec<Vec3> {
+        ed.scene().meshes.iter().flat_map(|m| m.positions.iter().map(|p| Vec3::from_array(*p))).collect()
+    };
+    ed.plan_origin = SceneOrigin::default();
+    let near = flat(ed);
+    ed.plan_origin = FORCED;
+    let far = flat(ed);
+    ed.plan_origin = SceneOrigin::default();
+    assert!(!near.is_empty());
+    assert_eq!(near.len(), far.len());
+    for (n, f) in near.iter().zip(&far) {
+        let w = FORCED.to_world(*f);
+        let d = [w[0] - f64::from(n.x), w[1] - f64::from(n.y), w[2] - f64::from(n.z)];
+        assert!(d.iter().all(|d| d.abs() < 1e-3), "{n} became {f}");
+    }
+}
+
+#[test]
+fn walls_openings_and_slabs_follow_the_scene_origin() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let lv = ed.level;
+    let wt = ed.types[0].id;
+    let wall = ed
+        .model
+        .add_wall(&ddc_model::WallSpec {
+            a: (0.0, 0.0),
+            b: (8.0, 1.0),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap();
+    ed.model
+        .add_opening(wall, &ddc_model::OpeningSpec {
+            along: 2.0,
+            width: 1.2,
+            sill: 0.9,
+            height: 1.4,
+            kind: "window".into(),
+        })
+        .unwrap();
+    ed.reload().unwrap();
+    walls_follow(&mut ed);
+}
