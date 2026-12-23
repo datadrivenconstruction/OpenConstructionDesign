@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Lưới đá",
  "view_gfx.hatch.stipple": "Chấm",
  "view_gfx.hatch.glass": "Nét kính",
+ "view_gfx.grid.hidden_3d": "Bị ẩn trong 3D. Để hiển thị: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Ẩn trong góc nhìn này, được giữ lại và bỏ chọn: {n}",
  "view_gfx.flt.bad_value": "Không nhận ra giá trị quy tắc: nhập số, có thể kèm đơn vị",
  "view_gfx.name_taken": "Tên này đã được dùng",

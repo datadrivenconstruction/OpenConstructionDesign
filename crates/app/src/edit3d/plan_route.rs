@@ -121,7 +121,7 @@ pub fn pointer(ed: &mut Editor, p: Pointer, last: &mut Option<[f32; 2]>, click: 
         *last = Some(p.screen);
     }
     if click {
-        ed.input(Input::Click(p, Btn::Left));
+        crate::view_gfx_ui::noting_new_axes(ed, |ed| ed.input(Input::Click(p, Btn::Left)));
     }
 }
 
@@ -134,7 +134,7 @@ pub fn key(ed: &mut Editor, k: Key3) -> bool {
         Key3::Back => Input::Key(Key::Backspace, Mods::NONE),
         Key3::Char(c) => Input::Char(c),
     };
-    ed.input(i);
+    crate::view_gfx_ui::noting_new_axes(ed, |ed| ed.input(i));
     *ed.ix.scope() == Scope::Idle
 }
 

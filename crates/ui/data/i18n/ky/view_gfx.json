@@ -157,6 +157,7 @@
  "view_gfx.hatch.stone": "Таш торчосу",
  "view_gfx.hatch.stipple": "Чекиттер",
  "view_gfx.hatch.glass": "Айнек сызыктары",
+ "view_gfx.grid.hidden_3d": "3D көрүнүшүндө жашырылган. Көрсөтүү үчүн: {win}, {cat}",
  "view_gfx.delete.kept_hidden": "Бул көрүнүштө жашырылган, сакталган жана тандоодон чыгарылган: {n}",
  "view_gfx.flt.bad_value": "Эреже мааниси таанылган жок: санды киргизиңиз, каалаганда бирдик менен",
  "view_gfx.name_taken": "Бул аталыш мурунтан бар",
