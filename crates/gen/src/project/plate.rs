@@ -429,7 +429,7 @@ fn band_seat(spec: &ProjectSpec, base: &Region, rb: &RingBand, lp: &Lp, d: f64, 
     let mut starts: Vec<f64> = spans.iter().filter(|(a, b)| b - a >= w0).map(|(a, b)| (a + b - w0) / 2.0).collect();
     let n = (per / 0.25).ceil() as usize;
     starts.extend((0..n).map(|i| per * i as f64 / n as f64));
-    let mut best: Option<((i64, f64), Core)> = None;
+    let mut best: Option<((i64, i64), Core)> = None;
     for t0 in starts {
         // the core's width at the depth its chord leaves, until the chord holds it
         let mut w = w0;
