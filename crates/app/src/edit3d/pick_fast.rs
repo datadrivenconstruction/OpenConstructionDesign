@@ -88,7 +88,7 @@ pub struct HitKey {
     vp: [u32; 16],
     rect: [u32; 4],
     pos: [u32; 2],
-    clip: Option<[u32; 6]>,
+    clip: ddc_render::Clip,
     index: usize,
     full: bool,
 }
@@ -108,9 +108,7 @@ impl HitKey {
             vp,
             rect: [r.min.x, r.min.y, r.max.x, r.max.y].map(f32::to_bits),
             pos: [pos.x, pos.y].map(f32::to_bits),
-            clip: q.clip.map(|c| {
-                [c.min.x, c.min.y, c.min.z, c.max.x, c.max.y, c.max.z].map(f32::to_bits)
-            }),
+            clip: q.clip,
             index: q.index.map_or(0, |i| i as *const _ as usize),
             full: q.full,
         }
@@ -261,10 +259,17 @@ mod tests {
             clip: Some(Aabb {
                 min: Vec3::ZERO,
                 max: Vec3::ONE,
-            }),
+            })
+            .into(),
             ..q
         };
         assert_ne!(k, HitKey::new(&bodies, &scene, &cam, p, &clip));
+        let mut turned = clip;
+        turned.clip.turn = 0.5;
+        assert_ne!(HitKey::new(&bodies, &scene, &cam, p, &turned), HitKey::new(&bodies, &scene, &cam, p, &clip));
+        let mut plane = q;
+        plane.clip.plane = ddc_render::clip::HalfSpace::through(Vec3::ZERO, Vec3::X);
+        assert_ne!(k, HitKey::new(&bodies, &scene, &cam, p, &plane));
         assert_ne!(k, HitKey::new(&bodies, &Scene::default().with_cats(vec![]), &cam, p, &q));
         let mut hidden = Bodies::default();
         hidden.mark_unseen(vec![true]);

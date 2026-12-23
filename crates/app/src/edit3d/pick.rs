@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use ddc_render::chunks::{Inst, Instanced};
 use ddc_render::glam::Vec3;
-use ddc_render::pick::ray_aabb;
+use ddc_render::pick::{ray_aabb, ray_triangle};
 use ddc_render::{Aabb, Ray, Scene, SceneMesh};
 use egui::{Pos2, Rect};
 

@@ -465,7 +465,7 @@ pub enum Action {
         actor: String,
         rev: u64,
         /// The files ticked on the card, written after the Apply.
-        files: Option<crate::deliver::Outputs>,
+        files: Option<(crate::deliver::Outputs, crate::deliver::Replace)>,
     },
     DiscardAgentDraft(String),
     /// The model moved since the draft was compiled: compile it again before Apply.
