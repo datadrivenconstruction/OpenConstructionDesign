@@ -112,6 +112,9 @@ pub fn start(app: &mut EditorApp, r: &Review, ru: bool) -> Result<Run, String> {
         super::sheets_to_print(&app.ed)
     };
     let replace = if r.agreed() { r.named } else { Replace::default() };
+    if !crate::file_pick::old_figures_ok() {
+        return Err(crate::tr_lang(ru, "requant.old.title", &[]));
+    }
     Ok(Run::start(r.outputs, r.target.clone(), sheets, ru).replacing(replace))
 }
 
@@ -157,6 +160,9 @@ pub fn after_apply(app: &mut EditorApp, o: Outputs, replace: Replace) {
         return;
     }
     let sheets = super::sheets_to_print(&app.ed);
+    if !crate::file_pick::old_figures_ok() {
+        return;
+    }
     let run = Run::start(o, Target::default_for(&app.ed), sheets, ru).replacing(replace);
     with(|s| {
         s.review = None;

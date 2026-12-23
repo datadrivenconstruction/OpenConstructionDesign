@@ -3401,5 +3401,20 @@
  "measure.overlap": "87a98631",
  "measure.zoom": "466de5e7",
  "measure.copy_table": "523f3ab6",
- "measure.list_empty": "6b8471e1"
+ "measure.list_empty": "6b8471e1",
+"requant.title": "097b2ac0",
+"requant.show": "a2a5c1f9",
+"requant.area": "41034a7c",
+"requant.volume": "eed23ccb",
+"requant.length": "2087910a",
+"requant.surface": "5b507f5f",
+"requant.perimeter": "1f18c5b1",
+"requant.count": "5eb04b3d",
+"requant.line": "53e199ca",
+"requant.old.title": "861ea7f9",
+"requant.old.warn": "bf76df6e",
+"requant.newer": "2f9eb39e",
+"requant.continue": "7fffef33",
+"requant.recalc": "3a0e6e37",
+"requant.moved": "c12044b5"
 }

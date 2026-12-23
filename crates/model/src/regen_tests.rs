@@ -957,3 +957,40 @@ fn merged_journal_rows_keep_the_mark() {
     crate::ops::merge_ops(&mut m.db, "ai_apply", 0).unwrap();
     assert!(!super::is_sealed(m.sql()).unwrap(), "what was not known stays so");
 }
+
+/// A file of another version: unmarked, with a volume its rules gave.
+fn old_project() -> (Vec<u8>, i64) {
+    let (mut m, b) = base();
+    let w = m.add_wall(&wall(&mut Rng(4), &b)).unwrap();
+    m.sql().execute_batch("UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
+    (m.to_bytes().unwrap(), w)
+}
+
+fn volume(m: &Model, w: i64) -> f64 {
+    m.sql().query_row("SELECT SUM(volume) FROM wall_qty WHERE wall=?1", [w], |r| r.get(0)).unwrap()
+}
+
+#[test]
+fn opening_computes_nothing_and_recalculating_says_what_changed() {
+    let (bytes, w) = old_project();
+    let mut m = Model::from_bytes(&bytes).unwrap();
+    assert!(m.old_figures() && !m.newer_file() && m.take_refigured().is_none());
+    let old = volume(&m, w);
+    m.recalculate().unwrap();
+    assert!(!m.old_figures() && volume(&m, w) < old);
+    let said = m.take_refigured().unwrap();
+    assert!(said.changes.iter().any(|c| c.kind == "wall" && c.id == w && (c.old - old).abs() < 1e-6));
+    m.undo().unwrap();
+    assert!(m.old_figures() && (volume(&m, w) - old).abs() < 1e-9, "undo brings figures and line back");
+}
+
+#[test]
+fn the_first_edit_of_old_figures_says_what_changed_and_is_undone_with_them() {
+    let (bytes, w) = old_project();
+    let mut m = Model::from_bytes(&bytes).unwrap();
+    let old = volume(&m, w);
+    m.set_wall_axis(w, (0.0, 0.0), (3.0, 0.0)).unwrap();
+    assert!(!m.old_figures() && m.take_refigured().is_some_and(|r| !r.changes.is_empty()));
+    m.undo().unwrap();
+    assert!(m.old_figures() && (volume(&m, w) - old).abs() < 1e-9);
+}

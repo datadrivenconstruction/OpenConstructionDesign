@@ -1,0 +1,20 @@
+{
+ "requant.title": "Kogused arvutati ümber",
+ "requant.show": "Näita loendit",
+ "requant.area": "pindala",
+ "requant.volume": "maht",
+ "requant.length": "pikkus",
+ "requant.surface": "välispind",
+ "requant.perimeter": "ümbermõõt",
+ "requant.count": "arv",
+ "requant.line": {
+  "one": "Muutus # kogus: see versioon arvutab seda teisiti. Fail jääb muutmata, kuni salvestate.",
+  "other": "Muutus # kogust: see versioon arvutab neid teisiti. Fail jääb muutmata, kuni salvestate."
+ },
+ "requant.old.title": "Vanad arvud",
+ "requant.old.warn": "Selle projekti koguseid ei arvutanud see versioon. Eksporditav või saadetav sisaldab vanu arve.",
+ "requant.newer": "Projekt on arvutatud uuema versiooniga. Kogused näidatakse sellisena, nagu need on.",
+ "requant.continue": "Jätka",
+ "requant.recalc": "Arvuta uuesti",
+ "requant.moved": "Nihutatud elemendid: {n}"
+}

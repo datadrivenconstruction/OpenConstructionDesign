@@ -553,6 +553,7 @@ impl Model {
             inv
         };
         let _fin = crate::perf::span("model.op.log_commit");
+        let inv = if crate::derives(kind) && !held { self.regen.with_old(inv) } else { inv };
         // clash pairs of deleted elements (status, comment) follow the elements themselves
         let inv = crate::mep::clash_gone(&tx, inv)?;
         let meta = Meta {
@@ -735,6 +736,7 @@ impl Model {
                 old: None,
                 new: None,
             };
+            let inv = self.regen.with_old(inv);
             log(&tx, SETTLE_KIND, 0, meta, &inv)?;
             crate::regen::seal(&tx, &self.regen, true)?;
             tx.commit()?;
@@ -742,7 +744,7 @@ impl Model {
         })();
         if res.is_err() {
             // the rows stay: the next recompute is a full one
-            self.regen = Default::default();
+            self.regen = self.regen.reset();
             return res;
         }
         self.regen.promote(self.change_head());
@@ -776,6 +778,13 @@ impl Model {
         take_kept()
     }
 
+    /// After an undo that put old figures back: nothing is computed till the next step.
+    fn kept_old(&mut self) {
+        let opened = Some(self.change_head());
+        self.regen = crate::regen::Index::old_at(opened);
+        self.adopt_struct();
+    }
+
     pub fn undo(&mut self) -> Result<(), Error> {
         let _s = crate::perf::span("model.undo");
         self.cold_index()?;
@@ -796,6 +805,12 @@ impl Model {
         tx.execute("DELETE FROM op WHERE seq=?1", [seq])?;
         crate::ai_audit::note_undo(&tx, seq)?;
         crate::struct_ext::clear_stash();
+        if crate::old_figures::replaced_old(&inv) {
+            crate::regen::set_stamp(&tx, 0)?;
+            tx.commit()?;
+            self.kept_old();
+            return Ok(());
+        }
         crate::walls::LENIENT.with(|l| l.set(true));
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
         crate::walls::LENIENT.with(|l| l.set(false));
@@ -818,6 +833,7 @@ impl Model {
         self.cold_index()?;
         let tx = scope(&mut self.db)?;
         let mut n = 0;
+        let mut old = false;
         loop {
             let top = tx.query_row(
                 "SELECT seq, inv FROM op WHERE seq>?1 ORDER BY seq DESC LIMIT 1",
@@ -833,12 +849,19 @@ impl Model {
             run_inv(&tx, &inv, Some(&*self.tracker))?;
             tx.execute("DELETE FROM op WHERE seq=?1", [s])?;
             crate::ai_audit::note_undo(&tx, s)?;
+            old |= crate::old_figures::replaced_old(&inv);
             n += 1;
         }
         if n == 0 {
             return Ok(0);
         }
         crate::struct_ext::clear_stash();
+        if old {
+            crate::regen::set_stamp(&tx, 0)?;
+            tx.commit()?;
+            self.kept_old();
+            return Ok(n);
+        }
         crate::walls::LENIENT.with(|l| l.set(true));
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
         crate::walls::LENIENT.with(|l| l.set(false));

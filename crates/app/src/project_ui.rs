@@ -27,6 +27,7 @@ mod drafts_overwrite_tests;
 mod damaged;
 mod save_fail;
 mod web_save;
+mod old_figures;
 pub use save_fail::{cause_text, save_fail_view, FailView};
 use save_fail::{Again, SaveFail};
 
@@ -132,6 +133,7 @@ pub struct State {
     web_saving: bool,
     prompt: Option<Pending>,
     notice: Option<Notice>,
+    figures: Option<old_figures::Said>,
     after_save: Option<Pending>,
     /// Save all stopped on the family overwrite question: the action waits for its answer.
     after_drafts: Option<Pending>,
@@ -374,6 +376,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     job_window(a, ctx);
     prompt_window(a, ctx);
     notice_window(a, ctx);
+    old_figures::frame(a, ctx);
     update_title(a, ctx);
     if a.project_ui.close_now {
         ctx.request_repaint();

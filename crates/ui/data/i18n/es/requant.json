@@ -1,0 +1,20 @@
+{
+ "requant.title": "Cantidades recalculadas",
+ "requant.show": "Ver la lista",
+ "requant.area": "área",
+ "requant.volume": "volumen",
+ "requant.length": "longitud",
+ "requant.surface": "superficie",
+ "requant.perimeter": "perímetro",
+ "requant.count": "cantidad",
+ "requant.line": {
+  "one": "Cambió # cantidad: esta versión la calcula de otro modo. El archivo no cambia hasta que guarde.",
+  "other": "Cambiaron # cantidades: esta versión las calcula de otro modo. El archivo no cambia hasta que guarde."
+ },
+ "requant.old.title": "Cifras antiguas",
+ "requant.old.warn": "Esta versión no calculó las cantidades de este proyecto. Lo que exporte o envíe lleva las cifras antiguas.",
+ "requant.newer": "Este proyecto se calculó con una versión más nueva. Sus cantidades se muestran tal cual.",
+ "requant.continue": "Continuar",
+ "requant.recalc": "Recalcular",
+ "requant.moved": "Elementos movidos: {n}"
+}

@@ -129,6 +129,7 @@ mod analytical;
 mod analytical_keys;
 mod annot;
 mod measure;
+mod old_figures;
 #[cfg(test)]
 mod test_ru;
 #[cfg(test)]
@@ -637,6 +638,7 @@ pub use modify::{
     PatternPreview, SurfaceUp,
 };
 pub use keys::{minted_key, KeySource, KEY_PROP, MINTED_PROP};
+pub use old_figures::{QtyChange, QtyMeasure, Refigured};
 pub use ops::Snapshots;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};
 pub use options::{AcceptReport, DesignOption, HiddenByOption, OptionSet};
@@ -757,6 +759,7 @@ pub(crate) fn derives(kind: &str) -> bool {
     // curtain wall axes bound rooms; panel edits do not move them;
     // grid ops move walls locked to the grid (align_grid / lock_dist_grid)
     [
+        old_figures::RECALC_KIND,
         "wall",
         // split, trim, extend and offset of lines that are not walls
         "line_",

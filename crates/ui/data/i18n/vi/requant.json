@@ -1,0 +1,19 @@
+{
+ "requant.title": "Đã tính lại khối lượng",
+ "requant.show": "Xem danh sách",
+ "requant.area": "diện tích",
+ "requant.volume": "thể tích",
+ "requant.length": "chiều dài",
+ "requant.surface": "bề mặt",
+ "requant.perimeter": "chu vi",
+ "requant.count": "số lượng",
+ "requant.line": {
+  "other": "# khối lượng đã thay đổi: phiên bản này tính khác đi. Tệp giữ nguyên cho đến khi bạn lưu."
+ },
+ "requant.old.title": "Số liệu cũ",
+ "requant.old.warn": "Khối lượng trong dự án này không do phiên bản này tính. Dữ liệu xuất hoặc gửi đi mang số liệu cũ.",
+ "requant.newer": "Dự án được tính bằng phiên bản mới hơn. Khối lượng được hiển thị nguyên trạng.",
+ "requant.continue": "Tiếp tục",
+ "requant.recalc": "Tính lại",
+ "requant.moved": "Cấu kiện đã dịch chuyển: {n}"
+}

@@ -9,5 +9,20 @@
 "edit_status.ed.opening_placed": "271153bd",
 "edst.opening_changed": "2c11c3d5",
 "edst.opening_moved": "73ce5aab",
-"schv.new_tip": "14d14a43"
+"schv.new_tip": "14d14a43",
+"requant.title": "097b2ac0",
+"requant.show": "a2a5c1f9",
+"requant.area": "41034a7c",
+"requant.volume": "eed23ccb",
+"requant.length": "2087910a",
+"requant.surface": "5b507f5f",
+"requant.perimeter": "1f18c5b1",
+"requant.count": "5eb04b3d",
+"requant.line": "53e199ca",
+"requant.old.title": "861ea7f9",
+"requant.old.warn": "bf76df6e",
+"requant.newer": "2f9eb39e",
+"requant.continue": "7fffef33",
+"requant.recalc": "3a0e6e37",
+"requant.moved": "c12044b5"
 }

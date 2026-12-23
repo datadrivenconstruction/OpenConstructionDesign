@@ -1,0 +1,20 @@
+{
+ "requant.title": "Mengdene er beregnet på nytt",
+ "requant.show": "Vis listen",
+ "requant.area": "areal",
+ "requant.volume": "volum",
+ "requant.length": "lengde",
+ "requant.surface": "overflate",
+ "requant.perimeter": "omkrets",
+ "requant.count": "antall",
+ "requant.line": {
+  "one": "# mengde er endret: denne versjonen beregner den annerledes. Filen forblir uendret til du lagrer.",
+  "other": "# mengder er endret: denne versjonen beregner dem annerledes. Filen forblir uendret til du lagrer."
+ },
+ "requant.old.title": "Gamle tall",
+ "requant.old.warn": "Mengdene i dette prosjektet er ikke beregnet av denne versjonen. Det du eksporterer eller sender, har de gamle tallene.",
+ "requant.newer": "Prosjektet er beregnet av en nyere versjon. Mengdene vises slik de er.",
+ "requant.continue": "Fortsett",
+ "requant.recalc": "Beregn på nytt",
+ "requant.moved": "Flyttede elementer: {n}"
+}

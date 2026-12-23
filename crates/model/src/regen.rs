@@ -310,6 +310,11 @@ pub(crate) struct Index {
     checking: bool,
     /// The last recompute was a full one: trusted once committed.
     whole: bool,
+    /// The stored figures are another version's ([`crate::old_figures`]).
+    pub(crate) stale: bool,
+    /// Undo commands bringing them back, for the journal record of the step replacing them.
+    old: Option<Inv>,
+    pub(crate) report: Option<crate::Refigured>,
     /// The open transaction's rows the last recompute took in (`changes::tx_mark`).
     mark: Option<(u64, usize)>,
     wall_level: HashMap<i64, i64>,
@@ -333,11 +338,34 @@ enum Map {
 }
 
 impl Index {
+    /// The next recompute takes in the whole model.
+    pub(crate) fn full_next(&mut self) {
+        (self.head, self.trusted, self.checking) = (None, false, false);
+    }
+
+    pub(crate) fn old_at(opened: Option<u64>) -> Index {
+        Index { stale: true, opened, ..Index::default() }
+    }
+
+    /// Forgotten after a failure or a rollback; whose figures the file has is not.
+    pub(crate) fn reset(&self) -> Index {
+        Index { stale: self.stale, ..Index::default() }
+    }
+
+    /// `inv` of the step about to be logged, with the old figures it replaced.
+    pub(crate) fn with_old(&mut self, inv: Inv) -> Inv {
+        match self.old.take() {
+            Some(old) => inv.then(old),
+            None => inv,
+        }
+    }
+
     /// After committing a transaction with regeneration: the index is valid up to number `head`.
     pub(crate) fn promote(&mut self, head: u64) {
         if std::mem::take(&mut self.fresh) {
             self.head = Some(head);
             self.trusted |= std::mem::take(&mut self.whole);
+            self.stale &= !self.trusted;
         }
     }
 
@@ -443,6 +471,9 @@ pub(crate) fn logged(
     // the rows since `head` include those of operations that held their recompute back
     idx.owed = false;
     let covered = idx.mark.take();
+    // unsealed: not yet replaced by an earlier step of this transaction
+    let before = (idx.stale && !is_sealed(db)?).then(|| crate::old_figures::before(db)).transpose()?;
+    idx.old = None;
     let since = idx.head.take().filter(|_| !force_full());
     let inv = match since {
         None => {
@@ -478,6 +509,10 @@ pub(crate) fn logged(
             }
         }
     };
+    if let Some(before) = before.filter(|_| idx.whole) {
+        let (report, old) = crate::old_figures::after(db, before)?;
+        (idx.report, idx.old) = (Some(report), Some(old));
+    }
     idx.fresh = true;
     // inside a longer transaction (`Model::atomic`) the next recompute skips the rows so far
     idx.mark = crate::changes::tx_mark(tracker);
@@ -1091,7 +1126,7 @@ fn stamp(db: &Connection) -> Result<i64, Error> {
     Ok(db.prepare_cached("PRAGMA user_version")?.query_row([], |r| r.get(0))?)
 }
 
-fn set_stamp(db: &Connection, v: i64) -> Result<(), Error> {
+pub(crate) fn set_stamp(db: &Connection, v: i64) -> Result<(), Error> {
     if stamp(db)? != v {
         db.execute_batch(&format!("PRAGMA user_version={v}"))?;
     }
@@ -1152,6 +1187,10 @@ impl crate::Model {
         }
         self.regen.opened = Some(self.change_head());
         self.regen.trusted = is_sealed(&self.db)?;
+        // a newer file is only named: its figures are not called old
+        self.regen.stale = !self.regen.trusted
+            && !crate::old_figures::newer(&self.db)?
+            && crate::old_figures::has_figures(&self.db)?;
         Ok(())
     }
 
@@ -1177,6 +1216,7 @@ impl crate::Model {
                 opened: was.opened,
                 trusted: was.trusted,
                 checking: was.checking,
+                stale: was.stale,
                 ..cold
             };
         }
@@ -1214,6 +1254,7 @@ impl crate::Model {
     pub fn derived_checked(&mut self, current: bool) {
         if std::mem::take(&mut self.regen.checking) && !self.regen.trusted {
             self.regen.trusted = current;
+            self.regen.stale &= !current;
             if !current {
                 (self.regen.opened, self.regen.head) = (None, None);
             }
