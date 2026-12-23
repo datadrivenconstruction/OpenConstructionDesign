@@ -510,7 +510,7 @@ const DETAIL_ITEMS: usize = 25;
 const LOST_SHOWN: usize = 20;
 
 /// What of the drawing does not reach the detail items, counted and named; empty when nothing.
-fn not_kept(u: &Underlay, unusable: usize) -> String {
+fn not_kept(u: &ddc_io::drawing_model::Underlay, unusable: usize) -> String {
     let mut layers = std::collections::BTreeMap::<&str, usize>::new();
     let used = u.lines.iter().map(|l| &l.layer).chain(u.closed.iter().map(|p| &p.layer));
     for l in used.chain(u.arcs.iter().map(|a| &a.layer)).chain(u.texts.iter().map(|t| &t.layer)) {
