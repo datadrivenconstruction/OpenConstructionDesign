@@ -1085,7 +1085,7 @@ impl Model {
         let free = req.size.is_none() && req.plenum.is_none() && req.friction.is_none() && !req.rect;
         let Some(before) = before.filter(|_| free) else { return best };
         // a layout has one way more: its main from a single connector cannot be helped by a second
-        let shapes: &[bool] = if req.part.is_some() { &[false, true] } else { &[false] };
+        let shapes: &[bool] = &[false];
         let mut best = best;
         for &square in shapes {
             let missed = best.as_ref().map_or(req.to.len(), |b| b.1.failed.len());
