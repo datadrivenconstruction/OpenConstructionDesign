@@ -797,11 +797,11 @@ pub fn write_gltf(scene: &Scene) -> Result<String, String> {
 /// Writes `scene` to `path` (.glb).
 pub fn write_glb_file(scene: &Scene, path: &Path) -> Result<(), String> {
     let bytes = write_glb(scene)?;
-    ddc_model::fs::write(path, bytes).map_err(|e| format!("gltf: {e}"))
+    crate::fsutil::replace_durably_bytes(path, &bytes).map_err(|e| format!("gltf: {e}"))
 }
 
 /// [`write_glb_file`] with switches.
 pub fn write_glb_file_with(scene: &Scene, path: &Path, opts: &Options) -> Result<(), String> {
     let bytes = write_glb_with(scene, opts)?;
-    ddc_model::fs::write(path, bytes).map_err(|e| format!("gltf: {e}"))
+    crate::fsutil::replace_durably_bytes(path, &bytes).map_err(|e| format!("gltf: {e}"))
 }

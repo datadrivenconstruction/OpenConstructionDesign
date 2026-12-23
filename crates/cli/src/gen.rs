@@ -27,7 +27,7 @@ pub fn run(a: &GenArgs, json_out: bool, quiet: bool) -> (String, i32) {
     let mut r = execute(a, quiet);
     if let (Ok(rep), Some(path)) = (&r, &a.metrics) {
         let text = serde_json::to_string_pretty(&rep.mep).unwrap_or_default();
-        if let Err(e) = std::fs::write(path, text) {
+        if let Err(e) = ddc_io::fsutil::replace_durably_bytes(path, text.as_bytes()) {
             r = Err(("output", format!("cannot write {}: {e}", path.display()), None));
         }
     }
@@ -78,6 +78,9 @@ fn execute(a: &GenArgs, quiet: bool) -> Result<ddc_app::link::gen::Report, Fail>
     }
     if a.out.exists() && !a.force {
         return Err(("output", format!("{} exists: pass --force to replace it", a.out.display()), None));
+    }
+    if let Some(m) = a.metrics.as_ref().filter(|m| !a.force && m.exists()) {
+        return Err(("output", format!("{} exists: pass --force to replace it", m.display()), None));
     }
     let text = crate::read_json_text(&a.brief)
         .map_err(|e| ("input", format!("cannot read {}: {e}", a.brief.display()), None))?;

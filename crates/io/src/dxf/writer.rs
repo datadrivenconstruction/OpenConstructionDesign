@@ -674,7 +674,7 @@ pub fn check_text_round_trip(doc: &DxfDocument, back: &DxfDocument) -> Result<()
 }
 
 pub fn write_file(doc: &DxfDocument, path: &Path) -> Result<(), DxfError> {
-    ddc_model::fs::write(path, write_string(doc)).map_err(|e| DxfError(e.to_string()))
+    crate::fsutil::replace_durably_bytes(path, write_string(doc).as_ref()).map_err(DxfError)
 }
 
 #[cfg(test)]

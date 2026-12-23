@@ -382,7 +382,8 @@ pub fn write_cobie_xlsx(m: &Model, path: &Path) -> Result<Cobie, String> {
         }
         ws.set_freeze_panes(1, 0).map_err(err)?;
     }
-    crate::fsutil::save_book(&mut wb, path).map_err(err)?;
+    crate::fsutil::replace_durably(path, |p| crate::fsutil::save_book(&mut wb, p).map_err(|e| e.to_string()))
+        .map_err(err)?;
     Ok(c)
 }
 
