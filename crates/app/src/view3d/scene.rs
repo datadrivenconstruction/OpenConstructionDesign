@@ -588,7 +588,10 @@ fn upload(rs: Option<&RenderState>, _: &Scene) {
 /// Whether the bounds are similar (a model edit rather than another project): the camera is then not reset.
 fn same_place(a: &Aabb, b: &Aabb) -> bool {
     let (da, db) = ((a.max - a.min).length(), (b.max - b.min).length());
-    ddc_render::nav::intersect(a, b).is_some() && db < da * 2.0 + 1.0 && da < db * 2.0 + 1.0
+    // not by overlap: the only wall of a small model, dragged past its thickness, overlaps nothing
+    let apart = ((a.min + a.max) - (b.min + b.max)).length() * 0.5;
+    let near = ddc_render::nav::intersect(a, b).is_some() || apart <= 0.5 * da.max(db);
+    near && db < da * 2.0 + 1.0 && da < db * 2.0 + 1.0
 }
 
 /// The widest contour gap closed, m: a ten-thousandth of the model, 0.1 mm to 1 cm.
@@ -1384,4 +1387,19 @@ pub fn decorate(app: &mut EditorApp, rs: Option<&RenderState>, t: &Tokens) {
     upload(rs, &app.scene);
     // the picking index is built from the final scene (same `Arc`s: the update is cheap)
     super::index_job::refresh(app);
+}
+
+#[cfg(test)]
+mod same_place_tests {
+    use super::*;
+    use ddc_render::glam::Vec3;
+
+    #[test]
+    fn a_dragged_only_wall_keeps_the_camera_and_a_far_model_does_not() {
+        let wall = |x: f32, y: f32| Aabb { min: Vec3::new(x, y - 0.1, 0.0), max: Vec3::new(x + 6.0, y + 0.1, 3.0) };
+        assert!(same_place(&wall(0.0, 0.0), &wall(0.0, 1.2)));
+        assert!(!same_place(&wall(0.0, 0.0), &wall(500.0, 0.0)));
+        // another model beside the old one, more than half a diagonal away, is framed anew
+        assert!(!same_place(&wall(0.0, 0.0), &wall(0.0, 5.0)));
+    }
 }

@@ -231,7 +231,7 @@ fn a_level_mark_dragged_in_a_section_view_stays_through_undo_and_reopen() {
 
 #[test]
 fn the_live_plan_drags_a_tag_from_where_the_button_went_down_and_a_click_only_selects() {
-    let mut ed = Editor::new_in_memory().unwrap();
+    let mut ed = Editor::new_as_app().unwrap();
     let (_, t) = room_with_tag(&mut ed);
     let mut pv = crate::plan_view::PlanView::default();
     pv.center = v2(MID.0, MID.1);

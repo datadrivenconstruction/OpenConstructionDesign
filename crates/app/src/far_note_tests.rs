@@ -65,6 +65,7 @@ fn a_far_mesh_imported_into_the_open_project_warns() {
     let mut a = app(Editor::new_in_memory().unwrap());
     crate::bigfile::start(&mut a, obj);
     let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
     let t = web_time::Instant::now();
     while a.big.busy() {
         assert!(t.elapsed().as_secs() < 60, "the import never ended");
