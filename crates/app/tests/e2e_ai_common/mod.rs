@@ -217,7 +217,7 @@ pub fn apply_and_check(s: &mut UiSession, ed: &mut Editor) -> i64 {
         let _ = std::io::Write::write_all(&mut std::io::stderr(), line.as_bytes());
     }
     // the phases are there only when the test turned perf on
-    assert!(took, "the worker did not take the Apply in {take_ms} ms: {}; {}", s.idle_report(), phases());
+    assert!(took, "the worker did not take the Apply in {take_ms} ms: {}; {}", s.idle_report(), all_phases());
     assert_copy_is_live(s, ed);
 
     let applied = live_hash(&ed.model);
