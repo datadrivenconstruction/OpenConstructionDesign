@@ -1040,7 +1040,7 @@ pub fn filter(nodes: &[Node], q: &str) -> Vec<Node> {
 }
 
 pub(crate) const ROW_H: f32 = 24.0;
-const INDENT: f32 = 14.0;
+const INDENT: f32 = 12.0;
 
 /// Tree node in traversal order; `span` covers the node with its subtree.
 struct Flat {
@@ -1400,7 +1400,9 @@ fn draw_rows(
             icons.paint(ui, &ddc_ui::widgets::icon_name(g.icon, false), px as u32, ic, tc);
         }
         let sp = ddc_ui::theme::space::SM;
-        let mut room = r.right() - x - TEXT_X - sp;
+        // with no right column the label runs almost to the edge
+        let end = if f.right.is_empty() { ddc_ui::theme::space::XXS } else { sp };
+        let mut room = r.right() - x - TEXT_X - end;
         if !f.right.is_empty() {
             let gr = ui.painter().text(
                 r.right_center() - egui::vec2(sp, 0.0),
