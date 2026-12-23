@@ -18,7 +18,7 @@ use crate::perf::{
 };
 use crate::scene::{is_translucent, Aabb, Scene, SceneMesh, Vertex, TAG_EDGE};
 #[cfg(feature = "gpu")]
-use crate::vpack::{pack_lines, pack_tris, Deq, Stream, StreamGpu, GPU_VERTEX_BYTES};
+use crate::vpack::{pack_lines, pack_tris, Deq, Stream, StreamGpu, Tables, GPU_VERTEX_BYTES};
 use glam::{Mat4, Vec3, Vec4};
 use std::collections::HashMap;
 #[cfg(feature = "gpu")]
@@ -619,7 +619,8 @@ pub fn screen_size(vp: &Mat4, b: &Aabb, px: (f32, f32)) -> Option<f32> {
 }
 
 #[cfg(feature = "gpu")]
-const VERTEX_BYTES: u64 = GPU_VERTEX_BYTES;
+/// A vertex and, at worst, a normal of its own in the table.
+const VERTEX_BYTES: u64 = GPU_VERTEX_BYTES + 4;
 #[cfg(feature = "gpu")]
 const ROW_BYTES: u64 = 64;
 #[cfg(feature = "gpu")]
@@ -1291,6 +1292,8 @@ pub struct Chunks {
     imp_buf: Option<(wgpu::Buffer, u64)>,
     imp_dropped: u64,
     imp_boxes: HashMap<u32, StreamGpu>,
+    /// Vertex tables waiting for the queue (`pump` writes them).
+    tables: Tables,
     wanted: Vec<Want>,
     ready: VecDeque<Ready>,
     jobs: usize,
@@ -1343,6 +1346,7 @@ impl Default for Chunks {
             imp_buf: None,
             imp_dropped: 0,
             imp_boxes: HashMap::new(),
+            tables: Tables::default(),
             wanted: vec![],
             ready: VecDeque::new(),
             jobs: 0,
@@ -1418,18 +1422,20 @@ fn mesh_gpu(
     glass: bool,
     globals: &[[f32; 16]],
     rev: u64,
+    tables: &mut Tables,
 ) -> Result<MeshGpu, Refused> {
     let sort = if glass {
         wgpu::BufferUsages::COPY_DST
     } else {
         wgpu::BufferUsages::empty()
     };
-    let tri = StreamGpu::new(device, "ddc-chunk", &b.tri, sort)?;
+    let tri = StreamGpu::new(device, "ddc-chunk", &b.tri, sort, tables)?;
     let lines = StreamGpu::new(
         device,
         "ddc-chunk-lines",
         &b.lines,
         wgpu::BufferUsages::empty(),
+        tables,
     )?;
     let rows = deq_rows(device, globals, b.deq)?;
     let tris = if glass {
@@ -1459,8 +1465,9 @@ fn upload_meshes(
     b: Built,
     res: &mut Residency,
     globals: (&[[f32; 16]], u64),
+    tables: &mut Tables,
 ) -> Result<u64, Refused> {
-    let g = mesh_gpu(device, b, c.glass, globals.0, globals.1)?;
+    let g = mesh_gpu(device, b, c.glass, globals.0, globals.1, tables)?;
     let bytes = g.geom + g.rows_n as u64 * ROW_BYTES;
     c.gpu = Some(Gpu::Meshes(g));
     c.gpu_stamp = c.stamp;
@@ -1512,11 +1519,12 @@ fn upload_level(
     v: &Stream,
     l: &Stream,
     res: &mut Residency,
+    tables: &mut Tables,
 ) -> Result<u64, Refused> {
     let none = wgpu::BufferUsages::empty();
     let bytes = v.bytes() + l.bytes();
-    let tri = StreamGpu::new(device, "ddc-proto", v, none)?;
-    let lines = StreamGpu::new(device, "ddc-proto-lines", l, none)?;
+    let tri = StreamGpu::new(device, "ddc-proto", v, none, tables)?;
+    let lines = StreamGpu::new(device, "ddc-proto-lines", l, none, tables)?;
     p.gpu[level] = Some(Arc::new(ProtoLevel { tri, lines }));
     p.evicted[level] = false;
     p.known[level] = Some(bytes);
@@ -1892,7 +1900,7 @@ impl Chunks {
                 lines: pack_lines(&l, deq),
                 centers: vec![],
             };
-            self.grid = mesh_gpu(device, b, false, &self.globals, self.globals_rev)
+            self.grid = mesh_gpu(device, b, false, &self.globals, self.globals_rev, &mut self.tables)
                 .ok()
                 .map(|g| (g, scene.bounds));
         }
@@ -1951,7 +1959,7 @@ impl Chunks {
                     let list = list.clone();
                     let b = build_meshes(&list, c.glass, usize::MAX, self.provoke_last);
                     let globals = (self.globals.as_slice(), self.globals_rev);
-                    upload_meshes(device, c, b, &mut self.residency, globals)
+                    upload_meshes(device, c, b, &mut self.residency, globals, &mut self.tables)
                 }
                 Src::Inst { proto, .. } => {
                     let deq = self.protos.get(proto).map_or(Deq::UNIT, |p| p.deq);
@@ -1991,7 +1999,7 @@ impl Chunks {
                 continue;
             };
             let (v, l) = build_proto(&p.levels[0], p.cat, true, p.deq, self.provoke_last);
-            match upload_level(device, p, 0, &v, &l, &mut self.residency) {
+            match upload_level(device, p, 0, &v, &l, &mut self.residency, &mut self.tables) {
                 Ok(bytes) => {
                     st.uploaded_bytes += bytes as usize;
                     self.epoch += 1;
@@ -2336,6 +2344,12 @@ impl Chunks {
     /// Budgeted part of the frame: accept built content, upload within the byte and GPU memory limits,
     /// queue what the frame needs most, bring accounting back into budget.
     pub fn pump(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        self.pump_uploads(device, queue);
+        // after every upload of the frame and before its passes are submitted
+        self.tables.flush(queue);
+    }
+
+    fn pump_uploads(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         let cfg = self.cfg;
         self.denied.clear();
         self.refresh_rows(device);
@@ -2415,7 +2429,7 @@ impl Chunks {
                     }
                     let replaced = c.gpu.is_some();
                     let globals = (self.globals.as_slice(), self.globals_rev);
-                    let res = upload_meshes(device, c, built, &mut self.residency, globals);
+                    let res = upload_meshes(device, c, built, &mut self.residency, globals, &mut self.tables);
                     if replaced && res.is_ok() {
                         self.occluder_rev += 1;
                     }
@@ -2431,7 +2445,7 @@ impl Chunks {
                     let Some(p) = self.protos.get_mut(&pk) else {
                         continue;
                     };
-                    upload_level(device, p, lvl, &v, &l, &mut self.residency)
+                    upload_level(device, p, lvl, &v, &l, &mut self.residency, &mut self.tables)
                 }
             };
             if let Err(why) = res {
@@ -2639,7 +2653,7 @@ impl Chunks {
             // corners 0/1 are integers: proxy rows decode them without their own compression
             let s = pack_tris(&v, Deq::UNIT, false, self.provoke_last);
             let none = wgpu::BufferUsages::empty();
-            if let Ok(b) = StreamGpu::new(device, "ddc-impostor-box", &s, none) {
+            if let Ok(b) = StreamGpu::new(device, "ddc-impostor-box", &s, none, &mut self.tables) {
                 self.imp_boxes.insert(tag, b);
             }
         }
@@ -3332,9 +3346,9 @@ mod tests {
                 packed.0 as f64 / tris as f64,
                 packed.1 as f64 / 1e6,
             );
-            // lower bound for flat shading of curved meshes: a vertex (20 B) and three u16 indices per
-            // triangle — 26 B versus 96
-            assert!(packed.0 as f64 / tris as f64 <= 27.0, "{packed:?} / {tris}");
+            // lower bound for flat shading of curved meshes: a vertex (8 B), its normal (4 B) and
+            // three u16 indices per triangle — 18 B versus 96
+            assert!(packed.0 as f64 / tris as f64 <= 19.0, "{packed:?} / {tris}");
             assert!(ratio >= 3.5, "{ratio}");
         }
     }

@@ -467,7 +467,7 @@ mod tests {
         assert_eq!(a.lines.count(), 6, "open triangle: three boundary edges");
         assert_eq!(a.lines.v.len(), 3, "edge ends are shared");
         assert_eq!(a.centers.len(), 1);
-        assert!(a.tri.v.iter().all(|x| (x.tag >> 24) & 15 == 2));
+        assert!((0..a.tri.v.len() as u32).all(|k| (a.tri.at(k).tag >> 24) & 15 == 2));
         let b = build_meshes(&list, false, 0, false);
         assert_eq!(b.tri.count(), 3);
         assert!(b.lines.count() == 0 && b.centers.is_empty());
@@ -481,10 +481,12 @@ mod tests {
             element: 77,
         };
         let b = build_meshes(&[(tri(), 0u8, Some(i))], false, usize::MAX, false);
-        assert!(b.tri.v.iter().chain(&b.lines.v).all(|x| x.element == 77));
+        for st in [&b.tri, &b.lines] {
+            assert!((0..st.v.len() as u32).all(|k| st.at(k).element == 77));
+        }
         let at = |k: u32| {
-            let v = b.tri.v[b.tri.vertex_of(k) as usize];
-            (b.deq.pos(crate::vpack::unpack_q(v.q)), v.n)
+            let v = b.tri.at(b.tri.vertex_of(k));
+            (b.deq.pos(v.q), v.n)
         };
         let (p, _) = at(1);
         assert!((p - Vec3::new(10.0, 1.0, 0.0)).length() < 1e-5, "{p}");

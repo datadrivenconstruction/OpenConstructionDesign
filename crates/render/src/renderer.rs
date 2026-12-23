@@ -501,9 +501,8 @@ fn srgb_linear(rgb: [u8; 3]) -> [f32; 4] {
 }
 
 #[cfg(feature = "gpu")]
-// compressed vertex (`vpack`): 21 bits per axis in u16x4, octahedral normal, element, tag
-const VATTR: [wgpu::VertexAttribute; 4] =
-    wgpu::vertex_attr_array![0 => Uint16x4, 1 => Snorm16x2, 2 => Uint32, 3 => Uint32];
+// compressed vertex (`vpack`): x, y, z inside the cluster and the normal number; the rest is in the run table
+const VATTR: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Uint16x4];
 #[cfg(feature = "gpu")]
 const IATTR: [wgpu::VertexAttribute; 4] =
     wgpu::vertex_attr_array![4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Float32x4];
@@ -1048,6 +1047,7 @@ pub struct Renderer {
     bind_group: wgpu::BindGroup,
     /// Group 0 layout: re-creating the selection texture rebuilds `bind_group` with it.
     frame_bgl: wgpu::BindGroupLayout,
+    no_groups: NoGroups,
     /// The whole selection (`selset`), uploaded on change.
     sel: crate::selset::SelGpu,
     /// Show-as-built animation state (`reveal`); idle while no timeline is set.
@@ -1291,10 +1291,13 @@ impl Renderer {
                 push_constant_ranges: &[],
             })
         };
-        let depth_only = pl(&[&frame_bgl]);
-        let main_layout = pl(&[&frame_bgl, &layouts.main]);
         let tex = crate::texture_gpu::TextureBank::empty(device);
-        let real_layout = pl(&[&frame_bgl, &layouts.main, &tex.bgl]);
+        // every mesh program reads the vertex table of its run at group 3, so the groups below it
+        // are part of every layout
+        let no_groups = NoGroups::new(device);
+        let depth_only = pl(&[&frame_bgl, &no_groups.empty_bgl, &no_groups.empty_bgl, &no_groups.table_bgl]);
+        let main_layout = pl(&[&frame_bgl, &layouts.main, &tex.bgl, &no_groups.table_bgl]);
+        let real_layout = pl(&[&frame_bgl, &layouts.main, &tex.bgl, &no_groups.table_bgl]);
         let ssao_layout = pl(&[&frame_bgl, &layouts.ssao]);
         let comp_layout = pl(&[&frame_bgl, &layouts.comp]);
         let bloom_layout = pl(&[&frame_bgl, &layouts.bloom]);
@@ -1468,6 +1471,7 @@ impl Renderer {
             uniforms,
             bind_group,
             frame_bgl,
+            no_groups,
             sel,
             chunks,
             bounds: scene.bounds,
@@ -2552,12 +2556,14 @@ impl Renderer {
                     }
                     pass.set_viewport((i as u32 * px) as f32, 0.0, *px as f32, *px as f32, 0.0, 1.0);
                     pass.set_bind_group(0, group, &[]);
+                    self.no_groups.bind_depth(&mut pass);
                     work.shadow += self.chunks.draw_opaque(&mut pass, true);
                 }
             } else {
                 let mut pass = depth_pass(enc, shadow_view, None);
                 pass.set_pipeline(&self.shadow_pipeline);
                 pass.set_bind_group(0, &self.bind_group, &[]);
+                self.no_groups.bind_depth(&mut pass);
                 work.shadow += self.chunks.draw_opaque(&mut pass, true);
             }
         }
@@ -2565,6 +2571,7 @@ impl Renderer {
             let mut pass = depth_pass(enc, &f.depth1, Some(&f.seen));
             pass.set_pipeline(&self.prepass_pipeline);
             pass.set_bind_group(0, &self.bind_group, &[]);
+            self.no_groups.bind_depth(&mut pass);
             work.prepass = self.chunks.draw_prepass(&mut pass);
             // ground in depth: occlusion at wall bases and a silhouette outline on it
             pass.set_pipeline(&self.prepass_ground);
@@ -2619,6 +2626,8 @@ impl Renderer {
         });
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.set_bind_group(1, &f.main_bg[wk], &[]);
+        pass.set_bind_group(2, &self.tex.bg, &[]);
+        pass.set_bind_group(3, &self.no_groups.table_bg, &[]);
         let xray = u.style[0] > 3.5;
         let faces = if xray { &pipes.xray } else { pipes.real.as_ref().filter(|_| real).unwrap_or(&pipes.mesh) };
         if let Some(ghost) = pipes.ghost.as_ref().filter(|_| ghosts) {
@@ -2628,9 +2637,6 @@ impl Renderer {
                 + self.chunks.draw_glass(&mut pass);
         }
         pass.set_pipeline(faces);
-        if real {
-            pass.set_bind_group(2, &self.tex.bg, &[]);
-        }
         work.faces = self.chunks.draw_opaque(&mut pass, false) + self.chunks.draw_impostors(&mut pass);
         pass.set_pipeline(if xray { &pipes.xray_lines } else { &pipes.lines });
         // the drawing aids stay out of a picture
@@ -2641,7 +2647,7 @@ impl Renderer {
             pass.draw(0..6, 0..1);
         }
         if self.chunks.has_glass() && !oit {
-            // the realistic HDR glass keeps its sun glint above white (group 2 is bound with `real`)
+            // the realistic HDR glass keeps its sun glint above white (group 2 holds the material pictures)
             let glass = pipes.real_glass.as_ref().filter(|_| real && !xray).unwrap_or(&pipes.glass);
             pass.set_pipeline(glass);
             work.glass = self.chunks.draw_glass(&mut pass);
@@ -2653,6 +2659,8 @@ impl Renderer {
             let groups = [&self.bind_group, &f.main_bg[wk]];
             let glass = std::cell::Cell::new(0);
             self.oit.draw(&self.oit_view, enc, (&f.msaa_depth, &f.color), (key.samples, key.format()), groups, |p| {
+                p.set_bind_group(2, &self.tex.bg, &[]);
+                p.set_bind_group(3, &self.no_groups.table_bg, &[]);
                 glass.set(glass.get() + self.chunks.draw_glass(p));
             });
             work.passes += 2;
@@ -2828,6 +2836,34 @@ fn color_pass<'a>(
         timestamp_writes: None,
         occlusion_query_set: None,
     })
+}
+
+#[cfg(feature = "gpu")]
+/// Stand-ins for the groups a mesh program does not use, and for the vertex table of the draws
+/// without vertices (the ground).
+struct NoGroups {
+    empty_bgl: wgpu::BindGroupLayout,
+    empty_bg: wgpu::BindGroup,
+    table_bgl: wgpu::BindGroupLayout,
+    table_bg: wgpu::BindGroup,
+}
+
+#[cfg(feature = "gpu")]
+impl NoGroups {
+    fn new(device: &wgpu::Device) -> Self {
+        let empty_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: None, entries: &[] });
+        let empty_bg = device.create_bind_group(&wgpu::BindGroupDescriptor { label: None, layout: &empty_bgl, entries: &[] });
+        let table_bgl = crate::vpack::table_layout(device);
+        // a new texture reads as zeros
+        let table_bg = crate::vpack::table_group(device, &table_bgl, 4).1;
+        Self { empty_bgl, empty_bg, table_bgl, table_bg }
+    }
+
+    fn bind_depth(&self, pass: &mut wgpu::RenderPass<'_>) {
+        pass.set_bind_group(1, &self.empty_bg, &[]);
+        pass.set_bind_group(2, &self.empty_bg, &[]);
+        pass.set_bind_group(3, &self.table_bg, &[]);
+    }
 }
 
 #[cfg(feature = "gpu")]

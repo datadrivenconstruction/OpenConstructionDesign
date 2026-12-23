@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Compressed chunk vertices (20 bytes): position — 21 bits per axis from the chunk origin (high
-//! 16 bits in x/y/z, low 5 in w), normal — octahedral in snorm16x2, element id and tag. Vertices
-//! are shared: triangles use u16 indices in runs of up to 65,536 vertices (glass — u32, its order
-//! is re-sorted). The face normal is taken from the provoking vertex of the triangle (flat
-//! interpolation), so every triangle always has a vertex carrying its own normal.
+//! Compressed chunk vertices, 8 bytes: position — 16 bits per axis inside the cluster of its body,
+//! and a 16-bit number of its normal. What repeats (element, tag, cluster offset, distinct normals)
+//! is in a small table per index run, read by the vertex shader. Positions lie on the chunk grid of
+//! 21 bits per axis: a body up to 1/32 of the chunk keeps every point of that grid; a larger one a
+//! grid 2^shift times coarser. Vertices are shared: u16 indices in runs of up to 65,536 vertices
+//! (glass — u32, its order is re-sorted). The face normal is taken from the provoking vertex.
 
 #[cfg(feature = "gpu")]
 use crate::chunks::Refused;
@@ -22,10 +23,57 @@ const NONE: u32 = u32::MAX;
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Pod, Zeroable)]
 pub struct GpuVertex {
-    pub q: [u16; 4],
+    /// Position inside the cluster, in steps of `2^shift` chunk steps.
+    pub q: [u16; 3],
+    /// Number of the normal in the table of the run.
+    pub n: u16,
+}
+
+/// A vertex with everything the table says about it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Vert {
+    /// Position on the chunk grid.
+    pub q: [u32; 3],
+    /// Octahedral normal (snorm16x2).
     pub n: [i16; 2],
     pub element: u32,
     pub tag: u32,
+}
+
+/// Cluster of a body on the chunk grid: `q = off + (v << shift)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Frame {
+    off: [u32; 3],
+    shift: u32,
+}
+
+impl Frame {
+    fn of(lo: [u32; 3], hi: [u32; 3]) -> Self {
+        let e = (0..3).map(|k| hi[k] - lo[k]).max().unwrap_or(0);
+        let mut shift = 0;
+        while (e >> shift) >= u32::from(u16::MAX) {
+            shift += 1;
+        }
+        Self { off: lo, shift }
+    }
+
+    /// The nearest point of the cluster grid.
+    fn snap(&self, q: [u32; 3]) -> [u32; 3] {
+        let half = (1u32 << self.shift) >> 1;
+        [0, 1, 2].map(|k| self.off[k] + (((q[k] - self.off[k] + half) >> self.shift) << self.shift))
+    }
+}
+
+/// Words per row of a table texture (2048 texels of four).
+const ROW_TEXELS: usize = 2048;
+/// Vertices per entry of the table's block index.
+const BLOCK: usize = 64;
+
+/// Size in texels of the texture that holds a table of `words`.
+pub fn table_size(words: usize) -> (u32, u32) {
+    let t = words.div_ceil(4).max(1);
+    let w = t.min(ROW_TEXELS);
+    (w as u32, t.div_ceil(w) as u32)
 }
 
 pub const GPU_VERTEX_BYTES: u64 = std::mem::size_of::<GpuVertex>() as u64;
@@ -91,25 +139,6 @@ impl Deq {
     }
 }
 
-pub fn pack_q(q: [u32; 3]) -> [u16; 4] {
-    let lo = (q[0] & 31) | (q[1] & 31) << 5 | (q[2] & 31) << 10;
-    [
-        (q[0] >> 5) as u16,
-        (q[1] >> 5) as u16,
-        (q[2] >> 5) as u16,
-        lo as u16,
-    ]
-}
-
-pub fn unpack_q(v: [u16; 4]) -> [u32; 3] {
-    let w = u32::from(v[3]);
-    [
-        u32::from(v[0]) << 5 | (w & 31),
-        u32::from(v[1]) << 5 | ((w >> 5) & 31),
-        u32::from(v[2]) << 5 | ((w >> 10) & 31),
-    ]
-}
-
 fn sgn(x: f32) -> f32 {
     if x >= 0.0 {
         1.0
@@ -164,6 +193,9 @@ pub struct Stream {
     pub v: Vec<GpuVertex>,
     pub idx: Idx,
     pub segs: Vec<Seg>,
+    /// Table of each run, as the vertex shader reads it: header (record texel, normal texel,
+    /// records), block index, records of 8 words (first vertex, element, tag, shift, offset), normals.
+    pub tables: Vec<Vec<u32>>,
     /// The provoking vertex of a triangle is the last (GL), otherwise the first.
     pub last: bool,
 }
@@ -180,7 +212,40 @@ impl Stream {
             Idx::U16(i) => i.len() as u64 * 2,
             Idx::U32(i) => i.len() as u64 * 4,
         };
-        self.v.len() as u64 * GPU_VERTEX_BYTES + idx
+        let tables: u64 = self
+            .tables
+            .iter()
+            .map(|t| {
+                let (w, h) = table_size(t.len());
+                u64::from(w) * u64::from(h) * 16
+            })
+            .sum();
+        self.v.len() as u64 * GPU_VERTEX_BYTES + idx + tables
+    }
+    /// Vertex `id` of the stream, decoded as the shader does it.
+    pub fn at(&self, id: u32) -> Vert {
+        let k = self
+            .segs
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.base <= id)
+            .max_by_key(|(_, s)| s.base)
+            .map_or(0, |(k, _)| k);
+        let (t, local) = (&self.tables[k], id - self.segs[k].base);
+        let (recs, norms, n) = (t[0] as usize * 4, t[1] as usize * 4, t[2] as usize);
+        let mut r = t[4 + local as usize / BLOCK] as usize;
+        while r + 1 < n && t[recs + (r + 1) * 8] <= local {
+            r += 1;
+        }
+        let rec = &t[recs + r * 8..recs + r * 8 + 8];
+        let v = self.v[id as usize];
+        let o = t[norms + v.n as usize];
+        Vert {
+            q: [0, 1, 2].map(|a| rec[4 + a] + (u32::from(v.q[a]) << rec[3])),
+            n: [o as u16 as i16, (o >> 16) as u16 as i16],
+            element: rec[1],
+            tag: rec[2],
+        }
     }
     /// Vertex number of the `k`-th index in the whole stream.
     pub fn vertex_of(&self, k: u32) -> u32 {
@@ -208,7 +273,9 @@ struct Welder {
     deq: Deq,
     wide: bool,
     last: bool,
-    v: Vec<GpuVertex>,
+    v: Vec<Vert>,
+    /// Cluster of every body, from the bounds of its input vertices.
+    frames: HashMap<u32, Frame>,
     /// Normal is taken (provoking vertex of at least one triangle or a line end).
     taken: Vec<bool>,
     next: Vec<u32>,
@@ -222,8 +289,18 @@ struct Welder {
 type Key = ([u32; 3], u32, u32);
 
 impl Welder {
-    fn new(deq: Deq, wide: bool, last: bool) -> Self {
+    fn new(deq: Deq, wide: bool, last: bool, input: &[Vertex]) -> Self {
+        let mut boxes: HashMap<u32, ([u32; 3], [u32; 3])> = HashMap::new();
+        for x in input {
+            let q = deq.quant(Vec3::from(x.pos));
+            let b = boxes.entry(x.element).or_insert((q, q));
+            for k in 0..3 {
+                b.0[k] = b.0[k].min(q[k]);
+                b.1[k] = b.1[k].max(q[k]);
+            }
+        }
         Self {
+            frames: boxes.into_iter().map(|(e, (lo, hi))| (e, Frame::of(lo, hi))).collect(),
             deq,
             wide,
             last,
@@ -258,13 +335,14 @@ impl Welder {
     }
 
     fn key(&self, x: &Vertex) -> Key {
-        (self.deq.quant(Vec3::from(x.pos)), x.element, x.tag)
+        let q = self.frames[&x.element].snap(self.deq.quant(Vec3::from(x.pos)));
+        (q, x.element, x.tag)
     }
 
     fn add(&mut self, k: Key, n: Option<[i16; 2]>) -> u32 {
         let id = self.v.len() as u32;
-        self.v.push(GpuVertex {
-            q: pack_q(k.0),
+        self.v.push(Vert {
+            q: k.0,
             n: n.unwrap_or([0, 0]),
             element: k.1,
             tag: k.2,
@@ -367,17 +445,81 @@ impl Welder {
         }
     }
 
+    /// Encodes the welded vertices: each run is ordered by (element, tag), so its table holds one
+    /// record per pair; indices follow, the order of triangles and corners does not change.
     fn finish(mut self) -> Stream {
         self.cut();
+        let mut out = vec![GpuVertex::zeroed(); self.v.len()];
+        let mut tables = Vec::with_capacity(self.segs.len());
+        for i in 0..self.segs.len() {
+            let s = self.segs[i];
+            let base = s.base as usize;
+            let end = self.segs.get(i + 1).map_or(self.v.len(), |n| n.base as usize);
+            let verts = &self.v[base..end];
+            let mut order: Vec<u32> = (0..verts.len() as u32).collect();
+            order.sort_by_key(|&k| (verts[k as usize].element, verts[k as usize].tag));
+            let mut place = vec![0u32; verts.len()];
+            for (new, &old) in order.iter().enumerate() {
+                place[old as usize] = new as u32;
+            }
+            for x in &mut self.idx[s.first as usize..(s.first + s.count) as usize] {
+                *x = place[*x as usize];
+            }
+            // exact normals; only a glass run with more than 65,536 distinct ones rounds them to 8+8 bits
+            let distinct: std::collections::HashSet<[i16; 2]> = verts.iter().map(|v| v.n).collect();
+            let coarse = distinct.len() > 1 << 16;
+            let round = |c: i16| ((i32::from(c) + 128).div_euclid(256) * 256).min(32512) as i16;
+            let mut palette: HashMap<[i16; 2], u16> = HashMap::new();
+            let mut normals: Vec<u32> = vec![];
+            let mut records: Vec<u32> = vec![];
+            let mut firsts: Vec<u32> = vec![];
+            let mut prev = None;
+            for (new, &old) in order.iter().enumerate() {
+                let v = verts[old as usize];
+                let f = self.frames[&v.element];
+                if prev != Some((v.element, v.tag)) {
+                    prev = Some((v.element, v.tag));
+                    firsts.push(new as u32);
+                    records.extend([new as u32, v.element, v.tag, f.shift, f.off[0], f.off[1], f.off[2], 0]);
+                }
+                let n = if coarse { v.n.map(round) } else { v.n };
+                let ni = *palette.entry(n).or_insert_with(|| {
+                    normals.push(u32::from(n[0] as u16) | u32::from(n[1] as u16) << 16);
+                    (normals.len() - 1) as u16
+                });
+                out[base + new] = GpuVertex {
+                    q: [0, 1, 2].map(|a| ((v.q[a] - f.off[a]) >> f.shift) as u16),
+                    n: ni,
+                };
+            }
+            let blocks = verts.len().div_ceil(BLOCK);
+            let recs_at = 1 + blocks.div_ceil(4);
+            let norms_at = recs_at + firsts.len() * 2;
+            let mut t = Vec::with_capacity((norms_at + normals.len().div_ceil(4)) * 4);
+            t.extend([recs_at as u32, norms_at as u32, firsts.len() as u32, 0]);
+            let mut r = 0;
+            for b in 0..blocks {
+                while r + 1 < firsts.len() && firsts[r + 1] as usize <= b * BLOCK {
+                    r += 1;
+                }
+                t.push(r as u32);
+            }
+            t.resize(recs_at * 4, 0);
+            t.extend(records);
+            t.extend(normals);
+            t.resize(t.len().div_ceil(4) * 4, 0);
+            tables.push(t);
+        }
         let idx = if self.wide {
             Idx::U32(self.idx)
         } else {
             Idx::U16(self.idx.into_iter().map(|i| i as u16).collect())
         };
         Stream {
-            v: self.v,
+            v: out,
             idx,
             segs: self.segs,
+            tables,
             last: self.last,
         }
     }
@@ -393,16 +535,96 @@ pub fn bounds(v: &[Vertex]) -> Aabb {
 /// Triangles of flat vertices (three each, face normal in every one); `wide` — u32 indices in a
 /// single run (glass), `last` — the provoking vertex is the last.
 pub fn pack_tris(v: &[Vertex], deq: Deq, wide: bool, last: bool) -> Stream {
-    let mut w = Welder::new(deq, wide, last);
+    let mut w = Welder::new(deq, wide, last, v);
     v.chunks_exact(3).for_each(|t| w.tri(t));
     w.finish()
 }
 
 /// Line segments (two vertices each).
 pub fn pack_lines(l: &[Vertex], deq: Deq) -> Stream {
-    let mut w = Welder::new(deq, false, false);
+    let mut w = Welder::new(deq, false, false, l);
     l.chunks_exact(2).for_each(|s| w.line(s));
     w.finish()
+}
+
+#[cfg(feature = "gpu")]
+/// Layout of a run's table (bind group 3 of every mesh pipeline).
+pub(crate) fn table_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("ddc-vertex-table"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::VERTEX,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Uint,
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        }],
+    })
+}
+
+#[cfg(feature = "gpu")]
+pub(crate) fn table_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    words: usize,
+) -> (wgpu::Texture, wgpu::BindGroup) {
+    let (width, height) = table_size(words);
+    let t = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("ddc-vertex-table"),
+        size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba32Uint,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let view = t.create_view(&Default::default());
+    let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("ddc-vertex-table"),
+        layout,
+        entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&view) }],
+    });
+    (t, group)
+}
+
+#[cfg(feature = "gpu")]
+/// Tables made since the last frame: their words are written when the queue is at hand, before any
+/// draw of the frame.
+#[derive(Default)]
+pub(crate) struct Tables {
+    layout: Option<wgpu::BindGroupLayout>,
+    pending: Vec<(wgpu::Texture, Vec<u32>)>,
+}
+
+#[cfg(feature = "gpu")]
+impl Tables {
+    fn add(&mut self, device: &wgpu::Device, words: &[u32]) -> wgpu::BindGroup {
+        let layout = self.layout.get_or_insert_with(|| table_layout(device));
+        let (t, group) = table_group(device, layout, words.len());
+        self.pending.push((t, words.to_vec()));
+        group
+    }
+
+    pub(crate) fn flush(&mut self, queue: &wgpu::Queue) {
+        for (t, mut words) in self.pending.drain(..) {
+            let size = t.size();
+            words.resize((size.width * size.height * 4) as usize, 0);
+            queue.write_texture(
+                t.as_image_copy(),
+                bytemuck::cast_slice(&words),
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(size.width * 16),
+                    rows_per_image: None,
+                },
+                size,
+            );
+        }
+    }
 }
 
 #[cfg(feature = "gpu")]
@@ -412,6 +634,7 @@ pub(crate) struct StreamGpu {
     pub index: wgpu::Buffer,
     format: wgpu::IndexFormat,
     segs: Vec<Seg>,
+    tables: Vec<wgpu::BindGroup>,
     pub count: u32,
 }
 
@@ -422,6 +645,7 @@ impl StreamGpu {
         label: &str,
         s: &Stream,
         index_extra: wgpu::BufferUsages,
+        tables: &mut Tables,
     ) -> Result<Self, Refused> {
         let verts = crate::chunks::try_buffer(
             device,
@@ -439,11 +663,17 @@ impl StreamGpu {
             data,
             wgpu::BufferUsages::INDEX | index_extra,
         )?;
+        device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+        let groups = s.tables.iter().map(|t| tables.add(device, t)).collect();
+        if pollster::block_on(device.pop_error_scope()).is_some() {
+            return Err(Refused::OutOfMemory);
+        }
         Ok(Self {
             verts,
             index,
             format,
             segs: s.segs.clone(),
+            tables: groups,
             count: s.count(),
         })
     }
@@ -454,7 +684,8 @@ impl StreamGpu {
             return 0;
         }
         pass.set_index_buffer(self.index.slice(..), self.format);
-        for s in &self.segs {
+        for (s, table) in self.segs.iter().zip(&self.tables) {
+            pass.set_bind_group(3, table, &[]);
             pass.set_vertex_buffer(0, self.verts.slice(u64::from(s.base) * GPU_VERTEX_BYTES..));
             pass.draw_indexed(s.first..s.first + s.count, 0, inst.clone());
         }
@@ -472,8 +703,8 @@ mod tests {
     pub(crate) fn unpack(s: &Stream, deq: Deq) -> Vec<([Vec3; 3], Vec3)> {
         (0..s.count() / 3)
             .map(|t| {
-                let v = |k: u32| s.v[s.vertex_of(t * 3 + k) as usize];
-                let p = |k: u32| deq.pos(unpack_q(v(k).q));
+                let v = |k: u32| s.at(s.vertex_of(t * 3 + k));
+                let p = |k: u32| deq.pos(v(k).q);
                 let lead = if s.last { 2 } else { 0 };
                 ([p(0), p(1), p(2)], unoct(v(lead).n))
             })
@@ -526,7 +757,6 @@ mod tests {
                 let f = |m: u32| ((k.wrapping_mul(m) % 10_007) as f32) / 10_006.0;
                 let p = b.min + Vec3::new(f(7919), f(104_729), f(1_299_709)) * side;
                 let q = d.quant(p);
-                assert_eq!(unpack_q(pack_q(q)), q);
                 // in world f32: same arithmetic as the placement row in the shader
                 let r = d.row(&glam::Mat4::IDENTITY.to_cols_array());
                 let m = glam::Mat4::from_cols_array(&r);
@@ -635,7 +865,7 @@ mod tests {
                     for k in 0..3 {
                         let id = s.vertex_of((t * 3 + (i + k) % 3) as u32) as usize;
                         let wn = mean[src[k] as usize].normalize().as_vec3();
-                        let a = angle_deg(unoct(s.v[id].n), wn);
+                        let a = angle_deg(unoct(s.at(id as u32).n), wn);
                         assert!(a < 0.01, "tri {t} corner {k}: {a}");
                     }
                 } else {
@@ -649,8 +879,8 @@ mod tests {
             for k in 0..s.count() {
                 let id = s.vertex_of(k) as usize;
                 let ix = (k / 3 * 3) as usize;
-                assert_eq!(s.v[id].element, v[ix].element);
-                assert_eq!(s.v[id].tag, v[ix].tag);
+                assert_eq!(s.at(id as u32).element, v[ix].element);
+                assert_eq!(s.at(id as u32).tag, v[ix].tag);
             }
             out = Some(s);
         }
@@ -662,7 +892,7 @@ mod tests {
         let mut m = grid_mesh(40, 16.0, Vec3::new(100.0, -50.0, 3.0));
         // a plain face tag on a shallow wave is shaded smooth: the corners are shared
         let s = same_triangles(&m, false, true);
-        assert!(s.v.iter().all(|v| crate::scene::is_smooth(v.tag)));
+        assert!((0..s.v.len() as u32).all(|k| crate::scene::is_smooth(s.at(k).tag)));
         assert!(s.v.len() <= m.triangles.len() + m.positions.len(), "{}", s.v.len());
         // the stored normals follow the wave itself
         let deq = {
@@ -670,8 +900,8 @@ mod tests {
             tri_vertices(&m, &mut v);
             Deq::of(&bounds(&v))
         };
-        for x in &s.v {
-            let q = deq.pos(unpack_q(x.q)) - Vec3::new(100.0, -50.0, 3.0);
+        for x in (0..s.v.len() as u32).map(|k| s.at(k)) {
+            let q = deq.pos(x.q) - Vec3::new(100.0, -50.0, 3.0);
             let (a, b) = (q.x / 16.0 * 7.0, q.y / 16.0 * 5.0);
             let dx = 0.3 * 7.0 / 16.0 * a.cos() * b.cos();
             let dy = -0.3 * 5.0 / 16.0 * a.sin() * b.sin();
@@ -703,7 +933,7 @@ mod tests {
         );
         let s = same_triangles(&b, false, false);
         assert!(s.v.len() <= 10, "{}", s.v.len());
-        // 12 triangles: 96 → at most 10 × 20 + 36 × 2 bytes
+        // 12 triangles: 96 → at most 10 × 8 + 36 × 2 bytes and a table of six texels
         assert!(s.bytes() <= 272, "{}", s.bytes());
         let mut l = vec![];
         crease_vertices(&b, &mut l);
@@ -711,7 +941,7 @@ mod tests {
         assert_eq!(ls.count() as usize, l.len());
         assert_eq!(ls.v.len(), 8);
         for k in 0..ls.count() {
-            let p = Deq::UNIT.pos(unpack_q(ls.v[ls.vertex_of(k) as usize].q));
+            let p = Deq::UNIT.pos(ls.at(ls.vertex_of(k)).q);
             assert_eq!(p, Vec3::from(l[k as usize].pos));
         }
     }
@@ -746,6 +976,74 @@ mod tests {
         let got = unpack(&s, deq);
         for (t, (p, _)) in got.iter().enumerate() {
             assert!((p[0] - Vec3::from(v[t * 3].pos)).length() <= 2.0 * deq.max_error());
+        }
+    }
+
+    /// One body of `side` metres and one of 20 mm at `at`: a soup of two boxes.
+    fn two_boxes(at: Vec3, side: f32) -> Vec<Vertex> {
+        let mut v = vec![];
+        for (element, o, e) in [(1u32, Vec3::ZERO, Vec3::splat(side)), (2, Vec3::new(1.0, 2.0, 3.0), Vec3::new(2.0, 0.02, 0.02))] {
+            let b = Aabb { min: at + o, max: at + o + e };
+            tri_vertices(&crate::chunks::box_mesh(&b, element, 9), &mut v);
+        }
+        v
+    }
+
+    /// Eight bytes a vertex: the largest error of a position, for a chunk of 512 m at 1 km from the
+    /// origin. A body up to 1/32 of the chunk loses nothing against the chunk grid; a larger one at
+    /// most its own size / 65535. Normals come out bit for bit.
+    #[test]
+    fn a_vertex_of_eight_bytes_keeps_points_and_normals() {
+        assert_eq!(GPU_VERTEX_BYTES, 8);
+        let at = Vec3::splat(1000.0);
+        let chunk = Deq::of(&Aabb { min: at, max: at + Vec3::splat(512.0) });
+        for side in [10.0f32, 60.0, 500.0] {
+            let v = two_boxes(at, side);
+            let s = pack_tris(&v, chunk, false, false);
+            let (mut big, mut thin) = (0.0f32, 0.0f32);
+            for k in 0..s.count() {
+                let x = s.at(s.vertex_of(k));
+                let size = if x.element == 1 { side } else { 2.0 };
+                let grid = chunk.quant(Vec3::from(v.iter().filter(|w| w.element == x.element).map(|w| w.pos).min_by(|a, b| {
+                    let d = |p: &[f32; 3]| (Vec3::from(*p) - chunk.pos(x.q)).length_squared();
+                    d(a).total_cmp(&d(b))
+                }).unwrap()));
+                if size < 512.0 / 32.0 {
+                    assert_eq!(x.q, grid, "side {side}: a small body moved off the chunk grid");
+                }
+                let d = (0..3).map(|a| (x.q[a] as f32 - grid[a] as f32).abs()).fold(0.0, f32::max) * chunk.s;
+                if x.element == 1 { big = big.max(d) } else { thin = thin.max(d) }
+            }
+            println!("side {side} m: large body {:.3} mm, thin body {:.3} mm beyond the chunk grid ({:.3} mm)", big * 1e3, thin * 1e3, chunk.max_error() * 1e3);
+            assert!(big <= side / 65535.0, "side {side}: {big}");
+            assert_eq!(thin, 0.0, "the 20 mm body keeps its shape");
+        }
+        // the normal of every triangle is the one the 16+16 bit encoding gives
+        let v = two_boxes(at, 10.0);
+        let s = pack_tris(&v, chunk, false, false);
+        for t in 0..s.count() / 3 {
+            assert_eq!(s.at(s.vertex_of(t * 3)).n, oct(Vec3::from(v[t as usize * 3].normal)));
+        }
+    }
+
+    /// The table is found by vertex number: many bodies and tags, past one block and one run.
+    #[test]
+    fn every_vertex_finds_its_element_in_the_table() {
+        let mut v = vec![];
+        for e in 1..3000u32 {
+            let o = Vec3::new((e % 50) as f32, (e / 50) as f32, 0.0);
+            let b = Aabb { min: o, max: o + Vec3::splat(0.5) };
+            tri_vertices(&crate::chunks::box_mesh(&b, e, 9 + e % 3), &mut v);
+        }
+        let deq = Deq::of(&bounds(&v));
+        for wide in [false, true] {
+            let s = pack_tris(&v, deq, wide, false);
+            for k in 0..s.count() {
+                let x = s.at(s.vertex_of(k));
+                let w = &v[(k / 3 * 3) as usize];
+                assert_eq!((x.element, x.tag), (w.element, w.tag), "index {k}");
+            }
+            println!("{} bytes for {} triangles", s.bytes(), s.count() / 3);
         }
     }
 
@@ -805,8 +1103,8 @@ mod tests {
             let s = pack_tris(&v, deq, false, last);
             assert_eq!(s.count() as usize, v.len());
             for k in 0..s.count() {
-                let g = s.v[s.vertex_of(k) as usize];
-                let p = deq.pos(unpack_q(g.q));
+                let g = s.at(s.vertex_of(k));
+                let p = deq.pos(g.q);
                 let want = v.iter().find(|x| (Vec3::from(x.pos) - p).length() < 1e-3).unwrap();
                 assert!(angle_deg(unoct(g.n), Vec3::from(want.normal)) < 0.05, "corner {k}");
             }
