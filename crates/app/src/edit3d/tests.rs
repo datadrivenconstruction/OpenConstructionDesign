@@ -505,7 +505,7 @@ fn mesh_moves_in_one_step_and_noop_leaves_no_step() {
     );
     assert!(t.ed.status.is_some());
     let room = [Target::new(Cat::Room, 99)];
-    let r = xform::apply(&mut t.ed.model, crate::scene_origin::SceneOrigin::level(0.0), &room, &Xform::Move(Vec3::Z), false);
+    let r = xform::apply(&mut t.ed.model, 0.0, &room, &Xform::Move(Vec3::Z), false);
     assert!(matches!(r, Err(ddc_model::Error::Invalid(k)) if k == "e3d.err.noop"));
     assert!(err_text(true, &ddc_model::Error::Invalid("e3d.err.noop".into())) != "e3d.err.noop");
 }
