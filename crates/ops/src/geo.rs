@@ -150,6 +150,27 @@ pub enum Tool {
     Form { form: Form },
 }
 
+/// A patch of another material on a terrain (path, lawn, beach).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TerrainRegion {
+    pub name: String,
+    pub material: String,
+    pub outline: Vec<P2>,
+}
+
+/// A level platform cut into or filled onto a terrain, with embankments of `slope` (run per rise).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TerrainPad {
+    pub name: String,
+    pub elevation: Len,
+    pub slope: f64,
+    pub thickness: Len,
+    pub material: String,
+    pub outline: Vec<P2>,
+}
+
 /// Geometry ops (section 4, 9). The result keeps its parameters so a later `Set` re-evaluates.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
@@ -274,6 +295,18 @@ pub enum GeoOp {
     /// Move the ends of a member (a straight extrusion solid, beam, brace or column) to
     /// absolute points; a missing end stays. A solid turns about its section centroid line.
     MemberEnds { target: Ref, start: Option<P3>, end: Option<P3> },
+    /// Terrain (the topography element): surveyed points with absolute heights, break lines, an outline in plan, patches and building pads.
+    Terrain {
+        slot: u32,
+        name: String,
+        material: Option<String>,
+        thickness: Len,
+        points: Vec<P3>,
+        breaklines: Vec<Vec<P3>>,
+        boundary: Vec<P2>,
+        regions: Vec<TerrainRegion>,
+        pads: Vec<TerrainPad>,
+    },
 }
 
 /// What row a `geometry.member` makes.
@@ -347,6 +380,7 @@ impl GeoOp {
             GeoOp::Panelize { .. } => Some(Cat::PanelSystem),
             GeoOp::SurfaceShell { .. } => Some(Cat::SurfaceShell),
             GeoOp::Gridshell { .. } => Some(Cat::Gridshell),
+            GeoOp::Terrain { .. } => Some(Cat::Topography),
             GeoOp::Member { role: MemberRole::Beam, .. } => Some(Cat::Beam),
             GeoOp::Member { role: MemberRole::Brace, .. } => Some(Cat::Brace),
             GeoOp::Member { role: MemberRole::GridshellBar, .. } => None,

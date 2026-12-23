@@ -90,7 +90,8 @@ fn same(a: &Op, b: &Op) -> bool {
             }),
         ) => la == lb && fa == fb && ma == mb && na == nb && ia == ib && ra == rb,
         (Op::Geometry(GeoOp::Gridshell { .. }), Op::Geometry(GeoOp::Gridshell { .. }))
-        | (Op::Geometry(GeoOp::Member { .. }), Op::Geometry(GeoOp::Member { .. })) => {
+        | (Op::Geometry(GeoOp::Member { .. }), Op::Geometry(GeoOp::Member { .. }))
+        | (Op::Geometry(GeoOp::Terrain { .. }), Op::Geometry(GeoOp::Terrain { .. })) => {
             with_slot(a, 0) == with_slot(b, 0)
         }
         (
@@ -130,9 +131,9 @@ fn with_slot(op: &Op, slot: u32) -> Op {
             ifc: ifc.clone(),
             role: role.clone(),
         }),
-        Op::Geometry(g @ (GeoOp::Gridshell { .. } | GeoOp::Member { .. })) => {
+        Op::Geometry(g @ (GeoOp::Gridshell { .. } | GeoOp::Member { .. } | GeoOp::Terrain { .. })) => {
             let mut g = g.clone();
-            if let GeoOp::Gridshell { slot: s, .. } | GeoOp::Member { slot: s, .. } = &mut g {
+            if let GeoOp::Gridshell { slot: s, .. } | GeoOp::Member { slot: s, .. } | GeoOp::Terrain { slot: s, .. } = &mut g {
                 *s = slot;
             }
             Op::Geometry(g)

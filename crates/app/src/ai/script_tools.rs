@@ -379,6 +379,7 @@ fn cat_of(tbl: &str) -> Result<Cat, String> {
         "brace" => Ok(Cat::Brace),
         "mass" => Ok(Cat::Mass),
         "gridshell" => Ok(Cat::Gridshell),
+        "toposolid" => Ok(Cat::Topography),
         t => Err(format!(
             "recipe links a {t} row; only solids, masses and grid structures rerun"
         )),
@@ -554,6 +555,7 @@ pub fn parts_of(
                     Cat::Beam => "beam",
                     Cat::Brace => "brace",
                     Cat::Gridshell => "gridshell",
+                    Cat::Topography => "toposolid",
                     _ => "solid",
                 }
                 .to_string(),

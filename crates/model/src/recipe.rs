@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS solid_comp(solid INTEGER PRIMARY KEY, comp INTEGER NO
 ";
 
 /// Tables a recipe may create rows in.
-pub const PART_TABLES: [&str; 5] = ["solid", "mass", "gridshell", "beam", "brace"];
+pub const PART_TABLES: [&str; 6] = ["solid", "mass", "gridshell", "beam", "brace", "toposolid"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recipe {
@@ -207,6 +207,24 @@ pub(crate) fn fingerprint(db: &Connection, tbl: &str, el: i64) -> Result<Option<
         while let Some(r) = rows.next()? {
             put_value(&mut h, &r.get::<_, Value>(0)?);
             put_value(&mut h, &r.get::<_, Value>(1)?);
+        }
+    }
+    // a terrain is edited through its points, patches and pads
+    if tbl == "toposolid" {
+        for sql in [
+            "SELECT x, y, z FROM topo_point WHERE topo=?1 ORDER BY idx",
+            "SELECT name, material, ring FROM topo_region WHERE topo=?1 ORDER BY id",
+            "SELECT name, elevation, slope, thickness, material, outline FROM topo_pad WHERE topo=?1 ORDER BY id",
+        ] {
+            h.update([0x1e]);
+            let mut st = db.prepare_cached(sql)?;
+            let n = st.column_count();
+            let mut rows = st.query([el])?;
+            while let Some(r) = rows.next()? {
+                for i in 0..n {
+                    put_value(&mut h, &r.get::<_, Value>(i)?);
+                }
+            }
         }
     }
     Ok(Some(

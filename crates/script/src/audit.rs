@@ -143,6 +143,11 @@ pub(crate) fn geo_of_points(pts: &[V3], r: f64) -> Geo {
     Geo { bbox: b, axis: None }
 }
 
+/// Terrain is the ground, not a part: a point far below it, touching nothing and never floating.
+pub(crate) fn geo_terrain() -> Geo {
+    geo_of_points(&[V3::new(0.0, 0.0, -1e9)], 0.0)
+}
+
 /// A catalogue member between two points: its axis takes part in the node checks.
 pub(crate) fn geo_of_member(a: V3, b: V3, r: f64) -> Geo {
     let mut g = geo_of_points(&[a, b], r);

@@ -207,6 +207,7 @@ fn table_of(cat: Cat) -> Option<&'static str> {
         Cat::Solid => Some("solid"),
         Cat::Mass => Some("mass"),
         Cat::Gridshell => Some("gridshell"),
+        Cat::Topography => Some("toposolid"),
         Cat::Beam => Some("beam"),
         Cat::Brace => Some("brace"),
         _ => None,
@@ -214,7 +215,7 @@ fn table_of(cat: Cat) -> Option<&'static str> {
 }
 
 fn cat_of(tbl: &str) -> Result<Cat, String> {
-    [Cat::Solid, Cat::Mass, Cat::Gridshell, Cat::Beam, Cat::Brace]
+    [Cat::Solid, Cat::Mass, Cat::Gridshell, Cat::Beam, Cat::Brace, Cat::Topography]
         .into_iter()
         .find(|c| table_of(*c) == Some(tbl))
         .ok_or_else(|| format!("recipe links an unknown table {tbl}"))

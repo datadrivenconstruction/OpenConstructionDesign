@@ -131,6 +131,7 @@ impl Op {
                 | GeoOp::MemberEnds { target, .. }
                 | GeoOp::Panelize { host: target, .. }
                 | GeoOp::SurfaceShell { host: target, .. } => f(target),
+                GeoOp::Terrain { .. } => {}
             },
             Op::Constrain { rule } => rule.refs.iter().for_each(|r| f(r)),
             Op::Type(t) => match t {

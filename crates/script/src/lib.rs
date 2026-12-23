@@ -310,6 +310,7 @@ pub const STD_NAMES: &[&str] = &[
     "part",
     "member",
     "slab",
+    "terrain",
     "parts",
     "group",
     "define_component",
