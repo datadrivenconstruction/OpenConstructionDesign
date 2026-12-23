@@ -60,6 +60,10 @@ pub mod from_mesh;
 pub mod gen;
 #[cfg(test)]
 mod gen_tests;
+pub mod holes;
+pub mod rules;
+#[cfg(test)]
+mod rules_tests;
 pub mod kernel;
 pub mod look;
 pub mod meshbody;
@@ -373,7 +377,7 @@ pub(crate) const SOLID_HEADS: &[&str] =
 pub(crate) const HEADS: &[&str] = &[
     "family", "category", "host", "ifc", "table", "param", "ref", "type", "symbol", "limit", "ddcf",
     "version", "uid", "kind", "status", "connector", "extrude", "revolve", "sweep", "blend", "loft", "mesh",
-    "feature", "plant", "source", "label", "license", "author", "provenance", "recipe", "work", "resource",
+    "feature", "plant", "source", "label", "license", "author", "provenance", "recipe", "work", "resource", "hole", "thread", "pattern", "rule",
 ];
 
 #[derive(Clone, Debug, PartialEq)]
@@ -676,6 +680,12 @@ pub struct Family {
     pub meta: ddcf::Meta,
     /// ddcf 3: how to build one unit of the family (works and resources, no prices).
     pub recipes: Vec<recipe::Recipe>,
+    /// `hole` statements; each also has its void body in `solids`.
+    pub holes: Vec<holes::HoleDef>,
+    /// Nominal threads on bodies (rods, studs).
+    pub body_threads: Vec<(String, holes::Thread)>,
+    /// What must hold after every change.
+    pub rules: Vec<rules::Rule>,
     /// Evaluation order: indices into `params` (k) and `refs` (params.len() + k).
     order: Vec<usize>,
 }
@@ -1219,6 +1229,9 @@ impl Family {
             draft: false,
             meta: ddcf::Meta::default(),
             recipes: vec![],
+            holes: vec![],
+            body_threads: vec![],
+            rules: vec![],
             order: vec![],
         };
         for (ln, src) in nested {
@@ -1240,6 +1253,9 @@ impl Family {
         let mut label_at: Vec<usize> = vec![];
         let mut ifc = None;
         let mut raw_qty: Vec<(usize, usize)> = vec![];
+        let mut raw_threads: Vec<(usize, String, holes::Thread)> = vec![];
+        let mut hole_at: Vec<usize> = vec![];
+        let mut raw_rules: Vec<(usize, rules::Rule)> = vec![];
         // lines with an unclosed parenthesis continue onto the following ones
         let mut stmts: Vec<(usize, String)> = vec![];
         let mut open = 0i32;
@@ -1368,6 +1384,17 @@ impl Family {
                     f.solids.push(solid(head, rest).map_err(pe)?);
                 }
                 "symbol" => f.symbols.push(symbol(rest).map_err(pe)?),
+                "hole" => {
+                    let h = holes::parse(rest).map_err(pe)?;
+                    hole_at.push(ln);
+                    f.holes.push(h);
+                }
+                "thread" => {
+                    let (target, t) = holes::parse_thread(rest).map_err(pe)?;
+                    raw_threads.push((ln, target, t));
+                }
+                "pattern" => f.ext.groups.push(holes::pattern(rest).map_err(pe)?),
+                "rule" => raw_rules.push((ln, rules::parse(rest).map_err(pe)?)),
                 "limit" => {
                     let w: Vec<&str> = rest.split_whitespace().collect();
                     if w.len() != 3 {
@@ -1443,6 +1470,34 @@ impl Family {
         }
         let (c, p) = f.category.ifc();
         f.ifc = ifc.unwrap_or((c.into(), p.into()));
+        for (ln, target, t) in raw_threads {
+            let pe = |msg: String| FamilyError::Parse { line: ln, msg };
+            let twice = || pe(format!("'{target}' has two threads"));
+            if let Some(h) = f.holes.iter_mut().find(|h| h.name == target) {
+                if h.thread.replace(t).is_some() {
+                    return Err(twice());
+                }
+            } else if f.solids.iter().any(|s| s.name == target) {
+                if t.real {
+                    return Err(pe(format!("thread {target}: cut ridges are made for a hole only; on a rod use a sweep with helix(pitch)")));
+                }
+                if f.body_threads.iter().any(|x| x.0 == target) {
+                    return Err(twice());
+                }
+                f.body_threads.push((target, t));
+            } else {
+                return Err(pe(format!("thread of unknown hole or body '{target}'")));
+            }
+        }
+        // holes come after the bodies they cut
+        for (h, ln) in f.holes.iter().zip(&hole_at) {
+            let pe = |msg: String| FamilyError::Parse { line: *ln, msg };
+            if f.solids.iter().any(|s| s.name == h.name) {
+                return Err(pe(format!("'{}' is used twice", h.name)));
+            }
+            let s = h.void_solid().map_err(pe)?;
+            f.solids.push(s);
+        }
         let mut type_names = std::collections::HashSet::new();
         for (ln, name, body) in raw_types {
             let values = f
@@ -1493,6 +1548,10 @@ impl Family {
             }
         }
         f.bind_tables()?;
+        for (ln, rule) in raw_rules {
+            rule.check_names(&f).map_err(|msg| FamilyError::Parse { line: ln, msg })?;
+            f.rules.push(rule);
+        }
         f.order = f.dependency_order()?;
         f.check_names()?;
         f.ext.validate(&f)?;

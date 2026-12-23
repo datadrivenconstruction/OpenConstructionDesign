@@ -32,5 +32,9 @@
  "fam.val.literal_material": "جسم له مادة ثابتة",
  "fam.val.literal_material.hint": "أعطِ الجسم معامل مادة حتى يمكن تغيير التشطيب.",
  "fam.val.small_body_coarse": "جسم صغير يظهر في مستوى تفصيل خشن",
- "fam.val.small_body_coarse.hint": "أظهر الأجسام الصغيرة في مستويات التفصيل الأدق فقط."
+ "fam.val.small_body_coarse.hint": "أظهر الأجسام الصغيرة في مستويات التفصيل الأدق فقط.",
+ "fam.val.rule_broken": "إحدى قواعد العائلة غير محققة",
+ "fam.val.rule_broken.hint": "غيّر أحد المعاملات المذكورة، أو غيّر القاعدة إذا تغيرت الحاجة.",
+ "fam.val.rule_unmeasured": "تعذر فحص إحدى قواعد العائلة",
+ "fam.val.rule_unmeasured.hint": "أظهر الجسم المذكور أو اجعله أبسط."
 }

@@ -32,5 +32,9 @@
  "fam.val.literal_material": "ボディのマテリアルが固定されています",
  "fam.val.literal_material.hint": "仕上げを変更できるよう、ボディにマテリアルパラメータを設定してください。",
  "fam.val.small_body_coarse": "小さなボディが粗い詳細レベルで表示されています",
- "fam.val.small_body_coarse.hint": "小さなボディは、より細かい詳細レベルでのみ表示してください。"
+ "fam.val.small_body_coarse.hint": "小さなボディは、より細かい詳細レベルでのみ表示してください。",
+ "fam.val.rule_broken": "ファミリのルールが満たされていません",
+ "fam.val.rule_broken.hint": "示されたパラメータを変更するか、要件が変わった場合はルールを変更してください。",
+ "fam.val.rule_unmeasured": "ファミリのルールを確認できませんでした",
+ "fam.val.rule_unmeasured.hint": "示されたボディを表示するか、形状を単純にしてください。"
 }

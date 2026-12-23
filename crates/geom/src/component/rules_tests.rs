@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! `rule`, `hole`, `thread`, `pattern`.
+
+use super::rules::{self, Broken};
+use super::validate::{validate, Limits, Severity};
+use super::{ddcf, Family, Lod};
+
+const PLATE: &str = "family Plate
+param Edge length type 10mm
+param Bore length type 8mm
+param PinD length type 7.6mm
+param Th length type 10mm
+extrude Plate rect(0mm, 0mm, 40mm, 20mm) z(0mm, Th)
+extrude Pin circle(20mm, Edge, PinD / 2) z(-5mm, Th + 5mm)
+hole H1 cuts(Plate) at(20mm, Edge, Th) dir(-z) d(Bore) through
+rule wall Plate >= 1.2mm
+rule gap Pin H1 >= 0.1mm <= 0.3mm
+rule apart all
+";
+
+fn family(text: &str) -> Family {
+    Family::parse(text).unwrap_or_else(|e| panic!("{e}\n{text}"))
+}
+
+fn broken(text: &str, set: &str) -> Vec<Broken> {
+    let f = family(text);
+    let v = f.assignments(set).unwrap();
+    rules::check(&f, &f.resolve(&v, &[]).unwrap())
+}
+
+#[test]
+fn rules_that_hold_say_nothing() {
+    assert_eq!(broken(PLATE, ""), vec![]);
+}
+
+#[test]
+fn a_thin_wall_is_measured_and_names_what_to_change() {
+    let b = broken(PLATE, "Edge=4.8mm");
+    assert_eq!(b.len(), 1, "{b:?}");
+    let m = b[0].message();
+    assert!(m.starts_with("rule wall Plate >= 1.2mm: thinnest wall 0.8"), "{m}");
+    assert!(b[0].change.contains(&"Edge".to_string()) && b[0].change.contains(&"Bore".to_string()), "{m}");
+}
+
+#[test]
+fn the_wall_agrees_with_the_bodies_of_known_thickness() {
+    // a tube, and a plate with a bore at several distances from its side: thickness = edge - r
+    for (ro, ri) in [(10.0, 8.5), (50.0, 49.0), (3.0, 1.0)] {
+        let f = family(&format!("family T\nextrude A ring(0, 0, {ro}mm, {ri}mm) z(0, 100mm)\n"));
+        let b = f.build(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap();
+        let (d, _) = rules::wall_of(&b.mesh).unwrap();
+        let want = (ro - ri) / 1000.0;
+        assert!((d - want).abs() <= 0.0013 * want, "{d} vs {want}");
+    }
+    for edge in [4.3, 4.8, 5.1, 6.0, 9.0, 15.7] {
+        let text = PLATE.replace("rule wall Plate >= 1.2mm", "rule wall Plate >= 30mm");
+        let b = broken(&text, &format!("Edge={edge}mm, PinD=7.6mm"));
+        let wall = b.iter().find(|b| b.text.starts_with("wall")).expect("a wall under 30 mm");
+        let got: f64 = wall.measured.trim_start_matches("thinnest wall ").trim_end_matches("mm").parse().unwrap();
+        let want = (edge - 4.0_f64).min(20.0 - edge - 4.0).min(10.0);
+        assert!((got - want).abs() < 0.01, "edge {edge}: {got} vs {want}");
+    }
+}
+
+#[test]
+fn a_tight_and_a_loose_fit_are_told() {
+    let tight = broken(PLATE, "PinD=7.9mm");
+    assert_eq!(tight.len(), 1, "{tight:?}");
+    assert!(tight[0].measured.starts_with("gap 0.0"), "{}", tight[0].message());
+    assert!(tight[0].change.contains(&"PinD".to_string()));
+    let loose = broken(PLATE, "PinD=7mm");
+    assert!(loose.len() == 1 && (loose[0].measured.starts_with("gap 0.4") || loose[0].measured.starts_with("gap 0.5")), "{loose:?}");
+}
+
+#[test]
+fn overlapping_bodies_are_told_unless_said_to_lie_inside() {
+    let two = "family T\nextrude A rect(0, 0, 10mm, 10mm) z(0, 10mm)\nextrude B rect(5mm, 0, 15mm, 10mm) z(0, 10mm)\nrule apart all\n";
+    let b = broken(two, "");
+    assert!(b.len() == 1 && b[0].place == "A and B" && b[0].measured.contains("500"), "{b:?}");
+    let meant = two.replace("z(0, 10mm)\nrule", "z(0, 10mm) inside(A)\nrule");
+    assert_eq!(broken(&meant, ""), vec![]);
+}
+
+#[test]
+fn a_comparison_is_checked_over_the_limits_and_the_review_repairs_it() {
+    let text = "family Shelf\nparam Width length type 800mm\nparam Board length type 20mm\nlimit Width 200mm 2000mm\n\
+                extrude Top rect(0, 0, Width, 300mm) z(0, Board)\nrule Width - 2 * Board >= 300mm \"too narrow\"\n";
+    assert_eq!(broken(text, ""), vec![]);
+    let all = rules::check_all(&family(text));
+    assert_eq!(all.len(), 1, "{all:?}");
+    let m = all[0].message();
+    assert!(m.contains("too narrow") && m.contains("at Width=") && m.contains("left side 160mm"), "{m}");
+    let report = validate(text, &Limits::default());
+    let f = report.find("rule_broken").expect("a finding");
+    assert!(!report.ok && f.severity == Severity::Error && f.lines == vec![6], "{f:?}");
+}
+
+#[test]
+fn a_hole_stays_a_hole() {
+    let text = "family H\nparam PinD length type 6mm\nextrude Plate rect(0, 0, 100mm, 30mm) z(0, 10mm)\n\
+                hole H1 cuts(Plate) at(20mm, 15mm, 10mm) dir(-z) d(PinD + 0.2mm) through csink(11mm, 90deg)\n\
+                hole H2 cuts(Plate) at(80mm, 15mm, 10mm) dir(-z) depth(7mm)\n\
+                thread H2 M8x1.25 length(5mm)\npattern Row of(H1) linear(3, 15mm, 0, 0)\n";
+    let f = family(text);
+    let r = f.resolve(&[], &[]).unwrap();
+    let h = f.holes(&r).unwrap();
+    assert_eq!(h.len(), 4, "{h:?}");
+    assert!(h[..3].iter().all(|h| h.name == "H1" && (h.d - 0.0062).abs() < 1e-12 && h.depth.is_none() && h.dir == [0.0, 0.0, -1.0]));
+    assert!((h[2].at[0] - 0.05).abs() < 1e-12 && h[0].countersink.is_some());
+    let t = h[3].thread.expect("thread");
+    assert!((h[3].d - 0.00675).abs() < 1e-12 && h[3].depth == Some(0.007) && t.pitch == 0.00125 && !t.real);
+    let b = f.build(&r, Lod::Fine).unwrap();
+    let gone = 0.1 * 0.03 * 0.01 - b.volume;
+    // three countersunk through bores and one blind tap drill, facets and all
+    assert!(gone > 1.1e-6 && gone < 1.4e-6, "{gone}");
+    assert!(b.uncut.is_empty(), "{:?}", b.uncut);
+}
+
+#[test]
+fn ridges_are_cut_only_when_asked() {
+    let light = "family N\nextrude Nut ngon(0, 0, 13mm, 6) z(0, 6mm)\nhole H cuts(Nut) at(0, 0, 6mm) dir(-z) through\nthread H M8x1.25\n";
+    let real = light.replace("M8x1.25", "M8x1.25 real");
+    let tris = |t: &str| {
+        let f = family(t);
+        f.build_shown(&f.resolve(&[], &[]).unwrap(), Lod::Fine).unwrap().mesh.triangles.len()
+    };
+    assert!(tris(&real) > 3 * tris(light));
+}
+
+#[test]
+fn the_canonical_text_keeps_rules_and_comments() {
+    let messy = "family P\nrule   wall all >=   1mm   # thinnest\nhole H1 at(0, 0, 1cm) dir(-z) d(2mm) through\n\
+                 extrude A rect(0,0,1cm,1cm) z(0,1cm)\n";
+    let once = ddcf::fmt(messy).unwrap();
+    assert!(once.contains("rule wall all >= 1mm # thinnest\n"), "{once}");
+    assert!(once.find("extrude A").unwrap() < once.find("hole H1").unwrap(), "{once}");
+    assert_eq!(ddcf::fmt(&once).unwrap(), once);
+    assert_eq!(family(&once).rules, family(messy).rules);
+}
+
+#[test]
+fn wrong_statements_are_refused_with_the_line() {
+    let base = "family P\nextrude A rect(0,0,1cm,1cm) z(0,1cm)\n";
+    for (line, say) in [
+        ("rule wall B >= 1mm", "unknown body"),
+        ("rule Nope >= 1mm", "unknown name"),
+        ("thread B M8x1.25", "unknown hole or body"),
+        ("thread A M8", "M8x1.25"),
+        ("hole H at(0,0,0) dir(-z) d(2mm)", "through or depth"),
+    ] {
+        let e = Family::parse(&format!("{base}{line}\n")).unwrap_err().to_string();
+        assert!(e.contains(say) && e.contains('3'), "{line}: {e}");
+    }
+}
+
+#[test]
+fn rules_of_the_request_are_checked_and_written() {
+    let text = "family T\nparam W length type 100mm\nextrude A rect(0, 0, W, 10mm) z(0, 10mm)\nbegin\nfamily Foot\nextrude B rect(0, 0, 10mm, 10mm) z(0, 10mm)\nend\n";
+    let spec = serde_json::json!({"rules": ["W >= 200mm", "rule wall A >= 1mm"]});
+    let score = super::facts::expect::check(&family(text), &spec);
+    assert_eq!(score.misses.len(), 1, "{:?}", score.misses);
+    assert!(score.misses[0].contains("W >= 200mm"));
+    let out = rules::with_rules(text, &["rule W >= 200mm".into(), "W >= 200mm".into(), "wall Z >= 1mm".into()]);
+    assert_eq!(out.matches("rule ").count(), 1, "{out}");
+    assert!(out.find("rule W").unwrap() < out.find("begin").unwrap());
+}

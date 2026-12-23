@@ -32,5 +32,9 @@
  "fam.val.literal_material": "A body has a fixed material",
  "fam.val.literal_material.hint": "Give the body a material parameter so the finish can change.",
  "fam.val.small_body_coarse": "A small body is shown at a coarse level",
- "fam.val.small_body_coarse.hint": "Show small bodies only at finer levels of detail."
+ "fam.val.small_body_coarse.hint": "Show small bodies only at finer levels of detail.",
+ "fam.val.rule_broken": "A rule of the family does not hold",
+ "fam.val.rule_broken.hint": "Change a parameter it names, or the rule if the need has changed.",
+ "fam.val.rule_unmeasured": "A rule of the family could not be checked",
+ "fam.val.rule_unmeasured.hint": "Show the body it names, or make that body simpler."
 }

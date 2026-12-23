@@ -32,5 +32,9 @@
  "fam.val.literal_material": "एक बॉडी की सामग्री तय है",
  "fam.val.literal_material.hint": "बॉडी को सामग्री पैरामीटर दें ताकि फ़िनिश बदली जा सके।",
  "fam.val.small_body_coarse": "छोटी बॉडी मोटे स्तर पर दिखती है",
- "fam.val.small_body_coarse.hint": "छोटी बॉडी केवल बारीक विवरण स्तरों पर दिखाएँ।"
+ "fam.val.small_body_coarse.hint": "छोटी बॉडी केवल बारीक विवरण स्तरों पर दिखाएँ।",
+ "fam.val.rule_broken": "फ़ैमिली का एक नियम पूरा नहीं होता",
+ "fam.val.rule_broken.hint": "बताए गए किसी पैरामीटर को बदलें, या ज़रूरत बदली हो तो नियम को।",
+ "fam.val.rule_unmeasured": "फ़ैमिली का एक नियम जाँचा नहीं जा सका",
+ "fam.val.rule_unmeasured.hint": "बताई गई बॉडी दिखाएँ या उसे सरल करें।"
 }

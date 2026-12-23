@@ -32,5 +32,9 @@
  "fam.val.literal_material": "Ein Körper hat ein festes Material",
  "fam.val.literal_material.hint": "Geben Sie dem Körper einen Materialparameter, damit sich die Oberfläche ändern lässt.",
  "fam.val.small_body_coarse": "Ein kleiner Körper wird in grober Darstellung angezeigt",
- "fam.val.small_body_coarse.hint": "Zeigen Sie kleine Körper nur in feineren Detailgraden."
+ "fam.val.small_body_coarse.hint": "Zeigen Sie kleine Körper nur in feineren Detailgraden.",
+ "fam.val.rule_broken": "Eine Regel der Familie ist nicht erfüllt",
+ "fam.val.rule_broken.hint": "Ändern Sie einen genannten Parameter oder die Regel, falls sich der Bedarf geändert hat.",
+ "fam.val.rule_unmeasured": "Eine Regel der Familie konnte nicht geprüft werden",
+ "fam.val.rule_unmeasured.hint": "Blenden Sie den genannten Körper ein oder vereinfachen Sie ihn."
 }

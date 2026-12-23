@@ -32,5 +32,9 @@
  "fam.val.literal_material": "Un corpo ha un materiale fisso",
  "fam.val.literal_material.hint": "Assegna al corpo un parametro di materiale, così la finitura può cambiare.",
  "fam.val.small_body_coarse": "Un corpo piccolo è mostrato a un livello grossolano",
- "fam.val.small_body_coarse.hint": "Mostra i corpi piccoli solo ai livelli di dettaglio più fini."
+ "fam.val.small_body_coarse.hint": "Mostra i corpi piccoli solo ai livelli di dettaglio più fini.",
+ "fam.val.rule_broken": "Una regola della famiglia non è rispettata",
+ "fam.val.rule_broken.hint": "Modificare un parametro indicato, o la regola se l'esigenza è cambiata.",
+ "fam.val.rule_unmeasured": "Impossibile verificare una regola della famiglia",
+ "fam.val.rule_unmeasured.hint": "Mostrare il corpo indicato o semplificarlo."
 }
