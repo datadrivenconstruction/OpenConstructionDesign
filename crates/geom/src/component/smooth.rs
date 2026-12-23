@@ -134,7 +134,7 @@ impl Curve {
 }
 
 /// A moved outline neither crosses nor touches itself; points closed to one count once.
-fn clear(r: &[V2]) -> bool {
+pub(super) fn clear(r: &[V2]) -> bool {
     const EPS: f64 = 1e-9;
     let mut q: Vec<V2> = vec![];
     for &p in r {
@@ -183,7 +183,7 @@ pub fn inset(p: &[V2], d: f64) -> Option<Vec<V2>> {
         (out[j] - out[k]).dot(p[j] - p[k]) > 0.0
     });
     if kept {
-        return (poly::area(&out) > 1e-12 && clear(&out)).then_some(out);
+        return (poly::area(&out) > 1e-12).then_some(out);
     }
     let mut live: Vec<usize> = (0..n).filter(|&k| (p[(k + 1) % n] - p[k]).len() > 1e-12).collect();
     loop {
@@ -214,7 +214,7 @@ pub fn inset(p: &[V2], d: f64) -> Option<Vec<V2>> {
         }
         // vertex k lies between the last live edge before it and the next one from it
         let out: Vec<V2> = (0..n).map(|k| at[live.iter().position(|&e| e >= k).unwrap_or(0)]).collect();
-        return (poly::area(&at) > 1e-12 && clear(&out)).then_some(out);
+        return (poly::area(&at) > 1e-12).then_some(out);
     }
 }
 
@@ -270,6 +270,8 @@ pub struct Loft {
     pub shell: Option<f64>,
     /// Floor of the shell; 0 for a tube open at both ends.
     pub floor: f64,
+    /// Refuse an outline that crosses itself once moved in; plain `round` and `shell` draw it.
+    pub strict: bool,
 }
 
 /// Monotone cubic through the values `y` at the places `z`: no overshoot, a straight line between
@@ -325,6 +327,9 @@ impl Loft {
             offset(&outline, &per_edge(&self.weights, outline.len(), 1.0, wall))
         }
         .ok_or_else(big)?;
+        if self.strict && !clear(&outer) {
+            return Err(big());
+        }
         if self.holes.is_empty() {
             return Ok((outer, vec![]));
         }
@@ -432,7 +437,8 @@ mod tests {
     fn a_neck_that_would_cross_itself_is_refused() {
         let p = dumbbell();
         assert!(inset(&p, 0.0005).is_some() && offset(&p, &vec![0.0005; p.len()]).is_some());
-        assert_eq!(inset(&p, 0.0015), None);
+        // plain round and shell draw such an outline, so inset still returns it
+        assert!(!clear(&inset(&p, 0.0015).unwrap()));
         assert_eq!(offset(&p, &vec![0.0015; p.len()]), None);
     }
 }

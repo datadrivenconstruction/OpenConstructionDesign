@@ -259,6 +259,13 @@ impl MeshBody {
     /// and side walls on the open edges. Refuses an edge of three or more triangles, faces that
     /// disagree on their winding, and an offset past the local bend (a face turns over).
     pub fn thicken(&self, a: f64, b: f64) -> Result<MeshBody, String> {
+        self.thicken_thinnest(a, b).map(|x| x.0)
+    }
+
+    /// [`MeshBody::thicken`] and the thinnest wall as a share of the asked one, with its point;
+    /// `None` when every wall keeps its thickness.
+    #[allow(clippy::type_complexity)]
+    pub fn thicken_thinnest(&self, a: f64, b: f64) -> Result<(MeshBody, Option<(f64, V3)>), String> {
         // ordered, so the walls and the volume sum come out the same on every run
         let mut edges: std::collections::BTreeMap<(u32, u32), u32> = std::collections::BTreeMap::new();
         for t in &self.tris {
@@ -313,24 +320,37 @@ impl MeshBody {
                 lean[i as usize] = lean[i as usize].min(nrm[i as usize].dot(f));
             }
         }
-        for (q, c) in nrm.iter_mut().zip(&lean) {
-            *q = *q * (1.0 / c.max(1.0 / MITRE));
-        }
+        let mut far: Vec<f64> = lean.iter().map(|c| 1.0 / c.max(1.0 / MITRE)).collect();
         let n = self.pos.len() as u32;
-        let mut pos: Vec<V3> = self.pos.iter().zip(&nrm).map(|(p, q)| *p + *q * a).collect();
-        pos.extend(self.pos.iter().zip(&nrm).map(|(p, q)| *p + *q * b));
-        for (layer, off) in [(0, a), (n, b)] {
-            for t in &self.tris {
-                let f0 = face_n(t, &self.pos);
-                let f1 = face_n(&t.map(|i| i + layer), &pos);
-                if f0.len() > 0.0 && f0.dot(f1) <= 0.0 {
-                    return Err(format!(
+        let pos = loop {
+            let mut pos = Vec::with_capacity(2 * self.pos.len());
+            for d in [a, b] {
+                pos.extend(self.pos.iter().zip(&nrm).zip(&far).map(|((p, q), k)| *p + *q * (d * k)));
+            }
+            let turned = [(0, a), (n, b)].into_iter().find_map(|(layer, off)| {
+                self.tris.iter().find_map(|t| {
+                    let f0 = face_n(t, &self.pos);
+                    let f1 = face_n(&t.map(|i| i + layer), &pos);
+                    (f0.len() > 0.0 && f0.dot(f1) <= 0.0).then_some((*t, off))
+                })
+            });
+            let Some((t, off)) = turned else { break pos };
+            // a small face beside a crease turns over under the mitre alone: those points go without
+            if t.iter().all(|&i| far[i as usize] <= 1.0) {
+                return Err(format!(
                         "thick(): an offset of {:.1} mm passes the bend radius of the mesh, a face turns over; make it thinner or offset the other side (side(out|in))",
                         off.abs() * 1e3
                     ));
-                }
             }
-        }
+            for i in t {
+                far[i as usize] = far[i as usize].min(1.0);
+            }
+        };
+        let thin = (0..self.pos.len())
+            .filter(|&i| used[i])
+            .map(|i| ((lean[i] * far[i]).min(1.0), self.pos[i]))
+            .min_by(|x, y| x.0.total_cmp(&y.0))
+            .filter(|x| x.0 < 1.0 - 1e-9);
         let mut tris: Vec<[u32; 3]> = self.tris.clone();
         tris.extend(self.tris.iter().map(|t| [t[0] + n, t[2] + n, t[1] + n]));
         for &(u, v) in edges.keys() {
@@ -343,7 +363,7 @@ impl MeshBody {
         if vol < 0.0 {
             tris.iter_mut().for_each(|t| t.swap(1, 2));
         }
-        Ok(MeshBody { pos, tris })
+        Ok((MeshBody { pos, tris }, thin))
     }
 }
 
@@ -497,5 +517,29 @@ mod tests {
                 assert!((d - t).abs() < 1e-12, "edge point {i}: {d}");
             }
         }
+    }
+
+    #[test]
+    fn a_sharp_crease_is_reported_and_a_small_face_beside_it_passes() {
+        // two flaps 40 degrees apart along y, one with a strip 1.5 mm from the crease
+        let (s, c) = 40f64.to_radians().sin_cos();
+        let pos = vec![
+            v3(0., 0., 0.), v3(0., 0.1, 0.),
+            v3(0.0015, 0., 0.), v3(0.0015, 0.1, 0.),
+            v3(0.1, 0., 0.), v3(0.1, 0.1, 0.),
+            v3(0.1 * c, 0., 0.1 * s), v3(0.1 * c, 0.1, 0.1 * s),
+        ];
+        let tris = vec![[0, 2, 3], [0, 3, 1], [2, 4, 5], [2, 5, 3], [0, 1, 7], [0, 7, 6]];
+        let m = MeshBody::new(pos, tris).unwrap();
+        for t in [0.001, -0.001] {
+            let (w, thin) = m.thicken_thinnest(0.0, t).unwrap();
+            assert_eq!(w.pos.len(), 16);
+            // inwards the mitre passes the strip and is given up; outwards it holds
+            match thin {
+                Some((share, at)) => assert!(t > 0.0 && share < 0.4 && at.x.abs() < 1e-12, "{share} at {at:?}"),
+                None => assert!(t < 0.0),
+            }
+        }
+        assert_eq!(cube().thicken_thinnest(0.0, -0.05).unwrap().1, None);
     }
 }

@@ -1213,7 +1213,10 @@ fn shape(
                     hole_weights: [vec![], vec![]],
                     shell,
                     floor,
+                    strict: false,
                 };
+                // 2.1.0 had no edges() on a loft and no hollow loft
+                loft.strict = ru.is_some() || !loft.holes.is_empty();
                 let rings = match &ru {
                     None => loft.rings(segments).map_err(|e| gerr(name, e))?,
                     Some(ru) => {
@@ -1250,6 +1253,10 @@ fn shape(
                         rings
                     }
                 };
+                let moved = loft.shell.is_some() || loft.round != [0.0, 0.0];
+                if !loft.strict && moved && rings.iter().any(|r| !smooth::clear(&r.1)) {
+                    note(name, "round or shell crosses itself in a narrow place of the outline; make it smaller".to_string());
+                }
                 let mut m = Mb::default();
                 let place = |m: &mut Mb, w: f64, pts: &[V2]| -> Vec<u32> {
                     pts.iter()
@@ -1331,7 +1338,11 @@ fn shape(
                     };
                     let w = body.welded();
                     let w = super::meshbody::MeshBody { pos: w.pos.iter().map(|p| v3(p.x * s.x, p.y * s.y, p.z * s.z)).collect(), tris: w.tris };
-                    Some(w.thicken(a, b).map_err(|e| gerr(name, e))?)
+                    let (w, thin) = w.thicken_thinnest(a, b).map_err(|e| gerr(name, e))?;
+                    if let Some((share, p)) = thin.filter(|t| t.0 < 0.95) {
+                        note(name, format!("thick(): the wall is only {} at a sharp crease near ({}, {}, {}), asked {}", mm(t * share), mm(p.x), mm(p.y), mm(p.z), mm(t)));
+                    }
+                    Some(w)
                 }
             };
             match &sheet {

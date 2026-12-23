@@ -391,3 +391,12 @@ fn a_coil_is_refused_by_its_height_along_the_axis_not_by_its_reach() {
     let e = err("sweep S circle(0, 0, 5mm) coil(10mm, 10mm, 3)");
     assert!(e.contains("coils would overlap"), "{e}");
 }
+
+#[test]
+fn a_round_sweep_with_many_wide_bends_stays_under_the_point_limit() {
+    // 20 bends of 5 m: cut to 0.1 mm they are far past the limit, cut by the level they are not
+    let step = |k: usize| format!("{}m, {}m, 0m", 40 * k.div_ceil(2), 40 * (k / 2));
+    let path: Vec<String> = (0..22).map(step).collect();
+    let b = built(&format!("sweep P circle(0, 0, 50mm) path({}) round(5m)", path.join(", ")), Lod::Fine).unwrap();
+    assert!(b.mesh.is_watertight());
+}

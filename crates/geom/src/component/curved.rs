@@ -541,42 +541,55 @@ pub(super) fn build(
     let whole: f64 = pieces.iter().map(Piece::len).sum();
     let changes = sect.outer.len().max(sect.scale.len());
     let spread = if changes > 2 { (changes - 1) * (lod.segments() / 4).max(2) } else { 0 };
-    let mut ring_at: Vec<V3> = vec![];
-    let mut s0 = 0.0;
-    for pc in &pieces {
-        let mut ps = pc.params(tl);
-        // a twisting or changing section also needs rings along the way
-        let need = ((twist.abs() * pc.len() / whole.max(1e-12) / MAX_TURN).ceil() as usize)
-            .max((spread as f64 * pc.len() / whole.max(1e-12)).ceil() as usize);
-        if need > ps.len() - 1 {
-            let k = need.div_ceil(ps.len() - 1).min(4096);
-            ps = ps
-                .windows(2)
-                .flat_map(|w| (0..k).map(move |j| w[0] + (w[1] - w[0]) * j as f64 / k as f64))
-                .chain([1.0])
-                .collect();
-        }
-        // a ring where each outline stands, on pieces of even speed
-        if !matches!(pc, Piece::Cubic(_)) && sect.outer.len() > 2 {
-            let len = pc.len().max(1e-12);
-            ps.extend(sect.at.iter().map(|a| (a * whole - s0) / len).filter(|t| *t > 1e-9 && *t < 1.0 - 1e-9));
-            ps.sort_by(f64::total_cmp);
-            ps.dedup_by(|a, b| (*a - *b).abs() < 1e-7);
-        }
-        for (j, t) in ps.into_iter().enumerate() {
-            if j == 0 && !ring_at.is_empty() {
-                continue;
+    let sample = |by_level: bool| {
+        let mut ring_at: Vec<V3> = vec![];
+        let mut s0 = 0.0;
+        for pc in &pieces {
+            let mut ps = match *pc {
+                Piece::Arc { th, .. } if by_level => {
+                    let k = ((lod.segments() as f64 * th.abs() / TAU).ceil() as usize).max(2);
+                    (0..=k).map(|j| j as f64 / k as f64).collect()
+                }
+                _ => pc.params(tl),
+            };
+            // a twisting or changing section also needs rings along the way
+            let need = ((twist.abs() * pc.len() / whole.max(1e-12) / MAX_TURN).ceil() as usize)
+                .max((spread as f64 * pc.len() / whole.max(1e-12)).ceil() as usize);
+            if need > ps.len() - 1 {
+                let k = need.div_ceil(ps.len() - 1).min(4096);
+                ps = ps
+                    .windows(2)
+                    .flat_map(|w| (0..k).map(move |j| w[0] + (w[1] - w[0]) * j as f64 / k as f64))
+                    .chain([1.0])
+                    .collect();
             }
-            ring_at.push(pc.at(t));
+            // a ring where each outline stands, on pieces of even speed
+            if !matches!(pc, Piece::Cubic(_)) && sect.outer.len() > 2 {
+                let len = pc.len().max(1e-12);
+                ps.extend(sect.at.iter().map(|a| (a * whole - s0) / len).filter(|t| *t > 1e-9 && *t < 1.0 - 1e-9));
+                ps.sort_by(f64::total_cmp);
+                ps.dedup_by(|a, b| (*a - *b).abs() < 1e-7);
+            }
+            for (j, t) in ps.into_iter().enumerate() {
+                if j == 0 && !ring_at.is_empty() {
+                    continue;
+                }
+                ring_at.push(pc.at(t));
+            }
+            s0 += pc.len();
         }
-        s0 += pc.len();
+        ring_at
+    };
+    let around = sect.outer[0].len() + sect.inner.first().map_or(0, Vec::len);
+    let mut at = sample(false);
+    // 2.1.0 cut bends by the level of detail: what it built keeps building
+    if at.len() * around > MAX_SWEPT && *more == plain_more && edges.is_none() {
+        at = sample(true);
     }
-    let mut at = ring_at;
     if closed && at.len() > 1 && (at[0] - at[at.len() - 1]).len() < 1e-9 {
         at.pop();
     }
     let n = at.len();
-    let around = sect.outer[0].len() + sect.inner.first().map_or(0, Vec::len);
     if n * around > MAX_SWEPT {
         let m = format!("the sweep has {n} points along the path and {around} in the outline, {MAX_SWEPT} together is the limit; use a simpler outline or fewer turns");
         return Err(gerr(name, m));

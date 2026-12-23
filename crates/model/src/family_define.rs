@@ -356,8 +356,9 @@ const FORM_KEYS: [&str; 48] = [
 ];
 
 /// Keys only some shapes read, and those shapes: on another one they would change nothing.
-const SHAPE_KEYS: [(&[&str], &[&str]); 3] = [
+const SHAPE_KEYS: [(&[&str], &[&str]); 4] = [
     (&["curve", "bulge", "coil", "up", "closed"], &["sweep"]),
+    (&["helix", "core", "starts", "left", "taper", "runout", "clear"], &["sweep"]),
     (&["smooth", "follow"], &["loft"]),
     (&["thick", "side", "cap", "open"], &["loft", "revolve"]),
 ];
@@ -1196,7 +1197,7 @@ mod tests {
         let r = m.define_family_json(&with("array")).unwrap().unwrap_err();
         assert!(r.msg.contains("pattern"), "{}", r.msg);
         // a clause another shape reads is named, not dropped
-        for (k, shape) in [("curve", "a sweep"), ("coil", "a sweep"), ("follow", "a loft"), ("thick", "a loft or a revolve")] {
+        for (k, shape) in [("curve", "a sweep"), ("coil", "a sweep"), ("helix", "a sweep"), ("core", "a sweep"), ("starts", "a sweep"), ("left", "a sweep"), ("taper", "a sweep"), ("runout", "a sweep"), ("clear", "a sweep"), ("follow", "a loft"), ("thick", "a loft or a revolve")] {
             let r = m.define_family_json(&with(k)).unwrap().unwrap_err();
             assert_eq!(r.path, format!("/forms/0/{k}"), "{}", r.msg);
             assert!(r.msg.contains(shape), "{k}: {}", r.msg);
