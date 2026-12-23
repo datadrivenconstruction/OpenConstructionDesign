@@ -442,7 +442,19 @@ fn mass_plan(
     };
     if let Some(f) = &meta.frame {
         let t = |v: V3| (v.x, v.y, v.z);
-        form = crate::Form::Placed { base: Box::new(form), o: t(f.o), x: t(f.x), y: t(f.y) };
+        let level_turn = f.x.z.abs() < 1e-9 && f.y.z.abs() < 1e-9 && f.x.x * f.y.y - f.x.y * f.y.x > 0.0;
+        match &mut form {
+            // a yaw and a move stay plain sections, which earlier releases read
+            crate::Form::Blend { sections, .. } if level_turn => {
+                for (ring, z) in sections.iter_mut() {
+                    for p in ring.iter_mut() {
+                        *p = (f.o.x + p.0 * f.x.x + p.1 * f.y.x, f.o.y + p.0 * f.x.y + p.1 * f.y.y);
+                    }
+                    *z += f.o.z;
+                }
+            }
+            _ => form = crate::Form::Placed { base: Box::new(form), o: t(f.o), x: t(f.x), y: t(f.y) },
+        }
     }
     let spec = MassSpec {
         level,

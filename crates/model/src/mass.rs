@@ -465,6 +465,7 @@ impl Form {
     /// jump to the neighbouring face; it is left without a face.
     pub fn inherit(&mut self, old: &Form) {
         match (self, old) {
+            (Form::Placed { base, .. }, Form::Placed { base: o, .. }) => base.inherit(o),
             (
                 Form::Extrude { ring, ids, .. },
                 Form::Extrude {
@@ -642,6 +643,10 @@ impl Form {
                 let b = base.eval_at(next)?;
                 *next += 1;
                 let (o, x, y) = (t3(*o), t3(*x), t3(*y));
+                let unit = |v: V3| (v.dot(v) - 1.0).abs() < 1e-6;
+                if !(o.x.is_finite() && o.y.is_finite() && o.z.is_finite() && unit(x) && unit(y) && x.dot(y).abs() < 1e-6) {
+                    return invalid("placed: the axes must be two unit vectors at right angles");
+                }
                 Ok(b.placed(o, x, y, x.cross(y)))
             }
             Form::Move { base, d } => {

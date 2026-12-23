@@ -202,6 +202,12 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
     let turned = format!("SELECT id FROM mass WHERE {}", crate::mass::IS_TURNED);
     let n: i64 = tx.query_row(&format!("SELECT count(*) FROM ({turned})"), [], |r| r.get(0))?;
     if n > 0 {
+        if target.tables.contains_key("geom_join") {
+            tx.execute(
+                &format!("DELETE FROM geom_join WHERE (winner_kind='mass' AND winner IN ({turned})) OR (loser_kind='mass' AND loser IN ({turned}))"),
+                [],
+            )?;
+        }
         for (t, col) in [("mass_paint", "mass"), ("mass_host", "mass"), ("mass_bool", "result"),
             ("mass_bool", "a"), ("mass_bool", "b"), ("mass_qty", "mass"), ("mass_cache", "mass"), ("mass", "id")]
         {

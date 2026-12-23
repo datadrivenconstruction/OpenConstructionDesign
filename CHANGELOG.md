@@ -11,6 +11,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Running an earlier script again can give a different body than before. Tilting a sweep along straight segments now turns its cross-section with it, and turning a sweep that has a leg straight up or down now turns the cross-section too (before, the section stayed facing the x direction).
 - A revolve whose axis leaves the plane of its profile by up to 0.2 mm is accepted and the profile is laid through the axis; before it was refused.
 - Saved projects do not change when they are opened: bodies are stored as built, scripts are not run again.
+- A project holding a tilted loft of three or more sections, or a tilted twisted upright sweep, cannot be opened by 2.1 and older; all other projects still can.
 
 ## 2.1.1
 

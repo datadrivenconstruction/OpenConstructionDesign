@@ -286,3 +286,14 @@ fn turned_bodies_undo_and_export_to_step() {
     m.undo().unwrap();
     assert_eq!((solids(&m), m.mass_measures().unwrap().len()), before, "undo");
 }
+
+#[test]
+fn a_yawed_loft_stays_readable_by_earlier_releases() {
+    let flat = build(&format!("part('a', {LOFT3}, 'stone')"));
+    let yaw = build(&format!("part('a', transform({LOFT3}, rot_z(deg(90))), 'stone')"));
+    let ((v0, _, b0), (v1, _, b1)) = (form(&flat), form(&yaw));
+    near(v1, v0, 1e-4, "volume");
+    let want = turned_box(b0, |p| [-p[1], p[0], p[2]]);
+    assert!((0..6).all(|i| (b1[i] - want[i]).abs() <= GRID), "{b1:?} against {want:?}");
+    assert_eq!(min_reader(&yaw), min_reader(&flat));
+}
