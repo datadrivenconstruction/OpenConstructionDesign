@@ -730,6 +730,7 @@ pub(crate) fn apply(
     }
     let mut map = Remap::default();
     let mut out = vec![];
+    let mut loaded = vec![];
     if copy {
         crate::datum_xf::watermarks(db, s, &ts)?;
     }
@@ -931,7 +932,13 @@ pub(crate) fn apply(
         }
         if copy {
             out.push(nt);
+            let ((table, old), (_, new)) = (table_of(t), table_of(nt));
+            loaded.push((table, old, new));
         }
+    }
+    if copy {
+        s.watermark(db, "load")?;
+        crate::floor_loads::copy(db, &loaded)?;
     }
     if !shifted.is_empty() {
         s.push(crate::mass::follow_shifted(db, &shifted)?);
@@ -2230,6 +2237,10 @@ fn split_t_in(db: &Connection, s: &mut Snapshots, wall: i64, t: f64) -> Result<i
             .collect::<Result<Vec<_>, _>>()?;
         v
     };
+    s.watermark(db, "load")?;
+    for id in crate::floor_loads::loads_on(db, "wall", wall)? {
+        s.save(db, "load", "id", id)?;
+    }
     let (new, _) = split_in(db, wall, t)?;
     for (d, refs) in dims {
         let mut rs = parse_refs(&refs)?;

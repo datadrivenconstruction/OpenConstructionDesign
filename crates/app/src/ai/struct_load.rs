@@ -9,7 +9,7 @@
 
 use super::member_fit::{stuff, Stuff, P};
 use super::rows::sql_rows;
-use ddc_model::{Gravity, GravityShape, MemberShape, Model};
+use ddc_model::{Gravity, GravityPart, GravityShape, MemberShape, Model};
 use std::collections::{BTreeMap, HashMap};
 
 /// Reach in plan of a member end to what holds it, m.
@@ -937,9 +937,9 @@ struct RoofRow {
 
 /// Floors and roofs of the model with their own weight and the assumed loads.
 /// Stored area load of one slab in kN/m2, `None` when none of that kind is stored.
-fn stored_area(g: &Gravity, slab: i64, imposed: bool) -> Option<f64> {
+fn stored_area(g: &Gravity, slab: i64, part: GravityPart) -> Option<f64> {
     let key = format!("p:slab:{slab}");
-    let mine = g.loads.iter().filter(|x| x.target == key && x.imposed() == imposed);
+    let mine = g.loads.iter().filter(|x| x.target == key && x.part() == part);
     mine.filter_map(|x| match x.shape {
         GravityShape::Area(p) => Some(p / 1000.0),
         GravityShape::Line { .. } => None,
@@ -947,12 +947,26 @@ fn stored_area(g: &Gravity, slab: i64, imposed: bool) -> Option<f64> {
     .reduce(|a, b| a + b)
 }
 
+/// Slabs with stored loads in one note: how many, and which carry what.
+fn said_of(said: &[(String, Vec<i64>)]) -> Option<String> {
+    let count: usize = said.iter().map(|x| x.1.len()).sum();
+    let each: Vec<String> = said
+        .iter()
+        .map(|(what, ids)| {
+            let names: Vec<String> = ids.iter().take(12).map(|i| format!("slab:{i}")).collect();
+            let more = if ids.len() > 12 { format!(" and {} more", ids.len() - 12) } else { String::new() };
+            format!("{}{more}: {what}", names.join(", "))
+        })
+        .collect();
+    (count > 0).then(|| format!("stored slab loads on {count} slabs; {}", each.join("; ")))
+}
+
 /// Which of dead (1) and live (2) every slab of the model has stored.
 pub(super) fn covered(m: &Model) -> u8 {
     let g = m.gravity_loads().unwrap_or_default();
     let ids: Vec<i64> = sql_rows(m, "SELECT id FROM slab", |r| r.get(0));
-    let all = |imposed: bool| !ids.is_empty() && ids.iter().all(|i| stored_area(&g, *i, imposed).is_some());
-    u8::from(all(false)) | (u8::from(all(true)) << 1)
+    let all = |p: GravityPart| !ids.is_empty() && ids.iter().all(|i| stored_area(&g, *i, p).is_some());
+    u8::from(all(GravityPart::Permanent)) | (u8::from(all(GravityPart::Imposed)) << 1)
 }
 
 fn tonnes(kn: f64) -> f64 {
@@ -1022,6 +1036,7 @@ fn decks_of(m: &Model, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<D
         mine.fold((0.0, 0.0), |a, l| (a.0 + l.2, a.1 + l.2 * weight(&l.1)))
     };
     let mut out = vec![];
+    let mut said: Vec<(String, Vec<i64>)> = vec![];
     let slabs: Vec<(i64, i64, i64, f64)> =
         sql_rows(m, "SELECT id, level, stype, offset FROM slab ORDER BY id", |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)));
     for (id, level, t, off) in slabs {
@@ -1030,37 +1045,38 @@ fn decks_of(m: &Model, l: &Loads, g: &Gravity, notes: &mut Vec<String>) -> Vec<D
             continue;
         }
         let (thick, own) = of(t);
+        // each kind stands on its own: what is not stored stays assumed, snow comes on top
+        let [g_stored, q_stored, snow] =
+            [GravityPart::Permanent, GravityPart::Imposed, GravityPart::Snow].map(|p| stored_area(g, id, p));
         // a value the request gave is a what-if and stands in for the stored one
-        let pick = |imposed: bool, given: u8, value: f64| match stored_area(g, id, imposed) {
-            Some(v) if l.given & given == 0 => (v, true),
-            _ => (value, false),
+        let pick = |stored: Option<f64>, given: u8, value: f64, word: &str| match stored {
+            Some(v) if l.given & given == 0 => (v, format!("{v:.2} kN/m2 {word} (stored)")),
+            Some(_) => (value, format!("{value:.2} kN/m2 {word} (what-if of this request in place of the stored one)")),
+            None => (value, format!("{value:.2} kN/m2 {word} (assumed)")),
         };
-        let ((dead, a), (live, b)) = (pick(false, 1, l.dead), pick(true, 2, l.live));
-        if a || b {
-            let from = |s: bool| if s { "stored" } else { "not stored" };
-            notes.push(format!(
-                "slab:{id}: own weight + {dead:.2} kN/m2 permanent ({}) + {live:.2} kN/m2 imposed ({})",
-                from(a),
-                from(b)
-            ));
-        }
-        let over = [(false, 1, "permanent"), (true, 2, "imposed")];
-        for (imposed, given, word) in over {
-            if l.given & given != 0 && stored_area(g, id, imposed).is_some() {
-                notes.push(format!("slab:{id}: what-if, the {word} load of this request stands in for the stored one"));
+        let (dead, dead_said) = pick(g_stored, 1, l.dead, "permanent");
+        let (live, live_said) = pick(q_stored, 2, l.live, "imposed");
+        let snow_said = snow.map_or(String::new(), |v| format!(" + {v:.2} kN/m2 snow (stored)"));
+        if g_stored.or(q_stored).or(snow).is_some() {
+            let what = format!("own weight + {dead_said} + {live_said}{snow_said}");
+            match said.iter_mut().find(|x| x.0 == what) {
+                Some(x) => x.1.push(id),
+                None => said.push((what, vec![id])),
             }
         }
+        let snow = snow.unwrap_or(0.0);
         out.push(Deck {
             name: format!("slab:{id}"),
             slab: Some(id),
             rings,
             top: z.get(&level).copied().unwrap_or(0.0) + off,
             thick,
-            load: own + dead + live,
+            load: own + dead + live + snow,
             span: 0.0,
             by: vec![],
         });
     }
+    notes.extend(said_of(&said));
     let roofs: Vec<RoofRow> =
         sql_rows(m, "SELECT id, level, stype, kind, offset, ax, ay, bx, by, depth FROM roof ORDER BY id", |r| {
             Ok(RoofRow {
@@ -1392,7 +1408,8 @@ pub(super) fn take_down_with(m: &Model, l: &Loads, heavier: &Heavier) -> TakeDow
         if !d.by.is_empty() {
             spread(&mut units, d);
         } else if let Some(id) = d.slab {
-            let q: f64 = [false, true].iter().filter_map(|i| stored_area(&g, id, *i)).sum();
+            let parts = [GravityPart::Permanent, GravityPart::Imposed, GravityPart::Snow];
+            let q: f64 = parts.iter().filter_map(|p| stored_area(&g, id, *p)).sum();
             let o = d.rings.first().map_or(0.0, |r| ring_area(r));
             let holes: f64 = d.rings.iter().skip(1).map(|r| ring_area(r)).sum();
             if q != 0.0 {
@@ -1599,6 +1616,23 @@ mod tests {
         }
         let td = take_down(&m, &Loads::default());
         (m, td)
+    }
+
+    #[test]
+    fn snow_alone_keeps_the_assumed_imposed_load() {
+        let (mut m, _) = loaded_bay(false);
+        let slab: i64 = sql_rows(&m, "SELECT id FROM slab", |r| r.get(0))[0];
+        let c = LoadCase { id: 0, name: "S".into(), category: "snow".into(), self_weight: false, note: String::new(), locked: false, src: "manual".into() };
+        let lcase = m.add_load_case(&c).unwrap();
+        let l = Load { id: 0, lcase, kind: "area".into(), target: format!("p:slab:{slab}"), frame: "global".into(), dir: "-z".into(), value: serde_json::json!({"p": 1000.0}), grp: None, locked: false, src: "manual".into(), why: None };
+        m.add_load(&l).unwrap();
+        let td = take_down(&m, &Loads::default());
+        // 36 m2 x (5.0 + 1.5 + 3.0 + 1.0)
+        let floor: f64 = td.units.iter().map(|u| u.spread).sum();
+        assert!((floor - 378.0).abs() < 0.1, "{floor}");
+        assert_eq!(covered(&m), 0);
+        let said = td.notes.iter().find(|n| n.starts_with("stored slab loads on 1 slabs")).unwrap();
+        assert!(said.contains("3.00 kN/m2 imposed (assumed)") && said.contains("1.00 kN/m2 snow (stored)"), "{said}");
     }
 
     #[test]

@@ -284,10 +284,18 @@ impl Auto {
 }
 
 fn assumed(l: &Loads) -> Vec<String> {
+    // what every slab has stored is not named as a number the sizing assumed
+    let held = |bit: u8| l.stored & bit != 0 && l.given & bit == 0;
+    let dead = if held(1) {
+        "the permanent load stored on every slab".to_string()
+    } else {
+        format!("{:.1} kN/m2 finishes and partitions", l.dead)
+    };
+    let live = if held(2) { "the imposed load stored on every slab".to_string() } else { format!("{:.1} kN/m2 live load", l.live) };
     vec![
         format!(
-            "floors: own weight + {:.1} kN/m2 finishes and partitions + {:.1} kN/m2 live load; light roofs {:.1} kN/m2 in all; factor {:.2} on all loads for strength",
-            l.dead, l.live, l.roof, l.factor
+            "floors: own weight + {dead} + {live}; light roofs {:.1} kN/m2 in all; factor {:.2} on all loads for strength",
+            l.roof, l.factor
         ),
         "loads go to the nearest support and down the frame, beams as simple spans; floor load lies on a beam as the floor nearest to it (triangles and trapezoids of two-way bays), moment, shear and deflection follow that shape and the point loads; spans filled almost evenly (long one-way bays) take their highest load over the whole length; no earthquake or crane loads".to_string(),
         "columns take the reactions of simple spans, with no moment from unequal spans; where one element runs over a support, or separate concrete beams go on in line over a column, wall or girder, the support takes more by the support moment of the loads (a quarter for two equal spans) and the spans shear more; added once per floor, the sum on the soil stays the real load. Uplift (a negative reaction) is not checked".to_string(),
@@ -1546,6 +1554,18 @@ fn short_ids(text: &str) -> String {
     format!("{}{}{}", &text[..from], all.iter().map(|x| format!("\"{x}\"")).collect::<Vec<_>>().join(","), &text[from + len..])
 }
 
+/// A load that reaches no support is on the unsafe side: said before all else.
+fn lost(note: &str) -> bool {
+    note.contains("NOT carried") || note.contains("NOT in this sizing")
+}
+
+/// The notes of a reply: lost loads first and never cut, then overloads, eight lines in all.
+fn shown(mut v: Vec<String>) -> Vec<String> {
+    v.sort_by_key(|n| (!lost(n), !too_small(n)));
+    let keep = v.iter().filter(|n| lost(n)).count().max(8);
+    cut(v, keep)
+}
+
 /// Lines of a list, at most `n` with the count of the rest.
 fn cut(mut v: Vec<String>, n: usize) -> Vec<String> {
     if v.len() > n {
@@ -1722,8 +1742,7 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     }
     put("engineer_check", super::review_reply::fresh());
     if !rep.notes.is_empty() {
-        rep.notes.sort_by_key(|n| !too_small(n));
-        put("notes", json!(cut(rep.notes, 8)));
+        put("notes", json!(shown(rep.notes)));
     }
     if sized {
         put("status", json!(size::PRELIMINARY));
@@ -2342,6 +2361,23 @@ mod tests {
         let l0 = m.level_list().unwrap()[0].0;
         square(&mut m, t, &[((20.0, 0.0), 3.5)], l0);
         assert_eq!(run(&m).unwrap().1.skipped, 4);
+    }
+
+    #[test]
+    fn a_lost_load_is_said_first_and_never_cut() {
+        let mut v: Vec<String> = (0..20).map(|i| format!("note {i}")).collect();
+        v.extend((0..10).map(|i| format!("{i} t of stored load finds no support and is NOT carried")));
+        let out = shown(v);
+        assert_eq!(out.len(), 11);
+        assert!(out[..10].iter().all(|n| n.contains("NOT carried")), "{out:?}");
+        assert_eq!(out[10], "and 20 more");
+    }
+
+    #[test]
+    fn stored_loads_are_not_named_as_assumed() {
+        let said = assumed(&Loads { stored: 3, ..Loads::default() }).remove(0);
+        assert!(!said.contains("1.5 kN/m2 finishes") && !said.contains("3.0 kN/m2 live"), "{said}");
+        assert!(assumed(&Loads::default())[0].contains("3.0 kN/m2 live load"));
     }
 
     #[test]

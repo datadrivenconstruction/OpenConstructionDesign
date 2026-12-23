@@ -3308,7 +3308,9 @@ fn paste_in(
     p.paste_mesh_materials()?;
     crate::groups::paste_instances(db, clip, &p, o)?;
     if p.same_project {
-        crate::floor_loads::copy(db, &p.map)?;
+        let pairs: Vec<(&str, i64, i64)> =
+            p.map.iter().flat_map(|(t, m)| m.iter().map(move |(a, b)| (t.as_str(), *a, *b))).collect();
+        crate::floor_loads::copy(db, &pairs)?;
     }
     Ok(p.report)
 }

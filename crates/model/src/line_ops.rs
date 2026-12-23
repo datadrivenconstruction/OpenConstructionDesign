@@ -1161,6 +1161,11 @@ fn split_at_in(
             .ok_or(Error::Modify(ModifyError::NotFound(t)))?,
     };
     let nt = target(table, new)?;
+    s.watermark(db, "load")?;
+    for l in crate::floor_loads::loads_on(db, table, id)? {
+        s.save(db, "load", "id", l)?;
+    }
+    crate::floor_loads::split(db, table, id, new, f, total)?;
     match table {
         "curtain_wall" => {
             let (c1, p1) = curtain_part(db, id, &l, (0.0, f))?;
