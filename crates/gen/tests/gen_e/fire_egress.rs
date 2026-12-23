@@ -58,6 +58,8 @@ fn every_wing_has_a_stair_and_every_stair_shaft_its_flights() {
             assert!(st.len() >= wings && st.len() % wings == 0, "{name}, storey {k}: {} stair(s) in {wings} wings", st.len());
         }
         assert_eq!(fire::exits_missing(&s, &p), Vec::<String>::new(), "{name}");
+        // the wings share their stairs: two each serve these floors
+        assert!(p.storeys[0].layout.stairs.len() <= 2 * wings, "{name}: {} stairs", p.storeys[0].layout.stairs.len());
     }
 }
 
@@ -84,6 +86,31 @@ fn a_stair_room_without_flights_is_no_exit() {
     let had = fire::measure(&s, &p)[1].exits;
     p.storeys[0].layout.stairs.pop();
     assert_eq!(fire::measure(&s, &p)[1].exits, had - 1);
+}
+
+/// A stair that breaks off on the way down is no exit for any storey above the break, and
+/// stays one for the storeys below it.
+#[test]
+fn a_stair_broken_off_on_the_way_is_no_exit_above_the_break() {
+    let (s, mut p) = built(long_office(json!({"floors": 5})));
+    let had: Vec<usize> = fire::measure(&s, &p).iter().map(|f| f.exits).collect();
+    p.storeys[1].layout.stairs.pop();
+    let now: Vec<usize> = fire::measure(&s, &p).iter().map(|f| f.exits).collect();
+    assert_eq!(now[..2], had[..2]);
+    for k in 2..5 {
+        assert_eq!(now[k], had[k] - 1, "storey {k}: {now:?} after {had:?}");
+    }
+}
+
+/// The same below ground: the stair of the upper basement gone, the lower one loses it too.
+#[test]
+fn a_basement_stair_counts_only_when_it_goes_on_to_the_ground() {
+    let (s, mut p) = built(json!({"typology": "office", "floors": 3, "basements": 2}));
+    let had: Vec<usize> = fire::measure_basements(&s, &p).iter().map(|f| f.exits).collect();
+    assert!(had.len() == 2 && had.iter().all(|n| *n >= 1), "{had:?}");
+    p.basements[0].layout.stairs.pop();
+    let now: Vec<usize> = fire::measure_basements(&s, &p).iter().map(|f| f.exits).collect();
+    assert_eq!(now, vec![had[0] - 1, had[1] - 1]);
 }
 
 #[test]
