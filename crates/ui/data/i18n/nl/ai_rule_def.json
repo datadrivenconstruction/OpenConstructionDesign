@@ -36,5 +36,6 @@
  "ai.check.room_above_storey": "De ruimte is {0} m hoog in een bouwlaag van {1} m",
  "ai.check.stair_no_arrival": "De trap komt uit zonder vloer: de dichtstbijzijnde vloer ligt {0} m verder",
  "ai.check.wall_in_opening": "Een wand eindigt in {0}",
- "ai.check.grid_clear": "Stramienlijn {0} loopt langs geen enkele wand of kolom"
+ "ai.check.grid_clear": "Stramienlijn {0} loopt langs geen enkele wand of kolom",
+ "ai.check.grid_not_checked": "Stramienlijnen niet gecontroleerd: het project bevat geïmporteerde meshes"
 }

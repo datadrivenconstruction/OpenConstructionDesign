@@ -454,7 +454,7 @@ const OVERSIZE: f64 = 1.4;
 const VEHICLE: f64 = 2.2;
 
 /// What the build does not do of what a home brief asks for, or does without being asked.
-fn not_met(s: &ProjectSpec, p: &GProject, gfa: f64) -> Vec<String> {
+fn not_met(s: &ProjectSpec, p: &GProject, gfa: f64, north: Option<f64>) -> Vec<String> {
     use super::RoomKind::{Corridor, Hall, Living, Parking, Stair};
     let mut out = vec![];
     if s.typology != super::Typology::House {
@@ -463,7 +463,7 @@ fn not_met(s: &ProjectSpec, p: &GProject, gfa: f64) -> Vec<String> {
     let rooms = || p.storeys.iter().flat_map(|t| t.rooms.iter().zip(&t.layout.rooms));
     let asked: f64 = rooms().filter_map(|(r, _)| r.asked).sum();
     if asked > 0.0 && gfa > asked * OVERSIZE {
-        out.push(format!("size: rooms of {asked:.0} m2 asked, floor plates of {gfa:.0} m2 built"));
+        out.push(format!("size: floor plates measure {gfa:.0} m2 with walls, the rooms wished add up to {asked:.0} m2"));
     }
     let extra: Vec<&str> = rooms()
         .filter(|(r, _)| r.asked.is_none() && !matches!(r.kind, Corridor | Hall | Stair))
@@ -475,14 +475,21 @@ fn not_met(s: &ProjectSpec, p: &GProject, gfa: f64) -> Vec<String> {
     let Some(ground) = p.storeys.first() else { return out };
     let l = &ground.layout;
     // whether a door or window of the ground floor lies on the outline of the room
-    let on = |room: &crate::GRoom, door: bool, width: f64, side: Option<f64>| {
+    let on = |room: &crate::GRoom, door: bool, width: f64, facing: Option<(f64, f64)>| {
         l.openings.iter().filter(|o| o.door == door && o.width >= width).any(|o| {
             let Some(w) = l.walls.get(o.wall) else { return false };
             let d = (w.b.0 - w.a.0, w.b.1 - w.a.1);
             let t = (o.along + o.width / 2.0) / d.0.hypot(d.1).max(1e-9);
             let m = (w.a.0 + d.0 * t, w.a.1 + d.1 * t);
             let n = room.polygon.len();
-            side.is_none_or(|y| (m.1 - y).abs() < 0.3)
+            let c = room.polygon.iter().fold((0.0, 0.0), |c, q| (c.0 + q.0 / n as f64, c.1 + q.1 / n as f64));
+            // the wall's normal that points out of the room
+            let l = d.0.hypot(d.1).max(1e-9);
+            let mut out = (d.1 / l, -d.0 / l);
+            if (m.0 - c.0) * out.0 + (m.1 - c.1) * out.1 < 0.0 {
+                out = (-out.0, -out.1);
+            }
+            facing.is_none_or(|f| out.0 * f.0 + out.1 * f.1 > 0.7)
                 && (0..n).any(|i| {
                     let (a, b) = (room.polygon[i], room.polygon[(i + 1) % n]);
                     let e = (b.0 - a.0, b.1 - a.1);
@@ -491,13 +498,16 @@ fn not_met(s: &ProjectSpec, p: &GProject, gfa: f64) -> Vec<String> {
                 })
         })
     };
-    let south = s.features.iter().any(|f| f.contains("south"));
+    let asks_south = s.features.iter().any(|f| f.contains("south"));
+    let south = north.map(|deg| ddc_model::true_north::plan_dir(deg, (0.0, -1.0)));
+    if asks_south && south.is_none() {
+        out.push("south windows not judged: the project's north is not set".to_string());
+    }
     for (r, g) in ground.rooms.iter().zip(&l.rooms) {
         if r.kind == Parking && !on(g, true, VEHICLE, None) {
             out.push(format!("{}: no vehicle door is built", g.name));
         }
-        let low = g.polygon.iter().map(|q| q.1).fold(f64::INFINITY, f64::min);
-        if south && r.kind == Living && !on(g, false, 0.0, Some(low)) {
+        if asks_south && south.is_some() && r.kind == Living && !on(g, false, 0.0, south) {
             out.push(format!("{}: no window faces south", g.name));
         }
     }
@@ -505,6 +515,11 @@ fn not_met(s: &ProjectSpec, p: &GProject, gfa: f64) -> Vec<String> {
 }
 
 pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
+    check_with_north(s, p, None)
+}
+
+/// [`check`] for a project whose true north is known: degrees counter-clockwise from plan +y.
+pub fn check_with_north(s: &ProjectSpec, p: &GProject, north: Option<f64>) -> BriefCheck {
     let (mut met, mut approx, mut missing, mut conflict, mut unsupported) =
         (vec![], vec![], vec![], vec![], vec![]);
     let mut patch = json!({});
@@ -609,7 +624,7 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
     if !s.notes.is_empty() {
         report["notes"] = json!(s.notes);
     }
-    let short = not_met(s, p, gfa);
+    let short = not_met(s, p, gfa, north);
     if !short.is_empty() {
         report["not_met"] = json!(short);
         let next = report["next"].as_str().unwrap_or_default();

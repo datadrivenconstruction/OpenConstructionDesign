@@ -212,6 +212,7 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
         slot0,
         pid: pid.clone(),
     });
+    let levels = c.ed.model.level_elevations().map_err(|e| e.to_string())?;
     let added = c.add_item(title, why_of(a), op, cx.actor)?;
     let fields: Vec<&String> = a["changes"]
         .as_object()
@@ -225,6 +226,7 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
         "changes",
         &json!({"created": added.1 .0, "changed": added.1 .1, "deleted": added.1 .2}),
     );
+    put_levels(&mut o, &c.ed.model, &levels);
     let kept = skipped(c, added.0);
     if !kept.is_empty() {
         o.put("kept_hand_edits", &J::from(kept));
@@ -235,7 +237,7 @@ fn revise_applied(c: &mut Core, a: &J, cx: &CallCx<'_>, pid: Option<&str>) -> Re
     if !refused.is_empty() {
         o.put("refused_by_locks", &J::from(refused));
     }
-    put_project(&mut o, &b);
+    put_project(&mut o, &c.ed.model, &b);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("ms", &json!(ms(t)));
     if !super::mep_gate::is_on_now(&c.ed.model) {
@@ -252,12 +254,42 @@ pub const POLICY_REFINE: &str = "ai.gen_refine";
 /// What a long project summary sheds first, so `why` and `brief_check` still arrive.
 const SHED: &[&str] = &["more_warnings", "warnings", "score", "metrics", "gates", "counts"];
 
+/// The project's true north when its site is georeferenced or the north was turned; `None`: not set.
+fn north_of(m: &ddc_model::Model) -> Option<f64> {
+    let s = m.site().ok()?;
+    let set = s.north_deg != 0.0 || s.latitude != 0.0 || s.longitude != 0.0 || !s.crs_code.is_empty();
+    set.then_some(s.north_deg)
+}
+
+/// The levels a revision moved and what did not follow them.
+fn put_levels(o: &mut Out, m: &ddc_model::Model, before: &ddc_model::Elevations) {
+    let moved: Vec<String> = m
+        .level_list()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(id, name, z)| {
+            let was = *before.get(&id)?;
+            ((was - z).abs() > 1e-3).then(|| format!("{name}: {was:.2} -> {z:.2} m"))
+        })
+        .collect();
+    if !moved.is_empty() {
+        o.put("moved_levels", &J::from(moved));
+    }
+    let left = m.storey_leftovers(before).unwrap_or_default();
+    if !left.is_empty() {
+        let names: Vec<String> = left.iter().take(20).map(|(table, id, ..)| format!("{table}:{id}")).collect();
+        o.put("did_not_follow", &J::from(names));
+    }
+}
+
 /// The project summary, and before it the notice on its cables: uncut, and never shed with it.
-fn put_project(o: &mut Out, b: &project_plan::Built) {
+fn put_project(o: &mut Out, m: &ddc_model::Model, b: &project_plan::Built) {
     if let Some(c) = project_plan::cable_notice(&b.project) {
         o.put_own("cables", &c);
     }
-    o.put_fit("project", &project_plan::summary(b), SHED);
+    let mut said = project_plan::summary(b);
+    said["brief_check"] = ddc_gen::project::brief::check_with_north(&b.spec, &b.project, north_of(m)).report;
+    o.put_fit("project", &said, SHED);
 }
 
 /// The rule critic's loop, as many rounds as the brief's `layout.refine_rounds` allows (none
@@ -362,7 +394,7 @@ pub(super) fn generate_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<D
     if let Some(r) = &refined {
         o.put("refined", r);
     }
-    put_project(&mut o, &b);
+    put_project(&mut o, &c.ed.model, &b);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("created", &json!(created(c, added.0)));
     o.put(
@@ -422,6 +454,7 @@ pub(super) fn revise_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     // refused here, the plan is untouched
     let b = build_brief(&c.ed.model, &input)?;
     clear_of_site(c, &own, &b.project, &input)?;
+    let levels = c.ed.model.level_elevations().map_err(|e| e.to_string())?;
     let before = created(c, id);
     if let PlanOp::Project(op) = &mut c.plan.items[pos].op {
         op.input = input;
@@ -453,6 +486,7 @@ pub(super) fn revise_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     );
     let mut o = Out::new(c.max_chars);
     o.put("item", &json!(id));
+    put_levels(&mut o, &c.ed.model, &levels);
     o.put("changed_fields", &json!(fields));
     o.put("created_before", &json!(before));
     o.put("created_after", &json!(after));
@@ -463,7 +497,7 @@ pub(super) fn revise_project(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Don
     if !refused.is_empty() {
         o.put("refused_by_locks", &J::from(refused));
     }
-    put_project(&mut o, &b);
+    put_project(&mut o, &c.ed.model, &b);
     o.put("depth_estimate", &depth_estimate(c, &b));
     o.put("ms", &json!(ms(t)));
     if !super::mep_gate::is_on_now(&c.ed.model) {

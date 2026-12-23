@@ -36,5 +36,6 @@
  "ai.check.room_above_storey": "Rummet är {0} m högt i ett våningsplan på {1} m",
  "ai.check.stair_no_arrival": "Trappan slutar utan golv: närmaste golv är {0} m bort",
  "ai.check.wall_in_opening": "En vägg slutar inne i {0}",
- "ai.check.grid_clear": "Stomlinje {0} går utanför alla väggar och pelare"
+ "ai.check.grid_clear": "Stomlinje {0} går utanför alla väggar och pelare",
+ "ai.check.grid_not_checked": "Stomlinjer inte kontrollerade: projektet innehåller importerade nät"
 }

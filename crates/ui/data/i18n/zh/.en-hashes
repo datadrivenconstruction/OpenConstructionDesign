@@ -45,6 +45,7 @@
 "ai.check.comp_off_host": "5478af3c",
 "ai.check.din276_bad": "4cf86f79",
 "ai.check.grid_clear": "153979ab",
+"ai.check.grid_not_checked": "828bdaa3",
 "ai.check.off_level_above": "e7989098",
 "ai.check.off_level_below": "8e12977d",
 "ai.check.room_above_storey": "fbea23c8",

@@ -36,5 +36,6 @@
  "ai.check.room_above_storey": "Oda, {1} m yüksekliğindeki katta {0} m yüksekliğinde",
  "ai.check.stair_no_arrival": "Merdiven döşemesi olmayan bir yere varıyor: en yakın döşeme {0} m uzakta",
  "ai.check.wall_in_opening": "Bir duvar {0} içinde bitiyor",
- "ai.check.grid_clear": "{0} aksı hiçbir duvar veya kolondan geçmiyor"
+ "ai.check.grid_clear": "{0} aksı hiçbir duvar veya kolondan geçmiyor",
+ "ai.check.grid_not_checked": "Akslar denetlenmedi: projede içe aktarılan ağlar var"
 }

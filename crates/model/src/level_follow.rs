@@ -114,7 +114,7 @@ impl Model {
             if (zb - za + off - rise).abs() < SAME {
                 continue;
             }
-            if self.stair_layout(stair).is_err() || self.well_edited(&self.stair_wells(stair)?)? {
+            if self.stair_layout(stair).is_err() || self.well_edited(stair, &self.stair_wells(stair)?)? {
                 out.push(("stair", stair, rise, storey(&after, a).unwrap_or(rise)));
             }
         }

@@ -36,5 +36,6 @@
  "ai.check.room_above_storey": "房间高 {0} m，而层高为 {1} m",
  "ai.check.stair_no_arrival": "楼梯到达处没有楼板：最近的楼板在 {0} m 外",
  "ai.check.wall_in_opening": "有墙体终止在 {0} 内",
- "ai.check.grid_clear": "轴线 {0} 不经过任何墙或柱"
+ "ai.check.grid_clear": "轴线 {0} 不经过任何墙或柱",
+ "ai.check.grid_not_checked": "未检查轴线：项目包含导入的网格"
 }

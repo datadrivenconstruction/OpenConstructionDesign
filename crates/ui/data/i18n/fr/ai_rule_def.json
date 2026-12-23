@@ -36,5 +36,6 @@
  "ai.check.room_above_storey": "La pièce a {0} m de haut dans un étage de {1} m",
  "ai.check.stair_no_arrival": "L’escalier arrive sans plancher : le plancher le plus proche est à {0} m",
  "ai.check.wall_in_opening": "Un mur se termine dans {0}",
- "ai.check.grid_clear": "L’axe {0} ne passe par aucun mur ni poteau"
+ "ai.check.grid_clear": "L’axe {0} ne passe par aucun mur ni poteau",
+ "ai.check.grid_not_checked": "Axes non vérifiés : le projet contient des maillages importés"
 }

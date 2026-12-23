@@ -37,5 +37,6 @@
  "ai.check.room_above_storey": "The room is {0} m high in a storey of {1} m",
  "ai.check.stair_no_arrival": "The stair arrives over no floor: the nearest floor is {0} m away",
  "ai.check.wall_in_opening": "A wall ends inside {0}",
- "ai.check.grid_clear": "Grid {0} runs clear of every wall and column"
+ "ai.check.grid_clear": "Grid {0} runs clear of every wall and column",
+ "ai.check.grid_not_checked": "Grids not checked: the project holds imported meshes"
 }

@@ -36,5 +36,6 @@
  "ai.check.room_above_storey": "Phòng cao {0} m trong tầng cao {1} m",
  "ai.check.stair_no_arrival": "Cầu thang đến nơi không có sàn: sàn gần nhất cách {0} m",
  "ai.check.wall_in_opening": "Một bức tường kết thúc bên trong {0}",
- "ai.check.grid_clear": "Lưới trục {0} không đi qua tường hay cột nào"
+ "ai.check.grid_clear": "Lưới trục {0} không đi qua tường hay cột nào",
+ "ai.check.grid_not_checked": "Chưa kiểm tra lưới trục: dự án có lưới tam giác đã nhập"
 }

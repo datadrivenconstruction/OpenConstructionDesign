@@ -36,5 +36,6 @@
  "ai.check.room_above_storey": "{1} m balandlikdagi qavatda xona balandligi {0} m",
  "ai.check.stair_no_arrival": "Zinapoya poli yo‘q joyga chiqadi: eng yaqin pol {0} m uzoqda",
  "ai.check.wall_in_opening": "Devor {0} ichida tugaydi",
- "ai.check.grid_clear": "{0} o‘qi hech bir devor yoki ustundan o‘tmaydi"
+ "ai.check.grid_clear": "{0} o‘qi hech bir devor yoki ustundan o‘tmaydi",
+ "ai.check.grid_not_checked": "O‘qlar tekshirilmadi: loyihada import qilingan to‘rlar bor"
 }

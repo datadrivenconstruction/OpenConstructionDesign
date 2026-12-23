@@ -37,5 +37,6 @@
  "ai.check.room_above_storey": "Der Raum ist {0} m hoch in einem {1} m hohen Geschoss",
  "ai.check.stair_no_arrival": "Die Treppe kommt ohne Boden an: der nächste Boden ist {0} m entfernt",
  "ai.check.wall_in_opening": "Eine Wand endet in {0}",
- "ai.check.grid_clear": "Achse {0} berührt keine Wand und keine Stütze"
+ "ai.check.grid_clear": "Achse {0} berührt keine Wand und keine Stütze",
+ "ai.check.grid_not_checked": "Achsen nicht geprüft: Das Projekt enthält importierte Netze"
 }

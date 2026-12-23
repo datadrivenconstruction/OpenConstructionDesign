@@ -38,10 +38,13 @@ fn ccw(mut r: Vec<V2>) -> Vec<V2> {
     r
 }
 
-/// A number that changes when a shaft outline does, to know a well edited by hand.
-fn outline_mark(db: &rusqlite::Connection, shaft: i64) -> Result<f64, Error> {
-    let sql = "SELECT COALESCE(SUM((idx+1)*(x*1.0+y*1.7)),0) FROM shaft_vertex WHERE shaft=?1";
-    Ok(db.query_row(sql, [shaft], |r| r.get(0))?)
+/// A number that changes when a shaft outline does against its stair, to know a well edited
+/// by hand: the two moved, turned or mirrored together keep it.
+fn outline_mark(db: &rusqlite::Connection, shaft: i64, stair: i64) -> Result<f64, Error> {
+    let (x0, y0): (f64, f64) = db.query_row("SELECT x, y FROM stair WHERE id=?1", [stair], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    let mut q = db.prepare("SELECT x, y FROM shaft_vertex WHERE shaft=?1")?;
+    let v: Vec<(f64, f64)> = q.query_map([shaft], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    Ok(v.iter().map(|p| (p.0 - x0).hypot(p.1 - y0)).map(|d| d * (d + 1.0)).sum())
 }
 
 /// A convex counter-clockwise ring moved out by `m` on every side.
@@ -207,7 +210,7 @@ impl Model {
                 }
                 db.execute(
                     "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES ('stair_well',?1,'outline',?2,'')",
-                    rusqlite::params![id, outline_mark(db, id)?],
+                    rusqlite::params![id, outline_mark(db, id, stair)?],
                 )?;
                 inv = inv
                     .sql("DELETE FROM prop WHERE kind='stair_well' AND ref=?1", vec![rusqlite::types::Value::Integer(id)])
@@ -323,12 +326,12 @@ impl Model {
     }
 
     /// Whether a shaft of the well is no longer the outline it was cut with.
-    pub(crate) fn well_edited(&self, wells: &[(i64, f64)]) -> Result<bool, Error> {
+    pub(crate) fn well_edited(&self, stair: i64, wells: &[(i64, f64)]) -> Result<bool, Error> {
         for &(shaft, _) in wells {
             let sql = "SELECT value FROM prop WHERE kind='stair_well' AND ref=?1 AND key='outline'";
             let cut: Option<f64> = self.db.query_row(sql, [shaft], |r| r.get(0)).optional()?;
             if let Some(cut) = cut {
-                if (cut - outline_mark(&self.db, shaft)?).abs() > 1e-6 {
+                if (cut - outline_mark(&self.db, shaft, stair)?).abs() > 1e-6 {
                     return Ok(true);
                 }
             }
@@ -343,7 +346,7 @@ impl Model {
                 continue;
             }
             let wells = self.stair_wells(stair)?;
-            if self.stair_layout(stair).is_err() || self.well_edited(&wells)? {
+            if self.stair_layout(stair).is_err() || self.well_edited(stair, &wells)? {
                 continue;
             }
             if let Some(&(_, margin)) = wells.first() {

@@ -37,5 +37,6 @@
  "ai.check.room_above_storey": "階高 {1} m の階で部屋の高さが {0} m です",
  "ai.check.stair_no_arrival": "階段の到着位置に床がありません。最も近い床は {0} m 先です",
  "ai.check.wall_in_opening": "壁が {0} の内側で終わっています",
- "ai.check.grid_clear": "通り芯 {0} はどの壁や柱も通りません"
+ "ai.check.grid_clear": "通り芯 {0} はどの壁や柱も通りません",
+ "ai.check.grid_not_checked": "通り芯は未確認です: プロジェクトに読み込んだメッシュがあります"
 }

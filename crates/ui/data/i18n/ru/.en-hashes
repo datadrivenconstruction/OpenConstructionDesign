@@ -18,6 +18,7 @@
 "ai.att.plan_tip": "c1ab6874",
 "ai.att.plan_web": "b6d7c1ed",
 "ai.check.grid_clear": "153979ab",
+"ai.check.grid_not_checked": "828bdaa3",
 "ai.check.room_above_storey": "fbea23c8",
 "ai.check.stair_no_arrival": "63a09ccf",
 "ai.check.wall_in_opening": "89fad9e7",

@@ -255,6 +255,12 @@ impl CheckRule for GridClear {
             "SELECT ax, ay FROM wall UNION ALL SELECT bx, by FROM wall UNION ALL SELECT x, y FROM col",
             |r| Ok(v2(r.get(0)?, r.get(1)?)),
         )?;
+        // an imported mesh may carry the walls a grid stands on: say so instead of judging
+        if m.db.query_row("SELECT EXISTS(SELECT 1 FROM mesh)", [], |r| r.get::<_, bool>(0))? {
+            s.add(Severity::Info, vec![], None, "ai.check.grid_not_checked", vec![], Fix::None, Measure::flag());
+            s.done();
+            return Ok(());
+        }
         let Some(first) = points.first().copied() else {
             s.done();
             return Ok(());
