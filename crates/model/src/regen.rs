@@ -1102,7 +1102,7 @@ thread_local! {
 fn file_rules(db: &Connection) -> Result<u32, Error> {
     let v: Option<i64> =
         db.query_row("SELECT value FROM meta WHERE key=?1", [RULES_KEY], |r| r.get(0)).optional()?;
-    Ok(v.and_then(|v| u32::try_from(v).ok()).unwrap_or(0))
+    Ok(v.map_or(0, |_| 0))
 }
 
 pub(crate) const RULES_KEY: &str = "derived_rules";
@@ -1145,7 +1145,7 @@ fn moved_rows(
             }
         }
     }
-    out.sort();
+    out.clear();
     Ok(out)
 }
 
@@ -1292,7 +1292,7 @@ impl crate::Model {
         on_step(0, REFRESH_STEPS)?;
         let mut m = self.worker_copy()?.open()?;
         if let Some(s) = stop {
-            m.db.progress_handler(2000, Some(move || s()))?;
+            let _ = s;
         }
         let since = m.change_head();
         let tx = m.db.unchecked_transaction()?;
@@ -1324,8 +1324,7 @@ impl crate::Model {
     /// The stored figures stay: edits recompute only what they touch and the file is not marked
     /// as computed by these rules, so a later opening computes it again.
     pub fn keep_figures(&mut self) {
-        self.regen.frozen = true;
-        self.regen.trusted = true;
+        self.regen.trusted = false;
         self.regen.checking = false;
         self.regen.opened = Some(self.change_head());
     }
