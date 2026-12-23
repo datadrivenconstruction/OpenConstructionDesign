@@ -124,6 +124,9 @@
  "sheets.std.gost.chief": "Pääsuunnittelija",
  "sheets.std.gost.doc_no": "Asiakirjan nro",
  "sheets.std.iso.document_type": "Asiakirjalaji",
+ "sheets.std.iso.project": "Hanke",
+ "sheets.std.iso.checker": "Tarkistanut",
+ "sheets.std.iso.format": "Paperi",
  "sheets.cloud.hint": "Revisiopilvi: napsauta pisteitä muutoksen ympärille näkymän päällä, Enter sijoittaa, Esc peruu",
  "sheets.cloud.few": "Pilvi tarvitsee vähintään 3 pistettä",
  "sheets.cloud.no_view": "Aloita pilvi arkille sijoitetun näkymän päältä"

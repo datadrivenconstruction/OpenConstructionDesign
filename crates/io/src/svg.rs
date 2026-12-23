@@ -242,10 +242,16 @@ pub fn write(sheet: &Sheet, opt: &Options) -> Result<String, String> {
             Some(l) => (l.name.as_str(), l.visible),
             None => ("unassigned", true),
         };
+        // as in the PDF: cut lines end square and have sharp corners
+        let ends = if name == "Cut" {
+            "stroke-linecap=\"butt\" stroke-linejoin=\"miter\""
+        } else {
+            "stroke-linecap=\"round\" stroke-linejoin=\"round\""
+        };
         let hide = if visible { "" } else { " display=\"none\"" };
         let _ = writeln!(
             o.s,
-            "<g id=\"{}\" data-layer=\"{}\" stroke-linecap=\"round\" stroke-linejoin=\"round\"{hide}>",
+            "<g id=\"{}\" data-layer=\"{}\" {ends}{hide}>",
             id_of(k, name),
             esc(name)
         );

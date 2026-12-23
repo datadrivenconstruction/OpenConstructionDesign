@@ -117,7 +117,7 @@ pub(super) fn clip(a: Pt, b: Pt, rings: &[Vec<Pt>]) -> Vec<[Pt; 2]> {
     out
 }
 
-fn inside(p: Pt, r: &[Pt]) -> bool {
+pub(super) fn inside(p: Pt, r: &[Pt]) -> bool {
     let mut c = false;
     for i in 0..r.len() {
         let (a, b) = (r[i], r[(i + 1) % r.len()]);
@@ -179,6 +179,51 @@ pub(super) fn strokes(sym: Symbol, rings: &[Vec<Pt>]) -> Vec<[Pt; 2]> {
     raw.into_iter()
         .flat_map(|s| clip(s[0], s[1], rings))
         .collect()
+}
+
+/// Stones of concrete: rows and columns apart, and the size of the larger one, paper mm.
+const STONE_STEP: f64 = 9.0;
+const STONE: f64 = 1.5;
+
+/// The stones of `rings`: small triangles, scattered but the same on every print, none cut by
+/// an edge.
+fn stones(rings: &[Vec<Pt>]) -> Vec<Vec<Pt>> {
+    let Some(r) = rings.first() else { return vec![] };
+    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for p in r {
+        for k in 0..2 {
+            (lo[k], hi[k]) = (lo[k].min(p[k]), hi[k].max(p[k]));
+        }
+    }
+    let (nx, ny) = (((hi[0] - lo[0]) / STONE_STEP).ceil() as usize, ((hi[1] - lo[1]) / STONE_STEP).ceil() as usize);
+    let mut out = vec![];
+    for i in 0..nx.min(200) {
+        for j in 0..ny.min(200) {
+            let h = (i * 7919 + j * 104_729 + i * j * 31) % 997;
+            let part = |m: usize| (h % m) as f64 / m as f64;
+            let c = [lo[0] + (i as f64 + 0.2 + 0.6 * part(13)) * STONE_STEP, lo[1] + (j as f64 + 0.2 + 0.6 * part(17)) * STONE_STEP];
+            let (size, turn) = (STONE * (0.6 + 0.4 * part(5)), part(23) * std::f64::consts::TAU);
+            let at = |k: usize, s: f64| {
+                let a = turn + k as f64 * std::f64::consts::TAU / 3.0;
+                [c[0] + s * a.cos(), c[1] + s * a.sin()]
+            };
+            // with air around it, so it touches no contour
+            let clear = (0..3).all(|k| rings.iter().filter(|r| inside(at(k, 2.0 * size), r)).count() % 2 == 1);
+            if clear {
+                out.push((0..3).map(|k| at(k, size)).collect());
+            }
+        }
+    }
+    out
+}
+
+/// Stones over the hatch of carrying concrete in a detail: a screed has none.
+pub(super) fn aggregate(pen: &mut Pen<'_>, rs: &[Vec<Pt>], material: &str, scale: f64, weight: f64) {
+    if scale <= DETAIL_MAX && ddc_model::material_look::look_of(material).is_some_and(|l| l.key == "concrete") {
+        for s in stones(rs) {
+            pen.line(s, true, weight, HATCH);
+        }
+    }
 }
 
 /// Draws the detail symbol of `material`; false when the ordinary hatch is wanted.
@@ -269,6 +314,15 @@ mod tests {
             let across = ((b[0] - a[0]) * -s + (b[1] - a[1]) * c).abs();
             assert!(across > 20.0 * 0.8, "{across}");
         }
+    }
+
+    #[test]
+    fn the_stones_of_concrete_lie_inside_and_stay_where_they_are() {
+        let r = rect(60.0, 40.0);
+        let s = stones(&r);
+        assert!(s.len() >= 12, "{}", s.len());
+        assert!(s.iter().flatten().all(|p| p[0] > 0.3 && p[0] < 59.7 && p[1] > 0.3 && p[1] < 39.7), "{s:?}");
+        assert_eq!(s, stones(&r));
     }
 
     #[test]

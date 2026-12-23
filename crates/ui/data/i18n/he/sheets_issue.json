@@ -124,6 +124,9 @@
  "sheets.std.gost.chief": "מהנדס ראשי",
  "sheets.std.gost.doc_no": "מס' מסמך",
  "sheets.std.iso.document_type": "סוג מסמך",
+ "sheets.std.iso.project": "פרויקט",
+ "sheets.std.iso.checker": "נבדק על ידי",
+ "sheets.std.iso.format": "נייר",
  "sheets.cloud.hint": "ענן גרסה: לחצו נקודות סביב השינוי מעל תצוגה, Enter ממקם, Esc מבטל",
  "sheets.cloud.few": "ענן צריך 3 נקודות או יותר",
  "sheets.cloud.no_view": "התחילו את הענן מעל תצוגה שממוקמת בגיליון"

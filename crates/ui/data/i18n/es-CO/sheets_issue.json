@@ -1,4 +1,7 @@
 {
+ "sheets.std.iso.project": "Proyecto",
+ "sheets.std.iso.checker": "Comprobado por",
+ "sheets.std.iso.format": "Papel",
  "cmd.view.issue_revision": "Emitir revisión…",
  "cmd.view.place_sheet_list": "Colocar lista de planos",
  "cmd.view.place_legend": "Colocar leyenda",

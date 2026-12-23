@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use ddc_model::{DimRef, Model, Side, TagCat, TagHost, ViewPrim, ViewRef, DSET_FIELD};
+use ddc_model::{DimRef, Model, TagCat, TagHost, ViewPrim, ViewRef, DSET_FIELD};
 
 use super::dset_blocks::{opening_types, BLOCKS, OPENING_TYPES, TOTAL};
 use super::set::{view_drawing, Ctx};
@@ -37,6 +37,8 @@ pub const FINDINGS: [(&str, &str); 18] = [
 
 /// Names listed in one finding; the count says how many there are in all.
 const NAMED: usize = 12;
+type P = (f64, f64);
+
 /// An opening edge and a dimension end are the same place, m.
 const SAME: f64 = 0.02;
 /// Project fields a title block has to show.
@@ -166,18 +168,17 @@ fn rooms(m: &Model, level: i64) -> Result<Vec<(i64, String, String)>, SheetError
 /// Openings a plan's dimensions reach: both jambs at ends of dimensions along the wall, or a
 /// model dimension attached to them.
 fn dimensioned(m: &Model, level: i64, prims: &[ViewPrim], all: &[Opening]) -> Result<HashSet<i64>, SheetError> {
-    let (mut xs, mut ys) = (vec![], vec![]);
+    // the ends of every dimension and the way it measures; None: both ways
+    let mut reach: Vec<(P, Option<P>)> = vec![];
     let mut out = HashSet::new();
     for p in prims {
         match p {
-            ViewPrim::Dim { side, a, b, .. } => match side {
-                Side::West | Side::East => ys.extend([a.1, b.1]),
-                _ => xs.extend([a.0, b.0]),
-            },
-            ViewPrim::Measure { a, b, .. } => {
-                xs.extend([a.0, b.0]);
-                ys.extend([a.1, b.1]);
+            ViewPrim::Dim { a, b, .. } => {
+                let l = (b.0 - a.0).hypot(b.1 - a.1).max(1e-9);
+                let u = ((b.0 - a.0) / l, (b.1 - a.1) / l);
+                reach.extend([(*a, Some(u)), (*b, Some(u))]);
             }
+            ViewPrim::Measure { a, b, .. } => reach.extend([(*a, None), (*b, None)]),
             _ => {}
         }
     }
@@ -190,13 +191,14 @@ fn dimensioned(m: &Model, level: i64, prims: &[ViewPrim], all: &[Opening]) -> Re
     }
     for o in all {
         let [a, b] = o.ends;
-        let has = |v: &[f64], t: f64| v.iter().any(|x| (x - t).abs() < SAME);
-        let along_x = (b.0 - a.0).abs() >= (b.1 - a.1).abs();
-        let on = match along_x {
-            true => has(&xs, a.0) && has(&xs, b.0),
-            false => has(&ys, a.1) && has(&ys, b.1),
+        let l = (b.0 - a.0).hypot(b.1 - a.1).max(1e-9);
+        let v = ((b.0 - a.0) / l, (b.1 - a.1) / l);
+        let has = |t: P| {
+            reach.iter().any(|(q, u)| {
+                u.is_none_or(|u| (u.0 * v.1 - u.1 * v.0).abs() < 1e-3) && ((q.0 - t.0) * v.0 + (q.1 - t.1) * v.1).abs() < SAME
+            })
         };
-        if on {
+        if has(a) && has(b) {
             out.insert(o.id);
         }
     }
