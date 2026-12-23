@@ -318,7 +318,7 @@ pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
                 });
                 let any = dlg.list.iter().any(|d| d.on);
                 kit::dialog_footer(ui, |ui| {
-                    ui.add_enabled_ui(any, |ui| go = kit::primary_click(ui, save_label(c), None));
+                    crate::off_why::gate(ui, any, "pick", |ui| go = kit::primary_click(ui, save_label(c), None));
                     cancel = kit::secondary_button(ui, c.t("dlg.cancel")).clicked();
                 });
             });

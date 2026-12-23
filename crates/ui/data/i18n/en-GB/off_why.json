@@ -1,0 +1,16 @@
+{
+ "off_why.pick": "Select something first",
+ "off_why.unchanged": "There are no changes yet",
+ "off_why.name": "Fill in the required field first",
+ "off_why.busy": "Wait until the current task ends",
+ "off_why.locked": "This is locked here",
+ "off_why.empty": "There is nothing to work with yet",
+ "off_why.errors": "Fix the errors first",
+ "off_why.end": "Already at the end of the list",
+ "off_why.done": "This is already done",
+ "off_why.window": "Close the open window first",
+ "off_why.option": "Turn on the option it depends on first",
+ "off_why.limit": "The limit is reached",
+ "off_why.step": "Finish the current drawing step first",
+ "off_why.unavailable": "Not available at the moment"
+}

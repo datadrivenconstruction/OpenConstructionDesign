@@ -1915,7 +1915,7 @@ impl EditorApp {
             .map(|c| c.icon.clone())
             .unwrap_or_default();
         let s = &mut self.sh;
-        ui.add_enabled_ui(enabled, |ui| {
+        crate::off_why::gate(ui, enabled, "unavailable", |ui| {
             widgets::icon_button(ui, &mut s.icons, &s.theme, &icon, on, &tip)
         })
         .inner

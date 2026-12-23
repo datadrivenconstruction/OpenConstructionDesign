@@ -393,7 +393,7 @@ fn rule_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, w: &mut Win, r: &RuleRow, cat
         let before = w.edits.get(id).copied();
         let mut e = before.unwrap_or_default();
         let mut x = shown(r, before.as_ref());
-        ui.add_enabled_ui(!locked, |ui| {
+        crate::off_why::gate(ui, !locked, "locked", |ui| {
             if !d.options.is_empty() {
                 let opts: Vec<&str> = d.options.iter().map(String::as_str).collect();
                 let was = (x.max(0.0) as usize).min(opts.len() - 1);

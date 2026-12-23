@@ -231,7 +231,7 @@ impl Drawings {
         }
         let on = self.edit.fillet.on;
         let enabled = self.edit.draw.is_none();
-        ui.add_enabled_ui(enabled, |ui| {
+        crate::off_why::gate(ui, enabled, "step", |ui| {
             ui.horizontal(|ui| {
                 ui.label(tr("dwgfillet.radius"));
                 ui.add(

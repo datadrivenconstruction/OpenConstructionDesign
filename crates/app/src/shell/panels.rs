@@ -83,7 +83,7 @@ impl EditorApp {
             let id = ui.id().with("file.menu");
             let open = egui::Popup::is_id_open(ui.ctx(), id.with("popup"));
             let enabled = !self.project_ui.modal();
-            ui.add_enabled_ui(enabled, |ui| {
+            crate::off_why::gate(ui, enabled, "window", |ui| {
                 let m = shell_kit::MenuTitle {
                     id,
                     name: &name,

@@ -1340,8 +1340,7 @@ impl EditorApp {
                     .error(gap_err.is_some())
                     .error_text(&err_text)
                     .show(ui, th);
-                let r = ui
-                    .add_enabled_ui(gap_err.is_none() && block.is_none(), |ui| {
+                let r = crate::off_why::gate(ui, gap_err.is_none() && block.is_none(), "errors", |ui| {
                         Button::secondary(&self.t("clash_list.apply_fix")).show(ui, th)
                     })
                     .inner;

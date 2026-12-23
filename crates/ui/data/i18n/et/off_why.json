@@ -1,0 +1,16 @@
+{
+ "off_why.pick": "Valige kõigepealt midagi",
+ "off_why.unchanged": "Muudatusi veel pole",
+ "off_why.name": "Täitke kõigepealt nõutav väli",
+ "off_why.busy": "Oodake, kuni käimasolev ülesanne lõpeb",
+ "off_why.locked": "See on siin lukus",
+ "off_why.empty": "Veel pole millegagi töötada",
+ "off_why.errors": "Parandage kõigepealt vead",
+ "off_why.end": "Juba loendi lõpus",
+ "off_why.done": "See on juba tehtud",
+ "off_why.window": "Sulgege kõigepealt avatud aken",
+ "off_why.option": "Lülitage kõigepealt sisse valik, millest see sõltub",
+ "off_why.limit": "Piir on saavutatud",
+ "off_why.step": "Lõpetage kõigepealt pooleliolev joonestamise samm",
+ "off_why.unavailable": "Praegu pole saadaval"
+}

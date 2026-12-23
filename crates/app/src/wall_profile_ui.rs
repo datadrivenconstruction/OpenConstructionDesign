@@ -227,7 +227,7 @@ fn point_rows(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) {
                 }
                 let off = n <= 3;
                 let tip = cat.t("wprof.remove_pt");
-                let x = ui.add_enabled_ui(!off, |ui| {
+                let x = crate::off_why::gate(ui, !off, "unavailable", |ui| {
                     Button::quiet("\u{d7}").small().tooltip(&tip, "").show(ui, &th)
                 });
                 if x.inner.clicked() {

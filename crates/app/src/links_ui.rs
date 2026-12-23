@@ -829,8 +829,7 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                             ui.horizontal(|ui| {
                                 let can = can_apply(refused, &draft, &l.xf);
                                 let label = t("links.apply");
-                                let clicked = ui
-                                    .add_enabled_ui(can, |ui| {
+                                let clicked = crate::off_why::gate(ui, can, "unavailable", |ui| {
                                         if can {
                                             ddc_ui::widgets::Button::primary(&label).show(ui, &th)
                                         } else {

@@ -590,7 +590,7 @@ fn device_row(ui: &mut egui::Ui, cx: &Cx, w: &MepBrowser, d: &MepDeviceRow, acts
     let (unit, mut v) = (flow.name(cat), flow.shown(d.flow));
     let out = ui
         .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_enabled_ui(!d.source, |ui| {
+            crate::off_why::gate(ui, !d.source, "unavailable", |ui| {
                 NumberField::new(("mep_flow", d.comp, &d.connector), &mut v, number_format(cx.ru))
                     .labelled_by(cap.id, &d.connector)
                     .decimals(flow.decimals)

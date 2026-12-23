@@ -1,0 +1,16 @@
+{
+ "off_why.pick": "Najprije nešto odaberite",
+ "off_why.unchanged": "Još nema promjena",
+ "off_why.name": "Najprije ispunite potrebno polje",
+ "off_why.busy": "Pričekajte da završi tekući zadatak",
+ "off_why.locked": "Ovdje je zaključano",
+ "off_why.empty": "Još nema ničega za obradu",
+ "off_why.errors": "Najprije ispravite pogreške",
+ "off_why.end": "Već ste na kraju popisa",
+ "off_why.done": "To je već učinjeno",
+ "off_why.window": "Najprije zatvorite otvoreni prozor",
+ "off_why.option": "Najprije uključite mogućnost o kojoj ovisi",
+ "off_why.limit": "Dosegnuto je ograničenje",
+ "off_why.step": "Najprije dovršite trenutačni korak crtanja",
+ "off_why.unavailable": "Trenutačno nije dostupno"
+}

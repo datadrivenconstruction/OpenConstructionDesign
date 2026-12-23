@@ -1,0 +1,16 @@
+{
+ "off_why.pick": "Selecione algo primeiro",
+ "off_why.unchanged": "Ainda não há alterações",
+ "off_why.name": "Preencha primeiro o campo necessário",
+ "off_why.busy": "Aguarde o término da tarefa em andamento",
+ "off_why.locked": "Bloqueado aqui",
+ "off_why.empty": "Ainda não há nada para trabalhar",
+ "off_why.errors": "Corrija os erros primeiro",
+ "off_why.end": "Já está no fim da lista",
+ "off_why.done": "Isso já foi feito",
+ "off_why.window": "Feche primeiro a janela aberta",
+ "off_why.option": "Ative primeiro a opção da qual depende",
+ "off_why.limit": "O limite foi atingido",
+ "off_why.step": "Conclua primeiro a etapa de desenho atual",
+ "off_why.unavailable": "Indisponível no momento"
+}

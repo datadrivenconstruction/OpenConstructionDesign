@@ -4,6 +4,7 @@
 //! the properties panel (layout, bar type, measured quantities; axis offsets and releases), and
 //! the delete items. Both families are hosted: they never move on their own, their reasons say so.
 
+use crate::off_why::Why as _;
 use super::{Family, Rings};
 use crate::geom_props::{Effect, Row, Unit};
 use crate::editor::{Editor, OpFn, Sel};
@@ -630,7 +631,7 @@ pub fn panel_axis(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
         .add_enabled(
             stored.is_some(),
             egui::Button::new(tr("elem.axis.reset", &[])),
-        )
+        ).why_off("empty")
         .on_hover_text(tr("elem.axis.hint", &[]))
         .clicked();
     if reset {

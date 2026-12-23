@@ -3,6 +3,7 @@
 //! The Checks tab of an applied result: what the model's rules find on its elements now and did
 //! not find, or found less badly, just before it. The earlier state comes from a trial run.
 
+use crate::off_why::Why as _;
 use super::checks::{element_list, message, tone_of};
 use super::kit::{self, space, Button, Tone};
 use super::result_tabs::{self, Count, ModelKey, ResultInfo, AUTO_MAX, BODY_MAX};
@@ -266,7 +267,7 @@ fn hit(
                 .small()
                 .enabled(!busy)
                 .tooltip(&tip, "")
-                .show(ui, th)
+                .show(ui, th).why_off("busy")
                 .clicked()
             {
                 let els = element_list(&f.elements);

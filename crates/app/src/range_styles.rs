@@ -182,8 +182,7 @@ fn style_cells(
         .as_ref()
         .and_then(|s| names.iter().position(|n| *n == s.pattern))
         .unwrap_or(0);
-    let r = ui
-        .add_enabled_ui(cur.is_some(), |ui| {
+    let r = crate::off_why::gate(ui, cur.is_some(), "pick", |ui| {
             widgets::dropdown(ui, th, (id.0, id.1, "pattern"), &mut sel, &pat_refs, Some(PICK_W))
         })
         .inner;
@@ -235,8 +234,7 @@ pub fn show(
         if kit::primary_action(ui, t(ru, "draw_quality.apply"), blocked) {
             st.apply(ed, level);
         }
-        let revert = ui
-            .add_enabled_ui(!same, |ui| {
+        let revert = crate::off_why::gate(ui, !same, "unchanged", |ui| {
                 widgets::Button::quiet(&t(ru, "draw_quality.revert")).show(ui, &th).clicked()
             })
             .inner;

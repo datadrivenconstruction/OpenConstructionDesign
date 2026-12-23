@@ -1526,8 +1526,7 @@ impl Painter<'_> {
                 };
                 let id = sb_id(salt_of(*item)).with("row");
                 let trail = Trail::Text(&trail);
-                let hit = ui
-                    .add_enabled_ui(enabled, |ui| {
+                let hit = crate::off_why::gate(ui, enabled, "unavailable", |ui| {
                         menu_row_at(ui, th, icons, ch.icon, &label, trail, false, Some(id))
                     })
                     .inner;
@@ -2015,8 +2014,7 @@ impl Painter<'_> {
         up_menu(resp, |ui| {
             let busy = matches!(v.save, SaveState::Saving);
             let t = c.t("sb.save.save");
-            let r = ui
-                .add_enabled_ui(!busy, |ui| {
+            let r = crate::off_why::gate(ui, !busy, "busy", |ui| {
                     menu_row(
                         ui,
                         th,

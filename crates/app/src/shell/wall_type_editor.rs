@@ -481,7 +481,7 @@ fn table(
             }
             ui.add_space(space::XS);
             let full = n >= MAX_LAYERS;
-            let add = ui.add_enabled_ui(!full, |ui| {
+            let add = crate::off_why::gate(ui, !full, "limit", |ui| {
                 widgets::Button::secondary(crate::tr_str(ru, "wall_type.wt.add_layer")).show(ui, th)
             });
             if add.inner.clicked() && !full {

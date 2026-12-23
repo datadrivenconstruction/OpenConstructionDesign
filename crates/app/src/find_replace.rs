@@ -592,8 +592,7 @@ fn body(
             let clicked = if f.primary {
                 primary_click_tip(ui, label, (!f.enabled).then_some(why.as_str()), &tip)
             } else {
-                let r = ui
-                    .add_enabled_ui(f.enabled, |ui| {
+                let r = crate::off_why::gate(ui, f.enabled, "unavailable", |ui| {
                         ddc_ui::widgets::Button::secondary(&label).show(ui, &th)
                     })
                     .inner;

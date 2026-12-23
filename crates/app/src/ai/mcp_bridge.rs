@@ -292,7 +292,7 @@ fn status_row(
 pub(crate) fn port_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, lang: ddc_ui::Lang, port: u16, locked: bool) -> (Option<u16>, egui::Rect) {
     let mut rect = egui::Rect::NOTHING;
     let mut changed = None;
-    ui.add_enabled_ui(!locked, |ui| {
+    crate::off_why::gate(ui, !locked, "locked", |ui| {
         let text = crate::tr_in(lang, "mcp.set.port", &[]);
         form_row(ui, th, &text, |ui, lid| {
             let mut v = f64::from(port);

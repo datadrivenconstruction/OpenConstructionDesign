@@ -1,0 +1,16 @@
+{
+ "off_why.pick": "Valitse ensin jotakin",
+ "off_why.unchanged": "Muutoksia ei vielä ole",
+ "off_why.name": "Täytä ensin vaadittu kenttä",
+ "off_why.busy": "Odota, että käynnissä oleva tehtävä päättyy",
+ "off_why.locked": "Tämä on lukittu tässä",
+ "off_why.empty": "Vielä ei ole mitään käsiteltävää",
+ "off_why.errors": "Korjaa ensin virheet",
+ "off_why.end": "Olet jo luettelon lopussa",
+ "off_why.done": "Tämä on jo tehty",
+ "off_why.window": "Sulje ensin avoin ikkuna",
+ "off_why.option": "Ota ensin käyttöön asetus, josta tämä riippuu",
+ "off_why.limit": "Raja on saavutettu",
+ "off_why.step": "Viimeistele ensin nykyinen piirtovaihe",
+ "off_why.unavailable": "Ei ole juuri nyt käytettävissä"
+}

@@ -292,8 +292,7 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
         checkbox(ui, &th, &mut st.embed, &t("mat_texture.tex.embed")).on_hover_text(t("mat_texture.tex.embed_tip"));
         let can = !st.path.trim().is_empty();
         let use_l = t("mat_texture.tex.use_image");
-        if ui
-            .add_enabled_ui(can, |ui| kit::secondary_button(ui, use_l))
+        if crate::off_why::gate(ui, can, "name", |ui| kit::secondary_button(ui, use_l))
             .inner
             .clicked()
         {

@@ -844,7 +844,7 @@ pub fn primary_button(
 ) -> egui::Response {
     let text: egui::WidgetText = text.into();
     let th = ddc_ui::theme::of(ui.ctx());
-    ui.add_enabled_ui(enabled, |ui| Button::primary(text.text()).show(ui, &th))
+    crate::off_why::gate(ui, enabled, "unavailable", |ui| Button::primary(text.text()).show(ui, &th))
         .inner
 }
 
@@ -946,7 +946,7 @@ pub fn confirm_danger_button(
 
 fn danger_with(ui: &mut egui::Ui, text: String, enabled: bool, filled: bool) -> egui::Response {
     let th = ddc_ui::theme::of(ui.ctx());
-    ui.add_enabled_ui(enabled, |ui| {
+    crate::off_why::gate(ui, enabled, "unavailable", |ui| {
         // egui clicks a focused button on Enter; a Tab-focused Discard must not take it
         let id = ui.next_auto_id();
         if ui.memory(|m| m.has_focus(id)) {

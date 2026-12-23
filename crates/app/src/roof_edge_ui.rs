@@ -752,7 +752,7 @@ const NO_W: f32 = control::HIT_MIN;
 /// Square icon button; false clicks while disabled.
 fn icon_btn(ui: &mut egui::Ui, th: &Theme, icon: &str, enabled: bool, tip: &str) -> bool {
     let ctx = ui.ctx().clone();
-    ui.add_enabled_ui(enabled, |ui| {
+    crate::off_why::gate(ui, enabled, "unavailable", |ui| {
         widgets::with_icons(&ctx, |icons| {
             widgets::icon_button(ui, icons, th, icon, false, tip)
         })
@@ -764,7 +764,7 @@ fn icon_btn(ui: &mut egui::Ui, th: &Theme, icon: &str, enabled: bool, tip: &str)
 /// Quiet destructive delete icon (danger glyph on hover); false clicks while disabled.
 fn icon_del(ui: &mut egui::Ui, th: &Theme, enabled: bool, tip: &str) -> bool {
     let ctx = ui.ctx().clone();
-    ui.add_enabled_ui(enabled, |ui| {
+    crate::off_why::gate(ui, enabled, "unavailable", |ui| {
         widgets::with_icons(&ctx, |icons| {
             widgets::icon_button_danger(ui, icons, th, "delete", tip)
         })

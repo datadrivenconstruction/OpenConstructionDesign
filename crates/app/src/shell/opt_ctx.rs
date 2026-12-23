@@ -143,8 +143,7 @@ fn modify_row(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, mods: &[ModB
     let mut run = None;
     for m in mods {
         let on = m.reason.is_none();
-        let resp = ui
-            .add_enabled_ui(on, |ui| {
+        let resp = crate::off_why::gate(ui, on, "unavailable", |ui| {
                 if captions {
                     return widgets::Button::quiet(&m.label).small().show_icon(ui, th, icons, &m.icon);
                 }

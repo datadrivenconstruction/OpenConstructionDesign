@@ -269,7 +269,7 @@ pub fn apply(ed: &mut Editor, ru: bool, ask: &Ask) -> Result<String, String> {
 }
 
 fn small_btn(ui: &mut egui::Ui, th: &Theme, label: &str, primary: bool, enabled: bool) -> egui::Response {
-    ui.add_enabled_ui(enabled, |ui| {
+    crate::off_why::gate(ui, enabled, "unavailable", |ui| {
         let b = if primary { widgets::Button::primary(label) } else { widgets::Button::quiet(label) };
         b.small().show(ui, th)
     })

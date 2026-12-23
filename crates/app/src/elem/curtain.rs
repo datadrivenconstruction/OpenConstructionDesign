@@ -5,6 +5,7 @@
 //! Plan grips live in `grips.rs` (`Kind::Curtain`): ends, move, arc. Every drag is one model
 //! operation, so one undo restores it.
 
+use crate::off_why::Why as _;
 use crate::edit3d::grips::{elev, lifted, p3, Axis3, Grip3, Provider, Role3};
 use crate::edit3d::pick::{Cat, Target};
 use crate::editor::cw::{panel_of, PANEL_KINDS};
@@ -223,14 +224,14 @@ pub fn panel_section(ui: &mut egui::Ui, ed: &mut Editor, id: i64, k: u32) -> boo
         let prev = neighbour(n, k, false);
         let next = neighbour(n, k, true);
         if ui
-            .add_enabled(prev.is_some(), egui::Button::new("<"))
+            .add_enabled(prev.is_some(), egui::Button::new("<")).why_off("end")
             .on_hover_text(tr("curtain_props.cw.prev", &[]))
             .clicked()
         {
             go = prev.map(|q| Sel::Panel(id, q));
         }
         if ui
-            .add_enabled(next.is_some(), egui::Button::new(">"))
+            .add_enabled(next.is_some(), egui::Button::new(">")).why_off("end")
             .on_hover_text(tr("curtain_props.cw.next", &[]))
             .clicked()
         {

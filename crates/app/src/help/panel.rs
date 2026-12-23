@@ -143,8 +143,7 @@ fn chip(ui: &mut egui::Ui, th: &Theme, p: &ChipParts) -> bool {
     if !row_start && ui.available_rect_before_wrap().width() < whole + keys_w {
         ui.end_row();
     }
-    let resp = ui
-        .add_enabled_ui(p.enabled, |ui| {
+    let resp = crate::off_why::gate(ui, p.enabled, "unavailable", |ui| {
             widgets::with_icons(&ctx, |icons| {
                 Button::secondary(&p.label)
                     .small()

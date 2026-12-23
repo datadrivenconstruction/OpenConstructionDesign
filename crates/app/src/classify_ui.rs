@@ -301,8 +301,7 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
     let (mut go, mut clear, mut close) = (false, false, false);
     kit::dialog_footer(ui, |ui| {
         go = kit::primary_action(ui, cat.t("cls.assign"), block.as_deref());
-        clear = ui
-            .add_enabled_ui(!clear_block, |ui| kit::secondary_button(ui, cat.t("cls.clear")))
+        clear = crate::off_why::gate(ui, !clear_block, "unavailable", |ui| kit::secondary_button(ui, cat.t("cls.clear")))
             .inner
             .clicked();
         close = kit::cancel_button(ui, cat.t("dlg.close")).clicked();

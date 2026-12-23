@@ -2508,7 +2508,7 @@ impl EditorApp {
                                         let room = (ui.available_width() - tail)
                                             .max(ddc_ui::theme::control::CHECK);
                                         // all its rows refused: shown, never tickable
-                                        ui.add_enabled_ui(!p.blocked(), |ui| {
+                                        crate::off_why::gate(ui, !p.blocked(), "errors", |ui| {
                                             ui.set_max_width(room);
                                             let on = &mut p.accept;
                                             ddc_ui::widgets::checkbox(ui, &cth, on, &what);

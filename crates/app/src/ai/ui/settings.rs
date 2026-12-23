@@ -3,6 +3,7 @@
 //! Connections, project policy and the MCP policy. The key goes from a password field straight to
 //! the OS store; afterwards the form only knows whether one is stored. No `Debug` on this state.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button, Dialog, DialogSize};
 use super::{connect, keys, logic, simple, Action, Cx, PanelUi};
 use crate::ai::{validate, AiError};
@@ -1411,20 +1412,20 @@ fn status_and_footer(
         if blocked.is_some() {
             save = save.tooltip(&block_reason, "");
         }
-        if save.show(ui, th).clicked() {
+        if save.show(ui, th).why_text(&block_reason).clicked() {
             s.save(ctx, cat, acts);
         }
         if Button::secondary(&cat.t("ai.settings.test"))
             .enabled(!busy && missing.is_empty())
             .tooltip(&cat.t("ai.settings.test_tip"), "")
-            .show(ui, th)
+            .show(ui, th).why_off("name")
             .clicked()
         {
             s.spawn(ctx, false);
         }
         if list && Button::quiet(&cat.t("ai.settings.list_models"))
             .enabled(!busy && !missing.contains(&"ai.settings.need_address"))
-            .show(ui, th)
+            .show(ui, th).why_off("name")
             .clicked()
         {
             s.spawn(ctx, true);
@@ -1555,7 +1556,7 @@ fn simple_local(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context)
         .small()
         .enabled(!busy)
         .tooltip(&cat.t("ai.simple.detect_tip"), "")
-        .show(ui, th)
+        .show(ui, th).why_off("busy")
         .clicked()
     {
         s.detect(ctx);

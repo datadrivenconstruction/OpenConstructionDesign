@@ -590,7 +590,7 @@ impl Drawings {
         let has = self.pick.as_ref().is_some_and(|(_, p)| !p.is_empty());
         let mode = self.edit.trim.mode;
         let enabled = self.edit.draw.is_none() && (has || mode != TrimMode::Off);
-        ui.add_enabled_ui(enabled, |ui| {
+        crate::off_why::gate(ui, enabled, "step", |ui| {
             ui.horizontal(|ui| {
                 let rows = [
                     (TrimMode::Trim, "dwg_trim.trim", "dwg_trim.trim_cancel", "dwg_trim.trim_tip"),

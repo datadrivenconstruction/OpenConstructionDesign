@@ -1,0 +1,16 @@
+{
+ "off_why.pick": "Önce bir şey seçin",
+ "off_why.unchanged": "Henüz değişiklik yok",
+ "off_why.name": "Önce gerekli alanı doldurun",
+ "off_why.busy": "Süren görevin bitmesini bekleyin",
+ "off_why.locked": "Burada kilitli",
+ "off_why.empty": "Henüz üzerinde çalışılacak bir şey yok",
+ "off_why.errors": "Önce hataları düzeltin",
+ "off_why.end": "Zaten listenin sonunda",
+ "off_why.done": "Bu zaten yapıldı",
+ "off_why.window": "Önce açık pencereyi kapatın",
+ "off_why.option": "Önce bağlı olduğu seçeneği açın",
+ "off_why.limit": "Sınıra ulaşıldı",
+ "off_why.step": "Önce geçerli çizim adımını bitirin",
+ "off_why.unavailable": "Şu anda kullanılamıyor"
+}

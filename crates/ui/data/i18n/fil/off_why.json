@@ -1,0 +1,16 @@
+{
+ "off_why.pick": "Pumili muna ng isang bagay",
+ "off_why.unchanged": "Wala pang mga pagbabago",
+ "off_why.name": "Punan muna ang kinakailangang patlang",
+ "off_why.busy": "Hintaying matapos ang kasalukuyang gawain",
+ "off_why.locked": "Naka-lock ito rito",
+ "off_why.empty": "Wala pang mapagtatrabahuhan",
+ "off_why.errors": "Ayusin muna ang mga error",
+ "off_why.end": "Nasa dulo na ng listahan",
+ "off_why.done": "Nagawa na ito",
+ "off_why.window": "Isara muna ang bukas na window",
+ "off_why.option": "I-on muna ang opsyong inaasahan nito",
+ "off_why.limit": "Naabot na ang limitasyon",
+ "off_why.step": "Tapusin muna ang kasalukuyang hakbang sa pagguhit",
+ "off_why.unavailable": "Hindi magagamit sa ngayon"
+}

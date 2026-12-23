@@ -6,6 +6,7 @@
 //! and change the parameter, or replace it with a number". The part sizes window lists the
 //! sizes of a family with parameters (such a family does not open by parts in place).
 
+use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -136,7 +137,7 @@ pub(crate) fn name_off(m: &Model, inst: i64, by_type: bool, name: &str) -> Optio
 
 /// A button with a hover hint; `off` is the reason while it cannot be pressed.
 pub(crate) fn button(ui: &mut egui::Ui, th: &Theme, b: Button<'_>, tip: &str, off: Option<&str>) -> bool {
-    ui.add_enabled_ui(off.is_none(), |ui| b.tooltip(off.unwrap_or(tip), "").show(ui, th).clicked()).inner
+    ui.add_enabled_ui(off.is_none(), |ui| b.tooltip(off.unwrap_or(tip), "").show(ui, th).why_text(off.unwrap_or(tip)).clicked()).inner
 }
 
 /// "Only this one, as a new type" with the name field; true when it is pressed.

@@ -961,8 +961,7 @@ pub fn window(
                     }
                     ui.end_row();
                     key_cell(ui, th, Role::Label, l_name, kw);
-                    let out = ui
-                        .add_enabled_ui(d.editable(), |ui| {
+                    let out = crate::off_why::gate(ui, d.editable(), "locked", |ui| {
                             widgets::TextField::new(&mut d.name)
                                 .id_salt("c.td.name")
                                 .width(vw)
@@ -1347,8 +1346,7 @@ fn structure(
                                     ddc_ui::theme::radius::SM,
                                     mat_color(th, &l.material),
                                 );
-                                let r = ui
-                                    .add_enabled_ui(edit, |ui| {
+                                let r = crate::off_why::gate(ui, edit, "locked", |ui| {
                                         widgets::dropdown(
                                             ui,
                                             th,
@@ -1368,7 +1366,7 @@ fn structure(
                                 }
                             });
                             if custom {
-                                ui.add_enabled_ui(edit, |ui| {
+                                crate::off_why::gate(ui, edit, "locked", |ui| {
                                     widgets::TextField::new(&mut l.material)
                                         .id_salt(("c.td.mat.text", i))
                                         .width(mat_w)
@@ -1382,7 +1380,7 @@ fn structure(
                         });
                         ui.vertical(|ui| {
                             line(ui, &mut |ui| {
-                                ui.add_enabled_ui(edit, |ui| {
+                                crate::off_why::gate(ui, edit, "locked", |ui| {
                                     widgets::TextField::new(&mut l.thickness)
                                         .id_salt(("c.td.th", i))
                                         .width(layout::PROP_VALUE)

@@ -1,0 +1,16 @@
+{
+ "off_why.pick": "Avval biror narsani tanlang",
+ "off_why.unchanged": "Hozircha o‘zgarish yo‘q",
+ "off_why.name": "Avval kerakli maydonni to‘ldiring",
+ "off_why.busy": "Bajarilayotgan vazifa tugashini kuting",
+ "off_why.locked": "Bu yerda qulflangan",
+ "off_why.empty": "Hozircha ishlaydigan narsa yo‘q",
+ "off_why.errors": "Avval xatolarni tuzating",
+ "off_why.end": "Ro‘yxat oxiridasiz",
+ "off_why.done": "Bu allaqachon bajarilgan",
+ "off_why.window": "Avval ochiq oynani yoping",
+ "off_why.option": "Avval bog‘liq parametrni yoqing",
+ "off_why.limit": "Chegaraga yetildi",
+ "off_why.step": "Avval joriy chizish bosqichini tugating",
+ "off_why.unavailable": "Hozircha mavjud emas"
+}

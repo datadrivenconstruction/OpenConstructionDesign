@@ -246,8 +246,7 @@ fn set_group(
             let enter = out.committed && ui.input(|i| i.key_pressed(Key::Enter));
             let ready = !typed.trim().is_empty();
             let label = c.t("options.add");
-            let clicked = ui
-                .add_enabled_ui(ready, |ui| Button::secondary(&label).show(ui, th))
+            let clicked = crate::off_why::gate(ui, ready, "name", |ui| Button::secondary(&label).show(ui, th))
                 .inner
                 .clicked();
             if submit(ready, clicked, enter) {
@@ -480,8 +479,7 @@ pub fn frame(w: &mut OptionsWin, a: &mut EditorApp, ctx: &egui::Context) {
                 let enter = out.committed && ui.input(|i| i.key_pressed(Key::Enter));
                 let ready = !w.new_set.trim().is_empty();
                 let label = c.t("options.add_set");
-                let clicked = ui
-                    .add_enabled_ui(ready, |ui| Button::primary(&label).show(ui, th))
+                let clicked = crate::off_why::gate(ui, ready, "name", |ui| Button::primary(&label).show(ui, th))
                     .inner
                     .clicked();
                 if submit(ready, clicked, enter) {

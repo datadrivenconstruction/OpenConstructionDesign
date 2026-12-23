@@ -337,7 +337,7 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
         tr(ru, "shv.a_pdf_per_sheet"),
     ];
     let mut mode = usize::from(p.separate);
-    ui.add_enabled_ui(p.pdf, |ui| {
+    crate::off_why::gate(ui, p.pdf, "option", |ui| {
         if widgets::dropdown(ui, &th, "sheet.print.mode", &mut mode, &modes, Some(OPTIONS_W))
             .changed()
         {
@@ -437,7 +437,7 @@ fn controls(
 ) {
     let th = ddc_ui::theme::of(ui.ctx());
     let idle = p.job.is_none() && p.confirm.is_none();
-    ui.add_enabled_ui(idle, |ui| options(ui, ru, p, lists, ids));
+    crate::off_why::gate(ui, idle, "busy", |ui| options(ui, ru, p, lists, ids));
     if !p.msg.is_empty() {
         ui.add_space(space::MD);
         egui::ScrollArea::vertical()
@@ -470,8 +470,7 @@ fn controls(
         ui.add_space(space::SM);
         let label = msg(ru, "sheets.print.cancel", &[]);
         let off = job.is_cancelling();
-        if ui
-            .add_enabled_ui(!off, |ui| Button::secondary(&label).show(ui, &th))
+        if crate::off_why::gate(ui, !off, "busy", |ui| Button::secondary(&label).show(ui, &th))
             .inner
             .clicked()
         {

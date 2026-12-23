@@ -648,7 +648,7 @@ impl EditorApp {
                 let n = ds.pick.as_ref().map_or(0, |p| p.1.len());
                 ui.horizontal(|ui| {
                     ui.label(crate::tr("dlg.dw.picked", &[("n", &n.to_string())]));
-                    ui.add_enabled_ui(n > 0, |ui| {
+                    crate::off_why::gate(ui, n > 0, "pick", |ui| {
                         if Button::secondary(&crate::tr("drawing_kit.apply_picked", &[]))
                             .show(ui, &th)
                             .clicked()

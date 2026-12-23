@@ -4,6 +4,7 @@
 //! assistant writes the questions from the person's own description; nothing here knows a project
 //! type. Lines read `? question` and `- answer | consequence`. Typing stays free all the time.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button};
 use super::{Action, Cx, Entry, PanelUi};
 use ddc_ui::theme::Role;
@@ -369,7 +370,7 @@ pub(super) fn actions(
         let b = if main { Button::primary(&label) } else { Button::secondary(&label) };
         let on = !last || !ready.is_empty();
         let tip = cat.t(if !on { "ai.ask.send_off" } else if last { "ai.ask.send_tip" } else { "ai.ask.next_tip" });
-        if b.enabled(on).tooltip(&tip, "").show(ui, th).clicked() {
+        if b.enabled(on).tooltip(&tip, "").show(ui, th).why_text(&tip).clicked() {
             if last {
                 send = Some(with_go(ready.clone(), &go));
             } else {

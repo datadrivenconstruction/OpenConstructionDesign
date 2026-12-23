@@ -3,6 +3,7 @@
 //! The work column of an AI tab and the bar over its preview. Drawn after the view area with
 //! the whole app in hand, from the one `PanelUi`; the actions run after the draw.
 
+use crate::off_why::Why as _;
 use super::kit::{self, space, Button, Tone};
 use super::modes::{
     build_step, AiMode, BuildForm, BuildStep, Layout, Preview, OUTPUTS,
@@ -589,7 +590,7 @@ fn brief_send(
         Button::primary(&cat.t("ai_modes.build.generate"))
             .enabled(ready && has)
             .tooltip(&cat.t("ai_modes.build.generate_tip"), "Ctrl+Enter")
-            .show(ui, th)
+            .show(ui, th).why_off("unavailable")
             .clicked()
     });
     if (by_key || clicked) && ready && has {

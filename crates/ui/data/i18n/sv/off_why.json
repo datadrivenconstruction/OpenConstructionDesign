@@ -1,0 +1,16 @@
+{
+ "off_why.pick": "Markera något först",
+ "off_why.unchanged": "Inga ändringar ännu",
+ "off_why.name": "Fyll i det obligatoriska fältet först",
+ "off_why.busy": "Vänta tills den pågående uppgiften är klar",
+ "off_why.locked": "Låst här",
+ "off_why.empty": "Det finns inget att arbeta med ännu",
+ "off_why.errors": "Rätta felen först",
+ "off_why.end": "Redan i slutet av listan",
+ "off_why.done": "Detta är redan gjort",
+ "off_why.window": "Stäng det öppna fönstret först",
+ "off_why.option": "Slå först på alternativet det beror på",
+ "off_why.limit": "Gränsen är nådd",
+ "off_why.step": "Slutför det aktuella ritsteget först",
+ "off_why.unavailable": "Inte tillgängligt just nu"
+}

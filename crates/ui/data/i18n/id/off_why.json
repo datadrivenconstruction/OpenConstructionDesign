@@ -1,0 +1,16 @@
+{
+ "off_why.pick": "Pilih sesuatu dahulu",
+ "off_why.unchanged": "Belum ada perubahan",
+ "off_why.name": "Isi dahulu bidang yang diperlukan",
+ "off_why.busy": "Tunggu hingga tugas yang berjalan selesai",
+ "off_why.locked": "Terkunci di sini",
+ "off_why.empty": "Belum ada yang bisa dikerjakan",
+ "off_why.errors": "Perbaiki dahulu kesalahannya",
+ "off_why.end": "Sudah di akhir daftar",
+ "off_why.done": "Ini sudah dilakukan",
+ "off_why.window": "Tutup dahulu jendela yang terbuka",
+ "off_why.option": "Aktifkan dahulu opsi yang menjadi syaratnya",
+ "off_why.limit": "Batas sudah tercapai",
+ "off_why.step": "Selesaikan dahulu langkah menggambar saat ini",
+ "off_why.unavailable": "Belum tersedia saat ini"
+}

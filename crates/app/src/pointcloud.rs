@@ -1206,7 +1206,7 @@ fn pinned(ui: &mut egui::Ui, cat: &ddc_ui::Catalog, th: &ddc_ui::Theme, st: &mut
                 },
             );
             let l = if r.view.cancelling { cat.t("job.cancelling") } else { cat.t("pointcloud.cancel") };
-            let b = ui.add_enabled_ui(!r.view.cancelling, |ui| {
+            let b = crate::off_why::gate(ui, !r.view.cancelling, "busy", |ui| {
                 Button::secondary(&l).min_width(cw).tooltip(&r.tip, "").show(ui, th)
             });
             if b.inner.clicked() {

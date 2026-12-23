@@ -392,7 +392,7 @@ impl EditorApp {
                         } else {
                             "job.cancel"
                         };
-                        let r = ui.add_enabled_ui(can && !cancelling, |ui| {
+                        let r = crate::off_why::gate(ui, can && !cancelling, "busy", |ui| {
                             Button::secondary(&tr(label, &[]))
                                 .min_width(CANCEL_W)
                                 .show(ui, &th)

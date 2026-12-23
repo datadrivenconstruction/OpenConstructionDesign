@@ -474,8 +474,7 @@ impl WallEdit {
             let face = self.faces.first().cloned();
             let tip = crate::tr("edit_panels.we.void_face.tip", &[]);
             let label = crate::tr("edit_panels.we.void_face", &[]);
-            let clicked = ui
-                .add_enabled_ui(face.is_some(), |ui| {
+            let clicked = crate::off_why::gate(ui, face.is_some(), "pick", |ui| {
                     Button::secondary(&label).small().tooltip(&tip, "").show(ui, th).clicked()
                 })
                 .inner;

@@ -562,8 +562,7 @@ fn list_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
     let can_add = !st.new_name.trim().is_empty();
     let mut go = false;
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        let b = ui
-            .add_enabled_ui(can_add, |ui| Button::secondary(&add_label).show(ui, &th))
+        let b = crate::off_why::gate(ui, can_add, "name", |ui| Button::secondary(&add_label).show(ui, &th))
             .inner;
         go = b.clicked();
         let out = TextField::new(&mut st.new_name)
@@ -735,8 +734,7 @@ fn details_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) -> Option<Answer
         });
         let can = !replace_to.is_empty();
         let label_replace = t("view_gfx.mat.replace");
-        let go = ui
-            .add_enabled_ui(can, |ui| Button::secondary(&label_replace).show(ui, &th))
+        let go = crate::off_why::gate(ui, can, "pick", |ui| Button::secondary(&label_replace).show(ui, &th))
             .inner;
         if go.clicked() {
             d.error = None;

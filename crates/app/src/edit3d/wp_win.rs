@@ -374,7 +374,7 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, e: &Edit3d, ed: &Editor, cat: &Catal
             .show(ui, &th);
     });
     let can = !w.name.trim().is_empty();
-    if ui.add_enabled_ui(can, |ui| kit::secondary_button(ui, cat.t("orient_cube.wp.save"))).inner.clicked() {
+    if crate::off_why::gate(ui, can, "name", |ui| kit::secondary_button(ui, cat.t("orient_cube.wp.save"))).inner.clicked() {
         act = Some(Act::Save);
     }
     ui.add_space(space::SM);

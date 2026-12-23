@@ -3,6 +3,7 @@
 //! View graphics in the application: cache of resolved graphics per view (`layer`), drawing of overrides
 //! and hatches, ribbon commands and windows: visibility and graphics (VV), templates, materials, object styles.
 
+use crate::off_why::Why as _;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -938,7 +939,7 @@ pub(crate) fn primary(ui: &mut egui::Ui, enabled: bool, text: &str) -> bool {
     ui.add_enabled(
         enabled,
         egui::Button::new(egui::RichText::new(text).color(color)).fill(fill),
-    )
+    ).why_off("unavailable")
     .clicked()
 }
 

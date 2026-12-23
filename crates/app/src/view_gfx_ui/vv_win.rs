@@ -506,7 +506,7 @@ fn range_ui(ui: &mut egui::Ui, st: &mut Win) {
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.label(t("view_range.range"));
-        ui.add_enabled_ui(!closed, |ui| {
+        crate::off_why::gate(ui, !closed, "locked", |ui| {
             for (i, key) in ["view_range.cut", "view_range.bottom", "view_range.depth"].into_iter().enumerate() {
                 let tip = t(&format!("{key}.hint"));
                 let name = t(key);
@@ -556,7 +556,7 @@ fn head_ui(ui: &mut egui::Ui, st: &mut Win) {
     ui.horizontal(|ui| {
         ui.label(t("view_gfx.vv.detail"));
         let closed = locked(st, TemplateField::Detail);
-        ui.add_enabled_ui(!closed, |ui| {
+        crate::off_why::gate(ui, !closed, "locked", |ui| {
             let names: Vec<String> = DetailLevel::ALL
                 .iter()
                 .map(|d| t(&format!("view_gfx.detail.{}", d.key())))
@@ -576,7 +576,7 @@ fn head_ui(ui: &mut egui::Ui, st: &mut Win) {
             }
         });
         let closed = locked(st, TemplateField::ThinLines);
-        ui.add_enabled_ui(!closed, |ui| {
+        crate::off_why::gate(ui, !closed, "locked", |ui| {
             let mut on = st.thin;
             if widgets::checkbox(ui, &th, &mut on, &t("view_gfx.vv.thin")).changed() {
                 st.thin = on;
@@ -631,7 +631,7 @@ fn categories_ui(ui: &mut egui::Ui, st: &mut Win) {
     let ru = crate::ui_is_ru();
     let why = lock_line(ui, st, closed, ru);
     let max_h = vv_table::rows_h(ui, CAT_ROWS);
-    ui.add_enabled_ui(!closed, |ui| {
+    crate::off_why::gate(ui, !closed, "locked", |ui| {
         let th = ddc_ui::theme::of(ui.ctx());
         let slot = th.d().control_sm;
         vv_table::show(ui, "f5.vv.cats", &vv_rows::CAT_COLS, ru, max_h, |ui, rec| {
@@ -677,14 +677,14 @@ fn filters_ui(ui: &mut egui::Ui, st: &mut Win) {
     let mut add_new = false;
     let th = ddc_ui::theme::of(ui.ctx());
     if st.draft.filters.is_empty() {
-        ui.add_enabled_ui(!closed, |ui| {
+        crate::off_why::gate(ui, !closed, "locked", |ui| {
             let (title, hint) = (t("view_template.no_filters"), t("view_gfx.vv.no_filters"));
             let add = t("view_gfx.vv.new_filter");
             add_new = widgets::empty_state(ui, &th, None, &title, &hint, Some(&add));
         });
     } else {
         let max_h = vv_table::rows_h(ui, FILTER_ROWS);
-        ui.add_enabled_ui(!closed, |ui| {
+        crate::off_why::gate(ui, !closed, "locked", |ui| {
             let id = "f5.vv.filters";
             vv_table::show(ui, id, &vv_rows::FILTER_COLS, ru, max_h, |ui, rec| {
                 for (i, u) in st.draft.filters.iter_mut().enumerate() {
@@ -758,7 +758,7 @@ fn filters_ui(ui: &mut egui::Ui, st: &mut Win) {
     }
     ui.add_space(row / 4.0);
     ui.horizontal(|ui| {
-        ui.add_enabled_ui(!closed, |ui| {
+        crate::off_why::gate(ui, !closed, "locked", |ui| {
             let free: Vec<(i64, String)> = st
                 .filters
                 .iter()
@@ -925,7 +925,7 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
                 {
                     r.op = RuleOp::ALL[op_sel];
                 }
-                ui.add_enabled_ui(r.op.takes_value(), |ui| {
+                crate::off_why::gate(ui, r.op.takes_value(), "unavailable", |ui| {
                     let vname = t("view_gfx.flt.value_hint");
                     widgets::TextField::new(&mut r.value)
                         .id_salt(("vv.flt.value", i))
@@ -1099,8 +1099,7 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor, v: ViewKey) {
                 };
                 let (apply, revert) = crate::ui_kit::dialog_footer(ui, |ui| {
                     let apply = crate::ui_kit::primary_click(ui, t("view_gfx.apply"), why);
-                    let revert = ui
-                        .add_enabled_ui(st.dirty, |ui| {
+                    let revert = crate::off_why::gate(ui, st.dirty, "unchanged", |ui| {
                             crate::ui_kit::cancel_button(ui, t("view_gfx.cancel")).clicked()
                         })
                         .inner;

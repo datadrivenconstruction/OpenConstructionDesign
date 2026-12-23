@@ -186,8 +186,7 @@ pub(super) fn menu_rows(resp: &egui::Response, th: &Theme, items: &[String]) -> 
 
 /// A button with a choice menu; disabled when it has no items.
 fn pick_menu(ui: &mut egui::Ui, th: &Theme, label: &str, items: &[String]) -> Option<usize> {
-    let r = ui
-        .add_enabled_ui(!items.is_empty(), |ui| btn(ui, th, label))
+    let r = crate::off_why::gate(ui, !items.is_empty(), "empty", |ui| btn(ui, th, label))
         .inner;
     menu_rows(&r, th, items)
 }

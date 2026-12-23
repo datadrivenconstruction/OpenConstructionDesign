@@ -315,7 +315,7 @@ impl Drawings {
                     )
                     .on_hover_text(tr("dwg_add.scale_tip"));
                 });
-                ui.add_enabled_ui(n >= 1, |ui| {
+                crate::off_why::gate(ui, n >= 1, "pick", |ui| {
                     if ui.button(tr("dwg_add.add_text")).clicked() {
                         self.shape_clicked();
                         status = self.edit.add.note.take();
@@ -332,7 +332,7 @@ impl Drawings {
                     )
                     .on_hover_text(tr("dwg_add.radius_tip"));
                 });
-                ui.add_enabled_ui(n >= 1 && self.edit.add.typed_radius().is_some(), |ui| {
+                crate::off_why::gate(ui, n >= 1 && self.edit.add.typed_radius().is_some(), "pick", |ui| {
                     if ui.button(tr("dwg_add.add_circle")).clicked() {
                         self.shape_clicked();
                         status = self.edit.add.note.take();

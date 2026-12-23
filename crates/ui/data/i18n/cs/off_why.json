@@ -1,0 +1,16 @@
+{
+ "off_why.pick": "Nejprve něco vyberte",
+ "off_why.unchanged": "Zatím žádné změny",
+ "off_why.name": "Nejprve vyplňte požadované pole",
+ "off_why.busy": "Počkejte na dokončení probíhající úlohy",
+ "off_why.locked": "Zde je to uzamčeno",
+ "off_why.empty": "Zatím není s čím pracovat",
+ "off_why.errors": "Nejprve opravte chyby",
+ "off_why.end": "Už jste na konci seznamu",
+ "off_why.done": "Toto je už hotové",
+ "off_why.window": "Nejprve zavřete otevřené okno",
+ "off_why.option": "Nejprve zapněte volbu, na které to závisí",
+ "off_why.limit": "Bylo dosaženo limitu",
+ "off_why.step": "Nejprve dokončete aktuální krok kreslení",
+ "off_why.unavailable": "Momentálně nedostupné"
+}

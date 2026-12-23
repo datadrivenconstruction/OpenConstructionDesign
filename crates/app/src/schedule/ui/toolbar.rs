@@ -180,8 +180,7 @@ fn tool_tip(
 /// Quiet button with the tool's icon that opens a menu.
 fn menu_trigger(ui: &mut egui::Ui, th: &Theme, it: &ToolItem, label: &str) -> egui::Response {
     let ctx = ui.ctx().clone();
-    let r = ui
-        .add_enabled_ui(it.enabled, |ui| {
+    let r = crate::off_why::gate(ui, it.enabled, "unavailable", |ui| {
             widgets::with_icons(&ctx, |icons| {
                 let b = Button::quiet(label).small();
                 match it.id.icon() {
@@ -204,8 +203,7 @@ fn icon_tool(
 ) -> egui::Response {
     let ctx = ui.ctx().clone();
     let icon = it.id.icon().unwrap_or("close");
-    let r = ui
-        .add_enabled_ui(it.enabled, |ui| {
+    let r = crate::off_why::gate(ui, it.enabled, "unavailable", |ui| {
             widgets::with_icons(&ctx, |icons| {
                 widgets::icon_button(ui, icons, th, icon, on, "")
             })
@@ -225,8 +223,7 @@ fn bar_icon(
     reason: &str,
 ) -> egui::Response {
     let ctx = ui.ctx().clone();
-    let r = ui
-        .add_enabled_ui(enabled, |ui| {
+    let r = crate::off_why::gate(ui, enabled, "unavailable", |ui| {
             widgets::with_icons(&ctx, |icons| widgets::icon_button(ui, icons, th, icon, false, ""))
         })
         .inner;
@@ -448,8 +445,7 @@ impl View {
         let names: Vec<&str> = labels.iter().map(String::as_str).collect();
         let t = &mut self.tabs[self.cat.index()];
         let mut i = opts.iter().position(|m| *m == t.phase).unwrap_or(0);
-        let r = ui
-            .add_enabled_ui(it.enabled, |ui| {
+        let r = crate::off_why::gate(ui, it.enabled, "unavailable", |ui| {
                 widgets::dropdown(ui, th, "ddc.sch.phase", &mut i, &names, None)
             })
             .inner;

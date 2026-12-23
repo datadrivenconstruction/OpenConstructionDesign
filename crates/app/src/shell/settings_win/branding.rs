@@ -107,7 +107,7 @@ pub(super) fn page(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &m
     row_k(ui, th, c, f, DEFAULT, |ui| {
         let mut v = on;
         let name = c.t("branding.default_on");
-        ui.add_enabled_ui(has || on, |ui| {
+        crate::off_why::gate(ui, has || on, "empty", |ui| {
             if widgets::toggle_bare(ui, th, &mut v, &name).changed() {
                 out.push(Out::LogoDefault(v));
             }
@@ -171,7 +171,7 @@ fn card(ui: &mut egui::Ui, th: &Theme, c: &Catalog, st: &LogoState, out: &mut Ve
         if widgets::Button::primary(&c.t("branding.choose")).show(ui, th).clicked() {
             out.push(Out::LogoPick);
         }
-        ui.add_enabled_ui(st.pic.is_some(), |ui| {
+        crate::off_why::gate(ui, st.pic.is_some(), "empty", |ui| {
             if widgets::Button::secondary(&c.t("branding.remove")).show(ui, th).clicked() {
                 out.push(Out::LogoRemove);
             }

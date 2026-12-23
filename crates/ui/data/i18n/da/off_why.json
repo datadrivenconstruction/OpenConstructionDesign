@@ -1,0 +1,16 @@
+{
+ "off_why.pick": "Vælg noget først",
+ "off_why.unchanged": "Der er ingen ændringer endnu",
+ "off_why.name": "Udfyld det nødvendige felt først",
+ "off_why.busy": "Vent, til den igangværende opgave er færdig",
+ "off_why.locked": "Dette er låst her",
+ "off_why.empty": "Der er endnu intet at arbejde med",
+ "off_why.errors": "Ret fejlene først",
+ "off_why.end": "Allerede ved slutningen af listen",
+ "off_why.done": "Dette er allerede gjort",
+ "off_why.window": "Luk det åbne vindue først",
+ "off_why.option": "Slå først den indstilling til, det afhænger af",
+ "off_why.limit": "Grænsen er nået",
+ "off_why.step": "Afslut det aktuelle tegnetrin først",
+ "off_why.unavailable": "Ikke tilgængelig lige nu"
+}

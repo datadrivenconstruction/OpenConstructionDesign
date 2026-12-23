@@ -4,6 +4,7 @@
 //! and a person's own message offers Edit (text back into the composer) and Copy.
 //! Nothing here sends: Edit only fills the input.
 
+use crate::off_why::Why as _;
 use super::kit::Button;
 use super::{Cx, Entry};
 use egui::{self, Id, Key, Rect, Ui};
@@ -243,7 +244,7 @@ pub fn actions(ui: &mut Ui, cx: &Cx<'_>, text: &str, at: usize, busy: bool, bubb
                 .small()
                 .enabled(!busy)
                 .tooltip(&cat.t("ai.chat.edit_tip"), "")
-                .show(ui, th)
+                .show(ui, th).why_off("busy")
                 .clicked()
             {
                 ctx.data_mut(|d| d.insert_temp(edit_req(), text.to_string()));

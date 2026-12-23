@@ -1672,8 +1672,7 @@ impl EditorApp {
                     });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    now = ui
-                        .add_enabled_ui(p.autosave, |ui| {
+                    now = crate::off_why::gate(ui, p.autosave, "option", |ui| {
                             Button::secondary(&c.t("autosave.now")).show(ui, th)
                         })
                         .inner
