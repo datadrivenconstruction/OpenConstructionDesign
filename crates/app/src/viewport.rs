@@ -919,4 +919,33 @@ mod tests {
         assert!(inside_convex(Pos2::new(0.5, 0.5), &sq));
         assert!(!inside_convex(Pos2::new(1.5, 0.5), &sq));
     }
+
+    /// The browser builds on the frame thread and has no worker whose result wakes it: the view
+    /// itself must turn the renderer's "more is queued" into a frame, with no input at all.
+    #[test]
+    fn queued_build_work_asks_for_a_frame_without_input() {
+        let ctx = egui::Context::default();
+        let mut view = Viewport::default();
+        let scene = Scene::new(vec![]);
+        // retried: the waker is global and another test's view may take it in between
+        let woke = (0..50).any(|_| {
+            for _ in 0..5 {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0))),
+                    ..Default::default()
+                };
+                let _ = ctx.run(input, |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        view.show(ui, &scene);
+                    });
+                });
+            }
+            if ctx.has_requested_repaint() {
+                return false; // not at rest yet: says nothing
+            }
+            ddc_render::perf::wake();
+            ctx.has_requested_repaint()
+        });
+        assert!(woke, "the renderer's queue cannot ask for a frame");
+    }
 }
