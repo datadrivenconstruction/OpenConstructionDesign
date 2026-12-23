@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "Заменить на",
  "materials.mat.delete_refused": "Удалить нельзя: материал используется в {n} местах. Сначала замените его.",
  "materials.mat.delete_confirm": "Удалить материал «{name}»? Действие можно отменить.",
- "materials.mat.replace_confirm": "Заменить «{from}» на «{to}» в {n} элементах? «{from}» будет удалён. Действие можно отменить."
+ "materials.mat.replace_confirm": "Заменить «{from}» на «{to}» в {n} элементах? «{from}» будет удалён. Действие можно отменить.",
+ "materials.mat.calc_title": "Значения для расчётов",
+ "materials.mat.stiffness": "Жёсткость (E)",
+ "materials.mat.poisson": "Коэффициент Пуассона",
+ "materials.mat.yield": "Предел текучести",
+ "materials.mat.value_source": "Источник значений",
+ "materials.mat.density_typical": "Плотность {value} {unit} совпадает с типичным значением программы для такого материала. Подтвердите её или введите свою.",
+ "materials.mat.confirm": "Подтвердить",
+ "materials.err.range": "Неправдоподобное значение {value}: возможны от {lo} до {hi}. Проверьте единицу.",
+ "materials.err.yield": "Предел текучести должен быть меньше жёсткости E",
+ "materials.unit.gpa": "ГПа",
+ "materials.unit.mpa": "МПа",
+ "materials.mat.calc_use": "Используются в расчёте каркаса: жёсткость, коэффициент Пуассона и плотность. Если одно из первых двух не задано, берётся типичное значение для вида материала. Предел текучести только хранится.",
+ "materials.run_outdated": "Устарело: рассчитано с другими значениями материала. Запустите расчёт снова."
 }

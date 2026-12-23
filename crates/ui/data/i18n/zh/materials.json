@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "替换为",
  "materials.mat.delete_refused": "无法删除：该材质在 {n} 处使用。请先替换。",
  "materials.mat.delete_confirm": "删除材质“{name}”？此操作可撤销。",
- "materials.mat.replace_confirm": "将 {n} 个图元中的“{from}”替换为“{to}”？“{from}”将被删除。此操作可撤销。"
+ "materials.mat.replace_confirm": "将 {n} 个图元中的“{from}”替换为“{to}”？“{from}”将被删除。此操作可撤销。",
+ "materials.mat.calc_title": "计算用值",
+ "materials.mat.stiffness": "刚度 (E)",
+ "materials.mat.poisson": "泊松比",
+ "materials.mat.yield": "屈服强度",
+ "materials.mat.value_source": "数值来源",
+ "materials.mat.density_typical": "密度 {value} {unit} 等于程序对此类材质的典型值。请确认，或输入您自己的值。",
+ "materials.mat.confirm": "确认",
+ "materials.err.range": "{value} 不合理：可能的值为 {lo} 至 {hi}。请检查单位。",
+ "materials.err.yield": "屈服强度必须小于刚度 E",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "用于框架计算：刚度、泊松比和密度。前两项中有一项为空时，采用该类材料的典型值。屈服强度仅作保存。",
+ "materials.run_outdated": "已过期：使用其他材料值计算。请重新运行计算。"
 }

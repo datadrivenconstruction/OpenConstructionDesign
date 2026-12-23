@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "Csere erre",
  "materials.mat.delete_refused": "Nem törölhető: az anyag {n} helyen van használatban. Előbb cserélje le.",
  "materials.mat.delete_confirm": "Törli a(z) „{name}” anyagot? Ez visszavonható.",
- "materials.mat.replace_confirm": "Lecseréli a(z) „{from}” anyagot „{to}” anyagra {n} elemben? A „{from}” törlődik. Ez visszavonható."
+ "materials.mat.replace_confirm": "Lecseréli a(z) „{from}” anyagot „{to}” anyagra {n} elemben? A „{from}” törlődik. Ez visszavonható.",
+ "materials.mat.calc_title": "Értékek a számításokhoz",
+ "materials.mat.stiffness": "Merevség (E)",
+ "materials.mat.poisson": "Poisson-tényező",
+ "materials.mat.yield": "Folyáshatár",
+ "materials.mat.value_source": "Az értékek forrása",
+ "materials.mat.density_typical": "A(z) {value} {unit} sűrűség megegyezik a program ilyen anyagra jellemző értékével. Erősítse meg, vagy adja meg a sajátját.",
+ "materials.mat.confirm": "Megerősítés",
+ "materials.err.range": "A(z) {value} nem hihető: a lehetséges értékek {lo} és {hi} között vannak. Ellenőrizze a mértékegységet.",
+ "materials.err.yield": "A folyáshatárnak kisebbnek kell lennie az E merevségnél",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "A keretszámítás használja: merevség, Poisson-tényező és sűrűség. Ha az első kettő egyike hiányzik, az anyagfajta jellemző értékét veszi. A folyáshatárt a program csak tárolja.",
+ "materials.run_outdated": "Elavult: más anyagértékekkel számítva. Futtassa újra a számítást."
 }

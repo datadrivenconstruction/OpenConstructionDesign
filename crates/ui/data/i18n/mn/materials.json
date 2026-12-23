@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "Солих материал",
  "materials.mat.delete_refused": "Устгах боломжгүй: материал {n} газарт ашиглагдана. Эхлээд сольно уу.",
  "materials.mat.delete_confirm": "“{name}” материалыг устгах уу? Үүнийг буцаах боломжтой.",
- "materials.mat.replace_confirm": "{n} элементийн “{from}”-ийг “{to}”-оор солих уу? “{from}” устгагдана. Үүнийг буцаах боломжтой."
+ "materials.mat.replace_confirm": "{n} элементийн “{from}”-ийг “{to}”-оор солих уу? “{from}” устгагдана. Үүнийг буцаах боломжтой.",
+ "materials.mat.calc_title": "Тооцооны утгууд",
+ "materials.mat.stiffness": "Хөшүүн чанар (E)",
+ "materials.mat.poisson": "Пуассоны коэффициент",
+ "materials.mat.yield": "Урсалтын хязгаар",
+ "materials.mat.value_source": "Утгын эх сурвалж",
+ "materials.mat.density_typical": "{value} {unit} нягт нь ийм төрлийн материалд зориулсан программын ердийн утгатай тэнцүү байна. Баталгаажуулах эсвэл өөрийн утгыг оруулна уу.",
+ "materials.mat.confirm": "Баталгаажуулах",
+ "materials.err.range": "{value} нь бодит бус байна: боломжит утга {lo}-аас {hi} хүртэл. Нэгжийг шалгана уу.",
+ "materials.err.yield": "Урсалтын хязгаар нь хөшүүн чанар E-ээс бага байх ёстой",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "Хүрээний тооцоонд ашиглана: хөшүүн чанар, Пуассоны коэффициент, нягт. Эхний хоёрын аль нэг нь хоосон бол материалын төрлийн ердийн утгыг авна. Урсалтын хязгаарыг зөвхөн хадгална.",
+ "materials.run_outdated": "Хуучирсан: материалын өөр утгаар тооцсон. Тооцоог дахин ажиллуулна уу."
 }

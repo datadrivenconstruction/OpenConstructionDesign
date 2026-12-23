@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "Replace with",
  "materials.mat.delete_refused": "Cannot delete: the material is used in {n} places. Replace it first.",
  "materials.mat.delete_confirm": "Delete material “{name}”? You can undo this.",
- "materials.mat.replace_confirm": "Replace “{from}” with “{to}” in {n} elements? “{from}” is removed. You can undo this."
+ "materials.mat.replace_confirm": "Replace “{from}” with “{to}” in {n} elements? “{from}” is removed. You can undo this.",
+ "materials.mat.calc_title": "Values for calculations",
+ "materials.mat.stiffness": "Stiffness (E)",
+ "materials.mat.poisson": "Poisson's ratio",
+ "materials.mat.yield": "Yield strength",
+ "materials.mat.value_source": "Source of the values",
+ "materials.mat.density_typical": "Density {value} {unit} equals the program's typical value for this kind of material. Please confirm it or enter your own.",
+ "materials.mat.confirm": "Confirm",
+ "materials.err.range": "{value} is not plausible: possible are {lo} to {hi}. Check the unit.",
+ "materials.err.yield": "The yield strength must be smaller than the stiffness E",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "Used by the frame calculation: stiffness, Poisson's ratio and density. Where one of the first two is empty, it takes a typical value for the kind of material. The yield strength is only stored.",
+ "materials.run_outdated": "Outdated: calculated with other material values. Run the calculation again."
 }

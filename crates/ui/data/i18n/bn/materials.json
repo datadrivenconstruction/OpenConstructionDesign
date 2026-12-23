@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "এর দিয়ে বদলান",
  "materials.mat.delete_refused": "মোছা যাবে না: ম্যাটেরিয়ালটি {n} জায়গায় ব্যবহৃত। আগে এটি বদলান।",
  "materials.mat.delete_confirm": "ম্যাটেরিয়াল “{name}” মুছবেন? এটি আনডু করা যাবে।",
- "materials.mat.replace_confirm": "{n}টি উপাদানে “{from}” বদলে “{to}” বসাবেন? “{from}” মুছে যাবে। এটি আনডু করা যাবে।"
+ "materials.mat.replace_confirm": "{n}টি উপাদানে “{from}” বদলে “{to}” বসাবেন? “{from}” মুছে যাবে। এটি আনডু করা যাবে।",
+ "materials.mat.calc_title": "গণনার মান",
+ "materials.mat.stiffness": "দৃঢ়তা (E)",
+ "materials.mat.poisson": "পয়সনের অনুপাত",
+ "materials.mat.yield": "নতি সামর্থ্য",
+ "materials.mat.value_source": "মানগুলির উৎস",
+ "materials.mat.density_typical": "ঘনত্ব {value} {unit} এই ধরনের উপাদানের জন্য প্রোগ্রামের সাধারণ মানের সমান। এটি নিশ্চিত করুন অথবা নিজের মান লিখুন।",
+ "materials.mat.confirm": "নিশ্চিত করুন",
+ "materials.err.range": "{value} বিশ্বাসযোগ্য নয়: সম্ভাব্য মান {lo} থেকে {hi}। একক পরীক্ষা করুন।",
+ "materials.err.yield": "নতি সামর্থ্য দৃঢ়তা E-এর চেয়ে কম হতে হবে",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "ফ্রেম গণনায় ব্যবহৃত হয়: দৃঢ়তা, পয়সনের অনুপাত ও ঘনত্ব। প্রথম দুটির একটি খালি থাকলে উপাদানের ধরনের সাধারণ মান নেওয়া হয়। নতি সামর্থ্য শুধু সংরক্ষিত থাকে।",
+ "materials.run_outdated": "পুরোনো: উপাদানের অন্য মান দিয়ে গণনা করা। গণনাটি আবার চালান।"
 }

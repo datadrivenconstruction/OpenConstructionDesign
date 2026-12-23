@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Material card section with the values calculations need: stiffness, Poisson's ratio, yield
+//! stress and where they come from. An empty field stays empty; a density that equals the
+//! program's typical one asks to be confirmed. Every change is one undo step through `run`.
+
+use std::cell::RefCell;
+
+use ddc_model::{MatKey, MatSet, MatValue};
+
+use super::materials_win::{num_text, parse_num};
+use super::{run, t};
+use crate::editor::Editor;
+use crate::ui_kit;
+
+/// Rows of the section; the density has its row in the card above.
+const ROWS: [(MatKey, &str, &str); 3] = [
+    (MatKey::E, "materials.mat.stiffness", "materials.unit.gpa"),
+    (MatKey::Poisson, "materials.mat.poisson", ""),
+    (MatKey::Yield, "materials.mat.yield", "materials.unit.mpa"),
+];
+
+#[derive(Default)]
+struct St {
+    name: String,
+    /// The stored values the texts were made from.
+    seen: Vec<MatValue>,
+    text: [String; 3],
+    source: String,
+    error: Option<String>,
+}
+
+thread_local! {
+    static ST: RefCell<St> = RefCell::new(St::default());
+    /// Frames left in which the card scrolls to this section.
+    static SEEK: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
+
+/// The card shows this section for the next frames.
+pub(super) fn seek() {
+    SEEK.with(|s| s.set(12));
+}
+
+fn texts(v: &[MatValue]) -> [String; 3] {
+    ROWS.map(|(k, ..)| num_text(v[k as usize].si.map(|x| k.shown(x))))
+}
+
+/// Every source of the given values once.
+fn sources(v: &[MatValue]) -> String {
+    let mut out: Vec<&str> = vec![];
+    for s in v.iter().map(|v| v.source.as_str()).filter(|s| !s.is_empty()) {
+        if !out.contains(&s) {
+            out.push(s);
+        }
+    }
+    out.join("; ")
+}
+
+fn sync(st: &mut St, ed: &Editor, name: &str) {
+    let now: Vec<MatValue> = ed.model.material_values(name).map(Vec::from).unwrap_or_default();
+    if st.name != name || st.seen != now {
+        let text = if now.is_empty() { Default::default() } else { texts(&now) };
+        *st = St { name: name.into(), text, source: sources(&now), seen: now, error: None };
+    }
+}
+
+fn write(ed: &mut Editor, st: &mut St, set: Vec<MatSet>) {
+    let name = st.name.clone();
+    st.error = if run(ed, move |m| m.set_material_values(&name, &set)) { None } else { ed.status.clone() };
+}
+
+/// The text of row `i` becomes the value; an unchanged text writes nothing.
+fn commit(ed: &mut Editor, st: &mut St, i: usize) {
+    let (key, label, _) = ROWS[i];
+    if st.seen.is_empty() || st.text[i] == texts(&st.seen)[i] {
+        return;
+    }
+    let Ok(v) = parse_num(&st.text[i]) else {
+        st.error = Some(t("view_gfx.mat.bad_number"));
+        return;
+    };
+    let si = v.map(|v| v * key.scale());
+    if let Some(Err(ddc_model::Error::Field(e))) = si.map(|x| key.check(x)) {
+        let args = e.args();
+        let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        st.error = Some(format!("{}: {}", t(label), crate::tr(e.key(), &args)));
+        return;
+    }
+    let old = &st.seen[key as usize].source;
+    let source = if old.is_empty() { st.source.clone() } else { old.clone() };
+    write(ed, st, vec![MatSet { key, si, source }]);
+}
+
+/// The source text goes to every value that is given.
+fn commit_source(ed: &mut Editor, st: &mut St) {
+    if st.source == sources(&st.seen) {
+        return;
+    }
+    let given = st.seen.iter().filter(|v| v.given);
+    let set: Vec<_> = given.map(|v| MatSet { key: v.key, si: v.si, source: st.source.clone() }).collect();
+    if !set.is_empty() {
+        write(ed, st, set);
+    }
+}
+
+/// Stored density that equals the program's own typical value and that nobody confirmed.
+fn to_confirm(st: &St) -> Option<f64> {
+    let v = st.seen.get(MatKey::Density as usize).filter(|v| !v.given)?;
+    v.si.filter(|d| ddc_model::typical_density_class(&st.name, *d).is_some())
+}
+
+pub(super) fn section(ui: &mut egui::Ui, ed: &mut Editor, material: &str) {
+    ST.with(|s| {
+        let st = &mut *s.borrow_mut();
+        sync(st, ed, material);
+        ui_kit::section_title(ui, t("materials.mat.calc_title"));
+        if SEEK.with(|s| s.replace(s.get().saturating_sub(1))) > 0 {
+            ui.scroll_to_cursor_animation(Some(egui::Align::TOP), egui::style::ScrollAnimation::none());
+            ui.ctx().request_repaint();
+        }
+        ui.add(egui::Label::new(egui::RichText::new(t("materials.mat.calc_use")).weak()).wrap());
+        let (mut row, mut source) = (None, false);
+        ui_kit::props(ui, "materials.mat.calc", |ui| {
+            for (i, (_, key, unit)) in ROWS.into_iter().enumerate() {
+                let (name, unit) = (t(key), if unit.is_empty() { String::new() } else { t(unit) });
+                let r = ui_kit::kv_text(ui, &name, &mut st.text[i], &unit, &name, "", egui::Align::Max);
+                if r.lost_focus() {
+                    row = Some(i);
+                }
+            }
+            let name = t("materials.mat.value_source");
+            source = ui_kit::kv_text(ui, &name, &mut st.source, "", &name, "", egui::Align::Min).lost_focus();
+        });
+        if let Some(i) = row {
+            commit(ed, st, i);
+        }
+        if source {
+            commit_source(ed, st);
+        }
+        if let Some(e) = &st.error {
+            ui_kit::error_note(ui, e);
+        }
+        if let Some(d) = to_confirm(st) {
+            let (value, unit) = (d.to_string(), t("view_gfx.unit.density"));
+            ui_kit::warn_note(ui, crate::tr("materials.mat.density_typical", &[("value", &value), ("unit", &unit)]));
+            if ui_kit::secondary_button(ui, t("materials.mat.confirm")).clicked() {
+                let set = MatSet { key: MatKey::Density, si: Some(d), source: st.source.clone() };
+                write(ed, st, vec![set]);
+            }
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn opened(name: &str) -> (Editor, St) {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.model.add_material(&ddc_model::material_defaults(name)).unwrap();
+        let mut st = St::default();
+        sync(&mut st, &ed, name);
+        (ed, st)
+    }
+
+    #[test]
+    fn a_typed_value_is_stored_as_given_and_undone_in_one_step() {
+        let (mut ed, mut st) = opened("Zz Steel");
+        assert_eq!(st.text, ["", "", ""], "nothing is filled in");
+        st.source = "certificate 7".into();
+        st.text[2] = "235".into();
+        commit(&mut ed, &mut st, 2);
+        assert_eq!(st.error, None);
+        sync(&mut st, &ed, "Zz Steel");
+        let v = &st.seen[MatKey::Yield as usize];
+        assert_eq!((v.si, v.given, v.source.as_str()), (Some(235e6), true, "certificate 7"));
+        st.source = "certificate 8".into();
+        commit_source(&mut ed, &mut st);
+        ed.undo();
+        sync(&mut st, &ed, "Zz Steel");
+        assert_eq!((st.text[2].as_str(), st.source.as_str()), ("235", "certificate 7"));
+        ed.undo();
+        sync(&mut st, &ed, "Zz Steel");
+        assert_eq!(st.text, ["", "", ""]);
+    }
+
+    #[test]
+    fn a_value_in_the_wrong_unit_stays_in_the_field_with_its_reason() {
+        let (mut ed, mut st) = opened("Zz Steel");
+        let rev = ed.revision;
+        for (i, text) in [(0, "210000"), (1, "0.7"), (2, "abc")] {
+            st.text[i] = text.into();
+            commit(&mut ed, &mut st, i);
+            assert!(st.error.take().is_some(), "{text}");
+            sync(&mut st, &ed, "Zz Steel");
+            assert_eq!(st.text[i], text);
+        }
+        assert_eq!(ed.revision, rev, "nothing is written");
+    }
+
+    #[test]
+    fn the_typical_density_asks_until_it_is_confirmed() {
+        let (mut ed, mut st) = opened("Steel plate Zz");
+        let d = to_confirm(&st).expect("the program filled it in");
+        write(&mut ed, &mut st, vec![MatSet { key: MatKey::Density, si: Some(d), source: String::new() }]);
+        sync(&mut st, &ed, "Steel plate Zz");
+        assert_eq!(to_confirm(&st), None);
+        assert_eq!(ed.model.material("Steel plate Zz").unwrap().spec.density, Some(d));
+    }
+}

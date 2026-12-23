@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "Ganti dengan",
  "materials.mat.delete_refused": "Tidak dapat dihapus: material dipakai di {n} tempat. Ganti dulu.",
  "materials.mat.delete_confirm": "Hapus material “{name}”? Anda dapat mengurungkannya.",
- "materials.mat.replace_confirm": "Ganti “{from}” dengan “{to}” pada {n} elemen? “{from}” akan dihapus. Anda dapat mengurungkannya."
+ "materials.mat.replace_confirm": "Ganti “{from}” dengan “{to}” pada {n} elemen? “{from}” akan dihapus. Anda dapat mengurungkannya.",
+ "materials.mat.calc_title": "Nilai untuk perhitungan",
+ "materials.mat.stiffness": "Kekakuan (E)",
+ "materials.mat.poisson": "Rasio Poisson",
+ "materials.mat.yield": "Kuat leleh",
+ "materials.mat.value_source": "Sumber nilai",
+ "materials.mat.density_typical": "Densitas {value} {unit} sama dengan nilai tipikal program untuk jenis material ini. Konfirmasikan atau masukkan nilai Anda sendiri.",
+ "materials.mat.confirm": "Konfirmasi",
+ "materials.err.range": "{value} tidak masuk akal: nilai yang mungkin {lo} sampai {hi}. Periksa satuannya.",
+ "materials.err.yield": "Kuat leleh harus lebih kecil daripada kekakuan E",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "Dipakai oleh perhitungan rangka: kekakuan, rasio Poisson, dan massa jenis. Jika salah satu dari dua yang pertama kosong, dipakai nilai khas untuk jenis material itu. Kuat leleh hanya disimpan.",
+ "materials.run_outdated": "Usang: dihitung dengan nilai material lain. Jalankan lagi perhitungannya."
 }

@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "แทนที่ด้วย",
  "materials.mat.delete_refused": "ลบไม่ได้: วัสดุนี้ถูกใช้ใน {n} แห่ง ให้แทนที่ก่อน",
  "materials.mat.delete_confirm": "ลบวัสดุ “{name}” หรือไม่ คุณสามารถเลิกทำได้",
- "materials.mat.replace_confirm": "แทนที่ “{from}” ด้วย “{to}” ใน {n} องค์ประกอบหรือไม่ “{from}” จะถูกลบ คุณสามารถเลิกทำได้"
+ "materials.mat.replace_confirm": "แทนที่ “{from}” ด้วย “{to}” ใน {n} องค์ประกอบหรือไม่ “{from}” จะถูกลบ คุณสามารถเลิกทำได้",
+ "materials.mat.calc_title": "ค่าสำหรับการคำนวณ",
+ "materials.mat.stiffness": "ความแข็งเกร็ง (E)",
+ "materials.mat.poisson": "อัตราส่วนปัวซอง",
+ "materials.mat.yield": "กำลังคราก",
+ "materials.mat.value_source": "ที่มาของค่า",
+ "materials.mat.density_typical": "ความหนาแน่น {value} {unit} เท่ากับค่าทั่วไปของโปรแกรมสำหรับวัสดุชนิดนี้ โปรดยืนยันหรือป้อนค่าของคุณเอง",
+ "materials.mat.confirm": "ยืนยัน",
+ "materials.err.range": "{value} ไม่สมเหตุสมผล: ค่าที่เป็นไปได้คือ {lo} ถึง {hi} โปรดตรวจสอบหน่วย",
+ "materials.err.yield": "กำลังครากต้องน้อยกว่าความแข็งเกร็ง E",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "ใช้ในการคำนวณโครงข้อแข็ง: ความแข็งเกร็ง อัตราส่วนปัวซอง และความหนาแน่น หากค่าใดค่าหนึ่งในสองค่าแรกว่าง จะใช้ค่าทั่วไปของชนิดวัสดุ กำลังครากจะถูกเก็บไว้เท่านั้น",
+ "materials.run_outdated": "ล้าสมัย: คำนวณด้วยค่าวัสดุอื่น โปรดคำนวณใหม่"
 }

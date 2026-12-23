@@ -101,6 +101,21 @@ fn class_values(name: &str) -> Option<(&'static str, f64, f64, f64)> {
     Some((hatch, d, k, c))
 }
 
+/// One name for every density in [`class_values`].
+const DENSITY_NAMES: [&str; 12] = [
+    "concrete", "brick", "insulation", "glass", "glulam", "timber", "steel", "iron", "paint", "gypsum board", "plaster",
+    "roofing",
+];
+
+/// Class whose typical density this is: the class of the name first, then any other, because a
+/// renamed material keeps the value of its old name. New rows get such values without being asked.
+pub fn typical_density_class(name: &str, density: f64) -> Option<&'static str> {
+    std::iter::once(name)
+        .chain(DENSITY_NAMES)
+        .filter(|n| class_values(n).is_some_and(|c| c.1 == density))
+        .find_map(|n| crate::material_look::look_of(n).map(|l| l.key))
+}
+
 /// Hatch of a material text without a row: the same its row gets when it is created.
 pub fn material_default_hatch(name: &str) -> &'static str {
     class_values(name).map_or("none", |c| c.0)
@@ -252,6 +267,7 @@ pub(crate) fn migrate(db: &Connection, upgrading: bool) -> Result<(), Error> {
     crate::material_texture::migrate(db)?;
     crate::material_surface::migrate(db)?;
     crate::material_rate::migrate(db)?;
+    crate::material_values::migrate(db)?;
     if existed == 0 {
         for b in BUILTIN_MATERIALS {
             insert_spec_ignore(db, &material_defaults(b))?;
@@ -559,6 +575,20 @@ mod tests {
         let iron = material_defaults("Cast Iron");
         assert_eq!((iron.density, iron.hatch.as_str()), (Some(7200.0), "steel"));
         assert!(material_defaults("Paint").density.is_some());
+    }
+
+    #[test]
+    fn a_typical_density_is_known_by_its_class_also_after_a_rename() {
+        let all: BTreeSet<i64> = DENSITY_NAMES.map(|n| class_values(n).unwrap().1 as i64).into();
+        assert_eq!(all.len(), DENSITY_NAMES.len(), "one name for each density");
+        for n in BUILTIN_MATERIALS {
+            if let Some(d) = material_defaults(n).density {
+                assert!(typical_density_class(n, d).is_some(), "{n}");
+            }
+        }
+        assert_eq!(typical_density_class("Steel", 7850.0), Some("steel"));
+        assert_eq!(typical_density_class("Part A", 7850.0), Some("steel"));
+        assert_eq!(typical_density_class("Steel", 7800.0), None);
     }
 
     fn with_wall_type(mats: &[&str]) -> (Model, i64) {

@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "置き換え先",
  "materials.mat.delete_refused": "削除できません: このマテリアルは {n} か所で使用されています。先に置き換えてください。",
  "materials.mat.delete_confirm": "マテリアル「{name}」を削除しますか？この操作は元に戻せます。",
- "materials.mat.replace_confirm": "{n} 個の要素で「{from}」を「{to}」に置き換えますか？「{from}」は削除されます。この操作は元に戻せます。"
+ "materials.mat.replace_confirm": "{n} 個の要素で「{from}」を「{to}」に置き換えますか？「{from}」は削除されます。この操作は元に戻せます。",
+ "materials.mat.calc_title": "計算用の値",
+ "materials.mat.stiffness": "剛性 (E)",
+ "materials.mat.poisson": "ポアソン比",
+ "materials.mat.yield": "降伏強度",
+ "materials.mat.value_source": "値の出典",
+ "materials.mat.density_typical": "密度 {value} {unit} は、この種の材質に対するプログラムの標準的な値と同じです。確認するか、自分の値を入力してください。",
+ "materials.mat.confirm": "確認",
+ "materials.err.range": "{value} は妥当ではありません。可能な値は {lo} から {hi} です。単位を確認してください。",
+ "materials.err.yield": "降伏強度は剛性 E より小さくなければなりません",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "骨組計算で使用: 剛性、ポアソン比、密度。最初の 2 つのどちらかが空の場合は、材料の種類の代表的な値を使います。降伏強度は保存されるだけです。",
+ "materials.run_outdated": "古い結果: 別の材料値で計算されています。計算を再実行してください。"
 }

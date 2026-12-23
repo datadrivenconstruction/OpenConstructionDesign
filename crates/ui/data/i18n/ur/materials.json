@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "اس سے بدلیں",
  "materials.mat.delete_refused": "حذف نہیں ہو سکتا: یہ مواد {n} جگہوں پر استعمال ہو رہا ہے۔ پہلے اسے بدلیں۔",
  "materials.mat.delete_confirm": "مواد “{name}” حذف کریں؟ آپ اسے واپس کر سکتے ہیں۔",
- "materials.mat.replace_confirm": "{n} عناصر میں “{from}” کو “{to}” سے بدلیں؟ “{from}” ہٹا دیا جائے گا۔ آپ اسے واپس کر سکتے ہیں۔"
+ "materials.mat.replace_confirm": "{n} عناصر میں “{from}” کو “{to}” سے بدلیں؟ “{from}” ہٹا دیا جائے گا۔ آپ اسے واپس کر سکتے ہیں۔",
+ "materials.mat.calc_title": "حساب کی قدریں",
+ "materials.mat.stiffness": "سختی (E)",
+ "materials.mat.poisson": "پوئسن کا تناسب",
+ "materials.mat.yield": "پیداواری مضبوطی",
+ "materials.mat.value_source": "قدروں کا ماخذ",
+ "materials.mat.density_typical": "کثافت {value} {unit} اس قسم کے مواد کے لیے پروگرام کی عام قدر کے برابر ہے۔ اس کی تصدیق کریں یا اپنی قدر درج کریں۔",
+ "materials.mat.confirm": "تصدیق کریں",
+ "materials.err.range": "{value} معقول نہیں: ممکنہ قدریں {lo} سے {hi} تک ہیں۔ اکائی چیک کریں۔",
+ "materials.err.yield": "پیداواری مضبوطی سختی E سے کم ہونی چاہیے",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "فریم کے حساب میں استعمال ہوتی ہیں: سختی، پوئسن کا تناسب اور کثافت۔ پہلی دو میں سے کوئی خالی ہو تو مواد کی قسم کی عام قدر لی جاتی ہے۔ پیداواری مضبوطی صرف محفوظ کی جاتی ہے۔",
+ "materials.run_outdated": "پرانا: مواد کی دوسری قدروں سے حساب کیا گیا۔ حساب دوبارہ چلائیں۔"
 }

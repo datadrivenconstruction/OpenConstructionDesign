@@ -87,22 +87,8 @@ impl CalcInput {
 
 /// E, G and density of a material: the material row, else the class defaults.
 pub fn material_values(model: &Model, name: &str) -> Result<Option<Material>, ddc_model::Error> {
-    let mech = model.material_mech(name)?;
-    let def = ddc_model::mat_mech::mech_defaults(name);
-    let Some(e) = mech.e.or(def.map(|d| d.e)) else {
-        return Ok(None);
-    };
-    let nu = mech.nu.or(def.map(|d| d.nu));
-    let g = match (mech.g, mech.e, nu) {
-        (Some(g), _, _) => g,
-        (None, Some(e), Some(nu)) => e / (2.0 * (1.0 + nu)),
-        _ => match def {
-            Some(d) => d.g,
-            None => return Ok(None),
-        },
-    };
-    let density = model.material(name)?.spec.density.unwrap_or(0.0);
-    Ok(Some(Material { e, g, density }))
+    let v = model.frame_material(name)?;
+    Ok(v.map(|[e, g, density]| Material { e, g, density }))
 }
 
 fn p3(v: ddc_geom::V3) -> P3 {

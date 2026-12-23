@@ -7,5 +7,18 @@
  "materials.mat.replace_with": "Erstatt med",
  "materials.mat.delete_refused": "Kan ikke slette: materialet brukes på {n} steder. Erstatt det først.",
  "materials.mat.delete_confirm": "Slette materialet “{name}”? Du kan angre dette.",
- "materials.mat.replace_confirm": "Erstatte “{from}” med “{to}” i {n} elementer? “{from}” fjernes. Du kan angre dette."
+ "materials.mat.replace_confirm": "Erstatte “{from}” med “{to}” i {n} elementer? “{from}” fjernes. Du kan angre dette.",
+ "materials.mat.calc_title": "Verdier for beregninger",
+ "materials.mat.stiffness": "Stivhet (E)",
+ "materials.mat.poisson": "Poissons tall",
+ "materials.mat.yield": "Flytegrense",
+ "materials.mat.value_source": "Kilde til verdiene",
+ "materials.mat.density_typical": "Tettheten {value} {unit} er lik programmets typiske verdi for denne typen materiale. Bekreft den eller skriv inn din egen.",
+ "materials.mat.confirm": "Bekreft",
+ "materials.err.range": "{value} er ikke plausibel: mulige verdier er {lo} til {hi}. Kontroller enheten.",
+ "materials.err.yield": "Flytegrensen må være mindre enn stivheten E",
+ "materials.unit.gpa": "GPa",
+ "materials.unit.mpa": "MPa",
+ "materials.mat.calc_use": "Brukes av rammeberegningen: stivhet, Poissons tall og densitet. Mangler en av de to første, brukes en typisk verdi for materialtypen. Flytegrensen blir bare lagret.",
+ "materials.run_outdated": "Utdatert: beregnet med andre materialverdier. Kjør beregningen på nytt."
 }
