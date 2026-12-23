@@ -109,10 +109,13 @@ impl Rig {
         r.a.run("view.3d");
         r.settle(40);
         assert!(r.a.view3d, "the 3D view opened");
+        // the preference too: each 3D frame copies it back over the running scheme
+        r.a.prefs.nav_scheme = Scheme::Game;
         nav_scheme::set(Scheme::Game);
         // below the pitch from which nothing is cut, steep enough to see the floor behind a wall
         r.a.view.camera.pitch = 0.85;
         r.settle(40);
+        assert_eq!(nav_scheme::current(), Scheme::Game);
         assert_eq!(r.a.ed.level, r.ground);
         r
     }
