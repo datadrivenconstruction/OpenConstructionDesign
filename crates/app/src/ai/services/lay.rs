@@ -59,7 +59,7 @@ fn air_short<'a>(
         e.1 += 1;
         e.3 += q;
         let unfed = rep.unfed.values().any(|u| u.contains(&end));
-        if unfed || rep.ends.contains(&end) {
+        if reasons.contains_key(&end) {
             e.0 += 1;
             e.2 += q;
             let other = if unfed { "on a branch no unit feeds" } else { "no run reaches it" };
