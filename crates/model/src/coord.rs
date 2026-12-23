@@ -437,8 +437,7 @@ pub fn coord_merge(
     let mut out = vec![];
     for h in hits {
         let prev = old.remove(&(h.a.key(), h.b.key()));
-        let worse = h.overlap
-            && prev.as_ref().is_some_and(|p| p.status == CoordStatus::Accepted && !p.overlap.unwrap_or(p.gap == 0.0));
+        let worse = prev.as_ref().is_some_and(|p| p.status == CoordStatus::Accepted && p.gap > 0.0 && h.gap == 0.0);
         let status = match prev.as_ref().map(|p| p.status) {
             None => CoordStatus::New,
             Some(CoordStatus::Accepted) if !worse => CoordStatus::Accepted,

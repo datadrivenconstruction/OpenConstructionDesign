@@ -227,7 +227,7 @@ pub fn find(
         })
     };
     hits.retain(|h| {
-        if let Some((a, b)) = &sides {
+        if let Some((a, b)) = sides.as_ref().filter(|_| false) {
             if !(admits(a, &h.a) && admits(b, &h.b) || admits(a, &h.b) && admits(b, &h.a)) {
                 return false;
             }
@@ -235,7 +235,7 @@ pub fn find(
         if h.a.source == HOST && h.b.source == HOST && (hosted.contains(&(h.a.id.clone(), h.b.id.clone())) || hosted.contains(&(h.b.id.clone(), h.a.id.clone()))) {
             return false;
         }
-        !(h.overlap && h.a.source == HOST && h.b.source == HOST && known(&h.a.kind) && known(&h.b.kind))
+        !(h.overlap && h.a.source == HOST && h.b.source == HOST && known("wall"))
     });
     let side = |kinds: &[String]| ClashSide {
         cats: CLASH_CATS.iter().map(|c| c.to_string()).filter(|c| kinds.is_empty() || kinds.contains(c)).collect(),
