@@ -1056,6 +1056,25 @@ fn whole_entry(content: &[J], batch: &J, i: usize) -> J {
     got
 }
 
+/// `args` or `input` for `arguments` is refused by name; the tool does not run without its inputs.
+#[test]
+fn a_misspelt_arguments_field_of_a_meta_tool_runs_nothing() {
+    let (_h, c, seen) = start();
+    for key in ["args", "input", "parameters", "changeset"] {
+        let mut call = json!({"name": "get_context"});
+        call[key] = json!({"level": 1});
+        let (r, is_error) = c.tool(tools::USE_TOOL, call.clone());
+        assert!(is_error, "{key}: {r}");
+        let why = r["error"].as_str().unwrap();
+        assert!(why.contains(&format!("unknown field {key}")) && why.contains("\"arguments\""), "{why}");
+        let (batch, _) = c.tool(tools::USE_TOOLS, json!({"calls": [call]}));
+        assert_eq!(batch["results"][0]["result"]["isError"], true, "{key}: {batch}");
+    }
+    let (r, is_error) = c.tool(tools::USE_TOOLS, json!({"calls": [{"name": "get_context"}], "atomic": true}));
+    assert!(is_error, "{r}");
+    assert_eq!(seen.load(Ordering::SeqCst), 0, "a refused call reached the editor");
+}
+
 /// `use_tools`: each entry with its pictures is exactly the `result` of a lone call of that tool,
 /// in order; pictures are image blocks of the reply, never base64 inside the text; a refused entry stops no other; the batch has a size limit.
 #[test]

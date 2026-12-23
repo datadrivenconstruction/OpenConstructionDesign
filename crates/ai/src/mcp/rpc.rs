@@ -422,6 +422,17 @@ fn bad_batch(lang: &str, why: String) -> ToolOutcome {
     registry::localize(CmdError::new(registry::ErrorCode::InvalidArgs, why).outcome(), lang)
 }
 
+/// A misspelt `arguments` (`args`, `input`) would run the tool with none: say so instead.
+fn stray_field(v: &J, known: &[&str]) -> Option<String> {
+    let key = v.as_object()?.keys().find(|k| !known.contains(&k.as_str()))?;
+    let shown: String = key.chars().filter(|c| !c.is_control()).take(40).collect();
+    let example = match known {
+        ["calls"] => r#"{"calls": [{"name": "list_levels", "arguments": {}}]}"#,
+        _ => r#"{"name": "list_levels", "arguments": {}}"#,
+    };
+    Some(format!("unknown field {shown}; the tool's inputs go in arguments, like {example}"))
+}
+
 /// `use_tools`: independent editor tools in one request. Every call goes to the editor before the
 /// first answer is awaited; the calls run in the order given, and entry `i` of `results` is
 /// exactly the `result` a lone `tools/call` of that tool would have answered, its pictures moved
@@ -429,6 +440,9 @@ fn bad_batch(lang: &str, why: String) -> ToolOutcome {
 /// costs a rate token, and one deadline holds for the whole batch.
 fn use_tools(shared: &Shared, id: &J, era: Era, client: &str, args: &J, lang: &'static str) -> Resp {
     let refused = |why: String| result(id, era, outcome_result(bad_batch(lang, why)));
+    if let Some(why) = stray_field(args, &["calls"]) {
+        return refused(why);
+    }
     let calls = match args["calls"].as_array() {
         Some(c) if !c.is_empty() => c,
         _ => return refused("use_tools needs a non-empty calls list".to_string()),
@@ -451,7 +465,9 @@ fn use_tools(shared: &Shared, id: &J, era: Era, client: &str, args: &J, lang: &'
     for (i, c) in calls.iter().enumerate() {
         let name = c["name"].as_str().unwrap_or("").to_string();
         let refuse = |why: String| Slot::Done(bad_batch(lang, format!("calls[{i}]: {why}")));
-        let slot = if name.is_empty() || tools::is_meta(&name) {
+        let slot = if let Some(why) = stray_field(c, &["name", "arguments"]) {
+            refuse(why)
+        } else if name.is_empty() || tools::is_meta(&name) {
             refuse("name an editor tool".to_string())
         } else if let Some(r) = catalog::retired_refusal(&catalog::RETIRED, &name) {
             Slot::Done(registry::localize(CmdError::refused(r).outcome(), lang))
@@ -644,6 +660,9 @@ fn call_tool(shared: &Shared, id: &J, era: Era, client: String, params: &J, lang
             return use_tools(shared, id, era, &client, args_in, lang);
         }
         tools::USE_TOOL => {
+            if let Some(why) = stray_field(args_in, &["name", "arguments"]) {
+                return result(id, era, outcome_result(bad_batch(lang, why)));
+            }
             let inner = args_in["name"].as_str().unwrap_or("");
             if inner.is_empty() || tools::is_meta(inner) {
                 let out = CmdError::new(registry::ErrorCode::InvalidArgs, "use_tool needs the name of an editor tool").outcome();
