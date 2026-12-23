@@ -101,6 +101,7 @@ pub fn coord_link_key(link: &crate::links::Link) -> String {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct CoordRef {
     pub source: String,
     pub id: String,

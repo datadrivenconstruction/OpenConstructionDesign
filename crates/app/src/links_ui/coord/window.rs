@@ -504,7 +504,8 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, tests: &[CoordTest], cmds
                 let head = group_text(a, w.fed.as_ref(), &w.all, g);
                 flip |= ui.add(egui::Label::new(head).sense(egui::Sense::click()).wrap()).clicked();
             });
-            if flip && !w.toggled.remove(&g.key) {
+            // the group of the selection stays open
+            if flip && !holds && !w.toggled.remove(&g.key) {
                 w.toggled.insert(g.key.clone());
             }
             if open {

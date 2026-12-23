@@ -246,3 +246,9 @@ fn a_status_is_one_journal_step_and_undo_takes_it_back() {
     m.undo().unwrap();
     assert!(m.coord_tests().unwrap().is_empty());
 }
+
+#[test]
+fn a_stored_side_without_a_name_is_still_read() {
+    let r: CoordRef = serde_json::from_str(r#"{"source":"host","id":"a","kind":"wall","level":"","system":""}"#).unwrap();
+    assert_eq!((r.id.as_str(), r.name.as_str()), ("a", ""));
+}
