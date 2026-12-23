@@ -9,6 +9,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A project with sheets on the US title block or on ARCH paper opens in 2.1.0 and older, but those versions cannot draw, print or edit those sheets: they answer "unknown standard" or "unknown paper".
 - Files saved by 2.1.1 carry a new, faster content checksum: `ddc info --verify` of 2.0.x reports "no checksum" for them.
 - A family is no longer called faulty because the computer is slow: its check is limited by the work of building it, not by a half-second clock.
+- The check of a drafted family runs beside the window: it shows how far it is and can be cancelled, and a runaway family is stopped in the middle of a type.
 
 ### 3D section
 - `--section-box` of the video command now cuts the model. Before, it only aimed the camera, so videos made with it look different.
