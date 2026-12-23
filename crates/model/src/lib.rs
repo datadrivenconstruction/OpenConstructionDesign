@@ -597,6 +597,7 @@ pub use material_texture::{
     is_image_bytes, MaterialTexture, MaterialTextureRow, MeshScope, TextureSource, BUILTIN_TEXTURES,
     TEXTURE_EMBED_MAX,
     TEXTURE_SCALE_MAX, TEXTURE_SCALE_MIN,
+    SurfaceMap,
 };
 pub use mep::replace_mep_run;
 pub use mep::{

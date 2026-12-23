@@ -7,12 +7,14 @@
 @group(2) @binding(0) var tex_arr: texture_2d_array<f32>;
 @group(2) @binding(1) var tex_smp: sampler;
 // row 80: the round bodies in `tex_anchor` (x: how many, y: their first row)
-@group(2) @binding(2) var<uniform> tex_par: array<vec4<f32>, 81>;
+@group(2) @binding(2) var<uniform> tex_par: array<vec4<f32>, 97>;
 
 // element anchors: two texels per element, (origin, 1) then (cos, sin); w of the first is 0 when
 // the element has none and is projected in world space. An arc wall with finishes has w = 300, its
 // centre for the origin and in z the radius that parts the sides, below zero for a clockwise arc
 @group(2) @binding(3) var tex_anchor: texture_2d<f32>;
+// surface maps: rg normal xy, b roughness, a which there are (`surface_maps` in texture.rs)
+@group(2) @binding(4) var tex_maps: texture_2d_array<f32>;
 
 struct Frame {
     on: bool,
@@ -23,7 +25,7 @@ struct Frame {
 
 // Rows from the first of the round bodies on hold no anchors.
 fn anchor_row(y: i32) -> bool {
-    let g = tex_par[80];
+    let g = tex_par[96];
     return g.x == 0.0 || f32(y) < g.y;
 }
 
@@ -70,7 +72,7 @@ fn finish_texel(elem: u32, k: u32) -> vec4<f32> {
 // The upright body of revolution element `elem` is (radius, axis x, y), zero when it is none:
 // entries sorted by element, two texels each (`upload_elements`).
 fn round_of(elem: u32) -> vec3<f32> {
-    let g = tex_par[80];
+    let g = tex_par[96];
     var lo = 0u;
     var hi = u32(g.x);
     for (var k = 0u; k < 27u && lo < hi; k = k + 1u) {
@@ -268,6 +270,8 @@ struct Tile {
     height: f32,
     tone: f32,
     tilt: vec3<f32>,
+    // roughness from the material's map, below 0 without one
+    rough: f32,
 };
 
 fn tile_of(q: Proj, k: u32, par: vec4<f32>) -> Tile {
@@ -278,7 +282,7 @@ fn tile_of(q: Proj, k: u32, par: vec4<f32>) -> Tile {
     let t0 = textureSampleGrad(tex_arr, tex_smp, uv, k, gx, gy);
     // drifts of tone over metres: a wide face does not show its tile repeating
     let tone = mix(1.0, 0.88 + 0.13 * vnoise2(q.wp * 0.9) + 0.10 * vnoise2(q.wp * 0.23 + vec2<f32>(4.1, 9.7)) + 0.06 * vnoise2(q.wp * 0.07 + vec2<f32>(1.3, 5.9)), u.fx.w);
-    var res = Tile(t0.rgb, t0.a, tone, vec3<f32>(0.0));
+    var res = Tile(t0.rgb, t0.a, tone, vec3<f32>(0.0), -1.0);
     // relief from the image: brightness slope one texel across, as a tilt along the projection
     // axes. wind.z > 0.5 (the lite level): one sample per pixel, no relief
     if (u.wind.z < 0.5) {
@@ -287,6 +291,18 @@ fn tile_of(q: Proj, k: u32, par: vec4<f32>) -> Tile {
         let hv = textureSampleGrad(tex_arr, tex_smp, uv + vec2<f32>(0.0, e), k, gx, gy).a;
         let g = transpose(rot) * vec2<f32>(hu - t0.a, hv - t0.a);
         res.tilt = g.x * q.au + g.y * q.av;
+    }
+    let slot = u32(tex_par[80u + k / 4u][k % 4u]);
+    if (slot > 0u) {
+        let m = textureSampleGrad(tex_maps, tex_smp, uv, slot - 1u, gx, gy);
+        let has = u32(m.a * 3.0 + 0.5);
+        if ((has & 2u) != 0u) { res.rough = m.b; }
+        if ((has & 1u) != 0u && u.wind.z < 0.5) {
+            // the picture's up is against v; its lean takes the place of the height tilt
+            let xy = m.rg * 2.0 - vec2<f32>(1.0);
+            let g = transpose(rot) * vec2<f32>(xy.x, -xy.y) / sqrt(max(1.0 - dot(xy, xy), 0.04));
+            res.tilt = -(g.x * q.au + g.y * q.av) / 5.0;
+        }
     }
     return res;
 }
@@ -677,6 +693,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         var height = 0.0;
         var drift = 0.0;
         var tilt = vec3<f32>(0.0);
+        var mapped = 0.0;
         for (var j = 0u; j < count; j = j + 1u) {
             let q = proj[j];
             let t = tile_of(q, k, par);
@@ -688,6 +705,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
             // of a round body in the world's
             if (fr.on && abs(radial) <= 0.9) { lean = from_frame(lean, fr); }
             tilt = tilt + lean * q.w;
+            mapped = mapped + t.rough * q.w;
         }
         base = col;
         if (part) { base = mix(plain, base, 0.4); }
@@ -700,6 +718,7 @@ fn fs_real(i: VOut) -> @location(0) vec4<f32> {
         let sf = tex_surface(par.w - flag);
         rough = clamp(sf.x + 0.3 * (0.5 - height) * u.fx.w, 0.0, 1.0);
         metal = sf.y;
+        if (mapped >= 0.0) { rough = mapped; }
         // fades with distance like the other detail
         if (u.wind.z < 0.5) { n = normalize(n - tilt * 5.0 * detail); }
     }

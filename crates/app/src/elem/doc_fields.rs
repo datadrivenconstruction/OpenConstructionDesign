@@ -87,6 +87,22 @@ fn texture_of(m: &Model, id: i64) -> Result<Option<MaterialTexture>, Error> {
     Ok(m.material_textures()?.into_iter().find(|r| r.material == name).map(|r| r.tex))
 }
 
+fn map_get(m: &Model, id: i64, map: ddc_model::SurfaceMap) -> Result<String, Error> {
+    Ok(if m.material_map(&mat(m, id)?.name, map)?.is_some() { "embedded" } else { "none" }.into())
+}
+
+fn map_set(m: &mut Model, id: i64, map: ddc_model::SurfaceMap, t: &str) -> Result<(), Error> {
+    let name = mat(m, id)?.name;
+    let image = match t.trim().split_once(' ') {
+        _ if t.trim().eq_ignore_ascii_case("none") => None,
+        // its own text back changes nothing
+        _ if t.trim() == "embedded" && m.material_map(&name, map)?.is_some() => return Ok(()),
+        Some(("file", p)) => Some(ddc_model::fs::read(p.trim()).map_err(|e| Error::Invalid(format!("{p}: {e}")))?),
+        _ => return bad("a surface map is file PATH or none"),
+    };
+    m.set_material_map(&name, map, image)
+}
+
 fn color_text(c: Option<u32>) -> String {
     c.map_or_else(|| "none".into(), |c| format!("#{c:06x}"))
 }
@@ -355,6 +371,10 @@ pub static FIELDS: &[Field] = &[
             let (scale_m, rotation_deg) = cur.map_or((1.0, 0.0), |c| (c.scale_m, c.rotation_deg));
             m.set_material_texture(&name, Some((MaterialTexture { source, scale_m, rotation_deg }, None)))
         }),
+    field!("material", "normal_map", "text", "relief picture: file PATH (PNG or JPEG, green up) or none; needs a texture", [],
+        |m, id| map_get(m, id, ddc_model::SurfaceMap::Normal), |m, id, t| map_set(m, id, ddc_model::SurfaceMap::Normal, t)),
+    field!("material", "rough_map", "text", "roughness picture: file PATH (PNG or JPEG, white rough) or none; needs a texture", [],
+        |m, id| map_get(m, id, ddc_model::SurfaceMap::Rough), |m, id, t| map_set(m, id, ddc_model::SurfaceMap::Rough, t)),
     field!("material", "texture_size", "list", "[scale m, rotation deg] of the texture", [],
         |m, id| texture_of(m, id)?
             .map(|t| format!("[{}, {}]", show(t.scale_m), show(t.rotation_deg)))

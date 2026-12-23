@@ -364,6 +364,31 @@ fn round_water(ed: &mut Editor) -> Result<(), String> {
     ed.reload().map_err(e)
 }
 
+/// A studded relief on the brick of `round_water`, the picture made here.
+fn brick_relief(ed: &mut Editor) -> Result<(), String> {
+    let e = |e: ddc_model::Error| e.to_string();
+    const PX: u32 = 128;
+    let mut data = Vec::with_capacity((PX * PX * 4) as usize);
+    for y in 0..PX {
+        for x in 0..PX {
+            let lean = |v: u32| (128.0 + 90.0 * (v as f32 / PX as f32 * std::f32::consts::TAU * 4.0).sin()) as u8;
+            // up in the picture is against y
+            data.extend([lean(x), lean(PX - y), 220, 255]);
+        }
+    }
+    let mut bytes = vec![];
+    {
+        let mut enc = png::Encoder::new(&mut bytes, PX, PX);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        enc.write_header().and_then(|mut w| w.write_image_data(&data)).map_err(|e| e.to_string())?;
+    }
+    let tex = ddc_model::MaterialTexture::builtin("brick", 0.6);
+    ed.model.set_material_texture("Brick", Some((tex, None))).map_err(e)?;
+    ed.model.set_material_map("Brick", ddc_model::SurfaceMap::Normal, Some(bytes)).map_err(e)?;
+    ed.reload().map_err(e)
+}
+
 /// Frame: columns on pad footings, beams, bracing, pile-cap slab.
 fn structure(ed: &mut Editor) -> Result<(), String> {
     let e = |e: ddc_model::Error| e.to_string();
@@ -942,6 +967,10 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<bool, String> {
         "elems_floor" => elems_floor(ed)?,
         "tower" => tower(ed)?,
         "round_water" => round_water(ed)?,
+        "round_relief" => {
+            round_water(ed)?;
+            brick_relief(ed)?
+        }
         "street" => street(ed)?,
         "wall_finish" => wall_finish(ed)?,
         "welds" => welds(ed)?,
