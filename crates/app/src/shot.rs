@@ -45,6 +45,8 @@ pub fn render_state(pick: Pick) -> Result<RenderState, String> {
 /// As `render_state`, on an instance with `flags` (tests: the API validation layer).
 pub fn render_state_with(pick: Pick, flags: wgpu::InstanceFlags) -> Result<RenderState, String> {
     let (adapter, device, queue) = gfx::open_with(pick, flags)?;
+    let i = adapter.get_info();
+    crate::shot_timing::set_adapter(&i.name, format!("{:?}", i.backend), i.device_type == wgpu::DeviceType::Cpu);
     let mut renderer = egui_wgpu::Renderer::new(&device, FORMAT, Some(DEPTH), SAMPLES, false);
     renderer.callback_resources.insert(Offscreen);
     Ok(RenderState {
