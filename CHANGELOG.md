@@ -16,6 +16,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Drawings
 - Making a set of drawings stops on Cancel also in the middle of one large view, and its card counts the views done.
+- A view larger than its paper is drawn in parts with match lines, neighbouring sections stand level, a section line may jog, cut parts are drawn joined as they meet, and family windows and doors appear on elevations at the detail level of the view.
 
 ### Families
 - Volumes and tessellation of bent `round` sweeps are now computed on the exact path, so figures can differ slightly from 2.1.0.

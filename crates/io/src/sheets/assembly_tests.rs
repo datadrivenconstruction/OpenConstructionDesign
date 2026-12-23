@@ -296,3 +296,41 @@ fn the_3d_view_is_drawn_of_the_elements_alone_and_fitted_on_the_paper() {
     let views = c.placed.iter().filter(|p| matches!(p.kind, super::set::PlacedKind::Viewport(_))).count();
     assert_eq!(views, 5, "plan, two elevations, section and the 3D view");
 }
+
+#[test]
+fn the_views_of_an_assembly_sheet_follow_the_detail_level_with_the_chosen_element_only() {
+    const BOX: &str = "family LodBox\ncategory generic\nhost none\nparam W length type 1m\n\
+extrude Block rect(0, 0, W, W) z(0, 1m) show(coarse)\n\
+extrude FrameA rect(0, 0, W, 100mm) z(0, 1m) show(medium, fine)\n\
+extrude FrameB rect(0, 900mm, W, W) z(0, 1m) show(medium, fine)\n\
+extrude Glass rect(0, 400mm, W, 500mm) z(0, 1m) show(fine)\n\
+type \"A\" W=1m\n";
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let family = m.load_family_def(BOX, false).unwrap().family;
+    let ctype = m.comp_type_id(family, "A").unwrap().unwrap();
+    let other = m.add_component(&ddc_model::CompSpec::at(level, ctype, 3.0, 1.0)).unwrap();
+    let chosen = m.add_component(&ddc_model::CompSpec::at(level, ctype, 3.0, 5.0)).unwrap();
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let key: ElKey = ("comp".into(), chosen);
+    let (sheet, _) = make_assembly_sheet(&mut m, &[key], &AssemblyOptions::default(), &ctx).unwrap();
+    let views: Vec<_> = m.viewports(sheet).unwrap().into_iter().filter(|(_, v)| matches!(v.view, ddc_model::ViewRef::View(_))).collect();
+    assert_eq!(views.len(), 3, "two elevations and the section");
+    let mut lines = |detail: ddc_model::DetailLevel| {
+        let mut n = 0;
+        for (_, v) in &views {
+            let ddc_model::ViewRef::View(id) = v.view else { continue };
+            m.edit_view_gfx(ddc_model::ViewKey::Section(id), |g| g.detail = detail).unwrap();
+            for p in &super::set::view_drawing(&m, v).unwrap().prims {
+                if let Some((table, element)) = owner(p) {
+                    assert_eq!((table.as_str(), element), ("comp", chosen), "{detail:?}: {other} is not chosen");
+                    n += 1;
+                }
+            }
+        }
+        n
+    };
+    let (coarse, fine) = (lines(ddc_model::DetailLevel::Coarse), lines(ddc_model::DetailLevel::Fine));
+    assert!(coarse > 0 && fine > coarse, "{coarse} lines coarse, {fine} fine");
+}
