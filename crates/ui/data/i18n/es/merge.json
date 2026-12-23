@@ -30,6 +30,7 @@
  "merge.cancel": "Cancelar",
  "merge.close": "Cerrar",
  "merge.locked": "Se conservaron {n} valores bloqueados.",
+ "merge.marks_taken": "Marcas colocadas a mano por incorporar: {n}.",
  "merge.marks_left": "Marcas colocadas a mano no incorporadas: {n}.",
  "merge.done": "Fusionado: {added} añadidos, {changed} modificados, {deleted} eliminados, {skipped} omitidos. Deshacer lo revierte en un paso.",
  "diff.title": "Comparar versiones",

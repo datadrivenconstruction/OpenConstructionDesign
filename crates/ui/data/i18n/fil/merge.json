@@ -30,6 +30,7 @@
  "merge.cancel": "Kanselahin",
  "merge.close": "Isara",
  "merge.locked": "{n} naka-lock na value ang itinago.",
+ "merge.marks_taken": "Mga markang inilagay nang mano-mano na kukunin: {n}.",
  "merge.marks_left": "Mga markang inilagay nang mano-mano na hindi nakuha: {n}.",
  "merge.done": "Napagsama: {added} idinagdag, {changed} binago, {deleted} binura, {skipped} nilaktawan. Binabaligtad ng Undo ito sa isang hakbang.",
  "diff.title": "Ihambing ang mga bersyon",

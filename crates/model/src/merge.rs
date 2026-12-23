@@ -120,6 +120,9 @@ pub struct MergePlan {
     pub deleted: usize,
     pub conflicts: Vec<MergeConflict>,
     pub by_table: Vec<MergeCounts>,
+    /// Hand-placed marks of views an apply would take over, and those it would leave out.
+    pub marks: usize,
+    pub marks_left: usize,
     /// Everything already matches: nothing to apply.
     pub nothing: bool,
 }
@@ -172,7 +175,11 @@ fn preview_on(db: &Connection, p: &Prepared) -> Result<MergePlan, Error> {
     let res = (|| {
         // only temp tables are written; dropping the transaction forgets them
         let tx = db.unchecked_transaction()?;
-        let a = analyze::analyze(&tx, p)?;
+        let mut a = analyze::analyze(&tx, p)?;
+        // written and forgotten with the transaction: the preview only counts
+        let (marks, left, _) = crate::view_hand::merge(&tx, Default::default())?;
+        (a.plan.marks, a.plan.marks_left) = (marks, left);
+        a.plan.nothing &= marks == 0 && left == 0;
         drop(tx);
         Ok(a.plan)
     })();

@@ -30,6 +30,7 @@
  "merge.cancel": "Hủy",
  "merge.close": "Đóng",
  "merge.locked": "Giữ lại {n} giá trị đã khóa.",
+ "merge.marks_taken": "Ký hiệu đặt bằng tay sẽ được lấy sang: {n}.",
  "merge.marks_left": "Ký hiệu đặt bằng tay chưa được lấy sang: {n}.",
  "merge.done": "Đã gộp: thêm {added}, đổi {changed}, xóa {deleted}, bỏ qua {skipped}. Hoàn tác sẽ khôi phục trong một bước.",
  "diff.title": "So sánh phiên bản",

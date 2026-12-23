@@ -582,6 +582,7 @@ impl EditorApp {
             (Spot::Left | Spot::Right, Some(r)) => {
                 if let Some(w) = self.chrome.dock.browser_drag.update(r.width(), held) {
                     self.prefs.browser_width = w;
+                    self.prefs.browser_own = true;
                     self.prefs.save();
                 }
             }
@@ -1368,7 +1369,7 @@ impl EditorApp {
 
     /// Height of a title or option row: `full`, lower on a narrow window in the default layout.
     fn row_h(&self, ctx: &egui::Context, full: f32) -> f32 {
-        let low = fold::shown(&self.prefs, false, ctx.screen_rect().width()).low_rows();
+        let low = fold::shown(&self.prefs, false, ctx.screen_rect().width()).low_rows;
         if low { fold::COMPACT_ROW_H } else { full }
     }
 

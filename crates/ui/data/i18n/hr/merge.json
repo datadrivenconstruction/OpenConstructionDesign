@@ -30,6 +30,7 @@
  "merge.cancel": "Odustani",
  "merge.close": "Zatvori",
  "merge.locked": "Zadržano {n} zaključanih vrijednosti.",
+ "merge.marks_taken": "Ručno postavljene oznake za preuzimanje: {n}.",
  "merge.marks_left": "Nepreuzete ručno postavljene oznake: {n}.",
  "merge.done": "Spojeno: {added} dodano, {changed} promijenjeno, {deleted} obrisano, {skipped} preskočeno. Poništi vraća u jednom koraku.",
  "diff.title": "Usporedi verzije",

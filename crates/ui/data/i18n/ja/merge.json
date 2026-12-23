@@ -30,6 +30,7 @@
  "merge.cancel": "キャンセル",
  "merge.close": "閉じる",
  "merge.locked": "ロックされた値 {n} 件を保持しました。",
+ "merge.marks_taken": "取り込む手動配置の記号: {n}。",
  "merge.marks_left": "取り込まれなかった手動配置の記号: {n}。",
  "merge.done": "統合しました: {added} 件追加、{changed} 件変更、{deleted} 件削除、{skipped} 件スキップ。元に戻すで一度に取り消せます。",
  "diff.title": "バージョンを比較",

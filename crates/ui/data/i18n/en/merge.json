@@ -30,6 +30,7 @@
  "merge.cancel": "Cancel",
  "merge.close": "Close",
  "merge.locked": "{n} locked values kept.",
+ "merge.marks_taken": "Hand-placed marks to take over: {n}.",
  "merge.marks_left": "Hand-placed marks not taken over: {n}.",
  "merge.done": "Merged: {added} added, {changed} changed, {deleted} deleted, {skipped} skipped. Undo reverts it in one step.",
  "diff.title": "Compare versions",

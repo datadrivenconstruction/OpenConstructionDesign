@@ -30,6 +30,7 @@
  "merge.cancel": "取消",
  "merge.close": "关闭",
  "merge.locked": "已保留 {n} 个锁定值。",
+ "merge.marks_taken": "将合并的手动放置标记：{n}。",
  "merge.marks_left": "未合并的手动放置标记：{n}。",
  "merge.done": "已合并：新增 {added}，更改 {changed}，删除 {deleted}，跳过 {skipped}。撤销可一步还原。",
  "diff.title": "比较版本",

@@ -30,6 +30,7 @@
  "merge.cancel": "Anuluj",
  "merge.close": "Zamknij",
  "merge.locked": "Zachowano {n} zablokowanych wartości.",
+ "merge.marks_taken": "Ręcznie umieszczone oznaczenia do przejęcia: {n}.",
  "merge.marks_left": "Nieprzejęte ręcznie umieszczone oznaczenia: {n}.",
  "merge.done": "Scalono: dodano {added}, zmieniono {changed}, usunięto {deleted}, pominięto {skipped}. Cofnij przywraca wszystko w jednym kroku.",
  "diff.title": "Porównanie wersji",

@@ -30,6 +30,7 @@
  "merge.cancel": "İptal",
  "merge.close": "Kapat",
  "merge.locked": "{n} kilitli değer korundu.",
+ "merge.marks_taken": "Devralınacak elle yerleştirilmiş işaretler: {n}.",
  "merge.marks_left": "Devralınmayan elle yerleştirilmiş işaretler: {n}.",
  "merge.done": "Birleştirildi: {added} eklendi, {changed} değiştirildi, {deleted} silindi, {skipped} atlandı. Geri al, tek adımda geri alır.",
  "diff.title": "Sürümleri karşılaştır",
