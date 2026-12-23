@@ -489,6 +489,16 @@ fn join_level(a: &mut Table, t: Table, fresh: &[bool]) {
     }
 }
 
+#[cfg(test)]
+thread_local!(static VISITS: std::cell::Cell<u64> = Default::default());
+
+/// Counts every type and opening the walls rows look at: the test bounds the work, not the time.
+fn visit<T>(item: T) -> T {
+    #[cfg(test)]
+    VISITS.with(|v| v.set(v.get() + 1));
+    item
+}
+
 /// The columns of the categories whose rows do not depend on the language (only titles do).
 fn base_cols(cat: Cat, lang: Lang) -> Option<Vec<Col>> {
     use Edit as E;
@@ -573,11 +583,11 @@ fn build_scoped(ed: &Editor, cat: Cat, lang: Lang, building: bool) -> Table {
             let faces = ed.model.wall_face_areas().unwrap_or_default();
             // host id / type id lookups once, not a scan of all openings and types per wall
             let mut by_type = std::collections::HashMap::with_capacity(ed.types.len());
-            for ty in &ed.types {
+            for ty in ed.types.iter().map(visit) {
                 by_type.entry(ty.id).or_insert(ty); // the first of equal ids, as `find` took it
             }
             let mut ops_of: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
-            for o in &ed.openings {
+            for o in ed.openings.iter().map(visit) {
                 *ops_of.entry(o.wall).or_insert(0) += 1;
             }
             for w in &ed.walls {

@@ -68,15 +68,15 @@ fn walls_rows_equal_the_old_scan_on_a_small_model() {
 #[test]
 fn big_walls_schedule_is_linear() {
     let e = model(5_000, 10_000);
-    let t0 = web_time::Instant::now();
+    VISITS.with(|v| v.set(0));
     let tb = build_in(&e, Cat::Walls, false);
-    let took = t0.elapsed();
+    let visits = VISITS.with(|v| v.get());
     assert_eq!(tb.rows.len(), 5_000);
     let ops = key(&tb, "ops");
     let total: f64 = tb.rows.iter().map(|r| if let Val::N(x) = r.vals[ops] { x } else { 0.0 }).sum();
     assert_eq!(total, 10_000.0, "every opening on an existing wall is counted once");
-    // the nested scan is 5 000 x 10 000 = 5e7 comparisons plus type lookups; the bound is loose for debug builds
-    assert!(took.as_secs_f64() < 2.0, "walls schedule took {took:?}");
+    // each type and each opening once; a scan per wall would look at 5 000 x 10 001 openings alone
+    assert_eq!(visits, (e.types.len() + e.openings.len()) as u64);
 }
 
 #[test]
