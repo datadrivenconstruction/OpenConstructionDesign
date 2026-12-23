@@ -1008,7 +1008,7 @@ fn assert_tables(was: &crate::old_figures::Tables, now: &crate::old_figures::Tab
 #[test]
 fn undo_brings_back_every_table_of_walls_under_a_roof_and_a_slab() {
     let (mut m, b) = base();
-    let at = |y: f64| WallSpec { a: (0.0, y), b: (10.0, y), ..wall(&mut Rng(4), &b) };
+    let at = |y: f64| WallSpec { a: (0.0, y), b: (10.0, y), level: b.lv[0], ..wall(&mut Rng(4), &b) };
     let under_roof = m.add_wall(&at(0.0)).unwrap();
     let under_slab = m.add_wall(&at(20.0)).unwrap();
     let ring = |y: f64| vec![(0.0, y), (10.0, y), (10.0, y + 6.0), (0.0, y + 6.0)];
@@ -1053,7 +1053,8 @@ fn undo_brings_back_every_table_of_walls_under_a_roof_and_a_slab() {
 fn an_edit_while_old_figures_are_checked_stays_partial() {
     let (mut m, b) = base();
     let at = |y: f64| WallSpec { a: (0.0, y), b: (10.0, y), ..wall(&mut Rng(4), &b) };
-    let w: Vec<i64> = (0..3).map(|i| m.add_wall(&at(20.0 * i as f64)).unwrap()).collect();
+    // a step on a file just opened rewrites the whole storey it touches
+    let w: Vec<i64> = (0..3).map(|i| m.add_wall(&WallSpec { level: b.lv[i / 2], ..at(20.0 * i as f64) }).unwrap()).collect();
     m.sql().execute_batch("UPDATE wall_qty SET volume=volume+1; PRAGMA user_version=0").unwrap();
     let mut m = Model::from_bytes(&m.to_bytes().unwrap()).unwrap();
     let far = |m: &Model| -> f64 {
