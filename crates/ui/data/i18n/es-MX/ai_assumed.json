@@ -3,5 +3,6 @@
  "ai.assumed.dead": "acabados {v} kN/m²",
  "ai.assumed.live": "sobrecarga de uso {v} kN/m²",
  "ai.assumed.roof": "cubierta {v} kN/m²",
- "ai.assumed.prelim": "Sin cargas de viento, sismo ni grúa. Preliminar, un ingeniero debe comprobarlo."
+ "ai.assumed.prelim": "Sin cargas de viento, sismo ni grúa. Preliminar, un ingeniero debe comprobarlo.",
+ "ai.assumed.limits": "Las vigas se calculan como vanos simplemente apoyados. Cuando las vigas son continuas o tienen voladizo, el cortante, el armado superior y la carga sobre columnas y zapatas pueden ser considerablemente mayores que lo mostrado: alrededor de una cuarta parte con vanos iguales y carga uniforme, mucho más con vanos desiguales, cargas puntuales o voladizos largos. El armado de la losa de cimentación es un promedio: las franjas sobre los columnas necesitan más."
 }

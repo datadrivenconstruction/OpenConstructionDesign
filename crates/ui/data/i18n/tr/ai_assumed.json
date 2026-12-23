@@ -3,5 +3,6 @@
  "ai.assumed.dead": "kaplamalar {v} kN/m²",
  "ai.assumed.live": "hareketli yük {v} kN/m²",
  "ai.assumed.roof": "çatı {v} kN/m²",
- "ai.assumed.prelim": "Rüzgar, deprem ve vinç yükleri yok. Ön değerlendirme, bir mühendis kontrol etmelidir."
+ "ai.assumed.prelim": "Rüzgar, deprem ve vinç yükleri yok. Ön değerlendirme, bir mühendis kontrol etmelidir.",
+ "ai.assumed.limits": "Kirişler basit mesnetli açıklık olarak hesaplanır. Kirişler sürekli veya konsollu olduğunda kesme kuvveti, üst donatı ve kolon ile temellerdeki yük gösterilenden belirgin biçimde büyük olabilir: eşit açıklıklar ve düzgün yayılı yükte yaklaşık dörtte bir, farklı açıklıklar, tekil yükler veya uzun konsollarda çok daha fazla. Radye donatısı ortalama değerdir: kolonlar üzerindeki şeritler daha fazlasını gerektirir."
 }

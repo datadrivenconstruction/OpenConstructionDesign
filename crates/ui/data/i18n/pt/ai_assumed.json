@@ -3,5 +3,6 @@
  "ai.assumed.dead": "acabamentos {v} kN/m²",
  "ai.assumed.live": "sobrecarga {v} kN/m²",
  "ai.assumed.roof": "cobertura {v} kN/m²",
- "ai.assumed.prelim": "Sem cargas de vento, sismo ou ponte rolante. Preliminar, um engenheiro deve verificar."
+ "ai.assumed.prelim": "Sem cargas de vento, sismo ou ponte rolante. Preliminar, um engenheiro deve verificar.",
+ "ai.assumed.limits": "As vigas são calculadas como vãos simplesmente apoiados. Quando as vigas são contínuas ou têm consola, o esforço transverso, a armadura superior e a carga nos pilares e sapatas podem ser consideravelmente superiores ao apresentado: cerca de um quarto para vãos iguais com carga uniforme, muito mais para vãos desiguais, cargas pontuais ou consolas longas. A armadura do ensoleiramento é um valor médio: as faixas sobre os pilares necessitam de mais."
 }

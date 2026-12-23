@@ -1248,6 +1248,14 @@ pub(super) fn given_wind(auto: &Auto) -> Option<f64> {
     }
 }
 
+/// What the sizing of members, footings and their bars does not cover, said with the result
+/// (the card's `ai.assumed.limits`).
+pub(super) const LIMITS: &str = "Beams are calculated as simple spans. Where beams are continuous or have a cantilever, shear, top reinforcement and the load on columns and footings can be considerably higher than shown: about a quarter for equal spans under an even load, much more for unequal spans, point loads or long cantilevers. Raft reinforcement is an average: the strips over the columns need more.";
+
+pub(super) fn limited(auto: &Auto) -> bool {
+    matches!(auto, Auto::Size { .. } | Auto::Found { .. } | Auto::Rebar { .. })
+}
+
 /// English text of the note for the journal: assumed loads, then that it is preliminary.
 fn assumed_text(auto: &Auto) -> String {
     let parts: Vec<String> = assumed_loads(auto)
@@ -1273,6 +1281,7 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
     let none = |why: String| CmdError::wire(ErrorCode::NoEffect, why);
     let (_, rep) = auto.work(&c.ed.model).map_err(none)?;
     let sized = !matches!(auto, Auto::Join { .. });
+    let limits = limited(&auto);
     let before: HashSet<i64> = sql_rows(&c.ed.model, "SELECT id FROM rebar_set", |r| r.get(0)).into_iter().collect();
     // what the request assumed stays with the plan item and its journal entry
     let mut a = a.clone();
@@ -1297,6 +1306,9 @@ fn call(c: &mut Core, a: &J, cx: &CallCx<'_>, auto: Auto) -> Result<Done, String
         put("steel", json!(per));
     }
     put("assumptions", json!(rep.assumed));
+    if limits {
+        put("limits", json!(LIMITS));
+    }
     put("engineer_check", super::review_reply::fresh());
     if !rep.notes.is_empty() {
         put("notes", json!(cut(rep.notes, 8)));

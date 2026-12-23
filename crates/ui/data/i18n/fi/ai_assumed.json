@@ -3,5 +3,6 @@
  "ai.assumed.dead": "pintarakenteet {v} kN/m²",
  "ai.assumed.live": "hyötykuorma {v} kN/m²",
  "ai.assumed.roof": "katto {v} kN/m²",
- "ai.assumed.prelim": "Ilman tuuli-, maanjäristys- ja nosturikuormia. Alustava, insinöörin on tarkistettava."
+ "ai.assumed.prelim": "Ilman tuuli-, maanjäristys- ja nosturikuormia. Alustava, insinöörin on tarkistettava.",
+ "ai.assumed.limits": "Palkit lasketaan yksiaukkoisina. Kun palkit ovat jatkuvia tai niissä on uloke, leikkausvoima, yläpinnan raudoitus sekä pilarien ja anturoiden kuorma voivat olla selvästi näytettyä suurempia: noin neljänneksen yhtä pitkillä aukoilla ja tasaisella kuormalla, paljon enemmän eripituisilla aukoilla, pistekuormilla tai pitkillä ulokkeilla. Pohjalaatan raudoitus on keskiarvo: pilarien kohdalla olevat kaistat tarvitsevat enemmän."
 }
