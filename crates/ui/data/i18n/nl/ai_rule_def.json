@@ -32,5 +32,8 @@
  "ai.check.off_level_above": "{0} op {1} m ligt op of boven de bovenkant van zijn verdieping {2} ({3} m)",
  "ai.check.off_level_below": "{0} ligt {1} m onder zijn verdieping {2}",
  "ai.check.shaft_cuts_nothing": "De schacht vanaf {0} snijdt geen vloer, plafond of dak",
- "ai.check.stair_outside_shaft": "De trap loopt {0} m buiten {1}"
+ "ai.check.stair_outside_shaft": "De trap loopt {0} m buiten {1}",
+ "ai.check.motion_skipped": "Beweging niet gecontroleerd: {a}; de botsingscontrole dekt alleen de getekende stand",
+ "ai.check.motion_unbounded": "Beweging niet gecontroleerd: {a}; de formule begrenst de baan niet",
+ "ai.check.motion_blocked": "Beweging geblokkeerd: {a} × {b}"
 }

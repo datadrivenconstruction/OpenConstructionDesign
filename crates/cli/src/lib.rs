@@ -104,7 +104,7 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       Element counts by category, levels and import warnings. --verify also runs the integrity
       check of a .ddc and compares its content with the checksum its last save wrote, without
       changing the file; exit 2 when they differ or the file is damaged.
-  ddc check <file> [--fail-on error|warning|never] [--json]
+  ddc check <file> [--fail-on error|warning|never] [--motion] [--json]
       Run the model checks; exit 1 when a finding reaches the --fail-on level (default error).
   ddc ifc-diff <a.ifc> <b.ifc> [--json]
       Compare two IFC files by GlobalId: classes, attributes, property and quantity sets,

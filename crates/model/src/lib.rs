@@ -188,6 +188,10 @@ mod family_names;
 #[cfg(test)]
 mod family_names_tests;
 mod family_edit;
+mod family_motion;
+#[cfg(test)]
+mod family_motion_tests;
+pub use family_motion::{CompMotion, SwingContacts, SwingBlocked, SwingFound, SwingInput, Unchecked, MOTION_BLOCKED, MOTION_SKIPPED, MOTION_UNBOUNDED, SWING_TEST};
 mod fastload;
 mod file;
 mod find_text;
@@ -914,6 +918,8 @@ pub struct Model {
     pub(crate) load_filters: std::cell::RefCell<LoadFilters>,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
+    /// Which parts the path check has cleared, and at which state of the model.
+    pub(crate) swing_seen: family_motion::Seen,
 }
 
 impl Model {
@@ -1118,6 +1124,7 @@ impl Model {
             load_filters: Default::default(),
             serial: trial::next_serial(),
             finite_bg: Default::default(),
+            swing_seen: Default::default(),
         };
         m.adopt_derived()?;
         // last: the triggers above are made on the table, not on the view that hides

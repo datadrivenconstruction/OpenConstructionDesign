@@ -18,6 +18,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A clash jog is applied only when it leaves fewer clashes and runs into nothing new; moving a riser moves the whole column, which stays vertical.
 - IFC: duct and pipe fittings carry ports and join the segments through them.
 - The assistant's check results count clashes by pair of kinds, list them by cause and page with `offset`; a generated project reports the air flows and service clashes of the built model.
+## 2.1.2 (unreleased)
+
+### Families
+- A door or sliding part with a joint can be moved to look at it: a slider with limits and a typed value in the family editor and in Properties, a handle in 3D, and Play. It is a preview, with contacts from the last path check marked, until "Set as position" saves it on that one part. While shown moved, the part is drawn over the model: what stands in front of it does not hide it.
 
 ## 2.1.1
 

@@ -37,6 +37,10 @@ on:
         description: only the pipe and duct router on synthetic storeys (ddc-geom, minutes)
         type: boolean
         default: false
+      family:
+        description: only the family rebuild after one changed value, stage by stage (ddc-geom)
+        type: boolean
+        default: false
       render_time:
         description: only the frame time of the realistic 3D style (software Vulkan)
         type: boolean
@@ -93,6 +97,15 @@ jobs:
       - name: open time (release)
         if: ${{ inputs.open_time }}
         run: cargo test -q --release -p ddc-io --lib open_time_of_big_files_per_stage -- --nocapture 2>&1 | grep -E "OPEN-TIME|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+      - name: family rebuild time (release)
+        if: ${{ inputs.family }}
+        timeout-minutes: 45
+        run: |
+          cargo test -q --release --locked -p ddc-geom --lib family_rebuild_time -- --ignored --nocapture 2>&1 | grep -E "FAMDRAG|test result|panicked|^error"; test ${PIPESTATUS[0]} -eq 0
+          # what the window adds each frame of a drag
+          cargo test -q --release --locked -p ddc-app --lib family_drag_frame_time -- --ignored --nocapture 2>&1 | grep -E "FAMDRAG|test result: ok. [1-9]|panicked|^error"; test ${PIPESTATUS[0]} -eq 0
+          # a joint moved by slider or Play among some hundreds of doors
+          cargo test -q --release --locked -p ddc-app --lib joint_frame_time -- --ignored --nocapture 2>&1 | grep -E "JOINT|test result: ok. [1-9]|panicked|^error"; test ${PIPESTATUS[0]} -eq 0
       - name: building services (release)
         if: ${{ inputs.services }}
         run: cargo test -q --release -p ddc-app --test app_ai_e e2e_ai_services -- --nocapture --test-threads 1 2>&1 | tee all.log | grep -E "^MEP-|^layout |^  (.* level [0-9]+ try|loose|clash|open|conduits)|test result|panicked|not named|error"; test ${PIPESTATUS[0]} -eq 0
@@ -166,7 +179,7 @@ jobs:
           nproc; free -m | head -2; grep -m1 "model name" /proc/cpuinfo
           cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::big_model::big_model_actions 2>&1 | grep -E "BIG|test result|panicked|^error|^ +-->"; test ${PIPESTATUS[0]} -eq 0
       - name: budgets
-        if: ${{ !inputs.open_time && !inputs.render_time && !inputs.big && !inputs.services && !inputs.router }}
+        if: ${{ !inputs.open_time && !inputs.family && !inputs.render_time && !inputs.big && !inputs.services && !inputs.router }}
         # one run of every budget takes about 17 min on ubuntu-latest, after a 32 min build
         env:
           PERF_DEADLINE_MIN: "100"

@@ -32,5 +32,8 @@
  "ai.check.off_level_above": "{0} sa {1} m ay nasa o higit pa sa tuktok ng level nitong {2} ({3} m)",
  "ai.check.off_level_below": "Ang {0} ay {1} m sa ibaba ng level nitong {2}",
  "ai.check.shaft_cuts_nothing": "Walang slab, kisame o bubong na tinatamaan ng shaft mula sa {0}",
- "ai.check.stair_outside_shaft": "Ang hagdan ay tumatakbo ng {0} m sa labas ng {1}"
+ "ai.check.stair_outside_shaft": "Ang hagdan ay tumatakbo ng {0} m sa labas ng {1}",
+ "ai.check.motion_skipped": "Hindi nasuri ang galaw: {a}; ang iginuhit na posisyon lang ang saklaw ng pagsusuri ng banggaan",
+ "ai.check.motion_unbounded": "Hindi nasuri ang galaw: {a}; walang hangganan sa galaw ang pormula nito",
+ "ai.check.motion_blocked": "Nahaharangan ang galaw: {a} × {b}"
 }

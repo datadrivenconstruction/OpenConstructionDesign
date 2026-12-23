@@ -1227,6 +1227,7 @@ impl EditorApp {
         crate::value_src_ui::bulk_bar(ui, &mut self.ed, ru);
         crate::params_ui::props(ui, &mut self.ed, ru);
         crate::fam_params_ui::props(ui, &mut self.ed, ru);
+        crate::edit3d::joint_view::props(ui, &mut self.ed);
         crate::scope_ui::props(ui, &mut self.ed, ru);
         crate::loads_ui::props(ui, &self.sh.cat, &mut self.ed);
         // whole-model totals only when nothing is selected: a selection shows its own figures
@@ -1620,6 +1621,8 @@ impl EditorApp {
         self.view.nav.gfx_hidden.clone_from(&vis.gfx.nav_hidden);
         crate::ai::preview::note_3d();
         crate::ai::preview::hide_into(&mut vis);
+        self.view.e3.comp_dims.hide_into(&mut vis);
+        crate::edit3d::joint_view::hide_into(&self.ed, &mut vis);
         let vkey = vis.key();
         let prev =
             crate::mass_tools::preview_rev(&self.ed).wrapping_add(crate::ai::preview::rev() << 32);

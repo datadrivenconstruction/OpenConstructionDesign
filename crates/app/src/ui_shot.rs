@@ -24,6 +24,7 @@
 //!   icon-style lines|solid|classic       the icon style of the toolbar (not saved)
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty|restored|cost-warn|cost-stop|stopped|scene:NAME  a scripted conversation in the AI panel (no network; NAME from ai/ui/demo_buildings.json or demo_frames.json, NAME+services with its building services)
 //!   ai-state after-clean|after-error|after-remarks|meter|details|cost-settings|cost-edit|settings-simple|settings-local|settings-advanced  a state of the finished demo turn (after `ai-apply` for after-*)
+//!   motion-demo       a door, a sliding panel and a post, the clash window with the path check running
 //!   ids-demo report|fails|colour|editor  the Checks tab with the sample IDS (tests/shots/ids-pro/house.ids) kept and checked; `colour`: the views coloured by result
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
 //!   ai-ask just_do|balanced|ask_more[:pin]  the AI ask level (`:pin` keeps it for the project)
@@ -54,6 +55,8 @@
 //!   site-demo [window] a made-up hill with a ground picture and the neighbours of the demo answer, no network; `window` opens the Site window, `crs <search text or code>` its coordinate system (`crs loading <code>`: the download)
 //!   area-demo         four rooms with DIN 277 categories, the level shown as an area plan
 //!   pc-demo WORDS     a scanned 8 x 6 m room as a point cloud; words: window plan levels dev rot pick busy go0 go1 (see pointcloud::demo)
+//!   dim-demo family|plain|model|small|hold family|model NAME MM  the dimension arrows of a demo family
+//!   joint-demo family|model door|slide | hold family|model SHARE  joints of a demo family shown moved
 //!   table-demo [N]    the family editor on a size table of N sizes (40 when left out) with a row picked; 0: no table yet
 //!   names-demo params|types|solids  the family editor on names of several scripts and part colours
 //!   range-demo N      product N (1-based) of the family range set alone, hosted as its family asks
@@ -168,6 +171,7 @@ const ACTIONS: &[&str] = &[
     "settings",
     "ai-mode",
     "ai-demo",
+    "motion-demo",
     "ai-state",
     "task-demo",
     "ai-ask",
@@ -179,6 +183,8 @@ const ACTIONS: &[&str] = &[
     "scene",
     "look-demo",
     "table-demo",
+    "dim-demo",
+    "joint-demo",
     "names-demo",
     "pc-demo",
     "coverage-demo",
@@ -1060,6 +1066,7 @@ pub fn run(
                     .ok_or_else(|| err("ai-mode chat|build|review"))?;
                 crate::ai::ui::modes::enter(&mut app, m);
             }
+            "motion-demo" => crate::shell::clash_win::motion_demo(&mut app).map_err(|e| err(&e))?,
             "ai-demo" => crate::ai::ui::demo::seed(&mut app, &s.arg).map_err(|e| err(&e))?,
             "ai-state" => {
                 crate::ai::ui::demo::state(&mut app, &s.arg).map_err(|e| err(&e))?;
@@ -1091,6 +1098,8 @@ pub fn run(
                 crate::shot_scenes::look_family(&mut app.ed, name.trim(), lod).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
             }
+            "dim-demo" => crate::dim_drag::demo(&mut app, s.arg.trim()).map_err(|e| err(&e))?,
+            "joint-demo" => crate::edit3d::joint_view::demo(&mut app, s.arg.trim()).map_err(|e| err(&e))?,
             "table-demo" => crate::family_editor::size_tables::demo(s.arg.trim().parse().unwrap_or(40)).map_err(|e| err(&e))?,
             "names-demo" => crate::family_editor::tabs::demo_names(s.arg.trim()).map_err(|e| err(&e))?,
             "area-demo" => {

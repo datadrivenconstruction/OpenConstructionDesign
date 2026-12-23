@@ -44,6 +44,7 @@ impl Model {
             load_filters: Default::default(),
             serial: crate::trial::next_serial(),
             finite_bg: Default::default(),
+            swing_seen: Default::default(),
         })
     }
 }

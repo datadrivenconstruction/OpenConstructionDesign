@@ -74,5 +74,11 @@
  "clash.gone": "im letzten Lauf nicht gefunden",
  "clash.err.tolerance": "Toleranz: Geben Sie eine Zahl in mm ein, 0 oder mehr",
  "clash.err.gap": "Lichter Abstand: Geben Sie eine Zahl in mm ein, 0 oder mehr",
- "clash.stale": "Das Modell hat sich während der Prüfung geändert: Ergebnis verworfen, Prüfung erneut ausführen."
+ "clash.stale": "Das Modell hat sich während der Prüfung geändert: Ergebnis verworfen, Prüfung erneut ausführen.",
+ "clash.motion.label": "Bewegung nicht geprüft",
+ "clash.motion.not_run": "die Kollisionsprüfung erfasst nur die gezeichnete Stellung",
+ "clash.motion.unbounded": "die Formel begrenzt den Weg nicht",
+ "clash.motion.run": "Bewegung prüfen",
+ "clash.motion.blocked": "Bewegung blockiert",
+ "clash.motion.busy": "Eine Bewegungsprüfung läuft"
 }

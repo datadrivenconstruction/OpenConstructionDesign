@@ -1681,7 +1681,16 @@ fn components(
         let name = format!("{}:{}", w.fname, w.tname);
         let ent = if let Some(f) = &fill {
             c.fill_of.insert(w.id, f.opening);
-            let look = opening_fill::Look { name: &name, type_name: &w.tname, predefined: pre };
+            // the operation its joints show, as on the type
+            let moving = (fam.category.name() == "door" && matches!(pre.as_str(), "" | "DOOR" | "NOTDEFINED"))
+                .then(|| fam.door_operation(&res))
+                .flatten()
+                .map(|op| match op {
+                    "SLIDING_TO_LEFT" if w.wmirror != 0 => "SLIDING_TO_RIGHT",
+                    "SLIDING_TO_RIGHT" if w.wmirror != 0 => "SLIDING_TO_LEFT",
+                    op => op,
+                });
+            let look = opening_fill::Look { name: &name, type_name: &w.tname, predefined: moving.unwrap_or(pre) };
             f.write(c, pds, g.units, Some(&look))
         } else {
             let p = c.point3(wx, wy, wz);

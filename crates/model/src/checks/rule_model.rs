@@ -251,6 +251,40 @@ impl CheckRule for Clashes {
     }
     fn run(&self, m: &Model, scope: &CheckScope, out: &mut Vec<Finding>) -> Result<(), Error> {
         let w = Within::new(scope);
+        // a moving part is compared where it is drawn: its own cap, so neither list pushes the other out
+        let mut s = Sink::new(out, self.id());
+        for u in m.swing_unchecked()? {
+            if !w.has("comp", u.comp) {
+                continue;
+            }
+            s.add(
+                Severity::Info,
+                vec![key("comp", u.comp)],
+                None,
+                if u.unbounded { crate::MOTION_UNBOUNDED } else { crate::MOTION_SKIPPED },
+                vec![("a", "comp".to_string())],
+                Fix::None,
+                Measure::flag(),
+            );
+        }
+        s.done();
+        let mut s = Sink::new(out, self.id());
+        for b in m.swing_blocked()? {
+            let Some(first) = b.meets.first() else { continue };
+            if !w.has("comp", b.comp) {
+                continue;
+            }
+            s.add(
+                Severity::Warning,
+                vec![key("comp", b.comp), first.clone()],
+                None,
+                crate::MOTION_BLOCKED,
+                vec![("a", "comp".to_string()), ("b", first.0.clone())],
+                Fix::None,
+                Measure::flag(),
+            );
+        }
+        s.done();
         let mut s = Sink::new(out, self.id());
         // structural elements against each other: the same selection as the clash tool with wall/column
         for h in m.clash_find(&ClashParams::structure())? {

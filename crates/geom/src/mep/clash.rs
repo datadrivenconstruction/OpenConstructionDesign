@@ -246,6 +246,12 @@ impl Body {
             });
         Body { pieces, boxes, aabb }
     }
+    /// The faces of the pieces that add material, as triangles.
+    pub fn triangles(&self) -> Vec<[V3; 3]> {
+        let faces = self.pieces.iter().filter(|p| p.1 > 0.0).flat_map(|p| &p.0.faces);
+        faces.flat_map(|f| (2..f.len()).map(move |k| [f[0], f[k - 1], f[k]])).collect()
+    }
+
     pub fn solid(c: Convex) -> Body {
         Body::new(vec![(c, 1.0)])
     }

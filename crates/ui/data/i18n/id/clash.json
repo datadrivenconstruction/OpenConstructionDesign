@@ -74,5 +74,11 @@
  "clash.gone": "tidak ditemukan pada pemeriksaan terakhir",
  "clash.err.tolerance": "Toleransi: masukkan angka dalam mm, 0 atau lebih",
  "clash.err.gap": "Celah: masukkan angka dalam mm, 0 atau lebih",
- "clash.stale": "Model berubah selama pemeriksaan: hasil dibuang, jalankan pemeriksaan lagi."
+ "clash.stale": "Model berubah selama pemeriksaan: hasil dibuang, jalankan pemeriksaan lagi.",
+ "clash.motion.label": "Gerakan tidak diperiksa",
+ "clash.motion.not_run": "pemeriksaan tabrakan hanya mencakup posisi yang digambar",
+ "clash.motion.unbounded": "rumusnya tidak membatasi lintasan",
+ "clash.motion.run": "Periksa gerakan",
+ "clash.motion.blocked": "Gerakan terhalang",
+ "clash.motion.busy": "Pemeriksaan gerakan sedang berjalan"
 }

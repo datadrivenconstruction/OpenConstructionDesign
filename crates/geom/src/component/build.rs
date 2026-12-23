@@ -33,6 +33,9 @@ mod helix;
 mod exact;
 #[path = "memo.rs"]
 mod memo;
+#[path = "motion.rs"]
+mod motion;
+pub use motion::{Axis3, Motion};
 pub use memo::booleans_made;
 pub use exact::{Exact, Frame, Outline};
 
@@ -2416,6 +2419,7 @@ impl Family {
             notes: all_notes(notes.take(), said),
         };
         self.ext.finish_build(r, lod, &mut b, faults, cut)?;
+        self.finish_motion(r, true, &mut b)?;
         Ok(b)
     }
 
