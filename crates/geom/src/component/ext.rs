@@ -993,11 +993,6 @@ fn append(b: &mut Built, c: &Built, name: &str, tf: &Tf, first: &mut bool) {
     let image = tf.mirrored();
     let base = b.mesh.positions.len() as u32;
     let fi = b.parts.len() as u32;
-    b.starts.extend(c.starts.iter().map(|s| s + b.mesh.triangles.len()));
-    if c.starts.first() != Some(&0) {
-        b.starts.push(b.mesh.triangles.len());
-    }
-    b.starts.sort_unstable();
     b.mesh
         .positions
         .extend(c.mesh.positions.iter().map(|p| tr(*p)));

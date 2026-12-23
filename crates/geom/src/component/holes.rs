@@ -286,49 +286,6 @@ impl Family {
         through.iter().filter_map(|h| h.solid(reach).ok()).collect()
     }
 
-    /// Refuses sizes that cannot be: nothing positive, or a countersink or counterbore that does
-    /// not fit its hole.
-    /// Refuses sizes that cannot be: nothing positive, or a countersink or counterbore that does
-    /// not fit its hole.
-    /// A size that follows a copy number is left to the cut.
-    pub(super) fn check_holes(&self, r: &Resolved) -> Result<(), FamilyError> {
-        let val = |e: &Expr| e.eval(&|s| r.nums.get(s).copied()).ok().map(|q| q.v);
-        for h in self.holes.iter().filter(|h| !r.hidden.contains(&h.name)) {
-            let tap = h.thread.as_ref().map(|t| t.d - t.pitch);
-            let Some(d) = h.d.as_ref().map_or(tap, val) else { continue };
-            let depth = h.depth.as_ref().and_then(val);
-            let countersink = h.csink.as_ref().and_then(|[a, b]| val(a).zip(val(b)));
-            let counterbore = h.cbore.as_ref().and_then(|[a, b]| val(a).zip(val(b)));
-            let bad = |msg: String| Err(FamilyError::Geometry { solid: h.name.clone(), msg });
-            let mm = |v: f64| format!("{}mm", (v * 1e6).round() / 1000.0);
-            if d <= 0.0 {
-                return bad(format!("d({}) is a diameter above 0", mm(d)));
-            }
-            if let Some(x) = depth.filter(|x| *x <= 0.0) {
-                return bad(format!("depth({}) is above 0", mm(x)));
-            }
-            let deep = |v: f64| depth.is_some_and(|x| v > x + 1e-9);
-            if let Some((cd, angle)) = countersink {
-                if cd <= d || angle <= 0.0 || angle >= std::f64::consts::PI {
-                    return bad(format!("csink({}, ..) is wider than the hole of {}, its angle between 0 and 180deg", mm(cd), mm(d)));
-                }
-                let down = (cd - d) / 2.0 / (angle / 2.0).tan();
-                if deep(down) {
-                    return bad(format!("the countersink goes {} down, deeper than the hole of {}", mm(down), mm(depth.unwrap_or(0.0))));
-                }
-            }
-            if let Some((cd, down)) = counterbore {
-                if cd <= d || down <= 0.0 {
-                    return bad(format!("cbore({}, {}) is wider than the hole of {} and deeper than 0", mm(cd), mm(down), mm(d)));
-                }
-                if deep(down) {
-                    return bad(format!("the counterbore of {} is deeper than the hole of {}", mm(down), mm(depth.unwrap_or(0.0))));
-                }
-            }
-        }
-        Ok(())
-    }
-
     /// Every hole of every placed copy.
     pub fn holes(&self, r: &Resolved) -> Result<Vec<HoleSpec>, FamilyError> {
         let mut out = vec![];

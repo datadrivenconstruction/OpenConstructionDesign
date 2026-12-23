@@ -123,7 +123,7 @@ pub struct RuleCheck {
 }
 
 impl RuleCheck {
-    const REST_S: f64 = 0.3;
+    const REST_S: f64 = 0.0;
 
     pub fn poll(&mut self, eval: &Eval, now: f64) {
         use std::sync::mpsc::TryRecvError;
