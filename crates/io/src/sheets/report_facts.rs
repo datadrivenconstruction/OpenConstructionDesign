@@ -156,14 +156,10 @@ impl<'a> Facts<'a> {
             return Ok(vec![]);
         };
         let m = &run.stats["modal"];
-        let mut note = format!("{}. {}", self.t("calc.modal.note"), self.t("calc.modal.members_only"));
-        if let Some(l) = self.m.calc_run_no_density(run).map_err(me)? {
-            let names: Vec<String> = l.iter().map(|n| self.material(n)).collect();
-            let text = match names.is_empty() {
-                true => self.t("calc.no_density_some"),
-                false => self.t("calc.no_density").replace("{names}", &names.join(", ")),
-            };
-            note = format!("{note} {text}");
+        let mut note = format!("{}.", self.t("calc.modal.note"));
+        for n in run.notes() {
+            let names: Vec<String> = n.names.iter().map(|x| self.material(x)).collect();
+            note = format!("{note} {}", n.fill(&self.t(n.key), &names, |t| self.num(t, 1)));
         }
         let row = |id: &str, key: &str, v: String| Row {
             id: format!("{section}.modal.{id}"),

@@ -16,7 +16,9 @@
  "calc.review.kind.heating": "供暖和制冷负荷",
  "calc.review.report.checked": "复核人",
  "calc.review.report.changed": "复核后已更改，复核人",
- "calc.modal.members_only": "仅计入柱、梁和支撑的质量，缺少楼板、墙和荷载。请勿将周期或地震力用于设计。",
  "calc.no_density": "未设置密度：{names}。此结果未计入这些材料的自重。",
- "calc.no_density_some": "至少有一种材料未设置密度：这些结果未计入其自重。"
+ "calc.modal.mass_basis": "计入质量：柱、梁、板的自重和永久荷载。未计入质量：可变荷载、墙，以及未支承在框架上的 {m} t 板和荷载。",
+ "calc.modal.old_mass": "已过时：此模态结果来自较早版本，缺少楼板自重。周期和地震力可能偏小。请重新运行模态分析，并请工程师检查结果。",
+ "calc.suspect_lost": "请检查此结果：{m} t 板和荷载未找到支承，未计入结果。",
+ "calc.suspect_balance": "请检查此结果：荷载与反力不平衡。"
 }

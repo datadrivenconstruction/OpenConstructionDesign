@@ -16,7 +16,9 @@
  "calc.review.kind.heating": "Kütte- ja jahutuskoormused",
  "calc.review.report.checked": "Kontrollis",
  "calc.review.report.changed": "Muutunud pärast kontrolli, kontrollis",
- "calc.modal.members_only": "Arvestatud on ainult postide, talade ja sidemete mass. Plaadid, seinad ja koormused puuduvad. Ärge kasutage perioode ega maavärinajõude dimensioonimiseks.",
  "calc.no_density": "Tihedus määramata: {names}. Nende materjalide omakaalu ei ole selles tulemuses arvestatud.",
- "calc.no_density_some": "Vähemalt ühe materjali tihedus oli määramata: selle omakaalu ei ole neis tulemustes arvestatud."
+ "calc.modal.mass_basis": "Massis: postide, talade ja plaatide omakaal ning alalised koormused. Massist väljas: muutuvad koormused, seinad ja {m} t plaate ja koormusi, mis ei toetu raamile.",
+ "calc.modal.old_mass": "Aegunud: see modaaltulemus pärineb varasemast versioonist ja selles puudub plaatide omakaal. Perioodid ja maavärinajõud võivad olla liiga väikesed. Käivitage modaalanalüüs uuesti ja laske inseneril tulemust kontrollida.",
+ "calc.suspect_lost": "Kontrollige seda tulemust: {m} t plaate ja koormusi ei leidnud tuge ja puudub tulemusest.",
+ "calc.suspect_balance": "Kontrollige seda tulemust: koormused ja toereaktsioonid ei ole tasakaalus."
 }

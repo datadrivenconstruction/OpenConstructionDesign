@@ -16,7 +16,9 @@
  "calc.review.kind.heating": "Lämmitys- ja jäähdytystehot",
  "calc.review.report.checked": "Tarkastanut",
  "calc.review.report.changed": "Muuttunut tarkastuksen jälkeen, tarkastanut",
- "calc.modal.members_only": "Mukana on vain pilarien, palkkien ja vinositeiden massa. Laatat, seinät ja kuormat puuttuvat. Älä käytä ominaisaikoja tai maanjäristysvoimia mitoitukseen.",
  "calc.no_density": "Tiheyttä ei ole asetettu: {names}. Näiden materiaalien omaa painoa ei ole otettu huomioon tässä tuloksessa.",
- "calc.no_density_some": "Ainakin yhden materiaalin tiheyttä ei ollut asetettu: sen omaa painoa ei ole otettu huomioon näissä tuloksissa."
+ "calc.modal.mass_basis": "Massassa: pilarien, palkkien ja laattojen oma paino sekä pysyvät kuormat. Ei massassa: muuttuvat kuormat, seinät ja {m} t laattoja ja kuormia, jotka eivät lepää kehän varassa.",
+ "calc.modal.old_mass": "Vanhentunut: tämä moodianalyysin tulos on aiemmasta versiosta ja siitä puuttuu laattojen oma paino. Ominaisajat ja maanjäristysvoimat voivat olla liian pieniä. Aja moodianalyysi uudelleen ja tarkistuta tulos insinöörillä.",
+ "calc.suspect_lost": "Tarkista tämä tulos: {m} t laattoja ja kuormia jäi ilman tukea ja puuttuu tuloksesta.",
+ "calc.suspect_balance": "Tarkista tämä tulos: kuormat ja tukireaktiot eivät ole tasapainossa."
 }

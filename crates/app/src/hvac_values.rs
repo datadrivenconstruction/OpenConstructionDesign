@@ -96,9 +96,8 @@ fn load(m: &Model) -> Result<Data, ddc_model::Error> {
         let state = m.review_state(&scope, &r.input_hash)?;
         let blob = m.calc_blob(r.id, "modes")?;
         let shapes = blob.and_then(|b| crate::mode_shapes::Shapes::parse(r.id, &b, &r.stats));
-        let no_density = m.calc_run_no_density(&r)?;
         d.modes = shapes.map(|mut s| {
-            s.no_density = no_density;
+            s.notes = r.notes();
             Arc::new(s)
         });
         d.structural = Some((scope, state, r.input_hash));

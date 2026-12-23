@@ -17,9 +17,9 @@ fn case(name: &str, category: &str, self_weight: bool) -> LoadCase {
 }
 
 #[test]
-fn modal_mass_takes_permanent_cases_without_the_self_weight_twice() {
+fn modal_mass_takes_every_permanent_case() {
     let cs = [case("G", "permanent", true), case("G2", "permanent", false), case("Q", "imposed_office", false)];
-    assert_eq!(mass_cases(&cs), vec![("G2".to_string(), 1.0)]);
+    assert_eq!(mass_cases(&cs), vec![("G".to_string(), 1.0), ("G2".to_string(), 1.0)]);
     assert!(mass_cases(&[]).is_empty());
 }
 
@@ -165,8 +165,18 @@ fn modal_run_carried_to_another_copy_is_stored_once_and_reused_there() {
 }
 
 #[test]
-fn the_status_line_with_the_period_says_what_the_mass_leaves_out() {
-    let stats = serde_json::json!({ "modal": { "modes": [{ "period": 0.5 }] } });
-    let line = super::done_text(&stats);
-    assert!(line.contains("0.500") && line.ends_with(&crate::tr("calc.modal.members_only", &[])), "{line}");
+fn a_stored_run_without_its_mass_parts_never_answers() {
+    let mut m = sample();
+    footings(&mut m);
+    let g = ensure(&m).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    let mut old = carry(&m, g.id).expect("carry");
+    old.row.stats["modal"].as_object_mut().expect("modal").remove("mass");
+    let mut other = sample();
+    footings(&mut other);
+    adopt(&other, &old).expect("adopt");
+    assert_eq!(other.calc_runs().expect("runs")[0].notes()[0].key, "calc.modal.old_mass");
+    let h = ensure(&other).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(h.fresh, "the old result is solved again");
+    let new = other.calc_run(h.id).expect("run").expect("stored");
+    assert!(new.notes().iter().all(|n| n.key != "calc.modal.old_mass"), "{:?}", new.notes());
 }

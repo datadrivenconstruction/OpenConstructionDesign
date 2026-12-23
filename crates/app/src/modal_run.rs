@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Command "Run modal analysis": the analytical model of the building, mass from the member
-//! densities and the permanent load cases, a real modal run stored with the project. The shapes
+//! densities, the slabs and the permanent load cases, a real modal run stored with the project. The shapes
 //! then show in the Design values window and over the 3D view.
 
 use ddc_calc::{CalcError, ModalSpec, RunOptions};
@@ -13,10 +13,10 @@ use crate::status::Severity;
 /// Natural modes asked for: enough for the sway and twist of a small building.
 pub const MODES: usize = 6;
 
-/// Load cases whose loads become mass, full weight: the permanent ones. A case that also carries
-/// the self weight is left out, as the member density already gives that mass.
+/// Load cases whose loads become mass, full weight: the permanent ones. The run takes their loads
+/// without the own weight, which members and slabs give in every modal run.
 pub fn mass_cases(cases: &[LoadCase]) -> Vec<(String, f64)> {
-    cases.iter().filter(|c| c.category == "permanent" && !c.self_weight).map(|c| (c.name.clone(), 1.0)).collect()
+    cases.iter().filter(|c| c.category == "permanent").map(|c| (c.name.clone(), 1.0)).collect()
 }
 
 /// Text key of the reason a run was refused, from the codes of its blocking issues: the cause a
@@ -82,7 +82,8 @@ fn options(m: &ddc_model::Model) -> RunOptions<'static> {
 fn usable(m: &ddc_model::Model, hash: &str) -> Option<Got> {
     let id = m.calc_run_for(hash).ok()??;
     let r = m.calc_run(id).ok()??;
-    if r.stats.get("modal").is_none_or(serde_json::Value::is_null) || m.calc_blob(id, "modes").ok()?.is_none() {
+    // a run without its mass parts comes from a version that left out the slabs
+    if !r.stats["modal"]["mass"].is_object() || m.calc_blob(id, "modes").ok()?.is_none() {
         return None;
     }
     Some(Got { id, hash: hash.to_string(), stats: r.stats, fresh: false })
@@ -180,11 +181,10 @@ pub fn count_and_period(stats: &serde_json::Value) -> (usize, f64) {
     (modes.len(), modes.first().and_then(|x| x["period"].as_f64()).unwrap_or(0.0))
 }
 
-/// The status line after a run: its first period, and what its mass leaves out.
+/// The status line after a run: its first period.
 pub fn done_text(stats: &serde_json::Value) -> String {
     let (n, t) = count_and_period(stats);
-    let done = crate::tr("modal.done", &[("n", &n.to_string()), ("t", &format!("{t:.3}"))]);
-    format!("{done} {}", crate::tr("calc.modal.members_only", &[]))
+    crate::tr("modal.done", &[("n", &n.to_string()), ("t", &format!("{t:.3}"))])
 }
 
 fn show(a: &mut EditorApp, mode: Option<usize>, stats: &serde_json::Value) {

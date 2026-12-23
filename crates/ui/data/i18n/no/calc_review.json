@@ -16,7 +16,9 @@
  "calc.review.kind.heating": "Varme- og kjølelaster",
  "calc.review.report.checked": "Kontrollert av",
  "calc.review.report.changed": "Endret siden kontrollen av",
- "calc.modal.members_only": "Bare massen til søyler, bjelker og avstivere er med. Dekker, vegger og laster mangler. Ikke bruk periodene eller jordskjelvkreftene til dimensjonering.",
  "calc.no_density": "Densitet ikke angitt: {names}. Egenvekten til disse materialene er ikke regnet med i dette resultatet.",
- "calc.no_density_some": "Densiteten til minst ett materiale var ikke angitt: egenvekten er ikke regnet med i disse resultatene."
+ "calc.modal.mass_basis": "I massen: egenvekt av søyler, bjelker og dekker samt permanente laster. Ikke i massen: variable laster, vegger og {m} t dekker og laster som ikke hviler på rammen.",
+ "calc.modal.old_mass": "Utdatert: dette modale resultatet kommer fra en tidligere versjon og mangler egenvekten til dekkene. Perioder og jordskjelvkrefter kan være for små. Kjør modalanalysen på nytt og få resultatet kontrollert av en ingeniør.",
+ "calc.suspect_lost": "Kontroller dette resultatet: {m} t dekker og laster fant ingen støtte og mangler i det.",
+ "calc.suspect_balance": "Kontroller dette resultatet: laster og reaksjoner er ikke i likevekt."
 }

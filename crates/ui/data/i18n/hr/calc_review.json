@@ -16,7 +16,9 @@
  "calc.review.kind.heating": "Opterećenja grijanja i hlađenja",
  "calc.review.report.checked": "Provjerio",
  "calc.review.report.changed": "Promijenjeno nakon provjere, provjerio",
- "calc.modal.members_only": "Uračunata je samo masa stupova, greda i spregova. Nedostaju ploče, zidovi i opterećenja. Ne koristite periode ni potresne sile za dimenzioniranje.",
  "calc.no_density": "Gustoća nije zadana: {names}. Vlastita težina ovih materijala nije uračunata u ovaj rezultat.",
- "calc.no_density_some": "Gustoća barem jednog materijala nije bila zadana: njegova vlastita težina nije uračunata u ove rezultate."
+ "calc.modal.mass_basis": "U masi: vlastita težina stupova, greda i ploča te stalna opterećenja. Izvan mase: promjenjiva opterećenja, zidovi i {m} t ploča i opterećenja koja se ne oslanjaju na okvir.",
+ "calc.modal.old_mass": "Zastarjelo: ovaj modalni rezultat potječe iz ranije verzije i nedostaje mu vlastita težina ploča. Periodi i potresne sile mogu biti premali. Ponovno pokrenite modalnu analizu i neka rezultat provjeri inženjer.",
+ "calc.suspect_lost": "Provjerite ovaj rezultat: {m} t ploča i opterećenja nije našlo oslonac i nedostaje u njemu.",
+ "calc.suspect_balance": "Provjerite ovaj rezultat: opterećenja i reakcije nisu u ravnoteži."
 }

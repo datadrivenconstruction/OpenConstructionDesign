@@ -42,7 +42,9 @@
  "calc.modal.amp_off": "Turn on Show in 3D first.",
  "calc.modal.motion_static": "Reduced motion is on: the extreme shape is shown still.",
  "calc.modal.speed_tip": "Shown at {n} of the real speed: one swing on screen is one real period",
- "calc.modal.members_only": "Only the mass of columns, beams and braces is included. Slabs, walls and loads are missing. Do not use the periods or seismic forces for design.",
  "calc.no_density": "Density not set: {names}. The own weight of these materials is not counted in this result.",
- "calc.no_density_some": "The density of at least one material was not set: its own weight is not counted in these results."
+ "calc.modal.mass_basis": "In the mass: own weight of columns, beams and slabs, and permanent loads. Not in the mass: variable loads, walls, and {m} t of slabs and loads that do not rest on the frame.",
+ "calc.modal.old_mass": "Out of date: this modal result comes from an earlier version and lacks the own weight of slabs. Periods and earthquake forces can be too small. Run the modal analysis again and have the result checked by an engineer.",
+ "calc.suspect_lost": "Check this result: {m} t of slabs and loads found no support and are missing in it.",
+ "calc.suspect_balance": "Check this result: loads and reactions do not balance."
 }

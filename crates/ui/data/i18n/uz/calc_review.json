@@ -16,7 +16,9 @@
  "calc.review.kind.heating": "Isitish va sovutish yuklamalari",
  "calc.review.report.checked": "Tekshirgan",
  "calc.review.report.changed": "Tekshiruvdan keyin o'zgargan, tekshirgan",
- "calc.modal.members_only": "Faqat ustunlar, toʻsinlar va bogʻlovchilar massasi hisobga olingan. Plitalar, devorlar va yuklar yoʻq. Davrlar va seysmik kuchlardan loyihalashda foydalanmang.",
  "calc.no_density": "Zichlik berilmagan: {names}. Bu materiallarning xususiy ogʻirligi ushbu natijada hisobga olinmagan.",
- "calc.no_density_some": "Kamida bitta materialning zichligi berilmagan edi: uning xususiy ogʻirligi bu natijalarda hisobga olinmagan."
+ "calc.modal.mass_basis": "Massada: ustunlar, toʻsinlar va plitalarning xususiy ogʻirligi hamda doimiy yuklar. Massada yoʻq: oʻzgaruvchan yuklar, devorlar va karkasga tayanmaydigan {m} t plita va yuklar.",
+ "calc.modal.old_mass": "Eskirgan: bu modal natija oldingi versiyadan olingan va unda plitalarning xususiy ogʻirligi yoʻq. Davrlar va seysmik kuchlar juda kichik boʻlishi mumkin. Modal tahlilni qayta ishga tushiring va natijani muhandisga tekshirtiring.",
+ "calc.suspect_lost": "Bu natijani tekshiring: {m} t plita va yuk tayanch topmadi va natijaga kirmagan.",
+ "calc.suspect_balance": "Bu natijani tekshiring: yuklar va tayanch reaksiyalari muvozanatda emas."
 }

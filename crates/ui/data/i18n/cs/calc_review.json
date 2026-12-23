@@ -16,7 +16,9 @@
  "calc.review.kind.heating": "Tepelné a chladicí zátěže",
  "calc.review.report.checked": "Zkontroloval",
  "calc.review.report.changed": "Změněno od kontroly",
- "calc.modal.members_only": "Započtena je jen hmota sloupů, nosníků a ztužidel. Desky, stěny a zatížení chybí. Periody ani seizmické síly nepoužívejte k dimenzování.",
  "calc.no_density": "Hustota není zadána: {names}. Vlastní tíha těchto materiálů není v tomto výsledku započtena.",
- "calc.no_density_some": "Hustota nejméně jednoho materiálu nebyla zadána: jeho vlastní tíha není v těchto výsledcích započtena."
+ "calc.modal.mass_basis": "V hmotě: vlastní tíha sloupů, nosníků a desek a stálá zatížení. Mimo hmotu: proměnná zatížení, stěny a {m} t desek a zatížení, která nespočívají na rámu.",
+ "calc.modal.old_mass": "Zastaralé: tento modální výsledek pochází ze starší verze a chybí v něm vlastní tíha desek. Periody a seizmické síly mohou být příliš malé. Spusťte modální analýzu znovu a nechte výsledek zkontrolovat inženýrem.",
+ "calc.suspect_lost": "Zkontrolujte tento výsledek: {m} t desek a zatížení nenašlo podporu a ve výsledku chybí.",
+ "calc.suspect_balance": "Zkontrolujte tento výsledek: zatížení a reakce nejsou v rovnováze."
 }

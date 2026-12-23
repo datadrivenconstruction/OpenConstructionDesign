@@ -16,7 +16,9 @@
  "calc.review.kind.heating": "Charges de chauffage et de refroidissement",
  "calc.review.report.checked": "Vérifié par",
  "calc.review.report.changed": "Modifié depuis la vérification de",
- "calc.modal.members_only": "Seule la masse des poteaux, poutres et contreventements est comptée. Les dalles, murs et charges manquent. N'utilisez pas les périodes ni les forces sismiques pour le dimensionnement.",
  "calc.no_density": "Masse volumique non définie : {names}. Le poids propre de ces matériaux n'est pas compté dans ce résultat.",
- "calc.no_density_some": "La masse volumique d'au moins un matériau n'était pas définie : son poids propre n'est pas compté dans ces résultats."
+ "calc.modal.mass_basis": "Dans la masse : poids propre des poteaux, poutres et dalles, et charges permanentes. Hors de la masse : charges variables, murs et {m} t de dalles et de charges qui ne reposent pas sur l'ossature.",
+ "calc.modal.old_mass": "Obsolète : ce résultat modal vient d'une version antérieure et ne compte pas le poids propre des dalles. Les périodes et les forces sismiques peuvent être trop faibles. Relancez l'analyse modale et faites vérifier le résultat par un ingénieur.",
+ "calc.suspect_lost": "Vérifiez ce résultat : {m} t de dalles et de charges n'ont trouvé aucun appui et y manquent.",
+ "calc.suspect_balance": "Vérifiez ce résultat : les charges et les réactions ne s'équilibrent pas."
 }

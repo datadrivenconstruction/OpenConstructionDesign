@@ -940,3 +940,186 @@ fn spectrum_comes_from_the_profile_with_project_values_first() {
         assert!(f.links.iter().any(|l| l.title.contains(src)), "{c}");
     }
 }
+
+/// Side of the bay, storey height, column side and second moment, slab thickness.
+const BAY: f64 = 6.0;
+const HC: f64 = 3.0;
+const COL: f64 = 0.3;
+const RC: [(&str, f64); 1] = [("Concrete", 0.2)];
+
+/// One storey of 6 x 6 m: a slab on four steel columns fixed at the foot, with or without very
+/// stiff beams along the four edges.
+fn storey(layers: &[(&str, f64)], beams: bool) -> (B, Vec<i64>, i64) {
+    let mut t = bench();
+    let l1 = t.m.add_level("L1", HC).unwrap();
+    let ct = t.mtype("C", rect(COL, COL));
+    let at = [(0.0, 0.0), (BAY, 0.0), (BAY, BAY), (0.0, BAY)];
+    let mut cols = vec![];
+    for p in at {
+        let c = ColumnSpec {
+            level: t.l0,
+            top_level: Some(l1),
+            member_type: ct,
+            structural: true,
+            at: p,
+            base_offset: 0.0,
+            top_offset: 0.0,
+            rotation: 0.0,
+            top_at: None,
+        };
+        let c = t.m.add_column(&c).unwrap();
+        footing(&mut t.m, t.l0, c);
+        cols.push(c);
+    }
+    if beams {
+        for k in 0..4 {
+            let (a, b) = (at[k], at[(k + 1) % 4]);
+            let id = t.beam(ct, (a.0, a.1, HC), (b.0, b.1, HC));
+            let stiff = json!({"A": COL * COL, "Iy": 1.0, "Iz": 1.0, "J": 1.0});
+            t.ov(&format!("m:beam:{id}"), "section", stiff);
+        }
+    }
+    let slab = floor(&mut t, l1, layers, 0.0);
+    (t, cols, slab)
+}
+
+/// A slab over the bay moved by `x0` along X, its middle plane at the column tops.
+fn floor(t: &mut B, level: i64, layers: &[(&str, f64)], x0: f64) -> i64 {
+    let ls: Vec<ddc_model::LayerSpec> = layers
+        .iter()
+        .map(|(m, d)| ddc_model::LayerSpec { material: (*m).into(), thickness: *d })
+        .collect();
+    let thick: f64 = layers.iter().map(|l| l.1).sum();
+    let st = t.m.add_slab_type(&format!("F{x0}"), &ls).unwrap();
+    let spec = ddc_model::SlabSpec {
+        level,
+        slab_type: st,
+        offset: thick / 2.0,
+        outer: vec![(x0, 0.0), (x0 + BAY, 0.0), (x0 + BAY, BAY), (x0, BAY)],
+        holes: vec![],
+    };
+    t.m.add_slab(&spec).unwrap()
+}
+
+/// A modal run with every load case of the model as mass.
+fn mass_run(t: &B) -> RunOutcome {
+    let cases = t.m.load_cases().unwrap();
+    let spec = ddc_calc::ModalSpec {
+        modes: 3,
+        mass_cases: cases.iter().map(|c| (c.name.clone(), 1.0)).collect(),
+        ..ddc_calc::ModalSpec::default()
+    };
+    match run(&t.m, &RunOptions { modal: Some(spec), ..RunOptions::default() }) {
+        Ok(o) => o,
+        Err(e) => panic!("{e}"),
+    }
+}
+
+fn total(o: &RunOutcome) -> f64 {
+    let m = o.modal.as_ref().expect("modal").mass;
+    m.bars + m.slabs + m.loads
+}
+
+fn period(o: &RunOutcome) -> f64 {
+    o.modal.as_ref().expect("modal").modal.modes[0].period
+}
+
+#[test]
+fn modal_mass_of_a_storey_with_stiff_beams_is_slab_plus_bars() {
+    // slab 0.2 m x 36 m2 x 2400 = 17.28 t; steel 7850 x 0.09 m2: 4 beams of 6 m, 4 columns of 3 m
+    let slab = 17280.0;
+    let (beams, cols) = (7850.0 * 0.09 * 24.0, 7850.0 * 0.09 * 12.0);
+    let (t, _, _) = storey(&RC, true);
+    let o = mass_run(&t);
+    assert_eq!(o.status, "ok", "{:?}", o.issues);
+    let m = o.modal.as_ref().unwrap().mass;
+    close("storey slab", m.slabs, slab, 1e-9);
+    close("storey bars", m.bars, beams + cols, 1e-9);
+    assert!(m.walls == 0.0 && m.lost == 0.0, "{m:?}");
+    // fixed-fixed columns: k = 4 x 12 E I / h3, and 13/35 of their own mass moves with the slab
+    let k = 4.0 * 12.0 * E * iy(COL, COL) / HC.powi(3);
+    let moving = slab + beams + 13.0 / 35.0 * cols;
+    let want = 2.0 * std::f64::consts::PI * (moving / k).sqrt();
+    close("storey period", period(&o), want, 0.02);
+}
+
+#[test]
+fn modal_mass_of_finishes_is_the_same_in_the_self_weight_case_or_in_its_own() {
+    // 1 kN/m2 on 36 m2 is 36 kN: 3670.98 kg
+    let finishes = 36000.0 / 9.80665;
+    let put = |t: &mut B, case: i64, slab: i64| {
+        t.load(case, "area", &format!("p:slab:{slab}"), "-z", json!({"p": 1000.0}));
+    };
+    let bare = mass_run(&storey(&RC, true).0);
+    let (mut one, _, slab) = storey(&RC, true);
+    let g = one.case("G", true);
+    put(&mut one, g, slab);
+    let (mut two, _, slab) = storey(&RC, true);
+    two.case("G", true);
+    let g2 = two.case("G2", false);
+    put(&mut two, g2, slab);
+    let (one, two) = (mass_run(&one), mass_run(&two));
+    close("finishes in the self-weight case", total(&one) - total(&bare), finishes, 1e-6);
+    close("finishes in their own case", total(&two), total(&one), 1e-12);
+    close("same period", period(&two), period(&one), 1e-9);
+    assert!(period(&one) > period(&bare) * 1.01, "{} {}", period(&one), period(&bare));
+    assert_ne!(one.input_hash, bare.input_hash);
+}
+
+#[test]
+fn flat_slab_rests_on_its_columns_in_the_static_and_in_the_modal_run() {
+    let col = 7850.0 * 0.09 * HC;
+    let (mut t, cols, _) = storey(&RC, false);
+    t.case("G", true);
+    let o = t.solve();
+    // each column carries a quarter of the slab and its own weight
+    for r in &o.solution.cases[0].reactions {
+        close("flat slab R", r.1[2], (17280.0 / 4.0 + col) * 9.80665, 1e-9);
+    }
+    assert_eq!(o.solution.cases[0].reactions.len(), cols.len());
+    assert!(o.issues.iter().all(|i| i.code != "area_load_lost"), "{:?}", o.issues);
+    // cantilevers with a quarter of the slab on top: k = 3 E I / h3, 33/140 of the column moves
+    let m = mass_run(&t);
+    close("flat slab mass", m.modal.as_ref().unwrap().mass.slabs, 17280.0, 1e-9);
+    let k = 3.0 * E * iy(COL, COL) / HC.powi(3);
+    let want = 2.0 * std::f64::consts::PI * ((4320.0 + 33.0 / 140.0 * col) / k).sqrt();
+    close("flat slab period", period(&m), want, 0.02);
+}
+
+#[test]
+fn layered_slab_weighs_the_sum_of_its_layers_and_names_the_unknown_one() {
+    // concrete 2400 x 0.2 and steel 7850 x 0.01 on 36 m2; the material Zz9 has no density
+    let want = 36.0 * (2400.0 * 0.2 + 7850.0 * 0.01);
+    let (mut t, _, _) = storey(&[("Concrete", 0.2), ("Steel", 0.01), ("Zz9", 0.05)], false);
+    t.case("G", true);
+    let o = mass_run(&t);
+    close("layers", o.modal.as_ref().unwrap().mass.slabs, want, 1e-9);
+    let col = 7850.0 * 0.09 * HC;
+    let rz: f64 = o.solution.cases[0].reactions.iter().map(|r| r.1[2]).sum();
+    close("layers R", rz, (want + 4.0 * col) * 9.80665, 1e-9);
+    assert_eq!(o.input.no_density, vec!["Zz9".to_string()]);
+    let row = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    assert!(row.notes().iter().any(|n| n.names == ["Zz9"]), "{:?}", row.notes());
+}
+
+#[test]
+fn slab_without_any_support_makes_the_run_suspect_with_its_tonnes() {
+    let (mut t, _, _) = storey(&RC, true);
+    let l1 = t.m.level_list().unwrap().into_iter().find(|l| l.0 != t.l0).unwrap().0;
+    floor(&mut t, l1, &RC, 50.0);
+    let o = mass_run(&t);
+    assert_eq!(o.status, "suspect");
+    assert!(o.balanced && o.issues.iter().any(|i| i.code == "area_load_lost"), "{:?}", o.issues);
+    close("lost", o.lost, 17280.0, 1e-9);
+    let row = t.m.calc_run(o.run_id.unwrap()).unwrap().unwrap();
+    assert_eq!(row.status, "suspect");
+    let n = &row.notes()[0];
+    assert_eq!(n.key, "calc.suspect_lost");
+    close("lost t", n.t.unwrap(), 17.28, 1e-9);
+    // the same in a static run with the own weight as a load
+    t.case("G", true);
+    let s = run(&t.m, &RunOptions { store: false, ..RunOptions::default() }).unwrap();
+    assert_eq!(s.status, "suspect");
+    close("lost in the static run", s.lost, 17280.0, 1e-9);
+    assert!(s.balanced && s.issues.iter().any(|i| i.code == "area_load_lost"));
+}

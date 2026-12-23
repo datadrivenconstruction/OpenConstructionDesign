@@ -16,7 +16,9 @@
  "calc.review.kind.heating": "Obciążenia grzewcze i chłodnicze",
  "calc.review.report.checked": "Sprawdził",
  "calc.review.report.changed": "Zmieniono po sprawdzeniu przez",
- "calc.modal.members_only": "Uwzględniono tylko masę słupów, belek i stężeń. Brakuje płyt, ścian i obciążeń. Nie używaj okresów ani sił sejsmicznych do wymiarowania.",
  "calc.no_density": "Gęstość niepodana: {names}. Ciężar własny tych materiałów nie jest uwzględniony w tym wyniku.",
- "calc.no_density_some": "Gęstość co najmniej jednego materiału nie była podana: jego ciężar własny nie jest uwzględniony w tych wynikach."
+ "calc.modal.mass_basis": "W masie: ciężar własny słupów, belek i płyt oraz obciążenia stałe. Poza masą: obciążenia zmienne, ściany oraz {m} t płyt i obciążeń, które nie opierają się na ramie.",
+ "calc.modal.old_mass": "Nieaktualne: ten wynik modalny pochodzi z wcześniejszej wersji i nie obejmuje ciężaru własnego płyt. Okresy i siły sejsmiczne mogą być za małe. Uruchom analizę modalną ponownie i zleć sprawdzenie wyniku inżynierowi.",
+ "calc.suspect_lost": "Sprawdź ten wynik: {m} t płyt i obciążeń nie znalazło podpory i brakuje ich w wyniku.",
+ "calc.suspect_balance": "Sprawdź ten wynik: obciążenia i reakcje nie są w równowadze."
 }

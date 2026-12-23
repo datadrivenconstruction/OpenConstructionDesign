@@ -16,7 +16,9 @@
  "calc.review.kind.heating": "Carichi di riscaldamento e raffrescamento",
  "calc.review.report.checked": "Verificato da",
  "calc.review.report.changed": "Modificato dopo la verifica di",
- "calc.modal.members_only": "È inclusa solo la massa di pilastri, travi e controventi. Mancano solai, muri e carichi. Non usare i periodi né le forze sismiche per il dimensionamento.",
  "calc.no_density": "Densità non impostata: {names}. Il peso proprio di questi materiali non è considerato in questo risultato.",
- "calc.no_density_some": "La densità di almeno un materiale non era impostata: il suo peso proprio non è considerato in questi risultati."
+ "calc.modal.mass_basis": "Nella massa: peso proprio di pilastri, travi e solai e carichi permanenti. Non nella massa: carichi variabili, muri e {m} t di solai e carichi che non poggiano sul telaio.",
+ "calc.modal.old_mass": "Non aggiornato: questo risultato modale proviene da una versione precedente e manca del peso proprio dei solai. Periodi e forze sismiche possono essere troppo piccoli. Eseguire di nuovo l'analisi modale e far verificare il risultato da un ingegnere.",
+ "calc.suspect_lost": "Verificare questo risultato: {m} t di solai e carichi non hanno trovato appoggio e mancano nel risultato.",
+ "calc.suspect_balance": "Verificare questo risultato: carichi e reazioni non sono in equilibrio."
 }

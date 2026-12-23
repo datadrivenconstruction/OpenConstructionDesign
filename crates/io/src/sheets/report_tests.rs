@@ -689,6 +689,7 @@ fn modal_run(m: &mut Model, sturm_ok: bool) -> i64 {
         "converged": true,
         "sturm": { "ok": sturm_ok },
         "total_mass": 1000.0,
+        "mass": { "bars": 400.0, "slabs": 600.0, "loads": 0.0, "walls": 2000.0, "lost": 0.0 },
         "cum_ratio": [0.921, 0.874, 0.0],
         "modes": [
             { "period": 0.5123, "freq": 1.952, "ratio": [0.8, 0.0, 0.0], "eff_mass": [800.0, 0.0, 0.0] },
@@ -722,7 +723,7 @@ fn modal_figures_of_the_newest_run_stand_in_the_report_with_the_check_note() {
     assert!(description(&m).sections.iter().all(|s| s.rows.iter().all(|r| !r.id.contains(".modal."))), "no run, no row");
     let id = modal_run(&mut m, true);
     let d = description(&m);
-    let note = " (calc.modal.note. calc.modal.members_only)";
+    let note = " (calc.modal.note. calc.modal.mass_basis)";
     assert_eq!(
         known(&d, "structure.modal.periods"),
         format!("T1 0.512 calc.modal.unit.s, T2 0.400 calc.modal.unit.s, T3 0.200 calc.modal.unit.s{note}")
@@ -740,30 +741,21 @@ fn modal_figures_of_the_newest_run_stand_in_the_report_with_the_check_note() {
 }
 
 #[test]
-fn modal_figures_name_the_materials_without_a_density() {
+fn modal_figures_say_when_the_run_is_old_or_suspect() {
     let (mut m, _) = building(1).unwrap();
     let id = modal_run(&mut m, true);
-    let run = m.calc_run(id).unwrap().unwrap();
-    let input = serde_json::json!({ "materials": [[1.0, 1.0, 0.0]] }).to_string();
-    m.add_calc_run(&run, &[("input", input.as_bytes())]).unwrap();
+    let mut run = m.calc_run(id).unwrap().unwrap();
     let shear = |m: &Model| known(&description(m), "structure.modal.shear");
-    assert!(shear(&m).ends_with("calc.modal.members_only calc.no_density_some)"), "{}", shear(&m));
-    let t = m.add_member_type("A", &ddc_geom::member::Shape::Rect { b: 0.2, h: 0.2 }, "Zz9").unwrap();
-    let level = m.level_list().unwrap()[0].0;
-    let c = ddc_model::ColumnSpec {
-        level,
-        top_level: None,
-        member_type: t,
-        structural: true,
-        at: (0.0, 0.0),
-        base_offset: 0.0,
-        top_offset: 3.0,
-        rotation: 0.0,
-        top_at: None,
-    };
-    m.add_column(&c).unwrap();
-    assert_eq!(m.frame_no_density().unwrap(), vec!["Zz9".to_string()]);
-    assert!(shear(&m).ends_with("calc.modal.members_only calc.no_density)"), "{}", shear(&m));
+    run.status = "suspect".into();
+    run.stats["lost"] = 17300.0.into();
+    run.stats["no_density"] = serde_json::json!(["Zz9"]);
+    m.add_calc_run(&run, &[]).unwrap();
+    assert!(shear(&m).ends_with("note. calc.suspect_lost calc.no_density calc.modal.mass_basis)"), "{}", shear(&m));
+    run.stats["modal"].as_object_mut().unwrap().remove("mass");
+    run.status = "ok".into();
+    m.add_calc_run(&run, &[]).unwrap();
+    assert!(shear(&m).contains("calc.modal.old_mass"), "{}", shear(&m));
+    assert!(!shear(&m).contains("mass_basis"));
 }
 
 #[test]

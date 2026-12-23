@@ -133,16 +133,25 @@ fn the_rest_outline_is_dark_on_the_light_theme_and_light_on_the_dark() {
 }
 
 #[test]
-fn the_window_says_in_every_language_what_the_modal_mass_leaves_out() {
+fn the_window_says_in_every_language_what_a_modal_run_leaves_out() {
+    use ddc_model::RunNote;
     use ddc_ui::i18n::{Catalog, Lang};
-    let en = Catalog::new(Lang::En).t("calc.modal.members_only");
+    let note = |key: &'static str, t, names: &[&str]| RunNote { key, t, names: names.iter().map(|s| s.to_string()).collect() };
+    let all = [
+        note("calc.modal.old_mass", None, &[]),
+        note("calc.suspect_lost", Some(12.34), &[]),
+        note("calc.suspect_balance", None, &[]),
+        note("calc.no_density", None, &["Zz9", "Zz8"]),
+        note("calc.modal.mass_basis", Some(12.34), &[]),
+    ];
+    let en = notes_text(&Catalog::new(Lang::En), &all);
+    let files: Vec<String> = all.iter().map(RunNote::english).collect();
+    assert_eq!(en, files, "the text of files and of the assistant is the English one");
     for &l in Lang::ALL {
-        let cat = Catalog::new(l);
-        let plain = limits_text(&cat, &None);
-        assert_eq!(plain, cat.t("calc.modal.members_only"));
-        assert!(!plain.contains("calc.modal") && (l.code().starts_with("en") || plain != en), "{}: {plain}", l.code());
-        let named = limits_text(&cat, &Some(vec!["Zz9".into(), "Zz8".into()]));
-        assert!(named.starts_with(&plain) && named.contains("Zz9, Zz8"), "{}: {named}", l.code());
-        assert!(limits_text(&cat, &Some(vec![])).len() > plain.len() + 10, "{}", l.code());
+        let got = notes_text(&Catalog::new(l), &all);
+        for (g, e) in got.iter().zip(&en) {
+            assert!(!g.contains("calc.") && !g.contains('{') && (l.code().starts_with("en") || g != e), "{}: {g}", l.code());
+        }
+        assert!(got[1].contains("12.3") && got[4].contains("12.3") && got[3].contains("Zz9, Zz8"), "{}", l.code());
     }
 }

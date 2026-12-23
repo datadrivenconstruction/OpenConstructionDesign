@@ -80,9 +80,8 @@ fn modal_tool_answers_periods_ratios_sturm_and_shows_the_asked_mode() {
         assert!((sum - cum).abs() < 1e-3, "{d}: cumulative {cum} is the sum {sum}");
     }
     assert!(v["sturm_ok"].is_boolean() && v["sturm"]["found"].is_u64(), "{v}");
-    let limits = v["mass_limits"].as_str().unwrap_or("");
-    let en = ddc_ui::i18n::Catalog::new(ddc_ui::i18n::Lang::En);
-    assert!(limits.starts_with(&en.t("calc.modal.members_only")), "{v}");
+    assert!(v["result_notes"].as_str().is_some_and(|s| s.contains("In the mass: own weight")), "{v}");
+    assert!(v["run_status"].is_string(), "{v}");
     assert!(!v["check"].as_str().unwrap_or("").is_empty(), "the review note: {v}");
     assert_eq!(v["shown_mode"], json!(2));
     assert_eq!(shown(&sent), vec![1], "the open project shows mode 2 (index 1)");
