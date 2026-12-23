@@ -588,9 +588,7 @@ fn upload(rs: Option<&RenderState>, _: &Scene) {
 /// Whether the bounds are similar (a model edit rather than another project): the camera is then not reset.
 fn same_place(a: &Aabb, b: &Aabb) -> bool {
     let (da, db) = ((a.max - a.min).length(), (b.max - b.min).length());
-    // not by overlap: the only wall of a small model, dragged past its thickness, overlaps nothing
-    let apart = ((a.min + a.max) - (b.min + b.max)).length() * 0.5;
-    apart <= da.max(db) && db < da * 2.0 + 1.0 && da < db * 2.0 + 1.0
+    ddc_render::nav::intersect(a, b).is_some() && db < da * 2.0 + 1.0 && da < db * 2.0 + 1.0
 }
 
 /// The widest contour gap closed, m: a ten-thousandth of the model, 0.1 mm to 1 cm.
