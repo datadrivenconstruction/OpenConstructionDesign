@@ -19,7 +19,7 @@ struct Rig {
 impl Rig {
     fn new() -> Rig {
         nav_scheme::set(Scheme::Pro);
-        let mut ed = Editor::new_in_memory().unwrap();
+        let mut ed = Editor::new_as_app().unwrap();
         crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))]);
         let mut pv = PlanView::default();
         pv.fit_in(&ed, egui::vec2(SIZE.0, SIZE.1));
