@@ -396,6 +396,7 @@ impl Core {
         let ready = if kept {
             Ok(())
         } else {
+            let _replay = ddc_model::perf::span("probe.replay");
             self.rollback()
                 .and_then(|()| self.ensure_baseline())
                 .and_then(|()| {
@@ -436,7 +437,9 @@ impl Core {
             // replayed from the base: the steps describe the copy again, as after `replan`
             self.broken = false;
         }
+        let call = ddc_model::perf::span("probe.call");
         let out = ready.map(|()| f(self));
+        drop(call);
         if !self.plan.items.is_empty() && d.number == 0 {
             self.drafts.next_number += 1;
             d.number = self.drafts.next_number;

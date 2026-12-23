@@ -1589,6 +1589,7 @@ impl Core {
         head: u64,
         changes: Option<ddc_model::Changes>,
     ) -> Result<(), AiError> {
+        let _s = ddc_model::perf::span("probe.sync");
         self.broken = true;
         self.before = None;
         self.shapes = Default::default();

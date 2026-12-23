@@ -116,8 +116,10 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     ed.reload().unwrap();
     let mut s = start(&mut ed, cfg(p.clone()));
     let view = view_of(&ed);
+    ddc_model::perf::enable(true);
     s.send_turn(&mut ed, brief.clone(), view, Mode::Propose).unwrap();
     assert!(s.wait_idle(&mut ed, LONG), "the turn did not finish");
+    eprintln!("PERF tower {:?}", ddc_model::perf::take());
     let mut answer = String::new();
     let mut refused = vec![];
     for e in s.drain_events() {
