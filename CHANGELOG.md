@@ -14,6 +14,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The loads list (`list_loads`) gives values with two decimals.
 - Splitting a beam or brace that carries loads shares them between the parts instead of being refused.
 - With a tolerance set, shallow overlaps between two flat slab-like parts are now dropped; pipes, profiles and other shapes are reported as before, a pipe only touching a beam web from inside its flanges included.
+- **Roofs with uneven folds in existing projects get a slightly larger volume** (mansard, vault, gable with unequal pitches): the thickness is now the same everywhere and the parts meet in a clean mitre. A vault of 8 facets (span 8 m, rise 4 m, depth 6 m) goes from 19.01 to 20.41 m³, a 70/25 mansard of 10 x 8 m from 39.20 to 40.65 m³ (+3.7 %). The underside moves as well, by up to 0.46 m on that mansard and 0.84 m on that vault. Plain hip and valley roofs with equal pitches are unchanged; mixed shapes are built as before.
 
 ### Loads and sizing
 - Loads of slabs, walls, beams, columns and braces are shown in the properties of the selection, where they can be added, changed and deleted, also on many elements in one step. Load cases have their own list with totals and the slabs without a load, and a view switch draws the values in plan and 3D.
