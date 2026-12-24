@@ -48,5 +48,10 @@
  "deliver.toast.show": "Mostrar",
  "deliver.job.ifc": "Escribiendo el archivo IFC",
  "deliver.card.after": "Tras Aplicar, escriba estos archivos",
- "deliver.card.folder": "en {dir}"
+ "deliver.card.folder": "en {dir}",
+ "deliver.busy": "Archivos no escritos: aún hay otra entrega en curso. Abra Archivo > Entregar cuando termine.",
+ "deliver.busy_apply": "No aplicado: aún hay otra entrega en curso. Vuelva a aplicar cuando termine.",
+ "deliver.done.undo_keeps": "Deshacer no elimina estos archivos.",
+ "deliver.card.exists": "{name} ya existe: se conserva y el archivo nuevo recibe un nombre libre",
+ "deliver.card.replace": "Reemplazar {name}"
 }

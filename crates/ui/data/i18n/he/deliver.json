@@ -48,5 +48,10 @@
  "deliver.toast.show": "הצג",
  "deliver.job.ifc": "כותב את קובץ ה-IFC",
  "deliver.card.after": "אחרי החל, כתוב את הקבצים האלה",
- "deliver.card.folder": "אל {dir}"
+ "deliver.card.folder": "אל {dir}",
+ "deliver.busy": "הקבצים לא נכתבו: מסירה אחרת עדיין פועלת. פתח קובץ > מסירה כשתסתיים.",
+ "deliver.busy_apply": "לא הוחל: מסירה אחרת עדיין פועלת. החל שוב כשתסתיים.",
+ "deliver.card.exists": "{name} קיים: הוא נשמר, והקובץ החדש מקבל שם פנוי",
+ "deliver.card.replace": "החלף את {name}",
+ "deliver.done.undo_keeps": "ביטול אינו מוחק קבצים אלה."
 }

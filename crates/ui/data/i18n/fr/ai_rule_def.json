@@ -35,7 +35,7 @@
  "ai.check.stair_outside_shaft": "L'escalier passe à {0} m en dehors de {1}",
  "ai.check.motion_skipped": "Mouvement non vérifié : {a} ; la détection de conflits ne couvre que la position dessinée",
  "ai.check.motion_unbounded": "Mouvement non vérifié : {a} ; sa formule ne borne pas la course",
- "ai.check.motion_blocked": "Mouvement bloqué: {a} × {b}",
+ "ai.check.motion_blocked": "Mouvement bloqué : {a} × {b}",
  "ai.check.room_above_storey": "La pièce a {0} m de haut dans un étage de {1} m",
  "ai.check.stair_no_arrival": "L’escalier arrive sans plancher : le plancher le plus proche est à {0} m",
  "ai.check.wall_in_opening": "Un mur se termine dans {0}",

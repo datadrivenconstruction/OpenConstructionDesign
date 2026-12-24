@@ -102,5 +102,8 @@
  "api.cmd.plan_rooms": "根据房间清单生成平面图及其指标",
  "api.cmd.layout_services": "规划整栋建筑的机电系统",
  "api.cmd.place_underlay": "将附加的图片或扫描的 PDF 页面按已知比例放在平面图下方",
- "api.cmd.list_loads": "列出构件上的荷载"
+ "api.cmd.list_loads": "列出构件上的荷载",
+ "api.cmd.export_pdf": "将图纸打印为 PDF 并存入导出文件夹",
+ "api.cmd.export_xlsx": "写出 .xlsx 文件：工作簿、估算或明细表",
+ "api.cmd.save_project": "保存当前打开的项目"
 }

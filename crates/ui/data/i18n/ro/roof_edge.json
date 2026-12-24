@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Profilul este valid",
  "roof_edge.pe.invalid": "Profilul se autointersectează, este prea mic sau are mai puțin de 3 puncte",
  "roof_edge.pe.bad_number": "O coordonată sau curbura nu este un număr",
- "roof_edge.pe.no_name": "Introduceți un nume de profil",
- "roof_edge.preset_same": "Acoperișul are deja această formă"
+ "roof_edge.pe.no_name": "Introduceți un nume de profil"
 }

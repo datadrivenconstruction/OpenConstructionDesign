@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "프로파일이 유효합니다",
  "roof_edge.pe.invalid": "프로파일이 자기 교차하거나 너무 작거나 점이 3개 미만입니다",
  "roof_edge.pe.bad_number": "좌표 또는 볼지가 숫자가 아닙니다",
- "roof_edge.pe.no_name": "프로파일 이름을 입력하세요",
- "roof_edge.preset_same": "지붕이 이미 이 형태입니다"
+ "roof_edge.pe.no_name": "프로파일 이름을 입력하세요"
 }

@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Binubuo ang analytical model mula sa gusali, kinukuha ang mass mula sa density ng mga miyembro, mga slab at mga permanenteng load case, hinahanap ang unang mga natural mode at iniimbak ang pagtakbo. Makikita pagkatapos ang mga mode shape sa window na Mga design value at sa 3D.",
+ "modal.err.no_mass": "Walang mass ang estruktura: bigyan ng density ang mga materyales ng miyembro."
+}

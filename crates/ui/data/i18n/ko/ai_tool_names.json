@@ -1,5 +1,6 @@
 {
  "ai.tool.self_check": "결과 이미지 확인 중",
  "ai.tool.set_loads": "하중 설정 중",
- "ai.tool.list_loads": "하중 읽는 중"
+ "ai.tool.list_loads": "하중 읽는 중",
+ "ai.tool.set_display_units": "표시 단위를 설정하는 중"
 }

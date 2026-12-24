@@ -48,5 +48,10 @@
  "deliver.toast.show": "दिखाएँ",
  "deliver.job.ifc": "IFC फ़ाइल लिखी जा रही है",
  "deliver.card.after": "लागू करने के बाद ये फ़ाइलें लिखें",
- "deliver.card.folder": "{dir} में"
+ "deliver.card.folder": "{dir} में",
+ "deliver.busy": "फ़ाइलें नहीं लिखी गईं: एक अन्य सुपुर्दगी अभी चल रही है। पूरी होने पर फ़ाइल > सुपुर्दगी खोलें।",
+ "deliver.busy_apply": "लागू नहीं हुआ: एक अन्य सुपुर्दगी अभी चल रही है। पूरी होने पर फिर लागू करें।",
+ "deliver.card.exists": "{name} मौजूद है: उसे रखा जाएगा, नई फ़ाइल को खाली नाम मिलेगा",
+ "deliver.card.replace": "{name} बदलें",
+ "deliver.done.undo_keeps": "पूर्ववत करने से ये फ़ाइलें नहीं हटतीं।"
 }

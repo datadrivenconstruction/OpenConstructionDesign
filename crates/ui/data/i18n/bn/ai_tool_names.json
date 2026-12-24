@@ -1,5 +1,6 @@
 {
  "ai.tool.self_check": "ফলাফলের ছবি পরীক্ষা করা হচ্ছে",
  "ai.tool.set_loads": "ভার নির্ধারণ করা হচ্ছে",
- "ai.tool.list_loads": "ভার পড়া হচ্ছে"
+ "ai.tool.list_loads": "ভার পড়া হচ্ছে",
+ "ai.tool.set_display_units": "প্রদর্শন একক নির্ধারণ হচ্ছে"
 }

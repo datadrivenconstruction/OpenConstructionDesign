@@ -8,5 +8,7 @@
  "ai.assumed.skipped": "Överhoppade element eftersom de redan har armering: {n}. Dimensionering från en äldre version kan vara för svag: ta bort den gamla armeringen och kör igen.",
  "ai.assumed.small": "Varning: vissa delar eller fundament är för små för sin last; svarets anmärkningar namnger dem.",
  "ai.assumed.founded": "Överhoppade pelare och väggar eftersom de redan har fundament: {n}. Dimensionering från en äldre version kan vara för liten: ta bort de gamla fundamenten och kör igen.",
- "ai.assumed.lost": "Varning: lasten från ett bjälklag eller tak hittade inget stöd och ingår inte i något av dessa mått; svarets anmärkningar namnger det."
+ "ai.assumed.lost": "Varning: lasten från ett bjälklag eller tak hittade inget stöd och ingår inte i något av dessa mått; svarets anmärkningar namnger det.",
+ "ai.assumed.prelim_wind": "Vind {v} kN/m² enligt angivet. Inga jordbävnings- eller kranlaster. Preliminärt, en konstruktör måste kontrollera.",
+ "ai.assumed.prelim_wind_walls": "Vind {v} kN/m² angavs, men endast stabiliserande väggar skapades, och väggar kontrolleras inte för vind. Inga jordbävnings- eller kranlaster. Preliminärt, en konstruktör måste kontrollera."
 }

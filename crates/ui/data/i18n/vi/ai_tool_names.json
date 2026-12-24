@@ -1,5 +1,6 @@
 {
  "ai.tool.self_check": "Đang kiểm tra ảnh kết quả",
  "ai.tool.set_loads": "Đang gán tải trọng",
- "ai.tool.list_loads": "Đang đọc tải trọng"
+ "ai.tool.list_loads": "Đang đọc tải trọng",
+ "ai.tool.set_display_units": "Đang đặt đơn vị hiển thị"
 }

@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Cria o modelo analítico a partir do edifício, obtém a massa das densidades das barras, das lajes e dos casos de cargas permanentes, encontra os primeiros modos próprios e guarda o cálculo. As formas modais aparecem depois na janela Valores de projeto e em 3D.",
+ "modal.err.no_mass": "A estrutura não tem massa: atribua uma densidade aos materiais das barras."
+}

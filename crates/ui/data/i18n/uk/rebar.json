@@ -117,5 +117,8 @@
  "rebar.an.issue.free_end": "вільний кінець елемента",
  "rebar.an.issue.short": "елемент занадто короткий",
  "rebar.an.issue.close_nodes": "вузли близько, але не об’єднані",
- "rebar.an.issue.unsupported": "немає шляху до опори"
+ "rebar.an.issue.unsupported": "немає шляху до опори",
+ "rebar.host.pile": "Паля",
+ "rebar.host.raft": "Фундаментна плита",
+ "rebar.host.strip_footing": "Стрічковий фундамент"
 }

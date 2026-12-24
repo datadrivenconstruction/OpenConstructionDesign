@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Buduje model obliczeniowy z budynku, bierze masę z gęstości prętów, płyt i stałych przypadków obciążeń, wyznacza pierwsze postacie drgań własnych i zapisuje obliczenia. Postacie drgań widać potem w oknie Wartości projektowe i w 3D.",
+ "modal.err.no_mass": "Konstrukcja nie ma masy: podaj gęstość materiałów prętów."
+}

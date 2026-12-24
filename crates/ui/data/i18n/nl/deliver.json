@@ -48,5 +48,10 @@
  "deliver.toast.show": "Tonen",
  "deliver.job.ifc": "IFC-bestand schrijven",
  "deliver.card.after": "Na Toepassen deze bestanden schrijven",
- "deliver.card.folder": "naar {dir}"
+ "deliver.card.folder": "naar {dir}",
+ "deliver.busy": "Bestanden niet geschreven: er loopt nog een andere oplevering. Open Bestand > Opleveren als die klaar is.",
+ "deliver.busy_apply": "Niet toegepast: er loopt nog een andere oplevering. Pas opnieuw toe als die klaar is.",
+ "deliver.card.exists": "{name} bestaat al: het blijft behouden, het nieuwe bestand krijgt een vrije naam",
+ "deliver.card.replace": "{name} vervangen",
+ "deliver.done.undo_keeps": "Ongedaan maken verwijdert deze bestanden niet."
 }

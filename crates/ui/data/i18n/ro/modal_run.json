@@ -1,0 +1,4 @@
+{
+ "cmd.str.modal_run.desc": "Construiește modelul de calcul din clădire, ia masa din densitățile barelor, din plăci și din cazurile de încărcare permanente, determină primele moduri proprii și salvează calculul. Formele modurilor apar apoi în fereastra Valori de proiectare și în 3D.",
+ "modal.err.no_mass": "Structura nu are masă: atribuiți o densitate materialelor barelor."
+}

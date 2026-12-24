@@ -102,5 +102,8 @@
  "api.cmd.plan_rooms": "Denah lantai dari daftar ruang, beserta angkanya",
  "api.cmd.layout_services": "Rencanakan instalasi seluruh bangunan",
  "api.cmd.place_underlay": "Tempatkan gambar lampiran atau halaman PDF hasil pindai di bawah denah pada skala yang diketahui",
- "api.cmd.list_loads": "Daftar beban pada elemen"
+ "api.cmd.list_loads": "Daftar beban pada elemen",
+ "api.cmd.export_pdf": "Cetak lembar ke PDF di folder ekspor",
+ "api.cmd.export_xlsx": "Tulis berkas .xlsx: buku kerja, estimasi, atau jadwal",
+ "api.cmd.save_project": "Simpan proyek yang terbuka"
 }
