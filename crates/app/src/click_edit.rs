@@ -316,11 +316,13 @@ fn fmt_si(v: f64) -> String {
     }
 }
 
-/// The SI text of a value shown for editing: lengths in the project units, the rest as stored.
+/// The text of a stored value shown for editing: lengths in the project units, numbers with the
+/// mark the field reads, the rest as stored.
 pub fn shown(kind: &str, value: &str, u: crate::units::Units) -> String {
     match kind {
         "length" => ddc_model::num_text::parse_stored(value)
             .map_or_else(|| value.to_string(), |v| crate::units::edit_length(v, u)),
+        "angle" | "number" => crate::units::field_text(value.to_string()),
         _ => value.to_string(),
     }
 }
