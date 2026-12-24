@@ -535,19 +535,22 @@ fn hang_circuits(build: &mut MepBuild, specs: Vec<CircuitSpec>, failed: &[(i64, 
 
 /// Plans of a power network at most: each sizes the carriers for the cables of the one before.
 /// Sections only grow, so it settles; a carrier still overfilled is named by the cable fill check.
-const SIZING_ROUNDS: u32 = 3;
+const SIZING_ROUNDS: u32 = 4;
 
 /// Takes the raised sections of the planned circuits into the cables the carriers are sized for;
-/// whether any grew.
-fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild) -> bool {
+/// whether any outgrew them. The next plan runs elsewhere and may ask for one step more, so the
+/// carriers get room for it, but a circuit alone in a conduit gets no tray for that.
+fn carry_grown(req: &mut NetReq, specs: &mut [CircuitSpec], build: &MepBuild, sections: &[f64]) -> bool {
     let mut grown = false;
     for (_, c) in &build.circuits {
         let Some(k) = specs.iter().position(|s| c.devices.first().is_some_and(|d| s.devices.contains(d))) else { continue };
-        if c.cable > specs[k].cable {
-            specs[k].cable = c.cable;
-            if let Some(a) = req.cabling.as_mut().and_then(|x| x.areas.get_mut(k)) {
-                *a = carrier::cable_area(c.cable, c.poles);
-            }
+        specs[k].cable = specs[k].cable.max(c.cable);
+        let Some(a) = req.cabling.as_mut().and_then(|x| x.areas.get_mut(k)) else { continue };
+        if carrier::cable_area(c.cable, c.poles) > *a + 1e-6 {
+            let now = carrier::cable_area(c.cable, c.poles);
+            let next = sections.iter().find(|x| **x > c.cable + 1e-9).map(|x| carrier::cable_area(*x, c.poles));
+            let alike = |n: &f64| carrier::carrier(*n).domain == carrier::carrier(now).domain;
+            *a = next.filter(alike).unwrap_or(now);
             grown = true;
         }
     }
@@ -826,6 +829,11 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                     Shape::Round { d }
                 }
                 (true, size, _) => {
+                    // a branch no higher than a flat duct stays round: the way kept free at its
+                    // connector is as wide as the connector, not as a square from corner to corner
+                    let round = ROUND_DUCT_MM.iter().map(|d| *d as f64 / 1000.0).find(|d| {
+                        std::f64::consts::PI * d * d / 4.0 >= area && *d >= l.port
+                    });
                     let h = match req.flat {
                         true if req.square => (area.sqrt() / 0.05).ceil().clamp(4.0, 8.0) * 0.05,
                         true => ((area / 3.0).sqrt() / 0.05).ceil().clamp(4.0, 6.0) * 0.05,
@@ -834,7 +842,10 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                     let w = size.map(|s| s / 1000.0).unwrap_or_else(|| {
                         ((area / h / 0.05).ceil() * 0.05).max(0.1).max(l.port)
                     });
-                    Shape::Rect { w, h }
+                    match round.filter(|d| req.flat && size.is_none() && *d <= h + 1e-9) {
+                        Some(d) => Shape::Round { d },
+                        None => Shape::Rect { w, h },
+                    }
                 }
             };
             let mut sec = Section::new(Domain::Duct, shape);
@@ -2163,6 +2174,22 @@ impl Model {
                     tree = t;
                 }
             }
+            // a storey whose board hangs on nothing is dark: the board goes before the main then
+            let board = |t: &Tree| req.cabling.as_ref().is_some_and(|c| t.failed.iter().any(|i| c.of[*i].is_none()));
+            if sized && board(&tree) {
+                for bend_cost in [rules.bend_cost, table.variants[1].bend_cost] {
+                    stop()?;
+                    let first = Rules { far_first: true, bend_cost, ..rules.clone() };
+                    let _s = crate::perf::span("mep.tree_again");
+                    let t = route3d::route_tree_sized(&ix, &first, &source, &targets, &mut others.clone(), sizing);
+                    if t.failed.len() < tree.failed.len() {
+                        tree = t;
+                    }
+                    if !board(&tree) {
+                        break;
+                    }
+                }
+            }
             stop()?;
             if !tree.failed.is_empty() && part.is_none() {
                 // the rules of house and head height must not cost a target its route
@@ -2466,13 +2493,14 @@ impl Model {
         feeder: Option<(&str, (f64, f64), bool)>,
     ) -> Result<Planned, Error> {
         let (mut req, mut specs) = self.power_request(panel, devices, level, variant, part, feeder)?;
+        let sections = self.cable_rules()?.sections.clone();
         let mut round = 1;
         loop {
             let mut out = self.mep_plan_net(&req)?;
             hang_circuits(&mut out.build, specs.clone(), &out.metrics.failed);
             self.size_planned(&mut out.build)?;
             // the carriers were sized for the cables as they were: thicker ones plan them again
-            if round == SIZING_ROUNDS || !carry_grown(&mut req, &mut specs, &out.build) {
+            if round == SIZING_ROUNDS || !carry_grown(&mut req, &mut specs, &out.build, &sections) {
                 return Ok(out);
             }
             round += 1;
@@ -2495,6 +2523,7 @@ impl Model {
             reqs.push(req);
             circuits.push(specs);
         }
+        let sections = self.cable_rules()?.sections.clone();
         let mut round = 1;
         loop {
             let (mut build, notes) = self.mep_plan_layout(&reqs, &[])?;
@@ -2506,7 +2535,7 @@ impl Model {
             self.size_planned(&mut build)?;
             let mut grown = false;
             for (req, specs) in reqs.iter_mut().zip(&mut circuits) {
-                grown |= carry_grown(req, specs, &build);
+                grown |= carry_grown(req, specs, &build, &sections);
             }
             if round == SIZING_ROUNDS || !grown {
                 return Ok((build, notes));

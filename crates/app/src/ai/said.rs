@@ -3,8 +3,7 @@
 //! What every tool call gets before and after its own handler: references of queued elements
 //! made real, and a word about lengths that look like millimetres.
 
-use std::collections::HashMap;
-
+use super::plan::SlotRefs;
 use serde_json::Value as J;
 
 /// Sizes of an element, metres, above which the caller most likely sent millimetres.
@@ -13,8 +12,12 @@ const LARGE_SIZE: f64 = ddc_ai::limits::LARGE_SIZE.n() as f64;
 const LARGE_SPAN: f64 = ddc_ai::limits::LARGE_SPAN.n() as f64;
 
 /// `cat:nK` anywhere in `v` becomes `cat:ID` of the row slot K made; a range `cat:nA..nB` in a
-/// list becomes its members. True: something changed.
-pub(crate) fn real_refs(v: &mut J, slots: &HashMap<u32, i64>) -> bool {
+/// list becomes its members. A slot that made another kind stays as written. True: something changed.
+pub(crate) fn real_refs(v: &mut J, slots: &SlotRefs<'_>) -> bool {
+    refs_by(v, &|cat, n| slots.row(cat, n))
+}
+
+fn refs_by(v: &mut J, slots: &dyn Fn(&str, u32) -> Option<i64>) -> bool {
     match v {
         J::String(s) => {
             let real = super::plan::with_slot_ids(s, slots);
@@ -32,7 +35,7 @@ pub(crate) fn real_refs(v: &mut J, slots: &HashMap<u32, i64>) -> bool {
                         out.extend(ids.into_iter().map(J::String));
                     }
                     None => {
-                        changed |= real_refs(&mut x, slots);
+                        changed |= refs_by(&mut x, slots);
                         out.push(x);
                     }
                 }
@@ -40,16 +43,16 @@ pub(crate) fn real_refs(v: &mut J, slots: &HashMap<u32, i64>) -> bool {
             *a = out;
             changed
         }
-        J::Object(o) => o.values_mut().fold(false, |c, x| real_refs(x, slots) | c),
+        J::Object(o) => o.values_mut().fold(false, |c, x| refs_by(x, slots) | c),
         _ => false,
     }
 }
 
-fn range(s: &str, slots: &HashMap<u32, i64>) -> Option<Vec<String>> {
+fn range(s: &str, slots: &dyn Fn(&str, u32) -> Option<i64>) -> Option<Vec<String>> {
     let (cat, rest) = s.split_once(":n")?;
     let (a, b) = rest.split_once("..n")?;
     let (a, b): (u32, u32) = (a.parse().ok()?, b.parse().ok()?);
-    (a..=b).map(|n| slots.get(&n).map(|id| format!("{cat}:{id}"))).collect()
+    (a..=b).map(|n| slots(cat, n).map(|id| format!("{cat}:{id}"))).collect()
 }
 
 /// A length in `args` that only makes sense in millimetres, said once. Keys that name their unit
@@ -88,6 +91,7 @@ fn large(v: &J) -> Option<(String, f64)> {
 mod tests {
     use super::*;
     use serde_json::json;
+    use std::collections::HashMap;
 
     #[test]
     fn millimetres_are_named_and_metres_pass() {
@@ -102,7 +106,7 @@ mod tests {
     fn queued_refs_and_ranges_become_ids() {
         let slots: HashMap<u32, i64> = [(0, 7), (1, 8), (2, 9)].into();
         let mut v = json!({"created": ["wall:n0..n2", "door:n1"], "note": "roof:n9"});
-        assert!(real_refs(&mut v, &slots));
+        assert!(refs_by(&mut v, &|_, n| slots.get(&n).copied()));
         assert_eq!(v, json!({"created": ["wall:7", "wall:8", "wall:9", "door:8"], "note": "roof:n9"}));
     }
 }

@@ -1838,7 +1838,7 @@ impl Core {
         let args = named.as_ref().unwrap_or(args);
         // a read is asked about what this session queued by the refs its answers gave
         let mut real = matches!(spec.kind, catalog::Kind::Query | catalog::Kind::View).then(|| args.clone());
-        if real.as_mut().is_some_and(|a| !super::said::real_refs(a, &self.plan.slots)) {
+        if real.as_mut().is_some_and(|a| !super::said::real_refs(a, &self.plan.slot_refs())) {
             real = None;
         }
         let args = real.as_ref().unwrap_or(args);
