@@ -857,7 +857,7 @@ impl EditorApp {
         let mut erp = false;
         // no room left in the head for the whole word (larger text): it takes a row below
         let mut erp_below = false;
-        // no room for "Hide" beside "ERP" either: it takes the same row below
+        // "ERP" goes below and "Hide" does not fit either: both take that row
         let mut hide_below = false;
         let (hide_word, hide_tip) = (c.t("ai_keys.hide"), c.t("cmd.ui.panel.props"));
         let hide_button = || ddc_ui::widgets::Button::quiet(&hide_word).small().tooltip(&hide_tip, &fold_keys);
@@ -898,11 +898,13 @@ impl EditorApp {
                 let beside = hide_button().width(ui, th) + erp_button().width(ui, th) + 2.0 * ui.spacing().item_spacing.x;
                 let wide = ui.available_width() >= move_w + beside;
                 moved = dock_place::grip(ui, th, c, icons, spot, wide.then_some(move_word.as_str()));
-                // hiding is said in words, in the head or in the row below it
-                if ui.available_width() >= hide_button().width(ui, th) + erp_button().width(ui, th) + ui.spacing().item_spacing.x {
+                // hiding is said in words where there is room; a row of its own would push the panel
+                // down, the chevron does the same
+                let (hide_w, erp_w) = (hide_button().width(ui, th), erp_button().width(ui, th));
+                if ui.available_width() >= hide_w + erp_w + ui.spacing().item_spacing.x {
                     fold |= hide_button().show(ui, th).clicked();
                 } else {
-                    hide_below = true;
+                    hide_below = ui.available_width() < erp_w;
                 }
                 if ui.available_width() >= erp_button().width(ui, th) {
                     erp = erp_button().show(ui, th).clicked();

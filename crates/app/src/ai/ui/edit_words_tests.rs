@@ -144,7 +144,11 @@ fn what_is_typed_changes_the_selection_is_one_undo_and_lifts_the_limit() {
         sh.pass(vec![]);
     }
     // what the model was answered says why nothing was drafted
-    assert!(planned(), "no plan item: {:?}", provider.requests().last().map(|r| &r.messages));
+    let state = with_session(|s| s.as_ref().map(|u| (u.is_busy(), u.plan().map(|p| p.items.len()))));
+    let now = height(&sh, id);
+    let log = with(|st| format!("{:?} {:?}", st.error, st.scope));
+    let asked = provider.requests().len();
+    assert!(planned(), "no plan item: busy and items {state:?}, height {before} -> {now}, {asked} requests, {log}");
     let chip = Catalog::new(Lang::En).t("ai.sel_edit.only").replace("{only}", "");
     let p = sh.settle();
     assert!(p.text.iter().any(|t| t.contains(chip.trim())), "the limit is shown");

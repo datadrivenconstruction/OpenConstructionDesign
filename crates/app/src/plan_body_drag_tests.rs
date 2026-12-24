@@ -465,7 +465,10 @@ fn snap_marks_appear_only_while_something_is_drawn() {
         let p = r.at(4.0, 0.0);
         r.move_to(p + egui::vec2(12.0, 0.0));
         r.move_to(p + egui::vec2(2.0, 1.0));
-        r.frame(vec![]);
+        // the name of a snap shows once the cursor has rested
+        for _ in 0..60 {
+            r.frame(vec![]);
+        }
         let Some(sn) = r.ed.tool.snap() else {
             assert!(!shown, "the end of the wall is under the cursor");
             continue;
