@@ -25,7 +25,8 @@ fn median(mut v: Vec<f64>) -> f64 {
 
 /// Progress line on stderr: a slow phase shows where the run is.
 fn phase(name: &str, t0: Instant) {
-    eprintln!("SCALE-PHASE {name} at {:.1} s", t0.elapsed().as_secs_f64());
+    let mb = crate::headless_file::peak_memory().unwrap_or(0) / 1_048_576;
+    eprintln!("SCALE-PHASE {name} at {:.1} s peak_mb={mb}", t0.elapsed().as_secs_f64());
 }
 
 fn r2(v: f64) -> f64 {

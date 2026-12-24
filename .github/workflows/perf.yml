@@ -235,7 +235,7 @@ jobs:
         timeout-minutes: 160
         run: |
           export PYTHONIOENCODING=utf-8
-          flags=--render
+          flags=
           if [ "${{ inputs.set_baseline }}" = true ]; then flags="$flags --set-baseline"; fi
           python tools/perf_budget.py $flags --sizes "${{ inputs.sizes || '100000,250000' }}" ${{ inputs.ab_ref && format('--ab-ref {0}', inputs.ab_ref) || '' }} --dashboard perf_dashboard.html
       - name: ledger and dashboard

@@ -240,8 +240,15 @@ def ab_worktree(ref):
     d = os.path.join(os.path.dirname(ROOT), "ab_ref_tree")
     subprocess.run(["git", "fetch", "-q", "--depth", "1", "origin", ref], cwd=ROOT, check=True)
     subprocess.run(["git", "worktree", "add", "-q", "--detach", d, "FETCH_HEAD"], cwd=ROOT, check=True)
-    if not os.path.exists(os.path.join(d, "crates", "app", "src", "elem", "scale_budget.rs")):
+    test = os.path.join(d, "crates", "app", "src", "elem", "scale_budget.rs")
+    if not os.path.exists(test):
         return None
+    # the measuring branch: the other tree says its memory after each phase too
+    s = open(test, encoding="utf-8").read()
+    old = 'eprintln!("SCALE-PHASE {name} at {:.1} s", t0.elapsed().as_secs_f64());'
+    new = ('eprintln!("SCALE-PHASE {name} at {:.1} s peak_mb={}", t0.elapsed().as_secs_f64(), '
+           'crate::headless_file::peak_memory().unwrap_or(0) / 1_048_576);')
+    open(test, "w", encoding="utf-8").write(s.replace(old, new))
     return d
 
 
@@ -252,6 +259,9 @@ def run_ab(size, reps, ref_dir, rounds):
         cur.append(cargo_line(size, reps))
         # own target dir: cargo takes both trees for one package and would reuse the other one's binary
         ref.append(cargo_line(size, reps, ref_dir, "target_ref"))
+        for who, x in (("this", cur[-1]), ("ref", ref[-1])):
+            print(f"AB-ROUND {who} size={size} peak_mb={flatten(x)['peak_memory_mb']:.0f} "
+                  f"open_plan_ms={x.get('open_plan_ms')} plan_regen_ms={x.get('plan_regen_ms')}", flush=True)
     for x in cur + ref:
         x["target"] = size
         x["os"] = platform.system()
@@ -308,7 +318,7 @@ def main(argv=None):
             print(f"{a.ab_ref} has no scale test yet: the baseline of the ledger decides")
         for size in (int(x) for x in a.sizes.split(",")):
             if ref_dir:
-                cur, ref = run_ab(size, a.reps, ref_dir, 2 if size <= 100000 else 1)
+                cur, ref = run_ab(size, a.reps, ref_dir, 5)
                 line = best(cur)
                 calib = cur[0].get("calib_secs")
                 ab[size] = judge(best(ref), line)
