@@ -41,7 +41,8 @@ impl Calls {
         if !run.compiled().steps.is_empty() {
             run.apply(ed, &ValueSrc::new(SrcKind::Ai, 0)).map_err(|e| format!("{name}: {e:?}"))?;
         }
-        super::headless::store_placed(ed, &run.placed())
+        super::headless::store_placed(ed, &run.placed())?;
+        super::headless::store_drafted(ed, &run.compiled().steps)
     }
 
     pub(crate) fn save_picture(&self, n: &str, to: &Path) -> Result<(), String> {
