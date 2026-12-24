@@ -669,20 +669,27 @@ fn apply_and_save(
     compiled: crate::ai::plan::CompiledPlan,
     out: &Path,
 ) -> Result<(), String> {
-    apply_guarded(ed, run, compiled, None, out)
+    apply_guarded(ed, run, compiled, false, out)
 }
 
-/// `apply_and_save` that, given the model before the work, saves nothing of a mass deletion.
+/// `apply_and_save` that, when `guard`ed, saves nothing of a mass deletion.
 fn apply_guarded(
     ed: &mut Editor,
     run: &crate::ai::session::pure_exec::PureRun,
     compiled: crate::ai::plan::CompiledPlan,
-    guard: Option<&ddc_model::Model>,
+    guard: bool,
     out: &Path,
 ) -> Result<(), String> {
     let titles = run.titles().join("; ");
+    let was = if guard { Some(before_apply(ed)?) } else { None };
+    let head = ed.model.change_head();
     crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
-    if let Some(d) = guard.and_then(|before| mass_gone(before, &ed.model)) {
+    let gone = was.map(|was| {
+        let found = mass_gone(&was, head, &ed.model, &compiled);
+        let _ = std::fs::remove_file(&was);
+        found
+    });
+    if let Some(d) = gone.transpose()?.flatten() {
         return Err(format!(
             "this deletes {} of {} elements, which a person has to confirm in the editor: take the deletion back with drop_item",
             d.n, d.of
@@ -704,22 +711,32 @@ fn apply_guarded(
     ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
 }
 
-/// The mass deletion between two states of one project, by the card's own thresholds.
-fn mass_gone(before: &ddc_model::Model, after: &ddc_model::Model) -> Option<crate::ai::validate::MassDelete> {
-    let ids = |m: &ddc_model::Model, table: &str| -> std::collections::HashSet<i64> {
-        let Ok(mut q) = m.sql().prepare(&format!("SELECT rowid FROM \"{table}\"")) else { return Default::default() };
-        let found = q.query_map([], |r| r.get::<_, i64>(0));
-        let out = found.map(|rows| rows.filter_map(Result::ok).collect()).unwrap_or_default();
-        out
-    };
-    let per: Vec<(usize, usize)> = crate::ai::rows::ELEMENT_TABLES
-        .iter()
-        .map(|t| {
-            let (was, is) = (ids(before, t), ids(after, t));
-            (was.len(), was.difference(&is).count())
-        })
-        .collect();
-    crate::ai::validate::mass_of(&per)
+/// The project as it is now, in a temporary file the deletions are counted against.
+fn before_apply(ed: &Editor) -> Result<std::path::PathBuf, String> {
+    static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let was = ddc_model::temp_dir().join(format!("ddc_was_{}_{n}.ddc", ddc_model::process_id()));
+    let _ = std::fs::remove_file(&was);
+    ed.model.snapshot_to(&was).map_err(|e| format!("snapshot: {e}"))?;
+    Ok(was)
+}
+
+/// The mass deletion of the applied plan, counted as the card counts it. Surviving row ids say
+/// nothing: a new row may take the id of a deleted one.
+fn mass_gone(
+    was: &Path,
+    head: u64,
+    after: &ddc_model::Model,
+    plan: &crate::ai::plan::CompiledPlan,
+) -> Result<Option<crate::ai::validate::MassDelete>, String> {
+    use crate::ai::plan::{group_diff, split_reused};
+    let reused = plan.steps.iter().flat_map(crate::ai::exec::created_keys).collect();
+    let mut tally = crate::ai::validate::Tally::default();
+    let touched = after.changes_since(head);
+    after
+        .diff_pages(was, &touched, 1000, &mut |raw| tally.add(&split_reused(group_diff(&raw), &reused)))
+        .map_err(|e| format!("the deletions could not be counted, nothing is saved: {e}"))?;
+    Ok(crate::ai::validate::mass_delete_of(after, &tally))
 }
 
 /// An answer that offered a file, said as it is without a window.
@@ -769,16 +786,16 @@ impl LiveProject {
     /// The queue applied to a copy of the project, saved to `out` through a temporary file.
     /// The session goes on: it can be called again.
     pub fn save_copy(&self, out: &Path) -> Result<(), String> {
-        self.save(out, None)
+        self.save(out, false)
     }
 
     /// `save_copy` where no person can be asked: a mass deletion, which the editor's card holds
     /// for a click, is refused.
     pub fn save_unconfirmed(&self, out: &Path) -> Result<(), String> {
-        self.save(out, Some(&self.ed.model))
+        self.save(out, true)
     }
 
-    fn save(&self, out: &Path, guard: Option<&ddc_model::Model>) -> Result<(), String> {
+    fn save(&self, out: &Path, guard: bool) -> Result<(), String> {
         static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let run = self.run.as_ref().ok_or("the project session is closed")?;
         if self.ed.model.plan_stale(run.compiled().base_head) {

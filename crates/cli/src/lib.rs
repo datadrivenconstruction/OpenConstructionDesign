@@ -209,7 +209,7 @@ const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.
       (build with --features ai) The editor's MCP server over stdin and stdout for an AI client
       that starts a program: reads the current token itself and answers at once, also while the
       editor is closed.
-  ddc mcp stdio (--project <in.ddc> | --out <new.ddc>) [--core | --compact]
+  ddc mcp stdio (--project <in.ddc> | --out <new.ddc>) [--compact | --core]
       (build with --features ai) The same tools with no editor, on a copy of the project; changes
       are saved to --out or <project>-agent.ddc, never over an existing file.
 

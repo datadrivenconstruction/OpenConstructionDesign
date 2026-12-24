@@ -78,3 +78,33 @@ fn an_editor_that_is_not_there_is_said_and_the_files_stay() {
     assert_eq!(o.status.code(), Some(1));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn a_failed_delivery_leaves_the_last_one_whole() {
+    let d = tmp("held");
+    let work = d.join("w.ddc").to_string_lossy().into_owned();
+    ddc(&["new", &work, "--quiet"]);
+    let to = d.join("r");
+    let args = ["deliver", &work, "--to", &to.to_string_lossy().into_owned(), "--name", "house", "--export", "ifc", "--force"];
+    let (o, c) = ddc(&args);
+    assert_eq!(c, 0, "{o}");
+    let project = std::fs::read(to.join("house.ddc")).unwrap();
+    // the project is open in the editor
+    let claim = ddc_model::ProjectLock::acquire(&to.join("house.ddc")).unwrap();
+    let (o, c) = ddc(&args);
+    assert!(c == 2 && o.contains("open in the editor"), "{o}");
+    drop(claim);
+    // another program holds the second file: the first is put back
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(to.join("house.ifc")).unwrap();
+        let (o, c) = ddc(&args);
+        assert_eq!(c, 2, "{o}");
+        drop(held);
+    }
+    assert_eq!(std::fs::read(to.join("house.ddc")).unwrap(), project);
+    assert_eq!(listing(&to).len(), 2);
+    assert_eq!(listing(&d).iter().filter(|n| n.starts_with(".ddc-deliver")).count(), 0);
+    let _ = std::fs::remove_dir_all(&d);
+}
