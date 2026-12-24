@@ -274,7 +274,7 @@ fn select_param(s: &mut Session, f: &Family, p: &ddc_geom::component::Param) {
 /// A fixed column at least `min` wide that also holds its header whole, sort arrow included.
 fn head_w(ui: &egui::Ui, th: &Theme, title: &str, min: f32) -> f32 {
     let font = th.font(ddc_ui::theme::Role::TableHeader);
-    let text = ui.fonts(|f| f.layout_no_wrap(title.to_owned(), font, egui::Color32::WHITE).size().x);
+    let text = ui.fonts(|f| f.layout_no_wrap(title.to_owned(), font, egui::Color32::PLACEHOLDER).size().x);
     min.max((text + 2.0 * th.d().pad_x + space::LG).ceil())
 }
 
