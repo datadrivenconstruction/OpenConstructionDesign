@@ -10,6 +10,9 @@
   speed_gate.py same   BASE CAND             (exit 1 when two build results have equal sha256)
   speed_gate.py table  WEB WEB-IDLE TOWER OPEN [--summary F]    (exit 1 when a row is red)
 
+The browser yardstick is "building visible" (tools/web/ab_3d.py, fix/web3d-ab): the first presented
+frame with a colour pass of at least 100k triangles. The first frame of any pass is only reported.
+
 A row is red when the candidate's median is more than 15 % over the release's, or when the release
 has values and the candidate has none in most runs. Without release values, when the machine itself
 failed, or with a release spread over 10 %, it is not conclusive. The reason is printed either way.
@@ -34,12 +37,15 @@ LIMIT = 0.15
 SPREAD = 0.10
 ROUNDS = 5
 BASE_WITH_CACHE = 2
-WEB_ROWS = [("browser first frame s", "first"), ("browser complete 3D picture s", "complete"),
-            ("browser longest frame ms", "gap")]
+BUILDING = "browser building visible s"
+COMPLETE = "browser complete 3D picture s"
+FIRST = "browser first frame s (report only)"
+WEB_ROWS = [(BUILDING, "building"), (COMPLETE, "complete"), ("browser longest frame ms", "gap"),
+            (FIRST, "first")]
 TOWER = "a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes"
 OPEN = "open_time_of_big_files_per_stage_within_budget"
 TOWER_ROWS = [("AI call: tower 40 to 41 floors s", "tower")]
-MUST_HAVE_RELEASE = {"browser complete 3D picture s"}
+MUST_HAVE_RELEASE = {BUILDING, COMPLETE}
 OPEN_ROWS = [("open a 100k-element IFC s", "open"), ("snapshot (autosave) of that project s", "save"),
              ("save that project (Save) s", "project")]
 IDLE_ROWS = [("browser complete 3D picture without input s", "idle")]
@@ -95,6 +101,8 @@ def table(rows):
     for name, row in rows.items():
         status, b, c, s = judge(row, REPORT_ONLY.get(name, SPREAD))
         if name in REPORT_ONLY and (s is None or status.startswith("not conclusive")):
+            status = "report only"
+        if name == FIRST:
             status = "report only"
         if name == IDLE_ROWS[0][0]:
             status = idle_status(row, status, b, c)
@@ -173,12 +181,17 @@ def named(rows, names, errors=()):
     return out
 
 
-# per animation frame: whether it drew and its triangles; the time between frames; when the GPU had
+# per animation frame: whether it drew, its triangles and whether one colour pass held the building
+# (a pass is the draws after a non-READ bindFramebuffer, as in tools/web/ab_3d.py); the time between frames; when the GPU had
 # finished it; and the render queue, as tools/web/ab_patch.py makes the program report it
 COUNT = r"""(() => {
   const G = WebGL2RenderingContext.prototype;
   let tick = 0, prev = 0, gl = null, stall = 0, held = 0, fences = [];
-  const reset = () => Object.assign(window, { __gaps: [], __drawn: {}, __tris: {}, __done: {}, __q: [] });
+  let gen = 0, drawn = -1, view = '', pass = null;
+  const reset = () => {
+    pass = null;
+    Object.assign(window, { __gaps: [], __drawn: {}, __tris: {}, __solid: {}, __done: {}, __q: [] });
+  };
   reset();
   // the self-test: the first frame after this is `stallMs` late, `hold` chunks never leave the queue
   window.__arm = (stallMs, hold) => { reset(); stall = stallMs; held = hold; };
@@ -205,6 +218,12 @@ COUNT = r"""(() => {
     if (stall) { const end = performance.now() + stall; stall = 0; while (performance.now() < end) {} }
     const r = f(t); fence(k); return r;
   });
+  const wrap = (name, before) => {
+    const o = G[name];
+    G[name] = function (...a) { before.call(this, a); return o.apply(this, a); };
+  };
+  wrap('bindFramebuffer', function (a) { if (a[0] !== this.READ_FRAMEBUFFER) gen++; });
+  wrap('viewport', function (a) { view = a[2] + 'x' + a[3]; });
   for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
     const o = G[name];
     G[name] = function (...a) {
@@ -212,13 +231,20 @@ COUNT = r"""(() => {
       const times = name === 'drawArraysInstanced' ? a[3] : name === 'drawElementsInstanced' ? a[4] : 1;
       gl = this;
       window.__drawn[tick] = 1;
-      window.__tris[tick] = (window.__tris[tick] || 0) + (a[0] === this.TRIANGLES ? count / 3 * times : 0);
+      const tris = a[0] === this.TRIANGLES ? count / 3 * times : 0;
+      window.__tris[tick] = (window.__tris[tick] || 0) + tris;
+      if (gen !== drawn) { drawn = gen; pass = { tick, view, tris: 0 }; }
+      if (pass) {
+        pass.tris += tris;
+        // not a shadow or environment map, not the panels
+        if (pass.tris >= 100000 && !/^(512x|1024x|2048x|1600x900)/.test(pass.view)) window.__solid[pass.tick] = 1;
+      }
       return o.apply(this, a);
     };
   }
 })();"""
 
-STATE = "({ q: window.__q, done: window.__done, tris: window.__tris })"
+STATE = "({ q: window.__q, done: window.__done, tris: window.__tris, solid: window.__solid })"
 GIVE_UP = 150  # seconds after Ctrl+3; the release takes about 50 s of them
 STALL_S = 10  # the self-test's known delay
 STILL_S = 30  # without input: no new report and no new frame for this long is the end
@@ -237,8 +263,13 @@ def finished(s, start):
     return (None if first is None else first - start), (None if last is None else last - start)
 
 
+def building(s, start):
+    """ms of the first presented frame whose colour pass held the building, or None."""
+    return min((v - start for k, v in s["done"].items() if k in s["solid"]), default=None)
+
+
 def first_3d(play, et, bundle, stall=0, hold=0, hand=True):
-    """Ctrl+3 and a 1 px pointer move every 250 ms: first model picture, longest frame, complete picture.
+    """Ctrl+3 and a 1 px pointer move every 250 ms: building visible, longest frame, complete picture.
 
     With hand=False no input at all, and the complete picture only."""
     browser = play.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader",
@@ -259,10 +290,11 @@ def first_3d(play, et, bundle, stall=0, hold=0, hand=True):
         seen, since = None, t0
         p.key("Control+3")
         while True:
-            p.g.wait_for_timeout(250)
-            if hand:
-                moves += 1
-                p.g.mouse.move(600 + moves % 2, 500)
+            for _ in range(2):  # state is read every 500 ms, as ab_3d.py does
+                p.g.wait_for_timeout(250)
+                if hand:
+                    moves += 1
+                    p.g.mouse.move(600 + moves % 2, 500)
             s = p.ev(STATE)
             first, complete = finished(s, start)
             # a queue may be empty between two batches: what still holds 3 s later is the end
@@ -286,6 +318,11 @@ def first_3d(play, et, bundle, stall=0, hold=0, hand=True):
             got["error"] = "the program never reported its render queue"
         else:
             got["error"] = f"the 3D picture was not complete after {GIVE_UP} s ({s['q'][-1][2]} chunks queued)"
+        seen_at = building(s, start)
+        if seen_at is not None:
+            got["building"] = seen_at / 1000
+        else:
+            got.setdefault("error", "no colour pass of 100k triangles was presented")
         return got
     finally:
         browser.close()
@@ -296,7 +333,7 @@ def selftest_faults(plain, late, held):
     faults = []
     if "complete" not in plain:
         return [f"the untouched bundle: {plain.get('error', 'no complete picture')}"]
-    for key in ("first", "complete"):
+    for key in ("building", "first", "complete"):
         more = late.get(key, 0) - plain.get(key, 0)
         # two single runs differ by the runner's noise, which grows with the time measured
         if abs(more - STALL_S) > max(3, 0.15 * plain.get(key, 0)):
@@ -304,7 +341,7 @@ def selftest_faults(plain, late, held):
     if "complete" in held:
         faults.append("a queue that never drains was taken for a complete picture")
     rows = {k: {"base": [plain.get(k)] * ROUNDS, "cand": [held.get(k)] * ROUNDS} for _, k in WEB_ROWS}
-    if WEB_ROWS[1][0] not in table(named(rows, WEB_ROWS, ["cand run 1: held"]))[1]:
+    if COMPLETE not in table(named(rows, WEB_ROWS, ["cand run 1: held"]))[1]:
         faults.append("a queue that never drains does not turn the row red")
     return faults
 

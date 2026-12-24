@@ -60,12 +60,25 @@ class Verdict(unittest.TestCase):
         self.assertEqual(sg.finished({**s, "q": [[t, k, p + 1] for t, k, p in q]}, 1000), (500, None))
         self.assertEqual(sg.finished({**s, "q": []}, 1000), (500, None))
 
+    def test_building_visible_is_the_first_presented_frame_with_a_building_colour_pass(self):
+        s = {"solid": {"8": 1, "9": 1}, "done": {"5": 1500, "8": 4000, "9": 4200}}
+        self.assertEqual(sg.building(s, 1000), 3000)
+        self.assertIsNone(sg.building({**s, "solid": {"12": 1}}, 1000))
+
+    def test_building_visible_judges_and_the_first_frame_is_only_reported(self):
+        slow = row([3.0] * 5, [3.6] * 5)
+        self.assertEqual(sg.table({sg.BUILDING: slow})[1], [sg.BUILDING])
+        for r in (slow, row([3.0] * 5, [None] * 5)):
+            text, red, unsure, broken = sg.table({sg.FIRST: r})
+            self.assertEqual((red, unsure, broken), ([], [], []))
+            self.assertIn("report only", text)
+
     def test_the_self_test_wants_the_delay_seen_and_a_held_chunk_red(self):
-        plain = {"first": 2.0, "complete": 50.0, "gap": 900}
-        late = {"first": 12.1, "complete": 60.5, "gap": 10_000}
-        held = {"first": 2.0, "gap": 900, "error": "held"}
+        plain = {"building": 3.0, "first": 2.0, "complete": 50.0, "gap": 900}
+        late = {"building": 13.2, "first": 12.1, "complete": 60.5, "gap": 10_000}
+        held = {"building": 3.0, "first": 2.0, "gap": 900, "error": "held"}
         self.assertEqual(sg.selftest_faults(plain, late, held), [])
-        self.assertEqual(len(sg.selftest_faults(plain, plain, held)), 2)
+        self.assertEqual(len(sg.selftest_faults(plain, plain, held)), 3)
         self.assertEqual(len(sg.selftest_faults(plain, late, plain)), 2)
         self.assertEqual(len(sg.selftest_faults(held, late, held)), 1)
 
@@ -97,7 +110,7 @@ class Verdict(unittest.TestCase):
         for r in (row([None] * 5, [None] * 5), row([None] * 5, [10] * 5)):
             self.assertTrue(sg.judge(r)[0].startswith("not conclusive"), r)
         text, red, unsure, broken = sg.table(sg.named({}, sg.WEB_ROWS, ["cand run 1: Timeout"]))
-        self.assertEqual((red, len(unsure), broken), ([], 1, ["browser complete 3D picture s"]))
+        self.assertEqual((red, len(unsure), broken), ([], 0, [sg.BUILDING, sg.COMPLETE]))
         self.assertIn("cand run 1: Timeout", text)
 
     def test_a_build_log_gives_the_rows_their_reason_and_equal_builds_stop(self):
