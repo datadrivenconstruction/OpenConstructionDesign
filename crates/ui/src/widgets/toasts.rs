@@ -82,8 +82,10 @@ fn clock_id() -> egui::Id {
 const EXPIRY_SLACK: f64 = 0.02;
 /// Longest step of an unplanned frame (one that came before the asked wait).
 const MAX_STEP: f64 = 0.25;
-/// Rows a toast's message and its details take at most.
+/// Rows an error's message and a toast's details take at most: an error can carry a whole dump.
 pub const TEXT_ROWS: usize = 4;
+/// Rows of any other message: the longest notice of a calculation stands whole.
+pub const NOTE_ROWS: usize = 16;
 pub const DETAIL_ROWS: usize = 3;
 
 /// Life to take off the toasts for `elapsed` seconds since the last frame, when that frame
@@ -228,7 +230,8 @@ pub fn show_clear(
                                     // a choice toast leads with a title, its line explains it
                                     let role = if t.actions.is_empty() { Role::Body } else { Role::BodyStrong };
                                     // a long error is cut to a few rows; the full text is on hover and on Copy
-                                    super::text::wrapped_label(ui, &text, th.font(role), th.c("text.primary"), TEXT_ROWS);
+                                    let rows = if t.level == Level::Error { TEXT_ROWS } else { NOTE_ROWS };
+                                    super::text::wrapped_label(ui, &text, th.font(role), th.c("text.primary"), rows);
                                     if let Some(d) = t.details.as_deref().filter(|d| !d.is_empty()) {
                                         super::text::wrapped_label(ui, d, th.font(Role::Caption), th.c("text.secondary"), DETAIL_ROWS);
                                     }

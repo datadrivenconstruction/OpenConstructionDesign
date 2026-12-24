@@ -254,6 +254,7 @@ pub(crate) fn block(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, shapes: &Opt
             let amp = egui::Slider::new(&mut v.amp, AMP_RANGE)
                 .logarithmic(true)
                 .suffix(" m")
+                .max_decimals(2)
                 .custom_formatter(move |n, _| fmt_num_lang(n, 2, lang))
                 .custom_parser(move |s| parse_locale_number(s, DecimalMark::for_lang(lang)).ok());
             let _ = ui
