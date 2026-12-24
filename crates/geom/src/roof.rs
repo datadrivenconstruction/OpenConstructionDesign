@@ -2499,3 +2499,50 @@ mod mitre_tests {
         assert_eq!(r.layer_volumes(&[0.25]), vec![r.quantities().area * 0.25]);
     }
 }
+
+#[cfg(test)]
+mod probe_section {
+    use super::*;
+    use crate::roof_shape::{preset, Preset};
+
+    #[test]
+    fn print_sections() {
+        let ring = [v2(0.0, 0.0), v2(10.0, 0.0), v2(10.0, 8.0), v2(0.0, 8.0)];
+        let (slopes, mansard) = preset(&ring, Preset::Mansard, 70.0, Some(25.0), 1.5);
+        let mansard = Footprint {
+            ring: ring.to_vec(),
+            slopes,
+            base_z: 3.0,
+            overhang: 0.3,
+            mansard,
+        }
+        .build()
+        .unwrap();
+        let profile = (0..=8)
+            .map(|i| {
+                let a = std::f64::consts::PI * i as f64 / 8.0;
+                (4.0 - 4.0 * a.cos(), 4.0 * a.sin())
+            })
+            .collect();
+        let vault = Extrusion {
+            a: v2(0.0, 0.0),
+            b: v2(8.0, 0.0),
+            profile,
+            depth: 6.0,
+        }
+        .build(3.0)
+        .unwrap();
+        for (name, r, y, x0, x1) in [("vault", &vault, 3.0, 0.0, 8.0), ("mansard", &mansard, 4.0, -0.3, 10.3)] {
+            for i in 0..=1600 {
+                let p = v2(x0 + 1e-6 + (x1 - x0 - 2e-6) * i as f64 / 1600.0, y);
+                if let Some(f) = r.face_at(p) {
+                    let top = plane_z(f, p);
+                    let new = r.underside_at(p, 0.2537).unwrap();
+                    println!("SEC {name} {:.5} {top:.5} {:.5} {new:.5}", p.x, top - drop_of(f, 0.2537));
+                }
+            }
+            println!("VOL {name} {:.5} {:.5}", r.quantities().area * 0.2537, r.mesh(0.2537).volume());
+        }
+        panic!("probe");
+    }
+}
