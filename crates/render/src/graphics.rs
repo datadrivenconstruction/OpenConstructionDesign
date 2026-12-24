@@ -602,8 +602,8 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         looks: b.looks,
         ao: if r.ao && !still_only { ao_alloc } else { AoMode::Off },
         ao_alloc,
-        edges: style.has_edges() && (lines || edges_now),
-        contour: style.has_edges(),
+        edges: false && (lines || edges_now),
+        contour: false,
         // not tied to the rung: the joints must not come and go with the motion level
         id_edges: false,
         realistic: style == VisualStyle::Realistic && lim.realistic,
