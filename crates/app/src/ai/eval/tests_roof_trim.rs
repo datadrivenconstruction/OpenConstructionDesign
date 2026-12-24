@@ -85,7 +85,7 @@ fn reach(ed: &Editor, walls: &[i64], what: &str, under: Under) -> usize {
                 let lo = near.iter().cloned().fold(z, f64::min);
                 let hi = near.iter().cloned().fold(z, f64::max);
                 assert!(wz <= hi + POKE, "{what}: wall {w} pokes through the roof at u={u:.2}: {wz} > {hi}");
-                assert!(lo - wz <= SHORT, "{what}: wall {w} stops {} m short of the roof at u={u:.2}", lo - wz);
+                assert!(lo - wz <= SHORT, "{what}: wall {w} stops {} m short of the roof at u={u:.2}; a={a:?} b={b:?} bulge={bulge} base={base} wz={wz} top={top:?} walls={walls:?}", lo - wz);
             }
             u += 0.1;
         }
@@ -136,6 +136,8 @@ fn a_generated_house_has_its_walls_trimmed_under_every_roof_preset() {
             let base = elev + spec.offset;
             let g = ed.model.roof_geometry(id).unwrap();
             let walls = roof_walls(&ed, base);
+            let tops: Vec<(i64, f64, f64, i64)> = ed.model.sql().prepare("SELECT w.id, l.elevation + w.base_offset, w.height, w.level FROM wall w JOIN level l ON l.id = w.level").unwrap().query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(Result::unwrap).collect();
+            eprintln!("PROBE {kind} roof {id} level={} elev={elev} offset={} spec={spec:?} walls={walls:?} all={tops:?}", spec.level, spec.offset);
             checked += reach(&ed, &walls, kind, &|p| g.underside_at(p, 0.2).map(|z| base + z));
         }
         assert!(checked > 0, "{kind}: no wall stands under the roof");
