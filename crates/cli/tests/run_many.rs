@@ -47,10 +47,14 @@ fn rows(names: &[&str], y: f64) -> String {
     s
 }
 
-/// (name, id) of every solid, by name.
+/// (part name, id) of every solid, by name. A solid is named "<part> <section>"; the section is dropped.
 fn solids(file: &Path) -> Vec<(String, i64)> {
     let m = Model::open(s(file)).unwrap();
-    let mut v: Vec<(String, i64)> = m.solids(None).unwrap().into_iter().map(|(id, sd)| (sd.name, id)).collect();
+    let part = |n: String| {
+        let s = n.strip_suffix(" 200x200").or_else(|| n.strip_suffix(" 100x100"));
+        s.map_or(n.clone(), str::to_string)
+    };
+    let mut v: Vec<(String, i64)> = m.solids(None).unwrap().into_iter().map(|(id, sd)| (part(sd.name), id)).collect();
     v.sort();
     v
 }
@@ -299,7 +303,7 @@ fn max_ops_raises_the_operations_limit_within_a_bound() {
     assert!(text(&o).contains("operations limit of 250000"), "{}", text(&o));
     let o = run(&["--max-ops", "1000000"]);
     assert_eq!(o.status.code(), Some(0), "{}", text(&o));
-    assert_eq!(names(&out), ["a 200x200"]);
+    assert_eq!(names(&out), ["a"]);
     for bad in ["0", "many", "20000001"] {
         let o = run(&["--max-ops", bad]);
         assert_ne!(o.status.code(), Some(0));

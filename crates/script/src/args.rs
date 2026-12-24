@@ -8,7 +8,7 @@ use mlua::{FromLuaMulti, IntoLuaMulti, Lua, MultiValue, Table, UserDataMethods, 
 /// Functions of the library that take one options table.
 const BLOCKS: &str = "tower arch vault helix_stair helix_ramp fins pagoda surface_grid shell geodesic \
 hypar_umbrella membrane perforated_panel freeform lattice_between lattice_volume lattice_girder plate \
-bolt rivet bridge stadium_roof space_frame end_plate_connection fin_plate_connection gusset_connection";
+bolt rivet bridge stadium_roof space_frame end_plate_connection fin_plate_connection gusset_connection terrain";
 
 /// The most arguments `name` takes (`table.function` for members); none for a name not listed.
 pub(crate) fn most(name: &str) -> Option<usize> {
