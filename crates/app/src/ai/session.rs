@@ -1817,11 +1817,14 @@ impl Core {
         super::tool_progress::end_as(&self.tools_now, stopped || ran.is_err());
         let note = note.filter(|_| !tok.heard());
         if stopped {
+            let drafting = was.is_some();
             if let Some(was) = was {
                 self.restore_draft(was);
             }
             return if asked {
-                CmdError::new(ErrorCode::Cancelled, "cancelled").outcome()
+                let kept = ". Nothing of this call is in the draft; the draft before it is kept.";
+                let text = format!("cancelled{}", if drafting { kept } else { "" });
+                CmdError::new(ErrorCode::Cancelled, text).outcome()
             } else {
                 CmdError::new(ErrorCode::Limit, super::tool_progress::time_box_text(name)).outcome()
             };
