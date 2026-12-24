@@ -164,8 +164,6 @@ fn drop_new(inv: Inv, (f0, t0): (i64, i64)) -> Inv {
         .sql("DELETE FROM comp_family WHERE rowid>?1", iv(f0))
 }
 
-/// Inserts the opening row, its component and their link (inside an operation); the opening
-/// carries the component's type name. Returns the inverse that drops a new type row.
 /// Turns the family in an opening with its door or window: `along` mirrors it end for end,
 /// `facing` mirrors it across the wall axis. The one rule for the mirror command and for a flip.
 pub(crate) fn turn_fill(db: &Connection, comp: i64, along: bool, facing: bool) -> Result<(), Error> {
@@ -223,6 +221,8 @@ pub(crate) fn write_swing(db: &Connection, opening: i64, s: Swing) -> Result<(us
     Ok((n, inv))
 }
 
+/// Inserts the opening row, its component and their link (inside an operation); the opening
+/// carries the component's type name. Returns the inverse that drops a new type row.
 fn insert_filled(
     db: &Connection,
     wall: i64,
