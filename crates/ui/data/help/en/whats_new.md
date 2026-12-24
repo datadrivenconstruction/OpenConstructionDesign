@@ -11,7 +11,7 @@
 - Clashes and links: More kinds of elements are checked by their shape, and linked models bring all of them. Clash counts can change.
 - Drawings and units: Large views are drawn in parts with match lines, section lines may jog, and a project can use feet and inches with US sheets.
 - Families: Sweeps along arcs and helices with real threads, rounded and chamfered edges, names in any script, and checks of every type that can be cancelled.
-- Realistic view: Finer sun shadows, better glass, real relief of textures, and an export of the 3D view as .glb for rendering programs.
+- Realistic view: Finer sun shadows, better glass, real relief of the built-in textures, and an export of the 3D view as .glb for rendering programs.
 - AI connection: Check connection says what is wrong and what to do. Connected AI programs can write PDF and XLSX files; saving the project waits for your click.
 - IFC weights: Weights of files in grams or tonnes are now read in kilograms. Import such a file again.
 - Large models: A plan redraws only the walls that changed, and large imported models can be searched by their properties.
