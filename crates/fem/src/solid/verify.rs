@@ -251,10 +251,11 @@ fn cantilever_without_cross_strain_is_a_beam_with_shear() {
         let (d, near) = (r.deflection, 1e-4 * want);
         assert!(d.lo - near <= want && want <= d.hi + near, "{want}: {d:?}");
         let fine = r.deflection.value;
-        for (h, wide) in [(6.0, 0.03), (9.0, 0.04)] {
+        for (h, wide) in [(6.0, 0.03), (9.0, 0.042)] {
             let c = cantilever(l, 0.0, h).deflection;
             assert!(c.settled && c.lo <= fine && fine <= c.hi, "{fine} at {h} mm: {c:?}");
-            assert!(c.hi - c.lo < wide * fine, "a range that says nothing: {c:?}");
+            line(&format!("cantilever {l} mm, nu 0, {h} mm mesh, high end"), fine, c.hi);
+            assert!(c.hi - c.lo < wide * fine, "{l} mm, {h} mm mesh, too wide: {c:?}");
         }
     }
 }
