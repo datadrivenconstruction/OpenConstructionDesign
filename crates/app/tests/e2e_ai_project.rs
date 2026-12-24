@@ -999,13 +999,14 @@ fn roof_z(ed: &Editor) -> f64 {
 
 #[test]
 fn a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes() {
+    let n: u32 = std::env::var("PROBE_FLOORS").ok().and_then(|v| v.parse().ok()).unwrap_or(40);
     let mut ed = editor();
-    let spec = json!({"typology": "office", "floors": 40, "floor_height": 3.6});
+    let spec = json!({"typology": "office", "floors": n, "floor_height": 3.6});
     let done = || vec![Script::Text("done".to_string())];
     let provider = ScriptedProvider::new(vec![
         vec![tool("generate_project", json!({"spec": spec}))],
         done(),
-        vec![tool("revise_project", json!({"changes": {"floors": 41}}))],
+        vec![tool("revise_project", json!({"changes": {"floors": n + 1}}))],
         done(),
     ]);
     let mut s = start(&mut ed, cfg(provider.clone()));
