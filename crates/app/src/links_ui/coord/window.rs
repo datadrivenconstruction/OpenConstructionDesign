@@ -143,6 +143,10 @@ fn start(a: &EditorApp, w: &mut Win, test: CoordTest, cache: Option<std::path::P
     let stop = Arc::new(AtomicBool::new(false));
     let at = Arc::new(Mutex::new(Progress::default()));
     let (halt, seen, name) = (stop.clone(), at.clone(), test.name.clone());
+    let failed = tx.clone();
+    let lost = move |why| {
+        let _ = failed.send(Err(why));
+    };
     let work = move || {
         let run = || -> Result<_, String> {
             let host = Model::from_bytes(&bytes).map_err(|e| e.to_string())?;
@@ -164,10 +168,6 @@ fn start(a: &EditorApp, w: &mut Win, test: CoordTest, cache: Option<std::path::P
             Ok((fed, hits))
         };
         let _ = tx.send(run());
-    };
-    let failed = tx.clone();
-    let lost = move |why| {
-        let _ = failed.send(Err(why));
     };
     match crate::jobs::spawn_guarded("coordination", work, lost) {
         Ok(_) => {
