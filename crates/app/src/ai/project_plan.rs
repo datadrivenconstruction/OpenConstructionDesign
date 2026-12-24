@@ -11,7 +11,7 @@ use super::gen_import;
 use super::modify_plan::ToolStep;
 use super::gen_map::{free_grid, layout_items, level_taken, new_level, new_type, type_ref, Bound};
 use super::plan::{
-    compile_create, push, resolve_group, CompileCx, ElRef, IdOrNew, NewElem, PlanError, RoofVault,
+    compile_create_in, push, resolve_group, CompileCx, ElRef, IdOrNew, NewElem, PlanError, RoofVault,
 };
 use super::rel_value::Skip;
 use ddc_gen::project::assembly::{self, Assembly, Use, WallUse};
@@ -1037,6 +1037,20 @@ fn update(
     Ok(id)
 }
 
+/// Slabs the project made or still brings to the plan. One changed by hand is not among them: it
+/// stays where it is, and a stair under it has to open it.
+fn own_slabs(cx: &CompileCx<'_>, sy: &Sync) -> Result<Vec<i64>, PlanError> {
+    let made = |rel: &u32| sy.fresh.contains(rel);
+    let mut out: Vec<i64> =
+        sy.recs.iter().filter(|(rel, r)| r.table == "slab" && made(rel)).map(|(_, r)| r.id).collect();
+    for r in sy.prev.recs.iter().filter(|(rel, r)| r.table == "slab" && !made(rel)).map(|(_, r)| r) {
+        if row_hash(&cx.ed.model, &r.table, r.id)? == Some(r.row) {
+            out.push(r.id);
+        }
+    }
+    Ok(out)
+}
+
 fn flush(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
@@ -1047,7 +1061,8 @@ fn flush(
         return Ok(());
     };
     let elems: Vec<NewElem> = run.iter().map(|w| w.elem.clone()).collect();
-    compile_create(cx, sy.slot0 + first.rel, &elems, out)?;
+    let slabs = if elems.iter().any(|e| matches!(e, NewElem::GenStair { .. })) { own_slabs(cx, sy)? } else { vec![] };
+    compile_create_in(cx, sy.slot0 + first.rel, &elems, Some(&slabs), out)?;
     for w in run.drain(..) {
         let id = cx.slots.get(&(sy.slot0 + w.rel)).copied().unwrap_or(0);
         let intent = fnv(&format!("{:?}", w.elem));

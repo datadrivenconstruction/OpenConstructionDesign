@@ -2420,6 +2420,17 @@ pub(super) fn compile_create(
     items: &[NewElem],
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
+    compile_create_in(cx, slot0, items, None, out)
+}
+
+/// [`compile_create`]; `project`: the slabs of the generated project the elements belong to.
+pub(super) fn compile_create_in(
+    cx: &mut CompileCx<'_>,
+    slot0: u32,
+    items: &[NewElem],
+    project: Option<&[i64]>,
+    out: &mut Vec<ModelStep>,
+) -> Result<(), PlanError> {
     let mut i = 0;
     while i < items.len() {
         let same =
@@ -2446,7 +2457,12 @@ pub(super) fn compile_create(
         for e in group {
             standard_type(cx, e, out)?;
         }
-        let step = resolve_group(cx, group)?;
+        let mut step = resolve_group(cx, group)?;
+        if let (Some(own), ModelStep::Add { elem, .. }) = (project, &mut step) {
+            if let NewResolved::Stair(s) = &**elem {
+                **elem = NewResolved::ProjectStair(s.clone(), own.to_vec());
+            }
+        }
         let ids = push(cx, out, step)?;
         if ids.len() != group.len() {
             return Err(PlanError(format!(

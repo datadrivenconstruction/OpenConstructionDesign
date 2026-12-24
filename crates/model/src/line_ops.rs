@@ -895,14 +895,21 @@ fn copy_sides(
     dup_side(db, s, "rebar_cover", ("host_kind", "host"), k)?;
     if table == "mep_run" {
         // the start stays with the first part, the end goes to the second: the cut itself is joined
-        for (row, gone) in [(id, "end"), (new, "start")] {
-            if row == id {
-                s.save(db, "prop", "ref", id)?;
+        let words: Option<String> = db
+            .query_row(
+                "SELECT CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                params![id, crate::mep::OPEN_JOINT],
+                |r| r.get(0),
+            )
+            .optional()?;
+        if let Some(words) = words {
+            s.save(db, "prop", "ref", id)?;
+            for (row, gone) in [(id, 1), (new, 0)] {
+                db.execute(
+                    "UPDATE prop SET value=?3 WHERE kind='mep_run' AND ref=?1 AND key=?2",
+                    params![row, crate::mep::OPEN_JOINT, crate::mep::without_open_end(&words, gone)],
+                )?;
             }
-            db.execute(
-                "UPDATE prop SET value=trim(replace(value,?3,''),',') WHERE kind='mep_run' AND ref=?1 AND key=?2",
-                params![row, crate::mep::OPEN_JOINT, gone],
-            )?;
         }
     }
     let phased = crate::phases::PHASED.contains(&table);

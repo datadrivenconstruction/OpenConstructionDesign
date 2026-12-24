@@ -24,7 +24,9 @@
 1 crates/app/src/gfx_guard.rs std::thread::sleep
 1 crates/app/src/headless_file.rs std::thread::sleep
 1 crates/app/src/links_ui/bench.rs std::thread::Scope::spawn
+1 crates/app/src/links_ui/coord.rs std::thread::sleep
 1 crates/app/src/open/build.rs std::thread::sleep
+1 crates/app/src/open/viewcache.rs std::thread::JoinHandle::join
 1 crates/app/src/pointcloud.rs std::thread::sleep
 1 crates/app/src/report_shot.rs std::thread::sleep
 1 crates/app/src/save/job.rs std::thread::sleep
@@ -45,6 +47,8 @@
 2 crates/io/src/bridge/run.rs std::thread::sleep
 2 crates/io/src/bridge/run.rs std::thread::spawn
 2 crates/io/src/ifc/import/spool.rs std::thread::JoinHandle::join
+1 crates/io/src/mem_guard.rs std::thread::JoinHandle::join
+1 crates/io/src/mem_guard.rs std::thread::park_timeout
 2 crates/link/src/keeper.rs std::thread::JoinHandle::join
 1 crates/model/src/ai_plan.rs std::thread::sleep
 1 crates/model/src/ai_plan.rs std::time::SystemTime::elapsed
