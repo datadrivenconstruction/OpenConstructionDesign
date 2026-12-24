@@ -4,7 +4,8 @@
 
   assets <dist> [--ui crates/ui]                    on-demand files: i18n/<code>.json (locales other than
                                                     en, fragments merged), help/<code>.json (its
-                                                    topics) and fonts/<file> (script faces)
+                                                    topics) and fonts/<file> (script faces,
+                                                    the second interface face)
   write <dist> --version V --entry ddc-editor.js   every file under <dist> with size and SHA-256
   check <dist>                                      manifest.json against the schema, then each file
   release <dist> --tag vX.Y.Z [--out DIR]           release zip (files + .br/.gz) and latest-web.json feed
@@ -137,7 +138,8 @@ def assets(dist, ui):
         (dist / rel).write_text(json.dumps({f.name: f.read_text(encoding="utf-8") for f in sorted(d.glob("*.md"))},
                                            ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         out.append(rel)
-    for f in sorted((ui / "assets/fonts/i18n").glob("*.ttf")):
+    faces = sorted((ui / "assets/fonts/i18n").glob("*.ttf")) + sorted((ui / "assets/fonts").glob("IBMPlexSans-*.ttf"))
+    for f in faces:
         if f.name in BUILT_IN_FONTS:
             continue
         rel = f"fonts/{f.name}"
