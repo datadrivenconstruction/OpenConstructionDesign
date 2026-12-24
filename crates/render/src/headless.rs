@@ -3338,7 +3338,10 @@ mod tests {
         for quality in [Quality::Off, Quality::Medium] {
             for (name, clip, cats) in views {
                 let look = Look { clip, cats, quality, ..Look::default() };
-                let Some(lean) = gpu_or_skip(render_rgba(&scene, &cam, (240, 160), &look)) else { return };
+                crate::renderer::LEAN_START.set(true);
+                let lean = gpu_or_skip(render_rgba(&scene, &cam, (240, 160), &look));
+                crate::renderer::LEAN_START.set(false);
+                let Some(lean) = lean else { return };
                 crate::renderer::FULL_PROGRAMS.set(true);
                 let full = render_rgba(&scene, &cam, (240, 160), &look);
                 crate::renderer::FULL_PROGRAMS.set(false);

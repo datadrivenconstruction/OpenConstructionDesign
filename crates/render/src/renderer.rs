@@ -745,6 +745,8 @@ struct Feat {
 thread_local! {
     /// The full programs whatever the view needs, to compare pictures.
     pub(crate) static FULL_PROGRAMS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// `new_on` starts as in the browser, so that the lean programs are tested here too.
+    pub(crate) static LEAN_START: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(feature = "gpu")]
@@ -1376,13 +1378,14 @@ impl Renderer {
         Self::with_start(device, t, scene, Feat::FULL)
     }
 
-    /// `new` for a known adapter: a software rasteriser and the browser start on lean programs.
-    /// Not on DX12: a window there compiles on job threads, whose errors a rebuild would take.
+    /// `new` for a known adapter. Only the browser starts on lean programs, which it links beside
+    /// its frames; elsewhere a later set would hold the drawing thread for seconds.
     pub fn new_on(device: &wgpu::Device, t: Targets, scene: &Scene, info: &wgpu::AdapterInfo) -> Self {
-        let cpu = crate::perf::GpuClass::of(info.device_type) == crate::perf::GpuClass::Cpu;
         // the standard view: nothing cut; a single shadow map on GL and in the browser
         let sun = if cfg!(target_arch = "wasm32") || is_gl(device) { 1 } else { 2 };
-        let lean = (cpu && info.backend != wgpu::Backend::Dx12) || cfg!(target_arch = "wasm32");
+        let lean = cfg!(target_arch = "wasm32");
+        #[cfg(test)]
+        let lean = lean || LEAN_START.get();
         let start = if lean { Feat { cut: false, sun } } else { Feat::FULL };
         let mut r = Self::with_start(device, t, scene, start);
         r.set_adapter(info);
@@ -2189,8 +2192,8 @@ impl Renderer {
 
     /// Puts the programs for `need` in use. `false`: none that can draw this view are linked yet.
     fn ensure_feat(&mut self, device: &wgpu::Device, need: Feat) -> bool {
-        // started on the full set (a card outside the browser): linking another one in the frame
-        // of the first cut holds the window for seconds
+        // started on the full set (every adapter outside the browser): linking another one in the
+        // frame of the first cut holds the window for seconds
         if !self.lean {
             return true;
         }
@@ -3380,9 +3383,10 @@ mod feat_tests {
         assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
 
-    /// The frame of the first cut, or of switching shadows on, links nothing on a graphics card.
+    /// The frame of the first cut, or of switching shadows on, links nothing on any adapter: a
+    /// set built there is a build the drawing thread waits for.
     #[test]
-    fn a_card_links_no_model_programs_after_the_start() {
+    fn no_adapter_links_model_programs_after_the_start() {
         let rig = crate::synth::rig(crate::synth::env_backends(), (16, 16), crate::renderer::Quality::Off, Default::default());
         let rig = match pollster::block_on(rig) {
             Ok(r) => r,
@@ -3390,7 +3394,7 @@ mod feat_tests {
         };
         let builds = |kind| {
             // only what `new_on` reads: the device itself stays the rig's
-            let info = wgpu::AdapterInfo { device_type: kind, backend: wgpu::Backend::Vulkan, ..rig.info.clone() };
+            let info = wgpu::AdapterInfo { device_type: kind, ..rig.info.clone() };
             let mut r = Renderer::new_on(&rig.device, rig.targets(), &super::Scene::new(Vec::new()), &info);
             // shadows on without and with a cut, then the first cut without shadows
             for (cut, sun) in [(false, 1), (false, 2), (true, 2), (true, 1), (true, 0), (false, 0)] {
@@ -3398,9 +3402,12 @@ mod feat_tests {
             }
             r.geo_builds.get()
         };
-        assert_eq!(builds(wgpu::DeviceType::DiscreteGpu), 0);
-        assert_eq!(builds(wgpu::DeviceType::IntegratedGpu), 0);
-        // the counter does see the lean path of a software rasteriser
+        for kind in [wgpu::DeviceType::DiscreteGpu, wgpu::DeviceType::IntegratedGpu, wgpu::DeviceType::Cpu] {
+            assert_eq!(builds(kind), 0, "{kind:?}");
+        }
+        // the counter does see the lean start of the browser
+        super::LEAN_START.set(true);
         assert!(builds(wgpu::DeviceType::Cpu) > 0);
+        super::LEAN_START.set(false);
     }
 }
