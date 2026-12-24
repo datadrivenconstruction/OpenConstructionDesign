@@ -1,5 +1,5 @@
 {
- "cmdl.mode_cmd": "Kmd",
+ "cmdl.mode_cmd": "Kommando",
  "cmdl.mode_ai": "AI",
  "cmdl.toggle": "Kommandoer eller AI-assistenten (Ctrl+J)",
  "cmdl.hint": "Kommando eller alias (WA, DO, MV, RO, ?), punkt #x;y, @dx;dy, d<vinkel. Ctrl+J: spørg AI-assistenten",
