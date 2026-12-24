@@ -61,11 +61,11 @@ fn texts(shape: &egui::Shape, out: &mut Vec<String>) {
     }
 }
 
-/// The raw words drawn with `table` selected, in Russian; `planted` is painted over the app as
+/// The raw words drawn with `table` selected, in `lang`; `planted` is painted over the app as
 /// a label that leaked would be.
-fn raw_over(table: &str, sel: Sel, planted: Option<&str>) -> Vec<String> {
+fn raw_over(lang: Lang, table: &str, sel: Sel, planted: Option<&str>) -> Vec<String> {
     let mut bad = vec![];
-    crate::with_test_locale(Lang::Ru, || {
+    crate::with_test_locale(lang, || {
         let mut fx = fixture();
         fx.ed.set_mode(crate::wall_tool::Mode::Select);
         fx.ed.selection = vec![sel];
@@ -105,10 +105,24 @@ fn nothing_drawn_over_a_selected_element_is_a_raw_word() {
     let mut drawn = vec![];
     for (table, id) in kinds {
         let Some(sel) = crate::clip_tools::sel_of(&table, id) else { continue };
-        bad.extend(raw_over(&table, sel, None));
+        bad.extend(raw_over(Lang::Ru, &table, sel, None));
         drawn.push(table);
     }
     assert!(["wall", "grid"].iter().all(|k| drawn.iter().any(|t| t == k)), "not drawn: {drawn:?}");
+    assert!(bad.is_empty(), "raw words on screen: {bad:?}");
+}
+
+/// A wall and a grid selected draw no raw word in any language.
+#[test]
+fn a_selected_wall_or_grid_draws_no_raw_word_in_any_language() {
+    let fx = fixture();
+    let mut bad = vec![];
+    for table in ["wall", "grid"] {
+        let sel = crate::clip_tools::sel_of(table, fx.ids[table]).unwrap();
+        for &lang in Lang::ALL {
+            bad.extend(raw_over(lang, table, sel, None));
+        }
+    }
     assert!(bad.is_empty(), "raw words on screen: {bad:?}");
 }
 
@@ -118,7 +132,7 @@ fn a_planted_raw_word_is_reported() {
     let fx = fixture();
     for (table, word) in [("grid", "grid"), ("wall", "center")] {
         let sel = crate::clip_tools::sel_of(table, fx.ids[table]).unwrap();
-        let bad = raw_over(table, sel, Some(word));
+        let bad = raw_over(Lang::Ru, table, sel, Some(word));
         assert!(bad.contains(&format!("{table}: {word}")), "{word} planted, {bad:?}");
     }
 }
