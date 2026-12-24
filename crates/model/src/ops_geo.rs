@@ -738,6 +738,10 @@ fn boolean(m: &mut Model, run: &mut Run, kind: BoolKind, a: &Ref, b: &Tool, keep
     if let Some(mat) = paint {
         paint_all(m, id, &mat)?;
     }
+    // what names the part from here on means the result, not the operand it replaced
+    if let Ref::New { slot } = a {
+        run.slots.insert(*slot, (Cat::Mass, id));
+    }
     run.receipt.changed.push(Ref::id(Cat::Mass, id));
     run.receipt.copied.push(Ref::id(Cat::Mass, id));
     Ok(())
