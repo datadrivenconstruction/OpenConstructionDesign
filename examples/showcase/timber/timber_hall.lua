@@ -1,5 +1,7 @@
 -- Reading hall in glued laminated timber: tree columns branching into a coffered roof.
 -- An architectural study model; it has not been structurally designed or verified.
+--   ddc run --new examples/showcase/timber/timber_hall.lua --out timber.ddc
+-- Scenes (--param scene=NAME): hall (default), node (one tree column), exploded (its joint taken apart).
 local scene = param("scene", "hall")           -- "hall", "node" (one tree) or "exploded" (its joint)
 local bays = param("bays", 4, {min = 2, max = 8})           -- tree columns per row
 local module_ = param("module", "1.8 m", {min = "1.5 m", max = "2.2 m"}) -- coffer grid
@@ -12,21 +14,27 @@ local nx, ny = 4 * bays, 8                     -- coffer cells
 local L, W = nx * M, ny * M
 local UP = vec3(0, 0, 1)
 
-local TA, TB = "glulam light #d6ad7b", "glulam shade #b4824f"
--- upright lamellas take a plain finish: the wood texture would run its grain across them
-local VA, VB = "paint larch light #c8955f", "paint larch shade #ad7a48"
-local BOARD_A, BOARD_B = "timber boards #d2ab7c", "timber boards shade #c79e6f"
-local STEEL = "steel dark #43474d"
-local BRIGHT = "steel zinc #9aa1a8"
-local WELD = "steel weld #383b40"
-local PLUG = "timber plug #8d6238"
+-- flat finishes: the lamellas themselves, in two pale shades, draw the glue lines of the glulam
+local TA, TB = "paint lamella light #dcc29a", "paint lamella shade #c4a074"
+local BOARD_A, BOARD_B = "paint ceiling board #e0cba8", "paint ceiling board shade #d5bd97"
+local STEEL = "paint dark steel #393d42"
+local BRIGHT = "paint zinc #c3c8cc"
+local WASHER = "paint zinc washer #868d94"
+local WELD = "paint weld #303337"
+local PLUG = "paint plug #a57c50"
 local STONE_A, STONE_B = "render stone #c4beb1", "render stone shade #bab3a5"
-local BED = "concrete screed #77726a"
-local GLASS = "glass #b7cbd3"
-local ALU = "aluminium dark #55595f"
-local OAK, OAK_B = "oak table #9a6b41", "oak table shade #8e603a"
-local LAMP = "light panel #fff0d4"
-local SHADE = "steel shade #2f3236"
+local BED = "Paint screed #77726a"
+local GLASS = "Paint clear glass #dbe8ec"
+local ALU = "Paint anodised dark #4a4e54"
+local OAK, OAK_B = "Paint table #9c6f48", "Paint table shade #8d6340"
+local SHELF, SHELF_B = "paint shelf #b08a60", "paint shelf shade #9b774f"
+local LAMP = "Paint lamp glow #fff0d4"
+local SHADE = "Paint lamp shade #2f3236"
+
+material{name = "paint dark steel", roughness = 0.4, metallic = 0.6}
+material{name = "paint zinc", roughness = 0.3, metallic = 0.85}
+material{name = "paint zinc washer", roughness = 0.45, metallic = 0.8}
+material{name = "Paint clear glass", opacity = 0.1, roughness = 0.02, metallic = 0}
 
 local function box(name, x0, y0, z0, x1, y1, z1, mat)
   return part(name, extrude(profile.polygon{{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}},
@@ -41,7 +49,7 @@ local function hex(name, a, b, r, mat)
 end
 -- washer and hex nut (or head) on a face at p, pointing along the unit vector n
 local function nut(p, n, d)
-  ring("washer", p, p + n * mm(6), d * 1.35, d * 0.55, BRIGHT)
+  ring("washer", p, p + n * mm(6), d * 1.35, d * 0.55, WASHER)
   hex("nut", p + n * mm(6), p + n * (mm(6) + d * 0.8), d * 0.9, BRIGHT)
   cyl("thread", p + n * (mm(6) + d * 0.8), p + n * (mm(6) + d * 1.3), d * 0.5, BRIGHT)
 end
@@ -49,14 +57,14 @@ local function bolt(a, b, d, pull)           -- a, b: the two timber faces
   local n = (b - a):unit()
   local o = n * (pull or 0)
   cyl("bolt shank", a + o, b + o, d / 2, BRIGHT)
-  ring("washer", a + o - n * mm(6), a + o, d * 1.35, d * 0.55, BRIGHT)
+  ring("washer", a + o - n * mm(6), a + o, d * 1.35, d * 0.55, WASHER)
   hex("bolt head", a + o - n * (mm(6) + d * 0.7), a + o - n * mm(6), d * 0.9, BRIGHT)
   nut(b + o, n, d)
 end
 local function dowel(a, b, d, pull)          -- steel dowel, ends covered by timber plugs
   local n = (b - a):unit()
   local o = n * (pull or 0)
-  cyl("dowel", a + n * mm(14) + o, b - n * mm(14) + o, d / 2, BRIGHT)
+  cyl("dowel", a + n * mm(13) + o, b - n * mm(13) + o, d / 2, BRIGHT)
   local po = (pull and pull ~= 0) and n * (math.abs(pull) * 0.45) * (pull > 0 and 1 or -1) or vec3(0, 0, 0)
   cyl("plug", a - n * mm(1) + o + po, a + n * mm(13) + o + po, d / 2 + mm(3), PLUG)
   cyl("plug", b - n * mm(13) + o + po, b + n * mm(1) + o + po, d / 2 + mm(3), PLUG)
@@ -67,10 +75,16 @@ local function fin(name, o, e, pts, t, mat)
   return part(name, extrude(profile.polygon(pts), o - n * (t / 2), o + n * (t / 2)), mat or STEEL)
 end
 
+-- steel plate with chamfered corners
+local function plate_(name, x0, y0, z0, x1, y1, z1)
+  local c = mm(30)
+  return part(name, extrude(profile.polygon{{x0 + c, y0}, {x1 - c, y0}, {x1, y0 + c}, {x1, y1 - c},
+    {x1 - c, y1}, {x0 + c, y1}, {x0, y1 - c}, {x0, y0 + c}}, vec3(0, 0, z0), vec3(0, 0, z1)), STEEL)
+end
+
 -- glued laminated member: lamellas stacked across the profile y axis, alternating two shades.
 -- x0..x1 is the part of the width this piece covers (profile x), chamfer trims the outer lamellas.
 local function glulam(name, role, a, b, x0, x1, h, chamfer)
-  local upright = math.abs((b - a):unit().z) > 0.9
   local n = math.max(1, math.floor(h / mm(40) + 0.5))
   local t = h / n
   for k = 0, n - 1 do
@@ -80,19 +94,19 @@ local function glulam(name, role, a, b, x0, x1, h, chamfer)
     if chamfer and k == n - 1 then l2, r2 = x0 + chamfer, x1 - chamfer end
     member{from = a, to = b, role = role, name = name,
       profile = profile.polygon{{l, y0}, {r, y0}, {r2, y1}, {l2, y1}},
-      material = (k % 2 == 0) and (upright and VA or TA) or (upright and VB or TB)}
+      material = (k % 2 == 0) and TA or TB}
   end
 end
 
 -- ---- tree column ----
 local TW = 0.36                                 -- trunk section
-local BW, SLOT = 0.20, 0.013                    -- branch section, slot for the steel plate
+local BW, SLOT = 0.20, 0.012                    -- branch section, slot for the steel plate
 local ZO = zn + 0.15                            -- where the branch axes meet
 local FOOT = 0.20                               -- underside of the trunk above the floor
 
 local function foot(cx, cy)
   local c = vec3(cx, cy, 0)
-  box("base plate", cx - 0.19, cy - 0.19, 0, cx + 0.19, cy + 0.19, 0.022, STEEL)
+  plate_("base plate", cx - 0.19, cy - 0.19, 0, cx + 0.19, cy + 0.19, 0.022)
   for _, s in ipairs{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}} do
     nut(vec3(cx + s[1] * 0.145, cy + s[2] * 0.145, 0.022), UP, mm(20))
   end
@@ -108,7 +122,7 @@ local function foot(cx, cy)
   end
   cyl("pin", vec3(cx - 0.027, cy, 0.092), vec3(cx + 0.027, cy, 0.092), mm(17), BRIGHT)
   fin("foot tongue", c, ey, {{-0.045, 0.060}, {0.045, 0.060}, {0.10, FOOT - 0.018}, {-0.10, FOOT - 0.018}}, mm(24))
-  box("foot head plate", cx - 0.17, cy - 0.17, FOOT - 0.018, cx + 0.17, cy + 0.17, FOOT, STEEL)
+  plate_("foot head plate", cx - 0.17, cy - 0.17, FOOT - 0.018, cx + 0.17, cy + 0.17, FOOT)
 end
 
 local function trunk(cx, cy)
@@ -120,6 +134,14 @@ local function trunk(cx, cy)
   seg(bottom, za, -TW / 2, -SLOT / 2); seg(bottom, za, SLOT / 2, TW / 2)
   seg(za, zb, -TW / 2, TW / 2)
   seg(zb, top, -TW / 2, -SLOT / 2); seg(zb, top, SLOT / 2, TW / 2)
+  for _, z in ipairs{{bottom, za}, {zb, top}} do
+    for k = -1, 1, 2 do
+      for i, y in ipairs{{0.12, 0.14}, {0.14, 0.18}} do
+        local w = i == 2 and SLOT / 2 or SLOT / 2
+        box("slot filler", cx - w, cy + math.min(k * y[1], k * y[2]), z[1], cx + w, cy + math.max(k * y[1], k * y[2]), z[2], TA)
+      end
+    end
+  end
   local ey = vec3(0, 1, 0)
   fin("trunk knife plate", vec3(cx, cy, 0), ey,
     {{-0.12, FOOT}, {0.12, FOOT}, {0.12, za - 0.02}, {-0.12, za - 0.02}}, mm(12))
@@ -136,15 +158,15 @@ end
 local function crown(cx, cy, ex)
   local lift = ex * 0.55
   local O = vec3(cx, cy, ZO)
-  box("node base plate", cx - 0.18, cy - 0.18, zn + lift, cx + 0.18, cy + 0.18, zn + 0.022 + lift, STEEL)
+  plate_("node base plate", cx - 0.18, cy - 0.18, zn + lift, cx + 0.18, cy + 0.18, zn + 0.022 + lift)
   for _, s in ipairs{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}} do
     nut(vec3(cx + s[1] * 0.14, cy + s[2] * 0.14, zn + 0.022 + lift), UP, mm(16))
   end
   local core0, core1 = zn + 0.022 + lift * 1.6, ZO + 0.45 + lift * 1.6
   ring("node core", vec3(cx, cy, core0), vec3(cx, cy, core1), mm(84), mm(72), STEEL)
   cyl("node cap", vec3(cx, cy, core1), vec3(cx, cy, core1 + 0.016), mm(96), STEEL)
-  part("weld", revolve_axis({{mm(83), 0}, {mm(96), 0}, {mm(84), mm(12)}}, vec3(cx, cy, core0), vec3(cx, cy, core0 + 1)), WELD)
-  part("weld", revolve_axis({{mm(83), -mm(10)}, {mm(95), 0}, {mm(83), 0}}, vec3(cx, cy, core1), vec3(cx, cy, core1 + 1)), WELD)
+  ring("weld", vec3(cx, cy, core0), vec3(cx, cy, core0 + 0.012), mm(94), mm(84), WELD)
+  ring("weld", vec3(cx, cy, core1 - 0.012), vec3(cx, cy, core1), mm(92), mm(84), WELD)
 
   local zt = soffit - 0.10
   for _, s in ipairs{{1, 1}, {-1, 1}, {-1, -1}, {1, -1}} do
@@ -172,9 +194,8 @@ local function crown(cx, cy, ex)
     local far = ex > 0 and 0.45 * ex or 0
     fin("node fin", vec3(cx, cy, 0), e, {
       low{0.080, zn + 0.035}, low{0.17, zn + 0.035},
-      low(rz(sa - 0.03 + far, -0.062)), low(rz(sa - 0.03 + far, 0.062)),
-      low(rz(s0 + far, 0.085)), low{0.080, ZO + 0.40}}, mm(12))
-    cyl("weld", vec3(cx, cy, zn + 0.04 + lift * 1.6) + e * 0.086, vec3(cx, cy, ZO + 0.39 + lift * 1.6) + e * 0.086, mm(6), WELD)
+      low(rz(sa + far, -0.098)), low(rz(sa + far, 0.098)),
+      low(rz(s0 + far, 0.098)), low{0.080, ZO + 0.40}}, mm(12))
 
     -- fasteners through both timber leaves and the plate
     local pull = ex * 0.9
@@ -191,8 +212,8 @@ local function crown(cx, cy, ex)
     local so = vec3(0, 0, up_ex) + shift
     local R = M * math.sqrt(2)
     local sx, sy = cx + s[1] * M, cy + s[2] * M
-    box("shoe plate", sx - 0.15 + shift.x, sy - 0.15 + shift.y, soffit - 0.020 + so.z,
-      sx + 0.15 + shift.x, sy + 0.15 + shift.y, soffit + so.z, STEEL)
+    plate_("shoe plate", sx - 0.15 + shift.x, sy - 0.15 + shift.y, soffit - 0.020 + so.z,
+      sx + 0.15 + shift.x, sy + 0.15 + shift.y, soffit + so.z)
     for _, k in ipairs{{-1, -1}, {1, -1}, {1, 1}, {-1, 1}} do
       nut(vec3(sx + k[1] * 0.11, sy + k[2] * 0.11, soffit - 0.020) + so, UP * -1, mm(12))
     end
@@ -221,13 +242,14 @@ local function crown(cx, cy, ex)
     local run = (p2 - p1):unit()
     local a, b = p1 + run * 0.20, p2 - run * 0.20
     local mid = (a + b) * 0.5
-    cyl("tie rod", a, mid - run * 0.14, mm(9), BRIGHT)
-    cyl("tie rod", mid + run * 0.14, b, mm(9), BRIGHT)
+    cyl("tie rod", a, mid - run * 0.11, mm(9), BRIGHT)
+    cyl("tie rod", mid + run * 0.11, b, mm(9), BRIGHT)
     local off = run:cross(UP):unit() * mm(19)
     for _, k in ipairs{-1, 1} do
       cyl("turnbuckle bar", mid - run * 0.11 + off * k, mid + run * 0.11 + off * k, mm(7), BRIGHT)
     end
     for _, k in ipairs{-1, 1} do
+      cyl("turnbuckle yoke", mid + run * (k * 0.11) - off, mid + run * (k * 0.11) + off, mm(6), BRIGHT)
       hex("turnbuckle boss", mid + run * (k * 0.105), mid + run * (k * 0.145), mm(24), BRIGHT)
       hex("lock nut", mid + run * (k * 0.165), mid + run * (k * 0.182), mm(17), BRIGHT)
     end
@@ -346,7 +368,7 @@ for _, s in ipairs{{-0.47, -0.47, L + 0.47, -0.45}, {-0.47, W + 0.45, L + 0.47, 
 end
 
 -- ---- floor: structure, screed bed and stone flags in running bond ----
-box("ground slab", -0.5, -0.5, -0.55, L + 0.5, W + 0.5, -0.20, "concrete base #9c978e")
+box("ground slab", -0.5, -0.5, -0.55, L + 0.5, W + 0.5, -0.20, "Paint base #9c978e")
 box("insulation", -0.3, -0.3, -0.20, L + 0.3, W + 0.3, -0.09, "insulation #d8c98d")
 box("screed", -0.3, -0.3, -0.09, L + 0.3, W + 0.3, -0.032, BED)
 do
@@ -378,13 +400,13 @@ local function facade(a, b, out)                -- a, b: ends on the grid line, 
     local p, q = at(s0, o0, 0), at(s1, o1, 0)
     box(name, math.min(p.x, q.x), math.min(p.y, q.y), z0, math.max(p.x, q.x), math.max(p.y, q.y), z1, mat)
   end
-  slab_("kerb", -0.1, len + 0.1, -0.10, 0.12, -0.03, 0.12, "concrete kerb #a7a299")
+  slab_("kerb", -0.1, len + 0.1, -0.10, 0.12, -0.03, 0.12, "Paint kerb #a7a299")
   slab_("drip sill", -0.1, len + 0.1, 0.12, 0.17, 0.105, 0.118, ALU)
   for i = 0, n do
     local s = i * step
     slab_("mullion shoe", s - 0.02, s + 0.02, -0.06, 0.02, 0.12, 0.17, STEEL)
-    slab_("mullion", s - 0.028, s + 0.028, -0.12, 0.04, 0.17, soffit, (i % 2 == 0) and VA or VB)
-    slab_("pressure cap", s - 0.025, s + 0.025, 0.068, 0.085, 0.12, soffit, ALU)
+    slab_("mullion", s - 0.028, s + 0.028, -0.12, 0.04, 0.17, soffit, (i % 2 == 0) and TA or TB)
+    slab_("pressure cap", s - 0.025, s + 0.025, 0.066, 0.083, 0.12, soffit, ALU)
   end
   local zs = {0.12, 2.45, 4.40, soffit}
   for i = 0, n - 1 do
@@ -393,7 +415,7 @@ local function facade(a, b, out)                -- a, b: ends on the grid line, 
       local z0, z1 = zs[k], zs[k + 1]
       if k > 1 then
         slab_("transom", s0, s1, -0.08, 0.04, z0 - 0.028, z0 + 0.028, TB)
-        slab_("cap transom", s0, s1, 0.068, 0.082, z0 - 0.022, z0 + 0.022, ALU)
+        slab_("cap transom", s0, s1, 0.040, 0.082, z0 - 0.022, z0 + 0.022, ALU)
       end
       slab_("glass pane", s0 - 0.012, s1 + 0.012, 0.042, 0.066, z0 + 0.03, z1 - 0.03, GLASS)
       slab_("gasket", s0 - 0.001, s0 + 0.008, 0.036, 0.042, z0 + 0.03, z1 - 0.03, "rubber #232427")
@@ -426,7 +448,7 @@ local function table_(x0, len)
     cyl("lamp foot", vec3(x, yc, 0.75), vec3(x, yc, 0.765), 0.07, SHADE)
     cyl("lamp stem", vec3(x, yc, 0.765), vec3(x, yc, 1.12), mm(9), SHADE)
   end
-  box("lamp shade", x0 + 0.55, yc - 0.06, 1.12, x0 + len - 0.55, yc + 0.06, 1.14, "copper brass #b4935c")
+  box("lamp shade", x0 + 0.55, yc - 0.06, 1.12, x0 + len - 0.55, yc + 0.06, 1.14, "Paint brass #b4935c")
   box("lamp diffuser", x0 + 0.57, yc - 0.04, 1.108, x0 + len - 0.57, yc + 0.04, 1.12, LAMP)
   for _, dy in ipairs{-0.88, 0.88} do
     for k = 0, 2 do
@@ -462,30 +484,42 @@ end
 local BOOKS = {"paint linen #d6cdbb", "paint slate #4b5661", "paint ochre #a98347", "paint sage #76806f", "paint clay #8d5b48"}
 local seed = 7
 local function rnd(n) seed = (seed * 1103 + 12345) % 100000; return seed % n end
+-- a row of books is one body (outline steps down between the spines); a few rows are reused
+local ROWS = {}
+for k = 1, 12 do
+  local n, w, h = 5 + rnd(5), 0.022 + rnd(4) * 0.008, 0.23 + rnd(8) * 0.012
+  local o = {{0, 0}}
+  for i = 0, n - 1 do
+    local l, r, t = i * w, (i + 1) * w - mm(3), h - rnd(4) * 0.007
+    o[#o + 1] = {l, t}
+    o[#o + 1] = {r, t}
+    if i < n - 1 then
+      o[#o + 1] = {r, 0.006}
+      o[#o + 1] = {r + mm(3), 0.006}
+    end
+  end
+  o[#o + 1] = {n * w - mm(3), 0}
+  ROWS[k] = {width = n * w, outline = profile.polygon(o)}
+end
 local function stack(cx, y0, y1)
   local d = 0.60
-  for _, y in ipairs{y0, y1} do box("shelf end", cx - d / 2, y - 0.02, 0.0, cx + d / 2, y + 0.02, 1.62, OAK) end
-  box("shelf back", cx - mm(6), y0 + 0.02, 0.08, cx + mm(6), y1 - 0.02, 1.58, OAK_B)
+  for _, y in ipairs{y0, y1} do box("shelf end", cx - d / 2, y - 0.02, 0.0, cx + d / 2, y + 0.02, 1.62, SHELF) end
+  box("shelf back", cx - mm(6), y0 + 0.02, 0.08, cx + mm(6), y1 - 0.02, 1.58, SHELF_B)
   box("shelf plinth", cx - d / 2 + 0.03, y0 + 0.02, 0, cx + d / 2 - 0.03, y1 - 0.02, 0.08, SHADE)
-  box("shelf cap", cx - d / 2 - 0.02, y0 - 0.04, 1.62, cx + d / 2 + 0.02, y1 + 0.04, 1.66, OAK)
+  box("shelf cap", cx - d / 2 - 0.02, y0 - 0.04, 1.62, cx + d / 2 + 0.02, y1 + 0.04, 1.66, SHELF)
   for lvl = 0, 3 do
     local z = 0.08 + lvl * 0.375
     for _, sd in ipairs{-1, 1} do
       local xa, xb = cx + sd * mm(6), cx + sd * d / 2
-      box("shelf board", math.min(xa, xb), y0 + 0.02, z, math.max(xa, xb), y1 - 0.02, z + 0.025, OAK)
+      box("shelf board", math.min(xa, xb), y0 + 0.02, z, math.max(xa, xb), y1 - 0.02, z + 0.025, SHELF)
       local y = y0 + 0.03
       while y < y1 - 0.10 do
-        local n = 5 + rnd(5)
-        local col = BOOKS[1 + rnd(#BOOKS)]
-        local w, h = 0.022 + rnd(4) * 0.008, 0.23 + rnd(8) * 0.012
-        n = math.min(n, math.floor((y1 - 0.03 - y) / w))
-        if n > 0 then
+        local row, col = ROWS[1 + rnd(#ROWS)], BOOKS[1 + rnd(#BOOKS)]
+        if y + row.width < y1 - 0.03 then
           local ba, bb = cx + sd * 0.05, cx + sd * (0.245 + rnd(3) * 0.008)
-          local x0, x1 = math.min(ba, bb), math.max(ba, bb)
-          local form = extrude(profile.polygon{{x0, y}, {x1, y}, {x1, y + w - mm(2)}, {x0, y + w - mm(2)}},
-            vec3(0, 0, z + 0.025), vec3(0, 0, z + 0.025 + h - rnd(3) * 0.008))
-          parts("book", pattern_linear(form, n, vec3(0, w, 0)), col)
-          y = y + n * w
+          local foot = z + 0.025
+          part("books", extrude(row.outline, vec3(math.min(ba, bb), y, foot), vec3(math.max(ba, bb), y, foot)), col)
+          y = y + row.width
         end
         y = y + 0.01 + ((rnd(5) == 0) and 0.12 or 0)
       end
@@ -530,3 +564,5 @@ stone_wall(vec3(-G, -G, 0), vec3(L + G, -G, 0))
 stone_wall(vec3(-G, W + G, 0), vec3(L + G, W + G, 0))
 stone_wall(vec3(-G, -G + 0.2, 0), vec3(-G, W + G - 0.2, 0))
 stone_wall(vec3(L + G, -G + 0.2, 0), vec3(L + G, W + G - 0.2, 0))
+
+audit{}
