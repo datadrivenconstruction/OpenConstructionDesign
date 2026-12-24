@@ -613,3 +613,22 @@ fn kept_run_ids_see_a_run_added_and_one_deleted_in_the_plan() {
     assert_eq!(*third, m.mep_runs(None).unwrap());
     assert_eq!(third.len(), first.len() - 1);
 }
+
+#[test]
+fn kept_ends_see_a_run_drawn_by_hand_in_the_same_step() {
+    let (mut m, l, sa, _, _) = diffuser_on_main();
+    let run = duct(sa, l, vec![(0.0, 5.0, 2.9), (2.0, 5.0, 2.9)]);
+    // a rollback would drop everything kept and hide a missing reset
+    let epoch = |m: &Model| m.tracker.lock().unwrap().runs_after(0, 0).0;
+    with_deferred_follow(|| {
+        apply(&mut m, |m| {
+            let before = epoch(m);
+            assert!(!m.run_ends()?.any_at(v3(0.0, 5.0, 2.9)));
+            m.add_mep_run(&run)?;
+            assert_eq!(epoch(m), before);
+            assert!(m.run_ends()?.any_at(v3(0.0, 5.0, 2.9)));
+            Ok(())
+        })
+        .unwrap()
+    });
+}
