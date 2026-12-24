@@ -272,3 +272,78 @@ fn short_edges_on_a_software_adapter_stay_close_to_every_line() {
     }
     assert!(moved > 0, "nothing was shortened");
 }
+
+/// Probe, never merged: the edges picked, and a slow zoom over the 2 px limit.
+#[test]
+fn probe_short_zoom() {
+    let out = std::path::PathBuf::from(std::env::var_os("DDC_PROBE_OUT").expect("DDC_PROBE_OUT"));
+    std::fs::create_dir_all(&out).unwrap();
+    // a quarter bend of a pipe, open at both ends
+    let elbow = {
+        let (rings, sides) = (9u32, 16u32);
+        let mut positions = vec![];
+        for i in 0..rings {
+            let a = i as f32 / (rings - 1) as f32 * std::f32::consts::FRAC_PI_2;
+            for k in 0..sides {
+                let b = k as f32 / sides as f32 * std::f32::consts::TAU;
+                let r = 0.15 + 0.05 * b.cos();
+                positions.push([r * a.cos(), r * a.sin(), 0.05 * b.sin()]);
+            }
+        }
+        let mut triangles = vec![];
+        for i in 0..rings - 1 {
+            for k in 0..sides {
+                let (a, b) = (i * sides + k, i * sides + (k + 1) % sides);
+                triangles.push([a, a + sides, b + sides]);
+                triangles.push([a, b + sides, b]);
+            }
+        }
+        SceneMesh { element: 0, tag: 0, positions, triangles }
+    };
+    for (name, m) in [("bolt", prism(Vec3::new(0.05, 0.05, 0.04), 6)), ("elbow", elbow), ("plate", prism(Vec3::new(0.6, 0.4, 0.005), 4))] {
+        let mut l = vec![];
+        crate::chunks::crease_vertices(&m, &mut l);
+        let few = crate::vpack::short_edges(&l);
+        for (k, e) in l.chunks(2).enumerate() {
+            let (a, b) = (e[0].pos, e[1].pos);
+            eprintln!("PROBE edge {name} {} {} {} {} {} {} {}", a[0], a[1], a[2], b[0], b[1], b[2], u8::from(few.contains(&k)));
+        }
+    }
+    let s = railings();
+    let Ok(mut v) = Views::new(&s, 1, (1600, 900)) else { panic!("no picture") };
+    v.r.redraw_at_rest = true;
+    v.clear = wgpu::Color::WHITE;
+    v.fx = Some(fx(true, true));
+    let strong = |a: &[u8], b: &[u8]| a.chunks(4).zip(b.chunks(4)).filter(|(x, y)| (0..3).any(|c| x[c].abs_diff(y[c]) > 24)).count();
+    for (series, from, to) in [("near", 12.0f32, 60.0f32), ("mid", 60.0, 250.0), ("far", 350.0, 800.0)] {
+        let steps = 24;
+        let mut last: Option<(Vec<u8>, Vec<u8>)> = None;
+        let mut worst = (0i64, 0usize);
+        let mut kept: Vec<(Vec<u8>, Vec<u8>)> = vec![];
+        for i in 0..=steps {
+            let cam = row_camera(from * (to / from).powf(i as f32 / steps as f32));
+            let mut frame = |px: f32| {
+                v.r.chunks.inst_edge_px = px;
+                for _ in 0..2 {
+                    v.frame(std::slice::from_ref(&cam));
+                }
+                v.frame(std::slice::from_ref(&cam)).remove(0)
+            };
+            let (all, few) = (frame(0.0), frame(crate::chunks::SOFT_INST_EDGE_PX));
+            if let Some((a0, f0)) = &last {
+                let (sa, sf) = (strong(a0, &all), strong(f0, &few));
+                eprintln!("PROBE zoom {series} {i} at {:.1} m: short against all {}; from the step before: all {sa}, short {sf}", cam.distance, strong(&all, &few));
+                if sf as i64 - sa as i64 > worst.0 {
+                    worst = (sf as i64 - sa as i64, i);
+                    kept = vec![(a0.clone(), f0.clone()), (all.clone(), few.clone())];
+                }
+            }
+            last = Some((all, few));
+        }
+        eprintln!("PROBE zoom {series}: worst step {} with {} px more than without", worst.1, worst.0);
+        for (k, (all, few)) in kept.iter().enumerate() {
+            std::fs::write(out.join(format!("zoom_{series}_{k}_all.rgba")), all).unwrap();
+            std::fs::write(out.join(format!("zoom_{series}_{k}_few.rgba")), few).unwrap();
+        }
+    }
+}
