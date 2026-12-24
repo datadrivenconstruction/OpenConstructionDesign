@@ -169,3 +169,78 @@ fn a_mass_deletion_is_not_saved_without_a_person() {
     let _ = a.child.wait();
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn no_listed_tool_is_unknown() {
+    let d = tmp("all");
+    let mut a = Client::start(&["--out", &d.join("all.ddc").to_string_lossy()], &d);
+    a.open();
+    let tools = a.ask("tools/list", json!({}));
+    let names: Vec<String> = tools["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str().map(String::from)).collect();
+    assert!(names.len() > 100, "{}", names.len());
+    let mut unknown = vec![];
+    for name in &names {
+        // under the server's rate limit
+        std::thread::sleep(Duration::from_millis(30));
+        a.id += 1;
+        writeln!(a.stdin, "{}", json!({"jsonrpc": "2.0", "id": a.id, "method": "tools/call", "params": {"name": name, "arguments": {}}})).unwrap();
+        let line = a.lines.recv_timeout(Duration::from_secs(120)).expect("every call is answered");
+        if line.to_lowercase().contains("unknown tool") {
+            unknown.push(name.clone());
+        }
+    }
+    assert!(unknown.is_empty(), "listed but unknown: {unknown:?}");
+    drop(a.stdin);
+    let _ = a.child.wait();
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn a_bare_start_opens_a_file_the_agent_names() {
+    let d = tmp("bare");
+    // nothing listens here: the editor is closed
+    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port().to_string();
+    let file = d.join("house.ddc");
+    let mut a = Client::start(&["--port", &port], &d);
+    a.open();
+    let tools = a.ask("tools/list", json!({}));
+    let names: Vec<&str> = tools["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
+    assert_eq!(names, ["connection_status", "open_project_file"]);
+    a.id += 1;
+    let open = json!({"jsonrpc": "2.0", "id": a.id, "method": "tools/call", "params": {"name": "open_project_file", "arguments": {"path": file.to_string_lossy()}}});
+    writeln!(a.stdin, "{open}").unwrap();
+    let mut got = vec![];
+    for _ in 0..2 {
+        got.push(a.lines.recv_timeout(Duration::from_secs(120)).unwrap());
+    }
+    assert!(got[0].contains("No editor window") && got[1].contains("notifications/tools/list_changed"), "{got:?}");
+    let list = a.ask("tools/list", json!({}));
+    assert!(list["tools"].as_array().unwrap().len() > 100);
+    let (err, text) = a.call("create_elements", serde_json::from_str(WALLS).unwrap());
+    assert!(!err, "{text}");
+    a.close();
+    let (info, c) = ddc(&["info", &file.to_string_lossy(), "--verify"]);
+    assert_eq!(c, 0, "{info}");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
+fn the_http_server_tells_a_stdio_client_the_right_command() {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ddc"))
+        .args(["tool", "serve"])
+        .env("DDC_MCP_TOKEN", "t".repeat(32))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut out = BufReader::new(child.stdout.take().unwrap()).lines();
+    let mut stdin = child.stdin.take().unwrap();
+    writeln!(stdin, "{}", json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})).unwrap();
+    let ready = out.next().unwrap().unwrap();
+    let answer = out.next().unwrap().unwrap();
+    let (a, b) = if answer.contains("jsonrpc") { (answer, ready) } else { (ready, answer) };
+    assert!(a.contains("ddc mcp stdio") && a.contains("\"id\":1") && b.contains("ready"), "{a} {b}");
+    drop(stdin);
+    let _ = child.wait();
+}
