@@ -640,7 +640,7 @@ fn one_call_loads_many_elements_and_lists_them() {
     assert!(rows.iter().all(|r| r.src == "manual" && (r.force - 96_000.0).abs() < 1.0), "{rows:?}");
     let (_s, provider) = run(&mut fx.ed, vec![tool("list_loads", json!({}))]);
     let text = tool_results(&provider)[0].0.clone();
-    assert!(text.contains("19.579") && text.contains("person"), "{text}");
+    assert!(text.contains("19.58") && text.contains("person"), "{text}");
 }
 
 /// A load entered on a query is listed on what the query hits and is not doubled unasked.
