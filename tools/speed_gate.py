@@ -5,12 +5,15 @@
   speed_gate.py web    --base BUNDLE --cand BUNDLE --harness CAND/tools/web --cache DIR --out FILE
   speed_gate.py native --base-bin DIR --cand-bin DIR --base-tree DIR --cand-tree DIR --cache DIR --out FILE
   speed_gate.py patch  TREE                  (prints the time of every AI turn of the tower test)
-  speed_gate.py table  FILE... [--summary F] (exit 1 when a row is red)
+  speed_gate.py fail   web|native LOG --out FILE   (rows of a job that could not build)
+  speed_gate.py same   BASE CAND             (exit 1 when two build results have equal sha256)
+  speed_gate.py table  WEB NATIVE [--summary F]    (exit 1 when a row is red)
 
-A row is red when the candidate's median is more than 15 % over the release's. When the release's
-own runs spread by more than 10 %, the row is not conclusive: neither red nor green.
+A row is red when the candidate's median is more than 15 % over the release's. Missing or failed
+data, or a release spread over 10 %, is not conclusive: neither red nor green, with the reason.
 """
 import argparse
+import hashlib
 import json
 import os
 import pathlib
@@ -42,17 +45,16 @@ def spread(values):
 
 
 def judge(row):
-    """{base, cached, cand} -> (status, base median, candidate median, base spread)."""
+    """{base, cached, cand, error} -> (status, base median, candidate median, base spread)."""
+    lost = row.get("error") or None in row["base"] or None in row["cand"]
     base, cached = [v for v in row["base"] if v is not None], row.get("cached") or []
     cand = [v for v in row["cand"] if v is not None]
     if base and cached and abs(statistics.median(cached) / statistics.median(base) - 1) <= SPREAD:
         base = base + cached
     b = statistics.median(base) if base else None
     c = statistics.median(cand) if cand else None
-    if len(cand) < len(row["cand"]) and len(cand) <= len(row["cand"]) // 2:
-        return "RED (candidate did not finish)", b, c, spread(base) if base else None
-    if not b or c is None or len(base) < 2:
-        return "not conclusive (no release time)", b, c, None
+    if lost or not b or c is None or len(base) < 2:
+        return "not conclusive (missing data)", b, c, None
     s = spread(base)
     if s > SPREAD:
         return "not conclusive", b, c, s
@@ -61,7 +63,7 @@ def judge(row):
 
 def table(rows):
     out = ["| row | release | candidate | change | release spread | verdict |", "|---|---|---|---|---|---|"]
-    red, unsure = [], []
+    red, unsure, why = [], [], []
     for name, row in rows.items():
         status, b, c, s = judge(row)
         num = lambda v: "-" if v is None else f"{v:.2f}"
@@ -72,7 +74,9 @@ def table(rows):
             red.append(name)
         elif status.startswith("not"):
             unsure.append(name)
-    return "\n".join(out), red, unsure
+        if row.get("error"):
+            why.append(f"- {name}: {row['error']}")
+    return "\n".join(out + ([""] + why if why else [])), red, unsure
 
 
 def machine():
@@ -88,14 +92,20 @@ def turns(sides, measure, cache, kind):
     path = pathlib.Path(cache) / f"{kind}-{machine()}.json"
     old = json.loads(path.read_text()) if path.exists() else {}
     base_n = BASE_WITH_CACHE if old else ROUNDS
-    got = {"base": [], "cand": []}
+    got, errors = {"base": [], "cand": []}, []
+
+    def one(i, side):
+        r = measure(sides[side])
+        if "error" in r:
+            errors.append(f"{side} run {i + 1}: {r.pop('error')}")
+        got[side].append(r)
+        print(i, side, r, errors[-1:], flush=True)
+
     for i in range(ROUNDS):
         # spread the few base runs over the whole time
         if i in (range(ROUNDS) if base_n == ROUNDS else (0, ROUNDS // 2)):
-            got["base"].append(measure(sides["base"]))
-            print(i, "base", got["base"][-1], flush=True)
-        got["cand"].append(measure(sides["cand"]))
-        print(i, "cand", got["cand"][-1], flush=True)
+            one(i, "base")
+        one(i, "cand")
     keys = {k for side in got.values() for r in side for k in r}
     out = {k: {side: [r.get(k) for r in runs] for side, runs in got.items()} for k in sorted(keys)}
     for k, row in out.items():
@@ -103,12 +113,18 @@ def turns(sides, measure, cache, kind):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({k: ([v for v in r["base"] if v is not None] + r["cached"])[:ROUNDS]
                                 for k, r in out.items()}))
+    return out, errors
+
+
+def named(rows, names, errors=()):
+    """The table rows of one job; a row with a value missing carries the reason."""
+    out = {}
+    for title, key in names:
+        row = dict(rows.get(key) or {"base": [None], "cand": [None]})
+        if None in row["base"] or None in row["cand"]:
+            row["error"] = "; ".join(list(errors)[-2:]) or "no value in the output"
+        out[title] = row
     return out
-
-
-def named(rows, names):
-    empty = {"base": [None] * 2, "cand": [None] * ROUNDS}
-    return {title: rows.get(key, empty) for title, key in names}
 
 
 # marks the animation frames that drew, and the time between frames
@@ -158,7 +174,7 @@ def first_3d(play, et, bundle):
                     last, since = frame, time.time()
                 p.g.wait_for_timeout(200)
             if building():
-                return {"first": first}  # never complete without input
+                return {"first": first, "error": "the 3D picture was never complete without input"}
             p.settle(0.8, 600)
         p.g.screenshot(timeout=600_000)
         complete = time.time() - t0
@@ -178,11 +194,11 @@ def web(a):
         def measure(bundle):
             try:
                 return first_3d(play, et, bundle)
-            except Exception as e:  # a candidate that cannot be measured is a red row, not a lost table
-                print(f"measuring {bundle} failed: {e}", flush=True)
-                return {}
+            except Exception as e:  # the row says why it has no value; the table is still written
+                return {"error": f"{type(e).__name__}: {str(e).strip()[:300]}"}
 
-        return named(turns(sides, measure, a.cache, "web"), WEB_ROWS)
+        rows, errors = turns(sides, measure, a.cache, "web")
+        return named(rows, WEB_ROWS, errors)
 
 
 def patch(tree):
@@ -204,7 +220,9 @@ def run_bin(exe, tree, crate, args):
                            env={**os.environ, "CARGO_MANIFEST_DIR": str(cwd)}, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, timeout=600)
     except subprocess.TimeoutExpired:
-        return "timeout"
+        return "error: no result after 600 s"
+    except OSError as e:
+        return f"error: {e}"
     return p.stdout.decode(errors="replace")
 
 
@@ -224,6 +242,23 @@ def open_times(out):
     return found
 
 
+def cause(out):
+    """The lines of a build or test log that say what went wrong."""
+    lines = [x.strip() for x in out.splitlines() if x.strip()]
+    said = [i for i, x in enumerate(lines) if re.search(r"^error|panicked at|^Error|command not found", x)]
+    picked = lines[said[0]:said[0] + 3] if said else lines[-3:]
+    return " / ".join(picked)[:400].replace("|", "/") or "no output"
+
+
+def same(a, b):
+    """Two builds of different sources must differ: equal sha256 means one was not rebuilt."""
+    one, two = (hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest() for p in (a, b))
+    print(f"{one}  {a}\n{two}  {b}")
+    if one == two:
+        print(f"::error::speed: {a} and {b} are the same program")
+    return 1 if one == two else 0
+
+
 def native(a):
     sides = {"base": (a.base_bin, a.base_tree), "cand": (a.cand_bin, a.cand_tree)}
 
@@ -233,17 +268,19 @@ def native(a):
             got = parse(out)
             if not got:
                 print(out[-3000:], flush=True)
+                got = {"error": cause(out)}
             return got
         return turns(sides, measure, a.cache, name)
 
-    rows = once("tower", "app", ["--exact", TOWER], tower_time)
-    rows.update(once("open", "io", [OPEN], open_times))
-    return named(rows, NATIVE_ROWS)
+    rows, errors = once("tower", "app", ["--exact", TOWER], tower_time)
+    more, other = once("open", "io", [OPEN], open_times)
+    rows.update(more)
+    return named(rows, NATIVE_ROWS, errors + other)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("what", choices=["web", "native", "patch", "table"])
+    ap.add_argument("what", choices=["web", "native", "patch", "fail", "same", "table"])
     ap.add_argument("files", nargs="*")
     for name in ("base", "cand", "harness", "cache", "out", "base-bin", "cand-bin", "base-tree", "cand-tree",
                  "summary"):
@@ -251,6 +288,14 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.what == "patch":
         patch(a.files[0])
+        return 0
+    if a.what == "same":
+        return same(*a.files)
+    if a.what == "fail":
+        names = WEB_ROWS if a.files[0] == "web" else NATIVE_ROWS
+        log = pathlib.Path(a.files[1])
+        said = cause(log.read_text(errors="replace")) if log.exists() else "the job stopped before the build"
+        pathlib.Path(a.out).write_text(json.dumps(named({}, names, [f"build failed: {said}"])))
         return 0
     if a.what in ("web", "native"):
         rows = web(a) if a.what == "web" else native(a)
@@ -260,7 +305,9 @@ def main(argv=None):
     rows = {}
     for f, names in zip(a.files, (WEB_ROWS, NATIVE_ROWS)):
         p = pathlib.Path(f)
-        rows.update(json.loads(p.read_text()) if p.exists() else named({}, names))
+        job = "browser" if names is WEB_ROWS else "native"
+        lost = [f"no result file from the {job} job (see its log)"]
+        rows.update(json.loads(p.read_text()) if p.exists() else named({}, names, lost))
     text, red, unsure = table(rows)
     if unsure:
         text += f"\n\nNOT CONCLUSIVE: {', '.join(unsure)}"

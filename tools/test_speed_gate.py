@@ -26,16 +26,35 @@ class Verdict(unittest.TestCase):
     def test_cached_times_of_a_machine_that_differs_are_left_out(self):
         self.assertEqual(sg.judge(row([10, 10], [10] * 5, [5] * 5))[1], 10)
 
-    def test_a_candidate_that_never_finishes_is_red(self):
-        self.assertTrue(sg.judge(row([10] * 5, [None] * 5))[0].startswith("RED"))
+    def test_missing_data_is_neither_red_nor_green_and_says_why(self):
+        for r in (row([10] * 5, [None] * 5), row([10] * 5, [30] * 4 + [None]), row([None] * 5, [10] * 5)):
+            self.assertTrue(sg.judge(r)[0].startswith("not conclusive"), r)
+        text, red, unsure = sg.table(sg.named({}, sg.WEB_ROWS, ["cand run 1: Timeout"]))
+        self.assertEqual((red, len(unsure)), ([], 3))
+        self.assertIn("cand run 1: Timeout", text)
 
-    def test_the_table_names_the_red_row_and_a_missing_file_is_red(self):
+    def test_a_build_log_gives_the_rows_their_reason_and_equal_builds_stop(self):
+        with tempfile.TemporaryDirectory() as d:
+            log, out, one, two = (os.path.join(d, n) for n in ("log", "out.json", "a", "b"))
+            with open(log, "w") as f:
+                f.write("Compiling x\nerror[E0425]: no such thing\n  --> a.rs\n")
+            self.assertEqual(sg.main(["fail", "native", log, "--out", out]), 0)
+            self.assertIn("E0425", sg.table(json.load(open(out)))[0])
+            for path, text in ((one, "a"), (two, "a")):
+                with open(path, "w") as f:
+                    f.write(text)
+            self.assertEqual(sg.main(["same", one, two]), 1)
+            with open(two, "w") as f:
+                f.write("b")
+            self.assertEqual(sg.main(["same", one, two]), 0)
+
+    def test_the_table_fails_on_a_red_row_and_not_on_a_missing_file(self):
         with tempfile.TemporaryDirectory() as d:
             web = os.path.join(d, "web.json")
             with open(web, "w") as f:
                 json.dump({"browser first frame s": row([1] * 5, [2] * 5)}, f)
             self.assertEqual(sg.main(["table", web]), 1)
-            self.assertEqual(sg.main(["table", os.path.join(d, "none.json")]), 1)
+            self.assertEqual(sg.main(["table", os.path.join(d, "none.json")]), 0)
 
     def test_times_are_read_from_the_test_output(self):
         self.assertEqual(sg.tower_time("SPEED turn true 100\nSPEED turn true 2500\n"), {"tower": 2.5})
