@@ -201,7 +201,7 @@ fn a_run_that_goes_on_and_finishes_names_nothing_left_out() {
     let wall = draw().remove(0);
     let (mut q, _) = req("draw a wall", vec![]);
     q.provider = ScriptedProvider::with_usage(vec![wall.clone(), wall, say("done")], used);
-    q.max_tokens = Some(2000);
+    q.max_tokens = Some(2500);
     q.auto_continue = 1;
     let r = run_with(&mut editor(), &q, Extras::default());
     assert_eq!(r.limit, None, "{r:?}");

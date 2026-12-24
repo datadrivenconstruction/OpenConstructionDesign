@@ -2215,7 +2215,7 @@ impl Core {
         if let Some(u) = last {
             entry.tok_in = u.turn.input_tokens;
             entry.tok_out = u.turn.output_tokens;
-            entry.cost = u.cost.filter(|_| !u.estimated);
+            entry.cost = u.cost.filter(|_| !u.estimated && !u.unpriced);
         }
         self.send(FromWorker::Audit(entry));
         if matches!(res, Ok(TurnEnd::Cancelled)) {
@@ -3927,7 +3927,7 @@ impl UiSession {
         if let Some(u) = self.usage {
             e.tok_in = u.turn.input_tokens;
             e.tok_out = u.turn.output_tokens;
-            e.cost = u.cost.filter(|_| !u.estimated);
+            e.cost = u.cost.filter(|_| !u.estimated && !u.unpriced);
         }
         audit_write(&ed.model, &e);
     }

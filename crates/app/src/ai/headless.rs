@@ -351,7 +351,7 @@ pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
                 r.tokens_in = u.session.input_tokens;
                 r.tokens_out = u.session.output_tokens;
                 r.cost = u.cost;
-                guessed = u.estimated;
+                guessed = u.estimated || u.unpriced;
                 if budget.zip(u.cost).is_some_and(|(b, c)| c >= b) {
                     over = true;
                     return false;

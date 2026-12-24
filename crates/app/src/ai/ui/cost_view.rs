@@ -114,7 +114,7 @@ pub fn usage_text(cat: &Catalog, detail: Detail, u: &UsageTotals, live: Live) ->
         return None;
     }
     let charged = s.charged();
-    let cost = u.cost.filter(|_| !u.estimated);
+    let cost = u.cost.filter(|_| !u.estimated && !u.unpriced);
     let diverges = diverges(charged, cost);
     let fmt_t = |n: u64| tokens(cat, n);
     let mut parts: Vec<String> = Vec::new();
@@ -125,6 +125,9 @@ pub fn usage_text(cat: &Catalog, detail: Detail, u: &UsageTotals, live: Live) ->
             (Some(c), _) => parts.push(cat.tf("ai.cost.charged", &[("cost", &money(cat, c))])),
             (None, Some(e)) => parts.push(cat.tf("ai.usage.cost", &[("cost", &money(cat, e))])),
             _ => {}
+        }
+        if u.unpriced && charged.is_none() {
+            parts.push(cat.t("ai.cost.no_price"));
         }
         if let Some(secs) = live.secs {
             parts.push(cat.tf("ai.stream.secs", &[("n", &secs.to_string())]));
@@ -189,9 +192,11 @@ pub fn chat_total(cat: &Catalog, u: &UsageTotals) -> Option<String> {
         return None;
     }
     let mut text = cat.tf("ai.cost.chat_total", &[("n", &tokens(cat, s.total()))]);
-    let money_of = s.charged().or(u.cost.filter(|_| !u.estimated));
+    let money_of = s.charged().or(u.cost.filter(|_| !u.estimated && !u.unpriced));
     if let Some(c) = money_of {
         text = format!("{text} \u{b7} {}", money(cat, c));
+    } else if u.unpriced {
+        text = format!("{text} \u{b7} {}", cat.t("ai.cost.no_price"));
     }
     Some(text)
 }
@@ -202,7 +207,7 @@ pub fn meter_tip(cat: &Catalog, steps: &[StepRecord]) -> String {
     steps
         .iter()
         .map(|s| {
-            let cost = step_money(s).map(|c| money(cat, c)).unwrap_or_else(|| "\u{2013}".into());
+            let cost = step_money(s).map(|c| money(cat, c)).unwrap_or_else(|| cat.t("ai.cost.no_price"));
             cat.tf(
                 "ai_meter.step",
                 &[
@@ -533,7 +538,7 @@ mod tests {
             charged_micros: charged,
             ..Usage::default()
         };
-        UsageTotals { session, turn: session, cost: est, estimated: false }
+        UsageTotals { session, turn: session, cost: est, estimated: false, unpriced: false }
     }
 
     #[test]

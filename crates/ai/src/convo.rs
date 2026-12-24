@@ -46,6 +46,8 @@ const TRUNCATED: &str = "…[truncated]";
 const LAST_STEP_NOTE: &str = "This is your last step in this turn. Do not call more tools: give the final answer now, saying what was done, what is not done, and why.";
 /// Sent before the last step that fits the turn's tokens: the person gets an answer, not a cut.
 const TOKENS_NOTE: &str = "The token limit of this turn is almost reached and this is its last step. Do not call more tools: say in the person's language what is done, what is not done, and offer to continue.";
+/// The shortest answer a request is sent for.
+const MIN_ANSWER: u64 = 128;
 /// What makes two refusals the same: the typed refusal's code, else the start of the text.
 fn refusal_sig(text: &str) -> String {
     serde_json::from_str::<J>(text)
@@ -296,6 +298,8 @@ pub struct UsageTotals {
     pub cost: Option<f64>,
     /// Some step came without usage numbers and was counted by size: no price may be shown.
     pub estimated: bool,
+    /// Some step ran on a model without a price: `cost` is for the limits only, not shown.
+    pub unpriced: bool,
 }
 
 /// Limits raised while a turn runs: the UI writes, the turn picks them up before its next check.
@@ -362,6 +366,12 @@ pub struct Conversation {
     last_step_cost: f64,
     /// Tokens of that step, the same way.
     last_step_tokens: u64,
+    /// (our estimate, reported input, cached) of the last request the server counted.
+    last_sent: Option<(u64, u64, u64)>,
+    /// The answer length the next request asks for.
+    reply_cap: u32,
+    /// A step ran on a model without a price: no sum is shown.
+    unpriced: bool,
     /// Estimated tokens of the request in flight.
     sent_est: u64,
     /// Reported input over the estimate, from the last step: a server may count more.
@@ -474,8 +484,8 @@ fn role_delta(profile: &Profile, role: StepRole, u: Usage) -> f64 {
     if role == StepRole::Planner {
         return 0.0;
     }
-    let own = priced(profile.prices_for(role), u).unwrap_or(0.0);
-    own - cost_of(profile, u).unwrap_or(0.0)
+    // without a price it stays counted at the main model's, for the limit only
+    priced(profile.prices_for(role), u).map_or(0.0, |own| own - cost_of(profile, u).unwrap_or(0.0))
 }
 
 /// Cost at the profile's prices plus what the executor's prices changed; None when nothing
@@ -895,6 +905,9 @@ impl Conversation {
             side: Vec::new(),
             last_step_cost: 0.0,
             last_step_tokens: 0,
+            last_sent: None,
+            reply_cap: 0,
+            unpriced: false,
             sent_est: 0,
             count_ratio: 1.0,
             undo_tool: false,
@@ -1103,6 +1116,15 @@ impl Conversation {
         self.role = StepRole::Executor;
         self.step_started = Some(Instant::now());
         let own = std::mem::replace(&mut self.messages, messages);
+        // the chat's last request says nothing about this one's size
+        self.last_sent = None;
+        match self.answer_room(turn, 0, 0) {
+            Ok(n) => self.reply_cap = n,
+            Err(_) => {
+                self.messages = own;
+                return Err(AsideEnd::Cut);
+            }
+        }
         // the answer is data for the program: only progress is shown
         let mut quiet = |e: ConvoEvent| {
             if !matches!(e, ConvoEvent::Text(_)) {
@@ -1264,11 +1286,18 @@ impl Conversation {
                 self.settle_turn(turn_start);
             }
             self.compact(tools_tokens, &mut turn_start);
-            // the first request alone would pass the money cap: nothing is sent
-            if steps == 0 && self.first_request_over(tools_tokens) {
-                // left in the history it would be priced again in every later turn
-                self.messages.pop();
-                return Ok(TurnEnd::LimitHit("cost"));
+            // a held answer is already paid for
+            if self.held.is_none() {
+                match self.answer_room(turn, steps, tools_tokens) {
+                    Ok(n) => self.reply_cap = n,
+                    Err(limit) => {
+                        if steps == 0 {
+                            // left in the history it would be priced again in every later turn
+                            self.messages.pop();
+                        }
+                        return Ok(TurnEnd::LimitHit(limit));
+                    }
+                }
             }
             // the planner reads the request and plans; the steps after a tool round execute
             self.role = if steps == 0 {
@@ -1660,11 +1689,41 @@ impl Conversation {
         self.turn_cost(turn).is_some_and(|(cost, max)| cost >= max || cost + next > max)
     }
 
-    /// What the request costs before any answer, by the size of its text.
-    fn first_request_over(&self, tools_tokens: u64) -> bool {
-        let Some(max) = self.limits.max_cost else { return false };
-        let input = Usage { input_tokens: estimate_tokens(&self.messages) + tools_tokens, ..Usage::default() };
-        priced(self.profile.prices_for(StepRole::Planner), input).is_some_and(|c| c > max)
+    /// The answer length the next request may ask for so that it cannot pass a limit, by the
+    /// size of what is about to be sent; Err names the limit it would pass. A first request is
+    /// not refused by the token limit, only its answer is kept short.
+    fn answer_room(&self, turn: Usage, steps: u32, tools_tokens: u64) -> Result<u32, &'static str> {
+        let full = u64::from(self.profile.max_output_tokens);
+        let least = MIN_ANSWER.min(full);
+        let est = estimate_tokens(&self.messages) + tools_tokens;
+        // the server's own count of the last request, plus what was added since
+        let (input, cached) = match self.last_sent {
+            Some((was, input, cached)) => (input + est.saturating_sub(was), cached),
+            None => (est, 0),
+        };
+        let prompt = Usage { input_tokens: input, cache_read_tokens: cached.min(input), ..Usage::default() };
+        let mut out = full;
+        let room = self.limits.max_turn_tokens.saturating_sub(turn.budget()).saturating_sub(prompt.budget());
+        if room >= least {
+            out = out.min(room);
+        } else if steps > 0 {
+            return Err("tokens");
+        }
+        let role = if steps == 0 { StepRole::Planner } else { StepRole::Executor };
+        let main = self.profile.prices_for(StepRole::Planner);
+        // a model without a price is counted at the main one's: the cap must not switch off
+        let prices = Some(self.profile.prices_for(role)).filter(|p| p.0.is_some() && p.1.is_some()).unwrap_or(main);
+        let spent = self.turn_cost(turn);
+        if let (Some(max), Some(input_cost), Some(price_out)) = (self.limits.max_cost, priced(prices, prompt), prices.1) {
+            let left = max - spent.map_or(0.0, |s| s.0) - input_cost;
+            if left < price_out * least as f64 / 1_000_000.0 {
+                return Err("cost");
+            }
+            if price_out > 0.0 {
+                out = out.min((left * 1_000_000.0 / price_out) as u64);
+            }
+        }
+        Ok(u32::try_from(out).unwrap_or(u32::MAX))
     }
 
     /// Only one more step fits under the money cap: it is kept for the final report.
@@ -1761,6 +1820,7 @@ impl Conversation {
         turn.add(u);
         self.session.add(u);
         let delta = role_delta(&self.profile, self.role, u);
+        self.unpriced |= priced(self.profile.prices_for(self.role), u).is_none() && cost_of(&self.profile, u).is_some();
         self.exec_delta += delta;
         self.turn_delta += delta;
         ev(ConvoEvent::Usage(UsageTotals {
@@ -1768,6 +1828,7 @@ impl Conversation {
             turn: *turn,
             cost: self.session_cost(),
             estimated: self.estimated,
+            unpriced: self.unpriced,
         }));
         let rec = StepRecord {
             n: self.journal.steps.len() as u32 + 1,
@@ -1784,7 +1845,12 @@ impl Conversation {
             tools: step.calls.iter().map(|c| tool_label(&c.name).to_string()).collect(),
         };
         // the money cap counts a guessed step too: it must not switch off
-        self.last_step_cost = priced(self.profile.prices_for(self.role), u).unwrap_or(0.0);
+        self.last_step_cost = priced(self.profile.prices_for(self.role), u).or_else(|| cost_of(&self.profile, u)).unwrap_or(0.0);
+        if let Some(x) = step.usage.filter(|x| x.input_tokens > 0) {
+            self.last_sent = Some((self.sent_est, x.input_tokens, x.cache_read_tokens));
+        } else {
+            self.last_sent = None;
+        }
         self.last_step_tokens = u.budget();
         if step.usage.is_some_and(|x| x.input_tokens > 0) && self.sent_est > 0 {
             self.count_ratio = (u.input_tokens as f64 / self.sent_est as f64).clamp(1.0, 4.0);
@@ -1797,7 +1863,8 @@ impl Conversation {
     fn account_side(&mut self, s: SideStep, turn: &mut Usage, ev: &mut dyn FnMut(ConvoEvent)) {
         turn.add(s.usage);
         self.session.add(s.usage);
-        let delta = s.cost.unwrap_or(0.0) - cost_of(&self.profile, s.usage).unwrap_or(0.0);
+        self.unpriced |= s.cost.is_none() && cost_of(&self.profile, s.usage).is_some();
+        let delta = s.cost.map_or(0.0, |c| c - cost_of(&self.profile, s.usage).unwrap_or(0.0));
         self.exec_delta += delta;
         self.turn_delta += delta;
         ev(ConvoEvent::Usage(UsageTotals {
@@ -1805,6 +1872,7 @@ impl Conversation {
             turn: *turn,
             cost: self.session_cost(),
             estimated: self.estimated,
+            unpriced: self.unpriced,
         }));
         let rec = StepRecord {
             n: self.journal.steps.len() as u32 + 1,
@@ -1859,7 +1927,7 @@ impl Conversation {
                 model: self.profile.model_for(self.role),
                 messages: &self.messages,
                 tools,
-                max_output_tokens: self.profile.max_output_tokens,
+                max_output_tokens: self.reply_cap,
                 temperature: None,
                 effort: self.profile.effort,
             };
@@ -2255,7 +2323,8 @@ mod tests {
             session: used,
             turn: used,
             cost: None,
-            estimated: false
+            estimated: false,
+            unpriced: false
         })));
         assert_eq!(
             c.messages().last(),
@@ -3196,6 +3265,55 @@ mod tests {
         let (_, ev) = turn(&mut c, Mode::ReadOnly, &mut Host::default());
         assert!(ev.iter().any(|e| matches!(e, ConvoEvent::Usage(u) if u.estimated)), "{ev:?}");
         assert_eq!(c.journal().steps[0].cost, None);
+    }
+
+    #[test]
+    fn another_executor_model_without_prices_gets_no_sum() {
+        let used = Usage { input_tokens: 1_000_000, output_tokens: 1_000_000, ..Usage::default() };
+        let p = ScriptedProvider::with_usage(vec![vec![tool("get_context", json!({}))], vec![text("ok")]], used);
+        let mut pf = profile();
+        pf.price_in_per_mtok = Some(1.0);
+        pf.price_out_per_mtok = Some(2.0);
+        pf.executor = Some(crate::profile::Executor { model: "small".to_string(), ..Default::default() });
+        let limits = Limits { max_turn_tokens: u64::MAX, ..Limits::default() };
+        let mut c = Conversation::new(p.clone(), pf, limits, CancelToken::new());
+        turn(&mut c, Mode::ReadOnly, &mut Host::default()).0.unwrap();
+        let steps = &c.journal().steps;
+        assert_eq!((steps[0].cost, steps[1].cost, steps[1].tokens_out), (Some(3.0), None, 1_000_000));
+    }
+
+    #[test]
+    fn a_request_whose_answer_would_not_fit_the_money_cap_is_not_sent() {
+        let p = ScriptedProvider::new(vec![vec![text("a")]]);
+        let mut pf = profile();
+        pf.price_in_per_mtok = Some(0.0);
+        pf.price_out_per_mtok = Some(1000.0);
+        let limits = Limits { max_cost: Some(0.001), ..Limits::default() };
+        let mut c = Conversation::new(p.clone(), pf, limits, CancelToken::new());
+        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut Host::default()).0, Ok(TurnEnd::LimitHit("cost")));
+        assert!(p.requests().is_empty());
+    }
+
+    #[test]
+    fn the_answer_length_asked_for_stays_under_the_money_cap() {
+        let p = ScriptedProvider::new(vec![vec![text("a")]]);
+        let mut pf = profile();
+        pf.price_in_per_mtok = Some(0.0);
+        pf.price_out_per_mtok = Some(1000.0);
+        let limits = Limits { max_cost: Some(1.0), ..Limits::default() };
+        let mut c = Conversation::new(p.clone(), pf, limits, CancelToken::new());
+        turn(&mut c, Mode::ReadOnly, &mut Host::default()).0.unwrap();
+        assert_eq!(p.requests()[0].max_output_tokens, 1000);
+    }
+
+    #[test]
+    fn a_step_whose_new_results_would_pass_the_token_limit_is_not_sent() {
+        let used = Usage { input_tokens: 600, output_tokens: 400, ..Usage::default() };
+        let p = ScriptedProvider::with_usage(calls_forever(3), used);
+        let mut c = conv(&p, Limits { max_turn_tokens: 2500, ..Limits::default() });
+        let mut host = Host { reply: "x".repeat(9000), ..Host::default() };
+        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut host).0, Ok(TurnEnd::LimitHit("tokens")));
+        assert_eq!(p.requests().len(), 1);
     }
 
     #[test]

@@ -89,6 +89,8 @@ pub struct Settings {
     key_stored: bool,
     price_in: String,
     price_out: String,
+    /// When the prices were last checked, YYYY-MM-DD.
+    price_date: String,
     /// The executor role: model (empty: the main model runs every step) and its prices.
     exec_model: String,
     exec_price_in: String,
@@ -285,6 +287,11 @@ fn executor_of(
     })
 }
 
+fn price_date_err(typed: &str) -> Option<&'static str> {
+    let typed = typed.trim();
+    (!typed.is_empty() && ddc_ai::profile::day_number(typed).is_none()).then_some("ai.settings.price_date_bad")
+}
+
 /// The grant list of this project, read when the window opens and after a change.
 fn consents_of(m: &Model) -> Vec<String> {
     const PREFIX: &str = "egress.consent.";
@@ -347,6 +354,7 @@ impl Settings {
                 let mark = units::ui_decimal_mark();
                 self.price_in = price_text(p.price_in_per_mtok, mark);
                 self.price_out = price_text(p.price_out_per_mtok, mark);
+                self.price_date = p.price_date.clone().unwrap_or_default();
                 let e = p.executor.clone().unwrap_or_default();
                 self.exec_model = e.model;
                 self.exec_price_in = price_text(e.price_in_per_mtok, mark);
@@ -361,6 +369,7 @@ impl Settings {
                 self.headers.clear();
                 self.price_in.clear();
                 self.price_out.clear();
+                self.price_date.clear();
                 self.exec_model.clear();
                 self.exec_price_in.clear();
                 self.exec_price_out.clear();
@@ -424,6 +433,7 @@ impl Settings {
             .or_else(|| parse_amount(&self.exec_price_in, mark).err())
             .or_else(|| parse_amount(&self.exec_price_out, mark).err())
             .or_else(|| connect::currency_err(&self.currency))
+            .or_else(|| price_date_err(&self.price_date))
     }
 
     fn close(&mut self, ctx: &egui::Context) {
@@ -470,10 +480,15 @@ impl Settings {
                 mark,
             );
             let now = priced(p);
-            if now != before {
-                let any = [now.0, now.1, now.2 .0, now.2 .1].iter().any(Option::is_some);
+            let typed = self.price_date.trim();
+            let any = [now.0, now.1, now.2 .0, now.2 .1].iter().any(Option::is_some);
+            // a date the person typed wins; else changed prices are as of today
+            if price_date_err(typed).is_none() && typed != p.price_date.as_deref().unwrap_or_default() {
+                p.price_date = Some(typed.to_string()).filter(|d| !d.is_empty());
+            } else if now != before {
                 p.price_date = any.then(ddc_ai::profile::price_day);
             }
+            self.price_date = p.price_date.clone().unwrap_or_default();
             // a held key follows the field: an emptied field lets it go
             let id = p.id.clone();
             if let Some(h) = self.held.iter_mut().find(|(i, _)| *i == id) {
@@ -1204,6 +1219,16 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
                         number_field(ui, cx, &mut s.price_out, "ai.settings.unit_price", err);
                     },
                 );
+                row(ui, cx, &cat.t("ai.settings.price_date"), |ui| {
+                    ui.vertical(|ui| {
+                        ui.add(TextEdit::singleline(&mut s.price_date).char_limit(10).hint_text("YYYY-MM-DD"));
+                        if let Some(k) = price_date_err(&s.price_date) {
+                            kit::error_note(ui, th, &cat.t(k));
+                        } else if ddc_ai::profile::price_is_old(&s.price_date, &ddc_ai::profile::price_day()) {
+                            kit::caption(ui, th, &cat.t("ai.cost.price_old"));
+                        }
+                    });
+                });
                 row_tip(ui, cx, &cat.t("ai.currency.label"), Some(&cat.t("ai.currency.tip")), |ui| {
                     ui.vertical(|ui| {
                         ui.add(
@@ -1803,6 +1828,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     });
     super::cost_view::picker(ui, th, cat, m);
     kit::caption(ui, th, &cat.t("ai.settings.limits_hint"));
+    kit::caption(ui, th, &cat.t("ai.settings.limits_unknown"));
     let d = ddc_ai::Limits::default();
     kit::caption(
         ui,
