@@ -447,6 +447,19 @@ fn a_slab_schedule_covers_the_building_unless_levels_are_named() {
     // a call saved before `levels` existed
     let (v, _) = call(&ed, "qto_scope_old", "schedule", json!({"cat": "slab"}));
     assert_eq!((v["total"].as_i64(), v["scope"]["covers"].as_str()), (Some(2), Some("building")), "{v}");
+    // named levels say how many there are elsewhere; under a filter the number is of its matches
+    for (id, args, name) in [
+        ("qto_scope_x1", json!({"cat": "slab", "levels": ["L1"]}), "in_model"),
+        ("qto_scope_x2", json!({"cat": "slab", "levels": ["L1"], "filter": "area>10"}), "matching_in_model"),
+        ("qto_scope_x3", json!({"cat": "slab", "levels": ["L1"], "sort": {"col": "area"}}), "in_model"),
+        ("qto_scope_x4", json!({"cat": "slab", "levels": ["L1"], "filters": {"area": ">10"}}), "matching_in_model"),
+    ] {
+        let (v, _) = call(&ed, id, "export_schedule", args);
+        assert_eq!((v["total"].as_i64(), v["scope"][name].as_i64()), (Some(1), Some(2)), "{v}");
+        let other = if name == "in_model" { "matching_in_model" } else { "in_model" };
+        assert!(v["scope"][other].is_null(), "{v}");
+        assert!(v["scope"]["note"].as_str().is_some_and(|n| n.contains("1 of 2")), "{v}");
+    }
     let (v, sent) = call(&ed, "qto_scope_xlsx", "export_schedule", json!({"cat": "slab"}));
     assert_eq!(v["total"].as_i64(), Some(2), "{v}");
     assert!(sent.iter().any(|m| matches!(m, FromWorker::ExportOffer { opts, .. } if opts.scope == crate::schedule::Scope::Building)));
