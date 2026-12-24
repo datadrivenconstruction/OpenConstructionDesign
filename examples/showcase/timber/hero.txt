@@ -1,0 +1,24 @@
+# post width=1920
+size 2560x1440
+open timber_hall.ddc
+quiet
+run view.3d
+frames 8
+run view.style_realistic
+run view.gfx_quality
+run ui.clean_screen
+frames 8
+sky noon
+cam 0.7,5.9,1.65 20,7.6,1.65
+render reset preset=final focal=22 vertical=on auto=on ao_radius=1.2 ao_strength=1.3 ssr=on sun=200/52 softness=2
+frames 80
+shot hero-a.png
+cam 0.9,7.2,1.7 20,7.2,1.7
+render reset preset=final focal=24 vertical=on auto=on ao_radius=1.2 ao_strength=1.3 ssr=on sun=250/42 softness=2
+frames 80
+shot hero-b.png
+sky morning
+cam 1.0,1.6,1.7 16,9.5,1.7
+render reset preset=final focal=24 vertical=on auto=on ao_radius=1.2 ao_strength=1.3 ssr=on softness=2
+frames 80
+shot hero-c.png
