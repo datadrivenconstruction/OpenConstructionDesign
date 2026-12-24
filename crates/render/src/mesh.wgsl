@@ -574,6 +574,16 @@ fn palette(t: u32) -> vec3<f32> {
     }
 }
 
+// a face of a painted material wears its colour in the flat styles, whatever its class
+fn flat_colour(t: u32) -> vec3<f32> {
+    let l = tex_layer(t);
+    if (l > 0u && l <= 64u) {
+        let p = u.paint[(l - 1u) / 4u][(l - 1u) % 4u];
+        if (p > 0u) { return palette(0x40000000u | (p - 1u)); }
+    }
+    return palette(base_tag(t));
+}
+
 fn mark(c0: vec3<f32>, n: vec3<f32>, to_eye: vec3<f32>, selected: bool, hovered: bool, e: u32) -> vec3<f32> {
     // show-as-built recolour: fades from the track colour to the element's own
     let tn = anim_tint(e);
@@ -808,7 +818,7 @@ fn shade(i: VOut) -> vec4<f32> {
     if (u.style.x > 0.5 && u.style.x < 1.5) {
         // consistent colours: category colour, slight per-face tint by slope, no shadows
         let k = 0.8 + 0.2 * abs(dot(n, normalize(vec3<f32>(0.35, 0.55, 0.76))));
-        return vec4<f32>(mark(palette(base_tag(i.tag)) * k, n, to_eye, selected, hovered, i.elem), 1.0);
+        return vec4<f32>(mark(flat_colour(i.tag) * k, n, to_eye, selected, hovered, i.elem), 1.0);
     }
 
     // hemisphere (sky/ground) + sun with soft transition and shadow + counter fill light
@@ -817,7 +827,7 @@ fn shade(i: VOut) -> vec4<f32> {
     let sun = wrap * sun_light(i.world, n);
     let fill = max(dot(n, normalize(vec3<f32>(0.6, 0.8, 0.3))), 0.0) * 0.10;
     let amb = u.light_dir.w;
-    var base = palette(base_tag(i.tag)) * tone;
+    var base = flat_colour(i.tag) * tone;
     // an imported service body has no system and so no colour: it still reads apart from a ghost
     if ((i.tag & 0xFF000000u) == 0x08000000u && ghosts_on()) { base = vec3<f32>(0.10, 0.36, 0.42); }
     var ao = ambient_occ_at(i.clip.xy, i.world);

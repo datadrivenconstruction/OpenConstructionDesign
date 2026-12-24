@@ -33,87 +33,43 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#formats">Formats</a> ·
   <a href="#videos">Videos</a> ·
-  <a href="#limits">Limits</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="https://openconstructiondesign.com">Website</a>
 </p>
 
 ## What you can make
 
-Every picture here comes from a file in [examples](examples). Run it with `ddc`, the command-line
-tool in every download, then open the `.ddc` file in the editor. They are Lua scripts;
-running them needs no AI and no account.
+Buildings, structures, building services and drawings in one model. These models were made with
+OpenConstructionDesign:
+
+<p align="center"><img src="docs/images/pj-stadium.webp" alt="Football stadium bowl under a ring roof, with parking and planting" width="100%"><br><b>Stadium</b></p>
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/pj-tower.webp" alt="Steel diagrid tower on a podium with a pool terrace" width="100%"><br><b>Diagrid tower on a podium</b></td>
+<td width="50%" valign="top"><img src="docs/images/pj-housing.webp" alt="Six-storey U-shaped housing block around a garden court" width="100%"><br><b>Six-storey housing block</b></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/images/mep-process-plant.webp" alt="Process plant: storage tanks, reactor, column, pumps and heat exchangers on a steel pipe rack" width="100%"><br><b>Process plant with a pipe rack</b></td>
+<td width="50%" valign="top"><img src="docs/images/mep-housing-layers.webp" alt="Housing block in four steps: architecture, supply air, supply and extract air, fixtures and appliances" width="100%"><br><b>Building services, layer by layer</b></td>
+</tr>
+</table>
+
+### Build a model from a script
+
+The [examples](examples) folder has Lua scripts for `ddc`, the command-line tool in every download.
+Running them needs no AI and no account. Open the finished `.ddc` file in the editor.
 
 ```sh
 ddc run --new examples/stadium.lua --out stadium.ddc
 ```
 
-For another picture, use the script name written under it.
-
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/family_house.webp" alt="Family house on a garden plot with a car, trees and people" width="100%"><br><b>Family house on a garden plot</b><br>A house with a pitched roof, a car shelter, trees and people.<br><a href="examples/family_house.lua">Script: family_house</a></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/stadium.webp" alt="Football ground with stands under a cantilever roof" width="100%"><br><b>Football ground</b><br>A pitch, stands, floodlights and a cantilever roof.<br><a href="examples/stadium.lua">Script: stadium</a></td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/timber_pavilion.webp" alt="Curved timber gridshell pavilion with a deck and a pond in a park" width="100%"><br><b>Timber pavilion in a park</b><br>A curved timber gridshell with a deck and a pond.<br><a href="examples/timber_pavilion.lua">Script: timber_pavilion</a></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/twisted_tower.webp" alt="Twisting tower among city blocks, streets and trees" width="100%"><br><b>Twisted tower in a city block</b><br>A twisting tower with its neighbours, streets and cars.<br><a href="examples/twisted_tower.lua">Script: twisted_tower</a></td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/plant_room.webp" alt="Cutaway of a heating plant room with boilers, tanks, pumps and pipes" width="100%"><br><b>Heating plant room</b><br>Boilers, tanks, pumps and pipes, with two walls cut away.<br><a href="examples/plant_room.lua">Script: plant_room</a></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/gear_sizes.webp" alt="Three spur gears of different sizes made from one size table" width="100%"><br><b>One gear, three sizes</b><br>A size table drives the same gear with hub, spokes and keyway.<br><a href="examples/gear_sizes.lua">Script: gear_sizes</a></td>
-</tr>
-<tr>
-<td colspan="2" valign="top"><img src="docs/images/readme/show/four_variants.webp" alt="Four different buildings made by one script function" width="100%"><br><b>One function, four buildings</b><br>Only the numbers in the table differ.<br><a href="examples/four_variants.lua">Script: four_variants</a></td>
-</tr>
-</table>
-
-### Plan it, look inside
-
-The same house script: the floor plan, and the model built with `--param roof=false`.
-
-```sh
-ddc run --new examples/family_house.lua --out open.ddc --param roof=false
-```
-
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/family_house-plan.webp" alt="Floor plan of the family house with rooms, areas and dimensions" width="100%"><br><b>Plan</b></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/family_house-open.webp" alt="The same house without its roof: rooms and furniture seen from above" width="100%"><br><b>Inside</b></td>
-</tr>
-</table>
-
-### One model, four layers
-
-An apartment block from one short [brief](examples/apartment_block.json). The built-in generator
-makes it without AI. It is a first draft: `ddc check` still reports clashes to resolve.
+An apartment block can also start from one short [brief](examples/apartment_block.json). The built-in
+generator makes it without AI. It is a first draft: `ddc check` still reports clashes to resolve.
 
 ```sh
 ddc gen --brief examples/apartment_block.json --out block.ddc
 ```
-
-<details>
-<summary><b>The commands behind the three 3D views</b></summary>
-<br>
-
-```sh
-ddc run block.ddc examples/apartment_block_site.lua --out block_site.ddc
-ddc tool --batch examples/apartment_block_structure.json --project block.ddc --out block_structure.ddc
-ddc tool --batch examples/apartment_block_services.json --project block.ddc --out block_services.ddc
-```
-
-</details>
-
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-arch.webp" alt="Apartment block: walls, windows and roof" width="100%"><br><b>Architecture</b></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-structure.webp" alt="Apartment block: floor slabs, stairs and inner walls, with the facade and partitions left out" width="100%"><br><b>Structure</b><br>Slabs, stairs and inner walls; facade and partitions left out.</td>
-</tr>
-<tr>
-<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-mep.webp" alt="Apartment block: the building services" width="100%"><br><b>Services</b></td>
-<td width="50%" valign="top"><img src="docs/images/readme/show/apartment_block-drawing.webp" alt="Apartment block: a floor plan drawing from the same model" width="100%"><br><b>Drawing</b></td>
-</tr>
-</table>
 
 ## How it works
 
@@ -249,6 +205,13 @@ listens on `127.0.0.1:47621` only, with a token you can revoke in one click.
 An agent works on a draft and asks you to apply it. `/mcp?tools=core` offers a short list of ten
 tools that reaches all the others. More: [AI assistant](docs/user/ai-assistant.md).
 
+**Editor closed:** the client starts `ddc` itself; `ddc guide` prints the steps for the agent.
+
+```json
+{ "mcpServers": { "ddc": {
+    "command": "ddc", "args": ["mcp", "stdio", "--compact", "--out", "house.ddc"] } } }
+```
+
 **No window:** make four walls with the same tools. Save this as `walls.json`:
 
 ```json
@@ -367,21 +330,6 @@ The original file is never modified. Details: [formats and IFC round trip](docs/
 
 Short silent clips of walls, openings and properties are on the
 [website](https://openconstructiondesign.com).
-
-## Limits
-
-- **Early software.** The project format, APIs and interface can still change; keep your originals
-  and an IFC export for long-term storage.
-- **Engineering results are preliminary.** Sizing of services, cable currents, modal analysis,
-  heating loads and the member checks of generated lattices are no proof of compliance with a
-  standard. A qualified engineer has to check them.
-- **AI makes mistakes.** Read the preview before Apply.
-- **Imports are partial.** DWG and DXF cover common building elements and geometry; elements
-  without an IFC equivalent are exported as proxies.
-- **Builds are not code-signed**; macOS and Linux ARM64 are beta.
-- **Browser demo** needs a free access link by email. It has no Lua, MCP server or local AI keys;
-  very large models can be slow.
-- **Site data** needs an internet connection and is only as good as the open data at the place.
 
 ## Documentation
 
