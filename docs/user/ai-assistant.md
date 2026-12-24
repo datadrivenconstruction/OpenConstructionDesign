@@ -38,6 +38,7 @@ service of its own.
 says what is wrong and what to do next. For a client that starts a program, give it
 `ddc mcp stdio`; it answers the handshake while the editor is closed.
 
-A connected program can send up to 50 independent calls in one request. It can write the sheets
+With the compact tool list (`--compact` or `?tools=compact`) a connected program can send up to 50
+independent calls in one request. A connected program can write the sheets
 as PDF and an .xlsx file without replacing existing files, and set the display units. Saving the
 project is only offered: it happens when you click.

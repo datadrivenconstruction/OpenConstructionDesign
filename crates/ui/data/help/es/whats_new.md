@@ -11,7 +11,7 @@
 - Colisiones y vínculos: Se comprueban más tipos de elementos por su forma, y los modelos vinculados los traen todos. El número de colisiones puede cambiar.
 - Planos y unidades: Las vistas grandes se dibujan en partes con líneas de empalme, las líneas de sección pueden quebrarse y un proyecto puede usar pies y pulgadas con láminas de EE. UU.
 - Familias: Barridos por arcos y hélices con roscas reales, aristas redondeadas y achaflanadas, nombres en cualquier escritura y comprobaciones de todos los tipos que se pueden cancelar.
-- Vista realista: Sombras solares más finas, mejor vidrio, relieve real de las texturas y exportación de la vista 3D a .glb para programas de renderizado.
+- Vista realista: Sombras solares más finas, mejor vidrio, relieve real de las texturas integradas y exportación de la vista 3D a .glb para programas de renderizado.
 - Conexión de IA: Comprobar conexión dice qué falla y qué hacer. Los programas de IA conectados pueden escribir archivos PDF y XLSX; guardar el proyecto espera su clic.
 - Pesos IFC: Los pesos de archivos en gramos o toneladas ahora se leen en kilogramos. Importe de nuevo esos archivos.
 - Modelos grandes: Una planta redibuja solo los muros que han cambiado, y los modelos importados grandes se pueden consultar por sus propiedades.

@@ -11,7 +11,7 @@
 - Kollisionen und Verknüpfungen: Mehr Bauteilarten werden nach ihrer Form geprüft, und verknüpfte Modelle bringen alle mit. Die Zahl der Kollisionen kann sich ändern.
 - Zeichnungen und Einheiten: Große Ansichten werden in Teilen mit Anschlusslinien gezeichnet, Schnittlinien dürfen versetzt sein, und ein Projekt kann Fuß und Zoll mit US-Blättern verwenden.
 - Familien: Züge entlang von Bögen und Schraubenlinien mit echten Gewinden, gerundete und gefaste Kanten, Namen in jeder Schrift und abbrechbare Prüfungen aller Typen.
-- Realistische Ansicht: Feinere Sonnenschatten, besseres Glas, echtes Relief der Texturen und ein Export der 3D-Ansicht als .glb für Renderprogramme.
+- Realistische Ansicht: Feinere Sonnenschatten, besseres Glas, echtes Relief der eingebauten Texturen und ein Export der 3D-Ansicht als .glb für Renderprogramme.
 - KI-Verbindung: Verbindung prüfen sagt, was nicht stimmt und was zu tun ist. Verbundene KI-Programme können PDF- und XLSX-Dateien schreiben; das Speichern des Projekts wartet auf Ihren Klick.
 - IFC-Gewichte: Gewichte aus Dateien in Gramm oder Tonnen werden jetzt in Kilogramm gelesen. Importieren Sie eine solche Datei erneut.
 - Große Modelle: Ein Grundriss zeichnet nur die geänderten Wände neu, und große importierte Modelle lassen sich nach ihren Eigenschaften durchsuchen.
