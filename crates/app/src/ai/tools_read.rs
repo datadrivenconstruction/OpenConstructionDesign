@@ -431,7 +431,28 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
 pub(super) fn is_edit_field(cat: &str, name: &str) -> bool {
     let Some(f) = category_fields(cat) else { return false };
     let listed = f["edit"].as_array().into_iter().flatten().filter_map(J::as_str);
-    listed.flat_map(|s| s.split(|c: char| !(c.is_alphanumeric() || c == '_'))).any(|w| w == name)
+    listed.flat_map(field_names).any(|w| w == name)
+}
+
+/// The words an entry of an edit list starts a field with: notes in brackets are not fields.
+fn field_names(entry: &str) -> Vec<String> {
+    let mut depth = 0i32;
+    let plain: String = entry
+        .chars()
+        .filter(|c| {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                _ => return depth == 0,
+            }
+            false
+        })
+        .collect();
+    plain
+        .split([',', ':', ';'])
+        .filter_map(|p| p.split_whitespace().next())
+        .map(str::to_string)
+        .collect()
 }
 
 /// Lazy schema of a type table (`wall_type`, ...): what the type tools accept.

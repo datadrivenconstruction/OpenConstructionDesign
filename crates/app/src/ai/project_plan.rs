@@ -881,6 +881,14 @@ fn delete(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(
     Ok(())
 }
 
+/// A rewrite that names no number leaves the one the room has.
+fn kept_number(m: &ddc_model::Model, room: i64, asked: &str) -> String {
+    if !asked.trim().is_empty() {
+        return asked.to_string();
+    }
+    m.sql().query_row("SELECT number FROM room WHERE id=?1", [room], |r| r.get(0)).unwrap_or_default()
+}
+
 /// Changes a stored element to what the builder asks now, in place: the id stays.
 fn update(
     cx: &mut CompileCx<'_>,
@@ -946,7 +954,7 @@ fn update(
             spec: RoomSpec {
                 level: *level,
                 name: name.clone(),
-                number: number.clone(),
+                number: kept_number(&cx.ed.model, id, number),
                 point: *point,
                 height: *height,
             },
@@ -3364,4 +3372,17 @@ fn splines(
         }
     }
     Ok(made_recs)
+}
+
+#[cfg(test)]
+mod kept_number_tests {
+    #[test]
+    fn a_rewrite_without_a_number_keeps_the_rooms_one() {
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let spec = ddc_model::RoomSpec { level: lv, name: "R".into(), number: "7".into(), point: (1.0, 1.0), height: 3.0 };
+        let room = m.add_room(&spec).unwrap();
+        assert_eq!(super::kept_number(&m, room, ""), "7");
+        assert_eq!(super::kept_number(&m, room, "8"), "8");
+    }
 }
