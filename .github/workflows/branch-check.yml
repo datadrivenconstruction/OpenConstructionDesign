@@ -282,6 +282,38 @@ jobs:
           echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
           # the server ends after 10 idle minutes and its counters with it; long test runs are idle
           echo "SCCACHE_IDLE_TIMEOUT=0" >> "$GITHUB_ENV"
+      # the files of tools/net_files.txt that tests and validators read; list and tool of the dispatched ref, as an
+      # older branch has none. Without the cache each of them is fetched where it is needed
+      - name: list of files from the net
+        id: net
+        if: ${{ !cancelled() && steps.compile_cache.outcome == 'success' }}
+        shell: bash
+        run: |
+          for f in net_files.py net_files.txt; do git show "$GITHUB_SHA:tools/$f" > "$RUNNER_TEMP/$f"; done
+          echo "key=net-files-$(git rev-parse "$GITHUB_SHA:tools/net_files.txt")" >> "$GITHUB_OUTPUT"
+          echo "DDC_NET_CACHE=$GITHUB_WORKSPACE/.net-cache" >> "$GITHUB_ENV"
+      - id: net_kept
+        if: ${{ !cancelled() && steps.net.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: .net-cache
+          key: ${{ steps.net.outputs.key }}
+          enableCrossOsArchive: true
+      - name: files from the net
+        id: net_fill
+        if: ${{ !cancelled() && steps.net.outcome == 'success' && steps.net_kept.outputs.cache-hit != 'true' && contains(format(' {0} ', matrix.pkgs), ' ddc-io ') }}
+        continue-on-error: true
+        timeout-minutes: 5
+        shell: bash
+        run: python "$RUNNER_TEMP/net_files.py" fill .net-cache tests tools
+      - if: ${{ !cancelled() && steps.net_fill.outcome == 'success' }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .net-cache
+          key: ${{ steps.net.outputs.key }}
+          enableCrossOsArchive: true
       - name: app filter
         id: setup
         if: ${{ !cancelled() && steps.compile_cache.outcome == 'success' }}
@@ -449,7 +481,7 @@ jobs:
             echo "== independent DWG reader $DWG_READER"
             (python -m pip install -q lxml || true) &&
             python tools/test_dwg_external_check.py &&
-            curl -fsSL -o "$lr.tar.xz" "https://github.com/LibreDWG/libredwg/releases/download/$DWG_READER/libredwg-$DWG_READER.tar.xz" &&
+            python "$RUNNER_TEMP/net_files.py" get "https://github.com/LibreDWG/libredwg/releases/download/$DWG_READER/libredwg-$DWG_READER.tar.xz" "$lr.tar.xz" "$DWG_READER_SHA256" &&
             echo "$DWG_READER_SHA256  $lr.tar.xz" | sha256sum -c - &&
             mkdir -p "$lr" && tar -xJf "$lr.tar.xz" -C "$lr" --strip-components=1 &&
             (cd "$lr" && ./configure -q --disable-bindings --disable-shared --disable-werror --enable-trace CFLAGS="-O0 -std=gnu11 -fwrapv -fno-strict-aliasing -Wno-error" > configure.log && make -s -j"$(nproc)" -C src > make.log && make -s -C programs dwgread dwg2dxf >> make.log) &&
@@ -474,13 +506,13 @@ jobs:
           (
             echo "== independent energy validators"
             sudo apt-get install -y -q libxml2-utils &&
-            curl -fsSL -o "$RUNNER_TEMP/gbxml.xsd" "https://raw.githubusercontent.com/GreenBuildingXML/gbXML_Schemas/${GBXML_XSD_COMMIT}/GreenBuildingXML_Ver7.03.xsd" &&
+            python "$RUNNER_TEMP/net_files.py" get "https://raw.githubusercontent.com/GreenBuildingXML/gbXML_Schemas/${GBXML_XSD_COMMIT}/GreenBuildingXML_Ver7.03.xsd" "$RUNNER_TEMP/gbxml.xsd" &&
             test "$(wc -c < "$RUNNER_TEMP/gbxml.xsd")" -gt 100000 &&
             cargo test -p ddc-cli --features link --test energy -- --nocapture &&
             rm -f "$RUNNER_TEMP/energy_bad" &&
             test "$(ls "$DDC_ENERGY_OUT"/*.gbxml | wc -l)" -ge 2 &&
             for f in "$DDC_ENERGY_OUT"/*.gbxml; do xmllint --noout --schema "$RUNNER_TEMP/gbxml.xsd" "$f" || touch "$RUNNER_TEMP/energy_bad"; done;
-            curl -fsSL -o "$RUNNER_TEMP/ep.tar.gz" "https://github.com/NREL/EnergyPlus/releases/download/v24.2.0/${ENERGYPLUS_TAR}" &&
+            python "$RUNNER_TEMP/net_files.py" get "https://github.com/NREL/EnergyPlus/releases/download/v24.2.0/${ENERGYPLUS_TAR}" "$RUNNER_TEMP/ep.tar.gz" &&
             mkdir -p "$RUNNER_TEMP/ep" && tar -xzf "$RUNNER_TEMP/ep.tar.gz" -C "$RUNNER_TEMP/ep" --strip-components=1 &&
             test "$(ls "$DDC_ENERGY_OUT"/*.idf | wc -l)" -ge 2 &&
             for f in "$DDC_ENERGY_OUT"/*.idf; do
@@ -509,7 +541,7 @@ jobs:
           jar="$RUNNER_TEMP/odfvalidator.jar"; out="$RUNNER_TEMP/odt"; rc=0
           {
             echo "== independent ODF validator $ODFVALIDATOR"
-            curl -fsSL -o "$jar" "https://repo1.maven.org/maven2/org/odftoolkit/odfvalidator/$ODFVALIDATOR/odfvalidator-$ODFVALIDATOR-jar-with-dependencies.jar" &&
+            python "$RUNNER_TEMP/net_files.py" get "https://repo1.maven.org/maven2/org/odftoolkit/odfvalidator/$ODFVALIDATOR/odfvalidator-$ODFVALIDATOR-jar-with-dependencies.jar" "$jar" &&
             echo "$ODFVALIDATOR_SHA256  $jar" | sha256sum -c - &&
             test "$(ls "$out"/*.odt | wc -l)" -ge 2 &&
             for f in "$out"/*.odt; do
@@ -529,7 +561,8 @@ jobs:
           {
             echo "== glTF-Validator"
             d="$RUNNER_TEMP/glb"; n=$(ls "$d"/*.glb 2>/dev/null | wc -l); echo "files: $n"; [ "$n" -gt 0 ] &&
-            (cd "$RUNNER_TEMP" && npm install --no-save --silent gltf-validator@2.0.0-dev.3.10) &&
+            python "$RUNNER_TEMP/net_files.py" get https://registry.npmjs.org/gltf-validator/-/gltf-validator-2.0.0-dev.3.10.tgz "$RUNNER_TEMP/gltf-validator.tgz" &&
+            (cd "$RUNNER_TEMP" && npm install --no-save --silent ./gltf-validator.tgz) &&
             DIR="$d" NODE_PATH="$RUNNER_TEMP/node_modules" node -e '
               const v=require("gltf-validator"),fs=require("fs"),d=process.env.DIR;
               (async()=>{let bad=0;
