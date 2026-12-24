@@ -138,7 +138,7 @@ class Verdict(unittest.TestCase):
     def test_times_are_read_from_the_test_output(self):
         self.assertEqual(sg.tower_time("SPEED turn true 100\nSPEED turn true 2500\n"), {"tower": 2.5})
         out = "OPEN-TIME foreign100k: 9 MB, 5 plan elements | a | total 4.50 s\nOPEN-TIME foreign100k save 1.20 s, 3 MB"
-        self.assertEqual(sg.open_times(out), {"open": 4.5, "save": 1.2})
+        self.assertEqual(sg.open_times(out + "\nSPEED project save 2.40 s"), {"open": 4.5, "save": 1.2, "project": 2.4})
 
 
 if __name__ == "__main__":

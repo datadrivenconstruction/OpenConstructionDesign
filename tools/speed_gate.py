@@ -5,7 +5,7 @@
   speed_gate.py web    --base BUNDLE --cand BUNDLE --harness CAND/tools/web --cache DIR --out FILE [--idle]
   speed_gate.py selftest --base BUNDLE --harness CAND/tools/web
   speed_gate.py native --only tower|open --base-bin DIR --cand-bin DIR --base-tree DIR --cand-tree DIR --cache DIR --out FILE
-  speed_gate.py patch  TREE                  (prints the time of every AI turn of the tower test)
+  speed_gate.py patch  TREE                  (prints every AI turn of the tower test; adds the Save of the big file)
   speed_gate.py fail   web|web-idle|tower|open LOG --out FILE   (rows of a job that could not build)
   speed_gate.py same   BASE CAND             (exit 1 when two build results have equal sha256)
   speed_gate.py table  WEB WEB-IDLE TOWER OPEN [--summary F]    (exit 1 when a row is red)
@@ -40,7 +40,8 @@ TOWER = "a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes"
 OPEN = "open_time_of_big_files_per_stage_within_budget"
 TOWER_ROWS = [("AI call: tower 40 to 41 floors s", "tower")]
 MUST_HAVE_RELEASE = {"browser complete 3D picture s"}
-OPEN_ROWS = [("open a 100k-element IFC s", "open"), ("save that project s", "save")]
+OPEN_ROWS = [("open a 100k-element IFC s", "open"), ("snapshot (autosave) of that project s", "save"),
+             ("save that project (Save) s", "project")]
 IDLE_ROWS = [("browser complete 3D picture without input s", "idle")]
 # rows with a verdict only when the release spread is within this
 REPORT_ONLY = {"browser longest frame ms": 0.15}
@@ -365,16 +366,33 @@ def web(a):
         return named(rows, GROUPS[kind], errors)
 
 
+# the test times a snapshot (autosave); the Save button stamps the file as well
+PROJECT_SAVE = """    {
+        use std::io::Write as _;
+        let dst = std::env::temp_dir().join(format!("ddc-speed-save-{}.ddc", std::process::id()));
+        let t = Instant::now();
+        o.model.save_project_to(&dst, &mut |_, _| Ok(())).unwrap();
+        let took = t.elapsed().as_secs_f64();
+        let _ = ddc_model::fs::remove_file(&dst);
+        let _ = writeln!(std::io::stderr(), "SPEED project save {took:.2} s");
+    }
+"""
+
+
 def patch(tree):
-    path = pathlib.Path(tree) / "crates/app/tests/e2e_ai_common/mod.rs"
-    text = path.read_text(encoding="utf-8")
-    anchor = "    let idle = s.wait_idle(ed, WAIT);\n"
-    if text.count(anchor) != 1:
-        sys.exit(f"{path}: no single place to time a turn")
-    # the assert below keeps the limit; a slower turn is waited for only so that its time is known
-    add = ("    let done = idle || s.wait_idle(ed, WAIT * 4);\n"
-           '    eprintln!("SPEED turn {done} {}", t.elapsed().as_millis());\n')
-    path.write_text(text.replace(anchor, anchor + add), encoding="utf-8")
+    # the assert after the turn keeps the limit; a slower one is waited for only so that its time is known
+    turn = ("    let done = idle || s.wait_idle(ed, WAIT * 4);\n"
+            '    eprintln!("SPEED turn {done} {}", t.elapsed().as_millis());\n')
+    for file, anchor, add in (
+        ("crates/app/tests/e2e_ai_common/mod.rs", "    let idle = s.wait_idle(ed, WAIT);\n", turn),
+        ("crates/io/src/ifc/import/tests_any/open_time.rs",
+         'OPEN-TIME foreign100k save {save:.2} s, {mb:.1} MB");\n    }\n', PROJECT_SAVE),
+    ):
+        path = pathlib.Path(tree) / file
+        text = path.read_text(encoding="utf-8")
+        if text.count(anchor) != 1:
+            sys.exit(f"{path}: no single place to take a time")
+        path.write_text(text.replace(anchor, anchor + add), encoding="utf-8")
 
 
 def run_bin(exe, tree, crate, args):
@@ -400,7 +418,8 @@ def tower_time(out):
 def open_times(out):
     found = {}
     for key, pattern in (("open", r"OPEN-TIME foreign100k: .*\| total ([\d.]+) s"),
-                         ("save", r"OPEN-TIME foreign100k save ([\d.]+) s")):
+                         ("save", r"OPEN-TIME foreign100k save ([\d.]+) s"),
+                         ("project", r"SPEED project save ([\d.]+) s")):
         m = re.search(pattern, out)
         if m:
             found[key] = float(m[1])
