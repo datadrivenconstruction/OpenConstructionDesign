@@ -593,3 +593,328 @@ fn an_unreadable_sketch_does_not_refuse_other_work() {
     f.m.db.execute("UPDATE sketch SET data='?' WHERE host_kind='slab' AND host=?1", [f.slab]).unwrap();
     f.m.add_level("L2", 3.0).unwrap();
 }
+
+#[test]
+fn an_arc_wall_and_its_floor_mirrored_together_stay_bound() {
+    let mut f = fx();
+    f.m.set_wall_bulge(f.walls[1], 0.2).unwrap();
+    // the edge along the arc wall is no longer centred on it
+    f.m.set_wall_axis(f.walls[2], (6.0, 3.0), (0.0, 3.0)).unwrap();
+    assert!(f.has_corner(6.0, 3.0));
+    let mut all: Vec<Target> = f.walls.iter().map(|&w| Target::Wall(w)).collect();
+    all.push(Target::Slab(f.slab));
+    f.m.mirror_elements(&all, (10.0, 0.0), (10.0, 1.0), false).unwrap();
+    let st = f.m.boundary_links(f.host()).unwrap();
+    let e = st.iter().find(|e| e.link.wall == f.walls[1]).unwrap();
+    assert_eq!(e.state, LinkState::Blocked, "{st:?}");
+}
+
+#[test]
+fn a_released_edge_stays_free_after_done_without_a_change() {
+    let mut f = fx();
+    f.m.set_wall_bulge(f.walls[1], 0.2).unwrap();
+    f.m.move_elements(&[Target::Slab(f.slab)], (1.5, 10.0)).unwrap();
+    let put = f.m.slab_rings(f.slab).unwrap();
+    let sk = f.m.sketch_of(f.host()).unwrap().unwrap();
+    f.m.finish_sketch(f.host(), &sk).unwrap();
+    f.m.set_wall_bulge(f.walls[1], 0.0).unwrap();
+    assert_eq!(f.m.slab_rings(f.slab).unwrap(), put);
+}
+
+#[test]
+fn done_without_a_change_keeps_an_edge_that_cannot_follow() {
+    let mut f = fx();
+    f.m.set_wall_axis(f.walls[1], (-1.0, 0.0), (-1.0, 4.0)).unwrap();
+    let sk = f.m.sketch_of(f.host()).unwrap().unwrap();
+    f.m.finish_sketch(f.host(), &sk).unwrap();
+    assert!(f.states().contains(&(1, LinkState::Blocked)), "{:?}", f.states());
+    f.m.set_wall_axis(f.walls[1], (7.0, 0.0), (7.0, 4.0)).unwrap();
+    assert!(f.has_corner(7.0, 0.0) && f.has_corner(7.0, 4.0));
+}
+
+#[test]
+fn a_wall_turned_parallel_to_its_neighbour_does_not_tear_the_floor() {
+    let mut f = fx();
+    let was = f.m.slab_rings(f.slab).unwrap();
+    f.m.set_wall_axis(f.walls[1], (0.0, 1.0), (6.0, 1.0)).unwrap();
+    assert_eq!(f.m.slab_rings(f.slab).unwrap(), was);
+    assert!(f.states().iter().all(|s| s.1 == LinkState::Blocked), "{:?}", f.states());
+}
+
+#[test]
+fn only_a_move_by_hand_releases_and_nothing_links_a_released_edge() {
+    use LinkState::*;
+    for s in [Linked, SourceLost, Blocked, Released] {
+        for e in [Event::OnWall, Event::NoLine, Event::Refused, Event::WallGone, Event::MovedOff] {
+            assert_eq!(next(s, e) == Released, s == Released || e == Event::MovedOff, "{s:?} {e:?}");
+        }
+    }
+}
+
+struct Rng(u64);
+impl Rng {
+    fn below(&mut self, n: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % n as u64) as usize
+    }
+    fn of<T: Copy>(&mut self, v: &[T]) -> T {
+        v[self.below(v.len())]
+    }
+}
+
+/// What an operation takes along.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Who {
+    Floor,
+    Wall(usize),
+    All,
+    /// The floor and one wall.
+    With(usize),
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Step {
+    Move(Who, (f64, f64)),
+    Turn(Who, (f64, f64), f64),
+    Mirror(Who, (f64, f64), (f64, f64)),
+    Bulge(usize, f64),
+    /// The wall is put across the room, past the opposite one.
+    Across(usize),
+    Done,
+}
+
+impl Step {
+    fn any(r: &mut Rng) -> Step {
+        let w = r.below(4);
+        let who = r.of(&[Who::Floor, Who::Wall(w), Who::Wall(w), Who::All, Who::With(w)]);
+        // also by the width and the depth of the room: one edge lands where another one was
+        let by = r.of(&[(1.0, 0.0), (0.0, -1.0), (1.5, 10.0), (0.0, 10.0), (-6.0, 0.0), (0.0, 4.0), (-0.5, 0.75)]);
+        let at = r.of(&[(0.0, 0.0), (3.0, 2.0), (10.0, 0.0), (6.0, 4.0)]);
+        match r.below(12) {
+            0..=3 => Step::Move(who, by),
+            4 => Step::Turn(who, at, r.of(&[std::f64::consts::PI, std::f64::consts::FRAC_PI_2, 0.3])),
+            5 | 6 => Step::Mirror(who, at, r.of(&[(0.0, 1.0), (1.0, 0.0), (1.0, 1.0)])),
+            7 | 8 => Step::Bulge(w, r.of(&[0.2, 0.2, 0.0])),
+            9 => Step::Across(w),
+            _ => Step::Done,
+        }
+    }
+
+    fn who(self) -> Who {
+        match self {
+            Step::Move(w, _) | Step::Turn(w, ..) | Step::Mirror(w, ..) => w,
+            Step::Bulge(w, _) | Step::Across(w) => Who::Wall(w),
+            // nothing moves
+            Step::Done => Who::All,
+        }
+    }
+
+    /// Where the step puts a point of what it takes along.
+    fn put(self, p: V2) -> V2 {
+        match self {
+            Step::Move(_, d) => p + v2(d.0, d.1),
+            Step::Turn(_, c, a) => {
+                let (c, (s, k)) = (v2(c.0, c.1), a.sin_cos());
+                let q = p - c;
+                c + v2(q.x * k - q.y * s, q.x * s + q.y * k)
+            }
+            Step::Mirror(_, a, d) => {
+                let (a, d) = (v2(a.0, a.1), v2(d.0, d.1));
+                let on = a + d * ((p - a).dot(d) / d.dot(d));
+                on + (on - p)
+            }
+            _ => p,
+        }
+    }
+
+    fn run(self, f: &mut Fx) -> Result<(), Error> {
+        let of = |f: &Fx, w: Who| -> Vec<Target> {
+            let floor = Target::Slab(f.slab);
+            match w {
+                Who::Floor => vec![floor],
+                Who::Wall(k) => vec![Target::Wall(f.walls[k])],
+                Who::With(k) => vec![floor, Target::Wall(f.walls[k])],
+                Who::All => f.walls.iter().map(|&w| Target::Wall(w)).chain([floor]).collect(),
+            }
+        };
+        match self {
+            Step::Move(w, d) => {
+                let t = of(f, w);
+                f.m.move_elements(&t, d).map(|_| ())
+            }
+            Step::Turn(w, c, a) => {
+                let t = of(f, w);
+                f.m.rotate_elements(&t, c, a, false).map(|_| ())
+            }
+            Step::Mirror(w, a, d) => {
+                let t = of(f, w);
+                f.m.mirror_elements(&t, a, (a.0 + d.0, a.1 + d.1), false).map(|_| ())
+            }
+            Step::Bulge(k, b) => f.m.set_wall_bulge(f.walls[k], b),
+            Step::Across(k) => {
+                let (a, b) = wall_ends(&f.m.db, f.walls[k])?.unwrap();
+                let (o, _) = wall_ends(&f.m.db, f.walls[(k + 2) % 4])?.unwrap();
+                let d = (o - a) * 1.25;
+                f.m.set_wall_axis(f.walls[k], (a.x + d.x, a.y + d.y), (b.x + d.x, b.y + d.y))
+            }
+            Step::Done => {
+                let sk = outline(f);
+                f.m.finish_sketch(f.host(), &sk)
+            }
+        }
+    }
+}
+
+fn outline(f: &Fx) -> Sketch {
+    outline_of(&f.m.db, "slab", f.slab).unwrap()
+}
+
+/// Everything the steps write, to the last digit.
+fn whole(f: &Fx) -> String {
+    let mut out = String::new();
+    for sql in [
+        "SELECT id, ax, ay, bx, by, bulge, axis_kind FROM wall ORDER BY id",
+        "SELECT slab, ring, idx, x, y FROM slab_vertex ORDER BY slab, ring, idx",
+        "SELECT host_kind, host, data FROM sketch ORDER BY host_kind, host",
+        "SELECT * FROM boundary_link ORDER BY host_kind, host, edge",
+    ] {
+        let mut st = f.m.db.prepare(sql).unwrap();
+        let n = st.column_count();
+        let mut rows = st.query([]).unwrap();
+        while let Some(r) = rows.next().unwrap() {
+            for i in 0..n {
+                out += &format!("{:?} ", r.get::<_, Value>(i).unwrap());
+            }
+            out.push('\n');
+        }
+    }
+    out
+}
+
+fn steps_kept(f: &Fx) -> i64 {
+    f.m.db.query_row("SELECT count(*) FROM op", [], |r| r.get(0)).unwrap()
+}
+
+/// Links by wall; a link that is not there any more is as free as a released one.
+fn bound(f: &Fx) -> HashMap<i64, LinkedEdge> {
+    let host = SketchHost::Slab(f.slab);
+    let links = f.m.boundary_links(host).unwrap();
+    links.into_iter().filter(|e| e.state != LinkState::Released).map(|e| (e.link.wall, e)).collect()
+}
+
+fn straight(sk: &Sketch, k: usize) -> (V2, V2) {
+    match sk.curves[k] {
+        SketchCurve::Line { a, b } => (a, b),
+        _ => panic!("edge {k} is not straight"),
+    }
+}
+
+fn line_of((a, b): (V2, V2)) -> (V2, V2) {
+    (a, (b - a) * (1.0 / (b - a).len()))
+}
+
+fn near_line(p: V2, (o, u): (V2, V2)) -> bool {
+    (p - o).cross(u).abs() < 1e-5
+}
+
+/// The rules of the state table after one step.
+fn check(f: &Fx, step: Step, had: (&Sketch, &[LinkedEdge], &HashMap<i64, LinkedEdge>), said: &str) {
+    let (old, links, was) = had;
+    let sk = outline(f);
+    let rings = f.m.slab_rings(f.slab).unwrap();
+    assert_eq!(rings[0].len(), sk.curves.len(), "{said}");
+    assert!(sk.curves.iter().all(|c| rings[0].iter().any(|p| (c.start() - v2(p.0, p.1)).len() < 1e-6)), "the sketch left its floor: {said}");
+    let now = bound(f);
+    for w in now.keys() {
+        assert!(was.contains_key(w), "wall {w}: a released edge came back: {said}");
+    }
+    for w in was.keys().filter(|w| !now.contains_key(w)) {
+        let k = f.walls.iter().position(|x| x == w).unwrap();
+        let by_hand = match step.who() {
+            Who::Floor => true,
+            Who::With(m) => m != k,
+            _ => false,
+        };
+        assert!(by_hand, "wall {k}: released, but not by hand: {said}");
+    }
+    for e in now.values().filter(|e| e.state == LinkState::Linked) {
+        let Src::Line(p, u) = wall_line(&f.m.db, e.link.wall, e.link.face, e.link.offset).unwrap() else {
+            panic!("linked to a wall without a line: {said}");
+        };
+        let (a, b) = straight(&sk, e.link.edge);
+        assert!(near_line(a, (p, u)) && near_line(b, (p, u)), "edge {} is linked but off its wall: {said}", e.link.edge);
+    }
+    let floor_moves = !matches!(step.who(), Who::Wall(_));
+    let after = f.m.boundary_links(f.host()).unwrap();
+    for e in links.iter().filter(|e| e.state == LinkState::Released) {
+        let Some(n) = after.iter().find(|n| n.link.wall == e.link.wall) else { continue };
+        let (a, b) = straight(old, e.link.edge);
+        let (p, q) = straight(&sk, n.link.edge);
+        let lies = |l: (V2, V2)| near_line(p, line_of(l)) && near_line(q, line_of(l));
+        let went = floor_moves && lies((step.put(a), step.put(b)));
+        // a floor turned onto itself keeps the number at the place
+        let same = step.who() != Who::All && lies((a, b));
+        assert!(went || same, "the released edge {} was moved: {said}", e.link.edge);
+    }
+}
+
+/// One chain of steps. After every step the rules of the table hold, a refused step changes
+/// nothing, undo gives exactly the state before and the step repeated the state after. Returns
+/// how often it mirrored a blocked edge with everything and pressed Done over a released one.
+fn chain(seed: u64) -> (usize, usize) {
+    let mut hit = (0, 0);
+    let mut r = Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+    let mut f = fx();
+    if seed % 3 == 0 {
+        // without a sketch, to the outer faces
+        f.slab = drawn_floor(&mut f);
+    }
+    let mut said = format!("seed {seed}");
+    for _ in 0..12 {
+        let step = Step::any(&mut r);
+        said += &format!("; {step:?}");
+        let (before, kept) = (whole(&f), steps_kept(&f));
+        let old = outline(&f);
+        let links = f.m.boundary_links(f.host()).unwrap();
+        let was = bound(&f);
+        if let Err(e) = step.run(&mut f) {
+            said += &format!(" refused: {e:?}");
+            assert_eq!(whole(&f), before, "a refused step left something: {said}");
+            continue;
+        }
+        check(&f, step, (&old, &links, &was), &said);
+        hit.0 += usize::from(matches!(step, Step::Mirror(Who::All, ..)) && was.values().any(|e| e.state == LinkState::Blocked));
+        hit.1 += usize::from(matches!(step, Step::Done) && links.iter().any(|e| e.state == LinkState::Released));
+        let after = whole(&f);
+        while steps_kept(&f) > kept {
+            f.m.undo().unwrap();
+        }
+        assert_eq!(whole(&f), before, "undo: {said}");
+        // sometimes the chain goes on from the undone state
+        if r.below(6) == 0 {
+            said += " undone";
+            continue;
+        }
+        step.run(&mut f).unwrap();
+        assert_eq!(whole(&f), after, "done again: {said}");
+    }
+    hit
+}
+
+#[test]
+fn any_order_of_moves_keeps_the_rules_of_the_links() {
+    let mut hit = (0, 0);
+    let mut failed = vec![];
+    // every chain is run, so that one fault does not hide another
+    for seed in 1..=120u64 {
+        match std::panic::catch_unwind(|| chain(seed)) {
+            Ok(h) => hit = (hit.0 + h.0, hit.1 + h.1),
+            Err(_) => failed.push(seed),
+        }
+    }
+    assert!(failed.is_empty(), "chains that broke a rule: {failed:?}");
+    // the chains must reach the cases they are for
+    assert!(hit.0 >= 10 && hit.1 >= 10, "{hit:?}");
+}
