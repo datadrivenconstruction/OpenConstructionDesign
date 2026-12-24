@@ -742,3 +742,124 @@ fn an_opening_the_revision_removes_stays_in_a_hand_wall_and_is_named() {
     let named = format!("opening {kept}: its wall {wall} was changed by hand: kept although the revision removes it");
     assert_eq!(skips, vec![named]);
 }
+
+/// The house of two storeys with services at `height`: what was left out, or the refusal.
+fn served(ed: &mut Editor, height: f64) -> Result<Vec<Skip>, String> {
+    let input = json!({"typology": "house", "floors": 2, "services": true, "floor_height": height});
+    let op = PlanOp::Project(ProjectOp { input, level: ed.level, slot0: 0, pid: "P1".into() });
+    compiling(ed, |cx| compile_one(cx, &op).map_err(|e| e.0).map(|_| cx.skips.clone()))
+}
+
+fn devices(ed: &Editor, family: &str) -> Vec<i64> {
+    let sql = "SELECT c.id FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family \
+        WHERE f.name=?1 ORDER BY c.id";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    let ids = st.query_map([family], |r| r.get(0)).unwrap();
+    ids.collect::<Result<_, _>>().unwrap()
+}
+
+fn count(ed: &Editor, table: &str) -> i64 {
+    ed.model.sql().query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).unwrap()
+}
+
+fn apart(a: P3, b: P3) -> f64 {
+    (a.0 - b.0).hypot(a.1 - b.1).hypot(a.2 - b.2)
+}
+
+/// Every end of a run, with the run it is of.
+fn run_ends(ed: &Editor) -> Vec<(i64, P3)> {
+    let runs = ed.model.mep_runs(None).unwrap();
+    let of = |i: i64| {
+        let p = ed.model.mep_run(i).unwrap().points;
+        [(i, p[0]), (i, p[p.len() - 1])]
+    };
+    runs.into_iter().flat_map(of).collect()
+}
+
+/// Ends of runs that meet neither another run nor a connector.
+fn loose_ends(ed: &Editor) -> usize {
+    let runs: Vec<(i64, Vec<P3>)> =
+        ed.model.mep_runs(None).unwrap().into_iter().map(|i| (i, ed.model.mep_run(i).unwrap().points)).collect();
+    let ports = ed.model.component_ports(None).unwrap();
+    let on = |q: P3, a: P3, b: P3| {
+        let d = (b.0 - a.0, b.1 - a.1, b.2 - a.2);
+        let l = d.0 * d.0 + d.1 * d.1 + d.2 * d.2;
+        let t = (((q.0 - a.0) * d.0 + (q.1 - a.1) * d.1 + (q.2 - a.2) * d.2) / l.max(1e-12)).clamp(0.0, 1.0);
+        apart(q, (a.0 + d.0 * t, a.1 + d.1 * t, a.2 + d.2 * t)) < 2e-3
+    };
+    let met = |i: i64, q: P3| {
+        ports.iter().any(|p| apart(p.at, q) < 6e-3)
+            || runs.iter().any(|r| r.0 != i && r.1.windows(2).any(|w| on(q, w[0], w[1])))
+    };
+    run_ends(ed).into_iter().filter(|(i, q)| !met(*i, *q)).count()
+}
+
+/// The devices `pick` names are deleted by hand and the storeys raised twice: they stay away,
+/// nothing is built to where they stood, the rest is as in the house nobody touched, and the
+/// result names every one of them. Gives the revised house and what was left out.
+fn deleted_stay_away(pick: impl Fn(&Editor) -> Vec<i64>) -> (Editor, Vec<Skip>) {
+    let (mut ed, mut whole) = (editor(), editor());
+    served(&mut ed, 3.0).unwrap();
+    served(&mut whole, 3.0).unwrap();
+    let gone = pick(&ed);
+    assert!(!gone.is_empty(), "the house has no such device");
+    let stood: Vec<P3> = gone.iter().flat_map(|&id| ed.model.component_ports(Some(id)).unwrap()).map(|p| p.at).collect();
+    for &id in &gone {
+        ed.model.delete_component(id).unwrap();
+    }
+    let skips = served(&mut ed, 3.3).unwrap_or_else(|e| panic!("the revision is refused: {e}"));
+    served(&mut whole, 3.3).unwrap();
+    for id in &gone {
+        let named = skips.iter().filter(|s| s.cat == "comp" && s.id == *id).count();
+        assert_eq!(named, 1, "device {id}: {skips:?}");
+    }
+    assert_eq!(count(&ed, "comp"), count(&whole, "comp") - gone.len() as i64);
+    // a device goes up with the storeys below it, one on a ceiling with its own storey too
+    let there = |ed: &Editor| {
+        let at = |q: P3| stood.iter().any(|s| (0..4).any(|k| apart((s.0, s.1, s.2 + 0.3 * f64::from(k)), q) < 6e-3));
+        run_ends(ed).into_iter().filter(|e| at(e.1)).count()
+    };
+    assert!(there(&whole) > 0, "the untouched house has no run to compare with");
+    assert_eq!(there(&ed), 0, "a run is built to a device that is gone");
+    assert!(loose_ends(&ed) <= loose_ends(&whole), "{} loose ends, {} before", loose_ends(&ed), loose_ends(&whole));
+    let runs = all_runs(&ed);
+    served(&mut ed, 3.3).unwrap();
+    assert_eq!(all_runs(&ed), runs, "the same revision again changes nothing");
+    assert_eq!(count(&ed, "comp"), count(&whole, "comp") - gone.len() as i64);
+    (ed, skips)
+}
+
+#[test]
+fn a_washbasin_deleted_by_hand_stays_away_with_its_pipes() {
+    deleted_stay_away(|ed| devices(ed, "Washbasin")[..1].to_vec());
+}
+
+#[test]
+fn a_socket_deleted_by_hand_stays_away_with_its_cable() {
+    let (ed, _) = deleted_stay_away(|ed| devices(ed, "Socket Outlet")[..1].to_vec());
+    assert_eq!(count(&ed, "elec_circuit_dev WHERE comp NOT IN (SELECT id FROM comp)"), 0);
+}
+
+#[test]
+fn a_lamp_deleted_by_hand_stays_away_with_its_cable() {
+    deleted_stay_away(|ed| devices(ed, "Ceiling Light")[..1].to_vec());
+}
+
+/// Every plumbed device of the storey of the last washbasin.
+#[test]
+fn a_bathroom_deleted_by_hand_stays_away_with_its_pipes() {
+    deleted_stay_away(|ed| {
+        let level = ed.model.component(*devices(ed, "Washbasin").last().unwrap()).unwrap().level;
+        let ports = ed.model.component_ports(None).unwrap();
+        let wet: BTreeSet<i64> = ports.iter().filter(|p| p.domain == MepDomain::Pipe).map(|p| p.comp).collect();
+        wet.into_iter().filter(|&id| ed.model.component(id).unwrap().level == level).collect()
+    });
+}
+
+/// Without its board no circuit is left on it; the result says which.
+#[test]
+fn a_board_deleted_by_hand_leaves_its_circuits_out() {
+    let (ed, skips) = deleted_stay_away(|ed| devices(ed, "Distribution Board"));
+    assert_eq!(count(&ed, "elec_circuit"), 0);
+    assert!(skips.iter().any(|s| s.cat == "comp" && s.why.contains("circuits left out")), "{skips:?}");
+}
