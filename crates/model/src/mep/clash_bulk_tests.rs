@@ -392,18 +392,17 @@ fn a_jog_whose_route_cannot_be_built_is_refused_and_nothing_is_stored() {
 
 #[test]
 fn a_stored_route_that_cannot_be_built_is_reported_by_the_clash_check() {
-    let (mut m, duct) = riser_into_a_duct_by_a_wall();
-    let item = one_crossing(&m, "duct", "wall");
-    let ClashFix::Reroute { spec, .. } = m.clash_fix_reroute(&item, true, 0.05).unwrap() else { panic!() };
-    // as a file saved by an earlier release holds it
-    m.update_mep_run(duct, &spec).unwrap();
+    let (m, duct) = riser_into_a_duct_by_a_wall();
+    // turned back on itself, as an import may leave it: no corner to give up, no fitting fits
+    let back = crate::mep::points_text(&[(0.0, 0.0, 2.7), (4.0, 0.0, 2.7), (2.0, 0.0, 2.7)]);
+    m.db.execute("UPDATE mep_run SET points=?2 WHERE id=?1", rusqlite::params![duct, back]).unwrap();
     assert!(m.mep_network(None).is_err());
     for rule in ["clashes", "mep_networks"] {
         let found = crate::checks::run_all(&m, Some(&[rule]), &crate::checks::CheckScope::All, 100).unwrap();
         let hit = found.iter().find(|f| f.msg_key == "mep.issue.network");
         let hit = hit.unwrap_or_else(|| panic!("{rule}: {found:?}"));
         assert_eq!(hit.severity, crate::checks::Severity::Error, "{rule}");
-        assert!(hit.args.iter().any(|a| a.1.contains("too short for bends")), "{rule}: {hit:?}");
+        assert!(hit.args.iter().any(|a| a.1.contains("reversal")), "{rule}: {hit:?}");
     }
 }
 

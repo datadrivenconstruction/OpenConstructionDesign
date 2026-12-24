@@ -270,22 +270,22 @@ impl Model {
         let near = self.jog_near(*run, old.system, &spec.points)?;
         let specs: Vec<RunSpec> = near.iter().map(|&id| self.mep_run(id)).collect::<Result<_, _>>()?;
         let ports = self.ports_now()?;
-        let build = |new: Option<&RunSpec>| {
+        let build = |new: Option<&RunSpec>, strict: Option<i64>| {
             let specs = near
                 .iter()
                 .zip(&specs)
                 .map(|(id, s)| new.filter(|_| id == run).unwrap_or(s).clone())
                 .collect();
-            self.network_of(near.clone(), specs, &ports.all)
+            self.network_of(near.clone(), specs, &ports.all, strict)
         };
-        let now = build(None);
-        let new = match build(Some(&spec)) {
-            Ok(n) => n,
-            Err(e) if now.is_ok() => {
-                return Err(Error::Invalid(format!("jog refused, the new route cannot be built: {e}")))
+        // a proposed route is built as drawn, unless the old one could not be either
+        if let Err(e) = build(Some(&spec), Some(*run)) {
+            if build(None, Some(*run)).is_ok() {
+                return Err(Error::Invalid(format!("jog refused, the new route cannot be built: {e}")));
             }
-            Err(_) => return Ok(()),
-        };
+        }
+        let now = build(None, None);
+        let Ok(new) = build(Some(&spec), None) else { return Ok(()) };
         let Ok(now) = now else { return Ok(()) };
         let Some(scene) = scene.get_or_init(|| self.jog_scene()) else { return Ok(()) };
         let key = (cat_of(old.section.domain).to_string(), *run);
@@ -329,7 +329,7 @@ impl Model {
         let specs: Vec<RunSpec> = near.iter().map(|&id| self.mep_run(id)).collect::<Result<_, _>>()?;
         let ports = self.ports_now()?;
         let key = (cat_of(spec.section.domain).to_string(), run);
-        let Ok(net) = self.network_of(near, specs, &ports.all) else { return Ok(None) };
+        let Ok(net) = self.network_of(near, specs, &ports.all, None) else { return Ok(None) };
         Ok(net_bodies(&net, 0.0, |r| r == run).pop().map(|(_, body)| (key, body)))
     }
 

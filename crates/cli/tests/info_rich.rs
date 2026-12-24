@@ -99,10 +99,9 @@ fn info_verify_fails_on_a_network_that_cannot_be_built() {
         let spec = ddc_model::RunSpec::pipe(s, lv, steel, 50, vec![(0.0, 0.0, 2.5), end]).unwrap();
         ids.push(m.add_mep_run(&spec).unwrap());
     }
-    // as an earlier release could leave it: the second run doubles back up the first
-    let mut spec = m.mep_run(ids[1]).unwrap();
-    spec.points = vec![(0.0, 0.0, 2.5), (0.001, 0.0, 3.5), (4.0, 0.0, 3.5)];
-    m.update_mep_run(ids[1], &spec).unwrap();
+    // as an import may leave it: the second run turns back on itself
+    let back = format!("UPDATE mep_run SET points='0.0 0.0 2.5;4.0 0.0 2.5;2.0 0.0 2.5' WHERE id={}", ids[1]);
+    m.sql().execute(&back, []).unwrap();
     assert!(m.mep_network(None).is_err());
     let p = p.with_file_name("broken.ddc");
     m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
