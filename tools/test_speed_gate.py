@@ -35,6 +35,22 @@ class Verdict(unittest.TestCase):
         rows = sg.named({"tower": row([10] * 5, [None] * 5)}, sg.NATIVE_ROWS[:1], ["cand run 1: hung"])
         self.assertEqual(sg.table(rows)[1], [sg.NATIVE_ROWS[0][0]])
 
+    def test_a_candidate_killed_for_memory_while_measured_is_red_and_says_so(self):
+        lost = {"tower": row([10] * 5, [None] * 5)}
+        said = sg.cause("running 1 test\nerror: out of memory (killed by signal 9)\n")
+        text, red, _ = sg.table(sg.named(lost, sg.NATIVE_ROWS[:1], [f"cand run 1: {said}"]))
+        self.assertEqual(red, [sg.NATIVE_ROWS[0][0]])
+        self.assertIn("out of memory", text)
+        # the release killed too: the machine had no memory
+        both = [f"base run 1: {said}", f"cand run 1: {said}"]
+        self.assertEqual(sg.table(sg.named(lost, sg.NATIVE_ROWS[:1], both))[1], [])
+        # while building it stays the machine's failure
+        with tempfile.TemporaryDirectory() as d:
+            log = os.path.join(d, "build.log")
+            with open(log, "w") as f:
+                f.write("error: could not compile `ddc-app`\n  (signal: 9, SIGKILL: kill)\n")
+            self.assertEqual(sg.table(sg.named(lost, sg.NATIVE_ROWS[:1], [f"cand run 1: {sg.not_built(log)}"]))[1], [])
+
     def test_without_release_values_a_row_is_neither_red_nor_green_and_says_why(self):
         for r in (row([None] * 5, [None] * 5), row([None] * 5, [10] * 5)):
             self.assertTrue(sg.judge(r)[0].startswith("not conclusive"), r)

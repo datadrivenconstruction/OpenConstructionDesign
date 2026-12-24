@@ -134,7 +134,8 @@ def named(rows, names, errors=()):
         row = dict(rows.get(key) or {"base": [None], "cand": [None]})
         if None in row["base"] or None in row["cand"]:
             row["error"] = "; ".join(list(errors)[-2:]) or "no value in the output"
-            row["machine"] = any(machine_fault(e) for e in errors)
+            row["machine"] = any(machine_fault(e) or (e.startswith("base") and re.search(MEMORY, e, re.I))
+                                 for e in errors)
         out[title] = row
     return out
 
@@ -201,9 +202,10 @@ def first_3d(play, et, bundle):
 
 
 # failures of the runner, the network or the tools: they say nothing about the candidate
-MACHINE = (r"No space left|Cannot allocate memory|out of memory|signal: 9|SIGKILL|Could not resolve|"
-           r"Connection (reset|refused|timed out)|failed to download|Temporary failure|HTTP [5]\d\d|"
-           r"rate limit|sccache: error|^E: |never ran|the job stopped")
+MACHINE = (r"No space left|Could not resolve|Connection (reset|refused|timed out)|failed to download|"
+           r"Temporary failure|HTTP [5]\d\d|rate limit|sccache: error|^E: |never ran|the job stopped")
+# a build killed for memory is the machine; a candidate alone killed while measured is a regression
+MEMORY = r"Cannot allocate memory|out of memory|signal: 9|SIGKILL|memory allocation of \d+ bytes failed"
 
 
 def machine_fault(text):
@@ -216,7 +218,7 @@ def not_built(log):
     if not path.exists():
         return "the build never ran"
     text = path.read_text(errors="replace")
-    mark = " (machine: the job stopped)" if machine_fault(text) else ""
+    mark = " (machine: the job stopped)" if machine_fault(text) or re.search(MEMORY, text, re.I) else ""
     return f"build failed{mark}: {cause(text)}"
 
 
@@ -261,7 +263,8 @@ def run_bin(exe, tree, crate, args):
         return "error: no result after 600 s"
     except OSError as e:
         return f"error: {e}"
-    return p.stdout.decode(errors="replace")
+    killed = "\nerror: out of memory (killed by signal 9)" if p.returncode == -9 else ""
+    return p.stdout.decode(errors="replace") + killed
 
 
 def tower_time(out):
@@ -283,9 +286,11 @@ def open_times(out):
 def cause(out):
     """The lines of a build or test log that say what went wrong."""
     lines = [x.strip() for x in out.splitlines() if x.strip()]
-    said = [i for i, x in enumerate(lines) if re.search(r"^error|panicked at|^Error|command not found", x)]
+    said = [i for i, x in enumerate(lines)
+            if re.search(r"^error|panicked at|^Error|command not found|memory allocation of", x)]
     picked = lines[said[0]:said[0] + 3] if said else lines[-3:]
-    return " / ".join(picked)[:400].replace("|", "/") or "no output"
+    text = " / ".join(picked)[:400].replace("|", "/") or "no output"
+    return f"out of memory: {text}" if re.search(MEMORY, "\n".join(lines), re.I) else text
 
 
 def same(a, b):
