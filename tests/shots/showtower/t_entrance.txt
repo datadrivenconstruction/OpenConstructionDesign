@@ -9,6 +9,6 @@ run ui.clean_screen
 frames 6
 sky morning
 render reset preset=final sun=215/28 focal=32 vertical=on softness=2 ao_strength=1.2 ssr=on
-cam -36,-58,5 -2,-14,9
+cam -32,-62,4 -1,-15,8
 frames 40
 shot entrance.png
