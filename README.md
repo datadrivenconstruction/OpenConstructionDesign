@@ -33,7 +33,6 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#formats">Formats</a> ·
   <a href="#videos">Videos</a> ·
-  <a href="#limits">Limits</a> ·
   <a href="#documentation">Docs</a> ·
   <a href="https://openconstructiondesign.com">Website</a>
 </p>
@@ -324,21 +323,6 @@ The original file is never modified. Details: [formats and IFC round trip](docs/
 
 Short silent clips of walls, openings and properties are on the
 [website](https://openconstructiondesign.com).
-
-## Limits
-
-- **Early software.** The project format, APIs and interface can still change; keep your originals
-  and an IFC export for long-term storage.
-- **Engineering results are preliminary.** Sizing of services, cable currents, modal analysis,
-  heating loads and the member checks of generated lattices are no proof of compliance with a
-  standard. A qualified engineer has to check them.
-- **AI makes mistakes.** Read the preview before Apply.
-- **Imports are partial.** DWG and DXF cover common building elements and geometry; elements
-  without an IFC equivalent are exported as proxies.
-- **Builds are not code-signed**; macOS and Linux ARM64 are beta.
-- **Browser demo** needs a free access link by email. It has no Lua, MCP server or local AI keys;
-  very large models can be slow.
-- **Site data** needs an internet connection and is only as good as the open data at the place.
 
 ## Documentation
 
