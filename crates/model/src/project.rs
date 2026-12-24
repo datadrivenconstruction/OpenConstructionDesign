@@ -354,7 +354,8 @@ impl Model {
         let m = Model::open_ours(path)?;
         // a session that dies leaves only this file: marked as ours it opens again whatever it
         // holds. On its own connection, so the change counter of the model does not move.
-        if cfg!(not(target_arch = "wasm32")) && !crate::finite::stamped(&m.db) {
+        // An older version's stamp is rewritten too, or every autosave would copy twice.
+        if cfg!(not(target_arch = "wasm32")) {
             let _ = Connection::open(path).map(|db| crate::finite::stamp_writer(&db));
         }
         m.db.execute_batch("PRAGMA synchronous=NORMAL;")?;
