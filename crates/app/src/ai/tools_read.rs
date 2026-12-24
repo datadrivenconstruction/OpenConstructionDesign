@@ -1561,6 +1561,15 @@ fn schedule_rows<'a>(
     matching(all, cx, wanted)
 }
 
+/// How many entries the same call lists with no `levels` named.
+fn rows_on_every_level(c: &Core, all: &[Row], a: &J, cx: &CallCx<'_>) -> Result<usize, String> {
+    let mut a = a.clone();
+    if let Some(o) = a.as_object_mut() {
+        o.remove("levels");
+    }
+    Ok(schedule_rows(c, all, &a, cx)?.len())
+}
+
 /// An empty room schedule while closed wall regions hold no room: the regions per level and
 /// the tool that places them. Read tools change nothing; `place_rooms` is a plan item.
 pub(super) fn unplaced_rooms_hint(c: &Core, cat: &str) -> Option<J> {
@@ -1601,6 +1610,7 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     let levels = level_lookup(c);
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
+    let in_model = rows_on_every_level(c, &all, a, cx)?;
     let mut fields = str_list(&a["columns"]);
     if fields.is_empty() {
         fields = vec!["name".to_string(), "mark".to_string()];
@@ -1639,7 +1649,8 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             .collect();
         let mut o = out(c);
         o.put("total", &json!(hits.len()));
-        o.put("scope", &super::sched_tool::scope_reply(&c.ed, &super::sched_tool::scope_arg(&c.ed, a)?));
+        let scope = super::sched_tool::scope_arg(&c.ed, a)?;
+        o.put("scope", &super::sched_tool::scope_reply(&c.ed, &scope, hits.len(), || in_model));
         o.put("group", &json!(g));
         o.list("groups", &list);
         return Ok(o.finish().into());
@@ -1655,7 +1666,8 @@ fn schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             .map(|k| cell(model, r, k, &level))
             .collect::<Vec<J>>()
     });
-    let scope = super::sched_tool::scope_reply(&c.ed, &super::sched_tool::scope_arg(&c.ed, a)?);
+    let scope = super::sched_tool::scope_arg(&c.ed, a)?;
+    let scope = super::sched_tool::scope_reply(&c.ed, &scope, total, || in_model);
     Ok(fmt::page_scoped(c.max_chars, set, total, None, None, Some(&scope), &cols, rows_iter, 0, PAGE).into())
 }
 
@@ -1673,7 +1685,7 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         title: fmt::text(a["title"].as_str().unwrap_or(&cat)),
         scope: super::sched_tool::scope_arg(&c.ed, a)?,
     };
-    let total;
+    let (total, in_model);
     if laid_out {
         if !a["filter"].is_null() || group.is_some() {
             return Err("with group_by, sort, filters or subtotals use `filters` per column and `group_by`, not `filter` or `group`".to_string());
@@ -1684,11 +1696,14 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         let mut preset = super::sched_tool::preset_of(&en, &ru, a)?;
         preset.scope = opts.scope.clone();
         total = preset.lay(&en, c.ed.tool.units).ord.len();
+        let every = crate::schedule::build_pair(&c.ed, which, &crate::schedule::Scope::Building).0;
+        in_model = preset.lay(&every, c.ed.tool.units).ord.len();
         group = None;
         opts.preset = Some(preset);
     } else {
         let all = rows::rows_for(&c.ed, a["filter"].as_str());
         total = schedule_rows(c, &all, a, cx)?.len();
+        in_model = rows_on_every_level(c, &all, a, cx)?;
         super::ui::consent::check_export(&c.ed, &cat, &columns, group.as_deref(), &opts.scope)?;
     }
     if total == 0 {
@@ -1696,7 +1711,7 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             return Ok(d);
         }
     }
-    let scope = super::sched_tool::scope_reply(&c.ed, &opts.scope);
+    let scope = super::sched_tool::scope_reply(&c.ed, &opts.scope, total, || in_model);
     c.send(FromWorker::ExportOffer {
         cat,
         filter: a["filter"].as_str().map(str::to_string),
