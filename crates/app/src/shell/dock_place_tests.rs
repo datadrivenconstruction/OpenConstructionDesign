@@ -380,6 +380,7 @@ fn the_tip_card_and_the_hint_strip_stay_off_the_model() {
 #[test]
 fn the_recent_commands_never_lie_on_the_mouse_hint() {
     use ddc_ui::i18n::Lang;
+    let mut shared = 0;
     for lang in [Lang::En, Lang::Ru, Lang::De, Lang::Ar] {
         for (w, h) in [(1280.0, 720.0), (1920.0, 1080.0)] {
             crate::set_ui_lang(lang);
@@ -387,6 +388,8 @@ fn the_recent_commands_never_lie_on_the_mouse_hint() {
             a.prefs.path = None;
             a.chrome.start.open = false;
             crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+            // with a selection the strip moves off it; here it stays at the bottom, where the bar is
+            a.ed.selection.clear();
             a.run("view.3d");
             let ctx = egui::Context::default();
             ddc_ui::theme::install_fonts(&ctx);
@@ -398,8 +401,10 @@ fn the_recent_commands_never_lie_on_the_mouse_hint() {
             let hint = hint.flatten().expect("the mouse hint is drawn");
             let bar = a.sbar.recent.rect().expect("the recent commands are drawn");
             assert!(!bar.intersects(hint), "{lang:?} {w}x{h}: recent commands {bar:?} on the hint {hint:?}");
+            shared += usize::from(bar.right() > hint.left() && bar.left() < hint.right());
         }
     }
+    assert!(shared > 0, "no window puts the bar and the hint in one column");
     crate::set_ui_lang(Lang::En);
 }
 
