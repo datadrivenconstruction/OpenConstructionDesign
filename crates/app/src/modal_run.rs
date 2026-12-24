@@ -196,9 +196,9 @@ pub fn count_and_period(stats: &serde_json::Value) -> (usize, f64) {
 /// The status line after a run: its first period, and why the run is suspect.
 pub fn done_text(r: &ddc_model::CalcRun) -> String {
     let (n, t) = count_and_period(&r.stats);
-    let mut out = crate::tr("modal.done", &[("n", &n.to_string()), ("t", &format!("{t:.3}"))]);
+    let mut out = crate::tr("modal.done", &[("n", &n.to_string()), ("t", &crate::units::fmt_num(t, 3))]);
     for x in r.notes().iter().filter(|x| x.key.starts_with("calc.suspect")) {
-        out = format!("{out} {}", x.fill(&crate::tr(x.key, &[]), &x.names, |t| format!("{t:.1}")));
+        out = format!("{out} {}", x.fill(&crate::tr(x.key, &[]), &x.names, |t| crate::units::fmt_num(t, 1)));
     }
     out
 }

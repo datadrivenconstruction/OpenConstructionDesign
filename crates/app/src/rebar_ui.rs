@@ -23,6 +23,7 @@ use crate::editor::{OpFn, Sel};
 use crate::scene_ids::EXT_REBAR;
 use crate::shell::EditorApp;
 use crate::status::Severity;
+use crate::units::fmt_num;
 
 fn t(key: &str) -> String {
     #[cfg(test)]
@@ -1199,10 +1200,10 @@ fn schedule_ui(ui: &mut egui::Ui, rows: &[RebarRow], issues: &[(i64, &'static st
                             ui.label(r.dims.as_str());
                             ui.label(r.hooks.as_str());
                             ui.label(r.count.to_string());
-                            ui.label(format!("{:.3}", r.length));
-                            ui.label(format!("{:.2}", r.total_length));
-                            ui.label(format!("{:.3}", r.unit_mass));
-                            ui.label(format!("{:.1}", r.weight));
+                            ui.label(fmt_num(r.length, 3));
+                            ui.label(fmt_num(r.total_length, 2));
+                            ui.label(fmt_num(r.unit_mass, 3));
+                            ui.label(fmt_num(r.weight, 1));
                             ui.end_row();
                         }
                     });
@@ -1211,7 +1212,7 @@ fn schedule_ui(ui: &mut egui::Ui, rows: &[RebarRow], issues: &[(i64, &'static st
             let w: f64 = rows.iter().map(|r| r.weight).sum();
             ui.label(crate::tr(
                 "rebar.schedule.total",
-                &[("n", &n.to_string()), ("kg", &format!("{w:.1}"))],
+                &[("n", &n.to_string()), ("kg", &fmt_num(w, 1))],
             ));
     }
     if !issues.is_empty() {
