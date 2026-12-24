@@ -359,17 +359,6 @@ impl Model {
         self.touched_systems(&pts, &[], None)
     }
 
-    /// Connector places come from derived tables. While an Apply holds those back they are
-    /// stale, so a moved device would look unmoved: they are recomputed here, the hold goes on.
-    pub(super) fn place_ports(&mut self, comps: &[i64]) -> Result<(), Error> {
-        if !self.regen.held || !self.any_ports(comps)? {
-            return Ok(());
-        }
-        let settled = self.settle_derived();
-        self.hold_derived();
-        settled
-    }
-
     pub(super) fn any_ports(&self, comps: &[i64]) -> Result<bool, Error> {
         let mut st = self.db.prepare(
             "SELECT 1 FROM comp c JOIN comp_type t ON t.id=c.ctype \
@@ -764,7 +753,7 @@ impl Model {
             let mut s = self.component(*c)?;
             if s.host != CompHost::None
                 || s.at.2.abs() <= TOL
-                || !same_place(old, &self.component_quantities(*c)?.placement)
+                || !same_place(old, &self.placement_now(*c)?)
             {
                 continue;
             }
@@ -784,7 +773,6 @@ impl Model {
             let Some(d) = shift.filter(|d| d.len() > TOL) else { continue };
             s.at = (s.at.0 + d.x, s.at.1 + d.y, s.at.2 + d.z);
             self.update_component(*c, &s)?;
-            self.place_ports(&[*c])?;
         }
         Ok(())
     }
@@ -853,7 +841,7 @@ impl Model {
                 // `was` is in component order
                 let stands = was.binary_search_by_key(&b.comp, |w| w.0).ok().map(|k| &was[k]);
                 let same = match stands {
-                    Some(w) => same_place(&w.1, &self.component_quantities(b.comp)?.placement),
+                    Some(w) => same_place(&w.1, &self.placement_now(b.comp)?),
                     None => false,
                 };
                 if same && turns_back(&ends, at(b.at), at(a.at), b.domain) {
@@ -950,7 +938,6 @@ impl Model {
         let mut comps = comps.to_vec();
         comps.sort_unstable();
         comps.dedup();
-        self.place_ports(&comps)?;
         if comps.len() > 8 {
             // read all connectors once instead of device by device
             let _ = self.ports_now();
@@ -966,7 +953,7 @@ impl Model {
         let mut was: Vec<(i64, Placement)> = vec![];
         for p in &before {
             if was.last().is_none_or(|w| w.0 != p.comp) {
-                was.push((p.comp, self.component_quantities(p.comp)?.placement));
+                was.push((p.comp, self.placement_now(p.comp)?));
             }
         }
         let ids: Vec<i64> = was.iter().map(|w| w.0).collect();
@@ -979,7 +966,6 @@ impl Model {
         let pre = self.follow_begin(&sys);
         let r = self.mep_group(kind, |m| {
             let r = f(m)?;
-            m.place_ports(&ids)?;
             if ids.len() > 8 {
                 let _ = m.ports_now();
             }
@@ -1011,7 +997,29 @@ impl Model {
 
     /// Edits a device; runs connected to its connectors follow. One undo step.
     pub fn mep_update_device(&mut self, id: i64, s: &CompSpec) -> Result<(), Error> {
-        self.keep_joined("comp_edit", &[id], |m| m.update_component(id, s))
+        if !deferred() {
+            return self.keep_joined("comp_edit", &[id], |m| m.update_component(id, s));
+        }
+        // a plan judges nothing around a step: a connector left as it was takes nothing with it,
+        // and the runs are read only for one that changed
+        let all = self.ports_before(&[id]);
+        if all.is_empty() {
+            return self.update_component(id, s);
+        }
+        let stood = self.placement_now(id)?;
+        self.mep_group("comp_edit", |m| {
+            m.update_component(id, s)?;
+            if m.ports_before(&[id]) == all {
+                return Ok(());
+            }
+            let before = m.joined_ports(all)?;
+            if before.is_empty() {
+                return Ok(());
+            }
+            let was = [(id, stood)];
+            m.reseat(&before, &was)?;
+            m.follow_ports(&before, &was)
+        })
     }
 
     /// Runs `f` (a move, turn or mirror of `ts`); devices among `ts`, or hosted on walls in
@@ -1148,7 +1156,7 @@ impl Model {
         {
             return Ok(vec![]);
         }
-        let o = self.component_quantities(id)?.placement.origin;
+        let o = self.placement_now(id)?.origin;
         let dr = new.rotation - old.rotation;
         let (sn, cs) = dr.sin_cos();
         let shift = v3(new.at.0 - old.at.0, new.at.1 - old.at.1, new.at.2 - old.at.2);
