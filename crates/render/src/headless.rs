@@ -1236,6 +1236,35 @@ mod tests {
         assert!(i32::from(img[k]) > i32::from(img[k + 2]) + 40, "red glass shows: {:?}", &img[k..k + 4]);
     }
 
+    /// Glass frames under the Khronos validation layer, in processes of their own (the layer is
+    /// picked by environment): no write may follow another without a barrier that covers it.
+    #[test]
+    fn glass_passes_leave_no_write_after_write_hazard() {
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "headless::tests::crossing_glass_panes_look_the_same_in_either_draw_order",
+                "headless::tests::hundreds_of_near_glass_panes_do_not_vanish",
+                "headless::tests::glass_targets_belong_to_their_view_and_only_where_used",
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env("WGPU_BACKEND", "vulkan")
+            .env("VK_INSTANCE_LAYERS", "VK_LAYER_KHRONOS_validation")
+            .env("VK_LAYER_ENABLES", "VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT")
+            .env("VK_LOADER_DEBUG", "layer")
+            .output()
+            .unwrap();
+        let log = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        if !log.contains("libVkLayer_khronos_validation") && !log.contains("VkLayer_khronos_validation.dll") {
+            return crate::test_env::validation_skipped("the layer is not installed");
+        }
+        assert!(out.status.success() && log.contains("3 passed"), "the glass tests did not run: {log}");
+        let hazards = log.matches("SYNC-HAZARD-WRITE-AFTER-WRITE ]").count();
+        let at = log.find("SYNC-HAZARD-WRITE-AFTER-WRITE ]").map_or("", |i| &log[i..log.len().min(i + 900)]);
+        assert_eq!(hazards, 0, "{at}");
+    }
+
     /// Views of different size keep their own glass targets (none is made again from frame to
     /// frame), and a view whose glass goes the realistic HDR way holds none.
     #[test]

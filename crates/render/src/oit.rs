@@ -252,7 +252,9 @@ impl Oit {
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: depth,
-                    depth_ops: None,
+                    // not read-only: wgpu stores a read-only depth all the same, a write the layout
+                    // change before the pass does not cover (the pipelines never write it)
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store }),
                     stencil_ops: None,
                 }),
                 timestamp_writes: None,
