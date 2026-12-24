@@ -129,7 +129,7 @@ async fn run_async(
         color.create_view(&Default::default()),
         depth.create_view(&Default::default()),
     );
-    let mut renderer = Renderer::new(
+    let mut renderer = Renderer::new_on(
         &device,
         Targets {
             color: color_format,
@@ -137,8 +137,8 @@ async fn run_async(
             samples: 1,
         },
         scene,
+        &adapter.get_info(),
     );
-    renderer.set_adapter(&adapter.get_info());
     renderer.set_selection(std::sync::Arc::from(set.to_vec()));
     if let Some(n) = cascades {
         renderer.set_fx(Some(crate::graphics::FrameFx { cascades: n, ..crate::graphics::FrameFx::from_quality(quality) }));
@@ -448,7 +448,7 @@ fn render_bytes_on(
         color.create_view(&Default::default()),
         depth.create_view(&Default::default()),
     );
-    let mut renderer = Renderer::new(
+    let mut renderer = Renderer::new_on(
         device,
         Targets {
             color: color_format,
@@ -456,8 +456,8 @@ fn render_bytes_on(
             samples: 1,
         },
         scene,
+        info,
     );
-    renderer.set_adapter(info);
     // a picture converges fully, on a software rasteriser too
     renderer.accum_cap = None;
     renderer.set_selection(std::sync::Arc::from(look.highlight.to_vec()));
@@ -658,7 +658,7 @@ mod tests {
                         (c, cv, dv)
                     })
                     .collect();
-                let mut r = Renderer::new(
+                let mut r = Renderer::new_on(
                     &device,
                     Targets {
                         color: wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -666,8 +666,8 @@ mod tests {
                         samples: 1,
                     },
                     scene,
+                    &adapter.get_info(),
                 );
-                r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
                 Ok(Views { device, queue, r, size, sizes: vec![], targets, class, fx: None, sky: None, _soft: soft })
             })
