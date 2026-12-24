@@ -192,12 +192,8 @@ fn used(ed: &Editor, material: &str) -> String {
 fn source_field(ui: &mut egui::Ui, text: &mut String) -> egui::Response {
     let th = ddc_ui::theme::of(ui.ctx());
     let label = ui.weak(t("materials.mat.value_source"));
-    let field = ddc_ui::widgets::text_area(text, &th)
-        .id_salt("materials.mat.value_source")
-        .desired_rows(1)
-        .desired_width(f32::INFINITY)
-        .return_key(None::<egui::KeyboardShortcut>);
-    let r = ui.add(field).labelled_by(label.id);
+    let field = ddc_ui::widgets::TextField::new(text).labelled_by(label.id, "").width(120.0);
+    let r = field.show(ui, &th).response;
     if r.changed() {
         *text = text.replace(['\r', '\n'], " ");
     }

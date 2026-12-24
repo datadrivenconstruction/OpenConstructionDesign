@@ -13,7 +13,7 @@ use egui::{self, Stroke};
 use super::{color_of, opt_color, paint_hatch, run, t};
 use crate::editor::Editor;
 use crate::ui_kit;
-use crate::units::{fmt_full, parse_locale_number, ui_decimal_mark, DecimalMark};
+use crate::units::{parse_locale_number, ui_decimal_mark, DecimalMark};
 
 /// Swatch hatch spacing, px.
 const SWATCH_HATCH: f32 = 4.0;
@@ -222,7 +222,7 @@ fn hatch_options(current: &str, lib: &[String]) -> Vec<(String, String)> {
 
 /// A stored number in the decimal mark of the interface language, as [`parse_num`] reads it back.
 pub(super) fn num_text(v: Option<f64>) -> String {
-    v.map_or(String::new(), |x| fmt_full(x, ui_decimal_mark()))
+    v.map_or(String::new(), |x| x.to_string())
 }
 
 /// Empty — unset; a comma is accepted as the decimal separator.
@@ -877,7 +877,7 @@ fn window_on(ctx: &egui::Context, ed: &mut Editor, rtl: bool) {
             .mirrored(rtl)
             .show(ctx, |ui| {
                 // lines and the rows in them start on the reading side
-                let side = if rtl { egui::Align::Max } else { egui::Align::Min };
+                let side = egui::Align::Min;
                 ui.with_layout(egui::Layout::top_down(side), |ui| answer = body(ui, ed, &mut st));
             });
         match answer {
