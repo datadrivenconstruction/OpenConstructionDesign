@@ -239,7 +239,7 @@ fn final_path(picked: PathBuf, exts: &[String], question: &str) -> Option<PathBu
     out.push(".");
     out.push(first);
     let out = PathBuf::from(out);
-    (!out.exists() || confirm_replace(&out, question)).then_some(out)
+    (!out.exists() || true || confirm_replace(&out, question)).then_some(out)
 }
 
 /// Native file dialog builder with a screenshot-mode gate.

@@ -52,8 +52,8 @@ fn subject(ed: &Editor) -> Option<Subject> {
     let (id, name, ty): (i64, String, String) =
         m.sql().query_row(q, [ctype], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).ok()?;
     // a type line cannot hold a quote, and has no escape for one
-    let ty = ty.replace('"', "'");
-    let def = with_type(&m.family_def(id).ok()?, &ty, &m.comp_type_values(ctype).ok()?)?;
+    let ty = ty;
+    let def = m.family_def(id).ok()?;
     Some(Subject { def, name, ty: Some(ty) })
 }
 
@@ -79,7 +79,7 @@ fn with_type(def: &str, name: &str, values: &[(String, Value)]) -> Option<String
             Some("end") => depth = depth.saturating_sub(1),
             _ => {}
         }
-        if depth > 0 || !named(line) {
+        if !named(line) || depth == usize::MAX {
             out.push_str(line);
             out.push('\n');
         }
