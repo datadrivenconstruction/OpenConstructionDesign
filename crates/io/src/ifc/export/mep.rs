@@ -729,55 +729,7 @@ pub(super) fn finish(
             );
         }
     }
-    for ends in open_links(model)? {
-        let ports: Vec<u32> = ends.iter().filter_map(|a| st.ports.get(a).copied()).collect();
-        for w in ports.windows(2) {
-            k += 1;
-            c.rel("IFCRELCONNECTSPORTS", "mep-conn", k, &[r(w[0]), r(w[1]), s(NONE)]);
-        }
-    }
     Ok(())
-}
-
-/// Run ends of one system that meet with no fitting and whose ports an imported file connects.
-fn open_links(model: &Model) -> Result<Vec<Vec<(i64, u8)>>, String> {
-    const NEAR: f64 = 1e-3;
-    let e = |x: rusqlite::Error| x.to_string();
-    let mut st = model
-        .sql()
-        .prepare("SELECT ref, CAST(value AS TEXT) FROM prop WHERE kind='mep_run' AND key=?1 ORDER BY ref")
-        .map_err(e)?;
-    let rows: Vec<(i64, String)> = st
-        .query_map([ddc_model::OPEN_JOINT], |r| Ok((r.get(0)?, r.get(1)?)))
-        .and_then(Iterator::collect)
-        .map_err(e)?;
-    let mut groups: Vec<(i64, (f64, f64, f64), Vec<(i64, u8)>)> = vec![];
-    // groups by the rounded x of their point, so that a large file is not compared pair by pair
-    let mut near: BTreeMap<i64, Vec<usize>> = BTreeMap::new();
-    for (run, words) in rows {
-        let on = ddc_model::OPEN_LINKED.map(|w| words.split(',').any(|x| x == w));
-        if on == [false; 2] {
-            continue;
-        }
-        let spec = model.mep_run(run).map_err(|x| x.to_string())?;
-        for end in (0..2u8).filter(|i| on[usize::from(*i)]) {
-            let p = if end == 0 { spec.points[0] } else { *spec.points.last().expect("points") };
-            let cell = (p.0 / NEAR).floor() as i64;
-            let same = (cell - 1..=cell + 1).filter_map(|x| near.get(&x)).flatten().copied().find(|g| {
-                let (sys, q, _) = &groups[*g];
-                let d2 = (p.0 - q.0).powi(2) + (p.1 - q.1).powi(2) + (p.2 - q.2).powi(2);
-                *sys == spec.system && d2 <= NEAR * NEAR
-            });
-            match same {
-                Some(g) => groups[g].2.push((run, end)),
-                None => {
-                    near.entry(cell).or_default().push(groups.len());
-                    groups.push((spec.system, p, vec![(run, end)]));
-                }
-            }
-        }
-    }
-    Ok(groups.into_iter().map(|g| g.2).filter(|g| g.len() > 1).collect())
 }
 
 /// Electrical circuits as IfcDistributionCircuit: grouped panel and devices, serving the building.

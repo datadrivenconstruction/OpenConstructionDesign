@@ -2711,7 +2711,6 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     };
     pl.mep_links = mep_links::read(&mut rd, &props, &known, &pl.meps, &mut pl.report.warnings);
     pl.report.mep_links = pl.mep_links.len();
-    mep_links::keep_open_links(&mut pl);
     pl.circuits = circuits::read(f, &props, &comp_ent, &mut pl.report.warnings);
     fit_openings(&mut pl);
     pl.etypes = elem_types::collect(f, &typed, &pl.elems);
