@@ -315,6 +315,24 @@ fn patch(old: &Op, new: &Op, made: &Op, target: &Ref) -> Option<Vec<Op>> {
     Some(ops)
 }
 
+/// One `set` for all walls that get the same layers, ahead of the rest: a shared type is
+/// rewritten only when the edit names every wall on it.
+fn gather_layers(ops: &mut Vec<Op>) {
+    let mut sets: Vec<Op> = vec![];
+    ops.retain(|op| {
+        let Op::Set { target: Targets::Refs { refs }, fields } = op else { return true };
+        if !matches!(fields.as_slice(), [f] if f.name == "layers") {
+            return true;
+        }
+        match sets.iter_mut().find(|s| matches!(s, Op::Set { fields: f, .. } if f == fields)) {
+            Some(Op::Set { target: Targets::Refs { refs: into }, .. }) => into.extend(refs.iter().cloned()),
+            _ => sets.push(op.clone()),
+        }
+        false
+    });
+    ops.splice(0..0, sets);
+}
+
 /// Whether a new opening still fits the wall as `old` built it.
 fn fits(wall: &Op, opening: &Op) -> bool {
     const EPS: f64 = 1e-6;
@@ -536,6 +554,7 @@ pub fn rerun_envelope(
         }
     }
     ops.splice(0..0, early);
+    gather_layers(&mut ops);
     if !gone.is_empty() {
         // deletes first: a replaced part's new row never meets its old one
         ops.insert(

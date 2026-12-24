@@ -162,7 +162,8 @@ pub(super) fn set_fields(m: &mut Model, run: &mut Run, t: &Targets, fields: &[Fi
         if f.name == "layers" && f.value.v.is_object() {
             let ty: Option<Ref> = serde_json::from_value(f.value.v["type"].clone())
                 .map_err(|e| bad_value(format!("`layers`: bad type: {e}")))?;
-            let id = super::layered_wall_type(m, ty.as_ref(), &f.value.v["layers"])?;
+            let walls: Vec<i64> = targets(m, run, t)?.into_iter().filter(|(c, _)| *c == Cat::Wall).map(|(_, id)| id).collect();
+            let id = super::layered_wall_type(m, ty.as_ref(), &f.value.v["layers"], &walls)?;
             return super::set_type(m, run, t, &Ref::id(Cat::WallType, id));
         }
     }

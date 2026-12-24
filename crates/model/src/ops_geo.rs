@@ -713,7 +713,7 @@ fn boolean(m: &mut Model, run: &mut Run, kind: BoolKind, a: &Ref, b: &Tool, keep
             "geometry.boolean: a linked boolean keeps both operands; set keep_tool to true",
         ));
     }
-    // a boolean on a part already cut goes on from its result; edits still reach the operand
+    // as part or tool, a part already cut stands for its result; edits still reach the operand
     let a_id = resolve_as(m, run, a, Cat::Mass)?;
     let a_id = latest_result(&m.db, a_id)?;
     let b_id = match b {

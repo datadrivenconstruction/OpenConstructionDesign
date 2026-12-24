@@ -755,7 +755,7 @@ fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
                 return Err(bad_value("wall ends have different z; sloped bases are not supported"));
             }
             let wall_type = match (ty, layers.first()) {
-                (ty, Some(f)) => layered_wall_type(m, ty.as_ref(), &f.value.v)?,
+                (ty, Some(f)) => layered_wall_type(m, ty.as_ref(), &f.value.v, &[])?,
                 (Some(t), None) => resolve_as(m, run, t, Cat::WallType)?,
                 (None, None) => default_wall_type(&m.db)?,
             };
@@ -801,8 +801,9 @@ fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
 }
 
 /// The wall type with these layers: the one `ty` names (or one named after the layers), made
-/// when the model has none of that name. An existing type with other layers is never changed.
-fn layered_wall_type(m: &mut Model, ty: Option<&Ref>, v: &serde_json::Value) -> Result<i64, Fail> {
+/// when the model has none of that name. An existing type with other layers is rewritten only when
+/// every wall on it is in `own`; otherwise it is refused.
+fn layered_wall_type(m: &mut Model, ty: Option<&Ref>, v: &serde_json::Value, own: &[i64]) -> Result<i64, Fail> {
     let bad = || bad_value("`layers` needs a list of {material, thickness} in metres").at("/el/fields");
     let mut layers = vec![];
     for l in v.as_array().filter(|a| !a.is_empty()).ok_or_else(bad)? {
@@ -830,6 +831,15 @@ fn layered_wall_type(m: &mut Model, ty: Option<&Ref>, v: &serde_json::Value) -> 
     let same = have.len() == layers.len()
         && have.iter().zip(&layers).all(|(a, b)| a.material == b.material && (a.thickness - b.thickness).abs() < 1e-9);
     if same {
+        return Ok(id);
+    }
+    let users: Vec<i64> = m
+        .db
+        .prepare("SELECT id FROM wall WHERE wtype=?1")?
+        .query_map([id], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    if !users.is_empty() && users.iter().all(|w| own.contains(w)) {
+        m.set_wall_type_layers(id, &name, &layers)?;
         Ok(id)
     } else {
         Err(bad_value(format!("wall type `{name}` exists with other layers; give the new one another name")).at("/el/type"))
