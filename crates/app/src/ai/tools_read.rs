@@ -2725,7 +2725,7 @@ mod clash_word_tests {
     fn a_clash_result_with_no_hit_names_the_moving_part_left_out() {
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
         let level = ed.model.add_level("M0", 0.0).unwrap();
-        let fam = ed.model.load_family("ddcf 4\nfamily Flap\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\n").unwrap();
+        let fam = ed.model.load_family("ddcf 4\nfamily Flap\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\ntype \"Standard\"\n").unwrap();
         let ty = ed.model.comp_types(fam).unwrap()[0].0;
         let id = ed.model.add_component(&ddc_model::CompSpec::at(level, ty, 50.0, 50.0)).unwrap();
         let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "clash_motion");

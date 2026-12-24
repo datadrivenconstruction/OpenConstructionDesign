@@ -52,7 +52,7 @@ fn a_link_that_cannot_be_read_is_named_before_anything_else() {
 #[test]
 fn door_travel_is_followed_together_with_grouping_clearance_and_sources() {
     let mut ed = crossing();
-    let fam = ed.model.load_family("ddcf 4\nfamily Flap\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\n").unwrap();
+    let fam = ed.model.load_family("ddcf 4\nfamily Flap\nextrude Leaf rect(0, 0, 900mm, 40mm) z(10mm, 2100mm)\njoint Swing hinge moves(Leaf) at(0, 0, 0) dir(z) range(0deg, 90deg)\ntype \"Standard\"\n").unwrap();
     let ty = ed.model.comp_types(fam).unwrap()[0].0;
     let id = ed.model.add_component(&ddc_model::CompSpec::at(ed.level, ty, 50.0, 50.0)).unwrap();
     // in the way of the leaf as it opens, clear of it as drawn
