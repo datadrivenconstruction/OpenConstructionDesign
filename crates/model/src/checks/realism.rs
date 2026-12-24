@@ -23,9 +23,11 @@ pub const MIN_PART: f64 = 0.005;
 /// Walls of hollow and open sections below this are not buildable (the thinnest catalogue
 /// hollow sections have 2 mm walls; CHS 48.3x4 handrails and CHS 42.4x3.2 posts are standard), m.
 pub const MIN_WALL: f64 = 0.002;
-/// Gaps between parts: 0 < g < SLIVER_MAX is a sliver; below `TOUCH` the parts touch, m.
+/// Gaps between parts: GRID_GAP < g < SLIVER_MAX is a sliver, m.
 pub const SLIVER_MAX: f64 = 0.001;
-pub const TOUCH: f64 = 1e-6;
+/// Faces meant to meet can end this far apart: machine input is put on a 0.1 mm grid, point by
+/// point and length by length.
+const GRID_GAP: f64 = 0.0003;
 /// A plate may be this many times thicker than the thinnest element it joins.
 pub const PLATE_RATIO_MAX: f64 = 4.0;
 /// Bolt diameters of the catalog series, mm.
@@ -560,7 +562,7 @@ fn rule_sliver(inp: &Input, out: &mut Vec<Issue>) {
             _ => Some(box_gap(&a.bbox, &b.bbox)),
         };
         let Some(g) = gap else { continue };
-        if g > TOUCH && g < SLIVER_MAX {
+        if g > GRID_GAP && g < SLIVER_MAX {
             out.push(issue(
                 Severity::Warning,
                 vec![a.key.clone(), b.key.clone()],

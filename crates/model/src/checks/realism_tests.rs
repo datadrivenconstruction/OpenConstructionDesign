@@ -190,6 +190,7 @@ fn slivers_between_boxes() {
         })
     };
     assert_eq!(count(&mk(0.0), K_SLIVER), 0);
+    assert_eq!(count(&mk(0.000224), K_SLIVER), 0, "the input grid's own gap");
     assert_eq!(count(&mk(0.0005), K_SLIVER), 1);
     assert_eq!(count(&mk(0.002), K_SLIVER), 0);
 }
