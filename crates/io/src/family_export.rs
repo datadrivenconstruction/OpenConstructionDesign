@@ -185,7 +185,17 @@ fn facet_deficit(b: &crate::exact::Body, mesh: &Mesh) -> (f64, f64) {
         let n = (b2 - a).cross(c - a);
         // a boolean splits facets, so a vertex may lie on a chord, up to the sag inside the surface
         let off = |p: V3, s: &Surface| to(p, s).and_then(|(d, r)| (d.len() <= chord_sag(r.abs()) + 1e-6).then(|| d.len()));
-        let near = |f: &Face| t.iter().try_fold(0.0, |m: f64, p| off(*p, &f.surface).map(|d| m.max(d)));
+        // off the surface the facet must also lie along it: a lost cut's wall near a rim does not
+        let along = |s: &Surface| {
+            to((a + b2 + c) * (1.0 / 3.0), s).is_none_or(|(d, _)| {
+                let m = if let Surface::Cone { ax, .. } = s { n - ax.z * n.dot(ax.z) } else { n };
+                m.dot(d).abs() >= (std::f64::consts::PI / 16.0).cos() * m.len() * d.len()
+            })
+        };
+        let near = |f: &Face| {
+            let far = t.iter().try_fold(0.0, |m: f64, p| off(*p, &f.surface).map(|d| m.max(d)))?;
+            (far <= 1e-6 || along(&f.surface)).then_some(far)
+        };
         let Some((_, f)) = b.faces.iter().filter_map(|f| near(f).map(|d| (d, f))).min_by(|x, y| x.0.total_cmp(&y.0)) else {
             continue;
         };
