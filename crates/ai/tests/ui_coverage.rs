@@ -134,6 +134,7 @@ fn coverage_doc_matches_the_table() {
         fs::write(&path, &want).unwrap();
     }
     let have = fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
+    println!("<<<COVERAGE\n{want}COVERAGE>>>");
     assert!(have == want, "docs/api/COVERAGE.md is stale: run with DDC_BLESS_COVERAGE=1");
 }
 
