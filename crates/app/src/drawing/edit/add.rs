@@ -62,7 +62,7 @@ impl AddUi {
     /// The typed segment length: `None` while the field is empty or holds no positive number.
     pub(super) fn typed_length(&self) -> Option<f64> {
         let t = self.length.trim();
-        crate::units::parse_locale_number(t, crate::units::ui_decimal_mark())
+        crate::units::parse_field_number(t, crate::units::ui_decimal_mark())
             .ok()
             .filter(|l| l.is_finite() && *l > 0.0)
     }
@@ -74,7 +74,7 @@ impl AddUi {
             return None;
         }
         Some(
-            crate::units::parse_locale_number(t, crate::units::ui_decimal_mark())
+            crate::units::parse_field_number(t, crate::units::ui_decimal_mark())
                 .unwrap_or(f64::NAN),
         )
     }

@@ -27,6 +27,8 @@ mod app2_fx;
 #[cfg(test)]
 mod btn_fix_tests;
 #[cfg(test)]
+mod number_fields_tests;
+#[cfg(test)]
 mod sched_view_tests;
 #[cfg(test)]
 mod ux_layout_tests;

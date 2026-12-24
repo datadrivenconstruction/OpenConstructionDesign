@@ -224,7 +224,7 @@ pub fn filter_rows(rows: &[Row], q: &str) -> Vec<usize> {
 /// Number typed by the user, read in the locale of `mark` (`1,250` is 1250 with a point mark and
 /// 1.25 with a comma mark); finite values only.
 fn plain_number(s: &str, mark: DecimalMark) -> Result<f64, NumError> {
-    let c = ddc_ui::numparse::canonical(s, mark)?;
+    let c = ddc_ui::numparse::canonical(&units::typed_groups(s, mark), mark)?;
     ddc_model::parse_invariant(&c).ok_or(NumError::NotNumber)
 }
 
@@ -419,7 +419,7 @@ pub fn new_prop(set: &str, name: &str, value: &str, mark: DecimalMark) -> Result
     if matches!(word.as_str(), "inf" | "infinity" | "nan") {
         return Err(refuse());
     }
-    let v = match ddc_ui::numparse::canonical(value, mark) {
+    let v = match ddc_ui::numparse::canonical(&units::typed_groups(value, mark), mark) {
         Err(NumError::CommaDecimal) => return Err(Refuse::Comma(value.trim().to_string())),
         Err(_) => Sql::Text(value.to_string()),
         Ok(c) => match c.parse::<f64>() {

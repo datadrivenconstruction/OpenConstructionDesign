@@ -9,6 +9,8 @@
 //!   `1,2345`) is ambiguous and refused with [`NumError::CommaDecimal`].
 //! - Russian ([`DecimalMark::Comma`]): `,` decimal, space / no-break space thousands
 //!   (`1 000,5`); a point is still read as a decimal (`1.5`).
+//! - A comma language that groups with a point (`1.234,5`) reads a whole number in groups of
+//!   three as thousands: its fields pass the text through [`join_point_groups`] first.
 //! - Both: space groups, an exponent (`1e3`), a typographic minus. With both `,` and `.` the
 //!   last one is the decimal and the other must group thousands (`1,234.5`, `1.234,5`).
 
@@ -108,6 +110,32 @@ pub fn fold_digits(s: &str) -> std::borrow::Cow<'_, str> {
         return std::borrow::Cow::Borrowed(s);
     }
     std::borrow::Cow::Owned(s.chars().map(fold_char).collect())
+}
+
+/// For languages that group thousands with a point: one whole number in groups of three, a unit
+/// may follow (`1.200`, `-1.234.567 mm`), without its points. Any other text comes back as it is:
+/// `1.2`, `0.250`, `1.234,5`, `1.20.0`, a sum or an expression.
+pub fn join_point_groups(s: &str) -> std::borrow::Cow<'_, str> {
+    let space = |c: char| c.is_whitespace() || is_group_space(c);
+    let t = s.trim_start_matches(space);
+    let t = t.strip_prefix(['-', '+', '\u{2212}']).unwrap_or(t).trim_start_matches(space);
+    let end = t.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(t.len());
+    let (num, tail) = t.split_at(end);
+    let mut parts = num.split('.');
+    let head = parts.next().unwrap_or("");
+    let groups: Vec<&str> = parts.collect();
+    let grouped = !groups.is_empty()
+        && (1..=3).contains(&head.len())
+        && !head.starts_with('0')
+        && groups.iter().all(|g| g.len() == 3);
+    let unit = !tail.contains(|c: char| {
+        c.is_ascii_digit() || matches!(c, ',' | '+' | '-' | '\u{2212}' | '*' | '/' | '(' | ')' | '=')
+    });
+    if !(grouped && unit) {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    let sign = &s[..s.len() - t.len()];
+    std::borrow::Cow::Owned(format!("{sign}{}{tail}", num.replace('.', "")))
 }
 
 fn all_digits(s: &str) -> bool {
@@ -413,6 +441,25 @@ mod tests {
             assert_eq!(parse("1,234.5", m), Ok(1234.5));
             assert_eq!(parse("1.234,5", m), Ok(1234.5));
             assert_eq!(parse("1.000.000", m), Ok(1_000_000.0));
+        }
+    }
+
+    #[test]
+    fn whole_point_groups_are_joined_and_nothing_else() {
+        for (s, want) in [
+            ("1.200", "1200"),
+            ("-1.200", "-1200"),
+            ("\u{2212} 1.234.567", "\u{2212} 1234567"),
+            (" 12.500 mm", " 12500 mm"),
+            ("1.200 kg", "1200 kg"),
+        ] {
+            assert_eq!(join_point_groups(s), want, "{s}");
+        }
+        for s in [
+            "", "1.2", "2.50", "0.250", "1.2345", "1234.567", "1.20.0", "1.234,5", "12.34,5", "1.200/2", "1.200+150",
+            "1.200*2", "=1.200", "a1.200", ".200", "1.200.", "1.200e3", "1 200.500", "1.200;500",
+        ] {
+            assert_eq!(join_point_groups(s), s, "{s}");
         }
     }
 
