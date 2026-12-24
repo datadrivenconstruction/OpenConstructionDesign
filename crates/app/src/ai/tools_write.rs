@@ -980,6 +980,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             if plain {
                 NewElem::Stair { level, top_level, origin, angle }
             } else {
+                let (width, max_riser, landing) = stair_sizes(&c.ed.model, (level, top_level, origin, angle), o)?;
                 NewElem::GenStair {
                     level,
                     top_level,
@@ -987,9 +988,9 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
                     origin,
                     angle,
                     shape: if o["shape"].is_null() { ddc_model::StairShape::Straight } else { stair_shape(o)? },
-                    width: f(o, "width", 1.2)?,
-                    max_riser: f(o, "max_riser", 0.18)?,
-                    landing: f(o, "landing", 1.2)?,
+                    width,
+                    max_riser,
+                    landing,
                 }
             }
         }
@@ -1203,10 +1204,9 @@ fn place_fitted(
                 o["level"] = a["level"].clone();
             }
             let one = || -> Result<_, String> { Ok((new_elem(c, cat, &o)?, lib_type(cat, &o)?)) };
-            one().map_err(|e| if list.len() > 1 { of_item(i, &e) } else { e })
+            one().map_err(|e| as_invalid(if list.len() > 1 { of_item(i, &e) } else { e }))
         })
-        .collect::<Result<Vec<_>, String>>()
-        .map_err(|e| CmdError::wire(ErrorCode::InvalidArgs, e))?
+        .collect::<Result<Vec<_>, String>>()?
         .into_iter()
         .unzip();
     let mut placed = a.clone();
@@ -1237,6 +1237,25 @@ fn place_fitted(
 }
 
 /// `e` with the item it is about, after its code if it names one.
+/// Width, riser and landing of a stair: what is left out is what the project's country gives.
+fn stair_sizes(
+    m: &ddc_model::Model,
+    (level, top, origin, angle): (i64, i64, (f64, f64), f64),
+    o: &J,
+) -> Result<(f64, f64, f64), String> {
+    let d = m.country_stair(level, top, origin, angle);
+    Ok((f(o, "width", d.width)?, f(o, "max_riser", d.max_riser)?, f(o, "landing", d.landing)?))
+}
+
+/// An item that could not be read is `invalid_args`, unless the text already names a code or refusal.
+fn as_invalid(e: String) -> String {
+    let coded = e.split_once(": ").is_some_and(|(head, _)| ErrorCode::parse(head).is_some());
+    if coded || e.starts_with(ddc_ai::refusal::WIRE_PREFIX) {
+        return e;
+    }
+    CmdError::wire(ErrorCode::InvalidArgs, e)
+}
+
 fn of_item(i: usize, e: &str) -> String {
     if e.starts_with(ddc_ai::refusal::WIRE_PREFIX) || e.contains("items[") {
         return e.to_string();
@@ -3225,5 +3244,37 @@ mod described_fields_tests {
                 assert!(super::refuse_unknown_fields(cat, &item).is_ok(), "{cat}: {name}");
             }
         }
+    }
+
+    #[test]
+    fn a_code_the_item_names_stays_in_front() {
+        assert_eq!(super::as_invalid("not_found: no level".into()), "not_found: no level");
+        assert_eq!(super::as_invalid("width: not a number".into()), "invalid_args: width: not a number");
+    }
+
+    /// A word inside a note of an edit list is not a field of the element.
+    #[test]
+    fn edit_fields_are_the_listed_ones() {
+        use super::super::tools_read::is_edit_field;
+        assert!(is_edit_field("stair", "width"));
+        assert!(is_edit_field("door", "sill"));
+        assert!(!is_edit_field("roof", "width"));
+        assert!(!is_edit_field("floor", "x"));
+    }
+
+    #[test]
+    fn a_stair_given_only_its_width_keeps_the_countrys_riser() {
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        let mut lower = false;
+        for country in ["de", "at", "ch", "fr", "gb", "us", "es", "it", "nl", "pl", "se", "no", "dk", "fi", "jp", "au", "ca"] {
+            if !m.set_project_country(country).unwrap() {
+                continue;
+            }
+            let d = m.country_stair(1, 2, (0.0, 0.0), 0.0);
+            let (w, riser, _) = super::stair_sizes(&m, (1, 2, (0.0, 0.0), 0.0), &serde_json::json!({"width": 1.0})).unwrap();
+            assert_eq!((w, riser), (1.0, d.max_riser), "{country}");
+            lower |= d.max_riser < 0.18;
+        }
+        assert!(lower, "no country here has a riser of its own");
     }
 }
