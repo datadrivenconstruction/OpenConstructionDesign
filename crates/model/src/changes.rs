@@ -408,7 +408,7 @@ pub(crate) fn install(db: &mut rusqlite::Connection) -> rusqlite::Result<Arc<Mut
         // a savepoint taken back fires no hook
         AuthAction::Savepoint { operation: TransactionOperation::Rollback, .. } => {
             if let Ok(mut g) = h.lock() {
-                g.runs_lost();
+                
             }
             Authorization::Allow
         }
