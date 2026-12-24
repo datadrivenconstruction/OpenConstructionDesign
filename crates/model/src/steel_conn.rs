@@ -1263,12 +1263,25 @@ fn sorted(m: &[(String, i64)]) -> Vec<(String, i64)> {
 mod tests {
     #[test]
     fn one_connection_is_found_by_its_key_not_by_reading_all() {
-        let db = rusqlite::Connection::open_in_memory().unwrap();
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let mut db = rusqlite::Connection::open_in_memory().unwrap();
         db.execute_batch(super::DDL).unwrap();
-        let how: String = db
-            .query_row(&format!("EXPLAIN QUERY PLAN {}", super::ONE_ROW), [1], |r| r.get(3))
-            .unwrap();
-        assert!(how.starts_with("SEARCH"), "{how}");
+        db.execute_batch(
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<1000) \
+             INSERT INTO steel_conn(id,level,kind,members) SELECT i,1,'gusset','' FROM n",
+        )
+        .unwrap();
+        // one call per virtual machine step: a read of the whole table takes thousands
+        let steps = std::sync::Arc::new(AtomicUsize::new(0));
+        let count = steps.clone();
+        db.progress_handler(1, Some(move || {
+            count.fetch_add(1, Ordering::Relaxed);
+            false
+        }))
+        .unwrap();
+        assert_eq!(super::rows_each(&db, Some(500)).unwrap().len(), 1);
+        let taken = steps.load(Ordering::Relaxed);
+        assert!(taken > 0 && taken < 100, "{taken} steps to read one connection");
     }
 
     use super::*;
