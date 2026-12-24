@@ -613,6 +613,12 @@ mod foliage_tests {
                 version: glsl::Version::Embedded { version: 300, is_webgl: true },
                 ..Default::default()
             };
+            // the writer takes no overrides: once with the defaults, once as the lean programs
+            let lean: naga::back::PipelineConstants =
+                ["HAS_CUT", "HAS_GHOSTS", "SUN_MAPS"].into_iter().map(|k| (k.to_string(), 0.0)).collect();
+            for constants in [Default::default(), lean] {
+            let (m, info) = naga::back::pipeline_constants::process_overrides(&m, &info, &constants)
+                .unwrap_or_else(|e| panic!("{name}: {e}"));
             for ep in &m.entry_points {
                 let pipeline = glsl::PipelineOptions {
                     shader_stage: ep.stage,
@@ -623,6 +629,7 @@ mod foliage_tests {
                 glsl::Writer::new(&mut out, &m, &info, &options, &pipeline, Default::default())
                     .and_then(|mut w| w.write().map(drop))
                     .unwrap_or_else(|e| panic!("{name} {}: {e}", ep.name));
+            }
             }
         }
     }
