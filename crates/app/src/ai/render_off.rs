@@ -254,7 +254,8 @@ impl Drop for CaptureGuard {
 }
 
 fn app_for(ed: Editor, rs: &RenderState) -> EditorApp {
-    let mut app = EditorApp::new(ed, Some(rs), "offscreen".to_string());
+    // the offscreen pictures never drew rooms, whatever the person at the window prefers
+    let mut app = EditorApp::with_rooms(ed, Some(rs), "offscreen".to_string(), false);
     app.prefs.theme = "light".into();
     app
 }

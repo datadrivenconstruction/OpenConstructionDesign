@@ -1663,6 +1663,10 @@ impl EditorApp {
             use crate::open::paged::Came;
             let came = p.warm_step(&mut self.ed, &mut self.view.e3.cache);
             full |= came.is_some();
+            // released before anything composes: what it publishes is the new set
+            if p.exact() {
+                crate::mat_tex::hold(false);
+            }
             p.stale |= came == Some(Came::Moved) || (p.exact() && p.stamp.0 != stamp.0);
             p.stamp.0 = stamp.0;
             let other_model = p.stamp.6 != stamp.6;

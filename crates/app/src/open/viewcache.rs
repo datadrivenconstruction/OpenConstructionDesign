@@ -1714,14 +1714,8 @@ mod tests {
         assert!(a.paged.is_some(), "the pages were dropped");
     }
 
-    #[test]
-    fn paged_view_only_keeps_its_colours_after_a_material_edit() {
-        let mut a = paged_app("paged-colour", false);
-        let p = a.paged.as_mut().expect("paged");
-        (p.warm, p.view_only) = (None, Some(1));
-        a.prepare_3d(None, &crate::ui_kit::light());
-        let before = crate::mat_tex::published_keys();
-        assert!(!before.is_empty(), "nothing published");
+    /// Gives every wall layer material a colour of its own.
+    fn colour_the_walls(a: &mut crate::shell::EditorApp) {
         for (_, name) in a.ed.model.all_wall_layer_materials().unwrap() {
             let spec = ddc_model::MaterialSpec {
                 name: name.clone(),
@@ -1740,6 +1734,35 @@ mod tests {
             .unwrap();
         }
         a.ed.reload().unwrap();
+    }
+
+    #[test]
+    fn paged_a_colour_set_during_the_build_is_published_when_the_model_comes() {
+        let mut a = paged_app("paged-colour-build", false);
+        a.ed.bg = true;
+        a.ed.compose_delay = Duration::from_millis(500);
+        a.prepare_3d(None, &crate::ui_kit::light());
+        let before = crate::mat_tex::published_keys();
+        colour_the_walls(&mut a);
+        let start = Instant::now();
+        while a.paged.as_ref().is_some_and(|p| !p.exact()) {
+            assert!(start.elapsed() < Duration::from_secs(120), "the build never came");
+            std::thread::sleep(Duration::from_millis(10));
+            a.prepare_3d(None, &crate::ui_kit::light());
+        }
+        // no `layers` call here: the frames themselves have to publish
+        assert_ne!(crate::mat_tex::published_keys(), before, "the old set stayed");
+    }
+
+    #[test]
+    fn paged_view_only_keeps_its_colours_after_a_material_edit() {
+        let mut a = paged_app("paged-colour", false);
+        let p = a.paged.as_mut().expect("paged");
+        (p.warm, p.view_only) = (None, Some(1));
+        a.prepare_3d(None, &crate::ui_kit::light());
+        let before = crate::mat_tex::published_keys();
+        assert!(!before.is_empty(), "nothing published");
+        colour_the_walls(&mut a);
         a.prepare_3d(None, &crate::ui_kit::light());
         crate::mat_tex::layers(&a.ed);
         assert!(a.paged.is_some(), "the pages were dropped");
