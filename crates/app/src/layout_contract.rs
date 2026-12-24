@@ -8602,15 +8602,16 @@ fn render_labels_never_break_inside_a_word() {
             for _ in 0..3 {
                 let out = ctx.run(Default::default(), |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
-                        ui.set_max_width(panel - 2.0 * ddc_ui::theme::space::MD);
-                        egui::ScrollArea::vertical().max_height(f32::INFINITY).show(ui, |ui| {
-                            crate::ui_kit::props(ui, "word_breaks", |ui| {
-                                crate::ui_kit::wrapping_keys(|| {
-                                    for label in &labels {
-                                        let mut v = 1.0;
-                                        let kind = crate::ui_kit::NumKind::Plain { decimals: 2, step: 0.1 };
-                                        crate::ui_kit::kv_field(ui, egui::Id::new(label), label, &mut v, kind, 0.0, 9.0, "K");
-                                    }
+                        in_column(ui, panel, |ui| {
+                            egui::ScrollArea::vertical().max_height(f32::INFINITY).show(ui, |ui| {
+                                crate::ui_kit::props(ui, "word_breaks", |ui| {
+                                    crate::ui_kit::wrapping_keys(|| {
+                                        for label in &labels {
+                                            let mut v = 1.0;
+                                            let kind = crate::ui_kit::NumKind::Plain { decimals: 2, step: 0.1 };
+                                            crate::ui_kit::kv_field(ui, egui::Id::new(label), label, &mut v, kind, 0.0, 9.0, "K");
+                                        }
+                                    });
                                 });
                             });
                         });
@@ -8625,6 +8626,16 @@ fn render_labels_never_break_inside_a_word() {
     }
 }
 
+/// The content column of a Properties panel `panel` wide, as a child: a panel's own ui stays
+/// full width and cannot be narrowed.
+fn in_column(ui: &mut egui::Ui, panel: f32, add: impl FnOnce(&mut egui::Ui)) {
+    let w = panel - 2.0 * ddc_ui::theme::space::MD;
+    ui.allocate_ui(egui::vec2(w, 700.0), |ui| {
+        assert!((ui.available_width() - w).abs() < 1.0, "the column is {w} wide");
+        add(ui);
+    });
+}
+
 /// The view rows of Properties read whole in German, in the compact panel and the usual one.
 #[test]
 fn view_labels_are_whole_in_german() {
@@ -8636,9 +8647,10 @@ fn view_labels_are_whole_in_german() {
             for _ in 0..3 {
                 let out = ctx.run(Default::default(), |ctx| {
                     egui::CentralPanel::default().show(ctx, |ui| {
-                        ui.set_max_width(panel - 2.0 * ddc_ui::theme::space::MD);
-                        let shown = crate::view_props::Shown { px_per_m: Some(50.0), section_box: false };
-                        crate::view_props::panel(ui, &mut ed, ddc_model::ViewKey::ThreeD, &shown);
+                        in_column(ui, panel, |ui| {
+                            let shown = crate::view_props::Shown { px_per_m: Some(50.0), section_box: false };
+                            crate::view_props::panel(ui, &mut ed, ddc_model::ViewKey::ThreeD, &shown);
+                        });
                     });
                 });
                 texts = out.shapes;

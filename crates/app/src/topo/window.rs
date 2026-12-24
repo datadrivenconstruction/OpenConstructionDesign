@@ -210,10 +210,14 @@ fn text_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str, buf: &mut S
 
 /// Dropdown row over translated items; true when the selection moved.
 pub(super) fn pick_row(ui: &mut egui::Ui, th: &Theme, label: &str, salt: &str, sel: &mut usize, items: &[String]) -> bool {
-    kit::labeled_row_id(ui, label, |ui, _| {
-        let refs: Vec<&str> = items.iter().map(String::as_str).collect();
-        widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, None).changed()
-    })
+    let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+    let w = ui.available_width();
+    // a narrow panel has no room for a list beside its label: it goes under it, full width
+    if w < kit::ROW_LABEL_W + ddc_ui::theme::space::SM + ddc_ui::theme::control::DROPDOWN_W {
+        let name = ui.label(egui::RichText::new(label).color(th.sem().text_secondary));
+        return widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, Some(w)).labelled_by(name.id).changed();
+    }
+    kit::labeled_row_id(ui, label, |ui, _| widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, None).changed())
 }
 
 /// Right-aligned primary Apply; true when clicked.
