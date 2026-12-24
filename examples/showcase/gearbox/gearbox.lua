@@ -1,9 +1,13 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 -- Two-stage helical gear reducer: involute teeth, stepped shafts, rolling bearings,
 -- lip seals, split cast housing. Geometry only: no strength calculation is made or implied.
+--   ddc run --new examples/showcase/gearbox/gearbox.lua --out gearbox.ddc
+-- `ddc check` reports its building-member rules on these machine parts: washers, cages and screws
+-- under 5 mm (tiny_part), swept and revolved rings (bent_straight, axis_miss). They are intended.
 
 local explode = param("explode", 0, {min = 0, max = 1})
 local cutaway = param("cutaway", 1, {min = 0, max = 1})
+local floor = param("floor", 1, {min = 0, max = 1}) -- studio floor under the unit, for pictures
 local mn1 = param("module_1", "2 mm")
 local mn2 = param("module_2", "3 mm")
 local z1 = param("teeth_1", 19)
@@ -32,16 +36,16 @@ local Y1, Y2, Y3 = 0, a1, a1 + a2   -- shaft axes
 local XW, XB, XO = 66, 76, 92       -- inner wall, outer wall, bearing boss face
 local XCUT = -18                    -- upper cover removed beyond this x in the cutaway
 
-local STEEL = "Ground steel #c3c7ca"
-local GEAR = "Gear steel #aab0b5"
-local BEAR = "Bearing steel #d4d7da"
-local CAST = "Cast iron painted #4f5d66"
-local CAP = "Machined cast iron #7b858c"
-local BRASS = "Brass #b89a5e"
-local BLACK = "Black oxide steel #34373a"
-local RUBBER = "Seal rubber #1f2022"
-local CUT = "Section face #a9503a"
-local GLASS = "Sight glass #8fb0bd"
+local STEEL = "Coating ground #c3c7ca"
+local GEAR = "Coating gear #aab0b5"
+local BEAR = "Coating race #d4d7da"
+local CAST = "Paint enamel #4f5d66"
+local CAP = "Coating machined #7b858c"
+local BRASS = "Coating yellow #b89a5e"
+local BLACK = "Coating oxide #34373a"
+local RUBBER = "Paint seal #1f2022"
+local CUT = "Paint cut #a9503a"
+local GLASS = "Paint clear #8fb0bd"
 local function mname(s) return (s:gsub(" #%x+$", "")) end
 material{name = mname(STEEL), roughness = 0.24, metallic = 1}
 material{name = mname(GEAR), roughness = 0.32, metallic = 1}
@@ -625,7 +629,7 @@ local WT = 9
 local inner, outer = envelope(R, 0), envelope(R, WT)
 local yi0, yi1 = inner[1][1], inner[#inner][1]
 local yo0, yo1 = outer[1][1], outer[#outer][1]
-local GAP = 0.4
+local GAP = 0
 
 -- upper cover
 shift(0, 0, 360)
@@ -864,10 +868,9 @@ for _, e in ipairs({{-46, Y1, R[1] + WT}, {-46, Y3 + 16, math.sqrt((R[3] + WT) ^
   ring(tor, {x, y, z + 19}, {0, 1, 0}, nil, nil, "Lifting eye", BLACK)
 end
 
--- split joint seal line
-shift(0, 0, 0)
-for _, v in ipairs({{fy0 + 0.6, yi0}, {yi1, fy1 - 0.6}}) do
-  P("Joint sealant", slabx({{v[1], Zs}, {v[2], Zs}, {v[2], Zs + GAP}, {v[1], Zs + GAP}}, -XO + 3, XO - 3), RUBBER)
+if floor == 1 then
+  part("Studio floor", extrude(profile.rect(12, 12), vec3(0, 0.14, -0.02), vec3(0, 0.14, 0)), "Paint backdrop #9b9fa3")
+  material{name = "Paint backdrop", roughness = 0.9, metallic = 0}
 end
 
 print(string.format("GEOM beta1=%.3f beta2=%.3f ratio=%.3f", beta1 * 180 / PI, beta2 * 180 / PI, z2 / z1 * z4 / z3))
