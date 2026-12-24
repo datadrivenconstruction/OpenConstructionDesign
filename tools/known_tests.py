@@ -232,9 +232,39 @@ def probe_times():
     return 1
 
 
+def probe_grow():
+    """The tower that grows 40, 41, 64 storeys, alone: v2.1.0 and this branch (probe branch only)."""
+    import time
+    subprocess.run(["git", "worktree", "add", "-f", "--detach", "../probe-base", "6e551e7f"], check=True)
+    env_base = dict(os.environ, CARGO_TARGET_DIR=os.path.abspath("../probe-target"))
+    sides = [("v2.1.0", "../probe-base", env_base), ("fixed", ".", dict(os.environ))]
+    for _, tree, _ in sides:
+        probe_apply(tree)
+    base = ["cargo", "test", "-p", "ddc-app", "--locked", "--no-fail-fast", "--test", "e2e_ai_project"]
+    args = ["--", "--nocapture", "--exact", "a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey"]
+    log = open("check.log", "ab")
+
+    def say(text):
+        print(text, flush=True)
+        log.write((text + "\n").encode())
+        log.flush()
+
+    for name, cwd, env in sides:
+        say(f"PROBE built {name} exit {subprocess.run(base + ['--no-run'], cwd=cwd, env=env).returncode}")
+    for name, cwd, env in sides:
+        began = time.time()
+        p = subprocess.run(base + args, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        log.write(p.stdout)
+        keep = rb"PROBE (?:write phase|phase|settle from|owed|turn|revise_project)[^\r\n]*|apply timing[^\r\n]*|panicked at[^\r\n]*|the turn did not[^\r\n]*"
+        for line in re.findall(keep, p.stdout):
+            say(f"PROBE grow {name} | " + line.decode(errors="replace")[:200])
+        say(f"PROBE grow {name} exit {p.returncode} total {time.time() - began:.1f} s")
+    return 1
+
+
 def main(argv):
     if argv[1:3] == ["run", "ddc-app"]:
-        return probe_times()
+        return probe_grow()
     head = argv[1:argv.index("--")] if "--" in argv else []
     if len(head) not in (2, 4) or head[0] != "run" or (len(head) == 4 and head[2] != "--out"):
         sys.exit(__doc__)
