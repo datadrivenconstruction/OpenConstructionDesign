@@ -46,10 +46,10 @@ shell.
 Press **Ctrl+J** and say what you need. The answer is a draft in your model, not a block of text.
 
 <table>
-<tr><td width="150" valign="top"><b>You type</b></td><td><i>Two-storey house, 120 m², three bedrooms</i></td></tr>
-<tr><td width="150" valign="top"><b>The agent does</b></td><td>Reads the model, plans the change and shows it in green on the plan and in 3D.</td></tr>
-<tr><td width="150" valign="top"><b>You decide</b></td><td><b>Apply</b> or <b>Reject</b>. Apply is one undo step; until then the model stays as it was.</td></tr>
-<tr><td width="150" valign="top"><b>You get</b></td><td>Walls, rooms, doors and quantities you can edit by hand, and IFC, PDF or XLSX files.</td></tr>
+<tr><td width="118" valign="top"><b>You type</b></td><td><i>Two-storey house, 120 m², three bedrooms</i></td></tr>
+<tr><td width="118" valign="top"><b>The agent does</b></td><td>Reads the model, plans the change and shows it in green on the plan and in 3D.</td></tr>
+<tr><td width="118" valign="top"><b>You decide</b></td><td><b>Apply</b> or <b>Reject</b>. Apply is one undo step; until then the model stays as it was.</td></tr>
+<tr><td width="118" valign="top"><b>You get</b></td><td>Walls, rooms, doors and quantities you can edit by hand, and IFC, PDF or XLSX files.</td></tr>
 </table>
 
 <!-- RUN editor: waiting for the recorded run (request, seconds, picture) -->
@@ -77,10 +77,10 @@ ddc tool serve --project house.ddc --out house2.ddc --port 47622 --token-file to
 ```
 
 <table>
-<tr><td width="150" valign="top"><b>You type</b></td><td>Your request, in your own client.</td></tr>
-<tr><td width="150" valign="top"><b>The agent does</b></td><td>Finds the tools it needs, creates levels, walls, openings, stairs and sheets, and runs the model checks.</td></tr>
-<tr><td width="150" valign="top"><b>You decide</b></td><td>With the editor open the work arrives as a draft for <b>Apply</b>. Without a window it is saved to <code>--out</code>; your input file is not touched.</td></tr>
-<tr><td width="150" valign="top"><b>Stays local</b></td><td>The server listens on <code>127.0.0.1</code> only. You can revoke a client's token in one click.</td></tr>
+<tr><td width="118" valign="top"><b>You type</b></td><td>Your request, in your own client.</td></tr>
+<tr><td width="118" valign="top"><b>The agent does</b></td><td>Finds the tools it needs, creates levels, walls, openings, stairs and sheets, and runs the model checks.</td></tr>
+<tr><td width="118" valign="top"><b>You decide</b></td><td>With the editor open the work arrives as a draft for <b>Apply</b>. Without a window it is saved to <code>--out</code>; your input file is not touched.</td></tr>
+<tr><td width="118" valign="top"><b>Stays local</b></td><td>The server listens on <code>127.0.0.1</code> only. You can revoke a client's token in one click.</td></tr>
 </table>
 
 <!-- RUN mcp: waiting for FACTS.md of the agent-route run (request, client, seconds, picture) -->
@@ -115,9 +115,9 @@ $ ddc check portal.ddc
 ```
 
 <table>
-<tr><td width="150" valign="top"><b>You type</b></td><td>Your request, to any agent with a shell.</td></tr>
-<tr><td width="150" valign="top"><b>The agent does</b></td><td>Writes the script, runs it, reads what the audit and the check report, repairs, runs again.</td></tr>
-<tr><td width="150" valign="top"><b>You get</b></td><td>A <code>.ddc</code> model to open in the editor, and a script you can keep, change and run again.</td></tr>
+<tr><td width="118" valign="top"><b>You type</b></td><td>Your request, to any agent with a shell.</td></tr>
+<tr><td width="118" valign="top"><b>The agent does</b></td><td>Writes the script, runs it, reads what the audit and the check report, repairs, runs again.</td></tr>
+<tr><td width="118" valign="top"><b>You get</b></td><td>A <code>.ddc</code> model to open in the editor, and a script you can keep, change and run again.</td></tr>
 </table>
 
 <!-- RUN script: waiting for the recorded run (request, rounds, seconds, picture) -->
@@ -207,10 +207,10 @@ already there.
 ## Who it is for
 
 <table>
-<tr><td width="190" valign="top"><b>Architects</b></td><td>Plans, sections, sheets and a 3D view from one model. <a href="docs/user/getting-started.md">Get started</a></td></tr>
-<tr><td width="190" valign="top"><b>Engineers</b></td><td>Structure, building services and model checks. <a href="docs/USER_GUIDE.md">User guide</a></td></tr>
-<tr><td width="190" valign="top"><b>Builders and estimators</b></td><td>Quantities, XLSX estimate workbooks and a link to <a href="https://github.com/datadrivenconstruction/OpenConstructionERP">OpenConstructionERP</a> for pricing</td></tr>
-<tr><td width="190" valign="top"><b>Developers and agent authors</b></td><td>A command line, Lua, Python and MCP on the same tools. <a href="#work-with-your-ai-agent">AI agents</a></td></tr>
+<tr><td width="150" valign="top"><b>Architects</b></td><td>Plans, sections, sheets and a 3D view from one model. <a href="docs/user/getting-started.md">Get started</a></td></tr>
+<tr><td width="150" valign="top"><b>Engineers</b></td><td>Structure, building services and model checks. <a href="docs/USER_GUIDE.md">User guide</a></td></tr>
+<tr><td width="150" valign="top"><b>Builders and estimators</b></td><td>Quantities, XLSX estimate workbooks and a link to <a href="https://github.com/datadrivenconstruction/OpenConstructionERP">OpenConstructionERP</a> for pricing</td></tr>
+<tr><td width="150" valign="top"><b>Developers and agent authors</b></td><td>A command line, Lua, Python and MCP on the same tools. <a href="#work-with-your-ai-agent">AI agents</a></td></tr>
 </table>
 
 ## Quick start
