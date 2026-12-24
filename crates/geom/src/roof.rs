@@ -833,12 +833,13 @@ impl Footprint {
     /// Like `build`, with a horizontal overhang of its own for edge i where `eaves[i]` is set:
     /// the roof planes stay, the edge's eave is cut at its own height.
     pub fn build_eaves(&self, eaves: &[Option<f64>]) -> Result<Roof, RoofError> {
-        // tolerances follow the size of the shape, not its distance from the origin: build in a
-        // frame at a whole metre near the centre and move the result back
+        // tolerances follow the size of the shape, not its distance from the origin: far from it,
+        // build in a frame at a whole metre near the centre and move the result back. Within a
+        // kilometre the coordinates stay as given: a shift would only change their last bits.
         let n = self.ring.len().max(1) as f64;
         let mut c = self.ring.iter().fold(v2(0.0, 0.0), |a, &p| a + p) * (1.0 / n);
         c = v2(c.x.round(), c.y.round());
-        if c.x == 0.0 && c.y == 0.0 {
+        if c.x.abs().max(c.y.abs()) <= 1000.0 {
             return self.build_local(eaves);
         }
         let local = Footprint {
