@@ -237,6 +237,10 @@ const INLINE_FRAME: web_time::Duration = web_time::Duration::from_millis(8);
 /// Longest build time of one frame, for a view whose frames are slow (a software rasteriser).
 const INLINE_MAX: web_time::Duration = web_time::Duration::from_millis(250);
 
+/// Pieces without threads in the first frame of a build, however long they take: one alone costs a
+/// whole slow frame to show.
+const INLINE_FIRST: usize = 2;
+
 /// A longer pause than this is no frame: a hidden tab or a view that was not drawn.
 const INLINE_AWAY: web_time::Duration = web_time::Duration::from_secs(3);
 
@@ -318,14 +322,14 @@ impl Workers {
 
     /// Whether one more task may go out. With threads the queue is short (the next frame decides
     /// the order). Without (the browser) a task runs inside `push`: the frame takes them for
-    /// one a frame, more while another as long as the last one still fits `budget`, and no more
-    /// while built data waits for its upload.
-    pub fn has_room(&self, jobs: usize, since: web_time::Instant, budget: web_time::Duration, waiting_upload: bool) -> bool {
+    /// one a frame (`INLINE_FIRST` in the `first` of a build), more while another as long as the
+    /// last one still fits `budget`, and no more while built data waits for its upload.
+    pub fn has_room(&self, jobs: usize, since: web_time::Instant, budget: web_time::Duration, waiting_upload: bool, first: bool) -> bool {
         if self.alive > 0 {
             jobs < self.max_jobs()
         } else {
             let last = web_time::Duration::from_micros(self.shared.last_us.load(Ordering::Relaxed));
-            jobs == 0 || (!waiting_upload && since.elapsed() + last < budget)
+            jobs < if first { INLINE_FIRST } else { 1 } || (!waiting_upload && since.elapsed() + last < budget)
         }
     }
 
@@ -547,13 +551,15 @@ mod tests {
         assert_eq!(inline_budget(Some((ms(2000), none))), INLINE_MAX);
         assert_eq!(inline_budget(Some((ms(60_000), none))), INLINE_FRAME, "back from a hidden tab");
         let (w, since) = (Workers::inline(), web_time::Instant::now() - ms(20));
-        assert!(w.has_room(0, since, INLINE_FRAME, false), "one piece a frame, always");
-        assert!(!w.has_room(1, since, INLINE_FRAME, false));
-        assert!(w.has_room(1, since, INLINE_MAX, false), "a slow view goes on");
+        assert!(w.has_room(0, since, INLINE_FRAME, false, false), "one piece a frame, always");
+        assert!(!w.has_room(1, since, INLINE_FRAME, false, false));
+        assert!(w.has_room(1, since, INLINE_FRAME, false, true), "a build starts with two");
+        assert!(!w.has_room(2, since, INLINE_FRAME, false, true));
+        assert!(w.has_room(1, since, INLINE_MAX, false, false), "a slow view goes on");
         w.shared.last_us.store(300_000, Ordering::Relaxed);
-        assert!(!w.has_room(1, since, INLINE_MAX, false), "the next piece would not fit");
+        assert!(!w.has_room(1, since, INLINE_MAX, false, false), "the next piece would not fit");
         w.shared.last_us.store(0, Ordering::Relaxed);
-        assert!(!w.has_room(1, since, INLINE_MAX, true), "built data waits for its upload");
+        assert!(!w.has_room(1, since, INLINE_MAX, true, false), "built data waits for its upload");
     }
 
     #[test]
