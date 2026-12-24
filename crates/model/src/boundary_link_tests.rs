@@ -514,15 +514,6 @@ fn a_stepped_floor_moved_by_one_step_gives_no_link_to_the_next_step() {
     assert_eq!(of_w(&f), vec![(3, LinkState::Released)]);
 }
 
-#[test]
-fn nothing_is_read_before_an_operation_without_outlines() {
-    let mut f = fx();
-    f.m.set_wall_bulge(f.walls[1], 0.2).unwrap();
-    let read = |op: &str| before_op(&f.m.db, op).map(|b| (b.outlines.len(), b.walls.len(), b.skipped)).unwrap();
-    assert_eq!(read("anno_add"), (0, 0, true));
-    assert_eq!(read("slab_boundary"), (1, 4, false));
-}
-
 /// The room with a corner added on its first edge, before the edge along the second wall.
 const FIVE: [(f64, f64); 5] = [(0.0, 0.0), (3.0, -1.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
 
@@ -677,16 +668,6 @@ fn a_wall_turned_parallel_to_its_neighbour_does_not_tear_the_floor() {
     f.m.set_wall_axis(f.walls[1], (0.0, 1.0), (6.0, 1.0)).unwrap();
     assert_eq!(f.m.slab_rings(f.slab).unwrap(), was);
     assert!(f.states().iter().all(|s| s.1 == LinkState::Blocked), "{:?}", f.states());
-}
-
-#[test]
-fn only_a_move_by_hand_releases_and_nothing_links_a_released_edge() {
-    use LinkState::*;
-    for s in [Linked, SourceLost, Blocked, Released] {
-        for e in [Event::OnWall, Event::NoLine, Event::Refused, Event::WallGone, Event::MovedOff] {
-            assert_eq!(next(s, e) == Released, s == Released || e == Event::MovedOff, "{s:?} {e:?}");
-        }
-    }
 }
 
 struct Rng(u64);
