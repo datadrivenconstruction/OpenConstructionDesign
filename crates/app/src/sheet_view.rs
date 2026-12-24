@@ -418,6 +418,8 @@ pub(crate) struct Finish {
     sums: Vec<Option<f64>>,
     kinds: Vec<schedule::Kind>,
     sort: Option<usize>,
+    /// The column that counts the rows: counted again once they are sorted.
+    count: Option<usize>,
     units: Units,
     label: String,
 }
@@ -428,6 +430,7 @@ pub(crate) fn finish_of(tb: &schedule::Table, u: Units, lang: Lang) -> Finish {
         sums: (0..tb.cols.len()).map(|j| schedule::sum_col(tb, &all, j)).collect(),
         kinds: tb.cols.iter().map(|c| c.kind).collect(),
         sort: tb.cols.iter().position(|c| c.key == "number").or_else(|| tb.cols.iter().position(|c| c.key == "mark")),
+        count: tb.cols.iter().position(|c| c.key == "id"),
         units: u,
         // the word of the sheet's own total line: the sheet then keeps this one, not a second
         label: format!("{}: {{n}}", msg_in(lang, "dset.total", &[])),
@@ -445,6 +448,11 @@ impl Finish {
                     if x.is_empty() { std::cmp::Ordering::Equal } else { schedule::natural(x, y) }
                 })
             });
+        }
+        if let Some(c) = self.count {
+            for (k, cell) in t.rows.iter_mut().filter_map(|r| r.get_mut(c)).enumerate() {
+                *cell = printed_cell(&schedule::Val::N((k + 1) as f64), self.kinds[c], self.units);
+            }
         }
         t
     }
