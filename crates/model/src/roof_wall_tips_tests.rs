@@ -10,12 +10,14 @@ use ddc_geom::math::{v2, Tol};
 use ddc_geom::sketch::{Sketch, SketchCurve};
 
 const T: f64 = 0.4;
+const ELEVATION: f64 = 2.5;
 /// Gable ends at x = 12 and y = 11.
 const PLAN: [(f64, f64); 6] = [(0.0, 0.0), (12.0, 0.0), (12.0, 6.0), (6.0, 6.0), (6.0, 11.0), (0.0, 11.0)];
 
 fn house(slope: f64, overhang: f64) -> (Model, i64, Vec<i64>) {
     let mut m = Model::open(":memory:").unwrap();
-    let level = m.add_level("L0", 0.0).unwrap();
+    // above the ground, so a height taken for an elevation shows
+    let level = m.add_level("L0", ELEVATION).unwrap();
     let layer = |material: &str, thickness| LayerSpec { material: material.into(), thickness };
     let slab_type = m.add_slab_type("Roof", &[layer("Tiles", 0.1), layer("Rafters", 0.2)]).unwrap();
     let wall_type = m.add_wall_type("W", &[layer("Brick", T)]).unwrap();
@@ -53,7 +55,7 @@ fn wall_bodies_under_a_cross_gable_roof_do_not_pierce_it() {
                     let (a, b) = (PLAN[i], PLAN[(i + 1) % PLAN.len()]);
                     let tops = m.wall_top_profile(walls[i]).unwrap().unwrap();
                     let height = tops.iter().fold(0.0, |h, p| p.1.max(h));
-                    Strip { a: v2(a.0, a.1), b: v2(b.0, b.1), layers: vec![Layer::new(T)], offset0: -T / 2.0, base: 0.0, height }
+                    Strip { a: v2(a.0, a.1), b: v2(b.0, b.1), layers: vec![Layer::new(T)], offset0: -T / 2.0, base: ELEVATION, height }
                 })
                 .collect();
             let tol = Tol::default();
@@ -73,7 +75,7 @@ fn wall_bodies_under_a_cross_gable_roof_do_not_pierce_it() {
                     for &v in mesh.triangles.iter().flatten() {
                         let p = mesh.positions[v as usize];
                         let at = v2(p.x, p.y);
-                        own = own.max(p.z - ddc_geom::top::height_at(&tops, (at - s.a).dot(s.dir())));
+                        own = own.max(p.z - s.base - ddc_geom::top::height_at(&tops, (at - s.a).dot(s.dir())));
                         if let Some(z) = g.surface_at(at) {
                             over = over.max(p.z - z);
                         }
