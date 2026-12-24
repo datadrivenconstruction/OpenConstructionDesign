@@ -10,6 +10,8 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 const NEAR: f64 = 0.1;
 /// The part of either route that has to run on the other one.
 const SHARE: f64 = 0.5;
+/// How far an end of a run moves with the one connector it serves, m.
+const STAYS: f64 = 1.0;
 /// Step of the points that put a segment into cells of [`CELL`]: what two segments share lies
 /// within a step of both, so a cell and its neighbours hold every segment that counts.
 const STEP: f64 = 0.8;
@@ -22,9 +24,11 @@ pub(super) type P3 = (f64, f64, f64);
 pub(super) struct One {
     /// System, storey and domain.
     pub class: u64,
-    /// The connectors its ends sit on; none when they sit on none.
+    /// The connectors its ends serve, each end within `AT_PORT` of its own; none when none does.
     pub key: Option<u64>,
     pub points: Vec<P3>,
+    /// Both ends sit on a connector; read of a planned run only.
+    pub both: bool,
 }
 
 fn sub(a: P3, b: P3) -> P3 {
@@ -138,6 +142,13 @@ fn alone(side: &[One]) -> HashMap<u64, Option<usize>> {
     m
 }
 
+/// An end of one run is near an end of the other.
+fn stays(a: &[P3], b: &[P3]) -> bool {
+    let ends = |p: &[P3]| -> Vec<P3> { p.first().into_iter().chain(p.last()).copied().collect() };
+    let b = ends(b);
+    ends(a).into_iter().any(|x| b.iter().any(|y| len(sub(x, *y)) <= STAYS))
+}
+
 /// The stored run of every planned one. `busy`: keys of runs that stay as they are.
 pub(super) fn pair(old: &[One], new: &[One], busy: &HashSet<u64>) -> Vec<Option<usize>> {
     let (of_old, of_new) = places(old, new);
@@ -158,8 +169,8 @@ pub(super) fn pair(old: &[One], new: &[One], busy: &HashSet<u64>) -> Vec<Option<
         if !agree {
             doubt.insert(i);
             of[j] = None;
-        // both sit on the same connectors: however far it went, it went with them
-        } else if old[i].class == n.class {
+        // between two connectors it went where they went, however far; by one alone only a little
+        } else if old[i].class == n.class && (n.both || of_new[j].contains(&i) || stays(&old[i].points, &n.points)) {
             of[j] = Some(i);
         }
     }
@@ -175,7 +186,7 @@ mod tests {
     use super::*;
 
     fn run(key: Option<u64>, points: &[P3]) -> One {
-        One { class: 1, key, points: points.to_vec() }
+        One { class: 1, key, points: points.to_vec(), both: false }
     }
 
     fn of(old: &[One], new: &[One]) -> Vec<Option<usize>> {
@@ -224,14 +235,16 @@ mod tests {
         let old = [run(Some(10), &A)];
         assert_eq!(of(&old, std::slice::from_ref(&near)), [Some(0)]);
         assert_eq!(of(&old, &[run(None, &B)]), [None], "another place, not on the connector");
-        assert_eq!(of(&old, &[run(Some(10), &B)]), [Some(0)], "its connector moved 2 m");
+        let between = |p: &[P3]| One { both: true, ..run(Some(10), p) };
+        assert_eq!(of(&old, &[between(&B)]), [Some(0)], "both its connectors moved 2 m");
+        assert_eq!(of(&old, &[run(Some(10), &B)]), [None], "one connector: not so far");
         assert_eq!(of(&old, &[near.clone(), near.clone()]), [None, None], "twice");
         assert_eq!(pair(&old, &[near], &HashSet::from([10])), [None], "a standing run has it");
     }
 
     #[test]
     fn a_connector_takes_a_run_along_only_when_no_other_answer_stands() {
-        let far = |y: f64| run(Some(10), &[(0.0, y, 3.0), (5.0, y, 3.0)]);
+        let far = |y: f64| One { both: true, ..run(Some(10), &[(0.0, y, 3.0), (5.0, y, 3.0)]) };
         // two runs between the same devices: only the place tells them apart
         let two = [far(0.0), far(2.0)];
         assert_eq!(of(&two, &[far(7.0), far(9.0)]), [None, None]);
@@ -240,6 +253,14 @@ mod tests {
         assert_eq!(of(&[far(0.0)], &[run(Some(11), &B)]), [None]);
         let other = One { class: 2, ..far(2.0) };
         assert_eq!(of(&[far(0.0)], &[other]), [None]);
+    }
+
+    #[test]
+    fn a_branch_from_one_connector_far_off_is_another_run() {
+        let old = [run(Some(10), &A)];
+        let off = [(0.0, 30.0, 3.0), (5.0, 30.0, 3.0)];
+        assert_eq!(of(&old, &[run(Some(10), &off)]), [None]);
+        assert_eq!(of(&old, &[One { both: true, ..run(Some(10), &off) }]), [Some(0)]);
     }
 
     #[test]
@@ -258,7 +279,7 @@ mod tests {
             let one = |n: usize| {
                 let (k, i) = (n / 250, n % 250);
                 let (x, y, z) = ((i % 25) as f64 * 3.0, (i / 25) as f64 * 3.0, k as f64 * 3.0);
-                One { class: 7, key: None, points: vec![(x, y, z), (x + l, y, z)] }
+                One { class: 7, key: None, points: vec![(x, y, z), (x + l, y, z)], both: false }
             };
             (0..25_000).map(one).collect()
         };

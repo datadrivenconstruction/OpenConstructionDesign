@@ -51,24 +51,68 @@ fn ports_of(cx: &CompileCx<'_>, sy: &mut Sync, links: &[(i64, String, SysRef)]) 
 }
 
 /// The class and the key of a planned run, see [`Rec::what`].
-fn what_of(sy: &Sync, ports: Option<&Ports>, sys: SysRef, name: &str, s: &RunSpec) -> (u64, Option<u64>) {
-    let storey = sy.storeys.get(&s.level).map_or("", String::as_str);
+fn what_of(
+    storeys: &BTreeMap<i64, String>,
+    ports: Option<&Ports>,
+    sys: SysRef,
+    name: &str,
+    s: &RunSpec,
+) -> ((u64, Option<u64>), bool) {
+    let storey = storeys.get(&s.level).map_or("", String::as_str);
     let class = fnv(&format!("{name}|{storey}|{}", s.section.domain.name()));
     let mut serves: BTreeSet<&str> = BTreeSet::new();
+    let mut on = 0;
     for e in s.points.first().into_iter().chain(s.points.last()) {
         let c = cell(*e);
+        let mut sits = false;
         for k in 0..27i64 {
             let near = [c[0] + k % 3 - 1, c[1] + k / 3 % 3 - 1, c[2] + k / 9 - 1];
             for (key, at) in ports.and_then(|p| p.get(&(sys, near))).into_iter().flatten() {
                 let d = (at.0 - e.0).powi(2) + (at.1 - e.1).powi(2) + (at.2 - e.2).powi(2);
                 if d < AT_PORT * AT_PORT {
                     serves.insert(key.as_str());
+                    sits = true;
                 }
             }
         }
+        on += u8::from(sits);
     }
     let key = serves.into_iter().collect::<Vec<_>>().join(",");
-    (class, (!key.is_empty()).then(|| fnv(&format!("{class:x}|{key}"))))
+    ((class, (!key.is_empty()).then(|| fnv(&format!("{class:x}|{key}")))), on == 2)
+}
+
+/// Fills the keys records lack (a first build reads no connectors, earlier programs stored
+/// none) from the model as it stands: called before the revision moves anything.
+pub(super) fn keys_before(cx: &CompileCx<'_>, sy: &mut Sync) -> Result<(), PlanError> {
+    let lacks = |r: &Rec| r.table == "mep_run" && matches!(r.what, Some((_, None)));
+    if !sy.prev.recs.values().any(lacks) {
+        return Ok(());
+    }
+    let m = &cx.ed.model;
+    let linked: HashMap<(i64, String), i64> =
+        m.mep_port_links(None)?.into_iter().filter_map(|l| l.system.map(|s| ((l.comp, l.connector), s))).collect();
+    let family: HashMap<i64, i64> = {
+        let sql = "SELECT c.id, t.family FROM comp c JOIN comp_type t ON t.id=c.ctype";
+        let mut st = m.sql().prepare(sql)?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<Result<_, _>>()?
+    };
+    // all connectors in one read, not one a run
+    let mut ports = Ports::new();
+    for p in m.component_ports(None)? {
+        if let Some(sys) = linked.get(&(p.comp, p.name.clone())) {
+            let key = format!("{}:{}:{}", p.comp, family.get(&p.comp).copied().unwrap_or(0), p.name);
+            ports.entry((SysRef::Id(*sys), cell(p.at))).or_default().push((key, p.at));
+        }
+    }
+    let names: HashMap<i64, String> = m.mep_systems()?.into_iter().map(|s| (s.id, s.name)).collect();
+    for r in sy.prev.recs.values_mut().filter(|r| lacks(r)) {
+        let Ok(s) = m.mep_run(r.id) else { continue };
+        let name = names.get(&s.system).map_or("", String::as_str);
+        let ((_, key), _) = what_of(&sy.storeys, Some(&ports), SysRef::Id(s.system), name, &s);
+        r.what = r.what.map(|w| (w.0, key));
+    }
+    Ok(())
 }
 
 /// A stored run in the plan: its place there, its slot and its record.
@@ -286,11 +330,12 @@ pub(super) fn sync(
     } else {
         None
     };
-    let whats: Vec<Option<(u64, Option<u64>)>> = specs
+    let read: Vec<((u64, Option<u64>), bool)> = specs
         .iter()
         .zip(&build.runs)
-        .map(|(s, r)| Some(what_of(&*sy, ports.as_ref(), r.0, &name_of(r.0), s)))
+        .map(|(s, r)| what_of(&sy.storeys, ports.as_ref(), r.0, &name_of(r.0), s))
         .collect();
+    let whats: Vec<Option<(u64, Option<u64>)>> = read.iter().map(|x| Some(x.0)).collect();
     for (rel, j) in &kept {
         if let Some(r) = sy.recs.get_mut(rel) {
             r.what = whats[*j];
@@ -314,18 +359,20 @@ pub(super) fn sync(
             // a record of an earlier program does not say what its run is
             let Some((class, key)) = r.what else { continue };
             let Ok(s) = cx.ed.model.mep_run(r.id) else { continue };
-            old.push(One { class, key, points: framed(&*cx, &s) });
+            old.push(One { class, key, points: framed(&*cx, &s), both: false });
             known.push(i);
         }
         for &j in &open {
             let (class, key) = whats[j].unwrap_or_default();
-            new.push(One { class, key, points: framed(&*cx, &specs[j]) });
+            new.push(One { class, key, points: framed(&*cx, &specs[j]), both: read[j].1 });
         }
     }
     let of: Vec<Option<usize>> = if old.is_empty() {
         vec![None; open.len()]
     } else {
-        let busy: HashSet<u64> = kept.iter().filter_map(|(_, j)| whats[*j].and_then(|w| w.1)).collect();
+        let mut busy: HashSet<u64> = kept.iter().filter_map(|(_, j)| whats[*j].and_then(|w| w.1)).collect();
+        // a run changed by hand stays in the model: a twin of it has no key of its own
+        busy.extend(gone.iter().filter(|g| g.1.table == "mep_run").filter_map(|g| g.1.what.and_then(|w| w.1)));
         same::pair(&old, &new, &busy)
     };
     let to: Vec<Option<usize>> = of.into_iter().map(|i| i.map(|i| known[i])).collect();
