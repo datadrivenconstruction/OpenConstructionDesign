@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (próprio)",
  "materials.mat.typical_check": "Os valores típicos precisam ser verificados para o produto real.",
  "materials.mat.density_none": "não definida, o peso próprio não é considerado",
- "materials.run_no_density": "A densidade de pelo menos um material não estava definida: seu peso próprio não é considerado nestes resultados."
+ "materials.run_no_density": "A densidade de pelo menos um material não estava definida: seu peso próprio não é considerado nestes resultados.",
+ "materials.mat.value_agent": "{value} (inserido pelo agente de IA, não confirmado)",
+ "materials.mat.value_unsourced": "{value}, sem fonte",
+ "materials.mat.source_none": "sem fonte",
+ "materials.mat.agent_note": "O agente de IA inseriu: {list}. Confirme estes valores ou insira os seus.",
+ "materials.mat.confirm_agent": "Confirmar os valores do agente",
+ "materials.run_values_agent": "Alguns valores de material destes resultados foram inseridos pelo agente de IA e não estão confirmados.",
+ "materials.run_values_unsourced": "Alguns valores de material destes resultados estão sem fonte."
 }

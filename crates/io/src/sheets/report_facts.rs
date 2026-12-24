@@ -143,7 +143,7 @@ impl<'a> Facts<'a> {
                     }
                 };
                 let weight = i.lacks_weight.then_some("materials.run_no_density");
-                let warnings = i.values.warning().into_iter().chain(weight);
+                let warnings = i.values.warning().into_iter().chain(weight).chain(i.origin.iter().copied());
                 let value = warnings.fold(value, |v, k| format!("{v}; {}", self.t(k)));
                 let label = format!("{}: {}", self.t("calc.review.label"), self.t(&format!("calc.review.kind.{kind}")));
                 Row { id: format!("{section}.review.{}", i.scope), label, fact: Fact::Known(value), cells: vec![] }

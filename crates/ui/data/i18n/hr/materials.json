@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (vlastito)",
  "materials.mat.typical_check": "Tipične vrijednosti treba provjeriti za stvarni proizvod.",
  "materials.mat.density_none": "nije zadana, vlastita težina se ne uračunava",
- "materials.run_no_density": "Gustoća barem jednog materijala nije bila zadana: njegova vlastita težina nije uračunata u ove rezultate."
+ "materials.run_no_density": "Gustoća barem jednog materijala nije bila zadana: njegova vlastita težina nije uračunata u ove rezultate.",
+ "materials.mat.value_agent": "{value} (unio AI agent, nepotvrđeno)",
+ "materials.mat.value_unsourced": "{value}, bez izvora",
+ "materials.mat.source_none": "bez izvora",
+ "materials.mat.agent_note": "AI agent je unio: {list}. Potvrdite te vrijednosti ili unesite svoje.",
+ "materials.mat.confirm_agent": "Potvrdi agentove vrijednosti",
+ "materials.run_values_agent": "Neke vrijednosti materijala u ovim rezultatima unio je AI agent i nisu potvrđene.",
+ "materials.run_values_unsourced": "Neke vrijednosti materijala u ovim rezultatima su bez izvora."
 }

@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (خودتان)",
  "materials.mat.typical_check": "مقادیر معمول باید برای محصول واقعی بررسی شوند.",
  "materials.mat.density_none": "تعیین نشده، وزن خود به حساب نمی‌آید",
- "materials.run_no_density": "چگالی دست‌کم یکی از مصالح تعیین نشده بود: وزن خود آن در این نتایج به حساب نیامده است."
+ "materials.run_no_density": "چگالی دست‌کم یکی از مصالح تعیین نشده بود: وزن خود آن در این نتایج به حساب نیامده است.",
+ "materials.mat.value_agent": "{value} (وارد شده توسط عامل هوش مصنوعی، تأیید نشده)",
+ "materials.mat.value_unsourced": "{value}، بدون منبع",
+ "materials.mat.source_none": "بدون منبع",
+ "materials.mat.agent_note": "عامل هوش مصنوعی وارد کرد: {list}. این مقادیر را تأیید کنید یا مقدار خودتان را وارد کنید.",
+ "materials.mat.confirm_agent": "تأیید مقادیر عامل",
+ "materials.run_values_agent": "برخی مقادیر مصالح در این نتایج را عامل هوش مصنوعی وارد کرده و تأیید نشده‌اند.",
+ "materials.run_values_unsourced": "برخی مقادیر مصالح در این نتایج منبع ندارند."
 }

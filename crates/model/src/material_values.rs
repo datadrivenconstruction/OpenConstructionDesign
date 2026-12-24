@@ -81,6 +81,8 @@ pub struct MatValue {
     pub si: Option<f64>,
     /// Given or confirmed by the user, not only present in the project.
     pub given: bool,
+    /// Entered by the AI agent and not yet confirmed by the user.
+    pub agent: bool,
     pub source: String,
 }
 
@@ -146,7 +148,7 @@ pub fn material_values_from_json(v: &Value) -> Result<Vec<MatSet>, Error> {
 /// The stored values as [`material_values_from_json`] reads them; `unconfirmed` names those that
 /// nobody has given or confirmed.
 pub fn material_values_to_json(values: &[MatValue]) -> Value {
-    let (mut o, mut source, mut open) = (Map::new(), Map::new(), vec![]);
+    let (mut o, mut source, mut open, mut by_ai) = (Map::new(), Map::new(), vec![], vec![]);
     for v in values {
         o.insert(v.key.id().into(), json!(v.si.map(|x| v.key.shown(x))));
         if !v.source.is_empty() {
@@ -155,12 +157,18 @@ pub fn material_values_to_json(values: &[MatValue]) -> Value {
         if v.si.is_some() && !v.given {
             open.push(v.key.id());
         }
+        if v.agent {
+            by_ai.push(v.key.id());
+        }
     }
     if !source.is_empty() {
         o.insert("source".into(), Value::Object(source));
     }
     if !open.is_empty() {
         o.insert("unconfirmed".into(), json!(open));
+    }
+    if !by_ai.is_empty() {
+        o.insert("entered_by_ai".into(), json!(by_ai));
     }
     Value::Object(o)
 }
@@ -203,25 +211,41 @@ impl Model {
         let marks: Value = marks.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
         Ok(MatKey::ALL.map(|key| {
             let (si, mark) = (si[key as usize], &marks[key.id()]);
-            let given = si.zip(mark["si"].as_f64()).is_some_and(|(a, b)| same(a, b));
-            let source = mark["source"].as_str().filter(|_| given).unwrap_or("").to_string();
-            MatValue { key, si, given, source }
+            let marked = si.zip(mark["si"].as_f64()).is_some_and(|(a, b)| same(a, b));
+            let agent = marked && mark["by"] == "agent";
+            let source = mark["source"].as_str().filter(|_| marked).unwrap_or("").to_string();
+            MatValue { key, si, given: marked && !agent, agent, source }
         }))
     }
 
     /// Sets values that the user gave or confirmed, one undo step for all of them. The same
     /// values with the same sources again change nothing.
     pub fn set_material_values(&mut self, name: &str, set: &[MatSet]) -> Result<(), Error> {
+        self.write_material_values(name, set, false)
+    }
+
+    /// Values an AI agent stores: marked as such, never as given by the user. A value the user
+    /// gave stays theirs while neither the number nor its source changes.
+    pub fn set_material_values_by_agent(&mut self, name: &str, set: &[MatSet]) -> Result<(), Error> {
+        self.write_material_values(name, set, true)
+    }
+
+    fn write_material_values(&mut self, name: &str, set: &[MatSet], agent: bool) -> Result<(), Error> {
         let old = self.material_values(name)?;
         let mut new = old.clone();
         for s in set {
             let v = &mut new[s.key as usize];
             let kept = v.si.zip(s.si).is_some_and(|(a, b)| same(a, b));
+            let source = s.source.trim();
+            if agent && kept && v.given && (source.is_empty() || source == v.source) {
+                continue;
+            }
             if !kept {
                 v.si = s.si;
             }
-            v.given = s.si.is_some();
-            v.source = if v.given { s.source.trim().to_string() } else { String::new() };
+            v.given = !agent && s.si.is_some();
+            v.agent = agent && s.si.is_some();
+            v.source = if s.si.is_some() { source.to_string() } else { String::new() };
         }
         // a value that came from a file is judged only when it is given
         let has = |k: MatKey| set.iter().any(|s| s.key == k);
@@ -234,8 +258,12 @@ impl Model {
             return Ok(());
         }
         let mut marks = Map::new();
-        for v in new.iter().filter(|v| v.given) {
-            marks.insert(v.key.id().into(), json!({ "si": v.si, "source": v.source }));
+        for v in new.iter().filter(|v| v.given || v.agent) {
+            let mut mark = json!({ "si": v.si, "source": v.source });
+            if v.agent {
+                mark["by"] = json!("agent");
+            }
+            marks.insert(v.key.id().into(), mark);
         }
         let marks = (!marks.is_empty()).then(|| Value::Object(marks).to_string());
         let density = has(MatKey::Density);
@@ -292,6 +320,23 @@ mod tests {
         assert_eq!(m.change_head(), head);
         m.undo().unwrap();
         assert_eq!(m.material_values("Steel part").unwrap(), before);
+    }
+
+    #[test]
+    fn what_the_agent_stores_is_never_the_users_until_confirmed() {
+        let mut m = steel();
+        give(&mut m, json!({"e_gpa": 210, "source": "certificate 7"})).unwrap();
+        let ai = |m: &mut Model, v: Value| m.set_material_values_by_agent("Steel part", &material_values_from_json(&v).unwrap());
+        ai(&mut m, json!({"e_gpa": 210, "yield_mpa": 235, "source": {"yield_mpa": "sheet 2"}})).unwrap();
+        let v = m.material_values("Steel part").unwrap();
+        assert!(v[0].given && !v[0].agent && v[0].source == "certificate 7", "{v:?}");
+        assert!(!v[2].given && v[2].agent && v[2].source == "sheet 2", "{v:?}");
+        ai(&mut m, json!({"e_gpa": 200})).unwrap();
+        let v = m.material_values("Steel part").unwrap();
+        assert!(!v[0].given && v[0].agent && v[0].source.is_empty(), "{v:?}");
+        give(&mut m, json!({"yield_mpa": 235, "source": "sheet 2"})).unwrap();
+        let v = m.material_values("Steel part").unwrap();
+        assert!(v[2].given && !v[2].agent, "{v:?}");
     }
 
     #[test]

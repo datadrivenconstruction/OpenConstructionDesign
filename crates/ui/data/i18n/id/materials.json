@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (sendiri)",
  "materials.mat.typical_check": "Nilai khas harus diperiksa untuk produk yang sebenarnya.",
  "materials.mat.density_none": "belum diisi, berat sendiri tidak dihitung",
- "materials.run_no_density": "Massa jenis setidaknya satu material belum diisi: berat sendirinya tidak dihitung dalam hasil ini."
+ "materials.run_no_density": "Massa jenis setidaknya satu material belum diisi: berat sendirinya tidak dihitung dalam hasil ini.",
+ "materials.mat.value_agent": "{value} (dimasukkan agen AI, belum dikonfirmasi)",
+ "materials.mat.value_unsourced": "{value}, tanpa sumber",
+ "materials.mat.source_none": "tanpa sumber",
+ "materials.mat.agent_note": "Agen AI memasukkan: {list}. Konfirmasi nilai ini atau masukkan nilai Anda sendiri.",
+ "materials.mat.confirm_agent": "Konfirmasi nilai dari agen",
+ "materials.run_values_agent": "Sebagian nilai material pada hasil ini dimasukkan agen AI dan belum dikonfirmasi.",
+ "materials.run_values_unsourced": "Sebagian nilai material pada hasil ini tanpa sumber."
 }

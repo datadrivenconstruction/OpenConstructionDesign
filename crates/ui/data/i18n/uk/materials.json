@@ -28,5 +28,12 @@
  "materials.mat.value_own": "{value} (власне)",
  "materials.mat.typical_check": "Типові значення потрібно перевірити для реального виробу.",
  "materials.mat.density_none": "не задано, власна вага не враховується",
- "materials.run_no_density": "Густину щонайменше одного матеріалу не було задано: його власна вага в цих результатах не врахована."
+ "materials.run_no_density": "Густину щонайменше одного матеріалу не було задано: його власна вага в цих результатах не врахована.",
+ "materials.mat.value_agent": "{value} (внесено ШІ-агентом, не підтверджено)",
+ "materials.mat.value_unsourced": "{value}, без джерела",
+ "materials.mat.source_none": "без джерела",
+ "materials.mat.agent_note": "ШІ-агент вніс: {list}. Підтвердьте ці значення або введіть свої.",
+ "materials.mat.confirm_agent": "Підтвердити значення агента",
+ "materials.run_values_agent": "Частину значень матеріалів у цих результатах вніс ШІ-агент, і вони не підтверджені.",
+ "materials.run_values_unsourced": "Частина значень матеріалів у цих результатах без джерела."
 }
