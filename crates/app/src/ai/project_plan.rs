@@ -786,6 +786,8 @@ struct Sync {
     slot0: u32,
     prev: Stored,
     recs: BTreeMap<u32, Rec>,
+    /// Walls changed by hand since Apply: the revision leaves them, and the openings they hold.
+    held: BTreeSet<i64>,
     /// Slots created or changed now: their rows are hashed at the end.
     fresh: BTreeSet<u32>,
     roles: BTreeMap<u32, WallRole>,
@@ -1136,6 +1138,10 @@ fn sync_group(
             }
             continue;
         }
+        if held_opening(cx, sy, &w)? {
+            flush(cx, out, sy, &mut run)?;
+            continue;
+        }
         let Some(r) = prev else {
             run.push(w);
             continue;
@@ -1175,6 +1181,76 @@ fn sync_group(
     flush(cx, out, sy, &mut run)
 }
 
+fn held_walls(m: &Model, recs: &BTreeMap<u32, Rec>) -> Result<BTreeSet<i64>, PlanError> {
+    let mut held = BTreeSet::new();
+    for r in recs.values().filter(|r| r.table == "wall" && r.row != 0) {
+        if row_hash(m, "wall", r.id)?.is_some_and(|now| now != r.row) {
+            held.insert(r.id);
+        }
+    }
+    Ok(held)
+}
+
+fn host_of(m: &Model, opening: i64) -> Result<Option<i64>, PlanError> {
+    let sql = "SELECT wall FROM opening WHERE id=?1";
+    Ok(m.sql().query_row(sql, [opening], |r| r.get(0)).optional()?)
+}
+
+/// A wall changed by hand keeps its openings where they are, and takes another of the revision
+/// only where it fits. `true`: nothing is written for this slot, and the card says so.
+fn held_opening(cx: &mut CompileCx<'_>, sy: &mut Sync, w: &Want) -> Result<bool, PlanError> {
+    let NewElem::Opening { along, width, height, sill, kind, .. } = &w.elem else {
+        return Ok(false);
+    };
+    let prev = sy.prev.recs.get(&w.rel).cloned();
+    let at = match &prev {
+        Some(r) => host_of(&cx.ed.model, r.id)?,
+        None => None,
+    };
+    if let (Some(r), Some(wall)) = (&prev, at.filter(|w| sy.held.contains(w))) {
+        if fnv(&format!("{:?}", w.elem)) != r.intent {
+            let why = format!("its wall {wall} was changed by hand: kept where it is");
+            skip(cx, "opening", r.id, &why);
+        }
+        sy.recs.insert(w.rel, r.clone());
+        return Ok(true);
+    }
+    let target = w.wall_rel.and_then(|r| cx.slots.get(&(sy.slot0 + r)).copied());
+    let Some(target) = target.filter(|w| sy.held.contains(w)) else {
+        return Ok(false);
+    };
+    // an opening deleted by hand is named by the caller
+    if prev.is_some() && at.is_none() {
+        return Ok(false);
+    }
+    let asked = OpeningSpec { along: *along, width: *width, sill: *sill, height: *height, kind: kind.clone() };
+    let m = &cx.ed.model;
+    let o = m.snap_opening(target, &asked)?;
+    let sql = "SELECT count(*) FROM opening WHERE wall=?1 AND id<>?2 AND along<?3-1e-6 AND along+width>?4+1e-6 \
+               AND sill<?5-1e-6 AND sill+height>?6+1e-6";
+    let own = prev.as_ref().map_or(0, |r| r.id);
+    let ends = (o.along + o.width, o.sill + o.height);
+    let taken: i64 = m.sql().query_row(sql, rusqlite::params![target, own, ends.0, o.along, ends.1, o.sill], |r| r.get(0))?;
+    if taken == 0 && m.opening_fits(target, &o).is_ok() {
+        return Ok(false);
+    }
+    match prev {
+        Some(r) => {
+            let why = format!("wall {target} was changed by hand and has no room for it there: kept where it is");
+            skip(cx, "opening", r.id, &why);
+            sy.recs.insert(w.rel, r);
+        }
+        None => {
+            let why = format!(
+                "changed by hand, and a new {kind} of the revision, {} mm wide, does not fit it: left out",
+                (width * 1000.0).round() as i64
+            );
+            skip(cx, "wall", target, &why);
+        }
+    }
+    Ok(true)
+}
+
 /// Stored slots the builder no longer asks for: deleted, unless changed by hand since. The slot
 /// of a run says nothing about it: its network decides.
 fn delete_gone(
@@ -1201,7 +1277,17 @@ fn delete_gone(
                 skip(cx, &r.table, r.id, why);
                 sy.recs.insert(rel, r);
             }
-            Some(_) => delete(cx, out, &r)?,
+            Some(_) => {
+                let at = if r.table == "opening" { host_of(&cx.ed.model, r.id)? } else { None };
+                match at.filter(|w| sy.held.contains(w)) {
+                    Some(wall) => {
+                        let why = format!("its wall {wall} was changed by hand: kept although the revision removes it");
+                        skip(cx, "opening", r.id, &why);
+                        sy.recs.insert(rel, r);
+                    }
+                    None => delete(cx, out, &r)?,
+                }
+            }
         }
     }
     Ok(())
@@ -2541,6 +2627,7 @@ pub fn compile(
         slot0: op.slot0,
         prev,
         recs: BTreeMap::new(),
+        held: BTreeSet::new(),
         fresh: BTreeSet::new(),
         roles: BTreeMap::new(),
         sem: BTreeMap::new(),
@@ -2577,6 +2664,7 @@ pub fn compile(
         lows.push(low);
     }
     settle_levels(cx, out, &mut sy, &mut pick)?;
+    sy.held = held_walls(&cx.ed.model, &sy.prev.recs)?;
     let mut own = std::mem::take(&mut pick.own);
     let used: Vec<i64> = pick.claimed.iter().copied().collect();
     let sys = structure::system(spec.design.structure);
