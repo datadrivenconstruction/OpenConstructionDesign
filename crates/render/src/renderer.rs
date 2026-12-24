@@ -818,7 +818,9 @@ fn build_pipeline(device: &wgpu::Device, p: P) -> wgpu::RenderPipeline {
         write_mask: wgpu::ColorWrites::ALL,
     })];
     let constants = p.feat.constants();
-    let options = wgpu::PipelineCompilationOptions { constants: &constants, ..Default::default() };
+    // the full set is the defaults: none are passed, so a module without overrides takes `FULL`
+    let constants: &[_] = if p.feat == Feat::FULL { &[] } else { &constants };
+    let options = wgpu::PipelineCompilationOptions { constants, ..Default::default() };
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(p.entry.0),
         layout: Some(p.layout),
@@ -2104,6 +2106,8 @@ impl Renderer {
 
     /// Puts the programs for `need` in use. `false`: none that can draw this view are linked yet.
     fn ensure_feat(&mut self, device: &wgpu::Device, need: Feat) -> bool {
+        // a set the device refused is replaced by the full one
+        let need = if self.refused.contains(&need) { Feat::FULL } else { need };
         if self.feat == need {
             return true;
         }
@@ -2124,6 +2128,11 @@ impl Renderer {
             };
             if !ok {
                 self.refused.insert(need);
+                if !covers {
+                    // the next frame asks for the full set; refused too: nothing can draw this view
+                    self.health.usable &= need != Feat::FULL;
+                    self.unrest();
+                }
                 return covers;
             }
             self.spare.insert(need, geo);
@@ -2155,7 +2164,8 @@ impl Renderer {
             .iter()
             .map(|old| {
                 let mut set = MainSet::build(device, &self.main_layout, &self.shader, old.samples, old.format, feat);
-                if let (Some(_), Some((_, module))) = (&old.real, &self.real_module) {
+                // a set still on other looks is left without: `ensure_real` builds it when it is drawn
+                if let (Some(_), Some((_, module))) = (&old.real, self.real_module.as_ref().filter(|m| m.0 == old.looks)) {
                     let (faces, glass) = real_pipelines(device, &self.real_layout, module, old.samples, old.format, feat);
                     (set.real, set.real_glass, set.looks) = (Some(faces), glass, old.looks);
                 }
