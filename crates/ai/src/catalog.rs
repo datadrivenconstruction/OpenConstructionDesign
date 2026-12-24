@@ -2061,7 +2061,7 @@ fn underlay_detail() -> Schema {
 
 pub const PLAN_FROM_IMAGE: &str = "plan_from_image";
 
-const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. In plan give each door its hinge and opens_into, each room its printed area, and the furniture, stairs and curved railings drawn, each with a confidence. Doors it is not sure of come back in check: ask the person. Then compare with place_underlay compare. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.";
+const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing, never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall); what does not fit comes back as check. In plan give each door its hinge and opens_into, each room its printed area, and always furniture, stairs, terraces and railings ([] when none), each row with a confidence; what is left out or unsure comes back in check. A picture is laid under the plan and differences listed: tell the person them before saying done. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m, or width_m / height_m of the drawn plan. A vector PDF page uses the sheet scale found or `scale`; a scanned PDF page is read as a picture, with `scale` and where the scan lies on the sheet. Room labels you read may go in as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a vector PDF}]. Reads below min_confidence come back as `check`. Draft only: nothing reaches the model before Apply.";
 
 fn plan_reading() -> Schema {
     let list = |what, item| opt(desc(what, arr_max(item, 400)));
@@ -2071,9 +2071,10 @@ fn plan_reading() -> Schema {
         ("doors", list("[x, y, width, hinge, opens_into, confidence]: centre on the wall axis; hinge the north, south, east or west jamb; opens_into a room name or side", arr_max(one_of(vec![num(), str_max(100)]), 6))),
         ("windows", list("[x, y, width]: centre on the wall axis", arr_max(num(), 3))),
         ("rooms", list("[name, x, y, area_m2, confidence]", arr_max(one_of(vec![str_max(100), num()]), 5))),
-        ("furniture", list("[family, x, y, rotation_deg, confidence, type]", arr_max(one_of(vec![str_max(100), num()]), 6))),
-        ("stairs", list("[x0, y0, x1, y1, width, confidence], from the bottom of the flight up", arr_max(num(), 6))),
-        ("railings", list("{path: [[x, y] or {arc: [x, y]}, ...], confidence}", map())),
+        ("furniture", list("Required, [] when none: [family, x, y, rotation_deg, confidence, type]", arr_max(one_of(vec![str_max(100), num()]), 6))),
+        ("stairs", list("Required, [] when none: [x0, y0, x1, y1, width, confidence], from the bottom of the flight up", arr_max(num(), 6))),
+        ("terraces", list("Required, [] when none: {outer: [[x, y] or {arc: [x, y]}, ...], confidence}", map())),
+        ("railings", list("Required, [] when none: {path: [[x, y] or {arc: [x, y]}, ...], confidence}", map())),
         ("dims", opt(desc("Printed dimension chains between wall axes that start at the origin, each a list of mm", obj(vec![("x", chains()), ("y", chains())])))),
     ])
 }
@@ -3955,7 +3956,7 @@ fn add_railing() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("path", opt(desc("Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level", arr_max(arr_max(num(), 3), 500)))),
+        ("path", opt(desc("Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level; {arc: [x, y]} between two points curves through it", arr_max(one_of(vec![arr_max(num(), 3), map()]), 500)))),
         ("stair", opt(desc("Instead of a path: stair:ID, the railing follows its edge", str_max(40)))),
         ("side", opt(desc("With stair: left, right or both (default both), as seen going up", str_max(10)))),
         ("level", opt(desc("With path: level:ID or the exact name; default the current level", str_max(80)))),

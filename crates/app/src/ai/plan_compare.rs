@@ -44,6 +44,8 @@ struct Facts {
     furniture: Option<Vec<P>>,
     stairs: Option<Vec<P>>,
     railings: Option<Vec<(P, P)>>,
+    /// The middle of each terrace drawn.
+    terraces: Vec<P>,
 }
 
 pub struct Difference {
@@ -176,6 +178,25 @@ pub fn read_picture(c: &Core, bytes: &[u8], m_per_px: f64) -> Result<PictureRead
     Ok(PictureRead { walls, gaps })
 }
 
+/// Metres per pixel of the picture found by laying its walls on the walls of a reading, which
+/// is in metres; none when they do not meet.
+pub fn scale_of_reading(c: &Core, bytes: &[u8], (w, h): (u32, u32), walls: &[Line]) -> Option<f64> {
+    let span = |l: &[Line]| {
+        let p = || l.iter().flat_map(|w| [w.a, w.b]);
+        let of = |f: fn(P) -> f64| p().map(f).fold(f64::MIN, f64::max) - p().map(f).fold(f64::MAX, f64::min);
+        (!l.is_empty()).then(|| of(|q| q.0) + of(|q| q.1))
+    };
+    let real = span(walls)?;
+    // the plan is taken to fill most of the picture, then measured again at what that gives
+    let mut m = real / (0.8 * f64::from(w + h));
+    let mut read = read_picture(c, bytes, m).ok()?;
+    for _ in 0..2 {
+        m *= real / span(&read.walls).filter(|s| *s > 0.0)?;
+        read = read_picture(c, bytes, m).ok()?;
+    }
+    shift_between(&read.walls, walls, 0.3).map(|_| m)
+}
+
 fn facts_of_picture(r: PictureRead, s: P) -> Facts {
     Facts {
         walls: r.walls.iter().map(|w| Line { a: add(w.a, s), b: add(w.b, s) }).collect(),
@@ -221,6 +242,15 @@ fn facts_of_reading(plan: &J, model: &[Line], tol: f64) -> Result<Facts, String>
         rooms: given("rooms").then_some(rooms),
         furniture: given("furniture").then(|| plan_extras::furniture(plan).iter().filter_map(|f| f.as_ref().ok()).map(|f| add(f.at, s)).collect()),
         stairs: given("stairs").then(|| plan_extras::stairs(plan).iter().filter_map(|f| f.as_ref().ok()).map(|f| add(f.from, s)).collect()),
+        terraces: plan_extras::terraces(plan)
+            .into_iter()
+            .filter_map(Result::ok)
+            .map(|t| {
+                let n = t.path.len() as f64;
+                let sum = t.path.iter().fold((0.0, 0.0), |a, p| add(a, *p));
+                add((sum.0 / n, sum.1 / n), s)
+            })
+            .collect(),
         railings: given("railings").then(|| {
             let ok = plan_extras::railings(plan).into_iter().filter_map(Result::ok);
             ok.filter_map(|r| Some((add(*r.path.first()?, s), add(*r.path.last()?, s)))).collect()
@@ -279,7 +309,34 @@ fn model_facts(c: &Core, level: i64) -> Result<Facts, String> {
         furniture: Some(furniture),
         stairs: Some(stairs),
         railings: Some(ends.into_values().collect()),
+        terraces: vec![],
     })
+}
+
+/// The outer ring of every floor slab of the level.
+fn floors(c: &Core, level: i64) -> Result<Vec<Vec<P>>, String> {
+    let points: Vec<(i64, f64, f64)> = rows(
+        c,
+        "SELECT v.slab, v.x, v.y FROM slab_vertex v JOIN slab s ON s.id=v.slab WHERE s.level=?1 AND v.ring=0 ORDER BY v.slab, v.idx",
+        level,
+        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+    )?;
+    let mut rings: std::collections::BTreeMap<i64, Vec<P>> = Default::default();
+    for (id, x, y) in points {
+        rings.entry(id).or_default().push((x, y));
+    }
+    Ok(rings.into_values().collect())
+}
+
+fn inside(p: P, ring: &[P]) -> bool {
+    let mut odd = false;
+    for (i, a) in ring.iter().enumerate() {
+        let b = ring[(i + 1) % ring.len()];
+        if (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) / (b.1 - a.1) * (b.0 - a.0) {
+            odd = !odd;
+        }
+    }
+    odd
 }
 
 fn kind(door: bool) -> &'static str {
@@ -403,6 +460,12 @@ pub fn compare(c: &Core, level: i64, plan: &J, read: Option<PictureRead>, shift:
     match (&drawn.railings, &built.railings) {
         (Some(d), Some(b)) => places_differ("railing", d, b, ends, |r| r.0, &mut out),
         _ => not_compared.push("railing"),
+    }
+    let floors = floors(c, level)?;
+    for t in &drawn.terraces {
+        if !floors.iter().any(|f| inside(*t, f)) {
+            out.push(diff("terrace drawn, not in the model", *t));
+        }
     }
     Ok(Report { differences: out, not_compared })
 }

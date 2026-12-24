@@ -462,7 +462,9 @@ pub fn add_railing(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let (spec, both) = match (a["path"].is_null(), a["stair"].is_null()) {
         (false, true) => {
             let level = level_or_current(c, a)?;
-            let path = points(a, "path", true)?;
+            let mut call = json!({"items": [{"path": a["path"]}]});
+            super::arc_points::expand(&mut call)?;
+            let path = points(&call["items"][0], "path", true)?;
             (RailingSpec::new(level, RailingHost::Path(path)), false)
         }
         (true, false) => {

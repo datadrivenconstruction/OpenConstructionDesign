@@ -122,3 +122,85 @@ fn a_drawn_picture_is_compared_by_its_own_read() {
     let found = call(&mut r, "place_underlay", json!({"id": 1, "width_m": wide / 100.0, "anchor": anchor, "compare": true}));
     assert_eq!(found["difference_count"], 0, "{found}");
 }
+
+#[test]
+fn what_the_reading_leaves_out_is_named_and_empty_lists_are_not() {
+    let (_, silent) = built(&house());
+    let text = silent.to_string();
+    assert!(text.contains("not read") && text.contains("furniture, stairs, terraces, railings"), "{text}");
+    let mut plan = house();
+    for k in ["furniture", "stairs", "railings"] {
+        plan[k] = json!([]);
+    }
+    plan["terraces"] = json!([{"outer": [[0, 0], [0, -2], {"arc": [4, -3]}, [8, -2], [8, 0]], "confidence": 0.9}]);
+    let (ed, said) = built(&plan);
+    assert!(!said.to_string().contains("not read"), "{said}");
+    assert_eq!(said["found"]["terraces"], 1, "{said}");
+    let slabs: i64 = ed.model.sql().query_row("SELECT count(*) FROM slab", [], |r| r.get(0)).unwrap();
+    assert_eq!(slabs, 1);
+}
+
+/// The user's picture, no scale given: it is found from the reading, the picture is laid under
+/// the plan and the differences come with the draft, the unbuilt furniture among them.
+#[test]
+fn a_plan_from_a_picture_comes_with_the_picture_under_it_and_the_differences() {
+    let w = |a: (f64, f64), b: (f64, f64), t: f64| SynthWall { a, b, thickness: t };
+    let o = |wall: usize, along: f64, width: f64, door: bool| SynthOpening { wall, along, width, door };
+    let drawn = SynthPlan {
+        walls: vec![
+            w((0.0, 0.0), (8.0, 0.0), 0.3),
+            w((8.0, 0.0), (8.0, 4.0), 0.3),
+            w((8.0, 4.0), (0.0, 4.0), 0.3),
+            w((0.0, 4.0), (0.0, 0.0), 0.3),
+            w((4.0, 0.0), (4.0, 4.0), 0.12),
+        ],
+        openings: vec![o(4, 1.5, 0.9, true), o(0, 5.25, 1.5, false)],
+    };
+    let (img, _) = drawn.render(100.0, 1.0, WallStyle::Filled);
+    let mut r = with_picture(&Editor::new_in_memory().unwrap(), "drawn.png", img.to_png().unwrap());
+    let plan = json!({
+        "walls": [[0, 0, 8, 0, 0.3], [8, 0, 8, 4, 0.3], [8, 4, 0, 4, 0.3], [0, 4, 0, 0, 0.3], [4, 0, 4, 4, 0.12]],
+        "doors": [[4, 1.95, 0.9]],
+        "windows": [[6, 0, 1.5]],
+        "furniture": [["no such piece", 2, 2, 0, 0.9]],
+    });
+    let o = r.call("plan_from_image", &json!({"title": "Plan", "id": 1, "plan": plan}));
+    assert!(!o.is_error, "{}", o.text);
+    let reply: J = serde_json::from_str(&o.text).unwrap_or_else(|_| panic!("{}", o.text));
+    assert_eq!(r.core_mut().placed.len(), 1, "{reply}");
+    assert_eq!(reply["difference_count"], 1, "{reply}");
+    assert!(reply["differences"][0]["what"] == "furniture drawn, not in the model", "{reply}");
+}
+
+/// A curved railing is curved in the model, its 3D body, its plan outline and the IFC file.
+#[test]
+fn a_railing_along_an_arc_is_built_curved_everywhere() {
+    let path = json!([[0, 0], {"arc": [3, -1]}, [6, 0]]);
+    // the circle through the three points
+    let (cy, radius) = (4.0, 5.0);
+    let on_arc = |x: f64, y: f64, off: f64| ((x - 3.0).hypot(y - cy) - radius).abs() < off;
+    for (tool, args) in [
+        ("add_railing", json!({"title": "r", "path": path})),
+        ("create_elements", json!({"title": "r", "cat": "railing", "items": [{"path": path}]})),
+    ] {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let mut r = PureRun::of_editor(&ed, "arc");
+        call(&mut r, tool, args);
+        r.apply(&mut ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+        let level = ed.levels()[0].0;
+        let id = ed.model.railings(level).unwrap()[0];
+        let points = ed.model.railing_path(id).unwrap();
+        assert!(points.len() > 8 && points.iter().all(|p| on_arc(p.0, p.1, 0.001)), "{tool}: {points:?}");
+        let body = ddc_geom::mep::merge(&ed.model.railing_meshes(id).unwrap());
+        assert!(!body.triangles.is_empty(), "{tool}");
+        let deepest = body.positions.iter().map(|p| p.y).fold(f64::MAX, f64::min);
+        assert!(deepest < -0.9, "{tool}: the body bows with the arc, {deepest}");
+        let plan = crate::elem::stairs::footprints(&ed.model, level);
+        let outline = plan.iter().find(|f| f.0 == "railing").unwrap();
+        assert!(outline.2[0].iter().any(|p| p.1 < -0.9), "{tool}: {outline:?}");
+        let ifc = ddc_io::ifc::export_ifc(&ed.model).unwrap();
+        assert!(ifc.contains("IFCRAILING"), "{tool}");
+        let along = ifc.split("IFCTEXT('").skip(1).filter_map(|t| t.split('\'').next()).map(|t| t.matches(';').count()).max();
+        assert!(along.is_some_and(|n| n > 8), "{tool}: the path goes out along the arc, {along:?}");
+    }
+}

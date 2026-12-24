@@ -84,7 +84,7 @@ fn m_per_px(a: &J, px: (u32, u32)) -> Result<f64, String> {
 }
 
 /// The picture's bytes: a png or jpg attachment as it is, a PDF page as its scan.
-fn picture(f: &super::attach::AttachData, page: usize) -> Result<Arc<Vec<u8>>, String> {
+pub(super) fn picture(f: &super::attach::AttachData, page: usize) -> Result<Arc<Vec<u8>>, String> {
     match f.kind {
         Kind::Image => f.bytes.clone().ok_or_else(|| "the picture is not kept".to_string()),
         Kind::Pdf => {

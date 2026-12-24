@@ -84,6 +84,32 @@ pub fn stairs(plan: &J) -> Vec<Result<Flight, usize>> {
     .collect()
 }
 
+/// `{outer: [[x, y] | {arc: [x, y]}, ...], confidence}`, arcs written out.
+pub fn terraces(plan: &J) -> Vec<Result<Rail, usize>> {
+    let rows = plan["terraces"].as_array().into_iter().flatten().enumerate();
+    rows.map(|(i, r)| {
+        let mut call = json!({"items": [{"outer": r["outer"]}]});
+        if super::arc_points::expand(&mut call).is_err() {
+            return Err(i);
+        }
+        let points = call["items"][0]["outer"].as_array().ok_or(i)?;
+        let path: Vec<(f64, f64)> = points.iter().filter_map(|p| point(p, 0)).collect();
+        if path.len() < 3 || path.len() != points.len() {
+            return Err(i);
+        }
+        Ok(Rail { path, confidence: confidence(&r["confidence"]) })
+    })
+    .collect()
+}
+
+/// What a plan from a picture must speak about, `[]` when the drawing shows none.
+pub const REQUIRED: [&str; 4] = ["furniture", "stairs", "terraces", "railings"];
+
+/// The required parts the reading says nothing about.
+pub fn unread(plan: &J) -> Vec<&'static str> {
+    REQUIRED.into_iter().filter(|k| !plan[*k].is_array()).collect()
+}
+
 /// `{path: [[x, y] | {arc: [x, y]}, ...], confidence}`.
 pub fn railings(plan: &J) -> Vec<Result<Rail, usize>> {
     let rows = plan["railings"].as_array().into_iter().flatten().enumerate();

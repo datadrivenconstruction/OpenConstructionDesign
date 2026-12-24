@@ -13,7 +13,7 @@ pub const STAGES: &str = "Work in stages and look at every result before the nex
 5. Correct what the picture or the checks show with the same tools (move, resize, delete), then start the next stage. \
 A model built in one pass without looking at it is worse than one built in steps with pictures. \
 From a floor plan drawing take everything it shows, not only walls, openings and rooms: the hinge and swing of every door (hinge, opens_into), furniture and sanitary ware (place_fixtures), stairs, terraces, porches and railings (curved edges with {\"arc\": [x, y]} points, curved walls with bulge). \
-Then compare: check_layout with inventory and expect (the room schedule), and place_underlay with render_plan underlay.";
+Then compare: check_layout with inventory and expect (the room schedule), and place_underlay with compare true; do not say done before you told the person the differences it lists.";
 
 /// The same method on the command line, where a stage is a project file.
 pub const STAGES_CLI: &str = "On the command line a stage is a project file. \
