@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Pagkakalat ng pinaghiwalay na tanaw",
+ "fsheet.noface": "{at}: walang mukha o butas na may ganitong pangalan",
+ "fsheet.front": "Tanaw sa harap",
+ "fsheet.side": "Tanaw sa gilid",
+ "fsheet.top": "Tanaw sa itaas",
+ "fsheet.iso": "Isometrikong tanaw",
+ "fsheet.exploded": "Pinaghiwalay na tanaw",
+ "fsheet.parts": "Listahan ng piyesa",
+ "fsheet.part": "Piyesa",
+ "fsheet.size": "Sukat",
+ "fsheet.holes": "Mga butas",
+ "fsheet.depth": "Lalim",
+ "fsheet.through": "tagos",
+ "fsheet.tolerances": "Mga tolerance",
+ "fsheet.general": "Pangkalahatang tolerance {t}",
+ "fsheet.worst": "Pinakamalalang kaso",
+ "fsheet.statistical": "Estadistikal",
+ "fsheet.free": "Malaya ang {part}: {axes}",
+ "fsheet.repeats": "Inuulit ng dugtong na {mate} ang {earlier}"
+}

@@ -301,8 +301,9 @@ fn check_drawings(
         assert_eq!(rows.get(k).copied().unwrap_or(0) as i64, model, "{t}: {k} on sheets");
     }
     for (k, model) in [("walls", counts["walls"]), ("slabs", counts["slabs"])] {
-        let table = schedule_table(ed, k).unwrap();
-        assert_eq!(table.rows.len() as i64, model, "{t}: {k} schedule rows");
+        // the model counts every level: the schedule of the whole building is compared
+        let table = schedule_table(ed, &format!("{k}~all")).unwrap();
+        assert_eq!(table.rows.len() as i64, model, "{t}: {k} schedule rows of the whole building");
     }
 
     // every sheet: views inside the frame, a stamp with its number, the right paper

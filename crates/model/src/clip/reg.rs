@@ -184,6 +184,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("el_group", "own paste path through ClipInst"),
     ("group_inst", "own paste path through ClipInst"),
     ("group_member", "own paste path through ClipInst"),
+    ("group_load_base", "what a group copy received; written when it is placed"),
     ("el_pin", "a copy is not pinned"),
     ("param_lock", "a copy is not locked"),
     ("value_src", "a pasted value is a new edit, not the source's"),

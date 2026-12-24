@@ -93,6 +93,7 @@ fn the_assistants_schedule_opens_as_one_view_however_often() {
         sort: Some(("len".into(), false)),
         filters: vec![],
         subtotals: true,
+        scope: Default::default(),
     };
     a.open_preset_view(&p, "Wall lengths");
     a.open_preset_view(&p, "Wall lengths");
@@ -196,7 +197,7 @@ fn a_new_schedule_asks_for_its_category() {
     assert!(a.table_shown() && a.table.cat == Cat::Doors, "the new schedule is on the screen");
 }
 
-/// The table names the level it covers, and an empty one shows its message in the middle of the
+/// The table names the levels it covers, and an empty one shows its message in the middle of the
 /// pane, however low the pane is.
 #[test]
 fn the_table_names_its_level_and_an_empty_one_says_so_in_view() {
@@ -211,11 +212,10 @@ fn the_table_names_its_level_and_an_empty_one_says_so_in_view() {
                     let id = egui::Id::new(("sched.empty", screen.0 as i32, height as i32, format!("{lang:?}")));
                     let p = crate::layout_contract::probe_on(id, screen, |ctx| a.ui(ctx, None));
                     let at = format!("{lang:?} {screen:?} {height}");
-                    let level = a.ed.level_name();
-                    assert!(!level.is_empty());
+                    let level = crate::tr("shv.scope_all", &[]);
                     let shown = |t: &str| ddc_ui::rtl::display(t).into_owned();
-                    let full = shown(&format!("{}: {level}", crate::tr("xlsx_scope.base_level", &[])));
-                    assert!(p.spans.iter().any(|s| s.0 == full || s.0 == shown(&level)), "{at}: the level is not named: {:?}", p.text);
+                    let full = shown(&format!("{}: {level}", crate::tr("shv.scope", &[])));
+                    assert!(p.spans.iter().any(|s| s.0 == full || s.0 == shown(&level)), "{at}: the scope is not named: {:?}", p.text);
                     let title = shown(&crate::tr("empty.schedule.title", &[]));
                     let line = p.lines.iter().find(|l| l.text == title).unwrap_or_else(|| panic!("{at}: no {title:?} in {:?}", p.text));
                     let seen = line.clip;

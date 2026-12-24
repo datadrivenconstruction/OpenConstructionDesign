@@ -3,7 +3,7 @@
 """Manifest `ddc-web-editor/1` of the browser bundle (stdlib only).
 
   assets <dist> [--ui crates/ui]                    on-demand files: i18n/<code>.json (locales other than
-                                                    en/ru, fragments merged) and fonts/<file> (script faces)
+                                                    en, fragments merged) and fonts/<file> (script faces)
   write <dist> --version V --entry ddc-editor.js   every file under <dist> with size and SHA-256
   check <dist>                                      manifest.json against the schema, then each file
   release <dist> --tag vX.Y.Z [--out DIR]           release zip (files + .br/.gz) and latest-web.json feed
@@ -36,10 +36,10 @@ MANIFEST = "manifest.json"
 BRIDGE_MAJORS = [1]
 # fetched by the page when the interface language needs them (crates/ui/src/assets.rs), not at start
 ON_DEMAND = ("i18n/", "fonts/")
-# compiled into the browser build: Script::always in crates/ui/src/i18n_fonts.rs, en/ru in crates/ui/build.rs
+# compiled into the browser build: Script::always in crates/ui/src/i18n_fonts.rs, en in crates/ui/build.rs
 BUILT_IN_FONTS = {"NotoSansSymbols2.ttf", "NotoSansMath.ttf", "NotoSansMono.ttf", "NotoEmoji.ttf",
                   "NotoLanguageNames.ttf"}
-BUILT_IN_LOCALES = {"en", "ru"}
+BUILT_IN_LOCALES = {"en"}
 
 
 def _is(doc, t):

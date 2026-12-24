@@ -438,6 +438,9 @@ impl Model {
         } else {
             Inv::default()
         };
+        if crate::derives(kind) && !self.regen.held {
+            self.regen.remember(&tx)?;
+        }
         crate::phases::begin(&tx)?;
         crate::mep::clash_begin(&tx)?;
         let rec_mark = crate::xlsx_rec::mark(&tx)?;
@@ -490,6 +493,11 @@ impl Model {
         let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
         let inv = crate::edge_host::after_op(&tx, &rows, crate::derives(kind), inv)?;
         // solid attachments to deleted hosts are removed in the same entry
+        let inv = if crate::changes::touch_of(&self.tracker).deleted(&crate::floor_loads::HOST_TABLES) {
+            inv.then(crate::floor_loads::prune(&tx)?)
+        } else {
+            inv
+        };
         // only tables this operation deleted from or wrote to can leave dangling rows
         let t = crate::changes::touch_of(&self.tracker);
         let inv = if crate::derives(kind) {
@@ -553,6 +561,7 @@ impl Model {
             inv
         };
         let _fin = crate::perf::span("model.op.log_commit");
+        let inv = if crate::derives(kind) && !held { self.regen.with_old(&tx, inv)? } else { inv };
         // clash pairs of deleted elements (status, comment) follow the elements themselves
         let inv = crate::mep::clash_gone(&tx, inv)?;
         let meta = Meta {
@@ -562,7 +571,7 @@ impl Model {
         };
         log(&tx, kind, element, meta, &inv)?;
         crate::regen::seal(&tx, &self.regen, crate::derives(kind) && !held)?;
-        if ddc_geom::cancel::requested() {
+        if ddc_geom::cancel::before_commit() {
             drop(tx);
             return Err(self.gave_up());
         }
@@ -727,11 +736,14 @@ impl Model {
             let tx = scope(&mut self.db)?;
             // dimension geometry is still as before the held operations: undo brings it back
             let orphans = orphan_dims(&tx)?.then(orphan_measures(&tx)?);
+            if !quiet {
+                self.regen.remember(&tx)?;
+            }
             let inv = crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(orphans);
             if quiet {
                 join_top(&tx, &inv)?;
                 crate::regen::seal(&tx, &self.regen, true)?;
-                if ddc_geom::cancel::requested() {
+                if ddc_geom::cancel::before_commit() {
                     return Err(Error::Cancelled);
                 }
                 tx.commit()?;
@@ -742,9 +754,10 @@ impl Model {
                 old: None,
                 new: None,
             };
+            let inv = self.regen.with_old(&tx, inv)?;
             log(&tx, SETTLE_KIND, 0, meta, &inv)?;
             crate::regen::seal(&tx, &self.regen, true)?;
-            if ddc_geom::cancel::requested() {
+            if ddc_geom::cancel::before_commit() {
                 return Err(Error::Cancelled);
             }
             tx.commit()?;
@@ -786,6 +799,13 @@ impl Model {
         take_kept()
     }
 
+    /// After an undo that put old figures back: nothing is computed till the next step.
+    fn kept_old(&mut self) {
+        let opened = Some(self.change_head());
+        self.regen = crate::regen::Index::old_at(opened);
+        self.adopt_struct();
+    }
+
     pub fn undo(&mut self) -> Result<(), Error> {
         let _s = crate::perf::span("model.undo");
         self.cold_index()?;
@@ -806,12 +826,18 @@ impl Model {
         tx.execute("DELETE FROM op WHERE seq=?1", [seq])?;
         crate::ai_audit::note_undo(&tx, seq)?;
         crate::struct_ext::clear_stash();
+        if crate::old_figures::replaced_old(&inv) {
+            crate::regen::set_stamp(&tx, 0)?;
+            tx.commit()?;
+            self.kept_old();
+            return Ok(());
+        }
         crate::walls::LENIENT.with(|l| l.set(true));
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
         crate::walls::LENIENT.with(|l| l.set(false));
         regen?;
         crate::regen::seal(&tx, &self.regen, true)?;
-        if ddc_geom::cancel::requested() {
+        if ddc_geom::cancel::before_commit() {
             drop(tx);
             return Err(self.gave_up());
         }
@@ -832,6 +858,8 @@ impl Model {
         self.cold_index()?;
         let tx = scope(&mut self.db)?;
         let mut n = 0;
+        // `old`: the oldest step taken back is the one that replaced old figures
+        let (mut old, mut restored) = (false, false);
         loop {
             let top = tx.query_row(
                 "SELECT seq, inv FROM op WHERE seq>?1 ORDER BY seq DESC LIMIT 1",
@@ -847,12 +875,24 @@ impl Model {
             run_inv(&tx, &inv, Some(&*self.tracker))?;
             tx.execute("DELETE FROM op WHERE seq=?1", [s])?;
             crate::ai_audit::note_undo(&tx, s)?;
+            old = crate::old_figures::replaced_old(&inv);
+            restored |= old;
             n += 1;
         }
         if n == 0 {
             return Ok(0);
         }
         crate::struct_ext::clear_stash();
+        if old {
+            crate::regen::set_stamp(&tx, 0)?;
+            tx.commit()?;
+            self.kept_old();
+            return Ok(n);
+        }
+        if restored {
+            // older steps were taken back on top of the restored figures: all of it again
+            self.regen = crate::regen::Index::old_at(None);
+        }
         crate::walls::LENIENT.with(|l| l.set(true));
         let regen = crate::regen::logged(&tx, &self.tracker, &mut self.regen);
         crate::walls::LENIENT.with(|l| l.set(false));

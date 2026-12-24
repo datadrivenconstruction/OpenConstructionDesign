@@ -196,5 +196,6 @@
  "wall_ext.exterior": "外侧",
  "wall_ext.interior": "内侧",
  "wall_ext.auto": "自动",
- "wall_ext.auto_is": "自动（{side}）"
+ "wall_ext.auto_is": "自动（{side}）",
+ "settings.density.touch": "触控"
 }

@@ -162,7 +162,7 @@ pub fn issues(items: &[PlanItem], known: &[String]) -> Vec<PlanIssue> {
     out
 }
 
-/// Rows of `list_materials`: name, color, hatch, density, and how many element rows use it.
+/// Rows of `list_materials`: name, ref for `elem_set`, color, hatch, density, and how many element rows use it.
 pub fn rows(m: &Model) -> Vec<J> {
     m.materials()
         .unwrap_or_default()
@@ -175,6 +175,7 @@ pub fn rows(m: &Model) -> Vec<J> {
             let look = ddc_model::material_look::resolve(&x.spec.name, x.spec.color);
             json!({
                 "name": x.spec.name,
+                "ref": (x.id != 0).then(|| format!("material:{}", x.id)),
                 "color": x.spec.color.map(|c| format!("#{c:06x}")),
                 "hatch": x.spec.hatch,
                 "density": x.spec.density.map(super::fmt::num),
@@ -271,6 +272,7 @@ mod tests {
         ed.model.set_material("Zorb", &spec).unwrap();
         let got = rows(&ed.model);
         let z = got.iter().find(|r| r["name"] == "Zorb").expect("Zorb listed");
+        assert!(z["ref"].as_str().unwrap().starts_with("material:"));
         assert_eq!(z["color"], "#aabbcc");
         assert_eq!(z["hatch"], "dots");
         assert_eq!(z["used"], 0);

@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} پر {1} m، اپنی سطح {2} ({3} m) کی اونچائی پر یا اس سے اوپر ہے",
  "ai.check.off_level_below": "{0}، اپنی سطح {2} سے {1} m نیچے ہے",
  "ai.check.shaft_cuts_nothing": "{0} سے شافٹ کوئی سلیب، چھت یا چھجا نہیں کاٹتا",
- "ai.check.stair_outside_shaft": "سیڑھی {1} کے باہر {0} m چلتی ہے"
+ "ai.check.stair_outside_shaft": "سیڑھی {1} کے باہر {0} m چلتی ہے",
+ "ai.check.motion_skipped": "حرکت کی جانچ نہیں ہوئی: {a}؛ تصادم کی جانچ صرف بنائی گئی حالت تک ہے",
+ "ai.check.motion_unbounded": "حرکت کی جانچ نہیں ہوئی: {a}؛ اس کا فارمولا حرکت کے راستے کی حد مقرر نہیں کرتا",
+ "ai.check.motion_blocked": "حرکت رکی ہوئی ہے: {a} × {b}",
+ "ai.check.room_above_storey": "{1} میٹر کی منزل میں کمرے کی اونچائی {0} میٹر ہے",
+ "ai.check.stair_no_arrival": "سیڑھی ایسی جگہ پہنچتی ہے جہاں فرش نہیں: قریب ترین فرش {0} میٹر دور ہے",
+ "ai.check.wall_in_opening": "ایک دیوار {0} کے اندر ختم ہوتی ہے",
+ "ai.check.grid_clear": "گرڈ {0} کسی دیوار یا ستون سے نہیں گزرتی",
+ "ai.check.grid_not_checked": "گرڈ کی جانچ نہیں ہوئی: پروجیکٹ میں درآمد شدہ میش ہیں",
+ "ai.check.clash_touch": "رابطہ: {a} اور {b} (رابطے کی لمبائی، کوئی تداخل نہیں)"
 }

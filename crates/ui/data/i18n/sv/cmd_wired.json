@@ -216,9 +216,10 @@
  "whereis.view.filters": "Vyfilter",
  "whereis.arch.solid_extrusion": "Solid form",
  "whereis.arch.skylight": "Takfönster",
- "whereis.arch.roof": "Valmat tak, Sadeltak, Pulpettak",
+ "whereis.arch.roof": "Valmtak, Sadeltak, Pulpettak, Tak efter kontur, Takkontur",
  "whereis.help.whats_new": "Versionsnoteringar",
  "whereis.app.tips": "Tips",
  "whereis.app.messages": "Aviseringar, Meddelandelogg",
- "cmd.app.messages": "Meddelanden"
+ "cmd.app.messages": "Meddelanden",
+ "whereis.help.licenses": "Version, Om, Build, Programinformation"
 }

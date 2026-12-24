@@ -74,5 +74,19 @@
  "issues.sort.modified": "آخری تبدیلی",
  "issues.filter.overdue": "صرف مقررہ مدت گزری ہوئی",
  "issues.filter.anyone": "کوئی بھی",
- "tool.remark": "مسئلے میں تبدیلی"
+ "tool.remark": "مسئلے میں تبدیلی",
+ "issues.filter.markups": "مارک اپس",
+ "issues.mark.count": "مارک اپس ({n})",
+ "issues.mark.draw": "کھلی شیٹ پر یہ مارک اپ بنائیں؛ کوئی مسئلہ چنا ہو تو یہ اسی میں شامل ہوتا ہے",
+ "issues.mark.draw_view": "یہ مارک اپ بنائیں: پلان، سیکشن، ڈرافٹنگ ویو یا 3D ویو میں نقطے کلک کریں؛ کوئی مسئلہ چنا ہو تو یہ اسی میں شامل ہوتا ہے",
+ "issues.mark.kind.arrow": "تیر",
+ "issues.mark.kind.cloud": "کلاؤڈ",
+ "issues.mark.kind.dim_check": "پیمائش کی جانچ",
+ "issues.mark.kind.freehand": "آزاد ہاتھ",
+ "issues.mark.kind.stamp": "مہر",
+ "issues.mark.kind.text": "متن",
+ "issues.mark.need_text": "پہلے مارک اپ کا متن لکھیں",
+ "issues.mark.only": "مارک اپ والے",
+ "issues.mark.text": "مارک اپ کا متن",
+ "markup.view.hint": "مارک اپ: پلان، سیکشن، ڈرافٹنگ ویو یا 3D میں نقطے کلک کریں؛ Enter یا ڈبل کلک سے رکھیں، Esc سے منسوخ"
 }

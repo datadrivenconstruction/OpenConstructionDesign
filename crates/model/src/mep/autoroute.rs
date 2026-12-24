@@ -26,6 +26,9 @@ use super::riser_join::{foot_of, join_riser, reach_span, stack_of, with_foot, Jo
 use super::{arc_len, arc_points, invalid, read_run, RunSpec, WorldPort};
 use crate::{Error, Model, OpeningSpec};
 
+mod exits;
+pub use exits::{Blocks, Exit, Stand};
+
 /// Number of route variants: shortest, fewest fittings, along the grid axes.
 pub const VARIANTS: usize = 3;
 /// Gap kept to structure and other runs, m.
@@ -146,8 +149,11 @@ pub struct NetReq {
     /// Power: the cables, set by the planner; they size conduits and trays.
     pub(crate) cabling: Option<carrier::Cabling>,
     /// Rectangular ducts up to 0.3 m high, three times as wide as high; set by the planner where
-    /// a round main finds no way.
+    /// a round main finds no way. With `square` they are up to 0.4 m high, which needs 0.5 m
+    /// clear under the structure.
     pub(crate) flat: bool,
+    /// Flat ducts as narrow in plan as they are high, for a way a wide one does not have.
+    pub(crate) square: bool,
 }
 
 impl NetReq {
@@ -171,6 +177,7 @@ impl NetReq {
             easy_turns: false,
             cabling: None,
             flat: false,
+            square: false,
         }
     }
 }
@@ -820,6 +827,7 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
                 }
                 (true, size, _) => {
                     let h = match req.flat {
+                        true if req.square => (area.sqrt() / 0.05).ceil().clamp(4.0, 8.0) * 0.05,
                         true => ((area / 3.0).sqrt() / 0.05).ceil().clamp(4.0, 6.0) * 0.05,
                         false => 0.2f64.max(l.port.min(0.4)),
                     };
@@ -1065,8 +1073,8 @@ impl Model {
         Self::or_flat(site, known, before, req, &bodies, best)
     }
 
-    /// `best`, or the same network as flat ducts where that serves more of the targets: a round
-    /// main takes its whole diameter from a low storey.
+    /// `best`, or the same network in another section where that serves more of the targets: flat
+    /// (a round main takes its whole diameter from a low storey), then in a layout square.
     fn or_flat(
         site: &mut Site,
         known: &Known,
@@ -1075,17 +1083,28 @@ impl Model {
         bodies: &[Obstacle],
         best: Result<(MepBuild, RouteMetrics), Error>,
     ) -> Result<(MepBuild, RouteMetrics), Error> {
-        let missed = best.as_ref().map_or(req.to.len(), |b| b.1.failed.len());
         let free = req.size.is_none() && req.plenum.is_none() && req.friction.is_none() && !req.rect;
-        let Some(mut flat_site) = before.filter(|_| missed > 0 && free) else { return best };
-        let flat = NetReq { rect: true, flat: true, ..req.clone() };
-        match Self::plan_clear(&mut flat_site, known, &flat, (bodies, bodies), false) {
-            Ok(f) if f.1.failed.len() < missed => {
-                *site = flat_site;
-                Ok(f)
+        let Some(before) = before.filter(|_| free) else { return best };
+        // a layout has one way more: its main from a single connector cannot be helped by a second
+        let shapes: &[bool] = if req.part.is_some() { &[false, true] } else { &[false] };
+        let mut best = best;
+        for &square in shapes {
+            let missed = best.as_ref().map_or(req.to.len(), |b| b.1.failed.len());
+            if missed == 0 {
+                break;
             }
-            _ => best,
+            let mut tried = before.clone();
+            let flat = NetReq { rect: true, flat: true, square, ..req.clone() };
+            match Self::plan_clear(&mut tried, known, &flat, (bodies, bodies), false) {
+                Ok(f) if f.1.failed.len() < missed => {
+                    *site = tried;
+                    best = Ok(f);
+                }
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                _ => {}
+            }
         }
+        best
     }
 
     fn read_site(&self) -> Result<Site, Error> {
@@ -1160,7 +1179,8 @@ impl Model {
                     let (u0, u1) = (along.max(s0), (along + width).min(s0 + seg));
                     if u1 - u0 > 1e-9 {
                         let at = |u: f64| w[0] + (w[1] - w[0]) * ((u - s0) / seg);
-                        let ofp = clash::wall_footprint(at(u0), at(u1), t + 0.4, off - 0.2);
+                        // as far before the opening on either side of the wall
+                        let ofp = clash::wall_footprint(at(u0), at(u1), t + 0.4, off);
                         obstacles.push(Obstacle {
                             ring: ofp,
                             z0: z0 + sill,

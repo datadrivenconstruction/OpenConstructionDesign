@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "所选内容的装配图纸",
+ "cmd.view.assembly_sheet.desc": "为所选构件生成一张图纸：平面、立面、剖面、总尺寸、零件清单和标题栏，采用能放下的最精细比例。",
+ "asm.col.part": "零件",
+ "asm.done": "已生成装配图纸 {number}。",
+ "asm.iso": "三维视图",
+ "asm.mixed": "{n} 个构件",
+ "asm.none": "请先选择构件。",
+ "asm.parts": "零件清单",
+ "asm.sheet": "装配：{what}"
+}

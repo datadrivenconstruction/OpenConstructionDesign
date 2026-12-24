@@ -74,5 +74,19 @@
  "issues.sort.modified": "Perubahan terakhir",
  "issues.filter.overdue": "Hanya yang terlambat",
  "issues.filter.anyone": "Siapa saja",
- "tool.remark": "Perubahan isu"
+ "tool.remark": "Perubahan isu",
+ "issues.filter.markups": "Markup",
+ "issues.mark.count": "Markup ({n})",
+ "issues.mark.draw": "Gambar markup ini pada lembar yang terbuka; jika ada isu yang dipilih, markup bergabung dengan isu itu",
+ "issues.mark.draw_view": "Gambar markup ini: klik titik-titik pada denah, potongan, tampilan drafting, atau tampilan 3D; jika ada isu yang dipilih, markup bergabung dengan isu itu",
+ "issues.mark.kind.arrow": "Panah",
+ "issues.mark.kind.cloud": "Awan",
+ "issues.mark.kind.dim_check": "Cek dimensi",
+ "issues.mark.kind.freehand": "Gambar bebas",
+ "issues.mark.kind.stamp": "Stempel",
+ "issues.mark.kind.text": "Teks",
+ "issues.mark.need_text": "Ketik teks markup terlebih dahulu",
+ "issues.mark.only": "Dengan markup",
+ "issues.mark.text": "Teks markup",
+ "markup.view.hint": "Markup: klik titik-titik pada denah, potongan, tampilan drafting, atau 3D; Enter atau klik ganda menempatkannya, Esc membatalkan"
 }

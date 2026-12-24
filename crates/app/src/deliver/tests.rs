@@ -356,7 +356,9 @@ fn a_print_keeps_its_units_when_a_project_with_other_units_opens() {
 /// and the writing; with the tick it is replaced.
 #[test]
 fn an_existing_file_is_replaced_only_when_ticked() {
-    let app = app_in(Lang::En);
+    let mut app = app_in(Lang::En);
+    // an empty model never replaces a file that holds something: there is a wall to export
+    app.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(5.0, 0.0))]);
     let dir = temp_dir("keep");
     let t = Target { dir: dir.clone(), stem: "House".into() };
     let o = Outputs { pdf: false, ..Outputs::defaults() };
@@ -374,6 +376,27 @@ fn an_existing_file_is_replaced_only_when_ticked() {
     finish(&mut run, &app.ed);
     assert_eq!(files(&run, Kind::Ifc), [mine.clone()]);
     assert!(starts_with(&mine, b"ISO-10303-21"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An empty model is refused over a file with content: said in words, not by the catalog key.
+#[test]
+fn an_empty_model_over_a_file_says_why_in_words() {
+    let app = app_in(Lang::En);
+    let dir = temp_dir("empty");
+    let t = Target { dir: dir.clone(), stem: "House".into() };
+    let mine = dir.join("House.ifc");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(&mine, b"mine").unwrap();
+    let o = Outputs { pdf: false, ..Outputs::defaults() };
+    let mut run = Run::start(o, t, vec![], false).replacing(Replace { pdf: false, ifc: true });
+    finish(&mut run, &app.ed);
+    let State::Failed(why) = &run.rows()[0].state else {
+        panic!("{:?}", run.rows());
+    };
+    assert_eq!(why, &crate::tr_lang(false, "deliver.err.empty_over_full", &[]));
+    assert!(why.contains(' ') && !why.contains("save_guard") && !why.contains("empty_over_full"), "{why}");
+    assert_eq!(std::fs::read(&mine).unwrap(), b"mine");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

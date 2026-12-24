@@ -119,7 +119,7 @@ fn human(job: &Job, r: &JobResult) -> String {
             let cmd = st.name.split(':').next().unwrap_or("open");
             s += &format!("  hint: {}\n", crate::hint_for(cmd));
         }
-        for w in st.warnings.iter().filter(|_| st.name.starts_with("export:")) {
+        for w in &st.warnings {
             s += &format!("       warning: {w}\n");
         }
     }

@@ -170,5 +170,6 @@
  "fam.type.span": "проліт",
  "fam.name.heat_generator": "Теплогенератор",
  "fam.name.cooling_cassette": "Охолоджувальна касета",
- "fam.name.water_entry": "Ввід води"
+ "fam.name.water_entry": "Ввід води",
+ "fam.name.fire_water_entry": "Пожежний ввід води"
 }

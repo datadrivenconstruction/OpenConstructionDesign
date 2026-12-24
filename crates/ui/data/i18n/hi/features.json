@@ -79,5 +79,9 @@
  "features.joint.revolute": "घूर्णी",
  "features.joint.slider": "स्लाइडर",
  "features.joint.cylindrical": "बेलनाकार",
- "features.joint.ball": "बॉल"
+ "features.joint.ball": "बॉल",
+ "features.arg.n": "किनारा संख्या (0 = सबसे लंबा)",
+ "features.arg.r0": "आरंभ पर त्रिज्या",
+ "features.arg.r1": "अंत पर त्रिज्या",
+ "features.kind.fillet_var": "परिवर्ती फ़िलेट"
 }

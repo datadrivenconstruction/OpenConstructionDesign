@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "cần kỹ sư đủ năng lực kiểm tra",
+ "combo.report.label": "Tổ hợp tải trọng",
+ "combo.report.rule": "quy tắc {rule}",
+ "combo.state.accidental": "Đặc biệt",
+ "combo.state.seismic": "Động đất",
+ "combo.state.sls_char": "Trạng thái giới hạn sử dụng, đặc trưng",
+ "combo.state.sls_freq": "Trạng thái giới hạn sử dụng, thường xuyên",
+ "combo.state.sls_qp": "Trạng thái giới hạn sử dụng, gần như thường xuyên",
+ "combo.state.uls": "Trạng thái giới hạn cực hạn"
+}

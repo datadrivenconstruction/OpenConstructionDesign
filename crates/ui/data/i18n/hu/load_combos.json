@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "jogosult mérnök ellenőrzése",
+ "combo.report.label": "Teherkombináció",
+ "combo.report.rule": "{rule} szabály",
+ "combo.state.accidental": "Rendkívüli",
+ "combo.state.seismic": "Szeizmikus",
+ "combo.state.sls_char": "Használhatósági, karakterisztikus",
+ "combo.state.sls_freq": "Használhatósági, gyakori",
+ "combo.state.sls_qp": "Használhatósági, kvázi állandó",
+ "combo.state.uls": "Teherbírási határállapot"
+}

@@ -868,7 +868,7 @@ pub fn export_table_lines(
     lines: &[TableLine],
     totals: Option<&[TableCell]>,
 ) -> Result<(), String> {
-    table_lines_in(path, sheet, headers, formats, rows, lines, totals, false, None)
+    table_lines_in(path, sheet, headers, formats, rows, lines, totals, false, None, "")
 }
 
 /// [`export_table_lines`] with column A drawn grey: a key column (element Id) not meant for edits.
@@ -881,7 +881,7 @@ pub fn export_keyed_table_lines(
     lines: &[TableLine],
     totals: Option<&[TableCell]>,
 ) -> Result<(), String> {
-    table_lines_in(path, sheet, headers, formats, rows, lines, totals, true, None)
+    table_lines_in(path, sheet, headers, formats, rows, lines, totals, true, None, "")
 }
 
 /// Hidden sheet of a keyed table book: what was exported, so an import can tell a book edit
@@ -900,7 +900,24 @@ pub fn export_keyed_table_lines_with_key(
     totals: Option<&[TableCell]>,
     key: &[Vec<TableCell>],
 ) -> Result<(), String> {
-    table_lines_in(path, sheet, headers, formats, rows, lines, totals, true, Some(key))
+    table_lines_in(path, sheet, headers, formats, rows, lines, totals, true, Some(key), "")
+}
+
+/// [`export_table_lines`], or with `key` [`export_keyed_table_lines_with_key`], and `note` in the
+/// first column under the table (empty: none). The note has no Id, so an import passes it by.
+#[allow(clippy::too_many_arguments)]
+pub fn export_noted_table_lines(
+    path: &Path,
+    sheet: &str,
+    headers: &[String],
+    formats: &[&str],
+    rows: &[Vec<TableCell>],
+    lines: &[TableLine],
+    totals: Option<&[TableCell]>,
+    key: Option<&[Vec<TableCell>]>,
+    note: &str,
+) -> Result<(), String> {
+    table_lines_in(path, sheet, headers, formats, rows, lines, totals, key.is_some(), key, note)
 }
 
 /// Longest text of a column in characters that still fits one line.
@@ -975,6 +992,7 @@ fn table_lines_in(
     totals: Option<&[TableCell]>,
     keyed: bool,
     key: Option<&[Vec<TableCell>]>,
+    note: &str,
 ) -> Result<(), String> {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
@@ -1119,6 +1137,9 @@ fn table_lines_in(
         // the totals row stays outside the filter range, also for an empty table
         let last = if totals.is_some() { n } else { n.max(1) };
         ws.autofilter(0, 0, last, headers.len() as u16 - 1).map_err(err)?;
+    }
+    if !note.is_empty() {
+        ws.write_string(n + 3, 0, note).map_err(err)?;
     }
     let q = sheet.replace('\'', "''");
     if !headers.is_empty() {

@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "İncele ve uygula",
+ "ai.kept.apply_tip": "Taslağı birleştirme penceresinde açar: her değişikliği ve sonraki düzenlemelerle olan çakışmaları görür, sonra tek geri alma adımı olarak uygularsınız.",
+ "ai.kept.cut_applied.cost": "Tur para sınırında durdu. “Sadece yap” modunda taslağın tamamlanan kısmı uygulanır; sınırı yükseltip kalanını oluşturmak için “Buradan devam et”e basın.",
+ "ai.kept.cut_applied.other": "Tur bir sınırda durdu. “Sadece yap” modunda taslağın tamamlanan kısmı uygulanır; kalanını oluşturmak için “Buradan devam et”e basın.",
+ "ai.kept.cut_applied.tokens": "Tur token sınırında durdu. “Sadece yap” modunda taslağın tamamlanan kısmı uygulanır; kalanını oluşturmak için “Buradan devam et”e basın.",
+ "ai.kept.cut_applied.tool_calls": "Tur araç çağrısı sınırında durdu. “Sadece yap” modunda taslağın tamamlanan kısmı uygulanır; kalanını oluşturmak için “Buradan devam et”e basın.",
+ "ai.kept.cut_applied.wall": "Tur süre sınırında durdu. “Sadece yap” modunda taslağın tamamlanan kısmı uygulanır; kalanını oluşturmak için “Buradan devam et”e basın.",
+ "ai.kept.discard": "At",
+ "ai.kept.discard_tip": "Taslağı projenin yanındaki _archive klasörüne taşır. Hiçbir şey silinmez.",
+ "ai.kept.discarded": "Saklanan taslak projenin yanındaki _archive klasörüne taşındı.",
+ "ai.kept.merge_opened": "Saklanan taslak birleştirme penceresinde açık: orada kontrol edip tek geri alma adımı olarak uygulayın.",
+ "ai.kept.not_applied": "Proje kapatılmadan önce uygulanmadı.",
+ "ai.kept.request": "İstek: {text}",
+ "ai.kept.stopped": "Turu şurada durdu: {what}.",
+ "ai.kept.title": "Projeyle birlikte önceki bir oturumdan taslak saklandı: {items} öğe, {elements} değişiklik. {why}",
+ "ai.plan.omitted_why": "{total} elemanın en fazla {max} tanesi önizlemede çizilir; çerçeve diğerlerinin yerini gösterir. Taslaktadırlar ve Uygula ile oluşturulurlar. Çizilmeyenler: {kinds}."
+}

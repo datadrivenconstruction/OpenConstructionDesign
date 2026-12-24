@@ -126,3 +126,30 @@ fn a_bare_number_for_any_family_length_is_metres() {
     apply_and_check(&mut s, &mut b);
     assert_eq!(stored(&b), stored(&a), "0.04 is 40 mm");
 }
+
+/// A family's own rule refuses a value that would break it, at definition and on a component.
+#[test]
+fn a_value_that_breaks_a_family_rule_is_refused_with_the_rule() {
+    const BUSH: &str = "family Bush\ncategory generic\nparam S length type 100mm\nparam D length type 50mm\n\
+        extrude Plate rect(0, 0, S, D) z(0, 20mm)\nrule D < S\ntype \"T1\" S=100mm, D=50mm\n";
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    let fid = ed.model.load_family(BUSH).unwrap();
+    let t = ed.model.comp_type_id(fid, "T1").unwrap().unwrap();
+    let id = ed.model.add_component(&CompSpec::at(level, t, 1.0, 2.0)).unwrap();
+    ed.reload().unwrap();
+    let before = stored(&ed);
+    let r = by_ai(&mut ed, id, "D", json!("150mm")).expect("refused");
+    assert!(r.contains("D < S") && r.contains("D=150mm") && !r.contains("internal"), "{r}");
+    assert_eq!(stored(&ed), before);
+    assert_eq!(by_ai(&mut ed, id, "D", json!("60mm")), None);
+}
+
+/// A schedule of components reads their family parameters.
+#[test]
+fn a_schedule_column_of_a_family_parameter_holds_its_value() {
+    let (mut ed, _, _) = model();
+    let (_, provider) = run(&mut ed, vec![tool("schedule", json!({"cat": "comp", "columns": ["Width", "Tag"]}))]);
+    let r = tool_results(&provider);
+    assert!(!r[0].1 && r[0].0.contains("0.8") && r[0].0.contains("\"A\""), "{r:?}");
+}

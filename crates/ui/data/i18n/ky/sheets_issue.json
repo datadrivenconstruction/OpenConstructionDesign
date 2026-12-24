@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Көрсөтүлгөн эмес саптар: {n}",
  "sheets.paper.warn_hidden": "«{title}»: көрсөтүлгөн эмес саптар: {n}",
  "sheets.paper.warn_clipped": "«{title}»: саптагы текст кесилди: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": {paper} барагында 1:{scale} масштабында алкак аны кесип салат. Алкакка батат: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": {paper} барагында 1:{scale} масштабында алкак аны кесип салат. Тизмедеги бир да масштабга же кагазга батпайт",
+ "sheets.paper.warn_off_stamp": "\"{title}\": {paper} барагында 1:{scale} масштабында негизги жазуу аны жаап турат. Алкакка батат: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": {paper} барагында 1:{scale} масштабында негизги жазуу аны жаап турат. Тизмедеги бир да масштабга же кагазга батпайт",
  "sheets.paper.warn_heavy": "«{title}»: модель бир көрүнүш үчүн өтө чоң; тартылбаган же артындагыны жашырбаган объекттер: {n}",
  "sheets.paper.warn_revisions": "Эски ревизиялар көрсөтүлгөн жок: {n}",
  "sheets.print.hint": "Талаалар: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · токтотулду",
  "sheets.print.failed": "Ишке ашкан жок: {n}",
  "sheets.print.warnings": "Сыйбай калды: {n}",
+ "sheets.print.unfilled": "Бош калды: {n}",
  "sheets.print.overwrite": "Алмаштырылуучу файлдар: {n}",
  "sheets.print.replace": "Алмаштыруу",
  "sheets.print.saved_as": "Файл колдонулууда, {path} катары сакталды",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Башкы инженер",
  "sheets.std.gost.doc_no": "Док. №",
  "sheets.std.iso.document_type": "Документ түрү",
+ "sheets.std.iso.project": "Долбоор",
+ "sheets.std.iso.checker": "Текшерген",
+ "sheets.std.iso.format": "Кагаз",
  "sheets.cloud.hint": "Өзгөртүү булуту: көрүнүштүн үстүндө өзгөртүүнүн айланасындагы чекиттерди басыңыз, Enter коёт, Esc жокко чыгарат",
  "sheets.cloud.few": "Булутка кеминде 3 чекит керек",
- "sheets.cloud.no_view": "Булутту баракка коюлган көрүнүштүн үстүнөн баштаңыз"
+ "sheets.cloud.no_view": "Булутту баракка коюлган көрүнүштүн үстүнөн баштаңыз",
+ "sheets.redline.few": "Бул белгилөөгө көбүрөөк чекит керек",
+ "sheets.redline.hint": "Белгилөө: баракта чекиттерди басыңыз, Enter же кош чыкылдатуу жайгаштырат, Esc жокко чыгарат",
+ "sheets.redline.need_text": "Алгач маселелер терезесинде белгилөөнүн текстин териңиз"
 }

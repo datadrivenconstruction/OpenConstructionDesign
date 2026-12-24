@@ -1,0 +1,20 @@
+{
+ "requant.title": "Miktarlar yeniden hesaplandı",
+ "requant.show": "Listeyi göster",
+ "requant.area": "alan",
+ "requant.volume": "hacim",
+ "requant.length": "uzunluk",
+ "requant.surface": "yüzey",
+ "requant.perimeter": "çevre",
+ "requant.count": "adet",
+ "requant.line": {
+  "one": "# miktar değişti: bu sürüm farklı hesaplıyor. Kaydedene kadar dosya olduğu gibi kalır.",
+  "other": "# miktar değişti: bu sürüm farklı hesaplıyor. Kaydedene kadar dosya olduğu gibi kalır."
+ },
+ "requant.old.title": "Eski değerler",
+ "requant.old.warn": "Bu projenin miktarlarını bu sürüm hesaplamadı. Dışa aktardığınız veya gönderdiğiniz veri eski değerleri taşır.",
+ "requant.newer": "Proje daha yeni bir sürümle hesaplanmış. Miktarlar olduğu gibi gösterilir.",
+ "requant.continue": "Devam",
+ "requant.recalc": "Yeniden hesapla",
+ "requant.moved": "Taşınan öğeler: {n}"
+}

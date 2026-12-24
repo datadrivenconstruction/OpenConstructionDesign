@@ -1,0 +1,20 @@
+{
+ "requant.title": "Hoeveelheden opnieuw berekend",
+ "requant.show": "Lijst tonen",
+ "requant.area": "oppervlakte",
+ "requant.volume": "volume",
+ "requant.length": "lengte",
+ "requant.surface": "buitenoppervlak",
+ "requant.perimeter": "omtrek",
+ "requant.count": "aantal",
+ "requant.line": {
+  "one": "# hoeveelheid is gewijzigd: deze versie berekent die anders. Het bestand blijft ongewijzigd tot u opslaat.",
+  "other": "# hoeveelheden zijn gewijzigd: deze versie berekent ze anders. Het bestand blijft ongewijzigd tot u opslaat."
+ },
+ "requant.old.title": "Oude cijfers",
+ "requant.old.warn": "De hoeveelheden in dit project zijn niet door deze versie berekend. Wat u exporteert of verstuurt bevat de oude cijfers.",
+ "requant.newer": "Dit project is door een nieuwere versie berekend. De hoeveelheden worden getoond zoals ze zijn.",
+ "requant.continue": "Doorgaan",
+ "requant.recalc": "Opnieuw berekenen",
+ "requant.moved": "Verplaatste elementen: {n}"
+}

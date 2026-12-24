@@ -44,7 +44,7 @@ impl SceneProvider for StructProvider {
                 continue;
             }
             let mut p = Part::new(Target::new(Cat::Ext(code), *id), tag);
-            p.push(mesh, ed.elevation);
+            p.push(mesh, ed.scene_origin());
             out.push(p);
         }
         out
@@ -69,7 +69,7 @@ impl SceneProvider for BuiltRest {
                 continue;
             }
             let mut p = Part::new(Target::new(Cat::Ext(crate::scene_ids::EXT_STRUCT_REST), *id), tag_of(kind));
-            p.push(mesh, ed.elevation);
+            p.push(mesh, ed.scene_origin());
             out.push(p);
         }
         out

@@ -40,5 +40,7 @@
  "click.tip.mixed": "De {n} valgte har ulike verdier. En verdi skrevet her skrives til alle; et tomt felt endrer ingenting.",
  "click.tip.one": "Skriv inn en verdi: modellen viser den mens du skriver. Enter eller Tab beholder den som ett angrestegg, Esc tar den tilbake.",
  "click.tip.type": "En annen type for alle {n} valgte, som ett angrestegg.",
- "click.type": "Type"
+ "click.type": "Type",
+ "click.f.host": "Vert",
+ "click.f.location": "Plasseringslinje"
 }

@@ -2343,6 +2343,31 @@ fn phases_ru() {
     phases(true);
 }
 
+/// "All placed or a new type" after a type size is dragged in 3D.
+fn dim_drag(lang: Lang) {
+    crate::with_test_locale(lang, || {
+        let mut app = app_in(lang);
+        let mut c = crate::edit3d::comp_dims::test_pending(&mut app.ed);
+        let p = probe("dim_drag", |ctx| crate::edit3d::comp_dims::ask(ctx, &mut c, &mut app.ed));
+        assert_contract(&format!("dim_drag {lang:?}"), &p, false);
+    });
+}
+
+#[test]
+fn dim_drag_en() {
+    dim_drag(Lang::En);
+}
+
+#[test]
+fn dim_drag_ru() {
+    dim_drag(Lang::Ru);
+}
+
+#[test]
+fn dim_drag_de() {
+    dim_drag(Lang::De);
+}
+
 /// Part sizes: the list, each of the three questions, a mistyped size and a taken name.
 fn fam_part(lang: Lang) {
     crate::with_test_locale(lang, || {
@@ -8566,4 +8591,61 @@ en_ru!(versions_window, versions_window_en, versions_window_ru);
 #[test]
 fn versions_window_ar() {
     versions_window(Lang::Ar);
+}
+
+/// Painted texts that a line end cuts in the middle of a word.
+fn mid_word_breaks(shape: &egui::Shape, out: &mut Vec<String>) {
+    match shape {
+        egui::Shape::Text(t) => {
+            for w in t.galley.rows.windows(2) {
+                let end = w[0].row.glyphs.last().map(|g| g.chr);
+                let next = w[1].row.glyphs.first().map(|g| g.chr);
+                if end.is_some_and(|c| !c.is_whitespace()) && next.is_some_and(|c| !c.is_whitespace()) {
+                    out.push(t.galley.text().to_owned());
+                }
+            }
+        }
+        egui::Shape::Vec(v) => v.iter().for_each(|s| mid_word_breaks(s, out)),
+        _ => {}
+    }
+}
+
+/// Properties of the 3D view, 240 points wide on a 1280 or 1366 window and 280 on a 1920 one:
+/// a label too long for its column wraps at spaces or takes the row above its field.
+#[test]
+fn render_labels_never_break_inside_a_word() {
+    const KEYS: [&str; 19] = [
+        "preset", "edges", "exposure", "auto_exposure", "white_balance", "curve", "contrast", "saturation",
+        "vignette", "bloom", "sun", "sun_strength", "sky_strength", "turbidity", "shadow_softness",
+        "ao_radius", "ao_strength", "focal", "vertical",
+    ];
+    for lang in [Lang::En, Lang::De, Lang::Ru, Lang::Ar] {
+        for panel in [crate::shell::fold::PROPS_COMPACT_W, crate::ui_kit::PROPS_W] {
+            let labels: Vec<String> = KEYS.iter().map(|k| crate::tr_in(lang, &format!("render_pro.{k}"), &[])).collect();
+            let ctx = font_ctx();
+            let mut shapes = vec![];
+            for _ in 0..3 {
+                let out = ctx.run(Default::default(), |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        ui.set_max_width(panel - 2.0 * ddc_ui::theme::space::MD);
+                        egui::ScrollArea::vertical().max_height(f32::INFINITY).show(ui, |ui| {
+                            crate::ui_kit::props(ui, "word_breaks", |ui| {
+                                crate::ui_kit::wrapping_keys(|| {
+                                    for label in &labels {
+                                        let mut v = 1.0;
+                                        let kind = crate::ui_kit::NumKind::Plain { decimals: 2, step: 0.1 };
+                                        crate::ui_kit::kv_field(ui, egui::Id::new(label), label, &mut v, kind, 0.0, 9.0, "K");
+                                    }
+                                });
+                            });
+                        });
+                    });
+                });
+                shapes = out.shapes;
+            }
+            let mut broken = vec![];
+            shapes.iter().for_each(|c| mid_word_breaks(&c.shape, &mut broken));
+            assert!(broken.is_empty(), "{lang:?}, panel {panel}: broken inside a word: {broken:?}");
+        }
+    }
 }

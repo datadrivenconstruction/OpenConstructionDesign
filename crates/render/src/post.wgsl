@@ -356,7 +356,7 @@ fn fs_present(i: FOut) -> @location(0) vec4<f32> {
         let o = p0.xyz / p0.w;
         let d = normalize(p1.xyz / p1.w - o);
         // the sky with the sun's disc above the horizon, the open ground below it
-        let sky = tone_out(sky_env(o, d, true) * u.tone.x, i.uv);
+        let sky = tone_out(haze_behind(sky_env(o, d, true) * u.tone.x, o, d), i.uv);
         return vec4<f32>(c.rgb + sky * (1.0 - clamp(c.a, 0.0, 1.0)), 1.0);
     }
     return c;

@@ -216,9 +216,10 @@
  "whereis.view.filters": "Visningsfiltre",
  "whereis.arch.solid_extrusion": "Massiv form",
  "whereis.arch.skylight": "Tagvindue",
- "whereis.arch.roof": "Valmtag, Sadeltag, Pulttag",
+ "whereis.arch.roof": "Valmtag, Sadeltag, Pulttag, Tag efter omrids, Tagomrids",
  "whereis.help.whats_new": "Udgivelsesnoter",
  "whereis.app.tips": "Tips",
  "whereis.app.messages": "Notifikationer, Meddelelseslog",
- "cmd.app.messages": "Meddelelser"
+ "cmd.app.messages": "Meddelelser",
+ "whereis.help.licenses": "Version, Om, Build, Programoplysninger"
 }

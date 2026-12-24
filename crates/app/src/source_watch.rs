@@ -576,8 +576,9 @@ pub fn reimport_ifc(a: &mut EditorApp, path: &Path, source: &str) {
         return;
     }
     let p = path.to_path_buf();
+    let lang = crate::ui_lang().code();
     let job = Job::spawn("job.title.import", move |c: &Arc<crate::jobs::Progress>| {
-        ddc_io::ifc::plan_file(&p, c)
+        ddc_io::words::saying_in(lang, || ddc_io::ifc::plan_file(&p, c))
             .map(Arc::new)
             .map_err(|e| e.to_string())
     });
@@ -590,7 +591,13 @@ fn poll_update(a: &mut EditorApp, ctx: &egui::Context) {
     };
     match job.poll() {
         Poll::Running => ctx.request_repaint_after(Duration::from_millis(100)),
-        Poll::Cancelled => a.src.watch.update = None,
+        Poll::Cancelled => {
+            if let Some((job, _)) = a.src.watch.update.take() {
+                if job.ctl.out_of_memory() {
+                    crate::open::build::starved(a, &job.ctl);
+                }
+            }
+        }
         Poll::Failed(e) => {
             a.src.watch.update = None;
             a.ed.status = Some(a.sh.cat.tf("src.status.failed", &[("error", &e)]));

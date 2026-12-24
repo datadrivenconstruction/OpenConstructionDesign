@@ -17,5 +17,6 @@
  "railing.select_host": "Välj värd",
  "railing.edge_gone": "Räcken som står kvar eftersom deras kant är borta: {n}",
  "railing.length": "Längd",
- "stair.deleted_with": "med {n} värdade räcken"
+ "stair.deleted_with": "med {n} värdade räcken",
+ "stair.plan_up": "UPP"
 }

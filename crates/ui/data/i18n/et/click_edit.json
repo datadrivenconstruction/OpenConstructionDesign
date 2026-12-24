@@ -40,5 +40,7 @@
  "click.tip.mixed": "Valitud {n} elemendil on erinevad väärtused. Siin sisestatud väärtus kirjutatakse kõigile; tühi väli ei muuda midagi.",
  "click.tip.one": "Sisesta väärtus: mudel näitab seda kirjutamise ajal. Enter või Tab jätab selle üheks tagasivõtmise sammuks, Esc võtab tagasi.",
  "click.tip.type": "Teine tüüp kõigile {n} valitule, üheks tagasivõtmise sammuks.",
- "click.type": "Tüüp"
+ "click.type": "Tüüp",
+ "click.f.host": "Alus",
+ "click.f.location": "Paigutusjoon"
 }

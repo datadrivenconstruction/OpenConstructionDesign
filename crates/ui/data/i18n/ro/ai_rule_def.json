@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} la {1} m este la sau peste nivelul său superior {2} ({3} m)",
  "ai.check.off_level_below": "{0} se află cu {1} m sub nivelul său {2}",
  "ai.check.shaft_cuts_nothing": "Puțul de la {0} nu taie nicio placă, tavan sau acoperiș",
- "ai.check.stair_outside_shaft": "Scara trece cu {0} m în afara lui {1}"
+ "ai.check.stair_outside_shaft": "Scara trece cu {0} m în afara lui {1}",
+ "ai.check.motion_skipped": "Mișcare neverificată: {a}; verificarea coliziunilor acoperă doar poziția desenată",
+ "ai.check.motion_unbounded": "Mișcare neverificată: {a}; formula nu limitează cursa",
+ "ai.check.motion_blocked": "Mișcare blocată: {a} × {b}",
+ "ai.check.room_above_storey": "Camera are {0} m înălțime într-un nivel de {1} m",
+ "ai.check.stair_no_arrival": "Scara ajunge unde nu există pardoseală: cea mai apropiată este la {0} m",
+ "ai.check.wall_in_opening": "Un perete se termină în interiorul {0}",
+ "ai.check.grid_clear": "Axa {0} nu trece prin niciun perete sau stâlp",
+ "ai.check.grid_not_checked": "Axele nu au fost verificate: proiectul conține rețele importate",
+ "ai.check.clash_touch": "Contact: {a} și {b} (lungime de contact, fără suprapunere)"
 }

@@ -79,5 +79,9 @@
  "features.joint.revolute": "Draaiend",
  "features.joint.slider": "Schuif",
  "features.joint.cylindrical": "Cilindrisch",
- "features.joint.ball": "Kogel"
+ "features.joint.ball": "Kogel",
+ "features.arg.n": "Randnummer (0 = langste)",
+ "features.arg.r0": "Straal aan het begin",
+ "features.arg.r1": "Straal aan het einde",
+ "features.kind.fillet_var": "Variabele afronding"
 }

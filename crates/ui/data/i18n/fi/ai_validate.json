@@ -3,6 +3,8 @@
  "ai.issue.opening_outside": "Aukko ei mahdu seinään: {0}",
  "ai.issue.opening_overlap": "Aukko menee päällekkäin aukon {0} kanssa",
  "ai.issue.wall_warning": "Seinä: {0}",
+ "ai.issue.loose_end": "{0}: toinen pää ei enää nojaa mihinkään",
+ "ai.issue.not_followed": "{0} oli siirretyllä moduulilinjalla eikä seurannut sitä",
  "ai.issue.cut_warning": "Leikkaus: {0}",
  "ai.issue.room_open": "Huone ei ole suljettu",
  "ai.issue.material_unknown": "Projektissa ei ole materiaalia nimeltä \"{0}\": Käytä lisäisi uuden oletusominaisuuksin",

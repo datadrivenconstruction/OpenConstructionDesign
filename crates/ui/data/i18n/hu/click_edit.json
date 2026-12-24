@@ -40,5 +40,7 @@
  "click.tip.mixed": "A {n} kijelölt elem eltérő értékeket tartalmaz. Itt megadott érték mindegyikbe íródik; üres mező nem változtat semmit.",
  "click.tip.one": "Adjon meg egy értéket: a modell gépelés közben mutatja. Az Enter vagy a Tab egy visszavonási lépésként tartja meg, az Esc visszavonja.",
  "click.tip.type": "Másik típus mind a {n} kijelölt elemnek, egy visszavonási lépésként.",
- "click.type": "Típus"
+ "click.type": "Típus",
+ "click.f.host": "Gazdaelem",
+ "click.f.location": "Elhelyezési vonal"
 }

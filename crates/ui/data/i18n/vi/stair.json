@@ -17,5 +17,6 @@
  "railing.select_host": "Chọn phần tử chủ",
  "railing.edge_gone": "Lan can được giữ nguyên tại chỗ vì cạnh của chúng không còn: {n}",
  "railing.length": "Chiều dài",
- "stair.deleted_with": "cùng {n} lan can đặt trên"
+ "stair.deleted_with": "cùng {n} lan can đặt trên",
+ "stair.plan_up": "LÊN"
 }

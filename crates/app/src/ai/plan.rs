@@ -1043,9 +1043,15 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         _ => None,
     };
     let locked = super::storey_lock::before(&cx.ed.model, own)?;
+    let mut held = locked.runs();
+    let rebuilt = match own {
+        Some(pid) => super::project_plan::own_runs(&cx.ed.model, pid)?,
+        None => vec![],
+    };
+    held.extend(&rebuilt);
     // derived tables once per item, as the Apply recomputes them once (`exec::exec_all`)
     cx.ed.model.hold_derived();
-    let run = ddc_model::with_held_runs(locked.runs(), || {
+    let run = ddc_model::with_held_runs(held, || {
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compile(cx, op)))
     });
     let settled = cx.ed.model.settle_derived();
@@ -1058,6 +1064,14 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         // a loop that met a stop may have left its work short without an error
         None if ddc_geom::cancel::met() => Err(ddc_model::Error::Cancelled.into()),
         None => Ok(steps),
+    });
+    // the Apply holds the same runs around the same steps (`exec::exec_held`)
+    let res = res.map(|mut steps| {
+        if !rebuilt.is_empty() && !steps.is_empty() {
+            steps.insert(0, ModelStep::Hold(rebuilt));
+            steps.push(ModelStep::Hold(vec![]));
+        }
+        steps
     });
     if res.is_err() {
         cx.ed.model.rollback_to(top)?;
@@ -1385,14 +1399,8 @@ pub fn unasked_keys(ed: &Editor, text: &str) -> Vec<Key> {
 /// How many valid keys a refused filter names.
 const KEYS_SHOWN: usize = 60;
 
-/// A filter comparing a key that no element of the model carries would match nothing without a
-/// word: it is refused, naming the keys a filter can read here.
-pub fn check_filter_keys(ed: &Editor, e: &query::Expr) -> Result<(), String> {
-    let mut asked = vec![];
-    query::compared_keys(e, &mut asked);
-    if asked.is_empty() {
-        return Ok(());
-    }
+/// Every key a filter or a `fields` list can name on this model.
+pub fn filter_key_names(ed: &Editor) -> Vec<String> {
     let listed = rows::listed(ed);
     let mut known = query::known_keys(&listed);
     if listed.iter().any(|r| matches!(r.cat, "wall" | "door" | "window" | "opening")) {
@@ -1405,6 +1413,18 @@ pub fn check_filter_keys(ed: &Editor, e: &query::Expr) -> Result<(), String> {
     if listed.iter().any(|r| r.cat == "room") && !known.iter().any(|x| x == rows::ROOM) {
         known.push(rows::ROOM.to_string());
     }
+    known
+}
+
+/// A filter comparing a key that no element of the model carries would match nothing without a
+/// word: it is refused, naming the keys a filter can read here.
+pub fn check_filter_keys(ed: &Editor, e: &query::Expr) -> Result<(), String> {
+    let mut asked = vec![];
+    query::compared_keys(e, &mut asked);
+    if asked.is_empty() {
+        return Ok(());
+    }
+    let known = filter_key_names(ed);
     let bad: Vec<String> = asked.into_iter().filter(|k| !known.contains(k)).collect();
     if bad.is_empty() {
         return Ok(());
@@ -1430,15 +1450,20 @@ pub fn filter_keys(ed: &Editor, text: &str) -> Result<Vec<Key>, PlanError> {
     if !q.set.is_empty() {
         return Err(bad("a filter cannot assign values".into()));
     }
-    check_filter_keys(ed, &q.expr).map_err(PlanError)?;
+    let expr = query::ref_terms(q.expr, text);
+    check_filter_keys(ed, &expr).map_err(PlanError)?;
     let env = query::Env::tool(ed);
-    let f = query::Filter::new(&q.expr, &env);
+    let f = query::Filter::new(&expr, &env);
     let keys: Vec<Key> = rows::listed_for(ed, Some(text))
         .iter()
         .filter(|r| f.test(r))
         .map(rows::key_of)
         .collect();
-    super::readset::note(|r| r.filter(ed.model.sql(), &q.expr, &keys));
+    let found: Vec<(&str, i64)> = keys.iter().map(|k| (k.cat, k.id)).collect();
+    if let Some(why) = query::ambiguous_id(text, &found) {
+        return Err(bad(why));
+    }
+    super::readset::note(|r| r.filter(ed.model.sql(), &expr, &keys));
     Ok(keys)
 }
 
@@ -1483,8 +1508,17 @@ fn id_of(slots: &HashMap<u32, i64>, r: &ElRef) -> Result<i64, PlanError> {
         IdOrNew::New(n) => slots
             .get(&n)
             .copied()
-            .ok_or_else(|| PlanError(format!("no new element n{n} in this plan"))),
+            .ok_or_else(|| PlanError(CmdError::wire(ErrorCode::NotFound, no_new(&r.text(), slots)))),
     }
+}
+
+/// A `cat:nK` no call of this session made, with the numbers that exist.
+pub(super) fn no_new(asked: &str, slots: &HashMap<u32, i64>) -> String {
+    let have = match (slots.keys().min(), slots.keys().max()) {
+        (Some(a), Some(b)) => format!("new ones here are n{a}..n{b}"),
+        _ => "nothing was added here yet".to_string(),
+    };
+    format!("no new element {asked}: {have}; a saved element is cat:ID (query_elements)")
 }
 
 fn param_cat(table: &str, cat: &str) -> String {
@@ -1532,7 +1566,7 @@ fn type_of_table(table: &str) -> Option<(&'static str, &'static str)> {
 }
 
 /// `cat:nK` in a text value with K a slot of this plan becomes `cat:ID`, the row it made.
-fn with_slot_ids(text: &str, slots: &HashMap<u32, i64>) -> String {
+pub(super) fn with_slot_ids(text: &str, slots: &HashMap<u32, i64>) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(i) = rest.find(":n") {
@@ -1700,7 +1734,7 @@ fn compile_assign(
         let owned: Vec<query::Assign> = fields.into_iter().cloned().collect();
         let field_edits =
             query::assign_edits_in(&cx.ed.model, cx.ed.tool.units, query::NumIn::Tool, &sels, &owned)
-                .map_err(|e| PlanError(e.to_string()))?;
+                .map_err(|e| PlanError(format!("{e}{}", who_can(&e))))?;
         // an opening size passes the checks of the panel: an element that fails is skipped with
         // its reason; when every one fails, the item stops and names the first
         let (kept, refused) = crate::multi_edit::screen_openings(&cx.ed, field_edits);
@@ -1771,6 +1805,20 @@ fn not_settable(m: &ddc_model::Model, k: &Key, key: &str) -> String {
     format!("field {field} cannot be set on {}: use one of {}", k.cat, have.join(", "))
 }
 
+/// What does the thing a refused field asked for.
+fn who_can(e: &query::QErr) -> &'static str {
+    let why = |k: &str| e.args.iter().any(|a| matches!(&a.1, query::QArg::Key(x) if *x == k));
+    if why("query.why.wall_thickness") {
+        " (edit_wall_type resizes the type's layers; list_types cat wall_type)"
+    } else if why("query.why.slab_thickness") {
+        " (edit_type changes the floor type)"
+    } else if e.key == "query.err.cannot_change" {
+        " (a field the model lacks, such as fire_rating, is made with add_param, then set)"
+    } else {
+        ""
+    }
+}
+
 type Routed = HashSet<(ElKey, String)>;
 
 /// Sets the fields the element API holds, one step per element and field; the rest is returned.
@@ -1834,6 +1882,7 @@ fn route_fam_params<'a>(
     out: &mut Vec<ModelStep>,
 ) -> Result<Vec<&'a query::Assign>, PlanError> {
     let mut left = vec![];
+    let mut changed: std::collections::BTreeMap<(i64, i64), Vec<(String, String)>> = Default::default();
     for a in fields {
         let mut rest = false;
         for k in keys {
@@ -1874,6 +1923,7 @@ fn route_fam_params<'a>(
                     }
                 }
             };
+            changed.entry((k.id, fid)).or_default().push((p.name.clone(), text.clone()));
             let step = super::modify_plan::ToolStep::FamParam { inst: k.id, fid, name: p.name.clone(), text };
             push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
             cx.declared.insert(k.el());
@@ -1881,6 +1931,14 @@ fn route_fam_params<'a>(
         }
         if rest {
             left.push(a);
+        }
+    }
+    for ((inst, fid), values) in changed {
+        let broken = crate::fam_params_ui::rules_broken_by(&cx.ed.model, inst, fid, &values);
+        if !broken.is_empty() {
+            let given: Vec<String> = values.iter().map(|(n, v)| format!("{n}={v}")).collect();
+            let msg = format!("{}: {}", given.join(", "), broken.join("; "));
+            return Err(PlanError(CmdError::wire(ErrorCode::InvalidArgs, msg)));
         }
     }
     Ok(left)
@@ -3381,7 +3439,7 @@ fn counted(table: &str) -> bool {
 
 /// A row that says nothing about its element of `MORE_TABLES`: worked out again after a change
 /// elsewhere, or rewritten with the same numbers up to rounding.
-fn left_as_it_was(r: &ddc_model::RowDiff) -> bool {
+pub(super) fn left_as_it_was(r: &ddc_model::RowDiff) -> bool {
     let Some(owner) = r.owner.as_ref().filter(|o| rows::MORE_TABLES.contains(&o.0.as_str())) else {
         return false;
     };

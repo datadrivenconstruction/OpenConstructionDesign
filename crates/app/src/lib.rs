@@ -49,6 +49,8 @@ mod layout_looks_tests;
 #[cfg(test)]
 mod hand_accept_tests;
 #[cfg(test)]
+mod hurried_tests;
+#[cfg(test)]
 mod qa_app_layout;
 #[cfg(test)]
 mod qa16d_tests;
@@ -72,6 +74,10 @@ pub mod far_note;
 mod far_note_tests;
 pub mod family_part_ask;
 pub mod family_make;
+mod dim_drag;
+mod dim_look;
+mod grip;
+pub(crate) mod joint_preview;
 pub mod collab;
 pub mod console;
 pub mod constraints_ui;
@@ -82,6 +88,7 @@ pub mod ctx_menu;
 pub mod data_ui;
 pub mod depth_ui;
 pub mod scope_ui;
+pub mod loads_ui;
 pub mod deliver;
 pub mod issues_ui;
 pub mod remarks;
@@ -160,7 +167,7 @@ pub mod layer_split;
 pub mod mat_anchor;
 pub mod logo_ui;
 pub mod mat_tex;
-pub mod measure_api;
+pub use ddc_view::measure as measure_api;
 pub mod mep3d;
 pub mod circuit_edit;
 pub mod mep_browser;
@@ -240,6 +247,11 @@ pub mod roof_edge_tools;
 pub mod roof_edge_ui;
 pub mod save;
 pub mod scene_ids;
+pub mod scene_origin;
+#[cfg(test)]
+mod scene_origin_casts_tests;
+#[cfg(test)]
+mod scene_origin_twin_tests;
 pub mod schedule;
 pub mod steel_text;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
@@ -260,6 +272,7 @@ pub mod sheet_view;
 pub mod shell;
 pub mod report_shot;
 pub mod shot;
+pub mod shot_timing;
 pub mod video_badge;
 pub mod shot_press;
 pub mod shot_scenes;

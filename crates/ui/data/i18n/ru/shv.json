@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "всё здание",
+ "shv.scope": "Охват",
  "shv.plan": "План",
  "shv.schedule": "Ведомость",
  "shv.active_view_drag_the_frame_sides_t": "Активный вид · тяните стороны рамки — подрезка · Esc — выход",

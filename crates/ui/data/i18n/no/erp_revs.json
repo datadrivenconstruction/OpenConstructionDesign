@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Fargelegger elementene etter tilstand i plan og 3D. Tilbakestill visning fjerner fargene.",
  "erp_revs.title": "Revisjoner",
  "erp_revs.untold": "Forskjellene for denne revisjonen er ikke kjent.",
- "erp_revs.without": "ERP har ingen forskjeller for denne revisjonen."
+ "erp_revs.without": "ERP har ingen forskjeller for denne revisjonen.",
+ "erp_revs.cost.col.cost": "Δ kostnad",
+ "erp_revs.cost.col.position": "Post",
+ "erp_revs.cost.hint": "Prisene kommer fra ERP og lagres ikke i modellen.",
+ "erp_revs.cost.line": "{name}: mengde {qty} {unit}, enhetspris {rate}",
+ "erp_revs.cost.no_estimate": "Prosjektet har ennå ingen kalkyle i ERP.",
+ "erp_revs.cost.no_price": "ingen pris",
+ "erp_revs.cost.no_route": "Dette ERP-systemet oppgir ikke hva en revisjon gjør med kalkylen.",
+ "erp_revs.cost.none": "Denne revisjonen endrer ingen post i kalkylen.",
+ "erp_revs.cost.not_here": "Elementene i denne posten finnes ikke i denne modellen.",
+ "erp_revs.cost.show_tip": "Velger elementene i posten og viser dem.",
+ "erp_revs.cost.title": "Kalkyle i ERP",
+ "erp_revs.cost.total": "Kalkyle {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Poster uten pris i ERP: {n}.",
+ "erp_revs.cost.variant": "Revisjon {n}: {after} ({delta} mot denne)"
 }

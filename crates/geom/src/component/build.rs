@@ -31,10 +31,16 @@ mod skin;
 mod helix;
 #[path = "exact.rs"]
 mod exact;
+#[path = "brep_form.rs"]
+mod brep_form;
 #[path = "memo.rs"]
 mod memo;
+#[path = "motion.rs"]
+mod motion;
+pub use motion::{Axis3, Motion};
 pub use memo::booleans_made;
 pub use exact::{Exact, Frame, Outline};
+pub use brep_form::{Base, BrepForm, CutTool, Cutter, Drilled};
 
 /// Level of detail.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -94,6 +100,10 @@ pub struct Built {
     pub helix: bool,
     /// (body, message): what the build changed or draws simpler than the family asks.
     pub notes: Vec<(String, String)>,
+    /// Bodies shown whole although a void meets them: the cut failed or passed the work cap.
+    pub uncut: Vec<String>,
+    /// The first triangle of `mesh` of each placed copy, ascending.
+    pub starts: Vec<usize>,
 }
 
 thread_local! {
@@ -224,6 +234,174 @@ fn ring_cap(m: &mut Mb, pts: &[V2], ring: &[u32], hole_pts: &[V2], hole: &[u32],
     }
 }
 
+/// An extrusion along z from `z[0]` to `z[1]` with the edges `ru` takes rounded or cut: side
+/// edges on the outline as in `edges(..)`, end edges as a loft of one section. Outlines run
+/// counter-clockwise, `hole` empty when there is none; `smooth` marks a ring without corners.
+/// Gives closed triangles and the share of the size that fits (1: all of it); `None` when the
+/// rule takes no edge of this body.
+#[allow(clippy::type_complexity)]
+pub(crate) fn edged_prism(
+    outer: &[V2],
+    hole: &[V2],
+    smooth: [bool; 2],
+    z: [f64; 2],
+    ru: &Rule,
+    seg: usize,
+) -> Result<Option<(Vec<V3>, Vec<[u32; 3]>, f64)>, String> {
+    let side = ru.sides(Some(Axis::Z), z[1] - z[0]);
+    let corner = |p: &[V2], round: bool| {
+        if side && !round && !p.is_empty() {
+            edges::corners(p, ru.chamfer, ru.a, ru.b, seg, &|_| true)
+        } else {
+            edges::Rounded::plain(p)
+        }
+    };
+    let (o, h) = (corner(outer, smooth[0]), corner(hole, smooth[1]));
+    let cut = |r: &edges::Rounded, src: &[V2]| r.pts.len() != src.len();
+    let sides_cut = cut(&o, outer) || cut(&h, hole);
+    let on = [ru.bottom, ru.top].map(|e| e && ru.along != Some(Axis::Z));
+    let weights = |r: &edges::Rounded, src: &[V2], round: bool, on: bool| {
+        if on {
+            r.carry(&ru.end_edges(src, Axis::Z, round))
+        } else {
+            vec![0.0; r.pts.len()]
+        }
+    };
+    // with no direction every edge of a taken end is whole: the outline is then inset, which lets
+    // the facets of a rounded corner close up
+    let (w, hw) = if ru.along.is_none() {
+        ([vec![], vec![]], [vec![], vec![]])
+    } else {
+        (
+            [0, 1].map(|k| weights(&o, outer, smooth[0], on[k])),
+            [0, 1].map(|k| weights(&h, hole, smooth[1], on[k])),
+        )
+    };
+    let taken = [0, 1].map(|k| on[k] && (ru.along.is_none() || w[k].iter().chain(&hw[k]).any(|x| *x > 0.0)));
+    if !sides_cut && taken == [false, false] {
+        return Ok(None);
+    }
+    let down = if ru.chamfer { ru.b } else { ru.a };
+    let mut loft = smooth::Loft {
+        sections: vec![o.pts.clone(), o.pts.clone()],
+        holes: if h.pts.is_empty() { vec![] } else { vec![h.pts.clone(), h.pts.clone()] },
+        z: z.to_vec(),
+        round: taken.map(|t| if t { down } else { 0.0 }),
+        chamfer: ru.chamfer,
+        run: if ru.chamfer { ru.a / ru.b } else { 1.0 },
+        weights: w,
+        hole_weights: hw,
+        shell: None,
+        floor: 0.0,
+        strict: true,
+    };
+    let (rings, end_fit) = loft.rings_fitted(seg)?;
+    let mut m = Mb::default();
+    let place = |m: &mut Mb, z: f64, p: &[V2]| -> Vec<u32> { p.iter().map(|q| m.v(v3(q.x, q.y, z))).collect() };
+    let ids: Vec<Vec<u32>> = rings.iter().map(|(z, o, _)| place(&mut m, *z, o)).collect();
+    let hids: Vec<Vec<u32>> = rings.iter().map(|(z, _, h)| place(&mut m, *z, h)).collect();
+    let last = ids.len() - 1;
+    for (k, flip) in [(0, true), (last, false)] {
+        // points closed up by the inset count once
+        let distinct = |p: &[V2], ids: &[u32]| -> (Vec<V2>, Vec<u32>) {
+            let n = p.len();
+            (0..n).filter(|&i| (p[i] - p[(i + n - 1) % n]).len() > 1e-9).map(|i| (p[i], ids[i])).unzip()
+        };
+        let (op, mut ring) = distinct(&rings[k].1, &ids[k]);
+        let mut inner = vec![];
+        if !rings[k].2.is_empty() {
+            let (mut hp, mut hi) = distinct(&rings[k].2, &hids[k]);
+            hp.reverse();
+            hi.reverse();
+            ring.extend(hi);
+            inner.push(hp);
+        }
+        for t in crate::gsolid::cap(&op, &inner) {
+            let [a, b, c] = t.map(|i| ring[i]);
+            if flip {
+                m.t(a, c, b);
+            } else {
+                m.t(a, b, c);
+            }
+        }
+    }
+    for k in 0..last {
+        sides(&mut m, &ids[k], &ids[k + 1]);
+        if !loft.holes.is_empty() {
+            sides(&mut m, &hids[k + 1], &hids[k]);
+        }
+    }
+    let (pos, tris) = merged(&m.pos, &m.tris);
+    // an opening that comes to touch the outline leaves no body between them
+    let met = rings.iter().any(|(_, o, h)| meet(o, h));
+    Ok(Some((pos, tris, if met { 0.0 } else { o.fit.min(h.fit).min(end_fit) })))
+}
+
+/// Whether two closed outlines cross or come within 0.1 um of each other.
+fn meet(a: &[V2], b: &[V2]) -> bool {
+    let near = |p: V2, s: V2, t: V2| {
+        let d = t - s;
+        let u = if d.len() > 0.0 { ((p - s).dot(d) / d.dot(d)).clamp(0.0, 1.0) } else { 0.0 };
+        (p - v2(s.x + d.x * u, s.y + d.y * u)).len() < 1e-7
+    };
+    // edges of both rings by their left end: only pairs whose x ranges overlap are compared
+    let mut edges: Vec<(f64, f64, V2, V2, bool)> = [(a, false), (b, true)]
+        .into_iter()
+        .flat_map(|(p, second)| {
+            (0..p.len()).map(move |i| {
+                let (s, t) = (p[i], p[(i + 1) % p.len()]);
+                (s.x.min(t.x) - 1e-7, s.x.max(t.x) + 1e-7, s, t, second)
+            })
+        })
+        .collect();
+    edges.sort_by(|x, y| x.0.total_cmp(&y.0));
+    let mut open: [Vec<(f64, f64, V2, V2, bool)>; 2] = [vec![], vec![]];
+    edges.into_iter().any(|e| {
+        let (lo, _, s, t, second) = e;
+        // a cancelled build is not a fit
+        if crate::cancel::requested() {
+            return true;
+        }
+        let other = &mut open[usize::from(!second)];
+        other.retain(|o| o.1 >= lo);
+        let hit = other.iter().any(|&(.., u, v, _)| {
+            let across = cross(s, t, u) * cross(s, t, v) < 0.0 && cross(u, v, s) * cross(u, v, t) < 0.0;
+            across || near(s, u, v) || near(u, s, t)
+        });
+        open[usize::from(second)].push(e);
+        hit
+    })
+}
+
+/// Points the inset closed up become one vertex, so the body is closed by index; triangles left
+/// with a repeated corner go.
+fn merged(pos: &[V3], tris: &[[u32; 3]]) -> (Vec<V3>, Vec<[u32; 3]>) {
+    // a grid of 10 nm, looked up with its neighbours so a pair across a cell edge still meets
+    let mut cells: std::collections::HashMap<[i64; 3], u32> = std::collections::HashMap::new();
+    let mut out: Vec<V3> = vec![];
+    let map: Vec<u32> = pos
+        .iter()
+        .map(|p| {
+            let c = [p.x, p.y, p.z].map(|v| (v * 1e8).floor() as i64);
+            let near = (0..27).find_map(|k| {
+                let n = [c[0] + k % 3 - 1, c[1] + k / 3 % 3 - 1, c[2] + k / 9 - 1];
+                cells.get(&n).copied().filter(|&i| (out[i as usize] - *p).len() < 1e-8)
+            });
+            near.unwrap_or_else(|| {
+                out.push(*p);
+                cells.insert(c, out.len() as u32 - 1);
+                out.len() as u32 - 1
+            })
+        })
+        .collect();
+    let tris = tris
+        .iter()
+        .map(|t| t.map(|i| map[i as usize]))
+        .filter(|[a, b, c]| a != b && b != c && c != a)
+        .collect();
+    (out, tris)
+}
+
 pub(super) fn gerr(solid: &str, msg: impl Into<String>) -> FamilyError {
     FamilyError::Geometry {
         solid: solid.into(),
@@ -279,6 +457,28 @@ pub(super) fn simple(p: &[V2]) -> bool {
 }
 
 fn prof(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyError> {
+    let name = match p {
+        Profile::Rect(_) => "rect",
+        Profile::Circle(_) => "circle",
+        Profile::Ring(_) => "ring",
+        Profile::Frame(_) => "frame",
+        Profile::Curve(c, _) => {
+            return outline_of(p, r, n, what).map_err(|e| written(e, c.usage()));
+        }
+        _ => return outline_of(p, r, n, what),
+    };
+    outline_of(p, r, n, what).map_err(|e| written(e, super::signature(name).unwrap_or(name)))
+}
+
+/// A refused outline says how it is written, so a value in the wrong place is seen.
+fn written(e: FamilyError, how: &str) -> FamilyError {
+    match e {
+        FamilyError::Geometry { solid, msg } => FamilyError::Geometry { solid, msg: format!("{msg}; write {how}") },
+        e => e,
+    }
+}
+
+fn outline_of(p: &Profile, r: &Resolved, n: usize, what: &str) -> Result<Prof, FamilyError> {
     let l = |e: &Expr| num(e, r, LENGTH, what);
     match p {
         Profile::Rect(a) => {
@@ -1208,7 +1408,7 @@ fn shape(
                     z.swap(0, 1);
                 }
                 if z.windows(2).any(|w| w[1] - w[0] <= 1e-6) {
-                    return Err(gerr(name, "heights in z() must grow"));
+                    return Err(gerr(name, format!("heights in z() must grow from the first outline to the last, got {z:?} m")));
                 }
                 let height = z[z.len() - 1] - z[0];
                 // per section: outline, inner outline and how their segments follow the edges
@@ -2042,6 +2242,11 @@ impl Family {
         };
         // bodies: (part index, mesh, coarse mesh when lod is not coarse, box, shown, counted, placement)
         let mut pieces: Vec<(u32, Mb, Option<Mb>, [V3; 2], bool, bool, Tf)> = vec![];
+        // through holes reach past the bodies of this build
+        let through = self.through_voids(r);
+        if !self.holes.is_empty() || !self.body_threads.is_empty() {
+            self.check_holes(r)?;
+        }
         // voids: (mesh, coarse mesh, box, exact volume)
         let mut cuts: Vec<(Mb, Option<Mb>, [V3; 2], f64)> = vec![];
         // the solid each of `cuts` is a copy of, its index in `voids`, a plain mesh for a helix
@@ -2054,6 +2259,7 @@ impl Family {
         let combos: Vec<&super::repeat::Group> = self.ext.groups.iter().filter(|g| g.op.is_some()).collect();
         let mut joins: Vec<Vec<Vec<(Mb, Tf)>>> = combos.iter().map(|g| g.parts.iter().map(|_| vec![]).collect()).collect();
         for s in &self.solids {
+            let s = through.iter().find(|t| t.name == s.name).unwrap_or(s);
             if r.hidden.contains(&s.name) {
                 continue;
             }
@@ -2286,6 +2492,8 @@ impl Family {
         let shown_cuts = matches!(cut, Cut::Show | Cut::Plain | Cut::Screen) && cutting && lod != Lod::Coarse;
         // plain rods cut in place of ridges, on work of their own
         let mut spare = memo::Work::default();
+        let mut uncut: Vec<String> = vec![];
+        let mut starts: Vec<usize> = vec![];
         for (fi, m, _, b, shown, _, tf) in pieces {
             if !shown {
                 continue;
@@ -2307,8 +2515,14 @@ impl Family {
                     if got.is_some() {
                         said.push(format!("{}: its inner ridges are too many to cut, so its holes are drawn plain; the volume is that of the ridges", parts[fi as usize].name));
                     }
+                    if got.is_none() {
+                        uncut.push(parts[fi as usize].name.clone());
+                    }
                     got
                 } else {
+                    if got.is_none() && !full.is_empty() {
+                        uncut.push(parts[fi as usize].name.clone());
+                    }
                     got
                 };
                 if got.is_none() && !hits.is_empty() {
@@ -2324,6 +2538,7 @@ impl Family {
             };
             let base = mesh.positions.len() as u32;
             mesh.positions.extend(pos);
+            starts.push(mesh.triangles.len());
             for t in tris {
                 mesh.triangles.push(t.map(|i| i + base));
                 mesh.face_of.push(fi);
@@ -2422,6 +2637,8 @@ impl Family {
             plan,
             helix,
             notes: all_notes(notes.take(), said),
+            uncut,
+            starts,
         };
         self.ext.finish_build(r, lod, &mut b, faults, cut)?;
         // nested families are built in there and leave their notes with this build
@@ -2430,6 +2647,7 @@ impl Family {
                 b.notes.push(x);
             }
         }
+        self.finish_motion(r, true, &mut b)?;
         Ok(b)
     }
 
@@ -2454,6 +2672,36 @@ impl Family {
             }
         }
         Ok(out)
+    }
+
+    /// The places the copies of one solid stand in, with the values of each copy number.
+    pub(super) fn placements_of<'r>(&self, s: &super::Solid, r: &'r Resolved, lod: Lod) -> Result<Vec<(Cow<'r, Resolved>, Vec<Tf>)>, FamilyError> {
+        Ok(self.copies_of(s, r, lod, false)?.into_iter().map(|c| (c.env, c.tfs)).collect())
+    }
+
+    /// Diagonal of the box of the bodies, voids aside; what does not build is left out.
+    pub(super) fn body_span(&self, r: &Resolved) -> Option<f64> {
+        let mut all: Option<[V3; 2]> = None;
+        for s in self.solids.iter().filter(|s| !s.void && !r.hidden.contains(&s.name)) {
+            let Ok(made) = self.copies_of(s, r, Lod::Coarse, true) else { continue };
+            for c in made {
+                for tf in &c.tfs {
+                    let (m, _) = placed(&c.body.0, &[], tf);
+                    if m.pos.is_empty() {
+                        continue;
+                    }
+                    let b = bounds(&m);
+                    all = Some(match all {
+                        None => b,
+                        Some(o) => [
+                            v3(o[0].x.min(b[0].x), o[0].y.min(b[0].y), o[0].z.min(b[0].z)),
+                            v3(o[1].x.max(b[1].x), o[1].y.max(b[1].y), o[1].z.max(b[1].z)),
+                        ],
+                    });
+                }
+            }
+        }
+        all.map(|b| (b[1] - b[0]).len())
     }
 
     /// The bodies of one solid: a body for each copy number (one for all while no formula of the
@@ -2488,5 +2736,27 @@ impl Family {
             out.push(Copies { env, body, skin, bare, plain: plain_rod, note, tfs });
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod meet_tests {
+    use super::*;
+
+    fn circle(r: f64, n: usize) -> Vec<V2> {
+        (0..n)
+            .map(|i| {
+                let a = i as f64 / n as f64 * std::f64::consts::TAU;
+                v2(r * a.cos(), r * a.sin())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn long_outlines_are_compared_quickly() {
+        let t = web_time::Instant::now();
+        assert!(!meet(&circle(10.0, 100_000), &circle(5.0, 100_000)));
+        assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+        assert!(meet(&circle(10.0, 1000), &circle(10.0, 1000)));
     }
 }

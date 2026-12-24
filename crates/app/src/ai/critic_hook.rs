@@ -287,6 +287,12 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
     note(c, v, older, cap < max_cycles())
 }
 
+/// Characters of a reply budget of `max` kept free for the critic's note.
+pub fn note_room(max: usize) -> usize {
+    const MOST: usize = 2_000;
+    MOST.min(max / 3)
+}
+
 /// The reply with the critic's note: a JSON object reply stays one valid object, the note in its
 /// `critic` field (fields keep their order); any other reply gets the note on a line of its own.
 /// The whole stays within `max` characters: a longer reply would be cut in the middle and no
@@ -388,9 +394,22 @@ fn view(yaw: f64, pitch: f64, ortho: bool) -> Render3d {
     }
 }
 
-/// Two 3D angles of the draft; empty when snapshots are off or no GPU is at hand.
+/// Why no picture of the model may go out after a step; `None` when one may. A missing consent is
+/// also told to the window, which asks or says so.
+pub(super) fn no_picture(c: &Core) -> Option<String> {
+    if !flag(c, POLICY_SNAP) {
+        return Some(format!("pictures after a step are off in this project ({POLICY_SNAP})"));
+    }
+    if !c.allow_snapshots.load(Ordering::Relaxed) {
+        super::picture_consent::skipped(c.picture_skip(false));
+        return Some("pictures are off by the person's consent (egress.snapshots); render_plan answers with facts".into());
+    }
+    None
+}
+
+/// Two 3D angles of the draft; empty when pictures are off or no GPU is at hand.
 pub fn snapshots(c: &mut Core) -> Vec<ImageData> {
-    if !flag(c, POLICY_SNAP) || !c.allow_snapshots.load(Ordering::Relaxed) {
+    if no_picture(c).is_some() {
         return vec![];
     }
     let _s = ddc_model::perf::span("ai.critic.snapshots");

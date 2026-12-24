@@ -218,8 +218,8 @@ pub(super) fn read(
             skipped.entry(why).or_insert((0, rel)).0 += 1;
         };
         match (sa, sb) {
-            (Side::Bad(w), _) | (_, Side::Bad(w)) => bad(w),
             (Side::Derived, _) | (_, Side::Derived) => derived += 1,
+            (Side::Bad(w), _) | (_, Side::Bad(w)) => bad(w),
             (Side::End(x), Side::End(y)) => {
                 if x == y {
                     bad("a port is connected to itself");
@@ -235,9 +235,7 @@ pub(super) fn read(
         }
     }
     for (why, (n, first)) in skipped {
-        warnings.push(format!(
-            "IfcRelConnectsPorts: {n} connection(s) skipped, {why} (first: #{first})"
-        ));
+        warnings.push(crate::words::said("io.w.ifcImpPortsSkipped", &[("n", &n.to_string()), ("why", &why.to_string()), ("id", &first.to_string())]));
     }
     let _ = derived; // connections of fittings follow from the runs
     out
@@ -406,30 +404,22 @@ pub(super) fn apply(
             ) => {
                 let name = pl.meps[*run].system.as_str();
                 let Some(&sys) = systems.get(name).or_else(|| systems.get(system.as_str())) else {
-                    warnings.push(format!(
-                        "connector {connector}: system '{name}' was not imported, link skipped"
-                    ));
+                    warnings.push(crate::words::said("io.w.ifcImpConnectorNoSystem", &[("connector", &connector.to_string()), ("name", name)]));
                     continue;
                 };
                 match sink.link(db, comp_ids[*comp], connector, sys, *flow) {
                     Ok(true) => stored += 1,
                     Ok(false) => unsupported += 1,
-                    Err(e) => warnings.push(format!("connector {connector}: link skipped: {e}")),
+                    Err(e) => warnings.push(crate::words::said("io.w.ifcImpConnectorSkipped", &[("connector", &connector.to_string()), ("why", &e.to_string())])),
                 }
             }
         }
     }
     if apart > 0 {
-        warnings.push(format!(
-            "{apart} run connection(s) in the file join ends that are not at the same point; \
-             the model joins only runs that meet, so they stay apart"
-        ));
+        warnings.push(crate::words::said("io.w.ifcImpRunsApart", &[("n", &apart.to_string())]));
     }
     if unsupported > 0 {
-        warnings.push(format!(
-            "{unsupported} component connection(s) read from the file were not stored: \
-             this model keeps no component links"
-        ));
+        warnings.push(crate::words::said("io.w.ifcImpLinksNotStored", &[("n", &unsupported.to_string())]));
     }
     stored
 }

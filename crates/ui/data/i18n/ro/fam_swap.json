@@ -3,5 +3,11 @@
  "fam_swap.tip": "Înlocuiește familia cu piesele ei: elementul își păstrează gazda și poziția, tipul urmează după nume sau dimensiune. Un singur pas de anulare.",
  "fam_swap.none_tip": "Nicio altă familie din această categorie încărcată sau în bibliotecă",
  "fam_swap.lib": "bibliotecă",
- "fam_swap.none": "acest element nu are o familie de înlocuit"
+ "fam_swap.none": "acest element nu are o familie de înlocuit",
+ "fam_swap.nest_new": "încă neimbricată",
+ "fam_swap.nest_none_tip": "Nicio altă piesă din această categorie nu este imbricată, încărcată sau integrată",
+ "fam_swap.nest_own": "{target} (acest element)",
+ "fam_swap.nest_reset": "Înapoi la piesa tipului",
+ "fam_swap.nest_row": "Piesa {name}",
+ "fam_swap.nest_tip": "Schimbă această piesă imbricată doar pe acest element: tipul și celelalte elemente rămân. Un singur pas de anulare."
 }

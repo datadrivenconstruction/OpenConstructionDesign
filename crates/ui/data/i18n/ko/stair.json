@@ -17,5 +17,6 @@
  "railing.select_host": "호스트 선택",
  "railing.edge_gone": "가장자리가 없어져 제자리에 남겨 둔 난간: {n}",
  "railing.length": "길이",
- "stair.deleted_with": "호스트된 난간 {n}개와 함께"
+ "stair.deleted_with": "호스트된 난간 {n}개와 함께",
+ "stair.plan_up": "위"
 }

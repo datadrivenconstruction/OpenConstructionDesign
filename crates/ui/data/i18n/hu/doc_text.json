@@ -57,5 +57,13 @@
  "api.cmd.edit_sheets": "Tervlapok szerkesztése",
  "api.cmd.write_documents": "A projektdokumentumok szövegei",
  "ai.tool.edit_sheets": "Tervlapok szerkesztése",
- "ai.tool.write_documents": "A projektdokumentumok szövegei"
+ "ai.tool.write_documents": "A projektdokumentumok szövegei",
+ "doctext.col.paper": "Formátum",
+ "doctext.pack": "Sabloncsomag",
+ "doctext.pack.apply": "Alkalmaz",
+ "doctext.pack.done": "Sabloncsomag alkalmazva: {name}",
+ "doctext.pack.failed": "A sabloncsomag nem lett alkalmazva: {error}",
+ "doctext.pack.hint": "Az országnak megfelelő dokumentumcímeket és fejezetszövegeket állít be; a saját szövegei megmaradnak",
+ "doctext.pack.none": "Válasszon sabloncsomagot",
+ "doctext.sec.register": "Rajzok"
 }

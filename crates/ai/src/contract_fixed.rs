@@ -68,7 +68,9 @@ mod tests {
             Some(json!({"cat": "door", "items": [{"height": 2.1}]}))
         );
         let (_, r) = check(json!({"items": []}));
-        assert_eq!(r.args, Some(json!({"items": [], "cat": "wall"})));
-        assert!(r.hint.contains("required field cat"), "{}", r.hint);
+        assert_eq!(r.args, None, "a word of the list is not picked for the caller");
+        assert!(r.hint.contains("required field cat: wall, door, window"), "{}", r.hint);
+        let (_, r) = check(json!({"cat": "wall"}));
+        assert!(r.hint.contains("items (list), like [{\"height\": number, \"name\": \"text\"}]"), "{}", r.hint);
     }
 }

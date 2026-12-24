@@ -644,7 +644,10 @@ fn qa_rtl_3d_hint_is_shaped_and_clears_the_section_box() {
         match (get("layout.v3d_hint"), get("layout.v3d_box")) {
             (Some(h), Some(b)) if h.intersects(b) => bad.push(format!("{screen:?}: hint {h:?} over box {b:?}")),
             (Some(_), Some(_)) => {}
-            (h, b) => bad.push(format!("{screen:?}: hint {h:?} box {b:?} not both drawn")),
+            (h, b) => {
+                let why = ctx.data(|d| d.get_temp::<String>(egui::Id::new("layout.v3d_hint_why")));
+                bad.push(format!("{screen:?}: hint {h:?} box {b:?} not both drawn; {why:?}"));
+            }
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));

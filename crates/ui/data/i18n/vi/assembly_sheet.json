@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Bản vẽ lắp của phần đã chọn",
+ "cmd.view.assembly_sheet.desc": "Tạo một tờ bản vẽ cho các phần tử đã chọn: mặt bằng, mặt đứng, mặt cắt, kích thước tổng thể, danh sách chi tiết và khung tên, ở tỷ lệ lớn nhất còn vừa.",
+ "asm.col.part": "Chi tiết",
+ "asm.done": "Đã tạo bản vẽ lắp {number}.",
+ "asm.iso": "Góc nhìn 3D",
+ "asm.mixed": "{n} phần tử",
+ "asm.none": "Hãy chọn phần tử trước.",
+ "asm.parts": "Danh sách chi tiết",
+ "asm.sheet": "Lắp ráp: {what}"
+}

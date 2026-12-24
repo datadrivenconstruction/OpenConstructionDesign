@@ -16,6 +16,12 @@
  "ai.fix.clash": "Çakışmayı çöz",
  "ai.fix.delete": "Fazla elemanları kaldır",
  "ai.fix.edit": "Değerleri düzelt",
+ "ai.pictures.allow": "Görsellere izin ver",
+ "ai.pictures.blind": "Kullanılan model görsel okumuyor: sonuca bakmadan çalışıyor.",
+ "ai.pictures.body": "{to}, işini denetleyip düzeltmek için altlıklar dahil modelinizde görünenlerin görsellerini alacak.",
+ "ai.pictures.kept": "Yanıt bu adres veya aracı için tüm projelerde saklanır. Yapay zekâ yardımcısı ayarlarından değiştirebilirsiniz.",
+ "ai.pictures.off": "Görsel gönderilmedi: bu adres veya aracı için görsellere izin verilmiyor. Bunu yapay zekâ yardımcısı ayarlarından değiştirebilirsiniz.",
+ "ai.pictures.title": "Modelin görselleri gönderilsin mi?",
  "ai.settings.preset.gateway": "Model ağ geçidi",
  "ai.settings.preset.gateway_sub": "Ortak sohbet arayüzü üzerinden birçok model için tek anahtar. Adres doldurulmuştur; modelleri listeleyin ve birini seçin, fiyatları onunla gelir.",
  "ai.unit.count": "adet",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Bu proje ve adres için",
  "ai.consent.snapshots": "Mevcut plan veya 3B görünümün anlık görüntüleri",
  "ai.consent.snapshots_hint": "Anlık görüntü altlıklar dahil görünen her şeyi gösterir.",
- "ai.consent.snapshots_renders": "İşaret olmadan ekran görüntüsü ve otomatik görsel gönderilmez. Yapay zekânın kendisinin istediği plan, 3B ve pafta görselleri yine de gönderilir.",
+ "ai.consent.snapshots_renders": "İşaretliyse ekran görüntüleri, otomatik görseller ve yapay zekânın istediği plan, 3B ve pafta görselleri gönderilir. İşaretsizse veya bu adres için kayıtlı bir “hayır” varsa yalnızca istediği plan, 3B ve pafta görselleri gönderilir. Her iki durumda da eklediğiniz dosyaların görselleri ve sayfaları, yapay zekâ onları okuduğunda gönderilir.",
  "ai.consent.stays": "Yerelde kalanlar",
  "ai.consent.stays_list": "Tüm proje dosyası, ağ yüzeyleri, yollar; istekler dışındaki veriler.",
  "ai.consent.title": "Veriler bu adrese gönderilsin mi?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "11434 ya da 1234 portunda sunucu bulunamadı. Ollama veya LM Studio'yu başlatın, sonra yeniden arayın.",
  "ai.simple.local_no_models": "{server} çalışıyor ama henüz modeli yok. {server} içinden bir model indirin, sonra yeniden arayın.",
  "ai.tool.plan_rooms": "Kat planları düzenleniyor",
- "ai.tool.place_underlay": "Planın altındaki tarama"
+ "ai.tool.place_underlay": "Planın altındaki tarama",
+ "ai.settings.preset.vendor_sub": "Adres dolduruldu. Anahtarınızı yapıştırın; model listesi sağlayıcıdan gelir.",
+ "ai.tool.underlay_on_sheets": "Paftalardaki alt planlar"
 }

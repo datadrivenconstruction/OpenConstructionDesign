@@ -78,6 +78,10 @@
  "sheets.paper.rows_hidden": "Linhas não apresentadas: {n}",
  "sheets.paper.warn_hidden": "\"{title}\": linhas não apresentadas: {n}",
  "sheets.paper.warn_clipped": "\"{title}\": texto cortado nas linhas: {n}",
+ "sheets.paper.warn_off_frame": "\"{title}\": a moldura da folha corta a vista a 1:{scale} em {paper}. Cabe na moldura com: {fit}",
+ "sheets.paper.warn_off_frame_none": "\"{title}\": a moldura da folha corta a vista a 1:{scale} em {paper}. Nenhuma escala ou papel da lista o comporta",
+ "sheets.paper.warn_off_stamp": "\"{title}\": a legenda cobre-a a 1:{scale} em {paper}. Cabe na moldura com: {fit}",
+ "sheets.paper.warn_off_stamp_none": "\"{title}\": a legenda cobre-a a 1:{scale} em {paper}. Nenhuma escala ou papel da lista o comporta",
  "sheets.paper.warn_heavy": "\"{title}\": modelo grande demais para uma vista; objetos omitidos ou que não ocultam o que está atrás: {n}",
  "sheets.paper.warn_revisions": "Revisões anteriores não apresentadas: {n}",
  "sheets.print.hint": "Campos: {number}, {name}",
@@ -86,6 +90,7 @@
  "sheets.print.cancelled": " · parado",
  "sheets.print.failed": "Falhou: {n}",
  "sheets.print.warnings": "Não coube: {n}",
+ "sheets.print.unfilled": "Ficou vazio: {n}",
  "sheets.print.overwrite": "Ficheiros que serão substituídos: {n}",
  "sheets.print.replace": "Substituir",
  "sheets.print.saved_as": "O ficheiro está em uso, guardado como {path}",
@@ -124,7 +129,13 @@
  "sheets.std.gost.chief": "Eng. chefe",
  "sheets.std.gost.doc_no": "N.º doc.",
  "sheets.std.iso.document_type": "Tipo de documento",
+ "sheets.std.iso.project": "Projeto",
+ "sheets.std.iso.checker": "Verificado por",
+ "sheets.std.iso.format": "Papel",
  "sheets.cloud.hint": "Nuvem de revisão: clique pontos em volta da alteração sobre uma vista, Enter coloca-a, Esc cancela",
  "sheets.cloud.few": "Uma nuvem precisa de 3 ou mais pontos",
- "sheets.cloud.no_view": "Comece a nuvem sobre uma vista colocada na folha"
+ "sheets.cloud.no_view": "Comece a nuvem sobre uma vista colocada na folha",
+ "sheets.redline.few": "Esta anotação precisa de mais pontos",
+ "sheets.redline.hint": "Anotação: clique em pontos na folha, Enter ou duplo clique coloca-a, Esc cancela",
+ "sheets.redline.need_text": "Escreva primeiro o texto da anotação na janela de problemas"
 }

@@ -645,7 +645,7 @@ fn print_state(d: crate::sheet_view::PrintDone, t: &Target, ru: bool) -> State {
     }
     let n = d.files.to_string();
     let head = crate::tr_lang(ru, "deliver.done.print", &[("n", &n)]);
-    let note = if d.clean {
+    let note = if d.clean && d.unfilled.is_empty() {
         head
     } else {
         format!("{head}\n{}", d.report)
@@ -679,6 +679,10 @@ fn ifc_state(r: Result<IfcDone, Failure>, target: &Path, ru: bool) -> State {
             files: vec![k],
             note: Some(message),
         },
+        // the save guard answers with a catalog key, worded for Save: the card has its own words
+        Err(f) if f.message == crate::save::guard::EMPTY_OVER_FULL => {
+            State::Failed(crate::tr_lang(ru, "deliver.err.empty_over_full", &[]))
+        }
         Err(f) => State::Failed(f.message),
     }
 }

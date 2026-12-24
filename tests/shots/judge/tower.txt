@@ -1,0 +1,48 @@
+size 1366x900
+scene tower
+quiet
+frames 8
+run view.3d
+frames 8
+run view.gfx_quality
+run view.style_realistic
+sky noon
+cam -18,-33,28 12,8,16
+render reset
+frames 60
+shot d50-off.png
+render haze_distance=2
+frames 60
+shot d50-on.png
+render reset
+frames 60
+shot m50-off.png
+render mist=0.5 mist_height=10
+frames 60
+shot m50-on.png
+cam -168,-233,120 12,8,16
+render reset
+frames 60
+shot d300-off.png
+render haze_distance=2
+frames 60
+shot d300-on.png
+render reset
+frames 60
+shot m300-off.png
+render mist=0.5 mist_height=10
+frames 60
+shot m300-on.png
+cam -588,-793,360 12,8,16
+render reset
+frames 60
+shot d1000-off.png
+render haze_distance=2
+frames 60
+shot d1000-on.png
+render reset
+frames 60
+shot m1000-off.png
+render mist=0.5 mist_height=10
+frames 60
+shot m1000-on.png

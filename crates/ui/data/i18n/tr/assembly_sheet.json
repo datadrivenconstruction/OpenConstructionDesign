@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Seçimin montaj paftası",
+ "cmd.view.assembly_sheet.desc": "Seçili elemanlar için tek pafta oluşturur: plan, görünüşler, kesit, genel ölçüler, parça listesi ve başlık bloğu, sığan en büyük ölçekte.",
+ "asm.col.part": "Parça",
+ "asm.done": "{number} montaj paftası oluşturuldu.",
+ "asm.iso": "3B görünüm",
+ "asm.mixed": "{n} eleman",
+ "asm.none": "Önce elemanları seçin.",
+ "asm.parts": "Parça listesi",
+ "asm.sheet": "Montaj: {what}"
+}

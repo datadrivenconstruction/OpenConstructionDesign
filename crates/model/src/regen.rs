@@ -104,7 +104,7 @@ const INERT: &[&str] = &[
 ];
 
 /// Derived tables (written only by regeneration), for comparison with a full regeneration.
-const DERIVED: &[&str] = &[
+pub(crate) const DERIVED: &[&str] = &[
     "wall_qty",
     "room_qty",
     "slab_qty",
@@ -143,7 +143,7 @@ fn inert(t: &str) -> bool {
 }
 
 /// Rows no recompute looks at: the ones `changes::dirty` leaves out and inert tables.
-fn unread(t: &str) -> bool {
+pub(crate) fn unread(t: &str) -> bool {
     matches!(t, "op" | "meta" | crate::changes::UNDERLAY) || inert(t)
 }
 
@@ -310,6 +310,11 @@ pub(crate) struct Index {
     checking: bool,
     /// The last recompute was a full one: trusted once committed.
     whole: bool,
+    /// The stored figures are another version's ([`crate::old_figures`]).
+    pub(crate) stale: bool,
+    /// The model before the step replacing them, for its undo commands.
+    was: Option<crate::old_figures::Tables>,
+    pub(crate) report: Option<crate::Refigured>,
     /// The open transaction's rows the last recompute took in (`changes::tx_mark`).
     mark: Option<(u64, usize)>,
     wall_level: HashMap<i64, i64>,
@@ -333,11 +338,47 @@ enum Map {
 }
 
 impl Index {
+    /// The next recompute takes in the whole model.
+    pub(crate) fn full_next(&mut self) {
+        (self.head, self.trusted, self.checking) = (None, false, false);
+    }
+
+    pub(crate) fn old_at(opened: Option<u64>) -> Index {
+        Index { stale: true, opened, ..Index::default() }
+    }
+
+    /// Forgotten after a failure or a rollback; whose figures the file has is not.
+    pub(crate) fn reset(&self) -> Index {
+        Index { stale: self.stale, ..Index::default() }
+    }
+
+    /// Before a step that recomputes, while the figures are old. Sealed: an earlier step of
+    /// this transaction already replaced them.
+    pub(crate) fn remember(&mut self, db: &Connection) -> Result<(), Error> {
+        self.was = (self.replaces_old() && !is_sealed(db)?).then(|| crate::old_figures::tables(db)).transpose()?;
+        Ok(())
+    }
+
+    /// The next step recomputes old figures as a whole. Not while they are being checked and the
+    /// step stays partial: it takes no snapshot of the tables on the thread of the window.
+    fn replaces_old(&self) -> bool {
+        self.stale && !(self.checking && self.head.is_some())
+    }
+
+    /// `inv` of the step about to be logged, with what brings the old figures back.
+    pub(crate) fn with_old(&mut self, db: &Connection, inv: Inv) -> Result<Inv, Error> {
+        Ok(match self.was.take() {
+            Some(was) => inv.then(crate::old_figures::back_to(db, &was)?),
+            None => inv,
+        })
+    }
+
     /// After committing a transaction with regeneration: the index is valid up to number `head`.
     pub(crate) fn promote(&mut self, head: u64) {
         if std::mem::take(&mut self.fresh) {
             self.head = Some(head);
             self.trusted |= std::mem::take(&mut self.whole);
+            self.stale &= !self.trusted;
         }
     }
 
@@ -443,6 +484,8 @@ pub(crate) fn logged(
     // the rows since `head` include those of operations that held their recompute back
     idx.owed = false;
     let covered = idx.mark.take();
+    // unsealed: not yet replaced by an earlier step of this transaction
+    let before = (idx.replaces_old() && !is_sealed(db)?).then(|| crate::old_figures::before(db)).transpose()?;
     let since = idx.head.take().filter(|_| !force_full());
     let inv = match since {
         None => {
@@ -478,6 +521,9 @@ pub(crate) fn logged(
             }
         }
     };
+    if let Some(before) = before.filter(|_| idx.whole) {
+        idx.report = Some(crate::old_figures::after(db, before)?);
+    }
     idx.fresh = true;
     // inside a longer transaction (`Model::atomic`) the next recompute skips the rows so far
     idx.mark = crate::changes::tx_mark(tracker);
@@ -1091,7 +1137,7 @@ fn stamp(db: &Connection) -> Result<i64, Error> {
     Ok(db.prepare_cached("PRAGMA user_version")?.query_row([], |r| r.get(0))?)
 }
 
-fn set_stamp(db: &Connection, v: i64) -> Result<(), Error> {
+pub(crate) fn set_stamp(db: &Connection, v: i64) -> Result<(), Error> {
     if stamp(db)? != v {
         db.execute_batch(&format!("PRAGMA user_version={v}"))?;
     }
@@ -1152,6 +1198,10 @@ impl crate::Model {
         }
         self.regen.opened = Some(self.change_head());
         self.regen.trusted = is_sealed(&self.db)?;
+        // a newer file is only named: its figures are not called old
+        self.regen.stale = !self.regen.trusted
+            && !crate::old_figures::newer(&self.db)?
+            && crate::old_figures::has_figures(&self.db)?;
         Ok(())
     }
 
@@ -1177,6 +1227,7 @@ impl crate::Model {
                 opened: was.opened,
                 trusted: was.trusted,
                 checking: was.checking,
+                stale: was.stale,
                 ..cold
             };
         }
@@ -1214,6 +1265,7 @@ impl crate::Model {
     pub fn derived_checked(&mut self, current: bool) {
         if std::mem::take(&mut self.regen.checking) && !self.regen.trusted {
             self.regen.trusted = current;
+            self.regen.stale &= !current;
             if !current {
                 (self.regen.opened, self.regen.head) = (None, None);
             }
@@ -1221,11 +1273,53 @@ impl crate::Model {
     }
 }
 
+/// The index of a model as opened, built on a worker: an edit made while the figures are still
+/// checked then rewrites its own neighbourhood, not its whole storey.
+pub struct Warm(Index);
+
+fn warm(db: &Connection) -> Result<Warm, Error> {
+    let mut idx = Index::cold(db, 0)?;
+    for (l, e) in crate::walls::levels(db)? {
+        let w = crate::walls::level_walls(db, l, e)?;
+        idx.levels.insert(l, LevelCache { env: envelope(&w.pieces), overlaps: !w.overlaps.is_empty(), pieces: w.pieces });
+    }
+    Ok(Warm(idx))
+}
+
+impl crate::Model {
+    /// Takes the index [`crate::WorkerCopy::derived_current`] built, while no step has run yet:
+    /// it is of the rows as opened.
+    pub fn adopt_warm(&mut self, warm: Warm) {
+        let Some(opened) = self.regen.opened else { return };
+        if self.regen.head.is_some() || !self.regen.checking {
+            return;
+        }
+        if !crate::changes::dirty(&self.tracker, opened).is_some_and(|r| r.keys().all(|t| unread(t))) {
+            return;
+        }
+        let was = std::mem::take(&mut self.regen);
+        self.regen = Index {
+            head: Some(opened),
+            held: was.held,
+            owed: was.owed,
+            opened: was.opened,
+            trusted: was.trusted,
+            checking: was.checking,
+            stale: was.stale,
+            ..warm.0
+        };
+    }
+}
+
 impl crate::WorkerCopy {
     /// Whether a full recompute leaves this copy as it is. `go` is asked between the stages;
-    /// after its `false` the answer is `false`.
-    pub fn derived_current(self, go: &mut dyn FnMut() -> bool) -> Result<bool, Error> {
+    /// after its `false` the answer is `false`. `ready` gets the index long before the answer.
+    pub fn derived_current(self, go: &mut dyn FnMut() -> bool, ready: &mut dyn FnMut(Warm)) -> Result<bool, Error> {
         let m = self.open()?;
+        // rows no element can be built from: the full recompute below reports them
+        if let Ok(w) = warm(&m.db) {
+            ready(w);
+        }
         for t in DERIVED {
             if m.db.prepare(&format!("SELECT * FROM {t}")).is_ok() {
                 m.db.execute_batch(&format!("CREATE TEMP TABLE keep_{t} AS SELECT * FROM main.{t}"))?;

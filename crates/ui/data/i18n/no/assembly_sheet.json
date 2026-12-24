@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Sammenstillingsark for utvalget",
+ "cmd.view.assembly_sheet.desc": "Lager ett ark for de valgte elementene: plan, fasader, snitt, hovedmål, delliste og tittelfelt, i den største målestokken som får plass.",
+ "asm.col.part": "Del",
+ "asm.done": "Sammenstillingsark {number} laget.",
+ "asm.iso": "3D-visning",
+ "asm.mixed": "{n} elementer",
+ "asm.none": "Velg elementene først.",
+ "asm.parts": "Delliste",
+ "asm.sheet": "Sammenstilling: {what}"
+}

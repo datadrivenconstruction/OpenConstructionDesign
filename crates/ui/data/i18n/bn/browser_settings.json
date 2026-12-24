@@ -196,5 +196,6 @@
  "wall_ext.exterior": "বাইরের",
  "wall_ext.interior": "ভেতরের",
  "wall_ext.auto": "স্বয়ংক্রিয়",
- "wall_ext.auto_is": "স্বয়ংক্রিয় ({side})"
+ "wall_ext.auto_is": "স্বয়ংক্রিয় ({side})",
+ "settings.density.touch": "টাচ"
 }

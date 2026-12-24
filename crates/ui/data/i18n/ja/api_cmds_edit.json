@@ -81,5 +81,6 @@
  "api.cmd.brace_frame": "架構のブレース、耐力壁またはコア",
  "api.cmd.size_foundations": "荷重と地盤から柱と壁の下の基礎を仮定",
  "api.cmd.connect_frame": "架構の全部材端の接合部",
- "api.cmd.reinforce_members": "全コンクリート部材の配筋"
+ "api.cmd.reinforce_members": "全コンクリート部材の配筋",
+ "api.cmd.set_loads": "要素の荷重を設定または削除"
 }

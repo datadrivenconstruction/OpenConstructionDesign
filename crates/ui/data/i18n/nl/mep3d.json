@@ -18,5 +18,6 @@
  "mep3d.no_wall_type": "geen wandtype",
  "mep3d.demo.supply": "Toevoer S1",
  "mep3d.demo.heating": "Verwarming",
- "mep3d.demo.power": "Kracht"
+ "mep3d.demo.power": "Kracht",
+ "mep3d.simplified": "Vereenvoudigd getekend in de 3D-weergave (boven de driehoekslimiet): {n}. Exports behouden alle details."
 }

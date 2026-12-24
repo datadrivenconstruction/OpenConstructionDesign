@@ -9,5 +9,6 @@
  "level.last": "Den siste etasjen kan ikke slettes",
  "level.deleted": "Etasje slettet",
  "level.not_empty": "Etasjen er ikke tom: slett elementene først",
- "level.err_delete": "Etasje ikke slettet: {e}"
+ "level.err_delete": "Etasje ikke slettet: {e}",
+ "level.left_behind": "Ikke tilpasset den nye etasjehøyden: {list}"
 }

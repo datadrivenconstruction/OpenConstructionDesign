@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Elementlarni reja va 3D da holati bo'yicha rangga bo'yaydi. Ko'rinishni tiklash ranglarni olib tashlaydi.",
  "erp_revs.title": "Revizyalar",
  "erp_revs.untold": "Bu revizyaning farqlari ma'lum emas.",
- "erp_revs.without": "ERP da bu revizya uchun farqlar yo'q."
+ "erp_revs.without": "ERP da bu revizya uchun farqlar yo'q.",
+ "erp_revs.cost.col.cost": "Δ narx",
+ "erp_revs.cost.col.position": "Pozitsiya",
+ "erp_revs.cost.hint": "Narxlar ERP'dan olinadi va modelda saqlanmaydi.",
+ "erp_revs.cost.line": "{name}: miqdori {qty} {unit}, birlik narxi {rate}",
+ "erp_revs.cost.no_estimate": "Loyihaning ERP'da hali smetasi yo'q.",
+ "erp_revs.cost.no_price": "narx yo'q",
+ "erp_revs.cost.no_route": "Bu ERP reviziya smetaga nima qilishini bildirmaydi.",
+ "erp_revs.cost.none": "Bu reviziya smetaning birorta pozitsiyasini o'zgartirmaydi.",
+ "erp_revs.cost.not_here": "Bu pozitsiya elementlari bu modelda yo'q.",
+ "erp_revs.cost.show_tip": "Pozitsiya elementlarini tanlab, ularni ko'rinishga olib chiqadi.",
+ "erp_revs.cost.title": "ERP'dagi smeta",
+ "erp_revs.cost.total": "Smeta {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "ERP'da narxi yo'q pozitsiyalar: {n}.",
+ "erp_revs.cost.variant": "{n}-reviziya: {after} (bunga nisbatan {delta})"
 }

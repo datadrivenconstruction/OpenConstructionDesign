@@ -1,7 +1,7 @@
 # Clash detection
 @tags clash, interference, collision, report
-@context data.clash data.clash_report
-@commands data.clash data.clash_report mod.isolate view.section_box
+@context data.clash data.clash_report data.coordination
+@commands data.clash data.clash_report data.coordination mod.isolate view.section_box
 @see mep structure checks_compare
 
 Clash detection finds intersections between two sets of elements (e.g. ducts and beams) on real geometry and builds a report.

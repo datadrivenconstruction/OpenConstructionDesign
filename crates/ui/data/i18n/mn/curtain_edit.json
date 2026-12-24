@@ -48,5 +48,8 @@
  "curtain_edit.cwe.no_line": "Шугам {line} байхгүй",
  "curtain_edit.cwe.not_adjacent": "Нүднүүд залгаа биш байна",
  "curtain_edit.cwe.no_cell": "Нүд {cell} байхгүй",
- "curtain_edit.cwe.door_bottom": "Хаалганы хавтан ханын доод хэсэгт хүрэх ёстой"
+ "curtain_edit.cwe.door_bottom": "Хаалганы хавтан ханын доод хэсэгт хүрэх ёстой",
+ "curtain_edit.cw.frame_default": "Анхдагч (хөнгөн цагаан)",
+ "curtain_edit.cw.frame_material": "Хүрээний материал",
+ "curtain_edit.cw.frame_material_hint": "Хаалт ба хүрээний материал; Анхдагч нь хөнгөн цагаан харуулна"
 }

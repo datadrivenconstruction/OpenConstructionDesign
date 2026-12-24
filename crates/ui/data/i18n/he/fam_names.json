@@ -170,5 +170,6 @@
  "fam.type.span": "מפתח",
  "fam.name.heat_generator": "מחולל חום",
  "fam.name.cooling_cassette": "קסטת קירור",
- "fam.name.water_entry": "כניסת מים"
+ "fam.name.water_entry": "כניסת מים",
+ "fam.name.fire_water_entry": "כניסת מי כיבוי"
 }

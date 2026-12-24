@@ -101,6 +101,7 @@
  "dset.audit.outside": "Utanför ramen: {names}",
  "dset.audit.overlap": "Ligger över varandra: {names}",
  "dset.audit.stamp_empty": "Tomt i namnrutan: {names}",
+ "dset.audit.axis_loose": "Modullinjer utan vägg eller pelare: {names}",
  "dset.audit.build": "Ritningsanmärkningar: {names}",
  "dset.warn.rooms_max": "Förstorade planer visar {n} våtrum; {rest} till av andra storlekar utelämnas, gränsen för en serie",
  "dset.title.foundation": "Grundplan {level}",

@@ -1094,7 +1094,7 @@ pub(crate) mod tests {
         let r = raft(&mut t);
         for tg in [ext("footing", f), ext("raft", r)] {
             assert!(Builtin.owns(tg));
-            assert!(!Builtin.grips(&t.m, 0.0, tg).unwrap().is_empty());
+            assert!(!Builtin.grips(&t.m, crate::scene_origin::SceneOrigin::level(0.0), tg).unwrap().is_empty());
         }
     }
 

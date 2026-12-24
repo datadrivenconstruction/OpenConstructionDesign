@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "Koordinering",
+ "cmd.data.coordination.desc": "Åbn flere modeller sammen skrivebeskyttet, kontrollér dem for kollisioner og følg hver gruppe til en afgørelse.",
+ "whereis.data.coordination": "koordinering, fællesmodel, fagmodeller, BCF"
+}

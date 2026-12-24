@@ -29,5 +29,13 @@
  "versions.why.no_file": "Hali saqlangan fayl yo'q: versiyalar birinchi saqlashdan boshlab saqlanadi",
  "versions.why.opened_read_only": "Loyiha faqat o'qish rejimida ochiq",
  "versions.why.read_only": "{folder} papkasi faqat o'qish uchun: u yerda versiyalar saqlanmaydi. Loyihani yozish mumkin bo'lgan papkaga saqlang",
- "versions.why.unsaved": "Avval o'zgarishlarni saqlang yoki bekor qiling"
+ "versions.why.unsaved": "Avval o'zgarishlarni saqlang yoki bekor qiling",
+ "versions.hint.keep_named": "Saqlangan loyihani nomlangan versiya sifatida qoldirish; siyraklashtirish uni hech qachon o'chirmaydi",
+ "versions.hint.named": "{name}, muallif {author}: {message}. Solishtirish uchun belgilang",
+ "versions.keep_named": "Nomlangan versiyani qoldirish",
+ "versions.message_hint": "Nima o'zgardi (ixtiyoriy)",
+ "versions.name_failed": "Nomlangan versiya saqlanmadi: {e}",
+ "versions.name_hint": "Versiya nomi",
+ "versions.named": "“{name}” versiyasi saqlandi",
+ "versions.why.no_name": "Avval nom kiriting"
 }

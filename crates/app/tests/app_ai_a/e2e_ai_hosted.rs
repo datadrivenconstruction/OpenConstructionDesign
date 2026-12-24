@@ -102,3 +102,32 @@ fn a_revision_redraws_the_terrain_it_made() {
     assert_eq!(terrain(&ed), first);
     assert_ne!(points(&ed), was);
 }
+
+/// A new storey height moves the project's own levels: no second "Level 2" beside an empty one,
+/// neither on the model's ready-made level nor on a later revision.
+#[test]
+fn a_new_storey_height_moves_the_levels_instead_of_adding_them() {
+    let mut ed = editor();
+    let done = || vec![Script::Text("done".to_string())];
+    let provider = ScriptedProvider::new(vec![
+        vec![tool("generate_project", json!({"spec": {"typology": "house", "floors": 2, "floor_height": 2.8}}))],
+        done(),
+        vec![tool("revise_project", json!({"changes": {"floor_height": 3.4}}))],
+        done(),
+    ]);
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    let mut seen: Vec<Vec<String>> = vec![];
+    for (ask, height) in [("make it", 2.8), ("taller", 3.4)] {
+        turn(&mut s, &mut ed, ask, Mode::Propose);
+        apply_and_check(&mut s, &mut ed);
+        let levels = ed.levels();
+        let names: Vec<String> = levels.iter().map(|l| l.1.clone()).collect();
+        assert!(!names.iter().any(|n| n.contains('(')), "{ask}: {levels:?}");
+        let second = levels.iter().find(|l| l.1 == "Level 2").unwrap_or_else(|| panic!("{ask}: {levels:?}"));
+        assert!((second.2 - height).abs() < 1e-9, "{ask}: {levels:?}");
+        seen.push(names);
+    }
+    assert_eq!(seen[0], seen[1]);
+    let said = tool_results(&provider);
+    assert!(said.last().is_some_and(|r| r.0.contains("moved_levels") && r.0.contains("Level 2")), "{said:?}");
+}

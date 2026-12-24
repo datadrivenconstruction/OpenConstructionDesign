@@ -13,6 +13,8 @@ pub mod gfx_probe;
 pub mod graphics;
 #[cfg(feature = "gpu")]
 mod chunk_build;
+#[cfg(feature = "gpu")]
+mod share;
 pub mod feature_edges;
 pub mod chunks;
 pub mod clip;
@@ -28,9 +30,11 @@ pub mod prelink;
 pub mod renderer;
 pub mod reveal;
 pub mod reveal_export;
+pub mod gpu_cull;
 pub mod grade;
 pub mod grain;
 pub mod room;
+pub mod round;
 pub mod stream;
 pub mod scene;
 pub mod selset;
@@ -45,6 +49,7 @@ pub mod test_env;
 pub mod texture;
 #[cfg(feature = "gpu")]
 mod texture_gpu;
+pub mod viewfile;
 pub mod vpack;
 
 pub use camera::{OrbitCamera, Ray};

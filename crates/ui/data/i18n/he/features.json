@@ -79,5 +79,9 @@
  "features.joint.revolute": "סיבובי",
  "features.joint.slider": "מחליק",
  "features.joint.cylindrical": "גלילי",
- "features.joint.ball": "כדורי"
+ "features.joint.ball": "כדורי",
+ "features.arg.n": "מספר צלע (0 = הארוכה ביותר)",
+ "features.arg.r0": "רדיוס בהתחלה",
+ "features.arg.r1": "רדיוס בסוף",
+ "features.kind.fillet_var": "עיגול פינה משתנה"
 }

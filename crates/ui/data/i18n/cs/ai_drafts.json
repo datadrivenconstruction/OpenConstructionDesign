@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Zkontrolovat a použít",
+ "ai.kept.apply_tip": "Otevře návrh v okně sloučení: uvidíte každou změnu i konflikt s pozdějšími úpravami a pak jej použijete jako jeden krok zpět.",
+ "ai.kept.cut_applied.cost": "Kolo se zastavilo na finančním limitu. V režimu „Prostě to udělej“ se použije hotová část návrhu; zvyšte limit a stiskněte Pokračovat odsud pro dostavění zbytku.",
+ "ai.kept.cut_applied.other": "Kolo se zastavilo na limitu. V režimu „Prostě to udělej“ se použije hotová část návrhu; stiskněte Pokračovat odsud pro dostavění zbytku.",
+ "ai.kept.cut_applied.tokens": "Kolo se zastavilo na limitu tokenů. V režimu „Prostě to udělej“ se použije hotová část návrhu; stiskněte Pokračovat odsud pro dostavění zbytku.",
+ "ai.kept.cut_applied.tool_calls": "Kolo se zastavilo na limitu volání nástrojů. V režimu „Prostě to udělej“ se použije hotová část návrhu; stiskněte Pokračovat odsud pro dostavění zbytku.",
+ "ai.kept.cut_applied.wall": "Kolo se zastavilo na časovém limitu. V režimu „Prostě to udělej“ se použije hotová část návrhu; stiskněte Pokračovat odsud pro dostavění zbytku.",
+ "ai.kept.discard": "Zahodit",
+ "ai.kept.discard_tip": "Přesune návrh do složky _archive vedle projektu. Nic se nesmaže.",
+ "ai.kept.discarded": "Uchovaný návrh byl přesunut do složky _archive vedle projektu.",
+ "ai.kept.merge_opened": "Uchovaný návrh je otevřen v okně sloučení: zkontrolujte jej tam a použijte jako jeden krok zpět.",
+ "ai.kept.not_applied": "Nebyl použit před zavřením projektu.",
+ "ai.kept.request": "Požadavek: {text}",
+ "ai.kept.stopped": "Jeho kolo se zastavilo na: {what}.",
+ "ai.kept.title": "S projektem byl uchován návrh z dřívější relace: položek: {items}, změn: {elements}. {why}",
+ "ai.plan.omitted_why": "Z {total} prvků náhled vykreslí nejvýše {max}; rámeček ukazuje, kde jsou ostatní. Jsou v návrhu a vytvoří se po použití. Nevykresleno: {kinds}."
+}

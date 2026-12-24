@@ -170,5 +170,6 @@
  "fam.type.span": "przęsło",
  "fam.name.heat_generator": "Źródło ciepła",
  "fam.name.cooling_cassette": "Kaseta chłodząca",
- "fam.name.water_entry": "Przyłącze wody"
+ "fam.name.water_entry": "Przyłącze wody",
+ "fam.name.fire_water_entry": "Wejście wody pożarowej"
 }

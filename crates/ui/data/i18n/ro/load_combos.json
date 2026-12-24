@@ -1,0 +1,11 @@
+{
+ "combo.report.check": "de verificat de un inginer atestat",
+ "combo.report.label": "Combinație de încărcări",
+ "combo.report.rule": "regula {rule}",
+ "combo.state.accidental": "Accidentală",
+ "combo.state.seismic": "Seismică",
+ "combo.state.sls_char": "Exploatare, caracteristică",
+ "combo.state.sls_freq": "Exploatare, frecventă",
+ "combo.state.sls_qp": "Exploatare, cvasipermanentă",
+ "combo.state.uls": "Stare limită ultimă"
+}

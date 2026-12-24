@@ -80,5 +80,11 @@
  "ce.laying.conduit_wall": "În tub, perete plin",
  "ce.laying.clipped": "Fixat, aerian",
  "ce.laying.tray": "Pe jgheab pentru cabluri, în aer",
- "ce.laying.ground": "În pământ"
+ "ce.laying.ground": "În pământ",
+ "ce.assume.closed_tray": "Socotit ca jgheab închis: curenții mai mici, mai siguri.",
+ "ce.assume.soil": "Pozat direct în pământ uscat. Temperatura de aici este cea a solului.",
+ "ce.resize": "Circuitul are {old} mm², calculul dă {new} mm². Nimic nu se schimbă până nu aplicați.",
+ "ce.source.model": "Curenții sunt calculați de modelul termic propriu al programului, de confirmat de un inginer electrician; nu reprezintă o dovadă conform IEC sau DIN. Valorile proprii sunt opționale. Neacoperite: tuburi în izolație termică, soare direct și armonici; în aceste cazuri cablul suportă mai puțin.",
+ "ce.standard": "Curenți admisibili ai cablurilor",
+ "ce.standard.model": "Model termic propriu"
 }

@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Katus 3D",
  "e3d.grip.mep_stretch": "Lohista, et lõiku viimase lõigu suunas pikendada või lühendada. Sisesta lõigu pikkuseks number.",
  "e3d.grip.mep_vertex": "Lohista, et seda punkti liigutada. Ctrl tõstab selle, number määrab kauguse.",
- "e3d.grip.mep_move": "Lohista, et kogu lõiku liigutada."
+ "e3d.grip.mep_move": "Lohista, et kogu lõiku liigutada.",
+ "e3d.snap.cloud": "Skaneeringu punkt",
+ "e3d.snap.cloudface": "Skaneeringu pind"
 }

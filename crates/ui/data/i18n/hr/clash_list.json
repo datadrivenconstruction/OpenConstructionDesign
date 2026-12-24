@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "Primijeni ispravak",
  "clash_list.err.tol": "Tolerancija: unesite duljinu (0 ili više), npr. 50 ili 2 in",
  "clash_list.sleeve_no_host": "Čahura treba zid ili ploču u paru",
- "clash_list.err.gap": "Razmak: unesite duljinu (0 ili više), npr. 50 ili 2 in"
+ "clash_list.err.gap": "Razmak: unesite duljinu (0 ili više), npr. 50 ili 2 in",
+ "clash_list.fix_all": "Popravi sve ovakve",
+ "clash_list.fix_all_apply": "Popravi {n}",
+ "clash_list.fix_all_done": "Popravljeno {fixed} od {found} križanja u jednom koraku",
+ "clash_list.fix_all_hint": "Odabrani popravak za svako križanje istog sustava kroz istu vrstu elementa; najprije vidite broj, a jedno poništavanje vraća sve",
+ "clash_list.fix_all_none": "U ovoj skupini nema što popraviti",
+ "clash_list.fix_all_preview": "Može se popraviti {fixable} od {found} križanja, {skipped} ostaje"
 }

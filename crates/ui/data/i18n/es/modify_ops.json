@@ -6,6 +6,7 @@
  "modify_ops.op.pick_axis": "Elija un eje: un muro o una línea",
  "modify_ops.op.pick_wall": "Elija un muro o un elemento lineal, por ejemplo una viga, un tubo o un eje",
  "modify_ops.op.pick_offset": "Elija un muro, un elemento lineal o una losa",
+ "modify_ops.line.follow": "El eje no se puede mover ahí: se estropearía {what}. No se cambió nada.",
  "modify_ops.line.not_line": "Este elemento no tiene una línea que se pueda cortar",
  "modify_ops.line.hosted": "Sigue a su anfitrión ({what}): cámbielo o sepárelo primero",
  "modify_ops.line.steel": "La unión de acero {what} lo sujeta: elimine primero la unión",

@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Tanlanganlarning yig'ma varag'i",
+ "cmd.view.assembly_sheet.desc": "Tanlangan elementlar uchun bitta varaq yaratadi: plan, fasadlar, kesim, gabarit o'lchamlari, detallar ro'yxati va shtamp, sig'adigan eng yirik masshtabda.",
+ "asm.col.part": "Detal",
+ "asm.done": "{number} yig'ma varag'i tayyorlandi.",
+ "asm.iso": "3D ko'rinish",
+ "asm.mixed": "{n} ta element",
+ "asm.none": "Avval elementlarni tanlang.",
+ "asm.parts": "Detallar ro'yxati",
+ "asm.sheet": "Yig'ma: {what}"
+}

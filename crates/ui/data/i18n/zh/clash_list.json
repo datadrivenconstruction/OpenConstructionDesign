@@ -11,5 +11,11 @@
  "clash_list.apply_fix": "应用修复",
  "clash_list.err.tol": "公差：请输入长度（0 或更大），例如 50 或 2 英寸",
  "clash_list.sleeve_no_host": "套管需要配对中包含墙或楼板",
- "clash_list.err.gap": "间隙：请输入长度（0 或更大），例如 50 或 2 英寸"
+ "clash_list.err.gap": "间隙：请输入长度（0 或更大），例如 50 或 2 英寸",
+ "clash_list.fix_all": "修复所有同类项",
+ "clash_list.fix_all_apply": "修复 {n} 处",
+ "clash_list.fix_all_done": "已一步修复 {found} 处交叉中的 {fixed} 处",
+ "clash_list.fix_all_hint": "对同一系统穿过同一类构件的每处交叉应用所选修复；会先显示数量，一次撤销即可全部还原",
+ "clash_list.fix_all_none": "此组中没有可修复的项",
+ "clash_list.fix_all_preview": "{found} 处交叉中有 {fixable} 处可修复，{skipped} 处保留"
 }

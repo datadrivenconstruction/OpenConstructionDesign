@@ -1,0 +1,27 @@
+size 1366x900
+scene judge_round
+quiet
+frames 8
+run view.3d
+frames 8
+run view.gfx_quality
+run view.style_realistic
+sky noon
+cam 3,-7,3 4,0,1.6
+frames 60
+shot columns.png
+cam 9,-6,3 8.5,0,1.4
+frames 60
+shot bodies.png
+cam 2.4,-3,2 2.4,0,1.6
+frames 60
+shot turned-front.png
+cam -2.4,-3,2 -2.4,0,1.6
+frames 60
+shot level-front.png
+cam 2.4,3,2 2.4,0,1.6
+frames 60
+shot turned-back.png
+cam -3,0,2 2.4,0,1.6
+frames 60
+shot turned-side.png

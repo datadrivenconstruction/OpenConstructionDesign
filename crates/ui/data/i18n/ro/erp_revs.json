@@ -38,5 +38,19 @@
  "erp_revs.tint_tip": "Colorează elementele după stare în plan și 3D. Resetarea vederii scoate culorile.",
  "erp_revs.title": "Revizii",
  "erp_revs.untold": "Diferențele acestei revizii nu sunt cunoscute.",
- "erp_revs.without": "ERP nu are diferențe pentru această revizie."
+ "erp_revs.without": "ERP nu are diferențe pentru această revizie.",
+ "erp_revs.cost.col.cost": "Δ cost",
+ "erp_revs.cost.col.position": "Poziție",
+ "erp_revs.cost.hint": "Prețurile vin din ERP și nu sunt păstrate în model.",
+ "erp_revs.cost.line": "{name}: cantitate {qty} {unit}, preț unitar {rate}",
+ "erp_revs.cost.no_estimate": "Proiectul nu are încă un deviz în ERP.",
+ "erp_revs.cost.no_price": "fără preț",
+ "erp_revs.cost.no_route": "Acest ERP nu spune ce efect are o revizie asupra devizului.",
+ "erp_revs.cost.none": "Această revizie nu modifică nicio poziție din deviz.",
+ "erp_revs.cost.not_here": "Elementele acestei poziții nu sunt în acest model.",
+ "erp_revs.cost.show_tip": "Selectează elementele poziției și le aduce în vedere.",
+ "erp_revs.cost.title": "Deviz în ERP",
+ "erp_revs.cost.total": "Deviz {now} → {after} ({delta})",
+ "erp_revs.cost.unpriced": "Poziții fără preț în ERP: {n}.",
+ "erp_revs.cost.variant": "Revizia {n}: {after} ({delta} față de aceasta)"
 }

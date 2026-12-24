@@ -31,6 +31,15 @@ fn ring_area(m: &Model, shaft: i64) -> f64 {
     poly::area(&r).abs()
 }
 
+/// The hole a straight stair 1.2 wide needs in a floor whose underside is at `under`: over the
+/// treads that leave less than 2 m of head.
+fn hole(m: &Model, stair: i64, under: f64) -> f64 {
+    let q = m.stair_quantities(stair).unwrap();
+    let treads = q.risers - 1;
+    let first = (0..treads).find(|&i| under - (i + 1) as f64 * q.riser < 2.0 - 1e-9).unwrap();
+    1.2 * q.tread * (treads - first) as f64
+}
+
 #[test]
 fn a_straight_stair_cuts_the_floor_over_the_treads_that_would_hit_a_head() {
     let (mut m, l1, l2, slab) = building(3.0);
@@ -199,4 +208,77 @@ fn editing_a_stair_moves_the_well_it_has_and_one_it_never_had_stays_shut() {
     assert!((area(&m, slab) - full).abs() < 1e-6, "the same area is cut: {} vs {full}", area(&m, slab));
     assert!(headroom(&m).map_or(true, |h| h >= 2.0 - 1e-9));
     assert!(m.check_integrity().unwrap().is_empty());
+}
+
+#[test]
+fn a_recut_that_fails_changes_nothing() {
+    let (mut m, l1, l2, _) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    m.cut_stair_well(stair, 0.0).unwrap();
+    let (top, wells) = (m.op_top().unwrap(), m.shaft_ids().unwrap());
+    let z = |m: &Model| -> f64 { m.sql().query_row("SELECT elevation FROM level WHERE id=?1", [l2], |r| r.get(0)).unwrap() };
+    let was = z(&m);
+    m.sql().execute_batch("CREATE TEMP TRIGGER no_shaft BEFORE INSERT ON shaft BEGIN SELECT RAISE(ABORT, 'no'); END").unwrap();
+    assert!(m.update_level(l2, "L2", 3.9).is_err());
+    assert_eq!((m.op_top().unwrap(), m.shaft_ids().unwrap()), (top, wells));
+    assert_eq!(z(&m), was);
+}
+
+#[test]
+fn a_well_moved_with_its_stair_is_still_cut_anew() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    let well = m.cut_stair_well(stair, 0.0).unwrap()[0];
+    m.move_elements(&[crate::Target::Stair(stair), crate::Target::Shaft(well)], (0.4, 0.3)).unwrap();
+    m.update_level(l2, "L2", 3.9).unwrap();
+    assert_ne!(m.shaft_ids().unwrap(), vec![well], "cut anew");
+    let want = hole(&m, stair, 3.7);
+    assert!((area(&m, slab) - (100.0 - want)).abs() < 1e-6, "{} with a hole of {want}", area(&m, slab));
+}
+
+#[test]
+fn a_well_with_no_outline_mark_is_kept() {
+    let (mut m, l1, l2, _) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    let well = m.cut_stair_well(stair, 0.0).unwrap()[0];
+    m.sql().execute("DELETE FROM prop WHERE kind='stair_well' AND key='outline'", []).unwrap();
+    m.update_level(l2, "L2", 3.9).unwrap();
+    assert_eq!(m.shaft_ids().unwrap(), vec![well]);
+}
+
+#[test]
+fn a_well_edited_by_hand_is_kept_and_named() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    let well = m.cut_stair_well(stair, 0.0).unwrap()[0];
+    m.move_elements(&[crate::Target::Shaft(well)], (0.4, 0.3)).unwrap();
+    let was = area(&m, slab);
+    let before = m.level_elevations().unwrap();
+    m.update_level(l2, "L2", 3.9).unwrap();
+    assert_eq!(m.shaft_ids().unwrap(), vec![well]);
+    assert!((area(&m, slab) - was).abs() < 1e-9, "the hand's outline stays");
+    let left = m.storey_leftovers(&before).unwrap();
+    assert!(left.iter().any(|x| x.0 == "stair" && x.1 == stair), "{left:?}");
+}
+
+#[test]
+fn a_well_is_cut_anew_when_the_storey_changes_and_is_no_case_round_the_stair() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    assert!(!m.cut_stair_well(stair, 0.0).unwrap().is_empty());
+    let cased = |m: &Model| {
+        let found = crate::checks::realism::critique(m, &CheckScope::All).unwrap();
+        found.iter().filter(|f| f.rule == "stair_outside_shaft").count()
+    };
+    assert_eq!(cased(&m), 0, "the program's own opening is not a shaft the stair runs out of");
+    let was = area(&m, slab);
+    m.update_level(l2, "L2", 3.9).unwrap();
+    let wells = m.shaft_ids().unwrap();
+    assert_eq!(wells.len(), 1);
+    assert!(headroom(&m).map_or(true, |h| h >= 2.0 - 1e-9), "{:?}", headroom(&m));
+    let want = hole(&m, stair, 3.7);
+    assert!((want - (100.0 - was)).abs() > 0.01, "the new risers need another hole: {want}");
+    assert!((area(&m, slab) - (100.0 - want)).abs() < 1e-6, "the hole follows the new risers: {}", area(&m, slab));
+    m.undo().unwrap();
+    assert!((area(&m, slab) - was).abs() < 1e-9, "one undo step");
 }

@@ -131,5 +131,6 @@
  "hvac_values.status.read": "Прочетено в източника",
  "hvac_values.status.user": "Въведено в този проект",
  "hvac_values.symbols": "Символите върху чертежите са на програмата.",
- "hvac_values.title": "Проектни стойности"
+ "hvac_values.title": "Проектни стойности",
+ "hvac_values.not_verified_note": "Не е проверено по официалния източник. Проверете местните норми."
 }

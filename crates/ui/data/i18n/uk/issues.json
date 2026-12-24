@@ -74,5 +74,19 @@
  "issues.sort.modified": "Остання зміна",
  "issues.filter.overdue": "Лише прострочені",
  "issues.filter.anyone": "Будь-хто",
- "tool.remark": "Зміна питання"
+ "tool.remark": "Зміна питання",
+ "issues.filter.markups": "Позначки",
+ "issues.mark.count": "Позначки ({n})",
+ "issues.mark.draw": "Накреслити цю позначку на відкритому аркуші; якщо вибрано питання, вона додається до нього",
+ "issues.mark.draw_view": "Накреслити цю позначку: клацайте точки на плані, розрізі, креслярському виді або в 3D-виді; якщо вибрано питання, вона додається до нього",
+ "issues.mark.kind.arrow": "Стрілка",
+ "issues.mark.kind.cloud": "Хмарка",
+ "issues.mark.kind.dim_check": "Перевірка розміру",
+ "issues.mark.kind.freehand": "Від руки",
+ "issues.mark.kind.stamp": "Штамп",
+ "issues.mark.kind.text": "Текст",
+ "issues.mark.need_text": "Спочатку введіть текст позначки",
+ "issues.mark.only": "З позначками",
+ "issues.mark.text": "Текст позначки",
+ "markup.view.hint": "Позначка: клацайте точки на плані, розрізі, креслярському виді або в 3D; Enter чи подвійний клік розміщує її, Esc скасовує"
 }

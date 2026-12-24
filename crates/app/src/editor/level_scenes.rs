@@ -26,6 +26,7 @@ struct Basis {
     height: u64,
     providers: bool,
     textures: u64,
+    origin: [u64; 3],
 }
 
 #[derive(Debug)]
@@ -174,6 +175,7 @@ impl LevelScenes {
             height: ed.height.to_bits(),
             providers: ed.scene_providers,
             textures: crate::mat_tex::layers(ed).fingerprint(),
+            origin: ed.plan_origin.key(),
         };
         let head = ed.model.change_head();
         // a draft inside a transaction may roll back and the journal would not say so

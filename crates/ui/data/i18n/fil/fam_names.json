@@ -170,5 +170,6 @@
  "fam.type.span": "span",
  "fam.name.heat_generator": "Tagalikha ng init",
  "fam.name.cooling_cassette": "Cassette na pampalamig",
- "fam.name.water_entry": "Pasukan ng tubig"
+ "fam.name.water_entry": "Pasukan ng tubig",
+ "fam.name.fire_water_entry": "Pasukan ng tubig pamatay-sunog"
 }

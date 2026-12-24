@@ -1,0 +1,9 @@
+{
+ "ai.save_project.note": "Levyllä oleva tiedosto korvataan, myös omat tallentamattomat muutoksesi.",
+ "ai.save_project.offer": "Tallennetaanko projekti {file}?",
+ "ai.save_project.save": "Tallenna projekti",
+ "ai.save_project.sent": "Tallennus aloitettu",
+ "ai.tool.export_pdf": "Viedään arkkeja PDF:ksi",
+ "ai.tool.export_xlsx": "Viedään XLSX-tiedostoa",
+ "ai.tool.save_project": "Ehdotetaan projektin tallentamista"
+}

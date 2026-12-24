@@ -79,5 +79,9 @@
  "features.joint.revolute": "Rotativă",
  "features.joint.slider": "Glisor",
  "features.joint.cylindrical": "Cilindrică",
- "features.joint.ball": "Sferică"
+ "features.joint.ball": "Sferică",
+ "features.arg.n": "Numărul muchiei (0 = cea mai lungă)",
+ "features.arg.r0": "Raza la început",
+ "features.arg.r1": "Raza la sfârșit",
+ "features.kind.fillet_var": "Racordare variabilă"
 }

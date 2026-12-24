@@ -101,6 +101,7 @@
  "dset.audit.outside": "Hors du cadre : {names}",
  "dset.audit.overlap": "Se chevauchent : {names}",
  "dset.audit.stamp_empty": "Vide dans le cartouche : {names}",
+ "dset.audit.axis_loose": "Axes qui ne portent ni mur ni poteau : {names}",
  "dset.audit.build": "Notes du dessin : {names}",
  "dset.warn.rooms_max": "Les plans agrandis montrent {n} pièces d'eau ; {rest} autres de tailles différentes sont omises, limite d'un jeu",
  "dset.title.foundation": "Plan de fondations {level}",

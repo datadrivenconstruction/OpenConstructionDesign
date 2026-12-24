@@ -101,6 +101,7 @@
  "dset.audit.outside": "อยู่นอกกรอบ: {names}",
  "dset.audit.overlap": "ซ้อนทับกัน: {names}",
  "dset.audit.stamp_empty": "ว่างในกรอบชื่อเรื่อง: {names}",
+ "dset.audit.axis_loose": "แนวกริดที่ไม่อยู่บนผนังหรือเสาใด: {names}",
  "dset.audit.build": "หมายเหตุของแบบ: {names}",
  "dset.warn.rooms_max": "แปลนขยายแสดงห้องน้ำ {n} ห้อง อีก {rest} ห้องที่มีขนาดอื่นถูกละไว้ ตามขีดจำกัดของหนึ่งชุด",
  "dset.title.foundation": "แปลนฐานราก {level}",

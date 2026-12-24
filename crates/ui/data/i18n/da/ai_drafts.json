@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Gennemgå og anvend",
+ "ai.kept.apply_tip": "Åbner udkastet i sammenfletningsvinduet: du ser hver ændring og eventuelle konflikter med senere redigeringer og anvender det derefter som ét fortrydelsestrin.",
+ "ai.kept.cut_applied.cost": "Turen stoppede ved omkostningsgrænsen. Med »Bare gør det« anvendes den færdige del af udkastet; hæv grænsen, og tryk på Fortsæt herfra for at bygge resten.",
+ "ai.kept.cut_applied.other": "Turen stoppede ved en grænse. Med »Bare gør det« anvendes den færdige del af udkastet; tryk på Fortsæt herfra for at bygge resten.",
+ "ai.kept.cut_applied.tokens": "Turen stoppede ved tokengrænsen. Med »Bare gør det« anvendes den færdige del af udkastet; tryk på Fortsæt herfra for at bygge resten.",
+ "ai.kept.cut_applied.tool_calls": "Turen stoppede ved grænsen for værktøjskald. Med »Bare gør det« anvendes den færdige del af udkastet; tryk på Fortsæt herfra for at bygge resten.",
+ "ai.kept.cut_applied.wall": "Turen stoppede ved tidsgrænsen. Med »Bare gør det« anvendes den færdige del af udkastet; tryk på Fortsæt herfra for at bygge resten.",
+ "ai.kept.discard": "Kassér",
+ "ai.kept.discard_tip": "Flytter udkastet til mappen _archive ved siden af projektet. Intet slettes.",
+ "ai.kept.discarded": "Det gemte udkast blev flyttet til mappen _archive ved siden af projektet.",
+ "ai.kept.merge_opened": "Det gemte udkast er åbent i sammenfletningsvinduet: kontrollér det der, og anvend det som ét fortrydelsestrin.",
+ "ai.kept.not_applied": "Det blev ikke anvendt, før projektet blev lukket.",
+ "ai.kept.request": "Anmodning: {text}",
+ "ai.kept.stopped": "Turen stoppede ved {what}.",
+ "ai.kept.title": "Et udkast fra en tidligere session blev gemt med projektet: {items} elementer på listen, {elements} ændringer. {why}",
+ "ai.plan.omitted_why": "Af {total} elementer tegner forhåndsvisningen højst {max}; rammen viser, hvor de andre er. De er med i kladden og bygges ved Anvend. Ikke tegnet: {kinds}."
+}

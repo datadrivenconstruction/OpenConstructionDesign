@@ -865,6 +865,44 @@ fn covers_of(db: &Connection, kind: &str, id: i64) -> Result<HashMap<String, f64
 
 const Z: V3 = v3(0.0, 0.0, 1.0);
 
+fn poured(material: &str) -> bool {
+    let m = material.to_lowercase();
+    let has = |keys: &[&str]| keys.iter().any(|k| m.contains(k));
+    has(&["concrete", "beton", "hormig", "\u{431}\u{435}\u{442}\u{43e}\u{43d}"])
+        && !has(&["aerated", "autoclaved", "\u{433}\u{430}\u{437}\u{43e}", "\u{43f}\u{435}\u{43d}\u{43e}"])
+}
+
+/// The separate concrete layers of a wall type as (thickness outside them on the right face,
+/// their own thickness); neighbouring concrete layers count as one.
+fn concrete_runs(db: &Connection, wtype: i64) -> Result<Vec<(f64, f64)>, Error> {
+    let mut st = db.prepare_cached("SELECT material, thickness FROM wall_type_layer WHERE wtype=?1 ORDER BY pos")?;
+    let rows = st.query_map([wtype], |r| Ok((r.get::<_, String>(0)?, r.get::<_, f64>(1)?)))?;
+    let (mut out, mut at, mut inside): (Vec<(f64, f64)>, f64, bool) = (vec![], 0.0, false);
+    for row in rows {
+        let (material, t) = row?;
+        let is = poured(&material);
+        match out.last_mut() {
+            Some(run) if is && inside => run.1 += t,
+            _ if is => out.push((at, t)),
+            _ => {}
+        }
+        (at, inside) = (at + t, is);
+    }
+    Ok(out)
+}
+
+/// Marks a wall whose bars are measured from its concrete layer. Given with the first set a wall
+/// gets: bars saved before keep their place.
+fn mark_core(db: &Connection, wall: i64) -> Result<Option<Inv>, Error> {
+    if count(db, "SELECT count(*) FROM rebar_set WHERE host_kind='wall' AND host=?1", [wall])? != 0
+        || count(db, "SELECT count(*) FROM rebar_cover WHERE host_kind='wall' AND host=?1 AND face='core'", [wall])? != 0
+    {
+        return Ok(None);
+    }
+    db.execute("INSERT INTO rebar_cover(host_kind, host, face, cover) VALUES ('wall', ?1, 'core', 1)", [wall])?;
+    Ok(Some(Inv::default().delete("rebar_cover", "id", db.last_insert_rowid())))
+}
+
 /// Polyline height (u, h) at point u: linear between vertices, beyond the ends the end value.
 fn prof_at(p: &[(f64, f64)], u: f64) -> f64 {
     let Some(first) = p.first() else {
@@ -917,7 +955,7 @@ fn wall_host(
         .query_row(
             "SELECT w.level, w.ax, w.ay, w.bx, w.by, w.bulge, w.base_offset, w.height, w.offset0, \
              (SELECT total(t.thickness) FROM wall_type_layer t WHERE t.wtype = w.wtype), \
-             l.elevation, w.top_profile FROM wall w JOIN level l ON l.id = w.level \
+             l.elevation, w.top_profile, w.wtype FROM wall w JOIN level l ON l.id = w.level \
              WHERE w.id = ?1",
             [id],
             |r| {
@@ -932,17 +970,25 @@ fn wall_host(
                     r.get::<_, f64>(9)?,
                     r.get::<_, f64>(10)?,
                     r.get::<_, Option<String>>(11)?,
+                    r.get::<_, i64>(12)?,
                 ))
             },
         )
         .optional()?;
-    let Some((level, a, b, bulge, base, height, o0, t, elev, top)) = row else {
+    let Some((level, a, b, bulge, base, height, o0, t, elev, top, wtype)) = row else {
         return Ok(Err("host_missing"));
     };
     if bulge.abs() > 1e-9 || t <= 0.0 || height <= 0.0 {
         return Ok(Err("host_shape"));
     }
-    let center = o0.unwrap_or(-t / 2.0) + t / 2.0;
+    // the covers count from the concrete: of a marked wall with one concrete layer the frame is it
+    let (mut right, mut t) = (o0.unwrap_or(-t / 2.0), t);
+    if covers_of(db, "wall", id)?.contains_key("core") {
+        if let [(skin, own)] = concrete_runs(db, wtype)?[..] {
+            (right, t) = (right + skin, own);
+        }
+    }
+    let center = right + t / 2.0;
     let (a, b) = crate::footings::shift_left(a, b, 0.0, center);
     let l = (b - a).len();
     if l < rb::MIN_BAR {
@@ -2031,6 +2077,12 @@ impl Model {
         self.op("rebar_add", |db| {
             let mut ids = vec![];
             let mut inv = Inv::default();
+            let walls: BTreeSet<i64> = ss.iter().filter(|s| s.host_kind == "wall").map(|s| s.host).collect();
+            for wall in walls {
+                if let Some(mark) = mark_core(db, wall)? {
+                    inv = inv.then(mark);
+                }
+            }
             for s in ss {
                 let id = put(db, None, s)?;
                 inv = inv.delete("rebar_set", "id", id);
@@ -2040,6 +2092,12 @@ impl Model {
             let first = ids.first().copied().unwrap_or(0);
             Ok((ids, first, inv))
         })
+    }
+
+    /// The concrete layers of a wall: (thickness right of them, own thickness).
+    pub fn wall_concrete(&self, wall: i64) -> Result<Vec<(f64, f64)>, Error> {
+        let wtype: i64 = self.db.query_row("SELECT wtype FROM wall WHERE id=?1", [wall], |r| r.get(0))?;
+        concrete_runs(&self.db, wtype)
     }
 
     pub fn update_rebar_set(&mut self, id: i64, s: &RebarSetSpec) -> Result<(), Error> {
@@ -2664,6 +2722,34 @@ mod tests {
                 },
             )])
             .is_err());
+    }
+
+    #[test]
+    fn bars_of_a_layered_wall_stay_in_its_concrete() {
+        let (mut m, l0, _) = setup();
+        let layers = [("Concrete", 0.15), ("Mineral wool", 0.12)]
+            .map(|(n, t)| LayerSpec { material: n.into(), thickness: t });
+        let wt = m.add_wall_type("sandwich", &layers).unwrap();
+        let wall = m
+            .add_walls(&[WallSpec { a: (0.0, 0.0), b: (4.0, 0.0), level: l0, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }])
+            .unwrap()[0];
+        let t10 = rtype(&m, 10);
+        let mesh = RebarLayout::Area { faces: Faces::Both, angle: 0.0, spacing: 0.2, minor_type: t10.id, minor_spacing: 0.2 };
+        m.add_rebar_sets(&[set("wall", wall, t10.id, mesh)]).unwrap();
+        let across = |m: &Model| {
+            let bars = m.rebar_bars(None).unwrap();
+            let ys = bars.iter().flat_map(|b| b.bar.points(b.bar.d).into_iter().map(|p| p.y));
+            ys.fold((f64::MAX, f64::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)))
+        };
+        // the first layer is the right face: the concrete is y -0.135 to 0.015
+        let (lo, hi) = across(&m);
+        assert!(lo > -0.135 && lo < -0.09 && hi < 0.015 && hi > -0.03, "{lo} {hi}");
+        assert_eq!(m.wall_concrete(wall).unwrap().len(), 1);
+        // a wall reinforced before keeps the covers from its outer faces
+        m.sql().execute("DELETE FROM rebar_cover WHERE face='core'", []).unwrap();
+        m.set_rebar_covers(&[("wall".into(), wall)], &[("face".into(), 0.025)]).unwrap();
+        assert!(across(&m).1 > 0.09, "{:?}", across(&m));
+        m.assert_integrity();
     }
 
     #[test]

@@ -16,6 +16,12 @@
  "ai.fix.clash": "Ütközés feloldása",
  "ai.fix.delete": "A felesleges elemek eltávolítása",
  "ai.fix.edit": "Az értékek javítása",
+ "ai.pictures.allow": "Képek engedélyezése",
+ "ai.pictures.blind": "A használt modell nem olvas képeket: úgy dolgozik, hogy nem látja az eredményt.",
+ "ai.pictures.body": "{to} képeket kap arról, ami a modelljében látható, az alátéteket is beleértve, hogy ellenőrizze és javítsa a munkáját.",
+ "ai.pictures.kept": "A válasz ehhez a címhez vagy ügynökhöz minden projektben megmarad. Az AI-asszisztens beállításaiban módosíthatja.",
+ "ai.pictures.off": "Nem ment el kép: ennél a címnél vagy ügynöknél a képek nincsenek engedélyezve. Ezt az AI-asszisztens beállításaiban módosíthatja.",
+ "ai.pictures.title": "Küldhetők képek a modellről?",
  "ai.settings.preset.gateway": "Modell-átjáró",
  "ai.settings.preset.gateway_sub": "Egy kulcs sok modellhez a közös csevegőfelületen át. A cím ki van töltve; listázza a modelleket és válasszon egyet, az árai vele jönnek.",
  "ai.unit.count": "db",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Ehhez a projekthez és címhez",
  "ai.consent.snapshots": "A jelenlegi alaprajz vagy 3D-nézet pillanatképei",
  "ai.consent.snapshots_hint": "A pillanatkép mindent megmutat, ami látszik, az alátétrajzokat is beleértve.",
- "ai.consent.snapshots_renders": "Pipa nélkül nem küldünk képernyőképet és automatikus képet. Az alaprajz-, 3D- és tervlapképek, amelyeket az MI maga kér, ettől még elküldésre kerülnek.",
+ "ai.consent.snapshots_renders": "Pipával elküldjük a képernyőképeket, az automatikus képeket és az MI által kért alaprajz-, 3D- és tervlapképeket. Pipa nélkül, vagy ha ehhez a címhez mentett „nem” tartozik, csak a kért alaprajz-, 3D- és tervlapképek mennek el. Mindkét esetben a csatolt fájlok képeit és oldalait elküldjük, amikor az MI elolvassa őket.",
  "ai.consent.stays": "Ami marad",
  "ai.consent.stays_list": "Az egész projektfájl, a hálók, az útvonalak, a kéréseken kívüli adatok.",
  "ai.consent.title": "Küldjön adatot ennek a címnek?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Nem található szerver a 11434-es vagy 1234-es porton. Indítsa el az Ollamát vagy az LM Studiót, majd keressen újra.",
  "ai.simple.local_no_models": "A(z) {server} fut, de még nincs modellje. Töltsön le egyet a(z) {server} alkalmazásban, majd keressen újra.",
  "ai.tool.plan_rooms": "Alaprajzok készítése",
- "ai.tool.place_underlay": "Szkennelés az alaprajz alatt"
+ "ai.tool.place_underlay": "Szkennelés az alaprajz alatt",
+ "ai.settings.preset.vendor_sub": "A cím ki van töltve. Illessze be a kulcsát; a modellek listája a szolgáltatótól érkezik.",
+ "ai.tool.underlay_on_sheets": "Alátétek a lapokon"
 }

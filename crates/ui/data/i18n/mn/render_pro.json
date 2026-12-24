@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Нарны хүч",
  "render_pro.sky_strength": "Тэнгэрийн хүч",
  "render_pro.turbidity": "Агаарын манан",
+ "render_pro.haze_distance": "Зайнаас хамаарах манан",
+ "render_pro.mist": "Газрын манан",
+ "render_pro.mist_height": "Мананы өндөр",
+ "render_pro.water_waves": "Усны долгио",
  "render_pro.shadow_softness": "Сүүдрийн зөөлөн байдал",
  "render_pro.ao_radius": "Окклюзийн хүрээ",
  "render_pro.ao_strength": "Окклюзийн хүч",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Загварын контур ба хурц ирмэг. Автомат нь харагдах хэв маягийг дагана.",
  "render_pro.edges.auto": "Автомат",
  "render_pro.edges.on": "Асаалттай",
- "render_pro.edges.off": "Унтраалттай"
+ "render_pro.edges.off": "Унтраалттай",
+ "render_pro.ground": "Газрын гадарга",
+ "render_pro.ground.auto": "Автомат",
+ "render_pro.ground.off": "Байхгүй",
+ "render_pro.ground.height": "Тодорхой өндөрт",
+ "render_pro.ground_z": "Газрын түвшин",
+ "render_pro.ground_tip": "Загварын эргэн тойрны зурсан газар. Тэгээс доорх ус, нүхийг харахын тулд унтраах эсвэл доошлуулна уу."
 }

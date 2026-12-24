@@ -1,0 +1,5 @@
+{
+ "cmd.data.coordination": "תיאום",
+ "cmd.data.coordination.desc": "פתיחת כמה מודלים יחד לקריאה בלבד, בדיקת התנגשויות ביניהם ומעקב אחר כל קבוצה עד להחלטה.",
+ "whereis.data.coordination": "תיאום, מודל משולב, איחוד מודלים, BCF"
+}

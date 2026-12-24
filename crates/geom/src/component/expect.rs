@@ -277,7 +277,7 @@ fn check_parts(s: &mut Score, lead: &str, b: &Built, bs: &[Body], spec: &J, path
 /// Checks family `f` against `spec`; what cannot be read is a miss.
 pub fn check(f: &Family, spec: &J) -> Score {
     let mut s = Score::default();
-    keys(&mut s, spec, "", &["type", "size", "parts", "touch", "drives"]);
+    keys(&mut s, spec, "", &["type", "size", "parts", "touch", "drives", "rules"]);
     let ty = given(spec, "type").and_then(J::as_str);
     if let Some(t) = given(spec, "type").filter(|t| !t.is_string()) {
         s.item(false, || format!("type: the name of a type, got {t}"));
@@ -314,6 +314,27 @@ pub fn check(f: &Family, spec: &J) -> Score {
             (_, true) => format!("no part is a {c}, so the {a} cannot meet it"),
             _ => format!("the {a} does not meet the {c}: they are more than {} mm apart", mm(TOUCH)),
         });
+    }
+    for (i, r) in list(&mut s, spec, "rules").iter().enumerate() {
+        // written with or without the statement word
+        let line = r.as_str().unwrap_or_default().trim();
+        let read = super::super::rules::parse(line.strip_prefix("rule ").unwrap_or(line)).and_then(|r| r.check_names(f).map(|_| r));
+        let rule = match read {
+            Ok(r) => r,
+            Err(e) => {
+                s.item(false, || format!("rules[{i}]: {e}"));
+                continue;
+            }
+        };
+        let mut g = f.clone();
+        g.rules = vec![rule];
+        match values(f, ty, None).and_then(|v| g.resolve(&v, &[]).map_err(|e| e.to_string())) {
+            Ok(r) => {
+                let broken = super::super::rules::check(&g, &r);
+                s.item(broken.is_empty(), || broken.iter().map(|b| b.message()).collect::<Vec<_>>().join("; "));
+            }
+            Err(e) => s.item(false, || format!("rules[{i}]: {e}")),
+        }
     }
     for (i, d) in list(&mut s, spec, "drives").iter().enumerate() {
         let path = format!("drives[{i}].");

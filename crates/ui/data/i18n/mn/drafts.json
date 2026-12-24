@@ -1,6 +1,6 @@
 {
  "drafts.drafts.head": "Нээлттэй засварлагчид төсөлд хараахан байхгүй засвар агуулна:",
- "drafts.draft.family": "“{name}” бүлэг",
+ "drafts.draft.family": "“{name}” бүл",
  "drafts.draft.line": "Шугамын сан: {name}",
  "drafts.draft.styles": "Харагдацын хязгаарын шугамын загварууд",
  "drafts.btn.save_all": "Бүгдийг хадгалах",

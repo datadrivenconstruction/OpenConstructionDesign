@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Huminto sa {what}, hindi naisama: {left}.",
+ "ai.stopped.person": "Ikaw ang nagpahinto, hindi naisama: {left}.",
+ "ai.stopped.calls": "hindi pinatakbo ang mga tawag na ito: {calls}",
+ "ai.stopped.rest": "ang natitira sa hiling, hindi ito natapos",
+ "ai.cost.chat_total": "buong chat: {n} token",
+ "ai.cost.price_date": "mga presyo noong {date}",
+ "ai.cost.estimated": "Walang iniulat na paggamit ang server: binibilang ang mga token ayon sa laki ng teksto at walang ipinapakitang presyo.",
+ "ai.cost.no_price": "walang presyo",
+ "ai.cost.price_old": "Higit 90 araw na ang mga presyong ito; suriin sa provider.",
+ "ai.settings.price_date": "Mga presyo noong",
+ "ai.settings.price_date_bad": "Isulat ang petsa bilang YYYY-MM-DD.",
+ "ai.settings.limits_unknown": "Bago ang bawat hiling, tinatantya ang laki nito mula sa tekstong ipapadala, at pinananatili ang sagot sa natitira. Hindi alam nang maaga: kung paano nagbibilang ng token ang provider, mga diskuwento sa cache at iba pang singil, kaya maaaring bahagyang lumampas sa limitasyon; ipinapadala ang unang hiling kahit ang teksto pa lang nito ay lampas na sa limitasyon ng token. Kapag walang presyo, walang napipigilan ang limitasyon sa pera; ang pangalawang modelong walang presyo ay binibilang sa presyo ng pangunahing modelo para sa limitasyon."
+}

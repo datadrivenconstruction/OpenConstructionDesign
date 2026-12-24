@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Lembar rakitan dari pilihan",
+ "cmd.view.assembly_sheet.desc": "Membuat satu lembar untuk elemen terpilih: denah, elevasi, potongan, dimensi keseluruhan, daftar bagian, dan kop gambar, pada skala terbesar yang muat.",
+ "asm.col.part": "Bagian",
+ "asm.done": "Lembar rakitan {number} dibuat.",
+ "asm.iso": "Tampilan 3D",
+ "asm.mixed": "{n} elemen",
+ "asm.none": "Pilih elemennya terlebih dahulu.",
+ "asm.parts": "Daftar bagian",
+ "asm.sheet": "Rakitan: {what}"
+}

@@ -101,6 +101,7 @@
  "dset.audit.outside": "بیرون از کادر: {names}",
  "dset.audit.overlap": "روی هم افتاده‌اند: {names}",
  "dset.audit.stamp_empty": "خالی در جدول عنوان: {names}",
+ "dset.audit.axis_loose": "محورهایی که روی هیچ دیوار یا ستونی نیستند: {names}",
  "dset.audit.build": "یادداشت‌های نقشه: {names}",
  "dset.warn.rooms_max": "پلان‌های بزرگ‌نمایی‌شده {n} سرویس بهداشتی را نشان می‌دهند؛ {rest} مورد دیگر با اندازه‌های متفاوت کنار گذاشته شد، حد یک مجموعه",
  "dset.title.foundation": "پلان پی {level}",

@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "सूरज की तीव्रता",
  "render_pro.sky_strength": "आसमान की तीव्रता",
  "render_pro.turbidity": "हवा की धुंध",
+ "render_pro.haze_distance": "दूरी के साथ धुंध",
+ "render_pro.mist": "ज़मीनी कोहरा",
+ "render_pro.mist_height": "कोहरे की ऊँचाई",
+ "render_pro.water_waves": "पानी की लहरियाँ",
  "render_pro.shadow_softness": "छाया की कोमलता",
  "render_pro.ao_radius": "ऑक्लूज़न की पहुँच",
  "render_pro.ao_strength": "ऑक्लूज़न की तीव्रता",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "मॉडल की रूपरेखा और तेज़ किनारे। स्वचालित दृश्य शैली का अनुसरण करता है।",
  "render_pro.edges.auto": "स्वचालित",
  "render_pro.edges.on": "चालू",
- "render_pro.edges.off": "बंद"
+ "render_pro.edges.off": "बंद",
+ "render_pro.ground": "भूमि",
+ "render_pro.ground.auto": "स्वतः",
+ "render_pro.ground.off": "कोई नहीं",
+ "render_pro.ground.height": "तय ऊँचाई पर",
+ "render_pro.ground_z": "भूमि स्तर",
+ "render_pro.ground_tip": "मॉडल के चारों ओर चित्रित भूमि। शून्य से नीचे का पानी और गड्ढे देखने के लिए इसे बंद करें या नीचे करें।"
 }

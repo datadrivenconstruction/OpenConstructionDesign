@@ -1,3 +1,10 @@
 {
- "ribbon.split_tip": "Variandid"
+ "ribbon.split_tip": "Variandid",
+ "ribbon.pin": "Lisa kiirpääsuribale",
+ "ribbon.pin_full": "Kiirpääsuriba on täis ({max} käsku). Eemaldage enne üks.",
+ "ribbon.types.door": "Uksetüübid",
+ "ribbon.types.none": "Selles projektis pole veel tüüpe",
+ "ribbon.types.wall": "Seinatüübid",
+ "ribbon.types.window": "Aknatüübid",
+ "ribbon.unpin": "Eemalda kiirpääsuribalt"
 }

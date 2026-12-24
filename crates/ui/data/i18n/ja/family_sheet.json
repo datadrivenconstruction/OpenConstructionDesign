@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "分解図の間隔",
+ "fsheet.noface": "{at}: その名前の面も穴もありません",
+ "fsheet.front": "正面図",
+ "fsheet.side": "側面図",
+ "fsheet.top": "平面図",
+ "fsheet.iso": "等角投影図",
+ "fsheet.exploded": "分解図",
+ "fsheet.parts": "部品表",
+ "fsheet.part": "部品",
+ "fsheet.size": "寸法",
+ "fsheet.holes": "穴",
+ "fsheet.depth": "深さ",
+ "fsheet.through": "貫通",
+ "fsheet.tolerances": "公差",
+ "fsheet.general": "普通公差 {t}",
+ "fsheet.worst": "最悪値",
+ "fsheet.statistical": "統計値",
+ "fsheet.free": "{part} は拘束されていません: {axes}",
+ "fsheet.repeats": "合致 {mate} は {earlier} と重複しています"
+}

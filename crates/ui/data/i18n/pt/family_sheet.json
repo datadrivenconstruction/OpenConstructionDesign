@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Afastamento da vista explodida",
+ "fsheet.noface": "{at}: não há face nem furo com esse nome",
+ "fsheet.front": "Vista frontal",
+ "fsheet.side": "Vista lateral",
+ "fsheet.top": "Vista superior",
+ "fsheet.iso": "Vista isométrica",
+ "fsheet.exploded": "Vista explodida",
+ "fsheet.parts": "Lista de peças",
+ "fsheet.part": "Peça",
+ "fsheet.size": "Tamanho",
+ "fsheet.holes": "Furos",
+ "fsheet.depth": "Profundidade",
+ "fsheet.through": "passante",
+ "fsheet.tolerances": "Tolerâncias",
+ "fsheet.general": "Tolerância geral {t}",
+ "fsheet.worst": "Pior caso",
+ "fsheet.statistical": "Estatístico",
+ "fsheet.free": "{part} está livre: {axes}",
+ "fsheet.repeats": "A restrição {mate} repete {earlier}"
+}

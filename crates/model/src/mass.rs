@@ -30,9 +30,66 @@ pub(crate) const TOL: Tol = Tol {
     angle: 1e-9,
 };
 
+/// Oldest format that reads a [`Form::Placed`].
+pub(crate) const TURNED_READER: i64 = 65;
+/// SQL test for a form history that holds one.
+pub(crate) const IS_TURNED: &str = r#"(instr(form,'"k":"placed"')>0 OR instr(form,'"k":"solid"')>0)"#;
+
+/// Oldest format that reads a chamfered or rounded body inside a [`Form::Solid`].
+const EDGED_READER: i64 = 66;
+const IS_EDGED: &str = r#"instr(form,'"kind":"edged"')>0"#;
+
+fn edged_claim_sql() -> String {
+    let v = EDGED_READER;
+    format!("UPDATE meta SET value={v} WHERE key='min_reader' AND CAST(value AS INTEGER)<{v}")
+}
+
+/// Schema step 65: a file that comes to hold a turned form raises its `min_reader`, since an
+/// older build cannot read that form. Triggers, so that every way a row arrives makes the claim.
+pub(crate) fn turned_migrate(db: &Connection) -> Result<(), Error> {
+    let when = IS_TURNED.replace("form,", "NEW.form,");
+    let claim = format!("BEGIN {}; END", turned_claim_sql());
+    db.execute_batch(&format!(
+        "CREATE TRIGGER IF NOT EXISTS mass_turned_new AFTER INSERT ON mass WHEN {when} {claim};
+         CREATE TRIGGER IF NOT EXISTS mass_turned_set AFTER UPDATE OF form ON mass WHEN {when} {claim};"
+    ))?;
+    let when = IS_EDGED.replace("form,", "NEW.form,");
+    let claim = format!("BEGIN {}; END", edged_claim_sql());
+    db.execute_batch(&format!(
+        "CREATE TRIGGER IF NOT EXISTS mass_edged_new AFTER INSERT ON mass WHEN {when} {claim};
+         CREATE TRIGGER IF NOT EXISTS mass_edged_set AFTER UPDATE OF form ON mass WHEN {when} {claim};"
+    ))?;
+    Ok(())
+}
+
+fn turned_claim_sql() -> String {
+    let v = TURNED_READER;
+    format!("UPDATE meta SET value={v} WHERE key='min_reader' AND CAST(value AS INTEGER)<{v}")
+}
+
+/// Claims [`TURNED_READER`] for a file that already holds turned forms.
+pub(crate) fn turned_claim(db: &Connection) -> Result<(), Error> {
+    db.execute(&format!("{} AND EXISTS(SELECT 1 FROM mass WHERE {IS_TURNED})", turned_claim_sql()), [])?;
+    db.execute(&format!("{} AND EXISTS(SELECT 1 FROM mass WHERE {IS_EDGED})", edged_claim_sql()), [])?;
+    Ok(())
+}
+
 /// Form construction history (coordinates are from the form level, meters).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Form {
+    /// A solid body in its own frame (revolve, sweep, extrusion with holes), so that it can cut
+    /// and be cut; the same surface as the solid element of that form.
+    Solid {
+        def: ddc_geom::gsolid::Form,
+        frame: ddc_geom::gsolid::Frame,
+    },
+    /// `base` turned as one rigid body: its axes become x, y and x × y, its origin `o`.
+    Placed {
+        base: Box<Form>,
+        o: (f64, f64, f64),
+        x: (f64, f64, f64),
+        y: (f64, f64, f64),
+    },
     Cuboid {
         lo: (f64, f64, f64),
         hi: (f64, f64, f64),
@@ -384,6 +441,7 @@ impl Form {
             | Form::Shell { base, .. }
             | Form::Offset { base, .. }
             | Form::Move { base, .. }
+            | Form::Placed { base, .. }
             | Form::SplitFace { base, .. }
             | Form::PushTo { base, .. }
             | Form::Blends { base, .. }
@@ -410,6 +468,8 @@ impl Form {
             Form::Offset { .. } => "offset",
             Form::SplitFace { .. } => "split_face",
             Form::Move { .. } => "move",
+            Form::Placed { .. } => "placed",
+            Form::Solid { .. } => "solid",
             Form::PushTo { .. } => "push_to",
             Form::Blends { .. } => "blends",
             Form::Draft { .. } => "draft",
@@ -428,6 +488,7 @@ impl Form {
     /// jump to the neighbouring face; it is left without a face.
     pub fn inherit(&mut self, old: &Form) {
         match (self, old) {
+            (Form::Placed { base, .. }, Form::Placed { base: o, .. }) => base.inherit(o),
             (
                 Form::Extrude { ring, ids, .. },
                 Form::Extrude {
@@ -545,6 +606,11 @@ impl Form {
             Ok(b.map_err(ge)?.tagged(op))
         };
         match self {
+            Form::Solid { def, frame } => {
+                let mesh = ddc_geom::gsolid::mesh(def, frame, 1e-4)
+                    .map_err(|e| Error::Invalid(format!("solid: {e}")))?;
+                prim(Ok(Body::from_mesh(&mesh, 2)), next)
+            }
             Form::Cuboid { lo, hi } => {
                 let (lo, hi) = (t3(*lo), t3(*hi));
                 if !(hi.x > lo.x && hi.y > lo.y && hi.z > lo.z) {
@@ -600,6 +666,16 @@ impl Form {
                     return invalid("bool: result is empty");
                 }
                 Ok(out)
+            }
+            Form::Placed { base, o, x, y } => {
+                let b = base.eval_at(next)?;
+                *next += 1;
+                let (o, x, y) = (t3(*o), t3(*x), t3(*y));
+                let unit = |v: V3| (v.dot(v) - 1.0).abs() < 1e-6;
+                if !(o.x.is_finite() && o.y.is_finite() && o.z.is_finite() && unit(x) && unit(y) && x.dot(y).abs() < 1e-6) {
+                    return invalid("placed: the axes must be two unit vectors at right angles");
+                }
+                Ok(b.placed(o, x, y, x.cross(y)))
             }
             Form::Move { base, d } => {
                 let b = base.eval_at(next)?;
@@ -795,6 +871,10 @@ impl Form {
                 json!({"k":"offset","base":b(base),"faces":faces,"d":d})
             }
             Form::Move { base, d } => json!({"k":"move","base":b(base),"d":[d.0,d.1,d.2]}),
+            Form::Solid { def, frame } => json!({"k":"solid","def":crate::solids::form_json(def),
+                "plane":crate::solids::frame_json(frame)}),
+            Form::Placed { base, o, x, y } => json!({"k":"placed","base":b(base),
+                "o":[o.0,o.1,o.2],"x":[x.0,x.1,x.2],"y":[y.0,y.1,y.2]}),
             Form::SplitFace { base, face, at, n } => {
                 json!({"k":"split_face","base":b(base),"face":face,"at":[at.0,at.1,at.2],"n":[n.0,n.1,n.2]})
             }
@@ -996,6 +1076,16 @@ impl Form {
                 faces: tags("faces")?,
                 d: f("d")?,
                 keys: keys()?,
+            },
+            "solid" => Form::Solid {
+                def: crate::solids::form_of(v.get("def").ok_or_else(bad)?)?,
+                frame: crate::solids::frame_of(v.get("plane").ok_or_else(bad)?)?,
+            },
+            "placed" => Form::Placed {
+                base: sub("base")?,
+                o: v.get("o").and_then(pt3).ok_or_else(bad)?,
+                x: v.get("x").and_then(pt3).ok_or_else(bad)?,
+                y: v.get("y").and_then(pt3).ok_or_else(bad)?,
             },
             "move" => Form::Move {
                 base: sub("base")?,
@@ -1596,9 +1686,10 @@ fn faces_of(db: &Connection, id: i64, b: &Body) -> Result<Vec<MassFace>, Error> 
                 .polys
                 .iter()
                 .filter(|p| p.tag == tag)
-                .fold(v3(0., 0., 0.), |s, p| s + p.plane.n * p.area())
-                .normalized(),
+                .fold(v3(0., 0., 0.), |s, p| s + p.plane.n * p.area()),
         };
+        // a face that closes on itself (a whole body under one tag) has no direction: zero, not NaN
+        let n = if n.len() > 1e-9 { n.normalized() } else { v3(0., 0., 0.) };
         let material = st.query_row(params![id, tag], |r| r.get(0)).optional()?;
         out.push(MassFace {
             tag,
@@ -2406,9 +2497,18 @@ pub(crate) fn follow_shifted(db: &Connection, ids: &[i64]) -> Result<Inv, Error>
 
 impl Model {
     pub fn add_mass(&mut self, s: &MassSpec) -> Result<i64, Error> {
+        self.add_mass_painted(s, "")
+    }
+
+    /// A new form with every face painted `material` (empty: unpainted), as one undo step.
+    pub(crate) fn add_mass_painted(&mut self, s: &MassSpec, material: &str) -> Result<i64, Error> {
         let s = &prepare(&self.db, s, None)?;
+        let faces = if material.is_empty() { Default::default() } else { s.form.eval()?.tags() };
         self.op("mass_add", |db| {
             let id = write(db, s, None)?;
+            for face in &faces {
+                db.execute("INSERT INTO mass_paint VALUES (?1,?2,?3)", params![id, *face, material])?;
+            }
             let inv = Inv::default()
                 .delete("mass_paint", "mass", id)
                 .delete("mass", "id", id);

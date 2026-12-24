@@ -3,5 +3,11 @@
  "fam_swap.tip": "Zamijeni obitelj s njezinim dijelovima: element zadržava domaćina i položaj, tip slijedi po nazivu ili veličini. Jedan korak poništavanja.",
  "fam_swap.none_tip": "Nema druge obitelji ove kategorije učitane ili u knjižnici",
  "fam_swap.lib": "knjižnica",
- "fam_swap.none": "ovaj element nema obitelj za zamjenu"
+ "fam_swap.none": "ovaj element nema obitelj za zamjenu",
+ "fam_swap.nest_new": "još nije ugniježđeno",
+ "fam_swap.nest_none_tip": "Nijedan drugi dio ove kategorije nije ugniježđen, učitan ni ugrađen",
+ "fam_swap.nest_own": "{target} (ovaj element)",
+ "fam_swap.nest_reset": "Vrati dio tipa",
+ "fam_swap.nest_row": "Dio {name}",
+ "fam_swap.nest_tip": "Zamijeni ovaj ugniježđeni dio samo na ovom elementu: njegov tip i ostali elementi ostaju. Jedan korak poništavanja."
 }

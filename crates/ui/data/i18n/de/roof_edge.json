@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Profil ist gültig",
  "roof_edge.pe.invalid": "Profil schneidet sich selbst, ist zu klein oder hat weniger als 3 Punkte",
  "roof_edge.pe.bad_number": "Eine Koordinate oder Wölbung ist keine Zahl",
- "roof_edge.pe.no_name": "Einen Profilnamen eingeben",
- "roof_edge.preset_same": "Das Dach hat diese Form bereits"
+ "roof_edge.pe.no_name": "Einen Profilnamen eingeben"
 }

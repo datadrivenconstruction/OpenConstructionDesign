@@ -804,6 +804,40 @@ fn file_identity(_: &Path) -> Option<(u64, u64)> {
     None
 }
 
+/// A patch addresses entities by GlobalId, so a repeated one could be edited on the wrong twin.
+fn check_repeated(model: &Model, source: &str) -> Result<(), PatchError> {
+    let twins: bool = model
+        .sql()
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM ext_ref WHERE source=?1 AND guid GLOB '??????????????????????~*')",
+            [source],
+            |r| r.get(0),
+        )
+        .map_err(failed)?;
+    if twins {
+        return Err(doubt(DOUBT_STRUCTURE, "repeated GlobalId"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod repeated_tests {
+    use super::*;
+
+    #[test]
+    fn a_source_with_a_repeated_global_id_is_not_patched() {
+        let m = Model::open(":memory:").unwrap();
+        assert!(check_repeated(&m, "s").is_ok());
+        m.sql()
+            .execute(
+                "INSERT INTO ext_ref(source,guid,kind,ref) VALUES ('s','0123456789012345678901~00~00','wall',1)",
+                [],
+            )
+            .unwrap();
+        assert!(check_repeated(&m, "s").is_err());
+    }
+}
+
 /// Writes the patched copy of `src` to `out` (the caller syncs, checks and places it). An
 /// output that is the source is refused before anything is read or written.
 pub fn patch_file(
@@ -818,6 +852,7 @@ pub fn patch_file(
     }
     check_source(model, source, src, ctl)?;
     check_shared(model, source)?;
+    check_repeated(model, source)?;
     let mut work = gather(model, source)?;
     if work.is_empty() {
         let bytes = ddc_model::fs::copy(src, out).map_err(failed)?;

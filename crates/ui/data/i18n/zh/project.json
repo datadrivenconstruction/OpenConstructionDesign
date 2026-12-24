@@ -44,5 +44,19 @@
  "project.orphans.title": "工作副本已保留",
  "project.orphans.body": "崩溃后,您的编辑工作副本无法转换为自动保存快照(例如磁盘已满)。未删除任何内容:副本位于“{folder}”。它是项目文件:请将其复制到其他位置,添加 .ddc 扩展名后打开。",
  "project.orphans.stranded_title": "工作副本的一部分已被移开",
- "project.orphans.stranded_body": "工作副本未能完全移开,因此部分内容单独保存。未删除任何内容。主 .ddc 文件保留在工作文件夹中;这些文件与之关联并包含其最新更改(请勿删除):\n{paths}\n保留的工作副本位于:\n{folder}"
+ "project.orphans.stranded_body": "工作副本未能完全移开,因此部分内容单独保存。未删除任何内容。主 .ddc 文件保留在工作文件夹中;这些文件与之关联并包含其最新更改(请勿删除):\n{paths}\n保留的工作副本位于:\n{folder}",
+ "project.repair.title": "项目中有损坏的数值",
+ "project.repair.button": "保存修复后的副本…",
+ "project.repair.found": "以下构件包含无穷大或非数字的数值：{list}。",
+ "project.repair.plan": "副本保存时不包含这些构件及其所属内容，撤销历史为空。原文件不会更改。",
+ "project.repair.manual": "无法自动修复：{list}。",
+ "project.repair.more": "另有 {count} 项",
+ "project.repair.name": "{name}（已修复）",
+ "project.repair.done": "修复后的副本已保存为 {name}。已排除：{list}。",
+ "project.repair.failed.title": "未能保存修复后的副本",
+ "project.repair.failed.body": "未写入任何副本：{detail}。原文件不会更改。",
+ "project.repair.saved_file": "副本基于已保存的文件生成，不包含未保存的更改。",
+ "project.repair.also": "一并删除：{list}。",
+ "project.repair.checking": "正在查找损坏的数值…",
+ "project.repair.unchecked": "不检查 JSON 或文本字段中的数值以及空的可选字段。"
 }

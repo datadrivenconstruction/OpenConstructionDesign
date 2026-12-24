@@ -42,10 +42,16 @@
  "deliver.done.ifc_skipped": "{n}টি সারি লেখা হয়নি: এদের এখনো IFC রূপ নেই।",
  "deliver.err.folder": "ফোল্ডার {dir} তৈরি করা যাচ্ছে না:",
  "deliver.err.no_sheets": "প্রজেক্টে ছাপার মতো কোনো শিট নেই। ড্রয়িং সেট চালু করে আবার চালান।",
+ "deliver.err.empty_over_full": "কিছু সংরক্ষিত হয়নি: মডেল খালি, আর ফাইলে ইতিমধ্যে কন্টেন্ট আছে। ফাইলটি অপরিবর্তিত।",
  "deliver.toast.done": "ফাইলগুলো {dir}-এ প্রস্তুত",
  "deliver.toast.failed": "কিছু ফাইল লেখা হয়নি",
  "deliver.toast.show": "দেখান",
  "deliver.job.ifc": "IFC ফাইল লেখা হচ্ছে",
  "deliver.card.after": "প্রয়োগের পর এই ফাইলগুলো লিখুন",
- "deliver.card.folder": "{dir}-এ"
+ "deliver.card.folder": "{dir}-এ",
+ "deliver.busy": "ফাইল লেখা হয়নি: আরেকটি সরবরাহ এখনও চলছে। শেষ হলে ফাইল > সরবরাহ খুলুন।",
+ "deliver.busy_apply": "প্রয়োগ হয়নি: আরেকটি সরবরাহ এখনও চলছে। শেষ হলে আবার প্রয়োগ করুন।",
+ "deliver.card.exists": "{name} আছে: এটি রাখা হবে, নতুন ফাইল একটি খালি নাম পাবে",
+ "deliver.card.replace": "{name} প্রতিস্থাপন করুন",
+ "deliver.done.undo_keeps": "পূর্বাবস্থায় ফেরালে এই ফাইলগুলো মুছে যায় না।"
 }

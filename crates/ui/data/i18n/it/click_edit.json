@@ -40,5 +40,7 @@
  "click.tip.mixed": "I {n} selezionati hanno valori diversi. Un valore scritto qui viene scritto a tutti; un campo vuoto non cambia nulla.",
  "click.tip.one": "Scrivi un valore: il modello lo mostra mentre scrivi. Invio o Tab lo conserva come un solo passo di annullamento, Esc lo annulla.",
  "click.tip.type": "Un altro tipo per tutti i {n} selezionati, come un solo passo di annullamento.",
- "click.type": "Tipo"
+ "click.type": "Tipo",
+ "click.f.host": "Ospite",
+ "click.f.location": "Linea di posizionamento"
 }

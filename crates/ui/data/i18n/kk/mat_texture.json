@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "Немесе сурет файлы (PNG, JPEG)",
  "mat_texture.tex.path_hint": "PNG немесе JPEG суретінің жолы",
  "mat_texture.tex.browse": "Шолу…",
+ "mat_texture.tex.normal_map": "Бедер картасы",
+ "mat_texture.tex.rough_map": "Кедір-бұдыр картасы",
+ "mat_texture.tex.map_remove": "Алып тастау",
+ "mat_texture.tex.map_tip": "Қосымша сурет, текстура сияқты төселеді",
  "mat_texture.tex.embed": "Жобада сақтау",
  "mat_texture.tex.embed_tip": "Суретті жоба файлының ішінде сақтайды, сондықтан ол онымен бірге жүреді",
  "mat_texture.tex.use_image": "Суретті қолдану",
  "mat_texture.tex.hint": "Шынайы стильде Теңгерімді және Максимум сапада көрсетіледі. Өлшемі метрмен, барлық элементте бірдей.",
  "mat_texture.tex.bad_image": "Бұл оқылатын PNG немесе JPEG суреті емес (бір жағы 8192 px-ге дейін)",
  "mat_texture.tex.too_big": "Сурет 4 МБ-тан үлкен: файл жолын немесе кішірек суретті пайдаланыңыз",
- "mat_texture.tex.use_image_off": "Алдымен сурет файлының жолын енгізіңіз"
+ "mat_texture.tex.use_image_off": "Алдымен сурет файлының жолын енгізіңіз",
+ "mat_texture.tex.tone_map": "Реңк суреті",
+ "mat_texture.tex.tone_size": "Реңк өлшемі",
+ "mat_texture.tex.tone_tip": "Текстура үстіндегі екінші түс қабаты, қайталануы 2000 м дейін: үлкен қабырғаның ағындылары мен реңк ауысулары. Ақ түс бояуды өзгертпейді."
 }

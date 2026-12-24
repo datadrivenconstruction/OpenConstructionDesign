@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Stopped at {what}, left out: {left}.",
+ "ai.stopped.person": "Stopped by you, left out: {left}.",
+ "ai.stopped.calls": "these calls were not run: {calls}",
+ "ai.stopped.rest": "the rest of the request, it was not finished",
+ "ai.cost.chat_total": "whole chat: {n} tokens",
+ "ai.cost.price_date": "prices as of {date}",
+ "ai.cost.estimated": "The server reported no usage: tokens are counted by text size and no price is shown.",
+  "ai.cost.no_price": "no price",
+  "ai.cost.price_old": "These prices are more than 90 days old; check them with the provider.",
+  "ai.settings.price_date": "Prices as of",
+  "ai.settings.price_date_bad": "Write the date as YYYY-MM-DD.",
+  "ai.settings.limits_unknown": "Before each request its size is estimated from the text about to be sent, and its answer is kept within what is left. Not known in advance: how the provider counts tokens, cache discounts and other charges, so a limit can be passed slightly; the first request is sent even if its text alone is over the token limit. Without prices a money limit stops nothing; a second model without prices counts at the main model's for the limit."
+}

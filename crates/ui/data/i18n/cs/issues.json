@@ -74,5 +74,19 @@
  "issues.sort.modified": "Poslední změna",
  "issues.filter.overdue": "Jen po termínu",
  "issues.filter.anyone": "Kdokoli",
- "tool.remark": "Změna problému"
+ "tool.remark": "Změna problému",
+ "issues.filter.markups": "Zákresy",
+ "issues.mark.count": "Zákresy ({n})",
+ "issues.mark.draw": "Nakreslit tento zákres na otevřený list; je-li vybrán problém, připojí se k němu",
+ "issues.mark.draw_view": "Nakreslit tento zákres: klikejte na body v půdorysu, řezu, kresleném pohledu nebo ve 3D pohledu; je-li vybrán problém, připojí se k němu",
+ "issues.mark.kind.arrow": "Šipka",
+ "issues.mark.kind.cloud": "Obláček",
+ "issues.mark.kind.dim_check": "Kontrola kóty",
+ "issues.mark.kind.freehand": "Od ruky",
+ "issues.mark.kind.stamp": "Razítko",
+ "issues.mark.kind.text": "Text",
+ "issues.mark.need_text": "Nejprve napište text zákresu",
+ "issues.mark.only": "Se zákresy",
+ "issues.mark.text": "Text zákresu",
+ "markup.view.hint": "Zákres: klikejte na body v půdorysu, řezu, kresleném pohledu nebo ve 3D; Enter nebo dvojklik jej umístí, Esc zruší"
 }

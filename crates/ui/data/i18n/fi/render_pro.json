@@ -30,6 +30,10 @@
  "render_pro.sun_strength": "Auringon voimakkuus",
  "render_pro.sky_strength": "Taivaan voimakkuus",
  "render_pro.turbidity": "Ilman usva",
+ "render_pro.haze_distance": "Utu etäisyyden mukaan",
+ "render_pro.mist": "Maasumu",
+ "render_pro.mist_height": "Sumun korkeus",
+ "render_pro.water_waves": "Veden väreily",
  "render_pro.shadow_softness": "Varjojen pehmeys",
  "render_pro.ao_radius": "Okkluusion ulottuvuus",
  "render_pro.ao_strength": "Okkluusion voimakkuus",
@@ -48,5 +52,11 @@
  "render_pro.edges_tip": "Mallin ääriviivat ja terävät reunat. Automaattinen seuraa näkymän tyyliä.",
  "render_pro.edges.auto": "Automaattinen",
  "render_pro.edges.on": "Päällä",
- "render_pro.edges.off": "Pois"
+ "render_pro.edges.off": "Pois",
+ "render_pro.ground": "Maanpinta",
+ "render_pro.ground.auto": "Automaattinen",
+ "render_pro.ground.off": "Ei mitään",
+ "render_pro.ground.height": "Korkeudella",
+ "render_pro.ground_z": "Maanpinnan taso",
+ "render_pro.ground_tip": "Maalattu maa mallin ympärillä. Poista tai laske sitä nähdäksesi veden ja kaivannot nollan alapuolella."
 }

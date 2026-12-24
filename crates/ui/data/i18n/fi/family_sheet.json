@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Räjäytyskuvan hajotus",
+ "fsheet.noface": "{at}: tämännimistä pintaa tai reikää ei ole",
+ "fsheet.front": "Edestä",
+ "fsheet.side": "Sivulta",
+ "fsheet.top": "Ylhäältä",
+ "fsheet.iso": "Isometrinen näkymä",
+ "fsheet.exploded": "Räjäytyskuva",
+ "fsheet.parts": "Osaluettelo",
+ "fsheet.part": "Osa",
+ "fsheet.size": "Koko",
+ "fsheet.holes": "Reiät",
+ "fsheet.depth": "Syvyys",
+ "fsheet.through": "läpimenevä",
+ "fsheet.tolerances": "Toleranssit",
+ "fsheet.general": "Yleistoleranssi {t}",
+ "fsheet.worst": "Pahin tapaus",
+ "fsheet.statistical": "Tilastollinen",
+ "fsheet.free": "{part} on vapaa: {axes}",
+ "fsheet.repeats": "Liitos {mate} toistaa: {earlier}"
+}

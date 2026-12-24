@@ -55,6 +55,9 @@ pub struct Profile {
     pub price_in_per_mtok: Option<f64>,
     #[serde(default)]
     pub price_out_per_mtok: Option<f64>,
+    /// The day (`YYYY-MM-DD`) the prices above were last set; None: not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_date: Option<String>,
     /// The executor role on another model of the same connection; None: every step on `model`.
     #[serde(default)]
     pub executor: Option<Executor>,
@@ -77,6 +80,47 @@ pub struct Executor {
     pub price_out_per_mtok: Option<f64>,
 }
 
+/// Today in UTC as `YYYY-MM-DD`: the date stored beside prices when they are set.
+pub fn price_day() -> String {
+    let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let z = (secs / 86_400) as i64 + 719_468;
+    let (era, doe) = (z / 146_097, z % 146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    format!("{:04}-{m:02}-{d:02}", yoe + era * 400 + i64::from(m <= 2))
+}
+
+/// Days since 1970 of a YYYY-MM-DD date; None for anything else.
+pub fn day_number(date: &str) -> Option<i64> {
+    let mut it = date.trim().split('-');
+    let (y, m, d) = (it.next()?, it.next()?, it.next()?);
+    if it.next().is_some() || (y.len(), m.len(), d.len()) != (4, 2, 2) {
+        return None;
+    }
+    let (y, m, d): (i64, i64, i64) = (y.parse().ok()?, m.parse().ok()?, d.parse().ok()?);
+    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    let last = match m {
+        2 => 28 + i64::from(leap),
+        4 | 6 | 9 | 11 => 30,
+        1..=12 => 31,
+        _ => return None,
+    };
+    if !(1..=last).contains(&d) {
+        return None;
+    }
+    let y = y - i64::from(m <= 2);
+    let (era, yoe) = (y.div_euclid(400), y.rem_euclid(400));
+    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    Some(era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468)
+}
+
+/// Prices dated more than 90 days before `today` deserve a second look.
+pub fn price_is_old(date: &str, today: &str) -> bool {
+    day_number(date).zip(day_number(today)).is_some_and(|(d, t)| t - d > 90)
+}
+
 impl Profile {
     /// The model of a step: the executor's when one is set and this is not the planning step.
     pub fn model_for(&self, role: StepRole) -> &str {
@@ -86,11 +130,13 @@ impl Profile {
         }
     }
 
-    /// Prices of a step's role (per million tokens, in and out); an executor without its own
-    /// prices is billed at the profile's.
+    /// Prices of a step's role (per million tokens, in and out). Another executor model with no
+    /// price of its own has none; with one of the two, the other is the profile's.
     pub fn prices_for(&self, role: StepRole) -> (Option<f64>, Option<f64>) {
         let base = (self.price_in_per_mtok, self.price_out_per_mtok);
         match (role, &self.executor) {
+            // another model with no price of its own has no price, not the main model's
+            (StepRole::Executor, Some(e)) if e.price_in_per_mtok.is_none() && e.price_out_per_mtok.is_none() && !e.model.trim().is_empty() && e.model.trim() != self.model.trim() => (None, None),
             (StepRole::Executor, Some(e)) if !e.model.trim().is_empty() => (
                 e.price_in_per_mtok.or(base.0),
                 e.price_out_per_mtok.or(base.1),
@@ -158,6 +204,7 @@ pub fn blank(id: String, name: String) -> Profile {
         max_output_tokens: 4096,
         price_in_per_mtok: None,
         price_out_per_mtok: None,
+        price_date: None,
         executor: None,
         reach: None,
         effort: Default::default(),

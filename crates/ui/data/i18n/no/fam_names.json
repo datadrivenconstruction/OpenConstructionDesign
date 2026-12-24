@@ -170,5 +170,6 @@
  "fam.type.span": "spenn",
  "fam.name.heat_generator": "Varmekilde",
  "fam.name.cooling_cassette": "Kjølekassett",
- "fam.name.water_entry": "Vanninntak"
+ "fam.name.water_entry": "Vanninntak",
+ "fam.name.fire_water_entry": "Brannvanninntak"
 }

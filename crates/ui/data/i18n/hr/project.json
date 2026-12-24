@@ -44,5 +44,19 @@
  "project.orphans.title": "Radna kopija je sačuvana",
  "project.orphans.body": "Nakon pada, radna kopija vaših izmjena nije se mogla pretvoriti u snimku automatskog spremanja, npr. zato što je disk pun. Ništa nije obrisano: kopija je u „{folder}”. To je datoteka projekta: kopirajte je drugdje s nastavkom .ddc i otvorite je.",
  "project.orphans.stranded_title": "Dio radne kopije premješten je zasebno",
- "project.orphans.stranded_body": "Radna kopija nije se mogla u potpunosti premjestiti na stranu, pa je dio pohranjen zasebno. Ništa nije obrisano. Glavna .ddc datoteka ostaje u radnoj mapi; ove datoteke pripadaju joj i sadrže njezine najnovije promjene (ne brišite ih):\n{paths}\nSačuvane radne kopije nalaze se u:\n{folder}"
+ "project.orphans.stranded_body": "Radna kopija nije se mogla u potpunosti premjestiti na stranu, pa je dio pohranjen zasebno. Ništa nije obrisano. Glavna .ddc datoteka ostaje u radnoj mapi; ove datoteke pripadaju joj i sadrže njezine najnovije promjene (ne brišite ih):\n{paths}\nSačuvane radne kopije nalaze se u:\n{folder}",
+ "project.repair.title": "Oštećeni brojevi u projektu",
+ "project.repair.button": "Spremi popravljenu kopiju…",
+ "project.repair.found": "Ovi elementi sadrže beskonačan broj ili vrijednost koja nije broj: {list}.",
+ "project.repair.plan": "Kopija se sprema bez njih i onoga što im pripada, s praznom poviješću poništavanja. Izvorna datoteka se ne mijenja.",
+ "project.repair.manual": "Ne mogu se automatski popraviti: {list}.",
+ "project.repair.more": "i još {count}",
+ "project.repair.name": "{name} (popravljeno)",
+ "project.repair.done": "Popravljena kopija spremljena kao {name}. Izostavljeno: {list}.",
+ "project.repair.failed.title": "Popravljena kopija nije spremljena",
+ "project.repair.failed.body": "Kopija nije zapisana: {detail}. Izvorna datoteka se ne mijenja.",
+ "project.repair.saved_file": "Kopija se izrađuje iz spremljene datoteke; nespremljene izmjene nisu u njoj.",
+ "project.repair.also": "Uklonjeno zajedno s njima: {list}.",
+ "project.repair.checking": "Traženje oštećenih brojeva…",
+ "project.repair.unchecked": "Brojevi unutar JSON ili tekstnih polja i prazna neobavezna polja ne provjeravaju se."
 }

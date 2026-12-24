@@ -26,11 +26,18 @@
  "mat_texture.tex.image_file": "Ili datoteka slike (PNG, JPEG)",
  "mat_texture.tex.path_hint": "Putanja do PNG ili JPEG slike",
  "mat_texture.tex.browse": "Pregledaj…",
+ "mat_texture.tex.normal_map": "Karta reljefa",
+ "mat_texture.tex.rough_map": "Karta hrapavosti",
+ "mat_texture.tex.map_remove": "Ukloni",
+ "mat_texture.tex.map_tip": "Neobavezna slika, postavlja se kao tekstura",
  "mat_texture.tex.embed": "Spremi u projekt",
  "mat_texture.tex.embed_tip": "Slika ostaje unutar datoteke projekta pa putuje s njom",
  "mat_texture.tex.use_image": "Upotrijebi sliku",
  "mat_texture.tex.hint": "Prikazuje se u realističnom stilu pri uravnoteženoj i najvišoj kvaliteti. Veličina je u metrima, jednaka na svakom elementu.",
  "mat_texture.tex.bad_image": "Ovo nije čitljiva PNG ili JPEG slika (najviše 8192 px sa strane)",
  "mat_texture.tex.too_big": "Slika je veća od 4 MB: upotrijebite putanju datoteke ili manju sliku",
- "mat_texture.tex.use_image_off": "Prvo unesite putanju slikovne datoteke"
+ "mat_texture.tex.use_image_off": "Prvo unesite putanju slikovne datoteke",
+ "mat_texture.tex.tone_map": "Tonska slika",
+ "mat_texture.tex.tone_size": "Veličina tona",
+ "mat_texture.tex.tone_tip": "Drugi sloj boje preko teksture, ponavlja se do 2000 m: curenja i prijelazi tona na velikom zidu. Bijela ne mijenja boju."
 }

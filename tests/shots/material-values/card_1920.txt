@@ -1,0 +1,10 @@
+# Material card: values for calculations, their use and the typical density to confirm.
+size 1920x1080
+scale 1
+doc-house
+frames 4
+material-values {"e_gpa": 30, "poisson": 0.2, "source": "Certificate 7"}
+frames 4
+material-card
+frames 20
+shot card.png

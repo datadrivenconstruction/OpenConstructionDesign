@@ -14,6 +14,8 @@
  "job.redo_reimport": "büyük içe aktarma yinelemek için saklanmaz: dosyayı yeniden içe aktarın",
  "job.cancel": "İptal",
  "job.cancelled": "İptal edildi, model değişmedi",
+ "job.memory.stopped": "İçe aktarma durduruldu: boş bellek azaldı. Proje değişmedi. Diğer programları kapatıp yeniden deneyin.",
+ "job.memory.need": "İçe aktarma başlatılmadı: yaklaşık {need} MB boş bellek gerekiyor, {free} MB boş. Proje değişmedi. Diğer programları kapatıp yeniden deneyin.",
  "job.failed": "Başarısız",
  "job.retry": "Yeniden dene",
  "job.state.failed": "Başarısız",
@@ -50,5 +52,6 @@
  "ai.stage.family_types": "tipler denetleniyor",
  "ai.stage.family_connectors": "bağlantı noktaları denetleniyor",
  "ai.stage.family_tests": "testler çalıştırılıyor",
- "ai.stage.family_limits": "sınırlar deneniyor"
+ "ai.stage.family_limits": "sınırlar deneniyor",
+ "job.title.repair": "Onarılmış kopya kaydediliyor"
 }

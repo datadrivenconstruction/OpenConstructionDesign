@@ -83,6 +83,5 @@
  "roof_edge.pe.valid": "Profil to'g'ri",
  "roof_edge.pe.invalid": "Profil o'z-o'zini kesadi, juda kichik yoki 3 tadan kam nuqta",
  "roof_edge.pe.bad_number": "Koordinata yoki bulge raqam emas",
- "roof_edge.pe.no_name": "Profil nomini kiriting",
- "roof_edge.preset_same": "Tom allaqachon shu shaklda"
+ "roof_edge.pe.no_name": "Profil nomini kiriting"
 }

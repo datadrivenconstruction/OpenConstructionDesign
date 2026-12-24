@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Tinjau dan terapkan",
+ "ai.kept.apply_tip": "Membuka draf di jendela penggabungan: Anda melihat setiap perubahan dan konflik dengan suntingan yang dibuat sesudahnya, lalu menerapkannya sebagai satu langkah urungkan.",
+ "ai.kept.cut_applied.cost": "Giliran berhenti pada batas biaya. Pada mode \"Langsung kerjakan\", bagian draf yang sudah selesai diterapkan; naikkan batas lalu tekan Lanjutkan dari sini untuk membangun sisanya.",
+ "ai.kept.cut_applied.other": "Giliran berhenti pada sebuah batas. Pada mode \"Langsung kerjakan\", bagian draf yang sudah selesai diterapkan; tekan Lanjutkan dari sini untuk membangun sisanya.",
+ "ai.kept.cut_applied.tokens": "Giliran berhenti pada batas token. Pada mode \"Langsung kerjakan\", bagian draf yang sudah selesai diterapkan; tekan Lanjutkan dari sini untuk membangun sisanya.",
+ "ai.kept.cut_applied.tool_calls": "Giliran berhenti pada batas panggilan alat. Pada mode \"Langsung kerjakan\", bagian draf yang sudah selesai diterapkan; tekan Lanjutkan dari sini untuk membangun sisanya.",
+ "ai.kept.cut_applied.wall": "Giliran berhenti pada batas waktu. Pada mode \"Langsung kerjakan\", bagian draf yang sudah selesai diterapkan; tekan Lanjutkan dari sini untuk membangun sisanya.",
+ "ai.kept.discard": "Buang",
+ "ai.kept.discard_tip": "Memindahkan draf ke folder _archive di samping proyek. Tidak ada yang dihapus.",
+ "ai.kept.discarded": "Draf yang disimpan dipindahkan ke folder _archive di samping proyek.",
+ "ai.kept.merge_opened": "Draf yang disimpan terbuka di jendela penggabungan: periksa di sana dan terapkan sebagai satu langkah urungkan.",
+ "ai.kept.not_applied": "Draf belum diterapkan sebelum proyek ditutup.",
+ "ai.kept.request": "Permintaan: {text}",
+ "ai.kept.stopped": "Gilirannya berhenti pada {what}.",
+ "ai.kept.title": "Draf dari sesi sebelumnya disimpan bersama proyek: {items} item, {elements} perubahan. {why}",
+ "ai.plan.omitted_why": "Dari {total} elemen, pratinjau menggambar paling banyak {max}; bingkai menandai letak yang lain. Elemen itu ada dalam draf dan dibangun saat Terapkan. Tidak digambar: {kinds}."
+}

@@ -79,5 +79,9 @@
  "features.joint.revolute": "Айналмалы",
  "features.joint.slider": "Сырғытпа",
  "features.joint.cylindrical": "Цилиндрлік",
- "features.joint.ball": "Шар"
+ "features.joint.ball": "Шар",
+ "features.arg.n": "Қыр нөмірі (0 = ең ұзыны)",
+ "features.arg.r0": "Басындағы радиус",
+ "features.arg.r1": "Соңындағы радиус",
+ "features.kind.fillet_var": "Айнымалы жұмырлау"
 }

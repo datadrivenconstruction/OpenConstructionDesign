@@ -1,0 +1,11 @@
+{
+ "cmd.view.assembly_sheet": "Tavola di assieme della selezione",
+ "cmd.view.assembly_sheet.desc": "Crea una tavola per gli elementi selezionati: pianta, prospetti, sezione, quote complessive, distinta delle parti e cartiglio, alla scala più grande che ci sta.",
+ "asm.col.part": "Parte",
+ "asm.done": "Tavola di assieme {number} creata.",
+ "asm.iso": "Vista 3D",
+ "asm.mixed": "{n} elementi",
+ "asm.none": "Prima seleziona gli elementi.",
+ "asm.parts": "Distinta delle parti",
+ "asm.sheet": "Assieme: {what}"
+}

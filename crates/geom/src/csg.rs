@@ -232,6 +232,18 @@ impl Body {
         self
     }
 
+    /// Rigid placement: `q` maps to `o + x q.x + y q.y + z q.z`; the axes are orthonormal.
+    pub fn placed(mut self, o: V3, x: V3, y: V3, z: V3) -> Body {
+        let dir = |q: V3| x * q.x + y * q.y + z * q.z;
+        for p in &mut self.polys {
+            p.pts.iter_mut().for_each(|q| *q = o + dir(*q));
+            p.plane.n = dir(p.plane.n);
+            p.plane.w += p.plane.n.dot(o);
+            p.plane.p.iter_mut().for_each(|q| *q = o + dir(*q));
+        }
+        self
+    }
+
     pub fn flipped(mut self) -> Body {
         self.polys.iter_mut().for_each(Poly::flip);
         self

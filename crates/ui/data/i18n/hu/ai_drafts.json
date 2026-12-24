@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Áttekintés és alkalmazás",
+ "ai.kept.apply_tip": "Megnyitja a vázlatot az egyesítő ablakban: látja az összes módosítást és a későbbi szerkesztésekkel való ütközéseket, majd egy visszavonási lépésként alkalmazza.",
+ "ai.kept.cut_applied.cost": "A kör a pénzkorlátnál megállt. A „Csak csináld” módban a vázlat elkészült része alkalmazásra kerül; emelje a korlátot, és nyomja meg a Folytatás innen gombot a többi elkészítéséhez.",
+ "ai.kept.cut_applied.other": "A kör egy korlátnál megállt. A „Csak csináld” módban a vázlat elkészült része alkalmazásra kerül; nyomja meg a Folytatás innen gombot a többi elkészítéséhez.",
+ "ai.kept.cut_applied.tokens": "A kör a tokenkorlátnál megállt. A „Csak csináld” módban a vázlat elkészült része alkalmazásra kerül; nyomja meg a Folytatás innen gombot a többi elkészítéséhez.",
+ "ai.kept.cut_applied.tool_calls": "A kör az eszközhívási korlátnál megállt. A „Csak csináld” módban a vázlat elkészült része alkalmazásra kerül; nyomja meg a Folytatás innen gombot a többi elkészítéséhez.",
+ "ai.kept.cut_applied.wall": "A kör az időkorlátnál megállt. A „Csak csináld” módban a vázlat elkészült része alkalmazásra kerül; nyomja meg a Folytatás innen gombot a többi elkészítéséhez.",
+ "ai.kept.discard": "Elvetés",
+ "ai.kept.discard_tip": "A vázlatot a projekt melletti _archive mappába helyezi. Semmi nem törlődik.",
+ "ai.kept.discarded": "A megtartott vázlat átkerült a projekt melletti _archive mappába.",
+ "ai.kept.merge_opened": "A megtartott vázlat meg van nyitva az egyesítő ablakban: ellenőrizze ott, és alkalmazza egy visszavonási lépésként.",
+ "ai.kept.not_applied": "A projekt bezárása előtt nem lett alkalmazva.",
+ "ai.kept.request": "Kérés: {text}",
+ "ai.kept.stopped": "A köre itt állt meg: {what}.",
+ "ai.kept.title": "A projekttel megmaradt egy korábbi munkamenet vázlata: {items} tétel, {elements} módosítás. {why}",
+ "ai.plan.omitted_why": "A {total} elemből az előnézet legfeljebb {max} elemet rajzol ki; a keret mutatja a többi helyét. Ezek a vázlatban vannak, és alkalmazáskor készülnek el. Nincs kirajzolva: {kinds}."
+}

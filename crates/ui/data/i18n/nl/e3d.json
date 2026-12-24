@@ -115,5 +115,7 @@
  "cmd.e3d.roof.short": "Dak 3D",
  "e3d.grip.mep_stretch": "Sleep om de leiding langer of korter te maken langs het laatste stuk. Typ een getal voor de lengte van het stuk.",
  "e3d.grip.mep_vertex": "Sleep om dit punt te verplaatsen. Ctrl tilt het op, een getal stelt de afstand in.",
- "e3d.grip.mep_move": "Sleep om de hele leiding te verplaatsen."
+ "e3d.grip.mep_move": "Sleep om de hele leiding te verplaatsen.",
+ "e3d.snap.cloud": "Scanpunt",
+ "e3d.snap.cloudface": "Scanvlak"
 }

@@ -170,5 +170,6 @@
  "fam.type.span": "bentang",
  "fam.name.heat_generator": "Pembangkit panas",
  "fam.name.cooling_cassette": "Kaset pendingin",
- "fam.name.water_entry": "Masukan air"
+ "fam.name.water_entry": "Masukan air",
+ "fam.name.fire_water_entry": "Saluran masuk air pemadam"
 }

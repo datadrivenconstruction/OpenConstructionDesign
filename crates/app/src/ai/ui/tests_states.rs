@@ -68,6 +68,7 @@ fn profile() -> Profile {
         max_output_tokens: 1000,
         price_in_per_mtok: None,
         price_out_per_mtok: None,
+        price_date: None,
         executor: None,
         reach: None,
         effort: Default::default(),
@@ -1825,5 +1826,66 @@ fn snap_consent_card_says_what_goes_without_the_tick() {
     let size = egui::vec2(PANEL_W.0, 900.0);
     let o = render_at(&ed, &mut st, &Facts::default(), ddc_ui::Lang::En, ddc_ui::Mode::Light, size);
     let want = ddc_ui::Catalog::new(ddc_ui::Lang::En).t("ai.consent.snapshots_renders");
-    assert_eq!(count_text(&o, &want), 1, "the card does not name the pictures that go anyway: {:?}", o.texts);
+    assert_eq!(count_text(&o, &want), 1, "the card does not say which pictures go: {:?}", o.texts);
+    for kind in ["screenshots", "automatic pictures", "plan, 3D and sheet pictures", "saved \u{201c}no\u{201d} for this address", "files you attach"] {
+        assert!(want.contains(kind), "the card does not name {kind:?}: {want}");
+    }
+}
+
+/// The files under `src/ai` that put a picture into what the model gets, how many places each,
+/// and the words of the card that cover them.
+const PICTURE_PATHS: [(&str, usize, &str); 7] = [
+    ("attach.rs", 4, "files you attach"),
+    ("fam_facts.rs", 1, "automatic pictures"),
+    ("plan_read.rs", 1, "files you attach"),
+    ("self_check.rs", 3, "automatic pictures"),
+    ("session.rs", 4, "automatic pictures"),
+    ("snapshot.rs", 3, "screenshots"),
+    ("tools_read.rs", 3, "plan, 3D and sheet pictures"),
+];
+
+fn picture_sites(src: &str) -> usize {
+    let lines: Vec<&str> = src.lines().collect();
+    let mut n = 0;
+    for (i, line) in lines.iter().enumerate() {
+        let t = line.trim();
+        if t == "#[cfg(test)]" && lines.get(i + 1).is_some_and(|l| l.starts_with("mod ")) {
+            break;
+        }
+        let puts = ["images.push(", "images.extend(", "images.append(", "vv::deliver(", "CheckView {"].iter().any(|p| t.contains(p))
+            || (t.contains("Part::Image(") && !t.contains("Part::Image(_"))
+            // a UImage is an underlay of the model, not a picture for the AI
+            || (t.contains("images: vec![") && !t.contains("images: vec![]") && !t.contains("UImage"));
+        if puts && !t.starts_with("//") {
+            n += 1;
+        }
+    }
+    n
+}
+
+/// A new place that sends a picture fails here until the card's sentence covers it.
+#[test]
+fn snap_consent_card_covers_every_path_that_sends_a_picture() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ai");
+    let (mut dirs, mut got) = (vec![root.clone()], std::collections::BTreeMap::new());
+    while let Some(dir) = dirs.pop() {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let path = e.unwrap().path();
+            let name = path.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+            if path.is_dir() {
+                dirs.push(path);
+            } else if name.ends_with(".rs") && !name.contains("test") {
+                let n = picture_sites(&std::fs::read_to_string(&path).unwrap());
+                if n > 0 {
+                    got.insert(name, n);
+                }
+            }
+        }
+    }
+    let want: std::collections::BTreeMap<String, usize> = PICTURE_PATHS.iter().map(|p| (p.0.to_string(), p.1)).collect();
+    assert_eq!(got, want, "a path that sends pictures changed: say it on the data card, then list it here");
+    let card = ddc_ui::Catalog::new(ddc_ui::Lang::En).t("ai.consent.snapshots_renders");
+    for (file, _, words) in PICTURE_PATHS {
+        assert!(card.contains(words), "{file}: the card does not say {words:?}: {card}");
+    }
 }

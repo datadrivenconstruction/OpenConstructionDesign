@@ -29,5 +29,13 @@
  "versions.why.no_file": "Збереженого файлу ще немає: версії зберігаються починаючи з першого збереження",
  "versions.why.opened_read_only": "Проєкт відкрито лише для читання",
  "versions.why.read_only": "Папка {folder} лише для читання: версії там не можна зберегти. Збережіть проєкт у папку, де можна писати",
- "versions.why.unsaved": "Спершу збережіть або скасуйте зміни"
+ "versions.why.unsaved": "Спершу збережіть або скасуйте зміни",
+ "versions.hint.keep_named": "Зберегти записаний проєкт як іменовану версію; проріджування ніколи її не видаляє",
+ "versions.hint.named": "{name}, автор: {author}: {message}. Позначте, щоб порівняти",
+ "versions.keep_named": "Зберегти іменовану версію",
+ "versions.message_hint": "Що змінилося (необов'язково)",
+ "versions.name_failed": "Іменовану версію не збережено: {e}",
+ "versions.name_hint": "Назва версії",
+ "versions.named": "Версію «{name}» збережено",
+ "versions.why.no_name": "Спочатку введіть назву"
 }

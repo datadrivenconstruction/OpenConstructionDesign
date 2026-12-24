@@ -1,0 +1,14 @@
+{
+ "ai.stopped.line": "Gestopt bij {what}, weggelaten: {left}.",
+ "ai.stopped.person": "Door u gestopt, weggelaten: {left}.",
+ "ai.stopped.calls": "deze aanroepen zijn niet uitgevoerd: {calls}",
+ "ai.stopped.rest": "de rest van het verzoek, het is niet voltooid",
+ "ai.cost.chat_total": "hele chat: {n} tokens",
+ "ai.cost.price_date": "prijzen van {date}",
+ "ai.cost.estimated": "De server heeft geen verbruik gemeld: tokens worden geteld op basis van tekstgrootte en er wordt geen prijs getoond.",
+ "ai.cost.no_price": "geen prijs",
+ "ai.cost.price_old": "Deze prijzen zijn meer dan 90 dagen oud; controleer ze bij de aanbieder.",
+ "ai.settings.price_date": "Prijzen van",
+ "ai.settings.price_date_bad": "Schrijf de datum als JJJJ-MM-DD.",
+ "ai.settings.limits_unknown": "Vóór elk verzoek wordt de omvang geschat op basis van de te verzenden tekst, en het antwoord blijft binnen wat over is. Niet vooraf bekend: hoe de aanbieder tokens telt, cachekortingen en andere kosten, dus een limiet kan licht worden overschreden; het eerste verzoek wordt verzonden, ook als alleen de tekst al boven de tokenlimiet ligt. Zonder prijzen houdt een geldlimiet niets tegen; een tweede model zonder prijzen telt voor de limiet tegen de prijs van het hoofdmodel."
+}

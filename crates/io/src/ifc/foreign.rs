@@ -202,5 +202,7 @@ mod tests {
 /// so are the relations that reach it.
 pub(crate) fn for_schema(units: &[Unit], schema: super::IfcSchema) -> Vec<Unit> {
     let fits = |c: &str| !matches!(super::schema_spec::attrs(c, schema.column()), Some(None));
-    units.iter().filter(|u| !u.entity || fits(&u.class)).cloned().collect()
+    // IFC2X3 has other attribute lists for loads and no load case
+    let loads = |c: &str| c.starts_with("IFCSTRUCTURAL") && schema == super::IfcSchema::Ifc2x3;
+    units.iter().filter(|u| !u.entity || (fits(&u.class) && !loads(&u.class))).cloned().collect()
 }

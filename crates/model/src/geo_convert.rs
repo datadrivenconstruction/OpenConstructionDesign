@@ -186,6 +186,7 @@ fn section_curved(s: &Section) -> bool {
 fn form_curved(f: &Form) -> bool {
     match f {
         Form::Extrusion { profile, .. } => section_curved(profile),
+        Form::Edged { profile, edges, .. } => !edges.chamfer || section_curved(profile),
         Form::Blend { bottom, top, .. } => ring_curved(bottom) || ring_curved(top),
         Form::Revolve { .. } => true,
         Form::Sweep { profile, path } => {

@@ -170,5 +170,6 @@
  "fam.type.span": "اسپین",
  "fam.name.heat_generator": "حرارت پیدا کرنے والا یونٹ",
  "fam.name.cooling_cassette": "کولنگ کیسٹ",
- "fam.name.water_entry": "پانی کا داخلہ"
+ "fam.name.water_entry": "پانی کا داخلہ",
+ "fam.name.fire_water_entry": "آگ بجھانے کے پانی کا داخلہ"
 }

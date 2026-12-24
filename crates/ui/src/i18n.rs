@@ -326,7 +326,7 @@ impl Catalog {
         }
         // not cached while its bundle file is on the way: lookups fall back to the next language
         #[cfg(feature = "external-assets")]
-        if !matches!(lang, Lang::En | Lang::Ru)
+        if lang != Lang::En
             && crate::assets::get(&crate::assets::locale_path(lang.code())).is_none()
         {
             static EMPTY: BTreeMap<String, Value> = BTreeMap::new();
@@ -548,26 +548,29 @@ mod tests {
 
     #[test]
     fn regional_locale_falls_back_to_base_then_en() {
-        // keys picked from the data, so a new regional translation never stales the check
-        let c = Catalog::new(Lang::EsMx);
-        let (mx, es, en) = (c.table(Lang::EsMx), c.table(Lang::Es), c.table(Lang::En));
-        let text = |v: &Value| v.as_str().map(str::to_owned);
-        let base = es
-            .iter()
-            .find(|(k, v)| !mx.contains_key(*k) && v.is_string() && en.get(*k) != Some(*v))
-            .expect("a key es-MX leaves to es");
-        assert_eq!(Some(c.t(base.0)), text(base.1), "{}", base.0);
-        let last = en
-            .iter()
-            .find(|(k, v)| v.is_string() && !mx.contains_key(*k) && !es.contains_key(*k))
-            .expect("a key neither es-MX nor es has");
-        assert_eq!(Some(c.t(last.0)), text(last.1), "{}", last.0);
-        let (br, pt) = (c.table(Lang::PtBr), c.table(Lang::Pt));
-        let last = en
-            .iter()
-            .find(|(k, v)| v.is_string() && !br.contains_key(*k) && !pt.contains_key(*k))
-            .expect("a key neither pt-BR nor pt has");
-        assert_eq!(Some(c.t_in(Lang::PtBr, last.0)), text(last.1), "{}", last.0);
+        // planted values, so how complete the translations are cannot matter
+        const K: &str = "test.fallback.order";
+        let mut c = Catalog::new(Lang::EsMx);
+        let plant = |c: &mut Catalog, l: Lang, v: Option<&str>| {
+            c.table(l);
+            let t = c.tables[l as usize].get_mut().expect("a loaded table");
+            match v {
+                Some(v) => t.insert(K.into(), v.into()),
+                None => t.remove(K),
+            };
+        };
+        for (region, base) in [(Lang::EsMx, Lang::Es), (Lang::PtBr, Lang::Pt)] {
+            plant(&mut c, Lang::En, Some("en"));
+            plant(&mut c, base, Some("base"));
+            plant(&mut c, region, Some("regional"));
+            for want in ["regional", "base", "en"] {
+                assert_eq!(c.t_in(region, K), want, "{}", region.code());
+                if region == c.lang {
+                    assert_eq!(c.t(K), want);
+                }
+                plant(&mut c, if want == "regional" { region } else { base }, None);
+            }
+        }
         assert_eq!(plural_category(Lang::Ar, 11), "many");
         assert_eq!(plural_category(Lang::Pl, 22), "few");
         assert_eq!(plural_category(Lang::Ja, 1), "other");

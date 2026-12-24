@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use ddc_model::{
-    MaterialTexture, TextureSource, BUILTIN_TEXTURES, TEXTURE_EMBED_MAX, TEXTURE_SCALE_MAX,
+    MaterialTexture, SurfaceMap, TextureSource, BUILTIN_TEXTURES, TEXTURE_EMBED_MAX, TEXTURE_SCALE_MAX,
     TEXTURE_SCALE_MIN,
 };
 use ddc_render::texture::{self, TexLayer};
@@ -37,6 +37,10 @@ struct St {
     path: String,
     embed: bool,
     error: Option<String>,
+    /// Which surface maps the material has.
+    maps: [bool; 3],
+    /// Metres of one repeat of the tone picture.
+    tone: f64,
     thumbs: HashMap<String, egui::TextureHandle>,
     preview: Option<egui::TextureHandle>,
 }
@@ -50,6 +54,8 @@ enum Act {
     Numbers(f64, f64),
     Set(MaterialTexture, Option<Vec<u8>>),
     Clear,
+    Map(SurfaceMap, Option<Vec<u8>>),
+    ToneSize(f64),
 }
 
 fn load(st: &mut St, ed: &Editor, material: &str) {
@@ -70,6 +76,8 @@ fn load(st: &mut St, ed: &Editor, material: &str) {
     }
     st.preview = None;
     st.error = None;
+    st.maps = SurfaceMap::ALL.map(|m| ed.model.material_map(material, m).ok().flatten().is_some());
+    st.tone = ed.model.material_tone_scale(material).unwrap_or(ddc_model::TONE_SCALE_DEFAULT);
     // the preview image of the current slot
     if let (Some(tex), Some(row)) = (&st.slot, row) {
         let layer = match &tex.source {
@@ -157,6 +165,8 @@ fn apply_act(ed: &mut Editor, material: &str, act: Act) -> bool {
     let name = material.to_string();
     match act {
         Act::Clear => run(ed, move |m| m.set_material_texture(&name, None)),
+        Act::Map(map, img) => run(ed, move |m| m.set_material_map(&name, map, img.clone())),
+        Act::ToneSize(s) => run(ed, move |m| m.set_material_tone_scale(&name, s)),
         Act::Numbers(s, r) => run(ed, move |m| m.set_material_texture_numbers(&name, s, r)),
         Act::Set(tex, img) => run(ed, move |m| {
             m.set_material_texture(&name, Some((tex.clone(), img.clone())))
@@ -263,6 +273,11 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
             act = Some(Act::Numbers(st.scale, st.rot));
         }
     }
+    if st.slot.is_some() {
+        if let Some(a) = map_rows(ui, st, active_units(), Loc::of(crate::ui_is_ru())) {
+            act = Some(a);
+        }
+    }
     let th = ddc_ui::theme::of(ui.ctx());
     ui.add_space(space::SM);
     let file_l = t("mat_texture.tex.image_file");
@@ -309,6 +324,52 @@ fn body(ui: &mut egui::Ui, st: &mut St) -> Option<Act> {
     ui.weak(t("texture_hint.tex.hint"));
     if let Some(e) = &st.error {
         kit::error_note(ui, e);
+    }
+    act
+}
+
+/// The two optional surface maps: choose a picture file, or take the map off.
+fn map_rows(ui: &mut egui::Ui, st: &mut St, u: Units, loc: Loc) -> Option<Act> {
+    let mut act = None;
+    for (i, map) in SurfaceMap::ALL.into_iter().enumerate() {
+        let (key, pick) = match map {
+            SurfaceMap::Normal => ("mat_texture.tex.normal_map", "ui:map_normal"),
+            SurfaceMap::Rough => ("mat_texture.tex.rough_map", "ui:map_rough"),
+            SurfaceMap::Tone => ("mat_texture.tex.tone_map", "ui:map_tone"),
+        };
+        ui.horizontal(|ui| {
+            let tip = if map == SurfaceMap::Tone { "mat_texture.tex.tone_tip" } else { "mat_texture.tex.map_tip" };
+            ui.label(t(key)).on_hover_text(t(tip));
+            let chosen = kit::secondary_button(ui, t("mat_texture.tex.browse")).clicked();
+            if chosen || crate::file_pick::ready(pick) {
+                let file = crate::file_pick::Dlg::new().add_filter("PNG, JPEG", &["png", "jpg", "jpeg"]).pick_file_for(pick);
+                if let Some(p) = file {
+                    match ddc_model::fs::read(&p) {
+                        Ok(b) if b.len() > TEXTURE_EMBED_MAX => st.error = Some(t("mat_texture.tex.too_big")),
+                        Ok(b) if crate::mat_tex::decode_image(&b).is_some() => act = Some(Act::Map(map, Some(b))),
+                        _ => st.error = Some(t("mat_texture.tex.bad_image")),
+                    }
+                }
+            }
+            if st.maps[i] && kit::secondary_button(ui, t("mat_texture.tex.map_remove")).clicked() {
+                act = Some(Act::Map(map, None));
+            }
+        });
+    }
+    if st.maps[2] {
+        let th = ddc_ui::theme::of(ui.ctx());
+        let label = crate::tr_lang(loc.ru, "mat_texture.tex.tone_size", &[]);
+        let mut done = false;
+        kit::labeled_row_id(ui, &label, |ui, lid| {
+            let id = egui::Id::new("mat_texture.tex.tone_size");
+            done = kit::fixed_cell(ui, ddc_ui::theme::layout::PROP_VALUE, |ui| {
+                let (lo, hi) = (ddc_model::TONE_SCALE_MIN, ddc_model::TONE_SCALE_MAX);
+                kit::len_field(ui, &th, id, &mut st.tone, u, lo, hi, loc.ru, lid, &label)
+            });
+        });
+        if done && act.is_none() {
+            act = Some(Act::ToneSize(st.tone));
+        }
     }
     act
 }

@@ -16,6 +16,12 @@
  "ai.fix.clash": "Lahenda kokkupõrge",
  "ai.fix.delete": "Eemalda liigsed elemendid",
  "ai.fix.edit": "Paranda väärtused",
+ "ai.pictures.allow": "Luba pildid",
+ "ai.pictures.blind": "Kasutatav mudel pilte ei loe: see töötab tulemust vaatamata.",
+ "ai.pictures.body": "{to} saab pilte teie mudelis nähtavast, sealhulgas aluskihtidest, et oma tööd kontrollida ja parandada.",
+ "ai.pictures.kept": "Vastus jäetakse selle aadressi või agendi kohta meelde kõigis projektides. Seda saab muuta tehisaru abilise seadetes.",
+ "ai.pictures.off": "Pilti ei saadetud: selle aadressi või agendi jaoks pole pildid lubatud. Seda saab muuta tehisaru abilise seadetes.",
+ "ai.pictures.title": "Kas saata mudeli pilte?",
  "ai.settings.preset.gateway": "Mudelite lüüs",
  "ai.settings.preset.gateway_sub": "Üks võti paljudele mudelitele ühise vestlusliidese kaudu. Aadress on täidetud; kuva mudelid ja vali üks, selle hinnad tulevad kaasa.",
  "ai.unit.count": "tk",
@@ -48,7 +54,7 @@
  "ai.consent.project": "Selle projekti ja aadressi jaoks",
  "ai.consent.snapshots": "Praeguse plaani või 3D-vaate ekraanipildid",
  "ai.consent.snapshots_hint": "Ekraanipilt näitab kogu nähtavat, sh aluskoopiaid.",
- "ai.consent.snapshots_renders": "Ilma linnukeseta ei saadeta ekraanipilte ega automaatseid pilte. Plaani, 3D ja joonislehtede pildid, mida tehisaru ise küsib, saadetakse siiski.",
+ "ai.consent.snapshots_renders": "Linnukesega saadetakse ekraanipildid, automaatsed pildid ning plaani, 3D ja joonislehtede pildid, mida tehisaru küsib. Ilma selleta või selle aadressi salvestatud „ei“ korral saadetakse ainult küsitud plaani, 3D ja joonislehtede pildid. Mõlemal juhul saadetakse teie lisatud failide pildid ja leheküljed siis, kui tehisaru neid loeb.",
  "ai.consent.stays": "Mis jääb alles",
  "ai.consent.stays_list": "Terve projektifail, võrgud, teed ja andmed väljaspool päringuid.",
  "ai.consent.title": "Kas saata andmed sellele aadressile?",
@@ -372,5 +378,7 @@
  "ai.simple.local_none": "Pordilt 11434 ega 1234 serverit ei leitud. Käivita Ollama või LM Studio ja otsi uuesti.",
  "ai.simple.local_no_models": "{server} töötab, kuid mudeleid pole veel. Laadi üks alla rakenduses {server} ja otsi uuesti.",
  "ai.tool.plan_rooms": "Korruseplaanide koostamine",
- "ai.tool.place_underlay": "Skann plaani all"
+ "ai.tool.place_underlay": "Skann plaani all",
+ "ai.settings.preset.vendor_sub": "Aadress on täidetud. Kleepige oma võti; mudelite loend tuleb teenusepakkujalt.",
+ "ai.tool.underlay_on_sheets": "Alusjoonised lehtedel"
 }

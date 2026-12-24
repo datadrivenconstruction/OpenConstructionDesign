@@ -1,0 +1,18 @@
+{
+ "ai.kept.apply": "Gjennomgå og bruk",
+ "ai.kept.apply_tip": "Åpner utkastet i sammenslåingsvinduet: du ser hver endring og eventuelle konflikter med senere redigeringer, og bruker det deretter som ett angretrinn.",
+ "ai.kept.cut_applied.cost": "Runden stoppet ved kostnadsgrensen. Med «Bare gjør det» brukes den ferdige delen av utkastet; hev grensen og trykk Fortsett herfra for å bygge resten.",
+ "ai.kept.cut_applied.other": "Runden stoppet ved en grense. Med «Bare gjør det» brukes den ferdige delen av utkastet; trykk Fortsett herfra for å bygge resten.",
+ "ai.kept.cut_applied.tokens": "Runden stoppet ved tokengrensen. Med «Bare gjør det» brukes den ferdige delen av utkastet; trykk Fortsett herfra for å bygge resten.",
+ "ai.kept.cut_applied.tool_calls": "Runden stoppet ved grensen for verktøykall. Med «Bare gjør det» brukes den ferdige delen av utkastet; trykk Fortsett herfra for å bygge resten.",
+ "ai.kept.cut_applied.wall": "Runden stoppet ved tidsgrensen. Med «Bare gjør det» brukes den ferdige delen av utkastet; trykk Fortsett herfra for å bygge resten.",
+ "ai.kept.discard": "Forkast",
+ "ai.kept.discard_tip": "Flytter utkastet til mappen _archive ved siden av prosjektet. Ingenting slettes.",
+ "ai.kept.discarded": "Det beholdte utkastet ble flyttet til mappen _archive ved siden av prosjektet.",
+ "ai.kept.merge_opened": "Det beholdte utkastet er åpent i sammenslåingsvinduet: kontroller det der og bruk det som ett angretrinn.",
+ "ai.kept.not_applied": "Det ble ikke brukt før prosjektet ble lukket.",
+ "ai.kept.request": "Forespørsel: {text}",
+ "ai.kept.stopped": "Runden stoppet ved {what}.",
+ "ai.kept.title": "Et utkast fra en tidligere økt ble tatt vare på med prosjektet: {items} oppføringer, {elements} endringer. {why}",
+ "ai.plan.omitted_why": "Av {total} elementer tegner forhåndsvisningen høyst {max}; rammen viser hvor de andre er. De ligger i utkastet og bygges ved Bruk. Ikke tegnet: {kinds}."
+}

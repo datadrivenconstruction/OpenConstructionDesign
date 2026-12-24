@@ -1,4 +1,6 @@
 {
+ "shv.scope_all": "tüm bina",
+ "shv.scope": "Kapsam",
  "shv.plan": "Plan",
  "shv.schedule": "Tablo",
  "shv.active_view_drag_the_frame_sides_t": "Etkin görünüm · kırpmak için çerçeve kenarlarını sürükleyin · çıkmak için Esc",

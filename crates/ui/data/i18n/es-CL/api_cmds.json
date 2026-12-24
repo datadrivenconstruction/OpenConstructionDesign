@@ -82,8 +82,10 @@
  "api.cmd.source_reimport": "Volver a importar un origen IFC desde su archivo",
  "api.cmd.set_3d_view": "Ajustar la vista 3D al zoom o activar o desactivar su caja de sección",
  "api.cmd.underlay_on_sheets": "Listar los dibujos de fondo y mostrarlos o no en láminas e impresión",
- "api.cmd.set_3d_view": "Ajustar la vista 3D al zoom o activar o desactivar su caja de sección",
  "api.cmd.list_groups": "Listar grupos de elementos con sus instancias y miembros",
  "api.cmd.list_boundary_links": "Listar los bordes del contorno y los muros que siguen",
- "api.cmd.layout_services": "Planificar las instalaciones del edificio completo"
+ "api.cmd.layout_services": "Planificar las instalaciones del edificio completo",
+ "api.cmd.list_loads": "Listar las cargas de los elementos",
+  "api.cmd.list_clashes": "Listar pruebas y grupos de colisiones",
+  "api.cmd.review_clashes": "Estado, responsable y comentario de colisiones"
 }

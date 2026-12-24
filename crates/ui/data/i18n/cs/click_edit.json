@@ -40,5 +40,7 @@
  "click.tip.mixed": "Vybrané prvky ({n}) mají různé hodnoty. Hodnota zadaná zde se zapíše do všech; prázdné pole nic nemění.",
  "click.tip.one": "Zadejte hodnotu: model ji zobrazuje během psaní. Enter nebo Tab ji uloží jako jeden krok zpět, Esc ji vrátí.",
  "click.tip.type": "Jiný typ pro všech {n} vybraných jako jeden krok zpět.",
- "click.type": "Typ"
+ "click.type": "Typ",
+ "click.f.host": "Hostitel",
+ "click.f.location": "Umisťovací čára"
 }

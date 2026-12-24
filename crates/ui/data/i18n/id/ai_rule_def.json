@@ -32,5 +32,14 @@
  "ai.check.off_level_above": "{0} pada {1} m berada di atau di atas puncak lantainya {2} ({3} m)",
  "ai.check.off_level_below": "{0} berada {1} m di bawah lantainya {2}",
  "ai.check.shaft_cuts_nothing": "Poros dari {0} tidak memotong pelat, plafon, atau atap",
- "ai.check.stair_outside_shaft": "Tangga berjalan {0} m di luar {1}"
+ "ai.check.stair_outside_shaft": "Tangga berjalan {0} m di luar {1}",
+ "ai.check.motion_skipped": "Gerakan tidak diperiksa: {a}; pemeriksaan tabrakan hanya mencakup posisi yang digambar",
+ "ai.check.motion_unbounded": "Gerakan tidak diperiksa: {a}; rumusnya tidak membatasi lintasan",
+ "ai.check.motion_blocked": "Gerakan terhalang: {a} × {b}",
+ "ai.check.room_above_storey": "Tinggi ruang {0} m pada lantai setinggi {1} m",
+ "ai.check.stair_no_arrival": "Tangga tiba tanpa lantai: lantai terdekat berjarak {0} m",
+ "ai.check.wall_in_opening": "Sebuah dinding berakhir di dalam {0}",
+ "ai.check.grid_clear": "Grid {0} tidak melewati dinding atau kolom mana pun",
+ "ai.check.grid_not_checked": "Grid tidak diperiksa: proyek berisi mesh impor",
+ "ai.check.clash_touch": "Bersentuhan: {a} dan {b} (panjang kontak, tanpa tumpang tindih)"
 }

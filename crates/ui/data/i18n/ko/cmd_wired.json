@@ -220,5 +220,6 @@
  "whereis.help.whats_new": "릴리스 노트",
  "whereis.app.tips": "힌트",
  "whereis.app.messages": "알림, 메시지 로그",
- "cmd.app.messages": "메시지"
+ "cmd.app.messages": "메시지",
+ "whereis.help.licenses": "버전, 정보, 빌드, 프로그램 정보"
 }

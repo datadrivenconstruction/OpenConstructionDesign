@@ -111,6 +111,7 @@ const COMMAND_LIKE: &[&str] = &[
     "discard_option",
     "define_rule",
     "create_issue",
+    "review_clashes",
     "connect_members",
     "load_requirements",
     "merge_copy",
@@ -450,9 +451,29 @@ pub fn page(
     start: usize,
     limit: usize,
 ) -> Reply {
+    page_scoped(max, set, total, view, facets, None, cols, rows, start, limit)
+}
+
+/// [`page`] that also says which levels the rows cover.
+#[allow(clippy::too_many_arguments)]
+pub fn page_scoped(
+    max: usize,
+    set: u32,
+    total: usize,
+    view: Option<&J>,
+    facets: Option<&J>,
+    scope: Option<&J>,
+    cols: &[String],
+    rows: impl Iterator<Item = Vec<J>>,
+    start: usize,
+    limit: usize,
+) -> Reply {
     let mut o = Out::new(max);
     o.put("set", &J::String(format!("s{set}")));
     o.put("total", &json!(total));
+    if let Some(s) = scope {
+        o.put("scope", s);
+    }
     if let Some(v) = view {
         o.put("view", v);
     }

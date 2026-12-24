@@ -40,5 +40,7 @@
  "click.tip.mixed": "De {n} geselecteerde hebben verschillende waarden. Een hier getypte waarde wordt naar alle geschreven; een leeg veld verandert niets.",
  "click.tip.one": "Typ een waarde: het model toont die terwijl je typt. Enter of Tab bewaart hem als één stap ongedaan maken, Esc neemt hem terug.",
  "click.tip.type": "Een ander type voor alle {n} geselecteerde, als één stap ongedaan maken.",
- "click.type": "Type"
+ "click.type": "Type",
+ "click.f.host": "Drager",
+ "click.f.location": "Plaatsingslijn"
 }

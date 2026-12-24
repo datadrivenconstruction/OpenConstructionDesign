@@ -1,0 +1,21 @@
+{
+ "fsheet.explode": "Separación de la vista explosionada",
+ "fsheet.noface": "{at}: no hay cara ni agujero con ese nombre",
+ "fsheet.front": "Vista frontal",
+ "fsheet.side": "Vista lateral",
+ "fsheet.top": "Vista superior",
+ "fsheet.iso": "Vista isométrica",
+ "fsheet.exploded": "Vista explosionada",
+ "fsheet.parts": "Lista de piezas",
+ "fsheet.part": "Pieza",
+ "fsheet.size": "Tamaño",
+ "fsheet.holes": "Taladros",
+ "fsheet.depth": "Profundidad",
+ "fsheet.through": "pasante",
+ "fsheet.tolerances": "Tolerancias",
+ "fsheet.general": "Tolerancia general {t}",
+ "fsheet.worst": "Peor caso",
+ "fsheet.statistical": "Estadístico",
+ "fsheet.free": "{part} está libre: {axes}",
+ "fsheet.repeats": "La relación {mate} repite {earlier}"
+}
