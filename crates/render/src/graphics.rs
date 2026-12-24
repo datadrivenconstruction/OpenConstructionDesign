@@ -595,7 +595,7 @@ pub fn frame_fx(style: VisualStyle, b: &Budgets, r: &Rung, lim: &Limits, moving:
         scale: scale.min(lim.max_scale),
         samples: r.samples.min(lim.max_samples).max(1),
         shadow_px: b.shadow_px.min(lim.max_shadow),
-        cascades: b.cascades.clamp(1, lim.max_cascades.max(1)),
+        cascades: 1,
         shadows_live: r.shadows_live && !still_only,
         shadows: !still_only,
         relief: b.relief,
