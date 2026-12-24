@@ -38,6 +38,7 @@ pub fn frame(
 #[cfg(feature = "gui")]
 /// Headless render state shaped like the window's (same formats, MSAA and depth).
 pub fn render_state(pick: Pick) -> Result<RenderState, String> {
+    std::env::set_var("DDC_PLACE_CULL", "0");
     struct Out;
     impl log::Log for Out {
         fn enabled(&self, m: &log::Metadata<'_>) -> bool {
