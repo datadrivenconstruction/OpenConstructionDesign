@@ -112,7 +112,7 @@ pub fn roughness(t: u32) -> f32 {
         5 => 0.45,
         8 | 25 => 0.08,
         9 => 0.3,
-        11 => 0.8,
+        11 => 0.5,
         20 | 23 | 21 => 0.95,
         22 => 0.9,
         24 => 0.8,
@@ -202,17 +202,18 @@ pub struct PtCamera {
     pub target: Vec3,
     pub up: Vec3,
     pub fov_y: f32,
+    /// Half height of a parallel view, 0 in perspective: its rays start spread out, all one way.
+    pub parallel: f32,
 }
 
 impl PtCamera {
-    /// The camera of the view. A parallel projection becomes a long lens from far away that
-    /// frames the same height at the target.
+    /// The camera of the view, perspective or parallel.
     pub fn from_orbit(c: &crate::OrbitCamera) -> PtCamera {
-        let mut p = PtCamera { eye: c.eye(), target: c.target, up: c.up(), fov_y: c.fov_y };
+        let mut p = PtCamera { eye: c.eye(), target: c.target, up: c.up(), fov_y: c.fov_y, parallel: 0.0 };
         if c.ortho {
-            let half = c.distance * (c.fov_y * 0.5).tan();
-            p.fov_y = 4f32.to_radians();
-            p.eye = c.target + (p.eye - c.target).normalize_or(Vec3::Z) * (half / (p.fov_y * 0.5).tan());
+            p.parallel = c.distance * (c.fov_y * 0.5).tan();
+            // the rays start in front of everything the view shows
+            p.eye = c.target + (p.eye - c.target).normalize_or(Vec3::Z) * c.distance.max(c.scene_radius * 2.0);
         }
         p
     }
@@ -238,7 +239,9 @@ pub struct Frame {
     pub stride: u32,
     pub exposure: f32,
     pub nodes: u32,
-    pub _pad: [u32; 2],
+    /// 1: the rays of a parallel view.
+    pub parallel: u32,
+    pub _pad: u32,
     pub sky: Sky,
 }
 
@@ -247,7 +250,7 @@ impl Frame {
         let fwd = (cam.target - cam.eye).normalize_or(Vec3::Y);
         let right = fwd.cross(cam.up).normalize_or(Vec3::X);
         let up = right.cross(fwd);
-        let h = (cam.fov_y * 0.5).tan();
+        let h = if cam.parallel > 0.0 { cam.parallel } else { (cam.fov_y * 0.5).tan() };
         let w = h * width.max(1) as f32 / height.max(1) as f32;
         Frame {
             eye: cam.eye.to_array(),
@@ -264,7 +267,8 @@ impl Frame {
             stride: width.div_ceil(64) * 64,
             exposure: 1.0,
             nodes: 0,
-            _pad: [0; 2],
+            parallel: u32::from(cam.parallel > 0.0),
+            _pad: 0,
             sky,
         }
     }
@@ -732,13 +736,25 @@ fn unaces(y: f32) -> f32 {
     (-b - (b * b - 4.0 * a * c).sqrt()) / (2.0 * a)
 }
 
+impl Frame {
+    /// The primary ray through `(sx, sy)` of -1..1, up positive: origin and unit direction.
+    pub fn ray(&self, sx: f32, sy: f32) -> (Vec3, Vec3) {
+        let (eye, fwd) = (Vec3::from(self.eye), Vec3::from(self.fwd));
+        let off = Vec3::from(self.right) * sx + Vec3::from(self.up) * sy;
+        if self.parallel != 0 {
+            (eye + off, fwd)
+        } else {
+            (eye, (fwd + off).normalize())
+        }
+    }
+}
+
 /// One sample of pixel `(x, y)`: linear radiance. Mirrors `trace` in pathtrace.wgsl.
 pub fn sample(sc: &PtScene, f: &Frame, x: u32, y: u32) -> Vec3 {
     let mut rng = Rng::new(y * f.width + x, f.sample, f.seed);
     let sx = ((x as f32 + rng.next_f32()) / f.width as f32) * 2.0 - 1.0;
     let sy = 1.0 - ((y as f32 + rng.next_f32()) / f.height as f32) * 2.0;
-    let mut o = Vec3::from(f.eye);
-    let mut d = (Vec3::from(f.fwd) + Vec3::from(f.right) * sx + Vec3::from(f.up) * sy).normalize();
+    let (mut o, mut d) = f.ray(sx, sy);
     let mut thru = Vec3::ONE;
     let mut l = Vec3::ZERO;
     let sky = &f.sky;
@@ -864,7 +880,7 @@ mod tests {
     }
 
     fn down_cam() -> PtCamera {
-        PtCamera { eye: Vec3::new(0.0, 0.0, 2.0), target: Vec3::ZERO, up: Vec3::Y, fov_y: 0.6 }
+        PtCamera { eye: Vec3::new(0.0, 0.0, 2.0), target: Vec3::ZERO, up: Vec3::Y, fov_y: 0.6, parallel: 0.0 }
     }
 
     fn mean(v: &[Vec3]) -> Vec3 {
@@ -922,6 +938,41 @@ mod tests {
             out.extend(walls.iter().map(|(a, b)| quad([a[0], a[1], z], [b[0], a[1], z], [b[0], b[1], z], [a[0], b[1], z], tag)));
         }
         out
+    }
+
+    /// The corners of the model box fall on the same pixel in the view and in the still, to under a
+    /// pixel of a full screen; a lens 5 % off does not.
+    #[test]
+    fn the_still_projects_the_box_where_the_view_does() {
+        let b = tiny_model().bounds.unwrap();
+        let corner = |i: u32| {
+            let pick = |bit: u32, lo: f32, hi: f32| if i & bit == 0 { lo } else { hi };
+            Vec3::new(pick(1, b.min.x, b.max.x), pick(2, b.min.y, b.max.y), pick(4, b.min.z, b.max.z))
+        };
+        for ortho in [false, true] {
+            for (w, h) in [(1920u32, 1080u32), (1080, 1920)] {
+                let cam = crate::OrbitCamera { target: Vec3::new(0.0, 0.0, 0.3), distance: 4.0, scene_radius: 4.0, ortho, ..Default::default() };
+                let vp = cam.view_proj(w as f32 / h as f32);
+                let px = |x: f32, y: f32| glam::Vec2::new((x * 0.5 + 0.5) * w as f32, (0.5 - y * 0.5) * h as f32);
+                let worst = |pt: &PtCamera| {
+                    let f = Frame::new(pt, w, h, 1, Sky::uniform(1.0));
+                    let (r, u) = (Vec3::from(f.right), Vec3::from(f.up));
+                    (0..8).map(corner).fold(0.0f32, |m, p| {
+                        let v = vp.project_point3(p);
+                        let q = p - Vec3::from(f.eye);
+                        let z = if f.parallel != 0 { 1.0 } else { q.dot(Vec3::from(f.fwd)) };
+                        let still = px(q.dot(r) / (z * r.length_squared()), q.dot(u) / (z * u.length_squared()));
+                        m.max(still.distance(px(v.x, v.y)))
+                    })
+                };
+                let right = PtCamera::from_orbit(&cam);
+                let d = worst(&right);
+                assert!(d < 1.0, "ortho {ortho} {w}x{h}: a corner is {d} px off");
+                let off = PtCamera { fov_y: right.fov_y * 1.05, parallel: right.parallel * 1.05, ..right };
+                let d = worst(&off);
+                assert!(d > 1.0, "ortho {ortho} {w}x{h}: a lens 5 % off moves only {d} px");
+            }
+        }
     }
 
     #[test]
@@ -1012,7 +1063,7 @@ mod tests {
     /// `tiny_meshes` under sun and sky (the GPU test uses the same scene).
     pub(crate) fn tiny_scene() -> (PtScene, Frame) {
         let sc = PtScene::from_meshes(&tiny_meshes());
-        let cam = PtCamera { eye: Vec3::new(3.0, -4.0, 2.5), target: Vec3::new(0.0, 0.0, 0.4), up: Vec3::Z, fov_y: 0.7 };
+        let cam = PtCamera { eye: Vec3::new(3.0, -4.0, 2.5), target: Vec3::new(0.0, 0.0, 0.4), up: Vec3::Z, fov_y: 0.7, parallel: 0.0 };
         let f = Frame::new(&cam, 48, 32, 7, Sky::clear(Vec3::new(0.4, -0.3, 0.7)));
         (sc, f)
     }
@@ -1028,7 +1079,7 @@ mod tests {
             *p = (turn(Vec3::from(*p)) + at).to_array();
         }
         let (eye, target) = (turn(Vec3::new(3.0, -4.0, 2.5)), turn(Vec3::new(0.0, 0.0, 0.4)));
-        let cam = PtCamera { eye, target, up: Vec3::Z, fov_y: 0.7 };
+        let cam = PtCamera { eye, target, up: Vec3::Z, fov_y: 0.7, parallel: 0.0 };
         let mut f = Frame::new(&cam, 48, 32, 7, Sky::clear(Vec3::new(0.4, -0.3, 0.7)));
         f.eye = (eye + at).to_array();
         (PtScene::from_meshes(&ms), f)
