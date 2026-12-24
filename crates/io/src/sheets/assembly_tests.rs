@@ -356,3 +356,31 @@ fn the_parts_list_says_whose_density_the_mass_comes_from() {
     let after = note(&m);
     assert_eq!(after, "1234 kg/m³ (own): certificate 7");
 }
+
+#[test]
+fn a_free_solid_gets_a_sheet_with_its_material_and_volume() {
+    use ddc_geom::v2;
+    use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec};
+    let (mut m, _) = building(1).unwrap();
+    let t = words();
+    let ctx = ctx_for(&t, &none);
+    let level = m.level_list().unwrap()[0].0;
+    let square = SolidSection::polygon(vec![v2(0.0, 0.0), v2(0.5, 0.0), v2(0.5, 0.5), v2(0.0, 0.5)]);
+    let id = m
+        .add_solid(&SolidSpec {
+            level,
+            name: "block".into(),
+            void: false,
+            material: "steel;plate".into(),
+            ifc: None,
+            frame: SolidFrame::default(),
+            form: SolidForm::Extrusion { profile: square, start: 0.0, end: 2.0 },
+        })
+        .unwrap();
+    let key: ElKey = ("solid".into(), id);
+    let (sheet, _) = make_assembly_sheet(&mut m, &[key.clone()], &AssemblyOptions::default(), &ctx).unwrap();
+    assert_eq!(m.viewports(sheet).unwrap().len(), 5);
+    let parts = m.assembly_parts(&[key]).unwrap();
+    assert_eq!((parts[0].label.as_str(), parts[0].material.as_str()), ("block", "steel"));
+    assert!((parts[0].volume - 0.5).abs() < 1e-9, "{}", parts[0].volume);
+}
