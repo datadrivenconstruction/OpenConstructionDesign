@@ -44,6 +44,7 @@ local MOTOR = mat("Paint motor", "#56636d", 0.4, 0.25)
 local BLACK = mat("Paint black", "#1d1e20", 0.75, 0.0)
 local GALV = mat("Coating galvanised", "#a9aeb2", 0.45, 0.6)
 local BOLT = mat("Coating bolt", "#81878d", 0.35, 0.8)
+local GASKET = mat("Paint gasket", "#4f8a6c", 0.7, 0.0)
 local BRASS = mat("Coating brass", "#b08f4c", 0.35, 0.8)
 local WHEEL = mat("Paint red", "#9a2f24", 0.4, 0.1)
 local FACE = mat("Paint dial", "#f4f3ee", 0.6, 0.0)
@@ -176,20 +177,40 @@ local function hex(c, u, r, h, m)
   for i = 0, 5 do pts[#pts + 1] = {r * math.cos(i * math.pi / 3), r * math.sin(i * math.pi / 3)} end
   part("nut", extrude(profile.polygon(pts), c, c + u * math.max(h, MIN)), m)
 end
+-- a threaded end: saw-tooth profile, outer radius r, from a to b
+local function thread(a, b, r, m, name)
+  local u = (b - a):unit()
+  -- a turned profile needs an axis along X, Y or Z
+  if math.max(math.abs(u.x), math.abs(u.y), math.abs(u.z)) < 0.999999 then return cyl(a, b, r * 0.9, m, name) end
+  local L = len3(b - a)
+  local pitch = math.max(0.0028, r * 0.32)
+  local n = math.max(2, math.floor((L - 0.001) / pitch))
+  local root = r * 0.76
+  local pr = {{0, 0}, {root, 0}}
+  for i = 0, n - 1 do
+    pr[#pr + 1] = {r, (i + 0.5) * L / n}
+    pr[#pr + 1] = {root, (i + 1) * L / n}
+  end
+  pr[#pr + 1] = {0, L}
+  rev(pr, a, b, m, name or "thread")
+end
 -- bolt heads, washers and nuts on a circle: front face at c looking along u, grip back to c - u*grip
-local function boltring(c, u, k, n, b, grip, head_only)
+local function boltring(c, u, k, n, b, grip, head_only, keep)
   if bolts_on == 0 then return end
   local e1 = perp(u)
   local e2 = u:cross(e1)
   for i = 0, n - 1 do
     local t = (i + 0.5) * 2 * math.pi / n
     local p = c + e1 * (k * math.cos(t)) + e2 * (k * math.sin(t))
+    if not keep or keep(p - c) then
     cyl(p, p + u * 0.003, b * 2.0, BOLT, "washer")
     hex(p + u * 0.003, u, b * 1.7, b * 1.3, BOLT)
-    cyl(p + u * (0.003 + b * 1.3), p + u * (0.003 + b * 2.2), b * 0.85, BOLT, "bolt tip")
+    thread(p + u * (0.003 + b * 1.3), p + u * (0.003 + b * 2.9), b * 0.95, BOLT, "bolt tip")
     if not head_only then
       local q = p - u * grip
       hex(q, u * -1, b * 1.7, b * 1.4, BOLT)
+      thread(q - u * (b * 1.4), q - u * (b * 2.6), b * 0.95, BOLT, "stud end")
+    end
     end
   end
 end
@@ -203,10 +224,10 @@ end
 -- a flanged joint centred on c: two flanges, gasket, bolts
 local function joint(c, u, dn, m)
   local d = DN[dn]
-  flange(c - u * 0.0015, u, dn, m)
-  flange(c + u * 0.0015, u * -1, dn, m)
-  cyl(c - u * 0.0015, c + u * 0.0015, d.f * 0.78, BLACK, "gasket")
-  boltring(c + u * 0.0235, u, d.k, d.n, d.b, 0.047)
+  flange(c - u * 0.0035, u, dn, m)
+  flange(c + u * 0.0035, u * -1, dn, m)
+  cyl(c - u * 0.0035, c + u * 0.0035, d.f * 0.93, GASKET, "gasket")
+  boltring(c + u * 0.0255, u, d.k, d.n, d.b, 0.051)
 end
 
 local function handwheel(c, n, R, m)
@@ -287,6 +308,7 @@ function DRAW.bfv(c, u, dn, h) -- wafer butterfly valve with gear operator and h
   local n0 = c + h * (d.f * 0.7)
   cyl(n0, c + h * (d.f + 0.07), 0.026, CAST, "bfv neck")
   cyl(c + h * (d.f + 0.07), c + h * (d.f + 0.085), 0.045, CAST, "top flange")
+  boltring(c + h * (d.f + 0.085), h, 0.034, 4, 0.0055, 0.015, true)
   local g = c + h * (d.f + 0.12)
   cyl(g - h * 0.035, g + h * 0.035, 0.052, STEEL, "gearbox")
   local s = u:cross(h):unit()
@@ -313,13 +335,16 @@ function DRAW.gate(c, u, dn, h) -- flanged wedge gate valve, rising stem
   local t2 = top + h * (0.039 + d.r * 0.9)
   rev({{0, 0}, {br, 0}, {br * 0.55, d.r * 0.9}, {0, d.r * 0.9}}, top + h * 0.039, t2, CAST, "bonnet")
   cyl(t2, t2 + h * 0.035, 0.026, BRASS, "gland")
+  cyl(t2 + h * 0.035, t2 + h * 0.045, 0.040, CAST, "gland follower")
+  boltring(t2 + h * 0.045, h, 0.031, 2, 0.005, 0.02, true)
   local s = u
   local t3 = t2 + h * (d.r * 1.2 + 0.05)
   for _, k in ipairs{-1, 1} do
     bar(t2 + s * (k * 0.032), t3 + s * (k * 0.022), 0.012, 0.022, CAST, "yoke")
   end
   cyl(t3, t3 + h * 0.028, 0.032, CAST, "yoke nut")
-  cyl(t2, t3 + h * (0.07 + d.r * 0.6), 0.010, BOLT, "stem")
+  cyl(t2, t3 + h * 0.05, 0.010, BOLT, "stem")
+  thread(t3 + h * 0.05, t3 + h * (0.09 + d.r * 0.6), 0.011, BOLT, "stem thread")
   handwheel(t3 + h * 0.035, h, 0.065 + d.r * 0.75, WHEEL)
 end
 function DRAW.check(c, u, dn, h) -- swing check valve with bolted cover
@@ -414,10 +439,33 @@ local function clad_run(a, u, s0, s1, d, col, capa, capb)
   -- end caps where insulation stops at a fitting
   if capa then cyl(p0 - u * 0.006, p0 + u * 0.012, d.c + 0.004, ALUD, "end cap", d.r) end
   if capb then cyl(p1 - u * 0.012, p1 + u * 0.006, d.c + 0.004, ALUD, "end cap", d.r) end
+  -- seam along the upper front, riveted; rivets round every lap joint
+  local up = math.abs(u.z) > 0.7 and Y * -1 or Z
+  local side = u:cross(up):unit()
+  if side.y > 0.1 then side = side * -1 end
+  local sn = (up + side * 0.9):unit()
+  if s1 - s0 < 0.3 then return end
+  cyl(p0 + sn * d.c + u * 0.014, p1 + sn * d.c - u * 0.014, 0.0045, ALUD, "long seam")
+  local function rivet(p, dir) cyl(p + dir * (d.c - 0.002), p + dir * (d.c + 0.006), 0.0055, BOLT, "blind rivet") end
+  local e1 = perp(u)
+  local e2 = u:cross(e1)
+  local function round(p)
+    for k = 0, 7 do
+      local t = (k + 0.3) * math.pi / 4
+      rivet(p, e1 * math.cos(t) + e2 * math.sin(t))
+    end
+  end
   local n = math.floor((s1 - s0) / seam)
   for i = 1, n do
     local p = p0 + u * (i * (s1 - s0) / (n + 1))
     cyl(p - u * 0.008, p + u * 0.008, d.c + 0.0022, ALUD, "lap joint", d.c - 0.002)
+    round(p)
+  end
+  local m = math.floor((s1 - s0) / 0.22)
+  for i = 1, m do
+    local p = p0 + u * (i * (s1 - s0) / (m + 1))
+    local t = u:cross(sn):unit()
+    rivet(p, (sn + t * 0.12):unit())
   end
 end
 
@@ -437,6 +485,27 @@ local function elbow(P, d1, d2, d, Rb)
     local p = C + rad * Rb
     local t = n:cross(rad)
     cyl(p - t * 0.006, p + t * 0.006, d.c + 0.0025, ALUD, "segment joint", d.c - 0.003)
+  end
+end
+
+-- drain (h down) or vent (h up) with a ball cock, tap at p on the pipe surface
+local function cock(p, h, kind)
+  local s = math.abs(h.y) < 0.5 and Y * -1 or X
+  local function P(t) return p + h * t end
+  cyl(P(0), P(0.035), 0.012, STEEL, "weld stub")
+  hex(P(0.035), h, 0.019, 0.014, BRASS)
+  cyl(P(0.049), P(0.087), 0.018, BRASS, "ball cock body")
+  hex(P(0.087), h, 0.019, 0.012, BRASS)
+  cyl(P(0.068), P(0.068) + s * 0.028, 0.008, BOLT, "cock stem")
+  bar(P(0.068) + s * 0.032, P(0.068) + s * 0.032 + Z * 0.07, 0.014, 0.006, WHEEL, "cock lever")
+  if kind == "drain" then
+    cyl(P(0.099), P(0.135), 0.011, BRASS, "hose tail")
+    for i = 0, 2 do cyl(P(0.107 + i * 0.009), P(0.112 + i * 0.009), 0.0135, BRASS, "hose barb") end
+    cyl(P(0.135), P(0.152), 0.015, BLACK, "hose cap")
+  else
+    cyl(P(0.099), P(0.155), 0.024, BRASS, "air vent float")
+    hex(P(0.155), h, 0.014, 0.012, BRASS)
+    cyl(P(0.167), P(0.182), 0.007, BLACK, "vent cap")
   end
 end
 
@@ -480,7 +549,7 @@ local function pipe(o)
         local at = t[2] < 0 and L + t[2] or t[2]
         local p = a + u * at + t[4] * (d.c - 0.004)
         cyl(a + u * at + t[4] * d.r, p + t[4] * 0.012, 0.03, ALUD, "tap collar")
-        if t[3] == "gauge" then gauge(p, t[4], t[5]) else thermometer(p, t[4], t[5]) end
+        if t[3] == "drain" or t[3] == "vent" then cock(p + t[4] * 0.008, t[4], t[3]) elseif t[3] == "gauge" then gauge(p, t[4], t[5]) else thermometer(p, t[4], t[5]) end
       end
     end
     if o.band then
@@ -500,6 +569,12 @@ end
 local function tee(p, u, header_dn, dn)
   local h, d = DN[header_dn], DN[dn]
   cyl(p + u * (h.c * 0.80), p + u * (h.c + 0.035), d.c + 0.012, ALUD, "tee collar", d.c - 0.004)
+end
+
+local function dished(p, u, dn)
+  local c = DN[dn].c
+  rev({{0, 0}, {c, 0}, {c * 0.93, 0.03}, {c * 0.6, 0.05}, {0, 0.06}}, p, p + u * 0.06, ALU, "dished end")
+  cyl(p - u * 0.012, p + u * 0.008, c + 0.004, ALUD, "end joint", c - 0.004)
 end
 
 local function flanged_end(p, u, dn) joint(p, u, dn) end
@@ -540,7 +615,8 @@ local function hanger(p, u, dn, z)
     bar(p + s * (k * (R + 0.02)) - u * 0.0, p + s * (k * (R + 0.002)), 0.04, 0.008, GALV, "clamp ear")
   end
   cyl(p + Z * (R + 0.004), p + Z * (R + 0.035), 0.016, GALV, "clamp boss")
-  cyl(p + Z * (R + 0.02), V(p.x, p.y, z + 0.06), 0.006, GALV, "threaded rod")
+  cyl(p + Z * (R + 0.02), V(p.x, p.y, z - 0.10), 0.006, GALV, "threaded rod")
+  thread(V(p.x, p.y, z - 0.10), V(p.x, p.y, z + 0.085), 0.007, GALV, "rod thread")
   hex(V(p.x, p.y, z - 0.012), Z, 0.016, 0.012, BOLT)
   hex(V(p.x, p.y, z + 0.04), Z, 0.016, 0.012, BOLT)
   cyl(V(p.x, p.y, z + 0.036), V(p.x, p.y, z + 0.04), 0.022, BOLT, "washer")
@@ -616,7 +692,7 @@ local function pump(x, y0, cut)
      {0.168, 0.105}, {0.186, 0.078}, {0.192, 0.055}, {0.180, 0.030}, {0.160, 0.018}, {0.062, 0.018}},
     -0.36, -0.255, CAST, "volute casing")
   r({{0.030, 0}, {0.200, 0}, {0.200, 0.026}, {0.085, 0.034}, {0.030, 0.034}}, -0.255, -0.221, CAST, "casing cover")
-  boltring(P(-0.221), Y, 0.178, 10, 0.008, 0.035, true)
+  boltring(P(-0.221), Y, 0.178, 10, 0.008, 0.035, true, cut and function(d) return d.x < 0 or d.z < 0 end)
   -- foot under the volute
   box(x - 0.11, y0 - 0.33, 0.30, x + 0.11, y0 - 0.27, 0.315, CAST, "casing foot")
   box(x - 0.025, y0 - 0.33, 0.315, x + 0.025, y0 - 0.27, ZA - 0.20, CAST, "casing foot web")
@@ -788,7 +864,7 @@ cyl(V(DX0 + 0.13, RD + 0.03, 1.05), V(DX0 + 0.13, RD - 0.03, 1.05), 0.012, BOLT,
 cyl(V(DX0 + 0.13, RD - 0.03, 1.05), V(DX0 + 0.27, RD - 0.03, 1.05), 0.010, BOLT, "lever handle")
 box(DX0 + 0.08, RD + 0.02, 0.01, DX1 - 0.08, RD + 0.03, 0.22, GALV, "kick plate")
 -- skirting coving
-box(0, -1.2, 0, 0.02, RD, 0.10, FLOOR, "coved skirting")
+box(0, plan and 0 or -1.2, 0, 0.02, RD, 0.10, FLOOR, "coved skirting")
 box(DX1, RD - 0.02, 0, RW + 0.6, RD, 0.10, FLOOR, "coved skirting")
 
 -- drainage channel with grating in front of the pumps
@@ -1002,7 +1078,7 @@ end
 -- heat pump side of the exchanger: brine flow header
 pipe{pts = {V(PX0 - 0.04, 3.20, 1.42), V(1.15, 3.20, 1.42), V(1.15, 3.20, 3.0), V(1.15, Ybf, 3.0), V(3.95, Ybf, 3.0)},
      dn = 100, band = BRN, fit = {{1, 0.04, "joint"}, {2, 0.9, "bfv", X}},
-     marks = {{2, 0.35, FR}, {3, 1.0, X}, {4, 1.6, FR}}, name = "brine flow"}
+     marks = {{2, 0.35, FR}, {3, 1.0, X}, {4, 1.6, FR}}, taps = {{4, 0.5, "vent", Z}, {1, 0.3, "drain", Z * -1}}, name = "brine flow"}
 for _, hx in ipairs{1.65, 3.55} do
   local x = hx + 0.4
   pipe{pts = {V(x, Ybf, HPZ + 0.085), V(x, Ybf, 3.0)}, dn = 80, band = BRN, reverse = true,
@@ -1010,9 +1086,9 @@ for _, hx in ipairs{1.65, 3.55} do
   tee(V(x, Ybf, 3.0), Z * -1, 100, 80)
 end
 -- brine return: header over the pumps side, down to the suction manifold of set 1
-pipe{pts = {V(2.75, Ybe, 3.38), V(5.25, Ybe, 3.38), V(5.25, S1Y, 3.38), V(5.25, S1Y, ZA), V(P1[1], S1Y, ZA)},
+pipe{pts = {V(2.75, Ybe, 3.38), V(5.25, Ybe, 3.38), V(5.25, S1Y, 3.38), V(5.25, S1Y, ZA), V(P1[1] - 0.2, S1Y, ZA)},
      dn = 125, band = BRN, fit = {{3, 1.6, "bfv", X * -1}},
-     marks = {{1, 0.8, FR}, {2, 1.3, X}, {3, 0.55, X}}, taps = {{3, 2.2, "therm", X, FR}}, name = "brine return"}
+     marks = {{1, 0.8, FR}, {2, 1.3, X}, {3, 0.55, X}}, taps = {{1, 0.35, "vent", Z}, {4, 0.3, "drain", Z * -1}, {3, 2.2, "therm", X, FR}}, name = "brine return"}
 for _, hx in ipairs{1.65, 3.55} do
   local x = hx + 1.1
   pipe{pts = {V(x, Ybe, HPZ + 0.085), V(x, Ybe, 3.38)}, dn = 80, band = BRN,
@@ -1022,7 +1098,9 @@ end
 joint(V(4.55, S1Y, ZA), X, 125)
 
 -- set 1 discharge back to the exchanger
-pipe{pts = {V(P1[2], D1Y, 2.05), V(1.55, D1Y, 2.05), V(1.55, 3.85, 2.05), V(1.55, 3.85, 0.58), V(1.55, 3.20, 0.58), V(PX0 - 0.04, 3.20, 0.58)},
+dished(V(P1[1] - 0.2, S1Y, ZA), X * -1, 125)
+dished(V(P1[2] + 0.2, D1Y, 2.05), X, 100)
+pipe{pts = {V(P1[2] + 0.2, D1Y, 2.05), V(1.55, D1Y, 2.05), V(1.55, 3.85, 2.05), V(1.55, 3.85, 0.58), V(1.55, 3.20, 0.58), V(PX0 - 0.04, 3.20, 0.58)},
      dn = 100, band = BRN, marks = {{1, 0.7, FR}}, fit = {{5, 0.19, "joint"}}, name = "brine to exchanger"}
 
 end -- stage 2
@@ -1032,7 +1110,7 @@ if stage == 3 then
 pipe{pts = {V(2.75, Ycf, 2.34), V(B2X, Ycf, 2.34)}, dn = 100, band = SUP, marks = {{1, 2.6, FR}, {1, 3.9, FR}}, name = "hp flow header"}
 pipe{pts = {V(2.05, Ycr, 2.68), V(5.25, Ycr, 2.68), V(5.25, Ycr, 0.62), V(9.02, Ycr, 0.62), V(9.02, 7.66, 0.62), V(9.3, 7.66, 0.62)},
      dn = 100, band = RET, reverse = true, fit = {{2, 1.15, "bfv", X * -1}},
-     taps = {{2, 0.6, "therm", X, FR}}, marks = {{1, 2.55, FR}, {2, 1.6, X}, {3, 2.95, FR}}, name = "return"}
+     taps = {{1, 0.3, "vent", Z}, {3, 1.6, "drain", Z * -1}, {2, 0.6, "therm", X, FR}}, marks = {{1, 2.55, FR}, {2, 1.6, X}, {3, 2.95, FR}}, name = "return"}
 for _, hx in ipairs{1.65, 3.55} do
   local x = hx + 1.1
   pipe{pts = {V(x, Ycf, HPZ + 0.085), V(x, Ycf, 2.34)}, dn = 80, band = SUP, fit = {{1, 0.22, "flex"}}, name = "hp flow"}
@@ -1074,12 +1152,12 @@ pipe{pts = {V(8.55, 6.65, 0.31), V(8.55, 6.65, 0.22), V(8.55, Ycr, 0.22), V(8.55
 pipe{pts = {V(5.75, 1.9, 0.31), V(5.75, 1.9, 0.22), V(5.75, 1.35, 0.22), V(5.25, 1.35, 0.22), V(5.25, 1.35, 0.55)}, dn = 25, name = "ev1"}
 
 -- buffer outlets to set 2 suction
-pipe{pts = {V(B1X, BY, 2.97), V(B1X, BY, 3.22), V(8.0, BY, 3.22), V(8.0, S2Y, 3.22), V(8.0, S2Y, ZA), V(P2[2], S2Y, ZA)},
+pipe{pts = {V(B1X, BY, 2.97), V(B1X, BY, 3.22), V(8.0, BY, 3.22), V(8.0, S2Y, 3.22), V(8.0, S2Y, ZA), V(P2[2] + 0.2, S2Y, ZA)},
      dn = 125, band = SUP, fit = {{4, 1.5, "bfv", X * -1}},
-     marks = {{2, 0.5, FR}, {3, 4.2, X}, {4, 0.55, X}}, taps = {{4, 2.1, "therm", X, FR}}, name = "buffer outlet"}
+     marks = {{2, 0.5, FR}, {3, 4.2, X}, {4, 0.55, X}}, taps = {{2, 1.0, "vent", Z}, {5, 0.3, "drain", Z * -1}, {4, 2.1, "therm", X, FR}}, name = "buffer outlet"}
 pipe{pts = {V(B2X, BY, 2.97), V(B2X, BY, 3.22)}, dn = 100, name = "buffer 2 outlet"}
 tee(V(B2X, BY, 3.22), Z * -1, 125, 100)
-pipe{pts = {V(P2[1] - 0.2, S2Y, ZA), V(P2[1], S2Y, ZA)}, dn = 125}
+dished(V(P2[2] + 0.2, S2Y, ZA), X, 125)
 
 end -- stage 3
 
@@ -1118,14 +1196,15 @@ pump_set(P2, P2Y, S2Y, SUP, 2.02)
 if stage == 5 then
 -- set 2 discharge header to the flow distribution header
 local D2Y = P2Y - 0.30
-pipe{pts = {V(P2[1], D2Y, 2.02), V(10.15, D2Y, 2.02), V(10.15, FY, 2.02), V(10.15, FY, FZ)},
-     dn = 125, band = SUP, fit = {{2, 1.3, "gate", Z}}, taps = {{2, 2.3, "gauge", Z, X}},
+dished(V(P2[1] - 0.2, D2Y, 2.02), X * -1, 125)
+pipe{pts = {V(P2[1] - 0.2, D2Y, 2.02), V(10.15, D2Y, 2.02), V(10.15, FY, 2.02), V(10.15, FY, FZ)},
+     dn = 125, band = SUP, fit = {{2, 1.3, "gate", Z}}, taps = {{1, 0.6, "vent", Z}, {2, 2.3, "gauge", Z, X}},
      marks = {{2, 0.55, X}, {2, 3.6, X}}, name = "system flow"}
 tee(V(10.15, FY, FZ), Z, 200, 125)
 
 -- distribution headers
-pipe{pts = {V(9.35, FY, FZ), V(12.45, FY, FZ)}, dn = 200, name = "flow header"}
-pipe{pts = {V(9.30, RY, 0.62), V(12.60, RY, 0.62)}, dn = 200, name = "return header"}
+pipe{pts = {V(9.35, FY, FZ), V(12.45, FY, FZ)}, dn = 200, taps = {{1, 0.5, "vent", Z}, {1, 2.75, "drain", Z * -1}}, name = "flow header"}
+pipe{pts = {V(9.30, RY, 0.62), V(12.60, RY, 0.62)}, dn = 200, taps = {{1, 2.9, "drain", Z * -1}}, name = "return header"}
 for _, q in ipairs{{9.35, FY, FZ, -1}, {12.45, FY, FZ, 1}, {12.60, RY, 0.62, 1}} do
   local p, u = V(q[1], q[2], q[3]), X * q[4]
   rev({{0, 0}, {DN[200].c, 0}, {DN[200].c * 0.93, 0.045}, {DN[200].c * 0.6, 0.075}, {0, 0.09}}, p, p + u * 0.09, ALU, "dished end")
@@ -1240,6 +1319,48 @@ for _, y in ipairs{0.6, 2.0, 4.0, 5.6, 7.2} do
   bar(V(0.0, y, 2.18), V(0.28, y, 2.42), 0.02, 0.02, GALV, "bracket brace")
 end
 for i = 0, 5 do cyl(V(0.12 + 0.0, 4.7 + i * 0.09, 2.10), V(0.12, 4.7 + i * 0.09, 2.47), 0.012, BLACK, "cabinet cable") end
+
+-- equipment tags: stroke lettering on a white plate, facing n
+local GLYPH = {
+  ["0"] = {{0, 0, 2, 0, 2, 4, 0, 4, 0, 0}}, ["1"] = {{1, 0, 1, 4, 0, 3}},
+  ["2"] = {{0, 4, 2, 4, 2, 2, 0, 2, 0, 0, 2, 0}}, ["-"] = {{0.3, 2, 1.7, 2}},
+  A = {{0, 0, 0, 3, 1, 4, 2, 3, 2, 0}, {0, 2, 2, 2}}, B = {{0, 0, 0, 4, 2, 4, 2, 0, 0, 0}, {0, 2, 2, 2}},
+  C = {{2, 4, 0, 4, 0, 0, 2, 0}}, E = {{2, 4, 0, 4, 0, 0, 2, 0}, {0, 2, 1.5, 2}},
+  H = {{0, 0, 0, 4}, {2, 0, 2, 4}, {0, 2, 2, 2}}, P = {{0, 0, 0, 4, 2, 4, 2, 2, 0, 2}},
+  V = {{0, 4, 1, 0, 2, 4}}, X = {{0, 0, 2, 4}, {0, 4, 2, 0}},
+}
+local function tag(c, n, text, h)
+  local r = Z:cross(n)
+  local step, unit = h * 0.72, h / 4
+  local w = step * #text + h * 0.5
+  local function at(x, y, d) return c + r * x + Z * y + n * d end
+  local a, b = at(-w / 2, -h * 0.78, 0), at(w / 2, h * 0.78, 0.006)
+  box(math.min(a.x, b.x), math.min(a.y, b.y), a.z, math.max(a.x, b.x), math.max(a.y, b.y), b.z, FACE, "tag plate")
+  for _, sx in ipairs{-1, 1} do
+    cyl(at(sx * (w / 2 - h * 0.14), 0, 0.006), at(sx * (w / 2 - h * 0.14), 0, 0.012), 0.0055, BOLT, "tag screw")
+  end
+  for i = 1, #text do
+    local x0 = -step * #text / 2 + (i - 1) * step + step * 0.18
+    for _, line in ipairs(GLYPH[text:sub(i, i)]) do
+      for k = 1, #line - 3, 2 do
+        local a = at(x0 + line[k] * unit * 0.85, (line[k + 1] - 2) * unit, 0.008)
+        local b = at(x0 + line[k + 2] * unit * 0.85, (line[k + 3] - 2) * unit, 0.008)
+        local e = (b - a):unit() * (h * 0.05)
+        cyl(a - e, b + e, math.max(h * 0.065, 0.004), INK, "tag stroke")
+      end
+    end
+  end
+end
+for i, x in ipairs(P1) do tag(V(x, P1Y - 0.40, 0.228), FR, i == 1 and "P-01A" or "P-01B", 0.062) end
+for i, x in ipairs(P2) do tag(V(x, P2Y - 0.40, 0.228), FR, i == 1 and "P-02A" or "P-02B", 0.062) end
+tag(V(2.02, HPY0 - 0.008, 1.62), FR, "HP-01", 0.085)
+tag(V(3.92, HPY0 - 0.008, 1.62), FR, "HP-02", 0.085)
+tag(V(B1X, BY - buf_r - 0.004, 1.45), FR, "B-01", 0.09)
+tag(V(B2X, BY - buf_r - 0.004, 1.45), FR, "B-02", 0.09)
+tag(V(5.75, 1.9 - 0.27 - 0.004, 0.62), FR, "EV-01", 0.055)
+tag(V(8.55, 6.65 - 0.30 - 0.004, 0.70), FR, "EV-02", 0.055)
+tag(V(2.20, 3.0 - 0.045, 1.728), FR, "HX-01", 0.045)
+tag(V(0.428, 4.75, 1.92), X, "CP-01", 0.07)
 
 -- ventilation duct along the back wall ------------------------------------------------------
 do
