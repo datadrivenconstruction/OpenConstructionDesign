@@ -85,7 +85,7 @@ fn reach(ed: &Editor, walls: &[i64], what: &str, under: Under) -> usize {
                 let lo = near.iter().cloned().fold(z, f64::min);
                 let hi = near.iter().cloned().fold(z, f64::max);
                 assert!(wz <= hi + POKE, "{what}: wall {w} pokes through the roof at u={u:.2}: {wz} > {hi}");
-                assert!(lo - wz <= SHORT, "{what}: wall {w} stops {} m short of the roof at u={u:.2}", lo - wz);
+                assert!(lo - wz <= SHORT, "{what}: wall {w} stops {} m short of the roof at u={u:.2}; a={a:?} b={b:?} base={base} top={top:?} under={:?}", lo - wz, (0..=23).map(|i| (i, under(pt(f64::from(i) * 0.1)))).collect::<Vec<_>>());
             }
             u += 0.1;
         }
@@ -142,6 +142,7 @@ fn a_generated_house_has_its_walls_trimmed_under_every_roof_preset() {
                 .query_row("SELECT SUM(thickness) FROM slab_type_layer WHERE stype=?1", [spec.slab_type], |r| r.get(0))
                 .unwrap();
             // the geometry is already in absolute z
+            eprintln!("PROBE {kind} thick={thick} spec={spec:?} under0={:?}", g.underside_runs(v2(0.0, 0.0), v2(2.3, 0.0), thick));
             checked += reach(&ed, &walls, kind, &|p| g.underside_at(p, thick));
         }
         assert!(checked > 0, "{kind}: no wall stands under the roof");
