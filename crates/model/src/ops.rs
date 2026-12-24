@@ -543,6 +543,9 @@ impl Model {
             && !crate::constraints::any_dist(&tx)?;
         let inv = if held {
             // `settle_derived` recomputes once for the rows of every held operation
+            if !self.regen.owed {
+                eprintln!("PROBE owed by {kind}");
+            }
             self.regen.owed = true;
             crate::regen::mark_owed(&tx)?;
             inv
@@ -710,11 +713,13 @@ impl Model {
     /// Ends [`Self::hold_derived`]: one recompute for the rows of every held operation, logged
     /// as one more journal record (its undo commands run first, as an operation's own recompute
     /// does). The derived tables end as they would have op by op. Nothing held: no record.
+    #[track_caller]
     pub fn settle_derived(&mut self) -> Result<(), Error> {
         self.regen.held = false;
         if !std::mem::take(&mut self.regen.owed) {
             return Ok(());
         }
+        eprintln!("PROBE settle from {}", std::panic::Location::caller());
         self.settle_in(false)
     }
 
