@@ -311,8 +311,12 @@ mod tests {
                 let body = th.font(Role::Body);
                 let ink = egui::Color32::WHITE;
                 let text_w = ui.fonts(|f| f.layout_no_wrap(name.into(), body, ink).size().x);
-                ui.set_max_width(slots(0.0, 0).1 + text_w + space::XXS + spare);
-                row(ui, &th, &mut icons, None, name, "1", false, 0, Sense::click());
+                let w = slots(0.0, 0).1 + text_w + space::XXS + spare;
+                // a child ui: the panel's own ui is already full width and cannot be narrowed
+                ui.allocate_ui(egui::vec2(w, ROW_H), |ui| {
+                    assert!((ui.available_width() - w).abs() < 1.0, "the column is {w} wide");
+                    row(ui, &th, &mut icons, None, name, "1", false, 0, Sense::click());
+                });
             });
         });
         out.shapes
