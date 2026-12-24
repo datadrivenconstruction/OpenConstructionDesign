@@ -32,6 +32,8 @@ use crate::Error;
 
 /// Rows at once beyond which a full regeneration is cheaper than analysis (bulk import).
 const MAX_ROWS: usize = 5000;
+/// Edits up to this size are partial whatever the model; above it `full_is_cheaper` decides.
+const SMALL_ROWS: usize = 2500;
 
 /// Tables that no regeneration stage reads.
 const INERT: &[&str] = &[
@@ -477,6 +479,19 @@ fn exists(db: &Connection, table: &str) -> Result<bool, Error> {
     )
 }
 
+/// Measured: a large edit costs a full recompute and a tenth more when it is openings (they reach
+/// walls of every level) or when it is half the model; many new walls in a big model stay partial.
+fn full_is_cheaper(db: &Connection, rows: &HashMap<String, HashSet<i64>>, n: usize) -> Result<bool, Error> {
+    if n <= SMALL_ROWS {
+        return Ok(false);
+    }
+    if rows.get("opening").is_some_and(|v| v.len() > SMALL_ROWS) {
+        return Ok(true);
+    }
+    let all: i64 = db.query_row("SELECT count(*) FROM element WHERE alive=1", [], |r| r.get(0))?;
+    Ok(2 * n as i64 > all)
+}
+
 /// A level added since the last recompute that no row names: no derived figure can differ.
 /// A mass is cut into floors at every level, so a model with one is recomputed in full; so is
 /// any change of a level that was there before.
@@ -670,7 +685,11 @@ impl Plan {
             .map(|(_, v)| v.len())
             .sum();
         // a component that cuts its host couples them as a join does
-        if crate::host_voids::sync(db)? || n > MAX_ROWS || exists(db, "geom_join")? {
+        if crate::host_voids::sync(db)?
+            || n > MAX_ROWS
+            || full_is_cheaper(db, rows, n)?
+            || exists(db, "geom_join")?
+        {
             return Ok(None);
         }
         let mut p = Plan::default();
