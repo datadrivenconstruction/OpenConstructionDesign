@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 # Hunts for a crash of `ddc-app --screenshot` on a Windows machine without a graphics card (WARP).
 # Full page heap turns a heap corruption into an access violation at the write itself; every crash
 # leaves a full dump, and cdb prints its stack. Run by shots.yml with `-f probe=true`.
