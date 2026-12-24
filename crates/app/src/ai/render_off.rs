@@ -395,16 +395,8 @@ fn wall_box(ed: &Editor, w: &crate::editor::Wall) -> Aabb {
     let z0 = level_elev(ed, ed.level) + w.base_offset;
     let pad = 0.1;
     Aabb {
-        min: Vec3::new(
-            (w.a.x.min(w.b.x) - pad) as f32,
-            (w.a.y.min(w.b.y) - pad) as f32,
-            z0 as f32,
-        ),
-        max: Vec3::new(
-            (w.a.x.max(w.b.x) + pad) as f32,
-            (w.a.y.max(w.b.y) + pad) as f32,
-            (z0 + w.height.max(0.1)) as f32,
-        ),
+        min: ed.plan_origin.at(w.a.x.min(w.b.x) - pad, w.a.y.min(w.b.y) - pad, z0 as f32),
+        max: ed.plan_origin.at(w.a.x.max(w.b.x) + pad, w.a.y.max(w.b.y) + pad, (z0 + w.height.max(0.1)) as f32),
     }
 }
 
@@ -589,6 +581,7 @@ fn view3d_on(rs: &RenderState, app: &mut EditorApp, req: &Render3d) -> Result<Vi
         }
         let b = wall_box(ed, w);
         target = Some(target.map_or(b, |t| union(t, b)));
+        // framed in the scene, listed in world x, y
         let z = (b.min.z + b.max.z) as f64 / 2.0;
         items.push((
             key,
@@ -599,17 +592,18 @@ fn view3d_on(rs: &RenderState, app: &mut EditorApp, req: &Render3d) -> Result<Vi
     for key in refs.iter().flatten() {
         let Some(id) = key.strip_prefix("comp:").and_then(|s| s.parse::<i64>().ok()) else { continue };
         let Ok(q) = ed.model.component_quantities(id) else { continue };
-        let [a, z] = q.bbox.map(|p| Vec3::new(p.0 as f32, p.1 as f32, p.2 as f32));
+        let [a, z] = q.bbox.map(|p| ed.plan_origin.at(p.0, p.1, p.2 as f32));
         let b = Aabb { min: a, max: z };
         target = Some(target.map_or(b, |t| union(t, b)));
-        let at = [0, 1, 2].map(|k| (a[k] + z[k]) as f64 / 2.0);
+        let at = ed.plan_origin.to_world((a + z) * 0.5);
         items.push((key.clone(), "comp".to_string(), at));
     }
     // every other body (all levels, curtain walls, slabs, runs, new draft pieces) frames too
     if let Ok(sp) = super::qspatial::space_of(ed) {
         let have: Vec<String> = items.iter().map(|i| i.0.clone()).collect();
         for (key, cat, lo, hi) in frame_els(&sp.els, refs.as_deref(), &have) {
-            let b = Aabb { min: Vec3::new(lo[0] as f32, lo[1] as f32, lo[2] as f32), max: Vec3::new(hi[0] as f32, hi[1] as f32, hi[2] as f32) };
+            let at = |p: [f64; 3]| ed.plan_origin.at(p[0], p[1], p[2] as f32);
+            let b = Aabb { min: at(lo), max: at(hi) };
             target = Some(target.map_or(b, |t| union(t, b)));
             if refs.is_some() {
                 items.push((key, cat.to_string(), [0, 1, 2].map(|k| (lo[k] + hi[k]) / 2.0)));
@@ -630,7 +624,7 @@ fn view3d_on(rs: &RenderState, app: &mut EditorApp, req: &Render3d) -> Result<Vi
     app.view3d = true;
     let want = rq::size_3d(req.max_px);
     let marks = legend.clone();
-    let req = req.clone();
+    let (req, origin) = (req.clone(), app.ed.plan_origin);
     let (rgba, dim) = capture(rs, app, want, |app, ctx, i, r| {
         if i < 1 {
             return;
@@ -643,7 +637,7 @@ fn view3d_on(rs: &RenderState, app: &mut EditorApp, req: &Render3d) -> Result<Vi
                 let n = app
                     .view
                     .camera
-                    .project(Vec3::new(m.at[0] as f32, m.at[1] as f32, m.at[2] as f32), aspect);
+                    .project(origin.to_scene(m.at), aspect);
                 if n.x.abs() <= 1.0 && n.y.abs() <= 1.0 {
                     let at = egui::pos2(
                         r.min.x + (n.x + 1.0) / 2.0 * r.width(),

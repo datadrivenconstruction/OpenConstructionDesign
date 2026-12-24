@@ -22,9 +22,7 @@ const PATTERNS: [&str; 11] = [
 
 #[rustfmt::skip]
 const LEFT: &[(&str, usize)] = &[
-    ("ai/render_off.rs", 3),
     ("ai/snapshot.rs", 2),
-    ("ai/ui/connect.rs", 2),
     ("ai/ui/result_tabs.rs", 2),
     ("ai_photo.rs", 1),
     ("clip_tools.rs", 1),

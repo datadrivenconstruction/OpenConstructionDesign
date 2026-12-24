@@ -698,6 +698,8 @@ pub fn view_ctx(app: &EditorApp, with_selection: bool) -> ViewCtx {
 /// of its body in the 3D scene (the view only knows projections), zero when it has none.
 pub fn point_input(app: &EditorApp) -> crate::ai::point::PointInput {
     use crate::ai::point::{PointInput, PoseResolved, ViewKind, ViewRef};
+    // the request speaks in world x, y; the view is about the scene origin
+    let o = app.ed.plan_origin;
     let hits = app
         .ed
         .selection
@@ -708,8 +710,7 @@ pub fn point_input(app: &EditorApp) -> crate::ai::point::PointInput {
                 .element_range(s)
                 .and_then(|r| app.scene.bounds_of(r))
                 .map_or([0.0; 3], |b| {
-                    let m = (b.min + b.max) * 0.5;
-                    [m.x as f64, m.y as f64, m.z as f64]
+                    o.to_world((b.min + b.max) * 0.5)
                 });
             (s, c)
         })
@@ -718,7 +719,7 @@ pub fn point_input(app: &EditorApp) -> crate::ai::point::PointInput {
         let p = app.view.camera.pose();
         let t = p.target;
         let pose = PoseResolved {
-            target: [t.x as f64, t.y as f64, t.z as f64],
+            target: o.to_world(t),
             yaw: p.yaw as f64,
             pitch: p.pitch as f64,
             distance: p.distance as f64,

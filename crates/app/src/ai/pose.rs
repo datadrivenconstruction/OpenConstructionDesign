@@ -5,6 +5,7 @@
 //! picture ties back to model coordinates. Pure and deterministic: no GPU, no clock; the same
 //! model and pose give the same numbers. Drawing is `snapshot`.
 
+use crate::scene_origin::SceneOrigin;
 use super::plan::ElRef;
 use super::render_req::resolve_level;
 use crate::editor::{Editor, Sel};
@@ -208,6 +209,8 @@ pub struct Facts {
     pub bounds: Option<[f64; 6]>,
     /// What the person's 3D view cuts away now.
     pub view_cut: ddc_render::Clip,
+    /// The scene origin `view_cut` is measured from.
+    pub origin: SceneOrigin,
 }
 
 fn sql_rows<T>(
@@ -477,6 +480,7 @@ pub fn facts_of(ed: &Editor) -> Facts {
         views,
         bounds,
         view_cut: ddc_render::Clip::default(),
+        origin: ed.plan_origin,
     }
 }
 
@@ -767,19 +771,31 @@ impl PoseResolved {
         }
     }
 
-    /// The person's cut, on a picture whose request brought no cut of its own.
-    fn take_cut(&mut self, cut: &ddc_render::Clip) {
+    /// The same pose in a scene drawn about `o`; `world_to_px` stays for world points.
+    pub fn about(&self, o: SceneOrigin) -> PoseResolved {
+        let v = |p: V3| [p[0] - o.x, p[1] - o.y, p[2]];
+        let mut q = self.clone();
+        (q.eye, q.target) = (v(self.eye), v(self.target));
+        let six = |b: [f64; 6]| [b[0] - o.x, b[1] - o.y, b[2], b[3] - o.x, b[4] - o.y, b[5]];
+        q.bounds_world = six(self.bounds_world);
+        q.section_box = self.section_box.map(six);
+        q.plane = self.plane.map(|p| [p[0], p[1], p[2], p[3] - p[0] * o.x - p[1] * o.y]);
+        q
+    }
+
+    /// The person's cut (in the scene about `o`), on a picture whose request brought none.
+    fn take_cut(&mut self, cut: &ddc_render::Clip, o: SceneOrigin) {
         if self.section_box.is_some() || !self.level_dz.is_empty() {
             return;
         }
         self.section_box = cut.bx.map(|b| {
             let (a, z) = (b.min.as_dvec3(), b.max.as_dvec3());
-            [a.x, a.y, a.z, z.x, z.y, z.z]
+            [a.x + o.x, a.y + o.y, a.z, z.x + o.x, z.y + o.y, z.z]
         });
         self.turn = cut.bx.map_or(0.0, |_| f64::from(cut.turn));
         self.plane = cut.plane.map(|h| {
             let n = h.n.as_dvec3();
-            [n.x, n.y, n.z, f64::from(h.d)]
+            [n.x, n.y, n.z, f64::from(h.d) + n.x * o.x + n.y * o.y]
         });
     }
 
@@ -988,7 +1004,7 @@ pub fn resolve_in(f: &Facts, p: &Pose, size: (u32, u32)) -> Result<PoseResolved,
     let mut r = frame_of(f, p, size)?;
     // plans and sections are drawings: the cut of the 3D view is not theirs
     if !matches!(p, Pose::Plan { .. } | Pose::Section { .. }) {
-        r.take_cut(&f.view_cut);
+        r.take_cut(&f.view_cut, f.origin);
     }
     Ok(r)
 }
@@ -1357,6 +1373,7 @@ mod tests {
             views: vec![ViewFact { id: 7, name: "A-A".into(), a: [0.0, 2.0], b: [6.0, 2.0], depth: 2.0 }],
             bounds: Some([0.0, 0.0, 0.0, 6.0, 4.0, 9.0]),
             view_cut: ddc_render::Clip::default(),
+            origin: Default::default(),
         }
     }
 

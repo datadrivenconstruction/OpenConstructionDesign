@@ -270,14 +270,17 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
         ));
     }
     let scene = r.ed.scene();
-    let cam = camera_of(p);
+    // the pose is in world coordinates, the scene is about the editor's origin
+    let o = r.ed.plan_origin;
+    let q = p.about(o);
+    let cam = camera_of(&q);
     let hl: Vec<(u32, u32)> = r.select.iter().filter_map(|s| r.ed.scene_range(*s)).collect();
     let look = Look {
         highlight: &hl,
         accent: Some(HIGHLIGHT_RGBA),
-        clip: p.section_box.map(|b| b.map(|v| v as f32)),
+        clip: q.section_box.map(|b| b.map(|v| v as f32)),
         turn: p.turn as f32,
-        plane: p.clip().plane,
+        plane: q.clip().plane,
         quality: Quality::High,
         ..Look::default()
     };
@@ -293,7 +296,7 @@ fn view3d(r: &Req<'_>, p: &PoseResolved, rs: &RenderState) -> Result<Rendered, R
                     .ok()
                     .and_then(|e| pose::sel_of(&e))
                     .and_then(|s| r.ed.scene_range(s));
-                label_hidden(&scene, p, l.world, own)
+                label_hidden(&scene, &q, [l.world[0] - o.x, l.world[1] - o.y, l.world[2]], own)
             })
         })
         .collect();
@@ -611,6 +614,7 @@ mod tests {
             views: vec![],
             bounds: Some([0.0, 0.0, 0.0, 6.0, 4.0, 6.0]),
             view_cut: ddc_render::Clip::default(),
+            origin: Default::default(),
         }
     }
 
@@ -972,5 +976,22 @@ mod tests {
         let mut buf = vec![0; r.output_buffer_size()];
         r.next_frame(&mut buf).unwrap();
         buf
+    }
+
+    /// A pose on a model 500 km away, drawn about its origin, is the camera of the near model.
+    #[test]
+    fn a_far_pose_about_the_origin_is_the_near_camera() {
+        let o = crate::scene_origin::SceneOrigin { x: 500_000.0, y: 5_800_000.0, z: 0.0 };
+        let pose_at = |x: f64, y: f64| {
+            let mut p = pose::from_orbit((800, 600), [x + 1.0, y + 2.0, 3.0], 0.3, 0.4, 20.0, [x, y, 0.0, x + 10.0, y + 8.0, 3.0]);
+            p.section_box = Some([x, y, 0.0, x + 5.0, y + 8.0, 3.0]);
+            p.plane = Some([1.0, 0.0, 0.0, x + 4.0]);
+            p
+        };
+        let (near, far) = (pose_at(0.0, 0.0), pose_at(o.x, o.y).about(o));
+        let (a, b) = (camera_of(&near), camera_of(&far));
+        assert!((a.target - b.target).length() < 1e-4 && (a.distance - b.distance).abs() < 1e-4);
+        assert_eq!(near.section_box, far.section_box);
+        assert_eq!(near.plane, far.plane);
     }
 }
