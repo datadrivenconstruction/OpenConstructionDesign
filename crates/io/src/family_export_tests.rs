@@ -77,7 +77,7 @@ fn pockets_round_bodies_and_arcs_are_analytic() {
     analytic(&slot, V - (0.04 * 0.01 + PI * 0.005 * 0.005) * 0.02, [8, 2, 0, 0]);
     let disc = "extrude Disc circle(0, 0, 40mm) z(0, 10mm)\nextrude Bolt circle(30mm, 0, 4mm) z(-1mm, 11mm) void cuts(Disc) polar(4, 0, 0, 360deg)";
     analytic(disc, PI * (0.04 * 0.04 - 4.0 * 0.004 * 0.004) * 0.01, [2, 10, 0, 0]);
-    let turned = "revolve Bush rect(5mm, 0, 20mm, 30mm) axis(0, 0) angle(360deg) z";
+    let turned = "revolve Bush rect(5mm, 0, 20mm, 30mm) axis(0, 0) angle(360deg)";
     let (doc, notes, step) = export(turned);
     assert!(notes.is_empty(), "{notes:?}");
     assert!(count(&doc, FaceKind::Cylinder) >= 2 && step.contains("CYLINDRICAL_SURFACE"));
