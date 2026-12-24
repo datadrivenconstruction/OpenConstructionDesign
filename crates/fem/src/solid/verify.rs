@@ -212,12 +212,12 @@ fn convergence_has_the_order_of_the_method_and_the_estimate_follows_the_true_err
 
 const END: P3 = [0.0, 0.0, -20.0];
 
-fn cantilever(l: f64, nu: f64) -> Report {
+fn cantilever(l: f64, nu: f64, h: f64) -> Report {
     let b = prism(&rect(0.0, 0.0, l, 12.0), None, 6.0);
     let at = [l, 6.0, 3.0];
     let load = Load::Wrench { face: b.face_at(at).0, at, force: END, moment: [0.0; 3] };
     let mut t = part(&b, 69e3, nu, [0.0, 6.0, 3.0], vec![load]);
-    t.h = Some(3.0);
+    t.h = Some(h);
     study(&t, &mut Ctl::default()).expect("an answer")
 }
 
@@ -233,20 +233,26 @@ fn drop_of_end(r: &Report, l: f64) -> f64 {
     end.map(|(_, u)| -u[2]).fold(0.0, f64::max)
 }
 
-/// Beam theory: w = P l^3 / (3 E I) + 6 P l / (5 G A), exact for Poisson's ratio 0, where the
-/// clamp does not hinder any cross strain. Allowed: 0.1 %.
+/// Beam theory: w = P l^3 / (3 E I) + 6 P l / (5 G A), close for Poisson's ratio 0, where the
+/// clamp does not hinder any cross strain. Allowed: 0.1 %. The range speaks of the mesh, not of
+/// the beam formula: the range of coarser meshes has to hold the answer of finer ones.
 #[test]
 fn cantilever_without_cross_strain_is_a_beam_with_shear() {
     let (e, i, a) = (69e3, 216.0, 72.0);
     for l in [60.0f64, 72.0] {
         let w = 20.0 * l.powi(3) / (3.0 * e * i) + 1.2 * 20.0 * l / (e / 2.0 * a);
         let want = tip_edge(l, w);
-        let r = cantilever(l, 0.0);
+        let r = cantilever(l, 0.0, 3.0);
         let off = line(&format!("cantilever {l} mm, nu 0, drop"), w, drop_of_end(&r, l));
         assert!(off < 1e-3, "drop {w}");
         let off = line(&format!("cantilever {l} mm, nu 0, deflection"), want, r.deflection.value);
         assert!(off < 1e-3, "{want}: {:?}", r.deflection);
-        assert!(r.deflection.lo <= want && want <= r.deflection.hi, "{want}: {:?}", r.deflection);
+        let fine = r.deflection.value;
+        for h in [4.5, 6.0] {
+            let c = cantilever(l, 0.0, h).deflection;
+            assert!(c.settled && c.lo <= fine && fine <= c.hi, "{fine} at {h} mm: {c:?}");
+            assert!(c.hi - c.lo < 0.01 * fine, "a range that says nothing: {c:?}");
+        }
     }
 }
 
@@ -293,7 +299,7 @@ fn free_tension_stretches_and_thins_by_hookes_law() {
 /// allowed 1.5 % for the deflection, 0.3 % for the ratio, 2 % for the stress along the beam.
 #[test]
 fn cantilever_follows_the_beam_and_its_clamp_has_no_finite_peak() {
-    let (a, b) = (cantilever(60.0, 0.33), cantilever(72.0, 0.33));
+    let (a, b) = (cantilever(60.0, 0.33, 3.0), cantilever(72.0, 0.33, 3.0));
     let (short, long) = (drop_of_end(&a, 60.0), drop_of_end(&b, 72.0));
     assert!(line("cantilever 60 mm, nu 0.33, drop", 0.096_618, short) < 0.015);
     assert!(line("cantilever 72 to 60 mm, drop", 1.728, long / short) < 0.003);
