@@ -450,7 +450,7 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor, active: ViewKey, ru: 
                 ui.separator();
                 ui.horizontal_top(|ui| {
                     let w = ui.available_width() * 0.34;
-                    ui.vertical(|ui| {
+                    crate::ui_kit::column(ui, |ui| {
                         ui.set_width(w);
                         ui.strong(t(ru, "view_gfx.tpl.list"));
                         if let Some(k) = crate::empty_kind::templates(st.list.len()) {
@@ -471,7 +471,7 @@ pub(super) fn window(ctx: &egui::Context, ed: &mut Editor, active: ViewKey, ru: 
                         }
                     });
                     ui.separator();
-                    ui.vertical(|ui| details_ui(ui, ed, &mut st, active, ru));
+                    crate::ui_kit::column(ui, |ui| details_ui(ui, ed, &mut st, active, ru));
                 });
             });
         let mut ev = st.ask.take();

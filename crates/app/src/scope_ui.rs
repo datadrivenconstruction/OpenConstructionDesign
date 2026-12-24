@@ -350,7 +350,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     }
     let full = ui.available_width();
     let half = ((full - ui.spacing().item_spacing.x) / 2.0).floor().max(control::FIELD_MIN_W);
-    ui.vertical(|ui| {
+    crate::ui_kit::column(ui, |ui| {
         TextField::new(&mut st.fact).id_salt("ddc.scope.fact").hint(t("scope.fact_name")).labelled_by(egui::Id::new("ddc.scope.fact.lbl"), t("scope.fact_name")).width(full).show(ui, &th);
         let before = (st.value.clone(), st.unit.clone());
         ui.horizontal(|ui| {

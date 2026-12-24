@@ -561,7 +561,7 @@ pub(crate) fn corner_bar(
                 // the banner lays its icon and content in a row: the lines stack in a column
                 // beside the icon, or they run side by side past the bar's width
                 let icon = ddc_ui::theme::icon_size::SM + ui.spacing().item_spacing.x;
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     ui.set_width((width - 2.0 * space::MD - icon).max(0.0));
                     let s = th.sem();
                     ui.label(th.rich(Role::BodyStrong, line).color(s.text_primary));
@@ -1127,7 +1127,7 @@ fn schedule_window(app: &mut EditorApp, ctx: &egui::Context) -> bool {
     let mut place = false;
     let rows = app.ed.model.rebar_schedule(None).unwrap_or_default();
     let issues = app.ed.model.rebar_issues().unwrap_or_default();
-    crate::ui_kit::Dialog::new("rebar.schedule", t("rebar.schedule"), crate::ui_kit::DialogSize::Wide)
+    crate::ui_kit::Dialog::new("rebar.schedule", t("rebar.schedule"), crate::ui_kit::DialogSize::Wide).left_to_right("number table")
         .open(&mut open)
         .show(ctx, |ui| {
             let o = schedule_ui(ui, &rows, &issues);

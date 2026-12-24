@@ -329,7 +329,7 @@ pub(super) fn pens_window(
     let (mut save_now, mut delete_now, mut export_now) = (false, false, false);
     let issues = e.issues(&app.ed.model);
     let title = msg(ru, "pens.title", &[]);
-    kit::Dialog::new("pen_sets", title, kit::DialogSize::Wide).open(&mut open).show(ctx, |ui| {
+    kit::Dialog::new("pen_sets", title, kit::DialogSize::Wide).left_to_right("number table").open(&mut open).show(ctx, |ui| {
         let th = ddc_ui::theme::of(ui.ctx());
         ui.label(RichText::new(msg(ru, "pens.note", &[])).color(th.sem().text_secondary));
         ui.add_space(space::SM);

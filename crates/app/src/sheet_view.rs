@@ -2526,7 +2526,7 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
     .open(&mut open)
     .show(ctx, |ui| {
         ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 ui.set_width(control::DROPDOWN_W);
                 for (id, name, m) in &sets {
                     if row(ui, &th, name, &m.len().to_string(), s.cur == Some(*id), space::SM, Sense::click())
@@ -2551,7 +2551,7 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
                 }
             });
             ddc_ui::widgets::vdivider(ui, &th, LIST_H);
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 ui.horizontal(|ui| {
                     let nl = ui.label(tr(ru, "shv.name"));
                     ddc_ui::widgets::TextField::new(&mut s.name)

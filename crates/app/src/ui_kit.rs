@@ -383,6 +383,40 @@ pub fn stack<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     ui.with_layout(egui::Layout::top_down(side), add).inner
 }
 
+/// The order a grid draws its columns in. egui lays them out left to right whatever the
+/// language, so read right to left the first column is drawn last.
+pub fn grid_order<const N: usize>(ui: &egui::Ui) -> [usize; N] {
+    let turned = ui.layout().prefer_right_to_left();
+    std::array::from_fn(|i| if turned { N - 1 - i } else { i })
+}
+
+/// A column inside a window: `ui.vertical` that keeps the side its lines start from.
+pub fn column<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+    let side = if ui.layout().prefer_right_to_left() { egui::Align::Max } else { egui::Align::Min };
+    ui.with_layout(egui::Layout::top_down(side), add)
+}
+
+/// A grid where lines start on the right: egui would leave it against the left edge, so it is
+/// pushed over by the width it had last frame.
+pub fn grid_at_start<R>(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::Ui) -> egui::InnerResponse<R>) -> R {
+    if !ui.layout().prefer_right_to_left() {
+        return add(ui).inner;
+    }
+    let key = ui.id().with((id, "ddc.grid.width"));
+    let was = ui.data(|d| d.get_temp::<f32>(key)).unwrap_or(0.0);
+    ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| {
+        ui.add_space((ui.available_width() - was).max(0.0));
+        let out = add(ui);
+        let now = out.response.rect.width();
+        if (now - was).abs() > 0.5 {
+            ui.data_mut(|d| d.insert_temp(key, now));
+            ui.ctx().request_repaint();
+        }
+        out.inner
+    })
+    .inner
+}
+
 /// Layout of a row filled from its far end: the button first, the field takes the rest.
 pub fn from_far_end(ui: &egui::Ui) -> egui::Layout {
     match ui.layout().prefer_right_to_left() {
@@ -405,14 +439,18 @@ fn mirrored_row(ui: &mut egui::Ui) -> Option<egui::Ui> {
     let size = egui::vec2(ui.available_width(), row_h(ui));
     let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
     let layout = egui::Layout::right_to_left(egui::Align::Center);
-    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout));
+    let tag = egui::UiStackInfo::default().with_tag_value(MIRRORED_ROW, ());
+    let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout).ui_stack_info(tag));
     row.spacing_mut().item_spacing = egui::vec2(GAP, 0.0);
     Some(row)
 }
 
-/// True inside a [`mirrored_row`].
+const MIRRORED_ROW: &str = "ddc.kv.mirrored";
+
+/// True inside a [`mirrored_row`]; a right-to-left layout of another kind does not count.
 fn in_mirrored_row(ui: &egui::Ui) -> bool {
     ui.layout().main_dir() == egui::Direction::RightToLeft
+        && ui.stack().iter().any(|s| s.tags().contains(MIRRORED_ROW))
 }
 
 /// Label cell: one line, never wraps; an elided label shows the full text as tooltip.
@@ -1103,10 +1141,15 @@ pub fn kv_num(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
     let col = ui.visuals().text_color();
     let num_w = ui.fonts(|f| f.layout_no_wrap(n.to_owned(), font, col).size().x);
     key_spill(ui, k, VAL_W - num_w - GAP);
+    // mirrored, the number sits at the unit's end: the end next to the label stays free for it
+    let layout = match in_mirrored_row(ui) {
+        true => egui::Layout::left_to_right(egui::Align::Center),
+        false => egui::Layout::right_to_left(egui::Align::Center),
+    };
     cell(
         ui,
         VAL_W,
-        egui::Layout::right_to_left(egui::Align::Center),
+        layout,
         |ui| {
             ui.label(value_text(n));
         },
@@ -1570,6 +1613,72 @@ mod tests {
                 assert!(gap.abs() < 0.5, "{h}: low panel keeps a strip of {gap}");
             }
         }
+    }
+
+    /// A long name borrows the free part of the value cell; mirrored, that part is beside the
+    /// name too, so it never runs over the number, and the unit stays at the number.
+    #[test]
+    fn a_long_label_stays_clear_of_the_number_and_the_unit_stays_at_it() {
+        for side in [egui::Align::Min, egui::Align::Max] {
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            let mut found = Vec::new();
+            let mut name = String::new();
+            for _ in 0..3 {
+                let out = ctx.run(egui::RawInput::default(), |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        ui.set_max_width(VAL_W + UNIT_W + 2.0 * GAP + 120.0);
+                        ui.with_layout(egui::Layout::top_down(side), |ui| {
+                            // longer than the key column, shorter than column and free cell
+                            let font = egui::TextStyle::Body.resolve(ui.style());
+                            let width = |ui: &egui::Ui, s: &str| {
+                                let col = egui::Color32::WHITE;
+                                ui.fonts(|f| f.layout_no_wrap(s.into(), font.clone(), col).size().x)
+                            };
+                            name = "n".into();
+                            while width(ui, &name) < 120.0 + 20.0 {
+                                name.push('n');
+                            }
+                            props_at(ui, "t", 120.0, |ui| kv_num(ui, &name, "7 mm"));
+                        });
+                    });
+                });
+                found = out
+                    .shapes
+                    .iter()
+                    .filter_map(|c| match &c.shape {
+                        egui::Shape::Text(t) => {
+                            let r = t.galley.rect.translate(t.pos.to_vec2());
+                            Some((t.galley.text().to_owned(), r))
+                        }
+                        _ => None,
+                    })
+                    .collect();
+            }
+            let at = |s: &str| found.iter().find(|x| x.0 == s).map(|x| x.1).expect(s);
+            let (label, num, unit) = (at(&name), at("7"), at("mm"));
+            assert!(!label.intersects(num), "{side:?}: {label:?} over {num:?}");
+            let apart = match side {
+                egui::Align::Max => num.left() - unit.right(),
+                _ => unit.left() - num.right(),
+            };
+            assert!((0.0..=GAP + 1.0).contains(&apart), "{side:?}: unit {apart} from its number");
+        }
+    }
+
+    #[test]
+    fn only_the_kit_s_own_row_counts_as_mirrored() {
+        let ctx = egui::Context::default();
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let rtl = egui::Layout::right_to_left(egui::Align::Center);
+                ui.with_layout(rtl, |ui| assert!(!in_mirrored_row(ui), "any right-to-left row"));
+                ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+                    let row = mirrored_row(ui).expect("mirrored column");
+                    assert!(in_mirrored_row(&row));
+                });
+            });
+        });
     }
 
     #[test]

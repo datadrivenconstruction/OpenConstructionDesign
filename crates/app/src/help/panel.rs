@@ -281,7 +281,7 @@ pub fn show(
             let gaps = ui.spacing().item_spacing.x * 2.0 + 1.0;
             let body_w = (ui.available_width() - list_w - gaps).max(layout::PROP_KEY_MIN);
             ui.horizontal_top(|ui| {
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     // wide enough for the longest topic title in both languages
                     ui.set_width(list_w);
                     // rows stay out of the topic beside them
@@ -308,7 +308,7 @@ pub fn show(
                         });
                 });
                 ui.separator();
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     ui.set_width(body_w);
                     egui::ScrollArea::vertical()
                         .id_salt("ddc.help.body")

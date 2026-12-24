@@ -454,7 +454,7 @@ fn form_ui(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, f: &mut Form, case
         if f.editing {
             ui.label(&f.case);
         } else {
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 for c in cases.iter().filter(|c| CATEGORIES.contains(&c.category.as_str())) {
                     ui.selectable_value(&mut f.case, c.name.clone(), &c.name);
                 }
@@ -470,7 +470,7 @@ fn form_ui(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, f: &mut Form, case
         let able: Vec<usize> = (0..3).filter(|k| f.on.iter().any(|t| takes(KINDS[*k], &t.0))).collect();
         if !f.editing && able.len() > 1 {
             ui.label(cat.t("struct_loads.kind"));
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 for k in able {
                     ui.radio_value(&mut f.kind, k, cat.t(&format!("struct_loads.{}", KINDS[k])));
                 }
@@ -619,32 +619,48 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
         .stable()
         .scroll_body()
         .show(ctx, |ui| {
-            egui::Grid::new("ddc.loads.cases").num_columns(4).striped(true).show(ui, |ui| {
+            let order = ui_kit::grid_order::<4>(ui);
+            ui_kit::grid_at_start(ui, "ddc.loads.cases", |ui| egui::Grid::new("ddc.loads.cases").num_columns(4).striped(true).show(ui, |ui| {
                 for c in cases.iter() {
-                    let name = st.names.entry(c.id).or_insert_with(|| c.name.clone());
-                    let r = ui.add(egui::TextEdit::singleline(name).desired_width(150.0));
-                    r.widget_info(|| {
-                        egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, cat.t("struct_loads.name"))
-                    });
-                    let mut changed = (r.lost_focus() && *name != c.name).then(|| c.clone());
-                    if let Some(case) = changed.as_mut() {
-                        case.name = name.trim().to_string();
-                    }
-                    match CATEGORIES.iter().position(|k| *k == c.category) {
-                        Some(mut k) => {
-                            if category_box(ui, cat, &format!("ddc.loads.case.{}", c.id), &mut k) {
-                                changed = Some(LoadCase { category: CATEGORIES[k].to_string(), ..c.clone() });
+                    let mut changed = None;
+                    for column in order {
+                        match column {
+                            0 => {
+                                let name = st.names.entry(c.id).or_insert_with(|| c.name.clone());
+                                let r = ui.add(egui::TextEdit::singleline(name).desired_width(150.0));
+                                r.widget_info(|| {
+                                    egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, cat.t("struct_loads.name"))
+                                });
+                                if r.lost_focus() && *name != c.name {
+                                    changed = Some(c.clone());
+                                }
+                                if let Some(case) = changed.as_mut() {
+                                    case.name = name.trim().to_string();
+                                }
+                            }
+                            1 => {
+                                match CATEGORIES.iter().position(|k| *k == c.category) {
+                                    Some(mut k) => {
+                                        if category_box(ui, cat, &format!("ddc.loads.case.{}", c.id), &mut k) {
+                                            changed = Some(LoadCase { category: CATEGORIES[k].to_string(), ..c.clone() });
+                                        }
+                                    }
+                                    None => _ = ui.label(&c.category),
+                                }
+                            }
+                            2 => {
+                                let total = sum.get(&c.name).copied().unwrap_or(0.0);
+                                ui.label(format!("{}\u{a0}{mass_unit}", number(total / mass, 2)));
+                            }
+                            _ => {
+                                if ui.button(cat.t("struct_loads.delete_case")).clicked() {
+                                    let id = c.id;
+                                    let r = ed
+                                        .run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_load_case(id, "manual").map(|_| ()))));
+                                    st.error = r.err().map(|e| e.to_string());
+                                }
                             }
                         }
-                        None => _ = ui.label(&c.category),
-                    }
-                    let total = sum.get(&c.name).copied().unwrap_or(0.0);
-                    ui.label(format!("{}\u{a0}{mass_unit}", number(total / mass, 2)));
-                    if ui.button(cat.t("struct_loads.delete_case")).clicked() {
-                        let id = c.id;
-                        let r = ed
-                            .run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_load_case(id, "manual").map(|_| ()))));
-                        st.error = r.err().map(|e| e.to_string());
                     }
                     ui.end_row();
                     if let Some(mut case) = changed {
@@ -655,7 +671,7 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                         st.names.remove(&id);
                     }
                 }
-            });
+            }));
             if let Some(e) = &st.error {
                 let said = cat.tf_iso("struct_loads.refused", &[("why", e)]);
                 ui.colored_label(ui.visuals().error_fg_color, ddc_ui::rtl::display(&said));

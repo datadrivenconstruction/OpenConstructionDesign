@@ -1008,7 +1008,7 @@ pub fn window(
                                 } else {
                                     p.unit.as_str()
                                 };
-                                ui.vertical(|ui| {
+                                crate::ui_kit::column(ui, |ui| {
                                     ui.set_max_width(vw);
                                     let mut f = widgets::TextField::new(&mut d.vals[i])
                                         .id_salt(("c.td.val", i))
@@ -1284,7 +1284,7 @@ fn structure(
             // second line (free-text material, a problem) pushes nothing off it
             let row_h = ui.spacing().interact_size.y.max(th.d().control + 4.0);
             let line = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| {
-                ui.vertical(|ui| {
+                crate::ui_kit::column(ui, |ui| {
                     let (size, centre) = (egui::vec2(0.0, row_h), egui::Layout::left_to_right(egui::Align::Center));
                     ui.allocate_ui_with_layout(size, centre, |ui| add(ui));
                 });
@@ -1314,7 +1314,7 @@ fn structure(
                         line(ui, &mut |ui| {
                             ui.label(functions[i]);
                         });
-                        ui.vertical(|ui| {
+                        crate::ui_kit::column(ui, |ui| {
                             let mut ids: Vec<String> =
                                 MATERIALS.iter().map(|m| (*m).to_owned()).collect();
                             for m in extra {
@@ -1380,7 +1380,7 @@ fn structure(
                                 });
                             }
                         });
-                        ui.vertical(|ui| {
+                        crate::ui_kit::column(ui, |ui| {
                             line(ui, &mut |ui| {
                                 ui.add_enabled_ui(edit, |ui| {
                                     widgets::TextField::new(&mut l.thickness)

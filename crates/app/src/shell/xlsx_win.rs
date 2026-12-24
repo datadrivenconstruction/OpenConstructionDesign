@@ -2272,7 +2272,7 @@ impl EditorApp {
                 if idle { "xlsx_preview" } else { PREVIEW_WORK_GEOM },
                 title,
                 class,
-            )
+            ).left_to_right("number table preview")
                 .id(win_id)
                 .size(if idle {
                     [super::xlsx_idle::width(idle), 0.0]

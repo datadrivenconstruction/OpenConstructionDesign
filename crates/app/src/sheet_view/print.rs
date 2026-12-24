@@ -1008,14 +1008,14 @@ pub(super) fn print_window(
     .open(&mut open)
     .show(ctx, |ui| {
         ui.horizontal_top(|ui| {
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 ui.set_width(OPTIONS_W);
                 controls(ui, ru, p, &lists, &ids, &mut keep, &mut go, &mut dwg);
             });
             ui.add_space(space::MD);
             ui.separator();
             ui.add_space(space::MD);
-            ui.vertical(|ui| preview(ui, ed, ru, p, &ids));
+            crate::ui_kit::column(ui, |ui| preview(ui, ed, ru, p, &ids));
         });
     });
     // window closed during printing: cancel; the window goes away once the thread has cleaned up
