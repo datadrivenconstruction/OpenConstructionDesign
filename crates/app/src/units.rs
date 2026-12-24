@@ -764,12 +764,12 @@ impl Drop for PlainPoints {
 
 /// Decimal mark of the language an older `ru` flag stands for.
 pub fn flag_mark(ru: bool) -> DecimalMark {
-    DecimalMark::for_lang(crate::flag_lang(ru))
+    DecimalMark::for_ru(ru)
 }
 
 /// Number format of the language an older `ru` flag stands for.
 pub fn flag_format(ru: bool) -> NumberFormat {
-    NumberFormat::for_lang(crate::flag_lang(ru))
+    if ru { NumberFormat::RU } else { NumberFormat::EN }
 }
 
 /// The interface language writes `1.234,5` and `mark` is its mark.

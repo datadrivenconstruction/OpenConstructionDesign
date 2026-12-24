@@ -131,7 +131,7 @@ pub fn join_point_groups(s: &str) -> std::borrow::Cow<'_, str> {
     let unit = !tail.contains(|c: char| {
         c.is_ascii_digit() || matches!(c, ',' | '+' | '-' | '\u{2212}' | '*' | '/' | '(' | ')' | '=')
     });
-    if !(grouped && unit) {
+    if !(grouped && unit) || num.contains('.') {
         return std::borrow::Cow::Borrowed(s);
     }
     let sign = &s[..s.len() - t.len()];
