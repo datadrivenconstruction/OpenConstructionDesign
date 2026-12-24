@@ -99,6 +99,9 @@ fn the_schema_matches_its_snapshot() {
         .unwrap_or_else(|e| panic!("{SNAPSHOT} is missing ({e}): bless it with DDC_BLESS_SCHEMA=1"))
         .replace("\r\n", "\n");
     let first = saved.lines().zip(now.lines()).enumerate().find(|(_, (a, b))| a != b);
+    if saved != now {
+        eprintln!("SNAPSHOT-BEGIN\n{now}SNAPSHOT-END");
+    }
     assert!(
         saved == now,
         "first difference {first:?}; {SNAPSHOT} differs from the registry; rerun with DDC_BLESS_SCHEMA=1, review the diff \
