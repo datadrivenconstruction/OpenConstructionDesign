@@ -134,7 +134,8 @@ fn a_stopped_server_leaves_the_file_and_an_existing_one_is_kept() {
     assert!(!err, "{text}");
     let beside = d.join("new-2.ddc");
     let t = Instant::now();
-    while !beside.exists() && t.elapsed() < Duration::from_secs(60) {
+    // the name is taken by an empty file before the project is written into it
+    while std::fs::metadata(&beside).map_or(true, |m| m.len() == 0) && t.elapsed() < Duration::from_secs(60) {
         std::thread::sleep(Duration::from_millis(100));
     }
     std::thread::sleep(Duration::from_secs(1));

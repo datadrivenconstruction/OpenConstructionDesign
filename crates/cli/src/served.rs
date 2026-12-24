@@ -18,7 +18,7 @@ const EXPORTS: [&str; 4] = ["export_ifc", "export_pdf", "export_xlsx", "export_e
 const SAVES: [&str; 2] = ["request_apply", "save_project"];
 
 /// Length and time of a file, to tell the one this run wrote from somebody else's.
-pub(crate) type Stamp = Option<(u64, Option<std::time::SystemTime>)>;
+pub(crate) type Stamp = Option<(u64, Option<web_time::SystemTime>)>;
 
 pub(crate) fn stamp(p: &Path) -> Stamp {
     std::fs::metadata(p).ok().map(|m| (m.len(), m.modified().ok()))
@@ -95,6 +95,11 @@ fn snapshot(live: &LiveProject, input: Option<&Path>) -> Result<Snapshot, String
     Ok(Snapshot { path, made: true })
 }
 
+/// A JSON object as a reply of the tools: its fields beside the fence, not one escaped string.
+pub(crate) fn data(v: Value) -> ToolOutcome {
+    ToolOutcome::ok(format!("{},{}", ddc_ai::mcp::tools::FENCE, &v.to_string()[1..]))
+}
+
 /// `None`: not one of these tools.
 pub(crate) fn answer(live: &LiveProject, name: &str, args: &Value, files: &mut Files<'_>) -> Option<ToolOutcome> {
     let done = if PICTURES.contains(&name) {
@@ -109,7 +114,7 @@ pub(crate) fn answer(live: &LiveProject, name: &str, args: &Value, files: &mut F
             (false, 0) => "none",
             _ => "open",
         };
-        Ok(ToolOutcome::ok(json!({"queued": live.queued(), "last": {"state": state}}).to_string()))
+        Ok(data(json!({"queued": live.queued(), "last": {"state": state}})))
     } else {
         return None;
     };
@@ -126,7 +131,7 @@ fn save(live: &LiveProject, files: &mut Files<'_>) -> Result<ToolOutcome, String
     }
     files.write(live, out)?;
     let v = json!({"state": "applied", "saved_to": out.display().to_string(), "note": "written at once: this server has no window and no confirm card"});
-    Ok(ToolOutcome::ok(v.to_string()))
+    Ok(data(v))
 }
 
 /// A plain name in the `exports` folder; a name that is taken gets a number.
@@ -181,7 +186,7 @@ fn write_export(live: &LiveProject, name: &str, args: &Value, files: &mut Files<
     export::reset_view();
     // the command line's advice means nothing to a client
     let warnings = warnings.map_err(|e| if e.contains("--auto-sheets") { "the model has no level or sheet to print".to_string() } else { e })?;
-    Ok(ToolOutcome::ok(json!({"written": out.display().to_string(), "warnings": warnings}).to_string()))
+    Ok(data(json!({"written": out.display().to_string(), "warnings": warnings})))
 }
 
 /// Compass names and camera presets as the yaw and pitch `ddc render` takes.
@@ -248,7 +253,7 @@ fn picture(live: &LiveProject, name: &str, args: &Value, files: &mut Files<'_>) 
     if !ignored.is_empty() {
         v["ignored"] = json!({"fields": ignored, "why": "the whole view is drawn without the editor window"});
     }
-    let mut o = ToolOutcome::ok(v.to_string());
+    let mut o = data(v);
     o.images = vec![ImageData { mime: "image/png", bytes: Arc::new(png), width, height }];
     Ok(o)
 }

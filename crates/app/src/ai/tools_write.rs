@@ -1236,7 +1236,6 @@ fn place_fitted(
     Ok((slot0, added_of(added, created), placed, notes))
 }
 
-/// `e` with the item it is about, after its code if it names one.
 /// Width, riser and landing of a stair: what is left out is what the project's country gives.
 fn stair_sizes(
     m: &ddc_model::Model,
@@ -1256,6 +1255,7 @@ fn as_invalid(e: String) -> String {
     CmdError::wire(ErrorCode::InvalidArgs, e)
 }
 
+/// `e` with the item it is about, after its code if it names one.
 fn of_item(i: usize, e: &str) -> String {
     if e.starts_with(ddc_ai::refusal::WIRE_PREFIX) || e.contains("items[") {
         return e.to_string();
@@ -3258,6 +3258,7 @@ mod described_fields_tests {
         use super::super::tools_read::is_edit_field;
         assert!(is_edit_field("stair", "width"));
         assert!(is_edit_field("door", "sill"));
+        assert!(is_edit_field("mep", "link_end"), "the second field of \"x and y\"");
         assert!(!is_edit_field("roof", "width"));
         assert!(!is_edit_field("floor", "x"));
     }

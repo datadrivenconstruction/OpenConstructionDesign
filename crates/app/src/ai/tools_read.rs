@@ -450,6 +450,7 @@ fn field_names(entry: &str) -> Vec<String> {
         .collect();
     plain
         .split([',', ':', ';'])
+        .flat_map(|p| p.split(" and "))
         .filter_map(|p| p.split_whitespace().next())
         .map(str::to_string)
         .collect()

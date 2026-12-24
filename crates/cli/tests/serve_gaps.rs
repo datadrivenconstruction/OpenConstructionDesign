@@ -160,8 +160,11 @@ fn over_stdio(args: &[&str], calls: &[(&str, Value)]) -> Vec<Value> {
 fn both_servers_give_the_same_picture_and_export() {
     let d = tmp("same");
     let base = d.join("base.ddc");
-    let ok = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["new"]).arg(&base).args(["--levels", "2"]).output().unwrap();
-    assert!(ok.status.success());
+    let script = d.join("walls.lua");
+    // a picture needs something to draw
+    std::fs::write(&script, "wall{a = vec3(0, 0, 0), b = vec3(5, 0, 0), height = 3}\n").unwrap();
+    let ok = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["run", "--new"]).arg(&script).arg("--out").arg(&base).output().unwrap();
+    assert!(ok.status.success(), "{ok:?}");
     let base = base.to_string_lossy().into_owned();
     let out = |way: &str| {
         std::fs::create_dir_all(d.join(way)).unwrap();
