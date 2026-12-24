@@ -113,6 +113,23 @@ fn rows(name: &str, mut m: Model) -> Vec<String> {
             }
         }
         let (h, n) = fingerprint(&svg);
+        if name != "m" {
+            let mut layer = String::new();
+            let mut n_items = 0;
+            for l in svg.lines().map(str::trim) {
+                if l.starts_with("<g ") {
+                    println!("GOLD {name} {} N {layer} {n_items}", def.number);
+                    layer = round_numbers(l);
+                    n_items = 0;
+                } else if l.starts_with("<text") || l.starts_with("<path") || l.starts_with("<line") || l.starts_with("<poly") || l.starts_with("<image") {
+                    n_items += 1;
+                    println!("GOLD {name} {} I {} | {}", def.number, layer, fnv(&round_numbers(l)));
+                    if l.starts_with("<text") {
+                        println!("GOLD {name} {} T {}", def.number, round_numbers(l));
+                    }
+                }
+            }
+        }
         out.push(format!("{name}\t{}\t{h}\t{n}", def.number));
     }
     out
@@ -136,6 +153,9 @@ fn the_drawing_set_of_each_reference_model_matches_its_fingerprints() {
     }
     let pinned = std::fs::read_to_string(&path).expect("tests/data/golden_sheets.tsv: run with BLESS=1 to create it");
     let pinned = pinned.replace("\r\n", "\n");
+    if pinned == now {
+        panic!("probe: pins hold");
+    }
     if pinned != now {
         let (a, b): (Vec<&str>, Vec<&str>) = (pinned.lines().collect(), now.lines().collect());
         let diff: Vec<String> = a
