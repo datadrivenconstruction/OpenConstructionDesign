@@ -569,8 +569,7 @@ struct LineOut {
 // edge and its own faces differ by up to a pixel of slope: the pre-pass tells where the element
 // of the edge is seen, and there the edge comes before its faces. Where another element is seen,
 // the edge is hidden as soon as it lies behind it, whatever the slope and the distance.
-fn line_depth(i: VOut, px: f32) -> f32 {
-    let z = i.clip.z;
+fn line_depth(i: VOut, z: f32, px: f32) -> f32 {
     let ip = vec2<i32>(i.clip.xy);
     let last = vec2<i32>(textureDimensions(depth_tex)) - vec2<i32>(1);
     var lo = 2.0;
@@ -626,10 +625,36 @@ fn fs_line(i: VOut) -> LineOut {
     // the world size of a pixel along the line, before any branch
     let px = max(length(dpdx(i.world)), length(dpdy(i.world)));
     o.color = line_ink(i);
-    o.depth = line_depth(i, px);
+    o.depth = line_depth(i, i.clip.z, px);
     // the far end is also the cleared depth: a hidden line must not pass where nothing is drawn
     if (o.depth <= 0.0) { discard; }
     return o;
+}
+
+// The software adapter runs `fs_line` for every hidden line pixel: a written depth turns the early
+// depth test off. There the lines are rasterised nearer (reverse depth) so the test drops what is far
+// behind a face, and the rest is judged as in `fs_line`. No depth is written: the lifted one would
+// hide a pane in front of the edge. The lift also covers the slope of a face seen at a grazing angle.
+const LINE_LIFT: f32 = 1.25;
+
+@vertex
+fn vs_line_soft(v: VIn) -> VOut {
+    var o = xform(v);
+    o.clip.z = o.clip.z * LINE_LIFT;
+    return o;
+}
+
+@fragment
+fn fs_line_soft(i: VOut) -> @location(0) vec4<f32> {
+    let px = max(length(dpdx(i.world)), length(dpdy(i.world)));
+    let color = line_ink(i);
+    let want = line_depth(i, i.clip.z / LINE_LIFT, px);
+    if (want <= 0.0) { discard; }
+    // where the lifted depth passes and the depth of the edge would not, the edge is hidden
+    let at = clamp(vec2<i32>(i.clip.xy), vec2<i32>(0), vec2<i32>(textureDimensions(depth_tex)) - vec2<i32>(1));
+    let d = textureLoad(depth_tex, at, 0).x;
+    if (want < d && i.clip.z >= d) { discard; }
+    return color;
 }
 
 // Ghost pass: only the faces of ghost categories, before everything else and without depth, so

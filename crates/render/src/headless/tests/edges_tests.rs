@@ -184,3 +184,59 @@ fn frame_with_edges_costs_a_bounded_ratio() {
     eprintln!("{:?} budget {k}: without {off:.2} ms, with edges {on:.2} ms", v.class);
     assert!(on <= off * k + 0.5, "{:?}: without {off:.2} ms, with edges {on:.2} ms", v.class);
 }
+
+/// The software adapter's lines show what the exact ones show: the far edges of slabs seen from just
+/// above their plane, an edge a little behind a pane (tinted by it, not on top of it), and the outline
+/// of a body standing on the ground, plain and painted meadow.
+#[test]
+fn software_lines_match_the_exact_ones() {
+    let quad = |element, tag, p: [[f32; 3]; 4]| SceneMesh {
+        element,
+        tag,
+        positions: p.to_vec(),
+        triangles: vec![[0, 1, 2], [0, 2, 3]],
+    };
+    let slabs = (0..24).map(|k| {
+        let (x, y) = ((k % 4) as f32 * 4.0 - 8.0, (k / 4) as f32 * 8.0 - 8.0);
+        quad(k + 1, 0, [[x, y, 0.], [x + 4., y, 0.], [x + 4., y + 8., 0.], [x, y + 8., 0.]])
+    });
+    let grazing = Scene::new(slabs.collect());
+    let low = OrbitCamera { target: Vec3::new(0., 8., 0.), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.02, distance: 17.0, ..Default::default() };
+    // a wall face and a pane 0.2 m in front of it, both seen head on from 20 m
+    let wall = quad(1, 0, [[-2., 0., 0.], [2., 0., 0.], [2., 0., 3.], [-2., 0., 3.]]);
+    let pane = quad(2, 8, [[-3., -0.2, -0.5], [3., -0.2, -0.5], [3., -0.2, 3.5], [-3., -0.2, 3.5]]);
+    let glazed = Scene::new(vec![wall, pane]);
+    let front = OrbitCamera { target: Vec3::new(0., 0., 1.5), yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.1, distance: 20.0, ..Default::default() };
+    let cube = |a: f32, h: f32| {
+        let c = [[-a, -a], [a, -a], [a, a], [-a, a]];
+        let mut m = vec![quad(1, 0, [[-a, -a, h], [a, -a, h], [a, a, h], [-a, a, h]])];
+        for k in 0..4 {
+            let (p, q) = (c[k], c[(k + 1) % 4]);
+            m.push(quad(1, 0, [[p[0], p[1], 0.], [q[0], q[1], 0.], [q[0], q[1], h], [p[0], p[1], h]]));
+        }
+        Scene::new(m)
+    };
+    let above = OrbitCamera { target: Vec3::new(0., 0., 1.), pitch: 0.5, yaw: 0.8, distance: 8.0, ..Default::default() };
+    let meadow = Some(crate::style::SkyPreset::Noon);
+    for (name, s, cam, sky) in [
+        ("grazing", grazing, low, None),
+        ("pane", glazed, front, None),
+        ("ground", cube(1.0, 2.0), above.clone(), None),
+        ("meadow", cube(1.0, 2.0), above, meadow),
+    ] {
+        let Ok(mut v) = Views::new(&s, 1, (640, 400)) else { return gpu_skipped("no picture") };
+        v.r.redraw_at_rest = true;
+        let mut pic = |lines: bool, soft: bool| {
+            v.r.soft_lines = soft;
+            v.fx = Some(FrameFx { realistic: sky.is_some(), ..fx(lines, lines) });
+            v.sky = sky;
+            v.frame(std::slice::from_ref(&cam));
+            v.frame(std::slice::from_ref(&cam)).remove(0)
+        };
+        let (bare, exact, soft) = (pic(false, false), pic(true, false), pic(true, true));
+        let (lines, off) = (changed(&bare, &exact), changed(&exact, &soft));
+        eprintln!("{name}: {lines} line pixels, {off} differ");
+        assert!(lines > 100, "{name}: the edges show: {lines}");
+        assert!(off * 20 <= lines, "{name}: {off} of {lines} line pixels differ");
+    }
+}
